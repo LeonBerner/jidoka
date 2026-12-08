@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/dockerrunner"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
@@ -382,14 +383,14 @@ exit 1
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	var (
-		mu              sync.Mutex
-		sweptBeforePoll bool
+		mu                sync.Mutex
+		sweptBeforeAsking bool
 	)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasSuffix(r.URL.Path, "/runners/poll") {
+		if strings.HasPrefix(r.URL.Path, "/api"+runnerv1.ServicePath) {
 			_, err := os.Stat(orphanMarker)
 			mu.Lock()
-			sweptBeforePoll = os.IsNotExist(err)
+			sweptBeforeAsking = os.IsNotExist(err)
 			mu.Unlock()
 			w.WriteHeader(http.StatusNoContent)
 			cancel()
@@ -418,16 +419,16 @@ exit 1
 		t.Fatalf("runner check invoked orphan sweep:\n%s", callsAfterCheck)
 	}
 
-	// 2. `jidoka runner start` sweeps this runner's orphaned containers before polling.
+	// 2. `jidoka runner start` sweeps this runner's orphaned containers before it asks for a run.
 	var startErr bytes.Buffer
 	if exitCode := Execute(ctx, []string{"runner", "start", "--config=" + cfgPath}, strings.NewReader(""), &bytes.Buffer{}, &startErr, "test"); exitCode != 0 {
 		t.Fatalf("start exit=%d stderr=%q", exitCode, startErr.String())
 	}
 	mu.Lock()
-	gotSwept := sweptBeforePoll
+	gotSwept := sweptBeforeAsking
 	mu.Unlock()
 	if !gotSwept {
-		t.Fatal("runner start did not sweep orphan container before first poll")
+		t.Fatal("runner start did not sweep the orphan container before it first asked for a run")
 	}
 	if !strings.Contains(startErr.String(), "removed orphaned docker container jidoka-run_111111111111111111111111") {
 		t.Fatalf("runner start stderr missing sweep log:\n%s", startErr.String())

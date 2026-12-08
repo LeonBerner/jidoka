@@ -115,7 +115,7 @@ func TestLocalStepsUseTheRunsOwnGitHubToken(t *testing.T) {
 // A run that came with a forge token starts each step with a new one from
 // the control plane.
 func TestLocalStepsGetAFreshForgeTokenFromTheControlPlane(t *testing.T) {
-	server := httptest.NewServer(newFakeControlPlane())
+	server := httptest.NewServer(newFakeControlPlane().Handler())
 	t.Cleanup(server.Close)
 	tokenFile := filepath.Join(t.TempDir(), "token")
 	if err := os.WriteFile(tokenFile, []byte("runner-token\n"), 0o600); err != nil {

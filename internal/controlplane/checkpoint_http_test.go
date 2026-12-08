@@ -1,7 +1,6 @@
 package controlplane
 
 import (
-	"net/http"
 	"strings"
 	"testing"
 
@@ -57,9 +56,7 @@ func TestRerunFromStepHTTP(t *testing.T) {
 			{Name: "publish", Kind: "step", State: runnerv1.StageSkipped},
 		},
 	}
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run1.RunID+"/complete", f.token, completion); resp.StatusCode != http.StatusNoContent {
-		t.Fatalf("complete status = %d: %s", resp.StatusCode, body)
-	}
+	f.mustComplete(t, f.token, run1.RunID, completion)
 
 	// The job's run shows failed_step and has_checkpoint.
 	detail := f.jobDetail(t, job.ID)
@@ -97,13 +94,11 @@ func TestRerunFromStepHTTP(t *testing.T) {
 	}
 
 	// Complete run2 as failed WITHOUT a checkpoint (e.g. checkout failed).
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run2.RunID+"/complete", f.token, runnerv1.Completion{
+	f.mustComplete(t, f.token, run2.RunID, runnerv1.Completion{
 		State:      string(runs.Failed),
 		Error:      "step checkout: exit 1",
 		FailedStep: "checkout",
-	}); resp.StatusCode != http.StatusNoContent {
-		t.Fatalf("complete run2 status = %d: %s", resp.StatusCode, body)
-	}
+	})
 
 	// Asking for from_step when no checkpoint exists is INVALID_ARGUMENT.
 	if _, err := f.rerunJob(t, job.ID, "review", f.token); codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "checkpoint") {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
@@ -13,12 +12,12 @@ import (
 
 // IngestEvents stores a running run's activity in order and returns the highest
 // stored sequence. Repeats of stored events are accepted. It returns
-// ErrNotFound for a run that does not exist and ErrNotActive for one that is
-// not running. After the transaction commits with at least one new event, it
-// calls the hook OnOutput set.
+// ErrNotFound for a run that does not exist, ErrNotActive for one that is not
+// running and ErrInvalidEvents for a batch it refuses. After the transaction
+// commits with at least one new event, it calls the hook OnOutput set.
 func (s *Store) IngestEvents(ctx context.Context, runID string, events []json.RawMessage) (int64, error) {
 	if len(events) > runnerv1.MaxRunEventBatch {
-		return 0, errors.New("event batch too large")
+		return 0, fmt.Errorf("%w: the batch has more than %d events", ErrInvalidEvents, runnerv1.MaxRunEventBatch)
 	}
 	var cursor int64
 	var jobID string
@@ -42,7 +41,7 @@ func (s *Store) IngestEvents(ctx context.Context, runID string, events []json.Ra
 		for _, raw := range events {
 			var event runnerv1.RunEvent
 			if len(raw) > 128<<10 || json.Unmarshal(raw, &event) != nil || event.Sequence < 1 || event.Type == "" {
-				return errors.New("invalid run event")
+				return fmt.Errorf("%w: an event is malformed", ErrInvalidEvents)
 			}
 			if event.Sequence <= cursor {
 				previous, err := queries.GetEventBody(ctx, sqlitedb.GetEventBodyParams{Run: runID, Sequence: event.Sequence})
@@ -55,12 +54,12 @@ func (s *Store) IngestEvents(ctx context.Context, runID string, events []json.Ra
 				a, _ := json.Marshal(left)
 				b, _ := json.Marshal(right)
 				if string(a) != string(b) {
-					return errors.New("event sequence payload conflict")
+					return fmt.Errorf("%w: event %d differs from the one stored", ErrInvalidEvents, event.Sequence)
 				}
 				continue
 			}
 			if event.Sequence != cursor+1 {
-				return fmt.Errorf("event sequence gap after %d", cursor)
+				return fmt.Errorf("%w: a gap after event %d", ErrInvalidEvents, cursor)
 			}
 			if err = queries.InsertEvent(ctx, sqlitedb.InsertEventParams{Run: runID, Sequence: event.Sequence, Body: string(raw)}); err != nil {
 				return err

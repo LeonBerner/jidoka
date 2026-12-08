@@ -72,9 +72,9 @@ flowchart LR
     Intake --> Store[(SQLite or PostgreSQL)]
     Store --> Engine[Job engine & PR Steward]
     Engine --> Queue[Run queue]
-    Local[Local runner] -->|poll, heartbeat, events, complete| Queue
-    Docker[Docker / gVisor runner] -->|poll, heartbeat, events, complete| Queue
-    Kube[Kubernetes runner] -->|poll, heartbeat, events, complete| Queue
+    Local[Local runner] -->|runner protocol stream| Queue
+    Docker[Docker / gVisor runner] -->|runner protocol stream| Queue
+    Kube[Kubernetes runner] -->|runner protocol stream| Queue
     Local --> Steps[Pipeline steps in an empty workspace]
     Docker --> Container[Hardened container / runsc per run]
     Kube --> Job[gVisor Job per run]
@@ -332,14 +332,18 @@ Moving a tracker issue to a state is idempotent, so only its comments can repeat
 
 ## Runners
 
-A runner holds a runner token and polls only when it has a free slot. Four routes connect it to
-the control plane: poll, heartbeat, events, and complete. The last three check that the run
-belongs to that runner's token. A fifth route, `github-token`, gives a local runner a fresh
-GitHub App token before each step. Operator tokens cannot call runner routes. Each run has a
-10-minute lease stored in the database and renewed by heartbeats, so runs outlive control-plane
-restarts and a lost runner's job moves to another runner when the lease expires.
+A runner holds a runner token and talks to the control plane over one Connect stream, the
+[runner protocol](docs/runner-protocol.md) ([ADR 0015](docs/adr/0015-runner-protocol-over-one-stream.md)).
+It sends `ready` for each free slot, and the control plane sends a run as soon as one is queued
+for it. Heartbeats, step output and the completion go up the same stream, and a cancel comes down
+it as soon as someone cancels the job. The control plane acts only on runs it assigned to that
+runner's token. When the network cannot hold a stream, the runner uses `Exchange`, a long poll
+with the same messages. `RefreshToken` gives a local runner a fresh GitHub App token before each
+step. Operator tokens cannot call the runner protocol. Each run has a 10-minute lease stored in
+the database and renewed by heartbeats, so runs outlive control-plane restarts and a lost
+runner's job moves to another runner when the lease expires.
 
-Each poll reports the runner kind (`local`, `docker`, `docker (runsc)`, or `kubernetes`), its
+Each runner's `hello` reports its kind (`local`, `docker`, `docker (runsc)`, or `kubernetes`), its
 slot count, and its harnesses. Runs are queued for the `steps` harness. A local runner checks
 `PATH` at startup for `agy`, `claude`, `codex`, and `pi`. A Docker runner probes its image (or
 uses `docker.harnesses`). The control plane assigns a run only to a runner that has every

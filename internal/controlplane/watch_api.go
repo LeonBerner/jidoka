@@ -47,7 +47,7 @@ func outliveTimeouts(next http.Handler) http.Handler {
 
 // send writes one message to a stream, which Connect flushes at once. The client
 // gets watchSendTimeout to take it.
-func send[Message any](ctx context.Context, stream *connect.ServerStream[Message], message *Message) error {
+func send[Message any](ctx context.Context, stream interface{ Send(*Message) error }, message *Message) error {
 	if controller, ok := ctx.Value(streamKey{}).(*http.ResponseController); ok {
 		_ = controller.SetWriteDeadline(time.Now().Add(watchSendTimeout))
 	}

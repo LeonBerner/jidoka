@@ -18,8 +18,6 @@ const (
 	sessionMaxAge       = identity.SessionAbsoluteTTL
 )
 
-type authenticatedHandler func(w http.ResponseWriter, r *http.Request, tokenName string)
-
 // Principal describes the authenticated caller attached to a request context.
 type Principal struct {
 	Kind        string // "user" or "token"
@@ -187,36 +185,6 @@ func authorize(p Principal, wantScope string) (int, error) {
 		return http.StatusForbidden, fmt.Errorf("role %q cannot perform this action", p.Role)
 	}
 	return 0, nil
-}
-
-// requireRunner lets a runner's bearer token through. Session cookies are
-// ignored on runner endpoints so human sessions can never act as runners.
-func (s *Server) requireRunner(next authenticatedHandler) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		token := bearerToken(r)
-		if token == "" {
-			writeError(w, http.StatusUnauthorized, errors.New("a bearer token is required"))
-			return
-		}
-		auth, err := s.identity.Authenticate(r.Context(), token)
-		if errors.Is(err, identity.ErrNotFound) {
-			writeError(w, http.StatusUnauthorized, errors.New("invalid token"))
-			return
-		}
-		if err != nil {
-			writeError(w, http.StatusInternalServerError, err)
-			return
-		}
-		if auth.Role == identity.RoleAll && publicAuthActive(s.state().config) {
-			writeError(w, http.StatusForbidden, errors.New("legacy unscoped role-less tokens are disabled on public deployments; create a typed runner token"))
-			return
-		}
-		if !identity.Allows(auth.Role, identity.RoleRunner) {
-			writeError(w, http.StatusForbidden, fmt.Errorf("token %q is a %s token and cannot do this; it needs a %s token", auth.Name, auth.Role, identity.RoleRunner))
-			return
-		}
-		next(w, r, auth.Name)
-	}
 }
 
 // csrfMiddleware enforces Go stdlib net/http.CrossOriginProtection (plus

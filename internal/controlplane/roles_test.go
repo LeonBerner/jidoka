@@ -2,9 +2,11 @@ package controlplane
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
+
+	"connectrpc.com/connect"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
@@ -42,15 +44,15 @@ func TestTokensOnlyDoWhatTheirRoleAllows(t *testing.T) {
 		body                      any
 		want                      int
 	}{
-		{"operator polls", http.MethodPost, "/api/v1/runners/poll", operator, runnerv1.PollRequest{}, http.StatusForbidden},
-		{"runner polls", http.MethodPost, "/api/v1/runners/poll", runner, runnerv1.PollRequest{}, http.StatusNoContent},
+		{"operator asks for a run", http.MethodPost, exchangePath, operator, runnerv1.ExchangeRequest{}, http.StatusForbidden},
+		{"runner asks for a run", http.MethodPost, exchangePath, runner, runnerv1.ExchangeRequest{}, http.StatusOK},
 		{"operator lists jobs", http.MethodPost, jobProcedure("ListJobs"), operator, map[string]any{}, http.StatusOK},
 		{"runner lists jobs", http.MethodPost, jobProcedure("ListJobs"), runner, map[string]any{}, http.StatusForbidden},
 		{"runner adds a project", http.MethodPost, "/api/jidoka.v1.SetupService/AddProject", runner, map[string]string{"repository": "owner/other"}, http.StatusForbidden},
 		{"runner signs in", http.MethodPost, "/api/jidoka.v1.IdentityService/SignIn", "", map[string]string{"token": runner}, http.StatusForbidden},
 		{"operator signs in", http.MethodPost, "/api/jidoka.v1.IdentityService/SignIn", "", map[string]string{"token": operator}, http.StatusOK},
 		// A token from before roles keeps working for both.
-		{"old token polls", http.MethodPost, "/api/v1/runners/poll", f.token, runnerv1.PollRequest{}, http.StatusNoContent},
+		{"old token asks for a run", http.MethodPost, exchangePath, f.token, runnerv1.ExchangeRequest{}, http.StatusOK},
 		{"old token lists jobs", http.MethodPost, jobProcedure("ListJobs"), f.token, map[string]any{}, http.StatusOK},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -68,25 +70,24 @@ func TestARunnerCanOnlyReportOnItsOwnRuns(t *testing.T) {
 	f := newFixture(t)
 	run := f.queueRun(t)
 	other := f.newToken(t, "runner-2", identity.RoleRunner)
-	for _, path := range []string{"/heartbeat", "/events", "/complete"} {
-		var body any = struct{}{}
-		switch path {
-		case "/events":
-			body = runnerv1.RunEventBatch{}
-		case "/complete":
-			body = runnerv1.Completion{State: string(runs.Failed), Error: "forged"}
-		}
-		response, data := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+path, other, body)
-		if response.StatusCode != http.StatusForbidden {
-			t.Fatalf("%s by another runner = %d: %s", path, response.StatusCode, data)
+	// The other runner is told to stop whatever it runs under that ID.
+	if !f.heartbeat(t, other, run.RunID) {
+		t.Fatal("a heartbeat by another runner was not answered with a cancel")
+	}
+	for name, ack := range map[string]runnerv1.Ack{
+		"events":     f.sendEvents(t, other, run.RunID),
+		"completion": f.complete(t, other, run.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "forged"}),
+	} {
+		if ack.Error == "" || ack.Retry || !strings.Contains(ack.Error, "another runner") {
+			t.Fatalf("%s by another runner = %+v", name, ack)
 		}
 	}
 	got, err := f.runs.Get(t.Context(), run.RunID)
 	if err != nil || got.Status != runs.Running {
 		t.Fatalf("run = %+v, err = %v", got, err)
 	}
-	if response, data := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/heartbeat", f.token, struct{}{}); response.StatusCode != http.StatusOK {
-		t.Fatalf("heartbeat by its runner = %d: %s", response.StatusCode, data)
+	if f.heartbeat(t, f.token, run.RunID) {
+		t.Fatal("the heartbeat of its own runner was answered with a cancel")
 	}
 }
 
@@ -96,29 +97,24 @@ func TestARunnerCanOnlyReportOnItsOwnRuns(t *testing.T) {
 func TestARunnerGetsAFreshGitHubTokenForItsOwnRun(t *testing.T) {
 	f := newFixture(t)
 	run := f.queueRun(t)
-	path := "/api/v1/runs/" + run.RunID + "/github-token"
-	if response, body := f.call(t, http.MethodPost, path, f.token, struct{}{}); response.StatusCode != http.StatusNotFound {
-		t.Fatalf("without an app = %d: %s", response.StatusCode, body)
+	if _, err := f.refreshToken(t, f.token, run.RunID); codeOf(err) != connect.CodeNotFound {
+		t.Fatalf("without an app: err = %v", err)
 	}
 	app := forgetest.New()
 	app.StepTokenFunc = func(_ context.Context, repository forge.RepoRef) (string, error) {
 		return "fresh-for-" + repository.String(), nil
 	}
 	f.server.engine.Forges = app.Forges()
-	response, body := f.call(t, http.MethodPost, path, f.token, struct{}{})
-	var reply runnerv1.RefreshedToken
-	if err := json.Unmarshal(body, &reply); err != nil || response.StatusCode != http.StatusOK || reply.Token != "fresh-for-owner/repo" {
-		t.Fatalf("status = %d, body = %s, err = %v", response.StatusCode, body, err)
+	if token, err := f.refreshToken(t, f.token, run.RunID); err != nil || token != "fresh-for-owner/repo" {
+		t.Fatalf("token = %q, err = %v", token, err)
 	}
 	other := f.newToken(t, "runner-2", identity.RoleRunner)
-	if response, body := f.call(t, http.MethodPost, path, other, struct{}{}); response.StatusCode != http.StatusForbidden {
-		t.Fatalf("another runner = %d: %s", response.StatusCode, body)
+	if _, err := f.refreshToken(t, other, run.RunID); codeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("another runner: err = %v", err)
 	}
-	if response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/complete", f.token, runnerv1.Completion{State: string(runs.Failed), Error: "done"}); response.StatusCode != http.StatusNoContent {
-		t.Fatalf("complete = %d: %s", response.StatusCode, body)
-	}
-	if response, body := f.call(t, http.MethodPost, path, f.token, struct{}{}); response.StatusCode != http.StatusConflict {
-		t.Fatalf("after the run ended = %d: %s", response.StatusCode, body)
+	f.mustComplete(t, f.token, run.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "done"})
+	if _, err := f.refreshToken(t, f.token, run.RunID); codeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("after the run ended: err = %v", err)
 	}
 }
 

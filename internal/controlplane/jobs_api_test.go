@@ -3,7 +3,6 @@ package controlplane
 import (
 	"encoding/base64"
 	"encoding/json"
-	"net/http"
 	"slices"
 	"strings"
 	"testing"
@@ -300,11 +299,7 @@ func TestGetJobReturnsTheWholeJobPage(t *testing.T) {
 		t.Fatalf("queued = %v", queued)
 	}
 
-	response, body := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
-	var run runnerv1.RunRequest
-	if response.StatusCode != http.StatusOK || json.Unmarshal(body, &run) != nil {
-		t.Fatalf("poll = %d: %s", response.StatusCode, body)
-	}
+	run := f.mustNextRun(t, f.token, stepsHello)
 	tokens, cost := int64(900), 0.25
 	completion := runnerv1.Completion{
 		State:      string(runs.Failed),
@@ -320,9 +315,7 @@ func TestGetJobReturnsTheWholeJobPage(t *testing.T) {
 			{Name: "publish", Kind: "step", State: "failed", DurationMillis: 500, Error: "rejected"},
 		},
 	}
-	if response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/complete", f.token, completion); response.StatusCode != http.StatusNoContent {
-		t.Fatalf("complete = %d: %s", response.StatusCode, body)
-	}
+	f.mustComplete(t, f.token, run.RunID, completion)
 
 	detail := f.jobDetail(t, created.Id)
 	if detail.Job.State != jidokav1.JobState_JOB_STATE_FAILED {
@@ -391,9 +384,7 @@ func TestListRunEventsPagesWithTheCursorAndDecodesData(t *testing.T) {
 	}
 	for start := 0; start < len(raw); start += runnerv1.MaxRunEventBatch {
 		batch := raw[start:min(start+runnerv1.MaxRunEventBatch, len(raw))]
-		if response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/events", f.token, runnerv1.RunEventBatch{Events: batch}); response.StatusCode != http.StatusOK {
-			t.Fatalf("ingest = %d: %s", response.StatusCode, body)
-		}
+		f.ingest(t, run.RunID, batch...)
 	}
 
 	first, err := f.listRunEvents(t, run.RunID, 0, f.token)

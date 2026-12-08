@@ -47,6 +47,8 @@ type system struct {
 	data   string
 	github *fakegh.GitHub
 	log    *lockedBuffer
+	// runnerLog is what the local runner logged.
+	runnerLog *lockedBuffer
 	// address is where the control plane listens.
 	address string
 	// restart stops the control plane and starts a new one on the same database.
@@ -54,7 +56,8 @@ type system struct {
 	token   string
 }
 
-// lockedBuffer collects the control plane's log while it runs.
+// lockedBuffer collects a log while the control plane or the runner writes
+// it.
 type lockedBuffer struct {
 	mu     sync.Mutex
 	buffer bytes.Buffer
@@ -263,8 +266,8 @@ func (o outside) writeConfig(t *testing.T, chosen options, listen string) string
 }
 
 // runRunner runs a real local runner for the control plane at address until
-// ctx ends. It returns the runner's data directory and its result.
-func (o outside) runRunner(t *testing.T, ctx context.Context, address, token string) (string, <-chan error) {
+// ctx ends. It returns the runner's data directory, its log and its result.
+func (o outside) runRunner(t *testing.T, ctx context.Context, address, token string) (string, *lockedBuffer, <-chan error) {
 	t.Helper()
 	writeFile(t, filepath.Join(o.root, "runner.token"), token+"\n", 0o600)
 	runnerPath := filepath.Join(o.root, "runner.yaml")
@@ -278,13 +281,14 @@ func (o outside) runRunner(t *testing.T, ctx context.Context, address, token str
 		t.Fatal(err)
 	}
 	local.Jidoka = filepath.Join(jidokaBin, "jidoka")
-	daemon, err := agentrunner.NewDaemon(runnerConfig, local, io.Discard)
+	log := &lockedBuffer{}
+	daemon, err := agentrunner.NewDaemon(runnerConfig, local, log)
 	if err != nil {
 		t.Fatal(err)
 	}
 	done := make(chan error, 1)
 	go func() { done <- daemon.Run(ctx) }()
-	return runnerConfig.DataDirectory, done
+	return runnerConfig.DataDirectory, log, done
 }
 
 func startWith(t *testing.T, chosen options) *system {
@@ -325,8 +329,8 @@ func startWith(t *testing.T, chosen options) *system {
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, runnerDone := found.runRunner(t, ctx, address.String(), token)
-	s := &system{}
+	data, runnerLog, runnerDone := found.runRunner(t, ctx, address.String(), token)
+	s := &system{runnerLog: runnerLog}
 	t.Cleanup(func() {
 		cancel()
 		if err := <-runnerDone; err != nil {

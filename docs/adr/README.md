@@ -20,6 +20,7 @@ mark the old one superseded; do not edit or delete it.
 | [0012](0012-retention-by-kind-of-data.md) | Retention keeps each kind of data for its own time: old step output is compacted to its end, old snapshots are emptied, and event facts are kept |
 | [0013](0013-durable-execution-with-dbos.md) | DBOS Transact runs orchestration behind the `Orchestrator` port, on SQLite and PostgreSQL, with one executor on the leader and a fixed application version |
 | [0014](0014-pipelines-stay-a-straight-list.md) | Pipelines stay a straight list of steps: conditions live in a step's script, and fan-out is a linked job started by a trigger |
+| [0015](0015-runner-protocol-over-one-stream.md) | A runner talks to the control plane over one Connect stream with JSON messages, and falls back to a long poll when the network cannot hold a stream |
 
 Name a new record `NNNN-short-title.md` with the next number. Earlier design documents
 are in [designs](../designs/).

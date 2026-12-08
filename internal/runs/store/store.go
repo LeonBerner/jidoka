@@ -38,6 +38,10 @@ var (
 	// ErrNotActive means the run is not running, so it cannot take what a
 	// runner reports.
 	ErrNotActive = errors.New("run is not active")
+	// ErrInvalidEvents means a batch of run events breaks the rules: too many,
+	// malformed, out of sequence, or unlike the events already stored under
+	// their numbers. Sending the batch again cannot help.
+	ErrInvalidEvents = errors.New("invalid run events")
 	// ErrContended means another claim took the run first.
 	ErrContended = errors.New("claim contended")
 )

@@ -2,47 +2,17 @@ package controlplane
 
 import (
 	"context"
-	"errors"
-	"fmt"
-	"net/http"
 	"slices"
 	"sort"
 	"strings"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
-
-func (s *Server) poll(w http.ResponseWriter, r *http.Request, tokenName string) {
-	var request runnerv1.PollRequest
-	if !decodeJSON(w, r, maxRequestBytes, &request) {
-		return
-	}
-	labels, err := config.NormalizeLabels(request.Labels)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, fmt.Errorf("labels: %w", err))
-		return
-	}
-	if err := s.fleet.RecordRunner(r.Context(), tokenName, request.Kind, request.Harnesses, labels, request.Slots, request.Probed); err != nil {
-		writeRunError(w, err)
-		return
-	}
-	run, err := s.engine.Assign(r.Context(), tokenName, request.Harnesses, labels, request.Probed)
-	if err != nil {
-		writeRunError(w, err)
-		return
-	}
-	if run == nil {
-		w.WriteHeader(http.StatusNoContent)
-		return
-	}
-	writeJSON(w, http.StatusOK, run)
-}
 
 // fleetView is every runner, the jobs each holds with the agents their steps
 // run, and the queue with the runs no online runner can take. The runners come
@@ -184,95 +154,6 @@ func missingRequirements(online []fleet.Runner, needsHarnesses, needsLabels []st
 	return fewestH, fewestL
 }
 
-// ownsRun checks that the run was given to this runner, so one runner cannot
-// report on, or stop, another's work.
-func (s *Server) ownsRun(w http.ResponseWriter, r *http.Request, tokenName string) bool {
-	run, err := s.runs.Get(r.Context(), r.PathValue("id"))
-	if err != nil {
-		writeRunError(w, err)
-		return false
-	}
-	if run.Runner != tokenName {
-		writeError(w, http.StatusForbidden, fmt.Errorf("run %s belongs to another runner", run.ID))
-		return false
-	}
-	return true
-}
-
-func (s *Server) heartbeat(w http.ResponseWriter, r *http.Request, tokenName string) {
-	if !s.ownsRun(w, r, tokenName) {
-		return
-	}
-	if err := s.fleet.TouchRunner(r.Context(), tokenName); err != nil {
-		writeRunError(w, err)
-		return
-	}
-	cancel, err := s.engine.Heartbeat(r.Context(), r.PathValue("id"))
-	if err != nil {
-		writeRunError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, runnerv1.HeartbeatResponse{Cancel: cancel})
-}
-
-// runToken gives a runner a new GitHub token for one of its own active runs.
-func (s *Server) runToken(w http.ResponseWriter, r *http.Request, tokenName string) {
-	if !s.ownsRun(w, r, tokenName) {
-		return
-	}
-	token, err := s.engine.RunToken(r.Context(), r.PathValue("id"))
-	if errors.Is(err, engine.ErrNoGitHubApp) {
-		writeError(w, http.StatusNotFound, err)
-		return
-	}
-	if err != nil {
-		writeRunError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, runnerv1.RefreshedToken{Token: token})
-}
-
-func (s *Server) ingestEvents(w http.ResponseWriter, r *http.Request, tokenName string) {
-	if !s.ownsRun(w, r, tokenName) {
-		return
-	}
-	var batch runnerv1.RunEventBatch
-	if !decodeJSON(w, r, runnerv1.MaxRunEventBatchBytes, &batch) {
-		return
-	}
-	cursor, err := s.runs.IngestEvents(r.Context(), r.PathValue("id"), batch.Events)
-	if err != nil {
-		if errors.Is(err, runstore.ErrNotActive) || errors.Is(err, runstore.ErrNotFound) {
-			writeRunError(w, err)
-			return
-		}
-		writeError(w, http.StatusBadRequest, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, runnerv1.RunEventPage{Cursor: cursor})
-}
-
-func (s *Server) complete(w http.ResponseWriter, r *http.Request, tokenName string) {
-	if !s.ownsRun(w, r, tokenName) {
-		return
-	}
-	var completion runnerv1.Completion
-	// A completion can carry a saved patch and failure checkpoint, base64 in JSON.
-	if !decodeJSON(w, r, maxRequestBytes+3*runnerv1.MaxPatchBytes, &completion) {
-		return
-	}
-	if err := s.engine.Complete(r.Context(), r.PathValue("id"), completion); err != nil {
-		// The runner retries a failed completion until it succeeds, so the job
-		// shows as running meanwhile. Say why here, where someone can fix it.
-		if status := runErrorStatus(err); status >= http.StatusInternalServerError {
-			fmt.Fprintf(s.log, "jidoka: run %s finished, but recording it failed and the runner will retry: %v\n", r.PathValue("id"), err)
-		}
-		writeRunError(w, err)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
-}
-
 // currentAgents names the agents a running job's current step runs.
 func (s *Server) currentAgents(pipelineName, step, harnessName, model string) []runnerv1.Agent {
 	loaded := s.state().factory
@@ -290,21 +171,4 @@ func (s *Server) currentAgents(pipelineName, step, harnessName, model string) []
 		}
 	}
 	return nil
-}
-
-func writeRunError(w http.ResponseWriter, err error) {
-	writeError(w, runErrorStatus(err), err)
-}
-
-func runErrorStatus(err error) int {
-	switch {
-	case errors.Is(err, runstore.ErrNotActive):
-		return http.StatusConflict
-	case errors.Is(err, runstore.ErrNotFound), errors.Is(err, jobstore.ErrNotFound):
-		return http.StatusNotFound
-	case errors.Is(err, engine.ErrInvalidCompletion):
-		return http.StatusBadRequest
-	default:
-		return http.StatusInternalServerError
-	}
 }

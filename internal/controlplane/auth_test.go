@@ -18,12 +18,11 @@ import (
 func TestEveryRouteRequiresAValidToken(t *testing.T) {
 	f := newFixture(t)
 	for _, route := range []struct{ method, path string }{
-		{http.MethodPost, "/api/v1/runners/poll"},
+		{http.MethodPost, "/api" + runnerv1.ConnectProcedure},
+		{http.MethodPost, "/api" + runnerv1.ExchangeProcedure},
+		{http.MethodPost, "/api" + runnerv1.RefreshTokenProcedure},
 		{http.MethodGet, "/api/jidoka.v1.RunnerService/ListRunners?encoding=json&message=%7B%7D"},
 		{http.MethodPost, "/api/jidoka.v1.RunnerService/RemoveRunner"},
-		{http.MethodPost, "/api/v1/runs/run_x/heartbeat"},
-		{http.MethodPost, "/api/v1/runs/run_x/events"},
-		{http.MethodPost, "/api/v1/runs/run_x/complete"},
 		{http.MethodPost, "/api/jidoka.v1.RunService/ListRunEvents"},
 		{http.MethodPost, "/api/jidoka.v1.RunService/GetRunOutput"},
 		{http.MethodPost, "/api/jidoka.v1.RunService/GetRunPatch"},
@@ -49,7 +48,7 @@ func TestEveryRouteRequiresAValidToken(t *testing.T) {
 		{http.MethodPost, "/mcp"},
 	} {
 		for _, token := range []string{"", "wrong"} {
-			response, body := f.call(t, route.method, route.path, token, runnerv1.PollRequest{})
+			response, body := f.call(t, route.method, route.path, token, struct{}{})
 			if response.StatusCode != http.StatusUnauthorized {
 				t.Fatalf("%s %s with %q = %d: %s", route.method, route.path, token, response.StatusCode, body)
 			}

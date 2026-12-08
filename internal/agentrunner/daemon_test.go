@@ -2,7 +2,7 @@ package agentrunner
 
 import (
 	"context"
-	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
+
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/runner"
@@ -21,69 +23,29 @@ import (
 
 const fixtureRun = "run_0123456789abcdef01234567"
 
-type fakeControlPlane struct {
-	mu          sync.Mutex
-	queue       []string
-	polls       atomic.Int64
-	poll        runnerv1.PollRequest
-	token       string
-	heartbeat   func() (int, runnerv1.HeartbeatResponse)
-	completeErr atomic.Int64
-	completions map[string]runnerv1.Completion
-	done        chan string
+// transports serve a control plane for each way a daemon reaches one. A
+// behavior that holds for both is tested over each.
+var transports = map[string]func(http.Handler) *httptest.Server{
+	"stream": h2cServer,
+	// An HTTP/1.1 server holds no stream, so the daemon falls back to it.
+	"long poll": httptest.NewServer,
 }
 
-func newFakeControlPlane(queue ...string) *fakeControlPlane {
-	return &fakeControlPlane{queue: queue, completions: map[string]runnerv1.Completion{}, done: make(chan string, 16), heartbeat: func() (int, runnerv1.HeartbeatResponse) { return http.StatusOK, runnerv1.HeartbeatResponse{} }}
+// h2cServer serves handler over HTTP/1.1 and over HTTP/2 in the clear, as the
+// control plane does.
+func h2cServer(handler http.Handler) *httptest.Server {
+	server := httptest.NewUnstartedServer(handler)
+	server.Config.Protocols = new(http.Protocols)
+	server.Config.Protocols.SetHTTP1(true)
+	server.Config.Protocols.SetUnencryptedHTTP2(true)
+	server.Start()
+	return server
 }
 
-func (f *fakeControlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	f.mu.Lock()
-	f.token = r.Header.Get("Authorization")
-	f.mu.Unlock()
-	switch {
-	case strings.HasSuffix(r.URL.Path, "/runners/poll"):
-		f.polls.Add(1)
-		var request runnerv1.PollRequest
-		_ = json.NewDecoder(r.Body).Decode(&request)
-		f.mu.Lock()
-		defer f.mu.Unlock()
-		f.poll = request
-		if len(f.queue) == 0 {
-			w.WriteHeader(http.StatusNoContent)
-			return
-		}
-		id := f.queue[0]
-		f.queue = f.queue[1:]
-		_ = json.NewEncoder(w).Encode(runnerv1.RunRequest{RunID: id, Pipeline: "default"})
-	case strings.HasSuffix(r.URL.Path, "/github-token"):
-		_ = json.NewEncoder(w).Encode(runnerv1.RefreshedToken{Token: "fresh-for-" + strings.Split(r.URL.Path, "/")[4]})
-	case strings.HasSuffix(r.URL.Path, "/heartbeat"):
-		status, body := f.heartbeat()
-		w.WriteHeader(status)
-		_ = json.NewEncoder(w).Encode(body)
-	case strings.HasSuffix(r.URL.Path, "/events"):
-		_ = json.NewEncoder(w).Encode(runnerv1.RunEventPage{})
-	case strings.HasSuffix(r.URL.Path, "/complete"):
-		if f.completeErr.Add(-1) >= 0 {
-			w.WriteHeader(http.StatusServiceUnavailable)
-			return
-		}
-		var completion runnerv1.Completion
-		_ = json.NewDecoder(r.Body).Decode(&completion)
-		id := strings.Split(r.URL.Path, "/")[4]
-		f.mu.Lock()
-		f.completions[id] = completion
-		f.mu.Unlock()
-		w.WriteHeader(http.StatusNoContent)
-		f.done <- id
+func eachTransport(t *testing.T, test func(t *testing.T, serve func(http.Handler) *httptest.Server)) {
+	for name, serve := range transports {
+		t.Run(name, func(t *testing.T) { test(t, serve) })
 	}
-}
-
-func (f *fakeControlPlane) completion(id string) runnerv1.Completion {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.completions[id]
 }
 
 type executorFunc func(context.Context, runnerv1.RunRequest) runner.RunResult
@@ -92,20 +54,29 @@ func (e executorFunc) Execute(ctx context.Context, request runnerv1.RunRequest) 
 	return e(ctx, request)
 }
 
-func startDaemon(t *testing.T, plane *fakeControlPlane, slots int, executor Executor) (*Daemon, context.CancelFunc) {
+func succeed(context.Context, runnerv1.RunRequest) runner.RunResult {
+	return runner.RunResult{State: runner.StateSucceeded}
+}
+
+// testDaemon is a daemon with short intervals for a control plane at url.
+func testDaemon(t *testing.T, url string, slots int, executor Executor) *Daemon {
 	t.Helper()
-	server := httptest.NewServer(plane)
-	t.Cleanup(server.Close)
-	daemon := &Daemon{
+	return &Daemon{
 		config:            config.Runner{DataDirectory: t.TempDir(), Slots: slots},
-		client:            NewClient(server.URL, "runner-token"),
+		client:            NewClient(url, "runner-token"),
 		executor:          executor,
 		log:               io.Discard,
 		pollInterval:      5 * time.Millisecond,
 		heartbeatInterval: 5 * time.Millisecond,
 		eventInterval:     5 * time.Millisecond,
 		retryInterval:     5 * time.Millisecond,
+		maxBackoff:        time.Second,
 	}
+}
+
+// run runs a daemon until the test ends, and returns what stops it early.
+func run(t *testing.T, daemon *Daemon) context.CancelFunc {
+	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	finished := make(chan struct{})
 	go func() { _ = daemon.Run(ctx); close(finished) }()
@@ -117,7 +88,16 @@ func startDaemon(t *testing.T, plane *fakeControlPlane, slots int, executor Exec
 			t.Error("daemon did not stop")
 		}
 	})
-	return daemon, cancel
+	return cancel
+}
+
+// startDaemon runs a daemon against plane, served by serve.
+func startDaemon(t *testing.T, plane *fakeControlPlane, serve func(http.Handler) *httptest.Server, slots int, executor Executor) (*Daemon, context.CancelFunc) {
+	t.Helper()
+	server := serve(plane.Handler())
+	t.Cleanup(server.Close)
+	daemon := testDaemon(t, server.URL, slots, executor)
+	return daemon, run(t, daemon)
 }
 
 func waitDone(t *testing.T, plane *fakeControlPlane) string {
@@ -131,181 +111,214 @@ func waitDone(t *testing.T, plane *fakeControlPlane) string {
 	}
 }
 
-func TestDaemonRunsAndReportsResult(t *testing.T) {
-	plane := newFakeControlPlane(fixtureRun)
-	daemon, _ := startDaemon(t, plane, 1, executorFunc(func(context.Context, runnerv1.RunRequest) runner.RunResult {
-		return runner.RunResult{State: runner.StateSucceeded, Report: &runnerv1.Report{Outcome: "no_change", Summary: "Done"}}
-	}))
-	waitDone(t, plane)
-	completion := plane.completion(fixtureRun)
-	if completion.State != "succeeded" || completion.Report.Summary != "Done" {
-		t.Fatalf("completion = %+v", completion)
-	}
-	plane.mu.Lock()
-	token, poll := plane.token, plane.poll
-	plane.mu.Unlock()
-	if token != "Bearer runner-token" || strings.Join(poll.Harnesses, ",") != runnerv1.StepsHarness || poll.Kind != "local" || poll.Slots != 1 {
-		t.Fatalf("token = %q, poll = %+v", token, poll)
-	}
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		if _, err := os.Stat(daemon.runDirectory(fixtureRun)); os.IsNotExist(err) {
-			return
-		}
+func waitFor(t *testing.T, condition func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for !condition() {
 		if time.Now().After(deadline) {
-			t.Fatal("run directory was not removed")
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-}
-
-// A run ID names directories on the runner and paths on the control plane,
-// so the daemon takes no run whose ID is not one, whatever answered its poll.
-func TestDaemonTakesNoRunWithAnInvalidID(t *testing.T) {
-	plane := newFakeControlPlane("../../escape", fixtureRun)
-	var ran []string
-	var mu sync.Mutex
-	daemon, _ := startDaemon(t, plane, 1, executorFunc(func(_ context.Context, request runnerv1.RunRequest) runner.RunResult {
-		mu.Lock()
-		ran = append(ran, request.RunID)
-		mu.Unlock()
-		return runner.RunResult{State: runner.StateSucceeded}
-	}))
-	outside := filepath.Join(daemon.config.DataDirectory, "escape")
-	if err := os.WriteFile(outside, []byte("keep"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if id := waitDone(t, plane); id != fixtureRun {
-		t.Fatalf("completed %q", id)
-	}
-	mu.Lock()
-	defer mu.Unlock()
-	if len(ran) != 1 || ran[0] != fixtureRun {
-		t.Fatalf("ran %q", ran)
-	}
-	if _, err := os.Stat(outside); err != nil {
-		t.Fatalf("a file outside runs/ is gone: %v", err)
-	}
-}
-
-func TestDaemonStopsAgentWhenControlPlaneSays(t *testing.T) {
-	for name, heartbeat := range map[string]func() (int, runnerv1.HeartbeatResponse){
-		"cancel": func() (int, runnerv1.HeartbeatResponse) {
-			return http.StatusOK, runnerv1.HeartbeatResponse{Cancel: true}
-		},
-		"conflict": func() (int, runnerv1.HeartbeatResponse) { return http.StatusConflict, runnerv1.HeartbeatResponse{} },
-		"unknown":  func() (int, runnerv1.HeartbeatResponse) { return http.StatusNotFound, runnerv1.HeartbeatResponse{} },
-	} {
-		t.Run(name, func(t *testing.T) {
-			plane := newFakeControlPlane(fixtureRun)
-			plane.heartbeat = heartbeat
-			startDaemon(t, plane, 1, executorFunc(func(ctx context.Context, _ runnerv1.RunRequest) runner.RunResult {
-				select {
-				case <-ctx.Done():
-					return runner.RunResult{State: runner.StateCancelled}
-				case <-time.After(10 * time.Second):
-					return runner.RunResult{State: runner.StateSucceeded}
-				}
-			}))
-			waitDone(t, plane)
-			if got := plane.completion(fixtureRun).State; got != "cancelled" {
-				t.Fatalf("state = %s", got)
-			}
-		})
-	}
-}
-
-func TestDaemonKeepsWorkingWhenControlPlaneIsUnreachable(t *testing.T) {
-	plane := newFakeControlPlane(fixtureRun)
-	beats := atomic.Int64{}
-	plane.heartbeat = func() (int, runnerv1.HeartbeatResponse) {
-		beats.Add(1)
-		return http.StatusServiceUnavailable, runnerv1.HeartbeatResponse{}
-	}
-	stopped := atomic.Bool{}
-	startDaemon(t, plane, 1, executorFunc(func(ctx context.Context, _ runnerv1.RunRequest) runner.RunResult {
-		for beats.Load() < 3 {
-			if ctx.Err() != nil {
-				stopped.Store(true)
-				return runner.RunResult{State: runner.StateCancelled}
-			}
-			time.Sleep(time.Millisecond)
-		}
-		return runner.RunResult{State: runner.StateSucceeded}
-	}))
-	waitDone(t, plane)
-	if stopped.Load() || plane.completion(fixtureRun).State != "succeeded" {
-		t.Fatalf("stopped = %v, state = %s", stopped.Load(), plane.completion(fixtureRun).State)
-	}
-}
-
-func TestDaemonRetriesCompletion(t *testing.T) {
-	plane := newFakeControlPlane(fixtureRun)
-	plane.completeErr.Store(3)
-	startDaemon(t, plane, 1, executorFunc(func(context.Context, runnerv1.RunRequest) runner.RunResult {
-		return runner.RunResult{State: runner.StateFailed, Error: "exit 1"}
-	}))
-	waitDone(t, plane)
-	if got := plane.completion(fixtureRun); got.State != "failed" || got.Error != "exit 1" {
-		t.Fatalf("completion = %+v", got)
-	}
-}
-
-func TestDaemonRunsUpToItsSlots(t *testing.T) {
-	second := "run_0123456789abcdef01234568"
-	plane := newFakeControlPlane(fixtureRun, second)
-	release := make(chan struct{})
-	running := atomic.Int64{}
-	startDaemon(t, plane, 2, executorFunc(func(context.Context, runnerv1.RunRequest) runner.RunResult {
-		running.Add(1)
-		<-release
-		return runner.RunResult{State: runner.StateSucceeded}
-	}))
-	deadline := time.Now().Add(5 * time.Second)
-	for running.Load() != 2 {
-		if time.Now().After(deadline) {
-			t.Fatalf("running = %d", running.Load())
+			t.Fatal("condition not met in time")
 		}
 		time.Sleep(time.Millisecond)
 	}
-	close(release)
-	waitDone(t, plane)
-	waitDone(t, plane)
 }
 
-func TestFullDaemonDoesNotPoll(t *testing.T) {
-	plane := newFakeControlPlane(fixtureRun)
-	release := make(chan struct{})
-	started := make(chan struct{})
-	startDaemon(t, plane, 1, executorFunc(func(context.Context, runnerv1.RunRequest) runner.RunResult {
-		close(started)
-		<-release
+// untilCancelled runs until it is stopped, or gives up after ten seconds.
+func untilCancelled(ctx context.Context, _ runnerv1.RunRequest) runner.RunResult {
+	select {
+	case <-ctx.Done():
+		return runner.RunResult{State: runner.StateCancelled}
+	case <-time.After(10 * time.Second):
 		return runner.RunResult{State: runner.StateSucceeded}
-	}))
-	<-started
-	before := plane.polls.Load()
-	time.Sleep(50 * time.Millisecond)
-	if after := plane.polls.Load(); after != before {
-		t.Fatalf("polled while full: %d then %d", before, after)
 	}
-	close(release)
-	waitDone(t, plane)
+}
+
+func TestDaemonRunsAndReportsResult(t *testing.T) {
+	eachTransport(t, func(t *testing.T, serve func(http.Handler) *httptest.Server) {
+		plane := newFakeControlPlane(fixtureRun)
+		daemon, _ := startDaemon(t, plane, serve, 1, executorFunc(func(context.Context, runnerv1.RunRequest) runner.RunResult {
+			return runner.RunResult{State: runner.StateSucceeded, Report: &runnerv1.Report{Outcome: "no_change", Summary: "Done"}}
+		}))
+		waitDone(t, plane)
+		completion := plane.completion(fixtureRun)
+		if completion.RunID != fixtureRun || completion.State != "succeeded" || completion.Report.Summary != "Done" {
+			t.Fatalf("completion = %+v", completion)
+		}
+		hello, token, _ := plane.seen()
+		if token != "Bearer runner-token" || strings.Join(hello.Harnesses, ",") != runnerv1.StepsHarness || hello.Kind != "local" || hello.Slots != 1 {
+			t.Fatalf("token = %q, hello = %+v", token, hello)
+		}
+		waitFor(t, func() bool {
+			_, err := os.Stat(daemon.runDirectory(fixtureRun))
+			return os.IsNotExist(err)
+		})
+	})
+}
+
+// A run ID names directories on the runner, so the daemon takes no run whose
+// ID is not one, whatever the control plane sent.
+func TestDaemonTakesNoRunWithAnInvalidID(t *testing.T) {
+	eachTransport(t, func(t *testing.T, serve func(http.Handler) *httptest.Server) {
+		plane := newFakeControlPlane("../../escape", fixtureRun)
+		var ran []string
+		var mu sync.Mutex
+		daemon, _ := startDaemon(t, plane, serve, 1, executorFunc(func(_ context.Context, request runnerv1.RunRequest) runner.RunResult {
+			mu.Lock()
+			ran = append(ran, request.RunID)
+			mu.Unlock()
+			return runner.RunResult{State: runner.StateSucceeded}
+		}))
+		outside := filepath.Join(daemon.config.DataDirectory, "escape")
+		if err := os.WriteFile(outside, []byte("keep"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if id := waitDone(t, plane); id != fixtureRun {
+			t.Fatalf("completed %q", id)
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		if len(ran) != 1 || ran[0] != fixtureRun {
+			t.Fatalf("ran %q", ran)
+		}
+		if _, err := os.Stat(outside); err != nil {
+			t.Fatalf("a file outside runs/ is gone: %v", err)
+		}
+	})
+}
+
+func TestDaemonStopsTheRunWhenAHeartbeatIsAnsweredWithACancel(t *testing.T) {
+	eachTransport(t, func(t *testing.T, serve func(http.Handler) *httptest.Server) {
+		plane := newFakeControlPlane(fixtureRun)
+		plane.heartbeat = func(string) (bool, error) { return true, nil }
+		startDaemon(t, plane, serve, 1, executorFunc(untilCancelled))
+		waitDone(t, plane)
+		if got := plane.completion(fixtureRun).State; got != "cancelled" {
+			t.Fatalf("state = %s", got)
+		}
+	})
+}
+
+func TestDaemonKeepsWorkingWhenHeartbeatsFail(t *testing.T) {
+	eachTransport(t, func(t *testing.T, serve func(http.Handler) *httptest.Server) {
+		plane := newFakeControlPlane(fixtureRun)
+		plane.heartbeat = func(string) (bool, error) {
+			return false, connect.NewError(connect.CodeUnavailable, errors.New("down"))
+		}
+		stopped := atomic.Bool{}
+		startDaemon(t, plane, serve, 1, executorFunc(func(ctx context.Context, _ runnerv1.RunRequest) runner.RunResult {
+			for plane.heartbeatsOf(fixtureRun) < 3 {
+				if ctx.Err() != nil {
+					stopped.Store(true)
+					return runner.RunResult{State: runner.StateCancelled}
+				}
+				time.Sleep(time.Millisecond)
+			}
+			return runner.RunResult{State: runner.StateSucceeded}
+		}))
+		waitDone(t, plane)
+		if stopped.Load() || plane.completion(fixtureRun).State != "succeeded" {
+			t.Fatalf("stopped = %v, state = %s", stopped.Load(), plane.completion(fixtureRun).State)
+		}
+	})
+}
+
+func TestDaemonRetriesACompletionTheControlPlaneSaysToRetry(t *testing.T) {
+	eachTransport(t, func(t *testing.T, serve func(http.Handler) *httptest.Server) {
+		plane := newFakeControlPlane(fixtureRun)
+		refusals := atomic.Int64{}
+		plane.complete = func(_ context.Context, completion runnerv1.Completion) runnerv1.Ack {
+			if refusals.Add(1) <= 3 {
+				return runnerv1.Ack{RunID: completion.RunID, Of: runnerv1.AckCompletion, Error: "database is locked", Retry: true}
+			}
+			return plane.record(completion)
+		}
+		startDaemon(t, plane, serve, 1, executorFunc(func(context.Context, runnerv1.RunRequest) runner.RunResult {
+			return runner.RunResult{State: runner.StateFailed, Error: "exit 1"}
+		}))
+		waitDone(t, plane)
+		if got := plane.completion(fixtureRun); got.State != "failed" || got.Error != "exit 1" {
+			t.Fatalf("completion = %+v", got)
+		}
+	})
+}
+
+// A completion the control plane refuses for good is not sent again: the run
+// is reported once and the slot moves on.
+func TestDaemonDoesNotRetryACompletionRefusedForGood(t *testing.T) {
+	eachTransport(t, func(t *testing.T, serve func(http.Handler) *httptest.Server) {
+		second := "run_0123456789abcdef01234568"
+		plane := newFakeControlPlane(fixtureRun, second)
+		attempts := atomic.Int64{}
+		plane.complete = func(_ context.Context, completion runnerv1.Completion) runnerv1.Ack {
+			if completion.RunID == fixtureRun {
+				attempts.Add(1)
+				return runnerv1.Ack{RunID: completion.RunID, Of: runnerv1.AckCompletion, Error: "run is not active"}
+			}
+			return plane.record(completion)
+		}
+		startDaemon(t, plane, serve, 1, executorFunc(succeed))
+		if id := waitDone(t, plane); id != second {
+			t.Fatalf("completed %q", id)
+		}
+		if got := attempts.Load(); got != 1 {
+			t.Fatalf("sent the refused completion %d times, want once", got)
+		}
+	})
+}
+
+func TestDaemonRunsUpToItsSlots(t *testing.T) {
+	eachTransport(t, func(t *testing.T, serve func(http.Handler) *httptest.Server) {
+		plane := newFakeControlPlane(fixtureRun, "run_0123456789abcdef01234568")
+		release := make(chan struct{})
+		running := atomic.Int64{}
+		startDaemon(t, plane, serve, 2, executorFunc(func(context.Context, runnerv1.RunRequest) runner.RunResult {
+			running.Add(1)
+			<-release
+			return runner.RunResult{State: runner.StateSucceeded}
+		}))
+		waitFor(t, func() bool { return running.Load() == 2 })
+		close(release)
+		waitDone(t, plane)
+		waitDone(t, plane)
+	})
+}
+
+func TestAFullDaemonAsksForNoRun(t *testing.T) {
+	eachTransport(t, func(t *testing.T, serve func(http.Handler) *httptest.Server) {
+		plane := newFakeControlPlane(fixtureRun)
+		release := make(chan struct{})
+		started := make(chan struct{})
+		startDaemon(t, plane, serve, 1, executorFunc(func(context.Context, runnerv1.RunRequest) runner.RunResult {
+			close(started)
+			<-release
+			return runner.RunResult{State: runner.StateSucceeded}
+		}))
+		<-started
+		_, _, before := plane.seen()
+		time.Sleep(50 * time.Millisecond)
+		if _, _, after := plane.seen(); after != before {
+			t.Fatalf("asked for a run while full: %d readies, then %d", before, after)
+		}
+		close(release)
+		waitDone(t, plane)
+	})
 }
 
 func TestStoppingDaemonStillReportsTheRun(t *testing.T) {
-	plane := newFakeControlPlane(fixtureRun)
-	started := make(chan struct{})
-	_, cancel := startDaemon(t, plane, 1, executorFunc(func(ctx context.Context, _ runnerv1.RunRequest) runner.RunResult {
-		close(started)
-		<-ctx.Done()
-		return runner.RunResult{State: runner.StateCancelled}
-	}))
-	<-started
-	cancel()
-	waitDone(t, plane)
-	if got := plane.completion(fixtureRun).State; got != "cancelled" {
-		t.Fatalf("state = %s", got)
-	}
+	eachTransport(t, func(t *testing.T, serve func(http.Handler) *httptest.Server) {
+		plane := newFakeControlPlane(fixtureRun)
+		started := make(chan struct{})
+		_, cancel := startDaemon(t, plane, serve, 1, executorFunc(func(ctx context.Context, _ runnerv1.RunRequest) runner.RunResult {
+			close(started)
+			<-ctx.Done()
+			return runner.RunResult{State: runner.StateCancelled}
+		}))
+		<-started
+		cancel()
+		waitDone(t, plane)
+		if got := plane.completion(fixtureRun).State; got != "cancelled" {
+			t.Fatalf("state = %s", got)
+		}
+	})
 }
 
 func TestOnlyALocalRunnerProbesItsHarnesses(t *testing.T) {
@@ -379,132 +392,88 @@ func (b *lockedBuffer) String() string {
 	return b.buffer.String()
 }
 
-func TestDaemonExplainsARejectedTokenOnceAndBacksOff(t *testing.T) {
-	var polls atomic.Int64
-	var accept atomic.Bool
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		polls.Add(1)
-		if accept.Load() {
-			w.WriteHeader(http.StatusNoContent)
-			return
+// countCalls counts the calls a handler gets to the runner protocol.
+func countCalls(calls *atomic.Int64, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if protocolRequest(r) {
+			calls.Add(1)
 		}
-		http.Error(w, `{"error":"invalid token"}`, http.StatusUnauthorized)
-	}))
-	t.Cleanup(server.Close)
-	log := &lockedBuffer{}
-	daemon := &Daemon{
-		config:       config.Runner{DataDirectory: t.TempDir(), Slots: 2},
-		client:       NewClient(server.URL, "runner-token"),
-		log:          log,
-		pollInterval: 5 * time.Millisecond,
-		maxBackoff:   time.Hour,
-	}
-	ctx, cancel := context.WithCancel(t.Context())
-	finished := make(chan struct{})
-	go func() { _ = daemon.Run(ctx); close(finished) }()
-	time.Sleep(400 * time.Millisecond)
-	cancel()
-	<-finished
+		next.ServeHTTP(w, r)
+	})
+}
 
-	// Two slots polling every 5ms for 400ms would poll about 160 times.
-	// Doubling from 5ms, each slot polls at most 8 times.
-	if got := polls.Load(); got > 20 {
-		t.Fatalf("polled %d times with a rejected token, want backoff", got)
-	}
-	want := "the control plane at " + server.URL + " rejected this runner's token"
-	if got := strings.Count(log.String(), want); got != 1 {
-		t.Fatalf("logged the rejection %d times, want once; log:\n%s", got, log.String())
-	}
-	if !strings.Contains(log.String(), "a different Jidoka") || !strings.Contains(log.String(), "revoked") {
-		t.Fatalf("log does not explain the likely causes:\n%s", log.String())
-	}
-	if strings.Contains(log.String(), "runner poll:") {
-		t.Fatalf("logged each rejected poll:\n%s", log.String())
-	}
+func TestDaemonExplainsARejectedTokenOnceAndBacksOff(t *testing.T) {
+	eachTransport(t, func(t *testing.T, serve func(http.Handler) *httptest.Server) {
+		plane := newFakeControlPlane()
+		plane.reject(true)
+		var calls atomic.Int64
+		server := serve(countCalls(&calls, plane.Handler()))
+		t.Cleanup(server.Close)
+		log := &lockedBuffer{}
+		daemon := testDaemon(t, server.URL, 2, nil)
+		daemon.log = log
+		daemon.maxBackoff = time.Hour
+		cancel := run(t, daemon)
+		time.Sleep(400 * time.Millisecond)
+		cancel()
+
+		// Two slots asking every 5ms for 400ms would ask about 160 times.
+		// Doubling from 5ms, each asks at most 8 times.
+		if got := calls.Load(); got > 20 {
+			t.Fatalf("asked %d times with a rejected token, want backoff", got)
+		}
+		want := "the control plane at " + server.URL + " rejected this runner's token"
+		if got := strings.Count(log.String(), want); got != 1 {
+			t.Fatalf("logged the rejection %d times, want once; log:\n%s", got, log.String())
+		}
+		if !strings.Contains(log.String(), "a different Jidoka") || !strings.Contains(log.String(), "revoked") {
+			t.Fatalf("log does not explain the likely causes:\n%s", log.String())
+		}
+		if strings.Contains(log.String(), "asking the control plane for a run:") {
+			t.Fatalf("logged each rejected request:\n%s", log.String())
+		}
+	})
 }
 
 func TestDaemonRecoversWhenItsTokenIsAcceptedAgain(t *testing.T) {
-	var rejecting atomic.Bool
-	rejecting.Store(true)
-	var polls atomic.Int64
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		polls.Add(1)
-		if rejecting.Load() {
-			http.Error(w, "invalid token", http.StatusUnauthorized)
-			return
-		}
-		w.WriteHeader(http.StatusNoContent)
-	}))
-	t.Cleanup(server.Close)
-	log := &lockedBuffer{}
-	daemon := &Daemon{
-		config:       config.Runner{DataDirectory: t.TempDir(), Slots: 1},
-		client:       NewClient(server.URL, "runner-token"),
-		log:          log,
-		pollInterval: 5 * time.Millisecond,
-		maxBackoff:   20 * time.Millisecond,
-	}
-	ctx, cancel := context.WithCancel(t.Context())
-	finished := make(chan struct{})
-	go func() { _ = daemon.Run(ctx); close(finished) }()
-	t.Cleanup(func() { cancel(); <-finished })
+	eachTransport(t, func(t *testing.T, serve func(http.Handler) *httptest.Server) {
+		plane := newFakeControlPlane()
+		plane.reject(true)
+		server := serve(plane.Handler())
+		t.Cleanup(server.Close)
+		log := &lockedBuffer{}
+		daemon := testDaemon(t, server.URL, 1, executorFunc(succeed))
+		daemon.log = log
+		daemon.maxBackoff = 20 * time.Millisecond
+		run(t, daemon)
 
-	waitFor(t, func() bool { return strings.Contains(log.String(), "rejected this runner's token") })
-	rejecting.Store(false)
-	waitFor(t, func() bool { return strings.Contains(log.String(), "accepted this runner's token") })
-	// Back at the normal interval, polls come quickly again.
-	before := polls.Load()
-	waitFor(t, func() bool { return polls.Load() >= before+10 })
+		waitFor(t, func() bool { return strings.Contains(log.String(), "rejected this runner's token") })
+		plane.reject(false)
+		plane.push(runnerv1.RunRequest{RunID: fixtureRun, Pipeline: "default"})
+		if id := waitDone(t, plane); id != fixtureRun {
+			t.Fatalf("completed %q", id)
+		}
+		waitFor(t, func() bool { return strings.Contains(log.String(), "accepted this runner's token") })
+	})
 }
 
-func waitFor(t *testing.T, condition func() bool) {
-	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
-	for !condition() {
-		if time.Now().After(deadline) {
-			t.Fatal("condition not met in time")
-		}
-		time.Sleep(time.Millisecond)
-	}
-}
-
-func TestDaemonSendsConfiguredLabelsInPoll(t *testing.T) {
+func TestDaemonSendsConfiguredLabelsInItsHello(t *testing.T) {
 	plane := newFakeControlPlane(fixtureRun)
-	server := httptest.NewServer(plane)
+	server := httptest.NewServer(plane.Handler())
 	t.Cleanup(server.Close)
-	daemon := &Daemon{
-		config: config.Runner{
-			DataDirectory: t.TempDir(),
-			Slots:         1,
-			Labels:        []string{"gpu", "macos"},
-		},
-		client: NewClient(server.URL, "runner-token"),
-		executor: executorFunc(func(context.Context, runnerv1.RunRequest) runner.RunResult {
-			return runner.RunResult{State: runner.StateSucceeded}
-		}),
-		log:               io.Discard,
-		pollInterval:      5 * time.Millisecond,
-		heartbeatInterval: 5 * time.Millisecond,
-		eventInterval:     5 * time.Millisecond,
-		retryInterval:     5 * time.Millisecond,
-	}
-	ctx, cancel := context.WithCancel(t.Context())
-	finished := make(chan struct{})
-	go func() { _ = daemon.Run(ctx); close(finished) }()
-	t.Cleanup(func() { cancel(); <-finished })
+	daemon := testDaemon(t, server.URL, 1, executorFunc(succeed))
+	daemon.config.Labels = []string{"gpu", "macos"}
+	run(t, daemon)
 
 	waitDone(t, plane)
-	plane.mu.Lock()
-	labels := plane.poll.Labels
-	plane.mu.Unlock()
-	if got := strings.Join(labels, ","); got != "gpu,macos" {
-		t.Fatalf("poll labels = %q, want gpu,macos", got)
+	if hello, _, _ := plane.seen(); strings.Join(hello.Labels, ",") != "gpu,macos" {
+		t.Fatalf("hello labels = %q, want gpu,macos", hello.Labels)
 	}
 }
 
 func TestDaemonReportsWaitingGateCompletion(t *testing.T) {
 	plane := newFakeControlPlane(fixtureRun)
-	server := httptest.NewServer(plane)
+	server := httptest.NewServer(plane.Handler())
 	t.Cleanup(server.Close)
 	wantCP := &runnerv1.Checkpoint{
 		FailedStep:   "approve-spec",
@@ -513,35 +482,19 @@ func TestDaemonReportsWaitingGateCompletion(t *testing.T) {
 		BaseSHA:      "0000000000000000000000000000000000000000",
 		ControlFiles: map[string]string{"spec.md": "# Spec\n"},
 	}
-	daemon := &Daemon{
-		config: config.Runner{
-			DataDirectory: t.TempDir(),
-			Slots:         1,
-		},
-		client: NewClient(server.URL, "runner-token"),
-		executor: executorFunc(func(context.Context, runnerv1.RunRequest) runner.RunResult {
-			return runner.RunResult{
-				State:       runner.StateWaiting,
-				GateStep:    "approve-spec",
-				GateDetails: "# Spec",
-				Checkpoint:  wantCP,
-				Stages: []runnerv1.StageResult{
-					{Name: "spec", Kind: "step", State: string(runner.StateSucceeded)},
-					{Name: "approve-spec", Kind: "gate", State: runnerv1.StageWaiting},
-					{Name: "implement", Kind: "step", State: runnerv1.StageSkipped},
-				},
-			}
-		}),
-		log:               io.Discard,
-		pollInterval:      5 * time.Millisecond,
-		heartbeatInterval: 5 * time.Millisecond,
-		eventInterval:     5 * time.Millisecond,
-		retryInterval:     5 * time.Millisecond,
-	}
-	ctx, cancel := context.WithCancel(t.Context())
-	finished := make(chan struct{})
-	go func() { _ = daemon.Run(ctx); close(finished) }()
-	t.Cleanup(func() { cancel(); <-finished })
+	run(t, testDaemon(t, server.URL, 1, executorFunc(func(context.Context, runnerv1.RunRequest) runner.RunResult {
+		return runner.RunResult{
+			State:       runner.StateWaiting,
+			GateStep:    "approve-spec",
+			GateDetails: "# Spec",
+			Checkpoint:  wantCP,
+			Stages: []runnerv1.StageResult{
+				{Name: "spec", Kind: "step", State: string(runner.StateSucceeded)},
+				{Name: "approve-spec", Kind: "gate", State: runnerv1.StageWaiting},
+				{Name: "implement", Kind: "step", State: runnerv1.StageSkipped},
+			},
+		}
+	})))
 
 	waitDone(t, plane)
 	got := plane.completion(fixtureRun)
@@ -555,34 +508,15 @@ func TestDaemonReportsWaitingGateCompletion(t *testing.T) {
 
 func TestDaemonReportsTriggerRequestsOnCompletion(t *testing.T) {
 	plane := newFakeControlPlane(fixtureRun)
-	server := httptest.NewServer(plane)
+	server := httptest.NewServer(plane.Handler())
 	t.Cleanup(server.Close)
 	wantTriggers := []runnerv1.TriggerRequest{
 		{Step: "start-tests", Pipeline: "gpu-tests"},
 		{Step: "start-deploy", Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}},
 	}
-	daemon := &Daemon{
-		config: config.Runner{
-			DataDirectory: t.TempDir(),
-			Slots:         1,
-		},
-		client: NewClient(server.URL, "runner-token"),
-		executor: executorFunc(func(context.Context, runnerv1.RunRequest) runner.RunResult {
-			return runner.RunResult{
-				State:    runner.StateSucceeded,
-				Triggers: wantTriggers,
-			}
-		}),
-		log:               io.Discard,
-		pollInterval:      5 * time.Millisecond,
-		heartbeatInterval: 5 * time.Millisecond,
-		eventInterval:     5 * time.Millisecond,
-		retryInterval:     5 * time.Millisecond,
-	}
-	ctx, cancel := context.WithCancel(t.Context())
-	finished := make(chan struct{})
-	go func() { _ = daemon.Run(ctx); close(finished) }()
-	t.Cleanup(func() { cancel(); <-finished })
+	run(t, testDaemon(t, server.URL, 1, executorFunc(func(context.Context, runnerv1.RunRequest) runner.RunResult {
+		return runner.RunResult{State: runner.StateSucceeded, Triggers: wantTriggers}
+	})))
 
 	waitDone(t, plane)
 	got := plane.completion(fixtureRun)
@@ -591,7 +525,7 @@ func TestDaemonReportsTriggerRequestsOnCompletion(t *testing.T) {
 	}
 }
 
-func TestDaemonDefaultsSeparateCompletionTimeoutFromDefaultTimeout(t *testing.T) {
+func TestDaemonDefaultsSeparateCompletionTimeoutFromCallTimeout(t *testing.T) {
 	tokenFile := filepath.Join(t.TempDir(), "token")
 	if err := os.WriteFile(tokenFile, []byte("runner-token\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -600,294 +534,132 @@ func TestDaemonDefaultsSeparateCompletionTimeoutFromDefaultTimeout(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if daemon.client.timeout != 15*time.Second {
-		t.Fatalf("client default timeout = %v, want 15s", daemon.client.timeout)
-	}
-	if daemon.client.http.Timeout != 0 {
-		t.Fatalf("http.Client.Timeout = %v, want 0 so per-request timeouts govern /complete", daemon.client.http.Timeout)
-	}
-	if daemon.completeTimeout < 90*time.Second {
-		t.Fatalf("completeTimeout = %v, want >= 90s", daemon.completeTimeout)
+	if daemon.callTimeout != 15*time.Second || daemon.completeTimeout < 90*time.Second {
+		t.Fatalf("callTimeout = %v, completeTimeout = %v, want 15s and at least 90s", daemon.callTimeout, daemon.completeTimeout)
 	}
 	if daemon.retryTimeout <= 0 || daemon.retryMaxBackoff <= daemon.retryInterval {
 		t.Fatalf("retry config = (interval=%v maxBackoff=%v timeout=%v)", daemon.retryInterval, daemon.retryMaxBackoff, daemon.retryTimeout)
 	}
 }
 
-func TestDaemonSlowCompletionSucceedsPastDefaultClientTimeout(t *testing.T) {
-	const slowResponse = 100 * time.Millisecond
-	completed := make(chan runnerv1.Completion, 1)
-	shutdown := make(chan struct{})
-	var polls atomic.Int64
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch {
-		case strings.HasSuffix(r.URL.Path, "/slow-default"):
-			_, _ = io.Copy(io.Discard, r.Body)
+// A completion may take the control plane longer than a heartbeat, so it
+// waits for its own, longer timeout.
+func TestDaemonSlowCompletionSucceedsPastTheCallTimeout(t *testing.T) {
+	eachTransport(t, func(t *testing.T, serve func(http.Handler) *httptest.Server) {
+		plane := newFakeControlPlane(fixtureRun)
+		plane.complete = func(ctx context.Context, completion runnerv1.Completion) runnerv1.Ack {
 			select {
-			case <-time.After(slowResponse):
-				w.WriteHeader(http.StatusNoContent)
-			case <-r.Context().Done():
-			case <-shutdown:
-			}
-		case strings.HasSuffix(r.URL.Path, "/runners/poll"):
-			if polls.Add(1) == 1 {
-				_ = json.NewEncoder(w).Encode(runnerv1.RunRequest{RunID: fixtureRun, Pipeline: "default"})
-				return
-			}
-			w.WriteHeader(http.StatusNoContent)
-		case strings.HasSuffix(r.URL.Path, "/heartbeat"):
-			_ = json.NewEncoder(w).Encode(runnerv1.HeartbeatResponse{})
-		case strings.HasSuffix(r.URL.Path, "/complete"):
-			select {
-			case <-time.After(slowResponse):
-				var completion runnerv1.Completion
-				_ = json.NewDecoder(r.Body).Decode(&completion)
-				w.WriteHeader(http.StatusNoContent)
-				completed <- completion
-			case <-r.Context().Done():
-			case <-shutdown:
+			case <-time.After(100 * time.Millisecond):
+				return plane.record(completion)
+			case <-ctx.Done():
+				return runnerv1.Ack{RunID: completion.RunID, Of: runnerv1.AckCompletion, Error: "gone", Retry: true}
 			}
 		}
-	}))
-	t.Cleanup(func() {
-		close(shutdown)
-		server.Close()
+		server := serve(plane.Handler())
+		t.Cleanup(server.Close)
+		daemon := testDaemon(t, server.URL, 1, executorFunc(succeed))
+		daemon.callTimeout = 25 * time.Millisecond
+		daemon.completeTimeout = 500 * time.Millisecond
+		daemon.retryTimeout = 2 * time.Second
+		run(t, daemon)
+		waitDone(t, plane)
+		if got := plane.completion(fixtureRun).State; got != "succeeded" {
+			t.Fatalf("completion state = %q, want succeeded", got)
+		}
 	})
-
-	client := NewClient(server.URL, "runner-token")
-	client.timeout = 25 * time.Millisecond
-
-	// Confirm normal client.Post enforces the shorter default timeout.
-	if err := client.Post(t.Context(), "/slow-default", struct{}{}, nil); err == nil {
-		t.Fatal("default client.Post succeeded past short timeout, want timeout error")
-	}
-
-	// Confirm /complete uses the dedicated completion timeout and succeeds.
-	daemon := &Daemon{
-		config: config.Runner{DataDirectory: t.TempDir(), Slots: 1},
-		client: client,
-		executor: executorFunc(func(context.Context, runnerv1.RunRequest) runner.RunResult {
-			return runner.RunResult{State: runner.StateSucceeded}
-		}),
-		log:               io.Discard,
-		pollInterval:      5 * time.Millisecond,
-		heartbeatInterval: 5 * time.Millisecond,
-		eventInterval:     5 * time.Millisecond,
-		retryInterval:     5 * time.Millisecond,
-		completeTimeout:   500 * time.Millisecond,
-		retryTimeout:      2 * time.Second,
-	}
-	ctx, cancel := context.WithCancel(t.Context())
-	finished := make(chan struct{})
-	go func() { _ = daemon.Run(ctx); close(finished) }()
-	t.Cleanup(func() { cancel(); <-finished })
-
-	select {
-	case got := <-completed:
-		if got.State != "succeeded" {
-			t.Fatalf("completion state = %q, want succeeded", got.State)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("slow completion did not succeed")
-	}
 }
 
-func TestDaemonGivesUpOnPersistentCompletion5xxStopsLeaseAndFreesSlot(t *testing.T) {
-	secondRun := "run_0123456789abcdef01234568"
-	var mu sync.Mutex
-	queue := []string{fixtureRun, secondRun}
-	var firstAttempts []time.Time
-	heartbeats := map[string]int{}
-	doneSecond := make(chan runnerv1.Completion, 1)
-
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch {
-		case strings.HasSuffix(r.URL.Path, "/runners/poll"):
-			mu.Lock()
-			if len(queue) == 0 {
-				mu.Unlock()
-				w.WriteHeader(http.StatusNoContent)
-				return
-			}
-			id := queue[0]
-			queue = queue[1:]
-			mu.Unlock()
-			_ = json.NewEncoder(w).Encode(runnerv1.RunRequest{RunID: id, Pipeline: "default"})
-		case strings.HasSuffix(r.URL.Path, "/heartbeat"):
-			id := strings.Split(r.URL.Path, "/")[4]
-			mu.Lock()
-			heartbeats[id]++
-			mu.Unlock()
-			_ = json.NewEncoder(w).Encode(runnerv1.HeartbeatResponse{})
-		case strings.HasSuffix(r.URL.Path, "/complete"):
-			id := strings.Split(r.URL.Path, "/")[4]
-			if id == fixtureRun {
+func TestDaemonGivesUpOnACompletionRefusedUntilItsBudgetEndsAndFreesTheSlot(t *testing.T) {
+	eachTransport(t, func(t *testing.T, serve func(http.Handler) *httptest.Server) {
+		second := "run_0123456789abcdef01234568"
+		plane := newFakeControlPlane(fixtureRun, second)
+		var mu sync.Mutex
+		var attempts []time.Time
+		plane.complete = func(_ context.Context, completion runnerv1.Completion) runnerv1.Ack {
+			if completion.RunID == fixtureRun {
 				mu.Lock()
-				firstAttempts = append(firstAttempts, time.Now())
+				attempts = append(attempts, time.Now())
 				mu.Unlock()
-				w.WriteHeader(http.StatusServiceUnavailable)
-				return
+				return runnerv1.Ack{RunID: completion.RunID, Of: runnerv1.AckCompletion, Error: "database is down", Retry: true}
 			}
-			var completion runnerv1.Completion
-			_ = json.NewDecoder(r.Body).Decode(&completion)
-			w.WriteHeader(http.StatusNoContent)
-			doneSecond <- completion
+			return plane.record(completion)
 		}
-	}))
-	t.Cleanup(server.Close)
+		server := serve(plane.Handler())
+		t.Cleanup(server.Close)
+		log := &lockedBuffer{}
+		daemon := testDaemon(t, server.URL, 1, executorFunc(succeed))
+		daemon.log = log
+		daemon.retryInterval = 10 * time.Millisecond
+		daemon.retryMaxBackoff = 80 * time.Millisecond
+		daemon.retryTimeout = 180 * time.Millisecond
+		daemon.completeTimeout = 50 * time.Millisecond
+		run(t, daemon)
 
-	log := &lockedBuffer{}
-	daemon := &Daemon{
-		config: config.Runner{DataDirectory: t.TempDir(), Slots: 1},
-		client: NewClient(server.URL, "runner-token"),
-		executor: executorFunc(func(context.Context, runnerv1.RunRequest) runner.RunResult {
-			return runner.RunResult{State: runner.StateSucceeded}
-		}),
-		log:               log,
-		pollInterval:      5 * time.Millisecond,
-		heartbeatInterval: 5 * time.Millisecond,
-		eventInterval:     5 * time.Millisecond,
-		retryInterval:     10 * time.Millisecond,
-		retryMaxBackoff:   80 * time.Millisecond,
-		retryTimeout:      180 * time.Millisecond,
-		completeTimeout:   50 * time.Millisecond,
-	}
-	ctx, cancel := context.WithCancel(t.Context())
-	finished := make(chan struct{})
-	go func() { _ = daemon.Run(ctx); close(finished) }()
-	t.Cleanup(func() { cancel(); <-finished })
-
-	// The single slot must abandon the persistently failing first run and
-	// pick up and complete the second run.
-	select {
-	case got := <-doneSecond:
-		if got.State != "succeeded" {
-			t.Fatalf("second run state = %q, want succeeded", got.State)
+		// The single slot abandons the first run and takes the second.
+		if id := waitDone(t, plane); id != second {
+			t.Fatalf("completed %q", id)
 		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("runner slot remained wedged on persistent 503 completion")
-	}
 
-	// Heartbeats for the abandoned first run must have stopped completely.
-	mu.Lock()
-	beatsAfterRelease := heartbeats[fixtureRun]
-	attempts := append([]time.Time(nil), firstAttempts...)
-	mu.Unlock()
-	time.Sleep(40 * time.Millisecond)
-	mu.Lock()
-	beatsLater := heartbeats[fixtureRun]
-	mu.Unlock()
-	if beatsLater != beatsAfterRelease {
-		t.Fatalf("lease kept renewing after giving up: %d then %d heartbeats", beatsAfterRelease, beatsLater)
-	}
-
-	// Must have retried more than once with backoff (not a tight 10ms loop of ~18+ attempts).
-	if len(attempts) < 2 || len(attempts) > 10 {
-		t.Fatalf("attempts = %d, want between 2 and 10 with exponential backoff", len(attempts))
-	}
-	if !strings.Contains(log.String(), "jidoka: report run "+fixtureRun) {
-		t.Fatalf("expected failure log for %s, got:\n%s", fixtureRun, log.String())
-	}
-	if _, err := os.Stat(daemon.runDirectory(fixtureRun)); !os.IsNotExist(err) {
-		t.Fatalf("abandoned run directory was not cleaned up: %v", err)
-	}
+		// The lease of the abandoned run is no longer renewed.
+		before := plane.heartbeatsOf(fixtureRun)
+		time.Sleep(40 * time.Millisecond)
+		if after := plane.heartbeatsOf(fixtureRun); after != before {
+			t.Fatalf("lease kept renewing after giving up: %d then %d heartbeats", before, after)
+		}
+		// It retried with backoff, not in a tight 10ms loop of 18 or more.
+		mu.Lock()
+		count := len(attempts)
+		mu.Unlock()
+		if count < 2 || count > 10 {
+			t.Fatalf("attempts = %d, want between 2 and 10 with exponential backoff", count)
+		}
+		if !strings.Contains(log.String(), "jidoka: report run "+fixtureRun) {
+			t.Fatalf("expected failure log for %s, got:\n%s", fixtureRun, log.String())
+		}
+		if _, err := os.Stat(daemon.runDirectory(fixtureRun)); !os.IsNotExist(err) {
+			t.Fatalf("abandoned run directory was not cleaned up: %v", err)
+		}
+	})
 }
 
-func TestDaemonGivesUpOnPersistentCompletionTimeoutStopsLeaseAndFreesSlot(t *testing.T) {
-	secondRun := "run_0123456789abcdef01234568"
-	var mu sync.Mutex
-	queue := []string{fixtureRun, secondRun}
-	var firstAttempts atomic.Int64
-	heartbeats := map[string]int{}
-	doneSecond := make(chan runnerv1.Completion, 1)
-	shutdown := make(chan struct{})
-
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch {
-		case strings.HasSuffix(r.URL.Path, "/runners/poll"):
-			mu.Lock()
-			if len(queue) == 0 {
-				mu.Unlock()
-				w.WriteHeader(http.StatusNoContent)
-				return
+func TestDaemonGivesUpOnACompletionNeverAnsweredAndFreesTheSlot(t *testing.T) {
+	eachTransport(t, func(t *testing.T, serve func(http.Handler) *httptest.Server) {
+		second := "run_0123456789abcdef01234568"
+		plane := newFakeControlPlane(fixtureRun, second)
+		var attempts atomic.Int64
+		plane.complete = func(ctx context.Context, completion runnerv1.Completion) runnerv1.Ack {
+			if completion.RunID == fixtureRun {
+				attempts.Add(1)
+				<-ctx.Done()
+				return runnerv1.Ack{RunID: completion.RunID, Of: runnerv1.AckCompletion, Error: "gone", Retry: true}
 			}
-			id := queue[0]
-			queue = queue[1:]
-			mu.Unlock()
-			_ = json.NewEncoder(w).Encode(runnerv1.RunRequest{RunID: id, Pipeline: "default"})
-		case strings.HasSuffix(r.URL.Path, "/heartbeat"):
-			id := strings.Split(r.URL.Path, "/")[4]
-			mu.Lock()
-			heartbeats[id]++
-			mu.Unlock()
-			_ = json.NewEncoder(w).Encode(runnerv1.HeartbeatResponse{})
-		case strings.HasSuffix(r.URL.Path, "/complete"):
-			id := strings.Split(r.URL.Path, "/")[4]
-			if id == fixtureRun {
-				_, _ = io.Copy(io.Discard, r.Body)
-				firstAttempts.Add(1)
-				select {
-				case <-r.Context().Done():
-				case <-shutdown:
-				}
-				return
-			}
-			var completion runnerv1.Completion
-			_ = json.NewDecoder(r.Body).Decode(&completion)
-			w.WriteHeader(http.StatusNoContent)
-			doneSecond <- completion
+			return plane.record(completion)
 		}
-	}))
-	t.Cleanup(func() {
-		close(shutdown)
-		server.Close()
+		server := serve(plane.Handler())
+		t.Cleanup(server.Close)
+		daemon := testDaemon(t, server.URL, 1, executorFunc(succeed))
+		daemon.retryInterval = 10 * time.Millisecond
+		daemon.retryMaxBackoff = 40 * time.Millisecond
+		daemon.retryTimeout = 160 * time.Millisecond
+		daemon.completeTimeout = 35 * time.Millisecond
+		run(t, daemon)
+
+		if id := waitDone(t, plane); id != second {
+			t.Fatalf("completed %q", id)
+		}
+		before := plane.heartbeatsOf(fixtureRun)
+		time.Sleep(40 * time.Millisecond)
+		if after := plane.heartbeatsOf(fixtureRun); after != before {
+			t.Fatalf("lease kept renewing after the budget ran out: %d then %d heartbeats", before, after)
+		}
+		if got := attempts.Load(); got < 2 {
+			t.Fatalf("attempts = %d, want at least 2 timed-out attempts before giving up", got)
+		}
 	})
-
-	daemon := &Daemon{
-		config: config.Runner{DataDirectory: t.TempDir(), Slots: 1},
-		client: NewClient(server.URL, "runner-token"),
-		executor: executorFunc(func(context.Context, runnerv1.RunRequest) runner.RunResult {
-			return runner.RunResult{State: runner.StateSucceeded}
-		}),
-		log:               io.Discard,
-		pollInterval:      5 * time.Millisecond,
-		heartbeatInterval: 5 * time.Millisecond,
-		eventInterval:     5 * time.Millisecond,
-		retryInterval:     10 * time.Millisecond,
-		retryMaxBackoff:   40 * time.Millisecond,
-		retryTimeout:      160 * time.Millisecond,
-		completeTimeout:   35 * time.Millisecond,
-	}
-	ctx, cancel := context.WithCancel(t.Context())
-	finished := make(chan struct{})
-	go func() { _ = daemon.Run(ctx); close(finished) }()
-	t.Cleanup(func() { cancel(); <-finished })
-
-	select {
-	case got := <-doneSecond:
-		if got.State != "succeeded" {
-			t.Fatalf("second run state = %q, want succeeded", got.State)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("runner slot remained wedged on persistent completion timeouts")
-	}
-
-	mu.Lock()
-	beatsAfterRelease := heartbeats[fixtureRun]
-	mu.Unlock()
-	time.Sleep(40 * time.Millisecond)
-	mu.Lock()
-	beatsLater := heartbeats[fixtureRun]
-	mu.Unlock()
-	if beatsLater != beatsAfterRelease {
-		t.Fatalf("lease kept renewing after timeout budget exhausted: %d then %d heartbeats", beatsAfterRelease, beatsLater)
-	}
-	if got := firstAttempts.Load(); got < 2 {
-		t.Fatalf("firstAttempts = %d, want >= 2 timed-out attempts before giving up", got)
-	}
 }
 
 func TestRetryBoundsAndNonRetryableErrors(t *testing.T) {
+	unavailable := connect.NewError(connect.CodeUnavailable, errors.New("down"))
 	t.Run("stops at retryMaxAttempts", func(t *testing.T) {
 		d := &Daemon{
 			retryInterval:    time.Millisecond,
@@ -897,27 +669,33 @@ func TestRetryBoundsAndNonRetryableErrors(t *testing.T) {
 		attempts := 0
 		err := d.retry(t.Context(), time.Second, time.Second, func(context.Context) error {
 			attempts++
-			return &ResponseError{Status: http.StatusServiceUnavailable}
+			return unavailable
 		})
 		if err == nil || attempts != 3 {
 			t.Fatalf("attempts = %d, err = %v; want 3 attempts with error", attempts, err)
 		}
 	})
 
-	t.Run("does not retry permanent 4xx", func(t *testing.T) {
-		d := &Daemon{
-			retryInterval:   time.Millisecond,
-			retryMaxBackoff: 4 * time.Millisecond,
-		}
-		attempts := 0
-		err := d.retry(t.Context(), time.Second, time.Second, func(context.Context) error {
-			attempts++
-			return &ResponseError{Status: http.StatusConflict}
+	for name, permanent := range map[string]error{
+		"a refusal for good":         &refusal{runnerv1.Ack{Error: "run is not active"}},
+		"a permission error":         connect.NewError(connect.CodePermissionDenied, errors.New("not a runner token")),
+		"an error of the runner own": errors.New("corrupt event spool"),
+	} {
+		t.Run("does not retry "+name, func(t *testing.T) {
+			d := &Daemon{
+				retryInterval:   time.Millisecond,
+				retryMaxBackoff: 4 * time.Millisecond,
+			}
+			attempts := 0
+			err := d.retry(t.Context(), time.Second, time.Second, func(context.Context) error {
+				attempts++
+				return permanent
+			})
+			if err == nil || attempts != 1 {
+				t.Fatalf("attempts = %d, err = %v; want 1 attempt with error", attempts, err)
+			}
 		})
-		if err == nil || attempts != 1 {
-			t.Fatalf("attempts = %d, err = %v; want 1 attempt with error", attempts, err)
-		}
-	})
+	}
 
 	t.Run("retries context.DeadlineExceeded until success", func(t *testing.T) {
 		d := &Daemon{

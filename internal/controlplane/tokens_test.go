@@ -202,10 +202,10 @@ func TestCreateAndRegenerateTokensFromTheWebApp(t *testing.T) {
 	if sessionCookieIn(regenerated.Header()) != nil {
 		t.Fatal("regenerating another token touched the cookie")
 	}
-	if oldResp, _ := f.call(t, http.MethodPost, "/api/v1/runners/poll", runnerCreated.Secret, struct{}{}); oldResp.StatusCode != http.StatusUnauthorized {
+	if oldResp, _ := f.call(t, http.MethodPost, exchangePath, runnerCreated.Secret, struct{}{}); oldResp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("old runner token still works: %d", oldResp.StatusCode)
 	}
-	if newResp, _ := f.call(t, http.MethodPost, "/api/v1/runners/poll", again.Secret, struct{}{}); newResp.StatusCode != http.StatusNoContent {
+	if newResp, _ := f.call(t, http.MethodPost, exchangePath, again.Secret, struct{}{}); newResp.StatusCode != http.StatusOK {
 		t.Fatalf("new runner token failed: %d", newResp.StatusCode)
 	}
 	if _, err := f.regenerateToken("missing", f.token); codeOf(err) != connect.CodeNotFound {

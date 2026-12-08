@@ -76,9 +76,7 @@ func pauseJobAtGate(t *testing.T, f *fixture, key, details string) jobstore.Job 
 			{Name: "publish", Kind: "step", State: runnerv1.StageSkipped},
 		},
 	}
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+runReq.RunID+"/complete", f.token, completion); resp.StatusCode != http.StatusNoContent {
-		t.Fatalf("complete waiting status = %d: %s", resp.StatusCode, body)
-	}
+	f.mustComplete(t, f.token, runReq.RunID, completion)
 	tk, err := f.store.Job(t.Context(), created.Id)
 	if err != nil {
 		t.Fatal(err)

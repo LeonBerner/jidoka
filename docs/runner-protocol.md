@@ -1,0 +1,211 @@
+# Runner protocol
+
+A runner talks to the control plane through one Connect service, `jidoka.runner.v1.RunnerProtocol`.
+The runner always dials out, so it needs no inbound route. This page is the specification. The
+Go types are in [`api/runner/v1`](../api/runner/v1), and `api/runner/v1/testdata/*.json` pins the
+JSON of every message.
+
+The control plane and its runners ship together. The protocol has no version negotiation
+([ADR 0002](adr/0002-no-backward-compatibility.md)), so upgrade both at once.
+
+## Procedures
+
+| Procedure | Kind | Request | Response |
+| --- | --- | --- | --- |
+| `/api/jidoka.runner.v1.RunnerProtocol/Connect` | Bidirectional stream | `RunnerMessage` stream | `ControlMessage` stream |
+| `/api/jidoka.runner.v1.RunnerProtocol/Exchange` | Unary | `ExchangeRequest` | `ExchangeResponse` |
+| `/api/jidoka.runner.v1.RunnerProtocol/RefreshToken` | Unary | `RefreshTokenRequest` | `RefreshedToken` |
+
+`Connect` is the normal path. `Exchange` is the fallback for a network that cannot hold a
+stream. `RefreshToken` gives a running step a new forge token.
+
+## Transport
+
+- Every call uses the [Connect protocol](https://connectrpc.com/docs/protocol) with the JSON
+  codec: `Content-Type: application/json` for a unary call and `application/connect+json` for
+  the stream. Messages are the JSON objects below, not protobuf JSON.
+- `Connect` needs HTTP/2. Over `http://`, the runner uses HTTP/2 with prior knowledge (h2c),
+  which `jidoka start` accepts. Over `https://`, the runner and the server agree on HTTP/2 with
+  TLS ALPN. A server or proxy that speaks only HTTP/1.1 refuses the stream.
+- `Exchange` and `RefreshToken` work over HTTP/1.1 and HTTP/2.
+- Errors are Connect errors. A runner reads the code, not the HTTP status.
+
+## Authentication
+
+Every call sends `Authorization: Bearer <runner token>`. The control plane ignores cookies on
+these procedures.
+
+| Case | Code |
+| --- | --- |
+| No token, or a token the control plane does not know | `unauthenticated` |
+| A token that is not a runner token | `permission_denied` |
+| A legacy token with no role, on a public deployment | `permission_denied` |
+
+A runner that gets `unauthenticated` keeps trying less often and logs the refusal once.
+
+The token's name is the runner's name. A runner can act only on runs that the control plane
+assigned to that name.
+
+An open stream checks its token again every 5 seconds. When someone revokes or replaces the
+token, the stream ends with `unauthenticated` or `permission_denied`.
+
+## Messages
+
+### Hello
+
+`Hello` says what the runner is. It is the first message on a stream, and the `hello` of every
+`ExchangeRequest`.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `harnesses` | string array | `steps`, and every agent harness the runner found when `probed` is true |
+| `labels` | string array | Host labels that pipelines and jobs select with `runs_on` |
+| `probed` | bool | The runner looked for its harnesses. When false, it takes a run for any agent. |
+| `kind` | string | `local`, `docker`, `docker (runsc)` or `kubernetes`, shown on the fleet page |
+| `slots` | int | How many runs the runner executes at once |
+
+### RunnerMessage
+
+A `RunnerMessage` sets exactly one field.
+
+| Field | Body | Meaning |
+| --- | --- | --- |
+| `hello` | `Hello` | Opens a stream. It is valid only as the first message. |
+| `ready` | `{}` | One slot is free. The runner asks for one run. |
+| `heartbeat` | `{"run_id"}` | Renews the lease on a run the runner holds |
+| `events` | `{"run_id", "events"}` | The run's next events, in sequence order |
+| `completion` | `Completion` | Ends a run. Its `run_id` names the run. |
+
+`events` holds at most 128 `RunEvent` objects and 512 KiB in all. A `RunEvent` has `sequence`,
+`time`, `type`, and optionally `stream`, `message`, `encoding` and `data`. Sequences increase
+by one from 1 within a run.
+
+`Completion` carries the run's end state, report, stage results, token and cost totals, and
+optionally a patch, a checkpoint, a gate step, triggered pipelines and the branch's change.
+[`completion.json`](../api/runner/v1/testdata/completion.json) shows every field.
+
+### ControlMessage
+
+A `ControlMessage` sets exactly one field.
+
+| Field | Body | Meaning |
+| --- | --- | --- |
+| `welcome` | `{}` | Answers a stream's `hello`. The stream holds. |
+| `run` | `RunRequest` | A run assigned to the runner, for one of its `ready` messages |
+| `cancel` | `{"run_id"}` | Stop the run |
+| `ack` | `Ack` | Answers one `events` or `completion` message |
+
+[`run_request.json`](../api/runner/v1/testdata/run_request.json) shows every field of a
+`RunRequest`.
+
+`Ack` has these fields:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `run_id` | string | The run the answered message was for |
+| `of` | string | `events` or `completion` |
+| `cursor` | int | For `events`, the sequence of the last event the control plane has stored for the run |
+| `error` | string | Empty when the control plane recorded the message |
+| `retry` | bool | When `error` is set, sending the same message again may succeed |
+
+## The stream
+
+1. The runner opens `Connect` and sends `hello`.
+2. The control plane records the runner on the fleet page and answers `welcome`. A runner that
+   gets no `welcome` within 10 seconds treats the stream as failed. While the stream is open,
+   the control plane records the runner again every 5 seconds, so the runner stays online.
+3. The runner sends one `ready` for each free slot.
+4. The control plane answers each `ready` with at most one `run`. It sends the `run` as soon as
+   a run the runner can take is queued, so a runner never polls. A `ready` lasts only as long
+   as its stream. After a reconnect, the runner sends `ready` again for each free slot.
+5. While a run executes, the runner sends `heartbeat` for it every 30 seconds and `events`
+   about once a second. Only one `events` message per run is unanswered at a time.
+6. When the run ends, the runner sends its last `events`, then `completion`. It sends `ready`
+   again when the slot is free.
+
+Each message is independent of the others on the stream. The control plane may answer
+messages for different runs out of order.
+
+### Leases and cancellation
+
+Each run has a 10-minute lease. A `heartbeat` renews it. When a lease expires, the control
+plane treats the runner as lost and the job's retry policy decides what happens next.
+
+The control plane sends `cancel` when someone cancels the run, or when the run is not active
+or not this runner's. On the stream, the control plane sends `cancel` as soon as the run's job
+changes. It also answers a `heartbeat` for such a run with `cancel`. A runner that gets
+`cancel` stops the run, then still sends `events` and `completion`.
+
+### Acknowledgements
+
+- After an `ack` of `events`, the runner sends only events with a sequence above `cursor`.
+- After an `ack` of `completion` with no `error`, the run is over. The runner deletes its files.
+- After an `ack` with `retry` true, the runner sends the same message again, with backoff.
+- After an `ack` with `retry` false, sending the message again cannot help. The runner logs
+  the error and stops sending it.
+- When the stream breaks before an `ack` arrives, the runner sends the message again on the
+  next stream. The control plane records each event once by its sequence, and a second
+  `completion` for a run that has ended gets an `ack` with an `error` and `retry` false.
+
+## The fallback
+
+A runner uses `Exchange` when `Connect` fails and `Exchange` succeeds. That happens behind a
+proxy that speaks only HTTP/1.1, such as Cloud Run without HTTP/2 end to end. The runner logs
+one line when it falls back.
+
+`ExchangeRequest` has these fields:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `hello` | `Hello` | The runner's `Hello`, in every request |
+| `messages` | `RunnerMessage` array | The messages to send, never `hello` |
+| `wait_millis` | int | How long the control plane may hold the call open for a run. The control plane caps it at 25,000. |
+
+The control plane handles the messages in order. `ExchangeResponse.messages` holds its
+answers: a `run` for each `ready` it could fill, a `cancel` for each `heartbeat` whose run
+stops, and an `ack` for each `events` and `completion`.
+
+When the request has a `ready`, no run is queued for the runner, and nothing else needs an
+answer, the control plane holds the call for up to `wait_millis`. It answers as soon as a run
+is queued, or with no messages when the time is up. This is a long poll.
+
+The runner sends one waiting `Exchange` with one `ready` for each free slot. It sends
+`heartbeat`, `events` and `completion` in their own `Exchange` with no wait. In the fallback,
+`cancel` arrives only in the answer to a `heartbeat`.
+
+## Token refresh
+
+A local runner gives a step a forge token that expires. Before a step, the runner calls
+`RefreshToken` with `{"run_id"}` and gets `{"token"}`.
+
+| Case | Code |
+| --- | --- |
+| The control plane has no GitHub App | `not_found` |
+| The run does not exist | `not_found` |
+| The run is another runner's | `permission_denied` |
+| The run is not running | `failed_precondition` |
+
+## Example
+
+A runner with one slot, on the stream. Each line is one message.
+
+```text
+runner  {"hello":{"harnesses":["steps","claude"],"probed":true,"kind":"local","slots":1}}
+plane   {"welcome":{}}
+runner  {"ready":{}}
+plane   {"run":{"run_id":"run_0123456789abcdef01234567","job_id":"j_0123456789abcdef", ...}}
+runner  {"events":{"run_id":"run_0123456789abcdef01234567","events":[{"sequence":1, ...}]}}
+plane   {"ack":{"run_id":"run_0123456789abcdef01234567","of":"events","cursor":1}}
+runner  {"heartbeat":{"run_id":"run_0123456789abcdef01234567"}}
+runner  {"completion":{"run_id":"run_0123456789abcdef01234567","state":"succeeded", ...}}
+plane   {"ack":{"run_id":"run_0123456789abcdef01234567","of":"completion"}}
+runner  {"ready":{}}
+```
+
+The same first run over the fallback, with `curl`:
+
+```sh
+curl -X POST -H "Authorization: Bearer $RUNNER_TOKEN" -H "Content-Type: application/json" \
+	-d '{"hello":{"harnesses":["steps"]},"messages":[{"ready":{}}],"wait_millis":25000}' \
+	http://127.0.0.1:7331/api/jidoka.runner.v1.RunnerProtocol/Exchange
+```

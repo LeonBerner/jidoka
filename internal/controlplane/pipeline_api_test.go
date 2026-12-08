@@ -1,7 +1,6 @@
 package controlplane
 
 import (
-	"net/http"
 	"strings"
 	"testing"
 
@@ -135,13 +134,11 @@ func TestCreateJobUnknownPipelineAndChildPipeline(t *testing.T) {
 	if err != nil || runReq == nil {
 		t.Fatalf("Assign = %+v, err = %v", runReq, err)
 	}
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+runReq.RunID+"/complete", f.token, runnerv1.Completion{
+	f.mustComplete(t, f.token, runReq.RunID, runnerv1.Completion{
 		State:    string(runs.Succeeded),
 		Report:   &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done."},
 		Triggers: []runnerv1.TriggerRequest{{Step: "trigger-deploy", Pipeline: "deploy"}},
-	}); resp.StatusCode != http.StatusNoContent {
-		t.Fatalf("complete status = %d: %s", resp.StatusCode, body)
-	}
+	})
 
 	detail := f.jobDetail(t, parent.Id)
 	if len(detail.Children) != 1 || detail.Children[0].Pipeline != "deploy" {

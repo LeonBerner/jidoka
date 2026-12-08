@@ -19,7 +19,6 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1mcp"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
@@ -360,10 +359,9 @@ func TestMCPToolsRunTheConnectProcedures(t *testing.T) {
 
 	// get_run_output reads what the job's run printed, as text.
 	advance(t, f.server.engine, jobID)
-	_, polled := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
-	var runRequest runnerv1.RunRequest
-	if err := json.Unmarshal(polled, &runRequest); err != nil || runRequest.JobID != jobID {
-		t.Fatalf("polled %s for the job, err = %v", polled, err)
+	runRequest := f.mustNextRun(t, f.token, stepsHello)
+	if runRequest.JobID != jobID {
+		t.Fatalf("given run %+v for job %s", runRequest, jobID)
 	}
 	f.ingest(t, runRequest.RunID, stepEvent(1, "work"), outputEvent(2, "stdout", "Cloning owner/repo...\n"))
 	withRun := mcpOutput(t, f.mcpTool(t, read, "get_job", map[string]any{"job_id": jobID}), &jidokav1.GetJobResponse{})
