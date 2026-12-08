@@ -138,7 +138,7 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 		if job.State == PRReady && event.ScheduleBusy {
 			return illegal(ErrStillWorking)
 		}
-		next := job
+		next := job.newTurn()
 		next.Shipping = ""
 		next.UpdatedAt = now
 		if job.State == PRReady {
@@ -154,7 +154,7 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 		if event.CheckpointRun == "" {
 			return illegal(ErrNoCheckpoint)
 		}
-		next := job.decideGate(event.By, now, Approved, event.Reason).resume(event.NextStep, event.CheckpointRun)
+		next := job.newTurn().decideGate(event.By, now, Approved, event.Reason).resume(event.NextStep, event.CheckpointRun)
 		next.State = Working
 		next.UpdatedAt = now
 		effects := []Effect{Note{By: event.By, Comment: Comment{Body: approval(job.Gate, event.Reason)}}}
@@ -219,13 +219,13 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 		if job.State != PRReady || job.Shipping == "" || !job.in(event.Listed) {
 			return illegal(ErrStale)
 		}
-		if event.MaxRetries <= 0 || job.StewardRetries >= event.MaxRetries || event.Busy {
+		next, retried := job.newTurn().retry(ChecksFailed, event.Retry, now)
+		if !retried || event.Busy {
 			return illegal(ErrNoChange)
 		}
-		next := job.mergeGate(nil).resume("", "")
+		next = next.mergeGate(nil).resume("", "")
 		next.State = Working
 		next.PRState, next.PRStateAt, next.Shipping = "", nil, ""
-		next.StewardRetries++
 		next.UpdatedAt = now
 		return next, []Effect{Prompt{Body: event.Prompt}}, nil
 	}
@@ -272,6 +272,7 @@ func move(job Job, c change, now time.Time, clearResume bool) (Job, []Effect) {
 	next := job
 	next.State = c.state
 	next.UpdatedAt = now
+	next.RetryAt = nil
 	if c.prNumber != 0 {
 		next.PRNumber = c.prNumber
 	}
@@ -347,7 +348,8 @@ func move(job Job, c change, now time.Time, clearResume bool) (Job, []Effect) {
 
 // runEnded is the row of the state table for the end of a run. The job ends
 // done (with a pull request or without one), waiting at a gate, or failed, or
-// works on when the runner was lost or input arrived during the run.
+// works on when input arrived during the run, or retries when the runner was
+// lost or the run failed.
 func runEnded(job Job, e RunEnded, now time.Time) (Job, []Effect) {
 	status := e.Status
 	var c change
@@ -366,6 +368,14 @@ func runEnded(job Job, e RunEnded, now time.Time) (Job, []Effect) {
 		effects = append(effects, FailRun{Step: step})
 	default:
 		c = outcome(job, e, now)
+		if failure, ok := failed(status, c.state); ok {
+			if next, effects, retried := retryRun(job, c, failure, e.Retry[failure], now); retried {
+				return next, effects
+			}
+			if failure == RunnerLost {
+				c.state, c.message = Failed, runnerLost(job.Retried[RunnerLost]+1)
+			}
+		}
 	}
 	if c.state == PRReady && e.UnreadInput {
 		c.state, c.mergeGate = Working, nil
@@ -385,6 +395,37 @@ func runEnded(job Job, e RunEnded, now time.Time) (Job, []Effect) {
 		}
 	}
 	return next, effects
+}
+
+// failed is the kind of failure a run that ended with status, taking its job to
+// state, retries after: a lost runner, or a run that failed or timed out.
+func failed(status runs.State, state State) (Failure, bool) {
+	switch {
+	case status == runs.Interrupted:
+		return RunnerLost, true
+	case (status == runs.Failed || status == runs.TimedOut) && state == Failed:
+		return RunFailed, true
+	}
+	return 0, false
+}
+
+// retryRun is the end of a run that failed with failure, as c would end it,
+// when policy lets the job retry: the job works on, and its next run starts as
+// the one that ended did, once the policy's backoff has passed. It keeps the
+// checkpoint that run resumed from. It returns false when the job has retried
+// as often as policy allows.
+func retryRun(job Job, c change, failure Failure, policy RetryPolicy, now time.Time) (Job, []Effect, bool) {
+	again, ok := job.retry(failure, policy, now)
+	if !ok {
+		return job, nil, false
+	}
+	if failure == RunFailed {
+		c.message = sentence(c.message) + " " + retrying(again, failure, policy, now)
+	}
+	c.state = Working
+	next, effects := move(job, c, now, false)
+	next.Retried, next.RetryAt = again.Retried, again.RetryAt
+	return next, effects, true
 }
 
 // outcome is what a run's status, report and pull request make of its job.
@@ -485,10 +526,10 @@ func outcome(job Job, e RunEnded, now time.Time) change {
 }
 
 func runAgain(job Job, e RunAgain, now time.Time) Job {
-	next := job.mergeGate(nil).resume(e.FromStep, e.CheckpointRun)
+	next := job.newTurn().mergeGate(nil).resume(e.FromStep, e.CheckpointRun)
 	next.State = Working
 	next.PRState, next.PRStateAt, next.Shipping = "", nil, ""
-	next.StewardRetries = 0
+	next.Retried[ChecksFailed] = 0
 	next.Gate, next.RemainingTimeoutMillis = nil, nil
 	next.UpdatedAt = now
 	// A pull request that merged or closed is finished with, so the new run

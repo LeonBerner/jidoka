@@ -50,6 +50,7 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 			Default     *string `yaml:"default"`
 		} `yaml:"inputs"`
 		OnMerge yaml.Node `yaml:"on_merge"`
+		Retry   retryYAML `yaml:"retry"`
 		Steps   []struct {
 			Name        string         `yaml:"name"`
 			Before      string         `yaml:"before"`
@@ -110,6 +111,10 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 	if err != nil {
 		return rawPipeline{}, err
 	}
+	retry, err := parseRetry(settings.Retry)
+	if err != nil {
+		return rawPipeline{}, err
+	}
 	pipeline := rawPipeline{
 		name:        name,
 		extends:     settings.Extends,
@@ -122,6 +127,7 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 		inputs:      inputs,
 		onMerge:     onMerge,
 		hasOnMerge:  hasOnMerge,
+		retry:       retry,
 	}
 	if pipeline.extends == "" && len(settings.Steps) == 0 {
 		return rawPipeline{}, errors.New("a pipeline needs at least one step")

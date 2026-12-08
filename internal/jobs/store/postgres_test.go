@@ -342,8 +342,8 @@ func TestConcurrentScheduleContentionInAddInputAndStewardRequeue(t *testing.T) {
 			go func() {
 				defer wg.Done()
 				_, requeued, stewardErr = store.StewardRequeue(ctx, listed, StewardRequeueRequest{
-					MaxRetries: 2,
-					Prompt:     "fix failing check",
+					Retry:  jobs.RetryPolicy{Retries: 2},
+					Prompt: "fix failing check",
 				})
 			}()
 			go func() {

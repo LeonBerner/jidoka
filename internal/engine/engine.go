@@ -28,10 +28,6 @@ import (
 
 const tickInterval = time.Second
 
-// maxAttempts caps the runs of one job. A run only repeats when its runner was
-// lost, so a runner that keeps dying cannot retry a job forever.
-const maxAttempts = 3
-
 // ErrInvalidCompletion means a runner sent a state Jidoka does not know.
 var ErrInvalidCompletion = errors.New("invalid run completion")
 
@@ -74,7 +70,8 @@ type Options struct {
 	AutoMerge bool
 	// StewardRetries is how many times PR Steward automatically requeues a job
 	// on the same branch when its pull request fails CI or hits a merge
-	// conflict. Zero disables automatic steward retries.
+	// conflict, for a pipeline whose retry: block does not say. Zero disables
+	// automatic steward retries for those pipelines.
 	StewardRetries int
 	// Forges reach the code hosts: they find each job's pull request, watch
 	// and merge it, read who reviewed it, post messages, and give runs their
@@ -219,16 +216,14 @@ func (e *Engine) Tick(ctx context.Context) error {
 	return errors.Join(failures...)
 }
 
+// advance queues a run for a working job that has none, once the backoff of
+// the retry it waits for has passed.
 func (e *Engine) advance(ctx context.Context, job jobstore.Job) error {
-	attempts, err := e.Store.TurnsSinceHuman(ctx, job.ID)
-	if err != nil {
-		return err
-	}
-	if attempts >= maxAttempts {
-		message := fmt.Sprintf("Stopped after %d attempts, because the runner was lost each time.", maxAttempts)
-		return e.cannotRun(ctx, job.ID, message)
+	if _, waits := e.waitsToRetry(job); waits {
+		return nil
 	}
 	cfg := e.currentConfig()
+	var err error
 	if job.Eval {
 		// An eval job runs every time with the candidate factory it was made for.
 		if cfg, err = e.configByHash(ctx, job.FactorySnapshot); err != nil {
@@ -589,7 +584,7 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 			}
 		}
 	}
-	ended := jobs.RunEnded{Report: report, Reason: reason, PatchSaved: len(completion.Patch) > 0, Reviews: reviews}
+	ended := jobs.RunEnded{Report: report, Reason: reason, PatchSaved: len(completion.Patch) > 0, Reviews: reviews, Retry: e.retryPolicies(runFac, loadedJob.Agent)}
 	if runStatus == runs.Waiting {
 		ended.Gate = &jobs.Pause{Step: gateStepName, Details: completion.GateDetails}
 		if gate != nil {

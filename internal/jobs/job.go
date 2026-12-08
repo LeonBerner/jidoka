@@ -121,9 +121,13 @@ type Job struct {
 	MergeGateDecision string `json:"merge_gate_decision,omitempty"`
 	MergeGateRisk     string `json:"merge_gate_risk,omitempty"`
 	MergeGateReason   string `json:"merge_gate_reason,omitempty"`
-	// StewardRetries is how many times PR Steward ran the job again after a
-	// failed check or a merge conflict.
-	StewardRetries int `json:"steward_retries,omitempty"`
+	// Retried counts the times the job ran again after each kind of failure.
+	// A person's turn, or PR Steward's, counts lost runners and failed runs
+	// from zero again. Only running the job again counts PR Steward's from zero.
+	Retried Retries `json:"-"`
+	// RetryAt is when the next run of a job that waits to retry may start. Nil
+	// starts it at once.
+	RetryAt *time.Time `json:"-"`
 
 	// Gate is the gate the job waits at, or how its last gate was resolved.
 	Gate *Gate `json:"gate,omitempty"`

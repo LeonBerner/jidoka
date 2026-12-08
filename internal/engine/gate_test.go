@@ -358,6 +358,7 @@ func TestPostGateRunSucceededWithQueuedInputGetsFullTimeout(t *testing.T) {
 		if err := e.Complete(t.Context(), req2.RunID, runnerv1.Completion{State: string(runs.Cancelled)}); err != nil {
 			t.Fatalf("Complete(RunCancelled): %v", err)
 		}
+		now = now.Add(time.Minute)
 		req3 := assignRun(t, e)
 		if req3.TimeoutMillis != wantRemaining || req3.ResumeFromStep != "implement" || req3.Checkpoint == nil || req3.Checkpoint.HeadSHA != "abc123" {
 			t.Fatalf("req3 after runner shutdown = (timeout=%d, resume=%q, cp=%+v), want (%d, implement, abc123)", req3.TimeoutMillis, req3.ResumeFromStep, req3.Checkpoint, wantRemaining)
@@ -365,6 +366,10 @@ func TestPostGateRunSucceededWithQueuedInputGetsFullTimeout(t *testing.T) {
 
 		// Lease expiry marks Run 3 as RunInterrupted -> replacement Run 4 still keeps remaining budget.
 		now = now.Add(LeaseDuration + time.Second)
+		if err := e.Tick(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		now = now.Add(time.Minute)
 		req4 := assignRun(t, e)
 		if req4.TimeoutMillis != wantRemaining || req4.ResumeFromStep != "implement" || req4.Checkpoint == nil || req4.Checkpoint.HeadSHA != "abc123" {
 			t.Fatalf("req4 after lease expiry = (timeout=%d, resume=%q, cp=%+v), want (%d, implement, abc123)", req4.TimeoutMillis, req4.ResumeFromStep, req4.Checkpoint, wantRemaining)

@@ -50,6 +50,10 @@ func claimRun(t *testing.T, store *Store, job Job) *Claim {
 	return claim
 }
 
+// retrying is how a job in these tests retries: often after a lost runner, so a
+// run that ends a job working keeps it working, and never after a failed run.
+var retrying = jobs.RetryPolicies{jobs.RunnerLost: {Retries: 5}}
+
 // endedAs is the end of a run that takes its job to state. A job cannot end a
 // run cancelled: use moveTo, or jobs.Cancel.
 func endedAs(state jobs.State) jobs.RunEnded {
@@ -61,7 +65,7 @@ func endedAsPR(state jobs.State, number int) jobs.RunEnded {
 	report := func(outcome string) *runnerv1.Report { return &runnerv1.Report{Outcome: outcome, Summary: "ended"} }
 	switch state {
 	case jobs.Working:
-		return jobs.RunEnded{Status: runs.Interrupted, PR: prFor(number)}
+		return jobs.RunEnded{Status: runs.Interrupted, PR: prFor(number), Retry: retrying}
 	case jobs.Waiting:
 		return jobs.RunEnded{Status: runs.Waiting, Gate: &jobs.Pause{Step: "approve"}, PR: prFor(number)}
 	case jobs.PRReady:
@@ -331,29 +335,26 @@ func TestAddInputScheduleContentionReturnsErrStillWorking(t *testing.T) {
 	}
 }
 
-func TestTurnsSinceHumanRestartsOnHumanInput(t *testing.T) {
+// A job keeps how often it retried, and when it retries next, until a person
+// sets it to work again.
+func TestAJobKeepsItsRetriesUntilAPersonsInput(t *testing.T) {
 	store := openStore(t)
+	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
+	store.SetClock(func() time.Time { return now })
 	job := createJob(t, store, "api:1")
-	assertTurns := func(want int) {
-		t.Helper()
-		if got, err := store.TurnsSinceHuman(t.Context(), job.ID); err != nil || got != want {
-			t.Fatalf("turns = %d, want %d, err = %v", got, want, err)
-		}
-	}
-	assertTurns(0)
 	claim := claimRun(t, store, job)
-	completeRun(t, store, claim.Run.ID, jobs.Working)
-	assertTurns(1)
-	claim = claimRun(t, store, job)
-	completeRun(t, store, claim.Run.ID, jobs.PRReady)
-	assertTurns(2)
-	if _, _, err := store.AddInput(t.Context(), job.ID, Input{Kind: EntryComment, Author: "alice", Body: "Answer"}); err != nil {
+	lost := jobs.RunEnded{Retry: jobs.RetryPolicies{jobs.RunnerLost: {Retries: 2, Backoff: 10 * time.Second}}}
+	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: runs.Cancelled}, lost, nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	assertTurns(0)
-	claim = claimRun(t, store, job)
-	assertTurns(1)
-	completeRun(t, store, claim.Run.ID, jobs.Working)
+	retrying, err := store.Job(t.Context(), job.ID)
+	if retryAt := now.Add(10 * time.Second); err != nil || retrying.Retried != (jobs.Retries{jobs.RunnerLost: 1}) || retrying.RetryAt == nil || !retrying.RetryAt.Equal(retryAt) {
+		t.Fatalf("job = %+v, err = %v; want one retry after a lost runner, at %s", retrying, err, retryAt)
+	}
+	answered, _, err := store.AddInput(t.Context(), job.ID, Input{Kind: EntryComment, Author: "alice", Body: "Answer"})
+	if err != nil || answered.Retried != (jobs.Retries{}) || answered.RetryAt != nil {
+		t.Fatalf("job = %+v, err = %v; want no retries and no wait", answered, err)
+	}
 }
 
 func TestOpenRestoresDataAfterRestart(t *testing.T) {

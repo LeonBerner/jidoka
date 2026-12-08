@@ -4,6 +4,7 @@ import (
 	"errors"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"testing"
+	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
@@ -91,6 +92,7 @@ func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 	if err := e.Complete(t.Context(), req2.RunID, runnerv1.Completion{State: string(runs.Cancelled)}); err != nil {
 		t.Fatal(err)
 	}
+	later(e, time.Minute)
 	if err := e.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}

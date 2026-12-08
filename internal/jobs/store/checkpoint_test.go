@@ -299,9 +299,12 @@ func TestResumedRunCheckpointRetentionByCompletionStatus(t *testing.T) {
 		job, run1, _ := setupResumedRun(t, store, "api:status:expired")
 
 		now = now.Add(120 * time.Second)
-		expired, err := store.runs.ExpireLeases(t.Context())
-		if err != nil || len(expired) != 1 || expired[0] != job.ID {
-			t.Fatalf("ExpireLeases = (%v, %v), want ([%s], nil)", expired, err, job.ID)
+		expired, err := store.runs.Expired(t.Context())
+		if err != nil || len(expired) != 1 || expired[0].JobID != job.ID {
+			t.Fatalf("Expired = (%v, %v), want the run of %s", expired, err, job.ID)
+		}
+		if _, _, err := store.ExpireLease(t.Context(), expired[0].ID, jobs.RunEnded{Retry: retrying}); err != nil {
+			t.Fatal(err)
 		}
 
 		run3, err := store.QueueRun(t.Context(), job.ID, runnerv1.StepsHarness, nil)

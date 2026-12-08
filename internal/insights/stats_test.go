@@ -522,10 +522,10 @@ func TestStatsStewardRetriesAndRescued(t *testing.T) {
 		}
 		*at = at.Add(time.Minute)
 		updated, requeued, err := store.StewardRequeue(ctx, listed, jobstore.StewardRequeueRequest{
-			MaxRetries: 5,
-			Prompt:     "PR Steward fix",
+			Retry:  jobs.RetryPolicy{Retries: 5},
+			Prompt: "PR Steward fix",
 		})
-		if err != nil || !requeued || updated.StewardRetries != attempt {
+		if err != nil || !requeued || updated.Retried[jobs.ChecksFailed] != attempt {
 			t.Fatalf("steward retry %d: updated=%+v requeued=%v err=%v", attempt, updated, requeued, err)
 		}
 		return updated

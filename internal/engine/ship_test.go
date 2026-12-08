@@ -490,7 +490,7 @@ func TestPRStewardRequeuesFailedCheckAndMergesWithoutCountingHumanReruns(t *test
 	checkPRs(t, e)
 
 	got := jobOf(t, e, job.ID)
-	if got.State != jobs.Working || got.Shipping != "" || got.StewardRetries != 1 || got.PRNumber != 42 {
+	if got.State != jobs.Working || got.Shipping != "" || got.Retried[jobs.ChecksFailed] != 1 || got.PRNumber != 42 {
 		t.Fatalf("after steward requeue: job = %+v", got)
 	}
 	if notified := notices(t, e, job.ID); len(notified) != 0 {
@@ -565,7 +565,7 @@ func TestPRStewardRequeuesMergeConflicts(t *testing.T) {
 			checkPRs(t, e)
 
 			got := jobOf(t, e, job.ID)
-			if got.State != jobs.Working || got.Shipping != "" || got.StewardRetries != 1 {
+			if got.State != jobs.Working || got.Shipping != "" || got.Retried[jobs.ChecksFailed] != 1 {
 				t.Fatalf("job = %+v", got)
 			}
 			if !strings.Contains(log.String(), "steward attempt 1/2: merge conflict") {
@@ -605,7 +605,7 @@ func TestPRStewardExhaustionFallsBackToFailedOrLeftOpen(t *testing.T) {
 		for attempt := 1; attempt <= 2; attempt++ {
 			checkPRs(t, e)
 			got := jobOf(t, e, job.ID)
-			if got.State != jobs.Working || got.StewardRetries != attempt {
+			if got.State != jobs.Working || got.Retried[jobs.ChecksFailed] != attempt {
 				t.Fatalf("attempt %d: job = %+v", attempt, got)
 			}
 			run := assignRun(t, e)
@@ -621,7 +621,7 @@ func TestPRStewardExhaustionFallsBackToFailedOrLeftOpen(t *testing.T) {
 		// Third failure exhausts the 2/2 cap and marks the job failed.
 		checkPRs(t, e)
 		got := jobOf(t, e, job.ID)
-		if got.State != jobs.Failed || got.Shipping != "" || got.StewardRetries != 2 {
+		if got.State != jobs.Failed || got.Shipping != "" || got.Retried[jobs.ChecksFailed] != 2 {
 			t.Fatalf("after exhaustion: job = %+v", got)
 		}
 		if msg := lastMessage(t, e, job.ID); !strings.Contains(msg, `check "test" failed`) || !strings.Contains(msg, "PR Steward exhausted 2/2 retries") {
@@ -649,7 +649,7 @@ func TestPRStewardExhaustionFallsBackToFailedOrLeftOpen(t *testing.T) {
 		// Second conflict exhausts 1/1 and leaves PR open for a person.
 		checkPRs(t, e)
 		got := jobOf(t, e, job.ID)
-		if got.State != jobs.PRReady || got.Shipping != "" || got.StewardRetries != 1 {
+		if got.State != jobs.PRReady || got.Shipping != "" || got.Retried[jobs.ChecksFailed] != 1 {
 			t.Fatalf("after exhaustion: job = %+v", got)
 		}
 		if msg := lastMessage(t, e, job.ID); !strings.Contains(msg, "merge conflicts") || !strings.Contains(msg, "PR Steward exhausted 1/1 retries") {
@@ -668,7 +668,7 @@ func TestPRStewardDisabledWhenZero(t *testing.T) {
 		pull.Checks = []forge.Check{{Name: "test", State: forge.CheckFail, Link: "https://ci.example.test/2"}}
 		checkPRs(t, e)
 		got := jobOf(t, e, job.ID)
-		if got.State != jobs.Failed || got.StewardRetries != 0 {
+		if got.State != jobs.Failed || got.Retried[jobs.ChecksFailed] != 0 {
 			t.Fatalf("job = %+v", got)
 		}
 		if msg := lastMessage(t, e, job.ID); strings.Contains(msg, "PR Steward") {
@@ -682,7 +682,7 @@ func TestPRStewardDisabledWhenZero(t *testing.T) {
 		pull.PR.MergeState = forge.MergeConflicting
 		checkPRs(t, e)
 		got := jobOf(t, e, job.ID)
-		if got.State != jobs.PRReady || got.Shipping != "" || got.StewardRetries != 0 {
+		if got.State != jobs.PRReady || got.Shipping != "" || got.Retried[jobs.ChecksFailed] != 0 {
 			t.Fatalf("job = %+v", got)
 		}
 		if msg := lastMessage(t, e, job.ID); strings.Contains(msg, "PR Steward") {
@@ -701,7 +701,7 @@ func TestPRStewardNeverTriggersOnHumanCommits(t *testing.T) {
 
 	checkPRs(t, e)
 	got := jobOf(t, e, job.ID)
-	if got.State != jobs.PRReady || got.Shipping != "" || got.StewardRetries != 0 {
+	if got.State != jobs.PRReady || got.Shipping != "" || got.Retried[jobs.ChecksFailed] != 0 {
 		t.Fatalf("human commits triggered steward: job = %+v", got)
 	}
 	if msg := lastMessage(t, e, job.ID); !strings.Contains(msg, "commits pushed after the review") {
@@ -773,7 +773,7 @@ func TestPRStewardPreservesRetryCapAcrossControlPlaneRestart(t *testing.T) {
 	// Steward attempt 2/2 after restart.
 	checkPRs(t, e2)
 	got := jobOf(t, e2, job.ID)
-	if got.State != jobs.Working || got.StewardRetries != 2 {
+	if got.State != jobs.Working || got.Retried[jobs.ChecksFailed] != 2 {
 		t.Fatalf("after restart attempt 2: job = %+v", got)
 	}
 	run3 := assignRun(t, e2)
@@ -787,7 +787,7 @@ func TestPRStewardPreservesRetryCapAcrossControlPlaneRestart(t *testing.T) {
 	// Next failure hits the persisted 2/2 cap and fails instead of looping.
 	checkPRs(t, e2)
 	got = jobOf(t, e2, job.ID)
-	if got.State != jobs.Failed || got.StewardRetries != 2 {
+	if got.State != jobs.Failed || got.Retried[jobs.ChecksFailed] != 2 {
 		t.Fatalf("after restart cap: job = %+v", got)
 	}
 	if msg := lastMessage(t, e2, job.ID); !strings.Contains(msg, "PR Steward exhausted 2/2 retries") {
@@ -825,7 +825,7 @@ func TestPRStewardIgnoresStaleGenerationDuringLookOnce(t *testing.T) {
 	checkPRs(t, e)
 
 	got := jobOf(t, e, job.ID)
-	if got.State != jobs.PRReady || got.StewardRetries != 0 || !strings.Contains(got.Shipping, `"head":"sha2"`) {
+	if got.State != jobs.PRReady || got.Retried[jobs.ChecksFailed] != 0 || !strings.Contains(got.Shipping, `"head":"sha2"`) {
 		t.Fatalf("stale look clobbered newer generation: job = %+v", got)
 	}
 	if got.PRStateAt == nil || !got.PRStateAt.Equal(newer) {
@@ -883,7 +883,7 @@ func TestPRStewardDefersWhenSameScheduleJobIsWorking(t *testing.T) {
 	// PR watch tick defers cleanly without error or failing the job.
 	checkPRs(t, e)
 	got := jobOf(t, e, first.ID)
-	if got.State != jobs.PRReady || got.StewardRetries != 0 || got.Shipping == "" {
+	if got.State != jobs.PRReady || got.Retried[jobs.ChecksFailed] != 0 || got.Shipping == "" {
 		t.Fatalf("first job while schedule active = %+v, want pr_ready with watch intact", got)
 	}
 
@@ -898,7 +898,7 @@ func TestPRStewardDefersWhenSameScheduleJobIsWorking(t *testing.T) {
 	}
 	checkPRs(t, e)
 	got = jobOf(t, e, first.ID)
-	if got.State != jobs.Working || got.StewardRetries != 1 || got.Shipping != "" {
-		t.Fatalf("first job after schedule cleared = %+v, want working with StewardRetries=1", got)
+	if got.State != jobs.Working || got.Retried[jobs.ChecksFailed] != 1 || got.Shipping != "" {
+		t.Fatalf("first job after schedule cleared = %+v, want working with one steward retry", got)
 	}
 }

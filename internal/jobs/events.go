@@ -51,6 +51,9 @@ type RunEnded struct {
 	MergeTriggers bool
 	// UnreadInput says input arrived during the run, so the job works on.
 	UnreadInput bool
+	// Retry is how the job retries after a lost runner or a failed run: as the
+	// pipeline the run was queued with says.
+	Retry RetryPolicies
 }
 
 // PR is a pull request as the forge last reported it.
@@ -175,9 +178,10 @@ type ChecksSeen struct {
 // StewardRequeue is PR Steward running a shipping job again to fix a failed
 // check or a merge conflict, with Prompt saying what to fix.
 type StewardRequeue struct {
-	Listed     Generation
-	MaxRetries int
-	Prompt     string
+	Listed Generation
+	// Retry is how often, and after how long, PR Steward runs the job again.
+	Retry  RetryPolicy
+	Prompt string
 	// Busy says a run of the job, or another job of its automation, is going.
 	Busy bool
 }

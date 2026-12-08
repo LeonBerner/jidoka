@@ -149,10 +149,11 @@ Just before it merges, it reads the pull request's diff from the forge (`forge.F
 and runs the tripwire on it, because the step's own tripwire ran in a workspace the job's agents
 could change. A hit, or a diff the forge cannot send whole, leaves the pull request open. The
 merge names the head it checked, so a later push never merges. If a check fails or a parallel merge causes a conflict
-(`DIRTY` or a conflicting branch update), **PR Steward** queues a fix run on the same branch up
-to `github.steward_retries` times (default `2`), without overwriting human commits or inflating
-human rerun counts. Once steward retries run out (or when set to `0`), a failed check fails the
-job and a conflict stays open for a person. A missing or invalid `review.json` or
+(`DIRTY` or a conflicting branch update), **PR Steward** queues a fix run on the same branch as
+often as the pipeline's `retry.checks_failed` says, or `github.steward_retries` times (default `2`)
+when it does not, without overwriting human commits or inflating human rerun counts. Once steward
+retries run out (or when there are none), a failed check fails the job and a conflict stays open
+for a person. A missing or invalid `review.json` or
 `merge-gate.json` leaves the pull request open. When `notify.webhook` is set, the engine sends
 a Slack-compatible JSON post (with a link from `server.public_url` and, for gates, the static
 `gate.message` — never `gate.details`, prompts, or agent output) when a job pauses at a gate,
@@ -164,14 +165,19 @@ needs a person, or fails. See [Factory files](docs/factory.md#pipelines).
 | `waiting` | Paused at a human approval gate with a saved checkpoint; runner slot is free until approved, denied, cancelled, or timed out |
 | `pr_ready` | A pull request is open and no run is active |
 | `done` | Finished with no open pull request |
-| `failed` | A step failed, a gate checkpoint could not be saved, an automation hit a gate without a timeout, the pipeline is gone, or the runner was lost three times |
+| `failed` | A step failed after its retries, a gate checkpoint could not be saved, an automation hit a gate without a timeout, the pipeline is gone, or the runner was lost once more than its retries allow |
 | `cancelled` | Someone cancelled or denied the job, or a gate timed out. Its pull request stays open |
 
-A run whose runner is lost is retried up to three times in all. Each run has a deadline from
-the pipeline's `timeout` or `server.run_timeout`. A step that prints nothing for its
-`idle_timeout` (15 minutes by default) is stopped so a hung agent frees its slot. Jidoka
-records tokens and cost reported by agents, but does not enforce a spend cap. Use your model
-provider's spend limits.
+A job retries after a lost runner, a failed or timed-out run, and a pull request whose checks
+failed, as often and after as long a backoff as its pipeline's `retry:` block says
+([Retries](docs/factory.md#retries)). By default a lost runner is retried twice, so a job runs
+three times in all, and a failed run never. `jobs.Decide` counts the retries and sets when the
+next run may start (`Job.RetryAt`), and both orchestrators queue no run before then.
+
+Each run has a deadline from the pipeline's `timeout` or `server.run_timeout`. A step that
+prints nothing for its `idle_timeout` (15 minutes by default) is stopped so a hung agent frees
+its slot. Jidoka records tokens and cost reported by agents, but does not enforce a spend cap.
+Use your model provider's spend limits.
 
 A job's lifecycle is one pure function, `jobs.Decide`. It takes a job and an event and
 returns the job that results, with its effects, such as the event to append to the job's event log,
@@ -190,11 +196,15 @@ common moves:
 | working | run ended: waiting at a gate with a timeout | waiting |
 | working | run ended: waiting at a gate without a timeout | waiting |
 | working (automation) | run ended: waiting at a gate without a timeout | failed |
-| working | run ended: step failed | failed |
-| working | run ended: timed out | failed |
+| working | run ended: step failed | working |
+| working | run ended: timed out | working |
+| working (retries used up) | run ended: step failed | failed |
+| working (retries used up) | run ended: timed out | failed |
 | working | run ended: no report | failed |
 | working | run ended: refused | failed |
 | working | run ended: runner lost | working |
+| working (retries used up) | run ended: runner lost | failed |
+| working (retries used up) | input added | working |
 | working | cannot run | failed |
 | working | cancel | cancelled |
 | waiting | gate approved | working |
@@ -217,7 +227,7 @@ common moves:
 The control plane refuses a run that a runner has claimed when the run's pipeline is gone,
 its run timeout is used up, its repository or token cannot be reached, or its checkpoint
 cannot be loaded. A job fails with `cannot run` before a run is queued, when its pipeline
-is gone or its runner was lost three times. The golden table in
+is gone. The golden table in
 [`internal/jobs/testdata/decide.golden`](internal/jobs/testdata/decide.golden) lists every
 state against every event, including the moves a job cannot make. A test checks each row
 of the table above against it.
@@ -229,12 +239,14 @@ Every module starts, signals and cancels a job through the `Orchestrator` port
 `internal/engine` and change a job only through the jobs store and `jobs.Decide`.
 
 - **builtin** (the default): loops on the leader. Each second `Engine.Tick` expires leases, times
-  out gates and queues runs; each minute `engine.CheckPRs` checks the open pull requests.
+  out gates and queues runs for jobs whose retry backoff has passed; each minute
+  `engine.CheckPRs` checks the open pull requests.
 - **durable**: each job runs as a [DBOS Transact](docs/adr/0013-durable-execution-with-dbos.md)
   workflow, so a gate's deadline and the wait for checks survive a crash of the control plane.
   A workflow holds no job state. Its one step reads the job, does once what the job awaits
-  (queue a run, time out a gate, look at the pull request) and says how long to wait; the
-  workflow then waits for a wake or for that time. A store command wakes the job's workflow
+  (queue a run, time out a gate, look at the pull request) and says how long to wait, which for
+  a job that waits to retry is until its backoff has passed; the workflow then waits for a wake
+  or for that time. A store command wakes the job's workflow
   after it commits, and so do a run's end and a lost lease. Only the leader runs workflows, as
   one fixed DBOS executor, so a new leader recovers the last one's. A supervisor on the leader,
   at launch and every minute, gives each live job without a workflow one, which covers a crash

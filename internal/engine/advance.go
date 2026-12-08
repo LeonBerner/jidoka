@@ -96,7 +96,8 @@ func (d *Durable) failed(ctx context.Context, jobID string, wait time.Duration, 
 }
 
 // queueRun queues a run for a working job that has none going, as Tick does,
-// and waits for the run to end.
+// and waits for the run to end. A job that waits to retry is looked at again
+// once its backoff has passed.
 func (d *Durable) queueRun(ctx context.Context, job jobstore.Job) (time.Duration, error) {
 	awaits, err := d.engine.Store.AwaitsRun(ctx, job.ID)
 	if err == nil && awaits {
@@ -104,6 +105,9 @@ func (d *Durable) queueRun(ctx context.Context, job jobstore.Job) (time.Duration
 	}
 	if err != nil {
 		return tickInterval, err
+	}
+	if left, waits := d.engine.waitsToRetry(job); waits && awaits {
+		return min(left, d.recheck), nil
 	}
 	return d.recheck, nil
 }

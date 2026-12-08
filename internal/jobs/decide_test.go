@@ -36,6 +36,10 @@ var jobIn = []struct {
 }{
 	{"working", Job{State: Working, UpdatedAt: t0}},
 	{"working (automation)", Job{State: Working, Automation: true, UpdatedAt: t0}},
+	// A job whose runner was lost, or whose run failed, as often as retrying allows.
+	{"working (retries used up)", Job{
+		State: Working, Retried: Retries{RunnerLost: 2, RunFailed: 2}, RetryAt: at(t0.Add(time.Hour)), UpdatedAt: t0,
+	}},
 	{"waiting", Job{
 		State:                  Waiting,
 		Gate:                   &Gate{Step: "approve", Message: "Check the plan.", WaitingSince: at(t0), TimeoutAt: at(t0.Add(time.Hour))},
@@ -45,7 +49,8 @@ var jobIn = []struct {
 	}},
 	{"pr_ready", Job{
 		State: PRReady, PRNumber: 7, PRState: PROpen, PRStateAt: at(t0), PROpenedAt: at(t0),
-		Shipping: "watch-1", MergeGateDecision: "approve", MergeGateRisk: "low", MergeGateReason: "small", StewardRetries: 1,
+		Shipping: "watch-1", MergeGateDecision: "approve", MergeGateRisk: "low", MergeGateReason: "small",
+		Retried:   Retries{ChecksFailed: 1},
 		UpdatedAt: t0,
 	}},
 	{"done", Job{State: Done, PRNumber: 7, PRState: PRMerged, PRStateAt: at(t0), PROpenedAt: at(t0), MergedAt: at(t0), UpdatedAt: t0}},
@@ -61,8 +66,16 @@ var jobIn = []struct {
 
 const traceID = "0102030405060708090a0b0c0d0e0f10"
 
+// policies are the retry policies every run in the table ends with: two retries
+// after a lost runner and two after a failed run. A run that succeeded or was
+// refused never retries.
+var policies = RetryPolicies{
+	RunnerLost: {Retries: 2, Backoff: 10 * time.Second},
+	RunFailed:  {Retries: 2, Backoff: time.Minute},
+}
+
 func succeeded(outcome, summary string) RunEnded {
-	return RunEnded{Run: "run_2", Status: runs.Succeeded, Report: &runnerv1.Report{Outcome: outcome, Summary: summary}}
+	return RunEnded{Run: "run_2", Status: runs.Succeeded, Report: &runnerv1.Report{Outcome: outcome, Summary: summary}, Retry: policies}
 }
 
 func with(e RunEnded, change func(*RunEnded)) RunEnded {
@@ -80,7 +93,7 @@ var events = []struct {
 	event func(Job) Event
 }{
 	{"run started", func(Job) Event { return RunStarted{Run: "run_1"} }},
-	{"run ended: runner lost", func(Job) Event { return RunEnded{Run: "run_2", Status: runs.Interrupted} }},
+	{"run ended: runner lost", func(Job) Event { return RunEnded{Run: "run_2", Status: runs.Interrupted, Retry: policies} }},
 	{"run ended: waiting at a gate with a timeout", func(Job) Event {
 		return RunEnded{Run: "run_2", Status: runs.Waiting, Gate: &Pause{Step: "approve", Message: "Check the plan.", Details: "plan.md", Timeout: time.Hour}, Budget: millis(300_000)}
 	}},
@@ -117,14 +130,14 @@ var events = []struct {
 		return with(succeeded(runnerv1.OutcomeFailed, "Tests fail"), func(e *RunEnded) { e.PatchSaved = true })
 	}},
 	{"run ended: no report", func(Job) Event {
-		return RunEnded{Run: "run_2", Status: runs.Succeeded, Reason: "result.json is missing"}
+		return RunEnded{Run: "run_2", Status: runs.Succeeded, Reason: "result.json is missing", Retry: policies}
 	}},
 	{"run ended: step failed", func(Job) Event {
-		return RunEnded{Run: "run_2", Status: runs.Failed, Report: &runnerv1.Report{Outcome: runnerv1.OutcomeFailed, Summary: "Lint failed."}}
+		return RunEnded{Run: "run_2", Status: runs.Failed, Report: &runnerv1.Report{Outcome: runnerv1.OutcomeFailed, Summary: "Lint failed."}, Retry: policies}
 	}},
-	{"run ended: timed out", func(Job) Event { return RunEnded{Run: "run_2", Status: runs.TimedOut} }},
+	{"run ended: timed out", func(Job) Event { return RunEnded{Run: "run_2", Status: runs.TimedOut, Retry: policies} }},
 	{"run ended: refused", func(Job) Event {
-		return RunEnded{Run: "run_2", Status: runs.Failed, Refused: "Jidoka could not load the saved checkpoint for this run."}
+		return RunEnded{Run: "run_2", Status: runs.Failed, Refused: "Jidoka could not load the saved checkpoint for this run.", Retry: policies}
 	}},
 	{"cannot run", func(Job) Event { return CannotRun{Reason: `Pipeline "fix" is not in the factory.`} }},
 	{"input added", func(Job) Event {
@@ -177,10 +190,10 @@ var events = []struct {
 		return ChecksSeen{Listed: j.Generation(), Watch: j.Shipping}
 	}},
 	{"steward requeue", func(j Job) Event {
-		return StewardRequeue{Listed: j.Generation(), MaxRetries: 2, Prompt: "Fix the failing check."}
+		return StewardRequeue{Listed: j.Generation(), Retry: RetryPolicy{Retries: 2, Backoff: 5 * time.Minute}, Prompt: "Fix the failing check."}
 	}},
 	{"steward requeue, retries used up", func(j Job) Event {
-		return StewardRequeue{Listed: j.Generation(), MaxRetries: 1, Prompt: "Fix the failing check."}
+		return StewardRequeue{Listed: j.Generation(), Retry: RetryPolicy{Retries: 1}, Prompt: "Fix the failing check."}
 	}},
 }
 
@@ -435,6 +448,14 @@ func show(v reflect.Value) string {
 			}
 		}
 		return "{" + strings.Join(parts, " ") + "}"
+	case Retries:
+		var parts []string
+		for failure, count := range value {
+			if count > 0 {
+				parts = append(parts, fmt.Sprintf("%s:%d", failureNames[failure], count))
+			}
+		}
+		return "{" + strings.Join(parts, " ") + "}"
 	case Reviews:
 		first := "nil"
 		if value.First != nil {
@@ -444,6 +465,9 @@ func show(v reflect.Value) string {
 	}
 	return fmt.Sprintf("%q", fmt.Sprint(v.Interface()))
 }
+
+// failureNames name each kind of failure as a pipeline's retry: block does.
+var failureNames = [failures]string{RunnerLost: "runner_lost", RunFailed: "run_failed", ChecksFailed: "checks_failed"}
 
 func firstDifference(got, want []byte) string {
 	gotLines, wantLines := strings.Split(string(got), "\n"), strings.Split(string(want), "\n")

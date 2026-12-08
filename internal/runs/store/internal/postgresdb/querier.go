@@ -14,7 +14,6 @@ type Querier interface {
 	// Takes a queued run, and takes none when another claim got there first.
 	ClaimRun(ctx context.Context, arg ClaimRunParams) (int64, error)
 	CountActiveRuns(ctx context.Context, arg CountActiveRunsParams) (int64, error)
-	CountAgentRunsSince(ctx context.Context, arg CountAgentRunsSinceParams) (int64, error)
 	CountRunningOn(ctx context.Context, arg CountRunningOnParams) (int64, error)
 	// Deletes the checkpoints of a JSON array of run IDs.
 	DeleteCheckpoints(ctx context.Context, runIds string) (int64, error)
@@ -27,7 +26,8 @@ type Querier interface {
 	DeleteJobProgress(ctx context.Context, jobID string) error
 	DeleteJobRuns(ctx context.Context, jobID string) error
 	DeleteJobStages(ctx context.Context, jobID string) error
-	ExpireLeases(ctx context.Context, arg ExpireLeasesParams) ([]string, error)
+	// Ends a running run whose lease ran out, and none whose runner renewed it meanwhile.
+	ExpireRun(ctx context.Context, arg ExpireRunParams) (int64, error)
 	// Ends a running run, and ends none that stopped running meanwhile.
 	FinishRun(ctx context.Context, arg FinishRunParams) (int64, error)
 	GetCheckpoint(ctx context.Context, run string) (GetCheckpointRow, error)
@@ -56,6 +56,8 @@ type Querier interface {
 	// The checkpoints of the runs that ended before a time, whose job has no active
 	// run, with their jobs. A job's owner says which of them are still free.
 	ListExpiredCheckpoints(ctx context.Context, arg ListExpiredCheckpointsParams) ([]ListExpiredCheckpointsRow, error)
+	// The running runs whose lease ran out, oldest first, with the columns of GetRun.
+	ListExpiredRuns(ctx context.Context, arg ListExpiredRunsParams) ([]ListExpiredRunsRow, error)
 	// The change each run of a JSON array of jobs measured, each job's oldest run first. A run
 	// that measured none is left out.
 	ListJobChanges(ctx context.Context, jobIds string) ([]ListJobChangesRow, error)

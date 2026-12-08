@@ -517,7 +517,7 @@ func TestFailedAndCancelledJobsWithOpenPRNeverRunShipOrSteward(t *testing.T) {
 				t.Fatalf("ship client called on %s job: looks=%d merged=%v updated=%d", tc.name, pull.Looks, pull.Merged, pull.Updated)
 			}
 			got := jobOf(t, e, job.ID)
-			if got.State != tc.want || got.PRState != jobs.PROpen || got.StewardRetries != 0 {
+			if got.State != tc.want || got.PRState != jobs.PROpen || got.Retried[jobs.ChecksFailed] != 0 {
 				t.Fatalf("after CheckPRs on %s job: %+v", tc.name, got)
 			}
 
@@ -532,7 +532,7 @@ func TestFailedAndCancelledJobsWithOpenPRNeverRunShipOrSteward(t *testing.T) {
 				t.Fatalf("ship client called on %s job with green checks: looks=%d merged=%v updated=%d", tc.name, pull.Looks, pull.Merged, pull.Updated)
 			}
 			got = jobOf(t, e, job.ID)
-			if got.State != tc.want || got.PRState != jobs.PROpen || got.StewardRetries != 0 {
+			if got.State != tc.want || got.PRState != jobs.PROpen || got.Retried[jobs.ChecksFailed] != 0 {
 				t.Fatalf("after second CheckPRs on %s job: %+v", tc.name, got)
 			}
 		})

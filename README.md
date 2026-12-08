@@ -174,7 +174,8 @@ Every job uses the `default` pipeline unless it names another: `checkout`, `impl
 add separate `review` and `revise` steps on a second model family). Medium- or high-risk pull
 requests stay open in **Review** for a person. Auto-merging pull requests waiting on checks show `Waiting for CI`. If CI fails
 or a parallel merge causes a conflict, **PR Steward** starts a fix run on the same branch up to
-`github.steward_retries` times (default `2`), without overwriting human commits. Commit
+`github.steward_retries` times (default `2`) or as often as the pipeline's `retry.checks_failed`
+says, without overwriting human commits. Commit
 `.jidoka/merge-policy.md` to a repository's default branch to override
 `factory/prompts/merge-policy.md`. Set `github.auto_merge: false` for **observe mode**:
 `merge-gate` still comments its verdict on every pull request, and leaves every pull request

@@ -106,16 +106,42 @@ func (s *Store) Renew(ctx context.Context, tx *sql.Tx, runID string, leaseUntil 
 	return s.bind(tx).RenewLease(ctx, sqlitedb.RenewLeaseParams{LeaseExpiresAt: stamp(leaseUntil), ID: runID})
 }
 
-// ExpireLeases marks running runs whose lease has passed as interrupted, and
-// returns the jobs of those runs.
-func (s *Store) ExpireLeases(ctx context.Context) ([]string, error) {
-	now := stamp(s.now())
-	return s.pool.ExpireLeases(ctx, sqlitedb.ExpireLeasesParams{
-		Status:     string(runs.Next(runs.Running, runs.LeaseLost{})),
-		EndedAt:    now,
+// Expired lists the running runs whose lease ran out, oldest first.
+func (s *Store) Expired(ctx context.Context) ([]Run, error) {
+	rows, err := s.pool.ListExpiredRuns(ctx, sqlitedb.ListExpiredRunsParams{Status: string(runs.Running), Now: stamp(s.now())})
+	if err != nil {
+		return nil, err
+	}
+	expired := make([]Run, 0, len(rows))
+	for _, row := range rows {
+		run, err := newRun(sqlitedb.GetRunRow(row))
+		if err != nil {
+			return nil, err
+		}
+		expired = append(expired, run)
+	}
+	return expired, nil
+}
+
+// Expire ends a running run whose lease ran out in status, inside the caller's
+// transaction tx. The caller holds the run from LockRunning, and has decided
+// the status, which runs.Decide gives a lost lease. It returns ErrNotActive
+// when the run's runner renewed the lease meanwhile.
+func (s *Store) Expire(ctx context.Context, tx *sql.Tx, runID string, status runs.State, now time.Time) error {
+	expired, err := s.bind(tx).ExpireRun(ctx, sqlitedb.ExpireRunParams{
+		Status:     string(status),
+		EndedAt:    stamp(now),
+		ID:         runID,
 		FromStatus: string(runs.Running),
-		Now:        now,
+		Now:        stamp(now),
 	})
+	if err != nil {
+		return err
+	}
+	if expired == 0 {
+		return ErrNotActive
+	}
+	return nil
 }
 
 // StopForJob cancels a job's queued runs and asks its running run to stop,

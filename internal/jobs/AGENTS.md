@@ -14,6 +14,15 @@ A job's lifecycle, and the store that records it.
 
 - `Decide` is the only place a job's state changes. The store records what `Decide` returned.
   It never decides.
+- `Decide` decides every retry, as the `RetryPolicies` a `RunEnded` carries and the
+  `RetryPolicy` a `StewardRequeue` carries say (`retry.go`). A lost runner (`runs.Interrupted`)
+  and a run that failed or timed out keep the job working, count the retry in `Job.Retried` and
+  set `Job.RetryAt`; past the policy's retries the job fails. A refused run, a run that reported
+  a failure and an automated job at a gate never retry. A retry runs the run that ended again:
+  it resumes where that run did, from the checkpoint it did, which stays. A person's turn
+  (`InputAdded`, `GateApproved`, `RunAgain`) and a PR Steward requeue count lost runners and
+  failed runs from zero and clear `RetryAt`; only `RunAgain` counts PR Steward's from zero
+  (`retry_test.go`).
 - Every accepted `Decide` returns exactly one `Append`, first, and the store writes it, after
   the other effects, in the transaction that saves the job. `job_events` is append-only and each job's `seq` has no gap:
   the store appends only in a transaction that holds the job's row (`CreateJob` appends for a
@@ -35,8 +44,8 @@ A job's lifecycle, and the store that records it.
   `outbox` row, and a job that already has the same log is unchanged, so a second import
   changes nothing (`export_test.go`).
 - `Store.OnChange` is called once for each change a transaction made, only after it commits and
-  never on rollback: every `appendEvent` (job), `QueueRun`, `ClaimRun` and `CompleteRun` (job and
-  run), `DeleteJob` and each job `ImportEvents` writes (job), and `MarkDelivered`,
+  never on rollback: every `appendEvent` (job), `QueueRun`, `ClaimRun`, `CompleteRun` and
+  `ExpireLease` (job and run), `DeleteJob` and each job `ImportEvents` writes (job), and `MarkDelivered`,
   `RetryDelivery` and `DropDelivery` (the row's job, after their write). A change that writes the
   job's log or a run's lifecycle marks the transaction in the same place, so a new write path cannot forget the stream
   ([ADR 0008](../../docs/adr/0008-live-updates-over-connect-streams.md)). The hook only says "this committed". The

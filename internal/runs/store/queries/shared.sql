@@ -40,10 +40,18 @@ WHERE id = sqlc.arg(id) AND status = sqlc.arg(from_status);
 -- name: RenewLease :exec
 UPDATE runs SET lease_expires_at = sqlc.arg(lease_expires_at) WHERE id = sqlc.arg(id);
 
--- name: ExpireLeases :many
+-- name: ListExpiredRuns :many
+-- The running runs whose lease ran out, oldest first, with the columns of GetRun.
+SELECT id, job_id, kind, reviewer, harness, runner, status, tokens, cost, report, started_at, ended_at,
+  CAST(CASE WHEN EXISTS(SELECT 1 FROM run_patches WHERE run_patches.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_patch,
+  CAST(CASE WHEN EXISTS(SELECT 1 FROM run_checkpoints WHERE run_checkpoints.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_checkpoint,
+  failed_step, resume_from_step, checkpoint_run_id, cancel_requested_at, factory_snapshot
+FROM runs WHERE status = sqlc.arg(status) AND lease_expires_at <= sqlc.arg(now) ORDER BY seq, id;
+
+-- name: ExpireRun :execrows
+-- Ends a running run whose lease ran out, and none whose runner renewed it meanwhile.
 UPDATE runs SET status = sqlc.arg(status), ended_at = sqlc.arg(ended_at)
-WHERE status = sqlc.arg(from_status) AND lease_expires_at <= sqlc.arg(now)
-RETURNING job_id;
+WHERE id = sqlc.arg(id) AND status = sqlc.arg(from_status) AND lease_expires_at <= sqlc.arg(now);
 
 -- name: CancelQueuedRuns :exec
 UPDATE runs SET status = sqlc.arg(status), ended_at = sqlc.arg(ended_at)
@@ -112,9 +120,6 @@ SELECT job_id FROM runs WHERE kind = sqlc.arg(kind) AND status = sqlc.arg(status
 
 -- name: ListRunningJobs :many
 SELECT DISTINCT job_id FROM runs WHERE status = sqlc.arg(status);
-
--- name: CountAgentRunsSince :one
-SELECT CAST(COUNT(*) AS BIGINT) FROM runs r WHERE r.job_id = sqlc.arg(job_id) AND r.kind = sqlc.arg(kind) AND r.seq >= (SELECT s.seq FROM runs s WHERE s.id = sqlc.arg(since));
 
 -- name: CountRunningOn :one
 SELECT CAST(COUNT(*) AS BIGINT) FROM runs WHERE runner = sqlc.arg(runner) AND status = sqlc.arg(status);

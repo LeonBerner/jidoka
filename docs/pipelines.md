@@ -123,6 +123,24 @@ token for the job's repository only. On GitHub,
 `GH_TOKEN`, `GITHUB_TOKEN` and `GH_HOST` are set too, so steps that call `gh` keep working.
 See [What a step gets](factory.md#what-a-step-gets).
 
+## Retrying a flaky run
+
+A pipeline whose steps sometimes fail for reasons outside the change, such as a flaky test
+suite or a rate-limited API, can run a failed run again by itself before it asks a person:
+
+```yaml
+# factory/pipelines/default.yaml, added to the shipped pipeline
+retry:
+  run_failed: { retries: 2, backoff: 1m }   # a step failed or the run timed out
+  runner_lost: { retries: 3, backoff: 30s } # the runner disappeared
+  checks_failed: { retries: 1 }             # PR Steward fixes a failed check once
+```
+
+The first retry after a failed run waits a minute and the second two, and the job stays
+`working` meanwhile. A kind the block leaves out keeps its default: two retries after a lost
+runner, none after a failed run, and `github.steward_retries` for checks. A pipeline that
+`extends: default` inherits the block. See [Retries](factory.md#retries) for every rule.
+
 ## Installing and reloading recipes
 
 ```sh

@@ -79,23 +79,6 @@ func (q *Queries) CountActiveRuns(ctx context.Context, arg CountActiveRunsParams
 	return column_1, err
 }
 
-const countAgentRunsSince = `-- name: CountAgentRunsSince :one
-SELECT CAST(COUNT(*) AS BIGINT) FROM runs r WHERE r.job_id = ?1 AND r.kind = ?2 AND r.seq >= (SELECT s.seq FROM runs s WHERE s.id = ?3)
-`
-
-type CountAgentRunsSinceParams struct {
-	JobID string
-	Kind  string
-	Since string
-}
-
-func (q *Queries) CountAgentRunsSince(ctx context.Context, arg CountAgentRunsSinceParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countAgentRunsSince, arg.JobID, arg.Kind, arg.Since)
-	var column_1 int64
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const countRunningOn = `-- name: CountRunningOn :one
 SELECT CAST(COUNT(*) AS BIGINT) FROM runs WHERE runner = ?1 AND status = ?2
 `
@@ -180,45 +163,32 @@ func (q *Queries) DeleteJobStages(ctx context.Context, jobID string) error {
 	return err
 }
 
-const expireLeases = `-- name: ExpireLeases :many
+const expireRun = `-- name: ExpireRun :execrows
 UPDATE runs SET status = ?1, ended_at = ?2
-WHERE status = ?3 AND lease_expires_at <= ?4
-RETURNING job_id
+WHERE id = ?3 AND status = ?4 AND lease_expires_at <= ?5
 `
 
-type ExpireLeasesParams struct {
+type ExpireRunParams struct {
 	Status     string
 	EndedAt    sql.NullString
+	ID         string
 	FromStatus string
 	Now        sql.NullString
 }
 
-func (q *Queries) ExpireLeases(ctx context.Context, arg ExpireLeasesParams) ([]string, error) {
-	rows, err := q.db.QueryContext(ctx, expireLeases,
+// Ends a running run whose lease ran out, and none whose runner renewed it meanwhile.
+func (q *Queries) ExpireRun(ctx context.Context, arg ExpireRunParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, expireRun,
 		arg.Status,
 		arg.EndedAt,
+		arg.ID,
 		arg.FromStatus,
 		arg.Now,
 	)
 	if err != nil {
-		return nil, err
+		return 0, err
 	}
-	defer rows.Close()
-	var items []string
-	for rows.Next() {
-		var job_id string
-		if err := rows.Scan(&job_id); err != nil {
-			return nil, err
-		}
-		items = append(items, job_id)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+	return result.RowsAffected()
 }
 
 const finishRun = `-- name: FinishRun :execrows
@@ -819,6 +789,85 @@ func (q *Queries) ListExpiredCheckpoints(ctx context.Context, arg ListExpiredChe
 	for rows.Next() {
 		var i ListExpiredCheckpointsRow
 		if err := rows.Scan(&i.ID, &i.JobID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listExpiredRuns = `-- name: ListExpiredRuns :many
+SELECT id, job_id, kind, reviewer, harness, runner, status, tokens, cost, report, started_at, ended_at,
+  CAST(CASE WHEN EXISTS(SELECT 1 FROM run_patches WHERE run_patches.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_patch,
+  CAST(CASE WHEN EXISTS(SELECT 1 FROM run_checkpoints WHERE run_checkpoints.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_checkpoint,
+  failed_step, resume_from_step, checkpoint_run_id, cancel_requested_at, factory_snapshot
+FROM runs WHERE status = ?1 AND lease_expires_at <= ?2 ORDER BY seq, id
+`
+
+type ListExpiredRunsParams struct {
+	Status string
+	Now    sql.NullString
+}
+
+type ListExpiredRunsRow struct {
+	ID                string
+	JobID             string
+	Kind              string
+	Reviewer          string
+	Harness           string
+	Runner            string
+	Status            string
+	Tokens            sql.NullInt64
+	Cost              sql.NullFloat64
+	Report            sql.NullString
+	StartedAt         sql.NullString
+	EndedAt           sql.NullString
+	HasPatch          int64
+	HasCheckpoint     int64
+	FailedStep        string
+	ResumeFromStep    string
+	CheckpointRunID   string
+	CancelRequestedAt sql.NullString
+	FactorySnapshot   string
+}
+
+// The running runs whose lease ran out, oldest first, with the columns of GetRun.
+func (q *Queries) ListExpiredRuns(ctx context.Context, arg ListExpiredRunsParams) ([]ListExpiredRunsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listExpiredRuns, arg.Status, arg.Now)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListExpiredRunsRow
+	for rows.Next() {
+		var i ListExpiredRunsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.JobID,
+			&i.Kind,
+			&i.Reviewer,
+			&i.Harness,
+			&i.Runner,
+			&i.Status,
+			&i.Tokens,
+			&i.Cost,
+			&i.Report,
+			&i.StartedAt,
+			&i.EndedAt,
+			&i.HasPatch,
+			&i.HasCheckpoint,
+			&i.FailedStep,
+			&i.ResumeFromStep,
+			&i.CheckpointRunID,
+			&i.CancelRequestedAt,
+			&i.FactorySnapshot,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

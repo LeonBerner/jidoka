@@ -29,9 +29,6 @@ func TestRerunReopensAnEndedJob(t *testing.T) {
 	if last.Kind != EntryComment || last.Author != "alice" {
 		t.Fatalf("entry = %+v", last)
 	}
-	if turns, _ := store.TurnsSinceHuman(t.Context(), job.ID); turns != 0 {
-		t.Fatalf("turns = %d", turns)
-	}
 	if _, err := store.Rerun(t.Context(), "j_missing", "alice"); err != ErrNotFound {
 		t.Fatalf("missing: err = %v", err)
 	}

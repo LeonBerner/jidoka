@@ -118,7 +118,7 @@ func TestGatePersistAcrossReopen(t *testing.T) {
 	}
 }
 
-func TestApproveGateResumesWithCheckpointAndResetsTurns(t *testing.T) {
+func TestApproveGateResumesWithCheckpointAndResetsRetries(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()
 	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
@@ -131,7 +131,7 @@ func TestApproveGateResumesWithCheckpointAndResetsTurns(t *testing.T) {
 		t.Fatalf("ApproveGate while working = %v, want jobs.ErrNotWaiting", err)
 	}
 
-	// Simulate an interrupted attempt before the gate so TurnsSinceHuman > 1.
+	// A lost runner before the gate counts a retry.
 	claim0 := claimRun(t, store, job)
 	if _, _, err := store.CompleteRun(ctx, runstore.Completion{RunID: claim0.Run.ID, Status: runs.Cancelled}, endedAs(jobs.Working), nil, nil); err != nil {
 		t.Fatal(err)
@@ -146,8 +146,8 @@ func TestApproveGateResumesWithCheckpointAndResetsTurns(t *testing.T) {
 		TimeoutAt: &timeoutAt,
 	}, &remaining, true)
 
-	if turns, err := store.TurnsSinceHuman(ctx, job.ID); err != nil || turns < 2 {
-		t.Fatalf("TurnsSinceHuman before approve = (%d, %v), want >= 2", turns, err)
+	if waiting, err := store.Job(ctx, job.ID); err != nil || waiting.Retried[jobs.RunnerLost] != 1 {
+		t.Fatalf("retries before approve = %v, err = %v; want one after a lost runner", waiting.Retried, err)
 	}
 
 	// Empty nextStep returns ErrInvalidResumeStep.
@@ -176,9 +176,9 @@ func TestApproveGateResumesWithCheckpointAndResetsTurns(t *testing.T) {
 		t.Fatalf("remaining_timeout_ms = %v, want %d", approved.RemainingTimeoutMillis, remaining)
 	}
 
-	// Human EntryComment was recorded and reset TurnsSinceHuman to 0.
-	if turns, err := store.TurnsSinceHuman(ctx, job.ID); err != nil || turns != 0 {
-		t.Fatalf("TurnsSinceHuman after approve = (%d, %v), want 0", turns, err)
+	// The person's approval counts lost runners from zero again.
+	if approved.Retried != (jobs.Retries{}) {
+		t.Fatalf("retries after approve = %v, want none", approved.Retried)
 	}
 	entries, err := store.Entries(ctx, job.ID)
 	if err != nil {
