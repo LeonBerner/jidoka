@@ -4,13 +4,13 @@ This guide deploys Jidoka's control plane as a stateless container on **Google C
 
 ## Architecture Overview
 
-*   **Control plane on Cloud Run (`--min-instances=1 --max-instances=1 --no-cpu-throttling`):** Serves the web UI, API, MCP endpoint, runner poll/heartbeat/events endpoints, and background engine loops.
+*   **Control plane on Cloud Run (`--min-instances=1 --max-instances=1 --no-cpu-throttling`):** Serves the web UI, API, MCP endpoint, the [runner protocol](runner-protocol.md), and background engine loops.
 *   **PostgreSQL (`DATABASE_URL`):** Persistent storage for jobs, runs, tokens, users, invites, sessions, and `leader_leases`. SQLite is refused on Cloud Run (`K_SERVICE` set) so a misconfigured secret can never silently fall back to an ephemeral local database.
 *   **Rolling deploy safety:** Cloud Run's `--max-instances=1` is per revision, so rolling deploys briefly overlap Revision `N-1` and Revision `N`. Jidoka coordinates this automatically:
     *   Default PostgreSQL pool is `MaxOpenConns=8` (`2 × 8 = 16` connections during overlap, fitting comfortably inside Cloud SQL `db-f1-micro`; override with `DATABASE_MAX_OPEN_CONNS` `1..100`).
     *   `leader_leases` guarantees only one revision runs periodic background loops (`engine.Run`, `schedule.Run`, `runLinear`, `runGitHubIssues`, `runAuthPrune`) at a time, with `<2s` handoff on clean `SIGTERM` shutdown.
     *   Startup migrations run under a session advisory lock before binding `$PORT`, so one revision migrates at a time and the other waits up to 30 seconds.
-*   **External dial-out runners:** Agent runners stay on dedicated compute (Hetzner/GCE VM, Docker + gVisor, or Kubernetes) and poll Cloud Run over HTTPS using a typed `--runner` bearer token.
+*   **External dial-out runners:** Agent runners stay on dedicated compute (Hetzner/GCE VM, Docker + gVisor, or Kubernetes) and dial Cloud Run over HTTPS using a typed `--runner` bearer token. A runner holds one stream to the control plane only when the service runs HTTP/2 end to end (`gcloud run deploy --use-http2`). Without it, Cloud Run speaks HTTP/1.1 to the container, and runners use the long-poll fallback, which still gets each run as soon as it is queued.
 
 ---
 

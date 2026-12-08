@@ -5,7 +5,8 @@ The control plane's HTTP server, and the web app it embeds.
 ## Owns
 
 - `internal/controlplane`: the API under `/api/` (Connect handlers for each service in
-  [`api/jidoka/v1`](../../api/jidoka/v1)), `/mcp`, the runner routes, GitHub OAuth, live reload,
+  [`api/jidoka/v1`](../../api/jidoka/v1)), `/mcp`, the [runner protocol](../../docs/runner-protocol.md)
+  (`runner_protocol.go`, `runner_stream.go`), GitHub OAuth, live reload,
   audit logs and the leader that runs the background loops. It owns no table.
 - `internal/controlplane/web`: the React app in TypeScript, its generated client in `src/gen`,
   and the built `dist/`, which Go embeds.
@@ -37,6 +38,12 @@ The control plane's HTTP server, and the web app it embeds.
   runs on shutdown, because `http.Server.Shutdown` waits for handlers. A new wrapper around
   `http.ResponseWriter` must pass `Flush` and `Unwrap` through; `TestAStreamSendsEachMessageAtOnceWhileItStaysOpen`
   catches one that does not.
+- The runner protocol has one handler per runner message, `runnerSession.answer`, which both the
+  stream and `Exchange` call, so the long poll cannot drift from the stream. Only a runner token
+  reaches it (`requireRunner`), and it acts only on runs assigned to that runner (`ownedRun`). The
+  runner stream also lives past the server timeouts and ends on `feed.close`. A run it assigned or
+  heard a heartbeat for gets a Cancel as soon as its job changes. `Serve` speaks h2c, because a
+  bidi stream needs HTTP/2.
 - The web app reads with `useQuery` and writes with `useWrite` from `src/query.tsx`, never with a
   Connect client in an effect ([ADR 0006](../../docs/adr/0006-server-state-in-query-cache.md)).
   The one exception is `src/live.ts`, the only place that opens a stream: `WatchJobs` and

@@ -8,6 +8,9 @@ token and network access to the control plane. It needs no inbound route.
 jidoka token create mac-mini --runner
 ```
 
+A runner connects to the control plane with the [runner protocol](runner-protocol.md): one
+stream when the network carries HTTP/2, and a long poll when it does not. Its log says which.
+
 A runner's token can take runs and report on its own runs, and nothing else. It cannot sign
 in to the web app or use the API. Save the printed token in the file `token_file` names, readable only by the runner's user.
 

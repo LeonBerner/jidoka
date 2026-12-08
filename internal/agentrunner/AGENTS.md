@@ -4,8 +4,10 @@ The runner daemon, and the local, Docker and Kubernetes ways it runs a run.
 
 ## Owns
 
-- `internal/agentrunner`: the `Daemon` that polls, renews the lease, streams events and reports
-  completion on the runner routes (`/api/v1/runners/poll`, `/api/v1/runs/<id>/...`); the
+- `internal/agentrunner`: the `Daemon` that asks for runs, renews the lease, sends events and
+  reports completion over the [runner protocol](../../docs/runner-protocol.md): one stream
+  (`stream.go`), or a long poll (`longpoll.go`) when the control plane answers but a stream
+  cannot reach it (`transport.pick` in `client.go`); the
   `Executor` interface and its `Local`, `Docker` and `Kubernetes` implementations; and
   `jidoka runner check`.
 - Each run's spool under `<data_directory>/runs/<id>/`, removed when the run ends.
@@ -24,8 +26,12 @@ The runner daemon, and the local, Docker and Kubernetes ways it runs a run.
   `local_login_darwin_test.go`). `login` without the sandbox gives the step the real `HOME`,
   `USER` and `LOGNAME` and seeds nothing, since an unsandboxed step can read the whole home anyway
   (`TestUnsandboxedLoginRunGetsTheRealHomeAndSeedsNothing`).
-- The completion report outlives a stopping daemon. A stop or cancel in a heartbeat reply stops
-  the run; an unreachable control plane does not.
+- The completion report outlives a stopping daemon. A Cancel from the control plane, in a
+  heartbeat answer or pushed on the stream, stops the run; an unreachable control plane does not.
+- Once a stream has worked, the daemon never falls back to the long poll. It redials, and each
+  waiting slot sends `ready` again. Every behaviour in `daemon_test.go` runs over both links.
+- Cancelling a stream's context does not end an open bidi stream. Close both its sides
+  (`CloseRequest`, `CloseResponse`).
 - A run whose ID fails `runnerv1.ValidRunID` is never taken, since the ID names its directories.
 
 ## Tests

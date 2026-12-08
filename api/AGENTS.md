@@ -11,7 +11,9 @@ The contracts: the public API that the web app, the CLI and MCP call, and the ru
 - `api/events/v1`: the job event log, one plain Go struct per event type and the stored
   record ([ADR 0007](../docs/adr/0007-job-event-log.md)).
 - `api/runner/v1`: the runner protocol, every payload between the control plane and runners,
-  and the rules both sides apply, such as what a merge step is. It is plain Go.
+  and the rules both sides apply, such as what a merge step is. It is plain Go, carried by
+  Connect with `runnerv1.Codec`, a JSON codec ([ADR 0015](../docs/adr/0015-runner-protocol-over-one-stream.md)).
+  [docs/runner-protocol.md](../docs/runner-protocol.md) is its spec. Change the spec with the types.
 
 ## Invariants
 
