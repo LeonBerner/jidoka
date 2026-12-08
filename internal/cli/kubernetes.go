@@ -19,6 +19,12 @@ func newKubernetesCommand(options *commandOptions) *cobra.Command {
 		}
 		return (kuberunner.Connector{Config: *cfg.Kubernetes}).Install(cmd.Context())
 	}})
+	var allowed []string
+	proxy := &cobra.Command{Use: "proxy", Hidden: true, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		return kuberunner.ServeProxy(cmd.Context(), ":3128", allowed)
+	}}
+	proxy.Flags().StringSliceVar(&allowed, "allow", nil, "Exact HTTPS destinations allowed by the operator")
+	root.AddCommand(proxy)
 	return root
 }
 
@@ -35,11 +41,5 @@ func newInsideCommand(options *commandOptions) *cobra.Command {
 	root.AddCommand(&cobra.Command{Use: "docker", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		return dockerrunner.Inside(cmd.Context(), dockerrunner.ExchangeDirectory, dockerrunner.WorkDirectory, dockerrunner.HomeDirectory)
 	}})
-	var allowed []string
-	proxy := &cobra.Command{Use: "proxy", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
-		return kuberunner.ServeProxy(cmd.Context(), ":3128", allowed)
-	}}
-	proxy.Flags().StringSliceVar(&allowed, "allow", nil, "Exact HTTPS destinations allowed by the operator")
-	root.AddCommand(proxy)
 	return root
 }
