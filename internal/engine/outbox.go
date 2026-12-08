@@ -195,14 +195,16 @@ func permanent(err error) bool {
 	return errors.Is(err, ErrPermanentTrigger) || errors.Is(err, traces.ErrPermanent) || forge.IsPermanent(err)
 }
 
-// sendTrigger starts a linked job. Its key is the child's source key, so intake
-// makes a second delivery of the same trigger a no-op.
+// sendTrigger starts a linked job and wakes its workflow. Its key is the linked
+// job's source key, so intake gives a second delivery of the same trigger the
+// job the first made. Every delivery wakes the job, so one that made it and
+// failed before its workflow started is repaired when the row is sent again.
 func (e *Engine) sendTrigger(ctx context.Context, row jobstore.Delivery) error {
 	var trigger jobstore.Trigger
 	if err := row.Decode(&trigger); err != nil {
 		return fmt.Errorf("%w: %w", ErrPermanentTrigger, err)
 	}
-	_, _, err := e.Trigger(ctx, TriggerRequest{
+	linked, _, err := e.Trigger(ctx, TriggerRequest{
 		Key:         trigger.SourceKey,
 		Pipeline:    trigger.Pipeline,
 		Repo:        trigger.Repo,
@@ -213,7 +215,11 @@ func (e *Engine) sendTrigger(ctx context.Context, row jobstore.Delivery) error {
 		SourceURL:   trigger.SourceURL,
 		By:          trigger.CreatedBy,
 	})
-	return err
+	if err != nil {
+		return err
+	}
+	e.changed(linked.ID)
+	return nil
 }
 
 // sendMessage comments on a job's issue. GitHub and Forgejo take no idempotency key
