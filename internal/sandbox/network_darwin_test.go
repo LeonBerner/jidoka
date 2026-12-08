@@ -52,11 +52,11 @@ func TestStepsCannotReadTheRunnersToken(t *testing.T) {
 	if err := os.WriteFile(token, []byte("mch_secret"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	seatbelt, err := New(Options{Home: t.TempDir(), Read: []string{readable}, Protect: []string{token}})
+	sandbox, err := New(Options{Home: t.TempDir(), Read: []string{readable}, Protect: []string{token}})
 	if err != nil {
 		t.Skipf("no Seatbelt here: %v", err)
 	}
-	policy, environment, err := seatbelt.Prepare(shortTempDir(t), nil, os.Environ())
+	policy, environment, err := sandbox.Prepare(shortTempDir(t), nil, os.Environ())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,12 +72,12 @@ func TestStepsCannotReadTheRunnersToken(t *testing.T) {
 // socket elsewhere: tmux, an ssh agent or a gpg agent there would run
 // commands for it outside the sandbox.
 func TestStepsReachIPHostsButNoUnixSocketOutsideTheirRun(t *testing.T) {
-	seatbelt, err := New(Options{Home: t.TempDir()})
+	sandbox, err := New(Options{Home: t.TempDir()})
 	if err != nil {
 		t.Skipf("no Seatbelt here: %v", err)
 	}
 	root := shortTempDir(t)
-	policy, environment, err := seatbelt.Prepare(root, nil, os.Environ())
+	policy, environment, err := sandbox.Prepare(root, nil, os.Environ())
 	if err != nil {
 		t.Fatal(err)
 	}

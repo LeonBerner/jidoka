@@ -52,15 +52,16 @@ func (p Policy) predicate() string {
 	return fmt.Sprintf(`senderImagePath ENDSWITH "/Sandbox" AND eventMessage ENDSWITH "%s"`, p.Tag)
 }
 
-// Watch records what the policy denies from now until the returned stop is
-// called. The kernel reports Seatbelt denials only to live log streams, never
-// to log show, so a watch streams the log for as long as a process runs.
+// watchUnifiedLog records what Seatbelt denies the policy from now until the
+// returned stop is called. The kernel reports Seatbelt denials only to live
+// log streams, never to log show, so a watch streams the log for as long as a
+// process runs.
 //
 // stop(false) discards what was recorded and returns "". stop(true) returns a
 // short block naming each distinct denial, for the output of a process that
 // failed; "" when there were none; or a hint naming the command to run when
 // the log could not be read.
-func (p Policy) Watch() (stop func(explain bool) string) {
+func watchUnifiedLog(p Policy) (stop func(explain bool) string) {
 	w := &watch{policy: p, seen: map[denial]string{}, done: make(chan struct{})}
 	w.start()
 	return w.stop

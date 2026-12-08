@@ -21,11 +21,11 @@ func TestStepsCannotChangeReadOnlyPaths(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(scripts, "merge-gate.sh"), []byte("judge\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	seatbelt, err := New(Options{Home: t.TempDir()})
+	sandbox, err := New(Options{Home: t.TempDir()})
 	if err != nil {
 		t.Skipf("no Seatbelt here: %v", err)
 	}
-	policy, environment, err := seatbelt.Prepare(root, []string{scripts}, os.Environ())
+	policy, environment, err := sandbox.Prepare(root, []string{scripts}, os.Environ())
 	if err != nil {
 		t.Fatal(err)
 	}

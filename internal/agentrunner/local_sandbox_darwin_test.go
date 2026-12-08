@@ -310,7 +310,7 @@ func TestSandboxCheckHelper(t *testing.T) {
 func TestSandboxRefusesToStartInsideAnotherSandbox(t *testing.T) {
 	// Anything but (allow default) alone stops Seatbelt applying a second profile.
 	outer := `(version 1)(allow default)(deny file-write* (literal "/private/var/empty/jidoka"))`
-	command := exec.Command(sandbox.Executable, "-p", outer, os.Args[0], "-test.run=^TestSandboxCheckHelper$")
+	command := exec.Command(sandbox.SandboxExec, "-p", outer, os.Args[0], "-test.run=^TestSandboxCheckHelper$")
 	command.Env = append(os.Environ(), "JIDOKA_SANDBOX_CHECK_HELPER=1")
 	output, err := command.Output()
 	if exit, ok := err.(*exec.ExitError); !ok || exit.ExitCode() != 3 {

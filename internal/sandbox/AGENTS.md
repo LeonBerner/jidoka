@@ -5,7 +5,7 @@ system and writes only its own run.
 
 ## Owns
 
-- `internal/sandbox`: `seatbelt.sbpl`, the `Policy` and `Seatbelt` that build its parameters,
+- `internal/sandbox`: `seatbelt.sbpl`, the `Policy` and `Sandbox` that build its parameters,
   the `mktemp.sh` shim, and the watch that names what the sandbox denied a failed step.
 
 ## Invariants
