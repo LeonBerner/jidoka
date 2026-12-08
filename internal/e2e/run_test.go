@@ -178,6 +178,19 @@ echo '{"type":"result","subtype":"success","num_turns":2,"duration_ms":1000,"tot
 `
 }
 
+// pathWithoutACP is PATH without the directories that hold claude-agent-acp,
+// so a step runs the fake claude on PATH, not Claude Code through its ACP
+// adapter.
+func pathWithoutACP() string {
+	var kept []string
+	for _, directory := range filepath.SplitList(os.Getenv("PATH")) {
+		if _, err := os.Stat(filepath.Join(directory, "claude-agent-acp")); err != nil {
+			kept = append(kept, directory)
+		}
+	}
+	return strings.Join(kept, string(os.PathListSeparator))
+}
+
 // shippedFactory copies the starter factory that ships in examples/factory.
 func shippedFactory(t *testing.T, directory string) {
 	t.Helper()
@@ -225,7 +238,7 @@ func prepare(t *testing.T, chosen options) outside {
 	if chosen.claude != nil {
 		writeFile(t, filepath.Join(bin, "claude"), chosen.claude(found.output), 0o700)
 	}
-	t.Setenv("PATH", bin+string(os.PathListSeparator)+jidokaBin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+jidokaBin+string(os.PathListSeparator)+pathWithoutACP())
 	t.Setenv("GH_TOKEN", "fixture-github")
 	t.Setenv("ANTHROPIC_API_KEY", "fixture-anthropic")
 	t.Setenv("OPENAI_API_KEY", "fixture-openai")

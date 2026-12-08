@@ -500,7 +500,7 @@ tokens and cost the harness reports. The step fails when the agent exits non-zer
 
 | Harness | Runs |
 | --- | --- |
-| `claude` | `claude --print --output-format stream-json` with the system prompt appended to Claude Code's own |
+| `claude` | `claude --print --output-format stream-json` with the system prompt appended to Claude Code's own. When `claude-agent-acp` is on the runner's PATH and the agent file sets no `command:`, Claude Code runs through that adapter instead, over the Agent Client Protocol (ACP): Jidoka sets the model, approves each permission request once, and reads messages, tool calls, tokens and cost as typed updates. The log and the recorded usage look the same either way |
 | `codex` | `codex exec --json`, with the system prompt first in the message, since Codex takes no separate one |
 | `pi` | `pi --print --mode json --no-session` with the system prompt appended to Pi's own |
 | `agy` | Google's Antigravity CLI: `agy --print <prompt> --output-format stream-json --dangerously-skip-permissions`, with the system prompt first in the prompt, since agy takes no separate one. Gemini models such as `gemini-4-neon-high`. agy reports tokens but no cost |
@@ -665,7 +665,9 @@ Finished after 12 turns in 3m10s, $0.42
 ```
 
 Lines that start with `▸` are actions. The job page shows the latest one as what a running
-job is doing. `jidoka agent` also records the tokens and cost the agent reports, so the
+job is doing. Through ACP the last line reads `Finished in 3m10s, $0.42`, since ACP counts no
+turns, and when the turn fails the step log ends with what the adapter wrote to stderr.
+`jidoka agent` also records the tokens and cost the agent reports, so the
 job page and the dashboard can count them. Codex and agy report tokens but no cost, so their
 steps show the cost as not reported, and a total that leaves them out ends in `+`. An agent
 with no `model:` shows the model its harness said it started with. To run some other command from

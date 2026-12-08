@@ -1,0 +1,331 @@
+package harness
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+)
+
+// fakeACP names the turn the test binary plays when it runs as a fake ACP
+// agent, and fakeACPLog where it writes what it received.
+const (
+	fakeACP    = "JIDOKA_FAKE_ACP"
+	fakeACPLog = "JIDOKA_FAKE_ACP_LOG"
+)
+
+func TestMain(m *testing.M) {
+	if turn := os.Getenv(fakeACP); turn != "" {
+		os.Exit(playACPAgent(turn, os.Getenv(fakeACPLog)))
+	}
+	os.Exit(m.Run())
+}
+
+// received is what the fake ACP agent was sent.
+type received struct {
+	Cwd, System, Prompt string
+	// Model is the config option set and its value, "model=<value>".
+	Model string
+	// Permission is the option chosen for the permission it asked for.
+	Permission string
+	// Refused is the error code of its request for a file.
+	Refused int
+	// Executable is the harness program it was pointed at.
+	Executable string
+}
+
+// playACPAgent is a fake ACP agent. It answers like claude-agent-acp, and in
+// the turn "end_turn" runs two commands, one of which fails, and recalls a
+// memory. "max_tokens" stops short, "no_model" offers no model to choose,
+// "hang" never answers the task, and a model named "nonsense" is refused.
+func playACPAgent(turn, logPath string) int {
+	in, out := json.NewDecoder(os.Stdin), json.NewEncoder(os.Stdout)
+	got := received{Executable: os.Getenv("CLAUDE_CODE_EXECUTABLE")}
+	save := func() {
+		data, _ := json.Marshal(got)
+		_ = os.WriteFile(logPath, data, 0o600)
+	}
+	defer save()
+	send := func(message string, args ...any) { _ = out.Encode(json.RawMessage(fmt.Sprintf(message, args...))) }
+	update := func(update string, args ...any) {
+		send(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":`+update+`}}`, args...)
+	}
+	for i := range 300 {
+		fmt.Fprintf(os.Stderr, "[session/create] sessionId=s1 phase=settings line=%d\n", i)
+	}
+	for {
+		var request struct {
+			ID     json.RawMessage
+			Method string
+			Params json.RawMessage
+		}
+		if in.Decode(&request) != nil {
+			return 0
+		}
+		answer := func(result string, args ...any) {
+			send(`{"jsonrpc":"2.0","id":%s,"result":`+result+`}`, append([]any{request.ID}, args...)...)
+		}
+		switch request.Method {
+		case "initialize":
+			answer(`{"protocolVersion":1,"agentInfo":{"name":"fake"}}`)
+		case "session/new":
+			var params struct {
+				Cwd  string
+				Meta struct{ SystemPrompt struct{ Append string } } `json:"_meta"`
+			}
+			_ = json.Unmarshal(request.Params, &params)
+			got.Cwd, got.System = params.Cwd, params.Meta.SystemPrompt.Append
+			send(`{"jsonrpc":"2.0","method":"_auth/status_update","params":{}}`)
+			model := `,{"id":"model","name":"Model","category":"model","type":"select","currentValue":"opus"}`
+			if turn == "no_model" {
+				model = ""
+			}
+			answer(`{"sessionId":"s1","configOptions":[{"id":"mode","category":"mode","currentValue":"default"},{"id":"agent","currentValue":"default"}%s]}`, model)
+		case "session/set_config_option":
+			var params struct{ ConfigID, Value string }
+			_ = json.Unmarshal(request.Params, &params)
+			got.Model = params.ConfigID + "=" + params.Value
+			if params.Value == "nonsense" {
+				send(`{"jsonrpc":"2.0","id":%s,"error":{"code":-32603,"message":"Internal error","data":{"details":"Invalid value for config option model: nonsense"}}}`, request.ID)
+				continue
+			}
+			answer(`{"configOptions":[]}`)
+		case "session/prompt":
+			var params struct{ Prompt []struct{ Text string } }
+			_ = json.Unmarshal(request.Params, &params)
+			got.Prompt = params.Prompt[0].Text
+			if turn == "hang" {
+				save()
+				time.Sleep(time.Minute)
+			}
+			cwd := got.Cwd
+			update(`{"sessionUpdate":"agent_thought_chunk","content":{"type":"text","text":"The user wants a file."}}`)
+			update(`{"sessionUpdate":"agent_message_chunk","messageId":"m1","content":{"type":"text","text":"I'll write "}}`)
+			update(`{"sessionUpdate":"agent_message_chunk","messageId":"m1","content":{"type":"text","text":"[out.txt](file://%s/out.txt)."}}`, cwd)
+			update(`{"sessionUpdate":"tool_call","toolCallId":"t1","name":"Bash","kind":"execute","title":"Terminal","status":"pending","rawInput":{},"content":[]}`)
+			update(`{"sessionUpdate":"tool_call_update","toolCallId":"t1","title":"echo hi > %s/out.txt","rawInput":{"command":"echo hi > out.txt"}}`, cwd)
+			send(`{"jsonrpc":"2.0","id":0,"method":"session/request_permission","params":{"sessionId":"s1","toolCall":{"toolCallId":"t1"},"options":[{"optionId":"allow-with-updates","kind":"allow_always"},{"optionId":"allow-once","kind":"allow_once"},{"optionId":"reject","kind":"reject_once"}]}}`)
+			var permission struct {
+				Result struct{ Outcome struct{ OptionID string } }
+			}
+			_ = in.Decode(&permission)
+			got.Permission = permission.Result.Outcome.OptionID
+			send(`{"jsonrpc":"2.0","id":1,"method":"fs/read_text_file","params":{"sessionId":"s1","path":"/etc/hosts"}}`)
+			var refusal struct{ Error struct{ Code int } }
+			_ = in.Decode(&refusal)
+			got.Refused = refusal.Error.Code
+			update(`{"sessionUpdate":"tool_call","toolCallId":"t2","name":"Bash","kind":"execute","title":"go test ./...","status":"pending","rawInput":{"command":"go test ./..."}}`)
+			update(`{"sessionUpdate":"tool_call_update","toolCallId":"t1","status":"completed","rawOutput":"(Bash completed with no output)"}`)
+			update(`{"sessionUpdate":"usage_update","used":100,"size":1000,"_meta":{"_claude/model":"claude-haiku-5-5"}}`)
+			update(`{"sessionUpdate":"tool_call_update","toolCallId":"t2","status":"failed","rawOutput":"Exit code 1\nFAIL","content":[{"type":"content","content":{"type":"text","text":"Exit code 1"}}]}`)
+			update(`{"sessionUpdate":"tool_call","toolCallId":"t3","kind":"read","title":"Recalled 1 memory","status":"completed"}`)
+			update(`{"sessionUpdate":"agent_message_chunk","messageId":"m2","content":{"type":"text","text":"Wrote it; "}}`)
+			update(`{"sessionUpdate":"plan","entries":[]}`)
+			update(`{"sessionUpdate":"agent_message_chunk","messageId":"m2","content":{"type":"text","text":"the tests fail."}}`)
+			update(`{"sessionUpdate":"usage_update","used":120,"size":1000,"cost":{"amount":0.0123,"currency":"USD"},"_meta":{"_claude/model":"claude-haiku-5-5"}}`)
+			answer(`{"stopReason":%q,"usage":{"inputTokens":4,"outputTokens":270,"cachedReadTokens":300,"cachedWriteTokens":200,"totalTokens":774}}`, map[bool]string{true: "max_tokens", false: "end_turn"}[turn == "max_tokens"])
+		}
+	}
+}
+
+// acpResult is what a run through the fake ACP agent showed: the exit code,
+// the output, the step's usage file and what the agent was sent.
+type acpResult struct {
+	code           int
+	stdout, stderr string
+	usage          Usage
+	got            received
+}
+
+// acpRun runs agent through a fake ACP agent playing turn, with a clock that
+// stands still.
+func acpRun(t *testing.T, agent Agent, turn string) (acpResult, error) {
+	t.Helper()
+	dir := t.TempDir()
+	logPath, usagePath := filepath.Join(dir, "received.json"), filepath.Join(dir, UsageFile)
+	t.Setenv(fakeACP, turn)
+	t.Setenv(fakeACPLog, logPath)
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	lookPath := func(name string) (string, error) {
+		switch name {
+		case "claude-agent-acp":
+			return self, nil
+		case "claude":
+			return "/runner/bin/claude", nil
+		}
+		return "", exec.ErrNotFound
+	}
+	ctx := t.Context()
+	if turn == "hang" {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, 500*time.Millisecond)
+		defer cancel()
+	}
+	var stdout, stderr bytes.Buffer
+	code, runErr := agent.run(ctx, "Rules.", "Fix it.", &stdout, &stderr, usagePath, lookPath, func() time.Time { return clockStart })
+	result := acpResult{code: code, stdout: stdout.String(), stderr: stderr.String(), usage: readUsage(usagePath)}
+	if data, err := os.ReadFile(logPath); err == nil {
+		_ = json.Unmarshal(data, &result.got)
+	}
+	return result, runErr
+}
+
+func TestAgentRunsAClaudeTurnThroughACP(t *testing.T) {
+	result, err := acpRun(t, Agent{Name: "implement", Harness: "claude"}, "end_turn")
+	if err != nil || result.code != 0 {
+		t.Fatalf("code = %d, err = %v, stderr = %s", result.code, err, result.stderr)
+	}
+	want := strings.Join([]string{
+		"Claude Code started with opus",
+		"I'll write [out.txt](out.txt).",
+		ActionPrefix + "Run echo hi > out.txt",
+		ActionPrefix + "Run go test ./...",
+		"  failed: Exit code 1",
+		ActionPrefix + "Recalled 1 memory",
+		"Wrote it; the tests fail.",
+		"Finished in 0s, $0.01",
+	}, "\n") + "\n"
+	if result.stdout != want {
+		t.Errorf("stdout =\n%s\nwant\n%s", result.stdout, want)
+	}
+	if result.stderr != "" {
+		t.Errorf("a turn that ended showed the adapter's stderr: %q", result.stderr)
+	}
+	cwd, _ := os.Getwd()
+	// The adapter runs the runner's Claude Code, the instructions add to its
+	// own, the agent may do what it asks to only once, and it gets no file
+	// from Jidoka.
+	if want := (received{Cwd: cwd, System: "Rules.", Prompt: "Fix it.", Permission: "allow-once", Refused: -32601, Executable: "/runner/bin/claude"}); result.got != want {
+		t.Errorf("the agent received %+v\nwant %+v", result.got, want)
+	}
+	// Input counts the cache tokens. The model is the one Claude Code says it
+	// used, since the agent file left it to the harness.
+	wantAgents := []runnerv1.Agent{{
+		Name: "implement", Harness: "claude", Model: "claude-haiku-5-5",
+		StartedAt: clockStart, EndedAt: clockStart,
+		InputTokens: tokens(504), OutputTokens: tokens(270),
+		Tools: []runnerv1.ToolCall{
+			{Name: "Bash", StartedAt: clockStart, EndedAt: clockStart},
+			{Name: "Bash", StartedAt: clockStart, EndedAt: clockStart, Failed: true},
+			{Name: "read", StartedAt: clockStart, EndedAt: clockStart},
+		},
+	}}
+	if usage := result.usage; !reflect.DeepEqual(usage.Agents, wantAgents) || usage.Tokens != 774 || usage.Cost != 0.0123 || usage.CostUnknown {
+		t.Errorf("usage = %+v\nwant agents %+v", usage, wantAgents)
+	}
+}
+
+func TestAgentSetsTheModelItsFileNames(t *testing.T) {
+	result, err := acpRun(t, Agent{Name: "review", Harness: "claude", Model: "claude-opus-5-5"}, "end_turn")
+	if err != nil || result.code != 0 || result.got.Model != "model=claude-opus-5-5" || !strings.HasPrefix(result.stdout, "Claude Code started with claude-opus-5-5\n") {
+		t.Fatalf("code = %d, err = %v, model set = %q, stdout = %q", result.code, err, result.got.Model, result.stdout)
+	}
+}
+
+func TestAgentFailsOnAModelItCannotSet(t *testing.T) {
+	result, err := acpRun(t, Agent{Name: "review", Harness: "claude", Model: "nonsense"}, "end_turn")
+	if result.code != 1 || err == nil || !strings.Contains(err.Error(), `set the model to "nonsense": Invalid value for config option model: nonsense`) {
+		t.Fatalf("code = %d, err = %v", result.code, err)
+	}
+	if agents := result.usage.Agents; len(agents) != 1 || agents[0].EndedAt.IsZero() {
+		t.Errorf("a failed agent did not end in the usage file: %+v", result.usage)
+	}
+	result, err = acpRun(t, Agent{Name: "review", Harness: "claude", Model: "opus"}, "no_model")
+	if result.code != 1 || err == nil || !strings.Contains(err.Error(), "offers no choice of model") {
+		t.Fatalf("no model option: code = %d, err = %v", result.code, err)
+	}
+}
+
+// A turn that stops short fails the step, and shows the end of what the
+// adapter logged.
+func TestAgentFailsATurnThatStopsShort(t *testing.T) {
+	result, err := acpRun(t, Agent{Name: "implement", Harness: "claude"}, "max_tokens")
+	if err != nil || result.code != 1 {
+		t.Fatalf("code = %d, err = %v", result.code, err)
+	}
+	if !strings.HasSuffix(result.stdout, "\nStopped (max_tokens) after 0s, $0.01\n") {
+		t.Errorf("stdout = %q", result.stdout)
+	}
+	if stderr := result.stderr; len(stderr) > acpStderrTail || !strings.HasPrefix(stderr, "[session/create]") || !strings.HasSuffix(stderr, "line=299\n") {
+		t.Errorf("stderr holds %d bytes, from %q to %q", len(stderr), stderr[:min(len(stderr), 40)], stderr[max(0, len(stderr)-40):])
+	}
+	if result.usage.Tokens != 774 {
+		t.Errorf("usage = %+v", result.usage)
+	}
+}
+
+func TestAgentStopsAnAdapterThatNeverAnswers(t *testing.T) {
+	started := time.Now()
+	result, err := acpRun(t, Agent{Name: "implement", Harness: "claude"}, "hang")
+	if result.code != 1 || !errors.Is(err, context.DeadlineExceeded) || result.got.Prompt != "Fix it." {
+		t.Fatalf("code = %d, err = %v, received = %+v", result.code, err, result.got)
+	}
+	if took := time.Since(started); took > acpExitWait {
+		t.Fatalf("took %s", took)
+	}
+}
+
+// An adapter that takes no instructions of its own gets them first in the
+// prompt, as Codex does.
+func TestAgentPutsTheInstructionsInThePromptOfAnAdapterWithoutThem(t *testing.T) {
+	acpAdapters["codex"] = acpAdapter{program: "claude-agent-acp", title: "Codex"}
+	t.Cleanup(func() { delete(acpAdapters, "codex") })
+	result, err := acpRun(t, Agent{Name: "review", Harness: "codex"}, "end_turn")
+	if got := result.got; err != nil || result.code != 0 || got.System != "" || got.Prompt != "Rules.\n\n# The task\n\nFix it." || !strings.HasPrefix(result.stdout, "Codex started with opus\n") {
+		t.Fatalf("code = %d, err = %v, received = %+v, stdout = %q", result.code, err, got, result.stdout)
+	}
+}
+
+// Without its adapter on PATH, or with a command in the agent file, Claude
+// Code runs its own command line, whose stream the formatter reads.
+func TestAgentRunsTheHarnessCommandLineWithoutAnAdapter(t *testing.T) {
+	bin := t.TempDir()
+	script := "#!/bin/sh\nprintf '%s\\n' '" + `{"type":"system","subtype":"init","model":"claude-sonnet"}` + "' '" +
+		`{"type":"result","subtype":"success","num_turns":1,"duration_ms":1000,"total_cost_usd":0.01,"usage":{"input_tokens":3,"output_tokens":4}}` + "'\n"
+	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(fakeACP, "end_turn")
+	adapterFound := func(string) (string, error) { return self, nil }
+	for _, test := range []struct {
+		name     string
+		agent    Agent
+		lookPath func(string) (string, error)
+	}{
+		{"no adapter", Agent{Name: "implement", Harness: "claude"}, exec.LookPath},
+		{"a command", Agent{Name: "implement", Harness: "claude", Program: filepath.Join(bin, "claude")}, adapterFound},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			usagePath := filepath.Join(t.TempDir(), UsageFile)
+			var stdout bytes.Buffer
+			code, err := test.agent.Run(t.Context(), "Rules.", "Fix it.", &stdout, &bytes.Buffer{}, usagePath, test.lookPath)
+			if err != nil || code != 0 {
+				t.Fatalf("code = %d, err = %v", code, err)
+			}
+			if want := "Claude Code started with claude-sonnet\nFinished after 1 turns in 1s, $0.01\n"; stdout.String() != want {
+				t.Fatalf("stdout = %q, want %q", stdout.String(), want)
+			}
+			if usage := readUsage(usagePath); len(usage.Agents) != 1 || usage.Agents[0].Model != "claude-sonnet" || usage.Tokens != 7 {
+				t.Fatalf("usage = %+v", usage)
+			}
+		})
+	}
+}

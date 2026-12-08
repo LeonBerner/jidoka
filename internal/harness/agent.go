@@ -2,11 +2,14 @@ package harness
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -101,18 +104,40 @@ func (a Agent) Override(harnessName, model string) (Agent, error) {
 	return a, nil
 }
 
-// Command builds the agent's argv and stdin for one turn.
-func (a Agent) Command(system, prompt string) ([]string, string) {
+// Run runs the agent for one turn on system, its instructions, and prompt,
+// the task, and returns its exit code. A harness with an ACP adapter runs
+// through it when lookPath finds the adapter and the agent file names no
+// command; otherwise the harness's command line runs, with its output
+// formatted. When usagePath is set, Run records the agent in the step's usage
+// file before it starts, and adds what it reported when it ends.
+func (a Agent) Run(ctx context.Context, system, prompt string, stdout, stderr io.Writer, usagePath string, lookPath func(string) (string, error)) (int, error) {
+	return a.run(ctx, system, prompt, stdout, stderr, usagePath, lookPath, time.Now)
+}
+
+func (a Agent) run(ctx context.Context, system, prompt string, stdout, stderr io.Writer, usagePath string, lookPath func(string) (string, error), now func() time.Time) (int, error) {
+	if usagePath != "" {
+		recordAgent(usagePath, runnerv1.Agent{Name: a.Name, Harness: a.Harness, Model: a.Model}, now)
+	}
+	turn := Request{System: system, Prompt: prompt, Model: a.Model}
+	if adapter, ok := acpAdapters[a.Harness]; ok && a.Program == "" {
+		if program, err := lookPath(adapter.program); err == nil {
+			// A harness's program has the harness's name.
+			executable, _ := lookPath(a.Harness)
+			return runACP(ctx, adapter, program, executable, turn, stdout, stderr, usagePath, now)
+		}
+	}
 	found, _ := Find(a.Harness)
-	args, stdin := found.Command(Request{System: system, Prompt: prompt, Model: a.Model})
+	args, stdin := a.command(turn)
+	return run(ctx, found.Format, args, strings.NewReader(stdin), stdout, stderr, usagePath, now)
+}
+
+// command is the agent's argv and stdin for one turn on its harness's own
+// command line.
+func (a Agent) command(turn Request) ([]string, string) {
+	found, _ := Find(a.Harness)
+	args, stdin := found.Command(turn)
 	if a.Program != "" {
 		args[0] = a.Program
 	}
 	return args, stdin
-}
-
-// Format is the agent's harness's formatter.
-func (a Agent) Format() Formatter {
-	found, _ := Find(a.Harness)
-	return found.Format
 }
