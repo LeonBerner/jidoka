@@ -1,0 +1,78 @@
+package runner
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+)
+
+func TestReadRequestAllowsLargeCheckpointAndRejectsOversize(t *testing.T) {
+	t.Run("accepts 4 MiB factory files plus 4 MiB raw checkpoint", func(t *testing.T) {
+		var req runnerv1.RunRequest
+		req.Files = map[string]string{
+			"prompts/large.md": strings.Repeat("f", 4<<20),
+		}
+		req.ResumeFromStep = "verify"
+		req.Checkpoint = &runnerv1.Checkpoint{
+			FailedStep: "verify",
+			HeadSHA:    strings.Repeat("a", 40),
+			BaseRef:    "origin/HEAD",
+			BaseSHA:    strings.Repeat("b", 40),
+			Patch:      bytes.Repeat([]byte("p"), 3<<20),
+			Worktree:   bytes.Repeat([]byte("w"), 1<<20),
+		}
+		body, err := json.Marshal(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(body) <= 8<<20 || len(body) > 16<<20 {
+			t.Fatalf("expected realistic resumed payload between 8 MiB and 16 MiB, got %d bytes", len(body))
+		}
+		path := filepath.Join(t.TempDir(), "request.json")
+		if err := os.WriteFile(path, body, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		got, err := ReadRequest(path)
+		if err != nil {
+			t.Fatalf("ReadRequest rejected valid %d-byte resumed request: %v", len(body), err)
+		}
+		if got.ResumeFromStep != "verify" || len(got.Files["prompts/large.md"]) != 4<<20 {
+			t.Fatalf("decoded request files/resume mismatch: resume=%q fileLen=%d", got.ResumeFromStep, len(got.Files["prompts/large.md"]))
+		}
+		if got.Checkpoint == nil || len(got.Checkpoint.Patch) != 3<<20 || len(got.Checkpoint.Worktree) != 1<<20 {
+			t.Fatalf("decoded checkpoint mismatch")
+		}
+	})
+
+	t.Run("rejects request larger than 16 MiB", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "request.json")
+		oversize := `"` + strings.Repeat("x", 16<<20) + `"`
+		if err := os.WriteFile(path, []byte(oversize), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		_, err := ReadRequest(path)
+		if err == nil || !strings.Contains(err.Error(), "size limit") {
+			t.Fatalf("expected size limit error, got %v", err)
+		}
+	})
+}
+
+func TestRunInsideWithoutAnyGitHubTokenFails(t *testing.T) {
+	t.Setenv("GH_TOKEN", "")
+	result := RunInside(t.Context(), runnerv1.RunRequest{}, t.TempDir(), t.TempDir(), t.TempDir())
+	if result.State != StateFailed || !strings.Contains(result.Error, "GH_TOKEN") {
+		t.Fatalf("result = %+v", result)
+	}
+}
+
+func TestInsideEnvironmentDropsHomeTokensAndClusterDetails(t *testing.T) {
+	environ := []string{"PATH=/bin", "HOME=/x", "GH_TOKEN=g", "GITHUB_TOKEN=g", "ANTHROPIC_API_KEY=a", "AWS_REGION=r", "KUBERNETES_SERVICE_HOST=10.0.0.1", "GIT_DIR=/other"}
+	if got := strings.Join(insideEnvironment(environ), " "); got != "PATH=/bin ANTHROPIC_API_KEY=a AWS_REGION=r" {
+		t.Fatalf("environment = %s", got)
+	}
+}

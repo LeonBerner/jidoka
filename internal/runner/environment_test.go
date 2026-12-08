@@ -35,7 +35,7 @@ func TestExecuteUsesOnlyTheGivenEnvironment(t *testing.T) {
 }
 
 func TestSanitizedEnvironmentRemovesRepositoryOverrides(t *testing.T) {
-	joined := strings.Join(SanitizedEnvironment([]string{"PATH=/bin", "GIT_DIR=/other", "GIT_WORK_TREE=/other", "GIT_CONFIG_KEY_0=x", "GH_TOKEN=kept"}), "\n")
+	joined := strings.Join(sanitizedEnvironment([]string{"PATH=/bin", "GIT_DIR=/other", "GIT_WORK_TREE=/other", "GIT_CONFIG_KEY_0=x", "GH_TOKEN=kept"}), "\n")
 	if joined != "PATH=/bin\nGH_TOKEN=kept" {
 		t.Fatalf("environment = %q", joined)
 	}

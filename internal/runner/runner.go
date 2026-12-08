@@ -665,8 +665,8 @@ func createDurableDirectory(path string) error {
 	return nil
 }
 
-// SanitizedEnvironment removes settings that would point Git at another repository.
-func SanitizedEnvironment(environ []string) []string {
+// sanitizedEnvironment removes settings that would point Git at another repository.
+func sanitizedEnvironment(environ []string) []string {
 	clean := make([]string, 0, len(environ))
 	for _, entry := range environ {
 		name, _, _ := strings.Cut(entry, "=")

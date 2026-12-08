@@ -6,8 +6,9 @@ uses it.
 ## Owns
 
 - `internal/runner`: preparing the workspace and private home, running each step, the event log
-  (`events.jsonl`), reading the control files a step leaves, gate checkpoints, and the merge
-  hand-off pipe.
+  (`events.jsonl`), reading the control files a step leaves, gate checkpoints, the merge
+  hand-off pipe, and `RunInside`, the run a Docker or Kubernetes container makes from its
+  `request.json` (at most `MaxRequestBytes`).
 
 ## Invariants
 
@@ -31,7 +32,7 @@ uses it.
 - Each step that ran has `StageResult.StartedAt`; a skipped one has none. A step's `TraceParent`
   becomes its `TRACEPARENT` in `stepOverrideEnvironment`, and a step without one gets none, even
   when the base environment has one (`TestAStepGetsItsTraceParentAndReportsWhenItStarted`). The
-  Docker and Kubernetes runners run this same code inside their sandbox.
+  Docker and Kubernetes runners run this same code inside their container, through `RunInside`.
 - A timeout or cancel stops the step's whole process tree: SIGTERM, then a kill after `stopGrace`.
 - A checkpoint over `runnerv1.MaxPatchBytes` fails closed. It is never cut short.
 - When a run ends with a git repository in its workspace, `captureChange` reports the committed
