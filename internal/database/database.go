@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	_ "modernc.org/sqlite"
 )
@@ -32,6 +33,9 @@ const (
 type DB struct {
 	sql    *sql.DB
 	engine Engine
+	// postgres is how to open a connection of its own to PostgreSQL, which a
+	// Channel listens on. It is nil on SQLite.
+	postgres *pgx.ConnConfig
 }
 
 // Open connects to a PostgreSQL URL or a SQLite file path and migrates the

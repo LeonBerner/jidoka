@@ -16,6 +16,8 @@ The `jidoka` commands, and the one place that wires the control plane and the ru
   control plane and the runner side.
 - Commands parse flags and wire packages. Rules live in their module: merge rules in
   [`internal/ship`](../ship/AGENTS.md), configuration in [`internal/config`](../config/AGENTS.md).
+- `jidoka start --role` parses the role with `controlplane.ParseRole` and opens the changes
+  channel with `database.DB.Channel`. The control plane decides what each role runs.
 - `Execute` exits 0 on success, with the code of a `runner.OutcomeError`, 1 on a
   `runner.RuntimeError`, and 2 on any other error.
 - `jidoka reload` and `jidoka eval` call `PipelineService/Reload` and `EvalService` through the

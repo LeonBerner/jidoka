@@ -289,7 +289,7 @@ func TestServeHoldsARunnerStreamAndEndsItOnShutdown(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	listening := make(chan net.Addr, 1)
 	done := make(chan error, 1)
-	go func() { done <- server.Serve(ctx, func(address net.Addr) { listening <- address }) }()
+	go func() { done <- server.Serve(ctx, RoleAll, func(address net.Addr) { listening <- address }) }()
 	stream := openStream(t, "http://"+(<-listening).String(), token, stepsHello)
 	if message := stream.receive(5 * time.Second); message.Welcome == nil {
 		t.Fatalf("first message = %+v, want a welcome", message)

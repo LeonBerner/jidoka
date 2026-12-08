@@ -17,7 +17,7 @@ type change struct {
 }
 
 // feed fans the changes the stores report out to the streams that watch them.
-// The control plane is one process, so the feed is in memory (ADR 0008). A
+// It is in memory: the changes of other processes reach it through hear. A
 // watcher is only woken: the database is the truth, so a stream that merges or
 // misses a wake loses nothing.
 type feed struct {
@@ -46,7 +46,7 @@ func (f *feed) publish(c change) {
 // watch subscribes to the changes of one job, or of every job when job is "".
 // cancel unsubscribes, and the caller must call it.
 func (f *feed) watch(job string) (w *watcher, cancel func()) {
-	w = &watcher{job: job, pending: map[change]struct{}{}, wake: make(chan struct{}, 1)}
+	w = newWatcher(job)
 	f.mu.Lock()
 	f.watchers[w] = struct{}{}
 	f.mu.Unlock()
@@ -68,6 +68,10 @@ type watcher struct {
 	mu      sync.Mutex
 	pending map[change]struct{}
 	wake    chan struct{} // holds at most one signal
+}
+
+func newWatcher(job string) *watcher {
+	return &watcher{job: job, pending: map[change]struct{}{}, wake: make(chan struct{}, 1)}
 }
 
 func (w *watcher) add(c change) {

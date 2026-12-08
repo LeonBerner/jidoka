@@ -536,7 +536,7 @@ func TestReloadConcurrentReadsAndServeLinearLifecycle(t *testing.T) {
 	listening := make(chan net.Addr, 1)
 	serveDone := make(chan error, 1)
 	go func() {
-		serveDone <- rf.server.Serve(ctx, func(addr net.Addr) { listening <- addr })
+		serveDone <- rf.server.Serve(ctx, RoleAll, func(addr net.Addr) { listening <- addr })
 	}()
 	addr := <-listening
 	baseURL := "http://" + addr.String()
@@ -633,7 +633,7 @@ func TestReloadConcurrentWithServeStartup(t *testing.T) {
 		reloaded := make(chan error, 1)
 		serveDone := make(chan error, 1)
 		go func() {
-			serveDone <- rf.server.Serve(ctx, func(net.Addr) {
+			serveDone <- rf.server.Serve(ctx, RoleAll, func(net.Addr) {
 				go func() {
 					_, err := rf.server.Reload(ctx)
 					reloaded <- err

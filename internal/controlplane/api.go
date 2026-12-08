@@ -30,9 +30,9 @@ import (
 // requireAccess, so a method the contract gives no access is never served, and
 // every request body is capped at maxRequestBytes, except a StartEval's, which
 // carries a whole factory.
-func (s *Server) mountAPI(mux *http.ServeMux) {
+func (s *Server) mountAPI(mux *http.ServeMux, role Role) {
 	mount := func(path string, handler http.Handler) {
-		mux.Handle("/api"+path, http.StripPrefix("/api", s.requireAccess(handler)))
+		mux.Handle("/api"+path, http.StripPrefix("/api", s.requireAccess(role, handler)))
 	}
 	limit := connect.WithReadMaxBytes(maxRequestBytes)
 	mount(jidokav1connect.NewRunnerServiceHandler(runnerAPI{s}, limit))
@@ -53,11 +53,11 @@ func (s *Server) mountAPI(mux *http.ServeMux) {
 // (jidoka.v1.access) option says, and puts the caller in the request context. An
 // unknown procedure is a 404. A method with no access is refused, so a
 // forgotten option can only close a method, never open one.
-func (s *Server) requireAccess(next http.Handler) http.Handler {
+func (s *Server) requireAccess(role Role, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r = r.WithContext(context.WithValue(r.Context(), viaTLSKey{}, r.TLS != nil))
 		method, ok := contractMethod(r.URL.Path)
-		if !ok {
+		if !ok || !role.serves(method) {
 			http.NotFound(w, r)
 			return
 		}

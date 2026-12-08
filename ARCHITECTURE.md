@@ -262,6 +262,15 @@ runs:
 
 Every other process serves the API and wakes workflows through a DBOS client it never launches.
 
+`jidoka start --role` runs one part of the control plane in a process
+([ADR 0016](docs/adr/0016-control-plane-roles.md)). `all`, the default, runs every part. `api`
+serves the API, the streams, MCP, the runner protocol and the web app. `scheduler` runs the
+leader's work above once it holds the lease. `fanout` serves only `WatchJobs` and `WatchJob`.
+Every role serves `/healthz`. A role other than `all` needs PostgreSQL. On PostgreSQL, each
+process sends what its stores commit on a `LISTEN`/`NOTIFY` channel (`database.Channel`), and
+hears there what the other processes commit, so a stream or the outbox worker on one process
+wakes for a commit on another.
+
 
 ## Intake
 

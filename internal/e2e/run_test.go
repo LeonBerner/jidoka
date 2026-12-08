@@ -322,7 +322,9 @@ func startWith(t *testing.T, chosen options) *system {
 	listening := make(chan net.Addr, 1)
 	serverDone := make(chan error, 1)
 	serverContext, stopServer := context.WithCancel(ctx)
-	go func() { serverDone <- server.Serve(serverContext, func(address net.Addr) { listening <- address }) }()
+	go func() {
+		serverDone <- server.Serve(serverContext, controlplane.RoleAll, func(address net.Addr) { listening <- address })
+	}()
 	address := <-listening
 
 	token, err := people.CreateToken(t.Context(), "runner-1", identity.RoleAll)
@@ -367,7 +369,7 @@ func startWith(t *testing.T, chosen options) *system {
 		next.SetPollInterval(20 * time.Millisecond)
 		next.SetPRInterval(20 * time.Millisecond)
 		serverContext, stopServer = context.WithCancel(ctx)
-		go func() { serverDone <- next.Serve(serverContext, nil) }()
+		go func() { serverDone <- next.Serve(serverContext, controlplane.RoleAll, nil) }()
 	}
 	return s
 }
