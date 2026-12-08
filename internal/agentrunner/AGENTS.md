@@ -13,8 +13,11 @@ The runner daemon, and the local, Docker and Kubernetes ways it runs a run.
 
 ## Invariants
 
-- Every runner kind passes the same suite, `TestConformance` in `conformance_test.go`. Add a
-  behavior there, not to one kind. Only `docker` and `kubectl` are fake; the real sandbox code runs.
+- Every runner kind passes the same two suites. `TestConformance` in `conformance_test.go` runs
+  each executor's steps, and `TestProtocolConformance` runs each kind's daemon against the
+  runner conformance suite, [`api/runner/conformance`](../../api/runner/conformance). Add a
+  behavior to one of them, not to one kind. Only `docker` and `kubectl` are fake; the real
+  sandbox code runs.
 - This module talks to the control plane only through `api/runner/sdk`. It may import runner-side
   modules, the SDK and the shared kernel, never the control plane
   (`TestImportsFollowTheDependencyRule`). How a runner speaks the protocol belongs in the SDK,
@@ -35,4 +38,5 @@ The runner daemon, and the local, Docker and Kubernetes ways it runs a run.
 - `GIT_CONFIG_GLOBAL=/dev/null go test ./internal/agentrunner` (contract). The variable is needed
   only on a machine that signs commits. Docker and Kubernetes are faked. The
   `local_sandbox_darwin_test.go` tests run on macOS and fail inside another sandbox, since
-  Seatbelt profiles do not nest.
+  Seatbelt profiles do not nest. `TestProtocolConformance` takes about a minute and a half:
+  half a minute for each kind.

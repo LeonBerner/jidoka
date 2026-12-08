@@ -149,7 +149,9 @@ Git remote.
 `internal/e2e` runs the real control plane and a real local runner, with the shipped
 pipelines. `internal/agentrunner/conformance_test.go` runs one
 suite on local, Docker, and Kubernetes runners. On Kubernetes only `kubectl` is fake. It reads the real Job manifest
-and starts the real sandbox code.
+and starts the real sandbox code. `TestProtocolConformance` runs the runner conformance suite,
+[`api/runner/conformance`](../api/runner/conformance), on the same three, and the example runner's
+test runs it too ([runner protocol](runner-protocol.md#conformance)).
 
 ## Web screenshots and sloplint
 

@@ -343,6 +343,8 @@ Moving a tracker issue to a state is idempotent, so only its comments can repeat
 
 A runner holds a runner token and talks to the control plane over one Connect stream, the
 [runner protocol](docs/runner-protocol.md) ([ADR 0015](docs/adr/0015-runner-protocol-over-one-stream.md)).
+Jidoka's runners speak it through the runner SDK, `api/runner/sdk`, and every runner passes the
+conformance suite in `api/runner/conformance` ([ADR 0017](docs/adr/0017-runner-sdk-and-conformance-suite.md)).
 It sends `ready` for each free slot, and the control plane sends a run as soon as one is queued
 for it. Heartbeats, step output and the completion go up the same stream, and a cancel comes down
 it as soon as someone cancels the job. The control plane acts only on runs it assigned to that
@@ -402,6 +404,8 @@ Their imports must follow its dependency rule, which `internal/archtest` checks.
 api/jidoka/v1          the public API as protobuf, with its generated Go messages, Connect handlers and MCP tool list (ADR 0003)
 api/events/v1          the job event log: one body struct per event type and the stored record, with the versioning rules
 api/runner/v1          the runner protocol: every payload between control plane and runners, and the rules both apply, such as what a merge step is
+api/runner/sdk         a runner's side of the runner protocol in Go, which Jidoka's runners and the example runner in api/runner/sdk/example run on
+api/runner/conformance the suite every runner passes: a scripted control plane that checks what a runner sends against the spec
 internal/cli           CLI commands (init, start, reload, eval, runner, token, invite, user, factory, update, agent, ship, checkout, pr)
 internal/config        YAML configuration loading and validation for control plane and runners
 internal/jobs          a job's lifecycle as one pure state machine, Decide, with its golden table
@@ -426,7 +430,7 @@ internal/githubapp     short-lived, one-repository tokens and bot identity from 
 internal/forgeauth     a step's forge variables and credential helper, scoped to the job's repository
 internal/factory       loads pipelines, agents, prompts, scripts, automations and manifests; owns the saved automations, the projects added in the web app and the factory snapshots
 internal/controlplane  HTTP routes, GitHub OAuth, 3-role RBAC, leader leases, MCP endpoint, live reload and embedded UI
-internal/agentrunner   runner daemon and local, Docker and Kubernetes executors
+internal/agentrunner   the runner daemon on api/runner/sdk, and the local, Docker and Kubernetes executors
 internal/dockerrunner  hardened Docker / gVisor container execution and live event streaming
 internal/kuberunner    gVisor Jobs, egress proxy, live event streaming and in-Job sandbox
 internal/runner        workspaces, steps, process supervision and the event log

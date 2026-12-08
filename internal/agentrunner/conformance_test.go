@@ -207,26 +207,29 @@ func fakeSandbox() int {
 	return 0
 }
 
+// runnerType builds a runner's executor on data, and returns it with the
+// runner.yaml it was built from.
 type runnerType struct {
 	name  string
-	build func(t *testing.T, data string) Executor
+	build func(t *testing.T, data string) (Executor, config.Runner)
 }
 
 const secretValues = "GH_TOKEN=fixture-github\nANTHROPIC_API_KEY=fixture-anthropic\n"
 
-func buildLocal(t *testing.T, data string) Executor {
+func buildLocal(t *testing.T, data string) (Executor, config.Runner) {
 	t.Helper()
 	t.Setenv("GH_TOKEN", "fixture-github")
 	t.Setenv("ANTHROPIC_API_KEY", "fixture-anthropic")
 	t.Setenv("JIDOKA_PARENT_SECRET", "must-not-leak")
-	local, err := NewLocal(config.Runner{DataDirectory: data, Slots: 1, Env: []string{"ANTHROPIC_API_KEY"}})
+	runnerConfig := config.Runner{DataDirectory: data, Slots: 1, Env: []string{"ANTHROPIC_API_KEY"}}
+	local, err := NewLocal(runnerConfig)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return local
+	return local, runnerConfig
 }
 
-func buildKubernetes(t *testing.T, data string) Executor {
+func buildKubernetes(t *testing.T, data string) (Executor, config.Runner) {
 	t.Helper()
 	bin := t.TempDir()
 	state := t.TempDir()
@@ -249,11 +252,12 @@ func buildKubernetes(t *testing.T, data string) Executor {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { stopFakeJob(state) })
-	executor, err := NewKubernetes(config.Runner{DataDirectory: data, Kubernetes: &config.Kubernetes{Context: "test", Namespace: "runners", Image: "example.test/runner@sha256:" + strings.Repeat("a", 64), Secret: "jidoka-agent", ProxyURL: "http://egress:3128"}})
+	runnerConfig := config.Runner{DataDirectory: data, Slots: 1, Kubernetes: &config.Kubernetes{Context: "test", Namespace: "runners", Image: "example.test/runner@sha256:" + strings.Repeat("a", 64), Secret: "jidoka-agent", ProxyURL: "http://egress:3128"}}
+	executor, err := NewKubernetes(runnerConfig)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return executor
+	return executor, runnerConfig
 }
 
 type fakeDockerContainer struct {
@@ -497,24 +501,25 @@ func installFakeDocker(t *testing.T, runtimes, harnesses string) string {
 	return state
 }
 
-func buildDocker(t *testing.T, data string) Executor {
+func buildDocker(t *testing.T, data string) (Executor, config.Runner) {
 	t.Helper()
 	installFakeDocker(t, "", "claude,codex")
 	t.Setenv("GH_TOKEN", "fixture-github")
 	t.Setenv("ANTHROPIC_API_KEY", "fixture-anthropic")
 	t.Setenv("JIDOKA_PARENT_SECRET", "must-not-leak")
-	executor, err := NewDocker(t.Context(), config.Runner{
+	runnerConfig := config.Runner{
 		DataDirectory: data,
 		Slots:         1,
 		Docker: &config.Docker{
 			Image: "ghcr.io/leonberner/jidoka-runner:latest",
 			Env:   []string{"ANTHROPIC_API_KEY"},
 		},
-	}, io.Discard)
+	}
+	executor, err := NewDocker(t.Context(), runnerConfig, io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return executor
+	return executor, runnerConfig
 }
 
 var runnerTypes = []runnerType{{"local", buildLocal}, {"kubernetes", buildKubernetes}, {"docker", buildDocker}}
@@ -537,7 +542,8 @@ func eachRunner(t *testing.T, name string, test func(t *testing.T, executor Exec
 		t.Run(target.name+"/"+name, func(t *testing.T) {
 			remote := bareRemote(t)
 			data := t.TempDir()
-			test(t, target.build(t, data), remote, data, t.TempDir())
+			executor, _ := target.build(t, data)
+			test(t, executor, remote, data, t.TempDir())
 		})
 	}
 }

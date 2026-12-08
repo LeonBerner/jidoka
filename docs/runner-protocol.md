@@ -190,6 +190,41 @@ A local runner gives a step a forge token that expires. Before a step, the runne
 | The run is another runner's | `permission_denied` |
 | The run is not running | `failed_precondition` |
 
+## Conformance
+
+[`api/runner/conformance`](../api/runner/conformance) checks a runner against this page. For
+each case, `conformance.Run` serves a fresh control plane, calls a function you give it to
+start your runner against that control plane, and fails the case where what your runner sends
+breaks a rule here. Each check quotes the sentence it holds the runner to. The local, Docker
+and Kubernetes runners pass it, and so does the example runner.
+
+A runner in Go can start from the runner SDK, [`api/runner/sdk`](../api/runner/sdk), which
+speaks this protocol: you write an `Executor` that runs a run's steps, appends its events with
+`EventLog` and returns its `Completion`, and `sdk.Run` does the rest.
+[`api/runner/sdk/example`](../api/runner/sdk/example) is such a runner, in under 150 lines.
+
+A runner in another language runs the suite from a Go test that starts it as a process:
+
+```go
+func TestMyRunner(t *testing.T) {
+	conformance.Run(t, conformance.Options{HeartbeatInterval: time.Second}, func(t *testing.T, target conformance.Target) {
+		runner := exec.Command("./my-runner", "--control-plane", target.ControlPlane, "--heartbeat", "1s")
+		runner.Env = append(os.Environ(), "RUNNER_TOKEN="+target.Token)
+		if err := runner.Start(); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			_ = runner.Process.Signal(os.Interrupt)
+			_ = runner.Wait()
+		})
+	})
+}
+```
+
+The runs it sends have shell steps such as `true`, `exit 3` and `sleep 120`. Give your runner a
+short heartbeat interval for the test and the suite the same one: with the spec's 30 seconds
+the suite takes minutes, and with 300 ms it takes about half a minute.
+
 ## Example
 
 A runner with one slot, on the stream. Each line is one message.

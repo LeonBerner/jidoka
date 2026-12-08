@@ -20,7 +20,7 @@ The contracts: the public API that the web app, the CLI and MCP call, and the ru
   renews its lease, sends its events from the spool (`spool.go`) and reports its completion
   (`run.go`). An `Executor` runs the run and appends its events to the spool, with `EventLog`
   or its own writer. Jidoka's runners in `internal/agentrunner` run on it. `sdk/example` is a
-  runner of about 150 lines on it, the start for a runner of your own.
+  runner of under 150 lines on it, the start for a runner of your own.
 - `api/runner/conformance`: the suite every runner passes. `Run` plays a control plane for
   each case (`plane.go`), starts the runner against it, and checks what the runner sends
   against the spec (`conformance.go`).
@@ -47,8 +47,10 @@ The contracts: the public API that the web app, the CLI and MCP call, and the ru
   of [docs/runner-protocol.md](../docs/runner-protocol.md) it checks, and so does each check
   the control plane of a case makes on every message. A rule the suite checks is one the spec
   states.
-- Every runner passes the suite, such as the example (`example_test.go`). A behavior of the
-  protocol is tested there, not in one runner's own tests.
+- Every runner passes the suite: the example (`example_test.go`) and the local, Docker and
+  Kubernetes runners (`TestProtocolConformance` in `internal/agentrunner`). A behavior of the
+  protocol is tested there, not in one runner's own tests
+  ([ADR 0017](../docs/adr/0017-runner-sdk-and-conformance-suite.md)).
 - The SDK's report outlives a stopping `Run`. A Cancel from the control plane, in a heartbeat
   answer or pushed on the stream, stops the run; an unreachable control plane does not.
 - Once a stream has worked, the SDK never falls back to the long poll. It redials, and each
