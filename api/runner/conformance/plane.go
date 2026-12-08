@@ -421,12 +421,15 @@ type stream struct {
 func (p *plane) send(s *stream, message runnerv1.ControlMessage) error {
 	s.sending.Lock()
 	defer s.sending.Unlock()
+	// Stamped before Send: the runner may answer, and its answer be
+	// recorded, before Send returns.
+	at := time.Now()
 	if err := s.bidi.Send(&message); err != nil {
 		return err
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.sent = append(p.sent, answered{at: time.Now(), stream: s.number, ControlMessage: message})
+	p.sent = append(p.sent, answered{at: at, stream: s.number, ControlMessage: message})
 	return nil
 }
 
