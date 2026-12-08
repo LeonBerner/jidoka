@@ -60,6 +60,13 @@ func traces(job, next Job, event Event) []Effect {
 	return traced
 }
 
+// OutOfTurn is what the end of a run that was not its job's turn owes: a run a person cancelled,
+// whose job may already be running again. The job takes no event and stays as it is, so a traced
+// job is owed the run's subtree and nothing else.
+func OutOfTurn(job Job, run string) []Effect {
+	return traces(job, job, RunEnded{Run: run})
+}
+
 // tells is what the job's issue tracker is owed for a move from job to next: one Tell for
 // each milestone the move reaches. A milestone is told when the job gets to it, so a job
 // that reaches it again, after a rerun, tells it again. The store sends these only for a

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/database"
@@ -32,14 +33,12 @@ func (s *Store) decide(ctx context.Context, tx transaction, job Job, event jobs.
 	return loadJob(ctx, tx, job.ID)
 }
 
-// record saves the job jobs.Decide returned and carries out its effects. It appends the
-// event last, whatever the order of the effects, so its snapshot holds what they wrote.
-// The messages the effects send outside Jidoka are outbox rows, written after the event
-// so that its seq is part of their keys.
+// record carries out the effects of a move from job to next. With the event jobs.Decide
+// returned, it saves next and appends the event last, whatever the order of the effects, so
+// its snapshot holds what they wrote. Without one, as jobs.OutOfTurn returns, the job stays
+// as it is. The messages the effects send outside Jidoka are outbox rows, written after the
+// event so that its seq is part of their keys. A message with no event carries its own key.
 func (s *Store) record(ctx context.Context, tx transaction, job Job, next jobs.Job, effects []jobs.Effect, with linked, now time.Time) error {
-	if err := saveJob(ctx, tx, job.ID, next); err != nil {
-		return err
-	}
 	var logged *jobs.Append
 	var owed []outbound
 	for i, effect := range effects {
@@ -88,11 +87,14 @@ func (s *Store) record(ctx context.Context, tx transaction, job Job, next jobs.J
 				owed = append(owed, outbound{effect: i, kind: DeliverTracker, payload: message})
 			}
 		case jobs.Trace:
-			message := TraceMessage{TraceID: job.TraceID, Run: effect.Run}
+			message, key := TraceMessage{TraceID: job.TraceID, Run: effect.Run}, ""
 			if effect.Run == "" {
 				message.State, message.At = next.State, now
+			} else {
+				// A run ends once, so its subtree is owed once, whether or not its job took the end.
+				key = job.ID + ":" + DeliverTrace + ":" + effect.Run
 			}
-			owed = append(owed, outbound{effect: i, kind: DeliverTrace, payload: message})
+			owed = append(owed, outbound{effect: i, kind: DeliverTrace, key: key, payload: message})
 		case jobs.Notify:
 			owed = append(owed, outbound{effect: i, kind: DeliverWebhook, payload: notice(job, next, effect.Reason)})
 		case jobs.RecordTouch:
@@ -107,10 +109,13 @@ func (s *Store) record(ctx context.Context, tx transaction, job Job, next jobs.J
 		}
 	}
 	if logged == nil {
-		if len(owed) > 0 {
+		if slices.ContainsFunc(owed, func(row outbound) bool { return row.key == "" }) {
 			return fmt.Errorf("jobs: effects of job %s send messages without an event", job.ID)
 		}
-		return nil
+		return writeOutbox(ctx, tx, job.ID, owed, now)
+	}
+	if err := saveJob(ctx, tx, job.ID, next); err != nil {
+		return err
 	}
 	if err := appendEvent(ctx, tx, job.ID, logged.Actor, logged.Body, now); err != nil {
 		return err

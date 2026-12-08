@@ -12,8 +12,8 @@ A job's lifecycle, and the store that records it.
 
 ## Invariants
 
-- `Decide` is the only place a job's state changes. The store records what `Decide` returned.
-  It never decides.
+- `Decide` is the only place a job's state changes. The store records what `Decide` returned,
+  and what `OutOfTurn` returns for the end of a run its job does not take. It never decides.
 - `Decide` decides every retry, as the `RetryPolicies` a `RunEnded` carries and the
   `RetryPolicy` a `StewardRequeue` carries say (`retry.go`). A lost runner (`runs.Interrupted`)
   and a run that failed or timed out keep the job working, count the retry in `Job.Retried` and
@@ -51,9 +51,10 @@ A job's lifecycle, and the store that records it.
   ([ADR 0008](../../docs/adr/0008-live-updates-over-connect-streams.md)). The hook only says "this committed". The
   store owns no fan-out, and a hook returns at once.
 - Every message Jidoka sends outside itself is an `outbox` row, written in the transaction that
-  appends the event that causes it, so a crash never loses one (`outbox.go`). `record` writes
-  them after `appendEvent`, because a key is built from the event's `seq`: a trigger's is the
-  child's source key, and any other is `job:seq:kind:effect`. A rolled-back event leaves no row,
+  appends the event that causes it, or that records the end of a run its job does not take, so
+  a crash never loses one (`outbox.go`). `record` writes them after `appendEvent`, because a key
+  is built from the event's `seq`: a trigger's is the child's source key, a run's `trace` row's
+  is `job:trace:run`, and any other is `job:seq:kind:effect`. A rolled-back event leaves no row,
   and a second write of the same effect adds none. A job's `Post` effect writes a `message`
   row only when the job has an issue, `StartLinked` a `trigger` row for each trigger, and
   `Notify` a `webhook` row whose payload holds the job's metadata and the gate's static
@@ -68,7 +69,11 @@ A job's lifecycle, and the store that records it.
   hex, when `CreateJob` runs while `SetTracing(true)`. One `Trace` carries a run that ended, for
   its subtree, and one with no run is the job's own span, for a move into done, failed or
   cancelled, whose payload holds the state and time because the job may change before the row is
-  sent. A job that ended and runs again sends its job span again under the same trace. The store only claims, marks and retries
+  sent. A job that ended and runs again sends its job span again under the same trace. A run a
+  person cancelled while it ran never moves its job, which may run again before the run ends, so
+  `CompleteRun` and `ExpireLease` record what `OutOfTurn` returns for it: the run's `Trace` and no
+  event. A run ends once, so its row is keyed by the run
+  (`TestARunCancelledWhileItRunsOwesItsSubtreeOnce`). The store only claims, marks and retries
   rows, and sends a job's `tracker` rows in order; the engine delivers them
   ([engine](../engine/AGENTS.md)).
 - An eval job (`Job.Eval`, source `eval`) makes every move any job makes, but `Decide` drops its
