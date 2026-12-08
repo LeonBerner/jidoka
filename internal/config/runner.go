@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -154,6 +155,23 @@ func (r Runner) Kind() string {
 		return "local (seatbelt)"
 	}
 	return "local"
+}
+
+// Isolation is how strongly this runner keeps a run from its host, which
+// decides the pipelines it may take. A Kubernetes runner's Job always runs
+// under gVisor.
+func (r Runner) Isolation() runnerv1.Isolation {
+	switch {
+	case r.Kubernetes != nil:
+		return runnerv1.IsolationGVisor
+	case r.Docker != nil && r.Docker.Runtime == "runsc":
+		return runnerv1.IsolationGVisor
+	case r.Docker != nil:
+		return runnerv1.IsolationContainer
+	case r.Sandbox.Enabled:
+		return runnerv1.IsolationProcess
+	}
+	return runnerv1.IsolationNone
 }
 
 // Local reports whether this runner runs steps as processes on this machine.

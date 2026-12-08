@@ -315,3 +315,41 @@ Run it.
 		t.Fatalf("bad automation runs_on err = %v, want invalid label", err)
 	}
 }
+
+// A pipeline's isolation is inherited through extends the way runs_on is: a
+// pipeline that sets its own replaces its base's, even with a weaker one.
+func TestPipelineIsolationInheritanceOverrideAndValidation(t *testing.T) {
+	loaded, err := Load(writeFiles(t, map[string]string{
+		"pipelines/base.yaml": `description: Untrusted input.
+isolation: gvisor
+steps:
+  - name: build
+    run: echo build
+`,
+		"pipelines/inherited.yaml": "extends: base\n",
+		"pipelines/stronger.yaml":  "extends: base\nisolation: microvm\n",
+		"pipelines/cleared.yaml":   "extends: base\nisolation: none\n",
+		"pipelines/open.yaml":      "description: Trusted input.\nsteps:\n  - name: build\n    run: echo build\n",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]runnerv1.Isolation{
+		"base":      runnerv1.IsolationGVisor,
+		"inherited": runnerv1.IsolationGVisor,
+		"stronger":  runnerv1.IsolationMicroVM,
+		"cleared":   runnerv1.IsolationNone,
+		"open":      runnerv1.IsolationNone,
+	} {
+		if got := loaded.Pipelines[name].Isolation; got != want {
+			t.Errorf("%s isolation = %v, want %v", name, got, want)
+		}
+	}
+
+	_, err = Load(writeFiles(t, map[string]string{
+		"pipelines/bad.yaml": "description: Bad isolation.\nisolation: vm\nsteps:\n  - name: build\n    run: echo build\n",
+	}))
+	if err == nil || !strings.Contains(err.Error(), `isolation "vm"`) || !strings.Contains(err.Error(), "gvisor") {
+		t.Fatalf("an unknown isolation err = %v, want one naming it and the levels", err)
+	}
+}

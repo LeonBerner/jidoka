@@ -6,23 +6,26 @@ import (
 	"strings"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"go.yaml.in/yaml/v3"
 )
 
 type rawPipeline struct {
-	name        string
-	extends     string
-	description string
-	timeout     time.Duration
-	harness     string
-	model       string
-	runsOn      []string
-	hasRunsOn   bool
-	inputs      map[string]Input
-	onMerge     []TriggerSpec
-	hasOnMerge  bool
-	retry       Retry
-	steps       []rawStep
+	name         string
+	extends      string
+	description  string
+	timeout      time.Duration
+	harness      string
+	model        string
+	runsOn       []string
+	hasRunsOn    bool
+	isolation    runnerv1.Isolation
+	hasIsolation bool
+	inputs       map[string]Input
+	onMerge      []TriggerSpec
+	hasOnMerge   bool
+	retry        Retry
+	steps        []rawStep
 }
 
 type rawGate struct {
