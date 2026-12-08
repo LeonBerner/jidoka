@@ -57,6 +57,18 @@ func TestStepsRunInOrderInOneWorkspace(t *testing.T) {
 	}
 }
 
+// The local runner reaches the control plane over one stream, which Serve
+// holds open over HTTP/2 in the clear. Docker and Kubernetes runners use the
+// same daemon.
+func TestTheLocalRunnerTalksToTheControlPlaneOverAStream(t *testing.T) {
+	s, job := startSteps(t, "echo tested > tested.txt")
+	s.waitForState(t, job.ID, jobs.Done)
+	log := s.runnerLog.String()
+	if !strings.Contains(log, "jidoka: connected to the control plane at http://"+s.address+" over a stream\n") || strings.Contains(log, "long poll") {
+		t.Fatalf("runner log:\n%s", log)
+	}
+}
+
 func TestAFailedStepEndsTheRun(t *testing.T) {
 	s, job := startSteps(t, "echo the tests failed >&2; exit 3")
 	s.waitForState(t, job.ID, jobs.Failed)

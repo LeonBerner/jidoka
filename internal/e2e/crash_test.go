@@ -58,8 +58,8 @@ func startProcess(t *testing.T, chosen options) *crashable {
 	c.system = &system{db: db, store: jobstore.New(db, runStore), runs: runStore, remote: found.remote, output: found.output, github: found.github, log: &lockedBuffer{}, address: address, token: token}
 	c.start(t)
 	ctx, cancel := context.WithCancel(context.Background())
-	data, runnerDone := found.runRunner(t, ctx, address, token)
-	c.data = data
+	data, runnerLog, runnerDone := found.runRunner(t, ctx, address, token)
+	c.data, c.runnerLog = data, runnerLog
 	t.Cleanup(func() {
 		cancel()
 		if err := <-runnerDone; err != nil {
@@ -69,6 +69,7 @@ func startProcess(t *testing.T, chosen options) *crashable {
 		_ = db.Close()
 		if t.Failed() {
 			t.Logf("control plane log:\n%s", c.log)
+			t.Logf("runner log:\n%s", c.runnerLog)
 		}
 	})
 	return c
