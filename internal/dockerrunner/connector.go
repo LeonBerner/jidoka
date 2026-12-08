@@ -373,7 +373,7 @@ func (c Connector) BuildRunArgs(containerName string, dirs RunDirs, token, user 
 		}
 	}
 
-	args = append(args, "--entrypoint", "jidoka", cfg.Image, "sandbox", "docker")
+	args = append(args, "--entrypoint", "jidoka", cfg.Image, "inside", "docker")
 	return args, mergeEnv(c.baseEnv(), overrides)
 }
 

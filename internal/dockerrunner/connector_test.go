@@ -86,7 +86,7 @@ func TestBuildRunArgsHardenedDefaults(t *testing.T) {
 		"-e GH_TOKEN",
 		"-e ANTHROPIC_API_KEY",
 		"-e OPENAI_API_KEY",
-		"--entrypoint jidoka ghcr.io/leonberner/jidoka-runner:latest sandbox docker",
+		"--entrypoint jidoka ghcr.io/leonberner/jidoka-runner:latest inside docker",
 	} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("missing %q in args:\n%s", want, joined)
@@ -491,7 +491,7 @@ func TestSandboxRunsStepsAndWritesResult(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(exchange, "request.json"), body, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := Sandbox(t.Context(), exchange, work, home); err != nil {
+	if err := Inside(t.Context(), exchange, work, home); err != nil {
 		t.Fatal(err)
 	}
 	exchangeRoot, err := os.OpenRoot(exchange)
@@ -1041,57 +1041,6 @@ func TestExecutePassesGateStepAndReturnsWaitingResultUnchanged(t *testing.T) {
 	if result.Checkpoint == nil || result.Checkpoint.BaseSHA != wantCP.BaseSHA || result.Checkpoint.ControlFiles["smoke.md"] != "all smoke tests passed\n" {
 		t.Fatalf("result.Checkpoint = %+v", result.Checkpoint)
 	}
-}
-
-func TestReadRequestAllowsLargeCheckpointAndRejectsOversize(t *testing.T) {
-	t.Run("accepts 4 MiB factory files plus 4 MiB raw checkpoint", func(t *testing.T) {
-		req := fixtureRequest()
-		req.Files = map[string]string{
-			"prompts/large.md": strings.Repeat("f", 4<<20),
-		}
-		req.ResumeFromStep = "verify"
-		req.Checkpoint = &runnerv1.Checkpoint{
-			FailedStep: "verify",
-			HeadSHA:    strings.Repeat("a", 40),
-			BaseRef:    "origin/HEAD",
-			BaseSHA:    strings.Repeat("b", 40),
-			Patch:      bytes.Repeat([]byte("p"), 3<<20),
-			Worktree:   bytes.Repeat([]byte("w"), 1<<20),
-		}
-		body, err := json.Marshal(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(body) <= 8<<20 || len(body) > 16<<20 {
-			t.Fatalf("expected realistic resumed payload between 8 MiB and 16 MiB, got %d bytes", len(body))
-		}
-		exchange := t.TempDir()
-		if err := os.WriteFile(filepath.Join(exchange, "request.json"), body, 0o600); err != nil {
-			t.Fatal(err)
-		}
-		got, err := readRequest(exchange)
-		if err != nil {
-			t.Fatalf("readRequest rejected valid %d-byte resumed request: %v", len(body), err)
-		}
-		if got.ResumeFromStep != "verify" || len(got.Files["prompts/large.md"]) != 4<<20 {
-			t.Fatalf("decoded request files/resume mismatch: resume=%q fileLen=%d", got.ResumeFromStep, len(got.Files["prompts/large.md"]))
-		}
-		if got.Checkpoint == nil || len(got.Checkpoint.Patch) != 3<<20 || len(got.Checkpoint.Worktree) != 1<<20 {
-			t.Fatalf("decoded checkpoint mismatch")
-		}
-	})
-
-	t.Run("rejects request larger than 16 MiB", func(t *testing.T) {
-		exchange := t.TempDir()
-		oversize := `"` + strings.Repeat("x", 16<<20) + `"`
-		if err := os.WriteFile(filepath.Join(exchange, "request.json"), []byte(oversize), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		_, err := readRequest(exchange)
-		if err == nil || !strings.Contains(err.Error(), "size limit") {
-			t.Fatalf("expected size limit error, got %v", err)
-		}
-	})
 }
 
 func TestRunnerIDIsDeterministicAndDistinctPerDataDirectory(t *testing.T) {

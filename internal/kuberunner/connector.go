@@ -151,7 +151,7 @@ func (c Connector) runJob(ctx context.Context, name string, request runnerv1.Run
 	if err != nil {
 		return result, err
 	}
-	if _, err = c.command(ctx, bytes.NewReader(body), 1<<20, "exec", "-i", pod, "-c", "prepare", "--", "jidoka", "sandbox", "receive"); err != nil {
+	if _, err = c.command(ctx, bytes.NewReader(body), 1<<20, "exec", "-i", pod, "-c", "prepare", "--", "jidoka", "inside", "receive"); err != nil {
 		return result, err
 	}
 	if err = c.sendToken(ctx, pod, token); err != nil {
@@ -353,7 +353,7 @@ func (c Connector) awaitPod(ctx context.Context, name string) (string, error) {
 // reach it. Writing the token twice is harmless.
 func (c Connector) sendToken(ctx context.Context, pod, token string) error {
 	for {
-		if _, err := c.command(ctx, strings.NewReader(token), 128, "exec", "-i", pod, "-c", "agent", "--", "jidoka", "sandbox", "token"); err == nil {
+		if _, err := c.command(ctx, strings.NewReader(token), 128, "exec", "-i", pod, "-c", "agent", "--", "jidoka", "inside", "token"); err == nil {
 			return nil
 		}
 		if err := c.podStopped(ctx, pod); err != nil {
@@ -408,7 +408,7 @@ func (c Connector) manifest(name string, deadline int64) map[string]any {
 		// and auto-update hosts.
 		map[string]string{"name": "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "value": "1"}, map[string]string{"name": "DISABLE_AUTOUPDATER", "value": "1"}}
 	container := func(containerName, subcommand string) map[string]any {
-		return map[string]any{"name": containerName, "image": c.Config.Image, "command": []string{"jidoka", "sandbox", subcommand}, "securityContext": security, "resources": resources, "env": env, "volumeMounts": []any{map[string]any{"name": "exchange", "mountPath": "/exchange"}, map[string]any{"name": "source", "mountPath": "/source"}, map[string]any{"name": "home", "mountPath": "/home/agent"}, map[string]any{"name": "tmp", "mountPath": "/tmp"}}}
+		return map[string]any{"name": containerName, "image": c.Config.Image, "command": []string{"jidoka", "inside", subcommand}, "securityContext": security, "resources": resources, "env": env, "volumeMounts": []any{map[string]any{"name": "exchange", "mountPath": "/exchange"}, map[string]any{"name": "source", "mountPath": "/source"}, map[string]any{"name": "home", "mountPath": "/home/agent"}, map[string]any{"name": "tmp", "mountPath": "/tmp"}}}
 	}
 	prepare := container("prepare", "prepare")
 	agent := container("agent", "run")

@@ -11,17 +11,10 @@ import (
 	"strings"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
-const (
-	MaxLog = 10 << 20
-	// maxRequest bounds request.json sent to the init container: 4 MiB of
-	// factory files plus a 4 MiB raw checkpoint (~5.33 MiB base64 in JSON) and
-	// headroom, safely below the runner SDK's 32 MiB response cap.
-	maxRequest = 16 << 20
-)
+const MaxLog = 10 << 20
 
 // SourceDirectory holds the workspace. The emptyDir mount above it is
 // root-owned, so the non-root init container creates this child.
@@ -30,11 +23,11 @@ const SourceDirectory = "/source/repository"
 // Receive stores the run request sent on stdin. The connector sends it to the
 // init container without the run's GitHub token.
 func Receive(input io.Reader, directory string) error {
-	body, err := io.ReadAll(io.LimitReader(input, maxRequest+1))
+	body, err := io.ReadAll(io.LimitReader(input, runner.MaxRequestBytes+1))
 	if err != nil {
 		return err
 	}
-	if len(body) > maxRequest || !json.Valid(body) {
+	if len(body) > runner.MaxRequestBytes || !json.Valid(body) {
 		return errors.New("invalid sandbox request")
 	}
 	file, err := os.OpenFile(filepath.Join(directory, "request.json"), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
@@ -116,48 +109,17 @@ func Prepare(ctx context.Context, exchange, source string) error {
 	return os.MkdirAll(source, 0o700)
 }
 
-func readRequest(exchange string) (runnerv1.RunRequest, error) {
-	var request runnerv1.RunRequest
-	body, err := os.ReadFile(filepath.Join(exchange, "request.json"))
-	if err != nil {
-		return request, err
-	}
-	err = json.Unmarshal(body, &request)
-	return request, err
-}
-
-// stepEnvironment is the Pod's environment, less what the workspace sets
-// itself. Every variable of the Secret reaches the steps.
-func stepEnvironment(environ []string) []string {
-	skip := []string{"HOME", "GH_TOKEN", "GITHUB_TOKEN"}
-	kept := []string{}
-next:
-	for _, entry := range runner.SanitizedEnvironment(environ) {
-		name, _, _ := strings.Cut(entry, "=")
-		if strings.HasPrefix(name, "KUBERNETES_") {
-			continue
-		}
-		for _, unwanted := range skip {
-			if name == unwanted {
-				continue next
-			}
-		}
-		kept = append(kept, entry)
-	}
-	return kept
-}
-
-// Sandbox runs in the agent container. It writes the result and then stays
+// Inside runs in the agent container. It writes the result and then stays
 // alive until the connector has read it and deletes the Job.
-func Sandbox(ctx context.Context, exchange, root, home string) error {
-	request, err := readRequest(exchange)
+func Inside(ctx context.Context, exchange, root, home string) error {
+	request, err := runner.ReadRequest(filepath.Join(exchange, "request.json"))
 	if err != nil {
 		return err
 	}
 	if request.ForgeToken, err = readToken(ctx, exchange); err != nil {
 		return err
 	}
-	body, err := json.Marshal(runRequest(ctx, request, exchange, root, home))
+	body, err := json.Marshal(runner.RunInside(ctx, request, root, home, filepath.Join(exchange, "runtime")))
 	if err != nil {
 		return err
 	}
@@ -169,31 +131,6 @@ func Sandbox(ctx context.Context, exchange, root, home string) error {
 	}
 	<-ctx.Done()
 	return nil
-}
-
-func runRequest(ctx context.Context, request runnerv1.RunRequest, exchange, root, home string) runner.RunResult {
-	failure := func(err error) runner.RunResult {
-		state := runner.StateFailed
-		if ctx.Err() != nil {
-			state = runner.StateCancelled
-		}
-		return runner.RunResult{State: state, Error: err.Error()}
-	}
-	token, err := runner.RunToken(request, os.Getenv("GH_TOKEN"))
-	if err != nil {
-		return failure(err)
-	}
-	workspace, err := runner.PrepareWorkspace(runner.WorkspaceOptions{
-		Request:     request,
-		Root:        root,
-		GitHubToken: token,
-		Environment: stepEnvironment(os.Environ()),
-		Home:        home,
-	})
-	if err != nil {
-		return failure(err)
-	}
-	return runner.RunSteps(ctx, request, workspace, filepath.Join(exchange, "runtime"))
 }
 
 var errOutputLimit = errors.New("sandbox output limit exceeded")

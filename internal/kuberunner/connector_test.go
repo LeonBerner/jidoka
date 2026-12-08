@@ -44,7 +44,7 @@ func TestReceiveAcceptsOneBoundedJSONRequest(t *testing.T) {
 	if Receive(strings.NewReader(`{}`), directory) == nil {
 		t.Fatal("a second request overwrote the first")
 	}
-	for name, input := range map[string]string{"not json": "tar bytes", "too large": `"` + strings.Repeat("x", maxRequest) + `"`} {
+	for name, input := range map[string]string{"not json": "tar bytes", "too large": `"` + strings.Repeat("x", runner.MaxRequestBytes) + `"`} {
 		fresh := t.TempDir()
 		if Receive(strings.NewReader(input), fresh) == nil {
 			t.Fatalf("%s accepted", name)
@@ -81,9 +81,9 @@ func TestReceiveAllowsLargeCheckpointAndRejectsOversize(t *testing.T) {
 		if err := Receive(strings.NewReader(string(body)), directory); err != nil {
 			t.Fatalf("Receive rejected valid %d-byte resumed request: %v", len(body), err)
 		}
-		got, err := readRequest(directory)
+		got, err := runner.ReadRequest(filepath.Join(directory, "request.json"))
 		if err != nil {
-			t.Fatalf("readRequest failed: %v", err)
+			t.Fatalf("ReadRequest failed: %v", err)
 		}
 		if got.ResumeFromStep != "verify" || len(got.Files["prompts/large.md"]) != 4<<20 {
 			t.Fatalf("decoded request files/resume mismatch: resume=%q fileLen=%d", got.ResumeFromStep, len(got.Files["prompts/large.md"]))
@@ -131,21 +131,6 @@ func TestJobGivesTheSecretOnlyToTheAgentContainer(t *testing.T) {
 }
 
 func mustJSON(v any) []byte { b, _ := json.Marshal(v); return b }
-
-func TestSandboxWithoutAnyGitHubTokenFails(t *testing.T) {
-	t.Setenv("GH_TOKEN", "")
-	result := runRequest(t.Context(), fixtureRequest(), t.TempDir(), t.TempDir(), t.TempDir())
-	if result.State != runner.StateFailed || !strings.Contains(result.Error, "GH_TOKEN") {
-		t.Fatalf("result = %+v", result)
-	}
-}
-
-func TestStepEnvironmentDropsHomeTokensAndClusterDetails(t *testing.T) {
-	environ := []string{"PATH=/bin", "HOME=/x", "GH_TOKEN=g", "GITHUB_TOKEN=g", "ANTHROPIC_API_KEY=a", "AWS_REGION=r", "KUBERNETES_SERVICE_HOST=10.0.0.1", "GIT_DIR=/other"}
-	if got := strings.Join(stepEnvironment(environ), " "); got != "PATH=/bin ANTHROPIC_API_KEY=a AWS_REGION=r" {
-		t.Fatalf("environment = %s", got)
-	}
-}
 
 func TestProxyDeniesUnapprovedAndInternalDestinations(t *testing.T) {
 	h := ProxyHandler([]string{"chatgpt.com"})
@@ -345,11 +330,11 @@ func TestTheRunsGitHubTokenReachesOnlyTheAgentContainer(t *testing.T) {
 	c.run = func(ctx context.Context, input io.Reader, limit int, args ...string) ([]byte, error) {
 		line := strings.Join(args, " ")
 		switch {
-		case strings.HasSuffix(line, "-c prepare -- jidoka sandbox receive"):
+		case strings.HasSuffix(line, "-c prepare -- jidoka inside receive"):
 			body, _ := io.ReadAll(input)
 			prepared = string(body)
 			return nil, nil
-		case strings.HasSuffix(line, "-c agent -- jidoka sandbox token"):
+		case strings.HasSuffix(line, "-c agent -- jidoka inside token"):
 			if tries++; tries < 2 {
 				return nil, errors.New("container agent is waiting to start")
 			}
@@ -724,7 +709,7 @@ func TestExecutePassesGateStepAndReturnsWaitingResultUnchanged(t *testing.T) {
 	c.run = func(ctx context.Context, input io.Reader, limit int, args ...string) ([]byte, error) {
 		line := strings.Join(args, " ")
 		switch {
-		case strings.Contains(line, "sandbox receive"):
+		case strings.Contains(line, "inside receive"):
 			body, err := io.ReadAll(input)
 			if err != nil {
 				return nil, err

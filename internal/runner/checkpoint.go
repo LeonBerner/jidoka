@@ -217,7 +217,7 @@ func readCheckpointControlFiles(control string, extraFiles ...string) (map[strin
 }
 
 func checkpointGitEnv(base []string) []string {
-	env := SanitizedEnvironment(base)
+	env := sanitizedEnvironment(base)
 	hasAuthorName, hasAuthorEmail := false, false
 	hasCommitterName, hasCommitterEmail := false, false
 	for _, entry := range env {

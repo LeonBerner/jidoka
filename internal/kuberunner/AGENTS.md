@@ -5,7 +5,7 @@ Runs each run in its own gVisor Kubernetes Job, behind an egress proxy. See [Run
 ## Owns
 
 - `internal/kuberunner`: the `Connector` that drives `kubectl`, the Job manifest, the in-Job
-  `jidoka sandbox prepare` and `run` commands, the egress proxy, and the objects
+  `jidoka inside prepare` and `run` commands, the egress proxy, and the objects
   `jidoka kubernetes install` applies.
 
 ## Invariants

@@ -1,0 +1,82 @@
+package runner
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"slices"
+	"strings"
+
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+)
+
+// MaxRequestBytes bounds the request.json a connector hands into a sandbox: 4 MiB of factory
+// files plus a 4 MiB raw checkpoint (~5.33 MiB base64 in JSON) and headroom, safely below the
+// runner SDK's 32 MiB response cap.
+const MaxRequestBytes = 16 << 20
+
+// ReadRequest decodes the request.json at path, refusing one over MaxRequestBytes.
+func ReadRequest(path string) (runnerv1.RunRequest, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return runnerv1.RunRequest{}, fmt.Errorf("read sandbox request: %w", err)
+	}
+	defer file.Close()
+	body, err := io.ReadAll(io.LimitReader(file, MaxRequestBytes+1))
+	if err != nil {
+		return runnerv1.RunRequest{}, fmt.Errorf("read sandbox request: %w", err)
+	}
+	if len(body) > MaxRequestBytes {
+		return runnerv1.RunRequest{}, errors.New("sandbox request exceeds size limit")
+	}
+	var request runnerv1.RunRequest
+	if err := json.Unmarshal(body, &request); err != nil {
+		return runnerv1.RunRequest{}, fmt.Errorf("decode sandbox request: %w", err)
+	}
+	return request, nil
+}
+
+// RunInside runs request inside a container sandbox: its workspace in root, its private home in
+// home and its event log under runtime. The steps get the container's environment and, without a
+// token of the run's own, its GH_TOKEN.
+func RunInside(ctx context.Context, request runnerv1.RunRequest, root, home, runtime string) RunResult {
+	failure := func(err error) RunResult {
+		state := StateFailed
+		if ctx.Err() != nil {
+			state = StateCancelled
+		}
+		return RunResult{State: state, Error: err.Error()}
+	}
+	token, err := RunToken(request, os.Getenv("GH_TOKEN"))
+	if err != nil {
+		return failure(err)
+	}
+	workspace, err := PrepareWorkspace(WorkspaceOptions{
+		Request:     request,
+		Root:        root,
+		GitHubToken: token,
+		Environment: insideEnvironment(os.Environ()),
+		Home:        home,
+	})
+	if err != nil {
+		return failure(err)
+	}
+	return RunSteps(ctx, request, workspace, runtime)
+}
+
+// insideEnvironment is the container's environment, less what PrepareWorkspace sets itself and
+// the Kubernetes service addresses. Every variable of a Kubernetes Secret reaches the steps.
+func insideEnvironment(environ []string) []string {
+	kept := []string{}
+	for _, entry := range sanitizedEnvironment(environ) {
+		name, _, _ := strings.Cut(entry, "=")
+		if strings.HasPrefix(name, "KUBERNETES_") || slices.Contains([]string{"HOME", "GH_TOKEN", "GITHUB_TOKEN"}, name) {
+			continue
+		}
+		kept = append(kept, entry)
+	}
+	return kept
+}

@@ -19,27 +19,27 @@ func newKubernetesCommand(options *commandOptions) *cobra.Command {
 		}
 		return (kuberunner.Connector{Config: *cfg.Kubernetes}).Install(cmd.Context())
 	}})
+	var allowed []string
+	proxy := &cobra.Command{Use: "proxy", Hidden: true, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		return kuberunner.ServeProxy(cmd.Context(), ":3128", allowed)
+	}}
+	proxy.Flags().StringSliceVar(&allowed, "allow", nil, "Exact HTTPS destinations allowed by the operator")
+	root.AddCommand(proxy)
 	return root
 }
 
-func newSandboxCommand(options *commandOptions) *cobra.Command {
-	root := &cobra.Command{Use: "sandbox", Hidden: true}
+func newInsideCommand(options *commandOptions) *cobra.Command {
+	root := &cobra.Command{Use: "inside", Hidden: true}
 	root.AddCommand(&cobra.Command{Use: "receive", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error { return kuberunner.Receive(options.stdin, "/exchange") }})
 	root.AddCommand(&cobra.Command{Use: "token", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error { return kuberunner.ReceiveToken(options.stdin, "/exchange") }})
 	root.AddCommand(&cobra.Command{Use: "prepare", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		return kuberunner.Prepare(cmd.Context(), "/exchange", kuberunner.SourceDirectory)
 	}})
 	root.AddCommand(&cobra.Command{Use: "run", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
-		return kuberunner.Sandbox(cmd.Context(), "/exchange", kuberunner.SourceDirectory, "/home/agent")
+		return kuberunner.Inside(cmd.Context(), "/exchange", kuberunner.SourceDirectory, "/home/agent")
 	}})
 	root.AddCommand(&cobra.Command{Use: "docker", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
-		return dockerrunner.Sandbox(cmd.Context(), dockerrunner.ExchangeDirectory, dockerrunner.WorkDirectory, dockerrunner.HomeDirectory)
+		return dockerrunner.Inside(cmd.Context(), dockerrunner.ExchangeDirectory, dockerrunner.WorkDirectory, dockerrunner.HomeDirectory)
 	}})
-	var allowed []string
-	proxy := &cobra.Command{Use: "proxy", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
-		return kuberunner.ServeProxy(cmd.Context(), ":3128", allowed)
-	}}
-	proxy.Flags().StringSliceVar(&allowed, "allow", nil, "Exact HTTPS destinations allowed by the operator")
-	root.AddCommand(proxy)
 	return root
 }
