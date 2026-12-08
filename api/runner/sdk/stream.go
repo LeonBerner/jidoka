@@ -197,8 +197,17 @@ func (s *session) send(message runnerv1.RunnerMessage) error {
 	}
 	s.close()
 	<-s.done
-	return s.err
+	return &streamEnded{s.err}
 }
+
+// streamEnded is why a stream ended before the message sent on it was
+// answered. The message goes again on the next stream, whatever ended this
+// one, even a close of its own that came before the control plane's error.
+type streamEnded struct{ err error }
+
+func (e *streamEnded) Error() string { return e.err.Error() }
+
+func (e *streamEnded) Unwrap() error { return e.err }
 
 func (s *session) expect(key ackKey) chan runnerv1.Ack {
 	waiter := make(chan runnerv1.Ack, 1)
@@ -284,7 +293,7 @@ func (s *stream) ack(ctx context.Context, key ackKey, message runnerv1.RunnerMes
 	case ack := <-waiter:
 		return acknowledged(ack)
 	case <-live.done:
-		return runnerv1.Ack{}, live.err
+		return runnerv1.Ack{}, &streamEnded{live.err}
 	case <-ctx.Done():
 		return runnerv1.Ack{}, ctx.Err()
 	}

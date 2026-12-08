@@ -462,6 +462,23 @@ func TestRetryBoundsAndNonRetryableErrors(t *testing.T) {
 		}
 	})
 
+	// A message whose stream ended before its answer goes again on the next
+	// stream, even when the end the runner saw was its own close.
+	t.Run("retries a message whose stream ended", func(t *testing.T) {
+		d := &daemon{retryInterval: time.Millisecond, retryMaxBackoff: 4 * time.Millisecond}
+		attempts := 0
+		err := d.retry(t.Context(), time.Second, time.Second, func(context.Context) error {
+			attempts++
+			if attempts == 1 {
+				return &streamEnded{connect.NewError(connect.CodeCanceled, context.Canceled)}
+			}
+			return nil
+		})
+		if err != nil || attempts != 2 {
+			t.Fatalf("attempts = %d, err = %v; want the message sent again", attempts, err)
+		}
+	})
+
 	t.Run("jitteredBackoff stays within [backoff/2, backoff]", func(t *testing.T) {
 		const base = 100 * time.Millisecond
 		for range 100 {

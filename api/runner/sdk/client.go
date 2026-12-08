@@ -184,9 +184,10 @@ func refusedForGood(err error) bool {
 
 // retryable reports whether a call may succeed later: the control plane was
 // out of reach, timed out or failed on its side, or refused a message it said
-// may succeed if sent again.
+// may succeed if sent again, or the stream ended before an answer came.
 func retryable(err error) bool {
-	if errors.Is(err, context.DeadlineExceeded) {
+	var ended *streamEnded
+	if errors.Is(err, context.DeadlineExceeded) || errors.As(err, &ended) {
 		return true
 	}
 	var refused *refusal
