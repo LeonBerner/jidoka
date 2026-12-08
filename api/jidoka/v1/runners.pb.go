@@ -22,6 +22,74 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Isolation is how strongly a runner keeps a run from the machine it runs on,
+// weakest first. A runner gives one level, and a pipeline can need one.
+type Isolation int32
+
+const (
+	// ISOLATION_UNSPECIFIED means isolation is not what is meant, such as for
+	// runs that wait for something else.
+	Isolation_ISOLATION_UNSPECIFIED Isolation = 0
+	// ISOLATION_NONE means steps run as plain processes of the runner's user.
+	Isolation_ISOLATION_NONE Isolation = 1
+	// ISOLATION_PROCESS means each step's processes are confined, as macOS
+	// Seatbelt confines them.
+	Isolation_ISOLATION_PROCESS Isolation = 2
+	// ISOLATION_CONTAINER means each run has its own container on a shared kernel.
+	Isolation_ISOLATION_CONTAINER Isolation = 3
+	// ISOLATION_GVISOR means each run has its own container under gVisor.
+	Isolation_ISOLATION_GVISOR Isolation = 4
+	// ISOLATION_MICROVM means each run has its own virtual machine.
+	Isolation_ISOLATION_MICROVM Isolation = 5
+)
+
+// Enum value maps for Isolation.
+var (
+	Isolation_name = map[int32]string{
+		0: "ISOLATION_UNSPECIFIED",
+		1: "ISOLATION_NONE",
+		2: "ISOLATION_PROCESS",
+		3: "ISOLATION_CONTAINER",
+		4: "ISOLATION_GVISOR",
+		5: "ISOLATION_MICROVM",
+	}
+	Isolation_value = map[string]int32{
+		"ISOLATION_UNSPECIFIED": 0,
+		"ISOLATION_NONE":        1,
+		"ISOLATION_PROCESS":     2,
+		"ISOLATION_CONTAINER":   3,
+		"ISOLATION_GVISOR":      4,
+		"ISOLATION_MICROVM":     5,
+	}
+)
+
+func (x Isolation) Enum() *Isolation {
+	p := new(Isolation)
+	*p = x
+	return p
+}
+
+func (x Isolation) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (Isolation) Descriptor() protoreflect.EnumDescriptor {
+	return file_jidoka_v1_runners_proto_enumTypes[0].Descriptor()
+}
+
+func (Isolation) Type() protoreflect.EnumType {
+	return &file_jidoka_v1_runners_proto_enumTypes[0]
+}
+
+func (x Isolation) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use Isolation.Descriptor instead.
+func (Isolation) EnumDescriptor() ([]byte, []int) {
+	return file_jidoka_v1_runners_proto_rawDescGZIP(), []int{0}
+}
+
 // ListRunnersRequest has no fields.
 type ListRunnersRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -140,7 +208,10 @@ type Runner struct {
 	// runner that has not made contact for 90 seconds is offline.
 	LastContact *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=last_contact,json=lastContact,proto3" json:"last_contact,omitempty"`
 	// jobs are the runs the runner holds now.
-	Jobs          []*RunnerJob `protobuf:"bytes,8,rep,name=jobs,proto3" json:"jobs,omitempty"`
+	Jobs []*RunnerJob `protobuf:"bytes,8,rep,name=jobs,proto3" json:"jobs,omitempty"`
+	// isolation is how strongly the runner keeps a run from its host. It takes
+	// only runs whose pipeline needs no stronger isolation.
+	Isolation     Isolation `protobuf:"varint,9,opt,name=isolation,proto3,enum=jidoka.v1.Isolation" json:"isolation,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -229,6 +300,13 @@ func (x *Runner) GetJobs() []*RunnerJob {
 		return x.Jobs
 	}
 	return nil
+}
+
+func (x *Runner) GetIsolation() Isolation {
+	if x != nil {
+		return x.Isolation
+	}
+	return Isolation_ISOLATION_UNSPECIFIED
 }
 
 // RunnerJob is one run a runner is doing, with the step it is on and the last
@@ -503,8 +581,8 @@ func (x *RunQueue) GetBlocked() []*BlockedRuns {
 	return nil
 }
 
-// BlockedRuns is how many queued runs wait for a runner with these harnesses
-// and host labels, none of which an online runner has.
+// BlockedRuns is how many queued runs wait for a runner with these harnesses,
+// host labels and isolation, which no online runner has together.
 type BlockedRuns struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// harnesses names the harnesses the runs need and no online runner has.
@@ -512,7 +590,11 @@ type BlockedRuns struct {
 	// labels names the host labels the runs need and no online runner has.
 	Labels []string `protobuf:"bytes,2,rep,name=labels,proto3" json:"labels,omitempty"`
 	// waiting is how many queued runs wait for this combination.
-	Waiting       int32 `protobuf:"varint,3,opt,name=waiting,proto3" json:"waiting,omitempty"`
+	Waiting int32 `protobuf:"varint,3,opt,name=waiting,proto3" json:"waiting,omitempty"`
+	// isolation is the least isolation the runs need, when the closest online
+	// runner gives less. It is unspecified when isolation is not what they wait
+	// for.
+	Isolation     Isolation `protobuf:"varint,4,opt,name=isolation,proto3,enum=jidoka.v1.Isolation" json:"isolation,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -566,6 +648,13 @@ func (x *BlockedRuns) GetWaiting() int32 {
 		return x.Waiting
 	}
 	return 0
+}
+
+func (x *BlockedRuns) GetIsolation() Isolation {
+	if x != nil {
+		return x.Isolation
+	}
+	return Isolation_ISOLATION_UNSPECIFIED
 }
 
 // RemoveRunnerRequest names the runner to forget.
@@ -660,7 +749,7 @@ const file_jidoka_v1_runners_proto_rawDesc = "" +
 	"\x12ListRunnersRequest\"m\n" +
 	"\x13ListRunnersResponse\x12+\n" +
 	"\arunners\x18\x01 \x03(\v2\x11.jidoka.v1.RunnerR\arunners\x12)\n" +
-	"\x05queue\x18\x02 \x01(\v2\x13.jidoka.v1.RunQueueR\x05queue\"\xfd\x01\n" +
+	"\x05queue\x18\x02 \x01(\v2\x13.jidoka.v1.RunQueueR\x05queue\"\xb1\x02\n" +
 	"\x06Runner\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x1c\n" +
@@ -669,7 +758,8 @@ const file_jidoka_v1_runners_proto_rawDesc = "" +
 	"\x06probed\x18\x05 \x01(\bR\x06probed\x12\x14\n" +
 	"\x05slots\x18\x06 \x01(\x05R\x05slots\x12=\n" +
 	"\flast_contact\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\vlastContact\x12(\n" +
-	"\x04jobs\x18\b \x03(\v2\x14.jidoka.v1.RunnerJobR\x04jobs\"\xf3\x02\n" +
+	"\x04jobs\x18\b \x03(\v2\x14.jidoka.v1.RunnerJobR\x04jobs\x122\n" +
+	"\tisolation\x18\t \x01(\x0e2\x14.jidoka.v1.IsolationR\tisolation\"\xf3\x02\n" +
 	"\tRunnerJob\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x15\n" +
 	"\x06job_id\x18\x02 \x01(\tR\x05jobId\x12\x14\n" +
@@ -691,14 +781,22 @@ const file_jidoka_v1_runners_proto_rawDesc = "" +
 	"\bRunQueue\x12\x18\n" +
 	"\awaiting\x18\x01 \x01(\x05R\awaiting\x12D\n" +
 	"\x10oldest_queued_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x0eoldestQueuedAt\x120\n" +
-	"\ablocked\x18\x03 \x03(\v2\x16.jidoka.v1.BlockedRunsR\ablocked\"]\n" +
+	"\ablocked\x18\x03 \x03(\v2\x16.jidoka.v1.BlockedRunsR\ablocked\"\x91\x01\n" +
 	"\vBlockedRuns\x12\x1c\n" +
 	"\tharnesses\x18\x01 \x03(\tR\tharnesses\x12\x16\n" +
 	"\x06labels\x18\x02 \x03(\tR\x06labels\x12\x18\n" +
-	"\awaiting\x18\x03 \x01(\x05R\awaiting\")\n" +
+	"\awaiting\x18\x03 \x01(\x05R\awaiting\x122\n" +
+	"\tisolation\x18\x04 \x01(\x0e2\x14.jidoka.v1.IsolationR\tisolation\")\n" +
 	"\x13RemoveRunnerRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"\x16\n" +
-	"\x14RemoveRunnerResponse2\xbd\x01\n" +
+	"\x14RemoveRunnerResponse*\x97\x01\n" +
+	"\tIsolation\x12\x19\n" +
+	"\x15ISOLATION_UNSPECIFIED\x10\x00\x12\x12\n" +
+	"\x0eISOLATION_NONE\x10\x01\x12\x15\n" +
+	"\x11ISOLATION_PROCESS\x10\x02\x12\x17\n" +
+	"\x13ISOLATION_CONTAINER\x10\x03\x12\x14\n" +
+	"\x10ISOLATION_GVISOR\x10\x04\x12\x15\n" +
+	"\x11ISOLATION_MICROVM\x10\x052\xbd\x01\n" +
 	"\rRunnerService\x12U\n" +
 	"\vListRunners\x12\x1d.jidoka.v1.ListRunnersRequest\x1a\x1e.jidoka.v1.ListRunnersResponse\"\a\x88\xb5\x18\x02\x90\x02\x01\x12U\n" +
 	"\fRemoveRunner\x12\x1e.jidoka.v1.RemoveRunnerRequest\x1a\x1f.jidoka.v1.RemoveRunnerResponse\"\x04\x88\xb5\x18\x04B5Z3github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1b\x06proto3"
@@ -715,38 +813,42 @@ func file_jidoka_v1_runners_proto_rawDescGZIP() []byte {
 	return file_jidoka_v1_runners_proto_rawDescData
 }
 
+var file_jidoka_v1_runners_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_jidoka_v1_runners_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_jidoka_v1_runners_proto_goTypes = []any{
-	(*ListRunnersRequest)(nil),    // 0: jidoka.v1.ListRunnersRequest
-	(*ListRunnersResponse)(nil),   // 1: jidoka.v1.ListRunnersResponse
-	(*Runner)(nil),                // 2: jidoka.v1.Runner
-	(*RunnerJob)(nil),             // 3: jidoka.v1.RunnerJob
-	(*AgentRef)(nil),              // 4: jidoka.v1.AgentRef
-	(*RunQueue)(nil),              // 5: jidoka.v1.RunQueue
-	(*BlockedRuns)(nil),           // 6: jidoka.v1.BlockedRuns
-	(*RemoveRunnerRequest)(nil),   // 7: jidoka.v1.RemoveRunnerRequest
-	(*RemoveRunnerResponse)(nil),  // 8: jidoka.v1.RemoveRunnerResponse
-	(*timestamppb.Timestamp)(nil), // 9: google.protobuf.Timestamp
+	(Isolation)(0),                // 0: jidoka.v1.Isolation
+	(*ListRunnersRequest)(nil),    // 1: jidoka.v1.ListRunnersRequest
+	(*ListRunnersResponse)(nil),   // 2: jidoka.v1.ListRunnersResponse
+	(*Runner)(nil),                // 3: jidoka.v1.Runner
+	(*RunnerJob)(nil),             // 4: jidoka.v1.RunnerJob
+	(*AgentRef)(nil),              // 5: jidoka.v1.AgentRef
+	(*RunQueue)(nil),              // 6: jidoka.v1.RunQueue
+	(*BlockedRuns)(nil),           // 7: jidoka.v1.BlockedRuns
+	(*RemoveRunnerRequest)(nil),   // 8: jidoka.v1.RemoveRunnerRequest
+	(*RemoveRunnerResponse)(nil),  // 9: jidoka.v1.RemoveRunnerResponse
+	(*timestamppb.Timestamp)(nil), // 10: google.protobuf.Timestamp
 }
 var file_jidoka_v1_runners_proto_depIdxs = []int32{
-	2,  // 0: jidoka.v1.ListRunnersResponse.runners:type_name -> jidoka.v1.Runner
-	5,  // 1: jidoka.v1.ListRunnersResponse.queue:type_name -> jidoka.v1.RunQueue
-	9,  // 2: jidoka.v1.Runner.last_contact:type_name -> google.protobuf.Timestamp
-	3,  // 3: jidoka.v1.Runner.jobs:type_name -> jidoka.v1.RunnerJob
-	9,  // 4: jidoka.v1.RunnerJob.started_at:type_name -> google.protobuf.Timestamp
-	9,  // 5: jidoka.v1.RunnerJob.step_started_at:type_name -> google.protobuf.Timestamp
-	4,  // 6: jidoka.v1.RunnerJob.agents:type_name -> jidoka.v1.AgentRef
-	9,  // 7: jidoka.v1.RunQueue.oldest_queued_at:type_name -> google.protobuf.Timestamp
-	6,  // 8: jidoka.v1.RunQueue.blocked:type_name -> jidoka.v1.BlockedRuns
-	0,  // 9: jidoka.v1.RunnerService.ListRunners:input_type -> jidoka.v1.ListRunnersRequest
-	7,  // 10: jidoka.v1.RunnerService.RemoveRunner:input_type -> jidoka.v1.RemoveRunnerRequest
-	1,  // 11: jidoka.v1.RunnerService.ListRunners:output_type -> jidoka.v1.ListRunnersResponse
-	8,  // 12: jidoka.v1.RunnerService.RemoveRunner:output_type -> jidoka.v1.RemoveRunnerResponse
-	11, // [11:13] is the sub-list for method output_type
-	9,  // [9:11] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	3,  // 0: jidoka.v1.ListRunnersResponse.runners:type_name -> jidoka.v1.Runner
+	6,  // 1: jidoka.v1.ListRunnersResponse.queue:type_name -> jidoka.v1.RunQueue
+	10, // 2: jidoka.v1.Runner.last_contact:type_name -> google.protobuf.Timestamp
+	4,  // 3: jidoka.v1.Runner.jobs:type_name -> jidoka.v1.RunnerJob
+	0,  // 4: jidoka.v1.Runner.isolation:type_name -> jidoka.v1.Isolation
+	10, // 5: jidoka.v1.RunnerJob.started_at:type_name -> google.protobuf.Timestamp
+	10, // 6: jidoka.v1.RunnerJob.step_started_at:type_name -> google.protobuf.Timestamp
+	5,  // 7: jidoka.v1.RunnerJob.agents:type_name -> jidoka.v1.AgentRef
+	10, // 8: jidoka.v1.RunQueue.oldest_queued_at:type_name -> google.protobuf.Timestamp
+	7,  // 9: jidoka.v1.RunQueue.blocked:type_name -> jidoka.v1.BlockedRuns
+	0,  // 10: jidoka.v1.BlockedRuns.isolation:type_name -> jidoka.v1.Isolation
+	1,  // 11: jidoka.v1.RunnerService.ListRunners:input_type -> jidoka.v1.ListRunnersRequest
+	8,  // 12: jidoka.v1.RunnerService.RemoveRunner:input_type -> jidoka.v1.RemoveRunnerRequest
+	2,  // 13: jidoka.v1.RunnerService.ListRunners:output_type -> jidoka.v1.ListRunnersResponse
+	9,  // 14: jidoka.v1.RunnerService.RemoveRunner:output_type -> jidoka.v1.RemoveRunnerResponse
+	13, // [13:15] is the sub-list for method output_type
+	11, // [11:13] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_jidoka_v1_runners_proto_init() }
@@ -760,13 +862,14 @@ func file_jidoka_v1_runners_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_jidoka_v1_runners_proto_rawDesc), len(file_jidoka_v1_runners_proto_rawDesc)),
-			NumEnums:      0,
+			NumEnums:      1,
 			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_jidoka_v1_runners_proto_goTypes,
 		DependencyIndexes: file_jidoka_v1_runners_proto_depIdxs,
+		EnumInfos:         file_jidoka_v1_runners_proto_enumTypes,
 		MessageInfos:      file_jidoka_v1_runners_proto_msgTypes,
 	}.Build()
 	File_jidoka_v1_runners_proto = out.File

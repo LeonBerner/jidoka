@@ -58,7 +58,7 @@ func TestRemoveRunnerForgetsOnlyAnIdleOfflineRunner(t *testing.T) {
 	lastWeek := time.Now().Add(-7 * 24 * time.Hour)
 	f.fleet.SetClock(func() time.Time { return lastWeek })
 	for _, name := range []string{"runner-1", "old-laptop"} {
-		if err := f.fleet.RecordRunner(t.Context(), name, "local", []string{runnerv1.StepsHarness}, nil, 1, true); err != nil {
+		if err := f.fleet.RecordRunner(t.Context(), name, runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}, Probed: true, Kind: "local", Slots: 1}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -119,7 +119,7 @@ func TestQueuedRunsSayWhichHarnessTheyWaitFor(t *testing.T) {
 	if got := blocked(); len(got) != 0 {
 		t.Fatalf("with no runner online the queue waits for any runner, not a harness: %+v", got)
 	}
-	if err := f.fleet.RecordRunner(t.Context(), "laptop", "local", []string{runnerv1.StepsHarness, "claude"}, nil, 1, true); err != nil {
+	if err := f.fleet.RecordRunner(t.Context(), "laptop", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness, "claude"}, Probed: true, Kind: "local", Slots: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if got := blocked(); len(got) != 1 || !slices.Equal(got[0].Harnesses, []string{"codex"}) || got[0].Waiting != 2 {
@@ -131,7 +131,7 @@ func TestQueuedRunsSayWhichHarnessTheyWaitFor(t *testing.T) {
 	if got := waitingFor(implement.ID); got != nil {
 		t.Fatalf("a job an online runner can take waits for no harness: %v", got)
 	}
-	if err := f.fleet.RecordRunner(t.Context(), "laptop", "local", []string{runnerv1.StepsHarness, "claude", "codex"}, nil, 1, true); err != nil {
+	if err := f.fleet.RecordRunner(t.Context(), "laptop", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness, "claude", "codex"}, Probed: true, Kind: "local", Slots: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if got := blocked(); len(got) != 0 {
@@ -172,7 +172,7 @@ func TestBlockedQueueAccountsForJobHarnessOverrides(t *testing.T) {
 		t.Fatal(err)
 	}
 	advance(t, f.server.engine, toCodex.ID, toClaude.ID)
-	if err := f.fleet.RecordRunner(t.Context(), "claude-only", "local", []string{runnerv1.StepsHarness, "claude"}, nil, 1, true); err != nil {
+	if err := f.fleet.RecordRunner(t.Context(), "claude-only", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness, "claude"}, Probed: true, Kind: "local", Slots: 1}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -182,9 +182,51 @@ func TestBlockedQueueAccountsForJobHarnessOverrides(t *testing.T) {
 	}
 }
 
-func TestMissingHarnessesNamesWhatTheClosestRunnerLacks(t *testing.T) {
+// A queued job whose pipeline needs more isolation than any online runner
+// gives says so on the Runners page, on the job and in Settings, and each
+// runner says what isolation it gives.
+func TestQueuedRunsSayWhichIsolationTheyWaitFor(t *testing.T) {
+	f := newFixture(t)
+	f.server.factory = &factory.Factory{Pipelines: map[string]factory.Pipeline{
+		"untrusted": {Name: "untrusted", Isolation: runnerv1.IsolationGVisor, Steps: []runnerv1.Step{{Name: "work", Run: "echo hi"}}},
+	}}
+	f.server.engine.Factory = f.server.factory
+	job, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "owner/repo", Title: "Untrusted", Body: "Read the issue", Agent: "untrusted", CreatedBy: "alice", SourceKey: "untrusted"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	advance(t, f.server.engine, job.ID)
+	docker := runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}, Isolation: runnerv1.IsolationContainer, Kind: "docker", Slots: 1}
+	if run := f.nextRun(t, f.token, docker); run != nil {
+		t.Fatalf("a container runner got %+v", run)
+	}
+
+	listed := f.listRunners(t, f.token)
+	if len(listed.Runners) != 1 || listed.Runners[0].Isolation != jidokav1.Isolation_ISOLATION_CONTAINER {
+		t.Fatalf("runners = %v, want one that gives container isolation", listed.Runners)
+	}
+	if blocked := listed.Queue.Blocked; len(blocked) != 1 || blocked[0].Isolation != jidokav1.Isolation_ISOLATION_GVISOR || len(blocked[0].Harnesses) != 0 || len(blocked[0].Labels) != 0 || blocked[0].Waiting != 1 {
+		t.Fatalf("blocked = %v, want 1 run waiting for gvisor", blocked)
+	}
+	if got := f.jobDetail(t, job.ID).WaitingForIsolation; got != jidokav1.Isolation_ISOLATION_GVISOR {
+		t.Fatalf("the job waits for %v, want gvisor", got)
+	}
+	if agents := check(f.getSetup(t, false), "Agents"); agents.Ok || !strings.Contains(agents.Detail, "untrusted needs isolation gvisor") || !strings.Contains(agents.Fix, "isolation") || strings.Contains(agents.Fix, "harness") {
+		t.Fatalf("agents = %+v", agents)
+	}
+
+	gvisor := runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}, Isolation: runnerv1.IsolationGVisor, Kind: "docker (runsc)", Slots: 1}
+	if run := f.nextRun(t, f.token, gvisor); run == nil || run.JobID != job.ID {
+		t.Fatalf("a gVisor runner got %+v, want job %s", run, job.ID)
+	}
+	if listed := f.listRunners(t, f.token); listed.Runners[0].Isolation != jidokav1.Isolation_ISOLATION_GVISOR || len(listed.Queue.Blocked) != 0 {
+		t.Fatalf("runners = %v, queue = %v", listed.Runners, listed.Queue)
+	}
+}
+
+func TestMissingRequirementsNamesWhatTheClosestRunnerLacks(t *testing.T) {
 	probed := func(harnesses ...string) fleet.Runner { return fleet.Runner{Harnesses: harnesses, Probed: true} }
-	needs := []string{"agy", "claude", "codex"}
+	want := needs{harnesses: []string{"agy", "claude", "codex"}}
 	for _, test := range []struct {
 		name   string
 		online []fleet.Runner
@@ -196,12 +238,21 @@ func TestMissingHarnessesNamesWhatTheClosestRunnerLacks(t *testing.T) {
 		{"the closest runner", []fleet.Runner{probed("claude"), probed("agy", "claude"), probed("codex")}, []string{"codex"}},
 		{"the first of equals", []fleet.Runner{probed("claude"), probed("codex")}, []string{"agy", "codex"}},
 	} {
-		if got := missingHarnesses(test.online, needs); !slices.Equal(got, test.want) {
+		if got := missingRequirements(test.online, want).harnesses; !slices.Equal(got, test.want) {
 			t.Errorf("%s: missing = %v, want %v", test.name, got, test.want)
 		}
 	}
-	if got := missingHarnesses([]fleet.Runner{probed()}, nil); got != nil {
-		t.Errorf("a job that needs nothing: missing = %v", got)
+	if got := missingRequirements([]fleet.Runner{probed()}, needs{}); got.count() != 0 {
+		t.Errorf("a job that needs nothing: missing = %+v", got)
+	}
+
+	gvisor := needs{isolation: runnerv1.IsolationGVisor}
+	container := fleet.Runner{Isolation: runnerv1.IsolationContainer}
+	if got := missingRequirements([]fleet.Runner{container, {}}, gvisor); got.isolation != runnerv1.IsolationGVisor || got.count() != 1 {
+		t.Errorf("no runner gives gVisor: missing = %+v, want isolation gvisor", got)
+	}
+	if got := missingRequirements([]fleet.Runner{container, {Isolation: runnerv1.IsolationMicroVM}}, gvisor); got.count() != 0 {
+		t.Errorf("a microVM runner gives more than gVisor: missing = %+v", got)
 	}
 }
 

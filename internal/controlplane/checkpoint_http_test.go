@@ -33,7 +33,7 @@ func TestRerunFromStepHTTP(t *testing.T) {
 
 	job := f.assign(t, "resume-1")
 	advance(t, f.server.engine, job.ID)
-	run1, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
+	run1, err := f.server.engine.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || run1 == nil {
 		t.Fatalf("run1 = %+v, err = %v", run1, err)
 	}
@@ -85,7 +85,7 @@ func TestRerunFromStepHTTP(t *testing.T) {
 		t.Fatalf("rerun from_step = %v, err = %v", rerun, err)
 	}
 	advance(t, f.server.engine, job.ID)
-	run2, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
+	run2, err := f.server.engine.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || run2 == nil {
 		t.Fatalf("run2 = %+v, err = %v", run2, err)
 	}
@@ -111,7 +111,7 @@ func TestRerunFromStepHTTP(t *testing.T) {
 		t.Fatalf("full rerun = %v, err = %v", full, err)
 	}
 	advance(t, f.server.engine, job.ID)
-	run3, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
+	run3, err := f.server.engine.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || run3 == nil {
 		t.Fatalf("run3 = %+v, err = %v", run3, err)
 	}

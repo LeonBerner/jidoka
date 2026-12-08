@@ -34,6 +34,9 @@ type Hello struct {
 	Harnesses []string `json:"harnesses"`
 	// Labels are optional host tags configured on this runner (e.g. macos, gpu).
 	Labels []string `json:"labels,omitempty"`
+	// Isolation is how strongly the runner keeps a run from its host. The
+	// control plane gives it only jobs whose pipeline needs no more.
+	Isolation Isolation `json:"isolation"`
 	// Probed says the runner looked for its harnesses. The control plane then
 	// gives it only jobs whose agents it can run. A runner that did not look,
 	// such as a Kubernetes runner, takes any job.

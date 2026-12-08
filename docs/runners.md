@@ -1,7 +1,8 @@
 # Runners
 
 A runner takes jobs from the control plane and runs their steps. Add as many as you like. The
-control plane makes no decision based on where a run happens. Each runner needs its own
+control plane matches a job to a runner by what the runner reports: its harnesses, its labels
+and its [isolation](#isolation). Each runner needs its own
 token and network access to the control plane. It needs no inbound route.
 
 ```sh
@@ -225,8 +226,8 @@ labels: [macos, arm64, xcode-16]
 A pipeline (via `runs_on:` in `factory/pipelines/*.yaml`) or a job/automation request (via `runs_on` in the API or automation front matter) can require one or more labels. A runner claims a job only when it advertises **every** label in the job's `runs_on` list. Jobs with no `runs_on` match any runner.
 
 The Runners page shows each runner's harnesses and label pills. When no online runner can run a pipeline,
-the Settings overview says which harness or label is missing. Queued jobs that wait for one are
-named on the Runners page and on the job's page, with the harnesses or labels they wait for. A
+the Settings overview says which harness, label or [isolation](#isolation) is missing. Queued jobs that wait for one are
+named on the Runners page and on the job's page, with what they wait for. A
 `jidoka agent <name>` call in a shell comment does not count.
 
 ## Docker runner
@@ -370,10 +371,48 @@ the control plane image. Before first use, apply the overlay and create these Se
 | `jidoka-runner-token` | `jidoka-system` | `token`, from `jidoka token create <name> --runner` |
 | `jidoka-agent` | `jidoka-runners` | `GH_TOKEN` and the variables steps need |
 
+## Isolation
+
+Each runner gives one isolation level: how strongly it keeps a run from the machine it runs
+on and from other runs. The level follows from `runner.yaml`, and no key sets it by hand. The
+levels are ordered, weakest first:
+
+| Level | Runner | What stands between a run and the host |
+| --- | --- | --- |
+| `none` | Local without the sandbox | Nothing: steps run as processes of the runner's user |
+| `process` | Local with `sandbox.enabled: true` | The macOS Seatbelt profile around each step |
+| `container` | Docker with the default runtime, or any `runtime` but `runsc` | A hardened container on the host's kernel |
+| `gvisor` | Docker with `runtime: runsc`, and every Kubernetes runner | A container under gVisor, whose own kernel handles the run's system calls |
+| `microvm` | None yet | A virtual machine for each run |
+
+A pipeline names the least level it may run under with `isolation:`:
+
+```yaml
+# factory/pipelines/untrusted.yaml
+description: Work on issues that anyone can open.
+extends: default
+isolation: gvisor
+```
+
+A runner takes a job only when its level is at least the pipeline's, so a `gvisor` runner also
+takes `container` pipelines, but a `container` runner never takes a `gvisor` one. A pipeline
+without `isolation:` runs on any runner. A runner of your own that leaves `isolation` out of
+its [hello](runner-protocol.md#hello), or names a level the control plane does not know,
+counts as `none`.
+The control plane takes the level a runner reports on trust, as it takes its labels, so
+give runner tokens only to runners whose configuration you control.
+
+When no online runner gives the level a queued job needs, the job waits rather than running
+with less. The Runners page says how many runs wait and for which level ("1 run is waiting for a
+runner with at least gVisor isolation"), the job's page says it too, and the Settings overview
+names each pipeline no online runner can run. To start them, connect a runner that gives the
+level, such as a Docker runner with `runtime: runsc` for `gvisor`, or lower the pipeline's
+`isolation:`.
+
 ## Watching the fleet
 
-The Runners page lists every runner that has asked for work, with where it runs, the
-agent harnesses it has, how many of its slots are busy and the runs it holds. It also says how many
+The Runners page lists every runner that has asked for work, with where it runs, its
+[isolation](#isolation), the agent harnesses it has, how many of its slots are busy and the runs it holds. It also says how many
 runs are waiting for a free slot and how long the oldest has waited. A runner that has
 made no contact for 90 seconds shows as not responding. Revoking a runner's token removes
 it from the list.

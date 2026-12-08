@@ -1,8 +1,8 @@
 // What the Runners screen knows about the fleet, without drawing any of it.
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
-import type { RunQueue, Runner } from "@/gen/jidoka/v1/runners_pb";
+import { Isolation, type RunQueue, type Runner } from "@/gen/jidoka/v1/runners_pb";
 import { timestampMillis } from "@/lib/timestamp";
-import { harnessList, labelList } from "../agents";
+import { runnerNeeds } from "../agents";
 import { formatDuration } from "../jobs";
 
 // A runner sends a heartbeat every 30 seconds while it is running work.
@@ -66,14 +66,10 @@ export function queueLine(queue: RunQueue | undefined, now = Date.now()) {
 }
 
 // harnessWaits says which queued runs no online runner can take, because none
-// has the harnesses or host labels they require.
+// has the harnesses, host labels or isolation they require.
 export function harnessWaits(queue: RunQueue | undefined) {
-  return (queue?.blocked ?? []).map(wait => {
-    const parts = [];
-    if (wait.harnesses.length) parts.push(harnessList(wait.harnesses));
-    if (wait.labels.length) parts.push(labelList(wait.labels));
-    return `${wait.waiting === 1 ? "1 run is" : `${wait.waiting} runs are`} waiting for a runner with ${parts.join(" and ")}`;
-  });
+  return (queue?.blocked ?? []).map(wait =>
+    `${wait.waiting === 1 ? "1 run is" : `${wait.waiting} runs are`} waiting for a runner with ${runnerNeeds(wait.harnesses, wait.labels, wait.isolation)}`);
 }
 
 // missingHarnesses lists, once each, the harnesses queued runs wait for.
@@ -86,14 +82,23 @@ export function missingLabels(queue: RunQueue | undefined) {
   return [...new Set((queue?.blocked ?? []).flatMap(wait => wait.labels))];
 }
 
+// missingIsolations lists, once each, the isolation levels queued runs wait for.
+export function missingIsolations(queue: RunQueue | undefined) {
+  return [...new Set((queue?.blocked ?? []).map(wait => wait.isolation).filter(isolation => isolation > Isolation.NONE))];
+}
+
 // blockedHint says how to unblock the runs harnessWaits names: install what
-// they need, label a runner, or change what the pipelines ask for.
+// they need, label a runner, connect one that isolates enough, or change what
+// the pipelines ask for.
 export function blockedHint(queue: RunQueue | undefined) {
   const harnesses = missingHarnesses(queue).length > 0;
   const labels = missingLabels(queue).length > 0;
-  if (harnesses && labels) return "Install the harness or add the label in runner.yaml and restart the runner, or update the pipelines.";
-  if (labels) return "Add the label to a runner in runner.yaml and restart the runner, or update the pipeline’s runs_on.";
-  return "Install the harness on a runner and restart the runner, or change the pipelines’ agents.";
+  const hints = [];
+  if (harnesses && labels) hints.push("Install the harness or add the label in runner.yaml and restart the runner, or update the pipelines.");
+  else if (labels) hints.push("Add the label to a runner in runner.yaml and restart the runner, or update the pipeline’s runs_on.");
+  else if (harnesses) hints.push("Install the harness on a runner and restart the runner, or change the pipelines’ agents.");
+  if (missingIsolations(queue).length) hints.push("Connect a runner that gives at least that isolation, or lower the pipeline’s isolation.");
+  return hints.join(" ");
 }
 
 // blockedLine is every run harnessWaits names, and that no online runner has
@@ -101,7 +106,7 @@ export function blockedHint(queue: RunQueue | undefined) {
 export function blockedLine(queue: RunQueue | undefined) {
   const waits = harnessWaits(queue);
   if (!waits.length) return "";
-  const missing = missingHarnesses(queue).length + missingLabels(queue).length;
+  const missing = missingHarnesses(queue).length + missingLabels(queue).length + missingIsolations(queue).length;
   return `${waits.join(". ")}. No online runner has ${missing === 1 ? "it" : "them"}.`;
 }
 

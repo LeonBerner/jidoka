@@ -145,7 +145,7 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 
 	// Queue and claim run 1.
 	engine.AdvanceJobs(t, eng, parent.ID)
-	req1, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, nil, false)
+	req1, err := eng.Assign(ctx, "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || req1 == nil || req1.JobID != parent.ID {
 		t.Fatalf("Assign run 1 = %+v, err = %v", req1, err)
 	}
@@ -224,7 +224,7 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 
 	// Child run assigned to a runner carries ParentJobID (for JIDOKA_PARENT_JOB_ID).
 	engine.AdvanceJobs(t, eng, child1.ID)
-	childReq, err := eng.Assign(ctx, "runner-child", []string{runnerv1.StepsHarness}, nil, false)
+	childReq, err := eng.Assign(ctx, "runner-child", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || childReq == nil || childReq.JobID != child1.ID {
 		t.Fatalf("Assign child = %+v, err = %v", childReq, err)
 	}
@@ -237,7 +237,7 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 		t.Fatalf("ApproveGate: %v", err)
 	}
 	engine.AdvanceJobs(t, eng, parent.ID)
-	req2, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, nil, false)
+	req2, err := eng.Assign(ctx, "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || req2 == nil || req2.JobID != parent.ID || req2.ResumeFromStep != "finish" {
 		t.Fatalf("Assign resumed run = %+v, err = %v", req2, err)
 	}
@@ -258,7 +258,7 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 		t.Fatalf("Rerun: %v", err)
 	}
 	engine.AdvanceJobs(t, eng, parent.ID)
-	req3, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, nil, false)
+	req3, err := eng.Assign(ctx, "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || req3 == nil || req3.JobID != parent.ID || req3.RunID == req1.RunID {
 		t.Fatalf("Assign rerun = %+v, err = %v", req3, err)
 	}
@@ -311,7 +311,7 @@ func TestFailedRunDoesNotFireTriggers(t *testing.T) {
 		t.Fatal(err)
 	}
 	engine.AdvanceJobs(t, eng, parent.ID)
-	req, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, nil, false)
+	req, err := eng.Assign(ctx, "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || req == nil {
 		t.Fatalf("Assign = %+v, %v", req, err)
 	}
@@ -444,7 +444,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 		}
 		engine.AdvanceJobs(t, eng, parent.ID)
 		for {
-			req, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, []string{"deploy"}, false)
+			req, err := eng.Assign(ctx, "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}, Labels: []string{"deploy"}})
 			if err != nil {
 				t.Fatalf("Assign: %v", err)
 			}
@@ -582,7 +582,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 		engine.AdvanceJobs(t, eng, parent.ID)
 		var req2 *runnerv1.RunRequest
 		for {
-			assigned, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, []string{"deploy"}, false)
+			assigned, err := eng.Assign(ctx, "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}, Labels: []string{"deploy"}})
 			if err != nil || assigned == nil {
 				t.Fatalf("Assign resumed run = %+v, err = %v", assigned, err)
 			}
@@ -744,7 +744,7 @@ func TestRunSucceededTransitioningToFailedDoesNotFireTriggers(t *testing.T) {
 				t.Fatal(err)
 			}
 			engine.AdvanceJobs(t, eng, parent.ID)
-			req, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, nil, false)
+			req, err := eng.Assign(ctx, "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 			if err != nil || req == nil {
 				t.Fatalf("Assign = %+v, %v", req, err)
 			}
@@ -800,7 +800,7 @@ func TestTriggerTransientFailureAndRestartRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	engine.AdvanceJobs(t, eng, parent.ID)
-	req, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, nil, false)
+	req, err := eng.Assign(ctx, "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || req == nil {
 		t.Fatalf("Assign = %+v, err = %v", req, err)
 	}
@@ -888,7 +888,7 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithAcrossMidRunReload(t *testing.T
 		t.Fatal(err)
 	}
 	engine.AdvanceJobs(t, eng, parent.ID)
-	req, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, nil, false)
+	req, err := eng.Assign(ctx, "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || req == nil {
 		t.Fatalf("Assign = %+v, err = %v", req, err)
 	}
@@ -964,7 +964,7 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithWhenReloadedWhileQueuedOrParent
 		eng.Reload(reloadedFactory, 30*time.Minute, "jidoka-bot", false, 0, nil)
 		intake.Update("deploy", []string{"owner/repo"}, reloadedFactory.Pipeline)
 
-		req, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, nil, false)
+		req, err := eng.Assign(ctx, "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 		if err != nil || req == nil || req.JobID != parent.ID {
 			t.Fatalf("Assign = %+v, err = %v", req, err)
 		}
@@ -1004,7 +1004,7 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithWhenReloadedWhileQueuedOrParent
 			t.Fatal(err)
 		}
 		engine.AdvanceJobs(t, eng, parent.ID)
-		req, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, nil, false)
+		req, err := eng.Assign(ctx, "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 		if err != nil || req == nil {
 			t.Fatalf("Assign = %+v, err = %v", req, err)
 		}
@@ -1062,7 +1062,7 @@ func TestDeliverTriggersDropsPermanentErrorAndPreservesIdempotency(t *testing.T)
 		t.Fatal(err)
 	}
 	engine.AdvanceJobs(t, eng, parent.ID)
-	req, err := eng.Assign(ctx, "runner-1", []string{runnerv1.StepsHarness}, nil, false)
+	req, err := eng.Assign(ctx, "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || req == nil {
 		t.Fatalf("Assign = %+v, err = %v", req, err)
 	}

@@ -44,6 +44,7 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 			timeout:     base.timeout,
 			runsOn:      slices.Clone(base.runsOn),
 			hasRunsOn:   base.hasRunsOn,
+			isolation:   base.isolation,
 			inputs:      cloneInputs(base.inputs),
 			onMerge:     cloneTriggerSpecs(base.onMerge),
 			hasOnMerge:  base.hasOnMerge,
@@ -59,6 +60,9 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 		if current.hasRunsOn {
 			merged.runsOn = slices.Clone(current.runsOn)
 			merged.hasRunsOn = true
+		}
+		if current.hasIsolation {
+			merged.isolation = current.isolation
 		}
 		if current.hasOnMerge {
 			merged.onMerge = cloneTriggerSpecs(current.onMerge)
@@ -335,6 +339,7 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 			Harness:     done.harness,
 			Model:       done.model,
 			RunsOn:      slices.Clone(done.runsOn),
+			Isolation:   done.isolation,
 			Inputs:      cloneInputs(done.inputs),
 			OnMerge:     cloneTriggerSpecs(done.onMerge),
 			Retry:       done.retry,

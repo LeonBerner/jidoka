@@ -132,8 +132,7 @@ func (s *Server) connectRunner(ctx context.Context, stream *connect.BidiStream[r
 			}
 			// Each look records the runner again, so a runner whose stream is
 			// open stays online, and comes back if it was removed meanwhile.
-			hello := session.hello
-			if err := s.fleet.RecordRunner(ctx, caller.name, hello.Kind, hello.Harnesses, hello.Labels, hello.Slots, hello.Probed); err != nil {
+			if err := s.fleet.RecordRunner(ctx, caller.name, session.hello); err != nil {
 				fmt.Fprintf(s.log, "jidoka: could not record runner %s: %v\n", caller.name, err)
 			}
 			if err := assign(); err != nil {

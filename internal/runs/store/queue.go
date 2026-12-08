@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/runs/store/internal/sqlitedb"
@@ -169,15 +170,18 @@ type Queue struct {
 	Waiting int
 	Oldest  *time.Time
 	// Blocked is the waiting runs no online runner can take, because none
-	// has the harnesses their agents run. The control plane fills it in.
+	// has the harnesses, host labels or isolation they need. The control
+	// plane fills it in.
 	Blocked []HarnessWait
 }
 
-// HarnessWait is how many queued runs wait for a runner with these harnesses
-// and/or host labels.
+// HarnessWait is how many queued runs wait for a runner with these harnesses,
+// host labels and isolation. Isolation is IsolationNone when the runs do not
+// wait for it.
 type HarnessWait struct {
 	Harnesses []string
 	Labels    []string
+	Isolation runnerv1.Isolation
 	Waiting   int
 }
 

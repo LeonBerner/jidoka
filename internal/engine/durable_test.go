@@ -139,7 +139,7 @@ func claim(t *testing.T, e *Engine) *runnerv1.RunRequest {
 	var request *runnerv1.RunRequest
 	within(t, "a queued run", func() bool {
 		var err error
-		request, err = e.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
+		request, err = e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -269,7 +269,7 @@ func TestADurableJobIsCancelledWhenAPersonDeniesItsGate(t *testing.T) {
 		t.Fatalf("job = %+v", got)
 	}
 	ends(t, d, job.ID)
-	if run, err := e.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false); err != nil || run != nil {
+	if run, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}}); err != nil || run != nil {
 		t.Fatalf("a denied job got a run: %+v, %v", run, err)
 	}
 }

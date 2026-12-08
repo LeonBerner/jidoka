@@ -107,7 +107,7 @@ func queueRuns(t *testing.T, e *Engine) {
 func assignRun(t *testing.T, e *Engine) *runnerv1.RunRequest {
 	t.Helper()
 	queueRuns(t, e)
-	request, err := e.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false)
+	request, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}})
 	if err != nil || request == nil {
 		t.Fatalf("request = %v, err = %v", request, err)
 	}
@@ -244,7 +244,7 @@ func TestAssignRefusesAStepLongerThanAnExpiringToken(t *testing.T) {
 			e.Reload(&factory.Factory{Pipelines: map[string]factory.Pipeline{"default": long}}, 3*time.Hour, "jidoka-bot", true, 0, fake.Forges())
 			job := newJob(t, e, "api")
 			queueRuns(t, e)
-			request, err := e.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false)
+			request, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}})
 			if err != nil || (request == nil) != test.fails {
 				t.Fatalf("request = %+v, err = %v", request, err)
 			}
@@ -277,7 +277,7 @@ func TestAssignFailsTheJobWhenTheAppsAccountIsUnknown(t *testing.T) {
 	}
 	job := newJob(t, e, "api")
 	queueRuns(t, e)
-	if request, err := e.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false); err != nil || request != nil {
+	if request, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}}); err != nil || request != nil {
 		t.Fatalf("request = %+v, err = %v", request, err)
 	}
 	if message := lastMessage(t, e, job.ID); state(t, e, job.ID) != jobs.Failed || !strings.Contains(message, "bot account") {
@@ -292,7 +292,7 @@ func TestAssignFailsTheJobWhenNoTokenCanBeMade(t *testing.T) {
 	}
 	job := newJob(t, e, "api")
 	queueRuns(t, e)
-	if request, err := e.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false); err != nil || request != nil {
+	if request, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}}); err != nil || request != nil {
 		t.Fatalf("request = %+v, err = %v", request, err)
 	}
 	if got := state(t, e, job.ID); got != jobs.Failed {
@@ -311,7 +311,7 @@ func TestAssignFailsTheJobWhenNoForgeServesItsRepository(t *testing.T) {
 		t.Fatal(err)
 	}
 	queueRuns(t, e)
-	if request, err := e.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false); err != nil || request != nil {
+	if request, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}}); err != nil || request != nil {
 		t.Fatalf("request = %+v, err = %v", request, err)
 	}
 	if message := lastMessage(t, e, job.ID); state(t, e, job.ID) != jobs.Failed || !strings.Contains(message, "cannot reach the repository") || !strings.Contains(message, "codeberg.org/owner/repo") {
@@ -334,7 +334,7 @@ func TestAssignReturnsNothingWithoutMatchingWork(t *testing.T) {
 	e := newEngine(t)
 	newJob(t, e, "api")
 	queueRuns(t, e)
-	if request, err := e.Assign(t.Context(), "runner-1", []string{"claude"}, nil, false); err != nil || request != nil {
+	if request, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"claude"}}); err != nil || request != nil {
 		t.Fatalf("request = %v, err = %v", request, err)
 	}
 }
@@ -590,7 +590,7 @@ func TestPipelineRemovedAfterQueueingFailsTheJob(t *testing.T) {
 	job := newJob(t, e, "api")
 	queueRuns(t, e)
 	delete(e.Factory.Pipelines, "default")
-	if request, err := e.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false); err != nil || request != nil {
+	if request, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}}); err != nil || request != nil {
 		t.Fatalf("request = %v, err = %v", request, err)
 	}
 	if got := state(t, e, job.ID); got != jobs.Failed {
@@ -645,16 +645,16 @@ func TestAJobGoesOnlyToARunnerWithItsHarnesses(t *testing.T) {
 	}
 	newJob(t, e, "web")
 	queueRuns(t, e)
-	if request, err := e.Assign(t.Context(), "claude-only", []string{"steps", "claude"}, nil, true); err != nil || request != nil {
+	if request, err := e.Assign(t.Context(), "claude-only", runnerv1.Hello{Harnesses: []string{"steps", "claude"}, Probed: true}); err != nil || request != nil {
 		t.Fatalf("a runner without agy got %v, err %v", request, err)
 	}
-	if request, err := e.Assign(t.Context(), "both", []string{"steps", "agy", "claude"}, nil, true); err != nil || request == nil {
+	if request, err := e.Assign(t.Context(), "both", runnerv1.Hello{Harnesses: []string{"steps", "agy", "claude"}, Probed: true}); err != nil || request == nil {
 		t.Fatalf("a runner with both got %v, err %v", request, err)
 	}
 
 	newJob(t, e, "api")
 	queueRuns(t, e)
-	if request, err := e.Assign(t.Context(), "older", []string{"steps"}, nil, false); err != nil || request == nil {
+	if request, err := e.Assign(t.Context(), "older", runnerv1.Hello{Harnesses: []string{"steps"}}); err != nil || request == nil {
 		t.Fatalf("a runner that did not probe got %v, err %v", request, err)
 	}
 }
@@ -680,10 +680,10 @@ func TestJobHarnessAndModelOverrideRoutesAndAppliesToSteps(t *testing.T) {
 		t.Fatal(err)
 	}
 	queueRuns(t, e)
-	if request, err := e.Assign(t.Context(), "claude-only", []string{"steps", "claude"}, nil, true); err != nil || request != nil {
+	if request, err := e.Assign(t.Context(), "claude-only", runnerv1.Hello{Harnesses: []string{"steps", "claude"}, Probed: true}); err != nil || request != nil {
 		t.Fatalf("claude-only runner got %v, err %v", request, err)
 	}
-	request, err := e.Assign(t.Context(), "codex-runner", []string{"steps", "codex"}, nil, true)
+	request, err := e.Assign(t.Context(), "codex-runner", runnerv1.Hello{Harnesses: []string{"steps", "codex"}, Probed: true})
 	if err != nil || request == nil {
 		t.Fatalf("codex runner got %v, err %v", request, err)
 	}
@@ -715,15 +715,15 @@ func TestAJobGoesOnlyToARunnerWithAllRunsOnLabels(t *testing.T) {
 	queueRuns(t, e)
 
 	// Unprobed (e.g. Kubernetes) runner with only linux skips ios and claims any-host.
-	if req, err := e.Assign(t.Context(), "k8s-linux", []string{"steps"}, []string{"linux"}, false); err != nil || req == nil || req.JobID != anyJob.ID {
+	if req, err := e.Assign(t.Context(), "k8s-linux", runnerv1.Hello{Harnesses: []string{"steps"}, Labels: []string{"linux"}}); err != nil || req == nil || req.JobID != anyJob.ID {
 		t.Fatalf("k8s-linux got %+v, err %v, want %s", req, err, anyJob.ID)
 	}
 	// Runner with only one of the two required labels cannot claim ios.
-	if req, err := e.Assign(t.Context(), "macos-intel", []string{"steps"}, []string{"macos"}, true); err != nil || req != nil {
+	if req, err := e.Assign(t.Context(), "macos-intel", runnerv1.Hello{Harnesses: []string{"steps"}, Labels: []string{"macos"}, Probed: true}); err != nil || req != nil {
 		t.Fatalf("macos-intel got %+v, err %v, want nil", req, err)
 	}
 	// Runner advertising every required label (plus extras) claims ios.
-	if req, err := e.Assign(t.Context(), "mac-mini", []string{"steps"}, []string{"arm64", "macos", "xcode-16"}, true); err != nil || req == nil || req.JobID != iosJob.ID {
+	if req, err := e.Assign(t.Context(), "mac-mini", runnerv1.Hello{Harnesses: []string{"steps"}, Labels: []string{"arm64", "macos", "xcode-16"}, Probed: true}); err != nil || req == nil || req.JobID != iosJob.ID {
 		t.Fatalf("mac-mini got %+v, err %v, want %s", req, err, iosJob.ID)
 	}
 
@@ -735,11 +735,48 @@ func TestAJobGoesOnlyToARunnerWithAllRunsOnLabels(t *testing.T) {
 		t.Fatal(err)
 	}
 	queueRuns(t, e)
-	if req, err := e.Assign(t.Context(), "mac-mini", []string{"steps"}, []string{"arm64", "macos"}, true); err != nil || req != nil {
+	if req, err := e.Assign(t.Context(), "mac-mini", runnerv1.Hello{Harnesses: []string{"steps"}, Labels: []string{"arm64", "macos"}, Probed: true}); err != nil || req != nil {
 		t.Fatalf("mac-mini should not claim gpu-overridden job: %+v, %v", req, err)
 	}
-	if req, err := e.Assign(t.Context(), "gpu-vm", []string{"steps"}, []string{"gpu"}, false); err != nil || req == nil || req.JobID != overrideJob.ID {
+	if req, err := e.Assign(t.Context(), "gpu-vm", runnerv1.Hello{Harnesses: []string{"steps"}, Labels: []string{"gpu"}}); err != nil || req == nil || req.JobID != overrideJob.ID {
 		t.Fatalf("gpu-vm got %+v, err %v, want %s", req, err, overrideJob.ID)
+	}
+}
+
+// A job whose pipeline needs gVisor waits for a runner that gives it, while a
+// container runner takes the jobs that need less.
+func TestAJobGoesOnlyToARunnerThatIsolatesItEnough(t *testing.T) {
+	e := newEngine(t)
+	e.Factory = &factory.Factory{
+		Pipelines: map[string]factory.Pipeline{
+			"untrusted": {Name: "untrusted", Isolation: runnerv1.IsolationGVisor, Steps: []runnerv1.Step{{Name: "work", Run: "echo hi"}}},
+			"default":   {Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "echo hi"}}},
+		},
+	}
+	sealed, _, err := e.Store.CreateJob(t.Context(), jobstore.NewJob{
+		Source: "api", Repo: "owner/repo", Title: "Untrusted", Body: "Read the issue", Agent: "untrusted", CreatedBy: "alice", SourceKey: "untrusted-1",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	open, _, err := e.Store.CreateJob(t.Context(), jobstore.NewJob{
+		Source: "api", Repo: "owner/repo", Title: "Any runner", Body: "Run anywhere", Agent: "default", CreatedBy: "alice", SourceKey: "any-1",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	queueRuns(t, e)
+
+	docker := runnerv1.Hello{Harnesses: []string{"steps"}, Isolation: runnerv1.IsolationContainer}
+	if req, err := e.Assign(t.Context(), "docker", docker); err != nil || req == nil || req.JobID != open.ID {
+		t.Fatalf("a container runner got %+v, err %v, want %s", req, err, open.ID)
+	}
+	if req, err := e.Assign(t.Context(), "docker", docker); err != nil || req != nil {
+		t.Fatalf("a container runner got %+v, err %v, want nothing", req, err)
+	}
+	gvisor := runnerv1.Hello{Harnesses: []string{"steps"}, Isolation: runnerv1.IsolationGVisor}
+	if req, err := e.Assign(t.Context(), "gvisor", gvisor); err != nil || req == nil || req.JobID != sealed.ID {
+		t.Fatalf("a gVisor runner got %+v, err %v, want %s", req, err, sealed.ID)
 	}
 }
 
@@ -764,7 +801,7 @@ func TestAssignFailureMessagesEndWithOneFullStop(t *testing.T) {
 			setup(e)
 			job := newJob(t, e, "api")
 			queueRuns(t, e)
-			if _, err := e.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false); err != nil {
+			if _, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}}); err != nil {
 				t.Fatal(err)
 			}
 			if message := lastMessage(t, e, job.ID); strings.HasSuffix(message, "..") || !strings.HasSuffix(message, ".") {

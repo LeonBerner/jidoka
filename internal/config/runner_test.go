@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
 const runnerBase = "control_plane: http://10.0.0.5:7331\ntoken_file: runner.token\n"
@@ -224,6 +226,33 @@ func TestLoadRunnerSandboxCanonicalisesPaths(t *testing.T) {
 	}
 	if runner.Kind() != "local (seatbelt)" || !runner.Local() {
 		t.Fatalf("kind = %q, local = %v; want local (seatbelt), true", runner.Kind(), runner.Local())
+	}
+}
+
+// A runner's isolation follows from how runner.yaml says it runs steps, so a
+// runner cannot claim more than it gives.
+func TestARunnersIsolationFollowsFromWhereItRunsSteps(t *testing.T) {
+	onHost(t, "darwin")
+	t.Setenv("HOME", t.TempDir())
+	for _, test := range []struct {
+		body string
+		want runnerv1.Isolation
+	}{
+		{"", runnerv1.IsolationNone},
+		{"sandbox:\n  enabled: false\n", runnerv1.IsolationNone},
+		{"sandbox:\n  enabled: true\n", runnerv1.IsolationProcess},
+		{"docker:\n  image: img:latest\n", runnerv1.IsolationContainer},
+		{"docker:\n  image: img:latest\n  runtime: runc\n", runnerv1.IsolationContainer},
+		{"docker:\n  image: img:latest\n  runtime: runsc\n", runnerv1.IsolationGVisor},
+		{"kubernetes:\n  secret: agent-credentials\n", runnerv1.IsolationGVisor},
+	} {
+		runner, _, err := loadRunnerBody(t, runnerBase+test.body)
+		if err != nil {
+			t.Fatalf("%q: %v", test.body, err)
+		}
+		if got := runner.Isolation(); got != test.want {
+			t.Errorf("%q: isolation = %v, want %v", test.body, got, test.want)
+		}
 	}
 }
 

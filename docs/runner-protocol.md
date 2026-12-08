@@ -60,6 +60,7 @@ token, the stream ends with `unauthenticated` or `permission_denied`.
 | --- | --- | --- |
 | `harnesses` | string array | `steps`, and every agent harness the runner found when `probed` is true |
 | `labels` | string array | Host labels that pipelines and jobs select with `runs_on` |
+| `isolation` | string | How strongly the runner keeps a run from its host: `none`, `process`, `container`, `gvisor` or `microvm`, weakest first. The runner gets only runs whose pipeline's `isolation` is no stronger. A hello without it, or with a level the control plane does not know, counts as `none`. |
 | `probed` | bool | The runner looked for its harnesses. When false, it takes a run for any agent. |
 | `kind` | string | `local`, `docker`, `docker (runsc)` or `kubernetes` for Jidoka's own runners, or a name another runner gives itself, shown on the fleet page |
 | `slots` | int | How many runs the runner executes at once |
@@ -230,7 +231,7 @@ the suite takes minutes, and with 300 ms it takes about half a minute.
 A runner with one slot, on the stream. Each line is one message.
 
 ```text
-runner  {"hello":{"harnesses":["steps","claude"],"probed":true,"kind":"local","slots":1}}
+runner  {"hello":{"harnesses":["steps","claude"],"isolation":"none","probed":true,"kind":"local","slots":1}}
 plane   {"welcome":{}}
 runner  {"ready":{}}
 plane   {"run":{"run_id":"run_0123456789abcdef01234567","job_id":"j_0123456789abcdef", ...}}

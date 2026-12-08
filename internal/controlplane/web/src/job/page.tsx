@@ -5,7 +5,8 @@ import { ErrorBanner } from "@/components/ui/error-banner";
 import { Notice } from "@/components/ui/notice";
 import { HistoryKind, JobService, StepState, type GetJobResponse, type PipelineStep, type Run } from "@/gen/jidoka/v1/jobs_pb";
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
-import { harnessList, labelList } from "../agents";
+import type { Isolation } from "@/gen/jidoka/v1/runners_pb";
+import { harnessList, isolationNeed, labelList, runnerNeeds } from "../agents";
 import { useLiveJob } from "../live";
 import { errorText, useRetry } from "../query";
 import { failureReason, isFinished, jobState, type JobStateName } from "../jobs";
@@ -42,11 +43,14 @@ export function resumableStep(state: JobStateName, latestRun: Run | undefined, p
 }
 
 // waitingWarning says why a queued job cannot start: no online runner has the
-// harness its agents run, or the labels it targets.
-function waitingWarning(waitingFor: string[], waitingForLabels: string[]): string {
-  if (waitingFor.length && waitingForLabels.length) return `No online runner has ${harnessList(waitingFor)} and ${labelList(waitingForLabels)}, which this job requires, so it cannot start. Configure a runner with them and restart the runner.`;
+// harness its agents run, the labels it targets or the isolation its pipeline
+// needs.
+function waitingWarning(waitingFor: string[], waitingForLabels: string[], waitingForIsolation: Isolation): string {
+  const isolation = isolationNeed(waitingForIsolation);
+  if ([waitingFor.length, waitingForLabels.length, isolation].filter(Boolean).length > 1) return `No online runner has ${runnerNeeds(waitingFor, waitingForLabels, waitingForIsolation)}, which this job requires, so it cannot start. Configure a runner with them and restart the runner.`;
   if (waitingFor.length) return `No online runner has ${harnessList(waitingFor)}, which this job’s agents run, so it cannot start. Install ${waitingFor.length === 1 ? "it" : "them"} on a runner and restart the runner.`;
   if (waitingForLabels.length) return `No online runner has ${labelList(waitingForLabels)}, which this job targets, so it cannot start. Add ${waitingForLabels.length === 1 ? "it" : "them"} to a runner in runner.yaml and restart the runner.`;
+  if (isolation) return `No online runner gives ${isolation}, which this job’s pipeline needs, so it cannot start. Connect a runner that gives it, or lower the pipeline’s isolation.`;
   return "";
 }
 
@@ -71,7 +75,7 @@ type JobViewProps = {
 // chained, and its history. What it does to the job, such as cancelling it, is
 // read back by the page that loaded it, through the cache.
 export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, retrying = false }: JobViewProps) {
-  const { job, history, runs, figures, steps: pipelineSteps, waitingForHarnesses: waitingFor, waitingForLabels, children, deliveries } = detail;
+  const { job, history, runs, figures, steps: pipelineSteps, waitingForHarnesses: waitingFor, waitingForLabels, waitingForIsolation, children, deliveries } = detail;
   if (!job) return <Frame><ErrorBanner message="The control plane sent no job." /></Frame>;
   const canRun = role !== UserRole.VIEWER;
   const isAdmin = role === UserRole.ADMIN;
@@ -86,7 +90,7 @@ export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, re
     .map((group, index) => ({ ...group, nextExecutionStartedAt: grouped[index + 1]?.runs[0]?.startedAt }))
     .reverse();
   const retryStep = resumableStep(state, runs[runs.length - 1], pipelineSteps);
-  const warning = waitingWarning(waitingFor, waitingForLabels);
+  const warning = waitingWarning(waitingFor, waitingForLabels, waitingForIsolation);
 
   return <Frame>
     {error && <ErrorBanner message={error} onRetry={onRetry} retrying={retrying} />}
@@ -109,6 +113,7 @@ export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, re
         pipelineSteps={index === 0 ? pipelineSteps : null}
         waitingFor={index === 0 ? waitingFor : []}
         waitingForLabels={index === 0 ? waitingForLabels : []}
+        waitingForIsolation={index === 0 ? waitingForIsolation : undefined}
         held={index === 0 && state === "needs_you"}
         job={job}
         history={history}

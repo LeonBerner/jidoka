@@ -60,6 +60,9 @@ type Pipeline struct {
 	// RunsOn names the runner labels a host must advertise to claim jobs of
 	// this pipeline. Empty matches any runner.
 	RunsOn []string
+	// Isolation is the least isolation a runner must give to claim jobs of
+	// this pipeline. IsolationNone matches any runner.
+	Isolation runnerv1.Isolation
 	// Inputs are the named parameters this pipeline accepts, injected into steps
 	// as JIDOKA_INPUT_<UPPER(NAME)>.
 	Inputs map[string]Input

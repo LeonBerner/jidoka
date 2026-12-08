@@ -446,7 +446,7 @@ func TestWebhookNotifiesOnEngineFailurePaths(t *testing.T) {
 		}
 		job := newPrivateJob(t, e, "Token failure")
 		queueRuns(t, e)
-		if run, err := e.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false); err != nil || run != nil {
+		if run, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}}); err != nil || run != nil {
 			t.Fatalf("run = %v, err = %v", run, err)
 		}
 		deliver(t, e)

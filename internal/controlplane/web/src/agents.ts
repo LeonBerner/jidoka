@@ -1,4 +1,4 @@
-import type { AgentRef } from "@/gen/jidoka/v1/runners_pb";
+import { Isolation, type AgentRef } from "@/gen/jidoka/v1/runners_pb";
 import type { Pipeline } from "@/gen/jidoka/v1/pipelines_pb";
 
 // The harnesses Jidoka runs, by the name an agent file gives.
@@ -22,13 +22,39 @@ export function labelList(labels: readonly string[] = []): string {
   return `${labels.length === 1 ? "label" : "labels"} ${joined}`;
 }
 
+// The isolation levels a runner gives, weakest first: as a fact on their own,
+// and inside a sentence. Every runner gives none, so no run waits for it.
+const isolations: Partial<Record<Isolation, { alone: string; inSentence: string }>> = {
+  [Isolation.NONE]: { alone: "No isolation", inSentence: "" },
+  [Isolation.PROCESS]: { alone: "Process isolation", inSentence: "process isolation" },
+  [Isolation.CONTAINER]: { alone: "Container isolation", inSentence: "container isolation" },
+  [Isolation.GVISOR]: { alone: "gVisor isolation", inSentence: "gVisor isolation" },
+  [Isolation.MICROVM]: { alone: "MicroVM isolation", inSentence: "microVM isolation" },
+};
+
+// isolationLabel says how strongly a runner keeps a run from its host: "gVisor isolation".
+export function isolationLabel(isolation: Isolation): string {
+  return isolations[isolation]?.alone ?? "";
+}
+
+// isolationNeed names the least isolation queued runs wait for, for a
+// sentence: "at least gVisor isolation". It is empty when they wait for none.
+export function isolationNeed(isolation = Isolation.UNSPECIFIED): string {
+  const name = isolations[isolation]?.inSentence;
+  return name ? `at least ${name}` : "";
+}
+
+// runnerNeeds names what queued runs wait for and no online runner has, for a
+// sentence: "Codex and label gpu", "at least gVisor isolation".
+export function runnerNeeds(harnesses: readonly string[] = [], labels: readonly string[] = [], isolation = Isolation.UNSPECIFIED): string {
+  return [harnessList(harnesses), labelList(labels), isolationNeed(isolation)].filter(Boolean).join(" and ");
+}
+
 // waitingForRunner says what a queued job waits for: any runner, or one with
-// the harnesses and/or host labels no online runner has.
-export function waitingForRunner(harnesses: readonly string[] = [], labels: readonly string[] = []): string {
-  const parts: string[] = [];
-  if (harnesses.length) parts.push(harnessList(harnesses));
-  if (labels.length) parts.push(labelList(labels));
-  return parts.length ? `Waiting for a runner with ${parts.join(" and ")}` : "Waiting for a runner";
+// the harnesses, host labels or isolation no online runner has.
+export function waitingForRunner(harnesses: readonly string[] = [], labels: readonly string[] = [], isolation = Isolation.UNSPECIFIED): string {
+  const needs = runnerNeeds(harnesses, labels, isolation);
+  return needs ? `Waiting for a runner with ${needs}` : "Waiting for a runner";
 }
 
 // agentSummary says what runs an agent: its model, or the harness's default

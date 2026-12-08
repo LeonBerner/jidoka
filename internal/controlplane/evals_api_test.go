@@ -24,7 +24,7 @@ var candidateFiles = map[string]string{"pipelines/default.yaml": "description: T
 func (f *fixture) finishWithChange(t *testing.T, jobID, base string) {
 	t.Helper()
 	advance(t, f.server.engine, jobID)
-	run, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
+	run, err := f.server.engine.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || run == nil {
 		t.Fatalf("run = %+v, err = %v", run, err)
 	}

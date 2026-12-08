@@ -51,7 +51,7 @@ func loseRunner(t *testing.T, e *Engine, run *runnerv1.RunRequest) {
 func noRunQueued(t *testing.T, e *Engine, why string) {
 	t.Helper()
 	queueRuns(t, e)
-	if run, err := e.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false); err != nil || run != nil {
+	if run, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}}); err != nil || run != nil {
 		t.Fatalf("%s, but a runner got run %+v (err = %v)", why, run, err)
 	}
 }

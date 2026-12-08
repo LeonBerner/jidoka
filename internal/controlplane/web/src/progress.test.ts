@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import React from "react";
 import { staticHtml } from "./test-dom";
-import { getJob, job, JobState, run, runner, runnerJob, RunState, StepState } from "./test-fixtures";
+import { getJob, Isolation, job, JobState, run, runner, runnerJob, RunState, StepState } from "./test-fixtures";
 import { JobsPage } from "@/jobs/jobs-page";
 import { JobView } from "@/job/page";
 
@@ -46,4 +46,10 @@ test("a queued job names the harness no online runner has", () => {
   expect(labelOnly).toMatch(/Waiting for a runner with label arm64/);
   expect(labelOnly).toMatch(/No online runner has label arm64, which this job targets, so it cannot start/);
   expect(labelOnly).toMatch(/<dt[^>]*>Runs on<\/dt>.*data-runner-label="true">arm64<\/span>.*data-runner-label="true">macos<\/span>/);
+
+  const sealed = staticHtml(React.createElement(JobView, { detail: getJob({ job: queued, runs: [waiting], waitingForIsolation: Isolation.GVISOR }) }));
+  expect(sealed).toMatch(/Waiting for a runner with at least gVisor isolation/);
+  expect(sealed).toMatch(/No online runner gives at least gVisor isolation, which this job’s pipeline needs, so it cannot start/);
+  const everything = staticHtml(React.createElement(JobView, { detail: getJob({ job: queued, runs: [waiting], waitingForHarnesses: ["codex"], waitingForIsolation: Isolation.GVISOR }) }));
+  expect(everything).toMatch(/No online runner has Codex and at least gVisor isolation, which this job requires, so it cannot start/);
 });

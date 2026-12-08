@@ -6,7 +6,8 @@
   "labels": [
     "macos"
   ],
+  "isolation": "process",
   "probed": true,
-  "kind": "local",
+  "kind": "local (seatbelt)",
   "slots": 2
 }

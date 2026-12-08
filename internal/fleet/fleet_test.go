@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/identity"
@@ -37,13 +38,13 @@ func list(t *testing.T, store *Store) []Runner {
 
 func TestRecordRunnerKeepsTheLatestDescription(t *testing.T) {
 	store, _ := openStore(t, nil)
-	if err := store.RecordRunner(t.Context(), "mac-mini", "local", []string{"claude"}, []string{"MacOS", "arm64", "macos"}, 0, false); err != nil {
+	if err := store.RecordRunner(t.Context(), "mac-mini", runnerv1.Hello{Harnesses: []string{"claude"}, Labels: []string{"MacOS", "arm64", "macos"}, Isolation: runnerv1.IsolationProcess, Kind: "local"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.RecordRunner(t.Context(), "cluster", "kubernetes", []string{"claude", "codex"}, []string{"gpu", "k8s"}, 8, false); err != nil {
+	if err := store.RecordRunner(t.Context(), "cluster", runnerv1.Hello{Harnesses: []string{"claude", "codex"}, Labels: []string{"gpu", "k8s"}, Isolation: runnerv1.IsolationGVisor, Kind: "kubernetes", Slots: 8}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.RecordRunner(t.Context(), "mac-mini", "local", nil, []string{"macos"}, 2, false); err != nil {
+	if err := store.RecordRunner(t.Context(), "mac-mini", runnerv1.Hello{Labels: []string{"macos"}, Kind: "local", Slots: 2}); err != nil {
 		t.Fatal(err)
 	}
 	runners := list(t, store)
@@ -51,17 +52,17 @@ func TestRecordRunnerKeepsTheLatestDescription(t *testing.T) {
 		t.Fatalf("runners = %+v", runners)
 	}
 	cluster, mini := runners[0], runners[1]
-	if cluster.Kind != "kubernetes" || cluster.Slots != 8 || strings.Join(cluster.Harnesses, ",") != "claude,codex" || strings.Join(cluster.Labels, ",") != "gpu,k8s" {
+	if cluster.Kind != "kubernetes" || cluster.Isolation != runnerv1.IsolationGVisor || cluster.Slots != 8 || strings.Join(cluster.Harnesses, ",") != "claude,codex" || strings.Join(cluster.Labels, ",") != "gpu,k8s" {
 		t.Fatalf("cluster = %+v", cluster)
 	}
-	if mini.Slots != 2 || mini.Harnesses == nil || len(mini.Harnesses) != 0 || strings.Join(mini.Labels, ",") != "macos" {
+	if mini.Slots != 2 || mini.Isolation != runnerv1.IsolationNone || mini.Harnesses == nil || len(mini.Harnesses) != 0 || strings.Join(mini.Labels, ",") != "macos" {
 		t.Fatalf("mac-mini = %+v", mini)
 	}
 }
 
 func TestRecordRunnerTreatsNoSlotsAsOne(t *testing.T) {
 	store, _ := openStore(t, nil)
-	if err := store.RecordRunner(t.Context(), "old-runner", "", []string{"claude"}, nil, 0, false); err != nil {
+	if err := store.RecordRunner(t.Context(), "old-runner", runnerv1.Hello{Harnesses: []string{"claude"}}); err != nil {
 		t.Fatal(err)
 	}
 	if runners := list(t, store); runners[0].Slots != 1 || runners[0].Labels == nil || len(runners[0].Labels) != 0 {
@@ -73,7 +74,7 @@ func TestTouchRunnerMovesLastContact(t *testing.T) {
 	store, _ := openStore(t, nil)
 	now := time.Date(2026, 11, 10, 9, 0, 0, 0, time.UTC)
 	store.SetClock(func() time.Time { return now })
-	if err := store.RecordRunner(t.Context(), "runner-1", "local", []string{"claude"}, nil, 1, false); err != nil {
+	if err := store.RecordRunner(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"claude"}, Kind: "local", Slots: 1}); err != nil {
 		t.Fatal(err)
 	}
 	now = now.Add(time.Minute)
@@ -94,7 +95,7 @@ func TestRemoveRunnerForgetsAnIdleOfflineRunner(t *testing.T) {
 	now := time.Date(2026, 11, 10, 9, 0, 0, 0, time.UTC)
 	store.SetClock(func() time.Time { return now })
 	for _, name := range []string{"old-laptop", "runner-1", "mac-mini"} {
-		if err := store.RecordRunner(t.Context(), name, "local", []string{"claude"}, nil, 1, false); err != nil {
+		if err := store.RecordRunner(t.Context(), name, runnerv1.Hello{Harnesses: []string{"claude"}, Kind: "local", Slots: 1}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -121,7 +122,7 @@ func TestRemoveRunnerForgetsAnIdleOfflineRunner(t *testing.T) {
 		t.Fatalf("runners = %+v", runners)
 	}
 	// A removed runner that asks for work again is back.
-	if err := store.RecordRunner(t.Context(), "old-laptop", "local", nil, nil, 1, false); err != nil {
+	if err := store.RecordRunner(t.Context(), "old-laptop", runnerv1.Hello{Kind: "local", Slots: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if runners := list(t, store); len(runners) != 3 {
@@ -153,7 +154,7 @@ func TestRevokingATokenRemovesItsRunner(t *testing.T) {
 	if _, err := people.CreateToken(t.Context(), "runner-1", identity.RoleAll); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.RecordRunner(t.Context(), "runner-1", "local", []string{"claude"}, nil, 1, false); err != nil {
+	if err := store.RecordRunner(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"claude"}, Kind: "local", Slots: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if err := people.RevokeToken(t.Context(), "runner-1"); err != nil {
@@ -169,7 +170,7 @@ func TestRegeneratingATokenRemovesItsRunner(t *testing.T) {
 	if _, err := people.CreateToken(t.Context(), "vm-1", identity.RoleRunner); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.RecordRunner(t.Context(), "vm-1", "local", []string{"claude"}, nil, 1, false); err != nil {
+	if err := store.RecordRunner(t.Context(), "vm-1", runnerv1.Hello{Harnesses: []string{"claude"}, Kind: "local", Slots: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := people.RegenerateToken(t.Context(), "vm-1"); err != nil {

@@ -58,6 +58,7 @@ func runnerMessage(runner fleet.Runner, jobs []jobstore.RunnerJob) *jidokav1.Run
 		Kind:        runner.Kind,
 		Harnesses:   runner.Harnesses,
 		Labels:      runner.Labels,
+		Isolation:   isolations.value(runner.Isolation.String(), jidokav1.Isolation_ISOLATION_UNSPECIFIED),
 		Probed:      runner.Probed,
 		Slots:       int32(runner.Slots),
 		LastContact: timestamp(runner.LastContact),
@@ -91,7 +92,12 @@ func agentRefs(agents []runnerv1.Agent) []*jidokav1.AgentRef {
 func queueMessage(queue runstore.Queue) *jidokav1.RunQueue {
 	message := &jidokav1.RunQueue{Waiting: int32(queue.Waiting), OldestQueuedAt: timestampPointer(queue.Oldest)}
 	for _, wait := range queue.Blocked {
-		message.Blocked = append(message.Blocked, &jidokav1.BlockedRuns{Harnesses: wait.Harnesses, Labels: wait.Labels, Waiting: int32(wait.Waiting)})
+		message.Blocked = append(message.Blocked, &jidokav1.BlockedRuns{
+			Harnesses: wait.Harnesses,
+			Labels:    wait.Labels,
+			Isolation: neededIsolation(wait.Isolation),
+			Waiting:   int32(wait.Waiting),
+		})
 	}
 	return message
 }

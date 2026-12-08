@@ -6,6 +6,7 @@ import { Code } from "@/components/ui/code";
 import { ConfirmInline } from "@/components/ui/confirm-inline";
 import { Meter } from "@/components/ui/meter";
 import { relativeTime } from "../display";
+import { isolationLabel } from "../agents";
 import { HarnessBadge } from "../harness-mark";
 import { runnerHarnesses, runnerKindLabel, runnerLabels, runnerState, removable, slotLine } from "./fleet";
 import { columns } from "./runner-layout";
@@ -20,14 +21,17 @@ export function SlotMeter({ busy, slots }: { busy: number; slots: number }) {
 }
 
 // RunnerName is who the runner is and what it can take: its name, where it
-// runs, the agent harnesses it has and the host labels it advertises.
+// runs, how strongly it isolates a run, the agent harnesses it has and the
+// host labels it advertises.
 function RunnerName({ runner }: { runner: Runner }) {
   const kind = runnerKindLabel(runner.kind);
+  const isolation = isolationLabel(runner.isolation);
   const harnesses = runnerHarnesses(runner);
   const labels = runnerLabels(runner);
   return <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
     <span className="min-w-0 truncate text-base font-medium text-text-primary">{runner.name}</span>
     {kind && <span className="text-sm text-text-secondary">{kind}</span>}
+    {isolation && <span data-runner-isolation className="text-sm text-text-secondary">{isolation}</span>}
     {harnesses.length > 0 && <span data-runner-harnesses className="flex flex-wrap gap-1">{harnesses.map(name => <HarnessBadge key={name} harness={name} />)}</span>}
     {labels.length > 0 && <span data-runner-labels role="list" aria-label="Labels" className="flex flex-wrap gap-1">
       {labels.map(label => <Code key={label} role="listitem" className="text-xs">{label}</Code>)}

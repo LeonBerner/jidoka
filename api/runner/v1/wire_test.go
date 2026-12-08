@@ -40,8 +40,9 @@ var event = RunEvent{
 var hello = Hello{
 	Harnesses: []string{StepsHarness, "claude"},
 	Labels:    []string{"macos"},
+	Isolation: IsolationProcess,
 	Probed:    true,
-	Kind:      "local",
+	Kind:      "local (seatbelt)",
 	Slots:     2,
 }
 

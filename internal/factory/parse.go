@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"go.yaml.in/yaml/v3"
@@ -45,6 +46,7 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 		Harness     string    `yaml:"harness"`
 		Model       string    `yaml:"model"`
 		RunsOn      *[]string `yaml:"runs_on"`
+		Isolation   *string   `yaml:"isolation"`
 		Inputs      map[string]struct {
 			Description string  `yaml:"description"`
 			Default     *string `yaml:"default"`
@@ -83,6 +85,12 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 			return rawPipeline{}, fmt.Errorf("runs_on: %w", err)
 		}
 	}
+	var isolation runnerv1.Isolation
+	if settings.Isolation != nil {
+		if isolation, err = runnerv1.ParseIsolation(*settings.Isolation); err != nil {
+			return rawPipeline{}, err
+		}
+	}
 	var inputs map[string]Input
 	if len(settings.Inputs) > 0 {
 		inputs = make(map[string]Input, len(settings.Inputs))
@@ -116,18 +124,20 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 		return rawPipeline{}, err
 	}
 	pipeline := rawPipeline{
-		name:        name,
-		extends:     settings.Extends,
-		description: strings.Join(strings.Fields(settings.Description), " "),
-		timeout:     timeout,
-		harness:     settings.Harness,
-		model:       strings.TrimSpace(settings.Model),
-		runsOn:      runsOn,
-		hasRunsOn:   hasRunsOn,
-		inputs:      inputs,
-		onMerge:     onMerge,
-		hasOnMerge:  hasOnMerge,
-		retry:       retry,
+		name:         name,
+		extends:      settings.Extends,
+		description:  strings.Join(strings.Fields(settings.Description), " "),
+		timeout:      timeout,
+		harness:      settings.Harness,
+		model:        strings.TrimSpace(settings.Model),
+		runsOn:       runsOn,
+		hasRunsOn:    hasRunsOn,
+		isolation:    isolation,
+		hasIsolation: settings.Isolation != nil,
+		inputs:       inputs,
+		onMerge:      onMerge,
+		hasOnMerge:   hasOnMerge,
+		retry:        retry,
 	}
 	if pipeline.extends == "" && len(settings.Steps) == 0 {
 		return rawPipeline{}, errors.New("a pipeline needs at least one step")

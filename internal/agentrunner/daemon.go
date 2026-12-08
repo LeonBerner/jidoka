@@ -104,6 +104,7 @@ func (d *Daemon) hello() runnerv1.Hello {
 	return runnerv1.Hello{
 		Harnesses: append(d.config.Harnesses(), d.installed...),
 		Labels:    d.config.Labels,
+		Isolation: d.config.Isolation(),
 		Probed:    d.installed != nil,
 		Kind:      d.config.Kind(),
 		Slots:     d.config.Slots,

@@ -166,7 +166,7 @@ func TestListJobsFiltersByStateAndSorts(t *testing.T) {
 	if _, err := f.store.QueueRun(t.Context(), running.Id, runnerv1.StepsHarness, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.server.engine.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false); err != nil {
+	if _, err := f.server.engine.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}}); err != nil {
 		t.Fatal(err)
 	}
 	apply := func(id string, event jobs.Event) {

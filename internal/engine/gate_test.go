@@ -60,7 +60,7 @@ func TestAGateTimesOutOnlyPastItsDeadline(t *testing.T) {
 	}
 
 	// No run was queued for any of the waiting or timed-out jobs.
-	req, err := e.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
+	req, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || req != nil {
 		t.Fatalf("Assign = (%+v, %v), want nil", req, err)
 	}
@@ -403,7 +403,7 @@ func TestAssignFailsRunWhenRemainingTimeoutBudgetExhausted(t *testing.T) {
 	}
 	queueRuns(t, e)
 	// Assign must fail the run rather than returning a 0ms RunRequest.
-	req2, err := e.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
+	req2, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || req2 != nil {
 		t.Fatalf("Assign with exhausted budget = (%+v, %v), want (nil, nil)", req2, err)
 	}
@@ -467,7 +467,7 @@ func TestCompleteGatePopulatesMetadataAndFreesRunner(t *testing.T) {
 
 	// Runner slot is immediately free: no active run remains and its step queues none.
 	advance(t, e, job.ID)
-	next, err := e.Assign(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, nil, false)
+	next, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || next != nil {
 		t.Fatalf("Assign while waiting = (%+v, %v), want nil", next, err)
 	}
@@ -703,7 +703,7 @@ printf 'Finished on runner-b.\n' > "$JIDOKA_DIR/result.md"
 	queueRuns(t, e1)
 
 	// Runner A claims and executes up to the gate.
-	req1, err := e1.Assign(t.Context(), "runner-a", []string{runnerv1.StepsHarness}, nil, false)
+	req1, err := e1.Assign(t.Context(), "runner-a", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || req1 == nil {
 		t.Fatalf("Assign(runner-a) = (%+v, %v)", req1, err)
 	}
@@ -763,7 +763,7 @@ printf 'Finished on runner-b.\n' > "$JIDOKA_DIR/result.md"
 		t.Fatalf("ApproveGate: %v", err)
 	}
 	queueRuns(t, e2)
-	req2, err := e2.Assign(t.Context(), "runner-b", []string{runnerv1.StepsHarness}, nil, false)
+	req2, err := e2.Assign(t.Context(), "runner-b", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || req2 == nil {
 		t.Fatalf("Assign(runner-b) = (%+v, %v)", req2, err)
 	}
@@ -925,7 +925,7 @@ func waitAtGates(t *testing.T, e *Engine, gates map[string]jobs.Pause) {
 	t.Helper()
 	queueRuns(t, e)
 	for range gates {
-		request, err := e.Assign(t.Context(), "runner-1", []string{"steps"}, nil, false)
+		request, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}})
 		if err != nil || request == nil {
 			t.Fatalf("request = %v, err = %v", request, err)
 		}
