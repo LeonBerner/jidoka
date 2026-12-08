@@ -10,7 +10,7 @@ const root = join(import.meta.dirname, "../../../..");
 const read = (path: string) => readFileSync(join(root, path), "utf8");
 
 function shapes(source: string): string[] {
-  return [...source.matchAll(/<path d="([^"]+)"|<circle cx="(\d+)" cy="(\d+)" r="(\d+)"/g)].map(([whole]) => whole);
+  return source.match(/<path d="[^"]+"|<circle cx="\d+" cy="\d+" r="\d+"/g) ?? [];
 }
 
 const mark = shapes(read("internal/controlplane/web/src/components/ui/brand.tsx"));
