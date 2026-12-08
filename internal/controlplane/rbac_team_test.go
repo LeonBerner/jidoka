@@ -145,7 +145,7 @@ func TestRBACMatrixAcrossAllRolesAndPlanes(t *testing.T) {
 		{"PrepareInvite", http.MethodPost, "/api/jidoka.v1.IdentityService/PrepareInvite", map[string]string{"token": "wrong"}, 404, 404, 404, 404, 404},
 		{"RemoveRunner", http.MethodPost, "/api/jidoka.v1.RunnerService/RemoveRunner", map[string]string{"name": "missing"}, 401, 403, 403, 404, 403},
 		{"DeleteJob", http.MethodPost, "/api/jidoka.v1.JobService/DeleteJob", map[string]string{"jobId": "j_missing"}, 401, 403, 403, 404, 403},
-		{"POST /api/v1/runners/poll", http.MethodPost, "/api/v1/runners/poll", map[string]any{}, 401, 401, 401, 401, 204},
+		{"Exchange", http.MethodPost, exchangePath, map[string]any{}, 401, 401, 401, 401, 200},
 	}
 
 	// Every method of the services that stand for who is calling is in the

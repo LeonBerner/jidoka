@@ -1,0 +1,117 @@
+{
+  "hello": {
+    "harnesses": [
+      "steps",
+      "claude"
+    ],
+    "labels": [
+      "macos"
+    ],
+    "probed": true,
+    "kind": "local",
+    "slots": 2
+  },
+  "ready": {},
+  "heartbeat": {
+    "run_id": "run_0123456789abcdef01234567"
+  },
+  "events": {
+    "run_id": "run_0123456789abcdef01234567",
+    "events": [
+      {
+        "sequence": 7,
+        "time": "2026-12-05T12:00:00Z",
+        "type": "output",
+        "stream": "stdout",
+        "message": "building",
+        "encoding": "base64",
+        "data": "aGVsbG8="
+      }
+    ]
+  },
+  "completion": {
+    "run_id": "run_0123456789abcdef01234567",
+    "state": "waiting",
+    "report": {
+      "outcome": "failed",
+      "summary": "Review failed.",
+      "failed_step": "review"
+    },
+    "tokens": 1200,
+    "cost": 0.42,
+    "error": "step review exited 1",
+    "stages": [
+      {
+        "name": "review",
+        "kind": "agent",
+        "state": "failed",
+        "outcome": "failed",
+        "tokens": 1200,
+        "cost": 0.42,
+        "cost_unknown": true,
+        "started_at": "2026-12-05T12:00:00Z",
+        "duration_millis": 9000,
+        "error": "exit 1",
+        "agents": [
+          {
+            "name": "reviewer",
+            "harness": "claude",
+            "model": "opus",
+            "started_at": "2026-12-05T12:00:01Z",
+            "ended_at": "2026-12-05T12:00:09Z",
+            "input_tokens": 1000,
+            "output_tokens": 200,
+            "tools": [
+              {
+                "name": "Bash",
+                "started_at": "2026-12-05T12:00:02Z",
+                "ended_at": "2026-12-05T12:00:03Z",
+                "failed": true
+              }
+            ],
+            "tools_dropped": 3
+          }
+        ]
+      }
+    ],
+    "patch": "ZGlmZiAtLWdpdCBhL3ogYi96Cg==",
+    "ship": {
+      "verdict": "approve",
+      "without_review": true,
+      "hold": "review.json is invalid",
+      "head": "4444444444444444444444444444444444444444",
+      "merge_gate_decision": "merge",
+      "merge_gate_risk": "low",
+      "merge_gate_reason": "Docs only."
+    },
+    "failed_step": "review",
+    "gate_step": "approve",
+    "gate_details": "Looks fine.",
+    "checkpoint": {
+      "failed_step": "review",
+      "head_sha": "1111111111111111111111111111111111111111",
+      "base_ref": "origin/main",
+      "base_sha": "2222222222222222222222222222222222222222",
+      "patch": "ZGlmZiAtLWdpdCBhL3ggYi94Cg==",
+      "worktree": "ZGlmZiAtLWdpdCBhL3kgYi95Cg==",
+      "control_files": {
+        "review.json": "{\"verdict\":\"approve\"}"
+      }
+    },
+    "triggers": [
+      {
+        "step": "docs",
+        "pipeline": "docs",
+        "vars": {
+          "topic": "api"
+        }
+      }
+    ],
+    "change": {
+      "base_sha": "5555555555555555555555555555555555555555",
+      "files": 3,
+      "additions": 40,
+      "deletions": 7
+    }
+  }
+}

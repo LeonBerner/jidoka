@@ -142,15 +142,9 @@ func TestJobShowsProgressTokensAndCost(t *testing.T) {
 	advance(t, f.server.engine, created.Id)
 	claimed := start.Add(time.Minute)
 	f.store.SetClock(func() time.Time { return claimed })
-	response, body := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
-	var run runnerv1.RunRequest
-	if response.StatusCode != http.StatusOK || json.Unmarshal(body, &run) != nil {
-		t.Fatalf("poll = %d: %s", response.StatusCode, body)
-	}
+	run := f.mustNextRun(t, f.token, stepsHello)
 	event := json.RawMessage(`{"sequence":1,"time":"2026-01-02T03:01:00Z","type":"step.started","message":"name=work"}`)
-	if response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/events", f.token, runnerv1.RunEventBatch{Events: []json.RawMessage{event}}); response.StatusCode != http.StatusOK {
-		t.Fatalf("events = %d: %s", response.StatusCode, body)
-	}
+	f.ingest(t, run.RunID, event)
 
 	running := f.jobDetail(t, created.Id)
 	if running.Job.State != jidokav1.JobState_JOB_STATE_RUNNING || !running.Job.UpdatedAt.AsTime().Equal(claimed) {
@@ -162,9 +156,7 @@ func TestJobShowsProgressTokensAndCost(t *testing.T) {
 
 	tokens, cost := int64(1200), 0.42
 	completion := runnerv1.Completion{State: string(runs.Succeeded), Tokens: &tokens, Cost: &cost, Report: &runnerv1.Report{Outcome: "no_change", Summary: "Done"}}
-	if response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/complete", f.token, completion); response.StatusCode != http.StatusNoContent {
-		t.Fatalf("complete = %d: %s", response.StatusCode, body)
-	}
+	f.mustComplete(t, f.token, run.RunID, completion)
 	done := f.jobDetail(t, created.Id)
 	if done.Job.State != jidokav1.JobState_JOB_STATE_DONE || done.Figures.Tokens != 1200 || done.Figures.CostUsd == nil || *done.Figures.CostUsd != 0.42 {
 		t.Fatalf("done = %v", done)
@@ -185,16 +177,10 @@ func TestJobCostMatchesJobFigures(t *testing.T) {
 	finish := func(cost *float64) {
 		t.Helper()
 		advance(t, f.server.engine, created.Id)
-		response, body := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
-		var run runnerv1.RunRequest
-		if response.StatusCode != http.StatusOK || json.Unmarshal(body, &run) != nil {
-			t.Fatalf("poll = %d: %s", response.StatusCode, body)
-		}
+		run := f.mustNextRun(t, f.token, stepsHello)
 		tokens := int64(100)
 		completion := runnerv1.Completion{State: string(runs.Succeeded), Tokens: &tokens, Cost: cost, Report: &runnerv1.Report{Outcome: "no_change", Summary: "Done"}}
-		if response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/complete", f.token, completion); response.StatusCode != http.StatusNoContent {
-			t.Fatalf("complete = %d: %s", response.StatusCode, body)
-		}
+		f.mustComplete(t, f.token, run.RunID, completion)
 	}
 	rerun := func() {
 		t.Helper()
@@ -374,13 +360,9 @@ func TestCreateJobValidatesPipelineInputsAndAppliesDefaults(t *testing.T) {
 		t.Fatalf("stored vars = %+v, err = %v", stored.Vars, err)
 	}
 
-	// Polling runner receives declared inputs on RunRequest.Inputs and built-ins on RunRequest.Vars.
+	// A runner receives declared inputs on RunRequest.Inputs and built-ins on RunRequest.Vars.
 	advance(t, f.server.engine, created.Job.Id)
-	pollResp, pollBody := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
-	var runReq runnerv1.RunRequest
-	if pollResp.StatusCode != http.StatusOK || json.Unmarshal(pollBody, &runReq) != nil {
-		t.Fatalf("poll = %d %s", pollResp.StatusCode, pollBody)
-	}
+	runReq := f.mustNextRun(t, f.token, stepsHello)
 	if !maps.Equal(runReq.Inputs, wantInputs) {
 		t.Fatalf("RunRequest.Inputs = %+v, want %+v", runReq.Inputs, wantInputs)
 	}

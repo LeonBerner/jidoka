@@ -1,15 +1,12 @@
 package controlplane
 
 import (
-	"encoding/json"
-	"net/http"
 	"slices"
 	"testing"
 
 	"connectrpc.com/connect"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
 func TestCreateJobBaseBranchValidationAndPersistence(t *testing.T) {
@@ -50,14 +47,7 @@ func TestCreateJobBaseBranchValidationAndPersistence(t *testing.T) {
 	if _, err := f.cancelJob(t, defaultJob.Id, f.token); err != nil {
 		t.Fatalf("cancel default job: %v", err)
 	}
-	resp, body := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("poll status = %d: %s", resp.StatusCode, body)
-	}
-	var assigned runnerv1.RunRequest
-	if err := json.Unmarshal(body, &assigned); err != nil {
-		t.Fatalf("decode RunRequest: %v", err)
-	}
+	assigned := f.mustNextRun(t, f.token, stepsHello)
 	if assigned.JobID != customJob.Id || assigned.BaseBranch != "release/1.2" {
 		t.Fatalf("assigned = {JobID:%q BaseBranch:%q}, want {%q %q}", assigned.JobID, assigned.BaseBranch, customJob.Id, "release/1.2")
 	}

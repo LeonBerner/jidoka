@@ -10,7 +10,6 @@ import (
 	"io"
 	"io/fs"
 	"maps"
-	"mime"
 	"net"
 	"net/http"
 	"os"
@@ -638,12 +637,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("GET /auth/github/start", s.githubOAuthStart)
 	mux.HandleFunc("GET /auth/github/callback", s.githubOAuthCallback)
-	mux.HandleFunc("POST /api/v1/runners/poll", s.requireRunner(s.poll))
-	mux.HandleFunc("POST /api/v1/runs/{id}/heartbeat", s.requireRunner(s.heartbeat))
-	mux.HandleFunc("POST /api/v1/runs/{id}/events", s.requireRunner(s.ingestEvents))
-	mux.HandleFunc("POST /api/v1/runs/{id}/complete", s.requireRunner(s.complete))
-	mux.HandleFunc("POST /api/v1/runs/{id}/github-token", s.requireRunner(s.runToken))
 	s.mountAPI(mux)
+	s.mountRunnerProtocol(mux)
 	mux.Handle("/mcp", s.mcpHandler(mux))
 	mux.Handle("/", http.FileServer(http.FS(mustSub(webAssets, "web/dist"))))
 	var handler http.Handler = s.csrfMiddleware(mux)
@@ -837,20 +832,4 @@ func writeJSON(w http.ResponseWriter, status int, body any) {
 
 func writeError(w http.ResponseWriter, status int, err error) {
 	writeJSON(w, status, map[string]string{"error": err.Error()})
-}
-
-func decodeJSON(w http.ResponseWriter, r *http.Request, limit int64, target any) bool {
-	if !hasBearerHeader(r) {
-		mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-		if err != nil || mediaType != "application/json" {
-			writeError(w, http.StatusUnsupportedMediaType, errors.New("Content-Type must be application/json"))
-			return false
-		}
-	}
-	r.Body = http.MaxBytesReader(w, r.Body, limit)
-	if err := json.NewDecoder(r.Body).Decode(target); err != nil {
-		writeError(w, http.StatusBadRequest, fmt.Errorf("invalid request body: %w", err))
-		return false
-	}
-	return true
 }

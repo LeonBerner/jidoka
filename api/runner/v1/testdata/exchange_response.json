@@ -1,0 +1,78 @@
+{
+  "messages": [
+    {
+      "welcome": {},
+      "run": {
+        "run_id": "run_0123456789abcdef01234567",
+        "job_id": "j_0123456789abcdef",
+        "parent_job_id": "j_fedcba9876543210",
+        "merge_sha": "3333333333333333333333333333333333333333",
+        "pipeline": "default",
+        "repository": "github.com/owner/repo",
+        "branch": "jidoka/j_0123456789abcdef",
+        "base_branch": "main",
+        "base_sha": "5555555555555555555555555555555555555555",
+        "vars": {
+          "repo": "owner/repo"
+        },
+        "inputs": {
+          "issue": "42"
+        },
+        "prompt": "Fix the bug.",
+        "files": {
+          "prompts/plan.md": "Plan it."
+        },
+        "steps": [
+          {
+            "name": "plan",
+            "run": "claude -p",
+            "gate": {
+              "message": "Ship it?",
+              "timeout_millis": 60000,
+              "details": "plan.md"
+            },
+            "trigger": {
+              "pipeline": "docs",
+              "vars": {
+                "topic": "api"
+              }
+            },
+            "timeout_millis": 600000,
+            "idle_timeout_millis": 60000,
+            "harness": "claude",
+            "model": "opus",
+            "trace_parent": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+          }
+        ],
+        "timeout_millis": 3600000,
+        "git_name": "jidoka[bot]",
+        "git_email": "bot@example.test",
+        "forge_kind": "github",
+        "forge_api_url": "https://api.github.com",
+        "forge_token": "ghs_token",
+        "resume_from_step": "review",
+        "checkpoint": {
+          "failed_step": "review",
+          "head_sha": "1111111111111111111111111111111111111111",
+          "base_ref": "origin/main",
+          "base_sha": "2222222222222222222222222222222222222222",
+          "patch": "ZGlmZiAtLWdpdCBhL3ggYi94Cg==",
+          "worktree": "ZGlmZiAtLWdpdCBhL3kgYi95Cg==",
+          "control_files": {
+            "review.json": "{\"verdict\":\"approve\"}"
+          }
+        }
+      },
+      "cancel": {
+        "run_id": "run_0123456789abcdef01234567"
+      },
+      "ack": {
+        "run_id": "run_0123456789abcdef01234567",
+        "of": "events",
+        "cursor": 7,
+        "error": "run is not active",
+        "retry": true
+      }
+    }
+  ]
+}

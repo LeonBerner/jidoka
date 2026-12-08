@@ -218,11 +218,8 @@ func TestRunnerRoutesIgnoreSessionCookies(t *testing.T) {
 	cookie := f.signInCookie(t, f.token)
 
 	for _, path := range []string{
-		"/api/v1/runners/poll",
-		"/api/v1/runs/run_1/heartbeat",
-		"/api/v1/runs/run_1/events",
-		"/api/v1/runs/run_1/complete",
-		"/api/v1/runs/run_1/github-token",
+		"/api" + runnerv1.ExchangeProcedure,
+		"/api" + runnerv1.RefreshTokenProcedure,
 	} {
 		req, _ := http.NewRequest(http.MethodPost, f.http.URL+path, bytes.NewBufferString(`{}`))
 		req.Header.Set("Content-Type", "application/json")
@@ -283,7 +280,7 @@ func TestRoleAllRejectedOnPublicDeploymentsWithWarning(t *testing.T) {
 	if code := call(http.MethodGet, listJobsPath, legacyToken, ""); code != http.StatusForbidden {
 		t.Fatalf("legacy operator route = %d, want 403", code)
 	}
-	if code := call(http.MethodPost, "/api/v1/runners/poll", legacyToken, `{}`); code != http.StatusForbidden {
+	if code := call(http.MethodPost, exchangePath, legacyToken, `{}`); code != http.StatusForbidden {
 		t.Fatalf("legacy runner route = %d, want 403", code)
 	}
 	if code := call(http.MethodPost, "/mcp", legacyToken, `{"jsonrpc":"2.0","id":1,"method":"ping"}`); code != http.StatusForbidden {
@@ -296,8 +293,8 @@ func TestRoleAllRejectedOnPublicDeploymentsWithWarning(t *testing.T) {
 	if code := call(http.MethodGet, listJobsPath, opToken, ""); code != http.StatusOK {
 		t.Fatalf("typed operator = %d, want 200", code)
 	}
-	if code := call(http.MethodPost, "/api/v1/runners/poll", runToken, `{}`); code != http.StatusNoContent {
-		t.Fatalf("typed runner = %d, want 204", code)
+	if code := call(http.MethodPost, exchangePath, runToken, `{}`); code != http.StatusOK {
+		t.Fatalf("typed runner = %d, want 200", code)
 	}
 }
 
@@ -540,12 +537,12 @@ func TestReloadTreatsPublicURLProxyHopsAndAuthAsRestartOnly(t *testing.T) {
 	}
 }
 
-func TestRunnerPollStillRequiresTypedTokenWithBearer(t *testing.T) {
+func TestATypedRunnerTokenReachesTheRunnerProtocol(t *testing.T) {
 	f := newFixture(t)
 	runnerTok := f.newToken(t, "vm-2", identity.RoleRunner)
-	resp, _ := f.call(t, http.MethodPost, "/api/v1/runners/poll", runnerTok, runnerv1.PollRequest{})
-	if resp.StatusCode != http.StatusNoContent {
-		t.Fatalf("runner poll = %d, want 204", resp.StatusCode)
+	resp, _ := f.call(t, http.MethodPost, exchangePath, runnerTok, runnerv1.ExchangeRequest{})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("runner exchange = %d, want 200", resp.StatusCode)
 	}
 }
 

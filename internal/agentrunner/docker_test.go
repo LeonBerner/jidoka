@@ -123,70 +123,43 @@ func TestDaemonStreamsLiveEventsDuringDockerRun(t *testing.T) {
 	gateFile := filepath.Join(gateDir, "release")
 
 	var mu sync.Mutex
-	var pollSeen runnerv1.PollRequest
 	var eventCount int
 	var liveEventsBeforeComplete int
 	var completed bool
 	liveReady := make(chan struct{}, 1)
-	done := make(chan runnerv1.Completion, 1)
-	queued := true
 
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch {
-		case strings.HasSuffix(r.URL.Path, "/runners/poll"):
-			var req runnerv1.PollRequest
-			_ = json.NewDecoder(r.Body).Decode(&req)
-			mu.Lock()
-			pollSeen = req
-			give := queued
-			queued = false
-			mu.Unlock()
-			if !give {
-				w.WriteHeader(http.StatusNoContent)
-				return
+	plane := newFakeControlPlane()
+	plane.push(runnerv1.RunRequest{
+		RunID:         fixtureRun,
+		JobID:         "j_1",
+		Pipeline:      "default",
+		Repository:    "owner/repo",
+		Branch:        "jidoka/j_1",
+		Prompt:        "stream test",
+		Steps:         []runnerv1.Step{{Name: "live-step", Run: "echo '▸ Streaming live'; while [ ! -f " + gateFile + " ]; do sleep 0.02; done"}},
+		TimeoutMillis: time.Minute.Milliseconds(),
+		GitName:       "bot",
+		GitEmail:      "bot@example.test",
+	})
+	plane.events = func(events runnerv1.Events) {
+		mu.Lock()
+		defer mu.Unlock()
+		eventCount += len(events.Events)
+		if !completed && eventCount > 0 {
+			liveEventsBeforeComplete = eventCount
+			select {
+			case liveReady <- struct{}{}:
+			default:
 			}
-			_ = json.NewEncoder(w).Encode(runnerv1.RunRequest{
-				RunID:         fixtureRun,
-				JobID:         "j_1",
-				Pipeline:      "default",
-				Repository:    "owner/repo",
-				Branch:        "jidoka/j_1",
-				Prompt:        "stream test",
-				Steps:         []runnerv1.Step{{Name: "live-step", Run: "echo '▸ Streaming live'; while [ ! -f " + gateFile + " ]; do sleep 0.02; done"}},
-				TimeoutMillis: time.Minute.Milliseconds(),
-				GitName:       "bot",
-				GitEmail:      "bot@example.test",
-			})
-		case strings.HasSuffix(r.URL.Path, "/heartbeat"):
-			_ = json.NewEncoder(w).Encode(runnerv1.HeartbeatResponse{})
-		case strings.HasSuffix(r.URL.Path, "/events"):
-			var batch runnerv1.RunEventBatch
-			_ = json.NewDecoder(r.Body).Decode(&batch)
-			var last runnerv1.RunEvent
-			if len(batch.Events) > 0 {
-				_ = json.Unmarshal(batch.Events[len(batch.Events)-1], &last)
-			}
-			mu.Lock()
-			eventCount += len(batch.Events)
-			if !completed && eventCount > 0 {
-				liveEventsBeforeComplete = eventCount
-				select {
-				case liveReady <- struct{}{}:
-				default:
-				}
-			}
-			mu.Unlock()
-			_ = json.NewEncoder(w).Encode(runnerv1.RunEventPage{Cursor: last.Sequence})
-		case strings.HasSuffix(r.URL.Path, "/complete"):
-			var comp runnerv1.Completion
-			_ = json.NewDecoder(r.Body).Decode(&comp)
-			mu.Lock()
-			completed = true
-			mu.Unlock()
-			w.WriteHeader(http.StatusNoContent)
-			done <- comp
 		}
-	}))
+	}
+	plane.complete = func(_ context.Context, completion runnerv1.Completion) runnerv1.Ack {
+		mu.Lock()
+		completed = true
+		mu.Unlock()
+		return plane.record(completion)
+	}
+	server := httptest.NewServer(plane.Handler())
 	t.Cleanup(server.Close)
 
 	tokenFile := filepath.Join(t.TempDir(), "token")
@@ -228,24 +201,19 @@ func TestDaemonStreamsLiveEventsDuringDockerRun(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	select {
-	case comp := <-done:
-		if comp.State != "succeeded" {
-			t.Fatalf("completion = %+v", comp)
-		}
-	case <-time.After(15 * time.Second):
-		t.Fatal("run did not complete")
+	waitDone(t, plane)
+	if completion := plane.completion(fixtureRun); completion.State != "succeeded" {
+		t.Fatalf("completion = %+v", completion)
 	}
 
 	mu.Lock()
-	gotPoll := pollSeen
 	gotLive := liveEventsBeforeComplete
 	mu.Unlock()
 	if gotLive == 0 {
 		t.Fatal("expected live events before completion")
 	}
-	if gotPoll.Kind != "docker" || !gotPoll.Probed || strings.Join(gotPoll.Harnesses, ",") != "steps,claude" {
-		t.Fatalf("poll = %+v", gotPoll)
+	if hello, _, _ := plane.seen(); hello.Kind != "docker" || !hello.Probed || strings.Join(hello.Harnesses, ",") != "steps,claude" {
+		t.Fatalf("hello = %+v", hello)
 	}
 }
 
@@ -262,7 +230,7 @@ func seedFakeDockerContainer(t *testing.T, state, name string, labels map[string
 	return path
 }
 
-func TestDockerDaemonSweepsOwnOrphansBeforePollingAndLeavesSiblingsUntouched(t *testing.T) {
+func TestDockerDaemonSweepsOwnOrphansBeforeItAsksForARunAndLeavesSiblingsUntouched(t *testing.T) {
 	state := installFakeDocker(t, "", "claude")
 	t.Setenv("GH_TOKEN", "fixture-github")
 
@@ -301,7 +269,7 @@ func TestDockerDaemonSweepsOwnOrphansBeforePollingAndLeavesSiblingsUntouched(t *
 	)
 	polled := make(chan struct{}, 1)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasSuffix(r.URL.Path, "/runners/poll") {
+		if protocolRequest(r) {
 			_, statErr := os.Stat(ownOrphan)
 			mu.Lock()
 			if !pollObserved {
@@ -367,7 +335,7 @@ func TestDockerDaemonSweepsOwnOrphansBeforePollingAndLeavesSiblingsUntouched(t *
 	case <-time.After(10 * time.Second):
 		cancel()
 		<-done
-		t.Fatal("daemon never polled")
+		t.Fatal("the daemon never asked for a run")
 	}
 	cancel()
 	<-done
@@ -376,7 +344,7 @@ func TestDockerDaemonSweepsOwnOrphansBeforePollingAndLeavesSiblingsUntouched(t *
 	goneBeforePoll := ownOrphanGoneBeforePoll
 	mu.Unlock()
 	if !goneBeforePoll {
-		t.Fatal("expected Runner A's orphan container to be swept BEFORE the first poll request")
+		t.Fatal("expected Runner A's orphan container to be swept before the daemon first asked for a run")
 	}
 	if !strings.Contains(logBuf.String(), "removed orphaned docker container jidoka-run_aaaaaaaaaaaaaaaaaaaaaaaa") {
 		t.Fatalf("expected daemon log to record removed orphan, got %q", logBuf.String())
@@ -413,7 +381,7 @@ func TestDaemonLogsWarningAndContinuesWhenOrphanSweepFails(t *testing.T) {
 	}
 	polled := make(chan struct{}, 1)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasSuffix(r.URL.Path, "/runners/poll") {
+		if protocolRequest(r) {
 			select {
 			case polled <- struct{}{}:
 			default:
@@ -444,7 +412,7 @@ func TestDaemonLogsWarningAndContinuesWhenOrphanSweepFails(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		cancel()
 		<-done
-		t.Fatal("daemon did not poll after sweep warning")
+		t.Fatal("the daemon did not ask for a run after the sweep warning")
 	}
 	cancel()
 	<-done

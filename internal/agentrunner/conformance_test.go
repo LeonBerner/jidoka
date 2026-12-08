@@ -6,8 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -665,36 +663,20 @@ func TestConformance(t *testing.T) {
 	eachRunner(t, "live progress", func(t *testing.T, executor Executor, _, data, output string) {
 		var mu sync.Mutex
 		var received []runnerv1.RunEvent
-		var lastSeq int64
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			var batch runnerv1.RunEventBatch
-			if err := json.NewDecoder(r.Body).Decode(&batch); err != nil {
-				http.Error(w, err.Error(), http.StatusBadRequest)
-				return
-			}
+		daemon := spoolDaemon(t, func(_ context.Context, _ string, batch []json.RawMessage) (int64, error) {
 			mu.Lock()
-			for _, raw := range batch.Events {
+			defer mu.Unlock()
+			for _, raw := range batch {
 				var event runnerv1.RunEvent
 				if err := json.Unmarshal(raw, &event); err != nil {
-					mu.Unlock()
-					http.Error(w, err.Error(), http.StatusBadRequest)
-					return
+					return 0, err
 				}
 				received = append(received, event)
-				lastSeq = event.Sequence
 			}
-			cursor := lastSeq
-			mu.Unlock()
-			_ = json.NewEncoder(w).Encode(runnerv1.RunEventPage{Cursor: cursor})
-		}))
-		t.Cleanup(server.Close)
-
-		daemon := &Daemon{
-			config:        config.Runner{DataDirectory: data},
-			client:        NewClient(server.URL, "token"),
-			log:           io.Discard,
-			eventInterval: 20 * time.Millisecond,
-		}
+			return lastSequence(batch), nil
+		})
+		daemon.config.DataDirectory = data
+		daemon.eventInterval = 20 * time.Millisecond
 		request := conformanceRequest(
 			runnerv1.Step{Name: "build", Run: fmt.Sprintf("printf '→ building workspace\\n'; : > %q; while [ ! -f %q ]; do sleep 0.05; done; printf '→ build done\\n'", filepath.Join(output, "started"), filepath.Join(output, "release"))},
 			runnerv1.Step{Name: "verify", Run: "printf '→ running checks\\n'"},

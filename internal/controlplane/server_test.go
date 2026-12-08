@@ -118,15 +118,7 @@ func (f *fixture) queueRun(t *testing.T) runnerv1.RunRequest {
 		t.Fatal(err)
 	}
 	advance(t, f.server.engine, job.ID)
-	response, body := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
-	if response.StatusCode != http.StatusOK {
-		t.Fatalf("poll = %d: %s", response.StatusCode, body)
-	}
-	var run runnerv1.RunRequest
-	if err := json.Unmarshal(body, &run); err != nil {
-		t.Fatal(err)
-	}
-	return run
+	return f.mustNextRun(t, f.token, stepsHello)
 }
 
 func TestHealthzIsOpenAndReturnsVersion(t *testing.T) {
@@ -185,8 +177,8 @@ func TestHeartbeatKeepsABusyRunnerInTheList(t *testing.T) {
 	}
 	before := contact().LastContact
 	time.Sleep(2 * time.Millisecond)
-	if response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/heartbeat", f.token, nil); response.StatusCode != http.StatusOK {
-		t.Fatalf("status = %d: %s", response.StatusCode, body)
+	if f.heartbeat(t, f.token, run.RunID) {
+		t.Fatal("the heartbeat of a running run was answered with a cancel")
 	}
 	status := contact()
 	if !status.LastContact.After(before) || len(status.Harnesses) != 1 {
@@ -232,8 +224,8 @@ func TestRunnersListNamesTheCurrentStepsAgents(t *testing.T) {
 	}
 	run := f.queueRun(t)
 	event := json.RawMessage(`{"sequence":1,"time":"2026-01-02T03:04:05Z","type":"step.started","message":"name=work"}`)
-	if response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/events", f.token, runnerv1.RunEventBatch{Events: []json.RawMessage{event}}); response.StatusCode != http.StatusOK {
-		t.Fatalf("events = %d: %s", response.StatusCode, body)
+	if ack := f.sendEvents(t, f.token, run.RunID, event); ack.Error != "" {
+		t.Fatalf("events: %s", ack.Error)
 	}
 	fleet := f.listRunners(t, f.token)
 	if len(fleet.Runners) != 1 || len(fleet.Runners[0].Jobs) != 1 {
@@ -333,13 +325,10 @@ func TestControlPlanePostsWebhookNotificationOnFailure(t *testing.T) {
 	f := &fixture{server: server, store: store, identity: stores.Identity, fleet: stores.Fleet, http: web, token: token}
 
 	run := f.queueRun(t)
-	response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/complete", f.token, runnerv1.Completion{
+	f.mustComplete(t, f.token, run.RunID, runnerv1.Completion{
 		State: string(runs.Failed),
 		Error: "private failure details",
 	})
-	if response.StatusCode != http.StatusNoContent {
-		t.Fatalf("complete = %d: %s", response.StatusCode, body)
-	}
 
 	select {
 	case payload := <-received:
@@ -400,31 +389,15 @@ func TestServeStopsWithAWebhookInFlightAndKeepsItInTheOutbox(t *testing.T) {
 		t.Fatal(err)
 	}
 	advance(t, server.engine, job.ID)
-	pollBody, _ := json.Marshal(runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
-	pollReq, _ := http.NewRequest(http.MethodPost, "http://"+addr.String()+"/api/v1/runners/poll", bytes.NewReader(pollBody))
-	pollReq.Header.Set("Authorization", "Bearer "+token)
-	pollReq.Header.Set("Content-Type", "application/json")
-	pollResp, err := http.DefaultClient.Do(pollReq)
-	if err != nil {
-		t.Fatal(err)
+	base := "http://" + addr.String()
+	taken, err := exchangeAt(t.Context(), base, token, runnerv1.ExchangeRequest{Hello: stepsHello, Messages: []runnerv1.RunnerMessage{{Ready: &runnerv1.Ready{}}}})
+	if err != nil || len(taken.Messages) != 1 || taken.Messages[0].Run == nil {
+		t.Fatalf("exchange = %+v, err = %v", taken, err)
 	}
-	var run runnerv1.RunRequest
-	if err := json.NewDecoder(pollResp.Body).Decode(&run); err != nil {
-		t.Fatal(err)
-	}
-	pollResp.Body.Close()
-
-	compBody, _ := json.Marshal(runnerv1.Completion{State: string(runs.Failed), Error: "boom"})
-	compReq, _ := http.NewRequest(http.MethodPost, "http://"+addr.String()+"/api/v1/runs/"+run.RunID+"/complete", bytes.NewReader(compBody))
-	compReq.Header.Set("Authorization", "Bearer "+token)
-	compReq.Header.Set("Content-Type", "application/json")
-	compResp, err := http.DefaultClient.Do(compReq)
-	if err != nil {
-		t.Fatal(err)
-	}
-	compResp.Body.Close()
-	if compResp.StatusCode != http.StatusNoContent {
-		t.Fatalf("complete status = %d, want 204", compResp.StatusCode)
+	completion := runnerv1.Completion{RunID: taken.Messages[0].Run.RunID, State: string(runs.Failed), Error: "boom"}
+	completed, err := exchangeAt(t.Context(), base, token, runnerv1.ExchangeRequest{Hello: stepsHello, Messages: []runnerv1.RunnerMessage{{Completion: &completion}}})
+	if err != nil || len(completed.Messages) != 1 || completed.Messages[0].Ack == nil || completed.Messages[0].Ack.Error != "" {
+		t.Fatalf("exchange = %+v, err = %v", completed, err)
 	}
 
 	// The commit woke the delivery loop, which is now waiting on the hung webhook.

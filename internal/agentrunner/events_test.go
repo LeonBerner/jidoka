@@ -3,48 +3,62 @@ package agentrunner
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"sync"
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
+
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 )
 
-func spoolDaemon(t *testing.T, url string) *Daemon {
+// eventSink is a link that only takes events, for the tests of the spool.
+type eventSink func(ctx context.Context, runID string, events []json.RawMessage) (int64, error)
+
+func (s eventSink) sendEvents(ctx context.Context, runID string, events []json.RawMessage) (int64, error) {
+	return s(ctx, runID, events)
+}
+
+func (eventSink) next(context.Context) (*runnerv1.RunRequest, error) {
+	return nil, errors.New("an event sink gives out no runs")
+}
+
+func (eventSink) heartbeat(context.Context, string) error { return nil }
+
+func (eventSink) complete(context.Context, runnerv1.Completion) error { return nil }
+
+// lastSequence is the sequence of the last event in a batch.
+func lastSequence(events []json.RawMessage) int64 {
+	var event runnerv1.RunEvent
+	_ = json.Unmarshal(events[len(events)-1], &event)
+	return event.Sequence
+}
+
+func spoolDaemon(t *testing.T, sink eventSink) *Daemon {
 	t.Helper()
-	return &Daemon{config: config.Runner{DataDirectory: t.TempDir()}, client: NewClient(url, "token"), log: io.Discard, eventInterval: time.Millisecond}
+	return &Daemon{config: config.Runner{DataDirectory: t.TempDir()}, link: sink, log: io.Discard, eventInterval: time.Millisecond}
 }
 
 func TestSpoolLostAckReplayAndPartialLine(t *testing.T) {
 	events := map[int64]bool{}
 	calls := 0
-	server := httptest.NewServer(http.HandlerFunc(func(out http.ResponseWriter, r *http.Request) {
+	daemon := spoolDaemon(t, func(_ context.Context, _ string, batch []json.RawMessage) (int64, error) {
 		calls++
-		var batch runnerv1.RunEventBatch
-		if e := json.NewDecoder(r.Body).Decode(&batch); e != nil {
-			t.Error(e)
-		}
-		var cursor int64
-		for _, raw := range batch.Events {
+		for _, raw := range batch {
 			var event runnerv1.RunEvent
 			_ = json.Unmarshal(raw, &event)
 			events[event.Sequence] = true
-			cursor = event.Sequence
 		}
 		if calls == 1 {
-			http.Error(out, "ack lost", http.StatusServiceUnavailable)
-			return
+			return 0, connect.NewError(connect.CodeUnavailable, errors.New("ack lost"))
 		}
-		_ = json.NewEncoder(out).Encode(runnerv1.RunEventPage{Cursor: cursor})
-	}))
-	defer server.Close()
-	daemon := spoolDaemon(t, server.URL)
+		return lastSequence(batch), nil
+	})
 	path := daemon.eventSpool("run")
 	_ = os.MkdirAll(filepath.Dir(path), 0o700)
 	_ = os.WriteFile(path, []byte("{\"sequence\":1,\"type\":\"agent.activity\"}\n{\"sequence\":2,\"type\":\"agent.message\"}"), 0o600)
@@ -76,16 +90,10 @@ func TestSpoolLostAckReplayAndPartialLine(t *testing.T) {
 
 func TestSpoolSeeksAcknowledgedPrefix(t *testing.T) {
 	calls := 0
-	server := httptest.NewServer(http.HandlerFunc(func(out http.ResponseWriter, r *http.Request) {
+	daemon := spoolDaemon(t, func(_ context.Context, _ string, batch []json.RawMessage) (int64, error) {
 		calls++
-		var batch runnerv1.RunEventBatch
-		_ = json.NewDecoder(r.Body).Decode(&batch)
-		var event runnerv1.RunEvent
-		_ = json.Unmarshal(batch.Events[len(batch.Events)-1], &event)
-		_ = json.NewEncoder(out).Encode(runnerv1.RunEventPage{Cursor: event.Sequence})
-	}))
-	defer server.Close()
-	daemon := spoolDaemon(t, server.URL)
+		return lastSequence(batch), nil
+	})
 	path := daemon.eventSpool("run")
 	_ = os.MkdirAll(filepath.Dir(path), 0o700)
 	_ = os.WriteFile(path, []byte("{\"sequence\":1,\"type\":\"run.started\"}\n"), 0o600)
@@ -111,8 +119,32 @@ func TestSpoolSeeksAcknowledgedPrefix(t *testing.T) {
 	}
 }
 
+// An acknowledgment that stored less than the batch sent is not trusted, so
+// the batch is sent again.
+func TestSpoolDoesNotCheckpointPastWhatTheControlPlaneStored(t *testing.T) {
+	calls := 0
+	daemon := spoolDaemon(t, func(context.Context, string, []json.RawMessage) (int64, error) {
+		calls++
+		return 0, nil
+	})
+	path := daemon.eventSpool("run")
+	_ = os.MkdirAll(filepath.Dir(path), 0o700)
+	_ = os.WriteFile(path, []byte("{\"sequence\":1,\"type\":\"run.started\"}\n"), 0o600)
+	for range 2 {
+		if err := daemon.flushRunEvents(t.Context(), "run"); err == nil {
+			t.Fatal("an acknowledgment behind the batch was accepted")
+		}
+	}
+	if calls != 2 {
+		t.Fatalf("sent the batch %d times, want it sent again", calls)
+	}
+}
+
 func TestFlushWithoutSpoolDoesNothing(t *testing.T) {
-	daemon := spoolDaemon(t, "http://127.0.0.1:1")
+	daemon := spoolDaemon(t, func(context.Context, string, []json.RawMessage) (int64, error) {
+		t.Error("sent events without a spool")
+		return 0, nil
+	})
 	if err := daemon.flushRunEvents(t.Context(), "run_missing"); err != nil {
 		t.Fatal(err)
 	}
@@ -124,37 +156,26 @@ func TestStreamRunEventsFinishesInFlightFlushOnStop(t *testing.T) {
 	calls := 0
 	inFlight := make(chan struct{})
 	release := make(chan struct{})
-
-	server := httptest.NewServer(http.HandlerFunc(func(out http.ResponseWriter, r *http.Request) {
-		var batch runnerv1.RunEventBatch
-		if err := json.NewDecoder(r.Body).Decode(&batch); err != nil {
-			http.Error(out, err.Error(), http.StatusBadRequest)
-			return
-		}
+	daemon := spoolDaemon(t, func(ctx context.Context, _ string, batch []json.RawMessage) (int64, error) {
 		mu.Lock()
 		calls++
 		callNum := calls
-		var cursor int64
-		for _, raw := range batch.Events {
+		for _, raw := range batch {
 			var event runnerv1.RunEvent
 			_ = json.Unmarshal(raw, &event)
 			received = append(received, event.Sequence)
-			cursor = event.Sequence
 		}
 		mu.Unlock()
 		if callNum == 1 {
 			close(inFlight)
 			select {
 			case <-release:
-			case <-r.Context().Done():
-				return
+			case <-ctx.Done():
+				return 0, ctx.Err()
 			}
 		}
-		_ = json.NewEncoder(out).Encode(runnerv1.RunEventPage{Cursor: cursor})
-	}))
-	defer server.Close()
-
-	daemon := spoolDaemon(t, server.URL)
+		return lastSequence(batch), nil
+	})
 	path := daemon.eventSpool("run")
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
@@ -177,7 +198,7 @@ func TestStreamRunEventsFinishesInFlightFlushOnStop(t *testing.T) {
 	}()
 
 	// Give stopEvents a moment to cancel if it would abort in-flight flushes,
-	// then let the server answer the in-flight request.
+	// then let the control plane answer the flush in flight.
 	select {
 	case <-stopped:
 	case <-time.After(25 * time.Millisecond):
@@ -207,25 +228,15 @@ func TestStreamRunEventsFinishesInFlightFlushOnStop(t *testing.T) {
 
 func TestStreamRunEventsCancelsInFlightFlushWhenContextEnds(t *testing.T) {
 	inFlight := make(chan struct{})
-	done := make(chan struct{})
-	server := httptest.NewServer(http.HandlerFunc(func(out http.ResponseWriter, r *http.Request) {
-		_, _ = io.Copy(io.Discard, r.Body)
+	daemon := spoolDaemon(t, func(ctx context.Context, _ string, _ []json.RawMessage) (int64, error) {
 		select {
 		case <-inFlight:
 		default:
 			close(inFlight)
 		}
-		select {
-		case <-r.Context().Done():
-		case <-done:
-		}
-	}))
-	defer func() {
-		close(done)
-		server.Close()
-	}()
-
-	daemon := spoolDaemon(t, server.URL)
+		<-ctx.Done()
+		return 0, ctx.Err()
+	})
 	path := daemon.eventSpool("run")
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)

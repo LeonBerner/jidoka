@@ -14,9 +14,6 @@ type RunEvent struct {
 	Encoding string `json:"encoding,omitempty"`
 	Data     string `json:"data,omitempty"`
 }
-type RunEventBatch struct {
-	Events []json.RawMessage `json:"events"`
-}
 type RunEventPage struct {
 	Cursor int64             `json:"cursor"`
 	Events []json.RawMessage `json:"events"`

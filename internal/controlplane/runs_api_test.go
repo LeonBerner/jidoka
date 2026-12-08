@@ -3,7 +3,6 @@ package controlplane
 import (
 	"encoding/base64"
 	"encoding/json"
-	"net/http"
 	"strings"
 	"testing"
 
@@ -37,8 +36,8 @@ func stepEvent(seq int64, name string) json.RawMessage {
 
 func (f *fixture) ingest(t *testing.T, runID string, events ...json.RawMessage) {
 	t.Helper()
-	if response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+runID+"/events", f.token, runnerv1.RunEventBatch{Events: events}); response.StatusCode != http.StatusOK {
-		t.Fatalf("ingest = %d: %s", response.StatusCode, body)
+	if ack := f.sendEvents(t, f.token, runID, events...); ack.Error != "" {
+		t.Fatalf("ingest: %s", ack.Error)
 	}
 }
 

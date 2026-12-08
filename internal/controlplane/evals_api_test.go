@@ -1,7 +1,6 @@
 package controlplane
 
 import (
-	"net/http"
 	"strings"
 	"testing"
 
@@ -36,9 +35,7 @@ func (f *fixture) finishWithChange(t *testing.T, jobID, base string) {
 		Tokens: &tokens,
 		Change: &runnerv1.Change{BaseSHA: base, Files: 2, Additions: 30, Deletions: 5},
 	}
-	if response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/complete", f.token, completion); response.StatusCode != http.StatusNoContent {
-		t.Fatalf("complete = %d: %s", response.StatusCode, body)
-	}
+	f.mustComplete(t, f.token, run.RunID, completion)
 }
 
 func TestAnEvalStartsReplaysAndReportsThem(t *testing.T) {

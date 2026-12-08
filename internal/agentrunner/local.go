@@ -142,8 +142,6 @@ func (l *Local) refreshToken(runID string) func(context.Context) (string, error)
 		if err != nil {
 			return "", err
 		}
-		var reply runnerv1.RefreshedToken
-		err = NewClient(l.config.ControlPlane, token).Post(ctx, "/api/v1/runs/"+runID+"/github-token", struct{}{}, &reply)
-		return reply.Token, err
+		return NewClient(l.config.ControlPlane, token).refreshToken(ctx, runID)
 	}
 }

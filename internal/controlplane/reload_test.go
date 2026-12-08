@@ -2,7 +2,6 @@ package controlplane
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"net"
@@ -408,14 +407,7 @@ func TestReloadKeepsAlreadyQueuedAndRunningJobsOnTheirOriginalJobDefinition(t *t
 		t.Fatal(err)
 	}
 	advance(t, rf.server.engine, t1.ID)
-	resp, body := rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("poll job-1 = %d %s", resp.StatusCode, body)
-	}
-	var runningReq runnerv1.RunRequest
-	if err := json.Unmarshal(body, &runningReq); err != nil {
-		t.Fatal(err)
-	}
+	runningReq := rf.mustNextRun(t, runnerToken, stepsHello)
 	if runningReq.JobID != t1.ID {
 		t.Fatalf("claimed %s, want %s", runningReq.JobID, t1.ID)
 	}
@@ -463,28 +455,19 @@ github:
 	}
 
 	// Running Job 1 continues heartbeating and completes cleanly.
-	if resp, body := rf.call(t, http.MethodPost, "/api/v1/runs/"+runningReq.RunID+"/heartbeat", runnerToken, struct{}{}); resp.StatusCode != http.StatusOK {
-		t.Fatalf("heartbeat job-1 = %d %s", resp.StatusCode, body)
+	if rf.heartbeat(t, runnerToken, runningReq.RunID) {
+		t.Fatal("the heartbeat of job-1 was answered with a cancel")
 	}
-	if resp, body := rf.call(t, http.MethodPost, "/api/v1/runs/"+runningReq.RunID+"/complete", runnerToken, runnerv1.Completion{
+	rf.mustComplete(t, runnerToken, runningReq.RunID, runnerv1.Completion{
 		State:  string(runs.Succeeded),
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done."},
-	}); resp.StatusCode != http.StatusNoContent {
-		t.Fatalf("complete job-1 = %d %s", resp.StatusCode, body)
-	}
+	})
 
 	// Queued Job 2 (whose pipeline "legacy" was deleted) still shows its original steps and claims with its original definition.
 	if names := rf.pipelineStepNames(t, t2.ID); !slices.Equal(names, []string{"legacy-step"}) {
 		t.Fatalf("job-2 steps = %v, want [legacy-step]", names)
 	}
-	resp, body = rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("poll job-2 = %d %s", resp.StatusCode, body)
-	}
-	var req2 runnerv1.RunRequest
-	if err := json.Unmarshal(body, &req2); err != nil {
-		t.Fatal(err)
-	}
+	req2 := rf.mustNextRun(t, runnerToken, stepsHello)
 	if req2.JobID != t2.ID || len(req2.Steps) != 1 || req2.Steps[0].Run != "echo legacy-run" || req2.Files["prompts/rules.md"] != "Old rules v1.\n" || req2.Vars["auto_merge"] != "true" || req2.GitName != "jidoka-bot" || req2.TimeoutMillis != (30*time.Minute).Milliseconds() {
 		t.Fatalf("job-2 got mutated definition: %+v", req2)
 	}
@@ -492,14 +475,7 @@ github:
 	// Job 3 was created before the reload but its run is queued after it, so it
 	// runs the reloaded definition.
 	advance(t, rf.server.engine, t3.ID)
-	resp, body = rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("poll job-3 = %d %s", resp.StatusCode, body)
-	}
-	var req3 runnerv1.RunRequest
-	if err := json.Unmarshal(body, &req3); err != nil {
-		t.Fatal(err)
-	}
+	req3 := rf.mustNextRun(t, runnerToken, stepsHello)
 	if req3.JobID != t3.ID || len(req3.Steps) != 1 || req3.Steps[0].Name != "work-v2" || req3.Steps[0].Run != "echo new-step" || req3.Files["prompts/rules.md"] != "New rules v2.\n" {
 		t.Fatalf("job-3 did not get the reloaded definition: %+v", req3)
 	}
@@ -512,14 +488,7 @@ github:
 		t.Fatal(err)
 	}
 	advance(t, rf.server.engine, t4.ID)
-	resp, body = rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("poll job-4 = %d %s", resp.StatusCode, body)
-	}
-	var req4 runnerv1.RunRequest
-	if err := json.Unmarshal(body, &req4); err != nil {
-		t.Fatal(err)
-	}
+	req4 := rf.mustNextRun(t, runnerToken, stepsHello)
 	if req4.JobID != t4.ID || len(req4.Steps) != 1 || req4.Steps[0].Name != "work-v2" || req4.Steps[0].Run != "echo new-step" || req4.Files["prompts/rules.md"] != "New rules v2.\n" || req4.Vars["auto_merge"] != "false" || req4.GitName != "reloaded-bot" || req4.TimeoutMillis != (15*time.Minute).Milliseconds() {
 		t.Fatalf("job-4 did not get reloaded definition: %+v", req4)
 	}
@@ -749,14 +718,7 @@ github:
 		}
 
 		advance(t, rf.server.engine, tk.ID)
-		resp, body := rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
-		if resp.StatusCode != http.StatusOK {
-			t.Fatalf("poll rerun = %d %s", resp.StatusCode, body)
-		}
-		var req runnerv1.RunRequest
-		if err := json.Unmarshal(body, &req); err != nil {
-			t.Fatal(err)
-		}
+		req := rf.mustNextRun(t, runnerToken, stepsHello)
 		assertReloadedRun(t, req, tk.ID)
 	})
 
@@ -790,14 +752,7 @@ github:
 		}
 
 		advance(t, rf.server.engine, tk.ID)
-		resp, body := rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
-		if resp.StatusCode != http.StatusOK {
-			t.Fatalf("poll rerun = %d %s", resp.StatusCode, body)
-		}
-		var req runnerv1.RunRequest
-		if err := json.Unmarshal(body, &req); err != nil {
-			t.Fatal(err)
-		}
+		req := rf.mustNextRun(t, runnerToken, stepsHello)
 		assertReloadedRun(t, req, tk.ID)
 	})
 
@@ -814,20 +769,11 @@ github:
 		advance(t, rf.server.engine, tk.ID)
 
 		// Runner claims and completes the pre-reload run.
-		resp, body := rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
-		if resp.StatusCode != http.StatusOK {
-			t.Fatalf("poll initial = %d %s", resp.StatusCode, body)
-		}
-		var firstReq runnerv1.RunRequest
-		if err := json.Unmarshal(body, &firstReq); err != nil {
-			t.Fatal(err)
-		}
-		if resp, body := rf.call(t, http.MethodPost, "/api/v1/runs/"+firstReq.RunID+"/complete", runnerToken, runnerv1.Completion{
+		firstReq := rf.mustNextRun(t, runnerToken, stepsHello)
+		rf.mustComplete(t, runnerToken, firstReq.RunID, runnerv1.Completion{
 			State:  string(runs.Succeeded),
 			Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done."},
-		}); resp.StatusCode != http.StatusNoContent {
-			t.Fatalf("complete initial = %d %s", resp.StatusCode, body)
-		}
+		})
 
 		reloadConfigV2(t, rf)
 		if status, _, errMsg := rf.postReload(t, rf.token); status != http.StatusOK {
@@ -842,14 +788,7 @@ github:
 			t.Fatalf("post-reply steps = %v, want [work-v2]", names)
 		}
 		advance(t, rf.server.engine, tk.ID)
-		resp, body = rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
-		if resp.StatusCode != http.StatusOK {
-			t.Fatalf("poll reply = %d %s", resp.StatusCode, body)
-		}
-		var secondReq runnerv1.RunRequest
-		if err := json.Unmarshal(body, &secondReq); err != nil {
-			t.Fatal(err)
-		}
+		secondReq := rf.mustNextRun(t, runnerToken, stepsHello)
 		assertReloadedRun(t, secondReq, tk.ID)
 	})
 }
@@ -872,11 +811,9 @@ func TestReloadGetJobWaitingForHonorsTheFactoryTheRunWasQueuedWith(t *testing.T)
 	}
 
 	// Register an online probed runner that only has claude (no codex).
-	if resp, body := rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{
-		Harnesses: []string{runnerv1.StepsHarness, "claude"},
-		Probed:    true,
-	}); resp.StatusCode != http.StatusNoContent {
-		t.Fatalf("initial runner poll = %d %s", resp.StatusCode, body)
+	claudeOnly := runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness, "claude"}, Probed: true}
+	if run := rf.nextRun(t, runnerToken, claudeOnly); run != nil {
+		t.Fatalf("run = %+v, want none", run)
 	}
 
 	waitingFor := func(id string) []string {
@@ -926,26 +863,12 @@ func TestReloadGetJobWaitingForHonorsTheFactoryTheRunWasQueuedWith(t *testing.T)
 		t.Fatalf("queued default waiting_for = %v, want empty", got)
 	}
 
-	// The claude-only runner claims the default job queued before the reload (and cannot claim review or legacy).
-	resp, body := rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{
-		Harnesses: []string{runnerv1.StepsHarness, "claude"},
-		Probed:    true,
-	})
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("poll queued default = %d %s", resp.StatusCode, body)
+	// The claude-only runner is given the default job queued before the reload (and not review or legacy).
+	if given := rf.mustNextRun(t, runnerToken, claudeOnly); given.JobID != tDefault.ID {
+		t.Fatalf("given %s, want %s", given.JobID, tDefault.ID)
 	}
-	var claimed runnerv1.RunRequest
-	if err := json.Unmarshal(body, &claimed); err != nil {
-		t.Fatal(err)
-	}
-	if claimed.JobID != tDefault.ID {
-		t.Fatalf("claimed %s, want %s", claimed.JobID, tDefault.ID)
-	}
-	if resp, body := rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{
-		Harnesses: []string{runnerv1.StepsHarness, "claude"},
-		Probed:    true,
-	}); resp.StatusCode != http.StatusNoContent {
-		t.Fatalf("expected 204 while only jobs queued for codex remain, got %d %s", resp.StatusCode, body)
+	if run := rf.nextRun(t, runnerToken, claudeOnly); run != nil {
+		t.Fatalf("given %+v while only jobs queued for codex remain", run)
 	}
 
 	// A new post-reload default job uses the reloaded factory (needs codex).
@@ -971,19 +894,8 @@ func TestReloadGetJobWaitingForHonorsTheFactoryTheRunWasQueuedWith(t *testing.T)
 	if got := waitingFor(tReview.ID); len(got) != 0 {
 		t.Fatalf("rerun review waiting_for = %v, want empty", got)
 	}
-	resp, body = rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{
-		Harnesses: []string{runnerv1.StepsHarness, "claude"},
-		Probed:    true,
-	})
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("poll rerun review = %d %s", resp.StatusCode, body)
-	}
-	var rerunClaimed runnerv1.RunRequest
-	if err := json.Unmarshal(body, &rerunClaimed); err != nil {
-		t.Fatal(err)
-	}
-	if rerunClaimed.JobID != tReview.ID {
-		t.Fatalf("claimed %s, want %s", rerunClaimed.JobID, tReview.ID)
+	if given := rf.mustNextRun(t, runnerToken, claudeOnly); given.JobID != tReview.ID {
+		t.Fatalf("given %s, want %s", given.JobID, tReview.ID)
 	}
 }
 

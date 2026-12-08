@@ -194,15 +194,13 @@ func TestTriggerParentChildHTTPAndMCP(t *testing.T) {
 	if err != nil || runReq == nil {
 		t.Fatalf("Assign = %+v, err = %v", runReq, err)
 	}
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+runReq.RunID+"/complete", f.token, runnerv1.Completion{
+	f.mustComplete(t, f.token, runReq.RunID, runnerv1.Completion{
 		State:  string(runs.Succeeded),
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Built."},
 		Triggers: []runnerv1.TriggerRequest{
 			{Step: "start-deploy", Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}},
 		},
-	}); resp.StatusCode != http.StatusNoContent {
-		t.Fatalf("complete status = %d: %s", resp.StatusCode, body)
-	}
+	})
 
 	// 1. GetJob of the parent includes its child, and the parent has no parent.
 	parentDetail := f.jobDetail(t, parentJob.Id)
@@ -285,14 +283,7 @@ func TestMidRunReloadPreservesInFlightTriggerViaHTTP(t *testing.T) {
 	// Start parent job and assign run to runner.
 	parent := rf.mustRunWith(t, "mid-run-http-trigger", "default", "owner/alpha", "Ship with mid-run reload", nil)
 	advance(t, rf.server.engine, parent.Id)
-	resp, body := rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("poll = %d: %s", resp.StatusCode, body)
-	}
-	var runReq runnerv1.RunRequest
-	if err := json.Unmarshal(body, &runReq); err != nil {
-		t.Fatal(err)
-	}
+	runReq := rf.mustNextRun(t, runnerToken, stepsHello)
 
 	// Reload mid-run: remove the trigger step from default.yaml.
 	writeFile(t, filepath.Join(pipelinesDir, "default.yaml"), "description: Default without trigger.\nsteps:\n  - name: build\n    run: echo build-v2\n")
@@ -301,15 +292,13 @@ func TestMidRunReloadPreservesInFlightTriggerViaHTTP(t *testing.T) {
 	}
 
 	// Complete the in-flight run with its pre-reload trigger step.
-	if resp, body := rf.call(t, http.MethodPost, "/api/v1/runs/"+runReq.RunID+"/complete", runnerToken, runnerv1.Completion{
+	rf.mustComplete(t, runnerToken, runReq.RunID, runnerv1.Completion{
 		State:  string(runs.Succeeded),
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Built."},
 		Triggers: []runnerv1.TriggerRequest{
 			{Step: "start-deploy", Pipeline: "deploy", Vars: map[string]string{"env": "staging"}},
 		},
-	}); resp.StatusCode != http.StatusNoContent {
-		t.Fatalf("complete = %d: %s", resp.StatusCode, body)
-	}
+	})
 
 	children, err := rf.store.ChildJobs(t.Context(), parent.Id)
 	if err != nil || len(children) != 1 || children[0].Agent != "deploy" || children[0].Vars["env"] != "staging" {
@@ -368,13 +357,11 @@ func TestOnMergeControlPlaneFakeGHCapturesMergeSHA(t *testing.T) {
 	if err != nil || runReq == nil {
 		t.Fatalf("Assign = %+v, err = %v", runReq, err)
 	}
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+runReq.RunID+"/complete", f.token, runnerv1.Completion{
+	f.mustComplete(t, f.token, runReq.RunID, runnerv1.Completion{
 		State:  string(runs.Succeeded),
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Opened PR #7."},
 		Ship:   &runnerv1.Ship{Verdict: ship.Accepted, Head: "fakehead"},
-	}); resp.StatusCode != http.StatusNoContent {
-		t.Fatalf("complete status = %d: %s", resp.StatusCode, body)
-	}
+	})
 
 	// Looking at the PR auto-merges it through the GitHub forge (gh pr merge, then pr view --json mergeCommit) and fires on_merge with MergeSHA.
 	advance(t, f.server.engine, parentJob.Id)
@@ -451,13 +438,11 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 	if err != nil || parentReq == nil {
 		t.Fatalf("Assign parent = %+v, err = %v", parentReq, err)
 	}
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+parentReq.RunID+"/complete", f.token, runnerv1.Completion{
+	f.mustComplete(t, f.token, parentReq.RunID, runnerv1.Completion{
 		State:    string(runs.Succeeded),
 		Report:   &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Built."},
 		Triggers: []runnerv1.TriggerRequest{{Step: "start-deploy", Pipeline: "deploy"}},
-	}); resp.StatusCode != http.StatusNoContent {
-		t.Fatalf("complete parent status = %d: %s", resp.StatusCode, body)
-	}
+	})
 
 	fetchChild := func(t *testing.T) *jidokav1.ChildJob {
 		t.Helper()
@@ -485,13 +470,11 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 	if err != nil || childReq1 == nil {
 		t.Fatalf("Assign child run 1 = %+v, err = %v", childReq1, err)
 	}
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+childReq1.RunID+"/events", deployToken1, runnerv1.RunEventBatch{
-		Events: []json.RawMessage{
-			json.RawMessage(`{"sequence":1,"time":"2026-11-29T10:00:00Z","type":"step.started","message":"name=checkout"}`),
-			json.RawMessage(`{"sequence":2,"time":"2026-11-29T10:00:02Z","type":"step.started","message":"name=stage"}`),
-		},
-	}); resp.StatusCode != http.StatusOK {
-		t.Fatalf("events status = %d: %s", resp.StatusCode, body)
+	if ack := f.sendEvents(t, deployToken1, childReq1.RunID,
+		json.RawMessage(`{"sequence":1,"time":"2026-11-29T10:00:00Z","type":"step.started","message":"name=checkout"}`),
+		json.RawMessage(`{"sequence":2,"time":"2026-11-29T10:00:02Z","type":"step.started","message":"name=stage"}`),
+	); ack.Error != "" {
+		t.Fatalf("events: %s", ack.Error)
 	}
 	child = fetchChild(t)
 	if child.State != jidokav1.JobState_JOB_STATE_RUNNING || child.Runner != "vm-deploy-1" {
@@ -505,7 +488,7 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 	}
 
 	// 3. Waiting at gate: exposes gate_step, gate_message, pre-gate durations, and pending post-gate step.
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+childReq1.RunID+"/complete", deployToken1, runnerv1.Completion{
+	f.mustComplete(t, deployToken1, childReq1.RunID, runnerv1.Completion{
 		State:      string(runs.Waiting),
 		GateStep:   "approve-prod",
 		Checkpoint: &runnerv1.Checkpoint{Patch: []byte("stage-patch")},
@@ -515,9 +498,7 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 			{Name: "approve-prod", Kind: "gate", State: runnerv1.StageWaiting},
 			{Name: "prod", Kind: "step", State: runnerv1.StageSkipped},
 		},
-	}); resp.StatusCode != http.StatusNoContent {
-		t.Fatalf("complete child waiting status = %d: %s", resp.StatusCode, body)
-	}
+	})
 	child = fetchChild(t)
 	if child.State != jidokav1.JobState_JOB_STATE_WAITING || child.GateStep != "approve-prod" || child.GateMessage != "Promote to production?" || child.Runner != "vm-deploy-1" {
 		t.Fatalf("waiting child = %v", child)
@@ -543,7 +524,7 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 	if err != nil || childReq2 == nil {
 		t.Fatalf("Assign child run 2 = %+v, err = %v", childReq2, err)
 	}
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+childReq2.RunID+"/complete", deployToken2, runnerv1.Completion{
+	f.mustComplete(t, deployToken2, childReq2.RunID, runnerv1.Completion{
 		State:  string(runs.Succeeded),
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Promoted to production."},
 		Stages: []runnerv1.StageResult{
@@ -552,9 +533,7 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 			{Name: "approve-prod", Kind: "gate", State: runnerv1.StageSkipped, Outcome: runnerv1.StageOutcomeResumed},
 			{Name: "prod", Kind: "step", State: "succeeded", DurationMillis: 3000},
 		},
-	}); resp.StatusCode != http.StatusNoContent {
-		t.Fatalf("complete child run 2 status = %d: %s", resp.StatusCode, body)
-	}
+	})
 	child = fetchChild(t)
 	if child.State != jidokav1.JobState_JOB_STATE_DONE || child.Runner != "vm-deploy-2" || child.Summary != "Promoted to production." || child.GateMessage != "" {
 		t.Fatalf("done child = %v", child)
@@ -615,16 +594,14 @@ func TestChildJobViewsDeniedGateAndFailureSummary(t *testing.T) {
 	if err != nil || parentReq == nil {
 		t.Fatalf("Assign parent = %+v, err = %v", parentReq, err)
 	}
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+parentReq.RunID+"/complete", f.token, runnerv1.Completion{
+	f.mustComplete(t, f.token, parentReq.RunID, runnerv1.Completion{
 		State:  string(runs.Succeeded),
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Triggered children."},
 		Triggers: []runnerv1.TriggerRequest{
 			{Step: "trigger-a", Pipeline: "gated"},
 			{Step: "trigger-b", Pipeline: "simple"},
 		},
-	}); resp.StatusCode != http.StatusNoContent {
-		t.Fatalf("complete parent status = %d: %s", resp.StatusCode, body)
-	}
+	})
 
 	children, err := f.store.ChildJobs(t.Context(), parentJob.Id)
 	if err != nil || len(children) != 2 {
@@ -640,7 +617,7 @@ func TestChildJobViewsDeniedGateAndFailureSummary(t *testing.T) {
 	if err != nil || gatedReq == nil {
 		t.Fatalf("Assign gated = %+v, err = %v", gatedReq, err)
 	}
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+gatedReq.RunID+"/complete", f.token, runnerv1.Completion{
+	f.mustComplete(t, f.token, gatedReq.RunID, runnerv1.Completion{
 		State:      string(runs.Waiting),
 		GateStep:   "approve",
 		Checkpoint: &runnerv1.Checkpoint{Patch: []byte("p")},
@@ -649,9 +626,7 @@ func TestChildJobViewsDeniedGateAndFailureSummary(t *testing.T) {
 			{Name: "approve", Kind: "gate", State: runnerv1.StageWaiting},
 			{Name: "apply", Kind: "step", State: runnerv1.StageSkipped},
 		},
-	}); resp.StatusCode != http.StatusNoContent {
-		t.Fatalf("complete gated waiting status = %d: %s", resp.StatusCode, body)
-	}
+	})
 	if _, err := f.denyGate(t, gatedID, "Freeze active", f.token); err != nil {
 		t.Fatalf("deny gated: %v", err)
 	}
@@ -664,15 +639,13 @@ func TestChildJobViewsDeniedGateAndFailureSummary(t *testing.T) {
 	if err != nil || simpleReq == nil {
 		t.Fatalf("Assign simple = %+v, err = %v", simpleReq, err)
 	}
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/runs/"+simpleReq.RunID+"/complete", f.token, runnerv1.Completion{
+	f.mustComplete(t, f.token, simpleReq.RunID, runnerv1.Completion{
 		State: string(runs.Failed),
 		Error: "step check: exit status 1",
 		Stages: []runnerv1.StageResult{
 			{Name: "check", Kind: "step", State: "failed", DurationMillis: 900, Error: "exit status 1"},
 		},
-	}); resp.StatusCode != http.StatusNoContent {
-		t.Fatalf("complete simple failed status = %d: %s", resp.StatusCode, body)
-	}
+	})
 
 	detail := f.jobDetail(t, parentJob.Id)
 	if len(detail.Children) != 2 {
@@ -864,23 +837,14 @@ steps:
 	runnerToken := rf.newToken(t, "runner-inherited", identity.RoleRunner)
 	parent := rf.mustRunWith(t, "valid-default-inherited", "default", "owner/alpha", "Ship with inherited default", map[string]string{"notes": ""})
 	advance(t, rf.server.engine, parent.Id)
-	resp, body := rf.call(t, http.MethodPost, "/api/v1/runners/poll", runnerToken, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("poll = (%d, %s)", resp.StatusCode, body)
-	}
-	var runReq runnerv1.RunRequest
-	if err := json.Unmarshal(body, &runReq); err != nil {
-		t.Fatal(err)
-	}
-	if resp, body := rf.call(t, http.MethodPost, "/api/v1/runs/"+runReq.RunID+"/complete", runnerToken, runnerv1.Completion{
+	runReq := rf.mustNextRun(t, runnerToken, stepsHello)
+	rf.mustComplete(t, runnerToken, runReq.RunID, runnerv1.Completion{
 		State:  string(runs.Succeeded),
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done."},
 		Triggers: []runnerv1.TriggerRequest{
 			{Step: "kick-deploy", Pipeline: "deploy"},
 		},
-	}); resp.StatusCode != http.StatusNoContent {
-		t.Fatalf("complete = (%d, %s)", resp.StatusCode, body)
-	}
+	})
 	children, err := rf.store.ChildJobs(t.Context(), parent.Id)
 	if err != nil || len(children) != 1 || children[0].Agent != "deploy" || children[0].Vars["environment"] != "staging" {
 		t.Fatalf("children = %+v (err=%v), want 1 deploy child with environment=staging", children, err)

@@ -73,29 +73,29 @@ func (d *Daemon) flushRunEvents(ctx context.Context, runID string) error {
 		cursor, offset = nextCursor, nextOffset
 		return nil
 	}
-	batch := runnerv1.RunEventBatch{}
+	var batch []json.RawMessage
 	bytes := 0
 	send := func() error {
-		if len(batch.Events) == 0 {
+		if len(batch) == 0 {
 			if safeOffset > offset {
 				return save(cursor, safeOffset)
 			}
 			return nil
 		}
-		var page runnerv1.RunEventPage
-		if err := d.client.Post(ctx, "/api/v1/runs/"+runID+"/events", batch, &page); err != nil {
+		stored, err := d.link.sendEvents(ctx, runID, batch)
+		if err != nil {
 			return err
 		}
 		var last runnerv1.RunEvent
-		_ = json.Unmarshal(batch.Events[len(batch.Events)-1], &last)
-		if page.Cursor < last.Sequence {
+		_ = json.Unmarshal(batch[len(batch)-1], &last)
+		if stored < last.Sequence {
 			return errors.New("event acknowledgment behind sent batch")
 		}
-		if err := save(page.Cursor, batchEnd); err != nil {
+		if err := save(stored, batchEnd); err != nil {
 			return err
 		}
 		safeOffset = batchEnd
-		batch.Events = nil
+		batch = nil
 		bytes = 0
 		return nil
 	}
@@ -116,12 +116,12 @@ func (d *Daemon) flushRunEvents(ctx context.Context, runID string) error {
 			safeOffset = readOffset
 			continue
 		}
-		if len(batch.Events) >= runnerv1.MaxRunEventBatch || bytes+len(line) > runnerv1.MaxRunEventBatchBytes/2 {
+		if len(batch) >= runnerv1.MaxRunEventBatch || bytes+len(line) > runnerv1.MaxRunEventBatchBytes/2 {
 			if err = send(); err != nil {
 				return err
 			}
 		}
-		batch.Events = append(batch.Events, json.RawMessage(line))
+		batch = append(batch, json.RawMessage(line))
 		bytes += len(line)
 		batchEnd = readOffset
 	}
@@ -153,7 +153,7 @@ func (d *Daemon) streamRunEvents(ctx context.Context, runID string) func() {
 					return
 				default:
 				}
-				call, cancel := context.WithTimeout(ctx, callTimeout)
+				call, cancel := context.WithTimeout(ctx, d.callTimeoutOrDefault())
 				_ = d.flushRunEvents(call, runID)
 				cancel()
 			}

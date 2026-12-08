@@ -1,8 +1,6 @@
 package controlplane
 
 import (
-	"encoding/json"
-	"net/http"
 	"slices"
 	"strings"
 	"testing"
@@ -16,38 +14,14 @@ import (
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	"github.com/LeonBerner/jidoka/internal/runs"
 )
-
-func TestPollReturnsNoContentWithoutWork(t *testing.T) {
-	f := newFixture(t)
-	response, body := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}})
-	if response.StatusCode != http.StatusNoContent {
-		t.Fatalf("%d: %s", response.StatusCode, body)
-	}
-}
-
-func TestPollRecordsRunnerAndNamesRunAfterToken(t *testing.T) {
-	f := newFixture(t)
-	run := f.queueRun(t)
-	stored, err := f.runs.Get(t.Context(), run.RunID)
-	if err != nil || stored.Runner != "runner-1" {
-		t.Fatalf("run = %+v, err = %v", stored, err)
-	}
-	fleet := f.listRunners(t, f.token)
-	if len(fleet.Runners) != 1 || fleet.Runners[0].Name != "runner-1" || !slices.Equal(fleet.Runners[0].Harnesses, []string{"steps"}) {
-		t.Fatalf("runners = %v", fleet.Runners)
-	}
-}
 
 func TestRunnersListShowsSlotsJobsAndQueue(t *testing.T) {
 	f := newFixture(t)
 	run := f.queueRun(t)
-	request := runnerv1.PollRequest{Harnesses: []string{runnerv1.StepsHarness}, Kind: "kubernetes", Slots: 4}
-	if response, body := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, request); response.StatusCode != http.StatusNoContent {
-		t.Fatalf("%d: %s", response.StatusCode, body)
+	if again := f.nextRun(t, f.token, runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}, Kind: "kubernetes", Slots: 4}); again != nil {
+		t.Fatalf("a second run = %+v", again)
 	}
 	waiting, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "owner/repo", Title: "Waiting", Body: "Wait", Agent: "default", CreatedBy: "alice", SourceKey: "api:waiting"})
 	if err != nil {
@@ -69,95 +43,6 @@ func TestRunnersListShowsSlotsJobsAndQueue(t *testing.T) {
 	}
 	if fleet.Queue.Waiting != 1 || fleet.Queue.OldestQueuedAt == nil {
 		t.Fatalf("queue = %v", fleet.Queue)
-	}
-}
-
-func TestPollCarriesNoSecrets(t *testing.T) {
-	f := newFixture(t)
-	run := f.queueRun(t)
-	body, err := json.Marshal(run)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(string(body), f.token) || strings.Contains(strings.ToLower(string(body)), "gh_token") {
-		t.Fatalf("run carries a secret: %s", body)
-	}
-}
-
-func TestHeartbeatEventsCompleteLifecycle(t *testing.T) {
-	f := newFixture(t)
-	run := f.queueRun(t)
-	path := "/api/v1/runs/" + run.RunID
-
-	response, body := f.call(t, http.MethodPost, path+"/heartbeat", f.token, struct{}{})
-	var beat runnerv1.HeartbeatResponse
-	if response.StatusCode != http.StatusOK || json.Unmarshal(body, &beat) != nil || beat.Cancel {
-		t.Fatalf("heartbeat = %d: %s", response.StatusCode, body)
-	}
-
-	event, _ := json.Marshal(runnerv1.RunEvent{Sequence: 1, Type: "agent.message"})
-	response, body = f.call(t, http.MethodPost, path+"/events", f.token, runnerv1.RunEventBatch{Events: []json.RawMessage{event}})
-	var page runnerv1.RunEventPage
-	if response.StatusCode != http.StatusOK || json.Unmarshal(body, &page) != nil || page.Cursor != 1 {
-		t.Fatalf("events = %d: %s", response.StatusCode, body)
-	}
-
-	completion := runnerv1.Completion{State: string(runs.Succeeded), Report: &runnerv1.Report{Outcome: "no_change", Summary: "Done"}}
-	response, body = f.call(t, http.MethodPost, path+"/complete", f.token, completion)
-	if response.StatusCode != http.StatusNoContent {
-		t.Fatalf("complete = %d: %s", response.StatusCode, body)
-	}
-	assertJobState(t, f, run, string(jobs.Done))
-
-	for _, suffix := range []string{"/heartbeat", "/complete"} {
-		response, body = f.call(t, http.MethodPost, path+suffix, f.token, completion)
-		if response.StatusCode != http.StatusConflict {
-			t.Fatalf("%s after end = %d: %s", suffix, response.StatusCode, body)
-		}
-	}
-	response, body = f.call(t, http.MethodPost, path+"/events", f.token, runnerv1.RunEventBatch{Events: []json.RawMessage{event}})
-	if response.StatusCode != http.StatusConflict {
-		t.Fatalf("events after end = %d: %s", response.StatusCode, body)
-	}
-}
-
-func assertJobState(t *testing.T, f *fixture, run runnerv1.RunRequest, want string) {
-	t.Helper()
-	job, err := f.store.Job(t.Context(), run.JobID)
-	if err != nil || job.State != jobs.State(want) {
-		t.Fatalf("job = %+v, err = %v", job, err)
-	}
-}
-
-func TestRunRouteErrors(t *testing.T) {
-	f := newFixture(t)
-	if response, body := f.call(t, http.MethodPost, "/api/v1/runs/run_missing/heartbeat", f.token, struct{}{}); response.StatusCode != http.StatusNotFound {
-		t.Fatalf("unknown run = %d: %s", response.StatusCode, body)
-	}
-	run := f.queueRun(t)
-	path := "/api/v1/runs/" + run.RunID
-	if response, body := f.call(t, http.MethodPost, path+"/complete", f.token, runnerv1.Completion{State: "exploded"}); response.StatusCode != http.StatusBadRequest {
-		t.Fatalf("bad state = %d: %s", response.StatusCode, body)
-	}
-	bad, _ := json.Marshal(runnerv1.RunEvent{Sequence: 9, Type: "x"})
-	if response, body := f.call(t, http.MethodPost, path+"/events", f.token, runnerv1.RunEventBatch{Events: []json.RawMessage{bad}}); response.StatusCode != http.StatusBadRequest {
-		t.Fatalf("gap = %d: %s", response.StatusCode, body)
-	}
-	if response, body := f.call(t, http.MethodPost, path+"/complete", f.token, "not an object"); response.StatusCode != http.StatusBadRequest {
-		t.Fatalf("bad body = %d: %s", response.StatusCode, body)
-	}
-}
-
-func TestHeartbeatTellsRunnerToCancel(t *testing.T) {
-	f := newFixture(t)
-	run := f.queueRun(t)
-	if _, err := f.store.Cancel(t.Context(), run.JobID, "alice"); err != nil {
-		t.Fatal(err)
-	}
-	response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/heartbeat", f.token, struct{}{})
-	var beat runnerv1.HeartbeatResponse
-	if response.StatusCode != http.StatusOK || json.Unmarshal(body, &beat) != nil || !beat.Cancel {
-		t.Fatalf("heartbeat = %d: %s", response.StatusCode, body)
 	}
 }
 
@@ -320,7 +205,7 @@ func TestMissingHarnessesNamesWhatTheClosestRunnerLacks(t *testing.T) {
 	}
 }
 
-func TestPollRecordsLabelsAndSurfacesMissingRunsOnLabels(t *testing.T) {
+func TestAHelloRecordsLabelsAndTheQueueSaysWhichLabelsARunWaitsFor(t *testing.T) {
 	f := newFixture(t)
 	f.server.factory = &factory.Factory{
 		Pipelines: map[string]factory.Pipeline{
@@ -330,23 +215,20 @@ func TestPollRecordsLabelsAndSurfacesMissingRunsOnLabels(t *testing.T) {
 	}
 	f.server.engine.Factory = f.server.factory
 
-	// Poll rejects invalid labels.
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, runnerv1.PollRequest{
-		Harnesses: []string{runnerv1.StepsHarness},
-		Labels:    []string{"bad label"},
-	}); resp.StatusCode != http.StatusBadRequest {
-		t.Fatalf("bad labels poll = %d: %s", resp.StatusCode, body)
+	// A hello with an invalid label is refused.
+	if _, err := f.exchange(t, f.token, runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}, Labels: []string{"bad label"}}); codeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("bad labels = %v", err)
 	}
 
-	// Poll normalizes and records runner labels.
-	if resp, body := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, runnerv1.PollRequest{
+	// A hello's labels are normalized and recorded.
+	if run := f.nextRun(t, f.token, runnerv1.Hello{
 		Harnesses: []string{runnerv1.StepsHarness},
 		Labels:    []string{" MacOS ", "macos"},
 		Kind:      "local",
 		Slots:     2,
 		Probed:    true,
-	}); resp.StatusCode != http.StatusNoContent {
-		t.Fatalf("poll = %d: %s", resp.StatusCode, body)
+	}); run != nil {
+		t.Fatalf("run = %+v, want none", run)
 	}
 
 	iosJob, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{
@@ -371,16 +253,15 @@ func TestPollRecordsLabelsAndSurfacesMissingRunsOnLabels(t *testing.T) {
 		t.Fatalf("detail = %v", detail)
 	}
 
-	// Once the runner advertises both labels, polling claims the job.
-	resp, body := f.call(t, http.MethodPost, "/api/v1/runners/poll", f.token, runnerv1.PollRequest{
+	// Once the runner advertises both labels, it is given the job.
+	run := f.nextRun(t, f.token, runnerv1.Hello{
 		Harnesses: []string{runnerv1.StepsHarness},
 		Labels:    []string{"macos", "arm64"},
 		Kind:      "local",
 		Slots:     2,
 		Probed:    true,
 	})
-	var claimed runnerv1.RunRequest
-	if resp.StatusCode != http.StatusOK || json.Unmarshal(body, &claimed) != nil || claimed.JobID != iosJob.ID {
-		t.Fatalf("claim = %d: %s", resp.StatusCode, body)
+	if run == nil || run.JobID != iosJob.ID {
+		t.Fatalf("run = %+v, want job %s", run, iosJob.ID)
 	}
 }

@@ -16,30 +16,11 @@ func ValidControlFileName(name string) bool { return validControlFileName.MatchS
 // offer it is an older runner that cannot run steps.
 const StepsHarness = "steps"
 
-// PollRequest offers the harnesses this runner can run. Kind and Slots say
-// where it runs and how many runs it does at once, for the fleet page.
-type PollRequest struct {
-	// Harnesses is "steps" and, when Probed, every agent harness the runner
-	// found installed, such as "claude".
-	Harnesses []string `json:"harnesses"`
-	// Labels are optional host tags configured on this runner (e.g. macos, gpu).
-	Labels []string `json:"labels,omitempty"`
-	// Probed says the runner looked for its harnesses. The control plane then
-	// gives it only jobs whose agents it can run. A runner that did not look,
-	// such as a Kubernetes runner or one from before this, takes any job.
-	Probed bool   `json:"probed,omitempty"`
-	Kind   string `json:"kind,omitempty"`
-	Slots  int    `json:"slots,omitempty"`
-}
-
-type HeartbeatResponse struct {
-	Cancel bool `json:"cancel"`
-}
-
 // Completion ends a run. Error says why a run has no report. Patch is the
 // change a step saved when it could not push it, so it can be recovered
 // without running the job again.
 type Completion struct {
+	RunID  string        `json:"run_id"`
 	State  string        `json:"state"`
 	Report *Report       `json:"report,omitempty"`
 	Tokens *int64        `json:"tokens,omitempty"`

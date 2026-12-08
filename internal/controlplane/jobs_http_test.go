@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"net/http"
 	"slices"
 	"strings"
 	"testing"
@@ -217,9 +216,7 @@ func TestCancelConflictsOnceEnded(t *testing.T) {
 func TestListRunEventsPage(t *testing.T) {
 	f := newFixture(t)
 	run := f.queueRun(t)
-	if response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/events", f.token, map[string]any{"events": []map[string]any{{"sequence": 1, "type": "assistant"}, {"sequence": 2, "type": "assistant"}}}); response.StatusCode != http.StatusOK {
-		t.Fatalf("status = %d: %s", response.StatusCode, body)
-	}
+	f.ingest(t, run.RunID, json.RawMessage(`{"sequence":1,"type":"assistant"}`), json.RawMessage(`{"sequence":2,"type":"assistant"}`))
 	page, err := f.listRunEvents(t, run.RunID, 1, f.token)
 	if err != nil || page.NextCursor != 2 || len(page.Events) != 1 || page.Events[0].Sequence != 2 || page.Events[0].Type != "assistant" {
 		t.Fatalf("page = %v, err = %v", page, err)
@@ -241,9 +238,7 @@ func TestARunsSavedPatchDownloads(t *testing.T) {
 		t.Fatalf("before completion: err = %v", err)
 	}
 	patch := []byte("Subject: [PATCH] Use Postgres\n" + strings.Repeat("+x\n", 1<<20))
-	if response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/complete", f.token, runnerv1.Completion{State: string(runs.Failed), Error: "step publish: GitHub rejected the push", Patch: patch}); response.StatusCode != http.StatusNoContent {
-		t.Fatalf("status = %d: %s", response.StatusCode, body)
-	}
+	f.mustComplete(t, f.token, run.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "step publish: GitHub rejected the push", Patch: patch})
 	got, err := f.getRunPatch(t, run.RunID, f.token)
 	if err != nil || !bytes.Equal(got.Patch, patch) || got.FileName != run.JobID+".patch" {
 		t.Fatalf("patch = %d bytes, file name %q, err = %v", len(got.GetPatch()), got.GetFileName(), err)
@@ -714,22 +709,16 @@ func TestListPipelinesResolvesExtendsAndHarnessModelOverrides(t *testing.T) {
 func TestRerunConflictsUntilTheCancelledRunStops(t *testing.T) {
 	f := newFixture(t)
 	run := f.queueRun(t)
-	runPath := "/api/v1/runs/" + run.RunID
 	if _, err := f.cancelJob(t, run.JobID, f.token); err != nil {
 		t.Fatalf("cancel: %v", err)
 	}
 	if _, err := f.rerunJob(t, run.JobID, "", f.token); codeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("rerun while the run is still going: err = %v", err)
 	}
-	response, body := f.call(t, http.MethodPost, runPath+"/heartbeat", f.token, struct{}{})
-	var beat runnerv1.HeartbeatResponse
-	if response.StatusCode != http.StatusOK || json.Unmarshal(body, &beat) != nil || !beat.Cancel {
-		t.Fatalf("heartbeat = %d: %s", response.StatusCode, body)
+	if !f.heartbeat(t, f.token, run.RunID) {
+		t.Fatal("the heartbeat of a cancelled run was not answered with a cancel")
 	}
-	completion := runnerv1.Completion{State: string(runs.Succeeded), Report: &runnerv1.Report{Outcome: "no_change", Summary: "Old result"}}
-	if response, body := f.call(t, http.MethodPost, runPath+"/complete", f.token, completion); response.StatusCode != http.StatusNoContent {
-		t.Fatalf("complete = %d: %s", response.StatusCode, body)
-	}
+	f.mustComplete(t, f.token, run.RunID, runnerv1.Completion{State: string(runs.Succeeded), Report: &runnerv1.Report{Outcome: "no_change", Summary: "Old result"}})
 	rerun, err := f.rerunJob(t, run.JobID, "", f.token)
 	if err != nil || rerun.State != jidokav1.JobState_JOB_STATE_QUEUED {
 		t.Fatalf("rerun = %v, err = %v", rerun, err)
@@ -943,9 +932,7 @@ func TestJobsCarryTheirPullRequestLink(t *testing.T) {
 	run := f.queueRun(t)
 	f.github.SetBranchPR("jidoka/"+run.JobID, 42, "OPEN", false)
 	completion := runnerv1.Completion{State: string(runs.Succeeded), Report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: "Opened PR #42"}}
-	if response, body := f.call(t, http.MethodPost, "/api/v1/runs/"+run.RunID+"/complete", f.token, completion); response.StatusCode != http.StatusNoContent {
-		t.Fatalf("complete = %d: %s", response.StatusCode, body)
-	}
+	f.mustComplete(t, f.token, run.RunID, completion)
 	const want = "https://github.com/owner/repo/pull/42"
 	if got := f.getJob(t, run.JobID).PullRequest; got.GetUrl() != want || got.GetNumber() != 42 {
 		t.Fatalf("job pull request = %v", got)
