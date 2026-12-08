@@ -399,6 +399,8 @@ takes `container` pipelines, but a `container` runner never takes a `gvisor` one
 without `isolation:` runs on any runner. A runner of your own that leaves `isolation` out of
 its [hello](runner-protocol.md#hello), or names a level the control plane does not know,
 counts as `none`.
+The control plane takes the level a runner reports on trust, as it takes its labels, so
+give runner tokens only to runners whose configuration you control.
 
 When no online runner gives the level a queued job needs, the job waits rather than running
 with less. The Runners page says how many runs wait and for which level ("1 run is waiting for a
