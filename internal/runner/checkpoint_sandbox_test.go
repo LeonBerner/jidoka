@@ -1,3 +1,5 @@
+//go:build darwin || linux
+
 package runner
 
 import (
@@ -11,9 +13,9 @@ import (
 // The runner runs git on a sandboxed run's workspace inside the run's own
 // sandbox, and a checkpoint still captures everything a step left.
 func TestCheckpointCapturesASandboxedWorkspaceInsideTheSandbox(t *testing.T) {
-	seatbelt, err := sandbox.New(sandbox.Options{Home: t.TempDir()})
+	confined, err := sandbox.New(sandbox.Options{Home: t.TempDir()})
 	if err != nil {
-		t.Skipf("no Seatbelt here: %v", err)
+		t.Skipf("no sandbox here: %v", err)
 	}
 	bare := initBareRemote(t)
 	root, err := filepath.EvalSymlinks(t.TempDir())
@@ -37,7 +39,7 @@ func TestCheckpointCapturesASandboxedWorkspaceInsideTheSandbox(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	policy, environment, err := seatbelt.Prepare(root, nil, append(os.Environ(), "HOME="+filepath.Join(root, "home")))
+	policy, environment, err := confined.Prepare(root, nil, append(os.Environ(), "HOME="+filepath.Join(root, "home")))
 	if err != nil {
 		t.Fatal(err)
 	}
