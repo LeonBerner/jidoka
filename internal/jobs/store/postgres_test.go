@@ -1,6 +1,7 @@
 package jobstore
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"sync"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
@@ -65,6 +67,56 @@ func TestConcurrentClaimRunNoDuplicates(t *testing.T) {
 			t.Fatalf("run %s claimed %d times (expected=%v)", id, count, wantIDs[id])
 		}
 	}
+}
+
+// A claim that meets a job another transaction holds takes the next queued run
+// instead of waiting, and the run it passed over is claimed once the job is
+// free. SQLite runs one transaction at a time, so only PostgreSQL can hold a
+// job while a claim runs.
+func TestAClaimPassesOverAJobAnotherTransactionHolds(t *testing.T) {
+	databasetest.RequirePostgres(t)
+	store := openStore(t)
+	ctx := t.Context()
+	held := claimableJob(t, store, "claim:held")
+	free := claimableJob(t, store, "claim:free")
+
+	locked, release, done := make(chan struct{}), make(chan struct{}), make(chan error, 1)
+	go func() {
+		done <- store.inTx(ctx, func(tx transaction) error {
+			if _, err := loadJobForUpdate(ctx, tx, held); err != nil {
+				return err
+			}
+			close(locked)
+			<-release
+			return nil
+		})
+	}()
+	<-locked
+
+	waiting, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	claim, err := store.ClaimRun(waiting, "runner-1", []string{"codex"}, time.Now().Add(time.Minute), nil)
+	if err != nil || claim == nil || claim.Job.ID != free {
+		t.Fatalf("ClaimRun while %s is held = (%+v, %v), want the run of %s", held, claim, err, free)
+	}
+	close(release)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	claim, err = store.ClaimRun(ctx, "runner-2", []string{"codex"}, time.Now().Add(time.Minute), nil)
+	if err != nil || claim == nil || claim.Job.ID != held {
+		t.Fatalf("ClaimRun once %s is free = (%+v, %v), want its run", held, claim, err)
+	}
+}
+
+// claimableJob creates a job with one queued run and returns its ID.
+func claimableJob(t *testing.T, store *Store, key string) string {
+	t.Helper()
+	job := createJob(t, store, key)
+	if _, err := store.QueueRun(t.Context(), job.ID, "codex", nil); err != nil {
+		t.Fatal(err)
+	}
+	return job.ID
 }
 
 func TestConcurrentCreateJobDeduplication(t *testing.T) {

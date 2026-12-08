@@ -2,6 +2,18 @@
 -- SQLite locks the whole database for a writing transaction, so it has no row locks.
 SELECT * FROM jobs WHERE id = sqlc.arg(id);
 
+-- name: ListJobsByID :many
+-- Reads the jobs of a JSON array of IDs, in no order.
+SELECT * FROM jobs WHERE id IN (SELECT value FROM json_each(CAST(sqlc.arg(ids) AS TEXT)));
+
+-- name: LockJobToClaim :one
+-- Reads the first job of a JSON array of IDs, in the array's order. SQLite has one writer at a
+-- time, so a claim never meets another's lock on a row.
+SELECT jobs.* FROM jobs
+JOIN json_each(CAST(sqlc.arg(ids) AS TEXT)) AS candidate ON candidate.value = jobs.id
+ORDER BY candidate.key
+LIMIT 1;
+
 -- name: LockJobsForPrune :many
 -- Reads whether each of a JSON array of jobs is protected (the rule of ListProtectedJobs) and
 -- which checkpoint it resumes from. SQLite locks the whole database for a writing transaction,

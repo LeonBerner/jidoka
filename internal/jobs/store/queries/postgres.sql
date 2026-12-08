@@ -3,6 +3,19 @@
 -- the other. A job is locked before its runs are.
 SELECT * FROM jobs WHERE id = sqlc.arg(id) FOR UPDATE;
 
+-- name: ListJobsByID :many
+-- Reads the jobs of a JSON array of IDs, in no order.
+SELECT * FROM jobs WHERE id IN (SELECT jsonb_array_elements_text(CAST(CAST(sqlc.arg(ids) AS TEXT) AS JSONB)));
+
+-- name: LockJobToClaim :one
+-- Locks the first job of a JSON array of IDs, in the array's order, that no other transaction
+-- holds, until the transaction ends. Claims made at once each lock a different job, so none
+-- waits behind another.
+SELECT jobs.* FROM jobs
+JOIN jsonb_array_elements_text(CAST(CAST(sqlc.arg(ids) AS TEXT) AS JSONB)) WITH ORDINALITY AS candidate(id, position) ON candidate.id = jobs.id
+ORDER BY candidate.position
+LIMIT 1 FOR UPDATE OF jobs SKIP LOCKED;
+
 -- name: LockJobsForPrune :many
 -- Reads whether each of a JSON array of jobs is protected (the rule of ListProtectedJobs) and
 -- which checkpoint it resumes from, and locks them until the transaction ends. The order of their

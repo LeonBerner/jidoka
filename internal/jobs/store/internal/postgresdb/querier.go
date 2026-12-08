@@ -83,6 +83,8 @@ type Querier interface {
 	ListJobOutbox(ctx context.Context, jobID string) ([]Outbox, error)
 	// A job's human touches, in a fixed order so two readings of the same touches compare equal.
 	ListJobTouches(ctx context.Context, jobID string) ([]HumanTouch, error)
+	// Reads the jobs of a JSON array of IDs, in no order.
+	ListJobsByID(ctx context.Context, ids string) ([]Job, error)
 	ListJobsInState(ctx context.Context, state string) ([]Job, error)
 	ListJobsLastUpdated(ctx context.Context, arg ListJobsLastUpdatedParams) ([]Job, error)
 	// The facts of the jobs that were created, changed, opened a pull request or merged at or
@@ -110,6 +112,10 @@ type Querier interface {
 	// Locks the row until the transaction ends, so two changes to one job queue up one behind
 	// the other. A job is locked before its runs are.
 	LockJob(ctx context.Context, id string) (Job, error)
+	// Locks the first job of a JSON array of IDs, in the array's order, that no other transaction
+	// holds, until the transaction ends. Claims made at once each lock a different job, so none
+	// waits behind another.
+	LockJobToClaim(ctx context.Context, ids string) (Job, error)
 	// Reads whether each of a JSON array of jobs is protected (the rule of ListProtectedJobs) and
 	// which checkpoint it resumes from, and locks them until the transaction ends. The order of their
 	// IDs is the order they are locked in, so two prunes never wait on each other.
