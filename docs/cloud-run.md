@@ -125,6 +125,16 @@ export BOOTSTRAP_ADMIN="github:your-github-login"
 1.  Map your custom domain (`jidoka.example.com`) via Cloud Run domain mappings or an External HTTPS Load Balancer (set `server.trusted_proxy_hops: 2` if placing a Global HTTPS LB / Cloud Armor in front of Cloud Run; leave `1` for direct Cloud Run GFE).
 2.  Once the custom domain is active, redeploy with `NO_DEFAULT_URI=1` (`--no-default-uri`) so API bearer traffic is not also reachable on the default `*.run.app` hostname.
 
+### Scale the API apart from the scheduler
+
+One service runs every part of the control plane. To scale the API on its own, deploy the same image as more than one service, each with its own `--role` ([ADR 0016](adr/0016-control-plane-roles.md)):
+
+1.  Deploy a `scheduler` service with `--args=start,--config=/srv/jidoka/config.yaml,--role=scheduler`, `--min-instances=1` and `--no-cpu-throttling`. It runs the job workflows and the background loops, and serves only `/healthz`.
+2.  Deploy an `api` service with `--args=start,--config=/srv/jidoka/config.yaml,--role=api` and as many instances as you need. It serves the web UI, the API, MCP, the streams and the runner protocol.
+3.  Optional: deploy a `fanout` service with `--args=start,--config=/srv/jidoka/config.yaml,--role=fanout`, and route `/api/jidoka.v1.JobService/WatchJobs` and `/api/jidoka.v1.JobService/WatchJob` to it in the load balancer's URL map.
+
+The services tell each other what they commit over PostgreSQL `LISTEN`/`NOTIFY`. Each process holds one more connection to PostgreSQL for it. `jidoka reload` reloads only the process it reaches, so redeploy the services to change their configuration.
+
 ---
 
 ## 5. Day-1 Bootstrap & Connecting Runners

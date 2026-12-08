@@ -112,6 +112,13 @@ What starts, signals and cancels jobs and decides when to look at each. Jidoka h
 durable orchestrator, which runs each job as a workflow.
 _Avoid_: scheduler, coordinator
 
+**Control-plane role**:
+The part of the control plane one process runs, chosen with `jidoka start --role`: `api`,
+`scheduler`, `fanout`, or `all`, the default. The `scheduler` role runs the orchestrator and
+the rest of the leader's work. The `fanout` role serves the streams that watch jobs. It is not
+the fan-out of a pipeline into linked jobs.
+_Avoid_: tier, service, mode
+
 **Workflow**:
 The DBOS workflow the durable orchestrator runs for one job. It holds no job state: it waits
 for a wake or a deadline, then takes one step on its job. Never a pipeline.

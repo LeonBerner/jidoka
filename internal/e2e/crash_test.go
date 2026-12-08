@@ -30,7 +30,9 @@ import (
 type crashable struct {
 	*system
 	configPath string
-	process    *exec.Cmd
+	// role is the --role the process runs, or "" for the default.
+	role    string
+	process *exec.Cmd
 	// exited closes when the process has exited.
 	exited chan struct{}
 }
@@ -78,7 +80,11 @@ func startProcess(t *testing.T, chosen options) *crashable {
 // start starts `jidoka start` and waits until it answers.
 func (c *crashable) start(t *testing.T) {
 	t.Helper()
-	c.process = exec.Command(filepath.Join(jidokaBin, "jidoka"), "--config", c.configPath, "start")
+	args := []string{"--config", c.configPath, "start"}
+	if c.role != "" {
+		args = append(args, "--role="+c.role)
+	}
+	c.process = exec.Command(filepath.Join(jidokaBin, "jidoka"), args...)
 	c.process.Dir = filepath.Dir(c.configPath)
 	c.process.Stdout, c.process.Stderr = c.log, c.log
 	if err := c.process.Start(); err != nil {

@@ -1,6 +1,6 @@
 # 0008: Live updates reach the web app over two Connect server streams
 
-*   **Status:** Accepted
+*   **Status:** Accepted. The fan-out between processes is superseded by [0016](0016-control-plane-roles.md).
 *   **Date:** 2026-12-06
 *   **Epic:** [#67](https://github.com/LeonBerner/jidoka/issues/67), issue [#81](https://github.com/LeonBerner/jidoka/issues/81)
 

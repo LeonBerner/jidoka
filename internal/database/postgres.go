@@ -74,7 +74,7 @@ func openPostgres(dsn string) (*DB, error) {
 		db.Close()
 		return nil, fmt.Errorf("migrate postgres database (%s): %w", redacted, sanitizeDSNError(err, dsn, redacted))
 	}
-	return &DB{sql: db, engine: Postgres}, nil
+	return &DB{sql: db, engine: Postgres, postgres: cfg}, nil
 }
 
 func sanitizeDSNError(err error, rawDSN, redacted string) error {

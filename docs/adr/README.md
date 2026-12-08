@@ -21,6 +21,7 @@ mark the old one superseded; do not edit or delete it.
 | [0013](0013-durable-execution-with-dbos.md) | DBOS Transact runs orchestration behind the `Orchestrator` port, on SQLite and PostgreSQL, with one executor on the leader and a fixed application version |
 | [0014](0014-pipelines-stay-a-straight-list.md) | Pipelines stay a straight list of steps: conditions live in a step's script, and fan-out is a linked job started by a trigger |
 | [0015](0015-runner-protocol-over-one-stream.md) | A runner talks to the control plane over one Connect stream with JSON messages, and falls back to a long poll when the network cannot hold a stream |
+| [0016](0016-control-plane-roles.md) | `jidoka start --role` runs the API, the scheduler or the fan-out as processes of one binary, which share changes over PostgreSQL `LISTEN`/`NOTIFY` |
 
 Name a new record `NNNN-short-title.md` with the next number. Earlier design documents
 are in [designs](../designs/).

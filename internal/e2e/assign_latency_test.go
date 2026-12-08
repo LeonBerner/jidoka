@@ -242,7 +242,9 @@ func startLatencySystem(b *testing.B, executor agentrunner.Executor) (string, st
 	ctx, cancel := context.WithCancel(context.Background())
 	listening := make(chan net.Addr, 1)
 	serverDone := make(chan error, 1)
-	go func() { serverDone <- server.Serve(ctx, func(address net.Addr) { listening <- address }) }()
+	go func() {
+		serverDone <- server.Serve(ctx, controlplane.RoleAll, func(address net.Addr) { listening <- address })
+	}()
 	address := (<-listening).String()
 
 	token, err := people.CreateToken(b.Context(), "runner-1", identity.RoleAll)

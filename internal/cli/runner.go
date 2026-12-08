@@ -24,11 +24,16 @@ import (
 )
 
 func newStartCommand(options *commandOptions) *cobra.Command {
-	return &cobra.Command{
+	var roleName string
+	start := &cobra.Command{
 		Use:   "start",
 		Short: "Start the Jidoka control plane",
 		Args:  cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
+			role, err := controlplane.ParseRole(roleName)
+			if err != nil {
+				return err
+			}
 			jidokaConfig, err := config.LoadConfig(options.configPath)
 			if err != nil {
 				return err
@@ -45,6 +50,10 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 				return err
 			}
 			defer db.Close()
+			changes, err := db.Channel(command.Context(), "changes")
+			if err != nil {
+				return err
+			}
 			runs := runstore.New(db)
 			store := jobstore.New(db, runs)
 			runners := fleet.New(db, runs)
@@ -52,7 +61,7 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 			// Queued and running runs use snapshots, and so do the eval jobs that keep one.
 			saved := factory.NewStore(db, store)
 			log := newTimestampWriter(options.stderr, time.Now)
-			server, err := controlplane.New(jidokaConfig, controlplane.Stores{Workflows: jidokaConfig.Server.Database, Jobs: store, Runs: runs, Leases: database.NewLeases(db), Identity: people, Fleet: runners, Factory: saved}, loaded, options.version, log)
+			server, err := controlplane.New(jidokaConfig, controlplane.Stores{Workflows: jidokaConfig.Server.Database, Jobs: store, Runs: runs, Leases: database.NewLeases(db), Changes: changes, Identity: people, Fleet: runners, Factory: saved}, loaded, options.version, log)
 			if err != nil {
 				return err
 			}
@@ -66,10 +75,13 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 					cleanupState()
 				}
 			}()
-			return server.Serve(command.Context(), func(address net.Addr) {
+			return server.Serve(command.Context(), role, func(address net.Addr) {
 				cleanupState = writeControlPlaneState(jidokaConfig, address)
 				listenURL := controlPlaneURL(address.String(), jidokaConfig.Server.TLSCert != "")
 				fmt.Fprintf(log, "jidoka: control plane listening on %s\n", listenURL)
+				if role != controlplane.RoleAll {
+					fmt.Fprintf(log, "jidoka: running the %s role\n", role)
+				}
 				if warnNoOperatorToken {
 					fmt.Fprintln(log, "jidoka: hint: no operator tokens exist yet; create one to sign in with: jidoka token create <name>")
 				}
@@ -79,6 +91,8 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 			})
 		},
 	}
+	start.Flags().StringVar(&roleName, "role", controlplane.RoleAll.String(), "the part of the control plane to run: "+controlplane.Roles()+"; a role other than all needs PostgreSQL")
+	return start
 }
 
 func hasActiveOperatorToken(ctx context.Context, people *identity.Store) bool {

@@ -199,7 +199,7 @@ func TestServeStopsOnCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	listening := make(chan net.Addr, 1)
 	done := make(chan error, 1)
-	go func() { done <- server.Serve(ctx, func(address net.Addr) { listening <- address }) }()
+	go func() { done <- server.Serve(ctx, RoleAll, func(address net.Addr) { listening <- address }) }()
 	address := <-listening
 	response, err := http.Get("http://" + address.String() + "/healthz")
 	if err != nil {
@@ -382,7 +382,7 @@ func TestServeStopsWithAWebhookInFlightAndKeepsItInTheOutbox(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	listening := make(chan net.Addr, 1)
 	serveDone := make(chan error, 1)
-	go func() { serveDone <- server.Serve(ctx, func(addr net.Addr) { listening <- addr }) }()
+	go func() { serveDone <- server.Serve(ctx, RoleAll, func(addr net.Addr) { listening <- addr }) }()
 	addr := <-listening
 
 	job, _, err := store.CreateJob(t.Context(), jobstore.NewJob{

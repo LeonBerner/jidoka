@@ -131,6 +131,10 @@ jobs:
         env:
           TEST_POSTGRES_URL: postgres://jidoka:jidoka@127.0.0.1:5432/jidoka_test?sslmode=disable
         run: go test -race ./internal/database/... ./internal/factory/... ./internal/fleet/... ./internal/identity/... ./internal/insights/... ./internal/jobs/... ./internal/runs/... ./internal/controlplane/...
+      - name: Run the control plane as separate roles on PostgreSQL 16
+        env:
+          TEST_POSTGRES_URL: postgres://jidoka:jidoka@127.0.0.1:5432/jidoka_test?sslmode=disable
+        run: go test -race -run TestTheControlPlaneRunsAsSeparateProcessesOnPostgres ./internal/e2e
 
   web-e2e:
     name: Web UI checks

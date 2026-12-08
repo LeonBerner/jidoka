@@ -75,7 +75,12 @@ type Server struct {
 	intake   *sources.Intake
 	schedule *sources.Schedule
 	// feed tells the streams that watch jobs what the stores committed.
-	feed    *feed
+	feed *feed
+	// changes and outgoing share changes with the other processes (changes.go).
+	changes  *database.Channel
+	outgoing *watcher
+	// process names this process on the changes channel, so it ignores its own.
+	process string
 	version string
 	log     io.Writer
 	// linear takes work from Linear, when it is on.
@@ -219,9 +224,13 @@ type Stores struct {
 	Jobs      *jobstore.Store
 	Runs      *runstore.Store
 	Leases    *database.Leases
-	Identity  *identity.Store
-	Fleet     *fleet.Store
-	Factory   *factory.Store
+	// Changes carries what each process commits to the other processes that
+	// share a PostgreSQL database. It is nil on SQLite, where one process runs
+	// every role.
+	Changes  *database.Channel
+	Identity *identity.Store
+	Fleet    *fleet.Store
+	Factory  *factory.Store
 }
 
 func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, version string, log io.Writer) (*Server, error) {
@@ -332,6 +341,9 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		intake:               intake,
 		schedule:             schedule,
 		feed:                 newFeed(),
+		changes:              stores.Changes,
+		outgoing:             newWatcher(""),
+		process:              newHolderID(),
 		version:              version,
 		factory:              loaded,
 		appKeyHash:           appKeyHash,
@@ -347,16 +359,12 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	if app != nil {
 		server.app = app
 	}
-	// The stores say what they committed. The feed tells the streams, and the engine
-	// looks for the rows the commit wrote to its outbox.
+	// The stores say what they committed, and every process of the control plane hears it.
 	if store != nil {
-		store.OnChange(func(job, run string) {
-			server.feed.publish(change{job: job, run: run})
-			jobEngine.Wake()
-		})
+		store.OnChange(func(job, run string) { server.announce(change{job: job, run: run}) })
 	}
 	if stores.Runs != nil {
-		stores.Runs.OnOutput(func(job, run string) { server.feed.publish(change{job: job, run: run, output: true}) })
+		stores.Runs.OnOutput(func(job, run string) { server.announce(change{job: job, run: run, output: true}) })
 	}
 	if log != nil {
 		if config.IsPostgresURL(jidokaConfig.Server.Database) {
@@ -636,15 +644,22 @@ func (s *Server) SetPollInterval(interval time.Duration) {
 }
 
 // Handler returns the routes of the control plane.
-func (s *Server) Handler() http.Handler {
+func (s *Server) Handler() http.Handler { return s.handler(RoleAll) }
+
+// handler returns the routes a process of the role serves.
+func (s *Server) handler(role Role) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.healthz)
-	mux.HandleFunc("GET /auth/github/start", s.githubOAuthStart)
-	mux.HandleFunc("GET /auth/github/callback", s.githubOAuthCallback)
-	s.mountAPI(mux)
-	s.mountRunnerProtocol(mux)
-	mux.Handle("/mcp", s.mcpHandler(mux))
-	mux.Handle("/", http.FileServer(http.FS(mustSub(webAssets, "web/dist"))))
+	if role != RoleScheduler {
+		s.mountAPI(mux, role)
+	}
+	if role == RoleAll || role == RoleAPI {
+		mux.HandleFunc("GET /auth/github/start", s.githubOAuthStart)
+		mux.HandleFunc("GET /auth/github/callback", s.githubOAuthCallback)
+		s.mountRunnerProtocol(mux)
+		mux.Handle("/mcp", s.mcpHandler(mux))
+		mux.Handle("/", http.FileServer(http.FS(mustSub(webAssets, "web/dist"))))
+	}
 	var handler http.Handler = s.csrfMiddleware(mux)
 	cfg := s.state().config
 	loopback := isLoopbackListen(cfg.Server.Listen)
@@ -686,9 +701,19 @@ func (s *Server) healthz(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"version": s.version})
 }
 
-// Serve runs the API and the engine until ctx ends.
-func (s *Server) Serve(ctx context.Context, onListening func(net.Addr)) error {
+// Serve runs the part of the control plane that role names until ctx ends.
+func (s *Server) Serve(ctx context.Context, role Role, onListening func(net.Addr)) error {
 	defer s.durable.Close()
+	if role != RoleAll && s.changes == nil {
+		return fmt.Errorf("--role=%s needs PostgreSQL: on SQLite one process runs every role", role)
+	}
+	sharing, stopSharing := context.WithCancel(ctx)
+	shared, err := s.shareChanges(sharing)
+	if err != nil {
+		stopSharing()
+		return err
+	}
+	defer func() { stopSharing(); shared() }()
 	cfg := s.state().config
 	listener, err := net.Listen("tcp", cfg.Server.Listen)
 	if err != nil {
@@ -699,7 +724,7 @@ func (s *Server) Serve(ctx context.Context, onListening func(net.Addr)) error {
 		onListening(listener.Addr())
 	}
 	httpServer := &http.Server{
-		Handler:           s.Handler(),
+		Handler:           s.handler(role),
 		ReadHeaderTimeout: httpReadHeaderTimeout,
 		ReadTimeout:       httpReadTimeout,
 		WriteTimeout:      httpWriteTimeout,
@@ -723,7 +748,9 @@ func (s *Server) Serve(ctx context.Context, onListening func(net.Addr)) error {
 	bgDone := make(chan struct{})
 	go func() {
 		defer close(bgDone)
-		s.runLeaderSupervisorWithDrain(bgCtx, drainCtx)
+		if role.schedules() {
+			s.runLeaderSupervisorWithDrain(bgCtx, drainCtx)
+		}
 	}()
 
 	select {

@@ -469,7 +469,7 @@ func TestStreamsEndWhenTheServerShutsDown(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	listening := make(chan net.Addr, 1)
 	done := make(chan error, 1)
-	go func() { done <- server.Serve(ctx, func(address net.Addr) { listening <- address }) }()
+	go func() { done <- server.Serve(ctx, RoleAll, func(address net.Addr) { listening <- address }) }()
 	address := <-listening
 	client := jidokav1connect.NewJobServiceClient(http.DefaultClient, "http://"+address.String()+"/api")
 

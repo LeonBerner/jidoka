@@ -23,9 +23,14 @@ The control plane's HTTP server, and the web app it embeds.
   in `docs/run-api.md` parses into its message (`TestRunAPIDocExamples`).
 - `WatchJobs` and `WatchJob` are server streams fed by `feed`
   ([ADR 0008](../../docs/adr/0008-live-updates-over-connect-streams.md)). `New` connects `jobstore.Store.OnChange`
-  and `runstore.Store.OnOutput` to it, and the stores call them only after a commit. `OnChange`
-  also calls `engine.Wake`, so the delivery loop looks at the outbox once a commit has written to
-  it. The feed only wakes a stream. `WatchJob` reads the event log from the database after the last seq it
+  and `runstore.Store.OnOutput` to `announce`, and the stores call them only after a commit.
+  `hear` publishes a change to the feed and, unless it is only output, calls `engine.Wake`, so
+  the delivery loop looks at the outbox once a commit has written to it. On PostgreSQL,
+  `announce` also sends the change on the changes channel, and `shareChanges` hears the other
+  processes' changes there ([ADR 0016](../../docs/adr/0016-control-plane-roles.md)).
+- `Serve` runs one `Role`. `Role.serves` says which methods of the contract a role answers, and
+  `Role.schedules` whether it runs the leader's work. A role other than `RoleAll` needs the
+  changes channel, so it is refused on SQLite. The feed only wakes a stream. `WatchJob` reads the event log from the database after the last seq it
   sent, and subscribes before it reads, so a reconnect with the last seq has no gap and no
   duplicate. A stream sends at most one batch per `watchBatchInterval` (250 ms), and `publish`
   never blocks.
