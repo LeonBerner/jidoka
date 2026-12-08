@@ -1,36 +1,51 @@
-# <img src=".github/assets/jidoka-mark.svg" alt="" width="34" align="top"> Jidoka
+# <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/jidoka-mark-dark.svg"><img src=".github/assets/jidoka-mark-light.svg" alt="" width="32" align="top"></picture> Jidoka
 
 A job runner for coding agents. Your team assigns work in one place, and every job runs the
-same predefined steps on machines you control: a laptop, a VM, Docker (with optional gVisor)
-or Kubernetes. Everyone can see what is running and what is waiting on a person. It is
+same steps on machines you control: a laptop, a VM, Docker (with optional gVisor) or
+Kubernetes. Everyone sees what each job is doing and which jobs wait on a person. Jidoka is
 early-access, open-source software.
 
-- **One place for the team.** One control plane holds every job. Anyone signed in can see
-  what each job is doing, step by step, and open its pull request.
-- **Runs anywhere.** A runner is a small daemon that asks the control plane for runs. Start
-  one on a Mac, a VM, Docker (with optional gVisor), or Kubernetes. The control plane treats
-  them all the same.
-- **Steps you define.** A pipeline is a list of steps: clone, implement, open a
-  pull request, check risk with a merge gate, and merge — or add a second-model review step,
-  pause at an explicit approval gate (`gate:`), and chain downstream jobs with `trigger:` and
-  `on_merge:`. Each step runs an agent (`claude`, `codex`, `pi`, or `agy`, with its own model
-  and prompt) or a shell command. A test step is a check an agent cannot skip. See
+Jidoka is the Toyota rule that a machine stops itself when something goes wrong, and a person
+comes to look. The mark is the andon cord that any worker on the line may pull, drawn as a J.
+
+- **One place for the team.** One control plane holds every job. Anyone signed in sees each
+  job step by step, with live output, and opens its pull request from there. The **Inbox**
+  lists the gates you can approve and the jobs you started that failed.
+- **Steps you define.** A pipeline is a list of steps in a YAML file in your repository. The
+  default pipeline checks out the repository, implements the change, opens a pull request,
+  rates its risk with a merge gate, and merges it. Add a review on a second model, pause at an
+  approval gate (`gate:`), or start downstream jobs with `trigger:` and `on_merge:`. Each step
+  runs an agent (`claude`, `codex`, `pi`, or `agy`, with its own model and prompt) or a shell
+  command. A test step is a check that an agent cannot skip. See
   [Pipeline recipes](docs/pipelines.md).
-- **Any trigger.** The web app (**New job** and **Automations**),
+- **Jobs that finish.** Each job is a durable workflow, so a restart or a deploy of the control
+  plane does not lose it. A lost runner, a failed run and failed checks start a new run, as the
+  pipeline's `retry:` block says.
+- **Runs anywhere.** A runner is a small daemon that dials out to the control plane, so it needs
+  no inbound route. Start one on a Mac (in a Seatbelt sandbox if you like), a VM, Docker, or
+  Kubernetes. To run steps somewhere else, write your own runner with the Go runner SDK and
+  check it with the conformance suite.
+- **Any trigger.** The web app (**New job** and **Automations**), a schedule,
   [GitHub Issues](docs/github-issues.md), [Forgejo issues](docs/forgejo.md#5-take-work-from-issues-optional),
-  [Linear](docs/linear.md), a schedule, an
-  [MCP](docs/mcp.md) bot, or `curl` against the [run API](docs/run-api.md).
+  [Linear](docs/linear.md), an [MCP](docs/mcp.md) bot, or `curl` against the
+  [run API](docs/run-api.md).
+- **Changes you can measure.** The dashboard compares harnesses and models by success rate,
+  time to merge and cost. `jidoka eval` replays past jobs with a changed prompt, model or
+  pipeline before you ship the change. Each job can go to your OpenTelemetry collector as one
+  trace.
 
 **Supported harnesses:** <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/harness-claude-dark.svg"><img src=".github/assets/harness-claude-light.svg" alt="Claude logo" height="20" align="top"></picture> Claude Code by Anthropic, <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/harness-openai-dark.svg"><img src=".github/assets/harness-openai-light.svg" alt="OpenAI logo" height="20" align="top"></picture> Codex by OpenAI, <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/harness-google-dark.svg"><img src=".github/assets/harness-google-light.svg" alt="Google logo" height="20" align="top"></picture> Antigravity by Google, and Pi. Logos belong to their owners. Jidoka is not made by or tied to these companies.
 
-Send the work to the [run API](docs/run-api.md), or let an automation or issue tracker start it. The job works on its own branch, and the default pipeline opens one pull request.
-Each step runs headless without mid-step Q&A; add a [`gate:` step](docs/factory.md#approval-gates) to a pipeline when you want a job to pause for human approval before continuing.
+Each job works on its own branch, and the default pipeline opens one pull request. Steps run
+headless and never stop to ask a question. To have a job wait for a person between steps, add
+a [`gate:` step](docs/factory.md#approval-gates) to its pipeline.
 
 See [Vision](VISION.md) for what Jidoka is for, where it is, and what comes next.
 
 ## Install
 
-Install the latest stable release for Linux or macOS (`amd64` / `arm64`), verified against the release SHA-256 checksums:
+Install the latest stable release for Linux or macOS (`amd64` or `arm64`). The script checks
+the download against the release's SHA-256 checksums:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/LeonBerner/jidoka/main/install.sh | sh
@@ -59,8 +74,8 @@ jidoka update --version=v0.2.0  # a specific release
 
 ## Quick start
 
-This runs the control plane and one local runner on your machine using the `jidoka` binary
-from [Install](#install) (to build from source instead, see [Development](docs/development.md)).
+This runs the control plane and one local runner on your machine with the `jidoka` binary
+from [Install](#install). To build from source instead, see [Development](docs/development.md).
 You need Git, the GitHub CLI signed in with `gh auth login`, and a supported coding agent CLI on
 your `PATH` (`claude`, `codex`, `pi`, or `agy`). Give the GitHub CLI the `workflow` scope too, so
 jobs can push changes to `.github/workflows/`:
@@ -88,21 +103,22 @@ factory/scripts/     the shell those steps run
 It also creates `.jidoka/`, which holds the database and a token for the local runner, and adds
 it to `.gitignore`.
 
-- **Local login vs. API keys:** Passing `--login` sets `env: []` and `login: true` in
-  `runner.yaml`, so steps reuse an existing CLI login on your own machine, with your real home.
-  With the macOS sandbox, steps get a private home that holds only a copy of your Codex and Pi
-  logins, and Claude Code needs `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) in
-  `env`. See [Login mode](docs/credentials.md#login-mode). To use API keys instead
-  (such as `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`), omit `--login` (or list the variable names in
-  `env:` in `runner.yaml`, e.g. `env: [ANTHROPIC_API_KEY]`) and export them in the runner's
-  environment. Running `jidoka init` with no flags writes starter templates where you can set
-  `github.handle`, `github.repositories`, and `env` by hand. See [Credentials](docs/credentials.md).
-- **Other harnesses:** The default starter agents use `claude`. To run `codex`, `pi`, or `agy`
-  instead (or mix harnesses across steps), set `harness` in `factory/agents/*.md` and make sure
-  that CLI is on `PATH`. See [Factory files](docs/factory.md).
+- **Local login or API keys.** `--login` sets `env: []` and `login: true` in `runner.yaml`, so
+  steps reuse the CLI logins in your real home directory. With the macOS sandbox, steps get a
+  private home that holds a copy of your Codex and Pi logins, and Claude Code needs
+  `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) in `env`. See
+  [Login mode](docs/credentials.md#login-mode). To use API keys such as `ANTHROPIC_API_KEY` or
+  `OPENAI_API_KEY` instead, omit `--login`, list the variable names in `env:` in `runner.yaml`
+  (for example `env: [ANTHROPIC_API_KEY]`), and export them where the runner starts. With no
+  flags, `jidoka init` writes starter templates where you set `github.handle`,
+  `github.repositories`, and `env` by hand. See [Credentials](docs/credentials.md).
+- **Other harnesses.** The starter agents use `claude`. To run `codex`, `pi`, or `agy`, or to
+  mix harnesses across steps, set `harness` in `factory/agents/*.md` and put that CLI on
+  `PATH`. When `claude-agent-acp` is on `PATH`, Claude Code runs through the Agent Client
+  Protocol. See [Agents](docs/factory.md#agents).
 
-1.  Create an operator token and print it so you can sign in to the web app (and reuse `$TOKEN`
-    from the shell):
+1.  Create an operator token and print it, so you can sign in to the web app and use `$TOKEN`
+    from the shell:
 
     ```sh
     TOKEN=$(jidoka token create "$USER")
@@ -120,11 +136,11 @@ it to `.gitignore`.
     ```
 
     `jidoka start` prints the control plane URL (`http://127.0.0.1:7331`), and
-    `jidoka runner start` logs the harnesses it discovered on `PATH`.
+    `jidoka runner start` logs the harnesses it found on `PATH`.
 
-3.  Open `http://127.0.0.1:7331`, paste the printed token to sign in, and select **New job**. Pick
+3.  Open `http://127.0.0.1:7331`, paste the token to sign in, and select **New job**. Pick
     the repository, type what you want done, and select **Start job**. The agent does the work,
-    opens a pull request, and merges it once its checks pass. The same from `curl`:
+    opens a pull request, and merges it once its checks pass. To start the same job with `curl`:
 
     ```sh
     curl -sS -X POST http://127.0.0.1:7331/api/jidoka.v1.JobService/CreateJob \
@@ -133,118 +149,122 @@ it to `.gitignore`.
     ```
 
 The pull request comes from whoever owns `GH_TOKEN`. For a team, use a
-[GitHub App](docs/github-app.md) instead: each run gets a token for its own repository that
+[GitHub App](docs/github-app.md) instead. Each run then gets a token for its own repository that
 lasts an hour, and no runner holds a GitHub token. To work on repositories on a Forgejo server,
 such as Codeberg, see [Forgejo](docs/forgejo.md).
 
-To start jobs by labeling GitHub issues, see the
+To start jobs by labeling GitHub issues, follow the
 [GitHub Issues guide](docs/github-issues.md#set-it-up). To start jobs by assigning Linear issues
-to Jidoka, follow the [Linear setup guide](docs/linear.md#set-it-up). It makes a Linear app
-with client credentials, so Jidoka gets and renews its own Linear token.
+to Jidoka, follow the [Linear setup guide](docs/linear.md#set-it-up).
 
 ## Using it
 
 Jobs start from the web app (**New job** or **Automations**), the [run API](docs/run-api.md),
 [MCP](docs/mcp.md), a schedule, [GitHub Issues](docs/github-issues.md),
-[Forgejo issues](docs/forgejo.md#5-take-work-from-issues-optional), [Linear](docs/linear.md), or downstream [`trigger:` / `on_merge`](docs/factory.md#triggers-and-on_merge)
-pipelines. Steps run headless; a job pauses only when its pipeline defines an explicit
-[approval gate](docs/factory.md#approval-gates). When an agent has to guess, it lists each guess
-under **Assumptions** in the pull request.
+[Forgejo issues](docs/forgejo.md#5-take-work-from-issues-optional), [Linear](docs/linear.md), or
+a [`trigger:` or `on_merge:`](docs/factory.md#triggers-and-on_merge) step in another job's
+pipeline. When an agent has to guess, it lists each guess under **Assumptions** in the pull
+request.
 
-| Page | What it does |
+| Page | What it shows |
 | --- | --- |
-| Dashboard | Three views (**Overview**, **Models**, and **Spending**) over 7, 14, or 30 days: time to merge, human touches, waiting gate count, pull requests opened and merged, success rate, run and wait times, per-harness/model comparisons, daily spend, cost per merged pull request, and tokens |
-| Jobs | Every job as a 4-column board (**Queued**, **Running**, **Review**, **Done**) or paginated list, with source (`Web`, `API`, `Schedule`, `Trigger`, `GitHub`, `Linear`), repository, pipeline, pull request, state (`Waiting` with a `Gate` badge for approval gates, `Waiting for CI`, or `Needs you`), and merge-gate risk badge (`Low`, `Medium`, `High`) |
-| Automations | Saved and scheduled jobs from the database or `factory/automations/`. Create, edit, and run them on demand, as-is or with one-off prompt, harness, model, `runs_on`, or pipeline input overrides |
-| New job | Pick a repository, choose a pipeline (with fields for any declared pipeline `inputs`), write a prompt, and start a job |
-| Job | One job: result, **Gate** panel when `Waiting` (showing details and **Approve** / **Deny** controls), merge-gate verdict and reason, parent and triggered child job links, prompt, steps and their status (including `Waiting` and `Held`), and every run with live step output. **Run again** starts an ended job again |
-| Runners | Each runner (`local`, `docker`, `docker (runsc)`, or `kubernetes`), its labels, harnesses, busy slots, and queue wait times |
-| Settings | Setup checks (`Overview`), projects (repositories), GitHub App and auto-merge mode (`GitHub`), Linear, tokens (including `read` and `run` scopes), team and invites, pipelines and agents, and account |
+| Inbox | What waits on you: every job paused at a gate you may decide, then every job you started that failed in the last week |
+| Dashboard | Three views (**Overview**, **Models**, and **Spending**) over 7, 14, or 30 days: time to merge, human touches, waiting gates, pull requests opened and merged, success rate, run and wait times, a comparison of each harness and model, daily spend, cost per merged pull request, and tokens |
+| Jobs | Every job on a board with four columns (**Queued**, **Running**, **Review**, and **Done**) or in a list with filters. Each job shows its source, repository, pipeline, pull request, state, and merge-gate risk (`Low`, `Medium`, or `High`) |
+| Job | One job: its result, a **Gate** panel with **Approve** and **Deny** while it waits, the merge-gate verdict, parent and child jobs, the prompt, each step and its state, every run with live output, and deliveries to trackers that failed. **Run again** starts an ended job again |
+| Automations | Saved and scheduled jobs from the database or `factory/automations/`. Create, edit, and run them, as they are or with a one-off prompt, harness, model, `runs_on`, or pipeline inputs |
+| New job | Pick a repository and a pipeline, fill in the pipeline's inputs, write a prompt, and start a job |
+| Runners | Each runner (`local`, `docker`, `docker (runsc)`, or `kubernetes`), its labels and harnesses, busy slots, and queue wait times |
+| Settings | Setup checks, projects, the GitHub App and auto-merge mode, Linear, tokens, team and invites, pipelines and agents, and your account |
+
+Press <kbd>⌘</kbd> <kbd>K</kbd> (<kbd>Ctrl</kbd> <kbd>K</kbd> on Linux) anywhere in the web app
+to open a job or a page, or to approve a gate.
 
 To stop a job, call `JobService/CancelJob`. To run an ended job again, call
-`JobService/RerunJob` (see the [run API](docs/run-api.md)). After editing `config.yaml` or `factory/`, run
-`jidoka reload` to apply changes without restarting the control plane. Set `notify.webhook`
-and `server.public_url` in `config.yaml` to send a Slack-compatible webhook when a job needs a
-person or fails.
+`JobService/RerunJob` (see the [run API](docs/run-api.md)). After you edit `config.yaml` or
+`factory/`, run `jidoka reload` to apply the change without a restart. To send a
+Slack-compatible webhook when a job needs a person or fails, set `notify.webhook` and
+`server.public_url` in `config.yaml`.
 
-Every job uses the `default` pipeline unless it names another: `checkout`, `implement`,
-`publish`, `merge-gate`, and `merge`. When `github.auto_merge` is `true`
-(the default), a pull request merges once its checks pass and `merge-gate` marks it `low` risk
-(opt-in pipelines such as [`cross-model-review.yaml`](examples/pipelines/cross-model-review.yaml)
-add separate `review` and `revise` steps on a second model family). Medium- or high-risk pull
-requests stay open in **Review** for a person. Auto-merging pull requests waiting on checks show `Waiting for CI`. If CI fails
-or a parallel merge causes a conflict, **PR Steward** starts a fix run on the same branch up to
-`github.steward_retries` times (default `2`) or as often as the pipeline's `retry.checks_failed`
-says, without overwriting human commits. Commit
-`.jidoka/merge-policy.md` to a repository's default branch to override
-`factory/prompts/merge-policy.md`. Set `github.auto_merge: false` for **observe mode**:
-`merge-gate` still comments its verdict on every pull request, and leaves every pull request
-open for a person. See [Merge gate and policy](docs/factory.md#merge-gate-and-policy),
-[Merge policies](docs/merge-policies.md), and [Pipeline recipes](docs/pipelines.md). Add a pipeline to
-`factory/pipelines/` only when a job needs different steps.
+### How a pull request merges
 
-### Start jobs from GitHub Issues
+Every job uses the `default` pipeline unless it names another. Its steps are `checkout`,
+`implement`, `publish`, `merge-gate`, and `merge`:
 
-1. Configure a [GitHub App](docs/github-app.md) (with **Issues: Read and write**) or set `GH_TOKEN` where the control plane runs.
-2. Add a `github_issues` section to `config.yaml` with `allowed_users` (the GitHub logins allowed to trigger jobs) and an optional `label` (defaults to `jidoka`), then run `jidoka reload`.
-3. Apply the `jidoka` label to an open GitHub issue in a watched repository. Jidoka verifies who applied the label from the issue's timeline and starts a job within a minute.
+1. `implement` plans briefly, writes tests, runs the repository's checks, and reviews its own
+   diff.
+2. `publish` opens one pull request. `factory/agents/publish.md` says how to write it.
+3. `merge-gate` runs without GitHub credentials. It rates the risk of the change against
+   `.jidoka/merge-policy.md` on the default branch, or `factory/prompts/merge-policy.md` when
+   the repository has none.
+4. `merge` posts the merge-gate comment and hands the pull request to the control plane, so the
+   runner does not wait on CI.
 
-See the [GitHub Issues guide](docs/github-issues.md#set-it-up) for each step.
+The control plane merges the pull request only when `github.auto_merge` is `true` (the
+default), the merge gate rated it `low` risk, and all checks pass. That rule is Go code, not an
+agent, and branch protection still decides what can merge. A pull request rated `medium` or
+`high` stays open in **Review** for a person. An auto-merging pull request that waits on checks
+shows `Waiting for CI`. Set `github.auto_merge: false` for observe mode, in which the merge gate
+comments on every pull request and merges none.
 
-### Start jobs from Linear
+When CI fails or another merge causes a conflict, **PR Steward** starts a fix run on the same
+branch. It stops when a person pushed to the branch, and it tries as often as the pipeline's
+`retry.checks_failed` says (or `github.steward_retries` times, `2` by default).
+Opt-in pipelines such as
+[`cross-model-review.yaml`](examples/pipelines/cross-model-review.yaml) add `review` and
+`revise` steps on a second model family.
 
-1. In Linear, create an app called Jidoka with client credentials on.
-2. Set `LINEAR_CLIENT_ID` and `LINEAR_CLIENT_SECRET` where the control plane runs. In the `linear` section of `config.yaml`, set `app_user_id` (the app's user ID), `projects` or `teams` (Linear project or team to repository) and a non-empty `allowed_users`. Then run `jidoka reload` (or restart the control plane if you changed environment variables).
-3. Delegate an issue to the Jidoka app. Jidoka starts a job for it within a minute.
+See [Merge gate and policy](docs/factory.md#merge-gate-and-policy),
+[Merge policies](docs/merge-policies.md), [Retries](docs/factory.md#retries), and
+[Security](SECURITY.md).
 
-See the [Linear setup guide](docs/linear.md#set-it-up) for each step.
+### Before you change the factory
 
-## Testing Jidoka itself
+To check a change to a prompt, a model or a pipeline, replay past jobs with it before you
+reload:
 
 ```sh
-go test ./...
-cd internal/controlplane/web && npm ci && npm test
+jidoka eval start j_3f9a2c1d7b6e4a00 j_8c1d0e2f4a5b6c7d
+jidoka eval report --wait <eval>
 ```
 
-The Go tests run whole jobs end to end with fake `claude` and `gh` commands and a local
-Git remote. See [Development](docs/development.md).
-
-The default pipeline implements the change (planning briefly, writing tests, running repo checks,
-and self-reviewing its diff in `implement`), opens one pull request in `publish`, and runs
-`merge-gate` without GitHub credentials to judge risk against `.jidoka/merge-policy.md` on the
-default branch (or `factory/prompts/merge-policy.md`). Then `jidoka merge --without-review --require-gate`
-posts the merge-gate comment and hands the pull request to the control plane, so the runner does
-not wait on CI. The control plane merges it only when `github.auto_merge` is `true`, `merge-gate`
-approved it as `low` risk, and all checks pass (opt-in pipelines such as `cross-model-review.yaml`
-also run `review` and `revise` and enforce `review.json`). That merge rule is Go code, not an agent. How
-the pull request is written is in `factory/agents/publish.md`. Branch protection still decides
-what can merge. See [Security](SECURITY.md).
+The report puts the outcome, tokens, cost, and diff of each eval job beside those of the job
+it replays. An eval job never merges and notifies no one. See
+[Trying a factory change on past jobs](docs/configuration.md#trying-a-factory-change-on-past-jobs).
 
 ## How it fits together
 
-One control plane holds jobs, runs, and pipelines, backed by SQLite or PostgreSQL. It never runs
-a step. Runners on Macs, VMs, Docker (with optional gVisor), or Kubernetes dial out and ask for
-runs. See [Architecture](ARCHITECTURE.md).
+One control plane holds jobs, runs, and pipelines in SQLite or PostgreSQL. It never runs a
+step. Each job is a [DBOS](docs/adr/0013-durable-execution-with-dbos.md) workflow, and every
+change to a job appends an event to that job's log. Runners on Macs, VMs, Docker, or Kubernetes
+each hold one stream open to the control plane and take runs from it
+([runner protocol](docs/runner-protocol.md)). On PostgreSQL, the API, the job workflows, and the
+live updates can run as separate processes from one binary with `jidoka start --role`. See
+[Architecture](ARCHITECTURE.md).
+
+## Working on Jidoka
+
+```sh
+just test-unit   # seconds
+just check       # what CI runs
+```
+
+The Go tests run whole jobs end to end with fake `claude` and `gh` commands and a local Git
+remote. See [Development](docs/development.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Go deeper
 
 | Guide | What it covers |
 | --- | --- |
-| [Documentation](docs/README.md) | The full list |
-| [Vision](VISION.md) | What Jidoka is for, where it is, and what comes next |
-| [Run API](docs/run-api.md) | Starting jobs from any system |
-| [MCP](docs/mcp.md) | Letting bots list, run, watch and cancel jobs over MCP |
-| [GitHub Issues](docs/github-issues.md) | Starting jobs by labeling GitHub issues |
-| [Linear](docs/linear.md) | Starting jobs by delegating or assigning Linear issues |
-| [Factory files](docs/factory.md) | Pipelines, agents, gates, triggers, merge gate, PR Steward and automations |
-| [Pipeline recipes](docs/pipelines.md) | Copy-paste pipelines for cross-model review, approval gates, deploys, inputs and observe mode |
-| [Merge policies](docs/merge-policies.md) | Risk-based merge policies and starter templates |
-| [Runners](docs/runners.md) | Adding local, Docker (with optional gVisor), and Kubernetes runners |
+| [Documentation](docs/README.md) | Every guide |
+| [Factory files](docs/factory.md) | Pipelines, agents, gates, triggers, retries, the merge gate, PR Steward, and automations |
+| [Pipeline recipes](docs/pipelines.md) | Pipelines to copy for cross-model review, approval gates, deploys, inputs, and observe mode |
+| [Runners](docs/runners.md) | Local runners (with the macOS sandbox), Docker (with optional gVisor), and Kubernetes |
+| [Configuration](docs/configuration.md) | Every setting, plus evals, traces, and event export |
+| [Run API](docs/run-api.md) | Starting and following jobs from any system |
 | [Credentials](docs/credentials.md) | Which credential to use, and why |
-| [Configuration](docs/configuration.md) | Every setting (including auth, PostgreSQL, live reload, webhooks and PR Steward) |
 | [VM deployment](docs/vm-deployment.md) | Running and upgrading on a Linux VM |
 | [Cloud Run deployment](docs/cloud-run.md) | Running on Google Cloud Run with PostgreSQL |
-| [Development](docs/development.md) | Build, test and contribute |
+| [Runner protocol](docs/runner-protocol.md) | Writing your own runner with the Go SDK and the conformance suite |
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before contributing. Jidoka uses the
-[MIT License](LICENSE).
+Jidoka uses the [MIT License](LICENSE).
