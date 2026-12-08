@@ -19,6 +19,7 @@ mark the old one superseded; do not edit or delete it.
 | [0011](0011-job-traces-from-the-outbox.md) | Each job is one OpenTelemetry trace, built from stored jobs, runs and steps and sent through the outbox |
 | [0012](0012-retention-by-kind-of-data.md) | Retention keeps each kind of data for its own time: old step output is compacted to its end, old snapshots are emptied, and event facts are kept |
 | [0013](0013-durable-execution-with-dbos.md) | DBOS Transact runs orchestration behind the `Orchestrator` port, on SQLite and PostgreSQL, with one executor on the leader and a fixed application version |
+| [0014](0014-pipelines-stay-a-straight-list.md) | Pipelines stay a straight list of steps: conditions live in a step's script, and fan-out is a linked job started by a trigger |
 
 Name a new record `NNNN-short-title.md` with the next number. Earlier design documents
 are in [designs](../designs/).
