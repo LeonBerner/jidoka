@@ -18,6 +18,12 @@ End-to-end tests of the whole run path. It holds only tests.
 - A scenario of the orchestrator's (a gate, a wait for checks and the merge, a rerun, a cancel)
   starts and signals jobs through the API, as a person does, so it goes through the
   orchestrator.
+- `JIDOKA_E2E_API_REPLICAS=<n>` with `TEST_POSTGRES_URL` runs every system `startWith` builds
+  as one `scheduler` and `n` `api` processes on a fresh PostgreSQL database, behind a proxy that
+  sends each request to the next replica (`plane_test.go`,
+  [ADR 0018](../../docs/adr/0018-a-stateless-api-tier.md)). A test reaches the replicas
+  directly through `system.replicas`. The test's stores are the scheduler's, so a write it makes
+  wakes the scheduler as a commit does.
 - `crash_test.go` runs the control plane as `jidoka start`, a process of its own on SQLite with
   the durable orchestrator, and kills it with SIGKILL during a gate wait and during a wait for
   checks. The restarted process becomes leader only once the killed one's 45 s lease runs out,
@@ -26,5 +32,7 @@ End-to-end tests of the whole run path. It holds only tests.
 
 ## Tests
 
-- `go test ./internal/e2e` (e2e). It builds `cmd/jidoka` first and needs `git`. `TestMain` sets
+- `go test ./internal/e2e` (e2e).
+- `JIDOKA_E2E_API_REPLICAS=3 TEST_POSTGRES_URL=postgres://... go test ./internal/e2e` (e2e on
+  three API replicas behind a load balancer; CI runs it in the PostgreSQL job). It builds `cmd/jidoka` first and needs `git`. `TestMain` sets
   `GIT_CONFIG_GLOBAL` to `/dev/null`, so a machine that signs commits runs it as CI does.

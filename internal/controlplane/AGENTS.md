@@ -49,6 +49,10 @@ The control plane's HTTP server, and the web app it embeds.
   runner stream also lives past the server timeouts and ends on `feed.close`. A run it assigned or
   heard a heartbeat for gets a Cancel as soon as its job changes. `Serve` speaks h2c, because a
   bidi stream needs HTTP/2.
+- Request handling keeps no state that changes an answer, so any `api` replica answers a
+  request the same ([ADR 0018](../../docs/adr/0018-a-stateless-api-tier.md)). `allowSignIn`
+  asks identity, which keeps the sign-in limit in the database. The GitHub lookup cache is per
+  process and lives `githubCacheTTL`.
 - The web app reads with `useQuery` and writes with `useWrite` from `src/query.tsx`, never with a
   Connect client in an effect ([ADR 0006](../../docs/adr/0006-server-state-in-query-cache.md)).
   The one exception is `src/live.ts`, the only place that opens a stream: `WatchJobs` and

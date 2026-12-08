@@ -1,0 +1,185 @@
+package e2e
+
+import (
+	"context"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httputil"
+	"net/url"
+	"os"
+	"strconv"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/controlplane"
+	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/database/databasetest"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/fleet"
+	"github.com/LeonBerner/jidoka/internal/identity"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
+)
+
+// apiReplicasEnv, set to a number, runs the control plane of every system that
+// startWith builds as a scheduler and that many API processes on PostgreSQL,
+// behind a load balancer that sends each request to the next API process. CI
+// runs the suite so, which proves the API tier keeps no state of its own.
+const apiReplicasEnv = "JIDOKA_E2E_API_REPLICAS"
+
+// apiReplicas is the number of API processes apiReplicasEnv asks for, or 0 for
+// one process that runs every role on SQLite.
+func apiReplicas(t *testing.T) int {
+	t.Helper()
+	value := os.Getenv(apiReplicasEnv)
+	if value == "" {
+		return 0
+	}
+	replicas, err := strconv.Atoi(value)
+	if err != nil || replicas < 1 {
+		t.Fatalf("%s = %q, want a number above 0", apiReplicasEnv, value)
+	}
+	return replicas
+}
+
+// planeRoles is the role of each process of the control plane a system runs.
+// The first one runs the leader's work.
+func planeRoles(t *testing.T) []controlplane.Role {
+	t.Helper()
+	replicas := apiReplicas(t)
+	if replicas == 0 {
+		return []controlplane.Role{controlplane.RoleAll}
+	}
+	t.Setenv(config.DatabaseURLEnv, freshPostgresDatabase(t, databasetest.RequirePostgres(t)))
+	roles := []controlplane.Role{controlplane.RoleScheduler}
+	for range replicas {
+		roles = append(roles, controlplane.RoleAPI)
+	}
+	return roles
+}
+
+// process is one control plane process of a system: a server of one role, on a
+// database handle and stores of its own, as a process of its own has.
+type process struct {
+	role controlplane.Role
+	// address is where it listens. A restart listens there again.
+	address string
+	db      *database.DB
+	jobs    *jobstore.Store
+	runs    *runstore.Store
+	people  *identity.Store
+	stop    context.CancelFunc
+	done    chan error
+}
+
+// start opens the process's database and serves its role until ctx ends or
+// halt stops it, and returns once it listens.
+func (p *process) start(t *testing.T, ctx context.Context, jidokaConfig config.Config, loaded *factory.Factory, log io.Writer) {
+	t.Helper()
+	db, err := database.Open(jidokaConfig.Server.Database)
+	if err != nil {
+		t.Fatal(err)
+	}
+	changes, err := db.Channel(ctx, "changes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	runStore := runstore.New(db)
+	store := jobstore.New(db, runStore)
+	runners := fleet.New(db, runStore)
+	people := identity.New(db, runners)
+	jidokaConfig.Server.Listen = p.address
+	server, err := controlplane.New(jidokaConfig, controlplane.Stores{Workflows: jidokaConfig.Server.Database, Jobs: store, Runs: runStore, Leases: database.NewLeases(db), Changes: changes, Identity: people, Fleet: runners, Factory: factory.NewStore(db, store)}, loaded, "test", log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server.SetPollInterval(20 * time.Millisecond)
+	server.SetPRInterval(20 * time.Millisecond)
+	serving, stop := context.WithCancel(ctx)
+	listening := make(chan net.Addr, 1)
+	done := make(chan error, 1)
+	go func() { done <- server.Serve(serving, p.role, func(address net.Addr) { listening <- address }) }()
+	select {
+	case address := <-listening:
+		p.address = address.String()
+	case err := <-done:
+		stop()
+		t.Fatalf("the %s process did not start: %v", p.role, err)
+	}
+	p.db, p.jobs, p.runs, p.people, p.stop, p.done = db, store, runStore, people, stop, done
+}
+
+// halt stops the process as an operator does and closes its database. It does
+// nothing to a process that is not running.
+func (p *process) halt() error {
+	if p.done == nil {
+		return nil
+	}
+	p.stop()
+	err := <-p.done
+	p.done = nil
+	if closeErr := p.db.Close(); err == nil {
+		err = closeErr
+	}
+	return err
+}
+
+// loadBalance serves at a new address of its own, sends each request to the
+// next of backends in turn, as a load balancer in front of a tier of replicas
+// does, and returns that address. It speaks HTTP/2 without TLS on both sides,
+// so the runner's stream goes through it as it does through a real one.
+func loadBalance(t *testing.T, backends []string) string {
+	t.Helper()
+	var protocols http.Protocols
+	protocols.SetHTTP1(true)
+	protocols.SetUnencryptedHTTP2(true)
+	var upstream http.Protocols
+	upstream.SetUnencryptedHTTP2(true)
+	var next atomic.Uint64
+	proxy := &httputil.ReverseProxy{
+		Rewrite: func(r *httputil.ProxyRequest) {
+			backend := backends[(next.Add(1)-1)%uint64(len(backends))]
+			r.SetURL(&url.URL{Scheme: "http", Host: backend})
+			r.Out.Host = r.In.Host
+		},
+		FlushInterval: -1,
+		Transport:     &http.Transport{Protocols: &upstream},
+	}
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &http.Server{Handler: proxy, Protocols: &protocols, ReadHeaderTimeout: 5 * time.Second}
+	go func() { _ = server.Serve(listener) }()
+	t.Cleanup(func() { _ = server.Close() })
+	return listener.Addr().String()
+}
+
+// servePlane starts a process for each role, and a load balancer in front of
+// the API processes when there is more than one process. It returns the
+// processes, and the address that people and runners reach the control plane at.
+func servePlane(t *testing.T, ctx context.Context, roles []controlplane.Role, jidokaConfig config.Config, loaded *factory.Factory, log io.Writer) ([]*process, string) {
+	t.Helper()
+	processes := make([]*process, len(roles))
+	for i, role := range roles {
+		processes[i] = &process{role: role, address: "127.0.0.1:0"}
+		processes[i].start(t, ctx, jidokaConfig, loaded, log)
+	}
+	if len(processes) == 1 {
+		return processes, processes[0].address
+	}
+	return processes, loadBalance(t, apiAddresses(processes))
+}
+
+// apiAddresses are the addresses of the API processes, every process after the
+// first, which runs the leader's work.
+func apiAddresses(processes []*process) []string {
+	var addresses []string
+	for _, p := range processes[1:] {
+		addresses = append(addresses, p.address)
+	}
+	return addresses
+}

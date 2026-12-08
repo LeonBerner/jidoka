@@ -16,9 +16,13 @@ type Querier interface {
 	CountActiveUsersWithRole(ctx context.Context, role string) (int64, error)
 	CountUsersByEmail(ctx context.Context, email string) (int64, error)
 	CountUsersByGitHubLogin(ctx context.Context, githubLogin string) (int64, error)
+	// Creates a client's bucket paid off, unless it has one. sqlc does not rewrite a named argument
+	// in an ON CONFLICT clause on SQLite, so TakeSignInAttempt is an UPDATE of its own.
+	CreateSignInLimit(ctx context.Context, client string) error
 	DeleteOAuthTransactionsExpiredBefore(ctx context.Context, now string) error
 	DeleteSessionsEndedBefore(ctx context.Context, cutoff sql.NullString) error
 	DeleteSessionsOfTokenNamed(ctx context.Context, name string) error
+	DeleteSignInLimitsPaidOffBy(ctx context.Context, now int64) error
 	DeleteTokensNamed(ctx context.Context, name string) error
 	GetBootstrappedAt(ctx context.Context) (sql.NullString, error)
 	GetInviteBySecretHash(ctx context.Context, arg GetInviteBySecretHashParams) (GetInviteBySecretHashRow, error)
@@ -70,6 +74,11 @@ type Querier interface {
 	SetUserAccess(ctx context.Context, arg SetUserAccessParams) error
 	// Reads and deletes in one statement, so a callback cannot be replayed.
 	TakeOAuthTransaction(ctx context.Context, arg TakeOAuthTransactionParams) (TakeOAuthTransactionRow, error)
+	// Takes an attempt to sign in from a client's bucket and returns whether there was one to take.
+	// An attempt is within the limit when the bucket is paid off by latest. It then costs one
+	// interval, counted from now or from when the bucket is paid off, whichever is later. An attempt
+	// over the limit costs nothing.
+	TakeSignInAttempt(ctx context.Context, arg TakeSignInAttemptParams) (int64, error)
 	TouchSession(ctx context.Context, arg TouchSessionParams) error
 	TouchToken(ctx context.Context, arg TouchTokenParams) error
 }

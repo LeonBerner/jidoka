@@ -251,11 +251,15 @@ func sessionFrom(row sqlitedb.ListLiveSessionsOfUserRow) Session {
 	}
 }
 
-// PruneExpiredAuth removes expired OAuth transactions and aged expired/revoked sessions.
+// PruneExpiredAuth removes expired OAuth transactions, the sign-in limits that
+// are paid off, and aged expired/revoked sessions.
 func (s *Store) PruneExpiredAuth(ctx context.Context) error {
 	now := s.now().UTC()
 	oldStamp := database.Stamp(now.Add(-sessionPruneRetention))
 	if err := s.pool.DeleteOAuthTransactionsExpiredBefore(ctx, database.Stamp(now)); err != nil {
+		return err
+	}
+	if err := s.deletePaidOffSignInLimits(ctx, now); err != nil {
 		return err
 	}
 	return s.pool.DeleteSessionsEndedBefore(ctx, orNull(oldStamp))

@@ -323,7 +323,7 @@ func TestSignOutAllowedForReadScopedToken(t *testing.T) {
 	}
 }
 
-func TestRateLimiterAndClientIPExtraction(t *testing.T) {
+func TestSignInIsLimitedByClientAddress(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/api/jidoka.v1.IdentityService/SignIn", nil)
 	req.RemoteAddr = "198.51.100.1:4321"
 	req.Header.Set("X-Forwarded-For", "203.0.113.9, 10.0.0.1, 10.0.0.2")
@@ -341,28 +341,9 @@ func TestRateLimiterAndClientIPExtraction(t *testing.T) {
 		t.Fatalf("hops=3 got %q, want 203.0.113.9", got)
 	}
 
-	// Bounded LRU eviction & burst enforcement.
-	now := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
-	limiter := newIPRateLimiter(2, authRateLimitPerSec, 2, func() time.Time { return now })
-	if !limiter.Allow("1.1.1.1") {
-		t.Fatal("1st request within burst should pass")
-	}
-	if !limiter.Allow("1.1.1.1") {
-		t.Fatal("2nd request within burst should pass")
-	}
-	if limiter.Allow("1.1.1.1") {
-		t.Fatal("3rd request exceeding burst should be rejected")
-	}
-	if !limiter.Allow("2.2.2.2") || !limiter.Allow("3.3.3.3") {
-		t.Fatal("new IPs should pass")
-	}
-	if len(limiter.entries) != 2 {
-		t.Fatalf("entries = %d, want capped at 2", len(limiter.entries))
-	}
-
-	// End-to-end resource_exhausted on SignIn after the burst, with a Retry-After.
+	// SignIn is resource_exhausted after the limit, with a Retry-After.
 	f := newFixture(t)
-	for i := 0; i < int(authRateLimitBurst); i++ {
+	for i := 0; i < identity.DefaultSignInAttempts; i++ {
 		if _, _, err := f.signIn(t, "wrong"); codeOf(err) != connect.CodeUnauthenticated {
 			t.Fatalf("attempt %d = %v, want unauthenticated", i+1, err)
 		}
@@ -386,7 +367,7 @@ func TestPrepareInviteIsRateLimitedByAddress(t *testing.T) {
 		_, err := f.identityClient().PrepareInvite(t.Context(), connect.NewRequest(&jidokav1.PrepareInviteRequest{Token: "mjv_wrong"}))
 		return err
 	}
-	for i := 0; i < int(authRateLimitBurst); i++ {
+	for i := 0; i < identity.DefaultSignInAttempts; i++ {
 		if err := prepare(); codeOf(err) != connect.CodeNotFound {
 			t.Fatalf("attempt %d = %v, want not_found", i+1, err)
 		}
@@ -447,7 +428,7 @@ func TestClientIPCombinesMultipleXForwardedForHeaders(t *testing.T) {
 		}
 	})
 
-	t.Run("authLimiter enforces burst despite rotating spoofed first header", func(t *testing.T) {
+	t.Run("the sign-in limit holds despite rotating spoofed first header", func(t *testing.T) {
 		fakegh.Install(t, testConfig().GitHub.Handle)
 		stores := openTestStores(t)
 		cfg := testConfig()
@@ -470,7 +451,7 @@ func TestClientIPCombinesMultipleXForwardedForHeaders(t *testing.T) {
 			return rec
 		}
 
-		for i := range int(authRateLimitBurst) {
+		for i := range identity.DefaultSignInAttempts {
 			rec := send(fmt.Sprintf("198.51.100.%d", i+1))
 			if rec.Code != http.StatusUnauthorized {
 				t.Fatalf("attempt %d = %d, want 401", i+1, rec.Code)

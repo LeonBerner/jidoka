@@ -1,0 +1,63 @@
+package identity
+
+import (
+	"testing"
+	"time"
+)
+
+// Two processes on one database share one limit on a client's attempts to sign
+// in, so a tier of replicas does not multiply it. The client earns an attempt
+// back each interval, and pruning forgets a client once it has earned back all.
+func TestTheSignInLimitHoldsAcrossProcesses(t *testing.T) {
+	first := openStore(t)
+	second := New(first.db, &fleet{})
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	for _, store := range []*Store{first, second} {
+		store.SetClock(func() time.Time { return now })
+	}
+	ctx := t.Context()
+	try := func(store *Store, client string) bool {
+		t.Helper()
+		allowed, err := store.AllowSignIn(ctx, client)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return allowed
+	}
+	for attempt := range DefaultSignInAttempts {
+		if !try([]*Store{first, second}[attempt%2], "198.51.100.1") {
+			t.Fatalf("attempt %d was refused, want allowed", attempt+1)
+		}
+	}
+	if try(first, "198.51.100.1") || try(second, "198.51.100.1") {
+		t.Fatal("an attempt over the limit was allowed")
+	}
+	if !try(second, "198.51.100.2") {
+		t.Fatal("another client's first attempt was refused")
+	}
+
+	now = now.Add(SignInInterval)
+	if !try(first, "198.51.100.1") {
+		t.Fatal("the attempt earned back after an interval was refused")
+	}
+	if try(second, "198.51.100.1") {
+		t.Fatal("a second attempt in the same interval was allowed")
+	}
+
+	now = now.Add(DefaultSignInAttempts * SignInInterval)
+	if err := first.PruneExpiredAuth(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var limits int
+	if err := first.q().QueryRowContext(ctx, "SELECT COUNT(*) FROM sign_in_limits").Scan(&limits); err != nil {
+		t.Fatal(err)
+	}
+	if limits != 0 {
+		t.Fatalf("limits after every client earned back all = %d, want none", limits)
+	}
+	for attempt := range DefaultSignInAttempts {
+		if !try(second, "198.51.100.1") {
+			t.Fatalf("attempt %d after pruning was refused, want allowed", attempt+1)
+		}
+	}
+}
