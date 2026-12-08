@@ -19,7 +19,7 @@ const (
 	MaxLog = 10 << 20
 	// maxRequest bounds request.json sent to the init container: 4 MiB of
 	// factory files plus a 4 MiB raw checkpoint (~5.33 MiB base64 in JSON) and
-	// headroom, safely below agentrunner.Client's 32 MiB response cap.
+	// headroom, safely below the runner SDK's 32 MiB response cap.
 	maxRequest = 16 << 20
 )
 

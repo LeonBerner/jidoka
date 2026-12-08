@@ -1,10 +1,9 @@
-package agentrunner
+package sdk
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"os"
 	"path/filepath"
 	"sync"
@@ -14,7 +13,6 @@ import (
 	"connectrpc.com/connect"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 )
 
 // eventSink is a link that only takes events, for the tests of the spool.
@@ -39,48 +37,52 @@ func lastSequence(events []json.RawMessage) int64 {
 	return event.Sequence
 }
 
-func spoolDaemon(t *testing.T, sink eventSink) *Daemon {
+// testSpool is the spool of a run in a fresh directory, sent to sink.
+func testSpool(t *testing.T, sink eventSink) *spool {
 	t.Helper()
-	return &Daemon{config: config.Runner{DataDirectory: t.TempDir()}, link: sink, log: io.Discard, eventInterval: time.Millisecond}
+	path := filepath.Join(t.TempDir(), "runs", "run", "events.jsonl")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return &spool{runID: "run", path: path, link: sink}
 }
 
 func TestSpoolLostAckReplayAndPartialLine(t *testing.T) {
-	events := map[int64]bool{}
+	sent := map[int64]bool{}
 	calls := 0
-	daemon := spoolDaemon(t, func(_ context.Context, _ string, batch []json.RawMessage) (int64, error) {
+	events := testSpool(t, func(_ context.Context, _ string, batch []json.RawMessage) (int64, error) {
 		calls++
 		for _, raw := range batch {
 			var event runnerv1.RunEvent
 			_ = json.Unmarshal(raw, &event)
-			events[event.Sequence] = true
+			sent[event.Sequence] = true
 		}
 		if calls == 1 {
 			return 0, connect.NewError(connect.CodeUnavailable, errors.New("ack lost"))
 		}
 		return lastSequence(batch), nil
 	})
-	path := daemon.eventSpool("run")
-	_ = os.MkdirAll(filepath.Dir(path), 0o700)
+	path := events.path
 	_ = os.WriteFile(path, []byte("{\"sequence\":1,\"type\":\"agent.activity\"}\n{\"sequence\":2,\"type\":\"agent.message\"}"), 0o600)
-	if err := daemon.flushRunEvents(context.Background(), "run"); err == nil {
+	if err := events.flush(context.Background()); err == nil {
 		t.Fatal("lost ack accepted")
 	}
-	if err := daemon.flushRunEvents(context.Background(), "run"); err != nil {
+	if err := events.flush(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if len(events) != 1 || calls != 2 {
-		t.Fatalf("partial event or no replay: %v %d", events, calls)
+	if len(sent) != 1 || calls != 2 {
+		t.Fatalf("partial event or no replay: %v %d", sent, calls)
 	}
 	file, _ := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o600)
 	_, _ = file.WriteString("\n")
 	file.Close()
-	if err := daemon.flushRunEvents(context.Background(), "run"); err != nil {
+	if err := events.flush(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if len(events) != 2 {
+	if len(sent) != 2 {
 		t.Fatal("partial line not retried")
 	}
-	if err := daemon.flushRunEvents(context.Background(), "run"); err != nil {
+	if err := events.flush(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if calls != 3 {
@@ -90,14 +92,13 @@ func TestSpoolLostAckReplayAndPartialLine(t *testing.T) {
 
 func TestSpoolSeeksAcknowledgedPrefix(t *testing.T) {
 	calls := 0
-	daemon := spoolDaemon(t, func(_ context.Context, _ string, batch []json.RawMessage) (int64, error) {
+	events := testSpool(t, func(_ context.Context, _ string, batch []json.RawMessage) (int64, error) {
 		calls++
 		return lastSequence(batch), nil
 	})
-	path := daemon.eventSpool("run")
-	_ = os.MkdirAll(filepath.Dir(path), 0o700)
+	path := events.path
 	_ = os.WriteFile(path, []byte("{\"sequence\":1,\"type\":\"run.started\"}\n"), 0o600)
-	if err := daemon.flushRunEvents(t.Context(), "run"); err != nil {
+	if err := events.flush(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	// An already acknowledged prefix is not read or parsed again.
@@ -107,7 +108,7 @@ func TestSpoolSeeksAcknowledgedPrefix(t *testing.T) {
 	file, _ = os.OpenFile(path, os.O_RDWR, 0o600)
 	_, _ = file.WriteAt([]byte("BROKEN"), 0)
 	file.Close()
-	if err := daemon.flushRunEvents(t.Context(), "run"); err != nil {
+	if err := events.flush(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	var ack struct{ Cursor, Offset int64 }
@@ -123,15 +124,13 @@ func TestSpoolSeeksAcknowledgedPrefix(t *testing.T) {
 // the batch is sent again.
 func TestSpoolDoesNotCheckpointPastWhatTheControlPlaneStored(t *testing.T) {
 	calls := 0
-	daemon := spoolDaemon(t, func(context.Context, string, []json.RawMessage) (int64, error) {
+	events := testSpool(t, func(context.Context, string, []json.RawMessage) (int64, error) {
 		calls++
 		return 0, nil
 	})
-	path := daemon.eventSpool("run")
-	_ = os.MkdirAll(filepath.Dir(path), 0o700)
-	_ = os.WriteFile(path, []byte("{\"sequence\":1,\"type\":\"run.started\"}\n"), 0o600)
+	_ = os.WriteFile(events.path, []byte("{\"sequence\":1,\"type\":\"run.started\"}\n"), 0o600)
 	for range 2 {
-		if err := daemon.flushRunEvents(t.Context(), "run"); err == nil {
+		if err := events.flush(t.Context()); err == nil {
 			t.Fatal("an acknowledgment behind the batch was accepted")
 		}
 	}
@@ -141,22 +140,22 @@ func TestSpoolDoesNotCheckpointPastWhatTheControlPlaneStored(t *testing.T) {
 }
 
 func TestFlushWithoutSpoolDoesNothing(t *testing.T) {
-	daemon := spoolDaemon(t, func(context.Context, string, []json.RawMessage) (int64, error) {
+	events := testSpool(t, func(context.Context, string, []json.RawMessage) (int64, error) {
 		t.Error("sent events without a spool")
 		return 0, nil
 	})
-	if err := daemon.flushRunEvents(t.Context(), "run_missing"); err != nil {
+	if err := events.flush(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func TestStreamRunEventsFinishesInFlightFlushOnStop(t *testing.T) {
+func TestSpoolStreamFinishesInFlightFlushOnStop(t *testing.T) {
 	var mu sync.Mutex
 	var received []int64
 	calls := 0
 	inFlight := make(chan struct{})
 	release := make(chan struct{})
-	daemon := spoolDaemon(t, func(ctx context.Context, _ string, batch []json.RawMessage) (int64, error) {
+	events := testSpool(t, func(ctx context.Context, _ string, batch []json.RawMessage) (int64, error) {
 		mu.Lock()
 		calls++
 		callNum := calls
@@ -176,15 +175,12 @@ func TestStreamRunEventsFinishesInFlightFlushOnStop(t *testing.T) {
 		}
 		return lastSequence(batch), nil
 	})
-	path := daemon.eventSpool("run")
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	path := events.path
 	if err := os.WriteFile(path, []byte("{\"sequence\":1,\"type\":\"run.completed\"}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
-	stopEvents := daemon.streamRunEvents(t.Context(), "run")
+	stopEvents := events.stream(t.Context(), time.Millisecond, 10*time.Second)
 	select {
 	case <-inFlight:
 	case <-time.After(5 * time.Second):
@@ -213,7 +209,7 @@ func TestStreamRunEventsFinishesInFlightFlushOnStop(t *testing.T) {
 	// Stopping is idempotent.
 	stopEvents()
 
-	if err := daemon.flushRunEvents(t.Context(), "run"); err != nil {
+	if err := events.flush(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -226,9 +222,9 @@ func TestStreamRunEventsFinishesInFlightFlushOnStop(t *testing.T) {
 	}
 }
 
-func TestStreamRunEventsCancelsInFlightFlushWhenContextEnds(t *testing.T) {
+func TestSpoolStreamCancelsInFlightFlushWhenContextEnds(t *testing.T) {
 	inFlight := make(chan struct{})
-	daemon := spoolDaemon(t, func(ctx context.Context, _ string, _ []json.RawMessage) (int64, error) {
+	events := testSpool(t, func(ctx context.Context, _ string, _ []json.RawMessage) (int64, error) {
 		select {
 		case <-inFlight:
 		default:
@@ -237,16 +233,13 @@ func TestStreamRunEventsCancelsInFlightFlushWhenContextEnds(t *testing.T) {
 		<-ctx.Done()
 		return 0, ctx.Err()
 	})
-	path := daemon.eventSpool("run")
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	path := events.path
 	if err := os.WriteFile(path, []byte("{\"sequence\":1,\"type\":\"run.started\"}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
 	ctx, cancel := context.WithCancel(t.Context())
-	stopEvents := daemon.streamRunEvents(ctx, "run")
+	stopEvents := events.stream(ctx, time.Millisecond, 10*time.Second)
 	select {
 	case <-inFlight:
 	case <-time.After(5 * time.Second):

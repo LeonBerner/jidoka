@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/LeonBerner/jidoka/api/runner/sdk"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/runner"
@@ -142,6 +143,6 @@ func (l *Local) refreshToken(runID string) func(context.Context) (string, error)
 		if err != nil {
 			return "", err
 		}
-		return NewClient(l.config.ControlPlane, token).refreshToken(ctx, runID)
+		return sdk.RefreshToken(ctx, l.config.ControlPlane, token, runID)
 	}
 }

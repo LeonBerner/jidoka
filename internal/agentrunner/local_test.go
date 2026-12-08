@@ -3,6 +3,8 @@ package agentrunner
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -10,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"connectrpc.com/connect"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
@@ -115,14 +119,16 @@ func TestLocalStepsUseTheRunsOwnGitHubToken(t *testing.T) {
 // A run that came with a forge token starts each step with a new one from
 // the control plane.
 func TestLocalStepsGetAFreshForgeTokenFromTheControlPlane(t *testing.T) {
-	server := httptest.NewServer(newFakeControlPlane().Handler())
+	refresh := connect.NewUnaryHandler(runnerv1.RefreshTokenProcedure, func(_ context.Context, request *connect.Request[runnerv1.RefreshTokenRequest]) (*connect.Response[runnerv1.RefreshedToken], error) {
+		if request.Header().Get("Authorization") != "Bearer runner-token" {
+			return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("not the runner's token"))
+		}
+		return connect.NewResponse(&runnerv1.RefreshedToken{Token: "fresh-for-" + request.Msg.RunID}), nil
+	}, connect.WithCodec(runnerv1.Codec{}))
+	server := httptest.NewServer(http.StripPrefix("/api", refresh))
 	t.Cleanup(server.Close)
-	tokenFile := filepath.Join(t.TempDir(), "token")
-	if err := os.WriteFile(tokenFile, []byte("runner-token\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
 	output := t.TempDir()
-	local, _ := newLocal(t, config.Runner{ControlPlane: server.URL, TokenFile: tokenFile})
+	local, _ := newLocal(t, config.Runner{ControlPlane: server.URL, TokenFile: tokenFile(t)})
 	request := localRequest(runnerv1.Step{Name: "look", Run: "printf %s \"$GH_TOKEN\" > " + output + "/token"})
 	request.ForgeToken = "first"
 	if result := local.Execute(t.Context(), request); result.State != runner.StateSucceeded {

@@ -1,4 +1,4 @@
-package agentrunner
+package sdk
 
 import (
 	"context"
@@ -24,7 +24,7 @@ const welcomeTimeout = 10 * time.Second
 // by whatever needs it next. A slot that waits for a run sends its Ready on
 // the stream it waits on, and again on the next if that one breaks.
 type stream struct {
-	client *Client
+	client *client
 	hello  runnerv1.Hello
 	stop   func(runID string)
 	log    io.Writer
@@ -42,7 +42,7 @@ type stream struct {
 	worked atomic.Bool
 }
 
-func newStream(client *Client, hello runnerv1.Hello, stop func(string), log io.Writer, slots int) *stream {
+func newStream(client *client, hello runnerv1.Hello, stop func(string), log io.Writer, slots int) *stream {
 	lifetime, shutdown := context.WithCancel(context.Background())
 	return &stream{client: client, hello: hello, stop: stop, log: log, slots: max(slots, 1), lifetime: lifetime, shutdown: shutdown, dialing: make(chan struct{}, 1)}
 }

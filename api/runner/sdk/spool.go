@@ -1,4 +1,4 @@
-package agentrunner
+package sdk
 
 import (
 	"bufio"
@@ -15,19 +15,23 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-func (d *Daemon) runDirectory(runID string) string {
-	return filepath.Join(d.config.DataDirectory, "runs", runID)
+// spool is a run's events.jsonl, which its Executor appends to, and the
+// events.jsonl.ack beside it, which holds the cursor and offset of the last
+// batch the control plane stored.
+type spool struct {
+	runID string
+	path  string
+	link  link
 }
 
-func (d *Daemon) eventSpool(runID string) string {
-	return filepath.Join(d.runDirectory(runID), "events.jsonl")
+func (d *daemon) spool(runID string) *spool {
+	return &spool{runID: runID, path: filepath.Join(d.runDirectory(runID), "events.jsonl"), link: d.link}
 }
 
-// flushRunEvents sends new lines of the run's event log. The file is the spool,
-// and a torn last line is retried after the next write.
-func (d *Daemon) flushRunEvents(ctx context.Context, runID string) error {
-	path := d.eventSpool(runID)
-	cursorPath := path + ".ack"
+// flush sends the lines after the acknowledged offset. A torn last line is
+// retried after the next write.
+func (s *spool) flush(ctx context.Context) error {
+	cursorPath := s.path + ".ack"
 	type checkpoint struct {
 		Cursor int64 `json:"cursor"`
 		Offset int64 `json:"offset"`
@@ -42,7 +46,7 @@ func (d *Daemon) flushRunEvents(ctx context.Context, runID string) error {
 	if cursor < 0 || offset < 0 {
 		return errors.New("invalid event acknowledgment")
 	}
-	file, err := os.Open(path)
+	file, err := os.Open(s.path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
@@ -82,7 +86,7 @@ func (d *Daemon) flushRunEvents(ctx context.Context, runID string) error {
 			}
 			return nil
 		}
-		stored, err := d.link.sendEvents(ctx, runID, batch)
+		stored, err := s.link.sendEvents(ctx, s.runID, batch)
 		if err != nil {
 			return err
 		}
@@ -128,16 +132,17 @@ func (d *Daemon) flushRunEvents(ctx context.Context, runID string) error {
 	return send()
 }
 
-// streamRunEvents flushes activity while a run is live. The returned function
-// stops further ticks and waits for any in-flight flush to finish, so an
-// acknowledged batch is checkpointed before the final flush runs.
-func (d *Daemon) streamRunEvents(ctx context.Context, runID string) func() {
+// stream flushes every interval while a run is live, each flush for at most
+// timeout. The returned function stops further ticks and waits for any
+// in-flight flush to finish, so an acknowledged batch is checkpointed before
+// the final flush runs.
+func (s *spool) stream(ctx context.Context, interval, timeout time.Duration) func() {
 	stop := make(chan struct{})
 	finished := make(chan struct{})
 	var once sync.Once
 	go func() {
 		defer close(finished)
-		ticker := time.NewTicker(d.eventInterval)
+		ticker := time.NewTicker(interval)
 		defer ticker.Stop()
 		for {
 			select {
@@ -153,8 +158,8 @@ func (d *Daemon) streamRunEvents(ctx context.Context, runID string) func() {
 					return
 				default:
 				}
-				call, cancel := context.WithTimeout(ctx, d.callTimeoutOrDefault())
-				_ = d.flushRunEvents(call, runID)
+				call, cancel := context.WithTimeout(ctx, timeout)
+				_ = s.flush(call)
 				cancel()
 			}
 		}

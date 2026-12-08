@@ -96,6 +96,9 @@ func TestDaemonReportsDockerKindAndHarnesses(t *testing.T) {
 	if cfgProbed.Kind() != "docker (runsc)" || strings.Join(daemonProbed.installed, ",") != "claude,codex" {
 		t.Fatalf("kind = %q, installed = %v", cfgProbed.Kind(), daemonProbed.installed)
 	}
+	if hello := daemonProbed.hello(); hello.Kind != "docker (runsc)" || !hello.Probed || strings.Join(hello.Harnesses, ",") != "steps,claude,codex" || hello.Slots != 2 {
+		t.Fatalf("hello = %+v", hello)
+	}
 
 	// Explicitly configured harnesses skip probing.
 	cfgExplicit := config.Runner{
@@ -111,109 +114,6 @@ func TestDaemonReportsDockerKindAndHarnesses(t *testing.T) {
 	}
 	if cfgExplicit.Kind() != "docker" || strings.Join(daemonExplicit.installed, ",") != "pi" {
 		t.Fatalf("kind = %q, installed = %v", cfgExplicit.Kind(), daemonExplicit.installed)
-	}
-}
-
-func TestDaemonStreamsLiveEventsDuringDockerRun(t *testing.T) {
-	installFakeDocker(t, "", "claude")
-	t.Setenv("GH_TOKEN", "fixture-github")
-
-	dataDir := t.TempDir()
-	gateDir := t.TempDir()
-	gateFile := filepath.Join(gateDir, "release")
-
-	var mu sync.Mutex
-	var eventCount int
-	var liveEventsBeforeComplete int
-	var completed bool
-	liveReady := make(chan struct{}, 1)
-
-	plane := newFakeControlPlane()
-	plane.push(runnerv1.RunRequest{
-		RunID:         fixtureRun,
-		JobID:         "j_1",
-		Pipeline:      "default",
-		Repository:    "owner/repo",
-		Branch:        "jidoka/j_1",
-		Prompt:        "stream test",
-		Steps:         []runnerv1.Step{{Name: "live-step", Run: "echo '▸ Streaming live'; while [ ! -f " + gateFile + " ]; do sleep 0.02; done"}},
-		TimeoutMillis: time.Minute.Milliseconds(),
-		GitName:       "bot",
-		GitEmail:      "bot@example.test",
-	})
-	plane.events = func(events runnerv1.Events) {
-		mu.Lock()
-		defer mu.Unlock()
-		eventCount += len(events.Events)
-		if !completed && eventCount > 0 {
-			liveEventsBeforeComplete = eventCount
-			select {
-			case liveReady <- struct{}{}:
-			default:
-			}
-		}
-	}
-	plane.complete = func(_ context.Context, completion runnerv1.Completion) runnerv1.Ack {
-		mu.Lock()
-		completed = true
-		mu.Unlock()
-		return plane.record(completion)
-	}
-	server := httptest.NewServer(plane.Handler())
-	t.Cleanup(server.Close)
-
-	tokenFile := filepath.Join(t.TempDir(), "token")
-	if err := os.WriteFile(tokenFile, []byte("runner-token\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	cfg := config.Runner{
-		ControlPlane:  server.URL,
-		TokenFile:     tokenFile,
-		DataDirectory: dataDir,
-		Slots:         1,
-		Docker:        &config.Docker{Image: "ghcr.io/leonberner/jidoka-runner:latest"},
-	}
-	executor, err := NewDocker(t.Context(), cfg, io.Discard)
-	if err != nil {
-		t.Fatal(err)
-	}
-	daemon, err := NewDaemon(cfg, executor, io.Discard)
-	if err != nil {
-		t.Fatal(err)
-	}
-	daemon.pollInterval = 10 * time.Millisecond
-	daemon.eventInterval = 20 * time.Millisecond
-	daemon.heartbeatInterval = 20 * time.Millisecond
-
-	ctx, cancel := context.WithCancel(t.Context())
-	finished := make(chan struct{})
-	go func() { _ = daemon.Run(ctx); close(finished) }()
-	t.Cleanup(func() { cancel(); <-finished })
-
-	select {
-	case <-liveReady:
-	case <-time.After(15 * time.Second):
-		t.Fatal("no live events streamed to control plane before run completed")
-	}
-
-	// Release the running step inside the container.
-	if err := os.WriteFile(gateFile, []byte("go"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	waitDone(t, plane)
-	if completion := plane.completion(fixtureRun); completion.State != "succeeded" {
-		t.Fatalf("completion = %+v", completion)
-	}
-
-	mu.Lock()
-	gotLive := liveEventsBeforeComplete
-	mu.Unlock()
-	if gotLive == 0 {
-		t.Fatal("expected live events before completion")
-	}
-	if hello, _, _ := plane.seen(); hello.Kind != "docker" || !hello.Probed || strings.Join(hello.Harnesses, ",") != "steps,claude" {
-		t.Fatalf("hello = %+v", hello)
 	}
 }
 
@@ -269,7 +169,7 @@ func TestDockerDaemonSweepsOwnOrphansBeforeItAsksForARunAndLeavesSiblingsUntouch
 	)
 	polled := make(chan struct{}, 1)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if protocolRequest(r) {
+		if strings.HasPrefix(r.URL.Path, "/api"+runnerv1.ServicePath) {
 			_, statErr := os.Stat(ownOrphan)
 			mu.Lock()
 			if !pollObserved {
@@ -324,7 +224,6 @@ func TestDockerDaemonSweepsOwnOrphansBeforeItAsksForARunAndLeavesSiblingsUntouch
 	if err != nil {
 		t.Fatal(err)
 	}
-	daemonA.pollInterval = 10 * time.Millisecond
 
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
@@ -381,7 +280,7 @@ func TestDaemonLogsWarningAndContinuesWhenOrphanSweepFails(t *testing.T) {
 	}
 	polled := make(chan struct{}, 1)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if protocolRequest(r) {
+		if strings.HasPrefix(r.URL.Path, "/api"+runnerv1.ServicePath) {
 			select {
 			case polled <- struct{}{}:
 			default:
@@ -401,7 +300,6 @@ func TestDaemonLogsWarningAndContinuesWhenOrphanSweepFails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	daemon.pollInterval = 10 * time.Millisecond
 
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})

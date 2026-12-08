@@ -1,4 +1,4 @@
-package agentrunner
+package sdk
 
 import (
 	"context"
@@ -8,7 +8,6 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
 const secondRun = "run_0123456789abcdef01234568"
@@ -109,7 +108,7 @@ func TestDaemonStopsTheRunWhenTheStreamSaysCancel(t *testing.T) {
 	server := h2cServer(plane.Handler())
 	t.Cleanup(server.Close)
 	started := make(chan struct{})
-	daemon := testDaemon(t, server.URL, 1, executorFunc(func(ctx context.Context, request runnerv1.RunRequest) runner.RunResult {
+	daemon := testDaemon(t, server.URL, 1, executorFunc(func(ctx context.Context, request runnerv1.RunRequest) runnerv1.Completion {
 		close(started)
 		return untilCancelled(ctx, request)
 	}))

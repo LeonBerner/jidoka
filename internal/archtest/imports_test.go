@@ -23,6 +23,10 @@ var shared = []string{
 	"internal/ship",
 }
 
+// runnerSDK is a runner's side of the runner protocol, which any runner
+// written in Go may build on.
+const runnerSDK = "api/runner/sdk"
+
 // runnerSide runs steps. It shares only the kernel with the control plane.
 var runnerSide = []string{
 	"internal/runner/...",
@@ -75,6 +79,11 @@ var rules = []rule{
 		why:     "the contract depends on nothing else in Jidoka",
 	},
 	{
+		from:    []string{runnerSDK, "api/runner/conformance"},
+		mayOnly: []string{"api/runner/v1"},
+		why:     "a runner in Go, or a check of one, needs only the runner protocol",
+	},
+	{
 		from: []string{"internal/forge", "internal/tracker"},
 		why:  "a port depends on nothing else in Jidoka",
 	},
@@ -90,7 +99,7 @@ var rules = []rule{
 	},
 	{
 		from:    runnerSide,
-		mayOnly: append(append([]string{}, runnerSide...), shared...),
+		mayOnly: append(append([]string{runnerSDK}, runnerSide...), shared...),
 		why:     "runners share only the shared kernel with the control plane",
 	},
 	{
@@ -146,7 +155,7 @@ var rules = []rule{
 	},
 	{
 		from:    controlPlane,
-		mustNot: runnerSide,
+		mustNot: append([]string{runnerSDK + "/..."}, runnerSide...),
 		why:     "the control plane shares only the shared kernel with runners",
 	},
 	{
