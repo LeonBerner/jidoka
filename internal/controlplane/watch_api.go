@@ -20,36 +20,42 @@ const (
 	// so a burst of changes is one batch and a page that reads again after each
 	// one is not flooded.
 	watchBatchInterval = 250 * time.Millisecond
-	// watchSendTimeout is how long one message may take to reach a client. A
-	// stream lives as long as its client reads it, and a client that stops
-	// reading is dropped.
-	watchSendTimeout = 30 * time.Second
+	// defaultSendTimeout is how long one message of a stream may take to reach
+	// its client. A stream lives as long as its client reads it, and a client
+	// that stops reading is dropped.
+	defaultSendTimeout = 30 * time.Second
 	// watchEventPage is how many events WatchJob reads at a time, so a client
 	// that replays a long log never holds it all in memory.
 	watchEventPage = 200
 )
 
-// streamKey holds the response controller of a server stream, which sets the
-// deadline of each message.
+// streamKey holds the streamWriter of a stream.
 type streamKey struct{}
 
-// outliveTimeouts lets a server stream live past the server's read and write
-// timeouts, which bound a unary call and would end a stream after two minutes.
-// Each message gets its own write deadline instead (see send).
-func outliveTimeouts(next http.Handler) http.Handler {
+// streamWriter sets the write deadline of each message of one stream.
+type streamWriter struct {
+	controller *http.ResponseController
+	timeout    time.Duration
+}
+
+// outliveTimeouts lets a stream live past the server's read and write timeouts,
+// which bound a unary call and would end a stream after two minutes. Each
+// message gets its own write deadline instead (see send).
+func (s *Server) outliveTimeouts(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		controller := http.NewResponseController(w)
 		_ = controller.SetReadDeadline(time.Time{})
 		_ = controller.SetWriteDeadline(time.Time{})
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), streamKey{}, controller)))
+		writer := streamWriter{controller: controller, timeout: s.sendTimeout}
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), streamKey{}, writer)))
 	})
 }
 
 // send writes one message to a stream, which Connect flushes at once. The client
-// gets watchSendTimeout to take it.
+// gets the server's send timeout to take it.
 func send[Message any](ctx context.Context, stream interface{ Send(*Message) error }, message *Message) error {
-	if controller, ok := ctx.Value(streamKey{}).(*http.ResponseController); ok {
-		_ = controller.SetWriteDeadline(time.Now().Add(watchSendTimeout))
+	if writer, ok := ctx.Value(streamKey{}).(streamWriter); ok {
+		_ = writer.controller.SetWriteDeadline(time.Now().Add(writer.timeout))
 	}
 	return stream.Send(message)
 }

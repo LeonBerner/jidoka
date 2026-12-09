@@ -111,6 +111,9 @@ type Server struct {
 	// runnerBackstop is how often a runner that waits for a run looks again
 	// without being woken. Tests shorten it.
 	runnerBackstop time.Duration
+	// sendTimeout is how long one message of a stream may take to reach its
+	// client. Tests shorten it.
+	sendTimeout time.Duration
 }
 
 type serverState struct {
@@ -325,6 +328,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		forgejoIssuesChanged: make(chan struct{}, 1),
 		now:                  time.Now,
 		runnerBackstop:       defaultRunnerBackstop,
+		sendTimeout:          defaultSendTimeout,
 		config:               jidokaConfig,
 		store:                store,
 		runs:                 stores.Runs,

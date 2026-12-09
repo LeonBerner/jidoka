@@ -31,7 +31,8 @@ End-to-end tests of the whole run path. It holds only tests.
 - `TestLoad` (`load_test.go`) runs only with `JIDOKA_LOAD` set. It puts fake runners built on the
   runner SDK on a scheduler and API replicas on PostgreSQL, and fails when a run misses an
   objective in [docs/slo.md](../../docs/slo.md). Change an objective there and in its constant
-  together.
+  together. It also fails when a runner opens a second stream or a watched job's stream ends
+  before its run does, since each keeps one stream for the whole run.
 - Test files may import across the dependency rule; `internal/archtest` leaves them out.
 
 ## Tests
