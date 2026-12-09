@@ -97,7 +97,7 @@ github:
 | `checkpoint_retention_days` | Days to keep workspace checkpoints for terminal/non-waiting jobs (`1` to `3650`, default `7`). Superseded checkpoints are also cleaned up immediately when a job finishes, cancels, or a newer run succeeds; active `waiting` gates and resumable active jobs are never pruned |
 | `tls_cert`, `tls_key` | Serve HTTPS, and mark the sign-in cookie Secure |
 | `auth.github.enabled` | Turn on GitHub OAuth sign-in for people. Needs `GITHUB_OAUTH_CLIENT_ID` and `GITHUB_OAUTH_CLIENT_SECRET` in the environment |
-| `auth.disable_token_signin` | Turn off token sign-in at `IdentityService/SignIn`. Defaults to `true` when `auth.github.enabled` is `true`, and `false` otherwise |
+| `auth.disable_token_signin` | Turn off token sign-in at `IdentityService/SignIn`. Browser sessions a token signed in stop working once the control plane restarts with it on. Defaults to `true` when `auth.github.enabled` is `true`, and `false` otherwise |
 | `auth.allow_token_only_public` | Allow token-only sign-in when `public_url` is not loopback. Defaults to `false` |
 | `auth.bootstrap_admin` | First admin account in `github:<login>` format. Overridden by `JIDOKA_BOOTSTRAP_ADMIN`. Inert after the first admin signs in |
 | `github.handle` | The bot's login. Use a dedicated account. With a GitHub App, runs commit as the app's bot account instead |
