@@ -19,6 +19,7 @@ import (
 )
 
 const candidatePipeline = `description: The candidate.
+merge_gate_run: merge
 steps:
   - name: checkout
     run: git-clone
@@ -54,7 +55,7 @@ func TestAnEvalJobRunsWithItsCandidateFromItsBaseCommit(t *testing.T) {
 	// Another replica, with another factory and no cache, queues and hands out the run.
 	other := restartedOn(e, loadSources(t, sourcesWith(quickPipeline, "newer rules")), time.Hour, "bot-one", true)
 	request := assignRun(t, other)
-	if len(request.Steps) != 3 || request.Steps[1].Run != "candidate.sh" || request.Files["prompts/rules.md"] != "candidate rules" {
+	if len(request.Steps) != 2 || request.Steps[1].Run != "candidate.sh" || request.Files["prompts/rules.md"] != "candidate rules" {
 		t.Fatalf("the eval run did not get its candidate: steps = %+v, files = %v", request.Steps, request.Files)
 	}
 	if request.BaseSHA != evalBase || request.Vars["auto_merge"] != "false" {
@@ -81,9 +82,7 @@ func TestAnEvalJobsPullRequestIsNeverMerged(t *testing.T) {
 	run := assignRun(t, e)
 	completion := succeed(runnerv1.OutcomeNoChange, "Opened https://github.com/owner/repo/pull/42")
 	completion.Ship = &runnerv1.Ship{Verdict: ship.Accepted, WithoutReview: true, Head: "sha1", MergeGateDecision: "approve", MergeGateRisk: "low"}
-	if err := e.Complete(t.Context(), run.RunID, completion); err != nil {
-		t.Fatal(err)
-	}
+	handOver(t, e, run, completion)
 	checkPRs(t, e)
 	checkPRs(t, e)
 	got := jobOf(t, e, job.ID)

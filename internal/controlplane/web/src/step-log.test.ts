@@ -202,6 +202,139 @@ test("groupExecutions stitches gate-resumed runs into one attempt while keeping 
     ]))).toStrictEqual([[1, ["run_1"]], [2, ["run_2"]]]);
 });
 
+const head = "abc1234def5678901234567890abcdef12345678";
+
+test("a merge gate run is part of the attempt of the run that opened its pull request, and so is its retry", () => {
+  expect(attempt(groupExecutions([
+      run({ id: "run_1", state: RunState.SUCCEEDED }),
+      run({ id: "run_2", state: RunState.QUEUED, headSha: head }),
+    ]))).toStrictEqual([[1, ["run_1", "run_2"]]]);
+
+  // A lost runner: the merge gate run is retried with the same head.
+  expect(attempt(groupExecutions([
+      run({ id: "run_1", state: RunState.SUCCEEDED }),
+      run({ id: "run_2", state: RunState.INTERRUPTED, headSha: head }),
+      run({ id: "run_3", state: RunState.SUCCEEDED, headSha: head }),
+    ]))).toStrictEqual([[1, ["run_1", "run_2", "run_3"]]]);
+
+  // A gate, the run that resumed after it and opened the pull request, then the merge gate run.
+  expect(attempt(groupExecutions([
+      run({ id: "run_1", state: RunState.WAITING }),
+      run({ id: "run_2", state: RunState.SUCCEEDED, resumeFromStep: "implement" }),
+      run({ id: "run_3", state: RunState.SUCCEEDED, headSha: head }),
+    ]))).toStrictEqual([[1, ["run_1", "run_2", "run_3"]]]);
+
+  // A fix run the PR Steward queued is a new attempt, and the merge gate run of its new head joins it.
+  expect(attempt(groupExecutions([
+      run({ id: "run_1", state: RunState.SUCCEEDED }),
+      run({ id: "run_2", state: RunState.SUCCEEDED, headSha: head }),
+      run({ id: "run_3", state: RunState.SUCCEEDED }),
+      run({ id: "run_4", state: RunState.RUNNING, headSha: "fedcba9876543210" }),
+    ]))).toStrictEqual([[1, ["run_1", "run_2"]], [2, ["run_3", "run_4"]]]);
+});
+
+// opened is the run that opened the pull request, in the shipped default
+// pipeline, whose merge gate run is checkout, merge-gate and merge.
+const opened = run({
+  id: "run_1",
+  state: RunState.SUCCEEDED,
+  runner: "vm-1",
+  steps: [
+    result("checkout", StepState.SUCCEEDED, { duration: 4000 }),
+    result("implement", StepState.SUCCEEDED, { duration: 50000 }),
+    result("publish", StepState.SUCCEEDED, { duration: 3000 }),
+  ],
+});
+const defaultPipeline = ["checkout", "implement", "publish", "merge-gate", "merge"].map(name => pipelineStep({ name }));
+const restores = (list: { name: string; restore?: { runId: string; runner: string; head: string; state: string; output: string } }[]) =>
+  list.filter(step => step.restore).map(({ name, restore }) => [name, restore?.runId, restore?.runner, restore?.head, restore?.state, restore?.output]);
+
+test("a merge gate run continues its attempt after publish, with its checkout of the head tucked under publish", () => {
+  const mergeGate = run({
+    id: "run_2",
+    state: RunState.SUCCEEDED,
+    runner: "vm-2",
+    headSha: head,
+    steps: [
+      result("checkout", StepState.SUCCEEDED, { duration: 2000 }),
+      result("merge-gate", StepState.SUCCEEDED, { duration: 20000 }),
+      result("merge", StepState.SUCCEEDED, { duration: 1000 }),
+    ],
+  });
+  const eventsByRun = {
+    run_1: [started("checkout"), output("Cloned origin/main\n"), started("implement"), started("publish"), output("Opened #12\n")],
+    run_2: [started("checkout"), output("HEAD is now at abc1234\n"), started("merge-gate"), output("risk: low\n"), started("merge")],
+  };
+
+  const stitched = stitchExecution([opened, mergeGate], eventsByRun, { job: job({ state: JobState.DONE }), isLatest: true });
+  expect(stitched.status).toBe("succeeded");
+  expect(stitched.list.map(s => [s.name, s.state, s.durationMillis ?? null])).toStrictEqual([
+      ["checkout", "succeeded", 4000],
+      ["implement", "succeeded", 50000],
+      ["publish", "succeeded", 3000],
+      ["merge-gate", "succeeded", 20000],
+      ["merge", "succeeded", 1000],
+    ]);
+  expect(stitched.list[0].output, "checkout keeps the first run's clone").toBe("Cloned origin/main\n");
+  expect(stitched.list[3].output).toBe("risk: low\n");
+  expect(restores(stitched.list)).toStrictEqual([["publish", "run_2", "vm-2", head, "succeeded", "HEAD is now at abc1234\n"]]);
+  expect(stitched.orphanRestores).toStrictEqual([]);
+  expect(pipeline(defaultPipeline, stitched.list, stitched.status).map(s => s.state)).toStrictEqual(["succeeded", "succeeded", "succeeded", "succeeded", "succeeded"]);
+});
+
+test("a retried merge gate run takes the place of the one whose runner was lost", () => {
+  const lost = run({ id: "run_2", state: RunState.INTERRUPTED, runner: "vm-2", headSha: head });
+  const retried = run({
+    id: "run_3",
+    state: RunState.FAILED,
+    runner: "vm-3",
+    headSha: head,
+    steps: [
+      result("checkout", StepState.SUCCEEDED, { duration: 2000 }),
+      result("merge-gate", StepState.FAILED, { duration: 9000, error: "the agent exited 1" }),
+      result("merge", StepState.SKIPPED),
+    ],
+  });
+  const eventsByRun = {
+    run_2: [started("checkout"), output("HEAD is now at abc1234 (vm-2)\n"), started("merge-gate"), output("rating\n")],
+    run_3: [started("checkout"), output("HEAD is now at abc1234 (vm-3)\n"), started("merge-gate"), output("gave up\n")],
+  };
+
+  const stitched = stitchExecution([opened, lost, retried], eventsByRun, { job: job({ state: JobState.FAILED }), isLatest: true });
+  expect(stitched.status).toBe("failed");
+  expect(stitched.list.map(s => [s.name, s.state, s.output])).toStrictEqual([
+      ["checkout", "succeeded", ""],
+      ["implement", "succeeded", ""],
+      ["publish", "succeeded", ""],
+      ["merge-gate", "failed", "gave up\n"],
+      ["merge", "skipped", ""],
+    ]);
+  expect(restores(stitched.list)).toStrictEqual([["publish", "run_3", "vm-3", head, "succeeded", "HEAD is now at abc1234 (vm-3)\n"]]);
+});
+
+test("while the merge gate run waits for a runner, the attempt is queued and keeps the steps of the run before it", () => {
+  const queued = run({ id: "run_2", state: RunState.QUEUED, headSha: head });
+
+  const stitched = stitchExecution([opened, queued], {}, { job: job({ state: JobState.RUNNING }), isLatest: true });
+  expect(stitched.status).toBe("queued");
+  expect(stitched.list.map(s => [s.name, s.state])).toStrictEqual([["checkout", "succeeded"], ["implement", "succeeded"], ["publish", "succeeded"]]);
+  expect(restores(stitched.list)).toStrictEqual([]);
+  expect(stitched.orphanRestores).toStrictEqual([]);
+  expect(pipeline(defaultPipeline, stitched.list, stitched.status).map(s => [s.name, s.state]), "the strip shows the merge gate run's steps to come").toStrictEqual([
+      ["checkout", "succeeded"],
+      ["implement", "succeeded"],
+      ["publish", "succeeded"],
+      ["merge-gate", "pending"],
+      ["merge", "pending"],
+    ]);
+
+  // Once a runner takes it, its checkout of the head is the attempt's work in progress.
+  const checkingOut = stitchExecution([opened, run({ id: "run_2", state: RunState.RUNNING, runner: "vm-2", headSha: head })], { run_2: [started("checkout")] }, { job: job({ state: JobState.RUNNING }), isLatest: true });
+  expect(checkingOut.status).toBe("running");
+  expect(checkingOut.activeRestore && [checkingOut.activeRestore.runId, checkingOut.activeRestore.head, checkingOut.activeRestore.state]).toStrictEqual(["run_2", head, "running"]);
+  expect(checkingOut.list.map(s => s.state), "no step of the first run turns back to running").toStrictEqual(["succeeded", "succeeded", "succeeded"]);
+});
+
 test("stitchExecution merges gate-resumed steps, preserves pre-gate logs, and tucks resumed checkout into restore", () => {
   const run1 = run({
     id: "run_1",

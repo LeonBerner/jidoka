@@ -100,8 +100,11 @@ type Run struct {
 	// FactorySnapshot is the hash of the factory and settings that were current
 	// when the run was queued. It is empty for a run queued before snapshots.
 	FactorySnapshot string
-	StartedAt       *time.Time
-	EndedAt         *time.Time
+	// Head is the pull request head a merge gate run judges. Every other run
+	// has none.
+	Head      string
+	StartedAt *time.Time
+	EndedAt   *time.Time
 }
 
 // newRun reads a run from what the queries return. Every query that lists
@@ -123,6 +126,7 @@ func newRun(row sqlitedb.GetRunRow) (Run, error) {
 		CheckpointRunID: row.CheckpointRunID,
 		CancelRequested: row.CancelRequestedAt.Valid,
 		FactorySnapshot: row.FactorySnapshot,
+		Head:            row.HeadSha,
 		StartedAt:       database.ParseTime(row.StartedAt),
 		EndedAt:         database.ParseTime(row.EndedAt),
 	}

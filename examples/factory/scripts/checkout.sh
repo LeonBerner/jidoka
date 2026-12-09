@@ -1,6 +1,8 @@
 #!/bin/sh
 # Clone the job's repository into the workspace and switch to the job's branch.
-# A job that is run again after a lost runner goes on from what it pushed.
+# A job that is run again after a lost runner goes on from what it pushed. A
+# merge gate run switches to the pull request's head that the runs before it
+# left, $JIDOKA_HEAD_SHA, so it judges that commit and no later one.
 set -e
 delay="${JIDOKA_CLONE_RETRY_DELAY:-2}"
 attempt=1
@@ -24,6 +26,11 @@ if [ -n "${JIDOKA_BASE_BRANCH:-}" ]; then
     echo "checkout: target base branch '$JIDOKA_BASE_BRANCH' does not exist on origin" >&2
     exit 1
   fi
+fi
+if [ -n "${JIDOKA_HEAD_SHA:-}" ]; then
+  git cat-file -e "$JIDOKA_HEAD_SHA^{commit}" 2> /dev/null || git fetch --quiet origin "$JIDOKA_HEAD_SHA"
+  git switch -c "$JIDOKA_BRANCH" "$JIDOKA_HEAD_SHA"
+  exit 0
 fi
 if git switch "$JIDOKA_BRANCH" 2> /dev/null; then
   exit 0

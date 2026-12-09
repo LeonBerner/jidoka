@@ -48,6 +48,24 @@ working | run ended: pull request ready and open, input waiting | -> working
     do  report "pr_ready: Opened a fix."
     do  drop checkpoints
     do  tell pr
+working | run ended: pull request for the merge gate run | -> working
+    set PRNumber = "7"
+    set PROpenedAt = 2026-01-02T10:00:00Z
+    set MergeGateHead = "abc123"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate_head":"abc123"}
+    do  report "pr_ready: Opened a fix."
+    do  post "Opened a PR: https://forge.test/pr/7"
+    do  drop checkpoints
+    do  tell pr
+working | run ended: pull request for the merge gate run, input waiting | -> working
+    set PRNumber = "7"
+    set PROpenedAt = 2026-01-02T10:00:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7}
+    do  report "pr_ready: Opened a fix."
+    do  drop checkpoints
+    do  tell pr
 working | run ended: pull request ready but none open | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"succeeded","outcome":"pr_ready"}
@@ -206,6 +224,24 @@ working (automation) | run ended: pull request ready and open | -> pr_ready
     do  drop checkpoints
     do  tell pr
 working (automation) | run ended: pull request ready and open, input waiting | -> working
+    set PRNumber = "7"
+    set PROpenedAt = 2026-01-02T10:00:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7}
+    do  report "pr_ready: Opened a fix."
+    do  drop checkpoints
+    do  tell pr
+working (automation) | run ended: pull request for the merge gate run | -> working
+    set PRNumber = "7"
+    set PROpenedAt = 2026-01-02T10:00:00Z
+    set MergeGateHead = "abc123"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate_head":"abc123"}
+    do  report "pr_ready: Opened a fix."
+    do  post "Opened a PR: https://forge.test/pr/7"
+    do  drop checkpoints
+    do  tell pr
+working (automation) | run ended: pull request for the merge gate run, input waiting | -> working
     set PRNumber = "7"
     set PROpenedAt = 2026-01-02T10:00:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
@@ -384,6 +420,26 @@ working (retries used up) | run ended: pull request ready and open, input waitin
     do  report "pr_ready: Opened a fix."
     do  drop checkpoints
     do  tell pr
+working (retries used up) | run ended: pull request for the merge gate run | -> working
+    set PRNumber = "7"
+    set PROpenedAt = 2026-01-02T10:00:00Z
+    set RetryAt = nil
+    set MergeGateHead = "abc123"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate_head":"abc123"}
+    do  report "pr_ready: Opened a fix."
+    do  post "Opened a PR: https://forge.test/pr/7"
+    do  drop checkpoints
+    do  tell pr
+working (retries used up) | run ended: pull request for the merge gate run, input waiting | -> working
+    set PRNumber = "7"
+    set PROpenedAt = 2026-01-02T10:00:00Z
+    set RetryAt = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7}
+    do  report "pr_ready: Opened a fix."
+    do  drop checkpoints
+    do  tell pr
 working (retries used up) | run ended: pull request ready but none open | -> failed
     set RetryAt = nil
     set UpdatedAt = 2026-01-02T12:00:00Z
@@ -525,6 +581,8 @@ waiting | run ended: waiting at a gate with a timeout | illegal: the job is not 
 waiting | run ended: waiting at a gate without a timeout | illegal: the job is not working
 waiting | run ended: pull request ready and open | illegal: the job is not working
 waiting | run ended: pull request ready and open, input waiting | illegal: the job is not working
+waiting | run ended: pull request for the merge gate run | illegal: the job is not working
+waiting | run ended: pull request for the merge gate run, input waiting | illegal: the job is not working
 waiting | run ended: pull request ready but none open | illegal: the job is not working
 waiting | run ended: no change | illegal: the job is not working
 waiting | run ended: no change, pull request left open | illegal: the job is not working
@@ -597,6 +655,8 @@ pr_ready | run ended: waiting at a gate with a timeout | illegal: the job is not
 pr_ready | run ended: waiting at a gate without a timeout | illegal: the job is not working
 pr_ready | run ended: pull request ready and open | illegal: the job is not working
 pr_ready | run ended: pull request ready and open, input waiting | illegal: the job is not working
+pr_ready | run ended: pull request for the merge gate run | illegal: the job is not working
+pr_ready | run ended: pull request for the merge gate run, input waiting | illegal: the job is not working
 pr_ready | run ended: pull request ready but none open | illegal: the job is not working
 pr_ready | run ended: no change | illegal: the job is not working
 pr_ready | run ended: no change, pull request left open | illegal: the job is not working
@@ -727,6 +787,8 @@ done | run ended: waiting at a gate with a timeout | illegal: the job is not wor
 done | run ended: waiting at a gate without a timeout | illegal: the job is not working
 done | run ended: pull request ready and open | illegal: the job is not working
 done | run ended: pull request ready and open, input waiting | illegal: the job is not working
+done | run ended: pull request for the merge gate run | illegal: the job is not working
+done | run ended: pull request for the merge gate run, input waiting | illegal: the job is not working
 done | run ended: pull request ready but none open | illegal: the job is not working
 done | run ended: no change | illegal: the job is not working
 done | run ended: no change, pull request left open | illegal: the job is not working
@@ -792,6 +854,8 @@ failed | run ended: waiting at a gate with a timeout | illegal: the job is not w
 failed | run ended: waiting at a gate without a timeout | illegal: the job is not working
 failed | run ended: pull request ready and open | illegal: the job is not working
 failed | run ended: pull request ready and open, input waiting | illegal: the job is not working
+failed | run ended: pull request for the merge gate run | illegal: the job is not working
+failed | run ended: pull request for the merge gate run, input waiting | illegal: the job is not working
 failed | run ended: pull request ready but none open | illegal: the job is not working
 failed | run ended: no change | illegal: the job is not working
 failed | run ended: no change, pull request left open | illegal: the job is not working
@@ -866,6 +930,8 @@ cancelled | run ended: waiting at a gate with a timeout | illegal: the job is no
 cancelled | run ended: waiting at a gate without a timeout | illegal: the job is not working
 cancelled | run ended: pull request ready and open | illegal: the job is not working
 cancelled | run ended: pull request ready and open, input waiting | illegal: the job is not working
+cancelled | run ended: pull request for the merge gate run | illegal: the job is not working
+cancelled | run ended: pull request for the merge gate run, input waiting | illegal: the job is not working
 cancelled | run ended: pull request ready but none open | illegal: the job is not working
 cancelled | run ended: no change | illegal: the job is not working
 cancelled | run ended: no change, pull request left open | illegal: the job is not working
@@ -975,6 +1041,26 @@ working (traced) | run ended: pull request ready and open | -> pr_ready
     do  tell pr
     do  trace run run_2
 working (traced) | run ended: pull request ready and open, input waiting | -> working
+    set PRNumber = "7"
+    set PROpenedAt = 2026-01-02T10:00:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7}
+    do  report "pr_ready: Opened a fix."
+    do  drop checkpoints
+    do  tell pr
+    do  trace run run_2
+working (traced) | run ended: pull request for the merge gate run | -> working
+    set PRNumber = "7"
+    set PROpenedAt = 2026-01-02T10:00:00Z
+    set MergeGateHead = "abc123"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate_head":"abc123"}
+    do  report "pr_ready: Opened a fix."
+    do  post "Opened a PR: https://forge.test/pr/7"
+    do  drop checkpoints
+    do  tell pr
+    do  trace run run_2
+working (traced) | run ended: pull request for the merge gate run, input waiting | -> working
     set PRNumber = "7"
     set PROpenedAt = 2026-01-02T10:00:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
@@ -1124,6 +1210,8 @@ pr_ready (traced) | run ended: waiting at a gate with a timeout | illegal: the j
 pr_ready (traced) | run ended: waiting at a gate without a timeout | illegal: the job is not working
 pr_ready (traced) | run ended: pull request ready and open | illegal: the job is not working
 pr_ready (traced) | run ended: pull request ready and open, input waiting | illegal: the job is not working
+pr_ready (traced) | run ended: pull request for the merge gate run | illegal: the job is not working
+pr_ready (traced) | run ended: pull request for the merge gate run, input waiting | illegal: the job is not working
 pr_ready (traced) | run ended: pull request ready but none open | illegal: the job is not working
 pr_ready (traced) | run ended: no change | illegal: the job is not working
 pr_ready (traced) | run ended: no change, pull request left open | illegal: the job is not working
@@ -1252,6 +1340,8 @@ failed (traced) | run ended: waiting at a gate with a timeout | illegal: the job
 failed (traced) | run ended: waiting at a gate without a timeout | illegal: the job is not working
 failed (traced) | run ended: pull request ready and open | illegal: the job is not working
 failed (traced) | run ended: pull request ready and open, input waiting | illegal: the job is not working
+failed (traced) | run ended: pull request for the merge gate run | illegal: the job is not working
+failed (traced) | run ended: pull request for the merge gate run, input waiting | illegal: the job is not working
 failed (traced) | run ended: pull request ready but none open | illegal: the job is not working
 failed (traced) | run ended: no change | illegal: the job is not working
 failed (traced) | run ended: no change, pull request left open | illegal: the job is not working

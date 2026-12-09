@@ -10,6 +10,7 @@
     "branch": "jidoka/j_0123456789abcdef",
     "base_branch": "main",
     "base_sha": "5555555555555555555555555555555555555555",
+    "head_sha": "6666666666666666666666666666666666666666",
     "vars": {
       "repo": "owner/repo"
     },

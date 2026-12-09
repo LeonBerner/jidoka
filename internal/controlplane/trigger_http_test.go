@@ -315,7 +315,9 @@ func TestOnMergeControlPlaneFakeGHCapturesMergeSHA(t *testing.T) {
 				OnMerge: []factory.TriggerSpec{
 					{Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}},
 				},
+				MergeGateRun: "merge",
 				Steps: []runnerv1.Step{
+					{Name: "checkout", Run: "true"},
 					{Name: "build", Run: "true"},
 					{Name: "merge", Run: "jidoka merge"},
 				},
@@ -360,7 +362,17 @@ func TestOnMergeControlPlaneFakeGHCapturesMergeSHA(t *testing.T) {
 	f.mustComplete(t, f.token, runReq.RunID, runnerv1.Completion{
 		State:  string(runs.Succeeded),
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Opened PR #7."},
-		Ship:   &runnerv1.Ship{Verdict: ship.Accepted, Head: "fakehead"},
+	})
+	// The merge gate run hands the pull request over at the head it judged.
+	advance(t, f.server.engine, parentJob.Id)
+	gateReq, err := f.server.engine.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
+	if err != nil || gateReq == nil || gateReq.HeadSHA == "" {
+		t.Fatalf("merge gate run = %+v, err = %v", gateReq, err)
+	}
+	f.mustComplete(t, f.token, gateReq.RunID, runnerv1.Completion{
+		State:  string(runs.Succeeded),
+		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Merges once its checks pass."},
+		Ship:   &runnerv1.Ship{Verdict: ship.Accepted, Head: gateReq.HeadSHA},
 	})
 
 	// Looking at the PR auto-merges it through the GitHub forge (gh pr merge, then pr view --json mergeCommit) and fires on_merge with MergeSHA.

@@ -69,6 +69,7 @@ func (d durableDatabase) engine(t *testing.T) *Engine {
 		Snapshots: factory.NewStore(db, store),
 		Factory: &factory.Factory{Pipelines: map[string]factory.Pipeline{
 			"default":       testPipeline(),
+			"merging":       mergingPipeline(),
 			"gated":         gatedPipeline("gated", 0),
 			"gated-briefly": gatedPipeline("gated-briefly", 5*time.Second),
 			"retrying": retryingPipeline("retrying", factory.Retry{
@@ -146,6 +147,22 @@ func claim(t *testing.T, e *Engine) *runnerv1.RunRequest {
 		return request != nil
 	})
 	return request
+}
+
+// handsOver ends the job's run that opens its pull request, then the merge
+// gate run its workflow queues next, with completion.
+func handsOver(t *testing.T, e *Engine, completion runnerv1.Completion) {
+	t.Helper()
+	if err := e.Complete(t.Context(), claim(t, e).RunID, succeed(runnerv1.OutcomeNoChange, "Opened a pull request.")); err != nil {
+		t.Fatal(err)
+	}
+	gate := claim(t, e)
+	if gate.HeadSHA == "" {
+		t.Fatalf("run %s is not a merge gate run", gate.RunID)
+	}
+	if err := e.Complete(t.Context(), gate.RunID, completion); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func pauseAtTheGate(t *testing.T, e *Engine, run *runnerv1.RunRequest) {
@@ -315,12 +332,10 @@ func TestADurableJobWaitsForItsChecksAndMerges(t *testing.T) {
 	fakeForge(e).SetPull("owner/repo", &forgetest.Pull{PR: pending, Checks: []forge.Check{{Name: "test", State: forge.CheckPending}}})
 	d := db.durable(t, e)
 	lead(t, d)
-	job := startDurableJob(t, d, "default")
+	job := startDurableJob(t, d, "merging")
 	completion := succeed(runnerv1.OutcomeNoChange, "Merges once its checks pass.")
 	completion.Ship = &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"}
-	if err := e.Complete(t.Context(), claim(t, e).RunID, completion); err != nil {
-		t.Fatal(err)
-	}
+	handsOver(t, e, completion)
 	reaches(t, e, job.ID, jobs.PRReady)
 	time.Sleep(10 * e.PRInterval)
 	if got := jobOf(t, e, job.ID); got.State != jobs.PRReady || got.Shipping == "" {

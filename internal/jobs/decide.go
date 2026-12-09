@@ -387,10 +387,18 @@ func runEnded(job Job, e RunEnded, now time.Time) (Job, []Effect) {
 	if c.state == PRReady && e.UnreadInput {
 		c.state, c.mergeGate = Working, nil
 	}
+	// A pull request that the pipeline's merge gate run judges waits for it.
+	judged := c.state == PRReady && e.MergeGateHead != ""
+	if judged {
+		c.state = Working
+	}
 	// A run that settled its turn starts the next one afresh. A lost runner's
 	// next run resumes where it would have.
 	settled := status == runs.Succeeded || status == runs.Failed || status == runs.TimedOut || status == runs.Waiting
 	next, moved := move(job, c, now, settled)
+	if judged {
+		next = next.judge(e.MergeGateHead)
+	}
 	effects = append(effects, moved...)
 	if c.state != Done && c.state != Cancelled {
 		switch {

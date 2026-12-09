@@ -218,7 +218,7 @@ func TestKillingTheControlPlaneDuringACIWaitLeavesTheOutcomeUnchanged(t *testing
 	if mergedMessages != 1 {
 		t.Fatalf("the job says it merged %d times: %+v", mergedMessages, entries)
 	}
-	if history, err := c.runs.ForJob(t.Context(), job.ID); err != nil || len(history) != 1 {
-		t.Fatalf("runs = %+v, err = %v", history, err)
+	if history, err := c.runs.ForJob(t.Context(), job.ID); err != nil || len(history) != 2 || history[1].Head == "" {
+		t.Fatalf("runs = %+v, err = %v; want the run that opened the pull request and its merge gate run", history, err)
 	}
 }

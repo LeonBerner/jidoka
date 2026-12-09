@@ -143,11 +143,11 @@ func TestAJobFromIntakeToMergeIsOneTraceThatCarriesNoText(t *testing.T) {
 	}
 	eventually(t, "the job's span", func() bool { return len(named(receiver.received(), "job")) > 0 })
 	history, err := s.runs.ForJob(t.Context(), created.Id)
-	if err != nil || len(history) != 1 {
-		t.Fatalf("runs = %+v, err = %v", history, err)
+	if err != nil || len(history) != 2 {
+		t.Fatalf("runs = %+v, err = %v; want the run that opened the pull request and its merge gate run", history, err)
 	}
-	runID := history[0].ID
-	eventually(t, "the run's spans", func() bool { return len(named(receiver.received(), "run")) > 0 })
+	runID, judgeID := history[0].ID, history[1].ID
+	eventually(t, "both runs' spans", func() bool { return len(named(receiver.received(), "run")) == 2 })
 	spans := receiver.received()
 
 	t.Run("it is one trace, with one root", func(t *testing.T) {
@@ -182,15 +182,32 @@ func TestAJobFromIntakeToMergeIsOneTraceThatCarriesNoText(t *testing.T) {
 	parent := func(span *tracepb.Span) *tracepb.Span { return byID[hex.EncodeToString(span.ParentSpanId)] }
 
 	t.Run("a run holds its steps and a step its agent", func(t *testing.T) {
-		job, run := named(spans, "job")[0], named(spans, "run")[0]
-		if parent(run) != job || attrs(run)["jidoka.run.id"] != runID || attrs(job)["jidoka.job.id"] != created.Id || attrs(job)["jidoka.job.state"] != "done" {
-			t.Errorf("job = %v, run = %v", attrs(job), attrs(run))
+		job := named(spans, "job")[0]
+		runs := map[string]*tracepb.Span{}
+		for _, run := range named(spans, "run") {
+			if parent(run) != job {
+				t.Errorf("run %v is not under the job", attrs(run))
+			}
+			runs[fmt.Sprint(attrs(run)["jidoka.run.id"])] = run
 		}
-		for _, name := range []string{"step checkout", "step implement", "step publish", "step merge-gate", "step merge"} {
+		run, judge := runs[runID], runs[judgeID]
+		if run == nil || judge == nil || attrs(job)["jidoka.job.id"] != created.Id || attrs(job)["jidoka.job.state"] != "done" {
+			t.Fatalf("job = %v, runs = %v", attrs(job), runs)
+		}
+		for _, name := range []string{"step implement", "step publish"} {
 			steps := named(spans, name)
 			if len(steps) != 1 || parent(steps[0]) != run {
-				t.Errorf("%q: %d spans, want one under the run", name, len(steps))
+				t.Errorf("%q: %d spans, want one under the first run", name, len(steps))
 			}
+		}
+		for _, name := range []string{"step merge-gate", "step merge"} {
+			steps := named(spans, name)
+			if len(steps) != 1 || parent(steps[0]) != judge {
+				t.Errorf("%q: %d spans, want one under the merge gate run", name, len(steps))
+			}
+		}
+		if checkouts := named(spans, "step checkout"); len(checkouts) != 2 {
+			t.Errorf("%d checkout spans, want one in each run", len(checkouts))
 		}
 		steps := named(spans, "step implement")
 		if len(steps) != 1 {

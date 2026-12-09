@@ -1,11 +1,11 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronRight } from "lucide-react";
-import { CodeBlock } from "@/components/ui/code";
+import { Code, CodeBlock } from "@/components/ui/code";
 import { Disclosure } from "@/components/ui/disclosure";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusIcon } from "@/components/ui/status-icon";
 import { cn, focusRing } from "@/lib/utils";
-import { gateDecisionNote, outputLimit, spend, spendTitle, stepTime, type StepView, type WorkspaceRestore as Restore } from "../step-log";
+import { gateDecisionNote, outputLimit, shortSha, spend, spendTitle, stepTime, type StepView, type WorkspaceRestore as Restore } from "../step-log";
 import { stepAndon, stepStatusText, stepTone, stoppedStep } from "./states";
 
 const followSlack = 24;
@@ -62,20 +62,31 @@ export function StepLog({ text, trimmed = false, label }: { text: string; trimme
   </div>;
 }
 
-// WorkspaceRestore tucks the resumed checkout's output under the approved gate
-// it followed. It stays closed unless the restore itself failed.
+// restoreWords says what a restore did: a resumed run brought its workspace
+// back, or a merge gate run checked out the pull request's head.
+function restoreWords({ head }: Restore, failed: boolean, running: boolean): string {
+  if (head) return failed ? "Merge gate run could not check out" : running ? "Merge gate run checking out" : "Merge gate run checked out";
+  return failed ? "Workspace restore failed" : running ? "Restoring workspace" : "Workspace restored";
+}
+
+// WorkspaceRestore tucks the checkout of a run that continued the attempt under
+// the step it continued after: a resumed run's under the approved gate, a merge
+// gate run's under the step before it. It stays closed unless the checkout
+// itself failed.
 export function WorkspaceRestore({ restore, now }: { restore: Restore; now: number }) {
   const failed = restore.state === "failed" || restore.state === "timed_out";
   const running = restore.state === "running";
   const [open, setOpen] = useState(failed);
   useEffect(() => { if (failed) setOpen(true); }, [failed]);
+  const words = restoreWords(restore, failed, running);
+  const head = shortSha(restore.head);
   const on = restore.runner ? ` on ${restore.runner}` : "";
-  const label = failed ? `Workspace restore failed${on}` : running ? `Restoring workspace${on}` : `Workspace restored${on}`;
+  const label = `${words}${head ? ` ${head}` : ""}${on}`;
   const state = failed ? "stopped" : running ? "running" : "done";
   const duration = stepTime(restore, now);
   const line = <>
     <StatusIcon state={state} className="size-(--size-icon-sm)" />
-    <span className={cn(failed ? "font-medium text-(--status-stopped-fg)" : "text-text-secondary")}>{label}</span>
+    <span className={cn(failed ? "font-medium text-(--status-stopped-fg)" : "text-text-secondary")}>{words}{head && <> <Code title={restore.head}>{head}</Code></>}{on}</span>
     {restore.error && <span className="min-w-0 flex-1 truncate text-(--status-stopped-fg)">{restore.error}</span>}
     {duration && <span className="ml-auto text-xs text-text-tertiary tabular-nums">{duration}</span>}
   </>;

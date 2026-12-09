@@ -22,6 +22,9 @@ type NewRun struct {
 	CheckpointRunID string
 	// FactorySnapshot is the hash of the factory snapshot the run is promised.
 	FactorySnapshot string
+	// Head makes the run a merge gate run, which judges this pull request
+	// head. Empty for every other run.
+	Head string
 }
 
 // Enqueue adds a queued agent run, inside the caller's transaction tx, and
@@ -44,6 +47,7 @@ func (s *Store) Enqueue(ctx context.Context, tx *sql.Tx, run NewRun, now time.Ti
 		ResumeFromStep:  run.ResumeFromStep,
 		CheckpointRunID: run.CheckpointRunID,
 		FactorySnapshot: run.FactorySnapshot,
+		HeadSha:         run.Head,
 		QueuedAt:        stamp(now),
 	}); err != nil {
 		return Run{}, err

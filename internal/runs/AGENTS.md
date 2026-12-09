@@ -30,6 +30,8 @@ A run's lifecycle, and the store that records each run and what it leaves behind
   times, tokens and tool calls the runner reported. The job's trace builds its spans from them
   ([ADR 0011](../../docs/adr/0011-job-traces-from-the-outbox.md)), so a step's position is also
   the number in its span's ID.
+- A merge gate run has `head_sha`, the pull request head it judges, and every other run has
+  none. A run is queued with it once and it never changes.
 - A run keeps the change its runner measured when it ended (`base_sha`, `files_changed`,
   `additions`, `deletions`), all NULL counts when it measured none. `ChangesByJob` gives each job
   the base of its oldest measured run, where its work began, and the change of its newest.

@@ -84,7 +84,7 @@ func TestEachStepOfATracedRunCarriesItsSpansTraceparent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(request.Steps) != 3 {
+	if len(request.Steps) != len(testPipeline().Steps) {
 		t.Fatalf("steps = %d", len(request.Steps))
 	}
 	for position, step := range request.Steps {

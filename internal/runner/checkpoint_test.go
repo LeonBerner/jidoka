@@ -144,6 +144,32 @@ func TestCheckpointNotCapturedWhenCheckoutFails(t *testing.T) {
 	}
 }
 
+func TestAMergeGateRunGetsItsHeadAndSavesNoCheckpoint(t *testing.T) {
+	bare := initBareRemote(t)
+	head := strings.Repeat("c", 40)
+	req := stepsRequest(
+		runnerv1.Step{Name: "checkout", Run: checkoutScript(bare)},
+		runnerv1.Step{Name: "merge-gate", Run: `test "$JIDOKA_HEAD_SHA" = ` + head + ` || exit 3; echo judged > "$JIDOKA_DIR/merge-gate.json"; exit 1`},
+	)
+	req.HeadSHA = head
+	res, _ := run(t, req)
+	if res.State != StateFailed || res.FailedStep != "merge-gate" || res.Stages[1].Error != "command exited with status 1" {
+		t.Fatalf("res = %+v, want merge-gate to fail after it saw its head", res)
+	}
+	if res.Checkpoint != nil {
+		t.Fatalf("a merge gate run saved a checkpoint: %+v", res.Checkpoint)
+	}
+}
+
+func TestAnInvalidPullRequestHeadIsRejected(t *testing.T) {
+	req := stepsRequest(runnerv1.Step{Name: "env", Run: "true"})
+	req.HeadSHA = "HEAD"
+	root := t.TempDir()
+	if _, err := PrepareWorkspace(WorkspaceOptions{Request: req, Root: root, GitHubToken: "tok", Home: filepath.Join(root, "home")}); err == nil {
+		t.Fatal("PrepareWorkspace accepted a pull request head that is not a full SHA")
+	}
+}
+
 func TestCheckpointWhenBranchAlreadyPushedPreservesHeadAndControlFiles(t *testing.T) {
 	bare := initBareRemote(t)
 	req1 := stepsRequest(

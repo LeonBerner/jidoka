@@ -125,7 +125,9 @@ func TestARunRetriesAsTheFactoryItWasQueuedWithSays(t *testing.T) {
 // when that turns PR Steward off, and PR Steward's run waits for its backoff.
 func TestPRStewardRetriesAsThePipelineSays(t *testing.T) {
 	e := newEngine(t)
-	e.Factory.Pipelines["default"] = retryingPipeline("default", factory.Retry{ChecksFailed: every(1, time.Minute)})
+	pipeline := mergingPipeline()
+	pipeline.Retry = factory.Retry{ChecksFailed: every(1, time.Minute)}
+	e.Factory.Pipelines["default"] = pipeline
 	e, pull, job := handedOverOn(t, e, true, &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"})
 	e.StewardRetries = 0
 	pull.Checks = []forge.Check{{Name: "test", State: forge.CheckFail}}

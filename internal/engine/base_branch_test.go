@@ -40,7 +40,7 @@ func TestPRStewardTargetsCustomBaseBranch(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			e := newEngine(t)
+			e := newMergingEngine(t)
 			e.AutoMerge = true
 			e.StewardRetries = 2
 			pull := &forgetest.Pull{
@@ -73,8 +73,8 @@ func TestPRStewardTargetsCustomBaseBranch(t *testing.T) {
 			}
 			completion := succeed(runnerv1.OutcomeNoChange, "Opened PR")
 			completion.Ship = &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"}
-			if err := e.Complete(t.Context(), firstRun.RunID, completion); err != nil {
-				t.Fatal(err)
+			if gate := handOver(t, e, firstRun, completion); gate.BaseBranch != "release/1.2" {
+				t.Fatalf("the merge gate run's BaseBranch = %q, want release/1.2", gate.BaseBranch)
 			}
 
 			pull.UpdateErr = tc.updateErr

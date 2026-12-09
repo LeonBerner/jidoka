@@ -82,7 +82,8 @@ Each command step runs with `sh -e` in one workspace on one runner. The workspac
 so cloning the repository is a step like any other. Steps run in order. The first command
 that fails ends its step and the job, and the steps after it are skipped. There are no
 branches, loops or parallel steps. To review and then fix, write the review step and then
-the fix step.
+the fix step. A pipeline that merges runs its last steps as a
+[merge gate run](#merge-gate-and-policy), in a workspace of their own.
 
 Each step is a new process. Steps hand work on through files in the workspace.
 
@@ -147,19 +148,21 @@ model: gemini-4-neon-high
 ```
 
 `extends` inherits the base pipeline's steps, `timeout`, `harness`, `model`, `runs_on`, `isolation`, `inputs`,
-`on_merge`, `retry` and (when omitted) `description`. Set `runs_on:` on the child pipeline to replace the
+`on_merge`, `retry`, `merge_gate_run` and (when omitted) `description`. Set `runs_on:` on the child pipeline to replace the
 inherited host labels (or `runs_on: []` to clear them and match any runner). Set `isolation:` on the
 child to replace the inherited level, even with a weaker one (`isolation: none` matches any runner). Set `on_merge:` on
 the child pipeline to replace the inherited merge triggers (or `on_merge: []` to clear them).
 Child `inputs:` merge with inherited inputs (see [Pipeline inputs](#pipeline-inputs)). You can chain
 `extends` across pipelines, override individual steps by name, and insert new steps with `before:`
 or `after:` — for example, to add a cross-model review and revise loop using the shipped `review.sh`
-and `revise.sh`:
+and `revise.sh`. The merge reads only the review that its own [merge gate run](#merge-gate-and-policy)
+wrote, so that run starts with a review of the pull request's head:
 
 ```yaml
 # pipelines/neon-opus-review.yaml
 description: Default steps on Antigravity with Claude Opus review.
 extends: neon
+merge_gate_run: final-review
 
 steps:
   - name: review
@@ -171,6 +174,12 @@ steps:
   - name: revise
     after: implement
     run: revise.sh
+  - name: final-review
+    after: publish
+    timeout: 15m
+    harness: claude
+    model: opus
+    run: review.sh
   - name: merge
     run: jidoka merge --require-gate
 ```
@@ -534,6 +543,35 @@ When you opt into a separate review step (see [`cross-model-review.yaml`](../exa
 it is worth most from a different model family than the one that wrote the change. If Codex or agy
 is on your runners, set `harness: codex` or `harness: agy` on the `review` step or in `agents/review.md`.
 
+The last two steps run as the job's merge gate run. The default pipeline names its first step
+with `merge_gate_run: merge-gate`:
+
+```yaml
+# pipelines/default.yaml
+merge_gate_run: merge-gate
+```
+
+Every other run of the job carries out the steps before `merge-gate`. Once such a run leaves
+an open pull request, the job stays `working` and queues the merge gate run. That run starts in a
+fresh workspace and control directory, on any runner. It runs `checkout`, then `merge-gate` and
+every step after it. Nothing an earlier run left in its workspace or control directory reaches
+it, and the job's harness and model overrides do not apply to its steps. Its steps get the head of
+the pull request that the earlier run left as `JIDOKA_HEAD_SHA`, and the shipped `checkout.sh`
+switches the job's branch to that commit. The job is `pr_ready` once the merge gate run ends.
+
+- A pipeline with a `jidoka merge` step must set `merge_gate_run`, and the merge step must come
+  at or after it. Otherwise the factory fails to load.
+- A step named `checkout` must come before the merge gate run, because the run starts with it.
+- The merge gate run has no `gate:` step, and the step just before it is not a gate.
+- A pipeline that `extends` another inherits `merge_gate_run`, and can name another step.
+- The merge gate run saves no checkpoint, so **Retry from** a step is not offered for it. A
+  failed merge gate run retries as `retry: run_failed` says, at the same head. **Run again**
+  runs the job from its first step.
+- A reply that arrives while the merge gate run waits or runs is not read by it. When it ends,
+  the job runs from its first step with the reply.
+- A merge that a person makes while the job waits for its merge gate run is seen when that run
+  ends, and `on_merge` fires then.
+
 The last step, `jidoka merge`, is code, not an agent. The default pipeline runs
 `jidoka merge --without-review --require-gate`. It reads `review.json` (when present) and
 `merge-gate.json`, posts the merge gate judgment as a comment on the pull request, hands the
@@ -543,6 +581,8 @@ why. The job is `pr_ready` while the control plane watches the checks, about onc
 It merges the pull request with `gh pr merge` when all of these hold, and otherwise leaves it
 open for a person:
 
+- The merge gate run handed the pull request over, naming the head it was given. The control
+  plane ignores a hand-off from any other run.
 - The pipeline has a step whose `run:` is exactly `jidoka merge` with its flags (an optional
   `JIDOKA_AUTO_MERGE=false` prefix turns on observe mode). The control plane reads
   `--without-review` and `--require-gate` from that step in the factory, not from the run, so no
@@ -695,6 +735,7 @@ Step names are letters, digits, hyphens and underscores, and are unique in a pip
 | `JIDOKA_BASE_BRANCH` | The job's optional target base branch (e.g. `develop`, `release/1.2`), or empty when targeting the repository's default branch |
 | `JIDOKA_BASE_REF` | `$JIDOKA_BASE_SHA` when it is set, else `origin/<base_branch>` when `base_branch` is set, otherwise `origin/HEAD` |
 | `JIDOKA_BASE_SHA` | The commit an [eval job](configuration.md#trying-a-factory-change-on-past-jobs) starts from, set only on eval jobs. A checkout script branches from it (the shipped `checkout.sh` does) |
+| `JIDOKA_HEAD_SHA` | The pull request head a [merge gate run](#merge-gate-and-policy) judges, set only in that run. A checkout script switches the job's branch to it (the shipped `checkout.sh` does) |
 | `JIDOKA_JOB_ID` | The job's ID |
 | `JIDOKA_PIPELINE` | The pipeline's name |
 | `JIDOKA_DIR` | The control directory, outside the workspace |
@@ -731,7 +772,7 @@ After a job ends, Jidoka looks for an open pull request on `JIDOKA_BRANCH` and r
 its number on the job.
 
 `init` installs one pipeline, `default`: `checkout`, `implement`, `publish`, `merge-gate`, and
-`merge`. A job that names no pipeline uses it. Add a pipeline only when a job needs different
+`merge`, the last two in its [merge gate run](#merge-gate-and-policy). A job that names no pipeline uses it. Add a pipeline only when a job needs different
 steps, such as a cross-model review step, separate test, approval gate, or deploy step. See
 [Pipeline recipes](pipelines.md) for copy-paste starter pipelines.
 

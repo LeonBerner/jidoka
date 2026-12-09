@@ -20,6 +20,11 @@ adds to them.
   and `on_merge` cycles are checked after `extends` is expanded.
 - A pipeline's merge policy comes from its own last `jidoka merge` step, never from a run
   (`MergePolicy`).
+- A pipeline that merges has a merge gate run, named by `merge_gate_run:`, and its merge step is
+  in it ([ADR 0019](../../docs/adr/0019-the-merge-gate-runs-as-a-run-of-its-own.md)). A step
+  named `checkout` comes before it, and no gate is in it or just before it. `BeforeMergeGate` is
+  what every other run carries out and `MergeGate` what the merge gate run carries out.
+  `WithOverride` leaves the merge gate run's steps as the factory says (`merge_test.go`).
 - A pipeline's `retry:` block (`Pipeline.Retry`, `retry.go`) holds what its YAML says, field by
   field after `extends`: a field it leaves out is nil, and the engine fills in the default.
   `retries` is from 0 to `MaxRetries` and `backoff` from 0s to an hour (`retry_test.go`).

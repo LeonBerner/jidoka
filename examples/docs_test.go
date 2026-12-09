@@ -287,7 +287,10 @@ func TestPipelineGalleryLoads(t *testing.T) {
 	if crossModel.Extends != "default" {
 		t.Fatalf("cross-model-review.Extends = %q, want default", crossModel.Extends)
 	}
-	wantCrossModelSteps := []string{"checkout", "implement", "review", "revise", "publish", "merge-gate", "merge"}
+	wantCrossModelSteps := []string{"checkout", "implement", "review", "revise", "publish", "final-review", "merge-gate", "merge"}
+	if crossModel.MergeGateRun != "final-review" {
+		t.Fatalf("cross-model-review merge gate run starts at %q, want final-review, so the review its merge reads is its own", crossModel.MergeGateRun)
+	}
 	gotCrossModelSteps := make([]string, 0, len(crossModel.Steps))
 	for _, s := range crossModel.Steps {
 		gotCrossModelSteps = append(gotCrossModelSteps, s.Name)

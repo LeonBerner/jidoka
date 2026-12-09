@@ -2,11 +2,16 @@
 # review step on a second model family and a revise step, so the reviewer is not
 # judging its own blind spots.
 #
+# The merge needs an accepted review, and it reads only what its own merge gate
+# run wrote. So the merge gate run starts with a fresh review of the pull
+# request's head.
+#
 # Copy to factory/pipelines/cross-model-review.yaml and run `jidoka reload`.
 # Requires the `codex` CLI on your runners (or switch to `harness: agy` with a
 # Gemini model such as `gemini-4-neon-high`).
-description: Implement with the default agent, review with Codex, revise, publish, and run the merge gate.
+description: Implement with the default agent, review with Codex, revise, publish, then review the pull request again and run the merge gate.
 extends: default
+merge_gate_run: final-review
 
 steps:
   - name: review
@@ -19,6 +24,13 @@ steps:
   - name: revise
     after: implement
     run: revise.sh
+
+  - name: final-review
+    after: publish
+    timeout: 15m
+    harness: codex
+    model: gpt-5-codex
+    run: review.sh
 
   - name: merge
     run: jidoka merge --require-gate

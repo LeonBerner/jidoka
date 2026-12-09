@@ -7,7 +7,7 @@ import { jobAndon, stepAndon } from "@/job/states";
 import type { JobStateName } from "@/jobs";
 import type { StepStateName } from "@/step-log";
 import { connectFailure, mockApi } from "./test-api";
-import { active, buttonNamed, click, eventually, found, press, query, queryAll, render, setValue, signedOut, staticHtml, visit } from "./test-dom";
+import { active, buttonNamed, click, eventually, found, markup, press, query, queryAll, render, setValue, signedOut, staticHtml, visit } from "./test-dom";
 import { scanned } from "./test-files";
 import { JobService, RunService, JobState, RunState, StepState, StepKind, GateDecision, HistoryKind, PullRequestState, MergeDecision, MergeRisk, UserRole, job, run, step, historyEntry, figures, child, pipelineStep, getJob, runEvents, stepStarted, processOutput, at, utf8, type ChildJobSchema, type Friendly, type GetJobResponse, type PullRequestSchema, type RunEvent, type StepResult, type StepResultSchema } from "./test-fixtures";
 
@@ -821,6 +821,57 @@ test("failed workspace restore auto-expands, denied/timed-out gates resolve clea
   }));
   expect(manualRerun).toMatch(/<h2 id="attempt-2"[^>]*>Attempt 2<\/h2>/);
   expect(manualRerun).toMatch(/<h2 id="attempt-1"[^>]*>Attempt 1<\/h2>/);
+});
+
+test("a merge gate run shows in the attempt that opened its pull request, its checkout of the head under publish", async () => {
+  const head = "abc1234def5678901234567890abcdef12345678";
+  const planned = pipelineOf("checkout", "implement", "publish", "merge-gate", "merge");
+  const opened = run({
+    id: "run_1",
+    state: RunState.SUCCEEDED,
+    runner: "vm-1",
+    startedAt: now,
+    endedAt: now,
+    steps: [ok(StepState.SUCCEEDED, "checkout", 4000), ok(StepState.SUCCEEDED, "implement", 40000), ok(StepState.SUCCEEDED, "publish", 3000)],
+  });
+  const mergeGateRun = (init: Parameters<typeof run>[0]) => run({ id: "run_2", runner: "vm-2", headSha: head, startedAt: now, ...init });
+  const page = (state: JobState, gateRun: ReturnType<typeof run>) => detail({ state }, { steps: planned, runs: [opened, gateRun] });
+
+  // While it checks out the head, the one attempt says so.
+  jobApi({ run_2: [stepStarted("checkout", now), processOutput("HEAD is now at abc1234\n")] });
+  await render(React.createElement(JobView, { detail: page(JobState.RUNNING, mergeGateRun({ state: RunState.RUNNING })) }));
+  await eventually(() => query('li[data-step="publish"] [data-restore]'));
+  expect(queryAll("section[data-attempt] h2").map(h2 => h2.textContent)).toStrictEqual(["Attempt 1"]);
+  expect(query("[data-attempt-status]").textContent).toBe("Running on vm-2");
+  expect(query("[data-attempt-now]").textContent).toBe("checkoutChecking out abc1234");
+  expect(query('li[data-step="publish"] [data-restore] summary').textContent).toMatch(/Merge gate run checking out abc1234 on vm-2/);
+  expect(query('li[data-step="publish"] [data-restore] code').getAttribute("title"), "the whole head is a hover away").toBe(head);
+
+  // Once it has merged, the attempt lists the steps of both runs in order.
+  const merged = markup(React.createElement(JobView, { detail: page(JobState.DONE, mergeGateRun({
+    state: RunState.SUCCEEDED,
+    endedAt: now,
+    steps: [ok(StepState.SUCCEEDED, "checkout", 2000), ok(StepState.SUCCEEDED, "merge-gate", 20000), ok(StepState.SUCCEEDED, "merge", 1000)],
+  })) }));
+  expect(queryAll("section[data-attempt] h2", merged).map(h2 => h2.textContent)).toStrictEqual(["Attempt 1"]);
+  expect(queryAll("ol[data-steps] > li[data-step]", merged).map(li => [li.dataset.step, li.dataset.state])).toStrictEqual([
+      ["checkout", "succeeded"],
+      ["implement", "succeeded"],
+      ["publish", "succeeded"],
+      ["merge-gate", "succeeded"],
+      ["merge", "succeeded"],
+    ]);
+  expect(query('li[data-step="publish"] [data-restore]', merged).textContent).toMatch(/^Merge gate run checked out abc1234 on vm-2/);
+
+  // A checkout that failed opens on its error.
+  const failed = markup(React.createElement(JobView, { detail: page(JobState.FAILED, mergeGateRun({
+    state: RunState.FAILED,
+    endedAt: now,
+    steps: [ok(StepState.FAILED, "checkout", 1000, { error: "fatal: reference is not a tree" }), ok(StepState.SKIPPED, "merge-gate"), ok(StepState.SKIPPED, "merge")],
+  })) }));
+  const restore = query<HTMLDetailsElement>('li[data-step="publish"] details[data-restore]', failed);
+  expect(restore.open).toBe(true);
+  expect(query("summary", restore).textContent).toMatch(/Merge gate run could not check out abc1234 on vm-2.*fatal: reference is not a tree/);
 });
 
 test("JobPage handles SignedOutError in useRunsEvents, RunAgain, and CancelJob and drops unused useRunEvents", async () => {

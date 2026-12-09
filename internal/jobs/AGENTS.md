@@ -23,6 +23,13 @@ A job's lifecycle, and the store that records it.
   (`InputAdded`, `GateApproved`, `RunAgain`) and a PR Steward requeue count lost runners and
   failed runs from zero and clear `RetryAt`; only `RunAgain` counts PR Steward's from zero
   (`retry_test.go`).
+- A run that ends with an open pull request and a `RunEnded.MergeGateHead` leaves the job
+  `working`, with `Job.MergeGateHead` set, so its next run is the merge gate run at that head
+  ([ADR 0019](../../docs/adr/0019-the-merge-gate-runs-as-a-run-of-its-own.md)). Input that waits
+  wins: the job runs from its first step instead. A job's next run starts afresh, resumes from a
+  checkpoint, or is the merge gate run, never two of them: `resume` clears the head and `judge`
+  clears the resume (`merge_gate_test.go`). `ClaimRun` marks no input read for a merge gate
+  run, so input that arrives before it ends sends the job back to its first step.
 - Every accepted `Decide` returns exactly one `Append`, first, and the store writes it, after
   the other effects, in the transaction that saves the job. `job_events` is append-only and each job's `seq` has no gap:
   the store appends only in a transaction that holds the job's row (`CreateJob` appends for a

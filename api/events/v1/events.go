@@ -117,6 +117,9 @@ type Ended struct {
 	PRNumber  int        `json:"pr_number,omitempty"`
 	Gate      *Gate      `json:"gate,omitempty"`
 	MergeGate *MergeGate `json:"merge_gate,omitempty"`
+	// MergeGateHead is the pull request head that the job's next run, its
+	// merge gate run, judges. It is empty when the next run is any other.
+	MergeGateHead string `json:"merge_gate_head,omitempty"`
 	// Retry is the retry the job runs next because the run's runner was lost or
 	// the run failed, counted from 1, and RetryAt the time it may start. Both are
 	// empty when the job does not retry, and RetryAt when the retry starts at once.

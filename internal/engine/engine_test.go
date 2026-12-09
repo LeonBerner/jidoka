@@ -114,8 +114,25 @@ func assignRun(t *testing.T, e *Engine) *runnerv1.RunRequest {
 	return request
 }
 
+// testPipeline checks out and works. A pull request it opens waits for a person.
 func testPipeline() factory.Pipeline {
-	return factory.Pipeline{Name: "default", Steps: []runnerv1.Step{{Name: "checkout", Run: "gh repo clone", TimeoutMillis: 1000}, {Name: "work", Run: "claude -p"}, {Name: "merge", Run: "jidoka merge"}}}
+	return factory.Pipeline{Name: "default", Steps: []runnerv1.Step{{Name: "checkout", Run: "gh repo clone", TimeoutMillis: 1000}, {Name: "work", Run: "claude -p"}}}
+}
+
+// mergingPipeline is testPipeline with a merge step in its merge gate run.
+func mergingPipeline() factory.Pipeline {
+	pipeline := testPipeline()
+	pipeline.MergeGateRun = "merge"
+	pipeline.Steps = append(pipeline.Steps, runnerv1.Step{Name: "merge", Run: "jidoka merge"})
+	return pipeline
+}
+
+// newMergingEngine is an engine whose default pipeline merges.
+func newMergingEngine(t *testing.T) *Engine {
+	t.Helper()
+	e := newEngine(t)
+	e.Factory.Pipelines["default"] = mergingPipeline()
+	return e
 }
 
 // prompt is the prompt a run's steps receive: the job log.
@@ -161,8 +178,8 @@ func TestAssignBuildsTheRunRequest(t *testing.T) {
 	if request.TimeoutMillis != time.Hour.Milliseconds() || request.GitName != "jidoka-bot" || request.GitEmail != "jidoka-bot@users.noreply.github.com" {
 		t.Fatalf("request = %+v", request)
 	}
-	if len(request.Steps) != 3 || request.Steps[0] != testPipeline().Steps[0] {
-		t.Fatalf("steps = %+v", request.Steps)
+	if len(request.Steps) != 2 || request.Steps[0] != testPipeline().Steps[0] || request.HeadSHA != "" {
+		t.Fatalf("steps = %+v, head %q", request.Steps, request.HeadSHA)
 	}
 	if request.ForgeToken != "" {
 		t.Fatalf("a run without a GitHub App got token %q", request.ForgeToken)

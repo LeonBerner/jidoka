@@ -178,6 +178,9 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 	if err := runnerv1.ValidateBaseSHA(request.BaseSHA); err != nil {
 		return nil, err
 	}
+	if err := runnerv1.ValidateHeadSHA(request.HeadSHA); err != nil {
+		return nil, err
+	}
 	environment := append([]string(nil), options.Environment...)
 	environment = append(environment,
 		"HOME="+options.Home,
@@ -194,6 +197,9 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 	)
 	if request.BaseSHA != "" {
 		environment = append(environment, "JIDOKA_BASE_SHA="+request.BaseSHA)
+	}
+	if request.HeadSHA != "" {
+		environment = append(environment, "JIDOKA_HEAD_SHA="+request.HeadSHA)
 	}
 	if request.ParentJobID != "" {
 		environment = append(environment, "JIDOKA_PARENT_JOB_ID="+request.ParentJobID)
@@ -411,7 +417,8 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 				if summary, readErr := readControlFile(workspace.Control, "result.md"); readErr == nil && summary != "" && summary != beforeResult {
 					output.Report = &runnerv1.Report{Outcome: runnerv1.OutcomeFailed, Summary: summary, FailedStep: step.Name}
 				}
-				if canCheckpointStep(request.Steps, index) {
+				// A merge gate run starts over at its head, so it keeps nothing to resume from.
+				if request.HeadSHA == "" && canCheckpointStep(request.Steps, index) {
 					cp, cpErr := captureCheckpoint(workspace, request.Branch, request.BaseBranch, step.Name)
 					if cpErr != nil {
 						// The workspace is deleted after the run, so without a

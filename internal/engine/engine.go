@@ -22,7 +22,6 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
-	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/tracker"
 )
 
@@ -275,7 +274,9 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 		if !hello.Probed {
 			return true
 		}
-		return HasAll(hello.Harnesses, cfg.factory.Needs(pipeline.WithOverride(job.Harness, job.Model)))
+		part, ok := runPart(pipeline.WithOverride(job.Harness, job.Model), run)
+		// A merge gate run whose pipeline no longer has one is claimed so that it fails.
+		return !ok || HasAll(hello.Harnesses, cfg.factory.Needs(part))
 	}
 	claim, err := e.Store.ClaimRun(ctx, runnerName, hello.Harnesses, e.now().Add(LeaseDuration), accept)
 	if err != nil || claim == nil {
@@ -293,6 +294,11 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 	pipeline, ok := cfg.factory.Pipeline(claim.Job.Agent)
 	if !ok {
 		message := missingPipelineMessage(claim.Job.Agent)
+		return nil, e.refuse(ctx, claim.Run.ID, message)
+	}
+	part, ok := runPart(pipeline.WithOverride(claim.Job.Harness, claim.Job.Model), claim.Run)
+	if !ok {
+		message := fmt.Sprintf("Pipeline %q no longer has a merge gate run, so nothing judges the pull request.", claim.Job.Agent)
 		return nil, e.refuse(ctx, claim.Run.ID, message)
 	}
 	timeout := cfg.runTimeout
@@ -316,10 +322,9 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 	if failure != "" {
 		return nil, e.refuse(ctx, claim.Run.ID, failure)
 	}
-	pipeline = pipeline.WithOverride(claim.Job.Harness, claim.Job.Model)
-	steps := make([]runnerv1.Step, len(pipeline.Steps))
-	for index, step := range pipeline.Steps {
-		steps[index] = pipeline.EffectiveStep(step)
+	steps := make([]runnerv1.Step, len(part.Steps))
+	for index, step := range part.Steps {
+		steps[index] = part.EffectiveStep(step)
 	}
 	withTraceParents(claim.Job, claim.Run.ID, steps)
 	var checkpoint *runnerv1.Checkpoint
@@ -353,6 +358,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 		Branch:         claim.Job.Branch(),
 		BaseBranch:     claim.Job.BaseBranch,
 		BaseSHA:        claim.Job.BaseSHA,
+		HeadSHA:        claim.Run.Head,
 		Vars:           map[string]string{"repo": claim.Job.Repo, "auto_merge": strconv.FormatBool(cfg.autoMerge)},
 		Inputs:         inputs,
 		Prompt:         jobstore.RenderLog(claim.Entries),
@@ -499,6 +505,10 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 	if err != nil {
 		return err
 	}
+	if loadedRun.Head != "" {
+		// A merge gate run starts over at its head, so nothing resumes from it.
+		completion.Checkpoint = nil
+	}
 	if runStatus == runs.Waiting {
 		gateStepName = completion.GateStep
 		if gateStepName == "" && completion.Checkpoint != nil {
@@ -572,8 +582,15 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 			ended.PRLink = e.forges().PRURL(loadedJob.Repo, pr.Number)
 		}
 	}
-	if completion.Ship != nil {
-		if handed := handedOverShip(runFac, loadedJob.Agent, completion.Ship); handed != nil {
+	if runStatus == runs.Succeeded && loadedRun.Head == "" && pr != nil && !pr.Closed && !pr.Merged {
+		if ended.MergeGateHead, err = e.mergeGateHead(ctx, runFac, loadedJob, pr.Number); err != nil {
+			return err
+		}
+	}
+	// Only a merge gate run hands its pull request over: a run that started
+	// fresh at the head it judged.
+	if completion.Ship != nil && loadedRun.Head != "" {
+		if handed := handedOverShip(runFac, loadedJob.Agent, completion.Ship, loadedRun.Head); handed != nil {
 			ended.Handover = &jobs.Handover{Watch: e.startWatch(*handed), MergeGate: mergeGateOf(*handed)}
 		}
 	}
@@ -786,49 +803,6 @@ func (e *Engine) remainingBudgetMillisFor(cfg *runConfig, run runstore.Run, job 
 	elapsed := max(e.now().Sub(*run.StartedAt).Milliseconds(), 0)
 	remaining := max(budget-elapsed, 0)
 	return &remaining
-}
-
-// handedOverShip is the pull request a run handed over, with the merge rules
-// of the pipeline's own `jidoka merge` step in place of the ones the run
-// reported. It is nil when the run handed nothing over or the pipeline has no
-// merge step: a container runner reports its own result, so only the factory
-// says whether and how a pipeline merges.
-func handedOverShip(fac *factory.Factory, pipelineName string, reported *runnerv1.Ship) *runnerv1.Ship {
-	if reported == nil || fac == nil {
-		return nil
-	}
-	pipeline, ok := fac.Pipeline(pipelineName)
-	if !ok {
-		return nil
-	}
-	policy, ok := pipeline.MergePolicy()
-	if !ok {
-		return nil
-	}
-	handed := *reported
-	handed.WithoutReview = policy.WithoutReview
-	switch {
-	case handed.Hold != "":
-	case policy.Observe:
-		handed.Hold = "auto-merge is off"
-	case policy.RequireGate && handed.MergeGateDecision == "":
-		handed.Hold = ship.ErrNoGate.Error()
-	}
-	return &handed
-}
-
-func mergeGateOf(request runnerv1.Ship) *jobs.MergeGate {
-	decision := strings.TrimSpace(request.MergeGateDecision)
-	risk := strings.TrimSpace(request.MergeGateRisk)
-	reason := strings.TrimSpace(request.MergeGateReason)
-	if decision == "" && risk == "" && reason == "" {
-		return nil
-	}
-	return &jobs.MergeGate{
-		Decision: decision,
-		Risk:     risk,
-		Reason:   reason,
-	}
 }
 
 // cannotRun fails a working job that the control plane cannot run at all.

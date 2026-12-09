@@ -93,19 +93,25 @@ export type StepView = {
 // A step of a pipeline, which always names its agents.
 export type PipelineNode = StepView & { agents: AgentRef[] };
 
-// WorkspaceRestore is the resumed checkout of a run that continued after a
-// gate: the workspace coming back, which the page tucks under that gate.
+// WorkspaceRestore is the checkout of a run that continues an attempt, which
+// the page tucks under the step the run continues after. A run resumed after a
+// gate brings its workspace back, under that gate. A merge gate run checks out
+// head, the pull request's head, under the last step of the runs before it.
 export type WorkspaceRestore = {
   runId: string;
   runner: string;
-  afterGate: string;
-  resumeFromStep: string;
+  head: string;
   state: StepStateName;
   durationMillis?: number;
   startedAt?: number;
   output: string;
   error: string;
 };
+
+// shortSha is a commit as the page shows it, by its first 7 characters.
+export function shortSha(sha: string): string {
+  return sha.slice(0, 7);
+}
 
 // blankStep is a step with nothing recorded about it yet.
 export function blankStep(name: string, state: StepStateName, init: Partial<StepView> = {}): StepView {
@@ -218,15 +224,16 @@ export function stepTime(step: Timed, now = Date.now()): string {
 
 // groupExecutions collapses gate-paused runs (waiting) together with their
 // approved continuation runs (resumeFromStep set) into one logical execution,
-// including across multi-gate pipelines. Genuine retries (after failed,
-// succeeded, or cancelled runs, or full reruns without resumeFromStep) remain
-// separate attempts.
+// including across multi-gate pipelines. A merge gate run (headSha set) joins
+// the attempt of the run that opened its pull request, and so does a merge gate
+// run that retries it. Genuine retries (after failed, succeeded, or cancelled
+// runs, or full reruns without resumeFromStep) remain separate attempts.
 export function groupExecutions(runs: Run[] = []): { number: number; runs: Run[] }[] {
   const groups: { number: number; runs: Run[] }[] = [];
   for (const run of runs) {
     const current = groups[groups.length - 1];
     const previous = current?.runs[current.runs.length - 1];
-    if (previous && previous.state === RunState.WAITING && run.resumeFromStep) {
+    if (previous && ((previous.state === RunState.WAITING && run.resumeFromStep) || run.headSha)) {
       current.runs.push(run);
     } else {
       groups.push({ number: groups.length + 1, runs: [run] });
@@ -347,9 +354,10 @@ export type StitchedExecution = {
 };
 
 // stitchExecution combines one logical execution's runs (a single run, or a
-// gate-paused run plus its approved continuation runs) into one unified step
-// list, resolving gate decisions and tucking behind-the-scenes resumed
-// checkout output into restore metadata attached to each approved gate.
+// gate-paused run plus its approved continuation runs, and a merge gate run
+// after the run that opened its pull request) into one unified step list,
+// resolving gate decisions and tucking each continuation's behind-the-scenes
+// checkout into restore metadata attached to the step it continues after.
 export function stitchExecution(runs: Run[] = [], eventsByRun: Record<string, RunEvent[]> = {}, { job, history = [], isLatest = false, nextExecutionStartedAt }: {
   job?: Pick<Job, "state" | "gate">;
   history?: HistoryEntry[];
@@ -360,10 +368,13 @@ export function stitchExecution(runs: Run[] = [], eventsByRun: Record<string, Ru
 
   const order: string[] = [];
   const byName = new Map<string, StepView>();
-  const restoresByGate = new Map<string, WorkspaceRestore>();
+  const restoresByStep = new Map<string, WorkspaceRestore>();
   const orphanRestores: WorkspaceRestore[] = [];
   // The last gate the runs paused at, and what became of it.
   const latest: { gate: string; state: StepStateName | "" } = { gate: "", state: "" };
+  // The last step the runs before the first merge gate run listed. Every merge
+  // gate run of the attempt, a retried one too, continues after it.
+  let beforeMergeGate = "";
 
   const put = (step: StepView) => {
     if (!byName.has(step.name)) order.push(step.name);
@@ -372,7 +383,8 @@ export function stitchExecution(runs: Run[] = [], eventsByRun: Record<string, Ru
 
   for (let index = 0; index < runs.length; index += 1) {
     const run = runs[index];
-    const isContinuation = index > 0 && Boolean(run.resumeFromStep);
+    const isMergeGate = index > 0 && Boolean(run.headSha);
+    const isContinuation = isMergeGate || (index > 0 && Boolean(run.resumeFromStep));
     const isLast = index === runs.length - 1;
     const isLastGateInGroup = !runs.slice(index + 1).some(later => later.state === RunState.WAITING);
     const nextBoundaryAt = timestampMillis(!isLast ? runs[index + 1].startedAt : nextExecutionStartedAt);
@@ -390,13 +402,15 @@ export function stitchExecution(runs: Run[] = [], eventsByRun: Record<string, Ru
     };
 
     if (isContinuation) {
+      if (isMergeGate && !beforeMergeGate) beforeMergeGate = order[order.length - 1] ?? "";
+      // The step this run continues after.
+      const after = isMergeGate ? beforeMergeGate : latest.gate;
       const checkoutStep = runSteps.find(step => step.name === "checkout");
       if (checkoutStep && byName.has("checkout")) {
         const restore: WorkspaceRestore = {
           runId: run.id,
           runner: run.runner,
-          afterGate: latest.gate,
-          resumeFromStep: run.resumeFromStep,
+          head: run.headSha,
           state: checkoutStep.state,
           durationMillis: checkoutStep.durationMillis,
           startedAt: checkoutStep.startedAt,
@@ -408,8 +422,8 @@ export function stitchExecution(runs: Run[] = [], eventsByRun: Record<string, Ru
           restore.state = "failed";
           restore.error = restore.error || run.report?.summary || "Failed to restore workspace checkpoint";
         }
-        if (latest.gate && byName.has(latest.gate)) {
-          restoresByGate.set(latest.gate, restore);
+        if (after && byName.has(after)) {
+          restoresByStep.set(after, restore);
         } else {
           orphanRestores.push(restore);
         }
@@ -426,8 +440,8 @@ export function stitchExecution(runs: Run[] = [], eventsByRun: Record<string, Ru
       }
 
       if (isLast && (status === "queued" || status === "running") && !run.steps.length) {
-        const gateIndex = latest.gate ? order.indexOf(latest.gate) : -1;
-        for (let pos = gateIndex + 1; pos < order.length; pos += 1) {
+        const afterIndex = after ? order.indexOf(after) : -1;
+        for (let pos = afterIndex + 1; pos < order.length; pos += 1) {
           const existing = byName.get(order[pos]);
           if (existing && existing.state === "skipped") {
             byName.set(order[pos], { ...existing, state: "pending" });
@@ -455,7 +469,7 @@ export function stitchExecution(runs: Run[] = [], eventsByRun: Record<string, Ru
   const restores: WorkspaceRestore[] = [];
   const list = order.map(name => {
     const step = byName.get(name)!;
-    const restore = restoresByGate.get(name);
+    const restore = restoresByStep.get(name);
     if (restore) {
       restores.push(restore);
       return { ...step, restore };

@@ -101,7 +101,10 @@ A `ControlMessage` sets exactly one field.
 
 [`run_request.json`](../api/runner/v1/testdata/run_request.json) shows every field of a
 `RunRequest`. A `run_id` is `run_` and 24 hex characters, and names the run's files on the
-runner. A runner never takes a run whose ID is not one.
+runner. A runner never takes a run whose ID is not one. `head_sha` is set only on a
+[merge gate run](adr/0019-the-merge-gate-runs-as-a-run-of-its-own.md): the full commit SHA of
+the pull request head the run judges. The runner gives it to steps as `JIDOKA_HEAD_SHA`,
+refuses a value that is not a full SHA, and saves no checkpoint for the run.
 
 `Ack` has these fields:
 

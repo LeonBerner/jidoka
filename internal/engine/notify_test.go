@@ -376,7 +376,7 @@ func TestWebhookForHandedOverPullRequest(t *testing.T) {
 
 	t.Run("left open for a person notifies once as pr_ready", func(t *testing.T) {
 		spy := newWebhookSpy(t, http.StatusOK)
-		e := newEngine(t)
+		e := newMergingEngine(t)
 		e.NotifyWebhook, e.PublicURL = spy.server.URL, "https://jidoka.example.com"
 		e.AutoMerge = false
 		withPR(e)
@@ -389,9 +389,7 @@ func TestWebhookForHandedOverPullRequest(t *testing.T) {
 		run := assignRun(t, e)
 		completion := succeed(runnerv1.OutcomeNoChange, "Waiting on checks")
 		completion.Ship = &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"}
-		if err := e.Complete(t.Context(), run.RunID, completion); err != nil {
-			t.Fatal(err)
-		}
+		handOver(t, e, run, completion)
 		deliver(t, e)
 		if posts := spy.snapshot(); len(posts) != 0 {
 			t.Fatalf("notified before checks finished: %+v", posts)
