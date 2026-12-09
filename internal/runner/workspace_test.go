@@ -686,22 +686,24 @@ func TestRunOutputAndTheReportHideSecrets(t *testing.T) {
 	if result.State != StateSucceeded || result.Report == nil {
 		t.Fatalf("result = %+v", result)
 	}
-	var output strings.Builder
+	// stdout and stderr interleave in the log, so each is read on its own.
+	output := map[string]*strings.Builder{"stdout": {}, "stderr": {}}
 	for _, event := range readEvents(t, filepath.Join(dataDirectory, "runs", request.RunID, "events.jsonl")) {
 		if event.Type == "process.output" {
 			data, err := base64.StdEncoding.DecodeString(event.Data)
 			if err != nil {
 				t.Fatal(err)
 			}
-			output.Write(data)
+			output[event.Stream].Write(data)
 		}
 	}
+	stdout, stderr := output["stdout"].String(), output["stderr"].String()
 	for _, secret := range []string{apiKey, forgeToken, leaked} {
-		if strings.Contains(output.String(), secret) || strings.Contains(result.Report.Summary, secret) {
-			t.Errorf("%q shows in output %q or summary %q", secret, output.String(), result.Report.Summary)
+		if strings.Contains(stdout+stderr, secret) || strings.Contains(result.Report.Summary, secret) {
+			t.Errorf("%q shows in stdout %q, stderr %q or summary %q", secret, stdout, stderr, result.Report.Summary)
 		}
 	}
-	if !strings.Contains(output.String(), "key=***") || !strings.Contains(output.String(), "token ***") || result.Report.Summary != "found ***" {
-		t.Errorf("output = %q, summary = %q", output.String(), result.Report.Summary)
+	if stdout != "key=***\n" || stderr != "token ***\n" || result.Report.Summary != "found ***" {
+		t.Errorf("stdout = %q, stderr = %q, summary = %q", stdout, stderr, result.Report.Summary)
 	}
 }
