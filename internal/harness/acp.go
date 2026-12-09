@@ -36,11 +36,18 @@ type acpAdapter struct {
 	// harness's program on PATH, the one the runner was matched for, in place
 	// of the copy the adapter bundles.
 	executableEnv string
+	// claudeOptions are the Claude Agent SDK options session/new sends as
+	// _meta.claudeCode.options.
+	claudeOptions map[string]any
 }
 
 // acpAdapters are the harnesses that can run through ACP, by harness name.
+// Claude Code loads only the runner's own settings, as on its command line.
 var acpAdapters = map[string]acpAdapter{
-	"claude": {program: "claude-agent-acp", title: "Claude Code", appendsSystem: true, modelMeta: "_claude/model", executableEnv: "CLAUDE_CODE_EXECUTABLE"},
+	"claude": {
+		program: "claude-agent-acp", title: "Claude Code", appendsSystem: true, modelMeta: "_claude/model", executableEnv: "CLAUDE_CODE_EXECUTABLE",
+		claudeOptions: map[string]any{"settingSources": []string{"user"}},
+	},
 }
 
 const (
@@ -153,13 +160,17 @@ func (s *acpSession) run(turn Request) (string, error) {
 	if initialized.ProtocolVersion != acpVersion {
 		return "", fmt.Errorf("it speaks ACP version %d, not %d", initialized.ProtocolVersion, acpVersion)
 	}
-	newSession := map[string]any{"cwd": s.log.cwd, "mcpServers": []any{}}
+	meta := map[string]any{}
 	prompt := turn.Prompt
 	if s.adapter.appendsSystem {
-		newSession["_meta"] = map[string]any{"systemPrompt": map[string]string{"append": turn.System}}
+		meta["systemPrompt"] = map[string]string{"append": turn.System}
 	} else {
 		prompt = turn.System + "\n\n# The task\n\n" + turn.Prompt
 	}
+	if s.adapter.claudeOptions != nil {
+		meta["claudeCode"] = map[string]any{"options": s.adapter.claudeOptions}
+	}
+	newSession := map[string]any{"cwd": s.log.cwd, "mcpServers": []any{}, "_meta": meta}
 	var created struct {
 		SessionID     string            `json:"sessionId"`
 		ConfigOptions []acpConfigOption `json:"configOptions"`

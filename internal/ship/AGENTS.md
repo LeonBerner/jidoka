@@ -19,8 +19,9 @@ rules for when a pull request may merge.
   made from it, may merge. A head that moved holds the pull request (`ErrHeadMoved`), and a
   hand-off with no head never merges (`ErrNoHead`).
 - `jidoka merge` hands over only as a step's whole command (`ErrNoHandoff`).
-- The tripwire is code, not judgment: changes to CI workflows, the merge policy or migrations,
-  or newly skipped tests, force `human_review` at high risk whatever the gate said.
+- The tripwire is code, not judgment: changes to CI workflows, agent settings (`.claude/`,
+  `.mcp.json`, `.codex/`), the merge policy or migrations, or newly skipped tests, force
+  `human_review` at high risk whatever the gate said.
 - `LookOnce` never waits. A running check returns `Waiting` and the engine looks again.
 - `ship` is part of the shared kernel and imports only the kernel
   (`internal/archtest/imports_test.go`).
