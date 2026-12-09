@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -51,6 +52,9 @@ func openSQLite(path string) (*DB, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err
 	}
+	if err := restrictSQLiteFiles(path); err != nil {
+		return nil, err
+	}
 	// The pragmas go in the DSN so that each connection sets them before any
 	// transaction: SQLite ignores foreign_keys inside one.
 	//
@@ -71,11 +75,25 @@ func openSQLite(path string) (*DB, error) {
 		db.Close()
 		return nil, fmt.Errorf("migrate sqlite database: %w", err)
 	}
-	if err = os.Chmod(path, 0o600); err != nil {
-		db.Close()
-		return nil, err
-	}
 	return &DB{sql: db, engine: SQLite}, nil
+}
+
+// restrictSQLiteFiles makes the database at path, and the -wal and -shm files
+// beside it, readable and writable only by their owner, since they hold tokens
+// and every job. SQLite gives a -wal or -shm file it makes the database's mode,
+// so the database is made before SQLite opens it.
+func restrictSQLiteFiles(path string) error {
+	file, err := os.OpenFile(path, os.O_RDONLY|os.O_CREATE, 0o600)
+	if err != nil {
+		return err
+	}
+	file.Close()
+	for _, name := range []string{path, path + "-wal", path + "-shm"} {
+		if err := os.Chmod(name, 0o600); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+	}
+	return nil
 }
 
 // Close closes the connection pool.
