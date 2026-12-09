@@ -1238,3 +1238,39 @@ func TestGitHubIssuesPipelineLabelValidationErrorsAndDedup(t *testing.T) {
 		t.Fatalf("jobs after fixing #201 = %+v, want #201 with spec-and-build", listed)
 	}
 }
+
+// A pipeline:<name> label chooses the pipeline only when someone who may start
+// jobs put it on.
+func TestGitHubIssuesPipelineLabelCountsOnlyFromAnAllowedUser(t *testing.T) {
+	p := newGHPolling(t, "owner/repo")
+	p.poller.Intake.Update("default", []string{"owner/repo"}, func(name string) (factory.Pipeline, bool) {
+		return factory.Pipeline{Name: name}, name == "default" || name == "deploy"
+	})
+	p.poll(t)
+	p.now = p.now.Add(time.Minute)
+
+	// alice hands the issue over, and eve, who may not start jobs, chose its pipeline.
+	issue := p.fake.addIssue("owner/repo", 301, "Chosen by eve", "Body", "jidoka", "alice", p.now)
+	p.fake.mu.Lock()
+	issue.labels = append(issue.labels, "pipeline:deploy")
+	issue.timeline = append(issue.timeline, githubTimelineEvent{Event: "labeled", CreatedAt: p.now.Add(-time.Second), Actor: &githubUser{Login: "eve"}, Label: &githubLabel{Name: "pipeline:deploy"}})
+	p.fake.mu.Unlock()
+	p.poll(t)
+	if listed := p.jobs(t); len(listed) != 0 {
+		t.Fatalf("jobs = %+v, want none", listed)
+	}
+	if comments := p.fake.issueComments("owner/repo", 301); len(comments) != 1 || !strings.Contains(comments[0], `"pipeline:deploy"`) {
+		t.Fatalf("comments = %q, want one naming the label", comments)
+	}
+
+	// alice puts the label on again herself, and the job starts with it.
+	p.now = p.now.Add(time.Minute)
+	p.fake.mu.Lock()
+	issue.timeline = append(issue.timeline, githubTimelineEvent{Event: "labeled", CreatedAt: p.now, Actor: &githubUser{Login: "alice"}, Label: &githubLabel{Name: "pipeline:deploy"}})
+	issue.updatedAt = p.now
+	p.fake.mu.Unlock()
+	p.poll(t)
+	if listed := p.jobs(t); len(listed) != 1 || listed[0].Agent != "deploy" {
+		t.Fatalf("jobs = %+v, want one on deploy", listed)
+	}
+}
