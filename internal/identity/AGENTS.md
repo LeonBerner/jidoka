@@ -16,6 +16,10 @@ Who can act: team members, their browser sessions, invites, API tokens and GitHu
 - Revoking or regenerating a token revokes its sessions and removes its runner in one
   transaction. If the runner cannot be removed, the token stays valid
   (`TestATokenStaysValidWhenItsRunnerCannotBeForgotten`).
+- A token name belongs to one token and the tokens regenerated from it. A new token never takes
+  a name a revoked token had (`ErrTokenNameUsed`, `TestATokenNameIsNeverReused`), so a runner's
+  runs never pass to a token made later. A role identity does not know gets `ScopeNone`, which
+  allows nothing.
 - A change to a user's role or status keeps at least one active admin (`ErrLastAdmin`,
   `TestConcurrentUpdateUserLastAdminPreserved`).
 - An OAuth transaction is consumed once (`TestConcurrentConsumeOAuthTransactionSingleUse`).
