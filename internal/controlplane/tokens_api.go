@@ -88,14 +88,14 @@ func (a tokenAPI) CreateToken(ctx context.Context, request *connect.Request[jido
 	case role == identity.RoleOperator && !ok:
 		return nil, invalid("token scope must be read, run or full")
 	}
-	secret, err := s.identity.CreateScopedToken(ctx, name, role, scope)
+	caller, _ := principalFromContext(ctx)
+	secret, err := s.identity.CreateScopedToken(ctx, name, role, scope, caller.maker())
 	if errors.Is(err, identity.ErrTokenExists) || errors.Is(err, identity.ErrTokenNameUsed) {
 		return nil, connect.NewError(connect.CodeAlreadyExists, err)
 	}
 	if err != nil {
 		return nil, apiError(err)
 	}
-	caller, _ := principalFromContext(ctx)
 	fmt.Fprintf(s.log, "jidoka: %s created %s token %q from the web app\n", caller.Name, role, name)
 	s.auditAPI(ctx, request, "token.created", name)
 	tokens, created, err := s.tokenMessages(ctx, name)
@@ -109,14 +109,14 @@ func (a tokenAPI) CreateToken(ctx context.Context, request *connect.Request[jido
 func (a tokenAPI) RegenerateToken(ctx context.Context, request *connect.Request[jidokav1.RegenerateTokenRequest]) (*connect.Response[jidokav1.RegenerateTokenResponse], error) {
 	s := a.server
 	name := request.Msg.Name
-	secret, newTokenID, err := s.identity.RegenerateTokenWithID(ctx, name)
+	caller, _ := principalFromContext(ctx)
+	secret, newTokenID, err := s.identity.RegenerateTokenWithID(ctx, name, caller.maker())
 	if errors.Is(err, identity.ErrNotFound) {
 		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("no active token is named %q", name))
 	}
 	if err != nil {
 		return nil, apiError(err)
 	}
-	caller, _ := principalFromContext(ctx)
 	fmt.Fprintf(s.log, "jidoka: %s regenerated token %q from the web app\n", caller.Name, name)
 	s.auditAPI(ctx, request, "token.regenerated", name)
 	// The browser that signed in as this token holds a session for its old

@@ -75,11 +75,11 @@ func TestRBACMatrixAcrossAllRolesAndPlanes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	readTok, err := of.identity.CreateScopedToken(t.Context(), "ci-read", identity.RoleOperator, identity.ScopeRead)
+	readTok, err := of.identity.CreateScopedToken(t.Context(), "ci-read", identity.RoleOperator, identity.ScopeRead, identity.Maker{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	runTok, err := of.identity.CreateScopedToken(t.Context(), "ci-run", identity.RoleOperator, identity.ScopeRun)
+	runTok, err := of.identity.CreateScopedToken(t.Context(), "ci-run", identity.RoleOperator, identity.ScopeRun, identity.Maker{})
 	if err != nil {
 		t.Fatal(err)
 	}

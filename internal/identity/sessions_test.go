@@ -152,7 +152,7 @@ func TestTokenRevocationAndRegenerationCascadeToSessions(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, newID, err := store.RegenerateTokenWithID(ctx, "alice")
+	_, newID, err := store.RegenerateTokenWithID(ctx, "alice", Maker{})
 	if err != nil || newID == "" || newID == authA.ID {
 		t.Fatalf("RegenerateTokenWithID = %q, err = %v", newID, err)
 	}

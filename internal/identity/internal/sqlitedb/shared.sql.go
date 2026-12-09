@@ -168,6 +168,17 @@ func (q *Queries) DeleteTokensNamed(ctx context.Context, name string) error {
 	return err
 }
 
+const getActiveTokenOwner = `-- name: GetActiveTokenOwner :one
+SELECT created_by FROM tokens WHERE id = ?1 AND revoked_at IS NULL
+`
+
+func (q *Queries) GetActiveTokenOwner(ctx context.Context, id string) (sql.NullString, error) {
+	row := q.db.QueryRowContext(ctx, getActiveTokenOwner, id)
+	var created_by sql.NullString
+	err := row.Scan(&created_by)
+	return created_by, err
+}
+
 const getBootstrappedAt = `-- name: GetBootstrappedAt :one
 SELECT bootstrapped_at FROM auth_state WHERE id = 1
 `
@@ -554,8 +565,8 @@ func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) er
 }
 
 const insertToken = `-- name: InsertToken :exec
-INSERT INTO tokens(id, name, token_hash, created_at, role, prefix, scope, expires_at)
-VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+INSERT INTO tokens(id, name, token_hash, created_at, role, prefix, scope, expires_at, created_by)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
 `
 
 type InsertTokenParams struct {
@@ -567,6 +578,7 @@ type InsertTokenParams struct {
 	Prefix    string
 	Scope     string
 	ExpiresAt sql.NullString
+	CreatedBy sql.NullString
 }
 
 func (q *Queries) InsertToken(ctx context.Context, arg InsertTokenParams) error {
@@ -579,6 +591,7 @@ func (q *Queries) InsertToken(ctx context.Context, arg InsertTokenParams) error 
 		arg.Prefix,
 		arg.Scope,
 		arg.ExpiresAt,
+		arg.CreatedBy,
 	)
 	return err
 }
@@ -616,6 +629,38 @@ func (q *Queries) InsertUser(ctx context.Context, arg InsertUserParams) error {
 		arg.UpdatedAt,
 	)
 	return err
+}
+
+const listActiveTokensOwnedBy = `-- name: ListActiveTokensOwnedBy :many
+SELECT id, name FROM tokens WHERE created_by = ?1 AND revoked_at IS NULL ORDER BY created_at, id
+`
+
+type ListActiveTokensOwnedByRow struct {
+	ID   string
+	Name string
+}
+
+func (q *Queries) ListActiveTokensOwnedBy(ctx context.Context, createdBy sql.NullString) ([]ListActiveTokensOwnedByRow, error) {
+	rows, err := q.db.QueryContext(ctx, listActiveTokensOwnedBy, createdBy)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListActiveTokensOwnedByRow
+	for rows.Next() {
+		var i ListActiveTokensOwnedByRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listLiveSessionsOfToken = `-- name: ListLiveSessionsOfToken :many

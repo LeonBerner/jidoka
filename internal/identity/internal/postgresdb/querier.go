@@ -28,6 +28,7 @@ type Querier interface {
 	DeleteSessionsOfTokenNamed(ctx context.Context, name string) error
 	DeleteSignInLimitsPaidOffBy(ctx context.Context, now int64) error
 	DeleteTokensNamed(ctx context.Context, name string) error
+	GetActiveTokenOwner(ctx context.Context, id string) (sql.NullString, error)
 	GetBootstrappedAt(ctx context.Context) (sql.NullString, error)
 	GetInviteBySecretHash(ctx context.Context, arg GetInviteBySecretHashParams) (GetInviteBySecretHashRow, error)
 	// A session that is neither revoked nor expired, with the token or user behind it.
@@ -46,6 +47,7 @@ type Querier interface {
 	InsertSession(ctx context.Context, arg InsertSessionParams) error
 	InsertToken(ctx context.Context, arg InsertTokenParams) error
 	InsertUser(ctx context.Context, arg InsertUserParams) error
+	ListActiveTokensOwnedBy(ctx context.Context, createdBy sql.NullString) ([]ListActiveTokensOwnedByRow, error)
 	ListLiveSessionsOfToken(ctx context.Context, arg ListLiveSessionsOfTokenParams) ([]ListLiveSessionsOfTokenRow, error)
 	ListLiveSessionsOfUser(ctx context.Context, arg ListLiveSessionsOfUserParams) ([]ListLiveSessionsOfUserRow, error)
 	// Pending invites without their dates, newest first: the order a sign-in tries them in.

@@ -25,13 +25,13 @@ func TestAnExpiringTokenStopsWorkingAndIsPruned(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.RegenerateToken(ctx, "regenerated"); !errors.Is(err, ErrNotFound) {
+	if _, err := store.RegenerateToken(ctx, "regenerated", Maker{}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("regenerate a missing token: %v", err)
 	}
 	if _, err := store.CreateExpiringToken(ctx, "regenerated", RoleOperator, time.Minute); err != nil {
 		t.Fatal(err)
 	}
-	regenerated, err := store.RegenerateToken(ctx, "regenerated")
+	regenerated, err := store.RegenerateToken(ctx, "regenerated", Maker{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +106,7 @@ func TestLegacyTokensWorkWithoutPrefixAndRegenerateKeepsNameAndRole(t *testing.T
 		t.Fatalf("tokens = %+v, err = %v", tokens, err)
 	}
 
-	fresh, err := store.RegenerateToken(t.Context(), "legacy")
+	fresh, err := store.RegenerateToken(t.Context(), "legacy", Maker{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +124,7 @@ func TestLegacyTokensWorkWithoutPrefixAndRegenerateKeepsNameAndRole(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	newRunner, err := store.RegenerateToken(t.Context(), "vm-1")
+	newRunner, err := store.RegenerateToken(t.Context(), "vm-1", Maker{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,13 +138,13 @@ func TestLegacyTokensWorkWithoutPrefixAndRegenerateKeepsNameAndRole(t *testing.T
 		t.Fatalf("runners forgotten after regenerates = %v, want [legacy vm-1]", runners.forgotten)
 	}
 
-	if _, err := store.RegenerateToken(t.Context(), "missing"); !errors.Is(err, ErrNotFound) {
+	if _, err := store.RegenerateToken(t.Context(), "missing", Maker{}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("missing regenerate = %v", err)
 	}
 	if err := store.RevokeToken(t.Context(), "vm-1"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.RegenerateToken(t.Context(), "vm-1"); !errors.Is(err, ErrNotFound) {
+	if _, err := store.RegenerateToken(t.Context(), "vm-1", Maker{}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("revoked regenerate = %v", err)
 	}
 	if !slices.Equal(runners.forgotten, []string{"legacy", "vm-1", "vm-1"}) {
@@ -238,11 +238,11 @@ func TestTokenUseIsRecordedAtMostOncePerMinute(t *testing.T) {
 
 func TestTokenScopesAndRevocation(t *testing.T) {
 	store := openStore(t)
-	readToken, err := store.CreateScopedToken(t.Context(), "watcher", RoleOperator, ScopeRead)
+	readToken, err := store.CreateScopedToken(t.Context(), "watcher", RoleOperator, ScopeRead, Maker{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	runToken, err := store.CreateScopedToken(t.Context(), "grokbot", RoleOperator, ScopeRun)
+	runToken, err := store.CreateScopedToken(t.Context(), "grokbot", RoleOperator, ScopeRun, Maker{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -255,10 +255,10 @@ func TestTokenScopesAndRevocation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := store.CreateScopedToken(t.Context(), "bad1", RoleOperator, "admin"); err == nil {
+	if _, err := store.CreateScopedToken(t.Context(), "bad1", RoleOperator, "admin", Maker{}); err == nil {
 		t.Fatal("unknown scope accepted")
 	}
-	if _, err := store.CreateScopedToken(t.Context(), "bad2", RoleRunner, ScopeRead); err == nil {
+	if _, err := store.CreateScopedToken(t.Context(), "bad2", RoleRunner, ScopeRead, Maker{}); err == nil {
 		t.Fatal("runner token with scope accepted")
 	}
 
@@ -300,7 +300,7 @@ func TestTokenScopesAndRevocation(t *testing.T) {
 		}
 	}
 
-	freshRun, err := store.RegenerateToken(t.Context(), "grokbot")
+	freshRun, err := store.RegenerateToken(t.Context(), "grokbot", Maker{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -371,10 +371,99 @@ func TestATokenStaysValidWhenItsRunnerCannotBeForgotten(t *testing.T) {
 	if err := store.RevokeToken(t.Context(), "vm-1"); !errors.Is(err, runners.err) {
 		t.Fatalf("revoke err = %v, want %v", err, runners.err)
 	}
-	if _, _, err := store.RegenerateTokenWithID(t.Context(), "vm-1"); !errors.Is(err, runners.err) {
+	if _, _, err := store.RegenerateTokenWithID(t.Context(), "vm-1", Maker{}); !errors.Is(err, runners.err) {
 		t.Fatalf("regenerate err = %v, want %v", err, runners.err)
 	}
 	if _, err := store.Authenticate(t.Context(), token); err != nil {
 		t.Fatalf("token after failed revoke and regenerate: %v", err)
+	}
+}
+
+// A token belongs to the user who was shown its secret, or to the owner of the
+// token they made it with. Disabling that user revokes their tokens, which
+// takes their runners out of the fleet, and leaves everyone else's alone.
+func TestDisablingAUserRevokesTheTokensTheyOwn(t *testing.T) {
+	store, runners := openStoreWithRunners(t)
+	ctx := t.Context()
+	boss, err := store.ResolveGitHubLogin(ctx, GitHubProfile{ID: "1", Login: "boss"}, "github:boss", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := store.CreateInvite(ctx, UserRoleAdmin, "dev", "", boss.User.ID); err != nil {
+		t.Fatal(err)
+	}
+	dev, err := store.ResolveGitHubLogin(ctx, GitHubProfile{ID: "2", Login: "dev"}, "github:boss", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	create := func(name, role string, maker Maker) (secret, id string) {
+		t.Helper()
+		secret, err := store.CreateScopedToken(ctx, name, role, ScopeAll, maker)
+		if err != nil {
+			t.Fatal(err)
+		}
+		auth, err := store.Authenticate(ctx, secret)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return secret, auth.ID
+	}
+	laptop, laptopID := create("laptop", RoleOperator, Maker{UserID: dev.User.ID})
+	runner, _ := create("dev-runner", RoleRunner, Maker{TokenID: laptopID})
+	bosses, _ := create("boss-laptop", RoleOperator, Maker{UserID: boss.User.ID})
+	host, _ := create("host", RoleOperator, Maker{})
+
+	disabled := true
+	if _, err := store.UpdateUser(ctx, dev.User.ID, nil, &disabled); err != nil {
+		t.Fatal(err)
+	}
+	for name, secret := range map[string]string{"laptop": laptop, "dev-runner": runner} {
+		if _, err := store.Authenticate(ctx, secret); !errors.Is(err, ErrNotFound) {
+			t.Errorf("%s after its owner was disabled: err = %v", name, err)
+		}
+	}
+	for name, secret := range map[string]string{"boss-laptop": bosses, "host": host} {
+		if _, err := store.Authenticate(ctx, secret); err != nil {
+			t.Errorf("%s after someone else was disabled: %v", name, err)
+		}
+	}
+	slices.Sort(runners.forgotten)
+	if !slices.Equal(runners.forgotten, []string{"dev-runner", "laptop"}) {
+		t.Errorf("forgotten runners = %v", runners.forgotten)
+	}
+	if _, err := store.CreateScopedToken(ctx, "again", RoleOperator, ScopeAll, Maker{UserID: dev.User.ID}); !errors.Is(err, ErrNotFound) {
+		t.Errorf("a disabled user made a token: err = %v", err)
+	}
+}
+
+// Regenerating a token gives it to the user who regenerated it, since they
+// are the one shown the new secret.
+func TestRegeneratingATokenGivesItToWhoeverRegeneratedIt(t *testing.T) {
+	store := openStore(t)
+	ctx := t.Context()
+	boss, err := store.ResolveGitHubLogin(ctx, GitHubProfile{ID: "1", Login: "boss"}, "github:boss", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := store.CreateInvite(ctx, UserRoleAdmin, "dev", "", boss.User.ID); err != nil {
+		t.Fatal(err)
+	}
+	dev, err := store.ResolveGitHubLogin(ctx, GitHubProfile{ID: "2", Login: "dev"}, "github:boss", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.CreateScopedToken(ctx, "ci", RoleOperator, ScopeAll, Maker{UserID: boss.User.ID}); err != nil {
+		t.Fatal(err)
+	}
+	regenerated, err := store.RegenerateToken(ctx, "ci", Maker{UserID: dev.User.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	disabled := true
+	if _, err := store.UpdateUser(ctx, dev.User.ID, nil, &disabled); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Authenticate(ctx, regenerated); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a token after the user who regenerated it was disabled: err = %v", err)
 	}
 }
