@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strings"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
@@ -66,9 +67,12 @@ func (e *Engine) trackerFor(message jobstore.TrackerMessage) (tracker.Tracker, e
 	return nil, fmt.Errorf("no %s tracker is configured for issue %s", message.Source, message.Issue)
 }
 
-// clip bounds text Jidoka writes on an issue, or gives fallback if empty.
+// clip bounds text Jidoka writes on an issue, with its secrets masked, or
+// gives fallback if empty.
 func clip(text, fallback string) string {
-	text = strings.TrimSpace(text)
+	// The runner masks what it knows. A token of a known shape that reached
+	// the text some other way is masked here, since the issue may be public.
+	text = strings.TrimSpace(runnerv1.MaskSecrets(text))
 	if text == "" {
 		return fallback
 	}

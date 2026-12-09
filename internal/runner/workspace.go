@@ -40,6 +40,9 @@ type WorkspaceOptions struct {
 	GitHubToken string
 	// Environment is the base environment: the allowlist and the runner's env.
 	Environment []string
+	// SecretNames are the variables of Environment whose values run output
+	// and reports never show, besides the forge token.
+	SecretNames []string
 	// Home is private to the run: no step gets the user's own home.
 	Home string
 	// Seed, when set, copies the user's logins into Home before any step runs.
@@ -59,6 +62,9 @@ type Workspace struct {
 	Directory   string
 	Control     string
 	Environment []string
+	// SecretNames are the variables whose values run output and reports
+	// never show: the forge token's and WorkspaceOptions.SecretNames.
+	SecretNames []string
 	// ReadOnly are the paths in the control directory a sandbox must keep
 	// steps from changing: the factory's files and bin/. A step that could
 	// change them could stand in for jidoka merge or the merge gate.
@@ -95,7 +101,7 @@ func PrepareWorkspace(options WorkspaceOptions) (Workspace, error) {
 		}
 		paths[index] = canonical
 	}
-	workspace := Workspace{Directory: paths[0], Control: paths[1]}
+	workspace := Workspace{Directory: paths[0], Control: paths[1], SecretNames: slices.Concat(forgeauth.TokenVariables, options.SecretNames)}
 	if err := os.WriteFile(filepath.Join(workspace.Control, "prompt.md"), []byte(request.Prompt), 0o600); err != nil {
 		return Workspace{}, err
 	}
@@ -261,6 +267,9 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 	}
 
 	output := RunResult{State: StateSucceeded}
+	// secrets are every value of a secret variable a step got, the forge
+	// tokens included, which the run's report never shows.
+	secrets := secretValues(workspace.Environment, workspace.SecretNames)
 	results := make([]runnerv1.StageResult, len(request.Steps))
 	for index, step := range request.Steps {
 		kind := "step"
@@ -389,6 +398,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 			continue
 		}
 		workspace.Environment = freshToken(ctx, workspace.RefreshToken, workspace.Environment)
+		secrets = append(secrets, secretValues(workspace.Environment, workspace.SecretNames)...)
 		beforeResult, _ := readControlFile(workspace.Control, "result.md")
 		startedAt := time.Now().UTC()
 		stderr := &lastLine{}
@@ -459,7 +469,33 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 	if output.State == StateSucceeded {
 		output.Ship = handedOver
 	}
+	maskResult(&output, secrets)
 	return output
+}
+
+// secretValues are the values environment gives the variables names.
+func secretValues(environment, names []string) []string {
+	var values []string
+	for _, entry := range environment {
+		name, value, _ := strings.Cut(entry, "=")
+		if value != "" && slices.Contains(names, name) {
+			values = append(values, value)
+		}
+	}
+	return values
+}
+
+// maskResult masks secrets in what a run reports to people: its error, each
+// step's error, its summary and its gate details.
+func maskResult(result *RunResult, secrets []string) {
+	result.Error = runnerv1.MaskSecrets(result.Error, secrets...)
+	result.GateDetails = runnerv1.MaskSecrets(result.GateDetails, secrets...)
+	if result.Report != nil {
+		result.Report.Summary = runnerv1.MaskSecrets(result.Report.Summary, secrets...)
+	}
+	for index := range result.Stages {
+		result.Stages[index].Error = runnerv1.MaskSecrets(result.Stages[index].Error, secrets...)
+	}
 }
 
 // savedPatch is the change a step saved in the control directory because it
@@ -615,6 +651,7 @@ func runStep(ctx context.Context, request runnerv1.RunRequest, step runnerv1.Ste
 		Stderr:        stderr,
 		Sandbox:       workspace.Sandbox,
 		ExtraFiles:    extraFiles,
+		Secrets:       secretValues(environment, workspace.SecretNames),
 		log:           log,
 	})
 	var shipped *runnerv1.Ship
