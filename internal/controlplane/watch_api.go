@@ -52,12 +52,18 @@ func (s *Server) outliveTimeouts(next http.Handler) http.Handler {
 }
 
 // send writes one message to a stream, which Connect flushes at once. The client
-// gets the server's send timeout to take it.
+// gets the server's send timeout to take it. The deadline ends with the write:
+// on HTTP/2 a deadline that passes resets the stream even while it sends
+// nothing, so one left set would end a stream that is quiet for that long.
 func send[Message any](ctx context.Context, stream interface{ Send(*Message) error }, message *Message) error {
-	if writer, ok := ctx.Value(streamKey{}).(streamWriter); ok {
-		_ = writer.controller.SetWriteDeadline(time.Now().Add(writer.timeout))
+	writer, ok := ctx.Value(streamKey{}).(streamWriter)
+	if !ok {
+		return stream.Send(message)
 	}
-	return stream.Send(message)
+	_ = writer.controller.SetWriteDeadline(time.Now().Add(writer.timeout))
+	err := stream.Send(message)
+	_ = writer.controller.SetWriteDeadline(time.Time{})
+	return err
 }
 
 // follow calls onBatch with the changes the watcher takes each time it is
