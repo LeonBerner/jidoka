@@ -424,34 +424,40 @@ func TestAStreamSendsEachMessageAtOnceWhileItStaysOpen(t *testing.T) {
 	}
 }
 
-func TestAStreamOutlivesTheServersReadAndWriteTimeouts(t *testing.T) {
+func TestAQuietStreamOutlivesTheServersTimeoutsAndItsLastMessage(t *testing.T) {
 	stores := openTestStores(t)
 	fakegh.Install(t, testConfig().GitHub.Handle)
 	server, err := New(testConfig(), stores, testFactory(), "v", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
+	server.sendTimeout = 300 * time.Millisecond
 	token, err := stores.Identity.CreateToken(t.Context(), "runner-1", identity.RoleAll)
 	if err != nil {
 		t.Fatal(err)
 	}
 	web := httptest.NewUnstartedServer(server.Handler())
+	web.Config.Protocols = serverProtocols()
 	web.Config.ReadTimeout, web.Config.WriteTimeout = 300*time.Millisecond, 300*time.Millisecond
 	web.Start()
 	t.Cleanup(web.Close)
-	client := jidokav1connect.NewJobServiceClient(web.Client(), web.URL+"/api")
 
-	stream := readStream(t, func(ctx context.Context) (*connect.ServerStreamForClient[jidokav1.WatchJobsResponse], error) {
-		return client.WatchJobs(ctx, withToken(connect.NewRequest(&jidokav1.WatchJobsRequest{}), token))
-	})
-	stream.next()
-	time.Sleep(time.Second) // well past both timeouts
-	job, _, err := stores.Jobs.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "owner/repo", Title: "T", Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: "late"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := stream.next().message; got.JobId != job.ID {
-		t.Fatalf("message after the timeouts = %v, want %s", got, job.ID)
+	for name, httpClient := range map[string]*http.Client{"HTTP/1.1": web.Client(), "HTTP/2": h2c} {
+		t.Run(name, func(t *testing.T) {
+			client := jidokav1connect.NewJobServiceClient(httpClient, web.URL+"/api")
+			stream := readStream(t, func(ctx context.Context) (*connect.ServerStreamForClient[jidokav1.WatchJobsResponse], error) {
+				return client.WatchJobs(ctx, withToken(connect.NewRequest(&jidokav1.WatchJobsRequest{}), token))
+			})
+			stream.next()
+			time.Sleep(time.Second) // well past the timeouts and the first message's deadline
+			job, _, err := stores.Jobs.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "owner/repo", Title: "T", Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: "late " + name})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := stream.next().message; got.JobId != job.ID {
+				t.Fatalf("message after the timeouts = %v, want %s", got, job.ID)
+			}
+		})
 	}
 }
 

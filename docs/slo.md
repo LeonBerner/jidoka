@@ -27,7 +27,10 @@ round-robin HTTP/2 load balancer. Runners and clients reach the plane only throu
   a minute by default. No step runs, so the harness measures the control plane alone.
 - **Fake forge.** `internal/fakegh` stands in for GitHub.
 - **Load.** 1,000 jobs started at once by 32 clients. Every tenth job gets a client that watches
-  it through the balancer and times its marker.
+  it through the balancer until its run ends, and times its marker.
+- **Streams.** Each runner keeps the one stream it opens, and each watching client its job's
+  stream, for the whole run. The harness fails when a runner opens a second stream or a watched
+  job's stream ends before its run does.
 
 Run it against any PostgreSQL:
 
@@ -65,5 +68,8 @@ LOCKED`), so runners that claim at once take different runs instead of waiting o
 ([#180](https://github.com/LeonBerner/jidoka/issues/180)). Before that, the 1,000-run case had a
 claim p95 of 26 s on the same machine.
 
-The stream resets of [#181](https://github.com/LeonBerner/jidoka/issues/181), where runner and
-`WatchJob` streams ended early at 1,000 runs, did not occur in these runs.
+Before [#181](https://github.com/LeonBerner/jidoka/issues/181), every runner's stream and every
+watched job's stream was reset about 30 s after its last message, in the middle of the hold. The
+control plane gave each message a 30 s write deadline and left it set once the message was written,
+and on HTTP/2 a deadline that passes resets the stream even while it sends nothing. The harness
+missed it then, because a runner opened a new stream and a watching client stopped at the marker.

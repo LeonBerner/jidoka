@@ -62,7 +62,7 @@ func (s *Server) requireAccess(role Role, next http.Handler) http.Handler {
 			return
 		}
 		if method.IsStreamingServer() {
-			next = outliveTimeouts(next)
+			next = s.outliveTimeouts(next)
 		}
 		access := methodAccess(method)
 		if access == jidokav1.Access_ACCESS_PUBLIC {

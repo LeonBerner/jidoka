@@ -39,7 +39,9 @@ The control plane's HTTP server, and the web app it embeds.
   ([ADR 0011](../../docs/adr/0011-job-traces-from-the-outbox.md)). It is read at startup, so a reload
   that changes it reports it as needing a restart (`TestReloadTreatsTheOTLPEndpointAsRestartOnly`).
 - A server-streaming procedure lives past `httpReadTimeout` and `httpWriteTimeout`
-  (`outliveTimeouts`), and each message has its own write deadline. It ends when `feed.close`
+  (`outliveTimeouts`), and each message has a write deadline that `send` clears once the message
+  is written: on HTTP/2 a deadline that passes resets a quiet stream too
+  (`TestAQuietStreamOutlivesTheServersTimeoutsAndItsLastMessage`). It ends when `feed.close`
   runs on shutdown, because `http.Server.Shutdown` waits for handlers. A new wrapper around
   `http.ResponseWriter` must pass `Flush` and `Unwrap` through; `TestAStreamSendsEachMessageAtOnceWhileItStaysOpen`
   catches one that does not.

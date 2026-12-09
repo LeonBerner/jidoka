@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -15,6 +16,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	eventsv1 "github.com/LeonBerner/jidoka/api/events/v1"
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
 	"github.com/LeonBerner/jidoka/api/runner/sdk"
@@ -154,6 +156,7 @@ type loadReport struct {
 	Claim         latencyReport `json:"claim"`
 	Delivery      latencyReport `json:"delivery"`
 	PeakRunning   int64         `json:"peak_running"`
+	RunnerStreams int           `json:"runner_streams"`
 	ElapsedMillis int64         `json:"elapsed_ms"`
 	JobsPerDay    float64       `json:"jobs_per_day"`
 	Missed        []string      `json:"missed"`
@@ -262,14 +265,15 @@ func TestLoad(t *testing.T) {
 				}
 				job := response.Msg.Job.Id
 				watchers.Go(func() {
-					lag, err := watchMarker(watching, jobs, runs, token, job)
+					lag, seen, err := watchRun(watching, jobs, runs, token, job)
 					watchMu.Lock()
 					defer watchMu.Unlock()
+					if seen {
+						deliveries = append(deliveries, lag)
+					}
 					if err != nil {
 						watchErrors[err.Error()]++
-						return
 					}
-					deliveries = append(deliveries, lag)
 				})
 			}
 		})
@@ -311,9 +315,11 @@ func TestLoad(t *testing.T) {
 	claim, delivery := summarize(claimLatencies), summarize(deliveries)
 	report := loadReport{
 		Scenario: scenario, Claim: reportLatency(claim), Delivery: reportLatency(delivery),
-		PeakRunning: peak.Load(), ElapsedMillis: elapsed.Milliseconds(),
-		JobsPerDay: float64(scenario.Runs) / elapsed.Seconds() * 86400,
-		Missed:     []string{},
+		PeakRunning:   peak.Load(),
+		RunnerStreams: strings.Count(runnerLog.String(), "connected to the control plane"),
+		ElapsedMillis: elapsed.Milliseconds(),
+		JobsPerDay:    float64(scenario.Runs) / elapsed.Seconds() * 86400,
+		Missed:        []string{},
 	}
 	miss := func(format string, args ...any) { report.Missed = append(report.Missed, fmt.Sprintf(format, args...)) }
 	if report.PeakRunning < int64(scenario.Runs) {
@@ -322,8 +328,14 @@ func TestLoad(t *testing.T) {
 	if claim.p95 > sloClaim {
 		miss("claim p95 is %s, over the objective of %s", claim.p95, sloClaim)
 	}
+	if report.RunnerStreams != scenario.Runners {
+		miss("%d runners opened %d streams, want one each", scenario.Runners, report.RunnerStreams)
+	}
 	if want := scenario.Runs / watchEvery; delivery.count < want {
 		miss("only %d of %d watched jobs saw their marker", delivery.count, want)
+	}
+	for message, count := range watchErrors {
+		miss("%d of %d watchers: %s", count, scenario.Runs/watchEvery, message)
 	}
 	if delivery.p95 > sloDelivery {
 		miss("delivery p95 is %s, over the objective of %s", delivery.p95, sloDelivery)
@@ -336,9 +348,7 @@ func TestLoad(t *testing.T) {
 	t.Logf("claim (queued_at -> Execute): %s", claim)
 	t.Logf("delivery (Append -> ListRunEvents on a watching client): %s", delivery)
 	t.Logf("peak running %d, %d jobs done in %s, %.0f jobs a day", report.PeakRunning, scenario.Runs, elapsed.Round(time.Millisecond), report.JobsPerDay)
-	for message, count := range watchErrors {
-		t.Logf("%d watchers: %s", count, message)
-	}
+	t.Logf("%d runner streams for %d runners", report.RunnerStreams, scenario.Runners)
 	if path := os.Getenv(loadReportEnv); path != "" {
 		body, err := json.MarshalIndent(report, "", "  ")
 		if err != nil {
@@ -355,38 +365,42 @@ func TestLoad(t *testing.T) {
 	}
 }
 
-// watchMarker watches a job through the load balancer, as the web app does,
-// and reads the output of each run the stream names until it finds the run's
-// marker. It returns how long after the runner wrote the marker it read it.
-func watchMarker(ctx context.Context, jobs jidokav1connect.JobServiceClient, runs jidokav1connect.RunServiceClient, token, job string) (time.Duration, error) {
+// watchRun watches a job through the load balancer, as the web app does, until
+// its run ends. It reads the output of each run the stream names until it finds
+// the run's marker, and returns how long after the runner wrote the marker it
+// read it, and whether it did. It fails when the stream ends before the run.
+func watchRun(ctx context.Context, jobs jidokav1connect.JobServiceClient, runs jidokav1connect.RunServiceClient, token, job string) (lag time.Duration, seen bool, err error) {
 	stream, err := jobs.WatchJob(ctx, withToken(connect.NewRequest(&jidokav1.WatchJobRequest{JobId: job}), token))
 	if err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	defer stream.Close()
 	cursors := map[string]int64{}
 	for stream.Receive() {
+		if stream.Msg().GetEvent().GetType() == string(eventsv1.RunEnded) {
+			return lag, seen, nil
+		}
 		run := stream.Msg().RunId
-		if run == "" {
+		if run == "" || seen {
 			continue
 		}
 		for {
 			page, err := runs.ListRunEvents(ctx, withToken(connect.NewRequest(&jidokav1.ListRunEventsRequest{RunId: run, AfterCursor: cursors[run]}), token))
 			if err != nil {
-				return 0, err
+				return 0, false, err
 			}
 			for _, event := range page.Msg.Events {
 				if event.Type == loadMarker {
-					return time.Since(event.Time.AsTime()), nil
+					lag, seen = time.Since(event.Time.AsTime()), true
 				}
 			}
-			if page.Msg.NextCursor == cursors[run] {
+			if seen || page.Msg.NextCursor == cursors[run] {
 				break
 			}
 			cursors[run] = page.Msg.NextCursor
 		}
 	}
-	return 0, fmt.Errorf("the stream ended without the marker: %v", stream.Err())
+	return lag, seen, fmt.Errorf("the stream ended before the run did: %v", stream.Err())
 }
 
 // waitForDoneJobs waits until want jobs are done, and fails at once when one
