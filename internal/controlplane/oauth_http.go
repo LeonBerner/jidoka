@@ -95,7 +95,7 @@ func sanitizeReturnTo(raw string) string {
 func (s *Server) githubOAuthStart(w http.ResponseWriter, r *http.Request) {
 	cfg := s.state().config
 	if err := s.allowSignIn(r.Context(), r); err != nil {
-		writeSignInRefusal(w, err)
+		s.writeSignInRefusal(w, r, err)
 		return
 	}
 	if !cfg.Auth.GitHub.Enabled {
@@ -114,17 +114,17 @@ func (s *Server) githubOAuthStart(w http.ResponseWriter, r *http.Request) {
 
 	state, err := randomBase64URL(32)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+		writeError(w, http.StatusInternalServerError, s.internal(r.URL.Path, err))
 		return
 	}
 	verifier, err := randomBase64URL(32)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+		writeError(w, http.StatusInternalServerError, s.internal(r.URL.Path, err))
 		return
 	}
 	cookieSecret, err := s.identity.CreateOAuthTransaction(r.Context(), "github", state, verifier, returnTo, inviteID)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+		writeError(w, http.StatusInternalServerError, s.internal(r.URL.Path, err))
 		return
 	}
 	s.setOAuthCookie(w, r, cookieSecret, identity.OAuthTransactionTTL)
@@ -148,7 +148,7 @@ func (s *Server) githubOAuthStart(w http.ResponseWriter, r *http.Request) {
 func (s *Server) githubOAuthCallback(w http.ResponseWriter, r *http.Request) {
 	cfg := s.state().config
 	if err := s.allowSignIn(r.Context(), r); err != nil {
-		writeSignInRefusal(w, err)
+		s.writeSignInRefusal(w, r, err)
 		return
 	}
 	if !cfg.Auth.GitHub.Enabled {
@@ -210,13 +210,13 @@ func (s *Server) githubOAuthCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+		writeError(w, http.StatusInternalServerError, s.internal(r.URL.Path, err))
 		return
 	}
 
 	sessionSecret, _, err := s.identity.CreateUserSession(r.Context(), resolved.User.ID, r.UserAgent(), clientIP(r, cfg.Server.TrustedProxyHops))
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+		writeError(w, http.StatusInternalServerError, s.internal(r.URL.Path, err))
 		return
 	}
 	s.setSessionCookie(w, r, sessionSecret, sessionMaxAge)

@@ -18,6 +18,10 @@ The control plane's HTTP server, and the web app it embeds.
   `web/src/gen` by hand; CI fails when they differ from what the script writes.
 - Every method sets `(jidoka.v1.access)`, which `requireAccess` applies. A method without it is
   refused (`TestEveryMethodInTheContractStatesItsAccess`).
+- A failure on the control plane's side is answered as `internal error` and its cause goes to
+  the log (`hideInternalErrors`, `Server.internal`), on the API, MCP, the runner protocol and
+  GitHub sign-in (`TestAFailureOnTheControlPlanesSideIsLoggedNotAnswered`). Every answer under
+  `/api/`, `/mcp` and `/auth/` carries `Cache-Control: no-store` (`TestAPIAnswersAreNeverStored`).
 - MCP has no actions of its own: a method with `(jidoka.v1.mcp_tool) = true` is a tool that runs
   that procedure. `docs/mcp.md` lists every tool (`TestMCPDocListsEveryTool`), and each example
   in `docs/run-api.md` parses into its message (`TestRunAPIDocExamples`).

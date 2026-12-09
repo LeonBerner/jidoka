@@ -101,7 +101,7 @@ func (s *Server) mcpHandler(api http.Handler) http.HandlerFunc {
 			return
 		}
 		if err != nil {
-			writeError(w, http.StatusInternalServerError, err)
+			writeError(w, http.StatusInternalServerError, s.internal(r.URL.Path, err))
 			return
 		}
 		if auth.Role == identity.RoleAll && publicAuthActive(s.state().config) {

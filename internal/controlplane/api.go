@@ -29,12 +29,14 @@ import (
 // procedure is at /api/jidoka.v1.<Service>/<Method>. Every service goes through
 // requireAccess, so a method the contract gives no access is never served, and
 // every request body is capped at maxRequestBytes, except a StartEval's, which
-// carries a whole factory.
+// carries a whole factory. A failure on the control plane's side is answered
+// as errInternal and logged (hideInternalErrors).
 func (s *Server) mountAPI(mux *http.ServeMux, role Role) {
 	mount := func(path string, handler http.Handler) {
 		mux.Handle("/api"+path, http.StripPrefix("/api", s.requireAccess(role, handler)))
 	}
-	limit := connect.WithReadMaxBytes(maxRequestBytes)
+	hide := s.hideInternalErrors()
+	limit := connect.WithHandlerOptions(connect.WithReadMaxBytes(maxRequestBytes), hide)
 	mount(jidokav1connect.NewRunnerServiceHandler(runnerAPI{s}, limit))
 	mount(jidokav1connect.NewJobServiceHandler(jobAPI{s}, limit))
 	mount(jidokav1connect.NewRunServiceHandler(runAPI{s}, limit))
@@ -46,7 +48,7 @@ func (s *Server) mountAPI(mux *http.ServeMux, role Role) {
 	mount(jidokav1connect.NewTokenServiceHandler(tokenAPI{s}, limit))
 	mount(jidokav1connect.NewSetupServiceHandler(setupAPI{s}, limit))
 	mount(jidokav1connect.NewInsightsServiceHandler(insightsAPI{s}, limit))
-	mount(jidokav1connect.NewEvalServiceHandler(evalAPI{s}, connect.WithReadMaxBytes(maxEvalRequestBytes)))
+	mount(jidokav1connect.NewEvalServiceHandler(evalAPI{s}, connect.WithReadMaxBytes(maxEvalRequestBytes), hide))
 }
 
 // requireAccess authenticates a call to a Connect procedure as the method's
@@ -71,12 +73,15 @@ func (s *Server) requireAccess(role Role, next http.Handler) http.Handler {
 		}
 		scope, ok := accessScope(access)
 		if !ok {
-			writeConnectError(w, http.StatusInternalServerError, fmt.Errorf("%s has no access in the API contract", r.URL.Path))
+			writeConnectError(w, http.StatusInternalServerError, s.internal(r.URL.Path, fmt.Errorf("%s has no access in the API contract", r.URL.Path)))
 			return
 		}
 		p, status, err := s.authenticateRequest(r)
 		if err == nil {
 			status, err = authorize(p, scope)
+		}
+		if status >= http.StatusInternalServerError {
+			err = s.internal(r.URL.Path, err)
 		}
 		if err != nil {
 			writeConnectError(w, status, err)
