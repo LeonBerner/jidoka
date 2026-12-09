@@ -3,6 +3,7 @@ package cli
 import (
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/dockerrunner"
+	"github.com/LeonBerner/jidoka/internal/e2brunner"
 	"github.com/LeonBerner/jidoka/internal/kuberunner"
 	"github.com/spf13/cobra"
 )
@@ -40,6 +41,9 @@ func newInsideCommand(options *commandOptions) *cobra.Command {
 	}})
 	root.AddCommand(&cobra.Command{Use: "docker", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		return dockerrunner.Inside(cmd.Context(), dockerrunner.ExchangeDirectory, dockerrunner.WorkDirectory, dockerrunner.HomeDirectory)
+	}})
+	root.AddCommand(&cobra.Command{Use: "e2b", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		return e2brunner.Inside(cmd.Context(), e2brunner.Directory, options.stdout)
 	}})
 	return root
 }
