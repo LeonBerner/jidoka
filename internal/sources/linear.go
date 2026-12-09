@@ -10,6 +10,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/tracker"
 	"io"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -149,25 +150,8 @@ func (l *Linear) Assignments(ctx context.Context, since time.Time) ([]tracker.As
 	return assignments, nil
 }
 
-// assignment finds who gave the issue to the app: the actor of the latest
-// history entry that delegated or assigned it to the app. An issue given to
-// the app as it was created often has no such entry, as Linear folds the
-// delegation into the creation, so then it is whoever created the issue. If
-// Linear left out some of the history, the entry that gave the issue to the
-// app may be among those left out, so the issue's creator is not trusted and
-// who gave it stays unknown.
 func (l *Linear) assignment(issue linearIssue) tracker.Assignment {
-	var actor string
-	var at time.Time
-	for _, entry := range issue.History.Nodes {
-		given := entry.ToDelegate.is(l.AppUserID) || entry.ToAssigneeID == l.AppUserID
-		if given && entry.ActorID != "" && !entry.CreatedAt.Before(at) {
-			actor, at = entry.ActorID, entry.CreatedAt
-		}
-	}
-	if actor == "" && issue.Creator != nil && !issue.History.PageInfo.HasNextPage {
-		actor, at = issue.Creator.ID, issue.CreatedAt
-	}
+	actor, at := l.givenBy(issue)
 	assignment := tracker.Assignment{
 		Key:        "linear:" + issue.ID,
 		Issue:      issue.ID,
@@ -192,6 +176,40 @@ func (l *Linear) assignment(issue linearIssue) tracker.Assignment {
 		}
 	}
 	return assignment
+}
+
+// givenBy finds who gave the issue to the app, and when: the actor of the
+// latest history entry that delegated or assigned it to the app. An entry with
+// no actor, such as one an integration or a Linear automation made, leaves who
+// gave it unknown. An issue given to the app as it was created often has no
+// such entry, as Linear folds the delegation into the creation, so then it is
+// whoever created the issue.
+//
+// Linear lists history newest first and leaves out what is past
+// linearHistory. The entries left out are older than every entry read only
+// when the page read is newest first, so a cut history in any other order
+// leaves who gave the issue unknown. A cut history never falls back to the
+// creator, as the entry that gave the issue may be among those left out.
+func (l *Linear) givenBy(issue linearIssue) (string, time.Time) {
+	history := issue.History.Nodes
+	cut := issue.History.PageInfo.HasNextPage
+	if cut && !slices.IsSortedFunc(history, func(a, b linearChange) int { return b.CreatedAt.Compare(a.CreatedAt) }) {
+		return "", time.Time{}
+	}
+	var latest *linearChange
+	for index, entry := range history {
+		given := entry.ToDelegate.is(l.AppUserID) || entry.ToAssigneeID == l.AppUserID
+		if given && (latest == nil || entry.CreatedAt.After(latest.CreatedAt)) {
+			latest = &history[index]
+		}
+	}
+	switch {
+	case latest != nil:
+		return latest.ActorID, latest.CreatedAt
+	case !cut && issue.Creator != nil:
+		return issue.Creator.ID, issue.CreatedAt
+	}
+	return "", time.Time{}
 }
 
 // Comment posts body on an issue as the app. With a key, the comment's ID is
