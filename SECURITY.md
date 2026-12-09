@@ -93,13 +93,24 @@ what a step can read and write. The sandbox has these gaps:
 
 The sandbox protects against accidents and against an agent that reads local secrets. It does
 not protect against a kernel exploit. For untrusted repositories, use the Docker runner with
-`runtime: runsc` (gVisor) or the Kubernetes runner.
+`runtime: runsc` (gVisor), the Kubernetes runner or the E2B runner.
 
 **Kubernetes runners.** Each run is a gVisor Job with no service account token. An init
 container with no credentials proves the network is locked down before the Secret or the
 run's GitHub token enters the Pod. The token goes only to the agent container, once it starts,
 and is removed from the shared volume as soon as the run reads it. The egress proxy blocks all but listed hosts. It does not stop data leaving through
 an allowed service, such as a push to another repository on `github.com`.
+
+**E2B runners.** Each run is its own E2B sandbox, a Firecracker microVM that E2B hosts, which
+the runner kills when the run ends. The E2B API key stays with the runner: it goes only to E2B's
+API, never into a sandbox, and `runner.yaml` refuses it in `env`. The run's token and `env`
+values reach only that run's sandbox, as its process's environment, and `request.json` holds no
+token. A sandbox reaches the whole internet unless `allowed_hosts` is set. Even then, E2B matches
+a host name only for HTTP on port 80 and TLS on port 443, allows all traffic to its DNS server
+`8.8.8.8`, and does not cover QUIC. Allowing a host on a shared CDN can allow other destinations on it.
+This is weaker than the Kubernetes egress proxy. See
+[What allowed_hosts can restrict](docs/runners.md#what-allowed_hosts-can-restrict). E2B, as the
+host, can see what a run does.
 
 ## Local data
 

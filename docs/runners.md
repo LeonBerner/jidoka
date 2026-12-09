@@ -296,8 +296,8 @@ named on the Runners page and on the job's page, with what they wait for. A
 ## Docker runner
 
 Run each job in an ephemeral, hardened container on a single Linux or macOS host, without
-Kubernetes. Add a `docker:` block to `runner.yaml` (leaving out `docker:` and `kubernetes:`
-keeps the bare-metal local runner unchanged).
+Kubernetes. Add a `docker:` block to `runner.yaml` (leaving out `docker:`, `kubernetes:` and
+`e2b:` keeps the bare-metal local runner unchanged).
 
 ```yaml
 control_plane: http://10.0.0.5:7331
@@ -436,6 +436,116 @@ the control plane image. Before first use, apply the overlay and create these Se
 | `jidoka-runner-token` | `jidoka-system` | `token`, from `jidoka token create <name> --runner` |
 | `jidoka-agent` | `jidoka-runners` | `GH_TOKEN` and the variables steps need |
 
+## E2B runner
+
+An E2B runner runs each run in its own [E2B](https://e2b.dev) sandbox. A sandbox is a
+Firecracker microVM that E2B hosts, so the run gets its own kernel and the runner's machine
+runs no step. The runner is a small process anywhere that can reach both the control plane
+and E2B's API. It needs neither Docker nor a cluster.
+
+```yaml
+control_plane: https://jidoka.example.com
+token_file: .jidoka/runner.token
+data_directory: .jidoka/runner
+slots: 4
+env: [ANTHROPIC_API_KEY]
+
+e2b:
+  template: jidoka-runner
+  # allowed_hosts: [github.com, "*.github.com", "*.githubusercontent.com", api.anthropic.com]
+```
+
+Set `E2B_API_KEY` in the runner's environment. The key stays with the runner: it goes only to
+E2B's API, and never into a sandbox. `runner.yaml` refuses it in `env`.
+Unless the control plane uses a GitHub App, set `GH_TOKEN` too. A run without a token of its own
+uses it.
+
+For each run, the runner:
+
+1. Creates a sandbox from `template`, with an E2B timeout of the run's timeout plus two minutes.
+2. Copies `request.json` into `/home/user/jidoka`, without the run's token.
+3. Starts `jidoka inside e2b`, with the run's token and the values of `env` as the process's
+   environment. They are never written to a file.
+4. Streams the run's events to the control plane as the sandbox prints them. When the stream
+   breaks, the runner connects to the process again and reads what it missed from the event
+   log in the sandbox.
+5. Reads `result.json` and kills the sandbox, whether the run succeeded, failed, timed out or was
+   cancelled.
+
+A runner that crashed can leave sandboxes running. When it starts again, it kills every
+sandbox marked with its runner ID, which comes from its host name and its data directory. A
+sandbox no runner kills ends at its own E2B timeout.
+
+E2B runners have no `login` and no `sandbox` block. The runner does not probe the template for
+harnesses, so it takes any run, as a Kubernetes runner does. A step that needs a harness the
+template lacks fails. A GitHub App token lasts one hour, and a sandbox cannot ask for a new
+one, so an E2B run refuses a timeout longer than that, as a Docker run does.
+
+### Building the template
+
+The template is the runner image as an E2B template. `jidoka` must be on `PATH`, as
+`/usr/local/bin/jidoka` is in `ghcr.io/leonberner/jidoka-runner`. With E2B's JavaScript SDK:
+
+```js
+import { Template } from 'e2b'
+
+const template = Template().fromImage('ghcr.io/leonberner/jidoka-runner:latest')
+
+await Template.build(template, 'jidoka-runner', { cpuCount: 2, memoryMB: 4096 })
+```
+
+The template sets each sandbox's CPUs and memory. Jidoka has not yet built this template or run
+a job against real E2B. Treat these steps as a starting point.
+
+Then check the runner and start it:
+
+```sh
+jidoka runner check --repo owner/name --config runner.yaml
+```
+
+```sh
+jidoka runner start --config runner.yaml
+```
+
+### What allowed_hosts can restrict
+
+Without `allowed_hosts`, a sandbox reaches the whole internet. With it, the runner asks E2B to
+deny `0.0.0.0/0` and allow only the listed hosts. A name may start with `*.` to cover its
+subdomains. E2B's rules are weaker than a Kubernetes runner's egress proxy, which allows only
+HTTPS to listed hosts with public addresses:
+
+- A host name matches only HTTP on port 80, by its `Host` header, and TLS on port 443, by its
+  SNI. Other ports match only IP addresses and CIDR blocks. Rules do not cover QUIC or other
+  UDP.
+- With a host name in the list, E2B also allows all traffic to its DNS server, `8.8.8.8`.
+- A blocked TCP connection can look open inside the sandbox. A tool sees a hang or a reset, not
+  a refusal.
+- Allowing a host on a shared CDN or object store can allow other destinations on the same
+  endpoint.
+- There is no default list. Name your forge's and model providers' hosts yourself.
+
+Like the proxy, `allowed_hosts` does not stop data leaving through an allowed service.
+
+### What it costs
+
+E2B bills each sandbox by the second while it runs, from create to kill. Prices on
+[e2b.dev/pricing](https://e2b.dev/pricing) in December 2026:
+
+| Item | Price |
+| --- | --- |
+| CPU | $0.000014 per vCPU-second ($0.0504 per vCPU-hour) |
+| Memory | $0.0000045 per GiB-second ($0.0162 per GiB-hour) |
+| Disk | Free |
+| Hobby plan | $0 a month, $100 of credits once, sandboxes of at most one hour, 10 at once |
+| Pro plan | $150 a month plus usage, sandboxes of at most 24 hours, 100 at once |
+
+A sandbox has at most 8 vCPUs and 8 GiB. A 20-minute run on 2 vCPUs and 4 GiB costs
+2 × 1,200 × $0.000014 + 4 × 1,200 × $0.0000045 = $0.0336 + $0.0216 = $0.0552, about 5.5 cents.
+
+A sandbox lives for the run's timeout plus two minutes. On Hobby, keep the pipeline's `timeout`
+or `server.run_timeout` at 58 minutes or less, or E2B can end the sandbox before the run does.
+Set `slots` to at most the plan's sandboxes at once, less any you use for other work.
+
 ## Isolation
 
 Each runner gives one isolation level: how strongly it keeps a run from the machine it runs
@@ -448,7 +558,7 @@ levels are ordered, weakest first:
 | `process` | Local with `sandbox.enabled: true` | The Seatbelt profile on macOS, or bubblewrap's namespaces on Linux, around each step |
 | `container` | Docker with the default runtime, or any `runtime` but `runsc` | A hardened container on the host's kernel |
 | `gvisor` | Docker with `runtime: runsc`, and every Kubernetes runner | A container under gVisor, whose own kernel handles the run's system calls |
-| `microvm` | None yet | A virtual machine for each run |
+| `microvm` | Every E2B runner | A Firecracker microVM for each run, which E2B hosts |
 
 A pipeline names the least level it may run under with `isolation:`:
 

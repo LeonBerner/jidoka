@@ -1,8 +1,8 @@
 # <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/jidoka-mark-dark.svg"><img src=".github/assets/jidoka-mark-light.svg" alt="" width="32" align="top"></picture> Jidoka
 
 A job runner for coding agents. Your team assigns work in one place, and every job runs the
-same steps on machines you control: a laptop, a VM, Docker (with optional gVisor) or
-Kubernetes. Everyone sees what each job is doing and which jobs wait on a person. Jidoka is
+same steps on machines you control (a laptop, a VM, Docker with optional gVisor, or
+Kubernetes) or in E2B's hosted microVMs. Everyone sees what each job is doing and which jobs wait on a person. Jidoka is
 early-access, open-source software.
 
 Jidoka is the Toyota rule that a machine stops itself when something goes wrong, and a person
@@ -22,8 +22,8 @@ comes to look. The mark is the andon cord that any worker on the line may pull, 
   plane does not lose it. A lost runner, a failed run and failed checks start a new run, as the
   pipeline's `retry:` block says.
 - **Runs anywhere.** A runner is a small daemon that dials out to the control plane, so it needs
-  no inbound route. Start one on a Mac or a Linux VM (in a sandbox if you like), Docker, or
-  Kubernetes. To run steps somewhere else, write your own runner with the Go runner SDK and
+  no inbound route. Start one on a Mac or a Linux VM (in a sandbox if you like), Docker,
+  Kubernetes, or E2B. To run steps somewhere else, write your own runner with the Go runner SDK and
   check it with the conformance suite.
 - **Any trigger.** The web app (**New job** and **Automations**), a schedule,
   [GitHub Issues](docs/github-issues.md), [Forgejo issues](docs/forgejo.md#5-take-work-from-issues-optional),
@@ -177,7 +177,7 @@ request.
 | Job | One job: its result, a **Gate** panel with **Approve** and **Deny** while it waits, the merge-gate verdict, parent and child jobs, the prompt, each step and its state, every run with live output, and deliveries to trackers that failed. **Run again** starts an ended job again |
 | Automations | Saved and scheduled jobs from the database or `factory/automations/`. Create, edit, and run them, as they are or with a one-off prompt, harness, model, `runs_on`, or pipeline inputs |
 | New job | Pick a repository and a pipeline, fill in the pipeline's inputs, write a prompt, and start a job |
-| Runners | Each runner (`local`, `docker`, `docker (runsc)`, or `kubernetes`), its labels and harnesses, busy slots, and queue wait times |
+| Runners | Each runner (`local`, `docker`, `docker (runsc)`, `kubernetes`, or `e2b`), its labels and harnesses, busy slots, and queue wait times |
 | Settings | Setup checks, projects, the GitHub App and auto-merge mode, Linear, tokens, team and invites, pipelines and agents, and your account |
 
 Press <kbd>⌘</kbd> <kbd>K</kbd> (<kbd>Ctrl</kbd> <kbd>K</kbd> on Linux) anywhere in the web app
@@ -239,7 +239,7 @@ it replays. An eval job never merges and notifies no one. See
 
 One control plane holds jobs, runs, and pipelines in SQLite or PostgreSQL. It never runs a
 step. Each job is a [DBOS](docs/adr/0013-durable-execution-with-dbos.md) workflow, and every
-change to a job appends an event to that job's log. Runners on Macs, VMs, Docker, or Kubernetes
+change to a job appends an event to that job's log. Runners on Macs, VMs, Docker, Kubernetes, or E2B
 each hold one stream open to the control plane and take runs from it
 ([runner protocol](docs/runner-protocol.md)). On PostgreSQL, the API, the job workflows, and the
 live updates can run as separate processes from one binary with `jidoka start --role`. See
@@ -262,7 +262,7 @@ remote. See [Development](docs/development.md) and [CONTRIBUTING.md](CONTRIBUTIN
 | [Documentation](docs/README.md) | Every guide |
 | [Factory files](docs/factory.md) | Pipelines, agents, gates, triggers, retries, the merge gate, PR Steward, and automations |
 | [Pipeline recipes](docs/pipelines.md) | Pipelines to copy for cross-model review, approval gates, deploys, inputs, and observe mode |
-| [Runners](docs/runners.md) | Local runners (with the sandbox on macOS and Linux), Docker (with optional gVisor), and Kubernetes |
+| [Runners](docs/runners.md) | Local runners (with the sandbox on macOS and Linux), Docker (with optional gVisor), Kubernetes, and E2B, with what E2B costs |
 | [Configuration](docs/configuration.md) | Every setting, plus evals, traces, and event export |
 | [Run API](docs/run-api.md) | Starting and following jobs from any system |
 | [Credentials](docs/credentials.md) | Which credential to use, and why |
