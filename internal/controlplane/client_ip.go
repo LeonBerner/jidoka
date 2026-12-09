@@ -71,9 +71,9 @@ func (s *Server) allowSignIn(ctx context.Context, r *http.Request) error {
 }
 
 // writeSignInRefusal writes the response to a request that allowSignIn refused.
-func writeSignInRefusal(w http.ResponseWriter, err error) {
+func (s *Server) writeSignInRefusal(w http.ResponseWriter, r *http.Request, err error) {
 	if !errors.Is(err, errTooManyAttempts) {
-		writeError(w, http.StatusInternalServerError, err)
+		writeError(w, http.StatusInternalServerError, s.internal(r.URL.Path, err))
 		return
 	}
 	w.Header().Set("Retry-After", retryAfter)

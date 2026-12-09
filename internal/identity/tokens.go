@@ -17,6 +17,11 @@ import (
 // ErrTokenExists means an active token already has the name.
 var ErrTokenExists = errors.New("an active token with this name exists")
 
+// ErrTokenNameUsed means a revoked token had the name. A name stays with one
+// token and the tokens regenerated from it, so a runner's runs never pass to a
+// token someone made later under the same name.
+var ErrTokenNameUsed = errors.New("a revoked token had this name; choose another name")
+
 func hashToken(token string) string {
 	sum := sha256.Sum256([]byte(token))
 	return hex.EncodeToString(sum[:])
@@ -34,11 +39,13 @@ const (
 // The scopes an operator token can be limited to. ScopeAll (empty) keeps full
 // operator access, including sign-in, settings and token management. ScopeRead
 // can read jobs, automations and output. ScopeRun can also start and cancel
-// jobs.
+// jobs. ScopeNone is what a person whose role Jidoka does not know gets: no
+// operator action at all. No token can have it.
 const (
 	ScopeAll  = ""
 	ScopeRead = "read"
 	ScopeRun  = "run"
+	ScopeNone = "none"
 )
 
 // Allows reports whether a token with this role may act as want.
@@ -140,6 +147,13 @@ func (s *Store) createToken(ctx context.Context, name, role, scope string, expir
 		}
 		if taken > 0 {
 			return ErrTokenExists
+		}
+		used, err := tx.CountTokensNamed(ctx, name)
+		if err != nil {
+			return err
+		}
+		if used > 0 {
+			return ErrTokenNameUsed
 		}
 		return tx.InsertToken(ctx, sqlitedb.InsertTokenParams{
 			ID: id, Name: name, TokenHash: hashToken(token), CreatedAt: database.Stamp(s.now()), Role: role, Prefix: prefix, Scope: scope, ExpiresAt: expiresAt,

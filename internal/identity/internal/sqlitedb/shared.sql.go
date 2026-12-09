@@ -58,6 +58,18 @@ func (q *Queries) CountActiveUsersWithRole(ctx context.Context, role string) (in
 	return count, err
 }
 
+const countTokensNamed = `-- name: CountTokensNamed :one
+SELECT COUNT(*) FROM tokens WHERE name = ?1
+`
+
+// Counts revoked tokens too: a name is never given to a new token twice.
+func (q *Queries) CountTokensNamed(ctx context.Context, name string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countTokensNamed, name)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countUsersByEmail = `-- name: CountUsersByEmail :one
 SELECT COUNT(*) FROM users WHERE LOWER(email) = ?1
 `

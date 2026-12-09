@@ -691,8 +691,18 @@ func (s *Server) securityHeaders(next http.Handler) http.Handler {
 		if isHTTPS(s.state().config, r) {
 			w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
 		}
+		if answersACaller(r.URL.Path) {
+			w.Header().Set("Cache-Control", "no-store")
+		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// answersACaller reports whether a path answers with something about whoever
+// asked, so that no browser or proxy may keep it: the API, MCP and GitHub
+// sign-in. Only the web app's own files can be cached.
+func answersACaller(path string) bool {
+	return strings.HasPrefix(path, "/api/") || path == "/mcp" || strings.HasPrefix(path, "/auth/")
 }
 
 func (s *Server) healthz(w http.ResponseWriter, _ *http.Request) {

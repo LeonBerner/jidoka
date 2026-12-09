@@ -156,6 +156,30 @@ func TestStaticUIIsOpenAndHasSecurityHeaders(t *testing.T) {
 	}
 }
 
+// No browser or proxy keeps an answer of the API, whoever asked and however it
+// went. The web app's own files may be cached.
+func TestAPIAnswersAreNeverStored(t *testing.T) {
+	f := newFixture(t)
+	f.connect(t)
+	operator := f.newToken(t, "alice", identity.RoleOperator)
+	for _, test := range []struct{ name, path, token string }{
+		{"an answer", jobProcedure("ListJobs"), operator},
+		{"a refusal", jobProcedure("ListJobs"), ""},
+		{"the runner protocol", "/api" + runnerv1.ExchangeProcedure, ""},
+		{"MCP", "/mcp", ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			response, body := f.call(t, http.MethodPost, test.path, test.token, map[string]any{})
+			if got := response.Header.Get("Cache-Control"); got != "no-store" {
+				t.Fatalf("Cache-Control = %q (status %d: %s)", got, response.StatusCode, body)
+			}
+		})
+	}
+	if response, _ := f.call(t, http.MethodGet, "/", "", nil); response.Header.Get("Cache-Control") == "no-store" {
+		t.Fatal("the web app's page is never stored")
+	}
+}
+
 func TestListRepositoriesNamesTheConnectedRepositories(t *testing.T) {
 	f := newFixture(t)
 	f.connect(t)

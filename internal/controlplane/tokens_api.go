@@ -89,7 +89,7 @@ func (a tokenAPI) CreateToken(ctx context.Context, request *connect.Request[jido
 		return nil, invalid("token scope must be read, run or full")
 	}
 	secret, err := s.identity.CreateScopedToken(ctx, name, role, scope)
-	if errors.Is(err, identity.ErrTokenExists) {
+	if errors.Is(err, identity.ErrTokenExists) || errors.Is(err, identity.ErrTokenNameUsed) {
 		return nil, connect.NewError(connect.CodeAlreadyExists, err)
 	}
 	if err != nil {
@@ -103,7 +103,6 @@ func (a tokenAPI) CreateToken(ctx context.Context, request *connect.Request[jido
 		return nil, apiError(err)
 	}
 	reply := connect.NewResponse(&jidokav1.CreateTokenResponse{Secret: secret, Token: created, Tokens: tokens})
-	noStore(reply.Header())
 	return reply, nil
 }
 
@@ -139,7 +138,6 @@ func (a tokenAPI) RegenerateToken(ctx context.Context, request *connect.Request[
 	if cookie != "" {
 		reply.Header().Add("Set-Cookie", cookie)
 	}
-	noStore(reply.Header())
 	return reply, nil
 }
 

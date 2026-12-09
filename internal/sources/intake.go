@@ -12,6 +12,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/harness"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
@@ -151,6 +152,9 @@ func (i *Intake) Assign(ctx context.Context, request AssignRequest, by string) (
 	}
 	harnessName := strings.TrimSpace(request.Harness)
 	if err := factory.ValidateHarnessOverride(harnessName); err != nil {
+		return jobstore.Job{}, false, invalid("%v", err)
+	}
+	if err := harness.ValidateModel(strings.TrimSpace(request.Model)); err != nil {
 		return jobstore.Job{}, false, invalid("%v", err)
 	}
 	runsOn, err := config.NormalizeLabels(request.RunsOn)

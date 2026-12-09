@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"regexp"
 	"strings"
 	"time"
 
@@ -61,10 +62,30 @@ func ParseAgent(name, body string) (Agent, error) {
 	if _, ok := Find(settings.Harness); !ok {
 		return Agent{}, fmt.Errorf("harness must be one of %s, not %q", strings.Join(Names(), ", "), settings.Harness)
 	}
+	if err := ValidateModel(settings.Model); err != nil {
+		return Agent{}, err
+	}
 	if strings.TrimSpace(prompt) == "" {
 		return Agent{}, errors.New("the prompt after the front matter is empty")
 	}
 	return Agent{Name: name, Harness: settings.Harness, Model: settings.Model, Program: settings.Command, Prompt: strings.TrimSpace(prompt)}, nil
+}
+
+// modelName is what a model may be called: letters, digits and . _ : / -, as
+// in claude-opus-4.5 or openai/gpt-5:latest.
+var modelName = regexp.MustCompile(`^[A-Za-z0-9._:/-]+$`)
+
+// ValidateModel checks that model is empty or a plain model name. A harness
+// passes the model as its own argument after --model, so a model never starts
+// with - and never holds spaces or shell characters.
+func ValidateModel(model string) error {
+	if model == "" {
+		return nil
+	}
+	if !modelName.MatchString(model) || strings.HasPrefix(model, "-") {
+		return fmt.Errorf("model must be letters, digits and . _ : / - and must not start with -, not %q", model)
+	}
+	return nil
 }
 
 // MergeOverride applies an override harness and/or model on top of a base

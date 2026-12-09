@@ -69,8 +69,8 @@ func TestTokenLifecycle(t *testing.T) {
 	if code, _, stderr := runToken(t, path, "revoke", "alice"); code != 2 || !strings.Contains(stderr, "no active token") {
 		t.Fatalf("code = %d, stderr = %q", code, stderr)
 	}
-	if code, stdout, _ := runToken(t, path, "create", "alice"); code != 0 || strings.TrimSpace(stdout) == token {
-		t.Fatalf("code = %d, stdout = %q", code, stdout)
+	if code, _, stderr := runToken(t, path, "create", "alice"); code != 2 || !strings.Contains(stderr, "revoked token had this name") {
+		t.Fatalf("code = %d, stderr = %q", code, stderr)
 	}
 }
 

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net/http"
 	"time"
 
 	"connectrpc.com/connect"
@@ -16,10 +15,6 @@ import (
 
 // identityAPI serves jidoka.v1.IdentityService.
 type identityAPI struct{ server *Server }
-
-// noStore keeps a browser or a proxy from caching an answer that is about one
-// caller, or that holds a secret.
-func noStore(header http.Header) { header.Set("Cache-Control", "no-store") }
 
 // refuseSignIn is the error of a call that allowSignIn refused.
 func refuseSignIn(err error) error {
@@ -43,7 +38,6 @@ func (a identityAPI) GetAuthStatus(ctx context.Context, request *connect.Request
 		response.Methods = append(response.Methods, jidokav1.AuthMethod_AUTH_METHOD_TOKEN)
 	}
 	reply := connect.NewResponse(response)
-	noStore(reply.Header())
 	return reply, nil
 }
 
@@ -121,7 +115,6 @@ func (a identityAPI) GetMe(ctx context.Context, _ *connect.Request[jidokav1.GetM
 		response.Identity = &jidokav1.GetMeResponse_TokenName{TokenName: caller.Name}
 	}
 	reply := connect.NewResponse(response)
-	noStore(reply.Header())
 	return reply, nil
 }
 
@@ -160,7 +153,6 @@ func (a identityAPI) ListMySessions(ctx context.Context, _ *connect.Request[jido
 		})
 	}
 	reply := connect.NewResponse(response)
-	noStore(reply.Header())
 	return reply, nil
 }
 
@@ -216,6 +208,5 @@ func (a identityAPI) PrepareInvite(ctx context.Context, request *connect.Request
 		StartUrl:   "/auth/github/start",
 	})
 	reply.Header().Add("Set-Cookie", s.oauthTransactionCookie(r, cookieSecret, identity.OAuthTransactionTTL).String())
-	noStore(reply.Header())
 	return reply, nil
 }

@@ -9,6 +9,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/harness"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
@@ -50,6 +51,9 @@ func (i *Intake) Run(ctx context.Context, request RunRequest, by string) (jobsto
 		return jobstore.Job{}, false, invalid("%v", err)
 	}
 	model := strings.TrimSpace(request.Model)
+	if err := harness.ValidateModel(model); err != nil {
+		return jobstore.Job{}, false, invalid("%v", err)
+	}
 	runsOn, err := config.NormalizeLabels(request.RunsOn)
 	if err != nil {
 		return jobstore.Job{}, false, invalid("runs_on: %v", err)

@@ -21,7 +21,8 @@ const (
 // ErrLastAdmin is returned when a role change or disable would leave zero active admins.
 var ErrLastAdmin = errors.New("cannot demote or disable the last active admin")
 
-// RoleToScope maps a human user role to Jidoka's operator scope.
+// RoleToScope maps a human user role to Jidoka's operator scope. A role it does
+// not know gets ScopeNone, which allows nothing.
 func RoleToScope(role string) string {
 	switch role {
 	case UserRoleAdmin:
@@ -31,7 +32,7 @@ func RoleToScope(role string) string {
 	case UserRoleViewer:
 		return ScopeRead
 	default:
-		return ""
+		return ScopeNone
 	}
 }
 

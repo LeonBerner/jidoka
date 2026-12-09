@@ -95,7 +95,7 @@ func sanitizeReturnTo(raw string) string {
 func (s *Server) githubOAuthStart(w http.ResponseWriter, r *http.Request) {
 	cfg := s.state().config
 	if err := s.allowSignIn(r.Context(), r); err != nil {
-		writeSignInRefusal(w, err)
+		s.writeSignInRefusal(w, r, err)
 		return
 	}
 	if !cfg.Auth.GitHub.Enabled {
@@ -114,17 +114,17 @@ func (s *Server) githubOAuthStart(w http.ResponseWriter, r *http.Request) {
 
 	state, err := randomBase64URL(32)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+		writeError(w, http.StatusInternalServerError, s.internal(r.URL.Path, err))
 		return
 	}
 	verifier, err := randomBase64URL(32)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+		writeError(w, http.StatusInternalServerError, s.internal(r.URL.Path, err))
 		return
 	}
 	cookieSecret, err := s.identity.CreateOAuthTransaction(r.Context(), "github", state, verifier, returnTo, inviteID)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+		writeError(w, http.StatusInternalServerError, s.internal(r.URL.Path, err))
 		return
 	}
 	s.setOAuthCookie(w, r, cookieSecret, identity.OAuthTransactionTTL)
@@ -142,21 +142,19 @@ func (s *Server) githubOAuthStart(w http.ResponseWriter, r *http.Request) {
 		"code_challenge":        {pkceS256Challenge(verifier)},
 		"code_challenge_method": {"S256"},
 	}
-	w.Header().Set("Cache-Control", "no-store")
 	http.Redirect(w, r, strings.TrimRight(oauthBase, "/")+"/login/oauth/authorize?"+params.Encode(), http.StatusFound)
 }
 
 func (s *Server) githubOAuthCallback(w http.ResponseWriter, r *http.Request) {
 	cfg := s.state().config
 	if err := s.allowSignIn(r.Context(), r); err != nil {
-		writeSignInRefusal(w, err)
+		s.writeSignInRefusal(w, r, err)
 		return
 	}
 	if !cfg.Auth.GitHub.Enabled {
 		writeError(w, http.StatusNotFound, errors.New("GitHub OAuth is not enabled on this instance"))
 		return
 	}
-	w.Header().Set("Cache-Control", "no-store")
 	// Always clear the single-use OAuth transaction cookie.
 	cookieSecret, hasCookie := readOAuthCookie(cfg, r)
 	s.setOAuthCookie(w, r, "", -time.Second)
@@ -212,13 +210,13 @@ func (s *Server) githubOAuthCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+		writeError(w, http.StatusInternalServerError, s.internal(r.URL.Path, err))
 		return
 	}
 
 	sessionSecret, _, err := s.identity.CreateUserSession(r.Context(), resolved.User.ID, r.UserAgent(), clientIP(r, cfg.Server.TrustedProxyHops))
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+		writeError(w, http.StatusInternalServerError, s.internal(r.URL.Path, err))
 		return
 	}
 	s.setSessionCookie(w, r, sessionSecret, sessionMaxAge)

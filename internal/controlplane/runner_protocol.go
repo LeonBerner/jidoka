@@ -37,7 +37,7 @@ var errNotYours = errors.New("belongs to another runner")
 // mountRunnerProtocol serves the runner protocol, api/runner/v1, under /api.
 // Only a runner's bearer token reaches it.
 func (s *Server) mountRunnerProtocol(mux *http.ServeMux) {
-	options := []connect.HandlerOption{connect.WithCodec(runnerv1.Codec{}), connect.WithReadMaxBytes(maxRunnerMessageBytes)}
+	options := []connect.HandlerOption{connect.WithCodec(runnerv1.Codec{}), connect.WithReadMaxBytes(maxRunnerMessageBytes), s.hideInternalErrors()}
 	mount := func(procedure string, handler http.Handler) {
 		mux.Handle("/api"+procedure, http.StripPrefix("/api", s.requireRunner(handler)))
 	}
@@ -68,6 +68,9 @@ func (s *Server) requireRunner(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token := bearerToken(r)
 		name, status, err := s.authenticateRunner(r.Context(), token)
+		if status >= http.StatusInternalServerError {
+			err = s.internal(r.URL.Path, err)
+		}
 		if err != nil {
 			writeConnectError(w, status, err)
 			return

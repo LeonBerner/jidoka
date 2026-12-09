@@ -78,6 +78,9 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 	if err := validateHarnessOverride(settings.Harness); err != nil {
 		return rawPipeline{}, err
 	}
+	if err := harness.ValidateModel(strings.TrimSpace(settings.Model)); err != nil {
+		return rawPipeline{}, err
+	}
 	var runsOn []string
 	hasRunsOn := settings.RunsOn != nil
 	if hasRunsOn {
@@ -154,6 +157,9 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 		}
 		names[step.Name] = true
 		if err := validateHarnessOverride(step.Harness); err != nil {
+			return rawPipeline{}, fmt.Errorf("step %s: %w", step.Name, err)
+		}
+		if err := harness.ValidateModel(strings.TrimSpace(step.Model)); err != nil {
 			return rawPipeline{}, fmt.Errorf("step %s: %w", step.Name, err)
 		}
 		if step.Before != "" && step.After != "" {
