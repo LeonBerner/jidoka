@@ -9,13 +9,17 @@ import (
 )
 
 type Querier interface {
+	// Records a runner's first hello, whose labels and isolation are the most it may ever claim.
+	// A runner already recorded keeps its row.
+	AddRunner(ctx context.Context, arg AddRunnerParams) error
 	DeleteRunner(ctx context.Context, name string) error
+	GetRunnerAllowance(ctx context.Context, name string) (GetRunnerAllowanceRow, error)
 	ListRunners(ctx context.Context) ([]ListRunnersRow, error)
 	// SQLite locks the whole database for a writing transaction, so it has no row locks.
 	LockRunnerContact(ctx context.Context, name string) (string, error)
 	TouchRunner(ctx context.Context, arg TouchRunnerParams) error
 	// Stores what a runner said about itself, and replaces what it said before.
-	UpsertRunner(ctx context.Context, arg UpsertRunnerParams) error
+	UpdateRunner(ctx context.Context, arg UpdateRunnerParams) error
 }
 
 var _ Querier = (*Queries)(nil)

@@ -215,8 +215,9 @@ func TestQueuedRunsSayWhichIsolationTheyWaitFor(t *testing.T) {
 		t.Fatalf("agents = %+v", agents)
 	}
 
+	// Another machine, with its own token, gives gVisor.
 	gvisor := runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}, Isolation: runnerv1.IsolationGVisor, Kind: "docker (runsc)", Slots: 1}
-	if run := f.nextRun(t, f.token, gvisor); run == nil || run.JobID != job.ID {
+	if run := f.nextRun(t, f.newRunnerToken(t, "gvisor-host"), gvisor); run == nil || run.JobID != job.ID {
 		t.Fatalf("a gVisor runner got %+v, want job %s", run, job.ID)
 	}
 	if listed := f.listRunners(t, f.token); listed.Runners[0].Isolation != jidokav1.Isolation_ISOLATION_GVISOR || len(listed.Queue.Blocked) != 0 {
@@ -304,8 +305,8 @@ func TestAHelloRecordsLabelsAndTheQueueSaysWhichLabelsARunWaitsFor(t *testing.T)
 		t.Fatalf("detail = %v", detail)
 	}
 
-	// Once the runner advertises both labels, it is given the job.
-	run := f.nextRun(t, f.token, runnerv1.Hello{
+	// Another machine, with its own token and both labels, is given the job.
+	run := f.nextRun(t, f.newRunnerToken(t, "mac-studio"), runnerv1.Hello{
 		Harnesses: []string{runnerv1.StepsHarness},
 		Labels:    []string{"macos", "arm64"},
 		Kind:      "local",

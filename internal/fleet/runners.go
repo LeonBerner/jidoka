@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -14,9 +16,11 @@ import (
 )
 
 // RecordRunner stores what a runner said about itself in its hello when it
-// asked for work.
+// asked for work. A runner names its own labels and isolation, so its first
+// hello is the most it may claim: a later one that claims a label or stronger
+// isolation the first did not is ErrBeyondFirstHello, until the runner is
+// removed or its token revoked or regenerated.
 func (s *Store) RecordRunner(ctx context.Context, name string, hello runnerv1.Hello) error {
-	slots := max(hello.Slots, 1)
 	normalizedLabels, err := config.NormalizeLabels(hello.Labels)
 	if err != nil {
 		return err
@@ -25,15 +29,40 @@ func (s *Store) RecordRunner(ctx context.Context, name string, hello runnerv1.He
 	if hello.Probed {
 		probedFlag = 1
 	}
-	return s.pool.UpsertRunner(ctx, sqlitedb.UpsertRunnerParams{
+	said := sqlitedb.UpdateRunnerParams{
 		Name:        name,
 		Kind:        hello.Kind,
 		Harnesses:   strings.Join(hello.Harnesses, ","),
 		Labels:      strings.Join(normalizedLabels, ","),
 		Isolation:   hello.Isolation.String(),
-		Slots:       int64(slots),
+		Slots:       int64(max(hello.Slots, 1)),
 		LastContact: database.Stamp(s.now()),
 		Probed:      probedFlag,
+	}
+	return s.db.InTx(ctx, func(tx *sql.Tx) error {
+		queries := s.bind(tx)
+		first := sqlitedb.AddRunnerParams{Name: said.Name, Kind: said.Kind, Harnesses: said.Harnesses, Labels: said.Labels, Isolation: said.Isolation, Slots: said.Slots, LastContact: said.LastContact, Probed: said.Probed}
+		if err := queries.AddRunner(ctx, first); err != nil {
+			return err
+		}
+		allowed, err := queries.GetRunnerAllowance(ctx, name)
+		if err != nil {
+			return err
+		}
+		allowedIsolation, err := runnerv1.ParseIsolation(allowed.AllowedIsolation)
+		if err != nil {
+			return err
+		}
+		allowedLabels := split(allowed.AllowedLabels)
+		for _, label := range normalizedLabels {
+			if !slices.Contains(allowedLabels, label) {
+				return fmt.Errorf("%w: label %q is not one of %q", ErrBeyondFirstHello, label, allowedLabels)
+			}
+		}
+		if !allowedIsolation.Covers(hello.Isolation) {
+			return fmt.Errorf("%w: isolation %s is stronger than %s", ErrBeyondFirstHello, hello.Isolation, allowedIsolation)
+		}
+		return queries.UpdateRunner(ctx, said)
 	})
 }
 

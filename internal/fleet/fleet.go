@@ -20,6 +20,9 @@ var (
 	ErrRunnerBusy = errors.New("the runner has running jobs")
 	// ErrRunnerOnline means a runner made contact too recently to remove.
 	ErrRunnerOnline = errors.New("the runner is online")
+	// ErrBeyondFirstHello means a runner's hello claims a label or isolation
+	// its first hello did not.
+	ErrBeyondFirstHello = errors.New("the runner claims more than its first hello did")
 )
 
 // Runs is the part of the run data that fleet asks about: whether a runner is

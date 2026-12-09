@@ -60,6 +60,46 @@ func TestRecordRunnerKeepsTheLatestDescription(t *testing.T) {
 	}
 }
 
+// A runner names its own labels and isolation, so a stolen runner token could
+// claim runs meant for other runners. Its first hello pins the most it may
+// claim: later hellos may say less, never more, until an admin removes it.
+func TestARunnerClaimsNoMoreThanItsFirstHello(t *testing.T) {
+	store, _ := openStore(t, nil)
+	now := time.Date(2026, 11, 10, 9, 0, 0, 0, time.UTC)
+	store.SetClock(func() time.Time { return now })
+	record := func(labels []string, isolation runnerv1.Isolation) error {
+		return store.RecordRunner(t.Context(), "laptop", runnerv1.Hello{Kind: "local", Slots: 1, Labels: labels, Isolation: isolation})
+	}
+	if err := record([]string{"gpu", "linux"}, runnerv1.IsolationProcess); err != nil {
+		t.Fatal(err)
+	}
+	if err := record([]string{"linux"}, runnerv1.IsolationNone); err != nil {
+		t.Fatalf("saying less: %v", err)
+	}
+	if err := record([]string{"gpu", "linux"}, runnerv1.IsolationProcess); err != nil {
+		t.Fatalf("saying the first hello again: %v", err)
+	}
+	for name, err := range map[string]error{
+		"a new label":        record([]string{"deploy", "gpu", "linux"}, runnerv1.IsolationProcess),
+		"stronger isolation": record([]string{"gpu"}, runnerv1.IsolationGVisor),
+	} {
+		if !errors.Is(err, ErrBeyondFirstHello) {
+			t.Errorf("%s: err = %v", name, err)
+		}
+	}
+	if runners := list(t, store); strings.Join(runners[0].Labels, ",") != "gpu,linux" || runners[0].Isolation != runnerv1.IsolationProcess {
+		t.Fatalf("a refused hello changed the runner: %+v", runners[0])
+	}
+
+	now = now.Add(time.Hour)
+	if err := store.RemoveRunner(t.Context(), "laptop", now.Add(-time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if err := record([]string{"deploy"}, runnerv1.IsolationGVisor); err != nil {
+		t.Fatalf("a removed runner registers again: %v", err)
+	}
+}
+
 func TestRecordRunnerTreatsNoSlotsAsOne(t *testing.T) {
 	store, _ := openStore(t, nil)
 	if err := store.RecordRunner(t.Context(), "old-runner", runnerv1.Hello{Harnesses: []string{"claude"}}); err != nil {
