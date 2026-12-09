@@ -501,3 +501,39 @@ func TestStreamsEndWhenTheServerShutsDown(t *testing.T) {
 		t.Fatalf("shutting down took %v", elapsed)
 	}
 }
+
+// A watch answers to the same access as a call: once its token is revoked,
+// it ends instead of sending the next change.
+func TestAWatchEndsOnceItsTokenIsRevoked(t *testing.T) {
+	f := newFixture(t)
+	job := f.newJob(t, "watched")
+	reader := func(name string) string {
+		t.Helper()
+		token, err := f.identity.CreateScopedToken(t.Context(), name, identity.RoleOperator, identity.ScopeRead, identity.Maker{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return token
+	}
+	one, all := reader("job-watcher"), reader("board-watcher")
+	jobStream := readStream(t, func(ctx context.Context) (*connect.ServerStreamForClient[jidokav1.WatchJobResponse], error) {
+		return f.streamClient().WatchJob(ctx, withToken(connect.NewRequest(&jidokav1.WatchJobRequest{JobId: job.ID}), one))
+	})
+	boardStream := readStream(t, func(ctx context.Context) (*connect.ServerStreamForClient[jidokav1.WatchJobsResponse], error) {
+		return f.streamClient().WatchJobs(ctx, withToken(connect.NewRequest(&jidokav1.WatchJobsRequest{}), all))
+	})
+	jobStream.next()
+	boardStream.next()
+
+	for _, name := range []string{"job-watcher", "board-watcher"} {
+		if err := f.identity.RevokeToken(t.Context(), name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.flip(t, job)
+	for name, err := range map[string]error{"WatchJob": jobStream.ends(), "WatchJobs": boardStream.ends()} {
+		if connect.CodeOf(err) != connect.CodeUnauthenticated {
+			t.Errorf("%s after its token was revoked: %v", name, err)
+		}
+	}
+}
