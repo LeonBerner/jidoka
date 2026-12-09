@@ -226,12 +226,15 @@ attention colours beside the word Inbox, and the link’s name says it: “Inbox
 ### Command palette
 
 ⌘K on a Mac, Ctrl+K elsewhere, or the Search button in the sidebar or the phone’s top bar. It lists, in this order:
-gates waiting on you (Enter approves), actions (Start a new job, with its `N` shortcut shown beside it), every page,
-and every Settings page the role may see. Typing also searches the 100 most recently changed jobs by title, ID or
-repository; a job ID it has not loaded, such as `j_1a2b`, still offers to open that job.
+gates waiting on you (Enter opens the job at its gate panel), actions (Start a new job, with its `N` shortcut shown
+beside it), every page, and every Settings page the role may see. Typing also searches the 100 most recently changed
+jobs by title, ID or repository; a job ID it has not loaded, such as `j_1a2b`, still offers to open that job.
+
+The palette only goes places. It never decides a gate: a keystroke that lands on the wrong row must not approve
+anything, so a gate is approved or denied on the job page or in the Inbox, where its question and details show.
 
 It is an ARIA combobox over a listbox: ↑ and ↓ move, Enter runs, Escape closes and gives focus back to whatever had
-it. A polite live region says how many results there are, and what an approval did.
+it. A polite live region says how many results there are.
 
 ### Phone
 

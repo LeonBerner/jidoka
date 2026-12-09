@@ -1,6 +1,7 @@
 // The inbox and the command palette in a browser, against the fixtures:
 // deciding a gate sends the job page's request, the palette works from the
-// keyboard alone, and every old address still lands somewhere.
+// keyboard alone and only ever goes to a gate, and every old address still
+// lands somewhere.
 import { expect, test } from "@playwright/test";
 import { open, viewports } from "./app.js";
 
@@ -19,19 +20,21 @@ for (const [viewport, size] of Object.entries(viewports)) {
       expect((await posted).postDataJSON()).toEqual({ jobId: "j_gate", reason: "Checked the plan with the DBA" });
     });
 
-    test("a gate is approved from the palette, by keyboard alone", async ({ page }) => {
+    test("a gate in the palette opens its job's gate panel, by keyboard alone", async ({ page }) => {
+      const decisions = [];
+      page.on("request", request => { if (request.method() === "POST" && /Gate$/.test(new URL(request.url()).pathname)) decisions.push(request.url()); });
       await open(page, "#/dashboard");
       await page.keyboard.press("Control+K");
       const field = page.getByRole("combobox", { name: "Search pages, jobs and commands" });
       await expect(field).toBeFocused();
       await page.keyboard.type("backfill");
       const option = page.getByRole("option", { selected: true });
-      await expect(option).toHaveText(/^Approve “Backfill the customer region column/);
+      await expect(option).toHaveText(/^Backfill the customer region column.*Gate approve-migration/);
       await expect(page.getByRole("status").filter({ hasText: "2 results" }), "the gate, and its job").toBeAttached();
-      const posted = approval(page);
       await page.keyboard.press("Enter");
-      expect((await posted).postDataJSON()).toEqual({ jobId: "j_gate" });
-      await expect(page.getByRole("status").filter({ hasText: /^Approved\./ })).toBeAttached();
+      await expect(page).toHaveURL(/#\/jobs\/j_gate$/);
+      await expect(page.locator("[data-gate]")).toBeVisible();
+      expect(decisions, "only the gate panel decides").toEqual([]);
     });
   });
 }

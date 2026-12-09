@@ -1,22 +1,22 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { Check, CornerDownLeft, LoaderCircle, Search } from "lucide-react";
+import { CornerDownLeft, Search } from "lucide-react";
 import type { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import { cn } from "@/lib/utils";
 import { Kbd } from "./app-shell";
 import { JobService } from "@/gen/jidoka/v1/jobs_pb";
 import { useQuery } from "@connectrpc/connect-query";
 import { type InboxItem } from "./inbox";
-import { useGateDecision } from "./job/use-gate-decision";
 import { recentJobsRequest } from "./jobs";
 import { filterCommands, paletteCommands, type PaletteCommand } from "./palette";
 import { errorText } from "./query";
 
 // CommandPalette is ⌘K: one field that jumps to any page, finds a job by its
-// title, ID or repository, starts a new job, or approves a gate. It is an ARIA
-// combobox over a listbox. The arrow keys move through the results, Enter
-// runs one, Escape closes, and a polite live region says how many results
-// there are and what a command did.
+// title, ID or repository, starts a new job, or opens a job waiting at a gate.
+// It only goes places: a gate is decided on its job's page, never from here.
+// It is an ARIA combobox over a listbox. The arrow keys move through the
+// results, Enter runs one, Escape closes, and a polite live region says how
+// many results there are.
 type CommandPaletteProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -60,10 +60,6 @@ function announce(count: number, query: string) {
 function Palette({ role, inbox, onClose }: Omit<CommandPaletteProps, "open" | "onOpenChange"> & { onClose: () => void }) {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
-  const [busy, setBusy] = useState("");
-  const [status, setStatus] = useState("");
-  const [error, setError] = useState("");
-  const { decide } = useGateDecision();
   // The jobs it finds are the ones changed last, shown from the cache when the
   // palette has opened before, and asked again each time it does.
   const recent = useQuery(JobService.method.listJobs, recentJobsRequest(100));
@@ -78,26 +74,10 @@ function Palette({ role, inbox, onClose }: Omit<CommandPaletteProps, "open" | "o
     if (activeID) document.getElementById(activeID)?.scrollIntoView?.({ block: "nearest" });
   }, [activeID]);
 
-  async function run(command: PaletteCommand | undefined) {
-    if (!command || busy) return;
-    if (command.href) {
-      onClose();
-      window.location.hash = command.href;
-      return;
-    }
-    if (!command.approve) return;
-    setBusy(command.id);
-    setError("");
-    setStatus("");
-    try {
-      await decide(command.approve, "approve");
-      setStatus(`Approved. ${command.label.replace(/^Approve /, "")} runs on.`);
-    } catch (failure) {
-      const reason = errorText(failure);
-      if (reason) setError(`Couldn’t approve the gate. ${reason}`);
-    } finally {
-      setBusy("");
-    }
+  function run(command: PaletteCommand | undefined) {
+    if (!command) return;
+    onClose();
+    window.location.hash = command.href;
   }
 
   function onKeyDown(event: KeyboardEvent) {
@@ -127,7 +107,7 @@ function Palette({ role, inbox, onClose }: Omit<CommandPaletteProps, "open" | "o
         placeholder="Search pages, jobs and commands"
         className="h-full min-w-0 flex-1 bg-transparent text-base text-text-primary outline-none placeholder:text-text-tertiary"
         value={query}
-        onChange={event => { setQuery(event.target.value); setActive(0); setStatus(""); setError(""); }}
+        onChange={event => { setQuery(event.target.value); setActive(0); }}
         onKeyDown={onKeyDown}
         spellCheck={false}
         autoComplete="off"
@@ -141,7 +121,6 @@ function Palette({ role, inbox, onClose }: Omit<CommandPaletteProps, "open" | "o
           id={optionID(command)}
           role="option"
           aria-selected={index === current}
-          aria-disabled={busy === command.id || undefined}
           onMouseMove={() => index !== current && setActive(index)}
           onClick={() => run(command)}
           className={cn(
@@ -150,11 +129,9 @@ function Palette({ role, inbox, onClose }: Omit<CommandPaletteProps, "open" | "o
           )}
         >
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate">{busy === command.id ? "Approving" : command.label}</span>
+            <span className="truncate">{command.label}</span>
             {command.detail && <span className="truncate text-xs text-text-secondary">{command.detail}</span>}
           </span>
-          {busy === command.id && <LoaderCircle className="size-(--size-icon-md) shrink-0 text-text-secondary motion-safe:animate-spin-running" aria-hidden="true" />}
-          {command.approve && busy !== command.id && <Check className="size-(--size-icon-md) shrink-0 text-text-secondary" aria-hidden="true" />}
           {command.keys && command.keys.length > 0 && <span className="flex shrink-0 gap-1">
             <span className="sr-only">, shortcut {command.keys.join(" ")}</span>
             {command.keys.map(key => <span key={key} aria-hidden="true"><Kbd>{key}</Kbd></span>)}
@@ -164,14 +141,12 @@ function Palette({ role, inbox, onClose }: Omit<CommandPaletteProps, "open" | "o
       {!results.length && <p className="px-2 py-6 text-center text-sm text-text-secondary">No pages, jobs or commands match “{query.trim()}”</p>}
     </div>
     <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-border-subtle px-4 py-2 text-xs text-text-secondary">
-      {error ? <p role="alert" className="text-(--status-stopped-fg)">{error}</p> : status ? <p className="text-text-primary">{status}</p> : <>
-        <span className="flex items-center gap-1"><Kbd>↑</Kbd><Kbd>↓</Kbd>to move</span>
-        <span className="flex items-center gap-1"><Kbd><CornerDownLeft className="size-3" aria-label="Enter" /></Kbd>to run</span>
-        <span className="flex items-center gap-1"><Kbd>Esc</Kbd>to close</span>
-        {jobsFailed && <span>Jobs couldn’t load, so search finds pages and commands only</span>}
-      </>}
+      <span className="flex items-center gap-1"><Kbd>↑</Kbd><Kbd>↓</Kbd>to move</span>
+      <span className="flex items-center gap-1"><Kbd><CornerDownLeft className="size-3" aria-label="Enter" /></Kbd>to run</span>
+      <span className="flex items-center gap-1"><Kbd>Esc</Kbd>to close</span>
+      {jobsFailed && <span>Jobs couldn’t load, so search finds pages and commands only</span>}
     </div>
-    <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">{status || announce(results.length, query)}</div>
+    <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">{announce(results.length, query)}</div>
   </>;
 }
 
