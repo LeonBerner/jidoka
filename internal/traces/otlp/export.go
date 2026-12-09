@@ -5,6 +5,7 @@ package otlp
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -131,6 +132,12 @@ func (e *Exporter) Export(ctx context.Context, spans []traces.Span) error {
 	request.Header.Set("Content-Type", "application/x-protobuf")
 	response, err := e.client.Do(request)
 	if err != nil {
+		// Everyone who can see the job sees this error. The URL it names can
+		// carry a key in its query, so only the cause is kept.
+		var urlErr *url.Error
+		if errors.As(err, &urlErr) && urlErr.Err != nil {
+			err = urlErr.Err
+		}
 		return fmt.Errorf("send spans: %w", err)
 	}
 	defer response.Body.Close()
