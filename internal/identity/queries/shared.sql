@@ -140,7 +140,8 @@ LEFT JOIN users u ON s.user_id = u.id
 WHERE s.token_hash = sqlc.arg(token_hash)
   AND s.revoked_at IS NULL
   AND s.idle_expires_at > sqlc.arg(now)
-  AND s.expires_at > sqlc.arg(now);
+  AND s.expires_at > sqlc.arg(now)
+  AND (t.expires_at IS NULL OR t.expires_at > sqlc.arg(now));
 
 -- name: TouchSession :exec
 UPDATE sessions SET last_seen_at = sqlc.arg(now), idle_expires_at = sqlc.arg(idle_expires_at)
@@ -197,8 +198,8 @@ RETURNING provider, state, pkce_verifier, return_to, invite_id, expires_at, crea
 DELETE FROM oauth_transactions WHERE expires_at < sqlc.arg(now);
 
 -- name: InsertToken :exec
-INSERT INTO tokens(id, name, token_hash, created_at, role, prefix, scope)
-VALUES (sqlc.arg(id), sqlc.arg(name), sqlc.arg(token_hash), sqlc.arg(created_at), sqlc.arg(role), sqlc.arg(prefix), sqlc.arg(scope));
+INSERT INTO tokens(id, name, token_hash, created_at, role, prefix, scope, expires_at)
+VALUES (sqlc.arg(id), sqlc.arg(name), sqlc.arg(token_hash), sqlc.arg(created_at), sqlc.arg(role), sqlc.arg(prefix), sqlc.arg(scope), sqlc.narg(expires_at));
 
 -- name: CountActiveTokensNamed :one
 SELECT COUNT(*) FROM tokens WHERE name = sqlc.arg(name) AND revoked_at IS NULL;
@@ -218,7 +219,13 @@ SELECT EXISTS(SELECT 1 FROM tokens WHERE role = sqlc.arg(role) AND revoked_at IS
 -- name: GetTokenBySecretHash :one
 -- stale says the token has not been used since cutoff, so the caller should record this use.
 SELECT id, name, role, scope, CAST((last_used_at IS NULL OR last_used_at < sqlc.arg(cutoff)) AS BOOLEAN) AS stale
-FROM tokens WHERE token_hash = sqlc.arg(token_hash) AND revoked_at IS NULL;
+FROM tokens WHERE token_hash = sqlc.arg(token_hash) AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > sqlc.arg(now));
+
+-- name: DeleteSessionsOfExpiredTokens :exec
+DELETE FROM sessions WHERE token_id IN (SELECT t.id FROM tokens t WHERE t.expires_at <= sqlc.arg(now));
+
+-- name: DeleteExpiredTokens :exec
+DELETE FROM tokens WHERE expires_at <= sqlc.arg(now);
 
 -- name: TouchToken :exec
 UPDATE tokens SET last_used_at = sqlc.arg(now)

@@ -3,6 +3,7 @@ package identity
 import (
 	"context"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -89,6 +90,21 @@ func (s *Store) CreateToken(ctx context.Context, name, role string) (string, err
 // CreateScopedToken stores a new token with a role and optional scope,
 // returning its only plaintext copy.
 func (s *Store) CreateScopedToken(ctx context.Context, name, role, scope string) (string, error) {
+	return s.createToken(ctx, name, role, scope, sql.NullString{})
+}
+
+// CreateExpiringToken stores a new full-scope token with a role that stops
+// working once lifetime has passed, returning its only plaintext copy. A
+// command that makes a token for itself, such as jidoka reload, uses it, so
+// the token ends even when the command cannot delete it.
+func (s *Store) CreateExpiringToken(ctx context.Context, name, role string, lifetime time.Duration) (string, error) {
+	if lifetime <= 0 {
+		return "", errors.New("a token's lifetime must be positive")
+	}
+	return s.createToken(ctx, name, role, ScopeAll, orNull(database.Stamp(s.now().Add(lifetime))))
+}
+
+func (s *Store) createToken(ctx context.Context, name, role, scope string, expiresAt sql.NullString) (string, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return "", errors.New("token name is required")
@@ -126,7 +142,7 @@ func (s *Store) CreateScopedToken(ctx context.Context, name, role, scope string)
 			return ErrTokenExists
 		}
 		return tx.InsertToken(ctx, sqlitedb.InsertTokenParams{
-			ID: id, Name: name, TokenHash: hashToken(token), CreatedAt: database.Stamp(s.now()), Role: role, Prefix: prefix, Scope: scope,
+			ID: id, Name: name, TokenHash: hashToken(token), CreatedAt: database.Stamp(s.now()), Role: role, Prefix: prefix, Scope: scope, ExpiresAt: expiresAt,
 		})
 	})
 	if err != nil {
@@ -174,7 +190,7 @@ func (s *Store) RegenerateTokenWithID(ctx context.Context, name string) (string,
 			return err
 		}
 		return tx.InsertToken(ctx, sqlitedb.InsertTokenParams{
-			ID: id, Name: name, TokenHash: hashToken(token), CreatedAt: now, Role: old.Role, Prefix: prefix, Scope: old.Scope,
+			ID: id, Name: name, TokenHash: hashToken(token), CreatedAt: now, Role: old.Role, Prefix: prefix, Scope: old.Scope, ExpiresAt: old.ExpiresAt,
 		})
 	})
 	if err != nil {
@@ -266,12 +282,13 @@ type TokenAuth struct {
 }
 
 // Authenticate returns the ID, name, role and scope of a valid token and
-// records its use, at most once per tokenUseInterval.
+// records its use, at most once per tokenUseInterval. A revoked or expired
+// token is ErrNotFound.
 func (s *Store) Authenticate(ctx context.Context, token string) (TokenAuth, error) {
 	now := s.now()
 	hash := hashToken(token)
 	cutoff := database.Stamp(now.Add(-tokenUseInterval))
-	row, err := s.pool.GetTokenBySecretHash(ctx, sqlitedb.GetTokenBySecretHashParams{Cutoff: orNull(cutoff), TokenHash: hash})
+	row, err := s.pool.GetTokenBySecretHash(ctx, sqlitedb.GetTokenBySecretHashParams{Cutoff: orNull(cutoff), TokenHash: hash, Now: orNull(database.Stamp(now))})
 	if err != nil {
 		return TokenAuth{}, found(err)
 	}

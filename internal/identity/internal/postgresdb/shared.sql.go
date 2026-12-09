@@ -90,6 +90,15 @@ func (q *Queries) CreateSignInLimit(ctx context.Context, client string) error {
 	return err
 }
 
+const deleteExpiredTokens = `-- name: DeleteExpiredTokens :exec
+DELETE FROM tokens WHERE expires_at <= $1
+`
+
+func (q *Queries) DeleteExpiredTokens(ctx context.Context, now sql.NullString) error {
+	_, err := q.db.ExecContext(ctx, deleteExpiredTokens, now)
+	return err
+}
+
 const deleteOAuthTransactionsExpiredBefore = `-- name: DeleteOAuthTransactionsExpiredBefore :exec
 DELETE FROM oauth_transactions WHERE expires_at < $1
 `
@@ -106,6 +115,15 @@ WHERE (revoked_at IS NOT NULL AND revoked_at < $1) OR expires_at < $1
 
 func (q *Queries) DeleteSessionsEndedBefore(ctx context.Context, cutoff sql.NullString) error {
 	_, err := q.db.ExecContext(ctx, deleteSessionsEndedBefore, cutoff)
+	return err
+}
+
+const deleteSessionsOfExpiredTokens = `-- name: DeleteSessionsOfExpiredTokens :exec
+DELETE FROM sessions WHERE token_id IN (SELECT t.id FROM tokens t WHERE t.expires_at <= $1)
+`
+
+func (q *Queries) DeleteSessionsOfExpiredTokens(ctx context.Context, now sql.NullString) error {
+	_, err := q.db.ExecContext(ctx, deleteSessionsOfExpiredTokens, now)
 	return err
 }
 
@@ -186,6 +204,7 @@ WHERE s.token_hash = $2
   AND s.revoked_at IS NULL
   AND s.idle_expires_at > $3
   AND s.expires_at > $3
+  AND (t.expires_at IS NULL OR t.expires_at > $3)
 `
 
 type GetLiveSessionParams = sqlitedb.GetLiveSessionParams
@@ -243,7 +262,7 @@ func (q *Queries) GetOpenInvite(ctx context.Context, arg GetOpenInviteParams) (G
 
 const getTokenBySecretHash = `-- name: GetTokenBySecretHash :one
 SELECT id, name, role, scope, CAST((last_used_at IS NULL OR last_used_at < $1) AS BOOLEAN) AS stale
-FROM tokens WHERE token_hash = $2 AND revoked_at IS NULL
+FROM tokens WHERE token_hash = $2 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > $3)
 `
 
 type GetTokenBySecretHashParams = sqlitedb.GetTokenBySecretHashParams
@@ -252,7 +271,7 @@ type GetTokenBySecretHashRow = sqlitedb.GetTokenBySecretHashRow
 
 // stale says the token has not been used since cutoff, so the caller should record this use.
 func (q *Queries) GetTokenBySecretHash(ctx context.Context, arg GetTokenBySecretHashParams) (GetTokenBySecretHashRow, error) {
-	row := q.db.QueryRowContext(ctx, getTokenBySecretHash, arg.Cutoff, arg.TokenHash)
+	row := q.db.QueryRowContext(ctx, getTokenBySecretHash, arg.Cutoff, arg.TokenHash, arg.Now)
 	var i GetTokenBySecretHashRow
 	err := row.Scan(
 		&i.ID,
@@ -433,8 +452,8 @@ func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) er
 }
 
 const insertToken = `-- name: InsertToken :exec
-INSERT INTO tokens(id, name, token_hash, created_at, role, prefix, scope)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO tokens(id, name, token_hash, created_at, role, prefix, scope, expires_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 `
 
 type InsertTokenParams = sqlitedb.InsertTokenParams
@@ -448,6 +467,7 @@ func (q *Queries) InsertToken(ctx context.Context, arg InsertTokenParams) error 
 		arg.Role,
 		arg.Prefix,
 		arg.Scope,
+		arg.ExpiresAt,
 	)
 	return err
 }

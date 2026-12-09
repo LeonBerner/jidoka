@@ -13,6 +13,8 @@ Who can act: team members, their browser sessions, invites, API tokens and GitHu
   `Runners` interface ([`internal/archtest`](../archtest/imports_test.go)).
 - A token is stored only as its SHA-256 hash. The plaintext is returned once
   (`TestTokensAuthenticateByHashOnly`).
+- A token with `expires_at` stops working at that time, and its sessions with it.
+  `PruneExpiredAuth` deletes it (`TestAnExpiringTokenStopsWorkingAndIsPruned`).
 - Revoking or regenerating a token revokes its sessions and removes its runner in one
   transaction. If the runner cannot be removed, the token stays valid
   (`TestATokenStaysValidWhenItsRunnerCannotBeForgotten`).

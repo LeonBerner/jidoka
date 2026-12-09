@@ -252,10 +252,14 @@ func sessionFrom(row sqlitedb.ListLiveSessionsOfUserRow) Session {
 }
 
 // PruneExpiredAuth removes expired OAuth transactions, the sign-in limits that
-// are paid off, and aged expired/revoked sessions.
+// are paid off, aged expired/revoked sessions, and expired tokens with their
+// sessions.
 func (s *Store) PruneExpiredAuth(ctx context.Context) error {
 	now := s.now().UTC()
 	oldStamp := database.Stamp(now.Add(-sessionPruneRetention))
+	if err := s.deleteExpiredTokens(ctx, now); err != nil {
+		return err
+	}
 	if err := s.pool.DeleteOAuthTransactionsExpiredBefore(ctx, database.Stamp(now)); err != nil {
 		return err
 	}
@@ -263,6 +267,18 @@ func (s *Store) PruneExpiredAuth(ctx context.Context) error {
 		return err
 	}
 	return s.pool.DeleteSessionsEndedBefore(ctx, orNull(oldStamp))
+}
+
+// deleteExpiredTokens removes the tokens whose expiry has passed, and their
+// sessions first, which refer to them.
+func (s *Store) deleteExpiredTokens(ctx context.Context, now time.Time) error {
+	stamp := orNull(database.Stamp(now))
+	return s.inTx(ctx, func(tx transaction) error {
+		if err := tx.DeleteSessionsOfExpiredTokens(ctx, stamp); err != nil {
+			return err
+		}
+		return tx.DeleteExpiredTokens(ctx, stamp)
+	})
 }
 
 func truncateField(s string, maxBytes int) string {

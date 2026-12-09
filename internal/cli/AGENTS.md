@@ -22,7 +22,9 @@ The `jidoka` commands, and the one place that wires the control plane and the ru
   `runner.RuntimeError`, and 2 on any other error.
 - `jidoka reload` and `jidoka eval` call `PipelineService/Reload` and `EvalService` through the
   generated Connect clients, not hand-written requests, and find the control plane and a token
-  the same way (`dialControlPlane`).
+  the same way (`dialControlPlane`). A token the command makes for itself goes only to a
+  loopback address and expires after `ownTokenLifetime`, so `jidoka eval report --wait` dials
+  again for each look (`TestATokenACommandMakesGoesOnlyToThisMachineAndExpires`).
 - A step command reaches the forge through `forge.Step` with the step's own token from
   `forgeauth.TokenEnv`, never the control plane's credentials.
 
