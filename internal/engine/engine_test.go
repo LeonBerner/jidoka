@@ -744,8 +744,9 @@ func TestAJobGoesOnlyToARunnerWithAllRunsOnLabels(t *testing.T) {
 		t.Fatalf("mac-mini got %+v, err %v, want %s", req, err, iosJob.ID)
 	}
 
-	// Job-level runs_on overrides pipeline runs_on.
-	overrideJob, _, err := e.Store.CreateJob(t.Context(), jobstore.NewJob{
+	// A job's own runs_on adds to the pipeline's and never takes a label away,
+	// so whoever starts a job cannot move it off the runners its pipeline names.
+	gpuJob, _, err := e.Store.CreateJob(t.Context(), jobstore.NewJob{
 		Source: "run", Repo: "owner/repo", Title: "GPU job", Body: "Train", Agent: "ios", RunsOn: []string{"gpu"}, CreatedBy: "alice", SourceKey: "gpu-1",
 	})
 	if err != nil {
@@ -753,10 +754,13 @@ func TestAJobGoesOnlyToARunnerWithAllRunsOnLabels(t *testing.T) {
 	}
 	queueRuns(t, e)
 	if req, err := e.Assign(t.Context(), "mac-mini", runnerv1.Hello{Harnesses: []string{"steps"}, Labels: []string{"arm64", "macos"}, Probed: true}); err != nil || req != nil {
-		t.Fatalf("mac-mini should not claim gpu-overridden job: %+v, %v", req, err)
+		t.Fatalf("mac-mini without gpu claimed %+v, err %v", req, err)
 	}
-	if req, err := e.Assign(t.Context(), "gpu-vm", runnerv1.Hello{Harnesses: []string{"steps"}, Labels: []string{"gpu"}}); err != nil || req == nil || req.JobID != overrideJob.ID {
-		t.Fatalf("gpu-vm got %+v, err %v, want %s", req, err, overrideJob.ID)
+	if req, err := e.Assign(t.Context(), "gpu-vm", runnerv1.Hello{Harnesses: []string{"steps"}, Labels: []string{"gpu"}}); err != nil || req != nil {
+		t.Fatalf("gpu-vm without the pipeline's labels claimed %+v, err %v", req, err)
+	}
+	if req, err := e.Assign(t.Context(), "gpu-mac", runnerv1.Hello{Harnesses: []string{"steps"}, Labels: []string{"arm64", "gpu", "macos"}, Probed: true}); err != nil || req == nil || req.JobID != gpuJob.ID {
+		t.Fatalf("gpu-mac got %+v, err %v, want %s", req, err, gpuJob.ID)
 	}
 }
 
