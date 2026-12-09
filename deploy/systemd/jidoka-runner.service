@@ -12,8 +12,9 @@ Type=simple
 User=jidoka-runner
 Group=jidoka-runner
 Environment=HOME=/home/jidoka-runner
-# The agents' standalone installers put them in ~/.local/bin.
-Environment=PATH=/home/jidoka-runner/.local/bin:/usr/local/bin:/usr/bin:/bin
+# setup-vm.sh installs the agents as root under /opt/jidoka-agents, so no
+# step can replace what a later run starts.
+Environment=PATH=/opt/jidoka-agents/.local/bin:/usr/local/bin:/usr/bin:/bin
 WorkingDirectory=/home/jidoka-runner
 EnvironmentFile=/etc/jidoka/runner.env
 ExecStart=/usr/local/bin/jidoka runner start
@@ -23,8 +24,12 @@ RestartSec=5s
 KillMode=control-group
 
 # Steps write only the runner's home and see no other home. Agents run
-# node and their own sandboxes, so this unit leaves JIT memory, system
-# calls and namespaces alone.
+# node and their own sandboxes, and the runner puts each step in a
+# bubblewrap sandbox, so this unit leaves JIT memory, system calls and
+# namespaces alone. bwrap mounts a fresh /proc for each step, which
+# ProtectKernelTunables, ProtectKernelLogs and ProtectHostname each prevent,
+# since they cover parts of the runner's /proc. Without capabilities the
+# runner cannot change the hostname anyway, and each step gets its own.
 UMask=0077
 NoNewPrivileges=yes
 ProtectSystem=strict
@@ -34,12 +39,9 @@ ReadWritePaths=/home/jidoka-runner
 PrivateTmp=yes
 PrivateDevices=yes
 ProtectProc=invisible
-ProtectKernelTunables=yes
 ProtectKernelModules=yes
-ProtectKernelLogs=yes
 ProtectControlGroups=yes
 ProtectClock=yes
-ProtectHostname=yes
 RestrictSUIDSGID=yes
 RestrictRealtime=yes
 LockPersonality=yes

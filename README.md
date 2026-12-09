@@ -115,6 +115,9 @@ it to `.gitignore`.
   (for example `env: [ANTHROPIC_API_KEY]`), and export them where the runner starts. With no
   flags, `jidoka init` writes starter templates where you set `github.handle`,
   `github.repositories`, and `env` by hand. See [Credentials](docs/credentials.md).
+- **Sandbox.** `--sandbox` sets `sandbox.enabled: true` in `runner.yaml`, so each step runs
+  in Seatbelt on macOS or bubblewrap on Linux and can write only its own run. See
+  [Sandboxing local runs](docs/runners.md#sandboxing-local-runs).
 - **Other harnesses.** The starter agents use `claude`. To run `codex`, `pi`, or `agy`, or to
   mix harnesses across steps, set `harness` in `factory/agents/*.md` and put that CLI on
   `PATH`. When `claude-agent-acp` is on `PATH`, Claude Code runs through the Agent Client

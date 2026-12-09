@@ -65,9 +65,10 @@ class SystemdUnitTests(unittest.TestCase):
         self.assertNotRegex(script, r"ln -s\S* .*/usr/local/bin")
 
     def test_the_runner_sandboxes_every_step(self):
-        # bwrap mounts a fresh /proc for each step, which these two hide.
+        # bwrap mounts a fresh /proc for each step, which each of these
+        # prevents, with the rest of the unit, under systemd 255.
         runner = service("jidoka-runner.service")
-        for key in ("ProtectKernelTunables", "ProtectKernelLogs"):
+        for key in ("ProtectKernelTunables", "ProtectKernelLogs", "ProtectHostname"):
             self.assertNotEqual(runner.get(key), "yes", key)
         script = (ROOT / "scripts" / "setup-vm.sh").read_text(encoding="utf-8")
         self.assertRegex(script, r"apt-get install -y [^\n]*\bbubblewrap\b")

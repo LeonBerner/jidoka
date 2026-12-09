@@ -67,7 +67,9 @@ plane, an agent can read and change its database. The [VM setup](docs/vm-deploym
 the runner as `jidoka-runner`, apart from the control plane's `jidoka`.
 
 **The local sandbox.** `sandbox.enabled: true` in `runner.yaml` runs every step under a
-Seatbelt profile on macOS and under bubblewrap on Linux. It is off by default. With it on, a
+Seatbelt profile on macOS and under bubblewrap on Linux. It is off by default, and the
+[VM setup](docs/vm-deployment.md) turns it on, with the agents installed where no step can
+change them. With it on, a
 step cannot read other runs, `.jidoka/`, the runner's token or your home directory, apart from
 the home directories on its `PATH` and the paths you allow. It cannot reach container engines.
 On macOS it also cannot reach a Unix socket, such as an ssh agent, outside its run and its
