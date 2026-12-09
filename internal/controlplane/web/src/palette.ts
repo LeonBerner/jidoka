@@ -5,9 +5,9 @@ import { jobHref, navHref, navigation, settingsHref } from "./routes";
 import { visibleSettingsPages } from "./settings";
 import { shortcutKeys } from "./shortcuts";
 
-// The command palette's commands, as data. A command either goes somewhere
-// (href) or approves a gate (approve, the job's ID). group names the heading
-// it sits under; keys is its keyboard shortcut, if it has one.
+// The command palette's commands, as data. Every command goes somewhere
+// (href); none of them decides a gate. group names the heading it sits under;
+// keys is its keyboard shortcut, if it has one.
 
 export type PaletteCommand = {
   id: string;
@@ -16,8 +16,7 @@ export type PaletteCommand = {
   detail?: string;
   keywords?: string;
   keys?: string[];
-  href?: string;
-  approve?: string;
+  href: string;
   job?: boolean;
 };
 
@@ -29,13 +28,15 @@ const jobIDPattern = /^j_[\w-]+$/;
 // paletteCommands is every command the palette can run for this person, before
 // any search. inbox is the inbox's items; jobs, the jobs to search.
 export function paletteCommands({ role = UserRole.ADMIN, inbox = [], jobs = [], apple }: { role?: UserRole; inbox?: InboxItem[]; jobs?: Job[]; apple?: boolean } = {}): PaletteCommand[] {
+  // A gate opens its job, where the gate panel shows the question, the details
+  // and the reason before anyone approves or denies it.
   const gates = inbox.filter(item => item.kind === "gate").map(({ job }): PaletteCommand => ({
-    id: `approve:${job.id}`,
+    id: `gate:${job.id}`,
     group: "Waiting on you",
-    label: `Approve “${job.title}”`,
-    detail: [job.gate?.step, job.repository].filter(Boolean).join(" in "),
-    keywords: `gate ${job.id}`,
-    approve: job.id,
+    label: job.title || job.id,
+    detail: ["Gate", job.gate?.step, job.repository && `in ${job.repository}`].filter(Boolean).join(" "),
+    keywords: `gate approve deny ${job.id}`,
+    href: jobHref(job.id),
   }));
   const actions: PaletteCommand[] = role === UserRole.VIEWER ? [] : [{ id: "new-job", group: "Actions", label: "Start a new job", keywords: "create run", keys: shortcutKeys("new-job", apple), href: "#/new" }];
   const pages = navigation.filter(item => item.page !== "settings").map(item => ({ id: `page:${item.page}`, group: "Pages", label: item.label, href: navHref(item.page, role) }));

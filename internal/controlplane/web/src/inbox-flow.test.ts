@@ -161,7 +161,7 @@ test("Ctrl+K opens the palette on the search field, and the arrow keys and Enter
   expect(document.activeElement, "the search field has focus").toBe(field);
   expect(field.getAttribute("aria-controls")).toBe("palette-results");
   expect(activeOption(field).getAttribute("aria-selected")).toBe("true");
-  expect(activeOption(field).textContent, "the gate waiting on me comes first").toMatch(/Approve “Backfill the customer region column/);
+  expect(activeOption(field).textContent, "the gate waiting on me comes first").toMatch(/^Backfill the customer region column/);
 
   await setValue(field, "runners");
   await eventually(() => expect(liveRegion().textContent).toBe("1 result"));
@@ -211,19 +211,20 @@ test("the palette finds a job by title, ID or repository and opens it", async ()
   await eventually(() => expect(window.location.hash).toBe("#/jobs/j_failed"));
 });
 
-test("a gate approved from the palette sends the same decision and says so", async () => {
+test("Enter on a gate in the palette opens its job at the gate panel and decides nothing", async () => {
   const api = serve();
   await openApp("#/dashboard");
   await eventually(() => expect(inboxLink().getAttribute("aria-label")).toBe("Inbox, 2 waiting on you"));
   const field = await palette();
-  await setValue(field, "backfill");
-  await eventually(() => expect(activeOption(field).textContent).toMatch(/^Approve “Backfill the customer region column/));
+  await setValue(field, "approve");
+  await eventually(() => expect(activeOption(field).textContent).toMatch(/^Backfill the customer region column.*Gate approve-migration in acme\/api$/));
   await press(field, "Enter");
 
-  await eventually(() => expect(liveRegion().textContent).toMatch(/^Approved\. “Backfill the customer region column before the EU split” runs on\.$/));
-  expect(decisions(api)).toStrictEqual([{ method: "POST", url: "/api/jidoka.v1.JobService/ApproveGate", body: { jobId: "j_gate" } }]);
-  await eventually(() => expect(inboxLink().getAttribute("aria-label")).toBe("Inbox, 1 waiting on you"));
-  expect(document.querySelector('[role="dialog"]'), "the palette stays open, so the result is read out").toBeTruthy();
+  await eventually(() => expect(window.location.hash).toBe("#/jobs/j_gate"));
+  expect(document.querySelector('[role="dialog"]'), "going to the gate closes the palette").toBe(null);
+  await eventually(() => query("[data-gate]"));
+  expect(decisions(api), "only the gate panel decides").toStrictEqual([]);
+  expect(inboxLink().getAttribute("aria-label")).toBe("Inbox, 2 waiting on you");
 });
 
 test("a viewer's palette has no gates and no new job", async () => {
@@ -232,7 +233,7 @@ test("a viewer's palette has no gates and no new job", async () => {
   await eventually(() => inboxLink());
   await palette();
   const labels = queryAll('[role="option"]').map(option => option.textContent ?? "");
-  expect(labels.some(label => label.startsWith("Approve"))).toBe(false);
+  expect(document.getElementById("palette-group-waiting-on-you")).toBe(null);
   expect(labels.some(label => label.startsWith("Start a new job"))).toBe(false);
   expect(labels.includes("My Account")).toBeTruthy();
 });

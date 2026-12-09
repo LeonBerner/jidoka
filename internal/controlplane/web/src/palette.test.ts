@@ -14,14 +14,14 @@ const labels = (commands: PaletteCommand[]) => commands.map(command => command.l
 test("with no search the palette lists gates, actions, every page and each Settings page the role may see, but no jobs", () => {
   const commands = filterCommands(paletteCommands({ role: UserRole.ADMIN, inbox: [gate, failed], jobs, apple: true }), "");
   expect(labels(commands)).toStrictEqual([
-    "Approve “Backfill the region column”",
+    "Backfill the region column",
     "Start a new job",
     "Inbox", "Dashboard", "Jobs", "Automations", "Runners",
     "Overview", "Projects", "GitHub", "Linear", "Tokens", "Team", "Pipelines and agents", "My Account",
   ]);
   expect(commands.find(command => command.id === "new-job")?.keys, "the N shortcut shows beside its command").toStrictEqual(["N"]);
-  expect(commands[0]?.approve).toBe("j_gate");
-  expect(commands[0]?.detail).toBe("approve-migration in acme/api");
+  expect(commands[0]?.href, "a gate opens its job's page, where the gate is decided").toBe("#/jobs/j_gate");
+  expect(commands[0]?.detail).toBe("Gate approve-migration in acme/api");
   expect(commands.find(command => command.label === "Overview")?.href).toBe("#/settings/overview");
 });
 
@@ -56,5 +56,5 @@ test("a job ID the palette has not loaded still opens", () => {
 
 test("a gate is found by its job's title, step or ID", () => {
   const commands = paletteCommands({ role: UserRole.ADMIN, inbox: [gate] });
-  for (const query of ["approve", "region", "migration", "j_gate"]) expect(filterCommands(commands, query)[0].approve, query).toBe("j_gate");
+  for (const query of ["approve", "deny", "region", "migration", "j_gate"]) expect(filterCommands(commands, query)[0].id, query).toBe("gate:j_gate");
 });
