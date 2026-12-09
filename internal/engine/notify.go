@@ -34,6 +34,8 @@ type Notification struct {
 
 // BuildNotification turns what a job's webhook row holds into the JSON payload sent to
 // a webhook. Without publicURL, the link is omitted from both the url field and text.
+// Text is Slack markup, so what it quotes is escaped there; the other fields stay as the
+// job has them.
 func BuildNotification(notice jobstore.Notice, publicURL string) Notification {
 	jobURL := ""
 	if base := strings.TrimRight(strings.TrimSpace(publicURL), "/"); base != "" {
@@ -88,8 +90,12 @@ func notificationText(notice jobstore.Notice, jobURL string) string {
 		b.WriteByte(' ')
 		b.WriteString(jobURL)
 	}
-	return b.String()
+	return slackEscaper.Replace(b.String())
 }
+
+// slackEscaper escapes the characters Slack reads as markup, so a title such as
+// <!channel> shows as text instead of pinging a channel or making a link.
+var slackEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
 
 // sendWebhook posts a job that needs a person to notify.webhook, with the row's key as
 // its Idempotency-Key. A Slack hook ignores the key, so a crash between the post and its

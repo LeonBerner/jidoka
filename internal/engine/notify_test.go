@@ -207,6 +207,36 @@ func TestWebhookNotifiesOnPRReadyAndFailedWithoutPrivateOutput(t *testing.T) {
 	}
 }
 
+func TestWebhookTextEscapesSlackControlCharacters(t *testing.T) {
+	spy := newWebhookSpy(t, http.StatusOK)
+	e := newEngine(t)
+	e.NotifyWebhook = spy.server.URL
+	fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) { return nil, nil }
+
+	title := "<!channel> fix <https://example.com|docs> & ship"
+	newPrivateJob(t, e, title)
+	run := assignRun(t, e)
+	if err := e.Complete(t.Context(), run.RunID, runnerv1.Completion{State: string(runs.Failed), Report: &runnerv1.Report{Outcome: runnerv1.OutcomeFailed}}); err != nil {
+		t.Fatal(err)
+	}
+	deliver(t, e)
+
+	posts := spy.snapshot()
+	if len(posts) != 1 {
+		t.Fatalf("posts = %d, want 1", len(posts))
+	}
+	got := posts[0].Payload
+	if want := "&lt;!channel&gt; fix &lt;https://example.com|docs&gt; &amp; ship"; !strings.Contains(got.Text, want) {
+		t.Fatalf("text = %q, want it to hold %q", got.Text, want)
+	}
+	if strings.ContainsAny(got.Text, "<>") {
+		t.Fatalf("text = %q, want no unescaped < or >", got.Text)
+	}
+	if got.Title != title {
+		t.Fatalf("title = %q, want the job's title unchanged, %q", got.Title, title)
+	}
+}
+
 func TestWebhookOmitsLinkWithoutPublicURL(t *testing.T) {
 	spy := newWebhookSpy(t, http.StatusOK)
 	e := newEngine(t)
