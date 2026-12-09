@@ -763,6 +763,37 @@ func (s *Server) Label(issue *Issue, login, label string, removed bool, at time.
 	issue.UpdatedAt = at
 }
 
+// RenameLabel renames one of repo's labels. As in Forgejo, the label keeps its
+// ID and every issue, pull request and timeline shows it by its new name,
+// including the events from before the rename. No issue changes.
+func (s *Server) RenameLabel(repo *Repo, from, to string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rename := func(names []string) {
+		for index, name := range names {
+			if name == from {
+				names[index] = to
+			}
+		}
+	}
+	for index := range repo.Labels {
+		if repo.Labels[index].Name == from {
+			repo.Labels[index].Name = to
+		}
+	}
+	for _, issue := range repo.Issues {
+		rename(issue.Labels)
+		for index := range issue.Events {
+			if issue.Events[index].Label == from {
+				issue.Events[index].Label = to
+			}
+		}
+	}
+	for _, pull := range repo.Pulls {
+		rename(pull.Labels)
+	}
+}
+
 // Comment has login comment on an issue at a time.
 func (s *Server) Comment(issue *Issue, login, body string, at time.Time) {
 	s.mu.Lock()

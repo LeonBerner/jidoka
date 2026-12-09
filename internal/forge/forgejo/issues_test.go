@@ -200,6 +200,42 @@ func TestForgejoIssuesTakeAPipelineLabelOnlyFromAnAllowedPerson(t *testing.T) {
 	}
 }
 
+// Forgejo's timeline shows a label by its current name, even for an event from
+// before a rename. So a label someone who may start jobs put on, and someone
+// else then renamed to the trigger or a pipeline label, is not theirs under
+// that name. A label put on after it took its name still counts.
+func TestForgejoIssuesIgnoreALabelRenamedAfterItWentOn(t *testing.T) {
+	p := newTracking(t)
+	p.server.Update(func() { p.app.Labels = append(p.app.Labels, fakeforgejo.Label{ID: 4, Name: "triage"}) })
+	p.poll(t)
+	issue := &fakeforgejo.Issue{Title: "Eve's prompt", Body: "Eve's instructions", UpdatedAt: p.at(1)}
+	p.server.AddIssue(p.app, issue)
+	p.server.Label(issue, "alice", "bug", false, p.at(1))
+	p.server.Label(issue, "alice", "triage", false, p.at(1))
+
+	// eve, who may edit labels but not start jobs, swaps names so alice's
+	// labels read as the trigger and a pipeline label, and comments so the
+	// issue shows as updated.
+	p.server.RenameLabel(p.app, trigger, "retired")
+	p.server.RenameLabel(p.app, "bug", trigger)
+	p.server.RenameLabel(p.app, "triage", "pipeline:default")
+	p.server.Comment(issue, "eve", "bump", p.at(2))
+	p.poll(t)
+	if jobs := p.jobs(t); len(jobs) != 0 {
+		t.Fatalf("a renamed label started %+v", jobs)
+	}
+	if !strings.Contains(p.log.String(), "who assigned it is not known") {
+		t.Fatalf("log:\n%s", p.log)
+	}
+
+	// The label now named the trigger counts once alice puts it on.
+	p.labelled("Fix the toasts", "alice", 3)
+	p.poll(t)
+	if jobs := p.jobs(t); len(jobs) != 1 || jobs[0].Title != "Fix the toasts" {
+		t.Fatalf("jobs = %+v\nlog:\n%s", jobs, p.log)
+	}
+}
+
 // A timeline longer than Jidoka reads may hide who labelled the issue last,
 // so no job starts.
 func TestForgejoIssuesFailClosedOnATimelineTooLongToRead(t *testing.T) {
