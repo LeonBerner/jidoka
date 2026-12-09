@@ -48,10 +48,18 @@ else, so Jidoka never decides who someone is by it. A GitHub sign-in, an invite,
 the numeric user ID their forge gives them, and Linear's `allowed_users` by Linear's user ID. An
 invite is redeemed only through its link.
 
-**Keep the control plane private.** Every route needs a token, except `/healthz`, sign-in,
-and static assets. Tokens are sent in the clear unless the network or TLS protects them, and
-nothing stops an operator exposing the address publicly. Keep it on a private network, or
-set `tls_cert` and `tls_key`.
+**The control plane may face the internet.** The [Cloud Run deploy](docs/cloud-run.md) gives
+it a public HTTPS address, and the [VM deploy](docs/vm-deployment.md) keeps it on `127.0.0.1`,
+reached over SSH. Both are supported. With a public `server.public_url`, the control plane
+refuses to start unless the address is `https://`, so tokens and sessions never cross the
+internet in the clear, and GitHub sign-in is on (`auth.github.enabled`) or
+`auth.allow_token_only_public: true` says token sign-in alone is intended. Every route needs a
+session or a token, except `/healthz`, which then reports no version, sign-in, and the web
+app's own files. Sign-in attempts are limited per address across every replica, session
+cookies are `Secure` and `__Host-` over HTTPS, and tokens can be scoped, made to expire and
+revoked. A control plane that listens beyond `127.0.0.1` without `server.public_url` gets none
+of these checks, so set it to the address people use. A public control plane is as exposed as
+any sign-in page: run the latest release, which is the only one that gets security fixes.
 
 **Linear is read by polling.** Jidoka calls Linear; Linear never calls Jidoka, so
 nothing about Linear needs a public route. The Linear app's client secret and its token stay

@@ -387,6 +387,8 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 }
 
 // validateAuthStartup enforces fail-closed public deployment guardrails:
+//   - Non-loopback server.public_url must be https://, so tokens and sessions
+//     never cross the network in the clear.
 //   - Non-loopback server.public_url requires auth.github.enabled: true unless
 //     auth.allow_token_only_public: true is explicitly set.
 //   - auth.github.enabled: true requires server.public_url and OAuth env secrets.
@@ -398,6 +400,9 @@ func validateAuthStartup(cfg config.Config) error {
 		if cfg.Server.PublicURL == "" && !cfg.Auth.AllowTokenOnlyPublic {
 			return fmt.Errorf("refusing to start on Cloud Run (K_SERVICE=%q) without server.public_url (set server.public_url or auth.allow_token_only_public: true)", svc)
 		}
+	}
+	if isPublicNonLoopback(cfg.Server.PublicURL) && !strings.HasPrefix(cfg.Server.PublicURL, "https://") {
+		return fmt.Errorf("refusing to start on non-loopback server.public_url %q: it must start with https://. Serve HTTPS with server.tls_cert and server.tls_key or a proxy in front, or keep the control plane on 127.0.0.1 and reach it over SSH", cfg.Server.PublicURL)
 	}
 	if isPublicNonLoopback(cfg.Server.PublicURL) && !cfg.Auth.GitHub.Enabled && !cfg.Auth.AllowTokenOnlyPublic {
 		return fmt.Errorf("refusing to start on non-loopback server.public_url %q without auth.github.enabled: true (set auth.allow_token_only_public: true only if you intentionally want token-only public auth)", cfg.Server.PublicURL)
