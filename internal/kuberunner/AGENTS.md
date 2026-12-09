@@ -14,7 +14,9 @@ Runs each run in its own gVisor Kubernetes Job, behind an egress proxy. See [Run
   container holds neither, and proves the network is locked down (`ProbeNetwork`) before they
   enter the Pod (`TestJobGivesTheSecretOnlyToTheAgentContainer`,
   `TestTheRunsGitHubTokenReachesOnlyTheAgentContainer`).
-- The runner process never reads the Secret. The sandbox removes the run's token from the
+- The runner process asks only for the Secret's name, to check it exists
+  (`kubectl get secret -o name`). Its role can still read the Secret, since Kubernetes has no
+  name-only grant and its Jobs mount the Secret anyway. The sandbox removes the run's token from the
   exchange volume once read. A run longer than its app token starts nothing.
 - The Job runs under `runtimeClassName: gvisor`, non-root, read-only root, all capabilities
   dropped, no service account token.

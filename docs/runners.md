@@ -403,8 +403,10 @@ The cluster needs a `gvisor` RuntimeClass and a CNI that enforces NetworkPolicy.
     ```
 
 2.  Create the one Secret that each Job reads. It must hold `GH_TOKEN`, and every other
-    variable in it reaches the steps. `env` is not used. The runner process never reads
-    the Secret's values.
+    variable in it reaches the steps. `env` is not used. Before each run the runner checks
+    that the Secret exists and asks only for its name. Kubernetes cannot grant a name-only
+    read, so the runner's role may `get` the Secret, and the Jobs it creates mount it anyway:
+    treat the runner's service account as able to read it.
 
     ```sh
     kubectl -n jidoka-runners create secret generic jidoka-agent \

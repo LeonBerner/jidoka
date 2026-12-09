@@ -23,6 +23,9 @@ rules:
   - apiGroups: [""]
     resources: [pods/log]
     verbs: [get]
+  # The runner checks that the agent Secret exists before each run and asks only for its
+  # name. Kubernetes has no name-only grant, so this rule lets the runner read the Secret,
+  # which the Jobs it creates mount anyway.
   - apiGroups: [""]
     resources: [secrets]
     resourceNames: [jidoka-agent]
