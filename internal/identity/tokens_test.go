@@ -385,14 +385,15 @@ func TestATokenStaysValidWhenItsRunnerCannotBeForgotten(t *testing.T) {
 func TestDisablingAUserRevokesTheTokensTheyOwn(t *testing.T) {
 	store, runners := openStoreWithRunners(t)
 	ctx := t.Context()
-	boss, err := store.ResolveGitHubLogin(ctx, GitHubProfile{ID: "1", Login: "boss"}, "github:boss", "")
+	boss, err := store.ResolveGitHubLogin(ctx, GitHubProfile{ID: "1", Login: "boss"}, "github-id:1", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := store.CreateInvite(ctx, UserRoleAdmin, "dev", "", boss.User.ID); err != nil {
+	invite, _, err := store.CreateInvite(ctx, UserRoleAdmin, GitHubAccount{ID: "2", Login: "dev"}, "", boss.User.ID)
+	if err != nil {
 		t.Fatal(err)
 	}
-	dev, err := store.ResolveGitHubLogin(ctx, GitHubProfile{ID: "2", Login: "dev"}, "github:boss", "")
+	dev, err := store.ResolveGitHubLogin(ctx, GitHubProfile{ID: "2", Login: "dev"}, "github-id:1", invite.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -441,14 +442,15 @@ func TestDisablingAUserRevokesTheTokensTheyOwn(t *testing.T) {
 func TestRegeneratingATokenGivesItToWhoeverRegeneratedIt(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()
-	boss, err := store.ResolveGitHubLogin(ctx, GitHubProfile{ID: "1", Login: "boss"}, "github:boss", "")
+	boss, err := store.ResolveGitHubLogin(ctx, GitHubProfile{ID: "1", Login: "boss"}, "github-id:1", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := store.CreateInvite(ctx, UserRoleAdmin, "dev", "", boss.User.ID); err != nil {
+	invite, _, err := store.CreateInvite(ctx, UserRoleAdmin, GitHubAccount{ID: "2", Login: "dev"}, "", boss.User.ID)
+	if err != nil {
 		t.Fatal(err)
 	}
-	dev, err := store.ResolveGitHubLogin(ctx, GitHubProfile{ID: "2", Login: "dev"}, "github:boss", "")
+	dev, err := store.ResolveGitHubLogin(ctx, GitHubProfile{ID: "2", Login: "dev"}, "github-id:1", invite.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

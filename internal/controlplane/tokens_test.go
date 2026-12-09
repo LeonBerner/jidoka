@@ -16,7 +16,7 @@ import (
 // A token made in the web app belongs to the member who made it, so disabling
 // them stops it working.
 func TestDisablingAMemberStopsTheTokensTheyMade(t *testing.T) {
-	of := newOAuthFixture(t, "github:boss")
+	of := newOAuthFixture(t, "github-id:1")
 	of.gh.setIdentity(1, "boss", "Boss", "https://avatars.githubusercontent.com/u/1", []map[string]any{{"email": "boss@team.example", "primary": true, "verified": true}})
 	_, bossCookie := of.doOAuthLogin(t, "/", nil)
 	dev, devCookie := of.createUserWithSession(t, 2, "dev", "dev@team.example", identity.UserRoleAdmin)
