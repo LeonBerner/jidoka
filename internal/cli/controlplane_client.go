@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"net"
 	"net/url"
 	"os"
 	"strings"
@@ -20,6 +21,11 @@ import (
 
 // operatorCallTimeout bounds one call an operator command makes to the control plane.
 const operatorCallTimeout = 30 * time.Second
+
+// ownTokenLifetime is how long a token an operator command makes for itself
+// works. It covers one call with room to spare, so a command that cannot
+// delete its token leaves nothing that works for long.
+const ownTokenLifetime = 5 * time.Minute
 
 // controlPlane is a running control plane an operator command calls: its URL,
 // the token it calls with, and close, which deletes a token the command made
@@ -51,7 +57,8 @@ func (p controlPlane) failed(err error) error {
 // dialControlPlane finds the control plane an operator command calls, and a
 // token to call it with: --url and --token, else JIDOKA_URL and JIDOKA_TOKEN,
 // else the control plane this configuration runs and a short-lived operator
-// token, named after purpose, made in its local database.
+// token, named after purpose, made in its local database. A token it makes is
+// sent only to a control plane on this machine.
 func dialControlPlane(ctx context.Context, options *commandOptions, flagURL, flagToken, purpose string) (controlPlane, error) {
 	targetURL := strings.TrimSpace(flagURL)
 	if targetURL == "" {
@@ -92,6 +99,9 @@ func dialControlPlane(ctx context.Context, options *commandOptions, flagURL, fla
 	if authToken != "" {
 		return plane, nil
 	}
+	if !isLoopbackHost(parsed.Hostname()) {
+		return controlPlane{}, fmt.Errorf("the control plane at %s is not on this machine; pass --url and --token (or set JIDOKA_URL and JIDOKA_TOKEN) to reach it", plane.url)
+	}
 	db, err := database.Open(dbPath)
 	if err != nil {
 		return controlPlane{}, err
@@ -102,7 +112,7 @@ func dialControlPlane(ctx context.Context, options *commandOptions, flagURL, fla
 		db.Close()
 		return controlPlane{}, err
 	}
-	if plane.token, err = store.CreateToken(ctx, ephemeralName, identity.RoleOperator); err != nil {
+	if plane.token, err = store.CreateExpiringToken(ctx, ephemeralName, identity.RoleOperator, ownTokenLifetime); err != nil {
 		db.Close()
 		return controlPlane{}, fmt.Errorf("create %s token: %w", purpose, err)
 	}
@@ -111,6 +121,16 @@ func dialControlPlane(ctx context.Context, options *commandOptions, flagURL, fla
 		db.Close()
 	}
 	return plane, nil
+}
+
+// isLoopbackHost reports whether host names this machine: localhost or a
+// loopback address.
+func isLoopbackHost(host string) bool {
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 func newEphemeralTokenName(purpose string) (string, error) {

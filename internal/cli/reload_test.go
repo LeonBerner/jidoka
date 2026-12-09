@@ -206,6 +206,44 @@ github:
 	}
 }
 
+func TestATokenACommandMakesGoesOnlyToThisMachineAndExpires(t *testing.T) {
+	t.Setenv("JIDOKA_URL", "")
+	t.Setenv("JIDOKA_TOKEN", "")
+	dir := t.TempDir()
+	dbPath := filepath.Join(dir, "jobs.db")
+	options := &commandOptions{configPath: filepath.Join(dir, "config.yaml")}
+	if err := os.WriteFile(options.configPath, []byte("server:\n  database: "+dbPath+"\ngithub:\n  handle: bot\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, remote := range []string{"http://jidoka.example.com:8080", "https://10.0.0.5:8080", "http://[2001:db8::1]:8080"} {
+		if _, err := dialControlPlane(t.Context(), options, remote, "", "reload"); err == nil || !strings.Contains(err.Error(), "not on this machine") {
+			t.Fatalf("dial %s with a token of its own: err = %v, want a refusal", remote, err)
+		}
+	}
+	plane, err := dialControlPlane(t.Context(), options, "http://otherhost:8080", "an-operator-token", "reload")
+	if err != nil || plane.token != "an-operator-token" {
+		t.Fatalf("a token the operator gave goes where they say: plane = %+v, err = %v", plane, err)
+	}
+
+	for _, local := range []string{"http://127.0.0.1:8080", "http://localhost:8080", "http://[::1]:8080"} {
+		plane, err := dialControlPlane(t.Context(), options, local, "", "reload")
+		if err != nil {
+			t.Fatalf("dial %s: %v", local, err)
+		}
+		db, err := database.Open(dbPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var expires *string
+		if err := db.Pool().QueryRowContext(t.Context(), `SELECT expires_at FROM tokens WHERE revoked_at IS NULL`).Scan(&expires); err != nil || expires == nil {
+			t.Fatalf("the token %s made: expires_at = %v, err = %v; want an expiry", local, expires, err)
+		}
+		db.Close()
+		plane.close()
+	}
+}
+
 func TestReloadThatTimesOutNamesTheControlPlane(t *testing.T) {
 	hung := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
 	defer hung.Close()

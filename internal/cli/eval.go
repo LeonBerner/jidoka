@@ -69,25 +69,33 @@ func newEvalCommand(options *commandOptions) *cobra.Command {
 			"eval job's, and the totals. With --wait it first waits until no eval job is queued or running.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return withEvalService(cmd.Context(), options, serverURL, token, func(client jidokav1connect.EvalServiceClient, plane controlPlane) error {
-				for {
+			// Each look dials again, so a token the command makes for itself
+			// lives for one call however long the eval takes.
+			for {
+				var report *jidokav1.GetEvalResponse
+				err := withEvalService(cmd.Context(), options, serverURL, token, func(client jidokav1connect.EvalServiceClient, plane controlPlane) error {
 					request := connect.NewRequest(&jidokav1.GetEvalRequest{Eval: args[0]})
 					plane.authorize(request)
 					response, err := client.GetEval(cmd.Context(), request)
 					if err != nil {
 						return plane.failed(err)
 					}
-					if !wait || !evalGoing(response.Msg) {
-						printEvalReport(options.stdout, response.Msg)
-						return nil
-					}
-					select {
-					case <-cmd.Context().Done():
-						return cmd.Context().Err()
-					case <-time.After(evalPollInterval):
-					}
+					report = response.Msg
+					return nil
+				})
+				if err != nil {
+					return err
 				}
-			})
+				if !wait || !evalGoing(report) {
+					printEvalReport(options.stdout, report)
+					return nil
+				}
+				select {
+				case <-cmd.Context().Done():
+					return cmd.Context().Err()
+				case <-time.After(evalPollInterval):
+				}
+			}
 		},
 	}
 	report.Flags().BoolVar(&wait, "wait", false, "wait until no eval job is queued or running")

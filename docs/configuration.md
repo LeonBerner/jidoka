@@ -137,8 +137,12 @@ configuration and factory. A job that is working but has no run yet when the rel
 queued after it, so it takes the reloaded factory. Forges are the exception: they are credentials,
 so every run uses the live ones.
 
-To reload a remote control plane, pass `--url` and `--token` (or set `JIDOKA_URL` and
-`JIDOKA_TOKEN`), or call `jidoka.v1.PipelineService/Reload` with a full operator token.
+With no token, `jidoka reload` makes an operator token in the local database for its one call,
+sends it only to a control plane on this machine (`localhost` or a loopback address), and
+deletes it after. The token stops working after five minutes in any case, and the control plane
+deletes expired tokens when it starts and every hour. To reload a remote control plane, pass
+`--url` and `--token` (or set `JIDOKA_URL` and `JIDOKA_TOKEN`), or call
+`jidoka.v1.PipelineService/Reload` with a full operator token.
 
 These settings still need a control plane restart to take effect (when they differ during a
 reload, `jidoka reload` names them and does not apply them):
