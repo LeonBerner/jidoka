@@ -5,9 +5,13 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/ed25519"
 	"crypto/sha256"
+	"crypto/x509"
+	_ "embed"
 	"encoding/hex"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"io"
@@ -17,6 +21,8 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+
+	"golang.org/x/mod/semver"
 )
 
 const (
@@ -39,6 +45,33 @@ type Options struct {
 	Client      *http.Client
 	APIBase     string
 	ReleaseBase string
+	// ReleaseKey is the Ed25519 key a release's checksums.txt must be signed
+	// with. Without one it is Jidoka's release key, release-key.pem.
+	ReleaseKey ed25519.PublicKey
+	// AllowDowngrade installs a release older than Current.
+	AllowDowngrade bool
+}
+
+// releaseKeyPEM is the public half of the key the release workflow signs each
+// release's checksums.txt with, into checksums.txt.sig.
+//
+//go:embed release-key.pem
+var releaseKeyPEM []byte
+
+func releaseKey() (ed25519.PublicKey, error) {
+	block, _ := pem.Decode(releaseKeyPEM)
+	if block == nil {
+		return nil, errors.New("read the release key: no PEM block")
+	}
+	key, err := x509.ParsePKIXPublicKey(block.Bytes)
+	if err != nil {
+		return nil, fmt.Errorf("read the release key: %w", err)
+	}
+	public, ok := key.(ed25519.PublicKey)
+	if !ok {
+		return nil, fmt.Errorf("read the release key: %T is not an Ed25519 key", key)
+	}
+	return public, nil
 }
 
 type Result struct {
@@ -66,6 +99,13 @@ func Update(ctx context.Context, options Options) (Result, error) {
 	if options.GOARCH == "" {
 		options.GOARCH = runtime.GOARCH
 	}
+	if options.ReleaseKey == nil {
+		key, err := releaseKey()
+		if err != nil {
+			return Result{}, err
+		}
+		options.ReleaseKey = key
+	}
 
 	if options.Executable == "" {
 		path, err := os.Executable()
@@ -89,6 +129,9 @@ func Update(ctx context.Context, options Options) (Result, error) {
 	if version == options.Current {
 		return Result{Version: version, AlreadyCurrent: true}, nil
 	}
+	if !options.AllowDowngrade && semver.IsValid(options.Current) && semver.Compare(version, options.Current) < 0 {
+		return Result{}, fmt.Errorf("%s is older than the running %s; pass --allow-downgrade to install it", version, options.Current)
+	}
 	if options.GOOS != "linux" && options.GOOS != "darwin" {
 		return Result{}, fmt.Errorf("unsupported operating system %q", options.GOOS)
 	}
@@ -102,6 +145,13 @@ func Update(ctx context.Context, options Options) (Result, error) {
 	checksums, err := download(ctx, options.Client, baseURL+"/checksums.txt", maxChecksumsSize)
 	if err != nil {
 		return Result{}, fmt.Errorf("download checksums: %w", err)
+	}
+	signature, err := download(ctx, options.Client, baseURL+"/checksums.txt.sig", ed25519.SignatureSize)
+	if err != nil {
+		return Result{}, fmt.Errorf("checksums.txt is not signed by the release key: %w", err)
+	}
+	if !ed25519.Verify(options.ReleaseKey, checksums, signature) {
+		return Result{}, errors.New("checksums.txt is not signed by the release key")
 	}
 	want, err := checksumFor(checksums, archiveName)
 	if err != nil {

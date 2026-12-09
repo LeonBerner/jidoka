@@ -86,6 +86,7 @@ func newRootCommand(options *commandOptions) *cobra.Command {
 
 func newUpdateCommand(options *commandOptions) *cobra.Command {
 	var requestedVersion string
+	var allowDowngrade bool
 	update := &cobra.Command{
 		Use:     "update",
 		Aliases: []string{"upgrade"},
@@ -93,8 +94,9 @@ func newUpdateCommand(options *commandOptions) *cobra.Command {
 		Args:    cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
 			result, err := updater.Update(command.Context(), updater.Options{
-				Version: requestedVersion,
-				Current: options.version,
+				Version:        requestedVersion,
+				Current:        options.version,
+				AllowDowngrade: allowDowngrade,
 			})
 			if err != nil {
 				return err
@@ -108,5 +110,6 @@ func newUpdateCommand(options *commandOptions) *cobra.Command {
 		},
 	}
 	update.Flags().StringVar(&requestedVersion, "version", "", "release version to install, such as v0.5.0 (default latest)")
+	update.Flags().BoolVar(&allowDowngrade, "allow-downgrade", false, "install a release older than the running one")
 	return update
 }

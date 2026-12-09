@@ -102,6 +102,22 @@ jobs:
         run: |
           bash scripts/release.sh "$RELEASE_VERSION" dist-repeat
           diff -qr dist dist-repeat
+      # jidoka update installs a release only when checksums.txt.sig verifies against
+      # internal/updater/release-key.pem, the public half of this key.
+      - name: Sign checksums
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$RELEASE_SIGNING_KEY" ]]; then
+            echo "::error::The RELEASE_SIGNING_KEY secret is not set."
+            exit 1
+          fi
+          key="$RUNNER_TEMP/release-signing-key.pem"
+          trap 'rm -f "$key"' EXIT
+          (umask 077 && printf '%s\n' "$RELEASE_SIGNING_KEY" > "$key")
+          openssl pkeyutl -sign -rawin -inkey "$key" -in dist/checksums.txt -out dist/checksums.txt.sig
       - name: Verify release set
         run: bash scripts/verify-release.sh dist "$RELEASE_VERSION"
       - name: Attest build provenance
