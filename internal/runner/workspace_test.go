@@ -99,8 +99,31 @@ func TestStepsRunFactoryScriptsByNameAndReadItsPrompts(t *testing.T) {
 	}
 }
 
+func TestPrepareWorkspaceWritesEachSkillWithItsFolders(t *testing.T) {
+	request := stepsRequest()
+	request.Files = map[string]string{
+		"skills/core/SKILL.md":             "---\nname: core\n---\n",
+		"skills/core/playbooks/bug-fix.md": "# Bug fix\n",
+		"skills/core/references/a/b/c.md":  "deep",
+	}
+	workspace := prepare(t, request)
+	for path, want := range request.Files {
+		body, err := os.ReadFile(filepath.Join(workspace.Control, filepath.FromSlash(path)))
+		if err != nil || string(body) != want {
+			t.Errorf("%s = %q, err = %v", path, body, err)
+		}
+	}
+	if !slices.Contains(workspace.ReadOnly, filepath.Join(workspace.Control, "skills")) {
+		t.Errorf("read-only = %v, want the skills too", workspace.ReadOnly)
+	}
+}
+
 func TestPrepareWorkspaceRejectsFactoryFilesOutsideItsDirectories(t *testing.T) {
-	for _, path := range []string{"../escape.sh", "scripts/../../escape.sh", "other/file", "scripts/nested/file", "prompts/"} {
+	for _, path := range []string{
+		"../escape.sh", "scripts/../../escape.sh", "other/file", "scripts/nested/file", "prompts/",
+		"skills/core", "skills/core/", "skills/core//SKILL.md", "skills/.hidden/SKILL.md", "skills/core/.env",
+		"skills/../escape.sh", "skills/core/../../escape.sh", "skills/core/a..b/SKILL.md",
+	} {
 		request := stepsRequest()
 		request.Files = map[string]string{path: "x"}
 		root := t.TempDir()

@@ -111,7 +111,7 @@ func PrepareWorkspace(options WorkspaceOptions) (Workspace, error) {
 	if err := linkJidoka(workspace.Control, options.Jidoka); err != nil {
 		return Workspace{}, err
 	}
-	for _, name := range []string{"bin", "agents", "prompts", "scripts"} {
+	for _, name := range []string{"bin", "agents", "prompts", "scripts", "skills"} {
 		workspace.ReadOnly = append(workspace.ReadOnly, filepath.Join(workspace.Control, name))
 	}
 	environment, err := stepEnvironment(options, workspace.Control)
@@ -122,7 +122,8 @@ func PrepareWorkspace(options WorkspaceOptions) (Workspace, error) {
 	return workspace, nil
 }
 
-// writeFiles writes the factory's agents, prompts and scripts. Scripts are executable.
+// writeFiles writes the factory's agents, prompts, scripts and skills.
+// Scripts are executable.
 func writeFiles(control string, files map[string]string) error {
 	for path, body := range files {
 		if !runnerv1.FilePath.MatchString(path) || strings.Contains(path, "..") {
