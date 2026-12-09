@@ -39,6 +39,32 @@ func ReadRequest(path string) (runnerv1.RunRequest, error) {
 	return request, nil
 }
 
+// WriteResult writes result to path as JSON through a temporary file it
+// renames, so whoever reads path sees the whole result or none of it.
+func WriteResult(path string, result RunResult) error {
+	body, err := json.Marshal(result)
+	if err != nil {
+		return fmt.Errorf("encode sandbox result: %w", err)
+	}
+	temporary := path + ".tmp"
+	file, err := os.OpenFile(temporary, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	if err != nil {
+		return fmt.Errorf("create sandbox result: %w", err)
+	}
+	_, writeErr := file.Write(body)
+	syncErr := file.Sync()
+	closeErr := file.Close()
+	if err := errors.Join(writeErr, syncErr, closeErr); err != nil {
+		_ = os.Remove(temporary)
+		return fmt.Errorf("write sandbox result: %w", err)
+	}
+	if err := os.Rename(temporary, path); err != nil {
+		_ = os.Remove(temporary)
+		return fmt.Errorf("publish sandbox result: %w", err)
+	}
+	return nil
+}
+
 // RunInside runs request inside a container sandbox: its workspace in root, its private home in
 // home and its event log under runtime. The steps get the container's environment and, without a
 // token of the run's own, its GH_TOKEN.

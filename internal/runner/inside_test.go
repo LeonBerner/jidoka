@@ -76,3 +76,24 @@ func TestInsideEnvironmentDropsHomeTokensAndClusterDetails(t *testing.T) {
 		t.Fatalf("environment = %s", got)
 	}
 }
+
+func TestWriteResultReplacesTheResultWhole(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "result.json")
+	if err := os.WriteFile(path, []byte("an earlier result"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteResult(path, RunResult{State: StateSucceeded, Report: &runnerv1.Report{Summary: "Done"}}); err != nil {
+		t.Fatal(err)
+	}
+	body, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var result RunResult
+	if err := json.Unmarshal(body, &result); err != nil || result.State != StateSucceeded || result.Report.Summary != "Done" {
+		t.Fatalf("result = %s, err = %v", body, err)
+	}
+	if entries, _ := os.ReadDir(filepath.Dir(path)); len(entries) != 1 {
+		t.Fatalf("the directory holds %d files, want only the result", len(entries))
+	}
+}

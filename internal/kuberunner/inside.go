@@ -119,11 +119,7 @@ func Inside(ctx context.Context, exchange, root, home string) error {
 	if request.ForgeToken, err = readToken(ctx, exchange); err != nil {
 		return err
 	}
-	body, err := json.Marshal(runner.RunInside(ctx, request, root, home, filepath.Join(exchange, "runtime")))
-	if err != nil {
-		return err
-	}
-	if err = os.WriteFile(filepath.Join(exchange, "result.json"), body, 0o600); err != nil {
+	if err = runner.WriteResult(filepath.Join(exchange, "result.json"), runner.RunInside(ctx, request, root, home, filepath.Join(exchange, "runtime"))); err != nil {
 		return err
 	}
 	if err = os.WriteFile(filepath.Join(exchange, "done"), []byte("done"), 0o600); err != nil {
