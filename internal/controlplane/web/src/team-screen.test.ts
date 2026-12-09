@@ -100,7 +100,7 @@ test("changing a role asks first: Escape takes the old role back and the focus t
 
   await setValue(select(), String(UserRole.VIEWER));
   question = query("[data-confirm-row] [data-slot=confirm-inline]");
-  expect(question.textContent).toMatch(/Dev becomes a viewer/);
+  expect(question.textContent).toMatch(/Dev becomes a viewer and loses each token they own that a viewer could not have/);
   await click(buttonNamed("Change role", question));
   await eventually(() => expect(document.querySelector("[data-confirm-row]")).toBe(null));
   expect(api.writes()).toStrictEqual([["TeamService/UpdateMember", { id: "usr_2", role: "USER_ROLE_VIEWER" }]]);
@@ -113,7 +113,7 @@ test("disabling a member and revoking an invite each ask first, and Keep puts th
 
   const disable = query('button[aria-label="Disable dev"]');
   await click(disable);
-  expect(query("[data-confirm-row]").textContent).toMatch(/Dev can no longer sign in/);
+  expect(query("[data-confirm-row]").textContent).toMatch(/Dev can no longer sign in, and the tokens they own stop working/);
   expect(query<HTMLButtonElement>('button[aria-label="Revoke the invite for @newdev"]').disabled, "one question at a time").toBe(true);
   await click(buttonNamed("Keep", query("[data-confirm-row]")));
   expect(document.activeElement).toBe(document.querySelector('button[aria-label="Disable dev"]'));

@@ -193,7 +193,7 @@ VALUES (sqlc.arg(id), sqlc.arg(name), sqlc.arg(token_hash), sqlc.arg(created_at)
 SELECT created_by FROM tokens WHERE id = sqlc.arg(id) AND revoked_at IS NULL;
 
 -- name: ListActiveTokensOwnedBy :many
-SELECT id, name FROM tokens WHERE created_by = sqlc.arg(created_by) AND revoked_at IS NULL ORDER BY created_at, id;
+SELECT id, name, role, scope FROM tokens WHERE created_by = sqlc.arg(created_by) AND revoked_at IS NULL ORDER BY created_at, id;
 
 -- name: CountActiveTokensNamed :one
 SELECT COUNT(*) FROM tokens WHERE name = sqlc.arg(name) AND revoked_at IS NULL;

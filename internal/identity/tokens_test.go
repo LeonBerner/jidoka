@@ -437,6 +437,66 @@ func TestDisablingAUserRevokesTheTokensTheyOwn(t *testing.T) {
 	}
 }
 
+// Only admins make tokens, so a person who is no longer one loses each token
+// they own that their new role could not hold: a runner token, or an operator
+// token that can do more than they now may.
+func TestDemotingAUserRevokesTheTokensTheirRoleCannotHold(t *testing.T) {
+	store, _ := openStoreWithRunners(t)
+	ctx := t.Context()
+	boss, err := store.ResolveGitHubLogin(ctx, GitHubProfile{ID: "1", Login: "boss"}, "github-id:1", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	invite, _, err := store.CreateInvite(ctx, UserRoleAdmin, GitHubAccount{ID: "2", Login: "dev"}, "", boss.User.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dev, err := store.ResolveGitHubLogin(ctx, GitHubProfile{ID: "2", Login: "dev"}, "github-id:1", invite.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secrets := map[string]string{}
+	for _, token := range []struct{ name, role, scope string }{
+		{"full", RoleOperator, ScopeAll},
+		{"run", RoleOperator, ScopeRun},
+		{"read", RoleOperator, ScopeRead},
+		{"dev-runner", RoleRunner, ScopeAll},
+	} {
+		secret, err := store.CreateScopedToken(ctx, token.name, token.role, token.scope, Maker{UserID: dev.User.ID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		secrets[token.name] = secret
+	}
+	valid := func() []string {
+		var names []string
+		for name, secret := range secrets {
+			if _, err := store.Authenticate(ctx, secret); err == nil {
+				names = append(names, name)
+			} else if !errors.Is(err, ErrNotFound) {
+				t.Fatal(err)
+			}
+		}
+		slices.Sort(names)
+		return names
+	}
+	demote := func(role string) {
+		t.Helper()
+		if _, err := store.UpdateUser(ctx, dev.User.ID, &role, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	demote(UserRoleMember)
+	if got := valid(); !slices.Equal(got, []string{"read", "run"}) {
+		t.Errorf("tokens a member keeps = %v, want [read run]", got)
+	}
+	demote(UserRoleViewer)
+	if got := valid(); !slices.Equal(got, []string{"read"}) {
+		t.Errorf("tokens a viewer keeps = %v, want [read]", got)
+	}
+}
+
 // Regenerating a token gives it to the user who regenerated it, since they
 // are the one shown the new secret.
 func TestRegeneratingATokenGivesItToWhoeverRegeneratedIt(t *testing.T) {

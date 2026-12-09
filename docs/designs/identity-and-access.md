@@ -222,6 +222,8 @@ CREATE INDEX IF NOT EXISTS idx_sessions_token ON sessions(token_id, revoked_at);
     *   Disabling a user revokes **all** of their active `sessions`, the `tokens` they own
         (`tokens.created_by`), and all pending `invites` matching their `github_login` or
         `email` in the same transaction.
+    *   Demoting a user revokes, in the same transaction, each token they own that the new role
+        could not hold: a runner token, or an operator token that can do more than the role.
     *   `RevokeToken` and `RegenerateToken` (`internal/tickets/store.go`) revoke all
         `sessions` with `token_id = <revoked_token_id>` in the same transaction.
     *   `internal/controlplane/settings_http.go:307–311, 349–354` is decoupled from

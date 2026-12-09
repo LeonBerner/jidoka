@@ -279,7 +279,9 @@ jidoka user enable <id-or-login>
 These commands open the database directly (SQLite or `DATABASE_URL`), so they work before the
 server starts. Revoking a token or disabling a user ends their active sessions. A token belongs to
 the person who was shown its secret: whoever made or last regenerated it in the web app, or the
-owner of the token they did it with. Disabling that person revokes it. A token made with
+owner of the token they did it with. Disabling that person revokes it, and so does changing
+their role to one that could not hold it: a member or viewer keeps only operator tokens that can
+do no more than their role. A token made with
 `jidoka token create` belongs to no one.
 
 An invite for a GitHub login is for the account that has that login when the invite is made:
