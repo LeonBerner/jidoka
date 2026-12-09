@@ -40,8 +40,8 @@ func TestExampleConfigsAndFactoryLoad(t *testing.T) {
 				if cfg.Server.DefaultPipeline != "default" || cfg.Server.EffectiveDefaultPipeline() != "default" {
 					t.Fatalf("DefaultPipeline = %q (effective %q), want default", cfg.Server.DefaultPipeline, cfg.Server.EffectiveDefaultPipeline())
 				}
-				if !cfg.GitHub.AutoMerges() {
-					t.Fatalf("AutoMerges = false, want true")
+				if cfg.GitHub.AutoMerges() {
+					t.Fatalf("AutoMerges = true, want false")
 				}
 				if cfg.GitHub.StewardRetryLimit() != config.DefaultStewardRetries {
 					t.Fatalf("StewardRetryLimit = %d, want %d", cfg.GitHub.StewardRetryLimit(), config.DefaultStewardRetries)

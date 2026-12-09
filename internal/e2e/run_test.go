@@ -261,7 +261,12 @@ func (o outside) writeConfig(t *testing.T, chosen options, listen string) string
 	t.Helper()
 	configPath := filepath.Join(o.root, "config.yaml")
 	serverSection := "server:\n  listen: " + listen + "\n  database: jobs.db\n  factory: factory\n"
-	writeFile(t, configPath, serverSection+"\ngithub:\n  handle: jidoka-bot\n  repositories: [owner/repo]\n"+chosen.github+chosen.config, 0o600)
+	// The runs merge their pull requests unless a test turns auto-merge off.
+	github := chosen.github
+	if !strings.Contains(github, "auto_merge:") {
+		github = "  auto_merge: true\n" + github
+	}
+	writeFile(t, configPath, serverSection+"\ngithub:\n  handle: jidoka-bot\n  repositories: [owner/repo]\n"+github+chosen.config, 0o600)
 	return configPath
 }
 

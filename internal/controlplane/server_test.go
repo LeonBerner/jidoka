@@ -67,6 +67,9 @@ func testConfig() config.Config {
 	loaded.Server.Listen = "127.0.0.1:0"
 	loaded.Server.DefaultPipeline = "default"
 	loaded.GitHub.Handle = "jidoka-bot"
+	// The fixture lets jobs merge, which many tests look at.
+	autoMerge := true
+	loaded.GitHub.AutoMerge = &autoMerge
 	return loaded
 }
 

@@ -55,7 +55,7 @@ server:
 github:
   handle: jidoka-bot
   repositories: [owner/name]
-  auto_merge: true
+  auto_merge: false
   steward_retries: 2
 
 # github_issues:
@@ -102,7 +102,7 @@ github:
 | `auth.bootstrap_admin` | First admin account, by GitHub user ID: `github-id:<id>`. `gh api users/<login> --jq .id` prints the ID. Overridden by `JIDOKA_BOOTSTRAP_ADMIN`. Inert after the first admin signs in |
 | `github.handle` | The bot's login. Use a dedicated account. With a GitHub App, runs commit as the app's bot account instead |
 | `github.repositories` | Repositories Jidoka works on. You can also add them on Settings → Projects, with no restart. File-backed automations name repositories listed here; UI-managed automations and `linear.projects` / `linear.teams` can also use repositories added on Settings → Projects |
-| `github.auto_merge` | Controls auto-merge for pull requests. On (`true`) by default: the control plane merges low-risk pull requests once checks pass, `review` accepted the change, and `merge-gate` approved them as `low` risk. Medium- and high-risk pull requests stay open for a person. Set `false` for **observe mode**: `merge-gate` comments its verdict without merging. Steps see it as `JIDOKA_AUTO_MERGE` |
+| `github.auto_merge` | Controls auto-merge for pull requests. Off (`false`) by default, which is **observe mode**: `merge-gate` comments its verdict and a person merges every pull request. Set `true` to let the control plane merge low-risk pull requests once checks pass, `review` accepted the change, and `merge-gate` approved them as `low` risk. Medium- and high-risk pull requests still stay open for a person. Steps see it as `JIDOKA_AUTO_MERGE` |
 | `github.steward_retries` | The default for a pipeline's `retry.checks_failed.retries`: how many automatic **PR Steward** retries a job gets when its open pull request fails CI or hits a merge conflict (`DIRTY` or a conflicting branch update). Defaults to `2`; `0` disables PR Steward for pipelines that do not set their own; max `5`. Never runs if a person pushed commits after the review. See [Retries](factory.md#retries) |
 | `github.app.id` | The [GitHub App](github-app.md)'s App ID. Gives each run a short-lived token |
 | `github.app.private_key_file` | The app's private key file. Keep it out of git |

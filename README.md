@@ -206,12 +206,12 @@ Every job uses the `default` pipeline unless it names another. Its steps are `ch
 4. `merge` posts the merge-gate comment and hands the pull request to the control plane, so the
    runner does not wait on CI.
 
-The control plane merges the pull request only when `github.auto_merge` is `true` (the
-default), the merge gate rated it `low` risk, and all checks pass. That rule is Go code, not an
+By default Jidoka is in observe mode: the merge gate comments on every pull request, and a
+person merges it. Set `github.auto_merge: true` to let the control plane merge a pull request
+once the merge gate rated it `low` risk and all checks pass. That rule is Go code, not an
 agent, and branch protection still decides what can merge. A pull request rated `medium` or
 `high` stays open in **Review** for a person. An auto-merging pull request that waits on checks
-shows `Waiting for CI`. Set `github.auto_merge: false` for observe mode, in which the merge gate
-comments on every pull request and merges none.
+shows `Waiting for CI`.
 
 When CI fails or another merge causes a conflict, **PR Steward** starts a fix run on the same
 branch. It stops when a person pushed to the branch, and it tries as often as the pipeline's
