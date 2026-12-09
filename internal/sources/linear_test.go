@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -82,6 +83,9 @@ type fakeLinear struct {
 	// endlessReplies makes a replies query with no upper time bound page on
 	// for ever, as a huge backlog would.
 	endlessReplies bool
+	// oldestFirst lists each issue's history oldest first, an order Linear
+	// does not promise against.
+	oldestFirst bool
 }
 
 type fakeReply struct {
@@ -230,11 +234,11 @@ func (f *fakeLinear) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				node.Labels.Nodes = nil
 			}
 			// Linear lists the newest history first and leaves out the rest.
-			history := node.History.Nodes
-			node.History.Nodes = nil
-			for index := len(history) - 1; index >= 0 && len(node.History.Nodes) < linearHistory; index-- {
-				node.History.Nodes = append(node.History.Nodes, history[index])
+			history := slices.Clone(node.History.Nodes)
+			if !f.oldestFirst {
+				slices.Reverse(history)
 			}
+			node.History.Nodes = history[:min(len(history), linearHistory)]
 			node.History.PageInfo.HasNextPage = len(history) > linearHistory && strings.Contains(request.Query, "pageInfo { hasNextPage } } }")
 			nodes = append(nodes, node)
 		}
@@ -302,8 +306,8 @@ func (f *fakeLinear) delegate(id, team, actor string, at time.Time) {
 
 // delegateAtCreation adds an issue that creator made already delegated to the
 // app at the given time. Linear folds the delegation into the creation, so no
-// history entry says who delegated it; at most one names the app with no
-// actor, as integrations leave.
+// history entry says who delegated it. With entry, one names the app with no
+// actor, as integrations and automations leave.
 func (f *fakeLinear) delegateAtCreation(id, team, creator string, at time.Time, entry bool) {
 	f.add(id, team, "", at, func(*fakeIssue, *linearChange) {})
 	f.set(id, func(issue *fakeIssue) {
@@ -568,18 +572,65 @@ func TestAnIssueDelegatedAsItIsCreatedIsGivenByItsCreator(t *testing.T) {
 	p.poll(t)
 	p.now = p.now.Add(time.Minute)
 	p.linear.delegateAtCreation("made", "ENG", "octo", p.now, false)
-	p.linear.delegateAtCreation("integrated", "ENG", "octo", p.now.Add(time.Second), true)
-	p.linear.delegateAtCreation("strange", "ENG", "mallory", p.now.Add(2*time.Second), false)
+	p.linear.delegateAtCreation("strange", "ENG", "mallory", p.now.Add(time.Second), false)
 	p.poll(t)
-	titles := map[string]bool{}
-	for _, job := range p.jobs(t) {
-		titles[job.Title] = true
-	}
-	if len(titles) != 2 || !titles["Fix made"] || !titles["Fix integrated"] {
-		t.Fatalf("jobs = %v", titles)
+	if listed := p.jobs(t); len(listed) != 1 || listed[0].Title != "Fix made" {
+		t.Fatalf("jobs = %+v", listed)
 	}
 	if want := `user "mallory" may not start jobs`; !strings.Contains(p.log.String(), want) {
 		t.Fatalf("log lacks %q:\n%s", want, p.log)
+	}
+}
+
+func TestADelegationWithNoActorIsNotCreditedToTheCreator(t *testing.T) {
+	p := newPolling(t)
+	p.poll(t)
+	p.now = p.now.Add(time.Minute)
+	// octo created it, and an integration or automation, not octo, delegated it.
+	p.linear.delegateAtCreation("automated", "ENG", "octo", p.now, true)
+	p.poll(t)
+	if listed := p.jobs(t); len(listed) != 0 {
+		t.Fatalf("jobs = %+v", listed)
+	}
+	if want := "who assigned it is not known"; !strings.Contains(p.log.String(), want) {
+		t.Fatalf("log lacks %q:\n%s", want, p.log)
+	}
+}
+
+func TestALongHistoryIsTrustedOnlyWhenLinearListsItNewestFirst(t *testing.T) {
+	for _, test := range []struct {
+		name        string
+		oldestFirst bool
+		last        string
+		jobs        int
+	}{
+		{name: "newest first", last: "octo", jobs: 1},
+		// The page Linear returns holds only octo's first delegation, not
+		// mallory's later one.
+		{name: "oldest first", oldestFirst: true, last: "mallory", jobs: 0},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			p := newPolling(t)
+			p.linear.oldestFirst = test.oldestFirst
+			p.poll(t)
+			p.now = p.now.Add(time.Minute)
+			// octo delegated it, mallory edited it many times, then last
+			// delegated it again.
+			p.linear.delegate("long", "ENG", test.last, p.now)
+			p.linear.set("long", func(issue *fakeIssue) {
+				first, last := issue.History.Nodes[0], issue.History.Nodes[1]
+				first.ActorID = "octo"
+				history := []linearChange{first}
+				for index := range linearHistory {
+					history = append(history, linearChange{CreatedAt: first.CreatedAt.Add(time.Duration(index+1) * time.Second), ActorID: "mallory"})
+				}
+				issue.History.Nodes = append(history, last)
+			})
+			p.poll(t)
+			if listed := p.jobs(t); len(listed) != test.jobs {
+				t.Fatalf("jobs = %+v, want %d", listed, test.jobs)
+			}
+		})
 	}
 }
 
