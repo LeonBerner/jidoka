@@ -26,7 +26,7 @@ func TestUserCLILifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	store := identityOn(db)
-	if _, err := store.ResolveGitHubLogin(t.Context(), identity.GitHubProfile{ID: "1", Login: "octo", Name: "Octo", PrimaryEmail: "o@e.com", VerifiedEmails: []string{"o@e.com"}}, "github:octo", ""); err != nil {
+	if _, err := store.ResolveGitHubLogin(t.Context(), identity.GitHubProfile{ID: "1", Login: "octo", Name: "Octo", PrimaryEmail: "o@e.com", VerifiedEmails: []string{"o@e.com"}}, "github-id:1", ""); err != nil {
 		t.Fatal(err)
 	}
 	invite, _, err := store.CreateInvite(t.Context(), identity.UserRoleMember, identity.GitHubAccount{ID: "2", Login: "alice"}, "", "cli")

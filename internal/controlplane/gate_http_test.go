@@ -302,7 +302,7 @@ func TestGateApproveAndDeny(t *testing.T) {
 }
 
 func TestGateRBACAndTokens(t *testing.T) {
-	of := newOAuthFixture(t, "github:boss")
+	of := newOAuthFixture(t, "github-id:1")
 	loaded := gatedFactory()
 	of.server.factory = loaded
 	of.server.engine.Factory = loaded

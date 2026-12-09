@@ -52,7 +52,8 @@ func sanitizeAvatarURL(raw string) string {
 // ResolveGitHubLogin resolves a verified GitHub OAuth profile inside a single
 // transaction locked on auth_state:
 //  1. Existing user by immutable github_id -> disabled check or profile refresh.
-//  2. One-time bootstrap_admin if auth_state.bootstrapped_at IS NULL.
+//  2. One-time bootstrap_admin, which names an account by ID, if
+//     auth_state.bootstrapped_at IS NULL.
 //  3. The pending unexpired invite inviteID, staged when its link was opened,
 //     if it is for this account. Only an invite's link redeems it.
 //  4. Otherwise denied (ErrNotInvited).
@@ -61,7 +62,6 @@ func (s *Store) ResolveGitHubLogin(ctx context.Context, profile GitHubProfile, b
 		return GitHubLoginResult{}, errors.New("github profile requires id and login")
 	}
 	login := strings.TrimSpace(profile.Login)
-	loginLower := strings.ToLower(login)
 	displayName := truncateField(profile.Name, 256)
 	avatarURL := sanitizeAvatarURL(profile.AvatarURL)
 	primaryEmail := strings.ToLower(strings.TrimSpace(profile.PrimaryEmail))
@@ -127,7 +127,7 @@ func (s *Store) ResolveGitHubLogin(ctx context.Context, profile GitHubProfile, b
 		if err != nil {
 			return err
 		}
-		if !bootstrappedAt.Valid && bootstrapAdmin != "" && strings.EqualFold(bootstrapAdmin, "github:"+loginLower) {
+		if !bootstrappedAt.Valid && bootstrapAdmin == "github-id:"+profile.ID {
 			idHex, err := randomHex(16)
 			if err != nil {
 				return err

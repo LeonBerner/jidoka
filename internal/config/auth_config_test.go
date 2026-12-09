@@ -44,7 +44,7 @@ server:
   public_url: https://jidoka.example.com
   trusted_proxy_hops: 1
 auth:
-  bootstrap_admin: GitHub:OctoCat
+  bootstrap_admin: GitHub-ID:583231
   github:
     enabled: true
 github:
@@ -57,7 +57,7 @@ github:
 	if cfg.Auth.TokenSigninEnabled() {
 		t.Fatal("TokenSigninEnabled should default to false when auth.github.enabled is true")
 	}
-	if cfg.Auth.BootstrapAdmin != "github:octocat" || cfg.Server.TrustedProxyHops != 1 {
+	if cfg.Auth.BootstrapAdmin != "github-id:583231" || cfg.Server.TrustedProxyHops != 1 {
 		t.Fatalf("cfg = %+v", cfg)
 	}
 	if err := cfg.Auth.CheckCredentials(); err == nil || !strings.Contains(err.Error(), GitHubOAuthClientIDEnv) {
@@ -67,7 +67,7 @@ github:
 	// Env vars populate credentials and override bootstrap_admin.
 	t.Setenv(GitHubOAuthClientIDEnv, "cid")
 	t.Setenv(GitHubOAuthClientSecretEnv, "csec")
-	t.Setenv(BootstrapAdminEnv, "github:AdminTwo")
+	t.Setenv(BootstrapAdminEnv, "github-id:42")
 	cfg, err = LoadConfig(path)
 	if err != nil {
 		t.Fatal(err)
@@ -75,7 +75,7 @@ github:
 	if err := cfg.Auth.CheckCredentials(); err != nil {
 		t.Fatalf("CheckCredentials with env = %v", err)
 	}
-	if cfg.Auth.BootstrapAdmin != "github:admintwo" || cfg.Auth.GitHub.ClientID != "cid" || cfg.Auth.GitHub.ClientSecret != "csec" {
+	if cfg.Auth.BootstrapAdmin != "github-id:42" || cfg.Auth.GitHub.ClientID != "cid" || cfg.Auth.GitHub.ClientSecret != "csec" {
 		t.Fatalf("cfg.Auth = %+v", cfg.Auth)
 	}
 
@@ -103,7 +103,9 @@ auth:
 		{"negative hops", "server:\n  trusted_proxy_hops: -1\n", "trusted_proxy_hops"},
 		{"excessive hops", "server:\n  trusted_proxy_hops: 11\n", "trusted_proxy_hops"},
 		{"bad bootstrap format", "auth:\n  bootstrap_admin: octocat\n", "bootstrap_admin"},
-		{"empty bootstrap login", "auth:\n  bootstrap_admin: \"github:\"\n", "bootstrap_admin"},
+		{"empty bootstrap ID", "auth:\n  bootstrap_admin: \"github-id:\"\n", "bootstrap_admin"},
+		{"bootstrap by login", "auth:\n  bootstrap_admin: github:octocat\n", "github-id"},
+		{"bootstrap ID that is not a number", "auth:\n  bootstrap_admin: github-id:octocat\n", "bootstrap_admin"},
 	} {
 		t.Run(bad.name, func(t *testing.T) {
 			t.Setenv(BootstrapAdminEnv, "")

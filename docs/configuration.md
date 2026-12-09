@@ -99,7 +99,7 @@ github:
 | `auth.github.enabled` | Turn on GitHub OAuth sign-in for people. Needs `GITHUB_OAUTH_CLIENT_ID` and `GITHUB_OAUTH_CLIENT_SECRET` in the environment |
 | `auth.disable_token_signin` | Turn off token sign-in at `IdentityService/SignIn`. Browser sessions a token signed in stop working once the control plane restarts with it on. Defaults to `true` when `auth.github.enabled` is `true`, and `false` otherwise |
 | `auth.allow_token_only_public` | Allow token-only sign-in when `public_url` is not loopback. Defaults to `false` |
-| `auth.bootstrap_admin` | First admin account in `github:<login>` format. Overridden by `JIDOKA_BOOTSTRAP_ADMIN`. Inert after the first admin signs in |
+| `auth.bootstrap_admin` | First admin account, by GitHub user ID: `github-id:<id>`. `gh api users/<login> --jq .id` prints the ID. Overridden by `JIDOKA_BOOTSTRAP_ADMIN`. Inert after the first admin signs in |
 | `github.handle` | The bot's login. Use a dedicated account. With a GitHub App, runs commit as the app's bot account instead |
 | `github.repositories` | Repositories Jidoka works on. You can also add them on Settings → Projects, with no restart. File-backed automations name repositories listed here; UI-managed automations and `linear.projects` / `linear.teams` can also use repositories added on Settings → Projects |
 | `github.auto_merge` | Controls auto-merge for pull requests. On (`true`) by default: the control plane merges low-risk pull requests once checks pass, `review` accepted the change, and `merge-gate` approved them as `low` risk. Medium- and high-risk pull requests stay open for a person. Set `false` for **observe mode**: `merge-gate` comments its verdict without merging. Steps see it as `JIDOKA_AUTO_MERGE` |

@@ -279,7 +279,7 @@ func TestFailClosedPublicStartupValidation(t *testing.T) {
 }
 
 func TestGitHubOAuthBootstrapInvitesRenameAndSecurity(t *testing.T) {
-	of := newOAuthFixture(t, "github:octocat")
+	of := newOAuthFixture(t, "github-id:101")
 
 	// Unauthenticated GetAuthStatus leaks nothing and shows GitHub only.
 	var status jidokav1.GetAuthStatusResponse
@@ -469,7 +469,7 @@ func TestMySessionsAreOnlyForBrowserSessions(t *testing.T) {
 func identityProcedure(method string) string { return "/api/jidoka.v1.IdentityService/" + method }
 
 func TestOAuthCallbackRejectsReplayAndStateMismatch(t *testing.T) {
-	of := newOAuthFixture(t, "github:octocat")
+	of := newOAuthFixture(t, "github-id:101")
 	of.gh.setIdentity(101, "octocat", "Octo", "https://avatars.githubusercontent.com/u/101", nil)
 
 	startReq := httptest.NewRequest(http.MethodGet, "/auth/github/start", nil)

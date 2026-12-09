@@ -367,7 +367,7 @@ func TestAuthMultibyteUTF8Truncation(t *testing.T) {
 		Name:           initialName,
 		PrimaryEmail:   "utf8@example.com",
 		VerifiedEmails: []string{"utf8@example.com"},
-	}, "github:utf8admin", "")
+	}, "github-id:1001", "")
 	if err != nil {
 		t.Fatalf("ResolveGitHubLogin bootstrap: %v", err)
 	}
@@ -383,7 +383,7 @@ func TestAuthMultibyteUTF8Truncation(t *testing.T) {
 		Name:           refreshedName,
 		PrimaryEmail:   "utf8@example.com",
 		VerifiedEmails: []string{"utf8@example.com"},
-	}, "github:utf8admin", "")
+	}, "github-id:1001", "")
 	if err != nil {
 		t.Fatalf("ResolveGitHubLogin refresh: %v", err)
 	}

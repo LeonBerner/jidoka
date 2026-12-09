@@ -83,7 +83,7 @@ Optional secrets:
 | GitHub App private key | `--set-secrets=/secrets/github-app.pem=jidoka-github-app-key:1` | Recommended (or `GH_TOKEN`) |
 | `NOTIFY_WEBHOOK_URL` | `--set-secrets=NOTIFY_WEBHOOK_URL=jidoka-notify-webhook:1` | Optional |
 | `LINEAR_CLIENT_ID` / `LINEAR_CLIENT_SECRET` | `--set-secrets=...` | Optional |
-| `JIDOKA_BOOTSTRAP_ADMIN` | `--set-env-vars=JIDOKA_BOOTSTRAP_ADMIN=github:<login>` | First deploy only (inert after first login) |
+| `JIDOKA_BOOTSTRAP_ADMIN` | `--set-env-vars=JIDOKA_BOOTSTRAP_ADMIN=github-id:<your GitHub user ID>` | First deploy only (inert after first login) |
 
 > Pin integer secret versions (e.g. `:1`) in production for deterministic rollbacks.
 
@@ -117,7 +117,7 @@ export PROJECT_ID="my-gcp-project"
 export REGION="us-central1"
 export TAG="$(git rev-parse --short HEAD)"
 export CLOUDSQL_INSTANCE="${PROJECT_ID}:${REGION}:jidoka-pg"   # omit for Neon/RDS
-export BOOTSTRAP_ADMIN="github:your-github-login"
+export BOOTSTRAP_ADMIN="github-id:$(gh api user --jq .id)"   # your GitHub user ID
 
 ./deploy/cloudrun/deploy.sh
 ```

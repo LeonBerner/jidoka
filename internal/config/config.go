@@ -393,7 +393,8 @@ type Auth struct {
 	DisableTokenSignin *bool `yaml:"disable_token_signin"`
 	// AllowTokenOnlyPublic explicitly permits token-only auth on a non-loopback public_url.
 	AllowTokenOnlyPublic bool `yaml:"allow_token_only_public"`
-	// BootstrapAdmin names the one-time initial admin in "github:<login>" format.
+	// BootstrapAdmin names the one-time initial admin by GitHub user ID, as
+	// "github-id:<id>". A login can change hands, and an ID never does.
 	// JIDOKA_BOOTSTRAP_ADMIN overrides the YAML value when set.
 	BootstrapAdmin string     `yaml:"bootstrap_admin"`
 	GitHub         AuthGitHub `yaml:"github"`
@@ -663,15 +664,21 @@ func applyAuthDefaults(auth Auth, getenv func(string) string) (Auth, error) {
 		auth.BootstrapAdmin = strings.TrimSpace(auth.BootstrapAdmin)
 	}
 	if auth.BootstrapAdmin != "" {
-		lower := strings.ToLower(auth.BootstrapAdmin)
-		login, ok := strings.CutPrefix(lower, "github:")
-		login = strings.TrimSpace(login)
-		if !ok || login == "" || strings.ContainsAny(login, " \t\r\n/") {
-			return Auth{}, errors.New(`auth.bootstrap_admin must be in "github:<login>" format`)
+		id, ok := strings.CutPrefix(strings.ToLower(auth.BootstrapAdmin), "github-id:")
+		if id = strings.TrimSpace(id); !ok || !isUserID(id) {
+			return Auth{}, errors.New(`auth.bootstrap_admin must be "github-id:<your GitHub user ID>"; "gh api users/<login> --jq .id" prints the ID`)
 		}
-		auth.BootstrapAdmin = "github:" + login
+		auth.BootstrapAdmin = "github-id:" + id
 	}
 	return auth, nil
+}
+
+// isUserID reports whether id is a forge's numeric user ID, such as GitHub's.
+// A person keeps their ID when they change their login, and nobody else ever
+// gets it, so Jidoka names people by it.
+func isUserID(id string) bool {
+	number, err := strconv.ParseUint(id, 10, 64)
+	return err == nil && number > 0 && strconv.FormatUint(number, 10) == id
 }
 
 func applyGitHubIssuesDefaults(ghIssues GitHubIssues, github GitHub, getenv func(string) string) (GitHubIssues, error) {

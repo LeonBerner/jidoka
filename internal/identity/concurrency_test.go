@@ -48,7 +48,7 @@ func TestConcurrentUpdateUserLastAdminPreserved(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()
 
-	r1, err := store.ResolveGitHubLogin(ctx, GitHubProfile{ID: "1", Login: "admin1"}, "github:admin1", "")
+	r1, err := store.ResolveGitHubLogin(ctx, GitHubProfile{ID: "1", Login: "admin1"}, "github-id:1", "")
 	if err != nil {
 		t.Fatalf("bootstrap admin1: %v", err)
 	}
@@ -56,7 +56,7 @@ func TestConcurrentUpdateUserLastAdminPreserved(t *testing.T) {
 	if err != nil {
 		t.Fatalf("invite admin2: %v", err)
 	}
-	r2, err := store.ResolveGitHubLogin(ctx, GitHubProfile{ID: "2", Login: "admin2"}, "github:admin1", invite.ID)
+	r2, err := store.ResolveGitHubLogin(ctx, GitHubProfile{ID: "2", Login: "admin2"}, "github-id:1", invite.ID)
 	if err != nil {
 		t.Fatalf("accept admin2: %v", err)
 	}
