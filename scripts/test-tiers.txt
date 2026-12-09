@@ -22,6 +22,7 @@ contract internal/cli
 contract internal/controlplane
 contract internal/database
 contract internal/dockerrunner
+contract internal/e2brunner
 contract internal/engine
 contract internal/factory
 contract internal/fleet

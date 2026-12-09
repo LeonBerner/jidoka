@@ -84,7 +84,7 @@ func (d *Daemon) Run(ctx context.Context) error {
 	if ctx.Err() == nil {
 		if sweeper, ok := d.executor.(orphanSweeper); ok {
 			if err := sweeper.SweepOrphans(ctx, d.log); err != nil && ctx.Err() == nil {
-				fmt.Fprintf(d.log, "jidoka: warning: could not sweep orphaned containers: %v\n", err)
+				fmt.Fprintf(d.log, "jidoka: warning: could not sweep what a crashed runner left: %v\n", err)
 			}
 		}
 	}

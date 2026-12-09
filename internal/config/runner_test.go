@@ -93,7 +93,15 @@ func TestLoadRunnerRejectsInvalidConfiguration(t *testing.T) {
 		{runnerBase + "env: [BAD=NAME]\n", "invalid environment variable"},
 		{runnerBase + "login: true\nkubernetes:\n  secret: s\n", "do not support login"},
 		{runnerBase + "login: true\ndocker:\n  image: ghcr.io/leonberner/jidoka-runner:latest\n", "do not support login"},
-		{runnerBase + "kubernetes:\n  secret: s\ndocker:\n  image: ghcr.io/leonberner/jidoka-runner:latest\n", "cannot configure both docker and kubernetes"},
+		{runnerBase + "kubernetes:\n  secret: s\ndocker:\n  image: ghcr.io/leonberner/jidoka-runner:latest\n", "configure only one of docker, kubernetes and e2b"},
+		{runnerBase + "e2b:\n  template: jidoka-runner\ndocker:\n  image: ghcr.io/leonberner/jidoka-runner:latest\n", "configure only one of docker, kubernetes and e2b"},
+		{runnerBase + "login: true\ne2b:\n  template: jidoka-runner\n", "E2B runners do not support login"},
+		{runnerBase + "env: [ANTHROPIC_API_KEY, E2B_API_KEY]\ne2b:\n  template: jidoka-runner\n", "E2B_API_KEY stays with the runner"},
+		{runnerBase + "e2b: {}\n", "e2b: template is required"},
+		{runnerBase + "e2b:\n  template: --evil\n", "invalid template"},
+		{runnerBase + "e2b:\n  template: jidoka-runner\n  api_url: http://api.e2b.app\n", "api_url"},
+		{runnerBase + "e2b:\n  template: jidoka-runner\n  sandbox_url: ftp://127.0.0.1\n", "sandbox_url"},
+		{runnerBase + "e2b:\n  template: jidoka-runner\n  allowed_hosts: [\"github.com/owner\"]\n", "allowed_hosts entry"},
 		{runnerBase + "docker: {}\n", "image is required"},
 		{runnerBase + "docker:\n  image: --evil\n", "invalid image"},
 		{runnerBase + "docker:\n  image: img:latest\n  runtime: --bad\n", "invalid runtime"},
@@ -151,6 +159,32 @@ docker:
 	}
 	if got := strings.Join(gvisor.Docker.Harnesses, ","); got != "claude,codex" {
 		t.Fatalf("harnesses = %q", got)
+	}
+}
+
+func TestLoadRunnerE2BDefaultsAndOptions(t *testing.T) {
+	runner, _, err := loadRunnerBody(t, runnerBase+"env: [ANTHROPIC_API_KEY]\ne2b:\n  template: jidoka-runner\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runner.Kind() != "e2b" || runner.Local() {
+		t.Fatalf("kind = %q, local = %v; want e2b, false", runner.Kind(), runner.Local())
+	}
+	if e2b := runner.E2B; e2b.Template != "jidoka-runner" || e2b.APIURL != "https://api.e2b.app" || e2b.SandboxURL != "https://sandbox.e2b.app" || e2b.AllowedHosts != nil {
+		t.Fatalf("e2b = %+v", runner.E2B)
+	}
+
+	local, _, err := loadRunnerBody(t, runnerBase+`e2b:
+  template: team/jidoka-runner:v2
+  api_url: http://127.0.0.1:8080/
+  sandbox_url: https://sandbox.example.test
+  allowed_hosts: [github.com, "*.githubusercontent.com", api.anthropic.com]
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if local.E2B.APIURL != "http://127.0.0.1:8080" || local.E2B.SandboxURL != "https://sandbox.example.test" || !slices.Equal(local.E2B.AllowedHosts, []string{"github.com", "*.githubusercontent.com", "api.anthropic.com"}) {
+		t.Fatalf("e2b = %+v", local.E2B)
 	}
 }
 
@@ -246,6 +280,7 @@ func TestARunnersIsolationFollowsFromWhereItRunsSteps(t *testing.T) {
 			{"docker:\n  image: img:latest\n  runtime: runc\n", runnerv1.IsolationContainer},
 			{"docker:\n  image: img:latest\n  runtime: runsc\n", runnerv1.IsolationGVisor},
 			{"kubernetes:\n  secret: agent-credentials\n", runnerv1.IsolationGVisor},
+			{"e2b:\n  template: jidoka-runner\n", runnerv1.IsolationMicroVM},
 		} {
 			runner, _, err := loadRunnerBody(t, runnerBase+test.body)
 			if err != nil {
@@ -293,6 +328,7 @@ func TestLoadRunnerRejectsSandboxItCannotApply(t *testing.T) {
 		{"darwin", runnerBase + sandbox + "docker:\n  image: img:latest\n", "sandbox: Docker runners"},
 		{"darwin", runnerBase + sandbox + "kubernetes:\n  secret: s\n", "sandbox: Kubernetes runners"},
 		{"linux", runnerBase + sandbox + "docker:\n  image: img:latest\n", "sandbox: Docker runners"},
+		{"linux", runnerBase + sandbox + "e2b:\n  template: jidoka-runner\n", "sandbox: E2B runners"},
 		{"freebsd", runnerBase + sandbox, "sandbox: the sandbox needs macOS or Linux, and this host runs freebsd"},
 		{"darwin", runnerBase + sandbox + "  write: [\"\"]\n", "sandbox.write: a path is empty"},
 		{"linux", runnerBase + sandbox + "  write: [\"\"]\n", "sandbox.write: a path is empty"},

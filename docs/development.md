@@ -148,9 +148,10 @@ New tests use fake `claude` and `gh` commands. `internal/fakegh` is the fake `gh
 Git remote.
 `internal/e2e` runs the real control plane and a real local runner, with the shipped
 pipelines. `internal/agentrunner/conformance_test.go` runs one
-suite on local, Docker, and Kubernetes runners. On Kubernetes only `kubectl` is fake. It reads the real Job manifest
-and starts the real sandbox code. `TestProtocolConformance` runs the runner conformance suite,
-[`api/runner/conformance`](../api/runner/conformance), on the same three, and the example runner's
+suite on local, Docker, Kubernetes, and E2B runners. On Kubernetes only `kubectl` is fake. It reads the real Job manifest
+and starts the real sandbox code. On E2B only E2B's API is fake: `internal/fakee2b` runs the real inside half as the
+sandbox's process. `TestProtocolConformance` runs the runner conformance suite,
+[`api/runner/conformance`](../api/runner/conformance), on the same four, and the example runner's
 test runs it too ([runner protocol](runner-protocol.md#conformance)).
 `TestLoad` in `internal/e2e` puts a thousand runs on three API replicas and checks the
 [service level objectives](slo.md). It runs only with `JIDOKA_LOAD=1` and PostgreSQL, and CI runs it

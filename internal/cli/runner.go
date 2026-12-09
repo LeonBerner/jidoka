@@ -152,21 +152,18 @@ func loadRunner(ctx context.Context, options *commandOptions) (config.Runner, ag
 	if err != nil {
 		return config.Runner{}, nil, err
 	}
-	if runnerConfig.Kubernetes != nil {
-		executor, err := agentrunner.NewKubernetes(runnerConfig)
+	var executor agentrunner.Executor
+	switch {
+	case runnerConfig.Kubernetes != nil:
+		executor, err = agentrunner.NewKubernetes(runnerConfig)
 		return runnerConfig, executor, err
+	case runnerConfig.Docker != nil:
+		executor, err = agentrunner.NewDocker(ctx, runnerConfig, options.stderr)
+	case runnerConfig.E2B != nil:
+		executor, err = agentrunner.NewE2B(runnerConfig)
+	default:
+		executor, err = agentrunner.NewLocal(runnerConfig)
 	}
-	if runnerConfig.Docker != nil {
-		executor, err := agentrunner.NewDocker(ctx, runnerConfig, options.stderr)
-		if err == nil {
-			// A failed scope lookup must not prevent the runner from taking work.
-			if scopes, scopeErr := githubforge.TokenScopes(ctx); scopeErr == nil {
-				warnAboutTokenScopes(options.stderr, scopes)
-			}
-		}
-		return runnerConfig, executor, err
-	}
-	executor, err := agentrunner.NewLocal(runnerConfig)
 	if err == nil {
 		// A failed scope lookup must not prevent the runner from taking work.
 		if scopes, scopeErr := githubforge.TokenScopes(ctx); scopeErr == nil {

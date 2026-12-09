@@ -78,12 +78,15 @@ flowchart LR
     Local[Local runner] -->|runner protocol stream| Queue
     Docker[Docker / gVisor runner] -->|runner protocol stream| Queue
     Kube[Kubernetes runner] -->|runner protocol stream| Queue
+    E2B[E2B runner] -->|runner protocol stream| Queue
     Local --> Steps[Pipeline steps in an empty workspace]
     Docker --> Container[Hardened container / runsc per run]
     Kube --> Job[gVisor Job per run]
+    E2B --> MicroVM[E2B microVM per run]
     Steps --> GitHub[GitHub: branch, PR, comments]
     Container --> GitHub
     Job --> GitHub
+    MicroVM --> GitHub
 ```
 
 ## Jobs and runs
@@ -371,7 +374,7 @@ step. Operator tokens cannot call the runner protocol. Each run has a 10-minute 
 the database and renewed by heartbeats, so runs outlive control-plane restarts and a lost
 runner's job moves to another runner when the lease expires.
 
-Each runner's `hello` reports its kind (`local`, `docker`, `docker (runsc)`, or `kubernetes`), its
+Each runner's `hello` reports its kind (`local`, `docker`, `docker (runsc)`, `kubernetes`, or `e2b`), its
 slot count, its harnesses and its isolation (`runnerv1.Isolation`, from `none` to `microvm`), which
 `config.Runner.Isolation` derives from `runner.yaml`. A run goes only to a runner whose isolation
 covers its pipeline's `isolation:`. Runs are queued for the `steps` harness. A local runner checks
@@ -379,10 +382,10 @@ covers its pipeline's `isolation:`. Runs are queued for the `steps` harness. A l
 uses `docker.harnesses`). The control plane assigns a run only to a runner that has every
 harness the pipeline's agents need (`Factory.Needs`, `engine.HasAll`). Agents with a custom
 `command` and runs whose pipeline is gone are not matched. A Kubernetes runner leaves harness
-choice to its image and takes any run. Settings flags pipelines that no online runner can run.
+choice to its image and takes any run, and an E2B runner leaves it to its template. Settings flags pipelines that no online runner can run.
 
-Step output streams to the control plane about once a second across local, Docker, and
-Kubernetes runners. Inside a step, `jidoka agent` turns the harness stream into readable
+Step output streams to the control plane about once a second across local, Docker,
+Kubernetes, and E2B runners. Inside a step, `jidoka agent` turns the harness stream into readable
 lines and writes tokens and cost to `usage.json`. When `claude-agent-acp` is on PATH, a Claude
 Code agent runs through it over the Agent Client Protocol instead, with the same lines and usage. The control plane tracks each running run's
 current step, start time, and latest action line so the Jobs board can show live progress.
@@ -392,13 +395,14 @@ current step, start time, and latest action line so the Jobs board can show live
 | Local | Processes with a private home and allowlisted env, optionally sandboxed. On macOS the sandbox is Seatbelt (`local (seatbelt)`), which lists what it denied a failed step in that step's log. On Linux it is bubblewrap (`local (bubblewrap)`), where a step sees only the paths it may read or write. Both let a step reach hosts over IP. Seatbelt lets it reach no Unix socket outside its run and its `sandbox.write` paths, so a local tmux, ssh agent or gpg agent stays out of reach. Bubblewrap hides every socket outside the paths a step can see. The git the runner itself runs on a sandboxed workspace, to save or restore a checkpoint, runs inside the same sandbox and never looks inside submodules | OS user, the sandbox when enabled, and GitHub login |
 | Docker | Ephemeral hardened container (`--cap-drop=ALL`, `no-new-privileges`, CPU/memory/PIDs caps, optional `runtime: runsc` gVisor) | Container sandbox, optional network/proxy, and GitHub login |
 | Kubernetes | One gVisor Job per run, through an egress proxy | Job sandbox, proxy allowlist, and GitHub login |
+| E2B | One E2B sandbox per run, a Firecracker microVM that E2B hosts. The E2B API key stays with the runner | The microVM, optional `allowed_hosts` (weaker than a proxy: host names match only HTTP and TLS), and GitHub login |
 
 ## Credentials and the GitHub login
 
 Steps use `gh` and `git` directly with the bot's token. With a [GitHub App](docs/github-app.md),
 the control plane holds the private key and mints a 1-hour token scoped to that run's
-repository alone. A local runner fetches a new token before each step; a Kubernetes pod keeps
-its first token for the whole run. The control plane uses cached tokens from the same app for
+repository alone. A local runner fetches a new token before each step; a Kubernetes pod or an E2B
+sandbox keeps its first token for the whole run. The control plane uses cached tokens from the same app for
 its own GitHub calls. Runs commit as the app's bot account (`<app-slug>[bot]`). Model and
 tracker credentials stay on runners, never on the control plane. Branch protection and token
 permissions are what limit a step.
@@ -449,9 +453,10 @@ internal/githubapp     short-lived, one-repository tokens and bot identity from 
 internal/forgeauth     a step's forge variables and credential helper, scoped to the job's repository
 internal/factory       loads pipelines, agents, prompts, scripts, automations and manifests; owns the saved automations, the projects added in the web app and the factory snapshots
 internal/controlplane  HTTP routes, GitHub OAuth, 3-role RBAC, leader leases, MCP endpoint, live reload and embedded UI
-internal/agentrunner   the runner daemon on api/runner/sdk, and the local, Docker and Kubernetes executors
+internal/agentrunner   the runner daemon on api/runner/sdk, and the local, Docker, Kubernetes and E2B executors
 internal/dockerrunner  hardened Docker / gVisor container execution and live event streaming
 internal/kuberunner    gVisor Jobs, egress proxy, live event streaming and in-Job sandbox
+internal/e2brunner     an E2B sandbox per run over E2B's HTTP API, live event streaming and the in-sandbox run
 internal/runner        workspaces, steps, process supervision and the event log
 internal/sandbox       the Seatbelt and bubblewrap sandboxes a local runner can confine its steps with
 internal/harness       agent files, Claude Code, Codex, Pi and agy commands and stream formatters, and the ACP client
@@ -460,4 +465,5 @@ internal/updater       self-update from GitHub releases
 internal/archtest      the dependency rule, checked against the import graph, and the rules that keep the code cheap to read: vocabulary, file size, module guides and test tiers
 internal/fakegh        a fake gh command for tests
 internal/fakeforgejo   a fake Forgejo REST API for tests, optionally backed by a local Git remote
+internal/fakee2b       a fake E2B control API and envd for tests, which runs each sandbox's process on this machine
 ```

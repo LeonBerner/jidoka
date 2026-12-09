@@ -404,7 +404,7 @@ How triggers work:
   `runs_on: [deploy]` runners). It can be inspected, rerun, or cancelled independently; cancelling
   a parent does not cancel already-started children.
 - **Sandbox-safe execution:** `trigger` steps do not call back to the control plane mid-run, so
-  they work identically on local, Docker, and Kubernetes runners with no network access inside
+  they work identically on local, Docker, Kubernetes, and E2B runners with no network access inside
   sandboxes. The runner records triggered pipelines and reports them to the control plane when the
   run finishes or pauses at a gate, and the control plane creates each child idempotently.
 - **When `on_merge` fires:** Fires once idempotently when the parent job's pull request transitions

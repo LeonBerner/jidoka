@@ -1,6 +1,6 @@
 # internal/agentrunner
 
-The runner daemon, and the local, Docker and Kubernetes ways it runs a run.
+The runner daemon, and the local, Docker, Kubernetes and E2B ways it runs a run.
 
 ## Owns
 
@@ -8,7 +8,7 @@ The runner daemon, and the local, Docker and Kubernetes ways it runs a run.
   probes its harnesses, sweeps what a crashed daemon left, and then runs on the runner SDK,
   [`api/runner/sdk`](../../api/runner/sdk), which speaks the
   [runner protocol](../../docs/runner-protocol.md); the `Executor` interface and its `Local`,
-  `Docker` and `Kubernetes` implementations, each of which writes a run's events to its spool
+  `Docker`, `Kubernetes` and `E2B` implementations, each of which writes a run's events to its spool
   at `<data_directory>/runs/<id>/events.jsonl`; and `jidoka runner check`.
 
 ## Invariants
@@ -16,8 +16,8 @@ The runner daemon, and the local, Docker and Kubernetes ways it runs a run.
 - Every runner kind passes the same two suites. `TestConformance` in `conformance_test.go` runs
   each executor's steps, and `TestProtocolConformance` runs each kind's daemon against the
   runner conformance suite, [`api/runner/conformance`](../../api/runner/conformance). Add a
-  behavior to one of them, not to one kind. Only `docker` and `kubectl` are fake; the real
-  sandbox code runs.
+  behavior to one of them, not to one kind. Only `docker`, `kubectl` and the E2B API are
+  fake; the real sandbox code runs.
 - This module talks to the control plane only through `api/runner/sdk`. It may import runner-side
   modules, the SDK and the shared kernel, never the control plane
   (`TestImportsFollowTheDependencyRule`). How a runner speaks the protocol belongs in the SDK,
@@ -35,10 +35,11 @@ The runner daemon, and the local, Docker and Kubernetes ways it runs a run.
 
 ## Tests
 
-- `GIT_CONFIG_GLOBAL=/dev/null go test ./internal/agentrunner` (contract). The variable is needed
-  only on a machine that signs commits. Docker and Kubernetes are faked. The sandbox tests in
+- `go test ./internal/agentrunner` (contract). Its `TestMain` points `GIT_CONFIG_GLOBAL` at
+  `/dev/null`, so a machine that signs commits runs it as CI does. Docker, Kubernetes and E2B
+  are faked. The sandbox tests in
   `local_sandbox_test.go` and `local_login_sandbox_test.go` run on macOS and Linux. On macOS
   they fail inside another sandbox, since Seatbelt profiles do not nest. On Linux they skip
   where bwrap cannot run, and CI installs it. What differs by OS is in
   `local_sandbox_darwin_test.go` and `local_sandbox_linux_test.go`. `TestProtocolConformance`
-  takes about a minute and a half: half a minute for each kind.
+  takes about two minutes: half a minute for each kind.

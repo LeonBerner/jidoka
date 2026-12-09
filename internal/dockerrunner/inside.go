@@ -3,10 +3,6 @@ package dockerrunner
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
-	"fmt"
-	"os"
 	"path/filepath"
 
 	"github.com/LeonBerner/jidoka/internal/runner"
@@ -29,29 +25,5 @@ func Inside(ctx context.Context, exchange, root, home string) error {
 	if err != nil {
 		return err
 	}
-	body, err := json.Marshal(runner.RunInside(ctx, request, root, home, filepath.Join(exchange, "runtime")))
-	if err != nil {
-		return fmt.Errorf("encode sandbox result: %w", err)
-	}
-	return writeResultAtomic(filepath.Join(exchange, "result.json"), body)
-}
-
-func writeResultAtomic(path string, body []byte) error {
-	temporary := path + ".tmp"
-	file, err := os.OpenFile(temporary, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
-	if err != nil {
-		return fmt.Errorf("create sandbox result: %w", err)
-	}
-	_, writeErr := file.Write(body)
-	syncErr := file.Sync()
-	closeErr := file.Close()
-	if err := errors.Join(writeErr, syncErr, closeErr); err != nil {
-		_ = os.Remove(temporary)
-		return fmt.Errorf("write sandbox result: %w", err)
-	}
-	if err := os.Rename(temporary, path); err != nil {
-		_ = os.Remove(temporary)
-		return fmt.Errorf("publish sandbox result: %w", err)
-	}
-	return nil
+	return runner.WriteResult(filepath.Join(exchange, "result.json"), runner.RunInside(ctx, request, root, home, filepath.Join(exchange, "runtime")))
 }
