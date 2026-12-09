@@ -24,6 +24,7 @@ mark the old one superseded; do not edit or delete it.
 | [0016](0016-control-plane-roles.md) | `jidoka start --role` runs the API, the scheduler or the fan-out as processes of one binary, which share changes over PostgreSQL `LISTEN`/`NOTIFY` |
 | [0017](0017-runner-sdk-and-conformance-suite.md) | A runner's side of the protocol is a public Go SDK in `api/runner/sdk`, and every runner passes one conformance suite in `api/runner/conformance` |
 | [0018](0018-a-stateless-api-tier.md) | The API tier keeps no state of its own: the sign-in limit is in the database, and the e2e suite runs on three API replicas behind a load balancer |
+| [0019](0019-the-merge-gate-runs-as-a-run-of-its-own.md) | The merge gate runs as a run of its own, in a fresh workspace at the pull request's head, and only that run hands a pull request over |
 
 Name a new record `NNNN-short-title.md` with the next number. Earlier design documents
 are in [designs](../designs/).
