@@ -138,6 +138,22 @@ func TestAFailedExportReturnsAnErrorAndSendsOnce(t *testing.T) {
 	}
 }
 
+// A delivery's error is shown to everyone who can see the job, so it never
+// names the collector's address, which can carry a key.
+func TestAnUnreachableCollectorsErrorHidesItsAddress(t *testing.T) {
+	down := httptest.NewServer(http.NotFoundHandler())
+	address := down.URL + "/?api_key=secret-in-the-query"
+	down.Close()
+	exporter, err := New(address, "dev")
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = exporter.Export(t.Context(), spansToSend())
+	if err == nil || strings.Contains(err.Error(), "secret-in-the-query") || strings.Contains(err.Error(), down.URL) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
 // A collector that refuses spans for good is not asked again, but one that is busy, slow or
 // down is.
 func TestACollectorsRefusalIsPermanentOnlyWhenAnotherTryCannotHelp(t *testing.T) {
