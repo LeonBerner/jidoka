@@ -20,6 +20,9 @@ Opens SQLite or PostgreSQL, migrates the schema, and hands every module a pool a
   `TestEnginesShareOneMigrationHistory` and `TestEnginesShareOneSchema` check it.
 - `Open` migrates before it returns. On PostgreSQL one replica migrates at a time, under an
   advisory lock.
+- A SQLite database and its `-wal` and `-shm` files are readable only by their owner (mode
+  0600), whether `Open` makes them or finds them
+  (`TestSQLiteFilesAreReadableOnlyByTheirOwner`).
 - Every module stores a time with `Stamp`, so stored times compare correctly as text.
 - A `Channel`'s name holds the schema, so processes in different schemas of one database do
   not hear each other. `DB.Channel` is nil on SQLite. `Listen` returns once it listens.

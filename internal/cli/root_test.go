@@ -467,6 +467,31 @@ func TestInitAddsTheStateDirectoryToAnExistingGitignoreOnce(t *testing.T) {
 	}
 }
 
+func TestInitMakesAnExistingStateDirectoryPrivate(t *testing.T) {
+	directory := inTempDirectory(t)
+	state := filepath.Join(directory, ".jidoka")
+	if err := os.Mkdir(state, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(state, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var stdout bytes.Buffer
+	if exitCode := Execute(t.Context(), []string{"init"}, strings.NewReader(""), &stdout, &bytes.Buffer{}, "test"); exitCode != 0 {
+		t.Fatalf("exit code = %d", exitCode)
+	}
+	info, err := os.Stat(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mode := info.Mode().Perm(); mode != 0o700 {
+		t.Fatalf("state directory has mode %o, want 700", mode)
+	}
+	if !strings.Contains(stdout.String(), "made .jidoka/ private") {
+		t.Fatalf("stdout = %q, want it to say the state directory was made private", stdout.String())
+	}
+}
+
 func TestCommandsReadConfigurationFromTheCurrentDirectory(t *testing.T) {
 	inTempDirectory(t)
 	if exitCode := Execute(t.Context(), []string{"init"}, strings.NewReader(""), &bytes.Buffer{}, &bytes.Buffer{}, "test"); exitCode != 0 {

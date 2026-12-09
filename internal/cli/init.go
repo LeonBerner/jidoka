@@ -105,7 +105,7 @@ func initializeJidoka(ctx context.Context, rawDirectory string, initOpts initOpt
 	if err := os.MkdirAll(directory, 0o755); err != nil {
 		return fmt.Errorf("create directory %s: %w", directory, err)
 	}
-	if err := ensureDirectory(filepath.Join(directory, config.StateDir)); err != nil {
+	if err := ensureStateDirectory(filepath.Join(directory, config.StateDir), output); err != nil {
 		return err
 	}
 	if err := ignoreStateDirectory(directory, output); err != nil {
@@ -365,6 +365,26 @@ func installFile(root, name string, body []byte, output io.Writer) error {
 		return fmt.Errorf("write %s: %w", name, writeErr)
 	}
 	fmt.Fprintf(output, "created %s\n", name)
+	return nil
+}
+
+// ensureStateDirectory makes the state directory, or makes the one that is
+// already there private, since it holds the database and tokens.
+func ensureStateDirectory(path string, output io.Writer) error {
+	if err := ensureDirectory(path); err != nil {
+		return err
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return fmt.Errorf("inspect %s: %w", path, err)
+	}
+	if info.Mode().Perm()&0o077 == 0 {
+		return nil
+	}
+	if err := os.Chmod(path, 0o700); err != nil {
+		return fmt.Errorf("make %s private: %w", path, err)
+	}
+	fmt.Fprintf(output, "made %s/ private to you (it was %o)\n", config.StateDir, info.Mode().Perm())
 	return nil
 }
 
