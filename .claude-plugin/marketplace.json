@@ -1,0 +1,12 @@
+{
+  "name": "jidoka",
+  "owner": { "name": "Leon Berner" },
+  "metadata": { "description": "Skills from the Jidoka repository." },
+  "plugins": [
+    {
+      "name": "jidoka",
+      "source": "./skills",
+      "description": "A router skill that picks a playbook for each coding task, with short principles read only when they apply."
+    }
+  ]
+}

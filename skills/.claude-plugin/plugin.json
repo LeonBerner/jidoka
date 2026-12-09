@@ -1,0 +1,10 @@
+{
+  "name": "jidoka",
+  "description": "A router skill that picks a playbook for each coding task, with short principles read only when they apply.",
+  "author": { "name": "Leon Berner" },
+  "homepage": "https://github.com/LeonBerner/jidoka/tree/main/skills",
+  "repository": "https://github.com/LeonBerner/jidoka",
+  "license": "MIT",
+  "keywords": ["skills", "playbooks", "principles", "workflow"],
+  "skills": "./"
+}

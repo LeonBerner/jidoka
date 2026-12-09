@@ -91,6 +91,27 @@ The exact factory and run settings a run was queued with, kept so a reload never
 a run already queued. An eval job keeps its candidate's snapshot for every run.
 _Avoid_: pin, version
 
+## Skills
+
+**Skill**:
+A folder under `skills/` with a `SKILL.md` that tells an agent how to work, usable in any
+harness, with or without Jidoka.
+_Avoid_: prompt, rule
+
+**Router**:
+The `core` skill. An agent reads it first, and it sends the agent to a playbook and to the
+principles that apply.
+_Avoid_: dispatcher, orchestrator
+
+**Playbook**:
+The steps for one kind of work inside a step, such as a bug fix or a refactoring. It is not a
+pipeline.
+_Avoid_: recipe, procedure
+
+**Principle**:
+A short rule an agent reads only when its trigger fires, such as "fix root causes".
+_Avoid_: guideline, best practice
+
 ## Running
 
 **Control plane**:
