@@ -315,11 +315,11 @@ func TestGateRBACAndTokens(t *testing.T) {
 	_, memberCookie := of.createUserWithSession(t, 2, "dev", "dev@team.example", identity.UserRoleMember)
 	_, viewerCookie := of.createUserWithSession(t, 3, "obs", "obs@team.example", identity.UserRoleViewer)
 
-	readTok, err := of.identity.CreateScopedToken(t.Context(), "ci-read", identity.RoleOperator, identity.ScopeRead)
+	readTok, err := of.identity.CreateScopedToken(t.Context(), "ci-read", identity.RoleOperator, identity.ScopeRead, identity.Maker{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	runTok, err := of.identity.CreateScopedToken(t.Context(), "ci-run", identity.RoleOperator, identity.ScopeRun)
+	runTok, err := of.identity.CreateScopedToken(t.Context(), "ci-run", identity.RoleOperator, identity.ScopeRun, identity.Maker{})
 	if err != nil {
 		t.Fatal(err)
 	}

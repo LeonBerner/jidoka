@@ -26,7 +26,7 @@ func (f *fixture) newToken(t *testing.T, name, role string) string {
 
 func (f *fixture) newScopedToken(t *testing.T, name, scope string) string {
 	t.Helper()
-	token, err := f.identity.CreateScopedToken(t.Context(), name, identity.RoleOperator, scope)
+	token, err := f.identity.CreateScopedToken(t.Context(), name, identity.RoleOperator, scope, identity.Maker{})
 	if err != nil {
 		t.Fatal(err)
 	}

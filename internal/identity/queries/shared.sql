@@ -198,8 +198,14 @@ RETURNING provider, state, pkce_verifier, return_to, invite_id, expires_at, crea
 DELETE FROM oauth_transactions WHERE expires_at < sqlc.arg(now);
 
 -- name: InsertToken :exec
-INSERT INTO tokens(id, name, token_hash, created_at, role, prefix, scope, expires_at)
-VALUES (sqlc.arg(id), sqlc.arg(name), sqlc.arg(token_hash), sqlc.arg(created_at), sqlc.arg(role), sqlc.arg(prefix), sqlc.arg(scope), sqlc.narg(expires_at));
+INSERT INTO tokens(id, name, token_hash, created_at, role, prefix, scope, expires_at, created_by)
+VALUES (sqlc.arg(id), sqlc.arg(name), sqlc.arg(token_hash), sqlc.arg(created_at), sqlc.arg(role), sqlc.arg(prefix), sqlc.arg(scope), sqlc.narg(expires_at), sqlc.arg(created_by));
+
+-- name: GetActiveTokenOwner :one
+SELECT created_by FROM tokens WHERE id = sqlc.arg(id) AND revoked_at IS NULL;
+
+-- name: ListActiveTokensOwnedBy :many
+SELECT id, name FROM tokens WHERE created_by = sqlc.arg(created_by) AND revoked_at IS NULL ORDER BY created_at, id;
 
 -- name: CountActiveTokensNamed :one
 SELECT COUNT(*) FROM tokens WHERE name = sqlc.arg(name) AND revoked_at IS NULL;

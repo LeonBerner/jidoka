@@ -36,6 +36,12 @@ type Principal struct {
 	ViaCookie   bool
 }
 
+// maker is the caller as the maker of a token, which then belongs to the
+// caller's user: the user signed in, or the owner of the token used.
+func (p Principal) maker() identity.Maker {
+	return identity.Maker{UserID: p.UserID, TokenID: p.TokenID}
+}
+
 type principalContextKey struct{}
 
 func withPrincipal(ctx context.Context, p Principal) context.Context {

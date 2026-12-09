@@ -326,7 +326,7 @@ func installRunnerToken(ctx context.Context, directory string, output io.Writer)
 	store := identityOn(db)
 	token, err := store.CreateToken(ctx, localRunnerName, identity.RoleRunner)
 	if errors.Is(err, identity.ErrTokenExists) {
-		token, err = store.RegenerateToken(ctx, localRunnerName)
+		token, err = store.RegenerateToken(ctx, localRunnerName, identity.Maker{})
 	}
 	if err != nil {
 		return fmt.Errorf("create runner token: %w", err)

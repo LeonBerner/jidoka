@@ -88,30 +88,62 @@ func newToken() (token, prefix string, err error) {
 	return token, token[:tokenPrefixDisplayLength], nil
 }
 
-// CreateToken stores a new token with a role and full scope, returning its
-// only plaintext copy.
+// Maker is who makes or regenerates a token, and so is shown its secret: a
+// user, a token acting for its owner, or neither, on the host.
+type Maker struct{ UserID, TokenID string }
+
+// owner is the user a token that maker makes belongs to, or NULL on the host.
+// It holds the auth state, so a user cannot be disabled while a token is made
+// for them, and refuses a disabled owner.
+func (maker Maker) owner(ctx context.Context, tx transaction) (sql.NullString, error) {
+	owner := orNull(maker.UserID)
+	if maker.TokenID != "" {
+		var err error
+		if owner, err = tx.GetActiveTokenOwner(ctx, maker.TokenID); err != nil {
+			return sql.NullString{}, found(err)
+		}
+	}
+	if !owner.Valid {
+		return owner, nil
+	}
+	if err := tx.LockAuthState(ctx); err != nil {
+		return sql.NullString{}, err
+	}
+	user, err := tx.GetUser(ctx, owner.String)
+	if err != nil {
+		return sql.NullString{}, found(err)
+	}
+	if user.DisabledAt.Valid {
+		return sql.NullString{}, ErrNotFound
+	}
+	return owner, nil
+}
+
+// CreateToken stores a new token made on the host with a role and full scope,
+// returning its only plaintext copy.
 func (s *Store) CreateToken(ctx context.Context, name, role string) (string, error) {
-	return s.CreateScopedToken(ctx, name, role, ScopeAll)
+	return s.CreateScopedToken(ctx, name, role, ScopeAll, Maker{})
 }
 
 // CreateScopedToken stores a new token with a role and optional scope,
-// returning its only plaintext copy.
-func (s *Store) CreateScopedToken(ctx context.Context, name, role, scope string) (string, error) {
-	return s.createToken(ctx, name, role, scope, sql.NullString{})
+// returning its only plaintext copy. The token belongs to maker's user, and
+// disabling that user revokes it.
+func (s *Store) CreateScopedToken(ctx context.Context, name, role, scope string, maker Maker) (string, error) {
+	return s.createToken(ctx, name, role, scope, maker, sql.NullString{})
 }
 
-// CreateExpiringToken stores a new full-scope token with a role that stops
-// working once lifetime has passed, returning its only plaintext copy. A
-// command that makes a token for itself, such as jidoka reload, uses it, so
-// the token ends even when the command cannot delete it.
+// CreateExpiringToken stores a new full-scope token made on the host with a
+// role that stops working once lifetime has passed, returning its only
+// plaintext copy. A command that makes a token for itself, such as jidoka
+// reload, uses it, so the token ends even when the command cannot delete it.
 func (s *Store) CreateExpiringToken(ctx context.Context, name, role string, lifetime time.Duration) (string, error) {
 	if lifetime <= 0 {
 		return "", errors.New("a token's lifetime must be positive")
 	}
-	return s.createToken(ctx, name, role, ScopeAll, orNull(database.Stamp(s.now().Add(lifetime))))
+	return s.createToken(ctx, name, role, ScopeAll, Maker{}, orNull(database.Stamp(s.now().Add(lifetime))))
 }
 
-func (s *Store) createToken(ctx context.Context, name, role, scope string, expiresAt sql.NullString) (string, error) {
+func (s *Store) createToken(ctx context.Context, name, role, scope string, maker Maker, expiresAt sql.NullString) (string, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return "", errors.New("token name is required")
@@ -155,8 +187,12 @@ func (s *Store) createToken(ctx context.Context, name, role, scope string, expir
 		if used > 0 {
 			return ErrTokenNameUsed
 		}
+		owner, err := maker.owner(ctx, tx)
+		if err != nil {
+			return err
+		}
 		return tx.InsertToken(ctx, sqlitedb.InsertTokenParams{
-			ID: id, Name: name, TokenHash: hashToken(token), CreatedAt: database.Stamp(s.now()), Role: role, Prefix: prefix, Scope: scope, ExpiresAt: expiresAt,
+			ID: id, Name: name, TokenHash: hashToken(token), CreatedAt: database.Stamp(s.now()), Role: role, Prefix: prefix, Scope: scope, ExpiresAt: expiresAt, CreatedBy: owner,
 		})
 	})
 	if err != nil {
@@ -170,16 +206,17 @@ func (s *Store) createToken(ctx context.Context, name, role, scope string, expir
 
 // RegenerateToken atomically revokes an active token and creates a new one
 // with the same name, role and scope, returning its only plaintext copy.
-func (s *Store) RegenerateToken(ctx context.Context, name string) (string, error) {
-	token, _, err := s.RegenerateTokenWithID(ctx, name)
+func (s *Store) RegenerateToken(ctx context.Context, name string, maker Maker) (string, error) {
+	token, _, err := s.RegenerateTokenWithID(ctx, name, maker)
 	return token, err
 }
 
 // RegenerateTokenWithID atomically revokes an active token (and any browser
 // sessions backed by it) and creates a new one with the same name, role and
 // scope, returning its plaintext copy and new token ID. The runner that used the
-// old token leaves the fleet in the same transaction.
-func (s *Store) RegenerateTokenWithID(ctx context.Context, name string) (string, string, error) {
+// old token leaves the fleet in the same transaction. The new token belongs to
+// maker's user, the one shown its secret.
+func (s *Store) RegenerateTokenWithID(ctx context.Context, name string, maker Maker) (string, string, error) {
 	id, err := randomHex(8)
 	if err != nil {
 		return "", "", err
@@ -189,22 +226,21 @@ func (s *Store) RegenerateTokenWithID(ctx context.Context, name string) (string,
 		return "", "", err
 	}
 	err = s.inTx(ctx, func(tx transaction) error {
+		// The auth state before the token, the order UpdateUser takes them in.
+		owner, err := maker.owner(ctx, tx)
+		if err != nil {
+			return err
+		}
 		old, err := tx.LockActiveTokenNamed(ctx, name)
 		if err != nil {
 			return found(err)
 		}
 		now := database.Stamp(s.now())
-		if err := tx.RevokeToken(ctx, sqlitedb.RevokeTokenParams{RevokedAt: orNull(now), ID: old.ID}); err != nil {
-			return err
-		}
-		if err := tx.RevokeSessionsOfToken(ctx, sqlitedb.RevokeSessionsOfTokenParams{RevokedAt: orNull(now), TokenID: orNull(old.ID)}); err != nil {
-			return err
-		}
-		if err := s.runners.ForgetRunner(ctx, tx.raw, name); err != nil {
+		if err := s.revoke(ctx, tx, old.ID, name, now); err != nil {
 			return err
 		}
 		return tx.InsertToken(ctx, sqlitedb.InsertTokenParams{
-			ID: id, Name: name, TokenHash: hashToken(token), CreatedAt: now, Role: old.Role, Prefix: prefix, Scope: old.Scope, ExpiresAt: old.ExpiresAt,
+			ID: id, Name: name, TokenHash: hashToken(token), CreatedAt: now, Role: old.Role, Prefix: prefix, Scope: old.Scope, ExpiresAt: old.ExpiresAt, CreatedBy: owner,
 		})
 	})
 	if err != nil {
@@ -253,15 +289,20 @@ func (s *Store) RevokeToken(ctx context.Context, name string) error {
 		if err != nil {
 			return found(err)
 		}
-		now := database.Stamp(s.now())
-		if err := tx.RevokeToken(ctx, sqlitedb.RevokeTokenParams{RevokedAt: orNull(now), ID: token.ID}); err != nil {
-			return err
-		}
-		if err := tx.RevokeSessionsOfToken(ctx, sqlitedb.RevokeSessionsOfTokenParams{RevokedAt: orNull(now), TokenID: orNull(token.ID)}); err != nil {
-			return err
-		}
-		return s.runners.ForgetRunner(ctx, tx.raw, name)
+		return s.revoke(ctx, tx, token.ID, name, database.Stamp(s.now()))
 	})
+}
+
+// revoke ends the active token id, named name, inside tx: its sign-ins end
+// with it, and a runner that used it leaves the fleet.
+func (s *Store) revoke(ctx context.Context, tx transaction, id, name, now string) error {
+	if err := tx.RevokeToken(ctx, sqlitedb.RevokeTokenParams{RevokedAt: orNull(now), ID: id}); err != nil {
+		return err
+	}
+	if err := tx.RevokeSessionsOfToken(ctx, sqlitedb.RevokeSessionsOfTokenParams{RevokedAt: orNull(now), TokenID: orNull(id)}); err != nil {
+		return err
+	}
+	return s.runners.ForgetRunner(ctx, tx.raw, name)
 }
 
 // DeleteToken removes a token record completely. Short-lived CLI commands such

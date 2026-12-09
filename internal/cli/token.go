@@ -58,7 +58,7 @@ func newTokenCommand(options *commandOptions) *cobra.Command {
 			if runner {
 				role = identity.RoleRunner
 			}
-			token, err := store.CreateScopedToken(command.Context(), args[0], role, scope)
+			token, err := store.CreateScopedToken(command.Context(), args[0], role, scope, identity.Maker{})
 			if err != nil {
 				return err
 			}

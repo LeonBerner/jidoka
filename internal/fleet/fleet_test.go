@@ -173,7 +173,7 @@ func TestRegeneratingATokenRemovesItsRunner(t *testing.T) {
 	if err := store.RecordRunner(t.Context(), "vm-1", runnerv1.Hello{Harnesses: []string{"claude"}, Kind: "local", Slots: 1}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := people.RegenerateToken(t.Context(), "vm-1"); err != nil {
+	if _, err := people.RegenerateToken(t.Context(), "vm-1", identity.Maker{}); err != nil {
 		t.Fatal(err)
 	}
 	if runners := list(t, store); len(runners) != 0 {

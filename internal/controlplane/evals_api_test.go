@@ -72,12 +72,12 @@ func TestAnEvalStartsReplaysAndReportsThem(t *testing.T) {
 
 func TestOnlyAnAdminStartsAnEval(t *testing.T) {
 	f := newFixture(t)
-	reader, err := f.identity.CreateScopedToken(t.Context(), "ci-read", identity.RoleOperator, identity.ScopeRead)
+	reader, err := f.identity.CreateScopedToken(t.Context(), "ci-read", identity.RoleOperator, identity.ScopeRead, identity.Maker{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	// A run token may start jobs, but not run a factory of its own choosing.
-	starter, err := f.identity.CreateScopedToken(t.Context(), "ci-run", identity.RoleOperator, identity.ScopeRun)
+	starter, err := f.identity.CreateScopedToken(t.Context(), "ci-run", identity.RoleOperator, identity.ScopeRun, identity.Maker{})
 	if err != nil {
 		t.Fatal(err)
 	}

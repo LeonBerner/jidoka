@@ -219,8 +219,9 @@ CREATE INDEX IF NOT EXISTS idx_sessions_token ON sessions(token_id, revoked_at);
     in the cookie, never a raw API bearer token.
 *   **Instant revocation cascade:**
     *   `IdentityService/SignOut` revokes the current session row immediately.
-    *   Disabling a user revokes **all** of their active `sessions` AND revokes all pending
-        `invites` matching their `github_login` or `email` in the same transaction.
+    *   Disabling a user revokes **all** of their active `sessions`, the `tokens` they own
+        (`tokens.created_by`), and all pending `invites` matching their `github_login` or
+        `email` in the same transaction.
     *   `RevokeToken` and `RegenerateToken` (`internal/tickets/store.go`) revoke all
         `sessions` with `token_id = <revoked_token_id>` in the same transaction.
     *   `internal/controlplane/settings_http.go:307–311, 349–354` is decoupled from

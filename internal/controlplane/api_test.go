@@ -78,7 +78,7 @@ func TestEveryMethodInTheContractStatesItsAccess(t *testing.T) {
 
 func TestRunnerServiceFollowsTheAccessInTheContract(t *testing.T) {
 	f := newFixture(t)
-	reader, err := f.identity.CreateScopedToken(t.Context(), "ci-read", identity.RoleOperator, identity.ScopeRead)
+	reader, err := f.identity.CreateScopedToken(t.Context(), "ci-read", identity.RoleOperator, identity.ScopeRead, identity.Maker{})
 	if err != nil {
 		t.Fatal(err)
 	}

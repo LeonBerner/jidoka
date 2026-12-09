@@ -13,6 +13,31 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
+// A token made in the web app belongs to the member who made it, so disabling
+// them stops it working.
+func TestDisablingAMemberStopsTheTokensTheyMade(t *testing.T) {
+	of := newOAuthFixture(t, "github:boss")
+	of.gh.setIdentity(1, "boss", "Boss", "https://avatars.githubusercontent.com/u/1", []map[string]any{{"email": "boss@team.example", "primary": true, "verified": true}})
+	_, bossCookie := of.doOAuthLogin(t, "/", nil)
+	dev, devCookie := of.createUserWithSession(t, 2, "dev", "dev@team.example", identity.UserRoleAdmin)
+
+	made := of.doReq(http.MethodPost, "/api/jidoka.v1.TokenService/CreateToken", devCookie, "", map[string]any{"name": "dev-laptop", "role": "TOKEN_ROLE_OPERATOR", "scope": "TOKEN_SCOPE_FULL"})
+	var created jidokav1.CreateTokenResponse
+	if made.Code != http.StatusOK || protojson.Unmarshal(made.Body.Bytes(), &created) != nil {
+		t.Fatalf("create token: %d %s", made.Code, made.Body)
+	}
+	const getMe = "/api/jidoka.v1.IdentityService/GetMe"
+	if got := of.doReq(http.MethodPost, getMe, nil, created.Secret, map[string]any{}); got.Code != http.StatusOK {
+		t.Fatalf("the new token: %d %s", got.Code, got.Body)
+	}
+	if got := of.doReq(http.MethodPost, "/api/jidoka.v1.TeamService/UpdateMember", bossCookie, "", map[string]any{"id": dev.ID, "disabled": true}); got.Code != http.StatusOK {
+		t.Fatalf("disable dev: %d %s", got.Code, got.Body)
+	}
+	if got := of.doReq(http.MethodPost, getMe, nil, created.Secret, map[string]any{}); got.Code != http.StatusUnauthorized {
+		t.Fatalf("the token after its maker was disabled: %d %s", got.Code, got.Body)
+	}
+}
+
 // revokeToken revokes a token by name as a token, and returns the response.
 func (f *fixture) revokeToken(name, token string) (*connect.Response[jidokav1.RevokeTokenResponse], error) {
 	return f.tokenClient().RevokeToken(context.Background(), withToken(connect.NewRequest(&jidokav1.RevokeTokenRequest{Name: name}), token))
