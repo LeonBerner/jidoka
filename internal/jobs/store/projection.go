@@ -182,7 +182,7 @@ func restore(ctx context.Context, q queries, snap snapshot) error {
 		HumanReviews: j.HumanReviews, MergeGateDecision: j.MergeGateDecision, MergeGateRisk: j.MergeGateRisk,
 		MergeGateReason: j.MergeGateReason, StewardRetries: j.StewardRetries, RunnerLostRetries: j.RunnerLostRetries,
 		RunFailedRetries: j.RunFailedRetries, RetryAt: j.RetryAt, ResumeFromStep: j.ResumeFromStep,
-		ResumeCheckpointRun: j.ResumeCheckpointRun, GateStep: j.GateStep, GateMessage: j.GateMessage, GateDetails: j.GateDetails,
+		ResumeCheckpointRun: j.ResumeCheckpointRun, MergeGateHead: j.MergeGateHead, GateStep: j.GateStep, GateMessage: j.GateMessage, GateDetails: j.GateDetails,
 		GateWaitingSince: j.GateWaitingSince, GateTimeoutAt: j.GateTimeoutAt, GateDecidedBy: j.GateDecidedBy,
 		GateDecidedAt: j.GateDecidedAt, GateDecision: j.GateDecision, GateReason: j.GateReason,
 		RemainingTimeoutMs: j.RemainingTimeoutMs, ParentJobID: j.ParentJobID, MergeSha: j.MergeSha, TraceID: j.TraceID,

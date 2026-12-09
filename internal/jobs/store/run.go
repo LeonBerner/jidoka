@@ -80,6 +80,7 @@ func (s *Store) QueueRun(ctx context.Context, jobID, harness string, snapshot Sn
 			ResumeFromStep:  job.ResumeFromStep,
 			CheckpointRunID: job.ResumeCheckpointRun,
 			FactorySnapshot: hash,
+			Head:            job.MergeGateHead,
 		}, s.now())
 		if err == nil {
 			tx.changed(jobID, run.ID)
@@ -197,7 +198,9 @@ func (s *Store) claim(ctx context.Context, candidates []runstore.Run, runner str
 		if err != nil && !errors.As(err, &illegal) {
 			return err
 		}
-		if candidate.Kind == runstore.KindAgent {
+		// A merge gate run only judges the pull request. Input that waits for the
+		// job stays unread, so the job runs from its first step again after it.
+		if candidate.Kind == runstore.KindAgent && candidate.Head == "" {
 			if err = tx.MarkInputRead(ctx, sqlitedb.MarkInputReadParams{
 				Run: some(candidate.ID), JobID: candidate.JobID, Request: EntryRequest, Comment: EntryComment, Review: EntryReview, Ci: EntryCI,
 			}); err != nil {

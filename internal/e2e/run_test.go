@@ -387,6 +387,7 @@ func installReviewPipeline(t *testing.T, directory string) {
 	t.Helper()
 	writeFile(t, filepath.Join(directory, "pipelines/with-review.yaml"), `description: Default steps with review and revise.
 extends: default
+merge_gate_run: final-review
 steps:
   - name: review
     after: implement
@@ -395,6 +396,10 @@ steps:
   - name: revise
     after: implement
     run: revise.sh
+  - name: final-review
+    after: publish
+    timeout: 15m
+    run: review.sh
   - name: merge
     run: jidoka merge --require-gate
 `, 0o600)
@@ -445,15 +450,18 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 		t.Fatalf("job = %v", view)
 	}
 	history, err := s.runs.ForJob(t.Context(), created.Id)
-	if err != nil || len(history) != 1 {
-		t.Fatalf("runs = %+v, err = %v", history, err)
+	if err != nil || len(history) != 2 {
+		t.Fatalf("runs = %+v, err = %v; want the run that opened the pull request and its merge gate run", history, err)
 	}
 	run := history[0]
 	if run.Status != runs.Succeeded || run.Runner != "runner-1" || run.Harness != runnerv1.StepsHarness {
 		t.Fatalf("run = %+v", run)
 	}
-	if got := stepStates(run); got != "checkout=succeeded implement=succeeded publish=succeeded merge-gate=succeeded merge=succeeded" {
+	if got := stepStates(run); got != "checkout=succeeded implement=succeeded publish=succeeded" {
 		t.Fatalf("steps = %s", got)
+	}
+	if got := stepStates(history[1]); history[1].Status != runs.Succeeded || history[1].Head == "" || got != "checkout=succeeded merge-gate=succeeded merge=succeeded" {
+		t.Fatalf("merge gate run = %+v, steps = %s", history[1], got)
 	}
 	if _, err := os.Stat(filepath.Join(s.output, "reviews")); !os.IsNotExist(err) {
 		t.Fatalf("default pipeline ran a separate review agent (reviews file err = %v)", err)
@@ -584,7 +592,7 @@ func TestPullRequestStaysOpenWithoutAutoMergeOrACleanReview(t *testing.T) {
 				t.Fatalf("missing %s in:\n%s", want, environment)
 			}
 			runs, err := s.runs.ForJob(t.Context(), job.ID)
-			if err != nil || len(runs) != 1 || !strings.HasPrefix(runs[0].Report.Summary, "Left open:") {
+			if err != nil || len(runs) != 2 || !strings.HasPrefix(runs[1].Report.Summary, "Left open:") {
 				t.Fatalf("runs = %+v, err = %v", runs, err)
 			}
 		})
@@ -592,9 +600,9 @@ func TestPullRequestStaysOpenWithoutAutoMergeOrACleanReview(t *testing.T) {
 }
 
 // In an opt-in review pipeline, a clean review runs no revise agent, and a
-// review that asks for a revision gets a fresh review after the fixes, where
-// only that review's verdict decides the merge. The reviser marking its own
-// fixes addressed is not enough.
+// review that asks for a revision gets a fresh review after the fixes. Only the
+// review in the merge gate run, of the pull request's head, decides the merge.
+// The reviser marking its own fixes addressed is not enough.
 func TestARevisedChangeMergesOnlyAfterAFreshReview(t *testing.T) {
 	for _, test := range []struct {
 		name, verdicts string
@@ -602,9 +610,10 @@ func TestARevisedChangeMergesOnlyAfterAFreshReview(t *testing.T) {
 		wantRevised    bool
 		merged         bool
 	}{
-		{"accepted on the first look", "accepted\n", 1, false, true},
-		{"accepted on the second look", "revision_needed\naccepted\n", 3, true, true},
-		{"still needs changes", "revision_needed\nrevision_needed\n", 3, true, false},
+		{"accepted on the first look", "accepted\naccepted\n", 2, false, true},
+		{"accepted on the second look", "revision_needed\naccepted\naccepted\n", 4, true, true},
+		{"still needs changes", "revision_needed\nrevision_needed\nrevision_needed\n", 4, true, false},
+		{"the merge gate run's review decides", "accepted\nrevision_needed\n", 2, false, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			s := startWith(t, options{claude: claudeScript, factory: installReviewPipeline})
@@ -637,7 +646,7 @@ func TestAFailedCheckFailsTheJob(t *testing.T) {
 		t.Fatalf("merged = %v", merged)
 	}
 	runs, err := s.runs.ForJob(t.Context(), job.ID)
-	if err != nil || len(runs) != 1 || stepStates(runs[0]) != "checkout=succeeded implement=succeeded publish=succeeded merge-gate=succeeded merge=succeeded" {
+	if err != nil || len(runs) != 2 || stepStates(runs[0]) != "checkout=succeeded implement=succeeded publish=succeeded" || stepStates(runs[1]) != "checkout=succeeded merge-gate=succeeded merge=succeeded" {
 		t.Fatalf("runs = %+v, err = %v", runs, err)
 	}
 	if message, err := s.store.LatestMessage(t.Context(), job.ID); err != nil || message != `Left open: check "test" failed: https://ci.example.test/2. https://github.com/owner/repo/pull/7` {
@@ -655,10 +664,11 @@ func TestPRStewardRetriesAFailedCheckAndMerges(t *testing.T) {
 		got, err := s.store.Job(t.Context(), job.ID)
 		return err == nil && got.Retried[jobs.ChecksFailed] == 1
 	})
-	// Once the steward follow-up run starts, turn CI green so the updated PR merges.
-	eventually(t, "second run to start", func() bool {
+	// Once the steward follow-up run starts, after the first run and its merge
+	// gate run, turn CI green so the updated PR merges.
+	eventually(t, "the steward's run to start", func() bool {
 		runs, err := s.runs.ForJob(t.Context(), job.ID)
-		return err == nil && len(runs) >= 2 && runs[1].StartedAt != nil
+		return err == nil && len(runs) >= 3 && runs[2].StartedAt != nil
 	})
 	s.github.SetChecks([]map[string]string{{"name": "test", "bucket": "pass", "link": "https://ci.example.test/3"}})
 	s.waitForState(t, job.ID, jobs.Done)
@@ -687,7 +697,7 @@ func TestTheRunnerIsFreeWhileChecksRun(t *testing.T) {
 	job := s.startJob(t, "api:1", "default")
 	s.waitForState(t, job.ID, jobs.PRReady)
 	history, err := s.runs.ForJob(t.Context(), job.ID)
-	if err != nil || len(history) != 1 || history[0].Status != runs.Succeeded || history[0].Report.Summary != "Merges once its checks pass: https://github.com/owner/repo/pull/7" {
+	if err != nil || len(history) != 2 || history[1].Status != runs.Succeeded || history[1].Report.Summary != "Merges once its checks pass: https://github.com/owner/repo/pull/7" {
 		t.Fatalf("runs = %+v, err = %v", history, err)
 	}
 	// The runner takes the next job while the first one's checks run.
@@ -730,7 +740,7 @@ func TestARejectedPushFailsTheJob(t *testing.T) {
 	if err != nil || len(runs) != 1 {
 		t.Fatalf("runs = %+v, err = %v", runs, err)
 	}
-	if got := stepStates(runs[0]); got != "checkout=succeeded implement=succeeded publish=failed merge-gate="+runnerv1.StageSkipped+" merge="+runnerv1.StageSkipped {
+	if got := stepStates(runs[0]); got != "checkout=succeeded implement=succeeded publish=failed" {
 		t.Fatalf("steps = %s", got)
 	}
 	entries, err := s.store.Entries(t.Context(), job.ID)
@@ -780,7 +790,7 @@ func TestAJobThatNeedsNoChangeIsDoneWithoutAPullRequest(t *testing.T) {
 	if err != nil || len(runs) != 1 || runs[0].Report == nil || runs[0].Report.Summary != "The work needed no change." {
 		t.Fatalf("runs = %+v, err = %v", runs, err)
 	}
-	if got := stepStates(runs[0]); got != "checkout=succeeded implement=succeeded publish=succeeded merge-gate=succeeded merge=succeeded" {
+	if got := stepStates(runs[0]); got != "checkout=succeeded implement=succeeded publish=succeeded" {
 		t.Fatalf("steps = %s", got)
 	}
 	if view := s.job(t, job.ID); view.PullRequest != nil {
@@ -817,7 +827,7 @@ func TestMergeGateCommentsAndHoldsHighRiskPullRequest(t *testing.T) {
 		t.Fatalf("expected merge gate judgment comment on PR, got %q", comments)
 	}
 	runs, err := s.runs.ForJob(t.Context(), job.ID)
-	if err != nil || len(runs) != 1 || runs[0].Report == nil || !strings.Contains(runs[0].Report.Summary, "merge gate requires human review (high risk)") {
+	if err != nil || len(runs) != 2 || runs[1].Report == nil || !strings.Contains(runs[1].Report.Summary, "merge gate requires human review (high risk)") {
 		t.Fatalf("runs = %+v, err = %v", runs, err)
 	}
 }

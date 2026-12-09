@@ -27,7 +27,7 @@ func logged(job, next Job, event Event, effects []Effect) Append {
 				status = runs.Failed
 			}
 		}
-		ended := eventsv1.Ended{Move: move, Run: e.Run, Status: string(status), Refused: e.Refused, PRNumber: next.PRNumber}
+		ended := eventsv1.Ended{Move: move, Run: e.Run, Status: string(status), Refused: e.Refused, PRNumber: next.PRNumber, MergeGateHead: next.MergeGateHead}
 		if e.Report != nil {
 			ended.Outcome = e.Report.Outcome
 		}

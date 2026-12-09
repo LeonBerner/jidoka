@@ -9,6 +9,13 @@
 description: Clone the repository, have an agent make the change, open a pull request, and run the merge gate. It merges once its checks pass when github.auto_merge is on.
 timeout: 60m
 
+# Once the steps before merge-gate open a pull request, merge-gate and the steps
+# after it run as a run of their own: the merge gate run. It starts in a fresh
+# workspace, runs checkout at the pull request's head, and then runs from
+# merge-gate on. Nothing the earlier steps left behind reaches it, and the job's
+# harness and model overrides do not apply to it.
+merge_gate_run: merge-gate
+
 steps:
   - name: checkout
     timeout: 5m

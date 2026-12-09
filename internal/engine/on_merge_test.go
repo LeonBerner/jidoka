@@ -49,10 +49,12 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 					"region":      {Description: "Region", Default: strPtr("us-east-1")},
 					"parent_only": {Description: "Parent only", Default: strPtr("keep-out")},
 				},
+				MergeGateRun: "merge",
 				OnMerge: []factory.TriggerSpec{
 					{Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}},
 				},
 				Steps: []runnerv1.Step{
+					{Name: "checkout", Run: "true"},
 					{Name: "work", Run: "true"},
 					{Name: "merge", Run: "jidoka merge"},
 				},
@@ -63,12 +65,14 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 				Inputs: map[string]factory.Input{
 					"region": {Description: "Region", Default: strPtr("us-east-1")},
 				},
+				MergeGateRun: "merge",
 				OnMerge: []factory.TriggerSpec{
 					{Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}},
 					{Pipeline: "deploy", Vars: map[string]string{"environment": "production"}},
 					{Pipeline: "notify"},
 				},
 				Steps: []runnerv1.Step{
+					{Name: "checkout", Run: "true"},
 					{Name: "work", Run: "true"},
 					{Name: "merge", Run: "jidoka merge"},
 				},
@@ -179,6 +183,35 @@ func (e *onMergeTestEnv) startParent(t *testing.T, key, pipeline string, vars ma
 	return parent, req
 }
 
+// handOver ends req, which opened the parent's pull request #42, then gives
+// the parent's merge gate run to a runner, which hands the pull request over.
+func (e *onMergeTestEnv) handOver(t *testing.T, req *runnerv1.RunRequest) {
+	t.Helper()
+	e.judge(t, req, &runnerv1.Ship{Verdict: ship.Accepted, Head: "headsha1"})
+}
+
+// judge ends req, which opened the parent's pull request #42, then runs the
+// parent's merge gate run, which hands over handed, or leaves the pull request
+// open for a person when handed is nil.
+func (e *onMergeTestEnv) judge(t *testing.T, req *runnerv1.RunRequest, handed *runnerv1.Ship) {
+	t.Helper()
+	e.pr = &forge.PR{Number: 42}
+	opened := runnerv1.Completion{State: string(runs.Succeeded), Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Opened PR #42."}}
+	if err := e.eng.Complete(t.Context(), req.RunID, opened); err != nil {
+		t.Fatalf("Complete: %v", err)
+	}
+	engine.AdvanceJobs(t, e.eng, req.JobID)
+	gate, err := e.eng.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
+	if err != nil || gate == nil || gate.HeadSHA != "headsha1" {
+		t.Fatalf("merge gate run = %+v, err = %v", gate, err)
+	}
+	judged := opened
+	judged.Ship = handed
+	if err := e.eng.Complete(t.Context(), gate.RunID, judged); err != nil {
+		t.Fatalf("Complete: %v", err)
+	}
+}
+
 func TestOnMergeAutoMergeFiresOnceAndInjectsMergeSHA(t *testing.T) {
 	env := newOnMergeTestEnv(t)
 	ctx := t.Context()
@@ -189,15 +222,8 @@ func TestOnMergeAutoMergeFiresOnceAndInjectsMergeSHA(t *testing.T) {
 		"parent_only": "ignore-me",
 	}, "Ship billing v2\n\nFull prompt details.")
 
-	// Run completes with an open PR handed over to control-plane auto-merge.
-	env.pr = &forge.PR{Number: 42}
-	if err := env.eng.Complete(ctx, req.RunID, runnerv1.Completion{
-		State:  string(runs.Succeeded),
-		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Opened PR #42."},
-		Ship:   &runnerv1.Ship{Verdict: ship.Accepted, Head: "headsha1"},
-	}); err != nil {
-		t.Fatalf("Complete: %v", err)
-	}
+	// The merge gate run hands the open PR over to control-plane auto-merge.
+	env.handOver(t, req)
 
 	// Open PR must not fire on_merge yet.
 	deliverOutbox(t, env.eng)
@@ -293,14 +319,7 @@ func TestOnMergeAutoMergeFallsBackToFindPRWhenLookMergeSHAEmpty(t *testing.T) {
 	ctx := t.Context()
 
 	parent, req := env.startParent(t, "auto-merge-fallback", "feature", nil, "Fallback SHA test")
-	env.pr = &forge.PR{Number: 42}
-	if err := env.eng.Complete(ctx, req.RunID, runnerv1.Completion{
-		State:  string(runs.Succeeded),
-		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Opened PR #42."},
-		Ship:   &runnerv1.Ship{Verdict: ship.Accepted, Head: "headsha1"},
-	}); err != nil {
-		t.Fatalf("Complete: %v", err)
-	}
+	env.handOver(t, req)
 
 	// Simulate MergePR succeeding without mergeCommit lookup, then FindPR returning MergeSHA.
 	env.pull.MergeSHA = ""
@@ -325,14 +344,7 @@ func TestOnMergeHumanMergeFiresOnce(t *testing.T) {
 	ctx := t.Context()
 
 	parent, req := env.startParent(t, "human-merge-1", "feature", map[string]string{"region": "eu-central-1"}, "Fix checkout race")
-
-	env.pr = &forge.PR{Number: 42}
-	if err := env.eng.Complete(ctx, req.RunID, runnerv1.Completion{
-		State:  string(runs.Succeeded),
-		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Left open for review."},
-	}); err != nil {
-		t.Fatalf("Complete: %v", err)
-	}
+	env.judge(t, req, nil)
 
 	// Still open -> no child.
 	engine.AdvanceJobs(t, env.eng, parent.ID)
@@ -387,14 +399,7 @@ func TestOnMergeMultiTargetCreatesOneChildPerEntry(t *testing.T) {
 	ctx := t.Context()
 
 	parent, req := env.startParent(t, "multi-target-1", "multi", map[string]string{"region": "us-west-2"}, "Multi deploy change")
-
-	env.pr = &forge.PR{Number: 42}
-	if err := env.eng.Complete(ctx, req.RunID, runnerv1.Completion{
-		State:  string(runs.Succeeded),
-		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Opened PR #42."},
-	}); err != nil {
-		t.Fatalf("Complete: %v", err)
-	}
+	env.judge(t, req, nil)
 
 	const multiSHA = "multisha55555555555555555555555555555555"
 	env.pr = &forge.PR{Number: 42, Merged: true, MergeSHA: multiSHA, ChangedAt: time.Now().UTC()}
@@ -549,14 +554,7 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 		ctx := t.Context()
 
 		parent, req := env.startParent(t, "onmerge-ship-retry", "multi", map[string]string{"region": "us-west-2"}, "Multi retry ship")
-		env.pr = &forge.PR{Number: 42}
-		if err := env.eng.Complete(ctx, req.RunID, runnerv1.Completion{
-			State:  string(runs.Succeeded),
-			Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Opened PR #42."},
-			Ship:   &runnerv1.Ship{Verdict: ship.Accepted, Head: "headsha1"},
-		}); err != nil {
-			t.Fatalf("Complete: %v", err)
-		}
+		env.handOver(t, req)
 
 		// Fail the first target transiently while allowing targets 1 and 2 to succeed.
 		baseTrigger := env.eng.Trigger
@@ -607,13 +605,7 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 		ctx := t.Context()
 
 		parent, req := env.startParent(t, "onmerge-prstate-retry", "feature", map[string]string{"region": "eu-central-1"}, "Human merge retry")
-		env.pr = &forge.PR{Number: 42}
-		if err := env.eng.Complete(ctx, req.RunID, runnerv1.Completion{
-			State:  string(runs.Succeeded),
-			Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Opened PR #42."},
-		}); err != nil {
-			t.Fatalf("Complete: %v", err)
-		}
+		env.judge(t, req, nil)
 
 		baseTrigger := env.eng.Trigger
 		env.eng.Trigger = func(context.Context, engine.TriggerRequest) (jobstore.Job, bool, error) {
@@ -693,10 +685,12 @@ func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testin
 				Inputs: map[string]factory.Input{
 					"environment": {Description: "Env", Default: strPtr("staging")},
 				},
+				MergeGateRun: "merge",
 				OnMerge: []factory.TriggerSpec{
 					{Pipeline: "deploy"},
 				},
 				Steps: []runnerv1.Step{
+					{Name: "checkout", Run: "true"},
 					{Name: "work", Run: "true"},
 				},
 			},

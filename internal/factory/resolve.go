@@ -38,18 +38,22 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 			return rawPipeline{}, err
 		}
 		merged := rawPipeline{
-			name:        current.name,
-			extends:     current.extends,
-			description: base.description,
-			timeout:     base.timeout,
-			runsOn:      slices.Clone(base.runsOn),
-			hasRunsOn:   base.hasRunsOn,
-			isolation:   base.isolation,
-			inputs:      cloneInputs(base.inputs),
-			onMerge:     cloneTriggerSpecs(base.onMerge),
-			hasOnMerge:  base.hasOnMerge,
-			retry:       current.retry.over(base.retry),
-			steps:       append([]rawStep(nil), base.steps...),
+			name:         current.name,
+			extends:      current.extends,
+			description:  base.description,
+			timeout:      base.timeout,
+			runsOn:       slices.Clone(base.runsOn),
+			hasRunsOn:    base.hasRunsOn,
+			isolation:    base.isolation,
+			inputs:       cloneInputs(base.inputs),
+			onMerge:      cloneTriggerSpecs(base.onMerge),
+			hasOnMerge:   base.hasOnMerge,
+			retry:        current.retry.over(base.retry),
+			mergeGateRun: base.mergeGateRun,
+			steps:        append([]rawStep(nil), base.steps...),
+		}
+		if current.mergeGateRun != "" {
+			merged.mergeGateRun = current.mergeGateRun
 		}
 		if current.description != "" {
 			merged.description = current.description
@@ -331,19 +335,23 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 				Model:             effModel,
 			}
 		}
+		if err := validateMergeGateRun(steps, done.mergeGateRun); err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
+		}
 		pipelines[name] = Pipeline{
-			Name:        done.name,
-			Description: done.description,
-			Extends:     done.extends,
-			Timeout:     done.timeout,
-			Harness:     done.harness,
-			Model:       done.model,
-			RunsOn:      slices.Clone(done.runsOn),
-			Isolation:   done.isolation,
-			Inputs:      cloneInputs(done.inputs),
-			OnMerge:     cloneTriggerSpecs(done.onMerge),
-			Retry:       done.retry,
-			Steps:       steps,
+			Name:         done.name,
+			Description:  done.description,
+			Extends:      done.extends,
+			Timeout:      done.timeout,
+			Harness:      done.harness,
+			Model:        done.model,
+			RunsOn:       slices.Clone(done.runsOn),
+			Isolation:    done.isolation,
+			Inputs:       cloneInputs(done.inputs),
+			OnMerge:      cloneTriggerSpecs(done.onMerge),
+			Retry:        done.retry,
+			MergeGateRun: done.mergeGateRun,
+			Steps:        steps,
 		}
 	}
 	if err := validateTriggers(pipelines, names); err != nil {

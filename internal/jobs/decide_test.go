@@ -112,6 +112,16 @@ var events = []struct {
 			e.Handover = &Handover{Watch: "watch-2", MergeGate: &MergeGate{Decision: "approve"}}
 		})
 	}},
+	{"run ended: pull request for the merge gate run", func(Job) Event {
+		return with(succeeded(runnerv1.OutcomePRReady, "Opened a fix."), func(e *RunEnded) {
+			e.PR, e.PRLink, e.MergeGateHead = openPR, "https://forge.test/pr/7", "abc123"
+		})
+	}},
+	{"run ended: pull request for the merge gate run, input waiting", func(Job) Event {
+		return with(succeeded(runnerv1.OutcomePRReady, "Opened a fix."), func(e *RunEnded) {
+			e.PR, e.MergeGateHead, e.UnreadInput = openPR, "abc123", true
+		})
+	}},
 	{"run ended: pull request ready but none open", func(Job) Event {
 		return succeeded(runnerv1.OutcomePRReady, "Opened a fix.")
 	}},

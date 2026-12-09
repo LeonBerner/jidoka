@@ -138,6 +138,10 @@ type Job struct {
 	// at that step, from the checkpoint that run saved. Empty starts afresh.
 	ResumeFromStep      string `json:"-"`
 	ResumeCheckpointRun string `json:"-"`
+	// MergeGateHead, when set, makes the next run the merge gate run, which
+	// starts in a fresh workspace at this head of the job's pull request.
+	// It is never set together with the two fields above.
+	MergeGateHead string `json:"-"`
 
 	UpdatedAt time.Time `json:"updated_at"`
 }
@@ -150,8 +154,17 @@ func (j Job) mergeGate(gate *MergeGate) Job {
 	return j
 }
 
+// resume makes the next run start at step from the checkpoint checkpointRun
+// saved, or afresh when both are empty.
 func (j Job) resume(step, checkpointRun string) Job {
-	j.ResumeFromStep, j.ResumeCheckpointRun = step, checkpointRun
+	j.ResumeFromStep, j.ResumeCheckpointRun, j.MergeGateHead = step, checkpointRun, ""
+	return j
+}
+
+// judge makes the next run the merge gate run, which judges head.
+func (j Job) judge(head string) Job {
+	j = j.resume("", "")
+	j.MergeGateHead = head
 	return j
 }
 

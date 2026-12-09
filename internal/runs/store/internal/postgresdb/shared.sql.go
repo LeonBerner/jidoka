@@ -314,7 +314,7 @@ const getRun = `-- name: GetRun :one
 SELECT id, job_id, kind, reviewer, harness, runner, status, tokens, cost, report, started_at, ended_at,
   CAST(CASE WHEN EXISTS(SELECT 1 FROM run_patches WHERE run_patches.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_patch,
   CAST(CASE WHEN EXISTS(SELECT 1 FROM run_checkpoints WHERE run_checkpoints.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_checkpoint,
-  failed_step, resume_from_step, checkpoint_run_id, cancel_requested_at, factory_snapshot
+  failed_step, resume_from_step, checkpoint_run_id, cancel_requested_at, factory_snapshot, head_sha
 FROM runs WHERE id = $1
 `
 
@@ -343,6 +343,7 @@ func (q *Queries) GetRun(ctx context.Context, id string) (GetRunRow, error) {
 		&i.CheckpointRunID,
 		&i.CancelRequestedAt,
 		&i.FactorySnapshot,
+		&i.HeadSha,
 	)
 	return i, err
 }
@@ -402,8 +403,8 @@ func (q *Queries) InsertPatch(ctx context.Context, arg InsertPatchParams) error 
 }
 
 const insertRun = `-- name: InsertRun :exec
-INSERT INTO runs(id, job_id, kind, harness, status, resume_from_step, checkpoint_run_id, factory_snapshot, queued_at)
-VALUES($1, $2, $3, $4, $5, $6, $7, $8, $9)
+INSERT INTO runs(id, job_id, kind, harness, status, resume_from_step, checkpoint_run_id, factory_snapshot, head_sha, queued_at)
+VALUES($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 `
 
 type InsertRunParams = sqlitedb.InsertRunParams
@@ -418,6 +419,7 @@ func (q *Queries) InsertRun(ctx context.Context, arg InsertRunParams) error {
 		arg.ResumeFromStep,
 		arg.CheckpointRunID,
 		arg.FactorySnapshot,
+		arg.HeadSha,
 		arg.QueuedAt,
 	)
 	return err
@@ -614,7 +616,7 @@ const listExpiredRuns = `-- name: ListExpiredRuns :many
 SELECT id, job_id, kind, reviewer, harness, runner, status, tokens, cost, report, started_at, ended_at,
   CAST(CASE WHEN EXISTS(SELECT 1 FROM run_patches WHERE run_patches.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_patch,
   CAST(CASE WHEN EXISTS(SELECT 1 FROM run_checkpoints WHERE run_checkpoints.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_checkpoint,
-  failed_step, resume_from_step, checkpoint_run_id, cancel_requested_at, factory_snapshot
+  failed_step, resume_from_step, checkpoint_run_id, cancel_requested_at, factory_snapshot, head_sha
 FROM runs WHERE status = $1 AND lease_expires_at <= $2 ORDER BY seq, id
 `
 
@@ -652,6 +654,7 @@ func (q *Queries) ListExpiredRuns(ctx context.Context, arg ListExpiredRunsParams
 			&i.CheckpointRunID,
 			&i.CancelRequestedAt,
 			&i.FactorySnapshot,
+			&i.HeadSha,
 		); err != nil {
 			return nil, err
 		}
@@ -715,7 +718,7 @@ const listJobRuns = `-- name: ListJobRuns :many
 SELECT id, job_id, kind, reviewer, harness, runner, status, tokens, cost, report, started_at, ended_at,
   CAST(CASE WHEN EXISTS(SELECT 1 FROM run_patches WHERE run_patches.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_patch,
   CAST(CASE WHEN EXISTS(SELECT 1 FROM run_checkpoints WHERE run_checkpoints.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_checkpoint,
-  failed_step, resume_from_step, checkpoint_run_id, cancel_requested_at, factory_snapshot
+  failed_step, resume_from_step, checkpoint_run_id, cancel_requested_at, factory_snapshot, head_sha
 FROM runs WHERE job_id = $1 ORDER BY seq, id
 `
 
@@ -750,6 +753,7 @@ func (q *Queries) ListJobRuns(ctx context.Context, jobID string) ([]ListJobRunsR
 			&i.CheckpointRunID,
 			&i.CancelRequestedAt,
 			&i.FactorySnapshot,
+			&i.HeadSha,
 		); err != nil {
 			return nil, err
 		}

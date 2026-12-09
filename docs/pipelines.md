@@ -31,7 +31,11 @@ See [Factory files](factory.md) for the full pipeline syntax and rules, and
 Extends the single-agent `default` pipeline with `extends: default`, inserts `review` (running
 the shipped `review.sh` on a second model family: `harness: codex`, `model: gpt-5-codex`) and
 `revise` (`revise.sh`) after `implement`, and overrides `merge` to `jidoka merge --require-gate`
-so `review.json` is enforced — without duplicating any scripts or agent prompts.
+so `review.json` is enforced — without duplicating any scripts or agent prompts. The merge reads
+only what its own [merge gate run](factory.md#merge-gate-and-policy) wrote, so the recipe adds
+`final-review` after `publish` and starts the merge gate run there with
+`merge_gate_run: final-review`. The review that lets the pull request merge judges its head, in
+a fresh workspace.
 
 To review with Google Antigravity instead of Codex, change the `review` step to
 `harness: agy` and `model: gemini-4-neon-high`. See

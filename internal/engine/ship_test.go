@@ -34,10 +34,12 @@ func handedOver(t *testing.T, autoMerge bool, request *runnerv1.Ship) (*Engine, 
 		named.Head = "sha1"
 		request = &named
 	}
-	return handedOverOn(t, newEngine(t), autoMerge, request)
+	return handedOverOn(t, newMergingEngine(t), autoMerge, request)
 }
 
-// handedOverOn is handedOver on an engine the test set up.
+// handedOverOn is handedOver on an engine the test set up. A pipeline with a
+// merge gate run hands the pull request over from that run, and one without
+// reports request from its only run.
 func handedOverOn(t *testing.T, e *Engine, autoMerge bool, request *runnerv1.Ship) (*Engine, *forgetest.Pull, jobstore.Job) {
 	t.Helper()
 	e.AutoMerge = autoMerge
@@ -51,10 +53,32 @@ func handedOverOn(t *testing.T, e *Engine, autoMerge bool, request *runnerv1.Shi
 	run := assignRun(t, e)
 	completion := succeed(runnerv1.OutcomeNoChange, "Merges once its checks pass: https://github.com/owner/repo/pull/42")
 	completion.Ship = request
-	if err := e.Complete(t.Context(), run.RunID, completion); err != nil {
+	if e.Factory.Pipelines["default"].MergeGateRun != "" {
+		handOver(t, e, run, completion)
+	} else if err := e.Complete(t.Context(), run.RunID, completion); err != nil {
 		t.Fatal(err)
 	}
+	// Reading the head the merge gate run judges is not a look at the pull
+	// request's checks, so the test counts looks from here.
+	pull.Looks = 0
 	return e, pull, job
+}
+
+// handOver ends run, which opened the job's pull request, then gives the job's
+// merge gate run to a runner and ends it with completion.
+func handOver(t *testing.T, e *Engine, run *runnerv1.RunRequest, completion runnerv1.Completion) *runnerv1.RunRequest {
+	t.Helper()
+	if err := e.Complete(t.Context(), run.RunID, succeed(runnerv1.OutcomeNoChange, "Opened a pull request.")); err != nil {
+		t.Fatal(err)
+	}
+	gate := assignRun(t, e)
+	if gate.HeadSHA == "" {
+		t.Fatalf("run %s is not a merge gate run: %+v", gate.RunID, gate)
+	}
+	if err := e.Complete(t.Context(), gate.RunID, completion); err != nil {
+		t.Fatal(err)
+	}
+	return gate
 }
 
 // checkPRs takes one step of each job that waits on its open pull request,
@@ -80,8 +104,8 @@ func checkPRs(t *testing.T, e *Engine) {
 func TestAHandedOverPullRequestMergesOnceItsChecksPass(t *testing.T) {
 	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted})
 	runList, err := e.Runs.ForJob(t.Context(), job.ID)
-	if err != nil || len(runList) != 1 || runList[0].Status != runs.Succeeded {
-		t.Fatalf("runs = %+v, err = %v", runList, err)
+	if err != nil || len(runList) != 2 || runList[1].Status != runs.Succeeded || runList[1].Head != "sha1" {
+		t.Fatalf("runs = %+v, err = %v, want the run that opened the pull request and its merge gate run of sha1", runList, err)
 	}
 	if got := jobOf(t, e, job.ID); got.State != jobs.PRReady || got.Shipping == "" {
 		t.Fatalf("job = %+v", got)
@@ -210,7 +234,10 @@ func TestThePipelinesMergeStepSetsTheMergeRules(t *testing.T) {
 		"merges when it may": {"jidoka merge --without-review", runnerv1.Ship{Head: "sha1"}, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
-			e := enginePipelineSteps(t, runnerv1.Step{Name: "work", Run: "claude -p"}, runnerv1.Step{Name: "merge", Run: tc.run})
+			e := enginePipelineSteps(t, runnerv1.Step{Name: "checkout", Run: "checkout.sh"}, runnerv1.Step{Name: "work", Run: "claude -p"}, runnerv1.Step{Name: "merge", Run: tc.run})
+			judged := e.Factory.Pipelines["default"]
+			judged.MergeGateRun = "merge"
+			e.Factory.Pipelines["default"] = judged
 			e, pull, job := handedOverOn(t, e, true, &tc.request)
 			var watch ship.Watch
 			if err := json.Unmarshal([]byte(jobOf(t, e, job.ID).Shipping), &watch); err != nil {
@@ -527,9 +554,7 @@ func TestPRStewardRequeuesFailedCheckAndMergesWithoutCountingHumanReruns(t *test
 	pull.Checks = []forge.Check{{Name: "Linux checks", State: forge.CheckPass}}
 	completion := succeed(runnerv1.OutcomeNoChange, "Fixed failing check")
 	completion.Ship = &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha2"}
-	if err := e.Complete(t.Context(), run.RunID, completion); err != nil {
-		t.Fatal(err)
-	}
+	handOver(t, e, run, completion)
 	checkPRs(t, e)
 
 	final := jobOf(t, e, job.ID)
@@ -594,9 +619,7 @@ func TestPRStewardRequeuesMergeConflicts(t *testing.T) {
 			pull.Checks = []forge.Check{{Name: "test", State: forge.CheckPass}}
 			completion := succeed(runnerv1.OutcomeNoChange, "Resolved conflict")
 			completion.Ship = &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha2"}
-			if err := e.Complete(t.Context(), run.RunID, completion); err != nil {
-				t.Fatal(err)
-			}
+			handOver(t, e, run, completion)
 			checkPRs(t, e)
 
 			final := jobOf(t, e, job.ID)
@@ -624,9 +647,7 @@ func TestPRStewardExhaustionFallsBackToFailedOrLeftOpen(t *testing.T) {
 			pull.PR.HeadSHA = head
 			completion := succeed(runnerv1.OutcomeNoChange, "Tried fix")
 			completion.Ship = &runnerv1.Ship{Verdict: ship.Accepted, Head: head}
-			if err := e.Complete(t.Context(), run.RunID, completion); err != nil {
-				t.Fatal(err)
-			}
+			handOver(t, e, run, completion)
 		}
 
 		// Third failure exhausts the 2/2 cap and marks the job failed.
@@ -653,9 +674,7 @@ func TestPRStewardExhaustionFallsBackToFailedOrLeftOpen(t *testing.T) {
 		pull.PR.HeadSHA = "sha2"
 		completion := succeed(runnerv1.OutcomeNoChange, "Tried rebase")
 		completion.Ship = &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha2"}
-		if err := e.Complete(t.Context(), run.RunID, completion); err != nil {
-			t.Fatal(err)
-		}
+		handOver(t, e, run, completion)
 
 		// Second conflict exhausts 1/1 and leaves PR open for a person.
 		checkPRs(t, e)
@@ -732,7 +751,7 @@ func TestPRStewardPreservesRetryCapAcrossControlPlaneRestart(t *testing.T) {
 		e := New(Options{
 			Store:          store,
 			Runs:           runs,
-			Factory:        &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": testPipeline()}},
+			Factory:        &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": mergingPipeline()}},
 			RunTimeout:     time.Hour,
 			Handle:         "jidoka-bot",
 			AutoMerge:      true,
@@ -754,9 +773,7 @@ func TestPRStewardPreservesRetryCapAcrossControlPlaneRestart(t *testing.T) {
 	run1 := assignRun(t, e1)
 	c1 := succeed(runnerv1.OutcomeNoChange, "Opened PR")
 	c1.Ship = &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"}
-	if err := e1.Complete(t.Context(), run1.RunID, c1); err != nil {
-		t.Fatal(err)
-	}
+	handOver(t, e1, run1, c1)
 
 	// Steward attempt 1/2 before restart.
 	checkPRs(t, e1)
@@ -764,9 +781,7 @@ func TestPRStewardPreservesRetryCapAcrossControlPlaneRestart(t *testing.T) {
 	pull.PR.HeadSHA = "sha2"
 	c2 := succeed(runnerv1.OutcomeNoChange, "Steward fix 1")
 	c2.Ship = &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha2"}
-	if err := e1.Complete(t.Context(), run2.RunID, c2); err != nil {
-		t.Fatal(err)
-	}
+	handOver(t, e1, run2, c2)
 	if err := store1DB.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -791,9 +806,7 @@ func TestPRStewardPreservesRetryCapAcrossControlPlaneRestart(t *testing.T) {
 	pull.PR.HeadSHA = "sha3"
 	c3 := succeed(runnerv1.OutcomeNoChange, "Steward fix 2")
 	c3.Ship = &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha3"}
-	if err := e2.Complete(t.Context(), run3.RunID, c3); err != nil {
-		t.Fatal(err)
-	}
+	handOver(t, e2, run3, c3)
 
 	// Next failure hits the persisted 2/2 cap and fails instead of looping.
 	checkPRs(t, e2)
@@ -826,11 +839,10 @@ func TestPRStewardIgnoresStaleGenerationDuringLookOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 		run := assignRun(t, e)
+		pull.PR.HeadSHA = "sha2"
 		completion := succeed(runnerv1.OutcomeNoChange, "New generation ready on sha2")
 		completion.Ship = &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha2"}
-		if err := e.Complete(t.Context(), run.RunID, completion); err != nil {
-			t.Fatal(err)
-		}
+		handOver(t, e, run, completion)
 	}
 
 	checkPRs(t, e)
@@ -848,7 +860,7 @@ func TestPRStewardIgnoresStaleGenerationDuringLookOnce(t *testing.T) {
 }
 
 func TestPRStewardDefersWhenSameScheduleJobIsWorking(t *testing.T) {
-	e := newEngine(t)
+	e := newMergingEngine(t)
 	e.AutoMerge = true
 	e.StewardRetries = 2
 	withPR(e)
@@ -873,9 +885,7 @@ func TestPRStewardDefersWhenSameScheduleJobIsWorking(t *testing.T) {
 	run := assignRun(t, e)
 	completion := succeed(runnerv1.OutcomeNoChange, "Merges once its checks pass: https://github.com/owner/repo/pull/42")
 	completion.Ship = &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"}
-	if err := e.Complete(t.Context(), run.RunID, completion); err != nil {
-		t.Fatal(err)
-	}
+	handOver(t, e, run, completion)
 
 	// Start a newer working job on the same schedule.
 	second, created, err := e.Store.CreateJob(t.Context(), jobstore.NewJob{

@@ -147,6 +147,7 @@ func toJob(row jobRow, err error) (Job, error) {
 			RetryAt:             database.ParseTime(row.RetryAt),
 			ResumeFromStep:      row.ResumeFromStep,
 			ResumeCheckpointRun: row.ResumeCheckpointRun,
+			MergeGateHead:       row.MergeGateHead,
 			UpdatedAt:           *database.ParseTime(some(row.UpdatedAt)),
 		},
 	}
@@ -239,6 +240,7 @@ func saveJob(ctx context.Context, q queries, id string, job jobs.Job) error {
 		RemainingTimeoutMs:  remaining,
 		ResumeFromStep:      job.ResumeFromStep,
 		ResumeCheckpointRun: job.ResumeCheckpointRun,
+		MergeGateHead:       job.MergeGateHead,
 		UpdatedAt:           database.Stamp(job.UpdatedAt),
 		ID:                  id,
 	})

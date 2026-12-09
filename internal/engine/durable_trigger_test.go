@@ -30,7 +30,7 @@ func (d durableDatabase) linkingEngine(t *testing.T) *Engine {
 			{Name: "work", Run: "claude -p"},
 			{Name: "start-deploy", Trigger: &runnerv1.Trigger{Pipeline: "deploy"}},
 		}},
-		"merging": {Name: "merging", OnMerge: []factory.TriggerSpec{{Pipeline: "deploy"}}, Steps: testPipeline().Steps},
+		"merging": {Name: "merging", OnMerge: []factory.TriggerSpec{{Pipeline: "deploy"}}, MergeGateRun: mergingPipeline().MergeGateRun, Steps: mergingPipeline().Steps},
 		"deploy":  {Name: "deploy", Steps: []runnerv1.Step{{Name: "deploy", Run: "make deploy"}}},
 	}}
 	e.PRInterval = time.Hour
@@ -126,9 +126,7 @@ func TestAMergeStartsOneLinkedJobUnderTheNextLeader(t *testing.T) {
 	parent := startDurableJob(t, firstLeader, "merging")
 	completion := succeed(runnerv1.OutcomeNoChange, "Merges once its checks pass.")
 	completion.Ship = &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"}
-	if err := first.Complete(t.Context(), claim(t, first).RunID, completion); err != nil {
-		t.Fatal(err)
-	}
+	handsOver(t, first, completion)
 	// The first leader starts no linked jobs, so it stops with the row unsent.
 	reaches(t, first, parent.ID, jobs.Done)
 	stop()

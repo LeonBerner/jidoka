@@ -51,6 +51,10 @@ type RunEnded struct {
 	MergeTriggers bool
 	// UnreadInput says input arrived during the run, so the job works on.
 	UnreadInput bool
+	// MergeGateHead is the head of the pull request the run left open, when
+	// the job's pipeline has a merge gate run and the run that ended was not
+	// one. The job's next run is then the merge gate run, which judges it.
+	MergeGateHead string
 	// Retry is how the job retries after a lost runner or a failed run: as the
 	// pipeline the run was queued with says.
 	Retry RetryPolicies

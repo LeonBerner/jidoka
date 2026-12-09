@@ -72,7 +72,10 @@ type Pipeline struct {
 	// Retry is how the pipeline's jobs retry after a lost runner, a failed run
 	// and a pull request whose checks failed.
 	Retry Retry
-	Steps []runnerv1.Step
+	// MergeGateRun names the step the merge gate run starts at, or is empty
+	// when the pipeline has no merge gate run. See MergeGate.
+	MergeGateRun string
+	Steps        []runnerv1.Step
 
 	// inheritedNonEmpty records optional inputs on this pipeline that are
 	// inherited (directly or across a chained trigger/on_merge graph) to
@@ -236,8 +239,9 @@ func (p Pipeline) EffectiveStep(step runnerv1.Step) runnerv1.Step {
 	return step
 }
 
-// WithOverride returns a copy of p with run-level harness and model overrides
-// applied on top of every step's effective override.
+// WithOverride returns a copy of p with a job's harness and model overrides
+// applied on top of the effective override of every step before the merge gate
+// run. The merge gate run's steps keep what the factory says.
 func (p Pipeline) WithOverride(harnessName, model string) Pipeline {
 	if harnessName == "" && model == "" {
 		return p
@@ -252,9 +256,10 @@ func (p Pipeline) WithOverride(harnessName, model string) Pipeline {
 		overridden.inheritedNonEmpty = maps.Clone(p.inheritedNonEmpty)
 	}
 	overridden.Steps = make([]runnerv1.Step, len(p.Steps))
+	judged := p.mergeGateStart()
 	for index, step := range p.Steps {
 		effective := p.EffectiveStep(step)
-		if effective.Gate == nil && effective.Trigger == nil {
+		if effective.Gate == nil && effective.Trigger == nil && (judged < 0 || index < judged) {
 			effective.Harness, effective.Model = harness.MergeOverride(effective.Harness, effective.Model, harnessName, model)
 		}
 		overridden.Steps[index] = effective

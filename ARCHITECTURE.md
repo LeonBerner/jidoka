@@ -129,12 +129,24 @@ its summary. After a completed run, the control plane checks the branch for a pu
 open pull request puts the job in `pr_ready`, and a merged one puts it in `done` (and fires any
 `on_merge` triggers).
 
-`github.auto_merge` reaches every step as `JIDOKA_AUTO_MERGE`. The default pipeline ends with
-`merge-gate` and `jidoka merge --without-review --require-gate` (`internal/ship`). That step posts the merge
-gate's verdict on the pull request, saves its `decision`, `risk`, and `reason` on the job,
-hands the pull request to the control plane, and ends right away so the runner does not wait on
-CI. The step names the head commit it judged, and holds the pull request when the forge's head
-is another commit.
+**Merge gate run ([ADR 0019](docs/adr/0019-the-merge-gate-runs-as-a-run-of-its-own.md)):** A
+pipeline that merges names where its merge gate run starts with `merge_gate_run: <step>`, and the
+default pipeline names `merge-gate`. Every other run of the job carries out the steps before that
+step. When such a run ends with an open pull request, the job stays `working`, records the head
+the forge reports as `merge_gate_head`, and queues the merge gate run: the `checkout` step, then
+the steps from `<step>` on, in a fresh workspace and control directory on any runner. Its
+request carries the head as `head_sha`, which steps get as `JIDOKA_HEAD_SHA`, and the shipped
+`checkout.sh` switches the job's branch to it. The run restores no checkpoint and saves none,
+and the job's harness and model overrides do not apply to it. The job reaches `pr_ready` when
+it ends. A reply that arrives meanwhile is not read by it, so the job then runs from its first
+step again.
+
+`github.auto_merge` reaches every step as `JIDOKA_AUTO_MERGE`. The default pipeline's merge gate
+run is `merge-gate` and `jidoka merge --without-review --require-gate` (`internal/ship`). That
+step posts the merge gate's verdict on the pull request, saves its `decision`, `risk`, and
+`reason` on the job, hands the pull request to the control plane, and ends right away so the
+runner does not wait on CI. The step names the head commit it judged, and holds the pull request
+when the forge's head is another commit.
 
 The runner opens a private pipe for the hand-off only when a step's whole command is
 `jidoka merge`, so no other step, and nothing an earlier step left running, can hand a pull
@@ -143,7 +155,8 @@ named `jidoka` cannot stand in for it, and the local sandbox keeps `bin/`, `agen
 `prompts/` and `scripts/` read-only to steps. A container runner reports its own result,
 though, so the control plane still trusts only the factory for how a pipeline merges. It reads `--without-review`, `--require-gate` and observe mode
 (`JIDOKA_AUTO_MERGE=false`) from the pipeline's own step whose `run:` is exactly `jidoka merge`,
-ignores a hand-off from a pipeline without one, and holds a hand-off that names no head commit.
+takes a hand-off only from a merge gate run of a pipeline with one, holds a hand-off that names
+no head commit, and holds one whose head is not the head the merge gate run was given.
 
 Every minute, each job's workflow checks the job's pull request. It merges only when
 `github.auto_merge` is `true`, `merge-gate.json` approved it as `low` risk (plus `review.json`
@@ -192,6 +205,7 @@ common moves:
 | --- | --- | --- |
 | working | run ended: pull request ready and open | pr_ready |
 | working | run ended: pull request ready and open, input waiting | working |
+| working | run ended: pull request for the merge gate run | working |
 | working | run ended: pull request ready but none open | failed |
 | working | run ended: no change | done |
 | working | run ended: no change, pull request left open | pr_ready |

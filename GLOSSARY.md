@@ -168,6 +168,12 @@ The step that rates a pull request's risk against the merge policy and decides w
 Jidoka may merge it without a person. It is not a gate: no person approves it.
 _Avoid_: risk check, auto-merge check
 
+**Merge gate run**:
+The run that judges a job's pull request and hands it to the control plane: the pipeline's
+steps from `merge_gate_run:` on, after `checkout`, in a fresh workspace at the head of the pull
+request that the job's earlier run opened. Only a merge gate run hands a pull request over.
+_Avoid_: gate run, ship run, review run
+
 **PR Steward**:
 The part of Jidoka that queues a fix run when a job's pull request fails its checks or
 conflicts with its base branch.
