@@ -789,7 +789,7 @@ base_branch: develop      # optional; defaults to the repository's default branc
 pipeline: default
 harness: codex            # optional; agy, claude, codex or pi
 model: gpt-5-codex        # optional
-runs_on: [linux, gpu]     # optional; overrides the pipeline's runs_on
+runs_on: [linux, gpu]     # optional; adds to the pipeline's runs_on
 vars:                     # optional; pipeline input values (validated against pipeline inputs)
   environment: staging
 ---

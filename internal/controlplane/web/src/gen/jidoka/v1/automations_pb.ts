@@ -138,8 +138,8 @@ export type AutomationSpec = Message<"jidoka.v1.AutomationSpec"> & {
   model: string;
 
   /**
-   * runs_on names the host labels a runner needs to take the job's runs, in
-   * place of the pipeline's. It is empty when the pipeline chooses.
+   * runs_on names host labels a runner needs to take the job's runs, on top
+   * of the pipeline's. It is empty when the pipeline's labels are enough.
    *
    * @generated from field: repeated string runs_on = 9;
    */
@@ -466,8 +466,8 @@ export type RunAutomationRequest = Message<"jidoka.v1.RunAutomationRequest"> & {
   model?: string | undefined;
 
   /**
-   * runs_on replaces the automation's host labels. An empty list lets the
-   * pipeline choose.
+   * runs_on replaces the automation's own host labels, which add to the
+   * pipeline's. An empty list leaves only the pipeline's.
    *
    * @generated from field: jidoka.v1.HostLabels runs_on = 8;
    */

@@ -310,8 +310,8 @@ message CreateJobRequest {
   // model is the model to run in place of the pipeline's. It is empty when the
   // pipeline's agents choose.
   string model = 7;
-  // runs_on names the host labels a runner needs to take the job's runs, in
-  // place of the pipeline's. It is empty when the pipeline chooses.
+  // runs_on names host labels a runner needs to take the job's runs, on top
+  // of the pipeline's. It is empty when the pipeline's labels are enough.
   repeated string runs_on = 8;
   // title is the job's title. It is empty to take the first line of the prompt,
   // or the issue's title.

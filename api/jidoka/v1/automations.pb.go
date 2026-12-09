@@ -131,8 +131,8 @@ type AutomationSpec struct {
 	// model is the model to run in place of the pipeline's. It is empty when the
 	// pipeline's agents choose.
 	Model string `protobuf:"bytes,8,opt,name=model,proto3" json:"model,omitempty"`
-	// runs_on names the host labels a runner needs to take the job's runs, in
-	// place of the pipeline's. It is empty when the pipeline chooses.
+	// runs_on names host labels a runner needs to take the job's runs, on top
+	// of the pipeline's. It is empty when the pipeline's labels are enough.
 	RunsOn []string `protobuf:"bytes,9,rep,name=runs_on,json=runsOn,proto3" json:"runs_on,omitempty"`
 	// inputs are the values of the pipeline's inputs, by name.
 	Inputs        map[string]string `protobuf:"bytes,10,rep,name=inputs,proto3" json:"inputs,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
@@ -782,8 +782,8 @@ type RunAutomationRequest struct {
 	// model replaces the automation's model. An empty string lets the
 	// pipeline's agents choose.
 	Model *string `protobuf:"bytes,7,opt,name=model,proto3,oneof" json:"model,omitempty"`
-	// runs_on replaces the automation's host labels. An empty list lets the
-	// pipeline choose.
+	// runs_on replaces the automation's own host labels, which add to the
+	// pipeline's. An empty list leaves only the pipeline's.
 	RunsOn *HostLabels `protobuf:"bytes,8,opt,name=runs_on,json=runsOn,proto3" json:"runs_on,omitempty"`
 	// inputs replaces the automation's input values.
 	Inputs        *PipelineInputValues `protobuf:"bytes,9,opt,name=inputs,proto3" json:"inputs,omitempty"`

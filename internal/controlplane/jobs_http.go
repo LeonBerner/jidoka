@@ -273,15 +273,9 @@ func (s *Server) childJobs(ctx context.Context, parentID string) ([]*jidokav1.Ch
 }
 
 func effectiveRunsOnFrom(loaded *factory.Factory, job jobstore.Job) []string {
-	if len(job.RunsOn) > 0 {
-		return job.RunsOn
-	}
-	if loaded == nil {
-		return nil
-	}
-	pipeline, ok := loaded.Pipeline(job.Agent)
-	if !ok {
-		return nil
+	var pipeline factory.Pipeline
+	if loaded != nil {
+		pipeline, _ = loaded.Pipeline(job.Agent)
 	}
 	return engine.EffectiveRunsOn(pipeline, job.RunsOn)
 }

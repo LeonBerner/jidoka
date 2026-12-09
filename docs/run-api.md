@@ -62,7 +62,7 @@ curl -sS -X POST "$JIDOKA_URL/api/jidoka.v1.JobService/CreateJob" \
 | `baseBranch` | Optional. The branch to fork `jidoka/<job-id>` from and to open the pull request against, such as `develop` or `release/1.2`. Without one, the repository's default branch. An invalid git branch name is `invalid_argument` |
 | `inputs` | Optional. String values for the [pipeline's inputs](factory.md#pipeline-inputs). A missing required input, an undeclared name, or a value over 1024 bytes is `invalid_argument`. `repo` is not an input; name the repository in `repository` |
 | `harness`, `model` | Optional. Run the job's agents with this harness or model in place of the pipeline's |
-| `runsOn` | Optional. Runner labels (such as `["macos", "arm64"]`) a runner must advertise to take the job's runs, in place of the pipeline's `runs_on` |
+| `runsOn` | Optional. Runner labels (such as `["macos", "arm64"]`) a runner must advertise to take the job's runs, on top of the pipeline's `runs_on` |
 | `title` | Optional. The job's title. Without one, the first line of the prompt, or the issue's title |
 | `prompt` or `issueNumber` | The work: what to do, or the issue of the repository to work on. Send exactly one |
 

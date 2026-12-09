@@ -70,7 +70,7 @@ var Tools = []Tool{
 			"type": "string"
 		},
 		"runs_on": {
-			"description": "runs_on names the host labels a runner needs to take the job's runs, in place of the pipeline's. It is empty when the pipeline chooses.",
+			"description": "runs_on names host labels a runner needs to take the job's runs, on top of the pipeline's. It is empty when the pipeline's labels are enough.",
 			"items": {
 				"type": "string"
 			},
@@ -306,7 +306,7 @@ var Tools = []Tool{
 		},
 		"runs_on": {
 			"additionalProperties": false,
-			"description": "runs_on replaces the automation's host labels. An empty list lets the pipeline choose.",
+			"description": "runs_on replaces the automation's own host labels, which add to the pipeline's. An empty list leaves only the pipeline's.",
 			"properties": {
 				"labels": {
 					"description": "labels names the host labels.",
