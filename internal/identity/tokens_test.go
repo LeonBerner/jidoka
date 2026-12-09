@@ -10,6 +10,61 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database"
 )
 
+func TestAnExpiringTokenStopsWorkingAndIsPruned(t *testing.T) {
+	store, now := openAuthTestStore(t)
+	ctx := t.Context()
+	token, err := store.CreateExpiringToken(ctx, "reload-1", RoleOperator, time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	auth, err := store.Authenticate(ctx, token)
+	if err != nil {
+		t.Fatalf("a token within its lifetime: %v", err)
+	}
+	secret, _, err := store.CreateTokenSession(ctx, auth.ID, "UA", "127.0.0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	regenerated, err := store.RegenerateToken(ctx, "regenerated")
+	if !errors.Is(err, ErrNotFound) {
+		t.Fatalf("regenerate a missing token: %v", err)
+	}
+	if _, err := store.CreateExpiringToken(ctx, "regenerated", RoleOperator, time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	if regenerated, err = store.RegenerateToken(ctx, "regenerated"); err != nil {
+		t.Fatal(err)
+	}
+
+	*now = now.Add(time.Minute)
+	if _, err := store.Authenticate(ctx, regenerated); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a regenerated token outlived the expiry of the one it replaced: %v", err)
+	}
+	if _, err := store.Authenticate(ctx, token); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("an expired token authenticated: %v", err)
+	}
+	if _, err := store.AuthenticateSession(ctx, secret); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a session of an expired token authenticated: %v", err)
+	}
+	lasting, err := store.CreateToken(ctx, "lasting", RoleOperator)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := store.PruneExpiredAuth(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var tokens, sessions int
+	_ = store.q().QueryRowContext(ctx, `SELECT COUNT(*) FROM tokens`).Scan(&tokens)
+	_ = store.q().QueryRowContext(ctx, `SELECT COUNT(*) FROM sessions`).Scan(&sessions)
+	if tokens != 1 || sessions != 0 {
+		t.Fatalf("after prune: tokens = %d, sessions = %d, want 1, 0", tokens, sessions)
+	}
+	if _, err := store.Authenticate(ctx, lasting); err != nil {
+		t.Fatalf("a token with no expiry: %v", err)
+	}
+}
+
 func TestTokensAuthenticateByHashOnly(t *testing.T) {
 	store := openStore(t)
 	token, err := store.CreateToken(t.Context(), "runner-1", RoleAll)

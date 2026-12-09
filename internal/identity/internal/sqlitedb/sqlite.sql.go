@@ -7,22 +7,29 @@ package sqlitedb
 
 import (
 	"context"
+	"database/sql"
 )
 
 const lockActiveTokenNamed = `-- name: LockActiveTokenNamed :one
-SELECT id, role, scope FROM tokens WHERE name = ?1 AND revoked_at IS NULL
+SELECT id, role, scope, expires_at FROM tokens WHERE name = ?1 AND revoked_at IS NULL
 `
 
 type LockActiveTokenNamedRow struct {
-	ID    string
-	Role  string
-	Scope string
+	ID        string
+	Role      string
+	Scope     string
+	ExpiresAt sql.NullString
 }
 
 // SQLite locks the whole database for a writing transaction, so it has no row locks.
 func (q *Queries) LockActiveTokenNamed(ctx context.Context, name string) (LockActiveTokenNamedRow, error) {
 	row := q.db.QueryRowContext(ctx, lockActiveTokenNamed, name)
 	var i LockActiveTokenNamedRow
-	err := row.Scan(&i.ID, &i.Role, &i.Scope)
+	err := row.Scan(
+		&i.ID,
+		&i.Role,
+		&i.Scope,
+		&i.ExpiresAt,
+	)
 	return i, err
 }

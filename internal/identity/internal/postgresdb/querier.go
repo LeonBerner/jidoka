@@ -19,8 +19,10 @@ type Querier interface {
 	// Creates a client's bucket paid off, unless it has one. sqlc does not rewrite a named argument
 	// in an ON CONFLICT clause on SQLite, so TakeSignInAttempt is an UPDATE of its own.
 	CreateSignInLimit(ctx context.Context, client string) error
+	DeleteExpiredTokens(ctx context.Context, now sql.NullString) error
 	DeleteOAuthTransactionsExpiredBefore(ctx context.Context, now string) error
 	DeleteSessionsEndedBefore(ctx context.Context, cutoff sql.NullString) error
+	DeleteSessionsOfExpiredTokens(ctx context.Context, now sql.NullString) error
 	DeleteSessionsOfTokenNamed(ctx context.Context, name string) error
 	DeleteSignInLimitsPaidOffBy(ctx context.Context, now int64) error
 	DeleteTokensNamed(ctx context.Context, name string) error
