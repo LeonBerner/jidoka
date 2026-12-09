@@ -145,6 +145,13 @@ SELECT cursor FROM source_cursors WHERE source = sqlc.arg(source) AND repo = sql
 INSERT INTO source_cursors(source, repo, cursor) VALUES(sqlc.arg(source), sqlc.arg(repo), sqlc.arg(cursor))
 ON CONFLICT(source, repo) DO UPDATE SET cursor = excluded.cursor;
 
+-- name: ListTrackerLabelNames :many
+SELECT label_id, name, named_at FROM tracker_label_names WHERE scope = sqlc.arg(scope);
+
+-- name: SetTrackerLabelName :exec
+INSERT INTO tracker_label_names(scope, label_id, name, named_at) VALUES(sqlc.arg(scope), sqlc.arg(label_id), sqlc.arg(name), sqlc.arg(named_at))
+ON CONFLICT(scope, label_id) DO UPDATE SET name = excluded.name, named_at = excluded.named_at;
+
 -- name: ListRepos :many
 -- Every repository a job was made for, which the dashboard offers as a filter.
 SELECT DISTINCT repo FROM jobs WHERE repo <> '' ORDER BY repo;

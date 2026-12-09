@@ -44,6 +44,9 @@ type IssueOptions struct {
 	Label string
 	// InProgressLabel, when set, is put on while a job runs.
 	InProgressLabel string
+	// Labels remembers each label's name, since Forgejo's timeline shows a
+	// label by its current name, even for an event from before a rename.
+	Labels tracker.LabelNames
 }
 
 // Issues is one Forgejo's issues as a tracker. An issue is Jidoka's while it
@@ -110,6 +113,10 @@ func (t *Issues) Assignments(ctx context.Context, since time.Time) ([]tracker.As
 		if err != nil {
 			return nil, err
 		}
+		namedAt, err := t.seeLabels(ctx, repo)
+		if err != nil {
+			return nil, err
+		}
 		query := url.Values{"since": {since.UTC().Format(time.RFC3339)}}
 		issues, err := t.labelled(ctx, repo, query)
 		if err != nil {
@@ -128,10 +135,19 @@ func (t *Issues) Assignments(ctx context.Context, since time.Time) ([]tracker.As
 			if link == "" {
 				link = issueURL(repo, found.Number)
 			}
-			given := changes[strings.ToLower(t.options.Label)]
+			var given labelChange
 			labels := make([]tracker.Label, 0, len(found.Labels))
 			for _, on := range found.Labels {
-				labels = append(labels, tracker.Label{Name: on.Name, By: changes[strings.ToLower(on.Name)].by})
+				change := changes[on.ID]
+				// Who put the label on before it took its name did not put
+				// on a label of that name.
+				if change.at.Before(namedAt[strconv.FormatInt(on.ID, 10)]) {
+					change.by = ""
+				}
+				labels = append(labels, tracker.Label{Name: on.Name, By: change.by})
+				if strings.EqualFold(on.Name, t.options.Label) {
+					given = change
+				}
 			}
 			assignments = append(assignments, tracker.Assignment{
 				Key:        TrackerName + ":" + reference,
@@ -174,10 +190,24 @@ type labelChange struct {
 	at time.Time
 }
 
+// seeLabels records the names repo's labels have now and returns when each
+// took its name, by label ID.
+func (t *Issues) seeLabels(ctx context.Context, repo forge.RepoRef) (map[string]time.Time, error) {
+	found, err := list[label](ctx, t.client, repoPath(repo)+"/labels", nil, 0, nil)
+	if err != nil {
+		return nil, err
+	}
+	names := make(map[string]string, len(found))
+	for _, each := range found {
+		names[strconv.FormatInt(each.ID, 10)] = each.Name
+	}
+	return t.options.Labels.SeeLabels(ctx, TrackerName+":"+t.host, names, time.Now())
+}
+
 // labelChanges reads the issue's timeline for the last change to each label,
-// by lowercase name. It fails closed, with no changes, when the timeline is
-// longer than Jidoka reads.
-func (t *Issues) labelChanges(ctx context.Context, repo forge.RepoRef, number int) (map[string]labelChange, error) {
+// by label ID. It fails closed, with no changes, when the timeline is longer
+// than Jidoka reads.
+func (t *Issues) labelChanges(ctx context.Context, repo forge.RepoRef, number int) (map[int64]labelChange, error) {
 	path := fmt.Sprintf("%s/issues/%d/timeline", repoPath(repo), number)
 	events, err := list[timelineEvent](ctx, t.client, path, nil, maxTimelinePages+1, nil)
 	if err != nil {
@@ -186,20 +216,20 @@ func (t *Issues) labelChanges(ctx context.Context, repo forge.RepoRef, number in
 	if len(events) > maxTimelinePages*pageSize {
 		return nil, nil
 	}
-	changes := map[string]labelChange{}
+	changes := map[int64]labelChange{}
 	for _, event := range events {
 		if event.Type != "label" || event.Label == nil {
 			continue
 		}
-		name := strings.ToLower(event.Label.Name)
-		if event.CreatedAt.Before(changes[name].at) {
+		id := event.Label.ID
+		if event.CreatedAt.Before(changes[id].at) {
 			continue
 		}
 		change := labelChange{at: event.CreatedAt}
 		if event.Body == "1" {
 			change.by = event.User.id()
 		}
-		changes[name] = change
+		changes[id] = change
 	}
 	return changes, nil
 }

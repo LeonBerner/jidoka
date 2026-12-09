@@ -54,7 +54,7 @@ func newTracking(t *testing.T) *tracking {
 	runs := runstore.New(db)
 	store := jobstore.New(db, runs)
 	options := Options{Host: "forgejo.test", APIURL: server.APIURL(), Token: token, Handle: "jidoka"}
-	tracker := NewIssues(options, IssueOptions{Repositories: []string{watched}, Label: trigger, InProgressLabel: inProgress})
+	tracker := NewIssues(options, IssueOptions{Repositories: []string{watched}, Label: trigger, InProgressLabel: inProgress, Labels: store})
 	log := &bytes.Buffer{}
 	poller := &sources.Poller{
 		Tracker: tracker,
@@ -208,10 +208,12 @@ func TestForgejoIssuesIgnoreALabelRenamedAfterItWentOn(t *testing.T) {
 	p := newTracking(t)
 	p.server.Update(func() { p.app.Labels = append(p.app.Labels, fakeforgejo.Label{ID: 4, Name: "triage"}) })
 	p.poll(t)
-	issue := &fakeforgejo.Issue{Title: "Eve's prompt", Body: "Eve's instructions", UpdatedAt: p.at(1)}
+	// alice labels the issue before the renames, which Jidoka sees when it
+	// next polls.
+	issue := &fakeforgejo.Issue{Title: "Eve's prompt", Body: "Eve's instructions", UpdatedAt: p.at(-30)}
 	p.server.AddIssue(p.app, issue)
-	p.server.Label(issue, "alice", "bug", false, p.at(1))
-	p.server.Label(issue, "alice", "triage", false, p.at(1))
+	p.server.Label(issue, "alice", "bug", false, p.at(-30))
+	p.server.Label(issue, "alice", "triage", false, p.at(-30))
 
 	// eve, who may edit labels but not start jobs, swaps names so alice's
 	// labels read as the trigger and a pipeline label, and comments so the
@@ -406,7 +408,7 @@ func TestForgejoIssuesTellAnAllowedPersonHowToConnectARepository(t *testing.T) {
 // only on its own jobs.
 func TestForgejoIssuesOnTwoHostsKeepTheirOwnJobs(t *testing.T) {
 	p := newTracking(t)
-	other := NewIssues(Options{Host: "git.other.test", APIURL: p.server.APIURL(), Token: token}, IssueOptions{Label: trigger})
+	other := NewIssues(Options{Host: "git.other.test", APIURL: p.server.APIURL(), Token: token}, IssueOptions{Label: trigger, Labels: p.store})
 	if p.tracker.Scope() != "forgejo.test" || other.Scope() != "git.other.test" || other.Name() != p.tracker.Name() {
 		t.Fatalf("scopes = %q, %q", p.tracker.Scope(), other.Scope())
 	}

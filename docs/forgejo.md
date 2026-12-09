@@ -119,6 +119,12 @@ forges:
 - **Who labelled it.** Jidoka reads the issue's timeline for the last time the label went on.
   Only an account whose ID is in `allowed_users` starts a job. If the label last came off, the
   account is gone, or the timeline is too long to read, no job starts.
+- **Renamed labels.** Forgejo's timeline shows a label by its current name, even for an event
+  from before a rename, and anyone who can edit a repository's labels can rename them. So
+  Jidoka keeps the name each label has every time it polls. A label put on before Jidoka saw it
+  take its current name does not count under that name, as the trigger or as a `pipeline:<name>`
+  label. Someone in `allowed_users` puts it on again. A label created, put on and renamed
+  between two polls, before Jidoka has seen it, still counts.
 - **Replies.** A comment from an account whose ID is in `allowed_users` runs the job again with
   the comment added.
   Jidoka's own comments end with `<!-- jidoka -->` and never count as replies.
