@@ -21,12 +21,15 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/dockerrunner"
+	"github.com/LeonBerner/jidoka/internal/e2brunner"
+	"github.com/LeonBerner/jidoka/internal/fakee2b"
 	"github.com/LeonBerner/jidoka/internal/kuberunner"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
 // TestMain lets this test binary stand in for kubectl/docker and for the
-// sandbox process they run, so the suite exercises the real connectors and sandboxes.
+// sandbox process they or a fake E2B run, so the suite exercises the real
+// connectors and sandboxes.
 func TestMain(m *testing.M) {
 	switch os.Getenv("JIDOKA_TEST_ROLE") {
 	case "kubectl":
@@ -37,6 +40,14 @@ func TestMain(m *testing.M) {
 		os.Exit(fakeDocker(os.Args[1:]))
 	case "docker-sandbox":
 		os.Exit(fakeDockerSandbox())
+	case "e2b-inside":
+		os.Exit(fakeE2BInside())
+	}
+	// Git in the tests' repositories ignores the machine's global
+	// configuration, so one that signs every commit runs them as CI does.
+	if err := os.Setenv("GIT_CONFIG_GLOBAL", os.DevNull); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
 	}
 	os.Exit(m.Run())
 }
@@ -522,7 +533,50 @@ func buildDocker(t *testing.T, data string) (Executor, config.Runner) {
 	return executor, runnerConfig
 }
 
-var runnerTypes = []runnerType{{"local", buildLocal}, {"kubernetes", buildKubernetes}, {"docker", buildDocker}}
+func fakeE2BInside() int {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM)
+	defer stop()
+	if err := e2brunner.Inside(ctx, os.Getenv("FAKE_E2B_DIRECTORY"), os.Stdout); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	return 0
+}
+
+// buildE2B runs each sandbox's process on this machine through a fake E2B,
+// which gives it only the environment the connector sends.
+func buildE2B(t *testing.T, data string) (Executor, config.Runner) {
+	t.Helper()
+	t.Setenv("GH_TOKEN", "fixture-github")
+	t.Setenv("ANTHROPIC_API_KEY", "fixture-anthropic")
+	t.Setenv("JIDOKA_PARENT_SECRET", "must-not-leak")
+	t.Setenv(config.E2BAPIKeyEnv, "fixture-e2b")
+	binary, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := fakee2b.New(t, "fixture-e2b", func(root, cmd string, args []string, _ map[string]string) *exec.Cmd {
+		if cmd != "jidoka" || strings.Join(args, " ") != "inside e2b" {
+			return nil
+		}
+		command := exec.Command(binary)
+		command.Env = []string{"JIDOKA_TEST_ROLE=e2b-inside", "FAKE_E2B_DIRECTORY=" + filepath.Join(root, e2brunner.Directory), "PATH=" + os.Getenv("PATH")}
+		return command
+	})
+	runnerConfig := config.Runner{
+		DataDirectory: data,
+		Slots:         1,
+		Env:           []string{"ANTHROPIC_API_KEY"},
+		E2B:           &config.E2B{Template: "jidoka-runner", APIURL: server.APIURL, SandboxURL: server.SandboxURL},
+	}
+	executor, err := NewE2B(runnerConfig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return executor, runnerConfig
+}
+
+var runnerTypes = []runnerType{{"local", buildLocal}, {"kubernetes", buildKubernetes}, {"docker", buildDocker}, {"e2b", buildE2B}}
 
 func conformanceRequest(steps ...runnerv1.Step) runnerv1.RunRequest {
 	return runnerv1.RunRequest{

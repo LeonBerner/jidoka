@@ -7,7 +7,7 @@ import { formatDuration } from "../jobs";
 
 // A runner sends a heartbeat every 30 seconds while it is running work.
 const onlineWindowMillis = 90_000;
-const kinds: Record<string, string> = { local: "Local", kubernetes: "Kubernetes", docker: "Docker" };
+const kinds: Record<string, string> = { local: "Local", kubernetes: "Kubernetes", docker: "Docker", e2b: "E2B" };
 
 export type RunnerState = "busy" | "online" | "offline";
 

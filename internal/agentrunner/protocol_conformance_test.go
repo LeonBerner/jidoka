@@ -13,8 +13,8 @@ import (
 )
 
 // Every runner kind speaks the runner protocol as the spec says. The daemon
-// runs as jidoka runner start runs it, with its real executor; only docker
-// and kubectl are fake.
+// runs as jidoka runner start runs it, with its real executor; only docker,
+// kubectl and the E2B API are fake.
 func TestProtocolConformance(t *testing.T) {
 	const heartbeat = 300 * time.Millisecond
 	for _, kind := range runnerTypes {

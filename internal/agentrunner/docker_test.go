@@ -315,7 +315,7 @@ func TestDaemonLogsWarningAndContinuesWhenOrphanSweepFails(t *testing.T) {
 	cancel()
 	<-done
 
-	if !strings.Contains(logBuf.String(), "warning: could not sweep orphaned containers") {
+	if !strings.Contains(logBuf.String(), "warning: could not sweep what a crashed runner left") {
 		t.Fatalf("expected warning in daemon log, got %q", logBuf.String())
 	}
 }

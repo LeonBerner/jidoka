@@ -30,6 +30,7 @@ test("Runners shows where each runner runs, its slots and what it is doing", () 
   expect(runnerKindLabel("local")).toBe("Local");
   expect(runnerKindLabel("kubernetes")).toBe("Kubernetes");
   expect(runnerKindLabel("docker")).toBe("Docker");
+  expect(runnerKindLabel("e2b")).toBe("E2B");
   expect(runnerKindLabel("docker (runsc)")).toBe("Docker (runsc)");
   expect(runnerKindLabel("local (seatbelt)")).toBe("Local (seatbelt)");
   expect(runnerKindLabel("vm (seatbelt)")).toBe("");
