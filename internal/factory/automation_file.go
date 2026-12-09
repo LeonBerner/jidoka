@@ -8,6 +8,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/triggers"
 )
 
@@ -59,6 +60,9 @@ func parseAutomation(name, body string) (Automation, error) {
 		return Automation{}, err
 	}
 	if err := ValidateHarnessOverride(strings.TrimSpace(settings.Harness)); err != nil {
+		return Automation{}, err
+	}
+	if err := harness.ValidateModel(strings.TrimSpace(settings.Model)); err != nil {
 		return Automation{}, err
 	}
 	runsOn, err := config.NormalizeLabels(settings.RunsOn)

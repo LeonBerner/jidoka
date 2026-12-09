@@ -13,6 +13,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/harness"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/triggers"
@@ -194,6 +195,9 @@ func (s *Server) automationFromSpec(ctx context.Context, name string, spec *jido
 	if err := factory.ValidateHarnessOverride(harnessName); err != nil {
 		return factory.SavedAutomation{}, invalidArgument("%w", err)
 	}
+	if err := harness.ValidateModel(strings.TrimSpace(spec.GetModel())); err != nil {
+		return factory.SavedAutomation{}, invalidArgument("%w", err)
+	}
 	runsOn, err := config.NormalizeLabels(spec.GetRunsOn())
 	if err != nil {
 		return factory.SavedAutomation{}, invalidArgument("runs_on: %w", err)
@@ -273,6 +277,9 @@ func (s *Server) runOverrides(ctx context.Context, msg *jidokav1.RunAutomationRe
 	}
 	if msg.Model != nil {
 		overrides.Model = strings.TrimSpace(msg.GetModel())
+		if err := harness.ValidateModel(overrides.Model); err != nil {
+			return overrides, invalidArgument("%w", err)
+		}
 		overrides.OverrideModel = true
 	}
 	if msg.RunsOn != nil {

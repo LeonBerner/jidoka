@@ -69,6 +69,32 @@ func TestRunValidatesAndStoresHarnessAndModel(t *testing.T) {
 		t.Fatalf("modelOnly = %+v, created = %v, err = %v", modelOnly, created, err)
 	}
 
+	// A model that is not a plain model name, such as a flag, is rejected.
+	for _, model := range []string{"--config=/tmp/x", "-p", "opus extra", "a;b"} {
+		_, _, err = intake.Run(t.Context(), RunRequest{
+			Key:      "k-bad-model",
+			Pipeline: "default",
+			Vars:     map[string]string{"repo": "owner/repo"},
+			Prompt:   "Try a bad model",
+			Model:    model,
+		}, "alice")
+		if !errors.Is(err, ErrInvalidRequest) || !strings.Contains(err.Error(), "model") {
+			t.Fatalf("model %q: err = %v, want ErrInvalidRequest", model, err)
+		}
+	}
+	// Model names with versions, providers and dates pass.
+	for index, model := range []string{"claude-opus-4.5", "openai/gpt-5:latest", "gemini_4_neon"} {
+		if _, _, err = intake.Run(t.Context(), RunRequest{
+			Key:      "k-good-model-" + model,
+			Pipeline: "default",
+			Vars:     map[string]string{"repo": "owner/repo"},
+			Prompt:   "Try a good model " + string(rune('a'+index)),
+			Model:    model,
+		}, "alice"); err != nil {
+			t.Fatalf("model %q: err = %v", model, err)
+		}
+	}
+
 	// Invalid harness is rejected as ErrInvalidRequest.
 	_, _, err = intake.Run(t.Context(), RunRequest{
 		Key:      "k-bad-harness",
