@@ -24,7 +24,10 @@ Who can act: team members, their browser sessions, invites, API tokens and GitHu
   allows nothing.
 - A token belongs to the user shown its secret (`tokens.created_by`, from the `Maker` that made
   or regenerated it), or to no one when made on the host. Disabling a user revokes the tokens
-  they own in the same transaction (`TestDisablingAUserRevokesTheTokensTheyOwn`).
+  they own in the same transaction (`TestDisablingAUserRevokesTheTokensTheyOwn`). Changing
+  their role revokes each owned token the new role could not hold: for anyone but an admin, a
+  runner token or an operator token that can do more than the role (`mayHold`,
+  `TestDemotingAUserRevokesTheTokensTheirRoleCannotHold`).
 - A change to a user's role or status keeps at least one active admin (`ErrLastAdmin`,
   `TestConcurrentUpdateUserLastAdminPreserved`).
 - An OAuth transaction is consumed once (`TestConcurrentConsumeOAuthTransactionSingleUse`).

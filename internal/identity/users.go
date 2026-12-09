@@ -36,6 +36,16 @@ func RoleToScope(role string) string {
 	}
 }
 
+// mayHold reports whether a person with role may own a token with tokenRole
+// and scope. Only admins make tokens, so an admin may own any; anyone else
+// only an operator token that can do no more than their role allows.
+func mayHold(role, tokenRole, scope string) bool {
+	if role == UserRoleAdmin {
+		return true
+	}
+	return tokenRole == RoleOperator && AllowsScope(RoleOperator, RoleToScope(role), scope)
+}
+
 // ScopeToUserRole maps an operator token scope to the equivalent RBAC role.
 func ScopeToUserRole(scope string) string {
 	switch scope {
@@ -180,18 +190,21 @@ func (s *Store) UpdateUser(ctx context.Context, id string, role *string, disable
 		updated.Role = nextRole
 		updated.UpdatedAt = now
 
-		if disabled != nil && *disabled {
-			if err := tx.RevokeSessionsOfUser(ctx, sqlitedb.RevokeSessionsOfUserParams{RevokedAt: orNull(nowStamp), UserID: orNull(id)}); err != nil {
-				return err
-			}
-			owned, err := tx.ListActiveTokensOwnedBy(ctx, orNull(id))
-			if err != nil {
-				return err
-			}
-			for _, token := range owned {
+		disabling := disabled != nil && *disabled
+		owned, err := tx.ListActiveTokensOwnedBy(ctx, orNull(id))
+		if err != nil {
+			return err
+		}
+		for _, token := range owned {
+			if disabling || !mayHold(nextRole, token.Role, token.Scope) {
 				if err := s.revoke(ctx, tx, token.ID, token.Name, nowStamp); err != nil {
 					return err
 				}
+			}
+		}
+		if disabling {
+			if err := tx.RevokeSessionsOfUser(ctx, sqlitedb.RevokeSessionsOfUserParams{RevokedAt: orNull(nowStamp), UserID: orNull(id)}); err != nil {
+				return err
 			}
 			if updated.GitHubID != "" {
 				if err := tx.RevokeInvitesForGitHubID(ctx, sqlitedb.RevokeInvitesForGitHubIDParams{RevokedAt: orNull(nowStamp), GithubID: updated.GitHubID}); err != nil {

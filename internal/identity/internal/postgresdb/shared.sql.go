@@ -525,7 +525,7 @@ func (q *Queries) InsertUser(ctx context.Context, arg InsertUserParams) error {
 }
 
 const listActiveTokensOwnedBy = `-- name: ListActiveTokensOwnedBy :many
-SELECT id, name FROM tokens WHERE created_by = $1 AND revoked_at IS NULL ORDER BY created_at, id
+SELECT id, name, role, scope FROM tokens WHERE created_by = $1 AND revoked_at IS NULL ORDER BY created_at, id
 `
 
 type ListActiveTokensOwnedByRow = sqlitedb.ListActiveTokensOwnedByRow
@@ -539,7 +539,12 @@ func (q *Queries) ListActiveTokensOwnedBy(ctx context.Context, createdBy sql.Nul
 	var items []ListActiveTokensOwnedByRow
 	for rows.Next() {
 		var i ListActiveTokensOwnedByRow
-		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Role,
+			&i.Scope,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

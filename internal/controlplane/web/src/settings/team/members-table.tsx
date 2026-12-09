@@ -20,7 +20,9 @@ const soleAdminHint = "At least one active admin is required";
 
 function roleChange(member: Member, role: UserRole): string {
   const word = displayRole(role).toLowerCase();
-  return `${memberName(member)} becomes ${/^[aeiou]/.test(word) ? "an" : "a"} ${word}`;
+  const article = /^[aeiou]/.test(word) ? "an" : "a";
+  const becomes = `${memberName(member)} becomes ${article} ${word}`;
+  return role === UserRole.ADMIN ? becomes : `${becomes} and loses each token they own that ${article} ${word} could not have`;
 }
 
 function LastSeen({ value }: { value: Timestamp | undefined }) {
@@ -99,7 +101,7 @@ function MemberRow({ member, you, soleAdmin, team, confirm }: { member: Member; 
     {asking?.key === disableKey && <ConfirmRow
       columns={columns}
       label={`Disable ${login}?`}
-      message={`${memberName(member)} can no longer sign in`}
+      message={`${memberName(member)} can no longer sign in, and the tokens they own stop working`}
       confirmLabel="Disable member"
       busyLabel="Disabling"
       busy={mine === "disable"}
