@@ -29,6 +29,7 @@ Each line is the whole index. Open the file only when its trigger fires.
 | --- | --- |
 | Sizing a change, or tempted to add a layer, option or helper | [Smallest change](references/principles/smallest-change.md) |
 | A symptom appears, or a fix is about to guard against it | [Fix root causes](references/principles/fix-root-causes.md) |
+| Two fixes have failed the same check | [Attack the premise](references/principles/attack-the-premise.md) |
 | About to write logic that branches or keeps state | [Model the domain](references/principles/model-the-domain.md) |
 | Work has more than one step | [End each step in a check](references/principles/end-each-step-in-a-check.md) |
 | Writing or keeping a test or check | [Show the check fails](references/principles/show-the-check-fails.md) |

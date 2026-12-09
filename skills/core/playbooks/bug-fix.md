@@ -7,7 +7,8 @@ Every line you ship traces to evidence about this bug. A change that "might help
    does. Write down the exact steps and the wrong output.
 2. **Find the cause.** List the explanations that fit, then rule them out with evidence until one
    is left. Read the real state as the code runs; do not guess it. See
-   [Fix root causes](../references/principles/fix-root-causes.md).
+   [Fix root causes](../references/principles/fix-root-causes.md). If earlier fixes for this bug
+   failed, see [Attack the premise](../references/principles/attack-the-premise.md) first.
 3. **Write the failing check.** A test or script that fails for the reason you found. Run it and
    keep the failing output. See [Show the check fails](../references/principles/show-the-check-fails.md).
 4. **Fix it at the cause.** The smallest change the evidence supports. Fix every other place with
