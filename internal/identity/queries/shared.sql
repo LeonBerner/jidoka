@@ -203,6 +203,10 @@ VALUES (sqlc.arg(id), sqlc.arg(name), sqlc.arg(token_hash), sqlc.arg(created_at)
 -- name: CountActiveTokensNamed :one
 SELECT COUNT(*) FROM tokens WHERE name = sqlc.arg(name) AND revoked_at IS NULL;
 
+-- name: CountTokensNamed :one
+-- Counts revoked tokens too: a name is never given to a new token twice.
+SELECT COUNT(*) FROM tokens WHERE name = sqlc.arg(name);
+
 -- name: RevokeToken :exec
 UPDATE tokens SET revoked_at = sqlc.arg(revoked_at) WHERE id = sqlc.arg(id) AND revoked_at IS NULL;
 

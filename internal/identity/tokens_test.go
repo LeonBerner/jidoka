@@ -97,7 +97,9 @@ func TestLegacyTokensWorkWithoutPrefixAndRegenerateKeepsNameAndRole(t *testing.T
 	}
 }
 
-func TestTokenNamesAreUniqueWhileActive(t *testing.T) {
+// A token name stays with the token that had it, so a new token never takes
+// over what a revoked one's runner held. Only regenerating reuses a name.
+func TestATokenNameIsNeverReused(t *testing.T) {
 	store := openStore(t)
 	token, err := store.CreateToken(t.Context(), "alice", RoleOperator)
 	if err != nil {
@@ -115,11 +117,14 @@ func TestTokenNamesAreUniqueWhileActive(t *testing.T) {
 	if err := store.RevokeToken(t.Context(), "alice"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("error = %v", err)
 	}
-	if _, err := store.CreateToken(t.Context(), "alice", RoleOperator); err != nil {
+	if _, err := store.CreateToken(t.Context(), "alice", RoleOperator); !errors.Is(err, ErrTokenNameUsed) {
+		t.Fatalf("a new token took a revoked token's name: error = %v", err)
+	}
+	if _, err := store.CreateToken(t.Context(), "alice-2", RoleOperator); err != nil {
 		t.Fatal(err)
 	}
 	tokens, err := store.ListTokens(t.Context())
-	if err != nil || len(tokens) != 2 || tokens[0].RevokedAt == nil || tokens[1].RevokedAt != nil {
+	if err != nil || len(tokens) != 2 || tokens[0].RevokedAt == nil || tokens[1].Name != "alice-2" {
 		t.Fatalf("tokens = %+v, err = %v", tokens, err)
 	}
 }

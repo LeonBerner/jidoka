@@ -14,6 +14,8 @@ type Querier interface {
 	AnyActiveTokenWithRole(ctx context.Context, role string) (bool, error)
 	CountActiveTokensNamed(ctx context.Context, name string) (int64, error)
 	CountActiveUsersWithRole(ctx context.Context, role string) (int64, error)
+	// Counts revoked tokens too: a name is never given to a new token twice.
+	CountTokensNamed(ctx context.Context, name string) (int64, error)
 	CountUsersByEmail(ctx context.Context, email string) (int64, error)
 	CountUsersByGitHubLogin(ctx context.Context, githubLogin string) (int64, error)
 	// Creates a client's bucket paid off, unless it has one. sqlc does not rewrite a named argument
