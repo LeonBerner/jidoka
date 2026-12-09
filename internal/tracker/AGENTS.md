@@ -4,8 +4,8 @@ The Tracker port: what the intake needs from an issue tracker, and nothing else.
 
 ## Owns
 
-- `internal/tracker`: the `Tracker` interface and the `Assignment`, `Reply` and `IssueState`
-  it passes.
+- `internal/tracker`: the `Tracker` and `LabelNames` interfaces and the `Assignment`, `Reply`
+  and `IssueState` that `Tracker` passes.
 
 ## Invariants
 

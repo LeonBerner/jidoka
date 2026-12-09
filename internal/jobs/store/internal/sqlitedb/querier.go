@@ -109,6 +109,7 @@ type Querier interface {
 	ListTouches(ctx context.Context, jobIds string) ([]ListTouchesRow, error)
 	// The jobs of a source that are working or waiting, with the request that made each.
 	ListTrackerJobs(ctx context.Context, arg ListTrackerJobsParams) ([]ListTrackerJobsRow, error)
+	ListTrackerLabelNames(ctx context.Context, scope string) ([]ListTrackerLabelNamesRow, error)
 	// SQLite locks the whole database for a writing transaction, so it has no row locks.
 	LockJob(ctx context.Context, id string) (Job, error)
 	// Reads the first job of a JSON array of IDs, in the array's order. SQLite has one writer at a
@@ -127,6 +128,7 @@ type Querier interface {
 	// Writes the lifecycle of a job, which is every column jobs.Decide decides.
 	SaveJob(ctx context.Context, arg SaveJobParams) error
 	SetCursor(ctx context.Context, arg SetCursorParams) error
+	SetTrackerLabelName(ctx context.Context, arg SetTrackerLabelNameParams) error
 }
 
 var _ Querier = (*Queries)(nil)

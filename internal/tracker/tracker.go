@@ -120,3 +120,14 @@ type Tracker interface {
 	// States reads issues by ID. An issue missing from the answer is gone.
 	States(ctx context.Context, issues []string) (map[string]IssueState, error)
 }
+
+// LabelNames remembers the name each of a tracker's labels had when the
+// tracker last saw it, and since when, so a tracker whose history shows each
+// label by its current name can tell a label put on before a rename from one
+// put on under the name it has now. Forgejo's timeline does that.
+type LabelNames interface {
+	// SeeLabels records the names labels have now, by label ID, for a tracker
+	// scope, and returns when each took the name it has. The time is zero for
+	// a label that has had its name since the scope first saw it.
+	SeeLabels(ctx context.Context, scope string, names map[string]string, now time.Time) (map[string]time.Time, error)
+}

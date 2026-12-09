@@ -7,8 +7,8 @@ A job's lifecycle, and the store that records it.
 - `internal/jobs`: the job state machine. `Decide(job, event, now)` returns the next job and its
   effects, with no I/O.
 - `internal/jobs/store`: the tables `jobs`, `job_entries`, `job_events`, `outbox`,
-  `human_touches` and `source_cursors`, and the transactions that change a
-  job and its runs together.
+  `human_touches`, `source_cursors` and `tracker_label_names`, and the transactions that
+  change a job and its runs together.
 
 ## Invariants
 
@@ -43,7 +43,7 @@ A job's lifecycle, and the store that records it.
   the job page and the stats read tables that `jidoka admin rebuild-projections`
   (`Store.RebuildProjections`) can rebuild from the log alone. A migration that adds, renames or
   drops a column of either table must also rewrite the snapshots. `job_entries`,
-  `outbox`, `source_cursors` and the runs are not projections.
+  `outbox`, `source_cursors`, `tracker_label_names` and the runs are not projections.
 - A job's log leaves and enters the database as it is stored (`export.go`, `jidoka admin
   export-events` and `import-events`). `Store.ImportEvents` checks every log before it writes
   one, then writes each job in a transaction of its own and builds the job's row and touches

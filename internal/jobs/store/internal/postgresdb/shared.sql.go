@@ -1578,6 +1578,35 @@ func (q *Queries) ListTrackerJobs(ctx context.Context, arg ListTrackerJobsParams
 	return items, nil
 }
 
+const listTrackerLabelNames = `-- name: ListTrackerLabelNames :many
+SELECT label_id, name, named_at FROM tracker_label_names WHERE scope = $1
+`
+
+type ListTrackerLabelNamesRow = sqlitedb.ListTrackerLabelNamesRow
+
+func (q *Queries) ListTrackerLabelNames(ctx context.Context, scope string) ([]ListTrackerLabelNamesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listTrackerLabelNames, scope)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTrackerLabelNamesRow
+	for rows.Next() {
+		var i ListTrackerLabelNamesRow
+		if err := rows.Scan(&i.LabelID, &i.Name, &i.NamedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markInputRead = `-- name: MarkInputRead :exec
 UPDATE job_entries SET consumed_by_run = $1
 WHERE job_id = $2 AND consumed_by_run IS NULL AND kind IN ($3, $4, $5, $6)
@@ -1753,5 +1782,22 @@ type SetCursorParams = sqlitedb.SetCursorParams
 
 func (q *Queries) SetCursor(ctx context.Context, arg SetCursorParams) error {
 	_, err := q.db.ExecContext(ctx, setCursor, arg.Source, arg.Repo, arg.Cursor)
+	return err
+}
+
+const setTrackerLabelName = `-- name: SetTrackerLabelName :exec
+INSERT INTO tracker_label_names(scope, label_id, name, named_at) VALUES($1, $2, $3, $4)
+ON CONFLICT(scope, label_id) DO UPDATE SET name = excluded.name, named_at = excluded.named_at
+`
+
+type SetTrackerLabelNameParams = sqlitedb.SetTrackerLabelNameParams
+
+func (q *Queries) SetTrackerLabelName(ctx context.Context, arg SetTrackerLabelNameParams) error {
+	_, err := q.db.ExecContext(ctx, setTrackerLabelName,
+		arg.Scope,
+		arg.LabelID,
+		arg.Name,
+		arg.NamedAt,
+	)
 	return err
 }
