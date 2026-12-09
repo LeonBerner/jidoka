@@ -185,22 +185,20 @@ func (g *GitHubIssues) Assignments(ctx context.Context, since time.Time) ([]trac
 				if !hasGitHubLabel(item.Labels, label) {
 					continue
 				}
-				actor, givenAt, err := g.labelActor(ctx, repo, item.Number, label)
+				changes, err := g.labelChanges(ctx, repo, item.Number)
 				if err != nil {
 					return nil, err
 				}
+				given := changes[strings.ToLower(label)]
 				issueRef := formatGitHubIssue(repo, item.Number)
 				issueURL := item.HTMLURL
 				if issueURL == "" {
 					issueURL = fmt.Sprintf("https://github.com/%s/issues/%d", repo, item.Number)
 				}
-				var labels []string
-				if len(item.Labels) > 0 {
-					labels = make([]string, 0, len(item.Labels))
-					for _, l := range item.Labels {
-						if l.Name != "" {
-							labels = append(labels, l.Name)
-						}
+				var labels []tracker.Label
+				for _, l := range item.Labels {
+					if l.Name != "" {
+						labels = append(labels, tracker.Label{Name: l.Name, By: changes[strings.ToLower(l.Name)].by})
 					}
 				}
 				assignments = append(assignments, tracker.Assignment{
@@ -212,8 +210,8 @@ func (g *GitHubIssues) Assignments(ctx context.Context, since time.Time) ([]trac
 					URL:        issueURL,
 					Repo:       repo,
 					Labels:     labels,
-					Actor:      actor,
-					GivenAt:    givenAt,
+					Actor:      given.by,
+					GivenAt:    given.at,
 					UpdatedAt:  item.UpdatedAt,
 				})
 			}
@@ -226,44 +224,45 @@ func (g *GitHubIssues) Assignments(ctx context.Context, since time.Time) ([]trac
 	return assignments, nil
 }
 
-// labelActor reads the issue's timeline to find the ID of who most recently
-// applied label. It fails closed (empty actor) if the timeline is truncated
-// past the page cap, if the label was subsequently removed, or if the event has
-// no actor.
-func (g *GitHubIssues) labelActor(ctx context.Context, repo string, number int, label string) (string, time.Time, error) {
+// labelChange is the last time a label went on or came off an issue: by is
+// the ID of who put it on, and empty when it came off or the actor is missing.
+type labelChange struct {
+	by string
+	at time.Time
+}
+
+// labelChanges reads the issue's timeline for the last change to each label,
+// by lowercase name. It fails closed, with no changes, if the timeline is
+// truncated past the page cap, as the newest change may be among those unread.
+func (g *GitHubIssues) labelChanges(ctx context.Context, repo string, number int) (map[string]labelChange, error) {
 	nextURL := fmt.Sprintf("%s/repos/%s/issues/%d/timeline?per_page=%d", g.endpoint(), repo, number, githubPageSize)
-	var actor string
-	var givenAt time.Time
+	changes := map[string]labelChange{}
 	for page := 0; page < maxGitHubTimelinePages && nextURL != ""; page++ {
 		var events []githubTimelineEvent
 		link, err := g.doJSON(ctx, repo, http.MethodGet, nextURL, nil, &events)
 		if err != nil {
-			return "", time.Time{}, err
+			return nil, err
 		}
 		for _, ev := range events {
-			if ev.Label == nil || !strings.EqualFold(ev.Label.Name, label) {
+			if ev.Label == nil || (ev.Event != "labeled" && ev.Event != "unlabeled") {
 				continue
 			}
-			switch ev.Event {
-			case "labeled":
-				if !ev.CreatedAt.Before(givenAt) {
-					actor, givenAt = ev.Actor.id(), ev.CreatedAt
-				}
-			case "unlabeled":
-				if !ev.CreatedAt.Before(givenAt) {
-					actor = ""
-					givenAt = ev.CreatedAt
-				}
+			name := strings.ToLower(ev.Label.Name)
+			if ev.CreatedAt.Before(changes[name].at) {
+				continue
 			}
+			change := labelChange{at: ev.CreatedAt}
+			if ev.Event == "labeled" {
+				change.by = ev.Actor.id()
+			}
+			changes[name] = change
 		}
 		nextURL = parseNextLink(link, g.endpoint())
 	}
-	// If more timeline pages remain, the newest labeling event may have been
-	// left unread; fail closed instead of trusting an older actor.
 	if nextURL != "" {
-		return "", time.Time{}, nil
+		return nil, nil
 	}
-	return actor, givenAt, nil
+	return changes, nil
 }
 
 // Start ensures the issue is open, applies the trigger label (and optional

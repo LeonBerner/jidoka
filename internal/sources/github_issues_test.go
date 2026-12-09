@@ -107,6 +107,16 @@ func (f *fakeGitHub) addIssue(repo string, number int, title, body, label, actor
 	return iss
 }
 
+// label has by put labels on an issue when it was last updated.
+func (f *fakeGitHub) label(issue *fakeGHStoredIssue, by string, names ...string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, name := range names {
+		issue.labels = append(issue.labels, name)
+		issue.timeline = append(issue.timeline, githubTimelineEvent{Event: "labeled", CreatedAt: issue.updatedAt, Actor: &githubUser{Login: by}, Label: &githubLabel{Name: name}})
+	}
+}
+
 func (f *fakeGitHub) addComment(repo string, number int, author, body string, at time.Time) int64 {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -1109,19 +1119,19 @@ func TestGitHubIssuesPipelineLabelRouting(t *testing.T) {
 
 	// 1. No pipeline label -> falls back to source default.
 	iss1 := p.fake.addIssue("owner/repo", 101, "Plain issue", "No pipeline label", "jidoka", "alice", p.now)
-	iss1.labels = append(iss1.labels, "bug")
+	p.fake.label(iss1, "alice", "bug")
 
 	// 2. pipeline:<name> (case-insensitive prefix, trimmed) -> routes to spec-and-build.
 	iss2 := p.fake.addIssue("owner/repo", 102, "Spec issue", "Use spec-and-build", "jidoka", "alice", p.now.Add(time.Second))
-	iss2.labels = append(iss2.labels, " Pipeline: spec-and-build ")
+	p.fake.label(iss2, "alice", " Pipeline: spec-and-build ")
 
 	// 3. PIPELINE:<name> with no space after the colon -> routes to cross-model-review.
 	iss3 := p.fake.addIssue("owner/repo", 103, "Review issue", "Use cross-model-review", "jidoka", "alice", p.now.Add(2*time.Second))
-	iss3.labels = append(iss3.labels, "PIPELINE:cross-model-review")
+	p.fake.label(iss3, "alice", "PIPELINE:cross-model-review")
 
 	// 4. Repeated pipeline: labels naming one pipeline -> accepted cleanly.
 	iss4 := p.fake.addIssue("owner/repo", 104, "Agreeing labels", "Same pipeline", "jidoka", "alice", p.now.Add(3*time.Second))
-	iss4.labels = append(iss4.labels, "pipeline:spec-and-build", "pipeline:spec-and-build")
+	p.fake.label(iss4, "alice", "pipeline:spec-and-build", "pipeline:spec-and-build")
 
 	p.poll(t)
 
@@ -1169,19 +1179,19 @@ func TestGitHubIssuesPipelineLabelValidationErrorsAndDedup(t *testing.T) {
 
 	// 1. Unknown pipeline.
 	iss1 := p.fake.addIssue("owner/repo", 201, "Unknown", "Body", "jidoka", "alice", p.now)
-	iss1.labels = append(iss1.labels, "pipeline:nonexistent")
+	p.fake.label(iss1, "alice", "pipeline:nonexistent")
 
 	// 2. Pipeline with required inputs.
 	iss2 := p.fake.addIssue("owner/repo", 202, "Required inputs", "Body", "jidoka", "alice", p.now.Add(time.Second))
-	iss2.labels = append(iss2.labels, "pipeline:deploy")
+	p.fake.label(iss2, "alice", "pipeline:deploy")
 
 	// 3. Conflicting pipeline labels.
 	iss3 := p.fake.addIssue("owner/repo", 203, "Conflicting", "Body", "jidoka", "alice", p.now.Add(2*time.Second))
-	iss3.labels = append(iss3.labels, "pipeline:spec-and-build", "pipeline:cross-model-review")
+	p.fake.label(iss3, "alice", "pipeline:spec-and-build", "pipeline:cross-model-review")
 
 	// 4. Unauthorized user applying trigger label with bad pipeline label -> ignored silently.
 	iss4 := p.fake.addIssue("owner/repo", 204, "Untrusted", "Body", "jidoka", "eve", p.now.Add(3*time.Second))
-	iss4.labels = append(iss4.labels, "pipeline:nonexistent")
+	p.fake.label(iss4, "eve", "pipeline:nonexistent")
 
 	p.poll(t)
 
@@ -1229,12 +1239,49 @@ func TestGitHubIssuesPipelineLabelValidationErrorsAndDedup(t *testing.T) {
 	// Fixing #201's label lets the next poll start the job with the valid pipeline.
 	p.now = p.now.Add(time.Minute)
 	p.fake.mu.Lock()
-	iss1.labels = []string{"jidoka", "pipeline:spec-and-build"}
+	iss1.labels = []string{"jidoka"}
 	iss1.updatedAt = p.now
 	p.fake.mu.Unlock()
+	p.fake.label(iss1, "alice", "pipeline:spec-and-build")
 	p.poll(t)
 	listed := p.jobs(t)
 	if len(listed) != 1 || listed[0].Title != "Unknown" || listed[0].Agent != "spec-and-build" {
 		t.Fatalf("jobs after fixing #201 = %+v, want #201 with spec-and-build", listed)
+	}
+}
+
+// A pipeline:<name> label chooses the pipeline only when someone who may start
+// jobs put it on.
+func TestGitHubIssuesPipelineLabelCountsOnlyFromAnAllowedUser(t *testing.T) {
+	p := newGHPolling(t, "owner/repo")
+	p.poller.Intake.Update("default", []string{"owner/repo"}, func(name string) (factory.Pipeline, bool) {
+		return factory.Pipeline{Name: name}, name == "default" || name == "deploy"
+	})
+	p.poll(t)
+	p.now = p.now.Add(time.Minute)
+
+	// alice hands the issue over, and eve, who may not start jobs, chose its pipeline.
+	issue := p.fake.addIssue("owner/repo", 301, "Chosen by eve", "Body", "jidoka", "alice", p.now)
+	p.fake.mu.Lock()
+	issue.labels = append(issue.labels, "pipeline:deploy")
+	issue.timeline = append(issue.timeline, githubTimelineEvent{Event: "labeled", CreatedAt: p.now.Add(-time.Second), Actor: &githubUser{Login: "eve"}, Label: &githubLabel{Name: "pipeline:deploy"}})
+	p.fake.mu.Unlock()
+	p.poll(t)
+	if listed := p.jobs(t); len(listed) != 0 {
+		t.Fatalf("jobs = %+v, want none", listed)
+	}
+	if comments := p.fake.issueComments("owner/repo", 301); len(comments) != 1 || !strings.Contains(comments[0], `"pipeline:deploy"`) {
+		t.Fatalf("comments = %q, want one naming the label", comments)
+	}
+
+	// alice puts the label on again herself, and the job starts with it.
+	p.now = p.now.Add(time.Minute)
+	p.fake.mu.Lock()
+	issue.timeline = append(issue.timeline, githubTimelineEvent{Event: "labeled", CreatedAt: p.now, Actor: &githubUser{Login: "alice"}, Label: &githubLabel{Name: "pipeline:deploy"}})
+	issue.updatedAt = p.now
+	p.fake.mu.Unlock()
+	p.poll(t)
+	if listed := p.jobs(t); len(listed) != 1 || listed[0].Agent != "deploy" {
+		t.Fatalf("jobs = %+v, want one on deploy", listed)
 	}
 }

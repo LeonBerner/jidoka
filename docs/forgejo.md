@@ -112,7 +112,7 @@ forges:
 | `label` | The trigger label. Defaults to `jidoka`. Create it in each repository |
 | `in_progress_label` | Optional label on the issue while its job runs. Create it too |
 | `repositories` | A subset of this server's `repositories` to watch. Defaults to all of them |
-| `pipeline` | The pipeline the jobs run. Defaults to `server.default_pipeline`. A `pipeline:<name>` label on the issue overrides it |
+| `pipeline` | The pipeline the jobs run. Defaults to `server.default_pipeline`. A `pipeline:<name>` label on the issue overrides it when someone in `allowed_users` put it on |
 | `poll_seconds` | How often Jidoka reads the issues. Minimum `10`, defaults to `60` |
 | `max_jobs_per_hour` | The most jobs the issues may start in an hour. Defaults to `10` |
 

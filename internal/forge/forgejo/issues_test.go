@@ -183,6 +183,23 @@ func TestForgejoIssuesStartOnlyTheJobsAnAllowedPersonLabelled(t *testing.T) {
 	}
 }
 
+// A pipeline:<name> label chooses the pipeline only when someone who may start
+// jobs put it on.
+func TestForgejoIssuesTakeAPipelineLabelOnlyFromAnAllowedPerson(t *testing.T) {
+	p := newTracking(t)
+	p.server.Update(func() { p.app.Labels = append(p.app.Labels, fakeforgejo.Label{ID: 4, Name: "pipeline:deploy"}) })
+	p.poll(t)
+	issue, _ := p.labelled("Chosen by eve", "alice", 1)
+	p.server.Label(issue, "eve", "pipeline:deploy", false, p.at(1))
+	p.poll(t)
+	if jobs := p.jobs(t); len(jobs) != 0 {
+		t.Fatalf("started %+v", jobs)
+	}
+	if _, _, comments := p.read(issue); len(comments) != 1 || !strings.Contains(comments[0].Body, `"pipeline:deploy" was not put on by someone who may start jobs`) {
+		t.Fatalf("comments = %+v", comments)
+	}
+}
+
 // A timeline longer than Jidoka reads may hide who labelled the issue last,
 // so no job starts.
 func TestForgejoIssuesFailClosedOnATimelineTooLongToRead(t *testing.T) {

@@ -181,8 +181,11 @@ trimmed), such as `pipeline:spec-and-build` or
 
 - The named pipeline is validated against the currently loaded factory pipelines (including changes
   applied live with `jidoka reload`).
-- If an issue has multiple `pipeline:` labels naming different pipelines, names a
-  pipeline that does not exist, or names a pipeline declaring required
+- A `pipeline:` label counts only when someone in `allowed_users` put it on, as the issue's
+  history shows, or created the issue with it.
+- If an issue has a `pipeline:` label put on by anyone else, has multiple `pipeline:` labels
+  naming different pipelines, names a pipeline that does not exist, or names a pipeline
+  declaring required
   [pipeline inputs](factory.md#pipeline-inputs) with no `default:`, Jidoka does not start a job
   and does not fall back to the default pipeline. Instead, it comments on the issue explaining why
   (once per assignment, not on every poll or edit).
