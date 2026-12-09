@@ -46,7 +46,9 @@ pull request they open, and what runners and forges report.
   control plane's own `github.auto_merge`. The merge goes through `guardedPull`, which checks
   the job is still shipping, and names the head commit whose checks passed.
 - A notification carries job metadata and the static gate message only, never prompts, gate
-  details or agent output, and it never blocks or fails a job (`notify_test.go`).
+  details or agent output, and it never blocks or fails a job (`notify_test.go`). Its `text` is
+  Slack markup with `&`, `<` and `>` escaped, so nothing it quotes can mention a channel or make
+  a link (`TestWebhookTextEscapesSlackControlCharacters`).
 - The outbox has one worker, which only the leader runs (`outbox.go`). It claims due rows by
   moving `next_attempt_at` out by `deliveryHold` in one conditional update, so two processes
   never send a row at once. A send that succeeds marks the row delivered. One that fails
