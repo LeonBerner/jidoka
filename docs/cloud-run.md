@@ -41,8 +41,10 @@ postgres://jidoka:REPLACE_WITH_STRONG_PASSWORD@/jidoka?host=/cloudsql/PROJECT_ID
 Jidoka configures `pgx/v5` with `QueryExecModeExec`, so it works out of the box behind **PgBouncer / Neon transaction poolers** without prepared-statement collisions:
 
 ```text
-postgresql://jidoka:REPLACE_WITH_STRONG_PASSWORD@db.example.com:5432/jidoka?sslmode=require
+postgresql://jidoka:REPLACE_WITH_STRONG_PASSWORD@db.example.com:5432/jidoka?sslmode=verify-full
 ```
+
+Jidoka refuses a database host on the network unless TLS checks its certificate: use `sslmode=verify-full`, or `verify-ca`. When the provider's CA is not in the system's trust store (RDS, for one), download it and add `&sslrootcert=/path/to/ca.pem`. A Unix socket or a loopback address, such as the Cloud SQL Auth Proxy's, needs neither.
 
 ---
 

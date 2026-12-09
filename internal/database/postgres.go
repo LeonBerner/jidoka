@@ -3,6 +3,7 @@ package database
 import (
 	"context"
 	"fmt"
+	"net"
 	"os"
 	"strconv"
 	"strings"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/stdlib"
 )
 
@@ -49,6 +51,9 @@ func openPostgres(dsn string) (*DB, error) {
 	if err != nil {
 		return nil, fmt.Errorf("parse postgres database URL (%s): %w", redacted, sanitizeDSNError(err, dsn, redacted))
 	}
+	if err := requireVerifiedTLS(cfg); err != nil {
+		return nil, fmt.Errorf("postgres database URL (%s): %w", redacted, err)
+	}
 	// QueryExecModeExec uses unnamed extended-protocol statements, avoiding
 	// prepared-statement collisions behind PgBouncer/Neon transaction poolers
 	// while preserving typed BYTEA binding.
@@ -75,6 +80,34 @@ func openPostgres(dsn string) (*DB, error) {
 		return nil, fmt.Errorf("migrate postgres database (%s): %w", redacted, sanitizeDSNError(err, dsn, redacted))
 	}
 	return &DB{sql: db, engine: Postgres, postgres: cfg}, nil
+}
+
+// requireVerifiedTLS refuses a connection to a host on the network unless TLS
+// checks the server's certificate, as sslmode=verify-full or verify-ca do. A
+// Unix socket or a loopback address never leaves the machine, so it may go
+// without. Every host is checked, including the fallbacks pgx tries next, which
+// is how sslmode=prefer and allow fall back to no TLS.
+func requireVerifiedTLS(cfg *pgx.ConnConfig) error {
+	targets := []*pgconn.FallbackConfig{{Host: cfg.Host, TLSConfig: cfg.TLSConfig}}
+	targets = append(targets, cfg.Fallbacks...)
+	for _, target := range targets {
+		if isLocalPostgresHost(target.Host) {
+			continue
+		}
+		tlsConfig := target.TLSConfig
+		if tlsConfig == nil || (tlsConfig.InsecureSkipVerify && tlsConfig.VerifyPeerCertificate == nil) {
+			return fmt.Errorf("host %s is reached without checking its certificate; use sslmode=verify-full (or verify-ca with sslrootcert), or connect over a Unix socket or loopback", target.Host)
+		}
+	}
+	return nil
+}
+
+func isLocalPostgresHost(host string) bool {
+	if strings.HasPrefix(host, "/") || host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 func sanitizeDSNError(err error, rawDSN, redacted string) error {

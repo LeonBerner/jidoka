@@ -23,6 +23,9 @@ Opens SQLite or PostgreSQL, migrates the schema, and hands every module a pool a
 - A SQLite database and its `-wal` and `-shm` files are readable only by their owner (mode
   0600), whether `Open` makes them or finds them
   (`TestSQLiteFilesAreReadableOnlyByTheirOwner`).
+- `Open` refuses a PostgreSQL host on the network unless TLS checks the server's certificate
+  (`sslmode=verify-full` or `verify-ca`), for every host pgx may try. A Unix socket or a
+  loopback address may go without (`TestPostgresRefusesARemoteHostWithoutVerifiedTLS`).
 - Every module stores a time with `Stamp`, so stored times compare correctly as text.
 - A `Channel`'s name holds the schema, so processes in different schemas of one database do
   not hear each other. `DB.Channel` is nil on SQLite. `Listen` returns once it listens.

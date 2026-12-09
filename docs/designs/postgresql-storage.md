@@ -41,12 +41,12 @@ This specification defines:
 
 | Priority | Source | Example |
 | --- | --- | --- |
-| 1 (highest) | `DATABASE_URL` environment variable | `postgresql://user:pass@host/db?sslmode=require` |
+| 1 (highest) | `DATABASE_URL` environment variable | `postgresql://user:pass@host/db?sslmode=verify-full` |
 | 2 | `server.database` in `config.yaml` | `.jidoka/tickets.db` |
 | 3 (default) | Built-in quickstart path | `.jidoka/tickets.db` |
 
 **Supported PostgreSQL DSN formats:**
-*   **TCP + TLS (Neon / RDS / Cloud SQL Private IP / self-hosted):** `postgresql://user:pass@db.example.com:5432/jidoka?sslmode=require`
+*   **TCP + TLS (Neon / RDS / Cloud SQL Private IP / self-hosted):** `postgresql://user:pass@db.example.com:5432/jidoka?sslmode=verify-full` (add `sslrootcert=/path/to/ca.pem` when the CA is not in the system's trust store). A host on the network without `verify-full` or `verify-ca` is refused.
 *   **Cloud SQL Unix socket (Cloud Run `--add-cloudsql-instances`):** `postgres://user:pass@/jidoka?host=/cloudsql/PROJECT:REGION:INSTANCE` *(note: empty URL host with `host=` query param)*
 *   **PgBouncer / Neon transaction pooler:** standard `postgresql://...` URL — works automatically because `DefaultQueryExecMode = pgx.QueryExecModeExec`.
 
