@@ -266,6 +266,13 @@ func TestFailClosedPublicStartupValidation(t *testing.T) {
 		t.Fatalf("explicit allow_token_only_public failed: %v", err)
 	}
 
+	// A public address must be HTTPS, or tokens and sessions cross the
+	// internet in the clear.
+	cfg.Server.PublicURL = "http://jidoka.example.com"
+	if _, err := New(cfg, stores, testFactory(), "v1", io.Discard); err == nil || !strings.Contains(err.Error(), "https://") {
+		t.Fatalf("a public http:// address started: %v", err)
+	}
+
 	// 3. auth.github.enabled requires public_url and OAuth env secrets.
 	cfg = testConfig()
 	cfg.Auth.GitHub.Enabled = true
