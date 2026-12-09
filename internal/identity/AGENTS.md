@@ -22,6 +22,9 @@ Who can act: team members, their browser sessions, invites, API tokens and GitHu
   a name a revoked token had (`ErrTokenNameUsed`, `TestATokenNameIsNeverReused`), so a runner's
   runs never pass to a token made later. A role identity does not know gets `ScopeNone`, which
   allows nothing.
+- A token belongs to the user shown its secret (`tokens.created_by`, from the `Maker` that made
+  or regenerated it), or to no one when made on the host. Disabling a user revokes the tokens
+  they own in the same transaction (`TestDisablingAUserRevokesTheTokensTheyOwn`).
 - A change to a user's role or status keeps at least one active admin (`ErrLastAdmin`,
   `TestConcurrentUpdateUserLastAdminPreserved`).
 - An OAuth transaction is consumed once (`TestConcurrentConsumeOAuthTransactionSingleUse`).

@@ -276,7 +276,10 @@ jidoka user enable <id-or-login>
 ```
 
 These commands open the database directly (SQLite or `DATABASE_URL`), so they work before the
-server starts. Revoking a token or disabling a user ends their active sessions.
+server starts. Revoking a token or disabling a user ends their active sessions. A token belongs to
+the person who was shown its secret: whoever made or last regenerated it in the web app, or the
+owner of the token they did it with. Disabling that person revokes it. A token made with
+`jidoka token create` belongs to no one.
 
 A full operator token can do everything except take runs. A scoped token (`read` or `run`)
 cannot sign in to the web app or manage tokens and projects. A runner token can poll for runs
