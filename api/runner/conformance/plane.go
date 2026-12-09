@@ -177,8 +177,12 @@ func (p *plane) take(ctx context.Context, stream int) *runnerv1.RunRequest {
 			} else {
 				p.invalid[run.RunID] = true
 			}
+			// The ready stops waiting as its run is held, under one lock, so
+			// a ready that comes in between counts each slot once.
 			if live, ok := p.live[stream]; ok {
 				live.readies--
+			} else if stream == exchangeStream {
+				p.waiting--
 			}
 			p.mu.Unlock()
 			return &run
@@ -553,10 +557,12 @@ func (p *plane) exchange(ctx context.Context, request *connect.Request[runnerv1.
 	}
 	p.waiting += readies
 	p.mu.Unlock()
+	// unanswered counts the readies take gave no run, which still wait.
+	unanswered := readies
 	defer func() {
 		p.mu.Lock()
 		defer p.mu.Unlock()
-		p.waiting -= readies
+		p.waiting -= unanswered
 	}()
 
 	var answers []runnerv1.ControlMessage
@@ -568,6 +574,7 @@ func (p *plane) exchange(ctx context.Context, request *connect.Request[runnerv1.
 			run := p.take(wait, exchangeStream)
 			cancel()
 			if run != nil {
+				unanswered--
 				answers = append(answers, runnerv1.ControlMessage{Run: run})
 			}
 		case message.Heartbeat != nil:
