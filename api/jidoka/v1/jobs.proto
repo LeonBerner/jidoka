@@ -625,6 +625,10 @@ message Run {
   google.protobuf.Timestamp started_at = 14;
   // ended_at is when the run ended. It is unset while the run goes.
   google.protobuf.Timestamp ended_at = 15;
+  // head_sha is set only on a merge gate run: the head of the job's pull
+  // request that the runs before it left, which the run checked out and
+  // judged.
+  string head_sha = 16;
 }
 
 // RunReport is what a run said about its work when it ended.

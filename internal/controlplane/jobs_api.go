@@ -463,6 +463,7 @@ func runMessage(run runstore.Run) *jidokav1.Run {
 		CancelRequested: run.CancelRequested,
 		StartedAt:       timestampPointer(run.StartedAt),
 		EndedAt:         timestampPointer(run.EndedAt),
+		HeadSha:         run.Head,
 	}
 	if report := run.Report; report != nil {
 		message.Report = &jidokav1.RunReport{Outcome: report.Outcome, Summary: report.Summary, FailedStep: report.FailedStep}

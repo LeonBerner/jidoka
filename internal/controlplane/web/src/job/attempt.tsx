@@ -6,7 +6,7 @@ import type { HistoryEntry, Job, PipelineStep, Run } from "@/gen/jidoka/v1/jobs_
 import type { Isolation } from "@/gen/jidoka/v1/runners_pb";
 import { waitingForRunner } from "../agents";
 import { useNow } from "../display";
-import { executionDuration, latestAction, noStepsNote, pipeline, runSpend, spendTitle, stitchExecution, type AttemptStatus, type StepView } from "../step-log";
+import { executionDuration, latestAction, noStepsNote, pipeline, runSpend, shortSha, spendTitle, stitchExecution, type AttemptStatus, type StepView } from "../step-log";
 import { PatchDownload } from "./patch-download";
 import { Pipeline } from "./pipeline";
 import { Step, StepsSkeleton, WorkspaceRestore } from "./step";
@@ -64,8 +64,9 @@ export function Attempt({ runs, number, pipelineSteps, waitingFor, waitingForLab
   const [chosen, setChosen] = useState({ name: "", times: 0 });
   const choose = (name: string) => setChosen(previous => ({ name, times: previous.times + 1 }));
   const headingID = `attempt-${number}`;
-  const nowStep = current?.name || (stitched.activeRestore ? "restore" : "");
-  const nowText = current ? action || "Working" : "Restoring workspace";
+  const restoring = stitched.activeRestore;
+  const nowStep = current?.name || (restoring?.head ? "checkout" : restoring ? "restore" : "");
+  const nowText = current ? action || "Working" : restoring?.head ? `Checking out ${shortSha(restoring.head)}` : "Restoring workspace";
 
   return <section data-attempt={number} aria-labelledby={headingID} className="flex min-w-0 flex-col gap-3">
     <header className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">

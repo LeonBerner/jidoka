@@ -2206,7 +2206,11 @@ type Run struct {
 	// started_at is when a runner started the run. It is unset while queued.
 	StartedAt *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
 	// ended_at is when the run ended. It is unset while the run goes.
-	EndedAt       *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=ended_at,json=endedAt,proto3" json:"ended_at,omitempty"`
+	EndedAt *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=ended_at,json=endedAt,proto3" json:"ended_at,omitempty"`
+	// head_sha is set only on a merge gate run: the head of the job's pull
+	// request that the runs before it left, which the run checked out and
+	// judged.
+	HeadSha       string `protobuf:"bytes,16,opt,name=head_sha,json=headSha,proto3" json:"head_sha,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2344,6 +2348,13 @@ func (x *Run) GetEndedAt() *timestamppb.Timestamp {
 		return x.EndedAt
 	}
 	return nil
+}
+
+func (x *Run) GetHeadSha() string {
+	if x != nil {
+		return x.HeadSha
+	}
+	return ""
 }
 
 // RunReport is what a run said about its work when it ended.
@@ -3838,7 +3849,7 @@ const file_jidoka_v1_jobs_proto_rawDesc = "" +
 	"\x04body\x18\x04 \x01(\tR\x04body\x129\n" +
 	"\n" +
 	"created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12&\n" +
-	"\x0fconsumed_by_run\x18\x06 \x01(\tR\rconsumedByRun\"\xce\x04\n" +
+	"\x0fconsumed_by_run\x18\x06 \x01(\tR\rconsumedByRun\"\xe9\x04\n" +
 	"\x03Run\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12)\n" +
 	"\x05state\x18\x02 \x01(\x0e2\x13.jidoka.v1.RunStateR\x05state\x12\x18\n" +
@@ -3857,7 +3868,8 @@ const file_jidoka_v1_jobs_proto_rawDesc = "" +
 	"\x10cancel_requested\x18\r \x01(\bR\x0fcancelRequested\x129\n" +
 	"\n" +
 	"started_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x125\n" +
-	"\bended_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\aendedAtB\t\n" +
+	"\bended_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\aendedAt\x12\x19\n" +
+	"\bhead_sha\x18\x10 \x01(\tR\aheadShaB\t\n" +
 	"\a_tokensB\v\n" +
 	"\t_cost_usd\"`\n" +
 	"\tRunReport\x12\x18\n" +
