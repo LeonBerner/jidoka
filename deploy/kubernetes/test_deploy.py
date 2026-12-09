@@ -166,4 +166,26 @@ class DeploymentTests(unittest.TestCase):
             with self.assertRaises(ValueError):fake.run(image,IMAGE,revision,'unused')
         self.assertEqual(fake.calls,[])
 
+
+class ImageTests(unittest.TestCase):
+    repo=Path(__file__).resolve().parents[2]
+
+    def test_every_image_we_build_starts_from_a_digest(self):
+        dockerfiles=[self.repo/'deploy/kubernetes/runner.Dockerfile',self.repo/'deploy/kubernetes/control-plane.Dockerfile',self.repo/'deploy/cloudrun/Dockerfile']
+        for dockerfile in dockerfiles:
+            for line in re.findall(r'(?m)^FROM .*$',dockerfile.read_text()):
+                self.assertRegex(line,r'^FROM (--platform=\S+ )?\S+:\S+@sha256:[0-9a-f]{64}( AS \S+)?$',dockerfile.name)
+
+    def test_the_runner_installs_the_agent_clis_from_the_lockfile(self):
+        dockerfile=(self.repo/'deploy/kubernetes/runner.Dockerfile').read_text()
+        self.assertIn('npm ci',dockerfile)
+        self.assertNotRegex(dockerfile,r'npm (install|i)\b')
+        lock=json.loads((self.repo/'deploy/kubernetes/agent-clis/package-lock.json').read_text())
+        manifest=json.loads((self.repo/'deploy/kubernetes/agent-clis/package.json').read_text())
+        self.assertEqual(lock['packages']['']['dependencies'],manifest['dependencies'])
+        for name,version in manifest['dependencies'].items():
+            self.assertRegex(version,r'^\d+\.\d+\.\d+$',name)
+        for path,package in lock['packages'].items():
+            if path:self.assertTrue(package.get('integrity','').startswith('sha512-'),path)
+
 if __name__=='__main__':unittest.main()

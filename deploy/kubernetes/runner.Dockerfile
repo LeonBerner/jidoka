@@ -1,4 +1,4 @@
-FROM --platform=$BUILDPLATFORM golang:1.26.11-bookworm AS build
+FROM --platform=$BUILDPLATFORM golang:1.26.11-bookworm@sha256:ea47ee45f1284d60f9cc09cb2c3bb4f508c256b640bd8bb30342ff13d1adcb52 AS build
 ARG TARGETARCH
 ARG VERSION=development
 WORKDIR /src
@@ -7,15 +7,17 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -trimpath -ldflags="-X main.version=${VERSION}" -o /jidoka ./cmd/jidoka
 
-FROM golang:1.26.11-bookworm AS target-toolchain
+FROM golang:1.26.11-bookworm@sha256:ea47ee45f1284d60f9cc09cb2c3bb4f508c256b640bd8bb30342ff13d1adcb52 AS target-toolchain
 
-FROM node:22.22.2-bookworm-slim
+FROM node:22.22.2-bookworm-slim@sha256:9f6d5975c7dca860947d3915877f85607946403fc55349f39b4bc3688448bb6e
 ARG TARGETARCH
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git curl python3 build-essential procps && rm -rf /var/lib/apt/lists/*
-ARG CODEX_VERSION=0.157.1
-RUN npm install -g "@openai/codex@${CODEX_VERSION}"
-ARG CLAUDE_CODE_VERSION=2.1.319
-RUN npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
+COPY deploy/kubernetes/agent-clis/package.json deploy/kubernetes/agent-clis/package-lock.json /opt/agent-clis/
+RUN cd /opt/agent-clis \
+    && npm ci --omit=dev --no-audit --no-fund \
+    && ln -s /opt/agent-clis/node_modules/.bin/codex /usr/local/bin/codex \
+    && ln -s /opt/agent-clis/node_modules/.bin/claude /usr/local/bin/claude \
+    && codex --version && claude --version
 ARG GH_VERSION=2.102.0
 RUN cd /tmp \
     && curl -fsSLO "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_${TARGETARCH}.tar.gz" \
