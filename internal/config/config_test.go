@@ -34,8 +34,10 @@ func TestLoadConfigAppliesDefaults(t *testing.T) {
 	if loaded.Path() != path {
 		t.Fatalf("path = %q", loaded.Path())
 	}
-	if !loaded.GitHub.AutoMerges() {
-		t.Fatal("auto-merge is off by default")
+	// A person merges every pull request until github.auto_merge: true says
+	// Jidoka may.
+	if loaded.GitHub.AutoMerges() {
+		t.Fatal("auto-merge is on by default")
 	}
 	if loaded.GitHub.StewardRetryLimit() != DefaultStewardRetries {
 		t.Fatalf("steward_retries default = %d, want %d", loaded.GitHub.StewardRetryLimit(), DefaultStewardRetries)
