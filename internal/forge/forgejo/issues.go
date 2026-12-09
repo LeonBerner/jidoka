@@ -119,7 +119,7 @@ func (t *Issues) Assignments(ctx context.Context, since time.Time) ([]tracker.As
 			if !found.UpdatedAt.After(since) {
 				continue
 			}
-			actor, givenAt, err := t.labelActor(ctx, repo, found.Number)
+			changes, err := t.labelChanges(ctx, repo, found.Number)
 			if err != nil {
 				return nil, err
 			}
@@ -128,9 +128,10 @@ func (t *Issues) Assignments(ctx context.Context, since time.Time) ([]tracker.As
 			if link == "" {
 				link = issueURL(repo, found.Number)
 			}
-			labels := make([]string, 0, len(found.Labels))
+			given := changes[strings.ToLower(t.options.Label)]
+			labels := make([]tracker.Label, 0, len(found.Labels))
 			for _, on := range found.Labels {
-				labels = append(labels, on.Name)
+				labels = append(labels, tracker.Label{Name: on.Name, By: changes[strings.ToLower(on.Name)].by})
 			}
 			assignments = append(assignments, tracker.Assignment{
 				Key:        TrackerName + ":" + reference,
@@ -141,8 +142,8 @@ func (t *Issues) Assignments(ctx context.Context, since time.Time) ([]tracker.As
 				URL:        link,
 				Repo:       repo.String(),
 				Labels:     labels,
-				Actor:      actor,
-				GivenAt:    givenAt,
+				Actor:      given.by,
+				GivenAt:    given.at,
 				UpdatedAt:  found.UpdatedAt,
 			})
 		}
@@ -166,31 +167,41 @@ func (t *Issues) labelled(ctx context.Context, repo forge.RepoRef, query url.Val
 	}), nil
 }
 
-// labelActor reads the ID of who last put the trigger label on an issue, and
-// when. It fails closed, with no actor, when the label last came off, when the
-// account that put it on is gone, or when the timeline is longer than Jidoka
-// reads.
-func (t *Issues) labelActor(ctx context.Context, repo forge.RepoRef, number int) (string, time.Time, error) {
+// labelChange is the last time a label went on or came off an issue: by is
+// the ID of who put it on, and empty when it came off or the account is gone.
+type labelChange struct {
+	by string
+	at time.Time
+}
+
+// labelChanges reads the issue's timeline for the last change to each label,
+// by lowercase name. It fails closed, with no changes, when the timeline is
+// longer than Jidoka reads.
+func (t *Issues) labelChanges(ctx context.Context, repo forge.RepoRef, number int) (map[string]labelChange, error) {
 	path := fmt.Sprintf("%s/issues/%d/timeline", repoPath(repo), number)
 	events, err := list[timelineEvent](ctx, t.client, path, nil, maxTimelinePages+1, nil)
 	if err != nil {
-		return "", time.Time{}, err
+		return nil, err
 	}
 	if len(events) > maxTimelinePages*pageSize {
-		return "", time.Time{}, nil
+		return nil, nil
 	}
-	var actor string
-	var givenAt time.Time
+	changes := map[string]labelChange{}
 	for _, event := range events {
-		if event.Type != "label" || event.Label == nil || !strings.EqualFold(event.Label.Name, t.options.Label) || event.CreatedAt.Before(givenAt) {
+		if event.Type != "label" || event.Label == nil {
 			continue
 		}
-		givenAt, actor = event.CreatedAt, ""
-		if event.Body == "1" {
-			actor = event.User.id()
+		name := strings.ToLower(event.Label.Name)
+		if event.CreatedAt.Before(changes[name].at) {
+			continue
 		}
+		change := labelChange{at: event.CreatedAt}
+		if event.Body == "1" {
+			change.by = event.User.id()
+		}
+		changes[name] = change
 	}
-	return actor, givenAt, nil
+	return changes, nil
 }
 
 // Start opens the issue, puts the trigger and in-progress labels on, and

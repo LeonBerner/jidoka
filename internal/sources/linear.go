@@ -84,6 +84,7 @@ type linearIssue struct {
 	} `json:"project"`
 	Labels struct {
 		Nodes []struct {
+			ID   string `json:"id"`
 			Name string `json:"name"`
 		} `json:"nodes"`
 	} `json:"labels"`
@@ -99,10 +100,49 @@ type linearIssue struct {
 
 // linearChange is one entry in an issue's history.
 type linearChange struct {
-	CreatedAt    time.Time   `json:"createdAt"`
-	ActorID      string      `json:"actorId"`
-	ToAssigneeID string      `json:"toAssigneeId"`
-	ToDelegate   *linearUser `json:"toDelegate"`
+	CreatedAt       time.Time   `json:"createdAt"`
+	ActorID         string      `json:"actorId"`
+	ToAssigneeID    string      `json:"toAssigneeId"`
+	ToDelegate      *linearUser `json:"toDelegate"`
+	AddedLabelIDs   []string    `json:"addedLabelIds"`
+	RemovedLabelIDs []string    `json:"removedLabelIds"`
+}
+
+// history is the issue's history as read, and whether Linear cut it short.
+// Linear lists history newest first and leaves out what is past
+// linearHistory, so the entries left out are older than every entry read only
+// when the page read is newest first. A cut page in any other order is not
+// trusted at all, and ok is false.
+func (issue linearIssue) history() (history []linearChange, cut, ok bool) {
+	history, cut = issue.History.Nodes, issue.History.PageInfo.HasNextPage
+	newestFirst := slices.IsSortedFunc(history, func(a, b linearChange) int { return b.CreatedAt.Compare(a.CreatedAt) })
+	return history, cut, !cut || newestFirst
+}
+
+// labelledBy finds who put the label with this ID on the issue: the actor of
+// the latest history entry that added or removed it, which is no one for a
+// removal or for an entry with no actor. A label no entry mentions was on the
+// issue when it was created, so its creator put it on. When Linear left some
+// history out, a label no entry read mentions was put on by someone unknown.
+func (issue linearIssue) labelledBy(label string) string {
+	history, cut, ok := issue.history()
+	if !ok {
+		return ""
+	}
+	var latest *linearChange
+	for index, entry := range history {
+		changed := slices.Contains(entry.AddedLabelIDs, label) || slices.Contains(entry.RemovedLabelIDs, label)
+		if changed && (latest == nil || entry.CreatedAt.After(latest.CreatedAt)) {
+			latest = &history[index]
+		}
+	}
+	switch {
+	case latest != nil && slices.Contains(latest.AddedLabelIDs, label):
+		return latest.ActorID
+	case latest == nil && !cut && issue.Creator != nil:
+		return issue.Creator.ID
+	}
+	return ""
 }
 
 // givenToApp is the part of an issue filter that matches issues delegated or
@@ -117,8 +157,8 @@ func (l *Linear) givenToApp() string {
 func (l *Linear) Assignments(ctx context.Context, since time.Time) ([]tracker.Assignment, error) {
 	query := fmt.Sprintf(`query Assigned($after: String) {
   issues(first: %d, after: $after, orderBy: updatedAt, filter: {%s, updatedAt: {gt: %s}}) {
-    nodes { id identifier title description url createdAt updatedAt creator { id } team { key } project { id name } labels { nodes { name } }
-      history(first: %d) { nodes { createdAt actorId toAssigneeId toDelegate { id } } pageInfo { hasNextPage } } }
+    nodes { id identifier title description url createdAt updatedAt creator { id } team { key } project { id name } labels { nodes { id name } }
+      history(first: %d) { nodes { createdAt actorId toAssigneeId toDelegate { id } addedLabelIds removedLabelIds } pageInfo { hasNextPage } } }
     pageInfo { hasNextPage endCursor }
   }
 }`, linearPage, l.givenToApp(), quote(since.UTC().Format(time.RFC3339Nano)), linearHistory)
@@ -167,12 +207,9 @@ func (l *Linear) assignment(issue linearIssue) tracker.Assignment {
 	if issue.Project != nil {
 		assignment.ProjectID, assignment.Project = issue.Project.ID, issue.Project.Name
 	}
-	if len(issue.Labels.Nodes) > 0 {
-		assignment.Labels = make([]string, 0, len(issue.Labels.Nodes))
-		for _, label := range issue.Labels.Nodes {
-			if label.Name != "" {
-				assignment.Labels = append(assignment.Labels, label.Name)
-			}
+	for _, label := range issue.Labels.Nodes {
+		if label.Name != "" {
+			assignment.Labels = append(assignment.Labels, tracker.Label{Name: label.Name, By: issue.labelledBy(label.ID)})
 		}
 	}
 	return assignment
@@ -183,17 +220,11 @@ func (l *Linear) assignment(issue linearIssue) tracker.Assignment {
 // no actor, such as one an integration or a Linear automation made, leaves who
 // gave it unknown. An issue given to the app as it was created often has no
 // such entry, as Linear folds the delegation into the creation, so then it is
-// whoever created the issue.
-//
-// Linear lists history newest first and leaves out what is past
-// linearHistory. The entries left out are older than every entry read only
-// when the page read is newest first, so a cut history in any other order
-// leaves who gave the issue unknown. A cut history never falls back to the
-// creator, as the entry that gave the issue may be among those left out.
+// whoever created the issue. A cut history never falls back to the creator, as
+// the entry that gave the issue may be among those left out.
 func (l *Linear) givenBy(issue linearIssue) (string, time.Time) {
-	history := issue.History.Nodes
-	cut := issue.History.PageInfo.HasNextPage
-	if cut && !slices.IsSortedFunc(history, func(a, b linearChange) int { return b.CreatedAt.Compare(a.CreatedAt) }) {
+	history, cut, ok := issue.history()
+	if !ok {
 		return "", time.Time{}
 	}
 	var latest *linearChange

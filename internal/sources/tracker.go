@@ -89,7 +89,7 @@ func (rules TrackerRules) checkActor(actor string) string {
 // an issue label (pipeline:<name>), or the reason the labels could not be
 // resolved.
 func (rules TrackerRules) Pipeline(assignment tracker.Assignment) (string, bool, string) {
-	selected, err := pipelineFromLabels(assignment.Labels)
+	selected, err := rules.pipelineFromLabels(assignment.Labels)
 	if err != nil {
 		return "", true, err.Error()
 	}
@@ -102,18 +102,22 @@ func (rules TrackerRules) Pipeline(assignment tracker.Assignment) (string, bool,
 // pipelineFromLabels extracts an explicit pipeline name from issue labels
 // matching pipeline:<name> (case-insensitive prefix, whitespace trimmed). It
 // returns ("", nil) when no pipeline label is present, and an error when a
-// label is empty or multiple labels name different pipelines.
-func pipelineFromLabels(labels []string) (string, error) {
+// label is empty, was put on by someone who may not start jobs, or multiple
+// labels name different pipelines.
+func (rules TrackerRules) pipelineFromLabels(labels []tracker.Label) (string, error) {
 	var selected string
 	var distinct []string
-	for _, raw := range labels {
-		trimmed := strings.TrimSpace(raw)
+	for _, label := range labels {
+		trimmed := strings.TrimSpace(label.Name)
 		name, ok := cutPipelineLabel(trimmed)
 		if !ok {
 			continue
 		}
 		if name == "" {
 			return "", fmt.Errorf("label %q does not name a pipeline", trimmed)
+		}
+		if !rules.isAllowed(label.By) {
+			return "", fmt.Errorf("label %q was not put on by someone who may start jobs", trimmed)
 		}
 		if !slices.Contains(distinct, name) {
 			distinct = append(distinct, name)

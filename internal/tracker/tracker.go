@@ -34,9 +34,9 @@ type Assignment struct {
 	// Repo names the repository directly (owner/name) for trackers that live
 	// inside a repository, such as GitHub Issues.
 	Repo string
-	// Labels are the issue's label names. A pipeline:<name> label
-	// overrides the source's configured default pipeline.
-	Labels []string
+	// Labels are the issue's labels. A pipeline:<name> label put on by an
+	// allowed user overrides the source's configured default pipeline.
+	Labels []Label
 	// Actor is the tracker's ID for the user who made the assignment, never a
 	// login or name, which can change hands. Empty means it could not be found,
 	// and the assignment is ignored.
@@ -45,6 +45,14 @@ type Assignment struct {
 	// that could not be found.
 	GivenAt   time.Time
 	UpdatedAt time.Time
+}
+
+// Label is a label on an issue, and who put it there.
+type Label struct {
+	Name string
+	// By is the tracker's ID for the user who last put the label on. Empty
+	// means it could not be found.
+	By string
 }
 
 // Reply is a comment a person left on an issue that Jidoka has a job for.

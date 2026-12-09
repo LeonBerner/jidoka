@@ -230,7 +230,7 @@ func (f *fakeLinear) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if !strings.Contains(request.Query, "creator { id }") {
 				node.Creator = nil
 			}
-			if !strings.Contains(request.Query, "labels { nodes { name } }") {
+			if !strings.Contains(request.Query, "labels { nodes { id name } }") {
 				node.Labels.Nodes = nil
 			}
 			// Linear lists the newest history first and leaves out the rest.
@@ -433,7 +433,7 @@ func TestAnAssignmentStartsOneJob(t *testing.T) {
 			query = sent
 		}
 	}
-	for _, want := range []string{`assignee: {id: {eq: "app-user"}}`, "project { id name }", "labels { nodes { name } }", "toAssigneeId"} {
+	for _, want := range []string{`assignee: {id: {eq: "app-user"}}`, "project { id name }", "labels { nodes { id name } }", "toAssigneeId"} {
 		if !strings.Contains(query, want) {
 			t.Fatalf("query lacks %s:\n%s", want, query)
 		}
@@ -1486,15 +1486,51 @@ func TestAnIssueThatMapsToNoRepositoryIsToldOnce(t *testing.T) {
 	}
 }
 
+// setLabels has octo, who may start jobs, put labels on an issue.
 func (f *fakeLinear) setLabels(id string, names ...string) {
+	f.label(id, "octo", names...)
+}
+
+// label has by put labels on an issue when it was last updated, in place of
+// the labels it had. An empty by leaves no history entry, as when the issue
+// was created with them.
+func (f *fakeLinear) label(id, by string, names ...string) {
 	f.set(id, func(issue *fakeIssue) {
 		issue.Labels.Nodes = make([]struct {
+			ID   string `json:"id"`
 			Name string `json:"name"`
 		}, len(names))
+		var added []string
 		for i, name := range names {
-			issue.Labels.Nodes[i].Name = name
+			issue.Labels.Nodes[i].ID, issue.Labels.Nodes[i].Name = fmt.Sprintf("label-%d", i), name
+			added = append(added, issue.Labels.Nodes[i].ID)
+		}
+		if by != "" {
+			issue.History.Nodes = append(issue.History.Nodes, linearChange{CreatedAt: issue.UpdatedAt, ActorID: by, AddedLabelIDs: added})
 		}
 	})
+}
+
+// A pipeline:<name> label chooses the pipeline only when someone who may start
+// jobs put it on, or created the issue with it.
+func TestLinearPipelineLabelCountsOnlyFromAnAllowedUser(t *testing.T) {
+	p := newPolling(t)
+	p.poller.Intake.Update("default", []string{"owner/repo"}, func(name string) (factory.Pipeline, bool) {
+		return factory.Pipeline{Name: name}, name == "default" || name == "deploy"
+	})
+	p.poll(t)
+	p.now = p.now.Add(time.Minute)
+	p.linear.delegate("chosen", "ENG", "octo", p.now)
+	p.linear.label("chosen", "mallory", "pipeline:deploy")
+	p.linear.delegateAtCreation("made", "ENG", "octo", p.now.Add(time.Second), false)
+	p.linear.label("made", "", "pipeline:deploy")
+	p.poll(t)
+	if listed := p.jobs(t); len(listed) != 1 || listed[0].Title != "Fix made" || listed[0].Agent != "deploy" {
+		t.Fatalf("jobs = %+v, want only the one octo created with its label", listed)
+	}
+	if comments := p.linear.comments["chosen"]; len(comments) != 1 || !strings.Contains(comments[0], `"pipeline:deploy"`) {
+		t.Fatalf("comments = %q, want one naming the label", comments)
+	}
 }
 
 func TestLinearPipelineLabelRouting(t *testing.T) {
