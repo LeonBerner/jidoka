@@ -38,6 +38,15 @@ func ValidateBaseSHA(sha string) error {
 	return fmt.Errorf("base commit %q is not a full commit SHA", sha)
 }
 
+// ValidateHeadSHA validates the optional pull request head a merge gate run
+// judges, which must be a full commit name as ValidateBaseSHA says.
+func ValidateHeadSHA(sha string) error {
+	if sha == "" || fullCommitSHA.MatchString(sha) {
+		return nil
+	}
+	return fmt.Errorf("pull request head %q is not a full commit SHA", sha)
+}
+
 // RunBaseRef is what a run's steps branch from and diff against: the commit
 // the job starts from when it has one, and else BaseRef(baseBranch).
 func RunBaseRef(baseBranch, baseSHA string) string {

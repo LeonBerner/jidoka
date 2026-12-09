@@ -61,7 +61,12 @@ type RunRequest struct {
 	// BaseSHA is the commit the job starts from in place of BaseBranch's tip,
 	// such as the commit an eval job's original job started from. Steps get it
 	// as JIDOKA_BASE_SHA and as JIDOKA_BASE_REF. Empty starts from the tip.
-	BaseSHA string            `json:"base_sha,omitempty"`
+	BaseSHA string `json:"base_sha,omitempty"`
+	// HeadSHA is set only for a merge gate run: the head of the job's pull
+	// request that the runs before it left, which the run checks out and
+	// judges. Steps get it as JIDOKA_HEAD_SHA. The run restores no checkpoint
+	// and saves none.
+	HeadSHA string            `json:"head_sha,omitempty"`
 	Vars    map[string]string `json:"vars,omitempty"`
 	Inputs  map[string]string `json:"inputs,omitempty"`
 	Prompt  string            `json:"prompt"`

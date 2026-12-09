@@ -35,6 +35,8 @@ uses it.
   Docker and Kubernetes runners run this same code inside their container, through `RunInside`.
 - A timeout or cancel stops the step's whole process tree: SIGTERM, then a kill after `stopGrace`.
 - A checkpoint over `runnerv1.MaxPatchBytes` fails closed. It is never cut short.
+- A merge gate run (`RunRequest.HeadSHA` set) saves no checkpoint, and its steps get the head
+  as `JIDOKA_HEAD_SHA`. A head that is not a full commit SHA fails the run before any step.
 - When a run ends with a git repository in its workspace, `captureChange` reports the committed
   change since the commit the job started from: `RunRequest.BaseSHA` when set, else the merge
   base of `HEAD` and the base branch. A step gets that commit as `JIDOKA_BASE_SHA` and as

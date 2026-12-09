@@ -56,6 +56,7 @@ var runRequest = RunRequest{
 	Branch:      "jidoka/j_0123456789abcdef",
 	BaseBranch:  "main",
 	BaseSHA:     "5555555555555555555555555555555555555555",
+	HeadSHA:     "6666666666666666666666666666666666666666",
 	Vars:        map[string]string{"repo": "owner/repo"},
 	Inputs:      map[string]string{"issue": "42"},
 	Prompt:      "Fix the bug.",

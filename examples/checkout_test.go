@@ -128,6 +128,17 @@ func TestCheckoutBranchesFromTheJobsBaseCommit(t *testing.T) {
 	}
 }
 
+func TestAMergeGateRunChecksOutThePullRequestsHead(t *testing.T) {
+	head, base := strings.Repeat("b", 40), strings.Repeat("a", 40)
+	branch, _, output, err := runCheckoutScript(t, 0, false, "JIDOKA_HEAD_SHA="+head, "JIDOKA_BASE_SHA="+base)
+	if err != nil {
+		t.Fatalf("checkout.sh failed: %v\noutput:\n%s", err, output)
+	}
+	if branch != "jidoka/j_1 "+head {
+		t.Fatalf("switched to %q, want jidoka/j_1 at the head %s", branch, head)
+	}
+}
+
 // The shipped factory reaches the forge only through jidoka, so it works on
 // any forge. A user's own factory may still call gh on GitHub.
 func TestTheShippedFactoryNeverCallsGH(t *testing.T) {
