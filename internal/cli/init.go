@@ -39,9 +39,10 @@ var (
 )
 
 type initOptions struct {
-	repos  []string
-	handle string
-	login  bool
+	repos   []string
+	handle  string
+	login   bool
+	sandbox bool
 }
 
 func newInitCommand(options *commandOptions) *cobra.Command {
@@ -65,11 +66,12 @@ func newInitCommand(options *commandOptions) *cobra.Command {
 	command.Flags().StringSliceVar(&initOpts.repos, "repo", nil, "GitHub repository to allow, as owner/name (repeatable)")
 	command.Flags().StringVar(&initOpts.handle, "handle", "", "GitHub login that commits and comments are made under")
 	command.Flags().BoolVar(&initOpts.login, "login", false, "configure runner.yaml with env: [] and login: true to use this machine's CLI logins (with the sandbox, copied into each run's private home)")
+	command.Flags().BoolVar(&initOpts.sandbox, "sandbox", false, "configure runner.yaml to run every step in the sandbox: Seatbelt on macOS, bubblewrap on Linux")
 	return command
 }
 
 func validateInitOptions(opts initOptions, handleChanged bool) (initOptions, error) {
-	cleaned := initOptions{login: opts.login}
+	cleaned := initOptions{login: opts.login, sandbox: opts.sandbox}
 	handle := strings.TrimSpace(opts.handle)
 	if handleChanged || handle != "" {
 		if !initHandlePattern.MatchString(handle) {
@@ -167,6 +169,13 @@ func customizeInitConfig(body []byte, opts initOptions) ([]byte, error) {
 }
 
 func customizeInitRunner(body []byte, opts initOptions) ([]byte, error) {
+	if opts.sandbox {
+		target := []byte("\n# sandbox:\n#   enabled: true\n")
+		if !bytes.Contains(body, target) {
+			return nil, errors.New("customize runner.yaml: default sandbox placeholder not found")
+		}
+		body = bytes.Replace(body, target, []byte("\nsandbox:\n  enabled: true\n"), 1)
+	}
 	if !opts.login {
 		return body, nil
 	}

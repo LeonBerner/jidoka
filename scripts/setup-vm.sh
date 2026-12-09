@@ -40,7 +40,24 @@ fi
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y ca-certificates curl git gh jq openssh-client tar
+apt-get install -y bubblewrap ca-certificates curl git gh jq openssh-client tar
+
+# The runner sandboxes each step with bwrap, which needs unprivileged user
+# namespaces. Ubuntu 23.10 and later allow them only to a program whose
+# AppArmor profile permits them, and ship none for bwrap.
+if [[ $(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null || echo 0) == 1 && ! -e /etc/apparmor.d/bwrap ]]; then
+  apt-get install -y apparmor
+  cat >/etc/apparmor.d/bwrap <<'PROFILE'
+abi <abi/4.0>,
+include <tunables/global>
+
+profile bwrap /usr/bin/bwrap flags=(unconfined) {
+  userns,
+  include if exists <local/bwrap>
+}
+PROFILE
+  apparmor_parser -r /etc/apparmor.d/bwrap
+fi
 
 # The control plane and the runner run as separate users, so an agent the
 # runner starts cannot read the control plane's database, environment or keys.
@@ -64,16 +81,17 @@ done
 runtime_home=$(home_of "$runtime_user")
 runner_home=$(home_of "$runner_user")
 
-# Codex and Claude Code use per-user credentials, so install their standalone
-# distributions as the account that runs them. The runner's unit puts its
-# ~/.local/bin on PATH; nothing links them into root's PATH, where an agent
-# could replace what root runs.
-runuser -u "$runner_user" -- env HOME="$runner_home" \
-  bash -c 'curl -fsSL https://chatgpt.com/codex/install.sh | sh'
-runuser -u "$runner_user" -- env HOME="$runner_home" \
-  bash -c 'curl -fsSL https://claude.ai/install.sh | bash'
+# root installs Codex and Claude Code under agent_home, where the runner's
+# user, and so every step, can run them but not change them, so no job can
+# replace what a later one starts. The runner's unit puts agent_home's
+# .local/bin on PATH, and the sandbox mounts /opt read-only. Nothing links
+# them into root's PATH.
+agent_home=/opt/jidoka-agents
+install -d -m 0755 "$agent_home"
+env HOME="$agent_home" bash -c 'umask 022 && curl -fsSL https://chatgpt.com/codex/install.sh | sh'
+env HOME="$agent_home" bash -c 'umask 022 && curl -fsSL https://claude.ai/install.sh | bash'
 for agent_command in codex claude; do
-  agent_path="$runner_home/.local/bin/$agent_command"
+  agent_path="$agent_home/.local/bin/$agent_command"
   if [[ ! -x "$agent_path" ]]; then
     echo "$agent_command installer did not create $agent_path" >&2
     exit 1
@@ -87,7 +105,8 @@ curl -fsSL "https://raw.githubusercontent.com/LeonBerner/jidoka/$jidoka_version/
   env JIDOKA_VERSION="$jidoka_version" sh
 
 # The control plane runs from its home, which holds the config and factory.
-runuser -u "$runtime_user" -- env HOME="$runtime_home" bash -c 'cd && jidoka init'
+# --sandbox turns on the runner's sandbox, so each step writes only its own run.
+runuser -u "$runtime_user" -- env HOME="$runtime_home" bash -c 'cd && jidoka init --sandbox'
 
 # The runner runs from its own home, with its config and token. jidoka init
 # writes them beside the control plane's. runner.yaml moves once, so a later
@@ -143,10 +162,11 @@ Next steps:
   1. Run `su - jidoka`, then edit ~/config.yaml and set github.handle
      and github.repositories. Set up a GitHub App and add github.app, as in
      docs/github-app.md.
-  2. Run `su - jidoka-runner`, then edit ~/runner.yaml and choose the
-     credential for each harness. For a Claude login, set env: [] and
-     login: true, then run `claude` once and sign in. The runner runs as
-     jidoka-runner, so sign in as that user, not as jidoka.
+  2. Run `su - jidoka-runner`, then edit ~/runner.yaml and list in env the
+     variable each harness reads. Each step runs in a sandbox with a private
+     home, where a Claude login saved in ~/.claude does not reach. Use
+     ANTHROPIC_API_KEY, or run `/opt/jidoka-agents/.local/bin/claude setup-token`
+     and use CLAUDE_CODE_OAUTH_TOKEN.
   3. Exit back to root. Put the variables listed in runner.yaml's env in
      /etc/jidoka/runner.env. Without a GitHub App, also put GH_TOKEN, for the
      bot account, in both /etc/jidoka/runner.env and

@@ -69,10 +69,11 @@ As the `jidoka` user (`su - jidoka`), in `/home/jidoka`:
     that lasts an hour. Put its key at `/home/jidoka/.jidoka/github-app.pem` and add
     `github.app` to `config.yaml`.
 3.  As the `jidoka-runner` user (`su - jidoka-runner`), in `/home/jidoka-runner`, choose
-    how the agent signs in. To use a Claude login, set `env: []` and `login: true` in
-    `runner.yaml`, then run `claude` once as `jidoka-runner` and sign in. To use an
-    API key instead, keep `env: [ANTHROPIC_API_KEY]` and put the key in
-    `/etc/jidoka/runner.env`. See [Credentials](credentials.md).
+    how the agent signs in. Each step runs in the [sandbox](#sandbox-the-runners-steps) with
+    a private home, where a Claude login saved in `~/.claude` does not reach. Keep
+    `env: [ANTHROPIC_API_KEY]` and put the key in `/etc/jidoka/runner.env`, or, for a Claude
+    subscription, run `/opt/jidoka-agents/.local/bin/claude setup-token` and list
+    `CLAUDE_CODE_OAUTH_TOKEN` in `env` instead. See [Credentials](credentials.md).
 
 Then, as root, start the runner and check both services:
 
@@ -109,25 +110,22 @@ See [Credentials](credentials.md).
 
 ## Sandbox the runner's steps
 
-With `sandbox.enabled: true` in `runner.yaml`, each step runs under bubblewrap and can write
-only its own run. [Sandboxing local runs](runners.md#sandboxing-local-runs) lists what a step
-can read and write. As root:
+The setup script turns the sandbox on, so each step runs under bubblewrap and can write only
+its own run. [Sandboxing local runs](runners.md#sandboxing-local-runs) lists what a step can
+read and write. The script:
 
-1.  Install bubblewrap with `apt-get install -y bubblewrap`.
-2.  On Ubuntu 23.10 and later, let bwrap create user namespaces with the AppArmor profile in
-    [What bubblewrap needs on Linux](runners.md#what-bubblewrap-needs-on-linux).
-3.  The runner's unit hides parts of `/proc`, and bwrap then cannot mount `/proc` for a step.
-    Turn those two settings off for the runner:
+- installs bubblewrap and, on Ubuntu 23.10 and later, the AppArmor profile that lets bwrap
+  create user namespaces ([What bubblewrap needs on Linux](runners.md#what-bubblewrap-needs-on-linux)),
+- runs `jidoka init --sandbox`, which sets `sandbox.enabled: true` in `runner.yaml`,
+- installs Claude Code and Codex as root under `/opt/jidoka-agents`, which the runner's user
+  can run but not change, so no job can replace what a later one runs.
 
-    ```sh
-    mkdir -p /etc/systemd/system/jidoka-runner.service.d
-    printf '[Service]\nProtectKernelTunables=no\nProtectKernelLogs=no\n' > /etc/systemd/system/jidoka-runner.service.d/sandbox.conf
-    systemctl daemon-reload
-    ```
+The runner's unit leaves out the systemd settings that would stop bwrap from mounting `/proc`
+for a step. If bwrap cannot sandbox a step, the runner refuses to start, and
+`journalctl -u jidoka-runner` shows why.
 
-4.  Add `sandbox: {enabled: true}` to `/home/jidoka-runner/runner.yaml`, then run
-    `systemctl restart jidoka-runner`. If bwrap cannot sandbox a step, the runner refuses to
-    start, and `journalctl -u jidoka-runner` shows why.
+To update Claude Code or Codex, run the setup script again. They do not update themselves,
+since the runner's user cannot write where they are installed.
 
 ## Reach the UI
 
@@ -174,10 +172,10 @@ ends with a pull request, which merges once its checks pass when `github.auto_me
 An install from before the runner had its own user runs both services as `jidoka`. Run the
 setup script again from a release that has `jidoka-runner` (the script installs the units
 from the release you name): it creates `jidoka-runner`, installs Claude Code
-and Codex for it, moves `runner.yaml` and the runner's token, removes the old
-`/usr/local/bin/claude` and `codex` links, and installs the hardened services. Then, as
-`jidoka-runner`, sign in to Claude or Codex again if the runner uses `login: true`, and
-restart the runner. Remove `/home/jidoka/.claude` and `/home/jidoka/.codex` once nothing
+and Codex under `/opt/jidoka-agents`, moves `runner.yaml` and the runner's token, removes the
+old `/usr/local/bin/claude` and `codex` links, and installs the hardened services. A
+`runner.yaml` it moves keeps its own `sandbox` setting, so add `sandbox: {enabled: true}` to
+it, give the runner a credential as in [Configure it](#configure-it), and restart the runner. Remove `/home/jidoka/.claude` and `/home/jidoka/.codex` once nothing
 uses them.
 
 ## Move an old install

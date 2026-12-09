@@ -165,18 +165,10 @@ needs unprivileged user namespaces:
   ```
 
 bwrap also mounts a fresh `/proc` for each step. It cannot when parts of the runner's own
-`/proc` are hidden, as they are in an unprivileged container or under the `ProtectKernelTunables`
-and `ProtectKernelLogs` settings of `deploy/systemd/jidoka-runner.service`. To sandbox steps
-under that unit, turn those two settings off in a drop-in file,
-`/etc/systemd/system/jidoka-runner.service.d/sandbox.conf`:
-
-```ini
-[Service]
-ProtectKernelTunables=no
-ProtectKernelLogs=no
-```
-
-Then run `systemctl daemon-reload` and restart the runner.
+`/proc` are covered, as they are in an unprivileged container or under systemd's
+`ProtectKernelTunables`, `ProtectKernelLogs` or `ProtectHostname`.
+`deploy/systemd/jidoka-runner.service` leaves all three out. A runner under a unit of your own
+needs them off too.
 
 #### With `login: true`
 
