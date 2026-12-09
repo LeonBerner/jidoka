@@ -158,13 +158,15 @@ func TestEveryMilestoneIsOneCallOnTheTracker(t *testing.T) {
 
 	// A rerun that ends with no pull request hands the issue back with its result.
 	apply(t, e, job, jobs.RunAgain{By: "ana", Touch: jobs.TouchReply})
-	apply(t, e, job, jobs.RunEnded{Status: runs.Succeeded, Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Nothing to change."}})
+	// A token in the result never reaches the issue, whoever can read it.
+	const leaked = "ghp_0123456789abcdefABCDEF0123456789abcd"
+	apply(t, e, job, jobs.RunEnded{Status: runs.Succeeded, Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Nothing to change. Used " + leaked}})
 	deliver(t, e)
 	last := linear.made()[6:]
 	if got, want := summary(last), []string{"start issue-1", "return issue-1"}; fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("calls = %v, want %v", got, want)
 	}
-	if !strings.Contains(last[1].text, "Nothing to change.") || !strings.Contains(last[1].text, "Reply here") {
+	if !strings.Contains(last[1].text, "Nothing to change. Used ***") || strings.Contains(last[1].text, leaked) || !strings.Contains(last[1].text, "Reply here") {
 		t.Fatalf("result = %q", last[1].text)
 	}
 }

@@ -52,3 +52,18 @@ func TestMaskerHidesASecretSplitAcrossWrites(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+// Output streams as it arrives: only what could start a secret waits.
+func TestMaskerLetsOutAllButWhatCouldStartASecret(t *testing.T) {
+	masker := NewMasker("very-secret-value")
+	for _, step := range []struct{ chunk, want string }{
+		{"progress 40%", "progress 40%"},
+		{" key=very-sec", " key="},
+		{"ret-value ghp_", "*** "},
+		{"abc done", "ghp_abc done"},
+	} {
+		if got := string(masker.Write([]byte(step.chunk))); got != step.want {
+			t.Errorf("Write(%q) = %q, want %q", step.chunk, got, step.want)
+		}
+	}
+}
