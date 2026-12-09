@@ -488,7 +488,8 @@ export type GitHubIssuesSettings = Message<"jidoka.v1.GitHubIssuesSettings"> & {
   inProgressLabel: string;
 
   /**
-   * allowed_users are the GitHub logins whose labeled issues start jobs.
+   * allowed_users are the GitHub user IDs of the people whose labeled issues
+   * start jobs.
    *
    * @generated from field: repeated string allowed_users = 4;
    */

@@ -148,7 +148,7 @@ func TestForgeIssuesReadEveryKeyAndApplyDefaults(t *testing.T) {
     repositories: [team/app, team/site]
     token_env: FORGEJO_TOKEN
     issues:
-      allowed_users: [alice, " bob "]
+      allowed_users: [42, " 1024 "]
   - host: codeberg.org
     kind: forgejo
     handle: jidoka
@@ -157,7 +157,7 @@ func TestForgeIssuesReadEveryKeyAndApplyDefaults(t *testing.T) {
     issues:
       label: agent
       in_progress_label: agent-working
-      allowed_users: [alice]
+      allowed_users: [42]
       repositories: [Team/Site, codeberg.org/team/site]
       pipeline: fast
       poll_seconds: 30
@@ -171,7 +171,7 @@ func TestForgeIssuesReadEveryKeyAndApplyDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	defaults := loaded.Forges[0].Issues
-	if defaults == nil || defaults.Label != "jidoka" || defaults.InProgressLabel != "" || !slices.Equal(defaults.AllowedUsers, []string{"alice", "bob"}) ||
+	if defaults == nil || defaults.Label != "jidoka" || defaults.InProgressLabel != "" || !slices.Equal(defaults.AllowedUsers, []string{"42", "1024"}) ||
 		!slices.Equal(defaults.Repositories, []string{"git.example.com/team/app", "git.example.com/team/site"}) ||
 		defaults.Pipeline != "" || defaults.PollInterval() != time.Minute || defaults.MaxJobsPerHour != 10 {
 		t.Fatalf("defaults = %+v", defaults)
@@ -195,14 +195,14 @@ func TestForgeIssuesRejectInvalidSettings(t *testing.T) {
 	for _, test := range []struct {
 		name, body, want string
 	}{
-		{"no allowed users", forge("[team/app]", "label: jidoka"), "forges[0].issues.allowed_users: list the logins allowed to label issues"},
-		{"bad login", forge("[team/app]", "allowed_users: [a b]"), `forges[0].issues.allowed_users: "a b" is not a login`},
-		{"same labels", forge("[team/app]", "allowed_users: [alice]", "in_progress_label: Jidoka"), "forges[0].issues.in_progress_label must differ from label"},
-		{"fast poll", forge("[team/app]", "allowed_users: [alice]", "poll_seconds: 5"), "forges[0].issues.poll_seconds must be at least 10"},
-		{"negative cap", forge("[team/app]", "allowed_users: [alice]", "max_jobs_per_hour: -1"), "forges[0].issues.max_jobs_per_hour must be positive"},
-		{"unlisted repository", forge("[team/app]", "allowed_users: [alice]", "repositories: [team/other]"), "forges[0].issues.repositories: team/other must also be listed in the forge's repositories"},
-		{"no repositories", forge("[]", "allowed_users: [alice]"), "forges[0].issues: list the forge's repositories, whose issues Jidoka watches"},
-		{"unknown key", forge("[team/app]", "allowed_users: [alice]", "colour: red"), "unknown key colour"},
+		{"no allowed users", forge("[team/app]", "label: jidoka"), "forges[0].issues.allowed_users: list the user IDs of the people allowed to label issues"},
+		{"a login", forge("[team/app]", "allowed_users: [alice]"), `forges[0].issues.allowed_users: "alice" is not a user ID`},
+		{"same labels", forge("[team/app]", "allowed_users: [42]", "in_progress_label: Jidoka"), "forges[0].issues.in_progress_label must differ from label"},
+		{"fast poll", forge("[team/app]", "allowed_users: [42]", "poll_seconds: 5"), "forges[0].issues.poll_seconds must be at least 10"},
+		{"negative cap", forge("[team/app]", "allowed_users: [42]", "max_jobs_per_hour: -1"), "forges[0].issues.max_jobs_per_hour must be positive"},
+		{"unlisted repository", forge("[team/app]", "allowed_users: [42]", "repositories: [team/other]"), "forges[0].issues.repositories: team/other must also be listed in the forge's repositories"},
+		{"no repositories", forge("[]", "allowed_users: [42]"), "forges[0].issues: list the forge's repositories, whose issues Jidoka watches"},
+		{"unknown key", forge("[team/app]", "allowed_users: [42]", "colour: red"), "unknown key colour"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			_, err := loadForges(t, test.body)

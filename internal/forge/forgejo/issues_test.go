@@ -41,6 +41,9 @@ type tracking struct {
 	start  time.Time
 }
 
+// userID is the ID the fake Forgejo gives the account with login.
+func userID(login string) string { return strconv.FormatInt(fakeforgejo.UserID(login), 10) }
+
 func newTracking(t *testing.T) *tracking {
 	t.Helper()
 	server, app := newServer(t)
@@ -55,7 +58,7 @@ func newTracking(t *testing.T) *tracking {
 	log := &bytes.Buffer{}
 	poller := &sources.Poller{
 		Tracker: tracker,
-		Rules:   sources.TrackerRules{AllowedUsers: []string{"alice", "jidoka"}, CaseInsensitiveUsers: true, DefaultPipeline: "default", Repositories: []string{watched}},
+		Rules:   sources.TrackerRules{AllowedUsers: []string{userID("alice"), userID("jidoka")}, DefaultPipeline: "default", Repositories: []string{watched}},
 		Intake: &sources.Intake{
 			Orchestrator:    engine.New(engine.Options{Store: store}),
 			Store:           store,
@@ -165,7 +168,7 @@ func TestForgejoIssuesStartOnlyTheJobsAnAllowedPersonLabelled(t *testing.T) {
 	if found, err := p.store.JobBySourceKey(t.Context(), key); err != nil || found.ID != job.ID {
 		t.Fatalf("source key %s = %+v, %v", key, found, err)
 	}
-	for _, want := range []string{`user "eve" may not start jobs`, "who assigned it is not known"} {
+	for _, want := range []string{`user "` + userID("eve") + `" may not start jobs`, "who assigned it is not known"} {
 		if !strings.Contains(p.log.String(), want) {
 			t.Fatalf("log is missing %q:\n%s", want, p.log)
 		}

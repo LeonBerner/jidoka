@@ -60,7 +60,7 @@ func TestGitHubIssuesPollerWiringAndValidation(t *testing.T) {
 	if err != nil || poller == nil {
 		t.Fatalf("poller = %v, err = %v", poller, err)
 	}
-	if !slices.Equal(poller.Rules.Repositories, []string{"owner/alpha", "owner/beta"}) || poller.Rules.DefaultPipeline != "default" || !poller.Rules.CaseInsensitiveUsers {
+	if !slices.Equal(poller.Rules.Repositories, []string{"owner/alpha", "owner/beta"}) || poller.Rules.DefaultPipeline != "default" {
 		t.Fatalf("rules = %+v", poller.Rules)
 	}
 	if poller.Interval != 60*time.Second || poller.MaxJobsPerHour != 10 {
@@ -130,7 +130,7 @@ func TestLeaderSupervisorRunsGitHubIssuesPoller(t *testing.T) {
 	stub := &stubGitHubTracker{}
 	srv.githubIssues = &sources.Poller{
 		Tracker:        stub,
-		Rules:          sources.TrackerRules{AllowedUsers: []string{"alice"}, CaseInsensitiveUsers: true, DefaultPipeline: "default", Repositories: cfg.GitHub.Repositories},
+		Rules:          sources.TrackerRules{AllowedUsers: []string{"583231"}, DefaultPipeline: "default", Repositories: cfg.GitHub.Repositories},
 		Intake:         srv.intake,
 		Store:          store,
 		Interval:       20 * time.Millisecond,
@@ -188,7 +188,7 @@ github:
     - owner/beta
 
 github_issues:
-  allowed_users: [alice]
+  allowed_users: [583231]
   poll_seconds: 30
   max_jobs_per_hour: 8
 `)
@@ -220,7 +220,7 @@ github:
 
 github_issues:
   label: bot-work
-  allowed_users: [alice, bob]
+  allowed_users: [583231, 1024]
   repositories: [owner/beta]
   poll_seconds: 45
   max_jobs_per_hour: 12
@@ -251,7 +251,7 @@ github:
     - owner/alpha
 
 github_issues:
-  allowed_users: [alice]
+  allowed_users: [583231]
   pipeline: missing-pipeline
 `)
 	status, _, errMsg = rf.postReload(t, rf.token)
@@ -428,7 +428,7 @@ github:
     - owner/alpha
 
 github_issues:
-  allowed_users: [alice]
+  allowed_users: [583231]
   pipeline: optional
 `)
 	status, _, errMsg := rf.postReload(t, rf.token)
@@ -455,7 +455,7 @@ github:
     - owner/alpha
 
 github_issues:
-  allowed_users: [alice]
+  allowed_users: [583231]
   pipeline: deploy
 `)
 	status, _, errMsg = rf.postReload(t, rf.token)
@@ -484,7 +484,7 @@ github:
     - owner/alpha
 
 github_issues:
-  allowed_users: [alice]
+  allowed_users: [583231]
   pipeline: optional
 `)
 	writeFile(t, filepath.Join(rf.factoryDir, "pipelines", "optional.yaml"), `description: Optional inputs pipeline turned required.
@@ -535,7 +535,7 @@ github:
     - owner/alpha
 
 github_issues:
-  allowed_users: [alice]
+  allowed_users: [583231]
 `)
 	status, _, errMsg = rf.postReload(t, rf.token)
 	if status != http.StatusOK {
@@ -618,7 +618,7 @@ github:
     - owner/alpha
 
 github_issues:
-  allowed_users: [alice]
+  allowed_users: [583231]
 `)
 	if status, _, errMsg := rf.postReload(t, rf.token); status != http.StatusOK {
 		t.Fatalf("enable reload failed: %d %q", status, errMsg)
@@ -649,7 +649,7 @@ github_issues:
 		URL:        "https://github.com/owner/alpha/issues/1",
 		Repo:       "owner/alpha",
 		Labels:     []string{"jidoka", "pipeline:spec-and-build"},
-		Actor:      "alice",
+		Actor:      "583231",
 		GivenAt:    t1,
 		UpdatedAt:  t1,
 	}}
@@ -711,7 +711,7 @@ steps:
 		URL:        "https://github.com/owner/alpha/issues/2",
 		Repo:       "owner/alpha",
 		Labels:     []string{"jidoka", "pipeline:spec-and-build"},
-		Actor:      "alice",
+		Actor:      "583231",
 		GivenAt:    t3,
 		UpdatedAt:  t3,
 	})

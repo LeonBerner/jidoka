@@ -176,6 +176,7 @@ func repoPath(repo forge.RepoRef) string { return "/repos/" + repo.Owner + "/" +
 // The parts of Forgejo's answers Jidoka reads.
 type (
 	user struct {
+		ID    int64  `json:"id"`
 		Login string `json:"login"`
 		Email string `json:"email"`
 	}

@@ -18,6 +18,8 @@ The Tracker port: what the intake needs from an issue tracker, and nothing else.
 - Jidoka writes to a tracker, never an agent. An agent reads issue text anyone may have
   written, so it gets no way to change the tracker.
 - One issue starts one job, ever: an `Assignment.Key` is stable for its issue.
+- An `Assignment.Actor` and a `Reply.Author` are the tracker's ID for the person, never a login
+  or a name, which can change hands.
 - Each adapter asserts that it implements the port with `var _ tracker.Tracker`.
 
 ## Tests

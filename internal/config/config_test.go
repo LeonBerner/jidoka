@@ -544,7 +544,7 @@ func TestGitHubIssuesDefaultsAndValidation(t *testing.T) {
 
 	// Minimal github_issues with allowed_users applies all defaults.
 	t.Setenv(GitHubTokenEnv, " ghp_test_token ")
-	writeTestFile(t, path, "github:\n  handle: jidoka-bot\n  repositories: [owner/one, owner/two]\ngithub_issues:\n  allowed_users: [alice, \" bob \"]\n")
+	writeTestFile(t, path, "github:\n  handle: jidoka-bot\n  repositories: [owner/one, owner/two]\ngithub_issues:\n  allowed_users: [583231, \" 1024 \"]\n")
 	loaded, err = LoadConfig(path)
 	if err != nil {
 		t.Fatalf("minimal github_issues: %v", err)
@@ -553,7 +553,7 @@ func TestGitHubIssuesDefaultsAndValidation(t *testing.T) {
 	if !gi.Enabled() || gi.Label != "jidoka" || gi.PollSeconds != 60 || gi.PollInterval() != 60*time.Second || gi.MaxJobsPerHour != 10 || gi.Token != "ghp_test_token" {
 		t.Fatalf("github_issues defaults = %+v", gi)
 	}
-	if strings.Join(gi.AllowedUsers, ",") != "alice,bob" || len(gi.Repositories) != 0 {
+	if strings.Join(gi.AllowedUsers, ",") != "583231,1024" || len(gi.Repositories) != 0 {
 		t.Fatalf("allowed=%v repos=%v", gi.AllowedUsers, gi.Repositories)
 	}
 	if err := gi.CheckCredentials(false); err != nil {
@@ -567,7 +567,7 @@ func TestGitHubIssuesDefaultsAndValidation(t *testing.T) {
 github_issues:
   label: auto-fix
   in_progress_label: working
-  allowed_users: [alice]
+  allowed_users: [583231]
   repositories: [Owner/Two, owner/two]
   pipeline: fast
   poll_seconds: 30
@@ -603,15 +603,16 @@ github_issues:
 	for _, tc := range []struct{ body, want string }{
 		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  label: jidoka\n", "allowed_users"},
 		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: []\n", "allowed_users"},
-		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: [\"bad user\"]\n", "invalid GitHub login"},
-		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: [alice]\n  poll_seconds: 5\n", "poll_seconds"},
-		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: [alice]\n  poll_seconds: -1\n", "poll_seconds"},
-		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: [alice]\n  max_jobs_per_hour: -1\n", "max_jobs_per_hour"},
-		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: [alice]\n  repositories: [owner/other]\n", "must also be listed in github.repositories"},
-		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: [alice]\n  repositories: [not-a-repo]\n", "invalid repository"},
-		{"github:\n  handle: bot\ngithub_issues:\n  allowed_users: [alice]\n", "github.repositories"},
-		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: [alice]\n  label: jidoka\n  in_progress_label: Jidoka\n", "in_progress_label"},
-		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: [alice]\n  token: secret\n", "unknown key token"},
+		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: [octocat]\n", "not a GitHub user ID"},
+		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: [\"0\"]\n", "not a GitHub user ID"},
+		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: [583231]\n  poll_seconds: 5\n", "poll_seconds"},
+		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: [583231]\n  poll_seconds: -1\n", "poll_seconds"},
+		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: [583231]\n  max_jobs_per_hour: -1\n", "max_jobs_per_hour"},
+		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: [583231]\n  repositories: [owner/other]\n", "must also be listed in github.repositories"},
+		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: [583231]\n  repositories: [not-a-repo]\n", "invalid repository"},
+		{"github:\n  handle: bot\ngithub_issues:\n  allowed_users: [583231]\n", "github.repositories"},
+		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: [583231]\n  label: jidoka\n  in_progress_label: Jidoka\n", "in_progress_label"},
+		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: [583231]\n  token: secret\n", "unknown key token"},
 	} {
 		writeTestFile(t, path, tc.body)
 		if _, err := LoadConfig(path); err == nil || !strings.Contains(err.Error(), tc.want) {

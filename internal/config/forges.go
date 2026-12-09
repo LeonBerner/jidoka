@@ -45,8 +45,8 @@ type ForgeIssues struct {
 	Label string `yaml:"label"`
 	// InProgressLabel is an optional label on an issue while its job runs.
 	InProgressLabel string `yaml:"in_progress_label"`
-	// AllowedUsers are the logins whose labels start jobs and whose replies
-	// run them again. Required.
+	// AllowedUsers are the user IDs of the people whose labels start jobs and
+	// whose replies run them again. Required.
 	AllowedUsers []string `yaml:"allowed_users"`
 	// Repositories is a subset of the forge's repositories to watch, stored
 	// as host/owner/name. When omitted, all of them are watched.
@@ -160,17 +160,17 @@ func applyForgeEntryDefaults(entry Forge, getenv func(string) string) (Forge, er
 // with the key they are about.
 func applyForgeIssuesDefaults(issues ForgeIssues, entry Forge) (ForgeIssues, error) {
 	allowed := make([]string, 0, len(issues.AllowedUsers))
-	for _, login := range issues.AllowedUsers {
-		if login = strings.TrimSpace(login); login == "" {
+	for _, id := range issues.AllowedUsers {
+		if id = strings.TrimSpace(id); id == "" {
 			continue
 		}
-		if strings.ContainsAny(login, " \t\r\n/") {
-			return ForgeIssues{}, fmt.Errorf(".allowed_users: %q is not a login", login)
+		if !isUserID(id) {
+			return ForgeIssues{}, fmt.Errorf(".allowed_users: %q is not a user ID; the \"id\" of <api_url>/users/<login> is one", id)
 		}
-		allowed = append(allowed, login)
+		allowed = append(allowed, id)
 	}
 	if len(allowed) == 0 {
-		return ForgeIssues{}, errors.New(".allowed_users: list the logins allowed to label issues")
+		return ForgeIssues{}, errors.New(".allowed_users: list the user IDs of the people allowed to label issues")
 	}
 	issues.AllowedUsers = allowed
 	if issues.Label = strings.TrimSpace(issues.Label); issues.Label == "" {

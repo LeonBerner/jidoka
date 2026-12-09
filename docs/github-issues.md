@@ -39,7 +39,7 @@ github:
 github_issues:
   label: jidoka
   allowed_users:
-    - your-github-login
+    - 583231   # your GitHub user ID: gh api users/<login> --jq .id
   # repositories: [owner/app]     # optional subset of github.repositories
   # pipeline: default             # optional; defaults to server.default_pipeline
   # in_progress_label: in-progress
@@ -50,7 +50,7 @@ github_issues:
 | Key | Meaning |
 | --- | --- |
 | `label` | Trigger label on open issues that starts a job. Matched case-insensitively. Defaults to `jidoka` |
-| `allowed_users` | Required non-empty list of GitHub logins (matched case-insensitively) allowed to trigger jobs by applying `label` and to restart jobs with follow-up comments |
+| `allowed_users` | Required non-empty list of the GitHub user IDs of the people allowed to trigger jobs by applying `label` and to restart jobs with follow-up comments. A login can be renamed and then taken by someone else, and an ID never changes hands. `gh api users/<login> --jq .id` prints one |
 | `repositories` | Optional subset of `github.repositories` to watch. Defaults to every repository in `github.repositories` |
 | `pipeline` | Default pipeline for GitHub Issues jobs. Defaults to `server.default_pipeline`. Cannot declare required [pipeline inputs](factory.md#pipeline-inputs) (inputs with no `default:`). Can be overridden per issue with a `pipeline:<name>` label |
 | `in_progress_label` | Optional label added while Jidoka is actively working on an issue and removed when the job returns without a pull request, fails, or finishes. Must differ from `label` |
@@ -89,8 +89,9 @@ If nothing happens, read the control plane's log. Issues labeled by someone outs
 
 Pull requests are excluded from issue polling. For every open non-PR issue carrying `label`,
 Jidoka inspects the issue's timeline (`/repos/{owner}/{repo}/issues/{number}/timeline`) to
-find the most recent `labeled` or `unlabeled` event for that label and checks the event's actor
-against `allowed_users` (case-insensitively).
+find the most recent `labeled` or `unlabeled` event for that label and checks the ID of the
+event's actor against `allowed_users`. A follow-up comment counts only from an author whose ID
+is listed.
 
 Verification **fails closed**: Jidoka ignores the issue and logs why if the actor is missing,
 if the label was subsequently removed, if the actor is not in `allowed_users`, or if the issue's

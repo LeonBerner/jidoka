@@ -25,12 +25,10 @@ var ErrRateLimited = errors.New("rate limited")
 
 // TrackerRules decide which assignments start jobs, and where.
 type TrackerRules struct {
-	// AllowedUsers may send work. An assignment by anyone else is ignored.
-	AllowedUsers []string
-	// CaseInsensitiveUsers compares AllowedUsers case-insensitively (e.g. for
-	// GitHub logins).
-	CaseInsensitiveUsers bool
-	DefaultPipeline      string
+	// AllowedUsers are the tracker's IDs of the users who may send work. An
+	// assignment by anyone else is ignored.
+	AllowedUsers    []string
+	DefaultPipeline string
 	// Repositories are allowed direct repositories for trackers whose issues
 	// already belong to a repository (Assignment.Repo), such as GitHub Issues.
 	Repositories []string
@@ -43,18 +41,7 @@ type TrackerRules struct {
 }
 
 func (rules TrackerRules) isAllowed(user string) bool {
-	if user == "" {
-		return false
-	}
-	if !rules.CaseInsensitiveUsers {
-		return slices.Contains(rules.AllowedUsers, user)
-	}
-	for _, allowed := range rules.AllowedUsers {
-		if strings.EqualFold(allowed, user) {
-			return true
-		}
-	}
-	return false
+	return user != "" && slices.Contains(rules.AllowedUsers, user)
 }
 
 // Route returns the repository an assignment runs in, or the reason it has

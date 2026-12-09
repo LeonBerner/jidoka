@@ -313,8 +313,9 @@ type GitHubIssues struct {
 	// InProgressLabel is an optional label added when a job starts and removed
 	// when the job returns, fails, or finishes.
 	InProgressLabel string `yaml:"in_progress_label"`
-	// AllowedUsers are the GitHub logins whose label applications start jobs
-	// and whose comments trigger follow-up runs. Required when enabled.
+	// AllowedUsers are the GitHub user IDs of the people whose label
+	// applications start jobs and whose comments trigger follow-up runs.
+	// Required when enabled.
 	AllowedUsers []string `yaml:"allowed_users"`
 	// Repositories is an optional subset of github.repositories to watch.
 	// When omitted, all repositories in github.repositories are watched.
@@ -699,13 +700,13 @@ func applyGitHubIssuesDefaults(ghIssues GitHubIssues, github GitHub, getenv func
 		if user == "" {
 			continue
 		}
-		if strings.ContainsAny(user, " \t\r\n/") {
-			return GitHubIssues{}, fmt.Errorf("github_issues: invalid GitHub login %q in allowed_users", user)
+		if !isUserID(user) {
+			return GitHubIssues{}, fmt.Errorf("github_issues: allowed_users lists %q, which is not a GitHub user ID; \"gh api users/<login> --jq .id\" prints one", user)
 		}
 		allowed = append(allowed, user)
 	}
 	if len(allowed) == 0 {
-		return GitHubIssues{}, errors.New("github_issues: list the GitHub logins allowed to label issues in allowed_users")
+		return GitHubIssues{}, errors.New("github_issues: list the GitHub user IDs of the people allowed to label issues in allowed_users")
 	}
 	ghIssues.AllowedUsers = allowed
 

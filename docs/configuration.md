@@ -60,7 +60,7 @@ github:
 
 # github_issues:
 #   label: jidoka
-#   allowed_users: [your-github-login]
+#   allowed_users: [your-github-user-id]   # gh api users/<login> --jq .id
 #   # repositories: [owner/name]
 #   # pipeline: default
 #   # in_progress_label: in-progress
@@ -74,7 +74,7 @@ github:
 #     repositories: [team/app]
 #     token_env: FORGEJO_TOKEN
 #     # issues:
-#     #   allowed_users: [your-forgejo-login]
+#     #   allowed_users: [your-forgejo-user-id]
 
 # notify:
 #   webhook: https://hooks.slack.com/services/...
@@ -107,7 +107,7 @@ github:
 | `github.app.id` | The [GitHub App](github-app.md)'s App ID. Gives each run a short-lived token |
 | `github.app.private_key_file` | The app's private key file. Keep it out of git |
 | `github_issues.label` | Optional trigger label on open GitHub issues that queues a job. Defaults to `jidoka`. See [GitHub Issues](github-issues.md) |
-| `github_issues.allowed_users` | Required non-empty list of GitHub logins when `github_issues` is configured. Jidoka inspects each issue's timeline (`labeled` events) and only starts jobs for issues labeled by an allowed user (failing closed when the actor is unknown). Comments by allowed users after job start trigger follow-up runs |
+| `github_issues.allowed_users` | Required non-empty list of GitHub user IDs when `github_issues` is configured. `gh api users/<login> --jq .id` prints one. Jidoka inspects each issue's timeline (`labeled` events) and only starts jobs for issues labeled by an allowed user (failing closed when the actor is unknown). Comments by allowed users after job start trigger follow-up runs |
 | `github_issues.repositories` | Optional subset of `github.repositories` to poll for labeled issues. Defaults to all repositories in `github.repositories` |
 | `github_issues.pipeline` | Optional pipeline for GitHub Issues jobs. Defaults to `server.default_pipeline`. Cannot declare required [pipeline inputs](factory.md#pipeline-inputs) (inputs with no `default:`) |
 | `github_issues.in_progress_label` | Optional label added while Jidoka is actively working on an issue and removed when the job returns, fails, or finishes |

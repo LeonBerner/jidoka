@@ -215,7 +215,8 @@ message GitHubIssuesSettings {
   // in_progress_label is the label Jidoka puts on an issue it started a job for.
   // It is empty when it puts none.
   string in_progress_label = 3;
-  // allowed_users are the GitHub logins whose labeled issues start jobs.
+  // allowed_users are the GitHub user IDs of the people whose labeled issues
+  // start jobs.
   repeated string allowed_users = 4;
   // repositories are the repositories Jidoka polls.
   repeated string repositories = 5;

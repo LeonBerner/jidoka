@@ -37,8 +37,9 @@ type Assignment struct {
 	// Labels are the issue's label names. A pipeline:<name> label
 	// overrides the source's configured default pipeline.
 	Labels []string
-	// Actor is the user who made the assignment. Empty means it could not be
-	// found, and the assignment is ignored.
+	// Actor is the tracker's ID for the user who made the assignment, never a
+	// login or name, which can change hands. Empty means it could not be found,
+	// and the assignment is ignored.
 	Actor string
 	// GivenAt is when the issue was last handed to Jidoka. It is zero when
 	// that could not be found.
@@ -51,8 +52,9 @@ type Reply struct {
 	// Key is the issue's assignment key, such as linear:<issue id>.
 	Key string
 	// ID is the tracker's ID for the comment. One comment is added once.
-	ID        string
-	Issue     string
+	ID    string
+	Issue string
+	// Author is the tracker's ID for the user who wrote the comment.
 	Author    string
 	Body      string
 	CreatedAt time.Time
