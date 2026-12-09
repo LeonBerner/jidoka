@@ -27,6 +27,18 @@ type fakeGitHubOAuth struct {
 	user         map[string]any
 	emails       []map[string]any
 	lastVerifier string
+	// accounts are GitHub's users by login, as /users/<login> answers.
+	accounts map[string]int64
+}
+
+// account makes login the name of GitHub's user id.
+func (fg *fakeGitHubOAuth) account(id int64, login string) {
+	fg.mu.Lock()
+	defer fg.mu.Unlock()
+	if fg.accounts == nil {
+		fg.accounts = map[string]int64{}
+	}
+	fg.accounts[strings.ToLower(login)] = id
 }
 
 func newFakeGitHubOAuth(t *testing.T) *fakeGitHubOAuth {
@@ -69,7 +81,16 @@ func newFakeGitHubOAuth(t *testing.T) *fakeGitHubOAuth {
 			w.Header().Set("Content-Type", "application/json")
 			_ = json.NewEncoder(w).Encode(em)
 		default:
-			w.WriteHeader(http.StatusNotFound)
+			login, ok := strings.CutPrefix(r.URL.Path, "/users/")
+			fg.mu.Lock()
+			id, known := fg.accounts[strings.ToLower(login)]
+			fg.mu.Unlock()
+			if !ok || !known {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]any{"id": id, "login": login})
 		}
 	}))
 	t.Cleanup(fg.server.Close)
@@ -87,6 +108,59 @@ func (fg *fakeGitHubOAuth) setIdentity(id int64, login, name, avatar string, ema
 		"email":      "unverified-profile-email@evil.example",
 	}
 	fg.emails = emails
+	if fg.accounts == nil {
+		fg.accounts = map[string]int64{}
+	}
+	fg.accounts[strings.ToLower(login)] = id
+}
+
+// prepareInvite opens an invite's link, which stages the invite for the next
+// GitHub sign-in in the cookie it returns.
+func (of *oauthFixture) prepareInvite(t *testing.T, secret string) *http.Cookie {
+	t.Helper()
+	recorder := of.doReq(http.MethodPost, identityProcedure("PrepareInvite"), nil, "", map[string]string{"token": secret})
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("PrepareInvite = %d: %s", recorder.Code, recorder.Body)
+	}
+	for _, cookie := range recorder.Result().Cookies() {
+		if cookie.Name == secureOAuthCookie {
+			return cookie
+		}
+	}
+	t.Fatal("PrepareInvite set no OAuth cookie")
+	return nil
+}
+
+// An invite is for the GitHub account its login named when it was made, and
+// only its link redeems it.
+func TestAnInviteNeedsItsLinkAndTheAccountItNamed(t *testing.T) {
+	of := newOAuthFixture(t, "")
+	token, err := of.identity.CreateToken(t.Context(), "admin", identity.RoleOperator)
+	if err != nil {
+		t.Fatal(err)
+	}
+	of.gh.account(42, "alice")
+	var created jidokav1.CreateInviteResponse
+	decodeCall(t, of.doReq(http.MethodPost, "/api/jidoka.v1.TeamService/CreateInvite", nil, token, map[string]string{"role": "USER_ROLE_MEMBER", "githubLogin": "alice"}), &created)
+	_, secret, _ := strings.Cut(created.InviteUrl, "#/invite#")
+	signIn := func(id int64, login string, cookie *http.Cookie) string {
+		t.Helper()
+		of.gh.setIdentity(id, login, login, "", nil)
+		resp, _ := of.doOAuthLogin(t, "/", cookie)
+		return resp.Header.Get("Location")
+	}
+
+	if location := signIn(42, "alice", nil); location != "/#/sign-in?error=not_invited" {
+		t.Fatalf("alice signed in without her invite's link: %q", location)
+	}
+	// Someone else holds the login now, and has the link.
+	if location := signIn(99, "alice", of.prepareInvite(t, secret)); location != "/#/sign-in?error=not_invited" {
+		t.Fatalf("another account with the invited login redeemed the invite: %q", location)
+	}
+	// The invited account renamed itself, and still redeems it.
+	if location := signIn(42, "alice-renamed", of.prepareInvite(t, secret)); location != "/" {
+		t.Fatalf("the invited account could not redeem its invite: %q", location)
+	}
 }
 
 type oauthFixture struct {
