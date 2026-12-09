@@ -27,7 +27,7 @@ The runner daemon, and the local, Docker and Kubernetes ways it runs a run.
   It never runs steps unsandboxed instead.
 - `login` with the sandbox never gives a step the real home. `Local` hands the runner package a
   `HomeSeed`, and the run's own `home/` is filled from it (`local_login_test.go`,
-  `local_login_darwin_test.go`). `login` without the sandbox gives the step the real `HOME`,
+  `local_login_sandbox_test.go`). `login` without the sandbox gives the step the real `HOME`,
   `USER` and `LOGNAME` and seeds nothing, since an unsandboxed step can read the whole home anyway
   (`TestUnsandboxedLoginRunGetsTheRealHomeAndSeedsNothing`).
 - A completion carries everything the run reported, with the tokens and cost of its stages
@@ -36,7 +36,9 @@ The runner daemon, and the local, Docker and Kubernetes ways it runs a run.
 ## Tests
 
 - `GIT_CONFIG_GLOBAL=/dev/null go test ./internal/agentrunner` (contract). The variable is needed
-  only on a machine that signs commits. Docker and Kubernetes are faked. The
-  `local_sandbox_darwin_test.go` tests run on macOS and fail inside another sandbox, since
-  Seatbelt profiles do not nest. `TestProtocolConformance` takes about a minute and a half:
-  half a minute for each kind.
+  only on a machine that signs commits. Docker and Kubernetes are faked. The sandbox tests in
+  `local_sandbox_test.go` and `local_login_sandbox_test.go` run on macOS and Linux. On macOS
+  they fail inside another sandbox, since Seatbelt profiles do not nest. On Linux they skip
+  where bwrap cannot run, and CI installs it. What differs by OS is in
+  `local_sandbox_darwin_test.go` and `local_sandbox_linux_test.go`. `TestProtocolConformance`
+  takes about a minute and a half: half a minute for each kind.

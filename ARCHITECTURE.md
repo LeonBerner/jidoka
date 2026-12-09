@@ -139,7 +139,7 @@ is another commit.
 The runner opens a private pipe for the hand-off only when a step's whole command is
 `jidoka merge`, so no other step, and nothing an earlier step left running, can hand a pull
 request over. `jidoka` reaches steps through `$JIDOKA_DIR/bin`, first on `PATH`, so a script
-named `jidoka` cannot stand in for it, and the macOS sandbox keeps `bin/`, `agents/`,
+named `jidoka` cannot stand in for it, and the local sandbox keeps `bin/`, `agents/`,
 `prompts/` and `scripts/` read-only to steps. A container runner reports its own result,
 though, so the control plane still trusts only the factory for how a pipeline merges. It reads `--without-review`, `--require-gate` and observe mode
 (`JIDOKA_AUTO_MERGE=false`) from the pipeline's own step whose `run:` is exactly `jidoka merge`,
@@ -375,7 +375,7 @@ current step, start time, and latest action line so the Jobs board can show live
 
 | Runner | Where steps run | Limits |
 | --- | --- | --- |
-| Local | Processes with a private home and allowlisted env, optionally under macOS Seatbelt (`local (seatbelt)`), which lists what it denied a failed step in that step's log. Seatbelt lets a step reach hosts over IP, but no Unix socket outside its run and its `sandbox.write` paths, so a local tmux, ssh agent or gpg agent stays out of reach. The git the runner itself runs on a sandboxed workspace, to save or restore a checkpoint, runs inside the same sandbox and never looks inside submodules | OS user, the Seatbelt profile when enabled, and GitHub login |
+| Local | Processes with a private home and allowlisted env, optionally sandboxed. On macOS the sandbox is Seatbelt (`local (seatbelt)`), which lists what it denied a failed step in that step's log. On Linux it is bubblewrap (`local (bubblewrap)`), where a step sees only the paths it may read or write. Both let a step reach hosts over IP. Seatbelt lets it reach no Unix socket outside its run and its `sandbox.write` paths, so a local tmux, ssh agent or gpg agent stays out of reach. Bubblewrap hides every socket outside the paths a step can see. The git the runner itself runs on a sandboxed workspace, to save or restore a checkpoint, runs inside the same sandbox and never looks inside submodules | OS user, the sandbox when enabled, and GitHub login |
 | Docker | Ephemeral hardened container (`--cap-drop=ALL`, `no-new-privileges`, CPU/memory/PIDs caps, optional `runtime: runsc` gVisor) | Container sandbox, optional network/proxy, and GitHub login |
 | Kubernetes | One gVisor Job per run, through an egress proxy | Job sandbox, proxy allowlist, and GitHub login |
 
@@ -439,7 +439,7 @@ internal/agentrunner   the runner daemon on api/runner/sdk, and the local, Docke
 internal/dockerrunner  hardened Docker / gVisor container execution and live event streaming
 internal/kuberunner    gVisor Jobs, egress proxy, live event streaming and in-Job sandbox
 internal/runner        workspaces, steps, process supervision and the event log
-internal/sandbox       the macOS Seatbelt profile a local runner can confine its steps with
+internal/sandbox       the Seatbelt and bubblewrap sandboxes a local runner can confine its steps with
 internal/harness       agent files, Claude Code, Codex, Pi and agy commands and stream formatters, and the ACP client
 internal/triggers      cron schedule parsing
 internal/updater       self-update from GitHub releases

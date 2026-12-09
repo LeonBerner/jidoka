@@ -22,7 +22,7 @@ comes to look. The mark is the andon cord that any worker on the line may pull, 
   plane does not lose it. A lost runner, a failed run and failed checks start a new run, as the
   pipeline's `retry:` block says.
 - **Runs anywhere.** A runner is a small daemon that dials out to the control plane, so it needs
-  no inbound route. Start one on a Mac (in a Seatbelt sandbox if you like), a VM, Docker, or
+  no inbound route. Start one on a Mac or a Linux VM (in a sandbox if you like), Docker, or
   Kubernetes. To run steps somewhere else, write your own runner with the Go runner SDK and
   check it with the conformance suite.
 - **Any trigger.** The web app (**New job** and **Automations**), a schedule,
@@ -104,7 +104,7 @@ It also creates `.jidoka/`, which holds the database and a token for the local r
 it to `.gitignore`.
 
 - **Local login or API keys.** `--login` sets `env: []` and `login: true` in `runner.yaml`, so
-  steps reuse the CLI logins in your real home directory. With the macOS sandbox, steps get a
+  steps reuse the CLI logins in your real home directory. With the sandbox, steps get a
   private home that holds a copy of your Codex and Pi logins, and Claude Code needs
   `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) in `env`. See
   [Login mode](docs/credentials.md#login-mode). To use API keys such as `ANTHROPIC_API_KEY` or
@@ -259,7 +259,7 @@ remote. See [Development](docs/development.md) and [CONTRIBUTING.md](CONTRIBUTIN
 | [Documentation](docs/README.md) | Every guide |
 | [Factory files](docs/factory.md) | Pipelines, agents, gates, triggers, retries, the merge gate, PR Steward, and automations |
 | [Pipeline recipes](docs/pipelines.md) | Pipelines to copy for cross-model review, approval gates, deploys, inputs, and observe mode |
-| [Runners](docs/runners.md) | Local runners (with the macOS sandbox), Docker (with optional gVisor), and Kubernetes |
+| [Runners](docs/runners.md) | Local runners (with the sandbox on macOS and Linux), Docker (with optional gVisor), and Kubernetes |
 | [Configuration](docs/configuration.md) | Every setting, plus evals, traces, and event export |
 | [Run API](docs/run-api.md) | Starting and following jobs from any system |
 | [Credentials](docs/credentials.md) | Which credential to use, and why |

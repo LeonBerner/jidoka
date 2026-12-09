@@ -69,6 +69,15 @@ jobs:
         run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
       - name: Check for reachable vulnerabilities
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+      - name: Install bubblewrap for the sandbox tests
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap netcat-openbsd
+          # Ubuntu 24.04 keeps user namespaces from any program without an
+          # AppArmor profile that allows them, and bwrap has none there.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          # The sandbox tests skip where bwrap cannot run, so fail here instead.
+          bwrap --unshare-all --share-net --ro-bind / / --proc /proc --dev /dev true
       - name: Run Go tests with the race detector
         run: go test -race ./...
       - name: Build Jidoka

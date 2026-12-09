@@ -635,7 +635,7 @@ to stderr.
 Every run carries the factory's `agents/`, `prompts/` and `scripts/` to the runner, so they
 work on any runner, local or Kubernetes. They are written under `$JIDOKA_DIR`, and
 `$JIDOKA_DIR/scripts` is first on `PATH` after `jidoka` itself, so a step runs a script by its
-file name, and nothing a step writes stands in for `jidoka`. Under the macOS sandbox steps can
+file name, and nothing a step writes stands in for `jidoka`. Under the local sandbox steps can
 read them but not change them. Together they must be under 4 MiB.
 
 `prompts/rules.md` holds the rules for every agent: run headless, record guesses in

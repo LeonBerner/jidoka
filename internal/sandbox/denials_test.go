@@ -54,7 +54,7 @@ func TestWatchNamesEachDistinctDenialOnce(t *testing.T) {
 		"Sandbox: sh(44) deny(1) process-exec*\njidoka-tag",
 		"Sandbox: node(41) deny(1) file-write-create /Users/me/.cache/x\njidoka-tag",
 	)
-	got := Policy{Tag: "jidoka-tag"}.Watch()(true)
+	got := watchUnifiedLog(Policy{Tag: "jidoka-tag"})(true)
 	want := "jidoka: sandbox denied 4 operations during this step:\n" +
 		"  file-read-data /Users/me/.npmrc (node)\n" +
 		"  file-write-create /Users/me/.cache/x (node)\n" +
@@ -76,7 +76,7 @@ func TestWatchCapsTheBlock(t *testing.T) {
 	}
 	messages = append(messages, "Sandbox: cat(1) deny(1) file-read-data /"+strings.Repeat("long/", 100)+"name\njidoka-tag")
 	fakeLog(t, true, messages...)
-	got := Policy{Tag: "jidoka-tag"}.Watch()(true)
+	got := watchUnifiedLog(Policy{Tag: "jidoka-tag"})(true)
 	lines := strings.Split(strings.TrimSuffix(got, "\n"), "\n")
 	if len(lines) > 20 {
 		t.Fatalf("block has %d lines:\n%s", len(lines), got)
@@ -91,12 +91,12 @@ func TestWatchCapsTheBlock(t *testing.T) {
 
 func TestWatchSaysNothingWithoutDenialsOrWhenNotAsked(t *testing.T) {
 	fakeLog(t, true)
-	if got := (Policy{Tag: "jidoka-tag"}).Watch()(true); got != "" {
+	if got := watchUnifiedLog(Policy{Tag: "jidoka-tag"})(true); got != "" {
 		t.Fatalf("a failure without denials got %q", got)
 	}
 	fakeLog(t, true, "Sandbox: cat(1) deny(1) file-read-data /secret\njidoka-tag")
 	started := time.Now()
-	if got := (Policy{Tag: "jidoka-tag"}).Watch()(false); got != "" {
+	if got := watchUnifiedLog(Policy{Tag: "jidoka-tag"})(false); got != "" {
 		t.Fatalf("a success got %q", got)
 	}
 	if elapsed := time.Since(started); elapsed > time.Second {
@@ -108,7 +108,7 @@ func TestWatchHintsWhenTheLogCannotBeRead(t *testing.T) {
 	original, start := streamLog, watchStart
 	t.Cleanup(func() { streamLog, watchStart = original, start })
 	streamLog = func(string) *exec.Cmd { return exec.Command(filepath.Join(t.TempDir(), "no-log")) }
-	got := Policy{Tag: "jidoka-tag"}.Watch()(true)
+	got := watchUnifiedLog(Policy{Tag: "jidoka-tag"})(true)
 	if !strings.HasPrefix(got, "jidoka: could not read what the sandbox denied (") || !strings.Contains(got, `log stream --style compact --predicate 'senderImagePath ENDSWITH "/Sandbox" AND eventMessage ENDSWITH "jidoka-tag"'`) || strings.Count(got, "\n") != 1 {
 		t.Fatalf("missing log: %q", got)
 	}
@@ -116,7 +116,7 @@ func TestWatchHintsWhenTheLogCannotBeRead(t *testing.T) {
 	fakeLog(t, false)
 	watchStart = 100 * time.Millisecond
 	began := time.Now()
-	got = Policy{Tag: "jidoka-tag"}.Watch()(true)
+	got = watchUnifiedLog(Policy{Tag: "jidoka-tag"})(true)
 	if !strings.Contains(got, "the log stream did not start within 100ms") || strings.Count(got, "\n") != 1 {
 		t.Fatalf("slow log: %q", got)
 	}

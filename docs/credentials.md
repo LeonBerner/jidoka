@@ -63,7 +63,7 @@ agreement with each provider.
 ## Login mode
 
 `login: true` in `runner.yaml` lets a local runner's steps use logins made on that machine.
-What a step gets depends on the [sandbox](runners.md#sandboxing-local-runs-macos).
+What a step gets depends on the [sandbox](runners.md#sandboxing-local-runs).
 
 - **Without the sandbox**, a step runs as the OS user and can already read and write the whole
   home. It gets the real `HOME`, `USER` and `LOGNAME`, so git, `gh`, `ssh` and Claude Code's

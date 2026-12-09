@@ -45,5 +45,5 @@ uses it.
 ## Tests
 
 - `go test ./internal/runner` (contract). It sets its own git config, so commit signing does not
-  matter. The process tests run on macOS and Linux only; the `_darwin_test.go` checkpoint test
-  skips where Seatbelt cannot run.
+  matter. The process tests run on macOS and Linux only. The sandboxed checkpoint test skips
+  where the sandbox cannot run.

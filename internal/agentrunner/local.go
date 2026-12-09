@@ -27,7 +27,7 @@ type Local struct {
 	config config.Runner
 	getenv func(string) string
 	// sandbox confines every step, when runner.yaml enables it.
-	sandbox *sandbox.Seatbelt
+	sandbox *sandbox.Sandbox
 }
 
 // NewLocal checks that every variable this runner passes to steps is set.

@@ -60,22 +60,29 @@ network access. Use a dedicated OS account. If a runner shares an OS user with t
 plane, an agent can read and change its database. The [VM setup](docs/vm-deployment.md) runs
 the runner as `jidoka-runner`, apart from the control plane's `jidoka`.
 
-**The macOS sandbox.** On macOS, `sandbox.enabled: true` in `runner.yaml` runs every step under
-a Seatbelt profile. It is off by default. With it on, a step cannot read other runs, `.jidoka/`,
-the runner's token or your home directory, apart from the home directories on its `PATH` and
-the paths you allow. It cannot reach container engines, or Unix sockets
-such as an ssh agent outside its run and its `sandbox.write` paths. See
-[Sandboxing local runs](docs/runners.md#sandboxing-local-runs-macos) for what a step can read
-and write. The sandbox has these gaps:
+**The local sandbox.** `sandbox.enabled: true` in `runner.yaml` runs every step under a
+Seatbelt profile on macOS and under bubblewrap on Linux. It is off by default. With it on, a
+step cannot read other runs, `.jidoka/`, the runner's token or your home directory, apart from
+the home directories on its `PATH` and the paths you allow. It cannot reach container engines.
+On macOS it also cannot reach a Unix socket, such as an ssh agent, outside its run and its
+`sandbox.write` paths. See [Sandboxing local runs](docs/runners.md#sandboxing-local-runs) for
+what a step can read and write. The sandbox has these gaps:
 
 - The network is open. A step can reach any host over IP, so it can send out whatever it can
   read. It can also reach services that listen on the host's `localhost`.
-- A step can list the host's processes with tools such as `pgrep` and `lsof`.
-- A step can read the metadata of any path, such as its size and dates, even where it cannot
-  read the contents.
-- The keychain is not closed off. The profile allows the macOS security services that TLS
-  needs, and a step's keychain queries reach them. Do not rely on the sandbox to hide keychain
-  items from a step.
+- On macOS, a step can list the host's processes with tools such as `pgrep` and `lsof`, and
+  read the metadata of any path, such as its size and dates, even where it cannot read the
+  contents. On Linux, a step sees only its own processes, and a path outside the sandbox is
+  missing.
+- On Linux, a step can reach a Unix socket at any path it can see, the paths in `sandbox.read`
+  included. It shares the host's network, so it can also reach an abstract Unix socket, which
+  has no path, such as an X server's.
+- On Linux, a denied path is hidden only if it exists when the step starts.
+- The keychain is not closed off on macOS. The profile allows the macOS security services that
+  TLS needs, and a step's keychain queries reach them. Do not rely on the sandbox to hide
+  keychain items from a step.
+- A runner that runs as root gives its steps root's access to every file they can see, such as
+  `/etc/shadow` on Linux. Run the runner as its own unprivileged user.
 - With `login: true` and the sandbox, a step can read and use the logins the runner copied into
   its private home, and it can send them out over the open network. The runner copies only the
   Codex and Pi login files and the paths you list in `login.copy`, and never copies anything
@@ -86,7 +93,7 @@ and write. The sandbox has these gaps:
 
 The sandbox protects against accidents and against an agent that reads local secrets. It does
 not protect against a kernel exploit. For untrusted repositories, use the Docker runner with
-`runtime: runsc` (gVisor) or the Kubernetes runner. On Linux, a local runner has no sandbox.
+`runtime: runsc` (gVisor) or the Kubernetes runner.
 
 **Kubernetes runners.** Each run is a gVisor Job with no service account token. An init
 container with no credentials proves the network is locked down before the Secret or the

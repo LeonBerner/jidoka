@@ -20,7 +20,7 @@ Start with the [quick start](../README.md#quick-start).
 | Guide | Use it to |
 | --- | --- |
 | [Configuration](configuration.md) | Look up every setting, including live reload, webhooks, and PR Steward |
-| [Runners](runners.md) | Add local runners (with the macOS sandbox), Docker runners (with optional gVisor), and Kubernetes runners |
+| [Runners](runners.md) | Add local runners (with the sandbox on macOS and Linux), Docker runners (with optional gVisor), and Kubernetes runners |
 | [Credentials](credentials.md) | Choose the credentials that steps get |
 | [GitHub App](github-app.md) | Give each run a short-lived token for its own repository |
 | [Forgejo](forgejo.md) | Work on repositories on a Forgejo server, such as Codeberg, and start jobs from its issues |

@@ -232,26 +232,43 @@ func TestLoadRunnerSandboxCanonicalisesPaths(t *testing.T) {
 // A runner's isolation follows from how runner.yaml says it runs steps, so a
 // runner cannot claim more than it gives.
 func TestARunnersIsolationFollowsFromWhereItRunsSteps(t *testing.T) {
-	onHost(t, "darwin")
 	t.Setenv("HOME", t.TempDir())
-	for _, test := range []struct {
-		body string
-		want runnerv1.Isolation
-	}{
-		{"", runnerv1.IsolationNone},
-		{"sandbox:\n  enabled: false\n", runnerv1.IsolationNone},
-		{"sandbox:\n  enabled: true\n", runnerv1.IsolationProcess},
-		{"docker:\n  image: img:latest\n", runnerv1.IsolationContainer},
-		{"docker:\n  image: img:latest\n  runtime: runc\n", runnerv1.IsolationContainer},
-		{"docker:\n  image: img:latest\n  runtime: runsc\n", runnerv1.IsolationGVisor},
-		{"kubernetes:\n  secret: agent-credentials\n", runnerv1.IsolationGVisor},
-	} {
-		runner, _, err := loadRunnerBody(t, runnerBase+test.body)
-		if err != nil {
-			t.Fatalf("%q: %v", test.body, err)
+	for _, host := range []string{"darwin", "linux"} {
+		onHost(t, host)
+		for _, test := range []struct {
+			body string
+			want runnerv1.Isolation
+		}{
+			{"", runnerv1.IsolationNone},
+			{"sandbox:\n  enabled: false\n", runnerv1.IsolationNone},
+			{"sandbox:\n  enabled: true\n", runnerv1.IsolationProcess},
+			{"docker:\n  image: img:latest\n", runnerv1.IsolationContainer},
+			{"docker:\n  image: img:latest\n  runtime: runc\n", runnerv1.IsolationContainer},
+			{"docker:\n  image: img:latest\n  runtime: runsc\n", runnerv1.IsolationGVisor},
+			{"kubernetes:\n  secret: agent-credentials\n", runnerv1.IsolationGVisor},
+		} {
+			runner, _, err := loadRunnerBody(t, runnerBase+test.body)
+			if err != nil {
+				t.Fatalf("%s %q: %v", host, test.body, err)
+			}
+			if got := runner.Isolation(); got != test.want {
+				t.Errorf("%s %q: isolation = %v, want %v", host, test.body, got, test.want)
+			}
 		}
-		if got := runner.Isolation(); got != test.want {
-			t.Errorf("%q: isolation = %v, want %v", test.body, got, test.want)
+	}
+}
+
+// The Runners page names the sandbox that confines a local runner's steps.
+func TestASandboxedRunnersKindNamesItsSandbox(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	for host, want := range map[string]string{"darwin": "local (seatbelt)", "linux": "local (bubblewrap)"} {
+		onHost(t, host)
+		runner, _, err := loadRunnerBody(t, runnerBase+"sandbox:\n  enabled: true\n")
+		if err != nil {
+			t.Fatalf("%s: %v", host, err)
+		}
+		if runner.Kind() != want || !runner.Local() {
+			t.Errorf("%s: kind = %q, local = %v; want %s, true", host, runner.Kind(), runner.Local(), want)
 		}
 	}
 }
@@ -275,8 +292,10 @@ func TestLoadRunnerRejectsSandboxItCannotApply(t *testing.T) {
 	for _, test := range []struct{ host, body, want string }{
 		{"darwin", runnerBase + sandbox + "docker:\n  image: img:latest\n", "sandbox: Docker runners"},
 		{"darwin", runnerBase + sandbox + "kubernetes:\n  secret: s\n", "sandbox: Kubernetes runners"},
-		{"linux", runnerBase + sandbox, "sandbox: the sandbox needs macOS, and this host runs linux"},
+		{"linux", runnerBase + sandbox + "docker:\n  image: img:latest\n", "sandbox: Docker runners"},
+		{"freebsd", runnerBase + sandbox, "sandbox: the sandbox needs macOS or Linux, and this host runs freebsd"},
 		{"darwin", runnerBase + sandbox + "  write: [\"\"]\n", "sandbox.write: a path is empty"},
+		{"linux", runnerBase + sandbox + "  write: [\"\"]\n", "sandbox.write: a path is empty"},
 	} {
 		onHost(t, test.host)
 		if _, _, err := loadRunnerBody(t, test.body); err == nil || !strings.Contains(err.Error(), test.want) {
