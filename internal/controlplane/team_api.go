@@ -70,7 +70,6 @@ func (a teamAPI) ListMembers(ctx context.Context, _ *connect.Request[jidokav1.Li
 		response.Members = append(response.Members, memberMessage(user))
 	}
 	reply := connect.NewResponse(response)
-	noStore(reply.Header())
 	return reply, nil
 }
 
@@ -117,7 +116,6 @@ func (a teamAPI) ListInvites(ctx context.Context, _ *connect.Request[jidokav1.Li
 		response.Invites = append(response.Invites, inviteMessage(invite))
 	}
 	reply := connect.NewResponse(response)
-	noStore(reply.Header())
 	return reply, nil
 }
 
@@ -144,7 +142,6 @@ func (a teamAPI) CreateInvite(ctx context.Context, request *connect.Request[jido
 	}
 	s.auditAPI(ctx, request, "invite.created", invite.ID, slog.String("role", invite.Role), slog.String("invite_target", target))
 	reply := connect.NewResponse(&jidokav1.CreateInviteResponse{Invite: inviteMessage(invite), InviteUrl: s.inviteURL(secret)})
-	noStore(reply.Header())
 	return reply, nil
 }
 
@@ -159,7 +156,6 @@ func (a teamAPI) RegenerateInvite(ctx context.Context, request *connect.Request[
 	}
 	s.auditAPI(ctx, request, "invite.regenerated", invite.ID)
 	reply := connect.NewResponse(&jidokav1.RegenerateInviteResponse{Invite: inviteMessage(invite), InviteUrl: s.inviteURL(secret)})
-	noStore(reply.Header())
 	return reply, nil
 }
 

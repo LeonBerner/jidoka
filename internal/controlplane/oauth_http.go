@@ -142,7 +142,6 @@ func (s *Server) githubOAuthStart(w http.ResponseWriter, r *http.Request) {
 		"code_challenge":        {pkceS256Challenge(verifier)},
 		"code_challenge_method": {"S256"},
 	}
-	w.Header().Set("Cache-Control", "no-store")
 	http.Redirect(w, r, strings.TrimRight(oauthBase, "/")+"/login/oauth/authorize?"+params.Encode(), http.StatusFound)
 }
 
@@ -156,7 +155,6 @@ func (s *Server) githubOAuthCallback(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, errors.New("GitHub OAuth is not enabled on this instance"))
 		return
 	}
-	w.Header().Set("Cache-Control", "no-store")
 	// Always clear the single-use OAuth transaction cookie.
 	cookieSecret, hasCookie := readOAuthCookie(cfg, r)
 	s.setOAuthCookie(w, r, "", -time.Second)

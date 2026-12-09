@@ -103,7 +103,6 @@ func (a tokenAPI) CreateToken(ctx context.Context, request *connect.Request[jido
 		return nil, apiError(err)
 	}
 	reply := connect.NewResponse(&jidokav1.CreateTokenResponse{Secret: secret, Token: created, Tokens: tokens})
-	noStore(reply.Header())
 	return reply, nil
 }
 
@@ -139,7 +138,6 @@ func (a tokenAPI) RegenerateToken(ctx context.Context, request *connect.Request[
 	if cookie != "" {
 		reply.Header().Add("Set-Cookie", cookie)
 	}
-	noStore(reply.Header())
 	return reply, nil
 }
 
