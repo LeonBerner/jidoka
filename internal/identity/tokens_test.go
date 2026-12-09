@@ -25,14 +25,14 @@ func TestAnExpiringTokenStopsWorkingAndIsPruned(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	regenerated, err := store.RegenerateToken(ctx, "regenerated")
-	if !errors.Is(err, ErrNotFound) {
+	if _, err := store.RegenerateToken(ctx, "regenerated"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("regenerate a missing token: %v", err)
 	}
 	if _, err := store.CreateExpiringToken(ctx, "regenerated", RoleOperator, time.Minute); err != nil {
 		t.Fatal(err)
 	}
-	if regenerated, err = store.RegenerateToken(ctx, "regenerated"); err != nil {
+	regenerated, err := store.RegenerateToken(ctx, "regenerated")
+	if err != nil {
 		t.Fatal(err)
 	}
 
