@@ -37,6 +37,10 @@ uses it.
   `RunInside`.
 - A timeout or cancel stops the step's whole process tree: SIGTERM, then a kill after `stopGrace`.
 - A checkpoint over `runnerv1.MaxPatchBytes` fails closed. It is never cut short.
+- No secret leaves a run in its output or report. Each stream of a step goes through a
+  `runnerv1.Masker` with the values of the forge token's variables and
+  `WorkspaceOptions.SecretNames`, and `maskResult` masks the error, summary and gate details
+  with every value a step got (`TestRunOutputAndTheReportHideSecrets`).
 - A merge gate run (`RunRequest.HeadSHA` set) saves no checkpoint, and its steps get the head
   as `JIDOKA_HEAD_SHA`. A head that is not a full commit SHA fails the run before any step.
 - When a run ends with a git repository in its workspace, `captureChange` reports the committed

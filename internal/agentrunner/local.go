@@ -76,6 +76,8 @@ func (l *Local) workspaceOptions(request runnerv1.RunRequest, root string) (runn
 	}
 	options := runner.WorkspaceOptions{Request: request, Root: root, GitHubToken: token, Home: filepath.Join(root, "home"), Jidoka: l.Jidoka}
 	options.Environment = append(l.environment(environmentAllowlist), l.environment(l.config.Env)...)
+	// The variables runner.yaml passes on hold the steps' credentials.
+	options.SecretNames = l.config.Env
 	if !l.config.Login.Enabled {
 		return options, nil
 	}

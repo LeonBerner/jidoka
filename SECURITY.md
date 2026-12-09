@@ -28,7 +28,12 @@ requests, automatic merging needs branch protection with human review.
 **Steps can read their credentials.** Every step can read its forge token
 (`JIDOKA_FORGE_TOKEN`, and `GH_TOKEN` on GitHub) and every variable in the runner's `env`. Use dedicated service accounts with narrow scopes and provider spend limits. Every
 `GH_TOKEN` should be fine-grained, limited to connected repositories, without admin rights,
-and belong to the bot.
+and belong to the bot. Run output, a run's result and error, gate details and tracker comments
+show `***` in place of the forge token, the values of a local runner's `env`, and tokens of a
+known shape: GitHub, Anthropic and OpenAI keys, Jidoka tokens, AWS key IDs and private key
+blocks. A Docker, Kubernetes or E2B runner masks the forge token and those shapes, but cannot
+tell which of its container's variables hold secrets. Masking hides an accident, not a step
+that wants a secret out: it can encode the value, or send it over the network.
 
 **One token reaches many repositories.** A prompt injection in one repository can reach any
 other repository the token covers. Run one deployment per trust domain. A

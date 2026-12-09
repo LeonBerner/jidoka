@@ -73,6 +73,9 @@ type Options struct {
 	Sandbox Sandbox
 	// ExtraFiles are open to the process from descriptor 3 on.
 	ExtraFiles []*os.File
+	// Secrets are values the process's output never shows, in the event log
+	// or in Stdout and Stderr. Tokens of a known shape are masked as well.
+	Secrets []string
 
 	// log is the open event log of a run with steps. Execute appends to it
 	// and leaves it open, so every step writes to one file.
@@ -260,8 +263,8 @@ func Execute(ctx context.Context, options Options) (result Result, returnErr err
 	streams.Add(2)
 	var lastOutput atomic.Int64
 	lastOutput.Store(time.Now().UnixNano())
-	go pumpStream(&streams, stdoutReader, options.Stdout, "stdout", log, streamErrors, &lastOutput)
-	go pumpStream(&streams, stderrReader, options.Stderr, "stderr", log, streamErrors, &lastOutput)
+	go pumpStream(&streams, stdoutReader, options.Stdout, "stdout", log, runnerv1.NewMasker(options.Secrets...), streamErrors, &lastOutput)
+	go pumpStream(&streams, stderrReader, options.Stderr, "stderr", log, runnerv1.NewMasker(options.Secrets...), streamErrors, &lastOutput)
 	streamsDone := make(chan struct{})
 	go func() {
 		streams.Wait()
@@ -485,33 +488,43 @@ func resolveDirectory(value string) (string, error) {
 	return filepath.EvalSymlinks(absPath)
 }
 
-func pumpStream(group *sync.WaitGroup, source *os.File, destination io.Writer, stream string, log *eventLog, errorsChannel chan<- error, lastOutput *atomic.Int64) {
+// pumpStream copies a process's stream to the event log and destination,
+// with its secrets masked.
+func pumpStream(group *sync.WaitGroup, source *os.File, destination io.Writer, stream string, log *eventLog, masker *runnerv1.Masker, errorsChannel chan<- error, lastOutput *atomic.Int64) {
 	defer group.Done()
 	defer source.Close()
+	emit := func(chunk []byte) bool {
+		if len(chunk) == 0 {
+			return true
+		}
+		if err := log.appendOutput(stream, chunk); err != nil {
+			sendError(errorsChannel, err)
+			return false
+		}
+		written, writeErr := destination.Write(chunk)
+		if writeErr == nil && written != len(chunk) {
+			writeErr = io.ErrShortWrite
+		}
+		if writeErr != nil {
+			sendError(errorsChannel, fmt.Errorf("write %s: %w", stream, writeErr))
+			return false
+		}
+		return true
+	}
 	buffer := make([]byte, outputChunkBytes)
 	for {
 		count, readErr := source.Read(buffer)
 		if count > 0 {
 			lastOutput.Store(time.Now().UnixNano())
-			chunk := buffer[:count]
-			if err := log.appendOutput(stream, chunk); err != nil {
-				sendError(errorsChannel, err)
+			if !emit(masker.Write(buffer[:count])) {
 				return
 			}
-			written, writeErr := destination.Write(chunk)
-			if writeErr == nil && written != len(chunk) {
-				writeErr = io.ErrShortWrite
-			}
-			if writeErr != nil {
-				sendError(errorsChannel, fmt.Errorf("write %s: %w", stream, writeErr))
-				return
-			}
-
 		}
 		if readErr != nil {
 			if !errors.Is(readErr, io.EOF) && !errors.Is(readErr, os.ErrClosed) {
 				sendError(errorsChannel, fmt.Errorf("read %s: %w", stream, readErr))
 			}
+			emit(masker.Flush())
 			return
 		}
 	}
