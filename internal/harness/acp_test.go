@@ -42,6 +42,8 @@ type received struct {
 	Refused int
 	// Executable is the harness program it was pointed at.
 	Executable string
+	// SettingSources are the settings Claude Code was told to load.
+	SettingSources string
 }
 
 // playACPAgent is a fake ACP agent. It answers like claude-agent-acp, and in
@@ -81,10 +83,16 @@ func playACPAgent(turn, logPath string) int {
 		case "session/new":
 			var params struct {
 				Cwd  string
-				Meta struct{ SystemPrompt struct{ Append string } } `json:"_meta"`
+				Meta struct {
+					SystemPrompt struct{ Append string }
+					ClaudeCode   struct {
+						Options struct{ SettingSources []string }
+					}
+				} `json:"_meta"`
 			}
 			_ = json.Unmarshal(request.Params, &params)
 			got.Cwd, got.System = params.Cwd, params.Meta.SystemPrompt.Append
+			got.SettingSources = strings.Join(params.Meta.ClaudeCode.Options.SettingSources, ",")
 			send(`{"jsonrpc":"2.0","method":"_auth/status_update","params":{}}`)
 			model := `,{"id":"model","name":"Model","category":"model","type":"select","currentValue":"opus"}`
 			if turn == "no_model" {
@@ -205,10 +213,10 @@ func TestAgentRunsAClaudeTurnThroughACP(t *testing.T) {
 		t.Errorf("a turn that ended showed the adapter's stderr: %q", result.stderr)
 	}
 	cwd, _ := os.Getwd()
-	// The adapter runs the runner's Claude Code, the instructions add to its
-	// own, the agent may do what it asks to only once, and it gets no file
-	// from Jidoka.
-	if want := (received{Cwd: cwd, System: "Rules.", Prompt: "Fix it.", Permission: "allow-once", Refused: -32601, Executable: "/runner/bin/claude"}); result.got != want {
+	// The adapter runs the runner's Claude Code with only the runner's own
+	// settings, the instructions add to its own, the agent may do what it asks
+	// to only once, and it gets no file from Jidoka.
+	if want := (received{Cwd: cwd, System: "Rules.", Prompt: "Fix it.", Permission: "allow-once", Refused: -32601, Executable: "/runner/bin/claude", SettingSources: "user"}); result.got != want {
 		t.Errorf("the agent received %+v\nwant %+v", result.got, want)
 	}
 	// Input counts the cache tokens. The model is the one Claude Code says it
