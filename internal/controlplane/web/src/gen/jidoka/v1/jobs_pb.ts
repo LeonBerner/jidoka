@@ -80,8 +80,8 @@ export type CreateJobRequest = Message<"jidoka.v1.CreateJobRequest"> & {
   model: string;
 
   /**
-   * runs_on names the host labels a runner needs to take the job's runs, in
-   * place of the pipeline's. It is empty when the pipeline chooses.
+   * runs_on names host labels a runner needs to take the job's runs, on top
+   * of the pipeline's. It is empty when the pipeline's labels are enough.
    *
    * @generated from field: repeated string runs_on = 8;
    */

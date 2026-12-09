@@ -762,8 +762,8 @@ type CreateJobRequest struct {
 	// model is the model to run in place of the pipeline's. It is empty when the
 	// pipeline's agents choose.
 	Model string `protobuf:"bytes,7,opt,name=model,proto3" json:"model,omitempty"`
-	// runs_on names the host labels a runner needs to take the job's runs, in
-	// place of the pipeline's. It is empty when the pipeline chooses.
+	// runs_on names host labels a runner needs to take the job's runs, on top
+	// of the pipeline's. It is empty when the pipeline's labels are enough.
 	RunsOn []string `protobuf:"bytes,8,rep,name=runs_on,json=runsOn,proto3" json:"runs_on,omitempty"`
 	// title is the job's title. It is empty to take the first line of the prompt,
 	// or the issue's title.

@@ -98,8 +98,8 @@ message AutomationSpec {
   // model is the model to run in place of the pipeline's. It is empty when the
   // pipeline's agents choose.
   string model = 8;
-  // runs_on names the host labels a runner needs to take the job's runs, in
-  // place of the pipeline's. It is empty when the pipeline chooses.
+  // runs_on names host labels a runner needs to take the job's runs, on top
+  // of the pipeline's. It is empty when the pipeline's labels are enough.
   repeated string runs_on = 9;
   // inputs are the values of the pipeline's inputs, by name.
   map<string, string> inputs = 10;
@@ -197,8 +197,8 @@ message RunAutomationRequest {
   // model replaces the automation's model. An empty string lets the
   // pipeline's agents choose.
   optional string model = 7;
-  // runs_on replaces the automation's host labels. An empty list lets the
-  // pipeline choose.
+  // runs_on replaces the automation's own host labels, which add to the
+  // pipeline's. An empty list leaves only the pipeline's.
   HostLabels runs_on = 8;
   // inputs replaces the automation's input values.
   PipelineInputValues inputs = 9;

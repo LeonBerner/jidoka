@@ -222,13 +222,14 @@ func missingPipelineMessage(pipeline string) string {
 	return fmt.Sprintf("Pipeline %q is not in the factory.", pipeline)
 }
 
-// EffectiveRunsOn returns the host labels a job requires: job-level runs_on
-// when set, otherwise the pipeline's runs_on.
+// EffectiveRunsOn returns the host labels a job requires: the pipeline's
+// runs_on and the job's own, sorted. A job's labels only add to its
+// pipeline's, so whoever starts a job cannot move it to runners the pipeline
+// does not name.
 func EffectiveRunsOn(pipeline factory.Pipeline, jobRunsOn []string) []string {
-	if len(jobRunsOn) > 0 {
-		return jobRunsOn
-	}
-	return pipeline.RunsOn
+	labels := slices.Concat(pipeline.RunsOn, jobRunsOn)
+	slices.Sort(labels)
+	return slices.Compact(labels)
 }
 
 // Assign gives the runner the oldest queued run it can take, as its hello
