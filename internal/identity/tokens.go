@@ -33,11 +33,13 @@ const (
 // The scopes an operator token can be limited to. ScopeAll (empty) keeps full
 // operator access, including sign-in, settings and token management. ScopeRead
 // can read jobs, automations and output. ScopeRun can also start and cancel
-// jobs.
+// jobs. ScopeNone is what a person whose role Jidoka does not know gets: no
+// operator action at all. No token can have it.
 const (
 	ScopeAll  = ""
 	ScopeRead = "read"
 	ScopeRun  = "run"
+	ScopeNone = "none"
 )
 
 // Allows reports whether a token with this role may act as want.
