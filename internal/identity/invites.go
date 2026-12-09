@@ -24,10 +24,13 @@ const (
 // already belongs to an active or disabled user.
 var ErrInviteConflict = errors.New("a user matching this target already exists")
 
-// Invite is a pending or completed targeted team invitation.
+// Invite is a pending or completed targeted team invitation. An invite for a
+// GitHub account is for its ID. GitHubLogin is the login the account had when
+// the invite was made, to show who it is for.
 type Invite struct {
 	ID          string     `json:"id"`
 	Role        string     `json:"role"`
+	GitHubID    string     `json:"github_id,omitempty"`
 	GitHubLogin string     `json:"github_login,omitempty"`
 	Email       string     `json:"email,omitempty"`
 	CreatedBy   string     `json:"created_by"`
@@ -44,6 +47,7 @@ func inviteFrom(row sqlitedb.ListPendingInvitesRow) Invite {
 	return Invite{
 		ID:          row.ID,
 		Role:        row.Role,
+		GitHubID:    row.GithubID,
 		GitHubLogin: row.GithubLogin,
 		Email:       row.Email,
 		CreatedBy:   row.CreatedBy,
@@ -52,26 +56,21 @@ func inviteFrom(row sqlitedb.ListPendingInvitesRow) Invite {
 	}
 }
 
-// openInviteFrom reads an invite the queries return without its dates.
-func openInviteFrom(row sqlitedb.ListOpenInvitesRow) Invite {
-	return Invite{ID: row.ID, Role: row.Role, GitHubLogin: row.GithubLogin, Email: row.Email, CreatedBy: row.CreatedBy}
-}
-
-// CreateInvite creates a targeted invite for either a GitHub handle OR an email
-// address (never both, never neither). If an active or disabled user already
-// matches the target, ErrInviteConflict is returned. Any prior pending invite
-// for the same target is atomically revoked.
-func (s *Store) CreateInvite(ctx context.Context, role, githubLogin, email, createdBy string) (Invite, string, error) {
+// CreateInvite creates a targeted invite for either a GitHub account OR an
+// email address (never both, never neither). FindGitHubAccount finds the
+// account for a login. If an active or disabled user already matches the
+// target, ErrInviteConflict is returned. Any prior pending invite for the same
+// target is atomically revoked.
+func (s *Store) CreateInvite(ctx context.Context, role string, github GitHubAccount, email, createdBy string) (Invite, string, error) {
 	if !ValidUserRole(role) {
 		return Invite{}, "", fmt.Errorf("invalid role %q; must be admin, member, or viewer", role)
 	}
-	githubLogin = strings.ToLower(strings.TrimPrefix(strings.TrimSpace(githubLogin), "@"))
 	email = strings.ToLower(strings.TrimSpace(email))
-	if (githubLogin == "" && email == "") || (githubLogin != "" && email != "") {
+	if (github.ID == "" && email == "") || (github.ID != "" && email != "") {
 		return Invite{}, "", errors.New("specify exactly one of github_login or email")
 	}
-	if githubLogin != "" && strings.ContainsAny(githubLogin, " \t\r\n/") {
-		return Invite{}, "", errors.New("invalid github_login")
+	if github.ID != "" && github.Login == "" {
+		return Invite{}, "", errors.New("a GitHub account needs its login")
 	}
 	if email != "" && (!strings.Contains(email, "@") || strings.ContainsAny(email, " \t\r\n")) {
 		return Invite{}, "", errors.New("invalid email address")
@@ -101,8 +100,8 @@ func (s *Store) CreateInvite(ctx context.Context, role, githubLogin, email, crea
 		}
 		var existing int64
 		var err error
-		if githubLogin != "" {
-			existing, err = tx.CountUsersByGitHubLogin(ctx, githubLogin)
+		if github.ID != "" {
+			existing, err = tx.CountUsersByGitHubID(ctx, orNull(github.ID))
 		} else {
 			existing, err = tx.CountUsersByEmail(ctx, email)
 		}
@@ -112,8 +111,8 @@ func (s *Store) CreateInvite(ctx context.Context, role, githubLogin, email, crea
 		if existing > 0 {
 			return ErrInviteConflict
 		}
-		if githubLogin != "" {
-			err = tx.RevokeInvitesForGitHubLogin(ctx, sqlitedb.RevokeInvitesForGitHubLoginParams{RevokedAt: orNull(nowStamp), GithubLogin: githubLogin})
+		if github.ID != "" {
+			err = tx.RevokeInvitesForGitHubID(ctx, sqlitedb.RevokeInvitesForGitHubIDParams{RevokedAt: orNull(nowStamp), GithubID: github.ID})
 		} else {
 			err = tx.RevokeInvitesForEmail(ctx, sqlitedb.RevokeInvitesForEmailParams{RevokedAt: orNull(nowStamp), Email: email})
 		}
@@ -123,7 +122,8 @@ func (s *Store) CreateInvite(ctx context.Context, role, githubLogin, email, crea
 		return tx.InsertInvite(ctx, sqlitedb.InsertInviteParams{
 			ID:          id,
 			Role:        role,
-			GithubLogin: githubLogin,
+			GithubID:    github.ID,
+			GithubLogin: github.Login,
 			Email:       email,
 			TokenHash:   hashToken(secret),
 			CreatedBy:   createdBy,
@@ -137,7 +137,8 @@ func (s *Store) CreateInvite(ctx context.Context, role, githubLogin, email, crea
 	return Invite{
 		ID:          id,
 		Role:        role,
-		GitHubLogin: githubLogin,
+		GitHubID:    github.ID,
+		GitHubLogin: github.Login,
 		Email:       email,
 		CreatedBy:   createdBy,
 		ExpiresAt:   exp,
@@ -200,6 +201,7 @@ func (s *Store) RegenerateInvite(ctx context.Context, id string) (Invite, string
 		inv = Invite{
 			ID:          row.ID,
 			Role:        row.Role,
+			GitHubID:    row.GithubID,
 			GitHubLogin: row.GithubLogin,
 			Email:       row.Email,
 			CreatedBy:   row.CreatedBy,
@@ -227,11 +229,14 @@ func (s *Store) ValidateInviteSecret(ctx context.Context, secret string) (Invite
 	return inviteFrom(sqlitedb.ListPendingInvitesRow(row)), nil
 }
 
-func inviteMatchesProfile(inv Invite, loginLower string, verifiedEmails []string) bool {
-	if inv.GitHubLogin != "" {
-		return strings.EqualFold(inv.GitHubLogin, loginLower)
-	}
-	if inv.Email != "" {
+// inviteMatchesProfile reports whether the account signing in is the one the
+// invite is for: the same GitHub account, by ID, or one with the invited email
+// verified.
+func inviteMatchesProfile(inv Invite, githubID string, verifiedEmails []string) bool {
+	switch {
+	case inv.GitHubID != "":
+		return inv.GitHubID == githubID
+	case inv.Email != "":
 		return slices.Contains(verifiedEmails, strings.ToLower(inv.Email))
 	}
 	return false

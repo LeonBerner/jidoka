@@ -8,6 +8,7 @@ package fakeforgejo
 import (
 	"encoding/json"
 	"fmt"
+	"hash/crc32"
 	"io"
 	"maps"
 	"net/http"
@@ -472,7 +473,7 @@ func (s *Server) updatePull(w http.ResponseWriter, r *http.Request, repo *Repo, 
 func (s *Server) listReviews(w http.ResponseWriter, _ *http.Request, _ *Repo, pull *Pull) {
 	reviews := []map[string]any{}
 	for _, review := range pull.Reviews {
-		reviews = append(reviews, map[string]any{"user": map[string]string{"login": review.Login}, "state": review.State, "submitted_at": review.SubmittedAt})
+		reviews = append(reviews, map[string]any{"user": account(review.Login), "state": review.State, "submitted_at": review.SubmittedAt})
 	}
 	writeJSON(w, http.StatusOK, reviews)
 }
@@ -582,7 +583,7 @@ func (s *Server) timeline(w http.ResponseWriter, r *http.Request, repo *Repo) {
 		}
 		var user any
 		if event.Login != "" {
-			user = map[string]string{"login": event.Login}
+			user = account(event.Login)
 		}
 		var label any
 		for _, known := range repo.Labels {
@@ -737,6 +738,17 @@ func (s *Server) AddIssue(repo *Repo, issue *Issue) int {
 	return repo.next
 }
 
+// UserID is the ID of the account with login, as Forgejo gives it in a user's
+// "id". Logins match in any case.
+func UserID(login string) int64 {
+	return int64(crc32.ChecksumIEEE([]byte(strings.ToLower(login)))) + 1
+}
+
+// account is the user Forgejo shows for login.
+func account(login string) map[string]any {
+	return map[string]any{"login": login, "id": UserID(login)}
+}
+
 // Label has login put label on an issue at a time, or take it off, as a
 // person does in Forgejo's web page.
 func (s *Server) Label(issue *Issue, login, label string, removed bool, at time.Time) {
@@ -855,7 +867,7 @@ func (repo *Repo) commentJSON(number int, comment Comment) map[string]any {
 	return map[string]any{
 		"id":         comment.ID,
 		"body":       comment.Body,
-		"user":       map[string]string{"login": comment.Login},
+		"user":       account(comment.Login),
 		"issue_url":  repo.htmlURL("issues", number),
 		"created_at": comment.CreatedAt,
 		"updated_at": comment.CreatedAt,

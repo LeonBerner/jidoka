@@ -12,7 +12,7 @@
 #   AR_REPO          Artifact Registry repository name (default: jidoka)
 #   CLOUDSQL_INSTANCE  Cloud SQL connection name (PROJECT:REGION:INSTANCE);
 #                    omit when connecting over TLS to Neon/RDS/Supabase
-#   BOOTSTRAP_ADMIN  One-time initial admin (e.g. github:octocat)
+#   BOOTSTRAP_ADMIN  One-time initial admin by GitHub user ID (e.g. github-id:583231)
 #   NO_DEFAULT_URI   Set to 1 after mapping a custom domain to disable *.run.app
 #   SECRET_VERSION   Secret Manager version pin (default: latest; pin an integer
 #                    in production for strict rollback determinism)

@@ -100,8 +100,18 @@ func (g *GitHubIssues) httpClient() *http.Client {
 }
 
 type githubUser struct {
+	ID    int64  `json:"id"`
 	Login string `json:"login"`
 	Type  string `json:"type"`
+}
+
+// id is the user's numeric ID, which is who they are: a login can be renamed
+// and then taken by someone else. It is empty for no user.
+func (u *githubUser) id() string {
+	if u == nil || u.ID <= 0 {
+		return ""
+	}
+	return strconv.FormatInt(u.ID, 10)
 }
 
 type githubLabel struct {
@@ -216,9 +226,10 @@ func (g *GitHubIssues) Assignments(ctx context.Context, since time.Time) ([]trac
 	return assignments, nil
 }
 
-// labelActor reads the issue's timeline to find who most recently applied label.
-// It fails closed (empty actor) if the timeline is truncated past the page cap,
-// if the label was subsequently removed, or if the event has no actor login.
+// labelActor reads the issue's timeline to find the ID of who most recently
+// applied label. It fails closed (empty actor) if the timeline is truncated
+// past the page cap, if the label was subsequently removed, or if the event has
+// no actor.
 func (g *GitHubIssues) labelActor(ctx context.Context, repo string, number int, label string) (string, time.Time, error) {
 	nextURL := fmt.Sprintf("%s/repos/%s/issues/%d/timeline?per_page=%d", g.endpoint(), repo, number, githubPageSize)
 	var actor string
@@ -236,12 +247,7 @@ func (g *GitHubIssues) labelActor(ctx context.Context, repo string, number int, 
 			switch ev.Event {
 			case "labeled":
 				if !ev.CreatedAt.Before(givenAt) {
-					if ev.Actor != nil {
-						actor = ev.Actor.Login
-					} else {
-						actor = ""
-					}
-					givenAt = ev.CreatedAt
+					actor, givenAt = ev.Actor.id(), ev.CreatedAt
 				}
 			case "unlabeled":
 				if !ev.CreatedAt.Before(givenAt) {
@@ -357,7 +363,7 @@ func (g *GitHubIssues) Replies(ctx context.Context, since, until time.Time) ([]t
 				if !comment.CreatedAt.After(since) {
 					continue
 				}
-				if comment.User == nil || comment.User.Login == "" || strings.TrimSpace(comment.Body) == "" {
+				if comment.User.id() == "" || strings.TrimSpace(comment.Body) == "" {
 					continue
 				}
 				if strings.Contains(comment.Body, githubCommentMarker) {
@@ -375,7 +381,7 @@ func (g *GitHubIssues) Replies(ctx context.Context, since, until time.Time) ([]t
 					Key:       "github:" + issueRef,
 					ID:        strconv.FormatInt(comment.ID, 10),
 					Issue:     issueRef,
-					Author:    comment.User.Login,
+					Author:    comment.User.id(),
 					Body:      comment.Body,
 					CreatedAt: comment.CreatedAt,
 				})

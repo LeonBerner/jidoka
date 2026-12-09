@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -18,13 +19,14 @@ import (
 
 func (of *oauthFixture) createUserWithSession(t *testing.T, ghID int64, login, email, role string) (identity.User, *http.Cookie) {
 	t.Helper()
-	if _, _, err := of.identity.CreateInvite(t.Context(), role, login, "", "cli"); err != nil {
+	_, secret, err := of.identity.CreateInvite(t.Context(), role, identity.GitHubAccount{ID: strconv.FormatInt(ghID, 10), Login: login}, "", "cli")
+	if err != nil {
 		t.Fatal(err)
 	}
 	of.gh.setIdentity(ghID, login, strings.ToUpper(login[:1])+login[1:], "https://avatars.githubusercontent.com/u/1", []map[string]any{
 		{"email": email, "primary": true, "verified": true},
 	})
-	resp, cookie := of.doOAuthLogin(t, "/", nil)
+	resp, cookie := of.doOAuthLogin(t, "/", of.prepareInvite(t, secret))
 	if resp.StatusCode != http.StatusFound || cookie == nil {
 		t.Fatalf("login for %s failed: status=%d loc=%q", login, resp.StatusCode, resp.Header.Get("Location"))
 	}
@@ -60,7 +62,7 @@ func (of *oauthFixture) doReq(method, path string, cookie *http.Cookie, bearer s
 }
 
 func TestRBACMatrixAcrossAllRolesAndPlanes(t *testing.T) {
-	of := newOAuthFixture(t, "github:boss")
+	of := newOAuthFixture(t, "github-id:1")
 	if err := of.server.factoryStore.AddProject(t.Context(), "owner/repo", "boss"); err != nil {
 		t.Fatal(err)
 	}
@@ -222,7 +224,7 @@ func decodeCall(t *testing.T, rec *httptest.ResponseRecorder, message proto.Mess
 // The last active admin cannot be demoted or disabled, so a team cannot lock
 // itself out.
 func TestTheSoleAdminCannotBeDemotedOrDisabled(t *testing.T) {
-	of := newOAuthFixture(t, "github:boss")
+	of := newOAuthFixture(t, "github-id:1")
 	of.gh.setIdentity(1, "boss", "Boss", "https://avatars.githubusercontent.com/u/1", []map[string]any{{"email": "boss@team.example", "primary": true, "verified": true}})
 	_, bossCookie := of.doOAuthLogin(t, "/", nil)
 	boss, _ := of.identity.FindUserByIDOrLogin(t.Context(), "boss")
@@ -235,7 +237,7 @@ func TestTheSoleAdminCannotBeDemotedOrDisabled(t *testing.T) {
 }
 
 func TestTeamManagementOffboardingCascadeAndAudit(t *testing.T) {
-	of := newOAuthFixture(t, "github:boss")
+	of := newOAuthFixture(t, "github-id:1")
 	if err := of.server.factoryStore.AddProject(t.Context(), "owner/repo", "boss"); err != nil {
 		t.Fatal(err)
 	}
@@ -251,6 +253,7 @@ func TestTeamManagementOffboardingCascadeAndAudit(t *testing.T) {
 	boss, _ := of.identity.FindUserByIDOrLogin(t.Context(), "boss")
 
 	// 2. Team invite create / regenerate / revoke + conflict on existing user.
+	of.gh.account(2, "dev")
 	createRec := of.doReq(http.MethodPost, createInvite, bossCookie, "", map[string]any{"role": "USER_ROLE_MEMBER", "githubLogin": "dev"})
 	if createRec.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("create invite Cache-Control = %q", createRec.Header().Get("Cache-Control"))
@@ -289,7 +292,7 @@ func TestTeamManagementOffboardingCascadeAndAudit(t *testing.T) {
 
 	// Dev accepts invite; immediate role downgrade takes effect on existing session.
 	of.gh.setIdentity(2, "dev", "Dev", "https://avatars.githubusercontent.com/u/2", []map[string]any{{"email": "dev@team.example", "primary": true, "verified": true}})
-	_, devCookie := of.doOAuthLogin(t, "/", nil)
+	_, devCookie := of.doOAuthLogin(t, "/", of.prepareInvite(t, newSecret))
 	dev, _ := of.identity.FindUserByIDOrLogin(t.Context(), "dev")
 
 	// Creating invite for existing user is already_exists.
@@ -373,7 +376,7 @@ func TestTeamManagementOffboardingCascadeAndAudit(t *testing.T) {
 
 // Revoking an invite takes it out of the list and its link stops working.
 func TestRevokingAnInviteEndsItsLink(t *testing.T) {
-	of := newOAuthFixture(t, "github:boss")
+	of := newOAuthFixture(t, "github-id:1")
 	of.gh.setIdentity(1, "boss", "Boss", "https://avatars.githubusercontent.com/u/1", []map[string]any{{"email": "boss@team.example", "primary": true, "verified": true}})
 	_, bossCookie := of.doOAuthLogin(t, "/", nil)
 	var created jidokav1.CreateInviteResponse

@@ -35,8 +35,8 @@ FROM users WHERE github_id = sqlc.arg(github_id);
 -- name: CountActiveUsersWithRole :one
 SELECT COUNT(*) FROM users WHERE role = sqlc.arg(role) AND disabled_at IS NULL;
 
--- name: CountUsersByGitHubLogin :one
-SELECT COUNT(*) FROM users WHERE LOWER(github_login) = sqlc.arg(github_login);
+-- name: CountUsersByGitHubID :one
+SELECT COUNT(*) FROM users WHERE github_id = sqlc.arg(github_id);
 
 -- name: CountUsersByEmail :one
 SELECT COUNT(*) FROM users WHERE LOWER(email) = sqlc.arg(email);
@@ -58,36 +58,29 @@ SET github_login = sqlc.arg(github_login), email = sqlc.arg(email), name = sqlc.
 WHERE id = sqlc.arg(id);
 
 -- name: InsertInvite :exec
-INSERT INTO invites(id, role, github_login, email, token_hash, created_by, expires_at, created_at)
-VALUES (sqlc.arg(id), sqlc.arg(role), sqlc.arg(github_login), sqlc.arg(email), sqlc.arg(token_hash),
+INSERT INTO invites(id, role, github_id, github_login, email, token_hash, created_by, expires_at, created_at)
+VALUES (sqlc.arg(id), sqlc.arg(role), sqlc.arg(github_id), sqlc.arg(github_login), sqlc.arg(email), sqlc.arg(token_hash),
         sqlc.arg(created_by), sqlc.arg(expires_at), sqlc.arg(created_at));
 
 -- name: ListPendingInvites :many
-SELECT id, role, github_login, email, created_by, expires_at, created_at
-FROM invites
-WHERE accepted_at IS NULL AND revoked_at IS NULL AND expires_at > sqlc.arg(now)
-ORDER BY created_at DESC, id DESC;
-
--- name: ListOpenInvites :many
--- Pending invites without their dates, newest first: the order a sign-in tries them in.
-SELECT id, role, github_login, email, created_by
+SELECT id, role, github_id, github_login, email, created_by, expires_at, created_at
 FROM invites
 WHERE accepted_at IS NULL AND revoked_at IS NULL AND expires_at > sqlc.arg(now)
 ORDER BY created_at DESC, id DESC;
 
 -- name: GetOpenInvite :one
-SELECT id, role, github_login, email, created_by
+SELECT id, role, github_id, github_login, email, created_by
 FROM invites
 WHERE id = sqlc.arg(id) AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > sqlc.arg(now);
 
 -- name: GetInviteBySecretHash :one
-SELECT id, role, github_login, email, created_by, expires_at, created_at
+SELECT id, role, github_id, github_login, email, created_by, expires_at, created_at
 FROM invites
 WHERE token_hash = sqlc.arg(token_hash) AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > sqlc.arg(now);
 
 -- name: GetUnansweredInvite :one
 -- An invite nobody has accepted or revoked, expired or not.
-SELECT id, role, github_login, email, created_by, created_at
+SELECT id, role, github_id, github_login, email, created_by, created_at
 FROM invites
 WHERE id = sqlc.arg(id) AND accepted_at IS NULL AND revoked_at IS NULL;
 
@@ -101,18 +94,13 @@ UPDATE invites SET accepted_by = sqlc.arg(accepted_by), accepted_at = sqlc.arg(a
 UPDATE invites SET revoked_at = sqlc.arg(revoked_at)
 WHERE id = sqlc.arg(id) AND accepted_at IS NULL AND revoked_at IS NULL;
 
--- name: RevokeInvitesForGitHubLogin :exec
+-- name: RevokeInvitesForGitHubID :exec
 UPDATE invites SET revoked_at = sqlc.arg(revoked_at)
-WHERE github_login = sqlc.arg(github_login) AND accepted_at IS NULL AND revoked_at IS NULL;
+WHERE github_id = sqlc.arg(github_id) AND accepted_at IS NULL AND revoked_at IS NULL;
 
 -- name: RevokeInvitesForEmail :exec
 UPDATE invites SET revoked_at = sqlc.arg(revoked_at)
 WHERE email = sqlc.arg(email) AND accepted_at IS NULL AND revoked_at IS NULL;
-
--- name: RevokeInvitesForUserGitHubLogin :exec
--- Matches the login of a user, whatever case the invite was written in.
-UPDATE invites SET revoked_at = sqlc.arg(revoked_at)
-WHERE LOWER(github_login) = LOWER(sqlc.arg(github_login)) AND accepted_at IS NULL AND revoked_at IS NULL;
 
 -- name: RevokeInvitesForUserEmail :exec
 UPDATE invites SET revoked_at = sqlc.arg(revoked_at)

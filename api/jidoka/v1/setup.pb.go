@@ -916,7 +916,8 @@ type GitHubIssuesSettings struct {
 	// in_progress_label is the label Jidoka puts on an issue it started a job for.
 	// It is empty when it puts none.
 	InProgressLabel string `protobuf:"bytes,3,opt,name=in_progress_label,json=inProgressLabel,proto3" json:"in_progress_label,omitempty"`
-	// allowed_users are the GitHub logins whose labeled issues start jobs.
+	// allowed_users are the GitHub user IDs of the people whose labeled issues
+	// start jobs.
 	AllowedUsers []string `protobuf:"bytes,4,rep,name=allowed_users,json=allowedUsers,proto3" json:"allowed_users,omitempty"`
 	// repositories are the repositories Jidoka polls.
 	Repositories []string `protobuf:"bytes,5,rep,name=repositories,proto3" json:"repositories,omitempty"`

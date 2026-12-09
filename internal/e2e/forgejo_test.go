@@ -149,7 +149,7 @@ forges:
     api_url: ` + server.APIURL() + `
     token_env: FORGEJO_TOKEN
     issues:
-      allowed_users: [alice]
+      allowed_users: [` + strconv.FormatInt(fakeforgejo.UserID("alice"), 10) + `]
 `})
 	listed := func() bool {
 		return slices.ContainsFunc(server.Calls(), func(call string) bool { return strings.HasPrefix(call, "GET /repos/owner/app/issues?") })

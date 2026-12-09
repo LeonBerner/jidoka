@@ -530,10 +530,9 @@ func githubIssuesPoller(jidokaConfig config.Config, loaded *factory.Factory, app
 	return &sources.Poller{
 		Tracker: tracker,
 		Rules: sources.TrackerRules{
-			AllowedUsers:         slices.Clone(ghIssues.AllowedUsers),
-			CaseInsensitiveUsers: true,
-			DefaultPipeline:      pipeline,
-			Repositories:         watched,
+			AllowedUsers:    slices.Clone(ghIssues.AllowedUsers),
+			DefaultPipeline: pipeline,
+			Repositories:    watched,
 		},
 		Intake:         intake,
 		Store:          store,
@@ -567,10 +566,9 @@ func forgejoIssuesPollers(jidokaConfig config.Config, loaded *factory.Factory, i
 		pollers = append(pollers, &sources.Poller{
 			Tracker: tracker,
 			Rules: sources.TrackerRules{
-				AllowedUsers:         slices.Clone(issues.AllowedUsers),
-				CaseInsensitiveUsers: true,
-				DefaultPipeline:      pipeline,
-				Repositories:         slices.Clone(issues.Repositories),
+				AllowedUsers:    slices.Clone(issues.AllowedUsers),
+				DefaultPipeline: pipeline,
+				Repositories:    slices.Clone(issues.Repositories),
 			},
 			Intake:         intake,
 			Store:          store,

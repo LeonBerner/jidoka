@@ -135,7 +135,7 @@ forges:
 		t.Fatalf("pollers with no issues block = %+v", pollers)
 	}
 
-	write("    issues:\n      allowed_users: [alice]\n      repositories: [owner/site]\n      poll_seconds: 15\n")
+	write("    issues:\n      allowed_users: [42]\n      repositories: [owner/site]\n      poll_seconds: 15\n")
 	reload()
 	pollers := rf.server.state().forgejoIssues
 	if len(pollers) != 1 {
@@ -143,7 +143,7 @@ forges:
 	}
 	on := pollers[0]
 	if on.Tracker.Name() != "forgejo" || on.Tracker.Scope() != "forgejo.test" || on.Interval != 15*time.Second || on.MaxJobsPerHour != 10 ||
-		on.Rules.DefaultPipeline != "default" || !slices.Equal(on.Rules.Repositories, []string{"forgejo.test/owner/site"}) || !slices.Equal(on.Rules.AllowedUsers, []string{"alice"}) {
+		on.Rules.DefaultPipeline != "default" || !slices.Equal(on.Rules.Repositories, []string{"forgejo.test/owner/site"}) || !slices.Equal(on.Rules.AllowedUsers, []string{"42"}) {
 		t.Fatalf("poller = %+v, rules = %+v", on, on.Rules)
 	}
 
@@ -151,17 +151,17 @@ forges:
 		t.Fatal("a reload with no change replaced the poller")
 	}
 
-	write("    issues:\n      allowed_users: [alice, bob]\n      repositories: [owner/site]\n      poll_seconds: 15\n")
+	write("    issues:\n      allowed_users: [42, 1024]\n      repositories: [owner/site]\n      poll_seconds: 15\n")
 	result := reload()
 	if !slices.Contains(result.Changed, "forges: changed forgejo.test (issues)") {
 		t.Fatalf("changed = %q", result.Changed)
 	}
 	changed := rf.server.state().forgejoIssues
-	if len(changed) != 1 || changed[0] == on || !slices.Equal(changed[0].Rules.AllowedUsers, []string{"alice", "bob"}) {
+	if len(changed) != 1 || changed[0] == on || !slices.Equal(changed[0].Rules.AllowedUsers, []string{"42", "1024"}) {
 		t.Fatalf("pollers after a change = %+v", changed)
 	}
 
-	write("    issues:\n      allowed_users: [alice]\n      pipeline: missing\n")
+	write("    issues:\n      allowed_users: [42]\n      pipeline: missing\n")
 	if status, _, message := rf.postReload(t, rf.token); status != http.StatusBadRequest || !strings.Contains(message, `forges[0].issues.pipeline "missing" is not in the factory`) {
 		t.Fatalf("reload with an unknown pipeline = %d %q", status, message)
 	}

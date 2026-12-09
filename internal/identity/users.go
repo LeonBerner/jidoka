@@ -119,7 +119,7 @@ func (s *Store) FindUserByIDOrLogin(ctx context.Context, idOrLogin string) (User
 // UpdateUser updates a team member's role and/or disabled status inside an
 // auth_state-serialized transaction. Enforces the last-admin invariant (409 /
 // ErrLastAdmin) and, when disabling, revokes all active sessions for that user,
-// the tokens they own and all pending invites matching their github_login or
+// the tokens they own and all pending invites for their GitHub account or
 // email in one tx.
 func (s *Store) UpdateUser(ctx context.Context, id string, role *string, disabled *bool) (User, error) {
 	if role == nil && disabled == nil {
@@ -193,8 +193,8 @@ func (s *Store) UpdateUser(ctx context.Context, id string, role *string, disable
 					return err
 				}
 			}
-			if updated.GitHubLogin != "" {
-				if err := tx.RevokeInvitesForUserGitHubLogin(ctx, sqlitedb.RevokeInvitesForUserGitHubLoginParams{RevokedAt: orNull(nowStamp), GithubLogin: updated.GitHubLogin}); err != nil {
+			if updated.GitHubID != "" {
+				if err := tx.RevokeInvitesForGitHubID(ctx, sqlitedb.RevokeInvitesForGitHubIDParams{RevokedAt: orNull(nowStamp), GithubID: updated.GitHubID}); err != nil {
 					return err
 				}
 			}

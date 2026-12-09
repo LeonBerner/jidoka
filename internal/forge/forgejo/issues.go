@@ -92,6 +92,15 @@ type (
 	}
 )
 
+// id is the user's numeric ID, which is who they are: a login can be renamed
+// and then taken by someone else. It is empty for no user.
+func (u *user) id() string {
+	if u == nil || u.ID <= 0 {
+		return ""
+	}
+	return strconv.FormatInt(u.ID, 10)
+}
+
 // Assignments lists the open issues carrying the trigger label and updated
 // after since, oldest first, with the person who last put the label on.
 func (t *Issues) Assignments(ctx context.Context, since time.Time) ([]tracker.Assignment, error) {
@@ -157,8 +166,8 @@ func (t *Issues) labelled(ctx context.Context, repo forge.RepoRef, query url.Val
 	}), nil
 }
 
-// labelActor reads who last put the trigger label on an issue, and when. It
-// fails closed, with no actor, when the label last came off, when the
+// labelActor reads the ID of who last put the trigger label on an issue, and
+// when. It fails closed, with no actor, when the label last came off, when the
 // account that put it on is gone, or when the timeline is longer than Jidoka
 // reads.
 func (t *Issues) labelActor(ctx context.Context, repo forge.RepoRef, number int) (string, time.Time, error) {
@@ -177,8 +186,8 @@ func (t *Issues) labelActor(ctx context.Context, repo forge.RepoRef, number int)
 			continue
 		}
 		givenAt, actor = event.CreatedAt, ""
-		if event.Body == "1" && event.User != nil {
-			actor = event.User.Login
+		if event.Body == "1" {
+			actor = event.User.id()
 		}
 	}
 	return actor, givenAt, nil
@@ -241,7 +250,7 @@ func (t *Issues) Replies(ctx context.Context, since, until time.Time) ([]tracker
 			if pastUntil(comment) || !comment.CreatedAt.After(since) {
 				continue
 			}
-			if comment.User == nil || comment.User.Login == "" || strings.TrimSpace(comment.Body) == "" || strings.Contains(comment.Body, commentMarker) {
+			if comment.User.id() == "" || strings.TrimSpace(comment.Body) == "" || strings.Contains(comment.Body, commentMarker) {
 				continue
 			}
 			number, ok := issueNumber(comment.IssueURL)
@@ -254,7 +263,7 @@ func (t *Issues) Replies(ctx context.Context, since, until time.Time) ([]tracker
 				// Comment IDs are only unique on one Forgejo.
 				ID:        t.host + "/" + strconv.FormatInt(comment.ID, 10),
 				Issue:     reference,
-				Author:    comment.User.Login,
+				Author:    comment.User.id(),
 				Body:      comment.Body,
 				CreatedAt: comment.CreatedAt,
 			})

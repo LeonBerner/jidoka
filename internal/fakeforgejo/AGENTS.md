@@ -16,6 +16,7 @@ A fake Forgejo server for tests.
 - A repository may be backed by a local Git remote, which its `clone_url` names. Its pull
   requests then read their head and base commits from what steps really pushed.
 - Change state with `Update` and read it with `Read` while requests may be running.
+- Each login is one account, and `UserID` is its `id` in every user Forgejo shows.
 
 ## Tests
 

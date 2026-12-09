@@ -42,6 +42,12 @@ model credential. A runner's token (`--runner`) can only take runs, which carry 
 token, and report on its own runs. Give each person and runner their own, so it can be revoked
 with `jidoka token revoke`. Tokens are stored as hashes.
 
+**People are known by their account ID.** A login can be renamed and then taken by someone
+else, so Jidoka never decides who someone is by it. A GitHub sign-in, an invite,
+`auth.bootstrap_admin` and the `allowed_users` of GitHub and Forgejo issues name each person by
+the numeric user ID their forge gives them, and Linear's `allowed_users` by Linear's user ID. An
+invite is redeemed only through its link.
+
 **Keep the control plane private.** Every route needs a token, except `/healthz`, sign-in,
 and static assets. Tokens are sent in the clear unless the network or TLS protects them, and
 nothing stops an operator exposing the address publicly. Keep it on a private network, or

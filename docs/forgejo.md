@@ -97,7 +97,7 @@ forges:
     repositories: [team/app, team/site]
     token_env: FORGEJO_TOKEN
     issues:
-      allowed_users: [alice, bob]
+      allowed_users: [4, 17]   # user IDs: the "id" of <api_url>/users/<login>
       # label: jidoka
       # in_progress_label: in-progress
       # repositories: [team/app]
@@ -108,7 +108,7 @@ forges:
 
 | Key | Meaning |
 | --- | --- |
-| `allowed_users` | Required. The Forgejo logins whose label starts a job and whose replies run it again |
+| `allowed_users` | Required. The Forgejo user IDs of the people whose label starts a job and whose replies run it again. A login can be renamed and then taken by someone else, and an ID never changes hands. `curl <api_url>/users/<login>` shows the `id` |
 | `label` | The trigger label. Defaults to `jidoka`. Create it in each repository |
 | `in_progress_label` | Optional label on the issue while its job runs. Create it too |
 | `repositories` | A subset of this server's `repositories` to watch. Defaults to all of them |
@@ -117,9 +117,10 @@ forges:
 | `max_jobs_per_hour` | The most jobs the issues may start in an hour. Defaults to `10` |
 
 - **Who labelled it.** Jidoka reads the issue's timeline for the last time the label went on.
-  Only an allowed login starts a job. If the label last came off, the account is gone, or
-  the timeline is too long to read, no job starts.
-- **Replies.** A comment from an allowed login runs the job again with the comment added.
+  Only an account whose ID is in `allowed_users` starts a job. If the label last came off, the
+  account is gone, or the timeline is too long to read, no job starts.
+- **Replies.** A comment from an account whose ID is in `allowed_users` runs the job again with
+  the comment added.
   Jidoka's own comments end with `<!-- jidoka -->` and never count as replies.
 - **Writing back.** Jidoka comments when it starts, links the pull request, and says why a
   job failed or ended with no change. When the pull request merges, it takes its labels off

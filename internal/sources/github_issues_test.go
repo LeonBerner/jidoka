@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/LeonBerner/jidoka/internal/engine"
+	"hash/crc32"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -66,6 +67,12 @@ type fakeGitHub struct {
 	labelRemoves    int
 	// commented is called when GitHub has created a comment, before it answers.
 	commented func()
+}
+
+// ghUserID is the ID the fake GitHub gives the account with login, unless a
+// test names another. A login matches in any case, as on GitHub.
+func ghUserID(login string) int64 {
+	return int64(crc32.ChecksumIEEE([]byte(strings.ToLower(login)))) + 1
 }
 
 func newFakeGitHub() *fakeGitHub {
@@ -180,7 +187,7 @@ func (f *fakeGitHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				IssueURL:  fmt.Sprintf("https://api.github.com/repos/%s/issues/%d", repo, c.number),
 			}
 			if c.author != "" {
-				item.User = &githubUser{Login: c.author, Type: "User"}
+				item.User = &githubUser{ID: ghUserID(c.author), Login: c.author, Type: "User"}
 			}
 			out = append(out, item)
 		}
@@ -266,7 +273,15 @@ func (f *fakeGitHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Link", fmt.Sprintf(`<http://%s%s?per_page=100&page=%d>; rel="next"`, r.Host, r.URL.Path, page+1))
 		}
 		if page == 1 {
-			_ = json.NewEncoder(w).Encode(iss.timeline)
+			events := slices.Clone(iss.timeline)
+			for index, event := range events {
+				if event.Actor != nil && event.Actor.ID == 0 {
+					actor := *event.Actor
+					actor.ID = ghUserID(actor.Login)
+					events[index].Actor = &actor
+				}
+			}
+			_ = json.NewEncoder(w).Encode(events)
 		} else {
 			_ = json.NewEncoder(w).Encode([]githubTimelineEvent{})
 		}
@@ -433,10 +448,9 @@ func newGHPolling(t *testing.T, repos ...string) *ghPolling {
 	p.poller = &Poller{
 		Tracker: tracker,
 		Rules: TrackerRules{
-			AllowedUsers:         []string{"alice"},
-			CaseInsensitiveUsers: true,
-			DefaultPipeline:      "default",
-			Repositories:         repos,
+			AllowedUsers:    []string{strconv.FormatInt(ghUserID("alice"), 10)},
+			DefaultPipeline: "default",
+			Repositories:    repos,
 		},
 		Intake: &Intake{
 			Orchestrator:    engine.New(engine.Options{Store: store}),
@@ -524,6 +538,17 @@ func TestGitHubIssuesAssignmentsSecurityAndFiltering(t *testing.T) {
 	// 7. Truncated timeline (> maxGitHubTimelinePages) -> fail closed, ignored.
 	iss8 := p.fake.addIssue("owner/repo", 8, "Huge timeline", "Body", "jidoka", "alice", p.now.Add(6*time.Second))
 	iss8.timelineHasMore = true
+	// 8. Another account that took alice's login, or whose login reads as
+	// alice's ID -> ignored.
+	iss9 := p.fake.addIssue("owner/repo", 9, "Taken login", "Body", "jidoka", "", p.now.Add(7*time.Second))
+	aliceID := strconv.FormatInt(ghUserID("alice"), 10)
+	iss9.timeline = []githubTimelineEvent{
+		{Event: "labeled", CreatedAt: p.now.Add(7 * time.Second), Actor: &githubUser{ID: 999, Login: "alice"}, Label: &githubLabel{Name: "jidoka"}},
+	}
+	iss10 := p.fake.addIssue("owner/repo", 10, "Numeric login", "Body", "jidoka", "", p.now.Add(8*time.Second))
+	iss10.timeline = []githubTimelineEvent{
+		{Event: "labeled", CreatedAt: p.now.Add(8 * time.Second), Actor: &githubUser{ID: 998, Login: aliceID}, Label: &githubLabel{Name: "jidoka"}},
+	}
 
 	p.poll(t)
 	listed := p.jobs(t)

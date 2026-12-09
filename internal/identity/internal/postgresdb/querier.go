@@ -17,7 +17,7 @@ type Querier interface {
 	// Counts revoked tokens too: a name is never given to a new token twice.
 	CountTokensNamed(ctx context.Context, name string) (int64, error)
 	CountUsersByEmail(ctx context.Context, email string) (int64, error)
-	CountUsersByGitHubLogin(ctx context.Context, githubLogin string) (int64, error)
+	CountUsersByGitHubID(ctx context.Context, githubID sql.NullString) (int64, error)
 	// Creates a client's bucket paid off, unless it has one. sqlc does not rewrite a named argument
 	// in an ON CONFLICT clause on SQLite, so TakeSignInAttempt is an UPDATE of its own.
 	CreateSignInLimit(ctx context.Context, client string) error
@@ -50,8 +50,6 @@ type Querier interface {
 	ListActiveTokensOwnedBy(ctx context.Context, createdBy sql.NullString) ([]ListActiveTokensOwnedByRow, error)
 	ListLiveSessionsOfToken(ctx context.Context, arg ListLiveSessionsOfTokenParams) ([]ListLiveSessionsOfTokenRow, error)
 	ListLiveSessionsOfUser(ctx context.Context, arg ListLiveSessionsOfUserParams) ([]ListLiveSessionsOfUserRow, error)
-	// Pending invites without their dates, newest first: the order a sign-in tries them in.
-	ListOpenInvites(ctx context.Context, now string) ([]ListOpenInvitesRow, error)
 	ListPendingInvites(ctx context.Context, now string) ([]ListPendingInvitesRow, error)
 	ListTokens(ctx context.Context) ([]ListTokensRow, error)
 	// Active users first, then oldest first, each with their latest session activity.
@@ -66,10 +64,8 @@ type Querier interface {
 	RefreshUserProfile(ctx context.Context, arg RefreshUserProfileParams) error
 	RevokeInvite(ctx context.Context, arg RevokeInviteParams) (int64, error)
 	RevokeInvitesForEmail(ctx context.Context, arg RevokeInvitesForEmailParams) error
-	RevokeInvitesForGitHubLogin(ctx context.Context, arg RevokeInvitesForGitHubLoginParams) error
+	RevokeInvitesForGitHubID(ctx context.Context, arg RevokeInvitesForGitHubIDParams) error
 	RevokeInvitesForUserEmail(ctx context.Context, arg RevokeInvitesForUserEmailParams) error
-	// Matches the login of a user, whatever case the invite was written in.
-	RevokeInvitesForUserGitHubLogin(ctx context.Context, arg RevokeInvitesForUserGitHubLoginParams) error
 	RevokeSession(ctx context.Context, arg RevokeSessionParams) (int64, error)
 	RevokeSessionOfToken(ctx context.Context, arg RevokeSessionOfTokenParams) (int64, error)
 	RevokeSessionOfUser(ctx context.Context, arg RevokeSessionOfUserParams) (int64, error)

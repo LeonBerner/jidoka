@@ -60,7 +60,7 @@ github:
 
 # github_issues:
 #   label: jidoka
-#   allowed_users: [your-github-login]
+#   allowed_users: [your-github-user-id]   # gh api users/<login> --jq .id
 #   # repositories: [owner/name]
 #   # pipeline: default
 #   # in_progress_label: in-progress
@@ -74,7 +74,7 @@ github:
 #     repositories: [team/app]
 #     token_env: FORGEJO_TOKEN
 #     # issues:
-#     #   allowed_users: [your-forgejo-login]
+#     #   allowed_users: [your-forgejo-user-id]
 
 # notify:
 #   webhook: https://hooks.slack.com/services/...
@@ -99,7 +99,7 @@ github:
 | `auth.github.enabled` | Turn on GitHub OAuth sign-in for people. Needs `GITHUB_OAUTH_CLIENT_ID` and `GITHUB_OAUTH_CLIENT_SECRET` in the environment |
 | `auth.disable_token_signin` | Turn off token sign-in at `IdentityService/SignIn`. Browser sessions a token signed in stop working once the control plane restarts with it on. Defaults to `true` when `auth.github.enabled` is `true`, and `false` otherwise |
 | `auth.allow_token_only_public` | Allow token-only sign-in when `public_url` is not loopback. Defaults to `false` |
-| `auth.bootstrap_admin` | First admin account in `github:<login>` format. Overridden by `JIDOKA_BOOTSTRAP_ADMIN`. Inert after the first admin signs in |
+| `auth.bootstrap_admin` | First admin account, by GitHub user ID: `github-id:<id>`. `gh api users/<login> --jq .id` prints the ID. Overridden by `JIDOKA_BOOTSTRAP_ADMIN`. Inert after the first admin signs in |
 | `github.handle` | The bot's login. Use a dedicated account. With a GitHub App, runs commit as the app's bot account instead |
 | `github.repositories` | Repositories Jidoka works on. You can also add them on Settings → Projects, with no restart. File-backed automations name repositories listed here; UI-managed automations and `linear.projects` / `linear.teams` can also use repositories added on Settings → Projects |
 | `github.auto_merge` | Controls auto-merge for pull requests. On (`true`) by default: the control plane merges low-risk pull requests once checks pass, `review` accepted the change, and `merge-gate` approved them as `low` risk. Medium- and high-risk pull requests stay open for a person. Set `false` for **observe mode**: `merge-gate` comments its verdict without merging. Steps see it as `JIDOKA_AUTO_MERGE` |
@@ -107,7 +107,7 @@ github:
 | `github.app.id` | The [GitHub App](github-app.md)'s App ID. Gives each run a short-lived token |
 | `github.app.private_key_file` | The app's private key file. Keep it out of git |
 | `github_issues.label` | Optional trigger label on open GitHub issues that queues a job. Defaults to `jidoka`. See [GitHub Issues](github-issues.md) |
-| `github_issues.allowed_users` | Required non-empty list of GitHub logins when `github_issues` is configured. Jidoka inspects each issue's timeline (`labeled` events) and only starts jobs for issues labeled by an allowed user (failing closed when the actor is unknown). Comments by allowed users after job start trigger follow-up runs |
+| `github_issues.allowed_users` | Required non-empty list of GitHub user IDs when `github_issues` is configured. `gh api users/<login> --jq .id` prints one. Jidoka inspects each issue's timeline (`labeled` events) and only starts jobs for issues labeled by an allowed user (failing closed when the actor is unknown). Comments by allowed users after job start trigger follow-up runs |
 | `github_issues.repositories` | Optional subset of `github.repositories` to poll for labeled issues. Defaults to all repositories in `github.repositories` |
 | `github_issues.pipeline` | Optional pipeline for GitHub Issues jobs. Defaults to `server.default_pipeline`. Cannot declare required [pipeline inputs](factory.md#pipeline-inputs) (inputs with no `default:`) |
 | `github_issues.in_progress_label` | Optional label added while Jidoka is actively working on an issue and removed when the job returns, fails, or finishes |
@@ -280,6 +280,10 @@ server starts. Revoking a token or disabling a user ends their active sessions. 
 the person who was shown its secret: whoever made or last regenerated it in the web app, or the
 owner of the token they did it with. Disabling that person revokes it. A token made with
 `jidoka token create` belongs to no one.
+
+An invite for a GitHub login is for the account that has that login when the invite is made:
+`jidoka invite create` and **Settings → Team** look up its numeric user ID on GitHub. Only that
+account can accept it, and only through the invite's link, even if it later changes its login.
 
 A full operator token can do everything except take runs. A scoped token (`read` or `run`)
 cannot sign in to the web app or manage tokens and projects. A runner token can poll for runs
