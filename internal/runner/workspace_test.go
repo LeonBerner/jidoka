@@ -2,6 +2,7 @@ package runner
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"os"
@@ -660,5 +661,47 @@ func TestMultiStepRunCompletesAfterEarlyStepTriggersOutputTruncation(t *testing.
 	}
 	if completedSteps != len(stepNames) {
 		t.Fatalf("run.completed events = %d, want %d", completedSteps, len(stepNames))
+	}
+}
+
+// Run output and the report reach people who may not see the run's
+// credentials, so neither shows the forge token, a secret from the runner's
+// env, or a token of a known shape, even one printed in two writes.
+func TestRunOutputAndTheReportHideSecrets(t *testing.T) {
+	const apiKey = "not-a-known-shape-0123456789"
+	const forgeToken = "forge-token-0123456789abcdef"
+	const leaked = "ghp_0123456789abcdefABCDEF0123456789abcd"
+	request := stepsRequest(runnerv1.Step{Name: "leak", Run: `printf 'key=%.10s' "$MY_API_KEY"; sleep 0.2; printf '%s\n' "${MY_API_KEY#??????????}"; echo "token $GH_TOKEN" >&2; echo "found ` + leaked + `" > "$JIDOKA_DIR/result.md"`})
+	root := t.TempDir()
+	workspace, err := PrepareWorkspace(WorkspaceOptions{
+		Request: request, Root: root, GitHubToken: forgeToken, Home: filepath.Join(root, "home"),
+		Environment: []string{"PATH=" + os.Getenv("PATH"), "MY_API_KEY=" + apiKey},
+		SecretNames: []string{"MY_API_KEY"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dataDirectory := t.TempDir()
+	result := RunSteps(t.Context(), request, workspace, dataDirectory)
+	if result.State != StateSucceeded || result.Report == nil {
+		t.Fatalf("result = %+v", result)
+	}
+	var output strings.Builder
+	for _, event := range readEvents(t, filepath.Join(dataDirectory, "runs", request.RunID, "events.jsonl")) {
+		if event.Type == "process.output" {
+			data, err := base64.StdEncoding.DecodeString(event.Data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			output.Write(data)
+		}
+	}
+	for _, secret := range []string{apiKey, forgeToken, leaked} {
+		if strings.Contains(output.String(), secret) || strings.Contains(result.Report.Summary, secret) {
+			t.Errorf("%q shows in output %q or summary %q", secret, output.String(), result.Report.Summary)
+		}
+	}
+	if !strings.Contains(output.String(), "key=***") || !strings.Contains(output.String(), "token ***") || result.Report.Summary != "found ***" {
+		t.Errorf("output = %q, summary = %q", output.String(), result.Report.Summary)
 	}
 }
