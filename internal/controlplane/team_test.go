@@ -17,11 +17,17 @@ func TestTeamServiceManagesInvitesForAnAdminToken(t *testing.T) {
 	f := newFixture(t)
 	var logs bytes.Buffer
 	f.server.auditLog = newAuditLogger(&logs)
+	github := newFakeGitHubOAuth(t)
+	github.account(7, "dev")
+	f.server.githubAPIBase, f.server.oauthHTTPClient = github.server.URL, github.server.Client()
 	team := f.teamClient()
 
 	created, err := team.CreateInvite(t.Context(), withToken(connect.NewRequest(&jidokav1.CreateInviteRequest{Role: jidokav1.UserRole_USER_ROLE_MEMBER, GithubLogin: "dev"}), f.token))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if _, err := team.CreateInvite(t.Context(), withToken(connect.NewRequest(&jidokav1.CreateInviteRequest{Role: jidokav1.UserRole_USER_ROLE_MEMBER, GithubLogin: "nobody"}), f.token)); codeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("an invite for a login GitHub does not know: %v", err)
 	}
 	if created.Header().Get("Cache-Control") != "no-store" || !strings.HasPrefix(created.Msg.InviteUrl, "/#/invite#"+identity.InvitePrefix) {
 		t.Fatalf("invite = %v, Cache-Control = %q", created.Msg, created.Header().Get("Cache-Control"))

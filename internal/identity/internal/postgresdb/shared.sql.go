@@ -79,12 +79,12 @@ func (q *Queries) CountUsersByEmail(ctx context.Context, email string) (int64, e
 	return count, err
 }
 
-const countUsersByGitHubLogin = `-- name: CountUsersByGitHubLogin :one
-SELECT COUNT(*) FROM users WHERE LOWER(github_login) = $1
+const countUsersByGitHubID = `-- name: CountUsersByGitHubID :one
+SELECT COUNT(*) FROM users WHERE github_id = $1
 `
 
-func (q *Queries) CountUsersByGitHubLogin(ctx context.Context, githubLogin string) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countUsersByGitHubLogin, githubLogin)
+func (q *Queries) CountUsersByGitHubID(ctx context.Context, githubID sql.NullString) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countUsersByGitHubID, githubID)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -189,7 +189,7 @@ func (q *Queries) GetBootstrappedAt(ctx context.Context) (sql.NullString, error)
 }
 
 const getInviteBySecretHash = `-- name: GetInviteBySecretHash :one
-SELECT id, role, github_login, email, created_by, expires_at, created_at
+SELECT id, role, github_id, github_login, email, created_by, expires_at, created_at
 FROM invites
 WHERE token_hash = $1 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > $2
 `
@@ -204,6 +204,7 @@ func (q *Queries) GetInviteBySecretHash(ctx context.Context, arg GetInviteBySecr
 	err := row.Scan(
 		&i.ID,
 		&i.Role,
+		&i.GithubID,
 		&i.GithubLogin,
 		&i.Email,
 		&i.CreatedBy,
@@ -261,7 +262,7 @@ func (q *Queries) GetLiveSession(ctx context.Context, arg GetLiveSessionParams) 
 }
 
 const getOpenInvite = `-- name: GetOpenInvite :one
-SELECT id, role, github_login, email, created_by
+SELECT id, role, github_id, github_login, email, created_by
 FROM invites
 WHERE id = $1 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > $2
 `
@@ -276,6 +277,7 @@ func (q *Queries) GetOpenInvite(ctx context.Context, arg GetOpenInviteParams) (G
 	err := row.Scan(
 		&i.ID,
 		&i.Role,
+		&i.GithubID,
 		&i.GithubLogin,
 		&i.Email,
 		&i.CreatedBy,
@@ -307,7 +309,7 @@ func (q *Queries) GetTokenBySecretHash(ctx context.Context, arg GetTokenBySecret
 }
 
 const getUnansweredInvite = `-- name: GetUnansweredInvite :one
-SELECT id, role, github_login, email, created_by, created_at
+SELECT id, role, github_id, github_login, email, created_by, created_at
 FROM invites
 WHERE id = $1 AND accepted_at IS NULL AND revoked_at IS NULL
 `
@@ -321,6 +323,7 @@ func (q *Queries) GetUnansweredInvite(ctx context.Context, id string) (GetUnansw
 	err := row.Scan(
 		&i.ID,
 		&i.Role,
+		&i.GithubID,
 		&i.GithubLogin,
 		&i.Email,
 		&i.CreatedBy,
@@ -404,9 +407,9 @@ func (q *Queries) GetUserByIDOrLogin(ctx context.Context, key string) (User, err
 }
 
 const insertInvite = `-- name: InsertInvite :exec
-INSERT INTO invites(id, role, github_login, email, token_hash, created_by, expires_at, created_at)
-VALUES ($1, $2, $3, $4, $5,
-        $6, $7, $8)
+INSERT INTO invites(id, role, github_id, github_login, email, token_hash, created_by, expires_at, created_at)
+VALUES ($1, $2, $3, $4, $5, $6,
+        $7, $8, $9)
 `
 
 type InsertInviteParams = sqlitedb.InsertInviteParams
@@ -415,6 +418,7 @@ func (q *Queries) InsertInvite(ctx context.Context, arg InsertInviteParams) erro
 	_, err := q.db.ExecContext(ctx, insertInvite,
 		arg.ID,
 		arg.Role,
+		arg.GithubID,
 		arg.GithubLogin,
 		arg.Email,
 		arg.TokenHash,
@@ -639,47 +643,8 @@ func (q *Queries) ListLiveSessionsOfUser(ctx context.Context, arg ListLiveSessio
 	return items, nil
 }
 
-const listOpenInvites = `-- name: ListOpenInvites :many
-SELECT id, role, github_login, email, created_by
-FROM invites
-WHERE accepted_at IS NULL AND revoked_at IS NULL AND expires_at > $1
-ORDER BY created_at DESC, id DESC
-`
-
-type ListOpenInvitesRow = sqlitedb.ListOpenInvitesRow
-
-// Pending invites without their dates, newest first: the order a sign-in tries them in.
-func (q *Queries) ListOpenInvites(ctx context.Context, now string) ([]ListOpenInvitesRow, error) {
-	rows, err := q.db.QueryContext(ctx, listOpenInvites, now)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListOpenInvitesRow
-	for rows.Next() {
-		var i ListOpenInvitesRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Role,
-			&i.GithubLogin,
-			&i.Email,
-			&i.CreatedBy,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listPendingInvites = `-- name: ListPendingInvites :many
-SELECT id, role, github_login, email, created_by, expires_at, created_at
+SELECT id, role, github_id, github_login, email, created_by, expires_at, created_at
 FROM invites
 WHERE accepted_at IS NULL AND revoked_at IS NULL AND expires_at > $1
 ORDER BY created_at DESC, id DESC
@@ -699,6 +664,7 @@ func (q *Queries) ListPendingInvites(ctx context.Context, now string) ([]ListPen
 		if err := rows.Scan(
 			&i.ID,
 			&i.Role,
+			&i.GithubID,
 			&i.GithubLogin,
 			&i.Email,
 			&i.CreatedBy,
@@ -871,15 +837,15 @@ func (q *Queries) RevokeInvitesForEmail(ctx context.Context, arg RevokeInvitesFo
 	return err
 }
 
-const revokeInvitesForGitHubLogin = `-- name: RevokeInvitesForGitHubLogin :exec
+const revokeInvitesForGitHubID = `-- name: RevokeInvitesForGitHubID :exec
 UPDATE invites SET revoked_at = $1
-WHERE github_login = $2 AND accepted_at IS NULL AND revoked_at IS NULL
+WHERE github_id = $2 AND accepted_at IS NULL AND revoked_at IS NULL
 `
 
-type RevokeInvitesForGitHubLoginParams = sqlitedb.RevokeInvitesForGitHubLoginParams
+type RevokeInvitesForGitHubIDParams = sqlitedb.RevokeInvitesForGitHubIDParams
 
-func (q *Queries) RevokeInvitesForGitHubLogin(ctx context.Context, arg RevokeInvitesForGitHubLoginParams) error {
-	_, err := q.db.ExecContext(ctx, revokeInvitesForGitHubLogin, arg.RevokedAt, arg.GithubLogin)
+func (q *Queries) RevokeInvitesForGitHubID(ctx context.Context, arg RevokeInvitesForGitHubIDParams) error {
+	_, err := q.db.ExecContext(ctx, revokeInvitesForGitHubID, arg.RevokedAt, arg.GithubID)
 	return err
 }
 
@@ -892,19 +858,6 @@ type RevokeInvitesForUserEmailParams = sqlitedb.RevokeInvitesForUserEmailParams
 
 func (q *Queries) RevokeInvitesForUserEmail(ctx context.Context, arg RevokeInvitesForUserEmailParams) error {
 	_, err := q.db.ExecContext(ctx, revokeInvitesForUserEmail, arg.RevokedAt, arg.Email)
-	return err
-}
-
-const revokeInvitesForUserGitHubLogin = `-- name: RevokeInvitesForUserGitHubLogin :exec
-UPDATE invites SET revoked_at = $1
-WHERE LOWER(github_login) = LOWER($2) AND accepted_at IS NULL AND revoked_at IS NULL
-`
-
-type RevokeInvitesForUserGitHubLoginParams = sqlitedb.RevokeInvitesForUserGitHubLoginParams
-
-// Matches the login of a user, whatever case the invite was written in.
-func (q *Queries) RevokeInvitesForUserGitHubLogin(ctx context.Context, arg RevokeInvitesForUserGitHubLoginParams) error {
-	_, err := q.db.ExecContext(ctx, revokeInvitesForUserGitHubLogin, arg.RevokedAt, arg.GithubLogin)
 	return err
 }
 

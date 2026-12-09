@@ -129,7 +129,19 @@ func (a teamAPI) CreateInvite(ctx context.Context, request *connect.Request[jido
 	if createdBy == "" {
 		createdBy = name
 	}
-	invite, secret, err := s.identity.CreateInvite(ctx, role, msg.GithubLogin, msg.Email, createdBy)
+	// An invite is for the account that has the login now, by its ID.
+	var account identity.GitHubAccount
+	if strings.TrimSpace(msg.GithubLogin) != "" {
+		var err error
+		account, err = identity.FindGitHubAccount(ctx, s.oauthHTTPClient, s.githubAPIBase, msg.GithubLogin)
+		if errors.Is(err, identity.ErrNoGitHubAccount) {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		}
+		if err != nil {
+			return nil, connect.NewError(connect.CodeUnavailable, err)
+		}
+	}
+	invite, secret, err := s.identity.CreateInvite(ctx, role, account, msg.Email, createdBy)
 	if errors.Is(err, identity.ErrInviteConflict) {
 		return nil, connect.NewError(connect.CodeAlreadyExists, errors.New("a member matching this target already exists; update or re-enable them in Settings → Team"))
 	}

@@ -29,10 +29,11 @@ func TestUserCLILifecycle(t *testing.T) {
 	if _, err := store.ResolveGitHubLogin(t.Context(), identity.GitHubProfile{ID: "1", Login: "octo", Name: "Octo", PrimaryEmail: "o@e.com", VerifiedEmails: []string{"o@e.com"}}, "github:octo", ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := store.CreateInvite(t.Context(), identity.UserRoleMember, "alice", "", "cli"); err != nil {
+	invite, _, err := store.CreateInvite(t.Context(), identity.UserRoleMember, identity.GitHubAccount{ID: "2", Login: "alice"}, "", "cli")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.ResolveGitHubLogin(t.Context(), identity.GitHubProfile{ID: "2", Login: "alice", Name: "Alice", PrimaryEmail: "a@e.com", VerifiedEmails: []string{"a@e.com"}}, "", ""); err != nil {
+	if _, err := store.ResolveGitHubLogin(t.Context(), identity.GitHubProfile{ID: "2", Login: "alice", Name: "Alice", PrimaryEmail: "a@e.com", VerifiedEmails: []string{"a@e.com"}}, "", invite.ID); err != nil {
 		t.Fatal(err)
 	}
 	_ = db.Close()

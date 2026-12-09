@@ -281,6 +281,10 @@ the person who was shown its secret: whoever made or last regenerated it in the 
 owner of the token they did it with. Disabling that person revokes it. A token made with
 `jidoka token create` belongs to no one.
 
+An invite for a GitHub login is for the account that has that login when the invite is made:
+`jidoka invite create` and **Settings → Team** look up its numeric user ID on GitHub. Only that
+account can accept it, and only through the invite's link, even if it later changes its login.
+
 A full operator token can do everything except take runs. A scoped token (`read` or `run`)
 cannot sign in to the web app or manage tokens and projects. A runner token can poll for runs
 and report on its own runs, and gets 403 anywhere else. `init` makes the `local` runner a

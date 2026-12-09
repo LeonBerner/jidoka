@@ -53,7 +53,8 @@ func sanitizeAvatarURL(raw string) string {
 // transaction locked on auth_state:
 //  1. Existing user by immutable github_id -> disabled check or profile refresh.
 //  2. One-time bootstrap_admin if auth_state.bootstrapped_at IS NULL.
-//  3. Matching pending unexpired invite (specific inviteID if set, else auto-match).
+//  3. The pending unexpired invite inviteID, staged when its link was opened,
+//     if it is for this account. Only an invite's link redeems it.
 //  4. Otherwise denied (ErrNotInvited).
 func (s *Store) ResolveGitHubLogin(ctx context.Context, profile GitHubProfile, bootstrapAdmin, inviteID string) (GitHubLoginResult, error) {
 	if strings.TrimSpace(profile.ID) == "" || strings.TrimSpace(profile.Login) == "" {
@@ -160,19 +161,9 @@ func (s *Store) ResolveGitHubLogin(ctx context.Context, profile GitHubProfile, b
 				return err
 			}
 			if err == nil {
-				if inv := openInviteFrom(sqlitedb.ListOpenInvitesRow(row)); inviteMatchesProfile(inv, loginLower, verifiedEmails) {
+				inv := Invite{ID: row.ID, Role: row.Role, GitHubID: row.GithubID, GitHubLogin: row.GithubLogin, Email: row.Email, CreatedBy: row.CreatedBy}
+				if inviteMatchesProfile(inv, profile.ID, verifiedEmails) {
 					matched = &inv
-				}
-			}
-		} else {
-			rows, err := tx.ListOpenInvites(ctx, nowStamp)
-			if err != nil {
-				return err
-			}
-			for _, row := range rows {
-				if inv := openInviteFrom(row); inviteMatchesProfile(inv, loginLower, verifiedEmails) {
-					matched = &inv
-					break
 				}
 			}
 		}

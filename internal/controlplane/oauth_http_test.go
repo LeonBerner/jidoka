@@ -351,7 +351,7 @@ func TestGitHubOAuthBootstrapInvitesRenameAndSecurity(t *testing.T) {
 	}
 
 	// 4. Targeted invite via email (verified only) + fragment prepare flow.
-	_, secret, err := of.identity.CreateInvite(t.Context(), identity.UserRoleMember, "", "alice@team.example", "cli")
+	_, secret, err := of.identity.CreateInvite(t.Context(), identity.UserRoleMember, identity.GitHubAccount{}, "alice@team.example", "cli")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -380,11 +380,11 @@ func TestGitHubOAuthBootstrapInvitesRenameAndSecurity(t *testing.T) {
 		t.Fatalf("unverified email redeem = %d loc=%q cookie=%+v", resp.StatusCode, resp.Header.Get("Location"), bobCookie)
 	}
 
-	// Real Alice with verified email redeems invite automatically on direct GitHub login.
+	// Real Alice with verified email redeems the invite through its link.
 	of.gh.setIdentity(203, "alice", "Alice", "https://avatars.githubusercontent.com/u/203", []map[string]any{
 		{"email": "alice@team.example", "primary": true, "verified": true},
 	})
-	resp, aliceCookie := of.doOAuthLogin(t, "/", nil)
+	resp, aliceCookie := of.doOAuthLogin(t, "/", of.prepareInvite(t, secret))
 	if resp.StatusCode != http.StatusFound || resp.Header.Get("Location") != "/" || aliceCookie == nil {
 		t.Fatalf("alice invite login = %d loc=%q cookie=%+v", resp.StatusCode, resp.Header.Get("Location"), aliceCookie)
 	}

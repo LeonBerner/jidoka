@@ -3,6 +3,7 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -12,6 +13,10 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/spf13/cobra"
 )
+
+// githubAPI is where an invite's GitHub login is looked up. Tests point it at
+// a fake.
+var githubAPI = identity.GitHubAPI
 
 func newInviteCommand(options *commandOptions) *cobra.Command {
 	root := &cobra.Command{Use: "invite", Short: "Manage team invitations"}
@@ -37,7 +42,15 @@ func newInviteCommand(options *commandOptions) *cobra.Command {
 			defer db.Close()
 			store := identityOn(db)
 
-			inv, secret, err := store.CreateInvite(command.Context(), strings.TrimSpace(role), githubLogin, email, "cli")
+			// An invite is for the account that has the login now, by its ID.
+			var account identity.GitHubAccount
+			if strings.TrimSpace(githubLogin) != "" {
+				client := &http.Client{Timeout: 10 * time.Second}
+				if account, err = identity.FindGitHubAccount(command.Context(), client, githubAPI, githubLogin); err != nil {
+					return err
+				}
+			}
+			inv, secret, err := store.CreateInvite(command.Context(), strings.TrimSpace(role), account, email, "cli")
 			if errors.Is(err, identity.ErrInviteConflict) {
 				return errors.New("a user matching that target already exists; update or re-enable them with jidoka user")
 			}
