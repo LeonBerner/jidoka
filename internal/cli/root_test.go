@@ -105,6 +105,22 @@ func TestInitInstallsDefaultConfiguration(t *testing.T) {
 	}
 }
 
+// The VM bootstrap runs init with --sandbox, so its runner confines every step.
+func TestInitWithSandboxTurnsOnTheRunnersSandbox(t *testing.T) {
+	directory := inTempDirectory(t)
+	var stdout, stderr bytes.Buffer
+	if exitCode := Execute(t.Context(), []string{"init", "--sandbox"}, strings.NewReader(""), &stdout, &stderr, "test"); exitCode != 0 {
+		t.Fatalf("exit code = %d, stderr = %q", exitCode, stderr.String())
+	}
+	runnerCfg, err := config.LoadRunner(filepath.Join(directory, "runner.yaml"))
+	if err != nil {
+		t.Fatalf("load runner.yaml: %v", err)
+	}
+	if !runnerCfg.Sandbox.Enabled {
+		t.Fatal("runner.yaml leaves the sandbox off")
+	}
+}
+
 func TestInitFlagsPrePopulateConfigAndRunner(t *testing.T) {
 	t.Run("all flags produce ready-to-run files and copy-paste next steps", func(t *testing.T) {
 		directory := inTempDirectory(t)

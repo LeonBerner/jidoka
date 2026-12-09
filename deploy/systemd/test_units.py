@@ -51,12 +51,27 @@ class SystemdUnitTests(unittest.TestCase):
                 self.assertEqual(directives["ReadWritePaths"], home)
                 self.assertEqual(directives["WorkingDirectory"], home)
 
-    def test_the_runner_finds_its_agents_without_links_in_roots_path(self):
+    def test_the_runner_runs_agents_no_step_can_replace(self):
+        # root installs the agents outside the runner's home, so a step,
+        # which runs as the runner's user, cannot change what a later run
+        # starts. The sandbox never mounts a PATH entry inside that home.
         unit = (SYSTEMD_DIR / "jidoka-runner.service").read_text(encoding="utf-8")
-        self.assertRegex(unit, r"(?m)^Environment=PATH=/home/jidoka-runner/\.local/bin:")
+        path = re.search(r"(?m)^Environment=PATH=(.*)$", unit).group(1).split(":")
+        self.assertEqual(path[0], "/opt/jidoka-agents/.local/bin")
+        self.assertFalse([entry for entry in path if entry.startswith("/home/")], path)
         script = (ROOT / "scripts" / "setup-vm.sh").read_text(encoding="utf-8")
+        self.assertIn("agent_home=/opt/jidoka-agents", script)
+        self.assertNotRegex(script, r"runuser -u \"\$runner_user\" -- env HOME=\"\$runner_home\"\s+\\\s+bash -c 'curl")
         self.assertNotRegex(script, r"ln -s\S* .*/usr/local/bin")
-        self.assertIn("runner_user=jidoka-runner", script)
+
+    def test_the_runner_sandboxes_every_step(self):
+        # bwrap mounts a fresh /proc for each step, which these two hide.
+        runner = service("jidoka-runner.service")
+        for key in ("ProtectKernelTunables", "ProtectKernelLogs"):
+            self.assertNotEqual(runner.get(key), "yes", key)
+        script = (ROOT / "scripts" / "setup-vm.sh").read_text(encoding="utf-8")
+        self.assertRegex(script, r"apt-get install -y [^\n]*\bbubblewrap\b")
+        self.assertIn("jidoka init --sandbox", script)
 
 
 if __name__ == "__main__":
