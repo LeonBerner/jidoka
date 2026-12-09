@@ -55,6 +55,11 @@ class InstallScriptTest(unittest.TestCase):
         self.goos, self.goarch = host_target()
         self.tmp = tempfile.TemporaryDirectory()
         self.install_dir = pathlib.Path(self.tmp.name) / "bin"
+        # Fake commands go first on PATH, so the tests never reach a real gh or curl.
+        self.fake_bin = pathlib.Path(self.tmp.name) / "fake-bin"
+        self.fake_bin.mkdir()
+        self.calls = pathlib.Path(self.tmp.name) / "calls"
+        self.fake_gh(signed_in=False)
 
         self.routes = {}
         routes = self.routes
@@ -94,13 +99,31 @@ class InstallScriptTest(unittest.TestCase):
         self.routes[f"/downloads/{version}/checksums.txt"] = f"{digest}  {archive_name}\n"
         self.routes[f"/downloads/{version}/{archive_name}"] = archive
 
-    def run_installer(self, extra_env=None):
+    def fake_command(self, name, body):
+        command = self.fake_bin / name
+        command.write_text(f'#!/bin/sh\necho "{name} $*" >> "{self.calls}"\n{body}\n')
+        command.chmod(0o755)
+
+    def fake_gh(self, signed_in, verifies=True):
+        self.fake_command(
+            "gh",
+            f'case "$1" in auth) exit {0 if signed_in else 1} ;; attestation) exit {0 if verifies else 1} ;; esac\nexit 2',
+        )
+
+    def recorded_calls(self, name):
+        if not self.calls.exists():
+            return []
+        return [line for line in self.calls.read_text().splitlines() if line.startswith(name + " ")]
+
+    def run_installer(self, extra_env=None, local_server=True):
         env = {
             **os.environ,
-            "JIDOKA_API_BASE": f"http://127.0.0.1:{self.port}/api",
-            "JIDOKA_RELEASE_BASE": f"http://127.0.0.1:{self.port}/downloads",
+            "PATH": f"{self.fake_bin}:{os.environ.get('PATH', '')}",
             "JIDOKA_INSTALL_DIR": str(self.install_dir),
         }
+        if local_server:
+            env["JIDOKA_API_BASE"] = f"http://127.0.0.1:{self.port}/api"
+            env["JIDOKA_RELEASE_BASE"] = f"http://127.0.0.1:{self.port}/downloads"
         if extra_env:
             env.update(extra_env)
         return subprocess.run(
@@ -137,6 +160,53 @@ class InstallScriptTest(unittest.TestCase):
         self.assertNotEqual(res.returncode, 0)
         self.assertIn("checksum mismatch", res.stderr)
         self.assertEqual(existing.read_bytes(), b"original-binary")
+
+    def test_verifies_build_provenance_when_gh_is_signed_in(self):
+        self.fake_gh(signed_in=True, verifies=True)
+        self.register_release("v0.5.0", b"attested-binary")
+
+        res = self.run_installer({"JIDOKA_VERSION": "v0.5.0"})
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual((self.install_dir / "jidoka").read_bytes(), b"attested-binary")
+        [call] = self.recorded_calls("gh attestation")
+        self.assertIn(f"jidoka_0.5.0_{self.goos}_{self.goarch}.tar.gz", call)
+        self.assertIn("--repo LeonBerner/jidoka", call)
+        self.assertIn("--signer-workflow LeonBerner/jidoka/.github/workflows/release.yml", call)
+
+    def test_refuses_an_archive_whose_provenance_does_not_verify(self):
+        self.install_dir.mkdir(parents=True)
+        existing = self.install_dir / "jidoka"
+        existing.write_bytes(b"original-binary")
+        self.fake_gh(signed_in=True, verifies=False)
+        self.register_release("v0.5.0", b"unattested-binary")
+
+        res = self.run_installer({"JIDOKA_VERSION": "v0.5.0"})
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("build provenance", res.stderr)
+        self.assertEqual(existing.read_bytes(), b"original-binary")
+
+    def test_skips_the_provenance_check_without_a_signed_in_gh(self):
+        self.register_release("v0.5.0", b"binary")
+
+        res = self.run_installer({"JIDOKA_VERSION": "v0.5.0"})
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("Skipping the build provenance check", res.stdout)
+        self.assertEqual(self.recorded_calls("gh attestation"), [])
+
+    def test_downloads_only_over_https_with_tls_1_2_or_newer(self):
+        self.fake_command("curl", "exit 22")
+
+        res = self.run_installer({"JIDOKA_VERSION": "v0.5.0"}, local_server=False)
+        self.assertNotEqual(res.returncode, 0)
+        calls = self.recorded_calls("curl")
+        self.assertTrue(calls, res.stderr)
+        for call in calls:
+            self.assertIn("--proto =https --tlsv1.2", call)
+            self.assertIn("https://github.com/LeonBerner/jidoka/releases/download/v0.5.0/", call)
+
+    def test_runs_nothing_until_the_whole_script_has_arrived(self):
+        lines = [line for line in (SCRIPTS / "install.sh").read_text().splitlines() if line.strip()]
+        self.assertEqual(lines[-1], 'main "$@"')
 
     def test_root_install_script_matches_scripts_copy(self):
         scripts_copy = (SCRIPTS / "install.sh").read_bytes()

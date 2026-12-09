@@ -4,6 +4,8 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"crypto/ed25519"
+	"crypto/rand"
 	"crypto/sha256"
 	"fmt"
 	"net/http"
@@ -16,35 +18,11 @@ import (
 
 func TestUpdateInstallsLatestVerifiedRelease(t *testing.T) {
 	binary := []byte("new jidoka")
-	archive := testArchive(t, binary)
-	digest := sha256.Sum256(archive)
-	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
-		switch request.URL.Path {
-		case "/api/releases/latest":
-			fmt.Fprint(response, `{"tag_name":"v1.2.3"}`)
-		case "/downloads/v1.2.3/checksums.txt":
-			fmt.Fprintf(response, "%x  jidoka_1.2.3_linux_amd64.tar.gz\n", digest)
-		case "/downloads/v1.2.3/jidoka_1.2.3_linux_amd64.tar.gz":
-			response.Write(archive)
-		default:
-			http.NotFound(response, request)
-		}
-	}))
-	defer server.Close()
+	key := newReleaseKey(t)
+	release := serveRelease(t, "v1.2.3", testArchive(t, binary), key.private)
 
-	executable := filepath.Join(t.TempDir(), "jidoka")
-	if err := os.WriteFile(executable, []byte("old jidoka"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	result, err := Update(t.Context(), Options{
-		Current:     "v1.0.0",
-		Executable:  executable,
-		GOOS:        "linux",
-		GOARCH:      "amd64",
-		Client:      server.Client(),
-		APIBase:     server.URL + "/api",
-		ReleaseBase: server.URL + "/downloads",
-	})
+	executable := oldExecutable(t)
+	result, err := Update(t.Context(), release.options(executable, "v1.0.0", key.public))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,12 +38,62 @@ func TestUpdateInstallsLatestVerifiedRelease(t *testing.T) {
 	}
 }
 
+func TestUpdateRefusesChecksumsNotSignedByTheReleaseKey(t *testing.T) {
+	key := newReleaseKey(t)
+	for _, tc := range []struct {
+		name   string
+		signer ed25519.PrivateKey
+	}{
+		{name: "signed by another key", signer: newReleaseKey(t).private},
+		{name: "not signed"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// The archive matches checksums.txt, but the checksums are not the release's.
+			release := serveRelease(t, "v1.2.3", testArchive(t, []byte("other jidoka")), tc.signer)
+			executable := oldExecutable(t)
+			_, err := Update(t.Context(), release.options(executable, "v1.0.0", key.public))
+			if err == nil || !strings.Contains(err.Error(), "release key") {
+				t.Fatalf("error = %v, want checksums.txt refused for want of the release key's signature", err)
+			}
+			assertUntouched(t, executable)
+		})
+	}
+}
+
+func TestUpdateRefusesADowngradeUnlessAllowed(t *testing.T) {
+	key := newReleaseKey(t)
+	release := serveRelease(t, "v1.2.3", testArchive(t, []byte("older jidoka")), key.private)
+
+	executable := oldExecutable(t)
+	options := release.options(executable, "v1.3.0", key.public)
+	_, err := Update(t.Context(), options)
+	if err == nil || !strings.Contains(err.Error(), "--allow-downgrade") {
+		t.Fatalf("error = %v, want the downgrade refused", err)
+	}
+	assertUntouched(t, executable)
+
+	options.AllowDowngrade = true
+	if result, err := Update(t.Context(), options); err != nil || result.Version != "v1.2.3" {
+		t.Fatalf("Update = %#v, %v, want v1.2.3 installed", result, err)
+	}
+}
+
+func TestTheReleaseKeyParses(t *testing.T) {
+	if key, err := releaseKey(); err != nil || len(key) != ed25519.PublicKeySize {
+		t.Fatalf("releaseKey = %x, %v", key, err)
+	}
+}
+
 func TestUpdateChecksumFailureLeavesExecutableUntouched(t *testing.T) {
 	archive := testArchive(t, []byte("new jidoka"))
+	key := newReleaseKey(t)
+	checksums := []byte("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  jidoka_1.2.3_linux_amd64.tar.gz\n")
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		switch {
 		case strings.HasSuffix(request.URL.Path, "/checksums.txt"):
-			fmt.Fprintln(response, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  jidoka_1.2.3_linux_amd64.tar.gz")
+			response.Write(checksums)
+		case strings.HasSuffix(request.URL.Path, "/checksums.txt.sig"):
+			response.Write(ed25519.Sign(key.private, checksums))
 		case strings.HasSuffix(request.URL.Path, ".tar.gz"):
 			response.Write(archive)
 		default:
@@ -87,6 +115,7 @@ func TestUpdateChecksumFailureLeavesExecutableUntouched(t *testing.T) {
 		GOARCH:      "amd64",
 		Client:      server.Client(),
 		ReleaseBase: server.URL,
+		ReleaseKey:  key.public,
 	})
 	if err == nil || !strings.Contains(err.Error(), "checksum mismatch") {
 		t.Fatalf("error = %v", err)
@@ -167,6 +196,87 @@ func TestReplaceExecutablePreservesSymlinks(t *testing.T) {
 				t.Errorf("permissions = %o, want 751", got)
 			}
 		})
+	}
+}
+
+type releaseKeyPair struct {
+	public  ed25519.PublicKey
+	private ed25519.PrivateKey
+}
+
+func newReleaseKey(t *testing.T) releaseKeyPair {
+	t.Helper()
+	public, private, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return releaseKeyPair{public: public, private: private}
+}
+
+type testRelease struct {
+	server *httptest.Server
+}
+
+// serveRelease serves version as the latest release, with archive as its
+// linux/amd64 archive and a checksums.txt that matches it. signer signs
+// checksums.txt; without one there is no checksums.txt.sig.
+func serveRelease(t *testing.T, version string, archive []byte, signer ed25519.PrivateKey) testRelease {
+	t.Helper()
+	digest := sha256.Sum256(archive)
+	archiveName := "jidoka_" + strings.TrimPrefix(version, "v") + "_linux_amd64.tar.gz"
+	checksums := fmt.Appendf(nil, "%x  %s\n", digest, archiveName)
+	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+		switch request.URL.Path {
+		case "/api/releases/latest":
+			fmt.Fprintf(response, `{"tag_name":%q}`, version)
+		case "/downloads/" + version + "/checksums.txt":
+			response.Write(checksums)
+		case "/downloads/" + version + "/checksums.txt.sig":
+			if signer == nil {
+				http.NotFound(response, request)
+				return
+			}
+			response.Write(ed25519.Sign(signer, checksums))
+		case "/downloads/" + version + "/" + archiveName:
+			response.Write(archive)
+		default:
+			http.NotFound(response, request)
+		}
+	}))
+	t.Cleanup(server.Close)
+	return testRelease{server: server}
+}
+
+func (r testRelease) options(executable, current string, key ed25519.PublicKey) Options {
+	return Options{
+		Current:     current,
+		Executable:  executable,
+		GOOS:        "linux",
+		GOARCH:      "amd64",
+		Client:      r.server.Client(),
+		APIBase:     r.server.URL + "/api",
+		ReleaseBase: r.server.URL + "/downloads",
+		ReleaseKey:  key,
+	}
+}
+
+func oldExecutable(t *testing.T) string {
+	t.Helper()
+	executable := filepath.Join(t.TempDir(), "jidoka")
+	if err := os.WriteFile(executable, []byte("old jidoka"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return executable
+}
+
+func assertUntouched(t *testing.T, executable string) {
+	t.Helper()
+	got, err := os.ReadFile(executable)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "old jidoka" {
+		t.Fatalf("executable changed to %q", got)
 	}
 }
 
