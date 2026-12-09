@@ -15,6 +15,8 @@ Loading and checking `config.yaml` for the control plane and `runner.yaml` for r
   aliases for renamed keys ([ADR 0002](../../docs/adr/0002-no-backward-compatibility.md)).
 - Secrets come from the environment or from secret files, never from the YAML. Their fields are
   `yaml:"-"`, so a secret in the file is an unknown key (`TestForgesNeverReadATokenFromTheFile`).
+- An E2B runner's `E2B_API_KEY` stays with the runner. `LoadRunner` refuses it in `env`, which
+  every step gets (`TestLoadRunnerRejectsInvalidConfiguration`).
 - Relative paths resolve from the config file's directory, not the working directory.
 - `login.copy` needs `sandbox.enabled`. Only a sandboxed login run has a private home to copy
   into, so the setting is an error elsewhere instead of one with no effect
