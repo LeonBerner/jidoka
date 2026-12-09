@@ -133,6 +133,9 @@ func (s *Server) authenticateRequest(r *http.Request) (Principal, int, error) {
 		return Principal{}, http.StatusInternalServerError, err
 	}
 	if sess.AuthMethod == identity.AuthMethodToken {
+		if !cfg.Auth.TokenSigninEnabled() {
+			return Principal{}, http.StatusUnauthorized, errors.New("signing in with a token is turned off; sign in with GitHub")
+		}
 		if sess.TokenRole == identity.RoleAll && public {
 			return Principal{}, http.StatusForbidden, errors.New("legacy unscoped role-less tokens are disabled on public deployments; create a typed operator or runner token")
 		}

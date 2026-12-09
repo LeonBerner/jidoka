@@ -1,6 +1,7 @@
 package controlplane
 
 import (
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -12,6 +13,8 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
@@ -207,6 +210,38 @@ func TestRevokingATokenEndsItsSignIn(t *testing.T) {
 	}
 	if response, _ := f.call(t, http.MethodGet, listJobsPath, f.token, nil); response.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("status = %d", response.StatusCode)
+	}
+}
+
+// A browser session a token signed in ends when the control plane restarts
+// with token sign-in turned off. The token itself still works as a bearer.
+func TestTurningTokenSignInOffEndsTheSessionsTokensSignedIn(t *testing.T) {
+	fakegh.Install(t, testConfig().GitHub.Handle)
+	stores := openTestStores(t)
+	token, err := stores.Identity.CreateToken(t.Context(), "alice", identity.RoleOperator)
+	if err != nil {
+		t.Fatal(err)
+	}
+	serve := func(cfg config.Config) *fixture {
+		server, err := New(cfg, stores, testFactory(), "v1.2.3", io.Discard)
+		if err != nil {
+			t.Fatal(err)
+		}
+		web := httptest.NewServer(server.Handler())
+		t.Cleanup(web.Close)
+		return &fixture{server: server, store: stores.Jobs, runs: stores.Runs, identity: stores.Identity, fleet: stores.Fleet, http: web, token: token}
+	}
+	signedIn := serve(testConfig()).signInCookie(t, token)
+
+	off := testConfig()
+	disabled := true
+	off.Auth.DisableTokenSignin = &disabled
+	restarted := serve(off)
+	if _, err := restarted.me("", signedIn); codeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("a token's session after token sign-in was turned off: err = %v", err)
+	}
+	if _, err := restarted.me(token, nil); err != nil {
+		t.Fatalf("the token as a bearer: %v", err)
 	}
 }
 
