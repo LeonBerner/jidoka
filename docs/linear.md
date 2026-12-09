@@ -229,7 +229,9 @@ Each of these happens once per job. If a write to Linear fails, the next poll tr
 - Jidoka stores how far it has read, so a restart neither misses nor repeats an
   assignment.
 - Who delegated or assigned the issue is read from the issue's history. One by anyone outside
-  `allowed_users`, or by someone Jidoka cannot find, is ignored and logged.
+  `allowed_users`, or by someone Jidoka cannot find, is ignored and logged. A delegation an
+  integration or a Linear automation made names no person, so it starts nothing: delegate the
+  issue yourself.
 - Past `max_jobs_per_hour`, an assignment waits and is picked up by a later poll.
 - When Linear fails or rate-limits a poll, the wait doubles each time, up to five minutes,
   and goes back to `poll_interval` once a poll succeeds.
