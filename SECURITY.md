@@ -39,7 +39,8 @@ stays on the control plane.
 **Jidoka tokens are powerful.** A person's token can read run history and assign work that
 tells an agent to reveal its runner's credentials. Treat it as equal to the GitHub login and the
 model credential. A runner's token (`--runner`) can only take runs, which carry their GitHub
-token, and report on its own runs. Give each person and runner their own, so it can be revoked
+token, and report on its own runs. It takes only the runs that the labels and isolation of its
+first contact match, so a stolen one cannot claim runs meant for other runners. Give each person and runner their own, so it can be revoked
 with `jidoka token revoke`. Tokens are stored as hashes.
 
 **People are known by their account ID.** A login can be renamed and then taken by someone

@@ -11,6 +11,30 @@ import (
 	"github.com/LeonBerner/jidoka/internal/fleet/internal/sqlitedb"
 )
 
+const addRunner = `-- name: AddRunner :exec
+INSERT INTO runners(name, kind, harnesses, labels, isolation, slots, last_contact, probed, allowed_labels, allowed_isolation)
+VALUES($1, $2, $3, $4, $5, CAST($6 AS BIGINT), $7, CAST($8 AS BIGINT), $4, $5)
+ON CONFLICT(name) DO NOTHING
+`
+
+type AddRunnerParams = sqlitedb.AddRunnerParams
+
+// Records a runner's first hello, whose labels and isolation are the most it may ever claim.
+// A runner already recorded keeps its row.
+func (q *Queries) AddRunner(ctx context.Context, arg AddRunnerParams) error {
+	_, err := q.db.ExecContext(ctx, addRunner,
+		arg.Name,
+		arg.Kind,
+		arg.Harnesses,
+		arg.Labels,
+		arg.Isolation,
+		arg.Slots,
+		arg.LastContact,
+		arg.Probed,
+	)
+	return err
+}
+
 const deleteRunner = `-- name: DeleteRunner :exec
 DELETE FROM runners WHERE name = $1
 `
@@ -18,6 +42,19 @@ DELETE FROM runners WHERE name = $1
 func (q *Queries) DeleteRunner(ctx context.Context, name string) error {
 	_, err := q.db.ExecContext(ctx, deleteRunner, name)
 	return err
+}
+
+const getRunnerAllowance = `-- name: GetRunnerAllowance :one
+SELECT allowed_labels, allowed_isolation FROM runners WHERE name = $1
+`
+
+type GetRunnerAllowanceRow = sqlitedb.GetRunnerAllowanceRow
+
+func (q *Queries) GetRunnerAllowance(ctx context.Context, name string) (GetRunnerAllowanceRow, error) {
+	row := q.db.QueryRowContext(ctx, getRunnerAllowance, name)
+	var i GetRunnerAllowanceRow
+	err := row.Scan(&i.AllowedLabels, &i.AllowedIsolation)
+	return i, err
 }
 
 const listRunners = `-- name: ListRunners :many
@@ -70,25 +107,23 @@ func (q *Queries) TouchRunner(ctx context.Context, arg TouchRunnerParams) error 
 	return err
 }
 
-const upsertRunner = `-- name: UpsertRunner :exec
-INSERT INTO runners(name, kind, harnesses, labels, isolation, slots, last_contact, probed)
-VALUES($1, $2, $3, $4, $5, CAST($6 AS BIGINT), $7, CAST($8 AS BIGINT))
-ON CONFLICT(name) DO UPDATE SET
-    kind = excluded.kind,
-    harnesses = excluded.harnesses,
-    labels = excluded.labels,
-    isolation = excluded.isolation,
-    slots = excluded.slots,
-    last_contact = excluded.last_contact,
-    probed = excluded.probed
+const updateRunner = `-- name: UpdateRunner :exec
+UPDATE runners SET
+    kind = $1,
+    harnesses = $2,
+    labels = $3,
+    isolation = $4,
+    slots = CAST($5 AS BIGINT),
+    last_contact = $6,
+    probed = CAST($7 AS BIGINT)
+WHERE name = $8
 `
 
-type UpsertRunnerParams = sqlitedb.UpsertRunnerParams
+type UpdateRunnerParams = sqlitedb.UpdateRunnerParams
 
 // Stores what a runner said about itself, and replaces what it said before.
-func (q *Queries) UpsertRunner(ctx context.Context, arg UpsertRunnerParams) error {
-	_, err := q.db.ExecContext(ctx, upsertRunner,
-		arg.Name,
+func (q *Queries) UpdateRunner(ctx context.Context, arg UpdateRunnerParams) error {
+	_, err := q.db.ExecContext(ctx, updateRunner,
 		arg.Kind,
 		arg.Harnesses,
 		arg.Labels,
@@ -96,6 +131,7 @@ func (q *Queries) UpsertRunner(ctx context.Context, arg UpsertRunnerParams) erro
 		arg.Slots,
 		arg.LastContact,
 		arg.Probed,
+		arg.Name,
 	)
 	return err
 }

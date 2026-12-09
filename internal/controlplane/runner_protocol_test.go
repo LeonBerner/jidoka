@@ -13,6 +13,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
@@ -165,14 +166,14 @@ func TestAHelloRecordsTheRunnerAndItsRunIsNamedAfterItsToken(t *testing.T) {
 
 // nextRunFor asks for a run with a hello written as JSON, as a runner that is
 // not Jidoka's might write it, and returns the run it is given.
-func (f *fixture) nextRunFor(t *testing.T, hello string) *runnerv1.RunRequest {
+func (f *fixture) nextRunFor(t *testing.T, token, hello string) *runnerv1.RunRequest {
 	t.Helper()
 	body := `{"hello":` + hello + `,"messages":[{"ready":{}}]}`
 	request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, f.http.URL+exchangePath, strings.NewReader(body))
 	if err != nil {
 		t.Fatal(err)
 	}
-	request.Header.Set("Authorization", "Bearer "+f.token)
+	request.Header.Set("Authorization", "Bearer "+token)
 	request.Header.Set("Content-Type", "application/json")
 	response, err := http.DefaultClient.Do(request)
 	if err != nil {
@@ -211,13 +212,13 @@ func TestARunnerThatDoesNotSayItsIsolationGetsOnlyJobsThatNeedNone(t *testing.T)
 	}
 	advance(t, f.server.engine, ids...)
 
-	if run := f.nextRunFor(t, `{"harnesses":["steps"]}`); run == nil || run.Pipeline != "default" {
+	if run := f.nextRunFor(t, f.token, `{"harnesses":["steps"]}`); run == nil || run.Pipeline != "default" {
 		t.Fatalf("a runner that does not say its isolation got %+v, want the default pipeline's run", run)
 	}
-	if run := f.nextRunFor(t, `{"harnesses":["steps"],"isolation":"titanium"}`); run != nil {
+	if run := f.nextRunFor(t, f.token, `{"harnesses":["steps"],"isolation":"titanium"}`); run != nil {
 		t.Fatalf("a runner with an unknown isolation got %+v, want nothing", run)
 	}
-	if run := f.nextRunFor(t, `{"harnesses":["steps"],"isolation":"process"}`); run == nil || run.Pipeline != "sealed" {
+	if run := f.nextRunFor(t, f.newRunnerToken(t, "sandboxed"), `{"harnesses":["steps"],"isolation":"process"}`); run == nil || run.Pipeline != "sealed" {
 		t.Fatalf("a runner with process isolation got %+v, want the sealed pipeline's run", run)
 	}
 }
@@ -356,5 +357,32 @@ func TestAnExchangeWaitsNoLongerThanItAskedTo(t *testing.T) {
 	}
 	if waited := time.Since(start); waited < 50*time.Millisecond || waited > 5*time.Second {
 		t.Fatalf("waited %v, want about 50ms", waited)
+	}
+}
+
+// newRunnerToken makes a runner token for another machine named name.
+func (f *fixture) newRunnerToken(t *testing.T, name string) string {
+	t.Helper()
+	token, err := f.identity.CreateToken(t.Context(), name, identity.RoleRunner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return token
+}
+
+// A runner token claims no more labels or isolation than its first hello, so
+// a stolen one cannot take the runs meant for other runners.
+func TestARunnerIsRefusedWhenItClaimsMoreThanItsFirstHello(t *testing.T) {
+	f := newFixture(t)
+	token := f.newRunnerToken(t, "laptop")
+	first := runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}, Labels: []string{"linux"}}
+	if _, err := f.exchange(t, token, first); err != nil {
+		t.Fatal(err)
+	}
+	more := first
+	more.Labels = []string{"deploy", "linux"}
+	_, err := f.exchange(t, token, more)
+	if codeOf(err) != connect.CodePermissionDenied || !strings.Contains(err.Error(), `label "deploy"`) || !strings.Contains(err.Error(), "Runners page") {
+		t.Fatalf("err = %v", err)
 	}
 }

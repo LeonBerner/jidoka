@@ -13,6 +13,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/engine"
+	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
@@ -123,7 +124,9 @@ func (s *Server) openRunnerSession(ctx context.Context, name string, hello runne
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("labels: %w", err))
 	}
 	hello.Labels = labels
-	if err := s.fleet.RecordRunner(ctx, name, hello); err != nil {
+	if err := s.fleet.RecordRunner(ctx, name, hello); errors.Is(err, fleet.ErrBeyondFirstHello) {
+		return nil, connect.NewError(connect.CodePermissionDenied, fmt.Errorf("runner %q: %w. A runner may claim no more than its first hello did. To change what it claims, an admin removes it on the Runners page, or regenerates its token, and it registers again", name, err))
+	} else if err != nil {
 		return nil, apiError(err)
 	}
 	return &runnerSession{server: s, name: name, hello: hello, held: map[string]string{}}, nil

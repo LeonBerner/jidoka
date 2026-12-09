@@ -280,6 +280,13 @@ labels: [macos, arm64, xcode-16]
 
 A pipeline (via `runs_on:` in `factory/pipelines/*.yaml`) or a job/automation request (via `runs_on` in the API or automation front matter) can require one or more labels. A runner claims a job only when it advertises **every** label in the job's `runs_on` list. Jobs with no `runs_on` match any runner.
 
+A runner's first contact with its token sets the most it may claim: its labels and its
+[isolation](#isolation). Later it may claim fewer labels or weaker isolation, but never a label
+or a stronger isolation its first contact did not, so a stolen runner token cannot take runs
+meant for other runners. The control plane refuses such a runner, and its log says why. To give
+a runner a new label, an admin removes it on the Runners page once it has stopped, or
+regenerates its token, and it registers again with what `runner.yaml` says now.
+
 The Runners page shows each runner's harnesses and label pills. When no online runner can run a pipeline,
 the Settings overview says which harness, label or [isolation](#isolation) is missing. Queued jobs that wait for one are
 named on the Runners page and on the job's page, with what they wait for. A
