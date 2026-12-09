@@ -5,7 +5,7 @@
 # kubectl and procps for in-cluster Kubernetes runners), this image contains
 # only ca-certificates, /usr/local/bin/gh, and /usr/local/bin/jidoka.
 
-FROM --platform=$BUILDPLATFORM golang:1.26.11-bookworm AS build
+FROM --platform=$BUILDPLATFORM golang:1.26.11-bookworm@sha256:ea47ee45f1284d60f9cc09cb2c3bb4f508c256b640bd8bb30342ff13d1adcb52 AS build
 ARG TARGETARCH
 ARG VERSION=development
 ARG GH_VERSION=2.102.0
@@ -30,7 +30,7 @@ RUN cd /tmp \
     && install -m 0755 "gh_${GH_VERSION}_linux_${TARGETARCH}/bin/gh" /out/gh \
     && rm -rf gh_*
 
-FROM debian:bookworm-slim
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates \
     && rm -rf /var/lib/apt/lists/* \

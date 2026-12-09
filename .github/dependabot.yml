@@ -28,6 +28,38 @@ updates:
         update-types:
           - minor
           - patch
+  # The agent CLIs the runner image installs with npm ci.
+  - package-ecosystem: npm
+    directory: /deploy/kubernetes/agent-clis
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 2
+    groups:
+      agent-clis:
+        patterns:
+          - "*"
+  # The base images, pinned by tag and digest. A new digest for the same tag
+  # is an update too.
+  - package-ecosystem: docker
+    directories:
+      - /deploy/kubernetes
+      - /deploy/cloudrun
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    ignore:
+      # Dockerfile.example builds on the release image, which release-please bumps.
+      - dependency-name: ghcr.io/leonberner/jidoka
+      # The runner stays on a Node LTS line until someone moves it on purpose.
+      - dependency-name: node
+        update-types:
+          - version-update:semver-major
+    groups:
+      base-images:
+        patterns:
+          - "*"
   - package-ecosystem: github-actions
     directory: /
     schedule:
