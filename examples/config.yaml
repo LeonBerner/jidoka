@@ -19,10 +19,11 @@ server:
 github:
   handle: jidoka-bot
   repositories: []
-  # Auto-merge low-risk pull requests once checks pass, review accepts, and
-  # merge-gate approves. Set false for observe mode (merge-gate still comments
-  # its verdict without merging).
-  auto_merge: true
+  # Off: a person merges every pull request, and merge-gate comments its
+  # verdict on each. Set true to let Jidoka merge a pull request once checks
+  # pass, review accepts and merge-gate approves it at low risk. Require a
+  # review in branch protection if you want a person on every change anyway.
+  auto_merge: false
   # Automatic PR Steward retries when a pull request fails CI or hits a merge
   # conflict (0 disables, max 5).
   steward_retries: 2

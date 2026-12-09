@@ -71,6 +71,7 @@ func newReloadFixture(t *testing.T) *reloadFixture {
 
 github:
   handle: jidoka-bot
+  auto_merge: true
   repositories:
     - owner/alpha
 `)

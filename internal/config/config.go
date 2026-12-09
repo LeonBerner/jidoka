@@ -190,8 +190,9 @@ type GitHub struct {
 	// App, when set, gives each run a short-lived token for its repository
 	// alone, in place of a token on the runner.
 	App *GitHubApp `yaml:"app"`
-	// AutoMerge lets the publish step merge a pull request once its checks
-	// pass and its review is clean. It is on unless set to false.
+	// AutoMerge lets the control plane merge a pull request once its checks
+	// pass, its review is clean and the merge gate approves it at low risk.
+	// It is off unless set to true, so a person merges every pull request.
 	AutoMerge *bool `yaml:"auto_merge"`
 	// StewardRetries is how many times PR Steward automatically requeues a job
 	// on the same branch when its pull request fails CI or hits a merge
@@ -201,7 +202,7 @@ type GitHub struct {
 }
 
 // AutoMerges reports whether jobs may merge their own pull requests.
-func (g GitHub) AutoMerges() bool { return g.AutoMerge == nil || *g.AutoMerge }
+func (g GitHub) AutoMerges() bool { return g.AutoMerge != nil && *g.AutoMerge }
 
 // StewardRetryLimit reports how many automatic PR Steward retries a pipeline
 // that does not set retry.checks_failed allows. It defaults to
