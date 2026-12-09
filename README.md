@@ -45,7 +45,8 @@ See [Vision](VISION.md) for what Jidoka is for, where it is, and what comes next
 ## Install
 
 Install the latest stable release for Linux or macOS (`amd64` or `arm64`). The script checks
-the download against the release's SHA-256 checksums:
+the download against the release's SHA-256 checksums and, when the GitHub CLI is signed in, its
+build provenance attestation:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/LeonBerner/jidoka/main/install.sh | sh
@@ -61,7 +62,9 @@ gh attestation verify oci://ghcr.io/leonberner/jidoka:v0.2.0 --repo LeonBerner/j
 ```
 <!-- x-release-please-end -->
 
-Upgrade an existing install in place:
+Upgrade an existing install in place. `jidoka update` installs a release only when its
+checksums are signed with Jidoka's release key, and refuses an older release unless you pass
+`--allow-downgrade`:
 
 <!-- x-release-please-start-version -->
 ```sh

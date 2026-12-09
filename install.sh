@@ -1,6 +1,7 @@
 #!/usr/bin/env sh
 #
-# Install Jidoka from GitHub Releases and verify its SHA-256 checksum.
+# Install Jidoka from GitHub Releases and verify its SHA-256 checksum, and its
+# build provenance when the GitHub CLI is signed in.
 #
 #   curl -fsSL https://raw.githubusercontent.com/LeonBerner/jidoka/main/install.sh | sh
 #   curl -fsSL https://raw.githubusercontent.com/LeonBerner/jidoka/main/install.sh | JIDOKA_VERSION=v0.5.0 sh
@@ -11,14 +12,10 @@
 #   JIDOKA_REPOSITORY   GitHub repository owner/name (default LeonBerner/jidoka)
 #   JIDOKA_API_BASE     override GitHub API base URL (for testing/mirrors)
 #   JIDOKA_RELEASE_BASE override GitHub Releases download base URL
+#
+# Everything runs from main, so a download cut short runs nothing.
 
 set -eu
-
-REPOSITORY=${JIDOKA_REPOSITORY:-LeonBerner/jidoka}
-API_BASE=${JIDOKA_API_BASE:-https://api.github.com/repos/${REPOSITORY}}
-RELEASE_BASE=${JIDOKA_RELEASE_BASE:-https://github.com/${REPOSITORY}/releases/download}
-VERSION=${JIDOKA_VERSION:-}
-INSTALL_DIR=${JIDOKA_INSTALL_DIR:-}
 
 fail() {
   printf 'jidoka install: %s\n' "$1" >&2
@@ -30,7 +27,7 @@ need_cmd() {
 }
 
 fetch() {
-  curl -fsSL \
+  curl -fsSL --proto "$CURL_PROTOCOLS" --tlsv1.2 \
     -H "Accept: application/vnd.github+json" \
     -H "User-Agent: jidoka-installer" \
     "$1"
@@ -70,81 +67,112 @@ extract_latest_stable() {
   fi
 }
 
-need_cmd curl
-need_cmd tar
-
-os_raw=$(uname -s)
-case "$os_raw" in
-  Linux)  os=linux ;;
-  Darwin) os=darwin ;;
-  *)      fail "unsupported operating system: $os_raw" ;;
-esac
-
-arch_raw=$(uname -m)
-case "$arch_raw" in
-  x86_64|amd64)  arch=amd64 ;;
-  aarch64|arm64) arch=arm64 ;;
-  *)             fail "unsupported architecture: $arch_raw" ;;
-esac
-
-api_base_clean=$(printf '%s' "$API_BASE" | sed 's:/*$::')
-release_base_clean=$(printf '%s' "$RELEASE_BASE" | sed 's:/*$::')
-
-if [ -z "$VERSION" ]; then
-  VERSION=$(fetch "$api_base_clean/releases/latest" | extract_latest_stable)
-  [ -n "$VERSION" ] || fail "could not determine latest stable release"
-fi
-
-validate_version "$VERSION"
-
-if [ -z "$INSTALL_DIR" ]; then
-  if [ "$(id -u)" -eq 0 ] || [ -w /usr/local/bin ]; then
-    INSTALL_DIR=/usr/local/bin
-  else
-    INSTALL_DIR="${HOME:-.}/.local/bin"
+# verify_provenance checks that the release workflow on the repository's main
+# branch built the archive, when the GitHub CLI is installed and signed in.
+verify_provenance() {
+  if ! command -v gh >/dev/null 2>&1 || ! gh auth status >/dev/null 2>&1; then
+    printf 'Skipping the build provenance check: sign in to the GitHub CLI (gh) to run it.\n'
+    return 0
   fi
-fi
+  gh attestation verify "$1" \
+    --repo "$REPOSITORY" \
+    --signer-workflow "${REPOSITORY}/.github/workflows/release.yml" >/dev/null \
+    || fail "the build provenance of $(basename "$1") does not verify"
+  printf 'Verified the build provenance of %s.\n' "$(basename "$1")"
+}
 
-release_name=${VERSION#v}
-archive_name="jidoka_${release_name}_${os}_${arch}.tar.gz"
-base_url="${release_base_clean}/${VERSION}"
+main() {
+  REPOSITORY=${JIDOKA_REPOSITORY:-LeonBerner/jidoka}
+  API_BASE=${JIDOKA_API_BASE:-https://api.github.com/repos/${REPOSITORY}}
+  RELEASE_BASE=${JIDOKA_RELEASE_BASE:-https://github.com/${REPOSITORY}/releases/download}
+  VERSION=${JIDOKA_VERSION:-}
+  INSTALL_DIR=${JIDOKA_INSTALL_DIR:-}
 
-tmp_dir=$(mktemp -d)
-staged=""
-trap 'rm -rf "$tmp_dir"; [ -n "$staged" ] && rm -f "$staged"' EXIT
+  # Only HTTPS, redirects included, unless a base URL set above is plain HTTP.
+  CURL_PROTOCOLS='=https'
+  case "${API_BASE} ${RELEASE_BASE}" in
+    http://*|*' http://'*) CURL_PROTOCOLS='=http,https' ;;
+  esac
 
-printf 'Downloading Jidoka %s (%s/%s)...\n' "$VERSION" "$os" "$arch"
-fetch "${base_url}/checksums.txt" > "${tmp_dir}/checksums.txt"
-fetch "${base_url}/${archive_name}" > "${tmp_dir}/${archive_name}"
+  need_cmd curl
+  need_cmd tar
 
-want_sum=$(awk -v name="$archive_name" '
-  {
-    f = $2
-    sub(/^\*/, "", f)
-    if (NF == 2 && f == name) { print $1; exit }
-  }
-' "${tmp_dir}/checksums.txt")
-[ -n "$want_sum" ] || fail "checksums.txt does not contain ${archive_name}"
+  os_raw=$(uname -s)
+  case "$os_raw" in
+    Linux)  os=linux ;;
+    Darwin) os=darwin ;;
+    *)      fail "unsupported operating system: $os_raw" ;;
+  esac
 
-got_sum=$(sha256_file "${tmp_dir}/${archive_name}")
-want_lower=$(printf '%s' "$want_sum" | tr 'A-F' 'a-f')
-got_lower=$(printf '%s' "$got_sum" | tr 'A-F' 'a-f')
-if [ "$got_lower" != "$want_lower" ]; then
-  fail "checksum mismatch for ${archive_name} (expected ${want_lower}, got ${got_lower})"
-fi
+  arch_raw=$(uname -m)
+  case "$arch_raw" in
+    x86_64|amd64)  arch=amd64 ;;
+    aarch64|arm64) arch=arm64 ;;
+    *)             fail "unsupported architecture: $arch_raw" ;;
+  esac
 
-tar -C "$tmp_dir" -xzf "${tmp_dir}/${archive_name}" jidoka
-[ -f "${tmp_dir}/jidoka" ] || fail "archive did not contain jidoka binary"
+  api_base_clean=$(printf '%s' "$API_BASE" | sed 's:/*$::')
+  release_base_clean=$(printf '%s' "$RELEASE_BASE" | sed 's:/*$::')
 
-mkdir -p "$INSTALL_DIR"
-staged="${INSTALL_DIR}/.jidoka-install.$$"
-cp "${tmp_dir}/jidoka" "$staged"
-chmod 0755 "$staged"
-mv "$staged" "${INSTALL_DIR}/jidoka"
-staged=""
+  if [ -z "$VERSION" ]; then
+    VERSION=$(fetch "$api_base_clean/releases/latest" | extract_latest_stable)
+    [ -n "$VERSION" ] || fail "could not determine latest stable release"
+  fi
 
-printf 'Installed jidoka %s to %s/jidoka\n' "$VERSION" "$INSTALL_DIR"
-case ":${PATH:-}:" in
-  *":${INSTALL_DIR}:"*) ;;
-  *) printf 'Add %s to your PATH: export PATH="%s:$PATH"\n' "$INSTALL_DIR" "$INSTALL_DIR" ;;
-esac
+  validate_version "$VERSION"
+
+  if [ -z "$INSTALL_DIR" ]; then
+    if [ "$(id -u)" -eq 0 ] || [ -w /usr/local/bin ]; then
+      INSTALL_DIR=/usr/local/bin
+    else
+      INSTALL_DIR="${HOME:-.}/.local/bin"
+    fi
+  fi
+
+  release_name=${VERSION#v}
+  archive_name="jidoka_${release_name}_${os}_${arch}.tar.gz"
+  base_url="${release_base_clean}/${VERSION}"
+
+  tmp_dir=$(mktemp -d)
+  staged=""
+  trap 'rm -rf "$tmp_dir"; [ -n "$staged" ] && rm -f "$staged"' EXIT
+
+  printf 'Downloading Jidoka %s (%s/%s)...\n' "$VERSION" "$os" "$arch"
+  fetch "${base_url}/checksums.txt" > "${tmp_dir}/checksums.txt"
+  fetch "${base_url}/${archive_name}" > "${tmp_dir}/${archive_name}"
+
+  want_sum=$(awk -v name="$archive_name" '
+    {
+      f = $2
+      sub(/^\*/, "", f)
+      if (NF == 2 && f == name) { print $1; exit }
+    }
+  ' "${tmp_dir}/checksums.txt")
+  [ -n "$want_sum" ] || fail "checksums.txt does not contain ${archive_name}"
+
+  got_sum=$(sha256_file "${tmp_dir}/${archive_name}")
+  want_lower=$(printf '%s' "$want_sum" | tr 'A-F' 'a-f')
+  got_lower=$(printf '%s' "$got_sum" | tr 'A-F' 'a-f')
+  if [ "$got_lower" != "$want_lower" ]; then
+    fail "checksum mismatch for ${archive_name} (expected ${want_lower}, got ${got_lower})"
+  fi
+  verify_provenance "${tmp_dir}/${archive_name}"
+
+  tar -C "$tmp_dir" -xzf "${tmp_dir}/${archive_name}" jidoka
+  [ -f "${tmp_dir}/jidoka" ] || fail "archive did not contain jidoka binary"
+
+  mkdir -p "$INSTALL_DIR"
+  staged=$(mktemp "${INSTALL_DIR}/.jidoka-install.XXXXXX")
+  cp "${tmp_dir}/jidoka" "$staged"
+  chmod 0755 "$staged"
+  mv "$staged" "${INSTALL_DIR}/jidoka"
+  staged=""
+
+  printf 'Installed jidoka %s to %s/jidoka\n' "$VERSION" "$INSTALL_DIR"
+  case ":${PATH:-}:" in
+    *":${INSTALL_DIR}:"*) ;;
+    *) printf 'Add %s to your PATH: export PATH="%s:$PATH"\n' "$INSTALL_DIR" "$INSTALL_DIR" ;;
+  esac
+}
+
+main "$@"
