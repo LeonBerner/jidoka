@@ -21,6 +21,12 @@ and the Agent Client Protocol (ACP) client that runs a harness through its adapt
   same kind of lines and the same `usage.json`, so the `harness:` key means the same either way.
   The ACP client approves each permission request once and never always, since an always rule
   is saved to the workspace's settings, where a commit could pick it up.
+- Claude Code loads only the runner's own settings (`--setting-sources user` on its command
+  line, `settingSources` through ACP), never a workspace's `.claude/` or `.mcp.json`, which can
+  start hooks and MCP servers (`TestEachHarnessBuildsItsCommand`,
+  `TestAgentRunsAClaudeTurnThroughACP`). The command line still loads the workspace's
+  `CLAUDE.md`, but through ACP the SDK loads it only with project settings, so it does not. The
+  factory's rules tell every agent to follow the repository's `CLAUDE.md` and `AGENTS.md`.
 - A harness's program has the harness's name. Local runners find harnesses with `Installed`,
   Docker runners probe their image with `Names()`, and the control plane matches runs to runners
   by these names. A new harness goes in the `harnesses` map.

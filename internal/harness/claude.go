@@ -8,13 +8,15 @@ import (
 	"time"
 )
 
-// Claude runs Claude Code headless and reads its stream-json output.
+// Claude runs Claude Code headless and reads its stream-json output. It loads
+// only the runner's own settings, since a workspace's .claude/ and .mcp.json
+// can start hooks and MCP servers before the agent's first turn.
 type Claude struct{}
 
 func (Claude) Name() string { return "claude" }
 
 func (Claude) Command(request Request) ([]string, string) {
-	args := []string{"claude", "--print", "--verbose", "--output-format", "stream-json", "--dangerously-skip-permissions", "--append-system-prompt", request.System}
+	args := []string{"claude", "--print", "--verbose", "--output-format", "stream-json", "--dangerously-skip-permissions", "--setting-sources", "user", "--append-system-prompt", request.System}
 	if request.Model != "" {
 		args = append(args, "--model", request.Model)
 	}

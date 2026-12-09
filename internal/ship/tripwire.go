@@ -41,6 +41,8 @@ var skippedTestMarkers = []skippedTestMarker{
 // (defaulting to origin/HEAD) that no LLM judgment can override:
 //   - changes to CI/CD workflow files (.github/workflows/, and Forgejo
 //     Actions' .forgejo/workflows/ and .gitea/workflows/)
+//   - changes to agent settings (.claude/, .mcp.json, .codex/), which can
+//     start hooks and MCP servers in later agent steps
 //   - changes to the merge policy (.jidoka/merge-policy.md, MERGE_POLICY.md)
 //   - changes to database/SQL migration files
 //   - added skipped/disabled tests in test files
@@ -117,6 +119,8 @@ func protectedPathReason(path string) string {
 	switch {
 	case strings.HasPrefix(lower, ".github/workflows/"), strings.HasPrefix(lower, ".forgejo/workflows/"), strings.HasPrefix(lower, ".gitea/workflows/"):
 		return "modifies workflow file " + clean
+	case strings.HasPrefix(lower, ".claude/"), lower == ".mcp.json", strings.HasPrefix(lower, ".codex/"):
+		return "modifies agent settings " + clean
 	case lower == ".jidoka/merge-policy.md" || lower == "merge_policy.md":
 		return "modifies merge policy " + clean
 	case isMigrationPath(lower):
