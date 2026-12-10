@@ -44,6 +44,8 @@ var skippedTestMarkers = []skippedTestMarker{
 //   - changes to agent settings (.claude/, .mcp.json, .codex/), which can
 //     start hooks and MCP servers in later agent steps
 //   - changes to the merge policy (.jidoka/merge-policy.md, MERGE_POLICY.md)
+//   - changes to formal checks (.jidoka/verify/), so no change weakens a
+//     property without a person seeing it
 //   - changes to database/SQL migration files
 //   - added skipped/disabled tests in test files
 func CheckTripwire(ctx context.Context, git Git, base string) ([]string, error) {
@@ -123,6 +125,8 @@ func protectedPathReason(path string) string {
 		return "modifies agent settings " + clean
 	case lower == ".jidoka/merge-policy.md" || lower == "merge_policy.md":
 		return "modifies merge policy " + clean
+	case strings.HasPrefix(lower, VerifyDir+"/"):
+		return "modifies formal check " + clean
 	case isMigrationPath(lower):
 		return "modifies migration " + clean
 	default:
