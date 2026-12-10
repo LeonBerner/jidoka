@@ -152,9 +152,9 @@ Each kind of runner keeps a run from its host differently:
 | Runner | Isolation | What stands between a step and the host | What it does not stop |
 | --- | --- | --- | --- |
 | Local | `none` | Nothing. A step reads and writes anything the runner's OS user can | Concurrent runs read each other's files and environments. The network is open |
-| Local with `step_user` (Linux) | `none` | Steps run as another OS user, without the runner's token, data or logins | All runs share that user, so a step can reach another run going at the same time. The network is open |
+| Local with `step_users` (Linux) | `none` | Each run going at once runs its steps as an OS user of its own, without the runner's token, data or logins, and cannot reach the other runs. The runner kills that user's processes before and after each run | Every process's command line, and files a tool leaves in `/tmp` rather than `TMPDIR`. The network is open |
 | Local with the sandbox | `process` | Seatbelt on macOS, bubblewrap on Linux, around each step. See [The local sandbox](#the-local-sandbox) | The gaps listed there. A kernel exploit |
-| [One container](docs/docker.md) | `none`, or `process` with its sandbox | The container, and steps run as `jidoka-step`, which cannot read `/data`, the runner's token or the control plane's environment | Steps share one container and one user while they run. The network is open |
+| [One container](docs/docker.md) | `none`, or `process` with its sandbox | The container, and each run going at once runs its steps as a `jidoka-step-N` user of its own, which cannot read `/data`, the runner's token, the control plane's environment or another run | Steps share one container while they run. The network is open |
 | Docker | `container` | A hardened container for each run, on the host's kernel | A kernel exploit. The network is open, a cloud metadata address included, unless you set `docker.network` ([Network](docs/runners.md#network)) |
 | Docker with `runtime: runsc` | `gvisor` | The same container under gVisor | The network is open, a cloud metadata address included, unless you set `docker.network` |
 | Kubernetes | `gvisor` | A gVisor Job for each run, behind an egress proxy | Data leaving through an allowed host or the cluster's DNS |
@@ -192,7 +192,7 @@ what a step can read and write. The sandbox has these gaps:
   TLS needs, and a step's keychain queries reach them. Do not rely on the sandbox to hide
   keychain items from a step.
 - A runner that runs as root gives its steps root's access to every file they can see, such as
-  `/etc/shadow` on Linux, unless it sets `step_user`. Run the runner as its own unprivileged
+  `/etc/shadow` on Linux, unless it sets `step_users`. Run the runner as its own unprivileged
   user.
 - With `login: true` and the sandbox, a step can read and use the logins the runner copied into
   its private home, and it can send them out over the open network. The runner copies only the
