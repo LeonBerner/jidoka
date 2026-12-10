@@ -180,6 +180,14 @@ a Slack-compatible JSON post (with a link from `server.public_url` and, for gate
 `gate.message` — never `gate.details`, prompts, or agent output) when a job pauses at a gate,
 needs a person, or fails. See [Factory files](docs/factory.md#pipelines).
 
+A repository can keep **formal checks** in `.jidoka/verify/<name>/SKILL.md`, each naming the code
+it covers and the commit at which it last described that code. The shipped `formal-verify`
+pipeline runs `jidoka verify` in its merge gate run, just before `jidoka merge`. It reads the
+checks from the base branch, runs each one whose covered code the change touches, and writes
+`verify.json` with `pass`, `fail` or `drift` for each. `jidoka merge` holds the pull request
+unless every check passed at its head, and the tripwire sends any change under `.jidoka/verify/`
+to a person. See [Formal checks](docs/factory.md#formal-checks).
+
 | State | Meaning |
 | --- | --- |
 | `working` | A run is queued or running |

@@ -10,7 +10,7 @@ Start with the [quick start](../README.md#quick-start).
 | [MCP](mcp.md) | Let a bot run and watch jobs over Model Context Protocol |
 | [GitHub Issues](github-issues.md) | Start a job by labeling a GitHub issue |
 | [Linear](linear.md) | Start a job by assigning a Linear issue to Jidoka |
-| [Factory files](factory.md) | Write pipelines and agents, and configure gates, triggers, retries, the merge gate, PR Steward, and automations |
+| [Factory files](factory.md) | Write pipelines and agents, and configure gates, triggers, retries, the merge gate, formal checks, PR Steward, and automations |
 | [Pipeline recipes](pipelines.md) | Copy pipelines for cross-model review, approval gates, deploys, inputs, and observe mode |
 | [Merge policies](merge-policies.md) | Configure risk-based auto-merge and starter policies |
 | [Evals](configuration.md#trying-a-factory-change-on-past-jobs) | Replay past jobs with a changed prompt, model, or pipeline, and compare the results |

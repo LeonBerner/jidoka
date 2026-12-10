@@ -200,6 +200,18 @@ steps from `merge_gate_run:` on, after `checkout`, in a fresh workspace at the h
 request that the job's earlier run opened. Only a merge gate run hands a pull request over.
 _Avoid_: gate run, ship run, review run
 
+**Formal check**:
+A check of one property of a repository's code, in `.jidoka/verify/<name>/SKILL.md`, that covers
+every case in a stated scope. Its front matter names the code it covers and the commit at which it
+last described that code. `jidoka verify` runs the ones a change touches, read from the base
+branch, and a check that fails or drifted holds the merge.
+_Avoid_: proof, verify skill
+
+**Drift**:
+What a formal check shows when code it covers changed after its `sync_commit` and the change did
+not update the check.
+_Avoid_: stale check, out of sync
+
 **PR Steward**:
 The part of Jidoka that queues a fix run when a job's pull request fails its checks or
 conflicts with its base branch.

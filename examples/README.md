@@ -24,6 +24,11 @@
   model: gemini-4-neon-high
   ```
 
+- `factory/pipelines/formal-verify.yaml` is the default pipeline with a `verify` step before
+  `merge`. It runs the repository's [formal checks](../docs/factory.md#formal-checks) in
+  `.jidoka/verify/` that the change touches, and leaves the pull request open for a person when
+  one fails or drifted. In a repository with no formal checks it merges as `default` does.
+
 `merge-policies/` holds starter `.jidoka/merge-policy.md` templates (`conservative`,
 `balanced`, `fast-startup`, and `strict-fintech`). See [Merge policies](../docs/merge-policies.md).
 
