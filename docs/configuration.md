@@ -7,7 +7,8 @@ and says to rewrite it as YAML.
 
 Jidoka reads `config.yaml` or `runner.yaml` from the current directory, or the file
 `--config` names. Keep that directory in git with the factory, and start Jidoka from it.
-`jidoka init [directory]` writes commented copies there.
+`jidoka init [directory]` writes commented copies there. Its `--listen` and `--public-url`
+set `listen` and `public_url` in a `config.yaml` it creates, and leave one that exists alone.
 
 Relative paths in either file are read from the file's own directory. By default
 everything Jidoka writes goes under `.jidoka/` beside the config: the database, the
