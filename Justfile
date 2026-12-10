@@ -82,7 +82,7 @@ test-e2e:
 
 # Search event sequences against the real jobs.Decide.
 verify-jobs-decide:
-    go test ./internal/jobs -run '^TestDecideHoldsOnEveryBoundedSequence$' -count=1 -v | tee /dev/stderr | grep '^--- PASS: TestDecideHoldsOnEveryBoundedSequence' >/dev/null
+    go test ./internal/jobs -run '^TestDecideHoldsOnEveryBoundedSequence$' -count=1 -v | awk '{ print } /^--- PASS: TestDecideHoldsOnEveryBoundedSequence / { ran = 1 } END { exit !ran }'
 
 # Run each formal check, or each one named, and show that it fails on every mutant in its mutants/ folder.
 verify-mutants *checks:
