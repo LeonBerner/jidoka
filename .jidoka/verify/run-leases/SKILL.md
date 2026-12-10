@@ -38,7 +38,7 @@ covers:
   - internal/runs/store/complete.go#Finish
   - internal/runs/store/jobs.go#ActiveCount
   - internal/runs/store/queries/shared.sql
-sync_commit: af3fad8582740c5f1213a5fa01d4f3f1a4bfbc3c
+sync_commit: 83b1fef2c4d162facf1f4d872f61f576988471ee
 ---
 
 # Run leases
@@ -111,6 +111,10 @@ explores 140,702 distinct states in about 7 seconds with two workers.
   left out: it restarts the count at the run that is going, as `NewTurn` restarts it at the next.
   A cancel comes only while the job works: a cancel in review or at a gate ends a turn with no run,
   as a settled turn does.
+- **A project's cap never holds a claim back.** `ClaimRun` passes over a run of a job that holds
+  no place while its project's places are taken, and the run stays queued. The model lets every
+  claim through, so it covers every order the cap allows, and each property is an invariant, which
+  holds on any subset of those orders.
 - **The workflow's `AwaitsRun` and `QueueRun` are one step.** They are two transactions, but a job
   has one workflow and nothing else queues its runs, so nothing queues a run between them.
 - **The sweep handles its whole listing before it lists again.** A leader that stops halfway
