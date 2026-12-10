@@ -154,71 +154,70 @@ func (c *crashable) events(t *testing.T, jobID string) map[eventsv1.Type]int {
 	return counted
 }
 
-// A control plane killed while a job waits at a gate starts again with the job
-// still waiting, and an approval then runs the rest of its pipeline once.
-func TestKillingTheControlPlaneDuringAGateWaitLeavesTheOutcomeUnchanged(t *testing.T) {
+// A control plane killed while one job waits at a gate and another waits for
+// its pull request's checks starts again with both still waiting. An approval
+// then runs the rest of the gated pipeline once, and the other job merges its
+// pull request once, when its next look finds the checks passed: DBOS kept the
+// wait its workflow planned before the kill. One kill serves both jobs, since
+// the restarted process waits out the killed one's lease.
+func TestKillingTheControlPlaneLeavesItsWaitingJobsUnchanged(t *testing.T) {
 	output := t.TempDir()
-	c := startProcess(t, options{factory: gatedFactory(output, "")})
+	c := startProcess(t, options{claude: claudeScript, factory: gatedFactory(output, "")})
 	c.output = output
-	job := c.startJob(t, "api:gated", "gated")
-	c.waitForState(t, job.ID, jobs.Waiting)
+	c.github.SetChecks([]map[string]string{{"name": "test", "bucket": "pending", "link": "https://ci.example.test/1"}})
+	gated := c.startJob(t, "api:gated", "gated")
+	c.waitForState(t, gated.ID, jobs.Waiting)
 	// Long enough for the job's workflow to look at the gate and wait there:
 	// DBOS on SQLite hears of a wake within a second.
 	time.Sleep(2 * time.Second)
-	c.restart(t)
-
-	if got := c.waitForState(t, job.ID, jobs.Waiting); got.Gate == nil || got.Gate.Decision != "" {
-		t.Fatalf("gate after the restart = %+v", got.Gate)
-	}
-	if _, err := c.jobClient().ApproveGate(t.Context(), withToken(connect.NewRequest(&jidokav1.ApproveGateRequest{JobId: job.ID}), c.token)); err != nil {
-		t.Fatal(err)
-	}
-	c.waitForState(t, job.ID, jobs.Done)
-	if steps := c.read(t, "steps"); steps != "before\nafter\n" {
-		t.Fatalf("steps = %q", steps)
-	}
-	history, err := c.runs.ForJob(t.Context(), job.ID)
-	if err != nil || len(history) != 2 || history[0].Status != runs.Waiting || history[1].Status != runs.Succeeded {
-		t.Fatalf("runs = %+v, err = %v", history, err)
-	}
-	if events := c.events(t, job.ID); events[eventsv1.GateApproved] != 1 || events[eventsv1.RunStarted] != 2 {
-		t.Fatalf("events = %v", events)
-	}
-}
-
-// A control plane killed while a job waits for its pull request's checks
-// starts again and merges the pull request once, when its next look finds the
-// checks passed. The look comes when the job's workflow planned it before the
-// kill: DBOS kept the wait.
-func TestKillingTheControlPlaneDuringACIWaitLeavesTheOutcomeUnchanged(t *testing.T) {
-	c := startProcess(t, options{claude: claudeScript})
-	c.github.SetChecks([]map[string]string{{"name": "test", "bucket": "pending", "link": "https://ci.example.test/1"}})
-	job := c.startJob(t, "api:ci", "default")
-	c.waitForState(t, job.ID, jobs.PRReady)
+	checked := c.startJob(t, "api:ci", "default")
+	c.waitForState(t, checked.ID, jobs.PRReady)
 	eventually(t, "the control plane to look at the checks", func() bool {
 		return slices.ContainsFunc(c.github.Calls(), func(call string) bool { return strings.HasPrefix(call, "pr checks ") })
 	})
 	c.restart(t)
 
-	c.github.SetChecks([]map[string]string{{"name": "test", "bucket": "pass", "link": "https://ci.example.test/1"}})
-	c.waitForState(t, job.ID, jobs.Done)
-	if merged := c.github.Merged(); len(merged) != 1 || merged[0] != "7" {
-		t.Fatalf("merged = %v", merged)
-	}
-	entries, err := c.store.Entries(t.Context(), job.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	mergedMessages := 0
-	for _, entry := range entries {
-		if entry.Body == "Merged: https://github.com/owner/repo/pull/7" {
-			mergedMessages++
+	t.Run("a job waiting at a gate", func(t *testing.T) {
+		if got := c.waitForState(t, gated.ID, jobs.Waiting); got.Gate == nil || got.Gate.Decision != "" {
+			t.Fatalf("gate after the restart = %+v", got.Gate)
 		}
-	}
-	if mergedMessages != 1 {
-		t.Fatalf("the job says it merged %d times: %+v", mergedMessages, entries)
-	}
-	if history, err := c.runs.ForJob(t.Context(), job.ID); err != nil || len(history) != 2 || history[1].Head == "" {
-		t.Fatalf("runs = %+v, err = %v; want the run that opened the pull request and its merge gate run", history, err)
-	}
+		if _, err := c.jobClient().ApproveGate(t.Context(), withToken(connect.NewRequest(&jidokav1.ApproveGateRequest{JobId: gated.ID}), c.token)); err != nil {
+			t.Fatal(err)
+		}
+		c.waitForState(t, gated.ID, jobs.Done)
+		if steps := c.read(t, "steps"); steps != "before\nafter\n" {
+			t.Fatalf("steps = %q", steps)
+		}
+		history, err := c.runs.ForJob(t.Context(), gated.ID)
+		if err != nil || len(history) != 2 || history[0].Status != runs.Waiting || history[1].Status != runs.Succeeded {
+			t.Fatalf("runs = %+v, err = %v", history, err)
+		}
+		if events := c.events(t, gated.ID); events[eventsv1.GateApproved] != 1 || events[eventsv1.RunStarted] != 2 {
+			t.Fatalf("events = %v", events)
+		}
+	})
+
+	t.Run("a job waiting for its checks", func(t *testing.T) {
+		c.github.SetChecks([]map[string]string{{"name": "test", "bucket": "pass", "link": "https://ci.example.test/1"}})
+		c.waitForState(t, checked.ID, jobs.Done)
+		if merged := c.github.Merged(); len(merged) != 1 || merged[0] != "7" {
+			t.Fatalf("merged = %v", merged)
+		}
+		entries, err := c.store.Entries(t.Context(), checked.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mergedMessages := 0
+		for _, entry := range entries {
+			if entry.Body == "Merged: https://github.com/owner/repo/pull/7" {
+				mergedMessages++
+			}
+		}
+		if mergedMessages != 1 {
+			t.Fatalf("the job says it merged %d times: %+v", mergedMessages, entries)
+		}
+		if history, err := c.runs.ForJob(t.Context(), checked.ID); err != nil || len(history) != 2 || history[1].Head == "" {
+			t.Fatalf("runs = %+v, err = %v; want the run that opened the pull request and its merge gate run", history, err)
+		}
+	})
 }

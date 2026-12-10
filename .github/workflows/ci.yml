@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # A race-built process sleeps a second before it exits. The tests run their
+  # own binary as a fake kubectl, docker and sandbox, once per call.
+  GORACE: atexit_sleep_ms=0
+
 jobs:
   linux:
     name: Linux checks

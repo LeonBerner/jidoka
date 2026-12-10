@@ -2,7 +2,9 @@ package e2e
 
 import (
 	"context"
+	"errors"
 	"io"
+	"io/fs"
 	"net"
 	"net/http"
 	"net/http/httputil"
@@ -17,6 +19,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/controlplane"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/identity"
@@ -163,6 +166,7 @@ func loadBalance(t *testing.T, backends []string) string {
 // processes, and the address that people and runners reach the control plane at.
 func servePlane(t *testing.T, ctx context.Context, roles []controlplane.Role, jidokaConfig config.Config, loaded *factory.Factory, log io.Writer) ([]*process, string) {
 	t.Helper()
+	seedDatabase(t, jidokaConfig.Server.Database)
 	processes := make([]*process, len(roles))
 	for i, role := range roles {
 		processes[i] = &process{role: role, address: "127.0.0.1:0"}
@@ -172,6 +176,34 @@ func servePlane(t *testing.T, ctx context.Context, roles []controlplane.Role, ji
 		return processes, processes[0].address
 	}
 	return processes, loadBalance(t, apiAddresses(processes))
+}
+
+// installed is a SQLite database that a control plane has run on once: Jidoka's
+// tables and DBOS's are there.
+var installed = databasetest.NewTemplate(func(path string) error {
+	db, err := database.Open(path)
+	if err != nil {
+		return err
+	}
+	durable, err := engine.NewDurable(engine.New(engine.Options{}), path)
+	if err != nil {
+		return errors.Join(err, db.Close())
+	}
+	return errors.Join(durable.Close(), db.Close())
+})
+
+// seedDatabase starts a system on SQLite from a copy of installed, so it skips
+// the migrations a new database needs. The crash tests start theirs on a new
+// one, as jidoka start does.
+func seedDatabase(t *testing.T, database string) {
+	t.Helper()
+	if config.IsPostgresURL(database) {
+		return
+	}
+	if _, err := os.Stat(database); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("the system's database %s exists already: %v", database, err)
+	}
+	installed.Copy(t, database)
 }
 
 // apiAddresses are the addresses of the API processes, every process after the

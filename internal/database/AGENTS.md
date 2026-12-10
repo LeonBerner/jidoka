@@ -8,7 +8,9 @@ Opens SQLite or PostgreSQL, migrates the schema, and hands every module a pool a
   `migrations/postgres`, `InTx` and `InTxReadOnly`, `Stamp`, leader election over the
   `leader_leases` table, the one table it owns, and `Channel`, which carries short messages
   between processes over PostgreSQL `LISTEN`/`NOTIFY`.
-- `internal/database/databasetest`: fresh migrated databases for tests.
+- `internal/database/databasetest`: fresh migrated databases for tests. On SQLite each is a copy
+  of a `Template` that the test process migrates once, since a migration under the race
+  detector takes most of a second. `Open` still checks the copy's migrations.
 
 ## Invariants
 

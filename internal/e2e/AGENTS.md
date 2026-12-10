@@ -24,10 +24,15 @@ End-to-end tests of the whole run path. It holds only tests.
   [ADR 0018](../../docs/adr/0018-a-stateless-api-tier.md)). A test reaches the replicas
   directly through `system.replicas`. The test's stores are the scheduler's, so a write it makes
   wakes the scheduler as a commit does.
+- A system on SQLite starts on a copy of a database that a control plane has run on once
+  (`installed` in `plane_test.go`), so it skips the migrations that take most of a second under
+  the race detector. The crash tests start `jidoka start` on a new database, as a fresh install
+  does.
 - `crash_test.go` runs the control plane as `jidoka start`, a process of its own on SQLite with
-  the durable orchestrator, and kills it with SIGKILL during a gate wait and during a wait for
-  checks. The restarted process becomes leader only once the killed one's 45 s lease runs out,
-  and the wait for checks lasts the default PR interval, a minute, so each test takes about that.
+  the durable orchestrator, and kills it with SIGKILL once while one job waits at a gate and
+  another waits for its checks. The restarted process becomes leader only once the killed one's
+  45 s lease runs out, and the wait for checks lasts the default PR interval, a minute, so the
+  test takes about that. Both jobs share the one kill so the suite pays that wait once.
 - `TestLoad` (`load_test.go`) runs only with `JIDOKA_LOAD` set. It puts fake runners built on the
   runner SDK on a scheduler and API replicas on PostgreSQL, and fails when a run misses an
   objective in [docs/slo.md](../../docs/slo.md). Change an objective there and in its constant

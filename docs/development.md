@@ -140,7 +140,9 @@ Put a new package in the cheapest tier its tests fit. A test that needs a databa
 server makes its package a contract package. Move pure logic out of such a package to test it as a unit.
 
 `just test` runs every tier with the race detector, as CI does. Each module's `AGENTS.md` lists the
-commands for its own packages. On a machine that signs commits, run the tests that create git commits
+commands for its own packages. `just` and CI set `GORACE=atexit_sleep_ms=0`. Without it, every
+race-built process sleeps a second before it exits, and the tests start their own binary as a fake
+`kubectl`, `docker` or sandbox many times. Set it when you run `go test -race` yourself. On a machine that signs commits, run the tests that create git commits
 with `GIT_CONFIG_GLOBAL=/dev/null`.
 
 New tests use fake `claude` and `gh` commands. `internal/fakegh` is the fake `gh`, and
