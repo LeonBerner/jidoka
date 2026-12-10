@@ -87,11 +87,23 @@ type pull struct {
 	// seen are the checks on the head the last branch update replaced.
 	seen   checks
 	pushes int
+	// parents are the head commit's parents.
+	parents [2]string
 }
 
+// baseHead is the base branch's head, which a branch update merges in.
+const baseHead = "base"
+
+// push has a person push a commit on top of the branch. While a branch update
+// lands, the branch already ends in the update's commit, though no look has
+// seen it.
 func (p *pull) push(checks checks, merge forge.MergeState) {
+	parent := p.head
+	if p.landing {
+		parent = updateHead(p.updates)
+	}
 	p.pushes++
-	p.head, p.checks, p.merge = pushHead(p.pushes), checks, merge
+	p.head, p.parents, p.checks, p.merge, p.landing = pushHead(p.pushes), [2]string{parent}, checks, merge, false
 }
 
 // event is what happens on the forge between two looks.
@@ -113,14 +125,13 @@ func events(p pull) []event {
 			all = append(all, event{"merge state: " + string(merge), time.Minute, func(p *pull) { p.merge = merge }})
 		}
 	}
-	// No person pushes while a branch update lands. The forge does not say who
-	// made the next head, and LookOnce takes it for the update's, so a push then
-	// would break both properties. SKILL.md names this gap.
 	if p.landing {
 		all = append(all, event{"the branch update's head shows", time.Minute, func(p *pull) {
-			p.head, p.checks, p.merge, p.landing = updateHead(p.updates), noChecks, forge.MergeReady, false
+			p.head, p.parents, p.checks, p.merge, p.landing = updateHead(p.updates), [2]string{p.head, baseHead}, noChecks, forge.MergeReady, false
 		}})
-	} else if p.pushes < maxPushes {
+	}
+	// A person may push at any time, even while a branch update lands.
+	if p.pushes < maxPushes {
 		for _, after := range []struct {
 			label  string
 			checks checks
@@ -190,6 +201,15 @@ func (f *fakePull) Read(context.Context) (forge.PullRequest, error) {
 }
 
 func (f *fakePull) Checks(context.Context) ([]forge.Check, error) { return f.checks.list(), nil }
+
+func (f *fakePull) Parents(_ context.Context, sha string) ([]string, error) {
+	if sha != f.head {
+		return nil, fmt.Errorf("asked for the parents of %s, not of the head %s", sha, f.head)
+	}
+	return slices.DeleteFunc(slices.Clone(f.parents[:]), func(parent string) bool { return parent == "" }), nil
+}
+
+func (f *fakePull) OnBase(_ context.Context, sha string) (bool, error) { return sha == baseHead, nil }
 
 func (f *fakePull) Diff(context.Context) (string, error) {
 	f.diff = f.answer(diffAnswers, false)
@@ -285,9 +305,11 @@ func stateOf(n node) state {
 // observed is one look the search took.
 type observed struct {
 	before pull
-	fake   *fakePull
-	look   Look
-	trace  []string
+	// watch is what the control plane kept before the look.
+	watch Watch
+	fake  *fakePull
+	look  Look
+	trace []string
 }
 
 // explore looks at the pull request from watch in every state the search
@@ -310,7 +332,7 @@ func explore(t *testing.T, watch Watch, visit func(observed)) int {
 			eachAnswer(t, before, at.watch, now, func(fake *fakePull, look Look) {
 				looks++
 				trace := append(slices.Clip(at.trace), ev.label+"; "+fake.describe(look))
-				visit(observed{before: before, fake: fake, look: look, trace: trace})
+				visit(observed{before: before, watch: at.watch, fake: fake, look: look, trace: trace})
 				if look.Outcome != Waiting {
 					return
 				}
@@ -476,6 +498,7 @@ func TestMergeRuleMergesOnlyAnApprovedHeadWithPassingChecks(t *testing.T) {
 		"checks that did not come back after an update":            false,
 		"a branch that fell behind after three updates, left open": false,
 		"a hand-off that may merge, left open by a person's push":  false,
+		"a person's push while a branch update landed, left open":  false,
 	}
 	looks := 0
 	for _, key := range keys {
@@ -498,6 +521,7 @@ func TestMergeRuleMergesOnlyAnApprovedHeadWithPassingChecks(t *testing.T) {
 			found.see("checks that did not come back after an update", o.before.updates > 0 && !o.before.checks.passedWith(o.before.seen) && o.before.checks != testRunning && o.look.Outcome == LeftOpen)
 			found.see("a branch that fell behind after three updates, left open", o.before.updates == maxBranchUpdates && o.before.merge == forge.MergeBehind && o.look.Outcome == LeftOpen)
 			found.see("a hand-off that may merge, left open by a person's push", key.hold == "" && key.head != "" && pushed(o.fake.head) && o.look.Outcome == LeftOpen)
+			found.see("a person's push while a branch update landed, left open", o.watch.OldHead != "" && pushed(o.before.head) && o.look.Outcome == LeftOpen)
 		})
 		if firstMerge == nil {
 			continue
@@ -523,6 +547,7 @@ func TestMergeRuleOffersPRStewardOnlyAHeadJidokaMayMerge(t *testing.T) {
 		"a person's push whose test failed, left for them":      false,
 		"a person's push that conflicts, left for them":         false,
 		"a branch update that conflicted after a person's push": false,
+		"a person's push while a branch update landed, left":    false,
 	}
 	looks := 0
 	for _, key := range keys {
@@ -546,6 +571,7 @@ func TestMergeRuleOffersPRStewardOnlyAHeadJidokaMayMerge(t *testing.T) {
 			found.see("a person's push whose test failed, left for them", leftForThem && o.fake.checks == testFailed)
 			found.see("a person's push that conflicts, left for them", leftForThem && o.fake.merge == forge.MergeConflicting)
 			found.see("a branch update that conflicted after a person's push", leftForThem && slices.Contains(o.fake.said, "refused: conflict after a person's push"))
+			found.see("a person's push while a branch update landed, left", leftForThem && o.watch.OldHead != "" && pushed(o.before.head))
 		})
 	}
 	requireAPushWithoutForce(t)

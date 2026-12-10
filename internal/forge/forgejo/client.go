@@ -16,7 +16,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
-// pageSize is Forgejo's default MAX_RESPONSE_ITEMS, the most one page holds.
+// pageSize is how many items Jidoka asks for in one page: Forgejo's default
+// MAX_RESPONSE_ITEMS, the most one page holds unless a server sets it lower.
 const pageSize = 50
 
 // maxResponseBytes bounds what Jidoka reads from one answer.
@@ -136,17 +137,28 @@ func classify(status int, answer []byte) error {
 	}
 }
 
-// list reads every page of a list, stopping early once done says it has
-// what it needs, or after maxPages when maxPages is positive.
+// errLongList is what list returns, with the items it read, for a list that
+// goes on past the pages it may read.
+var errLongList = errors.New("the list is longer than Jidoka reads")
+
+// list reads a list page by page until a page comes back empty, and stops
+// early once done says it has what it needs. A short page does not end the
+// list: a Forgejo may hold fewer items to a page than Jidoka asks for (its
+// MAX_RESPONSE_ITEMS), and Forgejo v11 leaves entries out of a timeline page
+// after cutting it. With maxPages positive, a list that goes on past maxPages
+// pages returns errLongList.
 func list[T any](ctx context.Context, c *client, path string, query url.Values, maxPages int, done func(T) bool) ([]T, error) {
 	query = cloneQuery(query)
 	query.Set("limit", strconv.Itoa(pageSize))
 	var all []T
-	for page := 1; maxPages <= 0 || page <= maxPages; page++ {
+	for page := 1; ; page++ {
 		query.Set("page", strconv.Itoa(page))
 		var items []T
 		if err := c.do(ctx, http.MethodGet, path, query, nil, &items); err != nil {
 			return nil, err
+		}
+		if len(items) == 0 {
+			return all, nil
 		}
 		for _, item := range items {
 			all = append(all, item)
@@ -154,11 +166,10 @@ func list[T any](ctx context.Context, c *client, path string, query url.Values, 
 				return all, nil
 			}
 		}
-		if len(items) < pageSize {
-			break
+		if maxPages > 0 && page > maxPages {
+			return all, errLongList
 		}
 	}
-	return all, nil
 }
 
 func cloneQuery(query url.Values) url.Values {
@@ -187,12 +198,11 @@ type (
 		Permissions   struct {
 			Admin bool `json:"admin"`
 		} `json:"permissions"`
-		AllowMerge         bool   `json:"allow_merge_commits"`
-		AllowRebase        bool   `json:"allow_rebase"`
-		AllowRebaseMerge   bool   `json:"allow_rebase_explicit"`
-		AllowSquash        bool   `json:"allow_squash_merge"`
-		AllowFastForward   bool   `json:"allow_fast_forward_only_merge"`
-		DefaultUpdateStyle string `json:"default_update_style"`
+		AllowMerge       bool `json:"allow_merge_commits"`
+		AllowRebase      bool `json:"allow_rebase"`
+		AllowRebaseMerge bool `json:"allow_rebase_explicit"`
+		AllowSquash      bool `json:"allow_squash_merge"`
+		AllowFastForward bool `json:"allow_fast_forward_only_merge"`
 	}
 
 	branch struct {
@@ -291,7 +301,7 @@ func (c *client) branchPull(ctx context.Context, repo forge.RepoRef, name string
 			maxPages = 10
 		}
 		found, err := list(ctx, c, repoPath(repo)+"/pulls", query, maxPages, mine)
-		if err != nil {
+		if err != nil && !errors.Is(err, errLongList) {
 			return nil, err
 		}
 		var newest *pull

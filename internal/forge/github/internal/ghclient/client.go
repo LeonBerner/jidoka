@@ -564,6 +564,63 @@ func (c *Client) UpdateBranch(ctx context.Context, repository string, number int
 	return err
 }
 
+// Parents lists a commit's parents.
+func (c *Client) Parents(ctx context.Context, repository, sha string) ([]string, error) {
+	if err := validRepository(repository); err != nil {
+		return nil, err
+	}
+	output, err := c.run(ctx, repository, "read commit", nil, "api", "--method", "GET", fmt.Sprintf("repos/%s/git/commits/%s", repository, url.PathEscape(sha)))
+	if err != nil {
+		return nil, err
+	}
+	var commit struct {
+		Parents []struct {
+			SHA string `json:"sha"`
+		} `json:"parents"`
+	}
+	if err := decode("read commit", output, &commit); err != nil {
+		return nil, err
+	}
+	parents := make([]string, len(commit.Parents))
+	for i, parent := range commit.Parents {
+		parents[i] = parent.SHA
+	}
+	return parents, nil
+}
+
+// OnBase reports whether a PR's base branch holds a commit: whether the
+// commit is the branch's head or one of its ancestors.
+func (c *Client) OnBase(ctx context.Context, repository string, number int, sha string) (bool, error) {
+	if err := validRepository(repository); err != nil {
+		return false, err
+	}
+	output, err := c.run(ctx, repository, "read pull request base", nil, "pr", "view", strconv.Itoa(number), "--repo", repository, "--json", "baseRefName")
+	if err != nil {
+		return false, err
+	}
+	var pr struct {
+		Base string `json:"baseRefName"`
+	}
+	if err := decode("read pull request base", output, &pr); err != nil {
+		return false, err
+	}
+	output, err = c.run(ctx, repository, "compare commits", nil, "api", "--method", "GET", fmt.Sprintf("repos/%s/compare/%s...%s", repository, url.PathEscape(pr.Base), url.PathEscape(sha)))
+	if err != nil {
+		return false, err
+	}
+	// ahead_by counts the commits sha has that the base lacks.
+	var comparison struct {
+		AheadBy *int `json:"ahead_by"`
+	}
+	if err := decode("compare commits", output, &comparison); err != nil {
+		return false, err
+	}
+	if comparison.AheadBy == nil {
+		return false, &Error{Kind: ErrorMalformed, Operation: "compare commits", Detail: "no ahead_by in GitHub's answer"}
+	}
+	return *comparison.AheadBy == 0, nil
+}
+
 // PullDiff is a pull request's change against its base as a unified diff.
 // GitHub refuses a diff too large to send, so it is never truncated.
 func (c *Client) PullDiff(ctx context.Context, repository string, number int) (string, error) {

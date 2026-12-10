@@ -29,6 +29,10 @@ type Server struct {
 	// IgnoresHead makes the pull request list ignore its head filter, as
 	// Forgejo v15 and older do.
 	IgnoresHead bool
+	// MaxResponseItems, when positive, is the most items one page holds, as
+	// Forgejo's MAX_RESPONSE_ITEMS setting is. A page holds 50 otherwise.
+	// Set it through Update while requests may be running.
+	MaxResponseItems int
 
 	mu       sync.Mutex
 	user     User
@@ -61,8 +65,6 @@ type Repo struct {
 	// MergeStyles are the merge styles the repository allows, such as
 	// "merge" and "squash".
 	MergeStyles []string
-	// UpdateStyle is default_update_style: "merge" or "rebase".
-	UpdateStyle string
 	Pulls       []*Pull
 	Issues      map[int]*Issue
 	Labels      []Label
@@ -182,7 +184,6 @@ func (s *Server) AddRepo(owner, name string) *Repo {
 		Name:          name,
 		DefaultBranch: "main",
 		MergeStyles:   []string{"merge"},
-		UpdateStyle:   "merge",
 		Issues:        map[int]*Issue{},
 		Statuses:      map[string][]Status{},
 	}
@@ -242,6 +243,8 @@ func (s *Server) routes() http.Handler {
 	handle("POST /api/v1/repos/{owner}/{repo}/pulls/{index}/update", withPull(s, s.updatePull))
 	handle("GET /api/v1/repos/{owner}/{repo}/pulls/{index}/reviews", withPull(s, s.listReviews))
 	handle("GET /api/v1/repos/{owner}/{repo}/commits/{ref}/status", s.combinedStatus)
+	handle("GET /api/v1/repos/{owner}/{repo}/git/commits/{sha}", s.getCommit)
+	handle("GET /api/v1/repos/{owner}/{repo}/compare/{basehead...}", s.compare)
 	handle("GET /api/v1/repos/{owner}/{repo}/issues", s.listIssues)
 	handle("GET /api/v1/repos/{owner}/{repo}/issues/comments", s.listRepoComments)
 	handle("GET /api/v1/repos/{owner}/{repo}/issues/{index}", s.getIssue)
@@ -337,7 +340,6 @@ func (s *Server) getRepo(w http.ResponseWriter, _ *http.Request, repo *Repo) {
 		"allow_squash_merge":            allows("squash"),
 		"allow_fast_forward_only_merge": allows("fast-forward-only"),
 		"default_merge_style":           "merge",
-		"default_update_style":          repo.UpdateStyle,
 	})
 }
 
@@ -352,7 +354,7 @@ func (s *Server) getBranch(w http.ResponseWriter, r *http.Request, repo *Repo) {
 }
 
 // listPulls filters by state and, like Forgejo after v15, by head branch. It
-// pages by page and limit, newest first, at most 50 to a page.
+// pages by page and limit, newest first.
 func (s *Server) listPulls(w http.ResponseWriter, r *http.Request, repo *Repo) {
 	query := r.URL.Query()
 	var found []map[string]any
@@ -367,11 +369,7 @@ func (s *Server) listPulls(w http.ResponseWriter, r *http.Request, repo *Repo) {
 		}
 		found = append(found, repo.pullJSON(pull))
 	}
-	page, _ := strconv.Atoi(query.Get("page"))
-	limit, _ := strconv.Atoi(query.Get("limit"))
-	page, limit = max(page, 1), min(max(limit, 1), 50)
-	start := min((page-1)*limit, len(found))
-	writeJSON(w, http.StatusOK, nonNil(found[start:min(start+limit, len(found))]))
+	writePage(w, r, s.pageSize(), found)
 }
 
 func (s *Server) createPull(w http.ResponseWriter, r *http.Request, repo *Repo) {
@@ -456,11 +454,37 @@ func (s *Server) mergePull(w http.ResponseWriter, r *http.Request, repo *Repo, p
 	}
 }
 
-func (s *Server) updatePull(w http.ResponseWriter, r *http.Request, repo *Repo, pull *Pull) {
-	if style := r.URL.Query().Get("style"); style != "" && style != repo.UpdateStyle {
-		w.WriteHeader(http.StatusForbidden)
+// getCommit answers a commit of the repository's Remote with its parents.
+func (s *Server) getCommit(w http.ResponseWriter, r *http.Request, repo *Repo) {
+	commits := strings.Fields(repo.git("rev-list", "--parents", "-n", "1", "--end-of-options", r.PathValue("sha")))
+	if len(commits) == 0 {
+		writeError(w, http.StatusNotFound, "The target couldn't be found.")
 		return
 	}
+	parents := []map[string]string{}
+	for _, parent := range commits[1:] {
+		parents = append(parents, map[string]string{"sha": parent})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"sha": commits[0], "parents": parents})
+}
+
+// compare counts the commits the head of base...head has that the base
+// lacks, in the repository's Remote, as Forgejo's total_commits does. The
+// base is a branch or a commit.
+func (s *Server) compare(w http.ResponseWriter, r *http.Request, repo *Repo) {
+	base, head, _ := strings.Cut(r.PathValue("basehead"), "...")
+	if branch := repo.revParse(base); branch != "" {
+		base = branch
+	}
+	total, err := strconv.Atoi(repo.git("rev-list", "--count", "--end-of-options", base+".."+head))
+	if err != nil {
+		writeError(w, http.StatusNotFound, "The target couldn't be found.")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"total_commits": total})
+}
+
+func (s *Server) updatePull(w http.ResponseWriter, _ *http.Request, _ *Repo, pull *Pull) {
 	if pull.Conflicts {
 		writeError(w, http.StatusConflict, "merge failed because of conflict")
 		return
@@ -470,12 +494,12 @@ func (s *Server) updatePull(w http.ResponseWriter, r *http.Request, repo *Repo, 
 	w.WriteHeader(http.StatusOK)
 }
 
-func (s *Server) listReviews(w http.ResponseWriter, _ *http.Request, _ *Repo, pull *Pull) {
+func (s *Server) listReviews(w http.ResponseWriter, r *http.Request, _ *Repo, pull *Pull) {
 	reviews := []map[string]any{}
 	for _, review := range pull.Reviews {
 		reviews = append(reviews, map[string]any{"user": account(review.Login), "state": review.State, "submitted_at": review.SubmittedAt})
 	}
-	writeJSON(w, http.StatusOK, reviews)
+	writePage(w, r, s.pageSize(), reviews)
 }
 
 func (s *Server) combinedStatus(w http.ResponseWriter, r *http.Request, repo *Repo) {
@@ -504,7 +528,7 @@ func (s *Server) getIssue(w http.ResponseWriter, r *http.Request, repo *Repo) {
 // listIssues lists issues, never pull requests, as Forgejo does when asked
 // for type=issues. It filters by state, by labels that must all be on the
 // issue, and by since, the time an issue was last updated. It pages by page
-// and limit, newest first, at most 50 to a page.
+// and limit, newest first.
 func (s *Server) listIssues(w http.ResponseWriter, r *http.Request, repo *Repo) {
 	query := r.URL.Query()
 	if query.Get("type") != "issues" {
@@ -539,7 +563,7 @@ func (s *Server) listIssues(w http.ResponseWriter, r *http.Request, repo *Repo) 
 			found = append(found, repo.issueJSON(number, issue))
 		}
 	}
-	writePage(w, r, found)
+	writePage(w, r, s.pageSize(), found)
 }
 
 func (s *Server) editIssue(w http.ResponseWriter, r *http.Request, repo *Repo) {
@@ -593,7 +617,7 @@ func (s *Server) timeline(w http.ResponseWriter, r *http.Request, repo *Repo) {
 		}
 		events = append(events, map[string]any{"type": "label", "body": body, "user": user, "label": label, "created_at": event.At})
 	}
-	writePage(w, r, events)
+	writePage(w, r, s.pageSize(), events)
 }
 
 func (s *Server) listComments(w http.ResponseWriter, r *http.Request, repo *Repo) {
@@ -652,7 +676,7 @@ func (s *Server) listRepoComments(w http.ResponseWriter, r *http.Request, repo *
 	for index, each := range all {
 		found[index] = repo.commentJSON(each.number, each.comment)
 	}
-	writePage(w, r, found)
+	writePage(w, r, s.pageSize(), found)
 }
 
 func (s *Server) createComment(w http.ResponseWriter, r *http.Request, repo *Repo) {
@@ -875,12 +899,20 @@ func nonNil[T any](items []T) []T {
 	return items
 }
 
-// writePage answers with one page of items, by page and limit, at most 50 to
-// a page.
-func writePage[T any](w http.ResponseWriter, r *http.Request, items []T) {
+// pageSize is the most items one page holds.
+func (s *Server) pageSize() int {
+	if s.MaxResponseItems > 0 {
+		return s.MaxResponseItems
+	}
+	return 50
+}
+
+// writePage answers with one page of items, by page and limit, at most size
+// to a page.
+func writePage[T any](w http.ResponseWriter, r *http.Request, size int, items []T) {
 	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	page, limit = max(page, 1), min(max(limit, 1), 50)
+	page, limit = max(page, 1), min(max(limit, 1), size)
 	start := min((page-1)*limit, len(items))
 	writeJSON(w, http.StatusOK, nonNil(items[start:min(start+limit, len(items))]))
 }

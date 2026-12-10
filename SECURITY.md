@@ -155,9 +155,9 @@ Each kind of runner keeps a run from its host differently:
 | Local with `step_user` (Linux) | `none` | Steps run as another OS user, without the runner's token, data or logins | All runs share that user, so a step can reach another run going at the same time. The network is open |
 | Local with the sandbox | `process` | Seatbelt on macOS, bubblewrap on Linux, around each step. See [The local sandbox](#the-local-sandbox) | The gaps listed there. A kernel exploit |
 | [One container](docs/docker.md) | `none`, or `process` with its sandbox | The container, and steps run as `jidoka-step`, which cannot read `/data`, the runner's token or the control plane's environment | Steps share one container and one user while they run. The network is open |
-| Docker | `container` | A hardened container for each run, on the host's kernel | A kernel exploit. The network is open unless you set `docker.network` |
-| Docker with `runtime: runsc` | `gvisor` | The same container under gVisor | The network is open unless you set `docker.network` |
-| Kubernetes | `gvisor` | A gVisor Job for each run, behind an egress proxy | Data leaving through an allowed host |
+| Docker | `container` | A hardened container for each run, on the host's kernel | A kernel exploit. The network is open, a cloud metadata address included, unless you set `docker.network` ([Network](docs/runners.md#network)) |
+| Docker with `runtime: runsc` | `gvisor` | The same container under gVisor | The network is open, a cloud metadata address included, unless you set `docker.network` |
+| Kubernetes | `gvisor` | A gVisor Job for each run, behind an egress proxy | Data leaving through an allowed host or the cluster's DNS |
 | E2B | `microvm` | A Firecracker microVM for each run, which E2B hosts | See [E2B runners](#e2b-runners) |
 
 For repositories you do not trust, use the Docker runner with `runtime: runsc`, the Kubernetes
@@ -212,7 +212,8 @@ proves the network is locked down before the Secret or the run's forge token ent
 The token goes only to the agent container, once it starts, and is removed from the shared
 volume as soon as the run reads it. The egress proxy blocks all but listed hosts. It does not
 stop data leaving through an allowed service, such as a push to another repository on
-`github.com`.
+`github.com`, or in the names a step looks up in the cluster's DNS. See
+[Kubernetes runner](docs/runners.md#kubernetes-runner).
 
 #### E2B runners
 

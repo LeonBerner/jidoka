@@ -178,7 +178,8 @@ func (c Connector) startRun(env []string, args ...string) (containerProcess, err
 
 // CheckRuntime verifies that Docker is reachable and, when docker.runtime is
 // configured, that Docker reports that runtime installed. When runtime is unset
-// on Linux, it logs a note that vanilla runc is in use and mentions runsc.
+// on Linux, it logs a note that vanilla runc is in use and mentions runsc. When
+// docker.network is unset, it warns that steps reach what the host reaches.
 func (c Connector) CheckRuntime(ctx context.Context, log io.Writer) error {
 	cfg := c.Config.WithDefaults()
 	if err := cfg.Validate(); err != nil {
@@ -210,10 +211,11 @@ func (c Connector) CheckRuntime(ctx context.Context, log io.Writer) error {
 			}
 			return fmt.Errorf("docker runtime %q is not installed (available runtimes: %s)", cfg.Runtime, availText)
 		}
-		return nil
-	}
-	if c.osName() == "linux" && log != nil {
+	} else if c.osName() == "linux" && log != nil {
 		fmt.Fprintln(log, "jidoka: note: Docker runner using default runtime (runc); set docker.runtime: runsc (gVisor) for stronger isolation on untrusted repositories")
+	}
+	if cfg.Network == "" && log != nil {
+		fmt.Fprintln(log, "jidoka: warning: docker.network is unset, so steps run on Docker's default bridge and reach what the host reaches, including a cloud metadata address such as 169.254.169.254; set docker.network to a network that blocks it (docs/runners.md#network)")
 	}
 	return nil
 }

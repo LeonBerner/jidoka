@@ -2,6 +2,10 @@ package github
 
 import (
 	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -206,5 +210,54 @@ func TestURLs(t *testing.T) {
 	}
 	if got := f.IssueURL(repo, 7); got != "https://github.com/owner/repo/issues/7" {
 		t.Fatalf("issue URL = %q", got)
+	}
+}
+
+// Parents and OnBase read the repository's commits: a merge of the base into
+// the branch has the old head and the base's head as its parents, and only
+// the base's commits are on the base.
+func TestParentsAndOnBaseReadTheRepositorysCommits(t *testing.T) {
+	github := fakegh.Install(t, "jidoka-bot")
+	root := t.TempDir()
+	git := func(dir string, args ...string) string {
+		t.Helper()
+		command := exec.Command("git", args...)
+		command.Dir = dir
+		command.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_AUTHOR_NAME=F", "GIT_AUTHOR_EMAIL=f@example.test", "GIT_COMMITTER_NAME=F", "GIT_COMMITTER_EMAIL=f@example.test")
+		output, err := command.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, output)
+		}
+		return strings.TrimSpace(string(output))
+	}
+	remote := filepath.Join(root, "origin.git")
+	work := filepath.Join(root, "work")
+	git(root, "init", "--quiet", "--bare", "--initial-branch=main", remote)
+	git(root, "init", "--quiet", "--initial-branch=main", work)
+	git(work, "commit", "--quiet", "--allow-empty", "-m", "init")
+	git(work, "switch", "--quiet", "-c", "jidoka/j_1")
+	git(work, "commit", "--quiet", "--allow-empty", "-m", "change")
+	old := git(work, "rev-parse", "HEAD")
+	git(work, "switch", "--quiet", "main")
+	git(work, "commit", "--quiet", "--allow-empty", "-m", "the base moves")
+	base := git(work, "rev-parse", "HEAD")
+	git(work, "switch", "--quiet", "jidoka/j_1")
+	git(work, "merge", "--quiet", "--no-edit", "main")
+	merged := git(work, "rev-parse", "HEAD")
+	git(work, "push", "--quiet", remote, "main", "jidoka/j_1")
+	github.SetRemote(remote)
+	github.SetBranchPR("jidoka/j_1", 7, "OPEN", false)
+	host := New(nil)
+
+	if parents, err := host.Parents(t.Context(), repo, merged); err != nil || !slices.Equal(parents, []string{old, base}) {
+		t.Fatalf("Parents = %q, %v; want %q", parents, err, []string{old, base})
+	}
+	if _, err := host.Parents(t.Context(), repo, strings.Repeat("0", 40)); !forge.IsNotFound(err) {
+		t.Fatalf("Parents of a missing commit: err = %v", err)
+	}
+	for sha, want := range map[string]bool{base: true, old: false, merged: false} {
+		if on, err := host.OnBase(t.Context(), repo, 7, sha); err != nil || on != want {
+			t.Fatalf("OnBase(%s) = %t, %v; want %t", sha, on, err, want)
+		}
 	}
 }

@@ -169,18 +169,50 @@ func (f *Forge) Merge(ctx context.Context, repo forge.RepoRef, number int, head 
 	}
 }
 
-// UpdateBranch brings the branch up to date with its base the way the
-// repository updates branches by default.
+// UpdateBranch merges the base into the branch, whatever update style the
+// repository defaults to, so the new head's parents are the old head and the
+// base's head. Forgejo allows a merge wherever it allows a rebase.
 func (f *Forge) UpdateBranch(ctx context.Context, repo forge.RepoRef, number int) error {
-	settings, err := f.client.repository(ctx, repo)
+	return f.client.do(ctx, http.MethodPost, fmt.Sprintf("%s/pulls/%d/update", repoPath(repo), number), url.Values{"style": {"merge"}}, nil, nil)
+}
+
+// Parents reads a commit's parents, without the stats, signature check and
+// files Forgejo adds unless asked not to.
+func (f *Forge) Parents(ctx context.Context, repo forge.RepoRef, sha string) ([]string, error) {
+	var commit struct {
+		Parents []struct {
+			SHA string `json:"sha"`
+		} `json:"parents"`
+	}
+	query := url.Values{"stat": {"false"}, "verification": {"false"}, "files": {"false"}}
+	if err := f.client.do(ctx, http.MethodGet, repoPath(repo)+"/git/commits/"+url.PathEscape(sha), query, nil, &commit); err != nil {
+		return nil, err
+	}
+	parents := make([]string, len(commit.Parents))
+	for i, parent := range commit.Parents {
+		parents[i] = parent.SHA
+	}
+	return parents, nil
+}
+
+// OnBase compares the pull request's base branch with the commit. The base
+// holds the commit when the commit has nothing the base lacks.
+func (f *Forge) OnBase(ctx context.Context, repo forge.RepoRef, number int, sha string) (bool, error) {
+	found, err := f.client.pull(ctx, repo, number)
 	if err != nil {
-		return err
+		return false, err
 	}
-	var query url.Values
-	if settings.DefaultUpdateStyle != "" {
-		query = url.Values{"style": {settings.DefaultUpdateStyle}}
+	var comparison struct {
+		TotalCommits *int `json:"total_commits"`
 	}
-	return f.client.do(ctx, http.MethodPost, fmt.Sprintf("%s/pulls/%d/update", repoPath(repo), number), query, nil, nil)
+	path := repoPath(repo) + "/compare/" + escapeBranch(found.Base.Ref) + "..." + url.PathEscape(sha)
+	if err := f.client.do(ctx, http.MethodGet, path, url.Values{"verification": {"false"}, "files": {"false"}}, nil, &comparison); err != nil {
+		return false, err
+	}
+	if comparison.TotalCommits == nil {
+		return false, fmt.Errorf("forgejo's comparison of %s with %s has no total_commits", found.Base.Ref, sha)
+	}
+	return *comparison.TotalCommits == 0, nil
 }
 
 // PullDiff reads the pull request's .diff, which Forgejo computes against the

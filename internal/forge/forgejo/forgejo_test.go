@@ -238,20 +238,54 @@ func TestMergeStandsWhenTheBranchCannotBeDeleted(t *testing.T) {
 	}
 }
 
-func TestUpdateBranchUsesTheRepositorysUpdateStyle(t *testing.T) {
+// A branch update merges the base in, whatever style the repository updates
+// branches with by default, so its head merges the old head with the base.
+func TestUpdateBranchMergesTheBase(t *testing.T) {
 	server, app := newServer(t)
 	pull := server.AddPull(app, "jidoka/j_1", "main")
-	server.Update(func() { app.UpdateStyle = "rebase" })
 	host := newForge(server)
 	if err := host.UpdateBranch(t.Context(), repo, pull.Number); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Contains(server.Calls(), "POST /repos/owner/app/pulls/1/update?style=rebase") {
+	if !slices.Contains(server.Calls(), "POST /repos/owner/app/pulls/1/update?style=merge") {
 		t.Fatalf("calls = %q", server.Calls())
 	}
 	server.Update(func() { pull.Conflicts = true })
 	if err := host.UpdateBranch(t.Context(), repo, pull.Number); !forge.IsConflict(err) || err.Error() != "merge failed because of conflict" {
 		t.Fatalf("err = %v (%s)", err, forge.KindOf(err))
+	}
+}
+
+// Parents and OnBase read the repository's commits: a merge of the base into
+// the branch has the old head and the base's head as its parents, and only
+// the base's commits are on the base.
+func TestParentsAndOnBaseReadTheRepositorysCommits(t *testing.T) {
+	server, app := newServer(t)
+	remote := newRemote(t)
+	work := t.TempDir()
+	git(t, work, "clone", "--quiet", remote, ".")
+	git(t, work, "commit", "--quiet", "--allow-empty", "-m", "the base moves")
+	git(t, work, "push", "--quiet", "origin", "main")
+	base := git(t, work, "rev-parse", "HEAD")
+	git(t, work, "switch", "--quiet", "jidoka/j_1")
+	old := git(t, work, "rev-parse", "HEAD")
+	git(t, work, "merge", "--quiet", "--no-edit", "main")
+	git(t, work, "push", "--quiet", "origin", "jidoka/j_1")
+	merged := git(t, work, "rev-parse", "HEAD")
+	server.Update(func() { app.Remote = remote })
+	pull := server.AddPull(app, "jidoka/j_1", "main")
+	host := newForge(server)
+
+	if parents, err := host.Parents(t.Context(), repo, merged); err != nil || !slices.Equal(parents, []string{old, base}) {
+		t.Fatalf("Parents = %q, %v; want %q", parents, err, []string{old, base})
+	}
+	if _, err := host.Parents(t.Context(), repo, strings.Repeat("0", 40)); !forge.IsNotFound(err) {
+		t.Fatalf("Parents of a missing commit: err = %v", err)
+	}
+	for sha, want := range map[string]bool{base: true, old: false, merged: false} {
+		if on, err := host.OnBase(t.Context(), repo, pull.Number, sha); err != nil || on != want {
+			t.Fatalf("OnBase(%s) = %t, %v; want %t", sha, on, err, want)
+		}
 	}
 }
 

@@ -73,6 +73,14 @@ func (g *guardedPull) Diff(ctx context.Context) (string, error) {
 	return g.inner.Diff(ctx)
 }
 
+func (g *guardedPull) Parents(ctx context.Context, sha string) ([]string, error) {
+	return g.inner.Parents(ctx, sha)
+}
+
+func (g *guardedPull) OnBase(ctx context.Context, sha string) (bool, error) {
+	return g.inner.OnBase(ctx, sha)
+}
+
 const (
 	defaultPRInterval = time.Minute
 	maxPRBackoff      = 5 * time.Minute

@@ -40,14 +40,16 @@ type Watch struct {
 	// look that sees none would merge without CI.
 	Seen []string `json:"seen,omitempty"`
 	// OldHead is the head commit before the last branch update. Until the forge
-	// reports a new head, gh still shows the old head's passed checks.
+	// reports a new head, gh still shows the old head's passed checks. The new
+	// head counts as the update's only when it merges OldHead with a commit on
+	// the base branch.
 	OldHead string `json:"old_head,omitempty"`
 	// Updates counts the branch updates so far.
 	Updates int `json:"updates,omitempty"`
 	// Head is the only head commit that may merge: the one the review saw,
 	// or the one the last branch update made. A commit pushed after that
-	// leaves the pull request for a person. It is empty for a watch an older
-	// Jidoka started.
+	// leaves the pull request for a person. It is empty only on a held watch,
+	// since a hand-off that names no head is held (ErrNoHead).
 	Head string `json:"head,omitempty"`
 	// BaseBranch is the pull request's custom target base branch, or empty
 	// when targeting the repository's default branch.
@@ -135,7 +137,8 @@ type Look struct {
 // review saw, or the one Jidoka's own branch update made from it, may
 // merge: a commit pushed after that leaves the pull request for a person. A
 // branch behind its base is updated, and its new head's checks must pass in
-// turn.
+// turn. The first new head after an update counts as the update's only when
+// its parents are the old head and a commit on the base branch.
 //
 // When LookOnce returns a non-nil error after normalizing the watch (such as
 // adopting a branch update's new head), Look.Outcome is Waiting with the
@@ -154,6 +157,16 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time) 
 				return leaveOpen(pr, "the pull request did not move to the updated branch"), nil
 			}
 			return waiting(watch), nil
+		}
+		updated, err := fromUpdate(ctx, pull, pr.HeadSHA, watch.OldHead)
+		if err != nil {
+			if isTransient(ctx, err) {
+				return waiting(watch), err
+			}
+			return leaveOpen(pr, "the commit the branch update made could not be read: "+err.Error()), nil
+		}
+		if !updated {
+			return leaveOpen(pr, "the branch has commits pushed after Jidoka updated it"), nil
 		}
 		watch.OldHead, watch.Since, watch.Head, watch.UnknownSince = "", now, pr.HeadSHA, time.Time{}
 	}
@@ -213,9 +226,6 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time) 
 	if watch.Hold != "" {
 		// The run's result already said why it stays open.
 		return Look{Outcome: LeftOpen, Log: "checks passed; left open: " + watch.Hold}, nil
-	}
-	if watch.Head == "" {
-		watch.Head = pr.HeadSHA
 	}
 	if pr.MergeState == forge.MergeUnknown {
 		return waitForMergeState(pull, pr, watch, now), nil
@@ -310,6 +320,21 @@ func baseBehindMessage(baseBranch string) string {
 		return fmt.Sprintf("the branch fell behind base branch %q three times", baseBranch)
 	}
 	return "the branch fell behind the base branch three times"
+}
+
+// fromUpdate reports whether head is the merge commit a branch update made
+// from old: its parents are old and a commit on the base branch, and nothing
+// else.
+func fromUpdate(ctx context.Context, pull forge.Pull, head, old string) (bool, error) {
+	parents, err := pull.Parents(ctx, head)
+	if err != nil {
+		return false, err
+	}
+	at := slices.Index(parents, old)
+	if len(parents) != 2 || at < 0 {
+		return false, nil
+	}
+	return pull.OnBase(ctx, parents[1-at])
 }
 
 func waiting(watch Watch) Look { return Look{Outcome: Waiting, Watch: watch} }

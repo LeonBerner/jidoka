@@ -104,11 +104,7 @@ func (issue *Issue) labelled(login, label string, removed bool) {
 }
 
 func (s *Server) listLabels(w http.ResponseWriter, r *http.Request, repo *Repo) {
-	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
-	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	page, limit = max(page, 1), min(max(limit, 1), 50)
-	start := min((page-1)*limit, len(repo.Labels))
-	writeJSON(w, http.StatusOK, nonNil(repo.Labels[start:min(start+limit, len(repo.Labels))]))
+	writePage(w, r, s.pageSize(), repo.Labels)
 }
 
 // createLabel adds a label even when one has the name already, as Forgejo

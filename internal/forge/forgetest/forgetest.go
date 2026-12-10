@@ -5,7 +5,9 @@ package forgetest
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/LeonBerner/jidoka/internal/forge"
@@ -30,6 +32,10 @@ type Pull struct {
 	Looks int
 	// OnChecks runs before Checks answers.
 	OnChecks func()
+	// Parents are commits' parents, and Base the commits on the base branch,
+	// which Parents and OnBase answer from.
+	Parents map[string][]string
+	Base    []string
 }
 
 // Comment is one comment posted through the fake.
@@ -218,6 +224,29 @@ func (f *Forge) UpdateBranch(_ context.Context, repo forge.RepoRef, number int) 
 	}
 	pull.Updated++
 	return pull.UpdateErr
+}
+
+// Parents answers from the Parents of repo's pull requests.
+func (f *Forge) Parents(_ context.Context, repo forge.RepoRef, sha string) ([]string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	prefix := repo.String() + "#"
+	for key, pull := range f.pulls {
+		if parents, ok := pull.Parents[sha]; ok && strings.HasPrefix(key, prefix) {
+			return slices.Clone(parents), nil
+		}
+	}
+	return nil, notFound("commit " + sha)
+}
+
+func (f *Forge) OnBase(_ context.Context, repo forge.RepoRef, number int, sha string) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	pull, err := f.pull(repo, number)
+	if err != nil {
+		return false, err
+	}
+	return slices.Contains(pull.Base, sha), nil
 }
 
 func (f *Forge) PullDiff(_ context.Context, repo forge.RepoRef, number int) (string, error) {

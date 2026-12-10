@@ -2,6 +2,7 @@ package forgejo
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -175,7 +176,7 @@ func (t *Issues) labelled(ctx context.Context, repo forge.RepoRef, query url.Val
 	query.Set("type", "issues")
 	query.Set("labels", t.options.Label)
 	found, err := list[issue](ctx, t.client, repoPath(repo)+"/issues", query, maxIssuePages, nil)
-	if err != nil {
+	if err != nil && !errors.Is(err, errLongList) {
 		return nil, err
 	}
 	return slices.DeleteFunc(found, func(candidate issue) bool {
@@ -209,12 +210,12 @@ func (t *Issues) seeLabels(ctx context.Context, repo forge.RepoRef) (map[string]
 // than Jidoka reads.
 func (t *Issues) labelChanges(ctx context.Context, repo forge.RepoRef, number int) (map[int64]labelChange, error) {
 	path := fmt.Sprintf("%s/issues/%d/timeline", repoPath(repo), number)
-	events, err := list[timelineEvent](ctx, t.client, path, nil, maxTimelinePages+1, nil)
+	events, err := list[timelineEvent](ctx, t.client, path, nil, maxTimelinePages, nil)
+	if errors.Is(err, errLongList) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, err
-	}
-	if len(events) > maxTimelinePages*pageSize {
-		return nil, nil
 	}
 	changes := map[int64]labelChange{}
 	for _, event := range events {
@@ -280,12 +281,12 @@ func (t *Issues) Replies(ctx context.Context, since, until time.Time) ([]tracker
 		// past until ends the read.
 		pastUntil := func(comment issueComment) bool { return !until.IsZero() && comment.CreatedAt.After(until) }
 		query := url.Values{"since": {since.UTC().Format(time.RFC3339)}}
-		comments, err := list(ctx, t.client, repoPath(repo)+"/issues/comments", query, maxReplyPages+1, pastUntil)
+		comments, err := list(ctx, t.client, repoPath(repo)+"/issues/comments", query, maxReplyPages, pastUntil)
+		if errors.Is(err, errLongList) {
+			return nil, fmt.Errorf("forgejo: more than %d pages of replies on %s since %s: %w", maxReplyPages, repo, since.Format(time.RFC3339), tracker.ErrTooManyReplies)
+		}
 		if err != nil {
 			return nil, err
-		}
-		if len(comments) > maxReplyPages*pageSize && !pastUntil(comments[len(comments)-1]) {
-			return nil, fmt.Errorf("forgejo: more than %d replies on %s since %s: %w", maxReplyPages*pageSize, repo, since.Format(time.RFC3339), tracker.ErrTooManyReplies)
 		}
 		for _, comment := range comments {
 			if pastUntil(comment) || !comment.CreatedAt.After(since) {

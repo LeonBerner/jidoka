@@ -30,6 +30,22 @@ type fakeGitHub struct {
 	updates    int
 	viewCount  int
 	checkCount int
+	// parents are each commit's parents, and base the commits on the base
+	// branch.
+	parents map[string][]string
+	base    []string
+}
+
+func (f *fakeGitHub) Parents(_ context.Context, sha string) ([]string, error) {
+	parents, ok := f.parents[sha]
+	if !ok {
+		return nil, forge.Classify(forge.NotFound, errors.New("no commit "+sha))
+	}
+	return parents, nil
+}
+
+func (f *fakeGitHub) OnBase(_ context.Context, sha string) (bool, error) {
+	return slices.Contains(f.base, sha), nil
 }
 
 func (f *fakeGitHub) Read(context.Context) (forge.PullRequest, error) {
@@ -98,7 +114,7 @@ func look(t *testing.T, github *fakeGitHub, watch Watch, now time.Time) Look {
 
 func TestLookMergesTheCheckedHeadOnceEveryCheckPassed(t *testing.T) {
 	github := &fakeGitHub{views: []forge.PullRequest{open("sha1", forge.MergeReady)}, checks: [][]forge.Check{running, passed}, mergeSHA: "landedsha123"}
-	watch := Watch{Since: start}
+	watch := Watch{Since: start, Head: "sha1"}
 	first := look(t, github, watch, start.Add(time.Minute))
 	if first.Outcome != Waiting || len(github.merged) != 0 {
 		t.Fatalf("first look = %+v, merged %v", first, github.merged)
@@ -145,7 +161,7 @@ func TestLookFailsOnAFailedCheckEvenWhenTheChangeStaysOpen(t *testing.T) {
 		}
 	}
 	cancelled := &fakeGitHub{views: []forge.PullRequest{open("sha1", forge.MergeReady)}, checks: [][]forge.Check{{{Name: "test", State: forge.CheckCancelled}}}}
-	if got := look(t, cancelled, Watch{Since: start}, start); got.Outcome != CheckFailed {
+	if got := look(t, cancelled, Watch{Since: start, Head: "sha1"}, start); got.Outcome != CheckFailed {
 		t.Fatalf("a cancelled check: %+v", got)
 	}
 }
@@ -161,18 +177,20 @@ func TestLookLeavesAHeldPullRequestOpenOnceChecksPass(t *testing.T) {
 
 func TestLookWaitsForChecksToStartThenGoesOnWithoutAny(t *testing.T) {
 	github := &fakeGitHub{views: []forge.PullRequest{open("sha1", forge.MergeReady)}, checks: [][]forge.Check{nil}}
-	if got := look(t, github, Watch{Since: start}, start.Add(StartGrace-time.Second)); got.Outcome != Waiting || len(github.merged) != 0 {
+	if got := look(t, github, Watch{Since: start, Head: "sha1"}, start.Add(StartGrace-time.Second)); got.Outcome != Waiting || len(github.merged) != 0 {
 		t.Fatalf("early look = %+v", got)
 	}
-	if got := look(t, github, Watch{Since: start}, start.Add(StartGrace)); got.Outcome != Merged {
+	if got := look(t, github, Watch{Since: start, Head: "sha1"}, start.Add(StartGrace)); got.Outcome != Merged {
 		t.Fatalf("late look = %+v", got)
 	}
 }
 
 func TestLookUpdatesABranchThatFellBehindAndMergesItsNewHead(t *testing.T) {
 	github := &fakeGitHub{
-		views:  []forge.PullRequest{open("sha1", forge.MergeBehind), open("sha1", forge.MergeReady), open("sha2", forge.MergeReady)},
-		checks: [][]forge.Check{passed, {{Name: "lint", State: forge.CheckPass}}, running, passed},
+		views:   []forge.PullRequest{open("sha1", forge.MergeBehind), open("sha1", forge.MergeReady), open("sha2", forge.MergeReady)},
+		checks:  [][]forge.Check{passed, {{Name: "lint", State: forge.CheckPass}}, running, passed},
+		parents: map[string][]string{"sha2": {"sha1", "base1"}},
+		base:    []string{"base1"},
 	}
 	now := start
 	got := look(t, github, Watch{Since: start, Head: "sha1"}, now)
@@ -197,6 +215,29 @@ func TestLookUpdatesABranchThatFellBehindAndMergesItsNewHead(t *testing.T) {
 	now = now.Add(time.Minute)
 	if got = look(t, github, got.Watch, now); got.Outcome != Merged || !slices.Equal(github.merged, []string{"sha2"}) {
 		t.Fatalf("last look = %+v, merged %v", got, github.merged)
+	}
+}
+
+// Only a merge of the old head with the base reads as Jidoka's own branch
+// update. A commit pushed on top of the update, or a merge of anything else,
+// leaves the pull request for a person, whatever its checks say.
+func TestLookAdoptsOnlyTheMergeABranchUpdateMade(t *testing.T) {
+	watch := Watch{Since: start, OldHead: "sha1", Head: "sha1", Seen: []string{"test", "lint"}, Updates: 1}
+	for name, parents := range map[string][]string{
+		"a commit on top of the update":                  {"sha2"},
+		"a merge of another branch":                      {"sha1", "other"},
+		"a merge of the base into another":               {"sha0", "base1"},
+		"a merge of the old head and the base, and more": {"sha1", "base1", "other"},
+	} {
+		github := &fakeGitHub{views: []forge.PullRequest{open("sha3", forge.MergeReady)}, checks: [][]forge.Check{passed}, parents: map[string][]string{"sha3": parents}, base: []string{"base1"}}
+		got := look(t, github, watch, start.Add(time.Minute))
+		if got.Outcome != LeftOpen || got.Message != "Left open: the branch has commits pushed after Jidoka updated it. https://github.com/o/r/pull/7" || len(github.merged) != 0 {
+			t.Fatalf("%s: look = %+v, merged %v", name, got, github.merged)
+		}
+	}
+	github := &fakeGitHub{views: []forge.PullRequest{open("sha3", forge.MergeReady)}, checks: [][]forge.Check{passed}, parents: map[string][]string{"sha3": {"base1", "sha1"}}, base: []string{"base1"}}
+	if got := look(t, github, watch, start.Add(time.Minute)); got.Outcome != Merged || !slices.Equal(github.merged, []string{"sha3"}) {
+		t.Fatalf("the update's own merge: look = %+v, merged %v", got, github.merged)
 	}
 }
 
@@ -300,7 +341,7 @@ func TestLookStillFailsIfMissingCheckNeverStartsAfterUpstreamChecksFinish(t *tes
 
 func TestLookLeavesItOpenWhenGitHubRefusesTheMerge(t *testing.T) {
 	github := &fakeGitHub{views: []forge.PullRequest{open("sha1", forge.MergeReady)}, checks: [][]forge.Check{passed}, refuse: []string{"Required review is missing"}}
-	got := look(t, github, Watch{Since: start}, start)
+	got := look(t, github, Watch{Since: start, Head: "sha1"}, start)
 	if got.Outcome != LeftOpen || got.Message != "Left open: GitHub refused the merge: Required review is missing. https://github.com/o/r/pull/7" {
 		t.Fatalf("look = %+v", got)
 	}
@@ -308,7 +349,7 @@ func TestLookLeavesItOpenWhenGitHubRefusesTheMerge(t *testing.T) {
 
 func TestLookUpdatesTheBranchWhenAnotherMergeLandsFirst(t *testing.T) {
 	github := &fakeGitHub{views: []forge.PullRequest{open("sha1", forge.MergeReady), open("sha1", forge.MergeBehind)}, checks: [][]forge.Check{passed}, refuse: []string{"Base branch was modified"}}
-	got := look(t, github, Watch{Since: start}, start)
+	got := look(t, github, Watch{Since: start, Head: "sha1"}, start)
 	if got.Outcome != Waiting || github.updates != 1 || got.Watch.OldHead != "sha1" {
 		t.Fatalf("look = %+v, updates %d", got, github.updates)
 	}
@@ -328,7 +369,7 @@ func TestLookGivesUpWhenTheBranchKeepsFallingBehind(t *testing.T) {
 
 func TestLookLeavesItOpenWhenTheBranchCannotBeUpdated(t *testing.T) {
 	github := &fakeGitHub{views: []forge.PullRequest{open("sha1", forge.MergeBehind)}, checks: [][]forge.Check{passed}, updateErr: forge.Classify(forge.Conflict, errors.New("merge conflict between base and head"))}
-	got := look(t, github, Watch{Since: start}, start)
+	got := look(t, github, Watch{Since: start, Head: "sha1"}, start)
 	if got.Outcome != LeftOpen || !strings.Contains(got.Message, "GitHub could not update the branch: merge conflict") {
 		t.Fatalf("look = %+v", got)
 	}
@@ -338,14 +379,14 @@ func TestLookLeavesAPullRequestAPersonSettledToTheWatcher(t *testing.T) {
 	merged := open("sha1", forge.MergeReady)
 	merged.State = forge.PRMerged
 	github := &fakeGitHub{views: []forge.PullRequest{merged}, checks: [][]forge.Check{passed}}
-	if got := look(t, github, Watch{Since: start}, start); got.Outcome != Settled || github.checkCount != 0 {
+	if got := look(t, github, Watch{Since: start, Head: "sha1"}, start); got.Outcome != Settled || github.checkCount != 0 {
 		t.Fatalf("look = %+v", got)
 	}
 }
 
 func TestLookReturnsAReadErrorSoTheWatcherBacksOff(t *testing.T) {
 	github := &fakeGitHub{readErr: errors.New("rate limit")}
-	if _, err := LookOnce(t.Context(), github, Watch{Since: start}, start); err == nil {
+	if _, err := LookOnce(t.Context(), github, Watch{Since: start, Head: "sha1"}, start); err == nil {
 		t.Fatal("no error")
 	}
 }
@@ -411,7 +452,7 @@ func TestLookReturnsTransientUpdateBranchErrorsForRetry(t *testing.T) {
 
 func TestLookPreservesNormalizedWatchAcrossTransientMergeError(t *testing.T) {
 	want := forge.Classify(forge.Transient, errors.New("gh merge pull request failed (timeout): signal: killed"))
-	github := &fakeGitHub{views: []forge.PullRequest{open("sha2", forge.MergeReady)}, checks: [][]forge.Check{passed}, mergeErr: want}
+	github := &fakeGitHub{views: []forge.PullRequest{open("sha2", forge.MergeReady)}, checks: [][]forge.Check{passed}, mergeErr: want, parents: map[string][]string{"sha2": {"sha1", "base1"}}, base: []string{"base1"}}
 	got, err := LookOnce(t.Context(), github, Watch{Since: start, OldHead: "sha1", Head: "sha1", Updates: 1}, start.Add(time.Minute))
 	if !errors.Is(err, want) {
 		t.Fatalf("err = %v, want %v", err, want)

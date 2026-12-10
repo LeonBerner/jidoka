@@ -413,8 +413,10 @@ func TestATransientMergeFailureAfterBranchUpdateLocksTheNewHead(t *testing.T) {
 		t.Fatalf("expected old_head after branch update: %+v", got)
 	}
 
-	// Branch update lands as sha2 with passing checks, but Merge times out.
+	// Branch update lands as sha2, a merge of sha1 and the base, with passing
+	// checks, but Merge times out.
 	pull.PR.HeadSHA = "sha2"
+	pull.Parents, pull.Base = map[string][]string{"sha2": {"sha1", "base1"}}, []string{"base1"}
 	pull.PR.MergeState = forge.MergeReady
 	pull.MergeErr = forge.Classify(forge.Transient, errors.New("gh merge pull request failed (timeout): signal: killed"))
 	if _, err := e.Advance(t.Context(), job.ID); err == nil {

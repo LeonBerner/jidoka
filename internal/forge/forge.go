@@ -24,8 +24,15 @@ type Forge interface {
 	// its branch, and returns the commit landed on the base branch when the
 	// host reports it.
 	Merge(ctx context.Context, repo RepoRef, number int, head string) (string, error)
-	// UpdateBranch brings a pull request's branch up to date with its base.
+	// UpdateBranch merges a pull request's base into its branch, so the
+	// branch's new head has the old head and a commit on the base as its
+	// parents.
 	UpdateBranch(ctx context.Context, repo RepoRef, number int) error
+	// Parents lists a commit's parents.
+	Parents(ctx context.Context, repo RepoRef, sha string) ([]string, error)
+	// OnBase reports whether a pull request's base branch holds a commit:
+	// whether it is the branch's head or one of its ancestors.
+	OnBase(ctx context.Context, repo RepoRef, number int, sha string) (bool, error)
 	// PullDiff is a pull request's change as a unified diff, as the forge
 	// computes it against the base. A diff too large to read whole is an
 	// error, never a truncated diff.

@@ -12,6 +12,9 @@ type Pull interface {
 	Merge(ctx context.Context, head string) (string, error)
 	UpdateBranch(ctx context.Context) error
 	Diff(ctx context.Context) (string, error)
+	Parents(ctx context.Context, sha string) ([]string, error)
+	// OnBase reports whether the pull request's base branch holds a commit.
+	OnBase(ctx context.Context, sha string) (bool, error)
 }
 
 // PullOn binds a forge to one pull request.
@@ -45,4 +48,12 @@ func (p boundPull) UpdateBranch(ctx context.Context) error {
 
 func (p boundPull) Diff(ctx context.Context) (string, error) {
 	return p.forge.PullDiff(ctx, p.repo, p.number)
+}
+
+func (p boundPull) Parents(ctx context.Context, sha string) ([]string, error) {
+	return p.forge.Parents(ctx, p.repo, sha)
+}
+
+func (p boundPull) OnBase(ctx context.Context, sha string) (bool, error) {
+	return p.forge.OnBase(ctx, p.repo, p.number, sha)
 }

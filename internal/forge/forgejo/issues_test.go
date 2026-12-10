@@ -255,6 +255,40 @@ func TestForgejoIssuesFailClosedOnATimelineTooLongToRead(t *testing.T) {
 	}
 }
 
+// A Forgejo whose MAX_RESPONSE_ITEMS is below Jidoka's page size answers with
+// short pages. Who labelled an issue last still comes from its whole
+// timeline, and a timeline longer than Jidoka reads still fails closed.
+func TestForgejoIssuesReadTheWholeTimelineInShortPages(t *testing.T) {
+	p := newTracking(t)
+	p.poll(t)
+	p.server.Update(func() { p.server.MaxResponseItems = 1 })
+
+	relabelled, _ := p.labelled("Relabelled by eve", "alice", 1)
+	p.server.Label(relabelled, "eve", trigger, true, p.at(1))
+	p.server.Label(relabelled, "eve", trigger, false, p.at(1))
+
+	later := &fakeforgejo.Issue{Title: "Labelled on a later page"}
+	p.server.AddIssue(p.app, later)
+	p.server.Label(later, "eve", "bug", false, p.at(2))
+	p.server.Label(later, "eve", "bug", true, p.at(2))
+	p.server.Label(later, "alice", trigger, false, p.at(2))
+
+	busy, _ := p.labelled("Busy issue", "alice", 3)
+	for i := range maxTimelinePages {
+		p.server.Label(busy, "eve", "bug", i%2 == 1, p.at(3))
+	}
+	p.poll(t)
+
+	if jobs := p.jobs(t); len(jobs) != 1 || jobs[0].Title != "Labelled on a later page" {
+		t.Fatalf("jobs = %+v\nlog:\n%s", jobs, p.log)
+	}
+	for _, want := range []string{`user "` + userID("eve") + `" may not start jobs`, "who assigned it is not known"} {
+		if !strings.Contains(p.log.String(), want) {
+			t.Fatalf("log is missing %q:\n%s", want, p.log)
+		}
+	}
+}
+
 // An allowed person's reply runs the job again with the reply in its log.
 // Jidoka's own comments carry its marker, so they never read as replies,
 // even though the bot is an allowed user here.

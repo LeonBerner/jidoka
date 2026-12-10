@@ -23,10 +23,16 @@ The port to the code hosts Jidoka works on, and its GitHub and Forgejo adapters.
   `host/owner/name` elsewhere. Jobs, config and source keys store that form.
 - `Merge` merges only while the pull request's head is the head it was given. `PullDiff` returns
   the whole diff or an error, never a truncated diff.
+- `UpdateBranch` merges the base into the branch and never rebases it, so the new head's
+  parents are the old head and a commit on the base, which `Parents` and `OnBase` read back.
 - `ghclient` runs `gh` with no shell and redacts tokens from its errors
   (`TestErrorsAreClassifiedAndRedacted`).
 - Every comment Jidoka posts on a Forgejo issue ends with `<!-- jidoka -->`, so its own comments
   never read as a person's reply.
+- The Forgejo adapter reads a list until a page comes back empty, so a server that holds fewer
+  items to a page than Jidoka asks for never cuts a list short. A list longer than its caller
+  reads says so, and the timeline then fails closed
+  (`TestForgejoIssuesReadTheWholeTimelineInShortPages`).
 - Forgejo's timeline shows a label by its current name, so the Forgejo tracker matches label
   events by label ID, and a label put on before it took its current name, as
   `tracker.LabelNames` saw it, counts for no one under that name
