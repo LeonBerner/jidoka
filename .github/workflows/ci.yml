@@ -13,7 +13,7 @@ jobs:
   linux:
     name: Linux checks
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -79,7 +79,9 @@ jobs:
           # The sandbox tests skip where bwrap cannot run, so fail here instead.
           bwrap --unshare-all --share-net --ro-bind / / --proc /proc --dev /dev true
       - name: Run Go tests with the race detector
-        run: go test -race ./...
+        # internal/controlplane alone takes 6 to 9 minutes under the race
+        # detector, close to go test's default 10-minute limit per package.
+        run: go test -race -timeout 15m ./...
       - name: Build Jidoka
         run: |
           mkdir -p bin
@@ -90,7 +92,7 @@ jobs:
   macos:
     name: macOS checks
     runs-on: macos-15
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -102,7 +104,9 @@ jobs:
       - name: Confirm toolchain
         run: test "$(go env GOVERSION)" = "go1.26.11"
       - name: Run Go tests with the race detector
-        run: go test -race ./...
+        # internal/controlplane alone takes 7 to 9 minutes here under the race
+        # detector, close to go test's default 10-minute limit per package.
+        run: go test -race -timeout 15m ./...
       - name: Build Jidoka
         run: |
           mkdir -p bin
