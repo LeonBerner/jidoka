@@ -3,6 +3,7 @@ package controlplane
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 	"connectrpc.com/connect"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
@@ -229,6 +231,38 @@ func TestAStreamAcknowledgesEventsAndTheCompletion(t *testing.T) {
 	assertJobState(t, f, *run, string(jobs.Done))
 	// The run's own end does not come back as a Cancel.
 	stream.quiet(100 * time.Millisecond)
+}
+
+// A stream answers only so many of its runner's messages at once. A runner
+// that sends faster than they are answered waits, and each message is still
+// answered.
+func TestAStreamAnswersABoundedNumberOfMessagesAtOnce(t *testing.T) {
+	// SQLite has one connection, and holding it keeps every answer waiting for it.
+	db := databasetest.OpenSQLite(t)
+	f := newFixtureOn(t, storesOn(t, db))
+	stream := f.welcomed(t, f.token, stepsHello)
+	held, err := db.Pool().Conn(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	waited := db.Pool().Stats().WaitCount
+	const sent, bound = 200, 32
+	for i := range sent {
+		stream.send(runnerv1.RunnerMessage{Heartbeat: &runnerv1.Heartbeat{RunID: fmt.Sprintf("run_%024x", i)}})
+	}
+	for deadline := time.Now().Add(time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		if waiting := db.Pool().Stats().WaitCount - waited; waiting > bound {
+			t.Fatalf("%d answers wait for the database at once, want at most %d", waiting, bound)
+		}
+	}
+	if err := held.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for range sent {
+		if message := stream.receive(5 * time.Second); message.Cancel == nil {
+			t.Fatalf("message = %+v, want a Cancel for a run the runner does not hold", message)
+		}
+	}
 }
 
 func TestAStreamIsOpenOnlyToARunnerToken(t *testing.T) {

@@ -35,7 +35,7 @@ func newEvalIntake(t *testing.T) *Intake {
 	db := databasetest.OpenSQLite(t)
 	runs := runstore.New(db)
 	store := jobstore.New(db, runs)
-	return &Intake{Orchestrator: engine.New(engine.Options{Store: store}), Store: store, Runs: runs}
+	return &Intake{Orchestrator: engine.New(engine.Options{Store: store}), Store: store, Runs: runs, Pipelines: candidateFactory("default").Pipeline}
 }
 
 // finishedJob runs a job once, to the end, with a run that measured its change from base.
@@ -132,5 +132,37 @@ func TestStartEvalRefusesWhatItCannotReplayAndStartsNothing(t *testing.T) {
 	}
 	if started, err := intake.Store.EvalJobs(t.Context(), "hash-2"); err != nil || len(started) != 0 {
 		t.Fatalf("eval jobs = %d, %v, want none started", len(started), err)
+	}
+}
+
+// A candidate tries other steps and prompts, never other runners: its pipeline
+// asks for at least the isolation and every runs_on label of the current
+// factory's pipeline of that name.
+func TestStartEvalRefusesACandidateThatWouldRunWhereThePipelineMayNot(t *testing.T) {
+	intake := newEvalIntake(t)
+	original := finishedJob(t, intake, "api:original", evalBase)
+	current := factory.Pipeline{Name: "default", Isolation: runnerv1.IsolationContainer, RunsOn: []string{"trusted"}}
+	intake.Pipelines = (&factory.Factory{Pipelines: map[string]factory.Pipeline{"default": current}}).Pipeline
+	start := func(hash string, tried factory.Pipeline) error {
+		candidate := &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": tried}}
+		_, err := intake.StartEval(t.Context(), EvalRequest{Hash: hash, Snapshot: evalCandidate(hash), Factory: candidate, JobIDs: []string{original.ID}})
+		return err
+	}
+	for name, tried := range map[string]factory.Pipeline{
+		"less isolation":   {Name: "default", Isolation: runnerv1.IsolationNone, RunsOn: []string{"trusted"}},
+		"a label left out": {Name: "default", Isolation: runnerv1.IsolationContainer},
+		"another label":    {Name: "default", Isolation: runnerv1.IsolationContainer, RunsOn: []string{"gpu"}},
+		"no placement":     {Name: "default"},
+	} {
+		if err := start(name, tried); !errors.Is(err, ErrInvalidEval) {
+			t.Errorf("%s: err = %v, want ErrInvalidEval", name, err)
+		}
+	}
+	if err := start("stricter", factory.Pipeline{Name: "default", Isolation: runnerv1.IsolationGVisor, RunsOn: []string{"gpu", "trusted"}}); err != nil {
+		t.Fatalf("a candidate that asks for more isolation and labels: %v", err)
+	}
+	intake.Pipelines = candidateFactory("other").Pipeline
+	if err := start("gone", current); !errors.Is(err, ErrInvalidEval) {
+		t.Errorf("a pipeline the current factory does not have: err = %v, want ErrInvalidEval", err)
 	}
 }

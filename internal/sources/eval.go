@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/LeonBerner/jidoka/internal/factory"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
@@ -69,8 +70,12 @@ func (i *Intake) StartEval(ctx context.Context, request EvalRequest) ([]EvalPair
 		if original.Eval {
 			return nil, fmt.Errorf("%w: job %s is an eval job; replay the job it replays", ErrInvalidEval, id)
 		}
-		if _, ok := request.Factory.Pipeline(original.Agent); !ok {
+		tried, ok := request.Factory.Pipeline(original.Agent)
+		if !ok {
 			return nil, fmt.Errorf("%w: the candidate factory has no pipeline %q, which job %s ran", ErrInvalidEval, original.Agent, id)
+		}
+		if err := i.runsWhereItMay(original.Agent, tried); err != nil {
+			return nil, fmt.Errorf("%w: job %s: %w", ErrInvalidEval, id, err)
 		}
 		base := changes[id].FirstBaseSHA
 		if base == "" {
@@ -104,4 +109,28 @@ func (i *Intake) StartEval(ctx context.Context, request EvalRequest) ([]EvalPair
 		pairs = append(pairs, EvalPair{Original: replay.ReplayOf, Eval: job.ID})
 	}
 	return pairs, nil
+}
+
+// runsWhereItMay is why the candidate's pipeline of that name could run where
+// the current factory's may not, or nil. An eval tries other steps and prompts
+// on the runners the current pipeline names, so the candidate's pipeline asks
+// for at least the isolation and every runs_on label of the current one.
+func (i *Intake) runsWhereItMay(name string, tried factory.Pipeline) error {
+	_, pipelines := i.pipelineConfig()
+	current, ok := factory.Pipeline{}, false
+	if pipelines != nil {
+		current, ok = pipelines(name)
+	}
+	if !ok {
+		return fmt.Errorf("the current factory has no pipeline %q to say where it may run", name)
+	}
+	if !tried.Isolation.Covers(current.Isolation) {
+		return fmt.Errorf("the candidate's pipeline %q asks for %s isolation, and the current one needs %s", name, tried.Isolation, current.Isolation)
+	}
+	for _, label := range current.RunsOn {
+		if !slices.Contains(tried.RunsOn, label) {
+			return fmt.Errorf("the candidate's pipeline %q leaves out the runs_on label %q of the current one", name, label)
+		}
+	}
+	return nil
 }

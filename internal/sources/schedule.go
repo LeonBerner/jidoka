@@ -49,6 +49,10 @@ type Schedule struct {
 	Store *jobstore.Store
 	// FactoryStore holds the automations created in the web app.
 	FactoryStore *factory.Store
+	// MayStart reports whether the user with that ID may start jobs now. An
+	// automation saved in the web app starts jobs on its schedule only while
+	// the user it acts for may.
+	MayStart func(ctx context.Context, userID string) (bool, error)
 	// Intake checks each job and starts it.
 	Intake      *Intake
 	Automations []factory.Automation
@@ -88,6 +92,9 @@ func (s *Schedule) HasFileAutomation(name string) bool {
 type resolvedAutomation struct {
 	factory.Automation
 	editable bool
+	// createdBy is the ID of the user a saved automation acts for, and empty
+	// for one that acts for no one.
+	createdBy string
 }
 
 func (s *Schedule) allAutomations(ctx context.Context) ([]resolvedAutomation, error) {
@@ -133,7 +140,8 @@ func (s *Schedule) allAutomations(ctx context.Context) ([]resolvedAutomation, er
 					Prompt:     a.Prompt,
 					Cron:       cron,
 				},
-				editable: true,
+				editable:  true,
+				createdBy: a.CreatedBy,
 			})
 		}
 	}
@@ -141,11 +149,11 @@ func (s *Schedule) allAutomations(ctx context.Context) ([]resolvedAutomation, er
 	return all, nil
 }
 
-func NewSchedule(store *jobstore.Store, factoryStore *factory.Store, automations []factory.Automation, log io.Writer) *Schedule {
+func NewSchedule(store *jobstore.Store, factoryStore *factory.Store, mayStart func(context.Context, string) (bool, error), automations []factory.Automation, log io.Writer) *Schedule {
 	if log == nil {
 		log = io.Discard
 	}
-	return &Schedule{Store: store, FactoryStore: factoryStore, Automations: automations, Log: log, Interval: scheduleInterval, now: time.Now}
+	return &Schedule{Store: store, FactoryStore: factoryStore, MayStart: mayStart, Automations: automations, Log: log, Interval: scheduleInterval, now: time.Now}
 }
 
 // Run checks at once, then every interval until ctx ends.
@@ -181,8 +189,8 @@ func (s *Schedule) base(ctx context.Context, automation factory.Automation) (tim
 }
 
 // Poll starts a job for each scheduled automation that is due. Manual-only
-// automations (Cron == nil) are skipped. An automation whose last job is
-// still active starts nothing, and stays due until it ends.
+// automations (Cron == nil) and paused ones are skipped. An automation whose
+// last job is still active starts nothing, and stays due until it ends.
 func (s *Schedule) Poll(ctx context.Context) error {
 	all, err := s.allAutomations(ctx)
 	if err != nil {
@@ -193,11 +201,25 @@ func (s *Schedule) Poll(ctx context.Context) error {
 		if automation.Cron == nil {
 			continue
 		}
-		if err := s.poll(ctx, automation.Automation); err != nil {
+		paused, err := s.paused(ctx, automation)
+		if err == nil && !paused {
+			err = s.poll(ctx, automation.Automation)
+		}
+		if err != nil {
 			failures = append(failures, fmt.Errorf("%s: %w", automation.Name, err))
 		}
 	}
 	return errors.Join(failures...)
+}
+
+// paused reports whether an automation's schedule starts no jobs, because the
+// user it acts for may not start them now.
+func (s *Schedule) paused(ctx context.Context, automation resolvedAutomation) (bool, error) {
+	if automation.createdBy == "" {
+		return false, nil
+	}
+	may, err := s.MayStart(ctx, automation.createdBy)
+	return !may, err
 }
 
 func (s *Schedule) poll(ctx context.Context, automation factory.Automation) error {
@@ -331,7 +353,12 @@ type AutomationStatus struct {
 	NextDue    *time.Time        `json:"next_due,omitempty"`
 	Prompt     string            `json:"prompt"`
 	Editable   bool              `json:"editable"`
-	LastJob    *LastJob          `json:"last_job,omitempty"`
+	// CreatedBy is the ID of the user a saved automation acts for.
+	CreatedBy string `json:"created_by,omitempty"`
+	// Paused says the schedule starts no jobs while that user may not start
+	// them. A paused automation has no NextDue.
+	Paused  bool     `json:"paused,omitempty"`
+	LastJob *LastJob `json:"last_job,omitempty"`
 }
 
 // Status lists each automation with its next due time and last job.
@@ -355,10 +382,16 @@ func (s *Schedule) Status(ctx context.Context) ([]AutomationStatus, error) {
 			Vars:       maps.Clone(automation.Vars),
 			Prompt:     automation.Prompt,
 			Editable:   item.editable,
+			CreatedBy:  item.createdBy,
 		}
 		if automation.Cron != nil {
 			status.Schedule = automation.Cron.Expression()
 			status.Timezone = automation.Cron.Timezone()
+			if status.Paused, err = s.paused(ctx, item); err != nil {
+				return nil, err
+			}
+		}
+		if automation.Cron != nil && !status.Paused {
 			base, found, err := s.base(ctx, automation)
 			if err != nil {
 				return nil, err

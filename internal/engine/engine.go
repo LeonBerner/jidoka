@@ -646,39 +646,45 @@ func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, pare
 		fmt.Fprintf(e.Log, "jidoka: ignoring triggers for job %s run %s: factory is not configured\n", parent.ID, run.ID)
 		return nil
 	}
-	parentPipeline, ok := fac.Pipeline(parent.Agent)
+	pipeline, ok := fac.Pipeline(parent.Agent)
 	if !ok {
 		fmt.Fprintf(e.Log, "jidoka: ignoring triggers for job %s run %s: parent pipeline %q not found\n", parent.ID, run.ID, parent.Agent)
 		return nil
 	}
+	// A run may report only the trigger steps it carries out.
+	part, ok := runPart(pipeline, run)
+	if !ok {
+		fmt.Fprintf(e.Log, "jidoka: ignoring triggers for job %s run %s: pipeline %q has no merge gate run\n", parent.ID, run.ID, parent.Agent)
+		return nil
+	}
 	minStepIdx := 0
 	if run.ResumeFromStep != "" {
-		minStepIdx = pipelineStepIndex(parentPipeline.Steps, run.ResumeFromStep)
+		minStepIdx = pipelineStepIndex(part.Steps, run.ResumeFromStep)
 		if minStepIdx < 0 {
 			fmt.Fprintf(e.Log, "jidoka: ignoring triggers for job %s run %s: resume step %q not in pipeline %q\n", parent.ID, run.ID, run.ResumeFromStep, parent.Agent)
 			return nil
 		}
 	}
-	maxStepIdx := len(parentPipeline.Steps)
-	for i := minStepIdx; i < len(parentPipeline.Steps); i++ {
-		if parentPipeline.Steps[i].Gate != nil {
+	maxStepIdx := len(part.Steps)
+	for i := minStepIdx; i < len(part.Steps); i++ {
+		if part.Steps[i].Gate != nil {
 			maxStepIdx = i
 			break
 		}
 	}
 	if runStatus == runs.Waiting {
-		gateIdx := pipelineStepIndex(parentPipeline.Steps, gateStepName)
-		if gateStepName == "" || gateIdx < minStepIdx || gateIdx >= len(parentPipeline.Steps) || parentPipeline.Steps[gateIdx].Gate == nil {
+		gateIdx := pipelineStepIndex(part.Steps, gateStepName)
+		if gateStepName == "" || gateIdx < minStepIdx || gateIdx >= len(part.Steps) || part.Steps[gateIdx].Gate == nil {
 			fmt.Fprintf(e.Log, "jidoka: ignoring triggers for job %s run %s: waiting gate step %q not declared in pipeline %q\n", parent.ID, run.ID, gateStepName, parent.Agent)
 			return nil
 		}
 		if gateIdx != maxStepIdx {
-			fmt.Fprintf(e.Log, "jidoka: ignoring triggers for job %s run %s: waiting gate step %q skipped earlier gate %q in pipeline %q\n", parent.ID, run.ID, gateStepName, parentPipeline.Steps[maxStepIdx].Name, parent.Agent)
+			fmt.Fprintf(e.Log, "jidoka: ignoring triggers for job %s run %s: waiting gate step %q skipped earlier gate %q in pipeline %q\n", parent.ID, run.ID, gateStepName, part.Steps[maxStepIdx].Name, parent.Agent)
 			return nil
 		}
 	}
 	allowed := make(map[string]*runnerv1.Trigger)
-	for _, step := range parentPipeline.Steps[minStepIdx:maxStepIdx] {
+	for _, step := range part.Steps[minStepIdx:maxStepIdx] {
 		if step.Trigger != nil {
 			allowed[step.Name] = step.Trigger
 		}

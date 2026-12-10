@@ -17,7 +17,12 @@ import (
 // TEST_POSTGRES_URL is set.
 func openTestStores(t *testing.T) Stores {
 	t.Helper()
-	db := databasetest.Open(t)
+	return storesOn(t, databasetest.Open(t))
+}
+
+// storesOn is the modules the control plane serves, on db.
+func storesOn(t *testing.T, db *database.DB) Stores {
+	t.Helper()
 	runs := runstore.New(db)
 	store := jobstore.New(db, runs)
 	runners := fleet.New(db, runs)

@@ -1,6 +1,7 @@
 package sources
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strings"
@@ -15,6 +16,9 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/triggers"
 )
+
+// everyoneMayStart lets every user start jobs.
+func everyoneMayStart(context.Context, string) (bool, error) { return true, nil }
 
 type clockedSchedule struct {
 	schedule *Schedule
@@ -34,7 +38,7 @@ func newSchedule(t *testing.T, expression string) *clockedSchedule {
 		t.Fatal(err)
 	}
 	automation := factory.Automation{Name: "nightly", Repo: "owner/repo", Pipeline: "maintainer", Prompt: "THE PROMPT", Cron: cron}
-	c := &clockedSchedule{schedule: NewSchedule(store, saved, []factory.Automation{automation}, nil), store: store, saved: saved, now: time.Date(2026, 3, 1, 8, 0, 0, 0, time.UTC)}
+	c := &clockedSchedule{schedule: NewSchedule(store, saved, everyoneMayStart, []factory.Automation{automation}, nil), store: store, saved: saved, now: time.Date(2026, 3, 1, 8, 0, 0, 0, time.UTC)}
 	c.schedule.Intake = &Intake{Orchestrator: engine.New(engine.Options{Store: store}), Store: store, FactoryStore: saved, Repositories: []string{"owner/repo", "owner/other"}}
 	c.schedule.now = func() time.Time { return c.now }
 	store.SetClock(c.schedule.now)

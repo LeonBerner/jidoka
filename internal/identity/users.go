@@ -81,6 +81,19 @@ type User struct {
 	UpdatedAt   time.Time  `json:"updated_at,omitempty"`
 }
 
+// MayStartJobs reports whether the team member with that ID may start jobs
+// now: they exist, are not disabled, and have a role that allows it.
+func (s *Store) MayStartJobs(ctx context.Context, id string) (bool, error) {
+	row, err := s.pool.GetUser(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return !row.DisabledAt.Valid && AllowsScope(RoleOperator, RoleToScope(row.Role), ScopeRun), nil
+}
+
 func userFrom(row sqlitedb.User) User {
 	return User{
 		ID:          row.ID,

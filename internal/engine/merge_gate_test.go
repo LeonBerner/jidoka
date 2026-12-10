@@ -1,8 +1,10 @@
 package engine
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -173,6 +175,51 @@ func TestInputForAJobThatWaitsForItsMergeGateRunIsWorkedOnAfterIt(t *testing.T) 
 	next := assignRun(t, e)
 	if next.HeadSHA != "" || stepList(next) != "checkout work" || !strings.Contains(next.Prompt, "Also this") {
 		t.Fatalf("next run = %s at %q, prompt %q; want a run from the first step with the input", stepList(next), next.HeadSHA, next.Prompt)
+	}
+}
+
+// A run starts the linked jobs of the trigger steps it carries out and no
+// others: the run that opens the pull request those before the merge gate run,
+// and the merge gate run those in it, whatever triggers each reports.
+func TestARunStartsOnlyTheTriggersOfItsOwnSteps(t *testing.T) {
+	e := newEngine(t)
+	pipeline := mergingPipeline()
+	pipeline.Steps = slices.Insert(pipeline.Steps, 1, runnerv1.Step{Name: "fan-out", Trigger: &runnerv1.Trigger{Pipeline: "child"}})
+	pipeline.Steps = append(pipeline.Steps, runnerv1.Step{Name: "announce", Trigger: &runnerv1.Trigger{Pipeline: "child"}})
+	e.Factory.Pipelines["default"] = pipeline
+	e.Factory.Pipelines["child"] = factory.Pipeline{Name: "child", Steps: []runnerv1.Step{{Name: "work", Run: "true"}}}
+	var started []string
+	e.Trigger = func(_ context.Context, request TriggerRequest) (jobstore.Job, bool, error) {
+		started = append(started, request.Key)
+		return jobstore.Job{}, true, nil
+	}
+	judgedPull(e)
+	newJob(t, e, "api")
+	both := []runnerv1.TriggerRequest{{Step: "fan-out", Pipeline: "child"}, {Step: "announce", Pipeline: "child"}}
+
+	first := assignRun(t, e)
+	opening := succeed(runnerv1.OutcomeNoChange, "Opened a pull request.")
+	opening.Triggers = both
+	if err := e.Complete(t.Context(), first.RunID, opening); err != nil {
+		t.Fatal(err)
+	}
+	gate := assignRun(t, e)
+	if gate.HeadSHA != "sha1" {
+		t.Fatalf("run %+v, want the merge gate run", gate)
+	}
+	judged := succeed(runnerv1.OutcomeNoChange, "Left open.")
+	judged.Triggers = both
+	if err := e.Complete(t.Context(), gate.RunID, judged); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Deliver(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(started)
+	want := []string{"trigger:" + first.RunID + ":fan-out", "trigger:" + gate.RunID + ":announce"}
+	slices.Sort(want)
+	if !slices.Equal(started, want) {
+		t.Fatalf("started %v, want %v", started, want)
 	}
 }
 

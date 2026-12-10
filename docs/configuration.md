@@ -186,7 +186,10 @@ pipeline, inputs, overrides and `JIDOKA_MERGE_SHA`, but no `JIDOKA_PARENT_JOB_ID
 eval job is not a linked job, with the candidate factory for every run, starting from the
 commit the job started from (`JIDOKA_BASE_SHA`). It checks every job first and starts none when
 one cannot be replayed: a job whose pipeline the candidate lacks, an eval job, or a job none of
-whose runs got as far as a checkout. Starting the same eval again starts no second eval job for
+whose runs got as far as a checkout. A candidate changes what runs, not where: its pipeline must
+ask for at least the `isolation` and every `runs_on` label of the pipeline of the same name that
+the control plane runs now, and a pipeline the control plane no longer has cannot be replayed.
+Starting the same eval again starts no second eval job for
 a job it already replays. It prints the eval's name, which is the hash of the candidate's
 snapshot.
 
@@ -292,6 +295,13 @@ owner of the token they did it with. Disabling that person revokes it, and so do
 their role to one that could not hold it: a member or viewer keeps only operator tokens that can
 do no more than their role. A token made with
 `jidoka token create` belongs to no one.
+
+An automation saved in the web app or the API acts for the person who saved it, or for the owner
+of the token they saved it with, and **Automations** shows who that is. Its schedule starts jobs
+only while that person can start jobs: disabling them or making them a viewer pauses it, and
+enabling them or giving back a role that starts jobs resumes it. Anyone who can start jobs can
+still run a paused automation by hand. An automation saved with a token that belongs to no one,
+and one in `factory/automations/`, never pauses.
 
 An invite for a GitHub login is for the account that has that login when the invite is made:
 `jidoka invite create` and **Settings → Team** look up its numeric user ID on GitHub. Only that

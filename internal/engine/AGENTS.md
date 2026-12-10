@@ -71,6 +71,8 @@ pull request they open, and what runners and forges report.
   none, and drops a checkpoint a merge gate run sends (`merge_gate_test.go`). The watch a
   hand-off starts names the run's head whatever head the run reported, so a commit a person
   pushed while the run ran gets neither a merge nor a PR Steward run (`merge_rule_test.go`).
+  `Complete` starts the linked jobs of only the trigger steps in the run's own part, so neither
+  run starts the other's (`TestARunStartsOnlyTheTriggersOfItsOwnSteps`).
 - A notification carries job metadata and the static gate message only, never prompts, gate
   details or agent output, and it never blocks or fails a job (`notify_test.go`). Its `text` is
   Slack markup with `&`, `<` and `>` escaped, so nothing it quotes can mention a channel or make
