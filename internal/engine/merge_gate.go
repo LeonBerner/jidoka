@@ -51,9 +51,11 @@ func (e *Engine) mergeGateHead(ctx context.Context, fac *factory.Factory, job jo
 // handedOverShip is the pull request a merge gate run handed over, with the
 // merge rules of the pipeline's own `jidoka merge` step in place of the ones the
 // run reported, held unless it names head, the commit the run was given to
-// judge. It is nil when the run handed nothing over or the pipeline has no
-// merge step: a container runner reports its own result, so only the factory
-// says whether and how a pipeline merges.
+// judge. It names head whatever head the run reported, so a commit a person
+// pushed while the run ran gets neither a merge nor a PR Steward run. It is nil
+// when the run handed nothing over or the pipeline has no merge step: a
+// container runner reports its own result, so only the factory says whether
+// and how a pipeline merges.
 func handedOverShip(fac *factory.Factory, pipelineName string, reported *runnerv1.Ship, head string) *runnerv1.Ship {
 	if reported == nil || fac == nil {
 		return nil
@@ -70,13 +72,16 @@ func handedOverShip(fac *factory.Factory, pipelineName string, reported *runnerv
 	handed.WithoutReview = policy.WithoutReview
 	switch {
 	case handed.Hold != "":
-	case handed.Head != "" && handed.Head != head:
+	case handed.Head == "":
+		handed.Hold = ship.ErrNoHead.Error()
+	case handed.Head != head:
 		handed.Hold = ship.ErrHeadMoved.Error()
 	case policy.Observe:
 		handed.Hold = "auto-merge is off"
 	case policy.RequireGate && handed.MergeGateDecision == "":
 		handed.Hold = ship.ErrNoGate.Error()
 	}
+	handed.Head = head
 	return &handed
 }
 
