@@ -20,7 +20,8 @@ Upgrade the control plane and runners together.
 ## Local runner
 
 Each step is a process on that machine, in a private workspace, with a private home for each
-run and an environment built from an allowlist. Use a dedicated OS account. You can also
+run and an environment built from an allowlist. Use a dedicated OS account, or run the control
+plane and a runner in [one container](docker.md), where steps never see your home folder or logins. You can also
 confine each step to its own run with the [sandbox](#sandboxing-local-runs), which uses
 Seatbelt on macOS and bubblewrap on Linux.
 
@@ -292,6 +293,8 @@ With `sandbox.enabled: true` as well, bwrap runs as the step user and confines e
 its own run. The startup check then runs bwrap as the step user, so it fails when that user
 cannot make user namespaces, even where root can. The sandbox leaves out any path to read that
 the step user cannot reach.
+
+[One container](docker.md) runs a local runner this way, with steps as `jidoka-step`.
 
 ### Which jobs a runner takes
 
