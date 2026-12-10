@@ -37,6 +37,9 @@ const (
 	SetupServiceGetSetupProcedure = "/jidoka.v1.SetupService/GetSetup"
 	// SetupServiceAddProjectProcedure is the fully-qualified name of the SetupService's AddProject RPC.
 	SetupServiceAddProjectProcedure = "/jidoka.v1.SetupService/AddProject"
+	// SetupServiceSetProjectCapProcedure is the fully-qualified name of the SetupService's
+	// SetProjectCap RPC.
+	SetupServiceSetProjectCapProcedure = "/jidoka.v1.SetupService/SetProjectCap"
 	// SetupServiceRemoveProjectProcedure is the fully-qualified name of the SetupService's
 	// RemoveProject RPC.
 	SetupServiceRemoveProjectProcedure = "/jidoka.v1.SetupService/RemoveProject"
@@ -62,6 +65,12 @@ type SetupServiceClient interface {
 	// that is not a repository, a host that is not configured, and a repository
 	// Jidoka cannot reach.
 	AddProject(context.Context, *connect.Request[v1.AddProjectRequest]) (*connect.Response[v1.AddProjectResponse], error)
+	// SetProjectCap sets how many of a project's jobs may run at once, or lets
+	// any number when max_running_jobs is unset. It fails with
+	// FAILED_PRECONDITION for a project config.yaml lists, whose cap only
+	// config.yaml sets, with NOT_FOUND for one that is not connected, and with
+	// INVALID_ARGUMENT for a cap under 1.
+	SetProjectCap(context.Context, *connect.Request[v1.SetProjectCapRequest]) (*connect.Response[v1.SetProjectCapResponse], error)
 	// RemoveProject disconnects a repository that was added in the web app. It
 	// fails with FAILED_PRECONDITION for one that config.yaml lists, which only
 	// config.yaml can remove, and with NOT_FOUND for one that is not connected.
@@ -102,6 +111,12 @@ func NewSetupServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(setupServiceMethods.ByName("AddProject")),
 			connect.WithClientOptions(opts...),
 		),
+		setProjectCap: connect.NewClient[v1.SetProjectCapRequest, v1.SetProjectCapResponse](
+			httpClient,
+			baseURL+SetupServiceSetProjectCapProcedure,
+			connect.WithSchema(setupServiceMethods.ByName("SetProjectCap")),
+			connect.WithClientOptions(opts...),
+		),
 		removeProject: connect.NewClient[v1.RemoveProjectRequest, v1.RemoveProjectResponse](
 			httpClient,
 			baseURL+SetupServiceRemoveProjectProcedure,
@@ -136,6 +151,7 @@ func NewSetupServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 type setupServiceClient struct {
 	getSetup          *connect.Client[v1.GetSetupRequest, v1.GetSetupResponse]
 	addProject        *connect.Client[v1.AddProjectRequest, v1.AddProjectResponse]
+	setProjectCap     *connect.Client[v1.SetProjectCapRequest, v1.SetProjectCapResponse]
 	removeProject     *connect.Client[v1.RemoveProjectRequest, v1.RemoveProjectResponse]
 	listRepositories  *connect.Client[v1.ListRepositoriesRequest, v1.ListRepositoriesResponse]
 	getGitHubSettings *connect.Client[v1.GetGitHubSettingsRequest, v1.GetGitHubSettingsResponse]
@@ -150,6 +166,11 @@ func (c *setupServiceClient) GetSetup(ctx context.Context, req *connect.Request[
 // AddProject calls jidoka.v1.SetupService.AddProject.
 func (c *setupServiceClient) AddProject(ctx context.Context, req *connect.Request[v1.AddProjectRequest]) (*connect.Response[v1.AddProjectResponse], error) {
 	return c.addProject.CallUnary(ctx, req)
+}
+
+// SetProjectCap calls jidoka.v1.SetupService.SetProjectCap.
+func (c *setupServiceClient) SetProjectCap(ctx context.Context, req *connect.Request[v1.SetProjectCapRequest]) (*connect.Response[v1.SetProjectCapResponse], error) {
+	return c.setProjectCap.CallUnary(ctx, req)
 }
 
 // RemoveProject calls jidoka.v1.SetupService.RemoveProject.
@@ -183,6 +204,12 @@ type SetupServiceHandler interface {
 	// that is not a repository, a host that is not configured, and a repository
 	// Jidoka cannot reach.
 	AddProject(context.Context, *connect.Request[v1.AddProjectRequest]) (*connect.Response[v1.AddProjectResponse], error)
+	// SetProjectCap sets how many of a project's jobs may run at once, or lets
+	// any number when max_running_jobs is unset. It fails with
+	// FAILED_PRECONDITION for a project config.yaml lists, whose cap only
+	// config.yaml sets, with NOT_FOUND for one that is not connected, and with
+	// INVALID_ARGUMENT for a cap under 1.
+	SetProjectCap(context.Context, *connect.Request[v1.SetProjectCapRequest]) (*connect.Response[v1.SetProjectCapResponse], error)
 	// RemoveProject disconnects a repository that was added in the web app. It
 	// fails with FAILED_PRECONDITION for one that config.yaml lists, which only
 	// config.yaml can remove, and with NOT_FOUND for one that is not connected.
@@ -219,6 +246,12 @@ func NewSetupServiceHandler(svc SetupServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(setupServiceMethods.ByName("AddProject")),
 		connect.WithHandlerOptions(opts...),
 	)
+	setupServiceSetProjectCapHandler := connect.NewUnaryHandler(
+		SetupServiceSetProjectCapProcedure,
+		svc.SetProjectCap,
+		connect.WithSchema(setupServiceMethods.ByName("SetProjectCap")),
+		connect.WithHandlerOptions(opts...),
+	)
 	setupServiceRemoveProjectHandler := connect.NewUnaryHandler(
 		SetupServiceRemoveProjectProcedure,
 		svc.RemoveProject,
@@ -252,6 +285,8 @@ func NewSetupServiceHandler(svc SetupServiceHandler, opts ...connect.HandlerOpti
 			setupServiceGetSetupHandler.ServeHTTP(w, r)
 		case SetupServiceAddProjectProcedure:
 			setupServiceAddProjectHandler.ServeHTTP(w, r)
+		case SetupServiceSetProjectCapProcedure:
+			setupServiceSetProjectCapHandler.ServeHTTP(w, r)
 		case SetupServiceRemoveProjectProcedure:
 			setupServiceRemoveProjectHandler.ServeHTTP(w, r)
 		case SetupServiceListRepositoriesProcedure:
@@ -275,6 +310,10 @@ func (UnimplementedSetupServiceHandler) GetSetup(context.Context, *connect.Reque
 
 func (UnimplementedSetupServiceHandler) AddProject(context.Context, *connect.Request[v1.AddProjectRequest]) (*connect.Response[v1.AddProjectResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("jidoka.v1.SetupService.AddProject is not implemented"))
+}
+
+func (UnimplementedSetupServiceHandler) SetProjectCap(context.Context, *connect.Request[v1.SetProjectCapRequest]) (*connect.Response[v1.SetProjectCapResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("jidoka.v1.SetupService.SetProjectCap is not implemented"))
 }
 
 func (UnimplementedSetupServiceHandler) RemoveProject(context.Context, *connect.Request[v1.RemoveProjectRequest]) (*connect.Response[v1.RemoveProjectResponse], error) {

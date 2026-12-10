@@ -29,6 +29,15 @@ service SetupService {
     option (jidoka.v1.access) = ACCESS_ADMIN;
   }
 
+  // SetProjectCap sets how many of a project's jobs may run at once, or lets
+  // any number when max_running_jobs is unset. It fails with
+  // FAILED_PRECONDITION for a project config.yaml lists, whose cap only
+  // config.yaml sets, with NOT_FOUND for one that is not connected, and with
+  // INVALID_ARGUMENT for a cap under 1.
+  rpc SetProjectCap(SetProjectCapRequest) returns (SetProjectCapResponse) {
+    option (jidoka.v1.access) = ACCESS_ADMIN;
+  }
+
   // RemoveProject disconnects a repository that was added in the web app. It
   // fails with FAILED_PRECONDITION for one that config.yaml lists, which only
   // config.yaml can remove, and with NOT_FOUND for one that is not connected.
@@ -133,6 +142,10 @@ message Project {
   // problem says why Jidoka cannot reach the repository. It is empty when it
   // can.
   string problem = 4;
+  // max_running_jobs is how many of the project's jobs may run at once. A job
+  // past it waits in the queue until one of them stops. It is unset when any
+  // number may.
+  optional int32 max_running_jobs = 5;
 }
 
 // AddProjectRequest names the repository to connect.
@@ -144,6 +157,21 @@ message AddProjectRequest {
 
 // AddProjectResponse is the setup after the repository was connected.
 message AddProjectResponse {
+  // setup is the checklist and the repositories as they are now.
+  Setup setup = 1;
+}
+
+// SetProjectCapRequest names a project added in the web app and its cap.
+message SetProjectCapRequest {
+  // repository is the repository's name, as GetSetup reports it.
+  string repository = 1;
+  // max_running_jobs is how many of the project's jobs may run at once, from
+  // 1. Unset lets any number.
+  optional int32 max_running_jobs = 2;
+}
+
+// SetProjectCapResponse is the setup after the cap was set.
+message SetProjectCapResponse {
   // setup is the checklist and the repositories as they are now.
   Setup setup = 1;
 }

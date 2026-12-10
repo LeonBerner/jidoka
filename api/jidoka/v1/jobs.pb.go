@@ -1637,9 +1637,14 @@ type Job struct {
 	PullRequest *PullRequest `protobuf:"bytes,18,opt,name=pull_request,json=pullRequest,proto3" json:"pull_request,omitempty"`
 	// merge_gate is the merge gate's judgment of the pull request. It is unset
 	// when the merge gate did not run.
-	MergeGate     *MergeGate `protobuf:"bytes,19,opt,name=merge_gate,json=mergeGate,proto3" json:"merge_gate,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	MergeGate *MergeGate `protobuf:"bytes,19,opt,name=merge_gate,json=mergeGate,proto3" json:"merge_gate,omitempty"`
+	// waiting_for_project_cap is the cap of the job's project when that is what
+	// keeps its queued run from a runner: the project already runs that many
+	// jobs. It is 0 when the job runs, holds one of its project's places, or its
+	// project has no cap or a free place.
+	WaitingForProjectCap int32 `protobuf:"varint,20,opt,name=waiting_for_project_cap,json=waitingForProjectCap,proto3" json:"waiting_for_project_cap,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *Job) Reset() {
@@ -1803,6 +1808,13 @@ func (x *Job) GetMergeGate() *MergeGate {
 		return x.MergeGate
 	}
 	return nil
+}
+
+func (x *Job) GetWaitingForProjectCap() int32 {
+	if x != nil {
+		return x.WaitingForProjectCap
+	}
+	return 0
 }
 
 // Gate is an approval gate on a job, and how it was decided.
@@ -3786,7 +3798,7 @@ const file_jidoka_v1_jobs_proto_rawDesc = "" +
 	"\x0fnext_attempt_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\rnextAttemptAt\x129\n" +
 	"\n" +
 	"created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x19\n" +
-	"\bgiven_up\x18\x06 \x01(\bR\agivenUp\"\xe9\x05\n" +
+	"\bgiven_up\x18\x06 \x01(\bR\agivenUp\"\xa0\x06\n" +
 	"\x03Job\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12)\n" +
@@ -3815,7 +3827,8 @@ const file_jidoka_v1_jobs_proto_rawDesc = "" +
 	"\tparent_id\x18\x11 \x01(\tR\bparentId\x129\n" +
 	"\fpull_request\x18\x12 \x01(\v2\x16.jidoka.v1.PullRequestR\vpullRequest\x123\n" +
 	"\n" +
-	"merge_gate\x18\x13 \x01(\v2\x14.jidoka.v1.MergeGateR\tmergeGate\x1a9\n" +
+	"merge_gate\x18\x13 \x01(\v2\x14.jidoka.v1.MergeGateR\tmergeGate\x125\n" +
+	"\x17waiting_for_project_cap\x18\x14 \x01(\x05R\x14waitingForProjectCap\x1a9\n" +
 	"\vInputsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xf1\x02\n" +

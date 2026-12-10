@@ -308,6 +308,10 @@ func (s *Server) automationMessages(ctx context.Context) ([]*jidokav1.Automation
 	if err != nil {
 		return nil, err
 	}
+	held, err := s.places(ctx)
+	if err != nil {
+		return nil, err
+	}
 	loaded := s.state().factory
 	automations := make([]*jidokav1.Automation, 0, len(statuses))
 	for _, status := range statuses {
@@ -329,7 +333,7 @@ func (s *Server) automationMessages(ctx context.Context) ([]*jidokav1.Automation
 			Editable: status.Editable,
 		}
 		if last := status.LastJob; last != nil {
-			job := s.jobMessage(last.Job, jobStateOf(last.Job.State, running[last.ID]), effectiveRunsOnFrom(loaded, last.Job))
+			job := s.jobMessage(last.Job, jobStateOf(last.Job.State, running[last.ID]), effectiveRunsOnFrom(loaded, last.Job), held)
 			automation.LastJob = &jidokav1.LastJob{Job: job, Outcome: last.Outcome}
 		}
 		automations = append(automations, automation)
