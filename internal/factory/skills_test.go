@@ -1,8 +1,12 @@
 package factory
 
 import (
+	"errors"
+	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -147,5 +151,59 @@ func TestParseSkillReadsItsNameAndDescription(t *testing.T) {
 	skill, err = ParseSkill(withSkills()["skills/review/SKILL.md"])
 	if err != nil || skill != (Skill{Name: "review", Description: "Review a change."}) {
 		t.Fatalf("a skill with CRLF lines, a harness's own key and no body: skill = %+v, err = %v", skill, err)
+	}
+}
+
+func TestShippedHoldsEachSkillFolderAndNothingBesideIt(t *testing.T) {
+	for _, path := range []string{"pipelines/default.yaml", "skills/core/SKILL.md", "skills/core/playbooks/bug-fix.md", "skills/core/references/principles/fix-root-causes.md"} {
+		if _, err := fs.Stat(Shipped(), path); err != nil {
+			t.Errorf("Shipped() has no %s: %v", path, err)
+		}
+	}
+	for _, path := range []string{"skills/README.md", "skills/embed.go", "skills/.claude-plugin/plugin.json"} {
+		if _, err := fs.Stat(Shipped(), path); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("Shipped() has %s, which is in no skill: %v", path, err)
+		}
+	}
+}
+
+func TestUpgradeInstallsTheSkillsAndKeepsATeamsEdits(t *testing.T) {
+	directory := t.TempDir()
+	if _, err := Upgrade(directory, false); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := Load(directory)
+	if err != nil {
+		t.Fatalf("the shipped factory does not load: %v", err)
+	}
+	if loaded.Files["skills/core/SKILL.md"] == "" || len(loaded.Updates) != 0 {
+		t.Fatalf("files = %v, updates = %v", slices.Sorted(maps.Keys(loaded.Files)), loaded.Updates)
+	}
+	manifest, _, err := LoadManifest(directory)
+	if err != nil || manifest.Files["skills/core/SKILL.md"] == "" {
+		t.Fatalf("the manifest has no hash for the core skill: %v, err = %v", manifest.Files, err)
+	}
+
+	edited := "---\nname: core\ndescription: Our own router.\n---\nWork our way.\n"
+	if err := os.WriteFile(filepath.Join(directory, "skills", "core", "SKILL.md"), []byte(edited), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(directory, "skills", "core", "references")); err != nil {
+		t.Fatal(err)
+	}
+	result, err := Upgrade(directory, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range result.Entries {
+		if entry.Action != ActionCreated || !strings.HasPrefix(entry.Path, "skills/core/references/") {
+			t.Errorf("upgrade did %s to %s", entry.Action, entry.Path)
+		}
+	}
+	if body, _ := os.ReadFile(filepath.Join(directory, "skills", "core", "SKILL.md")); string(body) != edited || len(result.Entries) == 0 {
+		t.Fatalf("SKILL.md = %q after %d changes", body, len(result.Entries))
+	}
+	if _, err := Load(directory); err != nil {
+		t.Fatalf("the upgraded factory does not load: %v", err)
 	}
 }

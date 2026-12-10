@@ -20,7 +20,6 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	jidokaexamples "github.com/LeonBerner/jidoka/examples"
 	"github.com/LeonBerner/jidoka/internal/agentrunner"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/controlplane"
@@ -200,11 +199,8 @@ func startLatencySystem(b *testing.B, executor agentrunner.Executor) (string, st
 	b.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	b.Setenv("GH_TOKEN", "fixture-github")
 
-	files, err := fs.Sub(jidokaexamples.Files, "factory")
-	if err != nil {
-		b.Fatal(err)
-	}
-	err = fs.WalkDir(files, ".", func(name string, entry fs.DirEntry, err error) error {
+	files := factory.Shipped()
+	err := fs.WalkDir(files, ".", func(name string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() {
 			return err
 		}

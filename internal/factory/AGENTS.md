@@ -6,8 +6,8 @@ web app adds to them.
 ## Owns
 
 - `internal/factory`: `Load` and `FromSources`, which read and validate a `factory/` directory,
-  and `Upgrade`, which installs the starter factory from `examples/factory` against its
-  manifest.
+  and `Upgrade`, which installs what `Shipped` holds against the manifest: the starter factory
+  from `examples/factory` and each skill's folder from `skills/`.
 - `CheckSkills` and `ParseSkill` in `skills.go`, the one check of a skill. `internal/archtest`
   runs it on the repository's `skills/`.
 - The tables `automations`, `projects` and `factory_snapshots`.
