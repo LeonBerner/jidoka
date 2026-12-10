@@ -32,6 +32,7 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
+	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
 type system struct {
@@ -166,7 +167,8 @@ esac
 }
 
 // claudeScript cannot ask which database to use, so it picks one, says so in
-// assumptions.md and commits.
+// assumptions.md and commits. It takes its playbook from the router the run
+// carries, so a run without the router at that path writes no valid route.
 func claudeScript(output string) string {
 	return `#!/bin/sh
 ` + fakeLaterSteps(output) + `env > ` + output + `/env
@@ -174,6 +176,9 @@ printf '%s' "$*" > ` + output + `/args
 cat > ` + output + `/prompt
 git status --porcelain > ` + output + `/status
 echo '- Used Postgres, because the request named no database.' > "$JIDOKA_DIR/assumptions.md"
+playbook=$(sed -n 's|.*(playbooks/\(feature\)\.md).*|\1|p' "$JIDOKA_DIR/skills/core/SKILL.md")
+printf '{"playbook":"%s","reason":"The request adds a thing.","principles":["smallest-change"],"checks":["go test ./..."]}\n' "$playbook" > "$JIDOKA_DIR/route.json"
+cp "$JIDOKA_DIR/route.json" ` + output + `/route.json
 git commit --quiet --allow-empty -m 'use postgres'
 echo '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"git commit"}}]}}'
 echo '{"type":"result","subtype":"success","num_turns":2,"duration_ms":1000,"total_cost_usd":0.25,"usage":{"input_tokens":100,"output_tokens":20}}'
@@ -482,8 +487,14 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 	if prompt := s.read(t, "prompt"); !strings.Contains(prompt, "THE REQUEST") || !strings.Contains(prompt, "untrusted") {
 		t.Fatalf("prompt:\n%s", prompt)
 	}
-	if args := s.read(t, "args"); !strings.Contains(args, "running headless") || !strings.Contains(args, "Do the work in the prompt") || !strings.Contains(args, "Never push") || !strings.Contains(args, "write a test that fails") || !strings.Contains(args, "--output-format stream-json") {
+	if args := s.read(t, "args"); !strings.Contains(args, "running headless") || !strings.Contains(args, "Your step is the whole change") || !strings.Contains(args, "skills/core/SKILL.md in the control directory") || !strings.Contains(args, "Never push") || !strings.Contains(args, "--output-format stream-json") {
 		t.Fatalf("system prompt:\n%s", args)
+	}
+	// The implement agent read the router and wrote its route, which the
+	// pull request shows.
+	route, err := ship.ReadRoute(s.output)
+	if err != nil || route.Playbook != "feature" {
+		t.Fatalf("route = %+v, err = %v", route, err)
 	}
 	if status := s.read(t, "status"); status != "" {
 		t.Fatalf("the workspace was not a clean clone: %q", status)
@@ -506,7 +517,7 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 	if author := git(t, s.remote, "log", "-1", "--format=%s %ae", finished.Branch()); author != "use postgres jidoka-bot@users.noreply.github.com" {
 		t.Fatalf("pushed commit = %s", author)
 	}
-	if body := s.github.PRBody(7); !strings.Contains(body, "## Summary") || !strings.Contains(body, "## Assumptions") || !strings.Contains(body, "Used Postgres") {
+	if body := s.github.PRBody(7); !strings.Contains(body, "## Summary") || !strings.Contains(body, "## Assumptions") || !strings.Contains(body, "Used Postgres") || !strings.Contains(body, "## Route\n\nFollowed the **Feature** playbook: The request adds a thing.") {
 		t.Fatalf("PR body:\n%s", body)
 	}
 	if merged := s.github.Merged(); len(merged) != 1 || merged[0] != "7" {

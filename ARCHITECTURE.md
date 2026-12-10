@@ -94,7 +94,9 @@ flowchart LR
 A job has one pipeline, resolved pipeline `vars` (exposed as `JIDOKA_INPUT_<NAME>`), and one fixed
 branch, `jidoka/<job id>`. A fresh run starts at the first step in an empty workspace. Steps
 run headless without mid-step Q&A; when an agent guesses, it writes each guess to `assumptions.md`,
-and the publish step puts them in the pull request.
+and the publish step puts them in the pull request. The implement agent follows a playbook from
+the router skill and says which in `route.json`, and `jidoka pr open` ends the pull request's
+body with that route.
 
 Between runs, Jidoka keeps what a step pushed to Git, the job log, and (when a run fails
 after `checkout` or pauses at a `gate:` step) a **workspace checkpoint** in `run_checkpoints`
