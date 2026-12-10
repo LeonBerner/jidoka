@@ -133,7 +133,9 @@ refuses a value that is not a full SHA, and saves no checkpoint for the run.
    again when the slot is free.
 
 Each message is independent of the others on the stream. The control plane may answer
-messages for different runs out of order.
+messages for different runs out of order. It answers at most 16 `heartbeat`, `events` and
+`completion` messages of a stream at once, and reads no more from the stream until one is
+answered.
 
 ### Leases and cancellation
 

@@ -14,6 +14,12 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
+// maxAnswering is how many of a runner's messages its stream answers at once.
+// A run has at most one batch of events and one completion unanswered, so this
+// holds back only a runner with more than eight runs reporting at the same
+// moment, and only until an answer is sent.
+const maxAnswering = 16
+
 // connectRunner serves a runner's stream. It opens with the runner's hello
 // and the control plane's welcome. From then on, each Ready is answered with
 // a run as soon as one is queued that the runner can take, a heartbeat, events
@@ -60,9 +66,11 @@ func (s *Server) connectRunner(ctx context.Context, stream *connect.BidiStream[r
 		}
 	}()
 	// A completion can take the control plane a while, so each message is
-	// answered on its own and the stream goes on meanwhile.
+	// answered on its own and the stream goes on meanwhile, up to
+	// maxAnswering at once.
 	var answering sync.WaitGroup
 	defer answering.Wait()
+	answers := make(chan struct{}, maxAnswering)
 	readies := 0
 	assign := func() error {
 		for readies > 0 {
@@ -107,7 +115,13 @@ func (s *Server) connectRunner(ctx context.Context, stream *connect.BidiStream[r
 					return err
 				}
 			default:
+				select {
+				case answers <- struct{}{}:
+				case <-ctx.Done():
+					return ctx.Err()
+				}
 				answering.Go(func() {
+					defer func() { <-answers }()
 					if answer := session.answer(ctx, message); answer != nil {
 						_ = out.send(*answer)
 					}

@@ -53,8 +53,10 @@ The control plane's HTTP server, and the web app it embeds.
   stream and `Exchange` call, so the long poll cannot drift from the stream. Only a runner token
   reaches it (`requireRunner`), and it acts only on runs assigned to that runner (`ownedRun`). The
   runner stream also lives past the server timeouts and ends on `feed.close`. A run it assigned or
-  heard a heartbeat for gets a Cancel as soon as its job changes. `Serve` speaks h2c, because a
-  bidi stream needs HTTP/2.
+  heard a heartbeat for gets a Cancel as soon as its job changes. It answers at most
+  `maxAnswering` of the runner's messages at once and reads no more meanwhile
+  (`TestAStreamAnswersABoundedNumberOfMessagesAtOnce`). `Serve` speaks h2c, because a bidi
+  stream needs HTTP/2.
 - Request handling keeps no state that changes an answer, so any `api` replica answers a
   request the same ([ADR 0018](../../docs/adr/0018-a-stateless-api-tier.md)). `allowSignIn`
   asks identity, which keeps the sign-in limit in the database. The GitHub lookup cache is per
