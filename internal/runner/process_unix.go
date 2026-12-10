@@ -15,19 +15,22 @@ import (
 	"time"
 )
 
-func configureProcess(cmd *exec.Cmd) {
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+// configureProcess starts cmd in a process group of its own, as user. A nil
+// user is the runner's own. From root to any other user, the kernel clears
+// every capability, so a step keeps none of the runner's.
+func configureProcess(cmd *exec.Cmd, user *syscall.Credential) {
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Credential: user}
 }
 
-func terminateProcessTree(process *os.Process, owners ...string) error {
+func terminateProcessTree(process *os.Process, owner processOwner) error {
 	if process == nil {
 		return nil
 	}
 	// Snapshot ancestry before stopping the harness: tool PTYs can create their
 	// own process groups, so signalling only the harness group misses them.
 	descendants, scanErr := processDescendants(process.Pid)
-	if len(owners) > 0 && owners[0] != "" {
-		owned, err := ownedProcesses(owners[0])
+	if owner.marker != "" {
+		owned, err := ownedProcesses(owner)
 		scanErr = errors.Join(scanErr, err)
 		seen := map[int]bool{process.Pid: true}
 		for _, pid := range descendants {
@@ -134,14 +137,18 @@ func processDescendants(root int) ([]int, error) {
 // A random per-execution marker is inherited by tools even after their parent
 // exits. Do not log ps output: it contains process environments. This is cleanup
 // ownership, not a sandbox; tools can deliberately remove inherited variables.
-func ownedProcesses(owner string) ([]int, error) {
+// ps runs as the step's user: a root runner without CAP_SYS_PTRACE cannot read
+// another user's environments, so it would miss every detached process.
+func ownedProcesses(owner processOwner) ([]int, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	raw, err := exec.CommandContext(ctx, "ps", "axeww", "-o", "pid=,command=").Output()
+	scan := exec.CommandContext(ctx, "ps", "axeww", "-o", "pid=,command=")
+	scan.SysProcAttr = &syscall.SysProcAttr{Credential: owner.user}
+	raw, err := scan.Output()
 	if err != nil {
 		return nil, fmt.Errorf("enumerate owned command processes: %w", err)
 	}
-	marker := "JIDOKA_PROCESS_OWNER=" + owner
+	marker := "JIDOKA_PROCESS_OWNER=" + owner.marker
 	var result []int
 	for _, line := range strings.Split(string(raw), "\n") {
 		fields := strings.Fields(line)

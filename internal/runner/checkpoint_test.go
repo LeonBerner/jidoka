@@ -130,6 +130,28 @@ printf 'Published after resume.\n' > "$JIDOKA_DIR/result.md"
 	}
 }
 
+// The steps before a resume own the control directory. A link one leaves
+// where a checkpoint restores a control file is replaced, never written
+// through, so a runner that runs as root writes nothing outside the run.
+func TestARestoredControlFileReplacesALinkAStepLeft(t *testing.T) {
+	outside := filepath.Join(t.TempDir(), "outside")
+	if err := os.WriteFile(outside, []byte("the runner's\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	request := stepsRequest(
+		runnerv1.Step{Name: "checkout", Run: `ln -s '` + outside + `' "$JIDOKA_DIR/assumptions.md"`},
+		runnerv1.Step{Name: "review", Run: `test ! -L "$JIDOKA_DIR/assumptions.md" && grep -qx restored "$JIDOKA_DIR/assumptions.md"`},
+	)
+	request.ResumeFromStep = "review"
+	request.Checkpoint = &runnerv1.Checkpoint{FailedStep: "review", ControlFiles: map[string]string{"assumptions.md": "restored\n"}}
+	if result, _ := run(t, request); result.State != StateSucceeded {
+		t.Fatalf("result = %+v", result)
+	}
+	if body, err := os.ReadFile(outside); err != nil || string(body) != "the runner's\n" {
+		t.Fatalf("the file the link named = %q, %v; want it unchanged", body, err)
+	}
+}
+
 func TestCheckpointNotCapturedWhenCheckoutFails(t *testing.T) {
 	req := stepsRequest(
 		runnerv1.Step{Name: "checkout", Run: `echo "clone failed" >&2; exit 1`},

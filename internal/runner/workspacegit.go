@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"slices"
 	"strings"
+	"syscall"
 )
 
 // workspaceGit runs git on the host against a run's workspace. Steps can write
@@ -18,11 +19,14 @@ import (
 // diff and merge drivers, credential helpers, pagers, signing and transports
 // that run commands. It is the only way runner code runs git; see
 // TestOnlyWorkspaceGitRunsGit. With a sandbox, git runs inside it as the
-// steps do, so whatever these settings miss stays confined.
+// steps do, so whatever these settings miss stays confined. Git runs as the
+// steps' user too, so it trusts the repository a step made and owns what it
+// writes there.
 type workspaceGit struct {
 	dir     string
 	env     []string
 	sandbox Sandbox
+	user    *syscall.Credential
 }
 
 // staticGitOverrides turn off every program git would run from a setting
@@ -53,11 +57,12 @@ var staticGitOverrides = [][2]string{
 	{"protocol.https.allow", "always"},
 }
 
-// openWorkspaceGit prepares git for dir. It reads the names of the
-// repository's settings, which runs nothing, to turn off the drivers, hooks
-// and helpers the repository defines under names of its own.
-func openWorkspaceGit(ctx context.Context, dir string, base []string, sandbox Sandbox) workspaceGit {
-	git := workspaceGit{dir: dir, env: workspaceGitEnv(base, staticGitOverrides), sandbox: sandbox}
+// openWorkspaceGit prepares git for the workspace's directory. It reads the
+// names of the repository's settings, which runs nothing, to turn off the
+// drivers, hooks and helpers the repository defines under names of its own.
+func openWorkspaceGit(ctx context.Context, workspace Workspace) workspaceGit {
+	base := checkpointGitEnv(workspace.Environment)
+	git := workspaceGit{dir: workspace.Directory, env: workspaceGitEnv(base, staticGitOverrides), sandbox: workspace.Sandbox, user: workspace.User}
 	names, err := git.output(ctx, "config", "--null", "--name-only", "--list")
 	if err != nil {
 		return git
@@ -152,7 +157,8 @@ func (g workspaceGit) tempDir() string {
 
 // withEnv returns git with extra environment entries, such as GIT_INDEX_FILE.
 func (g workspaceGit) withEnv(extra ...string) workspaceGit {
-	return workspaceGit{dir: g.dir, env: append(slices.Clone(g.env), extra...), sandbox: g.sandbox}
+	g.env = append(slices.Clone(g.env), extra...)
+	return g
 }
 
 func (g workspaceGit) command(ctx context.Context, args ...string) *exec.Cmd {
@@ -163,6 +169,7 @@ func (g workspaceGit) command(ctx context.Context, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	cmd.Dir = g.dir
 	cmd.Env = g.env
+	cmd.SysProcAttr = &syscall.SysProcAttr{Credential: g.user}
 	return cmd
 }
 

@@ -71,6 +71,9 @@ type Options struct {
 	Stderr        io.Writer
 	// Sandbox, when set, confines the process and everything it starts.
 	Sandbox Sandbox
+	// User, when set, is the OS user the process runs as. Nil is the
+	// runner's own user.
+	User *syscall.Credential
 	// ExtraFiles are open to the process from descriptor 3 on.
 	ExtraFiles []*os.File
 	// Secrets are values the process's output never shows, in the event log
@@ -120,6 +123,14 @@ func (err *RuntimeError) Error() string { return err.Cause.Error() }
 func (err *RuntimeError) Unwrap() error { return err.Cause }
 
 type processCleanupError struct{ error }
+
+// processOwner names the processes of one step. Each process the step starts
+// inherits marker as JIDOKA_PROCESS_OWNER, and runs as user, or as the
+// runner's own user when user is nil.
+type processOwner struct {
+	marker string
+	user   *syscall.Credential
+}
 
 type processWait struct {
 	state *os.ProcessState
@@ -195,12 +206,13 @@ func Execute(ctx context.Context, options Options) (result Result, returnErr err
 	command.Dir = directory
 	command.ExtraFiles = options.ExtraFiles
 	command.Env = append(append([]string(nil), options.Environment...), "JIDOKA_RUN_ID="+runID)
-	processOwner, err := randomID("owner", 16)
+	marker, err := randomID("owner", 16)
 	if err != nil {
 		return completeFailure(&result, log, runDirectory, err)
 	}
-	command.Env = append(command.Env, "JIDOKA_PROCESS_OWNER="+processOwner)
-	configureProcess(command)
+	owner := processOwner{marker: marker, user: options.User}
+	command.Env = append(command.Env, "JIDOKA_PROCESS_OWNER="+owner.marker)
+	configureProcess(command, owner.user)
 
 	stdinReader, stdinWriter, err := os.Pipe()
 	if err != nil {
@@ -250,7 +262,7 @@ func Execute(ctx context.Context, options Options) (result Result, returnErr err
 	closeFiles(stdinReader, stdoutWriter, stderrWriter)
 	if err := log.append("process.started", "", fmt.Sprintf("pid=%d", command.Process.Pid)); err != nil {
 		_ = stdinWriter.Close()
-		_ = terminateProcessTree(command.Process, processOwner)
+		_ = terminateProcessTree(command.Process, owner)
 		_, _ = command.Process.Wait()
 		closeFiles(stdoutReader, stderrReader)
 		return completeFailure(&result, log, runDirectory, err)
@@ -278,7 +290,7 @@ func Execute(ctx context.Context, options Options) (result Result, returnErr err
 
 	closeInput := func() { _ = stdinWriter.Close() }
 	closeStreams := func() { closeFiles(stdoutReader, stderrReader) }
-	state, exitCode, outcome := supervise(ctx, command.Process, processOwner, options.Command.Timeout, options.Command.IdleTimeout, &lastOutput, processResult, inputResult, streamErrors, streamsDone, closeInput, closeStreams, options.Stdout, options.Stderr)
+	state, exitCode, outcome := supervise(ctx, command.Process, owner, options.Command.Timeout, options.Command.IdleTimeout, &lastOutput, processResult, inputResult, streamErrors, streamsDone, closeInput, closeStreams, options.Stdout, options.Stderr)
 	explainDenials(state)
 	var cleanupFailure *processCleanupError
 	result.CleanupUnconfirmed = errors.As(outcome, &cleanupFailure)
@@ -295,7 +307,7 @@ func Execute(ctx context.Context, options Options) (result Result, returnErr err
 	return result, nil
 }
 
-func supervise(ctx context.Context, process *os.Process, processOwner string, timeout, idleTimeout time.Duration, lastOutput *atomic.Int64, processResult <-chan processWait, inputResult <-chan error, streamErrors <-chan error, streamsDone <-chan struct{}, closeInput, closeStreams func(), outputWriters ...io.Writer) (State, int, error) {
+func supervise(ctx context.Context, process *os.Process, owner processOwner, timeout, idleTimeout time.Duration, lastOutput *atomic.Int64, processResult <-chan processWait, inputResult <-chan error, streamErrors <-chan error, streamsDone <-chan struct{}, closeInput, closeStreams func(), outputWriters ...io.Writer) (State, int, error) {
 	timer := time.NewTimer(timeout)
 	defer timer.Stop()
 	timeoutAt := time.Now().Add(timeout)
@@ -306,7 +318,7 @@ func supervise(ctx context.Context, process *os.Process, processOwner string, ti
 	// process result so callers can decide how to report the failure.
 	abort := func() processWait {
 		setOutputDeadline(time.Now(), outputWriters...)
-		cleanupErr := terminateProcessTree(process, processOwner)
+		cleanupErr := terminateProcessTree(process, owner)
 		closeInput()
 		closeStreams()
 		waited := <-processResult
@@ -330,7 +342,7 @@ func supervise(ctx context.Context, process *os.Process, processOwner string, ti
 					time.Sleep(20 * time.Millisecond)
 				}
 				setOutputDeadline(time.Now(), outputWriters...)
-				cleanupErr := terminateProcessTree(process, processOwner)
+				cleanupErr := terminateProcessTree(process, owner)
 				closeInput()
 				closeStreams()
 				if cleanupErr != nil {
@@ -352,7 +364,7 @@ func supervise(ctx context.Context, process *os.Process, processOwner string, ti
 	for {
 		select {
 		case waited := <-processResult:
-			killErr := terminateProcessTree(process, processOwner)
+			killErr := terminateProcessTree(process, owner)
 			closeInput()
 			drainDeadline := earlierDeadline(timeoutAt, time.Now().Add(outputDrainGrace))
 			setOutputDeadline(drainDeadline, outputWriters...)
