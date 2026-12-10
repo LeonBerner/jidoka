@@ -341,3 +341,41 @@ echo "Chose a patch." > "$JIDOKA_DIR/assumptions.md"`},
 		t.Fatalf("result = %+v", result)
 	}
 }
+
+// /tmp is open to every step user, so a step's temporary files go to its own
+// run, where another step user cannot read them, and end with it.
+func TestAStepUsersTemporaryFilesStayInItsRun(t *testing.T) {
+	s := newStepUserRunner(t, config.Sandbox{}, "nobody", "daemon")
+	pathFile, done := filepath.Join(s.output, "temporary"), filepath.Join(s.output, "done")
+	request := sandboxedRequest(fmt.Sprintf(`umask 022
+temporary="${TMPDIR:-/tmp}/jidoka-test-$$"
+echo "the run's temporary secret" > "$temporary"
+echo "$temporary" > %[1]s
+while [ ! -e %[2]s ]; do sleep 0.05; done`, pathFile, done))
+	results := make(chan runner.RunResult, 1)
+	go func() { results <- s.local.Execute(t.Context(), request) }()
+	var path string
+	for deadline := time.Now().Add(10 * time.Second); path == ""; time.Sleep(20 * time.Millisecond) {
+		body, _ := os.ReadFile(pathFile)
+		path = strings.TrimSpace(string(body))
+		if path == "" && time.Now().After(deadline) {
+			t.Fatalf("no temporary file in %s", pathFile)
+		}
+	}
+	if body, err := os.ReadFile(path); err != nil || !strings.Contains(string(body), "secret") {
+		t.Fatalf("the step's temporary file %s: %q, %v", path, body, err)
+	}
+	other := exec.Command("cat", path)
+	other.SysProcAttr = &syscall.SysProcAttr{Credential: s.users[1]}
+	output, err := other.CombinedOutput()
+	if err == nil || !strings.Contains(string(output), "Permission denied") {
+		t.Errorf("another step user read %s: %q, %v", path, output, err)
+	}
+	_ = os.WriteFile(done, nil, 0o644)
+	if result := <-results; result.State != runner.StateSucceeded {
+		t.Fatalf("result = %+v", result)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Errorf("%s outlived its run: %v", path, err)
+	}
+}

@@ -83,14 +83,16 @@ A step cannot:
   included;
 - read the environment of the runner or the control plane, or signal either;
 - change the factory in `/data`, which every later run gets its files from;
-- act on another run that goes at the same time: read or change its files, read its
-  environment, or signal or trace its processes.
+- act on another run that goes at the same time: read or change its run, its private `TMPDIR`
+  included, read its environment, or signal or trace its processes.
 
 A step can:
 
 - share the container's network with the other runs and the control plane, reach any host, and
   reach the control plane's API on `127.0.0.1:7331`, which still asks for a token;
-- see every process's command line, and use all of the container's CPU and memory.
+- see every process's command line, and use all of the container's CPU and memory;
+- read a file another run left in `/tmp`, when a tool wrote it there rather than to `TMPDIR`
+  and did not make it private.
 
 Steps share the container while they run. The runner reports isolation `none` (or `process` with
 [the sandbox](#the-sandbox)), because the container holds the control plane and every run, so a

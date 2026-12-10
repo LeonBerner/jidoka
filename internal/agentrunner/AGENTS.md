@@ -36,7 +36,8 @@ The runner daemon, and the local, Docker, Kubernetes and E2B ways it runs a run.
   root, two users with one UID, and a runner that is not root: only from root does the kernel
   clear every capability a step would inherit. It makes `data_directory` and `work/` mode
   `0711`, refuses to start when a user cannot reach `work/`, and gives each run's directory to
-  its user before the first step. Before a run's first step and before its directory is
+  its user before the first step. Without the sandbox, a run gets `TMPDIR` in its own `tmp/`,
+  since every step user can read `/tmp`. Before a run's first step and before its directory is
   removed, `killProcessesOf` kills every process of the seat's user and waits until none is
   left. A run whose user still has a process fails, and never starts beside it
   (`local_step_user_linux_test.go`). A step user belongs to the runner alone. `step_users` is a

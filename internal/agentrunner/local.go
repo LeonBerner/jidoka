@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"os/user"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -260,6 +261,16 @@ func (l *Local) Execute(ctx context.Context, request runnerv1.RunRequest) runner
 			return failure(err)
 		}
 		workspace.Sandbox, workspace.Environment = policy, environment
+	} else if held.user != nil {
+		// Every step user can read /tmp, so a run keeps its temporary files
+		// in its own directory, as the sandbox does.
+		temporary := filepath.Join(root, "tmp")
+		if err := os.Mkdir(temporary, 0o700); err != nil {
+			return failure(err)
+		}
+		workspace.Environment = append(slices.DeleteFunc(slices.Clone(workspace.Environment), func(variable string) bool {
+			return strings.HasPrefix(variable, "TMPDIR=") || strings.HasPrefix(variable, "CLAUDE_CODE_TMPDIR=")
+		}), "TMPDIR="+temporary, "CLAUDE_CODE_TMPDIR="+temporary)
 	}
 	// Steps that run as another user own their run, and nothing else.
 	if err := runner.Chown(root, held.user); err != nil {

@@ -276,11 +276,12 @@ capability, so a step keeps none.
 
 A run takes a user that no other running run holds, and gives it back when it ends. Its steps
 run as that user, with its primary group and no other groups. So does the git the runner runs
-on the run's workspace. The user owns its run's workspace, control directory and private home,
-and nothing else the runner writes. The runner makes `data_directory` and
-`data_directory/work` mode `0711`, so a user can reach its own run but cannot list the others.
-Every directory above `data_directory` must let each user pass through, or the runner refuses
-to start.
+on the run's workspace. The user owns its run's workspace, control directory, private home and
+private `TMPDIR`, and nothing else the runner writes. Every user can read and write `/tmp`, so
+without the sandbox the runner points `TMPDIR` at a directory in the run, as the sandbox does.
+The runner makes `data_directory` and `data_directory/work` mode `0711`, so a user can reach
+its own run but cannot list the others. Every directory above `data_directory` must let each
+user pass through, or the runner refuses to start.
 
 Before a run's first step, the runner kills every process of the run's user and waits until
 none is left. It does the same again when the run ends, before it removes the run's directory.
@@ -308,6 +309,8 @@ It does not stop everything:
   a token.
 - A step can read whatever its user can read on the machine, and the command line of every
   process.
+- Without the sandbox, a tool that writes to `/tmp` itself rather than to `TMPDIR` leaves files
+  there that outlive the run, and other runs can read them unless the tool makes them private.
 
 With `sandbox.enabled: true` as well, bwrap runs as each run's user and confines each step to
 its own run. The startup check then runs bwrap as each step user, so it fails when one of them
