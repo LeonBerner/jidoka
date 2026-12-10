@@ -30,14 +30,23 @@ type Automation struct {
 	// spec is what the automation does and when.
 	Spec *AutomationSpec `protobuf:"bytes,2,opt,name=spec,proto3" json:"spec,omitempty"`
 	// next_due is when the schedule starts the automation next. It is unset for an
-	// automation that has no schedule.
+	// automation that has no schedule, and for one that is paused.
 	NextDue *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=next_due,json=nextDue,proto3" json:"next_due,omitempty"`
 	// editable is true for an automation saved in Jidoka, which can be updated
 	// and deleted here. An automation from a file changes in its file.
 	Editable bool `protobuf:"varint,4,opt,name=editable,proto3" json:"editable,omitempty"`
 	// last_job is the job the automation started last. It is unset until the
 	// automation has run.
-	LastJob       *LastJob `protobuf:"bytes,5,opt,name=last_job,json=lastJob,proto3" json:"last_job,omitempty"`
+	LastJob *LastJob `protobuf:"bytes,5,opt,name=last_job,json=lastJob,proto3" json:"last_job,omitempty"`
+	// created_by is the GitHub login of the person an automation saved in Jidoka
+	// acts for: the person who saved it, or the owner of the token they saved it
+	// with. It is empty for an automation from a file and for one saved with a
+	// token made on the host.
+	CreatedBy string `protobuf:"bytes,6,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
+	// paused is true while the schedule starts no jobs for the automation,
+	// because the person it acts for is disabled or can no longer start jobs. It
+	// starts them again once that person can. A person can still run it by hand.
+	Paused        bool `protobuf:"varint,7,opt,name=paused,proto3" json:"paused,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -105,6 +114,20 @@ func (x *Automation) GetLastJob() *LastJob {
 		return x.LastJob
 	}
 	return nil
+}
+
+func (x *Automation) GetCreatedBy() string {
+	if x != nil {
+		return x.CreatedBy
+	}
+	return ""
+}
+
+func (x *Automation) GetPaused() bool {
+	if x != nil {
+		return x.Paused
+	}
+	return false
 }
 
 // AutomationSpec is what an automation does and when it does it.
@@ -943,14 +966,17 @@ var File_jidoka_v1_automations_proto protoreflect.FileDescriptor
 
 const file_jidoka_v1_automations_proto_rawDesc = "" +
 	"\n" +
-	"\x1bjidoka/v1/automations.proto\x12\tjidoka.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16jidoka/v1/access.proto\x1a\x14jidoka/v1/jobs.proto\x1a\x13jidoka/v1/mcp.proto\"\xd1\x01\n" +
+	"\x1bjidoka/v1/automations.proto\x12\tjidoka.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16jidoka/v1/access.proto\x1a\x14jidoka/v1/jobs.proto\x1a\x13jidoka/v1/mcp.proto\"\x88\x02\n" +
 	"\n" +
 	"Automation\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12-\n" +
 	"\x04spec\x18\x02 \x01(\v2\x19.jidoka.v1.AutomationSpecR\x04spec\x125\n" +
 	"\bnext_due\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\anextDue\x12\x1a\n" +
 	"\beditable\x18\x04 \x01(\bR\beditable\x12-\n" +
-	"\blast_job\x18\x05 \x01(\v2\x12.jidoka.v1.LastJobR\alastJob\"\x80\x03\n" +
+	"\blast_job\x18\x05 \x01(\v2\x12.jidoka.v1.LastJobR\alastJob\x12\x1d\n" +
+	"\n" +
+	"created_by\x18\x06 \x01(\tR\tcreatedBy\x12\x16\n" +
+	"\x06paused\x18\a \x01(\bR\x06paused\"\x80\x03\n" +
 	"\x0eAutomationSpec\x12\x1e\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +

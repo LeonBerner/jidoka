@@ -926,4 +926,6 @@ The prompt goes here.
 
 Quote `schedule`, because a cron line can start with `*`. Omit `schedule` (and `timezone`) for a manual automation that runs only when triggered by hand or via API.
 
+An automation saved on the **Automations** page acts for the person who saved it. Its schedule pauses while that person cannot start jobs, and resumes when they can again ([Tokens, invites and users](configuration.md#tokens-invites-and-users)).
+
 `repo` must be in `github.repositories` (or added in Settings → Projects for UI-managed automations), `pipeline` must name a pipeline, and `vars` (when present) must satisfy that pipeline's declared `inputs:`. Missed scheduled runs collapse into one, and no job starts while the automation's last one is active (including while `waiting` at a gate). An automated job can pause at a `gate:` step only if that gate sets a `timeout:` so it cannot stall its schedule indefinitely; reaching a gate with no `timeout:` fails the automated job immediately. To run one now, open **Automations** in the web app, or call `jidoka.v1.AutomationService/RunAutomation` with a token and the automation's `name`, plus any of `prompt`, `repository`, `baseBranch`, `pipeline`, `harness`, `model`, `runsOn` and `inputs` to override that field for that run only. Every run appears as a normal job on the **Jobs** page.

@@ -29,9 +29,12 @@ type SavedAutomation struct {
 	Model      string            `json:"model,omitempty"`
 	RunsOn     []string          `json:"runs_on,omitempty"`
 	Vars       map[string]string `json:"vars,omitempty"`
-	CreatedBy  string            `json:"created_by,omitempty"`
-	CreatedAt  time.Time         `json:"created_at"`
-	UpdatedAt  time.Time         `json:"updated_at"`
+	// CreatedBy is the ID of the user the automation acts for: the person
+	// who saved it, or the owner of the token they saved it with. It is empty
+	// for one saved with a token made on the host.
+	CreatedBy string    `json:"created_by,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // savedAutomation reads an automation as the database keeps it.

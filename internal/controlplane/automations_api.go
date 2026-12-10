@@ -40,7 +40,9 @@ func (a automationAPI) CreateAutomation(ctx context.Context, request *connect.Re
 		return nil, connect.NewError(connect.CodeAlreadyExists, fmt.Errorf("an automation named %q already exists in factory/automations/", automation.Name))
 	}
 	caller, _ := principalFromContext(ctx)
-	automation.CreatedBy = caller.Name
+	if automation.CreatedBy, err = s.identity.ActsFor(ctx, caller.maker()); err != nil {
+		return nil, apiError(err)
+	}
 	created, err := s.factoryStore.CreateAutomation(ctx, automation)
 	switch {
 	case errors.Is(err, factory.ErrAutomationExists):
@@ -312,6 +314,14 @@ func (s *Server) automationMessages(ctx context.Context) ([]*jidokav1.Automation
 	if err != nil {
 		return nil, err
 	}
+	users, err := s.identity.ListUsers(ctx)
+	if err != nil {
+		return nil, err
+	}
+	logins := make(map[string]string, len(users))
+	for _, user := range users {
+		logins[user.ID] = user.GitHubLogin
+	}
 	loaded := s.state().factory
 	automations := make([]*jidokav1.Automation, 0, len(statuses))
 	for _, status := range statuses {
@@ -329,8 +339,10 @@ func (s *Server) automationMessages(ctx context.Context) ([]*jidokav1.Automation
 				RunsOn:     status.RunsOn,
 				Inputs:     status.Vars,
 			},
-			NextDue:  timestampPointer(status.NextDue),
-			Editable: status.Editable,
+			NextDue:   timestampPointer(status.NextDue),
+			Editable:  status.Editable,
+			CreatedBy: logins[status.CreatedBy],
+			Paused:    status.Paused,
 		}
 		if last := status.LastJob; last != nil {
 			job := s.jobMessage(last.Job, jobStateOf(last.Job.State, running[last.ID]), effectiveRunsOnFrom(loaded, last.Job), held)

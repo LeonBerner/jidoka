@@ -320,7 +320,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		return nil, err
 	}
 	intake.Orchestrator = durable
-	schedule := sources.NewSchedule(store, stores.Factory, loaded.Automations, log)
+	schedule := sources.NewSchedule(store, stores.Factory, stores.Identity.MayStartJobs, loaded.Automations, log)
 	schedule.Intake = intake
 	server = &Server{
 		linear:               linear,

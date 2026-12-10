@@ -296,6 +296,13 @@ their role to one that could not hold it: a member or viewer keeps only operator
 do no more than their role. A token made with
 `jidoka token create` belongs to no one.
 
+An automation saved in the web app or the API acts for the person who saved it, or for the owner
+of the token they saved it with, and **Automations** shows who that is. Its schedule starts jobs
+only while that person can start jobs: disabling them or making them a viewer pauses it, and
+enabling them or giving back a role that starts jobs resumes it. Anyone who can start jobs can
+still run a paused automation by hand. An automation saved with a token that belongs to no one,
+and one in `factory/automations/`, never pauses.
+
 An invite for a GitHub login is for the account that has that login when the invite is made:
 `jidoka invite create` and **Settings → Team** look up its numeric user ID on GitHub. Only that
 account can accept it, and only through the invite's link, even if it later changes its login.

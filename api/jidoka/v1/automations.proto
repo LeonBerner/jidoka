@@ -65,7 +65,7 @@ message Automation {
   // spec is what the automation does and when.
   AutomationSpec spec = 2;
   // next_due is when the schedule starts the automation next. It is unset for an
-  // automation that has no schedule.
+  // automation that has no schedule, and for one that is paused.
   google.protobuf.Timestamp next_due = 3;
   // editable is true for an automation saved in Jidoka, which can be updated
   // and deleted here. An automation from a file changes in its file.
@@ -73,6 +73,15 @@ message Automation {
   // last_job is the job the automation started last. It is unset until the
   // automation has run.
   LastJob last_job = 5;
+  // created_by is the GitHub login of the person an automation saved in Jidoka
+  // acts for: the person who saved it, or the owner of the token they saved it
+  // with. It is empty for an automation from a file and for one saved with a
+  // token made on the host.
+  string created_by = 6;
+  // paused is true while the schedule starts no jobs for the automation,
+  // because the person it acts for is disabled or can no longer start jobs. It
+  // starts them again once that person can. A person can still run it by hand.
+  bool paused = 7;
 }
 
 // AutomationSpec is what an automation does and when it does it.

@@ -43,6 +43,15 @@ test("a schedule reads in words first, with its cron and timezone, and the cron 
   expect(query("[data-override]", row("triage")).textContent).toMatch(/Codex\s*gpt-5-codex/);
 });
 
+test("a paused automation is not due, and says whose account holds it", () => {
+  const paused = automation({ name: "held", spec: { repository: "acme/api", pipeline: "default", schedule: "0 9 * * *", timezone: "UTC", prompt: "Sweep." }, editable: true, createdBy: "alice", paused: true });
+  const list = listOf([paused]);
+  const due = query('tr[data-automation="held"] [data-column="due"]', list);
+  expect(due.querySelector("[data-next-due]")).toBe(null);
+  expect(query("[data-paused]", due).textContent).toBe("Paused");
+  expect(query("[data-paused]", due).title).toBe("Paused while alice cannot start jobs");
+});
+
 test("an automation from a file is badged and read only, and one saved in Jidoka can be edited and deleted", () => {
   const list = listOf([weekdays, manual]);
   const file = query('tr[data-automation="nightly-review"]', list);

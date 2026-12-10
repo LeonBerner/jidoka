@@ -28,6 +28,9 @@ Who can act: team members, their browser sessions, invites, API tokens and GitHu
   their role revokes each owned token the new role could not hold: for anyone but an admin, a
   runner token or an operator token that can do more than the role (`mayHold`,
   `TestDemotingAUserRevokesTheTokensTheirRoleCannotHold`).
+- `ActsFor` is the user a caller acts for, the same owner a token they make gets.
+  `MayStartJobs` is true only for a user who exists, is not disabled and has a role that starts
+  jobs; the schedule asks it before an automation that user saved starts a job.
 - A change to a user's role or status keeps at least one active admin (`ErrLastAdmin`,
   `TestConcurrentUpdateUserLastAdminPreserved`).
 - An OAuth transaction is consumed once (`TestConcurrentConsumeOAuthTransactionSingleUse`).

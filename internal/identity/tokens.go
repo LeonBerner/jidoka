@@ -119,6 +119,19 @@ func (maker Maker) owner(ctx context.Context, tx transaction) (sql.NullString, e
 	return owner, nil
 }
 
+// ActsFor is the user maker acts for: the user signed in, or the owner of the
+// token used. It is empty for a token made on the host, which acts for no one.
+func (s *Store) ActsFor(ctx context.Context, maker Maker) (string, error) {
+	if maker.TokenID == "" {
+		return maker.UserID, nil
+	}
+	owner, err := s.pool.GetActiveTokenOwner(ctx, maker.TokenID)
+	if err != nil {
+		return "", found(err)
+	}
+	return owner.String, nil
+}
+
 // CreateToken stores a new token made on the host with a role and full scope,
 // returning its only plaintext copy.
 func (s *Store) CreateToken(ctx context.Context, name, role string) (string, error) {
