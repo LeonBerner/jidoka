@@ -265,8 +265,9 @@ func ignoreStateDirectory(directory string, output io.Writer) error {
 	return nil
 }
 
-// installFactory copies the starter factory without replacing the team's files
-// and records the shipped file hashes in factory/manifest.yaml.
+// installFactory copies the shipped factory files, the starter factory and the
+// skills, without replacing the team's files, and records their hashes in
+// factory/manifest.yaml.
 func installFactory(directory string, output io.Writer) error {
 	factoryDir := filepath.Join(directory, starterFactory)
 	if err := ensureDirectory(factoryDir); err != nil {

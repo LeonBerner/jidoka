@@ -3,6 +3,7 @@ package factory
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -18,7 +19,7 @@ const maxFactoryFiles = 4 << 20
 
 var (
 	errNoPipelines = errors.New("has no pipelines")
-	errFilesTooBig = fmt.Errorf("agents, prompts and scripts must add up to less than %d MiB", maxFactoryFiles>>20)
+	errFilesTooBig = fmt.Errorf("agents, prompts, scripts and skills must add up to less than %d MiB", maxFactoryFiles>>20)
 )
 
 // A sourceKind is a directory of factory files. Named kinds hold one
@@ -26,15 +27,55 @@ var (
 // files that steps read, reported by path.
 type sourceKind struct {
 	directory string
-	pattern   string
-	label     string
+	// pattern matches the name of each file in directory. A nested kind has
+	// none: its files are at any depth in the folders in directory.
+	pattern string
+	nested  bool
+	label   string
+	// carried files go into every run's control directory, so together
+	// they stay under maxFactoryFiles.
+	carried bool
 }
 
 func (k sourceKind) named() bool { return k.label != "" }
 
-// carried reports whether runs carry these files into their control directory.
-func (k sourceKind) carried() bool {
-	return k.directory == "agents" || k.directory == "prompts" || k.directory == "scripts"
+// holds reports whether file, a path in the kind's directory, is one of its
+// files.
+func (k sourceKind) holds(file string) bool {
+	if k.nested {
+		return strings.Contains(file, "/")
+	}
+	match, _ := filepath.Match(k.pattern, file)
+	return match
+}
+
+// find lists the kind's files in a factory directory, by their paths in it.
+func (k sourceKind) find(directory string) ([]string, error) {
+	var paths []string
+	if !k.nested {
+		matches, err := filepath.Glob(filepath.Join(directory, k.directory, k.pattern))
+		for _, match := range matches {
+			paths = append(paths, k.directory+"/"+filepath.Base(match))
+		}
+		sort.Strings(paths)
+		return paths, err
+	}
+	root := filepath.Join(directory, k.directory)
+	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+		switch {
+		case path == root && errors.Is(err, fs.ErrNotExist):
+			return nil
+		case err != nil || entry.IsDir():
+			return err
+		}
+		// The walk only visits paths under root, so Rel cannot fail.
+		file, _ := filepath.Rel(root, path)
+		if file = filepath.ToSlash(file); k.holds(file) {
+			paths = append(paths, k.directory+"/"+file)
+		}
+		return nil
+	})
+	return paths, err
 }
 
 // problem words an error under the kind's label, or under the file's path.
@@ -46,18 +87,31 @@ func (k sourceKind) problem(relative string, err error) error {
 }
 
 var (
-	agentsKind      = sourceKind{"agents", "*.md", "agent"}
-	automationsKind = sourceKind{"automations", "*.md", "automation"}
-	pipelinesKind   = sourceKind{"pipelines", "*.yaml", "pipeline"}
+	agentsKind      = sourceKind{directory: "agents", pattern: "*.md", label: "agent", carried: true}
+	automationsKind = sourceKind{directory: "automations", pattern: "*.md", label: "automation"}
+	pipelinesKind   = sourceKind{directory: "pipelines", pattern: "*.yaml", label: "pipeline"}
+	skillsKind      = sourceKind{directory: "skills", nested: true, carried: true}
 	// sourceKinds is read in this order, so agents are known before pipelines.
 	sourceKinds = []sourceKind{
 		agentsKind,
 		pipelinesKind,
-		{"prompts", "*.md", ""},
-		{"scripts", "*", ""},
+		{directory: "prompts", pattern: "*.md", carried: true},
+		{directory: "scripts", pattern: "*", carried: true},
+		skillsKind,
 		automationsKind,
 	}
 )
+
+// kindOf finds the kind of a factory file by its path.
+func kindOf(path string) (sourceKind, bool) {
+	directory, file, _ := strings.Cut(path, "/")
+	for _, kind := range sourceKinds {
+		if kind.directory == directory && kind.holds(file) {
+			return kind, true
+		}
+	}
+	return sourceKind{}, false
+}
 
 // Load reads and validates a factory directory.
 func Load(directory string) (*Factory, error) {
@@ -100,21 +154,19 @@ func readSources(directory string) (map[string]string, error) {
 	sources := map[string]string{}
 	total := 0
 	for _, kind := range sourceKinds {
-		paths, err := filepath.Glob(filepath.Join(directory, kind.directory, kind.pattern))
+		paths, err := kind.find(directory)
 		if err != nil {
 			return nil, kind.problem(kind.directory, err)
 		}
-		sort.Strings(paths)
-		for _, path := range paths {
-			relative := kind.directory + "/" + filepath.Base(path)
+		for _, relative := range paths {
 			if err := checkName(kind, relative); err != nil {
 				return nil, err
 			}
-			body, err := readFile(path)
+			body, err := readFile(filepath.Join(directory, filepath.FromSlash(relative)))
 			if err != nil {
 				return nil, kind.problem(relative, err)
 			}
-			if kind.carried() {
+			if kind.carried {
 				if total += len(body); total > maxFactoryFiles {
 					return nil, errFilesTooBig
 				}
@@ -131,7 +183,7 @@ func checkName(kind sourceKind, relative string) error {
 	if kind.named() && !validName.MatchString(strings.TrimSuffix(base, filepath.Ext(base))) {
 		return kind.problem(relative, fmt.Errorf("invalid file name %q", base))
 	}
-	if kind.carried() && !runnerv1.FilePath.MatchString(relative) {
+	if kind.carried && !runnerv1.FilePath.MatchString(relative) {
 		return kind.problem(relative, errors.New("invalid file name"))
 	}
 	return nil
@@ -191,12 +243,15 @@ func parse(sources map[string]string) (*Factory, error) {
 	factory.Pipelines = pipelines
 	total := 0
 	for path, body := range sources {
-		if directory, _, _ := strings.Cut(path, "/"); directory == "agents" || directory == "prompts" || directory == "scripts" {
+		if kind, _ := kindOf(path); kind.carried {
 			if total += len(body); total > maxFactoryFiles {
 				return nil, errFilesTooBig
 			}
 			factory.Files[path] = body
 		}
+	}
+	if err := errors.Join(CheckSkills(sources)...); err != nil {
+		return nil, err
 	}
 	if err := eachSource(sources, automationsKind, func(name, body string) error {
 		automation, err := parseAutomation(name, body)
@@ -219,22 +274,12 @@ func checkSources(sources map[string]string) error {
 		if len(body) > maxFileBytes {
 			return fmt.Errorf("%s must be under 1 MiB", path)
 		}
-		directory, file, _ := strings.Cut(path, "/")
-		found := false
-		for _, kind := range sourceKinds {
-			if kind.directory != directory {
-				continue
-			}
-			if match, _ := filepath.Match(kind.pattern, file); !match {
-				continue
-			}
-			if err := checkName(kind, path); err != nil {
-				return err
-			}
-			found = true
-		}
+		kind, found := kindOf(path)
 		if !found {
 			return fmt.Errorf("%s: not a factory file", path)
+		}
+		if err := checkName(kind, path); err != nil {
+			return err
 		}
 	}
 	return nil

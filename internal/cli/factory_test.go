@@ -3,13 +3,13 @@ package cli
 import (
 	"bytes"
 	"context"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
-	jidokaexamples "github.com/LeonBerner/jidoka/examples"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 )
@@ -31,6 +31,19 @@ func TestInitWritesFactoryManifestAndFactoryIsCurrent(t *testing.T) {
 	updates, err := factory.Check(factoryDir)
 	if err != nil || len(updates) != 0 {
 		t.Fatalf("updates = %+v, err = %v", updates, err)
+	}
+	manifest, _, err := factory.LoadManifest(factoryDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"skills/core/SKILL.md", "skills/core/playbooks/bug-fix.md"} {
+		want, err := fs.ReadFile(factory.Shipped(), path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := os.ReadFile(filepath.Join(factoryDir, filepath.FromSlash(path))); !bytes.Equal(got, want) || manifest.Files[path] != factory.HashBytes(want) {
+			t.Errorf("init wrote %s as %q, with %q in the manifest", path, got, manifest.Files[path])
+		}
 	}
 }
 
@@ -160,9 +173,9 @@ func TestFactoryUpgradeCLIHandlesUneditedEditedMissingAndForce(t *testing.T) {
 	}
 
 	// Verify unedited and missing files match shipped, and edited file was NOT overwritten.
-	wantPublishScript, _ := jidokaexamples.Files.ReadFile("factory/scripts/publish.sh")
-	wantReviseScript, _ := jidokaexamples.Files.ReadFile("factory/scripts/revise.sh")
-	wantPublishAgent, _ := jidokaexamples.Files.ReadFile("factory/agents/publish.md")
+	wantPublishScript, _ := fs.ReadFile(factory.Shipped(), "scripts/publish.sh")
+	wantReviseScript, _ := fs.ReadFile(factory.Shipped(), "scripts/revise.sh")
+	wantPublishAgent, _ := fs.ReadFile(factory.Shipped(), "agents/publish.md")
 
 	if got, _ := os.ReadFile(filepath.Join(factoryDir, "scripts", "publish.sh")); !bytes.Equal(got, wantPublishScript) {
 		t.Fatalf("scripts/publish.sh was not updated")

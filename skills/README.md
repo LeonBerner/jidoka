@@ -47,6 +47,9 @@ to read `core/SKILL.md` first.
 Every link between files is relative and stays inside this folder, so the folder works wherever
 it is installed. The Jidoka repository's tests check that, and that no skill depends on Jidoka.
 
+`embed.go` puts the skill folders inside the `jidoka` binary, which installs them in every
+factory it sets up and checks them each time the factory loads.
+
 ## Credit
 
 These skills take their ideas from [pstack](https://github.com/cursor/plugins/tree/main/pstack)

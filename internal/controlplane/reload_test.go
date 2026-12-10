@@ -172,6 +172,7 @@ linear:
 	writeFile(t, filepath.Join(rf.factoryDir, "agents", "review.md"), "---\nharness: claude\n---\nReview v1.\n")
 	writeFile(t, filepath.Join(rf.factoryDir, "prompts", "rules.md"), "New rules v2.\n")
 	writeFile(t, filepath.Join(rf.factoryDir, "scripts", "lint.sh"), "#!/bin/sh\necho lint\n")
+	writeFile(t, filepath.Join(rf.factoryDir, "skills", "core", "SKILL.md"), "---\nname: core\ndescription: Read first.\n---\n")
 	writeFile(t, filepath.Join(rf.factoryDir, "pipelines", "fast.yaml"), "description: Fast pipeline.\nsteps:\n  - name: work\n    agent: implement\n")
 	writeFile(t, filepath.Join(rf.factoryDir, "pipelines", "default.yaml"), "description: Default v2.\nsteps:\n  - name: work\n    run: echo new-step\n")
 	writeFile(t, filepath.Join(rf.factoryDir, "automations", "nightly.md"), "---\nschedule: \"0 9 * * *\"\ntimezone: UTC\nrepo: owner/beta\npipeline: fast\n---\nRun nightly checks.\n")
@@ -197,6 +198,7 @@ linear:
 		"agent updated: implement",
 		"prompt updated: rules.md",
 		"script added: lint.sh",
+		"skill file added: core/SKILL.md",
 		"automation added: nightly",
 	} {
 		if !slices.Contains(res.Changed, want) {
@@ -286,6 +288,20 @@ func TestReloadRejectsInvalidConfigOrFactoryAndKeepsPreviousState(t *testing.T) 
 		t.Cleanup(func() { writeFile(t, filepath.Join(rf.factoryDir, "pipelines", "default.yaml"), string(origPipeline)) })
 		status, _, errMsg := rf.postReload(t, rf.token)
 		if status != http.StatusBadRequest || !strings.Contains(errMsg, "nonexistent-agent") {
+			t.Fatalf("status = %d, err = %q", status, errMsg)
+		}
+		assertUnchanged(t)
+	})
+
+	t.Run("bad skill", func(t *testing.T) {
+		writeFile(t, filepath.Join(rf.factoryDir, "skills", "core", "SKILL.md"), "---\nname: core\n---\n")
+		t.Cleanup(func() {
+			if err := os.RemoveAll(filepath.Join(rf.factoryDir, "skills")); err != nil {
+				t.Error(err)
+			}
+		})
+		status, _, errMsg := rf.postReload(t, rf.token)
+		if status != http.StatusBadRequest || !strings.Contains(errMsg, "skill core: SKILL.md: front matter has no description") {
 			t.Fatalf("status = %d, err = %q", status, errMsg)
 		}
 		assertUnchanged(t)

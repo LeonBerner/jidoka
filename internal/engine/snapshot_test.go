@@ -119,6 +119,27 @@ func TestAReloadChangesOnlyTheRunsQueuedAfterIt(t *testing.T) {
 	}
 }
 
+func TestARunKeepsTheSkillsItWasQueuedWith(t *testing.T) {
+	withSkill := func(description string) *factory.Factory {
+		files := sourcesWith(quickPipeline, "rules")
+		files["skills/core/SKILL.md"] = "---\nname: core\ndescription: " + description + "\n---\nSee [the playbook](playbooks/fix.md).\n"
+		files["skills/core/playbooks/fix.md"] = description
+		return loadSources(t, files)
+	}
+	e := newSnapshotEngine(t, withSkill("Before."))
+	newJob(t, e, "api")
+	queueRuns(t, e)
+
+	e.Reload(withSkill("After."), 5*time.Minute, "bot-two", false, 0, e.Forges)
+	request, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}})
+	if err != nil || request == nil {
+		t.Fatalf("request = %+v, err = %v", request, err)
+	}
+	if !strings.Contains(request.Files["skills/core/SKILL.md"], "description: Before.") || request.Files["skills/core/playbooks/fix.md"] != "Before." {
+		t.Fatalf("the run lost the skills it was queued with: files = %v", request.Files)
+	}
+}
+
 func TestARunWithoutASnapshotUsesTheCurrentFactory(t *testing.T) {
 	e := newSnapshotEngine(t, loadSources(t, sourcesWith(shipPipeline, "rules one")))
 	job := newJob(t, e, "api")

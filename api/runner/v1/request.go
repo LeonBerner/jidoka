@@ -70,9 +70,9 @@ type RunRequest struct {
 	Vars    map[string]string `json:"vars,omitempty"`
 	Inputs  map[string]string `json:"inputs,omitempty"`
 	Prompt  string            `json:"prompt"`
-	// Files are the factory's prompts and scripts, by a path FilePath
-	// matches, such as prompts/plan.md. They are written to the control
-	// directory.
+	// Files are the factory's agents, prompts, scripts and skills, by a path
+	// FilePath matches, such as prompts/plan.md or skills/core/SKILL.md. They
+	// are written to the control directory.
 	Files         map[string]string `json:"files,omitempty"`
 	Steps         []Step            `json:"steps"`
 	TimeoutMillis int64             `json:"timeout_millis"`
@@ -93,8 +93,13 @@ type RunRequest struct {
 	Checkpoint     *Checkpoint `json:"checkpoint,omitempty"`
 }
 
-// FilePath is the form of a factory file a run carries.
-var FilePath = regexp.MustCompile(`^(agents|prompts|scripts)/[A-Za-z0-9][A-Za-z0-9_.-]*$`)
+// fileName is one part of a factory file's path. It never starts with a dot.
+const fileName = `[A-Za-z0-9][A-Za-z0-9_.-]*`
+
+// FilePath is the form of a factory file a run carries: a file in agents/,
+// prompts/ or scripts/, or a file at any depth in one skill's folder under
+// skills/, such as skills/core/playbooks/bug-fix.md.
+var FilePath = regexp.MustCompile(`^((agents|prompts|scripts)/` + fileName + `|skills/` + fileName + `(/` + fileName + `)+)$`)
 
 // ValidRunID reports whether value has the form run_ and 24 hex characters.
 func ValidRunID(value string) bool {

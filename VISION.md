@@ -32,8 +32,8 @@ file in your repository. It runs Codex on your VM every weekday at 9, and anyone
 
 ## Design rules
 
-- **Files in git are the source of truth.** `config.yaml`, pipelines, agents, prompts, and
-  scripts change by pull request. Automations can live in `factory/automations/` or be created
+- **Files in git are the source of truth.** `config.yaml`, pipelines, agents, prompts,
+  scripts and skills change by pull request. Automations can live in `factory/automations/` or be created
   in the web app.
 - **Ship no example jobs.** Jidoka installs one pipeline, `default`, and no saved jobs.
   Each team writes the jobs it uses.

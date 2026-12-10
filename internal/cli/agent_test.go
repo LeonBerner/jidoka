@@ -52,6 +52,45 @@ func TestAgentBuildsItsTurnFromTheControlDirectory(t *testing.T) {
 	}
 }
 
+func TestAgentListsTheSkillsAfterTheRulesInEveryHarness(t *testing.T) {
+	control := t.TempDir()
+	for path, body := range map[string]string{
+		"agents/review.md":             "---\nharness: codex\n---\nReview the branch.\n",
+		"prompts/rules.md":             "Run headless.\n",
+		"prompt.md":                    "Fix the toast.",
+		"skills/review/SKILL.md":       "---\nname: review\ndescription: Review a change.\n---\n",
+		"skills/core/SKILL.md":         "---\nname: core\ndescription: >-\n  Read first,\n  then the rest.\n---\nPick a playbook.\n",
+		"skills/core/playbooks/fix.md": "# Fix\n",
+	} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(control, path)), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(control, path), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("JIDOKA_REPO", "owner/repo")
+	t.Setenv("JIDOKA_BRANCH", "jidoka/7")
+	t.Setenv("JIDOKA_MODEL", "")
+
+	want := "You are working in a clone of owner/repo on branch jidoka/7.\nThe control directory is " + control + ". Files named below without a path are there.\n\n" +
+		"Run headless.\n\n" +
+		"Skills you can read. Open a SKILL.md when its description fits the task:\n" +
+		"- core: Read first, then the rest. (" + filepath.Join(control, "skills", "core", "SKILL.md") + ")\n" +
+		"- review: Review a change. (" + filepath.Join(control, "skills", "review", "SKILL.md") + ")\n\n" +
+		"Review the branch."
+	for _, name := range harness.Names() {
+		t.Setenv("JIDOKA_HARNESS", name)
+		system, _, agent, err := agentTurn(control, "review")
+		if err != nil || agent.Harness != name {
+			t.Fatalf("%s: agent = %+v, err = %v", name, agent, err)
+		}
+		if system != want {
+			t.Errorf("%s: system =\n%s\nwant\n%s", name, system, want)
+		}
+	}
+}
+
 func TestAgentNeedsAStep(t *testing.T) {
 	t.Setenv("JIDOKA_DIR", "")
 	var stdout, stderr bytes.Buffer

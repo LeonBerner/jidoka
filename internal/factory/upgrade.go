@@ -11,9 +11,12 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"testing/fstest"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	jidokaexamples "github.com/LeonBerner/jidoka/examples"
 	"github.com/LeonBerner/jidoka/internal/config"
+	jidokaskills "github.com/LeonBerner/jidoka/skills"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -79,13 +82,32 @@ type UpgradeResult struct {
 	ManifestUpdated bool
 }
 
-// Shipped returns the starter factory files embedded in this Jidoka binary.
+// Shipped returns the factory files embedded in this Jidoka binary: the
+// starter factory, and the files of each skill under skills/. It copies
+// both into one map, which is smaller than a file system that joins them.
 func Shipped() fs.FS {
-	sub, err := fs.Sub(jidokaexamples.Files, "factory")
+	starter, err := fs.Sub(jidokaexamples.Files, "factory")
 	if err != nil {
 		panic(err)
 	}
-	return sub
+	shipped := fstest.MapFS{}
+	add := func(files fs.FS, prefix string, keep func(path string) bool) {
+		err := fs.WalkDir(files, ".", func(path string, entry fs.DirEntry, err error) error {
+			if err != nil || entry.IsDir() || !keep(prefix+path) {
+				return err
+			}
+			body, err := fs.ReadFile(files, path)
+			shipped[prefix+path] = &fstest.MapFile{Data: body}
+			return err
+		})
+		if err != nil {
+			panic(err)
+		}
+	}
+	add(starter, "", func(string) bool { return true })
+	// Of skills/, only the files a run can carry ship.
+	add(jidokaskills.Files, skillsKind.directory+"/", runnerv1.FilePath.MatchString)
+	return shipped
 }
 
 // HashBytes returns the manifest digest format for a file body.

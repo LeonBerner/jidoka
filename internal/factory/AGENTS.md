@@ -1,13 +1,15 @@
 # internal/factory
 
-Loads a team's pipelines, agents, prompts, scripts and automations, and stores what the web app
-adds to them.
+Loads a team's pipelines, agents, prompts, scripts, skills and automations, and stores what the
+web app adds to them.
 
 ## Owns
 
 - `internal/factory`: `Load` and `FromSources`, which read and validate a `factory/` directory,
-  and `Upgrade`, which installs the starter factory from `examples/factory` against its
-  manifest.
+  and `Upgrade`, which installs what `Shipped` holds against the manifest: the starter factory
+  from `examples/factory` and each skill's folder from `skills/`.
+- `CheckSkills` and `ParseSkill` in `skills.go`, the one check of a skill. `internal/archtest`
+  runs it on the repository's `skills/`.
 - The tables `automations`, `projects` and `factory_snapshots`.
 
 ## Invariants
@@ -28,7 +30,12 @@ adds to them.
 - A pipeline's `retry:` block (`Pipeline.Retry`, `retry.go`) holds what its YAML says, field by
   field after `extends`: a field it leaves out is nil, and the engine fills in the default.
   `retries` is from 0 to `MaxRetries` and `backoff` from 0s to an hour (`retry_test.go`).
-- Every run carries `agents/`, `prompts/` and `scripts/`, so together they stay under 4 MiB.
+- Every run carries `agents/`, `prompts/`, `scripts/` and `skills/`, so together they stay under
+  4 MiB.
+- Each folder in `skills/` is a skill, with files at any depth. A factory loads only when each
+  skill has a `SKILL.md` whose front matter gives a description and the folder's name, and each
+  relative link in its Markdown leads to a file in `skills/`. A problem names the skill
+  (`skills_test.go`). A file beside the skill folders is not part of the factory.
 - A prune never deletes a snapshot that a queued or running run uses, or that an eval job keeps.
   `UseSnapshot` updates the row before it inserts, to take its lock, in the transaction that
   queues the run or creates the eval job (`TestPruneDeletesSnapshotsNothingNeedsAnymore`,

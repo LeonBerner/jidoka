@@ -588,6 +588,7 @@ func diffFactory(prev, next *factory.Factory) []string {
 	for _, kind := range []struct{ prefix, label string }{
 		{"prompts/", "prompt"},
 		{"scripts/", "script"},
+		{"skills/", "skill file"},
 	} {
 		prevFiles := filterPrefix(prev.Files, kind.prefix)
 		nextFiles := filterPrefix(next.Files, kind.prefix)

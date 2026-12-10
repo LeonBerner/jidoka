@@ -103,8 +103,9 @@ A sandboxed step can read and write:
   `TMPDIR`
 - the paths in `sandbox.write`
 
-The step cannot change `bin/`, `agents/`, `prompts/` and `scripts/` in the control directory.
-A step that could change them could stand in for `jidoka merge`.
+The step cannot change `bin/`, `agents/`, `prompts/`, `scripts/` and `skills/` in the control
+directory. A step that could change them could stand in for `jidoka merge`, or tell a later agent
+what to do.
 
 A sandboxed step cannot read:
 

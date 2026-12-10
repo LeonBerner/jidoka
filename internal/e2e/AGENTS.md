@@ -5,7 +5,7 @@ End-to-end tests of the whole run path. It holds only tests.
 ## Owns
 
 - `internal/e2e`: tests that start the real control plane on SQLite, a real local runner and the
-  starter factory in `examples/factory`, against a fake `claude`, a fake `gh`
+  factory files the binary ships (`factory.Shipped`), against a fake `claude`, a fake `gh`
   ([internal/fakegh](../fakegh)), a fake Forgejo ([internal/fakeforgejo](../fakeforgejo)) and a
   local Git remote.
 

@@ -21,7 +21,6 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	jidokaexamples "github.com/LeonBerner/jidoka/examples"
 	"github.com/LeonBerner/jidoka/internal/agentrunner"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/database"
@@ -194,28 +193,24 @@ func pathWithoutACP() string {
 	return strings.Join(kept, string(os.PathListSeparator))
 }
 
-// shippedFactory copies the starter factory that ships in examples/factory.
+// shippedFactory copies the factory files this binary ships: the starter
+// factory and the skills.
 func shippedFactory(t *testing.T, directory string) {
 	t.Helper()
-	files, err := fs.Sub(jidokaexamples.Files, "factory")
+	files := factory.Shipped()
+	err := fs.WalkDir(files, ".", func(name string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		body, err := fs.ReadFile(files, name)
+		if err != nil {
+			return err
+		}
+		writeFile(t, filepath.Join(directory, filepath.FromSlash(name)), string(body), 0o600)
+		return nil
+	})
 	if err != nil {
 		t.Fatal(err)
-	}
-	for _, shipped := range []string{"agents", "pipelines", "prompts", "scripts"} {
-		err = fs.WalkDir(files, shipped, func(name string, entry fs.DirEntry, err error) error {
-			if err != nil || entry.IsDir() {
-				return err
-			}
-			body, err := fs.ReadFile(files, name)
-			if err != nil {
-				return err
-			}
-			writeFile(t, filepath.Join(directory, filepath.FromSlash(name)), string(body), 0o600)
-			return nil
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
 	}
 }
 
