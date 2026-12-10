@@ -165,10 +165,12 @@ every day.
 Jidoka's own core is formally checked. Each check is a skill in `.jidoka/verify/<name>/SKILL.md`. Its
 front matter names the code it covers, the commit it last described and the command that runs it, and
 its body says what each property means in the code's terms and what breaks without it.
-[`jidoka verify`](factory.md) runs the checks a change touches.
+[`jidoka verify`](factory.md#formal-checks) runs the checks a change touches, and reports one that
+passes as drifted until the change updates it.
 
-A check in Go calls the real code, so it cannot drift from it. A TLA+ model lists where it departs
-from the code, so a reviewer knows what to compare when its `sync_commit` moves. `scripts/tlc.sh`
+A check in Go calls the real code, so a change that breaks a property fails it. A TLA+ model only
+describes the code, so it lists where it departs from it, and a reviewer knows what to compare when
+its `sync_commit` moves. `scripts/tlc.sh`
 downloads the pinned `tla2tools.jar` once into `~/.cache/jidoka`, checks its SHA-256, and fails a spec
 whose coverage shows an action that never ran. Set `JAVA_HOME` when the `java` on your `PATH` is older
 than Java 11.
