@@ -10,9 +10,9 @@ The repository's guardrails, as tests.
 - The file-size limit (`maxLines`), module guides and test tiers in `guardrails.go`, with
   `oversized` in `guardrails_test.go` and the list in
   [scripts/test-tiers.txt](../../scripts/test-tiers.txt).
-- The skills rules in `skills.go`: nothing under `skills/` mentions `JIDOKA_` or `factory/`,
-  every `SKILL.md` has front matter with a `name` that matches its folder and a `description`,
-  and every relative link resolves to a tracked file inside `skills/`.
+- The skills rule in `skills.go`: nothing under `skills/` mentions `JIDOKA_` or `factory/`. The
+  rest of what a skill needs, `factory.CheckSkills` checks, as every factory does when it loads.
+  The plugin manifests in the dot folders of `skills/` are no skills.
 
 ## Invariants
 

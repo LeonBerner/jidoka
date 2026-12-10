@@ -53,8 +53,9 @@ type Factory struct {
 	Automations []Automation
 	// Agents are agents/*.md by name. A step with agent: <name> runs one.
 	Agents map[string]harness.Agent
-	// Files are agents/*.md, prompts/*.md and scripts/*, by path. Every run
-	// carries them into its control directory, where steps read them.
+	// Files are agents/*.md, prompts/*.md, scripts/* and the files in each
+	// skill's folder, by path. Every run carries them into its control
+	// directory, where steps read them.
 	Files map[string]string
 	// Sources are every file the factory was parsed from, by path. They are
 	// all that is needed to rebuild it with FromSources.

@@ -38,21 +38,23 @@ Code is text: ` + "`[x](nowhere.md)`" + `
 		"skills/env/logo.png":           []byte("\x00JIDOKA_"),
 		"internal/factory/AGENTS.md":    []byte("JIDOKA_DIR and factory/ and [x](nowhere.md)\n"),
 		"skills/good/references/b.yaml": []byte("[x](nowhere.md)\n"),
+		"skills/notes/todo.md":          []byte("# A folder with no SKILL.md\n"),
+		"skills/.claude-plugin/a.json":  []byte(`{"name": "jidoka"}`),
 	}
 	problems := checkSkills(files)
 	want := []string{
-		"skills/README.md:1 links to missing.md, which git does not track",
+		"skills/README.md:1 links to missing.md, which is not in skills/",
 		"skills/README.md:1 links to /skills/good/SKILL.md, outside skills/",
-		"skills/badyaml/SKILL.md has front matter that is not valid YAML",
-		"skills/blank/SKILL.md has no name in its front matter: set it to \"blank\"",
-		"skills/blank/SKILL.md has no description",
+		"skill badyaml: SKILL.md: front matter:",
+		"skill blank: SKILL.md: front matter has no name",
 		"skills/env/SKILL.md:5 mentions JIDOKA_",
 		"skills/env/SKILL.md:6 mentions factory/",
 		"skills/good/SKILL.md:10 mentions JIDOKA_",
-		"skills/good/references/a.md:1 links to ../../../docs/x.md, outside skills/",
-		"skills/nofront/SKILL.md has no front matter",
-		"skills/renamed/SKILL.md is named \"other\" but sits in the folder \"renamed\"",
-		"skills/unclosed/SKILL.md has no front matter",
+		"skill good: references/a.md:1 links to ../../../docs/x.md, outside skills/",
+		"skill nofront: SKILL.md: has no front matter",
+		"skill notes: has no SKILL.md",
+		"skill renamed: SKILL.md names the skill \"other\"",
+		"skill unclosed: SKILL.md: has no front matter",
 	}
 	for _, w := range want {
 		if !slices.ContainsFunc(problems, func(p string) bool { return strings.HasPrefix(p, w) }) {
