@@ -52,6 +52,7 @@ function JobCard({ job, state, progress, now }: { job: Job; state: JobStateName;
     </div>
     <a data-job-title className={cn(coverLink, "text-base text-pretty [overflow-wrap:anywhere]")} href={jobHref(job.id)}>{job.title || job.id}</a>
     {state === "running" && progress && (progress.step || progress.action) && <NowDoing job={progress} now={now} />}
+    {job.waitingForProjectCap > 0 && <p data-waiting-for-place className="text-xs text-text-secondary">Waiting for a place (cap {job.waitingForProjectCap})</p>}
     <div data-job-badges className={cn("flex min-w-0 flex-wrap items-center gap-1", aboveCover)}>
       <JobStatus state={state} job={job} />
       <PipelineBadge job={job} />

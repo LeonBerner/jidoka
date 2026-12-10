@@ -168,6 +168,17 @@ export function failureReason(history: Pick<HistoryEntry, "kind" | "body">[] = [
   return history.findLast(entry => entry.kind === HistoryKind.MESSAGE)?.body || "";
 }
 
+// jobsAtOnce is a project's cap in words: "1 job at once", "3 jobs at once".
+export function jobsAtOnce(cap: number): string {
+  return `${cap} ${cap === 1 ? "job" : "jobs"} at once`;
+}
+
+// waitingForPlace says why a queued job waits: its project already runs as
+// many jobs as its cap allows.
+export function waitingForPlace(job: Pick<Job, "repository" | "waitingForProjectCap">): string {
+  return `Waiting for a place: ${job.repository} runs at most ${jobsAtOnce(job.waitingForProjectCap)}`;
+}
+
 // linkParts splits text into plain runs and web links, so the links can be
 // clicked. A full stop, comma or bracket at a link's end is left as text.
 const linkPattern = /https?:\/\/[^\s<>"]+/g;

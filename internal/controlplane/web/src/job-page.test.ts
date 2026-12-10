@@ -1101,6 +1101,22 @@ test("a job with no attempt yet says so, and shows the pipeline it will run", as
   expect(html, "a planned step has nothing to open").toMatch(/<button[^>]*data-pipeline-node="true"[^>]*disabled=""[^>]*aria-label="checkout: Pending"/);
 });
 
+test("a queued job held back by its project's cap says it waits for a place, as normal work and not a warning", async () => {
+  jobApi();
+  const queued = run({ id: "run_1", state: RunState.QUEUED });
+  const page = (waitingForProjectCap: number) => detail({ state: JobState.QUEUED, waitingForProjectCap }, { runs: [queued] });
+
+  await render(React.createElement(JobView, { detail: page(2) }));
+  expect(query("[data-attempt-status]").textContent).toBe("Waiting for a place: owner/repo runs at most 2 jobs at once");
+  expect(document.querySelector('[data-slot="banner"], [data-slot="notice"]'), "a full project is no problem to fix").toBe(null);
+
+  await render(React.createElement(JobView, { detail: page(0) }));
+  expect(query("[data-attempt-status]").textContent, "a job its cap does not hold back waits for a runner").toBe("Waiting for a runner");
+
+  const fresh = staticView(detail({ state: JobState.QUEUED, waitingForProjectCap: 1 }, { runs: [] }));
+  expect(fresh).toMatch(/<p>Waiting for a place: owner\/repo runs at most 1 job at once\. The first attempt shows here once a runner takes the job\.<\/p>/);
+});
+
 // The token layer is styles.css. A job screen that writes its own colour or
 // length has stepped outside it, as the primitives may not either.
 test("the job screen draws from the tokens: no colour literal, no px or rem, nothing off the grid", () => {
