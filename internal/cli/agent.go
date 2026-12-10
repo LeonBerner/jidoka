@@ -6,9 +6,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/spf13/cobra"
@@ -21,7 +23,8 @@ func newAgentCommand(options *commandOptions) *cobra.Command {
 		Use:   "agent <name>",
 		Short: "Run one of the factory's agents inside a step",
 		Long: "Run the agent in $JIDOKA_DIR/agents/<name>.md on the job's prompt. Its system prompt is where it is working, " +
-			"then prompts/rules.md if there is one, then the agent file's prompt. JIDOKA_HARNESS and JIDOKA_MODEL, when set, " +
+			"then prompts/rules.md if there is one, then each skill in skills/ with its description and the path of its SKILL.md, " +
+			"then the agent file's prompt. JIDOKA_HARNESS and JIDOKA_MODEL, when set, " +
 			"override the harness and model from the agent file. A Claude Code agent runs through claude-agent-acp, " +
 			"its Agent Client Protocol adapter, when that is on PATH and the agent file sets no command. Progress prints as readable lines, " +
 			"and the tokens and cost the agent reports are recorded. It exits with the agent's exit code.",
@@ -75,10 +78,45 @@ func agentTurn(control, name string) (system, task string, agent harness.Agent, 
 	if rules, err := os.ReadFile(filepath.Join(control, "prompts", "rules.md")); err == nil && strings.TrimSpace(string(rules)) != "" {
 		parts = append(parts, strings.TrimSpace(string(rules)))
 	}
+	index, err := skillsIndex(control)
+	if err != nil {
+		return "", "", harness.Agent{}, err
+	}
+	if index != "" {
+		parts = append(parts, index)
+	}
 	parts = append(parts, agent.Prompt)
 	prompt, err := os.ReadFile(filepath.Join(control, "prompt.md"))
 	if err != nil {
 		return "", "", harness.Agent{}, fmt.Errorf("read the job's prompt: %w", err)
 	}
 	return strings.Join(parts, "\n\n"), string(prompt), agent, nil
+}
+
+// skillsIndex lists the skills in the control directory by name, each with its
+// description and the full path of its SKILL.md. Codex, Pi and agy load no
+// skills of their own, so every harness gets this list and opens the files
+// itself. It is empty when there are no skills.
+func skillsIndex(control string) (string, error) {
+	paths, err := filepath.Glob(filepath.Join(control, "skills", "*", "SKILL.md"))
+	if err != nil || len(paths) == 0 {
+		return "", err
+	}
+	// A skill is named after its folder.
+	slices.SortFunc(paths, func(a, b string) int {
+		return strings.Compare(filepath.Base(filepath.Dir(a)), filepath.Base(filepath.Dir(b)))
+	})
+	lines := []string{"Skills you can read. Open a SKILL.md when its description fits the task:"}
+	for _, path := range paths {
+		body, err := os.ReadFile(path)
+		if err != nil {
+			return "", err
+		}
+		skill, err := factory.ParseSkill(string(body))
+		if err != nil {
+			return "", fmt.Errorf("%s: %w", path, err)
+		}
+		lines = append(lines, fmt.Sprintf("- %s: %s (%s)", skill.Name, skill.Description, path))
+	}
+	return strings.Join(lines, "\n"), nil
 }
