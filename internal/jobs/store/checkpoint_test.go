@@ -37,7 +37,7 @@ func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	claim1, err := store.ClaimRun(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, store.now().Add(60_000_000_000), nil)
+	claim1, err := store.ClaimRun(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, store.now().Add(60_000_000_000), nil, nil)
 	if err != nil || claim1 == nil || claim1.Run.ID != run1.ID {
 		t.Fatalf("claim1 = %+v, err = %v", claim1, err)
 	}
@@ -101,7 +101,7 @@ func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
 	if run2.ResumeFromStep != "review" || run2.CheckpointRunID != run1.ID {
 		t.Fatalf("run2 = %+v", run2)
 	}
-	claim2, err := store.ClaimRun(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, store.now().Add(60_000_000_000), nil)
+	claim2, err := store.ClaimRun(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, store.now().Add(60_000_000_000), nil, nil)
 	if err != nil || claim2 == nil || claim2.Run.ResumeFromStep != "review" || claim2.Run.CheckpointRunID != run1.ID {
 		t.Fatalf("claim2 = %+v, err = %v", claim2, err)
 	}
@@ -152,7 +152,7 @@ func setupResumedRun(t *testing.T, store *Store, sourceKey string) (Job, runstor
 	if err != nil {
 		t.Fatal(err)
 	}
-	claim1, err := store.ClaimRun(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, store.now().Add(60_000_000_000), nil)
+	claim1, err := store.ClaimRun(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, store.now().Add(60_000_000_000), nil, nil)
 	if err != nil || claim1 == nil || claim1.Run.ID != run1.ID {
 		t.Fatalf("claim1 = %+v, err = %v", claim1, err)
 	}
@@ -179,7 +179,7 @@ func setupResumedRun(t *testing.T, store *Store, sourceKey string) (Job, runstor
 	if run2.ResumeFromStep != "review" || run2.CheckpointRunID != run1.ID {
 		t.Fatalf("run2 = %+v, want resume from review/%s", run2, run1.ID)
 	}
-	claim2, err := store.ClaimRun(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, store.now().Add(60_000_000_000), nil)
+	claim2, err := store.ClaimRun(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, store.now().Add(60_000_000_000), nil, nil)
 	if err != nil || claim2 == nil || claim2.Run.ID != run2.ID {
 		t.Fatalf("claim2 = %+v, err = %v", claim2, err)
 	}
@@ -222,7 +222,7 @@ func TestResumedRunWithMidRunInputClearsCheckpointFields(t *testing.T) {
 	if run3.ResumeFromStep != "" || run3.CheckpointRunID != "" {
 		t.Fatalf("follow-up run inherited stale checkpoint fields: ResumeFromStep=%q CheckpointRunID=%q", run3.ResumeFromStep, run3.CheckpointRunID)
 	}
-	claim3, err := store.ClaimRun(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, store.now().Add(60_000_000_000), nil)
+	claim3, err := store.ClaimRun(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, store.now().Add(60_000_000_000), nil, nil)
 	if err != nil || claim3 == nil || claim3.Run.ID != run3.ID {
 		t.Fatalf("claim3 = %+v, err = %v", claim3, err)
 	}

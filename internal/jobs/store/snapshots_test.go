@@ -33,7 +33,7 @@ func queueSnapshotRun(t *testing.T, store *Store, saved *factory.Store, key, has
 		t.Fatal(err)
 	}
 	if claim || finish {
-		claimed, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, store.now().Add(time.Hour), func(candidate runstore.Run, _ Job) bool { return candidate.ID == run.ID })
+		claimed, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, store.now().Add(time.Hour), func(candidate runstore.Run, _ Job) bool { return candidate.ID == run.ID }, nil)
 		if err != nil || claimed == nil {
 			t.Fatalf("claim = %+v, %v", claimed, err)
 		}
@@ -85,7 +85,7 @@ func TestARunKeepsTheSnapshotItWasQueuedWith(t *testing.T) {
 	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, time.Now().Add(time.Minute), func(run runstore.Run, _ Job) bool {
 		seen = run
 		return true
-	})
+	}, nil)
 	if err != nil || claim == nil || seen.FactorySnapshot != "hash-1" || claim.Run.FactorySnapshot != "hash-1" {
 		t.Fatalf("claim = %+v, seen = %+v, err = %v", claim, seen, err)
 	}

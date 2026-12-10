@@ -7,6 +7,7 @@ package sqlitedb
 
 import (
 	"context"
+	"database/sql"
 )
 
 const deleteAutomation = `-- name: DeleteAutomation :execrows
@@ -206,25 +207,24 @@ func (q *Queries) ListAutomations(ctx context.Context) ([]Automation, error) {
 }
 
 const listProjects = `-- name: ListProjects :many
-SELECT repo, added_by, added_at FROM projects ORDER BY LOWER(repo), repo
+SELECT repo, added_by, added_at, max_running_jobs FROM projects ORDER BY LOWER(repo), repo
 `
 
-type ListProjectsRow struct {
-	Repo    string
-	AddedBy string
-	AddedAt string
-}
-
-func (q *Queries) ListProjects(ctx context.Context) ([]ListProjectsRow, error) {
+func (q *Queries) ListProjects(ctx context.Context) ([]Project, error) {
 	rows, err := q.db.QueryContext(ctx, listProjects)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListProjectsRow
+	var items []Project
 	for rows.Next() {
-		var i ListProjectsRow
-		if err := rows.Scan(&i.Repo, &i.AddedBy, &i.AddedAt); err != nil {
+		var i Project
+		if err := rows.Scan(
+			&i.Repo,
+			&i.AddedBy,
+			&i.AddedAt,
+			&i.MaxRunningJobs,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -268,6 +268,23 @@ func (q *Queries) ListStaleSnapshots(ctx context.Context, arg ListStaleSnapshots
 		return nil, err
 	}
 	return items, nil
+}
+
+const setProjectCap = `-- name: SetProjectCap :execrows
+UPDATE projects SET max_running_jobs = ?1 WHERE LOWER(repo) = LOWER(?2)
+`
+
+type SetProjectCapParams struct {
+	MaxRunningJobs sql.NullInt64
+	Repo           string
+}
+
+func (q *Queries) SetProjectCap(ctx context.Context, arg SetProjectCapParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setProjectCap, arg.MaxRunningJobs, arg.Repo)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const touchSnapshot = `-- name: TouchSnapshot :execrows

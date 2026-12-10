@@ -275,6 +275,7 @@ func diffReload(prevCfg config.Config, prevKeyHash [32]byte, prevFac *factory.Fa
 		changed = append(changed, repoDiff)
 	}
 	changed = append(changed, diffForges(prevCfg.Forges, nextCfg.Forges)...)
+	changed = append(changed, diffProjectCaps(prevCfg.Projects, nextCfg.Projects)...)
 	if appDiff := diffGitHubApp(prevCfg.GitHub.App, prevKeyHash, nextCfg.GitHub.App, nextKeyHash); appDiff != "" {
 		changed = append(changed, appDiff)
 	}

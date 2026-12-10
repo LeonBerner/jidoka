@@ -131,6 +131,18 @@ func (q *Queries) CountOtherScheduleJobs(ctx context.Context, arg CountOtherSche
 	return column_1, err
 }
 
+const countPlaces = `-- name: CountPlaces :one
+SELECT COUNT(*) FROM jobs WHERE holds_place = 1 AND LOWER(repo) = LOWER(?1)
+`
+
+// How many jobs of a project, named in any case, hold one of its places.
+func (q *Queries) CountPlaces(ctx context.Context, repo string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countPlaces, repo)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countUnreadInput = `-- name: CountUnreadInput :one
 SELECT CAST(COUNT(*) AS BIGINT) FROM job_entries
 WHERE job_id = ?1 AND consumed_by_run IS NULL AND kind IN (?2, ?3, ?4, ?5)
@@ -1587,6 +1599,39 @@ func (q *Queries) ListOpenPRJobs(ctx context.Context, arg ListOpenPRJobsParams) 
 			&i.MergeGateHead,
 			&i.HoldsPlace,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPlaces = `-- name: ListPlaces :many
+SELECT LOWER(repo) AS repo, COUNT(*) AS held FROM jobs WHERE holds_place = 1 GROUP BY LOWER(repo)
+`
+
+type ListPlacesRow struct {
+	Repo string
+	Held int64
+}
+
+// How many jobs of each project, by its name in lower case, hold one of its places.
+func (q *Queries) ListPlaces(ctx context.Context) ([]ListPlacesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPlaces)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPlacesRow
+	for rows.Next() {
+		var i ListPlacesRow
+		if err := rows.Scan(&i.Repo, &i.Held); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -18,7 +18,7 @@ func pauseLinearJobAtGate(t *testing.T, p *polling, job jobstore.Job, message, d
 	if err != nil {
 		t.Fatal(err)
 	}
-	claim, err := p.store.ClaimRun(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, p.now.Add(time.Hour), nil)
+	claim, err := p.store.ClaimRun(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, p.now.Add(time.Hour), nil, nil)
 	if err != nil || claim == nil || claim.Run.ID != run.ID {
 		t.Fatalf("claim = (%+v, %v)", claim, err)
 	}

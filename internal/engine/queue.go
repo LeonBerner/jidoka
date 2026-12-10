@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/factory"
@@ -31,12 +32,17 @@ func WaitingFor(loaded *factory.Factory, online []fleet.Runner, pipelineName, ha
 }
 
 // wait is why no runner takes a queued run: no runner is online, or the
-// closest online runner lacks what the run needs, or, when an online runner
-// lacks nothing, every such runner is busy. A job whose run waits past its
-// queue timeout fails with it.
+// closest online runner lacks what the run needs, or the run's project runs as
+// many jobs as its cap allows, or, when none of these holds, every runner that
+// could take it is busy. A job whose run waits past its queue timeout fails
+// with it.
 type wait struct {
 	online int
 	lacks  fleet.Needs
+	// repo is the run's project, and cap its cap when its jobs hold every
+	// place, or 0.
+	repo string
+	cap  int
 }
 
 func (w wait) String() string {
@@ -45,6 +51,10 @@ func (w wait) String() string {
 		return "no runner was online"
 	case w.lacks.Count() > 0:
 		return "no online runner has " + w.lacks.String()
+	case w.cap == 1:
+		return w.repo + " was at its cap of 1 running job"
+	case w.cap > 1:
+		return fmt.Sprintf("%s was at its cap of %d running jobs", w.repo, w.cap)
 	}
 	return "every online runner that could take it was busy"
 }
@@ -103,5 +113,13 @@ func (e *Engine) waitedFor(ctx context.Context, run runstore.Run) (string, error
 	}
 	online := fleet.Online(runners, e.now())
 	lacks := WaitingFor(e.FactoryForRun(ctx, run), online, job.Agent, job.Harness, job.Model, job.RunsOn)
-	return wait{online: len(online), lacks: lacks}.String(), nil
+	caps, err := e.projectCaps(ctx)
+	if err != nil {
+		return "", err
+	}
+	held, err := e.Store.Places(ctx)
+	if err != nil {
+		return "", err
+	}
+	return wait{online: len(online), lacks: lacks, repo: job.Repo, cap: caps.WaitsFor(job, held)}.String(), nil
 }

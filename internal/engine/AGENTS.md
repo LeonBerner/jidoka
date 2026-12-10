@@ -42,6 +42,12 @@ pull request they open, and what runners and forges report.
   `TestADurableQueueTimesOutOnceAcrossARestart`). The job fails with what no online runner had,
   from `WaitingFor`, the check the Runners page and the job page use, read against the factory
   the run was queued with.
+- `Assign` reads each project's cap at every claim (`Options.ProjectCaps`, which the control
+  plane builds from `config.yaml`'s `projects` and the projects added in the web app) and hands
+  it to `jobstore.ClaimRun`, which holds back a run of a job with no place while its project's
+  jobs hold every one. A merge gate run belongs to a job that holds its place, so it is claimed
+  at the cap (`project_cap_test.go`). A run that waits for its project's cap past its queue
+  timeout fails its job, which names the cap (`wait`).
 - A run whose lease ran out ends through `jobstore.ExpireLease`, as a run whose runner was
   lost, in the transaction that applies it to its job, so its job retries as after any lost
   runner (`leases.go`). The leader looks for such runs every second, outside any workflow,

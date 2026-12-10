@@ -6,3 +6,5 @@
 -- this column reads back as 0, its default, so no stored snapshot needs rewriting.
 ALTER TABLE projects ADD COLUMN max_running_jobs INTEGER;
 ALTER TABLE jobs ADD COLUMN holds_place INTEGER NOT NULL DEFAULT 0;
+-- A claim counts the places of one project, so the jobs that hold one are indexed by it.
+CREATE INDEX idx_jobs_places ON jobs(LOWER(repo)) WHERE holds_place = 1;

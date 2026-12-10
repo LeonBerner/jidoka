@@ -128,7 +128,7 @@ func TestListJobsPageFiltersStatesCountsAndSources(t *testing.T) {
 	if _, err := store.QueueRun(t.Context(), runningJob.ID, "claude", nil, 0); err != nil {
 		t.Fatal(err)
 	}
-	if claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, start.Add(time.Hour), func(_ runstore.Run, cand Job) bool { return cand.ID == runningJob.ID }); err != nil || claim == nil {
+	if claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, start.Add(time.Hour), func(_ runstore.Run, cand Job) bool { return cand.ID == runningJob.ID }, nil); err != nil || claim == nil {
 		t.Fatalf("claim = %v, err = %v", claim, err)
 	}
 	queuedJob := newFrom("linear", "linear:2")

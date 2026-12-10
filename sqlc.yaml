@@ -78,6 +78,14 @@ sql:
         sql_package: database/sql
         emit_interface: true
         omit_unused_structs: true
+        # SQLite reads an INTEGER as 64 bits and PostgreSQL as 32, and sqlcshare needs
+        # both engines to name the same type, as for the jobs table.
+        overrides:
+          - db_type: "pg_catalog.int4"
+            go_type: "int64"
+          - db_type: "pg_catalog.int4"
+            nullable: true
+            go_type: "database/sql.NullInt64"
   # runs
   - engine: sqlite
     schema: internal/database/migrations/sqlite

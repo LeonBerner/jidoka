@@ -1026,3 +1026,14 @@ func (q *Queries) LockJobsForPrune(ctx context.Context, arg LockJobsForPrunePara
 	}
 	return items, nil
 }
+
+const lockPlaces = `-- name: LockPlaces :exec
+SELECT LOWER(?1)
+`
+
+// Takes the lock on a project's places. SQLite has one writer at a time, so a claim already holds
+// it, and two claims never count a project's places at once.
+func (q *Queries) LockPlaces(ctx context.Context, repo string) error {
+	_, err := q.db.ExecContext(ctx, lockPlaces, repo)
+	return err
+}

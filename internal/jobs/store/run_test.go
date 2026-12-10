@@ -35,17 +35,17 @@ func TestClaimRunGivesOldestMatchingHarnessAndConsumesInput(t *testing.T) {
 	if _, err := store.QueueRun(t.Context(), second.ID, "claude", nil, 0); err != nil {
 		t.Fatal(err)
 	}
-	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, time.Now().Add(time.Minute), nil)
+	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, time.Now().Add(time.Minute), nil, nil)
 	if err != nil || claim == nil || claim.Job.ID != second.ID || claim.Run.Runner != "runner-1" || claim.Run.Status != runs.Running {
 		t.Fatalf("claim = %+v, err = %v", claim, err)
 	}
 	if claim.Entries[0].ConsumedByRun != claim.Run.ID {
 		t.Fatalf("input not consumed: %+v", claim.Entries[0])
 	}
-	if none, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, time.Now(), nil); err != nil || none != nil {
+	if none, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, time.Now(), nil, nil); err != nil || none != nil {
 		t.Fatalf("none = %v, err = %v", none, err)
 	}
-	if none, err := store.ClaimRun(t.Context(), "runner-1", nil, time.Now(), nil); err != nil || none != nil {
+	if none, err := store.ClaimRun(t.Context(), "runner-1", nil, time.Now(), nil, nil); err != nil || none != nil {
 		t.Fatalf("empty harness list: %v, %v", none, err)
 	}
 }
@@ -253,7 +253,7 @@ func TestCancelStopsQueuedRun(t *testing.T) {
 	if got, _ := store.runs.Get(t.Context(), run.ID); got.Status != runs.Cancelled {
 		t.Fatalf("status = %s", got.Status)
 	}
-	if claim, _ := store.ClaimRun(context.Background(), "r", []string{"claude"}, time.Now(), nil); claim != nil {
+	if claim, _ := store.ClaimRun(context.Background(), "r", []string{"claude"}, time.Now(), nil, nil); claim != nil {
 		t.Fatal("cancelled run was claimed")
 	}
 }
@@ -267,7 +267,7 @@ func TestQueueRunRefusesAJobThatIsNotWorking(t *testing.T) {
 	if _, err := store.QueueRun(t.Context(), job.ID, "claude", nil, 0); !errors.Is(err, jobs.ErrNotWorking) {
 		t.Fatalf("err = %v", err)
 	}
-	if claim, _ := store.ClaimRun(t.Context(), "r", []string{"claude"}, time.Now(), nil); claim != nil {
+	if claim, _ := store.ClaimRun(t.Context(), "r", []string{"claude"}, time.Now(), nil, nil); claim != nil {
 		t.Fatal("a cancelled job got a run")
 	}
 }
@@ -340,11 +340,11 @@ func TestAClaimLooksPastRunsTheRunnerCannotTake(t *testing.T) {
 		wanted = job
 	}
 	accept := func(_ runstore.Run, job Job) bool { return job.ID == wanted.ID }
-	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"steps"}, time.Now().Add(time.Minute), accept)
+	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"steps"}, time.Now().Add(time.Minute), accept, nil)
 	if err != nil || claim == nil || claim.Job.ID != wanted.ID {
 		t.Fatalf("claim = %+v, err = %v", claim, err)
 	}
-	if none, err := store.ClaimRun(t.Context(), "runner-1", []string{"steps"}, time.Now().Add(time.Minute), accept); err != nil || none != nil {
+	if none, err := store.ClaimRun(t.Context(), "runner-1", []string{"steps"}, time.Now().Add(time.Minute), accept, nil); err != nil || none != nil {
 		t.Fatalf("claim = %+v, err = %v", none, err)
 	}
 }

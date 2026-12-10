@@ -60,6 +60,13 @@ github:
 #   poll_interval: 60s
 #   max_jobs_per_hour: 20
 
+# Cap how many jobs of a project run at once, so a burst of work for one project
+# cannot take every runner slot. A job past the cap waits in the queue. Name a
+# repository listed above; Settings caps a project added in the web app.
+# projects:
+#   owner/name:
+#     max_running_jobs: 2
+
 # Post one JSON message to a webhook (such as a Slack incoming webhook) when a
 # job opens a pull request that waits for a person, or fails.
 # notify:

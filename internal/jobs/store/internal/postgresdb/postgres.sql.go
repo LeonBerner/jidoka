@@ -939,3 +939,15 @@ func (q *Queries) LockJobsForPrune(ctx context.Context, arg LockJobsForPrunePara
 	}
 	return items, nil
 }
+
+const lockPlaces = `-- name: LockPlaces :exec
+SELECT pg_advisory_xact_lock(hashtextextended('jidoka.places:' || LOWER($1), 0))
+`
+
+// Takes the lock on a project's places, named in any case, until the transaction ends. It waits
+// for a claim that holds it, so two claims never count a project's places at once and never
+// both take its last one.
+func (q *Queries) LockPlaces(ctx context.Context, repo string) error {
+	_, err := q.db.ExecContext(ctx, lockPlaces, repo)
+	return err
+}

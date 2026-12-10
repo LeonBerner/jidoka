@@ -106,7 +106,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		claim, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, store.now().Add(time.Hour), nil)
+		claim, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, store.now().Add(time.Hour), nil, nil)
 		if err != nil || claim == nil || claim.Run.ID != resumed.ID {
 			t.Fatalf("ClaimRun = (%+v, %v)", claim, err)
 		}
@@ -128,7 +128,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 		if retryRun.CheckpointRunID != gateRun.ID {
 			t.Fatalf("retryRun.CheckpointRunID = %q, want %q", retryRun.CheckpointRunID, gateRun.ID)
 		}
-		claim2, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, store.now().Add(time.Hour), nil)
+		claim2, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, store.now().Add(time.Hour), nil, nil)
 		if err != nil || claim2 == nil || claim2.Run.ID != retryRun.ID {
 			t.Fatalf("ClaimRun retry = (%+v, %v)", claim2, err)
 		}
@@ -161,7 +161,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, store.now().Add(time.Hour), nil); err != nil {
+		if _, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, store.now().Add(time.Hour), nil, nil); err != nil {
 			t.Fatal(err)
 		}
 		if _, _, err := store.CompleteRun(ctx, runstore.Completion{
@@ -278,7 +278,7 @@ func TestRetentionPrunesBlobsAndKeepsActiveJobs(t *testing.T) {
 		}
 		claim, err := store.ClaimRun(ctx, "runner-1", []string{"claude"}, now.Add(time.Hour), func(_ runstore.Run, cand Job) bool {
 			return cand.ID == job.ID
-		})
+		}, nil)
 		if err != nil || claim == nil {
 			t.Fatalf("ClaimRun(%s) = (%+v, %v)", key, claim, err)
 		}

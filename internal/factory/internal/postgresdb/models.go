@@ -9,3 +9,5 @@ import (
 )
 
 type Automation = sqlitedb.Automation
+
+type Project = sqlitedb.Project

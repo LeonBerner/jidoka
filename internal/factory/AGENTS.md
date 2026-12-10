@@ -10,7 +10,9 @@ web app adds to them.
   from `examples/factory` and each skill's folder from `skills/`.
 - `CheckSkills` and `ParseSkill` in `skills.go`, the one check of a skill. `internal/archtest`
   runs it on the repository's `skills/`.
-- The tables `automations`, `projects` and `factory_snapshots`.
+- The tables `automations`, `projects` and `factory_snapshots`. A project added in the web app
+  keeps its cap, `max_running_jobs`, in its row (`SetProjectCap`); `config.yaml` holds the caps
+  of the projects it lists.
 
 ## Invariants
 

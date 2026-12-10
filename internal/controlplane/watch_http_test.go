@@ -296,7 +296,7 @@ func TestWatchJobNamesARunWhenItIsQueuedClaimedAndSendsOutput(t *testing.T) {
 		t.Fatalf("after queueing = %v, want run %s and seq 1", got, queued.ID)
 	}
 
-	if claim, err := f.store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, time.Now().Add(time.Minute), nil); err != nil || claim == nil {
+	if claim, err := f.store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, time.Now().Add(time.Minute), nil, nil); err != nil || claim == nil {
 		t.Fatalf("claim = %v, err = %v", claim, err)
 	}
 	// A claim logs the run's start, then names the run.
@@ -370,7 +370,7 @@ func TestWatchJobsNamesARunsLifecycleButNotItsOutput(t *testing.T) {
 	if got := stream.next().message; got.JobId != job.ID {
 		t.Fatalf("after queueing = %v", got)
 	}
-	if claim, err := f.store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, time.Now().Add(time.Minute), nil); err != nil || claim == nil {
+	if claim, err := f.store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, time.Now().Add(time.Minute), nil, nil); err != nil || claim == nil {
 		t.Fatalf("claim = %v, err = %v", claim, err)
 	}
 	if got := stream.next().message; got.JobId != job.ID {

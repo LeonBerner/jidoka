@@ -72,7 +72,7 @@ func TestAClaimedRunCannotTimeOutInTheQueue(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, time.Now().Add(time.Minute), nil); err != nil {
+	if _, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, time.Now().Add(time.Minute), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := store.TimeOutQueue(t.Context(), run.ID, jobs.QueueTimedOut{Timeout: time.Minute}, time.Now().Add(time.Hour)); !errors.Is(err, runstore.ErrNotQueued) {

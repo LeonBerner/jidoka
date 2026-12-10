@@ -212,7 +212,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 	if _, err := store.QueueRun(ctx, retried.ID, "claude", nil, 0); err != nil {
 		t.Fatal(err)
 	}
-	lost, err := store.ClaimRun(ctx, "runner-1", []string{"claude"}, clock.Add(time.Minute), nil)
+	lost, err := store.ClaimRun(ctx, "runner-1", []string{"claude"}, clock.Add(time.Minute), nil, nil)
 	if err != nil || lost == nil {
 		t.Fatalf("ClaimRun = %v, %v", lost, err)
 	}

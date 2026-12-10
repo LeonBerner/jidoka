@@ -19,6 +19,14 @@ WHERE id = sqlc.arg(id);
 -- name: GetJob :one
 SELECT * FROM jobs WHERE id = sqlc.arg(id);
 
+-- name: CountPlaces :one
+-- How many jobs of a project, named in any case, hold one of its places.
+SELECT COUNT(*) FROM jobs WHERE holds_place = 1 AND LOWER(repo) = LOWER(sqlc.arg(repo));
+
+-- name: ListPlaces :many
+-- How many jobs of each project, by its name in lower case, hold one of its places.
+SELECT LOWER(repo) AS repo, COUNT(*) AS held FROM jobs WHERE holds_place = 1 GROUP BY LOWER(repo);
+
 -- name: ListChildJobs :many
 SELECT * FROM jobs WHERE parent_job_id = sqlc.arg(parent_job_id) ORDER BY seq ASC, id ASC;
 

@@ -18,7 +18,7 @@ WHERE name = sqlc.arg(name);
 DELETE FROM automations WHERE name = sqlc.arg(name);
 
 -- name: ListProjects :many
-SELECT repo, added_by, added_at FROM projects ORDER BY LOWER(repo), repo;
+SELECT repo, added_by, added_at, max_running_jobs FROM projects ORDER BY LOWER(repo), repo;
 
 -- name: InsertProject :exec
 INSERT INTO projects(repo, added_by, added_at) VALUES(sqlc.arg(repo), sqlc.arg(added_by), sqlc.arg(added_at))
@@ -26,6 +26,9 @@ ON CONFLICT DO NOTHING;
 
 -- name: DeleteProject :execrows
 DELETE FROM projects WHERE LOWER(repo) = LOWER(sqlc.arg(repo));
+
+-- name: SetProjectCap :execrows
+UPDATE projects SET max_running_jobs = sqlc.narg(max_running_jobs) WHERE LOWER(repo) = LOWER(sqlc.arg(repo));
 
 -- name: TouchSnapshot :execrows
 -- Takes the row lock, so a prune that meets the row waits for the transaction,

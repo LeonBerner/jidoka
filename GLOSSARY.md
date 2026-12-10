@@ -189,6 +189,12 @@ _Avoid_: issue source, ticketing system
 A repository Jidoka is allowed to work on.
 _Avoid_: repo (in UI copy), workspace
 
+**Project cap**:
+How many of a project's jobs may run at once, set with `max_running_jobs`. A job holds one of
+its project's places from when a runner claims its run until it stops working or waiting at a
+gate, so the later runs of the same work never wait for one.
+_Avoid_: concurrency limit, quota
+
 **Merge gate**:
 The step that rates a pull request's risk against the merge policy and decides whether
 Jidoka may merge it without a person. It is not a gate: no person approves it.

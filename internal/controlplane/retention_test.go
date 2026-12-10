@@ -61,7 +61,7 @@ func seedPrunableAndActiveJobs(t *testing.T, store *jobstore.Store, runStore *ru
 	if _, err := store.QueueRun(ctx, oldJob.ID, runnerv1.StepsHarness, nil, 0); err != nil {
 		t.Fatal(err)
 	}
-	claim1, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, base.Add(time.Hour), nil)
+	claim1, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, base.Add(time.Hour), nil, nil)
 	if err != nil || claim1 == nil {
 		t.Fatalf("ClaimRun old = (%+v, %v)", claim1, err)
 	}
@@ -96,7 +96,7 @@ func seedPrunableAndActiveJobs(t *testing.T, store *jobstore.Store, runStore *ru
 	if _, err := store.QueueRun(ctx, waitJob.ID, runnerv1.StepsHarness, nil, 0); err != nil {
 		t.Fatal(err)
 	}
-	claim2, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, base.Add(time.Hour), nil)
+	claim2, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, base.Add(time.Hour), nil, nil)
 	if err != nil || claim2 == nil {
 		t.Fatalf("ClaimRun wait = (%+v, %v)", claim2, err)
 	}

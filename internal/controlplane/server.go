@@ -264,8 +264,8 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	if err != nil {
 		return nil, err
 	}
-	// The engine tells the trackers that are on when it delivers, so it reads them through
-	// the server, which reload changes.
+	// The engine tells the trackers that are on when it delivers, and caps each project's
+	// running jobs at each claim, so it reads both through the server, which reload changes.
 	var server *Server
 	jobEngine := engine.New(engine.Options{
 		Store:          store,
@@ -298,9 +298,10 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 			}
 			return tk, created, err
 		},
-		Trackers:  func() []tracker.Tracker { return server.trackers() },
-		PublicURL: jidokaConfig.Server.PublicURL,
-		Log:       log,
+		Trackers:    func() []tracker.Tracker { return server.trackers() },
+		ProjectCaps: func(ctx context.Context) (jobstore.ProjectCaps, error) { return server.projectCaps(ctx) },
+		PublicURL:   jidokaConfig.Server.PublicURL,
+		Log:         log,
 	})
 	linear, err := linearPoller(context.Background(), jidokaConfig, loaded, intake, store, log)
 	if err != nil {
