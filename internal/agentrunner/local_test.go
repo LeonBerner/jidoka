@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"os/user"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -65,6 +66,32 @@ func TestNewLocalRequiresEveryVariableItPasses(t *testing.T) {
 	t.Setenv("JIDOKA_TEST_KEY", "y")
 	if _, err := NewLocal(cfg); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestNewLocalRefusesAStepUserItCannotStartStepsAs(t *testing.T) {
+	for _, test := range []struct{ user, want string }{
+		{"jidoka-no-such-user", "step_user: user: unknown user jidoka-no-such-user"},
+		{"root", "step_user: root is root; name a user without privileges"},
+	} {
+		if _, err := NewLocal(config.Runner{DataDirectory: t.TempDir(), StepUser: test.user}); err == nil || !strings.Contains(err.Error(), test.want) {
+			t.Errorf("step_user %s: error = %v, want %q", test.user, err, test.want)
+		}
+	}
+}
+
+// Only root can start a process as another user and leave it no capability.
+func TestNewLocalNeedsRootToStartStepsAsAnotherUser(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("the tests run as root")
+	}
+	current, err := user.Current()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = NewLocal(config.Runner{DataDirectory: t.TempDir(), StepUser: current.Username})
+	if want := "step_user: the runner must run as root to start steps as " + current.Username; err == nil || err.Error() != want {
+		t.Fatalf("error = %v, want %q", err, want)
 	}
 }
 

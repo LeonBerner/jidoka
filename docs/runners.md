@@ -256,6 +256,42 @@ step in a later run builds with. Share a cache only between runs you trust equal
 `sandbox.read` exposes the cache without that risk, but most tools fail when they cannot write
 their cache. On Linux, create the cache directories before you start the runner.
 
+### Running steps as another user
+
+On Linux, a local runner that runs as root can start every step as another OS user. Name a
+user without privileges in `runner.yaml`:
+
+```yaml
+step_user: jidoka-step
+```
+
+The runner looks the user up when it starts. It refuses to start when the user does not
+exist, when the user is root, or when the runner does not run as root. Only root can start a
+process as another user, and the kernel then clears every capability, so a step keeps none.
+
+Each step runs as that user, with its primary group and no other groups. So does the git the
+runner runs on a run's workspace. The user owns its run's workspace, control directory and
+private home, and nothing else the runner writes. The runner makes `data_directory` and
+`data_directory/work` mode `0711`, so the user can reach its own run but cannot list the
+others. Every directory above `data_directory` must let the user pass through.
+
+A step that runs as another user cannot read what the runner keeps to its own user: the
+runner's token, its data, the control plane's files and the logins in the runner's home. Keep
+`token_file` readable only by the runner's user. `step_user` cannot be combined with `login`,
+because a step that runs as another user cannot use the runner user's logins.
+
+It does not stop everything:
+
+- A step shares the machine's network.
+- Every run's steps run as the same user. A step that learns another run's path can read and
+  change that run, and it can signal that run's processes.
+- A step can read whatever that user can read on the machine.
+
+With `sandbox.enabled: true` as well, bwrap runs as the step user and confines each step to
+its own run. The startup check then runs bwrap as the step user, so it fails when that user
+cannot make user namespaces, even where root can. The sandbox leaves out any path to read that
+the step user cannot reach.
+
 ### Which jobs a runner takes
 
 When a local runner starts, it looks for `agy`, `claude`, `codex` and `pi` on its `PATH`.

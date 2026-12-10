@@ -21,6 +21,9 @@ Loading and checking `config.yaml` for the control plane and `runner.yaml` for r
 - `login.copy` needs `sandbox.enabled`. Only a sandboxed login run has a private home to copy
   into, so the setting is an error elsewhere instead of one with no effect
   (`TestLoadRunnerRejectsLoginCopyWithoutTheSandbox`).
+- `step_user` needs a local runner on Linux without `login`: a step that runs as another user
+  cannot use this user's logins (`TestLoadRunnerRejectsAStepUserItCannotApply`). It changes
+  neither the runner's kind nor its isolation.
 - A runner's isolation follows from how `runner.yaml` runs steps (`Runner.Isolation`), never
   from a key of its own, so a runner cannot claim more than it gives
   (`TestARunnersIsolationFollowsFromWhereItRunsSteps`).
