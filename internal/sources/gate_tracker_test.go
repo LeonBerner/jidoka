@@ -14,7 +14,7 @@ import (
 
 func pauseLinearJobAtGate(t *testing.T, p *polling, job jobstore.Job, message, details string) {
 	t.Helper()
-	run, err := p.store.QueueRun(t.Context(), job.ID, runnerv1.StepsHarness, nil)
+	run, err := p.store.QueueRun(t.Context(), job.ID, runnerv1.StepsHarness, nil, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

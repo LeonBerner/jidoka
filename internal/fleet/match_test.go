@@ -1,0 +1,74 @@
+package fleet
+
+import (
+	"slices"
+	"testing"
+	"time"
+
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+)
+
+func TestLackingNamesWhatTheClosestRunnerLacks(t *testing.T) {
+	probed := func(harnesses ...string) Runner { return Runner{Harnesses: harnesses, Probed: true} }
+	want := Needs{Harnesses: []string{"agy", "claude", "codex"}}
+	for _, test := range []struct {
+		name   string
+		online []Runner
+		want   []string
+	}{
+		{"no runner online", nil, nil},
+		{"a runner has them all", []Runner{probed("claude"), probed("agy", "claude", "codex")}, nil},
+		{"a runner that did not look may have them", []Runner{probed(), {}}, nil},
+		{"the closest runner", []Runner{probed("claude"), probed("agy", "claude"), probed("codex")}, []string{"codex"}},
+		{"the first of equals", []Runner{probed("claude"), probed("codex")}, []string{"agy", "codex"}},
+	} {
+		if got := Lacking(test.online, want).Harnesses; !slices.Equal(got, test.want) {
+			t.Errorf("%s: missing = %v, want %v", test.name, got, test.want)
+		}
+	}
+	if got := Lacking([]Runner{probed()}, Needs{}); got.Count() != 0 {
+		t.Errorf("a job that needs nothing: missing = %+v", got)
+	}
+
+	gvisor := Needs{Isolation: runnerv1.IsolationGVisor}
+	container := Runner{Isolation: runnerv1.IsolationContainer}
+	if got := Lacking([]Runner{container, {}}, gvisor); got.Isolation != runnerv1.IsolationGVisor || got.Count() != 1 {
+		t.Errorf("no runner gives gVisor: missing = %+v, want isolation gvisor", got)
+	}
+	if got := Lacking([]Runner{container, {Isolation: runnerv1.IsolationMicroVM}}, gvisor); got.Count() != 0 {
+		t.Errorf("a microVM runner gives more than gVisor: missing = %+v", got)
+	}
+}
+
+func TestNeedsReadAsASentence(t *testing.T) {
+	for _, test := range []struct {
+		needs Needs
+		want  string
+	}{
+		{Needs{}, ""},
+		{Needs{Labels: []string{"gpu"}}, "label gpu"},
+		{Needs{Harnesses: []string{"claude", "codex"}, Labels: []string{"arm64", "gpu", "macos"}}, "harnesses claude and codex and labels arm64, gpu and macos"},
+		{Needs{Harnesses: []string{"codex"}, Labels: []string{"gpu"}, Isolation: runnerv1.IsolationGVisor}, "harness codex, label gpu and at least gvisor isolation"},
+	} {
+		if got := test.needs.String(); got != test.want {
+			t.Errorf("%+v reads %q, want %q", test.needs, got, test.want)
+		}
+	}
+}
+
+func TestOnlineKeepsTheRunnersThatMadeContactRecently(t *testing.T) {
+	now := time.Now()
+	runners := []Runner{
+		{Name: "now", LastContact: now},
+		{Name: "a minute ago", LastContact: now.Add(-time.Minute)},
+		{Name: "an hour ago", LastContact: now.Add(-time.Hour)},
+		{Name: "never"},
+	}
+	var names []string
+	for _, runner := range Online(runners, now) {
+		names = append(names, runner.Name)
+	}
+	if want := []string{"now", "a minute ago"}; !slices.Equal(names, want) {
+		t.Errorf("online = %v, want %v", names, want)
+	}
+}

@@ -15,6 +15,8 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/engine"
+	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/insights"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
@@ -223,9 +225,9 @@ func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.Ge
 		if err != nil {
 			return nil, apiError(err)
 		}
-		missing := waitingForFrom(loaded, s.onlineRunners(runners), record.Agent, record.Harness, record.Model, record.RunsOn)
-		response.WaitingForHarnesses, response.WaitingForLabels = missing.harnesses, missing.labels
-		response.WaitingForIsolation = neededIsolation(missing.isolation)
+		missing := engine.WaitingFor(loaded, fleet.Online(runners, s.now()), record.Agent, record.Harness, record.Model, record.RunsOn)
+		response.WaitingForHarnesses, response.WaitingForLabels = missing.Harnesses, missing.Labels
+		response.WaitingForIsolation = neededIsolation(missing.Isolation)
 	}
 	return connect.NewResponse(response), nil
 }

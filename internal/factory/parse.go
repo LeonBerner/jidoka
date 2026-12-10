@@ -40,14 +40,15 @@ func validateHarnessOverride(value string) error { return ValidateHarnessOverrid
 
 func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipeline, error) {
 	var settings struct {
-		Description string    `yaml:"description"`
-		Extends     string    `yaml:"extends"`
-		Timeout     string    `yaml:"timeout"`
-		Harness     string    `yaml:"harness"`
-		Model       string    `yaml:"model"`
-		RunsOn      *[]string `yaml:"runs_on"`
-		Isolation   *string   `yaml:"isolation"`
-		Inputs      map[string]struct {
+		Description  string    `yaml:"description"`
+		Extends      string    `yaml:"extends"`
+		Timeout      string    `yaml:"timeout"`
+		QueueTimeout string    `yaml:"queue_timeout"`
+		Harness      string    `yaml:"harness"`
+		Model        string    `yaml:"model"`
+		RunsOn       *[]string `yaml:"runs_on"`
+		Isolation    *string   `yaml:"isolation"`
+		Inputs       map[string]struct {
 			Description string  `yaml:"description"`
 			Default     *string `yaml:"default"`
 		} `yaml:"inputs"`
@@ -72,6 +73,10 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 		return rawPipeline{}, err
 	}
 	timeout, err := parseDuration("timeout", settings.Timeout)
+	if err != nil {
+		return rawPipeline{}, err
+	}
+	queueTimeout, err := parseDuration("queue_timeout", settings.QueueTimeout)
 	if err != nil {
 		return rawPipeline{}, err
 	}
@@ -132,6 +137,7 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 		extends:      settings.Extends,
 		description:  strings.Join(strings.Fields(settings.Description), " "),
 		timeout:      timeout,
+		queueTimeout: queueTimeout,
 		harness:      settings.Harness,
 		model:        strings.TrimSpace(settings.Model),
 		runsOn:       runsOn,

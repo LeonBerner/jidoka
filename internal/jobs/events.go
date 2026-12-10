@@ -89,6 +89,19 @@ type Handover struct {
 // CannotRun is the control plane finding it cannot run a working job at all.
 type CannotRun struct{ Reason string }
 
+// QueueTimedOut is the queue timeout of a working job's queued run passing
+// before any runner claimed it. The job fails, and does not retry: a run that no
+// runner could take would only wait again.
+type QueueTimedOut struct {
+	// Run is the run that waited, for the job's event log.
+	Run string
+	// Timeout is how long the run waited.
+	Timeout time.Duration
+	// Reason says what kept every online runner from taking the run, such as a
+	// label none has.
+	Reason string
+}
+
 // InputAdded is new input for an active job: a reply, a review or a CI result.
 type InputAdded struct {
 	Input Input
@@ -193,6 +206,7 @@ type StewardRequeue struct {
 func (RunStarted) String() string     { return "run started" }
 func (RunEnded) String() string       { return "run ended" }
 func (CannotRun) String() string      { return "cannot run" }
+func (QueueTimedOut) String() string  { return "queue timed out" }
 func (InputAdded) String() string     { return "input added" }
 func (GateApproved) String() string   { return "gate approved" }
 func (GateDenied) String() string     { return "gate denied" }

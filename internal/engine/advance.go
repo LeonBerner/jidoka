@@ -91,7 +91,8 @@ func (e *Engine) Advance(ctx context.Context, jobID string) (Next, error) {
 
 // queueRun queues a run for a working job that has none going, once the
 // backoff of the retry it waits for has passed, and waits for the run to end.
-// A job that waits to retry is looked at again once its backoff has passed.
+// A job that waits to retry is looked at again once its backoff has passed,
+// and a job whose run waits for a runner once its queue timeout has passed.
 func (e *Engine) queueRun(ctx context.Context, job jobstore.Job) (time.Duration, error) {
 	awaits, err := e.Store.AwaitsRun(ctx, job.ID)
 	if err == nil && awaits {
@@ -103,7 +104,7 @@ func (e *Engine) queueRun(ctx context.Context, job jobstore.Job) (time.Duration,
 	if left, waits := e.waitsToRetry(job); waits && awaits {
 		return min(left, e.recheck), nil
 	}
-	return e.recheck, nil
+	return e.expireQueue(ctx, job.ID)
 }
 
 // expireGate times the job's gate out once its deadline passed, and otherwise

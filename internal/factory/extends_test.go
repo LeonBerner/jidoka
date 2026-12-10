@@ -17,6 +17,7 @@ func TestPipelineExtendsAndOverrides(t *testing.T) {
 		"scripts/publish.sh":  "#!/bin/sh\njidoka agent publish\n",
 		"pipelines/default.yaml": `description: Default pipeline.
 timeout: 60m
+queue_timeout: 4h
 steps:
   - name: checkout
     timeout: 5m
@@ -38,6 +39,7 @@ model: gemini-4-neon-high
 `,
 		// Multi-level extends with cross-model review step override and a new step.
 		"pipelines/cross-model.yaml": `extends: aaa-neon
+queue_timeout: 30m
 steps:
   - name: review
     harness: claude
@@ -76,7 +78,7 @@ model: gemini-4-neon-high
 	if !ok {
 		t.Fatal("missing aaa-neon pipeline")
 	}
-	if neon.Extends != "default" || neon.Description != "Default pipeline on Antigravity (Gemini 4 Neon)." || neon.Timeout != 60*time.Minute || neon.Harness != "agy" || neon.Model != "gemini-4-neon-high" {
+	if neon.Extends != "default" || neon.Description != "Default pipeline on Antigravity (Gemini 4 Neon)." || neon.Timeout != 60*time.Minute || neon.QueueTimeout != 4*time.Hour || neon.Harness != "agy" || neon.Model != "gemini-4-neon-high" {
 		t.Fatalf("neon = %+v", neon)
 	}
 	if len(neon.Steps) != 4 {
@@ -96,7 +98,7 @@ model: gemini-4-neon-high
 		t.Fatal("missing cross-model pipeline")
 	}
 	// Omitting description inherits the parent's description; Extends records the direct parent.
-	if cross.Extends != "aaa-neon" || cross.Description != neon.Description || cross.Timeout != 60*time.Minute || len(cross.Steps) != 5 {
+	if cross.Extends != "aaa-neon" || cross.Description != neon.Description || cross.Timeout != 60*time.Minute || cross.QueueTimeout != 30*time.Minute || len(cross.Steps) != 5 {
 		t.Fatalf("cross = %+v", cross)
 	}
 	if s := cross.Steps[1]; s.Name != "implement" || s.Harness != "agy" || s.Model != "gemini-4-neon-high" {

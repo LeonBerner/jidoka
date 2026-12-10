@@ -184,7 +184,7 @@ needs a person, or fails. See [Factory files](docs/factory.md#pipelines).
 | `waiting` | Paused at a human approval gate with a saved checkpoint; runner slot is free until approved, denied, cancelled, or timed out |
 | `pr_ready` | A pull request is open and no run is active |
 | `done` | Finished with no open pull request |
-| `failed` | A step failed after its retries, a gate checkpoint could not be saved, an automation hit a gate without a timeout, the pipeline is gone, or the runner was lost once more than its retries allow |
+| `failed` | A step failed after its retries, a gate checkpoint could not be saved, an automation hit a gate without a timeout, the pipeline is gone, no runner took its run within the queue timeout, or the runner was lost once more than its retries allow |
 | `cancelled` | Someone cancelled or denied the job, or a gate timed out. Its pull request stays open |
 
 A job retries after a lost runner, a failed or timed-out run, and a pull request whose checks
@@ -193,7 +193,13 @@ failed, as often and after as long a backoff as its pipeline's `retry:` block sa
 three times in all, and a failed run never. `jobs.Decide` counts the retries and sets when the
 next run may start (`Job.RetryAt`), and the job's workflow queues no run before then.
 
-Each run has a deadline from the pipeline's `timeout` or `server.run_timeout`. A step that
+Each run has a deadline from the pipeline's `timeout` or `server.run_timeout`, which counts only
+the time it runs. A run may wait for a runner as long as the pipeline's `queue_timeout` or
+`server.queue_timeout` says, and without limit when neither does. The run keeps the time it must
+be taken by (`runs.queue_timeout_at`), and the job's workflow waits for it. A run still queued
+then is cancelled and its job fails, in the transaction that holds the job's row as a claim
+does, so a run claimed a moment before stays claimed. The error names what no online runner
+had, from the same check the Runners page uses (`engine.WaitingFor`). A step that
 prints nothing for its `idle_timeout` (15 minutes by default) is stopped so a hung agent frees
 its slot. Jidoka records tokens and cost reported by agents, but does not enforce a spend cap.
 Use your model provider's spend limits.
@@ -226,6 +232,7 @@ common moves:
 | working (retries used up) | run ended: runner lost | failed |
 | working (retries used up) | input added | working |
 | working | cannot run | failed |
+| working | queue timed out | failed |
 | working | cancel | cancelled |
 | waiting | gate approved | working |
 | waiting | gate denied | cancelled |
@@ -257,12 +264,13 @@ of the table above against it.
 Every module starts, signals and cancels a job through the `Orchestrator` port
 (`internal/orchestrator`). Its one adapter, `engine.Durable`, runs each job as a
 [DBOS Transact](docs/adr/0013-durable-execution-with-dbos.md) workflow, on SQLite and on
-PostgreSQL alike, so a gate's deadline, a retry's backoff and the wait for checks survive a crash
-of the control plane. A workflow holds no job state and changes a job only through the jobs
-store and `jobs.Decide`. Its one step, `Engine.Advance`, reads the job, does once what the job
-awaits (queue a run, time out a gate, look at the pull request) and says how long to wait, which
-for a job that waits to retry is until its backoff has passed; the workflow then waits for a wake
-or for that time. A store command wakes the job's workflow after it commits, and so do a run's
+PostgreSQL alike, so a gate's deadline, a retry's backoff, a queued run's queue timeout and the
+wait for checks survive a crash of the control plane. A workflow holds no job state and changes a
+job only through the jobs store and `jobs.Decide`. Its one step, `Engine.Advance`, reads the job,
+does once what the job awaits (queue a run, time out a queued run or a gate, look at the pull
+request) and says how long to wait, which for a job that waits to retry is until its backoff has
+passed, and for a job whose run waits for a runner until its queue timeout; the workflow then
+waits for a wake or for that time. A store command wakes the job's workflow after it commits, and so do a run's
 end and a lost lease. DBOS keeps its tables in Jidoka's database: the SQLite file, or the `dbos`
 schema on PostgreSQL.
 

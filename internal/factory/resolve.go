@@ -42,6 +42,7 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 			extends:      current.extends,
 			description:  base.description,
 			timeout:      base.timeout,
+			queueTimeout: base.queueTimeout,
 			runsOn:       slices.Clone(base.runsOn),
 			hasRunsOn:    base.hasRunsOn,
 			isolation:    base.isolation,
@@ -60,6 +61,9 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 		}
 		if current.timeout > 0 {
 			merged.timeout = current.timeout
+		}
+		if current.queueTimeout > 0 {
+			merged.queueTimeout = current.queueTimeout
 		}
 		if current.hasRunsOn {
 			merged.runsOn = slices.Clone(current.runsOn)
@@ -343,6 +347,7 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 			Description:  done.description,
 			Extends:      done.extends,
 			Timeout:      done.timeout,
+			QueueTimeout: done.queueTimeout,
 			Harness:      done.harness,
 			Model:        done.model,
 			RunsOn:       slices.Clone(done.runsOn),

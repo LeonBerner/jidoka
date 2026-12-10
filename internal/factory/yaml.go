@@ -15,6 +15,7 @@ type rawPipeline struct {
 	extends      string
 	description  string
 	timeout      time.Duration
+	queueTimeout time.Duration
 	harness      string
 	model        string
 	runsOn       []string

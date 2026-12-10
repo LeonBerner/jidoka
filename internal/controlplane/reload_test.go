@@ -153,6 +153,7 @@ func TestReloadAppliesConfigAndFactoryChanges(t *testing.T) {
   factory: factory
   default_pipeline: fast
   run_timeout: 45m
+  queue_timeout: 4h
 
 github:
   handle: new-bot
@@ -187,6 +188,7 @@ linear:
 	for _, want := range []string{
 		"server.default_pipeline: default -> fast",
 		"server.run_timeout: 30m0s -> 45m0s",
+		"server.queue_timeout: none -> 4h0m0s",
 		"github.handle: jidoka-bot -> new-bot",
 		"github.auto_merge: true -> false",
 		"github.steward_retries: 2 -> 4",
@@ -218,6 +220,9 @@ linear:
 	}
 	if automations := rf.automations(t); !slices.ContainsFunc(automations, func(automation *jidokav1.Automation) bool { return automation.Name == "nightly" }) {
 		t.Fatalf("automations = %v", automations)
+	}
+	if rf.server.engine.QueueTimeout != 4*time.Hour {
+		t.Fatalf("the engine queues runs with a queue timeout of %s, want 4h", rf.server.engine.QueueTimeout)
 	}
 	if github := rf.githubSettings(t, false); github.Handle != "new-bot" || github.AutoMerge {
 		t.Fatalf("github settings = %v", github)

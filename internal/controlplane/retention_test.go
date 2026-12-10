@@ -58,7 +58,7 @@ func seedPrunableAndActiveJobs(t *testing.T, store *jobstore.Store, runStore *ru
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.QueueRun(ctx, oldJob.ID, runnerv1.StepsHarness, nil); err != nil {
+	if _, err := store.QueueRun(ctx, oldJob.ID, runnerv1.StepsHarness, nil, 0); err != nil {
 		t.Fatal(err)
 	}
 	claim1, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, base.Add(time.Hour), nil)
@@ -93,7 +93,7 @@ func seedPrunableAndActiveJobs(t *testing.T, store *jobstore.Store, runStore *ru
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.QueueRun(ctx, waitJob.ID, runnerv1.StepsHarness, nil); err != nil {
+	if _, err := store.QueueRun(ctx, waitJob.ID, runnerv1.StepsHarness, nil, 0); err != nil {
 		t.Fatal(err)
 	}
 	claim2, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, base.Add(time.Hour), nil)
@@ -256,7 +256,7 @@ func TestRetentionPruneDeletesFactorySnapshotsNoRunNeeds(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := store.QueueRun(ctx, job.ID, runnerv1.StepsHarness, stores.Factory.ForRun(hash, []byte(hash))); err != nil {
+		if _, err := store.QueueRun(ctx, job.ID, runnerv1.StepsHarness, stores.Factory.ForRun(hash, []byte(hash)), 0); err != nil {
 			t.Fatal(err)
 		}
 		if hash == "unused" {

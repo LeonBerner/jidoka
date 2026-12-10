@@ -738,7 +738,7 @@ func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testin
 	if err != nil {
 		t.Fatalf("Run with default env: %v", err)
 	}
-	if _, err := store.QueueRun(ctx, parent.ID, runnerv1.StepsHarness, nil); err != nil {
+	if _, err := store.QueueRun(ctx, parent.ID, runnerv1.StepsHarness, nil, 0); err != nil {
 		t.Fatal(err)
 	}
 	const sha = "def1111111111111111111111111111111111111"

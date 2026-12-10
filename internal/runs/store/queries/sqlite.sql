@@ -7,7 +7,7 @@ SELECT status, cancel_requested_at FROM runs WHERE id = sqlc.arg(id);
 SELECT id, job_id, kind, reviewer, harness, runner, status, tokens, cost, report, started_at, ended_at,
   CAST(CASE WHEN EXISTS(SELECT 1 FROM run_patches WHERE run_patches.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_patch,
   CAST(CASE WHEN EXISTS(SELECT 1 FROM run_checkpoints WHERE run_checkpoints.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_checkpoint,
-  failed_step, resume_from_step, checkpoint_run_id, cancel_requested_at, factory_snapshot, head_sha
+  failed_step, resume_from_step, checkpoint_run_id, cancel_requested_at, factory_snapshot, head_sha, queued_at, queue_timeout_at
 FROM runs
 WHERE status = sqlc.arg(status) AND kind = 'agent' AND harness IN (SELECT value FROM json_each(CAST(sqlc.arg(harnesses) AS TEXT)))
 ORDER BY seq ASC, id ASC LIMIT CAST(sqlc.arg(page_limit) AS BIGINT) OFFSET CAST(sqlc.arg(page_offset) AS BIGINT);

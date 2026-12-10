@@ -28,7 +28,7 @@ func openStoreWithFactory(t *testing.T) (*Store, *factory.Store) {
 // claims the run when claim is set, and finishes it when finish is set.
 func queueSnapshotRun(t *testing.T, store *Store, saved *factory.Store, key, hash string, claim, finish bool) runstore.Run {
 	t.Helper()
-	run, err := store.QueueRun(t.Context(), createJob(t, store, key).ID, "claude", saved.ForRun(hash, []byte(hash+" body")))
+	run, err := store.QueueRun(t.Context(), createJob(t, store, key).ID, "claude", saved.ForRun(hash, []byte(hash+" body")), 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,12 +50,12 @@ func TestFactorySnapshotsAreStoredOnceByHash(t *testing.T) {
 		t.Fatalf("missing snapshot err = %v", err)
 	}
 	body := []byte{0, 1, 2, 'x'}
-	first, err := store.QueueRun(t.Context(), createJob(t, store, "first").ID, "claude", saved.ForRun("abc", body))
+	first, err := store.QueueRun(t.Context(), createJob(t, store, "first").ID, "claude", saved.ForRun("abc", body), 0)
 	if err != nil || first.FactorySnapshot != "abc" {
 		t.Fatalf("first = %+v, %v", first, err)
 	}
 	// Queueing under the same hash keeps what is stored.
-	if _, err := store.QueueRun(t.Context(), createJob(t, store, "second").ID, "claude", saved.ForRun("abc", []byte("other"))); err != nil {
+	if _, err := store.QueueRun(t.Context(), createJob(t, store, "second").ID, "claude", saved.ForRun("abc", []byte("other")), 0); err != nil {
 		t.Fatal(err)
 	}
 	got, err := saved.Snapshot(t.Context(), "abc")
@@ -66,7 +66,7 @@ func TestFactorySnapshotsAreStoredOnceByHash(t *testing.T) {
 
 func TestARunWithNoSnapshotStoresNone(t *testing.T) {
 	store, saved := openStoreWithFactory(t)
-	run, err := store.QueueRun(t.Context(), createJob(t, store, "none").ID, "claude", nil)
+	run, err := store.QueueRun(t.Context(), createJob(t, store, "none").ID, "claude", nil, 0)
 	if err != nil || run.FactorySnapshot != "" {
 		t.Fatalf("run = %+v, %v", run, err)
 	}

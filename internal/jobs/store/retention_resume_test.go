@@ -114,7 +114,7 @@ func TestRetentionWaitsForAJobRetryingFromACheckpoint(t *testing.T) {
 		t.Fatalf("ApplyRetention = (%+v, %v), want the checkpoint the retry resumes from kept", got.result, got.err)
 	}
 	assertCheckpointExists(t, store, runID, true)
-	resumed, err := store.QueueRun(ctx, job.ID, runnerv1.StepsHarness, nil)
+	resumed, err := store.QueueRun(ctx, job.ID, runnerv1.StepsHarness, nil, 0)
 	if err != nil || resumed.CheckpointRunID != runID {
 		t.Fatalf("QueueRun = (%+v, %v), want a run that resumes from %s", resumed, err, runID)
 	}

@@ -32,6 +32,7 @@ const (
 	RunStarted      Type = "run.started"
 	RunEnded        Type = "run.ended"
 	JobCannotRun    Type = "job.cannot_run"
+	QueueTimedOut   Type = "queue.timed_out"
 	InputAdded      Type = "input.added"
 	GateApproved    Type = "gate.approved"
 	GateDenied      Type = "gate.denied"
@@ -133,6 +134,14 @@ type CannotRun struct {
 	Reason string `json:"reason"`
 }
 
+// Unclaimed is a queued run that no runner claimed within its queue timeout,
+// which fails the job. Reason says what kept every online runner from taking it.
+type Unclaimed struct {
+	Move
+	Run    string `json:"run"`
+	Reason string `json:"reason,omitempty"`
+}
+
 // Input is new input for an active job. Its text is in the job's log.
 type Input struct {
 	Move
@@ -200,6 +209,7 @@ func (Created) Type() Type     { return JobCreated }
 func (Started) Type() Type     { return RunStarted }
 func (Ended) Type() Type       { return RunEnded }
 func (CannotRun) Type() Type   { return JobCannotRun }
+func (Unclaimed) Type() Type   { return QueueTimedOut }
 func (Input) Type() Type       { return InputAdded }
 func (Approved) Type() Type    { return GateApproved }
 func (Denied) Type() Type      { return GateDenied }
@@ -214,6 +224,7 @@ func (Created) Version() int     { return 1 }
 func (Started) Version() int     { return 1 }
 func (Ended) Version() int       { return 1 }
 func (CannotRun) Version() int   { return 1 }
+func (Unclaimed) Version() int   { return 1 }
 func (Input) Version() int       { return 1 }
 func (Approved) Version() int    { return 1 }
 func (Denied) Version() int      { return 1 }

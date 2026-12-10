@@ -162,7 +162,7 @@ func TestDeleteJobRejectsWorkingActiveRunsAndMissing(t *testing.T) {
 		if err := store.DeleteJob(ctx, working.ID); !errors.Is(err, jobs.ErrStillWorking) {
 			t.Fatalf("working job = %v, want jobs.ErrStillWorking", err)
 		}
-		if _, err := store.QueueRun(ctx, working.ID, "claude", nil); err != nil {
+		if _, err := store.QueueRun(ctx, working.ID, "claude", nil, 0); err != nil {
 			t.Fatal(err)
 		}
 		if err := store.DeleteJob(ctx, working.ID); !errors.Is(err, jobs.ErrStillWorking) {

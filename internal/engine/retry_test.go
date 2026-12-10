@@ -114,7 +114,7 @@ func TestARunRetriesAsTheFactoryItWasQueuedWithSays(t *testing.T) {
 	e := newSnapshotEngine(t, loadSources(t, sourcesWith(retrying, "rules")))
 	job := newJob(t, e, "api")
 	run := assignRun(t, e)
-	e.Reload(loadSources(t, sourcesWith(quickPipeline, "rules")), e.RunTimeout, e.Handle, e.AutoMerge, e.StewardRetries, e.Forges)
+	e.Reload(loadSources(t, sourcesWith(quickPipeline, "rules")), e.RunTimeout, 0, e.Handle, e.AutoMerge, e.StewardRetries, e.Forges)
 	failRun(t, e, run)
 	if got := jobOf(t, e, job.ID); got.State != jobs.Working || got.Retried[jobs.RunFailed] != 1 {
 		t.Fatalf("job = %+v, want working, as the run's own factory retries a failed run", got)

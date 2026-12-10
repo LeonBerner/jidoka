@@ -17,6 +17,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
@@ -60,10 +61,17 @@ type Options struct {
 	// Runs reads the runs the engine queues, hands to runners and ends.
 	Runs *runstore.Store
 	// Snapshots keeps the factory snapshot each run is queued with.
-	Snapshots  *factory.Store
+	Snapshots *factory.Store
+	// Fleet says which runners are online, and what they offer, when a queued
+	// run waited too long for one.
+	Fleet      *fleet.Store
 	Factory    *factory.Factory
 	RunTimeout time.Duration
-	Handle     string
+	// QueueTimeout is how long a run may wait for a runner before it fails its
+	// job, for a pipeline whose queue_timeout does not say. Zero waits without
+	// limit.
+	QueueTimeout time.Duration
+	Handle       string
 	// AutoMerge reaches every step as JIDOKA_AUTO_MERGE, true or false.
 	// A pull request merges only when it is true, whatever a step says.
 	AutoMerge bool
@@ -154,13 +162,14 @@ func (e *Engine) currentFactory() *factory.Factory {
 }
 
 // Reload swaps the factory and settings that runs queued from now on use.
-// Runs already queued keep the ones they were queued with. Forges and steward
-// retries are live: they apply to every run at once.
-func (e *Engine) Reload(loaded *factory.Factory, runTimeout time.Duration, handle string, autoMerge bool, stewardRetries int, forges forge.Forges) {
+// Runs already queued keep the ones they were queued with, and their queue
+// timeout. Forges and steward retries are live: they apply to every run at once.
+func (e *Engine) Reload(loaded *factory.Factory, runTimeout, queueTimeout time.Duration, handle string, autoMerge bool, stewardRetries int, forges forge.Forges) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.Factory = loaded
 	e.RunTimeout = runTimeout
+	e.QueueTimeout = queueTimeout
 	e.Handle = handle
 	e.AutoMerge = autoMerge
 	e.StewardRetries = stewardRetries
@@ -204,7 +213,8 @@ func (e *Engine) advance(ctx context.Context, job jobstore.Job) error {
 			return err
 		}
 	}
-	if _, ok := cfg.factory.Pipeline(job.Agent); !ok {
+	pipeline, ok := cfg.factory.Pipeline(job.Agent)
+	if !ok {
 		return e.cannotRun(ctx, job.ID, missingPipelineMessage(job.Agent))
 	}
 	// The job can leave working between the listing and here. Then there is nothing to run.
@@ -212,7 +222,7 @@ func (e *Engine) advance(ctx context.Context, job jobstore.Job) error {
 	if cfg.hash != "" {
 		snapshot = e.Snapshots.ForRun(cfg.hash, cfg.body)
 	}
-	if _, err = e.Store.QueueRun(ctx, job.ID, runnerv1.StepsHarness, snapshot); errors.Is(err, jobs.ErrNotWorking) {
+	if _, err = e.Store.QueueRun(ctx, job.ID, runnerv1.StepsHarness, snapshot, e.queueTimeout(pipeline)); errors.Is(err, jobs.ErrNotWorking) {
 		return nil
 	}
 	return err

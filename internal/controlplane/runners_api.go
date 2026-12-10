@@ -36,7 +36,7 @@ func (a runnerAPI) ListRunners(ctx context.Context, _ *connect.Request[jidokav1.
 func (a runnerAPI) RemoveRunner(ctx context.Context, request *connect.Request[jidokav1.RemoveRunnerRequest]) (*connect.Response[jidokav1.RemoveRunnerResponse], error) {
 	s := a.server
 	name := request.Msg.GetName()
-	err := s.fleet.RemoveRunner(ctx, name, s.now().Add(-runnerWindow))
+	err := s.fleet.RemoveRunner(ctx, name, s.now().Add(-fleet.OnlineWindow))
 	switch {
 	case errors.Is(err, fleet.ErrNotFound):
 		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("no runner is named %q", name))

@@ -38,6 +38,8 @@ type Querier interface {
 	GetPatch(ctx context.Context, run string) ([]byte, error)
 	GetProgress(ctx context.Context, run string) (GetProgressRow, error)
 	GetQueueStats(ctx context.Context, status string) (GetQueueStatsRow, error)
+	// A job's queued run, with the columns of GetRun. A job has at most one.
+	GetQueuedRun(ctx context.Context, arg GetQueuedRunParams) (GetQueuedRunRow, error)
 	GetRun(ctx context.Context, id string) (GetRunRow, error)
 	GetRunJob(ctx context.Context, id string) (string, error)
 	InsertCheckpoint(ctx context.Context, arg InsertCheckpointParams) error
@@ -99,6 +101,8 @@ type Querier interface {
 	RenewLease(ctx context.Context, arg RenewLeaseParams) error
 	ReplaceEventBody(ctx context.Context, arg ReplaceEventBodyParams) error
 	RequestRunStop(ctx context.Context, arg RequestRunStopParams) error
+	// Ends a queued run whose queue timeout passed, and none that a runner claimed meanwhile.
+	TimeOutQueuedRun(ctx context.Context, arg TimeOutQueuedRunParams) (int64, error)
 	UpsertProgress(ctx context.Context, arg UpsertProgressParams) error
 }
 

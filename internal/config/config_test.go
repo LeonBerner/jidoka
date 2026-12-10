@@ -25,7 +25,7 @@ func TestLoadConfigAppliesDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	server := loaded.Server
-	if server.Listen != "127.0.0.1:7331" || server.DefaultPipeline != "default" || server.RunDeadline() != time.Hour {
+	if server.Listen != "127.0.0.1:7331" || server.DefaultPipeline != "default" || server.RunDeadline() != time.Hour || server.QueueDeadline() != 0 {
 		t.Fatalf("server = %+v", server)
 	}
 	if server.Database != filepath.Join(directory, ".jidoka", "jobs.db") || server.Factory != filepath.Join(directory, "factory") {
@@ -76,6 +76,7 @@ func TestLoadConfigReadsEveryKeyAndResolvesPaths(t *testing.T) {
   factory: factory
   default_pipeline: maintainer
   run_timeout: 15m
+  queue_timeout: 4h
   retention_days: 14
   output_retention_days: 2
   checkpoint_retention_days: 3
@@ -96,7 +97,7 @@ notify:
 		t.Fatal(err)
 	}
 	server := loaded.Server
-	if server.Listen != "10.0.0.5:7331" || server.PublicURL != "https://jidoka.example.com" || server.DefaultPipeline != "maintainer" || server.RunDeadline() != 15*time.Minute {
+	if server.Listen != "10.0.0.5:7331" || server.PublicURL != "https://jidoka.example.com" || server.DefaultPipeline != "maintainer" || server.RunDeadline() != 15*time.Minute || server.QueueDeadline() != 4*time.Hour {
 		t.Fatalf("server = %+v", server)
 	}
 	if server.EffectiveRetentionDays() != 14 || server.BlobRetention() != 14*24*time.Hour {
@@ -144,6 +145,8 @@ func TestLoadConfigRejectsInvalidValues(t *testing.T) {
 	for _, test := range []struct{ body, want string }{
 		{"server:\n  run_timeout: soon\n", "run_timeout"},
 		{"server:\n  run_timeout: -1m\n", "run_timeout"},
+		{"server:\n  queue_timeout: soon\n", "queue_timeout"},
+		{"server:\n  queue_timeout: 0s\n", "queue_timeout"},
 		{"server:\n  retention_days: 0\n", "server.retention_days"},
 		{"server:\n  retention_days: -5\n", "server.retention_days"},
 		{"server:\n  retention_days: 3651\n", "server.retention_days"},

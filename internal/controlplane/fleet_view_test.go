@@ -11,7 +11,6 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
@@ -27,7 +26,7 @@ func TestRunnersListShowsSlotsJobsAndQueue(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.store.QueueRun(t.Context(), waiting.ID, "codex", nil); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), waiting.ID, "codex", nil, 0); err != nil {
 		t.Fatal(err)
 	}
 	fleet := f.listRunners(t, f.token)
@@ -222,38 +221,6 @@ func TestQueuedRunsSayWhichIsolationTheyWaitFor(t *testing.T) {
 	}
 	if listed := f.listRunners(t, f.token); listed.Runners[0].Isolation != jidokav1.Isolation_ISOLATION_GVISOR || len(listed.Queue.Blocked) != 0 {
 		t.Fatalf("runners = %v, queue = %v", listed.Runners, listed.Queue)
-	}
-}
-
-func TestMissingRequirementsNamesWhatTheClosestRunnerLacks(t *testing.T) {
-	probed := func(harnesses ...string) fleet.Runner { return fleet.Runner{Harnesses: harnesses, Probed: true} }
-	want := needs{harnesses: []string{"agy", "claude", "codex"}}
-	for _, test := range []struct {
-		name   string
-		online []fleet.Runner
-		want   []string
-	}{
-		{"no runner online", nil, nil},
-		{"a runner has them all", []fleet.Runner{probed("claude"), probed("agy", "claude", "codex")}, nil},
-		{"a runner that did not look may have them", []fleet.Runner{probed(), {}}, nil},
-		{"the closest runner", []fleet.Runner{probed("claude"), probed("agy", "claude"), probed("codex")}, []string{"codex"}},
-		{"the first of equals", []fleet.Runner{probed("claude"), probed("codex")}, []string{"agy", "codex"}},
-	} {
-		if got := missingRequirements(test.online, want).harnesses; !slices.Equal(got, test.want) {
-			t.Errorf("%s: missing = %v, want %v", test.name, got, test.want)
-		}
-	}
-	if got := missingRequirements([]fleet.Runner{probed()}, needs{}); got.count() != 0 {
-		t.Errorf("a job that needs nothing: missing = %+v", got)
-	}
-
-	gvisor := needs{isolation: runnerv1.IsolationGVisor}
-	container := fleet.Runner{Isolation: runnerv1.IsolationContainer}
-	if got := missingRequirements([]fleet.Runner{container, {}}, gvisor); got.isolation != runnerv1.IsolationGVisor || got.count() != 1 {
-		t.Errorf("no runner gives gVisor: missing = %+v, want isolation gvisor", got)
-	}
-	if got := missingRequirements([]fleet.Runner{container, {Isolation: runnerv1.IsolationMicroVM}}, gvisor); got.count() != 0 {
-		t.Errorf("a microVM runner gives more than gVisor: missing = %+v", got)
 	}
 }
 

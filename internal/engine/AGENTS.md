@@ -9,7 +9,8 @@ pull request they open, and what runners and forges report.
   which runs each job as a DBOS Transact workflow
   ([ADR 0013](../../docs/adr/0013-durable-execution-with-dbos.md)), and the one step each workflow
   takes, `Engine.Advance` (`advance.go`), with the store commands it wraps (`orchestrator.go`). Also
-  assigning runs to runners, leases and heartbeats, run completion, linked
+  assigning runs to runners, what a queued run waits for (`WaitingFor`) and its queue timeout
+  (`queue.go`), leases and heartbeats, run completion, linked
   job triggers and `on_merge`, PR Steward and the merge of a handed-over pull request, the
   factory snapshot each run keeps, an eval's candidate snapshot, and the worker that delivers the outbox: child-job
   triggers, Jidoka's messages on issues, the `notify.webhook` post and what jobs tell their
@@ -32,6 +33,15 @@ pull request they open, and what runners and forges report.
   `jobs.Decide` says whether the job runs again and when (`Job.RetryAt`). `advance`, the one
   path a run is queued through, queues none before `RetryAt`, and `queueRun` waits until then, or
   `recheck` if that is sooner (`retry_test.go`, `durable_test.go`).
+- A run waits for a runner at most its pipeline's `queue_timeout`, or `Options.QueueTimeout`
+  (`server.queue_timeout`), and without limit when neither is set. `advance` queues every run,
+  of every kind, with it, and the run keeps the time it must be taken by, so a reload or a restart
+  never moves it. Once that passes, `queueRun` times the run out through `jobstore.TimeOutQueue`,
+  which takes the job's row as a claim does and cancels the run only while it is queued, so a
+  runner that claimed it first keeps it (`queue_test.go`,
+  `TestADurableQueueTimesOutOnceAcrossARestart`). The job fails with what no online runner had,
+  from `WaitingFor`, the check the Runners page and the job page use, read against the factory
+  the run was queued with.
 - A run whose lease ran out ends through `jobstore.ExpireLease`, as a run whose runner was
   lost, in the transaction that applies it to its job, so its job retries as after any lost
   runner (`leases.go`). The leader looks for such runs every second, outside any workflow,
@@ -104,8 +114,8 @@ pull request they open, and what runners and forges report.
   `steps` holds for what the job awaits (`awaiting`: a run, a person at a gate, or an open pull
   request), and says how long to wait. The jobs store and `jobs.Decide` decide what that does to
   the job. The job's remaining timeout budget stays in the store (`remaining_timeout_ms`), not in
-  the workflow. Nothing else queues a run, times out a gate or looks at a pull request, so tests
-  take a step by calling `Advance` themselves.
+  the workflow. Nothing else queues a run, times out a queued run or a gate or looks at a pull
+  request, so tests take a step by calling `Advance` themselves.
 - Workflow code is deterministic. Between steps, `jobWorkflow` acts only on what the steps
   returned: it ends, waits in `dbos.Recv` with the step's wait, or backs off after a failed step.
   Every side effect, each read and write of a store and each forge call, happens inside the step.
