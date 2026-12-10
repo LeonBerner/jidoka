@@ -1,0 +1,17 @@
+Breaks: ClaimOutbox drops its NOT EXISTS condition for tracker rows, so a job's later tracker row is sent while an earlier one waits to be retried.
+Expect: Invariant TrackerRowsInOrder is violated
+
+diff --git a/.jidoka/verify/outbox-delivery/OutboxDelivery.tla b/.jidoka/verify/outbox-delivery/OutboxDelivery.tla
+index dc38ad5..2ea0828 100644
+--- a/.jidoka/verify/outbox-delivery/OutboxDelivery.tla
++++ b/.jidoka/verify/outbox-delivery/OutboxDelivery.tla
+@@ -59,8 +59,7 @@ Current(w) == Min(held[w])
+ \* The rows ClaimOutbox takes: due, not delivered, and, for a kind sent in
+ \* order, with no earlier row of the job that is not delivered.
+ Claimable == {r \in Rows : /\ row[r] = "pending"
+-                           /\ due[r] = 0
+-                           /\ \A e \in Earlier(r) : row[e] # "pending"}
++                           /\ due[r] = 0}
+ 
+ TypeOK ==
+     /\ committed \in [Rows -> BOOLEAN]

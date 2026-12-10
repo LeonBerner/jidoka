@@ -1,0 +1,16 @@
+Breaks: ClaimOutbox's order condition waits for an earlier tracker row to be delivered without an error, and a dropped row keeps its error, so the job's later tracker rows are never sent.
+Expect: Temporal properties were violated
+
+diff --git a/.jidoka/verify/outbox-delivery/OutboxDelivery.tla b/.jidoka/verify/outbox-delivery/OutboxDelivery.tla
+index dc38ad5..c96af0c 100644
+--- a/.jidoka/verify/outbox-delivery/OutboxDelivery.tla
++++ b/.jidoka/verify/outbox-delivery/OutboxDelivery.tla
+@@ -60,7 +60,7 @@ Current(w) == Min(held[w])
+ \* order, with no earlier row of the job that is not delivered.
+ Claimable == {r \in Rows : /\ row[r] = "pending"
+                            /\ due[r] = 0
+-                           /\ \A e \in Earlier(r) : row[e] # "pending"}
++                           /\ \A e \in Earlier(r) : row[e] \notin {"pending", "dropped"}}
+ 
+ TypeOK ==
+     /\ committed \in [Rows -> BOOLEAN]
