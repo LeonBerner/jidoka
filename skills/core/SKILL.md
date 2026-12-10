@@ -24,6 +24,7 @@ that fits.
 | Answer, explain, compare or recommend, with no change asked for | [Investigation](playbooks/investigation.md) |
 | Write or change a skill, a playbook or a principle | [Authoring a skill](playbooks/authoring-a-skill.md) |
 | Write or update a formal check: a bounded search, a model or a proof | [Formal verification](playbooks/formal-verification.md) |
+| Change the code that draws a screen of a web app | [Frontend](playbooks/frontend.md) |
 | Something is broken, wrong or flaky | [Bug fix](playbooks/bug-fix.md) |
 | Make something faster, smaller or cheaper | [Performance](playbooks/performance.md) |
 | Change structure, keep behavior | [Refactoring](playbooks/refactoring.md) |

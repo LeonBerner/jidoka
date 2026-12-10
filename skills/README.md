@@ -11,7 +11,8 @@ it sends the agent to:
 - **A playbook** for the kind of work: [bug fix](core/playbooks/bug-fix.md),
   [feature](core/playbooks/feature.md), [refactoring](core/playbooks/refactoring.md),
   [performance](core/playbooks/performance.md), [investigation](core/playbooks/investigation.md),
-  [formal verification](core/playbooks/formal-verification.md) or
+  [frontend](core/playbooks/frontend.md), which looks at the changed screens through
+  screenshots, [formal verification](core/playbooks/formal-verification.md) or
   [authoring a skill](core/playbooks/authoring-a-skill.md).
 - **A principle** when its trigger fires, such as [fix root causes](core/references/principles/fix-root-causes.md)
   or [show the check fails](core/references/principles/show-the-check-fails.md). The router holds

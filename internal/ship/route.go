@@ -46,6 +46,7 @@ var (
 		"bug-fix":             "Bug fix",
 		"feature":             "Feature",
 		"formal-verification": "Formal verification",
+		"frontend":            "Frontend",
 		"investigation":       "Investigation",
 		"performance":         "Performance",
 		"refactoring":         "Refactoring",
