@@ -45,9 +45,10 @@ type EvalServiceClient interface {
 	// repository, pipeline, inputs and overrides. It checks every job before it
 	// creates any, and fails with INVALID_ARGUMENT when the candidate is not a
 	// valid factory or a job cannot be replayed with it: it is unknown, it is an
-	// eval job, its pipeline is not in the candidate, or no run of it got as far
-	// as a checkout. Starting the same eval again starts no second eval job for a
-	// job it already replays.
+	// eval job, its pipeline is not in the candidate or no longer in the factory,
+	// the candidate's pipeline asks for less isolation or fewer runs_on labels
+	// than the factory's, or no run of it got as far as a checkout. Starting the
+	// same eval again starts no second eval job for a job it already replays.
 	//
 	// It needs ACCESS_ADMIN, because the candidate's scripts run on runners with
 	// each repository's token, as a reload would let them.
@@ -107,9 +108,10 @@ type EvalServiceHandler interface {
 	// repository, pipeline, inputs and overrides. It checks every job before it
 	// creates any, and fails with INVALID_ARGUMENT when the candidate is not a
 	// valid factory or a job cannot be replayed with it: it is unknown, it is an
-	// eval job, its pipeline is not in the candidate, or no run of it got as far
-	// as a checkout. Starting the same eval again starts no second eval job for a
-	// job it already replays.
+	// eval job, its pipeline is not in the candidate or no longer in the factory,
+	// the candidate's pipeline asks for less isolation or fewer runs_on labels
+	// than the factory's, or no run of it got as far as a checkout. Starting the
+	// same eval again starts no second eval job for a job it already replays.
 	//
 	// It needs ACCESS_ADMIN, because the candidate's scripts run on runners with
 	// each repository's token, as a reload would let them.

@@ -17,7 +17,9 @@ The intake: every way a job starts.
   `Intake`.
 - `Intake.StartEval` makes eval jobs: it checks every job it is asked to replay before it creates
   any, and an eval's source keys (`eval:<hash>:<job>`) make starting it again a no-op
-  (`eval_test.go`).
+  (`eval_test.go`). The candidate's pipeline asks for at least the isolation and every
+  `runs_on` label of the current factory's pipeline of that name, so an eval job runs only where
+  that pipeline may (`TestStartEvalRefusesACandidateThatWouldRunWhereThePipelineMayNot`).
 - Every request has a source key, and a repeated key returns the job it first made, so a
   retry starts nothing new. `intake_test.go` checks it.
 - A tracker adapter implements the `tracker.Tracker` port in [`internal/tracker`](../tracker),

@@ -186,7 +186,10 @@ pipeline, inputs, overrides and `JIDOKA_MERGE_SHA`, but no `JIDOKA_PARENT_JOB_ID
 eval job is not a linked job, with the candidate factory for every run, starting from the
 commit the job started from (`JIDOKA_BASE_SHA`). It checks every job first and starts none when
 one cannot be replayed: a job whose pipeline the candidate lacks, an eval job, or a job none of
-whose runs got as far as a checkout. Starting the same eval again starts no second eval job for
+whose runs got as far as a checkout. A candidate changes what runs, not where: its pipeline must
+ask for at least the `isolation` and every `runs_on` label of the pipeline of the same name that
+the control plane runs now, and a pipeline the control plane no longer has cannot be replayed.
+Starting the same eval again starts no second eval job for
 a job it already replays. It prints the eval's name, which is the hash of the candidate's
 snapshot.
 
