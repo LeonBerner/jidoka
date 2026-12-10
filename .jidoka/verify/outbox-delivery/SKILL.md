@@ -10,7 +10,7 @@ covers:
   - internal/jobs/store/transition.go#Store.record
   - internal/jobs/store/intake.go#Store.CreateJob
   - internal/jobs/store/queries/shared.sql
-sync_commit: 83b1fef2c4d162facf1f4d872f61f576988471ee
+sync_commit: 157cfaba26930c237d54b9b7ac3924229c4aff55
 ---
 
 # Outbox delivery
@@ -19,8 +19,8 @@ sync_commit: 83b1fef2c4d162facf1f4d872f61f576988471ee
 claims, sends, marks, retries and drops them. `OutboxDelivery.cfg` runs it with two workers that
 run at once, as the old and the new leader can during a handover, and with three tracker rows.
 Row 1 belongs to job A, and rows 2 and 3 to job B. TLC checks every reachable state and every fair
-behavior. It finds 26,383 distinct states in about 15 seconds on two cores, and `scripts/tlc.sh`
-fails if any action never ran.
+behavior. It finds 5,462 distinct states in under 10 seconds, and `scripts/tlc.sh` fails if any
+action never ran.
 
 A failure prints the shortest behavior that breaks a property. Retell it in the code's terms. If
 the code can take every step of it, the code has a bug. If a step has no counterpart in the code,
@@ -38,73 +38,59 @@ the new commit.
   when that event committed, and a rolled-back transaction leaves no row (`RowIffCommitted`).
   Harm if broken: a trigger, a webhook or a tracker update is lost without a trace.
 - **Each job's tracker rows go out in order.** A tracker row is sent only once every earlier
-  tracker row of its job is delivered or dropped (`TrackerRowsInOrder`). `ClaimOutbox` leaves a
-  row alone while an earlier row of its job and kind has no `delivered_at`. A dropped row counts
-  as done, because `DropOutbox` sets `delivered_at`. The job's next row goes out after it, and the
-  tracker never hears the dropped milestone. Harm if broken: a tracker hears that a job merged
-  before it hears that the job started, and moves the issue back to In Progress.
-- **Only one claim on a row stands at a time.** A claim stands from `ClaimDeliveries` until its
-  `deliveryHold` runs out, until its worker marks, retries or drops the row or stops, or until
-  another worker writes the row (`OneClaimStands`). `ClaimOutbox` takes a row only after its
-  `next_attempt_at` has passed, and repeats that condition on the update. So it never takes a row
-  whose claim stands. Harm if broken: two workers send one row at once, so a comment is posted
-  twice and a tracker can hear a job's milestones out of order.
+  tracker row of its job is delivered or dropped (`TrackerRowsInOrder`), and never once a later
+  row of its job reached the tracker (`NoLateTrackerRow`). `ClaimOutbox` leaves a row alone while
+  an earlier row of its job and kind has no `delivered_at`. A dropped row counts as done, because
+  `DropOutbox` sets `delivered_at`. The job's next row goes out after it, and the tracker never
+  hears the dropped milestone. A send that outlasts its claim would break the order too, which the
+  third property rules out. Harm if broken: a tracker hears that a job merged before it hears that
+  the job started, and moves the issue back to In Progress.
+- **Only one worker holds a row at a time.** A worker holds a row from `ClaimDeliveries` until it
+  marks, retries or drops the row, leaves it to the next claim, or stops (`OneHolder`).
+  `ClaimOutbox` takes a row only after its `next_attempt_at` has passed, and repeats that condition
+  on the update, so it never takes a row whose claim stands (`OneClaimStands`). A claim stands
+  until its `deliveryHold` runs out, so `deliverRows` sends a row only while the claim has more
+  than `deliveryTimeout` left, plus `recordMargin` for the write after the send. It leaves the rest
+  of the page to the next claim. Harm if broken: two workers send one row at once, so a comment is
+  posted twice and a tracker can hear a job's milestones out of order.
 
-The issue asks for more than the third property. It asks that no two workers hold a row at once
-(`OneHolder`), and the code does not do that. `ClaimDeliveries` claims a page under one hold, and
-`deliverRows` sends the page one row at a time. `deliveryTimeout` (1 minute) is shorter than
-`deliveryHold` (2 minutes), but it bounds one send, not the page. TLC finds this behavior with
-two workers, W1 and W2, and no crash:
+`deliveryTimeout` bounds one send, not a page. Without the check in `deliverRows`, a later row of a
+page is sent after its hold ran out, and TLC finds this with two workers and no crash (#248):
 
 1. W1 claims rows 1 and 2 at 0:00, which holds both until 2:00.
 2. Row 1's send runs its full minute and fails.
 3. Row 2's send starts just after 1:00 and can run until just after 2:00.
 4. At 2:00 both rows are due again, and W2 claims them while W1 still sends row 2.
 
-With `deliveryPage` at 50, the third row of a page is sent wholly after its hold ran out whenever
-the first two rows take their full timeout. A model with a fourth row shows a send that starts
-after its hold is gone.
-
-The same late send breaks what the second property is for (`NoLateTrackerRow`). W2 claims rows 1
-and 2, and the hold on row 2 runs out while its send is in flight. W1 claims row 2 and delivers it.
-Then W1 claims job B's next row, row 3, and delivers that too. W2's send of row 2 can still reach
-the tracker after row 3. If row 2 says that the job started and row 3 says that it merged, the
-issue moves back to In Progress.
-
-The narrower property "no two workers hold a row at once while their holds last" fails too. Row
-2's transaction rolls back, so W1 claims rows 1 and 3 together at 0:00. W1's send of row 3
-outlasts its hold, and W2 claims row 3 at 2:00, until 4:00. Then W1's send fails, and
-`RetryOutbox` makes row 3 due one second later. That write does not check the claim, so it cuts
-W2's hold short. W1's next pass claims row 3 again, and both workers hold it within their own
-holds.
-
-So the issue's property stays the goal, and the code should change to meet it. A narrower
-property would accept the harm above. Until the code changes, the check holds the code to what
-its claim guarantees, `OneClaimStands`. It still catches a claim that takes a row whose claim
-stands. The fix belongs in `deliverRows`. Send a row only while its claim has more than
-`deliveryTimeout` left, with a margin for the write after the send, and leave the rest of the
-page to the next claim. A page of one row has the same effect. With either change in the model,
-`OneHolder`, `NoLateTrackerRow`, the narrower property and `EveryCommittedRowEnds` all hold. Some
-hardening helps too. `RetryOutbox` and `DropOutbox` can match a row only while its
-`next_attempt_at` is still the worker's own claim, and then a late write cannot cut another claim
-short. That change alone makes the narrower property hold, but two workers can still send one
-row at once. After the fix lands, add `OneHolder` and `NoLateTrackerRow` to the invariants in
-`OutboxDelivery.cfg`. Each one fails today with the behaviors above.
+The same late send breaks `NoLateTrackerRow`. If W2 then delivers rows 2 and 3 of job B, W1's
+send of row 2 can still reach the tracker after row 3. In `internal/engine`,
+`TestARowIsSentOnlyWhileItsClaimOutlastsTheSend` runs steps 1 and 2 on the real store and checks
+that row 2 waits for the next claim.
 
 ## Where the model departs from the code
 
 - **Time is abstract.** A tick stands for a minute. `Hold` is 2 ticks and `Timeout` is 1, the
   ratio of `deliveryHold` to `deliveryTimeout`. A worker's steps other than a send take no time,
   so time waits while it claims, writes a row or moves to its next row. A send takes up to
-  `Timeout`. A run with `Hold` 4 and `Timeout` 2 finds the same results.
+  `Timeout`, and starts only while the claim has more than `Timeout` left. The code also keeps
+  `recordMargin` (10 seconds) for the write after the send. The model does not need it, because
+  its writes take no time. A run with `Hold` 4 and `Timeout` 2 finds the same results.
 - **The retry backoff is any wait from 0 to `Hold` ticks.** `retryAfter` waits 1 second, and the
   wait doubles up to an hour. A wait under a tick is 0, and a longer wait only delays the row.
 - **One clock.** Every process reads the same time. The claim compares `next_attempt_at` with the
   clock of the process that claims, so clock skew between processes shortens the hold by the skew.
 - **No process pauses.** A process can stop in the middle of a pass for longer than the hold, as a
   VM or a laptop does when it sleeps. When it wakes, it can send a row that another worker holds,
-  whatever the timeout. No hold that is kept by time covers that case. Only writes that check the
-  claim could.
+  whatever the timeout. No hold that is kept by time covers that case. Writes that check the claim
+  limit the harm: see the next item.
+- **A worker writes only under its own claim, and the model never needs that.** `RetryDelivery`
+  and `DropDelivery` write only while the row's `next_attempt_at` is still the deadline of the
+  worker's claim (`claimer` in the model), so a worker that is late anyway cannot cut short the
+  claim of the worker that took the row next. With the check in `deliverRows`, TLC finds that a
+  worker that settles a row always still has its claim, so this condition changes no step of the
+  model, and no mutant can show it. It guards what the model leaves out, a pause, clock skew or a
+  write slower than `recordMargin`. `TestALateRetryOrDropLeavesTheNextClaimStanding` in
+  `internal/jobs/store` checks it.
 - **Senders honor their context.** A send ends by `deliveryTimeout`. A sender that ignores its
   context can outlast any hold.
 - **Two workers.** Each worker is one process's pass for the tracker kind, and both may run at any
@@ -130,8 +116,8 @@ row at once. After the fix lands, add `OneHolder` and `NoLateTrackerRow` to the 
 - **A crash and a step-down are one action, taken at most once.** Either one drops the worker's
   page without a write, as a context that ends does in `deliverRows`. One stop is enough to stop
   between a send and its mark. A run that allows two stops finds the same results.
-- **Fairness.** A worker's claim and its next send are weakly fair, because its loop runs every
-  tick and goes on at once. Delivery is strongly fair, because no target fails forever. A target
+- **Fairness.** A worker's claim, its next send and the end of a pass that leaves the rest of its
+  page are weakly fair, because its loop runs every tick and goes on at once. Delivery is strongly fair, because no target fails forever. A target
   that never accepts a row holds it forever, retried every hour, and the code accepts that. A tick
   is strongly fair, because time always passes again.
 - **What the model leaves out.** Payloads, keys and `ON CONFLICT` on insert, `attempts` and
@@ -157,6 +143,9 @@ row at once. After the fix lands, add `OneHolder` and `NoLateTrackerRow` to the 
   - `mutants/claim-ignores-order.patch`: `ClaimOutbox` drops its order condition. Caught by
     "Invariant TrackerRowsInOrder is violated" (each job's tracker rows go out in order).
   - `mutants/claim-without-hold.patch`: `ClaimOutbox` does not move `next_attempt_at` out. Caught
-    by "Invariant OneClaimStands is violated" (only one claim on a row stands at a time).
-- [ ] The code meets the issue's third property. `deliverRows` sends a row only while its claim
-  outlasts the send, and `OutboxDelivery.cfg` checks `OneHolder` and `NoLateTrackerRow`.
+    by "Invariant OneClaimStands is violated" (only one worker holds a row at a time).
+  - `mutants/send-without-margin.patch`: `deliverRows` sends a row while its claim has just
+    `deliveryTimeout` left, so the claim can run out before the write after the send. Caught by
+    "Invariant OneHolder is violated" (only one worker holds a row at a time).
+- [x] The code meets the issue's third property (#248). `deliverRows` sends a row only while its
+  claim outlasts the send, and `OutboxDelivery.cfg` checks `OneHolder` and `NoLateTrackerRow`.

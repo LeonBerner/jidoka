@@ -2,16 +2,16 @@ Breaks: deliverRows marks a row delivered before it sends it, so a crash or a fa
 Expect: Invariant DeliveredMeansSent is violated
 
 diff --git a/.jidoka/verify/outbox-delivery/OutboxDelivery.tla b/.jidoka/verify/outbox-delivery/OutboxDelivery.tla
-index dc38ad5..d8514cf 100644
 --- a/.jidoka/verify/outbox-delivery/OutboxDelivery.tla
 +++ b/.jidoka/verify/outbox-delivery/OutboxDelivery.tla
-@@ -125,7 +125,8 @@ Claim(w) ==
+@@ -134,7 +134,8 @@ Claim(w) ==
  Send(w) ==
      /\ phase[w] = "next"
+     /\ holdLeft[w] > Timeout
      /\ phase' = [phase EXCEPT ![w] = "sending"]
--    /\ UNCHANGED <<committed, row, due, sent, held, holdLeft, elapsed, stands, crashes>>
+-    /\ UNCHANGED <<committed, row, due, claimer, sent, held, holdLeft, elapsed, stands, crashes>>
 +    /\ row' = [row EXCEPT ![Current(w)] = IF @ = "pending" THEN "delivered" ELSE @]
-+    /\ UNCHANGED <<committed, due, sent, held, holdLeft, elapsed, stands, crashes>>
- 
- (***************************************************************************)
- (* A send ends, and the worker records how: MarkDelivered, RetryDelivery  *)
++    /\ UNCHANGED <<committed, due, claimer, sent, held, holdLeft, elapsed, stands, crashes>>
+
+ \* Otherwise deliverRows ends the pass, and leaves the rest of the page to the
+ \* next claim after the hold, without a write.

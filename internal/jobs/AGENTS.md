@@ -92,7 +92,9 @@ A job's lifecycle, and the store that records it.
   event. A run ends once, so its row is keyed by the run
   (`TestARunCancelledWhileItRunsOwesItsSubtreeOnce`). The store only claims, marks and retries
   rows, and sends a job's `tracker` rows in order; the engine delivers them
-  ([engine](../engine/AGENTS.md)).
+  ([engine](../engine/AGENTS.md)). A retry or a drop writes only while the row's
+  `next_attempt_at` is still the claim it came from, so a worker whose claim ran out cannot cut
+  short the claim of the next (`TestALateRetryOrDropLeavesTheNextClaimStanding`).
 - An eval job (`Job.Eval`, source `eval`) makes every move any job makes, but `Decide` drops its
   effects that reach outside Jidoka (`StartLinked`, `Notify` and `Tell`) and never sets its
   `Shipping`, so nothing waits to merge it (`TestAnEvalJobMovesAlikeAndReachesNothingOutside`).

@@ -1,0 +1,24 @@
+Breaks: deliverRows sends a row while its claim has just deliveryTimeout left, with no margin for the write after the send, so a second worker claims the row before the first records its send.
+Expect: Invariant OneHolder is violated
+
+diff --git a/.jidoka/verify/outbox-delivery/OutboxDelivery.tla b/.jidoka/verify/outbox-delivery/OutboxDelivery.tla
+--- a/.jidoka/verify/outbox-delivery/OutboxDelivery.tla
++++ b/.jidoka/verify/outbox-delivery/OutboxDelivery.tla
+@@ -133,15 +133,15 @@
+ \* the send and the write after it end before the claim runs out.
+ Send(w) ==
+     /\ phase[w] = "next"
+-    /\ holdLeft[w] > Timeout
++    /\ holdLeft[w] >= Timeout
+     /\ phase' = [phase EXCEPT ![w] = "sending"]
+     /\ UNCHANGED <<committed, row, due, claimer, sent, held, holdLeft, elapsed, stands, crashes>>
+
+ \* Otherwise deliverRows ends the pass, and leaves the rest of the page to the
+ \* next claim after the hold, without a write.
+ LeaveRest(w) ==
+     /\ phase[w] = "next"
+-    /\ holdLeft[w] <= Timeout
++    /\ holdLeft[w] < Timeout
+     /\ phase' = [phase EXCEPT ![w] = "idle"]
+     /\ held' = [held EXCEPT ![w] = {}]
+     /\ holdLeft' = [holdLeft EXCEPT ![w] = 0]

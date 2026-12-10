@@ -222,13 +222,16 @@ RETURNING *;
 UPDATE outbox SET delivered_at = sqlc.arg(delivered_at), last_error = '' WHERE id = sqlc.arg(id) AND delivered_at IS NULL;
 
 -- name: DropOutbox :exec
--- Ends a row that can never be delivered. It keeps the error that says why.
+-- Ends a row that can never be delivered. It keeps the error that says why. It matches only
+-- while the row is still under the worker's claim, as RetryOutbox does.
 UPDATE outbox SET delivered_at = sqlc.arg(dropped_at), attempts = attempts + 1, last_error = sqlc.arg(last_error)
-WHERE id = sqlc.arg(id) AND delivered_at IS NULL;
+WHERE id = sqlc.arg(id) AND delivered_at IS NULL AND next_attempt_at = sqlc.arg(claimed_until);
 
 -- name: RetryOutbox :exec
+-- Records a failed attempt. It matches only while next_attempt_at is still the worker's claim, so
+-- a worker whose claim ran out cannot cut short the claim of the worker that took the row next.
 UPDATE outbox SET attempts = attempts + 1, last_error = sqlc.arg(last_error), next_attempt_at = sqlc.arg(next_attempt_at)
-WHERE id = sqlc.arg(id) AND delivered_at IS NULL;
+WHERE id = sqlc.arg(id) AND delivered_at IS NULL AND next_attempt_at = sqlc.arg(claimed_until);
 
 -- name: ListJobOutbox :many
 SELECT * FROM outbox WHERE job_id = sqlc.arg(job_id) ORDER BY id;

@@ -193,14 +193,20 @@ func (q *Queries) DeleteTouches(ctx context.Context, jobID string) error {
 
 const dropOutbox = `-- name: DropOutbox :exec
 UPDATE outbox SET delivered_at = $1, attempts = attempts + 1, last_error = $2
-WHERE id = $3 AND delivered_at IS NULL
+WHERE id = $3 AND delivered_at IS NULL AND next_attempt_at = $4
 `
 
 type DropOutboxParams = sqlitedb.DropOutboxParams
 
-// Ends a row that can never be delivered. It keeps the error that says why.
+// Ends a row that can never be delivered. It keeps the error that says why. It matches only
+// while the row is still under the worker's claim, as RetryOutbox does.
 func (q *Queries) DropOutbox(ctx context.Context, arg DropOutboxParams) error {
-	_, err := q.db.ExecContext(ctx, dropOutbox, arg.DroppedAt, arg.LastError, arg.ID)
+	_, err := q.db.ExecContext(ctx, dropOutbox,
+		arg.DroppedAt,
+		arg.LastError,
+		arg.ID,
+		arg.ClaimedUntil,
+	)
 	return err
 }
 
@@ -1760,13 +1766,20 @@ func (q *Queries) RestoreJob(ctx context.Context, arg RestoreJobParams) error {
 
 const retryOutbox = `-- name: RetryOutbox :exec
 UPDATE outbox SET attempts = attempts + 1, last_error = $1, next_attempt_at = $2
-WHERE id = $3 AND delivered_at IS NULL
+WHERE id = $3 AND delivered_at IS NULL AND next_attempt_at = $4
 `
 
 type RetryOutboxParams = sqlitedb.RetryOutboxParams
 
+// Records a failed attempt. It matches only while next_attempt_at is still the worker's claim, so
+// a worker whose claim ran out cannot cut short the claim of the worker that took the row next.
 func (q *Queries) RetryOutbox(ctx context.Context, arg RetryOutboxParams) error {
-	_, err := q.db.ExecContext(ctx, retryOutbox, arg.LastError, arg.NextAttemptAt, arg.ID)
+	_, err := q.db.ExecContext(ctx, retryOutbox,
+		arg.LastError,
+		arg.NextAttemptAt,
+		arg.ID,
+		arg.ClaimedUntil,
+	)
 	return err
 }
 

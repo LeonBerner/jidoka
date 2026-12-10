@@ -44,7 +44,8 @@ type Querier interface {
 	DeleteJobEvents(ctx context.Context, jobID string) error
 	DeleteJobOutbox(ctx context.Context, jobID string) error
 	DeleteTouches(ctx context.Context, jobID string) error
-	// Ends a row that can never be delivered. It keeps the error that says why.
+	// Ends a row that can never be delivered. It keeps the error that says why. It matches only
+	// while the row is still under the worker's claim, as RetryOutbox does.
 	DropOutbox(ctx context.Context, arg DropOutboxParams) error
 	FindActiveIssueJob(ctx context.Context, arg FindActiveIssueJobParams) (Job, error)
 	FindActiveScheduleJob(ctx context.Context, arg FindActiveScheduleJobParams) (Job, error)
@@ -131,6 +132,8 @@ type Querier interface {
 	// Writes a job's whole row, which a rebuild takes from the job's last event: an insert when the job
 	// has no row, and an update of every column but its seq otherwise.
 	RestoreJob(ctx context.Context, arg RestoreJobParams) error
+	// Records a failed attempt. It matches only while next_attempt_at is still the worker's claim, so
+	// a worker whose claim ran out cannot cut short the claim of the worker that took the row next.
 	RetryOutbox(ctx context.Context, arg RetryOutboxParams) error
 	// Writes the lifecycle of a job, which is every column jobs.Decide decides.
 	SaveJob(ctx context.Context, arg SaveJobParams) error
