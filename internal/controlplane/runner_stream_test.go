@@ -214,7 +214,8 @@ func TestAStreamAcknowledgesEventsAndTheCompletion(t *testing.T) {
 	if run == nil {
 		t.Fatal("no run")
 	}
-	stream.send(runnerv1.RunnerMessage{Heartbeat: &runnerv1.Heartbeat{RunID: run.RunID}})
+	// No heartbeat: the stream answers each message on its own, so a heartbeat
+	// answered after the completion would bring a Cancel before its Ack.
 	event, _ := json.Marshal(runnerv1.RunEvent{Sequence: 1, Type: "agent.message"})
 	stream.send(runnerv1.RunnerMessage{Events: &runnerv1.Events{RunID: run.RunID, Events: []json.RawMessage{event}}})
 	if ack := stream.receive(5 * time.Second).Ack; ack == nil || *ack != (runnerv1.Ack{RunID: run.RunID, Of: runnerv1.AckEvents, Cursor: 1}) {
