@@ -101,6 +101,8 @@ for (const [viewport, size] of Object.entries(viewports)) {
       let saved = capSet();
       await field.press("Enter");
       expect((await saved).postDataJSON()).toEqual({ repository: "acme/docs", maxRunningJobs: 3 });
+      await (await saved).response();
+      await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
       await field.fill("");
       saved = capSet();
       await field.press("Enter");
