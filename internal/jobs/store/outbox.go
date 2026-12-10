@@ -172,8 +172,8 @@ func trackerMessage(ctx context.Context, q queries, job Job, milestone jobs.Mile
 }
 
 // ClaimDeliveries takes up to limit due rows of a kind, oldest first, for one worker. A row
-// it takes is not due again before now+hold, so two workers never deliver one row at once. A
-// worker that dies holding rows leaves them to the next claim after hold.
+// it takes is not due again before now+hold, the claim's deadline, which each row carries as
+// its NextAttemptAt. A worker that dies holding rows leaves them to the next claim after hold.
 func (s *Store) ClaimDeliveries(ctx context.Context, kind string, now time.Time, hold time.Duration, limit int) ([]Delivery, error) {
 	var inOrder int64
 	if slices.Contains(orderedKinds, kind) {
@@ -196,14 +196,20 @@ func (s *Store) MarkDelivered(ctx context.Context, row Delivery) error {
 	return s.settled(row, s.pool.MarkOutboxDelivered(ctx, sqlitedb.MarkOutboxDeliveredParams{DeliveredAt: some(database.Stamp(s.now())), ID: row.ID}))
 }
 
-// DropDelivery ends a row that can never be delivered, and keeps the reason.
+// DropDelivery ends a row that can never be delivered, and keeps the reason. Like
+// RetryDelivery, it writes nothing once another worker claimed the row.
 func (s *Store) DropDelivery(ctx context.Context, row Delivery, reason string) error {
-	return s.settled(row, s.pool.DropOutbox(ctx, sqlitedb.DropOutboxParams{DroppedAt: some(database.Stamp(s.now())), LastError: reason, ID: row.ID}))
+	return s.settled(row, s.pool.DropOutbox(ctx, sqlitedb.DropOutboxParams{
+		DroppedAt: some(database.Stamp(s.now())), LastError: reason, ID: row.ID, ClaimedUntil: database.Stamp(row.NextAttemptAt),
+	}))
 }
 
-// RetryDelivery records a failed attempt and the time of the next one.
+// RetryDelivery records a failed attempt and the time of the next one. It writes nothing once
+// another worker claimed the row, so a worker whose claim ran out cannot cut the next claim short.
 func (s *Store) RetryDelivery(ctx context.Context, row Delivery, failure string, next time.Time) error {
-	return s.settled(row, s.pool.RetryOutbox(ctx, sqlitedb.RetryOutboxParams{LastError: failure, NextAttemptAt: database.Stamp(next), ID: row.ID}))
+	return s.settled(row, s.pool.RetryOutbox(ctx, sqlitedb.RetryOutboxParams{
+		LastError: failure, NextAttemptAt: database.Stamp(next), ID: row.ID, ClaimedUntil: database.Stamp(row.NextAttemptAt),
+	}))
 }
 
 // settled reports a row's new delivery state to OnChange as a change to its job, so a

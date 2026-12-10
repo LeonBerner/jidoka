@@ -17,10 +17,12 @@ const (
 	// GitHub refuses a comment over 65536 characters.
 	maxPostBytes = 60000
 	// deliveryHold is how long a worker keeps the rows it claimed. It outlasts
-	// deliveryTimeout, so a worker that is still sending holds its row.
+	// deliveryTimeout and recordMargin, so a page sends at least its first row.
 	deliveryHold = 2 * time.Minute
 	// deliveryTimeout bounds one send.
 	deliveryTimeout = time.Minute
+	// recordMargin is what a send leaves of its claim for the write that records it.
+	recordMargin = 10 * time.Second
 	// deliveryPage is how many rows of a kind one pass takes.
 	deliveryPage = 50
 	// A failed row is tried again after retryFloor, then after twice as long
@@ -156,12 +158,18 @@ func (e *Engine) deliverKind(ctx context.Context, kind string, send sender) erro
 }
 
 // deliverRows sends claimed rows. It reports false when a row is to be tried again or
-// it stopped early because ctx ended.
+// it stopped early: because ctx ended, or because the claim has too little time left.
 func (e *Engine) deliverRows(ctx context.Context, kind string, send sender, rows []jobstore.Delivery) (bool, error) {
 	clean := true
 	for _, row := range rows {
 		if ctx.Err() != nil {
 			// The claim lapses and the row is sent again by whoever runs next.
+			return false, nil
+		}
+		if row.NextAttemptAt.Sub(e.now()) <= deliveryTimeout+recordMargin {
+			// NextAttemptAt is when the claim runs out. A send and its record that could outlast
+			// it would let another worker take the row while this one still sends it, so the rest
+			// of the page waits for the next claim.
 			return false, nil
 		}
 		sendCtx, cancel := context.WithTimeout(ctx, deliveryTimeout)

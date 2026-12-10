@@ -5,11 +5,12 @@
 (* internal/jobs/store). The outbox worker in internal/engine/outbox.go    *)
 (* claims due rows of a kind in one conditional update that moves their    *)
 (* next_attempt_at out by deliveryHold, sends them one at a time, each     *)
-(* within deliveryTimeout, and marks, retries or drops each one. Only the  *)
-(* leader runs the worker, but during a handover the old leader and the    *)
-(* new one may both run it, so the model has two workers that run at once. *)
-(* It checks the tracker kind, whose rows of one job go in order.          *)
-(* SKILL.md lists where the model departs from the code.                   *)
+(* within deliveryTimeout and only while the claim outlasts the send, and  *)
+(* marks, retries or drops each one. Only the leader runs the worker, but  *)
+(* during a handover the old leader and the new one may both run it, so   *)
+(* the model has two workers that run at once. It checks the tracker      *)
+(* kind, whose rows of one job go in order. SKILL.md lists where the model *)
+(* departs from the code.                                                  *)
 (***************************************************************************)
 EXTENDS Naturals
 
@@ -33,10 +34,14 @@ Status == {"unwritten", "rolledback", "pending", "delivered", "dropped"}
 Exists == {"pending", "delivered", "dropped"}
 Settled == {"delivered", "dropped"}
 
+\* No worker's claim wrote the row's next_attempt_at.
+NoClaim == "none"
+
 VARIABLES
     committed,  \* committed[r]: the event that owes row r committed
     row,        \* row[r]: the row in the outbox table, one of Status
     due,        \* due[r]: ticks until the row's next_attempt_at, 0 when it is due
+    claimer,    \* claimer[r]: the worker whose claim wrote next_attempt_at, or NoClaim
     sent,       \* sent[r]: the target received row r at least once
     phase,      \* phase[w]: "idle" between passes, "next" before a send, "sending" during one
     held,       \* held[w]: the rows w claimed and has not yet settled
@@ -45,7 +50,7 @@ VARIABLES
     stands,     \* stands[w]: the rows on which w's claim still stands
     crashes     \* how many times a worker stopped while it held rows
 
-vars == <<committed, row, due, sent, phase, held, holdLeft, elapsed, stands, crashes>>
+vars == <<committed, row, due, claimer, sent, phase, held, holdLeft, elapsed, stands, crashes>>
 
 Min(S) == CHOOSE x \in S : \A y \in S : x <= y
 
@@ -66,6 +71,7 @@ TypeOK ==
     /\ committed \in [Rows -> BOOLEAN]
     /\ row \in [Rows -> Status]
     /\ due \in [Rows -> 0..Hold]
+    /\ claimer \in [Rows -> Workers \cup {NoClaim}]
     /\ sent \in [Rows -> BOOLEAN]
     /\ phase \in [Workers -> {"idle", "next", "sending"}]
     /\ held \in [Workers -> SUBSET Rows]
@@ -78,6 +84,7 @@ Init ==
     /\ committed = [r \in Rows |-> FALSE]
     /\ row = [r \in Rows |-> "unwritten"]
     /\ due = [r \in Rows |-> 0]
+    /\ claimer = [r \in Rows |-> NoClaim]
     /\ sent = [r \in Rows |-> FALSE]
     /\ phase = [w \in Workers |-> "idle"]
     /\ held = [w \in Workers |-> {}]
@@ -96,14 +103,14 @@ Commit(r) ==
     /\ \A e \in Earlier(r) : row[e] # "unwritten"
     /\ committed' = [committed EXCEPT ![r] = TRUE]
     /\ row' = [row EXCEPT ![r] = "pending"]
-    /\ UNCHANGED <<due, sent, phase, held, holdLeft, elapsed, stands, crashes>>
+    /\ UNCHANGED <<due, claimer, sent, phase, held, holdLeft, elapsed, stands, crashes>>
 
 \* The event's transaction rolls back, and takes the row with it.
 RollBack(r) ==
     /\ row[r] = "unwritten"
     /\ \A e \in Earlier(r) : row[e] # "unwritten"
     /\ row' = [row EXCEPT ![r] = "rolledback"]
-    /\ UNCHANGED <<committed, due, sent, phase, held, holdLeft, elapsed, stands, crashes>>
+    /\ UNCHANGED <<committed, due, claimer, sent, phase, held, holdLeft, elapsed, stands, crashes>>
 
 (***************************************************************************)
 (* The outbox worker, deliverKind and deliverRows. A pass claims every    *)
@@ -114,6 +121,7 @@ Claim(w) ==
     /\ phase[w] = "idle"
     /\ Claimable # {}
     /\ due' = [r \in Rows |-> IF r \in Claimable THEN Hold ELSE due[r]]
+    /\ claimer' = [r \in Rows |-> IF r \in Claimable THEN w ELSE claimer[r]]
     /\ held' = [held EXCEPT ![w] = Claimable]
     /\ holdLeft' = [holdLeft EXCEPT ![w] = Hold]
     /\ stands' = [stands EXCEPT ![w] = Claimable]
@@ -121,24 +129,39 @@ Claim(w) ==
     /\ UNCHANGED <<committed, row, sent, elapsed, crashes>>
 
 \* deliverRows starts the send of the next row, with a context that ends after
-\* deliveryTimeout.
+\* deliveryTimeout, only while the claim has more than deliveryTimeout left. So
+\* the send and the write after it end before the claim runs out.
 Send(w) ==
     /\ phase[w] = "next"
+    /\ holdLeft[w] > Timeout
     /\ phase' = [phase EXCEPT ![w] = "sending"]
-    /\ UNCHANGED <<committed, row, due, sent, held, holdLeft, elapsed, stands, crashes>>
+    /\ UNCHANGED <<committed, row, due, claimer, sent, held, holdLeft, elapsed, stands, crashes>>
+
+\* Otherwise deliverRows ends the pass, and leaves the rest of the page to the
+\* next claim after the hold, without a write.
+LeaveRest(w) ==
+    /\ phase[w] = "next"
+    /\ holdLeft[w] <= Timeout
+    /\ phase' = [phase EXCEPT ![w] = "idle"]
+    /\ held' = [held EXCEPT ![w] = {}]
+    /\ holdLeft' = [holdLeft EXCEPT ![w] = 0]
+    /\ stands' = [stands EXCEPT ![w] = {}]
+    /\ UNCHANGED <<committed, row, due, claimer, sent, elapsed, crashes>>
 
 (***************************************************************************)
 (* A send ends, and the worker records how: MarkDelivered, RetryDelivery  *)
 (* with the backoff of retryAfter, or DropDelivery. Each updates the row  *)
-(* only while delivered_at is null, and none checks that the claim is     *)
-(* still the worker's. A write to the row ends every claim on it. Then    *)
-(* the worker goes on to its next row, or ends its pass.                  *)
+(* only while delivered_at is null. RetryDelivery and DropDelivery also   *)
+(* need next_attempt_at to be the worker's own claim. A write to the row  *)
+(* ends every claim on it. Then the worker goes on to its next row, or    *)
+(* ends its pass.                                                          *)
 (***************************************************************************)
 Settle(w, r, status, wait) ==
-    LET writes == row[r] = "pending"
+    LET writes == row[r] = "pending" /\ (status = "delivered" \/ claimer[r] = w)
         left == held[w] \ {r}
     IN  /\ row' = [row EXCEPT ![r] = IF writes THEN status ELSE @]
         /\ due' = [due EXCEPT ![r] = IF writes THEN wait ELSE @]
+        /\ claimer' = [claimer EXCEPT ![r] = IF writes THEN NoClaim ELSE @]
         /\ held' = [held EXCEPT ![w] = left]
         /\ stands' = [v \in Workers |->
                         IF v = w \/ writes THEN stands[v] \ {r} ELSE stands[v]]
@@ -182,7 +205,7 @@ Stop(w) ==
     /\ holdLeft' = [holdLeft EXCEPT ![w] = 0]
     /\ elapsed' = [elapsed EXCEPT ![w] = 0]
     /\ stands' = [stands EXCEPT ![w] = {}]
-    /\ UNCHANGED <<committed, row, due>>
+    /\ UNCHANGED <<committed, row, due, claimer>>
 
 \* One tick passes. A worker takes no time between its steps, so time waits
 \* for it, and a send lasts at most deliveryTimeout. A claim stands only while
@@ -196,12 +219,12 @@ Tick ==
     /\ elapsed' = [w \in Workers |->
                      IF phase[w] = "sending" THEN elapsed[w] + 1 ELSE elapsed[w]]
     /\ stands' = [w \in Workers |-> IF holdLeft'[w] = 0 THEN {} ELSE stands[w]]
-    /\ UNCHANGED <<committed, row, sent, phase, held, crashes>>
+    /\ UNCHANGED <<committed, row, claimer, sent, phase, held, crashes>>
 
 Next ==
     \/ \E r \in Rows : Commit(r) \/ RollBack(r)
     \/ \E w \in Workers :
-        Claim(w) \/ Send(w) \/ Deliver(w) \/ Retry(w) \/ Drop(w) \/ Stop(w)
+        Claim(w) \/ Send(w) \/ LeaveRest(w) \/ Deliver(w) \/ Retry(w) \/ Drop(w) \/ Stop(w)
     \/ Tick
 
 (***************************************************************************)
@@ -216,6 +239,7 @@ Fairness ==
     /\ \A w \in Workers :
         /\ WF_vars(Claim(w))
         /\ WF_vars(Send(w))
+        /\ WF_vars(LeaveRest(w))
         /\ SF_vars(Deliver(w))
 
 Spec == Init /\ [][Next]_vars /\ Fairness
@@ -243,8 +267,7 @@ TrackerRowsInOrder ==
         phase[w] = "sending" =>
             \A e \in Earlier(Current(w)) : row[e] \in Exists => row[e] \in Settled
 
-\* A row is never sent once a later row of its job reached the target. This
-\* does not hold of the code: see SKILL.md.
+\* A row is never sent once a later row of its job reached the target.
 NoLateTrackerRow ==
     \A w \in Workers :
         phase[w] = "sending" => \A l \in Later(Current(w)) : ~sent[l]
@@ -254,14 +277,14 @@ NoLateTrackerRow ==
 (***************************************************************************)
 
 \* A claim stands from the claim until its hold runs out, its worker settles
-\* the row or stops, or another worker writes the row. At most one claim on a
-\* row stands at a time.
+\* the row, leaves it or stops, or another worker writes the row. At most one
+\* claim on a row stands at a time.
 OneClaimStands ==
     \A r \in Rows : \A v, w \in Workers :
         v # w => ~(r \in stands[v] /\ r \in stands[w])
 
-\* No two workers hold a row at once. This does not hold of the code: see
-\* SKILL.md.
+\* No two workers hold a row at once. A worker holds a row from its claim until
+\* it settles the row, leaves it to the next claim or stops.
 OneHolder ==
     \A r \in Rows : \A v, w \in Workers :
         v # w => ~(r \in held[v] /\ r \in held[w])

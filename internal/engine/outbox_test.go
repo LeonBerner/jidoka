@@ -6,6 +6,7 @@ import (
 	"errors"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/runs"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -127,6 +128,47 @@ func TestDeliverContinuesPastAFailure(t *testing.T) {
 	failed, sent := messageRows(t, e, first.ID)[0], messageRows(t, e, second.ID)[0]
 	if failed.DeliveredAt != nil || failed.Attempts != 1 || !strings.Contains(failed.LastError, "issue is locked") || sent.DeliveredAt == nil {
 		t.Fatalf("failed = %+v, sent = %+v", failed, sent)
+	}
+}
+
+// A worker sends a row only while its claim outlasts the send, so no second worker can claim
+// the row while the first still sends it. The rest of the page waits for the next claim.
+func TestARowIsSentOnlyWhileItsClaimOutlastsTheSend(t *testing.T) {
+	e := newEngine(t)
+	newIssueJob(t, e)
+	waiting, _, err := e.Store.CreateJob(t.Context(), jobstore.NewJob{Source: "github", Repo: "owner/repo", IssueNumber: 4, Title: "T", Body: "B", Agent: "default", CreatedBy: "alice", SourceKey: "github:comment:2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	claimed := time.Now().Add(time.Minute)
+	now := claimed
+	e.now = func() time.Time { return now }
+	var posted []int
+	fakeForge(e).CommentFunc = func(_ context.Context, _ forge.RepoRef, number int, _ string) error {
+		posted = append(posted, number)
+		if len(posted) == 1 {
+			// The first send runs for its whole timeout and fails.
+			now = now.Add(deliveryTimeout)
+			return errors.New("timed out")
+		}
+		return nil
+	}
+
+	deliver(t, e)
+	if !slices.Equal(posted, []int{3}) {
+		t.Fatalf("posted to issues %v, want only 3: the claim on issue 4's row runs out before its send would", posted)
+	}
+	if row := messageRows(t, e, waiting.ID)[0]; row.DeliveredAt != nil || row.Attempts != 0 {
+		t.Fatalf("row = %+v, want it untouched", row)
+	}
+
+	now = claimed.Add(deliveryHold)
+	deliver(t, e)
+	if !slices.Equal(posted, []int{3, 3, 4}) {
+		t.Fatalf("posted to issues %v, want 3 again and then 4 once the claim ran out", posted)
+	}
+	if row := messageRows(t, e, waiting.ID)[0]; row.DeliveredAt == nil {
+		t.Fatalf("row = %+v, want it delivered", row)
 	}
 }
 

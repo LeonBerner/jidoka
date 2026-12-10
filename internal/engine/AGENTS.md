@@ -76,8 +76,12 @@ pull request they open, and what runners and forges report.
   Slack markup with `&`, `<` and `>` escaped, so nothing it quotes can mention a channel or make
   a link (`TestWebhookTextEscapesSlackControlCharacters`).
 - The outbox has one worker, which only the leader runs (`outbox.go`). It claims due rows by
-  moving `next_attempt_at` out by `deliveryHold` in one conditional update, so two processes
-  never send a row at once. A send that succeeds marks the row delivered. One that fails
+  moving `next_attempt_at` out by `deliveryHold` in one conditional update, and sends a row only
+  while the claim has more than `deliveryTimeout` and `recordMargin` left. The rest of the page
+  waits for the next claim, so two processes never send a row at once
+  (`TestARowIsSentOnlyWhileItsClaimOutlastsTheSend`, and the formal check
+  [`.jidoka/verify/outbox-delivery`](../../.jidoka/verify/outbox-delivery/SKILL.md)). A send
+  that succeeds marks the row delivered. One that fails
   records `attempts` and `last_error` and waits 1 s, doubling to 1 h. A permanent failure ends
   the row and keeps its error. A crash between a send and its mark sends the row again once the
   claim runs out, so a trigger is idempotent through its source key, a webhook carries the
