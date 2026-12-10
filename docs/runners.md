@@ -273,7 +273,8 @@ Each step runs as that user, with its primary group and no other groups. So does
 runner runs on a run's workspace. The user owns its run's workspace, control directory and
 private home, and nothing else the runner writes. The runner makes `data_directory` and
 `data_directory/work` mode `0711`, so the user can reach its own run but cannot list the
-others. Every directory above `data_directory` must let the user pass through.
+others. Every directory above `data_directory` must let the user pass through, or the runner
+refuses to start.
 
 A step that runs as another user cannot read what the runner keeps to its own user: the
 runner's token, its data, the control plane's files and the logins in the runner's home. Keep

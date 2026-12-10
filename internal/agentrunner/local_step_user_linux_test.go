@@ -112,6 +112,23 @@ func (s stepUserRunner) mustSucceed(t *testing.T, script string) string {
 	return output
 }
 
+// A runner whose step user cannot reach its runs refuses to start, rather
+// than fail every run.
+func TestNewLocalRefusesAStepUserThatCannotReachItsRuns(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("starting steps as another user needs root; CI runs these tests with sudo")
+	}
+	if _, err := user.Lookup("nobody"); err != nil {
+		t.Skipf("this host has no nobody user: %v", err)
+	}
+	// t.TempDir's parent is private to root.
+	data := filepath.Join(t.TempDir(), "runner")
+	_, err := NewLocal(config.Runner{DataDirectory: data, Slots: 1, StepUser: "nobody"})
+	if want := "step_user: nobody cannot reach " + filepath.Join(data, "work"); err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("error = %v, want %q", err, want)
+	}
+}
+
 func TestStepsRunAsTheStepUserAndWriteTheirOwnRun(t *testing.T) {
 	for name, sandbox := range map[string]config.Sandbox{"unsandboxed": {}, "sandboxed": {Enabled: true}} {
 		t.Run(name, func(t *testing.T) {

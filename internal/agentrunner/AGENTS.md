@@ -32,8 +32,9 @@ The runner daemon, and the local, Docker, Kubernetes and E2B ways it runs a run.
   (`TestUnsandboxedLoginRunGetsTheRealHomeAndSeedsNothing`).
 - `step_user` starts every local step as that OS user. `NewLocal` looks it up once and refuses
   an unknown user, root, and a runner that is not root: only from root does the kernel clear
-  every capability a step would inherit. It makes `data_directory` and `work/` mode `0711`, and
-  gives each run's directory to the user before the first step
+  every capability a step would inherit. It makes `data_directory` and `work/` mode `0711`,
+  refuses to start when the user cannot reach `work/`, and gives each run's directory to the
+  user before the first step
   (`local_step_user_linux_test.go`). `step_user` is a mode of the local runner, not a kind, so
   it has its own tests rather than a place in the conformance suites.
 - A completion carries everything the run reported, with the tokens and cost of its stages

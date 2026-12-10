@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"os/user"
 	"path/filepath"
 	"strconv"
@@ -55,13 +56,22 @@ func NewLocal(runnerConfig config.Runner) (*Local, error) {
 		}
 		// The step user can pass through to its own run, but cannot list
 		// the others.
-		for _, directory := range []string{runnerConfig.DataDirectory, filepath.Join(runnerConfig.DataDirectory, "work")} {
+		work := filepath.Join(runnerConfig.DataDirectory, "work")
+		for _, directory := range []string{runnerConfig.DataDirectory, work} {
 			if err := os.MkdirAll(directory, 0o711); err != nil {
 				return nil, fmt.Errorf("step_user: %w", err)
 			}
 			if err := os.Chmod(directory, 0o711); err != nil {
 				return nil, fmt.Errorf("step_user: %w", err)
 			}
+		}
+		// Every step starts in its run, so a user that cannot reach the
+		// runs would fail every one of them.
+		probe := exec.Command("sh", "-c", ":")
+		probe.Dir = work
+		probe.SysProcAttr = &syscall.SysProcAttr{Credential: local.stepUser}
+		if err := probe.Run(); err != nil {
+			return nil, fmt.Errorf("step_user: %s cannot reach %s (%w); let it pass through every directory above it", runnerConfig.StepUser, work, err)
 		}
 	}
 	if runnerConfig.Sandbox.Enabled {
