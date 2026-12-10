@@ -44,6 +44,7 @@ updates:
   # until .tool-versions and go.mod move with it.
   - package-ecosystem: docker
     directories:
+      - /deploy/docker
       - /deploy/kubernetes
       - /deploy/cloudrun
       - /.devcontainer
@@ -53,7 +54,7 @@ updates:
     open-pull-requests-limit: 3
     ignore:
       # Dockerfile.example builds on the release image, which release-please bumps.
-      - dependency-name: ghcr.io/leonberner/jidoka
+      - dependency-name: ghcr.io/leonberner/jidoka-cloudrun
       # The runner stays on a Node LTS line until someone moves it on purpose.
       - dependency-name: node
         update-types:

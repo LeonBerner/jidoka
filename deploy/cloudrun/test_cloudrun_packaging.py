@@ -40,7 +40,7 @@ class CloudRunPackagingTests(unittest.TestCase):
 
     def test_example_dockerfile_and_config_have_no_secrets(self):
         example_df = (CLOUDRUN_DIR / "Dockerfile.example").read_text(encoding="utf-8")
-        self.assertIn("FROM ghcr.io/leonberner/jidoka:", example_df)
+        self.assertIn("FROM ghcr.io/leonberner/jidoka-cloudrun:", example_df)
         self.assertIn("COPY --chmod=0644 config.yaml /srv/jidoka/config.yaml", example_df)
         self.assertIn("COPY --chmod=0755 factory/ /srv/jidoka/factory/", example_df)
 

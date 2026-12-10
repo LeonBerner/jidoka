@@ -1,0 +1,12 @@
+#!/bin/sh
+# docker exec runs a command as root, so `docker exec jidoka jidoka ...` lands
+# here first on PATH and runs jidoka as the control plane's user in /data. The
+# database and its WAL then keep their owner. /usr/local/bin/jidoka is the
+# binary itself.
+set -e
+if [ "$(id -u)" != 0 ]; then
+	exec /usr/local/bin/jidoka "$@"
+fi
+cd /data
+exec setpriv --reuid=jidoka --regid=jidoka --init-groups --inh-caps=-all --bounding-set=-all --no-new-privs \
+	env HOME=/data /usr/local/bin/jidoka "$@"

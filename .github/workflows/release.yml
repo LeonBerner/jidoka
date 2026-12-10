@@ -145,15 +145,19 @@ jobs:
       fail-fast: false
       matrix:
         image:
-          - title: Cloud Run
+          - title: One-container
             suffix: ""
+            file: deploy/docker/Dockerfile
+          - title: Cloud Run
+            suffix: -cloudrun
             file: deploy/cloudrun/Dockerfile
           - title: Kubernetes control-plane
             suffix: -control-plane
             file: deploy/kubernetes/control-plane.Dockerfile
-          - title: Kubernetes runner
+          - title: Runner
             suffix: -runner
-            file: deploy/kubernetes/runner.Dockerfile
+            file: deploy/docker/Dockerfile
+            target: runner
     permissions:
       contents: read
       packages: write
@@ -195,6 +199,7 @@ jobs:
         with:
           context: .
           file: ${{ matrix.image.file }}
+          target: ${{ matrix.image.target }}
           platforms: linux/amd64,linux/arm64
           push: true
           build-args: |
