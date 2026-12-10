@@ -1,9 +1,12 @@
 package cli
 
 import (
+	"bytes"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 	"testing"
 
@@ -34,5 +37,56 @@ func TestNothingJidokaMergeStartsGetsTheHandoff(t *testing.T) {
 	child := exec.Command("/bin/sh", "-c", `printf forged >&"$1"`, "sh", strconv.Itoa(fd))
 	if err := child.Run(); err == nil {
 		t.Fatal("a child of jidoka merge wrote to the hand-off")
+	}
+}
+
+// A formal check runs the change's own code, so jidoka verify runs it from the
+// repository's root, wherever the step stands, and without the forge token.
+func TestVerifyRunsEachCheckFromTheRootWithoutTheForgeToken(t *testing.T) {
+	repo := t.TempDir()
+	commit := func(message string) {
+		runGitCLI(t, repo, "add", "--all")
+		runGitCLI(t, repo, "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", message)
+	}
+	runGitCLI(t, repo, "init", "--quiet", "--initial-branch=main")
+	write := func(path, body string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(repo, path)), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(repo, path), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("sub/state.txt", "safe\n")
+	commit("Start")
+	write(".jidoka/verify/state/SKILL.md", "---\nname: state\ndescription: Use when changing the state.\ntool: sh\n"+
+		`command: printf '%s|%s|%s' "$(pwd -P)" "${JIDOKA_FORGE_TOKEN:-none}" "${GH_TOKEN:-none}" > "$JIDOKA_DIR/seen"`+
+		"\ncovers:\n  - sub/state.txt\nsync_commit: "+runGitCLI(t, repo, "rev-parse", "HEAD")+"\n---\nProperty: the state is safe.\n")
+	commit("Check")
+	runGitCLI(t, repo, "switch", "--quiet", "-c", "jidoka/j_1")
+	write("sub/state.txt", "unsafe\n")
+	commit("Change")
+
+	control := t.TempDir()
+	t.Setenv("JIDOKA_DIR", control)
+	t.Setenv("JIDOKA_BASE_REF", "main")
+	t.Setenv("JIDOKA_FORGE_TOKEN", "secret")
+	t.Setenv("GH_TOKEN", "secret")
+	t.Chdir(filepath.Join(repo, "sub"))
+	var stdout, stderr bytes.Buffer
+	if code := Execute(t.Context(), []string{"verify"}, strings.NewReader(""), &stdout, &stderr, "test"); code != 0 {
+		t.Fatalf("verify exited %d: %s%s", code, stdout.String(), stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "Wrote verify.json: 0 passed, 0 failed, 1 drifted") {
+		t.Fatalf("output = %q", stdout.String())
+	}
+	root, err := filepath.EvalSymlinks(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen, err := os.ReadFile(filepath.Join(control, "seen"))
+	if err != nil || string(seen) != root+"|none|none" {
+		t.Fatalf("the check saw %q, err = %v; want it run from %s without a token", seen, err, root)
 	}
 }
