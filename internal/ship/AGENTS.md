@@ -9,6 +9,9 @@ rules for when a pull request may merge.
   `Push`, `OpenPR`, the `Merge` hand-off, `Blocker`, and `Watch`/`LookOnce`, which look at a
   handed-over pull request's checks. The `jidoka push`, `pr`, `merge`, `verdict` and `gate`
   commands run this code inside a step.
+- `route.json`, where an agent says which playbook of the core skill it followed, its strict
+  reader, and `AddRoute`, which ends a pull request's body with the route. The names it takes
+  are the skill's file names (`TestRouteNamesMatchTheCoreSkill`).
 
 ## Invariants
 
