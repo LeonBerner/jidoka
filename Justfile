@@ -1,5 +1,9 @@
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
+# A race-built process sleeps a second before it exits. The tests run their own
+# binary as a fake kubectl, docker and sandbox, once per call.
+export GORACE := env("GORACE", "atexit_sleep_ms=0")
+
 # Regenerate the typed queries from internal/*/queries and the Go and TypeScript code from the protobuf contract in api/.
 generate:
     cd internal/controlplane/web && npm ci

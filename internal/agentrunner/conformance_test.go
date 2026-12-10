@@ -43,13 +43,56 @@ func TestMain(m *testing.M) {
 	case "e2b-inside":
 		os.Exit(fakeE2BInside())
 	}
-	// Git in the tests' repositories ignores the machine's global
-	// configuration, so one that signs every commit runs them as CI does.
-	if err := os.Setenv("GIT_CONFIG_GLOBAL", os.DevNull); err != nil {
+	fixtures, err := setUpFixtures()
+	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	os.Exit(m.Run())
+	code := m.Run()
+	_ = os.RemoveAll(fixtures)
+	os.Exit(code)
+}
+
+// setUpFixtures gives the whole process what every runner kind runs with: the
+// credentials a step may see, one it must not, and a fake kubectl and docker
+// first on PATH. A runner kind then needs no environment of its own, so the
+// kinds run their suites side by side. Git in the tests' repositories ignores
+// the machine's global configuration, so one that signs every commit runs them
+// as CI does. It returns the directory to remove.
+func setUpFixtures() (string, error) {
+	directory, err := os.MkdirTemp("", "jidoka-agentrunner-")
+	if err != nil {
+		return "", err
+	}
+	bin, docker := filepath.Join(directory, "bin"), filepath.Join(directory, "docker")
+	for _, made := range []string{bin, docker} {
+		if err := os.Mkdir(made, 0o700); err != nil {
+			return directory, err
+		}
+	}
+	binary, err := os.Executable()
+	if err != nil {
+		return directory, err
+	}
+	if err := os.WriteFile(filepath.Join(bin, "kubectl"), []byte(fmt.Sprintf("#!/bin/sh\nJIDOKA_TEST_ROLE=kubectl exec %q \"$@\"\n", binary)), 0o700); err != nil {
+		return directory, err
+	}
+	if err := writeFakeDocker(bin, docker, "", "claude,codex"); err != nil {
+		return directory, err
+	}
+	for name, value := range map[string]string{
+		"GIT_CONFIG_GLOBAL":    os.DevNull,
+		"PATH":                 bin + string(os.PathListSeparator) + os.Getenv("PATH"),
+		"GH_TOKEN":             "fixture-github",
+		"ANTHROPIC_API_KEY":    "fixture-anthropic",
+		"JIDOKA_PARENT_SECRET": "must-not-leak",
+		config.E2BAPIKeyEnv:    "fixture-e2b",
+	} {
+		if err := os.Setenv(name, value); err != nil {
+			return directory, err
+		}
+	}
+	return directory, nil
 }
 
 func clusterPath(state, name string) string { return filepath.Join(state, name) }
@@ -59,14 +102,19 @@ func exchangePath(state, path string) string {
 	return filepath.Join(clusterPath(state, "exchange"), strings.TrimPrefix(path, "/exchange/"))
 }
 
+// fakeKubectl answers kubectl as a cluster would. The cluster is the
+// directory that --context names, so each test has one of its own.
 func fakeKubectl(args []string) int {
-	state := os.Getenv("FAKE_KUBE_STATE")
+	var state string
 	for len(args) > 0 && strings.HasPrefix(args[0], "--") {
 		if strings.Contains(args[0], "=") {
 			args = args[1:]
-		} else {
-			args = args[2:]
+			continue
 		}
+		if args[0] == "--context" {
+			state = args[1]
+		}
+		args = args[2:]
 	}
 	line := strings.Join(args, " ")
 	fail := func(message string) int { fmt.Fprintln(os.Stderr, message); return 1 }
@@ -229,9 +277,6 @@ const secretValues = "GH_TOKEN=fixture-github\nANTHROPIC_API_KEY=fixture-anthrop
 
 func buildLocal(t *testing.T, data string) (Executor, config.Runner) {
 	t.Helper()
-	t.Setenv("GH_TOKEN", "fixture-github")
-	t.Setenv("ANTHROPIC_API_KEY", "fixture-anthropic")
-	t.Setenv("JIDOKA_PARENT_SECRET", "must-not-leak")
 	runnerConfig := config.Runner{DataDirectory: data, Slots: 1, Env: []string{"ANTHROPIC_API_KEY"}}
 	local, err := NewLocal(runnerConfig)
 	if err != nil {
@@ -242,18 +287,7 @@ func buildLocal(t *testing.T, data string) (Executor, config.Runner) {
 
 func buildKubernetes(t *testing.T, data string) (Executor, config.Runner) {
 	t.Helper()
-	bin := t.TempDir()
 	state := t.TempDir()
-	binary, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	script := fmt.Sprintf("#!/bin/sh\nJIDOKA_TEST_ROLE=kubectl FAKE_KUBE_STATE=%q exec %q \"$@\"\n", state, binary)
-	if err := os.WriteFile(filepath.Join(bin, "kubectl"), []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	t.Setenv("JIDOKA_PARENT_SECRET", "must-not-leak")
 	for _, directory := range []string{"exchange", "source", "home"} {
 		if err := os.MkdirAll(filepath.Join(state, directory), 0o700); err != nil {
 			t.Fatal(err)
@@ -263,7 +297,7 @@ func buildKubernetes(t *testing.T, data string) (Executor, config.Runner) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { stopFakeJob(state) })
-	runnerConfig := config.Runner{DataDirectory: data, Slots: 1, Kubernetes: &config.Kubernetes{Context: "test", Namespace: "runners", Image: "example.test/runner@sha256:" + strings.Repeat("a", 64), Secret: "jidoka-agent", ProxyURL: "http://egress:3128"}}
+	runnerConfig := config.Runner{DataDirectory: data, Slots: 1, Kubernetes: &config.Kubernetes{Context: state, Namespace: "runners", Image: "example.test/runner@sha256:" + strings.Repeat("a", 64), Secret: "jidoka-agent", ProxyURL: "http://egress:3128"}}
 	executor, err := NewKubernetes(runnerConfig)
 	if err != nil {
 		t.Fatal(err)
@@ -496,28 +530,34 @@ func fakeDockerSandbox() int {
 	return 0
 }
 
+// installFakeDocker puts first on PATH, for one test, a fake docker whose
+// daemon reports runtimes and whose image has harnesses. It returns the
+// directory that holds its containers.
 func installFakeDocker(t *testing.T, runtimes, harnesses string) string {
 	t.Helper()
 	bin := t.TempDir()
 	state := t.TempDir()
-	binary, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	script := fmt.Sprintf("#!/bin/sh\nJIDOKA_TEST_ROLE=docker FAKE_DOCKER_STATE=%q FAKE_DOCKER_RUNTIMES=%q FAKE_DOCKER_HARNESSES=%q exec %q \"$@\"\n", state, runtimes, harnesses, binary)
-	if err := os.WriteFile(filepath.Join(bin, "docker"), []byte(script), 0o700); err != nil {
+	if err := writeFakeDocker(bin, state, runtimes, harnesses); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	return state
 }
 
+// writeFakeDocker writes bin/docker, a fake docker that keeps its containers in
+// state. Its containers carry their runner's ID, as real ones do, so runners
+// that share it see only their own.
+func writeFakeDocker(bin, state, runtimes, harnesses string) error {
+	binary, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	script := fmt.Sprintf("#!/bin/sh\nJIDOKA_TEST_ROLE=docker FAKE_DOCKER_STATE=%q FAKE_DOCKER_RUNTIMES=%q FAKE_DOCKER_HARNESSES=%q exec %q \"$@\"\n", state, runtimes, harnesses, binary)
+	return os.WriteFile(filepath.Join(bin, "docker"), []byte(script), 0o700)
+}
+
 func buildDocker(t *testing.T, data string) (Executor, config.Runner) {
 	t.Helper()
-	installFakeDocker(t, "", "claude,codex")
-	t.Setenv("GH_TOKEN", "fixture-github")
-	t.Setenv("ANTHROPIC_API_KEY", "fixture-anthropic")
-	t.Setenv("JIDOKA_PARENT_SECRET", "must-not-leak")
 	runnerConfig := config.Runner{
 		DataDirectory: data,
 		Slots:         1,
@@ -547,10 +587,6 @@ func fakeE2BInside() int {
 // which gives it only the environment the connector sends.
 func buildE2B(t *testing.T, data string) (Executor, config.Runner) {
 	t.Helper()
-	t.Setenv("GH_TOKEN", "fixture-github")
-	t.Setenv("ANTHROPIC_API_KEY", "fixture-anthropic")
-	t.Setenv("JIDOKA_PARENT_SECRET", "must-not-leak")
-	t.Setenv(config.E2BAPIKeyEnv, "fixture-e2b")
 	binary, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -591,13 +627,27 @@ func cloneStep(remote string) runnerv1.Step {
 	return runnerv1.Step{Name: "checkout", Run: fmt.Sprintf("git clone --quiet %q . && git switch --quiet -c \"$JIDOKA_BRANCH\"", remote)}
 }
 
-func eachRunner(t *testing.T, name string, test func(t *testing.T, executor Executor, remote, data, output string)) {
+// conformanceCase is one behavior every executor shows, checked on a fresh
+// executor, a bare remote, its data directory and a directory for output.
+type conformanceCase struct {
+	name string
+	test func(t *testing.T, executor Executor, remote, data, output string)
+}
+
+// eachRunner checks every case on every runner kind. The kinds run side by
+// side, and each runs its cases in order, since they share a run ID.
+func eachRunner(t *testing.T, cases ...conformanceCase) {
 	for _, target := range runnerTypes {
-		t.Run(target.name+"/"+name, func(t *testing.T) {
-			remote := bareRemote(t)
-			data := t.TempDir()
-			executor, _ := target.build(t, data)
-			test(t, executor, remote, data, t.TempDir())
+		t.Run(target.name, func(t *testing.T) {
+			t.Parallel()
+			for _, each := range cases {
+				t.Run(each.name, func(t *testing.T) {
+					remote := bareRemote(t)
+					data := t.TempDir()
+					executor, _ := target.build(t, data)
+					each.test(t, executor, remote, data, t.TempDir())
+				})
+			}
 		})
 	}
 }
@@ -623,163 +673,165 @@ func remoteLog(t *testing.T, remote, branch, format string) string {
 }
 
 func TestConformance(t *testing.T) {
-	eachRunner(t, "steps clone, push and report", func(t *testing.T, executor Executor, remote, data, output string) {
-		request := conformanceRequest(
-			cloneStep(remote),
-			runnerv1.Step{Name: "work", Run: "env > " + output + "/env; cat > " + output + "/prompt; git commit --quiet --allow-empty -m 'conformance run' && git push --quiet origin HEAD"},
-			runnerv1.Step{Name: "report", Run: `echo Finished > "$JIDOKA_DIR/result.md"`},
-		)
-		result := executor.Execute(t.Context(), request)
-		if result.State != runner.StateSucceeded || result.Report == nil || result.Report.Outcome != runnerv1.OutcomeNoChange || result.Report.Summary != "Finished" {
-			t.Fatalf("result = %+v", result)
-		}
-		if len(result.Stages) != 3 || result.Stages[2].State != string(runner.StateSucceeded) {
-			t.Fatalf("stages = %+v", result.Stages)
-		}
-		if subject := remoteLog(t, remote, request.Branch, "%s %ae"); subject != "conformance run bot@example.test" {
-			t.Fatalf("pushed commit = %q", subject)
-		}
-		if prompt := readOutput(t, output, "prompt"); prompt != "Do the work" {
-			t.Fatalf("prompt = %q", prompt)
-		}
-		environment := readOutput(t, output, "env")
-		for _, want := range []string{"ANTHROPIC_API_KEY=fixture-anthropic", "GH_TOKEN=fixture-github", "JIDOKA_REPO=owner/repo"} {
-			if !strings.Contains(environment, want) {
-				t.Fatalf("missing %s in:\n%s", want, environment)
+	eachRunner(t,
+		conformanceCase{"steps clone, push and report", func(t *testing.T, executor Executor, remote, data, output string) {
+			request := conformanceRequest(
+				cloneStep(remote),
+				runnerv1.Step{Name: "work", Run: "env > " + output + "/env; cat > " + output + "/prompt; git commit --quiet --allow-empty -m 'conformance run' && git push --quiet origin HEAD"},
+				runnerv1.Step{Name: "report", Run: `echo Finished > "$JIDOKA_DIR/result.md"`},
+			)
+			result := executor.Execute(t.Context(), request)
+			if result.State != runner.StateSucceeded || result.Report == nil || result.Report.Outcome != runnerv1.OutcomeNoChange || result.Report.Summary != "Finished" {
+				t.Fatalf("result = %+v", result)
 			}
-		}
-		for _, unwanted := range []string{"must-not-leak"} {
-			if strings.Contains(environment, unwanted) {
-				t.Fatalf("%s reached the step:\n%s", unwanted, environment)
+			if len(result.Stages) != 3 || result.Stages[2].State != string(runner.StateSucceeded) {
+				t.Fatalf("stages = %+v", result.Stages)
 			}
-		}
-		if events, err := os.ReadFile(filepath.Join(data, "runs", request.RunID, "events.jsonl")); err != nil || len(events) == 0 {
-			t.Fatalf("events = %q, err = %v", events, err)
-		}
-	})
+			if subject := remoteLog(t, remote, request.Branch, "%s %ae"); subject != "conformance run bot@example.test" {
+				t.Fatalf("pushed commit = %q", subject)
+			}
+			if prompt := readOutput(t, output, "prompt"); prompt != "Do the work" {
+				t.Fatalf("prompt = %q", prompt)
+			}
+			environment := readOutput(t, output, "env")
+			for _, want := range []string{"ANTHROPIC_API_KEY=fixture-anthropic", "GH_TOKEN=fixture-github", "JIDOKA_REPO=owner/repo"} {
+				if !strings.Contains(environment, want) {
+					t.Fatalf("missing %s in:\n%s", want, environment)
+				}
+			}
+			for _, unwanted := range []string{"must-not-leak"} {
+				if strings.Contains(environment, unwanted) {
+					t.Fatalf("%s reached the step:\n%s", unwanted, environment)
+				}
+			}
+			if events, err := os.ReadFile(filepath.Join(data, "runs", request.RunID, "events.jsonl")); err != nil || len(events) == 0 {
+				t.Fatalf("events = %q, err = %v", events, err)
+			}
+		}},
 
-	eachRunner(t, "failing step", func(t *testing.T, executor Executor, _, _, _ string) {
-		result := executor.Execute(t.Context(), conformanceRequest(
-			runnerv1.Step{Name: "work", Run: "echo broken >&2; exit 3"},
-			runnerv1.Step{Name: "after", Run: "true"},
-		))
-		if result.State != runner.StateFailed || !strings.HasPrefix(result.Error, "step work: ") || result.Report != nil {
-			t.Fatalf("result = %+v", result)
-		}
-	})
-
-	eachRunner(t, "clone failure", func(t *testing.T, executor Executor, remote, _, _ string) {
-		if err := os.RemoveAll(remote); err != nil {
-			t.Fatal(err)
-		}
-		result := executor.Execute(t.Context(), conformanceRequest(cloneStep(remote)))
-		if result.State != runner.StateFailed || !strings.HasPrefix(result.Error, "step checkout: ") {
-			t.Fatalf("result = %+v", result)
-		}
-	})
-
-	eachRunner(t, "cancel", func(t *testing.T, executor Executor, _, _, output string) {
-		ctx, cancel := context.WithCancel(t.Context())
-		defer cancel()
-		finished := make(chan runner.RunResult, 1)
-		go func() {
-			finished <- executor.Execute(ctx, conformanceRequest(runnerv1.Step{Name: "wait", Run: "echo $$ > " + output + "/pid; exec sleep 120"}))
-		}()
-		pidPath := filepath.Join(output, "pid")
-		for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(10 * time.Millisecond) {
-			if body, err := os.ReadFile(pidPath); err == nil && len(strings.TrimSpace(string(body))) > 0 {
-				break
+		conformanceCase{"failing step", func(t *testing.T, executor Executor, _, _, _ string) {
+			result := executor.Execute(t.Context(), conformanceRequest(
+				runnerv1.Step{Name: "work", Run: "echo broken >&2; exit 3"},
+				runnerv1.Step{Name: "after", Run: "true"},
+			))
+			if result.State != runner.StateFailed || !strings.HasPrefix(result.Error, "step work: ") || result.Report != nil {
+				t.Fatalf("result = %+v", result)
 			}
-			if time.Now().After(deadline) {
-				t.Fatal("the step never started")
-			}
-		}
-		cancel()
-		var result runner.RunResult
-		select {
-		case result = <-finished:
-		case <-time.After(30 * time.Second):
-			t.Fatal("run did not stop")
-		}
-		if result.State != runner.StateCancelled {
-			t.Fatalf("result = %+v", result)
-		}
-		pid, _ := strconv.Atoi(strings.TrimSpace(readOutput(t, output, "pid")))
-		for deadline := time.Now().Add(10 * time.Second); syscall.Kill(pid, 0) == nil; time.Sleep(10 * time.Millisecond) {
-			if time.Now().After(deadline) {
-				t.Fatalf("step process %d is still running", pid)
-			}
-		}
-	})
+		}},
 
-	eachRunner(t, "timeout", func(t *testing.T, executor Executor, _, _, _ string) {
-		request := conformanceRequest(runnerv1.Step{Name: "wait", Run: "sleep 120"})
-		request.TimeoutMillis = (3 * time.Second).Milliseconds()
-		result := executor.Execute(t.Context(), request)
-		if result.State != runner.StateTimedOut || result.Report != nil {
-			t.Fatalf("result = %+v", result)
-		}
-	})
-
-	// A run's events reach its spool while it runs, which is where the runner
-	// SDK sends them from.
-	eachRunner(t, "live progress", func(t *testing.T, executor Executor, _, data, output string) {
-		request := conformanceRequest(
-			runnerv1.Step{Name: "build", Run: fmt.Sprintf("printf '→ building workspace\\n'; : > %q; while [ ! -f %q ]; do sleep 0.05; done; printf '→ build done\\n'", filepath.Join(output, "started"), filepath.Join(output, "release"))},
-			runnerv1.Step{Name: "verify", Run: "printf '→ running checks\\n'"},
-		)
-		spool := filepath.Join(data, "runs", request.RunID, "events.jsonl")
-		finished := make(chan runner.RunResult, 1)
-		go func() { finished <- executor.Execute(t.Context(), request) }()
-		release := func() {
-			if err := os.WriteFile(filepath.Join(output, "release"), nil, 0o600); err != nil {
-				t.Error(err)
+		conformanceCase{"clone failure", func(t *testing.T, executor Executor, remote, _, _ string) {
+			if err := os.RemoveAll(remote); err != nil {
+				t.Fatal(err)
 			}
-		}
-		defer release()
-
-		hasLiveEvents := func() bool {
-			var sawStep, sawAction bool
-			for _, event := range spooled(t, spool) {
-				sawStep = sawStep || event.Type == "step.started" && event.Message == "name=build"
-				sawAction = sawAction || strings.Contains(output64(event), "→ building workspace")
+			result := executor.Execute(t.Context(), conformanceRequest(cloneStep(remote)))
+			if result.State != runner.StateFailed || !strings.HasPrefix(result.Error, "step checkout: ") {
+				t.Fatalf("result = %+v", result)
 			}
-			return sawStep && sawAction
-		}
-		for deadline := time.Now().Add(30 * time.Second); !hasLiveEvents(); time.Sleep(20 * time.Millisecond) {
+		}},
+
+		conformanceCase{"cancel", func(t *testing.T, executor Executor, _, _, output string) {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			finished := make(chan runner.RunResult, 1)
+			go func() {
+				finished <- executor.Execute(ctx, conformanceRequest(runnerv1.Step{Name: "wait", Run: "echo $$ > " + output + "/pid; exec sleep 120"}))
+			}()
+			pidPath := filepath.Join(output, "pid")
+			for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+				if body, err := os.ReadFile(pidPath); err == nil && len(strings.TrimSpace(string(body))) > 0 {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatal("the step never started")
+				}
+			}
+			cancel()
+			var result runner.RunResult
 			select {
-			case result := <-finished:
-				t.Fatalf("run finished before its live events reached the spool: %+v", result)
-			default:
+			case result = <-finished:
+			case <-time.After(30 * time.Second):
+				t.Fatal("run did not stop")
 			}
-			if time.Now().After(deadline) {
-				t.Fatalf("no live progress in the spool while the run was in progress; spooled = %+v", spooled(t, spool))
+			if result.State != runner.StateCancelled {
+				t.Fatalf("result = %+v", result)
 			}
-		}
+			pid, _ := strconv.Atoi(strings.TrimSpace(readOutput(t, output, "pid")))
+			for deadline := time.Now().Add(10 * time.Second); syscall.Kill(pid, 0) == nil; time.Sleep(10 * time.Millisecond) {
+				if time.Now().After(deadline) {
+					t.Fatalf("step process %d is still running", pid)
+				}
+			}
+		}},
 
-		release()
-		var result runner.RunResult
-		select {
-		case result = <-finished:
-		case <-time.After(30 * time.Second):
-			t.Fatal("run did not finish after release")
-		}
-		if result.State != runner.StateSucceeded {
-			t.Fatalf("result = %+v", result)
-		}
-		var sawVerify, sawDone, sawChecks bool
-		for i, event := range spooled(t, spool) {
-			if event.Sequence != int64(i+1) {
-				t.Fatalf("event %d has sequence %d", i+1, event.Sequence)
+		conformanceCase{"timeout", func(t *testing.T, executor Executor, _, _, _ string) {
+			request := conformanceRequest(runnerv1.Step{Name: "wait", Run: "sleep 120"})
+			request.TimeoutMillis = (3 * time.Second).Milliseconds()
+			result := executor.Execute(t.Context(), request)
+			if result.State != runner.StateTimedOut || result.Report != nil {
+				t.Fatalf("result = %+v", result)
 			}
-			sawVerify = sawVerify || event.Type == "step.started" && event.Message == "name=verify"
-			sawDone = sawDone || strings.Contains(output64(event), "→ build done")
-			sawChecks = sawChecks || strings.Contains(output64(event), "→ running checks")
-		}
-		if !sawVerify || !sawDone || !sawChecks {
-			t.Fatalf("missing trailing events: verify=%v buildDone=%v checks=%v", sawVerify, sawDone, sawChecks)
-		}
-	})
+		}},
+
+		// A run's events reach its spool while it runs, which is where the runner
+		// SDK sends them from.
+		conformanceCase{"live progress", func(t *testing.T, executor Executor, _, data, output string) {
+			request := conformanceRequest(
+				runnerv1.Step{Name: "build", Run: fmt.Sprintf("printf '→ building workspace\\n'; : > %q; while [ ! -f %q ]; do sleep 0.05; done; printf '→ build done\\n'", filepath.Join(output, "started"), filepath.Join(output, "release"))},
+				runnerv1.Step{Name: "verify", Run: "printf '→ running checks\\n'"},
+			)
+			spool := filepath.Join(data, "runs", request.RunID, "events.jsonl")
+			finished := make(chan runner.RunResult, 1)
+			go func() { finished <- executor.Execute(t.Context(), request) }()
+			release := func() {
+				if err := os.WriteFile(filepath.Join(output, "release"), nil, 0o600); err != nil {
+					t.Error(err)
+				}
+			}
+			defer release()
+
+			hasLiveEvents := func() bool {
+				var sawStep, sawAction bool
+				for _, event := range spooled(t, spool) {
+					sawStep = sawStep || event.Type == "step.started" && event.Message == "name=build"
+					sawAction = sawAction || strings.Contains(output64(event), "→ building workspace")
+				}
+				return sawStep && sawAction
+			}
+			for deadline := time.Now().Add(30 * time.Second); !hasLiveEvents(); time.Sleep(20 * time.Millisecond) {
+				select {
+				case result := <-finished:
+					t.Fatalf("run finished before its live events reached the spool: %+v", result)
+				default:
+				}
+				if time.Now().After(deadline) {
+					t.Fatalf("no live progress in the spool while the run was in progress; spooled = %+v", spooled(t, spool))
+				}
+			}
+
+			release()
+			var result runner.RunResult
+			select {
+			case result = <-finished:
+			case <-time.After(30 * time.Second):
+				t.Fatal("run did not finish after release")
+			}
+			if result.State != runner.StateSucceeded {
+				t.Fatalf("result = %+v", result)
+			}
+			var sawVerify, sawDone, sawChecks bool
+			for i, event := range spooled(t, spool) {
+				if event.Sequence != int64(i+1) {
+					t.Fatalf("event %d has sequence %d", i+1, event.Sequence)
+				}
+				sawVerify = sawVerify || event.Type == "step.started" && event.Message == "name=verify"
+				sawDone = sawDone || strings.Contains(output64(event), "→ build done")
+				sawChecks = sawChecks || strings.Contains(output64(event), "→ running checks")
+			}
+			if !sawVerify || !sawDone || !sawChecks {
+				t.Fatalf("missing trailing events: verify=%v buildDone=%v checks=%v", sawVerify, sawDone, sawChecks)
+			}
+		}},
+	)
 }
 
 // spooled reads the whole lines of a run's spool.

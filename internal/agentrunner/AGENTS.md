@@ -37,9 +37,11 @@ The runner daemon, and the local, Docker, Kubernetes and E2B ways it runs a run.
 
 - `go test ./internal/agentrunner` (contract). Its `TestMain` points `GIT_CONFIG_GLOBAL` at
   `/dev/null`, so a machine that signs commits runs it as CI does. Docker, Kubernetes and E2B
-  are faked. The sandbox tests in
+  are faked. `TestMain` also sets the fixture credentials and puts the fake `kubectl` and
+  `docker` first on `PATH`, so a runner kind needs no environment of its own and the kinds run
+  their conformance suites side by side. A fake cluster is the directory its `--context` names. The sandbox tests in
   `local_sandbox_test.go` and `local_login_sandbox_test.go` run on macOS and Linux. On macOS
   they fail inside another sandbox, since Seatbelt profiles do not nest. On Linux they skip
   where bwrap cannot run, and CI installs it. What differs by OS is in
   `local_sandbox_darwin_test.go` and `local_sandbox_linux_test.go`. `TestProtocolConformance`
-  takes about two minutes: half a minute for each kind.
+  takes under a minute, as long as its slowest kind, Kubernetes.
