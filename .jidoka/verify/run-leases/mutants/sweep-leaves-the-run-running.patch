@@ -1,0 +1,19 @@
+Breaks: jobstore.ExpireLease applies the lost runner to its job but skips runstore.Expire, so the run stays running and the next sweep counts the same lost run again: one lost runner fails the job before its retries are used.
+Expect: Invariant FailsWhenRetriesRunOut is violated
+
+diff --git a/.jidoka/verify/run-leases/RunLeases.tla b/.jidoka/verify/run-leases/RunLeases.tla
+index 08b2257..f2f29ec 100644
+--- a/.jidoka/verify/run-leases/RunLeases.tla
++++ b/.jidoka/verify/run-leases/RunLeases.tla
+@@ -216,10 +216,8 @@ SweepEndsLostRun(r) ==
+     /\ leaseOut[r]
+     /\ Turn(r)
+     /\ listed' = listed \ {r}
+-    /\ status' = [status EXCEPT ![r] = "interrupted"]
+-    /\ swept' = swept \cup {r}
+     /\ LoseRun
+-    /\ UNCHANGED <<runner, leaseOut, cancelAsked, handedTo, turnStart, strayHeard>>
++    /\ UNCHANGED <<status, swept, runner, leaseOut, cancelAsked, handedTo, turnStart, strayHeard>>
+ 
+ \* The same for a run someone cancelled: it ends, and its job stays as it is.
+ SweepEndsCancelledRun(r) ==

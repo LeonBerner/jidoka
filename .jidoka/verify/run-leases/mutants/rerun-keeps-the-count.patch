@@ -1,0 +1,16 @@
+Breaks: Job.newTurn keeps Retried[RunnerLost], so after a person runs the job again its first lost runner fails it.
+Expect: Invariant FailsWhenRetriesRunOut is violated
+
+diff --git a/.jidoka/verify/run-leases/RunLeases.tla b/.jidoka/verify/run-leases/RunLeases.tla
+index 08b2257..98525f7 100644
+--- a/.jidoka/verify/run-leases/RunLeases.tla
++++ b/.jidoka/verify/run-leases/RunLeases.tla
+@@ -262,7 +262,7 @@ Cancel ==
+ NewTurn ==
+     /\ job.state \in {"settled", "failed", "cancelled"}
+     /\ \A r \in Runs : ~Active(r)
+-    /\ job' = [state |-> "working", retried |-> 0]
++    /\ job' = [job EXCEPT !.state = "working"]
+     /\ turnStart' = NextRun
+     /\ UNCHANGED <<status, runner, leaseOut, cancelAsked, listed,
+                    handedTo, swept, strayHeard>>

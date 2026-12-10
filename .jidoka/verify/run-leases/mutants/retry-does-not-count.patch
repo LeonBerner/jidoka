@@ -1,0 +1,16 @@
+Breaks: jobs.Decide retries after a lost runner without counting the retry in Retried[RunnerLost], so the job never runs out of retries.
+Expect: Invariant FailsWhenRetriesRunOut is violated
+
+diff --git a/.jidoka/verify/run-leases/RunLeases.tla b/.jidoka/verify/run-leases/RunLeases.tla
+index 08b2257..4c042d8 100644
+--- a/.jidoka/verify/run-leases/RunLeases.tla
++++ b/.jidoka/verify/run-leases/RunLeases.tla
+@@ -79,7 +79,7 @@ DropLease(r) == leaseOut' = [leaseOut EXCEPT ![r] = FALSE]
+ (* has retries left, and fails once it has none.                           *)
+ LoseRun ==
+     IF job.retried < Retries
+-    THEN job' = [job EXCEPT !.retried = @ + 1]
++    THEN job' = job
+     ELSE job' = [job EXCEPT !.state = "failed"]
+ 
+ (***************************************************************************)

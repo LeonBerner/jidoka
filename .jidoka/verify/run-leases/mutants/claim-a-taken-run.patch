@@ -1,0 +1,16 @@
+Breaks: runstore.Claim updates the run without ClaimRun's AND status = 'queued', so a runner whose page of queued runs is stale takes a run another runner already holds.
+Expect: Invariant OneRunnerPerRun is violated
+
+diff --git a/.jidoka/verify/run-leases/RunLeases.tla b/.jidoka/verify/run-leases/RunLeases.tla
+index 08b2257..d813998 100644
+--- a/.jidoka/verify/run-leases/RunLeases.tla
++++ b/.jidoka/verify/run-leases/RunLeases.tla
+@@ -110,7 +110,7 @@ QueueRun ==
+ (* transaction, so any run may be on it, and the claim takes it only while *)
+ (* it is still queued.                                                     *)
+ Claim(w, r) ==
+-    /\ status[r] = "queued"
++    /\ status[r] # "none"
+     /\ status' = [status EXCEPT ![r] = "running"]
+     /\ runner' = [runner EXCEPT ![r] = w]
+     /\ leaseOut' = [leaseOut EXCEPT ![r] = FALSE]

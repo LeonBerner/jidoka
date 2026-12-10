@@ -1,0 +1,15 @@
+Breaks: jobstore.CompleteRun records the end of a run that no longer runs (LockRunning and FinishRun without their status checks), so a second completion, or the late one of a runner whose run was ended as lost, ends the run again and moves its job.
+Expect: Invariant OnlyTheHolderIsHeard is violated
+
+diff --git a/.jidoka/verify/run-leases/RunLeases.tla b/.jidoka/verify/run-leases/RunLeases.tla
+index 08b2257..b47a45b 100644
+--- a/.jidoka/verify/run-leases/RunLeases.tla
++++ b/.jidoka/verify/run-leases/RunLeases.tla
+@@ -136,7 +136,6 @@ Heartbeat(w, r) ==
+ (* waited) or the turn settles.                                            *)
+ RunSettles(w, r) ==
+     /\ runner[r] = w
+-    /\ status[r] = "running"
+     /\ Turn(r)
+     /\ status' = [status EXCEPT ![r] = "settled"]
+     /\ \E next \in {"working", "settled"} : job' = [job EXCEPT !.state = next]
