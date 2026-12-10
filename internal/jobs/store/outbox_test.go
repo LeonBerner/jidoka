@@ -290,6 +290,49 @@ func TestADroppedRowKeepsWhyAndIsNeverDueAgain(t *testing.T) {
 	}
 }
 
+// A worker whose claim ran out records nothing once another worker claimed the row: its late
+// retry or drop would cut the other worker's claim short, or end the row it still sends.
+func TestALateRetryOrDropLeavesTheNextClaimStanding(t *testing.T) {
+	for name, late := range map[string]func(*Store, Delivery) error{
+		"retry": func(store *Store, row Delivery) error {
+			return store.RetryDelivery(t.Context(), row, "timed out", row.NextAttemptAt.Add(time.Second))
+		},
+		"drop": func(store *Store, row Delivery) error {
+			return store.DropDelivery(t.Context(), row, "issue was deleted")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			store := openStore(t)
+			job := issueJob(t, store, 9)
+			now := time.Now().Add(time.Second)
+			first, err := store.ClaimDeliveries(t.Context(), DeliverMessage, now, time.Minute, 1)
+			if err != nil || len(first) != 1 {
+				t.Fatalf("first claim = %+v, %v", first, err)
+			}
+			second, err := store.ClaimDeliveries(t.Context(), DeliverMessage, now.Add(time.Minute), time.Minute, 1)
+			if err != nil || len(second) != 1 {
+				t.Fatalf("second claim = %+v, %v", second, err)
+			}
+
+			if err := late(store, first[0]); err != nil {
+				t.Fatal(err)
+			}
+			if got := deliveries(t, store, job.ID)[0]; got.Attempts != 0 || got.LastError != "" || got.DeliveredAt != nil || !got.NextAttemptAt.Equal(second[0].NextAttemptAt) {
+				t.Fatalf("row = %+v, want it as the second claim left it", got)
+			}
+			if third, err := store.ClaimDeliveries(t.Context(), DeliverMessage, now.Add(time.Minute+time.Second), time.Minute, 1); err != nil || len(third) != 0 {
+				t.Fatalf("a third worker claimed %+v, %v while the second claim stands", third, err)
+			}
+			if err := store.MarkDelivered(t.Context(), second[0]); err != nil {
+				t.Fatal(err)
+			}
+			if got := deliveries(t, store, job.ID)[0]; got.DeliveredAt == nil || got.LastError != "" {
+				t.Fatalf("row = %+v, want the second worker's delivery recorded", got)
+			}
+		})
+	}
+}
+
 func TestDeleteJobDeletesItsRows(t *testing.T) {
 	store := openStore(t)
 	job := issueJob(t, store, 9)
