@@ -11,10 +11,9 @@ Report vulnerabilities through [SECURITY.md](SECURITY.md), not a public issue.
 
 Install:
 
-- Go 1.26.11
-- Node.js 22.22.2 or a compatible newer release, plus npm
-- Git
-- `just` for repository shortcuts
+- Go, Node.js with npm, `just` and Git, at the versions in [`.tool-versions`](.tool-versions)
+
+Or open the [dev container](docs/development.md#dev-container), which has all of them.
 - the agent CLI needed for any real execution checks
 
 Build Jidoka and its embedded frontend:

@@ -1,0 +1,18 @@
+{
+  "name": "Jidoka",
+  "build": { "dockerfile": "Dockerfile" },
+  "remoteUser": "dev",
+  "updateRemoteUserUID": true,
+  // The Go caches are shared by every checkout. node_modules is per checkout, and on a
+  // volume so the host's own node_modules never mixes with the container's Linux one.
+  "mounts": [
+    "source=jidoka-go-mod,target=/home/dev/go/pkg/mod,type=volume",
+    "source=jidoka-go-build,target=/home/dev/.cache/go-build,type=volume",
+    "source=jidoka-web-node-modules-${devcontainerId},target=${containerWorkspaceFolder}/internal/controlplane/web/node_modules,type=volume"
+  ],
+  "postCreateCommand": "sudo chown dev:dev /home/dev/go/pkg/mod /home/dev/.cache/go-build internal/controlplane/web/node_modules && go mod download && cd internal/controlplane/web && npm ci",
+  "forwardPorts": [7331],
+  "portsAttributes": {
+    "7331": { "label": "Jidoka" }
+  }
+}

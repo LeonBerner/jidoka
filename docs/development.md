@@ -2,10 +2,42 @@
 
 ## Requirements
 
-- Go 1.26.11 or newer
-- Node.js 22.22.2 and npm for the control-plane frontend
-- `just` to use the repository shortcuts
+- Go, Node.js with npm, `just`, the GitHub CLI and Git, at the versions in
+  [`.tool-versions`](../.tool-versions). The [dev container](#dev-container) has all of them.
 - Java 11 or newer for the TLA+ checks under [Formal checks](#formal-checks)
+
+### Dev container
+
+[`.devcontainer/`](../.devcontainer) builds the toolchain in `.tool-versions` on Debian bookworm,
+with Python 3, so `just build` and `just check` behave as they do in CI. It builds Git from source,
+because the runner's tests plant hooks set in config, which bookworm's Git is too old to run. It
+works with VS Code's Dev Containers extension, GitHub Codespaces and the `devcontainer` CLI:
+
+```sh
+npx @devcontainers/cli up --workspace-folder .
+npx @devcontainers/cli exec --workspace-folder . just check
+```
+
+You work as `dev`, a user with your UID, so the files you write to the checkout stay yours. The Go
+module and build caches and the web app's `node_modules` live on volumes, so a rebuilt container
+does not download them again. Creating the container runs `go mod download` and `npm ci`. Port
+7331 is forwarded for `just local`. Open it on a clone, not a git worktree: a worktree's `.git`
+names a folder on the host that the container does not mount, so git fails inside it.
+
+Two things are left out on purpose:
+
+- **The agent CLIs.** Run jobs from a runner on the host, where your agent logins are.
+- **Playwright's browsers.** The screenshot baselines are rendered in the pinned Playwright image,
+  and a browser in this container would render fonts differently. Run `just e2e` on the host, as
+  [Web screenshots and sloplint](#web-screenshots-and-sloplint) describes.
+
+### Bump a tool
+
+Change its version in `.tool-versions`, then run `python3 -m unittest scripts/test_toolchain.py`. It
+lists every other place that still pins the old one: `go.mod`, the Dockerfiles under `deploy/` and
+the dev container. CI reads Go from `go.mod` and Node.js from `.tool-versions`. Dependabot bumps
+the base images. Its pull request for a new Go or Node.js version fails the test until you bump
+`.tool-versions` and `go.mod` on the same branch.
 
 ## Build
 

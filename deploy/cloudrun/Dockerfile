@@ -5,7 +5,7 @@
 # kubectl and procps for in-cluster Kubernetes runners), this image contains
 # only ca-certificates, /usr/local/bin/gh, and /usr/local/bin/jidoka.
 
-FROM --platform=$BUILDPLATFORM golang:1.27.0-bookworm@sha256:ded31c68586d2e49e760acc2e65a884b23d032e9bbbed0ae0c55abd3fcaf4452 AS build
+FROM --platform=$BUILDPLATFORM golang:1.26.11-bookworm@sha256:ea47ee45f1284d60f9cc09cb2c3bb4f508c256b640bd8bb30342ff13d1adcb52 AS build
 ARG TARGETARCH
 ARG VERSION=development
 ARG GH_VERSION=2.102.0

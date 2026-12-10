@@ -40,11 +40,13 @@ updates:
         patterns:
           - "*"
   # The base images, pinned by tag and digest. A new digest for the same tag
-  # is an update too.
+  # is an update too. A new Go or Node.js version fails scripts/test_toolchain.py
+  # until .tool-versions and go.mod move with it.
   - package-ecosystem: docker
     directories:
       - /deploy/kubernetes
       - /deploy/cloudrun
+      - /.devcontainer
     schedule:
       interval: weekly
       day: monday
