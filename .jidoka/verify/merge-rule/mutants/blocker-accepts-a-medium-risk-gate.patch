@@ -1,0 +1,16 @@
+Breaks: gateBlocker lets a merge gate that approves at medium risk through, so Blocker and NewWatch leave such a hand-off unheld.
+Expect: a merge needs auto-merge, a low-risk gate and passing checks at the head: broken
+
+diff --git a/internal/ship/gate.go b/internal/ship/gate.go
+index 9bec455..c2d9c98 100644
+--- a/internal/ship/gate.go
++++ b/internal/ship/gate.go
+@@ -97,7 +97,7 @@ func ReadGate(control string) (Gate, error) {
+ // gateBlocker says why the merge gate stops an automatic merge, or "" when it
+ // allows one. Only an explicit "approve" with "low" risk allows auto-merge.
+ func gateBlocker(gate Gate) string {
+-	if gate.Decision == GateApprove && gate.Risk == RiskLow {
++	if gate.Decision == GateApprove && (gate.Risk == RiskLow || gate.Risk == RiskMedium) {
+ 		return ""
+ 	}
+ 	return fmt.Sprintf("merge gate requires human review (%s risk): %s", gate.Risk, gate.Reason)

@@ -1,0 +1,23 @@
+Breaks: LookOnce offers PR Steward a fix run for a conflict before it compares the head, so a person's commit that conflicts gets one.
+Expect: PR Steward never overwrites a commit a person pushed: broken
+
+diff --git a/internal/ship/watch.go b/internal/ship/watch.go
+index 631f730..a24e3e6 100644
+--- a/internal/ship/watch.go
++++ b/internal/ship/watch.go
+@@ -157,12 +157,12 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time)
+ 		}
+ 		watch.OldHead, watch.Since, watch.Head, watch.UnknownSince = "", now, pr.HeadSHA, time.Time{}
+ 	}
+-	if watch.Head != "" && pr.HeadSHA != watch.Head {
+-		return leaveOpen(pr, "the branch has commits pushed after the review"), nil
+-	}
+ 	if pr.MergeState == forge.MergeConflicting {
+ 		return mergeConflict(pr, baseConflictMessage(watch.BaseBranch)), nil
+ 	}
++	if watch.Head != "" && pr.HeadSHA != watch.Head {
++		return leaveOpen(pr, "the branch has commits pushed after the review"), nil
++	}
+ 	checks, err := pull.Checks(ctx)
+ 	if err != nil {
+ 		return waiting(watch), err

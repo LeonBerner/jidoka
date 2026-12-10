@@ -1,0 +1,16 @@
+Breaks: runPart gives a run that is not the merge gate run the whole pipeline, merge step included.
+Expect: only a merge gate run hands a pull request over: broken
+
+diff --git a/internal/engine/merge_gate.go b/internal/engine/merge_gate.go
+index a6188bc..3baad98 100644
+--- a/internal/engine/merge_gate.go
++++ b/internal/engine/merge_gate.go
+@@ -18,7 +18,7 @@ import (
+ // steps before it. It is false for a merge gate run whose pipeline has none.
+ func runPart(pipeline factory.Pipeline, run runstore.Run) (factory.Pipeline, bool) {
+ 	if run.Head == "" {
+-		return pipeline.BeforeMergeGate(), true
++		return pipeline, true
+ 	}
+ 	return pipeline.MergeGate()
+ }

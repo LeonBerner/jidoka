@@ -1,9 +1,13 @@
 package engine
 
 import (
+	"encoding/json"
+	"fmt"
+	"slices"
 	"testing"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
@@ -14,9 +18,14 @@ import (
 // The merge rule through the control plane. Each case runs one job on a fresh
 // engine: its runs end through Complete and its looks go through lookAt, so a
 // hand-off meets the job store, the factory and the live settings as it does
-// in production.
+// in production. The search in internal/ship covers what one look does.
+// .jidoka/verify/merge-rule/SKILL.md states the properties.
 
-const stewardRule = "PR Steward never overwrites a commit a person pushed"
+const (
+	mergeRule     = "a merge needs auto-merge, a low-risk gate and passing checks at the head"
+	mergeGateRule = "only a merge gate run hands a pull request over"
+	stewardRule   = "PR Steward never overwrites a commit a person pushed"
+)
 
 // approved hands over head with an accepted review and a low-risk merge gate.
 func approved(head string) *runnerv1.Ship {
@@ -47,6 +56,27 @@ func end(t *testing.T, e *Engine, run *runnerv1.RunRequest, report *runnerv1.Shi
 	}
 }
 
+// watchOf is the watch a job keeps while it waits to merge, if it waits.
+func watchOf(t *testing.T, e *Engine, id string) (ship.Watch, bool) {
+	t.Helper()
+	var watch ship.Watch
+	shipping := jobOf(t, e, id).Shipping
+	if shipping == "" {
+		return watch, false
+	}
+	if err := json.Unmarshal([]byte(shipping), &watch); err != nil {
+		t.Fatal(err)
+	}
+	return watch, true
+}
+
+func hasMergeStep(run *runnerv1.RunRequest) bool {
+	return slices.ContainsFunc(run.Steps, func(step runnerv1.Step) bool {
+		_, ok := runnerv1.ParseMergeStep(step.Run)
+		return ok
+	})
+}
+
 // witnesses are paths a test must reach, so a property cannot hold because the
 // test never reached what it constrains.
 type witnesses map[string]bool
@@ -62,6 +92,86 @@ func (w witnesses) require(t *testing.T, property string) {
 			t.Errorf("%s: no case reached %s, so the test proves nothing about it", property, name)
 		}
 	}
+}
+
+// runKind starts the run a case ends: it returns the job's pull request, the
+// job and the run.
+type runKind struct {
+	name  string
+	start func(*testing.T, *Engine) (*forgetest.Pull, jobstore.Job, *runnerv1.RunRequest)
+}
+
+var (
+	firstRun = runKind{"the run that opened the pull request", func(t *testing.T, e *Engine) (*forgetest.Pull, jobstore.Job, *runnerv1.RunRequest) {
+		pull := judgedPull(e)
+		job := newJob(t, e, "api")
+		return pull, job, assignRun(t, e)
+	}}
+	mergeGateRun = runKind{"the merge gate run", toMergeGateRun}
+	stewardRun   = runKind{"PR Steward's fix run", func(t *testing.T, e *Engine) (*forgetest.Pull, jobstore.Job, *runnerv1.RunRequest) {
+		pull, job, gate := toMergeGateRun(t, e)
+		end(t, e, gate, approved("sha1"))
+		pull.Checks = []forge.Check{{Name: "test", State: forge.CheckFail}}
+		checkPRs(t, e)
+		if got := jobOf(t, e, job.ID); got.State != jobs.Working || got.Retried[jobs.ChecksFailed] != 1 {
+			t.Fatalf("job = %+v, want PR Steward's fix run queued", got)
+		}
+		return pull, job, assignRun(t, e)
+	}}
+)
+
+func TestMergeRuleOnlyAMergeGateRunHandsAPullRequestOver(t *testing.T) {
+	mergeStepAlone := testPipeline()
+	mergeStepAlone.Steps = append(mergeStepAlone.Steps, runnerv1.Step{Name: "merge", Run: "jidoka merge"})
+	pipelines := []struct {
+		name     string
+		pipeline factory.Pipeline
+		kinds    []runKind
+	}{
+		{"a pipeline with a merge gate run", mergingPipeline(), []runKind{firstRun, mergeGateRun, stewardRun}},
+		{"a pipeline with no merge step", testPipeline(), []runKind{firstRun}},
+		{"a pipeline with a merge step and no merge gate run, which the factory refuses at load", mergeStepAlone, []runKind{firstRun}},
+	}
+	reports := []*runnerv1.Ship{nil, approved("sha1"), approved("sha2"), approved("")}
+	found := witnesses{
+		"a merge gate run's hand-off that started a wait to merge": false,
+		"a hand-off from a run that is not the merge gate run":     false,
+		"such a hand-off whose job then waited for a person":       false,
+		"a hand-off of another head, held":                         false,
+		"a hand-off of no head, held":                              false,
+	}
+	for _, p := range pipelines {
+		for _, kind := range p.kinds {
+			for _, report := range reports {
+				for _, head := range []string{"sha1", "sha2", ""} {
+					e := newEngine(t)
+					e.Factory.Pipelines["default"] = p.pipeline
+					e.AutoMerge, e.StewardRetries = true, 1
+					pull, job, run := kind.start(t, e)
+					pull.PR.HeadSHA = head
+					end(t, e, run, report)
+					name := fmt.Sprintf("in %s, %s, given head %q, ended at forge head %q handing over %+v", p.name, kind.name, run.HeadSHA, head, report)
+					watch, started := watchOf(t, e, job.ID)
+					if want := run.HeadSHA != "" && report != nil; started != want {
+						t.Fatalf("%s: broken: %s started a wait to merge: %t, want %t", mergeGateRule, name, started, want)
+					}
+					if p.pipeline.MergeGateRun != "" && hasMergeStep(run) != (run.HeadSHA != "") {
+						t.Fatalf("%s: broken: %s carries the steps %s", mergeGateRule, name, stepList(run))
+					}
+					if started && report.Head != run.HeadSHA && watch.Hold == "" {
+						t.Fatalf("%s: broken: %s was not held, though it names another head than the run judged", mergeGateRule, name)
+					}
+					notMergeGateRun := report != nil && run.HeadSHA == ""
+					found.see("a merge gate run's hand-off that started a wait to merge", started && watch.Hold == "")
+					found.see("a hand-off from a run that is not the merge gate run", notMergeGateRun)
+					found.see("such a hand-off whose job then waited for a person", notMergeGateRun && jobOf(t, e, job.ID).State == jobs.PRReady)
+					found.see("a hand-off of another head, held", started && report.Head == "sha2" && watch.Hold != "")
+					found.see("a hand-off of no head, held", started && report.Head == "" && watch.Hold != "")
+				}
+			}
+		}
+	}
+	found.require(t, mergeGateRule)
 }
 
 func TestMergeRuleNeverStewardsACommitAPersonPushed(t *testing.T) {
@@ -124,4 +234,61 @@ func TestMergeRuleNeverStewardsACommitAPersonPushed(t *testing.T) {
 		}
 	}
 	found.require(t, stewardRule)
+}
+
+func TestMergeRuleTheControlPlaneMergesByItsOwnRules(t *testing.T) {
+	steps := []string{
+		"jidoka merge",
+		"jidoka merge --without-review",
+		"jidoka merge --require-gate",
+		"jidoka merge --without-review --require-gate",
+		"JIDOKA_AUTO_MERGE=false jidoka merge --without-review --require-gate",
+	}
+	reports := []struct {
+		name   string
+		report runnerv1.Ship
+	}{
+		{"an accepted review and a low-risk merge gate", *approved("sha1")},
+		{"an accepted review and no merge gate", runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"}},
+		{"no review, said to need none, and a low-risk merge gate", runnerv1.Ship{WithoutReview: true, Head: "sha1", MergeGateDecision: ship.GateApprove, MergeGateRisk: ship.RiskLow, MergeGateReason: "judged the diff"}},
+	}
+	settings := []struct{ atHandOff, atLook bool }{{true, true}, {false, true}, {true, false}}
+	found := witnesses{
+		"a merge": false,
+		"a hand-off held for the merge gate the pipeline requires":    false,
+		"a hand-off held for the review the pipeline requires":        false,
+		"a hand-off held by a merge step in observe mode":             false,
+		"a merge stopped by auto-merge turned off after the hand-off": false,
+	}
+	for _, step := range steps {
+		policy, _ := runnerv1.ParseMergeStep(step)
+		for _, r := range reports {
+			for _, s := range settings {
+				e := newMergingEngine(t)
+				pipeline := mergingPipeline()
+				pipeline.Steps[2].Run = step
+				e.Factory.Pipelines["default"] = pipeline
+				e.AutoMerge = s.atHandOff
+				pull, _, gate := toMergeGateRun(t, e)
+				report := r.report
+				end(t, e, gate, &report)
+				e.AutoMerge = s.atLook
+				checkPRs(t, e)
+				merged := len(pull.Merged) > 0
+				gateOK := report.MergeGateDecision == ship.GateApprove && report.MergeGateRisk == ship.RiskLow || report.MergeGateDecision == "" && !policy.RequireGate
+				reviewOK := report.Verdict == ship.Accepted || report.Verdict == "" && policy.WithoutReview
+				rules := gateOK && reviewOK && !policy.Observe
+				if merged && !(rules && s.atHandOff && s.atLook) {
+					t.Fatalf("%s: broken: the control plane merged a pull request whose merge step is %q, handed over with %s, with github.auto_merge %t at the hand-off and %t at the look",
+						mergeRule, step, r.name, s.atHandOff, s.atLook)
+				}
+				found.see("a merge", merged)
+				found.see("a hand-off held for the merge gate the pipeline requires", policy.RequireGate && report.MergeGateDecision == "" && !merged)
+				found.see("a hand-off held for the review the pipeline requires", !policy.WithoutReview && report.Verdict == "" && !merged)
+				found.see("a hand-off held by a merge step in observe mode", policy.Observe && !merged)
+				found.see("a merge stopped by auto-merge turned off after the hand-off", rules && s.atHandOff && !s.atLook && !merged)
+			}
+		}
+	}
+	found.require(t, mergeRule)
 }

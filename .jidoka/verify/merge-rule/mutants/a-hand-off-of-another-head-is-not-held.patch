@@ -1,0 +1,16 @@
+Breaks: handedOverShip no longer holds a hand-off that names another head than the merge gate run was given.
+Expect: only a merge gate run hands a pull request over: broken
+
+diff --git a/internal/engine/merge_gate.go b/internal/engine/merge_gate.go
+index a6188bc..7d021e2 100644
+--- a/internal/engine/merge_gate.go
++++ b/internal/engine/merge_gate.go
+@@ -74,8 +74,6 @@ func handedOverShip(fac *factory.Factory, pipelineName string, reported *runnerv
+ 	case handed.Hold != "":
+ 	case handed.Head == "":
+ 		handed.Hold = ship.ErrNoHead.Error()
+-	case handed.Head != head:
+-		handed.Hold = ship.ErrHeadMoved.Error()
+ 	case policy.Observe:
+ 		handed.Hold = "auto-merge is off"
+ 	case policy.RequireGate && handed.MergeGateDecision == "":
