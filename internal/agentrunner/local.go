@@ -8,6 +8,7 @@ import (
 	"os/user"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 
 	"github.com/LeonBerner/jidoka/api/runner/sdk"
@@ -30,18 +31,36 @@ type Local struct {
 	Jidoka string
 	config config.Runner
 	getenv func(string) string
-	// sandbox confines every step, when runner.yaml enables it.
+	// shared is the seat every run takes when steps run as the runner's own
+	// user.
+	shared seat
+	// seats holds a seat for each step user, when runner.yaml names them. A
+	// run takes one and gives it back when it ends.
+	seats chan seat
+}
+
+// A seat is what a run's steps run with: the OS user they start as and the
+// sandbox that confines them. A nil user is the runner's own, and a nil
+// sandbox runs steps unsandboxed.
+type seat struct {
+	user    *syscall.Credential
 	sandbox *sandbox.Sandbox
-	// stepUser is the OS user every step runs as, when runner.yaml names
-	// one. Nil is the runner's own user.
-	stepUser *syscall.Credential
+}
+
+// clear kills every process of the seat's user and returns once none is left.
+func (s seat) clear() error {
+	if s.user == nil {
+		return nil
+	}
+	return killProcessesOf(s.user)
 }
 
 // NewLocal checks that every variable this runner passes to steps is set.
 // GH_TOKEN is optional: a control plane with a GitHub App sends each run a
 // token of its own. With the sandbox enabled, it refuses to start a runner
 // that cannot sandbox its steps; it never runs them unsandboxed instead.
-// With step_user, it refuses to start unless it can start steps as that user.
+// With step_users, it refuses to start unless it can start steps as each of
+// them, and each slot has a user of its own.
 func NewLocal(runnerConfig config.Runner) (*Local, error) {
 	local := &Local{config: runnerConfig, getenv: os.Getenv}
 	for _, name := range runnerConfig.Env {
@@ -49,74 +68,105 @@ func NewLocal(runnerConfig config.Runner) (*Local, error) {
 			return nil, fmt.Errorf("env: %s is not set; export %s, remove it from env in runner.yaml, or set env: [] and login: true in runner.yaml to use the logins on this machine", name, name)
 		}
 	}
-	if runnerConfig.StepUser != "" {
-		var err error
-		if local.stepUser, err = lookupStepUser(runnerConfig.StepUser); err != nil {
+	users, err := lookupStepUsers(runnerConfig.StepUsers, runnerConfig.Slots)
+	if err != nil {
+		return nil, err
+	}
+	if len(users) == 0 {
+		if local.shared.sandbox, err = local.newSandbox(nil); err != nil {
 			return nil, err
 		}
-		// The step user can pass through to its own run, but cannot list
-		// the others.
-		work := filepath.Join(runnerConfig.DataDirectory, "work")
-		for _, directory := range []string{runnerConfig.DataDirectory, work} {
-			if err := os.MkdirAll(directory, 0o711); err != nil {
-				return nil, fmt.Errorf("step_user: %w", err)
-			}
-			if err := os.Chmod(directory, 0o711); err != nil {
-				return nil, fmt.Errorf("step_user: %w", err)
-			}
+		return local, nil
+	}
+	// A step user can pass through to its own run, but cannot list the
+	// others.
+	work := filepath.Join(runnerConfig.DataDirectory, "work")
+	for _, directory := range []string{runnerConfig.DataDirectory, work} {
+		if err := os.MkdirAll(directory, 0o711); err != nil {
+			return nil, fmt.Errorf("step_users: %w", err)
 		}
+		if err := os.Chmod(directory, 0o711); err != nil {
+			return nil, fmt.Errorf("step_users: %w", err)
+		}
+	}
+	local.seats = make(chan seat, len(users))
+	for index, user := range users {
 		// Every step starts in its run, so a user that cannot reach the
 		// runs would fail every one of them.
 		probe := exec.Command("sh", "-c", ":")
 		probe.Dir = work
-		probe.SysProcAttr = &syscall.SysProcAttr{Credential: local.stepUser}
+		probe.SysProcAttr = &syscall.SysProcAttr{Credential: user}
 		if err := probe.Run(); err != nil {
-			return nil, fmt.Errorf("step_user: %s cannot reach %s (%w); let it pass through every directory above it", runnerConfig.StepUser, work, err)
+			return nil, fmt.Errorf("step_users: %s cannot reach %s (%w); let it pass through every directory above it", runnerConfig.StepUsers[index], work, err)
 		}
-	}
-	if runnerConfig.Sandbox.Enabled {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return nil, fmt.Errorf("sandbox: find user home directory: %w", err)
-		}
-		local.sandbox, err = sandbox.New(sandbox.Options{
-			Read:    runnerConfig.Sandbox.Read,
-			Write:   runnerConfig.Sandbox.Write,
-			Home:    home,
-			Protect: []string{runnerConfig.TokenFile, runnerConfig.DataDirectory},
-			User:    local.stepUser,
-		})
+		confine, err := local.newSandbox(user)
 		if err != nil {
 			return nil, err
 		}
+		local.seats <- seat{user: user, sandbox: confine}
 	}
 	return local, nil
 }
 
-// lookupStepUser finds the user steps start as. Only root can start a
-// process as another user. From root, the kernel clears every capability, so
-// steps keep none. A runner that holds ambient capabilities without being
-// root would pass them on, so it is refused.
-func lookupStepUser(name string) (*syscall.Credential, error) {
-	account, err := user.Lookup(name)
-	if err != nil {
-		return nil, fmt.Errorf("step_user: %w", err)
+// newSandbox makes the sandbox for steps that run as user, or nil when
+// runner.yaml leaves the sandbox off.
+func (l *Local) newSandbox(user *syscall.Credential) (*sandbox.Sandbox, error) {
+	if !l.config.Sandbox.Enabled {
+		return nil, nil
 	}
-	uid, err := strconv.ParseUint(account.Uid, 10, 32)
+	home, err := os.UserHomeDir()
 	if err != nil {
-		return nil, fmt.Errorf("step_user: %s has UID %q: %w", name, account.Uid, err)
+		return nil, fmt.Errorf("sandbox: find user home directory: %w", err)
 	}
-	gid, err := strconv.ParseUint(account.Gid, 10, 32)
-	if err != nil {
-		return nil, fmt.Errorf("step_user: %s has GID %q: %w", name, account.Gid, err)
+	return sandbox.New(sandbox.Options{
+		Read:    l.config.Sandbox.Read,
+		Write:   l.config.Sandbox.Write,
+		Home:    home,
+		Protect: []string{l.config.TokenFile, l.config.DataDirectory},
+		User:    user,
+	})
+}
+
+// lookupStepUsers finds the users steps start as: at least one for each slot,
+// each with a UID of its own. Only root can start a process as another user.
+// From root, the kernel clears every capability, so steps keep none. A runner
+// that holds ambient capabilities without being root would pass them on, so
+// it is refused.
+func lookupStepUsers(names []string, slots int) ([]*syscall.Credential, error) {
+	if len(names) == 0 {
+		return nil, nil
 	}
-	if uid == 0 {
-		return nil, fmt.Errorf("step_user: %s is root; name a user without privileges", name)
+	if len(names) < slots {
+		return nil, fmt.Errorf("step_users: each of the %d slots needs a user of its own, and step_users names %d", slots, len(names))
+	}
+	users := make([]*syscall.Credential, 0, len(names))
+	named := map[uint32]string{}
+	for _, name := range names {
+		account, err := user.Lookup(name)
+		if err != nil {
+			return nil, fmt.Errorf("step_users: %w", err)
+		}
+		uid, err := strconv.ParseUint(account.Uid, 10, 32)
+		if err != nil {
+			return nil, fmt.Errorf("step_users: %s has UID %q: %w", name, account.Uid, err)
+		}
+		gid, err := strconv.ParseUint(account.Gid, 10, 32)
+		if err != nil {
+			return nil, fmt.Errorf("step_users: %s has GID %q: %w", name, account.Gid, err)
+		}
+		if uid == 0 {
+			return nil, fmt.Errorf("step_users: %s is root; name a user without privileges", name)
+		}
+		if other, taken := named[uint32(uid)]; taken {
+			return nil, fmt.Errorf("step_users: %s and %s are both UID %d; each slot needs a user of its own", other, name, uid)
+		}
+		named[uint32(uid)] = name
+		users = append(users, &syscall.Credential{Uid: uint32(uid), Gid: uint32(gid), Groups: []uint32{}})
 	}
 	if os.Geteuid() != 0 {
-		return nil, fmt.Errorf("step_user: the runner must run as root to start steps as %s", name)
+		return nil, fmt.Errorf("step_users: the runner must run as root to start steps as %s", strings.Join(names, ", "))
 	}
-	return &syscall.Credential{Uid: uint32(uid), Gid: uint32(gid), Groups: []uint32{}}, nil
+	return users, nil
 }
 
 func (l *Local) environment(names []string) []string {
@@ -159,8 +209,10 @@ func (l *Local) workspaceOptions(request runnerv1.RunRequest, root string) (runn
 	return options, nil
 }
 
-// Execute prepares an empty workspace, runs the steps and removes the
-// workspace and private home, including anything a step wrote there.
+// Execute takes a seat, prepares an empty workspace, runs the steps and
+// removes the workspace and private home, including anything a step wrote
+// there. With step users, no process of the seat's user is left when the
+// steps start or once the run ends.
 func (l *Local) Execute(ctx context.Context, request runnerv1.RunRequest) runner.RunResult {
 	failure := func(err error) runner.RunResult {
 		state := runner.StateFailed
@@ -172,11 +224,27 @@ func (l *Local) Execute(ctx context.Context, request runnerv1.RunRequest) runner
 	if !runnerv1.ValidRunID(request.RunID) {
 		return failure(fmt.Errorf("invalid run ID %q", request.RunID))
 	}
+	held, err := l.take(ctx)
+	if err != nil {
+		return failure(err)
+	}
+	defer l.giveBack(held)
+	// A crashed runner can have left a process of this user behind, or the
+	// last run one that outlived its clear.
+	if err := held.clear(); err != nil {
+		return failure(fmt.Errorf("step_users: %w", err))
+	}
 	root := filepath.Join(l.config.DataDirectory, "work", request.RunID)
 	if err := os.MkdirAll(root, 0o700); err != nil {
 		return failure(err)
 	}
-	defer os.RemoveAll(root)
+	defer func() {
+		// Killed first, a process the run left behind cannot write into the
+		// run's directory after it is removed. One that survives fails the
+		// next run's clear instead.
+		_ = held.clear()
+		os.RemoveAll(root)
+	}()
 	options, err := l.workspaceOptions(request, root)
 	if err != nil {
 		return failure(err)
@@ -185,22 +253,43 @@ func (l *Local) Execute(ctx context.Context, request runnerv1.RunRequest) runner
 	if err != nil {
 		return failure(err)
 	}
-	if l.sandbox != nil {
-		policy, environment, err := l.sandbox.Prepare(root, workspace.ReadOnly, workspace.Environment)
+	if held.sandbox != nil {
+		policy, environment, err := held.sandbox.Prepare(root, workspace.ReadOnly, workspace.Environment)
 		if err != nil {
 			return failure(err)
 		}
 		workspace.Sandbox, workspace.Environment = policy, environment
 	}
 	// Steps that run as another user own their run, and nothing else.
-	if err := runner.Chown(root, l.stepUser); err != nil {
+	if err := runner.Chown(root, held.user); err != nil {
 		return failure(err)
 	}
-	workspace.User = l.stepUser
+	workspace.User = held.user
 	if request.ForgeToken != "" {
 		workspace.RefreshToken = l.refreshToken(request.RunID)
 	}
 	return runner.RunSteps(ctx, request, workspace, l.config.DataDirectory)
+}
+
+// take returns a seat that no running run holds. The runner SDK runs at most
+// one run per slot, and NewLocal refuses fewer step users than slots, so a
+// run finds one free.
+func (l *Local) take(ctx context.Context) (seat, error) {
+	if l.seats == nil {
+		return l.shared, nil
+	}
+	select {
+	case held := <-l.seats:
+		return held, nil
+	case <-ctx.Done():
+		return seat{}, ctx.Err()
+	}
+}
+
+func (l *Local) giveBack(held seat) {
+	if l.seats != nil {
+		l.seats <- held
+	}
 }
 
 // refreshToken asks the control plane for a new forge token for the run.

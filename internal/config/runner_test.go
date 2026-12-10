@@ -78,6 +78,7 @@ func TestLoadRunnerNamesOldKeys(t *testing.T) {
 		{runnerBase + "name: worker\n", "name on line 3"},
 		{runnerBase + "kubernetes:\n  auth_secret: old\n", "auth_secret on line 4"},
 		{runnerBase + "credentials:\n  claude:\n    login: true\n", "credentials"},
+		{runnerBase + "step_user: nobody\n", "step_user on line 3"},
 	} {
 		if _, _, err := loadRunnerBody(t, test.body); err == nil || !strings.Contains(err.Error(), "unknown key "+test.key) {
 			t.Fatalf("%q: error = %v", test.body, err)
@@ -340,39 +341,44 @@ func TestLoadRunnerRejectsSandboxItCannotApply(t *testing.T) {
 	}
 }
 
-// A local runner on Linux starts its steps as step_user, sandboxed or not,
-// and keeps the kind and isolation it has without one.
-func TestLoadRunnerReadsAStepUser(t *testing.T) {
+// A local runner on Linux starts its steps as step_users, sandboxed or not,
+// and keeps the kind and isolation it has without them. It may name more
+// users than it has slots.
+func TestLoadRunnerReadsStepUsers(t *testing.T) {
 	onHost(t, "linux")
 	t.Setenv("HOME", t.TempDir())
 	for _, test := range []struct {
 		body      string
+		users     []string
 		kind      string
 		isolation runnerv1.Isolation
 	}{
-		{"step_user: nobody\n", "local", runnerv1.IsolationNone},
-		{"step_user: nobody\nsandbox:\n  enabled: true\n", "local (bubblewrap)", runnerv1.IsolationProcess},
+		{"step_users: [nobody]\n", []string{"nobody"}, "local", runnerv1.IsolationNone},
+		{"slots: 2\nstep_users: [jidoka-step-1, jidoka-step-2, jidoka-step-3]\n", []string{"jidoka-step-1", "jidoka-step-2", "jidoka-step-3"}, "local", runnerv1.IsolationNone},
+		{"step_users: [nobody]\nsandbox:\n  enabled: true\n", []string{"nobody"}, "local (bubblewrap)", runnerv1.IsolationProcess},
 	} {
 		runner, _, err := loadRunnerBody(t, runnerBase+test.body)
 		if err != nil {
 			t.Fatalf("%q: %v", test.body, err)
 		}
-		if runner.StepUser != "nobody" || runner.Kind() != test.kind || runner.Isolation() != test.isolation {
-			t.Fatalf("%q: step user %q, kind %q, isolation %v; want nobody, %s, %v", test.body, runner.StepUser, runner.Kind(), runner.Isolation(), test.kind, test.isolation)
+		if !slices.Equal(runner.StepUsers, test.users) || runner.Kind() != test.kind || runner.Isolation() != test.isolation {
+			t.Fatalf("%q: step users %q, kind %q, isolation %v; want %q, %s, %v", test.body, runner.StepUsers, runner.Kind(), runner.Isolation(), test.users, test.kind, test.isolation)
 		}
 	}
 }
 
-func TestLoadRunnerRejectsAStepUserItCannotApply(t *testing.T) {
+func TestLoadRunnerRejectsStepUsersItCannotApply(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	const stepUser = "step_user: nobody\n"
+	const stepUsers = "step_users: [nobody]\n"
 	for _, test := range []struct{ host, body, want string }{
-		{"linux", stepUser + "docker:\n  image: img:latest\n", "step_user: only a local runner starts steps as another user, and this runner is docker"},
-		{"linux", stepUser + "kubernetes:\n  secret: s\n", "step_user: only a local runner starts steps as another user, and this runner is kubernetes"},
-		{"linux", stepUser + "e2b:\n  template: jidoka-runner\n", "step_user: only a local runner starts steps as another user, and this runner is e2b"},
-		{"darwin", stepUser, "step_user: steps run as another user only on Linux, and this host runs darwin"},
-		{"linux", stepUser + "login: true\n", "step_user: a step that runs as another user cannot use this user's logins"},
-		{"linux", stepUser + "login:\n  copy: [.claude/skills]\nsandbox:\n  enabled: true\n", "step_user: a step that runs as another user cannot use this user's logins"},
+		{"linux", stepUsers + "docker:\n  image: img:latest\n", "step_users: only a local runner starts steps as another user, and this runner is docker"},
+		{"linux", stepUsers + "kubernetes:\n  secret: s\n", "step_users: only a local runner starts steps as another user, and this runner is kubernetes"},
+		{"linux", stepUsers + "e2b:\n  template: jidoka-runner\n", "step_users: only a local runner starts steps as another user, and this runner is e2b"},
+		{"darwin", stepUsers, "step_users: steps run as another user only on Linux, and this host runs darwin"},
+		{"linux", stepUsers + "login: true\n", "step_users: a step that runs as another user cannot use this user's logins"},
+		{"linux", stepUsers + "login:\n  copy: [.claude/skills]\nsandbox:\n  enabled: true\n", "step_users: a step that runs as another user cannot use this user's logins"},
+		{"linux", stepUsers + "slots: 2\n", "step_users: each of the 2 slots needs a user of its own, and step_users names 1"},
+		{"linux", "slots: 2\nstep_users: [nobody, daemon, nobody]\n", "step_users: nobody is named twice; each slot needs a user of its own"},
 	} {
 		onHost(t, test.host)
 		if _, _, err := loadRunnerBody(t, runnerBase+test.body); err == nil || !strings.Contains(err.Error(), test.want) {

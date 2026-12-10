@@ -69,13 +69,21 @@ func TestNewLocalRequiresEveryVariableItPasses(t *testing.T) {
 	}
 }
 
-func TestNewLocalRefusesAStepUserItCannotStartStepsAs(t *testing.T) {
-	for _, test := range []struct{ user, want string }{
-		{"jidoka-no-such-user", "step_user: user: unknown user jidoka-no-such-user"},
-		{"root", "step_user: root is root; name a user without privileges"},
+// Each slot needs a user of its own, without privileges, that this machine
+// knows.
+func TestNewLocalRefusesStepUsersItCannotGiveEachSlot(t *testing.T) {
+	for _, test := range []struct {
+		slots int
+		users []string
+		want  string
+	}{
+		{1, []string{"jidoka-no-such-user"}, "step_users: user: unknown user jidoka-no-such-user"},
+		{1, []string{"root"}, "step_users: root is root; name a user without privileges"},
+		{2, []string{"daemon"}, "step_users: each of the 2 slots needs a user of its own, and step_users names 1"},
+		{2, []string{"daemon", "daemon"}, "step_users: daemon and daemon are both UID"},
 	} {
-		if _, err := NewLocal(config.Runner{DataDirectory: t.TempDir(), StepUser: test.user}); err == nil || !strings.Contains(err.Error(), test.want) {
-			t.Errorf("step_user %s: error = %v, want %q", test.user, err, test.want)
+		if _, err := NewLocal(config.Runner{DataDirectory: t.TempDir(), Slots: test.slots, StepUsers: test.users}); err == nil || !strings.Contains(err.Error(), test.want) {
+			t.Errorf("%d slots, step_users %q: error = %v, want %q", test.slots, test.users, err, test.want)
 		}
 	}
 }
@@ -89,8 +97,8 @@ func TestNewLocalNeedsRootToStartStepsAsAnotherUser(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = NewLocal(config.Runner{DataDirectory: t.TempDir(), StepUser: current.Username})
-	if want := "step_user: the runner must run as root to start steps as " + current.Username; err == nil || err.Error() != want {
+	_, err = NewLocal(config.Runner{DataDirectory: t.TempDir(), StepUsers: []string{current.Username}})
+	if want := "step_users: the runner must run as root to start steps as " + current.Username; err == nil || err.Error() != want {
 		t.Fatalf("error = %v, want %q", err, want)
 	}
 }

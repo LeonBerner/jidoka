@@ -70,13 +70,14 @@ type Runner struct {
 	Sandbox Sandbox `yaml:"sandbox"`
 	// Login lets steps use the logins on this machine. See Login.
 	Login Login `yaml:"login"`
-	// StepUser is the OS user a local runner starts every step as, with the
-	// git it runs on a run's workspace. Empty is the runner's own user.
-	StepUser      string `yaml:"step_user"`
-	ControlPlane  string `yaml:"control_plane"`
-	TokenFile     string `yaml:"token_file"`
-	DataDirectory string `yaml:"data_directory"`
-	Slots         int    `yaml:"slots"`
+	// StepUsers are the OS users a local runner starts steps as, one for each
+	// run going at once, with the git it runs on a run's workspace. Empty is
+	// the runner's own user for every run.
+	StepUsers     []string `yaml:"step_users"`
+	ControlPlane  string   `yaml:"control_plane"`
+	TokenFile     string   `yaml:"token_file"`
+	DataDirectory string   `yaml:"data_directory"`
+	Slots         int      `yaml:"slots"`
 	configDir     string
 }
 
@@ -266,14 +267,21 @@ func applyRunnerDefaults(runner Runner) (Runner, error) {
 	if runner.Login.Enabled && runner.E2B != nil {
 		return Runner{}, errors.New("login: E2B runners do not support login")
 	}
-	if runner.StepUser != "" {
+	if len(runner.StepUsers) > 0 {
 		switch {
 		case !runner.Local():
-			return Runner{}, fmt.Errorf("step_user: only a local runner starts steps as another user, and this runner is %s", runner.Kind())
+			return Runner{}, fmt.Errorf("step_users: only a local runner starts steps as another user, and this runner is %s", runner.Kind())
 		case goos != "linux":
-			return Runner{}, fmt.Errorf("step_user: steps run as another user only on Linux, and this host runs %s", goos)
+			return Runner{}, fmt.Errorf("step_users: steps run as another user only on Linux, and this host runs %s", goos)
 		case runner.Login.Enabled:
-			return Runner{}, errors.New("step_user: a step that runs as another user cannot use this user's logins; remove login or step_user")
+			return Runner{}, errors.New("step_users: a step that runs as another user cannot use this user's logins; remove login or step_users")
+		case len(runner.StepUsers) < runner.Slots:
+			return Runner{}, fmt.Errorf("step_users: each of the %d slots needs a user of its own, and step_users names %d", runner.Slots, len(runner.StepUsers))
+		}
+		for index, name := range runner.StepUsers {
+			if slices.Contains(runner.StepUsers[:index], name) {
+				return Runner{}, fmt.Errorf("step_users: %s is named twice; each slot needs a user of its own", name)
+			}
 		}
 	}
 	if runner.E2B != nil && slices.Contains(runner.Env, E2BAPIKeyEnv) {
