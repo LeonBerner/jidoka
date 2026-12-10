@@ -10,7 +10,7 @@ covers:
   - internal/jobs/store/transition.go#Store.record
   - internal/jobs/store/intake.go#Store.CreateJob
   - internal/jobs/store/queries/shared.sql
-sync_commit: af3fad8582740c5f1213a5fa01d4f3f1a4bfbc3c
+sync_commit: 83b1fef2c4d162facf1f4d872f61f576988471ee
 ---
 
 # Outbox delivery
