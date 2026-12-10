@@ -1,7 +1,7 @@
 # internal/ship
 
-The deterministic end of a job: the review's verdict, the merge gate, the tripwire, and the
-rules for when a pull request may merge.
+The deterministic end of a job: the review's verdict, the merge gate, the formal checks, the
+tripwire, and the rules for when a pull request may merge.
 
 ## Owns
 
@@ -9,6 +9,9 @@ rules for when a pull request may merge.
   `Push`, `OpenPR`, the `Merge` hand-off, `Blocker`, and `Watch`/`LookOnce`, which look at a
   handed-over pull request's checks. The `jidoka push`, `pr`, `merge`, `verdict` and `gate`
   commands run this code inside a step.
+- Formal checks: `ParseFormalCheck`, which reads the front matter of
+  `.jidoka/verify/<name>/SKILL.md`, `Verify`, which runs the checks a change touches and writes
+  `verify.json`, and its strict reader. `jidoka verify` runs this code inside a step.
 - `route.json`, where an agent says which playbook of the core skill it followed, its strict
   reader, and `AddRoute`, which ends a pull request's body with the route. The names it takes
   are the skill's file names (`TestRouteNamesMatchTheCoreSkill`).
@@ -17,14 +20,18 @@ rules for when a pull request may merge.
 
 - No agent decides whether a change merges. `Blocker` needs auto-merge on, no hold, a merge
   gate (when there is one) that approves at low risk, and an accepted review, or no review
-  with `--without-review`.
+  with `--without-review`. A `verify.json` holds the pull request unless every formal check
+  passed at the head it hands over.
+- `Verify` reads the formal checks from the base branch, never from the change. A check that
+  cannot be read fails on every change, and `Verify` fails only when it cannot read the
+  repository.
 - Only the head commit the review and merge gate judged, or the one Jidoka's own branch update
   made from it, may merge. A head that moved holds the pull request (`ErrHeadMoved`), and a
   hand-off with no head never merges (`ErrNoHead`).
 - `jidoka merge` hands over only as a step's whole command (`ErrNoHandoff`).
 - The tripwire is code, not judgment: changes to CI workflows, agent settings (`.claude/`,
-  `.mcp.json`, `.codex/`), the merge policy or migrations, or newly skipped tests, force
-  `human_review` at high risk whatever the gate said.
+  `.mcp.json`, `.codex/`), the merge policy, formal checks (`.jidoka/verify/`) or migrations, or
+  newly skipped tests, force `human_review` at high risk whatever the gate said.
 - `LookOnce` never waits. A running check returns `Waiting` and the engine looks again.
 - `ship` is part of the shared kernel and imports only the kernel
   (`internal/archtest/imports_test.go`).

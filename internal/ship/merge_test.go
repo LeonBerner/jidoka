@@ -230,3 +230,37 @@ func TestMergeWithoutAHandoffFails(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+// A change that breaks a formal check never merges by itself: verify.json
+// holds the pull request unless every check passed at the head it hands over.
+func TestMergeHoldsAPullRequestWhoseFormalChecksDidNotPass(t *testing.T) {
+	for _, test := range []struct {
+		name, verification, hold string
+	}{
+		{"every check passed", `{"head":"sha1","checks":[{"name":"leases","result":"pass"}]}`, ""},
+		{"no check touched", `{"head":"sha1","checks":[]}`, ""},
+		{"a check failed", `{"head":"sha1","checks":[{"name":"leases","result":"pass"},{"name":"outbox-delivery","result":"fail","detail":"just verify-outbox failed: exit status 1"}]}`,
+			"formal check outbox-delivery failed: just verify-outbox failed: exit status 1"},
+		{"a check drifted", `{"head":"sha1","checks":[{"name":"outbox-delivery","result":"drift","detail":"engine/outbox.go changed since its sync_commit 4f2c9e1, and this change does not update the check"}]}`,
+			"formal check outbox-delivery drifted: engine/outbox.go changed since its sync_commit 4f2c9e1, and this change does not update the check"},
+		{"the checks ran on another commit", `{"head":"sha0","checks":[]}`, "the formal checks ran on sha0, not on the head sha1"},
+		{"verify.json is not valid", `{"head":"sha1","checks":[{"name":"leases","result":"skipped"}]}`, `verify.json has an unknown result "skipped" for leases`},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			directory := control(t, "")
+			writeGate(t, directory, `{"decision":"approve","risk":"low","reason":"Fine."}`)
+			write(t, filepath.Join(directory, VerifyFile), test.verification)
+			host := stepForge(forge.PROpen, "sha1")
+			if err := Merge(t.Context(), MergeOptions{Control: directory, Handoff: handoffIn(t, directory), Branch: "jidoka/j_1", AutoMerge: true, WithoutReview: true, RequireGate: true, Head: "sha1", Forge: host, Repo: testRepo}); err != nil {
+				t.Fatal(err)
+			}
+			request := handedOver(t, directory)
+			if request == nil || request.Hold != test.hold || Blocker(true, *request) != test.hold {
+				t.Fatalf("handed over %+v, want it held for %q", request, test.hold)
+			}
+			if test.hold != "" && !strings.Contains(host.PR.Comments[0].Body, "Left open: "+test.hold) {
+				t.Fatalf("the merge gate's comment does not say why it stays open:\n%s", host.PR.Comments[0].Body)
+			}
+		})
+	}
+}

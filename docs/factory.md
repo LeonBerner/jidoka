@@ -663,7 +663,7 @@ The default pipeline runs a read-only `merge-gate` step (`scripts/merge-gate.sh`
 - **Blast-radius judgment:** Code quality and tests are verified in `implement` (and any opt-in `review` step), and CI runs before merge. `agents/merge-gate.md` (pinned to `haiku` by default for low cost and latency) inspects `git diff "${JIDOKA_BASE_REF:-origin/HEAD}...HEAD"` and decides whether the change is reversible, low-risk work (`decision: "approve"`, `risk: "low"`) or needs a person (`decision: "human_review"`, `risk: "medium"` or `"high"`).
 - **Default policy:** `prompts/merge-policy.md` approves normal, reversible engineering work (features, UI updates, bug fixes, refactors, tests, documentation) and requires human review for high-blast-radius or hard-to-revert changes (database migrations/schema changes, auth/session/token/secrets logic, billing or breaking public APIs, CI/deployment/dependency upgrades, or weakening tests/safety checks).
 - **Per-repository override (security invariant):** Commit `.jidoka/merge-policy.md` to a repository's default branch to override `prompts/merge-policy.md` for that repository. The agent **always** reads it from the repository's default branch via `git show origin/HEAD:.jidoka/merge-policy.md` — never from the working tree, the PR branch, or a custom target `base_branch` (`$JIDOKA_BASE_REF`) — so neither a pull request nor a target feature branch can weaken its own merge policy. See [Merge policies](merge-policies.md) for copy-paste starter policies (`conservative`, `balanced`, `fast-startup`, `strict-fintech`).
-- **Credential isolation & deterministic tripwire:** `scripts/merge-gate.sh` unsets `JIDOKA_FORGE_TOKEN`, `GH_TOKEN` and `GITHUB_TOKEN` before running the judge agent, skips branches with no commits or unaccepted reviews, and runs `jidoka gate --tripwire` so plain Go code forces `human_review` (`high` risk) for workflow files (`.github/workflows/`, `.forgejo/workflows/`, `.gitea/workflows/`), agent settings (`.claude/`, `.mcp.json`, `.codex/`), merge-policy edits, SQL migrations, or newly skipped tests — regardless of what the model returned.
+- **Credential isolation & deterministic tripwire:** `scripts/merge-gate.sh` unsets `JIDOKA_FORGE_TOKEN`, `GH_TOKEN` and `GITHUB_TOKEN` before running the judge agent, skips branches with no commits or unaccepted reviews, and runs `jidoka gate --tripwire` so plain Go code forces `human_review` (`high` risk) for workflow files (`.github/workflows/`, `.forgejo/workflows/`, `.gitea/workflows/`), agent settings (`.claude/`, `.mcp.json`, `.codex/`), merge-policy edits, [formal checks](#formal-checks) (`.jidoka/verify/`), SQL migrations, or newly skipped tests — regardless of what the model returned.
 - **PR comments, outcome labels & observe mode:** `jidoka merge` posts the Merge Gate judgment as a comment on the pull request through the job's forge and applies an outcome label (`merge-gate:auto-merge`, `merge-gate:human-review`, `merge-gate:tripwire`, or `merge-gate:observe`). Setting `github.auto_merge: false` acts as **observe mode**: the gate still evaluates every pull request and comments its judgment without merging anything.
 - **Opting out:** In a custom pipeline without a `merge-gate` step, use `jidoka merge --without-review` (or `jidoka merge` if you include a `review` step), without `--require-gate`.
 
@@ -682,6 +682,72 @@ it with `git am`, then push it yourself, without running the agent again. Any st
 
 When any step fails, the job's result is the step's error and the last line the step wrote
 to stderr.
+
+### Formal checks
+
+A formal check covers every case in a stated scope, such as every order of steps in a model, where
+a test covers only the cases someone wrote down. Agents write and maintain the checks, with the
+router's formal verification playbook. Jidoka runs them, and Go code decides whether a result holds
+the merge.
+
+Each check is a skill in the repository, `.jidoka/verify/<name>/SKILL.md`. Its front matter says
+how to run it and which code it covers:
+
+```markdown
+---
+name: outbox-delivery
+description: Use when changing how outbox rows are claimed, sent or marked.
+tool: tlc
+command: just verify-outbox
+covers:
+  - internal/engine/outbox.go
+  - internal/jobs/store/outbox.go#claim
+sync_commit: 4f2c9e1
+---
+Property: a row written in a committed transaction is eventually sent at least once.
+Harm if broken: a webhook or tracker update is silently lost.
+```
+
+| Key | Value |
+| --- | --- |
+| `name` | The name of the check's folder |
+| `description` | When an agent should read the check |
+| `tool` | What the check runs on, such as `tlc` |
+| `command` | The one command that runs the check, from the repository's root. The check passes when it exits 0 |
+| `covers` | The files and folders the check describes, from the repository's root. `path#symbol` narrows a Go file to one top-level declaration: a function, a method as `Type.Method` or `Method`, a type, a constant or a variable. In any other file, and in a Go file that does not parse, the whole file counts |
+| `sync_commit` | The commit at which the check last described the code it covers. Name a commit on the base branch, so that every clone has it |
+
+`jidoka verify` runs the checks. It reads them from `$JIDOKA_BASE_REF` (or `--base`), never from
+the change, so a change cannot remove a check that is meant to run on it. For each check whose
+covered code the change touches since the merge base, it runs `command` and records one result:
+
+| Result | When |
+| --- | --- |
+| `fail` | `command` failed, or the check cannot be read. A check that cannot be read, such as a folder with no `SKILL.md`, fails on every change, because nothing says what it covers |
+| `drift` | `command` passed, but the covered code is not what it was at `sync_commit`, and the change updates nothing in the check's folder. A `sync_commit` that is not in the repository drifts too |
+| `pass` | `command` passed, and the check still describes the code |
+
+The results go to `verify.json` in the control directory, with the head commit they are for. Each
+command runs without the step's forge token, because it runs the change's own code. The step fails
+only when it cannot read the repository, so a failed check holds the pull request and does not fail
+the job.
+
+`jidoka merge` reads `verify.json` when there is one. A check that failed or drifted, a
+`verify.json` for another head, or one that is not valid leaves the pull request open, and the
+merge gate's comment says why. The tripwire sends any change under `.jidoka/verify/` to a person,
+in `jidoka gate --tripwire` and again in the control plane's check of the forge's diff, so no
+change weakens a check without a person seeing it. Together these rules send every change to
+covered code to a person. Such a change drifts unless it updates its check, and an update to the
+check trips the tripwire.
+
+Keep what a check depends on in its folder: the model, its constants, and a script for `command`
+to run. The tripwire covers the folder. It does not cover a file outside it, such as a recipe in
+the repository's `justfile`.
+
+`init` installs `pipelines/formal-verify.yaml`, the default pipeline with a `verify` step in its
+merge gate run, after `merge-gate` and last before `merge`, so that no agent runs between the
+checks and the merge. In a repository with no formal checks it merges as `default` does. Name it in
+a job, or set `default_pipeline: formal-verify` in `config.yaml`, to run the checks.
 
 ### Prompts and scripts
 
@@ -821,6 +887,7 @@ so a commit never picks them up. Each file must be a regular file of at most 64 
 | --- | --- |
 | `result.md` | When every step passes, its text is the job's result. Without it the result is "Every step passed." |
 | `route.json` | How an agent did its step: `playbook`, the file name of a playbook in `skills/core/playbooks`; `reason`, one sentence on why it fit; `principles`, file names from `skills/core/references/principles`; and `checks`, the commands it ran. `jidoka pr open` adds it to the pull request's body as a **Route** section. A file that breaks these rules, has another field, or names a playbook or principle Jidoka does not ship shows in the body as not valid, and the pull request still opens |
+| `verify.json` | What `jidoka verify` found: `head`, the commit it ran on, and `checks`, one for each [formal check](#formal-checks) the change touches, with its `name`, its `result` (`pass`, `fail` or `drift`) and a `detail` that says why it failed or drifted. `jidoka merge` leaves the pull request open unless every check passed at its head |
 
 Steps run headless and nothing can answer a question mid-step (use a [`gate:` step](#approval-gates)
 when a job should pause between steps for human approval). `prompts/rules.md` tells the agent to
@@ -830,8 +897,10 @@ The publish step adds that list to the pull request under **Assumptions**.
 After a job ends, Jidoka looks for an open pull request on `JIDOKA_BRANCH` and records
 its number on the job.
 
-`init` installs one pipeline, `default`: `checkout`, `implement`, `publish`, `merge-gate`, and
-`merge`, the last two in its [merge gate run](#merge-gate-and-policy). A job that names no pipeline uses it. Add a pipeline only when a job needs different
+`init` installs two pipelines. `default` runs `checkout`, `implement`, `publish`, `merge-gate`, and
+`merge`, the last two in its [merge gate run](#merge-gate-and-policy). A job that names no pipeline uses it.
+`formal-verify` adds a `verify` step before `merge` that runs the repository's
+[formal checks](#formal-checks). Add a pipeline only when a job needs different
 steps, such as a cross-model review step, separate test, approval gate, or deploy step. See
 [Pipeline recipes](pipelines.md) for copy-paste starter pipelines.
 

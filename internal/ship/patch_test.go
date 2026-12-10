@@ -29,7 +29,7 @@ func repoGit(dir string) Git {
 
 func run(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	command := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=Job", "-c", "user.email=job@example.com", "-c", "init.defaultBranch=main"}, args...)...)
+	command := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=Job", "-c", "user.email=job@example.com", "-c", "init.defaultBranch=main", "-c", "commit.gpgsign=false"}, args...)...)
 	output, err := command.CombinedOutput()
 	if err != nil {
 		t.Fatalf("git %v: %v\n%s", args, err, output)

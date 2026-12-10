@@ -44,8 +44,8 @@ func TestInitInstallsDefaultConfiguration(t *testing.T) {
 		}
 	}
 	for _, name := range installed {
-		if strings.HasPrefix(name, "factory/pipelines/") && name != "factory/pipelines/default.yaml" {
-			t.Fatalf("init installed a pipeline besides default: %s", name)
+		if strings.HasPrefix(name, "factory/pipelines/") && name != "factory/pipelines/default.yaml" && name != "factory/pipelines/formal-verify.yaml" {
+			t.Fatalf("init installed a pipeline besides default and formal-verify: %s", name)
 		}
 	}
 	assertStarterFactoryAndTokenWork(t, directory)
@@ -317,13 +317,15 @@ func assertStarterFactoryAndTokenWork(t *testing.T, directory string) {
 	if err := loaded.Validate("default", nil); err != nil {
 		t.Fatal(err)
 	}
-	if len(loaded.Pipelines["default"].Steps) != 5 || len(loaded.Pipelines) != 1 || len(loaded.Automations) != 0 {
+	if len(loaded.Pipelines["default"].Steps) != 5 || len(loaded.Pipelines["formal-verify"].Steps) != 6 || len(loaded.Pipelines) != 2 || len(loaded.Automations) != 0 {
 		t.Fatalf("factory = %+v", loaded)
 	}
 	// A GitHub App token lasts an hour, and the control plane refuses a pipeline
 	// that could outlive it.
-	if timeout := loaded.Pipelines["default"].Timeout; timeout == 0 || timeout > githubapp.TokenLifetime {
-		t.Fatalf("default pipeline timeout = %s, want at most %s", timeout, githubapp.TokenLifetime)
+	for name, pipeline := range loaded.Pipelines {
+		if timeout := pipeline.Timeout; timeout == 0 || timeout > githubapp.TokenLifetime {
+			t.Fatalf("%s pipeline timeout = %s, want at most %s", name, timeout, githubapp.TokenLifetime)
+		}
 	}
 	jidokaConfig, err := config.LoadConfig(filepath.Join(directory, "config.yaml"))
 	if err != nil {

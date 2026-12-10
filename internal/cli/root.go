@@ -73,6 +73,7 @@ func newRootCommand(options *commandOptions) *cobra.Command {
 	root.AddCommand(newMergeCommand(options))
 	root.AddCommand(newVerdictCommand(options))
 	root.AddCommand(newGateCommand(options))
+	root.AddCommand(newVerifyCommand(options))
 	root.AddCommand(&cobra.Command{
 		Use:   "version",
 		Short: "Print the Jidoka version",

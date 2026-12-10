@@ -9,11 +9,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/forgeauth"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/spf13/cobra"
 )
@@ -166,6 +168,74 @@ func newGateCommand(options *commandOptions) *cobra.Command {
 	command.Flags().BoolVar(&tripwire, "tripwire", false, "enforce deterministic tripwire checks on the git diff")
 	command.Flags().StringVar(&base, "base", "origin/HEAD", "base ref for tripwire diff checks")
 	return command
+}
+
+// newVerifyCommand runs the formal checks the change touches and writes
+// verify.json, which jidoka merge reads. A check that fails or drifted holds
+// the pull request, so no agent decides whether a broken property merges.
+func newVerifyCommand(options *commandOptions) *cobra.Command {
+	var base string
+	command := &cobra.Command{
+		Use:   "verify",
+		Short: "Run the formal checks the change touches and write verify.json, inside a step",
+		Long: "Read the formal checks in " + ship.VerifyDir + "/ from the base branch, never from the change, run each one " +
+			"whose covers the change touches, and write " + ship.VerifyFile + " with a pass, fail or drift result for each. " +
+			"A check drifts when code it covers changed after its sync_commit and the change does not update the check. " +
+			"jidoka merge holds the pull request unless every check passed. Each command runs from the repository's root " +
+			"without the step's forge token. The step fails only when it cannot look at the repository.",
+		Args: cobra.NoArgs,
+		RunE: func(command *cobra.Command, _ []string) error {
+			control, err := controlDirectory("verify")
+			if err != nil {
+				return err
+			}
+			if !command.Flags().Changed("base") {
+				if envBase := os.Getenv("JIDOKA_BASE_REF"); envBase != "" {
+					base = envBase
+				}
+			}
+			var root bytes.Buffer
+			if stderr, err := runGit(command.Context(), &root, "rev-parse", "--show-toplevel"); err != nil {
+				return fmt.Errorf("jidoka verify runs in a repository: %s", strings.TrimSpace(stderr))
+			}
+			verification, err := ship.Verify(command.Context(), ship.VerifyOptions{
+				Git:     runGit,
+				Shell:   checkShell(strings.TrimSpace(root.String()), options),
+				Base:    base,
+				Control: control,
+				Log:     options.stdout,
+			})
+			if err != nil {
+				return err
+			}
+			counts := map[ship.Result]int{}
+			for _, check := range verification.Checks {
+				counts[check.Result]++
+			}
+			fmt.Fprintf(options.stdout, "Wrote %s: %d passed, %d failed, %d drifted\n", ship.VerifyFile, counts[ship.CheckPass], counts[ship.CheckFail], counts[ship.CheckDrift])
+			return nil
+		},
+	}
+	command.Flags().StringVar(&base, "base", runnerv1.DefaultBaseRef, "base ref to read the formal checks from and diff against")
+	return command
+}
+
+// checkShell runs a formal check's command with sh in directory. A check runs
+// the change's own code and needs no forge, so it gets no forge token.
+func checkShell(directory string, options *commandOptions) ship.Shell {
+	return func(ctx context.Context, command string) error {
+		shell := exec.CommandContext(ctx, "sh", "-c", command)
+		shell.Dir = directory
+		shell.Stdout, shell.Stderr = options.stdout, options.stderr
+		shell.Env = []string{}
+		for _, variable := range os.Environ() {
+			name, _, _ := strings.Cut(variable, "=")
+			if !slices.Contains(forgeauth.TokenVariables, name) {
+				shell.Env = append(shell.Env, variable)
+			}
+		}
+		return shell.Run()
+	}
 }
 
 func controlDirectory(command string) (string, error) {

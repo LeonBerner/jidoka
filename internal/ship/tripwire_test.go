@@ -47,6 +47,9 @@ func TestCheckTripwireCatchesProtectedPathsAndSkippedTests(t *testing.T) {
 				".codex/config.toml",
 				"docs/.claude-notes.md",
 				".jidoka/merge-policy.md",
+				".jidoka/verify/outbox-delivery/SKILL.md",
+				".jidoka/verify/outbox-delivery/outbox.cfg",
+				".jidoka/verify.md",
 				"db/migrations/004_drop_users.sql",
 				"pkg/calc/calc_test.go",
 				"web/app.test.js",
@@ -91,6 +94,8 @@ func TestCheckTripwireCatchesProtectedPathsAndSkippedTests(t *testing.T) {
 		"modifies agent settings .mcp.json",
 		"modifies agent settings .codex/config.toml",
 		"modifies merge policy .jidoka/merge-policy.md",
+		"modifies formal check .jidoka/verify/outbox-delivery/SKILL.md",
+		"modifies formal check .jidoka/verify/outbox-delivery/outbox.cfg",
 		"modifies migration db/migrations/004_drop_users.sql",
 		"skips tests in pkg/calc/calc_test.go (t.Skip)",
 		"skips tests in web/app.test.js (test.skip)",
@@ -263,6 +268,10 @@ func TestTripwireFindingsReadsEveryPathAForgesDiffNames(t *testing.T) {
 		"binary": {
 			"diff --git a/MERGE_POLICY.md b/MERGE_POLICY.md\nindex 1..2 100644\nBinary files a/MERGE_POLICY.md and b/MERGE_POLICY.md differ\n",
 			[]string{"modifies merge policy MERGE_POLICY.md"},
+		},
+		"a formal check deleted": {
+			"diff --git a/.jidoka/verify/leases/SKILL.md b/.jidoka/verify/leases/SKILL.md\ndeleted file mode 100644\n--- a/.jidoka/verify/leases/SKILL.md\n+++ /dev/null\n@@ -1 +0,0 @@\n----\n",
+			[]string{"modifies formal check .jidoka/verify/leases/SKILL.md"},
 		},
 		"mode only": {
 			"diff --git a/.gitea/workflows/x.yml b/.gitea/workflows/x.yml\nold mode 100644\nnew mode 100755\n",
