@@ -25,7 +25,7 @@ This specification keeps packaging minimal, secure, and strictly backwards-compa
    *   Publish multi-arch (`linux/amd64`, `linux/arm64`) images to `ghcr.io/leonberner/jidoka:<tag>` in `.github/workflows/release.yml` (SHA-pinned Docker actions, `needs: build`, `if: github.event_name == 'push'`, scoped `packages: write`, passing `VERSION=${{ env.RELEASE_VERSION }}`).
    *   Provide `deploy/cloudrun/Dockerfile.example`, `deploy/cloudrun/config.example.yaml`, `deploy/cloudrun/deploy.sh`, and automated packaging safety tests (`deploy/cloudrun/test_cloudrun_packaging.py`) in CI.
 3. **Production Operations Guide (`docs/cloud-run.md`):**
-   *   End-to-end guide covering Cloud SQL (`--add-cloudsql-instances` Unix socket) vs Neon/RDS (`sslmode=require`), Secret Manager mounts (`/secrets/github-app.pem`), Day-1 Web UI bootstrap vs direct-DB CLI admin, GitHub OAuth App setup, custom domains + `--no-default-uri`, and connecting external dial-out runners.
+   *   End-to-end guide covering Cloud SQL (`--add-cloudsql-instances` Unix socket) vs Neon/RDS (`sslmode=verify-full`, which Jidoka requires for a remote host), Secret Manager mounts (`/secrets/github-app.pem`), Day-1 Web UI bootstrap vs direct-DB CLI admin, GitHub OAuth App setup, custom domains + `--no-default-uri`, and connecting external dial-out runners.
 
 --------------------------------------------------------------------------------
 

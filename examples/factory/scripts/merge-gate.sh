@@ -1,6 +1,8 @@
 #!/bin/sh
 # Judge whether the pull request is safe to auto-merge under the merge policy.
-# Runs without forge tokens so the judge is strictly local and read-only.
+# The judge runs without forge tokens, so it cannot push, comment or merge as
+# Jidoka. It still has the network access its runner gives it, such as to its
+# model provider.
 # Skips branches with no commits beyond the base branch or unaccepted reviews.
 set -e
 rm -f "$JIDOKA_DIR/merge-gate.json"
