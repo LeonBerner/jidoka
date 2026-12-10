@@ -554,7 +554,7 @@ func TestGetStatsFiltersByRepositoryAndReportsModelsAndSpend(t *testing.T) {
 		if _, err := f.store.QueueRun(ctx, job.ID, runnerv1.StepsHarness, nil, 0); err != nil {
 			t.Fatal(err)
 		}
-		claim, err := f.store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, time.Now().Add(time.Hour), func(_ runstore.Run, cand jobstore.Job) bool { return cand.ID == job.ID })
+		claim, err := f.store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, time.Now().Add(time.Hour), func(_ runstore.Run, cand jobstore.Job) bool { return cand.ID == job.ID }, nil)
 		if err != nil || claim == nil {
 			t.Fatalf("claim = %v, err = %v", claim, err)
 		}

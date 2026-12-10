@@ -90,6 +90,25 @@ for (const [viewport, size] of Object.entries(viewports)) {
       await field.press("Enter");
       expect((await added).postDataJSON()).toEqual({ repository: "acme/billing" });
     });
+
+    test("a cap is set by typing it and pressing Enter, and an empty field asks for none", async ({ page }) => {
+      await open(page, "#/settings/projects");
+      const field = page.getByRole("textbox", { name: "Cap for acme/docs" });
+      await expect(field).toHaveValue("1");
+      await expect(page.getByRole("button", { name: "Save cap for acme/docs" })).toBeDisabled();
+      const capSet = () => page.waitForRequest(request => request.method() === "POST" && new URL(request.url()).pathname === "/api/jidoka.v1.SetupService/SetProjectCap");
+      await field.fill("3");
+      let saved = capSet();
+      await field.press("Enter");
+      expect((await saved).postDataJSON()).toEqual({ repository: "acme/docs", maxRunningJobs: 3 });
+      await (await saved).response();
+      await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+      await field.fill("");
+      saved = capSet();
+      await field.press("Enter");
+      expect((await saved).postDataJSON()).toEqual({ repository: "acme/docs" });
+    });
+
     test("a role change asks in place, Escape puts the old role and the focus back, and Change role sends it", async ({ page }) => {
       await open(page, "#/settings/team");
       const role = page.getByRole("combobox", { name: "Role for jchen" });

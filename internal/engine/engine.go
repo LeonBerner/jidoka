@@ -96,6 +96,10 @@ type Options struct {
 	// Trackers lists the issue trackers that are configured now, so a reload that
 	// changes them applies to the next delivery. Without it, no tracker is told anything.
 	Trackers func() []tracker.Tracker
+	// ProjectCaps says how many of each project's jobs may run at once, read
+	// at each claim so a change applies to the next one. Without it, no project
+	// has a cap.
+	ProjectCaps func(context.Context) (jobstore.ProjectCaps, error)
 	// Traces, when set, receives the spans of traced jobs, which the outbox hands it. Without
 	// one, a traced job's trace rows wait (ADR 0011).
 	Traces SpanExporter
@@ -155,6 +159,14 @@ func (e *Engine) forges() forge.Forges {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 	return e.Forges
+}
+
+// projectCaps is how many of each project's jobs may run at once now.
+func (e *Engine) projectCaps(ctx context.Context) (jobstore.ProjectCaps, error) {
+	if e.ProjectCaps == nil {
+		return nil, nil
+	}
+	return e.ProjectCaps(ctx)
 }
 
 func (e *Engine) currentFactory() *factory.Factory {
@@ -289,7 +301,11 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 		// A merge gate run whose pipeline no longer has one is claimed so that it fails.
 		return !ok || HasAll(hello.Harnesses, cfg.factory.Needs(part))
 	}
-	claim, err := e.Store.ClaimRun(ctx, runnerName, hello.Harnesses, e.now().Add(LeaseDuration), accept)
+	caps, err := e.projectCaps(ctx)
+	if err != nil {
+		return nil, err
+	}
+	claim, err := e.Store.ClaimRun(ctx, runnerName, hello.Harnesses, e.now().Add(LeaseDuration), accept, caps)
 	if err != nil || claim == nil {
 		return nil, err
 	}

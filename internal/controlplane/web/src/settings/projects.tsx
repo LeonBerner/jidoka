@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { create } from "@bufbuild/protobuf";
-import { LoaderCircle, Plus, Trash2 } from "lucide-react";
+import { LoaderCircle, Plus, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Code } from "@/components/ui/code";
 import { ConfirmInline } from "@/components/ui/confirm-inline";
@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { TextLink } from "@/components/ui/text-link";
 import { GetSetupResponseSchema, ProjectSource, SetupService, type Project, type Setup } from "../gen/jidoka/v1/setup_pb";
+import { jobsAtOnce } from "../jobs";
 import { errorText, useSeed, useWrite } from "../query";
 import { sentence } from "../settings";
 import { repoName } from "../setup";
@@ -66,7 +67,7 @@ function RemoveProject({ repo, busy, removing, onRemove }: { repo: string; busy:
 
   if (!confirming) {
     return <Button ref={trigger} variant="ghost" size="sm" onClick={() => setConfirming(true)} disabled={busy} aria-label={`Remove ${repo}`}>
-      <Trash2 aria-hidden="true" />Remove
+      <Trash2 aria-hidden="true" /><span className="max-sm:sr-only">Remove</span>
     </Button>;
   }
   return <span ref={group} onKeyDown={event => { if (event.key === "Escape" && !removing) cancel(); }}>
@@ -82,12 +83,45 @@ function RemoveProject({ repo, busy, removing, onRemove }: { repo: string; busy:
   </span>;
 }
 
-function ProjectsTable({ projects, busy, busyAction, onRemove }: { projects: Project[]; busy: boolean; busyAction: string; onRemove: (repository: string) => void }) {
+// ProjectCap sets how many of a project's jobs run at once. The field holds the
+// cap, a whole number from 1, and an empty field means no cap. It shows the
+// saved cap until someone types, and again once what they typed is saved.
+function ProjectCap({ project, busy, saving, onSave }: { project: Project; busy: boolean; saving: boolean; onSave: (repository: string, cap?: number) => Promise<boolean> }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const text = draft ?? (project.maxRunningJobs === undefined ? "" : String(project.maxRunningJobs));
+  const cap = text.trim() ? Number(text) : undefined;
+  const valid = cap === undefined || (Number.isInteger(cap) && cap >= 1);
+  const changed = valid && cap !== project.maxRunningJobs;
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (await onSave(project.repository, cap)) setDraft(null);
+  }
+  return <form onSubmit={submit} className="flex items-center gap-2">
+    <Input
+      aria-label={`Cap for ${project.repository}`}
+      value={text}
+      onChange={(event: ChangeEvent<HTMLInputElement>) => setDraft(event.target.value)}
+      placeholder="No cap"
+      inputMode="numeric"
+      autoComplete="off"
+      aria-invalid={!valid || undefined}
+      disabled={busy}
+      className="h-(--size-element-sm) w-20"
+    />
+    <Button type="submit" size="sm" disabled={!changed || busy} aria-busy={saving || undefined} aria-label={`Save cap for ${project.repository}`}>
+      {saving ? <LoaderCircle className="motion-safe:animate-spin-running" aria-hidden="true" /> : <Save aria-hidden="true" />}
+      <span className="max-sm:sr-only">{saving ? "Saving" : "Save cap"}</span>
+    </Button>
+  </form>;
+}
+
+function ProjectsTable({ projects, busy, busyAction, onRemove, onSetCap }: { projects: Project[]; busy: boolean; busyAction: string; onRemove: (repository: string) => void; onSetCap: (repository: string, cap?: number) => Promise<boolean> }) {
   return <Table label="Projects">
     <TableHeader className="static">
       <TableRow>
         <TableHead>Repository</TableHead>
         <TableHead className="max-sm:hidden">Source</TableHead>
+        <TableHead>Cap</TableHead>
         <TableHead className="text-right"><span className="sr-only">Actions</span></TableHead>
       </TableRow>
     </TableHeader>
@@ -103,10 +137,15 @@ function ProjectsTable({ projects, busy, busyAction, onRemove }: { projects: Pro
             </div>
           </TableCell>
           <TableCell className="text-text-secondary max-sm:hidden">{source}</TableCell>
+          <TableCell className="py-2">
+            {project.source === ProjectSource.APP
+              ? <ProjectCap project={project} busy={busy} saving={busyAction === `cap:${project.repository}`} onSave={onSetCap} />
+              : project.maxRunningJobs === undefined ? "No cap" : jobsAtOnce(project.maxRunningJobs)}
+          </TableCell>
           <TableCell className="py-2 text-right">
             {project.source === ProjectSource.APP
               ? <RemoveProject repo={project.repository} busy={busy} removing={busyAction === `remove:${project.repository}`} onRemove={onRemove} />
-              : <span className="text-xs text-text-tertiary">Edit <Code>config.yaml</Code> to remove</span>}
+              : <span className="text-xs text-text-tertiary max-sm:hidden">Edit <Code>config.yaml</Code> to change or remove</span>}
           </TableCell>
         </TableRow>;
       })}
@@ -137,16 +176,21 @@ function ProjectsSkeleton() {
   </div>;
 }
 
-// useProjectChanges adds and removes repositories. Each change answers with the
-// new Setup, which is what the page and the nav show, so it replaces the cached
-// answer without asking again. busyAction names the change in flight, so only its
-// own control shows the spinner while every other control waits.
+// useProjectChanges adds and removes repositories and sets their caps. Each
+// change answers with the new Setup, which is what the page and the nav show, so
+// it replaces the cached answer without asking again. busyAction names the change
+// in flight, so only its own control shows the spinner while every other control
+// waits.
 function useProjectChanges() {
   const seed = useSeed();
   const addProject = useWrite(SetupService.method.addProject, { invalidates: [] });
   const removeProject = useWrite(SetupService.method.removeProject, { invalidates: [] });
+  const setProjectCap = useWrite(SetupService.method.setProjectCap, { invalidates: [] });
   const [actionError, setActionError] = useState("");
-  const busyAction = addProject.isPending ? "add" : removeProject.isPending ? `remove:${removeProject.variables?.repository}` : "";
+  const busyAction = addProject.isPending ? "add"
+    : removeProject.isPending ? `remove:${removeProject.variables?.repository}`
+    : setProjectCap.isPending ? `cap:${setProjectCap.variables?.repository}`
+    : "";
 
   async function change(request: () => Promise<{ setup?: Setup }>): Promise<boolean> {
     setActionError("");
@@ -165,13 +209,15 @@ function useProjectChanges() {
     busyAction,
     add: (repository: string) => change(() => addProject.mutateAsync({ repository })),
     remove: (repository: string) => change(() => removeProject.mutateAsync({ repository })),
+    setCap: (repository: string, maxRunningJobs?: number) => change(() => setProjectCap.mutateAsync({ repository, maxRunningJobs })),
   };
 }
 
-// ProjectsPage lists the repositories Jidoka works on, and adds and removes them.
+// ProjectsPage lists the repositories Jidoka works on, adds and removes them,
+// and sets their caps.
 export function ProjectsPage() {
   const { setup, loadError, refreshing, retrying, retry } = useSetup();
-  const { actionError, busyAction, add, remove } = useProjectChanges();
+  const { actionError, busyAction, add, remove, setCap } = useProjectChanges();
   const busy = Boolean(busyAction);
   const projects = setup?.projects || [];
   const loading = !setup && !loadError;
@@ -193,7 +239,7 @@ export function ProjectsPage() {
       <AddProject busy={busy} adding={busyAction === "add"} onAdd={add} />
       {actionError && <ErrorBanner message={actionError} />}
       {projects.length > 0
-        ? <ProjectsTable projects={projects} busy={busy} busyAction={busyAction} onRemove={remove} />
+        ? <ProjectsTable projects={projects} busy={busy} busyAction={busyAction} onRemove={remove} onSetCap={setCap} />
         : <EmptyState title="No projects yet" figure="projects"><p>Add a repository above, and Jidoka can start work on it.</p></EmptyState>}
     </section>}
   </>;

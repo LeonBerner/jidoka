@@ -14,6 +14,11 @@ JOIN json_each(CAST(sqlc.arg(ids) AS TEXT)) AS candidate ON candidate.value = jo
 ORDER BY candidate.key
 LIMIT 1;
 
+-- name: LockPlaces :exec
+-- Takes the lock on a project's places. SQLite has one writer at a time, so a claim already holds
+-- it, and two claims never count a project's places at once.
+SELECT LOWER(sqlc.arg(repo));
+
 -- name: LockJobsForPrune :many
 -- Reads whether each of a JSON array of jobs is protected (the rule of ListProtectedJobs) and
 -- which checkpoint it resumes from. SQLite locks the whole database for a writing transaction,

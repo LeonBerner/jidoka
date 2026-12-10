@@ -457,7 +457,9 @@ type Config struct {
 	// Forges are the code hosts besides github.com, which the github
 	// section configures.
 	Forges []Forge `yaml:"forges"`
-	path   string
+	// Projects holds settings of the repositories listed above, by name.
+	Projects map[string]Project `yaml:"projects"`
+	path     string
 }
 
 func (c Config) Path() string { return c.path }
@@ -492,6 +494,9 @@ func LoadConfig(path string) (Config, error) {
 	}
 	jidokaConfig.Forges, err = applyForgeDefaults(jidokaConfig.Forges, os.Getenv)
 	if err != nil {
+		return Config{}, err
+	}
+	if jidokaConfig.Projects, err = checkProjects(jidokaConfig.Projects, jidokaConfig.Repositories()); err != nil {
 		return Config{}, err
 	}
 	jidokaConfig.GitHubIssues, err = applyGitHubIssuesDefaults(jidokaConfig.GitHubIssues, jidokaConfig.GitHub, os.Getenv)

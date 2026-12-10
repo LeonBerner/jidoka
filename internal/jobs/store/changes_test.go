@@ -35,7 +35,7 @@ func TestOnChangeNamesEachCommittedChangeToAJobAndItsRuns(t *testing.T) {
 	}
 
 	*seen = nil
-	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, time.Now().Add(time.Minute), nil)
+	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, time.Now().Add(time.Minute), nil, nil)
 	if err != nil || claim == nil {
 		t.Fatalf("claim = %v, err = %v", claim, err)
 	}

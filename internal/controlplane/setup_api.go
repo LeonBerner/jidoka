@@ -63,6 +63,36 @@ func (a setupAPI) AddProject(ctx context.Context, request *connect.Request[jidok
 
 var errConfigProject = errors.New("this repository is listed in config.yaml; remove it there")
 
+var errConfigProjectCap = errors.New("this repository is listed in config.yaml; set its cap under projects there")
+
+func (a setupAPI) SetProjectCap(ctx context.Context, request *connect.Request[jidokav1.SetProjectCapRequest]) (*connect.Response[jidokav1.SetProjectCapResponse], error) {
+	s := a.server
+	repository := request.Msg.Repository
+	var limit *int
+	if request.Msg.MaxRunningJobs != nil {
+		value := int(request.Msg.GetMaxRunningJobs())
+		if value < 1 {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("max_running_jobs must be at least 1, or unset for no cap"))
+		}
+		limit = &value
+	}
+	if slices.ContainsFunc(s.intake.ConfigRepositories(), func(listed string) bool { return strings.EqualFold(listed, repository) }) {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errConfigProjectCap)
+	}
+	found, err := s.factoryStore.SetProjectCap(ctx, repository, limit)
+	if err != nil {
+		return nil, apiError(err)
+	}
+	if !found {
+		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("%s is not a project", repository))
+	}
+	setup, err := s.setup(ctx, false)
+	if err != nil {
+		return nil, apiError(err)
+	}
+	return connect.NewResponse(&jidokav1.SetProjectCapResponse{Setup: setup}), nil
+}
+
 func (a setupAPI) RemoveProject(ctx context.Context, request *connect.Request[jidokav1.RemoveProjectRequest]) (*connect.Response[jidokav1.RemoveProjectResponse], error) {
 	s := a.server
 	repository := request.Msg.Repository

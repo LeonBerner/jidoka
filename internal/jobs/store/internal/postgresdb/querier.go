@@ -34,6 +34,8 @@ type Querier interface {
 	CountJobsByState(ctx context.Context, arg CountJobsByStateParams) ([]CountJobsByStateRow, error)
 	// The jobs of a schedule other than one job that are working or waiting.
 	CountOtherScheduleJobs(ctx context.Context, arg CountOtherScheduleJobsParams) (int64, error)
+	// How many jobs of a project, named in any case, hold one of its places.
+	CountPlaces(ctx context.Context, repo string) (int64, error)
 	// How many of a JSON array of jobs there are for each pipeline, harness, model and runs_on.
 	CountQueuedSpecs(ctx context.Context, ids string) ([]CountQueuedSpecsRow, error)
 	CountUnreadInput(ctx context.Context, arg CountUnreadInputParams) (int64, error)
@@ -99,6 +101,8 @@ type Querier interface {
 	ListMergedJobs(ctx context.Context, arg ListMergedJobsParams) ([]ListMergedJobsRow, error)
 	// The jobs whose pull request was open when it was last looked at.
 	ListOpenPRJobs(ctx context.Context, arg ListOpenPRJobsParams) ([]Job, error)
+	// How many jobs of each project, by its name in lower case, hold one of its places.
+	ListPlaces(ctx context.Context) ([]ListPlacesRow, error)
 	// The jobs whose runs keep all their blobs: working, waiting or in review, or waiting at a gate.
 	ListProtectedJobs(ctx context.Context, arg ListProtectedJobsParams) ([]string, error)
 	// Every repository a job was made for, which the dashboard offers as a filter.
@@ -121,6 +125,10 @@ type Querier interface {
 	// which checkpoint it resumes from, and locks them until the transaction ends. The order of their
 	// IDs is the order they are locked in, so two prunes never wait on each other.
 	LockJobsForPrune(ctx context.Context, arg LockJobsForPruneParams) ([]LockJobsForPruneRow, error)
+	// Takes the lock on a project's places, named in any case, until the transaction ends. It waits
+	// for a claim that holds it, so two claims never count a project's places at once and never
+	// both take its last one.
+	LockPlaces(ctx context.Context, repo string) error
 	MarkInputRead(ctx context.Context, arg MarkInputReadParams) error
 	MarkOutboxDelivered(ctx context.Context, arg MarkOutboxDeliveredParams) error
 	// Writes a job's whole row, which a rebuild takes from the job's last event: an insert when the job

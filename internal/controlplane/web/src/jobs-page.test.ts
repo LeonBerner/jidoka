@@ -270,6 +270,21 @@ test("Board cards show pipeline badges and Trigger source icon so parent and chi
   expect(queryAll(`td[data-column="pipeline"]`).map(td => td.textContent)).toStrictEqual(["deploy", "feature"]);
 });
 
+test("a queued card held back by its project's cap says it waits for a place, and stays Queued", async () => {
+  localStorage.setItem("jidoka-jobs-view", "board");
+  const jobs = [
+    makeJob(1, { state: "working", title: "Held back", waitingForProjectCap: 2 }),
+    makeJob(2, { state: "working", title: "Next for a runner" }),
+  ];
+
+  await render(React.createElement(JobsPage, { jobs, runners: [], loaded: true }));
+
+  const card = (title: string) => found(queryAll('[aria-labelledby="board-queued"] [data-job-card]').find(item => query("[data-job-title]", item).textContent === title), title);
+  expect(query("[data-waiting-for-place]", card("Held back")).textContent).toBe("Waiting for a place (cap 2)");
+  expect(query('[data-slot="status-badge"]', card("Held back")).textContent).toBe("Queued");
+  expect(card("Next for a runner").querySelector("[data-waiting-for-place]"), "a job no cap holds back says nothing of one").toBe(null);
+});
+
 test("Jobs empty state renders structured panel with role-aware New job CTA, Automations link, and API pointer", async () => {
   localStorage.setItem("jidoka-jobs-view", "board");
 

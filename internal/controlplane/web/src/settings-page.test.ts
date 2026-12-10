@@ -800,6 +800,74 @@ test("Settings: mutations on cached Projects and Tokens tabs are not overwritten
   await eventually(() => expect(query("section[aria-label='Projects']").textContent).toMatch(/owner\/mobile/));
 });
 
+test("Settings: Projects shows each project's cap, an admin sets and clears the cap of one added in the web app, and config.yaml's are changed there", async () => {
+  const session: Session = { signedIn: true };
+  const projects: c.Friendly<typeof c.ProjectSchema>[] = [
+    { repository: "owner/api", source: c.ProjectSource.CONFIG, maxRunningJobs: 1 },
+    { repository: "owner/docs", source: c.ProjectSource.CONFIG },
+    { repository: "owner/web", source: c.ProjectSource.APP, addedBy: "alice" },
+  ];
+  const saving = hold();
+  let refuse = true;
+  const setup = () => c.setupPage({ ready: true, checks: [check("Projects", true)], projects: projects.map(project => ({ ...project })) });
+  const api = appApi(session)
+    .on(SetupService.method.getSetup, () => ({ setup: setup() }))
+    .on(SetupService.method.setProjectCap, async ({ maxRunningJobs }) => {
+      await saving.wait();
+      if (refuse) {
+        refuse = false;
+        return connectFailure("unavailable", "the database is not answering");
+      }
+      projects[2] = { ...projects[2], maxRunningJobs };
+      return { setup: setup() };
+    });
+  await openApp("#/settings/projects");
+  await eventually(() => expect(queryAll("[data-project]").length).toBe(3));
+
+  const capAndActions = (repository: string) => queryAll(`[data-project="${repository}"] td`).slice(2).map(cell => cell.textContent);
+  const field = () => query<HTMLInputElement>('input[aria-label="Cap for owner/web"]');
+  const save = () => query<HTMLButtonElement>('button[aria-label="Save cap for owner/web"]');
+  expect(queryAll('table[aria-label="Projects"] th').map(head => head.textContent)).toStrictEqual(["Repository", "Source", "Cap", "Actions"]);
+  expect(capAndActions("owner/api"), "config.yaml sets its cap, so there is nothing to type in").toStrictEqual(["1 job at once", "Edit config.yaml to change or remove"]);
+  expect(capAndActions("owner/docs")).toStrictEqual(["No cap", "Edit config.yaml to change or remove"]);
+  expect(field().value).toBe("");
+  expect(field().placeholder).toBe("No cap");
+  expect(save().disabled, "nothing to save yet").toBe(true);
+
+  await setValue(field(), "0");
+  expect(field().getAttribute("aria-invalid")).toBe("true");
+  expect(save().disabled, "a cap starts at 1").toBe(true);
+
+  // Saving says so in its own button, and every control waits. A refusal says why and keeps what was typed.
+  saving.close();
+  await setValue(field(), "2");
+  await click(save());
+  await eventually(() => expect(save().textContent).toBe("Saving"));
+  expect(save().getAttribute("aria-busy")).toBe("true");
+  expect(field().disabled).toBe(true);
+  await saving.open();
+  await eventually(() => expect(query('[role="alert"]').textContent).toMatch(/The database is not answering/));
+  expect(field().value).toBe("2");
+
+  await click(save());
+  await eventually(() => expect(save().disabled, "the saved cap is what the field shows").toBe(true));
+  expect(field().value).toBe("2");
+  expect(save().textContent).toBe("Save cap");
+  expect(document.querySelector('[role="alert"]')).toBe(null);
+
+  // An empty field is no cap.
+  await setValue(field(), "");
+  await click(save());
+  await eventually(() => expect(save().disabled).toBe(true));
+  expect(field().value).toBe("");
+  expect(api.calls(SetupService.method.setProjectCap).map(call => call.wire)).toStrictEqual([
+    { repository: "owner/web", maxRunningJobs: 2 },
+    { repository: "owner/web", maxRunningJobs: 2 },
+    { repository: "owner/web" },
+  ]);
+  expect(api.calls(SetupService.method.getSetup).length, "each answer is the new setup, so the page does not ask again").toBe(1);
+});
+
 test("Settings surfaces linear.projects, github_issues and reload copy", async () => {
   const session: Session = { signedIn: true };
   let linearMode = "projects_only";

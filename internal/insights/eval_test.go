@@ -26,7 +26,7 @@ func endRun(t *testing.T, store fixture, jobID string, state jobs.State, tokens 
 	if _, err := store.QueueRun(t.Context(), jobID, "claude", nil, 0); err != nil {
 		t.Fatal(err)
 	}
-	claim, err := store.ClaimRun(t.Context(), "runner", []string{"claude"}, time.Now().Add(time.Hour), nil)
+	claim, err := store.ClaimRun(t.Context(), "runner", []string{"claude"}, time.Now().Add(time.Hour), nil, nil)
 	if err != nil || claim == nil {
 		t.Fatalf("claim = %v, err = %v", claim, err)
 	}

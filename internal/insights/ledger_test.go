@@ -18,7 +18,7 @@ func finishRun(t *testing.T, store fixture, jobID string, report *runnerv1.Repor
 	if _, err := store.QueueRun(t.Context(), jobID, "claude", nil, 0); err != nil {
 		t.Fatal(err)
 	}
-	claim, err := store.ClaimRun(t.Context(), "runner", []string{"claude"}, time.Now().Add(time.Hour), nil)
+	claim, err := store.ClaimRun(t.Context(), "runner", []string{"claude"}, time.Now().Add(time.Hour), nil, nil)
 	if err != nil || claim == nil {
 		t.Fatalf("claim = %v, err = %v", claim, err)
 	}
@@ -113,7 +113,7 @@ func TestJobElapsedCountsOnlyTimeRunsSpentRunning(t *testing.T) {
 	complete := func(claimed, ended time.Duration) {
 		t.Helper()
 		at(claimed)
-		claim, err := store.ClaimRun(ctx, "runner", []string{"claude"}, created.Add(claimed+time.Hour), nil)
+		claim, err := store.ClaimRun(ctx, "runner", []string{"claude"}, created.Add(claimed+time.Hour), nil, nil)
 		if err != nil || claim == nil {
 			t.Fatalf("claim = %v, err = %v", claim, err)
 		}
@@ -138,7 +138,7 @@ func TestJobElapsedCountsOnlyTimeRunsSpentRunning(t *testing.T) {
 	complete(4*time.Hour+10*time.Second, 4*time.Hour+110*time.Second)
 	at(5 * time.Hour)
 	answer()
-	if claim, err := store.ClaimRun(ctx, "runner", []string{"claude"}, created.Add(6*time.Hour), nil); err != nil || claim == nil {
+	if claim, err := store.ClaimRun(ctx, "runner", []string{"claude"}, created.Add(6*time.Hour), nil, nil); err != nil || claim == nil {
 		t.Fatalf("claim = %v, err = %v", claim, err)
 	}
 	at(5*time.Hour + 30*time.Second)

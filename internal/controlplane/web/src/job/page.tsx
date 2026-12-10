@@ -9,7 +9,7 @@ import type { Isolation } from "@/gen/jidoka/v1/runners_pb";
 import { harnessList, isolationNeed, labelList, runnerNeeds } from "../agents";
 import { useLiveJob } from "../live";
 import { errorText, useRetry } from "../query";
-import { failureReason, isFinished, jobState, type JobStateName } from "../jobs";
+import { failureReason, isFinished, jobState, waitingForPlace, type JobStateName } from "../jobs";
 import { groupExecutions, pipeline } from "../step-log";
 import { CancelJob, DeleteJob, RunAgain } from "./actions";
 import { Attempt } from "./attempt";
@@ -123,7 +123,7 @@ export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, re
       {index === 0 && <ChainedPipelines children={children} parentTitle={job.title} />}
     </Fragment>) : <>
       <EmptyState title="No attempt yet">
-        <p>Waiting for a runner. The first attempt shows here once a runner takes the job.</p>
+        <p>{job.waitingForProjectCap ? waitingForPlace(job) : "Waiting for a runner"}. The first attempt shows here once a runner takes the job.</p>
       </EmptyState>
       {pipelineSteps.length > 0 && <Pipeline nodes={pipeline(pipelineSteps, [], "")} ariaLabel="Planned pipeline" />}
       <ChainedPipelines children={children} parentTitle={job.title} />

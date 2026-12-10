@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
@@ -99,12 +100,17 @@ var claimPage = 50
 // given the run and its job, to a runner, and marks waiting input as read by
 // it. A nil accept allows every run. It returns nil when no such run is queued.
 //
+// A run of a job that holds no place is claimed only while its project has a
+// free place under caps, and the job takes one. The places a project's jobs
+// hold are counted under a lock on them, so the claims of two of its jobs at
+// once never both take its last place.
+//
 // Claims made at once take different runs. A claim locks the first job of the
 // page that no other transaction holds, so none waits behind another, and
 // whichever claim comes next takes a run it passed over. A run another claim
 // took after the page was read means the page is stale, so the claim reads the
 // queue again.
-func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string, leaseUntil time.Time, accept func(runstore.Run, Job) bool) (*Claim, error) {
+func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string, leaseUntil time.Time, accept func(runstore.Run, Job) bool, caps ProjectCaps) (*Claim, error) {
 	if len(harnesses) == 0 {
 		return nil, nil
 	}
@@ -120,7 +126,7 @@ func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string,
 		if err != nil {
 			return nil, err
 		}
-		claim, err := s.claim(ctx, candidates, runner, leaseUntil)
+		claim, err := s.claimFrom(ctx, candidates, runner, leaseUntil, caps)
 		switch {
 		case errors.Is(err, errAllHeld):
 		case errors.Is(err, runstore.ErrContended):
@@ -135,11 +141,17 @@ func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string,
 	}
 }
 
+// candidate is a queued run a claim may take, and its job.
+type candidate struct {
+	run runstore.Run
+	job Job
+}
+
 // accepted returns the runs of queued that accept allows, given the run and
 // its job, in the order of queued. A run whose job is gone is left out.
-func (s *Store) accepted(ctx context.Context, queued []runstore.Run, accept func(runstore.Run, Job) bool) ([]runstore.Run, error) {
-	if accept == nil || len(queued) == 0 {
-		return queued, nil
+func (s *Store) accepted(ctx context.Context, queued []runstore.Run, accept func(runstore.Run, Job) bool) ([]candidate, error) {
+	if len(queued) == 0 {
+		return nil, nil
 	}
 	ids := make([]string, len(queued))
 	for i, run := range queued {
@@ -153,13 +165,29 @@ func (s *Store) accepted(ctx context.Context, queued []runstore.Run, accept func
 	for _, job := range found {
 		byID[job.ID] = job
 	}
-	var allowed []runstore.Run
+	var allowed []candidate
 	for _, run := range queued {
-		if job, ok := byID[run.JobID]; ok && accept(run, job) {
-			allowed = append(allowed, run)
+		if job, ok := byID[run.JobID]; ok && (accept == nil || accept(run, job)) {
+			allowed = append(allowed, candidate{run: run, job: job})
 		}
 	}
 	return allowed, nil
+}
+
+// claimFrom gives runner the first of candidates it may take. When the
+// project of the one it locked has no free place, it leaves out that run and
+// the runs of the project's jobs that hold no place, and tries the rest.
+func (s *Store) claimFrom(ctx context.Context, candidates []candidate, runner string, leaseUntil time.Time, caps ProjectCaps) (*Claim, error) {
+	for {
+		claim, err := s.claim(ctx, candidates, runner, leaseUntil, caps)
+		var full projectFull
+		if !errors.As(err, &full) {
+			return claim, err
+		}
+		candidates = slices.DeleteFunc(candidates, func(c candidate) bool {
+			return c.job.ID == full.job || !c.job.HoldsPlace && strings.EqualFold(c.job.Repo, full.repo)
+		})
+	}
 }
 
 // errAllHeld means other transactions hold the job of every run a claim could
@@ -167,19 +195,20 @@ func (s *Store) accepted(ctx context.Context, queued []runstore.Run, accept func
 var errAllHeld = errors.New("every job held by another transaction")
 
 // claim gives runner the first of candidates whose job no other transaction
-// holds. It returns errAllHeld when there is none, and runstore.ErrContended
-// when the run it locked is no longer queued.
-func (s *Store) claim(ctx context.Context, candidates []runstore.Run, runner string, leaseUntil time.Time) (*Claim, error) {
+// holds. It returns errAllHeld when there is none, projectFull when that job's
+// project has no free place for it, and runstore.ErrContended when the run it
+// locked is no longer queued.
+func (s *Store) claim(ctx context.Context, candidates []candidate, runner string, leaseUntil time.Time, caps ProjectCaps) (*Claim, error) {
 	if len(candidates) == 0 {
 		return nil, errAllHeld
 	}
 	ids := make([]string, len(candidates))
-	for i, run := range candidates {
-		ids[i] = run.JobID
+	for i, c := range candidates {
+		ids[i] = c.run.JobID
 	}
 	var claim *Claim
 	err := s.inTx(ctx, func(tx transaction) error {
-		// Global lock order: jobs FOR UPDATE before updating runs.
+		// Global lock order: jobs FOR UPDATE, then the project's places, then runs.
 		locked, err := toJob(tx.LockJobToClaim(ctx, names(ids)))
 		if errors.Is(err, ErrNotFound) {
 			return errAllHeld
@@ -187,14 +216,18 @@ func (s *Store) claim(ctx context.Context, candidates []runstore.Run, runner str
 		if err != nil {
 			return err
 		}
-		candidate := candidates[slices.Index(ids, locked.ID)]
+		if err = makeRoom(ctx, tx, locked, caps); err != nil {
+			return err
+		}
+		candidate := candidates[slices.Index(ids, locked.ID)].run
 		now := s.now()
 		if err = s.runs.Claim(ctx, tx.Tx, candidate.ID, runner, leaseUntil, now); err != nil {
 			return err
 		}
 		tx.changed(candidate.JobID, candidate.ID)
-		// The job moves from queued to running, so it has changed. A job that is no longer
-		// working has not, and still hands over the run.
+		// The job moves from queued to running, so it has changed, and takes one
+		// of its project's places. A job that is no longer working has not, and
+		// still hands over the run.
 		job, err := s.decide(ctx, tx, locked, jobs.RunStarted{Run: candidate.ID}, linked{}, now)
 		var illegal *jobs.IllegalError
 		if err != nil && !errors.As(err, &illegal) {

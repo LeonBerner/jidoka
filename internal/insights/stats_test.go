@@ -21,7 +21,7 @@ func timedRun(t *testing.T, store fixture, at *time.Time, job jobstore.Job, stat
 		t.Fatal(err)
 	}
 	*at = at.Add(time.Duration(waitMinutes) * time.Minute)
-	claim, err := store.ClaimRun(t.Context(), "runner", []string{"claude"}, at.Add(time.Hour), nil)
+	claim, err := store.ClaimRun(t.Context(), "runner", []string{"claude"}, at.Add(time.Hour), nil, nil)
 	if err != nil || claim == nil {
 		t.Fatalf("claim = %v, err = %v", claim, err)
 	}
@@ -101,7 +101,7 @@ func TestStatsLeaveAGatePauseOutOfTheSuccessRate(t *testing.T) {
 	if _, err := store.QueueRun(t.Context(), waiting.ID, "claude", nil, 0); err != nil {
 		t.Fatal(err)
 	}
-	claim, err := store.ClaimRun(t.Context(), "runner", []string{"claude"}, now.Add(time.Hour), func(_ runstore.Run, candidate jobstore.Job) bool { return candidate.ID == waiting.ID })
+	claim, err := store.ClaimRun(t.Context(), "runner", []string{"claude"}, now.Add(time.Hour), func(_ runstore.Run, candidate jobstore.Job) bool { return candidate.ID == waiting.ID }, nil)
 	if err != nil || claim == nil {
 		t.Fatalf("claim = %v, err = %v", claim, err)
 	}
@@ -139,7 +139,7 @@ func runWithStatus(t *testing.T, store fixture, job jobstore.Job, status runs.St
 	if _, err := store.QueueRun(t.Context(), job.ID, "claude", nil, 0); err != nil {
 		t.Fatal(err)
 	}
-	claim, err := store.ClaimRun(t.Context(), "runner", []string{"claude"}, time.Now().Add(time.Hour), nil)
+	claim, err := store.ClaimRun(t.Context(), "runner", []string{"claude"}, time.Now().Add(time.Hour), nil, nil)
 	if err != nil || claim == nil {
 		t.Fatalf("claim = %v, err = %v", claim, err)
 	}

@@ -209,7 +209,19 @@ the time it runs. A run may wait for a runner as long as the pipeline's `queue_t
 be taken by (`runs.queue_timeout_at`), and the job's workflow waits for it. A run still queued
 then is cancelled and its job fails, in the transaction that holds the job's row as a claim
 does, so a run claimed a moment before stays claimed. The error names what no online runner
-had, from the same check the Runners page uses (`engine.WaitingFor`). A step that
+had, from the same check the Runners page uses (`engine.WaitingFor`), or that its project was
+at its cap.
+
+A project may cap how many of its jobs run at once, with `max_running_jobs` under `projects:`
+in `config.yaml`, or in Settings for a project added there. The cap counts jobs, not runs. A
+job takes one of its project's places when a runner claims its run (`Job.HoldsPlace`, which
+`jobs.Decide` sets on `run started`) and keeps it until it stops working or waiting at a gate,
+so its retries, its resume after a gate and its merge gate run are never held back. A claim
+gives a runner a queued run of a job that holds no place only while its project has a free
+one, and counts the places under a lock on the project (an advisory lock on PostgreSQL; SQLite
+has one writer), so two claims at once never both take the last place. A run held back stays
+queued, and the job page and the board say it waits for its project's cap. When a job stops,
+its change wakes the waiting runners, and the next claim takes the run. A step that
 prints nothing for its `idle_timeout` (15 minutes by default) is stopped so a hung agent frees
 its slot. Jidoka records tokens and cost reported by agents, but does not enforce a spend cap.
 Use your model provider's spend limits.
@@ -398,7 +410,8 @@ slot count, its harnesses and its isolation (`runnerv1.Isolation`, from `none` t
 covers its pipeline's `isolation:`. Runs are queued for the `steps` harness. A local runner checks
 `PATH` at startup for `agy`, `claude`, `codex`, and `pi`. A Docker runner probes its image (or
 uses `docker.harnesses`). The control plane assigns a run only to a runner that has every
-harness the pipeline's agents need (`Factory.Needs`, `engine.HasAll`). Agents with a custom
+harness the pipeline's agents need (`Factory.Needs`, `engine.HasAll`), and only while the run's
+project has a free place under its cap. Agents with a custom
 `command` and runs whose pipeline is gone are not matched. A Kubernetes runner leaves harness
 choice to its image and takes any run, and an E2B runner leaves it to its template. Settings flags pipelines that no online runner can run.
 

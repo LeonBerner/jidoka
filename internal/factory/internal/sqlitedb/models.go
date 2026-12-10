@@ -4,6 +4,10 @@
 
 package sqlitedb
 
+import (
+	"database/sql"
+)
+
 type Automation struct {
 	Name       string
 	Repo       string
@@ -22,7 +26,8 @@ type Automation struct {
 }
 
 type Project struct {
-	Repo    string
-	AddedBy string
-	AddedAt string
+	Repo           string
+	AddedBy        string
+	AddedAt        string
+	MaxRunningJobs sql.NullInt64
 }

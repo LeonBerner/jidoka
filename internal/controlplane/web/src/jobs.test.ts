@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { child, historyEntry, HistoryKind, job, JobListView, JobState, MergeDecision, MergeRisk, PullRequestState, runner, runnerJob } from "./test-fixtures";
-import { boardDoneLimit, boardOf, childState, failureReason, filterJobs, formatDuration, isFinished, jobState, linkParts, listJobsRequest, listPageSize, mergeGate, mergeGateDecision, mergeGateRisk, newestFirst, noPullRequest, orderSources, paginationOf, prChip, prLink, prState, prSummary, quickCounts, runningJobs, sourceLabel, sourceLink, sourceLinkText, sourcesOf, stateLabels, type QuickFilter } from "@/jobs";
+import { boardDoneLimit, boardOf, childState, failureReason, filterJobs, formatDuration, isFinished, jobsAtOnce, jobState, linkParts, listJobsRequest, listPageSize, mergeGate, mergeGateDecision, mergeGateRisk, newestFirst, noPullRequest, orderSources, paginationOf, prChip, prLink, prState, prSummary, quickCounts, runningJobs, sourceLabel, sourceLink, sourceLinkText, sourcesOf, stateLabels, waitingForPlace, type QuickFilter } from "@/jobs";
 
 test("job states read as the UI's job states, keeping waiting and pr_ready distinct from done", () => {
   expect(jobState(job({ state: JobState.QUEUED }))).toBe("queued");
@@ -104,6 +104,13 @@ test("a failed job's reason is the last thing Jidoka said", () => {
   expect(failureReason(history)).toBe("Pipeline \"gone\" is not in the factory.");
   expect(failureReason([historyEntry({ kind: HistoryKind.REQUEST, body: "Fix it" })])).toBe("");
   expect(failureReason()).toBe("");
+});
+
+test("a job held back by its project's cap says the project runs as many jobs as it allows", () => {
+  expect(waitingForPlace(job({ repository: "owner/repo", waitingForProjectCap: 1 }))).toBe("Waiting for a place: owner/repo runs at most 1 job at once");
+  expect(waitingForPlace(job({ repository: "owner/repo", waitingForProjectCap: 3 }))).toBe("Waiting for a place: owner/repo runs at most 3 jobs at once");
+  expect(jobsAtOnce(1)).toBe("1 job at once");
+  expect(jobsAtOnce(12)).toBe("12 jobs at once");
 });
 
 test("links in text are split out so they can be clicked", () => {

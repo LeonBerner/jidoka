@@ -3,6 +3,7 @@ package e2e
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -85,6 +86,10 @@ type options struct {
 	github string
 	// config is added to the end of config.yaml.
 	config string
+	// repositories, when set, replaces github.repositories, [owner/repo].
+	repositories string
+	// slots is how many runs the runner takes at once, one when unset.
+	slots int
 }
 
 func git(t *testing.T, directory string, args ...string) string {
@@ -231,11 +236,12 @@ func start(t *testing.T) *system {
 type outside struct {
 	root, output, remote string
 	github               *fakegh.GitHub
+	slots                int
 }
 
 func prepare(t *testing.T, chosen options) outside {
 	t.Helper()
-	found := outside{root: t.TempDir(), output: t.TempDir(), remote: newRemote(t), github: fakegh.Install(t, "jidoka-bot")}
+	found := outside{root: t.TempDir(), output: t.TempDir(), remote: newRemote(t), github: fakegh.Install(t, "jidoka-bot"), slots: max(chosen.slots, 1)}
 	found.github.SetRemote(found.remote)
 	bin := filepath.Join(found.root, "bin")
 	if chosen.claude != nil {
@@ -266,7 +272,8 @@ func (o outside) writeConfig(t *testing.T, chosen options, listen string) string
 	if !strings.Contains(github, "auto_merge:") {
 		github = "  auto_merge: true\n" + github
 	}
-	writeFile(t, configPath, serverSection+"\ngithub:\n  handle: jidoka-bot\n  repositories: [owner/repo]\n"+github+chosen.config, 0o600)
+	repositories := cmp.Or(chosen.repositories, "[owner/repo]")
+	writeFile(t, configPath, serverSection+"\ngithub:\n  handle: jidoka-bot\n  repositories: "+repositories+"\n"+github+chosen.config, 0o600)
 	return configPath
 }
 
@@ -276,7 +283,7 @@ func (o outside) runRunner(t *testing.T, ctx context.Context, address, token str
 	t.Helper()
 	writeFile(t, filepath.Join(o.root, "runner.token"), token+"\n", 0o600)
 	runnerPath := filepath.Join(o.root, "runner.yaml")
-	writeFile(t, runnerPath, fmt.Sprintf("control_plane: http://%s\ntoken_file: runner.token\ndata_directory: runner-data\nenv: [ANTHROPIC_API_KEY]\n", address), 0o600)
+	writeFile(t, runnerPath, fmt.Sprintf("control_plane: http://%s\ntoken_file: runner.token\ndata_directory: runner-data\nslots: %d\nenv: [ANTHROPIC_API_KEY]\n", address, o.slots), 0o600)
 	runnerConfig, err := config.LoadRunner(runnerPath)
 	if err != nil {
 		t.Fatal(err)

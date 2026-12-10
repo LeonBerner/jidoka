@@ -16,6 +16,12 @@ JOIN jsonb_array_elements_text(CAST(CAST(sqlc.arg(ids) AS TEXT) AS JSONB)) WITH 
 ORDER BY candidate.position
 LIMIT 1 FOR UPDATE OF jobs SKIP LOCKED;
 
+-- name: LockPlaces :exec
+-- Takes the lock on a project's places, named in any case, until the transaction ends. It waits
+-- for a claim that holds it, so two claims never count a project's places at once and never
+-- both take its last one.
+SELECT pg_advisory_xact_lock(hashtextextended('jidoka.places:' || LOWER(sqlc.arg(repo)), 0));
+
 -- name: LockJobsForPrune :many
 -- Reads whether each of a JSON array of jobs is protected (the rule of ListProtectedJobs) and
 -- which checkpoint it resumes from, and locks them until the transaction ends. The order of their

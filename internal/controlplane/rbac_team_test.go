@@ -138,6 +138,7 @@ func TestRBACMatrixAcrossAllRolesAndPlanes(t *testing.T) {
 		{"RevokeInvite", http.MethodPost, "/api/jidoka.v1.TeamService/RevokeInvite", map[string]string{"id": "missing"}, 401, 403, 403, 404, 403},
 		{"AddProject", http.MethodPost, "/api/jidoka.v1.SetupService/AddProject", map[string]any{}, 401, 403, 403, 400, 403},
 		{"RemoveProject", http.MethodPost, "/api/jidoka.v1.SetupService/RemoveProject", map[string]string{"repository": "owner/missing"}, 401, 403, 403, 404, 403},
+		{"SetProjectCap", http.MethodPost, "/api/jidoka.v1.SetupService/SetProjectCap", map[string]string{"repository": "owner/missing"}, 401, 403, 403, 404, 403},
 		{"ListMySessions", http.MethodPost, "/api/jidoka.v1.IdentityService/ListMySessions", map[string]any{}, 401, 200, 200, 200, 403},
 		{"RevokeMySession", http.MethodPost, "/api/jidoka.v1.IdentityService/RevokeMySession", map[string]string{"id": "missing"}, 401, 404, 404, 404, 403},
 		// The public methods answer the same to every caller. Token sign-in is off

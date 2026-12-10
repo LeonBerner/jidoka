@@ -31,6 +31,15 @@ A job's lifecycle, and the store that records it.
   checkpoint, or is the merge gate run, never two of them: `resume` clears the head and `judge`
   clears the resume (`merge_gate_test.go`). `ClaimRun` marks no input read for a merge gate
   run, so input that arrives before it ends sends the job back to its first step.
+- A job holds one of its project's places (`Job.HoldsPlace`) from the `RunStarted` of a claim
+  until it moves to a state other than working or waiting, whatever the event (`holdsPlace`),
+  so its retries, its resume after a gate and its merge gate run belong to the place it took
+  (`place_test.go`). `ClaimRun` gives a run of a job that holds no place only while its project
+  has a free place under the `ProjectCaps` it is given. It counts the places after it locks the
+  job and before the run, under `LockPlaces` (an advisory lock on PostgreSQL), so claims at once
+  never take more places than the cap (`TestClaimsAtOnceNeverTakeMoreThanAProjectsCap`). A
+  project with no free place has the runs of its jobs that hold none left out of the claim, and
+  the runs of those that hold one kept (`places_test.go`).
 - Every accepted `Decide` returns exactly one `Append`, first, and the store writes it, after
   the other effects, in the transaction that saves the job. `job_events` is append-only and each job's `seq` has no gap:
   the store appends only in a transaction that holds the job's row (`CreateJob` appends for a

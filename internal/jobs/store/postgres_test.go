@@ -40,7 +40,7 @@ func TestConcurrentClaimRunNoDuplicates(t *testing.T) {
 		go func(runner string) {
 			defer wg.Done()
 			for {
-				claim, err := store.ClaimRun(ctx, runner, []string{"codex"}, time.Now().Add(time.Minute), nil)
+				claim, err := store.ClaimRun(ctx, runner, []string{"codex"}, time.Now().Add(time.Minute), nil, nil)
 				if err != nil {
 					errCh <- err
 					return
@@ -95,7 +95,7 @@ func TestAClaimPassesOverAJobAnotherTransactionHolds(t *testing.T) {
 
 	waiting, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	claim, err := store.ClaimRun(waiting, "runner-1", []string{"codex"}, time.Now().Add(time.Minute), nil)
+	claim, err := store.ClaimRun(waiting, "runner-1", []string{"codex"}, time.Now().Add(time.Minute), nil, nil)
 	if err != nil || claim == nil || claim.Job.ID != free {
 		t.Fatalf("ClaimRun while %s is held = (%+v, %v), want the run of %s", held, claim, err, free)
 	}
@@ -103,7 +103,7 @@ func TestAClaimPassesOverAJobAnotherTransactionHolds(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
-	claim, err = store.ClaimRun(ctx, "runner-2", []string{"codex"}, time.Now().Add(time.Minute), nil)
+	claim, err = store.ClaimRun(ctx, "runner-2", []string{"codex"}, time.Now().Add(time.Minute), nil, nil)
 	if err != nil || claim == nil || claim.Job.ID != held {
 		t.Fatalf("ClaimRun once %s is free = (%+v, %v), want its run", held, claim, err)
 	}

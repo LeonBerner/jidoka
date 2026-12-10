@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file jidoka/v1/setup.proto.
  */
 export const file_jidoka_v1_setup: GenFile = /*@__PURE__*/
-  fileDesc("ChVqaWRva2EvdjEvc2V0dXAucHJvdG8SCWppZG9rYS52MSIiCg9HZXRTZXR1cFJlcXVlc3QSDwoHcmVmcmVzaBgBIAEoCCIzChBHZXRTZXR1cFJlc3BvbnNlEh8KBXNldHVwGAEgASgLMhAuamlkb2thLnYxLlNldHVwIqsBCgVTZXR1cBINCgVyZWFkeRgBIAEoCBIlCgZjaGVja3MYAiADKAsyFS5qaWRva2EudjEuU2V0dXBDaGVjaxIkCghwcm9qZWN0cxgDIAMoCzISLmppZG9rYS52MS5Qcm9qZWN0EhMKC2luc3RhbGxfdXJsGAQgASgJEjEKD2ZhY3RvcnlfdXBkYXRlcxgFIAMoCzIYLmppZG9rYS52MS5GYWN0b3J5VXBkYXRlInQKClNldHVwQ2hlY2sSDAoEbmFtZRgBIAEoCRIKCgJvaxgCIAEoCBIQCghyZXF1aXJlZBgDIAEoCBIPCgd3YXJuaW5nGAQgASgIEg4KBmRldGFpbBgFIAEoCRILCgNmaXgYBiABKAkSDAoEbGluaxgHIAEoCSJqCgdQcm9qZWN0EhIKCnJlcG9zaXRvcnkYASABKAkSKAoGc291cmNlGAIgASgOMhguamlkb2thLnYxLlByb2plY3RTb3VyY2USEAoIYWRkZWRfYnkYAyABKAkSDwoHcHJvYmxlbRgEIAEoCSInChFBZGRQcm9qZWN0UmVxdWVzdBISCgpyZXBvc2l0b3J5GAEgASgJIjUKEkFkZFByb2plY3RSZXNwb25zZRIfCgVzZXR1cBgBIAEoCzIQLmppZG9rYS52MS5TZXR1cCIqChRSZW1vdmVQcm9qZWN0UmVxdWVzdBISCgpyZXBvc2l0b3J5GAEgASgJIjgKFVJlbW92ZVByb2plY3RSZXNwb25zZRIfCgVzZXR1cBgBIAEoCzIQLmppZG9rYS52MS5TZXR1cCIZChdMaXN0UmVwb3NpdG9yaWVzUmVxdWVzdCIwChhMaXN0UmVwb3NpdG9yaWVzUmVzcG9uc2USFAoMcmVwb3NpdG9yaWVzGAEgAygJIisKGEdldEdpdEh1YlNldHRpbmdzUmVxdWVzdBIPCgdyZWZyZXNoGAEgASgIIsYBChlHZXRHaXRIdWJTZXR0aW5nc1Jlc3BvbnNlEg4KBmhhbmRsZRgBIAEoCRIhCgNhcHAYAiABKAsyFC5qaWRva2EudjEuR2l0SHViQXBwEhIKCmF1dG9fbWVyZ2UYAyABKAgSLwoGaXNzdWVzGAQgASgLMh8uamlkb2thLnYxLkdpdEh1Yklzc3Vlc1NldHRpbmdzEjEKDHJlcG9zaXRvcmllcxgFIAMoCzIbLmppZG9rYS52MS5SZXBvc2l0b3J5QWNjZXNzIkkKCUdpdEh1YkFwcBIKCgJpZBgBIAEoAxIMCgRuYW1lGAIgASgJEhMKC2luc3RhbGxfdXJsGAMgASgJEg0KBWVycm9yGAQgASgJIusBChRHaXRIdWJJc3N1ZXNTZXR0aW5ncxIPCgdlbmFibGVkGAEgASgIEg0KBWxhYmVsGAIgASgJEhkKEWluX3Byb2dyZXNzX2xhYmVsGAMgASgJEhUKDWFsbG93ZWRfdXNlcnMYBCADKAkSFAoMcmVwb3NpdG9yaWVzGAUgAygJEhAKCHBpcGVsaW5lGAYgASgJEjAKDXBvbGxfaW50ZXJ2YWwYByABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24SGQoRbWF4X2pvYnNfcGVyX2hvdXIYCCABKAUSDAoEZG9jcxgJIAEoCSKDAQoQUmVwb3NpdG9yeUFjY2VzcxISCgpyZXBvc2l0b3J5GAEgASgJEhYKDmRlZmF1bHRfYnJhbmNoGAIgASgJEhEKCXByb3RlY3RlZBgDIAEoCBINCgVhZG1pbhgEIAEoCBIQCgh3YXJuaW5ncxgFIAMoCRIPCgdwcm9ibGVtGAYgASgJIhoKGEdldExpbmVhclNldHRpbmdzUmVxdWVzdCLJAgoZR2V0TGluZWFyU2V0dGluZ3NSZXNwb25zZRIPCgdlbmFibGVkGAEgASgIEhMKC2FwcF91c2VyX2lkGAIgASgJEhUKDWFsbG93ZWRfdXNlcnMYAyADKAkSEAoIcGlwZWxpbmUYBCABKAkSLwoIcHJvamVjdHMYBSADKAsyHS5qaWRva2EudjEuTGluZWFyUHJvamVjdFJvdXRlEikKBXRlYW1zGAYgAygLMhouamlkb2thLnYxLkxpbmVhclRlYW1Sb3V0ZRIwCg1wb2xsX2ludGVydmFsGAcgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uEhkKEW1heF9qb2JzX3Blcl9ob3VyGAggASgFEhYKDmNyZWRlbnRpYWxfZW52GAkgAygJEg4KBnJlbmV3cxgKIAEoCBIMCgRkb2NzGAsgASgJIjkKEkxpbmVhclByb2plY3RSb3V0ZRIPCgdwcm9qZWN0GAEgASgJEhIKCnJlcG9zaXRvcnkYAiABKAkiMwoPTGluZWFyVGVhbVJvdXRlEgwKBHRlYW0YASABKAkSEgoKcmVwb3NpdG9yeRgCIAEoCSpiCg1Qcm9qZWN0U291cmNlEh4KGlBST0pFQ1RfU09VUkNFX1VOU1BFQ0lGSUVEEAASGQoVUFJPSkVDVF9TT1VSQ0VfQ09ORklHEAESFgoSUFJPSkVDVF9TT1VSQ0VfQVBQEAIyvwQKDFNldHVwU2VydmljZRJMCghHZXRTZXR1cBIaLmppZG9rYS52MS5HZXRTZXR1cFJlcXVlc3QaGy5qaWRva2EudjEuR2V0U2V0dXBSZXNwb25zZSIHkAIBiLUYBBJPCgpBZGRQcm9qZWN0Ehwuamlkb2thLnYxLkFkZFByb2plY3RSZXF1ZXN0Gh0uamlkb2thLnYxLkFkZFByb2plY3RSZXNwb25zZSIEiLUYBBJYCg1SZW1vdmVQcm9qZWN0Eh8uamlkb2thLnYxLlJlbW92ZVByb2plY3RSZXF1ZXN0GiAuamlkb2thLnYxLlJlbW92ZVByb2plY3RSZXNwb25zZSIEiLUYBBJkChBMaXN0UmVwb3NpdG9yaWVzEiIuamlkb2thLnYxLkxpc3RSZXBvc2l0b3JpZXNSZXF1ZXN0GiMuamlkb2thLnYxLkxpc3RSZXBvc2l0b3JpZXNSZXNwb25zZSIHkAIBiLUYAhJnChFHZXRHaXRIdWJTZXR0aW5ncxIjLmppZG9rYS52MS5HZXRHaXRIdWJTZXR0aW5nc1JlcXVlc3QaJC5qaWRva2EudjEuR2V0R2l0SHViU2V0dGluZ3NSZXNwb25zZSIHkAIBiLUYBBJnChFHZXRMaW5lYXJTZXR0aW5ncxIjLmppZG9rYS52MS5HZXRMaW5lYXJTZXR0aW5nc1JlcXVlc3QaJC5qaWRva2EudjEuR2V0TGluZWFyU2V0dGluZ3NSZXNwb25zZSIHkAIBiLUYBEI1WjNnaXRodWIuY29tL0xlb25CZXJuZXIvamlkb2thL2FwaS9qaWRva2EvdjE7amlkb2thdjFiBnByb3RvMw", [file_google_protobuf_duration, file_jidoka_v1_access, file_jidoka_v1_pipelines]);
+  fileDesc("ChVqaWRva2EvdjEvc2V0dXAucHJvdG8SCWppZG9rYS52MSIiCg9HZXRTZXR1cFJlcXVlc3QSDwoHcmVmcmVzaBgBIAEoCCIzChBHZXRTZXR1cFJlc3BvbnNlEh8KBXNldHVwGAEgASgLMhAuamlkb2thLnYxLlNldHVwIqsBCgVTZXR1cBINCgVyZWFkeRgBIAEoCBIlCgZjaGVja3MYAiADKAsyFS5qaWRva2EudjEuU2V0dXBDaGVjaxIkCghwcm9qZWN0cxgDIAMoCzISLmppZG9rYS52MS5Qcm9qZWN0EhMKC2luc3RhbGxfdXJsGAQgASgJEjEKD2ZhY3RvcnlfdXBkYXRlcxgFIAMoCzIYLmppZG9rYS52MS5GYWN0b3J5VXBkYXRlInQKClNldHVwQ2hlY2sSDAoEbmFtZRgBIAEoCRIKCgJvaxgCIAEoCBIQCghyZXF1aXJlZBgDIAEoCBIPCgd3YXJuaW5nGAQgASgIEg4KBmRldGFpbBgFIAEoCRILCgNmaXgYBiABKAkSDAoEbGluaxgHIAEoCSKeAQoHUHJvamVjdBISCgpyZXBvc2l0b3J5GAEgASgJEigKBnNvdXJjZRgCIAEoDjIYLmppZG9rYS52MS5Qcm9qZWN0U291cmNlEhAKCGFkZGVkX2J5GAMgASgJEg8KB3Byb2JsZW0YBCABKAkSHQoQbWF4X3J1bm5pbmdfam9icxgFIAEoBUgAiAEBQhMKEV9tYXhfcnVubmluZ19qb2JzIicKEUFkZFByb2plY3RSZXF1ZXN0EhIKCnJlcG9zaXRvcnkYASABKAkiNQoSQWRkUHJvamVjdFJlc3BvbnNlEh8KBXNldHVwGAEgASgLMhAuamlkb2thLnYxLlNldHVwIl4KFFNldFByb2plY3RDYXBSZXF1ZXN0EhIKCnJlcG9zaXRvcnkYASABKAkSHQoQbWF4X3J1bm5pbmdfam9icxgCIAEoBUgAiAEBQhMKEV9tYXhfcnVubmluZ19qb2JzIjgKFVNldFByb2plY3RDYXBSZXNwb25zZRIfCgVzZXR1cBgBIAEoCzIQLmppZG9rYS52MS5TZXR1cCIqChRSZW1vdmVQcm9qZWN0UmVxdWVzdBISCgpyZXBvc2l0b3J5GAEgASgJIjgKFVJlbW92ZVByb2plY3RSZXNwb25zZRIfCgVzZXR1cBgBIAEoCzIQLmppZG9rYS52MS5TZXR1cCIZChdMaXN0UmVwb3NpdG9yaWVzUmVxdWVzdCIwChhMaXN0UmVwb3NpdG9yaWVzUmVzcG9uc2USFAoMcmVwb3NpdG9yaWVzGAEgAygJIisKGEdldEdpdEh1YlNldHRpbmdzUmVxdWVzdBIPCgdyZWZyZXNoGAEgASgIIsYBChlHZXRHaXRIdWJTZXR0aW5nc1Jlc3BvbnNlEg4KBmhhbmRsZRgBIAEoCRIhCgNhcHAYAiABKAsyFC5qaWRva2EudjEuR2l0SHViQXBwEhIKCmF1dG9fbWVyZ2UYAyABKAgSLwoGaXNzdWVzGAQgASgLMh8uamlkb2thLnYxLkdpdEh1Yklzc3Vlc1NldHRpbmdzEjEKDHJlcG9zaXRvcmllcxgFIAMoCzIbLmppZG9rYS52MS5SZXBvc2l0b3J5QWNjZXNzIkkKCUdpdEh1YkFwcBIKCgJpZBgBIAEoAxIMCgRuYW1lGAIgASgJEhMKC2luc3RhbGxfdXJsGAMgASgJEg0KBWVycm9yGAQgASgJIusBChRHaXRIdWJJc3N1ZXNTZXR0aW5ncxIPCgdlbmFibGVkGAEgASgIEg0KBWxhYmVsGAIgASgJEhkKEWluX3Byb2dyZXNzX2xhYmVsGAMgASgJEhUKDWFsbG93ZWRfdXNlcnMYBCADKAkSFAoMcmVwb3NpdG9yaWVzGAUgAygJEhAKCHBpcGVsaW5lGAYgASgJEjAKDXBvbGxfaW50ZXJ2YWwYByABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24SGQoRbWF4X2pvYnNfcGVyX2hvdXIYCCABKAUSDAoEZG9jcxgJIAEoCSKDAQoQUmVwb3NpdG9yeUFjY2VzcxISCgpyZXBvc2l0b3J5GAEgASgJEhYKDmRlZmF1bHRfYnJhbmNoGAIgASgJEhEKCXByb3RlY3RlZBgDIAEoCBINCgVhZG1pbhgEIAEoCBIQCgh3YXJuaW5ncxgFIAMoCRIPCgdwcm9ibGVtGAYgASgJIhoKGEdldExpbmVhclNldHRpbmdzUmVxdWVzdCLJAgoZR2V0TGluZWFyU2V0dGluZ3NSZXNwb25zZRIPCgdlbmFibGVkGAEgASgIEhMKC2FwcF91c2VyX2lkGAIgASgJEhUKDWFsbG93ZWRfdXNlcnMYAyADKAkSEAoIcGlwZWxpbmUYBCABKAkSLwoIcHJvamVjdHMYBSADKAsyHS5qaWRva2EudjEuTGluZWFyUHJvamVjdFJvdXRlEikKBXRlYW1zGAYgAygLMhouamlkb2thLnYxLkxpbmVhclRlYW1Sb3V0ZRIwCg1wb2xsX2ludGVydmFsGAcgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uEhkKEW1heF9qb2JzX3Blcl9ob3VyGAggASgFEhYKDmNyZWRlbnRpYWxfZW52GAkgAygJEg4KBnJlbmV3cxgKIAEoCBIMCgRkb2NzGAsgASgJIjkKEkxpbmVhclByb2plY3RSb3V0ZRIPCgdwcm9qZWN0GAEgASgJEhIKCnJlcG9zaXRvcnkYAiABKAkiMwoPTGluZWFyVGVhbVJvdXRlEgwKBHRlYW0YASABKAkSEgoKcmVwb3NpdG9yeRgCIAEoCSpiCg1Qcm9qZWN0U291cmNlEh4KGlBST0pFQ1RfU09VUkNFX1VOU1BFQ0lGSUVEEAASGQoVUFJPSkVDVF9TT1VSQ0VfQ09ORklHEAESFgoSUFJPSkVDVF9TT1VSQ0VfQVBQEAIymQUKDFNldHVwU2VydmljZRJMCghHZXRTZXR1cBIaLmppZG9rYS52MS5HZXRTZXR1cFJlcXVlc3QaGy5qaWRva2EudjEuR2V0U2V0dXBSZXNwb25zZSIHkAIBiLUYBBJPCgpBZGRQcm9qZWN0Ehwuamlkb2thLnYxLkFkZFByb2plY3RSZXF1ZXN0Gh0uamlkb2thLnYxLkFkZFByb2plY3RSZXNwb25zZSIEiLUYBBJYCg1TZXRQcm9qZWN0Q2FwEh8uamlkb2thLnYxLlNldFByb2plY3RDYXBSZXF1ZXN0GiAuamlkb2thLnYxLlNldFByb2plY3RDYXBSZXNwb25zZSIEiLUYBBJYCg1SZW1vdmVQcm9qZWN0Eh8uamlkb2thLnYxLlJlbW92ZVByb2plY3RSZXF1ZXN0GiAuamlkb2thLnYxLlJlbW92ZVByb2plY3RSZXNwb25zZSIEiLUYBBJkChBMaXN0UmVwb3NpdG9yaWVzEiIuamlkb2thLnYxLkxpc3RSZXBvc2l0b3JpZXNSZXF1ZXN0GiMuamlkb2thLnYxLkxpc3RSZXBvc2l0b3JpZXNSZXNwb25zZSIHkAIBiLUYAhJnChFHZXRHaXRIdWJTZXR0aW5ncxIjLmppZG9rYS52MS5HZXRHaXRIdWJTZXR0aW5nc1JlcXVlc3QaJC5qaWRva2EudjEuR2V0R2l0SHViU2V0dGluZ3NSZXNwb25zZSIHkAIBiLUYBBJnChFHZXRMaW5lYXJTZXR0aW5ncxIjLmppZG9rYS52MS5HZXRMaW5lYXJTZXR0aW5nc1JlcXVlc3QaJC5qaWRva2EudjEuR2V0TGluZWFyU2V0dGluZ3NSZXNwb25zZSIHkAIBiLUYBEI1WjNnaXRodWIuY29tL0xlb25CZXJuZXIvamlkb2thL2FwaS9qaWRva2EvdjE7amlkb2thdjFiBnByb3RvMw", [file_google_protobuf_duration, file_jidoka_v1_access, file_jidoka_v1_pipelines]);
 
 /**
  * GetSetupRequest says how fresh the answer must be.
@@ -212,6 +212,15 @@ export type Project = Message<"jidoka.v1.Project"> & {
    * @generated from field: string problem = 4;
    */
   problem: string;
+
+  /**
+   * max_running_jobs is how many of the project's jobs may run at once. A job
+   * past it waits in the queue until one of them stops. It is unset when any
+   * number may.
+   *
+   * @generated from field: optional int32 max_running_jobs = 5;
+   */
+  maxRunningJobs?: number | undefined;
 };
 
 /**
@@ -265,6 +274,56 @@ export const AddProjectResponseSchema: GenMessage<AddProjectResponse> = /*@__PUR
   messageDesc(file_jidoka_v1_setup, 6);
 
 /**
+ * SetProjectCapRequest names a project added in the web app and its cap.
+ *
+ * @generated from message jidoka.v1.SetProjectCapRequest
+ */
+export type SetProjectCapRequest = Message<"jidoka.v1.SetProjectCapRequest"> & {
+  /**
+   * repository is the repository's name, as GetSetup reports it.
+   *
+   * @generated from field: string repository = 1;
+   */
+  repository: string;
+
+  /**
+   * max_running_jobs is how many of the project's jobs may run at once, from
+   * 1. Unset lets any number.
+   *
+   * @generated from field: optional int32 max_running_jobs = 2;
+   */
+  maxRunningJobs?: number | undefined;
+};
+
+/**
+ * Describes the message jidoka.v1.SetProjectCapRequest.
+ * Use `create(SetProjectCapRequestSchema)` to create a new message.
+ */
+export const SetProjectCapRequestSchema: GenMessage<SetProjectCapRequest> = /*@__PURE__*/
+  messageDesc(file_jidoka_v1_setup, 7);
+
+/**
+ * SetProjectCapResponse is the setup after the cap was set.
+ *
+ * @generated from message jidoka.v1.SetProjectCapResponse
+ */
+export type SetProjectCapResponse = Message<"jidoka.v1.SetProjectCapResponse"> & {
+  /**
+   * setup is the checklist and the repositories as they are now.
+   *
+   * @generated from field: jidoka.v1.Setup setup = 1;
+   */
+  setup?: Setup | undefined;
+};
+
+/**
+ * Describes the message jidoka.v1.SetProjectCapResponse.
+ * Use `create(SetProjectCapResponseSchema)` to create a new message.
+ */
+export const SetProjectCapResponseSchema: GenMessage<SetProjectCapResponse> = /*@__PURE__*/
+  messageDesc(file_jidoka_v1_setup, 8);
+
+/**
  * RemoveProjectRequest names the repository to disconnect.
  *
  * @generated from message jidoka.v1.RemoveProjectRequest
@@ -283,7 +342,7 @@ export type RemoveProjectRequest = Message<"jidoka.v1.RemoveProjectRequest"> & {
  * Use `create(RemoveProjectRequestSchema)` to create a new message.
  */
 export const RemoveProjectRequestSchema: GenMessage<RemoveProjectRequest> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_setup, 7);
+  messageDesc(file_jidoka_v1_setup, 9);
 
 /**
  * RemoveProjectResponse is the setup after the repository was disconnected.
@@ -304,7 +363,7 @@ export type RemoveProjectResponse = Message<"jidoka.v1.RemoveProjectResponse"> &
  * Use `create(RemoveProjectResponseSchema)` to create a new message.
  */
 export const RemoveProjectResponseSchema: GenMessage<RemoveProjectResponse> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_setup, 8);
+  messageDesc(file_jidoka_v1_setup, 10);
 
 /**
  * ListRepositoriesRequest has no fields.
@@ -319,7 +378,7 @@ export type ListRepositoriesRequest = Message<"jidoka.v1.ListRepositoriesRequest
  * Use `create(ListRepositoriesRequestSchema)` to create a new message.
  */
 export const ListRepositoriesRequestSchema: GenMessage<ListRepositoriesRequest> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_setup, 9);
+  messageDesc(file_jidoka_v1_setup, 11);
 
 /**
  * ListRepositoriesResponse is the repositories a job can work on.
@@ -340,7 +399,7 @@ export type ListRepositoriesResponse = Message<"jidoka.v1.ListRepositoriesRespon
  * Use `create(ListRepositoriesResponseSchema)` to create a new message.
  */
 export const ListRepositoriesResponseSchema: GenMessage<ListRepositoriesResponse> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_setup, 10);
+  messageDesc(file_jidoka_v1_setup, 12);
 
 /**
  * GetGitHubSettingsRequest says how fresh the answer must be.
@@ -362,7 +421,7 @@ export type GetGitHubSettingsRequest = Message<"jidoka.v1.GetGitHubSettingsReque
  * Use `create(GetGitHubSettingsRequestSchema)` to create a new message.
  */
 export const GetGitHubSettingsRequestSchema: GenMessage<GetGitHubSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_setup, 11);
+  messageDesc(file_jidoka_v1_setup, 13);
 
 /**
  * GetGitHubSettingsResponse is the GitHub page.
@@ -411,7 +470,7 @@ export type GetGitHubSettingsResponse = Message<"jidoka.v1.GetGitHubSettingsResp
  * Use `create(GetGitHubSettingsResponseSchema)` to create a new message.
  */
 export const GetGitHubSettingsResponseSchema: GenMessage<GetGitHubSettingsResponse> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_setup, 12);
+  messageDesc(file_jidoka_v1_setup, 14);
 
 /**
  * GitHubApp is the GitHub App, by its ID and name. Its key stays on disk.
@@ -455,7 +514,7 @@ export type GitHubApp = Message<"jidoka.v1.GitHubApp"> & {
  * Use `create(GitHubAppSchema)` to create a new message.
  */
 export const GitHubAppSchema: GenMessage<GitHubApp> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_setup, 13);
+  messageDesc(file_jidoka_v1_setup, 15);
 
 /**
  * GitHubIssuesSettings is the GitHub Issues polling configuration. Tokens are
@@ -538,7 +597,7 @@ export type GitHubIssuesSettings = Message<"jidoka.v1.GitHubIssuesSettings"> & {
  * Use `create(GitHubIssuesSettingsSchema)` to create a new message.
  */
 export const GitHubIssuesSettingsSchema: GenMessage<GitHubIssuesSettings> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_setup, 14);
+  messageDesc(file_jidoka_v1_setup, 16);
 
 /**
  * RepositoryAccess is one connected repository's default branch and what is
@@ -597,7 +656,7 @@ export type RepositoryAccess = Message<"jidoka.v1.RepositoryAccess"> & {
  * Use `create(RepositoryAccessSchema)` to create a new message.
  */
 export const RepositoryAccessSchema: GenMessage<RepositoryAccess> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_setup, 15);
+  messageDesc(file_jidoka_v1_setup, 17);
 
 /**
  * GetLinearSettingsRequest has no fields.
@@ -612,7 +671,7 @@ export type GetLinearSettingsRequest = Message<"jidoka.v1.GetLinearSettingsReque
  * Use `create(GetLinearSettingsRequestSchema)` to create a new message.
  */
 export const GetLinearSettingsRequestSchema: GenMessage<GetLinearSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_setup, 16);
+  messageDesc(file_jidoka_v1_setup, 18);
 
 /**
  * GetLinearSettingsResponse is the Linear page. The client secret and the access
@@ -709,7 +768,7 @@ export type GetLinearSettingsResponse = Message<"jidoka.v1.GetLinearSettingsResp
  * Use `create(GetLinearSettingsResponseSchema)` to create a new message.
  */
 export const GetLinearSettingsResponseSchema: GenMessage<GetLinearSettingsResponse> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_setup, 17);
+  messageDesc(file_jidoka_v1_setup, 19);
 
 /**
  * LinearProjectRoute is one Linear project, by name or ID, and the repository its
@@ -738,7 +797,7 @@ export type LinearProjectRoute = Message<"jidoka.v1.LinearProjectRoute"> & {
  * Use `create(LinearProjectRouteSchema)` to create a new message.
  */
 export const LinearProjectRouteSchema: GenMessage<LinearProjectRoute> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_setup, 18);
+  messageDesc(file_jidoka_v1_setup, 20);
 
 /**
  * LinearTeamRoute is one Linear team and the repository its issues work in.
@@ -766,7 +825,7 @@ export type LinearTeamRoute = Message<"jidoka.v1.LinearTeamRoute"> & {
  * Use `create(LinearTeamRouteSchema)` to create a new message.
  */
 export const LinearTeamRouteSchema: GenMessage<LinearTeamRoute> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_setup, 19);
+  messageDesc(file_jidoka_v1_setup, 21);
 
 /**
  * ProjectSource says where a connected repository is listed.
@@ -837,6 +896,20 @@ export const SetupService: GenService<{
     methodKind: "unary";
     input: typeof AddProjectRequestSchema;
     output: typeof AddProjectResponseSchema;
+  },
+  /**
+   * SetProjectCap sets how many of a project's jobs may run at once, or lets
+   * any number when max_running_jobs is unset. It fails with
+   * FAILED_PRECONDITION for a project config.yaml lists, whose cap only
+   * config.yaml sets, with NOT_FOUND for one that is not connected, and with
+   * INVALID_ARGUMENT for a cap under 1.
+   *
+   * @generated from rpc jidoka.v1.SetupService.SetProjectCap
+   */
+  setProjectCap: {
+    methodKind: "unary";
+    input: typeof SetProjectCapRequestSchema;
+    output: typeof SetProjectCapResponseSchema;
   },
   /**
    * RemoveProject disconnects a repository that was added in the web app. It

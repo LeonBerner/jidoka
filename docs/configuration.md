@@ -77,6 +77,10 @@ github:
 #     # issues:
 #     #   allowed_users: [your-forgejo-user-id]
 
+# projects:
+#   owner/name:
+#     max_running_jobs: 2
+
 # notify:
 #   webhook: https://hooks.slack.com/services/...
 
@@ -116,6 +120,7 @@ github:
 | `github_issues.poll_seconds` | How often Jidoka polls GitHub Issues, in seconds. Minimum `10`, defaults to `60` |
 | `github_issues.max_jobs_per_hour` | Maximum number of jobs GitHub Issues can start per hour. Defaults to `10` |
 | `forges` | Code hosts besides GitHub, such as a Forgejo server: `host`, `kind: forgejo`, `handle`, `repositories`, optional `api_url`, and `token_env`, the environment variable holding the bot's token. An optional `issues` block starts jobs from labelled issues, with keys like those of `github_issues`. See [Forgejo](forgejo.md) |
+| `projects` | Settings of the repositories listed above, by name. `max_running_jobs` caps how many of a project's jobs run at once, so a burst of work for one project cannot take every runner slot. A job past the cap stays queued, and a runner takes it when one of the project's jobs stops; nothing is cancelled or refused. A job holds its place from when a runner takes its run until it stops working or waiting at a gate, so its retries, its resume after a gate and its merge gate run never wait for one. The job page and the board say when a job waits for its project's cap. No value means no cap. A repository added on Settings → Projects takes its cap there. Applies on reload |
 | `linear.*` | Start jobs from Linear issues. Off unless `linear.projects` or `linear.teams` is set. See [Linear](linear.md) |
 | `notify.webhook` | Optional HTTP or HTTPS URL (overridden by `NOTIFY_WEBHOOK_URL`) that gets one JSON `POST` when a job pauses at an approval gate (`waiting`), needs a person on a pull request, or fails. Sends a Slack-compatible `text` field, with `&`, `<` and `>` escaped so a title cannot mention a channel or make a link, plus `job_id`, `title`, `repo`, `state`, `created_by`, and `url` (when `server.public_url` is set). Gate alerts include the pipeline's static `gate.message` and job URL; `gate.details`, prompts, and agent output are never sent |
 | `telemetry.otlp_endpoint` | Off when empty. The base URL of an OTLP/HTTP collector, such as `http://localhost:4318`, which turns each job into one [OpenTelemetry trace](#job-traces). Needs a restart |

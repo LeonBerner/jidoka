@@ -6,6 +6,7 @@ import type { HistoryEntry, Job, PipelineStep, Run } from "@/gen/jidoka/v1/jobs_
 import type { Isolation } from "@/gen/jidoka/v1/runners_pb";
 import { waitingForRunner } from "../agents";
 import { useNow } from "../display";
+import { waitingForPlace } from "../jobs";
 import { executionDuration, latestAction, noStepsNote, pipeline, runSpend, shortSha, spendTitle, stitchExecution, type AttemptStatus, type StepView } from "../step-log";
 import { PatchDownload } from "./patch-download";
 import { Pipeline } from "./pipeline";
@@ -21,9 +22,10 @@ function markHeldMerge<T extends StepView>(list: T[], held: boolean): T[] {
   return list.map(step => step.name === "merge" && step.state === "succeeded" ? { ...step, state: "held" } : step);
 }
 
-// attemptStatus is the attempt's state and where it ran, in words.
-function attemptStatus(status: AttemptStatus, runner: string, waitingFor: string[], waitingForLabels: string[], waitingForIsolation?: Isolation): string {
-  if (status === "queued") return waitingForRunner(waitingFor, waitingForLabels, waitingForIsolation);
+// attemptStatus is the attempt's state and where it ran, in words. queued says
+// what a queued attempt waits for.
+function attemptStatus(status: AttemptStatus, runner: string, queued: string): string {
+  if (status === "queued") return queued;
   if (status === "denied") return "Denied";
   if (status === "timed_out") return "Timed out";
   if (status === "cancelled") return "Cancelled";
@@ -67,11 +69,12 @@ export function Attempt({ runs, number, pipelineSteps, waitingFor, waitingForLab
   const restoring = stitched.activeRestore;
   const nowStep = current?.name || (restoring?.head ? "checkout" : restoring ? "restore" : "");
   const nowText = current ? action || "Working" : restoring?.head ? `Checking out ${shortSha(restoring.head)}` : "Restoring workspace";
+  const queued = job.waitingForProjectCap ? waitingForPlace(job) : waitingForRunner(waitingFor, waitingForLabels, waitingForIsolation);
 
   return <section data-attempt={number} aria-labelledby={headingID} className="flex min-w-0 flex-col gap-3">
     <header className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">
       <h2 id={headingID} className="text-md font-semibold text-balance text-text-primary">Attempt {number}</h2>
-      <span data-attempt-status className="text-sm text-text-secondary">{attemptStatus(stitched.status, lastRun.runner, waitingFor, waitingForLabels, waitingForIsolation)}</span>
+      <span data-attempt-status className="text-sm text-text-secondary">{attemptStatus(stitched.status, lastRun.runner, queued)}</span>
       {firstRun.resumeFromStep && <span className="text-sm text-text-secondary">Resumed from <Code>{firstRun.resumeFromStep}</Code></span>}
       {duration && <span className="text-sm text-text-secondary tabular-nums">{duration}</span>}
       {spent && <span className="text-sm text-text-secondary tabular-nums" title={spendTitle(results.some(result => result.costUnknown))}>{spent}</span>}

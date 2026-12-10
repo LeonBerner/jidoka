@@ -1,0 +1,62 @@
+package config
+
+import (
+	"strings"
+	"testing"
+)
+
+// A project's cap is keyed by the name config.yaml lists the repository under,
+// however the key spells it, on GitHub and on a forge alike.
+func TestProjectsKeyEachCapByTheListedRepository(t *testing.T) {
+	t.Setenv("FORGEJO_TOKEN", "token")
+	loaded, err := loadForges(t, `github:
+  handle: jidoka-bot
+  repositories: [Octo/App, octo/site]
+forges:
+  - host: git.example.com
+    kind: forgejo
+    handle: jidoka
+    repositories: [team/app]
+    token_env: FORGEJO_TOKEN
+projects:
+  octo/app:
+    max_running_jobs: 2
+  https://git.example.com/team/app.git:
+    max_running_jobs: 1
+  octo/site: {}
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	caps := map[string]int{}
+	for repository, project := range loaded.Projects {
+		if project.MaxRunningJobs != nil {
+			caps[repository] = *project.MaxRunningJobs
+		}
+	}
+	if len(caps) != 2 || caps["Octo/App"] != 2 || caps["git.example.com/team/app"] != 1 {
+		t.Fatalf("caps = %v, want Octo/App at 2 and git.example.com/team/app at 1", caps)
+	}
+	if _, listed := loaded.Projects["octo/site"]; !listed {
+		t.Fatalf("projects = %v, want octo/site with no cap", loaded.Projects)
+	}
+}
+
+func TestProjectsRejectWhatIsNotACapOfAListedRepository(t *testing.T) {
+	for _, tc := range []struct {
+		name, projects, want string
+	}{
+		{"unlisted", "  octo/other:\n    max_running_jobs: 1\n", "projects: octo/other is not in github.repositories"},
+		{"zero", "  octo/app:\n    max_running_jobs: 0\n", "octo/app.max_running_jobs must be at least 1"},
+		{"twice", "  octo/app:\n    max_running_jobs: 1\n  OCTO/APP:\n    max_running_jobs: 2\n", "projects names octo/app twice"},
+		{"not a repository", "  octo:\n    max_running_jobs: 1\n", "projects: "},
+		{"unknown key", "  octo/app:\n    max_jobs: 1\n", "max_jobs"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := loadForges(t, "github:\n  handle: jidoka-bot\n  repositories: [octo/app]\nprojects:\n"+tc.projects)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("err = %v, want it to contain %q", err, tc.want)
+			}
+		})
+	}
+}

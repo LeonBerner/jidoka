@@ -25,7 +25,7 @@ func pauseAtGate(t *testing.T, store *Store, job Job, gate jobs.Gate, remainingM
 	}
 	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, store.now().Add(time.Hour), func(_ runstore.Run, cand Job) bool {
 		return cand.ID == job.ID
-	})
+	}, nil)
 	if err != nil || claim == nil || claim.Run.ID != run.ID {
 		t.Fatalf("ClaimRun = (%+v, %v)", claim, err)
 	}
@@ -547,7 +547,7 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 		}
 		claim, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, now.Add(time.Hour), func(_ runstore.Run, cand Job) bool {
 			return cand.ID == job.ID
-		})
+		}, nil)
 		if err != nil || claim == nil || claim.Run.ID != resumedRun.ID {
 			t.Fatalf("ClaimRun resumed = (%+v, %v)", claim, err)
 		}
@@ -607,7 +607,7 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 			}
 			if _, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, now.Add(time.Hour), func(_ runstore.Run, cand Job) bool {
 				return cand.ID == job.ID
-			}); err != nil {
+			}, nil); err != nil {
 				t.Fatalf("ClaimRun: %v", err)
 			}
 
@@ -652,7 +652,7 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 			}
 			if _, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, now.Add(time.Hour), func(_ runstore.Run, cand Job) bool {
 				return cand.ID == job.ID
-			}); err != nil {
+			}, nil); err != nil {
 				t.Fatalf("attempt %d ClaimRun: %v", i, err)
 			}
 			updated, transitioned, err := store.CompleteRun(ctx, runstore.Completion{
