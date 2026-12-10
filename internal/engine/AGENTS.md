@@ -67,8 +67,10 @@ pull request they open, and what runners and forges report.
   forge and gives it to `jobs.Decide` as `RunEnded.MergeGateHead`. `Assign` sends the merge gate
   run its part of the pipeline (`runPart`), the head as `RunRequest.HeadSHA`, no checkpoint and
   none of the job's overrides, and refuses it when the pipeline no longer has one. `Complete`
-  ignores a hand-off from any other run, holds one whose head is not the run's, and drops a
-  checkpoint a merge gate run sends (`merge_gate_test.go`).
+  ignores a hand-off from any other run, holds one whose head is not the run's or that names
+  none, and drops a checkpoint a merge gate run sends (`merge_gate_test.go`). The watch a
+  hand-off starts names the run's head whatever head the run reported, so a commit a person
+  pushed while the run ran gets neither a merge nor a PR Steward run (`merge_rule_test.go`).
 - A notification carries job metadata and the static gate message only, never prompts, gate
   details or agent output, and it never blocks or fails a job (`notify_test.go`). Its `text` is
   Slack markup with `&`, `<` and `>` escaped, so nothing it quotes can mention a channel or make
