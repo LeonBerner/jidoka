@@ -20,7 +20,8 @@ type Skill struct {
 }
 
 // ParseSkill reads the front matter of a SKILL.md. It needs a name and a
-// description, and leaves any other key to the harness.
+// description, which it returns on one line, and leaves any other key to the
+// harness.
 func ParseSkill(body string) (Skill, error) {
 	lines := strings.Split(strings.ReplaceAll(body, "\r\n", "\n"), "\n")
 	end := -1

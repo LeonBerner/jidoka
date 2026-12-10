@@ -61,7 +61,7 @@ _Avoid_: trigger, timer
 ## Factory
 
 **Factory**:
-The files in git that say how work is done: pipelines, agents, prompts, scripts and
+The files in git that say how work is done: pipelines, agents, prompts, scripts, skills and
 automations.
 _Avoid_: config, playbooks
 

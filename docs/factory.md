@@ -3,7 +3,7 @@
 The factory is a directory of plain files on the control plane, normally `factory/` beside
 `config.yaml`, in the same git repository. It is read at startup and reloaded on demand with
 `jidoka reload` — a restart is no longer needed after changing pipelines, agents, prompts,
-scripts, automations, or reloadable `config.yaml` settings. An invalid factory stops startup,
+scripts, skills, automations, or reloadable `config.yaml` settings. An invalid factory stops startup,
 or during `jidoka reload` leaves the running control plane unchanged and reports the
 problem. Runs already queued or running keep the job they started with.
 
@@ -19,6 +19,7 @@ factory/
   agents/<name>.md          an agent: its harness, its model and its prompt
   prompts/<name>.md         text every agent shares, such as rules.md
   scripts/<name>            shell scripts that steps run
+  skills/<name>/SKILL.md    a skill: how an agent works, with the files it links to
   automations/<name>.md     YAML front matter and a prompt
   manifest.yaml             hashes of the shipped files as last installed
 ```
@@ -507,9 +508,9 @@ command: /opt/codex   # optional; the program to run, if it is not on PATH
 Review the change on this branch...
 ```
 
-`jidoka agent <name>` gives the agent a system prompt in three parts: where it is
+`jidoka agent <name>` gives the agent a system prompt in four parts: where it is
 working (the repository, the branch and the control directory), then `prompts/rules.md`
-if there is one, then the agent file's prompt. The job's prompt is the work. It runs the
+if there is one, then the [skills](#skills) it can read, then the agent file's prompt. The job's prompt is the work. It runs the
 harness headless with every permission, prints its progress as it goes, and records the
 tokens and cost the harness reports. The step fails when the agent exits non-zero.
 
@@ -672,8 +673,8 @@ to stderr.
 
 ### Prompts and scripts
 
-Every run carries the factory's `agents/`, `prompts/` and `scripts/` to the runner, so they
-work on any runner, local or Kubernetes. They are written under `$JIDOKA_DIR`, and
+Every run carries the factory's `agents/`, `prompts/`, `scripts/` and `skills/` to the runner,
+so they work on any runner, local or Kubernetes. They are written under `$JIDOKA_DIR`, and
 `$JIDOKA_DIR/scripts` is first on `PATH` after `jidoka` itself, so a step runs a script by its
 file name, and nothing a step writes stands in for `jidoka`. Under the local sandbox steps can
 read them but not change them. Together they must be under 4 MiB.
@@ -681,6 +682,43 @@ read them but not change them. Together they must be under 4 MiB.
 `prompts/rules.md` holds the rules for every agent: run headless, record guesses in
 `assumptions.md`, follow the repository's instructions. `scripts/checkout.sh` clones the
 repository with `jidoka checkout` and switches to the job's branch.
+
+### Skills
+
+A skill tells an agent how to work, in any harness. Each folder in `skills/` is one skill: a
+`SKILL.md`, and any files it links to, at any depth.
+
+```markdown
+---
+name: core            # the folder's name
+description: Use at the start of any task that changes or explains code...
+---
+Read this file first...
+```
+
+`init` installs the skills Jidoka ships, such as `core`, the router: it sends the agent to a
+playbook for the kind of work and to the principles that apply. `jidoka factory upgrade` keeps
+them current and keeps your edits, as it does for every shipped file. Add a folder for a skill
+of your own.
+
+`jidoka agent` lists every skill in the agent's system prompt, after `prompts/rules.md`, with
+its name, its description and the full path of its `SKILL.md` in the control directory. The
+agent opens a `SKILL.md` when its description fits the task. The list is the same in every
+harness, since Codex, Pi and agy load no skills of their own.
+
+A skill holds no rule of Jidoka's own, so it works without Jidoka too. Those rules go in
+`prompts/rules.md`. Where a skill says to record a choice, for example, the rules say that
+means `assumptions.md`.
+
+The factory does not load when a skill is broken: a folder without a `SKILL.md`, front matter
+without a `description` or with a `name` that is not the folder's, or a relative link to a file
+that is not in `skills/`. The error names the skill:
+
+```text
+skill core: playbooks/bug-fix.md:12 links to ../nope.md, which is not in skills/: fix the link or add the file
+```
+
+A file beside the skill folders, such as `skills/README.md`, is not part of the factory.
 
 ### Reaching the forge from a step
 
