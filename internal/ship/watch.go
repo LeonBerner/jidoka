@@ -46,8 +46,8 @@ type Watch struct {
 	Updates int `json:"updates,omitempty"`
 	// Head is the only head commit that may merge: the one the review saw,
 	// or the one the last branch update made. A commit pushed after that
-	// leaves the pull request for a person. It is empty for a watch an older
-	// Jidoka started.
+	// leaves the pull request for a person. It is empty only on a held watch,
+	// since a hand-off that names no head is held (ErrNoHead).
 	Head string `json:"head,omitempty"`
 	// BaseBranch is the pull request's custom target base branch, or empty
 	// when targeting the repository's default branch.
@@ -213,9 +213,6 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time) 
 	if watch.Hold != "" {
 		// The run's result already said why it stays open.
 		return Look{Outcome: LeftOpen, Log: "checks passed; left open: " + watch.Hold}, nil
-	}
-	if watch.Head == "" {
-		watch.Head = pr.HeadSHA
 	}
 	if pr.MergeState == forge.MergeUnknown {
 		return waitForMergeState(pull, pr, watch, now), nil
