@@ -143,6 +143,8 @@ func ownedProcesses(owner processOwner) ([]int, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	scan := exec.CommandContext(ctx, "ps", "axeww", "-o", "pid=,command=")
+	// The scan runs as the step user, whose processes could read its environment.
+	scan.Env = []string{}
 	scan.SysProcAttr = &syscall.SysProcAttr{Credential: owner.user}
 	raw, err := scan.Output()
 	if err != nil {

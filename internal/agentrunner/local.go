@@ -95,6 +95,7 @@ func NewLocal(runnerConfig config.Runner) (*Local, error) {
 		// runs would fail every one of them.
 		probe := exec.Command("sh", "-c", ":")
 		probe.Dir = work
+		probe.Env = []string{}
 		probe.SysProcAttr = &syscall.SysProcAttr{Credential: user}
 		if err := probe.Run(); err != nil {
 			return nil, fmt.Errorf("step_users: %s cannot reach %s (%w); let it pass through every directory above it", runnerConfig.StepUsers[index], work, err)
