@@ -1,0 +1,20 @@
+# The default pipeline with formal checks. A repository keeps its formal checks
+# in .jidoka/verify/<name>/SKILL.md, and each says which code it covers. Before
+# the merge, jidoka verify runs each check the change touches and writes
+# verify.json. The merge step leaves the pull request open for a person unless
+# every check passed, so a change that breaks a checked property, or changes
+# covered code without updating its check, never merges by itself.
+#
+# In a repository with no formal checks it runs nothing, and the pipeline
+# merges as default does.
+description: Run the default pipeline, and before the merge, the formal checks in .jidoka/verify/ that the change touches. A check that fails or drifted leaves the pull request open for a person.
+extends: default
+
+steps:
+  # In the merge gate run, last before the merge, so no agent runs between
+  # the checks and the merge that reads their verify.json. It reads the checks
+  # from the base branch, never from the change.
+  - name: verify
+    after: merge-gate
+    timeout: 30m
+    run: jidoka verify

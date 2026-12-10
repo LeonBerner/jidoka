@@ -2,6 +2,7 @@ package examples_test
 
 import (
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -108,6 +109,25 @@ func TestExampleConfigsAndFactoryLoad(t *testing.T) {
 		if mergeStep.Run != "jidoka merge --without-review --require-gate" {
 			t.Fatalf("default merge step run = %q, want jidoka merge --without-review --require-gate", mergeStep.Run)
 		}
+		// jidoka init stays small: the default pipeline, and formal-verify,
+		// which does nothing in a repository without formal checks. Recipes
+		// stay in examples/pipelines.
+		if got := slices.Sorted(maps.Keys(loaded.Pipelines)); !slices.Equal(got, []string{"default", "formal-verify"}) {
+			t.Fatalf("shipped pipelines = %v, want default and formal-verify", got)
+		}
+		formal, _ := loaded.Pipeline("formal-verify")
+		judged, ok := formal.MergeGate()
+		if !ok {
+			t.Fatal("formal-verify has no merge gate run")
+		}
+		wantJudged := []string{"checkout", "merge-gate", "verify", "merge"}
+		gotJudged := make([]string, 0, len(judged.Steps))
+		for _, step := range judged.Steps {
+			gotJudged = append(gotJudged, step.Name)
+		}
+		if !slices.Equal(gotJudged, wantJudged) || judged.Steps[2].Run != "jidoka verify" || judged.Steps[3].Run != mergeStep.Run {
+			t.Fatalf("formal-verify's merge gate run = %v, want %v, with jidoka verify last before the default merge", judged.Steps, wantJudged)
+		}
 		for _, agent := range []string{"implement", "review", "revise", "publish", "merge-gate"} {
 			if _, ok := loaded.Agents[agent]; !ok {
 				t.Fatalf("agent %q missing from examples/factory/agents", agent)
@@ -143,15 +163,6 @@ func TestExampleConfigsAndFactoryLoad(t *testing.T) {
 
 func TestWorkedExamplePipelinesLoad(t *testing.T) {
 	root := repoRoot(t)
-
-	// Verify examples/factory still ships only the default pipeline.
-	shippedPipelines, err := filepath.Glob(filepath.Join(root, "examples", "factory", "pipelines", "*.yaml"))
-	if err != nil {
-		t.Fatalf("glob shipped pipelines: %v", err)
-	}
-	if len(shippedPipelines) != 1 || filepath.Base(shippedPipelines[0]) != "default.yaml" {
-		t.Fatalf("shipped pipelines = %v, want only default.yaml", shippedPipelines)
-	}
 
 	raw, err := os.ReadFile(filepath.Join(root, "docs", "factory.md"))
 	if err != nil {
@@ -227,15 +238,6 @@ func TestWorkedExamplePipelinesLoad(t *testing.T) {
 
 func TestPipelineGalleryLoads(t *testing.T) {
 	root := repoRoot(t)
-
-	// Verify examples/factory still ships only the default pipeline (jidoka init stays minimal).
-	shippedPipelines, err := filepath.Glob(filepath.Join(root, "examples", "factory", "pipelines", "*.yaml"))
-	if err != nil {
-		t.Fatalf("glob shipped pipelines: %v", err)
-	}
-	if len(shippedPipelines) != 1 || filepath.Base(shippedPipelines[0]) != "default.yaml" {
-		t.Fatalf("shipped pipelines = %v, want only default.yaml", shippedPipelines)
-	}
 
 	pipelineFiles, err := filepath.Glob(filepath.Join(root, "examples", "pipelines", "*.yaml"))
 	if err != nil {
