@@ -1,9 +1,10 @@
 #!/bin/bash
 # Starts Jidoka in one container. The control plane runs as jidoka and owns
-# /data. The runner runs as root, reads its token from /data and starts each
-# step as jidoka-step, which can read neither. When either process exits, the
-# other is stopped and the container exits, so Docker's restart policy starts
-# both again. docs/docker.md describes the variables.
+# /data. The runner runs as root, reads its token from /data and starts the
+# steps of each run as a step user of its own, jidoka-step-1 to jidoka-step-N
+# for N slots, which can read neither. When either process exits, the other is
+# stopped and the container exits, so Docker's restart policy starts both
+# again. docs/docker.md describes the variables.
 set -euo pipefail
 
 jidoka=/usr/local/bin/jidoka
@@ -35,16 +36,38 @@ step_variables() {
 	done
 }
 
+# step_users sets users to one step user for each slot JIDOKA_SLOTS asks for,
+# jidoka-step-1 to jidoka-step-N.
+step_users() {
+	local slots=${JIDOKA_SLOTS:-2} number
+	[[ $slots =~ ^[1-9][0-9]*$ ]] || fail "JIDOKA_SLOTS must be a whole number above 0, not $slots"
+	users=()
+	for ((number = 1; number <= slots; number++)); do
+		users+=("jidoka-step-$number")
+	done
+}
+
+# create_step_users creates each step user that does not exist yet:
+# jidoka-step-N gets UID and GID 2000+N, a group of its own, no home and no
+# login shell. A restarted container keeps the users it created before.
+create_step_users() {
+	local index id
+	for index in "${!users[@]}"; do
+		id=$((2001 + index))
+		getent group "${users[index]}" >/dev/null || groupadd --gid "$id" "${users[index]}"
+		getent passwd "${users[index]}" >/dev/null ||
+			useradd --uid "$id" --gid "$id" --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin "${users[index]}"
+	done
+}
+
 # runner_yaml prints the runner's configuration.
 runner_yaml() {
-	local slots=${JIDOKA_SLOTS:-2}
-	[[ $slots =~ ^[1-9][0-9]*$ ]] || fail "JIDOKA_SLOTS must be a whole number above 0, not $slots"
 	echo "control_plane: http://127.0.0.1:7331"
 	echo "token_file: $data/.jidoka/runner.token"
 	echo "data_directory: /var/lib/jidoka-runner"
-	echo "slots: $slots"
-	echo "step_user: jidoka-step"
+	echo "slots: ${#users[@]}"
 	local IFS=,
+	echo "step_users: [${users[*]}]"
 	echo "env: [${variables[*]}]"
 	case ${JIDOKA_SANDBOX:-false} in
 	true) printf 'sandbox:\n  enabled: true\n' ;;
@@ -106,8 +129,10 @@ stop() {
 }
 
 main() {
-	[[ $EUID -eq 0 ]] || fail "start this container as root. It runs the control plane as jidoka and each step as jidoka-step."
+	[[ $EUID -eq 0 ]] || fail "start this container as root. It runs the control plane as jidoka and the steps of each run as a jidoka-step user of their own."
 	step_variables
+	step_users
+	create_step_users
 	control_plane_command
 	install -d -m 0700 "$(dirname "$runner_config")"
 	(umask 077 && runner_yaml >"$runner_config.tmp")

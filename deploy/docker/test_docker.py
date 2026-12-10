@@ -1,6 +1,7 @@
 import re
 import shutil
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -26,7 +27,7 @@ class RunnerConfigTests(unittest.TestCase):
 
     def runner_yaml(self, **env):
         return subprocess.run(
-            [BASH, "-c", 'source "$1"; step_variables; runner_yaml', "_", str(ENTRYPOINT)],
+            [BASH, "-c", 'source "$1"; step_variables; step_users; runner_yaml', "_", str(ENTRYPOINT)],
             env={"PATH": "/usr/bin:/bin", **env},
             capture_output=True,
             text=True,
@@ -58,19 +59,20 @@ class RunnerConfigTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("JIDOKA_RUNNER_ENV: * is not a variable name", result.stderr)
 
-    def test_the_runner_starts_steps_as_the_step_user_with_two_slots(self):
+    def test_the_runner_has_two_slots_each_with_a_step_user_of_its_own(self):
         result = self.runner_yaml()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("control_plane: http://127.0.0.1:7331\n", result.stdout)
         self.assertIn("token_file: /data/.jidoka/runner.token\n", result.stdout)
-        self.assertIn("step_user: jidoka-step\n", result.stdout)
         self.assertIn("slots: 2\n", result.stdout)
+        self.assertIn("step_users: [jidoka-step-1,jidoka-step-2]\n", result.stdout)
         self.assertNotIn("sandbox", result.stdout)
 
     def test_slots_and_the_sandbox_follow_their_variables(self):
         result = self.runner_yaml(JIDOKA_SLOTS="3", JIDOKA_SANDBOX="true")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("slots: 3\n", result.stdout)
+        self.assertIn("step_users: [jidoka-step-1,jidoka-step-2,jidoka-step-3]\n", result.stdout)
         self.assertIn("sandbox:\n  enabled: true\n", result.stdout)
 
     def test_bad_slots_or_sandbox_values_stop_the_start(self):
@@ -78,6 +80,55 @@ class RunnerConfigTests(unittest.TestCase):
             result = self.runner_yaml(**env)
             self.assertEqual(result.returncode, 1, env)
             self.assertIn(message, result.stderr)
+
+
+@unittest.skipUnless(BASH and VERSION >= (4, 4), "the entrypoint runs on the image's bash 5; this host's bash is older")
+class StepUserTests(unittest.TestCase):
+    """The entrypoint creates a step user for each slot, and only the ones that are missing."""
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.bin = Path(directory.name) / "bin"
+        self.bin.mkdir()
+        self.accounts = Path(directory.name) / "accounts"
+        self.calls = Path(directory.name) / "calls"
+        # getent finds what groupadd and useradd added to accounts.
+        fakes = {
+            "getent": 'grep -qx "$1 $2" "$ACCOUNTS"',
+            "groupadd": 'echo "groupadd $*" >>"$CALLS"; echo "group ${!#}" >>"$ACCOUNTS"',
+            "useradd": 'echo "useradd $*" >>"$CALLS"; echo "passwd ${!#}" >>"$ACCOUNTS"',
+        }
+        for name, body in fakes.items():
+            path = self.bin / name
+            path.write_text(f"#!{BASH}\n{body}\n", encoding="utf-8")
+            path.chmod(0o755)
+
+    def create_step_users(self, slots):
+        result = subprocess.run(
+            [BASH, "-c", 'source "$1"; step_users; create_step_users', "_", str(ENTRYPOINT)],
+            env={"PATH": f"{self.bin}:/usr/bin:/bin", "JIDOKA_SLOTS": slots, "ACCOUNTS": str(self.accounts), "CALLS": str(self.calls)},
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = self.calls.read_text(encoding="utf-8").splitlines() if self.calls.exists() else []
+        self.calls.unlink(missing_ok=True)
+        return calls
+
+    def test_each_missing_step_user_gets_a_group_and_a_uid_of_its_own(self):
+        # A start that stopped between groupadd and useradd left jidoka-step-2 half made.
+        self.accounts.write_text("group jidoka-step-1\npasswd jidoka-step-1\ngroup jidoka-step-2\n", encoding="utf-8")
+        user = "--no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin"
+        self.assertEqual(
+            self.create_step_users("3"),
+            [
+                f"useradd --uid 2002 --gid 2002 {user} jidoka-step-2",
+                "groupadd --gid 2003 jidoka-step-3",
+                f"useradd --uid 2003 --gid 2003 {user} jidoka-step-3",
+            ],
+        )
+        self.assertEqual(self.create_step_users("3"), [])
 
 
 class ImageTests(unittest.TestCase):
