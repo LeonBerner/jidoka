@@ -77,6 +77,13 @@ test-contract:
 test-e2e:
     go test -race $(awk '$1 == "e2e" { print "./" $2 }' scripts/test-tiers.txt)
 
+# The formal checks of Jidoka's own core. Each is a skill in .jidoka/verify/<name>/SKILL.md whose
+# command runs it. A Go check's recipe fails when its test did not run at all.
+
+# Run each formal check, or each one named, and show that it fails on every mutant in its mutants/ folder.
+verify-mutants *checks:
+    scripts/verify-mutants.sh {{checks}}
+
 # Screenshot every web screen against fixtures and run Hallmark's sloplint.
 e2e:
     cd internal/controlplane/web && npm ci && npm run e2e
