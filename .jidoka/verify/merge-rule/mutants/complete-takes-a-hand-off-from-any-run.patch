@@ -1,0 +1,16 @@
+Breaks: Complete takes a hand-off from a run that is not the merge gate run.
+Expect: only a merge gate run hands a pull request over: broken
+
+diff --git a/internal/engine/engine.go b/internal/engine/engine.go
+index f1a0d92..9bdfee1 100644
+--- a/internal/engine/engine.go
++++ b/internal/engine/engine.go
+@@ -600,7 +600,7 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
+ 	}
+ 	// Only a merge gate run hands its pull request over: a run that started
+ 	// fresh at the head it judged.
+-	if completion.Ship != nil && loadedRun.Head != "" {
++	if completion.Ship != nil {
+ 		if handed := handedOverShip(runFac, loadedJob.Agent, completion.Ship, loadedRun.Head); handed != nil {
+ 			ended.Handover = &jobs.Handover{Watch: e.startWatch(*handed), MergeGate: mergeGateOf(*handed)}
+ 		}

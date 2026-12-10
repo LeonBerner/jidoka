@@ -1,0 +1,15 @@
+Breaks: handedOverShip keeps the head the run reported, so a held hand-off of a person's commit starts a watch of that commit, and PR Steward fixes it.
+Expect: PR Steward never overwrites a commit a person pushed: broken
+
+diff --git a/internal/engine/merge_gate.go b/internal/engine/merge_gate.go
+index a6188bc..48a2238 100644
+--- a/internal/engine/merge_gate.go
++++ b/internal/engine/merge_gate.go
+@@ -81,7 +81,6 @@ func handedOverShip(fac *factory.Factory, pipelineName string, reported *runnerv
+ 	case policy.RequireGate && handed.MergeGateDecision == "":
+ 		handed.Hold = ship.ErrNoGate.Error()
+ 	}
+-	handed.Head = head
+ 	return &handed
+ }
+ 

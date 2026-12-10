@@ -1,0 +1,16 @@
+Breaks: LookOnce holds a pull request only when the tripwire finds more than one thing in its diff, so a diff with one finding merges.
+Expect: a merge needs auto-merge, a low-risk gate and passing checks at the head: broken
+
+diff --git a/internal/ship/watch.go b/internal/ship/watch.go
+index 631f730..de0e86c 100644
+--- a/internal/ship/watch.go
++++ b/internal/ship/watch.go
+@@ -231,7 +231,7 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time)
+ 			}
+ 			return leaveOpen(pr, "the tripwire could not read the pull request's diff: "+err.Error()), nil
+ 		}
+-		if findings := TripwireFindings(diff); len(findings) > 0 {
++		if findings := TripwireFindings(diff); len(findings) > 1 {
+ 			return leaveOpen(pr, "Tripwire: "+strings.Join(findings, "; ")), nil
+ 		}
+ 		mergeSHA, err := pull.Merge(ctx, watch.Head)

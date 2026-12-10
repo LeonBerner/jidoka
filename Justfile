@@ -84,6 +84,10 @@ test-e2e:
 verify-jobs-decide:
     go test ./internal/jobs -run '^TestDecideHoldsOnEveryBoundedSequence$' -count=1 -v | awk '{ print } /^--- PASS: TestDecideHoldsOnEveryBoundedSequence / { ran = 1 } END { exit !ran }'
 
+# Search pull request histories against the real merge rule.
+verify-merge-rule:
+    go test ./internal/ship ./internal/engine -run '^TestMergeRule' -count=1 -v | awk '{ print } /^--- PASS: TestMergeRule/ { ran = 1 } END { exit !ran }'
+
 # Run each formal check, or each one named, and show that it fails on every mutant in its mutants/ folder.
 verify-mutants *checks:
     scripts/verify-mutants.sh {{checks}}

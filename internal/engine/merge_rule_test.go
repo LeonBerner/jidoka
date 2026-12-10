@@ -18,7 +18,8 @@ import (
 // The merge rule through the control plane. Each case runs one job on a fresh
 // engine: its runs end through Complete and its looks go through lookAt, so a
 // hand-off meets the job store, the factory and the live settings as it does
-// in production.
+// in production. The search in internal/ship covers what one look does.
+// .jidoka/verify/merge-rule/SKILL.md states the properties.
 
 const (
 	mergeRule     = "a merge needs auto-merge, a low-risk gate and passing checks at the head"

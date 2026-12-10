@@ -1,0 +1,17 @@
+Breaks: LookOnce offers PR Steward a fix run when a branch update conflicts, without reading whether a person pushed meanwhile.
+Expect: PR Steward never overwrites a commit a person pushed: broken
+
+diff --git a/internal/ship/watch.go b/internal/ship/watch.go
+index 631f730..35634d2 100644
+--- a/internal/ship/watch.go
++++ b/internal/ship/watch.go
+@@ -280,9 +280,6 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time)
+ 			if latest.State != forge.PROpen {
+ 				return Look{Outcome: Settled}, nil
+ 			}
+-			if watch.Head != "" && latest.HeadSHA != watch.Head {
+-				return leaveOpen(latest, "the branch has commits pushed after the review"), nil
+-			}
+ 			pr = latest
+ 			result := leaveOpen(pr, updateDetail)
+ 			result.Steward = &Steward{

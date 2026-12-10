@@ -1,0 +1,16 @@
+Breaks: LookOnce stops waiting for the checks it saw before a branch update, so a head they never started on merges.
+Expect: a merge needs auto-merge, a low-risk gate and passing checks at the head: broken
+
+diff --git a/internal/ship/watch.go b/internal/ship/watch.go
+index 631f730..e80efd7 100644
+--- a/internal/ship/watch.go
++++ b/internal/ship/watch.go
+@@ -190,7 +190,7 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time)
+ 			pending++
+ 		}
+ 	}
+-	missing := absent(watch.Seen, names)
++	var missing []string
+ 	switch {
+ 	case pending > 0:
+ 		// Keep waiting while any check is still running. Advance Since when
