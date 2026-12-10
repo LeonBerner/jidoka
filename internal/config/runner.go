@@ -69,7 +69,10 @@ type Runner struct {
 	// Sandbox confines every step of a local runner to its own run.
 	Sandbox Sandbox `yaml:"sandbox"`
 	// Login lets steps use the logins on this machine. See Login.
-	Login         Login  `yaml:"login"`
+	Login Login `yaml:"login"`
+	// StepUser is the OS user a local runner starts every step as, with the
+	// git it runs on a run's workspace. Empty is the runner's own user.
+	StepUser      string `yaml:"step_user"`
 	ControlPlane  string `yaml:"control_plane"`
 	TokenFile     string `yaml:"token_file"`
 	DataDirectory string `yaml:"data_directory"`
@@ -262,6 +265,16 @@ func applyRunnerDefaults(runner Runner) (Runner, error) {
 	}
 	if runner.Login.Enabled && runner.E2B != nil {
 		return Runner{}, errors.New("login: E2B runners do not support login")
+	}
+	if runner.StepUser != "" {
+		switch {
+		case !runner.Local():
+			return Runner{}, fmt.Errorf("step_user: only a local runner starts steps as another user, and this runner is %s", runner.Kind())
+		case goos != "linux":
+			return Runner{}, fmt.Errorf("step_user: steps run as another user only on Linux, and this host runs %s", goos)
+		case runner.Login.Enabled:
+			return Runner{}, errors.New("step_user: a step that runs as another user cannot use this user's logins; remove login or step_user")
+		}
 	}
 	if runner.E2B != nil && slices.Contains(runner.Env, E2BAPIKeyEnv) {
 		return Runner{}, fmt.Errorf("env: %s stays with the runner and never reaches a step; remove it from env", E2BAPIKeyEnv)
