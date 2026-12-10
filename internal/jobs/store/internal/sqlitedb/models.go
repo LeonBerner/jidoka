@@ -70,6 +70,7 @@ type Job struct {
 	RunFailedRetries    int64
 	RetryAt             sql.NullString
 	MergeGateHead       string
+	HoldsPlace          int64
 }
 
 type JobEvent struct {

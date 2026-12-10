@@ -186,15 +186,17 @@ const listProjects = `-- name: ListProjects :many
 SELECT repo, added_by, added_at FROM projects ORDER BY LOWER(repo), repo
 `
 
-func (q *Queries) ListProjects(ctx context.Context) ([]Project, error) {
+type ListProjectsRow = sqlitedb.ListProjectsRow
+
+func (q *Queries) ListProjects(ctx context.Context) ([]ListProjectsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listProjects)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []Project
+	var items []ListProjectsRow
 	for rows.Next() {
-		var i Project
+		var i ListProjectsRow
 		if err := rows.Scan(&i.Repo, &i.AddedBy, &i.AddedAt); err != nil {
 			return nil, err
 		}

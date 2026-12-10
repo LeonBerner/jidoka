@@ -23,12 +23,24 @@ func Decide(job Job, event Event, now time.Time) (Job, []Effect, error) {
 	if err != nil {
 		return job, nil, err
 	}
+	next.HoldsPlace = holdsPlace(job, next, event)
 	effects = append(effects, tells(job, next, event, effects)...)
 	effects = append(effects, traces(job, next, event)...)
 	if job.Eval {
 		effects = slices.DeleteFunc(effects, reachesOutside)
 	}
 	return next, append([]Effect{logged(job, next, event, effects)}, effects...), nil
+}
+
+// holdsPlace says whether next holds one of its project's places. A job takes
+// one when a runner claims its run and keeps it while it works or waits at a
+// gate, so a job's place outlasts the run that took it.
+func holdsPlace(job, next Job, event Event) bool {
+	if next.State != Working && next.State != Waiting {
+		return false
+	}
+	_, started := event.(RunStarted)
+	return started || job.HoldsPlace
 }
 
 // reachesOutside reports an effect that acts on the world outside Jidoka: a linked job,

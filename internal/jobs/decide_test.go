@@ -36,15 +36,17 @@ var jobIn = []struct {
 }{
 	{"working", Job{State: Working, UpdatedAt: t0}},
 	{"working (automation)", Job{State: Working, Automation: true, UpdatedAt: t0}},
-	// A job whose runner was lost, or whose run failed, as often as retrying allows.
+	// A job whose runner was lost, or whose run failed, as often as retrying allows. Its first
+	// run took one of its project's places.
 	{"working (retries used up)", Job{
-		State: Working, Retried: Retries{RunnerLost: 2, RunFailed: 2}, RetryAt: at(t0.Add(time.Hour)), UpdatedAt: t0,
+		State: Working, Retried: Retries{RunnerLost: 2, RunFailed: 2}, RetryAt: at(t0.Add(time.Hour)), HoldsPlace: true, UpdatedAt: t0,
 	}},
 	{"waiting", Job{
 		State:                  Waiting,
 		Gate:                   &Gate{Step: "approve", Message: "Check the plan.", WaitingSince: at(t0), TimeoutAt: at(t0.Add(time.Hour))},
 		RemainingTimeoutMillis: millis(600_000),
 		ResumeCheckpointRun:    "",
+		HoldsPlace:             true,
 		UpdatedAt:              t0,
 	}},
 	{"pr_ready", Job{

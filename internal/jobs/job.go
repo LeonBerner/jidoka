@@ -142,6 +142,11 @@ type Job struct {
 	// starts in a fresh workspace at this head of the job's pull request.
 	// It is never set together with the two fields above.
 	MergeGateHead string `json:"-"`
+	// HoldsPlace says the job holds one of its project's places, which a
+	// project's cap counts: from when a runner claims its run until it stops
+	// working or waiting at a gate. Its later runs (a retry, a resume after a
+	// gate, its merge gate run) never wait for a place.
+	HoldsPlace bool `json:"-"`
 
 	UpdatedAt time.Time `json:"updated_at"`
 }

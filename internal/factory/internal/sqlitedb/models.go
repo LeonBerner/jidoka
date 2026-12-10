@@ -20,9 +20,3 @@ type Automation struct {
 	CreatedAt  string
 	UpdatedAt  string
 }
-
-type Project struct {
-	Repo    string
-	AddedBy string
-	AddedAt string
-}

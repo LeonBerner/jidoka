@@ -41,6 +41,14 @@ func orNull(value string) sql.NullString { return sql.NullString{String: value, 
 // nullInt is a value for a nullable integer column that is NULL when value is zero.
 func nullInt(value int) sql.NullInt64 { return sql.NullInt64{Int64: int64(value), Valid: value != 0} }
 
+// flag is a value for an integer column that holds a yes or no: 1 or 0.
+func flag(value bool) int64 {
+	if value {
+		return 1
+	}
+	return 0
+}
+
 // nullStamp is a time as every nullable timestamp column stores it, or NULL for nil.
 func nullStamp(at *time.Time) sql.NullString {
 	if at == nil {

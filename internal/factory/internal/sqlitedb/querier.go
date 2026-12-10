@@ -20,7 +20,7 @@ type Querier interface {
 	InsertProject(ctx context.Context, arg InsertProjectParams) error
 	InsertSnapshot(ctx context.Context, arg InsertSnapshotParams) error
 	ListAutomations(ctx context.Context) ([]Automation, error)
-	ListProjects(ctx context.Context) ([]Project, error)
+	ListProjects(ctx context.Context) ([]ListProjectsRow, error)
 	ListStaleSnapshots(ctx context.Context, arg ListStaleSnapshotsParams) ([]string, error)
 	// Takes the row lock, so a prune that meets the row waits for the transaction,
 	// then sees the new used_at and skips the row.
