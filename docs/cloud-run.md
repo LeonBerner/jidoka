@@ -95,7 +95,7 @@ Cloud Run deploys from **GCP Artifact Registry**. Create a small team config rep
 
 <!-- x-release-please-start-version -->
 ```dockerfile
-FROM ghcr.io/leonberner/jidoka:v0.2.0
+FROM ghcr.io/leonberner/jidoka-cloudrun:v0.2.0
 COPY --chmod=0644 config.yaml /srv/jidoka/config.yaml
 COPY --chmod=0755 factory/ /srv/jidoka/factory/
 ```

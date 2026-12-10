@@ -65,7 +65,7 @@ func captureCheckpoint(workspace Workspace, branch, baseBranch, failedStep strin
 		cp.ControlFiles = files
 	}
 
-	git := openWorkspaceGit(ctx, workspace.Directory, checkpointGitEnv(workspace.Environment), workspace.Sandbox)
+	git := openWorkspaceGit(ctx, workspace)
 	if isGitWorkTree(ctx, git) {
 		headSHA, err := git.output(ctx, "rev-parse", "--verify", "HEAD")
 		if err != nil {
@@ -102,7 +102,9 @@ func captureCheckpoint(workspace Workspace, branch, baseBranch, failedStep strin
 }
 
 // restoreCheckpoint restores control files and applies any saved git commit
-// patch and uncommitted worktree diff into workspace.
+// patch and uncommitted worktree diff into workspace. The steps that ran
+// before it may have changed the control directory, so the files go through
+// writeControlFile.
 func restoreCheckpoint(ctx context.Context, workspace Workspace, checkpoint *runnerv1.Checkpoint, log *eventLog) error {
 	if checkpoint == nil {
 		return nil
@@ -112,8 +114,7 @@ func restoreCheckpoint(ctx context.Context, workspace Workspace, checkpoint *run
 		if !slices.Contains(runnerv1.CheckpointControlFiles, name) && !runnerv1.ValidControlFileName(name) {
 			continue
 		}
-		target := filepath.Join(workspace.Control, name)
-		if err := os.WriteFile(target, []byte(checkpoint.ControlFiles[name]), 0o600); err != nil {
+		if err := writeControlFile(workspace.Control, name, []byte(checkpoint.ControlFiles[name]), workspace.User); err != nil {
 			return fmt.Errorf("restore control file %s: %w", name, err)
 		}
 		restoredFiles++
@@ -130,7 +131,7 @@ func restoreCheckpoint(ctx context.Context, workspace Workspace, checkpoint *run
 	cmdCtx, cancel := context.WithTimeout(ctx, checkpointCommandTimeout)
 	defer cancel()
 
-	git := openWorkspaceGit(cmdCtx, workspace.Directory, checkpointGitEnv(workspace.Environment), workspace.Sandbox)
+	git := openWorkspaceGit(cmdCtx, workspace)
 	if !isGitWorkTree(cmdCtx, git) {
 		return errors.New("workspace is not a git repository")
 	}
@@ -430,6 +431,10 @@ func captureWorktreePatch(ctx context.Context, git workspaceGit) ([]byte, error)
 		return nil, err
 	}
 	defer os.RemoveAll(tmpDir)
+	// Git writes the index there, as the steps' user.
+	if err := Chown(tmpDir, git.user); err != nil {
+		return nil, err
+	}
 
 	git = git.withEnv("GIT_INDEX_FILE=" + filepath.Join(tmpDir, "index"))
 	if _, err := git.output(ctx, "read-tree", "HEAD"); err != nil {

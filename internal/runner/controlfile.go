@@ -8,14 +8,13 @@ import (
 	"syscall"
 )
 
-// readControlBytes reads one file a step left in its control directory, or
-// returns nil when there is none. The runner reads it outside any sandbox
-// while a step's leftover processes may still be changing the directory, so
-// it opens the directory itself without following a link, opens the file
-// through os.Root so no link leads out of it, and checks what it opened
-// rather than what the path named a moment before. A file over limit bytes,
-// or one that is not a regular file, is an error.
-func readControlBytes(directory, name string, limit int64) ([]byte, error) {
+// openControlRoot opens a step's control directory. The runner works in it
+// outside any sandbox, and as root when steps run as another user, while a
+// step's leftover processes may still be changing it. So it opens the
+// directory without following a link, and checks what it opened rather than
+// what the path named a moment before. Through the returned os.Root no link
+// leads out of the directory.
+func openControlRoot(directory string) (*os.Root, error) {
 	before, err := os.Lstat(directory)
 	if err != nil {
 		return nil, err
@@ -27,14 +26,27 @@ func readControlBytes(directory, name string, limit int64) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer root.Close()
 	opened, err := root.Stat(".")
+	if err == nil && !os.SameFile(before, opened) {
+		err = fmt.Errorf("%s changed while it was opened", directory)
+	}
+	if err != nil {
+		root.Close()
+		return nil, err
+	}
+	return root, nil
+}
+
+// readControlBytes reads one file a step left in its control directory, or
+// returns nil when there is none. It opens the file through openControlRoot
+// and checks what it opened. A file over limit bytes, or one that is not a
+// regular file, is an error.
+func readControlBytes(directory, name string, limit int64) ([]byte, error) {
+	root, err := openControlRoot(directory)
 	if err != nil {
 		return nil, err
 	}
-	if !os.SameFile(before, opened) {
-		return nil, fmt.Errorf("%s changed while it was read", directory)
-	}
+	defer root.Close()
 	file, err := root.OpenFile(name, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
@@ -61,4 +73,39 @@ func readControlBytes(directory, name string, limit int64) ([]byte, error) {
 		return nil, fmt.Errorf("%s is larger than %d bytes", name, limit)
 	}
 	return body, nil
+}
+
+// writeControlFile writes a new file into a step's control directory, owned
+// by user, or by the runner when user is nil. Whatever a step left at name is
+// removed first and the file is made new, so a link a step planted there is
+// never followed.
+func writeControlFile(directory, name string, body []byte, user *syscall.Credential) error {
+	root, err := openControlRoot(directory)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	if err := root.Remove(name); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	file, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	if user != nil {
+		err = file.Chown(int(user.Uid), int(user.Gid))
+	}
+	if err == nil {
+		_, err = file.Write(body)
+	}
+	return errors.Join(err, file.Close())
+}
+
+// removeControlFile removes a file from a step's control directory, if it is
+// there.
+func removeControlFile(directory, name string) {
+	if root, err := openControlRoot(directory); err == nil {
+		_ = root.Remove(name)
+		root.Close()
+	}
 }

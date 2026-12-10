@@ -7,7 +7,8 @@ and says to rewrite it as YAML.
 
 Jidoka reads `config.yaml` or `runner.yaml` from the current directory, or the file
 `--config` names. Keep that directory in git with the factory, and start Jidoka from it.
-`jidoka init [directory]` writes commented copies there.
+`jidoka init [directory]` writes commented copies there. Its `--listen` and `--public-url`
+set `listen` and `public_url` in a `config.yaml` it creates, and leave one that exists alone.
 
 Relative paths in either file are read from the file's own directory. By default
 everything Jidoka writes goes under `.jidoka/` beside the config: the database, the
@@ -252,6 +253,7 @@ See [Runners](runners.md) for each type.
 | `sandbox.enabled` | Run every step of a local runner in a sandbox: Seatbelt on macOS, bubblewrap on Linux. Defaults to `false`. macOS and Linux only. Rejected with `docker`, `kubernetes` or `e2b`. See [Sandboxing local runs](runners.md#sandboxing-local-runs) |
 | `sandbox.read` | Extra paths sandboxed steps may read. Defaults to none. Accepts `~` and paths relative to `runner.yaml` |
 | `sandbox.write` | Extra paths sandboxed steps may read and write. Defaults to none. Every run shares them |
+| `step_user` | The OS user a local runner starts every step as, with the git it runs on a run's workspace. Defaults to the runner's own user. Linux only, and the runner must run as root. Rejected with `login`, `docker`, `kubernetes` or `e2b`. See [Running steps as another user](runners.md#running-steps-as-another-user) |
 | `docker.*` | Makes this a hardened Docker container runner (with optional `runtime: runsc` for gVisor) |
 | `kubernetes.*` | Makes this a Kubernetes runner |
 | `e2b.*` | Makes this an E2B runner, which runs each run in its own E2B sandbox: `template` (required), `allowed_hosts`, and `api_url` and `sandbox_url` for another E2B. Needs `E2B_API_KEY` in the runner's environment, never in `env`. See [E2B runner](runners.md#e2b-runner) |

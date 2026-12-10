@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
@@ -71,6 +73,9 @@ type Workspace struct {
 	ReadOnly []string
 	// Sandbox, when set, confines every step.
 	Sandbox Sandbox
+	// User, when set, is the OS user every step and the git on the workspace
+	// run as. It must own the run's directory: see Chown.
+	User *syscall.Credential
 	// RefreshToken, when set, asks the control plane for a new token for the
 	// run's repository. Each step starts with a fresh one, so no step outlives
 	// the hour a GitHub App token lasts.
@@ -120,6 +125,29 @@ func PrepareWorkspace(options WorkspaceOptions) (Workspace, error) {
 	}
 	workspace.Environment = environment
 	return workspace, nil
+}
+
+// Chown gives path, and everything below it, to user. It changes no link's
+// target, and does nothing when user is nil. It works deepest first, so a
+// directory stays the runner's until all it holds is given away: once user
+// owns a directory, its steps could swap what is inside for a link.
+func Chown(path string, user *syscall.Credential) error {
+	if user == nil {
+		return nil
+	}
+	var found []string
+	if err := filepath.WalkDir(path, func(each string, _ fs.DirEntry, err error) error {
+		found = append(found, each)
+		return err
+	}); err != nil {
+		return err
+	}
+	for _, each := range slices.Backward(found) {
+		if err := os.Lchown(each, int(user.Uid), int(user.Gid)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // writeFiles writes the factory's agents, prompts, scripts and skills.
@@ -518,7 +546,7 @@ func savedPatch(control string) []byte {
 // none, and agents that cannot be decoded do not cost the step its tokens and cost.
 func stepUsage(control string, entry *runnerv1.StageResult) {
 	body, err := readControlBytes(control, harness.UsageFile, maxUsageFile)
-	_ = os.Remove(filepath.Join(control, harness.UsageFile))
+	removeControlFile(control, harness.UsageFile)
 	if err != nil || len(body) == 0 {
 		return
 	}
@@ -651,6 +679,7 @@ func runStep(ctx context.Context, request runnerv1.RunRequest, step runnerv1.Ste
 		Stdout:        io.Discard,
 		Stderr:        stderr,
 		Sandbox:       workspace.Sandbox,
+		User:          workspace.User,
 		ExtraFiles:    extraFiles,
 		Secrets:       secretValues(environment, workspace.SecretNames),
 		log:           log,

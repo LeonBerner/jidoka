@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -90,6 +91,32 @@ func TestReadableNeverExposesTheRunnersTokenOrData(t *testing.T) {
 	got := sandbox.readable(filepath.Join(data, "work", "run"), []string{project, filepath.Join(project, ".jidoka"), filepath.Join(base, "var"), tools})
 	if !slices.Equal(got, []string{tools}) {
 		t.Fatalf("readable = %q, want only %q", got, tools)
+	}
+}
+
+// bwrap runs as the steps' user, and cannot mount a path that user cannot
+// reach, so a step user's sandbox leaves such a path out. The owner's bits
+// decide for the owner, even where the bits for others would let it through.
+func TestReadableLeavesOutWhatTheStepUserCannotReach(t *testing.T) {
+	base := canonical(t, t.TempDir())
+	open, closed := filepath.Join(base, "open", "tools"), filepath.Join(base, "closed", "tools")
+	for _, directory := range []string{open, closed} {
+		if err := os.MkdirAll(directory, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Chmod(filepath.Dir(closed), 0o611); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(filepath.Dir(closed), 0o755) })
+	owner := &syscall.Credential{Uid: uint32(os.Getuid()), Gid: uint32(os.Getgid())}
+	sandbox := &Sandbox{home: filepath.Join(base, "home"), read: []string{open, closed}, user: owner}
+	if got := sandbox.readable(filepath.Join(base, "run"), nil); !slices.Equal(got, []string{open}) {
+		t.Fatalf("readable = %q, want only %q", got, open)
+	}
+	sandbox.user = nil
+	if got := sandbox.readable(filepath.Join(base, "run"), nil); !slices.Equal(got, []string{closed, open}) {
+		t.Fatalf("readable for the runner's own user = %q, want both", got)
 	}
 }
 

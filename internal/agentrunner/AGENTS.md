@@ -30,6 +30,13 @@ The runner daemon, and the local, Docker, Kubernetes and E2B ways it runs a run.
   `local_login_sandbox_test.go`). `login` without the sandbox gives the step the real `HOME`,
   `USER` and `LOGNAME` and seeds nothing, since an unsandboxed step can read the whole home anyway
   (`TestUnsandboxedLoginRunGetsTheRealHomeAndSeedsNothing`).
+- `step_user` starts every local step as that OS user. `NewLocal` looks it up once and refuses
+  an unknown user, root, and a runner that is not root: only from root does the kernel clear
+  every capability a step would inherit. It makes `data_directory` and `work/` mode `0711`,
+  refuses to start when the user cannot reach `work/`, and gives each run's directory to the
+  user before the first step
+  (`local_step_user_linux_test.go`). `step_user` is a mode of the local runner, not a kind, so
+  it has its own tests rather than a place in the conformance suites.
 - A completion carries everything the run reported, with the tokens and cost of its stages
   added up (`TestACompletionCarriesEverythingTheRunReported`).
 
@@ -43,5 +50,8 @@ The runner daemon, and the local, Docker, Kubernetes and E2B ways it runs a run.
   `local_sandbox_test.go` and `local_login_sandbox_test.go` run on macOS and Linux. On macOS
   they fail inside another sandbox, since Seatbelt profiles do not nest. On Linux they skip
   where bwrap cannot run, and CI installs it. What differs by OS is in
-  `local_sandbox_darwin_test.go` and `local_sandbox_linux_test.go`. `TestProtocolConformance`
+  `local_sandbox_darwin_test.go` and `local_sandbox_linux_test.go`. The tests in
+  `local_step_user_linux_test.go` start steps as `nobody` and skip unless they run as root. CI
+  builds the test binary as its own user and runs them with sudo:
+  `sudo ./agentrunner.test -test.run StepUser` from this directory. `TestProtocolConformance`
   takes under a minute, as long as its slowest kind, Kubernetes.

@@ -121,6 +121,40 @@ func TestInitWithSandboxTurnsOnTheRunnersSandbox(t *testing.T) {
 	}
 }
 
+// A container runs init with --listen and --public-url on every start. The
+// first run writes them to config.yaml, and each later run keeps the file.
+func TestInitWithListenAndPublicURLConfiguresTheServerOnce(t *testing.T) {
+	for _, listen := range []string{"0.0.0.0:7331", "[::]:7331"} {
+		t.Run(listen, func(t *testing.T) {
+			directory := inTempDirectory(t)
+			args := []string{"init", "--listen", listen, "--public-url", "http://localhost:7331"}
+			var stdout, stderr bytes.Buffer
+			if exitCode := Execute(t.Context(), args, strings.NewReader(""), &stdout, &stderr, "test"); exitCode != 0 {
+				t.Fatalf("exit code = %d, stderr = %q", exitCode, stderr.String())
+			}
+			path := filepath.Join(directory, "config.yaml")
+			cfg, err := config.LoadConfig(path)
+			if err != nil {
+				t.Fatalf("load config.yaml: %v", err)
+			}
+			if cfg.Server.Listen != listen || cfg.Server.PublicURL != "http://localhost:7331" {
+				t.Fatalf("listen = %q, public_url = %q; want %q, http://localhost:7331", cfg.Server.Listen, cfg.Server.PublicURL, listen)
+			}
+			written, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			stdout.Reset()
+			if exitCode := Execute(t.Context(), args, strings.NewReader(""), &stdout, &stderr, "test"); exitCode != 0 {
+				t.Fatalf("second init: exit code = %d, stderr = %q", exitCode, stderr.String())
+			}
+			if again, err := os.ReadFile(path); err != nil || !bytes.Equal(again, written) || !strings.Contains(stdout.String(), "kept config.yaml") {
+				t.Fatalf("second init changed config.yaml (%v):\n%s\nstdout:\n%s", err, again, stdout.String())
+			}
+		})
+	}
+}
+
 func TestInitFlagsPrePopulateConfigAndRunner(t *testing.T) {
 	t.Run("all flags produce ready-to-run files and copy-paste next steps", func(t *testing.T) {
 		directory := inTempDirectory(t)
@@ -230,6 +264,10 @@ func TestInitFlagsPrePopulateConfigAndRunner(t *testing.T) {
 			{name: "empty handle", args: []string{"init", "--handle", ""}, want: "invalid --handle"},
 			{name: "handle with spaces", args: []string{"init", "--handle", "bad handle"}, want: "invalid --handle"},
 			{name: "handle with slash", args: []string{"init", "--handle", "owner/bot"}, want: "invalid --handle"},
+			{name: "listen without a port", args: []string{"init", "--listen", "0.0.0.0"}, want: "invalid --listen"},
+			{name: "listen on a port out of range", args: []string{"init", "--listen", "0.0.0.0:70000"}, want: "invalid --listen"},
+			{name: "public URL without a scheme", args: []string{"init", "--public-url", "jidoka.example.com"}, want: "invalid --public-url"},
+			{name: "public URL on another scheme", args: []string{"init", "--public-url", "ftp://jidoka.example.com"}, want: "invalid --public-url"},
 		} {
 			t.Run(test.name, func(t *testing.T) {
 				directory := inTempDirectory(t)

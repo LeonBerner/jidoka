@@ -38,6 +38,8 @@ jobs:
         run: python3 -m unittest discover -s deploy/cloudrun -p 'test_*.py'
       - name: Test systemd unit safety
         run: python3 -m unittest discover -s deploy/systemd -p 'test_*.py'
+      - name: Test the one-container entrypoint
+        run: python3 -m unittest discover -s deploy/docker -p 'test_*.py'
       - name: Test the install script and the toolchain pins
         run: python3 -m unittest discover -s scripts -p 'test_*.py'
       - name: Confirm toolchain
@@ -85,6 +87,15 @@ jobs:
           bwrap --unshare-all --share-net --ro-bind / / --proc /proc --dev /dev true
       - name: Run Go tests with the race detector
         run: go test -race ./...
+      - name: Run the tests that start steps as another user, as root
+        shell: bash
+        run: |
+          # Built as this job's user, so the run as root leaves nothing in the Go caches.
+          go test -c -race -o "$RUNNER_TEMP/agentrunner.test" ./internal/agentrunner
+          cd internal/agentrunner
+          sudo GORACE="$GORACE" "$RUNNER_TEMP/agentrunner.test" -test.run StepUser -test.v | tee "$RUNNER_TEMP/step-user.log"
+          # They skip without root, nobody or bwrap, so fail here instead.
+          ! grep -- '--- SKIP' "$RUNNER_TEMP/step-user.log"
       - name: Build Jidoka
         run: |
           mkdir -p bin

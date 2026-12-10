@@ -79,6 +79,8 @@ jidoka update --version=v0.2.0  # a specific release
 
 This runs the control plane and one local runner on your machine with the `jidoka` binary
 from [Install](#install). To build from source instead, see [Development](docs/development.md).
+To keep agents away from your home folder and logins, run both in one container instead:
+see [Docker](docs/docker.md).
 You need Git, the GitHub CLI signed in with `gh auth login`, and a supported coding agent CLI on
 your `PATH` (`claude`, `codex`, `pi`, or `agy`). Give the GitHub CLI the `workflow` scope too, so
 jobs can push changes to `.github/workflows/`:
@@ -269,6 +271,7 @@ remote. See [Development](docs/development.md) and [CONTRIBUTING.md](CONTRIBUTIN
 | [Configuration](docs/configuration.md) | Every setting, plus evals, traces, and event export |
 | [Run API](docs/run-api.md) | Starting and following jobs from any system |
 | [Credentials](docs/credentials.md) | Which credential to use, and why |
+| [Docker](docs/docker.md) | Running the control plane and a runner in one container with one `docker run` |
 | [VM deployment](docs/vm-deployment.md) | Running and upgrading on a Linux VM |
 | [Cloud Run deployment](docs/cloud-run.md) | Running on Google Cloud Run with PostgreSQL |
 | [Runner protocol](docs/runner-protocol.md) | Writing your own runner with the Go SDK and the conformance suite |

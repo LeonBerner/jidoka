@@ -171,13 +171,19 @@ class ImageTests(unittest.TestCase):
     repo=Path(__file__).resolve().parents[2]
 
     def test_every_image_we_build_starts_from_a_digest(self):
-        dockerfiles=[self.repo/'deploy/kubernetes/runner.Dockerfile',self.repo/'deploy/kubernetes/control-plane.Dockerfile',self.repo/'deploy/cloudrun/Dockerfile']
+        dockerfiles=[self.repo/'deploy/docker/Dockerfile',self.repo/'deploy/kubernetes/control-plane.Dockerfile',self.repo/'deploy/cloudrun/Dockerfile']
         for dockerfile in dockerfiles:
+            stages=set()
             for line in re.findall(r'(?m)^FROM .*$',dockerfile.read_text()):
+                stage=re.fullmatch(r'FROM (\S+)( AS \S+)?',line)
+                if stage and stage.group(1) in stages:
+                    continue
                 self.assertRegex(line,r'^FROM (--platform=\S+ )?\S+:\S+@sha256:[0-9a-f]{64}( AS \S+)?$',dockerfile.name)
+                if ' AS ' in line:
+                    stages.add(line.rsplit(' AS ',1)[1])
 
     def test_the_runner_installs_the_agent_clis_from_the_lockfile(self):
-        dockerfile=(self.repo/'deploy/kubernetes/runner.Dockerfile').read_text()
+        dockerfile=(self.repo/'deploy/docker/Dockerfile').read_text()
         self.assertIn('npm ci',dockerfile)
         self.assertNotRegex(dockerfile,r'npm (install|i)\b')
         lock=json.loads((self.repo/'deploy/kubernetes/agent-clis/package-lock.json').read_text())

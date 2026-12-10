@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 )
 
 // bubblewrap enforces a Policy on Linux with bwrap. A step runs in namespaces
@@ -86,8 +87,10 @@ func bubblewrapCommand(launcher string, p Policy, command []string) []string {
 }
 
 // bubblewrapLauncher finds bwrap on this process's PATH and runs a trivial
-// sandbox with it, so a runner that cannot sandbox its steps fails at start.
-func bubblewrapLauncher() (string, error) {
+// sandbox with it as user, so a runner that cannot sandbox its steps fails at
+// start. Root can make namespaces where another user cannot, so the probe
+// runs as the user steps run as.
+func bubblewrapLauncher(user *syscall.Credential) (string, error) {
 	launcher, err := exec.LookPath("bwrap")
 	if errors.Is(err, exec.ErrDot) || (err == nil && !filepath.IsAbs(launcher)) {
 		return "", fmt.Errorf("sandbox: PATH finds bwrap at %s, relative to the working directory. Name its directory on PATH by an absolute path, or set sandbox.enabled: false in runner.yaml", launcher)
@@ -96,7 +99,9 @@ func bubblewrapLauncher() (string, error) {
 		return "", errors.New("sandbox: bwrap is not on PATH. Install the bubblewrap package, or set sandbox.enabled: false in runner.yaml")
 	}
 	probe := append(slices.Clone(bubblewrapNamespaces), "--ro-bind", "/", "/", "--proc", "/proc", "--dev", "/dev", "--", launcher, "--version")
-	output, err := exec.Command(launcher, probe...).CombinedOutput()
+	command := exec.Command(launcher, probe...)
+	command.SysProcAttr = &syscall.SysProcAttr{Credential: user}
+	output, err := command.CombinedOutput()
 	if err == nil {
 		return launcher, nil
 	}

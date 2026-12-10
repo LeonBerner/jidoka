@@ -339,3 +339,44 @@ func TestLoadRunnerRejectsSandboxItCannotApply(t *testing.T) {
 		}
 	}
 }
+
+// A local runner on Linux starts its steps as step_user, sandboxed or not,
+// and keeps the kind and isolation it has without one.
+func TestLoadRunnerReadsAStepUser(t *testing.T) {
+	onHost(t, "linux")
+	t.Setenv("HOME", t.TempDir())
+	for _, test := range []struct {
+		body      string
+		kind      string
+		isolation runnerv1.Isolation
+	}{
+		{"step_user: nobody\n", "local", runnerv1.IsolationNone},
+		{"step_user: nobody\nsandbox:\n  enabled: true\n", "local (bubblewrap)", runnerv1.IsolationProcess},
+	} {
+		runner, _, err := loadRunnerBody(t, runnerBase+test.body)
+		if err != nil {
+			t.Fatalf("%q: %v", test.body, err)
+		}
+		if runner.StepUser != "nobody" || runner.Kind() != test.kind || runner.Isolation() != test.isolation {
+			t.Fatalf("%q: step user %q, kind %q, isolation %v; want nobody, %s, %v", test.body, runner.StepUser, runner.Kind(), runner.Isolation(), test.kind, test.isolation)
+		}
+	}
+}
+
+func TestLoadRunnerRejectsAStepUserItCannotApply(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	const stepUser = "step_user: nobody\n"
+	for _, test := range []struct{ host, body, want string }{
+		{"linux", stepUser + "docker:\n  image: img:latest\n", "step_user: only a local runner starts steps as another user, and this runner is docker"},
+		{"linux", stepUser + "kubernetes:\n  secret: s\n", "step_user: only a local runner starts steps as another user, and this runner is kubernetes"},
+		{"linux", stepUser + "e2b:\n  template: jidoka-runner\n", "step_user: only a local runner starts steps as another user, and this runner is e2b"},
+		{"darwin", stepUser, "step_user: steps run as another user only on Linux, and this host runs darwin"},
+		{"linux", stepUser + "login: true\n", "step_user: a step that runs as another user cannot use this user's logins"},
+		{"linux", stepUser + "login:\n  copy: [.claude/skills]\nsandbox:\n  enabled: true\n", "step_user: a step that runs as another user cannot use this user's logins"},
+	} {
+		onHost(t, test.host)
+		if _, _, err := loadRunnerBody(t, runnerBase+test.body); err == nil || !strings.Contains(err.Error(), test.want) {
+			t.Fatalf("%s %q: error = %v, want %q", test.host, test.body, err, test.want)
+		}
+	}
+}

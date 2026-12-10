@@ -1,0 +1,132 @@
+#!/bin/bash
+# Starts Jidoka in one container. The control plane runs as jidoka and owns
+# /data. The runner runs as root, reads its token from /data and starts each
+# step as jidoka-step, which can read neither. When either process exits, the
+# other is stopped and the container exits, so Docker's restart policy starts
+# both again. docs/docker.md describes the variables.
+set -euo pipefail
+
+jidoka=/usr/local/bin/jidoka
+data=/data
+runner_config=/etc/jidoka/runner.yaml
+
+# The agent credentials a step gets when they are set.
+credentials=(CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY OPENAI_API_KEY)
+
+fail() {
+	echo "jidoka: $*" >&2
+	exit 1
+}
+
+# step_variables sets variables to the names a step gets: each credential that
+# is set, then each name in JIDOKA_RUNNER_ENV, which must be set.
+step_variables() {
+	local name names
+	variables=()
+	for name in "${credentials[@]}"; do
+		[[ -z ${!name-} ]] || variables+=("$name")
+	done
+	IFS=$', \t\n' read -ra names <<<"${JIDOKA_RUNNER_ENV-}"
+	for name in "${names[@]}"; do
+		[[ -n $name ]] || continue
+		[[ $name =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || fail "JIDOKA_RUNNER_ENV: $name is not a variable name"
+		[[ -n ${!name-} ]] || fail "JIDOKA_RUNNER_ENV names $name, which is not set. Pass it with docker run -e $name."
+		[[ " ${variables[*]} " == *" $name "* ]] || variables+=("$name")
+	done
+}
+
+# runner_yaml prints the runner's configuration.
+runner_yaml() {
+	local slots=${JIDOKA_SLOTS:-2}
+	[[ $slots =~ ^[1-9][0-9]*$ ]] || fail "JIDOKA_SLOTS must be a whole number above 0, not $slots"
+	echo "control_plane: http://127.0.0.1:7331"
+	echo "token_file: $data/.jidoka/runner.token"
+	echo "data_directory: /var/lib/jidoka-runner"
+	echo "slots: $slots"
+	echo "step_user: jidoka-step"
+	local IFS=,
+	echo "env: [${variables[*]}]"
+	case ${JIDOKA_SANDBOX:-false} in
+	true) printf 'sandbox:\n  enabled: true\n' ;;
+	false) ;;
+	*) fail "JIDOKA_SANDBOX must be true or false, not $JIDOKA_SANDBOX" ;;
+	esac
+}
+
+# control_plane_command sets as_jidoka to the command that runs jidoka as the
+# control plane's user, without the variables only steps get. It is one
+# command, so started in the background its PID is the control plane's.
+control_plane_command() {
+	local name
+	as_jidoka=(env)
+	for name in "${variables[@]}"; do
+		as_jidoka+=(-u "$name")
+	done
+	as_jidoka+=(/usr/local/sbin/jidoka)
+}
+
+# prepare_data gives /data to the control plane and, on the first start, runs
+# init there. A start that finds no runner token, the last file init writes,
+# runs it again, and init keeps the files that exist.
+prepare_data() {
+	chown jidoka:jidoka "$data"
+	chmod 0700 "$data"
+	find "$data" -xdev ! -user jidoka -exec chown -h jidoka:jidoka {} +
+	if [[ ! -e $data/.jidoka/runner.token ]]; then
+		"${as_jidoka[@]}" init "$data" --listen 0.0.0.0:7331 --public-url http://localhost:7331 >/dev/null
+		# The runner reads the runner.yaml this script writes, not this one.
+		rm -f "$data/runner.yaml"
+		echo "jidoka: ran jidoka init in $data"
+	fi
+}
+
+wait_for_control_plane() {
+	local status=0
+	for _ in $(seq 300); do
+		curl -fs -o /dev/null http://127.0.0.1:7331/healthz && return
+		if ! kill -0 "$control_plane" 2>/dev/null; then
+			wait "$control_plane" || status=$?
+			exit $((status == 0 ? 1 : status))
+		fi
+		sleep 0.2
+	done
+	fail "the control plane did not answer on 127.0.0.1:7331 within a minute"
+}
+
+# stop stops the runner first, so it can report the runs it holds while the
+# control plane still answers, and then the control plane.
+stop() {
+	trap - TERM INT
+	local pid
+	for pid in "${runner-}" "${control_plane-}"; do
+		[[ -n $pid ]] || continue
+		kill -TERM "$pid" 2>/dev/null || true
+		wait "$pid" 2>/dev/null || true
+	done
+}
+
+main() {
+	[[ $EUID -eq 0 ]] || fail "start this container as root. It runs the control plane as jidoka and each step as jidoka-step."
+	step_variables
+	control_plane_command
+	install -d -m 0700 "$(dirname "$runner_config")"
+	(umask 077 && runner_yaml >"$runner_config.tmp")
+	mv "$runner_config.tmp" "$runner_config"
+	prepare_data
+
+	trap 'stop; exit 0' TERM INT
+	"${as_jidoka[@]}" start --config "$data/config.yaml" &
+	control_plane=$!
+	wait_for_control_plane
+	HOME=/root "$jidoka" runner start --config "$runner_config" &
+	runner=$!
+
+	local status=0
+	wait -n "$control_plane" "$runner" || status=$?
+	stop
+	exit $((status == 0 ? 1 : status))
+}
+
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
+	main "$@"
+fi

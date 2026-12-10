@@ -7,10 +7,13 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	jidokaexamples "github.com/LeonBerner/jidoka/examples"
@@ -20,6 +23,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/spf13/cobra"
+	"go.yaml.in/yaml/v3"
 )
 
 const (
@@ -39,10 +43,12 @@ var (
 )
 
 type initOptions struct {
-	repos   []string
-	handle  string
-	login   bool
-	sandbox bool
+	repos     []string
+	handle    string
+	listen    string
+	publicURL string
+	login     bool
+	sandbox   bool
 }
 
 func newInitCommand(options *commandOptions) *cobra.Command {
@@ -65,6 +71,8 @@ func newInitCommand(options *commandOptions) *cobra.Command {
 	}
 	command.Flags().StringSliceVar(&initOpts.repos, "repo", nil, "GitHub repository to allow, as owner/name (repeatable)")
 	command.Flags().StringVar(&initOpts.handle, "handle", "", "GitHub login that commits and comments are made under")
+	command.Flags().StringVar(&initOpts.listen, "listen", "", "address the control plane listens on, as host:port (default 127.0.0.1:7331)")
+	command.Flags().StringVar(&initOpts.publicURL, "public-url", "", "URL people and runners reach the control plane at, such as https://jidoka.example.com")
 	command.Flags().BoolVar(&initOpts.login, "login", false, "configure runner.yaml with env: [] and login: true to use this machine's CLI logins (with the sandbox, copied into each run's private home)")
 	command.Flags().BoolVar(&initOpts.sandbox, "sandbox", false, "configure runner.yaml to run every step in the sandbox: Seatbelt on macOS, bubblewrap on Linux")
 	return command
@@ -72,6 +80,20 @@ func newInitCommand(options *commandOptions) *cobra.Command {
 
 func validateInitOptions(opts initOptions, handleChanged bool) (initOptions, error) {
 	cleaned := initOptions{login: opts.login, sandbox: opts.sandbox}
+	if opts.listen != "" {
+		_, port, err := net.SplitHostPort(opts.listen)
+		if number, portErr := strconv.Atoi(port); err != nil || portErr != nil || number < 1 || number > 65535 {
+			return initOptions{}, fmt.Errorf("invalid --listen %q: expected host:port, such as 0.0.0.0:7331", opts.listen)
+		}
+		cleaned.listen = opts.listen
+	}
+	if opts.publicURL != "" {
+		parsed, err := url.Parse(opts.publicURL)
+		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+			return initOptions{}, fmt.Errorf("invalid --public-url %q: expected an http or https URL", opts.publicURL)
+		}
+		cleaned.publicURL = opts.publicURL
+	}
 	handle := strings.TrimSpace(opts.handle)
 	if handleChanged || handle != "" {
 		if !initHandlePattern.MatchString(handle) {
@@ -151,6 +173,23 @@ func customizeInitialFile(name string, body []byte, opts initOptions) ([]byte, e
 }
 
 func customizeInitConfig(body []byte, opts initOptions) ([]byte, error) {
+	for _, setting := range []struct{ placeholder, key, value string }{
+		{"\n  listen: 127.0.0.1:7331\n", "listen", opts.listen},
+		{"\n  # public_url: https://jidoka.example.com\n", "public_url", opts.publicURL},
+	} {
+		if setting.value == "" {
+			continue
+		}
+		if !bytes.Contains(body, []byte(setting.placeholder)) {
+			return nil, fmt.Errorf("customize config.yaml: default server.%s placeholder not found", setting.key)
+		}
+		// Marshal quotes a value YAML would read otherwise, such as [::]:7331.
+		value, err := yaml.Marshal(setting.value)
+		if err != nil {
+			return nil, err
+		}
+		body = bytes.Replace(body, []byte(setting.placeholder), []byte("\n  "+setting.key+": "+strings.TrimSpace(string(value))+"\n"), 1)
+	}
 	if opts.handle != "" {
 		target := []byte("\n  handle: jidoka-bot\n")
 		if !bytes.Contains(body, target) {

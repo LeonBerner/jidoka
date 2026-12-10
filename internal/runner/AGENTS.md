@@ -17,7 +17,15 @@ uses it.
   off hooks, filters, drivers, helpers, signing and command-running transports, and never looks
   inside submodules, because a step can write anything into `.git`.
 - Treat a step's control directory as hostile. `readControlBytes` opens no link, only a regular
-  file, within a size limit. Read control files through it.
+  file, within a size limit. Read control files through it, and write and remove them through
+  `writeControlFile` and `removeControlFile`, which follow no link a step left
+  (`TestARestoredControlFileReplacesALinkAStepLeft`).
+- With `Workspace.User` set, every step runs as that user. So do the git `workspaceGit` runs and
+  the `ps` scan that finds a step's detached processes by their mark, which a root runner
+  without `CAP_SYS_PTRACE` cannot read. The user owns what the runner writes for steps: the
+  run's directory, which `Chown` gives away deepest first before the first step, restored
+  control files, and a checkpoint's temporary index. The tests are
+  `local_step_user_linux_test.go` in `internal/agentrunner`.
 - `usage.json` has its own bound, `maxUsageFile` (1 MiB), because an agent's 512 tool calls
   outgrow the 64 KiB of a control file. Agents that cannot be decoded do not cost the step its
   tokens and cost (`TestAStepWithManyToolCallsKeepsItsUsage`).

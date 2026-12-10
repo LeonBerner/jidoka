@@ -9,7 +9,9 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -trimpath -ldflags="-
 
 FROM golang:1.26.11-bookworm@sha256:ea47ee45f1284d60f9cc09cb2c3bb4f508c256b640bd8bb30342ff13d1adcb52 AS target-toolchain
 
-FROM node:22.22.2-bookworm-slim@sha256:9f6d5975c7dca860947d3915877f85607946403fc55349f39b4bc3688448bb6e
+# The runner image, ghcr.io/leonberner/jidoka-runner: what a Docker, Kubernetes
+# or E2B runner runs each run in. Build it with --target runner.
+FROM node:22.22.2-bookworm-slim@sha256:9f6d5975c7dca860947d3915877f85607946403fc55349f39b4bc3688448bb6e AS runner
 ARG TARGETARCH
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git curl python3 build-essential procps && rm -rf /var/lib/apt/lists/*
 COPY deploy/kubernetes/agent-clis/package.json deploy/kubernetes/agent-clis/package-lock.json /opt/agent-clis/
@@ -38,3 +40,25 @@ RUN /bin/bash -lc 'test "$(command -v go)" = /usr/local/bin/go && command -v gof
 WORKDIR /source
 ENTRYPOINT ["jidoka"]
 CMD ["inside", "run"]
+
+# Jidoka in one container, ghcr.io/leonberner/jidoka: the control plane runs as
+# jidoka (UID 7331) and owns /data, and a local runner runs as root and starts
+# each step as jidoka-step (UID 1000). No program in it is setuid, so a step
+# has no way back to another user. See docs/docker.md.
+FROM runner
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends tini bubblewrap && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid 7331 jidoka \
+    && useradd --uid 7331 --gid 7331 --home-dir /data --no-create-home --shell /usr/sbin/nologin jidoka \
+    && groupmod --new-name jidoka-step node \
+    && usermod --login jidoka-step --home /home/jidoka-step --shell /usr/sbin/nologin node \
+    && install -d -o jidoka -g jidoka -m 0700 /data \
+    && find / -xdev -type f -perm /6000 -exec chmod a-s {} +
+COPY deploy/docker/entrypoint.sh /usr/local/lib/jidoka/entrypoint.sh
+COPY deploy/docker/jidoka /usr/local/sbin/jidoka
+ENV HOME=/root
+WORKDIR /data
+VOLUME /data
+EXPOSE 7331
+ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/lib/jidoka/entrypoint.sh"]
+CMD []

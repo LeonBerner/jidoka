@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 )
 
 // SandboxExec is Apple's sandbox launcher. It is always called by absolute
@@ -109,8 +110,8 @@ func (p Policy) profile() string {
 
 // seatbeltLauncher applies a trivial profile. It fails when this process
 // cannot sandbox its children, as inside another sandbox: Seatbelt profiles
-// do not nest.
-func seatbeltLauncher() (string, error) {
+// do not nest. Steps run as another user only on Linux, so it ignores user.
+func seatbeltLauncher(*syscall.Credential) (string, error) {
 	output, err := exec.Command(SandboxExec, "-p", "(version 1)(allow default)", "--", "/usr/bin/true").CombinedOutput()
 	if err == nil {
 		return SandboxExec, nil
