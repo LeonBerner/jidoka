@@ -9,15 +9,20 @@ One skill, [`core`](core/SKILL.md), is the router. An agent reads it at the star
 it sends the agent to:
 
 - **A playbook** for the kind of work: [bug fix](core/playbooks/bug-fix.md),
-  [feature](core/playbooks/feature.md), [refactoring](core/playbooks/refactoring.md) or
-  [investigation](core/playbooks/investigation.md).
+  [feature](core/playbooks/feature.md), [refactoring](core/playbooks/refactoring.md),
+  [performance](core/playbooks/performance.md), [investigation](core/playbooks/investigation.md),
+  [formal verification](core/playbooks/formal-verification.md) or
+  [authoring a skill](core/playbooks/authoring-a-skill.md).
 - **A principle** when its trigger fires, such as [fix root causes](core/references/principles/fix-root-causes.md)
   or [show the check fails](core/references/principles/show-the-check-fails.md). The router holds
   one line per principle, and the agent opens the file only when it needs it.
+- **Review mode** when the agent judges a change instead of making one: it looks for what the
+  change breaks outside the diff and tests the facts its safety rests on.
 
 The skills never ask a person directly. They say "decide and record the choice", and your
 environment says what recording means: an interactive session asks you, and a headless one writes
-the choice down.
+the choice down. At the end, the agent reports the playbook it followed and why, the principles
+that changed a decision, and the checks it ran. Your environment says where that report goes.
 
 ## Install
 
