@@ -191,8 +191,10 @@ func TestCheckRuntimeValidatesInstalledRuntimesAndLogsLinuxNote(t *testing.T) {
 
 	t.Run("vanilla docker does not log linux note on darwin", func(t *testing.T) {
 		var log bytes.Buffer
+		cfg := fixtureConfig()
+		cfg.Network = "jidoka-egress"
 		c := Connector{
-			Config: fixtureConfig(),
+			Config: cfg,
 			goos:   "darwin",
 			runCmd: func(context.Context, []string, int, ...string) ([]byte, error) {
 				return []byte(`{"runc":{"path":"runc"}}`), nil
@@ -209,7 +211,7 @@ func TestCheckRuntimeValidatesInstalledRuntimesAndLogsLinuxNote(t *testing.T) {
 	t.Run("configured runsc succeeds when installed", func(t *testing.T) {
 		var log bytes.Buffer
 		cfg := fixtureConfig()
-		cfg.Runtime = "runsc"
+		cfg.Runtime, cfg.Network = "runsc", "jidoka-egress"
 		c := Connector{
 			Config: cfg,
 			goos:   "linux",
@@ -222,6 +224,27 @@ func TestCheckRuntimeValidatesInstalledRuntimesAndLogsLinuxNote(t *testing.T) {
 		}
 		if log.Len() != 0 {
 			t.Fatalf("unexpected note when runsc is configured: %q", log.String())
+		}
+	})
+
+	t.Run("an unset network warns that steps reach the metadata address", func(t *testing.T) {
+		for network, warns := range map[string]bool{"": true, "jidoka-egress": false} {
+			var log bytes.Buffer
+			cfg := fixtureConfig()
+			cfg.Runtime, cfg.Network = "runsc", network
+			c := Connector{
+				Config: cfg,
+				goos:   "darwin",
+				runCmd: func(context.Context, []string, int, ...string) ([]byte, error) {
+					return []byte(`{"runsc":{"path":"/usr/bin/runsc"}}`), nil
+				},
+			}
+			if err := c.CheckRuntime(t.Context(), &log); err != nil {
+				t.Fatal(err)
+			}
+			if got := strings.Contains(log.String(), "docker.network is unset") && strings.Contains(log.String(), "169.254.169.254"); got != warns {
+				t.Fatalf("network %q: log = %q, want a warning: %t", network, log.String(), warns)
+			}
 		}
 	})
 

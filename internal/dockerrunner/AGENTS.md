@@ -16,6 +16,8 @@ Runs each run in its own hardened, ephemeral Docker container. See [Runners](../
   (`TestBuildRunArgsHardenedDefaults`, `TestProbeHarnessesUsesHardenedContainer`).
 - Secret values (`GH_TOKEN`, `env` variables, a proxy URL with credentials) reach the container as
   a bare `-e NAME` from the process environment, never in argv or `request.json`.
+- `CheckRuntime` warns at startup when `docker.network` is unset, since a container on Docker's
+  default bridge reaches what the host reaches, a cloud metadata address included.
 - Cancel and timeout run `docker rm -f`. `SweepOrphans` removes only containers with this runner's
   ID label (`TestSweepOrphansRemovesOnlyScopedManagedContainers`).
 - Reads from the exchange directory reject links and FIFOs and are bounded, since a step can

@@ -348,7 +348,7 @@ slots: 2
 docker:
   image: ghcr.io/leonberner/jidoka-runner:latest
   runtime: ""            # default vanilla Docker (runc); set "runsc" for gVisor
-  network: ""            # optional Docker network (e.g. internal bridge with egress proxy)
+  network: ""            # Docker network; unset reaches what the host reaches (see Network)
   proxy_url: ""          # optional HTTP egress proxy URL
   memory: "4g"           # default container memory limit
   cpus: 2                # default CPU limit
@@ -411,8 +411,30 @@ jidoka runner check --repo owner/name --config runner.yaml
 jidoka runner start --config runner.yaml
 ```
 
+### Network
+
+With `network` unset, each container joins Docker's default bridge and reaches whatever the host
+reaches: the internet, the host's local network and, on a cloud VM, the metadata address
+`169.254.169.254`, which can hand out the VM's own credentials. The runner warns at startup when
+`network` is unset.
+
 To restrict outbound traffic, attach the container to an internal Docker bridge with `network:`
-and point `proxy_url:` at an HTTP CONNECT egress proxy.
+and point `proxy_url:` at an HTTP CONNECT egress proxy. An internal bridge has no route out, so
+the containers reach only the proxy:
+
+```sh
+docker network create --internal jidoka-egress
+```
+
+To keep the default bridge but block the metadata address, drop it in Docker's `DOCKER-USER`
+chain, which Docker leaves to you and checks before its own rules:
+
+```sh
+sudo iptables -I DOCKER-USER -d 169.254.169.254 -j DROP
+```
+
+Make the rule persistent with your distribution's firewall tooling. On AWS, requiring IMDSv2 with
+a hop limit of 1 also keeps containers on a bridge from reading the metadata service.
 
 ## Kubernetes runner
 
@@ -464,6 +486,13 @@ common package registries and GitHub's hosts (`github.com`, `api.github.com`,
 `codeload.github.com` and `uploads.github.com`). To allow more hosts, such as a
 [Forgejo](forgejo.md) server or a private package registry, add them to `allowed_hosts` and run
 `kubernetes install` again.
+
+The proxy is not the only way out. The `agent-isolation` NetworkPolicy also lets a step query the
+cluster's DNS (`kube-dns`, and a node-local cache at `169.254.20.10`), which looks up any name on
+the internet for it. A step can carry data out in the names it looks up, so treat DNS as a path
+out of the cluster for whatever a run can read. Steps need DNS only to find the proxy. To close
+the path, have the cluster's resolver answer the agent namespace only for the cluster's own names,
+or watch the queries that come from it.
 
 ### Running the runner in the cluster
 
