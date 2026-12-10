@@ -4,7 +4,7 @@
 FROM node:22.22.2-bookworm-slim@sha256:9f6d5975c7dca860947d3915877f85607946403fc55349f39b4bc3688448bb6e AS node
 
 # Bookworm's Git 2.39 predates hooks set in config, which the runner's workspace tests plant.
-FROM golang:1.26.11-bookworm@sha256:ea47ee45f1284d60f9cc09cb2c3bb4f508c256b640bd8bb30342ff13d1adcb52 AS git
+FROM golang:1.26.12-bookworm@sha256:3b99e9aac875be108f84977411858dff8155b1ee26f154a4c025139f7b3353ff AS git
 ARG GIT_VERSION=2.56.1
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 RUN apt-get update \
@@ -17,7 +17,7 @@ RUN apt-get update \
     && tar -xJf "git-${GIT_VERSION}.tar.xz" \
     && make -C "git-${GIT_VERSION}" -j"$(nproc)" prefix=/usr/local NO_OPENSSL=1 NO_RUST=1 NO_TCLTK=1 NO_GETTEXT=1 NO_PYTHON=1 DESTDIR=/out install
 
-FROM golang:1.26.11-bookworm@sha256:ea47ee45f1284d60f9cc09cb2c3bb4f508c256b640bd8bb30342ff13d1adcb52
+FROM golang:1.26.12-bookworm@sha256:3b99e9aac875be108f84977411858dff8155b1ee26f154a4c025139f7b3353ff
 ARG TARGETARCH
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
