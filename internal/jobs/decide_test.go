@@ -150,6 +150,9 @@ var events = []struct {
 		return RunEnded{Run: "run_2", Status: runs.Failed, Refused: "Jidoka could not load the saved checkpoint for this run.", Retry: policies}
 	}},
 	{"cannot run", func(Job) Event { return CannotRun{Reason: `Pipeline "fix" is not in the factory.`} }},
+	{"queue timed out", func(Job) Event {
+		return QueueTimedOut{Run: "run_2", Timeout: 30 * time.Minute, Reason: "no online runner has label gpu"}
+	}},
 	{"input added", func(Job) Event {
 		return InputAdded{Input: Input{Kind: "comment", By: "ana", Body: "Also fix the docs."}}
 	}},

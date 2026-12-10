@@ -22,7 +22,8 @@ const (
 	Succeeded State = "succeeded"
 	// Failed stopped at a step that failed, or never started.
 	Failed State = "failed"
-	// Cancelled was stopped by a person, or before it was claimed.
+	// Cancelled was stopped by a person, or before it was claimed: by a person,
+	// or because no runner claimed it within its queue timeout.
 	Cancelled State = "cancelled"
 	// TimedOut ran past its deadline.
 	TimedOut State = "timed_out"
@@ -70,6 +71,10 @@ type LeaseLost struct{}
 // Cancel is a person cancelling the run's job.
 type Cancel struct{}
 
+// QueueTimedOut is the queue timeout of a queued run passing before any runner
+// claimed it.
+type QueueTimedOut struct{}
+
 // Ended is a runner saying the run ended in Reported. Turn says the run's job
 // is still working, so the run is its current turn.
 type Ended struct {
@@ -77,9 +82,10 @@ type Ended struct {
 	Turn     bool
 }
 
-func (Claimed) String() string   { return "claimed" }
-func (LeaseLost) String() string { return "lease lost" }
-func (Cancel) String() string    { return "cancel" }
+func (Claimed) String() string       { return "claimed" }
+func (LeaseLost) String() string     { return "lease lost" }
+func (Cancel) String() string        { return "cancel" }
+func (QueueTimedOut) String() string { return "queue timed out" }
 func (e Ended) String() string {
 	if e.Turn {
 		return fmt.Sprintf("ended %s, its job's turn", e.Reported)
@@ -120,6 +126,11 @@ func Decide(run Run, event Event) (Run, error) {
 		default:
 			return run, illegal
 		}
+	case QueueTimedOut:
+		if run.State != Queued {
+			return run, illegal
+		}
+		run.State = Cancelled
 	case LeaseLost:
 		if run.State != Running {
 			return run, illegal

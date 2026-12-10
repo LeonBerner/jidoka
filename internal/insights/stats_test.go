@@ -17,7 +17,7 @@ import (
 // runMinutes after that, moving the job to state.
 func timedRun(t *testing.T, store fixture, at *time.Time, job jobstore.Job, status runs.State, state jobs.State, waitMinutes, runMinutes int) {
 	t.Helper()
-	if _, err := store.QueueRun(t.Context(), job.ID, "claude", nil); err != nil {
+	if _, err := store.QueueRun(t.Context(), job.ID, "claude", nil, 0); err != nil {
 		t.Fatal(err)
 	}
 	*at = at.Add(time.Duration(waitMinutes) * time.Minute)
@@ -98,7 +98,7 @@ func TestStatsLeaveAGatePauseOutOfTheSuccessRate(t *testing.T) {
 	timedRun(t, store, &now, succeeded, runs.Succeeded, jobs.Done, 1, 5)
 
 	waiting := createJob(t, store, "api:stats-wait")
-	if _, err := store.QueueRun(t.Context(), waiting.ID, "claude", nil); err != nil {
+	if _, err := store.QueueRun(t.Context(), waiting.ID, "claude", nil, 0); err != nil {
 		t.Fatal(err)
 	}
 	claim, err := store.ClaimRun(t.Context(), "runner", []string{"claude"}, now.Add(time.Hour), func(_ runstore.Run, candidate jobstore.Job) bool { return candidate.ID == waiting.ID })
@@ -136,7 +136,7 @@ func runTo(t *testing.T, store fixture, job jobstore.Job, end runEnd, stages ...
 
 func runWithStatus(t *testing.T, store fixture, job jobstore.Job, status runs.State, end runEnd, stages ...runnerv1.StageResult) {
 	t.Helper()
-	if _, err := store.QueueRun(t.Context(), job.ID, "claude", nil); err != nil {
+	if _, err := store.QueueRun(t.Context(), job.ID, "claude", nil, 0); err != nil {
 		t.Fatal(err)
 	}
 	claim, err := store.ClaimRun(t.Context(), "runner", []string{"claude"}, time.Now().Add(time.Hour), nil)

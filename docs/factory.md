@@ -51,6 +51,7 @@ the same steps in the same order. `default_pipeline` in `config.yaml` picks the 
 # pipelines/default.yaml
 description: Clone the repository, run Claude Code on the prompt and open one pull request.
 timeout: 60m          # all steps together; optional
+queue_timeout: 4h     # how long a run may wait for a runner; optional
 runs_on: [macos]      # optional; require runner labels (omit to match any runner)
 isolation: process    # optional; the least isolation a runner must give (omit to match any runner)
 
@@ -73,6 +74,17 @@ shows it, with the steps, under the pipeline picker.
 `isolation` is the least isolation a runner must give to take the pipeline's jobs: `none`,
 `process`, `container`, `gvisor` or `microvm`, weakest first. Any other value fails the load.
 [Isolation](runners.md#isolation) says which runner gives which level.
+
+`queue_timeout` is how long a run may wait for a runner, a positive duration such as `4h`. It
+overrides `server.queue_timeout` in `config.yaml`, and with neither set a run waits as long as it
+takes. A `timeout` counts only the time a run runs, so without a queue timeout a run that no
+online runner can take stays queued for good. Every run counts: the first, a retry, a rerun, a
+resumed run and a merge gate run. A run that no runner has claimed when its queue timeout passes
+is cancelled and its job fails, with an error that names what no online runner had (a label, a
+harness or the isolation) or says that no runner was online. The job does not retry, since its
+run would only wait again, and its tracker and `notify.webhook` hear of the failure as of any
+other. A run keeps the queue timeout it was queued with, so a reload or a restart of the control
+plane does not change it, and a runner that claims the run a moment before it passes keeps it.
 
 A step has one of `run`, `agent`, `gate`, or `trigger`. `run` is shell; use `run: |` for more
 than one line. `agent` names a file in `agents/`, and the step runs `jidoka agent <name>`.
@@ -148,7 +160,7 @@ harness: agy
 model: gemini-4-neon-high
 ```
 
-`extends` inherits the base pipeline's steps, `timeout`, `harness`, `model`, `runs_on`, `isolation`, `inputs`,
+`extends` inherits the base pipeline's steps, `timeout`, `queue_timeout`, `harness`, `model`, `runs_on`, `isolation`, `inputs`,
 `on_merge`, `retry`, `merge_gate_run` and (when omitted) `description`. Set `runs_on:` on the child pipeline to replace the
 inherited host labels (or `runs_on: []` to clear them and match any runner). Set `isolation:` on the
 child to replace the inherited level, even with a weaker one (`isolation: none` matches any runner). Set `on_merge:` on

@@ -48,7 +48,7 @@ func finishedJob(t *testing.T, intake *Intake, key, base string) jobstore.Job {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := intake.Store.QueueRun(t.Context(), job.ID, runnerv1.StepsHarness, nil); err != nil {
+	if _, err := intake.Store.QueueRun(t.Context(), job.ID, runnerv1.StepsHarness, nil, 0); err != nil {
 		t.Fatal(err)
 	}
 	claim, err := intake.Store.ClaimRun(t.Context(), "runner", []string{runnerv1.StepsHarness}, time.Now().Add(time.Hour), nil)

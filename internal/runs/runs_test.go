@@ -17,7 +17,7 @@ var update = flag.Bool("update", false, "rewrite testdata/decide.golden from Dec
 func TestDecideMatchesTheGoldenTable(t *testing.T) {
 	var out bytes.Buffer
 	fmt.Fprintln(&out, "# Every run state against every event, from Decide. Rewrite with -update.")
-	events := []Event{Claimed{}, Cancel{}, LeaseLost{}}
+	events := []Event{Claimed{}, Cancel{}, QueueTimedOut{}, LeaseLost{}}
 	for _, reported := range append(States[:len(States):len(States)], "lost") {
 		events = append(events, Ended{Reported: reported}, Ended{Reported: reported, Turn: true})
 	}

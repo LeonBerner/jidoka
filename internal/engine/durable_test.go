@@ -16,6 +16,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
@@ -67,11 +68,13 @@ func (d durableDatabase) engine(t *testing.T) *Engine {
 		Store:     store,
 		Runs:      runStore,
 		Snapshots: factory.NewStore(db, store),
+		Fleet:     fleet.New(db, runStore),
 		Factory: &factory.Factory{Pipelines: map[string]factory.Pipeline{
-			"default":       testPipeline(),
-			"merging":       mergingPipeline(),
-			"gated":         gatedPipeline("gated", 0),
-			"gated-briefly": gatedPipeline("gated-briefly", 5*time.Second),
+			"default":        testPipeline(),
+			"queued-briefly": waitsForAGPU(5 * time.Second),
+			"merging":        mergingPipeline(),
+			"gated":          gatedPipeline("gated", 0),
+			"gated-briefly":  gatedPipeline("gated-briefly", 5*time.Second),
 			"retrying": retryingPipeline("retrying", factory.Retry{
 				RunnerLost: every(2, 100*time.Millisecond),
 				RunFailed:  every(1, time.Second),
@@ -319,6 +322,69 @@ func TestADurableGateTimesOutOnceAcrossARestart(t *testing.T) {
 	if workflows := workflowsOf(t, d, job.ID); len(workflows) != 1 {
 		t.Fatalf("the job had %d workflows, want the one the restart recovered", len(workflows))
 	}
+}
+
+// The run keeps its queue timeout and DBOS keeps the workflow's wait for it, so
+// a leader that starts again fails the job when the run was due: once, and not
+// before, and not a whole timeout after the restart.
+func TestADurableQueueTimesOutOnceAcrossARestart(t *testing.T) {
+	db := newDurableDatabase(t)
+	e := db.engine(t)
+	d := db.durable(t, e)
+	stop := lead(t, d)
+	job := startDurableJob(t, d, "queued-briefly")
+	var run runstore.Run
+	within(t, "the job's run to be queued", func() bool {
+		found, queued, err := e.Runs.QueuedFor(t.Context(), job.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		run = found
+		return queued
+	})
+	deadline := *run.QueueTimeoutAt
+	waitsForARunner(t, d, job.ID)
+	stop()
+
+	// A restart that forgot the deadline would wait the run's whole queue
+	// timeout again, until 3 s after it.
+	time.Sleep(time.Until(deadline.Add(-2 * time.Second)))
+	lead(t, d)
+	reaches(t, e, job.ID, jobs.Failed)
+	ended, err := e.Runs.Get(t.Context(), run.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ended.Status != runs.Cancelled || ended.EndedAt.Before(deadline) || ended.EndedAt.After(deadline.Add(2*time.Second)) {
+		t.Fatalf("run = %+v, deadline %s", ended, deadline)
+	}
+	if message := lastMessage(t, e, job.ID); message != "No runner took the run within its 5s queue timeout, because no runner was online." {
+		t.Fatalf("message = %q", message)
+	}
+	ends(t, d, job.ID)
+	if events := eventsOf(t, e, job.ID); events[eventsv1.QueueTimedOut] != 1 {
+		t.Fatalf("events = %v", events)
+	}
+	if workflows := workflowsOf(t, d, job.ID); len(workflows) != 1 {
+		t.Fatalf("the job had %d workflows, want the one the restart recovered", len(workflows))
+	}
+}
+
+// waitsForARunner waits until the job's workflow has queued its run and waits
+// for a wake or the run's queue timeout, which DBOS keeps.
+func waitsForARunner(t *testing.T, d *Durable, jobID string) {
+	t.Helper()
+	within(t, "the job's workflow to wait for a runner", func() bool {
+		workflows := workflowsOf(t, d, jobID)
+		if len(workflows) != 1 {
+			return false
+		}
+		recorded, err := dbos.GetWorkflowSteps(d.client, workflows[0].ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(recorded) > 0 && recorded[len(recorded)-1].StepName == "DBOS.sleep"
+	})
 }
 
 // A pull request handed over to the control plane merges once its checks pass,

@@ -3,6 +3,7 @@
 ## queued
 queued | claimed | -> running
 queued | cancel | -> cancelled
+queued | queue timed out | -> cancelled
 queued | lease lost | illegal
 queued | ended queued | illegal
 queued | ended queued, its job's turn | illegal
@@ -26,6 +27,7 @@ queued | ended lost, its job's turn | illegal
 ## running
 running | claimed | illegal
 running | cancel | -> running, cancel requested
+running | queue timed out | illegal
 running | lease lost | -> interrupted
 running | ended queued | illegal
 running | ended queued, its job's turn | illegal
@@ -49,6 +51,7 @@ running | ended lost, its job's turn | illegal
 ## running (cancel requested)
 running (cancel requested) | claimed | illegal
 running (cancel requested) | cancel | -> running
+running (cancel requested) | queue timed out | illegal
 running (cancel requested) | lease lost | -> interrupted
 running (cancel requested) | ended queued | illegal
 running (cancel requested) | ended queued, its job's turn | illegal
@@ -72,6 +75,7 @@ running (cancel requested) | ended lost, its job's turn | illegal
 ## waiting
 waiting | claimed | illegal
 waiting | cancel | illegal
+waiting | queue timed out | illegal
 waiting | lease lost | illegal
 waiting | ended queued | illegal
 waiting | ended queued, its job's turn | illegal
@@ -95,6 +99,7 @@ waiting | ended lost, its job's turn | illegal
 ## succeeded
 succeeded | claimed | illegal
 succeeded | cancel | illegal
+succeeded | queue timed out | illegal
 succeeded | lease lost | illegal
 succeeded | ended queued | illegal
 succeeded | ended queued, its job's turn | illegal
@@ -118,6 +123,7 @@ succeeded | ended lost, its job's turn | illegal
 ## failed
 failed | claimed | illegal
 failed | cancel | illegal
+failed | queue timed out | illegal
 failed | lease lost | illegal
 failed | ended queued | illegal
 failed | ended queued, its job's turn | illegal
@@ -141,6 +147,7 @@ failed | ended lost, its job's turn | illegal
 ## cancelled
 cancelled | claimed | illegal
 cancelled | cancel | illegal
+cancelled | queue timed out | illegal
 cancelled | lease lost | illegal
 cancelled | ended queued | illegal
 cancelled | ended queued, its job's turn | illegal
@@ -164,6 +171,7 @@ cancelled | ended lost, its job's turn | illegal
 ## timed_out
 timed_out | claimed | illegal
 timed_out | cancel | illegal
+timed_out | queue timed out | illegal
 timed_out | lease lost | illegal
 timed_out | ended queued | illegal
 timed_out | ended queued, its job's turn | illegal
@@ -187,6 +195,7 @@ timed_out | ended lost, its job's turn | illegal
 ## interrupted
 interrupted | claimed | illegal
 interrupted | cancel | illegal
+interrupted | queue timed out | illegal
 interrupted | lease lost | illegal
 interrupted | ended queued | illegal
 interrupted | ended queued, its job's turn | illegal

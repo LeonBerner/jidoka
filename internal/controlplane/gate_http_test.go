@@ -49,7 +49,7 @@ func gatedFactory() *factory.Factory {
 func pauseJobAtGate(t *testing.T, f *fixture, key, details string) jobstore.Job {
 	t.Helper()
 	created := f.run(t, key)
-	if _, err := f.store.QueueRun(t.Context(), created.Id, runnerv1.StepsHarness, nil); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), created.Id, runnerv1.StepsHarness, nil, 0); err != nil {
 		t.Fatal(err)
 	}
 	runReq, err := f.server.engine.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
@@ -233,7 +233,7 @@ func TestGateApproveAndDeny(t *testing.T) {
 	}
 
 	// The resumed run picks up from "implement" with the saved checkpoint.
-	if _, err := f.store.QueueRun(t.Context(), waiting1.ID, runnerv1.StepsHarness, nil); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), waiting1.ID, runnerv1.StepsHarness, nil, 0); err != nil {
 		t.Fatal(err)
 	}
 	resumed, err := f.server.engine.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
@@ -347,7 +347,7 @@ func TestGateRBACAndTokens(t *testing.T) {
 		if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := of.store.QueueRun(t.Context(), created.Job.ID, runnerv1.StepsHarness, nil); err != nil {
+		if _, err := of.store.QueueRun(t.Context(), created.Job.ID, runnerv1.StepsHarness, nil, 0); err != nil {
 			t.Fatal(err)
 		}
 		runReq, err := of.server.engine.Assign(t.Context(), "vm-runner", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})

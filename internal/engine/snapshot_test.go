@@ -100,7 +100,7 @@ func TestAReloadChangesOnlyTheRunsQueuedAfterIt(t *testing.T) {
 	before := newJob(t, e, "before")
 	queueRuns(t, e)
 
-	e.Reload(loadSources(t, sourcesWith(quickPipeline, "rules two")), 5*time.Minute, "bot-two", false, 0, e.Forges)
+	e.Reload(loadSources(t, sourcesWith(quickPipeline, "rules two")), 5*time.Minute, 0, "bot-two", false, 0, e.Forges)
 	after := newJob(t, e, "after")
 	queueRuns(t, e)
 
@@ -130,7 +130,7 @@ func TestARunKeepsTheSkillsItWasQueuedWith(t *testing.T) {
 	newJob(t, e, "api")
 	queueRuns(t, e)
 
-	e.Reload(withSkill("After."), 5*time.Minute, "bot-two", false, 0, e.Forges)
+	e.Reload(withSkill("After."), 5*time.Minute, 0, "bot-two", false, 0, e.Forges)
 	request, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}})
 	if err != nil || request == nil {
 		t.Fatalf("request = %+v, err = %v", request, err)
@@ -144,7 +144,7 @@ func TestARunWithoutASnapshotUsesTheCurrentFactory(t *testing.T) {
 	e := newSnapshotEngine(t, loadSources(t, sourcesWith(shipPipeline, "rules one")))
 	job := newJob(t, e, "api")
 	// A run queued before snapshots existed has no hash.
-	if _, err := e.Store.QueueRun(t.Context(), job.ID, runnerv1.StepsHarness, nil); err != nil {
+	if _, err := e.Store.QueueRun(t.Context(), job.ID, runnerv1.StepsHarness, nil, 0); err != nil {
 		t.Fatal(err)
 	}
 	var log strings.Builder
@@ -161,7 +161,7 @@ func TestARunWithoutASnapshotUsesTheCurrentFactory(t *testing.T) {
 func TestARunWhoseSnapshotIsUnreadableUsesTheCurrentFactory(t *testing.T) {
 	e := newSnapshotEngine(t, loadSources(t, sourcesWith(shipPipeline, "rules one")))
 	job := newJob(t, e, "api")
-	if _, err := e.Store.QueueRun(t.Context(), job.ID, runnerv1.StepsHarness, e.Snapshots.ForRun("no-such-hash", []byte("not a snapshot"))); err != nil {
+	if _, err := e.Store.QueueRun(t.Context(), job.ID, runnerv1.StepsHarness, e.Snapshots.ForRun("no-such-hash", []byte("not a snapshot")), 0); err != nil {
 		t.Fatal(err)
 	}
 	var log strings.Builder
@@ -251,7 +251,7 @@ func TestPruningKeepsTheSnapshotsRunsAndTheEngineStillNeed(t *testing.T) {
 	old := e.currentConfig()
 	waiting := newJob(t, e, "old")
 	queueRuns(t, e)
-	e.Reload(loadSources(t, sourcesWith(quickPipeline, "rules two")), 5*time.Minute, "bot-two", false, 0, e.Forges)
+	e.Reload(loadSources(t, sourcesWith(quickPipeline, "rules two")), 5*time.Minute, 0, "bot-two", false, 0, e.Forges)
 	newJob(t, e, "new")
 	queueRuns(t, e)
 	current := e.currentConfig()

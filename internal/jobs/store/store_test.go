@@ -40,7 +40,7 @@ func createJob(t *testing.T, store *Store, key string) Job {
 
 func claimRun(t *testing.T, store *Store, job Job) *Claim {
 	t.Helper()
-	if _, err := store.QueueRun(t.Context(), job.ID, "claude", nil); err != nil {
+	if _, err := store.QueueRun(t.Context(), job.ID, "claude", nil, 0); err != nil {
 		t.Fatal(err)
 	}
 	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, time.Now().Add(time.Minute), nil)

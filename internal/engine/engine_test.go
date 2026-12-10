@@ -14,6 +14,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/harness"
@@ -50,6 +51,7 @@ func newEngine(t *testing.T) *Engine {
 		Store:      store,
 		Runs:       runStore,
 		Snapshots:  factory.NewStore(db, store),
+		Fleet:      fleet.New(db, runStore),
 		Factory:    &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": testPipeline()}},
 		RunTimeout: time.Hour,
 		Handle:     "jidoka-bot",
@@ -258,7 +260,7 @@ func TestAssignRefusesAStepLongerThanAnExpiringToken(t *testing.T) {
 			long.Steps[1].TimeoutMillis = (2 * time.Hour).Milliseconds()
 			fake := fakeForge(e)
 			fake.Steps = forge.Endpoint{Kind: forge.KindForgejo, TokenLifetime: test.lifetime}
-			e.Reload(&factory.Factory{Pipelines: map[string]factory.Pipeline{"default": long}}, 3*time.Hour, "jidoka-bot", true, 0, fake.Forges())
+			e.Reload(&factory.Factory{Pipelines: map[string]factory.Pipeline{"default": long}}, 3*time.Hour, 0, "jidoka-bot", true, 0, fake.Forges())
 			job := newJob(t, e, "api")
 			queueRuns(t, e)
 			request, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}})

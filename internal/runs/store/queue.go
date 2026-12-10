@@ -3,6 +3,7 @@ package runstore
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
@@ -25,6 +26,9 @@ type NewRun struct {
 	// Head makes the run a merge gate run, which judges this pull request
 	// head. Empty for every other run.
 	Head string
+	// QueueTimeout is how long the run may wait for a runner before it fails
+	// its job. Zero waits without limit.
+	QueueTimeout time.Duration
 }
 
 // Enqueue adds a queued agent run, inside the caller's transaction tx, and
@@ -37,6 +41,10 @@ func (s *Store) Enqueue(ctx context.Context, tx *sql.Tx, run NewRun, now time.Ti
 		return Run{}, err
 	}
 	id = "run_" + id
+	var timeoutAt sql.NullString
+	if run.QueueTimeout > 0 {
+		timeoutAt = stamp(now.Add(run.QueueTimeout))
+	}
 	queries := s.bind(tx)
 	if err = queries.InsertRun(ctx, sqlitedb.InsertRunParams{
 		ID:              id,
@@ -49,6 +57,7 @@ func (s *Store) Enqueue(ctx context.Context, tx *sql.Tx, run NewRun, now time.Ti
 		FactorySnapshot: run.FactorySnapshot,
 		HeadSha:         run.Head,
 		QueuedAt:        stamp(now),
+		QueueTimeoutAt:  timeoutAt,
 	}); err != nil {
 		return Run{}, err
 	}
@@ -101,6 +110,41 @@ func (s *Store) Claim(ctx context.Context, tx *sql.Tx, runID, runner string, lea
 	}
 	if claimed == 0 {
 		return ErrContended
+	}
+	return nil
+}
+
+// QueuedFor returns a job's queued run, and false when it has none.
+func (s *Store) QueuedFor(ctx context.Context, jobID string) (Run, bool, error) {
+	row, err := s.pool.GetQueuedRun(ctx, sqlitedb.GetQueuedRunParams{JobID: jobID, Status: string(runs.Queued)})
+	if errors.Is(err, sql.ErrNoRows) {
+		return Run{}, false, nil
+	}
+	if err != nil {
+		return Run{}, false, err
+	}
+	run, err := newRun(sqlitedb.GetRunRow(row))
+	return run, err == nil, err
+}
+
+// TimeOut ends a queued run whose queue timeout passed by now, inside the
+// caller's transaction tx. The caller holds the row of the run's job, as a
+// claim does, so of a claim and a timeout of the same run the one that
+// commits second finds the run gone from the queue. It returns ErrNotQueued
+// when the run is no longer queued, or its queue timeout has not passed.
+func (s *Store) TimeOut(ctx context.Context, tx *sql.Tx, runID string, now time.Time) error {
+	ended, err := s.bind(tx).TimeOutQueuedRun(ctx, sqlitedb.TimeOutQueuedRunParams{
+		Status:     string(runs.Next(runs.Queued, runs.QueueTimedOut{})),
+		EndedAt:    stamp(now),
+		ID:         runID,
+		FromStatus: string(runs.Queued),
+		Now:        stamp(now),
+	})
+	if err != nil {
+		return err
+	}
+	if ended == 0 {
+		return ErrNotQueued
 	}
 	return nil
 }

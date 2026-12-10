@@ -909,7 +909,7 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithAcrossMidRunReload(t *testing.T
 		},
 		Files: map[string]string{},
 	}
-	eng.Reload(reloadedFactory, 30*time.Minute, "jidoka-bot", false, 0, nil)
+	eng.Reload(reloadedFactory, 30*time.Minute, 0, "jidoka-bot", false, 0, nil)
 	intake.Update("parent", []string{"owner/repo"}, reloadedFactory.Pipeline)
 
 	// In-flight run completes with the trigger step from its pre-reload pipeline.
@@ -961,7 +961,7 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithWhenReloadedWhileQueuedOrParent
 			},
 			Files: map[string]string{},
 		}
-		eng.Reload(reloadedFactory, 30*time.Minute, "jidoka-bot", false, 0, nil)
+		eng.Reload(reloadedFactory, 30*time.Minute, 0, "jidoka-bot", false, 0, nil)
 		intake.Update("deploy", []string{"owner/repo"}, reloadedFactory.Pipeline)
 
 		req, err := eng.Assign(ctx, "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})

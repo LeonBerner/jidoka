@@ -44,6 +44,9 @@ var (
 	ErrInvalidEvents = errors.New("invalid run events")
 	// ErrContended means another claim took the run first.
 	ErrContended = errors.New("claim contended")
+	// ErrNotQueued means the run is no longer queued, because a runner claimed
+	// it or it ended, or its queue timeout has not passed.
+	ErrNotQueued = errors.New("run is not queued past its queue timeout")
 )
 
 // Store is the run data in one database.
@@ -102,9 +105,13 @@ type Run struct {
 	FactorySnapshot string
 	// Head is the pull request head a merge gate run judges. Every other run
 	// has none.
-	Head      string
-	StartedAt *time.Time
-	EndedAt   *time.Time
+	Head     string
+	QueuedAt *time.Time
+	// QueueTimeoutAt is when the run fails its job if no runner has claimed it
+	// by then. It is nil for a run that may wait for a runner without limit.
+	QueueTimeoutAt *time.Time
+	StartedAt      *time.Time
+	EndedAt        *time.Time
 }
 
 // newRun reads a run from what the queries return. Every query that lists
@@ -127,6 +134,8 @@ func newRun(row sqlitedb.GetRunRow) (Run, error) {
 		CancelRequested: row.CancelRequestedAt.Valid,
 		FactorySnapshot: row.FactorySnapshot,
 		Head:            row.HeadSha,
+		QueuedAt:        database.ParseTime(row.QueuedAt),
+		QueueTimeoutAt:  database.ParseTime(row.QueueTimeoutAt),
 		StartedAt:       database.ParseTime(row.StartedAt),
 		EndedAt:         database.ParseTime(row.EndedAt),
 	}

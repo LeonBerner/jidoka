@@ -17,10 +17,10 @@ import (
 func TestOneActiveAgentRunPerJob(t *testing.T) {
 	store := openStore(t)
 	job := createJob(t, store, "api:1")
-	if _, err := store.QueueRun(t.Context(), job.ID, "claude", nil); err != nil {
+	if _, err := store.QueueRun(t.Context(), job.ID, "claude", nil, 0); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.QueueRun(t.Context(), job.ID, "claude", nil); err == nil {
+	if _, err := store.QueueRun(t.Context(), job.ID, "claude", nil, 0); err == nil {
 		t.Fatal("second active agent run accepted")
 	}
 }
@@ -29,10 +29,10 @@ func TestClaimRunGivesOldestMatchingHarnessAndConsumesInput(t *testing.T) {
 	store := openStore(t)
 	first := createJob(t, store, "api:1")
 	second := createJob(t, store, "api:2")
-	if _, err := store.QueueRun(t.Context(), first.ID, "codex", nil); err != nil {
+	if _, err := store.QueueRun(t.Context(), first.ID, "codex", nil, 0); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.QueueRun(t.Context(), second.ID, "claude", nil); err != nil {
+	if _, err := store.QueueRun(t.Context(), second.ID, "claude", nil, 0); err != nil {
 		t.Fatal(err)
 	}
 	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, time.Now().Add(time.Minute), nil)
@@ -243,7 +243,7 @@ func TestHeartbeatTellsRunnerToStopAfterCancel(t *testing.T) {
 func TestCancelStopsQueuedRun(t *testing.T) {
 	store := openStore(t)
 	job := createJob(t, store, "api:1")
-	run, err := store.QueueRun(t.Context(), job.ID, "claude", nil)
+	run, err := store.QueueRun(t.Context(), job.ID, "claude", nil, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -264,7 +264,7 @@ func TestQueueRunRefusesAJobThatIsNotWorking(t *testing.T) {
 	if _, err := store.Cancel(t.Context(), job.ID, "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.QueueRun(t.Context(), job.ID, "claude", nil); !errors.Is(err, jobs.ErrNotWorking) {
+	if _, err := store.QueueRun(t.Context(), job.ID, "claude", nil, 0); !errors.Is(err, jobs.ErrNotWorking) {
 		t.Fatalf("err = %v", err)
 	}
 	if claim, _ := store.ClaimRun(t.Context(), "r", []string{"claude"}, time.Now(), nil); claim != nil {
@@ -277,7 +277,7 @@ func TestAwaitsRunSkipsActiveRunsAndOtherStates(t *testing.T) {
 	waiting := createJob(t, store, "api:1")
 	busy := createJob(t, store, "api:2")
 	paused := createJob(t, store, "api:3")
-	if _, err := store.QueueRun(t.Context(), busy.ID, "claude", nil); err != nil {
+	if _, err := store.QueueRun(t.Context(), busy.ID, "claude", nil, 0); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := store.Apply(t.Context(), paused.ID, moveTo(jobs.PRReady)); err != nil {
@@ -334,7 +334,7 @@ func TestAClaimLooksPastRunsTheRunnerCannotTake(t *testing.T) {
 	var wanted Job
 	for index := range 5 {
 		job := createJob(t, store, fmt.Sprintf("k%d", index))
-		if _, err := store.QueueRun(t.Context(), job.ID, "steps", nil); err != nil {
+		if _, err := store.QueueRun(t.Context(), job.ID, "steps", nil, 0); err != nil {
 			t.Fatal(err)
 		}
 		wanted = job

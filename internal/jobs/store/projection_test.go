@@ -128,6 +128,17 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 	stuck := start("project:cannot-run")
 	apply(stuck, jobs.CannotRun{Reason: `Pipeline "fix" is not in the factory.`})
 
+	// A run no runner takes within its queue timeout.
+	unclaimed := start("project:queue-timeout")
+	waited, err := store.QueueRun(ctx, unclaimed.ID, "claude", nil, time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.TimeOutQueue(ctx, waited.ID, jobs.QueueTimedOut{Timeout: time.Minute, Reason: "no runner was online"}, waited.QueueTimeoutAt.Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	track(unclaimed)
+
 	// Input moves a job that waits for review back to work.
 	reviewed := start("project:input")
 	apply(reviewed, runEnd{State: jobs.PRReady, PRNumber: 7, Shipping: `{}`, MergeGate: &jobs.MergeGate{Decision: "approve", Risk: "low", Reason: "small"}}.ended())
@@ -198,7 +209,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 		t.Fatal(err)
 	}
 	track(retried)
-	if _, err := store.QueueRun(ctx, retried.ID, "claude", nil); err != nil {
+	if _, err := store.QueueRun(ctx, retried.ID, "claude", nil, 0); err != nil {
 		t.Fatal(err)
 	}
 	lost, err := store.ClaimRun(ctx, "runner-1", []string{"claude"}, clock.Add(time.Minute), nil)
@@ -222,7 +233,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 	track(ended)
 
 	for _, kind := range []eventsv1.Type{
-		eventsv1.JobCreated, eventsv1.RunStarted, eventsv1.RunEnded, eventsv1.JobCannotRun, eventsv1.InputAdded,
+		eventsv1.JobCreated, eventsv1.RunStarted, eventsv1.RunEnded, eventsv1.JobCannotRun, eventsv1.QueueTimedOut, eventsv1.InputAdded,
 		eventsv1.GateApproved, eventsv1.GateDenied, eventsv1.GateTimedOut, eventsv1.JobCancelled, eventsv1.JobRunAgain,
 		eventsv1.PRSeen, eventsv1.ChecksSeen, eventsv1.StewardRequeued,
 	} {

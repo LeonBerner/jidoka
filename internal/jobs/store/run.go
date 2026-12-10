@@ -56,8 +56,9 @@ func (s *Store) AwaitsRun(ctx context.Context, jobID string) (bool, error) {
 // which the run keeps for its whole life. keep stores the snapshot it names, or
 // marks it as used, in the same transaction, so a prune can never delete it
 // from under the run. An empty hash queues a run with no snapshot, and keep is
-// not called.
-func (s *Store) QueueRun(ctx context.Context, jobID, harness string, snapshot Snapshot) (runstore.Run, error) {
+// not called. queueTimeout is how long the run may wait for a runner, and zero
+// waits without limit.
+func (s *Store) QueueRun(ctx context.Context, jobID, harness string, snapshot Snapshot, queueTimeout time.Duration) (runstore.Run, error) {
 	var run runstore.Run
 	err := s.inTx(ctx, func(tx transaction) error {
 		job, err := loadJobForUpdate(ctx, tx, jobID)
@@ -81,6 +82,7 @@ func (s *Store) QueueRun(ctx context.Context, jobID, harness string, snapshot Sn
 			CheckpointRunID: job.ResumeCheckpointRun,
 			FactorySnapshot: hash,
 			Head:            job.MergeGateHead,
+			QueueTimeout:    queueTimeout,
 		}, s.now())
 		if err == nil {
 			tx.changed(jobID, run.ID)
@@ -219,6 +221,36 @@ func (s *Store) claim(ctx context.Context, candidates []runstore.Run, runner str
 		return nil
 	})
 	return claim, err
+}
+
+// TimeOutQueue ends a queued run whose queue timeout passed by now before any
+// runner claimed it, and fails its job as timedOut says, in one transaction.
+// It takes the job's row first, as a claim does, so of a claim and a timeout
+// of the same run the one that commits second finds the run gone from the
+// queue: a run claimed a moment before its timeout passed runs on. It returns
+// the job as it now stands, and runstore.ErrNotQueued when the run is not
+// queued past its queue timeout.
+func (s *Store) TimeOutQueue(ctx context.Context, runID string, timedOut jobs.QueueTimedOut, now time.Time) (Job, error) {
+	var updated Job
+	err := s.inTx(ctx, func(tx transaction) error {
+		jobID, err := s.runs.JobOf(ctx, tx.Tx, runID)
+		if err != nil {
+			return err
+		}
+		// Global lock order: jobs FOR UPDATE -> runs.
+		job, err := loadJobForUpdate(ctx, tx, jobID)
+		if err != nil {
+			return err
+		}
+		if err = s.runs.TimeOut(ctx, tx.Tx, runID, now); err != nil {
+			return err
+		}
+		tx.changed(jobID, runID)
+		timedOut.Run = runID
+		updated, err = s.decide(ctx, tx, job, timedOut, linked{run: runID}, now)
+		return err
+	})
+	return updated, err
 }
 
 // RenewLease extends a running run's lease and reports whether it should stop.

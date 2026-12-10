@@ -374,11 +374,80 @@ func (q *Queries) GetQueueStats(ctx context.Context, status string) (GetQueueSta
 	return i, err
 }
 
+const getQueuedRun = `-- name: GetQueuedRun :one
+SELECT id, job_id, kind, reviewer, harness, runner, status, tokens, cost, report, started_at, ended_at,
+  CAST(CASE WHEN EXISTS(SELECT 1 FROM run_patches WHERE run_patches.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_patch,
+  CAST(CASE WHEN EXISTS(SELECT 1 FROM run_checkpoints WHERE run_checkpoints.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_checkpoint,
+  failed_step, resume_from_step, checkpoint_run_id, cancel_requested_at, factory_snapshot, head_sha, queued_at, queue_timeout_at
+FROM runs WHERE job_id = ?1 AND status = ?2 ORDER BY seq DESC, id DESC LIMIT 1
+`
+
+type GetQueuedRunParams struct {
+	JobID  string
+	Status string
+}
+
+type GetQueuedRunRow struct {
+	ID                string
+	JobID             string
+	Kind              string
+	Reviewer          string
+	Harness           string
+	Runner            string
+	Status            string
+	Tokens            sql.NullInt64
+	Cost              sql.NullFloat64
+	Report            sql.NullString
+	StartedAt         sql.NullString
+	EndedAt           sql.NullString
+	HasPatch          int64
+	HasCheckpoint     int64
+	FailedStep        string
+	ResumeFromStep    string
+	CheckpointRunID   string
+	CancelRequestedAt sql.NullString
+	FactorySnapshot   string
+	HeadSha           string
+	QueuedAt          sql.NullString
+	QueueTimeoutAt    sql.NullString
+}
+
+// A job's queued run, with the columns of GetRun. A job has at most one.
+func (q *Queries) GetQueuedRun(ctx context.Context, arg GetQueuedRunParams) (GetQueuedRunRow, error) {
+	row := q.db.QueryRowContext(ctx, getQueuedRun, arg.JobID, arg.Status)
+	var i GetQueuedRunRow
+	err := row.Scan(
+		&i.ID,
+		&i.JobID,
+		&i.Kind,
+		&i.Reviewer,
+		&i.Harness,
+		&i.Runner,
+		&i.Status,
+		&i.Tokens,
+		&i.Cost,
+		&i.Report,
+		&i.StartedAt,
+		&i.EndedAt,
+		&i.HasPatch,
+		&i.HasCheckpoint,
+		&i.FailedStep,
+		&i.ResumeFromStep,
+		&i.CheckpointRunID,
+		&i.CancelRequestedAt,
+		&i.FactorySnapshot,
+		&i.HeadSha,
+		&i.QueuedAt,
+		&i.QueueTimeoutAt,
+	)
+	return i, err
+}
+
 const getRun = `-- name: GetRun :one
 SELECT id, job_id, kind, reviewer, harness, runner, status, tokens, cost, report, started_at, ended_at,
   CAST(CASE WHEN EXISTS(SELECT 1 FROM run_patches WHERE run_patches.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_patch,
   CAST(CASE WHEN EXISTS(SELECT 1 FROM run_checkpoints WHERE run_checkpoints.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_checkpoint,
-  failed_step, resume_from_step, checkpoint_run_id, cancel_requested_at, factory_snapshot, head_sha
+  failed_step, resume_from_step, checkpoint_run_id, cancel_requested_at, factory_snapshot, head_sha, queued_at, queue_timeout_at
 FROM runs WHERE id = ?1
 `
 
@@ -403,6 +472,8 @@ type GetRunRow struct {
 	CancelRequestedAt sql.NullString
 	FactorySnapshot   string
 	HeadSha           string
+	QueuedAt          sql.NullString
+	QueueTimeoutAt    sql.NullString
 }
 
 func (q *Queries) GetRun(ctx context.Context, id string) (GetRunRow, error) {
@@ -429,6 +500,8 @@ func (q *Queries) GetRun(ctx context.Context, id string) (GetRunRow, error) {
 		&i.CancelRequestedAt,
 		&i.FactorySnapshot,
 		&i.HeadSha,
+		&i.QueuedAt,
+		&i.QueueTimeoutAt,
 	)
 	return i, err
 }
@@ -504,8 +577,8 @@ func (q *Queries) InsertPatch(ctx context.Context, arg InsertPatchParams) error 
 }
 
 const insertRun = `-- name: InsertRun :exec
-INSERT INTO runs(id, job_id, kind, harness, status, resume_from_step, checkpoint_run_id, factory_snapshot, head_sha, queued_at)
-VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+INSERT INTO runs(id, job_id, kind, harness, status, resume_from_step, checkpoint_run_id, factory_snapshot, head_sha, queued_at, queue_timeout_at)
+VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
 `
 
 type InsertRunParams struct {
@@ -519,6 +592,7 @@ type InsertRunParams struct {
 	FactorySnapshot string
 	HeadSha         string
 	QueuedAt        sql.NullString
+	QueueTimeoutAt  sql.NullString
 }
 
 func (q *Queries) InsertRun(ctx context.Context, arg InsertRunParams) error {
@@ -533,6 +607,7 @@ func (q *Queries) InsertRun(ctx context.Context, arg InsertRunParams) error {
 		arg.FactorySnapshot,
 		arg.HeadSha,
 		arg.QueuedAt,
+		arg.QueueTimeoutAt,
 	)
 	return err
 }
@@ -777,7 +852,7 @@ const listExpiredRuns = `-- name: ListExpiredRuns :many
 SELECT id, job_id, kind, reviewer, harness, runner, status, tokens, cost, report, started_at, ended_at,
   CAST(CASE WHEN EXISTS(SELECT 1 FROM run_patches WHERE run_patches.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_patch,
   CAST(CASE WHEN EXISTS(SELECT 1 FROM run_checkpoints WHERE run_checkpoints.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_checkpoint,
-  failed_step, resume_from_step, checkpoint_run_id, cancel_requested_at, factory_snapshot, head_sha
+  failed_step, resume_from_step, checkpoint_run_id, cancel_requested_at, factory_snapshot, head_sha, queued_at, queue_timeout_at
 FROM runs WHERE status = ?1 AND lease_expires_at <= ?2 ORDER BY seq, id
 `
 
@@ -807,6 +882,8 @@ type ListExpiredRunsRow struct {
 	CancelRequestedAt sql.NullString
 	FactorySnapshot   string
 	HeadSha           string
+	QueuedAt          sql.NullString
+	QueueTimeoutAt    sql.NullString
 }
 
 // The running runs whose lease ran out, oldest first, with the columns of GetRun.
@@ -840,6 +917,8 @@ func (q *Queries) ListExpiredRuns(ctx context.Context, arg ListExpiredRunsParams
 			&i.CancelRequestedAt,
 			&i.FactorySnapshot,
 			&i.HeadSha,
+			&i.QueuedAt,
+			&i.QueueTimeoutAt,
 		); err != nil {
 			return nil, err
 		}
@@ -916,7 +995,7 @@ const listJobRuns = `-- name: ListJobRuns :many
 SELECT id, job_id, kind, reviewer, harness, runner, status, tokens, cost, report, started_at, ended_at,
   CAST(CASE WHEN EXISTS(SELECT 1 FROM run_patches WHERE run_patches.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_patch,
   CAST(CASE WHEN EXISTS(SELECT 1 FROM run_checkpoints WHERE run_checkpoints.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_checkpoint,
-  failed_step, resume_from_step, checkpoint_run_id, cancel_requested_at, factory_snapshot, head_sha
+  failed_step, resume_from_step, checkpoint_run_id, cancel_requested_at, factory_snapshot, head_sha, queued_at, queue_timeout_at
 FROM runs WHERE job_id = ?1 ORDER BY seq, id
 `
 
@@ -941,6 +1020,8 @@ type ListJobRunsRow struct {
 	CancelRequestedAt sql.NullString
 	FactorySnapshot   string
 	HeadSha           string
+	QueuedAt          sql.NullString
+	QueueTimeoutAt    sql.NullString
 }
 
 func (q *Queries) ListJobRuns(ctx context.Context, jobID string) ([]ListJobRunsRow, error) {
@@ -973,6 +1054,8 @@ func (q *Queries) ListJobRuns(ctx context.Context, jobID string) ([]ListJobRunsR
 			&i.CancelRequestedAt,
 			&i.FactorySnapshot,
 			&i.HeadSha,
+			&i.QueuedAt,
+			&i.QueueTimeoutAt,
 		); err != nil {
 			return nil, err
 		}
@@ -1388,6 +1471,34 @@ type RequestRunStopParams struct {
 func (q *Queries) RequestRunStop(ctx context.Context, arg RequestRunStopParams) error {
 	_, err := q.db.ExecContext(ctx, requestRunStop, arg.CancelRequestedAt, arg.JobID, arg.Status)
 	return err
+}
+
+const timeOutQueuedRun = `-- name: TimeOutQueuedRun :execrows
+UPDATE runs SET status = ?1, ended_at = ?2
+WHERE id = ?3 AND status = ?4 AND queue_timeout_at <= ?5
+`
+
+type TimeOutQueuedRunParams struct {
+	Status     string
+	EndedAt    sql.NullString
+	ID         string
+	FromStatus string
+	Now        sql.NullString
+}
+
+// Ends a queued run whose queue timeout passed, and none that a runner claimed meanwhile.
+func (q *Queries) TimeOutQueuedRun(ctx context.Context, arg TimeOutQueuedRunParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, timeOutQueuedRun,
+		arg.Status,
+		arg.EndedAt,
+		arg.ID,
+		arg.FromStatus,
+		arg.Now,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const upsertProgress = `-- name: UpsertProgress :exec

@@ -23,7 +23,7 @@ func (candidate) Keep(context.Context, *sql.Tx) error { return nil }
 // endRun runs a job once, ending it in state with what the run used and measured.
 func endRun(t *testing.T, store fixture, jobID string, state jobs.State, tokens int64, cost *float64, change *runnerv1.Change) {
 	t.Helper()
-	if _, err := store.QueueRun(t.Context(), jobID, "claude", nil); err != nil {
+	if _, err := store.QueueRun(t.Context(), jobID, "claude", nil, 0); err != nil {
 		t.Fatal(err)
 	}
 	claim, err := store.ClaimRun(t.Context(), "runner", []string{"claude"}, time.Now().Add(time.Hour), nil)

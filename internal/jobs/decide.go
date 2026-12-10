@@ -138,6 +138,13 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 		next, effects := move(job, change{state: Failed, message: event.Reason}, now, false)
 		return next, withNotice(next, effects), nil
 
+	case QueueTimedOut:
+		if job.State != Working {
+			return illegal(ErrNotWorking)
+		}
+		next, effects := move(job, change{state: Failed, message: unclaimed(event)}, now, false)
+		return next, withNotice(next, effects), nil
+
 	case InputAdded:
 		if !job.State.Active() {
 			return illegal(ErrEnded)
@@ -684,6 +691,16 @@ func sentence(text string) string {
 		return text
 	}
 	return text + "."
+}
+
+// unclaimed is what a job whose run no runner took says: how long the run
+// waited, and why no online runner took it.
+func unclaimed(e QueueTimedOut) string {
+	message := fmt.Sprintf("No runner took the run within its %s queue timeout", formatDuration(e.Timeout))
+	if e.Reason == "" {
+		return message + "."
+	}
+	return message + ", because " + sentence(e.Reason)
 }
 
 func formatDuration(d time.Duration) string {

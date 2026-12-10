@@ -53,6 +53,9 @@ type Pipeline struct {
 	Extends string
 	// Timeout covers all steps together. Zero means the server's run deadline.
 	Timeout time.Duration
+	// QueueTimeout is how long a run may wait for a runner before it fails its
+	// job. Zero means the server's queue_timeout.
+	QueueTimeout time.Duration
 	// Harness and Model override every agent invoked in this pipeline unless a
 	// step sets its own override.
 	Harness string

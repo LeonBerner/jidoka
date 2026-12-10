@@ -10,6 +10,9 @@ server:
   factory: factory
   default_pipeline: default
   run_timeout: 60m
+  # How long a run may wait for a runner before its job fails. No limit unless
+  # set here or in a pipeline's queue_timeout.
+  # queue_timeout: 4h
   # tls_cert: /etc/jidoka/tls.crt
   # tls_key: /etc/jidoka/tls.key
 

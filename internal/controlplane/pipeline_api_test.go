@@ -127,7 +127,7 @@ func TestCreateJobUnknownPipelineAndChildPipeline(t *testing.T) {
 		t.Fatal(err)
 	}
 	parent := created.Job
-	if _, err := f.store.QueueRun(t.Context(), parent.Id, runnerv1.StepsHarness, nil); err != nil {
+	if _, err := f.store.QueueRun(t.Context(), parent.Id, runnerv1.StepsHarness, nil, 0); err != nil {
 		t.Fatal(err)
 	}
 	runReq, err := f.server.engine.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})

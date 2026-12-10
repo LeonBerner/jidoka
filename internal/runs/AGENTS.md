@@ -30,6 +30,10 @@ A run's lifecycle, and the store that records each run and what it leaves behind
   times, tokens and tool calls the runner reported. The job's trace builds its spans from them
   ([ADR 0011](../../docs/adr/0011-job-traces-from-the-outbox.md)), so a step's position is also
   the number in its span's ID.
+- A run's `queue_timeout_at` is when it fails its job if no runner has claimed it, NULL for a
+  run that waits without limit. A run is queued with it once and it never changes. `TimeOut`
+  cancels a run only while it is queued and its timeout has passed; the jobs store calls it in the
+  transaction that holds the job's row, as a claim does, so of the two only the first commits.
 - A merge gate run has `head_sha`, the pull request head it judges, and every other run has
   none. A run is queued with it once and it never changes.
 - A run keeps the change its runner measured when it ended (`base_sha`, `files_changed`,

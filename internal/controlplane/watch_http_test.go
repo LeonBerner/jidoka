@@ -288,7 +288,7 @@ func TestWatchJobNamesARunWhenItIsQueuedClaimedAndSendsOutput(t *testing.T) {
 	stream := f.watchJob(t, &jidokav1.WatchJobRequest{JobId: job.ID})
 	stream.next()
 
-	queued, err := f.store.QueueRun(t.Context(), job.ID, "claude", nil)
+	queued, err := f.store.QueueRun(t.Context(), job.ID, "claude", nil, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -363,7 +363,7 @@ func TestWatchJobsNamesARunsLifecycleButNotItsOutput(t *testing.T) {
 	stream := f.watchJobs(t)
 	stream.next()
 
-	queued, err := f.store.QueueRun(t.Context(), job.ID, "claude", nil)
+	queued, err := f.store.QueueRun(t.Context(), job.ID, "claude", nil, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

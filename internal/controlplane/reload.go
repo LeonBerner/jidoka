@@ -115,6 +115,7 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 	s.engine.Reload(
 		nextFactory,
 		effectiveConfig.Server.RunDeadline(),
+		effectiveConfig.Server.QueueDeadline(),
 		effectiveConfig.GitHub.Handle,
 		effectiveConfig.GitHub.AutoMerges(),
 		effectiveConfig.GitHub.StewardRetryLimit(),
@@ -248,6 +249,9 @@ func diffReload(prevCfg config.Config, prevKeyHash [32]byte, prevFac *factory.Fa
 	}
 	if nextCfg.Server.RunDeadline() != prevCfg.Server.RunDeadline() {
 		changed = append(changed, fmt.Sprintf("server.run_timeout: %s -> %s", prevCfg.Server.RunDeadline(), nextCfg.Server.RunDeadline()))
+	}
+	if nextCfg.Server.QueueDeadline() != prevCfg.Server.QueueDeadline() {
+		changed = append(changed, fmt.Sprintf("server.queue_timeout: %s -> %s", queueDeadline(prevCfg.Server), queueDeadline(nextCfg.Server)))
 	}
 	if nextCfg.Server.EffectiveRetentionDays() != prevCfg.Server.EffectiveRetentionDays() {
 		changed = append(changed, fmt.Sprintf("server.retention_days: %d -> %d", prevCfg.Server.EffectiveRetentionDays(), nextCfg.Server.EffectiveRetentionDays()))
@@ -721,4 +725,12 @@ func sortedUnionKeys[V any](a, b map[string]V) []string {
 	}
 	sort.Strings(keys)
 	return keys
+}
+
+// queueDeadline is server.queue_timeout as a reload reports it.
+func queueDeadline(server config.Server) string {
+	if server.QueueDeadline() == 0 {
+		return "none"
+	}
+	return server.QueueDeadline().String()
 }

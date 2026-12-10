@@ -150,6 +150,12 @@ working | cannot run | -> failed
     do  post "Pipeline \"fix\" is not in the factory."
     do  notify failed
     do  tell failed "Pipeline \"fix\" is not in the factory."
+working | queue timed out | -> failed
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append queue.timed_out by jidoka {"from":"working","to":"failed","run":"run_2","reason":"no online runner has label gpu"}
+    do  post "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
+    do  notify failed
+    do  tell failed "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
 working | input added | -> working
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append input.added by ana {"from":"working","to":"working","kind":"comment"}
@@ -333,6 +339,12 @@ working (automation) | cannot run | -> failed
     do  post "Pipeline \"fix\" is not in the factory."
     do  notify failed
     do  tell failed "Pipeline \"fix\" is not in the factory."
+working (automation) | queue timed out | -> failed
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append queue.timed_out by jidoka {"from":"working","to":"failed","run":"run_2","reason":"no online runner has label gpu"}
+    do  post "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
+    do  notify failed
+    do  tell failed "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
 working (automation) | input added | -> working
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append input.added by ana {"from":"working","to":"working","kind":"comment"}
@@ -536,6 +548,13 @@ working (retries used up) | cannot run | -> failed
     do  post "Pipeline \"fix\" is not in the factory."
     do  notify failed
     do  tell failed "Pipeline \"fix\" is not in the factory."
+working (retries used up) | queue timed out | -> failed
+    set RetryAt = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append queue.timed_out by jidoka {"from":"working","to":"failed","run":"run_2","reason":"no online runner has label gpu"}
+    do  post "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
+    do  notify failed
+    do  tell failed "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
 working (retries used up) | input added | -> working
     set Retried = {}
     set RetryAt = nil
@@ -593,6 +612,7 @@ waiting | run ended: step failed | illegal: the job is not working
 waiting | run ended: timed out | illegal: the job is not working
 waiting | run ended: refused | illegal: the job is not working
 waiting | cannot run | illegal: the job is not working
+waiting | queue timed out | illegal: the job is not working
 waiting | input added | -> waiting
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append input.added by ana {"from":"waiting","to":"waiting","kind":"comment"}
@@ -667,6 +687,7 @@ pr_ready | run ended: step failed | illegal: the job is not working
 pr_ready | run ended: timed out | illegal: the job is not working
 pr_ready | run ended: refused | illegal: the job is not working
 pr_ready | cannot run | illegal: the job is not working
+pr_ready | queue timed out | illegal: the job is not working
 pr_ready | input added | -> working
     set Shipping = ""
     set MergeGateDecision = ""
@@ -799,6 +820,7 @@ done | run ended: step failed | illegal: the job is not working
 done | run ended: timed out | illegal: the job is not working
 done | run ended: refused | illegal: the job is not working
 done | cannot run | illegal: the job is not working
+done | queue timed out | illegal: the job is not working
 done | input added | illegal: the job has ended
 done | input added, automation busy | illegal: the job has ended
 done | gate approved | illegal: the job is not waiting at a gate
@@ -866,6 +888,7 @@ failed | run ended: step failed | illegal: the job is not working
 failed | run ended: timed out | illegal: the job is not working
 failed | run ended: refused | illegal: the job is not working
 failed | cannot run | illegal: the job is not working
+failed | queue timed out | illegal: the job is not working
 failed | input added | illegal: the job has ended
 failed | input added, automation busy | illegal: the job has ended
 failed | gate approved | illegal: the job is not waiting at a gate
@@ -942,6 +965,7 @@ cancelled | run ended: step failed | illegal: the job is not working
 cancelled | run ended: timed out | illegal: the job is not working
 cancelled | run ended: refused | illegal: the job is not working
 cancelled | cannot run | illegal: the job is not working
+cancelled | queue timed out | illegal: the job is not working
 cancelled | input added | illegal: the job has ended
 cancelled | input added, automation busy | illegal: the job has ended
 cancelled | gate approved | illegal: the job is not waiting at a gate
@@ -1169,6 +1193,13 @@ working (traced) | cannot run | -> failed
     do  notify failed
     do  tell failed "Pipeline \"fix\" is not in the factory."
     do  trace the job
+working (traced) | queue timed out | -> failed
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append queue.timed_out by jidoka {"from":"working","to":"failed","run":"run_2","reason":"no online runner has label gpu"}
+    do  post "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
+    do  notify failed
+    do  tell failed "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
+    do  trace the job
 working (traced) | input added | -> working
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append input.added by ana {"from":"working","to":"working","kind":"comment"}
@@ -1222,6 +1253,7 @@ pr_ready (traced) | run ended: step failed | illegal: the job is not working
 pr_ready (traced) | run ended: timed out | illegal: the job is not working
 pr_ready (traced) | run ended: refused | illegal: the job is not working
 pr_ready (traced) | cannot run | illegal: the job is not working
+pr_ready (traced) | queue timed out | illegal: the job is not working
 pr_ready (traced) | input added | -> working
     set Shipping = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
@@ -1352,6 +1384,7 @@ failed (traced) | run ended: step failed | illegal: the job is not working
 failed (traced) | run ended: timed out | illegal: the job is not working
 failed (traced) | run ended: refused | illegal: the job is not working
 failed (traced) | cannot run | illegal: the job is not working
+failed (traced) | queue timed out | illegal: the job is not working
 failed (traced) | input added | illegal: the job has ended
 failed (traced) | input added, automation busy | illegal: the job has ended
 failed (traced) | gate approved | illegal: the job is not waiting at a gate

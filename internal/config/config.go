@@ -117,12 +117,14 @@ type Server struct {
 	Factory                 string `yaml:"factory"`
 	DefaultPipeline         string `yaml:"default_pipeline"`
 	RunTimeout              string `yaml:"run_timeout"`
+	QueueTimeout            string `yaml:"queue_timeout"`
 	RetentionDays           *int   `yaml:"retention_days"`
 	OutputRetentionDays     *int   `yaml:"output_retention_days"`
 	CheckpointRetentionDays *int   `yaml:"checkpoint_retention_days"`
 	TLSCert                 string `yaml:"tls_cert"`
 	TLSKey                  string `yaml:"tls_key"`
 	runTimeout              time.Duration
+	queueTimeout            time.Duration
 	configDir               string
 }
 
@@ -137,6 +139,11 @@ func (s Server) EffectiveDefaultPipeline() string {
 
 // RunDeadline is the longest one run may last.
 func (s Server) RunDeadline() time.Duration { return s.runTimeout }
+
+// QueueDeadline is the longest one run may wait for a runner before its job
+// fails, for a pipeline whose queue_timeout does not say. Zero waits without
+// limit, which is the default.
+func (s Server) QueueDeadline() time.Duration { return s.queueTimeout }
 
 // EffectiveRetentionDays returns the configured retention period in days for
 // finished run events, patches, progress rows and job event snapshots, or
@@ -611,6 +618,16 @@ func applyServerDefaults(server Server, getenv func(string) string) (Server, err
 			return Server{}, errors.New("run_timeout must be positive")
 		}
 		server.runTimeout = timeout
+	}
+	if server.QueueTimeout != "" {
+		timeout, err := time.ParseDuration(server.QueueTimeout)
+		if err != nil {
+			return Server{}, fmt.Errorf("queue_timeout: %w", err)
+		}
+		if timeout <= 0 {
+			return Server{}, errors.New("queue_timeout must be positive")
+		}
+		server.queueTimeout = timeout
 	}
 	if server.RetentionDays != nil {
 		if *server.RetentionDays < 1 || *server.RetentionDays > MaxRetentionDays {

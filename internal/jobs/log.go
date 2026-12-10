@@ -45,6 +45,8 @@ func logged(job, next Job, event Event, effects []Effect) Append {
 		body = ended
 	case CannotRun:
 		body = eventsv1.CannotRun{Move: move, Reason: e.Reason}
+	case QueueTimedOut:
+		body = eventsv1.Unclaimed{Move: move, Run: e.Run, Reason: e.Reason}
 	case InputAdded:
 		actor, body = e.Input.By, eventsv1.Input{Move: move, Kind: e.Input.Kind}
 	case GateApproved:

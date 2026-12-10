@@ -131,7 +131,7 @@ const listQueuedRuns = `-- name: ListQueuedRuns :many
 SELECT id, job_id, kind, reviewer, harness, runner, status, tokens, cost, report, started_at, ended_at,
   CAST(CASE WHEN EXISTS(SELECT 1 FROM run_patches WHERE run_patches.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_patch,
   CAST(CASE WHEN EXISTS(SELECT 1 FROM run_checkpoints WHERE run_checkpoints.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_checkpoint,
-  failed_step, resume_from_step, checkpoint_run_id, cancel_requested_at, factory_snapshot, head_sha
+  failed_step, resume_from_step, checkpoint_run_id, cancel_requested_at, factory_snapshot, head_sha, queued_at, queue_timeout_at
 FROM runs
 WHERE status = ?1 AND kind = 'agent' AND harness IN (SELECT value FROM json_each(CAST(?2 AS TEXT)))
 ORDER BY seq ASC, id ASC LIMIT CAST(?4 AS BIGINT) OFFSET CAST(?3 AS BIGINT)
@@ -165,6 +165,8 @@ type ListQueuedRunsRow struct {
 	CancelRequestedAt sql.NullString
 	FactorySnapshot   string
 	HeadSha           string
+	QueuedAt          sql.NullString
+	QueueTimeoutAt    sql.NullString
 }
 
 // A page of the queued agent runs that need one of the harnesses, a JSON array of names.
@@ -203,6 +205,8 @@ func (q *Queries) ListQueuedRuns(ctx context.Context, arg ListQueuedRunsParams) 
 			&i.CancelRequestedAt,
 			&i.FactorySnapshot,
 			&i.HeadSha,
+			&i.QueuedAt,
+			&i.QueueTimeoutAt,
 		); err != nil {
 			return nil, err
 		}
