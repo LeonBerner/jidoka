@@ -275,13 +275,6 @@ func applyRunnerDefaults(runner Runner) (Runner, error) {
 			return Runner{}, fmt.Errorf("step_users: steps run as another user only on Linux, and this host runs %s", goos)
 		case runner.Login.Enabled:
 			return Runner{}, errors.New("step_users: a step that runs as another user cannot use this user's logins; remove login or step_users")
-		case len(runner.StepUsers) < runner.Slots:
-			return Runner{}, fmt.Errorf("step_users: each of the %d slots needs a user of its own, and step_users names %d", runner.Slots, len(runner.StepUsers))
-		}
-		for index, name := range runner.StepUsers {
-			if slices.Contains(runner.StepUsers[:index], name) {
-				return Runner{}, fmt.Errorf("step_users: %s is named twice; each slot needs a user of its own", name)
-			}
 		}
 	}
 	if runner.E2B != nil && slices.Contains(runner.Env, E2BAPIKeyEnv) {

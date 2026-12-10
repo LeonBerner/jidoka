@@ -22,9 +22,9 @@ Loading and checking `config.yaml` for the control plane and `runner.yaml` for r
   into, so the setting is an error elsewhere instead of one with no effect
   (`TestLoadRunnerRejectsLoginCopyWithoutTheSandbox`).
 - `step_users` needs a local runner on Linux without `login`, since a step that runs as another
-  user cannot use this user's logins, and a user of its own for each slot: at least as many
-  names as `slots`, none named twice (`TestLoadRunnerRejectsStepUsersItCannotApply`). It
-  changes neither the runner's kind nor its isolation.
+  user cannot use this user's logins (`TestLoadRunnerRejectsStepUsersItCannotApply`).
+  `NewLocal`, not the config, checks that each slot gets a user of its own. It changes neither
+  the runner's kind nor its isolation.
 - A runner's isolation follows from how `runner.yaml` runs steps (`Runner.Isolation`), never
   from a key of its own, so a runner cannot claim more than it gives
   (`TestARunnersIsolationFollowsFromWhereItRunsSteps`).

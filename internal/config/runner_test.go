@@ -377,8 +377,6 @@ func TestLoadRunnerRejectsStepUsersItCannotApply(t *testing.T) {
 		{"darwin", stepUsers, "step_users: steps run as another user only on Linux, and this host runs darwin"},
 		{"linux", stepUsers + "login: true\n", "step_users: a step that runs as another user cannot use this user's logins"},
 		{"linux", stepUsers + "login:\n  copy: [.claude/skills]\nsandbox:\n  enabled: true\n", "step_users: a step that runs as another user cannot use this user's logins"},
-		{"linux", stepUsers + "slots: 2\n", "step_users: each of the 2 slots needs a user of its own, and step_users names 1"},
-		{"linux", "slots: 2\nstep_users: [nobody, daemon, nobody]\n", "step_users: nobody is named twice; each slot needs a user of its own"},
 	} {
 		onHost(t, test.host)
 		if _, _, err := loadRunnerBody(t, runnerBase+test.body); err == nil || !strings.Contains(err.Error(), test.want) {
