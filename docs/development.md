@@ -5,6 +5,7 @@
 - Go 1.26.11 or newer
 - Node.js 22.22.2 and npm for the control-plane frontend
 - `just` to use the repository shortcuts
+- Java 11 or newer for the TLA+ checks under [Formal checks](#formal-checks)
 
 ## Build
 
@@ -119,8 +120,8 @@ python3 -m unittest discover -s deploy/cloudrun -p 'test_*.py'
 go test ./internal/runner
 ```
 
-CI requires `check`, `Linux checks`, `macOS checks`, `PostgreSQL 16 tests`, and `Web UI checks` on the current PR
-revision. Run frontend builds before Go checks, not concurrently: Go embeds
+CI requires `check`, `Linux checks`, `macOS checks`, `PostgreSQL 16 tests`, `Web UI checks` and `Formal checks` on
+the current PR revision. Run frontend builds before Go checks, not concurrently: Go embeds
 `web/dist`, so replacing that directory during a build can race file discovery.
 For infrastructure changes, distinguish fake-client tests from live cluster proof.
 Never put runtime archives or authentication files in build contexts.
@@ -158,6 +159,28 @@ test runs it too ([runner protocol](runner-protocol.md#conformance)).
 `TestLoad` in `internal/e2e` puts a thousand runs on three API replicas and checks the
 [service level objectives](slo.md). It runs only with `JIDOKA_LOAD=1` and PostgreSQL, and CI runs it
 every day.
+
+## Formal checks
+
+Jidoka's own core is formally checked. Each check is a skill in `.jidoka/verify/<name>/SKILL.md`. Its
+front matter names the code it covers, the commit it last described and the command that runs it, and
+its body says what each property means in the code's terms and what breaks without it.
+[`jidoka verify`](factory.md#formal-checks) runs the checks a change touches, and reports one that
+passes as drifted until the change updates it.
+
+A check in Go calls the real code, so a change that breaks a property fails it. A TLA+ model only
+describes the code, so it lists where it departs from it, and a reviewer knows what to compare when
+its `sync_commit` moves. `scripts/tlc.sh`
+downloads the pinned `tla2tools.jar` once into `~/.cache/jidoka`, checks its SHA-256, and fails a spec
+whose coverage shows an action that never ran. Set `JAVA_HOME` when the `java` on your `PATH` is older
+than Java 11.
+
+Each check must fail on a deliberately broken version of what it checks. Every patch in its
+`mutants/` folder breaks one property. `just verify-mutants [name...]` runs each check on a copy of the
+tracked files, then applies each patch in turn and expects the check to fail with the text the patch
+names. Stage a new file before you run it, because the copy holds only what git tracks. The `Formal
+checks` CI job runs it for every check, and `go test ./internal/archtest` checks that every check reads
+as `jidoka verify` reads it and covers files that exist.
 
 ## Web screenshots and sloplint
 

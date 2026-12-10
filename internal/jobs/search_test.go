@@ -1,0 +1,613 @@
+package jobs_test
+
+// The jobs-decide check, .jidoka/verify/jobs-decide/SKILL.md. It searches every sequence of
+// events a job can take, breadth first to a fixed point, calls the real Decide at each step and
+// checks three properties of every step. A property must also reach the states it constrains,
+// so a search that never gets there fails instead of passing for free.
+
+import (
+	"errors"
+	"fmt"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
+)
+
+const (
+	working   = jobs.Working
+	waiting   = jobs.Waiting
+	prReady   = jobs.PRReady
+	done      = jobs.Done
+	failed    = jobs.Failed
+	cancelled = jobs.Cancelled
+)
+
+// legal is the job state table as a person reads it, written apart from Decide: for each event,
+// the states a job may take it in and the states it may move to from each.
+var legal = map[string]map[jobs.State][]jobs.State{
+	"run started":       {working: {working}},
+	"run ended":         {working: {working, waiting, prReady, done, failed}},
+	"cannot run":        {working: {failed}},
+	"queue timed out":   {working: {failed}},
+	"input added":       {working: {working}, waiting: {waiting}, prReady: {working}},
+	"gate approved":     {waiting: {working}},
+	"gate denied":       {waiting: {cancelled}},
+	"gate timed out":    {waiting: {cancelled}},
+	"cancel":            {working: {cancelled}, waiting: {cancelled}, prReady: {cancelled}},
+	"run again":         {prReady: {working}, done: {working}, failed: {working}, cancelled: {working}},
+	"pull request seen": {prReady: {prReady, done}, failed: {failed, done}, cancelled: {cancelled}},
+	"checks seen":       {prReady: {prReady, done, failed}},
+	"steward requeue":   {prReady: {working}},
+}
+
+var (
+	start = time.Date(2026, 1, 2, 10, 0, 0, 0, time.UTC)
+	// retries are small, so the search reaches every retry path in few steps.
+	retries = jobs.RetryPolicies{
+		jobs.RunnerLost: {Retries: 2, Backoff: 10 * time.Second},
+		jobs.RunFailed:  {Retries: 1, Backoff: time.Minute},
+	}
+	steward = jobs.RetryPolicy{Retries: 1, Backoff: 5 * time.Minute}
+	budget  = int64(300_000)
+	openPR  = &jobs.PR{Number: 7, OpenedAt: start}
+)
+
+const (
+	// gateRun is the run that stops at a gate, whose checkpoint an approved job resumes from.
+	gateRun   = "run_gate"
+	afterGate = "implement"
+)
+
+// starts are the jobs the search begins from: new jobs as CreateJob makes them.
+var starts = []struct {
+	name string
+	job  jobs.Job
+}{
+	{"a new job", jobs.Job{State: working, UpdatedAt: start}},
+	{"a new automation's job", jobs.Job{State: working, Automation: true, UpdatedAt: start}},
+	{"a new eval job", jobs.Job{State: working, Eval: true, UpdatedAt: start}},
+}
+
+// A move is one event the search tries on every job: the event for the job at a time, and the
+// time it happens. A nil event does not apply to the job.
+type move struct {
+	name  string
+	event func(job jobs.Job, now time.Time) (jobs.Event, time.Time)
+}
+
+func always(event func(jobs.Job) jobs.Event) func(jobs.Job, time.Time) (jobs.Event, time.Time) {
+	return func(job jobs.Job, now time.Time) (jobs.Event, time.Time) { return event(job), now }
+}
+
+func ended(status runs.State, change func(*jobs.RunEnded)) func(jobs.Job, time.Time) (jobs.Event, time.Time) {
+	return always(func(jobs.Job) jobs.Event {
+		e := jobs.RunEnded{Run: "run", Status: status, Retry: retries}
+		if change != nil {
+			change(&e)
+		}
+		return e
+	})
+}
+
+func reported(outcome string) *runnerv1.Report {
+	return &runnerv1.Report{Outcome: outcome, Summary: "Did the work."}
+}
+
+// stale is a generation the job is not in, as a look listed before the job last changed sees it.
+func stale(job jobs.Job) jobs.Generation {
+	if job.PRStateAt == nil {
+		return jobs.Generation{State: job.State, PRStateAt: &start}
+	}
+	return jobs.Generation{State: job.State}
+}
+
+var moves = []move{
+	{"a runner takes the run", always(func(jobs.Job) jobs.Event { return jobs.RunStarted{Run: "run"} })},
+	{"the runner is lost", ended(runs.Interrupted, nil)},
+	{"a step fails", ended(runs.Failed, func(e *jobs.RunEnded) { e.Report = reported(runnerv1.OutcomeFailed) })},
+	{"the run times out", ended(runs.TimedOut, nil)},
+	{"the run reports nothing", ended(runs.Succeeded, func(e *jobs.RunEnded) { e.Reason = "result.json is missing" })},
+	{"the control plane refuses the run", ended(runs.Failed, func(e *jobs.RunEnded) { e.Refused = "The checkpoint cannot be loaded." })},
+	{"the run stops at a gate with a timeout", ended(runs.Waiting, func(e *jobs.RunEnded) {
+		e.Run, e.Gate, e.Budget = gateRun, &jobs.Pause{Step: "approve", Timeout: time.Hour}, &budget
+	})},
+	{"the run stops at a gate without a timeout", ended(runs.Waiting, func(e *jobs.RunEnded) {
+		e.Run, e.Gate = gateRun, &jobs.Pause{Step: "approve"}
+	})},
+	{"the run hands its pull request over", ended(runs.Succeeded, func(e *jobs.RunEnded) {
+		e.Report, e.PR = reported(runnerv1.OutcomePRReady), openPR
+		e.Handover = &jobs.Handover{Watch: "watch", MergeGate: &jobs.MergeGate{Decision: "approve", Risk: "low"}}
+	})},
+	{"the run hands its pull request over while input waits", ended(runs.Succeeded, func(e *jobs.RunEnded) {
+		e.Report, e.PR, e.UnreadInput = reported(runnerv1.OutcomePRReady), openPR, true
+		e.Handover = &jobs.Handover{Watch: "watch", MergeGate: &jobs.MergeGate{Decision: "approve", Risk: "low"}}
+	})},
+	{"the run opens a pull request for the merge gate run", ended(runs.Succeeded, func(e *jobs.RunEnded) {
+		e.Report, e.PR, e.MergeGateHead = reported(runnerv1.OutcomePRReady), openPR, "head"
+	})},
+	{"the run reports a pull request that is not open", ended(runs.Succeeded, func(e *jobs.RunEnded) {
+		e.Report = reported(runnerv1.OutcomePRReady)
+	})},
+	{"the run changes nothing", ended(runs.Succeeded, func(e *jobs.RunEnded) { e.Report = reported(runnerv1.OutcomeNoChange) })},
+	{"the run leaves its pull request open", ended(runs.Succeeded, func(e *jobs.RunEnded) {
+		e.Report, e.PR = reported(runnerv1.OutcomeNoChange), openPR
+	})},
+	{"the run merges its pull request", ended(runs.Succeeded, func(e *jobs.RunEnded) {
+		e.Report, e.PR = reported(runnerv1.OutcomeNoChange), &jobs.PR{Number: 7, Merged: true, OpenedAt: start, ChangedAt: start}
+		e.Handover = &jobs.Handover{MergeGate: &jobs.MergeGate{Decision: "approve", Risk: "low"}}
+	})},
+	{"the job cannot run", always(func(jobs.Job) jobs.Event { return jobs.CannotRun{Reason: "The pipeline is gone."} })},
+	{"no runner takes the run in time", always(func(jobs.Job) jobs.Event {
+		return jobs.QueueTimedOut{Run: "run", Timeout: 30 * time.Minute}
+	})},
+	{"input arrives", always(func(jobs.Job) jobs.Event {
+		return jobs.InputAdded{Input: jobs.Input{Kind: "comment", By: "ana", Body: "Also fix the docs."}}
+	})},
+	{"input arrives while the automation is busy", always(func(jobs.Job) jobs.Event {
+		return jobs.InputAdded{Input: jobs.Input{Kind: "ci", By: "jidoka", Body: "CI failed."}, ScheduleBusy: true}
+	})},
+	{"a person approves the gate", always(func(jobs.Job) jobs.Event {
+		return jobs.GateApproved{By: "ana", NextStep: afterGate, CheckpointRun: gateRun}
+	})},
+	{"a person approves the gate with no checkpoint", always(func(jobs.Job) jobs.Event {
+		return jobs.GateApproved{By: "ana", NextStep: afterGate}
+	})},
+	{"a person denies the gate", always(func(jobs.Job) jobs.Event { return jobs.GateDenied{By: "ana"} })},
+	{"the gate times out", func(job jobs.Job, now time.Time) (jobs.Event, time.Time) {
+		if job.Gate != nil && job.Gate.TimeoutAt != nil && job.Gate.TimeoutAt.After(now) {
+			now = *job.Gate.TimeoutAt
+		}
+		return jobs.GateTimedOut{}, now
+	}},
+	{"the gate times out too early", func(job jobs.Job, now time.Time) (jobs.Event, time.Time) {
+		if job.Gate == nil || job.Gate.TimeoutAt == nil || !job.Gate.TimeoutAt.After(now) {
+			return nil, now
+		}
+		return jobs.GateTimedOut{}, now
+	}},
+	{"a person cancels the job", always(func(jobs.Job) jobs.Event { return jobs.Cancel{By: "ana"} })},
+	{"a person runs the job again", always(func(jobs.Job) jobs.Event { return jobs.RunAgain{By: "ana", Touch: jobs.TouchRerun} })},
+	{"a person runs the job again from a step", always(func(jobs.Job) jobs.Event {
+		return jobs.RunAgain{By: "ana", Touch: jobs.TouchRerun, FromStep: "test", CheckpointRun: "run_failed"}
+	})},
+	{"a person runs the job again from a step with no checkpoint", always(func(jobs.Job) jobs.Event {
+		return jobs.RunAgain{By: "ana", Touch: jobs.TouchRerun, FromStep: "test"}
+	})},
+	{"a person runs the job again while a run is going", always(func(jobs.Job) jobs.Event {
+		return jobs.RunAgain{By: "ana", Touch: jobs.TouchReply, Busy: true}
+	})},
+	{"the pull request is seen open", func(job jobs.Job, now time.Time) (jobs.Event, time.Time) {
+		return jobs.PRSeen{Listed: job.Generation(), Number: 7, State: jobs.PROpen, At: now}, now
+	}},
+	{"the pull request is seen merged", func(job jobs.Job, now time.Time) (jobs.Event, time.Time) {
+		return jobs.PRSeen{Listed: job.Generation(), Number: 7, State: jobs.PRMerged, At: now, MergeTriggers: true}, now
+	}},
+	{"the pull request is seen closed", func(job jobs.Job, now time.Time) (jobs.Event, time.Time) {
+		return jobs.PRSeen{Listed: job.Generation(), Number: 7, State: jobs.PRClosed, At: now}, now
+	}},
+	{"a stale look sees the pull request merged", func(job jobs.Job, now time.Time) (jobs.Event, time.Time) {
+		return jobs.PRSeen{Listed: stale(job), Number: 7, State: jobs.PRMerged, At: now}, now
+	}},
+	{"the checks are seen merged", func(job jobs.Job, now time.Time) (jobs.Event, time.Time) {
+		return jobs.ChecksSeen{Listed: job.Generation(), Merged: true, At: now, Message: "Merged."}, now
+	}},
+	{"the checks are seen failed", func(job jobs.Job, now time.Time) (jobs.Event, time.Time) {
+		return jobs.ChecksSeen{Listed: job.Generation(), Failed: true, At: now, Message: "Check test failed."}, now
+	}},
+	{"the checks are seen still running", always(func(job jobs.Job) jobs.Event {
+		return jobs.ChecksSeen{Listed: job.Generation(), Watch: "watch-2"}
+	})},
+	{"the checks are seen unchanged", always(func(job jobs.Job) jobs.Event {
+		return jobs.ChecksSeen{Listed: job.Generation(), Watch: job.Shipping}
+	})},
+	{"PR Steward runs the job again", always(func(job jobs.Job) jobs.Event {
+		return jobs.StewardRequeue{Listed: job.Generation(), Retry: steward, Prompt: "Fix the failing check."}
+	})},
+	{"PR Steward runs the job again while a run is going", always(func(job jobs.Job) jobs.Event {
+		return jobs.StewardRequeue{Listed: job.Generation(), Retry: steward, Prompt: "Fix the failing check.", Busy: true}
+	})},
+	{"a stale look has PR Steward run the job again", always(func(job jobs.Job) jobs.Event {
+		return jobs.StewardRequeue{Listed: stale(job), Retry: steward, Prompt: "Fix the failing check."}
+	})},
+}
+
+// A node is a job the search reached, with the gate approval whose resumed run is still to
+// come, and the moves that led there.
+type node struct {
+	job      jobs.Job
+	now      time.Time
+	resuming *resumption
+	path     []string
+}
+
+// resumption is where an approved gate's job resumes: the step after the gate, from the
+// checkpoint the run that stopped there saved.
+type resumption struct{ step, checkpoint string }
+
+// A step is one event the search gave Decide, and what Decide made of it.
+type step struct {
+	from    node
+	event   jobs.Event
+	now     time.Time
+	next    jobs.Job
+	effects []jobs.Effect
+	err     error
+}
+
+// A property says what is wrong with a step, or "", and whether the step reaches the states
+// the property constrains.
+type property struct {
+	name    string
+	check   func(step) string
+	witness func(step) bool
+	reaches string
+}
+
+var properties = []property{
+	{"no illegal transition is accepted", legalStep, refused, "an event a job must refuse"},
+	{"a resumed gate keeps its checkpoint", keepsCheckpoint, retriesResumption, "a retry of a run that resumes from an approved gate"},
+	{"a rerun ends active work", endsActiveWork, rerunsShipping, "a rerun of a job whose pull request waits to merge on the merge gate's verdict"},
+}
+
+// maxStates bounds the search. It reaches a fixed point far below it.
+const maxStates = 200_000
+
+func TestDecideHoldsOnEveryBoundedSequence(t *testing.T) {
+	result := explore()
+	if result.states >= maxStates {
+		t.Fatalf("the search stopped at %d states before it reached a fixed point", result.states)
+	}
+	for _, p := range properties {
+		if violation, ok := result.violations[p.name]; ok {
+			t.Errorf("%s: %s", p.name, violation)
+		}
+		if result.witnesses[p.name] == 0 {
+			t.Errorf("%s holds vacuously: the search never reached %s", p.name, p.reaches)
+		}
+	}
+	for event, from := range legal {
+		for state := range from {
+			if !result.taken[event][state] {
+				t.Errorf("no illegal transition is accepted holds vacuously for %q in a %s job: the search never took it", event, state)
+			}
+		}
+	}
+	t.Logf("%d states, %d steps; witnesses %v", result.states, result.steps, result.witnesses)
+}
+
+type searched struct {
+	states, steps int
+	violations    map[string]string
+	witnesses     map[string]int
+	taken         map[string]map[jobs.State]bool
+}
+
+// explore runs the search: every move on every job reached, breadth first, so the first
+// violation found for a property comes with one of the shortest paths to it.
+func explore() searched {
+	result := searched{violations: map[string]string{}, witnesses: map[string]int{}, taken: map[string]map[jobs.State]bool{}}
+	seen := map[string]bool{}
+	var queue []node
+	visit := func(n node) {
+		key := shape(n)
+		if !seen[key] && len(seen) < maxStates {
+			seen[key] = true
+			queue = append(queue, n)
+		}
+	}
+	for _, s := range starts {
+		visit(node{job: s.job, now: start, path: []string{s.name}})
+	}
+	for len(queue) > 0 {
+		n := queue[0]
+		queue = queue[1:]
+		for _, m := range moves {
+			event, now := m.event(n.job, n.now.Add(time.Minute))
+			if event == nil {
+				continue
+			}
+			next, effects, err := jobs.Decide(n.job, event, now)
+			s := step{from: n, event: event, now: now, next: next, effects: effects, err: err}
+			result.steps++
+			for _, p := range properties {
+				if p.witness(s) {
+					result.witnesses[p.name]++
+				}
+				if _, found := result.violations[p.name]; found {
+					continue
+				}
+				if violation := p.check(s); violation != "" {
+					result.violations[p.name] = fmt.Sprintf("%s\n  after: %s, then %s", violation, strings.Join(n.path, ", then "), m.name)
+				}
+			}
+			if err != nil {
+				continue
+			}
+			if result.taken[event.String()] == nil {
+				result.taken[event.String()] = map[jobs.State]bool{}
+			}
+			result.taken[event.String()][n.job.State] = true
+			visit(node{job: next, now: now, resuming: resumingAfter(s), path: append(slices.Clip(n.path), m.name)})
+		}
+	}
+	result.states = len(seen)
+	return result
+}
+
+// legalStep checks the job state table. A refused event is an *IllegalError that leaves the job
+// as it was and returns no effects. A taken event is one the table allows from the job's state,
+// moves to a state the table allows, is not one the job must refuse, and reaches a well-formed job.
+func legalStep(s step) string {
+	job, name := s.from.job, s.event.String()
+	if s.err != nil {
+		var illegal *jobs.IllegalError
+		switch {
+		case !errors.As(s.err, &illegal):
+			return fmt.Sprintf("a %s job refused %q with %v, which is not an *IllegalError", job.State, name, s.err)
+		case illegal.From != job.State:
+			return fmt.Sprintf("a %s job refused %q as a %s job", job.State, name, illegal.From)
+		case !reflect.DeepEqual(s.next, job) || s.effects != nil:
+			return fmt.Sprintf("a %s job refused %q but changed or returned effects %v", job.State, name, s.effects)
+		}
+		return ""
+	}
+	to, allowed := legal[name][job.State]
+	switch {
+	case !allowed:
+		return fmt.Sprintf("a %s job took %q", job.State, name)
+	case !slices.Contains(to, s.next.State):
+		return fmt.Sprintf("%q moved a %s job to %s", name, job.State, s.next.State)
+	}
+	if why := mustRefuse(job, s.event, s.now); why != "" {
+		return fmt.Sprintf("a %s job took %q %s", job.State, name, why)
+	}
+	return wellFormed(s.next)
+}
+
+func refused(s step) bool { return s.err != nil && mustRefuse(s.from.job, s.event, s.now) != "" }
+
+// mustRefuse says why a job must refuse an event even in a state that may take it, or "".
+func mustRefuse(job jobs.Job, event jobs.Event, now time.Time) string {
+	following := job.PRState == "" || job.PRState == jobs.PROpen
+	switch e := event.(type) {
+	case jobs.GateApproved:
+		if e.CheckpointRun == "" {
+			return "with no checkpoint to resume from"
+		}
+	case jobs.GateTimedOut:
+		if job.Gate == nil || job.Gate.TimeoutAt == nil || job.Gate.TimeoutAt.After(now) {
+			return "before its gate's timeout"
+		}
+	case jobs.InputAdded:
+		if e.ScheduleBusy && job.State == prReady {
+			return "while another job of its automation works"
+		}
+	case jobs.RunAgain:
+		switch {
+		case e.Busy:
+			return "while a run is going"
+		case e.FromStep != "" && e.CheckpointRun == "":
+			return "from a step with no checkpoint"
+		}
+	case jobs.PRSeen:
+		switch {
+		case !sameGeneration(e.Listed, job.Generation()):
+			return "from a look listed before the job changed"
+		case !following:
+			return "for a pull request it no longer follows"
+		}
+	case jobs.ChecksSeen:
+		switch {
+		case !sameGeneration(e.Listed, job.Generation()):
+			return "from a look listed before the job changed"
+		case job.Shipping == "":
+			return "while nothing waits to merge"
+		case !e.Merged && !e.Failed && e.Watch == job.Shipping:
+			return "that changes nothing"
+		}
+	case jobs.StewardRequeue:
+		switch {
+		case !sameGeneration(e.Listed, job.Generation()):
+			return "from a look listed before the job changed"
+		case job.Shipping == "":
+			return "while nothing waits to merge"
+		case e.Busy:
+			return "while a run is going"
+		case job.Retried[jobs.ChecksFailed] >= e.Retry.Retries:
+			return "past PR Steward's retries"
+		}
+	}
+	return ""
+}
+
+func sameGeneration(a, b jobs.Generation) bool {
+	sameTime := a.PRStateAt == nil && b.PRStateAt == nil || a.PRStateAt != nil && b.PRStateAt != nil && a.PRStateAt.Equal(*b.PRStateAt)
+	return a.State == b.State && sameTime
+}
+
+// wellFormed says what is wrong with a job no move may reach, or "".
+func wellFormed(job jobs.Job) string {
+	liveGate := job.Gate != nil && job.Gate.WaitingSince != nil
+	resumes := job.ResumeFromStep != "" || job.ResumeCheckpointRun != ""
+	switch {
+	case (job.State == waiting) != liveGate:
+		return fmt.Sprintf("a %s job has a live gate: %v", job.State, liveGate)
+	case resumes && job.State != working:
+		return fmt.Sprintf("a %s job resumes from %q", job.State, job.ResumeFromStep)
+	case job.MergeGateHead != "" && job.State != working:
+		return fmt.Sprintf("a %s job waits for a merge gate run", job.State)
+	case job.MergeGateHead != "" && resumes:
+		return "a job both resumes and waits for a merge gate run"
+	case job.RetryAt != nil && job.State != working:
+		return fmt.Sprintf("a %s job waits to retry", job.State)
+	case job.Shipping != "" && job.State != prReady:
+		return fmt.Sprintf("a %s job waits to merge", job.State)
+	}
+	return ""
+}
+
+// keepsCheckpoint checks that a run stopped at a gate keeps its checkpoint, that a person's
+// approval resumes the job from the step after the gate with that checkpoint, and that every step
+// that keeps the resumed run to come keeps both and drops no checkpoint.
+func keepsCheckpoint(s step) string {
+	if s.err != nil {
+		return ""
+	}
+	drops := slices.ContainsFunc(s.effects, func(effect jobs.Effect) bool {
+		_, ok := effect.(jobs.DropCheckpoints)
+		return ok
+	})
+	if e, ok := s.event.(jobs.RunEnded); ok && e.Status == runs.Waiting && s.next.State == waiting &&
+		slices.Contains(s.effects, jobs.Effect(jobs.DropCheckpoints{})) {
+		return "the run that stopped at the gate dropped its own checkpoint"
+	}
+	if s.from.job.State == waiting && s.next.State == waiting && drops {
+		return fmt.Sprintf("%q dropped a checkpoint while the job waits at its gate", s.event)
+	}
+	want := s.from.resuming
+	if e, ok := s.event.(jobs.GateApproved); ok {
+		want = &resumption{e.NextStep, e.CheckpointRun}
+	} else if !continuesResumption(s) {
+		return ""
+	}
+	if want == nil {
+		return ""
+	}
+	if drops {
+		return fmt.Sprintf("%q dropped a checkpoint before the resumed run settled", s.event)
+	}
+	if s.next.ResumeFromStep != want.step || s.next.ResumeCheckpointRun != want.checkpoint {
+		return fmt.Sprintf("after %q the job resumes from %q with checkpoint %q, not from %q with %q",
+			s.event, s.next.ResumeFromStep, s.next.ResumeCheckpointRun, want.step, want.checkpoint)
+	}
+	return ""
+}
+
+// continuesResumption reports a step after which the run a job resumes is still to come, or to
+// come again: a runner taking it, input arriving, or a retry after a lost runner or a failed run.
+func continuesResumption(s step) bool {
+	if s.err != nil || s.next.State != working {
+		return false
+	}
+	switch e := s.event.(type) {
+	case jobs.RunStarted, jobs.InputAdded:
+		return true
+	case jobs.RunEnded:
+		return e.Status == runs.Interrupted || e.Status == runs.Failed || e.Status == runs.TimedOut
+	}
+	return false
+}
+
+func resumingAfter(s step) *resumption {
+	if e, ok := s.event.(jobs.GateApproved); ok {
+		return &resumption{e.NextStep, e.CheckpointRun}
+	}
+	if continuesResumption(s) {
+		return s.from.resuming
+	}
+	return nil
+}
+
+func retriesResumption(s step) bool {
+	_, ended := s.event.(jobs.RunEnded)
+	return ended && s.from.resuming != nil && continuesResumption(s)
+}
+
+// endsActiveWork checks that a rerun leaves nothing of the turn before it live.
+func endsActiveWork(s step) string {
+	if s.err != nil || !isRerun(s) {
+		return ""
+	}
+	job := s.next
+	var left []string
+	if job.Shipping != "" {
+		left = append(left, "a merge waiting on checks")
+	}
+	if job.MergeGateDecision != "" || job.MergeGateRisk != "" || job.MergeGateReason != "" {
+		left = append(left, "the merge gate's verdict")
+	}
+	if job.MergeGateHead != "" {
+		left = append(left, "a merge gate run")
+	}
+	if job.Gate != nil && (job.Gate.WaitingSince != nil || job.Gate.TimeoutAt != nil) {
+		left = append(left, "an open gate")
+	}
+	if job.Retried[jobs.RunnerLost] != 0 || job.Retried[jobs.RunFailed] != 0 {
+		left = append(left, "the retries the turn before counted")
+	}
+	// PR Steward's run waits on PR Steward's own backoff, which is no work of the turn before.
+	if _, steward := s.event.(jobs.StewardRequeue); job.RetryAt != nil && !steward {
+		left = append(left, "a retry waiting on its backoff")
+	}
+	var step, checkpoint string
+	if e, ok := s.event.(jobs.RunAgain); ok {
+		step, checkpoint = e.FromStep, e.CheckpointRun
+	}
+	if job.ResumeFromStep != step || job.ResumeCheckpointRun != checkpoint {
+		left = append(left, fmt.Sprintf("a resume from %q with checkpoint %q", job.ResumeFromStep, job.ResumeCheckpointRun))
+	}
+	if len(left) > 0 {
+		return fmt.Sprintf("%q on a %s job left %s", s.event, s.from.job.State, strings.Join(left, ", "))
+	}
+	return ""
+}
+
+// isRerun reports a step that sends a job back to work from review or from an end: a person
+// running it again, input for a job in review, or PR Steward. A gate approval is no rerun: it
+// resumes the turn the gate paused.
+func isRerun(s step) bool {
+	switch s.event.(type) {
+	case jobs.RunAgain, jobs.StewardRequeue:
+		return true
+	case jobs.InputAdded:
+		return s.from.job.State == prReady
+	}
+	return false
+}
+
+func rerunsShipping(s step) bool {
+	return s.err == nil && isRerun(s) && s.from.job.Shipping != "" && s.from.job.MergeGateDecision != ""
+}
+
+// shape is a node as the search tells nodes apart: every field of its job, with each time reduced
+// to whether it is set, and the resumption to come. Decide reads the clock only to time a gate
+// out, and the gate's move picks its own time, so two nodes of one shape take the same moves.
+func shape(n node) string {
+	var b strings.Builder
+	write(&b, reflect.ValueOf(n.job))
+	write(&b, reflect.ValueOf(n.resuming))
+	return b.String()
+}
+
+func write(b *strings.Builder, v reflect.Value) {
+	switch {
+	case v.Type() == reflect.TypeFor[time.Time]() && v.Interface().(time.Time).IsZero():
+		b.WriteString("0")
+	case v.Type() == reflect.TypeFor[time.Time]():
+		b.WriteString("t")
+	case v.Kind() == reflect.Pointer && v.IsNil():
+		b.WriteString("nil")
+	case v.Kind() == reflect.Pointer:
+		write(b, v.Elem())
+	case v.Kind() == reflect.Struct:
+		b.WriteString("{")
+		for i := range v.NumField() {
+			write(b, v.Field(i))
+			b.WriteString(" ")
+		}
+		b.WriteString("}")
+	case v.Kind() == reflect.Array:
+		for i := range v.Len() {
+			write(b, v.Index(i))
+			b.WriteString(" ")
+		}
+	default:
+		fmt.Fprintf(b, "%q", fmt.Sprint(v))
+	}
+}

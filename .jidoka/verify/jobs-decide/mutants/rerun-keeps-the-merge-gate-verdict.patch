@@ -1,0 +1,16 @@
+Breaks: running a job again keeps the merge gate's verdict on the pull request, so the new run's work could merge on it.
+Expect: a rerun ends active work: "run again" on a pr_ready job left the merge gate's verdict
+
+diff --git a/internal/jobs/decide.go b/internal/jobs/decide.go
+index 4e00425..befc377 100644
+--- a/internal/jobs/decide.go
++++ b/internal/jobs/decide.go
+@@ -548,7 +548,7 @@ func outcome(job Job, e RunEnded, now time.Time) change {
+ }
+ 
+ func runAgain(job Job, e RunAgain, now time.Time) Job {
+-	next := job.newTurn().mergeGate(nil).resume(e.FromStep, e.CheckpointRun)
++	next := job.newTurn().resume(e.FromStep, e.CheckpointRun)
+ 	next.State = Working
+ 	next.PRState, next.PRStateAt, next.Shipping = "", nil, ""
+ 	next.Retried[ChecksFailed] = 0

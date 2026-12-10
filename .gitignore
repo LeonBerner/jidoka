@@ -2,6 +2,7 @@
 /.factory/
 /.jidoka/*
 !/.jidoka/merge-policy.md
+!/.jidoka/verify/
 *.tmp
 __pycache__/
 *.py[cod]

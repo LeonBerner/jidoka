@@ -1,0 +1,17 @@
+Breaks: a job that has ended takes a cancel and moves to cancelled.
+Expect: no illegal transition is accepted: a failed job took "cancel"
+
+diff --git a/internal/jobs/decide.go b/internal/jobs/decide.go
+index 4e00425..4b891c9 100644
+--- a/internal/jobs/decide.go
++++ b/internal/jobs/decide.go
+@@ -200,9 +200,6 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
+ 		return next, append([]Effect{StopRuns{}}, effects...), nil
+ 
+ 	case Cancel:
+-		if !job.State.Active() {
+-			return illegal(ErrEnded)
+-		}
+ 		next, effects := move(job, change{state: Cancelled, message: "Cancelled by " + event.By}, now, true)
+ 		return next, append([]Effect{StopRuns{}}, effects...), nil
+ 

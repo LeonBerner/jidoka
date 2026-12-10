@@ -1,0 +1,16 @@
+Breaks: a retry after a lost runner or a failed run starts afresh, so a job resumed from an approved gate loses its checkpoint.
+Expect: a resumed gate keeps its checkpoint: after "run ended" the job resumes from ""
+
+diff --git a/internal/jobs/decide.go b/internal/jobs/decide.go
+index 4e00425..0dcf5b8 100644
+--- a/internal/jobs/decide.go
++++ b/internal/jobs/decide.go
+@@ -445,7 +445,7 @@ func retryRun(job Job, c change, failure Failure, policy RetryPolicy, now time.T
+ 		c.message = sentence(c.message) + " " + retrying(again, failure, policy, now)
+ 	}
+ 	c.state = Working
+-	next, effects := move(job, c, now, false)
++	next, effects := move(job, c, now, true)
+ 	next.Retried, next.RetryAt = again.Retried, again.RetryAt
+ 	return next, effects, true
+ }

@@ -115,7 +115,11 @@ A job's lifecycle, and the store that records it.
 
 ## Tests
 
-- `go test ./internal/jobs` (unit)
+- `go test ./internal/jobs` (unit). `TestDecideHoldsOnEveryBoundedSequence` (`search_test.go`) is
+  the formal check [`.jidoka/verify/jobs-decide`](../../.jidoka/verify/jobs-decide/SKILL.md): a
+  search over event sequences that calls `Decide` and checks its state table, that a resumed gate
+  keeps its checkpoint and that a rerun ends active work. Change its properties in the check's
+  `SKILL.md` too, and show each still fails on its mutants with `just verify-mutants jobs-decide`.
 - `go test ./internal/jobs/store` (contract, on SQLite; set `TEST_POSTGRES_URL` for PostgreSQL).
   `TestEveryJobProjectsFromItsEventsAlone` drives jobs through every event type and compares the
   projection of each log with the live tables. A new event type belongs in its walk.
