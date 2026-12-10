@@ -80,6 +80,10 @@ test-e2e:
 # The formal checks of Jidoka's own core. Each is a skill in .jidoka/verify/<name>/SKILL.md whose
 # command runs it. A Go check's recipe fails when its test did not run at all.
 
+# Search event sequences against the real jobs.Decide.
+verify-jobs-decide:
+    go test ./internal/jobs -run '^TestDecideHoldsOnEveryBoundedSequence$' -count=1 -v | tee /dev/stderr | grep '^--- PASS: TestDecideHoldsOnEveryBoundedSequence' >/dev/null
+
 # Run each formal check, or each one named, and show that it fails on every mutant in its mutants/ folder.
 verify-mutants *checks:
     scripts/verify-mutants.sh {{checks}}
