@@ -27,9 +27,15 @@ type fakeControlPlane struct {
 	// streams counts the streams it welcomed, and live holds those still open.
 	streams int
 	live    map[*fakeStream]struct{}
+	// calls counts the streams the runner opened and the exchanges it sent,
+	// and readies the readies it sent on either.
+	calls   int
+	readies int
 
 	// rejecting refuses every call as from a token it does not know.
 	rejecting bool
+	// down refuses every call as a control plane out of reach does.
+	down bool
 	// refusingStreams refuses every stream as a proxy that holds none would.
 	refusingStreams bool
 	// heartbeat answers a heartbeat: whether to cancel the run, or an error
@@ -85,14 +91,58 @@ func (p *fakeControlPlane) heartbeatsOf(runID string) int {
 	return p.heartbeats[runID]
 }
 
-// admit refuses a call while the plane rejects tokens.
+// admit refuses a call while the plane rejects tokens or is down.
 func (p *fakeControlPlane) admit() error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.rejecting {
+	switch {
+	case p.rejecting:
 		return connect.NewError(connect.CodeUnauthenticated, errors.New("invalid token"))
+	case p.down:
+		return connect.NewError(connect.CodeUnavailable, errors.New("down"))
 	}
 	return nil
+}
+
+// goDown ends every open stream and waiting exchange and refuses every call
+// until comeBack, as a control plane that restarts does.
+func (p *fakeControlPlane) goDown() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.down = true
+	for stream := range p.live {
+		stream.drop()
+	}
+}
+
+func (p *fakeControlPlane) comeBack() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.down = false
+}
+
+func (p *fakeControlPlane) called() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.calls++
+}
+
+func (p *fakeControlPlane) readied() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.readies++
+}
+
+func (p *fakeControlPlane) callCount() int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.calls
+}
+
+func (p *fakeControlPlane) readyCount() int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.readies
 }
 
 func (p *fakeControlPlane) reject(rejecting bool) {
@@ -162,14 +212,19 @@ func (p *fakeControlPlane) answer(ctx context.Context, message runnerv1.RunnerMe
 }
 
 func (p *fakeControlPlane) exchange(ctx context.Context, request *connect.Request[runnerv1.ExchangeRequest]) (*connect.Response[runnerv1.ExchangeResponse], error) {
+	p.called()
 	if err := p.admit(); err != nil {
 		return nil, err
 	}
 	var answers []runnerv1.ControlMessage
 	for _, message := range request.Msg.Messages {
 		if message.Ready != nil {
+			p.readied()
 			if run := p.wait(ctx, time.Duration(request.Msg.WaitMillis)*time.Millisecond); run != nil {
 				answers = append(answers, runnerv1.ControlMessage{Run: run})
+			}
+			if err := p.admit(); err != nil {
+				return nil, err
 			}
 			continue
 		}
@@ -184,14 +239,15 @@ func (p *fakeControlPlane) exchange(ctx context.Context, request *connect.Reques
 	return connect.NewResponse(&runnerv1.ExchangeResponse{Messages: answers}), nil
 }
 
-// wait gives out a run as soon as one is queued, for up to wait.
+// wait gives out a run as soon as one is queued, for up to wait or until the
+// plane refuses calls.
 func (p *fakeControlPlane) wait(ctx context.Context, wait time.Duration) *runnerv1.RunRequest {
 	deadline := time.Now().Add(wait)
 	for {
 		if run := p.take(ctx); run != nil {
 			return run
 		}
-		if ctx.Err() != nil || time.Now().After(deadline) {
+		if ctx.Err() != nil || time.Now().After(deadline) || p.admit() != nil {
 			return nil
 		}
 		time.Sleep(2 * time.Millisecond)
@@ -215,6 +271,7 @@ func (s *fakeStream) send(message runnerv1.ControlMessage) error {
 // soon as one is queued, and the answers to the rest. A heartbeat that fails
 // ends the stream, as a control plane out of reach does.
 func (p *fakeControlPlane) connect(ctx context.Context, bidi *connect.BidiStream[runnerv1.RunnerMessage, runnerv1.ControlMessage]) error {
+	p.called()
 	if _, err := bidi.Receive(); err != nil {
 		return err
 	}
@@ -268,6 +325,7 @@ func (p *fakeControlPlane) connect(ctx context.Context, bidi *connect.BidiStream
 			return err
 		case message := <-received:
 			if message.Ready != nil {
+				p.readied()
 				answering.Go(func() {
 					if run := p.wait(ctx, time.Hour); run != nil {
 						_ = stream.send(runnerv1.ControlMessage{Run: run})

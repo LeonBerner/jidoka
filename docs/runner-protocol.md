@@ -41,7 +41,8 @@ these procedures.
 | A token that is not a runner token | `permission_denied` |
 | A legacy token with no role, on a public deployment | `permission_denied` |
 
-A runner that gets `unauthenticated` keeps trying less often and logs the refusal once.
+A runner that gets `unauthenticated` logs the refusal once and tries again as
+[Reconnecting](#reconnecting) says.
 
 The token's name is the runner's name. A runner can act only on runs that the control plane
 assigned to that name.
@@ -181,6 +182,25 @@ is queued, or with no messages when the time is up. This is a long poll.
 The runner sends one waiting `Exchange` with one `ready` for each free slot. It sends
 `heartbeat`, `events` and `completion` in their own `Exchange` with no wait. In the fallback,
 `cancel` arrives only in the answer to a `heartbeat`.
+
+## Reconnecting
+
+A `ready` can fail. The stream may not open, it may break while the `ready` waits on it, or the
+`Exchange` that carries the `ready` may fail. The runner then waits before it tries to reach the
+control plane again. Each wait is a random time between half a step and the whole step. The
+first step is 2 seconds, and each failed try doubles it, up to a minute. The random part spreads
+out runners that lost the control plane at the same moment, such as when it restarted.
+
+A runner's slots share the wait, so the runner makes one try per step, not one per slot. A try
+opens a stream, or in the fallback sends an `Exchange` with no messages and no wait. The first
+answer, a `welcome` or an `ExchangeResponse`, ends the wait. Each free slot then sends `ready`
+again, and the next failure starts again at the first step.
+
+A runner whose token the control plane refuses waits the same way.
+
+The wait holds back only `ready`. The runner sends `heartbeat` on its own schedule, and sends
+`events` and `completion` again as [Acknowledgements](#acknowledgements) says, so one of them
+may open the next stream first.
 
 ## Token refresh
 

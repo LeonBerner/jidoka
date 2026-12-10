@@ -73,7 +73,7 @@ var cases = []struct {
 	{"a broken stream is opened again and the completion sent on it", true, brokenStream},
 	{"without a stream the runner takes and completes a run over Exchange", false, fallback},
 	{"without a stream heartbeats renew a running run, and a cancel answer stops it", false, heartbeats},
-	{"a runner whose token is rejected keeps asking, less and less often", true, rejectedToken},
+	{"a runner whose token is rejected tries once per step, and each step doubles", true, rejectedToken},
 	{"a run with an invalid ID is never taken", true, invalidRunID},
 }
 
@@ -403,26 +403,33 @@ func fallback(c *check) {
 	c.readyAfter(run.RunID)
 }
 
-// "A runner that gets unauthenticated keeps trying less often". It asks
-// fewer times in the second half of eight seconds than in the first.
+// "A runner whose token the control plane refuses waits the same way": "Each
+// wait is a random time between half a step and the whole step. The first
+// step is 2 seconds, and each failed try doubles it", and "the runner makes
+// one try per step, not one per slot." Over eight seconds it tries at least
+// three times, and never sooner than half a step after the last try.
 func rejectedToken(c *check) {
 	c.plane.rejecting = true
 	c.start()
 	c.plane.await("call the control plane", func() bool { return len(c.calls()) > 0 })
 	first := c.calls()[0]
-	half := 4 * time.Second
-	time.Sleep(time.Until(first.Add(2 * half)))
-	var earlier, later int
+	end := first.Add(8 * time.Second)
+	time.Sleep(time.Until(end))
+	var tries []time.Time
 	for _, call := range c.calls() {
-		switch {
-		case call.Before(first.Add(half)):
-			earlier++
-		case call.Before(first.Add(2 * half)):
-			later++
+		if call.Before(end) {
+			tries = append(tries, call)
 		}
 	}
-	if later == 0 || later >= earlier {
-		c.Errorf("with its token rejected, the runner called %d times in the first %v and %d in the next; it must keep asking, less often", earlier, half, later)
+	if len(tries) < 3 {
+		c.Errorf("with its token rejected, the runner called %d times in %v; it must keep trying", len(tries), end.Sub(first))
+	}
+	step := 2 * time.Second
+	for i := 1; i < len(tries); i++ {
+		if wait := tries[i].Sub(tries[i-1]); wait < step/2 {
+			c.Errorf("with its token rejected, the runner called again %v after call %d; the step is %v, so it waits at least %v", wait.Round(time.Millisecond), i, step, step/2)
+		}
+		step = min(2*step, time.Minute)
 	}
 }
 
