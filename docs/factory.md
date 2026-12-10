@@ -546,10 +546,10 @@ The shipped agents:
 
 | Agent | Step |
 | --- | --- |
-| `implement` | Inspect relevant code and outline a brief plan, make the change with tests (a failing test first for a bug), run the repository's own checks without claiming a check passed unless it ran, self-review the diff before finishing, and commit. Never push, open a pull request or merge |
-| `review` | Shipped for opt-in review pipelines (such as `cross-model-review.yaml`): review the branch without changing it, run the checks, and write `review.json`: a verdict of `accepted`, `revision_needed` or `human_decision_needed`, and findings marked unambiguous or not |
+| `implement` | Read the [router](#skills), follow the playbook for the kind of work, run the repository's own checks, read its own diff, and commit. It writes `route.json`: the playbook, why it fit, the principles that changed a decision and the checks it ran. Never push, open a pull request or merge |
+| `review` | Shipped for opt-in review pipelines (such as `cross-model-review.yaml`): review the branch in the router's review mode without changing it, run the checks, and write `review.json`: a verdict of `accepted`, `revision_needed` or `human_decision_needed`, and findings marked unambiguous or not |
 | `revise` | Shipped for opt-in review pipelines: fix the unambiguous findings and mark them addressed. `scripts/revise.sh` runs it only when the verdict is `revision_needed`, then runs `review` again |
-| `publish` | Open one ready pull request with `jidoka pr open`, with a summary, testing, optional review (only when `review.json` exists), and assumptions. It never pushes or merges. `scripts/publish.sh` pushes the branch first with `jidoka push`, and runs it only when the branch has commits |
+| `publish` | Open one ready pull request with `jidoka pr open`, with a summary, testing, optional review (only when `review.json` exists), and assumptions. `jidoka pr open` adds the route from `route.json` after them. It never pushes or merges. `scripts/publish.sh` pushes the branch first with `jidoka push`, and runs it only when the branch has commits |
 | `merge-gate` | Judge the final diff against `.jidoka/merge-policy.md` from `origin/HEAD` (or `prompts/merge-policy.md`), without changing files or forge credentials, and write `merge-gate.json` (`approve` + `low` risk, or `human_review`). `scripts/merge-gate.sh` skips branches with no commits or unaccepted reviews |
 
 When you opt into a separate review step (see [`cross-model-review.yaml`](../examples/pipelines/cross-model-review.yaml)),
@@ -703,7 +703,7 @@ A skill tells an agent how to work, in any harness. Each folder in `skills/` is 
 ```markdown
 ---
 name: core            # the folder's name
-description: Use at the start of any task that changes or explains code...
+description: Use at the start of any task that changes, reviews or explains code...
 ---
 Read this file first...
 ```
@@ -713,14 +713,22 @@ playbook for the kind of work and to the principles that apply. `jidoka factory 
 them current and keeps your edits, as it does for every shipped file. Add a folder for a skill
 of your own.
 
+The router's playbooks cover work inside a step: bug fix, feature, refactoring, performance,
+investigation, formal verification and authoring a skill. Work that pipeline steps do, such as
+pushing or merging, has none. The shipped `implement` agent reads the router first, follows a
+playbook, and writes `route.json`, which `jidoka pr open` shows in the pull request. The `review`
+agent reads it in review mode. The `merge-gate` and `publish` agents never read it: the merge
+gate reads untrusted input, and its narrow prompt is part of its safety.
+
 `jidoka agent` lists every skill in the agent's system prompt, after `prompts/rules.md`, with
 its name, its description and the full path of its `SKILL.md` in the control directory. The
 agent opens a `SKILL.md` when its description fits the task. The list is the same in every
 harness, since Codex, Pi and agy load no skills of their own.
 
 A skill holds no rule of Jidoka's own, so it works without Jidoka too. Those rules go in
-`prompts/rules.md`. Where a skill says to record a choice, for example, the rules say that
-means `assumptions.md`.
+`prompts/rules.md` and the agent files. Where a skill says to record a choice, for example, the
+rules say that means `assumptions.md`, and where it says to report, `implement.md` says that
+means `route.json`.
 
 The factory does not load when a skill is broken: a folder without a `SKILL.md`, front matter
 without a `description` or with a `name` that is not the folder's, or a relative link to a file
@@ -741,7 +749,7 @@ Steps reach the job's forge through `jidoka`, with the step's own token:
 | --- | --- |
 | `jidoka checkout` | Clone `$JIDOKA_REPO` from its forge into the current directory, which must be empty |
 | `jidoka push` | Push the current branch to `origin`, and save `change.patch` when the forge rejects it |
-| `jidoka pr open --title T --body-file F` | Open a ready pull request from the current branch into `$JIDOKA_BASE_BRANCH` (or the default branch when it is empty) and print its URL. When the branch already has an open pull request, update its title, body and base instead. `--body-file -` reads the body from stdin. A refusal fails the step with the forge's answer |
+| `jidoka pr open --title T --body-file F` | Open a ready pull request from the current branch into `$JIDOKA_BASE_BRANCH` (or the default branch when it is empty) and print its URL. When the branch already has an open pull request, update its title, body and base instead. `--body-file -` reads the body from stdin. The body ends with the route from `route.json`, when there is one. A refusal fails the step with the forge's answer |
 | `jidoka merge` | Comment the merge gate's judgment and label the pull request, then hand it to the control plane |
 
 `git` works too: the step's credential helper gives the token for the job's repository, on its
@@ -812,6 +820,7 @@ so a commit never picks them up. Each file must be a regular file of at most 64 
 | File | Effect |
 | --- | --- |
 | `result.md` | When every step passes, its text is the job's result. Without it the result is "Every step passed." |
+| `route.json` | How an agent did its step: `playbook`, the file name of a playbook in `skills/core/playbooks`; `reason`, one sentence on why it fit; `principles`, file names from `skills/core/references/principles`; and `checks`, the commands it ran. `jidoka pr open` adds it to the pull request's body as a **Route** section. A file that breaks these rules, has another field, or names a playbook or principle Jidoka does not ship shows in the body as not valid, and the pull request still opens |
 
 Steps run headless and nothing can answer a question mid-step (use a [`gate:` step](#approval-gates)
 when a job should pause between steps for human approval). `prompts/rules.md` tells the agent to

@@ -2,7 +2,9 @@ package cli
 
 import (
 	"bytes"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -11,7 +13,7 @@ import (
 )
 
 // stepOnBranch is a step's environment in a repository on jidoka/j_1, with
-// the forge variables a GitHub run gets.
+// the forge variables a GitHub run gets and no control directory.
 func stepOnBranch(t *testing.T) {
 	t.Helper()
 	directory := t.TempDir()
@@ -28,6 +30,7 @@ func stepOnBranch(t *testing.T) {
 	t.Setenv("JIDOKA_FORGE_TOKEN", "step-token")
 	t.Setenv("JIDOKA_FORGE_API_URL", "")
 	t.Setenv("JIDOKA_BASE_BRANCH", "")
+	t.Setenv("JIDOKA_DIR", "")
 }
 
 func TestPROpenOpensThenUpdatesTheBranchsPullRequest(t *testing.T) {
@@ -51,6 +54,40 @@ func TestPROpenOpensThenUpdatesTheBranchsPullRequest(t *testing.T) {
 	}
 	if creates != 1 {
 		t.Fatalf("calls = %q", github.Calls())
+	}
+}
+
+// The body jidoka pr open gives the forge ends with the route the agent wrote
+// in $JIDOKA_DIR/route.json, and is the body as given when it wrote none.
+func TestPROpenEndsTheBodyWithTheRoute(t *testing.T) {
+	for _, test := range []struct {
+		name, route, want string
+	}{
+		{name: "no route", want: "## Summary\n\nFixes the export.\n"},
+		{
+			name:  "a route",
+			route: `{"playbook":"bug-fix","reason":"The export dropped its last row.","checks":["go test ./..."]}`,
+			want:  "## Summary\n\nFixes the export.\n\n## Route\n\nFollowed the **Bug fix** playbook: The export dropped its last row.\n\n- **Principles:** none\n- **Checks:** `go test ./...`\n",
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			github := fakegh.Install(t, "jidoka-bot")
+			stepOnBranch(t)
+			control := t.TempDir()
+			t.Setenv("JIDOKA_DIR", control)
+			if test.route != "" {
+				if err := os.WriteFile(filepath.Join(control, "route.json"), []byte(test.route), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var stdout, stderr bytes.Buffer
+			if code := Execute(t.Context(), []string{"pr", "open", "--title", "Fix the export", "--body-file", "-"}, strings.NewReader("## Summary\n\nFixes the export.\n"), &stdout, &stderr, "test"); code != 0 {
+				t.Fatalf("code = %d, stderr = %q", code, stderr.String())
+			}
+			if body := github.PRBody(7); body != test.want {
+				t.Fatalf("body =\n%s\nwant\n%s", body, test.want)
+			}
+		})
 	}
 }
 

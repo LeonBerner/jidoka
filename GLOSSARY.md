@@ -100,8 +100,13 @@ _Avoid_: prompt, rule
 
 **Router**:
 The `core` skill. An agent reads it first, and it sends the agent to a playbook and to the
-principles that apply.
+principles that apply. Its review mode is for an agent that judges a change instead of making one.
 _Avoid_: dispatcher, orchestrator
+
+**Route**:
+What an agent says about how it did its step, in `route.json`: the playbook it followed and why,
+the principles that changed a decision, and the checks it ran. The pull request shows it.
+_Avoid_: trace, plan
 
 **Playbook**:
 The steps for one kind of work inside a step, such as a bug fix or a refactoring. It is not a

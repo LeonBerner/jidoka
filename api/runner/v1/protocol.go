@@ -90,6 +90,7 @@ var CheckpointControlFiles = []string{
 	"first-review.json",
 	"assumptions.md",
 	"merge-gate.json",
+	"route.json",
 }
 
 // Checkpoint is the workspace state saved when a step after checkout fails or

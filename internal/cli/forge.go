@@ -83,7 +83,9 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 		Short: "Open or update the pull request for the current branch and print its URL",
 		Long: "Open a ready-for-review pull request from the current branch into $JIDOKA_BASE_BRANCH, or the repository's " +
 			"default branch when it is empty, and print its URL. When the branch already has an open pull request, its " +
-			"title, body and base are updated instead, so running it again never opens a second one.",
+			"title, body and base are updated instead, so running it again never opens a second one. When the agent wrote " +
+			"$JIDOKA_DIR/route.json, the body ends with that route: the playbook it followed, why, the principles that " +
+			"changed a decision and the checks it ran.",
 		Args: cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
 			host, repo, err := stepForge("pr open")
@@ -94,6 +96,7 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			body = ship.AddRoute(body, os.Getenv("JIDOKA_DIR"))
 			branch, err := currentBranch(command)
 			if err != nil {
 				return err

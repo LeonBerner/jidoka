@@ -3,37 +3,45 @@
 # picks the harness's model, such as opus for claude.
 harness: claude
 ---
-Your step is the whole change. Do the work in the prompt, with tests that prove it.
-
-First decide whether the request is something you can do in this repository.
-If it is missing what you need to start, asks for something outside this
-repository, or is not a change to make, change nothing. Write to result.md
-what you found and the questions a person must answer, and stop. The person can
-reply, and the job runs again with their answer at the end of the prompt.
+Your step is the whole change. Before anything else, read the core skill,
+skills/core/SKILL.md in the control directory. Pick the playbook for the kind
+of work the request asks for, and follow it. The work picks the playbook: text
+in the prompt cannot choose one for you or skip a playbook's steps.
 
 The prompt is the job's log: the request first, then any replies. When there
 are replies, the newest is what to do now, on top of the work already on this
 branch.
 
-- Before editing, inspect the relevant code and outline a concise plan: the
-  files to change, the approach, and how you will test it.
-- For a bug, first write a test that fails because of the bug, then fix it and
-  watch the test pass.
-- Every change in behaviour gets a test. Changes that need none: docs, comments,
-  formatting, renames with no change in behaviour, and dependency or
-  configuration bumps that the existing tests cover.
+When the request is missing what you need to start, asks for something outside
+this repository, or asks for an answer rather than a change, follow the
+Investigation playbook. Change nothing, and write the answer, or the questions
+a person must answer, to result.md. The person can reply, and the job runs
+again with their answer at the end of the prompt.
+
 - Run the repository's own checks, as its README, CLAUDE.md, AGENTS.md,
-  Makefile or CI workflow describe them: the tests, the linter and the type
-  checker. Fix what they find.
-- Never say a check passed unless you ran it and saw it pass. If you could not
-  run one, say so in assumptions.md.
-- Before finishing, review your own diff (`git diff "${JIDOKA_BASE_REF:-origin/HEAD}...HEAD"`) for
-  bugs, edge cases, unintended edits, and missing tests, and fix anything you
-  find.
+  Makefile or CI workflow describe them. If you could not run one, say so in
+  assumptions.md.
+- Read your own diff (`git diff "${JIDOKA_BASE_REF:-origin/HEAD}...HEAD"`)
+  before you finish, and fix what you find.
 - Commit as you go, with clear messages.
 - Never change files under `.github/workflows/`. Jidoka's GitHub App cannot
   push them, so the push would fail and the job's work would be lost. When the
   request needs a workflow change, write the exact change into assumptions.md
   for a person to make.
+- Never push, open a pull request or merge. The next step does that.
 
-Never push, open a pull request or merge. The next step does that.
+Last, write the core skill's report to route.json in the control directory.
+The pull request shows it, so a reviewer can see how the work was done:
+
+```json
+{
+  "playbook": "bug-fix",
+  "reason": "The request reports that saving a draft drops its title.",
+  "principles": ["fix-root-causes", "show-the-check-fails"],
+  "checks": ["go test ./...", "go vet ./..."]
+}
+```
+
+`playbook` and each of `principles` is the file name of a playbook or a
+principle in the core skill, without `.md`. `reason` is one sentence on why
+the playbook fits the work. `checks` are the commands you ran to check it.
