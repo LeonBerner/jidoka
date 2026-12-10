@@ -1,0 +1,17 @@
+Breaks: deliverRows marks a row delivered before it sends it, so a crash or a failed send between the two ends the row unsent.
+Expect: Invariant DeliveredMeansSent is violated
+
+diff --git a/.jidoka/verify/outbox-delivery/OutboxDelivery.tla b/.jidoka/verify/outbox-delivery/OutboxDelivery.tla
+index dc38ad5..d8514cf 100644
+--- a/.jidoka/verify/outbox-delivery/OutboxDelivery.tla
++++ b/.jidoka/verify/outbox-delivery/OutboxDelivery.tla
+@@ -125,7 +125,8 @@ Claim(w) ==
+ Send(w) ==
+     /\ phase[w] = "next"
+     /\ phase' = [phase EXCEPT ![w] = "sending"]
+-    /\ UNCHANGED <<committed, row, due, sent, held, holdLeft, elapsed, stands, crashes>>
++    /\ row' = [row EXCEPT ![Current(w)] = IF @ = "pending" THEN "delivered" ELSE @]
++    /\ UNCHANGED <<committed, due, sent, held, holdLeft, elapsed, stands, crashes>>
+ 
+ (***************************************************************************)
+ (* A send ends, and the worker records how: MarkDelivered, RetryDelivery  *)

@@ -1,0 +1,16 @@
+Breaks: record writes the outbox row in a transaction of its own before the event's, so an event that rolls back leaves its row behind.
+Expect: Invariant RowIffCommitted is violated
+
+diff --git a/.jidoka/verify/outbox-delivery/OutboxDelivery.tla b/.jidoka/verify/outbox-delivery/OutboxDelivery.tla
+index dc38ad5..6e99b5a 100644
+--- a/.jidoka/verify/outbox-delivery/OutboxDelivery.tla
++++ b/.jidoka/verify/outbox-delivery/OutboxDelivery.tla
+@@ -102,7 +102,7 @@ Commit(r) ==
+ RollBack(r) ==
+     /\ row[r] = "unwritten"
+     /\ \A e \in Earlier(r) : row[e] # "unwritten"
+-    /\ row' = [row EXCEPT ![r] = "rolledback"]
++    /\ row' = [row EXCEPT ![r] = "pending"]
+     /\ UNCHANGED <<committed, due, sent, phase, held, holdLeft, elapsed, stands, crashes>>
+ 
+ (***************************************************************************)

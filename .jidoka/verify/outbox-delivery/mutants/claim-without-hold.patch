@@ -1,0 +1,21 @@
+Breaks: ClaimOutbox takes due rows without moving next_attempt_at out, so a second worker claims a row the first still holds.
+Expect: Invariant OneClaimStands is violated
+
+diff --git a/.jidoka/verify/outbox-delivery/OutboxDelivery.tla b/.jidoka/verify/outbox-delivery/OutboxDelivery.tla
+index dc38ad5..05e9b63 100644
+--- a/.jidoka/verify/outbox-delivery/OutboxDelivery.tla
++++ b/.jidoka/verify/outbox-delivery/OutboxDelivery.tla
+@@ -113,12 +113,11 @@ RollBack(r) ==
+ Claim(w) ==
+     /\ phase[w] = "idle"
+     /\ Claimable # {}
+-    /\ due' = [r \in Rows |-> IF r \in Claimable THEN Hold ELSE due[r]]
+     /\ held' = [held EXCEPT ![w] = Claimable]
+     /\ holdLeft' = [holdLeft EXCEPT ![w] = Hold]
+     /\ stands' = [stands EXCEPT ![w] = Claimable]
+     /\ phase' = [phase EXCEPT ![w] = "next"]
+-    /\ UNCHANGED <<committed, row, sent, elapsed, crashes>>
++    /\ UNCHANGED <<committed, row, due, sent, elapsed, crashes>>
+ 
+ \* deliverRows starts the send of the next row, with a context that ends after
+ \* deliveryTimeout.
