@@ -1,0 +1,15 @@
+Breaks: runstore.Expire ends the run without ExpireRun's AND lease_expires_at <= now, so a run whose runner renewed the lease after the sweep listed it is ended as lost and retried while its runner keeps going.
+Expect: Invariant SweepEndsOnlyRunOutLeases is violated
+
+diff --git a/.jidoka/verify/run-leases/RunLeases.tla b/.jidoka/verify/run-leases/RunLeases.tla
+index 08b2257..6fa1a55 100644
+--- a/.jidoka/verify/run-leases/RunLeases.tla
++++ b/.jidoka/verify/run-leases/RunLeases.tla
+@@ -213,7 +213,6 @@ SweepLists ==
+ SweepEndsLostRun(r) ==
+     /\ r \in listed
+     /\ status[r] = "running"
+-    /\ leaseOut[r]
+     /\ Turn(r)
+     /\ listed' = listed \ {r}
+     /\ status' = [status EXCEPT ![r] = "interrupted"]

@@ -1,0 +1,15 @@
+Breaks: runnerSession.complete records a completion without Server.ownedRun, so a runner ends a run the control plane handed to another runner.
+Expect: Invariant OnlyTheHolderIsHeard is violated
+
+diff --git a/.jidoka/verify/run-leases/RunLeases.tla b/.jidoka/verify/run-leases/RunLeases.tla
+index 08b2257..fba7f6d 100644
+--- a/.jidoka/verify/run-leases/RunLeases.tla
++++ b/.jidoka/verify/run-leases/RunLeases.tla
+@@ -135,7 +135,6 @@ Heartbeat(w, r) ==
+ (* it works on (the merge gate run, a failed run's retry, or input that    *)
+ (* waited) or the turn settles.                                            *)
+ RunSettles(w, r) ==
+-    /\ runner[r] = w
+     /\ status[r] = "running"
+     /\ Turn(r)
+     /\ status' = [status EXCEPT ![r] = "settled"]

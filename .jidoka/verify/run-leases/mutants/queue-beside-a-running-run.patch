@@ -1,0 +1,16 @@
+Breaks: jobstore.AwaitsRun counts only the job's queued runs, so the workflow queues the next run while the last one still runs, and a second runner takes the job's turn.
+Expect: Invariant OneLiveRunPerJob is violated
+
+diff --git a/.jidoka/verify/run-leases/RunLeases.tla b/.jidoka/verify/run-leases/RunLeases.tla
+index 08b2257..4ff329b 100644
+--- a/.jidoka/verify/run-leases/RunLeases.tla
++++ b/.jidoka/verify/run-leases/RunLeases.tla
+@@ -91,7 +91,7 @@ LoseRun ==
+ (* works. A retry's backoff is time, which is abstract here.               *)
+ QueueRun ==
+     /\ job.state = "working"
+-    /\ \A r \in Runs : ~Active(r)
++    /\ \A r \in Runs : status[r] # "queued"
+     /\ Unqueued # {}
+     /\ status' = [status EXCEPT ![NextRun] = "queued"]
+     /\ UNCHANGED <<runner, leaseOut, cancelAsked, listed, job,

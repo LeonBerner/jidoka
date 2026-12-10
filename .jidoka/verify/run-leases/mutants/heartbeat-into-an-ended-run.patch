@@ -1,0 +1,15 @@
+Breaks: jobstore.RenewLease renews a run without LockRunning, so a runner is told to keep going on a run that ended, such as one ended as lost while its retry runs.
+Expect: Invariant OnlyTheHolderIsHeard is violated
+
+diff --git a/.jidoka/verify/run-leases/RunLeases.tla b/.jidoka/verify/run-leases/RunLeases.tla
+index 08b2257..01f98aa 100644
+--- a/.jidoka/verify/run-leases/RunLeases.tla
++++ b/.jidoka/verify/run-leases/RunLeases.tla
+@@ -123,7 +123,6 @@ Claim(w, r) ==
+ (* changes nothing here: the runner reports next.                          *)
+ Heartbeat(w, r) ==
+     /\ runner[r] = w
+-    /\ status[r] = "running"
+     /\ leaseOut' = [leaseOut EXCEPT ![r] = FALSE]
+     /\ Heard(w, r)
+     /\ UNCHANGED <<status, runner, cancelAsked, listed, job,

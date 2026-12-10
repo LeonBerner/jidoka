@@ -2,7 +2,7 @@
 name: run-leases
 description: Use when changing how a runner takes a queued run, how a lease is renewed or swept, which runner messages the control plane accepts, or how a job retries after a lost runner.
 tool: tlc
-command: just verify-run-leases
+command: scripts/tlc.sh .jidoka/verify/run-leases/RunLeases.tla
 covers:
   - internal/engine/leases.go
   - internal/engine/advance.go#queueRun
@@ -45,9 +45,9 @@ sync_commit: af3fad8582740c5f1213a5fa01d4f3f1a4bfbc3c
 
 `RunLeases.tla` models one job, the runs its workflow queues, the runners that take and report on
 them, the leader's sweep that ends each run whose lease ran out as a lost run, and the person who
-cancels the job or gives it a new turn. `RunLeases.cfg` sets the constants. `just verify-run-leases`
-runs TLC on it through `scripts/tlc.sh`, which fails when an invariant breaks or when an action
-never runs, so no property holds only because nothing reaches the states it constrains. TLC
+cancels the job or gives it a new turn. `RunLeases.cfg` sets the constants. The command runs TLC on
+it through `scripts/tlc.sh`, which fails when an invariant breaks or when an action never runs,
+so no property holds only because nothing reaches the states it constrains. TLC
 explores 140,702 distinct states in about 7 seconds with two workers.
 
 ## Properties
@@ -138,8 +138,8 @@ explores 140,702 distinct states in about 7 seconds with two workers.
 
 ## Done when
 
-- [ ] CI runs it: the formal checks job runs `just verify-run-leases` and
-  `just verify-mutants run-leases`.
+- [x] CI runs it: the Formal checks job runs `just verify-mutants`, which runs the command above
+  and then each mutant.
 - [x] It fails on a deliberately broken model. Each patch in `mutants/` breaks the model as a bug
   in the code would, and `just verify-mutants run-leases` applies it to a copy of the tree and
   expects TLC to report the invariant named in its `Expect:` line:
