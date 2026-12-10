@@ -53,9 +53,9 @@ case "$1 $2" in
     state=$(sed -n 's/.*"number":'"$number"',"state":"\([A-Z]*\)".*/\1/p' "$file")
     merge_sha=$(sed -n 's/.*"mergeCommit":{"oid":"\([^"]*\)"}.*/\1/p' "$file")
     if [ "$state" = MERGED ] && [ -n "$merge_sha" ]; then
-      printf '{"number":%%s,"url":"https://github.com/owner/repo/pull/%%s","state":"%%s","mergeStateStatus":"CLEAN","headRefOid":"%%s","mergeCommit":{"oid":"%%s"}}\n' "$number" "$number" "$state" "$head" "$merge_sha"
+      printf '{"number":%%s,"url":"https://github.com/owner/repo/pull/%%s","state":"%%s","mergeStateStatus":"CLEAN","baseRefName":"main","headRefOid":"%%s","mergeCommit":{"oid":"%%s"}}\n' "$number" "$number" "$state" "$head" "$merge_sha"
     else
-      printf '{"number":%%s,"url":"https://github.com/owner/repo/pull/%%s","state":"%%s","mergeStateStatus":"CLEAN","headRefOid":"%%s","mergeCommit":null}\n' "$number" "$number" "$state" "$head"
+      printf '{"number":%%s,"url":"https://github.com/owner/repo/pull/%%s","state":"%%s","mergeStateStatus":"CLEAN","baseRefName":"main","headRefOid":"%%s","mergeCommit":null}\n' "$number" "$number" "$state" "$head"
     fi;;
   *) echo "https://github.com/owner/repo/pull/$number";;
   esac
@@ -160,6 +160,28 @@ case "$method $endpoint" in
   number=$(printf %%s "$endpoint" | sed -n 's/.*pulls\/\([0-9]*\)\/reviews.*/\1/p')
   show "$dir/reviews-$number" '[[]]';;
 "GET repos/"*"/branches/"*) show "$dir/branch" '{"protected":true}';;
+"GET repos/"*"/git/commits/"*|"GET repos/"*"/compare/"*)
+  # Commits come from the test's remote, as on GitHub.
+  remote=$(cat "$dir/remote" 2>/dev/null)
+  answer=
+  case "$endpoint" in
+  */git/commits/*)
+    line=$([ -n "$remote" ] && git -C "$remote" rev-list --parents -n 1 --end-of-options "${endpoint##*/}" 2>/dev/null)
+    if [ -n "$line" ]; then
+      set -- $line
+      answer="{\"sha\":\"$1\",\"parents\":["
+      shift
+      separator=
+      for parent in "$@"; do answer="$answer$separator{\"sha\":\"$parent\"}"; separator=,; done
+      answer="$answer]}"
+    fi;;
+  *)
+    basehead=${endpoint##*/compare/}
+    ahead=$([ -n "$remote" ] && git -C "$remote" rev-list --count --end-of-options "refs/heads/${basehead%%%%...*}..${basehead##*...}" 2>/dev/null)
+    if [ -n "$ahead" ]; then answer="{\"ahead_by\":$ahead}"; fi;;
+  esac
+  if [ -z "$answer" ]; then echo 'gh: Not Found (HTTP 404)' >&2; exit 1; fi
+  printf '%%s\n' "$answer";;
 "GET repos/"*"/issues/"*)
   number=${endpoint##*/}
   if [ "$(cat "$dir/issue-$number" 2>/dev/null)" = missing ]; then echo 'gh: Not Found (HTTP 404)' >&2; exit 1; fi

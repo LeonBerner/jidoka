@@ -198,12 +198,11 @@ type (
 		Permissions   struct {
 			Admin bool `json:"admin"`
 		} `json:"permissions"`
-		AllowMerge         bool   `json:"allow_merge_commits"`
-		AllowRebase        bool   `json:"allow_rebase"`
-		AllowRebaseMerge   bool   `json:"allow_rebase_explicit"`
-		AllowSquash        bool   `json:"allow_squash_merge"`
-		AllowFastForward   bool   `json:"allow_fast_forward_only_merge"`
-		DefaultUpdateStyle string `json:"default_update_style"`
+		AllowMerge       bool `json:"allow_merge_commits"`
+		AllowRebase      bool `json:"allow_rebase"`
+		AllowRebaseMerge bool `json:"allow_rebase_explicit"`
+		AllowSquash      bool `json:"allow_squash_merge"`
+		AllowFastForward bool `json:"allow_fast_forward_only_merge"`
 	}
 
 	branch struct {

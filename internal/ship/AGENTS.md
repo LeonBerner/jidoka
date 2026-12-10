@@ -27,7 +27,9 @@ tripwire, and the rules for when a pull request may merge.
   repository.
 - Only the head commit the review and merge gate judged, or the one Jidoka's own branch update
   made from it, may merge. A head that moved holds the pull request (`ErrHeadMoved`), and a
-  hand-off with no head never merges (`ErrNoHead`).
+  hand-off with no head never merges (`ErrNoHead`). A new head after a branch update is the
+  update's only when its parents are the old head and a commit on the base branch; any other
+  leaves the pull request for a person.
 - `jidoka merge` hands over only as a step's whole command (`ErrNoHandoff`).
 - The tripwire is code, not judgment: changes to CI workflows, agent settings (`.claude/`,
   `.mcp.json`, `.codex/`), the merge policy, formal checks (`.jidoka/verify/`) or migrations, or

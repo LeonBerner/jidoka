@@ -35,7 +35,8 @@ actors to model. A search that calls the real functions cannot drift from them.
   low risk, and an accepted review or none in a pipeline that merges without one. A hand-off with
   no merge gate verdict merges only when its merge step has no `--require-gate`. The merge names
   the head the review saw or the one Jidoka's own branch update made, and that head is the pull
-  request's head. Every check on it passed, every check seen before a branch update came back on
+  request's head. A new head after a branch update is the update's only when its parents are the
+  old head and a commit on the base branch, as the forge reports them. Every check on it passed, every check seen before a branch update came back on
   it, and the tripwire found nothing in the forge's diff. The control plane reads the merge step's
   flags from the factory, never from the run, and applies its own `github.auto_merge` at the
   hand-off and at every look. Harm if broken: a change that no review or merge gate approved, or
@@ -62,13 +63,14 @@ verdict or each decision at each risk, each review verdict or none, with and wit
 `--without-review`, and a head or none. They start 18 distinct watches, and the search runs each to
 a fixed point. Between two looks it tries each change a forge can show: one or three minutes
 passing, a check registering, passing or failing, each merge state, a person's push with or without
-its checks or a conflict, and a branch update's head showing. Within a look it tries every answer to
+its checks or a conflict, at any time and so also while a branch update lands, and a branch update's
+head showing as a merge of the old head and the base. Within a look it tries every answer to
 each call the look makes: a clean diff, a tripwire hit or a diff it cannot read; a merge, or a
 refusal followed by each merge state or a person's push; and a branch update, a conflict, a
 conflict after a person's push or another refusal. States are compared with each wait reduced to
 how long it has run, capped at `StartGrace`, the longest any wait lasts. Branch updates stop at
 three, as `LookOnce` stops them, and a person pushes twice at most, because a watch that names a
-head leaves the pull request open after one push. The search takes about 30,000 looks in under a
+head leaves the pull request open after one push. The search takes about 31,600 looks in under a
 tenth of a second.
 
 The engine tests run 153 cases, each a fresh engine on SQLite, in about a second. They try each run
@@ -82,13 +84,9 @@ request a person merges or closes, which ends the watch, and a custom base branc
 only messages. It checks the third property on watches that name a head, because the control plane
 names the merge gate run's head in every watch it starts, which the engine test checks.
 
-One gap is left out on purpose, because both the first and the third property fail on it: a person
-who pushes while a branch update lands. The forge does not say who made the next head, and
-`LookOnce` takes the first new head after an update for the update's own. A commit a person pushes
-in that window, which lasts until the next look, merges unreviewed once its checks pass, or gets a
-fix run when they fail. Closing it needs the forge to name the head its update made, for example
-from GitHub's GraphQL `updatePullRequestBranch`, or a check that the new head's first parent is the
-old head. The search can then let a person push at any time.
+The search takes the forge's word for each head's parents and for which commits are on the base
+branch, which `Parents` and `OnBase` read, and the adapters' tests check against real commits. A
+person's push is a commit on top of the branch. The check reads a head's parents, not its files.
 
 ## Done when
 
@@ -103,6 +101,9 @@ old head. The search can then let a person push at any time.
   - `mutants/lookonce-merges-a-moved-head.patch`: `LookOnce` stops comparing the pull request's
     head with the watch's. Caught by "a merge needs auto-merge, a low-risk gate and passing checks
     at the head".
+  - `mutants/lookonce-adopts-any-head-after-an-update.patch`: `LookOnce` takes the first new head
+    after a branch update for the update's own without reading its parents. Caught by "a merge
+    needs auto-merge, a low-risk gate and passing checks at the head".
   - `mutants/lookonce-merges-past-the-tripwire.patch`: `LookOnce` holds a pull request only for
     more than one tripwire finding. Caught by "a merge needs auto-merge, a low-risk gate and
     passing checks at the head".

@@ -65,8 +65,6 @@ type Repo struct {
 	// MergeStyles are the merge styles the repository allows, such as
 	// "merge" and "squash".
 	MergeStyles []string
-	// UpdateStyle is default_update_style: "merge" or "rebase".
-	UpdateStyle string
 	Pulls       []*Pull
 	Issues      map[int]*Issue
 	Labels      []Label
@@ -186,7 +184,6 @@ func (s *Server) AddRepo(owner, name string) *Repo {
 		Name:          name,
 		DefaultBranch: "main",
 		MergeStyles:   []string{"merge"},
-		UpdateStyle:   "merge",
 		Issues:        map[int]*Issue{},
 		Statuses:      map[string][]Status{},
 	}
@@ -246,6 +243,8 @@ func (s *Server) routes() http.Handler {
 	handle("POST /api/v1/repos/{owner}/{repo}/pulls/{index}/update", withPull(s, s.updatePull))
 	handle("GET /api/v1/repos/{owner}/{repo}/pulls/{index}/reviews", withPull(s, s.listReviews))
 	handle("GET /api/v1/repos/{owner}/{repo}/commits/{ref}/status", s.combinedStatus)
+	handle("GET /api/v1/repos/{owner}/{repo}/git/commits/{sha}", s.getCommit)
+	handle("GET /api/v1/repos/{owner}/{repo}/compare/{basehead...}", s.compare)
 	handle("GET /api/v1/repos/{owner}/{repo}/issues", s.listIssues)
 	handle("GET /api/v1/repos/{owner}/{repo}/issues/comments", s.listRepoComments)
 	handle("GET /api/v1/repos/{owner}/{repo}/issues/{index}", s.getIssue)
@@ -341,7 +340,6 @@ func (s *Server) getRepo(w http.ResponseWriter, _ *http.Request, repo *Repo) {
 		"allow_squash_merge":            allows("squash"),
 		"allow_fast_forward_only_merge": allows("fast-forward-only"),
 		"default_merge_style":           "merge",
-		"default_update_style":          repo.UpdateStyle,
 	})
 }
 
@@ -456,11 +454,37 @@ func (s *Server) mergePull(w http.ResponseWriter, r *http.Request, repo *Repo, p
 	}
 }
 
-func (s *Server) updatePull(w http.ResponseWriter, r *http.Request, repo *Repo, pull *Pull) {
-	if style := r.URL.Query().Get("style"); style != "" && style != repo.UpdateStyle {
-		w.WriteHeader(http.StatusForbidden)
+// getCommit answers a commit of the repository's Remote with its parents.
+func (s *Server) getCommit(w http.ResponseWriter, r *http.Request, repo *Repo) {
+	commits := strings.Fields(repo.git("rev-list", "--parents", "-n", "1", "--end-of-options", r.PathValue("sha")))
+	if len(commits) == 0 {
+		writeError(w, http.StatusNotFound, "The target couldn't be found.")
 		return
 	}
+	parents := []map[string]string{}
+	for _, parent := range commits[1:] {
+		parents = append(parents, map[string]string{"sha": parent})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"sha": commits[0], "parents": parents})
+}
+
+// compare counts the commits the head of base...head has that the base
+// lacks, in the repository's Remote, as Forgejo's total_commits does. The
+// base is a branch or a commit.
+func (s *Server) compare(w http.ResponseWriter, r *http.Request, repo *Repo) {
+	base, head, _ := strings.Cut(r.PathValue("basehead"), "...")
+	if branch := repo.revParse(base); branch != "" {
+		base = branch
+	}
+	total, err := strconv.Atoi(repo.git("rev-list", "--count", "--end-of-options", base+".."+head))
+	if err != nil {
+		writeError(w, http.StatusNotFound, "The target couldn't be found.")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"total_commits": total})
+}
+
+func (s *Server) updatePull(w http.ResponseWriter, _ *http.Request, _ *Repo, pull *Pull) {
 	if pull.Conflicts {
 		writeError(w, http.StatusConflict, "merge failed because of conflict")
 		return

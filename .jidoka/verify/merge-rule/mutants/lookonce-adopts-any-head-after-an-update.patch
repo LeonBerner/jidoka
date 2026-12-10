@@ -1,0 +1,16 @@
+Breaks: LookOnce takes the first new head after a branch update for the update's own without reading its parents, so a commit a person pushes while the update lands merges unreviewed.
+Expect: a merge needs auto-merge, a low-risk gate and passing checks at the head: broken
+
+diff --git a/internal/ship/watch.go b/internal/ship/watch.go
+index a92c445..0b7c102 100644
+--- a/internal/ship/watch.go
++++ b/internal/ship/watch.go
+@@ -158,7 +158,7 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time)
+ 			}
+ 			return waiting(watch), nil
+ 		}
+-		updated, err := fromUpdate(ctx, pull, pr.HeadSHA, watch.OldHead)
++		updated, err := true, error(nil)
+ 		if err != nil {
+ 			if isTransient(ctx, err) {
+ 				return waiting(watch), err

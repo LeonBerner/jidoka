@@ -86,8 +86,20 @@ func (f *Forge) Merge(ctx context.Context, repo forge.RepoRef, number int, head 
 	return sha, refusal(err)
 }
 
+// UpdateBranch merges the base into the branch, as gh pr update-branch does
+// without --rebase.
 func (f *Forge) UpdateBranch(ctx context.Context, repo forge.RepoRef, number int) error {
 	return refusal(f.client.UpdateBranch(ctx, repo.Path(), number))
+}
+
+func (f *Forge) Parents(ctx context.Context, repo forge.RepoRef, sha string) ([]string, error) {
+	parents, err := f.client.Parents(ctx, repo.Path(), sha)
+	return parents, classify(err)
+}
+
+func (f *Forge) OnBase(ctx context.Context, repo forge.RepoRef, number int, sha string) (bool, error) {
+	on, err := f.client.OnBase(ctx, repo.Path(), number, sha)
+	return on, classify(err)
 }
 
 func (f *Forge) PullDiff(ctx context.Context, repo forge.RepoRef, number int) (string, error) {

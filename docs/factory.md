@@ -614,8 +614,8 @@ open for a person:
   failed check fails the job, even when the pull request would have stayed open anyway.
 
 - The pull request's head is still the commit the merge step saw, or the one
-  the control plane's own branch update made from it. A commit pushed after the run
-  leaves the pull request open for a person.
+  the control plane's own branch update made from it: a merge of that commit with the
+  base branch. A commit pushed after the run leaves the pull request open for a person.
 
 The merge names the head commit whose checks passed, so GitHub refuses any other. A branch
 that fell behind its base is updated, up to three times, and every check must pass again on
