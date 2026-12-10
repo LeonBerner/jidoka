@@ -2,7 +2,7 @@
   "name": "jidoka-runner-agents",
   "private": true,
   "dependencies": {
-    "@anthropic-ai/claude-code": "2.1.337",
+    "@anthropic-ai/claude-code": "2.1.339",
     "@openai/codex": "0.174.0"
   }
 }
