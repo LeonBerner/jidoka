@@ -4,7 +4,10 @@ The runners: each machine or cluster that asks for work, and what it last said a
 
 ## Owns
 
-- `internal/fleet`: the `runners` table.
+- `internal/fleet`: the `runners` table, which runners are online (`Online`, within
+  `OnlineWindow` of their last contact), and what a runner lacks of what a run needs (`Needs`,
+  `Lacking`, in `match.go`), which the engine, the Runners page, the job page and the setup check
+  all read.
 
 ## Invariants
 
@@ -25,4 +28,5 @@ The runners: each machine or cluster that asks for work, and what it last said a
 
 ## Tests
 
-- `go test ./internal/fleet` (contract, on SQLite; set `TEST_POSTGRES_URL` for PostgreSQL)
+- `go test ./internal/fleet` (contract, on SQLite; set `TEST_POSTGRES_URL` for PostgreSQL).
+  `match_test.go` checks the matching without a database.

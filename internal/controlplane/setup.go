@@ -8,7 +8,6 @@ import (
 	"sort"
 	"strings"
 	"sync"
-	"time"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
@@ -27,10 +26,6 @@ type githubApp interface {
 
 // docs is where the setup page sends people to read more.
 const docs = "https://github.com/LeonBerner/jidoka/blob/main/docs/"
-
-// runnerWindow is how recently a runner must have made contact to count as
-// online. Runners poll every few seconds and send a heartbeat every 30.
-const runnerWindow = 90 * time.Second
 
 // hasGitHubToken reports whether the control plane process has a fallback
 // GitHub token (GH_TOKEN or GITHUB_TOKEN) in its environment.
@@ -71,10 +66,8 @@ func (s *Server) setup(ctx context.Context, refresh bool) (*jidokav1.Setup, erro
 		return setup, err
 	}
 	online := []string{}
-	for _, runner := range runners {
-		if s.now().Sub(runner.LastContact) < runnerWindow {
-			online = append(online, runner.Name)
-		}
+	for _, runner := range fleet.Online(runners, s.now()) {
+		online = append(online, runner.Name)
 	}
 	runnerCheck := &jidokav1.SetupCheck{Name: "Runner", Required: true, Ok: len(online) > 0}
 	switch {
@@ -236,7 +229,7 @@ func (s *Server) projectReachable(ctx context.Context, app githubApp, repository
 // report harnesses, such as a Kubernetes runner, may have any of them. There is
 // no check while no runner is online.
 func (s *Server) harnessCheck(loaded *factory.Factory, runners []fleet.Runner) (*jidokav1.SetupCheck, bool) {
-	online := s.onlineRunners(runners)
+	online := fleet.Online(runners, s.now())
 	if len(online) == 0 || loaded == nil {
 		return nil, false
 	}
@@ -251,16 +244,16 @@ func (s *Server) harnessCheck(loaded *factory.Factory, runners []fleet.Runner) (
 	for _, name := range names {
 		pipeline := loaded.Pipelines[name]
 		harnesses := loaded.Needs(pipeline)
-		lacks := missingRequirements(online, needs{harnesses: harnesses, labels: pipeline.RunsOn, isolation: pipeline.Isolation})
-		if lacks.count() == 0 {
+		lacks := fleet.Lacking(online, fleet.Needs{Harnesses: harnesses, Labels: pipeline.RunsOn, Isolation: pipeline.Isolation})
+		if lacks.Count() == 0 {
 			continue
 		}
 		var parts []string
-		if len(lacks.harnesses) > 0 {
+		if len(lacks.Harnesses) > 0 {
 			missingHarness = true
 			parts = append(parts, strings.Join(harnesses, " and "))
 		}
-		if len(lacks.labels) > 0 {
+		if len(lacks.Labels) > 0 {
 			missingLabel = true
 			word := "label"
 			if len(pipeline.RunsOn) > 1 {
@@ -268,9 +261,9 @@ func (s *Server) harnessCheck(loaded *factory.Factory, runners []fleet.Runner) (
 			}
 			parts = append(parts, word+" "+strings.Join(pipeline.RunsOn, " and "))
 		}
-		if lacks.isolation != runnerv1.IsolationNone {
+		if lacks.Isolation != runnerv1.IsolationNone {
 			missingIsolation = true
-			parts = append(parts, "isolation "+lacks.isolation.String())
+			parts = append(parts, "isolation "+lacks.Isolation.String())
 		}
 		stuck = append(stuck, fmt.Sprintf("%s needs %s", name, strings.Join(parts, " and ")))
 	}

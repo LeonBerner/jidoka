@@ -15,6 +15,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/githubapp"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/sources"
@@ -174,7 +175,7 @@ func TestSetupRunnerCheckIncludesRepoFlagHint(t *testing.T) {
 	if err := f.fleet.RecordRunner(t.Context(), "vm", runnerv1.Hello{Harnesses: []string{"steps"}, Kind: "local", Slots: 1}); err != nil {
 		t.Fatal(err)
 	}
-	now = time.Now().UTC().Add(2 * runnerWindow)
+	now = time.Now().UTC().Add(2 * fleet.OnlineWindow)
 	setup = f.getSetup(t, false)
 	rc = check(setup, "Runner")
 	if rc.Ok || !strings.Contains(rc.Fix, "jidoka runner check --repo <owner/name>") {
