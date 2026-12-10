@@ -9,7 +9,7 @@ covers:
   - internal/jobs/events.go
   - internal/jobs/effects.go
   - internal/jobs/retry.go
-sync_commit: af3fad8582740c5f1213a5fa01d4f3f1a4bfbc3c
+sync_commit: 83b1fef2c4d162facf1f4d872f61f576988471ee
 ---
 
 # jobs.Decide
@@ -17,7 +17,7 @@ sync_commit: af3fad8582740c5f1213a5fa01d4f3f1a4bfbc3c
 `TestDecideHoldsOnEveryBoundedSequence` in `internal/jobs/search_test.go` searches every
 sequence of events a job can take, breadth first from a new job, and calls the real
 `jobs.Decide` at each step. It checks three properties on every step. Because it calls the code
-it checks, it cannot drift from it: a change to `Decide` that breaks a property fails here.
+it checks, a change to `Decide` that breaks a property fails here.
 
 ## Properties
 
@@ -47,8 +47,8 @@ it checks, it cannot drift from it: a change to `Decide` that breaks a property 
 
 The search starts from a new job, an automation's and an eval job, and tries 40 events at every
 step: each way a run can end, each person's action, and each look at the pull request and its
-checks, with stale and busy variants. It runs to a fixed point, about 6,000 states and 233,000
-steps in under half a second. States are compared with their times reduced to set or not set,
+checks, with stale and busy variants. It runs to a fixed point, about 7,800 states and 304,000
+steps in under a second. States are compared with their times reduced to set or not set,
 because `Decide` reads the clock only to time out a gate, and the gate's event picks its own time.
 The retry policies are small (two retries after a lost runner, one after a failed run, one for PR
 Steward), which reaches every retry path without a larger state space. The search fails if it
