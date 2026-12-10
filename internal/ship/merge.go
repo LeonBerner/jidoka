@@ -25,8 +25,8 @@ var ErrNoHandoff = errors.New("jidoka merge can hand a pull request over only as
 
 // MergeOptions configures the merge step.
 type MergeOptions struct {
-	// Control is the control directory, where review.json, merge-gate.json
-	// and result.md live.
+	// Control is the control directory, where review.json, merge-gate.json,
+	// verify.json and result.md live.
 	Control string
 	// Handoff is where the step hands the pull request to the runner, which
 	// passes it to the control plane: the descriptor runnerv1.HandoffFDEnv
@@ -118,7 +118,9 @@ func Merge(ctx context.Context, options MergeOptions) error {
 }
 
 // shipRequest is what the step found: the review's verdict, the merge gate's
-// judgment when present, or why the pull request must stay open.
+// judgment when present, or why the pull request must stay open. When the
+// pipeline ran jidoka verify, every formal check must have passed at the
+// workspace's head.
 func shipRequest(options MergeOptions) (runnerv1.Ship, Gate, bool) {
 	request := runnerv1.Ship{WithoutReview: options.WithoutReview}
 	if !options.AutoMerge {
@@ -135,6 +137,18 @@ func shipRequest(options MergeOptions) (runnerv1.Ship, Gate, bool) {
 		request.Verdict = review.Verdict
 		if request.Hold == "" {
 			request.Hold = mergeBlocker(review)
+		}
+	}
+	verification, err := ReadVerification(options.Control)
+	switch {
+	case errors.Is(err, ErrNoVerification):
+	case err != nil:
+		if request.Hold == "" {
+			request.Hold = err.Error()
+		}
+	default:
+		if request.Hold == "" {
+			request.Hold = verifyBlocker(verification, options.Head)
 		}
 	}
 	gate, gateErr := ReadGate(options.Control)
