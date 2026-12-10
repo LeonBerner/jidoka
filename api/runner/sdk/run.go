@@ -94,9 +94,8 @@ type daemon struct {
 	// completeTimeout a completion, which can take the control plane longer.
 	callTimeout     time.Duration
 	completeTimeout time.Duration
-	// maxBackoff caps the wait between requests while the control plane
-	// rejects the runner's token.
-	maxBackoff time.Duration
+	// reconnect is the wait the slots share after an ask for a run failed.
+	reconnect *reconnect
 	// rejected is set while the control plane rejects the runner's token, so
 	// the slots explain it once rather than on every request.
 	rejected atomic.Bool
@@ -122,7 +121,7 @@ func newDaemon(config Config, executor Executor) *daemon {
 		retryTimeout:      defaultRetryTimeout,
 		callTimeout:       defaultRequestTimeout,
 		completeTimeout:   completeRequestTimeout,
-		maxBackoff:        time.Minute,
+		reconnect:         newReconnect(2*time.Second, time.Minute),
 	}
 	if d.log == nil {
 		d.log = io.Discard
@@ -138,9 +137,10 @@ func newDaemon(config Config, executor Executor) *daemon {
 
 func (d *daemon) run(ctx context.Context) {
 	reach := &transport{
-		stream: newStream(d.client, d.hello, d.stop, d.log, d.hello.Slots),
-		poll:   &longPoll{client: d.client, hello: d.hello, stop: d.stop, timeout: d.callTimeout},
-		log:    d.log,
+		stream:    newStream(d.client, d.hello, d.stop, d.log, d.hello.Slots),
+		poll:      &longPoll{client: d.client, hello: d.hello, stop: d.stop, timeout: d.callTimeout},
+		log:       d.log,
+		reconnect: d.reconnect,
 	}
 	defer reach.stream.shutdown()
 	d.link = reach
@@ -151,10 +151,9 @@ func (d *daemon) run(ctx context.Context) {
 	slots.Wait()
 }
 
+// serveSlot asks for a run whenever the slot is free. The link waits after a
+// failed ask, so a slot asks again at once.
 func (d *daemon) serveSlot(ctx context.Context) {
-	// backoff is the wait after the last rejected token, which doubles from
-	// the poll interval with each rejection.
-	var backoff time.Duration
 	for ctx.Err() == nil {
 		asked := time.Now()
 		request, err := d.link.next(ctx)
@@ -162,11 +161,8 @@ func (d *daemon) serveSlot(ctx context.Context) {
 			if ctx.Err() == nil && !d.rejected.Swap(true) {
 				fmt.Fprintf(d.log, "jidoka: the control plane at %s rejected this runner's token. It may be a different Jidoka on that address, or the token was revoked. Asking less often until it is accepted.\n", d.client.base)
 			}
-			backoff = min(max(backoff*2, d.pollInterval), d.maxBackoff)
-			sleep(ctx, backoff)
 			continue
 		}
-		backoff = 0
 		if err == nil && d.rejected.Swap(false) {
 			fmt.Fprintf(d.log, "jidoka: the control plane at %s accepted this runner's token again.\n", d.client.base)
 		}
@@ -174,7 +170,6 @@ func (d *daemon) serveSlot(ctx context.Context) {
 			if ctx.Err() == nil {
 				fmt.Fprintf(d.log, "jidoka: asking the control plane for a run: %v\n", err)
 			}
-			sleep(ctx, d.pollInterval)
 			continue
 		}
 		if request == nil {

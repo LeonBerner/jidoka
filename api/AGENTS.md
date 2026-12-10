@@ -55,6 +55,10 @@ The contracts: the public API that the web app, the CLI and MCP call, and the ru
   answer or pushed on the stream, stops the run; an unreachable control plane does not.
 - Once a stream has worked, the SDK never falls back to the long poll. It redials, and each
   waiting slot sends `ready` again.
+- A runner's slots share one wait before they try an unreachable control plane again
+  (`reconnect` in `client.go`), so the runner tries once per step, not once per slot. Only an
+  ask for a run waits for it. Heartbeats keep their ticker, and events and completions their
+  `retry`.
 - Cancelling a stream's context does not end an open bidi stream. Close both its sides
   (`CloseRequest`, `CloseResponse`).
 

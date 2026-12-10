@@ -70,9 +70,10 @@ func newClient(base, token string) *client {
 // one a stream cannot reach, such as behind a proxy that speaks only
 // HTTP/1.1. It is reached by long poll from then on.
 type transport struct {
-	stream *stream
-	poll   *longPoll
-	log    io.Writer
+	stream    *stream
+	poll      *longPoll
+	log       io.Writer
+	reconnect *reconnect
 
 	mu       sync.Mutex
 	fallback bool
@@ -105,12 +106,32 @@ func (t *transport) pick(ctx context.Context) (link, error) {
 	return t.poll, nil
 }
 
+// next asks for a run once the control plane answers. After an ask failed, it
+// first waits with the other slots until the control plane answers again.
 func (t *transport) next(ctx context.Context) (*runnerv1.RunRequest, error) {
-	l, err := t.pick(ctx)
+	answered, err := t.reconnect.wait(ctx, t.reach)
 	if err != nil {
 		return nil, err
 	}
-	return l.next(ctx)
+	var request *runnerv1.RunRequest
+	l, err := t.pick(ctx)
+	if err == nil {
+		request, err = l.next(ctx)
+	}
+	if err != nil {
+		t.reconnect.lost(answered)
+	}
+	return request, err
+}
+
+// reach checks that the control plane answers, without asking for a run. It
+// opens a stream, or sends an exchange with no messages in the fallback.
+func (t *transport) reach(ctx context.Context) error {
+	l, err := t.pick(ctx)
+	if poll, ok := l.(*longPoll); ok {
+		_, err = poll.exchange(ctx, 0)
+	}
+	return err
 }
 
 func (t *transport) heartbeat(ctx context.Context, runID string) error {
@@ -135,6 +156,78 @@ func (t *transport) complete(ctx context.Context, completion runnerv1.Completion
 		return err
 	}
 	return l.complete(ctx, completion)
+}
+
+// reconnect is the wait that a runner's slots share after an ask for a run
+// failed. While it lasts, one slot at a time waits out a step and tries to
+// reach the control plane, and the others wait for it, so the runner tries
+// once per step however many slots it has. The step doubles from first up to
+// limit, each wait is a random time in the upper half of its step, and the
+// first answer ends the wait.
+type reconnect struct {
+	first, limit time.Duration
+	// sleep waits out a step. Tests replace it.
+	sleep func(context.Context, time.Duration)
+	// turn holds one token, which the slot that waits and tries takes.
+	turn chan struct{}
+
+	mu sync.Mutex
+	// answered is closed while the control plane answers. A failed ask swaps
+	// in an open one, which the next answer closes.
+	answered chan struct{}
+	// step bounds the wait before the next try. It is zero before the first
+	// try, which does not wait.
+	step time.Duration
+}
+
+func newReconnect(first, limit time.Duration) *reconnect {
+	return &reconnect{first: first, limit: limit, sleep: sleep, turn: make(chan struct{}, 1), answered: make(chan struct{})}
+}
+
+// wait returns once the control plane has answered, with the answer to pass
+// to lost if the ask that follows fails. Until then, the slot whose turn it
+// is waits out the step and tries to reach the control plane, and wait
+// returns why that try failed.
+func (r *reconnect) wait(ctx context.Context, try func(context.Context) error) (chan struct{}, error) {
+	select {
+	case r.turn <- struct{}{}:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	defer func() { <-r.turn }()
+	r.mu.Lock()
+	answered, step := r.answered, r.step
+	r.mu.Unlock()
+	select {
+	case <-answered:
+		return answered, nil
+	default:
+	}
+	r.sleep(ctx, jitteredBackoff(step))
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	err := try(ctx)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err != nil {
+		r.step = min(max(2*step, r.first), r.limit)
+		return nil, err
+	}
+	close(answered)
+	return answered, nil
+}
+
+// lost starts the wait after a failed ask that followed answered. An ask that
+// followed an older answer changes nothing, as a slot has reached the control
+// plane since.
+func (r *reconnect) lost(answered chan struct{}) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.answered == answered {
+		r.answered = make(chan struct{})
+		r.step = r.first
+	}
 }
 
 // RefreshToken asks the control plane for a new forge token for a run that

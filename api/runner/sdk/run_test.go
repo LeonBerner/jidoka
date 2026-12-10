@@ -67,7 +67,7 @@ func testDaemon(t *testing.T, url string, slots int, executor Executor) *daemon 
 	}, executor)
 	d.pollInterval = 5 * time.Millisecond
 	d.retryInterval = 5 * time.Millisecond
-	d.maxBackoff = time.Second
+	d.reconnect.first, d.reconnect.limit = 5*time.Millisecond, time.Second
 	return d
 }
 
@@ -266,7 +266,7 @@ func TestDaemonRecoversWhenItsTokenIsAcceptedAgain(t *testing.T) {
 		log := &lockedBuffer{}
 		daemon := testDaemon(t, server.URL, 1, executorFunc(succeed))
 		daemon.log = log
-		daemon.maxBackoff = 20 * time.Millisecond
+		daemon.reconnect.limit = 20 * time.Millisecond
 		run(t, daemon)
 
 		waitFor(t, func() bool { return strings.Contains(log.String(), "rejected this runner's token") })
@@ -276,6 +276,81 @@ func TestDaemonRecoversWhenItsTokenIsAcceptedAgain(t *testing.T) {
 			t.Fatalf("completed %q", id)
 		}
 		waitFor(t, func() bool { return strings.Contains(log.String(), "accepted this runner's token") })
+	})
+}
+
+// While the control plane is down, a runner with eight slots tries to reach
+// it once per step, not once per slot. Each wait is a random time in the
+// upper half of a step that starts at 2 seconds and doubles up to a minute.
+// The first answer ends the wait, and the next failure starts from 2 seconds.
+func TestDaemonTriesOncePerStepWhileTheControlPlaneIsDown(t *testing.T) {
+	eachTransport(t, func(t *testing.T, serve func(http.Handler) *httptest.Server) {
+		const slots = 8
+		plane := newFakeControlPlane()
+		server := serve(plane.Handler())
+		t.Cleanup(server.Close)
+		daemon := testDaemon(t, server.URL, slots, executorFunc(succeed))
+		daemon.reconnect.first, daemon.reconnect.limit = 2*time.Second, time.Minute
+		// The test ends each wait itself, so no wait takes its time.
+		waits, ends := make(chan time.Duration), make(chan struct{})
+		daemon.reconnect.sleep = func(ctx context.Context, wait time.Duration) {
+			if wait == 0 {
+				return
+			}
+			select {
+			case waits <- wait:
+			case <-ctx.Done():
+				return
+			}
+			select {
+			case <-ends:
+			case <-ctx.Done():
+			}
+		}
+		nextWait := func() time.Duration {
+			t.Helper()
+			select {
+			case wait := <-waits:
+				return wait
+			case <-time.After(10 * time.Second):
+				t.Fatal("the daemon did not wait to reach the control plane")
+				return 0
+			}
+		}
+		run(t, daemon)
+		waitFor(t, func() bool { return plane.readyCount() == slots })
+
+		plane.goDown()
+		before := plane.callCount()
+		step := 2 * time.Second
+		var atLimit []time.Duration
+		for try := 0; ; try++ {
+			wait := nextWait()
+			if wait < step/2 || wait > step {
+				t.Fatalf("wait %d is %v, want between %v and %v", try+1, wait, step/2, step)
+			}
+			if calls := plane.callCount() - before; calls != try {
+				t.Fatalf("%d slots made %d calls in %d steps, want one per step", slots, calls, try)
+			}
+			if step == time.Minute {
+				if atLimit = append(atLimit, wait); len(atLimit) == 3 {
+					break
+				}
+			}
+			step = min(2*step, time.Minute)
+			ends <- struct{}{}
+		}
+		if atLimit[0] == atLimit[1] && atLimit[1] == atLimit[2] {
+			t.Fatalf("every wait at the limit is %v, want them to differ", atLimit[0])
+		}
+
+		plane.comeBack()
+		ends <- struct{}{}
+		waitFor(t, func() bool { return plane.readyCount() == 2*slots })
+		plane.goDown()
+		if wait := nextWait(); wait < time.Second || wait > 2*time.Second {
+			t.Fatalf("the first wait after the control plane answered is %v, want between 1s and 2s", wait)
+		}
 	})
 }
 
