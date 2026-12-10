@@ -66,10 +66,15 @@ The control plane never gets the agent credentials or the variables `JIDOKA_RUNN
 | --- | --- | --- | --- |
 | `jidoka` | 7331 | The control plane, and `docker exec jidoka jidoka ...` | `/data`: the configuration, the factory, the database and every token |
 | `root` | 0 | The runner | Everything, including its token in `/data` |
-| `jidoka-step` | 1000 | Every step, and every agent a step starts | Its own runs, the system and the programs on its `PATH` |
+| `jidoka-step-1` to `jidoka-step-N`, one for each slot | 2001 to 2000+N | The steps of one run at a time, and every agent they start | Its own run, the system and the programs on its `PATH` |
 
-The runner runs as root because it starts each step as `jidoka-step`, stops it and removes what
-it wrote, and only root can do all three for another user. Starting a step as `jidoka-step` drops
+The container creates the step users when it starts, `jidoka-step-1` to `jidoka-step-N` for
+`JIDOKA_SLOTS=N`. A run takes a step user that no other running run holds, and its steps run as
+that user. Before the run starts and again when it ends, the runner kills every process of that
+user, so nothing a run leaves behind runs beside the next run on that user.
+
+The runner runs as root because it starts each step as a step user, stops it and removes what it
+wrote, and only root can do all three for another user. Starting a step as a step user drops
 every privilege, and no program in the image is setuid, so a step cannot become another user.
 
 A step cannot:
@@ -77,13 +82,14 @@ A step cannot:
 - read `/data`, so it cannot read the configuration, the database or any token, the runner's
   included;
 - read the environment of the runner or the control plane, or signal either;
-- change the factory in `/data`, which every later run gets its files from.
+- change the factory in `/data`, which every later run gets its files from;
+- act on another run that goes at the same time: read or change its files, read its
+  environment, or signal or trace its processes.
 
 A step can:
 
-- reach any host, and the control plane's API on `127.0.0.1:7331`, which still asks for a token;
-- act on another run that is going at the same time: read and change its files, read its
-  environment and signal its processes. All steps are one user;
+- share the container's network with the other runs and the control plane, reach any host, and
+  reach the control plane's API on `127.0.0.1:7331`, which still asks for a token;
 - see every process's command line, and use all of the container's CPU and memory.
 
 Steps share the container while they run. The runner reports isolation `none` (or `process` with

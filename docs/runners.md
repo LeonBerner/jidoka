@@ -259,42 +259,62 @@ their cache. On Linux, create the cache directories before you start the runner.
 
 ### Running steps as another user
 
-On Linux, a local runner that runs as root can start every step as another OS user. Name a
-user without privileges in `runner.yaml`:
+On Linux, a local runner that runs as root can give each of the runs it holds at once an OS
+user of its own, and start the run's steps as that user. Name a user without privileges for
+each slot in `runner.yaml`:
 
 ```yaml
-step_user: jidoka-step
+slots: 2
+step_users: [jidoka-step-1, jidoka-step-2]
 ```
 
-The runner looks the user up when it starts. It refuses to start when the user does not
-exist, when the user is root, or when the runner does not run as root. Only root can start a
-process as another user, and the kernel then clears every capability, so a step keeps none.
+The runner looks the users up when it starts. It refuses to start when `step_users` names
+fewer users than `slots`, names a user twice, or names two users with the same UID. It also
+refuses when a user does not exist, when a user is root, or when the runner does not run as
+root. Only root can start a process as another user, and the kernel then clears every
+capability, so a step keeps none.
 
-Each step runs as that user, with its primary group and no other groups. So does the git the
-runner runs on a run's workspace. The user owns its run's workspace, control directory and
-private home, and nothing else the runner writes. The runner makes `data_directory` and
-`data_directory/work` mode `0711`, so the user can reach its own run but cannot list the
-others. Every directory above `data_directory` must let the user pass through, or the runner
-refuses to start.
+A run takes a user that no other running run holds, and gives it back when it ends. Its steps
+run as that user, with its primary group and no other groups. So does the git the runner runs
+on the run's workspace. The user owns its run's workspace, control directory and private home,
+and nothing else the runner writes. The runner makes `data_directory` and
+`data_directory/work` mode `0711`, so a user can reach its own run but cannot list the others.
+Every directory above `data_directory` must let each user pass through, or the runner refuses
+to start.
+
+Before a run's first step, the runner kills every process of the run's user and waits until
+none is left. It does the same again when the run ends, before it removes the run's directory.
+So a process that a step detached does not outlive its run, and a process that a crashed
+runner left behind is gone before the next run starts. If a process of the user is still
+running after the kill, the run fails and does not start beside it. Name users that nothing
+else on the machine uses, because the runner kills every process they run.
 
 A step that runs as another user cannot read what the runner keeps to its own user: the
 runner's token, its data, the control plane's files and the logins in the runner's home. Keep
-`token_file` readable only by the runner's user. `step_user` cannot be combined with `login`,
+`token_file` readable only by the runner's user. `step_users` cannot be combined with `login`,
 because a step that runs as another user cannot use the runner user's logins.
+
+Two runs that go at the same time run as two users. A step in one run cannot:
+
+- read or change the other run's workspace;
+- read the environment of the other run's processes, with its forge token and the values of
+  `env`;
+- signal or trace the other run's processes.
 
 It does not stop everything:
 
-- A step shares the machine's network.
-- Every run's steps run as the same user. A step that learns another run's path can read and
-  change that run, and it can signal that run's processes.
-- A step can read whatever that user can read on the machine.
+- A step shares the machine's network with every other run. It can reach any service that
+  listens on the machine, such as a control plane's API on `127.0.0.1`, which still asks for
+  a token.
+- A step can read whatever its user can read on the machine, and the command line of every
+  process.
 
-With `sandbox.enabled: true` as well, bwrap runs as the step user and confines each step to
-its own run. The startup check then runs bwrap as the step user, so it fails when that user
+With `sandbox.enabled: true` as well, bwrap runs as each run's user and confines each step to
+its own run. The startup check then runs bwrap as each step user, so it fails when one of them
 cannot make user namespaces, even where root can. The sandbox leaves out any path to read that
-the step user cannot reach.
+the run's user cannot reach.
 
-[One container](docker.md) runs a local runner this way, with steps as `jidoka-step`.
+[One container](docker.md) runs a local runner this way, with a step user for each slot.
 
 ### Which jobs a runner takes
 
