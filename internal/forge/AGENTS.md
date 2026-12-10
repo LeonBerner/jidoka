@@ -27,6 +27,10 @@ The port to the code hosts Jidoka works on, and its GitHub and Forgejo adapters.
   (`TestErrorsAreClassifiedAndRedacted`).
 - Every comment Jidoka posts on a Forgejo issue ends with `<!-- jidoka -->`, so its own comments
   never read as a person's reply.
+- The Forgejo adapter reads a list until a page comes back empty, so a server that holds fewer
+  items to a page than Jidoka asks for never cuts a list short. A list longer than its caller
+  reads says so, and the timeline then fails closed
+  (`TestForgejoIssuesReadTheWholeTimelineInShortPages`).
 - Forgejo's timeline shows a label by its current name, so the Forgejo tracker matches label
   events by label ID, and a label put on before it took its current name, as
   `tracker.LabelNames` saw it, counts for no one under that name

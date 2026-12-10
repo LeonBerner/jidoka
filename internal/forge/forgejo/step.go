@@ -53,8 +53,10 @@ func (s *Step) BranchPR(ctx context.Context, repo forge.RepoRef, branch string) 
 	if err != nil || found == nil {
 		return nil, err
 	}
-	comments, err := list[comment](ctx, s.client, fmt.Sprintf("%s/issues/%d/comments", repoPath(repo), found.Number), nil, 0, nil)
-	if err != nil {
+	// Forgejo sends every comment on an issue in one answer, whatever page
+	// it is asked for.
+	var comments []comment
+	if err := s.client.do(ctx, http.MethodGet, fmt.Sprintf("%s/issues/%d/comments", repoPath(repo), found.Number), nil, nil, &comments); err != nil {
 		return nil, err
 	}
 	pr := &forge.BranchPR{Number: found.Number, URL: found.URL, State: found.state(), HeadSHA: found.Head.SHA}
