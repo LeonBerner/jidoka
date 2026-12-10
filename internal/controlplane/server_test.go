@@ -42,9 +42,14 @@ type fixture struct {
 }
 
 func newFixture(t *testing.T) *fixture {
+	t.Helper()
+	return newFixtureOn(t, openTestStores(t))
+}
+
+// newFixtureOn is newFixture with the control plane on stores.
+func newFixtureOn(t *testing.T, stores Stores) *fixture {
 	github := fakegh.Install(t, testConfig().GitHub.Handle)
 	t.Helper()
-	stores := openTestStores(t)
 	store := stores.Jobs
 	server, err := New(testConfig(), stores, testFactory(), "v1.2.3", io.Discard)
 	if err != nil {
