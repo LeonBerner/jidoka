@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"syscall"
 )
 
 // containerEngines are where Docker Desktop, OrbStack, Colima, Lima, Rancher
@@ -67,8 +68,9 @@ func (p Policy) Watch() (stop func(explain bool) string) {
 // backend enforces a Policy with one operating system's sandbox.
 type backend struct {
 	// launcher finds the program that applies a policy, by absolute path,
-	// and fails when it cannot sandbox this process's children.
-	launcher func() (string, error)
+	// and fails when it cannot sandbox this process's children that run as
+	// user, or as this process's user when user is nil.
+	launcher func(user *syscall.Credential) (string, error)
 	// systemPaths are the system locations every step may read.
 	systemPaths func() []string
 	// hostEngines are the container-engine sockets outside the home.
@@ -96,6 +98,9 @@ type Options struct {
 	// Protect lists the runner's own secrets, such as its token file and
 	// data directory. No PATH entry that holds one becomes readable.
 	Protect []string
+	// User, when set, is the OS user steps run as, so New checks that the
+	// launcher can sandbox that user's processes.
+	User *syscall.Credential
 }
 
 // Sandbox runs a local runner's steps under its operating system's sandbox.
@@ -107,6 +112,8 @@ type Sandbox struct {
 	write    []string
 	deny     []string
 	protect  []string
+	// user is the OS user steps run as, or nil for the runner's own.
+	user *syscall.Credential
 }
 
 // New checks that this process can sandbox its children and works out what
@@ -116,7 +123,7 @@ func New(options Options) (*Sandbox, error) {
 	if !ok {
 		return nil, fmt.Errorf("sandbox: the sandbox needs macOS or Linux, and this host runs %s", runtime.GOOS)
 	}
-	launcher, err := host.launcher()
+	launcher, err := host.launcher(options.User)
 	if err != nil {
 		return nil, err
 	}
@@ -124,7 +131,7 @@ func New(options Options) (*Sandbox, error) {
 	if err != nil {
 		return nil, fmt.Errorf("sandbox: resolve home directory: %w", err)
 	}
-	sandbox := &Sandbox{backend: &host, launcher: launcher, home: home, write: slices.Clone(options.Write)}
+	sandbox := &Sandbox{backend: &host, launcher: launcher, home: home, write: slices.Clone(options.Write), user: options.User}
 	sandbox.read = append(host.systemPaths(), options.Read...)
 	// Resolvers read /etc/resolv.conf, which often links outside /etc.
 	if resolver, err := filepath.EvalSymlinks("/etc/resolv.conf"); err == nil {
@@ -222,7 +229,9 @@ func (s *Sandbox) Prepare(root string, readOnly, environment []string) (Policy, 
 // readable is what a run's steps may read: the system, the extra read paths,
 // every PATH entry and the install root of each program linked from one. A
 // PATH entry can never open the user's home or the run's own data directory:
-// those would expose every other file and every other run.
+// those would expose every other file and every other run. When steps run as
+// another user, it leaves out what that user cannot reach: bwrap, which runs
+// as that user, cannot mount it, and no step could use it.
 func (s *Sandbox) readable(root string, path []string) []string {
 	exposes := func(directory string) bool {
 		return within(s.home, directory) || within(root, directory) ||
@@ -252,7 +261,37 @@ func (s *Sandbox) readable(root string, path []string) []string {
 			}
 		}
 	}
-	return covering(append(slices.Clone(s.read), found...))
+	readable := covering(append(slices.Clone(s.read), found...))
+	if s.user != nil {
+		readable = slices.DeleteFunc(readable, func(path string) bool { return !reachable(path, s.user) })
+	}
+	return readable
+}
+
+// reachable reports whether user may search every directory above path. The
+// owner's bits apply to the owner, and the group's to its group, even where
+// the bits for others would allow more.
+func reachable(path string, user *syscall.Credential) bool {
+	for directory := filepath.Dir(path); ; directory = filepath.Dir(directory) {
+		info, err := os.Stat(directory)
+		if err != nil {
+			return false
+		}
+		owner := info.Sys().(*syscall.Stat_t)
+		search := os.FileMode(0o001)
+		switch {
+		case owner.Uid == user.Uid:
+			search = 0o100
+		case owner.Gid == user.Gid:
+			search = 0o010
+		}
+		if info.Mode()&search == 0 {
+			return false
+		}
+		if parent := filepath.Dir(directory); parent == directory {
+			return true
+		}
+	}
 }
 
 // pinned are root and every directory between it and a read-only path in it.

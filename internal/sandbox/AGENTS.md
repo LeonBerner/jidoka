@@ -39,6 +39,9 @@ only its own run: Seatbelt on macOS, bubblewrap on Linux.
 - Each launcher is called by absolute path, so a `PATH` entry cannot stand in for it.
   `sandbox-exec` has a fixed one, and `New` finds `bwrap` once and refuses a relative path.
 - `New` fails closed: it refuses to start when the launcher cannot sandbox a trivial command.
+  With `Options.User`, the steps' user, bwrap runs as that user, the check included, since root
+  can make namespaces where another user cannot. A run then reads no path that user cannot
+  reach, because bwrap cannot mount one (`TestReadableLeavesOutWhatTheStepUserCannotReach`).
 - Imports only runner-side modules and the shared kernel (`TestImportsFollowTheDependencyRule`).
 
 ## Tests
