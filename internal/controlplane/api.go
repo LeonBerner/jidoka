@@ -76,19 +76,61 @@ func (s *Server) requireAccess(role Role, next http.Handler) http.Handler {
 			writeConnectError(w, http.StatusInternalServerError, s.internal(r.URL.Path, fmt.Errorf("%s has no access in the API contract", r.URL.Path)))
 			return
 		}
-		p, status, err := s.authenticateRequest(r)
-		if err == nil {
-			status, err = authorize(p, scope)
+		check := func() (Principal, int, error) {
+			p, status, err := s.authenticateRequest(r)
+			if err == nil {
+				status, err = authorize(p, scope)
+			}
+			if status >= http.StatusInternalServerError {
+				err = s.internal(r.URL.Path, err)
+			}
+			return p, status, err
 		}
-		if status >= http.StatusInternalServerError {
-			err = s.internal(r.URL.Path, err)
-		}
+		p, status, err := check()
 		if err != nil {
 			writeConnectError(w, status, err)
 			return
 		}
-		next.ServeHTTP(w, r.WithContext(withPrincipal(r.Context(), p)))
+		ctx := withPrincipal(r.Context(), p)
+		if method.IsStreamingServer() {
+			// A stream outlives the check that opened it, so it checks again
+			// before each message: a revoked token, a session that ended or a
+			// user disabled since then ends it.
+			ctx = context.WithValue(ctx, recheckKey{}, func() error {
+				_, status, err := check()
+				if err != nil {
+					return connect.NewError(connectCode(status), err)
+				}
+				return nil
+			})
+		}
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+// recheckKey holds how a stream checks again that its caller may still
+// watch.
+type recheckKey struct{}
+
+// recheck is nil while the caller who opened a stream may still watch it,
+// and the error to end it with once they may not.
+func recheck(ctx context.Context) error {
+	if again, ok := ctx.Value(recheckKey{}).(func() error); ok {
+		return again()
+	}
+	return nil
+}
+
+// connectCode is the Connect code for an HTTP status the access check gives.
+func connectCode(status int) connect.Code {
+	switch status {
+	case http.StatusUnauthorized:
+		return connect.CodeUnauthenticated
+	case http.StatusForbidden:
+		return connect.CodePermissionDenied
+	default:
+		return connect.CodeInternal
+	}
 }
 
 // contractMethod is the method of the contract a path such as
@@ -135,13 +177,7 @@ func accessScope(access jidokav1.Access) (string, bool) {
 // refusal that comes before any handler history. The Connect code follows from the
 // HTTP status.
 func writeConnectError(w http.ResponseWriter, status int, err error) {
-	code := connect.CodeInternal
-	switch status {
-	case http.StatusUnauthorized:
-		code = connect.CodeUnauthenticated
-	case http.StatusForbidden:
-		code = connect.CodePermissionDenied
-	}
+	code := connectCode(status)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(map[string]string{"code": code.String(), "message": err.Error()})

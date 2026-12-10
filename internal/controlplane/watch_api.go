@@ -68,7 +68,7 @@ func send[Message any](ctx context.Context, stream interface{ Send(*Message) err
 
 // follow calls onBatch with the changes the watcher takes each time it is
 // woken, at most once per watchBatchInterval, until the client leaves, the
-// server shuts down or onBatch fails.
+// server shuts down, the caller may no longer watch, or onBatch fails.
 func (s *Server) follow(ctx context.Context, w *watcher, onBatch func([]change) error) error {
 	// pause waits for a wake or a timer, and a nil channel never fires.
 	pause := func(wake <-chan struct{}, timer <-chan time.Time) error {
@@ -90,6 +90,9 @@ func (s *Server) follow(ctx context.Context, w *watcher, onBatch func([]change) 
 		batch := w.take()
 		if len(batch) == 0 {
 			continue
+		}
+		if err := recheck(ctx); err != nil {
+			return err
 		}
 		if err := onBatch(batch); err != nil {
 			return err
