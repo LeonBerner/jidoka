@@ -1066,6 +1066,7 @@ test("a failed attempt opens its failing step on its last lines, and a 200 kB lo
   expect(query('li[data-step="checkout"] button').getAttribute("aria-expanded")).toBe("false");
   expect(query<HTMLButtonElement>('li[data-step="publish"] button').disabled, "a skipped step has nothing to open").toBe(true);
   expect(query('[data-pipeline] li[data-state="failed"] [data-pipeline-node]').className, "the pipeline marks where the line stopped").toMatch(/border-\(--status-stopped\)/);
+  expect(query<HTMLElement>('[data-pipeline] li[data-state="failed"] [data-slot=step-lamp]').dataset.andon, "and lights that step's lamp in the stopped colour").toBe("stopped");
 });
 
 test("every job and step state reads as its andon state, word and icon", async () => {
@@ -1099,6 +1100,7 @@ test("a job with no attempt yet says so, and shows the pipeline it will run", as
   expect(html).toMatch(/aria-label="Planned pipeline"/);
   expect(html, "a screen with data shows no figure").not.toMatch(/data-slot="figure"/);
   expect(html, "a planned step has nothing to open").toMatch(/<button[^>]*data-pipeline-node="true"[^>]*disabled=""[^>]*aria-label="checkout: Pending"/);
+  expect(html, "a planned step's lamp is dark").toMatch(/data-slot="step-lamp" data-andon="queued" data-lit="false"/);
 });
 
 test("a queued job held back by its project's cap says it waits for a place, as normal work and not a warning", async () => {

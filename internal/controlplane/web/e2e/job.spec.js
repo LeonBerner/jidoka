@@ -63,7 +63,7 @@ for (const [viewport, size] of Object.entries(viewports)) {
       // The mono face can arrive after the first paint and re-wrap the lines;
       // the log re-pins itself to its end when it does.
       await expect.poll(() => log.evaluate(element => element.scrollHeight - element.scrollTop - element.clientHeight), { message: "the log shows its last lines" }).toBeLessThan(2);
-      expect(await log.evaluate(element => getComputedStyle(element).fontFamily)).toMatch(/IBM Plex Mono/);
+      expect(await log.evaluate(element => getComputedStyle(element).fontFamily)).toMatch(/Geist Mono/);
     });
 
     test("what Jidoka could not send shows with its error and when it tries again, and what has not been tried shows nothing", async ({ page }) => {

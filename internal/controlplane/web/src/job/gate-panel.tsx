@@ -60,7 +60,7 @@ export function GatePanel({ job, canRun }: { job: Job; canRun: boolean }) {
     <header className="flex min-h-(--size-row-default) flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border-subtle bg-(--status-attention-tint) px-4 py-2">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <StatusIcon state="attention" />
-        <h2 id="job-gate" className="text-md font-semibold text-(--status-attention-fg)">Gate</h2>
+        <h2 id="job-gate" className="text-md font-medium text-(--status-attention-fg)">Gate</h2>
         {gate.step && <Code data-gate-step>{gate.step}</Code>}
       </div>
       {(gate.waitingSince || countdown) && <p className="flex flex-wrap gap-x-4 text-sm text-(--status-attention-fg) tabular-nums">

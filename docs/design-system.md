@@ -2,7 +2,7 @@
 
 Every frontend change in `internal/controlplane/web` builds against this page. The values live in
 [`design-system/tokens.css`](design-system/tokens.css). The one-page mock in
-[`design-system/index.html`](design-system/index.html) shows them in both themes. Open it in a browser.
+[`design-system/index.html`](design-system/index.html) shows them in light and dark. Open it in a browser.
 `internal/controlplane/web/src/design-tokens.test.ts` holds every colour pair below to WCAG AA. If you change a
 value, that test tells you whether it still passes.
 
@@ -11,14 +11,18 @@ value, that test tells you whether it still passes.
 Jidoka is the Toyota rule that a machine stops itself when something goes wrong, and a person comes to look. The
 andon is the lamp that tells the floor which line has stopped.
 
-So in Jidoka **only state is coloured**. Surfaces, text, borders, buttons, links and the current nav item are steel
-and ink. A colour on screen always means a job or step is in a state, so a failed job is the first thing you see.
-The layout is dense: an operator scans forty jobs and does not read a page.
+So in Jidoka **only state is coloured**. Surfaces, text, borders, buttons, links and the current nav item are ink on
+a light ground, or light ink on a dark one. A colour on screen always means a job or step is in a state, so a failed
+job is the first thing you see. The layout is dense: an operator scans forty jobs and does not read a page.
+
+The look is called Ledger: white panels on a light ground, hairlines instead of fills, ink buttons, one quiet sans,
+and a small square lamp for each of a job's steps. Light is the reference theme, and dark is drawn with the same care.
 
 Three rules follow from that:
 
 1. A hue never decorates. No coloured brand mark, no accent links, no coloured "Admin" or "Default" badge.
-2. A state is never colour alone. Each badge is an icon and a word, and the icon differs per state.
+2. A state is never colour alone. Each badge is an icon and a word, and the icon differs per state. A step lamp,
+   which is colour alone, always carries its state's word for a screen reader.
 3. Nothing animates except a running job.
 
 ## Colour
@@ -27,20 +31,23 @@ Three rules follow from that:
 
 One token family per state, named by meaning. Each state has three tokens:
 
-- **Solid** `--status-<state>`: icons standing alone on a surface, progress bars, chart marks. At least 3:1 on every surface.
-- **Tint** `--status-<state>-tint`: the badge ground.
-- **Text** `--status-<state>-fg`: the badge word and icon, and status text on any surface. At least 4.5:1 on its tint and on every surface.
+- **Solid** `--status-<state>`: icons standing alone on a surface, step lamps, progress bars, chart marks. At least
+  3:1 on every ground.
+- **Tint** `--status-<state>-tint`: the badge ground. It is the solid at 9 to 22% alpha, so a badge sits on any
+  surface, a hovered row included, and takes that surface's tone.
+- **Text** `--status-<state>-fg`: the badge word and icon, and status text on any surface. At least 4.5:1 on its tint
+  over every ground, and on every ground.
 
 Solid is never under text, and text is never set in the solid colour.
 
-| State | Means | Icon (lucide) | Dark solid / tint / text | Light solid / tint / text |
+| State | Means | Icon (lucide) | Light solid / tint / text | Dark solid / tint / text |
 | --- | --- | --- | --- | --- |
-| `stopped` | Failed. The line waits for someone to look. | `octagon-x` | `oklch(0.64 0.19 27)` / `oklch(0.27 0.06 27)` / `oklch(0.80 0.11 27)` | `oklch(0.56 0.19 27)` / `oklch(0.95 0.025 27)` / `oklch(0.48 0.16 27)` |
-| `attention` | Waiting on a person: a gate, an approval, a review. | `hand` | `oklch(0.82 0.16 85)` / `oklch(0.28 0.05 85)` / `oklch(0.87 0.13 88)` | `oklch(0.64 0.145 62)` / `oklch(0.96 0.05 90)` / `oklch(0.47 0.10 65)` |
-| `running` | A runner holds the job, or it waits for CI. | `loader-circle`, spinning | `oklch(0.70 0.13 235)` / `oklch(0.27 0.05 235)` / `oklch(0.82 0.09 235)` | `oklch(0.58 0.13 240)` / `oklch(0.95 0.025 240)` / `oklch(0.47 0.12 245)` |
-| `queued` | Accepted, no runner yet. | `clock-3` | `oklch(0.62 0.01 250)` / `oklch(0.25 0.008 250)` / `oklch(0.80 0.01 250)` | `oklch(0.60 0.01 250)` / `oklch(0.95 0.004 250)` / `oklch(0.45 0.01 250)` |
-| `done` | Finished. A merged pull request is done too. | `check`; `git-merge` when merged | `oklch(0.70 0.15 150)` / `oklch(0.26 0.045 150)` / `oklch(0.82 0.12 150)` | `oklch(0.58 0.15 150)` / `oklch(0.95 0.035 150)` / `oklch(0.45 0.11 150)` |
-| `cancelled` | Stopped on purpose. Nothing to fix. | `ban` | `oklch(0.56 0.008 250)` / `oklch(0.23 0.006 250)` / `oklch(0.72 0.008 250)` | `oklch(0.60 0.006 250)` / `oklch(0.94 0.003 250)` / `oklch(0.52 0.008 250)` |
+| `stopped` | Failed. The line waits for someone to look. | `octagon-x` | `oklch(0.56 0.19 27)` / `oklch(0.56 0.19 27 / 0.09)` / `oklch(0.48 0.16 27)` | `oklch(0.64 0.19 27)` / `oklch(0.64 0.19 27 / 0.16)` / `oklch(0.8 0.11 27)` |
+| `attention` | Waiting on a person: a gate, an approval, a review. | `hand` | `oklch(0.62 0.14 60)` / `oklch(0.8 0.15 85 / 0.22)` / `oklch(0.46 0.1 62)` | `oklch(0.82 0.16 85)` / `oklch(0.82 0.16 85 / 0.14)` / `oklch(0.87 0.13 88)` |
+| `running` | A runner holds the job, or it waits for CI. | `loader-circle`, spinning | `oklch(0.58 0.13 240)` / `oklch(0.58 0.13 240 / 0.09)` / `oklch(0.47 0.12 245)` | `oklch(0.7 0.13 235)` / `oklch(0.7 0.13 235 / 0.16)` / `oklch(0.82 0.09 235)` |
+| `queued` | Accepted, no runner yet. A step's lamp stays dark. | `clock-3` | `oklch(0.6 0.01 265)` / `oklch(0.6 0.01 265 / 0.1)` / `oklch(0.45 0.015 265)` | `oklch(0.62 0.012 265)` / `oklch(0.62 0.012 265 / 0.16)` / `oklch(0.8 0.012 265)` |
+| `done` | Finished. A merged pull request is done too. | `check`; `git-merge` when merged | `oklch(0.58 0.15 150)` / `oklch(0.58 0.15 150 / 0.1)` / `oklch(0.43 0.11 150)` | `oklch(0.7 0.15 150)` / `oklch(0.7 0.15 150 / 0.14)` / `oklch(0.82 0.12 150)` |
+| `cancelled` | Stopped on purpose. Nothing to fix. | `ban` | `oklch(0.6 0.006 265)` / `oklch(0.6 0.006 265 / 0.1)` / `oklch(0.48 0.01 265)` | `oklch(0.56 0.01 265)` / `oklch(0.56 0.01 265 / 0.16)` / `oklch(0.72 0.01 265)` |
 
 `queued` and `cancelled` are both grey on purpose: neither needs anyone. Their icon and word tell them apart.
 
@@ -59,7 +66,7 @@ How the UI states in `jobs.js` (`jobState`) and elsewhere map onto the palette (
 | Step `failed`, `timed_out`, `denied` | `stopped` | the step's word (`job/states.js` `stepStatusText`) |
 | Step `waiting`, `held` (at a gate) | `attention` | Waiting, Held |
 | Step `running` | `running` | the elapsed time |
-| Step `pending` | `queued` | Pending |
+| Step `pending` | `queued` | Pending; its lamp is dark |
 | Step `succeeded`, `approved` | `done` | the duration, Approved |
 | Step `skipped`, `cancelled` | `cancelled` | Skipped, Resumed, Cancelled |
 | Runner busy / online / not responding | `running` / `done` / `stopped` | Busy (holds a job) / Online / Not responding |
@@ -69,64 +76,76 @@ How the UI states in `jobs.js` (`jobState`) and elsewhere map onto the palette (
 Anything that is not a state (a role, "Default", "Overridden", "You", "Required", a pipeline name) is a **neutral
 badge**: `--color-background-hover` ground, `--color-text-secondary` text. Never a status hue.
 
-### Neutral surfaces and elevation
+### Surfaces, ink and hairlines
 
-Steel greys at hue 250 with almost no chroma. Dark is the default theme. Light applies under `[data-theme="light"]`;
-the app follows `prefers-color-scheme` until the person picks one.
+Neutrals sit at hue 265, a blue-grey that reads as ink rather than steel. Light is the reference theme and applies
+under `:root` and `[data-theme="light"]`. Dark applies under `[data-theme="dark"]`. The app follows
+`prefers-color-scheme`, and there is no picker.
 
-| Token | Use | Dark | Light |
+| Token | Use | Light | Dark |
 | --- | --- | --- | --- |
-| `--color-background-sunken` | step logs, code wells, sidebar | `oklch(0.145 0.005 250)` | `oklch(0.965 0.003 250)` |
-| `--color-background-body` | the page | `oklch(0.17 0.006 250)` | `oklch(0.985 0.002 250)` |
-| `--color-background-surface` | tables, panels, cards | `oklch(0.205 0.007 250)` | `oklch(1 0 0)` |
-| `--color-background-overlay` | menus, popovers, dialogs | `oklch(0.24 0.008 250)` | `oklch(1 0 0)` |
-| `--color-background-hover` | a row or item under the pointer, the current nav item, neutral badges | `oklch(0.255 0.008 250)` | `oklch(0.96 0.004 250)` |
-| `--color-border-subtle` | dividers, table rules, panel edges | `oklch(0.30 0.008 250)` | `oklch(0.90 0.005 250)` |
-| `--color-border-strong` | scrollbars, separators that must show | `oklch(0.40 0.010 250)` | `oklch(0.82 0.008 250)` |
-| `--color-border-control` | inputs, checkboxes, secondary buttons (3:1) | `oklch(0.56 0.010 250)` | `oklch(0.60 0.010 250)` |
-| `--color-text-primary` | body text, titles | `oklch(0.95 0.004 250)` | `oklch(0.22 0.010 250)` |
-| `--color-text-secondary` | meta, table heads, labels | `oklch(0.76 0.008 250)` | `oklch(0.45 0.012 250)` |
-| `--color-text-tertiary` | timestamps, disabled text, placeholders | `oklch(0.66 0.010 250)` | `oklch(0.53 0.012 250)` |
-| `--color-accent` | the primary button: the ink itself | `oklch(0.95 0.004 250)` | `oklch(0.22 0.010 250)` |
-| `--color-accent-hover` | its hover | `oklch(0.86 0.006 250)` | `oklch(0.32 0.012 250)` |
-| `--color-on-accent` | text on the primary button | `oklch(0.17 0.006 250)` | `oklch(0.985 0.002 250)` |
-| `--focus-outline-color` | the focus ring, 2px solid, 2px offset | `oklch(0.95 0.004 250)` | `oklch(0.22 0.010 250)` |
+| `--color-background-sunken` | step logs, code wells, the sidebar | `oklch(0.962 0.005 265)` | `oklch(0.15 0.008 265)` |
+| `--color-background-body` | the page: the ground panels sit on | `oklch(0.975 0.004 265)` | `oklch(0.175 0.009 265)` |
+| `--color-background-surface` | tables, panels, cards | `oklch(1 0 0)` | `oklch(0.205 0.01 265)` |
+| `--color-background-overlay` | menus, popovers, dialogs | `oklch(1 0 0)` | `oklch(0.235 0.011 265)` |
+| `--color-background-hover` | a row or item under the pointer, the current nav item, neutral badges (translucent) | `oklch(0.25 0.025 265 / 0.045)` | `oklch(0.95 0.006 265 / 0.055)` |
+| `--color-border-subtle` | the hairline: dividers, table rules, panel edges (translucent) | `oklch(0.25 0.025 265 / 0.09)` | `oklch(0.95 0.006 265 / 0.09)` |
+| `--color-border-strong` | scrollbars, separators that must show, a dark step lamp (translucent) | `oklch(0.25 0.025 265 / 0.16)` | `oklch(0.95 0.006 265 / 0.16)` |
+| `--color-border-control` | inputs, checkboxes, secondary buttons (opaque, 3:1) | `oklch(0.6 0.02 265)` | `oklch(0.56 0.014 265)` |
+| `--color-text-primary` | body text, titles | `oklch(0.25 0.025 265)` | `oklch(0.95 0.006 265)` |
+| `--color-text-secondary` | meta, table heads, labels | `oklch(0.46 0.02 265)` | `oklch(0.76 0.012 265)` |
+| `--color-text-tertiary` | timestamps, disabled text, placeholders | `oklch(0.52 0.018 265)` | `oklch(0.66 0.014 265)` |
+| `--color-accent` | the primary button: the ink itself | `oklch(0.25 0.025 265)` | `oklch(0.95 0.006 265)` |
+| `--color-accent-hover` | its hover | `oklch(0.33 0.03 265)` | `oklch(0.86 0.01 265)` |
+| `--color-on-accent` | text on the primary button: the ground | `oklch(0.975 0.004 265)` | `oklch(0.175 0.009 265)` |
+| `--focus-outline-color` | the focus ring, 2px solid, 2px offset | `oklch(0.25 0.025 265)` | `oklch(0.95 0.006 265)` |
 
-Elevation has four steps: sunken, body, surface, overlay. In dark, each step is lighter and there is no shadow
-(`--shadow-low: none`). In light, surfaces are white and carry a hairline plus `--shadow-low`
-(`0 1px 2px`); overlays add `--shadow-med` (`0 8px 24px`). Both shadows use `--color-shadow`. Never a card inside a
-card: a panel inside a panel becomes a section of it with a divider.
+The four surfaces are opaque: sunken, body, surface and overlay. Hover and the two hairlines are the text colour at
+low alpha (hover 4.5% in light and 5.5% in dark, `subtle` 9%, `strong` 16%), so a hovered row, a divider or a neutral
+badge reads the same on any surface. The control border stays opaque, because an input's edge must reach 3:1 on its
+own.
 
-Every text token is at least 4.5:1 on every surface. Focus, control borders and the accent are at least 3:1.
+The accent is ink, not a hue. A primary button is the text colour with the ground colour on it, in both themes.
+
+**Elevation.** In light, the page is the ground and panels are white, with a hairline and `--shadow-low`: two soft
+layers of ink at 4% (`0 1px 1px`, `0 2px 6px`). Overlays add `--shadow-med` (`0 18px 44px`, ink at 16%). In dark, each
+step up is lighter, and `--shadow-low` is a top-lit edge (`inset 0 1px 0`, white at 4%). Overlays add `--shadow-med`
+(`0 16px 40px`, black at 45%). Never a card inside a card: a panel inside a panel becomes a section of it with a
+divider.
+
+**Contrast.** `design-tokens.test.ts` lays each translucent colour over what it sits on in gamma-encoded sRGB, the way
+a browser blends it, and then measures. A ground is one of the four surfaces, or the hover colour over one of them.
+Every text token is at least 4.5:1 on every ground. Every status text is at least 4.5:1 on every ground and on its tint
+over every ground. Focus, the control border, the accent and each status solid are at least 3:1 on every ground.
 
 ## Type
 
 | Role | Face | Why |
 | --- | --- | --- |
-| UI | **IBM Plex Sans** (400, 500, 600) | Replaces Inter. Hallmark bans Inter as a default because every generated app ships it, and Jidoka looked generic for that reason. Plex was drawn for an engineering company, its grotesque has the machined, slightly squared feel of the direction, it has true tabular figures, and it is OFL and on Fontsource (`@fontsource-variable/ibm-plex-sans`). |
-| Mono | **IBM Plex Mono** (400, 500) | Logs, job IDs, SHAs, PR numbers, durations, step names, model IDs, inline code. It was drawn with Plex Sans, so the two sit on one baseline at one size without nudging. |
+| UI | **Geist** (400, 500; 600 for rare emphasis) | A quiet grotesque drawn for interfaces: open shapes at 12 to 14px, true tabular figures, and one variable file for every weight. It replaces IBM Plex Sans, whose machined feel suited the old steel look but not Ledger's lighter page. It is still not Inter, which Hallmark bans as a default because every generated app ships it. OFL, on Fontsource (`@fontsource-variable/geist`). |
+| Mono | **Geist Mono** (400, 500) | Logs, job IDs, SHAs, PR numbers, durations, step names, model IDs, inline code, step lamp labels. It was drawn with Geist, so the two sit on one baseline at one size without nudging (`@fontsource-variable/geist-mono`). |
 
 Tokens follow Tailwind v4's namespace, which the app's `@theme` block already uses: `--font-sans`, `--font-mono`,
 `--text-<step>` and `--text-<step>--line-height`. Weights are `--weight-normal` (400), `--weight-medium` (500) and
 `--weight-semibold` (600). They are not named `--font-weight-*`, because sloplint counts every `--font-*` token as
 a family and fails the build at five. Use Tailwind's `font-medium` and `font-semibold` utilities, or `var(--weight-*)`.
 
-Six steps, ratio about 1.15 to 1.2, against a 16px root:
+Five sizes, against a 16px root:
 
 | Token | Size / line height | Use |
 | --- | --- | --- |
-| `--text-xs` | 12 / 16 | table heads, badges, meta, timestamps |
+| `--text-xs` | 12 / 16 | table heads, badges, meta, timestamps, step lamp labels |
 | `--text-sm` | 13 / 20 | table cells, logs, secondary text |
 | `--text-base` | 14 / 20 | body, controls, nav |
 | `--text-md` | 16 / 24 | section heads (`h2`), dialog titles |
-| `--text-lg` | 19 / 26 | page titles (`h1`) |
-| `--text-xl` | 23 / 30 | the job title on Job detail, and nothing else |
+| `--text-lg` | 24 / 32 | page titles (`h1`), the job title on Job detail, a figure's number |
 
-Headings are 600, one colour (`--color-text-primary`), sentence case, `text-wrap: balance`. Body is 400; emphasis
-in a row (the job title) is 500. Numbers that line up (durations, counts, costs, times) use
-`font-variant-numeric: tabular-nums`. No letter-spacing anywhere, and no uppercase transforms.
+Headings are 500, one colour (`--color-text-primary`), sentence case, `text-wrap: balance`. Size carries the
+hierarchy, not weight. Body is 400; emphasis in a row (the job title) is 500. 600 is for rare emphasis only: the
+wordmark, a banner's title, a `strong` inside a sentence. Numbers that line up (durations, counts, costs, times) use
+`font-variant-numeric: tabular-nums`. No letter-spacing on text under 16px, and no uppercase transforms.
 
-## Space, radius and density
+## Space, shape and density
 
 **Spacing** is a 4px grid: `--spacing-1` 4px, `-2` 8px, `-3` 12px, `-4` 16px, `-5` 20px, `-6` 24px, `-8` 32px,
 `-10` 40px, `-12` 48px. Nothing between steps: no 7px, 9px or 13px.
@@ -135,14 +154,14 @@ in a row (the job title) is 500. Numbers that line up (durations, counts, costs,
 - Between blocks on a page: `--spacing-6`. Inside a panel: `--spacing-4` padding, `--spacing-3` between rows of fields.
 - Table cells: `--spacing-3` horizontal, no vertical padding (the row height sets it).
 
-**Radius** is nearly square, like a machine panel:
+**Radius** is soft on controls, softer on panels, and square on the small marks:
 
 | Token | Value | Use |
 | --- | --- | --- |
 | `--radius-none` | 0 | table rows, anything flush inside a container |
-| `--radius-inner` | 2px | badges, `kbd`, inline code |
-| `--radius-element` | 4px | buttons, inputs, menu items |
-| `--radius-container` | 6px | panels, tables, dialogs, popovers |
+| `--radius-inner` | 2px | badges, `kbd`, inline code, the step lamp |
+| `--radius-element` | 6px | buttons, inputs, menu items, pipeline nodes |
+| `--radius-container` | 12px | panels, tables, dialogs, popovers |
 
 No pill radius. A status badge is a 2px tag, not a capsule.
 
@@ -151,7 +170,7 @@ No pill radius. A status badge is a 2px tag, not a capsule.
 | Token | Height | Use |
 | --- | --- | --- |
 | `--size-row-compact` | 28px | step rows and log lines inside a job |
-| `--size-row-default` | 40px | job rows, runner rows, settings rows |
+| `--size-row-default` | 44px | job rows, runner rows, settings rows |
 | `--size-row-touch` | 48px | any list under 48rem wide |
 | `--size-element-sm` | 28px | buttons and inputs inside a row or toolbar |
 | `--size-element-md` | 32px | the default button and input |
@@ -160,6 +179,32 @@ No pill radius. A status badge is a 2px tag, not a capsule.
 
 Table heads are 32px. Under 40rem, a job row keeps only state, title and updated; the rest moves to Job detail.
 Tables beat cards: a list of things with the same fields is a table.
+
+### Width
+
+Lists, tables and logs run the full width of the page, so a long job title or log line has room. A page read top to
+bottom is capped at `--size-page` (1280px) and centred, never pinned to one side: its root is
+`mx-auto w-full max-w-(--size-page)`. Today that is Inbox, Dashboard and Settings, whose Pipelines page holds each
+pipeline. Jobs, Runners, Automations and a job's page hold lists, tables and logs, so they keep the full width. Inside
+either, a form keeps `--size-form` and prose keeps `--size-prose`. `e2e/layout.spec.js` holds the rule at 1920px.
+
+## Step lamp
+
+The step lamp is Ledger's one signature detail. `StepLamp` in `components/ui/step-lamp.tsx` is an 8px square with
+2px corners (`--radius-inner`):
+
+- **Lit** in the solid of the step's state (`--status-<state>`).
+- **Dark** while the step is `queued`, planned but not yet run: no fill, a hairline outline in `--color-border-strong`.
+- **Labelled**, optionally: a step's name beside it in 12px Geist Mono, gap 8px. The label takes the state's text
+  colour for `stopped`, `attention` and `running`, `--color-text-secondary` for `done`, and `--color-text-tertiary`
+  for `queued` and `cancelled`.
+
+A lamp is colour alone, so it always carries its state's word (`andon` in `status.ts`) for a screen reader, after the
+label when there is one. It never blinks or pulses.
+
+Use it wherever a job's steps appear as a row of states. Today that is each node of a job's pipeline strip, a chained
+job's included. A row in the step list under the strip keeps its state icon, because that is where a person reads
+what each step did, and the icon's shape tells the states apart without colour.
 
 ## Motion
 
@@ -254,18 +299,18 @@ The shared components live in `internal/controlplane/web/src/components/ui/`, ea
 nothing else: Button, IconButton, Input, Textarea, Select, Checkbox, Switch, Field, Badge, StatusBadge, Panel,
 Table, TableRowHead, DescriptionList, Dialog, ConfirmInline, Tabs, SegmentedControl, Toolbar, Tooltip, Skeleton,
 EmptyState, Figure, ErrorBanner, Notice, Banner, Problem, Stat, StatGrid, Meter, Disclosure, Code, CodeBlock, CopyButton,
-TextLink, Progress, StatusIcon, PipelineStrip and Avatar. Banner is a notice about the whole screen on the tint of a state, a title then what
+TextLink, Progress, StatusIcon, StepLamp, PipelineStrip and Avatar. Banner is a notice about the whole screen on the tint of a state, a title then what
 to do: the line has stopped and a person must act, as when runs are queued and no runner is online. ConfirmInline takes
 the focus to its way back when it opens, and Escape cancels it. TextLink is a link inside text: ink and underlined,
 never a hue, with the external icon and “(opens in a new tab)” for a screen reader when it leaves Jidoka. Progress is a
 few steps as segments, done ones in the `--status-done` solid; IconButton with an `href` is a link drawn the same.
-StatusIcon is a state's icon alone in its solid, beside a word that says the state (a step row, a pipeline node). PipelineStrip is a pipeline's steps left to right in a labelled region that scrolls sideways, and PipelineNode is one step in it: a glyph, a name, a line of meta and a footer slot, with edge, dashed and selected borders. It is a button when it opens something (Job detail's step output, Settings' step dialog) and a plain tile when it does not.
+StatusIcon is a state's icon alone in its solid, beside a word that says the state (a step row, a gate's head). StepLamp is a step's state as a lamp; see [Step lamp](#step-lamp). PipelineStrip is a pipeline's steps left to right in a labelled region that scrolls sideways, and PipelineNode is one step in it: a glyph in a 16px box (a step lamp on Job detail, the step's number in Settings), a name, a line of meta and a footer slot, with edge, dashed and selected borders. It is a button when it opens something (Job detail's step output, Settings' step dialog) and a plain tile when it does not.
 Notice is news that does not stop the page (“No runners are online”, a job no runner can take), in the tint and icon of
 the state it is about, read out politely; a load or an action that failed is an ErrorBanner. Disclosure is a summary
 that opens: with a `title` it is a section of the page, such as the Dashboard's detailed metrics; without one its
 summary is the whole line, such as a job's prompt. DescriptionList's `inline` layout sets each term over its value in a
 wrapping row: the facts under a job's title. Its `rows` layout rules each fact off from the next, a term beside its value (over it on a phone): a Settings page of facts, each with its hint. Problem is one thing set up wrong, said where it shows: what is wrong in the text colour and icon of its state (`attention` for a branch no check guards, `stopped` for a repository Jidoka cannot read), then a TextLink to the guide that fixes it. CopyButton says "Copied" in a polite live region as well as its label.
-Avatar is a person's picture beside their name, square on `--radius-element` like every panel, or their initials on the
+Avatar is a person's picture beside their name, square on `--radius-element` like every control, or their initials on the
 neutral ground when they have none; it is hidden from a screen reader, since the name beside it says who.
 Field adds its hint or error to the control’s own `aria-describedby`, so a select can also point at what it chooses.
 Its `action` sits at the far end of the label's line, such as the "Edited for this run" badge and a reset beside a prompt.
@@ -277,7 +322,7 @@ Beyond the tables above, the tokens add `--color-scrim` behind a dialog, and `--
 
 [lucide](https://lucide.dev), already a dependency (`lucide-react`).
 
-- Stroke width **1.75** (`--icon-stroke-width`), set once on the provider, so icons sit lighter beside Plex at 13 to 14px than lucide's default of 2.
+- Stroke width **1.75** (`--icon-stroke-width`), set once on the provider, so icons sit lighter beside Geist at 13 to 14px than lucide's default of 2.
 - Sizes: `--size-icon-sm` 14px in badges and table rows; `--size-icon-md` 16px in buttons, nav and inputs; `--size-icon-lg` 20px in empty states and page heads.
 - An icon beside a word is `aria-hidden`. An icon-only button has an `aria-label` and a tooltip with the same words.
 - One icon per meaning across the app. The state icons in the palette table are reserved for those states.
@@ -293,7 +338,7 @@ The mark is an andon cord hanging from its rail: the cord any worker may pull to
   `public/favicon.svg`, which follows `prefers-color-scheme` because a browser tab has no theme of ours, and in
   `.github/assets/jidoka-mark-light.svg` and `jidoka-mark-dark.svg`, which the README picks between by theme.
   `src/brand-mark.test.ts` fails when a copy draws a different mark.
-- The lockup is the mark at 20px beside "Jidoka" in Plex Sans semibold, gap 8px. Smallest size 16px.
+- The lockup is the mark at 20px beside "Jidoka" in Geist semibold, gap 8px. Smallest size 16px.
 - The favicon is the one place the mark shows state: its handle may take the andon colour of the worst job on the
   dashboard (stopped, then attention, then running). Wiring that is #18.
 
@@ -362,9 +407,9 @@ Reflex rules and Hallmark defaults Jidoka overrules, on the record:
 | Rule | What Hallmark says | What Jidoka does, and why |
 | --- | --- | --- |
 | Body size (`craft.md` § 1) | body text 16px or more | Body is 14px (`--text-base`) and table cells 13px. An operator console shows forty rows at once; at 16px the jobs list loses a third of its rows above the fold. Line heights stay at 20px so the text stays legible. |
-| 64, mono label voice | labels never in mono | Step names (`checkout`, `implement`), model IDs and pipeline IDs stay in mono. They are identifiers typed in config and matched in logs, not labels. Real labels ("Repository", "Started by") are in Plex Sans. Waive per selector with this reason. |
-| Familiar face (`fonts.md`) | a custom run picks a display face no theme uses | One family, Plex Sans, at every size. In app scope a familiar sans is allowed; a display face on data would fight the density. |
-| F24, hairline under a soft shadow | pick one, edge or shadow | In light, overlays keep both: white on near-white needs the hairline to have an edge, and the shadow to sit above the page. In dark, overlays have the hairline only. |
+| 64, mono label voice | labels never in mono | Step names (`checkout`, `implement`), model IDs and pipeline IDs stay in mono. They are identifiers typed in config and matched in logs, not labels. Real labels ("Repository", "Started by") are in Geist. Waive per selector with this reason. |
+| Familiar face (`fonts.md`) | a custom run picks a display face no theme uses | One family, Geist, at every size. In app scope a familiar sans is allowed; a display face on data would fight the density. |
+| F24, hairline under a soft shadow | pick one, edge or shadow | In light, panels and overlays keep both: a white panel on a light ground needs the hairline for its edge and the soft shadow to sit above the page. In dark, a panel has the hairline and a top-lit edge, and an overlay adds a shadow. |
 
 ## Astryx mapping
 
@@ -380,7 +425,7 @@ app uses, Tailwind's name wins.
 | named hues, syntax colours, data-viz ramps | skipped | no hue outside the andon; logs are plain mono; a dashboard series takes a `--status-*` solid only when it is a state (a run's outcome, a merged pull request), and otherwise a neutral step of ink |
 | `--spacing-*` (4px base) | adopted | integer steps only, no `0-5` or `1-5` |
 | `--size-element-sm/md/lg` (28/32/36) | adopted | plus `--size-row-*` and `--size-hit-target`, which Astryx does not have |
-| `--radius-none/inner/element/container` | adopted, smaller | 0, 2, 4, 6px instead of 0, 8, 12, 16 |
+| `--radius-none/inner/element/container` | adopted, smaller | 0, 2, 6, 12px instead of 0, 8, 12, 16 |
 | `--radius-page`, `--radius-chat`, `--radius-full` | skipped | no pills, no chat |
 | `--shadow-low/med` | adopted | `--shadow-high` and the inset state rings skipped |
 | `--focus-outline-*` | adopted (`--focus-outline-color`) | width 2px, offset 2px, fixed in CSS |
@@ -405,7 +450,7 @@ before this change). Line numbers are as of commit `7341e5c`.
 
 | Don't | Do |
 | --- | --- |
-| Uppercase, tracked labels and table heads (`.label`, `.jobs th`, `.data-table th`: `styles.css:134`, `:166`, `:928`) | `--text-xs`, Plex Sans 500, `--color-text-secondary`, sentence case |
+| Uppercase, tracked labels and table heads (`.label`, `.jobs th`, `.data-table th`: `styles.css:134`, `:166`, `:928`) | `--text-xs`, Geist 500, `--color-text-secondary`, sentence case |
 | Raw `rgb()` in rules (`styles.css:85`, `:92`, `:217`, `:888`) and `rgba` in a Tailwind class (`components/ui/button.jsx:10`) | a token from `tokens.css`, every time |
 | An indigo primary and a blue active-nav icon (`styles.css:46`, `:96`) that mean nothing | the ink accent; the current nav item is `--color-background-hover` and weight 500 |
 | "Admin", "Default", "Overridden" in `pill-info` blue (`team-pages.jsx:14`, `settings-pages.jsx:610`, `:759`), which reads as Running | a neutral badge |

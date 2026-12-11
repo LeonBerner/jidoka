@@ -208,7 +208,7 @@ export function JobsPage({ jobs, runners = [], loaded, error, role = UserRole.AD
   return <div data-page="jobs" className="flex flex-col gap-6 px-4 pt-6 pb-12 md:px-8">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-3">
-        <h1 className="text-lg font-semibold text-balance">Jobs</h1>
+        <h1 className="text-lg font-medium text-balance">Jobs</h1>
         {showRefreshing && <span role="status" aria-label="Refreshing Jobs" className="text-xs text-text-secondary">Refreshing</span>}
       </div>
       <div className="flex flex-wrap items-center gap-3">

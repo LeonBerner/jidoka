@@ -1,116 +1,116 @@
 /* Jidoka design tokens. The source of truth is docs/design-system.md; this file is its values.
- * Dark is the default. Light applies under [data-theme="light"].
- * Colour is reserved for the andon: only state is coloured. Everything else is steel and ink. */
+ * Light is the reference theme. Dark applies under [data-theme="dark"]; the app follows
+ * prefers-color-scheme. Colour is reserved for the andon: only state is coloured. Everything
+ * else is ink on a light ground, or light ink on a dark one. */
 
-:root, [data-theme="dark"] {
-  color-scheme: dark;
-
-  /* Neutral surfaces, darkest to lightest. Elevation in dark is lightness, not shadow. */
-  --color-background-sunken: oklch(0.145 0.005 250);   /* logs, code wells, the sidebar */
-  --color-background-body: oklch(0.17 0.006 250);    /* the page */
-  --color-background-surface: oklch(0.205 0.007 250);   /* tables, panels, the job row */
-  --color-background-overlay: oklch(0.24 0.008 250);   /* menus, popovers, dialogs */
-  --color-background-hover: oklch(0.255 0.008 250);    /* a row or item under the pointer */
-  --color-border-subtle: oklch(0.30 0.008 250);
-  --color-border-strong: oklch(0.40 0.010 250);
-  --color-border-control: oklch(0.56 0.010 250); /* inputs, checkboxes: 3:1 on any surface */
-
-  --color-text-primary: oklch(0.95 0.004 250);
-  --color-text-secondary: oklch(0.76 0.008 250);
-  --color-text-tertiary: oklch(0.66 0.010 250);
-
-  /* The one action colour is the ink itself: a light button on a dark floor. */
-  --color-accent: oklch(0.95 0.004 250);
-  --color-accent-hover: oklch(0.86 0.006 250);
-  --color-on-accent: oklch(0.17 0.006 250);
-  --focus-outline-color: oklch(0.95 0.004 250);
-  --color-shadow: oklch(0 0 0 / 0.5);
-  --shadow-low: none;
-  --shadow-med: 0 8px 24px var(--color-shadow);
-  --color-scrim: oklch(0 0 0 / 0.6);   /* behind a dialog: solid, never blurred */
-
-  /* Andon. Solid: icons, bars, the left rule on a stopped row. Tint: the badge ground. Fg: text on tint or on any surface. */
-  --status-stopped: oklch(0.64 0.19 27);
-  --status-stopped-tint: oklch(0.27 0.06 27);
-  --status-stopped-fg: oklch(0.80 0.11 27);
-  --status-attention: oklch(0.82 0.16 85);
-  --status-attention-tint: oklch(0.28 0.05 85);
-  --status-attention-fg: oklch(0.87 0.13 88);
-  --status-running: oklch(0.70 0.13 235);
-  --status-running-tint: oklch(0.27 0.05 235);
-  --status-running-fg: oklch(0.82 0.09 235);
-  --status-queued: oklch(0.62 0.01 250);
-  --status-queued-tint: oklch(0.25 0.008 250);
-  --status-queued-fg: oklch(0.80 0.01 250);
-  --status-done: oklch(0.70 0.15 150);
-  --status-done-tint: oklch(0.26 0.045 150);
-  --status-done-fg: oklch(0.82 0.12 150);
-  --status-cancelled: oklch(0.56 0.008 250);
-  --status-cancelled-tint: oklch(0.23 0.006 250);
-  --status-cancelled-fg: oklch(0.72 0.008 250);
-}
-
-[data-theme="light"] {
+:root, [data-theme="light"] {
   color-scheme: light;
 
-  /* Elevation in light is a hairline plus a short shadow; the raised surface is white. */
-  --color-background-sunken: oklch(0.965 0.003 250);
-  --color-background-body: oklch(0.985 0.002 250);
-  --color-background-surface: oklch(1 0 0);
-  --color-background-overlay: oklch(1 0 0);
-  --color-background-hover: oklch(0.96 0.004 250);
-  --color-border-subtle: oklch(0.90 0.005 250);
-  --color-border-strong: oklch(0.82 0.008 250);
-  --color-border-control: oklch(0.60 0.010 250);
+  /* Opaque surfaces: a light ground with white panels on it. Elevation is a hairline and a soft shadow. */
+  --color-background-sunken: oklch(0.962 0.005 265);   /* logs, code wells, the sidebar */
+  --color-background-body: oklch(0.975 0.004 265);     /* the page: the ground panels sit on */
+  --color-background-surface: oklch(1 0 0);            /* tables, panels, the job row */
+  --color-background-overlay: oklch(1 0 0);            /* menus, popovers, dialogs */
+  /* Translucent ink, so a hover and a hairline read the same on any surface. */
+  --color-background-hover: oklch(0.25 0.025 265 / 0.045);   /* a row or item under the pointer */
+  --color-border-subtle: oklch(0.25 0.025 265 / 0.09);
+  --color-border-strong: oklch(0.25 0.025 265 / 0.16);
+  --color-border-control: oklch(0.6 0.02 265);   /* inputs, checkboxes: opaque, 3:1 on any surface */
 
-  --color-text-primary: oklch(0.22 0.010 250);
-  --color-text-secondary: oklch(0.45 0.012 250);
-  --color-text-tertiary: oklch(0.53 0.012 250);
+  --color-text-primary: oklch(0.25 0.025 265);
+  --color-text-secondary: oklch(0.46 0.02 265);
+  --color-text-tertiary: oklch(0.52 0.018 265);
 
-  --color-accent: oklch(0.22 0.010 250);
-  --color-accent-hover: oklch(0.32 0.012 250);
-  --color-on-accent: oklch(0.985 0.002 250);
-  --focus-outline-color: oklch(0.22 0.010 250);
-  --color-shadow: oklch(0.22 0.010 250 / 0.10);
-  --shadow-low: 0 1px 2px var(--color-shadow);
-  --shadow-med: 0 8px 24px var(--color-shadow);
-  --color-scrim: oklch(0.22 0.010 250 / 0.4);
+  /* The one action colour is the ink itself: an ink button with the ground on it. */
+  --color-accent: oklch(0.25 0.025 265);
+  --color-accent-hover: oklch(0.33 0.03 265);
+  --color-on-accent: oklch(0.975 0.004 265);
+  --focus-outline-color: oklch(0.25 0.025 265);
+  --shadow-low: 0 1px 1px oklch(0.25 0.025 265 / 0.04), 0 2px 6px oklch(0.25 0.025 265 / 0.04);
+  --shadow-med: 0 18px 44px oklch(0.25 0.025 265 / 0.16);
+  --color-scrim: oklch(0.25 0.025 265 / 0.4);   /* behind a dialog: solid, never blurred */
 
+  /* Andon. Solid: icons, bars, step lamps. Tint: the badge ground, translucent so a badge
+   * sits on any surface. Fg: text on its tint or on any surface. */
   --status-stopped: oklch(0.56 0.19 27);
-  --status-stopped-tint: oklch(0.95 0.025 27);
+  --status-stopped-tint: oklch(0.56 0.19 27 / 0.09);
   --status-stopped-fg: oklch(0.48 0.16 27);
-  --status-attention: oklch(0.64 0.145 62);
-  --status-attention-tint: oklch(0.96 0.05 90);
-  --status-attention-fg: oklch(0.47 0.10 65);
+  --status-attention: oklch(0.62 0.14 60);
+  --status-attention-tint: oklch(0.8 0.15 85 / 0.22);
+  --status-attention-fg: oklch(0.46 0.1 62);
   --status-running: oklch(0.58 0.13 240);
-  --status-running-tint: oklch(0.95 0.025 240);
+  --status-running-tint: oklch(0.58 0.13 240 / 0.09);
   --status-running-fg: oklch(0.47 0.12 245);
-  --status-queued: oklch(0.60 0.01 250);
-  --status-queued-tint: oklch(0.95 0.004 250);
-  --status-queued-fg: oklch(0.45 0.01 250);
+  --status-queued: oklch(0.6 0.01 265);
+  --status-queued-tint: oklch(0.6 0.01 265 / 0.1);
+  --status-queued-fg: oklch(0.45 0.015 265);
   --status-done: oklch(0.58 0.15 150);
-  --status-done-tint: oklch(0.95 0.035 150);
-  --status-done-fg: oklch(0.45 0.11 150);
-  --status-cancelled: oklch(0.60 0.006 250);
-  --status-cancelled-tint: oklch(0.94 0.003 250);
-  --status-cancelled-fg: oklch(0.52 0.008 250);
+  --status-done-tint: oklch(0.58 0.15 150 / 0.1);
+  --status-done-fg: oklch(0.43 0.11 150);
+  --status-cancelled: oklch(0.6 0.006 265);
+  --status-cancelled-tint: oklch(0.6 0.006 265 / 0.1);
+  --status-cancelled-fg: oklch(0.48 0.01 265);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Opaque surfaces, darkest to lightest. Elevation in dark is lightness and a top-lit edge. */
+  --color-background-sunken: oklch(0.15 0.008 265);
+  --color-background-body: oklch(0.175 0.009 265);
+  --color-background-surface: oklch(0.205 0.01 265);
+  --color-background-overlay: oklch(0.235 0.011 265);
+  --color-background-hover: oklch(0.95 0.006 265 / 0.055);
+  --color-border-subtle: oklch(0.95 0.006 265 / 0.09);
+  --color-border-strong: oklch(0.95 0.006 265 / 0.16);
+  --color-border-control: oklch(0.56 0.014 265);
+
+  --color-text-primary: oklch(0.95 0.006 265);
+  --color-text-secondary: oklch(0.76 0.012 265);
+  --color-text-tertiary: oklch(0.66 0.014 265);
+
+  --color-accent: oklch(0.95 0.006 265);
+  --color-accent-hover: oklch(0.86 0.01 265);
+  --color-on-accent: oklch(0.175 0.009 265);
+  --focus-outline-color: oklch(0.95 0.006 265);
+  --shadow-low: inset 0 1px 0 oklch(1 0 0 / 0.04);
+  --shadow-med: 0 16px 40px oklch(0 0 0 / 0.45);
+  --color-scrim: oklch(0 0 0 / 0.6);
+
+  --status-stopped: oklch(0.64 0.19 27);
+  --status-stopped-tint: oklch(0.64 0.19 27 / 0.16);
+  --status-stopped-fg: oklch(0.8 0.11 27);
+  --status-attention: oklch(0.82 0.16 85);
+  --status-attention-tint: oklch(0.82 0.16 85 / 0.14);
+  --status-attention-fg: oklch(0.87 0.13 88);
+  --status-running: oklch(0.7 0.13 235);
+  --status-running-tint: oklch(0.7 0.13 235 / 0.16);
+  --status-running-fg: oklch(0.82 0.09 235);
+  --status-queued: oklch(0.62 0.012 265);
+  --status-queued-tint: oklch(0.62 0.012 265 / 0.16);
+  --status-queued-fg: oklch(0.8 0.012 265);
+  --status-done: oklch(0.7 0.15 150);
+  --status-done-tint: oklch(0.7 0.15 150 / 0.14);
+  --status-done-fg: oklch(0.82 0.12 150);
+  --status-cancelled: oklch(0.56 0.01 265);
+  --status-cancelled-tint: oklch(0.56 0.01 265 / 0.16);
+  --status-cancelled-fg: oklch(0.72 0.01 265);
 }
 
 /* Theme-independent scales. */
 :root {
-  --font-sans: "IBM Plex Sans Variable", "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --font-sans: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
 
-  /* Type: six steps, ratio about 1.15 to 1.2. Sizes in rem against a 16px root. */
+  /* Type: five sizes against a 16px root. No letter-spacing under 16px. */
   --text-xs: 0.75rem;     --text-xs--line-height: 1rem;       /* 12/16 table heads, meta, badges */
   --text-sm: 0.8125rem;   --text-sm--line-height: 1.25rem;    /* 13/20 table cells, logs, secondary */
   --text-base: 0.875rem;  --text-base--line-height: 1.25rem;  /* 14/20 body, controls, nav */
   --text-md: 1rem;        --text-md--line-height: 1.5rem;     /* 16/24 section heads */
-  --text-lg: 1.1875rem;   --text-lg--line-height: 1.625rem;   /* 19/26 page titles */
-  --text-xl: 1.4375rem;   --text-xl--line-height: 1.875rem;   /* 23/30 the job title on Job detail */
+  --text-lg: 1.5rem;      --text-lg--line-height: 2rem;       /* 24/32 page titles, the job title, a figure's number */
   --weight-normal: 400;
   --weight-medium: 500;
-  --weight-semibold: 600;
+  --weight-semibold: 600;   /* rare emphasis only */
 
   /* Space: a 4px grid. Nothing between steps. */
   --spacing-0: 0;
@@ -124,15 +124,15 @@
   --spacing-10: 40px;
   --spacing-12: 48px;
 
-  /* Radius: nearly square. A machine panel, not a pebble. */
+  /* Radius: soft controls, softer panels, square marks. */
   --radius-none: 0;
-  --radius-inner: 2px;   /* badges, kbd, inline code */
-  --radius-element: 4px;   /* buttons, inputs, menu items */
-  --radius-container: 6px;   /* panels, tables, dialogs */
+  --radius-inner: 2px;   /* badges, kbd, inline code, the step lamp */
+  --radius-element: 6px;   /* buttons, inputs, menu items */
+  --radius-container: 12px;   /* panels, tables, dialogs */
 
   /* Density: row and control heights. */
   --size-row-compact: 28px;   /* log lines, step rows inside a job */
-  --size-row-default: 40px;   /* job rows, runner rows, settings rows */
+  --size-row-default: 44px;   /* job rows, runner rows, settings rows */
   --size-row-touch: 48px;     /* any list under 48rem wide */
   --size-element-sm: 28px;
   --size-element-md: 32px;
@@ -154,9 +154,10 @@
   --size-icon-lg: 20px;
   --icon-stroke-width: 1.75;
 
-  /* Widths: a dialog, a tooltip, a line of prose, a form page. */
+  /* Widths: a dialog, a tooltip, a line of prose, a form page, and a page read top to bottom. */
   --size-dialog: 32rem;
   --size-tooltip: 20rem;
   --size-prose: 64ch;
   --size-form: 48rem;
+  --size-page: 1280px;   /* centred; lists, tables and logs run full width */
 }

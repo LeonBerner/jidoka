@@ -24,7 +24,7 @@ export function NewJobPage({ role = UserRole.ADMIN }: { role?: UserRole }) {
       <Button asChild variant="ghost" size="sm" className="-ml-2">
         <a href="#/jobs"><ArrowLeft aria-hidden="true" />Jobs</a>
       </Button>
-      <h1 id="new-job-heading" className="text-lg font-semibold text-balance">New job</h1>
+      <h1 id="new-job-heading" className="text-lg font-medium text-balance">New job</h1>
     </header>
     {!options && !loadError && <NewJobSkeleton />}
     {!options && loadError && <ErrorBanner className="max-w-(--size-form)" message={loadError} onRetry={retry} retrying={retrying} />}

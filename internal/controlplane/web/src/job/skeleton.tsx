@@ -12,7 +12,7 @@ export function JobSkeleton() {
     <div aria-hidden="true" className="flex min-w-0 flex-col gap-6">
       <div className="flex min-w-0 flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <Skeleton className="h-(--text-xl--line-height) w-full max-w-md" />
+          <Skeleton className="h-(--text-lg--line-height) w-full max-w-md" />
           <Skeleton className="w-24" />
         </div>
         <div className="flex gap-2">

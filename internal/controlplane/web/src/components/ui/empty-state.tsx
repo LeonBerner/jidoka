@@ -21,7 +21,7 @@ export function EmptyState({ title, figure, action, className, children }: {
   )}>
     <div className="flex min-w-0 flex-col items-start gap-3">
       <div className="flex w-full max-w-(--size-prose) flex-col gap-1">
-        <h2 id={titleId} className="text-md font-semibold text-balance text-text-primary">{title}</h2>
+        <h2 id={titleId} className="text-md font-medium text-balance text-text-primary">{title}</h2>
         {children && <div className="flex flex-col gap-3 text-base text-pretty text-text-secondary [&_p_a]:text-text-primary [&_p_a]:underline [&_p_a]:underline-offset-2">{children}</div>}
       </div>
       {action && <div className="flex flex-wrap items-center gap-2">{action}</div>}

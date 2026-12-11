@@ -13,7 +13,7 @@ import { Sparkline } from "./figures";
 function Section({ id, title, note, children }: { id: string; title: string; note?: ReactNode; children: ReactNode }) {
   return <section aria-labelledby={id} className="flex min-w-0 flex-col gap-3">
     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-      <h3 id={id} className="text-base font-semibold text-balance text-text-primary">{title}</h3>
+      <h3 id={id} className="text-base font-medium text-balance text-text-primary">{title}</h3>
       {note && <p className="text-sm text-text-secondary">{note}</p>}
     </div>
     {children}

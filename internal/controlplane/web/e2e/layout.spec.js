@@ -204,6 +204,21 @@ test.describe("desktop", () => {
     await expect(page.locator(".app-main [data-job-page] [role=alert]")).toBeVisible();
   });
 
+  test("a page read top to bottom is capped at 1280px and centred; a list runs full width", async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 900 });
+    for (const [hash, capped] of [["#/inbox", true], ["#/dashboard", true], ["#/settings/pipelines", true], ["#/jobs", false]]) {
+      await open(page, hash);
+      const [main] = await box(page.locator(".app-main"));
+      const [root] = await box(page.locator(".app-main > *").first());
+      if (!capped) {
+        expect(root.width, `${hash} runs the width of the page`).toBe(main.width);
+        continue;
+      }
+      expect(root.width, `${hash} is capped`).toBe(1280);
+      expect(root.left - main.left, `${hash} is centred, not pinned to one side`).toBeCloseTo(main.right - root.right, 0);
+    }
+  });
+
   test("every CSS variable the app uses is defined", async ({ page }) => {
     await open(page, "#/dashboard");
     const missing = await page.evaluate(() => {

@@ -49,7 +49,7 @@ export function RunnersPage({ runners = [], queue, loaded, error, role = UserRol
 
   return <div data-page="runners" className="flex flex-col gap-6 px-4 pt-6 pb-12 md:px-8">
     <header className="flex flex-col gap-1">
-      <h1 className="text-lg font-semibold text-balance">Runners</h1>
+      <h1 className="text-lg font-medium text-balance">Runners</h1>
       <Summary runners={runners} queue={queue} loading={loading} now={now} />
     </header>
     {error && <ErrorBanner message={error} onRetry={onRetry ? retry : undefined} retrying={retrying} />}

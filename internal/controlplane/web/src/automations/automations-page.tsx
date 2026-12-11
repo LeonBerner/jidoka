@@ -95,7 +95,7 @@ export function AutomationsPage({ runners = [], role = UserRole.ADMIN }: { runne
 
   return <div data-page="automations" className="flex flex-col gap-6 px-4 pt-6 pb-12 md:px-8">
     <header className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-lg font-semibold text-balance">Automations</h1>
+      <h1 className="text-lg font-medium text-balance">Automations</h1>
       {canRun && <Button variant="primary" onClick={() => setCreateOpen(true)}><Plus aria-hidden="true" />New automation</Button>}
     </header>
     <AutomationsView
