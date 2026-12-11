@@ -1,7 +1,7 @@
-/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom · idea: "colour is the andon: only a job's state is coloured, everything else is steel and ink" · vibe: "machine floor, dense, calm until something stops"
- * paper: oklch(0.17 0.006 250) dark, oklch(0.985 0.002 250) light · accent: the ink itself (no hue) · display: IBM Plex Sans · body: IBM Plex Sans · code: IBM Plex Mono
- * nav: none (a one-page reference) · signature: the jobs table, each row led by its andon badge · states: stopped, attention, running, queued, done, cancelled
- * axes: dark/grotesk-sans/neutral · posture: dense operator · contrast: pass (design-tokens.test.ts) · v2.0.0 */
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom · idea: "colour is the andon: only a job's state is coloured, everything else is ink" · vibe: "a ledger: white panels on a light ground, calm until something stops"
+ * paper: oklch(0.975 0.004 265) light, oklch(0.175 0.009 265) dark · accent: the ink itself (no hue) · display: Geist · body: Geist · code: Geist Mono
+ * nav: none (a one-page reference) · signature: the step lamp, lit in a step's state · states: stopped, attention, running, queued, done, cancelled
+ * axes: light/grotesk-sans/neutral · posture: dense operator · contrast: pass (design-tokens.test.ts) · v3.0.0 */
 /* Hallmark · pre-emit critique: P5 H4 E4 S4 R5 V4 · weakest: H, two themes side by side compete; each panel leads with the same jobs table so the eye compares like with like */
 /* Hallmark · dismissed 41 · the accent's ink is --color-on-accent, Astryx's name for it, applied on .button-primary */
 @import url("./tokens.css");
@@ -11,7 +11,7 @@ html, body { overflow-x: clip; }
 html { scrollbar-color: var(--color-border-strong) var(--color-background-body); }
 ::selection { background: var(--status-running-tint); color: var(--color-text-primary); }
 body { margin: 0; background: var(--color-background-body); color: var(--color-text-primary); font-family: var(--font-sans); font-size: var(--text-base); line-height: var(--text-base--line-height); -webkit-font-smoothing: antialiased; }
-h1, h2, h3 { margin: 0; font-weight: var(--weight-semibold); overflow-wrap: break-word; min-width: 0; text-wrap: balance; }
+h1, h2, h3 { margin: 0; font-weight: var(--weight-medium); overflow-wrap: break-word; min-width: 0; text-wrap: balance; }
 p { margin: 0; text-wrap: pretty; }
 svg { display: block; }
 code, .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
@@ -20,7 +20,7 @@ a:hover { text-decoration-thickness: 2px; }
 :focus-visible { outline: 2px solid var(--focus-outline-color); outline-offset: 2px; }
 
 .doc-head { max-width: 1440px; margin-inline: auto; padding: var(--spacing-10) var(--spacing-8) var(--spacing-6); }
-.doc-head h1 { font-size: var(--text-xl); line-height: var(--text-xl--line-height); }
+.doc-head h1 { font-size: var(--text-lg); line-height: var(--text-lg--line-height); }
 .doc-head p { max-width: 64ch; margin-top: var(--spacing-2); color: var(--color-text-secondary); }
 
 .themes { display: grid; max-width: 1440px; margin-inline: auto; grid-template-columns: minmax(0, 1fr); gap: var(--spacing-6); padding: 0 var(--spacing-8) var(--spacing-12); }
@@ -46,7 +46,7 @@ a:hover { text-decoration-thickness: 2px; }
 @keyframes spin { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
 
-/* The jobs table: the signature. 40px rows, headers in the body face a step down, sentence case. */
+/* The jobs table. 44px rows, headers in the body face a step down, sentence case. */
 .table-wrap { overflow-x: auto; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-container); background: var(--color-background-surface); box-shadow: var(--shadow-low); }
 .jobs { width: 100%; border-collapse: collapse; font-size: var(--text-sm); line-height: var(--text-sm--line-height); }
 .jobs th { height: 32px; border-bottom: 1px solid var(--color-border-subtle); padding: 0 var(--spacing-3); color: var(--color-text-secondary); font-size: var(--text-xs); line-height: var(--text-xs--line-height); font-weight: var(--weight-medium); text-align: left; white-space: nowrap; }
@@ -84,9 +84,8 @@ a:hover { text-decoration-thickness: 2px; }
 .t-xs { font-size: var(--text-xs); line-height: var(--text-xs--line-height); }
 .t-sm { font-size: var(--text-sm); line-height: var(--text-sm--line-height); }
 .t-base { font-size: var(--text-base); line-height: var(--text-base--line-height); }
-.t-md { font-size: var(--text-md); line-height: var(--text-md--line-height); font-weight: var(--weight-semibold); }
-.t-lg { font-size: var(--text-lg); line-height: var(--text-lg--line-height); font-weight: var(--weight-semibold); }
-.t-xl { font-size: var(--text-xl); line-height: var(--text-xl--line-height); font-weight: var(--weight-semibold); }
+.t-md { font-size: var(--text-md); line-height: var(--text-md--line-height); font-weight: var(--weight-medium); }
+.t-lg { font-size: var(--text-lg); line-height: var(--text-lg--line-height); font-weight: var(--weight-medium); }
 
 .actions { display: flex; flex-wrap: wrap; gap: var(--spacing-2); }
 .button { display: inline-flex; height: var(--size-element-md); align-items: center; gap: var(--spacing-2); border: 1px solid transparent; border-radius: var(--radius-element); padding: 0 var(--spacing-3); font: inherit; font-weight: var(--weight-medium); cursor: pointer; transition: background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard); }
@@ -96,7 +95,40 @@ a:hover { text-decoration-thickness: 2px; }
 .button-secondary { border-color: var(--color-border-control); background: transparent; color: var(--color-text-primary); }
 .button-secondary:hover { background: var(--color-background-hover); }
 .button-secondary:active { transform: translateY(1px); }
-.button:disabled { border-color: var(--color-border-subtle); background: var(--color-background-sunken); color: var(--color-text-tertiary); cursor: not-allowed; transform: none; }
+.button:disabled { border-color: var(--color-border-subtle); background: var(--color-background-hover); color: var(--color-text-tertiary); cursor: not-allowed; transform: none; }
+
+/* The step lamp: an 8px square, lit in its step's state, a hairline outline while queued. */
+.lamp { display: inline-block; width: var(--spacing-2); height: var(--spacing-2); flex: none; border-radius: var(--radius-inner); box-shadow: inset 0 0 0 1px var(--color-border-strong); }
+.lamp[data-state="stopped"] { background: var(--status-stopped); box-shadow: none; }
+.lamp[data-state="attention"] { background: var(--status-attention); box-shadow: none; }
+.lamp[data-state="running"] { background: var(--status-running); box-shadow: none; }
+.lamp[data-state="done"] { background: var(--status-done); box-shadow: none; }
+.lamp[data-state="cancelled"] { background: var(--status-cancelled); box-shadow: none; }
+.lamps { display: flex; flex-wrap: wrap; gap: var(--spacing-1) var(--spacing-4); margin: 0; padding: 0; list-style: none; }
+.lamp-label { display: inline-flex; align-items: center; gap: var(--spacing-2); color: var(--color-text-tertiary); font-family: var(--font-mono); font-size: var(--text-xs); line-height: var(--text-xs--line-height); }
+.lamp-label[data-state="done"] { color: var(--color-text-secondary); }
+.lamp-label[data-state="running"] { color: var(--status-running-fg); }
+.lamp-label[data-state="stopped"] { color: var(--status-stopped-fg); }
+.lamp-label[data-state="attention"] { color: var(--status-attention-fg); }
+.pipeline { display: flex; gap: var(--spacing-2); overflow-x: auto; margin: 0; padding: 1px; list-style: none; }
+.node { display: flex; min-width: 9rem; flex: 1; flex-direction: column; gap: var(--spacing-1); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-element); background: var(--color-background-surface); padding: var(--spacing-2) var(--spacing-3); }
+.node[data-state="stopped"] { border-color: var(--status-stopped); }
+.node[data-state="queued"] { border-style: dashed; }
+.node-head { display: flex; align-items: center; gap: var(--spacing-2); font-size: var(--text-sm); line-height: var(--text-sm--line-height); font-weight: var(--weight-medium); }
+.node[data-state="queued"] .node-head { color: var(--color-text-secondary); font-weight: var(--weight-normal); }
+.glyph { display: inline-flex; width: var(--size-icon-md); height: var(--size-icon-md); flex: none; align-items: center; justify-content: center; }
+.node-meta { padding-left: var(--spacing-6); color: var(--color-text-tertiary); font-size: var(--text-xs); line-height: var(--text-xs--line-height); font-variant-numeric: tabular-nums; }
+.node[data-state="stopped"] .node-meta { color: var(--status-stopped-fg); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Shape: the three radii, and the width rule. */
+.shapes { display: flex; flex-wrap: wrap; gap: var(--spacing-2); margin: 0; padding: 0; list-style: none; }
+.shape { display: flex; width: 8rem; min-height: 64px; flex-direction: column; justify-content: flex-end; gap: 2px; border: 1px solid var(--color-border-strong); background: var(--color-background-surface); padding: var(--spacing-2) var(--spacing-3); font-size: var(--text-xs); line-height: var(--text-xs--line-height); box-shadow: var(--shadow-low); }
+.shape span { color: var(--color-text-secondary); }
+.widths { display: flex; flex-direction: column; gap: var(--spacing-2); }
+.frame { border-radius: var(--radius-element); background: var(--color-background-sunken); padding: var(--spacing-2); }
+.column { display: block; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-inner); background: var(--color-background-surface); padding: var(--spacing-1) var(--spacing-2); color: var(--color-text-secondary); font-size: var(--text-xs); line-height: var(--text-xs--line-height); }
+.column.capped { width: min(100%, 66%); margin-inline: auto; }
 
 .log { overflow-x: auto; margin: 0; border-radius: var(--radius-container); background: var(--color-background-sunken); padding: var(--spacing-3); color: var(--color-text-secondary); font-family: var(--font-mono); font-size: var(--text-sm); line-height: var(--text-sm--line-height); }
 

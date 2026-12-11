@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Jidoka mark</title>
-  <meta name="description" content="The Jidoka mark, an andon cord drawn as a J: its construction, sizes, lockup and state-lit favicon in dark and light.">
+  <meta name="description" content="The Jidoka mark, an andon cord drawn as a J: its construction, sizes, lockup and state-lit favicon in light and dark.">
   <link rel="icon" href="../../internal/controlplane/web/public/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./mock.css">
   <style>
     .mark { color: var(--color-text-primary); flex: none; }
@@ -19,7 +19,7 @@
 
     .sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: var(--spacing-3); }
     .panel { display: flex; min-width: 0; flex-direction: column; gap: var(--spacing-3); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-container); background: var(--color-background-surface); padding: var(--spacing-4); box-shadow: var(--shadow-low); }
-    .panel h4 { margin: 0; font-size: var(--text-base); line-height: var(--text-base--line-height); font-weight: var(--weight-semibold); }
+    .panel h4 { margin: 0; font-size: var(--text-base); line-height: var(--text-base--line-height); font-weight: var(--weight-medium); }
     .well { display: grid; place-items: center; min-height: 176px; border-radius: var(--radius-element); background: var(--color-background-sunken); padding: var(--spacing-4); }
     .grid-overlay { position: relative; width: 160px; height: 160px; }
     .grid-overlay .mark, .grid-overlay .lines { position: absolute; inset: 0; }
@@ -28,7 +28,7 @@
     .row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--spacing-4); }
     .size { display: flex; flex-direction: column; align-items: center; gap: var(--spacing-1); color: var(--color-text-tertiary); font-size: var(--text-xs); line-height: var(--text-xs--line-height); font-family: var(--font-mono); }
     .lockup { display: inline-flex; align-items: center; gap: var(--spacing-2); font-size: var(--text-lg); line-height: var(--text-lg--line-height); font-weight: var(--weight-semibold); letter-spacing: -0.01em; }
-    .lockup.small { gap: 6px; font-size: var(--text-base); line-height: var(--text-base--line-height); }
+    .lockup.small { gap: 6px; font-size: var(--text-base); line-height: var(--text-base--line-height); letter-spacing: normal; }
     .tabs { display: flex; flex-wrap: wrap; gap: var(--spacing-1); border-radius: var(--radius-element); background: var(--color-background-sunken); padding: var(--spacing-1); }
     .tab { display: inline-flex; align-items: center; gap: 6px; height: 28px; border-radius: var(--radius-inner); background: var(--color-background-overlay); padding: 0 var(--spacing-2); font-size: var(--text-xs); line-height: var(--text-xs--line-height); white-space: nowrap; }
     .rules { margin: 0; padding-left: var(--spacing-4); color: var(--color-text-secondary); font-size: var(--text-sm); line-height: var(--text-sm--line-height); }
@@ -100,7 +100,7 @@
     </div>`;
 
   const main = document.getElementById("themes");
-  for (const [theme, title] of [["dark", "Dark"], ["light", "Light"]]) {
+  for (const [theme, title] of [["light", "Light"], ["dark", "Dark"]]) {
     const section = document.createElement("section");
     section.className = "theme";
     section.dataset.theme = theme;

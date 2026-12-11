@@ -1,7 +1,7 @@
-/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom · idea: "colour is the andon: only a job's state is coloured, everything else is steel and ink" · vibe: "machine floor, dense, calm until something stops"
- * paper: oklch(0.17 0.006 250) dark, oklch(0.985 0.002 250) light · accent: the ink itself (no hue) · display: IBM Plex Sans · body: IBM Plex Sans · code: IBM Plex Mono
- * nav: sidebar · signature: the jobs table, each row led by its andon badge · states: stopped, attention, running, queued, done, cancelled
- * axes: dark/grotesk-sans/neutral · posture: dense operator · contrast: pass (design-tokens.test.ts) */
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom · idea: "Ledger: colour is the andon: only a job's state is coloured, everything else is ink" · vibe: "a ledger: white panels on a light ground, calm until something stops"
+ * paper: oklch(0.975 0.004 265) light, oklch(0.175 0.009 265) dark · accent: the ink itself (no hue) · display: Geist · body: Geist · code: Geist Mono
+ * nav: sidebar · signature: the step lamp, lit in each step's state · states: stopped, attention, running, queued, done, cancelled
+ * axes: light/grotesk-sans/neutral · posture: dense operator · contrast: pass (design-tokens.test.ts) */
 /* Hallmark · waive 39b · Job detail pipeline nodes stand 86px · a node is a step's tile (name, time, its agents), not a control bar; it is a button only so a step opens from the keyboard */
 /* Hallmark · waive 72 · Job detail step log "text crowds the edge" at a negative top · the log well scrolls to its last lines, so its first lines sit above the visible box on purpose */
 /* Hallmark · reworded Job detail's handlers and the pull request link · Cancel and Delete ask through ConfirmInline, Copy is CopyButton, the pull request is PRChip; every action and href is kept and tested in job-page.test.ts */
