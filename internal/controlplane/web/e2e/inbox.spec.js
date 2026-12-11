@@ -1,6 +1,6 @@
-// The inbox and the command palette in a browser, against the fixtures:
-// deciding a gate sends the job page's request, the palette works from the
-// keyboard alone and only ever goes to a gate, and every old address still
+// The inbox on Home and the command palette in a browser, against the
+// fixtures: deciding a gate sends the job page's request, the palette works
+// from the keyboard alone and only ever goes to a gate, and every address
 // lands somewhere.
 import { expect, test } from "@playwright/test";
 import { open, viewports } from "./app.js";
@@ -11,8 +11,8 @@ for (const [viewport, size] of Object.entries(viewports)) {
   test.describe(viewport, () => {
     test.use({ viewport: size });
 
-    test("a gate is approved from the inbox, with its reason", async ({ page }) => {
-      await open(page, "#/inbox");
+    test("a gate is approved from Home, with its reason", async ({ page }) => {
+      await open(page, "#/home");
       const gate = page.locator('[data-inbox-gate="j_gate"]');
       await gate.getByRole("textbox", { name: /^Reason for/ }).fill("Checked the plan with the DBA");
       const posted = approval(page);
@@ -23,7 +23,7 @@ for (const [viewport, size] of Object.entries(viewports)) {
     test("a gate in the palette opens its job's gate panel, by keyboard alone", async ({ page }) => {
       const decisions = [];
       page.on("request", request => { if (request.method() === "POST" && /Gate$/.test(new URL(request.url()).pathname)) decisions.push(request.url()); });
-      await open(page, "#/dashboard");
+      await open(page, "#/insights");
       await page.keyboard.press("Control+K");
       const field = page.getByRole("combobox", { name: "Search pages, jobs and commands" });
       await expect(field).toBeFocused();
@@ -54,25 +54,32 @@ test("the palette opens from its button, moves with the arrows, and Escape gives
   await expect(trigger).toBeFocused();
 });
 
-test("the inbox counts what waits on me in the nav, from any page", async ({ page }) => {
+test("Home counts what waits on me in the nav, from any page", async ({ page }) => {
   await open(page, "#/runners");
-  await expect(page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Inbox, 2 waiting on you" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Home, 2 waiting on you" })).toBeVisible();
 });
 
-test("every old address still lands on a page", async ({ page }) => {
-  const landings = {
-    "#/setup": "#/settings/overview",
-    "#/settings": "#/settings/overview",
-    "#/dashboard": "#/dashboard",
-    "#/jobs": "#/jobs",
-    "#/jobs/j_gate": "#/jobs/j_gate",
-    "#/automations": "#/automations",
-    "#/new": "#/new",
-    "#/runners": "#/runners",
-  };
-  for (const [from, to] of Object.entries(landings)) {
+test("every address lands on a page, and one the app does not know lands on Home", async ({ page }) => {
+  const landings = [
+    ["#/", "#/", "Home"],
+    ["#/setup", "#/settings/overview", "Settings"],
+    ["#/settings", "#/settings/overview", "Settings"],
+    ["#/inbox", "#/inbox", "Home"],
+    ["#/dashboard", "#/dashboard", "Home"],
+    ["#/jobs", "#/jobs", "Jobs"],
+    ["#/jobs/j_gate", "#/jobs/j_gate", "Jobs"],
+    ["#/new", "#/new", "Jobs"],
+    ["#/pipelines", "#/pipelines", "Pipelines"],
+    ["#/agents", "#/agents", "Agents"],
+    ["#/automations", "#/automations", "Automations"],
+    ["#/evals", "#/evals", "Evals"],
+    ["#/runners", "#/runners", "Runners"],
+    ["#/insights", "#/insights", "Insights"],
+  ];
+  for (const [from, to, lit] of landings) {
     await open(page, from);
     await expect(page, from).toHaveURL(new RegExp(`${to.replace(/[/#]/g, "\\$&")}$`));
     await expect(page.locator(".app-main h1"), from).toHaveCount(1);
+    await expect(page.getByRole("navigation", { name: "Primary" }).locator('[aria-current="page"]'), from).toHaveText(new RegExp(`^${lit}`));
   }
 });

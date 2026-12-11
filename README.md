@@ -9,7 +9,7 @@ Jidoka is the Toyota rule that a machine stops itself when something goes wrong,
 comes to look. The mark is the andon cord that any worker on the line may pull, drawn as a J.
 
 - **One place for the team.** One control plane holds every job. Anyone signed in sees each
-  job step by step, with live output, and opens its pull request from there. The **Inbox**
+  job step by step, with live output, and opens its pull request from there. **Home**
   lists the gates you can approve and the jobs you started that failed.
 - **Steps you define.** A pipeline is a list of steps in a YAML file in your repository. The
   default pipeline checks out the repository, implements the change, opens a pull request,
@@ -29,7 +29,7 @@ comes to look. The mark is the andon cord that any worker on the line may pull, 
   [GitHub Issues](docs/github-issues.md), [Forgejo issues](docs/forgejo.md#5-take-work-from-issues-optional),
   [Linear](docs/linear.md), an [MCP](docs/mcp.md) bot, or `curl` against the
   [run API](docs/run-api.md).
-- **Changes you can measure.** The dashboard compares harnesses and models by success rate,
+- **Changes you can measure.** **Insights** compares harnesses and models by success rate,
   time to merge and cost. `jidoka eval` replays past jobs with a changed prompt, model or
   pipeline before you ship the change. Each job can go to your OpenTelemetry collector as one
   trace.
@@ -176,10 +176,12 @@ request.
 
 | Page | What it shows |
 | --- | --- |
-| Inbox | What waits on you: every job paused at a gate you may decide, then every job you started that failed in the last week |
-| Dashboard | Three views (**Overview**, **Models**, and **Spending**) over 7, 14, or 30 days: time to merge, human touches, waiting gates, pull requests opened and merged, success rate, run and wait times, a comparison of each harness and model, daily spend, cost per merged pull request, and tokens |
+| Home | What waits on you: every job paused at a gate you may decide, then every job you started that failed in the last week |
+| Insights | Three views (**Overview**, **Models**, and **Spending**) over 7, 14, or 30 days: time to merge, human touches, waiting gates, pull requests opened and merged, success rate, run and wait times, a comparison of each harness and model, daily spend, cost per merged pull request, and tokens |
 | Jobs | Every job on a board with four columns (**Queued**, **Running**, **Review**, and **Done**) or in a list with filters. Each job shows its source, repository, pipeline, pull request, state, and merge-gate risk (`Low`, `Medium`, or `High`) |
 | Job | One job: its result, a **Gate** panel with **Approve** and **Deny** while it waits, the merge-gate verdict, parent and child jobs, the prompt, each step and its state, every run with live output, and deliveries to trackers that failed. **Run again** starts an ended job again |
+| Pipelines and Agents | The pipelines in `factory/pipelines/`, each step and the agent it runs, and every agent in `factory/agents/` |
+| Evals | Where evals will compare a candidate factory with the live one on replayed jobs. Until the control plane can list them, run `jidoka eval` |
 | Automations | Saved and scheduled jobs from the database or `factory/automations/`. Create, edit, and run them, as they are or with a one-off prompt, harness, model, `runs_on`, or pipeline inputs |
 | New job | Pick a repository and a pipeline, fill in the pipeline's inputs, write a prompt, and start a job |
 | Runners | Each runner (`local`, `docker`, `docker (runsc)`, `kubernetes`, or `e2b`), its labels and harnesses, busy slots, and queue wait times |

@@ -1,36 +1,51 @@
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import { defaultSettingsPage, settingsPages, visibleSettingsPages } from "./settings";
 
-// navigation is the app's primary nav, in order, in two groups: the work
-// (what waits on you, how the line runs, every job) and the factory that does
-// it. Settings sits apart, at the foot of the sidebar and in the phone's top
-// bar. docs/design-system.md (Information architecture) says why.
+// navigation is the app's primary nav, in order: the work (what waits on you,
+// then every job), the factory that does it, and how it runs. Settings sits
+// apart, at the foot of the sidebar and in the phone's top bar.
+// docs/design-system.md (Information architecture) says why.
 export const navigation = [
-  { page: "inbox", label: "Inbox", group: "work" },
-  { page: "dashboard", label: "Dashboard", group: "work" },
+  { page: "home", label: "Home", group: "work" },
   { page: "jobs", label: "Jobs", group: "work" },
+  { page: "pipelines", label: "Pipelines", group: "factory" },
+  { page: "agents", label: "Agents", group: "factory" },
   { page: "automations", label: "Automations", group: "factory" },
-  { page: "runners", label: "Runners", group: "factory" },
+  { page: "evals", label: "Evals", group: "factory" },
+  { page: "runners", label: "Runners", group: "operate" },
+  { page: "insights", label: "Insights", group: "operate" },
   { page: "settings", label: "Settings", group: "settings" },
 ] as const;
 
 // NavPage is a page of the primary nav.
 export type NavPage = (typeof navigation)[number]["page"];
 
-// phoneBarPages are the five pages along the bottom of a phone. Settings is in
-// the top bar instead, so the bar keeps five.
-export const phoneBarPages = navigation.filter(item => item.group !== "settings").map(item => item.page);
+// NavGroup is a group of the primary nav.
+export type NavGroup = (typeof navigation)[number]["group"];
+
+// groupHeadings are the headings over the groups that have one. The work
+// leads the nav without one, and Settings sits apart.
+export const groupHeadings: Partial<Record<NavGroup, string>> = { factory: "Factory", operate: "Operate" };
+
+// phoneBarPages are the five pages along the bottom of a phone. Search and
+// Settings are in the top bar instead, so the bar keeps five.
+export const phoneBarPages: NavPage[] = ["home", "jobs", "pipelines", "runners", "insights"];
+
+// View is what a route shows: a page of the nav, one job, or the new job form.
+export type View = NavPage | "job" | "new";
 
 // Route is where an address points: the view to show, the job it opens, and
 // for Settings the page.
-export type Route = { view: string; jobID: string; page?: string };
+export type Route = { view: View; jobID: string; page?: string };
 
-const pages = new Set(["inbox", "dashboard", "jobs", "automations", "new", "runners"]);
+// views are the views an address names by itself: every page of the nav, and
+// the new job form. A job and a Settings page are named under theirs.
+const views = new Set<string>([...navigation.map(item => item.page), "new"]);
 const settingsPageNames = new Set(settingsPages.map(([page]) => page));
 
-// #/dashboard shows the numbers and is where the app opens, #/inbox lists what waits on you, #/jobs lists jobs,
-// #/jobs/<id> opens one, #/automations lists automations, #/new starts a job, #/runners lists runners and
-// #/settings/<page> shows one page of settings.
+// #/<page> opens a page of the nav, #/jobs/<id> opens one job, #/new starts a
+// job and #/settings/<page> shows one page of settings. #/, and any address
+// the app does not know, opens Home.
 export function routeFromHash(hash: string, role: UserRole = UserRole.ADMIN): Route {
   const value = hash.replace(/^#\//, "");
   if (value.startsWith("jobs/") && value.slice(5)) {
@@ -47,7 +62,7 @@ export function routeFromHash(hash: string, role: UserRole = UserRole.ADMIN): Ro
     const fallback = defaultSettingsPage(role);
     return { view: "settings", jobID: "", page: settingsPageNames.has(page) && allowed.has(page) ? page : fallback };
   }
-  return { view: pages.has(value) ? value : "dashboard", jobID: "" };
+  return { view: views.has(value) ? value as View : "home", jobID: "" };
 }
 
 // redirectFor is the hash a route moved to, or "" when it has not moved. The
@@ -73,12 +88,38 @@ export function settingsHref(page: string): string {
 }
 
 // navHref is where a nav item goes. Settings opens the first page the role may see.
-export function navHref(page: string, role: UserRole = UserRole.ADMIN): string {
+export function navHref(page: NavPage, role: UserRole = UserRole.ADMIN): string {
   return page === "settings" ? settingsHref(defaultSettingsPage(role)) : `#/${page}`;
 }
 
 // navPage is the nav item a route lights up: a job and the new job form are
 // part of Jobs.
-export function navPage(route: Route): string {
+export function navPage(route: Route): NavPage {
   return route.view === "job" || route.view === "new" ? "jobs" : route.view;
+}
+
+// Crumb is one step of the trail to a page: its label, and where it goes. The
+// page itself and a group's heading go nowhere.
+export type Crumb = { label: string; href?: string };
+
+const settingsLabels = new Map(settingsPages);
+
+// subpages name the page a route shows under its nav item, for the views that
+// have one.
+const subpages: Partial<Record<View, (route: Route) => string | undefined>> = {
+  job: route => route.jobID,
+  new: () => "New job",
+  settings: route => settingsLabels.get(route.page ?? ""),
+};
+
+// breadcrumbs is the trail to a route: its group's heading, if the group has
+// one, then its nav item, then the page under that item, if there is one.
+export function breadcrumbs(route: Route, role: UserRole = UserRole.ADMIN): Crumb[] {
+  const page = navPage(route);
+  const item = navigation.find(entry => entry.page === page) ?? navigation[0];
+  const heading = groupHeadings[item.group];
+  const trail: Crumb[] = heading ? [{ label: heading }] : [];
+  const subpage = subpages[route.view]?.(route);
+  if (!subpage) return [...trail, { label: item.label }];
+  return [...trail, { label: item.label, href: navHref(item.page, role) }, { label: subpage }];
 }

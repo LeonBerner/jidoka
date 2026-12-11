@@ -32,15 +32,27 @@ export function hasOpenDialog(doc: Document | null = typeof document !== "undefi
   ));
 }
 
-// isNewJobShortcut reports whether a keydown event should trigger the global
-// "n" shortcut to open #/new.
-export function isNewJobShortcut(event: KeyEvent & { target: EventTarget | null }, doc: Document | null = typeof document !== "undefined" ? document : null): boolean {
+// isBareKey reports whether a keydown event is key pressed on its own, outside
+// a form field and with no dialog open, where a one-key shortcut may take it.
+function isBareKey(key: string, event: KeyEvent & { target: EventTarget | null }, doc: Document | null): boolean {
   if (!event || event.defaultPrevented || event.isComposing || event.repeat) return false;
   if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return false;
-  if (event.key !== "n") return false;
+  if (event.key !== key) return false;
   if (isEditableTarget(event.target) || isEditableTarget(doc?.activeElement)) return false;
   if (hasOpenDialog(doc)) return false;
   return true;
+}
+
+// isNewJobShortcut reports whether a keydown event should trigger the global
+// "n" shortcut to open #/new.
+export function isNewJobShortcut(event: KeyEvent & { target: EventTarget | null }, doc: Document | null = typeof document !== "undefined" ? document : null): boolean {
+  return isBareKey("n", event, doc);
+}
+
+// isSidebarShortcut reports whether a keydown event should trigger the global
+// "[" shortcut that hides or shows the sidebar.
+export function isSidebarShortcut(event: KeyEvent & { target: EventTarget | null }, doc: Document | null = typeof document !== "undefined" ? document : null): boolean {
+  return isBareKey("[", event, doc);
 }
 
 // isPaletteShortcut reports whether a keydown event opens the command palette:
@@ -63,5 +75,6 @@ export function isApplePlatform(nav: PlatformSource | null = typeof navigator !=
 export function shortcutKeys(command: string, apple = isApplePlatform()): string[] {
   if (command === "palette") return [apple ? "⌘" : "Ctrl", "K"];
   if (command === "new-job") return ["N"];
+  if (command === "sidebar") return ["["];
   return [];
 }

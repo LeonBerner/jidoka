@@ -35,7 +35,7 @@ export function repoName(text: string): string {
 // shouldOpenSetup is true when someone opens the app at its start page and a
 // required step is missing, so a new install starts on the Settings overview.
 export function shouldOpenSetup(setup: Pick<Setup, "checks"> | null | undefined, hash: string): boolean {
-  return missingSteps(setup).length > 0 && ["", "#", "#/", "#/dashboard"].includes(hash);
+  return missingSteps(setup).length > 0 && ["", "#", "#/"].includes(hash);
 }
 
 // factoryUpdates lists shipped factory files that are out of date or missing.

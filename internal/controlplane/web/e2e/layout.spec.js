@@ -3,6 +3,20 @@
 import { expect, test } from "@playwright/test";
 import { open, settled, viewports } from "./app.js";
 
+// The nav's pages, in order, with the address each opens and the last step of
+// the trail to it. Settings opens its first page.
+const nav = [
+  ["Home", "#/home", "Home"],
+  ["Jobs", "#/jobs", "Jobs"],
+  ["Pipelines", "#/pipelines", "Pipelines"],
+  ["Agents", "#/agents", "Agents"],
+  ["Automations", "#/automations", "Automations"],
+  ["Evals", "#/evals", "Evals"],
+  ["Runners", "#/runners", "Runners"],
+  ["Insights", "#/insights", "Insights"],
+  ["Settings", "#/settings/overview", "Overview"],
+];
+
 const box = locator => locator.evaluateAll(elements => elements.map(element => {
   const { top, right, bottom, left, width, height } = element.getBoundingClientRect();
   return { top, right, bottom, left, width, height };
@@ -14,7 +28,7 @@ test.describe("phone", () => {
   test("the navigation is a bar of the five pages along the bottom, clear of the page", async ({ page }) => {
     await open(page, "#/jobs");
     const nav = page.getByRole("navigation", { name: "Primary" });
-    await expect(nav.getByRole("link")).toHaveText([/^Inbox/, "Dashboard", "Jobs", "Automations", "Runners"]);
+    await expect(nav.getByRole("link")).toHaveText([/^Home/, "Jobs", "Pipelines", "Runners", "Insights"]);
     await expect(page.getByRole("banner").getByRole("link", { name: /^Settings/ }), "Settings moves to the top bar").toBeVisible();
     const [bar] = await box(nav);
     expect(bar.bottom).toBe(viewports.phone.height);
@@ -24,6 +38,18 @@ test.describe("phone", () => {
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     const [last] = await box(page.locator(".app-main [data-page] > *").last());
     expect(last.bottom, "the end of the page scrolls above the bar").toBeLessThanOrEqual(bar.top);
+  });
+
+  test("each page of the bottom bar opens and is marked current, and Home counts what waits", async ({ page }) => {
+    await open(page, "#/jobs");
+    const bar = page.getByRole("navigation", { name: "Primary" });
+    await expect(bar.getByRole("link", { name: "Home, 2 waiting on you" })).toBeVisible();
+    for (const [label, hash] of nav.filter(([label]) => ["Home", "Jobs", "Pipelines", "Runners", "Insights"].includes(label))) {
+      await bar.getByRole("link", { name: new RegExp(`^${label}`) }).click();
+      await expect(page).toHaveURL(new RegExp(`${hash}$`));
+      await expect(page.locator(".app-main h1"), label).toHaveCount(1);
+      await expect(bar.locator('[aria-current="page"]'), label).toHaveText(new RegExp(`^${label}`));
+    }
   });
 
   test("New job keeps Start job in view above the bar, past a long prompt", async ({ page }) => {
@@ -39,7 +65,7 @@ test.describe("phone", () => {
   });
 
   test("the dashboard chart leaves room for its last date", async ({ page }) => {
-    await open(page, "#/dashboard");
+    await open(page, "#/insights");
     const chart = page.locator("[data-chart-dates]").first();
     const [frame] = await box(chart);
     const labels = await chart.locator("span span").evaluateAll(spans => spans.filter(span => span.textContent).map(span => {
@@ -51,7 +77,7 @@ test.describe("phone", () => {
   });
 
   test("the spend table keeps its spend columns", async ({ page }) => {
-    await open(page, "#/dashboard");
+    await open(page, "#/insights");
     await page.getByRole("tab", { name: "Spending" }).click();
     const heads = page.locator("[data-spend-table] thead th");
     await expect(heads.first()).toBeVisible();
@@ -112,7 +138,7 @@ test.describe("desktop", () => {
   });
 
   test("a figure's sparkline sits under its words, across the figure, and never over them", async ({ page }) => {
-    await open(page, "#/dashboard");
+    await open(page, "#/insights");
     const stat = page.locator("[data-slot=stat]").filter({ has: page.locator("[data-sparkline]") }).first();
     const { overlaps, spans } = await stat.evaluate(element => {
       const line = element.querySelector("[data-sparkline]").getBoundingClientRect();
@@ -126,7 +152,7 @@ test.describe("desktop", () => {
   });
 
   test("the dashboard's figures line up in one row of four", async ({ page }) => {
-    await open(page, "#/dashboard");
+    await open(page, "#/insights");
     const stats = await box(page.locator("[data-tab=overview] > [data-slot=stat-grid] [data-slot=stat]"));
     expect(stats).toHaveLength(4);
     expect(new Set(stats.map(stat => stat.top)).size, "one row").toBe(1);
@@ -134,14 +160,14 @@ test.describe("desktop", () => {
   });
 
   test("the model column's head lines up with its names", async ({ page }) => {
-    await open(page, "#/dashboard");
+    await open(page, "#/insights");
     await page.getByRole("tab", { name: "Models" }).click();
     const head = page.locator("th[data-model-name]");
     await expect(head).toHaveCSS("text-align", "left");
   });
 
   test("a chart reads by keyboard: one tab stop, arrow keys move the reading, Escape closes it", async ({ page }) => {
-    await open(page, "#/dashboard");
+    await open(page, "#/insights");
     const plot = page.locator('[data-chart="runs-chart"] [role="group"]');
     await plot.focus();
     await expect(plot).toHaveCSS("outline-style", "solid");
@@ -185,6 +211,68 @@ test.describe("desktop", () => {
     await expect(page.getByText("Say what the agent should do")).toBeVisible();
   });
 
+  test("each page of the nav opens in the panel, marked current, under its trail", async ({ page }) => {
+    await open(page, "#/");
+    const sidebar = page.getByRole("navigation", { name: "Primary" });
+    const trail = page.getByRole("navigation", { name: "Breadcrumb" });
+    await expect(sidebar.getByRole("link", { name: "Home, 2 waiting on you" }), "Home counts what waits").toBeVisible();
+    for (const [label, hash, last] of nav) {
+      await sidebar.getByRole("link", { name: new RegExp(`^${label}`) }).click();
+      await expect(page).toHaveURL(new RegExp(`${hash}$`));
+      await expect(page.locator(".app-main h1"), label).toHaveCount(1);
+      const current = sidebar.locator('[aria-current="page"]');
+      await expect(current, label).toHaveText(new RegExp(`^${label}`));
+      await expect(current, "the current item is a surface step and weight 500, not a hue").toHaveCSS("font-weight", "500");
+      await expect(trail.locator('[aria-current="page"]'), label).toHaveText(last);
+    }
+    await page.goto("/#/jobs/j_gate");
+    await expect(trail.getByRole("listitem")).toHaveText(["Jobs", "j_gate"]);
+    await trail.getByRole("link", { name: "Jobs" }).click();
+    await expect(page).toHaveURL(/#\/jobs$/);
+  });
+
+  test("the shell holds still while the page scrolls in its panel, inset from the strip and the edges", async ({ page }) => {
+    await open(page, "#/jobs/j_long_output");
+    const main = page.locator(".app-main");
+    const [panel] = await box(main);
+    const [strip] = await box(page.locator("[data-top-strip]"));
+    expect(await page.evaluate(() => document.documentElement.scrollHeight), "the shell does not scroll").toBe(viewports.desktop.height);
+    expect(await main.evaluate(element => element.scrollHeight > element.clientHeight), "the page scrolls in its panel").toBe(true);
+    expect(panel.right, "8px from the right").toBe(viewports.desktop.width - 8);
+    expect(panel.bottom, "8px from the bottom").toBe(viewports.desktop.height - 8);
+    expect(panel.top, "under the top strip").toBe(strip.bottom);
+    await main.evaluate(element => element.scrollTo(0, element.scrollHeight));
+    await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Runners" }).click();
+    await expect(page.locator(".app-main h1")).toHaveText("Runners");
+    expect(await main.evaluate(element => element.scrollTop), "a new page opens at its top").toBe(0);
+  });
+
+  test("[ hides the sidebar and shows it again, as its button does, but not while typing", async ({ page }) => {
+    await open(page, "#/jobs");
+    const sidebar = page.locator("[data-sidebar]");
+    const toggle = page.locator("[data-top-strip]").getByRole("button");
+    await expect(sidebar).toBeVisible();
+    await expect(toggle).toHaveAccessibleName("Hide sidebar");
+    await page.keyboard.press("[");
+    await expect(sidebar).toBeHidden();
+    await expect(toggle).toHaveAccessibleName("Show sidebar");
+    await expect.poll(async () => (await box(page.locator(".app-main")))[0].left, "the panel takes the room, 8px from the left").toBe(8);
+    await page.keyboard.press("[");
+    await expect(sidebar).toBeVisible();
+
+    await toggle.hover();
+    await expect(page.getByRole("tooltip"), "the button names its key").toHaveText(/^Hide sidebar\s*\[$/);
+    await toggle.click();
+    await expect(sidebar).toBeHidden();
+    await toggle.click();
+    await expect(sidebar).toBeVisible();
+
+    await page.goto("/#/new");
+    await page.locator("#new-job-prompt").pressSequentially("Fix the [ key");
+    await expect(page.locator("#new-job-prompt")).toHaveValue("Fix the [ key");
+    await expect(sidebar, "[ in a field is typing").toBeVisible();
+  });
+
   for (const [screen, hash] of [["Team", "#/settings/team"], ["Tokens", "#/settings/tokens"]]) test(`${screen} tables scroll inside their own frame, and never widen the page`, async ({ page }) => {
     await open(page, hash);
     const tables = page.locator(".app-main table");
@@ -196,6 +284,7 @@ test.describe("desktop", () => {
     for (const width of [320, 375, 768, 1024, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth), `no sideways scroll at ${width}px`).toBe(width);
+      expect(await page.locator(".app-main").evaluate(element => element.scrollWidth - element.clientWidth), `no sideways scroll in the panel at ${width}px`).toBe(0);
     }
   });
 
@@ -206,9 +295,13 @@ test.describe("desktop", () => {
 
   test("a page read top to bottom is capped at 1280px and centred; a list runs full width", async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 900 });
-    for (const [hash, capped] of [["#/inbox", true], ["#/dashboard", true], ["#/settings/pipelines", true], ["#/jobs", false]]) {
+    for (const [hash, capped] of [["#/home", true], ["#/insights", true], ["#/settings/pipelines", true], ["#/pipelines", true], ["#/evals", true], ["#/jobs", false]]) {
       await open(page, hash);
-      const [main] = await box(page.locator(".app-main"));
+      // The inside of the panel, within its hairline.
+      const main = await page.locator(".app-main").evaluate(element => {
+        const left = element.getBoundingClientRect().left + element.clientLeft;
+        return { left, right: left + element.clientWidth, width: element.clientWidth };
+      });
       const [root] = await box(page.locator(".app-main > *").first());
       if (!capped) {
         expect(root.width, `${hash} runs the width of the page`).toBe(main.width);
@@ -220,7 +313,7 @@ test.describe("desktop", () => {
   });
 
   test("every CSS variable the app uses is defined", async ({ page }) => {
-    await open(page, "#/dashboard");
+    await open(page, "#/insights");
     const missing = await page.evaluate(() => {
       const used = new Set();
       const visit = rules => {
@@ -238,7 +331,7 @@ test.describe("desktop", () => {
 });
 
 test.describe("loading", () => {
-  for (const hash of ["#/dashboard", "#/jobs", "#/jobs/j_gate", "#/automations", "#/runners", "#/new", "#/settings/tokens", "#/settings/team", "#/settings/account"]) {
+  for (const hash of ["#/insights", "#/jobs", "#/jobs/j_gate", "#/pipelines", "#/automations", "#/runners", "#/new", "#/settings/tokens", "#/settings/team", "#/settings/account"]) {
     test(`${hash} shows a still skeleton, not Loading text, while it loads`, async ({ page }) => {
       let release;
       const held = new Promise(resolve => { release = resolve; });

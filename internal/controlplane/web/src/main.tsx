@@ -3,17 +3,18 @@ import { createRoot } from "react-dom/client";
 import "@fontsource-variable/geist";
 import "@fontsource-variable/geist-mono";
 import { useQuery } from "@connectrpc/connect-query";
-import { galleryHash, navPage, redirectFor, routeFromHash, settingsHref } from "@/routes";
+import { breadcrumbs, galleryHash, navPage, redirectFor, routeFromHash, settingsHref } from "@/routes";
 import { IdentityService, UserRole, type GetMeResponse } from "@/gen/jidoka/v1/identity_pb";
 import { JobService } from "@/gen/jidoka/v1/jobs_pb";
 import { RunnerService } from "@/gen/jidoka/v1/runners_pb";
 import { SetupService } from "@/gen/jidoka/v1/setup_pb";
-import { AppShell, BootSkeleton } from "./app-shell";
+import { AppShell, BootSkeleton, scrollPageToTop } from "./app-shell";
 import { CommandPalette } from "./command-palette";
 import { inboxItems, inboxRequest } from "./inbox";
 import { InboxPage } from "./inbox-page";
 import { AutomationsPage } from "./automations/automations-page";
 import { DashboardPage } from "./dashboard/dashboard-page";
+import { EvalsPage } from "./evals-page";
 import { JobPage } from "./job/page";
 import { JobsPage } from "./jobs/jobs-page";
 import { NewJobPage } from "./new-job/new-job-page";
@@ -22,6 +23,7 @@ import { createQueryClient, DataProvider, errorText, pollEvery, refetchOnWindowF
 import { RunnersPage } from "./runners/runners-page";
 import { endSession, useSession } from "./session";
 import { settingsNeedAttention, shouldOpenSetup } from "./setup";
+import { PipelinesPage } from "./settings/pipelines/pipelines-page";
 import { SettingsPage } from "./settings/shell";
 import { setupOf } from "./settings/use-setup";
 import { isNewJobShortcut, isPaletteShortcut } from "./shortcuts";
@@ -68,7 +70,7 @@ function Workspace({ me }: { me: GetMeResponse }) {
   useEffect(() => {
     const update = () => {
       setRoute(routeFromHash(followRedirect(role), role));
-      document.documentElement.scrollTop = 0;
+      scrollPageToTop();
     };
     window.addEventListener("hashchange", update);
     return () => window.removeEventListener("hashchange", update);
@@ -111,6 +113,7 @@ function Workspace({ me }: { me: GetMeResponse }) {
 
   return <AppShell
     active={navPage(route)}
+    crumbs={breadcrumbs(route, role)}
     role={role}
     inboxCount={items.length}
     settingsAttention={isAdmin && settingsNeedAttention(found)}
@@ -119,7 +122,7 @@ function Workspace({ me }: { me: GetMeResponse }) {
     onOpenPalette={() => setPaletteOpen(true)}
     signOut={{ busy: signOut.isPending, run: signOutNow }}
   >
-    {route.view === "inbox" && <InboxPage
+    {route.view === "home" && <InboxPage
       inbox={{ items, loaded: inbox.data !== undefined, error: errorText(inbox.error), retrying: inbox.isError && inbox.isFetching }}
       role={role}
       onRefresh={() => inbox.refetch()}
@@ -128,11 +131,18 @@ function Workspace({ me }: { me: GetMeResponse }) {
     {route.view === "automations" && <AutomationsPage runners={runners} role={role} />}
     {route.view === "new" && role !== UserRole.VIEWER && <NewJobPage role={role} />}
     {route.view === "job" && <JobPage key={route.jobID} jobID={route.jobID} role={role} />}
-    {route.view === "dashboard" && <DashboardPage role={role} />}
+    {route.view === "insights" && <DashboardPage role={role} />}
+    {(route.view === "pipelines" || route.view === "agents") && <FactoryPage />}
+    {route.view === "evals" && <EvalsPage />}
     {route.view === "settings" && <SettingsPage page={route.page ?? ""} me={me} role={role} />}
     {route.view === "runners" && <RunnersPage runners={runners} queue={fleet.data?.queue} loaded={fleet.data !== undefined} error={errorText(fleet.error)} role={role} onRetry={() => fleet.refetch()} />}
     <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} role={role} inbox={items} />
   </AppShell>;
+}
+
+// FactoryPage is the pipelines and the agents they run, on a page of their own.
+function FactoryPage() {
+  return <div className="mx-auto flex w-full max-w-(--size-page) min-w-0 flex-col gap-6 px-4 pt-6 pb-12 md:px-8"><PipelinesPage /></div>;
 }
 
 // App asks who is signed in, and shows the sign-in screen until a person is.

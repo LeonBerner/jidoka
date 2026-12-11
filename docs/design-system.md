@@ -84,8 +84,8 @@ under `:root` and `[data-theme="light"]`. Dark applies under `[data-theme="dark"
 
 | Token | Use | Light | Dark |
 | --- | --- | --- | --- |
-| `--color-background-sunken` | step logs, code wells, the sidebar | `oklch(0.962 0.005 265)` | `oklch(0.15 0.008 265)` |
-| `--color-background-body` | the page: the ground panels sit on | `oklch(0.975 0.004 265)` | `oklch(0.175 0.009 265)` |
+| `--color-background-sunken` | step logs, code wells, the sidebar and the top strip | `oklch(0.962 0.005 265)` | `oklch(0.15 0.008 265)` |
+| `--color-background-body` | the ground of a screen without the shell, such as sign-in, and of a key | `oklch(0.975 0.004 265)` | `oklch(0.175 0.009 265)` |
 | `--color-background-surface` | tables, panels, cards | `oklch(1 0 0)` | `oklch(0.205 0.01 265)` |
 | `--color-background-overlay` | menus, popovers, dialogs | `oklch(1 0 0)` | `oklch(0.235 0.011 265)` |
 | `--color-background-hover` | a row or item under the pointer, the current nav item, neutral badges (translucent) | `oklch(0.25 0.025 265 / 0.045)` | `oklch(0.95 0.006 265 / 0.055)` |
@@ -184,8 +184,8 @@ Tables beat cards: a list of things with the same fields is a table.
 
 Lists, tables and logs run the full width of the page, so a long job title or log line has room. A page read top to
 bottom is capped at `--size-page` (1280px) and centred, never pinned to one side: its root is
-`mx-auto w-full max-w-(--size-page)`. Today that is Inbox, Dashboard and Settings, whose Pipelines page holds each
-pipeline. Jobs, Runners, Automations and a job's page hold lists, tables and logs, so they keep the full width. Inside
+`mx-auto w-full max-w-(--size-page)`. Today that is Home, Insights, Pipelines, Agents, Evals and
+Settings. Jobs, Runners, Automations and a job's page hold lists, tables and logs, so they keep the full width. Inside
 either, a form keeps `--size-form` and prose keeps `--size-prose`. `e2e/layout.spec.js` holds the rule at 1920px.
 
 ## Step lamp
@@ -232,31 +232,48 @@ one click or one keystroke from any page.
 
 ### Navigation
 
-The primary nav has two groups and Settings apart:
+The primary nav has three groups and Settings apart:
 
 | Group | Pages, in order | Why there |
 | --- | --- | --- |
-| Work | Inbox, Dashboard, Jobs | What waits on you, how the line runs, then every job. The order goes from most urgent to most complete. |
-| Factory | Automations, Runners | What makes jobs and what runs them. You change these, you don’t watch them. |
+| Work, with no heading | Home, Jobs | What waits on you, then every job. You come here to act. |
+| Factory | Pipelines, Agents, Automations, Evals | How work is done, what starts it, and how a change to it is tried on past jobs before you reload it. You change these, you don’t watch them. |
+| Operate | Runners, Insights | What runs the jobs, and how the line has run over days and weeks. |
 | Settings | Settings, at the foot | Eight subpages, six admin only. It is visited, not watched, so it leaves the main list. |
 
-`navigation` in `src/routes.ts` is the one list. The sidebar, the phone bar and the command palette all read it.
-The current item is `--color-background-hover` and weight 500, never a hue.
+`navigation` in `src/routes.ts` is the one list. The sidebar, the phone bar, the command palette and the breadcrumbs
+all read it, and `groupHeadings` names the groups that have a heading, in sentence case. The current item is
+`--color-background-hover` and weight 500, never a hue.
+
+### Shell
+
+The sidebar and a slim top strip share the sunken ground, with no rule between them. The page sits on one raised
+panel (`--color-background-surface`, a hairline, `--radius-container` and `--shadow-low`), inset 8px from the strip,
+the right edge and the bottom. On a desk the shell holds still and the page scrolls inside its panel, which goes
+back to its top when the address changes. Each screen’s own panels still sit on that panel until its redesign
+(#278 to #284) makes them sections of it.
+
+The sidebar holds, top to bottom: the workspace, the mark and “Jidoka”, which opens Home; **New job** with its `N`
+key (not for a viewer) beside Search with ⌘K; the groups; then at its foot Settings, the person signed in (avatar,
+handle and role, which opens My Account) and Sign out. `[` hides the sidebar and shows it again, outside a text field
+and with no dialog open, and the panel then takes the room, 8px from the left.
+
+The top strip holds the sidebar’s toggle, whose tooltip names `[`, then the breadcrumbs (`breadcrumbs` in
+`src/routes.ts`): the group’s heading, the nav item, and the page under it, such as Factory › Pipelines,
+Jobs › `j_1a2b` or Settings › GitHub. Only the steps that are pages link.
 
 ### Landing page
 
-**The Dashboard stays the landing page.** `#/`, and any address the app does not know, opens it. The inbox does
-not take its place, for three reasons:
+**Home is the landing page.** `#/`, and any address the app does not know, opens it. Home is where both promises
+meet: what waits on you, and (once #278 lands) what is on the line now. Until then it shows the inbox. Insights,
+which was the Dashboard, says how the line has run over weeks, which no one needs first.
 
-- The inbox's count is in the nav on every page, the Dashboard included, so whatever waits is one click away without
-  making it the first screen.
-- A viewer’s inbox is always empty, because a viewer decides no gates and starts no jobs. A landing page that is
-  empty for a whole role is the wrong landing page.
-- Every link to `#/` and to the Dashboard keeps meaning what it meant.
+A new install whose required setup is not done opens on the Settings overview instead, but only from `#/`. Any other
+address is a deep link and stays where it points.
 
 ### Inbox
 
-`#/inbox` lists what waits on the person signed in (`src/inbox.js`):
+Home lists what waits on the person signed in (`src/inbox.ts`):
 
 1. Every job paused at a gate, if their role may decide gates (admin, member, operator; not viewer). The one that
    has waited longest is on top. Each has its question, an optional reason, and Approve and Deny, which send the
@@ -266,7 +283,7 @@ not take its place, for three reasons:
    filter still has it.
 
 The shell loads the inbox, so the nav count, the page and the palette never disagree. The count is in the
-attention colours beside the word Inbox, and the link’s name says it: “Inbox, 2 waiting on you”.
+attention colours beside the word Home, and the link’s name says it: “Home, 2 waiting on you”.
 
 ### Command palette
 
@@ -276,22 +293,26 @@ beside it), every page, and every Settings page the role may see. Typing also se
 jobs by title, ID or repository; a job ID it has not loaded, such as `j_1a2b`, still offers to open that job.
 
 The palette only goes places. It never decides a gate: a keystroke that lands on the wrong row must not approve
-anything, so a gate is approved or denied on the job page or in the Inbox, where its question and details show.
+anything, so a gate is approved or denied on the job page or on Home, where its question and details show.
 
 It is an ARIA combobox over a listbox: ↑ and ↓ move, Enter runs, Escape closes and gives focus back to whatever had
 it. A polite live region says how many results there are.
 
 ### Phone
 
-Five items along the bottom, never more: Inbox, Dashboard, Jobs, Automations, Runners. The phone’s top bar holds
-what the bar has no room for: Search, Settings and Sign out.
+Five items along the bottom, never more: Home, Jobs, Pipelines, Runners, Insights. The phone’s top bar holds
+what the bar has no room for: Search, Settings and Sign out. A phone has no inset panel, because 8px on each side is
+room a phone cannot spare: the page runs edge to edge on the surface between the two bars, and the document scrolls,
+so the browser can fold its own bars away as you read.
 
 ### Addresses
 
-Every hash address that worked before still works. One that moved goes through `redirectFor` in `src/routes.ts`,
-which replaces it in place so Back does not return to it: `#/setup` goes to the Settings overview (or My Account
-for a non-admin), a Settings page a role may not see to the first one
-it may, and `#/new` for a viewer to `#/jobs`. `routes.test.ts` holds each.
+Each page has one address: `#/home`, `#/jobs`, `#/jobs/<id>`, `#/new`, `#/pipelines`, `#/agents`,
+`#/automations`, `#/evals`, `#/runners`, `#/insights` and `#/settings/<page>`. An address the app does not know opens
+Home in place, and so do `#/inbox` and `#/dashboard`, which Home and Insights replaced: nothing redirects them. One
+that moved goes through `redirectFor` in `src/routes.ts`, which replaces it in place so Back does not return to it:
+`#/setup` goes to the Settings overview (or My Account for a non-admin), a Settings page a role may not see to the
+first one it may, and `#/new` for a viewer to `#/jobs`. `routes.test.ts` holds each.
 
 ## Primitives
 

@@ -29,7 +29,8 @@ test("a pasted link becomes owner/name on GitHub and host/owner/name elsewhere",
 test("a new install opens on setup, but a deep link stays where it points", () => {
   const unready = checks(["Runner", false]);
   expect(shouldOpenSetup(unready, "")).toBe(true);
-  expect(shouldOpenSetup(unready, "#/dashboard")).toBe(true);
+  expect(shouldOpenSetup(unready, "#/")).toBe(true);
+  expect(shouldOpenSetup(unready, "#/home")).toBe(false);
   expect(shouldOpenSetup(unready, "#/jobs/j_1")).toBe(false);
   expect(shouldOpenSetup(checks(["Runner", true]), "")).toBe(false);
 });
@@ -38,7 +39,7 @@ test("out-of-date factory files mark Settings as needing attention without hijac
   const ready = setupPage({ checks: [{ name: "Runner", ok: true, required: true }], factoryUpdates: [{ path: "scripts/publish.sh", status: FactoryFileStatus.OUTDATED }] });
   expect(factoryUpdates(ready).length).toBe(1);
   expect(settingsNeedAttention(ready)).toBe(true);
-  expect(shouldOpenSetup(ready, "#/dashboard")).toBe(false);
+  expect(shouldOpenSetup(ready, "")).toBe(false);
   expect(settingsNeedAttention(checks(["Runner", true]))).toBe(false);
 });
 

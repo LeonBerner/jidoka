@@ -98,7 +98,7 @@ test("approving a gate updates the job page, the inbox count and the inbox, and 
   expect(api.writes()).toStrictEqual([["JobService/ApproveGate", { jobId: "j_gate" }]]);
 
   // The inbox shows the answer the shell already holds, and the board it was on reads it as running.
-  await navigate("#/inbox");
+  await navigate("#/home");
   expect(query("h1").textContent).toBe("Inbox");
   expect(document.body.textContent).toMatch(/Nothing waits on you/);
   expect(document.querySelector("[data-inbox-gate]")).toBe(null);
