@@ -19,7 +19,7 @@ const maxFactoryFiles = 4 << 20
 
 var (
 	errNoPipelines = errors.New("has no pipelines")
-	errFilesTooBig = fmt.Errorf("agents, prompts, scripts and skills must add up to less than %d MiB", maxFactoryFiles>>20)
+	errFilesTooBig = fmt.Errorf("agents, prompts, scripts, skills and project overlays must add up to less than %d MiB", maxFactoryFiles>>20)
 )
 
 // A sourceKind is a directory of factory files. Named kinds hold one
@@ -90,14 +90,18 @@ var (
 	agentsKind      = sourceKind{directory: "agents", pattern: "*.md", label: "agent", carried: true}
 	automationsKind = sourceKind{directory: "automations", pattern: "*.md", label: "automation"}
 	pipelinesKind   = sourceKind{directory: "pipelines", pattern: "*.yaml", label: "pipeline"}
+	promptsKind     = sourceKind{directory: "prompts", pattern: "*.md", carried: true}
 	skillsKind      = sourceKind{directory: "skills", nested: true, carried: true}
+	// projectsKind holds each project's overlay, at projects/<repo>/.
+	projectsKind = sourceKind{directory: "projects", nested: true, carried: true}
 	// sourceKinds is read in this order, so agents are known before pipelines.
 	sourceKinds = []sourceKind{
 		agentsKind,
 		pipelinesKind,
-		{directory: "prompts", pattern: "*.md", carried: true},
+		promptsKind,
 		{directory: "scripts", pattern: "*", carried: true},
 		skillsKind,
+		projectsKind,
 		automationsKind,
 	}
 )
@@ -183,6 +187,12 @@ func checkName(kind sourceKind, relative string) error {
 	if kind.named() && !validName.MatchString(strings.TrimSuffix(base, filepath.Ext(base))) {
 		return kind.problem(relative, fmt.Errorf("invalid file name %q", base))
 	}
+	if kind == projectsKind {
+		if _, _, err := overlayPath(relative); err != nil {
+			return kind.problem(relative, err)
+		}
+		return nil
+	}
 	if kind.carried && !runnerv1.FilePath.MatchString(relative) {
 		return kind.problem(relative, errors.New("invalid file name"))
 	}
@@ -210,6 +220,7 @@ func parse(sources map[string]string) (*Factory, error) {
 		Pipelines: map[string]Pipeline{},
 		Agents:    map[string]harness.Agent{},
 		Files:     map[string]string{},
+		Overlays:  map[string]map[string]string{},
 		Sources:   maps.Clone(sources),
 	}
 	if err := eachSource(sources, agentsKind, func(name, body string) error {
@@ -243,14 +254,28 @@ func parse(sources map[string]string) (*Factory, error) {
 	factory.Pipelines = pipelines
 	total := 0
 	for path, body := range sources {
-		if kind, _ := kindOf(path); kind.carried {
-			if total += len(body); total > maxFactoryFiles {
-				return nil, errFilesTooBig
-			}
-			factory.Files[path] = body
+		kind, _ := kindOf(path)
+		if !kind.carried {
+			continue
 		}
+		if total += len(body); total > maxFactoryFiles {
+			return nil, errFilesTooBig
+		}
+		if kind != projectsKind {
+			factory.Files[path] = body
+			continue
+		}
+		// checkSources has checked the path.
+		repo, shared, _ := overlayPath(path)
+		if factory.Overlays[repo] == nil {
+			factory.Overlays[repo] = map[string]string{}
+		}
+		factory.Overlays[repo][shared] = body
 	}
 	if err := errors.Join(CheckSkills(sources)...); err != nil {
+		return nil, err
+	}
+	if err := factory.checkOverlays(); err != nil {
 		return nil, err
 	}
 	if err := eachSource(sources, automationsKind, func(name, body string) error {

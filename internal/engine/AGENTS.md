@@ -28,6 +28,9 @@ pull request they open, and what runners and forges report.
   Steward's retries are live: the steward reads the current factory's `retry.checks_failed`
   over the live `github.steward_retries` at each look. `snapshot_test.go` and `retry_test.go`
   check this.
+- A run carries its job's project overlay and no other: `Assign` sends `FilesFor(job.Repo)` of
+  the factory the run was queued with, so a reload never changes a queued run's overlay
+  (`overlay_test.go`).
 - The engine never counts retries. It fills each `jobs.RunEnded` and `jobs.StewardRequeue` with
   the pipeline's retry policies (`retry.go`, with the defaults in `defaultRetry`), and
   `jobs.Decide` says whether the job runs again and when (`Job.RetryAt`). `advance`, the one

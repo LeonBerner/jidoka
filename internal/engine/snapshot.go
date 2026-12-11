@@ -42,7 +42,8 @@ func (c *runConfig) builtFrom(o Options) bool {
 }
 
 // snapshot is the stored form of a runConfig. Its Files are the factory's
-// sources: agents, prompts, scripts, pipelines and automations.
+// sources: agents, prompts, scripts, skills, project overlays, pipelines and
+// automations.
 type snapshot struct {
 	Version    int               `json:"version"`
 	Files      map[string]string `json:"files"`

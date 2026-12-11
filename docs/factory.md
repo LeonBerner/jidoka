@@ -20,6 +20,7 @@ factory/
   prompts/<name>.md         text every agent shares, such as rules.md
   scripts/<name>            shell scripts that steps run
   skills/<name>/SKILL.md    a skill: how an agent works, with the files it links to
+  projects/<repo>/          a project overlay: prompts/ and skills/ for one project's jobs
   automations/<name>.md     YAML front matter and a prompt
   manifest.yaml             hashes of the shipped files as last installed
 ```
@@ -756,7 +757,8 @@ Every run carries the factory's `agents/`, `prompts/`, `scripts/` and `skills/` 
 so they work on any runner, local or Kubernetes. They are written under `$JIDOKA_DIR`, and
 `$JIDOKA_DIR/scripts` is first on `PATH` after `jidoka` itself, so a step runs a script by its
 file name, and nothing a step writes stands in for `jidoka`. Under the local sandbox steps can
-read them but not change them. Together they must be under 4 MiB.
+read them but not change them. Together with every [project overlay](#project-overlays) they
+must be under 4 MiB.
 
 `prompts/rules.md` holds the rules for every agent: run headless, record guesses in
 `assumptions.md`, follow the repository's instructions. `scripts/checkout.sh` clones the
@@ -806,6 +808,37 @@ skill core: playbooks/bug-fix.md:12 links to ../nope.md, which is not in skills/
 ```
 
 A file beside the skill folders, such as `skills/README.md`, is not part of the factory.
+
+### Project overlays
+
+A project overlay holds prompts and skills for one project's jobs, in
+`projects/<repo>/`. `<repo>` is the repository as Jidoka stores it: `owner/name` on GitHub,
+`host/owner/name` on any other forge.
+
+```text
+factory/projects/
+  acme/web/prompts/rules.md                   added to prompts/rules.md for acme/web
+  acme/web/skills/core/SKILL.md               replaces skills/core for acme/web
+  codeberg.org/acme/api/prompts/release.md    a prompt only acme/api has
+```
+
+A run of a job on that project carries the shared files with the overlay applied:
+
+- A prompt with the name of a shared one is added after it, following a blank line, so the
+  overlay holds only the project's own lines and never a copy of `rules.md`.
+- A skill folder with the name of a shared one replaces that whole folder. Its skill must work
+  on its own, and a shared skill that links into the folder it replaces must still find the file.
+- Any other prompt or skill is added.
+
+Jobs on any other project carry the shared files alone. A run keeps the overlay it was queued
+with, as it keeps the rest of its factory, so `jidoka reload` changes only the runs queued after
+it, and an [eval](configuration.md#trying-a-factory-change-on-past-jobs) runs the overlays of its
+candidate factory. A project's case does not matter, as on a forge.
+
+An overlay holds only `prompts/<name>.md` and `skills/<skill>/` files. The factory does not load
+when any other file is in a project's folder, or the folder names no repository the way Jidoka
+stores it, so `projects/github.com/acme/web/` must be `projects/acme/web/`. An overlay for a
+project Jidoka does not work on yet loads, so a project added in the web app later picks it up.
 
 ### Reaching the forge from a step
 
