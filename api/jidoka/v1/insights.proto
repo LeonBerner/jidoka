@@ -108,6 +108,21 @@ message GetStatsResponse {
   StewardTotals steward = 25;
   // steps names every step that ran in the range, the most run first.
   repeated string steps = 26;
+  // context is what Jidoka put into the agents' context in the runs that
+  // ended.
+  ContextTokens context = 27;
+}
+
+// ContextTokens estimates, at four bytes a token, what Jidoka put into its
+// agents' context before their task: their instructions (where they work, the
+// factory's rules, the skills index and the agent file's prompt), the router
+// skill, and the repository's CLAUDE.md and AGENTS.md. tokens over runs is the
+// context a run starts with, so a factory that grows shows here.
+message ContextTokens {
+  // tokens adds up the runs that measured it.
+  int64 tokens = 1;
+  // runs counts the runs that measured it.
+  int32 runs = 2;
 }
 
 // JobTotals counts jobs by where they are now.
@@ -181,6 +196,9 @@ message StatsDay {
   // steps counts the steps of the runs that ended this day, by step name. A step
   // that was skipped did not run.
   map<string, int32> steps = 13;
+  // context is what Jidoka put into the agents' context in the runs that
+  // ended this day.
+  ContextTokens context = 14;
 }
 
 // PullRequestTotals counts the pull requests opened and merged in the range.

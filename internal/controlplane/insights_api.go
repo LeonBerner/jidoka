@@ -203,6 +203,7 @@ func statsMessage(stats insights.Stats) *jidokav1.GetStatsResponse {
 		},
 		Steward: &jidokav1.StewardTotals{Retries: int32(stats.Steward.Retries), Rescued: int32(stats.Steward.Rescued)},
 		Steps:   stats.Steps,
+		Context: contextMessage(stats.Context),
 	}
 	for _, day := range stats.Daily {
 		steps := make(map[string]int32, len(day.Steps))
@@ -223,7 +224,12 @@ func statsMessage(stats insights.Stats) *jidokav1.GetStatsResponse {
 			CostUnknown: int32(day.CostUnknown),
 			Touches:     int32(day.Touches),
 			Steps:       steps,
+			Context:     contextMessage(day.Context),
 		})
 	}
 	return response
+}
+
+func contextMessage(measured insights.Context) *jidokav1.ContextTokens {
+	return &jidokav1.ContextTokens{Tokens: measured.Tokens, Runs: int32(measured.Runs)}
 }

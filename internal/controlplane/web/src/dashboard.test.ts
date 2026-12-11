@@ -210,6 +210,7 @@ function makeStats(days: number, repo: string): StatsInit {
     costUnknown: index === days - 1 ? 1 : 0,
     touches: index === days - 1 ? 2 : 0,
     steps: { implement: 1, review: 1 },
+    context: { tokens: 12_000, runs: 2 },
   }));
   const claudeModel = {
     harness: "claude", model: "claude-opus-5-5", runs: 5, steps: 6, passed: 5, failed: 1, cancelled: 0,
@@ -274,6 +275,7 @@ function makeStats(days: number, repo: string): StatsInit {
     touches: { replies: 2, reruns: 1, reviews: 3, perPullRequest: 2 },
     steward: { retries: 3, rescued: 2 },
     steps: ["implement", "review"],
+    context: onlyUnmetered ? { tokens: 0, runs: 0 } : { tokens: 48_000, runs: 8 },
   };
 }
 
@@ -356,6 +358,10 @@ test("Dashboard tabs show Overview, Models (with By step & costUnknown), Spendin
   expect(spendText).toMatch(/Total spend this month.*\$18\.50\+.*Nov 2026/);
   expect(spendText).toMatch(/Spend \(14 days\).*\$6\.00\+/);
   expect(spendText).toMatch(/Cost per merged PR.*\$2\.00\+/);
+  const contextTile = queryAll('[data-tab="spending"] [data-slot=stat]')[3];
+  expect(contextTile.textContent).toMatch(/Context per run6\.0kEstimated tokens, 8 runs measured/);
+  expect(contextTile.getAttribute("title")).toMatch(/rules and skills index, the router skill, and the repository’s CLAUDE\.md and AGENTS\.md\. Estimated at 4 bytes a token\./);
+  expect(contextTile.querySelector("svg[data-sparkline]"), "Context per run renders a daily sparkline").toBeTruthy();
   expect(document.querySelector('[aria-labelledby="spend-chart"]')).toBeTruthy();
   expect(document.querySelector('[aria-labelledby="spend-models-table"]')).toBeTruthy();
   expect(document.querySelector('[aria-labelledby="spend-repos-table"]')?.querySelector("[data-spend-table]")).toBeTruthy();
@@ -365,7 +371,7 @@ test("Dashboard tabs show Overview, Models (with By step & costUnknown), Spendin
   // Hovering the last column of Daily spend shows reported spend + unreported runs.
   const spendCols = document.querySelectorAll('[aria-labelledby="spend-chart"] [data-day]');
   await hover(spendCols[spendCols.length - 1]);
-  await eventually(() => expect(document.querySelector('[aria-labelledby="spend-chart"] [data-chart-reading]')?.textContent || "").toMatch(/\$3\.50\+.*Tokens\s*20k.*Unreported\s*1 run/));
+  await eventually(() => expect(document.querySelector('[aria-labelledby="spend-chart"] [data-chart-reading]')?.textContent || "").toMatch(/\$3\.50\+.*Tokens\s*20k.*Unreported\s*1 run.*Context per run\s*~6\.0k/));
 
   // 4. Repository filter sends ?repo= and purely unmetered repo shows token/PR fallback and never displays $0.00.
   const repoSelect = query<HTMLSelectElement>('select[aria-label="Repository"]');
@@ -376,6 +382,7 @@ test("Dashboard tabs show Overview, Models (with By step & costUnknown), Spendin
   const unmeteredSpendTiles = query('[data-tab="spending"] [data-slot=stat-grid]').textContent;
   expect(unmeteredSpendTiles).toMatch(/Not reported/);
   expect(unmeteredSpendTiles).not.toMatch(/\$0\.00/);
+  expect(unmeteredSpendTiles).toMatch(/Context per runNone yetNo run measured it/);
   expect(unmeteredSpendTiles, "token-only summary avoids repeating unreported run notes across tiles").not.toMatch(/runs unreported/);
   expect([...query<HTMLSelectElement>('select[aria-label="Repository"]').options].map(o => o.value)).toStrictEqual(["", "owner/app", "owner/unmetered"]);
 

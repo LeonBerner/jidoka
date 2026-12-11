@@ -672,6 +672,10 @@ message StepResult {
   string error = 9;
   // agents are the agents the step ran, in order.
   repeated AgentRef agents = 10;
+  // context_tokens estimates, at four bytes a token, what Jidoka put into the
+  // context of the step's agents before their task: the same parts as
+  // ContextTokens. It is 0 when no agent measured it.
+  int64 context_tokens = 11;
 }
 
 // PipelineStep is a step of a job's pipeline, before any run does it.

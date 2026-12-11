@@ -130,14 +130,15 @@ func (a Agent) Override(harnessName, model string) (Agent, error) {
 // through it when lookPath finds the adapter and the agent file names no
 // command; otherwise the harness's command line runs, with its output
 // formatted. When usagePath is set, Run records the agent in the step's usage
-// file before it starts, and adds what it reported when it ends.
-func (a Agent) Run(ctx context.Context, system, prompt string, stdout, stderr io.Writer, usagePath string, lookPath func(string) (string, error)) (int, error) {
-	return a.run(ctx, system, prompt, stdout, stderr, usagePath, lookPath, time.Now)
+// file before it starts, with contextTokens, the caller's estimate of what it
+// put into the agent's context, and adds what the agent reported when it ends.
+func (a Agent) Run(ctx context.Context, system, prompt string, contextTokens int64, stdout, stderr io.Writer, usagePath string, lookPath func(string) (string, error)) (int, error) {
+	return a.run(ctx, system, prompt, contextTokens, stdout, stderr, usagePath, lookPath, time.Now)
 }
 
-func (a Agent) run(ctx context.Context, system, prompt string, stdout, stderr io.Writer, usagePath string, lookPath func(string) (string, error), now func() time.Time) (int, error) {
+func (a Agent) run(ctx context.Context, system, prompt string, contextTokens int64, stdout, stderr io.Writer, usagePath string, lookPath func(string) (string, error), now func() time.Time) (int, error) {
 	if usagePath != "" {
-		recordAgent(usagePath, runnerv1.Agent{Name: a.Name, Harness: a.Harness, Model: a.Model}, now)
+		recordAgent(usagePath, runnerv1.Agent{Name: a.Name, Harness: a.Harness, Model: a.Model, ContextTokens: contextTokens}, now)
 	}
 	turn := Request{System: system, Prompt: prompt, Model: a.Model}
 	if adapter, ok := acpAdapters[a.Harness]; ok && a.Program == "" {

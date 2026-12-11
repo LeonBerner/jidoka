@@ -485,16 +485,17 @@ func runMessage(run runstore.Run) *jidokav1.Run {
 	}
 	for _, stage := range run.Stages {
 		message.Steps = append(message.Steps, &jidokav1.StepResult{
-			Name:        stage.Name,
-			Kind:        stepKinds.value(stage.Kind, jidokav1.StepKind_STEP_KIND_UNSPECIFIED),
-			State:       stepState(stage.State),
-			Resumed:     stage.Outcome == runnerv1.StageOutcomeResumed,
-			Tokens:      stage.Tokens,
-			CostUsd:     stage.Cost,
-			CostUnknown: stage.CostUnknown,
-			Duration:    millis(stage.DurationMillis),
-			Error:       stage.Error,
-			Agents:      agentRefs(stage.Agents),
+			Name:          stage.Name,
+			Kind:          stepKinds.value(stage.Kind, jidokav1.StepKind_STEP_KIND_UNSPECIFIED),
+			State:         stepState(stage.State),
+			Resumed:       stage.Outcome == runnerv1.StageOutcomeResumed,
+			Tokens:        stage.Tokens,
+			CostUsd:       stage.Cost,
+			CostUnknown:   stage.CostUnknown,
+			Duration:      millis(stage.DurationMillis),
+			Error:         stage.Error,
+			Agents:        agentRefs(stage.Agents),
+			ContextTokens: runnerv1.ContextTokens(stage.Agents),
 		})
 	}
 	return message

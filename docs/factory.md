@@ -527,6 +527,14 @@ if there is one, then the [skills](#skills) it can read, then the agent file's p
 harness headless with every permission, prints its progress as it goes, and records the
 tokens and cost the harness reports. The step fails when the agent exits non-zero.
 
+It also records the agent's context tokens: an estimate, at four bytes a token, of what Jidoka
+gives the agent before its task. That is the system prompt above, `skills/core/SKILL.md`, and
+the `CLAUDE.md` and `AGENTS.md` at the root of the repository, which the rules tell the agent to
+follow; a `CLAUDE.md` linked to `AGENTS.md` counts once. The job page shows each attempt's, and the
+Dashboard's **Spending** view shows the context a run starts with beside what runs cost, so a
+factory whose rules and skills grow shows it there. It is an estimate: a harness counts tokens its
+own way and adds its own instructions.
+
 | Harness | Runs |
 | --- | --- |
 | `claude` | `claude --print --output-format stream-json` with the system prompt appended to Claude Code's own. When `claude-agent-acp` is on the runner's PATH and the agent file sets no `command:`, Claude Code runs through that adapter instead, over the Agent Client Protocol (ACP): Jidoka sets the model, approves each permission request once, and reads messages, tool calls, tokens and cost as typed updates. The log and the recorded usage look the same either way |

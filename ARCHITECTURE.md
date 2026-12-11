@@ -40,7 +40,7 @@ The UI has six top-level sections:
 - **Inbox:** what waits on the person signed in: every job paused at a gate they may decide,
   then every job they started that failed in the last week. The nav count and the command
   palette read the same list.
-- **Dashboard:** counts (including waiting approval gates), rates, tokens, and cost from
+- **Dashboard:** counts (including waiting approval gates), rates, tokens, cost and context tokens from
   `InsightsService/GetStats`.
 - **Jobs:** a 4-column board (**Queued**, **Running**, **Review**, **Done**) and a paginated
   list. Auto-merging pull requests waiting on CI stay in **Running** as `Waiting for CI`; jobs

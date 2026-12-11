@@ -183,7 +183,7 @@ func acpRun(t *testing.T, agent Agent, turn string) (acpResult, error) {
 		defer cancel()
 	}
 	var stdout, stderr bytes.Buffer
-	code, runErr := agent.run(ctx, "Rules.", "Fix it.", &stdout, &stderr, usagePath, lookPath, func() time.Time { return clockStart })
+	code, runErr := agent.run(ctx, "Rules.", "Fix it.", 1500, &stdout, &stderr, usagePath, lookPath, func() time.Time { return clockStart })
 	result := acpResult{code: code, stdout: stdout.String(), stderr: stderr.String(), usage: readUsage(usagePath)}
 	if data, err := os.ReadFile(logPath); err == nil {
 		_ = json.Unmarshal(data, &result.got)
@@ -224,7 +224,7 @@ func TestAgentRunsAClaudeTurnThroughACP(t *testing.T) {
 	wantAgents := []runnerv1.Agent{{
 		Name: "implement", Harness: "claude", Model: "claude-haiku-5-5",
 		StartedAt: clockStart, EndedAt: clockStart,
-		InputTokens: tokens(504), OutputTokens: tokens(270),
+		InputTokens: tokens(504), OutputTokens: tokens(270), ContextTokens: 1500,
 		Tools: []runnerv1.ToolCall{
 			{Name: "Bash", StartedAt: clockStart, EndedAt: clockStart},
 			{Name: "Bash", StartedAt: clockStart, EndedAt: clockStart, Failed: true},
@@ -324,7 +324,7 @@ func TestAgentRunsTheHarnessCommandLineWithoutAnAdapter(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			usagePath := filepath.Join(t.TempDir(), UsageFile)
 			var stdout bytes.Buffer
-			code, err := test.agent.Run(t.Context(), "Rules.", "Fix it.", &stdout, &bytes.Buffer{}, usagePath, test.lookPath)
+			code, err := test.agent.Run(t.Context(), "Rules.", "Fix it.", 0, &stdout, &bytes.Buffer{}, usagePath, test.lookPath)
 			if err != nil || code != 0 {
 				t.Fatalf("code = %d, err = %v", code, err)
 			}

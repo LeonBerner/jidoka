@@ -30,6 +30,9 @@ type EndedRun struct {
 	Cost   *float64
 	// CostUnknown says a stage ran on a harness that reports no cost.
 	CostUnknown bool
+	// ContextTokens is the estimate of what Jidoka put into the context of
+	// the run's agents, added up. It is zero when no agent measured one.
+	ContextTokens int64
 	// AgentStages are the stages that ran an agent and were not skipped, in order.
 	AgentStages []AgentStage
 }
@@ -59,6 +62,7 @@ func (s *Store) Ended(ctx context.Context, since time.Time) ([]EndedRun, error) 
 		return nil, err
 	}
 	byRun := map[string][]AgentStage{}
+	contextTokens := map[string]int64{}
 	for _, row := range stages {
 		stage := AgentStage{
 			Name:           row.Name,
@@ -76,6 +80,7 @@ func (s *Store) Ended(ctx context.Context, since time.Time) ([]EndedRun, error) 
 			stage.Cost = &row.Cost.Float64
 		}
 		byRun[row.Run] = append(byRun[row.Run], stage)
+		contextTokens[row.Run] += runnerv1.ContextTokens(stage.Agents)
 	}
 	ended := make([]EndedRun, 0, len(rows))
 	for _, row := range rows {
@@ -84,15 +89,16 @@ func (s *Store) Ended(ctx context.Context, since time.Time) ([]EndedRun, error) 
 			continue
 		}
 		run := EndedRun{
-			ID:          row.ID,
-			JobID:       row.JobID,
-			Status:      runs.State(row.Status),
-			EndedAt:     *endedAt,
-			QueuedAt:    database.ParseTime(row.QueuedAt),
-			StartedAt:   database.ParseTime(row.StartedAt),
-			Tokens:      row.Tokens,
-			CostUnknown: row.CostUnknown,
-			AgentStages: byRun[row.ID],
+			ID:            row.ID,
+			JobID:         row.JobID,
+			Status:        runs.State(row.Status),
+			EndedAt:       *endedAt,
+			QueuedAt:      database.ParseTime(row.QueuedAt),
+			StartedAt:     database.ParseTime(row.StartedAt),
+			Tokens:        row.Tokens,
+			CostUnknown:   row.CostUnknown,
+			ContextTokens: contextTokens[row.ID],
+			AgentStages:   byRun[row.ID],
 		}
 		if row.Cost.Valid {
 			run.Cost = &row.Cost.Float64

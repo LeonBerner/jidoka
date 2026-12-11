@@ -1,4 +1,4 @@
-import { formatPercent, formatSpend, formatTokens, formatUSD, outcomes, plural, stepDays, stepSeries, unreportedNote, type StatsView } from "../dashboard";
+import { contextPerRun, formatPercent, formatSpend, formatTokens, formatUSD, outcomes, plural, stepDays, stepSeries, unreportedNote, type StatsView } from "../dashboard";
 import { ChartFrame, ChartLegend } from "./chart-frame";
 import { ColumnChart, LineChart, ReadingLine } from "./day-chart";
 
@@ -70,6 +70,7 @@ export function SpendChart({ stats, loading, rangeSpend }: ChartProps & { rangeS
       tooltipExtra={day => <>
         {day.tokens > 0 && <ReadingLine label="Tokens" value={formatTokens(day.tokens)} />}
         {day.costUnknown > 0 && <ReadingLine label="Unreported" value={plural(day.costUnknown, "run")} />}
+        {(day.context?.runs ?? 0) > 0 && <ReadingLine label="Context per run" value={`~${formatTokens(Math.round(contextPerRun(day.context)))}`} />}
       </>} />}
   </ChartFrame>;
 }

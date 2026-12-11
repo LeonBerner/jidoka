@@ -266,6 +266,10 @@
               "merge-gate": 8,
               "merge": 8,
               "test": 4
+            },
+            "context": {
+              "tokens": "82800",
+              "runs": 9
             }
           },
           {
@@ -288,6 +292,10 @@
               "merge-gate": 7,
               "merge": 7,
               "test": 4
+            },
+            "context": {
+              "tokens": "64820",
+              "runs": 7
             }
           },
           {
@@ -312,6 +320,10 @@
               "review": 1,
               "revise": 1,
               "test": 5
+            },
+            "context": {
+              "tokens": "83880",
+              "runs": 9
             }
           },
           {
@@ -334,6 +346,10 @@
               "merge-gate": 6,
               "merge": 6,
               "test": 3
+            },
+            "context": {
+              "tokens": "65660",
+              "runs": 7
             }
           },
           {
@@ -356,6 +372,10 @@
               "merge-gate": 1,
               "merge": 1,
               "test": 1
+            },
+            "context": {
+              "tokens": "9440",
+              "runs": 1
             }
           },
           {
@@ -378,6 +398,10 @@
               "merge-gate": 2,
               "merge": 2,
               "test": 1
+            },
+            "context": {
+              "tokens": "19000",
+              "runs": 2
             }
           },
           {
@@ -402,6 +426,10 @@
               "review": 1,
               "revise": 1,
               "test": 4
+            },
+            "context": {
+              "tokens": "86040",
+              "runs": 9
             }
           },
           {
@@ -424,6 +452,10 @@
               "merge-gate": 3,
               "merge": 3,
               "test": 2
+            },
+            "context": {
+              "tokens": "48100",
+              "runs": 5
             }
           },
           {
@@ -446,6 +478,10 @@
               "merge-gate": 7,
               "merge": 7,
               "test": 4
+            },
+            "context": {
+              "tokens": "87120",
+              "runs": 9
             }
           },
           {
@@ -468,6 +504,10 @@
               "merge-gate": 3,
               "merge": 3,
               "test": 2
+            },
+            "context": {
+              "tokens": "48700",
+              "runs": 5
             }
           },
           {
@@ -490,6 +530,10 @@
               "merge-gate": 7,
               "merge": 7,
               "test": 4
+            },
+            "context": {
+              "tokens": "88200",
+              "runs": 9
             }
           },
           {
@@ -527,6 +571,10 @@
               "merge-gate": 2,
               "merge": 2,
               "test": 1
+            },
+            "context": {
+              "tokens": "19840",
+              "runs": 2
             }
           },
           {
@@ -549,6 +597,10 @@
               "merge-gate": 11,
               "merge": 11,
               "test": 6
+            },
+            "context": {
+              "tokens": "109780",
+              "runs": 11
             }
           }
         ],
@@ -996,7 +1048,11 @@
           "test",
           "review",
           "revise"
-        ]
+        ],
+        "context": {
+          "tokens": "813380",
+          "runs": 85
+        }
       }
     },
     "GET /api/jidoka.v1.InsightsService/GetStats {\"days\":7}": {
@@ -1066,6 +1122,10 @@
               "merge-gate": 3,
               "merge": 3,
               "test": 2
+            },
+            "context": {
+              "tokens": "46000",
+              "runs": 5
             }
           },
           {
@@ -1088,6 +1148,10 @@
               "merge-gate": 7,
               "merge": 7,
               "test": 4
+            },
+            "context": {
+              "tokens": "83340",
+              "runs": 9
             }
           },
           {
@@ -1110,6 +1174,10 @@
               "merge-gate": 3,
               "merge": 3,
               "test": 2
+            },
+            "context": {
+              "tokens": "46600",
+              "runs": 5
             }
           },
           {
@@ -1132,6 +1200,10 @@
               "merge-gate": 7,
               "merge": 7,
               "test": 4
+            },
+            "context": {
+              "tokens": "84420",
+              "runs": 9
             }
           },
           {
@@ -1169,6 +1241,10 @@
               "merge-gate": 2,
               "merge": 2,
               "test": 1
+            },
+            "context": {
+              "tokens": "19000",
+              "runs": 2
             }
           },
           {
@@ -1191,6 +1267,10 @@
               "merge-gate": 11,
               "merge": 11,
               "test": 6
+            },
+            "context": {
+              "tokens": "105160",
+              "runs": 11
             }
           }
         ],
@@ -1593,7 +1673,11 @@
           "merge-gate",
           "publish",
           "test"
-        ]
+        ],
+        "context": {
+          "tokens": "384520",
+          "runs": 41
+        }
       }
     },
     "GET /api/jidoka.v1.InsightsService/GetStats {\"days\":14}": {
@@ -1663,6 +1747,10 @@
               "merge-gate": 8,
               "merge": 8,
               "test": 4
+            },
+            "context": {
+              "tokens": "82800",
+              "runs": 9
             }
           },
           {
@@ -1685,6 +1773,10 @@
               "merge-gate": 7,
               "merge": 7,
               "test": 4
+            },
+            "context": {
+              "tokens": "64820",
+              "runs": 7
             }
           },
           {
@@ -1709,6 +1801,10 @@
               "review": 1,
               "revise": 1,
               "test": 5
+            },
+            "context": {
+              "tokens": "83880",
+              "runs": 9
             }
           },
           {
@@ -1731,6 +1827,10 @@
               "merge-gate": 6,
               "merge": 6,
               "test": 3
+            },
+            "context": {
+              "tokens": "65660",
+              "runs": 7
             }
           },
           {
@@ -1753,6 +1853,10 @@
               "merge-gate": 1,
               "merge": 1,
               "test": 1
+            },
+            "context": {
+              "tokens": "9440",
+              "runs": 1
             }
           },
           {
@@ -1775,6 +1879,10 @@
               "merge-gate": 2,
               "merge": 2,
               "test": 1
+            },
+            "context": {
+              "tokens": "19000",
+              "runs": 2
             }
           },
           {
@@ -1799,6 +1907,10 @@
               "review": 1,
               "revise": 1,
               "test": 4
+            },
+            "context": {
+              "tokens": "86040",
+              "runs": 9
             }
           },
           {
@@ -1821,6 +1933,10 @@
               "merge-gate": 3,
               "merge": 3,
               "test": 2
+            },
+            "context": {
+              "tokens": "48100",
+              "runs": 5
             }
           },
           {
@@ -1843,6 +1959,10 @@
               "merge-gate": 7,
               "merge": 7,
               "test": 4
+            },
+            "context": {
+              "tokens": "87120",
+              "runs": 9
             }
           },
           {
@@ -1865,6 +1985,10 @@
               "merge-gate": 3,
               "merge": 3,
               "test": 2
+            },
+            "context": {
+              "tokens": "48700",
+              "runs": 5
             }
           },
           {
@@ -1887,6 +2011,10 @@
               "merge-gate": 7,
               "merge": 7,
               "test": 4
+            },
+            "context": {
+              "tokens": "88200",
+              "runs": 9
             }
           },
           {
@@ -1924,6 +2052,10 @@
               "merge-gate": 2,
               "merge": 2,
               "test": 1
+            },
+            "context": {
+              "tokens": "19840",
+              "runs": 2
             }
           },
           {
@@ -1946,6 +2078,10 @@
               "merge-gate": 11,
               "merge": 11,
               "test": 6
+            },
+            "context": {
+              "tokens": "109780",
+              "runs": 11
             }
           }
         ],
@@ -2393,7 +2529,11 @@
           "test",
           "review",
           "revise"
-        ]
+        ],
+        "context": {
+          "tokens": "813380",
+          "runs": 85
+        }
       }
     },
     "GET /api/jidoka.v1.InsightsService/GetStats {\"days\":30}": {
@@ -2463,6 +2603,10 @@
               "merge-gate": 2,
               "merge": 2,
               "test": 1
+            },
+            "context": {
+              "tokens": "18400",
+              "runs": 2
             }
           },
           {
@@ -2487,6 +2631,10 @@
               "review": 1,
               "revise": 1,
               "test": 5
+            },
+            "context": {
+              "tokens": "83340",
+              "runs": 9
             }
           },
           {
@@ -2509,6 +2657,10 @@
               "merge-gate": 6,
               "merge": 6,
               "test": 3
+            },
+            "context": {
+              "tokens": "65240",
+              "runs": 7
             }
           },
           {
@@ -2531,6 +2683,10 @@
               "merge-gate": 8,
               "merge": 8,
               "test": 4
+            },
+            "context": {
+              "tokens": "84420",
+              "runs": 9
             }
           },
           {
@@ -2553,6 +2709,10 @@
               "merge-gate": 7,
               "merge": 7,
               "test": 4
+            },
+            "context": {
+              "tokens": "66080",
+              "runs": 7
             }
           },
           {
@@ -2577,6 +2737,10 @@
               "review": 1,
               "revise": 1,
               "test": 4
+            },
+            "context": {
+              "tokens": "85500",
+              "runs": 9
             }
           },
           {
@@ -2614,6 +2778,10 @@
               "merge-gate": 1,
               "merge": 1,
               "test": 1
+            },
+            "context": {
+              "tokens": "9620",
+              "runs": 1
             }
           },
           {
@@ -2636,6 +2804,10 @@
               "merge-gate": 3,
               "merge": 3,
               "test": 2
+            },
+            "context": {
+              "tokens": "48400",
+              "runs": 5
             }
           },
           {
@@ -2658,6 +2830,10 @@
               "merge-gate": 7,
               "merge": 7,
               "test": 4
+            },
+            "context": {
+              "tokens": "87660",
+              "runs": 9
             }
           },
           {
@@ -2682,6 +2858,10 @@
               "review": 1,
               "revise": 1,
               "test": 1
+            },
+            "context": {
+              "tokens": "49000",
+              "runs": 5
             }
           },
           {
@@ -2704,6 +2884,10 @@
               "merge-gate": 6,
               "merge": 6,
               "test": 3
+            },
+            "context": {
+              "tokens": "69020",
+              "runs": 7
             }
           },
           {
@@ -2726,6 +2910,10 @@
               "merge-gate": 11,
               "merge": 11,
               "test": 6
+            },
+            "context": {
+              "tokens": "109120",
+              "runs": 11
             }
           },
           {
@@ -2748,6 +2936,10 @@
               "merge-gate": 2,
               "merge": 2,
               "test": 1
+            },
+            "context": {
+              "tokens": "19960",
+              "runs": 2
             }
           },
           {
@@ -2770,6 +2962,10 @@
               "merge-gate": 3,
               "merge": 3,
               "test": 2
+            },
+            "context": {
+              "tokens": "30120",
+              "runs": 3
             }
           },
           {
@@ -2792,6 +2988,10 @@
               "merge-gate": 7,
               "merge": 7,
               "test": 4
+            },
+            "context": {
+              "tokens": "70700",
+              "runs": 7
             }
           },
           {
@@ -2814,6 +3014,10 @@
               "merge-gate": 8,
               "merge": 8,
               "test": 4
+            },
+            "context": {
+              "tokens": "91440",
+              "runs": 9
             }
           },
           {
@@ -2836,6 +3040,10 @@
               "merge-gate": 7,
               "merge": 7,
               "test": 4
+            },
+            "context": {
+              "tokens": "71540",
+              "runs": 7
             }
           },
           {
@@ -2860,6 +3068,10 @@
               "review": 1,
               "revise": 1,
               "test": 5
+            },
+            "context": {
+              "tokens": "92520",
+              "runs": 9
             }
           },
           {
@@ -2882,6 +3094,10 @@
               "merge-gate": 6,
               "merge": 6,
               "test": 3
+            },
+            "context": {
+              "tokens": "72380",
+              "runs": 7
             }
           },
           {
@@ -2904,6 +3120,10 @@
               "merge-gate": 1,
               "merge": 1,
               "test": 1
+            },
+            "context": {
+              "tokens": "10400",
+              "runs": 1
             }
           },
           {
@@ -2926,6 +3146,10 @@
               "merge-gate": 2,
               "merge": 2,
               "test": 1
+            },
+            "context": {
+              "tokens": "20920",
+              "runs": 2
             }
           },
           {
@@ -2950,6 +3174,10 @@
               "review": 1,
               "revise": 1,
               "test": 4
+            },
+            "context": {
+              "tokens": "94680",
+              "runs": 9
             }
           },
           {
@@ -2972,6 +3200,10 @@
               "merge-gate": 3,
               "merge": 3,
               "test": 2
+            },
+            "context": {
+              "tokens": "52900",
+              "runs": 5
             }
           },
           {
@@ -2994,6 +3226,10 @@
               "merge-gate": 7,
               "merge": 7,
               "test": 4
+            },
+            "context": {
+              "tokens": "95760",
+              "runs": 9
             }
           },
           {
@@ -3016,6 +3252,10 @@
               "merge-gate": 3,
               "merge": 3,
               "test": 2
+            },
+            "context": {
+              "tokens": "53500",
+              "runs": 5
             }
           },
           {
@@ -3038,6 +3278,10 @@
               "merge-gate": 7,
               "merge": 7,
               "test": 4
+            },
+            "context": {
+              "tokens": "96840",
+              "runs": 9
             }
           },
           {
@@ -3075,6 +3319,10 @@
               "merge-gate": 2,
               "merge": 2,
               "test": 1
+            },
+            "context": {
+              "tokens": "21760",
+              "runs": 2
             }
           },
           {
@@ -3097,6 +3345,10 @@
               "merge-gate": 11,
               "merge": 11,
               "test": 6
+            },
+            "context": {
+              "tokens": "120340",
+              "runs": 11
             }
           }
         ],
@@ -3544,7 +3796,11 @@
           "test",
           "review",
           "revise"
-        ]
+        ],
+        "context": {
+          "tokens": "1791560",
+          "runs": 178
+        }
       }
     },
     "GET /api/jidoka.v1.JobService/ListJobs {\"sort\":\"JOB_SORT_UPDATED\",\"limit\":100}": {
@@ -5890,7 +6146,8 @@
                     "harness": "claude",
                     "model": "opus"
                   }
-                ]
+                ],
+                "contextTokens": "8750"
               },
               {
                 "name": "dry-run",
@@ -6031,7 +6288,8 @@
                     "harness": "claude",
                     "model": "opus"
                   }
-                ]
+                ],
+                "contextTokens": "8750"
               },
               {
                 "name": "publish",
@@ -6046,7 +6304,8 @@
                     "harness": "claude",
                     "model": "sonnet"
                   }
-                ]
+                ],
+                "contextTokens": "7850"
               },
               {
                 "name": "merge-gate",
@@ -6061,7 +6320,8 @@
                     "harness": "claude",
                     "model": "haiku"
                   }
-                ]
+                ],
+                "contextTokens": "9200"
               },
               {
                 "name": "merge",
@@ -6194,7 +6454,8 @@
                     "harness": "claude",
                     "model": "opus"
                   }
-                ]
+                ],
+                "contextTokens": "8750"
               },
               {
                 "name": "publish",
@@ -6209,7 +6470,8 @@
                     "harness": "claude",
                     "model": "sonnet"
                   }
-                ]
+                ],
+                "contextTokens": "7850"
               },
               {
                 "name": "merge-gate",
@@ -6224,7 +6486,8 @@
                     "harness": "claude",
                     "model": "haiku"
                   }
-                ]
+                ],
+                "contextTokens": "9200"
               },
               {
                 "name": "merge",
@@ -6362,7 +6625,8 @@
                     "harness": "claude",
                     "model": "opus"
                   }
-                ]
+                ],
+                "contextTokens": "8750"
               },
               {
                 "name": "publish",
@@ -6377,7 +6641,8 @@
                     "harness": "claude",
                     "model": "sonnet"
                   }
-                ]
+                ],
+                "contextTokens": "7850"
               },
               {
                 "name": "merge-gate",
@@ -6392,7 +6657,8 @@
                     "harness": "claude",
                     "model": "haiku"
                   }
-                ]
+                ],
+                "contextTokens": "9200"
               },
               {
                 "name": "merge",
@@ -6790,7 +7056,8 @@
                     "harness": "claude",
                     "model": "opus"
                   }
-                ]
+                ],
+                "contextTokens": "8750"
               },
               {
                 "name": "test",
@@ -6869,7 +7136,8 @@
                     "harness": "claude",
                     "model": "sonnet"
                   }
-                ]
+                ],
+                "contextTokens": "7850"
               },
               {
                 "name": "merge-gate",
@@ -6884,7 +7152,8 @@
                     "harness": "claude",
                     "model": "haiku"
                   }
-                ]
+                ],
+                "contextTokens": "9200"
               },
               {
                 "name": "merge",
@@ -7009,7 +7278,8 @@
                     "harness": "claude",
                     "model": "opus"
                   }
-                ]
+                ],
+                "contextTokens": "8750"
               },
               {
                 "name": "publish",
@@ -7142,7 +7412,8 @@
                     "harness": "claude",
                     "model": "opus"
                   }
-                ]
+                ],
+                "contextTokens": "8750"
               },
               {
                 "name": "test",
@@ -7304,7 +7575,8 @@
                     "harness": "claude",
                     "model": "opus"
                   }
-                ]
+                ],
+                "contextTokens": "8750"
               },
               {
                 "name": "publish",
@@ -7319,7 +7591,8 @@
                     "harness": "claude",
                     "model": "sonnet"
                   }
-                ]
+                ],
+                "contextTokens": "7850"
               },
               {
                 "name": "merge-gate",
@@ -7334,7 +7607,8 @@
                     "harness": "claude",
                     "model": "haiku"
                   }
-                ]
+                ],
+                "contextTokens": "9200"
               },
               {
                 "name": "merge",
@@ -7479,7 +7753,8 @@
                     "harness": "claude",
                     "model": "opus"
                   }
-                ]
+                ],
+                "contextTokens": "8750"
               },
               {
                 "name": "test",
@@ -7500,7 +7775,8 @@
                     "harness": "claude",
                     "model": "sonnet"
                   }
-                ]
+                ],
+                "contextTokens": "7850"
               },
               {
                 "name": "merge-gate",
@@ -7515,7 +7791,8 @@
                     "harness": "claude",
                     "model": "haiku"
                   }
-                ]
+                ],
+                "contextTokens": "9200"
               },
               {
                 "name": "merge",

@@ -2459,7 +2459,11 @@ type StepResult struct {
 	// error says why the step failed. It is empty when it did not.
 	Error string `protobuf:"bytes,9,opt,name=error,proto3" json:"error,omitempty"`
 	// agents are the agents the step ran, in order.
-	Agents        []*AgentRef `protobuf:"bytes,10,rep,name=agents,proto3" json:"agents,omitempty"`
+	Agents []*AgentRef `protobuf:"bytes,10,rep,name=agents,proto3" json:"agents,omitempty"`
+	// context_tokens estimates, at four bytes a token, what Jidoka put into the
+	// context of the step's agents before their task: the same parts as
+	// ContextTokens. It is 0 when no agent measured it.
+	ContextTokens int64 `protobuf:"varint,11,opt,name=context_tokens,json=contextTokens,proto3" json:"context_tokens,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2562,6 +2566,13 @@ func (x *StepResult) GetAgents() []*AgentRef {
 		return x.Agents
 	}
 	return nil
+}
+
+func (x *StepResult) GetContextTokens() int64 {
+	if x != nil {
+		return x.ContextTokens
+	}
+	return 0
 }
 
 // PipelineStep is a step of a job's pipeline, before any run does it.
@@ -3889,7 +3900,7 @@ const file_jidoka_v1_jobs_proto_rawDesc = "" +
 	"\aoutcome\x18\x01 \x01(\tR\aoutcome\x12\x18\n" +
 	"\asummary\x18\x02 \x01(\tR\asummary\x12\x1f\n" +
 	"\vfailed_step\x18\x03 \x01(\tR\n" +
-	"failedStep\"\x81\x03\n" +
+	"failedStep\"\xa8\x03\n" +
 	"\n" +
 	"StepResult\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12'\n" +
@@ -3902,7 +3913,8 @@ const file_jidoka_v1_jobs_proto_rawDesc = "" +
 	"\bduration\x18\b \x01(\v2\x19.google.protobuf.DurationR\bduration\x12\x14\n" +
 	"\x05error\x18\t \x01(\tR\x05error\x12+\n" +
 	"\x06agents\x18\n" +
-	" \x03(\v2\x13.jidoka.v1.AgentRefR\x06agentsB\t\n" +
+	" \x03(\v2\x13.jidoka.v1.AgentRefR\x06agents\x12%\n" +
+	"\x0econtext_tokens\x18\v \x01(\x03R\rcontextTokensB\t\n" +
 	"\a_tokensB\v\n" +
 	"\t_cost_usd\"O\n" +
 	"\fPipelineStep\x12\x12\n" +

@@ -76,6 +76,15 @@ export function formatTokens(value: number | undefined): string {
   return `${(count / 1_000_000).toFixed(1)}M`;
 }
 
+// contextPerRun is the context a run's agents started with, on average: the
+// estimated tokens over the runs that measured them. It is NaN when none did.
+export function contextPerRun(context: { tokens: number; runs: number } | undefined): number {
+  return context?.runs ? context.tokens / context.runs : NaN;
+}
+
+// contextTitle says what a context figure counts and that it is an estimate.
+export const contextTitle = "What Jidoka gives each agent before its task: its instructions with the factory’s rules and skills index, the router skill, and the repository’s CLAUDE.md and AGENTS.md. Estimated at 4 bytes a token.";
+
 // formatUSD formats a reported dollar amount: $0.004, $0.42, $12.50, $1,234.50.
 export function formatUSD(value: Figure): string {
   if (typeof value !== "number" || !Number.isFinite(value)) return "None yet";

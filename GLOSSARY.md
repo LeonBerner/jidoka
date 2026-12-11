@@ -128,6 +128,12 @@ The `core` skill. An agent reads it first, and it sends the agent to a playbook 
 principles that apply. Its review mode is for an agent that judges a change instead of making one.
 _Avoid_: dispatcher, orchestrator
 
+**Context tokens**:
+An estimate, at four bytes a token, of what Jidoka gives an agent before its task: its system
+prompt (where it works, `prompts/rules.md`, the skills index and the agent file's prompt), the
+router, and the repository's `CLAUDE.md` and `AGENTS.md`. A run's are its agents' added up.
+_Avoid_: context budget, prompt size
+
 **Route**:
 What an agent says about how it did its step, in `route.json`: the playbook it followed and why,
 the principles that changed a decision, the checks it ran, and the screens it changed. The pull
