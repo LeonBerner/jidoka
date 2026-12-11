@@ -34,7 +34,7 @@ export function hasOpenDialog(doc: Document | null = typeof document !== "undefi
 
 // isBareKey reports whether a keydown event is key pressed on its own, outside
 // a form field and with no dialog open, where a one-key shortcut may take it.
-function isBareKey(key: string, event: KeyEvent & { target: EventTarget | null }, doc: Document | null): boolean {
+export function isBareKey(key: string, event: KeyEvent & { target: EventTarget | null }, doc: Document | null): boolean {
   if (!event || event.defaultPrevented || event.isComposing || event.repeat) return false;
   if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return false;
   if (event.key !== key) return false;

@@ -17,9 +17,10 @@ export function JobsEmpty({ canRun }: { canRun: boolean }) {
   </EmptyState>;
 }
 
-// NoMatches is a filtered list with nothing in it, and the way back to all.
-export function NoMatches({ onClear }: { onClear: () => void }) {
-  return <EmptyState title="No jobs match these filters" action={<Button onClick={onClear}>Clear filters</Button>}>
-    <p>Other jobs are hidden by the state or source chosen above.</p>
+// NoMatches is a view with nothing in it, and the way back to every job: the
+// filters cleared, or else the view All.
+export function NoMatches({ filtered, onClear }: { filtered: boolean; onClear: () => void }) {
+  return <EmptyState title="No jobs in this view" action={<Button onClick={onClear}>{filtered ? "Clear filters" : "Show all jobs"}</Button>}>
+    <p>{filtered ? "The filters above hide every job in it." : "Jobs show up here as soon as one fits it."}</p>
   </EmptyState>;
 }

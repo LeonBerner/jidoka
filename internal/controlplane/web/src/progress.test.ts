@@ -1,24 +1,29 @@
 import { expect, test } from "vitest";
 import React from "react";
 import { staticHtml } from "./test-dom";
-import { getJob, Isolation, job, JobState, run, runner, runnerJob, RunState, StepState } from "./test-fixtures";
+import { getJob, Isolation, job, JobListView, JobService, JobState, pipelineStep, run, runner, runnerJob, RunState, StepState } from "./test-fixtures";
 import { JobsPage } from "@/jobs/jobs-page";
 import { JobView } from "@/job/page";
 
-// The board and the job page are rendered as HTML, as the browser first gets them.
-test("a running job shows its step, how long it has run and what it is doing", () => {
+// The jobs list and the job page are rendered as HTML, as the browser first gets them.
+test("a running job shows the step it is on, how long it has run and what its agent is doing", () => {
   const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60000).toISOString();
   const running = job({ id: "j_1", title: "Center the toasts", repository: "owner/repo", pipeline: "default", state: JobState.RUNNING, createdAt: minutesAgo(9), updatedAt: minutesAgo(1) });
+  const detail = getJob({ job: running, steps: ["checkout", "work", "publish"].map(name => pipelineStep({ name })), runs: [run({ id: "run_1", state: RunState.RUNNING, runner: "runner-1" })] });
   const progress = runnerJob({ runId: "run_1", jobId: "j_1", startedAt: minutesAgo(9), step: "work", stepStartedAt: minutesAgo(7), action: "Run go test ./..." });
-  const board = staticHtml(React.createElement(JobsPage, { jobs: [running], runners: [runner({ name: "runner-1", jobs: [progress] })], loaded: true }));
-  expect(board).toMatch(/<code data-slot="code"[^>]*data-step="true">work<\/code><span data-elapsed="true"[^>]*>7m \ds<\/span>/);
-  expect(board).toMatch(/<p data-action="true"[^>]*title="Run go test \.\/\.\.\.">Run go test \.\/\.\.\.<\/p>/);
+  const jobs = (on: typeof progress) => staticHtml(React.createElement(JobsPage, { runners: [runner({ name: "runner-1", jobs: [on] })] }), answered => {
+    answered(JobService.method.listJobs, { jobs: [running], total: 1 }, { view: JobListView.BOARD, doneLimit: 50 });
+    answered(JobService.method.getJob, detail, { jobId: "j_1" });
+  });
 
-  expect(board, "the running card is marked so it can show it is live").toMatch(/<li data-job-card="j_1" data-state="running"/);
-  expect(board, "its state badge is the one thing that moves").toMatch(/data-andon="running"[^>]*><svg[^>]*animate-spin-running[^>]*>.*?<\/svg>Running</);
+  const live = jobs(progress);
+  expect(live).toMatch(/<li data-step="work" data-state="running"[^>]*>.*?<span[^>]*>7m \ds<\/span><\/li>/);
+  expect(live).toMatch(/data-preview-now="true"[^>]*><code[^>]*>work<\/code><span[^>]*title="Run go test \.\/\.\.\.">Run go test \.\/\.\.\.<\/span>/);
+  expect(live, "its row lights its steps").toMatch(/data-job-lamps="true" role="img" aria-label="Steps: checkout passed, work running, publish pending"/);
+  expect(live, "its state icon is the one thing that moves").toMatch(/<li data-job-row="j_1" data-state="running"[^>]*><svg[^>]*animate-spin-running/);
 
-  const quiet = staticHtml(React.createElement(JobsPage, { jobs: [running], runners: [runner({ name: "runner-1", jobs: [{ ...progress, step: "", action: "" }] })], loaded: true }));
-  expect(quiet, "a job with no progress yet shows none").not.toMatch(/data-now-doing/);
+  const quiet = jobs({ ...progress, step: "", action: "" });
+  expect(quiet, "a job with no progress yet shows none").not.toMatch(/data-preview-now/);
 });
 
 test("a run that saved its change as a patch offers it from the job page", () => {

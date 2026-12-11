@@ -4,8 +4,8 @@
 // says which reads have gone stale, and the cache asks for them again.
 //
 //   WatchJobs  mounted once for the signed-in app (useLiveJobs). It names each
-//              job that changes, and the job board, the list, the inbox, the
-//              stats and every open job that mentions it are read again.
+//              job that changes, and the jobs list, the inbox, the stats and
+//              every open job that mentions it are read again.
 //   WatchJob   mounted on the job page (useLiveJob). It carries the job's
 //              event log and names each run that changes, so a run's events
 //              are read again from the cursor the cache holds.

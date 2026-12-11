@@ -345,8 +345,8 @@ How pause and resume work:
    `details` file. Unlike failure checkpoints, if a gate checkpoint exceeds `4 MiB` or the git
    snapshot fails, the run fails immediately instead of parking an unresumable job. Otherwise the
    runner frees its slot, deletes its workspace, and the control plane moves the job to `waiting`.
-2. **Notifications and visibility:** Waiting jobs appear in the Board's **Review** column with a
-   `Gate` badge, increment the Dashboard's waiting count, and show a **Gate** panel on the job
+2. **Notifications and visibility:** Waiting jobs appear under **Needs a person** on Jobs, as
+   **Needs approval**, increment the Dashboard's waiting count, and show a **Gate** panel on the job
    page (displaying `message`, `details` in a safe `<pre>` block, timeout info, and **Approve** /
    **Deny** controls with an optional reason). If `notify.webhook` is set, Jidoka posts an alert
    with the static `gate.message` and job URL (never `details`). Jobs started from
@@ -431,8 +431,8 @@ How triggers work:
   and the combined graph of `trigger` steps and `on_merge` edges must contain no cycles (a cycle
   such as `A -> B -> A` fails factory load/reload).
 - **Parent/child links and reruns:** The parent's job page lists its direct children (ID, pipeline,
-  state, link), the child's job page links back to its parent, and Board cards display each job's
-  pipeline badge. Rerunning a parent from scratch can fire its `trigger` steps again; resuming after
+  state, link), the child's job page links back to its parent, and each row on Jobs shows the job's
+  pipeline. Rerunning a parent from scratch can fire its `trigger` steps again; resuming after
   a gate skips earlier steps and does not re-fire pre-gate triggers.
 
 ### Worked example: Issue to production
@@ -543,7 +543,7 @@ own way and adds its own instructions.
 | `agy` | Google's Antigravity CLI: `agy --print <prompt> --output-format stream-json --dangerously-skip-permissions`, with the system prompt first in the prompt, since agy takes no separate one. Gemini models such as `gemini-4-neon-high`. agy reports tokens but no cost |
 
 The web app shows which agent runs each step, on which harness and model: on the New job
-form, on the job page, and on running jobs on the board and the Runners page.
+form, on the job page, and on running jobs on the Runners page.
 Jidoka reads this from the step's `agent:` or from `jidoka agent <name>` in its command
 or in a script from `scripts/` that it runs. Once a step has run, it shows what actually ran,
 which `jidoka agent` records.
