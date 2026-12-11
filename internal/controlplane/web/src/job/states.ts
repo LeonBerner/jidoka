@@ -2,7 +2,7 @@ import { CircleDashed, GitMerge, Minus, type LucideIcon } from "lucide-react";
 import { PullRequestState, type Job } from "@/gen/jidoka/v1/jobs_pb";
 import type { JobStateName } from "../jobs";
 import type { AndonState } from "@/components/ui/status";
-import { stepTime, type StepStateName, type StepView } from "../step-log";
+import { stepTime, type RunOutcome, type StepStateName, type StepView } from "../step-log";
 
 // jobAndon is how a job's UI state (jobState in jobs.ts) reads on the andon:
 // the token family, and the word when it is not the family's own. A job whose
@@ -70,7 +70,22 @@ export function stepTone(state: StepStateName): string {
   return "text-text-tertiary";
 }
 
-// stoppedStep says whether a step ended the attempt: the step to open first.
-export function stoppedStep(state: StepStateName): boolean {
-  return state === "failed" || state === "timed_out" || state === "denied";
+// runAndon is the andon state of where a run stands, for the line a run that
+// is not open shows.
+const runs: Record<RunOutcome, AndonState> = {
+  queued: "queued",
+  running: "running",
+  waiting: "attention",
+  approved: "done",
+  succeeded: "done",
+  failed: "stopped",
+  denied: "stopped",
+  timed_out: "stopped",
+  interrupted: "stopped",
+  cancelled: "cancelled",
+  unknown: "cancelled",
+};
+
+export function runAndon(outcome: RunOutcome): AndonState {
+  return runs[outcome];
 }

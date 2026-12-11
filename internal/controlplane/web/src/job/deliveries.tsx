@@ -1,5 +1,5 @@
 import React from "react";
-import { Panel, PanelSection } from "@/components/ui/panel";
+import { Section } from "./section";
 import { StatusIcon } from "@/components/ui/status-icon";
 import type { Delivery } from "@/gen/jidoka/v1/jobs_pb";
 import { timestampISO, timestampMillis } from "@/lib/timestamp";
@@ -36,7 +36,7 @@ function retryWords(delivery: Delivery, now: number): string {
 
 function Row({ delivery, now }: { delivery: Delivery; now: number }) {
   const state = delivery.givenUp ? "stopped" : "queued";
-  return <PanelSection data-delivery={delivery.kind} data-given-up={delivery.givenUp || undefined} className="gap-1">
+  return <li data-delivery={delivery.kind} data-given-up={delivery.givenUp || undefined} className="flex flex-col gap-1 py-3 first:pt-0">
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
       <p className="flex min-w-0 items-center gap-2 text-base font-medium text-text-primary">
         <StatusIcon state={state} />
@@ -48,7 +48,7 @@ function Row({ delivery, now }: { delivery: Delivery; now: number }) {
     </div>
     {delivery.lastError && <p data-delivery-error className="max-w-(--size-prose) text-sm text-pretty break-words whitespace-pre-wrap text-text-secondary">{delivery.lastError}</p>}
     <p className="text-xs text-text-tertiary">{attemptsWords(delivery.attempts)}</p>
-  </PanelSection>;
+  </li>;
 }
 
 // Deliveries is what Jidoka could not send for the job and is still trying to send, or has
@@ -57,7 +57,9 @@ export function Deliveries({ deliveries }: { deliveries: Delivery[] }) {
   const trouble = deliveries.filter(isTrouble);
   const now = useNow(trouble.length > 0);
   if (!trouble.length) return null;
-  return <Panel data-deliveries title="Not delivered">
-    {trouble.map((delivery, index) => <Row key={`${delivery.kind}:${timestampISO(delivery.createdAt)}:${index}`} delivery={delivery} now={now} />)}
-  </Panel>;
+  return <Section data-deliveries title="Not delivered">
+    <ol className="m-0 list-none p-0 [&>li+li]:border-t [&>li+li]:border-border-subtle">
+      {trouble.map((delivery, index) => <Row key={`${delivery.kind}:${timestampISO(delivery.createdAt)}:${index}`} delivery={delivery} now={now} />)}
+    </ol>
+  </Section>;
 }

@@ -9,7 +9,8 @@ import { durationMillis, timestampISO } from "@/lib/timestamp";
 import { relativeTime } from "../display";
 import { formatDuration, noPullRequest, sourceLink, sourceLinkText, type JobStateName } from "../jobs";
 import { PRChip } from "../pr-chip";
-import { jobHref } from "../routes";
+import { RiskBadge } from "../risk-badge";
+import { navHref } from "../routes";
 import { Source } from "../source-mark";
 import { spend, spendTitle } from "../step-log";
 
@@ -26,8 +27,9 @@ function jobInputs(job: Job): [string, string][] {
 }
 
 // JobFacts is what the job is and where it stands, under its title: one
-// inline list an operator scans across.
-export function JobFacts({ job, state, parentId, runsOn, runs, figures }: { job: Job; state: JobStateName; parentId: string; runsOn: string[]; runs: Run[]; figures?: JobFigures }) {
+// inline list an operator scans across. A queued job's labels show where it
+// says what it waits for, so they are left out here while it waits.
+export function JobFacts({ job, state, runs, figures }: { job: Job; state: JobStateName; runs: Run[]; figures?: JobFigures }) {
   const original = sourceLink(job);
   const inputs = jobInputs(job);
   const elapsedMillis = durationMillis(figures?.elapsed) ?? 0;
@@ -35,22 +37,21 @@ export function JobFacts({ job, state, parentId, runsOn, runs, figures }: { job:
   const costUnknown = runs.some(run => run.steps.some(step => step.costUnknown));
   const spent = figures ? spend({ tokens: figures.tokens, costUsd: figures.costUsd, costUnknown }) : "";
   return <DescriptionList label="Job" layout="inline" data-job-facts>
+    <Description term="Project">{job.repository}</Description>
+    {job.baseBranch && <Description term="Base branch"><Code>{job.baseBranch}</Code></Description>}
+    <Description term="Pipeline"><TextLink href={navHref("pipelines")} className="font-mono">{job.pipeline}</TextLink></Description>
+    {inputs.length > 0 && <Description term="Inputs">{inputs.map(([name, value]) => <span key={name} data-job-input className="inline-flex items-baseline gap-1"><Code>{name}</Code><span>{value}</span></span>)}</Description>}
+    {job.runsOn.length > 0 && state !== "queued" && <Description term="Runs on">{job.runsOn.map(label => <Badge key={label} data-runner-label>{label}</Badge>)}</Description>}
     <Description term="Source">
       <Source source={job.source} />
       {original && <TextLink href={original} external>{sourceLinkText(original)}</TextLink>}
     </Description>
-    {parentId && <Description term="Parent job"><TextLink href={jobHref(parentId)} className="font-mono">{parentId}</TextLink></Description>}
-    <Description term="Repository">{job.repository}</Description>
-    {job.baseBranch && <Description term="Base branch"><Code>{job.baseBranch}</Code></Description>}
-    <Description term="Pipeline"><Code>{job.pipeline}</Code></Description>
-    {runsOn.length > 0 && <Description term="Runs on">{runsOn.map(label => <Badge key={label} data-runner-label>{label}</Badge>)}</Description>}
-    {inputs.length > 0 && <Description term="Inputs">{inputs.map(([name, value]) => <span key={name} data-job-input className="inline-flex items-baseline gap-1"><Code>{name}</Code><span>{value}</span></span>)}</Description>}
-    <Description term="Pull request">
-      {job.pullRequest ? <><PRChip job={job} />{job.pullRequest.stateChangedAt && <span className="text-text-secondary"><Time value={job.pullRequest.stateChangedAt} /></span>}</> : noPullRequest(state)}
-    </Description>
-    {elapsed && <Description term="Run time"><span title="Combined run time across attempts, excluding wait time">{elapsed}</span></Description>}
-    {spent && <Description term="Spend"><span title={spendTitle(costUnknown)}>{spent}</span></Description>}
     <Description term="Started by">{job.createdBy}</Description>
     <Description term="Created"><Time value={job.createdAt} /></Description>
+    <Description term="Pull request">
+      {job.pullRequest ? <><PRChip job={job} /><RiskBadge job={job} />{job.pullRequest.stateChangedAt && <span className="text-text-secondary"><Time value={job.pullRequest.stateChangedAt} /></span>}</> : noPullRequest(state)}
+    </Description>
+    {elapsed && <Description term="Run time"><span title="Combined run time across runs, excluding wait time">{elapsed}</span></Description>}
+    {spent && <Description term="Spend"><span title={spendTitle(costUnknown)}>{spent}</span></Description>}
   </DescriptionList>;
 }

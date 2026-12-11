@@ -1,46 +1,32 @@
-import React, { Fragment, type ReactNode } from "react";
+import React, { useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@connectrpc/connect-query";
-import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Notice } from "@/components/ui/notice";
-import { HistoryKind, JobService, StepState, type GetJobResponse, type PipelineStep, type Run } from "@/gen/jidoka/v1/jobs_pb";
+import { HistoryKind, JobService, type GetJobResponse } from "@/gen/jidoka/v1/jobs_pb";
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import type { Isolation } from "@/gen/jidoka/v1/runners_pb";
-import { harnessList, isolationNeed, labelList, runnerNeeds } from "../agents";
+import { harnessList, isolationNeed, labelList, runnerNeeds, waitingForRunner } from "../agents";
+import { useNow } from "../display";
 import { useLiveJob } from "../live";
 import { errorText, useRetry } from "../query";
-import { failureReason, isFinished, jobState, waitingForPlace, type JobStateName } from "../jobs";
-import { groupExecutions, pipeline } from "../step-log";
-import { CancelJob, DeleteJob, RunAgain } from "./actions";
-import { Attempt } from "./attempt";
-import { ChainedPipelines } from "./chained";
+import { failureReason, isFinished, jobState, waitingForPlace } from "../jobs";
+import { blankStep, runViews } from "../step-log";
+import { CancelJob, DeleteJob, RunAgain, StartLikeThis } from "./actions";
 import { Deliveries } from "./deliveries";
 import { JobFacts } from "./facts";
 import { GatePanel } from "./gate-panel";
-import { BackToJobs, JobHeader } from "./header";
+import { JobHeader } from "./header";
 import { History } from "./history";
-import { MergeGatePanel } from "./merge-gate";
-import { FailurePanel, Prompt, ResultPanel } from "./outcome";
-import { Pipeline } from "./pipeline";
+import { LinkedJobs } from "./linked-jobs";
+import { HeldMerge, MergeGateVerdict } from "./merge-gate";
+import { FailurePanel, Prompt, Queued, ResultPanel } from "./outcome";
+import { PlannedSteps, RunList } from "./run-list";
+import { firstChoice, pickStep, pickTab, resumableSteps, runsColumn, selectionOf } from "./runs";
 import { JobSkeleton } from "./skeleton";
+import { StepPanel } from "./step-panel";
+import { useRunsEvents } from "./use-runs-events";
 
 export { formatCountdown } from "./gate-panel";
-
-// resumableStep returns the failed step name when a failed job's latest run
-// failed past checkout and persisted a workspace checkpoint.
-export function resumableStep(state: JobStateName, latestRun: Run | undefined, pipelineSteps: PipelineStep[] = []): string {
-  if (state !== "failed" || !latestRun || !latestRun.hasCheckpoint) return "";
-  const step = latestRun.failedStep || latestRun.steps.find(result => result.state === StepState.FAILED || result.state === StepState.TIMED_OUT)?.name || "";
-  if (!step || step === "checkout") return "";
-  const ordered = (pipelineSteps.length ? pipelineSteps : latestRun.steps).map(entry => entry.name);
-  if (ordered.length > 0) {
-    const index = ordered.indexOf(step);
-    const checkoutIndex = ordered.indexOf("checkout");
-    if (index <= 0) return "";
-    if (checkoutIndex >= 0 && index <= checkoutIndex) return "";
-  }
-  return step;
-}
 
 // waitingWarning says why a queued job cannot start: no online runner has the
 // harness its agents run, the labels it targets or the isolation its pipeline
@@ -54,12 +40,9 @@ function waitingWarning(waitingFor: string[], waitingForLabels: string[], waitin
   return "";
 }
 
-// Frame is the page's column, the same around every state of it.
+// Frame is the page's column while the job loads, or when it cannot be shown.
 function Frame({ children }: { children: ReactNode }) {
-  return <div data-job-page className="flex min-w-0 flex-col gap-6 px-4 pt-6 pb-12 md:px-8">
-    <BackToJobs />
-    {children}
-  </div>;
+  return <div data-job-page className="flex min-w-0 flex-col gap-6 px-4 pt-6 pb-12 md:px-8">{children}</div>;
 }
 
 type JobViewProps = {
@@ -70,67 +53,105 @@ type JobViewProps = {
   retrying?: boolean;
 };
 
-// JobView is one job: its title and actions, the facts about it, the gate it
-// waits at or why it failed, then each attempt, newest first, the jobs it
-// chained, and its history. What it does to the job, such as cancelling it, is
-// read back by the page that loaded it, through the cache.
+// JobView is one job. Under its title and facts, it reads as runs, then
+// steps, then what the picked step did: the runs column on the left, newest
+// first, and the step panel on the right. A decision waiting on a person, or
+// why the job stopped, comes before the step panel, and on a phone before the
+// runs. What it does to the job, such as cancelling it, is read back by the
+// page that loaded it, through the cache.
 export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, retrying = false }: JobViewProps) {
-  const { job, history, runs, figures, steps: pipelineSteps, waitingForHarnesses: waitingFor, waitingForLabels, waitingForIsolation, children, deliveries } = detail;
+  const { job, history, runs, figures, steps: planned, waitingForHarnesses: waitingFor, waitingForLabels, waitingForIsolation, children, deliveries } = detail;
+  const [choice, setChoice] = useState(firstChoice);
+  const stepColumn = useRef<HTMLDivElement>(null);
+  const latest = runs.at(-1);
+  const picked = choice.step?.latestRunId === latest?.id ? runs.find(run => run.id === choice.step?.runId) : undefined;
+  const { eventsByRun, error: eventsError, retry: retryEvents } = useRunsEvents([...new Set([latest, picked])].filter(run => run !== undefined));
+  const state = jobState(job);
+  const views = runViews(runs, eventsByRun, { job, history, planned, held: state === "needs_you" });
+  const now = useNow(views.some(view => view.outcome === "running"));
   if (!job) return <Frame><ErrorBanner message="The control plane sent no job." /></Frame>;
+
+  const selection = selectionOf(choice, views);
+  const selected = views.find(view => view.run.id === selection?.runId);
+  const step = selected?.steps.find(each => each.name === selection?.step);
   const canRun = role !== UserRole.VIEWER;
   const isAdmin = role === UserRole.ADMIN;
-  const state = jobState(job);
   const finished = isFinished(state);
   const canCancel = !finished || state === "needs_you";
   const prompt = history.find(entry => entry.kind === HistoryKind.REQUEST)?.body || "";
   const result = [...runs].reverse().map(run => run.report?.summary ?? "").find(Boolean) ?? "";
   const failure = state === "failed" ? failureReason(history) : "";
-  const grouped = groupExecutions(runs);
-  const executions = grouped
-    .map((group, index) => ({ ...group, nextExecutionStartedAt: grouped[index + 1]?.runs[0]?.startedAt }))
-    .reverse();
-  const retryStep = resumableStep(state, runs[runs.length - 1], pipelineSteps);
+  const resumable = resumableSteps(state, latest, planned);
   const warning = waitingWarning(waitingFor, waitingForLabels, waitingForIsolation);
+  const queued = job.waitingForProjectCap ? waitingForPlace(job) : waitingForRunner(waitingFor, waitingForLabels, waitingForIsolation);
+  // A picked step shows at the top of the step panel. When that top is off
+  // screen or low on it, as under the runs on a phone, the panel comes into
+  // view, or the pick would change nothing a person can see.
+  const showPanel = () => requestAnimationFrame(() => {
+    const top = stepColumn.current?.getBoundingClientRect().top ?? 0;
+    if (top < 0 || top > window.innerHeight / 2) stepColumn.current?.scrollIntoView?.({ block: "start" });
+  });
+  const pick = (runId: string, name?: string) => {
+    setChoice(current => pickStep(current, views, runId, name));
+    showPanel();
+  };
+  const showChanges = (runId: string) => {
+    setChoice(current => pickTab(pickStep(current, views, runId), "changes"));
+    showPanel();
+  };
 
-  return <Frame>
-    {error && <ErrorBanner message={error} onRetry={onRetry} retrying={retrying} />}
-    <JobHeader job={job} state={state}>
-      {canRun && finished && <RunAgain jobId={job.id} fromStep={retryStep} />}
-      {canRun && canCancel && <CancelJob jobId={job.id} />}
-      {isAdmin && finished && <DeleteJob jobId={job.id} />}
-    </JobHeader>
-    {state === "waiting" && <GatePanel key={`${job.id}:${job.gate?.step ?? ""}`} job={job} canRun={canRun} />}
-    {failure && <FailurePanel reason={failure} />}
-    <JobFacts job={job} state={state} parentId={job.parentId} runsOn={job.runsOn} runs={runs} figures={figures} />
-    {warning && <Notice state="attention">{warning}</Notice>}
-    <MergeGatePanel job={job} />
-    {result && !failure && finished && <ResultPanel result={result} />}
-    {prompt && <Prompt text={prompt} />}
-    {executions.length ? executions.map(({ runs: execRuns, number, nextExecutionStartedAt }, index) => <Fragment key={execRuns[0].id}>
-      <Attempt
-        runs={execRuns}
-        number={number}
-        pipelineSteps={index === 0 ? pipelineSteps : null}
-        waitingFor={index === 0 ? waitingFor : []}
-        waitingForLabels={index === 0 ? waitingForLabels : []}
-        waitingForIsolation={index === 0 ? waitingForIsolation : undefined}
-        held={index === 0 && state === "needs_you"}
-        job={job}
-        history={history}
-        isLatest={index === 0}
-        nextExecutionStartedAt={nextExecutionStartedAt}
-      />
-      {index === 0 && <ChainedPipelines children={children} parentTitle={job.title} />}
-    </Fragment>) : <>
-      <EmptyState title="No attempt yet">
-        <p>{job.waitingForProjectCap ? waitingForPlace(job) : "Waiting for a runner"}. The first attempt shows here once a runner takes the job.</p>
-      </EmptyState>
-      {pipelineSteps.length > 0 && <Pipeline nodes={pipeline(pipelineSteps, [], "")} ariaLabel="Planned pipeline" />}
-      <ChainedPipelines children={children} parentTitle={job.title} />
-    </>}
-    <Deliveries deliveries={deliveries} />
-    <History entries={history} />
-  </Frame>;
+  const decisions = [
+    state === "waiting" && <GatePanel key={`gate:${job.gate?.step ?? ""}`} job={job} canRun={canRun} />,
+    state === "needs_you" && <HeldMerge key="held" job={job} />,
+    failure && <FailurePanel key="failure" reason={failure} />,
+    (state === "queued" || !runs.length) && <Queued key="queued" words={queued} runsOn={job.runsOn} />,
+    warning && <Notice key="warning" state="attention">{warning}</Notice>,
+  ].filter(Boolean);
+
+  return <div data-job-page className="flex min-w-0 flex-col">
+    <div className="flex min-w-0 flex-col gap-4 px-4 pt-6 pb-5 md:px-8">
+      {error && <ErrorBanner message={error} onRetry={onRetry} retrying={retrying} />}
+      <JobHeader job={job} state={state}>
+        {canRun && finished && <StartLikeThis jobId={job.id} />}
+        {canRun && finished && <RunAgain jobId={job.id} primary={!resumable.length} />}
+        {canRun && canCancel && <CancelJob jobId={job.id} />}
+        {isAdmin && finished && <DeleteJob jobId={job.id} />}
+      </JobHeader>
+      <JobFacts job={job} state={state} runs={runs} figures={figures} />
+    </div>
+    <div data-job-body className="grid min-w-0 border-t border-border-subtle lg:grid-cols-[auto_minmax(0,1fr)]">
+      {decisions.length > 0 && <div data-decisions className="flex min-w-0 flex-col gap-4 px-4 pt-5 md:px-8 lg:col-start-2 lg:row-start-1 lg:pl-6">{decisions}</div>}
+      <div data-runs-column className="flex min-w-0 flex-col gap-6 border-b border-border-subtle px-2 py-5 md:px-6 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:w-72 lg:border-r lg:border-b-0 lg:px-3">
+        {views.length
+          ? <RunList entries={runsColumn(views, selection)} selection={selection} now={now} queued={queued} loaded={eventsByRun} onPick={pick} onChanges={showChanges} />
+          : <div data-no-run className="flex min-w-0 flex-col gap-3">
+            <p className="px-2 text-sm text-pretty text-text-secondary">No run yet. The first run shows here once a runner takes the job.</p>
+            <PlannedSteps steps={planned.map(each => blankStep(each.name, "pending", { agents: each.agents }))} now={now} />
+          </div>}
+        <LinkedJobs parentId={job.parentId} children={children} parentTitle={job.title} />
+      </div>
+      <div ref={stepColumn} data-step-column className="flex min-w-0 scroll-mt-(--size-row-touch) flex-col gap-6 px-4 pt-5 pb-12 md:px-8 lg:col-start-2 lg:pl-6">
+        {selected && selection && <StepPanel
+          view={selected}
+          step={step}
+          tab={selection.tab}
+          onTab={tab => setChoice(current => pickTab(current, tab))}
+          now={now}
+          loaded={selected.run.id in eventsByRun}
+          error={eventsError}
+          onRetry={retryEvents}
+          jobId={job.id}
+          rerunFrom={canRun && selected.run.id === latest?.id && resumable.includes(step?.name ?? "")}
+          pullRequest={job.pullRequest}
+        />}
+        {result && !failure && finished && <ResultPanel result={result} />}
+        {state !== "needs_you" && <MergeGateVerdict job={job} />}
+        {prompt && <Prompt text={prompt} />}
+        <Deliveries deliveries={deliveries} />
+        <History entries={history} />
+      </div>
+    </div>
+  </div>;
 }
 
 // JobPage loads one job and keeps it current from the job's stream. The job is

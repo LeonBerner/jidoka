@@ -530,7 +530,7 @@ tokens and cost the harness reports. The step fails when the agent exits non-zer
 It also records the agent's context tokens: an estimate, at four bytes a token, of what Jidoka
 gives the agent before its task. That is the system prompt above, `skills/core/SKILL.md`, and
 the `CLAUDE.md` and `AGENTS.md` at the root of the repository, which the rules tell the agent to
-follow; a `CLAUDE.md` linked to `AGENTS.md` counts once. The job page shows each attempt's, and the
+follow; a `CLAUDE.md` linked to `AGENTS.md` counts once. The job page shows each run's, and the
 Dashboard's **Spending** view shows the context a run starts with beside what runs cost, so a
 factory whose rules and skills grow shows it there. It is an estimate: a harness counts tokens its
 own way and adds its own instructions.
@@ -687,7 +687,7 @@ change: `git format-patch` of the commits beyond `$JIDOKA_BASE_REF` (defaulting 
 the control directory. `format-patch` skips merge commits, so when the branch has one, for
 example where the job merged the base branch in to resolve a conflict, the patch is one commit
 of everything the branch changed since it forked from `$JIDOKA_BASE_REF`, resolution included.
-The control plane keeps it with the run, and the job page links to it. Download it and apply
+The control plane keeps it with the run, and the job page shows it under the run's Changes. Download it and apply
 it with `git am`, then push it yourself, without running the agent again. Any step can leave `change.patch` the same way. A patch over 4 MiB is not kept.
 
 When any step fails, the job's result is the step's error and the last line the step wrote

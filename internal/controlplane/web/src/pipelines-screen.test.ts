@@ -258,8 +258,8 @@ test("while the factory loads the page shows its own layout: pipeline panels wit
 });
 
 test("Pipelines draws on the tokens alone: no legacy class, colour literal or length in its JSX, and its styles.css blocks are gone", () => {
-  const sources = scanned(import.meta.glob<string>(["./settings/pipelines/*", "./job/pipeline.tsx", "./components/ui/pipeline-strip.tsx", "./agent-badge.tsx"], { query: "?raw", import: "default", eager: true }),
-    "./settings/pipelines/", "./job/pipeline.tsx", "./components/ui/pipeline-strip.tsx", "./agent-badge.tsx");
+  const sources = scanned(import.meta.glob<string>(["./settings/pipelines/*", "./components/ui/pipeline-strip.tsx", "./agent-badge.tsx"], { query: "?raw", import: "default", eager: true }),
+    "./settings/pipelines/", "./components/ui/pipeline-strip.tsx", "./agent-badge.tsx");
   const legacy = /(?<![\w-])(?:pill|list|empty|page-note|page-sub|page-warning|factory-warning|label|panel|pipeline-[\w-]+|inspector(?:-[\w-]+)?|step-[\w-]+|agent-[\w-]+|settings-[\w-]+|runner-label|skeleton(?:-[\w-]+)?|state-working|chart-title)(?![\w-])/;
   for (const [file, source] of sources) {
     const code = source.replace(/\/\/.*$/gm, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");

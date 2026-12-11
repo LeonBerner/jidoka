@@ -42,16 +42,16 @@ async function fetchEvents(transport: Transport, runId: string, { client, queryK
   }
 }
 
-// useRunsEvents reads events for every run in one logical execution. A run's
+// useRunsEvents reads the events of the runs the page shows open. A run's
 // events are read when it is shown and again each time the job's stream says the
 // run sent more, so a run that ended has had its last events read by the notice
-// of its end. A read that failed is asked again by retry. The events of a run
-// already read are kept, so coming back to a job, or a continuation run starting
-// after a gate, shows its earlier log at once.
+// of its end. eventsByRun holds a run once its events have been read. A read
+// that failed is asked again by retry. The events of a run already read are
+// kept, so coming back to a job, or to a run, shows its log at once.
 export function useRunsEvents(runs: Run[] = []) {
   const client = useQueryClient();
   const transport = useTransport();
-  const { error, loaded, eventsByRun } = useQueries({
+  const { error, eventsByRun } = useQueries({
     queries: runs.map(run => ({
       queryKey: eventsKey(transport, run.id),
       queryFn: (context: QueryFunctionContext<ReturnType<typeof eventsKey>>) => fetchEvents(transport, run.id, context),
@@ -61,13 +61,14 @@ export function useRunsEvents(runs: Run[] = []) {
       const eventsByRun: Record<string, RunEvent[]> = {};
       let error = "";
       runs.forEach((run, index) => {
-        eventsByRun[run.id] = results[index].data?.events ?? [];
+        const events = results[index].data?.events;
+        if (events) eventsByRun[run.id] = events;
         error = errorText(results[index].error) || error;
       });
-      return { eventsByRun, error, loaded: runs.length > 0 && results.every(result => result.data !== undefined) };
+      return { eventsByRun, error };
     },
   });
   const retry = () => Promise.all(runs.map(run => client.refetchQueries({ queryKey: eventsKey(transport, run.id), exact: true, predicate: query => query.state.status === "error" })));
 
-  return { eventsByRun, error, loaded, retry };
+  return { eventsByRun, error, retry };
 }

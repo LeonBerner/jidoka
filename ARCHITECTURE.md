@@ -58,14 +58,17 @@ A project is a repository Jidoka works on: listed in `github.repositories` or ad
 Settings (stored in the `projects` table, active with no restart). Edits to `config.yaml` or
 `factory/` apply live via `jidoka reload` (`jidoka.v1.PipelineService/Reload`).
 
-A job page shows each step's state (including `waiting` on a gate and `Held` on `merge` when
-waiting for a person), a **Gate** panel with the gate's message, safe `<pre>` details, and
-**Approve** / **Deny** controls (for `admin`/`member` roles), parent and direct child job links,
-any merge-gate verdict, and live output for every run. **Run again** adds an entry to the job and
-queues a new run on the same branch (and failed runs with a saved checkpoint can resume from a
-specific step; when the checkpoint cannot be saved, for example because it exceeds `4 MiB`, the
-failed step's error says so). The **New job** form renders fields for any declared pipeline inputs and sends
-`JobService/CreateJob`. Jobs start from the web app, [run API](docs/run-api.md),
+A job page reads as runs, then steps, then what the picked step did: every run, newest first,
+with its steps and each step's state (including `waiting` on a gate and `Held` on `merge` when
+waiting for a person), and beside them the picked step's live log and the change its run kept.
+A decision comes first: a **Gate** panel with the gate's message, safe `<pre>` details, and
+**Approve** / **Deny** controls (for `admin`/`member` roles), or a pull request the merge gate
+held for a person. Parent and direct child job links sit under the runs. **Run again** adds an
+entry to the job and queues a new run on the same branch (and a failed run with a saved
+checkpoint can rerun from a picked step; when the checkpoint cannot be saved, for example
+because it exceeds `4 MiB`, the failed step's error says so). **Start one like this** opens the
+**New job** form filled from the job. The form renders fields for any declared pipeline inputs
+and sends `JobService/CreateJob`. Jobs start from the web app, [run API](docs/run-api.md),
 [MCP](docs/mcp.md) (`POST /mcp`), automations, linked triggers (`trigger:` / `on_merge:`), or
 [Linear](docs/linear.md).
 

@@ -202,9 +202,9 @@ The step lamp is Ledger's one signature detail. `StepLamp` in `components/ui/ste
 A lamp is colour alone, so it always carries its state's word (`andon` in `status.ts`) for a screen reader, after the
 label when there is one. It never blinks or pulses.
 
-Use it wherever a job's steps appear as a row of states. Today that is each node of a job's pipeline strip, a chained
-job's included, and each job on Home's line, labelled. A row in the step list under the strip keeps its state icon, because that is where a person reads
-what each step did, and the icon's shape tells the states apart without colour.
+Use it wherever a job's steps appear as a row of states. Today that is each linked job under a job's runs, each job
+on Home's line, labelled, and each live job in the Jobs list. A step on a run's timeline keeps its state icon, because
+that is where a person reads what each step did, and the icon's shape tells the states apart without colour.
 
 ## Motion
 
@@ -325,9 +325,20 @@ what the bar has no room for: Search, Settings and Sign out. A phone has no inse
 room a phone cannot spare: the page runs edge to edge on the surface between the two bars, and the document scrolls,
 so the browser can fold its own bars away as you read.
 
+### Job detail
+
+A job reads as runs, then steps, then what the picked step did. Under the title and its facts, the runs column lists
+every run, newest first: the latest and the one whose step is shown are open, with their steps as a timeline (state
+icon, name, agent, time), and each other run is one line that says how it ended. A merge gate run is named as one,
+and linked jobs sit under the runs. Beside them, the step panel shows the picked step: **Log**, what it printed, and
+**Changes**, the patch its run kept when it could not push. Until a person picks a step, the panel shows the one
+running, waiting on a person or that stopped the latest run. A decision comes before both, a gate to approve or a
+pull request held for a person, so on a phone it leads the page, and picking a step brings the panel into view.
+`src/job/runs.ts` holds the pick and the order of the runs.
+
 ### Addresses
 
-Each page has one address: `#/home`, `#/jobs`, `#/jobs/<id>`, `#/new`, `#/pipelines`, `#/agents`,
+Each page has one address: `#/home`, `#/jobs`, `#/jobs/<id>`, `#/new` (`#/new?from=<id>` fills it from that job), `#/pipelines`, `#/agents`,
 `#/automations`, `#/evals`, `#/runners`, `#/insights` and `#/settings/<page>`. An address the app does not know opens
 Home in place, and so do `#/inbox` and `#/dashboard`, which Home and Insights replaced: nothing redirects them. One
 that moved goes through `redirectFor` in `src/routes.ts`, which replaces it in place so Back does not return to it:
@@ -345,7 +356,7 @@ to do: the line has stopped and a person must act, as when runs are queued and n
 the focus to its way back when it opens, and Escape cancels it. TextLink is a link inside text: ink and underlined,
 never a hue, with the external icon and “(opens in a new tab)” for a screen reader when it leaves Jidoka. Progress is a
 few steps as segments, done ones in the `--status-done` solid; IconButton with an `href` is a link drawn the same.
-StatusIcon is a state's icon alone in its solid, beside a word that says the state (a step row, a gate's head). StepLamp is a step's state as a lamp; see [Step lamp](#step-lamp). PipelineStrip is a pipeline's steps left to right in a labelled region that scrolls sideways, and PipelineNode is one step in it: a glyph in a 16px box (a step lamp on Job detail, the step's number in Settings), a name, a line of meta and a footer slot, with edge, dashed and selected borders. It is a button when it opens something (Job detail's step output, Settings' step dialog) and a plain tile when it does not.
+StatusIcon is a state's icon alone in its solid, beside a word that says the state (a step row, a gate's head). StepLamp is a step's state as a lamp; see [Step lamp](#step-lamp). PipelineStrip is a pipeline's steps left to right in a labelled region that scrolls sideways, and PipelineNode is one step in it: a glyph in a 16px box (the step's number in Settings), a name, a line of meta and a footer slot, with edge, dashed and selected borders. It is a button when it opens something (Settings' step dialog) and a plain tile when it does not.
 Notice is news that does not stop the page (“No runners are online”, a job no runner can take), in the tint and icon of
 the state it is about, read out politely; a load or an action that failed is an ErrorBanner. Disclosure is a summary
 that opens: with a `title` it is a section of the page, such as the Dashboard's detailed metrics; without one its

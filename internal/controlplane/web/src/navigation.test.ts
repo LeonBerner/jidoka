@@ -96,19 +96,15 @@ test("sign in, find a job, then read what its steps printed", async () => {
 
   await click(query('a[href="#/jobs/j_new"]'));
   await eventually(() => expect(query("h1").textContent).toBe("Center the toasts"));
-  expect(query("[data-job-actions] [data-slot=status-badge]").textContent).toMatch(/Done/);
+  expect(query("[data-job-head] [data-slot=status-badge]").textContent).toMatch(/Done/);
   expect(document.querySelector('a[href="https://github.com/owner/repo/pull/44"]')).toBeTruthy();
-  await eventually(() => expect(document.querySelector("[data-log]")?.textContent || "").toMatch(/FAIL tests\/styles.test.ts/));
-  expect(queryAll("[data-step-name]").map(name => name.textContent)).toStrictEqual(["checkout", "test", "publish"]);
-  expect(document.querySelectorAll("[data-log]").length, "only the failed step opens by itself").toBe(1);
-  await click(query('li[data-step][data-state="succeeded"] > button'));
-  await eventually(() => expect(queryAll("[data-log]").some(pane => /Cloning into/.test(pane.textContent))).toBeTruthy());
-  expect(query<HTMLButtonElement>('li[data-step][data-state="skipped"] > button').disabled).toBe(true);
-  expect(queryAll("[data-pipeline-node]").map(node => node.getAttribute("aria-label"))).toStrictEqual(["checkout: Passed", "test: Failed", "publish: Skipped"]);
-  expect(queryAll("[data-pipeline] [data-agent-badge]").map(badge => badge.title)).toStrictEqual(["Agent publish, on Codex, model gpt-5-codex"]);
-  await click(query('li[data-step][data-state="succeeded"] > button'));
-  await click(query('[data-pipeline] li[data-state="succeeded"] [data-pipeline-node]'));
-  await eventually(() => expect(queryAll("[data-log]").some(pane => /Cloning into/.test(pane.textContent))).toBeTruthy());
+  await eventually(() => expect(query("[data-step-panel] [data-log]").textContent, "the step that failed shows first").toMatch(/FAIL tests\/styles.test.ts/));
+  expect(queryAll("[data-runs] [data-step-name]").map(name => name.textContent)).toStrictEqual(["checkout", "test", "publish"]);
+  await click(query('[data-runs] li[data-step="checkout"] > button'));
+  expect(query("[data-step-panel] [data-log]").textContent).toMatch(/Cloning into/);
+  await click(query('[data-runs] li[data-step="publish"] > button'));
+  expect(query("[data-step-panel]").textContent).toMatch(/This step did not run\./);
+  expect(queryAll("[data-step-panel] [data-agent-badge]").map(badge => badge.title)).toStrictEqual(["Agent publish, on Codex, model gpt-5-codex"]);
   await click(buttonNamed("Run again"));
   await eventually(() => expect(api.calls(JobService.method.rerunJob).length).toBe(1));
   expect(api.calls(JobService.method.rerunJob)[0].request.jobId).toBe("j_new");

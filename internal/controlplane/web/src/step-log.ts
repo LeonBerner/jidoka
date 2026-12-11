@@ -46,10 +46,12 @@ export function stepStateName(state: StepState): StepStateName {
   return stepStateNames[state];
 }
 
-// RunStatus is a run's state as the page names it. An attempt also ends
-// denied, when a person denied the gate it paused at.
+// RunStatus is a run's state as the page names it.
 export type RunStatus = "queued" | "running" | "waiting" | "succeeded" | "failed" | "cancelled" | "timed_out" | "interrupted" | "unknown";
-export type AttemptStatus = RunStatus | "denied";
+
+// RunOutcome is where a run stands as the page tells it: its state, or, for a
+// run that stopped at a gate, what became of the gate.
+export type RunOutcome = RunStatus | "approved" | "denied";
 
 const runStatuses: Record<RunState, RunStatus> = {
   [RunState.UNSPECIFIED]: "unknown",
@@ -67,8 +69,8 @@ export function runStatus(state: RunState): RunStatus {
   return runStatuses[state];
 }
 
-// StepView is a step of an attempt as the page shows it: what the run recorded
-// for it, and what it printed.
+// StepView is a step of a run as the page shows it: what the run recorded for
+// it, and what it printed.
 export type StepView = {
   name: string;
   kind: StepKind;
@@ -87,25 +89,6 @@ export type StepView = {
   // A gate a person decided says who decided it, and why.
   decidedBy?: string;
   reason?: string;
-  restore?: WorkspaceRestore;
-};
-
-// A step of a pipeline, which always names its agents.
-export type PipelineNode = StepView & { agents: AgentRef[] };
-
-// WorkspaceRestore is the checkout of a run that continues an attempt, which
-// the page tucks under the step the run continues after. A run resumed after a
-// gate brings its workspace back, under that gate. A merge gate run checks out
-// head, the pull request's head, under the last step of the runs before it.
-export type WorkspaceRestore = {
-  runId: string;
-  runner: string;
-  head: string;
-  state: StepStateName;
-  durationMillis?: number;
-  startedAt?: number;
-  output: string;
-  error: string;
 };
 
 // shortSha is a commit as the page shows it, by its first 7 characters.
@@ -194,22 +177,14 @@ export function latestAction(output = ""): string {
   return "";
 }
 
-// pipeline is the job's steps as a graph shows them: every step of its
-// pipeline, in order, with what the latest run says about each. Steps the run
-// has not reached are pending while it goes, and skipped once it has ended. A
-// run of an older pipeline shows its own steps.
-//
-// Each step names its agents: the ones the run recorded for it, even none, and
-// otherwise the ones the pipeline says it runs.
-export function pipeline(planned: PipelineStep[] = [], ran: StepView[] = [], status: AttemptStatus | "" = ""): PipelineNode[] {
-  const going = !status || status === "running" || status === "queued" || status === "waiting";
-  const plannedAgents = new Map(planned.map(step => [step.name, step.agents]));
+// pipeline is the steps a run will run, in order, with what it has done of
+// each so far. A step it has not reached is pending. A run of an older
+// pipeline shows its own steps.
+export function pipeline(planned: PipelineStep[] = [], ran: StepView[] = []): StepView[] {
+  const plannedNames = new Set(planned.map(step => step.name));
   const seen = new Map(ran.map(step => [step.name, step]));
-  const names = ran.length && ran.some(step => !plannedAgents.has(step.name)) ? ran.map(step => step.name) : planned.length ? planned.map(step => step.name) : ran.map(step => step.name);
-  return names.map(name => {
-    const step = seen.get(name) ?? blankStep(name, going ? "pending" : "skipped");
-    return { ...step, agents: step.agents ?? plannedAgents.get(name) ?? [] };
-  });
+  const names = !planned.length || ran.some(step => !plannedNames.has(step.name)) ? ran.map(step => step.name) : planned.map(step => step.name);
+  return names.map(name => seen.get(name) ?? blankStep(name, "pending"));
 }
 
 type Timed = Pick<StepView, "state" | "startedAt" | "durationMillis"> & { kind?: StepKind };
@@ -222,40 +197,13 @@ export function stepTime(step: Timed, now = Date.now()): string {
   return step.durationMillis !== undefined ? formatDuration(step.durationMillis) : "";
 }
 
-// groupExecutions collapses gate-paused runs (waiting) together with their
-// approved continuation runs (resumeFromStep set) into one logical execution,
-// including across multi-gate pipelines. A merge gate run (headSha set) joins
-// the attempt of the run that opened its pull request, and so does a merge gate
-// run that retries it. Genuine retries (after failed, succeeded, or cancelled
-// runs, or full reruns without resumeFromStep) remain separate attempts.
-export function groupExecutions(runs: Run[] = []): { number: number; runs: Run[] }[] {
-  const groups: { number: number; runs: Run[] }[] = [];
-  for (const run of runs) {
-    const current = groups[groups.length - 1];
-    const previous = current?.runs[current.runs.length - 1];
-    if (previous && ((previous.state === RunState.WAITING && run.resumeFromStep) || run.headSha)) {
-      current.runs.push(run);
-    } else {
-      groups.push({ number: groups.length + 1, runs: [run] });
-    }
-  }
-  return groups;
-}
-
-// executionDuration adds up active run time across all runs in one logical
-// execution, excluding idle wait time spent paused at approval gates.
-export function executionDuration(runs: Pick<Run, "startedAt" | "endedAt">[] = [], now = Date.now()): string {
-  let total = 0;
-  let hasAny = false;
-  for (const run of runs) {
-    if (!run.startedAt) continue;
-    const start = timestampMillis(run.startedAt);
-    const end = run.endedAt ? timestampMillis(run.endedAt) : now;
-    if (!Number.isFinite(start) || !Number.isFinite(end)) continue;
-    total += Math.max(0, end - start);
-    hasAny = true;
-  }
-  return hasAny ? formatDuration(total) : "";
+// runDuration is how long a run ran, or, while it runs, how long it has run.
+// A run no runner has started has run no time.
+export function runDuration(run: Pick<Run, "startedAt" | "endedAt">, now = Date.now()): string {
+  const start = timestampMillis(run.startedAt);
+  const end = run.endedAt ? timestampMillis(run.endedAt) : now;
+  if (!run.startedAt || !Number.isFinite(start) || !Number.isFinite(end)) return "";
+  return formatDuration(Math.max(0, end - start));
 }
 
 type GateApproval = { step: string; decidedBy: string; reason: string; time: number };
@@ -296,9 +244,11 @@ function pickEntryInWindow<T extends { time: number }>(candidates: T[], afterTim
 }
 
 type GateDecisionContext = {
+  // continued says the next run carried on after the gate, so it was approved.
   continued: boolean;
-  isLatest: boolean;
-  isLastGateInGroup: boolean;
+  // ownGate says the job's gate, and its state, describe this gate: the gate
+  // of the latest run, or the last gate a person approved.
+  ownGate: boolean;
   job: Pick<Job, "state" | "gate"> | undefined;
   history: HistoryEntry[];
   // The window the run's gate was decided in, in milliseconds. NaN is open.
@@ -308,20 +258,20 @@ type GateDecisionContext = {
 
 type ResolvedGate = { state: StepStateName; decidedBy: string; reason: string };
 
-function resolveGateDecision(gateName: string, { continued, isLatest, isLastGateInGroup, job, history, runEndedAt, nextBoundaryAt }: GateDecisionContext): ResolvedGate {
+function resolveGateDecision(gateName: string, { continued, ownGate, job, history, runEndedAt, nextBoundaryAt }: GateDecisionContext): ResolvedGate {
   const gate = job?.gate;
   if (continued) {
     const approvals = history.map(parseGateApprovalEntry).filter(entry => entry !== null);
     const named = approvals.filter(item => item.step === gateName);
     const match = pickEntryInWindow(named.length ? named : approvals.filter(item => !item.step), runEndedAt, nextBoundaryAt);
     if (match) return { state: "approved", decidedBy: match.decidedBy, reason: match.reason };
-    if (isLatest && isLastGateInGroup && gate?.decision === GateDecision.APPROVED) {
+    if (ownGate && gate?.decision === GateDecision.APPROVED) {
       return { state: "approved", decidedBy: gate.decidedBy, reason: gate.reason };
     }
     return { state: "approved", decidedBy: "", reason: "" };
   }
 
-  if (isLatest) {
+  if (ownGate) {
     if (job?.state === JobState.WAITING) return { state: "waiting", decidedBy: "", reason: "" };
     if (gate?.decision === GateDecision.APPROVED) return { state: "approved", decidedBy: gate.decidedBy, reason: gate.reason };
     if (gate?.decision === GateDecision.DENIED) return { state: "denied", decidedBy: gate.decidedBy, reason: gate.reason };
@@ -345,153 +295,91 @@ export function gateDecisionNote(step: Pick<StepView, "decidedBy" | "reason"> | 
   return parts.join(": ");
 }
 
-export type StitchedExecution = {
-  list: StepView[];
-  restores: WorkspaceRestore[];
-  orphanRestores: WorkspaceRestore[];
-  activeRestore: WorkspaceRestore | null;
-  status: AttemptStatus;
+// RunView is one run as the page shows it: its number, counted from the first
+// run, whether it is a merge gate run, where it stands, the gate it stopped at,
+// and its steps in order.
+export type RunView = {
+  run: Run;
+  number: number;
+  mergeGate: boolean;
+  outcome: RunOutcome;
+  gate: string;
+  steps: StepView[];
 };
 
-// stitchExecution combines one logical execution's runs (a single run, or a
-// gate-paused run plus its approved continuation runs, and a merge gate run
-// after the run that opened its pull request) into one unified step list,
-// resolving gate decisions and tucking each continuation's behind-the-scenes
-// checkout into restore metadata attached to the step it continues after.
-export function stitchExecution(runs: Run[] = [], eventsByRun: Record<string, RunEvent[]> = {}, { job, history = [], isLatest = false, nextExecutionStartedAt }: {
+// outcomeOf is where a run stands. A run that stopped at a gate stands where
+// the gate does.
+function outcomeOf(run: Run, gate: StepStateName | ""): RunOutcome {
+  const status = runStatus(run.state);
+  if (status !== "waiting" || !gate || gate === "waiting") return status;
+  return gate === "approved" || gate === "denied" || gate === "timed_out" ? gate : "cancelled";
+}
+
+// plannedFor is the part of the pipeline a run runs: all of it from the first
+// step, checkout and the steps from the one a resumed run carries on from, or,
+// for a merge gate run, the steps it has run.
+function plannedFor(run: Run, mergeGate: boolean, planned: PipelineStep[], ran: StepView[]): PipelineStep[] {
+  if (mergeGate) return planned.filter(step => ran.some(done => done.name === step.name));
+  const from = planned.findIndex(step => step.name === run.resumeFromStep);
+  if (!run.resumeFromStep || from < 0) return planned;
+  return [...planned.filter(step => step.name === "checkout"), ...planned.slice(from)];
+}
+
+// runViews is every run of a job, oldest first, each with the steps it ran.
+//
+// A step a resumed run skipped because an earlier run did it is left out: it
+// is the earlier run's. A gate is approved when the next run carried on after
+// it, and the job, or its history, says what became of any other. The steps
+// after a gate that waits, or was approved and is about to carry on, are
+// pending; once a later run carried on, they are that run's. A gate approved
+// with no run to carry on after it, as when the job was cancelled first, ends
+// its run cancelled. While the latest run goes or waits at a gate, the steps
+// it has not reached are pending. A merge step that passed while the job is
+// held for a person left the pull request open, so it is held.
+export function runViews(runs: Run[] = [], eventsByRun: Record<string, RunEvent[]> = {}, { job, history = [], planned = [], held = false }: {
   job?: Pick<Job, "state" | "gate">;
   history?: HistoryEntry[];
-  isLatest?: boolean;
-  nextExecutionStartedAt?: Timestamp;
-} = {}): StitchedExecution {
-  if (!runs.length) return { list: [], restores: [], orphanRestores: [], activeRestore: null, status: "unknown" };
+  planned?: PipelineStep[];
+  held?: boolean;
+} = {}): RunView[] {
+  const agentsOf = new Map(planned.map(step => [step.name, step.agents]));
+  return runs.map((run, index) => {
+    const next = runs[index + 1];
+    const latest = !next;
+    const mergeGate = index > 0 && Boolean(run.headSha);
+    const continued = run.state === RunState.WAITING && Boolean(next?.resumeFromStep);
+    const ownGate = continued ? !runs.slice(index + 1).some(later => later.state === RunState.WAITING) : latest;
+    const stop: { gate: string; state: StepStateName | "" } = { gate: "", state: "" };
+    let list = steps(eventsByRun[run.id], run.steps, run.state)
+      .filter(step => !(step.state === "skipped" && step.resumed))
+      .map(step => {
+        if (step.state !== "waiting") return step;
+        const decision = resolveGateDecision(step.name, { continued, ownGate, job, history, runEndedAt: timestampMillis(run.endedAt), nextBoundaryAt: timestampMillis(next?.startedAt) });
+        stop.gate = step.name;
+        stop.state = decision.state;
+        return { ...step, kind: StepKind.GATE, state: decision.state, decidedBy: decision.decidedBy, reason: decision.reason };
+      });
+    const { gate, state: gateState } = stop;
+    const carryingOn = gateState === "waiting" || (gateState === "approved" && latest && job?.state === JobState.RUNNING);
+    const outcome = gateState === "approved" && !continued && !carryingOn ? "cancelled" : outcomeOf(run, gateState);
 
-  const order: string[] = [];
-  const byName = new Map<string, StepView>();
-  const restoresByStep = new Map<string, WorkspaceRestore>();
-  const orphanRestores: WorkspaceRestore[] = [];
-  // The last gate the runs paused at, and what became of it.
-  const latest: { gate: string; state: StepStateName | "" } = { gate: "", state: "" };
-  // The last step the runs before the first merge gate run listed. Every merge
-  // gate run of the attempt, a retried one too, continues after it.
-  let beforeMergeGate = "";
+    if (gate) {
+      const through = list.findIndex(step => step.name === gate) + 1;
+      if (continued) list = list.slice(0, through);
+      else if (carryingOn) list = [...list.slice(0, through), ...list.slice(through).map(step => step.state === "skipped" ? { ...step, state: "pending" as const } : step)];
+    }
+    if (latest && (outcome === "queued" || outcome === "running" || carryingOn)) list = pipeline(plannedFor(run, mergeGate, planned, list), list);
+    if (held && latest) list = list.map(step => step.name === "merge" && step.state === "succeeded" ? { ...step, state: "held" } : step);
 
-  const put = (step: StepView) => {
-    if (!byName.has(step.name)) order.push(step.name);
-    byName.set(step.name, step);
-  };
-
-  for (let index = 0; index < runs.length; index += 1) {
-    const run = runs[index];
-    const isMergeGate = index > 0 && Boolean(run.headSha);
-    const isContinuation = isMergeGate || (index > 0 && Boolean(run.resumeFromStep));
-    const isLast = index === runs.length - 1;
-    const isLastGateInGroup = !runs.slice(index + 1).some(later => later.state === RunState.WAITING);
-    const nextBoundaryAt = timestampMillis(!isLast ? runs[index + 1].startedAt : nextExecutionStartedAt);
-    const runSteps = steps(eventsByRun[run.id], run.steps, run.state);
-    const status = runStatus(run.state);
-
-    // A step that waits is a gate, and whether it is still waiting, or was
-    // approved, denied or timed out, is the job's to say.
-    const putStep = (step: StepView) => {
-      if (step.state !== "waiting") return put(step);
-      const decision = resolveGateDecision(step.name, { continued: !isLast, isLatest, isLastGateInGroup, job, history, runEndedAt: timestampMillis(run.endedAt), nextBoundaryAt });
-      latest.gate = step.name;
-      latest.state = decision.state;
-      put({ ...step, kind: StepKind.GATE, state: decision.state, decidedBy: decision.decidedBy, reason: decision.reason });
+    return {
+      run,
+      number: index + 1,
+      mergeGate,
+      outcome,
+      gate,
+      steps: list.map(step => ({ ...step, agents: step.agents ?? agentsOf.get(step.name) ?? [] })),
     };
-
-    if (isContinuation) {
-      if (isMergeGate && !beforeMergeGate) beforeMergeGate = order[order.length - 1] ?? "";
-      // The step this run continues after.
-      const after = isMergeGate ? beforeMergeGate : latest.gate;
-      const checkoutStep = runSteps.find(step => step.name === "checkout");
-      if (checkoutStep && byName.has("checkout")) {
-        const restore: WorkspaceRestore = {
-          runId: run.id,
-          runner: run.runner,
-          head: run.headSha,
-          state: checkoutStep.state,
-          durationMillis: checkoutStep.durationMillis,
-          startedAt: checkoutStep.startedAt,
-          output: checkoutStep.output,
-          error: checkoutStep.error,
-        };
-        const resumeStep = run.steps.find(step => step.name === run.resumeFromStep);
-        if (status === "failed" && restore.state === "succeeded" && run.failedStep === run.resumeFromStep && resumeStep?.state === StepState.SKIPPED) {
-          restore.state = "failed";
-          restore.error = restore.error || run.report?.summary || "Failed to restore workspace checkpoint";
-        }
-        if (after && byName.has(after)) {
-          restoresByStep.set(after, restore);
-        } else {
-          orphanRestores.push(restore);
-        }
-      }
-
-      for (const step of runSteps) {
-        if (step.name === "checkout" && byName.has("checkout")) continue;
-        if (step.state === "skipped" && step.resumed) continue;
-        if (step.state === "skipped") {
-          const existing = byName.get(step.name);
-          if (existing && (existing.state === "succeeded" || existing.state === "approved")) continue;
-        }
-        putStep(step);
-      }
-
-      if (isLast && (status === "queued" || status === "running") && !run.steps.length) {
-        const afterIndex = after ? order.indexOf(after) : -1;
-        for (let pos = afterIndex + 1; pos < order.length; pos += 1) {
-          const existing = byName.get(order[pos]);
-          if (existing && existing.state === "skipped") {
-            byName.set(order[pos], { ...existing, state: "pending" });
-          }
-        }
-      }
-    } else {
-      for (const step of runSteps) putStep(step);
-    }
-  }
-
-  const lastRun = runs[runs.length - 1];
-  const lastStatus = runStatus(lastRun.state);
-  const resumingAfterGate = latest.state === "approved" && job?.state === JobState.RUNNING;
-  if (lastStatus === "waiting" && (latest.state === "waiting" || resumingAfterGate)) {
-    const gateIndex = latest.gate ? order.indexOf(latest.gate) : -1;
-    for (let pos = gateIndex + 1; pos < order.length; pos += 1) {
-      const existing = byName.get(order[pos]);
-      if (existing && existing.state === "skipped" && !existing.resumed) {
-        byName.set(order[pos], { ...existing, state: "pending" });
-      }
-    }
-  }
-
-  const restores: WorkspaceRestore[] = [];
-  const list = order.map(name => {
-    const step = byName.get(name)!;
-    const restore = restoresByStep.get(name);
-    if (restore) {
-      restores.push(restore);
-      return { ...step, restore };
-    }
-    return step;
   });
-  restores.push(...orphanRestores);
-
-  const activeRestore = lastStatus === "running"
-    ? restores.find(restore => restore.runId === lastRun.id && restore.state === "running") ?? null
-    : null;
-
-  let status: AttemptStatus = lastStatus;
-  if (lastStatus === "waiting") {
-    if (latest.state === "waiting") status = "waiting";
-    else if (resumingAfterGate) status = "queued";
-    else if (latest.state === "denied") status = "denied";
-    else if (latest.state === "timed_out") status = "timed_out";
-    else status = "cancelled";
-  }
-
-  return { list, restores, orphanRestores, activeRestore, status };
 }
 
 type Spend = { tokens?: number | bigint; costUsd?: number; costUnknown?: boolean };
@@ -534,7 +422,7 @@ export function spendTitle(unknown: boolean): string | undefined {
 
 // noStepsNote is what a run with no steps to show says. Its events may still
 // be loading. Once they have loaded, a finished run with none never ran a step.
-export function noStepsNote(status: AttemptStatus, loaded: boolean): string {
+export function noStepsNote(status: RunOutcome, loaded: boolean): string {
   if (status === "queued") return "No step has started.";
   if (!loaded) return "Loading steps";
   return status === "running" ? "No step has started." : "No steps ran.";
