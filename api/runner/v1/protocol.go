@@ -47,6 +47,9 @@ type Completion struct {
 	// Change is what the job's branch held beyond the commit it started from
 	// when the run ended. It is nil when the workspace had no git repository.
 	Change *Change `json:"change,omitempty"`
+	// LessonGroups is what the run left in LessonGroupsFile, at most
+	// MaxControlFileBytes, when it succeeded. Only a lessons pass's is read.
+	LessonGroups string `json:"lesson_groups,omitempty"`
 }
 
 // Change is the committed difference between a job's branch and the commit it

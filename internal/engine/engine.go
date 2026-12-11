@@ -21,6 +21,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	lessonstore "github.com/LeonBerner/jidoka/internal/lessons/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/tracker"
@@ -103,6 +104,12 @@ type Options struct {
 	// Traces, when set, receives the spans of traced jobs, which the outbox hands it. Without
 	// one, a traced job's trace rows wait (ADR 0011).
 	Traces SpanExporter
+	// Lessons keeps the lessons a lessons pass reads and decides. Without it,
+	// a lessons pass reads no corrections and records nothing.
+	Lessons *lessonstore.Store
+	// MayStartJobs reports whether the person with a forge login may start
+	// jobs, so their corrections count. Without it, none count.
+	MayStartJobs func(ctx context.Context, login string) (bool, error)
 	// PublicURL, when set, links triggered child jobs back to their parent job.
 	PublicURL string
 	// PRInterval is the time between checks of open pull requests.
@@ -228,6 +235,9 @@ func (e *Engine) advance(ctx context.Context, job jobstore.Job) error {
 	pipeline, ok := cfg.factory.Pipeline(job.Agent)
 	if !ok {
 		return e.cannotRun(ctx, job.ID, missingPipelineMessage(job.Agent))
+	}
+	if err := e.collectLessons(ctx, pipeline, job); err != nil {
+		return err
 	}
 	// The job can leave working between the listing and here. Then there is nothing to run.
 	var snapshot jobstore.Snapshot
@@ -362,6 +372,10 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 			return nil, e.refuse(ctx, claim.Run.ID, message)
 		}
 	}
+	files, err := e.lessonsFiles(ctx, cfg.factory.FilesFor(claim.Job.Repo), part, claim.Job)
+	if err != nil {
+		return nil, e.refuse(ctx, claim.Run.ID, "Jidoka could not read the lessons this pass starts from.")
+	}
 	var inputs map[string]string
 	if len(claim.Job.Vars) > 0 {
 		inputs = make(map[string]string, len(claim.Job.Vars))
@@ -389,7 +403,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 		Vars:           map[string]string{"repo": claim.Job.Repo, "auto_merge": strconv.FormatBool(cfg.autoMerge)},
 		Inputs:         inputs,
 		Prompt:         jobstore.RenderLog(claim.Entries),
-		Files:          cfg.factory.FilesFor(claim.Job.Repo),
+		Files:          files,
 		Steps:          steps,
 		TimeoutMillis:  timeoutMillis,
 		GitName:        access.identity.Name,
@@ -619,6 +633,11 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 	if completion.Ship != nil && loadedRun.Head != "" {
 		if handed := handedOverShip(runFac, loadedJob.Agent, completion.Ship, loadedRun.Head); handed != nil {
 			ended.Handover = &jobs.Handover{Watch: e.startWatch(*handed), MergeGate: mergeGateOf(*handed)}
+		}
+	}
+	if runStatus == runs.Succeeded && loadedRun.Status == runs.Running {
+		if err := e.applyLessons(ctx, runFac, loadedJob, completion.LessonGroups); err != nil {
+			return err
 		}
 	}
 	ended.StepTriggers, ended.MergeTriggers = len(stepTriggers) > 0, len(onMergeTriggers) > 0

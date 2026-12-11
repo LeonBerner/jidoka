@@ -30,6 +30,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/insights"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	lessonstore "github.com/LeonBerner/jidoka/internal/lessons/store"
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
@@ -233,6 +234,26 @@ type Stores struct {
 	Identity *identity.Store
 	Fleet    *fleet.Store
 	Factory  *factory.Store
+	// Lessons keeps what lessons passes read and decide.
+	Lessons *lessonstore.Store
+}
+
+// mayStartJobs reports whether the team member with a GitHub login may
+// start jobs, so the corrections they make count toward a lesson.
+func mayStartJobs(people *identity.Store) func(context.Context, string) (bool, error) {
+	if people == nil {
+		return nil
+	}
+	return func(ctx context.Context, login string) (bool, error) {
+		user, err := people.FindUserByIDOrLogin(ctx, login)
+		if errors.Is(err, identity.ErrNotFound) || (err == nil && !strings.EqualFold(user.GitHubLogin, login)) {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		return people.MayStartJobs(ctx, user.ID)
+	}
 }
 
 func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, version string, log io.Writer) (*Server, error) {
@@ -298,10 +319,12 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 			}
 			return tk, created, err
 		},
-		Trackers:    func() []tracker.Tracker { return server.trackers() },
-		ProjectCaps: func(ctx context.Context) (jobstore.ProjectCaps, error) { return server.projectCaps(ctx) },
-		PublicURL:   jidokaConfig.Server.PublicURL,
-		Log:         log,
+		Trackers:     func() []tracker.Tracker { return server.trackers() },
+		ProjectCaps:  func(ctx context.Context) (jobstore.ProjectCaps, error) { return server.projectCaps(ctx) },
+		Lessons:      stores.Lessons,
+		MayStartJobs: mayStartJobs(stores.Identity),
+		PublicURL:    jidokaConfig.Server.PublicURL,
+		Log:          log,
 	})
 	linear, err := linearPoller(context.Background(), jidokaConfig, loaded, intake, store, log)
 	if err != nil {

@@ -33,6 +33,9 @@ type RunResult struct {
 	// Change is what the job's branch holds beyond the commit it started
 	// from, or nil when the workspace has no git repository.
 	Change *runnerv1.Change `json:"change,omitempty"`
+	// LessonGroups is what the run left in runnerv1.LessonGroupsFile, when
+	// it succeeded.
+	LessonGroups string `json:"lesson_groups,omitempty"`
 }
 
 // ForgeEndpoint is how the run's steps reach repo, the request's Repository.

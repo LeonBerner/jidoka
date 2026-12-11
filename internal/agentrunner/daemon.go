@@ -122,18 +122,19 @@ func (r reporter) Execute(ctx context.Context, request runnerv1.RunRequest) runn
 // result.
 func completion(result runner.RunResult) runnerv1.Completion {
 	completion := runnerv1.Completion{
-		State:       string(result.State),
-		Report:      result.Report,
-		Error:       result.Error,
-		Stages:      result.Stages,
-		Patch:       result.Patch,
-		Ship:        result.Ship,
-		FailedStep:  result.FailedStep,
-		GateStep:    result.GateStep,
-		GateDetails: result.GateDetails,
-		Checkpoint:  result.Checkpoint,
-		Triggers:    result.Triggers,
-		Change:      result.Change,
+		State:        string(result.State),
+		Report:       result.Report,
+		Error:        result.Error,
+		Stages:       result.Stages,
+		Patch:        result.Patch,
+		Ship:         result.Ship,
+		FailedStep:   result.FailedStep,
+		GateStep:     result.GateStep,
+		GateDetails:  result.GateDetails,
+		Checkpoint:   result.Checkpoint,
+		Triggers:     result.Triggers,
+		Change:       result.Change,
+		LessonGroups: result.LessonGroups,
 	}
 	completion.Tokens, completion.Cost = runnerv1.Totals(result.Stages)
 	return completion

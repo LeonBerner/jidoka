@@ -497,6 +497,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 	output.Change = captureChange(workspace, request.BaseBranch, request.BaseSHA)
 	if output.State == StateSucceeded {
 		output.Ship = handedOver
+		output.LessonGroups, _ = readControlFile(workspace.Control, runnerv1.LessonGroupsFile)
 	}
 	maskResult(&output, secrets)
 	return output
@@ -515,10 +516,11 @@ func secretValues(environment, names []string) []string {
 }
 
 // maskResult masks secrets in what a run reports to people: its error, each
-// step's error, its summary and its gate details.
+// step's error, its summary, its gate details and a lessons pass's groups.
 func maskResult(result *RunResult, secrets []string) {
 	result.Error = runnerv1.MaskSecrets(result.Error, secrets...)
 	result.GateDetails = runnerv1.MaskSecrets(result.GateDetails, secrets...)
+	result.LessonGroups = runnerv1.MaskSecrets(result.LessonGroups, secrets...)
 	if result.Report != nil {
 		result.Report.Summary = runnerv1.MaskSecrets(result.Report.Summary, secrets...)
 	}

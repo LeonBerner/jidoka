@@ -40,6 +40,7 @@ type system struct {
 	db     *database.DB
 	store  *jobstore.Store
 	runs   *runstore.Store
+	people *identity.Store
 	remote string
 	output string
 	data   string
@@ -328,7 +329,7 @@ func startWith(t *testing.T, chosen options) *system {
 	}
 	data, runnerLog, runnerDone := found.runRunner(t, ctx, address, token)
 	s := &system{remote: found.remote, output: found.output, data: data, github: found.github, log: log, runnerLog: runnerLog, address: address, replicas: replicas, token: token}
-	s.db, s.store, s.runs = leader.db, leader.jobs, leader.runs
+	s.db, s.store, s.runs, s.people = leader.db, leader.jobs, leader.runs, leader.people
 	t.Cleanup(func() {
 		cancel()
 		if err := <-runnerDone; err != nil {

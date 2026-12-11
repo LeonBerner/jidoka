@@ -840,6 +840,70 @@ when any other file is in a project's folder, or the folder names no repository 
 stores it, so `projects/github.com/acme/web/` must be `projects/acme/web/`. An overlay for a
 project Jidoka does not work on yet loads, so a project added in the web app later picks it up.
 
+### Lessons from corrections
+
+When people correct the agent the same way on several merged jobs, the **lessons pass** proposes
+what they taught as one pull request on the factory's own repository. A person decides: the
+`lessons` pipeline has no merge step, so its pull request never merges by itself, and nothing in
+it reaches an agent until it does.
+
+Run it on the repository that holds `config.yaml` and `factory/`, which must be a project, with an
+automation. [`examples/automations/lessons.md`](../examples/automations/lessons.md) runs it every
+Monday:
+
+```markdown
+---
+schedule: "0 6 * * 1"
+timezone: UTC
+repo: acme/jidoka-config
+pipeline: lessons
+---
+Learn from the corrections people made on merged jobs since the last pass.
+```
+
+Before the pass's run is queued, the control plane:
+
+1. Settles the lessons the last pass proposed: merged when its pull request merged, rejected when
+   a person closed it, and a candidate again when the pass ended without one.
+2. Reads each job merged in the last 90 days that no pass read yet, at most 50 a pass, oldest
+   first, and keeps its **corrections**: a review comment, a comment on the pull request or a
+   reply in the job's log that a commit or a run followed before the merge, and each commit a
+   person pushed onto the job's branch. Only team members who may start jobs, matched by their
+   GitHub login, make corrections; bots and Jidoka's own account never do. Failed runs and PR
+   Steward fix runs are one more supporting piece that never makes a lesson qualify alone. Each
+   quote has its secrets masked and is cut at 2000 bytes. A job is marked read with its
+   corrections in one transaction, so a crash reads it again and a second read adds nothing.
+
+The run carries every correction no lesson holds yet, and the candidate and rejected lessons with
+theirs, in `prompts/lessons-input.json`, which no step can change. Its steps:
+
+| Step | What it does |
+| --- | --- |
+| `group` | `agents/lessons-group.md` groups the evidence into lessons in `lessons-groups.json`, and says which ones the factory, or the project's overlay, already states |
+| `plan` | `jidoka lessons plan` decides, in code, which lessons qualify and writes `lessons-plan.md` for the next agent, or says in `result.md` that none did |
+| `write` | `scripts/lessons-write.sh` runs `agents/lessons-write.md` when a lesson qualified, commits what it changed under `factory/` and pushes |
+| `propose` | `jidoka lessons pr` opens the pull request, with a title and body Jidoka writes from the plan, and refuses a branch that changes anything outside `factory/` |
+
+A lesson qualifies when its evidence comes from 3 jobs or more (the pipeline's `threshold`
+input), at least one piece is a person's correction, and the factory does not state it yet. A
+lesson the factory states that people keep correcting is proposed as sharper words instead. No
+lesson qualifies until 10 merged jobs were read (`min_merged_jobs`), and a pass proposes at most
+5, most jobs first. A rejected lesson comes back only once its jobs double. A candidate with no
+new evidence for 90 days expires. The pass also proposes removing rules no correction touched,
+which an [eval](configuration.md#trying-a-factory-change-on-past-jobs) of the merged pull request
+can confirm.
+
+A lesson whose evidence all comes from one project is that project's, and its change goes in
+the project's overlay, `factory/projects/<repo>/`. One with evidence from two or more projects
+is shared and goes in `factory/`. Both land in the same pull request.
+
+The pull request's body cites every piece of evidence: what it is, who wrote it, a link to it and
+to its job's pull request, and its quote in a fenced block longer than any run of backticks in
+it, so no comment can break out of its quote and read as the body. The only text an agent wrote
+there is each lesson's one-line statement, with markdown escaped. When the run ends, the control
+plane plans the pass again from what it keeps and the groups the run reported, so a run's word
+counts only for how the evidence groups, never for which evidence there is or what qualifies.
+
 ### Reaching the forge from a step
 
 The shipped factory never calls a forge's own CLI, so it works on any forge Jidoka supports.
@@ -922,6 +986,8 @@ so a commit never picks them up. Each file must be a regular file of at most 64 
 | `result.md` | When every step passes, its text is the job's result. Without it the result is "Every step passed." |
 | `route.json` | How an agent did its step: `playbook`, the file name of a playbook in `skills/core/playbooks`; `reason`, one sentence on why it fit; `principles`, file names from `skills/core/references/principles`; `checks`, the commands it ran; and `screens`, each screen the change touched with its `name` and the file names of its `light` and `dark` screenshots in `screenshots/`. `jidoka pr open` adds it to the pull request's body as a **Route** section. A file that breaks these rules, has another field, or names a playbook or principle Jidoka does not ship shows in the body as not valid, and the pull request still opens |
 | `screenshots/` | The PNG screenshots `route.json` lists, at most 10 screens and 5 MiB a file, named like `jobs-board-light.png`. `jidoka pr open` force-pushes them, and nothing else, as one commit to the branch `jidoka/screenshots/<job id>`, then shows them in a **Screenshots** section before the route, by their URL on the forge. A reader who can read the repository sees them. The commit message has `[skip ci]`. Screenshots that cannot be pushed show their reason in the section instead, and the pull request still opens. The control plane deletes the branch once nothing shows them: when the job ends, or, for a job that ended with its pull request open, when that pull request merges or closes |
+| `lessons-groups.json` | A [lessons pass](#lessons-from-corrections)'s groups: a JSON array, each entry the `lesson` it adds to or none, a one-line `statement`, its `change` (`rule`, `skill`, `check`, `sharpen` or `remove`), the IDs of its `evidence` and whether the factory has it `stated`. A run that succeeds reports it to the control plane |
+| `lessons-plan.md` | What `jidoka lessons plan` asks the lessons-write agent to change: each lesson, its kind, its folder and its evidence. It is there only when a lesson qualified |
 | `verify.json` | What `jidoka verify` found: `head`, the commit it ran on, and `checks`, one for each [formal check](#formal-checks) the change touches, with its `name`, its `result` (`pass`, `fail` or `drift`) and a `detail` that says why it failed or drifted. `jidoka merge` leaves the pull request open unless every check passed at its head |
 
 Steps run headless and nothing can answer a question mid-step (use a [`gate:` step](#approval-gates)
@@ -932,10 +998,11 @@ The publish step adds that list to the pull request under **Assumptions**.
 After a job ends, Jidoka looks for an open pull request on `JIDOKA_BRANCH` and records
 its number on the job.
 
-`init` installs two pipelines. `default` runs `checkout`, `implement`, `publish`, `merge-gate`, and
+`init` installs three pipelines. `default` runs `checkout`, `implement`, `publish`, `merge-gate`, and
 `merge`, the last two in its [merge gate run](#merge-gate-and-policy). A job that names no pipeline uses it.
 `formal-verify` adds a `verify` step before `merge` that runs the repository's
-[formal checks](#formal-checks). Add a pipeline only when a job needs different
+[formal checks](#formal-checks). `lessons` is the [lessons pass](#lessons-from-corrections), which runs
+only when an automation starts it. Add a pipeline only when a job needs different
 steps, such as a cross-model review step, separate test, approval gate, or deploy step. See
 [Pipeline recipes](pipelines.md) for copy-paste starter pipelines.
 

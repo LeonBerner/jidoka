@@ -6,7 +6,7 @@ The `jidoka` commands, and the one place that wires the control plane and the ru
 
 - `internal/cli`: the cobra commands. The operator commands (`init`, `start`, `reload`, `eval`, `runner`,
   `token`, `invite`, `user`, `admin`, `factory`, `update`, `kubernetes`), the commands a step runs inside
-  a run (`agent`, `agent-log`, `checkout`, `push`, `pr`, `merge`, `verdict`, `gate`, `verify`), and the
+  a run (`agent`, `agent-log`, `checkout`, `push`, `pr`, `merge`, `verdict`, `gate`, `verify`, `lessons`), and the
   hidden `inside` commands a Docker, Kubernetes or E2B run uses inside its container or sandbox.
 
 ## Invariants
@@ -27,6 +27,10 @@ The `jidoka` commands, and the one place that wires the control plane and the ru
   again for each look (`TestATokenACommandMakesGoesOnlyToThisMachineAndExpires`).
 - A step command reaches the forge through `forge.Step` with the step's own token from
   `forgeauth.TokenEnv`, never the control plane's credentials.
+- `jidoka lessons plan` and `jidoka lessons pr` each plan from the pass's read-only input and the
+  agent's groups, never from a file a later step could have changed. `pr` writes the title and
+  body itself with `lessons.Body`, opens nothing when the pass proposes nothing, and refuses a
+  branch that changes a file outside `factory/` (`lessons_test.go`).
 
 ## Tests
 

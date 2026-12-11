@@ -127,12 +127,13 @@ var completion = Completion{
 		MergeGateRisk:     "low",
 		MergeGateReason:   "Docs only.",
 	},
-	FailedStep:  "review",
-	GateStep:    "approve",
-	GateDetails: "Looks fine.",
-	Checkpoint:  checkpoint,
-	Triggers:    []TriggerRequest{{Step: "docs", Pipeline: "docs", Vars: map[string]string{"topic": "api"}}},
-	Change:      &Change{BaseSHA: "5555555555555555555555555555555555555555", Files: 3, Additions: 40, Deletions: 7},
+	FailedStep:   "review",
+	GateStep:     "approve",
+	GateDetails:  "Looks fine.",
+	Checkpoint:   checkpoint,
+	Triggers:     []TriggerRequest{{Step: "docs", Pipeline: "docs", Vars: map[string]string{"topic": "api"}}},
+	Change:       &Change{BaseSHA: "5555555555555555555555555555555555555555", Files: 3, Additions: 40, Deletions: 7},
+	LessonGroups: `[{"statement":"Wrap errors with context.","change":"rule","evidence":["ev_1"]}]`,
 }
 
 var runnerMessage = RunnerMessage{

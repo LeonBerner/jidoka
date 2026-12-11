@@ -24,6 +24,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	lessonstore "github.com/LeonBerner/jidoka/internal/lessons/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
@@ -95,7 +96,7 @@ func (p *process) start(t *testing.T, ctx context.Context, jidokaConfig config.C
 	runners := fleet.New(db, runStore)
 	people := identity.New(db, runners)
 	jidokaConfig.Server.Listen = p.address
-	server, err := controlplane.New(jidokaConfig, controlplane.Stores{Workflows: jidokaConfig.Server.Database, Jobs: store, Runs: runStore, Leases: database.NewLeases(db), Changes: changes, Identity: people, Fleet: runners, Factory: factory.NewStore(db, store)}, loaded, "test", log)
+	server, err := controlplane.New(jidokaConfig, controlplane.Stores{Workflows: jidokaConfig.Server.Database, Jobs: store, Runs: runStore, Leases: database.NewLeases(db), Changes: changes, Identity: people, Fleet: runners, Factory: factory.NewStore(db, store), Lessons: lessonstore.New(db)}, loaded, "test", log)
 	if err != nil {
 		t.Fatal(err)
 	}

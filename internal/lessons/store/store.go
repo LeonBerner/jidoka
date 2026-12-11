@@ -85,6 +85,13 @@ func (s *Store) Unread(ctx context.Context, merged []Read) ([]Read, error) {
 	return unread, nil
 }
 
+// ReadSince counts the merged jobs passes have read that merged at or after
+// since.
+func (s *Store) ReadSince(ctx context.Context, since time.Time) (int, error) {
+	rows, err := s.pool.ListReadsSince(ctx, database.Stamp(since))
+	return len(rows), err
+}
+
 // Keep stores the evidence read from one merged job and marks the job read,
 // in one transaction. Evidence read before stays as it was, in its lesson.
 func (s *Store) Keep(ctx context.Context, read Read, evidence []lessons.Evidence) error {
