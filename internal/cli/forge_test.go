@@ -91,6 +91,45 @@ func TestPROpenEndsTheBodyWithTheRoute(t *testing.T) {
 	}
 }
 
+// When route.json lists screens, jidoka pr open pushes their screenshots to
+// the job's screenshots branch and shows them before the route, from that
+// branch on GitHub. It still prints only the pull request's URL.
+func TestPROpenShowsTheScreenshotsBeforeTheRoute(t *testing.T) {
+	github := fakegh.Install(t, "jidoka-bot")
+	root := t.TempDir()
+	origin, workspace, control := filepath.Join(root, "origin.git"), filepath.Join(root, "workspace"), filepath.Join(root, "control")
+	runGitCLI(t, root, "init", "--quiet", "--bare", origin)
+	runGitCLI(t, root, "clone", "--quiet", origin, workspace)
+	runGitCLI(t, workspace, "switch", "--quiet", "-c", "jidoka/j_1")
+	runGitCLI(t, workspace, "-c", "commit.gpgsign=false", "commit", "--quiet", "--allow-empty", "-m", "Show retry counts")
+	stepOnBranch(t)
+	t.Chdir(workspace)
+	t.Setenv("JIDOKA_DIR", control)
+	t.Setenv("JIDOKA_JOB_ID", "j_1")
+	if err := os.MkdirAll(filepath.Join(control, "screenshots"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	route := `{"playbook":"frontend","reason":"The board needs a retry count.","screens":[{"name":"Jobs board","light":"jobs-light.png","dark":"jobs-dark.png"}]}`
+	files := map[string]string{"route.json": route, "screenshots/jobs-light.png": "\x89PNG\r\n\x1a\nlight", "screenshots/jobs-dark.png": "\x89PNG\r\n\x1a\ndark"}
+	for name, body := range files {
+		if err := os.WriteFile(filepath.Join(control, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var stdout, stderr bytes.Buffer
+	if code := Execute(t.Context(), []string{"pr", "open", "--title", "Show retry counts", "--body-file", "-"}, strings.NewReader("Shows retry counts.\n"), &stdout, &stderr, "test"); code != 0 || stdout.String() != "https://github.com/owner/repo/pull/7\n" {
+		t.Fatalf("code = %d, stdout = %q, stderr = %q", code, stdout.String(), stderr.String())
+	}
+	commit := runGitCLI(t, origin, "rev-parse", "refs/heads/jidoka/screenshots/j_1")
+	raw := "https://github.com/owner/repo/raw/" + commit + "/"
+	want := "Shows retry counts.\n\n## Screenshots\n\n| Screen | Light | Dark |\n| --- | --- | --- |\n" +
+		"| Jobs board | ![Jobs board in light](" + raw + "jobs-light.png) | ![Jobs board in dark](" + raw + "jobs-dark.png) |\n\n" +
+		"## Route\n\nFollowed the **Frontend** playbook: The board needs a retry count.\n\n- **Principles:** none\n- **Checks:** none\n"
+	if body := github.PRBody(7); body != want {
+		t.Fatalf("body =\n%s\nwant\n%s", body, want)
+	}
+}
+
 func TestPROpenSaysWhatTheForgeRefused(t *testing.T) {
 	github := fakegh.Install(t, "jidoka-bot")
 	github.FailOn("pr create", "pull request create failed: GraphQL: No commits between main and jidoka/j_1")
