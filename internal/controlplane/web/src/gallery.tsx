@@ -61,7 +61,7 @@ const jobs: { id: string; title: string; state: AndonState; label: string; updat
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return <section className="flex min-w-0 flex-col gap-4 border-t border-border-subtle pt-6">
-    <h2 className="text-md font-semibold text-balance">{title}</h2>
+    <h2 className="text-md font-medium text-balance">{title}</h2>
     {children}
   </section>;
 }
@@ -421,7 +421,7 @@ export default function Gallery() {
   return <div data-standalone className="min-h-dvh bg-background-body font-sans text-base tracking-normal text-text-primary [font-feature-settings:normal]">
     <main className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-6 md:px-8">
       <header className="flex flex-col gap-1">
-        <h1 className="text-lg font-semibold text-balance">Primitives</h1>
+        <h1 className="text-lg font-medium text-balance">Primitives</h1>
         <p className="max-w-(--size-prose) text-sm text-text-secondary">Every shared component in every variant, drawn from the design tokens alone.</p>
       </header>
       <Buttons />

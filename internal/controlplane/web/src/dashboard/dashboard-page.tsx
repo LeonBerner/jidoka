@@ -51,7 +51,7 @@ export function DashboardPage({ role = UserRole.ADMIN }: { role?: UserRole }) {
   return <div className="flex min-w-0 flex-col gap-6 px-4 pt-6 pb-12 md:px-8">
     <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
       <div className="flex items-baseline gap-3">
-        <h1 className="text-lg font-semibold text-balance">Dashboard</h1>
+        <h1 className="text-lg font-medium text-balance">Dashboard</h1>
         {showRefreshing && <span role="status" aria-label="Refreshing Dashboard" data-refresh className="text-xs text-text-tertiary">Updating</span>}
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-2 max-sm:w-full">

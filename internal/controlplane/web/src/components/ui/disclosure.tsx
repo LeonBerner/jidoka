@@ -48,7 +48,7 @@ export function Disclosure({ title, summary, open: held, defaultOpen = false, on
         )}
       />
       {section ? <>
-        <span className="text-md font-semibold text-text-primary">{title}</span>
+        <span className="text-md font-medium text-text-primary">{title}</span>
         {summary && <span className="text-sm text-text-tertiary">{summary}</span>}
       </> : summary}
     </summary>

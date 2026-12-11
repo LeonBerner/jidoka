@@ -73,7 +73,7 @@ export function Attempt({ runs, number, pipelineSteps, waitingFor, waitingForLab
 
   return <section data-attempt={number} aria-labelledby={headingID} className="flex min-w-0 flex-col gap-3">
     <header className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">
-      <h2 id={headingID} className="text-md font-semibold text-balance text-text-primary">Attempt {number}</h2>
+      <h2 id={headingID} className="text-md font-medium text-balance text-text-primary">Attempt {number}</h2>
       <span data-attempt-status className="text-sm text-text-secondary">{attemptStatus(stitched.status, lastRun.runner, queued)}</span>
       {firstRun.resumeFromStep && <span className="text-sm text-text-secondary">Resumed from <Code>{firstRun.resumeFromStep}</Code></span>}
       {duration && <span className="text-sm text-text-secondary tabular-nums">{duration}</span>}

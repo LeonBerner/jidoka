@@ -102,16 +102,15 @@
   --font-sans: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
 
-  /* Type: six steps, ratio about 1.15 to 1.2. Sizes in rem against a 16px root. */
+  /* Type: five sizes against a 16px root. No letter-spacing under 16px. */
   --text-xs: 0.75rem;     --text-xs--line-height: 1rem;       /* 12/16 table heads, meta, badges */
   --text-sm: 0.8125rem;   --text-sm--line-height: 1.25rem;    /* 13/20 table cells, logs, secondary */
   --text-base: 0.875rem;  --text-base--line-height: 1.25rem;  /* 14/20 body, controls, nav */
   --text-md: 1rem;        --text-md--line-height: 1.5rem;     /* 16/24 section heads */
-  --text-lg: 1.1875rem;   --text-lg--line-height: 1.625rem;   /* 19/26 page titles */
-  --text-xl: 1.4375rem;   --text-xl--line-height: 1.875rem;   /* 23/30 the job title on Job detail */
+  --text-lg: 1.5rem;      --text-lg--line-height: 2rem;       /* 24/32 page titles, the job title, a figure's number */
   --weight-normal: 400;
   --weight-medium: 500;
-  --weight-semibold: 600;
+  --weight-semibold: 600;   /* rare emphasis only */
 
   /* Space: a 4px grid. Nothing between steps. */
   --spacing-0: 0;
@@ -125,15 +124,15 @@
   --spacing-10: 40px;
   --spacing-12: 48px;
 
-  /* Radius: nearly square. A machine panel, not a pebble. */
+  /* Radius: soft controls, softer panels, square marks. */
   --radius-none: 0;
-  --radius-inner: 2px;   /* badges, kbd, inline code */
-  --radius-element: 4px;   /* buttons, inputs, menu items */
-  --radius-container: 6px;   /* panels, tables, dialogs */
+  --radius-inner: 2px;   /* badges, kbd, inline code, the step lamp */
+  --radius-element: 6px;   /* buttons, inputs, menu items */
+  --radius-container: 12px;   /* panels, tables, dialogs */
 
   /* Density: row and control heights. */
   --size-row-compact: 28px;   /* log lines, step rows inside a job */
-  --size-row-default: 40px;   /* job rows, runner rows, settings rows */
+  --size-row-default: 44px;   /* job rows, runner rows, settings rows */
   --size-row-touch: 48px;     /* any list under 48rem wide */
   --size-element-sm: 28px;
   --size-element-md: 32px;

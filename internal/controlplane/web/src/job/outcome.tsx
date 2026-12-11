@@ -10,7 +10,7 @@ export function FailurePanel({ reason }: { reason: string }) {
   return <section data-job-failure aria-labelledby="job-failure" className="min-w-0 rounded-container border border-(--status-stopped) bg-background-surface shadow-(--shadow-low)">
     <header className="flex min-h-(--size-row-default) flex-wrap items-center gap-2 border-b border-border-subtle bg-(--status-stopped-tint) px-4 py-2">
       <StatusIcon state="stopped" />
-      <h2 id="job-failure" className="text-md font-semibold text-(--status-stopped-fg)">Why it failed</h2>
+      <h2 id="job-failure" className="text-md font-medium text-(--status-stopped-fg)">Why it failed</h2>
     </header>
     <PanelSection>
       <p className="max-w-(--size-prose) text-base text-pretty break-words text-text-primary"><Linked text={reason} /></p>

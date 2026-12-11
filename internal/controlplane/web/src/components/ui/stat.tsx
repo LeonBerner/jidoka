@@ -16,7 +16,7 @@ export function StatGrid({ label, className, children, ...props }: Omit<Componen
 export function Stat({ label, value, detail, title, trend, className }: { label: string; value?: ReactNode; detail?: ReactNode; title?: string; trend?: ReactNode; className?: string }) {
   return <div data-slot="stat" title={title} className={cn("flex min-w-0 flex-col gap-1 bg-background-surface p-4", className)}>
     <dt className="text-xs font-medium text-text-secondary">{label}</dt>
-    <dd className="m-0 text-xl font-semibold text-text-primary tabular-nums">{value}</dd>
+    <dd className="m-0 text-lg font-medium text-text-primary tabular-nums">{value}</dd>
     {detail && <dd className="m-0 text-xs text-pretty text-text-tertiary tabular-nums">{detail}</dd>}
     {trend && <dd className="m-0 mt-auto pt-2" aria-hidden="true">{trend}</dd>}
   </div>;

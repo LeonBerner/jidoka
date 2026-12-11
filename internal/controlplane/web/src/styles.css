@@ -67,10 +67,8 @@
   --text-base--line-height: 1.25rem;
   --text-md: 1rem;
   --text-md--line-height: 1.5rem;
-  --text-lg: 1.1875rem;
-  --text-lg--line-height: 1.625rem;
-  --text-xl: 1.4375rem;
-  --text-xl--line-height: 1.875rem;
+  --text-lg: 1.5rem;
+  --text-lg--line-height: 2rem;
   --weight-normal: 400;
   --weight-medium: 500;
   --weight-semibold: 600;
@@ -88,11 +86,11 @@
 
   --radius-none: 0;
   --radius-inner: 2px;
-  --radius-element: 4px;
-  --radius-container: 6px;
+  --radius-element: 6px;
+  --radius-container: 12px;
 
   --size-row-compact: 28px;
-  --size-row-default: 40px;
+  --size-row-default: 44px;
   --size-row-touch: 48px;
   --size-element-sm: 28px;
   --size-element-md: 32px;
