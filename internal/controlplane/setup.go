@@ -135,6 +135,7 @@ func (s *Server) setup(ctx context.Context, refresh bool) (*jidokav1.Setup, erro
 		ghIssues.Link = docs + "github-issues.md#set-it-up"
 	}
 	setup.Checks = append(setup.Checks, ghIssues)
+	setup.Checks = append(setup.Checks, s.tracesCheck())
 
 	if check, ok := factoryCheck(st.factory); ok {
 		setup.Checks = append(setup.Checks, check)
@@ -143,6 +144,21 @@ func (s *Server) setup(ctx context.Context, refresh bool) (*jidokav1.Setup, erro
 
 	setup.Ready = !slices.ContainsFunc(setup.Checks, func(check *jidokav1.SetupCheck) bool { return check.Required && !check.Ok })
 	return setup, nil
+}
+
+// tracesCheck says whether each job is sent as an OpenTelemetry trace. A
+// reload keeps telemetry.otlp_endpoint as the control plane started with it.
+func (s *Server) tracesCheck() *jidokav1.SetupCheck {
+	on := s.state().config.Telemetry.OTLPEndpoint != ""
+	check := &jidokav1.SetupCheck{Name: "OpenTelemetry", Ok: on}
+	if on {
+		check.Detail = "On. Each job is sent to the collector as one trace."
+	} else {
+		check.Detail = "Off. This is optional."
+		check.Fix = "Set telemetry.otlp_endpoint in config.yaml to an OTLP/HTTP collector and restart the control plane to send each job as one trace."
+		check.Link = docs + "configuration.md#job-traces"
+	}
+	return check
 }
 
 // forgeChecks are one check for each configured Forgejo: whether its token
@@ -270,6 +286,7 @@ func (s *Server) harnessCheck(loaded *factory.Factory, runners []fleet.Runner) (
 	}
 	if len(stuck) > 0 {
 		check.Ok = false
+		check.Warning = true
 		check.Detail = "No online runner can run these pipelines, so their jobs wait: " + strings.Join(stuck, "; ") + "."
 		var fixes []string
 		switch {

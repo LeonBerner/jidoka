@@ -196,7 +196,7 @@ func TestSetupFlagsAPipelineNoOnlineRunnerCanRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	setup := f.getSetup(t, false)
-	if agents := check(setup, "Agents"); agents.Ok || agents.Required || !strings.Contains(agents.Detail, "default needs agy and claude") || !strings.Contains(agents.Fix, "Install the missing harness") || strings.Contains(agents.Fix, "runner.yaml") {
+	if agents := check(setup, "Agents"); agents.Ok || agents.Required || !agents.Warning || !strings.Contains(agents.Detail, "default needs agy and claude") || !strings.Contains(agents.Fix, "Install the missing harness") || strings.Contains(agents.Fix, "runner.yaml") {
 		t.Fatalf("agents = %+v", agents)
 	}
 	if err := f.fleet.RecordRunner(t.Context(), "vm", runnerv1.Hello{Harnesses: []string{"steps", "agy", "claude"}, Probed: true, Kind: "local", Slots: 1}); err != nil {
