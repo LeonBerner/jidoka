@@ -3,8 +3,6 @@
 import { expect, test } from "@playwright/test";
 import { open, settled, themes, viewports } from "./app.js";
 
-const listView = { "jidoka-jobs-view": "list" };
-
 // screens names every route and the fixture state it is shown in. The name is
 // the baseline's file name. themes lists the themes a screen is shot in, dark
 // alone unless given. A standalone screen has no app shell around it. figure
@@ -21,8 +19,7 @@ export const screens = [
   { name: "insights", hash: "#/insights", themes },
   { name: "insights-models", hash: "#/insights", tab: "Models", themes },
   { name: "insights-spending", hash: "#/insights", tab: "Spending", themes },
-  { name: "jobs-board", hash: "#/jobs", themes },
-  { name: "jobs-list", hash: "#/jobs", storage: listView, themes },
+  { name: "jobs", hash: "#/jobs", themes },
   // Job detail is on the tokens, so every state of it is shot in both themes.
   { name: "job-running", hash: "#/jobs/j_running", themes },
   { name: "job-queued", hash: "#/jobs/j_queued", themes },
@@ -86,7 +83,6 @@ export const screens = [
   // A set-up install before its first job: the dashboard's own empty state.
   { name: "no-jobs-insights", hash: "#/insights", scenario: "no-jobs", figure: true, themes },
   { name: "empty-jobs", hash: "#/jobs", scenario: "empty", figure: true, themes },
-  { name: "empty-jobs-list", hash: "#/jobs", scenario: "empty", storage: listView, figure: true, themes },
   { name: "empty-automations", hash: "#/automations", scenario: "empty", figure: true, themes },
   { name: "empty-runners", hash: "#/runners", scenario: "empty", figure: true, themes },
   { name: "empty-new-job", hash: "#/new", scenario: "empty", figure: true, themes },
