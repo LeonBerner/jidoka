@@ -11,12 +11,12 @@ import { PRChip } from "../pr-chip";
 import { RiskBadge } from "../risk-badge";
 import { jobHref } from "../routes";
 import { SourceIcon } from "../source-mark";
-import type { PipelineNode } from "../step-log";
+import type { StepView } from "../step-log";
 import type { Group } from "./list";
 
 // Lamps are a live job's steps, one unlabelled lamp each, read out as one
 // sentence.
-function Lamps({ steps }: { steps: PipelineNode[] }) {
+function Lamps({ steps }: { steps: StepView[] }) {
   const said = steps.map(step => `${step.name} ${(stepWords[step.state] || step.state).toLowerCase()}`).join(", ");
   return <span data-job-lamps role="img" aria-label={`Steps: ${said}`} className="flex items-center gap-1">
     {steps.map(step => <StepLamp key={step.name} state={stepAndon(step.state).state} />)}
@@ -37,7 +37,7 @@ type RowProps = {
   selected: boolean;
   // chosen says a person chose the selected row, with a click or a key.
   chosen: boolean;
-  steps?: PipelineNode[];
+  steps?: StepView[];
   now: number;
   onOpen: (event: MouseEvent<HTMLAnchorElement>, id: string) => void;
 };
@@ -89,7 +89,7 @@ type JobListProps = {
   groups: Group[];
   selected: string;
   chosen: boolean;
-  steps: Map<string, PipelineNode[]>;
+  steps: Map<string, StepView[]>;
   now: number;
   onOpen: RowProps["onOpen"];
 };

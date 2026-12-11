@@ -6,7 +6,7 @@ import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Kbd } from "../app-shell";
-import { harnessOptionLabel, modelPlaceholder, supportedHarnesses, titleOf } from "../new-job";
+import { harnessOptionLabel, modelPlaceholder, supportedHarnesses, titleOf, type DraftFields } from "../new-job";
 import { isApplePlatform } from "../shortcuts";
 import { PipelineInputs } from "./pipeline-inputs";
 import { PipelineSummary } from "./pipeline-summary";
@@ -28,8 +28,8 @@ function promptHint(prompt: string) {
 // NewJobForm starts a job through CreateJob, as a script or a tracker would.
 // Start job checks the form first: each field it cannot start without says so
 // under itself, and focus goes to the first.
-export function NewJobForm({ options }: { options: RunOptions }) {
-  const draft = useJobDraft(options);
+export function NewJobForm({ options, fields }: { options: RunOptions; fields?: DraftFields }) {
+  const draft = useJobDraft(options, fields);
   const { pipeline, repo, baseBranch, inputs, harness, model, prompt, chosen, declaredInputs, onlineHarnesses, errors: shown, pending, error } = draft;
 
   async function submit(event: FormEvent | KeyboardEvent) {

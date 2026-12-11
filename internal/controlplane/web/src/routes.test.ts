@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { UserRole } from "./test-fixtures";
-import { breadcrumbs, groupHeadings, jobHref, navHref, navigation, navPage, phoneBarPages, redirectFor, routeFromHash, settingsHref, type Route } from "@/routes";
+import { breadcrumbs, groupHeadings, jobHref, navHref, navigation, navPage, newJobHref, phoneBarPages, redirectFor, routeFromHash, settingsHref, type Route } from "@/routes";
 
 test("the nav is Home and Jobs, then the factory, then how it runs, with Settings apart", () => {
   const groups = Object.entries(Object.groupBy(navigation, item => groupHeadings[item.group] ?? item.group)).map(([heading, items]) => [heading, items?.map(item => item.label)]);
@@ -57,6 +57,15 @@ test("the inbox and the dashboard have no address of their own: each opens Home 
 test("a job has its own route", () => {
   expect(routeFromHash("#/jobs/j_123")).toStrictEqual({ view: "job", jobID: "j_123" });
   expect(routeFromHash(jobHref("t/1"))).toStrictEqual({ view: "job", jobID: "t/1" });
+});
+
+test("the new job form can start from another job, which a viewer cannot", () => {
+  expect(newJobHref()).toBe("#/new");
+  expect(routeFromHash(newJobHref("j_1"))).toStrictEqual({ view: "new", jobID: "", from: "j_1" });
+  expect(routeFromHash(newJobHref("t/1 2")).from).toBe("t/1 2");
+  expect(redirectFor(newJobHref("j_1"))).toBe("");
+  expect(redirectFor(newJobHref("j_1"), UserRole.VIEWER)).toBe("#/jobs");
+  expect(navPage(routeFromHash(newJobHref("j_1")))).toBe("jobs");
 });
 
 test("a malformed job route opens the list", () => {

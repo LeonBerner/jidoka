@@ -89,7 +89,7 @@ test("approving a gate updates the job page, the inbox count and the inbox, and 
 
   // Nothing waited for a poll: the job page, and the inbox the shell keeps, read the job again.
   await eventually(() => expect(document.querySelector("[data-gate]"), "the job page no longer asks").toBe(null));
-  expect(query("[data-job-actions] [data-slot=status-badge]").textContent).toMatch(/Running/);
+  expect(query("[data-job-head] [data-slot=status-badge]").textContent).toMatch(/Running/);
   await eventually(() => expect(inboxCount(), "the nav counts nothing waiting").toBe(""));
   expect(reads(JobService.method.getJob), "the job was read again once, by the write").toBe(jobReads + 1);
   expect(reads(JobService.method.listJobs), "and the inbox list with it").toBeGreaterThan(listReads);
@@ -138,12 +138,12 @@ test("an older answer cannot replace a newer one", async () => {
 
   // The gate is approved meanwhile, and the answer to that ask, the newer one, says running.
   await click(buttonNamed("Approve", query("[data-gate]")));
-  await eventually(() => expect(query("[data-job-actions] [data-slot=status-badge]").textContent).toMatch(/Running/));
+  await eventually(() => expect(query("[data-job-head] [data-slot=status-badge]").textContent).toMatch(/Running/));
 
   // The slow answer arrives last and is true no longer. It does not put the gate back.
   await act(async () => slow.resolve(waiting));
   expect(document.querySelector("[data-gate]"), "the old answer does not bring the gate back").toBe(null);
-  expect(query("[data-job-actions] [data-slot=status-badge]").textContent).toMatch(/Running/);
+  expect(query("[data-job-head] [data-slot=status-badge]").textContent).toMatch(/Running/);
 });
 
 test("a read that failed shows its error, and an older answer arriving later does not hide it", async () => {

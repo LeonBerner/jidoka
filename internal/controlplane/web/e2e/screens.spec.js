@@ -28,6 +28,8 @@ export const screens = [
   { name: "job-done", hash: "#/jobs/j_done", themes },
   { name: "job-failed", hash: "#/jobs/j_failed", themes },
   { name: "job-retried", hash: "#/jobs/j_retried", themes },
+  // The same three runs, with the run that could not push open on the patch it kept.
+  { name: "job-retried-changes", hash: "#/jobs/j_retried", tab: "Changes", click: "Run 2", shows: "[data-patch]", themes },
   { name: "job-cancelled", hash: "#/jobs/j_cancelled", themes },
   { name: "job-long-output", hash: "#/jobs/j_long_output", themes },
   // A job no runner has taken yet: its empty state, without a figure.

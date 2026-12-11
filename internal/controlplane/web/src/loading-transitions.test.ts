@@ -160,13 +160,11 @@ test("Job detail and step log render layout-matched skeletons during cold loads"
   await render(React.createElement(JobPage, { jobID: "j_99" }));
 
   // Cold load of job detail shows skeleton instead of bare Loading job.
-  expect(document.querySelector('[data-job-page] a[href="#/jobs"]'), "the way back shows while the job loads").toBeTruthy();
   expect(document.querySelector("[data-job-skeleton][role='status'][aria-busy='true']")).toBeTruthy();
   expect(query("[data-job-skeleton] [data-slot=skeleton]").getAttribute("aria-hidden")).toBe("true");
-  expect(document.querySelectorAll("[data-job-skeleton] [data-skeleton-node]").length).toBe(4);
   expect(document.querySelectorAll("[data-job-skeleton] [data-skeleton-step]").length).toBe(4);
 
-  // Resolve job detail with a running run that has no stages yet -> step list renders skeleton while events load.
+  // Resolve job detail with a running run that has no stages yet -> its planned steps show, and the log holds its place while events load.
   await act(async () => detail.resolve(c.getJob({
     job: c.job({ id: "j_99", title: "Build skeletons", repository: "owner/repo", pipeline: "default", state: c.JobState.RUNNING, createdBy: "alice", createdAt: now, updatedAt: now }),
     steps: [c.pipelineStep({ name: "checkout" }), c.pipelineStep({ name: "implement" }), c.pipelineStep({ name: "publish" })],
@@ -174,16 +172,14 @@ test("Job detail and step log render layout-matched skeletons during cold loads"
   })));
   await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("Build skeletons"));
   expect(document.querySelector("[data-job-skeleton]")).toBe(null);
-  expect(document.querySelector("[data-steps-skeleton][role='status'][aria-busy='true']")).toBeTruthy();
-  expect(document.querySelectorAll("[data-steps-skeleton] [data-skeleton-step]").length).toBe(3);
-  expect(document.querySelector("[data-attempt-note]"), "no bare Loading steps note while skeleton shows").toBe(null);
+  expect(queryAll("[data-runs] li[data-step]").map(step => [step.dataset.step, step.dataset.state])).toStrictEqual([["checkout", "pending"], ["implement", "pending"], ["publish", "pending"]]);
 
-  // Resolve events -> step list replaces skeleton cleanly.
+  // Resolve events -> the running step and its log replace the pending ones.
   await act(async () => events.resolve(c.runEvents({
     events: [c.stepStarted("checkout", now), c.processOutput("cloned\n")],
   })));
-  await eventually(() => expect(document.querySelector("[data-steps-skeleton]")).toBe(null));
-  expect(document.querySelector("[data-log]")?.textContent || "").toMatch(/cloned/);
+  await eventually(() => expect(document.querySelector("[data-step-panel] [data-log]")?.textContent || "").toMatch(/cloned/));
+  expect(query('[data-runs] li[data-step="checkout"]').dataset.state).toBe("running");
 });
 
 test("Runners and NewJob render layout-matched skeletons and Runners reserves subtitle height", async () => {

@@ -1,23 +1,25 @@
 import { useEffect, useRef, useState } from "react";
 import { JobService } from "@/gen/jidoka/v1/jobs_pb";
 import { onlineHarnessSet } from "../automations";
-import { canStart, createJobRequest, fieldErrors, initialInputValues, initialPipeline, keyFor, pipelineInputs } from "../new-job";
+import { canStart, createJobRequest, fieldErrors, formStart, initialInputValues, keyFor, pipelineInputs, type DraftFields } from "../new-job";
 import { errorText, useWrite } from "../query";
 import { jobHref } from "../routes";
 import type { RunOptions } from "./use-run-options";
 
 // useJobDraft holds a job a person is about to start, from the New job form or
 // Home's composer: its repository, pipeline, inputs, harness, model and prompt,
-// and the CreateJob request that starts it. A field it cannot start without
-// says so once check or start has been tried.
-export function useJobDraft(options: RunOptions) {
-  const [pipeline, setPipeline] = useState(() => initialPipeline(options.pipelines, options.defaultPipeline));
-  const [repo, setRepo] = useState(options.repositories[0] || "");
-  const [baseBranch, setBaseBranch] = useState("");
-  const [inputs, setInputs] = useState(() => initialInputValues(options.pipelines.find(item => item.name === pipeline)));
-  const [harness, setHarness] = useState("");
-  const [model, setModel] = useState("");
-  const [prompt, setPrompt] = useState("");
+// and the CreateJob request that starts it. Given fields, as from Start one
+// like this, it opens with them. A field it cannot start without says so once
+// check or start has been tried.
+export function useJobDraft(options: RunOptions, fields?: DraftFields) {
+  const [opened] = useState(() => formStart(options, fields));
+  const [pipeline, setPipeline] = useState(opened.pipeline);
+  const [repo, setRepo] = useState(opened.repo);
+  const [baseBranch, setBaseBranch] = useState(opened.baseBranch);
+  const [inputs, setInputs] = useState(opened.inputs);
+  const [harness, setHarness] = useState(opened.harness);
+  const [model, setModel] = useState(opened.model);
+  const [prompt, setPrompt] = useState(opened.prompt);
   const [checked, setChecked] = useState(false);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);

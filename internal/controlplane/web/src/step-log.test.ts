@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { at, create, utf8, AgentRefSchema, GateDecision, HistoryKind, job, JobState, historyEntry, pipelineStep, processOutput, run, RunState, step, stepStarted, StepKind, StepState, runEvent, type Friendly, type StepResultSchema } from "./test-fixtures";
-import { blankStep, executionDuration, gateDecisionNote, groupExecutions, latestAction, noStepsNote, outputLimit, pipeline, runSpend, runStatus, spend, stepStateName, stepTime, steps, stitchExecution, type PipelineNode } from "@/step-log";
+import { utf8, GateDecision, HistoryKind, job, JobState, historyEntry, pipelineStep, processOutput, run, RunState, runnerJob, step, stepStarted, StepKind, StepState, runEvent, type Friendly, type StepResultSchema } from "./test-fixtures";
+import { blankStep, gateDecisionNote, jobSteps, latestAction, noStepsNote, outputLimit, pipeline, runDuration, runSpend, runStatus, runViews, spend, stepStateName, stepTime, steps, type RunView } from "@/step-log";
 
 const output = processOutput;
 const started = (name: string) => stepStarted(name, "2026-11-17T21:24:57Z");
@@ -94,10 +94,10 @@ test("a step starts when its first event says so", () => {
 test("the pipeline shows every step it plans, and the ones not reached yet", () => {
   const planned = (names: string[]) => names.map(name => pipelineStep({ name }));
   const ran = [blankStep("checkout", "succeeded"), blankStep("plan", "running")];
-  expect(pipeline(planned(["checkout", "plan", "test"]), ran, "running").map(step => [step.name, step.state])).toStrictEqual([["checkout", "succeeded"], ["plan", "running"], ["test", "pending"]]);
-  expect(pipeline(planned(["checkout", "plan", "test"]), [], "").map(step => step.state)).toStrictEqual(["pending", "pending", "pending"]);
-  expect(pipeline(planned(["checkout", "test"]), [blankStep("checkout", "failed")], "failed").map(step => step.state)).toStrictEqual(["failed", "skipped"]);
-  expect(pipeline(planned(["new"]), [blankStep("old", "succeeded")], "succeeded").map(step => step.name)).toStrictEqual(["old"]);
+  expect(pipeline(planned(["checkout", "plan", "test"]), ran).map(step => [step.name, step.state])).toStrictEqual([["checkout", "succeeded"], ["plan", "running"], ["test", "pending"]]);
+  expect(pipeline(planned(["checkout", "plan", "test"]), []).map(step => step.state)).toStrictEqual(["pending", "pending", "pending"]);
+  expect(pipeline(planned(["new"]), [blankStep("old", "succeeded")]).map(step => step.name)).toStrictEqual(["old"]);
+  expect(pipeline([], ran).map(step => step.name), "with no pipeline, the steps that ran").toStrictEqual(["checkout", "plan"]);
 });
 
 test("the latest action is the last line agent-log marked as one", () => {
@@ -116,24 +116,23 @@ test("a running step counts up from when it started, and an ended one shows how 
   expect(stepTime({ state: "timed_out", kind: StepKind.COMMAND, durationMillis: 5000 })).toBe("5s");
 });
 
-test("pipeline names each step's agents, from the run once it ran and the pipeline before", () => {
+test("a run's steps name their agents, from the run once it ran and the pipeline before", () => {
   const review = { name: "review", harness: "agy", model: "gemini-4-neon-high" };
   const implement = { name: "implement", harness: "claude" };
   const planned = [pipelineStep({ name: "checkout" }), pipelineStep({ name: "implement", agents: [implement] }), pipelineStep({ name: "review", agents: [review] })];
-  const agents = (list: PipelineNode[]) => list.map(step => step.agents.map(({ name, harness, model }) => ({ name, harness, model })));
+  const agents = (views: RunView[]) => views[0].steps.map(each => (each.agents ?? []).map(({ name, harness, model }) => ({ name, harness, model })));
   const withModel = { ...implement, model: "opus" };
-  const ran = [
-    { ...blankStep("checkout", "succeeded"), agents: [] },
-    { ...blankStep("implement", "succeeded"), agents: [create(AgentRefSchema, withModel)] },
-  ];
-  expect(agents(pipeline(planned, ran, "running"))).toStrictEqual([[], [{ ...withModel }], [{ ...review }]]);
-  const recorded = steps([], [result("review", StepState.SUCCEEDED, { agents: [review] })], RunState.SUCCEEDED);
-  expect(recorded[0].agents?.map(agent => agent.name)).toStrictEqual(["review"]);
-  const going = steps([runEvent({ type: "stage.started", message: "name=implement kind=agent" }), runEvent({ type: "stage.started", message: "name=review kind=agent" })], [], RunState.RUNNING);
-  expect(agents(pipeline(planned, going, "running")).map(list => list.map(agent => agent.name))).toStrictEqual([[], ["implement"], ["review"]]);
+
+  const going = run({ id: "run_1", state: RunState.RUNNING });
+  const events = { run_1: [runEvent({ type: "stage.started", message: "name=implement kind=agent" })] };
+  expect(agents(runViews([going], events, { planned })), "while it goes, the pipeline's").toStrictEqual([[], [{ ...implement, model: "" }], [{ ...review }]]);
+
+  const ran = run({ id: "run_1", state: RunState.SUCCEEDED, steps: [result("checkout", StepState.SUCCEEDED), result("implement", StepState.SUCCEEDED, { agents: [withModel] }), result("review", StepState.SKIPPED)] });
+  expect(agents(runViews([ran], {}, { planned })), "once it ran, its own, and the pipeline's for a step it skipped").toStrictEqual([[], [{ ...withModel }], [{ ...review }]]);
+
   // A step that ran and called no agent, such as one that skipped a branch, shows none.
-  const none = steps([], [result("checkout", StepState.SUCCEEDED), result("implement", StepState.SUCCEEDED), result("review", StepState.FAILED)], RunState.FAILED);
-  expect(agents(pipeline(planned, none, "failed"))).toStrictEqual([[], [], []]);
+  const none = run({ id: "run_1", state: RunState.FAILED, steps: [result("checkout", StepState.SUCCEEDED), result("implement", StepState.SUCCEEDED), result("review", StepState.FAILED)] });
+  expect(agents(runViews([none], {}, { planned }))).toStrictEqual([[], [], []]);
 });
 
 test("spend never shows an unreported cost as free", () => {
@@ -160,78 +159,7 @@ test("a run with no steps says why, and never waits forever on a finished run", 
   expect(noStepsNote("cancelled", true)).toBe("No steps ran.");
 });
 
-const attempt = (groups: ReturnType<typeof groupExecutions>) => groups.map(g => [g.number, g.runs.map(r => r.id)]);
-
-test("groupExecutions stitches gate-resumed runs into one attempt while keeping genuine retries separate", () => {
-  // Single gate pause + continuation -> 1 execution.
-  expect(attempt(groupExecutions([
-      run({ id: "run_1", state: RunState.WAITING }),
-      run({ id: "run_2", state: RunState.SUCCEEDED, resumeFromStep: "implement" }),
-    ]))).toStrictEqual([[1, ["run_1", "run_2"]]]);
-
-  // Multi-gate pipeline -> 1 execution across all 3 runs.
-  expect(attempt(groupExecutions([
-      run({ id: "run_1", state: RunState.WAITING }),
-      run({ id: "run_2", state: RunState.WAITING, resumeFromStep: "implement" }),
-      run({ id: "run_3", state: RunState.RUNNING, resumeFromStep: "deploy" }),
-    ]))).toStrictEqual([[1, ["run_1", "run_2", "run_3"]]]);
-
-  // Failed run + checkpoint retry -> 2 separate attempts.
-  expect(attempt(groupExecutions([
-      run({ id: "run_1", state: RunState.FAILED }),
-      run({ id: "run_2", state: RunState.SUCCEEDED, resumeFromStep: "review" }),
-    ]))).toStrictEqual([[1, ["run_1"]], [2, ["run_2"]]]);
-
-  // Manual rerun / PR Steward requeue -> 2 separate attempts.
-  expect(attempt(groupExecutions([
-      run({ id: "run_1", state: RunState.SUCCEEDED }),
-      run({ id: "run_2", state: RunState.RUNNING }),
-    ]))).toStrictEqual([[1, ["run_1"]], [2, ["run_2"]]]);
-
-  // Gate-resumed execution that fails, then retried from failed step -> Attempt 1 = [r1, r2], Attempt 2 = [r3].
-  expect(attempt(groupExecutions([
-      run({ id: "run_1", state: RunState.WAITING }),
-      run({ id: "run_2", state: RunState.FAILED, resumeFromStep: "implement" }),
-      run({ id: "run_3", state: RunState.SUCCEEDED, resumeFromStep: "implement" }),
-    ]))).toStrictEqual([[1, ["run_1", "run_2"]], [2, ["run_3"]]]);
-
-  // Denied gate followed by full Run again (no resumeFromStep) -> 2 separate attempts.
-  expect(attempt(groupExecutions([
-      run({ id: "run_1", state: RunState.WAITING }),
-      run({ id: "run_2", state: RunState.RUNNING }),
-    ]))).toStrictEqual([[1, ["run_1"]], [2, ["run_2"]]]);
-});
-
 const head = "abc1234def5678901234567890abcdef12345678";
-
-test("a merge gate run is part of the attempt of the run that opened its pull request, and so is its retry", () => {
-  expect(attempt(groupExecutions([
-      run({ id: "run_1", state: RunState.SUCCEEDED }),
-      run({ id: "run_2", state: RunState.QUEUED, headSha: head }),
-    ]))).toStrictEqual([[1, ["run_1", "run_2"]]]);
-
-  // A lost runner: the merge gate run is retried with the same head.
-  expect(attempt(groupExecutions([
-      run({ id: "run_1", state: RunState.SUCCEEDED }),
-      run({ id: "run_2", state: RunState.INTERRUPTED, headSha: head }),
-      run({ id: "run_3", state: RunState.SUCCEEDED, headSha: head }),
-    ]))).toStrictEqual([[1, ["run_1", "run_2", "run_3"]]]);
-
-  // A gate, the run that resumed after it and opened the pull request, then the merge gate run.
-  expect(attempt(groupExecutions([
-      run({ id: "run_1", state: RunState.WAITING }),
-      run({ id: "run_2", state: RunState.SUCCEEDED, resumeFromStep: "implement" }),
-      run({ id: "run_3", state: RunState.SUCCEEDED, headSha: head }),
-    ]))).toStrictEqual([[1, ["run_1", "run_2", "run_3"]]]);
-
-  // A fix run the PR Steward queued is a new attempt, and the merge gate run of its new head joins it.
-  expect(attempt(groupExecutions([
-      run({ id: "run_1", state: RunState.SUCCEEDED }),
-      run({ id: "run_2", state: RunState.SUCCEEDED, headSha: head }),
-      run({ id: "run_3", state: RunState.SUCCEEDED }),
-      run({ id: "run_4", state: RunState.RUNNING, headSha: "fedcba9876543210" }),
-    ]))).toStrictEqual([[1, ["run_1", "run_2"]], [2, ["run_3", "run_4"]]]);
-});
 
 // opened is the run that opened the pull request, in the shipped default
 // pipeline, whose merge gate run is checkout, merge-gate and merge.
@@ -246,10 +174,9 @@ const opened = run({
   ],
 });
 const defaultPipeline = ["checkout", "implement", "publish", "merge-gate", "merge"].map(name => pipelineStep({ name }));
-const restores = (list: { name: string; restore?: { runId: string; runner: string; head: string; state: string; output: string } }[]) =>
-  list.filter(step => step.restore).map(({ name, restore }) => [name, restore?.runId, restore?.runner, restore?.head, restore?.state, restore?.output]);
+const shape = (views: RunView[]) => views.map(view => [view.number, view.mergeGate, view.outcome, view.steps.map(step => `${step.name}:${step.state}`)]);
 
-test("a merge gate run continues its attempt after publish, with its checkout of the head tucked under publish", () => {
+test("every run is its own, numbered from the first, and a merge gate run is one with its own steps and log", () => {
   const mergeGate = run({
     id: "run_2",
     state: RunState.SUCCEEDED,
@@ -265,77 +192,40 @@ test("a merge gate run continues its attempt after publish, with its checkout of
     run_1: [started("checkout"), output("Cloned origin/main\n"), started("implement"), started("publish"), output("Opened #12\n")],
     run_2: [started("checkout"), output("HEAD is now at abc1234\n"), started("merge-gate"), output("risk: low\n"), started("merge")],
   };
+  const views = runViews([opened, mergeGate], eventsByRun, { job: job({ state: JobState.DONE }), planned: defaultPipeline });
+  expect(shape(views)).toStrictEqual([
+    [1, false, "succeeded", ["checkout:succeeded", "implement:succeeded", "publish:succeeded"]],
+    [2, true, "succeeded", ["checkout:succeeded", "merge-gate:succeeded", "merge:succeeded"]],
+  ]);
+  expect(views[0].steps[0].output, "each checkout keeps its own run's log").toBe("Cloned origin/main\n");
+  expect(views[1].steps[0].output).toBe("HEAD is now at abc1234\n");
 
-  const stitched = stitchExecution([opened, mergeGate], eventsByRun, { job: job({ state: JobState.DONE }), isLatest: true });
-  expect(stitched.status).toBe("succeeded");
-  expect(stitched.list.map(s => [s.name, s.state, s.durationMillis ?? null])).toStrictEqual([
-      ["checkout", "succeeded", 4000],
-      ["implement", "succeeded", 50000],
-      ["publish", "succeeded", 3000],
-      ["merge-gate", "succeeded", 20000],
-      ["merge", "succeeded", 1000],
-    ]);
-  expect(stitched.list[0].output, "checkout keeps the first run's clone").toBe("Cloned origin/main\n");
-  expect(stitched.list[3].output).toBe("risk: low\n");
-  expect(restores(stitched.list)).toStrictEqual([["publish", "run_2", "vm-2", head, "succeeded", "HEAD is now at abc1234\n"]]);
-  expect(stitched.orphanRestores).toStrictEqual([]);
-  expect(pipeline(defaultPipeline, stitched.list, stitched.status).map(s => s.state)).toStrictEqual(["succeeded", "succeeded", "succeeded", "succeeded", "succeeded"]);
-});
-
-test("a retried merge gate run takes the place of the one whose runner was lost", () => {
+  // A lost runner: the merge gate run is tried again with the same head, as a run of its own.
   const lost = run({ id: "run_2", state: RunState.INTERRUPTED, runner: "vm-2", headSha: head });
-  const retried = run({
-    id: "run_3",
-    state: RunState.FAILED,
-    runner: "vm-3",
-    headSha: head,
-    steps: [
-      result("checkout", StepState.SUCCEEDED, { duration: 2000 }),
-      result("merge-gate", StepState.FAILED, { duration: 9000, error: "the agent exited 1" }),
-      result("merge", StepState.SKIPPED),
-    ],
-  });
-  const eventsByRun = {
-    run_2: [started("checkout"), output("HEAD is now at abc1234 (vm-2)\n"), started("merge-gate"), output("rating\n")],
-    run_3: [started("checkout"), output("HEAD is now at abc1234 (vm-3)\n"), started("merge-gate"), output("gave up\n")],
-  };
+  const retried = run({ id: "run_3", state: RunState.FAILED, runner: "vm-3", headSha: head, failedStep: "merge-gate", steps: [result("checkout", StepState.SUCCEEDED), result("merge-gate", StepState.FAILED, { error: "the agent exited 1" }), result("merge", StepState.SKIPPED)] });
+  expect(shape(runViews([opened, lost, retried], {}, { job: job({ state: JobState.FAILED }), planned: defaultPipeline }))).toStrictEqual([
+    [1, false, "succeeded", ["checkout:succeeded", "implement:succeeded", "publish:succeeded"]],
+    [2, true, "interrupted", []],
+    [3, true, "failed", ["checkout:succeeded", "merge-gate:failed", "merge:skipped"]],
+  ]);
 
-  const stitched = stitchExecution([opened, lost, retried], eventsByRun, { job: job({ state: JobState.FAILED }), isLatest: true });
-  expect(stitched.status).toBe("failed");
-  expect(stitched.list.map(s => [s.name, s.state, s.output])).toStrictEqual([
-      ["checkout", "succeeded", ""],
-      ["implement", "succeeded", ""],
-      ["publish", "succeeded", ""],
-      ["merge-gate", "failed", "gave up\n"],
-      ["merge", "skipped", ""],
-    ]);
-  expect(restores(stitched.list)).toStrictEqual([["publish", "run_3", "vm-3", head, "succeeded", "HEAD is now at abc1234 (vm-3)\n"]]);
+  // A full rerun and a run resumed from a checkpoint are runs too.
+  const rerun = run({ id: "run_2", state: RunState.SUCCEEDED, resumeFromStep: "implement", steps: [result("checkout", StepState.SUCCEEDED), result("implement", StepState.SUCCEEDED), result("publish", StepState.SUCCEEDED)] });
+  expect(runViews([run({ id: "run_1", state: RunState.FAILED }), rerun]).map(view => [view.number, view.mergeGate, view.outcome])).toStrictEqual([[1, false, "failed"], [2, false, "succeeded"]]);
 });
 
-test("while the merge gate run waits for a runner, the attempt is queued and keeps the steps of the run before it", () => {
-  const queued = run({ id: "run_2", state: RunState.QUEUED, headSha: head });
+test("while the latest run goes, the steps it has not reached are pending, from where it starts", () => {
+  const planned = defaultPipeline;
+  const going = (init: Parameters<typeof run>[0], events: ReturnType<typeof started>[] = []) => runViews([opened, run({ id: "run_2", ...init })], { run_2: events }, { job: job({ state: JobState.RUNNING }), planned })[1];
 
-  const stitched = stitchExecution([opened, queued], {}, { job: job({ state: JobState.RUNNING }), isLatest: true });
-  expect(stitched.status).toBe("queued");
-  expect(stitched.list.map(s => [s.name, s.state])).toStrictEqual([["checkout", "succeeded"], ["implement", "succeeded"], ["publish", "succeeded"]]);
-  expect(restores(stitched.list)).toStrictEqual([]);
-  expect(stitched.orphanRestores).toStrictEqual([]);
-  expect(pipeline(defaultPipeline, stitched.list, stitched.status).map(s => [s.name, s.state]), "the strip shows the merge gate run's steps to come").toStrictEqual([
-      ["checkout", "succeeded"],
-      ["implement", "succeeded"],
-      ["publish", "succeeded"],
-      ["merge-gate", "pending"],
-      ["merge", "pending"],
-    ]);
-
-  // Once a runner takes it, its checkout of the head is the attempt's work in progress.
-  const checkingOut = stitchExecution([opened, run({ id: "run_2", state: RunState.RUNNING, runner: "vm-2", headSha: head })], { run_2: [started("checkout")] }, { job: job({ state: JobState.RUNNING }), isLatest: true });
-  expect(checkingOut.status).toBe("running");
-  expect(checkingOut.activeRestore && [checkingOut.activeRestore.runId, checkingOut.activeRestore.head, checkingOut.activeRestore.state]).toStrictEqual(["run_2", head, "running"]);
-  expect(checkingOut.list.map(s => s.state), "no step of the first run turns back to running").toStrictEqual(["succeeded", "succeeded", "succeeded"]);
+  expect(going({ state: RunState.RUNNING }, [started("checkout"), started("implement")]).steps.map(step => `${step.name}:${step.state}`), "a run from the first step plans the whole pipeline").toStrictEqual(["checkout:succeeded", "implement:running", "publish:pending", "merge-gate:pending", "merge:pending"]);
+  expect(going({ state: RunState.QUEUED, resumeFromStep: "publish" }).steps.map(step => `${step.name}:${step.state}`), "a resumed run plans checkout and the steps from where it carries on").toStrictEqual(["checkout:pending", "publish:pending", "merge-gate:pending", "merge:pending"]);
+  expect(going({ state: RunState.QUEUED, headSha: head }).steps, "a merge gate run that no runner has taken has started nothing").toStrictEqual([]);
+  expect(going({ state: RunState.RUNNING, headSha: head }, [started("checkout")]).steps.map(step => `${step.name}:${step.state}`), "and one that runs shows the steps it has started").toStrictEqual(["checkout:running"]);
+  expect(going({ state: RunState.RUNNING }, [started("old-step")]).steps.map(step => step.name), "a run of an older pipeline shows its own steps").toStrictEqual(["old-step"]);
 });
 
-test("stitchExecution merges gate-resumed steps, preserves pre-gate logs, and tucks resumed checkout into restore", () => {
+test("a run that carried on after a gate holds the steps it ran, and the gate before it was approved by the person who did", () => {
   const run1 = run({
     id: "run_1",
     state: RunState.WAITING,
@@ -372,90 +262,19 @@ test("stitchExecution merges gate-resumed steps, preserves pre-gate logs, and tu
   const approved = job({ state: JobState.DONE, gate: { decision: GateDecision.APPROVED, decidedBy: "alice", reason: "Looks solid" } });
   const history = [historyEntry({ kind: HistoryKind.COMMENT, author: "alice", body: 'Approved gate "approve-plan": Looks solid', createdAt: "2026-11-29T11:59:55Z" })];
 
-  const stitched = stitchExecution([run1, run2], eventsByRun, { job: approved, history, isLatest: true });
-  expect(stitched.status).toBe("succeeded");
-  expect(stitched.activeRestore).toBe(null);
-  expect(stitched.list.map(s => [s.name, s.state, s.durationMillis ?? null])).toStrictEqual([
-      ["checkout", "succeeded", 4000],
-      ["plan", "succeeded", 30000],
-      ["approve-plan", "approved", null],
-      ["implement", "succeeded", 50000],
-      ["publish", "succeeded", 10000],
-    ]);
-  expect(stitched.list[0].output, "step-1 checkout keeps original pre-gate logs").toBe("original clone\n");
-  expect(stitched.list[1].output, "pre-gate step keeps original logs").toBe("wrote spec\n");
-  expect(stitched.list[2].decidedBy).toBe("alice");
-  expect(stitched.list[2].reason).toBe("Looks solid");
-  expect(gateDecisionNote(stitched.list[2])).toBe("by alice: Looks solid");
-  expect(stitched.list[2].restore?.runner).toBe("vm-2");
-  expect(stitched.list[2].restore?.state).toBe("succeeded");
-  expect(stitched.list[2].restore?.durationMillis).toBe(2000);
-  expect(stitched.list[2].restore?.output).toBe("Switched to a new branch 'jidoka/j_1'\n");
-  expect(stitched.list[3].output).toBe("implemented feature\n");
-  // Active duration sums 34s + 62s = 1m 36s, excluding the 2h gate pause.
-  expect(executionDuration([run1, run2])).toBe("1m 36s");
+  const [first, second] = runViews([run1, run2], eventsByRun, { job: approved, history });
+  expect(shape([first, second])).toStrictEqual([
+    [1, false, "approved", ["checkout:succeeded", "plan:succeeded", "approve-plan:approved"]],
+    [2, false, "succeeded", ["checkout:succeeded", "implement:succeeded", "publish:succeeded"]],
+  ]);
+  expect(first.gate).toBe("approve-plan");
+  expect(gateDecisionNote(first.steps[2])).toBe("by alice: Looks solid");
+  expect([first.steps[0].output, first.steps[1].output], "the first run keeps what it printed").toStrictEqual(["original clone\n", "wrote spec\n"]);
+  expect(second.steps[0].output, "the run that carried on keeps its own checkout").toBe("Switched to a new branch 'jidoka/j_1'\n");
+  expect([runDuration(run1), runDuration(run2)], "each run counts its own time, not the wait at the gate").toStrictEqual(["34s", "1m 2s"]);
 });
 
-test("stitchExecution keeps step-1 checkout green while resumed checkout runs, and surfaces restore failure", () => {
-  const run1 = run({
-    id: "run_1",
-    state: RunState.WAITING,
-    runner: "vm-1",
-    steps: [
-      result("checkout", StepState.SUCCEEDED, { duration: 3000 }),
-      result("approve", StepState.WAITING, { kind: StepKind.GATE }),
-      result("deploy", StepState.SKIPPED),
-    ],
-  });
-  const approvedByBob = (state: JobState) => job({ state, gate: { decision: GateDecision.APPROVED, decidedBy: "bob" } });
-
-  // While resumed checkout is running: checkout stays succeeded, activeRestore is set, deploy is pending.
-  const runningRun2 = run({ id: "run_2", state: RunState.RUNNING, runner: "vm-2", resumeFromStep: "deploy" });
-  const restoring = stitchExecution(
-    [run1, runningRun2],
-    {
-      run_1: [started("checkout"), output("initial clone\n")],
-      run_2: [started("checkout"), output("Switched to a new branch\n")],
-    },
-    { job: approvedByBob(JobState.RUNNING), isLatest: true },
-  );
-  expect(restoring.status).toBe("running");
-  expect(restoring.list[0].state).toBe("succeeded");
-  expect(restoring.list[0].output).toBe("initial clone\n");
-  expect(restoring.list[1].state).toBe("approved");
-  expect(restoring.list[2].state).toBe("pending");
-  expect(restoring.activeRestore).toBeTruthy();
-  expect(restoring.activeRestore?.state).toBe("running");
-  expect(restoring.activeRestore?.output).toBe("Switched to a new branch\n");
-
-  // If resumed checkout fails: restore records the failure while step-1 checkout stays green.
-  const failedRun2 = run({
-    id: "run_2",
-    state: RunState.FAILED,
-    runner: "vm-2",
-    resumeFromStep: "deploy",
-    steps: [
-      result("checkout", StepState.FAILED, { duration: 1200, error: "git fetch failed" }),
-      result("approve", StepState.SKIPPED, { kind: StepKind.GATE, resumed: true }),
-      result("deploy", StepState.SKIPPED),
-    ],
-  });
-  const failed = stitchExecution(
-    [run1, failedRun2],
-    {
-      run_1: [started("checkout"), output("initial clone\n")],
-      run_2: [started("checkout"), output("fatal: could not read from remote\n")],
-    },
-    { job: approvedByBob(JobState.FAILED), isLatest: true },
-  );
-  expect(failed.status).toBe("failed");
-  expect(failed.list[0].state).toBe("succeeded");
-  expect(failed.list[1].restore?.state).toBe("failed");
-  expect(failed.list[1].restore?.error).toBe("git fetch failed");
-  expect(failed.list[2].state).toBe("skipped");
-});
-
-test("stitchExecution handles multi-gate pipelines and denied or timed-out gates", () => {
+test("each gate of a pipeline with two is approved by whoever approved it", () => {
   const run1 = run({
     id: "run_1",
     state: RunState.WAITING,
@@ -500,105 +319,91 @@ test("stitchExecution handles multi-gate pipelines and denied or timed-out gates
     historyEntry({ kind: HistoryKind.COMMENT, author: "alice", body: 'Approved gate "gate1": Plan looks good', createdAt: "2026-11-29T10:04:50Z" }),
     historyEntry({ kind: HistoryKind.COMMENT, author: "bob", body: 'Approved gate "gate2".', createdAt: "2026-11-29T10:09:50Z" }),
   ];
-
-  const multi = stitchExecution([run1, run2, run3], {}, { job: job({ state: JobState.DONE, gate: { decision: GateDecision.APPROVED, decidedBy: "bob" } }), history, isLatest: true });
-  expect(multi.list.map(s => [s.name, s.state, s.decidedBy || "", s.reason || ""])).toStrictEqual([
-      ["checkout", "succeeded", "", ""],
-      ["gate1", "approved", "alice", "Plan looks good"],
-      ["work", "succeeded", "", ""],
-      ["gate2", "approved", "bob", ""],
-      ["ship", "succeeded", "", ""],
-    ]);
-  expect(multi.list[1].restore && multi.list[3].restore, "each approved gate carries its restore detail").toBeTruthy();
-
-  // Denied gate resolves to denied instead of stale waiting.
-  const denied = stitchExecution([run1], {}, { job: job({ state: JobState.CANCELLED, gate: { decision: GateDecision.DENIED, decidedBy: "carol", reason: "Not ready" } }), isLatest: true });
-  expect(denied.status).toBe("denied");
-  expect(denied.list[1].state).toBe("denied");
-  expect(denied.list[1].decidedBy).toBe("carol");
-  expect(denied.list[1].reason).toBe("Not ready");
-  expect(denied.list[2].state).toBe("skipped");
-
-  // Timed-out gate resolves to timed_out.
-  const timedOut = stitchExecution([run1], {}, { job: job({ state: JobState.CANCELLED, gate: { decision: GateDecision.TIMED_OUT } }), isLatest: true });
-  expect(timedOut.status).toBe("timed_out");
-  expect(timedOut.list[1].state).toBe("timed_out");
-  expect(stepTime(timedOut.list[1])).toBe("");
+  const views = runViews([run1, run2, run3], {}, { job: job({ state: JobState.DONE, gate: { decision: GateDecision.APPROVED, decidedBy: "bob" } }), history });
+  expect(views.map(view => view.steps.map(step => [step.name, step.state, step.decidedBy || "", step.reason || ""]))).toStrictEqual([
+    [["checkout", "succeeded", "", ""], ["gate1", "approved", "alice", "Plan looks good"]],
+    [["checkout", "succeeded", "", ""], ["work", "succeeded", "", ""], ["gate2", "approved", "bob", ""]],
+    [["checkout", "succeeded", "", ""], ["ship", "succeeded", "", ""]],
+  ]);
 });
 
-test("stitchExecution parses dotted denier names and keeps gate outcome entries scoped to their attempt window", () => {
-  const attempt1 = run({
-    id: "run_1",
-    state: RunState.WAITING,
-    startedAt: "2026-11-29T10:00:00Z",
-    endedAt: "2026-11-29T10:01:00Z",
-    steps: [
-      result("checkout", StepState.SUCCEEDED, { duration: 2000 }),
-      result("approve", StepState.WAITING, { kind: StepKind.GATE }),
-      result("deploy", StepState.SKIPPED),
-    ],
-  });
+const atGate = run({
+  id: "run_1",
+  state: RunState.WAITING,
+  startedAt: "2026-11-29T10:00:00Z",
+  endedAt: "2026-11-29T10:01:00Z",
+  steps: [
+    result("checkout", StepState.SUCCEEDED, { duration: 2000 }),
+    result("approve", StepState.WAITING, { kind: StepKind.GATE }),
+    result("deploy", StepState.SKIPPED),
+  ],
+});
+
+test("a gate the latest run stopped at waits, is about to carry on, or was denied, timed out or cancelled", () => {
+  const decided = (state: JobState, gate: NonNullable<Parameters<typeof job>[0]>["gate"] = {}) => runViews([atGate], {}, { job: job({ state, gate }) })[0];
+  const gateOf = (view: RunView) => [view.outcome, view.steps.map(step => `${step.name}:${step.state}`), view.steps[1].decidedBy || "", view.steps[1].reason || ""];
+
+  expect(gateOf(decided(JobState.WAITING)), "the steps after a gate that waits are still to come").toStrictEqual(["waiting", ["checkout:succeeded", "approve:waiting", "deploy:pending"], "", ""]);
+  const toGate = run({ id: "run_1", state: RunState.WAITING, steps: [result("checkout", StepState.SUCCEEDED), result("approve", StepState.WAITING, { kind: StepKind.GATE })] });
+  const planned = ["checkout", "approve", "deploy", "verify"].map(name => pipelineStep({ name }));
+  expect(runViews([toGate], {}, { job: job({ state: JobState.WAITING }), planned })[0].steps.map(each => `${each.name}:${each.state}`), "and so are those of the pipeline the run did not list").toStrictEqual(["checkout:succeeded", "approve:waiting", "deploy:pending", "verify:pending"]);
+  expect(gateOf(decided(JobState.RUNNING, { decision: GateDecision.APPROVED, decidedBy: "alice", reason: "Ship it" })), "approved, the job is about to carry on").toStrictEqual(["approved", ["checkout:succeeded", "approve:approved", "deploy:pending"], "alice", "Ship it"]);
+  expect(gateOf(decided(JobState.CANCELLED, { decision: GateDecision.APPROVED, decidedBy: "alice" })), "approved, then cancelled before it carried on").toStrictEqual(["cancelled", ["checkout:succeeded", "approve:approved", "deploy:skipped"], "alice", ""]);
+  expect(gateOf(decided(JobState.CANCELLED, { decision: GateDecision.DENIED, decidedBy: "carol", reason: "Not ready" }))).toStrictEqual(["denied", ["checkout:succeeded", "approve:denied", "deploy:skipped"], "carol", "Not ready"]);
+  const timedOut = decided(JobState.CANCELLED, { decision: GateDecision.TIMED_OUT });
+  expect(gateOf(timedOut)).toStrictEqual(["timed_out", ["checkout:succeeded", "approve:timed_out", "deploy:skipped"], "", ""]);
+  expect(stepTime(timedOut.steps[1]), "a gate that timed out has no run time").toBe("");
+});
+
+test("an earlier run's gate is decided by what its history says between its end and the next run's start", () => {
   const message = (body: string, createdAt: string) => historyEntry({ kind: HistoryKind.MESSAGE, author: "jidoka", body, createdAt });
+  const next = run({ id: "run_2", state: RunState.SUCCEEDED, startedAt: "2026-11-29T10:05:00Z" });
+  const first = (history: ReturnType<typeof message>[], state = JobState.DONE, gate: NonNullable<Parameters<typeof job>[0]>["gate"] = {}) => runViews([atGate, next], {}, { job: job({ state, gate }), history })[0];
 
-  // Dotted email denier with reason on a prior attempt.
-  const deniedWithEmail = stitchExecution([attempt1], {}, {
-    job: job({ state: JobState.DONE }),
-    history: [message("Denied by alice@example.com: Needs security review.", "2026-11-29T10:02:00Z")],
-    isLatest: false,
-    nextExecutionStartedAt: at("2026-11-29T10:05:00Z"),
-  });
-  expect(deniedWithEmail.status).toBe("denied");
-  expect(deniedWithEmail.list[1].state).toBe("denied");
-  expect(deniedWithEmail.list[1].decidedBy).toBe("alice@example.com");
-  expect(deniedWithEmail.list[1].reason).toBe("Needs security review.");
+  const deniedWithEmail = first([message("Denied by alice@example.com: Needs security review.", "2026-11-29T10:02:00Z")]);
+  expect([deniedWithEmail.outcome, deniedWithEmail.steps[1].state, deniedWithEmail.steps[1].decidedBy, deniedWithEmail.steps[1].reason]).toStrictEqual(["denied", "denied", "alice@example.com", "Needs security review."]);
 
-  // Dotted username denier without reason on a prior attempt.
-  const deniedWithDottedUser = stitchExecution([attempt1], {}, {
-    job: job({ state: JobState.DONE }),
-    history: [message("Denied by alice.smith.", "2026-11-29T10:02:00Z")],
-    isLatest: false,
-    nextExecutionStartedAt: at("2026-11-29T10:05:00Z"),
-  });
-  expect(deniedWithDottedUser.status).toBe("denied");
-  expect(deniedWithDottedUser.list[1].state).toBe("denied");
-  expect(deniedWithDottedUser.list[1].decidedBy).toBe("alice.smith");
-  expect(deniedWithDottedUser.list[1].reason).toBe("");
+  const deniedWithDottedUser = first([message("Denied by alice.smith.", "2026-11-29T10:02:00Z")]);
+  expect([deniedWithDottedUser.steps[1].decidedBy, deniedWithDottedUser.steps[1].reason]).toStrictEqual(["alice.smith", ""]);
 
-  // Attempt 1 was cancelled before Attempt 2 started; Attempt 2 was denied later.
-  // Attempt 1 must not borrow Attempt 2's denial from outside its [endedAt, nextExecutionStartedAt] window.
-  const cancelledBeforeRetry = stitchExecution([attempt1], {}, {
-    job: job({ state: JobState.CANCELLED, gate: { decision: GateDecision.DENIED, decidedBy: "bob", reason: "Second attempt rejected" } }),
-    history: [message("Denied by bob: Second attempt rejected", "2026-11-29T10:15:00Z")],
-    isLatest: false,
-    nextExecutionStartedAt: at("2026-11-29T10:10:00Z"),
-  });
-  expect(cancelledBeforeRetry.status).toBe("cancelled");
-  expect(cancelledBeforeRetry.list[1].state).toBe("cancelled");
-  expect(cancelledBeforeRetry.list[1].decidedBy).toBe("");
-  expect(cancelledBeforeRetry.list[1].reason).toBe("");
+  // The job's later denial, after the next run started, is not this run's.
+  const cancelledBeforeRetry = first([message("Denied by bob: Second attempt rejected", "2026-11-29T10:15:00Z")], JobState.CANCELLED, { decision: GateDecision.DENIED, decidedBy: "bob", reason: "Second attempt rejected" });
+  expect([cancelledBeforeRetry.outcome, cancelledBeforeRetry.steps[1].state, cancelledBeforeRetry.steps[1].decidedBy]).toStrictEqual(["cancelled", "cancelled", ""]);
 });
 
-test("stitchExecution only marks approved waiting runs as queued/pending while the job is running", () => {
-  const waitingRun = run({
-    id: "run_1",
-    state: RunState.WAITING,
-    startedAt: "2026-11-29T10:00:00Z",
-    endedAt: "2026-11-29T10:01:00Z",
-    steps: [
-      result("checkout", StepState.SUCCEEDED, { duration: 2000 }),
-      result("approve", StepState.WAITING, { kind: StepKind.GATE }),
-      result("deploy", StepState.SKIPPED),
-    ],
-  });
-  const approvedByAlice = (state: JobState) => job({ state, gate: { decision: GateDecision.APPROVED, decidedBy: "alice", reason: "Ship it" } });
+test("a merge step that passed while a person reviews the pull request left it open, so it is held", () => {
+  const merged = run({ id: "run_1", state: RunState.SUCCEEDED, steps: [result("merge-gate", StepState.SUCCEEDED), result("merge", StepState.SUCCEEDED)] });
+  expect(runViews([merged], {}, { held: true })[0].steps.map(step => step.state)).toStrictEqual(["succeeded", "held"]);
+  expect(runViews([merged], {}, { held: false })[0].steps.map(step => step.state)).toStrictEqual(["succeeded", "succeeded"]);
+  expect(runViews([merged, run({ id: "run_2", state: RunState.SUCCEEDED, steps: [result("merge", StepState.SUCCEEDED)] })], {}, { held: true })[0].steps.map(step => step.state), "only the latest run's merge left it open").toStrictEqual(["succeeded", "succeeded"]);
+});
 
-  const resuming = stitchExecution([waitingRun], {}, { job: approvedByAlice(JobState.RUNNING), isLatest: true });
-  expect(resuming.status).toBe("queued");
-  expect(resuming.list[1].state).toBe("approved");
-  expect(resuming.list[2].state).toBe("pending");
+test("a job's steps, for a row of lamps, are its whole pipeline as its latest runs left it", () => {
+  const planned = ["checkout", "implement", "review", "merge"].map(name => pipelineStep({ name }));
+  const lamps = (detail: Parameters<typeof jobSteps>[0]) => jobSteps(detail).map(each => `${each.name}:${each.state}`);
+  const of = (state: JobState, runs: ReturnType<typeof run>[], init: Parameters<typeof job>[0] = {}) => ({ job: job({ state, ...init }), runs, steps: planned, history: [] });
 
-  const cancelledAfterApproval = stitchExecution([waitingRun], {}, { job: approvedByAlice(JobState.CANCELLED), isLatest: true });
-  expect(cancelledAfterApproval.status).toBe("cancelled");
-  expect(cancelledAfterApproval.list[1].state).toBe("approved");
-  expect(cancelledAfterApproval.list[2].state).toBe("skipped");
+  expect(lamps(of(JobState.QUEUED, [])), "a job no runner has taken plans every step").toStrictEqual(["checkout:pending", "implement:pending", "review:pending", "merge:pending"]);
+  expect(lamps(of(JobState.RUNNING, [run({ id: "run_1", state: RunState.RUNNING })])), "a run that has started no step yet").toStrictEqual(["checkout:pending", "implement:pending", "review:pending", "merge:pending"]);
+
+  const failed = run({ id: "run_1", state: RunState.FAILED, steps: [result("checkout", StepState.SUCCEEDED), result("implement", StepState.FAILED)] });
+  const passed = run({ id: "run_2", state: RunState.SUCCEEDED, steps: ["checkout", "implement", "review", "merge"].map(name => result(name, StepState.SUCCEEDED)) });
+  expect(lamps(of(JobState.FAILED, [failed])), "a step an ended job never reached was skipped").toStrictEqual(["checkout:succeeded", "implement:failed", "review:skipped", "merge:skipped"]);
+  expect(lamps(of(JobState.DONE, [failed, passed])), "a full rerun starts the row again").toStrictEqual(["checkout:succeeded", "implement:succeeded", "review:succeeded", "merge:succeeded"]);
+  expect(lamps(of(JobState.PR_READY, [passed], { pullRequest: { number: 4 } })).at(-1), "a merge a person still has to make is held").toBe("merge:held");
+  expect(lamps(of(JobState.PR_READY, [passed], { pullRequest: { number: 4, waitsForChecks: true } })).at(-1), "one that waits for checks has passed").toBe("merge:succeeded");
+
+  const resumed = run({ id: "run_2", state: RunState.RUNNING, resumeFromStep: "implement" });
+  expect(lamps(of(JobState.RUNNING, [failed, resumed])), "a run carrying on from a step adds to the run before it").toStrictEqual(["checkout:succeeded", "implement:pending", "review:pending", "merge:pending"]);
+  const opened = run({ id: "run_1", state: RunState.SUCCEEDED, steps: [result("checkout", StepState.SUCCEEDED), result("implement", StepState.SUCCEEDED), result("review", StepState.SUCCEEDED)] });
+  const mergeGate = run({ id: "run_2", state: RunState.SUCCEEDED, headSha: "abc1234", steps: [result("checkout", StepState.SUCCEEDED), result("merge", StepState.SUCCEEDED)] });
+  expect(lamps(of(JobState.DONE, [opened, mergeGate])), "and so does a merge gate run").toStrictEqual(["checkout:succeeded", "implement:succeeded", "review:succeeded", "merge:succeeded"]);
+});
+
+test("while a run goes, the step its runner is on runs and the steps before it have passed", () => {
+  const planned = ["checkout", "implement", "review", "merge"].map(name => pipelineStep({ name }));
+  const detail = { job: job({ state: JobState.RUNNING }), runs: [run({ id: "run_1", state: RunState.RUNNING })], steps: planned, history: [] };
+  const steps = jobSteps(detail, runnerJob({ step: "implement", stepStartedAt: "2026-11-24T11:57:00Z" }));
+  expect(steps.map(each => `${each.name}:${each.state}`)).toStrictEqual(["checkout:succeeded", "implement:running", "review:pending", "merge:pending"]);
+  expect(steps[1].startedAt, "since the runner says it started").toBe(Date.parse("2026-11-24T11:57:00Z"));
 });

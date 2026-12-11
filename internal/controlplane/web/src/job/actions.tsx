@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState, type ComponentType } from "react";
-import { Ban, LoaderCircle, Play, RotateCcw, Trash2 } from "lucide-react";
+import { Ban, CopyPlus, LoaderCircle, Play, RotateCcw, Trash2 } from "lucide-react";
 import { createConnectQueryKey } from "@connectrpc/connect-query";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { ConfirmInline } from "@/components/ui/confirm-inline";
 import { JobService } from "@/gen/jidoka/v1/jobs_pb";
 import { errorText, keyOf, useWrite } from "../query";
+import { newJobHref } from "../routes";
 
 // useAction runs one request at a time for a header action: it names what is
 // busy and keeps the error to show. A sign-out shows no error, since the app
@@ -77,27 +78,27 @@ function Confirmable({ icon: Icon, label, question, message, confirmLabel, busyL
   </span>;
 }
 
-// RunAgain starts the pipeline again from its first step, or, when the
-// failed attempt saved a checkpoint, from the step that failed. Every screen
-// that shows the job reads it again once it has started.
-export function RunAgain({ jobId, fromStep = "" }: { jobId: string; fromStep?: string }) {
+// RunAgain starts the pipeline again from its first step, or, given a step,
+// carries on from that step in the workspace the failed run saved. Every
+// screen that shows the job reads it again once it has started.
+export function RunAgain({ jobId, fromStep = "", primary = true }: { jobId: string; fromStep?: string; primary?: boolean }) {
   const { busy, error, run } = useAction();
   const rerunJob = useWrite(JobService.method.rerunJob);
-  async function rerun(step: string) {
-    await run(step ? "resume" : "full", () => rerunJob.mutateAsync({ jobId, fromStep: step }));
-  }
-  const spinner = <LoaderCircle className="motion-safe:animate-spin-running" aria-hidden="true" />;
+  const Icon = fromStep ? Play : RotateCcw;
   return <>
-    {fromStep && <Button variant="primary" size="sm" onClick={() => rerun(fromStep)} disabled={Boolean(busy)} aria-busy={busy === "resume" || undefined}>
-      {busy === "resume" ? spinner : <Play aria-hidden="true" />}
-      {busy === "resume" ? "Starting" : `Retry from ${fromStep}`}
-    </Button>}
-    <Button variant={fromStep ? "secondary" : "primary"} size="sm" onClick={() => rerun("")} disabled={Boolean(busy)} aria-busy={busy === "full" || undefined}>
-      {busy === "full" ? spinner : <RotateCcw aria-hidden="true" />}
-      {busy === "full" ? "Starting" : "Run again"}
+    <Button variant={primary ? "primary" : "secondary"} size="sm" onClick={() => run("rerun", () => rerunJob.mutateAsync({ jobId, fromStep }))} disabled={Boolean(busy)} aria-busy={Boolean(busy) || undefined}>
+      {busy ? <LoaderCircle className="motion-safe:animate-spin-running" aria-hidden="true" /> : <Icon aria-hidden="true" />}
+      {busy ? "Starting" : fromStep ? `Rerun from ${fromStep}` : "Run again"}
     </Button>
     <ActionError message={error} />
   </>;
+}
+
+// StartLikeThis opens the new job form filled from this job.
+export function StartLikeThis({ jobId }: { jobId: string }) {
+  return <Button asChild variant="secondary" size="sm">
+    <a href={newJobHref(jobId)}><CopyPlus aria-hidden="true" />Start one like this</a>
+  </Button>;
 }
 
 // CancelJob stops a job that is running, queued, at a gate or holding its
@@ -131,7 +132,7 @@ export function DeleteJob({ jobId }: { jobId: string }) {
     return done;
   }
   return <>
-    <Confirmable icon={Trash2} label="Delete job" question="Delete this job?" message="Its attempts, logs and history go for good" confirmLabel="Delete job" busyLabel="Deleting" busy={busy === "delete"} onConfirm={remove} />
+    <Confirmable icon={Trash2} label="Delete job" question="Delete this job?" message="Its runs, logs and history go for good" confirmLabel="Delete job" busyLabel="Deleting" busy={busy === "delete"} onConfirm={remove} />
     <ActionError message={error} />
   </>;
 }

@@ -1,5 +1,5 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import type { CreateJobRequestSchema } from "@/gen/jidoka/v1/jobs_pb";
+import { HistoryKind, type CreateJobRequestSchema, type GetJobResponse } from "@/gen/jidoka/v1/jobs_pb";
 import type { Pipeline } from "@/gen/jidoka/v1/pipelines_pb";
 import type { Runner } from "@/gen/jidoka/v1/runners_pb";
 import { harnessLabel } from "./agents";
@@ -139,6 +139,39 @@ export function fieldErrors({ prompt = "", inputs = {}, pipelineInputs: declared
 // The pipeline to show first: the configured default, or else the first.
 export function initialPipeline(pipelines: Pick<Pipeline, "name">[], preferred: string | undefined): string {
   return pipelines.find(pipeline => pipeline.name === preferred)?.name ?? pipelines[0]?.name ?? "";
+}
+
+// DraftFields is what a job about to start says: a repository, a base branch,
+// a pipeline and its inputs, a harness and model, and the prompt.
+export type DraftFields = { repo: string; baseBranch: string; pipeline: string; inputs: Record<string, string>; harness: string; model: string; prompt: string };
+
+// draftFrom is the fields of a job, for Start one like this: what the job was
+// started with and the prompt it was asked.
+export function draftFrom({ job, history }: Pick<GetJobResponse, "job" | "history">): DraftFields {
+  return {
+    repo: job?.repository ?? "",
+    baseBranch: job?.baseBranch ?? "",
+    pipeline: job?.pipeline ?? "",
+    inputs: { ...job?.inputs },
+    harness: job?.harness ?? "",
+    model: job?.model ?? "",
+    prompt: history.find(entry => entry.kind === HistoryKind.REQUEST)?.body ?? "",
+  };
+}
+
+// formStart is what a form opens with: the fields given, where the choices
+// still offer what they name, and the form's defaults everywhere else.
+export function formStart(options: { pipelines: Pick<Pipeline, "name" | "inputs">[]; defaultPipeline?: string; repositories: string[] }, draft?: DraftFields): DraftFields {
+  const pipeline = options.pipelines.find(item => item.name === draft?.pipeline)?.name ?? initialPipeline(options.pipelines, options.defaultPipeline);
+  return {
+    repo: draft && options.repositories.includes(draft.repo) ? draft.repo : options.repositories[0] || "",
+    baseBranch: draft?.baseBranch ?? "",
+    pipeline,
+    inputs: initialInputValues(options.pipelines.find(item => item.name === pipeline), draft?.inputs ?? null),
+    harness: draft && supportedHarnesses.includes(draft.harness) ? draft.harness : "",
+    model: draft?.model ?? "",
+    prompt: draft?.prompt ?? "",
+  };
 }
 
 // hasOnlineRunner reports whether at least one runner has contacted the

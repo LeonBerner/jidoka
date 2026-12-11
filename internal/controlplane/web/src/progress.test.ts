@@ -31,9 +31,8 @@ test("a run that saved its change as a patch offers it from the job page", () =>
   const failed = job({ id: "j_1", title: "Use Postgres", repository: "owner/repo", pipeline: "default", state: JobState.FAILED, createdAt: now, updatedAt: now });
   const publish = { id: "run_1", state: RunState.FAILED, startedAt: now, endedAt: now, steps: [{ name: "publish", state: StepState.FAILED }] };
   const page = (hasPatch: boolean) => staticHtml(React.createElement(JobView, { detail: getJob({ job: failed, runs: [run({ ...publish, hasPatch })] }) }));
-  expect(page(true)).toMatch(/data-attempt-patch.*Download the change as a patch/);
-  expect(page(true)).toMatch(/Apply it with <code[^>]*>git am<\/code>/);
-  expect(page(false), "a run with no patch offers none").not.toMatch(/data-attempt-patch/);
+  expect(page(true)).toMatch(/data-run-patch[^>]*>It couldn’t push its work\. <button[^>]*>See its change<\/button>/);
+  expect(page(false), "a run with no patch offers none").not.toMatch(/data-run-patch/);
 });
 
 test("a queued job names the harness no online runner has", () => {
@@ -50,7 +49,8 @@ test("a queued job names the harness no online runner has", () => {
   const labelOnly = staticHtml(React.createElement(JobView, { detail: getJob({ job: labelled, runs: [waiting], waitingForLabels: ["arm64"] }) }));
   expect(labelOnly).toMatch(/Waiting for a runner with label arm64/);
   expect(labelOnly).toMatch(/No online runner has label arm64, which this job targets, so it cannot start/);
-  expect(labelOnly).toMatch(/<dt[^>]*>Runs on<\/dt>.*data-runner-label="true">arm64<\/span>.*data-runner-label="true">macos<\/span>/);
+  expect(labelOnly).toMatch(/data-queued.*It needs a runner labelled <span[^>]*data-runner-label="true">arm64<\/span><span[^>]*data-runner-label="true">macos<\/span>/);
+  expect(labelOnly, "while it waits, its labels are where it says what it waits for").not.toMatch(/<dt[^>]*>Runs on<\/dt>/);
 
   const sealed = staticHtml(React.createElement(JobView, { detail: getJob({ job: queued, runs: [waiting], waitingForIsolation: Isolation.GVISOR }) }));
   expect(sealed).toMatch(/Waiting for a runner with at least gVisor isolation/);

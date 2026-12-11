@@ -17,7 +17,7 @@ import { failureReason, formatDuration, jobState, waitingForPlace } from "../job
 import { stepAndon } from "../job/states";
 import { titleOf } from "../new-job";
 import { runnerState } from "../runners/fleet";
-import { groupExecutions, pipeline, stitchExecution } from "../step-log";
+import { jobSteps } from "../step-log";
 
 // lineRequest is what Home reads beside the inbox: every job on the line,
 // which the board view never caps, and the jobs that ended well last, enough
@@ -133,18 +133,10 @@ export function failureOf(detail: GetJobResponse): Failure {
   return { step, reason: firstLine(error || run?.report?.summary || failureReason(detail.history)) };
 }
 
-// lampsOf is a job's pipeline as its latest attempt has run it, read the way
-// the job page reads it. A runner reports the step it is on before the run
-// records any, so that step is running and the steps before it have passed.
+// lampsOf is a job's pipeline as its latest runs left it, with the step its
+// runner is on running, as the Jobs list reads it.
 export function lampsOf(detail: GetJobResponse, holding?: RunnerJob): Lamp[] {
-  const attempt = groupExecutions(detail.runs).at(-1)?.runs ?? [];
-  const stitched = stitchExecution(attempt, {}, { job: detail.job, history: detail.history, isLatest: true });
-  const nodes = pipeline(detail.steps, stitched.list, attempt.length ? stitched.status : "");
-  const at = holding?.step ? nodes.findIndex(node => node.name === holding.step) : -1;
-  return nodes.map((node, index) => {
-    const state = index === at ? "running" : index < at && node.state === "pending" ? "succeeded" : node.state;
-    return { name: node.name, state: stepAndon(state).state };
-  });
+  return jobSteps(detail, holding).map(step => ({ name: step.name, state: stepAndon(step.state).state }));
 }
 
 function doingOf(job: Job, state: LineState, detail?: GetJobResponse, holding?: RunnerJob): Doing | undefined {

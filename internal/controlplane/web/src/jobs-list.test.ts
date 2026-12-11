@@ -1,10 +1,9 @@
 // The Jobs list's model: which group each job falls in and in what order, what
-// each view and filter keeps, what each tab counts, what is kept between visits,
-// and what a job's latest attempt says about each of its steps.
+// each view and filter keeps, what each tab counts and what is kept between
+// visits.
 import { expect, test } from "vitest";
 import { facetOptions, freshList, groupJobs, matchesFilters, parseKept, parseSavedViews, stateOfTab, suggestedLabel, tabsOf, currentTab, views, type SavedView } from "@/jobs/list";
-import { latestSteps } from "@/jobs/steps";
-import { getJob, job, JobState, pipelineStep, run, RunState, runnerJob, StepState } from "./test-fixtures";
+import { job, JobState } from "./test-fixtures";
 
 const at = (minutesAgo: number) => new Date(Date.UTC(2026, 10, 24, 12, 0) - minutesAgo * 60_000).toISOString();
 
@@ -111,35 +110,4 @@ test("saved views are read back from storage, and one without a name or a filter
   ];
   expect(parseSavedViews(JSON.stringify(stored))).toStrictEqual([{ id: "v1", label: "Web failures", view: "failed", filters: { project: "acme/web" } }]);
   expect(parseSavedViews("not json")).toStrictEqual([]);
-});
-
-const planned = ["checkout", "implement", "review", "merge"].map(name => pipelineStep({ name }));
-const states = (steps: ReturnType<typeof latestSteps>) => steps.map(step => [step.name, step.state]);
-
-test("a job no runner has taken plans every step of its pipeline", () => {
-  const detail = getJob({ job: job({ id: "j_1", state: JobState.QUEUED }), steps: planned });
-  expect(states(latestSteps(detail))).toStrictEqual([["checkout", "pending"], ["implement", "pending"], ["review", "pending"], ["merge", "pending"]]);
-});
-
-test("while a run goes, the step its runner is on runs and the steps before it have passed", () => {
-  const detail = getJob({ job: job({ id: "j_1", state: JobState.RUNNING }), steps: planned, runs: [run({ id: "run_1", state: RunState.RUNNING })] });
-  const steps = latestSteps(detail, runnerJob({ step: "implement", stepStartedAt: at(3) }));
-  expect(states(steps)).toStrictEqual([["checkout", "succeeded"], ["implement", "running"], ["review", "pending"], ["merge", "pending"]]);
-  expect(steps[1].startedAt).toBe(Date.parse(at(3)));
-  expect(states(latestSteps(detail)), "before the runner names a step, none has started").toStrictEqual([["checkout", "pending"], ["implement", "pending"], ["review", "pending"], ["merge", "pending"]]);
-});
-
-test("a run that ended says what each step did, of the latest attempt only", () => {
-  const failed = run({ id: "run_1", state: RunState.FAILED, steps: [{ name: "checkout" }, { name: "implement", state: StepState.FAILED }] });
-  const passed = run({ id: "run_2", state: RunState.SUCCEEDED, steps: [{ name: "checkout" }, { name: "implement" }, { name: "review" }, { name: "merge" }] });
-  expect(states(latestSteps(getJob({ job: job({ id: "j_1", state: JobState.FAILED }), steps: planned, runs: [failed] })))).toStrictEqual([["checkout", "succeeded"], ["implement", "failed"], ["review", "skipped"], ["merge", "skipped"]]);
-  expect(states(latestSteps(getJob({ job: job({ id: "j_1", state: JobState.DONE }), steps: planned, runs: [failed, passed] })))).toStrictEqual([["checkout", "succeeded"], ["implement", "succeeded"], ["review", "succeeded"], ["merge", "succeeded"]]);
-});
-
-test("a merge a person still has to make is held, and one that waits for checks has passed", () => {
-  const passed = run({ id: "run_1", state: RunState.SUCCEEDED, steps: [{ name: "checkout" }, { name: "implement" }, { name: "review" }, { name: "merge" }] });
-  const held = getJob({ job: job({ id: "j_1", state: JobState.PR_READY, pullRequest: { number: 4 } }), steps: planned, runs: [passed] });
-  expect(latestSteps(held).at(-1)?.state).toBe("held");
-  const checks = getJob({ job: job({ id: "j_1", state: JobState.PR_READY, pullRequest: { number: 4, waitsForChecks: true } }), steps: planned, runs: [passed] });
-  expect(latestSteps(checks).at(-1)?.state).toBe("succeeded");
 });
