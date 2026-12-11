@@ -87,6 +87,32 @@ func TestAJobInReviewKeepsItsScreenshotsUntilItsPullRequestMerges(t *testing.T) 
 	}
 }
 
+// A job cancelled in review has ended, but its pull request stays open and shows the screenshots.
+// The job's workflow still looks at that pull request, and the look that sees it closed deletes
+// them.
+func TestACancelledJobKeepsItsScreenshotsUntilItsPullRequestCloses(t *testing.T) {
+	e, github, job := jobWithOpenPR(t)
+	fake := fakeForge(e)
+	screenshots := ship.ScreenshotsBranch(job.ID)
+	fake.AddBranch("owner/repo", screenshots)
+	if _, err := e.Store.Cancel(t.Context(), job.ID, "ana"); err != nil {
+		t.Fatal(err)
+	}
+
+	checkPRs(t, e)
+	deliver(t, e)
+	if !fake.HasBranch("owner/repo", screenshots) {
+		t.Fatal("a cancelled job deleted the screenshots its open pull request shows")
+	}
+
+	github.pr = forge.PR{Number: 42, Closed: true}
+	checkPRs(t, e)
+	deliver(t, e)
+	if got := jobOf(t, e, job.ID); got.State != jobs.Cancelled || got.PRState != jobs.PRClosed || fake.HasBranch("owner/repo", screenshots) {
+		t.Fatalf("job = %s with pull request %q, screenshots kept = %t, want cancelled and closed with them deleted", got.State, got.PRState, fake.HasBranch("owner/repo", screenshots))
+	}
+}
+
 // A forge that fails for now is asked again with the outbox's backoff. One that refuses for good
 // ends the row and keeps why.
 func TestADropRetriesAnOutageAndEndsOnARefusal(t *testing.T) {
