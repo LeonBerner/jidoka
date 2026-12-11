@@ -564,6 +564,23 @@ func (c *Client) UpdateBranch(ctx context.Context, repository string, number int
 	return err
 }
 
+// DeleteBranch deletes a branch. GitHub answers 422 "Reference does not exist"
+// or 404 for a branch that is not there, which is already deleted.
+func (c *Client) DeleteBranch(ctx context.Context, repository, branch string) error {
+	if err := validRepository(repository); err != nil {
+		return err
+	}
+	parts := strings.Split(branch, "/")
+	for i, part := range parts {
+		parts[i] = url.PathEscape(part)
+	}
+	output, err := c.run(ctx, repository, "delete branch", nil, "api", "--method", "DELETE", fmt.Sprintf("repos/%s/git/refs/heads/%s", repository, strings.Join(parts, "/")))
+	if IsNotFound(err) || HTTPStatus(err) == http.StatusUnprocessableEntity && bytes.Contains(append(output, err.Error()...), []byte("Reference does not exist")) {
+		return nil
+	}
+	return err
+}
+
 // Parents lists a commit's parents.
 func (c *Client) Parents(ctx context.Context, repository, sha string) ([]string, error) {
 	if err := validRepository(repository); err != nil {

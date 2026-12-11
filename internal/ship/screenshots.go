@@ -43,7 +43,9 @@ type Screen struct {
 
 // ScreenshotsBranch is the branch that holds a job's screenshots. It is not
 // the job's own branch, so a pull request can show the screenshots without
-// carrying them in its diff. The control plane deletes it when the job ends.
+// carrying them in its diff. The control plane deletes it once nothing shows
+// the screenshots: when the job ends, or when the open pull request of a job
+// that ended merges or closes.
 func ScreenshotsBranch(jobID string) string {
 	return "jidoka/screenshots/" + jobID
 }

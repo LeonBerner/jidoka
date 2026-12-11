@@ -13,8 +13,8 @@ pull request they open, and what runners and forges report.
   (`queue.go`), leases and heartbeats, run completion, linked
   job triggers and `on_merge`, PR Steward and the merge of a handed-over pull request, the
   factory snapshot each run keeps, an eval's candidate snapshot, and the worker that delivers the outbox: child-job
-  triggers, Jidoka's messages on issues, the `notify.webhook` post and what jobs tell their
-  issue trackers.
+  triggers, Jidoka's messages on issues, the `notify.webhook` post, what jobs tell their
+  issue trackers, trace spans and the deletion of a job's screenshots branch.
   It owns no table: it works through the jobs store, the runs store and the factory store.
   DBOS creates and migrates its own tables in Jidoka's database: in the SQLite file, or in the
   `dbos` schema on PostgreSQL. They are outside the goose history.
@@ -119,6 +119,13 @@ pull request they open, and what runners and forges report.
   keeps that run in its trace (`TestARunCancelledWhileItRunsIsExportedWithItsSteps`). `Assign`
   gives each step of a traced job's run its span's `traceparent` (`Step.TraceParent`), named by
   the step's position, the same position the runs store keeps (`traces_test.go`).
+- A `screenshots` row deletes `ship.ScreenshotsBranch(job)` from the forge of the repository the
+  row names (`sendScreenshots`). The branch comes from the row's job, never from its payload, so a
+  row deletes no other branch. Its sender is registered while forges are, like `message`. A
+  branch that is not there counts as deleted, so a job that pushed no screenshots, which is most
+  jobs, delivers its row on the first send, and a row sent again after a crash converges
+  (`screenshots_test.go`). A repository no forge serves, or a refusal the forge calls permanent,
+  ends the row with its error kept; any other failure is retried with the outbox's backoff.
 - The engine does not import `internal/controlplane` or the runner side
   (`internal/archtest/imports_test.go`).
 

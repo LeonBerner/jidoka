@@ -219,32 +219,21 @@ func TestURLs(t *testing.T) {
 func TestParentsAndOnBaseReadTheRepositorysCommits(t *testing.T) {
 	github := fakegh.Install(t, "jidoka-bot")
 	root := t.TempDir()
-	git := func(dir string, args ...string) string {
-		t.Helper()
-		command := exec.Command("git", args...)
-		command.Dir = dir
-		command.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_AUTHOR_NAME=F", "GIT_AUTHOR_EMAIL=f@example.test", "GIT_COMMITTER_NAME=F", "GIT_COMMITTER_EMAIL=f@example.test")
-		output, err := command.CombinedOutput()
-		if err != nil {
-			t.Fatalf("git %v: %v\n%s", args, err, output)
-		}
-		return strings.TrimSpace(string(output))
-	}
 	remote := filepath.Join(root, "origin.git")
 	work := filepath.Join(root, "work")
-	git(root, "init", "--quiet", "--bare", "--initial-branch=main", remote)
-	git(root, "init", "--quiet", "--initial-branch=main", work)
-	git(work, "commit", "--quiet", "--allow-empty", "-m", "init")
-	git(work, "switch", "--quiet", "-c", "jidoka/j_1")
-	git(work, "commit", "--quiet", "--allow-empty", "-m", "change")
-	old := git(work, "rev-parse", "HEAD")
-	git(work, "switch", "--quiet", "main")
-	git(work, "commit", "--quiet", "--allow-empty", "-m", "the base moves")
-	base := git(work, "rev-parse", "HEAD")
-	git(work, "switch", "--quiet", "jidoka/j_1")
-	git(work, "merge", "--quiet", "--no-edit", "main")
-	merged := git(work, "rev-parse", "HEAD")
-	git(work, "push", "--quiet", remote, "main", "jidoka/j_1")
+	git(t, root, "init", "--quiet", "--bare", "--initial-branch=main", remote)
+	git(t, root, "init", "--quiet", "--initial-branch=main", work)
+	git(t, work, "commit", "--quiet", "--allow-empty", "-m", "init")
+	git(t, work, "switch", "--quiet", "-c", "jidoka/j_1")
+	git(t, work, "commit", "--quiet", "--allow-empty", "-m", "change")
+	old := git(t, work, "rev-parse", "HEAD")
+	git(t, work, "switch", "--quiet", "main")
+	git(t, work, "commit", "--quiet", "--allow-empty", "-m", "the base moves")
+	base := git(t, work, "rev-parse", "HEAD")
+	git(t, work, "switch", "--quiet", "jidoka/j_1")
+	git(t, work, "merge", "--quiet", "--no-edit", "main")
+	merged := git(t, work, "rev-parse", "HEAD")
+	git(t, work, "push", "--quiet", remote, "main", "jidoka/j_1")
 	github.SetRemote(remote)
 	github.SetBranchPR("jidoka/j_1", 7, "OPEN", false)
 	host := New(nil)
@@ -259,5 +248,59 @@ func TestParentsAndOnBaseReadTheRepositorysCommits(t *testing.T) {
 		if on, err := host.OnBase(t.Context(), repo, 7, sha); err != nil || on != want {
 			t.Fatalf("OnBase(%s) = %t, %v; want %t", sha, on, err, want)
 		}
+	}
+}
+
+// git runs git in a directory as a test author, with no global config, so a
+// machine that signs commits makes none here.
+func git(t *testing.T, directory string, args ...string) string {
+	t.Helper()
+	command := exec.Command("git", args...)
+	command.Dir = directory
+	command.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_AUTHOR_NAME=F", "GIT_AUTHOR_EMAIL=f@example.test", "GIT_COMMITTER_NAME=F", "GIT_COMMITTER_EMAIL=f@example.test")
+	output, err := command.CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, output)
+	}
+	return strings.TrimSpace(string(output))
+}
+
+// DeleteBranch deletes a branch from the repository and leaves the others. A
+// branch that is not there is already deleted, whether GitHub answers 422 or
+// 404 for it, so a second delete succeeds. A refusal keeps GitHub's kind.
+func TestDeleteBranchConvergesOnTheBranchBeingGone(t *testing.T) {
+	github := fakegh.Install(t, "jidoka-bot")
+	root := t.TempDir()
+	remote := filepath.Join(root, "origin.git")
+	work := filepath.Join(root, "work")
+	git(t, root, "init", "--quiet", "--bare", "--initial-branch=main", remote)
+	git(t, root, "init", "--quiet", "--initial-branch=main", work)
+	git(t, work, "commit", "--quiet", "--allow-empty", "-m", "init")
+	git(t, work, "push", "--quiet", remote, "main", "main:jidoka/screenshots/j_1")
+	github.SetRemote(remote)
+	host := New(nil)
+
+	for range 2 {
+		if err := host.DeleteBranch(t.Context(), repo, "jidoka/screenshots/j_1"); err != nil {
+			t.Fatal(err)
+		}
+		if heads := git(t, remote, "for-each-ref", "--format=%(refname)"); heads != "refs/heads/main" {
+			t.Fatalf("branches = %q, want only main", heads)
+		}
+	}
+	github.FailOn("git/refs/heads", "gh: Not Found (HTTP 404)")
+	if err := host.DeleteBranch(t.Context(), repo, "jidoka/screenshots/j_1"); err != nil {
+		t.Fatalf("a 404: %v", err)
+	}
+	github.FailOn("git/refs/heads", "gh: Resource not accessible by integration (HTTP 403)")
+	if err := host.DeleteBranch(t.Context(), repo, "jidoka/screenshots/j_1"); !forge.IsPermanent(err) {
+		t.Fatalf("a refusal: %v, want permanent", err)
+	}
+	github.FailOn("git/refs/heads", "gh: Server Error (HTTP 502)")
+	if err := host.DeleteBranch(t.Context(), repo, "jidoka/screenshots/j_1"); !forge.IsTransient(err) {
+		t.Fatalf("an outage: %v, want transient", err)
+	}
+	if calls := github.Calls(); !slices.Contains(calls, "api --method DELETE repos/owner/repo/git/refs/heads/jidoka/screenshots/j_1") {
+		t.Fatalf("calls = %q", calls)
 	}
 }

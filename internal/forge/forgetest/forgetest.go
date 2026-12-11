@@ -53,6 +53,9 @@ type Forge struct {
 	CommentFunc   func(ctx context.Context, repo forge.RepoRef, number int, body string) error
 	StepTokenFunc func(ctx context.Context, repo forge.RepoRef) (string, error)
 	IdentityFunc  func(ctx context.Context) (forge.Identity, error)
+
+	// DeleteBranchFunc runs first in DeleteBranch, which fails with its error.
+	DeleteBranchFunc func(ctx context.Context, repo forge.RepoRef, branch string) error
 	// Steps is what Endpoint returns. Its Kind defaults to GitHub's.
 	Steps forge.Endpoint
 
@@ -63,6 +66,7 @@ type Forge struct {
 	issues   map[string]forge.Issue
 	access   map[string]forge.Access
 	labels   map[string][]string
+	branches map[string]bool
 	comments []Comment
 }
 
@@ -71,12 +75,13 @@ var _ forge.Forge = (*Forge)(nil)
 // New returns an empty fake forge.
 func New() *Forge {
 	return &Forge{
-		prs:     map[string]forge.PR{},
-		pulls:   map[string]*Pull{},
-		reviews: map[string][]forge.Review{},
-		issues:  map[string]forge.Issue{},
-		access:  map[string]forge.Access{},
-		labels:  map[string][]string{},
+		prs:      map[string]forge.PR{},
+		pulls:    map[string]*Pull{},
+		reviews:  map[string][]forge.Review{},
+		issues:   map[string]forge.Issue{},
+		access:   map[string]forge.Access{},
+		labels:   map[string][]string{},
+		branches: map[string]bool{},
 	}
 }
 
@@ -134,6 +139,20 @@ func (f *Forge) SetAccess(repo string, access forge.Access) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.access[ref(repo).String()] = access
+}
+
+// AddBranch puts a branch on the fake, as a step that pushed it would.
+func (f *Forge) AddBranch(repo, branch string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.branches[ref(repo).String()+" "+branch] = true
+}
+
+// HasBranch reports whether a branch is on the fake.
+func (f *Forge) HasBranch(repo, branch string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.branches[ref(repo).String()+" "+branch]
 }
 
 // Comments lists what was posted, oldest first.
@@ -224,6 +243,20 @@ func (f *Forge) UpdateBranch(_ context.Context, repo forge.RepoRef, number int) 
 	}
 	pull.Updated++
 	return pull.UpdateErr
+}
+
+// DeleteBranch takes a branch off the fake. One that is not there is already
+// deleted.
+func (f *Forge) DeleteBranch(ctx context.Context, repo forge.RepoRef, branch string) error {
+	if f.DeleteBranchFunc != nil {
+		if err := f.DeleteBranchFunc(ctx, repo, branch); err != nil {
+			return err
+		}
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	delete(f.branches, repo.String()+" "+branch)
+	return nil
 }
 
 // Parents answers from the Parents of repo's pull requests.

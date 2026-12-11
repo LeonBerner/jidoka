@@ -176,6 +176,16 @@ func (f *Forge) UpdateBranch(ctx context.Context, repo forge.RepoRef, number int
 	return f.client.do(ctx, http.MethodPost, fmt.Sprintf("%s/pulls/%d/update", repoPath(repo), number), url.Values{"style": {"merge"}}, nil, nil)
 }
 
+// DeleteBranch deletes a branch. Forgejo answers 404 for a branch that is not
+// there, which is already deleted.
+func (f *Forge) DeleteBranch(ctx context.Context, repo forge.RepoRef, branch string) error {
+	err := f.client.do(ctx, http.MethodDelete, repoPath(repo)+"/branches/"+escapeBranch(branch), nil, nil, nil)
+	if forge.IsNotFound(err) {
+		return nil
+	}
+	return err
+}
+
 // Parents reads a commit's parents, without the stats, signature check and
 // files Forgejo adds unless asked not to.
 func (f *Forge) Parents(ctx context.Context, repo forge.RepoRef, sha string) ([]string, error) {

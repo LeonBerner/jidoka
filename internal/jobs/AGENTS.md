@@ -75,7 +75,12 @@ A job's lifecycle, and the store that records it.
   and a second write of the same effect adds none. A job's `Post` effect writes a `message`
   row only when the job has an issue, `StartLinked` a `trigger` row for each trigger, and
   `Notify` a `webhook` row whose payload holds the job's metadata and the gate's static
-  message, never its prompt, details or output. `Tell` writes a `tracker` row for a job that came
+  message, never its prompt, details or output. `DropScreenshots` writes a `screenshots` row
+  that names the job's repository: `Decide` returns it on the move that finishes the job, into
+  done, or into failed or cancelled with no open pull request, or, for a job that ended with its
+  pull request open, on the look that sees it merge or close, since the pull request shows the
+  screenshots until then. A job that ends again after it ran again owes another
+  (`TestAJobDropsItsScreenshotsOnceNothingShowsThem`). `Tell` writes a `tracker` row for a job that came
   from a tracker (its origin and source are the tracker's name and its request key is
   `<source>:<issue>`): `Decide` returns one for each milestone a move reaches, and `CreateJob`
   writes the start of a new job, because creation is not an event `Decide` takes. A milestone
@@ -98,6 +103,8 @@ A job's lifecycle, and the store that records it.
 - An eval job (`Job.Eval`, source `eval`) makes every move any job makes, but `Decide` drops its
   effects that reach outside Jidoka (`StartLinked`, `Notify` and `Tell`) and never sets its
   `Shipping`, so nothing waits to merge it (`TestAnEvalJobMovesAlikeAndReachesNothingOutside`).
+  It keeps `DropScreenshots`: an eval job may open a pull request and push screenshots like any
+  job, and the drop deletes only the branch its own ID names.
   `CreateJob` lets an eval job, and only an eval job, keep a factory snapshot, which it stores
   in the job's transaction, and a base commit, and gives it no issue to post on (`eval_test.go`).
 - `ApplyRetention` ages out each kind of data that `Retention` lists, on its own clock

@@ -75,6 +75,7 @@ working | run ended: pull request ready but none open | -> failed
     do  drop checkpoints
     do  notify failed
     do  tell failed "Reported a PR but none is open for this branch."
+    do  drop screenshots
 working | run ended: no change | -> done
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by jidoka {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change"}
@@ -82,6 +83,7 @@ working | run ended: no change | -> done
     do  post "Nothing to do."
     do  drop checkpoints
     do  tell finished "Nothing to do."
+    do  drop screenshots
 working | run ended: no change, pull request left open | -> pr_ready
     set PRNumber = "7"
     set PRState = "open"
@@ -110,6 +112,7 @@ working | run ended: no change, pull request merged | -> done
     do  start on_merge jobs
     do  tell pr
     do  tell merged
+    do  drop screenshots
 working | run ended: reported failed, patch saved | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"succeeded","outcome":"failed"}
@@ -118,6 +121,7 @@ working | run ended: reported failed, patch saved | -> failed
     do  drop checkpoints
     do  notify failed
     do  tell failed "Tests fail. The change is saved as a patch: download it from the job page and apply it with git am."
+    do  drop screenshots
 working | run ended: no report | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"succeeded"}
@@ -125,6 +129,7 @@ working | run ended: no report | -> failed
     do  drop checkpoints
     do  notify failed
     do  tell failed "The run ended without a report: result.json is missing"
+    do  drop screenshots
 working | run ended: step failed | -> working
     set Retried = {run_failed:1}
     set RetryAt = 2026-01-02T12:01:00Z
@@ -145,18 +150,21 @@ working | run ended: refused | -> failed
     do  drop checkpoints but this run's
     do  notify failed
     do  tell failed "Jidoka could not load the saved checkpoint for this run."
+    do  drop screenshots
 working | cannot run | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append job.cannot_run by jidoka {"from":"working","to":"failed","reason":"Pipeline \"fix\" is not in the factory."}
     do  post "Pipeline \"fix\" is not in the factory."
     do  notify failed
     do  tell failed "Pipeline \"fix\" is not in the factory."
+    do  drop screenshots
 working | queue timed out | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append queue.timed_out by jidoka {"from":"working","to":"failed","run":"run_2","reason":"no online runner has label gpu"}
     do  post "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
     do  notify failed
     do  tell failed "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
+    do  drop screenshots
 working | input added | -> working
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append input.added by ana {"from":"working","to":"working","kind":"comment"}
@@ -175,6 +183,7 @@ working | cancel | -> cancelled
     do  stop runs
     do  post "Cancelled by ana"
     do  drop checkpoints
+    do  drop screenshots
 working | run again | illegal: the job is still running
 working | run again from a step | illegal: the job is still running
 working | run again from a step, no checkpoint | illegal: the job is still running
@@ -216,6 +225,7 @@ working (automation) | run ended: waiting at a gate without a timeout | -> faile
     do  drop checkpoints but this run's
     do  notify failed
     do  tell failed "Gate \"approve\" has no timeout and cannot pause an automated job."
+    do  drop screenshots
 working (automation) | run ended: pull request ready and open | -> pr_ready
     set PRNumber = "7"
     set PRState = "open"
@@ -265,6 +275,7 @@ working (automation) | run ended: pull request ready but none open | -> failed
     do  drop checkpoints
     do  notify failed
     do  tell failed "Reported a PR but none is open for this branch."
+    do  drop screenshots
 working (automation) | run ended: no change | -> done
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by jidoka {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change"}
@@ -272,6 +283,7 @@ working (automation) | run ended: no change | -> done
     do  post "Nothing to do."
     do  drop checkpoints
     do  tell finished "Nothing to do."
+    do  drop screenshots
 working (automation) | run ended: no change, pull request left open | -> pr_ready
     set PRNumber = "7"
     set PRState = "open"
@@ -300,6 +312,7 @@ working (automation) | run ended: no change, pull request merged | -> done
     do  start on_merge jobs
     do  tell pr
     do  tell merged
+    do  drop screenshots
 working (automation) | run ended: reported failed, patch saved | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"succeeded","outcome":"failed"}
@@ -308,6 +321,7 @@ working (automation) | run ended: reported failed, patch saved | -> failed
     do  drop checkpoints
     do  notify failed
     do  tell failed "Tests fail. The change is saved as a patch: download it from the job page and apply it with git am."
+    do  drop screenshots
 working (automation) | run ended: no report | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"succeeded"}
@@ -315,6 +329,7 @@ working (automation) | run ended: no report | -> failed
     do  drop checkpoints
     do  notify failed
     do  tell failed "The run ended without a report: result.json is missing"
+    do  drop screenshots
 working (automation) | run ended: step failed | -> working
     set Retried = {run_failed:1}
     set RetryAt = 2026-01-02T12:01:00Z
@@ -335,18 +350,21 @@ working (automation) | run ended: refused | -> failed
     do  drop checkpoints but this run's
     do  notify failed
     do  tell failed "Jidoka could not load the saved checkpoint for this run."
+    do  drop screenshots
 working (automation) | cannot run | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append job.cannot_run by jidoka {"from":"working","to":"failed","reason":"Pipeline \"fix\" is not in the factory."}
     do  post "Pipeline \"fix\" is not in the factory."
     do  notify failed
     do  tell failed "Pipeline \"fix\" is not in the factory."
+    do  drop screenshots
 working (automation) | queue timed out | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append queue.timed_out by jidoka {"from":"working","to":"failed","run":"run_2","reason":"no online runner has label gpu"}
     do  post "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
     do  notify failed
     do  tell failed "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
+    do  drop screenshots
 working (automation) | input added | -> working
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append input.added by ana {"from":"working","to":"working","kind":"comment"}
@@ -365,6 +383,7 @@ working (automation) | cancel | -> cancelled
     do  stop runs
     do  post "Cancelled by ana"
     do  drop checkpoints
+    do  drop screenshots
 working (automation) | run again | illegal: the job is still running
 working (automation) | run again from a step | illegal: the job is still running
 working (automation) | run again from a step, no checkpoint | illegal: the job is still running
@@ -393,6 +412,7 @@ working (retries used up) | run ended: runner lost | -> failed
     do  drop checkpoints
     do  notify failed
     do  tell failed "Stopped after 3 attempts, because the runner was lost each time."
+    do  drop screenshots
 working (retries used up) | run ended: waiting at a gate with a timeout | -> waiting
     set RetryAt = nil
     set Gate = {Step:"approve" Message:"Check the plan." Details:"plan.md" WaitingSince:2026-01-02T12:00:00Z TimeoutAt:2026-01-02T13:00:00Z}
@@ -466,6 +486,7 @@ working (retries used up) | run ended: pull request ready but none open | -> fai
     do  drop checkpoints
     do  notify failed
     do  tell failed "Reported a PR but none is open for this branch."
+    do  drop screenshots
 working (retries used up) | run ended: no change | -> done
     set RetryAt = nil
     set HoldsPlace = "false"
@@ -475,6 +496,7 @@ working (retries used up) | run ended: no change | -> done
     do  post "Nothing to do."
     do  drop checkpoints
     do  tell finished "Nothing to do."
+    do  drop screenshots
 working (retries used up) | run ended: no change, pull request left open | -> pr_ready
     set PRNumber = "7"
     set PRState = "open"
@@ -507,6 +529,7 @@ working (retries used up) | run ended: no change, pull request merged | -> done
     do  start on_merge jobs
     do  tell pr
     do  tell merged
+    do  drop screenshots
 working (retries used up) | run ended: reported failed, patch saved | -> failed
     set RetryAt = nil
     set HoldsPlace = "false"
@@ -517,6 +540,7 @@ working (retries used up) | run ended: reported failed, patch saved | -> failed
     do  drop checkpoints
     do  notify failed
     do  tell failed "Tests fail. The change is saved as a patch: download it from the job page and apply it with git am."
+    do  drop screenshots
 working (retries used up) | run ended: no report | -> failed
     set RetryAt = nil
     set HoldsPlace = "false"
@@ -526,6 +550,7 @@ working (retries used up) | run ended: no report | -> failed
     do  drop checkpoints
     do  notify failed
     do  tell failed "The run ended without a report: result.json is missing"
+    do  drop screenshots
 working (retries used up) | run ended: step failed | -> failed
     set RetryAt = nil
     set HoldsPlace = "false"
@@ -536,6 +561,7 @@ working (retries used up) | run ended: step failed | -> failed
     do  drop checkpoints but this run's
     do  notify failed
     do  tell failed "Lint failed."
+    do  drop screenshots
 working (retries used up) | run ended: timed out | -> failed
     set RetryAt = nil
     set HoldsPlace = "false"
@@ -545,6 +571,7 @@ working (retries used up) | run ended: timed out | -> failed
     do  drop checkpoints but this run's
     do  notify failed
     do  tell failed "The run ended without a report: timed_out"
+    do  drop screenshots
 working (retries used up) | run ended: refused | -> failed
     set RetryAt = nil
     set HoldsPlace = "false"
@@ -554,6 +581,7 @@ working (retries used up) | run ended: refused | -> failed
     do  drop checkpoints but this run's
     do  notify failed
     do  tell failed "Jidoka could not load the saved checkpoint for this run."
+    do  drop screenshots
 working (retries used up) | cannot run | -> failed
     set RetryAt = nil
     set HoldsPlace = "false"
@@ -562,6 +590,7 @@ working (retries used up) | cannot run | -> failed
     do  post "Pipeline \"fix\" is not in the factory."
     do  notify failed
     do  tell failed "Pipeline \"fix\" is not in the factory."
+    do  drop screenshots
 working (retries used up) | queue timed out | -> failed
     set RetryAt = nil
     set HoldsPlace = "false"
@@ -570,6 +599,7 @@ working (retries used up) | queue timed out | -> failed
     do  post "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
     do  notify failed
     do  tell failed "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
+    do  drop screenshots
 working (retries used up) | input added | -> working
     set Retried = {}
     set RetryAt = nil
@@ -594,6 +624,7 @@ working (retries used up) | cancel | -> cancelled
     do  stop runs
     do  post "Cancelled by ana"
     do  drop checkpoints
+    do  drop screenshots
 working (retries used up) | run again | illegal: the job is still running
 working (retries used up) | run again from a step | illegal: the job is still running
 working (retries used up) | run again from a step, no checkpoint | illegal: the job is still running
@@ -654,6 +685,7 @@ waiting | gate denied | -> cancelled
     do  stop runs
     do  post "Denied by ana: wrong plan"
     do  drop checkpoints
+    do  drop screenshots
 waiting | gate timed out | -> cancelled
     set Gate = {DecidedAt:2026-01-02T12:00:00Z Decision:"timed_out"}
     set RemainingTimeoutMillis = nil
@@ -663,6 +695,7 @@ waiting | gate timed out | -> cancelled
     do  stop runs
     do  post "Gate timed out after 1h."
     do  drop checkpoints
+    do  drop screenshots
 waiting | cancel | -> cancelled
     set Gate = nil
     set RemainingTimeoutMillis = nil
@@ -672,6 +705,7 @@ waiting | cancel | -> cancelled
     do  stop runs
     do  post "Cancelled by ana"
     do  drop checkpoints
+    do  drop screenshots
 waiting | run again | illegal: the job is still running
 waiting | run again from a step | illegal: the job is still running
 waiting | run again from a step, no checkpoint | illegal: the job is still running
@@ -774,6 +808,7 @@ pr_ready | pull request seen merged | -> done
     do  drop checkpoints
     do  start on_merge jobs
     do  tell merged
+    do  drop screenshots
 pr_ready | pull request seen closed | -> done
     set PRState = "closed"
     set PRStateAt = 2026-01-02T12:00:00Z
@@ -782,6 +817,7 @@ pr_ready | pull request seen closed | -> done
     do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"closed"}
     do  drop checkpoints
     do  tell closed
+    do  drop screenshots
 pr_ready | pull request seen, job changed since listed | illegal: the job changed since it was listed
 pr_ready | checks seen merged | -> done
     set PRState = "merged"
@@ -794,6 +830,7 @@ pr_ready | checks seen merged | -> done
     do  start on_merge jobs
     do  post "Merged."
     do  tell merged
+    do  drop screenshots
 pr_ready | checks seen failed | -> failed
     set Shipping = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
@@ -951,12 +988,14 @@ failed | pull request seen merged | -> done
     do  drop checkpoints
     do  start on_merge jobs
     do  tell merged
+    do  drop screenshots
 failed | pull request seen closed | -> failed
     set PRState = "closed"
     set PRStateAt = 2026-01-02T12:00:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.seen by jidoka {"from":"failed","to":"failed","number":7,"state":"closed"}
     do  tell closed
+    do  drop screenshots
 failed | pull request seen, job changed since listed | illegal: the job changed since it was listed
 failed | checks seen merged | illegal: the job changed since it was listed
 failed | checks seen failed | illegal: the job changed since it was listed
@@ -1026,12 +1065,14 @@ cancelled | pull request seen merged | -> cancelled
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.seen by jidoka {"from":"cancelled","to":"cancelled","number":7,"state":"merged"}
     do  tell merged
+    do  drop screenshots
 cancelled | pull request seen closed | -> cancelled
     set PRState = "closed"
     set PRStateAt = 2026-01-02T12:00:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.seen by jidoka {"from":"cancelled","to":"cancelled","number":7,"state":"closed"}
     do  tell closed
+    do  drop screenshots
 cancelled | pull request seen, job changed since listed | illegal: the job changed since it was listed
 cancelled | checks seen merged | illegal: the job changed since it was listed
 cancelled | checks seen failed | illegal: the job changed since it was listed
@@ -1123,6 +1164,7 @@ working (traced) | run ended: pull request ready but none open | -> failed
     do  tell failed "Reported a PR but none is open for this branch."
     do  trace run run_2
     do  trace the job
+    do  drop screenshots
 working (traced) | run ended: no change | -> done
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by jidoka {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change"}
@@ -1132,6 +1174,7 @@ working (traced) | run ended: no change | -> done
     do  tell finished "Nothing to do."
     do  trace run run_2
     do  trace the job
+    do  drop screenshots
 working (traced) | run ended: no change, pull request left open | -> pr_ready
     set PRNumber = "7"
     set PRState = "open"
@@ -1163,6 +1206,7 @@ working (traced) | run ended: no change, pull request merged | -> done
     do  tell merged
     do  trace run run_2
     do  trace the job
+    do  drop screenshots
 working (traced) | run ended: reported failed, patch saved | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"succeeded","outcome":"failed"}
@@ -1173,6 +1217,7 @@ working (traced) | run ended: reported failed, patch saved | -> failed
     do  tell failed "Tests fail. The change is saved as a patch: download it from the job page and apply it with git am."
     do  trace run run_2
     do  trace the job
+    do  drop screenshots
 working (traced) | run ended: no report | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"succeeded"}
@@ -1182,6 +1227,7 @@ working (traced) | run ended: no report | -> failed
     do  tell failed "The run ended without a report: result.json is missing"
     do  trace run run_2
     do  trace the job
+    do  drop screenshots
 working (traced) | run ended: step failed | -> working
     set Retried = {run_failed:1}
     set RetryAt = 2026-01-02T12:01:00Z
@@ -1206,6 +1252,7 @@ working (traced) | run ended: refused | -> failed
     do  tell failed "Jidoka could not load the saved checkpoint for this run."
     do  trace run run_2
     do  trace the job
+    do  drop screenshots
 working (traced) | cannot run | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append job.cannot_run by jidoka {"from":"working","to":"failed","reason":"Pipeline \"fix\" is not in the factory."}
@@ -1213,6 +1260,7 @@ working (traced) | cannot run | -> failed
     do  notify failed
     do  tell failed "Pipeline \"fix\" is not in the factory."
     do  trace the job
+    do  drop screenshots
 working (traced) | queue timed out | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append queue.timed_out by jidoka {"from":"working","to":"failed","run":"run_2","reason":"no online runner has label gpu"}
@@ -1220,6 +1268,7 @@ working (traced) | queue timed out | -> failed
     do  notify failed
     do  tell failed "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
     do  trace the job
+    do  drop screenshots
 working (traced) | input added | -> working
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append input.added by ana {"from":"working","to":"working","kind":"comment"}
@@ -1239,6 +1288,7 @@ working (traced) | cancel | -> cancelled
     do  post "Cancelled by ana"
     do  drop checkpoints
     do  trace the job
+    do  drop screenshots
 working (traced) | run again | illegal: the job is still running
 working (traced) | run again from a step | illegal: the job is still running
 working (traced) | run again from a step, no checkpoint | illegal: the job is still running
@@ -1332,6 +1382,7 @@ pr_ready (traced) | pull request seen merged | -> done
     do  start on_merge jobs
     do  tell merged
     do  trace the job
+    do  drop screenshots
 pr_ready (traced) | pull request seen closed | -> done
     set PRState = "closed"
     set PRStateAt = 2026-01-02T12:00:00Z
@@ -1341,6 +1392,7 @@ pr_ready (traced) | pull request seen closed | -> done
     do  drop checkpoints
     do  tell closed
     do  trace the job
+    do  drop screenshots
 pr_ready (traced) | pull request seen, job changed since listed | illegal: the job changed since it was listed
 pr_ready (traced) | checks seen merged | -> done
     set PRState = "merged"
@@ -1354,6 +1406,7 @@ pr_ready (traced) | checks seen merged | -> done
     do  post "Merged."
     do  tell merged
     do  trace the job
+    do  drop screenshots
 pr_ready (traced) | checks seen failed | -> failed
     set Shipping = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
@@ -1449,12 +1502,14 @@ failed (traced) | pull request seen merged | -> done
     do  start on_merge jobs
     do  tell merged
     do  trace the job
+    do  drop screenshots
 failed (traced) | pull request seen closed | -> failed
     set PRState = "closed"
     set PRStateAt = 2026-01-02T12:00:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.seen by jidoka {"from":"failed","to":"failed","number":7,"state":"closed"}
     do  tell closed
+    do  drop screenshots
 failed (traced) | pull request seen, job changed since listed | illegal: the job changed since it was listed
 failed (traced) | checks seen merged | illegal: the job changed since it was listed
 failed (traced) | checks seen failed | illegal: the job changed since it was listed

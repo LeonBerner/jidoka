@@ -10,6 +10,7 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/forge"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/traces"
 )
 
@@ -106,6 +107,7 @@ func (e *Engine) senders() map[string]sender {
 	}
 	if e.forges() != nil {
 		senders[jobstore.DeliverMessage] = e.sendMessage
+		senders[jobstore.DeliverScreenshots] = e.sendScreenshots
 	}
 	if e.Trackers != nil && len(e.Trackers()) > 0 {
 		senders[jobstore.DeliverTracker] = e.sendTracker
@@ -242,6 +244,21 @@ func (e *Engine) sendMessage(ctx context.Context, row jobstore.Delivery) error {
 		body = strings.ToValidUTF8(body[:maxPostBytes], "") + "\n[truncated]"
 	}
 	return postComment(ctx, e.forges(), message.Repo, message.Number, body)
+}
+
+// sendScreenshots deletes a job's screenshots branch. The row's job names the branch, so a row
+// deletes no other. Most jobs never pushed one, and a forge counts a branch that is not there as
+// deleted, so the usual delete finds nothing and a row sent twice converges.
+func (e *Engine) sendScreenshots(ctx context.Context, row jobstore.Delivery) error {
+	var message jobstore.ScreenshotsMessage
+	if err := row.Decode(&message); err != nil {
+		return forge.Classify(forge.Permanent, err)
+	}
+	host, repo, err := e.forges().Resolve(message.Repo)
+	if err != nil {
+		return forge.Classify(forge.Permanent, err)
+	}
+	return host.DeleteBranch(ctx, repo, ship.ScreenshotsBranch(row.JobID))
 }
 
 // postComment comments on an issue or pull request. A repository no forge serves

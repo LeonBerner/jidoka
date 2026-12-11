@@ -119,8 +119,8 @@ func TestTriggerRowsAreKeyedBySourceKey(t *testing.T) {
 		jobs.RunEnded{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done"}, StepTriggers: true}, []Trigger{trigger}, nil); err != nil {
 		t.Fatal(err)
 	}
-	rows := deliveries(t, store, parent.ID)
-	if len(rows) != 1 || rows[0].Kind != DeliverTrigger || rows[0].Key != trigger.SourceKey {
+	rows := deliveriesOf(t, store, parent.ID, DeliverTrigger)
+	if len(rows) != 1 || rows[0].Key != trigger.SourceKey {
 		t.Fatalf("rows = %+v", rows)
 	}
 	var got Trigger
