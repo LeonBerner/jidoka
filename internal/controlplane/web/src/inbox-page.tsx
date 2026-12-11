@@ -130,7 +130,7 @@ export function InboxPage({ inbox, role, now = Date.now(), onRefresh }: InboxPag
   const { items, loaded, error, retrying } = inbox;
   const gates = items.filter(item => item.kind === "gate");
   const failed = items.filter(item => item.kind === "failed");
-  return <div className="flex flex-col gap-6 px-4 pt-6 pb-12 md:px-8">
+  return <div className="mx-auto flex w-full max-w-(--size-page) flex-col gap-6 px-4 pt-6 pb-12 md:px-8">
     <header className="flex flex-col gap-1">
       <h1 className="text-lg font-medium text-balance">Inbox</h1>
       <p className="text-sm text-text-secondary">What waits on you: gates to decide, then jobs you started that failed</p>

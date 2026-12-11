@@ -48,7 +48,7 @@ export function DashboardPage({ role = UserRole.ADMIN }: { role?: UserRole }) {
   const emptyState = dashboardEmptyState(stats, { repo });
   const workspaceEmpty = emptyState === "workspace";
 
-  return <div className="flex min-w-0 flex-col gap-6 px-4 pt-6 pb-12 md:px-8">
+  return <div className="mx-auto flex w-full max-w-(--size-page) min-w-0 flex-col gap-6 px-4 pt-6 pb-12 md:px-8">
     <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
       <div className="flex items-baseline gap-3">
         <h1 className="text-lg font-medium text-balance">Dashboard</h1>
