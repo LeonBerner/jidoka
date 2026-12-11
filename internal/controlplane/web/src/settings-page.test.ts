@@ -75,7 +75,7 @@ async function confirmIn(label: string, button: string) {
   await click(buttonNamed(button, query(group)));
 }
 
-test("Settings: a new install opens on Home with its setup problems, each page has a route, and projects and tokens change", async () => {
+test("Settings: a new install opens on Home with its setup problems, Settings has five pages, and projects and tokens change", async () => {
   const session: Session = { signedIn: true };
   let projects: c.Friendly<typeof c.ProjectSchema>[] = [];
   let runner = false;
@@ -155,32 +155,30 @@ test("Settings: a new install opens on Home with its setup problems, each page h
 
   const marked = () => document.querySelector('[data-settings-nav] a[aria-current="page"]')?.textContent;
 
-  // A new install opens on Home, whose Needs you lists what setup is missing.
+  // A new install opens on Home, whose Needs you lists what setup is missing,
+  // each with the page that fixes it.
   await eventually(() => expect(queryAll("[data-inbox-setup]").map(row => row.dataset.inboxSetup)).toStrictEqual(["Runner", "Projects"]));
   expect(window.location.hash).toBe("#/");
-  await navigate("#/settings/overview");
-  await eventually(() => expect(heading()).toBe("Overview"));
-  expect(marked()).toBe("Overview");
-  expect(query("[data-settings-nav] [data-settings-attention]").getAttribute("aria-label"), "the overview topic says setup waits, with an icon and words").toBe("Setup needs attention");
-  expect(query('nav[aria-label="Primary"] a[aria-current="page"]').textContent).toBe("Settings");
-  expect(queryAll("[data-settings-nav] a").map(link => link.getAttribute("href"))).toStrictEqual(["#/settings/overview", "#/settings/projects", "#/settings/github", "#/settings/linear", "#/settings/tokens", "#/settings/team", "#/settings/account"]);
-  await eventually(() => expect(query("[data-settings-sub]").textContent).toMatch(/1 of 3 required steps/));
-  expect(document.querySelector('[aria-label="Settings need attention"]')).toBeTruthy();
-  expect(document.querySelector('a[aria-label="Open Projects settings"][href="#/settings/projects"]')).toBeTruthy();
-  expect(document.querySelector('a[aria-label="Open Runners"][href="#/runners"]'), "the runner check links to the runners page").toBeTruthy();
+  expect(query('[data-inbox-setup="Runner"] a[href="#/runners"]').textContent).toBe("Open Runners");
+  expect(query('[data-inbox-setup="Projects"] a[href="#/settings/projects"]').textContent).toBe("Open Projects settings");
 
-  // A runner started elsewhere shows up when the window comes back into focus.
+  // A runner started elsewhere leaves Needs you when the window comes back into focus.
   runner = true;
   await returnToWindow();
-  await eventually(() => expect(query("[data-settings-sub]").textContent).toMatch(/2 of 3 required steps/));
-  expect(query("[data-setup-checks]").textContent).toMatch(/Fix Projects/);
+  await eventually(() => expect(queryAll("[data-inbox-setup]").map(row => row.dataset.inboxSetup)).toStrictEqual(["Projects"]));
 
-  // The old setup page redirects to the overview.
-  await navigate("#/jobs");
-  await eventually(() => expect(heading()).toBe("Jobs"));
-  await navigate("#/setup");
-  await eventually(() => expect(window.location.hash).toBe("#/settings/overview"));
-  await eventually(() => expect(heading()).toBe("Overview"));
+  // Settings opens on Projects, and lists its five pages.
+  await navigate("#/settings");
+  await eventually(() => expect(heading()).toBe("Projects"));
+  expect(window.location.hash).toBe("#/settings/projects");
+  expect(query('nav[aria-label="Primary"] a[aria-current="page"]').textContent).toBe("Settings");
+  expect(queryAll("[data-settings-nav] a").map(link => [link.textContent, link.getAttribute("href")])).toStrictEqual([
+    ["Projects", "#/settings/projects"],
+    ["Integrations", "#/settings/integrations"],
+    ["Team", "#/settings/team"],
+    ["Tokens", "#/settings/tokens"],
+    ["My account", "#/settings/account"],
+  ]);
 
   // Projects: add and remove.
   await navigate("#/settings/projects");
@@ -196,16 +194,35 @@ test("Settings: a new install opens on Home with its setup problems, each page h
   await click(query("form[data-project-add] button"));
   await eventually(() => expect(query("[data-project]").textContent).toMatch(/owner\/webAdded by alice/));
   expect(api.calls(SetupService.method.addProject).map(call => call.request.repository)).toStrictEqual(["owner/missing", "owner/web"]);
-  expect(document.querySelector('[aria-label="Settings need attention"]')).toBe(null);
   await click(query('[aria-label="Remove owner/web"]'));
   await confirmIn("Remove owner/web?", "Remove repository");
   await eventually(() => expect(query('[data-slot="empty-state"]').textContent).toMatch(/No projects yet/));
 
-  // GitHub: on the tokens, the app, auto-merge, and each misconfigured branch
-  // saying what is wrong with a link to the guide that fixes it.
-  await navigate("#/settings/github");
+  // Integrations: a card per integration, each saying how it stands and what
+  // it does, with Manage, or Turn on when it is not set up.
+  await navigate("#/settings/integrations");
+  await eventually(() => expect(heading()).toBe("Integrations"));
+  expect(marked()).toBe("Integrations");
+  const cards = () => queryAll("[data-integration]").map(card => [card.dataset.integration, query("[data-slot=status-badge], [data-slot=badge]", card).textContent, query("a", card).textContent?.replace(/ \(opens in a new tab\)/, "")]);
+  await eventually(() => expect(cards()).toStrictEqual([
+    ["GitHub", "Connected", "Manage GitHub"],
+    ["Forgejo", "Not set up", "Turn on Forgejo"],
+    ["Linear", "Not set up", "Turn on Linear"],
+    ["MCP", "Not set up", "Turn on MCP"],
+    ["OpenTelemetry", "Not set up", "Turn on OpenTelemetry"],
+  ]));
+  expect(query("[data-settings-sub]").textContent).toBe("1 of 5 connected");
+  expect(query('[data-integration="MCP"] a').getAttribute("href"), "a bot connects with a token of its own").toBe("#/settings/tokens");
+  expect(query('[data-integration="Forgejo"] a').getAttribute("href"), "config.yaml sets a Forgejo, so its guide opens").toMatch(/forgejo\.md#set-it-up$/);
+  expect(query('[data-integration="Forgejo"] a').getAttribute("target")).toBe("_blank");
+
+  // GitHub: Manage opens its page under Integrations, which shows the tokens,
+  // the app, auto-merge, and each misconfigured branch saying what is wrong
+  // with a link to the guide that fixes it.
+  await click(query('[data-integration="GitHub"] a'));
   await eventually(() => expect(heading()).toBe("GitHub"));
-  expect(marked()).toBe("GitHub");
+  expect(window.location.hash).toBe("#/settings/integrations/github");
+  expect(marked(), "a page under Integrations keeps it current").toBe("Integrations");
   const connection = () => query("[data-github-connection]").textContent;
   await eventually(() => expect(connection()).toMatch(/jidokaagent\[bot\]/));
   expect(query("[data-settings-sub]").textContent).toMatch(/1 repository needs a look/);
@@ -221,9 +238,9 @@ test("Settings: a new install opens on Home with its setup problems, each page h
   expect(document.querySelector('[data-branch="owner/web"] [data-slot=problem]'), "a protected branch says nothing is wrong").toBe(null);
 
   // Linear: off, and how to turn it on.
-  await navigate("#/settings/linear");
+  await navigate("#/settings/integrations/linear");
   await eventually(() => expect(heading()).toBe("Linear"));
-  expect(marked()).toBe("Linear");
+  expect(marked()).toBe("Integrations");
   await eventually(() => expect(query("[data-linear-howto]").textContent).toMatch(/LINEAR_CLIENT_ID and LINEAR_CLIENT_SECRET/));
   expect(query("header [data-slot=status-badge]").textContent).toBe("Off");
   expect(query("header [data-slot=status-badge]").dataset.andon, "off is the grey of something stopped on purpose").toBe("cancelled");
@@ -233,28 +250,26 @@ test("Settings: a new install opens on Home with its setup problems, each page h
 
   // Linear on, with no projects or teams mapped, says so, and links the guide that maps them.
   linear = true;
-  await navigate("#/settings/github");
+  await navigate("#/settings/integrations/github");
   await eventually(() => expect(heading()).toBe("GitHub"));
-  await navigate("#/settings/linear");
+  await navigate("#/settings/integrations/linear");
   await eventually(() => expect(query("[data-linear-intake]").textContent).toMatch(/app-1/));
   expect(document.querySelector("[data-linear-mapping]")).toBe(null);
   const unmapped = query("[data-slot=empty-state]");
   expect(unmapped.textContent).toMatch(/No projects or teams are mapped/);
   expect(query("a", unmapped).getAttribute("href")).toMatch(/linear\.md#which-repository-a-job-runs-in/);
 
-  // Outdated factory files warn on the overview, which links to Pipelines,
-  // where the factory now lives.
+  // Outdated factory files wait on Home, and link to Pipelines, where the
+  // factory lives.
   factoryUpdates = [
     { path: "agents/publish.md", status: "edited" },
     { path: "scripts/publish.sh", status: "outdated" },
     { path: "scripts/revise.sh", status: "missing" },
   ];
-  await navigate("#/settings/overview");
-  await eventually(() => expect(heading()).toBe("Overview"));
-  await eventually(() => expect(query("[data-setup-checks]").textContent).toMatch(/Out of dateFactory/));
-  expect(query("[data-setup-checks]").textContent).toMatch(/jidoka factory upgrade/);
-  expect(document.querySelector('a[aria-label="Open Pipelines"][href="#/pipelines"]')).toBeTruthy();
-  expect(document.querySelector('[aria-label="Factory files are out of date"]'), "Settings has no factory page to mark").toBe(null);
+  await navigate("#/home");
+  await returnToWindow();
+  await eventually(() => expect(query('[data-inbox-setup="Factory"]').textContent).toMatch(/Needs a look.*jidoka factory upgrade/));
+  expect(query('[data-inbox-setup="Factory"] a[href="#/pipelines"]').textContent).toBe("Open Pipelines");
   factoryUpdates = [];
 
   // Tokens: active tokens are a table, revoked ones fold away, prefixes and "No prefix" show on rows, and tokens can be created, regenerated and revoked.
@@ -372,7 +387,7 @@ test("Settings: a new install opens on Home with its setup problems, each page h
   expect(query("summary", revokedFold()).textContent).toMatch(/2 tokens/);
 
   // Navigating away and back never shows the plaintext token again.
-  await navigate("#/settings/github");
+  await navigate("#/settings/integrations/github");
   await eventually(() => expect(heading()).toBe("GitHub"));
   await navigate("#/settings/tokens");
   await eventually(() => expect(heading()).toBe("Tokens"));
@@ -442,14 +457,14 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
       await holds.tokens.wait();
       return { tokens: [c.apiToken({ name: "alice", role: c.TokenRole.OPERATOR, prefix: "mch_1a2b", createdAt: "2026-11-01T12:00:00Z", current: true })] };
     });
-  await openApp("#/settings/overview");
+  await openApp("#/settings/integrations");
 
-  // Cold load on Overview: shows layout-matched skeleton with subtitle skeleton and role="status", no bare page-note.
-  await eventually(() => expect(heading()).toBe("Overview"));
+  // Cold load on Integrations: a card skeleton for each integration, the subtitle's place held, and role="status".
+  await eventually(() => expect(heading()).toBe("Integrations"));
   expect(document.querySelector('[data-settings-sub] [data-slot="skeleton"]'), "subtitle geometry reserved while loading").toBeTruthy();
   expect(query("[data-settings-skeleton]").getAttribute("role")).toBe("status");
-  expect(query("[data-settings-skeleton]").textContent).toMatch(/Checking setup/);
-  expect(queryAll("[data-settings-skeleton] [data-skeleton-row]").length).toBe(4);
+  expect(query("[data-settings-skeleton]").textContent).toMatch(/Loading integrations/);
+  expect(queryAll("[data-settings-skeleton] [data-skeleton-card]").length).toBe(5);
   expect(document.querySelector("[data-settings-refresh]"), "no refresh indicator during cold load").toBe(null);
 
   // Cold load on Projects (while setup is still held): shows layout-matched projects skeleton.
@@ -460,14 +475,14 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   expect(queryAll("[data-settings-skeleton] [data-skeleton-row]").length).toBe(2);
 
   // Cold load on GitHub, Linear and Tokens: each shows layout-matched skeletons and header action placeholders.
-  await navigate("#/settings/github");
+  await navigate("#/settings/integrations/github");
   await eventually(() => expect(heading()).toBe("GitHub"));
   expect(document.querySelector('[data-settings-sub] [data-slot="skeleton"]')).toBeTruthy();
   expect(query("[data-settings-skeleton]").getAttribute("role")).toBe("status");
   expect(query("[data-settings-skeleton]").textContent).toMatch(/Asking GitHub/);
   expect(queryAll("[data-settings-skeleton] [data-skeleton-row]").length, "three facts and two branches").toBe(5);
 
-  await navigate("#/settings/linear");
+  await navigate("#/settings/integrations/linear");
   await eventually(() => expect(heading()).toBe("Linear"));
   expect(document.querySelector('[data-settings-sub] [data-slot="skeleton"]')).toBeTruthy();
   expect(query("[data-settings-skeleton]").textContent).toMatch(/Loading Linear/);
@@ -484,7 +499,7 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   // Cold error state replaces the skeleton with role="alert" without leaving a loading status behind.
   githubFailure = "github rate limit exceeded";
   holds.github.pass();
-  await navigate("#/settings/github");
+  await navigate("#/settings/integrations/github");
   await eventually(() => expect(query('[role="alert"]').textContent).toMatch(/Github rate limit exceeded\./));
   expect(document.querySelector("[data-settings-skeleton]")).toBe(null);
   expect(document.querySelector("[data-settings-sub]"), "header keeps subtitle row height on error").toBeTruthy();
@@ -492,12 +507,12 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
 
   // Populate caches for all tabs by releasing requests cleanly.
   for (const route of Object.values(holds)) await route.open();
-  await navigate("#/settings/overview");
-  await eventually(() => expect(query("[data-settings-sub]").textContent).toMatch(/^Jidoka is ready to take jobs$/));
-  await navigate("#/settings/github");
+  await navigate("#/settings/integrations");
+  await eventually(() => expect(query("[data-settings-sub]").textContent).toBe("1 of 5 connected"));
+  await navigate("#/settings/integrations/github");
   await eventually(() => expect(query("[data-github-connection]").textContent).toMatch(/jidoka-bot/));
   expect(query("[data-github-connection]").textContent).toMatch(/Auto-merge.*Observe mode/);
-  await navigate("#/settings/linear");
+  await navigate("#/settings/integrations/linear");
   await eventually(() => expect(query("[data-linear-howto]").textContent).toMatch(/LINEAR_CLIENT_ID/));
   await navigate("#/settings/tokens");
   await eventually(() => expect(queryAll('table[aria-label="Tokens"] tr[data-token]').length).toBe(1));
@@ -516,7 +531,7 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   await eventually(() => expect(document.querySelector("[data-settings-refresh]")).toBe(null));
 
   githubHandle = "jidoka-bot-v2";
-  await navigate("#/settings/github");
+  await navigate("#/settings/integrations/github");
   expect(heading()).toBe("GitHub");
   expect(document.querySelector("[data-settings-skeleton]"), "GitHub renders cached data immediately").toBe(null);
   expect(query("[data-github-connection]").textContent).toMatch(/jidoka-bot/);
@@ -527,7 +542,7 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
 
   // Background revalidation error on a cached tab shows an alert while keeping cached content visible.
   linearFailure = "linear api unavailable";
-  await navigate("#/settings/linear");
+  await navigate("#/settings/integrations/linear");
   expect(document.querySelector("[data-settings-skeleton]")).toBe(null);
   expect(query("[data-linear-howto]").textContent).toMatch(/LINEAR_CLIENT_ID/);
   await holds.linear.release();
@@ -552,8 +567,8 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   expect(document.querySelector("[data-settings-skeleton]"), "Tokens cache was cleared on sign-out").toBeTruthy();
   expect(document.querySelector("tr[data-token]")).toBe(null);
 
-  await navigate("#/settings/overview");
-  await eventually(() => expect(heading()).toBe("Overview"));
+  await navigate("#/settings/integrations");
+  await eventually(() => expect(heading()).toBe("Integrations"));
   expect(document.querySelector("[data-settings-skeleton]"), "setup state was cleared on sign-out").toBeTruthy();
 });
 
@@ -604,7 +619,7 @@ test("Settings: mutations on cached Projects and Tokens tabs are not overwritten
   // Warm the Tokens cache and App's setup state.
   await eventually(() => expect(heading()).toBe("Tokens"));
   await eventually(() => expect(queryAll('table[aria-label="Tokens"] tr[data-token]').length).toBe(1));
-  await navigate("#/settings/github");
+  await navigate("#/settings/integrations/github");
   await eventually(() => expect(heading()).toBe("GitHub"));
 
   // Tokens: return to cached tab with mount-time GET held, create a token before the GET resolves.
@@ -627,7 +642,7 @@ test("Settings: mutations on cached Projects and Tokens tabs are not overwritten
   expect(queryAll('table[aria-label="Tokens"] tr[data-token]').length).toBe(2);
   expect(query('[aria-label="Tokens"]').textContent).toMatch(/mac-mini/);
 
-  await navigate("#/settings/github");
+  await navigate("#/settings/integrations/github");
   await eventually(() => expect(heading()).toBe("GitHub"));
   await navigate("#/settings/tokens");
   expect(heading()).toBe("Tokens");
@@ -653,7 +668,7 @@ test("Settings: mutations on cached Projects and Tokens tabs are not overwritten
   expect(query("section[aria-label='Projects']").textContent).toMatch(/owner\/api/);
 
   // Switching away and back proves App's setup state also retained the mutation.
-  await navigate("#/settings/github");
+  await navigate("#/settings/integrations/github");
   await eventually(() => expect(heading()).toBe("GitHub"));
   await navigate("#/settings/projects");
   expect(heading()).toBe("Projects");
@@ -823,16 +838,17 @@ test("Settings surfaces linear.projects, github_issues and reload copy", async (
         }),
       ],
     }))
-    .on(AgentService.method.listAgents, () => c.listAgents());
-  await openApp("#/settings/overview");
+    .on(AgentService.method.listAgents, () => c.listAgents())
+    .on(TokenService.method.listTokens, () => ({ tokens: [] }));
+  await openApp("#/settings/integrations");
 
-  // Overview shows the optional GitHub Issues check linking to GitHub settings.
-  await eventually(() => expect(heading()).toBe("Overview"));
-  await eventually(() => expect(query("[data-setup-checks]").textContent).toMatch(/GitHub Issues.*Open issues labeled "jidoka" in 2 watched repositories/));
-  expect(queryAll('a[aria-label="Open GitHub settings"][href="#/settings/github"]').length >= 2).toBeTruthy();
+  // Integrations shows GitHub and Linear connected, each opening its page.
+  await eventually(() => expect(query('[data-integration="Linear"]').dataset.state).toBe("connected"));
+  expect(query('[data-integration="GitHub"]').dataset.state).toBe("connected");
+  expect(query('[data-integration="Linear"] a').getAttribute("href")).toBe("#/settings/integrations/linear");
 
   // Settings → GitHub shows github_issues configuration when enabled and setup instructions when disabled.
-  await navigate("#/settings/github");
+  await navigate("#/settings/integrations/github");
   await eventually(() => expect(heading()).toBe("GitHub"));
   await eventually(() => expect(document.querySelector('[aria-labelledby="github-issues-title"]')).toBeTruthy());
   const issuesSection = () => query('[aria-labelledby="github-issues-title"]').textContent;
@@ -846,25 +862,25 @@ test("Settings surfaces linear.projects, github_issues and reload copy", async (
   expect(issuesSection()).toMatch(/Limit.*10 jobs an hour/);
 
   githubIssuesEnabled = false;
-  await navigate("#/settings/overview");
-  await eventually(() => expect(query("[data-setup-checks]").textContent).toMatch(/Not set upGitHub Issues.*Off\. This is optional\./));
-  await navigate("#/settings/github");
+  await navigate("#/settings/integrations");
+  await eventually(() => expect(heading()).toBe("Integrations"));
+  await navigate("#/settings/integrations/github");
   await eventually(() => expect(issuesSection()).toMatch(/GitHub Issues.*Off/));
   expect(issuesSection()).toMatch(/github_issues.*allowed_users.*jidoka reload/);
 
   // Settings → Linear shows linear.projects without a misleading "No teams are mapped" message.
-  await navigate("#/settings/linear");
+  await navigate("#/settings/integrations/linear");
   await eventually(() => expect(heading()).toBe("Linear"));
   await eventually(() => expect(document.querySelector('[aria-labelledby="linear-projects-title"]')).toBeTruthy());
   expect(query('[aria-labelledby="linear-projects-title"]').textContent).toMatch(/Jidoka.*owner\/app/);
   expect(document.querySelector('[aria-labelledby="teams-title"]'), "project-only config hides empty teams section").toBe(null);
-  expect(query('[data-settings-page="linear"]').textContent).not.toMatch(/No teams are mapped/);
+  expect(query('[data-settings-page="integrations/linear"]').textContent).not.toMatch(/No teams are mapped/);
 
   // When both projects and teams are mapped, both sections render with precedence copy.
   linearMode = "both";
-  await navigate("#/settings/github");
+  await navigate("#/settings/integrations/github");
   await eventually(() => expect(heading()).toBe("GitHub"));
-  await navigate("#/settings/linear");
+  await navigate("#/settings/integrations/linear");
   await eventually(() => expect(document.querySelector('[aria-labelledby="teams-title"]')).toBeTruthy());
   expect(query('[aria-labelledby="linear-projects-title"]').textContent).toMatch(/take precedence over team mappings/);
   expect(query('[aria-labelledby="linear-projects-title"]').textContent).toMatch(/Jidoka.*owner\/app/);

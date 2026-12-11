@@ -2,7 +2,7 @@ import { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import type { Job } from "@/gen/jidoka/v1/jobs_pb";
 import type { InboxItem } from "./inbox";
 import { jobHref, navHref, navigation, settingsHref } from "./routes";
-import { visibleSettingsPages } from "./settings";
+import { openSettingsPages } from "./settings";
 import { shortcutKeys } from "./shortcuts";
 
 // The command palette's commands, as data. Every command goes somewhere
@@ -40,7 +40,7 @@ export function paletteCommands({ role = UserRole.ADMIN, inbox = [], jobs = [], 
   }));
   const actions: PaletteCommand[] = role === UserRole.VIEWER ? [] : [{ id: "new-job", group: "Actions", label: "Start a new job", keywords: "create run", keys: shortcutKeys("new-job", apple), href: "#/new" }];
   const pages = navigation.filter(item => item.page !== "settings").map(item => ({ id: `page:${item.page}`, group: "Pages", label: item.label, href: navHref(item.page, role) }));
-  const settings = visibleSettingsPages(role).map(([page, label]) => ({ id: `settings:${page}`, group: "Settings", label, keywords: "settings", href: settingsHref(page) }));
+  const settings = openSettingsPages(role).map(({ page, label }) => ({ id: `settings:${page}`, group: "Settings", label, keywords: "settings", href: settingsHref(page) }));
   const found = jobs.map(job => ({ id: `job:${job.id}`, group: "Jobs", label: job.title || job.id, detail: `${job.id} in ${job.repository}`, href: jobHref(job.id), job: true }));
   return [...gates, ...actions, ...pages, ...settings, ...found];
 }

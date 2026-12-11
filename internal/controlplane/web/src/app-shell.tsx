@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { Bot, CalendarClock, ChartColumn, ChevronRight, FlaskConical, Hand, House, LoaderCircle, LogOut, PanelLeft, Plus, Rows3, Search, Server, Settings2, Workflow, type LucideIcon } from "lucide-react";
+import { Bot, CalendarClock, ChartColumn, ChevronRight, FlaskConical, House, LoaderCircle, LogOut, PanelLeft, Plus, Rows3, Search, Server, Settings2, Workflow, type LucideIcon } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Brand } from "@/components/ui/brand";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -68,7 +68,6 @@ type ShellProps = {
   active: NavPage;
   role: UserRole;
   inboxCount: number;
-  settingsAttention: boolean;
   handle?: string;
   avatar?: string;
   onOpenPalette: () => void;
@@ -96,21 +95,16 @@ function navLabel(page: NavPage, inboxCount: number): string | undefined {
   return `${labels[page]}, ${inboxCount} waiting on you`;
 }
 
-function SettingsAttention() {
-  return <Hand data-settings-attention className="ml-auto text-(--status-attention-fg)" aria-label="Settings need attention" role="img" />;
-}
-
-function NavLink({ page, active, role, inboxCount, settingsAttention }: Pick<ShellProps, "active" | "role" | "inboxCount" | "settingsAttention"> & { page: NavPage }) {
+function NavLink({ page, active, role, inboxCount }: Pick<ShellProps, "active" | "role" | "inboxCount"> & { page: NavPage }) {
   const Icon = icons[page];
   return <a href={navHref(page, role)} aria-current={active === page ? "page" : undefined} aria-label={navLabel(page, inboxCount)} className={sidebarItem}>
     <Icon aria-hidden="true" />
     <span className="flex-1">{labels[page]}</span>
     {page === "home" && <InboxCount count={inboxCount} />}
-    {page === "settings" && settingsAttention && <SettingsAttention />}
   </a>;
 }
 
-function NavGroupList({ group, ...link }: Pick<ShellProps, "active" | "role" | "inboxCount" | "settingsAttention"> & { group: NavGroup }) {
+function NavGroupList({ group, ...link }: Pick<ShellProps, "active" | "role" | "inboxCount"> & { group: NavGroup }) {
   const headingId = useId();
   const heading = groupHeadings[group];
   return <div className="flex flex-col">
@@ -140,9 +134,9 @@ function SearchButton({ alone, onOpenPalette }: { alone: boolean; onOpenPalette:
 
 // Sidebar is the desktop shell: the workspace, New job and the palette, the
 // pages in their groups, then Settings, who is signed in, and Sign out.
-function Sidebar({ active, role, inboxCount, settingsAttention, handle, avatar, onOpenPalette, signOut }: ShellProps) {
+function Sidebar({ active, role, inboxCount, handle, avatar, onOpenPalette, signOut }: ShellProps) {
   const canStart = role !== UserRole.VIEWER;
-  const link = { active, role, inboxCount, settingsAttention };
+  const link = { active, role, inboxCount };
   return <aside data-sidebar className="hidden w-64 shrink-0 flex-col gap-4 overflow-y-auto px-3 pt-2 pb-3 md:flex">
     <a href={navHref("home", role)} className={cn("flex h-(--size-element-md) items-center self-start rounded-element px-2 text-text-primary hover:bg-background-hover", pressable, focusRing)}>
       <Brand />
@@ -222,7 +216,7 @@ function TopStrip({ crumbs, sidebarOpen, onToggleSidebar }: { crumbs: Crumb[]; s
 
 // PhoneTopBar holds what a phone's bottom bar has no room for: the palette,
 // Settings and Sign out.
-function PhoneTopBar({ active, role, settingsAttention, onOpenPalette, signOut }: Omit<ShellProps, "inboxCount" | "handle" | "avatar">) {
+function PhoneTopBar({ active, role, onOpenPalette, signOut }: Omit<ShellProps, "inboxCount" | "handle" | "avatar">) {
   return <header className="z-30 flex h-(--size-row-touch) max-md:sticky max-md:top-0 items-center gap-1 border-b border-border-subtle bg-background-sunken px-2 md:hidden">
     <a href={navHref("home", role)} className={cn("mr-auto flex h-(--size-hit-target) items-center rounded-element px-2 text-text-primary", focusRing)}>
       <Brand />
@@ -230,10 +224,9 @@ function PhoneTopBar({ active, role, settingsAttention, onOpenPalette, signOut }
     <Tooltip content="Search">
       <button type="button" className={iconLink} onClick={onOpenPalette} aria-label="Search" aria-keyshortcuts="Meta+K Control+K"><Search aria-hidden="true" /></button>
     </Tooltip>
-    <Tooltip content={settingsAttention ? "Settings need attention" : "Settings"}>
-      <a href={navHref("settings", role)} className={cn(iconLink, "relative")} aria-current={active === "settings" ? "page" : undefined} aria-label={settingsAttention ? "Settings need attention" : "Settings"}>
+    <Tooltip content="Settings">
+      <a href={navHref("settings", role)} className={iconLink} aria-current={active === "settings" ? "page" : undefined} aria-label="Settings">
         <Settings2 aria-hidden="true" />
-        {settingsAttention && <Hand data-settings-attention aria-hidden="true" className="absolute top-2 right-2 size-(--size-icon-sm)! text-(--status-attention-fg)" />}
       </a>
     </Tooltip>
     <SignOutButton className={iconLink} signOut={signOut} />
@@ -280,7 +273,7 @@ const panel = "min-w-0 flex-1 bg-background-surface md:min-h-0 md:overflow-y-aut
 // AppShell is the signed-in frame: the sidebar and the top strip on a desk, the
 // top and bottom bars on a phone, and the page between them. [ hides and
 // shows the sidebar.
-export function AppShell({ active, role, crumbs, inboxCount = 0, settingsAttention = false, handle, avatar, onOpenPalette, signOut, children }: Omit<ShellProps, "inboxCount" | "settingsAttention"> & Partial<Pick<ShellProps, "inboxCount" | "settingsAttention">> & { crumbs: Crumb[]; children?: ReactNode }) {
+export function AppShell({ active, role, crumbs, inboxCount = 0, handle, avatar, onOpenPalette, signOut, children }: Omit<ShellProps, "inboxCount"> & Partial<Pick<ShellProps, "inboxCount">> & { crumbs: Crumb[]; children?: ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -293,8 +286,8 @@ export function AppShell({ active, role, crumbs, inboxCount = 0, settingsAttenti
   }, []);
 
   return <div className={frame}>
-    {sidebarOpen && <Sidebar active={active} role={role} inboxCount={inboxCount} settingsAttention={settingsAttention} handle={handle} avatar={avatar} onOpenPalette={onOpenPalette} signOut={signOut} />}
-    <PhoneTopBar active={active} role={role} settingsAttention={settingsAttention} onOpenPalette={onOpenPalette} signOut={signOut} />
+    {sidebarOpen && <Sidebar active={active} role={role} inboxCount={inboxCount} handle={handle} avatar={avatar} onOpenPalette={onOpenPalette} signOut={signOut} />}
+    <PhoneTopBar active={active} role={role} onOpenPalette={onOpenPalette} signOut={signOut} />
     <div className={cn("flex min-w-0 flex-1 flex-col md:min-h-0 md:pr-2 md:pb-2", !sidebarOpen && "md:pl-2")}>
       <TopStrip crumbs={crumbs} sidebarOpen={sidebarOpen} onToggleSidebar={() => setSidebarOpen(open => !open)} />
       <main id={pageId} className={cn("app-main", panel, phoneBarSpace)}>{children}</main>

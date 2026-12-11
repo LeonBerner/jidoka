@@ -25,7 +25,7 @@ import { useLiveJobs } from "./live";
 import { createQueryClient, DataProvider, errorText, pollEvery, refetchOnWindowFocus, useEndSession, useWrite } from "./query";
 import { RunnersPage } from "./runners/runners-page";
 import { endSession, useSession } from "./session";
-import { settingsNeedAttention, setupProblems } from "./setup";
+import { setupProblems } from "./setup";
 import { SettingsPage } from "./settings/shell";
 import { setupOf } from "./settings/use-setup";
 import { isNewJobShortcut, isPaletteShortcut } from "./shortcuts";
@@ -61,8 +61,7 @@ function Workspace({ me }: { me: GetMeResponse }) {
   // Only admins can read the setup. Its problems wait on them in Needs you,
   // and a failed read is left to Settings to say.
   const setup = useQuery(SetupService.method.getSetup, {}, { enabled: isAdmin, select: setupOf });
-  const found = setup.data;
-  const problems = useMemo(() => setupProblems(found), [found]);
+  const problems = useMemo(() => setupProblems(setup.data), [setup.data]);
 
   useEffect(() => {
     const update = () => {
@@ -113,7 +112,6 @@ function Workspace({ me }: { me: GetMeResponse }) {
     crumbs={breadcrumbs(route, role)}
     role={role}
     inboxCount={items.length + problems.length}
-    settingsAttention={isAdmin && settingsNeedAttention(found)}
     handle={handle}
     avatar={user?.avatarUrl}
     onOpenPalette={() => setPaletteOpen(true)}

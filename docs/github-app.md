@@ -121,7 +121,7 @@ plane.
 
 ### 5. Check it works
 
-Open **Settings** in the web app. **GitHub** shows the app's bot account and warns about
+Open **Settings** in the web app. **Integrations → GitHub** shows the app's bot account and warns about
 default branches with no protection. **Projects** flags any project the app is not
 installed on. Add more projects there, with no restart. Each one needs the app installed
 on it first.

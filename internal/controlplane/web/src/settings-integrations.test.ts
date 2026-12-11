@@ -1,14 +1,16 @@
-// Settings → GitHub and Linear as redesigned on the design system (#29): facts
-// in description lists, on and off as status badges, and every
-// misconfiguration saying what is wrong with a link to the guide that fixes
-// it. The screens render against the e2e fixtures, so these tests and the
-// screenshots read the same data.
+// Settings → Integrations, and the GitHub and Linear pages under it, as
+// redesigned on the design system (#29, #284): a card per integration that
+// says how it stands, facts in description lists, on and off as status
+// badges, and every misconfiguration saying what is wrong with a link to the
+// guide that fixes it. The screens render against the e2e fixtures, so these
+// tests and the screenshots read the same data.
 import { expect, test } from "vitest";
 import React from "react";
 import { fromJson, type JsonValue, type MessageInitShape } from "@bufbuild/protobuf";
-import { create, GetGitHubSettingsResponseSchema, GetLinearSettingsResponseSchema, githubSettings, linearSettings, RepositoryAccessSchema } from "./test-fixtures";
+import { create, GetGitHubSettingsResponseSchema, GetLinearSettingsResponseSchema, GetSetupResponseSchema, githubSettings, linearSettings, RepositoryAccessSchema } from "./test-fixtures";
+import { ListTokensResponseSchema } from "@/gen/jidoka/v1/tokens_pb";
 import { loadScenario } from "../e2e/fixtures.js";
-import { branchProblems, fixes, githubLine, githubWarnings, linearLine, onGitHub, protection, routingNote } from "@/settings/integrations";
+import { branchProblems, fixes, githubLine, githubWarnings, integrations, integrationsLine, linearLine, onGitHub, protection, routingNote } from "@/settings/integrations";
 import { appStyles, scanned } from "./test-files";
 import { markup, query, queryAll } from "./test-dom";
 import { Branches } from "@/settings/github/branches";
@@ -25,6 +27,53 @@ const fixture = (scenario: string, path: string): JsonValue => {
 };
 const github = (scenario: string) => fromJson(GetGitHubSettingsResponseSchema, fixture(scenario, "/api/jidoka.v1.SetupService/GetGitHubSettings"));
 const linear = (scenario: string) => fromJson(GetLinearSettingsResponseSchema, fixture(scenario, "/api/jidoka.v1.SetupService/GetLinearSettings"));
+
+const cardsOf = (scenario: string) => integrations({
+  checks: fromJson(GetSetupResponseSchema, fixture(scenario, "/api/jidoka.v1.SetupService/GetSetup")).setup?.checks,
+  tokens: fromJson(ListTokensResponseSchema, fixture(scenario, "/api/jidoka.v1.TokenService/ListTokens")).tokens,
+});
+const standings = (scenario: string) => cardsOf(scenario).map(card => [card.name, card.state, card.detail]);
+
+test("Integrations has a card for GitHub, Forgejo, Linear, MCP and OpenTelemetry, each read from the setup and the tokens", () => {
+  expect(standings("factory")).toStrictEqual([
+    ["GitHub", "connected", "Connected as acme-jidoka."],
+    ["Forgejo", "connected", "git.acme.dev"],
+    ["Linear", "connected", ""],
+    ["MCP", "connected", "2 bot tokens"],
+    ["OpenTelemetry", "off", ""],
+  ]);
+  expect(integrationsLine(cardsOf("factory"))).toBe("4 of 5 connected");
+});
+
+test("a new install has GitHub to fix and the rest to turn on, and a person's token is no bot", () => {
+  expect(standings("empty")).toStrictEqual([
+    ["GitHub", "problem", "Neither a GitHub App nor GH_TOKEN is configured."],
+    ["Forgejo", "off", ""],
+    ["Linear", "off", ""],
+    ["MCP", "off", ""],
+    ["OpenTelemetry", "off", ""],
+  ]);
+  expect(integrationsLine(cardsOf("empty"))).toBe("0 of 5 connected, 1 needs you");
+});
+
+test("an integration whose check fails says what is wrong, and a revoked bot token connects nothing", () => {
+  expect(standings("integrations-misconfigured").filter(([, state]) => state === "problem")).toStrictEqual([
+    ["GitHub", "problem", "Jidoka cannot reach the GitHub App: the private key was rejected: 401 A JSON web token could not be decoded"],
+    ["Forgejo", "problem", "Jidoka cannot sign in to git.acme.dev: 401 Unauthorized"],
+  ]);
+  const revoked = integrations({ tokens: fromJson(ListTokensResponseSchema, { tokens: [{ name: "grafana", role: "TOKEN_ROLE_OPERATOR", scope: "TOKEN_SCOPE_READ", revokedAt: "2026-05-01T00:00:00Z" }] }).tokens });
+  expect(revoked.find(card => card.name === "MCP")?.state).toBe("off");
+});
+
+test("Manage and Turn on open the integration's page, or the guide to the setting that configures it", () => {
+  expect(cardsOf("factory").map(card => [card.name, card.href])).toStrictEqual([
+    ["GitHub", "#/settings/integrations/github"],
+    ["Forgejo", "https://github.com/LeonBerner/jidoka/blob/main/docs/forgejo.md#set-it-up"],
+    ["Linear", "#/settings/integrations/linear"],
+    ["MCP", "#/settings/tokens"],
+    ["OpenTelemetry", "https://github.com/LeonBerner/jidoka/blob/main/docs/configuration.md#job-traces"],
+  ]);
+});
 
 const access = (init: MessageInitShape<typeof RepositoryAccessSchema>) => create(RepositoryAccessSchema, init);
 const linkText = (link: Element) => link.textContent.replace(" (opens in a new tab)", "");
@@ -189,8 +238,8 @@ test("Linear off: the steps that turn it on, then the setup guide", () => {
   expect(query("a", howto).getAttribute("href")).toBe(settings.docs);
 });
 
-const screens = () => scanned(import.meta.glob<string>(["./settings/github/*", "./settings/linear/*", "./settings/facts.tsx", "./settings/panel-skeleton.tsx"], { query: "?raw", import: "default", eager: true }),
-  "./settings/github/", "./settings/linear/", "./settings/facts.tsx", "./settings/panel-skeleton.tsx");
+const screens = () => scanned(import.meta.glob<string>(["./settings/github/*", "./settings/linear/*", "./settings/integrations-page.tsx", "./settings/facts.tsx", "./settings/panel-skeleton.tsx"], { query: "?raw", import: "default", eager: true }),
+  "./settings/github/", "./settings/linear/", "./settings/integrations-page.tsx", "./settings/facts.tsx", "./settings/panel-skeleton.tsx");
 
 test("the screen is drawn from primitives and tokens: no retired class, no raw colour or size", () => {
   const retired = /^(settings-(?:fact|facts|inline|link|values|warnings|map|howto|section|row|row-main|skeleton|body)|page-note|page-sub|pill(?:-\w+)?|skeleton(?:-\w+)?|form-error|chart-title|list|empty)$/;

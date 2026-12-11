@@ -48,7 +48,7 @@ export function AccountPage({ me }: { me?: GetMeResponse }) {
   }
 
   return <>
-    <SettingsHead title="My Account" sub={accountLine(me)} refreshing={Boolean(sessions && refreshing)} />
+    <SettingsHead title="My account" sub={accountLine(me)} refreshing={Boolean(sessions && refreshing)} />
     <Profile me={me} />
     {actionError && <ErrorBanner message={actionError} />}
     {loadError && <ErrorBanner message={loadError} onRetry={retry} retrying={retrying} />}

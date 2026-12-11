@@ -243,7 +243,7 @@ The primary nav has three groups and Settings apart:
 | Work, with no heading | Home, Jobs | What waits on you, then every job. You come here to act. |
 | Factory | Pipelines, Agents, Automations, Evals | How work is done, what starts it, and how a change to it is tried on past jobs before you reload it. You change these, you don’t watch them. |
 | Operate | Runners, Insights | What runs the jobs, and how the line has run over days and weeks. |
-| Settings | Settings, at the foot | Seven subpages, six admin only. It is visited, not watched, so it leaves the main list. |
+| Settings | Settings, at the foot | Five pages, four admin only. It is visited, not watched, so it leaves the main list. |
 
 `navigation` in `src/routes.ts` is the one list. The sidebar, the phone bar, the command palette and the breadcrumbs
 all read it, and `groupHeadings` names the groups that have a heading, in sentence case. The current item is
@@ -259,12 +259,12 @@ back to its top when the address changes. Each screen’s own panels still sit o
 
 The sidebar holds, top to bottom: the workspace, the mark and “Jidoka”, which opens Home; **New job** with its `N`
 key (not for a viewer) beside Search with ⌘K; the groups; then at its foot Settings, the person signed in (avatar,
-handle and role, which opens My Account) and Sign out. `[` hides the sidebar and shows it again, outside a text field
+handle and role, which opens My account) and Sign out. `[` hides the sidebar and shows it again, outside a text field
 and with no dialog open, and the panel then takes the room, 8px from the left.
 
 The top strip holds the sidebar’s toggle, whose tooltip names `[`, then the breadcrumbs (`breadcrumbs` in
 `src/routes.ts`): the group’s heading, the nav item, and the page under it, such as Factory › Pipelines,
-Jobs › `j_1a2b` or Settings › GitHub. Only the steps that are pages link.
+Jobs › `j_1a2b` or Settings › Integrations › GitHub. Only the steps that are pages link.
 
 ### Landing page
 
@@ -376,15 +376,37 @@ the pages only render them.
 
 Settings has no factory page.
 
+### Settings
+
+Settings holds what is set rarely, in five pages: **Projects**, **Integrations**, **Team**, **Tokens** and **My
+account**. `settingsPages` in `src/settings.ts` lists them and says which only an admin sees: all but My account. An
+admin opens Settings on Projects, the one page whose settings change in the app rather than in `config.yaml`, and
+anyone else on My account. What setup still needs is not a page of Settings: it waits on Home, in Needs you.
+
+**Integrations** is a card per integration: GitHub, Forgejo, Linear, MCP and OpenTelemetry. Each says what it is
+and does, and how it stands: Connected, Needs you, or Not set up, a neutral badge since nothing is wrong. Then
+**Manage**, or **Turn on** when it is not set up. `integrations` in `src/settings/integrations.ts` works out every
+card from the setup checks and the tokens, and the page only renders them:
+
+| Integration | How it stands | Manage or Turn on opens |
+| --- | --- | --- |
+| GitHub | the `GitHub` check | its page, `#/settings/integrations/github` |
+| Forgejo | the checks named for a forge's host, not set up with none | the guide to `forges` in `config.yaml` |
+| Linear | the `Linear` check | its page, `#/settings/integrations/linear`, which says how to turn it on |
+| MCP | connected once an active token is scoped to run or read jobs | Tokens, where a bot gets a token of its own |
+| OpenTelemetry | the `OpenTelemetry` check, on with `telemetry.otlp_endpoint` | the guide to job traces |
+
+A page under Integrations keeps Integrations current in the side nav, and its trail runs through it.
+
 ### Addresses
 
 Each page has one address: `#/home`, `#/jobs`, `#/jobs/<id>`, `#/new` (`#/new?from=<id>` fills it from that job,
 `#/new?pipeline=<name>` opens it on a pipeline), `#/pipelines`, `#/pipelines/<name>`, `#/agents`,
-`#/automations`, `#/evals`, `#/runners`, `#/insights` and `#/settings/<page>`. An address the app does not know opens
-Home in place, and so do `#/inbox` and `#/dashboard`, which Home and Insights replaced: nothing redirects them. One
-that moved goes through `redirectFor` in `src/routes.ts`, which replaces it in place so Back does not return to it:
-`#/setup` goes to the Settings overview (or My Account for a non-admin), a Settings page a role may not see to the
-first one it may, and `#/new` for a viewer to `#/jobs`. `routes.test.ts` holds each.
+`#/automations`, `#/evals`, `#/runners`, `#/insights`, `#/settings/<page>` and `#/settings/integrations/<name>`. An
+address the app does not know opens Home in place, and so do `#/inbox`, `#/dashboard` and `#/setup`, which Home and
+Insights replaced: nothing redirects them. `redirectFor` in `src/routes.ts` replaces an address in place, so Back does
+not return to it: `#/settings` with no page, or a Settings page a role may not open, goes to the first one it may, and
+`#/new` for a viewer goes to `#/jobs`. `routes.test.ts` holds each.
 
 ## Primitives
 

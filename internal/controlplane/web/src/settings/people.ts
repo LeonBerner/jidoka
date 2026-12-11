@@ -1,4 +1,4 @@
-// The words Team and My Account show for people, their roles and the
+// The words Team and My account show for people, their roles and the
 // browsers they sign in from. Pure, so the tests read them without a page.
 import { UserRole, type GetMeResponse, type Profile } from "../gen/jidoka/v1/identity_pb";
 import type { Invite, Member } from "../gen/jidoka/v1/team_pb";

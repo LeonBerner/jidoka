@@ -12,10 +12,6 @@ import { elapsed, runnerCard, type Fact, type Slot } from "./fleet";
 import { useRemoval } from "./remove-runner";
 import { RunnerStatus } from "./runner-status";
 
-// cardGrid lays the cards out as many to a row as fit, each at least 18rem
-// wide, and one to a row on a phone.
-export const cardGrid = "grid grid-cols-[repeat(auto-fill,minmax(min(100%,--spacing(72)),1fr))] gap-3";
-
 const slotBox = "flex min-h-(--size-row-compact) min-w-0 items-center gap-3 rounded-inner px-2";
 
 // SlotBox is one slot: the job it holds, which opens the job, or idle.

@@ -22,23 +22,25 @@ test("every nav item opens its own page and lights itself up, for every role", (
   }
 });
 
-test("each Settings page has its own route", () => {
-  for (const page of ["overview", "projects", "github", "linear", "tokens", "team", "account"]) {
+test("each Settings page has its own route, and so does each page under Integrations", () => {
+  for (const page of ["projects", "integrations", "integrations/github", "integrations/linear", "team", "tokens", "account"]) {
     expect(routeFromHash(settingsHref(page))).toStrictEqual({ view: "settings", jobID: "", page });
     expect(redirectFor(settingsHref(page))).toBe("");
   }
 });
 
-test("Settings with no page, or one it does not have, opens the overview", () => {
-  for (const hash of ["#/settings", "#/settings/", "#/settings/nope"]) {
-    expect(routeFromHash(hash)).toStrictEqual({ view: "settings", jobID: "", page: "overview" });
-    expect(redirectFor(hash)).toBe("#/settings/overview");
+test("Settings with no page, or one it does not have, opens Projects", () => {
+  for (const hash of ["#/settings", "#/settings/", "#/settings/nope", "#/settings/overview", "#/settings/github", "#/settings/integrations/nope"]) {
+    expect(routeFromHash(hash), hash).toStrictEqual({ view: "settings", jobID: "", page: "projects" });
+    expect(redirectFor(hash), hash).toBe("#/settings/projects");
   }
 });
 
-test("the old setup page redirects to the Settings overview", () => {
-  expect(redirectFor("#/setup")).toBe("#/settings/overview");
-  expect(redirectFor("#setup")).toBe("#/settings/overview");
+test("the old setup page has no address: it opens Home, like any address the app does not know", () => {
+  for (const hash of ["#/setup", "#setup"]) {
+    expect(routeFromHash(hash), hash).toStrictEqual({ view: "home", jobID: "" });
+    expect(redirectFor(hash), hash).toBe("");
+  }
   for (const hash of ["", "#/", "#/jobs", "#/jobs/j_1", "#/home"]) expect(redirectFor(hash), hash).toBe("");
 });
 
@@ -108,9 +110,9 @@ test("every address the app keeps opens its page in place", () => {
 
 test("every old address resolves for every role, through redirectFor where it moved", () => {
   const moved = {
-    [UserRole.ADMIN]: { "#/setup": "#/settings/overview", "#/settings": "#/settings/overview", "#/settings/team": "" },
-    [UserRole.MEMBER]: { "#/setup": "#/settings/account", "#/settings": "#/settings/account", "#/settings/team": "#/settings/account" },
-    [UserRole.VIEWER]: { "#/setup": "#/settings/account", "#/settings": "#/settings/account", "#/settings/team": "#/settings/account", "#/new": "#/jobs" },
+    [UserRole.ADMIN]: { "#/settings": "#/settings/projects", "#/settings/team": "" },
+    [UserRole.MEMBER]: { "#/settings": "#/settings/account", "#/settings/team": "#/settings/account", "#/settings/integrations/github": "#/settings/account" },
+    [UserRole.VIEWER]: { "#/settings": "#/settings/account", "#/settings/team": "#/settings/account", "#/new": "#/jobs" },
   };
   for (const [name, redirects] of Object.entries(moved)) {
     const role = Number(name);
@@ -130,11 +132,11 @@ test("a phone's bottom bar keeps five pages, and Settings moves to its top bar",
 test("a nav item goes to its page, and Settings to the first one the role may see", () => {
   expect(navHref("home")).toBe("#/home");
   expect(navHref("insights")).toBe("#/insights");
-  expect(navHref("settings", UserRole.ADMIN)).toBe("#/settings/overview");
+  expect(navHref("settings", UserRole.ADMIN)).toBe("#/settings/projects");
   expect(navHref("settings", UserRole.VIEWER)).toBe("#/settings/account");
   expect(navPage(routeFromHash("#/jobs/j_1"))).toBe("jobs");
   expect(navPage(routeFromHash("#/new"))).toBe("jobs");
-  expect(navPage(routeFromHash("#/settings/github"))).toBe("settings");
+  expect(navPage(routeFromHash("#/settings/integrations/github"))).toBe("settings");
 });
 
 test("the trail to a page names its group, then the page", () => {
@@ -151,7 +153,8 @@ test("the trail to a page under a nav item links back to that item", () => {
   const trail = (hash: string, role?: UserRole) => breadcrumbs(routeFromHash(hash, role), role);
   expect(trail("#/jobs/j_123")).toStrictEqual([{ label: "Jobs", href: "#/jobs" }, { label: "j_123" }]);
   expect(trail("#/new")).toStrictEqual([{ label: "Jobs", href: "#/jobs" }, { label: "New job" }]);
-  expect(trail("#/settings/github")).toStrictEqual([{ label: "Settings", href: "#/settings/overview" }, { label: "GitHub" }]);
+  expect(trail("#/settings/integrations")).toStrictEqual([{ label: "Settings", href: "#/settings/projects" }, { label: "Integrations" }]);
+  expect(trail("#/settings/integrations/github"), "a page under Integrations links back to it").toStrictEqual([{ label: "Settings", href: "#/settings/projects" }, { label: "Integrations", href: "#/settings/integrations" }, { label: "GitHub" }]);
   expect(trail("#/pipelines/schema-change")).toStrictEqual([{ label: "Factory" }, { label: "Pipelines", href: "#/pipelines" }, { label: "schema-change" }]);
-  expect(trail("#/settings/team", UserRole.MEMBER), "a page the role may not see is its first one").toStrictEqual([{ label: "Settings", href: "#/settings/account" }, { label: "My Account" }]);
+  expect(trail("#/settings/team", UserRole.MEMBER), "a page the role may not see is its first one").toStrictEqual([{ label: "Settings", href: "#/settings/account" }, { label: "My account" }]);
 });

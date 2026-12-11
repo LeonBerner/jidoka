@@ -1,25 +1,18 @@
-// The setup checklist's words, kept apart from the page so they can be tested.
-import type { FactoryUpdate } from "./gen/jidoka/v1/pipelines_pb";
+// What the setup checks say, and how a repository is named, kept apart from
+// the pages so they can be tested.
 import type { Setup, SetupCheck } from "./gen/jidoka/v1/setup_pb";
 
-// setupProblems lists the checks that found something a person must fix: a
+// isProblem is true for a check that found something a person must fix: a
 // required step that fails, or a problem an optional one found. An optional
 // feature that is off is not a problem.
+export function isProblem(check: Pick<SetupCheck, "ok" | "required" | "warning">): boolean {
+  return !check.ok && (check.required || check.warning);
+}
+
+// setupProblems lists the checks that found a problem, in the order the
+// control plane checked them.
 export function setupProblems(setup: Pick<Setup, "checks"> | null | undefined): SetupCheck[] {
-  return (setup?.checks ?? []).filter(check => !check.ok && (check.required || check.warning));
-}
-
-// missingSteps lists the required checks that fail.
-export function missingSteps(setup: Pick<Setup, "checks"> | null | undefined): SetupCheck[] {
-  return (setup?.checks ?? []).filter(check => check.required && !check.ok);
-}
-
-// setupLine says how far setup has got, in one short caption.
-export function setupLine(setup: Pick<Setup, "checks"> | null | undefined): string {
-  const required = (setup?.checks ?? []).filter(check => check.required);
-  const done = required.filter(check => check.ok).length;
-  if (done === required.length) return "Jidoka is ready to take jobs";
-  return `${done} of ${required.length} required steps are done`;
+  return (setup?.checks ?? []).filter(isProblem);
 }
 
 const segment = "[A-Za-z0-9][A-Za-z0-9_.-]{0,99}";
@@ -39,13 +32,9 @@ export function repoName(text: string): string {
   return server === "github.com" ? rest : `${server}/${rest}`;
 }
 
-// factoryUpdates lists shipped factory files that are out of date or missing.
-export function factoryUpdates(setup: Pick<Setup, "factoryUpdates"> | null | undefined): FactoryUpdate[] {
-  return setup?.factoryUpdates ?? [];
-}
-
-// settingsNeedAttention is true when a required setup step is missing or
-// shipped factory files are out of date.
-export function settingsNeedAttention(setup: Pick<Setup, "checks" | "factoryUpdates"> | null | undefined): boolean {
-  return missingSteps(setup).length > 0 || factoryUpdates(setup).length > 0;
+// isForgeCheck is true for the check of a Forgejo, which the control plane
+// names after the forge's host, such as git.example.com. No other check's
+// name is a host.
+export function isForgeCheck(check: Pick<SetupCheck, "name">): boolean {
+  return host.test(check.name);
 }

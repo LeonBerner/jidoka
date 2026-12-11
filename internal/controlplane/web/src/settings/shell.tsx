@@ -1,20 +1,15 @@
 import { useEffect, useRef, type ComponentType } from "react";
-import { useQuery } from "@connectrpc/connect-query";
-import { Hand } from "lucide-react";
 import { cn, focusRing, pressable } from "@/lib/utils";
 import { UserRole, type GetMeResponse } from "../gen/jidoka/v1/identity_pb";
-import { SetupService } from "../gen/jidoka/v1/setup_pb";
 import { settingsHref } from "../routes";
-import { resolveSettingsPage, visibleSettingsPages } from "../settings";
-import { missingSteps } from "../setup";
+import { resolveSettingsPage, settingsTopic, visibleSettingsPages, type SettingsPage as Page } from "../settings";
 import { AccountPage } from "./account/account-page";
 import { GitHubPage } from "./github/github-page";
+import { IntegrationsPage } from "./integrations-page";
 import { LinearPage } from "./linear/linear-page";
-import { OverviewPage } from "./overview";
 import { ProjectsPage } from "./projects";
 import { TeamPage } from "./team/team-page";
 import { TokensPage } from "./tokens/tokens-page";
-import { setupOf } from "./use-setup";
 
 // PageProps is what the shell gives a page. A page takes the ones it needs.
 type PageProps = {
@@ -22,12 +17,12 @@ type PageProps = {
 };
 
 const pages: Record<string, ComponentType<PageProps>> = {
-  overview: OverviewPage,
   projects: ProjectsPage,
-  github: GitHubPage,
-  linear: LinearPage,
-  tokens: TokensPage,
+  integrations: IntegrationsPage,
+  "integrations/github": GitHubPage,
+  "integrations/linear": LinearPage,
   team: TeamPage,
+  tokens: TokensPage,
   account: AccountPage,
 };
 
@@ -43,13 +38,9 @@ const topic = cn(
   focusRing,
 );
 
-// Attention marks a topic that waits on a person, in the attention colours,
-// with the words for a screen reader. Never a dot.
-function Attention({ label }: { label: string }) {
-  return <Hand data-settings-attention role="img" aria-label={label} className="text-(--status-attention-fg) lg:ml-auto" />;
-}
-
-function SettingsNav({ topics, current, attention }: { topics: [string, string][]; current: string; attention: Record<string, string | false> }) {
+// SettingsNav lists the topics. A page under a topic, such as GitHub under
+// Integrations, keeps its topic current.
+function SettingsNav({ topics, current }: { topics: Page[]; current: string }) {
   const list = useRef<HTMLDivElement>(null);
   // The current topic scrolls into view now, and again once the web fonts
   // have loaded, since they change how wide every topic before it is.
@@ -64,9 +55,8 @@ function SettingsNav({ topics, current, attention }: { topics: [string, string][
   return <nav data-settings-nav aria-label="Settings" className="min-w-0 lg:sticky lg:top-6 lg:w-48 lg:shrink-0 lg:self-start">
     <p className="hidden px-2 pb-2 text-xs font-medium text-text-secondary lg:block">Settings</p>
     <div ref={list} className="-mx-4 flex gap-4 overflow-x-auto border-b border-border-subtle px-4 [scrollbar-width:none] md:-mx-8 md:px-8 lg:mx-0 lg:flex-col lg:gap-0 lg:overflow-visible lg:border-b-0 lg:px-0">
-      {topics.map(([name, label]) => <a key={name} href={settingsHref(name)} aria-current={name === current ? "page" : undefined} className={topic}>
+      {topics.map(({ page, label }) => <a key={page} href={settingsHref(page)} aria-current={page === current ? "page" : undefined} className={topic}>
         {label}
-        {attention[name] && <Attention label={attention[name]} />}
       </a>)}
     </div>
   </nav>;
@@ -74,20 +64,13 @@ function SettingsNav({ topics, current, attention }: { topics: [string, string][
 
 // SettingsPage is the Settings area: the topics a role may see, and the page
 // the address names, or the role's own default. The shell hands every page
-// what it may need, and each takes only what it uses. The nav's marks come from
-// the same read of the setup that the pages show.
+// what it may need, and each takes only what it uses.
 export function SettingsPage({ page, me, role = UserRole.ADMIN }: { page: string; me?: GetMeResponse; role?: UserRole }) {
   const current = resolveSettingsPage(page, role);
-  const Page = pages[current] ?? AccountPage;
-  const isAdmin = role === UserRole.ADMIN;
-  const setup = useQuery(SetupService.method.getSetup, {}, { enabled: isAdmin, select: setupOf }).data;
-  const attention: Record<string, string | false> = {
-    overview: isAdmin && missingSteps(setup).length > 0 && "Setup needs attention",
-  };
-  const body = <Page key={current} me={me} />;
+  const Body = pages[current] ?? AccountPage;
 
   return <div className="mx-auto flex w-full max-w-(--size-page) min-w-0 flex-col gap-6 px-4 pt-2 pb-12 md:px-8 lg:flex-row lg:pt-6 lg:gap-8">
-    <SettingsNav topics={visibleSettingsPages(role)} current={current} attention={attention} />
-    <div data-settings-page={current} className="flex min-w-0 max-w-4xl flex-1 flex-col gap-6">{body}</div>
+    <SettingsNav topics={visibleSettingsPages(role)} current={settingsTopic(current)} />
+    <div data-settings-page={current} className="flex min-w-0 max-w-4xl flex-1 flex-col gap-6"><Body key={current} me={me} /></div>
   </div>;
 }

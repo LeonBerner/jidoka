@@ -1,5 +1,5 @@
 import { Skeleton } from "@/components/ui/skeleton";
-import { cardGrid } from "./runner-card";
+import { cardGrid } from "@/lib/utils";
 
 // Widths and slot counts vary per card, so the skeleton reads as runners and
 // not as a grid of identical boxes.

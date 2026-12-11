@@ -8,9 +8,10 @@ import { Button } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
+import { cardGrid } from "@/lib/utils";
 import { fleetSummary, missingLabels, queueLine, stalled } from "./fleet";
 import { QueueWarnings } from "./queue-warnings";
-import { cardGrid, RunnerCard } from "./runner-card";
+import { RunnerCard } from "./runner-card";
 import { ConnectRunner, RunnersEmpty } from "./runners-empty";
 import { RunnersSkeleton } from "./runners-skeleton";
 

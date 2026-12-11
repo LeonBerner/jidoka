@@ -74,6 +74,14 @@
               "detail": "Off. This is optional.",
               "fix": "Add a github_issues section to config.yaml with allowed_users to start jobs from labeled GitHub issues.",
               "link": "https://github.com/LeonBerner/jidoka/blob/main/docs/github-issues.md#set-it-up"
+            },
+            {
+              "name": "OpenTelemetry",
+              "ok": false,
+              "required": false,
+              "detail": "Off. This is optional.",
+              "fix": "Set telemetry.otlp_endpoint in config.yaml to an OTLP/HTTP collector and restart the control plane to send each job as one trace.",
+              "link": "https://github.com/LeonBerner/jidoka/blob/main/docs/configuration.md#job-traces"
             }
           ],
           "projects": []

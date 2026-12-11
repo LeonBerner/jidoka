@@ -149,7 +149,7 @@ test("a new install's Home lists each setup problem with the page that fixes it,
   expect(rows.map(row => row.dataset.inboxSetup)).toStrictEqual(["GitHub", "Runner", "Projects"]);
   expect(rows[1].textContent).toMatch(/Needs setting up.*No runner has connected yet\. Start one with jidoka runner start/);
   expect(rows.map(row => [...row.querySelectorAll("a")].map(link => [link.textContent?.replace(" (opens in a new tab)", ""), link.getAttribute("href")]))).toStrictEqual([
-    [["Open GitHub settings", "#/settings/github"], ["Read how", "https://github.com/LeonBerner/jidoka/blob/main/docs/github-app.md"]],
+    [["Open GitHub settings", "#/settings/integrations/github"], ["Read how", "https://github.com/LeonBerner/jidoka/blob/main/docs/github-app.md"]],
     [["Open Runners", "#/runners"]],
     [["Open Projects settings", "#/settings/projects"]],
   ]);
@@ -352,5 +352,5 @@ test("a viewer's palette has no gates and no new job", async () => {
   const labels = queryAll('[role="option"]').map(option => option.textContent ?? "");
   expect(document.getElementById("palette-group-waiting-on-you")).toBe(null);
   expect(labels.some(label => label.startsWith("Start a new job"))).toBe(false);
-  expect(labels.includes("My Account")).toBeTruthy();
+  expect(labels.includes("My account")).toBeTruthy();
 });

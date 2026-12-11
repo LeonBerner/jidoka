@@ -176,7 +176,7 @@ request.
 
 | Page | What it shows |
 | --- | --- |
-| Home | What waits on you: every job paused at a gate you may decide, then every job you started that failed in the last week |
+| Home | What waits on you: for an admin, what setup still needs; every job paused at a gate you may decide; then every job you started that failed in the last week |
 | Insights | Three views (**Overview**, **Models**, and **Spending**) over 7, 14, or 30 days: time to merge, human touches, waiting gates, pull requests opened and merged, success rate, run and wait times, a comparison of each harness and model, daily spend, cost per merged pull request, tokens, and the context a run starts with |
 | Jobs | Every job in one list, grouped as **Needs a person**, **Failed**, **On the line**, and **Finished**, beside a preview of the job selected. Views (**All**, **Started by me**, **Needs a person**, **On the line**, **Failed**, **From automations**, and any you save) and filters by project, pipeline, source, harness, starter, and state narrow it. Each row shows the job's state, ID, project, pipeline, source, merge-gate risk, pull request, a lamp for each step while it is live, and its age. `J` and `K` move through the list, and `Enter` opens a job |
 | Job | One job: its result, a **Gate** panel with **Approve** and **Deny** while it waits, the merge-gate verdict, parent and child jobs, the prompt, each step and its state, every run with live output, and deliveries to trackers that failed. **Run again** starts an ended job again |
@@ -185,7 +185,7 @@ request.
 | Automations | Saved and scheduled jobs from the database or `factory/automations/`. Create, edit, and run them, as they are or with a one-off prompt, harness, model, `runs_on`, or pipeline inputs |
 | New job | Pick a repository and a pipeline, fill in the pipeline's inputs, write a prompt, and start a job |
 | Runners | Each runner (`local`, `docker`, `docker (runsc)`, `kubernetes`, or `e2b`), its labels and harnesses, busy slots, and queue wait times |
-| Settings | Setup checks, projects, the GitHub App and auto-merge mode, Linear, tokens, team and invites, pipelines and agents, and your account |
+| Settings | Projects; integrations (GitHub with its App and auto-merge mode, Forgejo, Linear, MCP and OpenTelemetry); team and invites; tokens; and your account |
 
 Press <kbd>⌘</kbd> <kbd>K</kbd> (<kbd>Ctrl</kbd> <kbd>K</kbd> on Linux) anywhere in the web app
 to open a job or a page, or to approve a gate.

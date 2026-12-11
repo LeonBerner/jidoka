@@ -5,7 +5,7 @@ import { connectFailure, mockApi } from "./test-api";
 import { click, eventually, navigate, openApp, query, queryAll, setValue } from "./test-dom";
 const github = [c.AuthMethod.GITHUB];
 
-test("Viewer UI hides write/admin controls, skips the setup, and opens My Account in Settings", async () => {
+test("Viewer UI hides write/admin controls, skips the setup, and opens My account in Settings", async () => {
   const api = mockApi()
     .on(c.IdentityService.method.getAuthStatus, () => c.authStatus({ methods: github }))
     .on(c.IdentityService.method.getMe, () => c.me({ role: c.UserRole.VIEWER, user: { id: "usr_1", githubLogin: "obs", name: "Observer", email: "obs@example.com" } }))
@@ -27,9 +27,9 @@ test("Viewer UI hides write/admin controls, skips the setup, and opens My Accoun
   await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("Runners"));
   expect(document.querySelector('button[aria-label="Remove old-runner"]'), "viewer must not see Remove runner").toBe(null);
 
-  // Viewer visiting #/settings lands on My Account, the one tab a viewer has.
+  // Viewer visiting #/settings lands on My account, the one tab a viewer has.
   await navigate("#/settings");
-  await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("My Account"));
+  await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("My account"));
   expect(queryAll("[data-settings-nav] a").map(a => a.getAttribute("href"))).toStrictEqual(["#/settings/account"]);
   await eventually(() => expect(document.querySelector('table[aria-label="Sessions"]')?.textContent || "").toMatch(/Chrome/));
 });

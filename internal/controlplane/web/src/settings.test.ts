@@ -2,25 +2,42 @@ import { expect, test } from "vitest";
 import { durationFromMs } from "@bufbuild/protobuf/wkt";
 import { apiToken, at, TokenRole, TokenScope, UserRole } from "./test-fixtures";
 
-import { checkLink, dayLabel, pollLabel, regenerateConsequence, resolveSettingsPage, revokeConsequence, roleLabel, scopeLabel, sentence, settingsPages, tokenKind, tokenKinds, tokenLine, tokenPrefixLabel, validateTokenName, visibleSettingsPages } from "@/settings";
+import { checkLink, dayLabel, defaultSettingsPage, openSettingsPages, pollLabel, regenerateConsequence, resolveSettingsPage, revokeConsequence, roleLabel, scopeLabel, sentence, settingsPages, settingsTopic, tokenKind, tokenKinds, tokenLine, tokenPrefixLabel, validateTokenName, visibleSettingsPages } from "@/settings";
 
 const seconds = (count: number) => durationFromMs(count * 1000);
 
-test("the side nav lists one page per topic, overview first", () => {
-  expect(settingsPages.map(([page]) => page)).toStrictEqual(["overview", "projects", "github", "linear", "tokens", "team", "account"]);
+test("Settings has five pages, and an admin opens it on Projects", () => {
+  expect(settingsPages.map(({ label }) => label)).toStrictEqual(["Projects", "Integrations", "Team", "Tokens", "My account"]);
+  expect(defaultSettingsPage(UserRole.ADMIN)).toBe("projects");
 });
 
-test("a person who is not an admin sees only the pages that are theirs", () => {
-  expect(visibleSettingsPages(UserRole.ADMIN)).toBe(settingsPages);
-  for (const role of [UserRole.MEMBER, UserRole.VIEWER]) expect(visibleSettingsPages(role).map(([page]) => page)).toStrictEqual(["account"]);
+test("a person who is not an admin sees only My account, and opens Settings on it", () => {
+  expect(visibleSettingsPages(UserRole.ADMIN)).toStrictEqual(settingsPages);
+  for (const role of [UserRole.MEMBER, UserRole.VIEWER]) {
+    expect(visibleSettingsPages(role).map(({ page }) => page)).toStrictEqual(["account"]);
+    expect(openSettingsPages(role).map(({ page }) => page), "nor the pages under Integrations").toStrictEqual(["account"]);
+    expect(defaultSettingsPage(role)).toBe("account");
+  }
+});
+
+test("GitHub and Linear are pages under Integrations", () => {
+  expect(openSettingsPages(UserRole.ADMIN).filter(({ page }) => settingsTopic(page) !== page).map(({ page, label }) => [page, label])).toStrictEqual([
+    ["integrations/github", "GitHub"],
+    ["integrations/linear", "Linear"],
+  ]);
+  expect(settingsTopic("integrations/github")).toBe("integrations");
+  expect(settingsTopic("team")).toBe("team");
 });
 
 test("a setup check links to the page that holds more about it", () => {
-  expect(checkLink("GitHub")).toStrictEqual(["#/settings/github", "Open GitHub settings"]);
-  expect(checkLink("GitHub Issues")).toStrictEqual(["#/settings/github", "Open GitHub settings"]);
+  expect(checkLink("GitHub")).toStrictEqual(["#/settings/integrations/github", "Open GitHub settings"]);
+  expect(checkLink("GitHub Issues")).toStrictEqual(["#/settings/integrations/github", "Open GitHub settings"]);
+  expect(checkLink("Linear")).toStrictEqual(["#/settings/integrations/linear", "Open Linear settings"]);
+  expect(checkLink("git.acme.dev"), "a Forgejo's check is named for its host, and its card is on Integrations").toStrictEqual(["#/settings/integrations", "Open Integrations"]);
+  expect(checkLink("OpenTelemetry")).toStrictEqual(["#/settings/integrations", "Open Integrations"]);
   expect(checkLink("Projects")).toStrictEqual(["#/settings/projects", "Open Projects settings"]);
   expect(checkLink("Agents"), "the factory has pages of its own").toStrictEqual(["#/agents", "Open Agents"]);
-  expect(checkLink("Factory")).toStrictEqual(["#/pipelines", "Open Pipelines"]);
+  expect(checkLink("Factory"), "out-of-date factory files are a notice on Pipelines").toStrictEqual(["#/pipelines", "Open Pipelines"]);
   expect(checkLink("Runner"), "runners have a page of their own").toStrictEqual(["#/runners", "Open Runners"]);
   expect(checkLink("Unknown")).toStrictEqual(["", ""]);
 });
@@ -82,12 +99,14 @@ test("roles, scopes and token counts read as words", () => {
   expect(dayLabel(undefined)).toBe("");
 });
 
-test("a Settings address resolves to a page the role may see", () => {
+test("a Settings address resolves to a page the role may open", () => {
   expect(resolveSettingsPage("projects", UserRole.ADMIN)).toBe("projects");
+  expect(resolveSettingsPage("integrations/github", UserRole.ADMIN)).toBe("integrations/github");
+  expect(resolveSettingsPage("integrations/github", UserRole.MEMBER)).toBe("account");
   expect(resolveSettingsPage("projects", UserRole.VIEWER)).toBe("account");
-  expect(resolveSettingsPage("nonsense", UserRole.ADMIN)).toBe("overview");
+  expect(resolveSettingsPage("nonsense", UserRole.ADMIN)).toBe("projects");
   expect(resolveSettingsPage("account", UserRole.MEMBER)).toBe("account");
-  expect(resolveSettingsPage("pipelines", UserRole.ADMIN), "pipelines moved to the Factory").toBe("overview");
+  for (const gone of ["overview", "github", "linear", "pipelines"]) expect(resolveSettingsPage(gone, UserRole.ADMIN), `${gone} is no page of Settings`).toBe("projects");
 });
 
 test("sentence capitalises a server message and ends it with a stop", () => {

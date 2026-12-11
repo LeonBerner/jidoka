@@ -3,47 +3,71 @@ import type { Timestamp, Duration } from "@bufbuild/protobuf/wkt";
 import { UserRole } from "./gen/jidoka/v1/identity_pb";
 import { TokenRole, TokenScope, type Token } from "./gen/jidoka/v1/tokens_pb";
 import { durationMillis, timestampMillis } from "./lib/timestamp";
+import { isForgeCheck } from "./setup";
 
-// settingsPages lists each page by its route and its name in the side nav.
-export const settingsPages: [string, string][] = [
-  ["overview", "Overview"],
-  ["projects", "Projects"],
-  ["github", "GitHub"],
-  ["linear", "Linear"],
-  ["tokens", "Tokens"],
-  ["team", "Team"],
-  ["account", "My Account"],
+// SettingsPage is one page of Settings: its address under #/settings/, its
+// name, and whether only an admin may open it.
+export type SettingsPage = { page: string; label: string; admin: boolean };
+
+// settingsPages are the side nav's pages, in order. A role opens Settings on
+// the first one it may see: Projects for an admin, My account for anyone else.
+export const settingsPages: SettingsPage[] = [
+  { page: "projects", label: "Projects", admin: true },
+  { page: "integrations", label: "Integrations", admin: true },
+  { page: "team", label: "Team", admin: true },
+  { page: "tokens", label: "Tokens", admin: true },
+  { page: "account", label: "My account", admin: false },
 ];
 
-const adminOnlySettings = new Set(["overview", "projects", "github", "linear", "tokens", "team"]);
+// integrationPages are the pages under Integrations that its Manage opens.
+const integrationPages: SettingsPage[] = [
+  { page: "integrations/github", label: "GitHub", admin: true },
+  { page: "integrations/linear", label: "Linear", admin: true },
+];
 
-// visibleSettingsPages filters Settings tabs by RBAC role.
-export function visibleSettingsPages(role: UserRole = UserRole.ADMIN): [string, string][] {
-  if (role === UserRole.ADMIN) return settingsPages;
-  return settingsPages.filter(([name]) => !adminOnlySettings.has(name));
+const mayOpen = (role: UserRole) => (entry: SettingsPage) => role === UserRole.ADMIN || !entry.admin;
+
+// visibleSettingsPages are the side nav's pages a role may see.
+export function visibleSettingsPages(role: UserRole = UserRole.ADMIN): SettingsPage[] {
+  return settingsPages.filter(mayOpen(role));
 }
 
-// defaultSettingsPage chooses the default Settings tab for a role.
+// openSettingsPages are every Settings page a role may open: the side nav's,
+// then the pages under Integrations.
+export function openSettingsPages(role: UserRole = UserRole.ADMIN): SettingsPage[] {
+  return [...settingsPages, ...integrationPages].filter(mayOpen(role));
+}
+
+// defaultSettingsPage is the first page of the side nav a role may see.
 export function defaultSettingsPage(role: UserRole = UserRole.ADMIN): string {
-  return role === UserRole.ADMIN ? "overview" : "account";
+  return visibleSettingsPages(role)[0].page;
+}
+
+// settingsTopic is the side nav's page an address sits under: GitHub's page
+// sits under Integrations.
+export function settingsTopic(page: string): string {
+  return page.split("/")[0];
 }
 
 // The page that holds more about each setup check, and what its link is
 // called. Most are Settings pages. Runners and the factory have pages of
 // their own.
 const checkLinks: Record<string, [string, string]> = {
-  GitHub: ["#/settings/github", "Open GitHub settings"],
-  "GitHub Issues": ["#/settings/github", "Open GitHub settings"],
+  GitHub: ["#/settings/integrations/github", "Open GitHub settings"],
+  "GitHub Issues": ["#/settings/integrations/github", "Open GitHub settings"],
+  Linear: ["#/settings/integrations/linear", "Open Linear settings"],
+  OpenTelemetry: ["#/settings/integrations", "Open Integrations"],
   Projects: ["#/settings/projects", "Open Projects settings"],
-  Linear: ["#/settings/linear", "Open Linear settings"],
   Agents: ["#/agents", "Open Agents"],
   Factory: ["#/pipelines", "Open Pipelines"],
   Runner: ["#/runners", "Open Runners"],
 };
 
 // checkLink is the page that holds more about a setup check, and what its
-// link is called, or nothing for a check with no page.
+// link is called, or nothing for a check with no page. A Forgejo's check
+// links to Integrations, where its card is.
 export function checkLink(name: string): [string, string] {
+  if (isForgeCheck({ name })) return ["#/settings/integrations", "Open Integrations"];
   return checkLinks[name] ?? ["", ""];
 }
 
@@ -180,7 +204,7 @@ export function dayLabel(value: Timestamp | undefined): string {
 export const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1).replace(/([^.])$/, "$1.");
 
 // resolveSettingsPage is the page a role lands on for a Settings address:
-// the one asked for when the role may see it, or the role's default.
+// the one asked for when the role may open it, or the role's default.
 export function resolveSettingsPage(page: string, role: UserRole = UserRole.ADMIN): string {
-  return visibleSettingsPages(role).some(([name]) => name === page) ? page : defaultSettingsPage(role);
+  return openSettingsPages(role).some(entry => entry.page === page) ? page : defaultSettingsPage(role);
 }
