@@ -75,7 +75,7 @@ async function confirmIn(label: string, button: string) {
   await click(buttonNamed(button, query(group)));
 }
 
-test("Settings: a new install opens on the overview, each page has a route, and projects and tokens change", async () => {
+test("Settings: a new install opens on Home with its setup problems, each page has a route, and projects and tokens change", async () => {
   const session: Session = { signedIn: true };
   let projects: c.Friendly<typeof c.ProjectSchema>[] = [];
   let runner = false;
@@ -155,9 +155,10 @@ test("Settings: a new install opens on the overview, each page has a route, and 
 
   const marked = () => document.querySelector('[data-settings-nav] a[aria-current="page"]')?.textContent;
 
-  // A new install opens on the overview until every required step is done.
-  await eventually(() => expect(window.location.hash).toBe("#/settings/overview"));
-  window.dispatchEvent(new HashChangeEvent("hashchange"));
+  // A new install opens on Home, whose Needs you lists what setup is missing.
+  await eventually(() => expect(queryAll("[data-inbox-setup]").map(row => row.dataset.inboxSetup)).toStrictEqual(["Runner", "Projects"]));
+  expect(window.location.hash).toBe("#/");
+  await navigate("#/settings/overview");
   await eventually(() => expect(heading()).toBe("Overview"));
   expect(marked()).toBe("Overview");
   expect(query("[data-settings-nav] [data-settings-attention]").getAttribute("aria-label"), "the overview topic says setup waits, with an icon and words").toBe("Setup needs attention");

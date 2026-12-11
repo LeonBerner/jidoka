@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
-import { automation, figures, GateDecision, getJob, HistoryKind, job, JobListView, JobState, me as meMessage, pipelineStep, PullRequestState, run, runner, runnerJob, RunState, stats, StepKind, StepState, UserRole } from "./test-fixtures";
+import { automation, figures, GateDecision, getJob, HistoryKind, job, JobListView, JobState, me as meMessage, pipelineStep, PullRequestState, run, runner, runnerJob, RunState, setupPage, stats, StepKind, StepState, UserRole } from "./test-fixtures";
 import { detailIds, fleetFigures, headline, homeJobs, homeSections, lampsOf, lineRequest, shownRows, upNext, weekFigures } from "@/home/home";
 import { inboxItems } from "@/inbox";
+import { setupProblems } from "@/setup";
 
 const now = Date.parse("2026-06-01T12:00:00Z");
 const me = meMessage({ user: { githubLogin: "maya" } });
@@ -49,6 +50,20 @@ test("Needs you is the inbox, and Home reads the runs of each failure, each job 
   const jobs = homeJobs({ inbox, line, now });
   expect(jobs.needsYou.map(item => [item.kind, item.job.id])).toStrictEqual([["gate", "j_gate"], ["hold", "j_held"], ["failed", "j_failed"]]);
   expect(detailIds(jobs)).toStrictEqual(["j_failed", "j_running_old", "j_running_new", "j_ci", "j_queued_old", "j_queued_new", "j_done_today", "j_merged_today"]);
+});
+
+test("each setup check that found a problem waits on the person before any job, and a feature that is only off does not", () => {
+  const setup = setupProblems(setupPage({ checks: [
+    { name: "GitHub", ok: true, required: true },
+    { name: "Runner", ok: false, required: true, detail: "No runner has connected yet." },
+    { name: "Linear", ok: false, required: false, detail: "Off. This is optional." },
+    { name: "Agents", ok: false, required: false, warning: true, detail: "No online runner can run these pipelines." },
+  ] }));
+  const inbox = inboxItems([job({ id: "j_gate", state: JobState.WAITING, gate: { step: "approve" } })], { me, role: UserRole.ADMIN, now });
+  const jobs = homeJobs({ setup, inbox, now });
+  const { needsYou } = homeSections(jobs);
+  expect(needsYou.map(row => row.kind === "setup" ? `setup ${row.check.name}` : `${row.kind} ${row.job.id}`)).toStrictEqual(["setup Runner", "setup Agents", "gate j_gate"]);
+  expect(detailIds(jobs), "a setup problem has no job to read").toStrictEqual([]);
 });
 
 const planned = ["checkout", "implement", "publish", "merge-gate", "merge"].map(name => pipelineStep({ name }));
@@ -118,13 +133,16 @@ test("a failure without a failed step says what Jidoka said about it", () => {
   expect(needsYou[0]).toMatchObject({ failure: { step: "", reason: "No runner took the job within 24h" } });
 });
 
-test("the headline counts what needs the person and what is on the line", () => {
+test("the headline counts the jobs and setup problems that need the person, and the jobs on the line", () => {
   expect(headline(3, 4)).toBe("3 jobs need you, 4 are on the line");
   expect(headline(1, 1)).toBe("1 job needs you, 1 is on the line");
   expect(headline(2, 0)).toBe("2 jobs need you, none are on the line");
   expect(headline(0, 4)).toBe("4 jobs on the line, none need you");
   expect(headline(0, 1)).toBe("1 job on the line, none need you");
   expect(headline(0, 0)).toBe("No jobs on the line, none need you");
+  expect(headline(0, 0, 3)).toBe("3 setup problems need you, no jobs are on the line");
+  expect(headline(0, 1, 1)).toBe("1 setup problem needs you, 1 job is on the line");
+  expect(headline(2, 4, 1)).toBe("2 jobs and 1 setup problem need you, 4 are on the line");
 });
 
 test("the fleet says how many runners hold a job, of how many, and which stopped answering", () => {

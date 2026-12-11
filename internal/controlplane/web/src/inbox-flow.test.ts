@@ -59,7 +59,7 @@ function serve(scenario = "factory") {
   const api = fromFixtures(scenario);
   // The error scenario fails the list on its own.
   if (scenario === "error") return api;
-  const jobs = scenario === "empty" ? [] : factoryJobs;
+  const jobs = ["empty", "no-jobs"].includes(scenario) ? [] : factoryJobs;
   const decided = new Set<string>();
   const decide = ({ jobId }: { jobId: string }) => { decided.add(jobId); return {}; };
   return api
@@ -134,10 +134,26 @@ test("a viewer has nothing to decide: no count, no buttons, and words that say w
 });
 
 test("with nothing waiting the inbox says what belongs there", async () => {
-  serve("empty");
+  serve("no-jobs");
   await openApp("#/home");
   await eventually(() => expect(document.querySelector('[data-slot="empty-state"]')?.textContent || "").toMatch(/Nothing waits on you/));
   expect(homeLink().querySelector("[data-inbox-count]")).toBe(null);
+});
+
+test("a new install's Home lists each setup problem with the page that fixes it, and the nav counts them", async () => {
+  serve("empty");
+  await openApp("#/");
+  await eventually(() => expect(query("h1").textContent).toBe("3 setup problems need you, no jobs are on the line"));
+  expect(window.location.hash, "Home stays the start page").toBe("#/");
+  const rows = queryAll("[data-inbox-setup]");
+  expect(rows.map(row => row.dataset.inboxSetup)).toStrictEqual(["GitHub", "Runner", "Projects"]);
+  expect(rows[1].textContent).toMatch(/Needs setting up.*No runner has connected yet\. Start one with jidoka runner start/);
+  expect(rows.map(row => [...row.querySelectorAll("a")].map(link => [link.textContent?.replace(" (opens in a new tab)", ""), link.getAttribute("href")]))).toStrictEqual([
+    [["Open GitHub settings", "#/settings/github"], ["Read how", "https://github.com/LeonBerner/jidoka/blob/main/docs/github-app.md"]],
+    [["Open Runners", "#/runners"]],
+    [["Open Projects settings", "#/settings/projects"]],
+  ]);
+  expect(homeLink().getAttribute("aria-label")).toBe("Home, 3 waiting on you");
 });
 
 test("an inbox that fails to load says so and retries", async () => {

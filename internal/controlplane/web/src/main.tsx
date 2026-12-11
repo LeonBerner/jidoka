@@ -1,9 +1,9 @@
-import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import React, { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/geist";
 import "@fontsource-variable/geist-mono";
 import { useQuery } from "@connectrpc/connect-query";
-import { breadcrumbs, galleryHash, navPage, redirectFor, routeFromHash, settingsHref } from "@/routes";
+import { breadcrumbs, galleryHash, navPage, redirectFor, routeFromHash } from "@/routes";
 import { IdentityService, UserRole, type GetMeResponse } from "@/gen/jidoka/v1/identity_pb";
 import { JobService } from "@/gen/jidoka/v1/jobs_pb";
 import { RunnerService } from "@/gen/jidoka/v1/runners_pb";
@@ -25,7 +25,7 @@ import { useLiveJobs } from "./live";
 import { createQueryClient, DataProvider, errorText, pollEvery, refetchOnWindowFocus, useEndSession, useWrite } from "./query";
 import { RunnersPage } from "./runners/runners-page";
 import { endSession, useSession } from "./session";
-import { settingsNeedAttention, shouldOpenSetup } from "./setup";
+import { settingsNeedAttention, setupProblems } from "./setup";
 import { SettingsPage } from "./settings/shell";
 import { setupOf } from "./settings/use-setup";
 import { isNewJobShortcut, isPaletteShortcut } from "./shortcuts";
@@ -58,16 +58,11 @@ function Workspace({ me }: { me: GetMeResponse }) {
 
   const fleet = useQuery(RunnerService.method.listRunners, {}, { refetchInterval: pollEvery(fleetPollMillis) });
   const inbox = useQuery(JobService.method.listJobs, inboxRequest);
-  // Only admins can read the setup. A new install opens on its checklist until
-  // every required step is done, and a failed read is left to Settings to say.
+  // Only admins can read the setup. Its problems wait on them in Needs you,
+  // and a failed read is left to Settings to say.
   const setup = useQuery(SetupService.method.getSetup, {}, { enabled: isAdmin, select: setupOf });
   const found = setup.data;
-  const opened = useRef(false);
-  useEffect(() => {
-    if (!found || opened.current) return;
-    opened.current = true;
-    if (shouldOpenSetup(found, window.location.hash)) window.location.hash = settingsHref("overview");
-  }, [found]);
+  const problems = useMemo(() => setupProblems(found), [found]);
 
   useEffect(() => {
     const update = () => {
@@ -117,7 +112,7 @@ function Workspace({ me }: { me: GetMeResponse }) {
     active={navPage(route)}
     crumbs={breadcrumbs(route, role)}
     role={role}
-    inboxCount={items.length}
+    inboxCount={items.length + problems.length}
     settingsAttention={isAdmin && settingsNeedAttention(found)}
     handle={handle}
     avatar={user?.avatarUrl}
@@ -126,6 +121,7 @@ function Workspace({ me }: { me: GetMeResponse }) {
   >
     {route.view === "home" && <HomePage
       inbox={{ items, loaded: inbox.data !== undefined, error: errorText(inbox.error), retrying: inbox.isError && inbox.isFetching }}
+      setup={problems}
       fleet={{ runners, loaded: fleet.data !== undefined, error: errorText(fleet.error) }}
       role={role}
       onRefresh={() => inbox.refetch()}

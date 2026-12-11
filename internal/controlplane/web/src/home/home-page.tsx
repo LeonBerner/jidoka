@@ -5,6 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import { JobService, JobState } from "@/gen/jidoka/v1/jobs_pb";
 import type { Runner } from "@/gen/jidoka/v1/runners_pb";
+import type { SetupCheck } from "@/gen/jidoka/v1/setup_pb";
 import { useNow } from "../display";
 import type { InboxItem } from "../inbox";
 import { runningJobs } from "../jobs";
@@ -16,9 +17,12 @@ import { OnTheLine, ShippedToday } from "./on-the-line";
 import { SideColumn } from "./side-column";
 import { useJobDetails } from "./use-job-details";
 
+const noProblems: SetupCheck[] = [];
+
 type HomePageProps = {
   inbox: { items: InboxItem[]; loaded: boolean; error: string; retrying: boolean };
   fleet: { runners: Runner[]; loaded: boolean; error: string };
+  setup?: SetupCheck[];
   role?: UserRole;
   onRefresh?: () => unknown;
 };
@@ -26,12 +30,12 @@ type HomePageProps = {
 // HomePage answers what waits on the person signed in and what is running:
 // the composer to start a job, what needs them, what is on the line and what
 // shipped today, with the fleet, the week and the next automations beside.
-// The app shell loads the inbox and the fleet, so the nav count and Needs you
-// never disagree. Home reads the line itself, and the runs of the jobs it shows.
-export function HomePage({ inbox, fleet, role = UserRole.ADMIN, onRefresh }: HomePageProps) {
+// The app shell loads the inbox, the setup's problems and the fleet, so the
+// nav count and Needs you never disagree. Home reads the line itself, and the runs of the jobs it shows.
+export function HomePage({ inbox, fleet, setup = noProblems, role = UserRole.ADMIN, onRefresh }: HomePageProps) {
   const line = useQuery(JobService.method.listJobs, lineRequest);
   const now = useNow(Boolean(line.data?.jobs.some(job => job.state === JobState.RUNNING)));
-  const jobs = useMemo(() => homeJobs({ inbox: inbox.items, line: line.data?.jobs, now }), [inbox.items, line.data, now]);
+  const jobs = useMemo(() => homeJobs({ setup, inbox: inbox.items, line: line.data?.jobs, now }), [setup, inbox.items, line.data, now]);
   const { details, loading } = useJobDetails(detailIds(jobs));
   const running = useMemo(() => runningJobs(fleet.runners), [fleet.runners]);
   const { needsYou, onTheLine, shippedToday } = homeSections(jobs, { details, loading, running });
@@ -43,7 +47,7 @@ export function HomePage({ inbox, fleet, role = UserRole.ADMIN, onRefresh }: Hom
     <header className="flex flex-col gap-1">
       <p className="text-xs text-text-tertiary">{new Date(now).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>
       <h1 className="text-lg font-medium text-balance">
-        {inbox.loaded && lineLoaded ? headline(needsYou.length, onTheLine.total) : error ? "Home" : <><span className="sr-only">Home</span><Skeleton shape="title" className="w-2/3" /></>}
+        {inbox.loaded && lineLoaded ? headline(jobs.needsYou.length, onTheLine.total, jobs.setup.length) : error ? "Home" : <><span className="sr-only">Home</span><Skeleton shape="title" className="w-2/3" /></>}
       </h1>
     </header>
     {error && <ErrorBanner message={error} onRetry={() => { onRefresh?.(); if (lineError) line.refetch(); }} retrying={inbox.retrying || (line.isError && line.isFetching)} />}

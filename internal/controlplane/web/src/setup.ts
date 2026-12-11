@@ -2,6 +2,13 @@
 import type { FactoryUpdate } from "./gen/jidoka/v1/pipelines_pb";
 import type { Setup, SetupCheck } from "./gen/jidoka/v1/setup_pb";
 
+// setupProblems lists the checks that found something a person must fix: a
+// required step that fails, or a problem an optional one found. An optional
+// feature that is off is not a problem.
+export function setupProblems(setup: Pick<Setup, "checks"> | null | undefined): SetupCheck[] {
+  return (setup?.checks ?? []).filter(check => !check.ok && (check.required || check.warning));
+}
+
 // missingSteps lists the required checks that fail.
 export function missingSteps(setup: Pick<Setup, "checks"> | null | undefined): SetupCheck[] {
   return (setup?.checks ?? []).filter(check => check.required && !check.ok);
@@ -30,12 +37,6 @@ export function repoName(text: string): string {
   const rest = value.slice(slash + 1);
   if (slash < 0 || !host.test(server) || !ownerName.test(rest)) return "";
   return server === "github.com" ? rest : `${server}/${rest}`;
-}
-
-// shouldOpenSetup is true when someone opens the app at its start page and a
-// required step is missing, so a new install starts on the Settings overview.
-export function shouldOpenSetup(setup: Pick<Setup, "checks"> | null | undefined, hash: string): boolean {
-  return missingSteps(setup).length > 0 && ["", "#", "#/"].includes(hash);
 }
 
 // factoryUpdates lists shipped factory files that are out of date or missing.

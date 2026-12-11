@@ -270,14 +270,12 @@ Jobs › `j_1a2b` or Settings › GitHub. Only the steps that are pages link.
 
 **Home is the landing page.** `#/`, and any address the app does not know, opens it. Home is where both promises
 meet: what waits on you, and what is on the line now. Insights, which was the Dashboard, says how the line has run
-over weeks, which no one needs first.
-
-A new install whose required setup is not done opens on the Settings overview instead, but only from `#/`. Any other
-address is a deep link and stays where it points.
+over weeks, which no one needs first. A new install opens on Home too, and its Needs you lists what setup is missing.
 
 ### Home
 
-Home (`src/home/`) heads its page with the date and both promises in numbers: “3 jobs need you, 4 are on the line”.
+Home (`src/home/`) heads its page with the date and both promises in numbers: “3 jobs need you, 4 are on the line”,
+or “2 jobs and 1 setup problem need you” when setup has one.
 `homeJobs` and `homeSections` in `src/home/home.ts` work out every row, and the components only render them. Down
 the page:
 
@@ -286,13 +284,17 @@ the page:
    sends the same fields with `CreateAutomation`, under a name it suggests from the prompt. It shares its draft with
    New job (`new-job/use-job-draft.ts`). A viewer has no composer.
 2. **Needs you**, the inbox (`src/inbox.ts`):
-   1. Every job paused at a gate, if their role may decide gates (admin, member, operator; not viewer). The one that
+   1. For an admin, every setup check that found a problem (`setupProblems` in `src/setup.ts`): a required step that
+      fails, or a warning such as a pipeline no online runner can run. An optional feature that is off is not one.
+      Each says what the check found and what to do, with a link to the page that holds more about it (`checkLink` in
+      `src/settings.ts`) and the guide that fixes it.
+   2. Every job paused at a gate, if their role may decide gates (admin, member, operator; not viewer). The one that
       has waited longest is on top. Each has its question, an optional reason, and Approve and Deny, which send the
       same request as the job page.
-   2. Every pull request held for a person to merge, for the same roles: a job whose pull request is ready and does
+   3. Every pull request held for a person to merge, for the same roles: a job whose pull request is ready and does
       not wait for its checks. Each has the merge gate’s risk and reason, and a link to the pull request. The one
       that has waited longest is on top.
-   3. Every job they started that failed in the last 7 days, newest first, with the step it stopped at and why. A
+   4. Every job they started that failed in the last 7 days, newest first, with the step it stopped at and why. A
       job’s `created_by` is matched against the GitHub login, or the token name for a token. After a week a failure
       leaves the inbox. The Jobs list’s Failed filter still has it.
 3. **On the line.** Jobs a runner holds, then those waiting for CI, then those waiting for a runner, the oldest first
@@ -306,7 +308,7 @@ narrow screen, holds numbers only: the runners that hold a job out of all of the
 days (merged without a person, success rate, median time to merge, spend), and the three automations a schedule
 starts next.
 
-The shell loads the inbox, so the nav count, Needs you and the palette never disagree. The count is in the
+The shell loads the inbox and the setup, so the nav count, Needs you and the palette never disagree. The count is in the
 attention colours beside the word Home, and the link’s name says it: “Home, 2 waiting on you”.
 
 ### Insights

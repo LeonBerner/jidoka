@@ -3,7 +3,7 @@ import React from "react";
 import { staticHtml } from "./test-dom";
 import { create, FactoryFileStatus, SetupCheckSchema, SetupService, ProjectSource, setupPage } from "./test-fixtures";
 
-import { factoryUpdates, missingSteps, repoName, settingsNeedAttention, setupLine, shouldOpenSetup } from "@/setup";
+import { factoryUpdates, missingSteps, repoName, settingsNeedAttention, setupLine, setupProblems } from "@/setup";
 import { nextStep, OverviewPage } from "@/settings/overview";
 import { ProjectsPage, projectsLine } from "@/settings/projects";
 
@@ -26,20 +26,21 @@ test("a pasted link becomes owner/name on GitHub and host/owner/name elsewhere",
   for (const bad of ["", "owner", "owner/", "a/b/c", "owner/re po", "ftp://git.example.com/team/app"]) expect(repoName(bad), bad).toBe("");
 });
 
-test("a new install opens on setup, but a deep link stays where it points", () => {
-  const unready = checks(["Runner", false]);
-  expect(shouldOpenSetup(unready, "")).toBe(true);
-  expect(shouldOpenSetup(unready, "#/")).toBe(true);
-  expect(shouldOpenSetup(unready, "#/home")).toBe(false);
-  expect(shouldOpenSetup(unready, "#/jobs/j_1")).toBe(false);
-  expect(shouldOpenSetup(checks(["Runner", true]), "")).toBe(false);
+test("a setup problem is a required check that fails or a warning, never a feature that is off", () => {
+  const setup = setupPage({ checks: [
+    { name: "GitHub", ok: true, required: true },
+    { name: "Runner", ok: false, required: true },
+    { name: "Linear", ok: false, required: false },
+    { name: "Factory", ok: false, required: false, warning: true },
+  ] });
+  expect(setupProblems(setup).map(check => check.name)).toStrictEqual(["Runner", "Factory"]);
+  expect(setupProblems(undefined)).toStrictEqual([]);
 });
 
 test("out-of-date factory files mark Settings as needing attention without hijacking the start page", () => {
   const ready = setupPage({ checks: [{ name: "Runner", ok: true, required: true }], factoryUpdates: [{ path: "scripts/publish.sh", status: FactoryFileStatus.OUTDATED }] });
   expect(factoryUpdates(ready).length).toBe(1);
   expect(settingsNeedAttention(ready)).toBe(true);
-  expect(shouldOpenSetup(ready, "")).toBe(false);
   expect(settingsNeedAttention(checks(["Runner", true]))).toBe(false);
 });
 
