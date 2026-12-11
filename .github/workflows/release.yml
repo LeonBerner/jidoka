@@ -158,6 +158,10 @@ jobs:
             suffix: -runner
             file: deploy/docker/Dockerfile
             target: runner
+          - title: Browser runner
+            suffix: -runner-browser
+            file: deploy/docker/Dockerfile
+            target: runner-browser
     permissions:
       contents: read
       packages: write

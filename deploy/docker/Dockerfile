@@ -41,6 +41,19 @@ WORKDIR /source
 ENTRYPOINT ["jidoka"]
 CMD ["inside", "run"]
 
+# The runner image with Chromium for Playwright and its system libraries,
+# ghcr.io/leonberner/jidoka-runner-browser: what a runner labeled browser runs
+# frontend jobs in. Build it with --target runner-browser. PLAYWRIGHT_VERSION is
+# the @playwright/test version in internal/controlplane/web/package.json, whose
+# browsers a step's Playwright looks for in PLAYWRIGHT_BROWSERS_PATH.
+FROM runner AS runner-browser
+ARG PLAYWRIGHT_VERSION=1.65.2
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+USER root
+RUN HOME=/root npx --yes "playwright@${PLAYWRIGHT_VERSION}" install --with-deps chromium \
+    && rm -rf /root/.npm /tmp/* /var/lib/apt/lists/*
+USER 1000:1000
+
 # Jidoka in one container, ghcr.io/leonberner/jidoka: the control plane runs as
 # jidoka (UID 7331) and owns /data, and a local runner runs as root and starts
 # the steps of each run as a step user of its own. The entrypoint creates them

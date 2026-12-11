@@ -20,6 +20,7 @@ Pick the closest match and copy it into `factory/pipelines/`:
 | [`staged-deploy.yaml`](../examples/pipelines/staged-deploy.yaml) | Staged rollouts with isolated deploy credentials | `runs_on: [deploy]`, `inputs:`, `JIDOKA_MERGE_SHA`, `gate:` | Your `deploy.sh` and `smoke-test.sh` in `factory/scripts/` |
 | [`release-cut.yaml`](../examples/pipelines/release-cut.yaml) | Parameterized release cuts with downstream handoff | Required & optional `inputs:`, `gate:`, `trigger:` step | Copy [`staged-deploy.yaml`](../examples/pipelines/staged-deploy.yaml) too |
 | [`pr-only-observe.yaml`](../examples/pipelines/pr-only-observe.yaml) | High-sensitivity repos or trial runs that never auto-merge | `extends: default`, step `run:` override (`JIDOKA_AUTO_MERGE=false`) | None |
+| [`frontend.yaml`](../examples/pipelines/frontend.yaml) | Changing a web app's screens, where the agent takes screenshots with Playwright | `extends: default`, `runs_on: [browser]` | A [runner with a browser](runners.md#runners-with-a-browser) |
 
 See [Factory files](factory.md) for the full pipeline syntax and rules, and
 [Merge policies](merge-policies.md) for tuning `.jidoka/merge-policy.md`.
@@ -108,6 +109,16 @@ is enabled globally in `config.yaml`, jobs on this pipeline:
 Use this recipe for sensitive repositories, new team rollouts, or when you want observe mode
 per job instead of turning off `github.auto_merge` globally. If you do not want merge-gate
 evaluation or comments at all, define a pipeline whose steps end at `publish`.
+
+## Frontend work on a runner with a browser
+
+**File:** [`examples/pipelines/frontend.yaml`](../examples/pipelines/frontend.yaml)
+
+Extends `default` and adds `runs_on: [browser]`, so only a runner that advertises the `browser`
+label takes its jobs. Such a runner has Chromium for Playwright, so the agent can take
+screenshots of the screens it changes. [Runners with a browser](runners.md#runners-with-a-browser)
+says how to run one. Until one is online, the jobs wait in the queue, and the Runners page says
+which label they wait for.
 
 ## Reaching the forge from your own steps
 
