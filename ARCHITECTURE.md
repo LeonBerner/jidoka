@@ -389,7 +389,7 @@ the row's key decides the outcome:
 | `screenshots` | the job's forge, deleting `jidoka/screenshots/<job id>` | no harm, because a branch that is gone counts as deleted |
 
 Moving a tracker issue to a state is idempotent, so only its comments can repeat. A
-`screenshots` row deletes the branch that holds a job's screenshots once nothing shows them: when
+`screenshots` row deletes a job's screenshots branch once nothing shows the screenshots: when
 the job moves into done, or into failed or cancelled with no open pull request, or, for a job that
 ended with its pull request open, when that pull request merges or closes. Most jobs never pushed
 screenshots, so the delete usually finds nothing, which counts as delivered.

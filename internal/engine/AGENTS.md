@@ -14,7 +14,7 @@ pull request they open, and what runners and forges report.
   job triggers and `on_merge`, PR Steward and the merge of a handed-over pull request, the
   factory snapshot each run keeps, an eval's candidate snapshot, and the worker that delivers the outbox: child-job
   triggers, Jidoka's messages on issues, the `notify.webhook` post, what jobs tell their
-  issue trackers, trace spans and the deletion of the branch that holds a job's screenshots.
+  issue trackers, trace spans and the deletion of a job's screenshots branch.
   It owns no table: it works through the jobs store, the runs store and the factory store.
   DBOS creates and migrates its own tables in Jidoka's database: in the SQLite file, or in the
   `dbos` schema on PostgreSQL. They are outside the goose history.

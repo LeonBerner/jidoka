@@ -25,8 +25,8 @@ const (
 	DeliverTracker = "tracker"
 	// DeliverTrace sends spans of a traced job to the OTLP collector. Its payload is a TraceMessage.
 	DeliverTrace = "trace"
-	// DeliverScreenshots deletes the branch that holds a job's screenshots from its forge. Its
-	// payload is a ScreenshotsMessage.
+	// DeliverScreenshots deletes a job's screenshots branch from its forge. Its payload is a
+	// ScreenshotsMessage.
 	DeliverScreenshots = "screenshots"
 )
 

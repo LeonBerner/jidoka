@@ -73,8 +73,8 @@ type Tell struct {
 // this move into done, failed or cancelled. Decide returns it only for a job with a trace ID.
 type Trace struct{ Run string }
 
-// DropScreenshots asks for the branch that holds the job's screenshots to be deleted from its
-// forge. Decide returns it when the job is finished with them: it has ended, and no open pull
+// DropScreenshots asks for the job's screenshots branch to be deleted from its forge. Decide
+// returns it when the job is finished with them: it has ended, and no open pull
 // request of its own shows them.
 type DropScreenshots struct{}
 

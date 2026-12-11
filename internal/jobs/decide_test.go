@@ -290,8 +290,8 @@ func TestOnlyATracedJobOwesSpans(t *testing.T) {
 	}
 }
 
-// TestAJobDropsItsScreenshotsOnceNothingShowsThem checks when the branch that holds a job's
-// screenshots is deleted: on the move that ends the job, unless the job's pull request is still
+// TestAJobDropsItsScreenshotsOnceNothingShowsThem checks when a job's screenshots branch is
+// deleted: on the move that ends the job, unless the job's pull request is still
 // open and shows them, and then on the move that sees it merge or close. A job that ends with its
 // pull request open keeps them.
 func TestAJobDropsItsScreenshotsOnceNothingShowsThem(t *testing.T) {
