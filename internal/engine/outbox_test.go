@@ -8,6 +8,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -141,14 +142,17 @@ func TestARowIsSentOnlyWhileItsClaimOutlastsTheSend(t *testing.T) {
 		t.Fatal(err)
 	}
 	claimed := time.Now().Add(time.Minute)
-	now := claimed
-	e.now = func() time.Time { return now }
+	// Every kind's worker reads the clock while the message send moves it.
+	var now atomic.Pointer[time.Time]
+	now.Store(&claimed)
+	e.now = func() time.Time { return *now.Load() }
 	var posted []int
 	fakeForge(e).CommentFunc = func(_ context.Context, _ forge.RepoRef, number int, _ string) error {
 		posted = append(posted, number)
 		if len(posted) == 1 {
 			// The first send runs for its whole timeout and fails.
-			now = now.Add(deliveryTimeout)
+			later := now.Load().Add(deliveryTimeout)
+			now.Store(&later)
 			return errors.New("timed out")
 		}
 		return nil
@@ -162,7 +166,8 @@ func TestARowIsSentOnlyWhileItsClaimOutlastsTheSend(t *testing.T) {
 		t.Fatalf("row = %+v, want it untouched", row)
 	}
 
-	now = claimed.Add(deliveryHold)
+	expired := claimed.Add(deliveryHold)
+	now.Store(&expired)
 	deliver(t, e)
 	if !slices.Equal(posted, []int{3, 3, 4}) {
 		t.Fatalf("posted to issues %v, want 3 again and then 4 once the claim ran out", posted)
