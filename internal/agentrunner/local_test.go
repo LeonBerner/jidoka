@@ -99,6 +99,7 @@ func TestLocalStepsGetAPrivateHomeAndOnlyAllowedEnvironment(t *testing.T) {
 	output := t.TempDir()
 	t.Setenv("ANTHROPIC_API_KEY", "fixture-anthropic")
 	t.Setenv("JIDOKA_PARENT_SECRET", "must-not-leak")
+	t.Setenv("PLAYWRIGHT_BROWSERS_PATH", "/opt/ms-playwright")
 	local, data := newLocal(t, config.Runner{Env: []string{"ANTHROPIC_API_KEY"}})
 	result := local.Execute(t.Context(), localRequest(runnerv1.Step{Name: "look", Run: "env > " + output + "/env; cat > " + output + "/prompt; pwd > " + output + "/pwd"}))
 	if result.State != runner.StateSucceeded || result.Report == nil || result.Report.Summary != "Every step passed." {
@@ -109,7 +110,7 @@ func TestLocalStepsGetAPrivateHomeAndOnlyAllowedEnvironment(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := filepath.Join(data, "work", localRun)
-	for _, want := range []string{"ANTHROPIC_API_KEY=fixture-anthropic", "GH_TOKEN=fixture-github", "HOME=" + filepath.Join(root, "home"), "JIDOKA_REPO=owner/repo", "JIDOKA_BRANCH=jidoka/j_0123456789abcdef", "JIDOKA_JOB_ID=j_0123456789abcdef", "GIT_AUTHOR_NAME=bot"} {
+	for _, want := range []string{"ANTHROPIC_API_KEY=fixture-anthropic", "GH_TOKEN=fixture-github", "HOME=" + filepath.Join(root, "home"), "JIDOKA_REPO=owner/repo", "JIDOKA_BRANCH=jidoka/j_0123456789abcdef", "JIDOKA_JOB_ID=j_0123456789abcdef", "GIT_AUTHOR_NAME=bot", "PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright"} {
 		if !strings.Contains(string(environment), want) {
 			t.Fatalf("missing %s in:\n%s", want, environment)
 		}

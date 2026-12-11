@@ -379,6 +379,15 @@ func TestPipelineGalleryLoads(t *testing.T) {
 		t.Fatalf("pr-only-observe merge step = %+v, want JIDOKA_AUTO_MERGE=false with --without-review --require-gate", mergeStep)
 	}
 
+	// Frontend recipe.
+	frontend, ok := loaded.Pipeline("frontend")
+	if !ok {
+		t.Fatal("frontend pipeline missing")
+	}
+	if frontend.Extends != "default" || !slices.Equal(frontend.RunsOn, []string{"browser"}) {
+		t.Fatalf("frontend extends %q and runs on %v, want default on [browser]", frontend.Extends, frontend.RunsOn)
+	}
+
 	// Verify standalone recipes also load cleanly on their own without needing
 	// unrelated gallery pipelines.
 	for _, tc := range []struct {
@@ -389,6 +398,7 @@ func TestPipelineGalleryLoads(t *testing.T) {
 		{pipeline: "spec-and-build.yaml", agents: []string{"spec.md"}},
 		{pipeline: "staged-deploy.yaml"},
 		{pipeline: "pr-only-observe.yaml"},
+		{pipeline: "frontend.yaml"},
 	} {
 		t.Run("standalone/"+tc.pipeline, func(t *testing.T) {
 			soloDir := t.TempDir()

@@ -49,7 +49,8 @@ use `deploy/systemd/jidoka-runner.service` so that a crashed runner's steps stop
 
 ### What steps can use
 
-A step gets `PATH`, `LANG`, `TMPDIR`, the proxy and CA variables, its forge token, the variables
+A step gets `PATH`, `LANG`, `TMPDIR`, the proxy and CA variables, `PLAYWRIGHT_BROWSERS_PATH`
+(see [Runners with a browser](#runners-with-a-browser)), its forge token, the variables
 Jidoka sets (see [Factory files](factory.md#what-a-step-gets)) and the variables named in
 `env`. Nothing else from the runner's environment reaches a step. The runner refuses to
 start when a variable in `env` is unset.
@@ -614,6 +615,73 @@ A sandbox has at most 8 vCPUs and 8 GiB. A 20-minute run on 2 vCPUs and 4 GiB co
 A sandbox lives for the run's timeout plus two minutes. On Hobby, keep the pipeline's `timeout`
 or `server.run_timeout` at 58 minutes or less, or E2B can end the sandbox before the run does.
 Set `slots` to at most the plan's sandboxes at once, less any you use for other work.
+
+## Runners with a browser
+
+An agent doing frontend work takes screenshots of the screens it changes with Playwright and
+headless Chromium. The runner image has no browser, so give the runners that have one the
+`browser` label:
+
+```yaml
+labels: [browser]
+```
+
+A frontend pipeline names that label in `runs_on`, as the
+[`frontend.yaml`](../examples/pipelines/frontend.yaml) recipe does, so its jobs wait for such a
+runner. Give the label only to Linux runners. Jidoka never loosens the macOS Seatbelt profile so
+that a browser can start in it.
+
+### Docker and Kubernetes runners
+
+Use `ghcr.io/leonberner/jidoka-runner-browser`, the runner image with Chromium for Playwright and
+the system libraries it needs. Build it from this repository with
+`docker build --target runner-browser -f deploy/docker/Dockerfile .`.
+
+```yaml
+labels: [browser]
+
+docker:
+  image: ghcr.io/leonberner/jidoka-runner-browser:latest
+```
+
+A Kubernetes runner names it in `kubernetes.image` instead. The browsers are in `/ms-playwright`,
+and the image sets `PLAYWRIGHT_BROWSERS_PATH=/ms-playwright`, which reaches every step. Playwright
+finds them there on the container's read-only root filesystem, with the run's private `HOME`.
+
+### A local runner on Linux
+
+Install Chromium for Playwright and its system libraries outside any home directory, since a
+step's `HOME` is the run's own and the sandbox hides yours. Run this in a checkout of your
+repository after `npm ci`, so it installs the browser of the repository's Playwright version:
+
+```sh
+sudo env PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright npx playwright install --with-deps chromium
+```
+
+Then set `PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright` in the runner's environment, for example in
+`/etc/jidoka/runner.env` for `deploy/systemd/jidoka-runner.service`, and restart the runner.
+Steps get the variable, and a sandboxed step can read `/opt`.
+
+### The browser's own sandbox
+
+Under bubblewrap or in a container, Chromium starts with `--no-sandbox`, because the run's
+sandbox is the boundary. Playwright passes it unless a test sets `chromiumSandbox: true`, so
+leave that unset.
+
+### When a repository uses another Playwright version
+
+Each Playwright version looks for its own Chromium build. The image has the browser of
+`PLAYWRIGHT_VERSION` in `deploy/docker/Dockerfile`, the version Jidoka's own web app tests with.
+A repository on another version fails with `Executable doesn't exist at /ms-playwright/...`.
+Have the step install that version's browser into the run's home first:
+
+```sh
+export PLAYWRIGHT_BROWSERS_PATH="$HOME/.cache/ms-playwright"
+npx playwright install chromium
+```
+
+The image already has the system libraries. The download comes from `cdn.playwright.dev`, so a
+Kubernetes runner needs it in `allowed_hosts`.
 
 ## Isolation
 

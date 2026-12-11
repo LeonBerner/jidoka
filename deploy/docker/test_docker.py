@@ -1,3 +1,4 @@
+import json
 import re
 import shutil
 import subprocess
@@ -81,11 +82,23 @@ class RunnerConfigTests(unittest.TestCase):
 
 
 class ImageTests(unittest.TestCase):
-    def test_the_release_publishes_jidoka_and_the_runner_from_this_dockerfile(self):
+    def test_the_release_publishes_jidoka_and_both_runners_from_this_dockerfile(self):
         workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
         self.assertRegex(workflow, r'suffix: ""\n\s+file: deploy/docker/Dockerfile\n')
         self.assertRegex(workflow, r"suffix: -runner\n\s+file: deploy/docker/Dockerfile\n\s+target: runner\n")
+        self.assertRegex(workflow, r"suffix: -runner-browser\n\s+file: deploy/docker/Dockerfile\n\s+target: runner-browser\n")
         self.assertIn("target: ${{ matrix.image.target }}", workflow)
+
+    def test_a_build_without_a_target_is_the_one_container_image(self):
+        stages = re.findall(r"(?m)^FROM .*$", (HERE / "Dockerfile").read_text(encoding="utf-8"))
+        self.assertIn("FROM runner AS runner-browser", stages)
+        self.assertEqual(stages[-1], "FROM runner")
+
+    def test_the_browser_runner_has_the_browsers_of_the_web_apps_playwright(self):
+        package = json.loads((ROOT / "internal" / "controlplane" / "web" / "package.json").read_text(encoding="utf-8"))
+        version = package["devDependencies"]["@playwright/test"]
+        pinned = re.search(r"(?m)^ARG PLAYWRIGHT_VERSION=(\S+)$", (HERE / "Dockerfile").read_text(encoding="utf-8")).group(1)
+        self.assertEqual(pinned, version, "bump PLAYWRIGHT_VERSION in deploy/docker/Dockerfile with @playwright/test")
 
 
 if __name__ == "__main__":
