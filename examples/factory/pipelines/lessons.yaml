@@ -1,0 +1,47 @@
+# The lessons pass: learn from the corrections people made on merged jobs, and
+# propose what they teach in one pull request on this factory's repository. A
+# person decides: the pipeline has no merge step, so the pull request never
+# merges by itself. Run it on the repository that holds config.yaml and
+# factory/, weekly, with the automation in examples/automations/lessons.md.
+#
+# Before the run starts, the control plane reads the jobs merged since the last
+# pass and keeps each correction: a review comment or reply that a commit or a
+# run followed, or a person's own commit. Only people who may start jobs count.
+# The run gets them in prompts/lessons-input.json, which no step can change.
+description: Group the corrections people made on merged jobs into lessons, and propose the ones that qualify in one pull request on the factory. A person decides.
+timeout: 30m
+
+inputs:
+  threshold:
+    description: How many distinct jobs a lesson's evidence must come from before it is proposed
+    default: "3"
+  min_merged_jobs:
+    description: How many jobs must have merged in the last 90 days before any lesson is proposed
+    default: "10"
+
+steps:
+  - name: checkout
+    timeout: 5m
+    run: checkout.sh
+
+  # Runs agents/lessons-group.md, which groups the evidence into lessons and
+  # says which the factory already states, in lessons-groups.json.
+  - name: group
+    agent: lessons-group
+
+  # Code, not an agent: decides which lessons qualify (three jobs, a person's
+  # correction, five at most) and briefs the next agent in lessons-plan.md.
+  - name: plan
+    timeout: 1m
+    run: jidoka lessons plan
+
+  # Runs agents/lessons-write.md when the plan proposes a change, commits what
+  # it changed under factory/, and pushes the branch.
+  - name: write
+    run: lessons-write.sh
+
+  # Code, not an agent: opens the pull request with a body Jidoka writes, which
+  # cites every piece of evidence.
+  - name: propose
+    timeout: 5m
+    run: jidoka lessons pr

@@ -44,8 +44,8 @@ func TestInitInstallsDefaultConfiguration(t *testing.T) {
 		}
 	}
 	for _, name := range installed {
-		if strings.HasPrefix(name, "factory/pipelines/") && name != "factory/pipelines/default.yaml" && name != "factory/pipelines/formal-verify.yaml" {
-			t.Fatalf("init installed a pipeline besides default and formal-verify: %s", name)
+		if strings.HasPrefix(name, "factory/pipelines/") && !slices.Contains([]string{"factory/pipelines/default.yaml", "factory/pipelines/formal-verify.yaml", "factory/pipelines/lessons.yaml"}, name) {
+			t.Fatalf("init installed a pipeline besides default, formal-verify and lessons: %s", name)
 		}
 	}
 	assertStarterFactoryAndTokenWork(t, directory)
@@ -355,7 +355,7 @@ func assertStarterFactoryAndTokenWork(t *testing.T, directory string) {
 	if err := loaded.Validate("default", nil); err != nil {
 		t.Fatal(err)
 	}
-	if len(loaded.Pipelines["default"].Steps) != 5 || len(loaded.Pipelines["formal-verify"].Steps) != 6 || len(loaded.Pipelines) != 2 || len(loaded.Automations) != 0 {
+	if len(loaded.Pipelines["default"].Steps) != 5 || len(loaded.Pipelines["formal-verify"].Steps) != 6 || len(loaded.Pipelines["lessons"].Steps) != 5 || len(loaded.Pipelines) != 3 || len(loaded.Automations) != 0 {
 		t.Fatalf("factory = %+v", loaded)
 	}
 	// A GitHub App token lasts an hour, and the control plane refuses a pipeline

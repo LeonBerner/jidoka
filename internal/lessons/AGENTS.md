@@ -10,7 +10,8 @@ evidence until a lessons pass proposes it to the factory in a pull request a per
   comments, commits, replies and runs into the evidence that counts. `Plan` takes a pass's input
   and the lessons-group agent's groups and decides every lesson's state, what the pass proposes
   and where each change goes. `Settle` moves a proposed lesson on once its pull request merged
-  or closed.
+  or closed. `Title`, `Body` and `Brief` write a pass's pull request and what the lessons-write
+  agent reads.
 - `internal/lessons/store`: the `lessons`, `lesson_evidence` and `lesson_reads` tables. It
   records what `Plan` decides and decides nothing.
 
@@ -37,6 +38,9 @@ evidence until a lessons pass proposes it to the factory in a pull request a per
 - A lesson's scope is the one repository its evidence comes from, or shared when it comes from
   two or more. A shared lesson's change goes under `factory/`, a project's under its overlay,
   `factory/projects/<repo>/` (`TestALessonFromOneProjectIsThatProjectsAndFromTwoIsShared`).
+- `Body` puts every quote in a fenced block longer than any run of backticks in it, and escapes
+  the statements, the one text an agent wrote, so a comment carrying instructions shows only as
+  quoted evidence (`TestACommentCarryingInstructionsIsOnlyQuotedEvidence`).
 - The same input and groups always make the same plan, and a new lesson's ID comes from its
   evidence, so the control plane can plan a pass's report again and get what the pass proposed.
 

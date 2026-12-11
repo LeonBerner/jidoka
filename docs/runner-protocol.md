@@ -88,6 +88,10 @@ optionally a patch, a checkpoint, a gate step, triggered pipelines and the branc
 `succeeded`, `failed`, `cancelled`, `timed_out` or `waiting`. `stages` holds one
 `StageResult` for each step of the run, in order and named after the step, and a step that
 never ran is `skipped`. `failed_step` names the step that failed or timed out.
+`lesson_groups` is what a run that succeeded left in `$JIDOKA_DIR/lessons-groups.json`: a
+lessons pass's agent groups its evidence into lessons there, and the control plane reads it only
+from a run of a pipeline with a step whose whole command is `jidoka lessons plan`. Such a run
+carries the pass's input among its files, as `prompts/lessons-input.json`.
 
 ### ControlMessage
 

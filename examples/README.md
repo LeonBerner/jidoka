@@ -29,6 +29,13 @@
   `.jidoka/verify/` that the change touches, and leaves the pull request open for a person when
   one fails or drifted. In a repository with no formal checks it merges as `default` does.
 
+- `factory/pipelines/lessons.yaml` is the lessons pass, with its agents `lessons-group` and
+  `lessons-write` and `scripts/lessons-write.sh`. It groups the corrections people made on merged
+  jobs into lessons and proposes the ones that qualify in one pull request on the factory, which a
+  person merges or closes. It runs only when an automation starts it:
+  [`automations/lessons.md`](automations/lessons.md) runs it weekly once you set its `repo`. See
+  [Lessons from corrections](../docs/factory.md#lessons-from-corrections).
+
 `merge-policies/` holds starter `.jidoka/merge-policy.md` templates (`conservative`,
 `balanced`, `fast-startup`, and `strict-fintech`). See [Merge policies](../docs/merge-policies.md).
 

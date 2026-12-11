@@ -11,6 +11,7 @@ import (
 	"testing"
 	"unicode"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
 )
@@ -109,11 +110,16 @@ func TestExampleConfigsAndFactoryLoad(t *testing.T) {
 		if mergeStep.Run != "jidoka merge --without-review --require-gate" {
 			t.Fatalf("default merge step run = %q, want jidoka merge --without-review --require-gate", mergeStep.Run)
 		}
-		// jidoka init stays small: the default pipeline, and formal-verify,
-		// which does nothing in a repository without formal checks. Recipes
-		// stay in examples/pipelines.
-		if got := slices.Sorted(maps.Keys(loaded.Pipelines)); !slices.Equal(got, []string{"default", "formal-verify"}) {
-			t.Fatalf("shipped pipelines = %v, want default and formal-verify", got)
+		// jidoka init stays small: the default pipeline, formal-verify, which
+		// does nothing in a repository without formal checks, and lessons,
+		// which runs only when an automation starts it. Recipes stay in
+		// examples/pipelines.
+		if got := slices.Sorted(maps.Keys(loaded.Pipelines)); !slices.Equal(got, []string{"default", "formal-verify", "lessons"}) {
+			t.Fatalf("shipped pipelines = %v, want default, formal-verify and lessons", got)
+		}
+		lessons, _ := loaded.Pipeline("lessons")
+		if lessons.MergeGateRun != "" || slices.ContainsFunc(lessons.Steps, func(step runnerv1.Step) bool { _, merges := runnerv1.ParseMergeStep(step.Run); return merges }) {
+			t.Fatal("the lessons pass can merge its own pull request; a person must decide")
 		}
 		formal, _ := loaded.Pipeline("formal-verify")
 		judged, ok := formal.MergeGate()
@@ -128,12 +134,12 @@ func TestExampleConfigsAndFactoryLoad(t *testing.T) {
 		if !slices.Equal(gotJudged, wantJudged) || judged.Steps[2].Run != "jidoka verify" || judged.Steps[3].Run != mergeStep.Run {
 			t.Fatalf("formal-verify's merge gate run = %v, want %v, with jidoka verify last before the default merge", judged.Steps, wantJudged)
 		}
-		for _, agent := range []string{"implement", "review", "revise", "publish", "merge-gate"} {
+		for _, agent := range []string{"implement", "review", "revise", "publish", "merge-gate", "lessons-group", "lessons-write"} {
 			if _, ok := loaded.Agents[agent]; !ok {
 				t.Fatalf("agent %q missing from examples/factory/agents", agent)
 			}
 		}
-		for _, script := range []string{"checkout.sh", "review.sh", "revise.sh", "publish.sh", "merge-gate.sh"} {
+		for _, script := range []string{"checkout.sh", "review.sh", "revise.sh", "publish.sh", "merge-gate.sh", "lessons-write.sh"} {
 			if _, err := os.Stat(filepath.Join(root, "examples", "factory", "scripts", script)); err != nil {
 				t.Fatalf("script %q missing from examples/factory/scripts: %v", script, err)
 			}

@@ -14,8 +14,11 @@ pull request they open, and what runners and forges report.
   job triggers and `on_merge`, PR Steward and the merge of a handed-over pull request, the
   factory snapshot each run keeps, an eval's candidate snapshot, and the worker that delivers the outbox: child-job
   triggers, Jidoka's messages on issues, the `notify.webhook` post, what jobs tell their
-  issue trackers, trace spans and the deletion of a job's screenshots branch.
-  It owns no table: it works through the jobs store, the runs store and the factory store.
+  issue trackers, trace spans and the deletion of a job's screenshots branch. Also what a
+  lessons pass reads and records (`lessons.go`): the corrections it collects before its run is
+  queued, its input at `Assign`, and the plan `Complete` records.
+  It owns no table: it works through the jobs store, the runs store, the factory store and the
+  lessons store.
   DBOS creates and migrates its own tables in Jidoka's database: in the SQLite file, or in the
   `dbos` schema on PostgreSQL. They are outside the goose history.
 
@@ -129,6 +132,16 @@ pull request they open, and what runners and forges report.
   jobs, delivers its row on the first send, and a row sent again after a crash converges
   (`screenshots_test.go`). A repository no forge serves, or a refusal the forge calls permanent,
   ends the row with its error kept; any other failure is retried with the outbox's backoff.
+- A lessons pass is a pipeline with a step whose whole command is `jidoka lessons plan`
+  (`runnerv1.IsLessonsPlanStep`). `advance` collects its corrections before its run is queued,
+  and an error there backs the workflow off without queuing it. Collecting settles each proposed
+  lesson from what the jobs store recorded of its pass's pull request, so a lesson settles
+  however long ago that happened, and keeps each merged job's corrections with its read mark in
+  one transaction. It never reads a lessons pass's own jobs. `Assign` adds the input to the run's
+  files as `runnerv1.LessonsInputFile`, among the read-only prompts. `Complete` records only a
+  succeeded run's report, and plans again from the store and the reported groups, so the run's
+  word counts only for grouping. An eval of a lessons pass collects and records nothing
+  (`lessons_test.go`).
 - The engine does not import `internal/controlplane` or the runner side
   (`internal/archtest/imports_test.go`).
 

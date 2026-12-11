@@ -19,6 +19,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	lessonstore "github.com/LeonBerner/jidoka/internal/lessons/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/spf13/cobra"
 )
@@ -61,7 +62,7 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 			// Queued and running runs use snapshots, and so do the eval jobs that keep one.
 			saved := factory.NewStore(db, store)
 			log := newTimestampWriter(options.stderr, time.Now)
-			server, err := controlplane.New(jidokaConfig, controlplane.Stores{Workflows: jidokaConfig.Server.Database, Jobs: store, Runs: runs, Leases: database.NewLeases(db), Changes: changes, Identity: people, Fleet: runners, Factory: saved}, loaded, options.version, log)
+			server, err := controlplane.New(jidokaConfig, controlplane.Stores{Workflows: jidokaConfig.Server.Database, Jobs: store, Runs: runs, Leases: database.NewLeases(db), Changes: changes, Identity: people, Fleet: runners, Factory: saved, Lessons: lessonstore.New(db)}, loaded, options.version, log)
 			if err != nil {
 				return err
 			}
