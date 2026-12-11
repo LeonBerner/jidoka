@@ -73,6 +73,11 @@ type Tell struct {
 // this move into done, failed or cancelled. Decide returns it only for a job with a trace ID.
 type Trace struct{ Run string }
 
+// DropScreenshots asks for the branch that holds the job's screenshots to be deleted from its
+// forge. Decide returns it when the job is finished with them: it has ended, and no open pull
+// request of its own shows them.
+type DropScreenshots struct{}
+
 // Notify asks for a webhook message: the job started waiting at a gate, needs a
 // person for its pull request, or failed.
 type Notify struct{ Reason NotifyReason }
@@ -114,6 +119,7 @@ func (e Trace) String() string {
 	}
 	return "trace run " + e.Run
 }
+func (DropScreenshots) String() string { return "drop screenshots" }
 func (e Tell) String() string {
 	if e.Text == "" {
 		return "tell " + string(e.Milestone)

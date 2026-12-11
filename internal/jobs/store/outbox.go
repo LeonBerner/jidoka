@@ -25,7 +25,17 @@ const (
 	DeliverTracker = "tracker"
 	// DeliverTrace sends spans of a traced job to the OTLP collector. Its payload is a TraceMessage.
 	DeliverTrace = "trace"
+	// DeliverScreenshots deletes the branch that holds a job's screenshots from its forge. Its
+	// payload is a ScreenshotsMessage.
+	DeliverScreenshots = "screenshots"
 )
+
+// ScreenshotsMessage names the repository that holds a job's screenshots branch. The branch's
+// name comes from the row's job when the row is sent (ship.ScreenshotsBranch), so a row can
+// delete no other branch.
+type ScreenshotsMessage struct {
+	Repo string `json:"repo"`
+}
 
 // TraceMessage says which spans of a job's trace to send (ADR 0011). The facts the spans are
 // built from are read when the row is sent, except the ones that change later: the state the job

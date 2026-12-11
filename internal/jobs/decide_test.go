@@ -290,6 +290,57 @@ func TestOnlyATracedJobOwesSpans(t *testing.T) {
 	}
 }
 
+// TestAJobDropsItsScreenshotsOnceNothingShowsThem checks when the branch that holds a job's
+// screenshots is deleted: on the move that ends the job, unless the job's pull request is still
+// open and shows them, and then on the move that sees it merge or close. A job that ends with its
+// pull request open keeps them.
+func TestAJobDropsItsScreenshotsOnceNothingShowsThem(t *testing.T) {
+	// shown says whether nothing deletes the screenshots yet: the job has not ended, or its pull
+	// request is open, as it is until Jidoka sees it merge or close.
+	shown := func(job Job) bool {
+		ended := job.State == Done || job.State == Failed || job.State == Cancelled
+		open := job.PRNumber > 0 && job.PRState != PRMerged && job.PRState != PRClosed
+		return !ended || job.State != Done && open
+	}
+	dropped, kept := 0, 0
+	for _, in := range jobIn {
+		for _, e := range events {
+			next, effects, err := Decide(in.job, e.event(in.job), now)
+			if err != nil {
+				continue
+			}
+			drops := 0
+			for _, effect := range effects {
+				if _, ok := effect.(DropScreenshots); ok {
+					drops++
+				}
+			}
+			want := shown(in.job) && !shown(next)
+			if drops != btoi(want) {
+				t.Errorf("%s | %s -> %s: %d drops, want %d", in.name, e.name, next.State, drops, btoi(want))
+			}
+			if want {
+				dropped++
+			}
+			if in.job.State != next.State && next.State == Cancelled && !want {
+				kept++
+			}
+		}
+	}
+	if dropped == 0 || kept == 0 {
+		t.Fatalf("%d moves drop screenshots and %d cancel a job with its pull request open, want some of each", dropped, kept)
+	}
+
+	// A job run again after it ended may push them again, so it owes the drop again.
+	job, _, err := Decide(Job{State: Done, UpdatedAt: t0}, RunAgain{By: "ana", Touch: TouchRerun}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, effects, err := Decide(job, succeeded(runnerv1.OutcomeNoChange, "Nothing to do."), now); err != nil || !slices.Contains(effects, Effect(DropScreenshots{})) {
+		t.Fatalf("a job that ended again: effects = %v, err = %v, want a drop", effects, err)
+	}
+}
+
 // TestAnEvalJobMovesAlikeAndReachesNothingOutside checks that an eval job makes every move a
 // job makes, with every effect but those that act outside Jidoka: linked jobs, webhook
 // messages and tracker updates.
