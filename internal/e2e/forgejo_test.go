@@ -11,6 +11,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/fakeforgejo"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
 const forgejoToken = "fixture-forgejo"
@@ -106,6 +107,10 @@ func TestEachRepositoryReachesItsOwnForge(t *testing.T) {
 	server.Update(func() { app.Statuses[""] = []fakeforgejo.Status{{Context: "ci / test", State: "success"}} })
 	forgejoJob := s.runOn(t, "forgejo:1", "forgejo.test/owner/app")
 	s.waitForState(t, forgejoJob, jobs.Done)
+	// A job that is done deletes its screenshots branch from the outbox, a moment later.
+	eventually(t, "the Forgejo job to delete its screenshots branch", func() bool {
+		return slices.Contains(server.Calls(), "DELETE /repos/owner/app/branches/"+ship.ScreenshotsBranch(forgejoJob))
+	})
 	forgejoCalls := len(server.Calls())
 
 	githubJob := s.runOn(t, "github:1", "owner/repo")
