@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
 import React from "react";
-import { canStart, createJobRequest, fieldErrors, harnessOptionLabel, hasOnlineRunner, initialInputValues, initialPipeline, keyFor, modelPlaceholder, newJobKey, pipelineInputs, supportedHarnesses, titleOf } from "@/new-job";
+import { canStart, createJobRequest, fieldErrors, formStart, harnessOptionLabel, hasOnlineRunner, initialInputValues, initialPipeline, keyFor, modelPlaceholder, newJobKey, pipelineInputs, supportedHarnesses, titleOf } from "@/new-job";
 import { NewJobPage } from "@/new-job/new-job-page";
-import { JobService, JobState, PipelineService, pipelineSpec, runner, RunnerService, SetupService, UserRole, type Runner } from "./test-fixtures";
+import { getJob, historyEntry, HistoryKind, job, JobService, JobState, PipelineService, pipelineSpec, runner, RunnerService, SetupService, UserRole, type Runner } from "./test-fixtures";
 import { connectFailure, mockApi } from "./test-api";
 import { click, eventually, query, queryAll, render, setValue, visit } from "./test-dom";
 
@@ -112,6 +112,56 @@ test("harness labels show online status and model placeholders match the selecte
   expect(hasOnlineRunner([], now)).toBe(false);
   expect(hasOnlineRunner([runner({ name: "stale", lastContact: "2026-11-29T11:58:00Z" })], now)).toBe(false);
   expect(hasOnlineRunner([runner({ name: "fresh", lastContact: "2026-11-29T11:59:30Z" })], now)).toBe(true);
+});
+
+test("Start one like this opens the form filled from the job, and starts a job of its own", async () => {
+  visit("#/new?from=j_old");
+  const source = getJob({
+    job: job({ id: "j_old", title: "Deploy the release", repository: "owner/api", baseBranch: "release/2", pipeline: "deploy", harness: "codex", model: "gpt-5-codex", inputs: { environment: "staging", region: "eu-west-1" }, state: JobState.DONE }),
+    history: [historyEntry({ id: 1n, kind: HistoryKind.REQUEST, author: "alice", body: "Deploy the release\n\nRoll it out to staging first." })],
+  });
+  let fails = false;
+  const api = mockApi()
+    .on(PipelineService.method.listPipelines, () => ({
+      defaultPipeline: "default",
+      pipelines: [
+        { name: "default", steps: [{ name: "work" }] },
+        { name: "deploy", inputs: [{ name: "environment" }, { name: "region", defaultValue: "us-east-1" }], steps: [{ name: "deploy" }] },
+      ],
+    }))
+    .on(SetupService.method.listRepositories, () => ({ repositories: ["owner/repo", "owner/api"] }))
+    .on(RunnerService.method.listRunners, () => ({ runners: [] }))
+    .on(JobService.method.getJob, () => fails ? connectFailure("not_found", "job not found") : source)
+    .on(JobService.method.createJob, () => ({ job: { id: "j_new" }, created: true }));
+  await render(React.createElement(NewJobPage, { from: "j_old" }));
+  await eventually(() => expect(document.querySelector("#new-job-prompt")).toBeTruthy());
+
+  expect(api.calls(JobService.method.getJob).map(call => call.wire)).toStrictEqual([{ jobId: "j_old" }]);
+  expect(query("[data-new-job-from]").textContent).toBe("Filled from j_old");
+  expect(query("[data-new-job-from] a").getAttribute("href")).toBe("#/jobs/j_old");
+  const value = (id: string) => query<HTMLInputElement>(`#${id}`).value;
+  expect(["new-job-repo", "new-job-base-branch", "new-job-pipeline", "new-job-input-environment", "new-job-input-region", "new-job-harness", "new-job-model", "new-job-prompt"].map(value)).toStrictEqual(
+    ["owner/api", "release/2", "deploy", "staging", "eu-west-1", "codex", "gpt-5-codex", "Deploy the release\n\nRoll it out to staging first."],
+  );
+  await click(query('form button[type="submit"]'));
+  await eventually(() => expect(api.calls(JobService.method.createJob)).toHaveLength(1));
+  const sent = api.calls(JobService.method.createJob)[0].request;
+  expect([sent.repository, sent.baseBranch, sent.pipeline, sent.inputs, sent.harness, sent.model, sent.work.value]).toStrictEqual(["owner/api", "release/2", "deploy", { environment: "staging", region: "eu-west-1" }, "codex", "gpt-5-codex", "Deploy the release\n\nRoll it out to staging first."]);
+  expect(sent.key, "a request of its own, not the old job's").toMatch(/^ui-/);
+
+  // A job that cannot be read leaves the form empty, and says so.
+  fails = true;
+  await render(React.createElement(NewJobPage, { key: "gone", from: "j_gone" }));
+  await eventually(() => expect(query("[data-slot=error-banner]").textContent).toMatch(/Couldn’t fill the form from j_gone: job not found/));
+  expect(value("new-job-prompt")).toBe("");
+  expect(value("new-job-pipeline"), "the form's own default").toBe("default");
+});
+
+test("a draft keeps only what the form still offers", () => {
+  const options = { pipelines: [{ name: "default", inputs: [] }], defaultPipeline: "default", repositories: ["owner/repo"] };
+  const draft = { repo: "owner/gone", baseBranch: "", pipeline: "removed", inputs: { x: "1" }, harness: "old-harness", model: "m", prompt: "Do it" };
+  expect(formStart(options, draft)).toStrictEqual({ repo: "owner/repo", baseBranch: "", pipeline: "default", inputs: {}, harness: "", model: "m", prompt: "Do it" });
+  expect(formStart(options).prompt).toBe("");
 });
 
 test("NewJobPage renders declared pipeline inputs, enforces required fields, and sends them as inputs", async () => {

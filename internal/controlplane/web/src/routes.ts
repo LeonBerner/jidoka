@@ -34,9 +34,9 @@ export const phoneBarPages: NavPage[] = ["home", "jobs", "pipelines", "runners",
 // View is what a route shows: a page of the nav, one job, or the new job form.
 export type View = NavPage | "job" | "new";
 
-// Route is where an address points: the view to show, the job it opens, and
-// for Settings the page.
-export type Route = { view: View; jobID: string; page?: string };
+// Route is where an address points: the view to show, the job it opens, for
+// Settings the page, and for the new job form the job it starts from.
+export type Route = { view: View; jobID: string; page?: string; from?: string };
 
 // views are the views an address names by itself: every page of the nav, and
 // the new job form. A job and a Settings page are named under theirs.
@@ -44,10 +44,11 @@ const views = new Set<string>([...navigation.map(item => item.page), "new"]);
 const settingsPageNames = new Set(settingsPages.map(([page]) => page));
 
 // #/<page> opens a page of the nav, #/jobs/<id> opens one job, #/new starts a
-// job and #/settings/<page> shows one page of settings. #/, and any address
-// the app does not know, opens Home.
+// job, #/new?from=<id> starts one like that job, and #/settings/<page> shows
+// one page of settings. #/, and any address the app does not know, opens Home.
 export function routeFromHash(hash: string, role: UserRole = UserRole.ADMIN): Route {
   const value = hash.replace(/^#\//, "");
+  if (value.startsWith("new?")) return { view: "new", jobID: "", from: new URLSearchParams(value.slice("new?".length)).get("from") ?? "" };
   if (value.startsWith("jobs/") && value.slice(5)) {
     try {
       return { view: "job", jobID: decodeURIComponent(value.slice(5)) };
@@ -70,7 +71,7 @@ export function routeFromHash(hash: string, role: UserRole = UserRole.ADMIN): Ro
 export function redirectFor(hash: string, role: UserRole = UserRole.ADMIN): string {
   const value = hash.replace(/^#\/?/, "");
   if (value === "setup" || value.startsWith("setup/")) return settingsHref(defaultSettingsPage(role));
-  if (role === UserRole.VIEWER && value === "new") return "#/jobs";
+  if (role === UserRole.VIEWER && (value === "new" || value.startsWith("new?"))) return "#/jobs";
   const route = routeFromHash(hash, role);
   if (route.view === "settings" && route.page && hash !== settingsHref(route.page)) return settingsHref(route.page);
   return "";
@@ -81,6 +82,11 @@ export const galleryHash = "#/gallery";
 
 export function jobHref(id: string): string {
   return `#/jobs/${encodeURIComponent(id)}`;
+}
+
+// newJobHref opens the new job form, filled from the job from when one is given.
+export function newJobHref(from = ""): string {
+  return from ? `#/new?from=${encodeURIComponent(from)}` : "#/new";
 }
 
 export function settingsHref(page: string): string {

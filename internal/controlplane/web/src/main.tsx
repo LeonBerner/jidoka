@@ -130,7 +130,7 @@ function Workspace({ me }: { me: GetMeResponse }) {
     />}
     {route.view === "jobs" && <JobsPage runners={runners} role={role} me={me} />}
     {route.view === "automations" && <AutomationsPage runners={runners} role={role} />}
-    {route.view === "new" && role !== UserRole.VIEWER && <NewJobPage role={role} />}
+    {route.view === "new" && role !== UserRole.VIEWER && <NewJobPage key={route.from} role={role} from={route.from} />}
     {route.view === "job" && <JobPage key={route.jobID} jobID={route.jobID} role={role} />}
     {route.view === "insights" && <DashboardPage role={role} />}
     {(route.view === "pipelines" || route.view === "agents") && <FactoryPage />}
