@@ -170,7 +170,7 @@ No pill radius. A status badge is a 2px tag, not a capsule.
 | Token | Height | Use |
 | --- | --- | --- |
 | `--size-row-compact` | 28px | step rows and log lines inside a job |
-| `--size-row-default` | 44px | job rows, runner rows, settings rows |
+| `--size-row-default` | 44px | job rows, settings rows |
 | `--size-row-touch` | 48px | any list under 48rem wide |
 | `--size-element-sm` | 28px | buttons and inputs inside a row or toolbar |
 | `--size-element-md` | 32px | the default button and input |

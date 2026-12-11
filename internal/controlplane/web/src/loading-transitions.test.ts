@@ -192,7 +192,7 @@ test("Runners and NewJob render layout-matched skeletons and Runners reserves su
   await render(React.createElement(RunnersPage, { runners: [], queue: undefined, loaded: false, error: "" }));
   expect(document.querySelector("[data-runners-sub] [data-slot=skeleton]"), "Runners reserves subtitle geometry during cold load").toBeTruthy();
   expect(document.querySelector("[data-runners-skeleton][role='status'][aria-busy='true']")).toBeTruthy();
-  expect(document.querySelectorAll("[data-runners-skeleton] [data-skeleton-row]").length).toBe(3);
+  expect(document.querySelectorAll("[data-runners-skeleton] [data-skeleton-card]").length).toBe(3);
   expect(document.querySelector("p.page-note[role='status']")).toBe(null);
 
   await render(React.createElement(NewJobPage));

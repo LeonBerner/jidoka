@@ -1,6 +1,6 @@
-// The Runners screen as redesigned on the design system (#27): what a runner
-// is doing as an andon badge, the warning when no runner can start queued
-// runs, and removal by keyboard alone.
+// The Runners screen on the design system: a card per runner that leads with
+// what it is doing as an andon badge, the warning when no runner can start
+// queued runs, and removal by keyboard alone.
 import { expect, test } from "vitest";
 import React, { type ComponentProps } from "react";
 import { RunnersPage } from "@/runners/runners-page";
@@ -27,12 +27,12 @@ test("each runner leads with its state as an andon badge: busy is running, onlin
     ["done", "Online"],
     ["stopped", "Not responding"],
   ]);
-  for (const row of queryAll("[data-runner]", screen)) expect(row.querySelector("[data-slot=meter]")?.textContent?.includes("busy"), "every runner shows its slots as a meter").toBe(true);
-  expect(query('[data-runner="busy-box"] [data-slot=meter]', screen).textContent).toBe("1 of 2 slots busy");
-  const job = query('[data-runner="busy-box"] [data-runner-job="j_1"]', screen);
-  expect(query("a", job).getAttribute("href")).toBe("#/jobs/j_1");
-  expect(query("[data-slot=code]", job).textContent).toBe("implement");
-  expect(query("time", job).textContent).toBe("2m 0s");
+  const held = query('[data-runner="busy-box"] [data-runner-slot="j_1"]', screen);
+  expect(query("a", held).getAttribute("href")).toBe("#/jobs/j_1");
+  expect(query("a", held).textContent).toBe("Add dark mode");
+  expect(query("time", held).textContent).toBe("2m 0s");
+  expect(queryAll('[data-runner="busy-box"] [data-runner-slot]', screen).map(slot => slot.dataset.runnerSlot), "a box per slot").toStrictEqual(["j_1", "idle"]);
+  expect(query('[data-runner="lost-box"]', screen).textContent).toMatch(/Last contact 1h ago/);
 });
 
 test("queued runs with no runner online put a warning above everything else on the screen", () => {
@@ -67,12 +67,13 @@ test("runs no online runner can take are an attention banner with the way to fix
   expect(banner.textContent).toMatch(/Install the harness on a runner and restart the runner, or change the pipelines’ agents\./);
 });
 
-test("the loading screen is the fleet's panel in its final shape", () => {
+test("the loading screen is the fleet's cards in their final shape", () => {
   const screen = page({ runners: [], loaded: false });
   const skeleton = query("[data-runners-skeleton]", screen);
   expect(skeleton.getAttribute("aria-busy")).toBe("true");
-  expect(skeleton.querySelector('[data-slot="panel"]'), "the skeleton sits in the panel the runners will").toBeTruthy();
-  for (const row of skeleton.querySelectorAll("[data-skeleton-row]")) expect(row.children.length, "a skeleton row has a runner row's columns").toBe(6);
+  const grid = query('ul[aria-label="Runners"]', page({ runners: fleet })).className;
+  expect(query("[aria-hidden]", skeleton).className, "the skeleton lays out its cards as the runners will").toBe(grid);
+  for (const card of skeleton.querySelectorAll("[data-skeleton-card]")) expect(card.children.length, "a skeleton card has a card's name, slots, facts and last line").toBe(4);
   expect(screen.querySelector('[data-slot="empty-state"]')).toBe(null);
 });
 
@@ -92,7 +93,7 @@ test("Remove asks in place; Escape keeps the runner and puts focus back on Remov
 // class names its old styles.css block defined may come back, and no colour
 // or length may be written into it by hand.
 test("the runners screen uses none of its old classes and no raw colour or size", () => {
-  const sources = scanned(import.meta.glob<string>("./runners/*", { query: "?raw", import: "default", eager: true }), "./runners/", "./runners/runners-page.tsx", "./runners/runner-layout.ts");
+  const sources = scanned(import.meta.glob<string>("./runners/*", { query: "?raw", import: "default", eager: true }), "./runners/", "./runners/runners-page.tsx", "./runners/runner-card.tsx");
   const retired = ["runner-row", "runner-actions", "runner-slots", "slot-meter", "slot-meter-bar", "live-dot", "runner-name", "runner-harnesses", "runner-labels", "runner-label", "runner-jobs", "runner-job-step", "runners-head", "runners-skeleton", "skeleton-runner-row", "page", "page-head", "page-head-main", "page-sub", "page-warning", "page-skeleton", "skeleton", "skeleton-sub", "settings-sub-spacer", "list", "pill", "pill-success", "pill-warning", "token-confirm", "form-error", "state-working", "text-danger"];
   const banned = [
     [/#[0-9a-f]{3,8}\b/i, "a hex colour"],
@@ -103,7 +104,7 @@ test("the runners screen uses none of its old classes and no raw colour or size"
   ];
   for (const [name, source] of sources) {
     const code = source.replace(/\/\/.*$/gm, "");
-    // Every string may hold classes (runner-layout.js keeps them in an object), save an ARIA role.
+    // Every string may hold classes (runner-card.tsx keeps some in constants), save an ARIA role.
     const classes = [...code.replace(/role="\w+"/g, "").matchAll(/"([^"]*)"/g)].flatMap(match => match[1].split(/\s+/));
     for (const retiredClass of retired) expect(!classes.includes(retiredClass), `${name} uses the retired class ${retiredClass}`).toBeTruthy();
     for (const [pattern, what] of banned) expect(code, `${name} has ${what}`).not.toMatch(pattern);
