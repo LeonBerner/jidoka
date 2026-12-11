@@ -1,15 +1,39 @@
 // What the Runners screen knows about the fleet, without drawing any of it.
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
-import { Isolation, type RunQueue, type Runner } from "@/gen/jidoka/v1/runners_pb";
+import type { Job } from "@/gen/jidoka/v1/jobs_pb";
+import { Isolation, type RunQueue, type Runner, type RunnerJob } from "@/gen/jidoka/v1/runners_pb";
 import { timestampMillis } from "@/lib/timestamp";
-import { runnerNeeds } from "../agents";
+import { isolationName, runnerNeeds } from "../agents";
 import { formatDuration } from "../jobs";
 
 // A runner sends a heartbeat every 30 seconds while it is running work.
 const onlineWindowMillis = 90_000;
-const kinds: Record<string, string> = { local: "Local", kubernetes: "Kubernetes", docker: "Docker", e2b: "E2B" };
+
+// A runner with more slots than this shows its idle ones as one box that
+// counts them, so a cluster of 32 slots stays a card and not a column.
+const slotsShownOneByOne = 4;
 
 export type RunnerState = "busy" | "online" | "offline";
+
+// Slot is one box on a runner's card: a job it holds, or slots with nothing in
+// them.
+export type Slot = { job: RunnerJob } | { idle: number };
+
+// Fact is one part of a runner's line, named for a screen reader: its kind,
+// isolation or labels, as runner.yaml spells them.
+export type Fact = [name: "kind" | "isolation" | "labels", value: string];
+
+// RunnerCard is everything a runner's card says, worked out once: what it is
+// doing, what each slot holds, the facts it reported, and its agent harnesses.
+export type RunnerCard = {
+  name: string;
+  state: RunnerState;
+  slots: Slot[];
+  facts: Fact[];
+  harnesses: string[];
+  lastContact?: Timestamp;
+  removable: boolean;
+};
 
 export function runnerConfigSnippet(origin?: string) {
   const controlPlane = origin && origin !== "null" ? origin : "http://localhost:7331";
@@ -23,23 +47,10 @@ export function runnerConfigSnippet(origin?: string) {
 
 export const runnerStartCommand = "jidoka runner start";
 
-export function runnerKindLabel(kind: string) {
-  if (!kind) return "";
-  if (kinds[kind]) return kinds[kind];
-  // A confined kind is its base kind and what confines it: "docker (runsc)".
-  const [, base, confinement] = kind.match(/^(\w+) (\(.+\))$/) ?? [];
-  return base && kinds[base] ? `${kinds[base]} ${confinement}` : "";
-}
-
 // runnerHarnesses is the agent harnesses a runner reported, without the steps
 // every runner runs.
 export function runnerHarnesses(runner: Runner) {
   return runner.harnesses.filter(name => name !== "steps");
-}
-
-// runnerLabels is the host labels a runner advertised in runner.yaml.
-export function runnerLabels(runner: Runner) {
-  return runner.labels;
 }
 
 export function runnerOnline(runner: Runner, now = Date.now()) {
@@ -51,6 +62,28 @@ export function runnerOnline(runner: Runner, now = Date.now()) {
 export function runnerState(runner: Runner, now = Date.now()): RunnerState {
   if (!runnerOnline(runner, now)) return "offline";
   return runner.jobs.length ? "busy" : "online";
+}
+
+// slotsOf is a box for each job a runner holds, then its idle slots.
+function slotsOf(runner: Runner): Slot[] {
+  const slots = Math.max(runner.slots || 1, runner.jobs.length);
+  const idle = slots - runner.jobs.length;
+  const held = runner.jobs.map(job => ({ job }));
+  if (!idle) return held;
+  if (slots > slotsShownOneByOne) return [...held, { idle }];
+  return [...held, ...Array.from({ length: idle }, () => ({ idle: 1 }))];
+}
+
+export function runnerCard(runner: Runner, now = Date.now()): RunnerCard {
+  return {
+    name: runner.name,
+    state: runnerState(runner, now),
+    slots: slotsOf(runner),
+    facts: ([["kind", runner.kind], ["isolation", isolationName(runner.isolation)], ["labels", runner.labels.join(" ")]] satisfies Fact[]).filter(([, value]) => value),
+    harnesses: runnerHarnesses(runner),
+    lastContact: runner.lastContact,
+    removable: removable(runner, now),
+  };
 }
 
 export function elapsed(since: Timestamp | undefined, now = Date.now()) {
@@ -80,6 +113,19 @@ export function missingHarnesses(queue: RunQueue | undefined) {
 // missingLabels lists, once each, the host labels queued runs wait for.
 export function missingLabels(queue: RunQueue | undefined) {
   return [...new Set((queue?.blocked ?? []).flatMap(wait => wait.labels))];
+}
+
+// LabelWait is a host label queued runs wait for and no online runner has,
+// with the queued jobs that need it, the oldest first.
+export type LabelWait = { label: string; jobs: Job[] };
+
+// labelWaits joins each label no online runner has to the queued jobs whose
+// runs_on names it. queued is newest first, as ListJobs sorts it.
+export function labelWaits(queue: RunQueue | undefined, queued: Job[] = []): LabelWait[] {
+  const oldestFirst = [...queued].reverse();
+  return missingLabels(queue)
+    .map(label => ({ label, jobs: oldestFirst.filter(job => job.runsOn.includes(label)) }))
+    .filter(wait => wait.jobs.length > 0);
 }
 
 // missingIsolations lists, once each, the isolation levels queued runs wait for.
@@ -121,12 +167,8 @@ export function stalled(runners: Runner[], queue: RunQueue | undefined, now = Da
   return Boolean(queue?.waiting) && !runners.some(runner => runnerOnline(runner, now));
 }
 
-export function slotWord(count: number) {
-  return count === 1 ? "slot" : "slots";
-}
-
 export function slotLine(busy: number, slots: number) {
-  return `${busy} of ${slots} ${slotWord(slots)} busy`;
+  return `${busy} of ${slots} ${slots === 1 ? "slot" : "slots"} busy`;
 }
 
 // What the runners in contact can hold, and what they hold now.

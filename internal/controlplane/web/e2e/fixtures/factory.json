@@ -120,19 +120,20 @@
         "runners": [
           {
             "name": "build-02",
-            "kind": "docker (linux/amd64)",
+            "kind": "docker",
             "harnesses": [
               "steps",
               "claude"
             ],
             "labels": [
-              "amd64",
-              "linux"
+              "linux",
+              "amd64"
             ],
             "probed": true,
             "slots": 4,
             "lastContact": "2026-06-01T11:59:53Z",
-            "jobs": []
+            "jobs": [],
+            "isolation": "ISOLATION_CONTAINER"
           },
           {
             "name": "ci-runner-old",
@@ -148,11 +149,13 @@
             "probed": true,
             "slots": 1,
             "lastContact": "2026-05-30T17:48:12Z",
-            "jobs": []
+            "jobs": [],
+            "isolation": "ISOLATION_NONE"
           },
           {
             "name": "mac-studio",
-            "kind": "local",
+            "kind": "local (seatbelt)",
+            "isolation": "ISOLATION_PROCESS",
             "harnesses": [
               "steps",
               "claude"

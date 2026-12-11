@@ -352,9 +352,10 @@ meant for other runners. The control plane refuses such a runner, and its log sa
 a runner a new label, an admin removes it on the Runners page once it has stopped, or
 regenerates its token, and it registers again with what `runner.yaml` says now.
 
-The Runners page shows each runner's harnesses and label pills. When no online runner can run a pipeline,
-the Settings overview says which harness, label or [isolation](#isolation) is missing. Queued jobs that wait for one are
-named on the Runners page and on the job's page, with what they wait for. A
+Each runner's card on the Runners page shows its harnesses, and its kind, isolation and labels on one line, as
+`runner.yaml` spells them. When no online runner can run a pipeline, the Settings overview says which harness, label or
+[isolation](#isolation) is missing. The Runners page says what queued runs wait for and links the queued jobs that need a
+label no online runner has, and the job's page says what it waits for. A
 `jidoka agent <name>` call in a shell comment does not count.
 
 ## Docker runner
@@ -419,8 +420,8 @@ To run containers under gVisor:
    ```
 
 `jidoka runner check` and `jidoka runner start` verify via `docker info` that Docker
-reports the configured runtime installed before taking work, and report `Docker (runsc)` on
-the Runners page (or `Docker` with the default runtime).
+reports the configured runtime installed before taking work, and report `docker (runsc)` on
+the Runners page (or `docker` with the default runtime).
 
 ### Checking and starting
 
@@ -746,8 +747,8 @@ level, such as a Docker runner with `runtime: runsc` for `gvisor`, or lower the 
 
 ## Watching the fleet
 
-The Runners page lists every runner that has asked for work, with where it runs, its
-[isolation](#isolation), the agent harnesses it has, how many of its slots are busy and the runs it holds. It also says how many
+The Runners page has a card for every runner that has asked for work: where it runs, its
+[isolation](#isolation), its labels, the agent harnesses it has, and a box for each slot with the job it holds or idle. It also says how many
 runs are waiting for a free slot and how long the oldest has waited. A runner that has
 made no contact for 90 seconds shows as not responding. Revoking a runner's token removes
 it from the list.

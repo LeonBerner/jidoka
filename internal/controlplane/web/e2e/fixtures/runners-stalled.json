@@ -5,8 +5,8 @@
     "GET /api/jidoka.v1.RunnerService/ListRunners": {
       "body": {
         "runners": [
-          { "name": "build-02", "kind": "docker (linux/amd64)", "harnesses": ["steps", "claude"], "labels": ["amd64", "linux"], "probed": true, "slots": 4, "lastContact": "2026-06-01T11:41:20Z", "jobs": [] },
-          { "name": "mac-studio", "kind": "local", "harnesses": ["steps", "claude"], "labels": ["arm64", "macos"], "probed": true, "slots": 2, "lastContact": "2026-06-01T11:37:02Z", "jobs": [] }
+          { "name": "build-02", "kind": "docker", "isolation": "ISOLATION_CONTAINER", "harnesses": ["steps", "claude"], "labels": ["linux", "amd64"], "probed": true, "slots": 4, "lastContact": "2026-06-01T11:41:20Z", "jobs": [] },
+          { "name": "mac-studio", "kind": "local (seatbelt)", "isolation": "ISOLATION_PROCESS", "harnesses": ["steps", "claude"], "labels": ["arm64", "macos"], "probed": true, "slots": 2, "lastContact": "2026-06-01T11:37:02Z", "jobs": [] }
         ],
         "queue": { "waiting": 3, "oldestQueuedAt": "2026-06-01T11:48:10Z" }
       }

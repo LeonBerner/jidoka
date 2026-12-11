@@ -132,7 +132,7 @@
 
   /* Density: row and control heights. */
   --size-row-compact: 28px;   /* log lines, step rows inside a job */
-  --size-row-default: 44px;   /* job rows, runner rows, settings rows */
+  --size-row-default: 44px;   /* job rows, settings rows */
   --size-row-touch: 48px;     /* any list under 48rem wide */
   --size-element-sm: 28px;
   --size-element-md: 32px;

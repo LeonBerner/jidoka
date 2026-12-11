@@ -11,7 +11,7 @@ const badges: Record<RunnerState, { state: AndonState; label: string }> = {
   offline: { state: "stopped", label: "Not responding" },
 };
 
-export function RunnerStatus({ state }: { state: RunnerState }) {
+export function RunnerStatus({ state, className }: { state: RunnerState; className?: string }) {
   const badge = badges[state];
-  return <StatusBadge state={badge.state} data-runner-state={state}>{badge.label}</StatusBadge>;
+  return <StatusBadge state={badge.state} data-runner-state={state} className={className}>{badge.label}</StatusBadge>;
 }

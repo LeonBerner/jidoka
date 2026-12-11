@@ -22,19 +22,20 @@ export function labelList(labels: readonly string[] = []): string {
   return `${labels.length === 1 ? "label" : "labels"} ${joined}`;
 }
 
-// The isolation levels a runner gives, weakest first: as a fact on their own,
-// and inside a sentence. Every runner gives none, so no run waits for it.
-const isolations: Partial<Record<Isolation, { alone: string; inSentence: string }>> = {
-  [Isolation.NONE]: { alone: "No isolation", inSentence: "" },
-  [Isolation.PROCESS]: { alone: "Process isolation", inSentence: "process isolation" },
-  [Isolation.CONTAINER]: { alone: "Container isolation", inSentence: "container isolation" },
-  [Isolation.GVISOR]: { alone: "gVisor isolation", inSentence: "gVisor isolation" },
-  [Isolation.MICROVM]: { alone: "MicroVM isolation", inSentence: "microVM isolation" },
+// The isolation levels a runner gives, weakest first: as runner.yaml spells
+// them, and inside a sentence. Every runner gives none, so no run waits for it.
+const isolations: Partial<Record<Isolation, { name: string; inSentence: string }>> = {
+  [Isolation.NONE]: { name: "none", inSentence: "" },
+  [Isolation.PROCESS]: { name: "process", inSentence: "process isolation" },
+  [Isolation.CONTAINER]: { name: "container", inSentence: "container isolation" },
+  [Isolation.GVISOR]: { name: "gvisor", inSentence: "gVisor isolation" },
+  [Isolation.MICROVM]: { name: "microvm", inSentence: "microVM isolation" },
 };
 
-// isolationLabel says how strongly a runner keeps a run from its host: "gVisor isolation".
-export function isolationLabel(isolation: Isolation): string {
-  return isolations[isolation]?.alone ?? "";
+// isolationName is how strongly a runner keeps a run from its host, as
+// runner.yaml spells it: "gvisor".
+export function isolationName(isolation: Isolation): string {
+  return isolations[isolation]?.name ?? "";
 }
 
 // isolationNeed names the least isolation queued runs wait for, for a

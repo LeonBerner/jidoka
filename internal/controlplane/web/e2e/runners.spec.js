@@ -16,7 +16,7 @@ async function focusTo(page, target, limit = 60) {
 test("a runner that stopped answering is removed from the keyboard, and Escape keeps it", async ({ page }) => {
   await open(page, "#/runners");
   const remove = page.getByRole("button", { name: "Remove ci-runner-old" });
-  const firstJob = page.getByRole("list", { name: "Jobs on mac-studio" }).getByRole("link").first();
+  const firstJob = page.getByRole("list", { name: "Slots on mac-studio" }).getByRole("link").first();
 
   await focusTo(page, remove);
   expect(await remove.evaluate(element => getComputedStyle(element).outlineStyle), "the focused control shows its ring").toBe("solid");
