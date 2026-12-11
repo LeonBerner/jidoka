@@ -6,6 +6,7 @@ import {
   RunState,
   StepKind,
   StepState,
+  type GetJobResponse,
   type HistoryEntry,
   type Job,
   type PipelineStep,
@@ -16,7 +17,7 @@ import type { AgentRef } from "@/gen/jidoka/v1/runners_pb";
 import type { RunEvent } from "@/gen/jidoka/v1/runs_pb";
 import { durationMillis, timestampMillis } from "@/lib/timestamp";
 import { formatTokens } from "./dashboard";
-import { formatDuration } from "./jobs";
+import { formatDuration, jobState } from "./jobs";
 
 // A step keeps the end of its output, which is where a failure shows.
 export const outputLimit = 64 * 1024;
@@ -380,6 +381,27 @@ export function runViews(runs: Run[] = [], eventsByRun: Record<string, RunEvent[
       steps: list.map(step => ({ ...step, agents: step.agents ?? agentsOf.get(step.name) ?? [] })),
     };
   });
+}
+
+// jobSteps is every step of a job's pipeline as its latest runs left it, for a
+// row of step lamps: each step as the last run to reach it says, from the
+// latest run that started at the first step on, so a run that carried on
+// after a gate or a merge gate run adds to it. Such a run's checkout restores
+// the workspace, so the first run's checkout stands. A step none of them
+// reached is pending while the job goes, and skipped once it has ended.
+export function jobSteps({ job, runs, steps: planned, history }: Pick<GetJobResponse, "job" | "runs" | "steps" | "history">): StepView[] {
+  const views = runViews(runs, {}, { job, history, planned, held: jobState(job) === "needs_you" });
+  const start = views.findLastIndex(view => !view.mergeGate && !view.run.resumeFromStep);
+  const reached = new Map<string, StepView>();
+  for (const view of views.slice(Math.max(0, start))) {
+    for (const step of view.steps) if (!(step.name === "checkout" && reached.has("checkout"))) reached.set(step.name, step);
+  }
+  const latest = views.at(-1)?.outcome;
+  const going = !latest || latest === "queued" || latest === "running" || latest === "waiting" || latest === "approved";
+  const agentsOf = new Map(planned.map(step => [step.name, step.agents]));
+  return pipeline(planned, [...reached.values()]).map(step => reached.has(step.name)
+    ? step
+    : { ...step, state: going ? "pending" : "skipped", agents: agentsOf.get(step.name) ?? [] });
 }
 
 type Spend = { tokens?: number | bigint; costUsd?: number; costUnknown?: boolean };

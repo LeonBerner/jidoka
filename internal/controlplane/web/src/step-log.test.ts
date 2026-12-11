@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { utf8, GateDecision, HistoryKind, job, JobState, historyEntry, pipelineStep, processOutput, run, RunState, step, stepStarted, StepKind, StepState, runEvent, type Friendly, type StepResultSchema } from "./test-fixtures";
-import { blankStep, gateDecisionNote, latestAction, noStepsNote, outputLimit, pipeline, runDuration, runSpend, runStatus, runViews, spend, stepStateName, stepTime, steps, type RunView } from "@/step-log";
+import { blankStep, gateDecisionNote, jobSteps, latestAction, noStepsNote, outputLimit, pipeline, runDuration, runSpend, runStatus, runViews, spend, stepStateName, stepTime, steps, type RunView } from "@/step-log";
 
 const output = processOutput;
 const started = (name: string) => stepStarted(name, "2026-11-17T21:24:57Z");
@@ -376,4 +376,26 @@ test("a merge step that passed while a person reviews the pull request left it o
   expect(runViews([merged], {}, { held: true })[0].steps.map(step => step.state)).toStrictEqual(["succeeded", "held"]);
   expect(runViews([merged], {}, { held: false })[0].steps.map(step => step.state)).toStrictEqual(["succeeded", "succeeded"]);
   expect(runViews([merged, run({ id: "run_2", state: RunState.SUCCEEDED, steps: [result("merge", StepState.SUCCEEDED)] })], {}, { held: true })[0].steps.map(step => step.state), "only the latest run's merge left it open").toStrictEqual(["succeeded", "succeeded"]);
+});
+
+test("a job's steps, for a row of lamps, are its whole pipeline as its latest runs left it", () => {
+  const planned = ["checkout", "implement", "review", "merge"].map(name => pipelineStep({ name }));
+  const lamps = (detail: Parameters<typeof jobSteps>[0]) => jobSteps(detail).map(each => `${each.name}:${each.state}`);
+  const of = (state: JobState, runs: ReturnType<typeof run>[], init: Parameters<typeof job>[0] = {}) => ({ job: job({ state, ...init }), runs, steps: planned, history: [] });
+
+  expect(lamps(of(JobState.QUEUED, [])), "a job no runner has taken plans every step").toStrictEqual(["checkout:pending", "implement:pending", "review:pending", "merge:pending"]);
+  expect(lamps(of(JobState.RUNNING, [run({ id: "run_1", state: RunState.RUNNING })])), "a run that has started no step yet").toStrictEqual(["checkout:pending", "implement:pending", "review:pending", "merge:pending"]);
+
+  const failed = run({ id: "run_1", state: RunState.FAILED, steps: [result("checkout", StepState.SUCCEEDED), result("implement", StepState.FAILED)] });
+  const passed = run({ id: "run_2", state: RunState.SUCCEEDED, steps: ["checkout", "implement", "review", "merge"].map(name => result(name, StepState.SUCCEEDED)) });
+  expect(lamps(of(JobState.FAILED, [failed])), "a step an ended job never reached was skipped").toStrictEqual(["checkout:succeeded", "implement:failed", "review:skipped", "merge:skipped"]);
+  expect(lamps(of(JobState.DONE, [failed, passed])), "a full rerun starts the row again").toStrictEqual(["checkout:succeeded", "implement:succeeded", "review:succeeded", "merge:succeeded"]);
+  expect(lamps(of(JobState.PR_READY, [passed], { pullRequest: { number: 4 } })).at(-1), "a merge a person still has to make is held").toBe("merge:held");
+  expect(lamps(of(JobState.PR_READY, [passed], { pullRequest: { number: 4, waitsForChecks: true } })).at(-1), "one that waits for checks has passed").toBe("merge:succeeded");
+
+  const resumed = run({ id: "run_2", state: RunState.RUNNING, resumeFromStep: "implement" });
+  expect(lamps(of(JobState.RUNNING, [failed, resumed])), "a run carrying on from a step adds to the run before it").toStrictEqual(["checkout:succeeded", "implement:pending", "review:pending", "merge:pending"]);
+  const opened = run({ id: "run_1", state: RunState.SUCCEEDED, steps: [result("checkout", StepState.SUCCEEDED), result("implement", StepState.SUCCEEDED), result("review", StepState.SUCCEEDED)] });
+  const mergeGate = run({ id: "run_2", state: RunState.SUCCEEDED, headSha: "abc1234", steps: [result("checkout", StepState.SUCCEEDED), result("merge", StepState.SUCCEEDED)] });
+  expect(lamps(of(JobState.DONE, [opened, mergeGate])), "and so does a merge gate run").toStrictEqual(["checkout:succeeded", "implement:succeeded", "review:succeeded", "merge:succeeded"]);
 });
