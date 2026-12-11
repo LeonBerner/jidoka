@@ -13,7 +13,7 @@ import {
   type Run,
   type StepResult,
 } from "@/gen/jidoka/v1/jobs_pb";
-import type { AgentRef } from "@/gen/jidoka/v1/runners_pb";
+import type { AgentRef, RunnerJob } from "@/gen/jidoka/v1/runners_pb";
 import type { RunEvent } from "@/gen/jidoka/v1/runs_pb";
 import { durationMillis, timestampMillis } from "@/lib/timestamp";
 import { formatTokens } from "./dashboard";
@@ -389,7 +389,11 @@ export function runViews(runs: Run[] = [], eventsByRun: Record<string, RunEvent[
 // after a gate or a merge gate run adds to it. Such a run's checkout restores
 // the workspace, so the first run's checkout stands. A step none of them
 // reached is pending while the job goes, and skipped once it has ended.
-export function jobSteps({ job, runs, steps: planned, history }: Pick<GetJobResponse, "job" | "runs" | "steps" | "history">): StepView[] {
+//
+// A run records its steps when it ends, so while one runs, progress, the step
+// its runner says it is on, is running, and the steps before it that the run
+// has not recorded have passed.
+export function jobSteps({ job, runs, steps: planned, history }: Pick<GetJobResponse, "job" | "runs" | "steps" | "history">, progress?: Pick<RunnerJob, "step" | "stepStartedAt">): StepView[] {
   const views = runViews(runs, {}, { job, history, planned, held: jobState(job) === "needs_you" });
   const start = views.findLastIndex(view => !view.mergeGate && !view.run.resumeFromStep);
   const reached = new Map<string, StepView>();
@@ -399,9 +403,15 @@ export function jobSteps({ job, runs, steps: planned, history }: Pick<GetJobResp
   const latest = views.at(-1)?.outcome;
   const going = !latest || latest === "queued" || latest === "running" || latest === "waiting" || latest === "approved";
   const agentsOf = new Map(planned.map(step => [step.name, step.agents]));
-  return pipeline(planned, [...reached.values()]).map(step => reached.has(step.name)
+  const list = pipeline(planned, [...reached.values()]).map((step): StepView => reached.has(step.name)
     ? step
     : { ...step, state: going ? "pending" : "skipped", agents: agentsOf.get(step.name) ?? [] });
+  const at = progress?.step ? list.findIndex(step => step.name === progress.step) : -1;
+  if (at < 0) return list;
+  return list.map((step, index) => {
+    if (index === at) return { ...step, state: "running", startedAt: finiteMillis(progress?.stepStartedAt) ?? step.startedAt };
+    return index < at && step.state === "pending" ? { ...step, state: "succeeded" } : step;
+  });
 }
 
 type Spend = { tokens?: number | bigint; costUsd?: number; costUnknown?: boolean };

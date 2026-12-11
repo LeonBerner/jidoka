@@ -21,14 +21,13 @@ import { errorText, useRetry } from "../query";
 import { RiskBadge } from "../risk-badge";
 import { jobHref } from "../routes";
 import { Source } from "../source-mark";
-import { spend } from "../step-log";
-import { latestSteps } from "./steps";
+import { jobSteps, spend } from "../step-log";
 
 // Preview is one job beside the list: its state and ID, the way to open it,
-// its title, the facts about it and the steps of its latest attempt.
+// its title, the facts about it and its steps as its latest runs left them.
 function Preview({ job, detail, progress }: { job: Job; detail: GetJobResponse; progress?: RunnerJob }) {
   const { runs, figures } = detail;
-  const steps = latestSteps(detail, progress);
+  const steps = jobSteps(detail, progress);
   const now = useNow(steps.some(step => step.state === "running"));
   const state = jobState(job);
   const andon = jobAndon(state, job);

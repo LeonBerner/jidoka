@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { utf8, GateDecision, HistoryKind, job, JobState, historyEntry, pipelineStep, processOutput, run, RunState, step, stepStarted, StepKind, StepState, runEvent, type Friendly, type StepResultSchema } from "./test-fixtures";
+import { utf8, GateDecision, HistoryKind, job, JobState, historyEntry, pipelineStep, processOutput, run, RunState, runnerJob, step, stepStarted, StepKind, StepState, runEvent, type Friendly, type StepResultSchema } from "./test-fixtures";
 import { blankStep, gateDecisionNote, jobSteps, latestAction, noStepsNote, outputLimit, pipeline, runDuration, runSpend, runStatus, runViews, spend, stepStateName, stepTime, steps, type RunView } from "@/step-log";
 
 const output = processOutput;
@@ -398,4 +398,12 @@ test("a job's steps, for a row of lamps, are its whole pipeline as its latest ru
   const opened = run({ id: "run_1", state: RunState.SUCCEEDED, steps: [result("checkout", StepState.SUCCEEDED), result("implement", StepState.SUCCEEDED), result("review", StepState.SUCCEEDED)] });
   const mergeGate = run({ id: "run_2", state: RunState.SUCCEEDED, headSha: "abc1234", steps: [result("checkout", StepState.SUCCEEDED), result("merge", StepState.SUCCEEDED)] });
   expect(lamps(of(JobState.DONE, [opened, mergeGate])), "and so does a merge gate run").toStrictEqual(["checkout:succeeded", "implement:succeeded", "review:succeeded", "merge:succeeded"]);
+});
+
+test("while a run goes, the step its runner is on runs and the steps before it have passed", () => {
+  const planned = ["checkout", "implement", "review", "merge"].map(name => pipelineStep({ name }));
+  const detail = { job: job({ state: JobState.RUNNING }), runs: [run({ id: "run_1", state: RunState.RUNNING })], steps: planned, history: [] };
+  const steps = jobSteps(detail, runnerJob({ step: "implement", stepStartedAt: "2026-11-24T11:57:00Z" }));
+  expect(steps.map(each => `${each.name}:${each.state}`)).toStrictEqual(["checkout:succeeded", "implement:running", "review:pending", "merge:pending"]);
+  expect(steps[1].startedAt, "since the runner says it started").toBe(Date.parse("2026-11-24T11:57:00Z"));
 });

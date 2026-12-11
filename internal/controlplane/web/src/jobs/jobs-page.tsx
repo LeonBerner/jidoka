@@ -12,7 +12,7 @@ import { runningJobs } from "../jobs";
 import { errorText, useRetry } from "../query";
 import { jobHref } from "../routes";
 import { isBareKey } from "../shortcuts";
-import type { PipelineNode } from "../step-log";
+import { jobSteps, type StepView } from "../step-log";
 import { JobFilters } from "./job-filters";
 import { JobList } from "./job-list";
 import { JobPreview } from "./job-preview";
@@ -20,7 +20,6 @@ import { JobViews } from "./job-views";
 import { JobsEmpty, NoMatches } from "./jobs-empty";
 import { JobsSkeleton } from "./jobs-skeleton";
 import { currentTab, endedMost, endedPage, groupJobs, hasFilters, matchesState, stateOfTab, suggestedLabel, tabsOf, type ListState } from "./list";
-import { latestSteps } from "./steps";
 import { useKeptList, useSavedViews } from "./use-list-state";
 
 // useDetails reads each job as its page does, so a live job's row can show its
@@ -75,7 +74,7 @@ export function JobsPage({ runners = [], role = UserRole.ADMIN, me }: JobsPagePr
   const progress = runningJobs(runners);
   const live = groups.find(group => group.id === "on_the_line")?.jobs.map(job => job.id) ?? [];
   const details = useDetails(live);
-  const steps = new Map<string, PipelineNode[]>([...details].map(([id, detail]) => [id, latestSteps(detail, progress.get(id))]));
+  const steps = new Map<string, StepView[]>([...details].map(([id, detail]) => [id, jobSteps(detail, progress.get(id))]));
   const now = Date.now();
 
   const select = (id: string) => setKept(previous => ({ ...previous, selected: id }));
