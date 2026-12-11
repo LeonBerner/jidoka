@@ -15,6 +15,8 @@ tripwire, and the rules for when a pull request may merge.
 - `route.json`, where an agent says which playbook of the core skill it followed, its strict
   reader, and `AddRoute`, which ends a pull request's body with the route. The names it takes
   are the skill's file names (`TestRouteNamesMatchTheCoreSkill`).
+- The screens a route lists: `AddScreenshots`, which pushes their screenshots from the control
+  directory's `screenshots/` to `ScreenshotsBranch` and shows them in the pull request's body.
 
 ## Invariants
 
@@ -31,6 +33,10 @@ tripwire, and the rules for when a pull request may merge.
   update's only when its parents are the old head and a commit on the base branch; any other
   leaves the pull request for a person.
 - `jidoka merge` hands over only as a step's whole command (`ErrNoHandoff`).
+- The screenshots branch holds one commit with no parent and only the PNGs `route.json` lists,
+  each a regular file under 5 MiB that starts with the PNG signature. Screenshots never stop a
+  pull request from opening, and the body never quotes git, whose errors can name the remote
+  (`TestScreenshotsThatCannotBeShownSayWhy`).
 - The tripwire is code, not judgment: changes to CI workflows, agent settings (`.claude/`,
   `.mcp.json`, `.codex/`), the merge policy, formal checks (`.jidoka/verify/`) or migrations, or
   newly skipped tests, force `human_review` at high risk whatever the gate said.

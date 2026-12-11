@@ -74,6 +74,9 @@ type Route struct {
 	Principles []Principle `json:"principles"`
 	// Checks are the commands it ran to check the work.
 	Checks []string `json:"checks"`
+	// Screens are the screens it changed, with the screenshots it took of
+	// them, which the pull request shows.
+	Screens []Screen `json:"screens"`
 }
 
 // ErrNoRoute means the control directory has no route.json.
@@ -109,6 +112,9 @@ func ReadRoute(control string) (Route, error) {
 	route.Reason = oneLine(route.Reason)
 	for i := range route.Checks {
 		route.Checks[i] = oneLine(route.Checks[i])
+	}
+	for i := range route.Screens {
+		route.Screens[i].Name = oneLine(route.Screens[i].Name)
 	}
 	if err := checkRoute(route); err != nil {
 		return Route{}, err
@@ -148,7 +154,7 @@ func checkRoute(route Route) error {
 			return fmt.Errorf("route.json check %d is longer than %d characters", i+1, maxRouteCheckRunes)
 		}
 	}
-	return nil
+	return checkScreens(route.Screens)
 }
 
 // AddRoute ends a pull request's body with a Route section: the route in the
@@ -169,6 +175,12 @@ func AddRoute(body, control string) string {
 	} else {
 		section += formatRoute(route)
 	}
+	return appendSection(body, section)
+}
+
+// appendSection ends body with section, after a blank line when body holds
+// anything.
+func appendSection(body, section string) string {
 	if body = strings.TrimRightFunc(body, unicode.IsSpace); body != "" {
 		body += "\n\n"
 	}

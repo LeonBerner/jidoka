@@ -69,6 +69,10 @@ type Step interface {
 	AddLabel(ctx context.Context, repo RepoRef, number int, label string) error
 	RemoveLabel(ctx context.Context, repo RepoRef, number int, label string) error
 	PRURL(repo RepoRef, number int) string
+	// RawURL is where the browser of someone who can read the repository
+	// gets the file at path in commit, such as a screenshot a pull request
+	// shows.
+	RawURL(repo RepoRef, commit, path string) string
 }
 
 // PRChange is what a step opens or rewrites a pull request with.

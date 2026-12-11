@@ -3,6 +3,7 @@ package github
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/github/internal/ghclient"
@@ -66,6 +67,10 @@ func (s *Step) RemoveLabel(ctx context.Context, repo forge.RepoRef, number int, 
 }
 
 func (s *Step) PRURL(repo forge.RepoRef, number int) string { return prURL(repo, number) }
+
+func (s *Step) RawURL(repo forge.RepoRef, commit, path string) string {
+	return fmt.Sprintf("https://github.com/%s/raw/%s/%s", repo.Path(), commit, path)
+}
 
 // stepFailure classifies a gh failure and reads as GitHub's own answer, so a
 // step's log says what GitHub refused and not how gh was called.

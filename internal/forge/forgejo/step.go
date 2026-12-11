@@ -124,3 +124,7 @@ func (s *Step) RemoveLabel(ctx context.Context, repo forge.RepoRef, number int, 
 }
 
 func (s *Step) PRURL(repo forge.RepoRef, number int) string { return prURL(repo, number) }
+
+func (s *Step) RawURL(repo forge.RepoRef, commit, path string) string {
+	return fmt.Sprintf("https://%s/%s/raw/commit/%s/%s", repo.Host, repo.Path(), commit, path)
+}

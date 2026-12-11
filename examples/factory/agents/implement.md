@@ -45,3 +45,16 @@ The pull request shows it, so a reviewer can see how the work was done:
 `playbook` and each of `principles` is the file name of a playbook or a
 principle in the core skill, without `.md`. `reason` is one sentence on why
 the playbook fits the work. `checks` are the commands you ran to check it.
+
+When you follow the Frontend playbook, keep the final screenshots in
+`"$JIDOKA_DIR/screenshots/"` and list each screen you changed in `screens`,
+so the pull request shows them:
+
+```json
+"screens": [
+  {"name": "Jobs board", "light": "jobs-board-light.png", "dark": "jobs-board-dark.png"}
+]
+```
+
+Each file name is lowercase letters, digits, `.`, `_` or `-`, ending in
+`.png`. List at most 10 screens.

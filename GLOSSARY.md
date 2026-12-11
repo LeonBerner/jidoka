@@ -105,8 +105,14 @@ _Avoid_: dispatcher, orchestrator
 
 **Route**:
 What an agent says about how it did its step, in `route.json`: the playbook it followed and why,
-the principles that changed a decision, and the checks it ran. The pull request shows it.
+the principles that changed a decision, the checks it ran, and the screens it changed. The pull
+request shows it.
 _Avoid_: trace, plan
+
+**Screenshots branch**:
+`jidoka/screenshots/<job id>`, which holds the screenshots of the screens a job changed, so its
+pull request can show them without carrying them in its diff.
+_Avoid_: image branch, assets branch
 
 **Playbook**:
 The steps for one kind of work inside a step, such as a bug fix or a refactoring. It is not a
