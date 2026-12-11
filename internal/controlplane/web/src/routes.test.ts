@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { UserRole } from "./test-fixtures";
-import { breadcrumbs, groupHeadings, jobHref, navHref, navigation, navPage, newJobHref, phoneBarPages, redirectFor, routeFromHash, settingsHref, type Route } from "@/routes";
+import { breadcrumbs, groupHeadings, jobHref, navHref, navigation, navPage, newJobHref, phoneBarPages, pipelineHref, redirectFor, routeFromHash, settingsHref, startOnPipelineHref, type Route } from "@/routes";
 
 test("the nav is Home and Jobs, then the factory, then how it runs, with Settings apart", () => {
   const groups = Object.entries(Object.groupBy(navigation, item => groupHeadings[item.group] ?? item.group)).map(([heading, items]) => [heading, items?.map(item => item.label)]);
@@ -23,7 +23,7 @@ test("every nav item opens its own page and lights itself up, for every role", (
 });
 
 test("each Settings page has its own route", () => {
-  for (const page of ["overview", "projects", "github", "linear", "tokens", "pipelines"]) {
+  for (const page of ["overview", "projects", "github", "linear", "tokens", "team", "account"]) {
     expect(routeFromHash(settingsHref(page))).toStrictEqual({ view: "settings", jobID: "", page });
     expect(redirectFor(settingsHref(page))).toBe("");
   }
@@ -68,6 +68,15 @@ test("the new job form can start from another job, which a viewer cannot", () =>
   expect(navPage(routeFromHash(newJobHref("j_1")))).toBe("jobs");
 });
 
+test("a pipeline has its own page under Pipelines, which starts a job on it", () => {
+  expect(routeFromHash(pipelineHref("default"))).toStrictEqual({ view: "pipeline", jobID: "", pipeline: "default" });
+  expect(routeFromHash(pipelineHref("a b/c")).pipeline).toBe("a b/c");
+  expect(navPage(routeFromHash(pipelineHref("default")))).toBe("pipelines");
+  expect(routeFromHash("#/pipelines/%E0%A4%A"), "a malformed name opens the list").toStrictEqual({ view: "pipelines", jobID: "" });
+  expect(routeFromHash(startOnPipelineHref("web"))).toStrictEqual({ view: "new", jobID: "", from: "", pipeline: "web" });
+  expect(redirectFor(startOnPipelineHref("web"), UserRole.VIEWER)).toBe("#/jobs");
+});
+
 test("a malformed job route opens the list", () => {
   expect(routeFromHash("#/jobs/%E0%A4%A")).toStrictEqual({ view: "jobs", jobID: "" });
 });
@@ -84,6 +93,7 @@ const addresses: [string, Route][] = [
   ["#/new", { view: "new", jobID: "" }],
   ["#/runners", { view: "runners", jobID: "" }],
   ["#/pipelines", { view: "pipelines", jobID: "" }],
+  ["#/pipelines/default", { view: "pipeline", jobID: "", pipeline: "default" }],
   ["#/agents", { view: "agents", jobID: "" }],
   ["#/evals", { view: "evals", jobID: "" }],
   ["#/insights", { view: "insights", jobID: "" }],
@@ -142,6 +152,6 @@ test("the trail to a page under a nav item links back to that item", () => {
   expect(trail("#/jobs/j_123")).toStrictEqual([{ label: "Jobs", href: "#/jobs" }, { label: "j_123" }]);
   expect(trail("#/new")).toStrictEqual([{ label: "Jobs", href: "#/jobs" }, { label: "New job" }]);
   expect(trail("#/settings/github")).toStrictEqual([{ label: "Settings", href: "#/settings/overview" }, { label: "GitHub" }]);
-  expect(trail("#/settings/pipelines", UserRole.VIEWER)).toStrictEqual([{ label: "Settings", href: "#/settings/account" }, { label: "Pipelines and agents" }]);
+  expect(trail("#/pipelines/schema-change")).toStrictEqual([{ label: "Factory" }, { label: "Pipelines", href: "#/pipelines" }, { label: "schema-change" }]);
   expect(trail("#/settings/team", UserRole.MEMBER), "a page the role may not see is its first one").toStrictEqual([{ label: "Settings", href: "#/settings/account" }, { label: "My Account" }]);
 });

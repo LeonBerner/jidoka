@@ -146,10 +146,16 @@ test("sign in, find a job, then read what its steps printed", async () => {
   expect(started()[0].key).toMatch(/^ui-/);
   expect({ ...started()[0], key: undefined }).toStrictEqual({ key: undefined, repository: "owner/repo", pipeline: "spec", prompt: "Write a spec for dark mode\n\nCover the settings page." });
 
-  // #/settings/pipelines renders Pipelines and agents.
-  await navigate("#/settings/pipelines");
-  await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("Pipelines and agents"));
-  expect(window.location.hash).toBe("#/settings/pipelines");
+  // A pipeline's page, under Pipelines, starts a job on it.
+  await navigate("#/pipelines");
+  await eventually(() => expect(document.querySelector('[data-pipeline-row="spec"] a')).toBeTruthy());
+  await click(query('[data-pipeline-row="spec"] a'));
+  await eventually(() => expect(query("h1").textContent).toBe("spec"));
+  expect(query('nav a[aria-current="page"]').textContent).toBe("Pipelines");
+  await click(query('a[href="#/new?pipeline=spec"]'));
+  await eventually(() => expect(document.querySelector("#new-job-pipeline")).toBeTruthy());
+  expect(query<HTMLSelectElement>("#new-job-pipeline").value, "the form opens on that pipeline").toBe("spec");
+  expect(query<HTMLSelectElement>("#new-job-repo").value).toBe("owner/repo");
 
   // A job that starts after someone has left the form must not pull them back.
   const held = deferred<void>();

@@ -12,7 +12,6 @@ export const settingsPages: [string, string][] = [
   ["linear", "Linear"],
   ["tokens", "Tokens"],
   ["team", "Team"],
-  ["pipelines", "Pipelines and agents"],
   ["account", "My Account"],
 ];
 
@@ -30,14 +29,15 @@ export function defaultSettingsPage(role: UserRole = UserRole.ADMIN): string {
 }
 
 // The page that holds more about each setup check, and what its link is
-// called. Most are Settings pages. Runners have a page of their own.
+// called. Most are Settings pages. Runners and the factory have pages of
+// their own.
 const checkLinks: Record<string, [string, string]> = {
   GitHub: ["#/settings/github", "Open GitHub settings"],
   "GitHub Issues": ["#/settings/github", "Open GitHub settings"],
   Projects: ["#/settings/projects", "Open Projects settings"],
   Linear: ["#/settings/linear", "Open Linear settings"],
-  Agents: ["#/settings/pipelines", "Open Agents settings"],
-  Factory: ["#/settings/pipelines", "Open Pipelines and agents"],
+  Agents: ["#/agents", "Open Agents"],
+  Factory: ["#/pipelines", "Open Pipelines"],
   Runner: ["#/runners", "Open Runners"],
 };
 

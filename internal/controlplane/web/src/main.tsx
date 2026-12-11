@@ -15,6 +15,9 @@ import { inboxItems, inboxRequest } from "./inbox";
 import { AutomationsPage } from "./automations/automations-page";
 import { InsightsPage } from "./insights/insights-page";
 import { EvalsPage } from "./evals-page";
+import { AgentsPage } from "./factory/agents-page";
+import { PipelinePage } from "./factory/pipeline-page";
+import { PipelinesPage } from "./factory/pipelines-page";
 import { JobPage } from "./job/page";
 import { JobsPage } from "./jobs/jobs-page";
 import { NewJobPage } from "./new-job/new-job-page";
@@ -23,7 +26,6 @@ import { createQueryClient, DataProvider, errorText, pollEvery, refetchOnWindowF
 import { RunnersPage } from "./runners/runners-page";
 import { endSession, useSession } from "./session";
 import { settingsNeedAttention, shouldOpenSetup } from "./setup";
-import { PipelinesPage } from "./settings/pipelines/pipelines-page";
 import { SettingsPage } from "./settings/shell";
 import { setupOf } from "./settings/use-setup";
 import { isNewJobShortcut, isPaletteShortcut } from "./shortcuts";
@@ -130,20 +132,17 @@ function Workspace({ me }: { me: GetMeResponse }) {
     />}
     {route.view === "jobs" && <JobsPage runners={runners} role={role} me={me} />}
     {route.view === "automations" && <AutomationsPage runners={runners} role={role} />}
-    {route.view === "new" && role !== UserRole.VIEWER && <NewJobPage key={route.from} role={role} from={route.from} />}
+    {route.view === "new" && role !== UserRole.VIEWER && <NewJobPage key={`${route.from}:${route.pipeline}`} role={role} from={route.from} pipeline={route.pipeline} />}
     {route.view === "job" && <JobPage key={route.jobID} jobID={route.jobID} role={role} />}
     {route.view === "insights" && <InsightsPage role={role} />}
-    {(route.view === "pipelines" || route.view === "agents") && <FactoryPage />}
+    {route.view === "pipelines" && <PipelinesPage />}
+    {route.view === "pipeline" && <PipelinePage key={route.pipeline} name={route.pipeline ?? ""} role={role} />}
+    {route.view === "agents" && <AgentsPage />}
     {route.view === "evals" && <EvalsPage />}
     {route.view === "settings" && <SettingsPage page={route.page ?? ""} me={me} role={role} />}
     {route.view === "runners" && <RunnersPage runners={runners} queue={fleet.data?.queue} loaded={fleet.data !== undefined} error={errorText(fleet.error)} role={role} onRetry={() => fleet.refetch()} />}
     <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} role={role} inbox={items} />
   </AppShell>;
-}
-
-// FactoryPage is the pipelines and the agents they run, on a page of their own.
-function FactoryPage() {
-  return <div className="mx-auto flex w-full max-w-(--size-page) min-w-0 flex-col gap-6 px-4 pt-6 pb-12 md:px-8"><PipelinesPage /></div>;
 }
 
 // App asks who is signed in, and shows the sign-in screen until a person is.

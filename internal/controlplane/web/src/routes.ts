@@ -31,24 +31,39 @@ export const groupHeadings: Partial<Record<NavGroup, string>> = { factory: "Fact
 // Settings are in the top bar instead, so the bar keeps five.
 export const phoneBarPages: NavPage[] = ["home", "jobs", "pipelines", "runners", "insights"];
 
-// View is what a route shows: a page of the nav, one job, or the new job form.
-export type View = NavPage | "job" | "new";
+// View is what a route shows: a page of the nav, one job, one pipeline, or
+// the new job form.
+export type View = NavPage | "job" | "pipeline" | "new";
 
 // Route is where an address points: the view to show, the job it opens, for
-// Settings the page, and for the new job form the job it starts from.
-export type Route = { view: View; jobID: string; page?: string; from?: string };
+// Settings the page, the pipeline it opens or starts a job on, and for the new
+// job form the job it starts from.
+export type Route = { view: View; jobID: string; page?: string; pipeline?: string; from?: string };
 
 // views are the views an address names by itself: every page of the nav, and
 // the new job form. A job and a Settings page are named under theirs.
 const views = new Set<string>([...navigation.map(item => item.page), "new"]);
 const settingsPageNames = new Set(settingsPages.map(([page]) => page));
 
-// #/<page> opens a page of the nav, #/jobs/<id> opens one job, #/new starts a
-// job, #/new?from=<id> starts one like that job, and #/settings/<page> shows
-// one page of settings. #/, and any address the app does not know, opens Home.
+// #/<page> opens a page of the nav, #/jobs/<id> opens one job,
+// #/pipelines/<name> one pipeline, #/new starts a job, #/new?from=<id> starts
+// one like that job, #/new?pipeline=<name> one on that pipeline, and
+// #/settings/<page> shows one page of settings. #/, and any address the app
+// does not know, opens Home.
 export function routeFromHash(hash: string, role: UserRole = UserRole.ADMIN): Route {
   const value = hash.replace(/^#\//, "");
-  if (value.startsWith("new?")) return { view: "new", jobID: "", from: new URLSearchParams(value.slice("new?".length)).get("from") ?? "" };
+  if (value.startsWith("new?")) {
+    const query = new URLSearchParams(value.slice("new?".length));
+    const pipeline = query.get("pipeline");
+    return { view: "new", jobID: "", from: query.get("from") ?? "", ...(pipeline && { pipeline }) };
+  }
+  if (value.startsWith("pipelines/") && value.slice(10)) {
+    try {
+      return { view: "pipeline", jobID: "", pipeline: decodeURIComponent(value.slice(10)) };
+    } catch {
+      return { view: "pipelines", jobID: "" };
+    }
+  }
   if (value.startsWith("jobs/") && value.slice(5)) {
     try {
       return { view: "job", jobID: decodeURIComponent(value.slice(5)) };
@@ -89,6 +104,16 @@ export function newJobHref(from = ""): string {
   return from ? `#/new?from=${encodeURIComponent(from)}` : "#/new";
 }
 
+// startOnPipelineHref opens the new job form on a pipeline.
+export function startOnPipelineHref(name: string): string {
+  return `#/new?pipeline=${encodeURIComponent(name)}`;
+}
+
+// pipelineHref opens one pipeline's page.
+export function pipelineHref(name: string): string {
+  return `#/pipelines/${encodeURIComponent(name)}`;
+}
+
 export function settingsHref(page: string): string {
   return `#/settings/${page}`;
 }
@@ -99,8 +124,9 @@ export function navHref(page: NavPage, role: UserRole = UserRole.ADMIN): string 
 }
 
 // navPage is the nav item a route lights up: a job and the new job form are
-// part of Jobs.
+// part of Jobs, and a pipeline of Pipelines.
 export function navPage(route: Route): NavPage {
+  if (route.view === "pipeline") return "pipelines";
   return route.view === "job" || route.view === "new" ? "jobs" : route.view;
 }
 
@@ -114,6 +140,7 @@ const settingsLabels = new Map(settingsPages);
 // have one.
 const subpages: Partial<Record<View, (route: Route) => string | undefined>> = {
   job: route => route.jobID,
+  pipeline: route => route.pipeline,
   new: () => "New job",
   settings: route => settingsLabels.get(route.page ?? ""),
 };

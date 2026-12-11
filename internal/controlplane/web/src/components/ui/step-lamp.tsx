@@ -36,3 +36,15 @@ export function StepLamp({ state, label, className }: { state: AndonState; label
     <span className="sr-only">{label ? `, ${andon[state].label}` : andon[state].label}</span>
   </span>;
 }
+
+// UnlitLamp is a step of a pipeline, before any job runs it: a dark lamp, its
+// outline in the attention solid for a gate, which will stop a job for a
+// person. A pipeline's step has no state, so a screen reader hears only that
+// it is a gate.
+export function UnlitLamp({ label, gate = false, className }: { label: ReactNode; gate?: boolean; className?: string }) {
+  return <span data-slot="unlit-lamp" data-gate={gate || undefined} className={cn("inline-flex min-w-0 items-center gap-2 font-mono text-xs text-text-secondary", className)}>
+    <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-inner inset-ring", gate ? "inset-ring-(--status-attention)" : "inset-ring-border-strong")} />
+    {label}
+    {gate && <span className="sr-only">, gate</span>}
+  </span>;
+}

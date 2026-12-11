@@ -34,9 +34,16 @@ export const screens = [
   { name: "job-long-output", hash: "#/jobs/j_long_output", themes },
   // A job no runner has taken yet: its empty state, without a figure.
   { name: "job-empty", hash: "#/jobs/j_fresh", themes },
-  // Pipelines and Agents show the factory as Settings does, without its
-  // topics, until their own screens land. Evals says what an eval is.
+  // The Factory: every pipeline with its steps and figures, then with a
+  // pipeline no job has run and factory files out of date; one pipeline's
+  // page, a step of it open in its dialog; and every agent. Evals says what
+  // an eval is.
   { name: "pipelines", hash: "#/pipelines", themes },
+  { name: "pipelines-detail", hash: "#/pipelines", scenario: "pipelines-detail", themes },
+  { name: "pipeline", hash: "#/pipelines/default", scenario: "pipelines-detail", themes },
+  { name: "pipeline-gate", hash: "#/pipelines/schema-change", scenario: "pipelines-detail", click: "Inspect step 4, approve-migration (Gate)", shows: "[data-step-inspector]", themes },
+  { name: "pipeline-agent-step", hash: "#/pipelines/neon", scenario: "pipelines-detail", click: "Inspect step 2, implement (Agent)", shows: "[data-step-inspector]", themes },
+  { name: "agents", hash: "#/agents", scenario: "pipelines-detail", themes },
   { name: "evals", hash: "#/evals", themes },
   { name: "automations", hash: "#/automations", themes },
   // Run starts one run with any field changed for it alone; Edit changes a
@@ -67,15 +74,6 @@ export const screens = [
   { name: "settings-team", hash: "#/settings/team", themes },
   // A role change asked in place, under its member's row.
   { name: "settings-team-confirm", hash: "#/settings/team", select: ["Role for jchen", "Admin"], themes },
-  { name: "settings-pipelines", hash: "#/settings/pipelines", themes },
-  // A default pipeline, one that extends another on a different harness, inputs,
-  // on-merge, a trigger, agent variants, an unused agent and out-of-date files.
-  { name: "settings-pipelines-detail", hash: "#/settings/pipelines", scenario: "pipelines-detail", themes },
-  // A step opens in a dialog from its node, which stays selected behind it.
-  { name: "settings-pipelines-gate", hash: "#/settings/pipelines", scenario: "pipelines-detail", click: "Inspect step 4, approve-migration (Gate)", shows: "[data-step-inspector]", themes },
-  { name: "settings-pipelines-agent-step", hash: "#/settings/pipelines", click: "Inspect step 3, implement (Agent)", shows: "[data-step-inspector]", themes },
-  // An agent row opened: the variants that share its prompt.
-  { name: "settings-pipelines-agent", hash: "#/settings/pipelines", scenario: "pipelines-detail", open: '[data-agent-group="implement"] summary', themes },
   { name: "settings-account", hash: "#/settings/account", themes },
   { name: "viewer-home", hash: "#/home", scenario: "viewer", themes },
   { name: "viewer-jobs", hash: "#/jobs", scenario: "viewer", themes },
@@ -94,7 +92,7 @@ export const screens = [
   { name: "empty-settings-projects", hash: "#/settings/projects", scenario: "empty", figure: true, themes },
   { name: "empty-settings-github", hash: "#/settings/github", scenario: "empty", themes },
   { name: "empty-settings-linear", hash: "#/settings/linear", scenario: "empty", themes },
-  { name: "empty-settings-pipelines", hash: "#/settings/pipelines", scenario: "no-factory", themes },
+  { name: "empty-pipelines", hash: "#/pipelines", scenario: "no-factory", themes },
   { name: "error-home", hash: "#/home", scenario: "error" },
   { name: "error-insights", hash: "#/insights", scenario: "error", themes },
   { name: "error-jobs", hash: "#/jobs", scenario: "error", themes },
@@ -110,7 +108,7 @@ export const screens = [
   { name: "error-settings-account", hash: "#/settings/account", scenario: "error", themes },
   { name: "error-settings-github", hash: "#/settings/github", scenario: "integrations-error", themes },
   { name: "error-settings-linear", hash: "#/settings/linear", scenario: "integrations-error", themes },
-  { name: "error-settings-pipelines", hash: "#/settings/pipelines", scenario: "error", themes },
+  { name: "error-pipelines", hash: "#/pipelines", scenario: "error", themes },
   { name: "sign-in", hash: "#/jobs", scenario: "signed-out", signedOut: true, figure: true, themes },
   { name: "sign-in-invite", hash: "#/invite#minv_fixture", scenario: "signed-out-invite", signedOut: true, figure: true, themes },
   // Every way in turned off: the sign-in screen's empty state.

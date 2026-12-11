@@ -96,15 +96,21 @@ test.describe("phone", () => {
     expect(runs.bottom, "one column: the runs, then the step panel").toBeLessThanOrEqual(panel.top);
   });
 
-  test("a wide pipeline scrolls inside its settings card", async ({ page }) => {
-    await open(page, "#/settings/pipelines");
-    await expect(page.locator("[data-pipeline-card]").first()).toBeVisible();
-    for (const card of await page.locator("[data-pipeline-card]").all()) {
-      const fits = await card.evaluate(element => element.getBoundingClientRect().right <= document.documentElement.clientWidth);
-      expect(fits).toBe(true);
-    }
-    const strip = page.locator('[data-pipeline-card="reviewed"] [data-pipeline]');
-    expect(await strip.evaluate(element => element.scrollWidth > element.clientWidth), "seven steps do not fit a phone, so the strip scrolls").toBe(true);
+  test("the pipelines keep their name and figures on a phone, and a pipeline's steps stack", async ({ page }) => {
+    await open(page, "#/pipelines");
+    const table = page.locator("table[data-pipelines]");
+    await expect(table.locator('[data-pipeline-row="reviewed"] [data-figure]').nth(1)).toHaveText("90%");
+    await expect(table.getByRole("columnheader", { name: "Steps" }), "seven steps do not fit a phone; the pipeline's page has them").toBeHidden();
+    await expect(table.getByRole("columnheader", { name: "Jobs, 30 days" })).toBeHidden();
+    const [frame] = await box(page.locator('[data-slot="table"]'));
+    expect(frame.right, "the table fits the screen").toBeLessThanOrEqual(viewports.phone.width);
+
+    await open(page, "#/pipelines/reviewed");
+    const step = page.locator('[data-step="review"] button');
+    const [name] = await box(step.locator("span.font-mono").first());
+    const [does] = await box(step.locator("[data-step-does]"));
+    expect(name.bottom, "what a step does sits under its name").toBeLessThanOrEqual(does.top);
+    await expect(step.locator("[data-step-timeout]")).toBeHidden();
   });
 
   test("the jobs list runs the width of the screen, a row keeps its state, title and age, and there is no preview", async ({ page }) => {
@@ -308,7 +314,7 @@ test.describe("desktop", () => {
 
   test("a page read top to bottom is capped at 1280px and centred; a list runs full width", async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 900 });
-    for (const [hash, capped] of [["#/home", true], ["#/insights", true], ["#/settings/pipelines", true], ["#/pipelines", true], ["#/evals", true], ["#/jobs", false]]) {
+    for (const [hash, capped] of [["#/home", true], ["#/insights", true], ["#/pipelines", true], ["#/pipelines/default", true], ["#/agents", true], ["#/evals", true], ["#/jobs", false]]) {
       await open(page, hash);
       // The inside of the panel, within its hairline.
       const main = await page.locator(".app-main").evaluate(element => {
@@ -344,7 +350,7 @@ test.describe("desktop", () => {
 });
 
 test.describe("loading", () => {
-  for (const hash of ["#/insights", "#/jobs", "#/jobs/j_gate", "#/pipelines", "#/automations", "#/runners", "#/new", "#/settings/tokens", "#/settings/team", "#/settings/account"]) {
+  for (const hash of ["#/insights", "#/jobs", "#/jobs/j_gate", "#/pipelines", "#/pipelines/default", "#/agents", "#/automations", "#/runners", "#/new", "#/settings/tokens", "#/settings/team", "#/settings/account"]) {
     test(`${hash} shows a still skeleton, not Loading text, while it loads`, async ({ page }) => {
       let release;
       const held = new Promise(resolve => { release = resolve; });

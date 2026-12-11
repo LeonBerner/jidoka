@@ -150,76 +150,7 @@ test("Settings: a new install opens on the overview, each page has a route, and 
       tokens = tokens.map(token => token.name === name && !token.revokedAt ? { ...token, revokedAt: now } : token);
       if (name === "alice") session.signedIn = false;
       return { tokens: tokenList() };
-    })
-    .on(PipelineService.method.listPipelines, () => c.listPipelines({
-      defaultPipeline: "default",
-      pipelines: [
-        c.pipelineSpec({
-          name: "default",
-          description: "Implement and open a pull request.",
-          timeout: 3600000,
-          steps: [
-            { name: "checkout", run: "checkout.sh", scripts: [{ path: "scripts/checkout.sh", content: "#!/bin/sh\ngit clone repo\n" }], timeout: 300000 },
-            { name: "implement", run: "jidoka agent implement", agents: [{ name: "implement", harness: "claude", model: "opus" }] },
-            { name: "review", run: "review.sh", scripts: [{ path: "scripts/review.sh", content: "#!/bin/sh\njidoka agent review\n" }], agents: [{ name: "review", harness: "claude", model: "sonnet" }] },
-          ],
-        }),
-        c.pipelineSpec({
-          name: "neon",
-          description: "Default pipeline on Antigravity.",
-          extends: "default",
-          harness: "agy",
-          model: "gemini-4-neon-high",
-          timeout: 3600000,
-          steps: [
-            { name: "checkout", run: "checkout.sh", scripts: [{ path: "scripts/checkout.sh", content: "#!/bin/sh\ngit clone repo\n" }], timeout: 300000 },
-            { name: "implement", run: "jidoka agent implement", agents: [{ name: "implement", harness: "agy", model: "gemini-4-neon-high" }] },
-            { name: "review", run: "review.sh", scripts: [{ path: "scripts/review.sh", content: "#!/bin/sh\njidoka agent review\n" }], agents: [{ name: "review", harness: "claude", model: "opus" }] },
-          ],
-        }),
-      ],
-      factoryUpdates: updatesOf(factoryUpdates),
-    }))
-    .on(AgentService.method.listAgents, () => c.listAgents([
-      c.agent({
-        name: "implement",
-        harness: "claude",
-        model: "opus",
-        prompt: "Implement the requested change with tests.",
-        uses: [
-          { pipeline: "default", step: "implement", harness: "claude", model: "opus" },
-          { pipeline: "neon", step: "implement", harness: "agy", model: "gemini-4-neon-high" },
-        ],
-      }),
-      c.agent({
-        name: "review",
-        harness: "claude",
-        model: "sonnet",
-        prompt: "Review the diff carefully.",
-        uses: [
-          { pipeline: "default", step: "review", harness: "claude", model: "sonnet" },
-          { pipeline: "neon", step: "review", harness: "claude", model: "opus" },
-        ],
-      }),
-      c.agent({
-        name: "implement-legacy",
-        harness: "codex",
-        model: "gpt-5",
-        prompt: "Implement the requested change with tests.",
-        uses: [{ pipeline: "legacy", step: "implement", harness: "codex", model: "gpt-5" }],
-      }),
-      c.agent({
-        name: "spec-writer",
-        harness: "agy",
-        prompt: "Write a detailed specification.",
-        uses: [{ pipeline: "spec", step: "write", harness: "agy" }],
-      }),
-      c.agent({
-        name: "unused-codex",
-        harness: "codex",
-        prompt: "Legacy unused instructions.",
-      }),
-    ]));
+    });
   await openApp("#/");
 
   const marked = () => document.querySelector('[data-settings-nav] a[aria-current="page"]')?.textContent;
@@ -231,7 +162,7 @@ test("Settings: a new install opens on the overview, each page has a route, and 
   expect(marked()).toBe("Overview");
   expect(query("[data-settings-nav] [data-settings-attention]").getAttribute("aria-label"), "the overview topic says setup waits, with an icon and words").toBe("Setup needs attention");
   expect(query('nav[aria-label="Primary"] a[aria-current="page"]').textContent).toBe("Settings");
-  expect(queryAll("[data-settings-nav] a").map(link => link.getAttribute("href"))).toStrictEqual(["#/settings/overview", "#/settings/projects", "#/settings/github", "#/settings/linear", "#/settings/tokens", "#/settings/team", "#/settings/pipelines", "#/settings/account"]);
+  expect(queryAll("[data-settings-nav] a").map(link => link.getAttribute("href"))).toStrictEqual(["#/settings/overview", "#/settings/projects", "#/settings/github", "#/settings/linear", "#/settings/tokens", "#/settings/team", "#/settings/account"]);
   await eventually(() => expect(query("[data-settings-sub]").textContent).toMatch(/1 of 3 required steps/));
   expect(document.querySelector('[aria-label="Settings need attention"]')).toBeTruthy();
   expect(document.querySelector('a[aria-label="Open Projects settings"][href="#/settings/projects"]')).toBeTruthy();
@@ -310,14 +241,8 @@ test("Settings: a new install opens on the overview, each page has a route, and 
   expect(unmapped.textContent).toMatch(/No projects or teams are mapped/);
   expect(query("a", unmapped).getAttribute("href")).toMatch(/linear\.md#which-repository-a-job-runs-in/);
 
-  await navigate("#/settings/pipelines");
-  await eventually(() => expect(window.location.hash).toBe("#/settings/pipelines"));
-  await eventually(() => expect(heading()).toBe("Pipelines and agents"));
-  expect(marked()).toBe("Pipelines and agents");
-  await eventually(() => expect(queryAll("[data-pipeline-card]").length).toBe(2));
-  expect(document.querySelector("[data-factory-warning]"), "no factory warning when up to date").toBe(null);
-
-  // Outdated factory files warn on Settings overview and on Pipelines and agents.
+  // Outdated factory files warn on the overview, which links to Pipelines,
+  // where the factory now lives.
   factoryUpdates = [
     { path: "agents/publish.md", status: "edited" },
     { path: "scripts/publish.sh", status: "outdated" },
@@ -327,21 +252,8 @@ test("Settings: a new install opens on the overview, each page has a route, and 
   await eventually(() => expect(heading()).toBe("Overview"));
   await eventually(() => expect(query("[data-setup-checks]").textContent).toMatch(/Out of dateFactory/));
   expect(query("[data-setup-checks]").textContent).toMatch(/jidoka factory upgrade/);
-  expect(document.querySelector('a[aria-label="Open Pipelines and agents"][href="#/settings/pipelines"]')).toBeTruthy();
-  expect(document.querySelector('[aria-label="Factory files are out of date"]')).toBeTruthy();
-  await navigate("#/settings/pipelines");
-  await eventually(() => expect(heading()).toBe("Pipelines and agents"));
-  await eventually(() => expect(document.querySelector("[data-factory-warning]")).toBeTruthy());
-  const warningText = query("[data-factory-warning]").textContent;
-  expect(warningText).toMatch(/3 factory files are out of date/);
-  expect(warningText).toMatch(/jidoka factory upgrade/);
-  expect(warningText).toMatch(/jidoka reload/);
-  expect(warningText).not.toMatch(/restart the control plane/);
-  expect(query("[data-settings-page] > p").textContent).toMatch(/jidoka reload/);
-  expect(query("[data-settings-page] > p").textContent).not.toMatch(/restart the control plane/);
-  expect(warningText).toMatch(/agents\/publish\.md \(edited locally\)/);
-  expect(warningText).toMatch(/scripts\/publish\.sh/);
-  expect(warningText).toMatch(/scripts\/revise\.sh \(missing\)/);
+  expect(document.querySelector('a[aria-label="Open Pipelines"][href="#/pipelines"]')).toBeTruthy();
+  expect(document.querySelector('[aria-label="Factory files are out of date"]'), "Settings has no factory page to mark").toBe(null);
   factoryUpdates = [];
 
   // Tokens: active tokens are a table, revoked ones fold away, prefixes and "No prefix" show on rows, and tokens can be created, regenerated and revoked.
@@ -494,7 +406,7 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   let setupVersion = 1;
   let githubFailure = "";
   let linearFailure = "";
-  const holds = { setup: hold(true), github: hold(true), linear: hold(true), tokens: hold(true), pipelines: hold(true), agents: hold(true) };
+  const holds = { setup: hold(true), github: hold(true), linear: hold(true), tokens: hold(true) };
 
   appApi(session)
     .on(SetupService.method.getSetup, async () => {
@@ -528,19 +440,6 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
     .on(TokenService.method.listTokens, async () => {
       await holds.tokens.wait();
       return { tokens: [c.apiToken({ name: "alice", role: c.TokenRole.OPERATOR, prefix: "mch_1a2b", createdAt: "2026-11-01T12:00:00Z", current: true })] };
-    })
-    .on(PipelineService.method.listPipelines, async () => {
-      await holds.pipelines.wait();
-      return c.listPipelines({
-        defaultPipeline: "default",
-        pipelines: [c.pipelineSpec({ name: "default", description: "Default pipeline.", steps: [{ name: "checkout", run: "checkout.sh" }] })],
-      });
-    })
-    .on(AgentService.method.listAgents, async () => {
-      await holds.agents.wait();
-      return c.listAgents([
-        c.agent({ name: "implement", harness: "claude", model: "opus", prompt: "Implement.", uses: [{ pipeline: "default", step: "checkout", harness: "claude", model: "opus" }] }),
-      ]);
     });
   await openApp("#/settings/overview");
 
@@ -559,7 +458,7 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   expect(query("[data-settings-skeleton]").textContent).toMatch(/Loading projects/);
   expect(queryAll("[data-settings-skeleton] [data-skeleton-row]").length).toBe(2);
 
-  // Cold load on GitHub, Linear, Tokens, Pipelines: each shows layout-matched skeletons and header action placeholders.
+  // Cold load on GitHub, Linear and Tokens: each shows layout-matched skeletons and header action placeholders.
   await navigate("#/settings/github");
   await eventually(() => expect(heading()).toBe("GitHub"));
   expect(document.querySelector('[data-settings-sub] [data-slot="skeleton"]')).toBeTruthy();
@@ -581,13 +480,6 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   expect(query("[data-settings-skeleton]").textContent).toMatch(/Loading tokens/);
   expect(queryAll("[data-settings-skeleton] [data-skeleton-row]").length, "three rows of the tokens table").toBe(3);
 
-  await navigate("#/settings/pipelines");
-  await eventually(() => expect(heading()).toBe("Pipelines and agents"));
-  expect(document.querySelector("[data-settings-sub] [data-slot=skeleton]"), "the subtitle holds its line while it loads").toBeTruthy();
-  expect(query("[data-settings-skeleton]").textContent).toMatch(/Loading pipelines/);
-  expect(queryAll("[data-settings-skeleton] [data-skeleton-node]").length, "two pipelines of three steps").toBe(6);
-  expect(queryAll("[data-settings-skeleton] [data-skeleton-row]").length, "and three agent rows").toBe(3);
-
   // Cold error state replaces the skeleton with role="alert" without leaving a loading status behind.
   githubFailure = "github rate limit exceeded";
   holds.github.pass();
@@ -608,8 +500,6 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   await eventually(() => expect(query("[data-linear-howto]").textContent).toMatch(/LINEAR_CLIENT_ID/));
   await navigate("#/settings/tokens");
   await eventually(() => expect(queryAll('table[aria-label="Tokens"] tr[data-token]').length).toBe(1));
-  await navigate("#/settings/pipelines");
-  await eventually(() => expect(queryAll("[data-pipeline-card]").length).toBe(1));
 
   // Now hold requests again and switch between cached tabs: cached data renders immediately with no skeleton flash.
   for (const route of Object.values(holds)) route.close();
@@ -644,7 +534,7 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   expect(query("[data-linear-howto]").textContent, "cached Linear view stays visible on refresh failure").toMatch(/LINEAR_CLIENT_ID/);
   linearFailure = "";
 
-  // Tokens and Pipelines also render immediately from SWR cache while background refresh is pending.
+  // Tokens also renders immediately from SWR cache while background refresh is pending.
   await navigate("#/settings/tokens");
   expect(document.querySelector("[data-settings-skeleton]")).toBe(null);
   expect(queryAll('table[aria-label="Tokens"] tr[data-token]').length).toBe(1);
@@ -652,22 +542,14 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   await holds.tokens.release();
   await eventually(() => expect(document.querySelector("[data-settings-refresh]")).toBe(null));
 
-  await navigate("#/settings/pipelines");
-  expect(document.querySelector("[data-settings-skeleton]")).toBe(null);
-  expect(queryAll("[data-pipeline-card]").length).toBe(1);
-  expect(document.querySelector('[data-settings-refresh][aria-label="Refreshing Pipelines and agents"]')).toBeTruthy();
-  await holds.pipelines.release();
-  await holds.agents.release();
-  await eventually(() => expect(document.querySelector("[data-settings-refresh]")).toBe(null));
-
   // Signing out clears both the SWR resource cache and setup state so the next session cold-loads with skeletons.
   await click(query('button[aria-label="Sign out"]'));
   await eventually(() => expect(document.querySelector("#token")).toBeTruthy());
   await setValue(query<HTMLInputElement>("#token"), "good");
   await click(query("form button"));
-  await eventually(() => expect(heading()).toBe("Pipelines and agents"));
-  expect(document.querySelector("[data-settings-skeleton]"), "Pipelines cache was cleared on sign-out").toBeTruthy();
-  expect(document.querySelector("[data-pipeline-card]")).toBe(null);
+  await eventually(() => expect(heading()).toBe("Tokens"));
+  expect(document.querySelector("[data-settings-skeleton]"), "Tokens cache was cleared on sign-out").toBeTruthy();
+  expect(document.querySelector("tr[data-token]")).toBe(null);
 
   await navigate("#/settings/overview");
   await eventually(() => expect(heading()).toBe("Overview"));

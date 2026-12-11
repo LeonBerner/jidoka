@@ -7,20 +7,20 @@ import { checkLink, dayLabel, pollLabel, regenerateConsequence, resolveSettingsP
 const seconds = (count: number) => durationFromMs(count * 1000);
 
 test("the side nav lists one page per topic, overview first", () => {
-  expect(settingsPages.map(([page]) => page)).toStrictEqual(["overview", "projects", "github", "linear", "tokens", "team", "pipelines", "account"]);
+  expect(settingsPages.map(([page]) => page)).toStrictEqual(["overview", "projects", "github", "linear", "tokens", "team", "account"]);
 });
 
 test("a person who is not an admin sees only the pages that are theirs", () => {
   expect(visibleSettingsPages(UserRole.ADMIN)).toBe(settingsPages);
-  for (const role of [UserRole.MEMBER, UserRole.VIEWER]) expect(visibleSettingsPages(role).map(([page]) => page)).toStrictEqual(["pipelines", "account"]);
+  for (const role of [UserRole.MEMBER, UserRole.VIEWER]) expect(visibleSettingsPages(role).map(([page]) => page)).toStrictEqual(["account"]);
 });
 
 test("a setup check links to the page that holds more about it", () => {
   expect(checkLink("GitHub")).toStrictEqual(["#/settings/github", "Open GitHub settings"]);
   expect(checkLink("GitHub Issues")).toStrictEqual(["#/settings/github", "Open GitHub settings"]);
   expect(checkLink("Projects")).toStrictEqual(["#/settings/projects", "Open Projects settings"]);
-  expect(checkLink("Agents")).toStrictEqual(["#/settings/pipelines", "Open Agents settings"]);
-  expect(checkLink("Factory")).toStrictEqual(["#/settings/pipelines", "Open Pipelines and agents"]);
+  expect(checkLink("Agents"), "the factory has pages of its own").toStrictEqual(["#/agents", "Open Agents"]);
+  expect(checkLink("Factory")).toStrictEqual(["#/pipelines", "Open Pipelines"]);
   expect(checkLink("Runner"), "runners have a page of their own").toStrictEqual(["#/runners", "Open Runners"]);
   expect(checkLink("Unknown")).toStrictEqual(["", ""]);
 });
@@ -86,7 +86,8 @@ test("a Settings address resolves to a page the role may see", () => {
   expect(resolveSettingsPage("projects", UserRole.ADMIN)).toBe("projects");
   expect(resolveSettingsPage("projects", UserRole.VIEWER)).toBe("account");
   expect(resolveSettingsPage("nonsense", UserRole.ADMIN)).toBe("overview");
-  expect(resolveSettingsPage("pipelines", UserRole.MEMBER)).toBe("pipelines");
+  expect(resolveSettingsPage("account", UserRole.MEMBER)).toBe("account");
+  expect(resolveSettingsPage("pipelines", UserRole.ADMIN), "pipelines moved to the Factory").toBe("overview");
 });
 
 test("sentence capitalises a server message and ends it with a stop", () => {

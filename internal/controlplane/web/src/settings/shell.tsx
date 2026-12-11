@@ -6,8 +6,7 @@ import { UserRole, type GetMeResponse } from "../gen/jidoka/v1/identity_pb";
 import { SetupService } from "../gen/jidoka/v1/setup_pb";
 import { settingsHref } from "../routes";
 import { resolveSettingsPage, visibleSettingsPages } from "../settings";
-import { PipelinesPage } from "./pipelines/pipelines-page";
-import { factoryUpdates, missingSteps } from "../setup";
+import { missingSteps } from "../setup";
 import { AccountPage } from "./account/account-page";
 import { GitHubPage } from "./github/github-page";
 import { LinearPage } from "./linear/linear-page";
@@ -29,7 +28,6 @@ const pages: Record<string, ComponentType<PageProps>> = {
   linear: LinearPage,
   tokens: TokensPage,
   team: TeamPage,
-  pipelines: PipelinesPage,
   account: AccountPage,
 };
 
@@ -85,7 +83,6 @@ export function SettingsPage({ page, me, role = UserRole.ADMIN }: { page: string
   const setup = useQuery(SetupService.method.getSetup, {}, { enabled: isAdmin, select: setupOf }).data;
   const attention: Record<string, string | false> = {
     overview: isAdmin && missingSteps(setup).length > 0 && "Setup needs attention",
-    pipelines: isAdmin && factoryUpdates(setup).length > 0 && "Factory files are out of date",
   };
   const body = <Page key={current} me={me} />;
 

@@ -17,7 +17,7 @@ for (const [viewport, size] of Object.entries(viewports)) {
     test("Tab walks the Settings topics in order, each with a focus ring", async ({ page }) => {
       await open(page, "#/settings/overview");
       const topics = page.getByRole("navigation", { name: "Settings" }).getByRole("link");
-      await expect(topics).toHaveText(["Overview", "Projects", "GitHub", "Linear", "Tokens", "Team", "Pipelines and agents", "My Account"]);
+      await expect(topics).toHaveText(["Overview", "Projects", "GitHub", "Linear", "Tokens", "Team", "My Account"]);
       await topics.first().focus();
       expect(await ring(topics.first())).toBe("solid");
       await page.keyboard.press("Tab");
