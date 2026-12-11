@@ -44,7 +44,7 @@ export const screens = [
   { name: "pipeline-gate", hash: "#/pipelines/schema-change", scenario: "pipelines-detail", click: "Inspect step 4, approve-migration (Gate)", shows: "[data-step-inspector]", themes },
   { name: "pipeline-agent-step", hash: "#/pipelines/neon", scenario: "pipelines-detail", click: "Inspect step 2, implement (Agent)", shows: "[data-step-inspector]", themes },
   { name: "agents", hash: "#/agents", scenario: "pipelines-detail", themes },
-  { name: "evals", hash: "#/evals", themes },
+  { name: "evals", hash: "#/evals", figure: true, themes },
   { name: "automations", hash: "#/automations", themes },
   // Run starts one run with any field changed for it alone; Edit changes a
   // saved automation; New starts an empty one; Delete asks in place.
@@ -75,11 +75,11 @@ export const screens = [
   // A role change asked in place, under its member's row.
   { name: "settings-team-confirm", hash: "#/settings/team", select: ["Role for jchen", "Admin"], themes },
   { name: "settings-account", hash: "#/settings/account", themes },
-  { name: "viewer-home", hash: "#/home", scenario: "viewer", themes },
+  { name: "viewer-home", hash: "#/home", scenario: "viewer", figure: true, themes },
   { name: "viewer-jobs", hash: "#/jobs", scenario: "viewer", themes },
   { name: "viewer-job-gate", hash: "#/jobs/j_gate", scenario: "viewer", themes },
   { name: "viewer-settings", hash: "#/settings/account", scenario: "viewer", themes },
-  { name: "empty-home", hash: "#/home", scenario: "empty", themes },
+  { name: "empty-home", hash: "#/home", scenario: "empty", figure: true, themes },
   // A set-up install before its first job: Insights' own empty state.
   { name: "no-jobs-insights", hash: "#/insights", scenario: "no-jobs", figure: true, themes },
   { name: "empty-jobs", hash: "#/jobs", scenario: "empty", figure: true, themes },
@@ -149,7 +149,7 @@ for (const theme of themes) {
           }
           if (!screen.standalone) {
             const figures = page.locator("[data-hairline]");
-            await expect(figures, screen.figure ? "one figure" : "no figure on a screen with data").toHaveCount(screen.figure ? 1 : 0);
+            await expect(figures, screen.figure ? "one figure" : "no figure where no list is empty").toHaveCount(screen.figure ? 1 : 0);
             if (screen.figure) {
               await expect(figures.locator("svg")).toBeVisible();
               await expect(figures).toHaveAccessibleName(/\w/);

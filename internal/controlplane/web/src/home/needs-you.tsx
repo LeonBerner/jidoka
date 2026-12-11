@@ -130,11 +130,11 @@ function FailedRow({ row, now }: { row: Extract<NeedsYouRow, { kind: "failed" }>
 function Empty({ role }: { role?: UserRole }) {
   const action = <Button asChild><a href="#/jobs">Open jobs</a></Button>;
   if (!canDecideGates(role)) {
-    return <EmptyState title="Nothing waits on you" action={action}>
+    return <EmptyState title="Nothing waits on you" figure="needs-you" action={action}>
       Gates wait for an operator or an admin to decide them, and a viewer reads jobs without starting them. Jobs lists everything that runs.
     </EmptyState>;
   }
-  return <EmptyState title="Nothing waits on you" action={action}>
+  return <EmptyState title="Nothing waits on you" figure="needs-you" action={action}>
     Jobs paused at a gate you can approve, pull requests held for a person to merge, and jobs you started that failed this week show up here.
   </EmptyState>;
 }

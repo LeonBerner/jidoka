@@ -1,22 +1,26 @@
-import { Component, lazy, Suspense, type ReactNode } from "react";
+import { Component, Suspense, use, useCallback, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-// Hairline is one chunk, fetched the first time any figure shows, so a user who
-// never meets an empty state never downloads it.
-const hairline = () => import("@lucasmarkes/hairline/react");
-type Drawing = "Basket" | "Relay" | "Plug" | "Branches" | "Drawer" | "Padlock";
+type Draw = (el: HTMLElement, options: { label: string; intensity: number; onRead: (text: string) => void }) => { destroy(): void };
 
-const drawing = (name: Drawing) => lazy(() => hairline().then(module => ({ default: module[name] })));
+const once = (load: () => Promise<Draw>) => {
+  let loading: Promise<Draw> | undefined;
+  return () => loading ??= load();
+};
+const ours = (name: keyof typeof import("@/components/hairline")) => once(() => import("@/components/hairline").then(module => module[name]));
+const library = (name: keyof typeof import("@lucasmarkes/hairline")) => once(() => import("@lucasmarkes/hairline").then(module => module[name]));
 
-// figures maps each moment that gets a figure to the Hairline drawing that means
-// it. docs/design-system.md lists the same mapping and says why.
+// figures maps each moment that gets a figure to the drawing that means it.
+// docs/design-system.md lists the same mapping and says why.
 const figures = {
-  jobs: { Drawing: drawing("Basket"), label: "An empty wire basket, waiting for work" },
-  automations: { Drawing: drawing("Relay"), label: "A hub whose branches pass a signal along, hop by hop" },
-  runners: { Drawing: drawing("Plug"), label: "A plug on the floor, short of its socket" },
-  repositories: { Drawing: drawing("Branches"), label: "A commit graph with a branch forking off main" },
-  projects: { Drawing: drawing("Drawer"), label: "A filing cabinet with an empty drawer" },
-  "sign-in": { Drawing: drawing("Padlock"), label: "A padlock with its shackle closed" },
+  "needs-you": { load: ours("andon"), label: "A signal tower with every lamp dark" },
+  jobs: { load: ours("line"), label: "An empty conveyor with nothing on its belt" },
+  runners: { load: ours("rack"), label: "An empty rack, its rails holding no machine" },
+  evals: { load: ours("balance"), label: "A balance with both of its pans empty" },
+  automations: { load: library("relay"), label: "A hub whose branches pass a signal along, hop by hop" },
+  repositories: { load: library("branches"), label: "A commit graph with a branch forking off main" },
+  projects: { load: library("drawer"), label: "A filing cabinet with an empty drawer" },
+  "sign-in": { load: library("padlock"), label: "A padlock with its shackle closed" },
 };
 
 export type FigureName = keyof typeof figures;
@@ -31,18 +35,35 @@ const grounds: Record<"surface" | "body", string> = {
   body: "[&_[data-hairline]]:[--hairline-plate:var(--color-background-body)]",
 };
 
-// Figure draws the Hairline figure for name: still, and answering the pointer
-// only faintly. Until its chunk arrives it holds the figure's 5:4 box, so
-// nothing moves when it draws. styles.css maps its colours to the tokens.
-export function Figure({ name, ground = "surface", className }: { name: FigureName; ground?: keyof typeof grounds; className?: string }) {
-  const { Drawing, label } = figures[name];
-  return <div data-slot="figure" data-ground={ground} className={cn("w-full", grounds[ground], className)}>
+// Figure draws the Hairline figure for name, answering the pointer only
+// faintly. readOut adds the line under it that says what is under the
+// pointer, or "rest". Until its chunk arrives it holds its box, so nothing
+// moves when it draws. styles.css maps its colours to the tokens.
+export function Figure({ name, ground = "surface", readOut = false, className }: { name: FigureName; ground?: keyof typeof grounds; readOut?: boolean; className?: string }) {
+  return <div data-slot="figure" data-ground={ground} className={cn("flex w-full flex-col gap-2", grounds[ground], className)}>
     <FigureBoundary>
-      <Suspense fallback={<div className="aspect-[5/4]" aria-busy="true" />}>
-        <Drawing label={label} intensity={0.2} />
+      <Suspense fallback={<>
+        <div className="aspect-[5/4]" aria-busy="true" />
+        {readOut && <p className="h-4" />}
+      </>}>
+        <Drawing name={name} readOut={readOut} />
       </Suspense>
     </FigureBoundary>
   </div>;
+}
+
+function Drawing({ name, readOut }: { name: FigureName; readOut: boolean }) {
+  const { load, label } = figures[name];
+  const draw = use(load());
+  const [reading, setReading] = useState("rest");
+  const mount = useCallback((el: HTMLDivElement) => {
+    const figure = draw(el, { label, intensity: 0.2, onRead: setReading });
+    return () => figure.destroy();
+  }, [draw, label]);
+  return <>
+    <div ref={mount} className="aspect-[5/4]" />
+    {readOut && <p aria-hidden="true" className="h-4 font-mono text-xs text-text-tertiary">{reading}</p>}
+  </>;
 }
 
 // A figure only illustrates. When its chunk fails to load, or the browser

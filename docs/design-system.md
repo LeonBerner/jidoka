@@ -436,26 +436,39 @@ The mark is an andon cord hanging from its rail: the cord any worker may pull to
 ## Hairline figures
 
 [Hairline](https://www.npmjs.com/package/@lucasmarkes/hairline) figures are allowed in two places only: **empty
-states** (a list with nothing in it yet) and **sign-in**. Never on a screen that shows data, never two on one
-screen, never as decoration in a panel. Use a figure from `@lucasmarkes/hairline` first; draw a new one with
+states** (a list with nothing in it yet) and **sign-in**. Never in a list that shows data, never on a list a filter or
+a view has narrowed to nothing (it is not empty, so it says how to widen it instead), never two on one screen, never as
+decoration in a panel. Home's Needs you is the one empty state on a screen that may show data elsewhere: nothing
+waiting on you is the news Home exists to give. Use a figure from `@lucasmarkes/hairline` first; draw a new one with
 `/hairline-create` only when no library figure fits, and say why in the PR. The mock for this page has no figure,
 because none of what it shows is an empty state.
 
 | Moment | Figure | Why |
 | --- | --- | --- |
-| No jobs yet | Basket | An empty wire basket: the bin work arrives in, with nothing in it. |
+| Nothing waits on you (Home's Needs you) | Andon, Jidoka's own | A signal tower with every lamp dark. The lamp under the pointer lifts, and the read-out counts what waits on it: nothing. |
+| No jobs yet | Line, Jidoka's own | A bare conveyor. Under the pointer the belt runs, and slows over a slot so the read-out can name it and what it holds: nothing. |
+| No runners connected | Rack, Jidoka's own | An empty rack. The rails near the pointer slide out, and every slot they offer is bare. |
+| No evals yet | Balance, Jidoka's own | Two empty pans, live and staged. The beam tips toward the pointer's side, and that pan lights. |
 | No automations yet | Relay | A hub passing a signal down its branches, hop by hop: work that starts itself. |
-| No runners connected | Plug | A plug on the floor, short of its socket: nothing is connected. |
 | No repositories connected | Branches | A commit graph: the repository a job works on. |
 | No projects yet | Drawer | A filing cabinet whose drawer holds nothing yet. |
 | Sign-in | Padlock | The lock you open by signing in. |
 
 - A page never imports Hairline. It passes `figure="<moment>"` to `EmptyState`; sign-in renders `Figure` itself.
   Both live in `components/ui/`, and `figure.tsx` holds the table above.
-- Every figure has a `label`, its accessible name, and an `intensity` of 0.2. None is given `play`, and none of the
-  six plays on its own, so a figure moves only under the pointer, and under `prefers-reduced-motion` not even then.
-- Hairline is one chunk, loaded the first time a figure shows. Until it arrives the figure holds its 5:4 box, and
-  if it fails the empty state keeps its words.
+- An empty state with a figure stacks it over its words, centred: the figure 240px wide, its read-out in mono under
+  it (`rest`, or what is under the pointer, such as `slot 3 · 0`), then the heading, the text and at most one action.
+  Without a figure an empty state is set left. Sign-in's figure has no read-out.
+- Jidoka's own four live in `components/hairline/`. They were drawn for the redesign, because no library figure
+  says an andon, a line, a rack or an eval, and they run on the library's own drawing kernel. The package does not
+  export that kernel, so `kernel.js` is a copy of it, unchanged: its first line is the sha256 of the lines from the
+  second to `/* /hairline kernel */`, and the one line after that exports it. `LICENSE` is the library's MIT notice. `index.js` mounts a figure the way the package does, and `index.d.ts`
+  types it.
+- Every figure has a `label`, its accessible name, and an `intensity` of 0.2; Jidoka's own map it onto their range
+  the way the package does. None is given `play`, and none plays on its own, so a figure moves only under the
+  pointer, and under `prefers-reduced-motion` not even then. The line's belt stands still until the pointer comes.
+- A figure's code is loaded the first time it shows: Jidoka's own four in one chunk, the library's in another.
+  Until it arrives the figure holds its 5:4 box, and if it fails the empty state keeps its words.
 - `styles.css` maps `--hairline-plate` to `--color-background-surface`, `--hairline-hi` to `--color-text-secondary`,
   `--hairline-edge` to `--color-border-control`, `--hairline-mid` to `--color-border-strong` and `--hairline-lo` to
   `--color-border-subtle`, so a figure follows dark and light. The plate must be the colour the figure sits on:

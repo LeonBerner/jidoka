@@ -8,7 +8,7 @@ export function EvalsPage() {
       <h1 className="text-lg font-medium text-balance">Evals</h1>
       <p className="text-sm text-text-secondary">Try a change to the factory on past jobs before you reload it</p>
     </header>
-    <EmptyState title="No evals yet">
+    <EmptyState title="No evals yet" figure="evals">
       <p>An eval replays past jobs with a candidate factory, such as your edits not yet reloaded, and compares what each replay does with what its job did on the live factory.</p>
     </EmptyState>
   </div>;
