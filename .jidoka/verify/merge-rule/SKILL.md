@@ -9,6 +9,7 @@ covers:
   - internal/ship/gate.go#gateBlocker
   - internal/ship/review.go#mergeBlocker
   - internal/ship/tripwire.go#TripwireFindings
+  - internal/ship/tripwire.go#diffLines
   - internal/ship/push.go#Push
   - internal/engine/merge_gate.go
   - internal/engine/engine.go#Engine.Complete
@@ -36,8 +37,9 @@ actors to model. A search that calls the real functions cannot drift from them.
   no merge gate verdict merges only when its merge step has no `--require-gate`. The merge names
   the head the review saw or the one Jidoka's own branch update made, and that head is the pull
   request's head. A new head after a branch update is the update's only when its parents are the
-  old head and a commit on the base branch, as the forge reports them. Every check on it passed, every check seen before a branch update came back on
-  it, and the tripwire found nothing in the forge's diff. The control plane reads the merge step's
+  old head and a commit on the base branch, as the forge reports them, and the pull request's diff
+  makes the edits it made at the old head. Every check on it passed, every check seen before a
+  branch update came back on it, and the tripwire found nothing in the forge's diff. The control plane reads the merge step's
   flags from the factory, never from the run, and applies its own `github.auto_merge` at the
   hand-off and at every look. Harm if broken: a change that no review or merge gate approved, or
   whose checks failed or never ran, lands on the base branch.
@@ -63,15 +65,16 @@ verdict or each decision at each risk, each review verdict or none, with and wit
 `--without-review`, and a head or none. They start 18 distinct watches, and the search runs each to
 a fixed point. Between two looks it tries each change a forge can show: one or three minutes
 passing, a check registering, passing or failing, each merge state, a person's push with or without
-its checks or a conflict, at any time and so also while a branch update lands, and a branch update's
-head showing as a merge of the old head and the base. Within a look it tries every answer to
-each call the look makes: a clean diff, a tripwire hit or a diff it cannot read; a merge, or a
-refusal followed by each merge state or a person's push; and a branch update, a conflict, a
-conflict after a person's push or another refusal. States are compared with each wait reduced to
-how long it has run, capped at `StartGrace`, the longest any wait lasts. Branch updates stop at
-three, as `LookOnce` stops them, and a person pushes twice at most, because a watch that names a
-head leaves the pull request open after one push. The search takes about 31,600 looks in under a
-tenth of a second.
+its checks or a conflict, at any time and so also while a branch update lands, a branch update's
+head showing as a merge of the old head and the base with the same edits at other lines, and, while
+an update lands, a person's merge of the old head and the base with edits of their own. Within a
+look it tries every answer to each call the look makes: the head's diff, a tripwire hit or a diff it
+cannot read; a merge, or a refusal followed by each merge state or a person's push; and a branch
+update, a conflict, a conflict after a person's push or another refusal. States are compared with
+each wait reduced to how long it has run, capped at `StartGrace`, the longest any wait lasts.
+Branch updates stop at three, as `LookOnce` stops them, and a person pushes twice at most, because a
+watch that names a head leaves the pull request open after one push. The search takes about 34,700
+looks in under a tenth of a second.
 
 The engine tests run 153 cases, each a fresh engine on SQLite, in about a second. They try each run
 kind, three pipelines, four hand-offs and three forge heads for the second property; the head the
@@ -85,8 +88,11 @@ only messages. It checks the third property on watches that name a head, because
 names the merge gate run's head in every watch it starts, which the engine test checks.
 
 The search takes the forge's word for each head's parents and for which commits are on the base
-branch, which `Parents` and `OnBase` read, and the adapters' tests check against real commits. A
-person's push is a commit on top of the branch. The check reads a head's parents, not its files.
+branch, which `Parents` and `OnBase` read, and the adapters' tests check against real commits. It
+also takes the pull request's diff, which `Diff` reads, for the diff at the head the forge reports.
+A person's push is a commit on top of the branch that leaves the diff as it was, as an empty commit
+does, so only its parents show it, or a merge of the old head and the base with edits of their own,
+so only the diff shows it. A push that changes both is caught by either rule.
 
 ## Done when
 
@@ -104,6 +110,9 @@ person's push is a commit on top of the branch. The check reads a head's parents
   - `mutants/lookonce-adopts-any-head-after-an-update.patch`: `LookOnce` takes the first new head
     after a branch update for the update's own without reading its parents. Caught by "a merge
     needs auto-merge, a low-risk gate and passing checks at the head".
+  - `mutants/lookonce-adopts-an-update-that-changed-the-diff.patch`: `LookOnce` takes a merge of
+    the old head and the base for the update's own without comparing the pull request's diff.
+    Caught by "a merge needs auto-merge, a low-risk gate and passing checks at the head".
   - `mutants/lookonce-merges-past-the-tripwire.patch`: `LookOnce` holds a pull request only for
     more than one tripwire finding. Caught by "a merge needs auto-merge, a low-risk gate and
     passing checks at the head".

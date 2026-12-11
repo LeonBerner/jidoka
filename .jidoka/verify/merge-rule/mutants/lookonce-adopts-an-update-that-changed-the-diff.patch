@@ -1,0 +1,25 @@
+Breaks: LookOnce takes a merge of the old head and the base for the branch update's own without comparing the pull request's diff, so a merge a person pushed with edits of their own merges unreviewed.
+Expect: a merge needs auto-merge, a low-risk gate and passing checks at the head: broken
+
+diff --git a/internal/ship/watch.go b/internal/ship/watch.go
+index 654c468..e4b3c30 100644
+--- a/internal/ship/watch.go
++++ b/internal/ship/watch.go
+@@ -176,16 +176,13 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time)
+ 		if !updated {
+ 			return leaveOpen(pr, "the branch has commits pushed after Jidoka updated it"), nil
+ 		}
+-		diff, err := pull.Diff(ctx)
++		_, err = pull.Diff(ctx)
+ 		if err != nil {
+ 			if isTransient(ctx, err) {
+ 				return waiting(watch), err
+ 			}
+ 			return leaveOpen(pr, "the pull request's diff could not be read after the branch update: "+err.Error()), nil
+ 		}
+-		if editsOf(diff) != watch.OldEdits {
+-			return leaveOpen(pr, "the pull request's diff changed after Jidoka updated the branch"), nil
+-		}
+ 		watch.OldHead, watch.OldEdits, watch.Since, watch.Head, watch.UnknownSince = "", "", now, pr.HeadSHA, time.Time{}
+ 	}
+ 	if watch.Head != "" && pr.HeadSHA != watch.Head {

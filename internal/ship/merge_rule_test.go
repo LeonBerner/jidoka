@@ -89,18 +89,21 @@ type pull struct {
 	pushes int
 	// parents are the head commit's parents.
 	parents [2]string
+	// patch is the forge's diff of the head against the base.
+	patch string
 }
 
 // baseHead is the base branch's head, which a branch update merges in.
 const baseHead = "base"
 
-// push has a person push a commit on top of the branch. While a branch update
-// lands, the branch already ends in the update's commit, though no look has
-// seen it.
+// push has a person push a commit on top of the branch that leaves its diff
+// as it was, as an empty commit does, so only its parents tell it from the
+// head under it. While a branch update lands, the branch already ends in the
+// update's commit, though no look has seen it.
 func (p *pull) push(checks checks, merge forge.MergeState) {
 	parent := p.head
 	if p.landing {
-		parent = updateHead(p.updates)
+		parent, p.patch = updateHead(p.updates), updatedEdit
 	}
 	p.pushes++
 	p.head, p.parents, p.checks, p.merge, p.landing = pushHead(p.pushes), [2]string{parent}, checks, merge, false
@@ -127,8 +130,16 @@ func events(p pull) []event {
 	}
 	if p.landing {
 		all = append(all, event{"the branch update's head shows", time.Minute, func(p *pull) {
-			p.head, p.parents, p.checks, p.merge, p.landing = updateHead(p.updates), [2]string{p.head, baseHead}, noChecks, forge.MergeReady, false
+			p.head, p.parents, p.patch, p.checks, p.merge, p.landing = updateHead(p.updates), [2]string{p.head, baseHead}, updatedEdit, noChecks, forge.MergeReady, false
 		}})
+		// A merge of the old head and the base that a person made has the
+		// parents of the update's own, so only its diff tells it apart.
+		if p.pushes < maxPushes {
+			all = append(all, event{"a person pushes a merge of the old head and the base with edits of their own", time.Minute, func(p *pull) {
+				p.pushes++
+				p.head, p.parents, p.patch, p.checks, p.merge, p.landing = pushHead(p.pushes), [2]string{p.head, baseHead}, personEdit, noChecks, forge.MergeReady, false
+			}})
+		}
 	}
 	// A person may push at any time, even while a branch update lands.
 	if p.pushes < maxPushes {
@@ -148,8 +159,13 @@ func events(p pull) []event {
 	return all
 }
 
+// The diffs the forge shows: the reviewed edit, the same edit at other lines
+// after a branch update, the edit with a person's own added, and a tripwire
+// hit.
 const (
 	codeEdit     = "diff --git a/main.go b/main.go\n--- a/main.go\n+++ b/main.go\n@@ -1 +1 @@\n-package main\n+package main // edited\n"
+	updatedEdit  = "diff --git a/main.go b/main.go\n--- a/main.go\n+++ b/main.go\n@@ -1,2 +1,2 @@\n-package main\n+package main // edited\n import \"os\"\n"
+	personEdit   = "diff --git a/main.go b/main.go\n--- a/main.go\n+++ b/main.go\n@@ -1 +1,2 @@\n-package main\n+package main // edited\n+import \"net\"\n"
 	workflowEdit = "diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml\n--- a/.github/workflows/ci.yml\n+++ b/.github/workflows/ci.yml\n@@ -1 +1 @@\n-on: push\n+on: pull_request\n"
 )
 
@@ -219,7 +235,7 @@ func (f *fakePull) Diff(context.Context) (string, error) {
 	case "unreadable":
 		return "", forge.Classify(forge.Permanent, errors.New("the diff is too large"))
 	}
-	return codeEdit, nil
+	return f.patch, nil
 }
 
 func (f *fakePull) Merge(_ context.Context, head string) (string, error) {
@@ -285,9 +301,9 @@ type node struct {
 // capped at StartGrace, the longest any wait lasts. LookOnce reads them so.
 type state struct {
 	pull
-	hold, head, oldHead, seen string
-	updates                   int
-	since, unknown            time.Duration
+	hold, head, oldHead, oldEdits, seen string
+	updates                             int
+	since, unknown                      time.Duration
 }
 
 func stateOf(n node) state {
@@ -296,7 +312,7 @@ func stateOf(n node) state {
 		unknown = min(n.now.Sub(n.watch.UnknownSince), StartGrace)
 	}
 	return state{
-		pull: n.pull, hold: n.watch.Hold, head: n.watch.Head, oldHead: n.watch.OldHead,
+		pull: n.pull, hold: n.watch.Hold, head: n.watch.Head, oldHead: n.watch.OldHead, oldEdits: n.watch.OldEdits,
 		seen: strings.Join(n.watch.Seen, ","), updates: n.watch.Updates,
 		since: min(n.now.Sub(n.watch.Since), StartGrace), unknown: unknown,
 	}
@@ -316,7 +332,7 @@ type observed struct {
 // reaches, and calls visit with each look. It returns how many looks it took.
 func explore(t *testing.T, watch Watch, visit func(observed)) int {
 	t.Helper()
-	start := node{pull: pull{head: reviewed, merge: forge.MergeReady}, watch: watch, now: watch.Since}
+	start := node{pull: pull{head: reviewed, merge: forge.MergeReady, patch: codeEdit}, watch: watch, now: watch.Since}
 	visited := map[state]bool{stateOf(start): true}
 	queue := []node{start}
 	looks := 0
@@ -466,8 +482,8 @@ func broken(property, what string, trace []string) string {
 
 func requireTripwireHit(t *testing.T) {
 	t.Helper()
-	if len(TripwireFindings(workflowEdit)) == 0 || len(TripwireFindings(codeEdit)) != 0 {
-		t.Fatal("the search's tripwire hit must be one TripwireFindings reports, and its clean diff one it does not")
+	if len(TripwireFindings(workflowEdit)) == 0 || len(TripwireFindings(codeEdit)) != 0 || len(TripwireFindings(updatedEdit)) != 0 || len(TripwireFindings(personEdit)) != 0 {
+		t.Fatal("the search's tripwire hit must be one TripwireFindings reports, and its clean diffs ones it does not")
 	}
 }
 
@@ -499,6 +515,7 @@ func TestMergeRuleMergesOnlyAnApprovedHeadWithPassingChecks(t *testing.T) {
 		"a branch that fell behind after three updates, left open": false,
 		"a hand-off that may merge, left open by a person's push":  false,
 		"a person's push while a branch update landed, left open":  false,
+		"a person's merge of the old head and the base, left open": false,
 	}
 	looks := 0
 	for _, key := range keys {
@@ -522,6 +539,7 @@ func TestMergeRuleMergesOnlyAnApprovedHeadWithPassingChecks(t *testing.T) {
 			found.see("a branch that fell behind after three updates, left open", o.before.updates == maxBranchUpdates && o.before.merge == forge.MergeBehind && o.look.Outcome == LeftOpen)
 			found.see("a hand-off that may merge, left open by a person's push", key.hold == "" && key.head != "" && pushed(o.fake.head) && o.look.Outcome == LeftOpen)
 			found.see("a person's push while a branch update landed, left open", o.watch.OldHead != "" && pushed(o.before.head) && o.look.Outcome == LeftOpen)
+			found.see("a person's merge of the old head and the base, left open", o.watch.OldHead != "" && pushed(o.before.head) && o.before.parents == [2]string{o.watch.OldHead, baseHead} && slices.Equal(o.fake.said, []string{"clean"}) && o.look.Outcome == LeftOpen)
 		})
 		if firstMerge == nil {
 			continue

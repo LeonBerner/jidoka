@@ -18,12 +18,15 @@ type fakeGitHub struct {
 	views  []forge.PullRequest
 	checks [][]forge.Check
 	// refuse is what GitHub answers to each merge; "" merges.
-	refuse     []string
-	mergeSHA   string
-	mergeErr   error
-	updateErr  error
-	diff       string
-	diffErr    error
+	refuse    []string
+	mergeSHA  string
+	mergeErr  error
+	updateErr error
+	diff      string
+	diffErr   error
+	// diffs are each head's diff. Diff answers for the head the last Read
+	// returned, or with diff for a head that has none.
+	diffs      map[string]string
 	readErr    error
 	readErrs   []error
 	merged     []string // the head commits merges named
@@ -85,6 +88,11 @@ func (f *fakeGitHub) Merge(_ context.Context, head string) (string, error) {
 func (f *fakeGitHub) Name() string { return "GitHub" }
 
 func (f *fakeGitHub) Diff(context.Context) (string, error) {
+	if f.viewCount > 0 {
+		if diff, ok := f.diffs[f.views[min(f.viewCount, len(f.views))-1].HeadSHA]; ok {
+			return diff, f.diffErr
+		}
+	}
 	return f.diff, f.diffErr
 }
 
@@ -222,22 +230,199 @@ func TestLookUpdatesABranchThatFellBehindAndMergesItsNewHead(t *testing.T) {
 // update. A commit pushed on top of the update, or a merge of anything else,
 // leaves the pull request for a person, whatever its checks say.
 func TestLookAdoptsOnlyTheMergeABranchUpdateMade(t *testing.T) {
-	watch := Watch{Since: start, OldHead: "sha1", Head: "sha1", Seen: []string{"test", "lint"}, Updates: 1}
 	for name, parents := range map[string][]string{
 		"a commit on top of the update":                  {"sha2"},
 		"a merge of another branch":                      {"sha1", "other"},
 		"a merge of the base into another":               {"sha0", "base1"},
 		"a merge of the old head and the base, and more": {"sha1", "base1", "other"},
 	} {
-		github := &fakeGitHub{views: []forge.PullRequest{open("sha3", forge.MergeReady)}, checks: [][]forge.Check{passed}, parents: map[string][]string{"sha3": parents}, base: []string{"base1"}}
-		got := look(t, github, watch, start.Add(time.Minute))
+		github := updatedTo("sha3", parents)
+		got := look(t, github, updated(t, github), start.Add(time.Minute))
 		if got.Outcome != LeftOpen || got.Message != "Left open: the branch has commits pushed after Jidoka updated it. https://github.com/o/r/pull/7" || len(github.merged) != 0 {
 			t.Fatalf("%s: look = %+v, merged %v", name, got, github.merged)
 		}
 	}
-	github := &fakeGitHub{views: []forge.PullRequest{open("sha3", forge.MergeReady)}, checks: [][]forge.Check{passed}, parents: map[string][]string{"sha3": {"base1", "sha1"}}, base: []string{"base1"}}
-	if got := look(t, github, watch, start.Add(time.Minute)); got.Outcome != Merged || !slices.Equal(github.merged, []string{"sha3"}) {
+	github := updatedTo("sha3", []string{"base1", "sha1"})
+	if got := look(t, github, updated(t, github), start.Add(time.Minute)); got.Outcome != Merged || !slices.Equal(github.merged, []string{"sha3"}) {
 		t.Fatalf("the update's own merge: look = %+v, merged %v", got, github.merged)
+	}
+}
+
+// updatedTo is a pull request at sha1 that fell behind its base, and whose
+// head then moves to head, a commit with parents, with every check passed.
+func updatedTo(head string, parents []string) *fakeGitHub {
+	return &fakeGitHub{
+		views:   []forge.PullRequest{open("sha1", forge.MergeBehind), open(head, forge.MergeReady)},
+		checks:  [][]forge.Check{passed},
+		parents: map[string][]string{head: parents},
+		base:    []string{"base1"},
+	}
+}
+
+// updated takes the look that brings github's branch up to date, and returns
+// the watch it keeps.
+func updated(t *testing.T, github *fakeGitHub) Watch {
+	t.Helper()
+	got := look(t, github, Watch{Since: start, Head: "sha1"}, start)
+	if got.Outcome != Waiting || got.Watch.OldHead != "sha1" || github.updates != 1 {
+		t.Fatalf("the look that updates the branch = %+v, updates %d", got, github.updates)
+	}
+	return got.Watch
+}
+
+// The pull request's diff before a branch update: two hunks in main.go, a
+// renamed file, a file whose unchanged last line has no newline, and a
+// binary file.
+const diffBeforeUpdate = `diff --git a/main.go b/main.go
+index 1111111..2222222 100644
+--- a/main.go
++++ b/main.go
+@@ -10,7 +10,8 @@ func main() {
+ a := 1
+ b := 2
+ c := 3
+-fmt.Println(a)
++fmt.Println(a, b)
++fmt.Println(c)
+ d := 4
+ e := 5
+ f := 6
+@@ -40,6 +41,7 @@ func helper() {
+ x := 1
+ y := 2
+ z := 3
++return
+ u := 4
+ v := 5
+ w := 6
+diff --git a/old.go b/new.go
+similarity index 90%
+rename from old.go
+rename to new.go
+index 3333333..4444444 100644
+--- a/old.go
++++ b/new.go
+@@ -1,3 +1,3 @@
+ package x
+-var a = 1
++var a = 2
+ func f() {}
+diff --git a/notes.txt b/notes.txt
+index 5555555..6666666 100644
+--- a/notes.txt
++++ b/notes.txt
+@@ -1,2 +1,3 @@
++zero
+ one
+ two
+\ No newline at end of file
+diff --git a/logo.png b/logo.png
+index 7777777..8888888 100644
+Binary files a/logo.png and b/logo.png differ
+`
+
+// The same edits once the update merged a base that changed lines near them:
+// other line numbers, unchanged lines, blob ids and rename similarity.
+const diffAfterUpdate = `diff --git a/main.go b/main.go
+index 9999999..aaaaaaa 100644
+--- a/main.go
++++ b/main.go
+@@ -15,7 +15,8 @@ func main() {
+ a := 10
+ b := 2
+ c := 3
+-fmt.Println(a)
++fmt.Println(a, b)
++fmt.Println(c)
+ d := 4
+ e := 5
+ f := 6
+@@ -48,6 +49,7 @@ func helper(name string) {
+ x := 1
+ y := 2
+ z := 3
++return
+ u := 4
+ v := 5
+ w := 60
+diff --git a/old.go b/new.go
+similarity index 85%
+rename from old.go
+rename to new.go
+index bbbbbbb..ccccccc 100644
+--- a/old.go
++++ b/new.go
+@@ -1,3 +1,3 @@
+ package x
+-var a = 1
++var a = 2
+ func f() {}
+diff --git a/notes.txt b/notes.txt
+index ddddddd..eeeeeee 100644
+--- a/notes.txt
++++ b/notes.txt
+@@ -1,2 +1,3 @@
++zero
+ one
+ two
+diff --git a/logo.png b/logo.png
+index 7777777..8888888 100644
+Binary files a/logo.png and b/logo.png differ
+`
+
+// A branch update's merge counts as Jidoka's own only when the pull request's
+// diff makes the same edits it made before the update. Line numbers and the
+// unchanged lines around the edits may differ, since the base moved.
+func TestLookAdoptsABranchUpdateOnlyWhenThePullRequestsDiffIsUnchanged(t *testing.T) {
+	edit := func(replacements ...string) string {
+		return strings.NewReplacer(replacements...).Replace(diffAfterUpdate)
+	}
+	for _, tc := range []struct {
+		name    string
+		after   string
+		adopted bool
+	}{
+		{"the same edits at other lines", diffAfterUpdate, true},
+		{"an added line more", edit("@@ -15,7 +15,8 @@", "@@ -15,7 +15,9 @@", "+fmt.Println(c)\n", "+fmt.Println(c)\n+fmt.Println(d)\n"), false},
+		{"a removed line fewer", edit("@@ -15,7 +15,8 @@", "@@ -15,6 +15,8 @@", "-fmt.Println(a)\n", ""), false},
+		{"an added line moved past an unchanged one", edit("+fmt.Println(c)\n d := 4\n", " d := 4\n+fmt.Println(c)\n"), false},
+		{"an added line that ends in CRLF", edit("+return\n", "+return\r\n"), false},
+		{"a binary file with other contents", edit("index 7777777..8888888", "index 7777777..fffffff"), false},
+		{"a mode change", edit("diff --git a/main.go b/main.go\n", "diff --git a/main.go b/main.go\nold mode 100644\nnew mode 100755\n"), false},
+		{"a file more", diffAfterUpdate + "diff --git a/extra.go b/extra.go\nnew file mode 100644\nindex 0000000..1234567\n--- /dev/null\n+++ b/extra.go\n@@ -0,0 +1 @@\n+package x\n", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			github := updatedTo("sha2", []string{"sha1", "base1"})
+			github.diffs = map[string]string{"sha1": diffBeforeUpdate, "sha2": tc.after}
+			got := look(t, github, updated(t, github), start.Add(time.Minute))
+			if tc.adopted {
+				if got.Outcome != Merged || !slices.Equal(github.merged, []string{"sha2"}) {
+					t.Fatalf("look = %+v, merged %v", got, github.merged)
+				}
+				return
+			}
+			if got.Outcome != LeftOpen || got.Steward != nil || got.Message != "Left open: the pull request's diff changed after Jidoka updated the branch. https://github.com/o/r/pull/7" || len(github.merged) != 0 {
+				t.Fatalf("look = %+v, merged %v", got, github.merged)
+			}
+		})
+	}
+}
+
+// A diff that cannot be read after a branch update leaves the pull request
+// for a person, and one that fails for a moment is read again on the next
+// look, from the same watch.
+func TestLookDoesNotAdoptABranchUpdateWhoseDiffCannotBeRead(t *testing.T) {
+	github := updatedTo("sha2", []string{"sha1", "base1"})
+	watch := updated(t, github)
+	github.diffErr = forge.Classify(forge.Transient, errors.New("timeout"))
+	got, err := LookOnce(t.Context(), github, watch, start.Add(time.Minute))
+	if err == nil || got.Outcome != Waiting || got.Watch.OldHead != "sha1" || got.Watch.Head != "sha1" {
+		t.Fatalf("look = %+v, err %v", got, err)
+	}
+	github.diffErr = errors.New("diff too large")
+	got = look(t, github, got.Watch, start.Add(2*time.Minute))
+	if got.Outcome != LeftOpen || len(github.merged) != 0 || !strings.Contains(got.Message, "diff too large") {
+		t.Fatalf("look = %+v, merged %v", got, github.merged)
 	}
 }
 
@@ -452,8 +637,10 @@ func TestLookReturnsTransientUpdateBranchErrorsForRetry(t *testing.T) {
 
 func TestLookPreservesNormalizedWatchAcrossTransientMergeError(t *testing.T) {
 	want := forge.Classify(forge.Transient, errors.New("gh merge pull request failed (timeout): signal: killed"))
-	github := &fakeGitHub{views: []forge.PullRequest{open("sha2", forge.MergeReady)}, checks: [][]forge.Check{passed}, mergeErr: want, parents: map[string][]string{"sha2": {"sha1", "base1"}}, base: []string{"base1"}}
-	got, err := LookOnce(t.Context(), github, Watch{Since: start, OldHead: "sha1", Head: "sha1", Updates: 1}, start.Add(time.Minute))
+	github := updatedTo("sha2", []string{"sha1", "base1"})
+	watch := updated(t, github)
+	github.mergeErr = want
+	got, err := LookOnce(t.Context(), github, watch, start.Add(time.Minute))
 	if !errors.Is(err, want) {
 		t.Fatalf("err = %v, want %v", err, want)
 	}
