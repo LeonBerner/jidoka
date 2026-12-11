@@ -473,6 +473,8 @@ internal/jobs/store    owns the jobs table and what hangs off a job (its log, it
 internal/runs          a run's lifecycle as one pure state machine
 internal/runs/store    owns the runs table and what a run saves (events, progress, stages, patch, checkpoint, the change it measured); the jobs store calls it inside the transactions that change a job and its run together
 internal/insights      the dashboard's stats, the ledger, each job's figures and eval reports; owns no table and reads facts from the jobs store and the runs store, joining them in Go
+internal/lessons       lessons from corrections, pure: which corrections on a merged job count (Corrections) and what a lessons pass proposes (Plan)
+internal/lessons/store owns the lessons, their evidence and the merged jobs a pass read, recording what Plan decides
 internal/traces        a job as one OpenTelemetry trace: the span model, derived span IDs and pure builders from stored facts (ADR 0011); its otlp package exports spans to an OTLP/HTTP collector
 internal/database      opens SQLite or PostgreSQL, migrates the schema, and hands out the pool and transactions that each module's generated queries run on; it owns the leader leases and no module's tables
 internal/identity      owns users, sessions, invites, API tokens and the state of a GitHub sign-in

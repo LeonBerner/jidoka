@@ -8,6 +8,7 @@ unit internal/config
 unit internal/forge
 unit internal/harness
 unit internal/jobs
+unit internal/lessons
 unit internal/runs
 unit internal/tools/sqlcshare
 unit internal/traces
@@ -35,6 +36,7 @@ contract internal/identity
 contract internal/insights
 contract internal/jobs/store
 contract internal/kuberunner
+contract internal/lessons/store
 contract internal/runner
 contract internal/runs/store
 contract internal/sandbox

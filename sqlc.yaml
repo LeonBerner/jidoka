@@ -171,3 +171,26 @@ sql:
         sql_package: database/sql
         emit_interface: true
         omit_unused_structs: true
+  # lessons
+  - engine: sqlite
+    schema: internal/database/migrations/sqlite
+    queries:
+      - internal/lessons/store/queries/shared.sql
+    gen:
+      go:
+        package: sqlitedb
+        out: internal/lessons/store/internal/sqlitedb
+        sql_package: database/sql
+        emit_interface: true
+        omit_unused_structs: true
+  - engine: postgresql
+    schema: internal/database/migrations/postgres
+    queries:
+      - internal/lessons/store/queries/shared.sql
+    gen:
+      go:
+        package: postgresdb
+        out: internal/lessons/store/internal/postgresdb
+        sql_package: database/sql
+        emit_interface: true
+        omit_unused_structs: true

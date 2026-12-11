@@ -91,6 +91,25 @@ The exact factory and run settings a run was queued with, kept so a reload never
 a run already queued. An eval job keeps its candidate's snapshot for every run.
 _Avoid_: pin, version
 
+**Correction**:
+Something a person did to change what an agent did on a job that merged: a review comment or
+a reply that a commit or a run followed before the merge, or a commit of their own on the
+job's branch. Only people who may start jobs make corrections.
+_Avoid_: feedback, review, intervention
+
+**Lesson**:
+One thing people keep correcting, kept with every piece of its evidence: the job, the pull
+request link and the exact quote. A lesson is a candidate until its evidence comes from enough
+jobs, then proposed in a pull request a person merges or closes. It is a project's when all of
+its evidence comes from that project, and shared otherwise.
+_Avoid_: memory, observation, learned rule, insight
+
+**Lessons pass**:
+A job that reads the corrections on jobs merged since the last pass, groups them into lessons,
+and opens one factory pull request with the lessons that qualify and the rules that no longer
+earn their place. It runs as an automation, weekly by default.
+_Avoid_: learning run, retro, reflection
+
 ## Skills
 
 **Skill**:
