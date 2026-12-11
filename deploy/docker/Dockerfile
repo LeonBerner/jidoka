@@ -43,15 +43,18 @@ CMD ["inside", "run"]
 
 # Jidoka in one container, ghcr.io/leonberner/jidoka: the control plane runs as
 # jidoka (UID 7331) and owns /data, and a local runner runs as root and starts
-# each step as jidoka-step (UID 1000). No program in it is setuid, so a step
-# has no way back to another user. See docs/docker.md.
+# the steps of each run as a step user of its own. The entrypoint creates them
+# at start, one for each slot: jidoka-step-1 (UID 2001) to jidoka-step-N. The
+# runner image's node user (UID 1000) and its /source are removed, so no other
+# account is left for a step. No program in it is setuid, so a step has no way
+# back to another user. See docs/docker.md.
 FROM runner
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends tini bubblewrap && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 7331 jidoka \
     && useradd --uid 7331 --gid 7331 --home-dir /data --no-create-home --shell /usr/sbin/nologin jidoka \
-    && groupmod --new-name jidoka-step node \
-    && usermod --login jidoka-step --home /home/jidoka-step --shell /usr/sbin/nologin node \
+    && userdel --remove node \
+    && rmdir /source \
     && install -d -o jidoka -g jidoka -m 0700 /data \
     && find / -xdev -type f -perm /6000 -exec chmod a-s {} +
 COPY deploy/docker/entrypoint.sh /usr/local/lib/jidoka/entrypoint.sh

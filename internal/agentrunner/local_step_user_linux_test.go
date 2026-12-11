@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"fmt"
 	"os"
+	"os/exec"
 	"os/user"
 	"path/filepath"
 	"strconv"
@@ -19,35 +20,50 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
-// stepUserRunner is a local runner, run as root, that starts every step as
-// nobody. Beside its data directory sit a 0600 token and a 0700 directory of
-// another user, the way a container keeps the runner's token and the control
-// plane's /data.
+// stepUserRunner is a local runner, run as root, that starts steps as the
+// users it is given, one for each slot. Beside its data directory sit a 0600
+// token and a 0700 directory of another user, the way a container keeps the
+// runner's token and the control plane's /data.
 type stepUserRunner struct {
-	local    *Local
-	stepUser *syscall.Credential
-	data     string
-	token    string
+	local *Local
+	// users are the step users, in the order runner.yaml names them.
+	users []*syscall.Credential
+	data  string
+	token string
 	// private belongs to another user, as /data belongs to the control plane.
 	private string
-	// output is where steps leave what they saw. nobody owns it.
+	// output is where steps leave what they saw. Every step user can write
+	// to it.
 	output string
 }
 
 // newStepUserRunner makes the runner, with the sandbox runner.yaml gives it.
-func newStepUserRunner(t *testing.T, sandbox config.Sandbox) stepUserRunner {
+// The runner kills every process of its step users, so it skips a user that
+// has a process running.
+func newStepUserRunner(t *testing.T, sandbox config.Sandbox, names ...string) stepUserRunner {
 	t.Helper()
 	if os.Geteuid() != 0 {
 		t.Skip("starting steps as another user needs root; CI runs these tests with sudo")
 	}
-	nobody, err := user.Lookup("nobody")
-	if err != nil {
-		t.Skipf("this host has no nobody user: %v", err)
+	var users []*syscall.Credential
+	for _, name := range names {
+		account, err := user.Lookup(name)
+		if err != nil {
+			t.Skipf("this host has no %s user: %v", name, err)
+		}
+		uid, _ := strconv.Atoi(account.Uid)
+		gid, _ := strconv.Atoi(account.Gid)
+		running, err := processesOf(uint32(uid))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(running) > 0 {
+			t.Skipf("%s runs processes %v here, which the runner would kill", name, running)
+		}
+		users = append(users, &syscall.Credential{Uid: uint32(uid), Gid: uint32(gid), Groups: []uint32{}})
 	}
-	uid, _ := strconv.Atoi(nobody.Uid)
-	gid, _ := strconv.Atoi(nobody.Gid)
 	// The parent of t.TempDir is private to root, so the runner lives where
-	// nobody can pass through to its own run.
+	// the step users can pass through to their own runs.
 	base, err := os.MkdirTemp("", "jidoka-step-user-")
 	if err != nil {
 		t.Fatal(err)
@@ -57,16 +73,20 @@ func newStepUserRunner(t *testing.T, sandbox config.Sandbox) stepUserRunner {
 		t.Fatal(err)
 	}
 	s := stepUserRunner{
-		stepUser: &syscall.Credential{Uid: uint32(uid), Gid: uint32(gid)},
-		data:     filepath.Join(base, "runner"),
-		token:    filepath.Join(base, "runner.token"),
-		private:  filepath.Join(base, "control-plane"),
-		output:   filepath.Join(base, "output"),
+		users:   users,
+		data:    filepath.Join(base, "runner"),
+		token:   filepath.Join(base, "runner.token"),
+		private: filepath.Join(base, "control-plane"),
+		output:  filepath.Join(base, "output"),
 	}
-	for _, directory := range []string{s.private, s.output} {
-		if err := os.Mkdir(directory, 0o700); err != nil {
-			t.Fatal(err)
-		}
+	if err := os.Mkdir(s.private, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(s.output, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(s.output, 0o1777); err != nil {
+		t.Fatal(err)
 	}
 	for path, body := range map[string]string{s.token: "runner secret", filepath.Join(s.private, "jobs.db"): "control plane secret"} {
 		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
@@ -76,16 +96,13 @@ func newStepUserRunner(t *testing.T, sandbox config.Sandbox) stepUserRunner {
 	if err := runner.Chown(s.private, &syscall.Credential{Uid: 7331, Gid: 7331}); err != nil {
 		t.Fatal(err)
 	}
-	if err := runner.Chown(s.output, s.stepUser); err != nil {
-		t.Fatal(err)
-	}
 	t.Setenv("GH_TOKEN", "fixture-github")
 	if sandbox.Enabled {
 		sandbox.Write = append(sandbox.Write, s.output)
 	}
-	s.local, err = NewLocal(config.Runner{DataDirectory: s.data, TokenFile: s.token, Slots: 1, StepUser: "nobody", Sandbox: sandbox})
+	s.local, err = NewLocal(config.Runner{DataDirectory: s.data, TokenFile: s.token, Slots: len(names), StepUsers: names, Sandbox: sandbox})
 	if err != nil && sandbox.Enabled && strings.Contains(err.Error(), "cannot sandbox steps") {
-		t.Skipf("bubblewrap cannot sandbox nobody's steps here: %v", err)
+		t.Skipf("bubblewrap cannot sandbox the step users' steps here: %v", err)
 	}
 	if err != nil {
 		t.Fatal(err)
@@ -123,8 +140,8 @@ func TestNewLocalRefusesAStepUserThatCannotReachItsRuns(t *testing.T) {
 	}
 	// t.TempDir's parent is private to root.
 	data := filepath.Join(t.TempDir(), "runner")
-	_, err := NewLocal(config.Runner{DataDirectory: data, Slots: 1, StepUser: "nobody"})
-	if want := "step_user: nobody cannot reach " + filepath.Join(data, "work"); err == nil || !strings.Contains(err.Error(), want) {
+	_, err := NewLocal(config.Runner{DataDirectory: data, Slots: 1, StepUsers: []string{"nobody"}})
+	if want := "step_users: nobody cannot reach " + filepath.Join(data, "work"); err == nil || !strings.Contains(err.Error(), want) {
 		t.Fatalf("error = %v, want %q", err, want)
 	}
 }
@@ -132,9 +149,9 @@ func TestNewLocalRefusesAStepUserThatCannotReachItsRuns(t *testing.T) {
 func TestStepsRunAsTheStepUserAndWriteTheirOwnRun(t *testing.T) {
 	for name, sandbox := range map[string]config.Sandbox{"unsandboxed": {}, "sandboxed": {Enabled: true}} {
 		t.Run(name, func(t *testing.T) {
-			s := newStepUserRunner(t, sandbox)
+			s := newStepUserRunner(t, sandbox, "nobody")
 			output := s.mustSucceed(t, `id -u; id -G; echo workspace > f && cat f; echo home > "$HOME/f" && cat "$HOME/f"; echo tmp > "${TMPDIR:-/tmp}/f-$$" && cat "${TMPDIR:-/tmp}/f-$$"`)
-			if want := fmt.Sprintf("%d\n%d\nworkspace\nhome\ntmp\n", s.stepUser.Uid, s.stepUser.Gid); output != want {
+			if want := fmt.Sprintf("%d\n%d\nworkspace\nhome\ntmp\n", s.users[0].Uid, s.users[0].Gid); output != want {
 				t.Fatalf("step saw:\n%s\nwant:\n%s", output, want)
 			}
 		})
@@ -142,7 +159,7 @@ func TestStepsRunAsTheStepUserAndWriteTheirOwnRun(t *testing.T) {
 }
 
 func TestAStepAsTheStepUserCannotReadTheRunnersTokenOrData(t *testing.T) {
-	s := newStepUserRunner(t, config.Sandbox{})
+	s := newStepUserRunner(t, config.Sandbox{}, "nobody")
 	for _, script := range []string{
 		"cat " + quote(s.token),
 		"ls " + quote(s.private),
@@ -159,24 +176,114 @@ func TestAStepAsTheStepUserCannotReadTheRunnersTokenOrData(t *testing.T) {
 	}
 }
 
-// A root runner without CAP_SYS_PTRACE cannot read the environment of the
-// step user's processes, where the mark of a detached one is.
-func TestAStepUsersDetachedProcessStopsWhenTheStepEnds(t *testing.T) {
-	s := newStepUserRunner(t, config.Sandbox{})
-	pidFile := filepath.Join(s.output, "pid")
-	s.mustSucceed(t, fmt.Sprintf("setsid sh -c 'echo $$ > %[1]s; exec sleep 600' </dev/null >/dev/null 2>&1 &\nwhile [ ! -s %[1]s ]; do sleep 0.05; done", pidFile))
-	body, err := os.ReadFile(pidFile)
+// Two runs going at once start their steps as two users. A step of one can
+// neither read the other's workspace or its processes' environment, nor
+// signal them.
+func TestARunCannotReachTheRunOfAnotherStepUser(t *testing.T) {
+	s := newStepUserRunner(t, config.Sandbox{}, "nobody", "daemon")
+	workspaceFile, pidFile, done := filepath.Join(s.output, "workspace"), filepath.Join(s.output, "pid"), filepath.Join(s.output, "done")
+	first := sandboxedRequest(fmt.Sprintf(`echo "the first run's work" > work.txt
+pwd > %[1]s
+exec env JIDOKA_TEST_SECRET=the-first-runs-secret sh -c 'echo $$ > %[2]s; while [ ! -e %[3]s ]; do sleep 0.05; done'`, workspaceFile, pidFile, done))
+	results := make(chan runner.RunResult, 1)
+	go func() { results <- s.local.Execute(t.Context(), first) }()
+	defer func() {
+		_ = os.WriteFile(done, nil, 0o644)
+		if result := <-results; result.State != runner.StateSucceeded {
+			t.Errorf("first run: result = %+v", result)
+		}
+	}()
+	pid := waitForPID(t, pidFile)
+	body, err := os.ReadFile(workspaceFile)
 	if err != nil {
 		t.Fatal(err)
 	}
-	pid, err := strconv.Atoi(strings.TrimSpace(string(body)))
+	workspace := strings.TrimSpace(string(body))
+
+	_, output := s.run(t, fmt.Sprintf(`ls %[1]s || echo "ls failed"
+cat %[1]s/work.txt || echo "cat failed"
+cat /proc/%[2]d/environ || echo "environ failed"
+kill -0 %[2]d || echo "kill failed"`, quote(workspace), pid))
+
+	// The first run's files and process were there to find.
+	if work, err := os.ReadFile(filepath.Join(workspace, "work.txt")); err != nil || string(work) != "the first run's work\n" || !running(pid) {
+		t.Fatalf("the first run's work = %q (%v), its step running = %t", work, err, running(pid))
+	}
+	for _, probe := range []string{"ls", "cat", "environ", "kill"} {
+		if !strings.Contains(output, probe+" failed\n") {
+			t.Errorf("%s succeeded on the first run; output:\n%s", probe, output)
+		}
+	}
+	if strings.Count(output, "Permission denied") != 3 || !strings.Contains(output, "Operation not permitted") || strings.Contains(output, "first run") || strings.Contains(output, "first-runs") {
+		t.Fatalf("a step of the second run reached the first run; output:\n%s", output)
+	}
+}
+
+// A root runner without CAP_SYS_PTRACE cannot read the environment of the
+// step user's processes, where the mark of a detached one is.
+func TestAStepUsersDetachedProcessStopsWhenTheStepEnds(t *testing.T) {
+	s := newStepUserRunner(t, config.Sandbox{}, "nobody")
+	pidFile := filepath.Join(s.output, "pid")
+	request := localRequest(
+		runnerv1.Step{Name: "detach", Run: fmt.Sprintf("setsid sh -c 'echo $$ > %[1]s; exec sleep 600' </dev/null >/dev/null 2>&1 &\nwhile [ ! -s %[1]s ]; do sleep 0.05; done", pidFile)},
+		runnerv1.Step{Name: "look", Run: fmt.Sprintf("cut -d' ' -f3 /proc/$(cat %s)/stat 2>/dev/null > %s || true", pidFile, filepath.Join(s.output, "state"))},
+	)
+	if result := s.local.Execute(t.Context(), request); result.State != runner.StateSucceeded {
+		t.Fatalf("result = %+v", result)
+	}
+	pid := waitForPID(t, pidFile)
+	defer syscall.Kill(pid, syscall.SIGKILL)
+	if state, _ := os.ReadFile(filepath.Join(s.output, "state")); len(state) > 0 && string(state) != "Z\n" {
+		t.Fatalf("detached process %d was in state %q when the next step ran", pid, state)
+	}
+}
+
+// A process that drops the mark of its step, so the step's own cleanup cannot
+// find it, still ends with its run.
+func TestAStepUsersProcessThatHidesFromItsStepEndsWithTheRun(t *testing.T) {
+	s := newStepUserRunner(t, config.Sandbox{}, "nobody")
+	pidFile := filepath.Join(s.output, "pid")
+	s.mustSucceed(t, fmt.Sprintf("env -u JIDOKA_PROCESS_OWNER setsid sh -c 'echo $$ > %[1]s; exec sleep 600' </dev/null >/dev/null 2>&1 &\nwhile [ ! -s %[1]s ]; do sleep 0.05; done", pidFile))
+	pid := waitForPID(t, pidFile)
+	defer syscall.Kill(pid, syscall.SIGKILL)
+	if running(pid) {
+		t.Fatalf("process %d outlived its run", pid)
+	}
+}
+
+// A process left running as a step user, as a crashed runner leaves its
+// steps, is gone before the next run on that user starts its first step.
+func TestAStepUsersLeftoverIsGoneBeforeTheNextRunStarts(t *testing.T) {
+	s := newStepUserRunner(t, config.Sandbox{}, "nobody")
+	leftover := exec.Command("setsid", "sh", "-c", "sleep 600 </dev/null >/dev/null 2>&1 & echo $!")
+	leftover.SysProcAttr = &syscall.SysProcAttr{Credential: s.users[0]}
+	out, err := leftover.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(string(out)))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer syscall.Kill(pid, syscall.SIGKILL)
-	for deadline := time.Now().Add(5 * time.Second); running(pid); time.Sleep(20 * time.Millisecond) {
+	if !running(pid) {
+		t.Fatalf("leftover %d is not running", pid)
+	}
+	if state := s.mustSucceed(t, fmt.Sprintf("cut -d' ' -f3 /proc/%d/stat 2>/dev/null || true", pid)); state != "" && state != "Z\n" {
+		t.Fatalf("leftover %d was in state %q when the run's first step started", pid, state)
+	}
+}
+
+// waitForPID waits for a step to write its PID to path, and returns it.
+func waitForPID(t *testing.T, path string) int {
+	t.Helper()
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		body, _ := os.ReadFile(path)
+		if pid, err := strconv.Atoi(strings.TrimSpace(string(body))); err == nil {
+			return pid
+		}
 		if time.Now().After(deadline) {
-			t.Fatalf("detached process %d outlived its step", pid)
+			t.Fatalf("no PID in %s", path)
 		}
 	}
 }
@@ -197,7 +304,7 @@ func running(pid int) bool {
 // control files.
 func TestACheckpointSavesAndRestoresAsTheStepUser(t *testing.T) {
 	for name, sandbox := range map[string]config.Sandbox{"unsandboxed": {}, "sandboxed": {Enabled: true}} {
-		t.Run(name, func(t *testing.T) { checkpointAsTheStepUser(t, newStepUserRunner(t, sandbox)) })
+		t.Run(name, func(t *testing.T) { checkpointAsTheStepUser(t, newStepUserRunner(t, sandbox, "nobody")) })
 	}
 }
 
@@ -206,7 +313,7 @@ func checkpointAsTheStepUser(t *testing.T, s stepUserRunner) {
 	if err := os.Rename(bareRemote(t), remote); err != nil {
 		t.Fatal(err)
 	}
-	if err := runner.Chown(remote, s.stepUser); err != nil {
+	if err := runner.Chown(remote, s.users[0]); err != nil {
 		t.Fatal(err)
 	}
 	first := localRequest(
@@ -232,5 +339,43 @@ echo "Chose a patch." > "$JIDOKA_DIR/assumptions.md"`},
 	resumed.Checkpoint = checkpoint
 	if result := s.local.Execute(t.Context(), resumed); result.State != runner.StateSucceeded {
 		t.Fatalf("result = %+v", result)
+	}
+}
+
+// /tmp is open to every step user, so a step's temporary files go to its own
+// run, where another step user cannot read them, and end with it.
+func TestAStepUsersTemporaryFilesStayInItsRun(t *testing.T) {
+	s := newStepUserRunner(t, config.Sandbox{}, "nobody", "daemon")
+	pathFile, done := filepath.Join(s.output, "temporary"), filepath.Join(s.output, "done")
+	request := sandboxedRequest(fmt.Sprintf(`umask 022
+temporary="${TMPDIR:-/tmp}/jidoka-test-$$"
+echo "the run's temporary secret" > "$temporary"
+echo "$temporary" > %[1]s
+while [ ! -e %[2]s ]; do sleep 0.05; done`, pathFile, done))
+	results := make(chan runner.RunResult, 1)
+	go func() { results <- s.local.Execute(t.Context(), request) }()
+	var path string
+	for deadline := time.Now().Add(10 * time.Second); path == ""; time.Sleep(20 * time.Millisecond) {
+		body, _ := os.ReadFile(pathFile)
+		path = strings.TrimSpace(string(body))
+		if path == "" && time.Now().After(deadline) {
+			t.Fatalf("no temporary file in %s", pathFile)
+		}
+	}
+	if body, err := os.ReadFile(path); err != nil || !strings.Contains(string(body), "secret") {
+		t.Fatalf("the step's temporary file %s: %q, %v", path, body, err)
+	}
+	other := exec.Command("cat", path)
+	other.SysProcAttr = &syscall.SysProcAttr{Credential: s.users[1]}
+	output, err := other.CombinedOutput()
+	if err == nil || !strings.Contains(string(output), "Permission denied") {
+		t.Errorf("another step user read %s: %q, %v", path, output, err)
+	}
+	_ = os.WriteFile(done, nil, 0o644)
+	if result := <-results; result.State != runner.StateSucceeded {
+		t.Fatalf("result = %+v", result)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Errorf("%s outlived its run: %v", path, err)
 	}
 }
