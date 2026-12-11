@@ -291,12 +291,12 @@ func TestOnlyATracedJobOwesSpans(t *testing.T) {
 }
 
 // TestAJobDropsItsScreenshotsOnceNothingShowsThem checks when a job's screenshots branch is
-// deleted: on the move that ends the job, unless the job's pull request is still
-// open and shows them, and then on the move that sees it merge or close. A job that ends with its
-// pull request open keeps them.
+// deleted: on the move that ends the job, or, when its pull request is still open and shows the
+// screenshots, on the move that sees it merge or close.
 func TestAJobDropsItsScreenshotsOnceNothingShowsThem(t *testing.T) {
-	// shown says whether nothing deletes the screenshots yet: the job has not ended, or its pull
-	// request is open, as it is until Jidoka sees it merge or close.
+	// shown says whether something may still show the screenshots: the job has not ended, or it
+	// failed or was cancelled and its pull request is open, as it is until Jidoka sees it merge
+	// or close.
 	shown := func(job Job) bool {
 		ended := job.State == Done || job.State == Failed || job.State == Cancelled
 		open := job.PRNumber > 0 && job.PRState != PRMerged && job.PRState != PRClosed

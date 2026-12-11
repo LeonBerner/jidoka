@@ -246,9 +246,9 @@ func (e *Engine) sendMessage(ctx context.Context, row jobstore.Delivery) error {
 	return postComment(ctx, e.forges(), message.Repo, message.Number, body)
 }
 
-// sendScreenshots deletes a job's screenshots branch. The row's job names the branch,
-// so a row deletes no other. Most jobs never pushed one, and a forge counts a branch that
-// is not there as deleted, so the usual delete finds nothing and a row sent twice converges.
+// sendScreenshots deletes a job's screenshots branch. The row's job names the branch, so a row
+// deletes no other. Most jobs never pushed one, and a forge counts a branch that is not there as
+// deleted, so the usual delete finds nothing and a row sent twice converges.
 func (e *Engine) sendScreenshots(ctx context.Context, row jobstore.Delivery) error {
 	var message jobstore.ScreenshotsMessage
 	if err := row.Decode(&message); err != nil {

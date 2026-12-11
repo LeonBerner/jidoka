@@ -26,20 +26,21 @@ func TestGetJobShowsWhatItCouldNotSendAndLeavesOutWhatArrived(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The job comes from a GitHub issue, so it owes the issue two comments, the tracker
-	// its start and its failure, and the webhook its failure.
+	// its start and its failure, the webhook its failure, and its forge the drop of its
+	// screenshots branch.
 	byKind := map[string][]jobstore.Delivery{}
 	for _, row := range rows {
 		byKind[row.Kind] = append(byKind[row.Kind], row)
 	}
-	if len(byKind["message"]) != 2 || len(byKind["webhook"]) != 1 || len(byKind["tracker"]) != 2 {
+	if len(byKind["message"]) != 2 || len(byKind["webhook"]) != 1 || len(byKind["tracker"]) != 2 || len(byKind["screenshots"]) != 1 {
 		t.Fatalf("rows = %+v", rows)
 	}
 	greeting, failing, refused := byKind["message"][0], byKind["message"][1], byKind["webhook"][0]
 	retryAt := time.Now().Add(time.Minute).UTC().Truncate(time.Second)
 
-	// The greeting and the tracker's updates arrived. One comment failed once and will be
-	// tried again. The webhook was refused for good.
-	for _, arrived := range append([]jobstore.Delivery{greeting}, byKind["tracker"]...) {
+	// The greeting, the tracker's updates and the drop arrived. One comment failed once and
+	// will be tried again. The webhook was refused for good.
+	for _, arrived := range append([]jobstore.Delivery{greeting, byKind["screenshots"][0]}, byKind["tracker"]...) {
 		if err := f.store.MarkDelivered(t.Context(), arrived); err != nil {
 			t.Fatal(err)
 		}

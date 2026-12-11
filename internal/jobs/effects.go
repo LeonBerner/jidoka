@@ -74,8 +74,8 @@ type Tell struct {
 type Trace struct{ Run string }
 
 // DropScreenshots asks for the job's screenshots branch to be deleted from its forge. Decide
-// returns it when the job is finished with them: it has ended, and no open pull
-// request of its own shows them.
+// returns it once nothing shows the screenshots: the job has ended, and no open pull request of
+// its own shows them.
 type DropScreenshots struct{}
 
 // Notify asks for a webhook message: the job started waiting at a gate, needs a
