@@ -12,8 +12,8 @@ import { open, settled, themes, viewports } from "./app.js";
 // element to click, such as the summary of a disclosure.
 // Every other screen has data, and must show none.
 export const screens = [
-  // The shell is in every shot. Home shows the inbox and Insights the
-  // dashboard until their own screens land.
+  // The shell is in every shot. Insights shows the dashboard until its own
+  // screen lands.
   { name: "home", hash: "#/home", themes },
   { name: "home-palette", hash: "#/home", themes, palette: true },
   { name: "insights", hash: "#/insights", themes },

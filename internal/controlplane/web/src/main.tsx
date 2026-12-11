@@ -10,8 +10,8 @@ import { RunnerService } from "@/gen/jidoka/v1/runners_pb";
 import { SetupService } from "@/gen/jidoka/v1/setup_pb";
 import { AppShell, BootSkeleton, scrollPageToTop } from "./app-shell";
 import { CommandPalette } from "./command-palette";
+import { HomePage } from "./home/home-page";
 import { inboxItems, inboxRequest } from "./inbox";
-import { InboxPage } from "./inbox-page";
 import { AutomationsPage } from "./automations/automations-page";
 import { DashboardPage } from "./dashboard/dashboard-page";
 import { EvalsPage } from "./evals-page";
@@ -43,7 +43,7 @@ function followRedirect(role: UserRole): string {
 
 // Workspace is the app for a person who is signed in: the shell, the page the
 // address names, and the palette. What the shell shows beside them, the fleet,
-// the inbox and the setup, is read here, so the nav count, the Inbox page and
+// the inbox and the setup, is read here, so the nav count, Home's Needs you and
 // the palette's gates always agree. It ends with the session, so nothing a
 // person did there outlives their sign-out.
 function Workspace({ me }: { me: GetMeResponse }) {
@@ -122,8 +122,9 @@ function Workspace({ me }: { me: GetMeResponse }) {
     onOpenPalette={() => setPaletteOpen(true)}
     signOut={{ busy: signOut.isPending, run: signOutNow }}
   >
-    {route.view === "home" && <InboxPage
+    {route.view === "home" && <HomePage
       inbox={{ items, loaded: inbox.data !== undefined, error: errorText(inbox.error), retrying: inbox.isError && inbox.isFetching }}
+      fleet={{ runners, loaded: fleet.data !== undefined, error: errorText(fleet.error) }}
       role={role}
       onRefresh={() => inbox.refetch()}
     />}

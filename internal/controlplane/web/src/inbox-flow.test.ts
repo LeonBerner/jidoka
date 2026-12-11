@@ -38,10 +38,9 @@ const factoryJobs = [
 const unary = [AgentService, AutomationService, IdentityService, InsightsService, JobService, PipelineService, RunnerService, RunService, SetupService, TeamService, TokenService]
   .flatMap(service => service.methods.filter((method): method is DescMethodUnary => method.methodKind === "unary"));
 
-// serve stands in for the control plane. The jobs are the factory's, and a
-// decision removes a job from the ones that wait, as the control plane does once
-// a gate is decided. Every other call is answered from the fixture scenario.
-function serve(scenario = "factory") {
+// fromFixtures answers every call from the fixture scenario, as the browser
+// tests' server does.
+function fromFixtures(scenario = "factory") {
   const fixtures = loadScenario(scenario);
   const api = mockApi();
   for (const method of unary) {
@@ -50,6 +49,14 @@ function serve(scenario = "factory") {
       return Response.json(body, { status });
     });
   }
+  return api;
+}
+
+// serve stands in for the control plane. The jobs are the factory's, and a
+// decision removes a job from the ones that wait, as the control plane does once
+// a gate is decided. Every other call is answered from the fixture scenario.
+function serve(scenario = "factory") {
+  const api = fromFixtures(scenario);
   // The error scenario fails the list on its own.
   if (scenario === "error") return api;
   const jobs = scenario === "empty" ? [] : factoryJobs;
@@ -70,19 +77,19 @@ type Api = ReturnType<typeof serve>;
 const homeLink = () => query('nav[aria-label="Primary"] a[href="#/home"]');
 const gateRow = () => `[data-inbox-gate="${gateJob.id}"]`;
 const decisions = (api: Api) => unary.flatMap(method => api.calls(method)).filter(call => call.http === "POST").map(call => ({ method: call.http, url: call.url, body: call.wire }));
-const inboxCalls = (api: Api) => api.calls(JobService.method.listJobs).filter(call => call.request.states.length);
+const inboxCalls = (api: Api) => api.calls(JobService.method.listJobs).filter(call => call.request.states.includes(JobState.WAITING));
 
 test("Home lists the gate I can decide and the job I started that failed, and the nav counts them on Home", async () => {
   const api = serve();
   await openApp("#/home");
-  await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("Inbox"));
+  await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("2 jobs need you, 1 is on the line"));
   await eventually(() => query(gateRow()));
   expect(queryAll("[data-inbox-failed]").map(row => row.dataset.inboxFailed), "a failed job someone else started is not mine").toStrictEqual(["j_failed"]);
   expect(homeLink().getAttribute("aria-label")).toBe("Home, 2 waiting on you");
   expect(homeLink().getAttribute("aria-current")).toBe("page");
   expect(query("[data-inbox-count]", homeLink()).textContent).toBe("2");
   expect(query(gateRow()).textContent).toMatch(/Apply this backfill to production\?/);
-  expect(inboxCalls(api)[0].wire).toStrictEqual({ states: ["JOB_STATE_WAITING", "JOB_STATE_FAILED"], sort: "JOB_SORT_UPDATED", limit: 100 });
+  expect(inboxCalls(api)[0].wire).toStrictEqual({ states: ["JOB_STATE_WAITING", "JOB_STATE_PR_READY", "JOB_STATE_FAILED"], sort: "JOB_SORT_UPDATED", limit: 100 });
 });
 
 test("a gate approved from the inbox sends the decision with its reason and leaves the inbox", async () => {
@@ -140,6 +147,100 @@ test("an inbox that fails to load says so and retries", async () => {
   const before = inboxCalls(api).length;
   await click(buttonNamed("Retry"));
   await eventually(() => expect(inboxCalls(api).length > before).toBeTruthy());
+});
+
+// lamps reads a row's step lamps: each step's name and the state it is lit in.
+const lamps = (row: HTMLElement) => queryAll('[data-slot="step-lamp"]', row).map(lamp => [lamp.firstChild?.nextSibling?.textContent, lamp.dataset.andon]);
+
+test("Home heads its page with what needs me and what is on the line, and shows each job on the line with its steps as lamps", async () => {
+  fromFixtures();
+  await openApp("#/home");
+  await eventually(() => expect(query("h1").textContent).toBe("3 jobs need you, 3 are on the line"));
+  expect(homeLink().getAttribute("aria-label"), "the nav counts what Needs you lists").toBe("Home, 3 waiting on you");
+  const line = (id: string) => query(`[data-home-line="${id}"]`);
+  await eventually(() => expect(line("j_running").getAttribute("aria-busy")).toBe(null));
+  expect(queryAll("[data-home-line]").map(row => row.dataset.homeLine), "a runner's jobs, then CI, then the queue").toStrictEqual(["j_running", "j_rate_limit", "j_queued"]);
+  expect(lamps(line("j_running")), "the step its runner is on is running").toStrictEqual([["checkout", "done"], ["implement", "running"], ["publish", "queued"], ["merge-gate", "queued"], ["merge", "queued"]]);
+  expect(line("j_running").textContent).toMatch(/Running·acme\/api·implement/);
+  expect(line("j_rate_limit").textContent).toMatch(/^Rate limit the password reset endpoint.*Waiting for CI/);
+  expect(query<HTMLAnchorElement>("a.pr-chip", line("j_rate_limit")).href, "with its pull request").toBe("https://github.com/acme/api/pull/2056");
+  expect(line("j_queued").textContent).toMatch(/Waiting for a runner with Codex/);
+});
+
+test("Home lists what shipped today with its pull request and spend, and leaves yesterday's out", async () => {
+  fromFixtures();
+  await openApp("#/home");
+  await eventually(() => expect(queryAll("[data-home-shipped]").map(row => row.dataset.homeShipped)).toStrictEqual(["j_done", "j_dep_bump"]));
+  const shipped = query('[data-home-shipped="j_done"]');
+  await eventually(() => expect(shipped.textContent).toMatch(/\$1\.70/));
+  expect(query<HTMLAnchorElement>('a[data-slot="status-badge"]', shipped).href).toBe("https://github.com/acme/api/pull/2041");
+});
+
+test("Needs you shows a held pull request with its risk and a link to it, and a failure with the step it stopped at", async () => {
+  fromFixtures();
+  await openApp("#/home");
+  await eventually(() => query('[data-inbox-hold="j_review"]'));
+  const hold = query('[data-inbox-hold="j_review"]');
+  expect(query("[data-risk]", hold).textContent).toBe("Medium risk");
+  expect(hold.textContent).toMatch(/someone who owns billing should confirm/);
+  const review = query<HTMLAnchorElement>("a[target=_blank]", hold);
+  expect([review.textContent, review.href]).toStrictEqual(["Review pull request #1287 (opens in a new tab)", "https://github.com/acme/web/pull/1287"]);
+  expect(queryAll("[data-inbox-gate], [data-inbox-hold], [data-inbox-failed]").map(row => row.dataset.inboxGate ?? row.dataset.inboxHold ?? row.dataset.inboxFailed), "gates, then held pull requests, then my failures").toStrictEqual(["j_gate", "j_review", "j_failed"]);
+  await eventually(() => expect(query('[data-inbox-failed="j_failed"]').textContent).toMatch(/checkout.*target base branch 'release\/2026\.06/));
+});
+
+test("the side column counts the runners that hold a job, sums up the week and names the next automations", async () => {
+  fromFixtures();
+  await openApp("#/home");
+  const glance = (id: string) => query(`[aria-labelledby="${id}"]`);
+  await eventually(() => expect(glance("home-up-next").getAttribute("aria-busy")).toBe(null));
+  expect(queryAll("dt, dd", glance("home-runners")).map(cell => cell.textContent)).toStrictEqual(["Busy", "1 of 3", "Not responding", "ci-runner-old"]);
+  expect(queryAll("dt", glance("home-week")).map(cell => cell.textContent)).toStrictEqual(["Merged without a person", "Success rate", "Median time to merge", "Spend"]);
+  expect(queryAll("dt", glance("home-up-next")).length, "the three a schedule starts soonest").toBe(3);
+});
+
+test("the composer starts a job with CreateJob and opens it, with ⌘ Enter as with its button", async () => {
+  const api = fromFixtures().on(JobService.method.createJob, ({ repository }) => ({ job: job({ id: "j_new", repository }), created: true }));
+  await openApp("#/home");
+  await eventually(() => query("[data-composer]"));
+  const start = query<HTMLButtonElement>('[data-composer] button[type="submit"]');
+  expect(start.textContent, "the shortcut is shown beside the words").toMatch(/^Start job(Ctrl ↵|⌘↵)$/);
+  await click(start);
+  expect(document.activeElement?.id, "an empty prompt is the field to fix").toBe("home-prompt");
+  expect(api.calls(JobService.method.createJob)).toStrictEqual([]);
+
+  await setValue(query<HTMLTextAreaElement>("#home-prompt"), "Add an index on invoices.customer_id");
+  await setValue(query<HTMLSelectElement>('select[aria-label="Harness"]'), "codex");
+  await setValue(query<HTMLInputElement>('input[aria-label="Model"]'), "gpt-5-codex");
+  await press(query("#home-prompt"), "Enter", { metaKey: true });
+  await eventually(() => expect(window.location.hash).toBe("#/jobs/j_new"));
+  const [started] = api.calls(JobService.method.createJob);
+  expect({ ...started.wire, key: typeof started.wire.key }).toMatchObject({ key: "string", repository: "acme/api", pipeline: "default", harness: "codex", model: "gpt-5-codex", prompt: "Add an index on invoices.customer_id" });
+});
+
+test("Save as automation sends the composer's fields with CreateAutomation, under a name it suggests", async () => {
+  const api = fromFixtures().on(AutomationService.method.createAutomation, ({ name, spec }) => ({ automation: { name, spec } }));
+  await openApp("#/home");
+  await eventually(() => query("[data-composer]"));
+  await setValue(query<HTMLTextAreaElement>("#home-prompt"), "Review open pull requests and report the ready ones");
+  await click(buttonNamed("Save as automation"));
+  const name = query<HTMLInputElement>("#home-automation-name");
+  expect(name.value).toBe("review-open-pull-requests-and-report-the");
+  await setValue(name, "pr-report");
+  await click(buttonNamed("Save automation"));
+  await eventually(() => expect(query('[role="status"]', query("main")).textContent).toMatch(/Saved as automation pr-report/));
+  expect(api.calls(AutomationService.method.createAutomation).map(call => call.wire)).toStrictEqual([
+    { name: "pr-report", spec: { repository: "acme/api", pipeline: "default", prompt: "Review open pull requests and report the ready ones" } },
+  ]);
+  expect(api.calls(JobService.method.createJob), "saving starts nothing").toStrictEqual([]);
+});
+
+test("a viewer's Home has no composer", async () => {
+  fromFixtures("viewer");
+  await openApp("#/home");
+  await eventually(() => query("[data-home-line]"));
+  expect(document.querySelector("[data-composer]")).toBe(null);
+  expect(queryAll("button").some(button => button.textContent?.includes("Start job"))).toBe(false);
 });
 
 // palette opens the palette with Ctrl+K and returns its search field.

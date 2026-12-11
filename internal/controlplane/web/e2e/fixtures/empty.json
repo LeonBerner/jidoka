@@ -1379,9 +1379,17 @@
         "limit": 50
       }
     },
-    "GET /api/jidoka.v1.JobService/ListJobs {\"states\":[\"JOB_STATE_WAITING\",\"JOB_STATE_FAILED\"],\"sort\":\"JOB_SORT_UPDATED\",\"limit\":100}": {
+    "GET /api/jidoka.v1.JobService/ListJobs {\"states\":[\"JOB_STATE_WAITING\",\"JOB_STATE_PR_READY\",\"JOB_STATE_FAILED\"],\"sort\":\"JOB_SORT_UPDATED\",\"limit\":100}": {
       "body": {
         "limit": 100
+      }
+    },
+    "GET /api/jidoka.v1.JobService/ListJobs {\"view\":\"JOB_LIST_VIEW_BOARD\",\"states\":[\"JOB_STATE_QUEUED\",\"JOB_STATE_RUNNING\",\"JOB_STATE_PR_READY\",\"JOB_STATE_DONE\"],\"doneLimit\":50}": {
+      "body": {
+        "limit": 50,
+        "doneTotal": 0,
+        "doneLimit": 50,
+        "counts": {}
       }
     },
     "GET /api/jidoka.v1.AutomationService/ListAutomations": {

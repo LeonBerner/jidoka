@@ -20,6 +20,13 @@ for (const [viewport, size] of Object.entries(viewports)) {
       expect((await posted).postDataJSON()).toEqual({ jobId: "j_gate", reason: "Checked the plan with the DBA" });
     });
 
+    test("a gate is denied from Home", async ({ page }) => {
+      await open(page, "#/home");
+      const posted = page.waitForRequest(request => request.method() === "POST" && new URL(request.url()).pathname === "/api/jidoka.v1.JobService/DenyGate");
+      await page.locator('[data-inbox-gate="j_gate"]').getByRole("button", { name: "Deny" }).click();
+      expect((await posted).postDataJSON()).toEqual({ jobId: "j_gate" });
+    });
+
     test("a gate in the palette opens its job's gate panel, by keyboard alone", async ({ page }) => {
       const decisions = [];
       page.on("request", request => { if (request.method() === "POST" && /Gate$/.test(new URL(request.url()).pathname)) decisions.push(request.url()); });
@@ -56,7 +63,7 @@ test("the palette opens from its button, moves with the arrows, and Escape gives
 
 test("Home counts what waits on me in the nav, from any page", async ({ page }) => {
   await open(page, "#/runners");
-  await expect(page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Home, 2 waiting on you" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Home, 3 waiting on you" })).toBeVisible();
 });
 
 test("every address lands on a page, and one the app does not know lands on Home", async ({ page }) => {

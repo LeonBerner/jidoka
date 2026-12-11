@@ -43,7 +43,7 @@ test.describe("phone", () => {
   test("each page of the bottom bar opens and is marked current, and Home counts what waits", async ({ page }) => {
     await open(page, "#/jobs");
     const bar = page.getByRole("navigation", { name: "Primary" });
-    await expect(bar.getByRole("link", { name: "Home, 2 waiting on you" })).toBeVisible();
+    await expect(bar.getByRole("link", { name: "Home, 3 waiting on you" })).toBeVisible();
     for (const [label, hash] of nav.filter(([label]) => ["Home", "Jobs", "Pipelines", "Runners", "Insights"].includes(label))) {
       await bar.getByRole("link", { name: new RegExp(`^${label}`) }).click();
       await expect(page).toHaveURL(new RegExp(`${hash}$`));
@@ -230,7 +230,7 @@ test.describe("desktop", () => {
     await open(page, "#/");
     const sidebar = page.getByRole("navigation", { name: "Primary" });
     const trail = page.getByRole("navigation", { name: "Breadcrumb" });
-    await expect(sidebar.getByRole("link", { name: "Home, 2 waiting on you" }), "Home counts what waits").toBeVisible();
+    await expect(sidebar.getByRole("link", { name: "Home, 3 waiting on you" }), "Home counts what waits").toBeVisible();
     for (const [label, hash, last] of nav) {
       await sidebar.getByRole("link", { name: new RegExp(`^${label}`) }).click();
       await expect(page).toHaveURL(new RegExp(`${hash}$`));
