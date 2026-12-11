@@ -99,8 +99,8 @@
 
 /* Theme-independent scales. */
 :root {
-  --font-sans: "IBM Plex Sans Variable", "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --font-sans: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
 
   /* Type: six steps, ratio about 1.15 to 1.2. Sizes in rem against a 16px root. */
   --text-xs: 0.75rem;     --text-xs--line-height: 1rem;       /* 12/16 table heads, meta, badges */
