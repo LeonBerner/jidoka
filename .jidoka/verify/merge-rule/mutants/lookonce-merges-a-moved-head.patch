@@ -2,12 +2,12 @@ Breaks: LookOnce no longer compares the pull request's head with the watch's, so
 Expect: a merge needs auto-merge, a low-risk gate and passing checks at the head: broken
 
 diff --git a/internal/ship/watch.go b/internal/ship/watch.go
-index 631f730..b62b978 100644
+index 654c468..b62b978 100644
 --- a/internal/ship/watch.go
 +++ b/internal/ship/watch.go
-@@ -157,9 +157,6 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time)
+@@ -188,9 +188,6 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time)
  		}
- 		watch.OldHead, watch.Since, watch.Head, watch.UnknownSince = "", now, pr.HeadSHA, time.Time{}
+ 		watch.OldHead, watch.OldEdits, watch.Since, watch.Head, watch.UnknownSince = "", "", now, pr.HeadSHA, time.Time{}
  	}
 -	if watch.Head != "" && pr.HeadSHA != watch.Head {
 -		return leaveOpen(pr, "the branch has commits pushed after the review"), nil

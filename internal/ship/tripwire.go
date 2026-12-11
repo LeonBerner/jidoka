@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"iter"
 	"os"
 	"path/filepath"
 	"slices"
@@ -203,12 +204,62 @@ type diffFile struct {
 	added   []string
 }
 
-// parseDiff splits a unified diff into its files. It counts each hunk's lines
-// as its @@ header gives them, as patch tools do, so a removed line that
-// reads like a header is never taken for one.
+// lineKind is what a line of a unified diff is.
+type lineKind int
+
+const (
+	// headerLine is outside every hunk: a file's header, a hunk's header, or
+	// anything else.
+	headerLine lineKind = iota
+	addedLine
+	removedLine
+	unchangedLine
+	// noNewlineLine is "\ No newline at end of file", which is about the line
+	// before it.
+	noNewlineLine
+)
+
+// diffLines reads a unified diff line by line, each line with its kind and its
+// line ending. It counts each hunk's lines as its @@ header gives them, as
+// patch tools do, so a removed line that reads like a header is never taken
+// for one.
+func diffLines(diff string) iter.Seq2[lineKind, string] {
+	return func(yield func(lineKind, string) bool) {
+		oldLeft, newLeft := 0, 0
+		for raw := range strings.Lines(diff) {
+			line := strings.TrimRight(raw, "\r\n")
+			kind := headerLine
+			switch {
+			case strings.HasPrefix(line, "diff --git "):
+				oldLeft, newLeft = 0, 0
+			case strings.HasPrefix(line, `\`):
+				kind = noNewlineLine
+			case oldLeft > 0 || newLeft > 0:
+				switch {
+				case strings.HasPrefix(line, "+"):
+					kind = addedLine
+					newLeft--
+				case strings.HasPrefix(line, "-"):
+					kind = removedLine
+					oldLeft--
+				default:
+					kind = unchangedLine
+					oldLeft--
+					newLeft--
+				}
+			case strings.HasPrefix(line, "@@ "):
+				oldLeft, newLeft = hunkLengths(line)
+			}
+			if !yield(kind, raw) {
+				return
+			}
+		}
+	}
+}
+
+// parseDiff splits a unified diff into its files.
 func parseDiff(diff string) []diffFile {
 	var files []diffFile
-	oldLeft, newLeft := 0, 0
 	gitHeader := false
 	current := func() *diffFile {
 		if len(files) == 0 {
@@ -230,33 +281,19 @@ func parseDiff(diff string) []diffFile {
 			file.oldPath = path
 		}
 	}
-	for raw := range strings.Lines(diff) {
+	for kind, raw := range diffLines(diff) {
 		line := strings.TrimRight(raw, "\r\n")
-		if rest, ok := strings.CutPrefix(line, "diff --git "); ok {
+		switch {
+		case kind == addedLine:
+			file := current()
+			file.added = append(file.added, line[1:])
+		case kind != headerLine:
+		case strings.HasPrefix(line, "diff --git "):
 			files = append(files, diffFile{})
-			oldLeft, newLeft, gitHeader = 0, 0, true
-			oldPath, newPath := gitHeaderPaths(rest)
+			gitHeader = true
+			oldPath, newPath := gitHeaderPaths(strings.TrimPrefix(line, "diff --git "))
 			name(oldPath, false)
 			name(newPath, true)
-			continue
-		}
-		if oldLeft > 0 || newLeft > 0 {
-			switch {
-			case strings.HasPrefix(line, "+"):
-				file := current()
-				file.added = append(file.added, line[1:])
-				newLeft--
-			case strings.HasPrefix(line, "-"):
-				oldLeft--
-			case strings.HasPrefix(line, `\`):
-				// "\ No newline at end of file" counts as no line.
-			default:
-				oldLeft--
-				newLeft--
-			}
-			continue
-		}
-		switch {
 		case strings.HasPrefix(line, "--- "):
 			// A patch without "diff --git" lines starts each file here.
 			if !gitHeader {
@@ -266,8 +303,6 @@ func parseDiff(diff string) []diffFile {
 			name(strings.TrimPrefix(diffPath(line[4:]), "a/"), false)
 		case strings.HasPrefix(line, "+++ "):
 			name(strings.TrimPrefix(diffPath(line[4:]), "b/"), true)
-		case strings.HasPrefix(line, "@@ "):
-			oldLeft, newLeft = hunkLengths(line)
 		case strings.HasPrefix(line, "rename from "), strings.HasPrefix(line, "copy from "):
 			_, path, _ := strings.Cut(line, " from ")
 			name(diffPath(path), false)

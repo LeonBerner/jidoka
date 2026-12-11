@@ -301,9 +301,9 @@ type node struct {
 // capped at StartGrace, the longest any wait lasts. LookOnce reads them so.
 type state struct {
 	pull
-	hold, head, oldHead, seen string
-	updates                   int
-	since, unknown            time.Duration
+	hold, head, oldHead, oldEdits, seen string
+	updates                             int
+	since, unknown                      time.Duration
 }
 
 func stateOf(n node) state {
@@ -312,7 +312,7 @@ func stateOf(n node) state {
 		unknown = min(n.now.Sub(n.watch.UnknownSince), StartGrace)
 	}
 	return state{
-		pull: n.pull, hold: n.watch.Hold, head: n.watch.Head, oldHead: n.watch.OldHead,
+		pull: n.pull, hold: n.watch.Hold, head: n.watch.Head, oldHead: n.watch.OldHead, oldEdits: n.watch.OldEdits,
 		seen: strings.Join(n.watch.Seen, ","), updates: n.watch.Updates,
 		since: min(n.now.Sub(n.watch.Since), StartGrace), unknown: unknown,
 	}

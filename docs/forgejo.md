@@ -149,8 +149,8 @@ Forgejo job, so factory scripts that call `gh` work only on GitHub repositories.
   merge style the repository allows, in this order: merge commit, rebase, rebase with merge
   commit, squash, fast-forward only.
 - **Branch updates** merge the base into the branch, whatever update style the repository
-  defaults to, so the new head has the old head and the base as its parents. Only such a head
-  counts as Jidoka's own update.
+  defaults to, so the new head has the old head and the base as its parents. Only such a head,
+  with the pull request's diff making the same edits as before, counts as Jidoka's own update.
 - **The tripwire** treats `.forgejo/workflows/` and `.gitea/workflows/` like
   `.github/workflows/`.
 

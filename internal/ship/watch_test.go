@@ -24,8 +24,8 @@ type fakeGitHub struct {
 	updateErr error
 	diff      string
 	diffErr   error
-	// diffs are each head's diff, read at the head the last look saw. A head
-	// with none has diff.
+	// diffs are each head's diff. Diff answers for the head the last Read
+	// returned, or with diff for a head that has none.
 	diffs      map[string]string
 	readErr    error
 	readErrs   []error

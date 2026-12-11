@@ -2,8 +2,12 @@ package ship
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"slices"
 	"strconv"
 	"strings"
@@ -42,8 +46,11 @@ type Watch struct {
 	// OldHead is the head commit before the last branch update. Until the forge
 	// reports a new head, gh still shows the old head's passed checks. The new
 	// head counts as the update's only when it merges OldHead with a commit on
-	// the base branch.
+	// the base branch, and the pull request's diff still makes OldEdits.
 	OldHead string `json:"old_head,omitempty"`
+	// OldEdits is what the pull request's diff edited at OldHead, as editsOf
+	// reduces it.
+	OldEdits string `json:"old_edits,omitempty"`
 	// Updates counts the branch updates so far.
 	Updates int `json:"updates,omitempty"`
 	// Head is the only head commit that may merge: the one the review saw,
@@ -138,7 +145,8 @@ type Look struct {
 // merge: a commit pushed after that leaves the pull request for a person. A
 // branch behind its base is updated, and its new head's checks must pass in
 // turn. The first new head after an update counts as the update's only when
-// its parents are the old head and a commit on the base branch.
+// its parents are the old head and a commit on the base branch, and the pull
+// request's diff makes the edits it made at the old head.
 //
 // When LookOnce returns a non-nil error after normalizing the watch (such as
 // adopting a branch update's new head), Look.Outcome is Waiting with the
@@ -168,7 +176,17 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time) 
 		if !updated {
 			return leaveOpen(pr, "the branch has commits pushed after Jidoka updated it"), nil
 		}
-		watch.OldHead, watch.Since, watch.Head, watch.UnknownSince = "", now, pr.HeadSHA, time.Time{}
+		diff, err := pull.Diff(ctx)
+		if err != nil {
+			if isTransient(ctx, err) {
+				return waiting(watch), err
+			}
+			return leaveOpen(pr, "the pull request's diff could not be read after the branch update: "+err.Error()), nil
+		}
+		if editsOf(diff) != watch.OldEdits {
+			return leaveOpen(pr, "the pull request's diff changed after Jidoka updated the branch"), nil
+		}
+		watch.OldHead, watch.OldEdits, watch.Since, watch.Head, watch.UnknownSince = "", "", now, pr.HeadSHA, time.Time{}
 	}
 	if watch.Head != "" && pr.HeadSHA != watch.Head {
 		return leaveOpen(pr, "the branch has commits pushed after the review"), nil
@@ -230,20 +248,21 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time) 
 	if pr.MergeState == forge.MergeUnknown {
 		return waitForMergeState(pull, pr, watch, now), nil
 	}
+	// The tripwire in the run looked at the workspace its agents had in hand.
+	// This one reads the forge's own diff, before a merge or a branch update.
+	// The merge names watch.Head, so a head that moves after the read never
+	// merges.
+	diff, err := pull.Diff(ctx)
+	if err != nil {
+		if isTransient(ctx, err) {
+			return waiting(watch), err
+		}
+		return leaveOpen(pr, "the tripwire could not read the pull request's diff: "+err.Error()), nil
+	}
+	if findings := TripwireFindings(diff); len(findings) > 0 {
+		return leaveOpen(pr, "Tripwire: "+strings.Join(findings, "; ")), nil
+	}
 	if pr.MergeState != forge.MergeBehind {
-		// The tripwire in the run looked at the workspace its agents had
-		// in hand. This one reads the forge's own diff. The merge names
-		// watch.Head, so a head that moves after the read never merges.
-		diff, err := pull.Diff(ctx)
-		if err != nil {
-			if isTransient(ctx, err) {
-				return waiting(watch), err
-			}
-			return leaveOpen(pr, "the tripwire could not read the pull request's diff: "+err.Error()), nil
-		}
-		if findings := TripwireFindings(diff); len(findings) > 0 {
-			return leaveOpen(pr, "Tripwire: "+strings.Join(findings, "; ")), nil
-		}
 		mergeSHA, err := pull.Merge(ctx, watch.Head)
 		if err == nil {
 			return Look{Outcome: Merged, MergeSHA: mergeSHA, Message: "Merged: " + pr.URL, Log: "merged"}, nil
@@ -304,7 +323,7 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time) 
 		}
 		return leaveOpen(pr, updateDetail), nil
 	}
-	next := Watch{Hold: watch.Hold, Since: now, Seen: names, OldHead: pr.HeadSHA, Updates: watch.Updates + 1, Head: watch.Head, BaseBranch: watch.BaseBranch}
+	next := Watch{Hold: watch.Hold, Since: now, Seen: names, OldHead: pr.HeadSHA, OldEdits: editsOf(diff), Updates: watch.Updates + 1, Head: watch.Head, BaseBranch: watch.BaseBranch}
 	return Look{Outcome: Waiting, Watch: next, Log: "updated the branch"}, nil
 }
 
@@ -335,6 +354,53 @@ func fromUpdate(ctx context.Context, pull forge.Pull, head, old string) (bool, e
 		return false, nil
 	}
 	return pull.OnBase(ctx, parents[1-at])
+}
+
+// editsOf is a digest of the edits a pull request's diff makes: for each
+// file, its header lines, which name it and its mode, then its removed and
+// added lines in order, with a mark between two that an unchanged line or a
+// hunk header separates. Merging the base into the branch without a conflict
+// keeps these. It can change line numbers, unchanged lines, blob ids and a
+// rename's similarity, so those are left out, except a binary file's blob
+// ids, the only part of the diff that shows what it holds.
+func editsOf(diff string) string {
+	sum := sha256.New()
+	// Each part is written after its length, so no two lists of parts write
+	// the same bytes, and the empty part can mark a gap.
+	write := func(part string) {
+		sum.Write(binary.BigEndian.AppendUint64(nil, uint64(len(part))))
+		io.WriteString(sum, part)
+	}
+	// edited is set once the file has a removed or added line, and gap once
+	// an unchanged line or a hunk header follows the last one.
+	edited, gap, index := false, false, ""
+	for kind, raw := range diffLines(diff) {
+		line := strings.TrimRight(raw, "\r\n")
+		switch {
+		case kind == addedLine, kind == removedLine:
+			if gap {
+				write("")
+			}
+			write(raw)
+			edited, gap = true, false
+		case kind == noNewlineLine:
+			if edited && !gap {
+				write(raw)
+			}
+		case kind == unchangedLine, strings.HasPrefix(line, "@@ "):
+			gap = edited
+		case strings.HasPrefix(line, "index "):
+			index = raw
+		case strings.HasPrefix(line, "similarity index "), strings.HasPrefix(line, "dissimilarity index "):
+		case strings.HasPrefix(line, "Binary files "), line == "GIT binary patch":
+			write(index)
+			write(raw)
+		default:
+			write(raw)
+			edited, gap, index = false, false, ""
+		}
+	}
+	return hex.EncodeToString(sum.Sum(nil))
 }
 
 func waiting(watch Watch) Look { return Look{Outcome: Waiting, Watch: watch} }

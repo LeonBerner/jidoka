@@ -85,8 +85,9 @@ plane takes a hand-off only from that run, and then:
 
 - takes the merge rules from the factory's own `jidoka merge` step, not from what the run
   reported;
-- merges only the head it gave the run, so a commit pushed after that holds the pull request
-  for a person;
+- merges only the head it gave the run, or the merge its own branch update made from it when the
+  pull request's diff still makes the same edits, so a commit pushed after that holds the pull
+  request for a person;
 - waits for the forge's checks to pass, and never merges past one that failed;
 - runs the tripwire on the diff the forge reports. A change to CI workflows, agent settings,
   the merge policy, formal checks or migrations, or a newly skipped test, holds the pull request
