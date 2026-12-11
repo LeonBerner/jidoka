@@ -42,6 +42,12 @@ type Forge interface {
 	PullDiff(ctx context.Context, repo RepoRef, number int) (string, error)
 	// Reviews lists a pull request's submitted reviews, oldest first.
 	Reviews(ctx context.Context, repo RepoRef, number int) ([]Review, error)
+	// ReviewComments lists what was written on a pull request, oldest first:
+	// the text of each submitted review, each comment on a line of its diff
+	// and each comment on the pull request itself. Empty texts are left out.
+	ReviewComments(ctx context.Context, repo RepoRef, number int) ([]ReviewComment, error)
+	// PullCommits lists a pull request's commits, oldest first.
+	PullCommits(ctx context.Context, repo RepoRef, number int) ([]Commit, error)
 	// Comment adds a comment to an issue or pull request.
 	Comment(ctx context.Context, repo RepoRef, number int, body string) error
 	AddLabel(ctx context.Context, repo RepoRef, number int, label string) error
@@ -187,6 +193,33 @@ type Review struct {
 	Login       string
 	Bot         bool
 	SubmittedAt time.Time
+}
+
+// ReviewComment is one text written on a pull request: a review's, a
+// comment on a line of its diff, or a comment on the pull request itself.
+type ReviewComment struct {
+	Login string
+	Bot   bool
+	Body  string
+	// URL links to the text on the forge.
+	URL string
+	// Path is the file a comment on the diff is on, and empty otherwise.
+	Path string
+	At   time.Time
+}
+
+// Commit is one commit of a pull request.
+type Commit struct {
+	SHA string
+	// Login is the forge account of the commit's author, and empty when the
+	// forge matched the author to none.
+	Login string
+	Bot   bool
+	// At is when it was committed.
+	At      time.Time
+	Message string
+	// URL links to the commit on the forge.
+	URL string
 }
 
 // Issue is an issue's title and text.

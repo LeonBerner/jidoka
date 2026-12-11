@@ -63,6 +63,8 @@ type Forge struct {
 	prs      map[string]forge.PR
 	pulls    map[string]*Pull
 	reviews  map[string][]forge.Review
+	remarks  map[string][]forge.ReviewComment
+	commits  map[string][]forge.Commit
 	issues   map[string]forge.Issue
 	access   map[string]forge.Access
 	labels   map[string][]string
@@ -78,6 +80,8 @@ func New() *Forge {
 		prs:      map[string]forge.PR{},
 		pulls:    map[string]*Pull{},
 		reviews:  map[string][]forge.Review{},
+		remarks:  map[string][]forge.ReviewComment{},
+		commits:  map[string][]forge.Commit{},
 		issues:   map[string]forge.Issue{},
 		access:   map[string]forge.Access{},
 		labels:   map[string][]string{},
@@ -125,6 +129,20 @@ func (f *Forge) SetReviews(repo string, number int, reviews ...forge.Review) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.reviews[numbered(ref(repo), number)] = reviews
+}
+
+// SetReviewComments sets what was written on a pull request.
+func (f *Forge) SetReviewComments(repo string, number int, comments ...forge.ReviewComment) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.remarks[numbered(ref(repo), number)] = comments
+}
+
+// SetCommits sets a pull request's commits.
+func (f *Forge) SetCommits(repo string, number int, commits ...forge.Commit) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.commits[numbered(ref(repo), number)] = commits
 }
 
 // SetIssue puts an issue on the fake.
@@ -299,6 +317,18 @@ func (f *Forge) Reviews(ctx context.Context, repo forge.RepoRef, number int) ([]
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]forge.Review{}, f.reviews[numbered(repo, number)]...), nil
+}
+
+func (f *Forge) ReviewComments(_ context.Context, repo forge.RepoRef, number int) ([]forge.ReviewComment, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]forge.ReviewComment{}, f.remarks[numbered(repo, number)]...), nil
+}
+
+func (f *Forge) PullCommits(_ context.Context, repo forge.RepoRef, number int) ([]forge.Commit, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]forge.Commit{}, f.commits[numbered(repo, number)]...), nil
 }
 
 func (f *Forge) Comment(ctx context.Context, repo forge.RepoRef, number int, body string) error {

@@ -95,12 +95,16 @@ type Pull struct {
 	// Updates counts branch updates.
 	Updates int
 	// Diff is what /pulls/{index}.diff answers.
-	Diff      string
-	Comments  []string
-	Labels    []string
-	Reviews   []Review
-	CreatedAt time.Time
-	ChangedAt time.Time
+	Diff string
+	// Comments are what Jidoka posted on the pull request, and Discussion
+	// what people wrote on it.
+	Comments   []string
+	Discussion []Comment
+	Labels     []string
+	Reviews    []Review
+	Commits    []Commit
+	CreatedAt  time.Time
+	ChangedAt  time.Time
 }
 
 // Issue is one issue. Its number is its key in Repo.Issues.
@@ -145,13 +149,6 @@ type Status struct {
 	Context   string `json:"context"`
 	State     string `json:"status"`
 	TargetURL string `json:"target_url"`
-}
-
-// Review is one submitted review.
-type Review struct {
-	Login       string
-	State       string
-	SubmittedAt time.Time
 }
 
 type failure struct {
@@ -243,6 +240,8 @@ func (s *Server) routes() http.Handler {
 	handle("POST /api/v1/repos/{owner}/{repo}/pulls/{index}/merge", withPull(s, s.mergePull))
 	handle("POST /api/v1/repos/{owner}/{repo}/pulls/{index}/update", withPull(s, s.updatePull))
 	handle("GET /api/v1/repos/{owner}/{repo}/pulls/{index}/reviews", withPull(s, s.listReviews))
+	handle("GET /api/v1/repos/{owner}/{repo}/pulls/{index}/reviews/{id}/comments", withPull(s, s.listReviewComments))
+	handle("GET /api/v1/repos/{owner}/{repo}/pulls/{index}/commits", withPull(s, s.listCommits))
 	handle("GET /api/v1/repos/{owner}/{repo}/commits/{ref}/status", s.combinedStatus)
 	handle("GET /api/v1/repos/{owner}/{repo}/git/commits/{sha}", s.getCommit)
 	handle("GET /api/v1/repos/{owner}/{repo}/compare/{basehead...}", s.compare)
@@ -485,14 +484,6 @@ func (s *Server) updatePull(w http.ResponseWriter, _ *http.Request, _ *Repo, pul
 	w.WriteHeader(http.StatusOK)
 }
 
-func (s *Server) listReviews(w http.ResponseWriter, r *http.Request, _ *Repo, pull *Pull) {
-	reviews := []map[string]any{}
-	for _, review := range pull.Reviews {
-		reviews = append(reviews, map[string]any{"user": account(review.Login), "state": review.State, "submitted_at": review.SubmittedAt})
-	}
-	writePage(w, r, s.pageSize(), reviews)
-}
-
 func (s *Server) combinedStatus(w http.ResponseWriter, r *http.Request, repo *Repo) {
 	statuses, ok := repo.Statuses[r.PathValue("ref")]
 	if !ok {
@@ -628,7 +619,10 @@ func (s *Server) listComments(w http.ResponseWriter, r *http.Request, repo *Repo
 	}
 	found := []map[string]any{}
 	for index, body := range pull.Comments {
-		found = append(found, map[string]any{"id": index + 1, "body": body})
+		found = append(found, map[string]any{"id": index + 1, "body": body, "user": account(s.user.Login)})
+	}
+	for _, comment := range pull.Discussion {
+		found = append(found, repo.commentJSON(pull.Number, comment))
 	}
 	writeJSON(w, http.StatusOK, found)
 }
@@ -795,6 +789,7 @@ func (repo *Repo) commentJSON(number int, comment Comment) map[string]any {
 		"body":       comment.Body,
 		"user":       account(comment.Login),
 		"issue_url":  repo.htmlURL("issues", number),
+		"html_url":   repo.htmlURL("issues", number) + "#issuecomment-" + strconv.FormatInt(comment.ID, 10),
 		"created_at": comment.CreatedAt,
 		"updated_at": comment.CreatedAt,
 	}

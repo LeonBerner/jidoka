@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/LeonBerner/jidoka/internal/forge"
@@ -246,10 +247,70 @@ func (f *Forge) Reviews(ctx context.Context, repo forge.RepoRef, number int) ([]
 			continue
 		}
 		login := review.User.Login
-		reviews = append(reviews, forge.Review{Login: login, Bot: strings.EqualFold(login, f.options.Handle), SubmittedAt: review.SubmittedAt})
+		reviews = append(reviews, forge.Review{Login: login, Bot: f.isBot(login), SubmittedAt: review.SubmittedAt})
 	}
 	return reviews, nil
 }
+
+// ReviewComments reads submitted reviews with their comments on the diff, and
+// the comments on the pull request. Forgejo lists a review's comments only
+// review by review, and an issue's comments without pages.
+func (f *Forge) ReviewComments(ctx context.Context, repo forge.RepoRef, number int) ([]forge.ReviewComment, error) {
+	path := fmt.Sprintf("%s/pulls/%d/reviews", repoPath(repo), number)
+	reviews, err := list[review](ctx, f.client, path, nil, 0, nil)
+	if err != nil {
+		return nil, err
+	}
+	var notes []note
+	for _, review := range reviews {
+		if review.State == "PENDING" || review.State == "REQUEST_REVIEW" {
+			continue
+		}
+		notes = append(notes, note{User: user{Login: review.User.Login}, Body: review.Body, URL: review.URL, CreatedAt: review.SubmittedAt})
+		if review.CommentsCount == 0 {
+			continue
+		}
+		var onDiff []note
+		if err := f.client.do(ctx, http.MethodGet, fmt.Sprintf("%s/%d/comments", path, review.ID), nil, nil, &onDiff); err != nil {
+			return nil, err
+		}
+		notes = append(notes, onDiff...)
+	}
+	var onPR []note
+	if err := f.client.do(ctx, http.MethodGet, fmt.Sprintf("%s/issues/%d/comments", repoPath(repo), number), nil, nil, &onPR); err != nil {
+		return nil, err
+	}
+	comments := []forge.ReviewComment{}
+	for _, each := range append(notes, onPR...) {
+		if strings.TrimSpace(each.Body) == "" {
+			continue
+		}
+		comments = append(comments, forge.ReviewComment{Login: each.User.Login, Bot: f.isBot(each.User.Login), Body: each.Body, URL: each.URL, Path: each.Path, At: each.CreatedAt})
+	}
+	slices.SortStableFunc(comments, func(a, b forge.ReviewComment) int { return a.At.Compare(b.At) })
+	return comments, nil
+}
+
+// PullCommits reads the pull request's commits, oldest first, without the
+// files and signature checks Forgejo adds unless asked not to.
+func (f *Forge) PullCommits(ctx context.Context, repo forge.RepoRef, number int) ([]forge.Commit, error) {
+	query := url.Values{"verification": {"false"}, "files": {"false"}}
+	found, err := list[commit](ctx, f.client, fmt.Sprintf("%s/pulls/%d/commits", repoPath(repo), number), query, 0, nil)
+	if err != nil {
+		return nil, err
+	}
+	commits := make([]forge.Commit, len(found))
+	for i, each := range found {
+		commits[i] = forge.Commit{SHA: each.SHA, At: each.Commit.Committer.Date, Message: each.Commit.Message, URL: each.URL}
+		if each.Author != nil {
+			commits[i].Login, commits[i].Bot = each.Author.Login, f.isBot(each.Author.Login)
+		}
+	}
+	return commits, nil
+}
+
+// isBot reports whether login is Jidoka's own. Forgejo has no bot accounts.
+func (f *Forge) isBot(login string) bool { return strings.EqualFold(login, f.options.Handle) }
 
 func (f *Forge) Comment(ctx context.Context, repo forge.RepoRef, number int, body string) error {
 	return f.client.comment(ctx, repo, number, body)

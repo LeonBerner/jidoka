@@ -249,11 +249,36 @@ type (
 	}
 
 	review struct {
+		ID   int64 `json:"id"`
 		User struct {
 			Login string `json:"login"`
 		} `json:"user"`
-		State       string    `json:"state"`
-		SubmittedAt time.Time `json:"submitted_at"`
+		State         string    `json:"state"`
+		Body          string    `json:"body"`
+		URL           string    `json:"html_url"`
+		CommentsCount int       `json:"comments_count"`
+		SubmittedAt   time.Time `json:"submitted_at"`
+	}
+
+	// note is a comment on a pull request or on a line of its diff.
+	note struct {
+		User      user      `json:"user"`
+		Body      string    `json:"body"`
+		URL       string    `json:"html_url"`
+		Path      string    `json:"path"`
+		CreatedAt time.Time `json:"created_at"`
+	}
+
+	commit struct {
+		SHA    string `json:"sha"`
+		URL    string `json:"html_url"`
+		Author *user  `json:"author"`
+		Commit struct {
+			Message   string `json:"message"`
+			Committer struct {
+				Date time.Time `json:"date"`
+			} `json:"committer"`
+		} `json:"commit"`
 	}
 
 	issue struct {
