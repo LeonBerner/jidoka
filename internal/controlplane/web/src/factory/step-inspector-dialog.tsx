@@ -6,9 +6,9 @@ import type { Agent } from "@/gen/jidoka/v1/agents_pb";
 import type { Pipeline, PipelineTrigger, StepDefinition, StepGate } from "@/gen/jidoka/v1/pipelines_pb";
 import type { AgentRef } from "@/gen/jidoka/v1/runners_pb";
 import { durationMillis } from "@/lib/timestamp";
-import { AgentBadge } from "../../agent-badge";
-import { harnessLabel } from "../../agents";
-import { agentFrontMatter, agentOverridden, durationShort, sortedEntries } from "./pipelines";
+import { AgentBadge } from "../agent-badge";
+import { harnessLabel } from "../agents";
+import { agentFrontMatter, agentOverridden, durationShort, sortedEntries } from "./factory";
 import { Block, FrontMatter, Lines } from "./block";
 import { kindOf, stepKinds } from "./step-kinds";
 

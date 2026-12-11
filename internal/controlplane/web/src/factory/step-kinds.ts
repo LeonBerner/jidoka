@@ -1,6 +1,6 @@
 import { Bot, CirclePause, FileCode2, Terminal, Zap } from "lucide-react";
 import type { StepDefinition } from "@/gen/jidoka/v1/pipelines_pb";
-import { stepKind, type StepKind } from "./pipelines";
+import { stepKind, type StepKind } from "./factory";
 
 export const stepKinds = {
   agent: { label: "Agent", icon: Bot },

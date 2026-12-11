@@ -1,0 +1,95 @@
+import { Fragment } from "react";
+import { useQuery } from "@connectrpc/connect-query";
+import { Code } from "@/components/ui/code";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorBanner } from "@/components/ui/error-banner";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "@/components/ui/table";
+import { TextLink } from "@/components/ui/text-link";
+import { AgentService } from "@/gen/jidoka/v1/agents_pb";
+import { harnessLabel } from "../agents";
+import { HarnessMark } from "../harness-mark";
+import { errorText, useRetry } from "../query";
+import { pipelineHref } from "../routes";
+import { sentence } from "../settings";
+import { agentRows, factoryDays, type AgentRow, type AgentSteps } from "./factory";
+import { FactoryPage, FigureCell, useFigures } from "./page";
+
+const num = "text-right";
+
+// UsedBy is the steps that run an agent, each with the pipelines it is in,
+// which link to their pages.
+function UsedBy({ steps }: { steps: AgentSteps[] }) {
+  if (!steps.length) return <span className="text-text-tertiary">No step</span>;
+  return <ul className="flex flex-col gap-1">
+    {steps.map(({ step, pipelines }) => <li key={step} data-used-by={step} className="text-text-secondary">
+      <Code>{step}</Code> in {pipelines.map((pipeline, index) => <Fragment key={pipeline}>
+        {index > 0 && ", "}
+        <TextLink href={pipelineHref(pipeline)} className="font-mono">{pipeline}</TextLink>
+      </Fragment>)}
+    </li>)}
+  </ul>;
+}
+
+function AgentLine({ row, loading }: { row: AgentRow; loading: boolean }) {
+  const { agent, file, steps, figures } = row;
+  return <TableRow data-agent-row={agent.name} className="[&>*]:py-2">
+    <TableRowHead className="font-mono whitespace-nowrap" title={file}>{agent.name}</TableRowHead>
+    <TableCell className="whitespace-nowrap max-md:hidden">
+      <span className="inline-flex items-center gap-2"><HarnessMark harness={agent.harness} />{harnessLabel(agent.harness)}</span>
+    </TableCell>
+    <TableCell className="whitespace-nowrap">{agent.model ? <Code>{agent.model}</Code> : <span className="text-text-tertiary">Harness default</span>}</TableCell>
+    <TableCell className="w-full max-md:hidden"><UsedBy steps={steps} /></TableCell>
+    <FigureCell value={figures?.stepSuccess} loading={loading} />
+    <FigureCell value={figures?.costPerStep} loading={loading} />
+  </TableRow>;
+}
+
+function AgentTable({ rows, loading }: { rows: AgentRow[]; loading: boolean }) {
+  return <Table label="Agents" data-agents>
+    <TableHeader>
+      <TableRow>
+        <TableHead>Agent</TableHead>
+        <TableHead className="max-md:hidden">Harness</TableHead>
+        <TableHead>Model</TableHead>
+        <TableHead className="max-md:hidden">Used by steps</TableHead>
+        <TableHead className={num}>Step success</TableHead>
+        <TableHead className={num}>Cost per step</TableHead>
+      </TableRow>
+    </TableHeader>
+    <TableBody>{rows.map(row => <AgentLine key={row.agent.name} row={row} loading={loading} />)}</TableBody>
+  </Table>;
+}
+
+function AgentsSkeleton() {
+  return <div data-factory-skeleton role="status" aria-busy="true" className="flex flex-col gap-2">
+    <span className="sr-only">Loading agents</span>
+    {[0, 1, 2].map(row => <Skeleton key={row} shape="row" />)}
+  </div>;
+}
+
+function NoAgents() {
+  return <EmptyState title="No agents yet">
+    <p>An agent is a prompt in a file under <Code>factory/agents/</Code>. A step runs one with <Code>jidoka agent &lt;name&gt;</Code>.</p>
+  </EmptyState>;
+}
+
+// AgentsPage is every agent in the factory: the harness and model it runs
+// on, the steps that run it, and how those steps went.
+export function AgentsPage() {
+  const listed = useQuery(AgentService.method.listAgents);
+  const figures = useFigures();
+  const { retry, retrying } = useRetry(() => Promise.all([listed.refetch(), figures.refetch()]));
+  const error = sentence(errorText(listed.error) || errorText(figures.error));
+  const rows = listed.data && agentRows(listed.data.agents, figures.data);
+
+  return <FactoryPage
+    page="agents"
+    title="Agents"
+    sub={<p>Each agent picks a harness, a model and a prompt for the steps that name it, from <Code>factory/agents/</Code>. Figures cover the last {factoryDays} days.</p>}
+  >
+    {error && <ErrorBanner message={error} onRetry={retry} retrying={retrying} />}
+    {!rows && !listed.error && <AgentsSkeleton />}
+    {rows && (rows.length ? <AgentTable rows={rows} loading={figures.isPending} /> : <NoAgents />)}
+  </FactoryPage>;
+}

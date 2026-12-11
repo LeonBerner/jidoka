@@ -1,6 +1,6 @@
-// Settings: Pipelines and agents by keyboard alone: Tab reaches a step, Enter
-// opens its dialog, Tab stays inside the dialog, and Escape gives focus back
-// to the step. An agent row opens and closes from its line.
+// The Factory's pipelines by keyboard alone: Tab reaches a pipeline in the
+// list and Enter opens its page; there Tab reaches a step, Enter opens its
+// dialog, Tab stays inside the dialog, and Escape gives focus back to the step.
 import { expect, test } from "@playwright/test";
 import { open, viewports } from "./app.js";
 
@@ -16,12 +16,21 @@ async function focusTo(page, target, limit = 80) {
 
 const focusInside = dialog => dialog.evaluate(element => element.contains(document.activeElement));
 
+test("a pipeline in the list opens its page from the keyboard", async ({ page }) => {
+  await open(page, "#/pipelines");
+  const link = page.locator('[data-pipeline-row="web"] a');
+  await focusTo(page, link);
+  expect(await link.evaluate(element => getComputedStyle(element).outlineStyle), "the focused link shows its ring").toBe("solid");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#\/pipelines\/web$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("web");
+});
+
 test("a step opens from the keyboard, the dialog holds focus, and Escape gives focus back to the step", async ({ page }) => {
-  await open(page, "#/settings/pipelines");
-  const card = page.locator('[data-pipeline-card="default"]');
-  await focusTo(page, card.getByRole("button", { name: "Inspect step 2, implement (Agent)" }));
+  await open(page, "#/pipelines/default");
+  await focusTo(page, page.getByRole("button", { name: "Inspect step 2, implement (Agent)" }));
   // Radix hides the page behind a dialog from the accessibility tree, so the step is found by its markup from here.
-  const step = card.locator('[data-step="implement"] button');
+  const step = page.locator('[data-step="implement"] button');
   expect(await step.evaluate(element => getComputedStyle(element).outlineStyle), "the focused step shows its ring").toBe("solid");
   await page.keyboard.press("Enter");
 
@@ -47,27 +56,12 @@ test("a step opens from the keyboard, the dialog holds focus, and Escape gives f
 });
 
 test("Close in the dialog also returns focus to the step", async ({ page }) => {
-  await open(page, "#/settings/pipelines");
-  const card = page.locator('[data-pipeline-card="web"]');
-  await focusTo(page, card.getByRole("button", { name: "Inspect step 2, install (Shell)" }));
-  const step = card.locator('[data-step="install"] button');
+  await open(page, "#/pipelines/web");
+  await focusTo(page, page.getByRole("button", { name: "Inspect step 2, install (Shell)" }));
+  const step = page.locator('[data-step="install"] button');
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Step 2, install" });
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(step).toBeFocused();
-});
-
-test("an agent row opens and closes from its line with Enter", async ({ page }) => {
-  await open(page, "#/settings/pipelines");
-  const row = page.locator('[data-agent-group="merge-gate"]');
-  const line = row.locator("summary");
-  await focusTo(page, line);
-  expect(await line.evaluate(element => getComputedStyle(element).outlineStyle), "the focused line shows its ring").toBe("solid");
-  await expect(row.locator("details")).not.toHaveAttribute("open", "");
-  await page.keyboard.press("Enter");
-  await expect(row.locator("details")).toHaveAttribute("open", "");
-  await expect(row.getByText("Prompt", { exact: true })).toBeVisible();
-  await page.keyboard.press("Enter");
-  await expect(row.locator("details")).not.toHaveAttribute("open", "");
 });

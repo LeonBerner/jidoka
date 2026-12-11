@@ -27,7 +27,7 @@ import { Select } from "@/components/ui/select";
 import { Stat, StatGrid } from "@/components/ui/stat";
 import { StatusIcon } from "@/components/ui/status-icon";
 import { andon, andonStates } from "@/components/ui/status";
-import { StepLamp } from "@/components/ui/step-lamp";
+import { StepLamp, UnlitLamp } from "@/components/ui/step-lamp";
 import { Table, TableBody, TableRow, TableRowHead } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Toolbar } from "@/components/ui/toolbar";
@@ -295,6 +295,16 @@ test("a step lamp is lit in its state's solid, dark while queued, and always say
   const named = query("[data-slot=step-lamp]", markup(h(StepLamp, { state: "stopped", label: "implement" })));
   expect(named.className, "the label is set in mono").toMatch(/font-mono/);
   expect(named.textContent, "a label names the step, and the state follows it").toBe("implement, Failed");
+});
+
+test("an unlit lamp is a pipeline's step: dark, outlined in the attention solid for a gate, and with no state to say", () => {
+  const h = React.createElement;
+  const plain = query("[data-slot=unlit-lamp]", markup(h(UnlitLamp, { label: "checkout" })));
+  const gate = query("[data-slot=unlit-lamp]", markup(h(UnlitLamp, { label: "approve", gate: true })));
+  expect([plain.textContent, gate.textContent], "a gate says so; a step says only its name").toStrictEqual(["checkout", "approve, gate"]);
+  expect(query("[aria-hidden=true]", plain).className).toMatch(/inset-ring-border-strong/);
+  expect(query("[aria-hidden=true]", gate).className).toMatch(/inset-ring-\(--status-attention\)/);
+  for (const lamp of [plain, gate]) expect(query("[aria-hidden=true]", lamp).className, "an unlit lamp is never filled").not.toMatch(/\bbg-/);
 });
 
 test("an inline description list sets each term over its value", () => {

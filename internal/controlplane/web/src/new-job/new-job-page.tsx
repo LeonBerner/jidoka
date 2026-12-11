@@ -6,7 +6,7 @@ import { Notice } from "@/components/ui/notice";
 import { TextLink } from "@/components/ui/text-link";
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import { JobService } from "@/gen/jidoka/v1/jobs_pb";
-import { draftFrom, hasOnlineRunner } from "../new-job";
+import { draftFrom, draftOn, hasOnlineRunner } from "../new-job";
 import { errorText, useRetry } from "../query";
 import { jobHref } from "../routes";
 import { NewJobForm } from "./new-job-form";
@@ -19,8 +19,8 @@ import { useRunOptions } from "./use-run-options";
 // error with Retry when they fail, and the way to Projects when there is no
 // repository to work on. Given the job to start from, it opens filled from
 // that job, once the job has loaded; a job that fails to load leaves the form
-// empty and says so.
-export function NewJobPage({ role = UserRole.ADMIN, from = "" }: { role?: UserRole; from?: string }) {
+// empty and says so. Given a pipeline instead, it opens on that pipeline.
+export function NewJobPage({ role = UserRole.ADMIN, from = "", pipeline = "" }: { role?: UserRole; from?: string; pipeline?: string }) {
   const { options, loadError, retrying, retry } = useRunOptions();
   const source = useQuery(JobService.method.getJob, { jobId: from }, { enabled: Boolean(from) });
   const sourceRetry = useRetry(source.refetch);
@@ -44,6 +44,6 @@ export function NewJobPage({ role = UserRole.ADMIN, from = "" }: { role?: UserRo
     {noRunners && <Notice className="max-w-(--size-form)">
       No runners are online. You can still start a job, and it waits in the queue until a runner connects. <TextLink href="#/runners">View runners</TextLink>
     </Notice>}
-    {form && !filling && <NewJobForm key={source.data ? "filled" : "empty"} options={form} fields={source.data ? draftFrom(source.data) : undefined} />}
+    {form && !filling && <NewJobForm key={source.data ? "filled" : "empty"} options={form} fields={source.data ? draftFrom(source.data) : pipeline ? draftOn(pipeline) : undefined} />}
   </div>;
 }

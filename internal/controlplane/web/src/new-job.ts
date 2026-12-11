@@ -159,6 +159,12 @@ export function draftFrom({ job, history }: Pick<GetJobResponse, "job" | "histor
   };
 }
 
+// draftOn is a draft with nothing in it but a pipeline, for Start a job with
+// it on that pipeline's page.
+export function draftOn(pipeline: string): DraftFields {
+  return { repo: "", baseBranch: "", pipeline, inputs: {}, harness: "", model: "", prompt: "" };
+}
+
 // formStart is what a form opens with: the fields given, where the choices
 // still offer what they name, and the form's defaults everywhere else.
 export function formStart(options: { pipelines: Pick<Pipeline, "name" | "inputs">[]; defaultPipeline?: string; repositories: string[] }, draft?: DraftFields): DraftFields {

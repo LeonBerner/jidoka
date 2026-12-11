@@ -31,7 +31,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Stat, StatGrid } from "@/components/ui/stat";
 import { andonStates, type AndonState } from "@/components/ui/status";
 import { StatusIcon } from "@/components/ui/status-icon";
-import { StepLamp } from "@/components/ui/step-lamp";
+import { StepLamp, UnlitLamp } from "@/components/ui/step-lamp";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TextLink } from "@/components/ui/text-link";
@@ -391,6 +391,11 @@ function Lamps() {
     </Row>
     <Row label="With the step's name beside it">
       {andonStates.map(state => <StepLamp key={state} state={state} label={lampSteps[state]} />)}
+    </Row>
+    <Row label="Unlit, a pipeline's step before any job runs it, a gate outlined">
+      <UnlitLamp label="checkout" />
+      <UnlitLamp label="approve" gate />
+      <UnlitLamp label="ship" />
     </Row>
   </Section>;
 }

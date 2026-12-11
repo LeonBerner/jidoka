@@ -27,10 +27,10 @@ test("Viewer UI hides write/admin controls, skips the setup, and opens My Accoun
   await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("Runners"));
   expect(document.querySelector('button[aria-label="Remove old-runner"]'), "viewer must not see Remove runner").toBe(null);
 
-  // Viewer visiting #/settings lands on My Account and only sees Pipelines + My Account tabs.
+  // Viewer visiting #/settings lands on My Account, the one tab a viewer has.
   await navigate("#/settings");
   await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("My Account"));
-  expect(queryAll("[data-settings-nav] a").map(a => a.getAttribute("href"))).toStrictEqual(["#/settings/pipelines", "#/settings/account"]);
+  expect(queryAll("[data-settings-nav] a").map(a => a.getAttribute("href"))).toStrictEqual(["#/settings/account"]);
   await eventually(() => expect(document.querySelector('table[aria-label="Sessions"]')?.textContent || "").toMatch(/Chrome/));
 });
 

@@ -206,6 +206,10 @@ Use it wherever a job's steps appear as a row of states. Today that is each link
 on Home's line, labelled, and each live job in the Jobs list. A step on a run's timeline keeps its state icon, because
 that is where a person reads what each step did, and the icon's shape tells the states apart without colour.
 
+A pipeline's step has no state until a job runs it, so Pipelines draws each as an `UnlitLamp`: dark, its name beside
+it, and a gate's outline in the `--status-attention` solid, because a gate will stop the job for a person. It says
+only “gate” to a screen reader, never a state's word.
+
 ## Motion
 
 Motion shows a change of state and nothing else.
@@ -239,7 +243,7 @@ The primary nav has three groups and Settings apart:
 | Work, with no heading | Home, Jobs | What waits on you, then every job. You come here to act. |
 | Factory | Pipelines, Agents, Automations, Evals | How work is done, what starts it, and how a change to it is tried on past jobs before you reload it. You change these, you don’t watch them. |
 | Operate | Runners, Insights | What runs the jobs, and how the line has run over days and weeks. |
-| Settings | Settings, at the foot | Eight subpages, six admin only. It is visited, not watched, so it leaves the main list. |
+| Settings | Settings, at the foot | Seven subpages, six admin only. It is visited, not watched, so it leaves the main list. |
 
 `navigation` in `src/routes.ts` is the one list. The sidebar, the phone bar, the command palette and the breadcrumbs
 all read it, and `groupHeadings` names the groups that have a heading, in sentence case. The current item is
@@ -352,9 +356,28 @@ running, waiting on a person or that stopped the latest run. A decision comes be
 pull request held for a person, so on a phone it leads the page, and picking a step brings the panel into view.
 `src/job/runs.ts` holds the pick and the order of the runs.
 
+### Factory
+
+Everything that decides how work is done sits under Factory, with how well each part works beside it, from the last
+30 days of `GetStats`. `pipelineRows` and `agentRows` in `src/factory/factory.ts` build every row from the RPCs, and
+the pages only render them.
+
+- **Pipelines** is a table: each pipeline's name, its steps as unlit lamps, and its jobs, success rate (done over done
+  and failed) and cost per job. Shipped factory files out of date are a Notice above it, with the command that fixes
+  them. A pipeline's name opens its page.
+- **A pipeline's page** names its file, its figures, its steps (kind, and the agent it runs or its command) and what
+  else its file says. A step opens a dialog with its script, agents and prompts. **Start a job with it** opens New
+  job on that pipeline; a viewer has no such button.
+- **Agents** is a table: harness, model, the steps that run each agent and in which pipelines, and how those steps
+  went (`model_steps`, matched on step, harness and model).
+- **Automations** lists what an automation runs, when, its last job and Run.
+
+Settings has no factory page.
+
 ### Addresses
 
-Each page has one address: `#/home`, `#/jobs`, `#/jobs/<id>`, `#/new` (`#/new?from=<id>` fills it from that job), `#/pipelines`, `#/agents`,
+Each page has one address: `#/home`, `#/jobs`, `#/jobs/<id>`, `#/new` (`#/new?from=<id>` fills it from that job,
+`#/new?pipeline=<name>` opens it on a pipeline), `#/pipelines`, `#/pipelines/<name>`, `#/agents`,
 `#/automations`, `#/evals`, `#/runners`, `#/insights` and `#/settings/<page>`. An address the app does not know opens
 Home in place, and so do `#/inbox` and `#/dashboard`, which Home and Insights replaced: nothing redirects them. One
 that moved goes through `redirectFor` in `src/routes.ts`, which replaces it in place so Back does not return to it:
@@ -367,12 +390,12 @@ The shared components live in `internal/controlplane/web/src/components/ui/`, ea
 nothing else: Button, IconButton, Input, Textarea, Select, Checkbox, Switch, Field, Badge, StatusBadge, Panel,
 Table, TableRowHead, DescriptionList, Dialog, ConfirmInline, Tabs, SegmentedControl, Toolbar, Tooltip, Skeleton,
 EmptyState, Figure, ErrorBanner, Notice, Banner, Problem, Stat, StatGrid, Meter, Disclosure, Code, CodeBlock, CopyButton,
-TextLink, Progress, StatusIcon, StepLamp, PipelineStrip and Avatar. Banner is a notice about the whole screen on the tint of a state, a title then what
+TextLink, Progress, StatusIcon, StepLamp, UnlitLamp, PipelineStrip and Avatar. Banner is a notice about the whole screen on the tint of a state, a title then what
 to do: the line has stopped and a person must act, as when runs are queued and no runner is online. ConfirmInline takes
 the focus to its way back when it opens, and Escape cancels it. TextLink is a link inside text: ink and underlined,
 never a hue, with the external icon and “(opens in a new tab)” for a screen reader when it leaves Jidoka. Progress is a
 few steps as segments, done ones in the `--status-done` solid; IconButton with an `href` is a link drawn the same.
-StatusIcon is a state's icon alone in its solid, beside a word that says the state (a step row, a gate's head). StepLamp is a step's state as a lamp; see [Step lamp](#step-lamp). PipelineStrip is a pipeline's steps left to right in a labelled region that scrolls sideways, and PipelineNode is one step in it: a glyph in a 16px box (the step's number in Settings), a name, a line of meta and a footer slot, with edge, dashed and selected borders. It is a button when it opens something (Settings' step dialog) and a plain tile when it does not.
+StatusIcon is a state's icon alone in its solid, beside a word that says the state (a step row, a gate's head). StepLamp is a step's state as a lamp; see [Step lamp](#step-lamp). PipelineStrip is a pipeline's steps left to right in a labelled region that scrolls sideways, and PipelineNode is one step in it: a glyph in a 16px box, a name, a line of meta and a footer slot, with edge, dashed and selected borders. It is a button when it opens something and a plain tile when it does not.
 Notice is news that does not stop the page (“No runners are online”, a job no runner can take), in the tint and icon of
 the state it is about, read out politely; a load or an action that failed is an ErrorBanner. Disclosure is a summary
 that opens: with a `title` it is a section of the page, such as the revoked tokens on Tokens; without one its
