@@ -177,7 +177,7 @@ request.
 | Page | What it shows |
 | --- | --- |
 | Home | What waits on you: every job paused at a gate you may decide, then every job you started that failed in the last week |
-| Insights | Three views (**Overview**, **Models**, and **Spending**) over 7, 14, or 30 days: time to merge, human touches, waiting gates, pull requests opened and merged, success rate, run and wait times, a comparison of each harness and model, daily spend, cost per merged pull request, and tokens |
+| Insights | Three views (**Overview**, **Models**, and **Spending**) over 7, 14, or 30 days: time to merge, human touches, waiting gates, pull requests opened and merged, success rate, run and wait times, a comparison of each harness and model, daily spend, cost per merged pull request, tokens, and the context a run starts with |
 | Jobs | Every job on a board with four columns (**Queued**, **Running**, **Review**, and **Done**) or in a list with filters. Each job shows its source, repository, pipeline, pull request, state, and merge-gate risk (`Low`, `Medium`, or `High`) |
 | Job | One job: its result, a **Gate** panel with **Approve** and **Deny** while it waits, the merge-gate verdict, parent and child jobs, the prompt, each step and its state, every run with live output, and deliveries to trackers that failed. **Run again** starts an ended job again |
 | Pipelines and Agents | The pipelines in `factory/pipelines/`, each step and the agent it runs, and every agent in `factory/agents/` |

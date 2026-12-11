@@ -265,6 +265,46 @@ func TestStatsMeasureTheWayToMergeAndThePeopleItNeeded(t *testing.T) {
 	}
 }
 
+// The context Jidoka gives each agent of a run adds up to the run's, and the
+// stats add up the runs that measured it, by the day each ended. A run before
+// the range, a skipped step and a run with no agent count for nothing.
+func TestStatsAddUpTheContextEachRunStartsWith(t *testing.T) {
+	store := openStore(t)
+	agents := func(context int64) []runnerv1.Agent {
+		return []runnerv1.Agent{{Name: "coder", Harness: "claude", ContextTokens: context}}
+	}
+	at := time.Date(2026, 5, 1, 10, 0, 0, 0, time.UTC)
+	store.SetClock(func() time.Time { return at })
+	runTo(t, store, createJob(t, store, "api:before"), runEnd{State: jobs.Done},
+		runnerv1.StageResult{Name: "implement", State: string(runs.Succeeded), Agents: agents(7000)})
+
+	at = time.Date(2026, 5, 19, 10, 0, 0, 0, time.UTC)
+	runTo(t, store, createJob(t, store, "api:two-agents"), runEnd{State: jobs.Done},
+		runnerv1.StageResult{Name: "implement", State: string(runs.Succeeded), Agents: agents(3000)},
+		runnerv1.StageResult{Name: "review", State: string(runs.Succeeded), Agents: agents(2500)},
+		runnerv1.StageResult{Name: "publish", State: runnerv1.StageSkipped, Agents: agents(9999)})
+
+	at = time.Date(2026, 5, 20, 10, 0, 0, 0, time.UTC)
+	runTo(t, store, createJob(t, store, "api:one-agent"), runEnd{State: jobs.Done},
+		runnerv1.StageResult{Name: "implement", State: string(runs.Succeeded), Agents: agents(4000)})
+	runTo(t, store, createJob(t, store, "api:no-agent"), runEnd{State: jobs.Done},
+		runnerv1.StageResult{Name: "checkout", State: string(runs.Succeeded)})
+
+	stats, err := store.insights.Stats(t.Context(), 7, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (Context{Tokens: 9500, Runs: 2}); stats.Context != want {
+		t.Fatalf("context = %+v, want %+v", stats.Context, want)
+	}
+	if want := (Context{Tokens: 5500, Runs: 1}); stats.Daily[5].Context != want {
+		t.Fatalf("May 19 context = %+v, want %+v", stats.Daily[5].Context, want)
+	}
+	if want := (Context{Tokens: 4000, Runs: 1}); stats.Daily[6].Context != want {
+		t.Fatalf("May 20 context = %+v, want %+v", stats.Daily[6].Context, want)
+	}
+}
+
 func TestStatsMonthToDateSpendCostPerMergedPRAndCostUnknown(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()

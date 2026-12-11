@@ -27,7 +27,8 @@ func newAgentCommand(options *commandOptions) *cobra.Command {
 			"then the agent file's prompt. JIDOKA_HARNESS and JIDOKA_MODEL, when set, " +
 			"override the harness and model from the agent file. A Claude Code agent runs through claude-agent-acp, " +
 			"its Agent Client Protocol adapter, when that is on PATH and the agent file sets no command. Progress prints as readable lines, " +
-			"and the tokens and cost the agent reports are recorded. It exits with the agent's exit code.",
+			"and the tokens and cost the agent reports are recorded, with an estimate at four bytes a token of its context: " +
+			"the system prompt, skills/core/SKILL.md, and the workspace's CLAUDE.md and AGENTS.md. It exits with the agent's exit code.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(command *cobra.Command, args []string) error {
 			control := os.Getenv("JIDOKA_DIR")
@@ -38,7 +39,7 @@ func newAgentCommand(options *commandOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			code, err := agent.Run(command.Context(), system, task, options.stdout, options.stderr, filepath.Join(control, harness.UsageFile), exec.LookPath)
+			code, err := agent.Run(command.Context(), system, task, contextTokens(system, control, "."), options.stdout, options.stderr, filepath.Join(control, harness.UsageFile), exec.LookPath)
 			if err != nil {
 				return fmt.Errorf("agent %s: %w", agent.Name, err)
 			}
@@ -91,6 +92,25 @@ func agentTurn(control, name string) (system, task string, agent harness.Agent, 
 		return "", "", harness.Agent{}, fmt.Errorf("read the job's prompt: %w", err)
 	}
 	return strings.Join(parts, "\n\n"), string(prompt), agent, nil
+}
+
+// contextTokens estimates, at four bytes a token, what Jidoka puts into an
+// agent's context before its task: system, its instructions, then the router
+// skill in the control directory and the CLAUDE.md and AGENTS.md at the root
+// of the workspace, which the agent reads because its rules say so. A file
+// that is missing adds nothing, and one linked to another counts once.
+func contextTokens(system, control, workspace string) int64 {
+	size := int64(len(system))
+	var counted []os.FileInfo
+	for _, path := range []string{filepath.Join(control, "skills", "core", "SKILL.md"), filepath.Join(workspace, "CLAUDE.md"), filepath.Join(workspace, "AGENTS.md")} {
+		info, err := os.Stat(path)
+		if err != nil || !info.Mode().IsRegular() || slices.ContainsFunc(counted, func(seen os.FileInfo) bool { return os.SameFile(seen, info) }) {
+			continue
+		}
+		counted = append(counted, info)
+		size += info.Size()
+	}
+	return size / 4
 }
 
 // skillsIndex lists the skills in the control directory by name, each with its

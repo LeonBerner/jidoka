@@ -466,7 +466,7 @@ test("waiting job renders Gate panel with escaped <pre> details, timing, waiting
       endedAt: now,
       steps: [
         ok(StepState.SUCCEEDED, "checkout", 5000),
-        ok(StepState.SUCCEEDED, "spec", 120000, { tokens: 42000n, costUsd: 0.35 }),
+        ok(StepState.SUCCEEDED, "spec", 120000, { tokens: 42000n, costUsd: 0.35, contextTokens: 6100n }),
         ok(StepState.WAITING, "approve-spec", undefined, { kind: StepKind.GATE }),
         ok(StepState.SKIPPED, "implement"),
       ],
@@ -500,6 +500,8 @@ test("waiting job renders Gate panel with escaped <pre> details, timing, waiting
   // Combined elapsed time and spend from the job's figures appear in job facts.
   expect(asAdmin).toMatch(/<dt[^>]*>Run time<\/dt><dd[^>]*><span[^>]*>2m 5s<\/span><\/dd>/);
   expect(asAdmin).toMatch(/<dt[^>]*>Spend<\/dt><dd[^>]*><span>42k tokens · \$0\.35<\/span><\/dd>/);
+  // The attempt says what Jidoka put into its agents' context, as an estimate.
+  expect(asAdmin).toMatch(/<span data-attempt-context="true"[^>]*title="What Jidoka gives each agent before its task:[^"]*Estimated at 4 bytes a token\."[^>]*>~6\.1k context tokens<\/span>/);
 
   // Member sees Approve/Deny controls; viewer hides Approve/Deny controls and reason input.
   const asMember = staticView(view, UserRole.MEMBER);

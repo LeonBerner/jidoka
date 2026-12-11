@@ -91,6 +91,60 @@ func TestAgentListsTheSkillsAfterTheRulesInEveryHarness(t *testing.T) {
 	}
 }
 
+// An agent's context is its instructions, the router skill and the
+// repository's CLAUDE.md and AGENTS.md. jidoka agent records an estimate of it,
+// four bytes a token, with the agent, and a CLAUDE.md linked to AGENTS.md counts
+// once.
+func TestAgentRecordsAnEstimateOfItsContext(t *testing.T) {
+	control, workspace, bin := t.TempDir(), t.TempDir(), t.TempDir()
+	router := "---\nname: core\ndescription: Read first.\n---\n" + strings.Repeat("Pick a playbook.\n", 50)
+	for path, body := range map[string]string{
+		filepath.Join(control, "agents", "implement.md"):     "---\nharness: claude\n---\nChange the code.\n",
+		filepath.Join(control, "prompts", "rules.md"):        "Run headless.\n",
+		filepath.Join(control, "prompt.md"):                  "Fix the toast.",
+		filepath.Join(control, "skills", "core", "SKILL.md"): router,
+		filepath.Join(workspace, "AGENTS.md"):                strings.Repeat("Run just check.\n", 100),
+		filepath.Join(bin, "claude"):                         "#!/bin/sh\nprintf '%s\\n' '{\"type\":\"result\",\"usage\":{\"input_tokens\":5}}'\n",
+	} {
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink("AGENTS.md", filepath.Join(workspace, "CLAUDE.md")); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(workspace)
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+pathWithoutACP())
+	t.Setenv("JIDOKA_DIR", control)
+	t.Setenv("JIDOKA_REPO", "owner/repo")
+	t.Setenv("JIDOKA_BRANCH", "jidoka/7")
+	t.Setenv("JIDOKA_BASE_BRANCH", "")
+	t.Setenv("JIDOKA_HARNESS", "")
+	t.Setenv("JIDOKA_MODEL", "")
+
+	var stdout, stderr bytes.Buffer
+	if code := Execute(t.Context(), []string{"agent", "implement"}, strings.NewReader(""), &stdout, &stderr, "test"); code != 0 {
+		t.Fatalf("code = %d, stderr = %s", code, stderr.String())
+	}
+	system := "You are working in a clone of owner/repo on branch jidoka/7.\nThe control directory is " + control + ". Files named below without a path are there.\n\n" +
+		"Run headless.\n\n" +
+		"Skills you can read. Open a SKILL.md when its description fits the task:\n" +
+		"- core: Read first. (" + filepath.Join(control, "skills", "core", "SKILL.md") + ")\n\n" +
+		"Change the code."
+	want := int64(len(system)+len(router)+1600) / 4
+	data, err := os.ReadFile(filepath.Join(control, harness.UsageFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var usage harness.Usage
+	if err := json.Unmarshal(data, &usage); err != nil || len(usage.Agents) != 1 || usage.Agents[0].ContextTokens != want {
+		t.Fatalf("agents = %+v, err = %v, want context tokens %d", usage.Agents, err, want)
+	}
+}
+
 func TestAgentNeedsAStep(t *testing.T) {
 	t.Setenv("JIDOKA_DIR", "")
 	var stdout, stderr bytes.Buffer

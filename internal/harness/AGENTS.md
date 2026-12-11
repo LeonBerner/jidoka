@@ -42,7 +42,9 @@ and the Agent Client Protocol (ACP) client that runs a harness through its adapt
   included), output tokens and tool calls, which `addUsage` puts on the step's last agent
   (`TestUsageFileHoldsEachAgentOfAStep`). A harness with no split leaves the tokens nil. Tool
   calls hold names, times and a failed flag, never a tool's input, output or error text, and stop
-  at `runnerv1.MaxToolCalls` with the rest counted in `ToolsDropped`.
+  at `runnerv1.MaxToolCalls` with the rest counted in `ToolsDropped`. `Agent.Run` records the
+  caller's estimate of the agent's context tokens with its start, and nothing the agent reports
+  changes it (`TestAgentRunsAClaudeTurnThroughACP`); `jidoka agent` measures it.
 - Switching harness without naming a model clears the model and custom command
   (`TestAgentOverrideAndMergeOverride`).
 

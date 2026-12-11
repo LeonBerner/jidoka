@@ -1,6 +1,6 @@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "@/components/ui/table";
 import {
-  detailParts, formatCostPerPR, formatCount, formatMedianCost, formatSpend, formatTokens, monthLabel, plural, sortBySpend, spendShare, unreportedNote, type StatsView,
+  contextPerRun, contextTitle, detailParts, formatCostPerPR, formatCount, formatMedianCost, formatSpend, formatTokens, monthLabel, plural, sortBySpend, spendShare, unreportedNote, type StatsView,
 } from "../dashboard";
 import { SpendGroupTable } from "./breakdown-tables";
 import { ChartFrame } from "./chart-frame";
@@ -17,11 +17,25 @@ export function rangeSpendOf(stats: StatsView) {
   return { costUsd: stats.costUsd, hasCost: stats.hasCost || stats.costUsd > 0, costUnknown: stats.costUnknown, tokens: stats.tokens };
 }
 
+// contextFigure is the context a run starts with, beside what runs cost, so a
+// factory whose rules and skills grow shows it here. Its line joins the days
+// that measured it.
+function contextFigure(stats: StatsView): StatFigure {
+  const perRun = contextPerRun(stats.context);
+  return {
+    label: "Context per run",
+    value: Number.isFinite(perRun) ? formatTokens(Math.round(perRun)) : "None yet",
+    detail: stats.context?.runs ? detailParts("Estimated tokens", `${plural(stats.context.runs, "run")} measured`) : "No run measured it",
+    title: contextTitle,
+    trend: <Sparkline values={stats.daily.filter(day => day.context?.runs).map(day => contextPerRun(day.context))} />,
+  };
+}
+
 // spendingStats are the four figures the Spending tab leads with. A harness
 // that reports tokens and no dollars is never shown as $0.00: its figures
 // fall back to tokens.
 function spendingStats(stats: StatsView | null, days: number): StatFigure[] {
-  if (!stats) return ["Total spend this month", `Spend (${days} days)`, "Cost per merged PR", `Tokens (${days} days)`].map(label => ({ label }));
+  if (!stats) return ["Total spend this month", `Spend (${days} days)`, "Cost per merged PR", "Context per run"].map(label => ({ label }));
   const mtd = stats.monthSpend ?? emptyMonth;
   const hasMtdCost = mtd.hasCost || mtd.costUsd > 0;
   const range = rangeSpendOf(stats);
@@ -29,9 +43,6 @@ function spendingStats(stats: StatsView | null, days: number): StatFigure[] {
   const runs = stats.runs?.total || 0;
   const unknown = stats.costUnknown;
   const tokenOnlyPerPR = stats.costPerMergedPr === undefined && stats.tokens > 0 && merged > 0;
-  const tokensDetail = unknown > 0
-    ? (range.hasCost ? `${plural(unknown, "run")} with unreported cost` : `${plural(runs || unknown, "run")} in the last ${stats.days} days`)
-    : runs > 0 ? "All runs reported cost" : "No runs in range";
   return [
     { label: "Total spend this month", value: formatSpend(mtd), detail: detailParts(monthLabel(mtd.month), `${formatTokens(mtd.tokens)} tokens`, hasMtdCost && unreportedNote(mtd.costUnknown)) },
     { label: `Spend (${stats.days} days)`, value: formatSpend(range), detail: detailParts(plural(runs, "run"), `${formatTokens(stats.tokens)} tokens`, range.hasCost && unreportedNote(unknown)), trend: <Sparkline values={stats.daily.map(day => day.costUsd)} /> },
@@ -42,7 +53,7 @@ function spendingStats(stats: StatsView | null, days: number): StatFigure[] {
         ? "Token-only harnesses: USD not reported"
         : detailParts(merged ? `${plural(merged, "merged PR")} in the last ${stats.days} days` : "No merged PRs in range", range.hasCost && unreportedNote(unknown)),
     },
-    { label: `Tokens (${stats.days} days)`, value: formatTokens(stats.tokens), detail: tokensDetail },
+    contextFigure(stats),
   ];
 }
 

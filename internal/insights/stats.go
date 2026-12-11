@@ -59,12 +59,31 @@ type StatsDay struct {
 	// CostUnknown is how many runs that ended this day had at least one stage
 	// whose harness reports no cost.
 	CostUnknown int `json:"cost_unknown"`
+	// Context is what Jidoka put into the agents' context in the runs that
+	// ended this day.
+	Context Context `json:"context"`
 	// Touches is the total human touches (replies, reruns and reviews) on pull
 	// requests that merged this day.
 	Touches int `json:"touches"`
 	// Steps counts the steps of the runs that ended this day, by step name.
 	// A step that was skipped did not run.
 	Steps map[string]int `json:"steps"`
+}
+
+// Context is an estimate, at four bytes a token, of what Jidoka put into its
+// agents' context: their instructions, the router skill, and the repository's
+// CLAUDE.md and AGENTS.md. Tokens adds up the runs that measured it, and Runs
+// counts them, so Tokens over Runs is the context a run starts with.
+type Context struct {
+	Tokens int64 `json:"tokens"`
+	Runs   int   `json:"runs"`
+}
+
+func (c *Context) add(run runstore.EndedRun) {
+	if run.ContextTokens > 0 {
+		c.Tokens += run.ContextTokens
+		c.Runs++
+	}
 }
 
 // PRCounts counts the pull requests opened and merged in the range.
@@ -197,6 +216,7 @@ type Stats struct {
 	HasCost         bool         `json:"has_cost"`
 	CostUnknown     int          `json:"cost_unknown"`
 	CostPerMergedPR *float64     `json:"cost_per_merged_pr"`
+	Context         Context      `json:"context"`
 	MonthSpend      MonthSpend   `json:"month_spend"`
 	Daily           []StatsDay   `json:"daily"`
 	Pipelines       []StatsGroup `json:"pipelines"`
@@ -435,6 +455,7 @@ func (b *builder) countRuns() {
 		if run.CostUnknown {
 			stats.CostUnknown++
 		}
+		stats.Context.add(run)
 		stats.Runs.Total++
 
 		for _, g := range []*StatsGroup{b.group(b.pipelines, job.Pipeline), b.group(b.repos, job.Repo), b.group(b.sources, job.Origin)} {
@@ -459,6 +480,7 @@ func (b *builder) countRuns() {
 			if run.CostUnknown {
 				stats.Daily[day].CostUnknown++
 			}
+			stats.Daily[day].Context.add(run)
 		}
 		switch run.Status {
 		case runs.Succeeded:

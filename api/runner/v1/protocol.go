@@ -204,10 +204,24 @@ type Agent struct {
 	// nil when the harness reported no split.
 	InputTokens  *int64 `json:"input_tokens,omitempty"`
 	OutputTokens *int64 `json:"output_tokens,omitempty"`
+	// ContextTokens estimates, at four bytes a token, what Jidoka put into
+	// the agent's context before its task: its instructions, the router
+	// skill, and the repository's CLAUDE.md and AGENTS.md. It is zero when
+	// nothing measured it.
+	ContextTokens int64 `json:"context_tokens,omitempty"`
 	// Tools are the agent's first MaxToolCalls tool calls, in the order they
 	// started. ToolsDropped counts the calls after those.
 	Tools        []ToolCall `json:"tools,omitempty"`
 	ToolsDropped int        `json:"tools_dropped,omitempty"`
+}
+
+// ContextTokens adds up the context tokens of agents.
+func ContextTokens(agents []Agent) int64 {
+	var total int64
+	for _, agent := range agents {
+		total += agent.ContextTokens
+	}
+	return total
 }
 
 // MaxToolCalls caps the tool calls one agent reports, so a long session does

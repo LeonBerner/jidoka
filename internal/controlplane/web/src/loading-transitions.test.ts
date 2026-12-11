@@ -84,7 +84,7 @@ test("Dashboard renders skeletons + reserved header control on cold load, and pr
 
   // Switching tabs during cold load switches skeleton layout cleanly.
   await selectTab("Spending");
-  expect(queryAll("[data-slot=stat] dt", found(busy())).map(label => label.textContent)).toStrictEqual(["Total spend this month", "Spend (14 days)", "Cost per merged PR", "Tokens (14 days)"]);
+  expect(queryAll("[data-slot=stat] dt", found(busy())).map(label => label.textContent)).toStrictEqual(["Total spend this month", "Spend (14 days)", "Cost per merged PR", "Context per run"]);
   await selectTab("Overview");
 
   // Resolve initial 14-day stats.

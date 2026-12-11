@@ -7,7 +7,8 @@ import type { Isolation } from "@/gen/jidoka/v1/runners_pb";
 import { waitingForRunner } from "../agents";
 import { useNow } from "../display";
 import { waitingForPlace } from "../jobs";
-import { executionDuration, latestAction, noStepsNote, pipeline, runSpend, shortSha, spendTitle, stitchExecution, type AttemptStatus, type StepView } from "../step-log";
+import { contextTitle } from "../dashboard";
+import { executionDuration, latestAction, noStepsNote, pipeline, runContext, runSpend, shortSha, spendTitle, stitchExecution, type AttemptStatus, type StepView } from "../step-log";
 import { PatchDownload } from "./patch-download";
 import { Pipeline } from "./pipeline";
 import { Step, StepsSkeleton, WorkspaceRestore } from "./step";
@@ -61,6 +62,7 @@ export function Attempt({ runs, number, pipelineSteps, waitingFor, waitingForLab
   const results = runs.flatMap(run => run.steps);
   const duration = executionDuration(runs, now);
   const spent = runSpend(results);
+  const context = runContext(results);
   const patchRun = [...runs].reverse().find(run => run.hasPatch);
   // chosen counts each choice, so choosing the same step twice still opens it.
   const [chosen, setChosen] = useState({ name: "", times: 0 });
@@ -78,6 +80,7 @@ export function Attempt({ runs, number, pipelineSteps, waitingFor, waitingForLab
       {firstRun.resumeFromStep && <span className="text-sm text-text-secondary">Resumed from <Code>{firstRun.resumeFromStep}</Code></span>}
       {duration && <span className="text-sm text-text-secondary tabular-nums">{duration}</span>}
       {spent && <span className="text-sm text-text-secondary tabular-nums" title={spendTitle(results.some(result => result.costUnknown))}>{spent}</span>}
+      {context && <span data-attempt-context className="text-sm text-text-secondary tabular-nums" title={contextTitle}>{context}</span>}
     </header>
     {patchRun && <p data-attempt-patch className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-text-secondary">
       <PatchDownload runId={patchRun.id} />

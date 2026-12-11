@@ -520,6 +520,13 @@ export function runSpend(results: Spend[] = []): string {
   return spend({ tokens, costUsd, costUnknown });
 }
 
+// runContext says what Jidoka put into the context of a run's agents before
+// their task, an estimate, or nothing when no step measured it.
+export function runContext(results: { contextTokens?: number | bigint }[] = []): string {
+  const tokens = results.reduce((sum, result) => sum + Number(result.contextTokens ?? 0), 0);
+  return tokens > 0 ? `~${formatTokens(tokens)} context tokens` : "";
+}
+
 // spendTitle explains a cost that leaves part of the spend out.
 export function spendTitle(unknown: boolean): string | undefined {
   return unknown ? "An agent here reports no cost, so its spend is not counted" : undefined;
