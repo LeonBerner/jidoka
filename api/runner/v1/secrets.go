@@ -126,7 +126,8 @@ func (m *Masker) Flush() []byte {
 }
 
 // startOfSecret is how many bytes at the end of the held text could still
-// grow into a secret.
+// grow into a secret. Write holds back at most maxHeld bytes, so the patterns
+// search only the last maxHeld, not the whole chunk.
 func (m *Masker) startOfSecret() int {
 	longest := 0
 	for _, value := range m.values {
@@ -137,9 +138,10 @@ func (m *Masker) startOfSecret() int {
 			}
 		}
 	}
+	tail := m.held[len(m.held)-min(len(m.held), maxHeld):]
 	for _, pattern := range []*regexp.Regexp{secretStart, keyMarkerStart} {
-		if at := pattern.FindIndex(m.held); at != nil {
-			longest = max(longest, len(m.held)-at[0])
+		if at := pattern.FindIndex(tail); at != nil {
+			longest = max(longest, len(tail)-at[0])
 		}
 	}
 	return longest

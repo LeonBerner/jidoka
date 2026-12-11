@@ -53,6 +53,19 @@ func TestMaskerHidesASecretSplitAcrossWrites(t *testing.T) {
 	}
 }
 
+// A step's output arrives in chunks of up to 32 KiB, and a token can start at
+// the end of one.
+func TestMaskerHoldsATokenThatStartsAtTheEndOfALargeWrite(t *testing.T) {
+	masker := NewMasker()
+	filler := strings.Repeat("x", 32<<10) + " "
+	if got := string(masker.Write([]byte(filler + githubToken[:10]))); got != filler {
+		t.Fatalf("Write let out %d bytes, want %d", len(got), len(filler))
+	}
+	if got := string(masker.Write([]byte(githubToken[10:] + "\n"))); got != "***\n" {
+		t.Errorf("Write = %q, want %q", got, "***\n")
+	}
+}
+
 // Output streams as it arrives: only what could start a secret waits.
 func TestMaskerLetsOutAllButWhatCouldStartASecret(t *testing.T) {
 	masker := NewMasker("very-secret-value")
