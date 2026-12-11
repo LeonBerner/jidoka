@@ -59,7 +59,7 @@ export function PipelineNode({ glyph, name, nameClassName, meta, metaClassName, 
       )}
     >
       <span className="flex w-full min-w-0 items-center gap-2">
-        {glyph}
+        <span className="flex size-(--size-icon-md) shrink-0 items-center justify-center">{glyph}</span>
         <span data-pipeline-name className={cn("min-w-0 truncate font-mono text-sm", nameClassName)}>{name}</span>
       </span>
       <span data-pipeline-meta className={cn("pl-6 text-xs tabular-nums", metaClassName)}>{meta}</span>
