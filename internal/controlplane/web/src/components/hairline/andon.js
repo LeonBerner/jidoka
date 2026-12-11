@@ -5,7 +5,7 @@ import HL from "./kernel.js";
  * each bulb a dim dot, and a pull cord hanging under them with its toggle
  * bright. The pointer picks a lamp by height: it takes the bright edge and
  * lifts, and the lamps above it follow, staggered outwards on the 700ms lift
- * curve. The cord sways toward the pointer on a spring. The slider is the lift.
+ * curve. The cord sways toward the pointer on a spring. The value is the lift.
  *
  * The hit test reads bands of screen height round the middle of each lamp's
  * rest front face, which never move, so a lamp lifting out from under the
@@ -34,7 +34,7 @@ function mount({ stage, svg, read }, value) {
   const bag = disposer();
   let lift = value, act = -1;
 
-  // Fitted to the tallest pose: the bottom lamp chosen at the slider's far end.
+  // Fitted to the tallest pose: the bottom lamp chosen at the range's far end.
   const C = Cam(45, 0.5, 2.2);
   fit(C, [[-PLATE, -PLATE, 0], [PLATE, PLATE, 0], [PLATE, -PLATE, 0], [-PLATE, PLATE, 0],
     ...ext(R, Z0), ...ext(R * 0.55, ZTOP + GMAX * (1 + ABOVE))], 200, 166);

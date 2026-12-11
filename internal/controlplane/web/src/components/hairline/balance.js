@@ -5,7 +5,7 @@ import HL from "./kernel.js";
  * staged on the right. The pointer's x tips the beam toward its side on a
  * spring, the further out the more, and the pans hang plumb from the beam's
  * ends. The pan on the pointer's side takes the bright edge. At rest the beam
- * sits a few degrees off level and the pivot is bright. The slider is how far
+ * sits a few degrees off level and the pivot is bright. The value is how far
  * the beam can tip, in degrees.
  *
  * The beam runs along the screen's horizontal, (1, -1) on the ground, so its
@@ -21,7 +21,7 @@ const PL = 32, PD = 15, PH = 8;                      // plinth: half length, hal
 const CR = 4, Z0 = 96;                               // column radius; the pivot's height
 const L = 64, BE = 2.2, BM = 3.8, BT = 3, HR = 6.5;  // beam: half length, half height at its ends and middle, thickness; hub radius
 const HANG = 42, RP = 22, RF = 12, DP = 9, RB = 1.8;// pans: hanger drop, rim and foot radius, depth, rim width
-const REST = 5, TMAX = 20, S = 1.65;                 // rest tilt and the slider's far end, in degrees; the scale
+const REST = 5, TMAX = 20, S = 1.65;                 // rest tilt and the range's far end, in degrees; the scale
 
 /** A world point from a distance along the beam's axis, a distance toward the viewer, and a height. */
 const at = (a, b, z) => [(a + b) * H, (b - a) * H, z];
@@ -36,7 +36,7 @@ function beamAt(th, a, c, b) {
 /** Where side s's pan hangs (-1 live, 1 staged): its centre along the axis, and its rim's height. */
 const pan = (th, s) => ({ a: s * L * Math.cos(rad(th)), zt: Z0 - s * L * Math.sin(rad(th)) - HANG });
 
-/** The most extreme poses, both ways at the slider's far end, so nothing leaves the frame. */
+/** The most extreme poses, both ways at the range's far end, so nothing leaves the frame. */
 function extremes() {
   const pts = [at(0, 0, Z0 + HR)];
   for (const a of [-PL, PL]) for (const b of [-PD, PD]) pts.push(at(a, b, 0));

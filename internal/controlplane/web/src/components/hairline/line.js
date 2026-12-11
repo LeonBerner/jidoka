@@ -3,10 +3,11 @@ import HL from "./kernel.js";
 /**
  * Line: a bare conveyor on the diagonal. Slats ride a belt between two side
  * frames on legs, over a roller at each end and under one gate, and nothing
- * rides on them. The belt never stops. Hovering it slows the belt so a slot
- * can be read: the slat under the pointer takes the bright edge from the gate,
- * and the read-out names it and what it holds, which is nothing. The slider is
- * the belt's rate, in world units a second.
+ * rides on them. The belt stands still until the pointer comes, and runs
+ * while it stays. Over the belt it slows so a slot can be read: the slat under
+ * the pointer takes the bright edge from the gate, and the read-out names it
+ * and what it holds, which is nothing. The value is the belt's rate, in world
+ * units a second.
  *
  * The pattern: dilate time. A spring on the rate, a phase the tick integrates,
  * and a hit test on the belt's own plane, which never moves.
@@ -68,7 +69,7 @@ function mount({ stage, svg, read }, value) {
 
   // The phase starts with nine whole slats on the top run, the first about to go over the near roller.
   let p = L - 1, base = value, over = null, act = -1;
-  const rate = spring(value);
+  const rate = spring(0);
 
   /** Slat k at the phase: its leading edge goes round the loop, and the top run shows the part between the axles. */
   function drawSlat(sl, k) {
@@ -99,17 +100,16 @@ function mount({ stage, svg, read }, value) {
     read.textContent = a < 0 ? "rest" : `slot ${a + 1} · 0`;
   }
 
-  // The belt is ambient: it runs whenever the figure is on screen, and stands still for reduced motion.
   const B = register(stage, (dt) => {
     const still = reducedMotion();
     if (!still) { stepS(rate, dt); p = (p + rate.x * dt) % LOOP; }
     slats.forEach(drawSlat);
     setActive(pick());
-    return !still;
+    return !still && (rate.x !== 0 || rate.t !== 0);
   });
   bag.add(B.unregister);
 
-  const retarget = () => { rate.t = pick() >= 0 ? base * SLOW : base; B.wake(); };
+  const retarget = () => { rate.t = over === null ? 0 : pick() >= 0 ? base * SLOW : base; B.wake(); };
   bag.add(pointer(stage, {
     move: (pt) => { over = unproj(C, pt[0], pt[1], H); retarget(); },
     leave: () => { over = null; retarget(); },

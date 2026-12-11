@@ -6,7 +6,7 @@ import HL from "./kernel.js";
  * picks a place in the stack; the rails near it slide out of the front, the
  * farther the less, each slot on its own spring, and the slot under it takes
  * the bright edge. At rest one pair stands half out, waiting for a machine that
- * is not there. The slider is the reach, in slots.
+ * is not there. The value is the reach, in slots.
  *
  * The pattern: a continuous field along one axis. The hit test solves the
  * pointer onto the two rail planes, which never move, so a rail sliding out
