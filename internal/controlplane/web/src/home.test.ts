@@ -1,0 +1,155 @@
+import { expect, test } from "vitest";
+import { automation, figures, GateDecision, getJob, HistoryKind, job, JobListView, JobState, me as meMessage, pipelineStep, PullRequestState, run, runner, runnerJob, RunState, stats, StepKind, StepState, UserRole } from "./test-fixtures";
+import { detailIds, fleetFigures, headline, homeJobs, homeSections, lampsOf, lineRequest, shownRows, upNext, weekFigures } from "@/home/home";
+import { inboxItems } from "@/inbox";
+
+const now = Date.parse("2026-06-01T12:00:00Z");
+const me = meMessage({ user: { githubLogin: "maya" } });
+const line = [
+  job({ id: "j_queued_old", state: JobState.QUEUED, createdAt: "2026-06-01T10:00:00Z" }),
+  job({ id: "j_ci", state: JobState.PR_READY, createdAt: "2026-06-01T09:00:00Z", pullRequest: { number: 2056, waitsForChecks: true } }),
+  job({ id: "j_held", state: JobState.PR_READY, createdAt: "2026-06-01T08:00:00Z", pullRequest: { number: 1287 } }),
+  job({ id: "j_running_new", state: JobState.RUNNING, createdAt: "2026-06-01T11:30:00Z" }),
+  job({ id: "j_queued_new", state: JobState.QUEUED, createdAt: "2026-06-01T11:00:00Z" }),
+  job({ id: "j_running_old", state: JobState.RUNNING, createdAt: "2026-06-01T07:00:00Z" }),
+  job({ id: "j_merged_today", state: JobState.DONE, updatedAt: "2026-06-01T11:50:00Z", pullRequest: { number: 2041, state: PullRequestState.MERGED, stateChangedAt: "2026-06-01T09:14:00Z" } }),
+  job({ id: "j_done_today", state: JobState.DONE, updatedAt: "2026-06-01T10:30:00Z" }),
+  job({ id: "j_merged_yesterday", state: JobState.DONE, updatedAt: "2026-06-01T10:00:00Z", pullRequest: { number: 1283, state: PullRequestState.MERGED, stateChangedAt: "2026-05-31T10:00:00Z" } }),
+];
+
+test("Home reads every job on the line, uncapped, and the jobs that ended well last", () => {
+  expect(lineRequest).toStrictEqual({ view: JobListView.BOARD, states: [JobState.QUEUED, JobState.RUNNING, JobState.PR_READY, JobState.DONE], doneLimit: 50 });
+});
+
+test("the line runs from the jobs a runner holds, to those waiting for CI, to those waiting for a runner, the oldest first", () => {
+  const { onTheLine } = homeJobs({ line, now });
+  expect(onTheLine.rows.map(item => item.job.id), "a pull request held for a person is in Needs you, not on the line").toStrictEqual(["j_running_old", "j_running_new", "j_ci", "j_queued_old", "j_queued_new"]);
+  expect(onTheLine.total).toBe(5);
+});
+
+test("shipped today is what ended well on today's date, by when its pull request merged, the newest first", () => {
+  const { shippedToday } = homeJobs({ line, now });
+  expect(shippedToday.rows.map(item => item.id), "a job merged yesterday and touched today did not ship today").toStrictEqual(["j_done_today", "j_merged_today"]);
+});
+
+test("a long line lists the first jobs and still counts them all", () => {
+  const many = Array.from({ length: shownRows + 3 }, (_, index) => job({ id: `j_${index}`, state: JobState.QUEUED, createdAt: new Date(now - (100 - index) * 60_000).toISOString() }));
+  const { onTheLine } = homeJobs({ line: many, now });
+  expect(onTheLine.rows).toHaveLength(shownRows);
+  expect(onTheLine.rows[0].job.id, "the job that has waited longest").toBe("j_0");
+  expect(onTheLine.total).toBe(shownRows + 3);
+});
+
+test("Needs you is the inbox, and Home reads the runs of each failure, each job on the line and each job it shipped", () => {
+  const inbox = inboxItems([
+    job({ id: "j_gate", state: JobState.WAITING, gate: { step: "approve", waitingSince: "2026-06-01T11:00:00Z" } }),
+    job({ id: "j_failed", state: JobState.FAILED, createdBy: "maya", updatedAt: "2026-06-01T11:00:00Z" }),
+    line[2],
+  ], { me, role: UserRole.ADMIN, now });
+  const jobs = homeJobs({ inbox, line, now });
+  expect(jobs.needsYou.map(item => [item.kind, item.job.id])).toStrictEqual([["gate", "j_gate"], ["hold", "j_held"], ["failed", "j_failed"]]);
+  expect(detailIds(jobs)).toStrictEqual(["j_failed", "j_running_old", "j_running_new", "j_ci", "j_queued_old", "j_queued_new", "j_done_today", "j_merged_today"]);
+});
+
+const planned = ["checkout", "implement", "publish", "merge-gate", "merge"].map(name => pipelineStep({ name }));
+
+test("a running job's lamps light the step its runner is on, with the steps before it passed and the rest dark", () => {
+  const detail = getJob({ job: job({ id: "j_1", state: JobState.RUNNING }), steps: planned, runs: [run({ id: "r_1", state: RunState.RUNNING })] });
+  const holding = runnerJob({ jobId: "j_1", step: "implement" });
+  expect(lampsOf(detail, holding)).toStrictEqual([
+    { name: "checkout", state: "done" },
+    { name: "implement", state: "running" },
+    { name: "publish", state: "queued" },
+    { name: "merge-gate", state: "queued" },
+    { name: "merge", state: "queued" },
+  ]);
+  expect(lampsOf(detail).map(lamp => lamp.state), "before a runner reports a step, every step is still to run").toStrictEqual(["queued", "queued", "queued", "queued", "queued"]);
+});
+
+test("a job resumed after a gate keeps the steps its first run passed, and lights the gate approved", () => {
+  const steps = ["checkout", "implement", "approve", "publish"].map(name => pipelineStep({ name }));
+  const detail = getJob({
+    job: job({ id: "j_1", state: JobState.RUNNING, gate: { step: "approve", decision: GateDecision.APPROVED } }),
+    steps,
+    runs: [
+      run({ id: "r_1", state: RunState.WAITING, steps: [{ name: "checkout" }, { name: "implement" }, { name: "approve", kind: StepKind.GATE, state: StepState.WAITING }] }),
+      run({ id: "r_2", state: RunState.RUNNING, resumeFromStep: "publish" }),
+    ],
+  });
+  expect(lampsOf(detail, runnerJob({ jobId: "j_1", step: "publish" })).map(lamp => [lamp.name, lamp.state])).toStrictEqual([
+    ["checkout", "done"], ["implement", "done"], ["approve", "done"], ["publish", "running"],
+  ]);
+});
+
+test("each row says what its job is doing, where it failed and what it cost", () => {
+  const failedJob = job({ id: "j_failed", state: JobState.FAILED, createdBy: "maya", updatedAt: "2026-06-01T11:00:00Z" });
+  const inbox = inboxItems([failedJob], { me, role: UserRole.ADMIN, now });
+  const jobs = homeJobs({ inbox, line, now });
+  const details = new Map([
+    ["j_failed", getJob({ job: failedJob, runs: [run({ state: RunState.FAILED, failedStep: "test", steps: [{ name: "checkout" }, { name: "test", state: StepState.FAILED, error: "2 of 214 tests failed\nin internal/invoices" }] })] })],
+    ["j_queued_old", getJob({ job: line[0], waitingForHarnesses: ["codex"] })],
+    ["j_merged_today", getJob({ job: line[6], figures: figures({ costUsd: 1.7, elapsed: 586_900 }) })],
+    ["j_done_today", getJob({ job: line[7], figures: figures({ tokens: 232_400n }) })],
+  ]);
+  const running = new Map([["j_running_old", runnerJob({ jobId: "j_running_old", step: "implement", stepStartedAt: "2026-06-01T11:47:00Z", agents: [{ name: "implement", harness: "claude", model: "opus" }] })]]);
+  const { needsYou, onTheLine, shippedToday } = homeSections(jobs, { details, loading: new Set(["j_running_new"]), running });
+
+  expect(needsYou[0]).toMatchObject({ kind: "failed", failure: { step: "test", reason: "2 of 214 tests failed" }, loading: false });
+  const doing = Object.fromEntries(onTheLine.rows.map(row => [row.job.id, row.doing]));
+  expect(doing.j_running_old).toMatchObject({ kind: "step", step: "implement", agents: [{ harness: "claude", model: "opus" }] });
+  expect(doing.j_running_new, "a job no runner reports yet says nothing it does not know").toBe(undefined);
+  expect(doing.j_ci).toStrictEqual({ kind: "checks", pullRequest: 2056 });
+  expect(doing.j_queued_old).toStrictEqual({ kind: "waiting", reason: "Waiting for a runner with Codex" });
+  expect(doing.j_queued_new, "before its runs are read, a queued job waits for any runner").toStrictEqual({ kind: "waiting", reason: "Waiting for a runner" });
+  expect(onTheLine.rows.find(row => row.job.id === "j_running_new")).toMatchObject({ loading: true, lamps: undefined });
+  expect(shippedToday.rows.map(row => [row.job.id, row.elapsed, row.spend])).toStrictEqual([["j_done_today", "", "232k tokens"], ["j_merged_today", "9m 46s", "$1.70"]]);
+});
+
+test("a queued job held back by its project's cap says so", () => {
+  const capped = job({ id: "j_capped", state: JobState.QUEUED, repository: "acme/api", waitingForProjectCap: 2 });
+  const { onTheLine } = homeSections(homeJobs({ line: [capped], now }));
+  expect(onTheLine.rows[0].doing).toStrictEqual({ kind: "waiting", reason: "Waiting for a place: acme/api runs at most 2 jobs at once" });
+});
+
+test("a failure without a failed step says what Jidoka said about it", () => {
+  const failedJob = job({ id: "j_1", state: JobState.FAILED, createdBy: "maya", updatedAt: "2026-06-01T11:00:00Z" });
+  const detail = getJob({ job: failedJob, history: [{ kind: HistoryKind.MESSAGE, body: "No runner took the job within 24h" }] });
+  const { needsYou } = homeSections(homeJobs({ inbox: inboxItems([failedJob], { me, role: UserRole.ADMIN, now }), now }), { details: new Map([["j_1", detail]]) });
+  expect(needsYou[0]).toMatchObject({ failure: { step: "", reason: "No runner took the job within 24h" } });
+});
+
+test("the headline counts what needs the person and what is on the line", () => {
+  expect(headline(3, 4)).toBe("3 jobs need you, 4 are on the line");
+  expect(headline(1, 1)).toBe("1 job needs you, 1 is on the line");
+  expect(headline(2, 0)).toBe("2 jobs need you, none are on the line");
+  expect(headline(0, 4)).toBe("4 jobs on the line, none need you");
+  expect(headline(0, 1)).toBe("1 job on the line, none need you");
+  expect(headline(0, 0)).toBe("No jobs on the line, none need you");
+});
+
+test("the fleet says how many runners hold a job, of how many, and which stopped answering", () => {
+  const seen = new Date(now - 5_000).toISOString();
+  const runners = [
+    runner({ name: "build-01", lastContact: seen, jobs: [{ jobId: "j_1" }] }),
+    runner({ name: "build-02", lastContact: seen }),
+    runner({ name: "gpu-01", lastContact: "2026-05-30T17:48:12Z" }),
+  ];
+  expect(fleetFigures(runners, now)).toStrictEqual({ busy: 1, total: 3, notResponding: ["gpu-01"] });
+});
+
+test("the week is merges without a person, success rate, median time to merge and spend", () => {
+  const week = stats({ successRate: 0.86, costUsd: 312, hasCost: true, cycle: { merged: 10, reviewed: 3, toMerge: { median: 38 * 60_000 } } });
+  expect(weekFigures(week)).toStrictEqual({ handsFree: "70%", successRate: "86%", timeToMerge: "38m 0s", spend: "$312.00" });
+  expect(weekFigures(stats()), "a week with nothing in it says so instead of zero").toStrictEqual({ handsFree: "None yet", successRate: "None yet", timeToMerge: "None yet", spend: "None yet" });
+});
+
+test("up next is the automations a schedule starts soonest, and none that only run by hand", () => {
+  const automations = [
+    automation({ name: "weekly-deps", nextDue: "2026-06-08T09:00:00Z" }),
+    automation({ name: "by-hand" }),
+    automation({ name: "nightly-e2e", nextDue: "2026-06-02T02:00:00Z" }),
+    automation({ name: "triage", nextDue: "2026-06-05T09:00:00Z" }),
+    automation({ name: "docs-sync", nextDue: "2026-06-09T09:00:00Z" }),
+  ];
+  expect(upNext(automations).map(item => item.name)).toStrictEqual(["nightly-e2e", "triage", "weekly-deps"]);
+});

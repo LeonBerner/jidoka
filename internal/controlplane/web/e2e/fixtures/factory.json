@@ -9684,9 +9684,33 @@
         "nextCursor": "37"
       }
     },
-    "GET /api/jidoka.v1.JobService/ListJobs {\"states\":[\"JOB_STATE_WAITING\",\"JOB_STATE_FAILED\"],\"sort\":\"JOB_SORT_UPDATED\",\"limit\":100}": {
+    "GET /api/jidoka.v1.JobService/ListJobs {\"states\":[\"JOB_STATE_WAITING\",\"JOB_STATE_PR_READY\",\"JOB_STATE_FAILED\"],\"sort\":\"JOB_SORT_UPDATED\",\"limit\":100}": {
       "body": {
         "jobs": [
+          {
+            "id": "j_rate_limit",
+            "title": "Rate limit the password reset endpoint",
+            "state": "JOB_STATE_PR_READY",
+            "repository": "acme/api",
+            "pipeline": "default",
+            "source": "linear",
+            "sourceUrl": "https://linear.app/acme/issue/API-490/rate-limit-the-password-reset-endpoint",
+            "createdBy": "omar@acme.dev",
+            "createdAt": "2026-06-01T11:22:01Z",
+            "updatedAt": "2026-06-01T11:44:30Z",
+            "pullRequest": {
+              "number": 2056,
+              "state": "PULL_REQUEST_STATE_OPEN",
+              "stateChangedAt": "2026-06-01T11:43:01Z",
+              "url": "https://github.com/acme/api/pull/2056",
+              "waitsForChecks": true
+            },
+            "mergeGate": {
+              "decision": "MERGE_DECISION_APPROVE",
+              "risk": "MERGE_RISK_LOW",
+              "reason": "One handler and its test. The limiter already guards sign-in, so this reuses a tested path and reverts cleanly."
+            }
+          },
           {
             "id": "j_gate",
             "title": "Backfill the customer region column before the EU split",
@@ -9703,6 +9727,29 @@
               "details": "# Backfill plan: customers.region\n\nSnapshot: prod-2026-06-01T06:00Z (read-only)\n\n| Step | Statement | Rows | Est. time |\n|------|-----------|------|-----------|\n| 1 | ALTER TABLE customers ADD COLUMN region text | 0 | 0.2s |\n| 2 | UPDATE customers SET region = ... (batches of 5,000) | 1,204,331 | 6m 40s |\n| 3 | CREATE INDEX CONCURRENTLY customers_region_idx | 1,204,331 | 1m 55s |\n\nLocks: row locks per batch only. No table lock is held longer than 40ms.\nRollback: DROP INDEX customers_region_idx; ALTER TABLE customers DROP COLUMN region.\nUnmapped countries: 3 (AQ, BV, HM), which get region = 'other'.",
               "waitingSince": "2026-06-01T11:21:26.800Z",
               "timeoutAt": "2026-06-02T11:21:26.800Z"
+            }
+          },
+          {
+            "id": "j_review",
+            "title": "Show retry counts on the webhook deliveries table",
+            "state": "JOB_STATE_PR_READY",
+            "repository": "acme/web",
+            "pipeline": "default",
+            "source": "linear",
+            "sourceUrl": "https://linear.app/acme/issue/WEB-913/show-retry-counts-on-the-webhook-deliveries-table",
+            "createdBy": "priya@acme.dev",
+            "createdAt": "2026-06-01T10:31:09Z",
+            "updatedAt": "2026-06-01T10:58:20Z",
+            "pullRequest": {
+              "number": 1287,
+              "state": "PULL_REQUEST_STATE_OPEN",
+              "stateChangedAt": "2026-06-01T10:55:09Z",
+              "url": "https://github.com/acme/web/pull/1287"
+            },
+            "mergeGate": {
+              "decision": "MERGE_DECISION_HUMAN_REVIEW",
+              "risk": "MERGE_RISK_MEDIUM",
+              "reason": "Touches the delivery retry query that billing reconciliation also reads. The change looks right, but someone who owns billing should confirm the new index is used."
             }
           },
           {
@@ -9729,8 +9776,186 @@
             "updatedAt": "2026-06-01T02:41:24Z"
           }
         ],
-        "total": 3,
+        "total": 5,
         "limit": 100
+      }
+    },
+    "GET /api/jidoka.v1.JobService/ListJobs {\"view\":\"JOB_LIST_VIEW_BOARD\",\"states\":[\"JOB_STATE_QUEUED\",\"JOB_STATE_RUNNING\",\"JOB_STATE_PR_READY\",\"JOB_STATE_DONE\"],\"doneLimit\":50}": {
+      "body": {
+        "jobs": [
+          {
+            "id": "j_review",
+            "title": "Show retry counts on the webhook deliveries table",
+            "state": "JOB_STATE_PR_READY",
+            "repository": "acme/web",
+            "pipeline": "default",
+            "source": "linear",
+            "sourceUrl": "https://linear.app/acme/issue/WEB-913/show-retry-counts-on-the-webhook-deliveries-table",
+            "createdBy": "priya@acme.dev",
+            "createdAt": "2026-06-01T10:31:09Z",
+            "updatedAt": "2026-06-01T10:58:20Z",
+            "pullRequest": {
+              "number": 1287,
+              "state": "PULL_REQUEST_STATE_OPEN",
+              "stateChangedAt": "2026-06-01T10:55:09Z",
+              "url": "https://github.com/acme/web/pull/1287"
+            },
+            "mergeGate": {
+              "decision": "MERGE_DECISION_HUMAN_REVIEW",
+              "risk": "MERGE_RISK_MEDIUM",
+              "reason": "Touches the delivery retry query that billing reconciliation also reads. The change looks right, but someone who owns billing should confirm the new index is used."
+            }
+          },
+          {
+            "id": "j_rate_limit",
+            "title": "Rate limit the password reset endpoint",
+            "state": "JOB_STATE_PR_READY",
+            "repository": "acme/api",
+            "pipeline": "default",
+            "source": "linear",
+            "sourceUrl": "https://linear.app/acme/issue/API-490/rate-limit-the-password-reset-endpoint",
+            "createdBy": "omar@acme.dev",
+            "createdAt": "2026-06-01T11:22:01Z",
+            "updatedAt": "2026-06-01T11:44:30Z",
+            "pullRequest": {
+              "number": 2056,
+              "state": "PULL_REQUEST_STATE_OPEN",
+              "stateChangedAt": "2026-06-01T11:43:01Z",
+              "url": "https://github.com/acme/api/pull/2056",
+              "waitsForChecks": true
+            },
+            "mergeGate": {
+              "decision": "MERGE_DECISION_APPROVE",
+              "risk": "MERGE_RISK_LOW",
+              "reason": "One handler and its test. The limiter already guards sign-in, so this reuses a tested path and reverts cleanly."
+            }
+          },
+          {
+            "id": "j_running",
+            "title": "Add cursor pagination to the invoices endpoint",
+            "state": "JOB_STATE_RUNNING",
+            "repository": "acme/api",
+            "pipeline": "default",
+            "source": "linear",
+            "sourceUrl": "https://linear.app/acme/issue/API-482/add-cursor-pagination-to-the-invoices-endpoint",
+            "createdBy": "priya@acme.dev",
+            "createdAt": "2026-06-01T11:47:02Z",
+            "updatedAt": "2026-06-01T11:47:05Z"
+          },
+          {
+            "id": "j_queued",
+            "title": "Migrate the settings form to the shared validation schema",
+            "state": "JOB_STATE_QUEUED",
+            "repository": "acme/web",
+            "pipeline": "reviewed",
+            "source": "web",
+            "createdBy": "mlindqvist",
+            "createdAt": "2026-06-01T11:48:09Z",
+            "updatedAt": "2026-06-01T11:48:10Z"
+          },
+          {
+            "id": "j_done",
+            "title": "Return 404 instead of 500 for unknown webhook IDs",
+            "state": "JOB_STATE_DONE",
+            "repository": "acme/api",
+            "pipeline": "default",
+            "source": "web",
+            "createdBy": "mlindqvist",
+            "createdAt": "2026-06-01T08:41:13Z",
+            "updatedAt": "2026-06-01T09:14:02Z",
+            "pullRequest": {
+              "number": 2041,
+              "state": "PULL_REQUEST_STATE_MERGED",
+              "stateChangedAt": "2026-06-01T09:14:02Z",
+              "url": "https://github.com/acme/api/pull/2041"
+            },
+            "mergeGate": {
+              "decision": "MERGE_DECISION_APPROVE",
+              "risk": "MERGE_RISK_LOW",
+              "reason": "Small change to one handler with a regression test. It reverts cleanly."
+            }
+          },
+          {
+            "id": "j_dep_bump",
+            "title": "weekly-deps",
+            "state": "JOB_STATE_DONE",
+            "repository": "acme/web",
+            "pipeline": "default",
+            "source": "schedule",
+            "createdBy": "schedule",
+            "createdAt": "2026-06-01T07:00:04Z",
+            "updatedAt": "2026-06-01T07:31:50Z",
+            "pullRequest": {
+              "number": 1291,
+              "state": "PULL_REQUEST_STATE_MERGED",
+              "stateChangedAt": "2026-06-01T07:31:50Z",
+              "url": "https://github.com/acme/web/pull/1291"
+            },
+            "mergeGate": {
+              "decision": "MERGE_DECISION_APPROVE",
+              "risk": "MERGE_RISK_LOW",
+              "reason": "Minor and patch updates only, lockfile included. CI covers them."
+            }
+          },
+          {
+            "id": "j_retried",
+            "title": "Support keyboard navigation in the date range picker",
+            "state": "JOB_STATE_DONE",
+            "repository": "acme/web",
+            "pipeline": "web",
+            "source": "linear",
+            "sourceUrl": "https://linear.app/acme/issue/WEB-897/support-keyboard-navigation-in-the-date-range-picker",
+            "createdBy": "omar@acme.dev",
+            "createdAt": "2026-05-31T15:02:17Z",
+            "updatedAt": "2026-05-31T16:09:44Z",
+            "pullRequest": {
+              "number": 1283,
+              "state": "PULL_REQUEST_STATE_MERGED",
+              "stateChangedAt": "2026-05-31T16:09:44Z",
+              "url": "https://github.com/acme/web/pull/1283"
+            },
+            "mergeGate": {
+              "decision": "MERGE_DECISION_APPROVE",
+              "risk": "MERGE_RISK_LOW",
+              "reason": "Keyboard handling in one component, covered by its tests. No data or API change."
+            }
+          },
+          {
+            "id": "j_csp_header",
+            "title": "Send a strict Content-Security-Policy header",
+            "state": "JOB_STATE_DONE",
+            "repository": "acme/web",
+            "pipeline": "web",
+            "source": "web",
+            "createdBy": "jchen",
+            "createdAt": "2026-05-31T10:05:28Z",
+            "updatedAt": "2026-05-31T10:44:12Z",
+            "pullRequest": {
+              "number": 1279,
+              "state": "PULL_REQUEST_STATE_MERGED",
+              "stateChangedAt": "2026-05-31T10:44:12Z",
+              "url": "https://github.com/acme/web/pull/1279"
+            },
+            "mergeGate": {
+              "decision": "MERGE_DECISION_APPROVE",
+              "risk": "MERGE_RISK_LOW",
+              "reason": "Header and two moved scripts, covered by the server tests. Reverting restores the old header."
+            }
+          }
+        ],
+        "total": 8,
+        "limit": 50,
+        "doneTotal": 4,
+        "doneLimit": 50,
+        "counts": {
+          "queued": 1,
+          "running": 1,
+          "waiting": 1,
+          "done": 6,
+          "failed": 2,
+          "needsPerson": 3,
+          "cancelled": 1
+        }
       }
     },
     "POST /api/jidoka.v1.JobService/ApproveGate {\"jobId\":\"j_gate\"}": {

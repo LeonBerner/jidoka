@@ -203,7 +203,7 @@ A lamp is colour alone, so it always carries its state's word (`andon` in `statu
 label when there is one. It never blinks or pulses.
 
 Use it wherever a job's steps appear as a row of states. Today that is each node of a job's pipeline strip, a chained
-job's included. A row in the step list under the strip keeps its state icon, because that is where a person reads
+job's included, and each job on Home's line, labelled. A row in the step list under the strip keeps its state icon, because that is where a person reads
 what each step did, and the icon's shape tells the states apart without colour.
 
 ## Motion
@@ -265,24 +265,44 @@ Jobs › `j_1a2b` or Settings › GitHub. Only the steps that are pages link.
 ### Landing page
 
 **Home is the landing page.** `#/`, and any address the app does not know, opens it. Home is where both promises
-meet: what waits on you, and (once #278 lands) what is on the line now. Until then it shows the inbox. Insights,
-which was the Dashboard, says how the line has run over weeks, which no one needs first.
+meet: what waits on you, and what is on the line now. Insights, which was the Dashboard, says how the line has run
+over weeks, which no one needs first.
 
 A new install whose required setup is not done opens on the Settings overview instead, but only from `#/`. Any other
 address is a deep link and stays where it points.
 
-### Inbox
+### Home
 
-Home lists what waits on the person signed in (`src/inbox.ts`):
+Home (`src/home/`) heads its page with the date and both promises in numbers: “3 jobs need you, 4 are on the line”.
+`homeJobs` and `homeSections` in `src/home/home.ts` work out every row, and the components only render them. Down
+the page:
 
-1. Every job paused at a gate, if their role may decide gates (admin, member, operator; not viewer). The one that
-   has waited longest is on top. Each has its question, an optional reason, and Approve and Deny, which send the
-   same request as the job page.
-2. Every job they started that failed in the last 7 days, newest first. A job’s `created_by` is matched against the
-   GitHub login, or the token name for a token. After a week a failure leaves the inbox. The Jobs list’s Failed
-   filter still has it.
+1. **The composer.** A prompt with the repository, pipeline, harness and model beside it. **Start job** (⌘↵, or
+   Ctrl+Enter) sends `CreateJob` and opens the job; it is the page’s only primary button. **Save as automation**
+   sends the same fields with `CreateAutomation`, under a name it suggests from the prompt. It shares its draft with
+   New job (`new-job/use-job-draft.ts`). A viewer has no composer.
+2. **Needs you**, the inbox (`src/inbox.ts`):
+   1. Every job paused at a gate, if their role may decide gates (admin, member, operator; not viewer). The one that
+      has waited longest is on top. Each has its question, an optional reason, and Approve and Deny, which send the
+      same request as the job page.
+   2. Every pull request held for a person to merge, for the same roles: a job whose pull request is ready and does
+      not wait for its checks. Each has the merge gate’s risk and reason, and a link to the pull request. The one
+      that has waited longest is on top.
+   3. Every job they started that failed in the last 7 days, newest first, with the step it stopped at and why. A
+      job’s `created_by` is matched against the GitHub login, or the token name for a token. After a week a failure
+      leaves the inbox. The Jobs list’s Failed filter still has it.
+3. **On the line.** Jobs a runner holds, then those waiting for CI, then those waiting for a runner, the oldest first
+   in each. A row says what its job is doing now and shows its steps as labelled step lamps, read from its latest
+   run and lit up to the step its runner reports.
+4. **Shipped today.** Jobs that ended well on today’s date, merged or done, the newest first, with their pull
+   request, run time and spend.
 
-The shell loads the inbox, so the nav count, the page and the palette never disagree. The count is in the
+On the line and Shipped today list ten jobs each, and link to Jobs for the rest. A side column, under the rest on a
+narrow screen, holds numbers only: the runners that hold a job out of all of them and any not responding, the last 7
+days (merged without a person, success rate, median time to merge, spend), and the three automations a schedule
+starts next.
+
+The shell loads the inbox, so the nav count, Needs you and the palette never disagree. The count is in the
 attention colours beside the word Home, and the link’s name says it: “Home, 2 waiting on you”.
 
 ### Command palette

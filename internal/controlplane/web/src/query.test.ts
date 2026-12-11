@@ -97,8 +97,8 @@ test("approving a gate updates the job page, the inbox count and the inbox, and 
 
   // The inbox shows the answer the shell already holds, and the list it was on reads it as running.
   await navigate("#/home");
-  expect(query("h1").textContent).toBe("Inbox");
   expect(document.body.textContent).toMatch(/Nothing waits on you/);
+  await eventually(() => expect(query("h1").textContent).toBe("1 job on the line, none need you"));
   expect(document.querySelector("[data-inbox-gate]")).toBe(null);
   await navigate("#/jobs");
   await eventually(() => expect(group("on_the_line")).toBe(1));

@@ -37,9 +37,10 @@ Both engines take their schema from one migration history in `internal/database/
 
 The UI has six top-level sections:
 
-- **Inbox:** what waits on the person signed in: every job paused at a gate they may decide,
-  then every job they started that failed in the last week. The nav count and the command
-  palette read the same list.
+- **Home:** what waits on the person signed in (every job paused at a gate they may decide,
+  every pull request held for a person to merge, then every job they started that failed in the
+  last week), what is on the line, what shipped today, and a composer that starts a job. The nav
+  count and the command palette read the same inbox.
 - **Dashboard:** counts (including waiting approval gates), rates, tokens, cost and context tokens from
   `InsightsService/GetStats`.
 - **Jobs:** a 4-column board (**Queued**, **Running**, **Review**, **Done**) and a paginated
