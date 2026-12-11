@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from "vitest";
-import { hasOpenDialog, isApplePlatform, isEditableTarget, isNewJobShortcut, isPaletteShortcut, shortcutKeys } from "./shortcuts";
+import { hasOpenDialog, isApplePlatform, isEditableTarget, isNewJobShortcut, isPaletteShortcut, isSidebarShortcut, shortcutKeys } from "./shortcuts";
 
 import * as c from "./test-fixtures";
 import { mockApi } from "./test-api";
@@ -159,6 +159,63 @@ test("global n shortcut does nothing when signed out", async () => {
   expect(window.location.hash, "signed-out user pressing n must not navigate to #/new").toBe("#/jobs");
 });
 
+test("isSidebarShortcut matches a bare [ outside form fields and dialogs", () => {
+  document.body.innerHTML = `<main><button id="btn">Click</button><input id="inp" type="text" /><div id="ce" contenteditable="true"></div></main>`;
+  onTestFinished(() => document.body.replaceChildren());
+  const pressed = (el: HTMLElement, init: KeyboardEventInit = {}) => {
+    let seen: boolean | null = null;
+    el.addEventListener("keydown", event => { seen = isSidebarShortcut(event, document); }, { once: true });
+    el.dispatchEvent(new KeyboardEvent("keydown", { key: "[", bubbles: true, cancelable: true, ...init }));
+    return seen;
+  };
+
+  expect(pressed(document.body)).toBe(true);
+  expect(pressed(query("#btn"))).toBe(true);
+  for (const init of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }, { shiftKey: true }, { repeat: true }, { isComposing: true }, { key: "]" }, { key: "n" }]) {
+    expect(pressed(document.body, init), JSON.stringify(init)).toBe(false);
+  }
+  for (const id of ["inp", "ce"]) expect(pressed(query(`#${id}`)), `[ inside ${id} is typing`).toBe(false);
+
+  const dialog = document.createElement("dialog");
+  dialog.setAttribute("open", "");
+  document.body.appendChild(dialog);
+  expect(pressed(document.body), "an open dialog keeps the key").toBe(false);
+});
+
+test("[ hides the sidebar and shows it again, as its button does, but not while typing", async () => {
+  mockApi()
+    .on(c.IdentityService.method.getAuthStatus, () => c.authStatus())
+    .on(c.IdentityService.method.getMe, () => c.me())
+    .on(c.SetupService.method.getSetup, () => c.getSetup())
+    .on(c.RunnerService.method.listRunners, () => ({ runners: [], queue: { waiting: 0 } }))
+    .on(c.JobService.method.listJobs, () => ({ doneTotal: 0 }));
+  await openApp("#/jobs");
+  await eventually(() => expect(query("h1").textContent).toBe("Jobs"));
+  const sidebar = () => document.querySelector("[data-sidebar]");
+  const toggle = () => query('button[aria-keyshortcuts="["]');
+  expect(sidebar()).toBeTruthy();
+  expect(toggle().getAttribute("aria-label")).toBe("Hide sidebar");
+
+  await press(document.body, "[");
+  expect(sidebar(), "[ hides the sidebar").toBe(null);
+  expect(toggle().getAttribute("aria-label")).toBe("Show sidebar");
+  await press(document.body, "[");
+  expect(sidebar(), "[ again shows it").toBeTruthy();
+
+  const field = document.createElement("textarea");
+  document.body.appendChild(field);
+  onTestFinished(() => field.remove());
+  await focus(field);
+  await press(field, "[");
+  expect(sidebar(), "[ in a text field is typing").toBeTruthy();
+  field.blur();
+
+  await click(toggle());
+  expect(sidebar(), "the button hides it").toBe(null);
+  await click(toggle());
+  expect(sidebar(), "and shows it").toBeTruthy();
+});
+
 test("⌘K or Ctrl+K opens the palette, even from a text field", () => {
   const key = (init: Partial<Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey" | "repeat" | "defaultPrevented" | "isComposing">>) => ({ key: "k", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, repeat: false, defaultPrevented: false, isComposing: false, ...init });
   expect(isPaletteShortcut(key({ metaKey: true }))).toBe(true);
@@ -176,6 +233,7 @@ test("the palette shows each shortcut in the platform's own keys", () => {
   expect(shortcutKeys("palette", true)).toStrictEqual(["⌘", "K"]);
   expect(shortcutKeys("palette", false)).toStrictEqual(["Ctrl", "K"]);
   expect(shortcutKeys("new-job", false)).toStrictEqual(["N"]);
+  expect(shortcutKeys("sidebar", false)).toStrictEqual(["["]);
   expect(shortcutKeys("approve", false)).toStrictEqual([]);
   expect(isApplePlatform({ platform: "MacIntel" })).toBe(true);
   expect(isApplePlatform({ userAgentData: { platform: "Windows" }, platform: "" })).toBe(false);

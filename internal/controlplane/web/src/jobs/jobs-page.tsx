@@ -9,6 +9,7 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { JobService, ListJobsResponseSchema, type Job, type JobCounts, type ListJobsResponse } from "@/gen/jidoka/v1/jobs_pb";
 import type { Runner } from "@/gen/jidoka/v1/runners_pb";
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
+import { scrollPageToTop } from "../app-shell";
 import { errorText, useRetry, useRevalidating } from "../query";
 import {
   boardDoneLimit, filterJobs, listJobsRequest, listPageSize, newestFirst, paginationOf, quickCounts, quickFilters, runningJobs,
@@ -141,7 +142,7 @@ export function JobsPage({ jobs, runners = [], loaded, error, role = UserRole.AD
     setView(next);
     setPage(0);
     try { localStorage.setItem(viewKey, next); } catch { /* The choice lasts for this visit. */ }
-    if (typeof document !== "undefined") document.documentElement.scrollTop = 0;
+    scrollPageToTop();
   }
 
   function changeFilters(next: Partial<Filters>) {
@@ -155,7 +156,7 @@ export function JobsPage({ jobs, runners = [], loaded, error, role = UserRole.AD
   function goToPage(next: number) {
     const maxPage = Math.max(0, pagination.totalPages - 1);
     setPage(Math.min(maxPage, Math.max(0, next)));
-    if (typeof document !== "undefined") document.documentElement.scrollTop = 0;
+    scrollPageToTop();
   }
 
   const isLoaded = controlled ? loaded : fetched !== null;

@@ -3,12 +3,12 @@ import { createRoot } from "react-dom/client";
 import "@fontsource-variable/geist";
 import "@fontsource-variable/geist-mono";
 import { useQuery } from "@connectrpc/connect-query";
-import { galleryHash, navPage, redirectFor, routeFromHash, settingsHref } from "@/routes";
+import { breadcrumbs, galleryHash, navPage, redirectFor, routeFromHash, settingsHref } from "@/routes";
 import { IdentityService, UserRole, type GetMeResponse } from "@/gen/jidoka/v1/identity_pb";
 import { JobService } from "@/gen/jidoka/v1/jobs_pb";
 import { RunnerService } from "@/gen/jidoka/v1/runners_pb";
 import { SetupService } from "@/gen/jidoka/v1/setup_pb";
-import { AppShell, BootSkeleton } from "./app-shell";
+import { AppShell, BootSkeleton, scrollPageToTop } from "./app-shell";
 import { CommandPalette } from "./command-palette";
 import { inboxItems, inboxRequest } from "./inbox";
 import { InboxPage } from "./inbox-page";
@@ -70,7 +70,7 @@ function Workspace({ me }: { me: GetMeResponse }) {
   useEffect(() => {
     const update = () => {
       setRoute(routeFromHash(followRedirect(role), role));
-      document.documentElement.scrollTop = 0;
+      scrollPageToTop();
     };
     window.addEventListener("hashchange", update);
     return () => window.removeEventListener("hashchange", update);
@@ -113,6 +113,7 @@ function Workspace({ me }: { me: GetMeResponse }) {
 
   return <AppShell
     active={navPage(route)}
+    crumbs={breadcrumbs(route, role)}
     role={role}
     inboxCount={items.length}
     settingsAttention={isAdmin && settingsNeedAttention(found)}

@@ -136,7 +136,7 @@ export function NewJobForm({ options }: { options: RunOptions }) {
     {error && <ErrorBanner message={error} />}
     {/* On a phone the action stays in view above the bottom bar, so Start job
         is never below a long prompt. */}
-    <div data-new-job-actions className="flex flex-wrap items-center gap-3 max-md:sticky max-md:bottom-[calc(var(--size-row-touch)+1px+env(safe-area-inset-bottom))] max-md:z-10 max-md:-mx-4 max-md:border-t max-md:border-border-subtle max-md:bg-background-body max-md:px-4 max-md:py-2">
+    <div data-new-job-actions className="flex flex-wrap items-center gap-3 max-md:sticky max-md:bottom-[calc(var(--size-row-touch)+1px+env(safe-area-inset-bottom))] max-md:z-10 max-md:-mx-4 max-md:border-t max-md:border-border-subtle max-md:bg-background-surface max-md:px-4 max-md:py-2">
       <Button type="submit" variant="primary" size="lg" disabled={pending} aria-busy={pending || undefined}>
         {pending ? <LoaderCircle className="motion-safe:animate-spin-running" aria-hidden="true" /> : <Play aria-hidden="true" />}
         {pending ? "Starting" : "Start job"}

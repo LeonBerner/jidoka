@@ -2,6 +2,8 @@ import { expect, test } from "vitest";
 import { act } from "react";
 import type { DescMessage, DescMethodUnary } from "@bufbuild/protobuf";
 
+import { loadScenario, respond } from "../e2e/fixtures.js";
+import { navHref, navigation } from "./routes";
 import * as c from "./test-fixtures";
 import { connectFailure, listJobsFrom, mockApi, type Handler } from "./test-api";
 import { buttonNamed, click, deferred, eventually, found, hover, navigate, openApp, query, queryAll, setValue } from "./test-dom";
@@ -192,4 +194,31 @@ test("sign in, find a job, then read what its steps printed", async () => {
 
   signedIn = false;
   await eventually(() => expect(document.querySelector("#token")).toBeTruthy(), 300);
+});
+
+test("every page of the nav opens in the panel, lit in the nav, under its trail", async () => {
+  const fixtures = loadScenario("factory");
+  const api = mockApi();
+  const services = [c.AgentService, c.AutomationService, c.IdentityService, c.InsightsService, c.JobService, c.PipelineService, c.RunnerService, c.RunService, c.SetupService, c.TeamService, c.TokenService];
+  for (const method of services.flatMap(service => service.methods.filter((method): method is DescMethodUnary => method.methodKind === "unary"))) {
+    api.on(method, (_, call) => {
+      const { status, body } = respond(fixtures, call.http, call.url);
+      return Response.json(body, { status });
+    });
+  }
+  await openApp("#/");
+  await eventually(() => expect(query('[data-sidebar] a[aria-current="page"]').textContent).toMatch(/^Home/));
+  const trail = () => queryAll('nav[aria-label="Breadcrumb"] li').map(step => step.textContent);
+
+  for (const { page, label } of navigation) {
+    await click(query(`[data-sidebar] a[href="${navHref(page)}"]`));
+    await eventually(() => expect(query('[data-sidebar] a[aria-current="page"]').textContent, `${label} is lit`).toMatch(new RegExp(`^${label}`)));
+    await eventually(() => expect(document.querySelector("main h1"), `${label} has a page`).toBeTruthy());
+    expect(trail().at(-1), `${label} ends the trail`).toBe(page === "settings" ? "Overview" : label);
+  }
+  expect(trail(), "a Settings page sits under Settings").toStrictEqual(["Settings", "Overview"]);
+  await click(query(`[data-sidebar] a[href="${navHref("evals")}"]`));
+  await eventually(() => expect(query("main h1").textContent).toBe("Evals"));
+  expect(trail(), "a factory page sits under its group").toStrictEqual(["Factory", "Evals"]);
+  expect(query("main [data-slot=empty-state]").textContent).toMatch(/replays past jobs with a candidate factory/);
 });
