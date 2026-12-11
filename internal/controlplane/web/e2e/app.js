@@ -50,5 +50,11 @@ export async function settled(page) {
   await expect(page.locator("#root > *")).not.toHaveCount(0);
   // A busy button is a state the page shows, not a load still running.
   await expect(page.locator('[aria-busy="true"]:not(button)')).toHaveCount(0);
-  await page.evaluate(() => document.fonts.ready);
+  // A face starts loading only once laid-out text needs it, and fonts.ready
+  // resolves at once while nothing is loading. Lay the page out first, so a
+  // screenshot never catches the fallback font.
+  await page.evaluate(() => {
+    document.body.getBoundingClientRect();
+    return document.fonts.ready;
+  });
 }
