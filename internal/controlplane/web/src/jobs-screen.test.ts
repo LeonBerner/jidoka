@@ -1,113 +1,77 @@
-// The Jobs screen as redesigned on the design system (#23): what it shows a
-// person who scans it, on a desk and on a phone, and what it keeps between
-// visits.
+// The Jobs screen on the design system: only state has colour, a narrow list
+// keeps what a person scans, the preview stands beside the list only where it
+// fits, and the screen is drawn from components/ui and the tokens alone.
 import { expect, test } from "vitest";
-import React from "react";
+import React, { act } from "react";
 import { JobsPage } from "@/jobs/jobs-page";
-import { job as buildJob, JobState, PullRequestState } from "./test-fixtures";
-import { buttonNamed, click, query, queryAll, render, setValue, unmount, visit } from "./test-dom";
+import { getJob, job as buildJob, JobService, JobState, PullRequestState } from "./test-fixtures";
+import { listJobsFrom, mockApi } from "./test-api";
+import { eventually, query, queryAll, render } from "./test-dom";
 import { scanned } from "./test-files";
 
-const now = Date.UTC(2026, 10, 24, 12, 0, 0);
-const at = (minutesAgo: number) => new Date(now - minutesAgo * 60_000).toISOString();
-const job = (id: string, title: string, fields: Parameters<typeof buildJob>[0]) => buildJob({ id, title, repository: "acme/api", pipeline: "default", source: "web", createdAt: at(5), updatedAt: at(5), ...fields });
+const now = new Date().toISOString();
+const job = (id: string, title: string, fields: Parameters<typeof buildJob>[0]) => buildJob({ id, title, repository: "acme/api", pipeline: "default", source: "web", createdAt: now, updatedAt: now, ...fields });
 
 const jobs = [
   job("j_gate", "Approve the deploy", { state: JobState.WAITING, gate: { step: "deploy", message: "Promote build 41?" } }),
   job("j_review", "Review the schema change", { state: JobState.PR_READY, pullRequest: { number: 7, state: PullRequestState.OPEN, url: "https://github.com/acme/api/pull/7" } }),
-  job("j_fail", "Fix the flaky retry test", { state: JobState.FAILED, source: "linear" }),
-  job("j_done", "Rename the settings route", { state: JobState.DONE }),
+  job("j_ci", "Bump the linter", { state: JobState.PR_READY, pullRequest: { number: 8, state: PullRequestState.OPEN, waitsForChecks: true } }),
+  job("j_fail", "Fix the flaky retry test", { state: JobState.FAILED }),
+  job("j_run", "Center the toasts", { state: JobState.RUNNING }),
   job("j_queued", "Upgrade the Go toolchain", { state: JobState.QUEUED }),
+  job("j_done", "Rename the settings route", { state: JobState.DONE }),
+  job("j_merged", "Drop the old flag", { state: JobState.DONE, pullRequest: { number: 3, state: PullRequestState.MERGED } }),
+  job("j_stop", "Drop the old tables", { state: JobState.CANCELLED }),
 ];
 
-const jobsPage = () => React.createElement(JobsPage, { jobs, runners: [], loaded: true });
-
-async function showJobs(view = "list") {
-  visit("#/jobs");
-  localStorage.setItem("jidoka-jobs-view", view);
-  await render(jobsPage());
+async function showJobs() {
+  mockApi()
+    .on(JobService.method.listJobs, listJobsFrom(jobs))
+    .on(JobService.method.getJob, ({ jobId }) => getJob({ job: jobs.find(item => item.id === jobId) }));
+  await render(React.createElement(JobsPage, { runners: [] }));
+  await eventually(() => expect(queryAll("[data-job-row]")).toHaveLength(jobs.length));
 }
 
-const rowTitles = () => queryAll("[data-job-row] [data-job-title]").map(link => link.textContent);
-const chip = (value: string) => query(`[aria-label="Show jobs that are"] [data-value="${value}"]`);
-const sourceSelect = () => query<HTMLSelectElement>('select[aria-label="Source"]');
-
-test("the filters are one toolbar, and they last when a person leaves Jobs and comes back", async () => {
+test("each row's state is its icon in the state's colour, which says its word to a screen reader", async () => {
   await showJobs();
-  const toolbar = query('[data-slot="toolbar"][aria-label="Filter jobs"]');
-  expect(toolbar.contains(chip("failed")), "the state filters are in the toolbar").toBeTruthy();
-  expect(toolbar.contains(sourceSelect()), "and so is the source").toBeTruthy();
-
-  await setValue(sourceSelect(), "linear");
-  await click(chip("failed"));
-  expect(rowTitles()).toStrictEqual(["Fix the flaky retry test"]);
-
-  // Open a job, then come back: the page unmounts and mounts again.
-  await unmount();
-  await render(jobsPage());
-  expect(chip("failed").getAttribute("aria-pressed")).toBe("true");
-  expect(sourceSelect().value).toBe("linear");
-  expect(rowTitles()).toStrictEqual(["Fix the flaky retry test"]);
-
-  // A new tab starts with every job.
-  await unmount();
-  sessionStorage.clear();
-  await render(jobsPage());
-  expect(chip("").getAttribute("aria-pressed")).toBe("true");
-  expect(rowTitles().length).toBe(jobs.length);
+  const states = queryAll("[data-job-row]").map(row => {
+    const icon = query('[data-slot="status-icon"]', row);
+    return [row.dataset.jobRow, icon.dataset.andon, icon.getAttribute("aria-label")];
+  });
+  expect(states).toStrictEqual([
+    ["j_gate", "attention", "Needs approval"],
+    ["j_review", "attention", "Needs you"],
+    ["j_fail", "stopped", "Failed"],
+    ["j_run", "running", "Running"],
+    ["j_ci", "running", "Waiting for CI"],
+    ["j_queued", "queued", "Queued"],
+    ["j_done", "done", "Done"],
+    ["j_merged", "done", "Merged"],
+    ["j_stop", "cancelled", "Cancelled"],
+  ]);
+  expect(query('[data-job-row="j_run"] [data-slot="status-icon"]').getAttribute("class"), "the running icon is the one thing that moves").toMatch(/animate-spin-running/);
 });
 
-test("a filter that matches nothing says so and clears in one click", async () => {
+test("in a narrow list a row keeps its state, title and age, and lets its title wrap", async () => {
   await showJobs();
-  await click(chip("cancelled"));
-  const empty = query('[data-slot="empty-state"]');
-  expect(empty.textContent).toMatch(/No jobs match these filters/);
-  expect(empty.querySelector("[data-hairline]"), "a filtered list is not an empty one, so it has no figure").toBe(null);
-
-  await click(buttonNamed("Clear filters", empty));
-  expect(document.querySelector('[data-slot="empty-state"]')).toBe(null);
-  expect(rowTitles().length).toBe(jobs.length);
-  expect(chip("").getAttribute("aria-pressed")).toBe("true");
-  expect(JSON.parse(sessionStorage.getItem("jidoka-jobs-filters") ?? "null")).toStrictEqual({ source: "", quick: "" });
+  const row = query('[data-job-row="j_review"]');
+  expect(query("[data-job-meta]", row).className).toMatch(/@max-lg:hidden/);
+  expect(query(".pr-chip", row).parentElement?.className).toMatch(/@max-lg:hidden/);
+  expect(query("time", row).closest(".\\@max-lg\\:hidden"), "the age stays").toBe(null);
+  expect(query("a[data-job-title]", row).className, "a title is cut off only where the row has room for the rest").toMatch(/(^| )@lg:truncate( |$)/);
 });
 
-test("every row and card shows its state as an andon badge, and jobs waiting on a person stand on the attention ground", async () => {
-  await showJobs("board");
-  const attention = /bg-\(--status-attention-tint\)/;
-  for (const card of queryAll("[data-job-card]")) {
-    const badge = query('[data-slot="status-badge"]', card);
-    expect(badge, `${card.dataset.jobCard} has a status badge`).toBeTruthy();
-    expect(attention.test(card.className), `${card.dataset.jobCard} is on the attention ground only if it waits on a person`).toBe(badge.dataset.andon === "attention");
-  }
-  const gate = query('[data-job-card="j_gate"] [data-slot="status-badge"]');
-  expect(gate.textContent).toBe("Needs approval");
-  expect(gate.title).toBe("Gate (deploy): Promote build 41?");
-
-  await click(buttonNamed("List", query('[aria-label="Show jobs as"]')));
-  const waiting = queryAll("[data-job-row]").filter(row => attention.test(row.className)).map(row => row.dataset.jobRow);
-  expect(waiting.sort()).toStrictEqual(["j_gate", "j_review"]);
-  const expected: Record<string, string> = { j_gate: "attention", j_review: "attention", j_fail: "stopped", j_done: "done", j_queued: "queued" };
-  for (const row of queryAll("[data-job-row]")) {
-    const lead = query(":scope > :first-child", row);
-    expect(lead.dataset.column, "the state leads each row").toBe("status");
-    expect(query('[data-slot="status-badge"]', lead).dataset.andon).toBe(expected[row.dataset.jobRow ?? ""]);
-  }
-});
-
-test("on a phone each job is one row of its title, state, repository and age", async () => {
+test("the preview stands beside the list only where it fits, and where it does not a click on a row opens the job", async () => {
   await showJobs();
-  const stack = query("[data-job-stack]");
-  expect(stack.className, "the stack is the phone's list").toMatch(/\bsm:hidden\b/);
-  expect(query('[data-slot="table"]').className, "and the table is everyone else's").toMatch(/\bmax-sm:hidden\b/);
-  const items = queryAll("[data-job-item]", stack);
-  expect(items.length).toBe(jobs.length);
-  const gate = query('[data-job-item="j_gate"]', stack);
-  expect(query('a[href="#/jobs/j_gate"]', gate).textContent).toBe("Approve the deploy");
-  expect(query("a", gate).className, "the title is never cut off").not.toMatch(/\btruncate\b|line-clamp/);
-  expect(query('[data-slot="status-badge"]', gate).textContent).toBe("Needs approval");
-  expect(gate.textContent).toMatch(/acme\/api/);
-  expect(query<HTMLTimeElement>("time", gate).dateTime, "and its age").toBe(at(5));
-  expect(gate.className).toMatch(/bg-\(--status-attention-tint\)/);
+  const preview = query("[data-job-preview]");
+  expect(preview.className).toMatch(/(^| )hidden( |$)/);
+  expect(preview.className).toMatch(/@4xl\/page:flex/);
+
+  // Hidden, as the narrow window's style hides it.
+  preview.style.display = "none";
+  const link = query<HTMLAnchorElement>('[data-job-row="j_done"] a[data-job-title]');
+  const followed = await act(async () => link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1, button: 0 })));
+  expect(followed).toBe(true);
 });
 
 // The screen is drawn from components/ui and the tokens alone, so none of the

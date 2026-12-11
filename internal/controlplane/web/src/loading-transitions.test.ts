@@ -15,7 +15,6 @@ import { buttonNamed, click, deferred, eventually, found, navigate, openApp, que
 const { AutomationService, IdentityService, InsightsService, JobService, PipelineService, RunnerService, RunService, SetupService, TeamService } = c;
 
 test("App boot renders a layout-matched shell skeleton instead of a blank screen while checking session", async () => {
-  localStorage.setItem("jidoka-jobs-view", "board");
   const authStatus = deferred<c.GetAuthStatusResponse>();
   const who = deferred<c.GetMeResponse>();
   const api = mockApi()
@@ -121,84 +120,33 @@ test("Dashboard renders skeletons + reserved header control on cold load, and pr
   await eventually(() => expect(document.querySelector("[data-refresh]")).toBe(null));
 });
 
-test("Jobs renders view-matched skeletons on cold load, never collapses on Board/List toggles, and preserves rows during filter/page fetches", async () => {
-  localStorage.setItem("jidoka-jobs-view", "board");
+test("Jobs holds the list's shape on a cold load, and keeps its rows while it asks for older jobs", async () => {
   const now = new Date().toISOString();
-  const makeJob = (id: string, state = c.JobState.DONE) => c.job({
-    id,
-    title: `Job ${id}`,
-    repository: "owner/repo",
-    pipeline: "default",
-    state,
-    source: "linear",
-    createdAt: now,
-    updatedAt: now,
-  });
-  const { QUEUED, DONE, FAILED } = c.JobState;
-  const boardJobs = [makeJob("j_1", QUEUED), makeJob("j_2", DONE)];
-  const listPage1 = [makeJob("j_1", QUEUED), makeJob("j_2", DONE), makeJob("j_3", FAILED)];
-  const listPage2 = [makeJob("j_4", DONE)];
-  const counts = { queued: 1, running: 0, done: 2, failed: 1, needsPerson: 0, cancelled: 0 };
-  const jobsReply = (fields: Parameters<typeof c.listJobs>[0]) => c.listJobs({ counts, sources: ["linear"], ...fields });
+  const makeJob = (id: string, state = c.JobState.DONE) => c.job({ id, title: `Job ${id}`, repository: "owner/repo", pipeline: "default", state, source: "linear", createdAt: now, updatedAt: now });
+  const { QUEUED, DONE } = c.JobState;
   const pending: { asked: c.ListJobsRequest; resolve: (reply: c.ListJobsResponse) => void }[] = [];
-  mockApi().on(JobService.method.listJobs, asked => new Promise(resolve => { pending.push({ asked, resolve }); }));
+  mockApi()
+    .on(JobService.method.listJobs, asked => new Promise(resolve => { pending.push({ asked, resolve }); }))
+    .on(JobService.method.getJob, ({ jobId }) => c.getJob({ job: makeJob(jobId, QUEUED) }));
 
-  await render(React.createElement(JobsPage, { runners: [], pageSize: 3 }));
+  await render(React.createElement(JobsPage, { runners: [] }));
 
-  // Cold load on Board renders 4-column board skeleton instead of bare Loading jobs.
-  expect(document.querySelector("[data-jobs-skeleton][data-view='board'][role='status'][aria-busy='true']")).toBeTruthy();
-  expect(document.querySelector("p.page-note[role='status']")).toBe(null);
-  expect(document.querySelectorAll("[data-jobs-skeleton] [data-skeleton-column]").length).toBe(4);
-
-  // Toggling to List while still cold loading swaps to List skeleton, then back to Board.
-  const showJobsAs = (view: "List" | "Board") => buttonNamed(view, query('[aria-label="Show jobs as"]'));
-  await click(showJobsAs("List"));
-  expect(document.querySelector("[data-jobs-skeleton][data-view='list'][role='status'][aria-busy='true']")).toBeTruthy();
+  // A cold load holds the views, the filters and rows in their places.
+  expect(document.querySelector("[data-jobs-skeleton][role='status'][aria-busy='true']")).toBeTruthy();
   expect(document.querySelectorAll("[data-jobs-skeleton] [data-skeleton-row]").length).toBe(6);
-  await click(showJobsAs("Board"));
-  expect(document.querySelector("[data-jobs-skeleton][data-view='board'][role='status'][aria-busy='true']")).toBeTruthy();
 
-  // Resolve latest Board load.
-  await eventually(() => expect(pending.some(({ asked }) => asked.view === c.JobListView.BOARD)).toBeTruthy());
-  const boardReq = found(pending.pop());
-  pending.length = 0;
-  await act(async () => boardReq.resolve(jobsReply({ jobs: boardJobs, total: 4, hasMore: true, doneTotal: 3 })));
-  await eventually(() => expect(document.querySelectorAll("[data-job-card]").length).toBe(2));
+  await eventually(() => expect(pending).toHaveLength(1));
+  await act(async () => found(pending.pop()).resolve(c.listJobs({ jobs: [makeJob("j_1", QUEUED), makeJob("j_2")], total: 4, hasMore: true, doneTotal: 3, doneLimit: 1 })));
+  await eventually(() => expect(document.querySelectorAll("[data-job-row]").length).toBe(2));
   expect(document.querySelector("[data-jobs-skeleton]")).toBe(null);
 
-  // Toggle Board -> List while List fetch is held: List renders immediately with preserved jobs (no blank collapse) + refreshing indicator.
-  await click(showJobsAs("List"));
-  await eventually(() => expect(pending.some(({ asked }) => asked.limit === 3 && !asked.offset)).toBeTruthy());
-  expect(document.querySelector("[data-jobs-skeleton]")).toBe(null);
-  expect(document.querySelectorAll("[data-job-row]").length, "List immediately projects loaded jobs with no blank collapse").toBe(2);
-  expect(document.querySelector('[role="status"][aria-label="Refreshing Jobs"]')).toBeTruthy();
-  expect(query("[data-jobs-body]").getAttribute("data-refreshing")).toBe("true");
-
-  // Resolve List Page 1.
-  await act(async () => found(pending.pop()).resolve(jobsReply({ jobs: listPage1, total: 4, hasMore: true })));
-  await eventually(() => expect(document.querySelectorAll("[data-job-row]").length).toBe(3));
-  expect(document.querySelector('[aria-label="Refreshing Jobs"]')).toBe(null);
-
-  // Click Next page while Page 2 fetch is held: Page 1 rows stay visible with refreshing indicator.
-  await click(buttonNamed("Next", query('nav[aria-label="Jobs pages"]')));
-  await eventually(() => expect(pending.some(({ asked }) => asked.offset === 3)).toBeTruthy());
-  expect(document.querySelectorAll("[data-job-row]").length, "previous page rows stay visible while next page loads").toBe(3);
-  expect(document.querySelector('[role="status"][aria-label="Refreshing Jobs"]')).toBeTruthy();
-
-  await act(async () => found(pending.pop()).resolve(jobsReply({ jobs: listPage2, total: 4, offset: 3, hasMore: false })));
-  await eventually(() => expect(document.querySelectorAll("[data-job-row]").length).toBe(1));
-  expect(document.querySelector('[aria-label="Refreshing Jobs"]')).toBe(null);
-
-  // Toggle back List -> Board while Board revalidation is held: cached Board renders immediately with zero blank flash.
-  await click(showJobsAs("Board"));
-  expect(document.querySelectorAll("[data-job-card]").length, "cached Board snapshot renders immediately").toBe(2);
-  expect(document.querySelector('[role="status"][aria-label="Refreshing Jobs"]')).toBeTruthy();
-
-  // Apply quick filter Failed while request is held: previous Board stays visible with refreshing indicator.
-  await click(query('[aria-label="Show jobs that are"] [data-value="failed"]'));
-  await eventually(() => expect(pending.some(({ asked }) => asked.states.join() === String(FAILED))).toBeTruthy());
-  expect(document.querySelectorAll("[data-job-card]").length, "previous cards stay visible while filter fetches").toBe(2);
-  expect(document.querySelector('[role="status"][aria-label="Refreshing Jobs"]')).toBeTruthy();
+  // Asking for older jobs keeps the rows on screen until they come.
+  await click(buttonNamed("Show older jobs"));
+  await eventually(() => expect(pending.map(({ asked }) => asked.doneLimit)).toStrictEqual([100]));
+  expect(document.querySelectorAll("[data-job-row]").length, "the rows stay while older jobs load").toBe(2);
+  expect(buttonNamed("Show older jobs").disabled).toBe(true);
+  await act(async () => found(pending.pop()).resolve(c.listJobs({ jobs: [makeJob("j_1", QUEUED), makeJob("j_2"), makeJob("j_3"), makeJob("j_4")], total: 4, doneTotal: 3, doneLimit: 100 })));
+  await eventually(() => expect(document.querySelectorAll("[data-job-row]").length).toBe(4));
 });
 
 test("Job detail and step log render layout-matched skeletons during cold loads", async () => {

@@ -1,10 +1,9 @@
 // What the web app knows about jobs, on the messages the API sends: the state
-// a job is shown in, its pull request, the board, the filters and the pages of
-// the jobs list.
+// a job is shown in, its pull request, where it came from and what the merge
+// gate made of it.
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import {
   HistoryKind,
-  JobListView,
   JobSort,
   JobState,
   type ChildJob,
@@ -16,19 +15,18 @@ import {
   PullRequestState,
 } from "@/gen/jidoka/v1/jobs_pb";
 import type { Runner, RunnerJob } from "@/gen/jidoka/v1/runners_pb";
-import { timestampMillis } from "@/lib/timestamp";
 
 // JobStateName is a job's state as the UI shows it. The API's JobState says a
 // job opened a pull request; the UI also says whether Jidoka merges it once its
 // checks pass (waiting_for_ci) or a person has to (needs_you).
 export type JobStateName = "queued" | "running" | "waiting" | "waiting_for_ci" | "needs_you" | "done" | "failed" | "cancelled";
 
-// The UI speaks in job states, distinguishing waiting gates and pull requests
-// ("Needs you" or "Waiting for CI") from green Done.
+// The UI speaks in job states, distinguishing gates and pull requests
+// ("Needs approval", "Needs you" or "Waiting for CI") from green Done.
 export const stateLabels: Record<JobStateName, string> = {
   queued: "Queued",
   running: "Running",
-  waiting: "Waiting",
+  waiting: "Needs approval",
   waiting_for_ci: "Waiting for CI",
   needs_you: "Needs you",
   done: "Done",
@@ -106,11 +104,6 @@ export function runningJobs(runners: Pick<Runner, "jobs">[] = []): Map<string, R
   return new Map(runners.flatMap(runner => runner.jobs.map(job => [job.jobId, job] as const)));
 }
 
-// The newest job first, as the API lists them.
-export function newestFirst<T extends Pick<Job, "id" | "createdAt">>(jobs: T[] = []): T[] {
-  return [...jobs].sort((a, b) => timestampMillis(b.createdAt) - timestampMillis(a.createdAt) || (a.id < b.id ? 1 : -1));
-}
-
 export function formatDuration(milliseconds: number | undefined): string {
   if (milliseconds === undefined || !Number.isFinite(milliseconds) || milliseconds < 0) return "";
   const seconds = Math.floor(milliseconds / 1000);
@@ -118,49 +111,6 @@ export function formatDuration(milliseconds: number | undefined): string {
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return `${minutes}m ${seconds % 60}s`;
   return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
-}
-
-// The board's columns. Queued jobs run oldest first, so the next to run is on
-// top. Running and ended jobs show the latest first. Done holds at most
-// boardDoneLimit ended jobs so long history stays in the paginated List view.
-export const boardDoneLimit = 20;
-export const listPageSize = 50;
-
-export type BoardColumn = "queued" | "running" | "needs_you" | "done";
-
-export const boardColumns: { key: BoardColumn; label: string }[] = [
-  { key: "queued", label: "Queued" },
-  { key: "running", label: "Running" },
-  { key: "needs_you", label: "Review" },
-  { key: "done", label: "Done" },
-];
-
-export type BoardJob = { job: Job; state: JobStateName };
-export type Board = Record<BoardColumn, BoardJob[]> & { doneTotal: number };
-
-export function boardOf(jobs: Job[] = [], { doneLimit = boardDoneLimit } = {}): Board {
-  const columns: Record<BoardColumn, BoardJob[]> = { queued: [], running: [], needs_you: [], done: [] };
-  for (const job of jobs) {
-    const state = jobState(job);
-    const bucket: BoardColumn = state === "waiting_for_ci"
-      ? "running"
-      : state === "waiting" || state === "needs_you"
-        ? "needs_you"
-        : state === "queued" || state === "running"
-          ? state
-          : "done";
-    columns[bucket].push({ job, state });
-  }
-  const at = (entry: BoardJob, field: "createdAt" | "updatedAt") => timestampMillis(entry.job[field]) || 0;
-  columns.queued.sort((a, b) => at(a, "createdAt") - at(b, "createdAt"));
-  columns.running.sort((a, b) => at(b, "updatedAt") - at(a, "updatedAt"));
-  columns.needs_you.sort((a, b) => at(b, "updatedAt") - at(a, "updatedAt"));
-  columns.done.sort((a, b) => at(b, "updatedAt") - at(a, "updatedAt"));
-  const doneTotal = columns.done.length;
-  if (doneLimit > 0 && columns.done.length > doneLimit) {
-    columns.done = columns.done.slice(0, doneLimit);
-  }
-  return { ...columns, doneTotal };
 }
 
 // failureReason is why a failed job stopped: the last thing Jidoka said on it.
@@ -244,85 +194,10 @@ export function orderSources(sources: string[] = []): string[] {
   return [...found].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
 }
 
-// sourcesOf lists the sources the jobs came from, known ones first in a fixed
-// order, so the filter's options do not move about as jobs arrive.
-export function sourcesOf(jobs: Pick<Job, "source">[] = []): string[] {
-  return orderSources(jobs.map(job => job.source));
-}
-
-// The quick filters above the jobs. "Needs a person" covers jobs waiting at a
-// human approval gate as well as jobs whose pull request waits for review.
-export type QuickFilter = "running" | "done" | "failed" | "needs_person" | "cancelled";
-
-export const quickFilters: { key: QuickFilter; label: string }[] = [
-  { key: "running", label: "Running" },
-  { key: "done", label: "Done" },
-  { key: "failed", label: "Failed" },
-  { key: "needs_person", label: "Needs a person" },
-  { key: "cancelled", label: "Cancelled" },
-];
-
-const quickFilterStates: Record<QuickFilter, JobState[]> = {
-  running: [JobState.RUNNING],
-  done: [JobState.DONE, JobState.PR_READY],
-  failed: [JobState.FAILED],
-  needs_person: [JobState.PR_READY, JobState.WAITING],
-  cancelled: [JobState.CANCELLED],
-};
-
-// listJobsRequest is the ListJobs request for either the capped Board view or
-// a paginated List page.
-export function listJobsRequest({ view = "board", source = "", quick = "", page = 0, pageSize = listPageSize, doneLimit = boardDoneLimit }: {
-  view?: "board" | "list";
-  source?: string;
-  quick?: QuickFilter | "";
-  page?: number;
-  pageSize?: number;
-  doneLimit?: number;
-} = {}): MessageInitShape<typeof ListJobsRequestSchema> {
-  const request: MessageInitShape<typeof ListJobsRequestSchema> = { source, states: quick ? quickFilterStates[quick] : [] };
-  if (view === "board") return { ...request, view: JobListView.BOARD, doneLimit };
-  return { ...request, view: JobListView.LIST, limit: pageSize, offset: Math.max(0, page) * pageSize };
-}
-
 // recentJobsRequest asks for the jobs that changed last, for the places that
 // offer a job to open.
 export function recentJobsRequest(limit: number): MessageInitShape<typeof ListJobsRequestSchema> {
   return { sort: JobSort.UPDATED, limit };
-}
-
-// paginationOf computes 1-based page numbers, item bounds, and button states
-// for a paginated list response.
-export function paginationOf({ total = 0, offset = 0, count = 0, pageSize = listPageSize, hasMore }: { total?: number; offset?: number; count?: number; pageSize?: number; hasMore?: boolean } = {}) {
-  const safeSize = Math.max(1, pageSize);
-  const safeOffset = Math.max(0, offset);
-  const totalPages = Math.max(1, Math.ceil(total / safeSize));
-  const page = Math.min(totalPages, Math.floor(safeOffset / safeSize) + 1);
-  const start = count === 0 ? 0 : safeOffset + 1;
-  const end = safeOffset + count;
-  const hasPrev = safeOffset > 0;
-  const hasNext = typeof hasMore === "boolean" ? hasMore : end < total;
-  return { page, totalPages, start, end, total, hasPrev, hasNext };
-}
-
-export function matchesQuick(job: Job, quick: QuickFilter | ""): boolean {
-  if (!quick) return true;
-  return quickFilterStates[quick].includes(job.state);
-}
-
-// filterJobs keeps the jobs from one source, in one quick filter. Either may be
-// empty, which keeps every job.
-export function filterJobs(jobs: Job[] = [], { source = "", quick = "" }: { source?: string; quick?: QuickFilter | "" } = {}): Job[] {
-  return jobs.filter(job => (!source || job.source === source) && matchesQuick(job, quick));
-}
-
-// quickCounts counts the jobs in each quick filter, within a source.
-export function quickCounts(jobs: Job[] = [], source = ""): Record<QuickFilter, number> {
-  const counts = Object.fromEntries(quickFilters.map(({ key }) => [key, 0])) as Record<QuickFilter, number>;
-  for (const job of filterJobs(jobs, { source })) {
-    for (const { key } of quickFilters) if (matchesQuick(job, key)) counts[key]++;
-  }
-  return counts;
 }
 
 // prChip is what a job's pull request chip shows: its number, its state on

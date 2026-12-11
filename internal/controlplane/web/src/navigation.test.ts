@@ -85,16 +85,13 @@ test("sign in, find a job, then read what its steps printed", async () => {
   await setValue(query<HTMLInputElement>("#token"), "good");
   await click(query("form button"));
 
-  // Jobs open as a board, and the List button shows the same jobs as rows.
-  await eventually(() => expect(document.querySelector("[data-job-card]")).toBeTruthy());
+  // Jobs open as a list in groups, the first job beside it.
+  await eventually(() => expect(document.querySelector("[data-job-row]")).toBeTruthy());
   expect(query("h1").textContent).toBe("Jobs");
   expect(queryAll("a", query('nav[aria-label="Primary"]')).map(link => link.textContent)).toStrictEqual(["Home", "Jobs", "Pipelines", "Agents", "Automations", "Evals", "Runners", "Insights", "Settings"]);
-  expect(queryAll(`[aria-label="Show jobs as"] button`).map(btn => btn.textContent)).toStrictEqual(["Board", "List"]);
-  expect(queryAll("[data-board-column] h2").map(head => head.textContent)).toStrictEqual(["Queued0", "Running0", "Review0", "Done2"]);
-  await click(buttonNamed("List", query('[aria-label="Show jobs as"]')));
-  await eventually(() => expect(document.querySelector("[data-job-row]")).toBeTruthy());
-  expect(localStorage.getItem("jidoka-jobs-view")).toBe("list");
+  expect(queryAll("[data-job-group] h2").map(head => head.textContent)).toStrictEqual(["Finished2"]);
   expect(queryAll("[data-job-row] [data-job-title]").map(cell => cell.textContent)).toStrictEqual(["Center the toasts", "An older job"]);
+  await eventually(() => expect(query("[data-job-preview] h2").textContent).toBe("Center the toasts"));
   expect(query('nav a[aria-current="page"]').textContent).toBe("Jobs");
 
   await click(query('a[href="#/jobs/j_new"]'));
@@ -139,8 +136,8 @@ test("sign in, find a job, then read what its steps printed", async () => {
 
   // Start a job from the form, and land on its page.
   await navigate("#/jobs");
-  await eventually(() => expect(document.querySelector('a[href="#/new"]')).toBeTruthy());
-  await click(query('[data-page="jobs"] header a[href="#/new"]'));
+  await eventually(() => expect(document.querySelector('[data-page="jobs"] a[href="#/new"]')).toBeTruthy());
+  await click(query('[data-page="jobs"] a[href="#/new"]'));
   await eventually(() => expect(document.querySelector("#new-job-pipeline")).toBeTruthy());
   expect(query("h1").textContent).toBe("New job");
   expect(query('nav a[aria-current="page"]').textContent).toBe("Jobs");

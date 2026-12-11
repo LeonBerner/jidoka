@@ -225,7 +225,7 @@ every `/api/*` call answered from fixtures, and:
   `themes` in `e2e/screens.spec.js` and is shot in light too. The primitives gallery at `#/gallery`
   is shot in both;
 - asserts layout promises on the rendered page (`e2e/layout.spec.js`): one heading per page, five
-  items in the phone navigation, board columns of one height, skeletons while loading, and so on;
+  items in the phone navigation, the Jobs list beside its preview, skeletons while loading, and so on;
 - runs Hallmark's `sloplint --scope app --render`, pinned to a commit in `package.json`, over
   `src/` and the served screens. A Floor failure fails the gate unless
   `e2e/sloplint-baseline.json` lists it. The baseline holds the failures the UI had when the gate

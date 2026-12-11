@@ -1,231 +1,161 @@
-import { useState } from "react";
-import { create } from "@bufbuild/protobuf";
-import { useQuery } from "@connectrpc/connect-query";
-import { keepPreviousData } from "@tanstack/react-query";
-import { Columns3, List, Plus } from "lucide-react";
+import { useEffect, useRef, type MouseEvent } from "react";
+import { callUnaryMethod, createConnectQueryKey, useQuery, useTransport } from "@connectrpc/connect-query";
+import { keepPreviousData, useQueries } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/ui/error-banner";
-import { SegmentedControl } from "@/components/ui/segmented-control";
-import { JobService, ListJobsResponseSchema, type Job, type JobCounts, type ListJobsResponse } from "@/gen/jidoka/v1/jobs_pb";
+import { UserRole, type GetMeResponse } from "@/gen/jidoka/v1/identity_pb";
+import { JobListView, JobService, type GetJobResponse } from "@/gen/jidoka/v1/jobs_pb";
 import type { Runner } from "@/gen/jidoka/v1/runners_pb";
-import { UserRole } from "@/gen/jidoka/v1/identity_pb";
-import { scrollPageToTop } from "../app-shell";
-import { errorText, useRetry, useRevalidating } from "../query";
-import {
-  boardDoneLimit, filterJobs, listJobsRequest, listPageSize, newestFirst, paginationOf, quickCounts, quickFilters, runningJobs,
-  sourcesOf, type QuickFilter,
-} from "../jobs";
-import { JobBoard } from "./job-board";
+import { viewerHandle } from "../inbox";
+import { runningJobs } from "../jobs";
+import { errorText, useRetry } from "../query";
+import { jobHref } from "../routes";
+import { isBareKey } from "../shortcuts";
+import type { PipelineNode } from "../step-log";
 import { JobFilters } from "./job-filters";
 import { JobList } from "./job-list";
+import { JobPreview } from "./job-preview";
+import { JobViews } from "./job-views";
 import { JobsEmpty, NoMatches } from "./jobs-empty";
 import { JobsSkeleton } from "./jobs-skeleton";
+import { currentTab, endedMost, endedPage, groupJobs, hasFilters, matchesState, stateOfTab, suggestedLabel, tabsOf, type ListState } from "./list";
+import { latestSteps } from "./steps";
+import { useKeptList, useSavedViews } from "./use-list-state";
 
-const viewKey = "jidoka-jobs-view";
-const filtersKey = "jidoka-jobs-filters";
-
-type View = "board" | "list";
-type Filters = { source: string; quick: QuickFilter | "" };
-
-const views: { value: View; label: string; icon: typeof List }[] = [
-  { value: "board", label: "Board", icon: Columns3 },
-  { value: "list", label: "List", icon: List },
-];
-
-// Snapshot is what one ListJobs reply says, for the view it was asked for.
-type Snapshot = {
-  view: View;
-  jobs: Job[];
-  total: number;
-  offset: number;
-  hasMore: boolean;
-  doneTotal: number | null;
-  counts: Record<QuickFilter, number> | null;
-  // every is how many jobs the counts add up to, whatever the filters.
-  every: number;
-  sources: string[] | null;
-};
-
-// quickCountsOf is the reply's counts, in the groups the quick filters show.
-function quickCountsOf({ running, done, failed, needsPerson, cancelled }: JobCounts): Record<QuickFilter, number> {
-  return { running, done, failed, needs_person: needsPerson, cancelled };
+// useDetails reads each job as its page does, so a live job's row can show its
+// steps, and the cache that holds them opens its preview and its page at once.
+function useDetails(ids: string[]): Map<string, GetJobResponse> {
+  const transport = useTransport();
+  const answers = useQueries({
+    queries: ids.map(jobId => ({
+      queryKey: createConnectQueryKey({ schema: JobService.method.getJob, input: { jobId }, transport, cardinality: "finite" }),
+      queryFn: ({ signal }) => callUnaryMethod(transport, JobService.method.getJob, { jobId }, { signal }),
+      structuralSharing: false,
+    })),
+  });
+  return new Map(ids.flatMap((id, index) => {
+    const detail = answers[index].data;
+    return detail ? [[id, detail] as const] : [];
+  }));
 }
 
-// everyJob is the jobs the counts add up to, over the states that do not
-// overlap.
-function everyJob({ queued, running, waiting, done, failed, cancelled }: JobCounts): number {
-  return queued + running + waiting + done + failed + cancelled;
+function rowLink(id: string): HTMLAnchorElement | null {
+  const row = [...document.querySelectorAll<HTMLElement>("[data-job-row]")].find(item => item.dataset.jobRow === id);
+  return row?.querySelector<HTMLAnchorElement>("a[data-job-title]") ?? null;
 }
 
-function savedView(): View {
-  try {
-    return localStorage.getItem(viewKey) === "list" ? "list" : "board";
-  } catch { return "board"; }
-}
-
-// The filters last for the visit, so leaving Jobs for a job and coming back
-// finds the same jobs. A new tab starts with every job.
-function savedFilters(): Filters {
-  try {
-    const saved = JSON.parse(window.sessionStorage.getItem(filtersKey) || "{}");
-    const quick = quickFilters.find(({ key }) => key === saved.quick)?.key ?? "";
-    return { source: typeof saved.source === "string" ? saved.source : "", quick };
-  } catch { return { source: "", quick: "" }; }
-}
-
-function saveFilters(filters: Filters) {
-  try { window.sessionStorage.setItem(filtersKey, JSON.stringify(filters)); } catch { /* The filters last for this page. */ }
-}
-
-// snapshotOf is what a reply says about the jobs of one view.
-function snapshotOf(reply: ListJobsResponse, view: View): Snapshot {
-  const { jobs, total, offset, hasMore, doneTotal, counts, sources } = reply;
-  return {
-    view,
-    jobs,
-    total,
-    offset,
-    hasMore,
-    doneTotal: doneTotal ?? null,
-    counts: counts ? quickCountsOf(counts) : null,
-    every: counts ? everyJob(counts) : 0,
-    sources: sources.length ? sources : null,
-  };
-}
+// A control takes Enter for itself; anywhere else Enter opens the selected job.
+const controls = "a[href], button, input, select, textarea, summary, [role='button'], [contenteditable]";
 
 type JobsPageProps = {
-  // jobs, when given, is every job to show. The page then filters and pages
-  // them itself instead of asking the API, and loaded, error and onRetry
-  // say how that went.
-  jobs?: Job[];
   runners?: Runner[];
-  loaded?: boolean;
-  error?: string;
   role?: UserRole;
-  onRetry?: () => void;
-  pageSize?: number;
+  me?: Pick<GetMeResponse, "identity">;
 };
 
-// JobsPage is every job, as a board of columns by state or as a paged list,
-// under one toolbar of filters. Each view, filter and page is a read of its
-// own, so going back to one shows its last answer at once and asks again behind
-// it, and a change of any of them keeps the jobs on screen, marked as
-// refreshing, until the new ones arrive.
-export function JobsPage({ jobs, runners = [], loaded, error, role = UserRole.ADMIN, onRetry, pageSize = listPageSize }: JobsPageProps) {
-  const controlled = jobs !== undefined;
-  const [view, setView] = useState<View>(savedView);
-  const [source, setSource] = useState(() => savedFilters().source);
-  const [quick, setQuick] = useState<QuickFilter | "">(() => savedFilters().quick);
-  const [page, setPage] = useState(0);
-  const request = listJobsRequest({ view, source, quick, page, pageSize, doneLimit: boardDoneLimit });
-  const answer = useQuery(JobService.method.listJobs, request, { enabled: !controlled, placeholderData: keepPreviousData });
+// JobsPage is every job that has not ended, and the latest that have, in a
+// list beside a preview of the one selected. Views and filters narrow the list
+// in the browser, so changing them asks the control plane for nothing. The
+// list reads its jobs once, and again whenever WatchJobs says one changed.
+export function JobsPage({ runners = [], role = UserRole.ADMIN, me }: JobsPageProps) {
+  const [kept, setKept] = useKeptList();
+  const [saved, setSaved] = useSavedViews();
+  const answer = useQuery(JobService.method.listJobs, { view: JobListView.BOARD, doneLimit: kept.ended }, { placeholderData: keepPreviousData });
   const { retry, retrying } = useRetry(answer.refetch);
-  const refreshing = useRevalidating(answer.isFetching, `${view}|${source}|${quick}|${page}|${pageSize}`);
+  const preview = useRef<HTMLElement>(null);
 
-  // A page past the end, such as the last one after its jobs went, is no answer:
-  // go to the last page there is, and show nothing meanwhile. A reply that is
-  // empty on the last page itself has nowhere to go, and shows as it is.
   const reply = answer.data;
-  const lastPage = reply ? Math.max(0, Math.ceil(reply.total / pageSize) - 1) : 0;
-  const pastTheEnd = Boolean(reply && !answer.isPlaceholderData && view === "list" && page > 0 && reply.jobs.length === 0 && reply.total > 0 && lastPage !== page);
-  if (pastTheEnd) setPage(lastPage);
-
-  // What the jobs on screen were asked for. While a new view loads the last
-  // answer stays, and is read as the view it was for.
-  const [shownView, setShownView] = useState(view);
-  if (!answer.isPlaceholderData && shownView !== view) setShownView(view);
-  const fetched = reply && !pastTheEnd ? snapshotOf(reply, shownView) : null;
-
+  const jobs = reply?.jobs ?? [];
+  const context = { me: viewerHandle(me) };
+  const state: ListState = { view: kept.view, filters: kept.filters };
+  const groups = groupJobs(jobs.filter(job => matchesState(job, state, context)));
+  const rows = groups.flatMap(group => group.jobs);
+  const selected = rows.some(job => job.id === kept.selected) ? kept.selected : rows[0]?.id ?? "";
   const progress = runningJobs(runners);
+  const live = groups.find(group => group.id === "on_the_line")?.jobs.map(job => job.id) ?? [];
+  const details = useDetails(live);
+  const steps = new Map<string, PipelineNode[]>([...details].map(([id, detail]) => [id, latestSteps(detail, progress.get(id))]));
+  const now = Date.now();
 
-  function choose(next: View) {
-    setView(next);
-    setPage(0);
-    try { localStorage.setItem(viewKey, next); } catch { /* The choice lasts for this visit. */ }
-    scrollPageToTop();
+  const select = (id: string) => setKept(previous => ({ ...previous, selected: id }));
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const step = isBareKey("j", event, document) ? 1 : isBareKey("k", event, document) ? -1 : 0;
+      if (step && rows.length) {
+        event.preventDefault();
+        const at = rows.findIndex(job => job.id === selected);
+        const next = rows[Math.min(rows.length - 1, Math.max(0, at + step))];
+        select(next.id);
+        rowLink(next.id)?.focus();
+        return;
+      }
+      const target = event.target instanceof Element ? event.target : null;
+      if (selected && isBareKey("Enter", event, document) && !target?.closest(controls)) {
+        event.preventDefault();
+        window.location.hash = jobHref(selected);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
+
+  // A click on a row shows the job beside the list. A click on the row shown,
+  // a key, a click that opens a new tab, or any click while the window is too
+  // narrow for the preview, follows the row's link to the job.
+  function openOrSelect(event: MouseEvent<HTMLAnchorElement>, id: string) {
+    const plain = event.detail > 0 && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+    const shown = preview.current !== null && getComputedStyle(preview.current).display !== "none";
+    if (!plain || !shown || id === selected) return;
+    event.preventDefault();
+    select(id);
   }
 
-  function changeFilters(next: Partial<Filters>) {
-    const filters = { source, quick, ...next };
-    setSource(filters.source);
-    setQuick(filters.quick);
-    setPage(0);
-    saveFilters(filters);
-  }
-
-  function goToPage(next: number) {
-    const maxPage = Math.max(0, pagination.totalPages - 1);
-    setPage(Math.min(maxPage, Math.max(0, next)));
-    scrollPageToTop();
-  }
-
-  const isLoaded = controlled ? loaded : fetched !== null;
-  const pageError = controlled ? error : errorText(answer.error);
-  const showRefreshing = !controlled && isLoaded && refreshing;
-
-  let counts: Record<QuickFilter, number>;
-  let sources: string[];
-  let boardJobs: Job[];
-  let boardDoneTotal: number | undefined;
-  let listJobs: Job[];
-  let pagination: ReturnType<typeof paginationOf>;
-  let hasAnyJobs: boolean;
-
-  if (controlled) {
-    counts = quickCounts(jobs, source);
-    sources = sourcesOf(jobs);
-    boardJobs = filterJobs(jobs, { source, quick });
-    boardDoneTotal = undefined;
-    const ordered = newestFirst(boardJobs);
-    const total = ordered.length;
-    const maxPage = Math.max(0, Math.ceil(total / pageSize) - 1);
-    const currentPage = Math.min(page, maxPage);
-    const offset = currentPage * pageSize;
-    listJobs = ordered.slice(offset, offset + pageSize);
-    pagination = paginationOf({ total, offset, count: listJobs.length, pageSize });
-    hasAnyJobs = jobs.length > 0;
-  } else {
-    const shown = fetched ?? snapshotOf(create(ListJobsResponseSchema), shownView);
-    counts = shown.counts ?? quickCounts(shown.jobs, source);
-    sources = shown.sources ?? sourcesOf(shown.jobs);
-    boardJobs = shown.jobs;
-    boardDoneTotal = shown.view === "board" ? shown.doneTotal ?? undefined : undefined;
-    const ordered = newestFirst(shown.jobs);
-    listJobs = shown.view === "list" ? ordered : ordered.slice(0, pageSize);
-    pagination = paginationOf({
-      total: shown.total,
-      offset: shown.view === "list" ? shown.offset : 0,
-      count: listJobs.length,
-      pageSize,
-      hasMore: shown.view === "list" ? shown.hasMore : shown.total > listJobs.length,
-    });
-    hasAnyJobs = Boolean(source || quick) || shown.total > 0 || shown.jobs.length > 0 || shown.every > 0 || sources.length > 0;
-  }
-
+  const change = (next: ListState) => setKept(previous => ({ ...previous, ...next }));
+  const tab = currentTab(state, saved);
+  const savedTab = saved.find(view => view.id === tab);
   const canRun = role !== UserRole.VIEWER;
-  const shownCount = view === "board" ? boardJobs.length : listJobs.length;
-  const coldLoading = !isLoaded && !pageError;
+  const error = errorText(answer.error);
 
-  return <div data-page="jobs" className="flex flex-col gap-6 px-4 pt-6 pb-12 md:px-8">
-    <header className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex items-center gap-3">
-        <h1 className="text-lg font-medium text-balance">Jobs</h1>
-        {showRefreshing && <span role="status" aria-label="Refreshing Jobs" className="text-xs text-text-secondary">Refreshing</span>}
+  if (!reply) return <div data-page="jobs" className="@container/page flex min-w-0 flex-col md:h-full">
+    <h1 className="sr-only">Jobs</h1>
+    {error ? <ErrorBanner className="m-4" message={error} onRetry={retry} retrying={retrying} /> : <JobsSkeleton />}
+  </div>;
+
+  if (reply.total === 0 && jobs.length === 0) return <div data-page="jobs" className="flex min-w-0 flex-col gap-6 px-4 pt-6 pb-12 md:px-8">
+    <h1 className="text-lg font-medium text-balance">Jobs</h1>
+    {error && <ErrorBanner message={error} onRetry={retry} retrying={retrying} />}
+    <JobsEmpty canRun={canRun} />
+  </div>;
+
+  const ended = Math.min(reply.doneLimit ?? kept.ended, reply.doneTotal ?? 0);
+
+  return <div data-page="jobs" className="@container/page flex min-w-0 flex-col md:h-full">
+    <h1 className="sr-only">Jobs</h1>
+    <JobViews
+      tabs={tabsOf(jobs, state, saved, context)}
+      current={tab}
+      onChoose={id => change(stateOfTab(id, state, saved))}
+      suggested={!savedTab && hasFilters(state.filters) ? suggestedLabel(state) : ""}
+      onSave={label => setSaved([...saved, { id: `v${Date.now().toString(36)}`, label, ...state }])}
+      onRemove={savedTab && (() => setSaved(saved.filter(view => view.id !== savedTab.id)))}
+    >
+      {canRun && <Button asChild size="sm" variant="primary" className="md:hidden"><a href="#/new"><Plus aria-hidden="true" />New job</a></Button>}
+    </JobViews>
+    <JobFilters jobs={jobs} filters={state.filters} onChange={filters => change({ ...state, filters })} />
+    {error && <ErrorBanner className="mx-4 mt-3" message={error} onRetry={retry} retrying={retrying} />}
+    <div className="grid min-h-0 flex-1 grid-rows-1 @4xl/page:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
+      <div data-jobs-list className="@container min-w-0 md:overflow-y-auto">
+        {rows.length
+          ? <JobList groups={groups} selected={selected} chosen={selected === kept.selected} steps={steps} now={now} onOpen={openOrSelect} />
+          : <div className="p-4"><NoMatches filtered={hasFilters(state.filters)} onClear={() => change(hasFilters(state.filters) ? { ...state, filters: {} } : { view: "all", filters: {} })} /></div>}
+        {reply.hasMore && <div data-older-jobs className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs text-text-secondary">
+          <span className="tabular-nums">Showing the {ended} latest of {reply.doneTotal} jobs that ended</span>
+          {kept.ended < endedMost && <Button size="sm" disabled={answer.isFetching} onClick={() => setKept(previous => ({ ...previous, ended: Math.min(endedMost, previous.ended + endedPage) }))}>Show older jobs</Button>}
+        </div>}
       </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <SegmentedControl label="Show jobs as" options={views} value={view} onChange={choose} />
-        {canRun && <Button asChild variant="primary"><a href="#/new" title="New job (n)"><Plus aria-hidden="true" />New job</a></Button>}
-      </div>
-    </header>
-    {pageError && <ErrorBanner message={pageError} onRetry={controlled ? onRetry : retry} retrying={retrying} />}
-    {coldLoading && <JobsSkeleton view={view} />}
-    {isLoaded && !hasAnyJobs && !pageError && <JobsEmpty canRun={canRun} />}
-    {hasAnyJobs && <JobFilters counts={counts} sources={sources} source={source} quick={quick} onSource={next => changeFilters({ source: next })} onQuick={next => changeFilters({ quick: next })} />}
-    {isLoaded && <div data-jobs-body data-refreshing={showRefreshing || undefined} className="flex flex-col gap-4 transition-opacity duration-(--duration-medium) ease-standard data-refreshing:opacity-70">
-      {hasAnyJobs && shownCount === 0 && <NoMatches onClear={() => changeFilters({ source: "", quick: "" })} />}
-      {shownCount > 0 && (view === "board"
-        ? <JobBoard jobs={boardJobs} progress={progress} doneTotal={boardDoneTotal} onViewList={() => choose("list")} />
-        : <JobList jobs={listJobs} pagination={pagination} onPrev={() => goToPage(page - 1)} onNext={() => goToPage(page + 1)} />)}
-    </div>}
+      <JobPreview ref={preview} jobId={selected} progress={progress.get(selected)} className="hidden @4xl/page:flex" />
+    </div>
   </div>;
 }

@@ -52,7 +52,7 @@ written:
 
 1. `spec` runs `factory/agents/spec.md` to write `$JIDOKA_DIR/spec.md`.
 2. `approve-spec` checkpoints the workspace, frees the runner slot, and moves the job to
-   `Waiting` (in the Board's **Review** column with a `Gate` badge).
+   `Waiting` (under **Needs a person** on Jobs, as **Needs approval**).
 
 A reviewer reads `spec.md` in the job's **Gate** panel and clicks **Approve** (or calls
 `JobService/ApproveGate`) to resume at `implement`, or **Deny** to cancel. Time spent

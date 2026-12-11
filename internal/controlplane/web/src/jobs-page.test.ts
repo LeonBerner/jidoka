@@ -1,333 +1,256 @@
+// The Jobs list beside its preview, as an operator uses it: what it asks the
+// control plane for, how views and filters narrow it, how a view is saved, how
+// J, K, Enter and a click move between jobs, and what it keeps between visits.
 import { expect, test } from "vitest";
-import React from "react";
+import React, { act } from "react";
 import { JobsPage } from "@/jobs/jobs-page";
 import * as c from "./test-fixtures";
-import { mockApi, listJobsFrom } from "./test-api";
-import { click, eventually, found, query, queryAll, render } from "./test-dom";
-const { JobState, PullRequestState, MergeDecision, MergeRisk, job, runner } = c;
+import { listJobsFrom, mockApi } from "./test-api";
+import { buttonNamed, click, eventually, found, press, query, queryAll, render, setValue, unmount } from "./test-dom";
 
-const stateNames = { working: JobState.QUEUED, running: JobState.RUNNING, waiting: JobState.WAITING, pr_ready: JobState.PR_READY, done: JobState.DONE, failed: JobState.FAILED };
+const { JobService, JobState, JobListView, PullRequestState, MergeRisk, StepState, RunState, UserRole } = c;
+const now = Date.now();
+const at = (minutesAgo: number) => new Date(now - minutesAgo * 60_000).toISOString();
+const job = (id: string, title: string, state: c.JobState, fields: Parameters<typeof c.job>[0] = {}) =>
+  c.job({ id, title, state, repository: "acme/api", pipeline: "default", source: "web", createdBy: "alice", createdAt: at(30), updatedAt: at(30), ...fields });
 
-type JobFields = Omit<NonNullable<Parameters<typeof job>[0]>, "state"> & { state?: keyof typeof stateNames; minutesAgo?: number };
+const jobs = [
+  job("j_gate", "Promote the release", JobState.WAITING, { gate: { step: "approve", waitingSince: at(40) }, source: "api", createdBy: "deploy-bot" }),
+  job("j_review", "Review the schema change", JobState.PR_READY, { repository: "acme/web", source: "linear", pullRequest: { number: 7, state: PullRequestState.OPEN, url: "https://github.com/acme/web/pull/7" }, mergeGate: { risk: MergeRisk.HIGH }, updatedAt: at(20) }),
+  job("j_failed", "Fix the flaky retry test", JobState.FAILED, { updatedAt: at(10) }),
+  job("j_running", "Center the toasts", JobState.RUNNING, { createdAt: at(15) }),
+  job("j_queued", "Upgrade the toolchain", JobState.QUEUED, { repository: "acme/web", createdBy: "bob" }),
+  job("j_done", "Rename the settings route", JobState.DONE, { source: "schedule", createdBy: "weekly", pullRequest: { number: 5, state: PullRequestState.MERGED, url: "https://github.com/acme/api/pull/5" }, updatedAt: at(60) }),
+  job("j_cancelled", "Drop the old tables", JobState.CANCELLED, { updatedAt: at(90) }),
+];
 
-function makeJob(index: number, { state = "done", source = "api", minutesAgo = index, ...rest }: JobFields = {}) {
-  const time = Date.UTC(2026, 10, 24, 12, 0, 0) - minutesAgo * 60_000;
-  return job({
-    id: `j_${String(index).padStart(4, "0")}`,
-    title: `Job #${index}`,
-    repository: "owner/repo",
-    pipeline: "default",
-    state: stateNames[state],
-    source,
-    createdAt: time,
-    updatedAt: time,
-    ...rest,
-  });
+const pipeline = ["checkout", "implement", "review"].map(name => c.pipelineStep({ name }));
+const details: Record<string, c.GetJobResponse> = {
+  j_running: c.getJob({ job: jobs[3], steps: pipeline, runs: [c.run({ id: "run_1", state: RunState.RUNNING, runner: "build-01" })] }),
+  j_failed: c.getJob({ job: jobs[2], steps: pipeline, runs: [c.run({ id: "run_2", state: RunState.FAILED, runner: "build-02", steps: [{ name: "checkout" }, { name: "implement", state: StepState.FAILED }] })] }),
+};
+
+function serve(list: c.Job[] = jobs) {
+  return mockApi()
+    .on(JobService.method.listJobs, listJobsFrom(list))
+    .on(JobService.method.getJob, ({ jobId }) => details[jobId] ?? c.getJob({ job: list.find(item => item.id === jobId), steps: pipeline }));
 }
 
-test("Board caps Done to 20 cards, keeps Queued and Running uncapped, and jumps to paginated List past 200 jobs", async () => {
-  localStorage.setItem("jidoka-jobs-view", "board");
+const runners = [c.runner({ name: "build-01", jobs: [{ jobId: "j_running", step: "implement", stepStartedAt: at(3), action: "Run go test ./..." }] })];
+const page = (props: Partial<React.ComponentProps<typeof JobsPage>> = {}) => React.createElement(JobsPage, { runners, me: c.me({ tokenName: "alice" }), ...props });
 
-  // 23 active jobs (12 queued + 11 running) + 215 finished jobs = 238 total (> 200 cliff).
-  const queued = Array.from({ length: 12 }, (_, i) => makeJob(i + 1, { state: "working", source: "web", minutesAgo: 400 + i }));
-  const running = Array.from({ length: 11 }, (_, i) => makeJob(100 + i, { state: "running", source: "linear", minutesAgo: 300 + i }));
-  const finished = Array.from({ length: 215 }, (_, i) => makeJob(1000 + i, {
-    state: i % 5 === 0 ? "failed" : "done",
-    source: i % 2 === 0 ? "linear" : "api",
-    minutesAgo: i,
-  }));
-  const api = mockApi().on(c.JobService.method.listJobs, listJobsFrom([...finished, ...running, ...queued]));
-  const requests = () => api.calls(c.JobService.method.listJobs).map(call => call.request);
-  const runners = [runner({ name: "runner-1", jobs: running.map(item => ({ jobId: item.id, step: "work" })) })];
+const rows = () => queryAll("[data-job-row]").map(row => row.dataset.jobRow);
+const selectedRow = () => query("[data-job-row][data-selected]").dataset.jobRow;
+const tab = (label: string) => found(queryAll('[aria-label="Views"] button').find(button => button.firstChild?.textContent === label), `tab ${label}`);
+const count = (label: string) => query('[data-slot="segmented-count"]', tab(label)).textContent;
+const chip = (label: string) => query<HTMLSelectElement>(`[aria-label="Filters"] select[aria-label="${label}"]`);
+const preview = () => query("[data-job-preview]");
+const link = (id: string) => query<HTMLAnchorElement>(`[data-job-row="${id}"] a[data-job-title]`);
 
-  await render(React.createElement(JobsPage, { runners }));
+// pick clicks a row as a pointer does. It returns whether the click followed
+// the row's link to the job.
+const pick = (id: string) => act(async () => link(id).dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1, button: 0 })));
 
-  // Board shows all 12 Queued, all 11 Running, and caps Done to 20 cards while showing total 215.
-  await eventually(() => expect(document.querySelectorAll('[aria-labelledby="board-done"] [data-job-card]').length).toBe(20));
-  expect(document.querySelectorAll('[aria-labelledby="board-queued"] [data-job-card]').length, "all Queued jobs stay visible").toBe(12);
-  expect(document.querySelectorAll('[aria-labelledby="board-running"] [data-job-card]').length, "all Running jobs stay visible").toBe(11);
-  expect(query('#board-done [data-board-count]').textContent).toBe("215");
-  expect(query("[data-board-summary]").textContent).toMatch(/Showing 20 of 215/);
+async function showJobs(props: Partial<React.ComponentProps<typeof JobsPage>> = {}) {
+  await render(page(props));
+  await eventually(() => expect(rows().length).toBeGreaterThan(0));
+}
 
-  // Footer button switches to List view and fetches page 1 (limit 50, offset 0).
-  const viewAll = found(queryAll('[aria-labelledby="board-done"] button').find(button => button.textContent === "View all in List"), "View all in List button");
-  expect(viewAll.textContent).toBe("View all in List");
-  await click(viewAll);
+test("the list asks once for every job that has not ended and the latest that have, and shows them in groups", async () => {
+  const api = serve();
+  await showJobs();
+  expect(api.calls(JobService.method.listJobs).map(call => call.request.view)).toStrictEqual([JobListView.BOARD]);
+  expect(api.calls(JobService.method.listJobs)[0].request.doneLimit).toBe(50);
+  expect(queryAll("[data-job-group] h2").map(heading => heading.textContent)).toStrictEqual(["Needs a person2", "Failed1", "On the line2", "Finished2"]);
+  expect(rows()).toStrictEqual(["j_gate", "j_review", "j_failed", "j_running", "j_queued", "j_done", "j_cancelled"]);
 
-  await eventually(() => expect(document.querySelectorAll("[data-job-row]").length).toBe(50));
-  expect(localStorage.getItem("jidoka-jobs-view")).toBe("list");
-  expect(query("[data-pagination-summary]").textContent).toBe("Showing 1 to 50 of 238");
-  expect(query("[data-pagination-page]").textContent).toBe("Page 1 of 5");
+  const review = query('[data-job-row="j_review"]');
+  expect(query("a[data-job-title]", review).getAttribute("href")).toBe("#/jobs/j_review");
+  expect(query('[data-slot="status-icon"]', review).getAttribute("aria-label"), "the state is said, not only drawn").toBe("Needs you");
+  expect(query("[data-job-meta]", review).textContent).toBe("j_reviewacme/webdefaultLinear");
+  expect(query(".pr-chip", review).getAttribute("href")).toBe("https://github.com/acme/web/pull/7");
+  expect(query(".risk-badge", review).textContent).toBe("High");
+  expect(query('[data-job-row="j_done"] [data-slot="status-icon"]').getAttribute("aria-label")).toBe("Merged");
+});
 
-  const prevButton = () => found(queryAll<HTMLButtonElement>(`nav[aria-label="Jobs pages"] button`).find(btn => btn.textContent?.includes("Previous")), "Previous button");
-  const nextButton = () => found(queryAll<HTMLButtonElement>(`nav[aria-label="Jobs pages"] button`).find(btn => btn.textContent?.includes("Next")), "Next button");
-  expect(prevButton().disabled).toBe(true);
-  expect(nextButton().disabled).toBe(false);
+test("each view counts its jobs and narrows the list, and every filter narrows every view", async () => {
+  serve();
+  await showJobs();
+  expect(["All", "Started by me", "Needs a person", "On the line", "Failed", "From automations"].map(count)).toStrictEqual(["7", "4", "2", "2", "1", "1"]);
 
-  // Navigate to Page 5 (offset 200), proving rows beyond 200 are browsable.
-  for (let expectedPage = 2; expectedPage <= 5; expectedPage++) {
-    await click(nextButton());
-    await eventually(() => expect(query("[data-pagination-page]").textContent).toBe(`Page ${expectedPage} of 5`));
+  await click(tab("Started by me"));
+  expect(tab("Started by me").getAttribute("aria-pressed")).toBe("true");
+  expect(rows()).toStrictEqual(["j_review", "j_failed", "j_running", "j_cancelled"]);
+
+  await setValue(chip("Project"), "acme/web");
+  expect(rows()).toStrictEqual(["j_review"]);
+  expect(["All", "Started by me", "Needs a person", "On the line", "Failed", "From automations"].map(count), "a view counts within the filters").toStrictEqual(["2", "1", "1", "1", "0", "0"]);
+  expect(query('[data-filter="project"] > span').textContent, "the chip names the value it keeps").toBe("Project: acme/web");
+
+  await click(tab("All"));
+  await setValue(chip("Project"), "");
+  for (const [label, value, shown] of [["Source", "schedule", ["j_done"]], ["Started by", "bob", ["j_queued"]], ["State", "running", ["j_running"]], ["State", "cancelled", ["j_cancelled"]], ["Pipeline", "default", rows()]] as const) {
+    await setValue(chip(label), value);
+    expect(rows(), `${label} ${value}`).toStrictEqual(shown);
+    await setValue(chip(label), "");
   }
-  expect(query("[data-pagination-summary]").textContent).toBe("Showing 201 to 238 of 238");
-  expect(document.querySelectorAll("[data-job-row]").length).toBe(38);
-  expect(prevButton().disabled).toBe(false);
-  expect(nextButton().disabled).toBe(true);
-  expect(requests().some(request => request.limit === 50 && request.offset === 200), `expected offset=200 request, got ${JSON.stringify(requests())}`).toBeTruthy();
-
-  // Step back to Page 4.
-  await click(prevButton());
-  await eventually(() => expect(query("[data-pagination-page]").textContent).toBe("Page 4 of 5"));
-  expect(query("[data-pagination-summary]").textContent).toBe("Showing 151 to 200 of 238");
-
-  // Applying a quick filter resets to Page 1 and asks for the failed jobs.
-  const failedChip = query('[aria-label="Show jobs that are"] [data-value="failed"]');
-  expect(query(`[data-slot="segmented-count"]`, failedChip).textContent, "chip counts span all 238 jobs").toBe("43");
-  await click(failedChip);
-  await eventually(() => expect(document.querySelectorAll("[data-job-row]").length).toBe(43));
-  expect(document.querySelector('nav[aria-label="Jobs pages"]'), "single-page results hide pagination controls").toBe(null);
-  expect(requests().some(request => request.states.join() === String(JobState.FAILED) && request.limit === 50 && !request.offset)).toBeTruthy();
+  expect(chip("Harness").disabled, "no job asked for a harness, so there is none to choose").toBe(true);
 });
 
-test("Board cards and List rows show Low, Medium, and High merge-gate risk badges and omit them when absent", async () => {
-  localStorage.setItem("jidoka-jobs-view", "board");
+test("Save view keeps the view and filters under a name in this browser, and Remove view drops it", async () => {
+  serve();
+  await showJobs();
+  expect(queryAll("button").some(button => button.textContent === "Save view"), "with no filter there is nothing to save").toBe(false);
 
-  const pullRequest = (number: number, state: c.PullRequestState, extra: c.Friendly<typeof c.PullRequestSchema> = {}) => ({ number, url: `https://github.com/owner/repo/pull/${number}`, state, ...extra });
-  const jobs = [
-    makeJob(1, {
-      state: "done", source: "linear", minutesAgo: 1,
-      title: "Auto-merged low risk",
-      pullRequest: pullRequest(101, PullRequestState.MERGED),
-      mergeGate: { decision: MergeDecision.APPROVE, risk: MergeRisk.LOW, reason: "Small docs update covered by tests." },
-    }),
-    makeJob(2, {
-      state: "pr_ready", source: "linear", minutesAgo: 2,
-      title: "Held medium risk",
-      pullRequest: pullRequest(102, PullRequestState.OPEN),
-      mergeGate: { decision: MergeDecision.APPROVE, risk: MergeRisk.MEDIUM, reason: "Changes API response schema." },
-    }),
-    makeJob(3, {
-      state: "pr_ready", source: "api", minutesAgo: 3,
-      title: "Held high risk",
-      pullRequest: pullRequest(103, PullRequestState.OPEN),
-      mergeGate: { decision: MergeDecision.HUMAN_REVIEW, risk: MergeRisk.HIGH, reason: "Alters authentication token handling." },
-    }),
-    makeJob(4, { state: "working", source: "web", minutesAgo: 4, title: "Plain queued job" }),
-    makeJob(5, {
-      state: "pr_ready", source: "api", minutesAgo: 5,
-      title: "Legacy PR without merge gate",
-      pullRequest: pullRequest(105, PullRequestState.OPEN),
-    }),
-  ];
+  await click(tab("Failed"));
+  await setValue(chip("Project"), "acme/api");
+  await click(buttonNamed("Save view"));
+  const name = query<HTMLInputElement>('input[aria-label="View name"]');
+  expect(name.value, "it offers a name").toBe("Failed, acme/api");
+  await setValue(name, "API failures");
+  await act(async () => { query<HTMLFormElement>("[data-job-views] form").requestSubmit(); });
+  expect(tab("API failures").getAttribute("aria-pressed")).toBe("true");
+  expect(count("API failures")).toBe("1");
+  expect(JSON.parse(localStorage.getItem("jidoka-jobs-views") ?? "[]")).toMatchObject([{ label: "API failures", view: "failed", filters: { project: "acme/api" } }]);
 
-  await render(React.createElement(JobsPage, { jobs, runners: [], loaded: true }));
+  // A new visit, with the filters cleared, still has the view, and choosing it brings its filters back.
+  await unmount();
+  sessionStorage.clear();
+  await showJobs();
+  expect(chip("Project").value).toBe("");
+  await click(tab("API failures"));
+  expect(chip("Project").value).toBe("acme/api");
+  expect(rows()).toStrictEqual(["j_failed"]);
 
-  const cardByTitle = (title: string) => found(queryAll("[data-job-card]").find(card => card.querySelector("[data-job-title]")?.textContent === title), `card ${title}`);
-
-  const lowCard = cardByTitle("Auto-merged low risk");
-  expect(lowCard.querySelector("[data-job-badges] .pr-chip"), "PR chip stays in card footer").toBeTruthy();
-  const lowBadge = query('[data-job-badges] .risk-badge[data-risk="low"]', lowCard);
-  expect(lowBadge, "expected Low risk badge in [data-job-badges]").toBeTruthy();
-  expect(lowBadge.textContent).toBe("Low");
-  expect(lowBadge.getAttribute("title")).toMatch(/Small docs update covered by tests\./);
-
-  const mediumCard = cardByTitle("Held medium risk");
-  expect(mediumCard.querySelector("[data-job-badges] .pr-chip")).toBeTruthy();
-  const mediumBadge = query('[data-job-badges] .risk-badge[data-risk="medium"]', mediumCard);
-  expect(mediumBadge, "expected Medium risk badge in [data-job-badges]").toBeTruthy();
-  expect(mediumBadge.textContent).toBe("Medium");
-
-  const highCard = cardByTitle("Held high risk");
-  expect(highCard.querySelector("[data-job-badges] .pr-chip")).toBeTruthy();
-  const highBadge = query('[data-job-badges] .risk-badge[data-risk="high"]', highCard);
-  expect(highBadge, "expected High risk badge in [data-job-badges]").toBeTruthy();
-  expect(highBadge.textContent).toBe("High");
-
-  const plainCard = cardByTitle("Plain queued job");
-  expect(plainCard.querySelector("[data-pipeline]")?.textContent, "queued card shows its pipeline badge").toBe("default");
-  expect(plainCard.querySelector(".pr-chip")).toBe(null);
-  expect(plainCard.querySelector(".risk-badge")).toBe(null);
-
-  const legacyCard = cardByTitle("Legacy PR without merge gate");
-  expect(legacyCard.querySelector("[data-job-badges] .pr-chip")).toBeTruthy();
-  expect(legacyCard.querySelector(".risk-badge"), "card without a merge gate risk shows no risk badge").toBe(null);
-
-  // Switch to List view and verify the Risk column renders matching badges cleanly.
-  const listButton = found(queryAll(`[aria-label="Show jobs as"] button`).find(button => button.textContent?.includes("List")), "List button");
-  await click(listButton);
-
-  expect(document.querySelector(`th[data-column="risk"]`)?.textContent).toBe("Risk");
-  const rowByTitle = (title: string) => found(queryAll("[data-job-row]").find(row => row.querySelector("[data-job-title]")?.textContent === title), `row ${title}`);
-
-  expect(rowByTitle("Auto-merged low risk").querySelector('[data-column="risk"] .risk-badge[data-risk="low"]')?.textContent).toBe("Low");
-  expect(rowByTitle("Held medium risk").querySelector('[data-column="risk"] .risk-badge[data-risk="medium"]')?.textContent).toBe("Medium");
-  expect(rowByTitle("Held high risk").querySelector('[data-column="risk"] .risk-badge[data-risk="high"]')?.textContent).toBe("High");
-  expect(rowByTitle("Plain queued job").querySelector(`[data-column="risk"] .risk-badge`)).toBe(null);
-  expect(rowByTitle("Legacy PR without merge gate").querySelector(`[data-column="risk"] .risk-badge`)).toBe(null);
+  await click(buttonNamed("Remove view"));
+  expect(queryAll('[aria-label="Views"] button').map(button => button.firstChild?.textContent)).not.toContain("API failures");
+  expect(localStorage.getItem("jidoka-jobs-views")).toBe("[]");
 });
 
-test("Board places auto-merging PRs waiting on CI in Running with Waiting for CI status, not Review", async () => {
-  localStorage.setItem("jidoka-jobs-view", "board");
+test("J and K move the selection and the preview follows it, and Enter opens the job selected", async () => {
+  serve();
+  await showJobs();
+  expect(selectedRow(), "the first job is selected to start with").toBe("j_gate");
+  await eventually(() => expect(query("h2", preview()).textContent).toBe("Promote the release"));
 
-  const jobs = [
-    makeJob(1, {
-      state: "pr_ready", source: "linear", minutesAgo: 1,
-      title: "Approved PR waiting on CI",
-      pullRequest: { number: 201, url: "https://github.com/owner/repo/pull/201", state: PullRequestState.OPEN, waitsForChecks: true },
-    }),
-    makeJob(2, {
-      state: "pr_ready", source: "linear", minutesAgo: 2,
-      title: "Held PR needing review",
-      pullRequest: { number: 202, url: "https://github.com/owner/repo/pull/202", state: PullRequestState.OPEN },
-    }),
-  ];
+  await press(document.body, "j");
+  await press(document.body, "j");
+  expect(selectedRow()).toBe("j_failed");
+  expect(document.activeElement, "the row's link takes the focus").toBe(link("j_failed"));
+  expect(link("j_failed").getAttribute("aria-current")).toBe("true");
+  await eventually(() => expect(query("h2", preview()).textContent).toBe("Fix the flaky retry test"));
+  expect(queryAll("[data-preview-steps] li", preview()).map(step => [step.dataset.step, step.dataset.state])).toStrictEqual([["checkout", "succeeded"], ["implement", "failed"], ["review", "skipped"]]);
 
-  await render(React.createElement(JobsPage, { jobs, runners: [], loaded: true }));
+  await press(document.body, "k");
+  expect(selectedRow()).toBe("j_review");
+  for (let i = 0; i < 10; i++) await press(document.body, "j");
+  expect(selectedRow(), "J stops at the last job").toBe("j_cancelled");
 
-  const runningTitles = queryAll('[aria-labelledby="board-running"] [data-job-title]').map(el => el.textContent);
-  const reviewTitles = queryAll('[aria-labelledby="board-needs_you"] [data-job-title]').map(el => el.textContent);
-  expect(runningTitles).toStrictEqual(["Approved PR waiting on CI"]);
-  expect(reviewTitles).toStrictEqual(["Held PR needing review"]);
-
-  const ciCard = query('[aria-labelledby="board-running"] [data-job-card][data-state="waiting_for_ci"]');
-  expect(ciCard, "expected waiting_for_ci card in Running column").toBeTruthy();
-  expect(ciCard.querySelector(`[data-slot="status-badge"][data-andon="running"]`)?.textContent || "").toMatch(/Waiting for CI/);
-
-  // Switch to List view and confirm the Status column distinguishes Waiting for CI from Needs you.
-  const listButton = found(queryAll(`[aria-label="Show jobs as"] button`).find(button => button.textContent?.includes("List")), "List button");
-  await click(listButton);
-  const rowByTitle = (title: string) => found(queryAll("[data-job-row]").find(row => row.querySelector("[data-job-title]")?.textContent === title), `row ${title}`);
-  expect(rowByTitle("Approved PR waiting on CI").querySelector(`[data-slot="status-badge"][data-andon="running"]`)?.textContent || "").toMatch(/Waiting for CI/);
-  expect(rowByTitle("Held PR needing review").querySelector(`[data-slot="status-badge"][data-andon="attention"]`)?.textContent || "").toMatch(/Needs you/);
+  await press(document.body, "Enter");
+  expect(window.location.hash).toBe("#/jobs/j_cancelled");
 });
 
-test("Board places waiting gate jobs in Review with a Needs approval badge and includes them in Needs a person", async () => {
-  localStorage.setItem("jidoka-jobs-view", "board");
-
-  const jobs = [
-    makeJob(1, {
-      state: "waiting", source: "linear", minutesAgo: 1,
-      title: "Approve production deploy",
-      gate: { step: "approve-prod", message: "Promote build to production?" },
-    }),
-    makeJob(2, {
-      state: "pr_ready", source: "linear", minutesAgo: 2,
-      title: "Open PR needing review",
-      pullRequest: { number: 301, url: "https://github.com/owner/repo/pull/301", state: PullRequestState.OPEN },
-    }),
-    makeJob(3, { state: "done", source: "api", minutesAgo: 3, title: "Finished job" }),
-  ];
-
-  await render(React.createElement(JobsPage, { jobs, runners: [], loaded: true }));
-
-  const reviewTitles = queryAll('[aria-labelledby="board-needs_you"] [data-job-title]').map(el => el.textContent);
-  expect(reviewTitles).toStrictEqual(["Approve production deploy", "Open PR needing review"]);
-  expect(document.querySelector("#board-needs_you [data-board-count]")?.textContent).toBe("2");
-
-  const gateCard = query('[aria-labelledby="board-needs_you"] [data-job-card][data-state="waiting"]');
-  expect(gateCard, "expected waiting card in Review column").toBeTruthy();
-  const gateBadge = query('[data-job-badges] [data-slot="status-badge"][data-andon="attention"]', gateCard);
-  expect(gateBadge, "expected an attention badge in the waiting card's badges").toBeTruthy();
-  expect(gateBadge.textContent).toBe("Needs approval");
-  expect(gateBadge.getAttribute("title") || "").toMatch(/Promote build to production\?/);
-
-  // Needs a person filter counts and matches both waiting and pr_ready jobs.
-  const needsPersonChip = query('[aria-label="Show jobs that are"] [data-value="needs_person"]');
-  expect(needsPersonChip.querySelector(`[data-slot="segmented-count"]`)?.textContent).toBe("2");
-  await click(needsPersonChip);
-  const filteredTitles = queryAll("[data-job-title]").map(el => el.textContent);
-  expect(filteredTitles).toStrictEqual(["Approve production deploy", "Open PR needing review"]);
-
-  // Switch to List view and verify Waiting status pill renders cleanly.
-  const listButton = found(queryAll(`[aria-label="Show jobs as"] button`).find(button => button.textContent?.includes("List")), "List button");
-  await click(listButton);
-  const rowByTitle = (title: string) => found(queryAll("[data-job-row]").find(row => row.querySelector("[data-job-title]")?.textContent === title), `row ${title}`);
-  expect(rowByTitle("Approve production deploy").querySelector(`[data-slot="status-badge"][data-andon="attention"]`)?.textContent || "").toMatch(/Needs approval/);
+test("a key pressed in a field types, and Enter on a control is the control's", async () => {
+  serve();
+  await showJobs();
+  await press(chip("Project"), "j");
+  expect(selectedRow()).toBe("j_gate");
+  window.location.hash = "#/jobs";
+  await press(tab("Failed"), "Enter");
+  expect(window.location.hash).toBe("#/jobs");
 });
 
-test("Board cards show pipeline badges and Trigger source icon so parent and child jobs are distinct", async () => {
-  localStorage.setItem("jidoka-jobs-view", "board");
+test("clicking a row shows it in the preview, and clicking it again opens it", async () => {
+  serve();
+  await showJobs();
+  expect(await pick("j_running"), "the first click stays on the list").toBe(false);
+  expect(selectedRow()).toBe("j_running");
+  await eventually(() => expect(query("h2", preview()).textContent).toBe("Center the toasts"));
+  expect(query("[data-preview-now]", preview()).textContent, "it says what the running job's agent is doing").toBe("implementRun go test ./...");
+  expect(query('a[href="#/jobs/j_running"]', preview()).textContent).toMatch(/^Open job/);
+  expect(await pick("j_running"), "a click on the row shown opens the job").toBe(true);
 
-  const jobs = [
-    makeJob(1, { state: "done", source: "linear", minutesAgo: 2, title: "Ship billing v2", pipeline: "feature" }),
-    makeJob(2, { state: "working", source: "trigger", minutesAgo: 1, title: "Ship billing v2", pipeline: "deploy", parentId: "j_0001" }),
-  ];
-
-  await render(React.createElement(JobsPage, { jobs, runners: [], loaded: true }));
-
-  const doneCard = query('[aria-labelledby="board-done"] [data-job-card]');
-  const queuedCard = query('[aria-labelledby="board-queued"] [data-job-card]');
-  expect(doneCard.querySelector("[data-pipeline]")?.textContent).toBe("feature");
-  expect(doneCard.querySelector("[data-pipeline]")?.getAttribute("title")).toBe("Pipeline: feature");
-  expect(queuedCard.querySelector("[data-pipeline]")?.textContent).toBe("deploy");
-  expect(queuedCard.querySelector("[data-pipeline]")?.getAttribute("title")).toBe("Pipeline: deploy");
-  expect(queuedCard.querySelector('.source[data-source="trigger"] svg'), "trigger source renders its icon").toBeTruthy();
-  expect(queuedCard.querySelector('.source[data-source="trigger"]')?.getAttribute("title")).toBe("Trigger");
-
-  // List view column header says Pipeline and reads the job's pipeline.
-  await click(found(queryAll(`[aria-label="Show jobs as"] button`).find(btn => btn.textContent === "List"), "List button"));
-  expect(document.querySelector(`th[data-column="pipeline"]`)?.textContent).toBe("Pipeline");
-  expect(queryAll(`td[data-column="pipeline"]`).map(td => td.textContent)).toStrictEqual(["deploy", "feature"]);
+  const followed = await act(async () => link("j_done").dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1, metaKey: true })));
+  expect(followed, "a click that opens a new tab is the browser's").toBe(true);
+  expect(selectedRow()).toBe("j_running");
 });
 
-test("a queued card held back by its project's cap says it waits for a place, and stays Queued", async () => {
-  localStorage.setItem("jidoka-jobs-view", "board");
-  const jobs = [
-    makeJob(1, { state: "working", title: "Held back", waitingForProjectCap: 2 }),
-    makeJob(2, { state: "working", title: "Next for a runner" }),
-  ];
-
-  await render(React.createElement(JobsPage, { jobs, runners: [], loaded: true }));
-
-  const card = (title: string) => found(queryAll('[aria-labelledby="board-queued"] [data-job-card]').find(item => query("[data-job-title]", item).textContent === title), title);
-  expect(query("[data-waiting-for-place]", card("Held back")).textContent).toBe("Waiting for a place (cap 2)");
-  expect(query('[data-slot="status-badge"]', card("Held back")).textContent).toBe("Queued");
-  expect(card("Next for a runner").querySelector("[data-waiting-for-place]"), "a job no cap holds back says nothing of one").toBe(null);
+test("a queued job held back by its project's cap says so beside the list", async () => {
+  serve([job("j_held", "Held back", JobState.QUEUED, { waitingForProjectCap: 2 }), job("j_next", "Next for a runner", JobState.QUEUED, { createdAt: at(40) })]);
+  await showJobs();
+  await pick("j_held");
+  await eventually(() => expect(query("[data-waiting-for-place]", preview()).textContent).toBe("Waiting for a place: acme/api runs at most 2 jobs at once"));
+  await pick("j_next");
+  await eventually(() => expect(query("h2", preview()).textContent).toBe("Next for a runner"));
+  expect(preview().querySelector("[data-waiting-for-place]"), "a job no cap holds back says nothing of one").toBe(null);
 });
 
-test("Jobs empty state renders structured panel with role-aware New job CTA, Automations link, and API pointer", async () => {
-  localStorage.setItem("jidoka-jobs-view", "board");
+test("a live job's row lights a lamp for each step, from its latest attempt and the step its runner is on", async () => {
+  serve();
+  await showJobs();
+  await eventually(() => expect(query('[data-job-row="j_running"] [data-job-lamps]').getAttribute("aria-label")).toBe("Steps: checkout passed, implement running, review pending"));
+  expect(queryAll('[data-job-row="j_running"] [data-slot="step-lamp"]').map(lamp => lamp.dataset.andon)).toStrictEqual(["done", "running", "queued"]);
+  expect(query('[data-job-row="j_queued"] [data-job-lamps]').getAttribute("aria-label")).toBe("Steps: checkout pending, implement pending, review pending");
+  expect(document.querySelector('[data-job-row="j_done"] [data-job-lamps]'), "a job that ended has no lamps").toBe(null);
+});
 
-
-  for (const role of [c.UserRole.ADMIN, c.UserRole.MEMBER]) {
-    await render(React.createElement(JobsPage, { jobs: [], runners: [], loaded: true, role }));
-    const panel = query('[data-slot="empty-state"]');
-    expect(panel, `${role} sees structured jobs-empty panel`).toBeTruthy();
-    expect(panel.textContent).toMatch(/No jobs yet/);
-    expect(panel.textContent).toMatch(/POST \/jidoka\/run/);
-    expect(panel.querySelector('a[href="#/new"]'), `${role} sees New job CTA`).toBeTruthy();
-    expect(panel.querySelector('a[href="#/automations"]'), `${role} sees Automations link`).toBeTruthy();
+test("Show older jobs asks for 50 more of the jobs that ended, up to the 200 the control plane sends", async () => {
+  const ended = Array.from({ length: 260 }, (_, index) => job(`j_old_${index}`, `Old job ${index}`, JobState.DONE, { updatedAt: at(100 + index) }));
+  const api = serve([jobs[0], ...ended]);
+  await showJobs();
+  expect(rows()).toHaveLength(51);
+  expect(query("[data-older-jobs]").textContent).toMatch(/^Showing the 50 latest of 260 jobs that ended/);
+  for (const limit of [100, 150, 200]) {
+    await click(buttonNamed("Show older jobs"));
+    await eventually(() => expect(rows()).toHaveLength(limit + 1));
   }
-
-  await render(React.createElement(JobsPage, { jobs: [], runners: [], loaded: true, role: c.UserRole.VIEWER }));
-  const viewerPanel = query('[data-slot="empty-state"]');
-  expect(viewerPanel, "viewer sees structured jobs-empty panel").toBeTruthy();
-  expect(document.querySelector('a[href="#/new"]'), "viewer must not see New job CTA").toBe(null);
-  expect(viewerPanel.querySelector('a[href="#/automations"]'), "viewer still sees Automations pointer").toBeTruthy();
-  expect(viewerPanel.textContent).toMatch(/POST \/jidoka\/run/);
+  expect(api.calls(JobService.method.listJobs).map(call => call.request.doneLimit)).toStrictEqual([50, 100, 150, 200]);
+  expect(query("[data-older-jobs]").textContent).toBe("Showing the 200 latest of 260 jobs that ended");
 });
 
-test("a page the server says exists but sends no jobs for shows no jobs, and Clear filters goes back to the first page", async () => {
-  localStorage.setItem("jidoka-jobs-view", "list");
-  const jobs = Array.from({ length: 6 }, (_, i) => makeJob(i + 1, { state: "done", minutesAgo: i }));
-  const listed = listJobsFrom(jobs);
-  const api = mockApi().on(c.JobService.method.listJobs, (request, call) => {
-    const reply = listed(request, call);
-    // The jobs went between the count and the page: six jobs in two pages of
-    // five, and nothing on the second.
-    return request.offset ? { ...reply, jobs: [] } : reply;
-  });
-  const offsets = () => api.calls(c.JobService.method.listJobs).map(call => Number(call.request.offset));
+test("the list lasts while a person opens a job and comes back, and a new tab starts with every job", async () => {
+  serve();
+  await showJobs();
+  await click(tab("On the line"));
+  await setValue(chip("Project"), "acme/api");
+  await press(document.body, "j");
+  expect(rows()).toStrictEqual(["j_running"]);
 
-  await render(React.createElement(JobsPage, { runners: [], pageSize: 5 }));
-  await eventually(() => expect(document.querySelectorAll("[data-job-row]").length).toBe(5));
-  const next = found(queryAll<HTMLButtonElement>(`nav[aria-label="Jobs pages"] button`).find(button => button.textContent?.includes("Next")), "Next button");
-  await click(next);
+  await unmount();
+  await showJobs();
+  expect(tab("On the line").getAttribute("aria-pressed")).toBe("true");
+  expect(chip("Project").value).toBe("acme/api");
+  expect(selectedRow()).toBe("j_running");
 
-  await eventually(() => expect(document.body.textContent).toContain("No jobs match these filters"));
-  expect(document.querySelectorAll("[data-job-row]").length).toBe(0);
-  expect(offsets().filter(offset => offset === 5), "the page is not asked for again in a loop").toHaveLength(1);
+  await unmount();
+  sessionStorage.clear();
+  await showJobs();
+  expect(tab("All").getAttribute("aria-pressed")).toBe("true");
+  expect(rows()).toHaveLength(jobs.length);
+});
 
-  await click(found(queryAll("button").find(button => button.textContent === "Clear filters"), "Clear filters button"));
-  await eventually(() => expect(document.querySelectorAll("[data-job-row]").length).toBe(5));
+test("a view with nothing in it says so, and leads back to every job", async () => {
+  serve(jobs.filter(item => item.state !== JobState.FAILED));
+  await showJobs();
+  await click(tab("Failed"));
+  expect(query('[data-slot="empty-state"]').textContent).toMatch(/^No jobs in this view/);
+  expect(document.querySelector('[data-slot="empty-state"] [data-hairline]'), "a narrowed list is not an empty one, so it has no figure").toBe(null);
+  await click(buttonNamed("Show all jobs"));
+  expect(tab("All").getAttribute("aria-pressed")).toBe("true");
+
+  await setValue(chip("Started by"), "bob");
+  await setValue(chip("Project"), "acme/api");
+  await click(buttonNamed("Clear filters", query('[data-slot="empty-state"]')));
+  expect(rows()).toHaveLength(jobs.length - 1);
+});
+
+test("before the first job, the list says where jobs come from, and offers New job to whoever may start one", async () => {
+  serve([]);
+  for (const role of [UserRole.ADMIN, UserRole.MEMBER, UserRole.VIEWER]) {
+    await render(page({ role }));
+    await eventually(() => expect(query('[data-slot="empty-state"]').textContent).toMatch(/^No jobs yet/));
+    expect(query('[data-slot="empty-state"]').textContent).toMatch(/POST \/jidoka\/run/);
+    expect(Boolean(document.querySelector('[data-slot="empty-state"] a[href="#/new"]')), `${role} may start a job`).toBe(role !== UserRole.VIEWER);
+    await unmount();
+  }
 });

@@ -92,7 +92,7 @@ The response is the job, and whether this call created it. A repeated key answer
 `jidoka.v1.JobService/ListJobs` lists jobs, newest first. All its fields are optional filters: `repository`,
 `source` (`"linear"`, `"api"`, `"schedule"`, ...), `states`, `sort` (`JOB_SORT_UPDATED` for the job that changed last),
 `limit` (at most 200) and `offset`. `view` set to `JOB_LIST_VIEW_BOARD` answers with every job that has not
-ended plus the most recent ended ones, as the web app's board does.
+ended plus the most recent ended ones, as the web app's Jobs list does.
 
 ```sh
 curl -sS -G "$JIDOKA_URL/api/jidoka.v1.JobService/ListJobs" \

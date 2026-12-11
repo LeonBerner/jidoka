@@ -2,8 +2,7 @@ import { expect, test } from "vitest";
 import React from "react";
 import type { DescMessage, DescMethodUnary } from "@bufbuild/protobuf";
 import { AutomationsPage } from "@/automations/automations-page";
-import { JobsPage } from "@/jobs/jobs-page";
-import { automation, AutomationService, job, JobService, JobState, pipelineSpec, PipelineService, runner, SetupService, type Automation, type Pipeline } from "./test-fixtures";
+import { automation, AutomationService, job, JobState, pipelineSpec, PipelineService, runner, SetupService, type Automation, type Pipeline } from "./test-fixtures";
 import { connectFailure, mockApi } from "./test-api";
 import { buttonNamed, click, deferred, eventually, query, queryAll, render, setValue, visit } from "./test-dom";
 
@@ -17,18 +16,6 @@ function serve({ automations = () => [], pipelines = [pipelineSpec({ name: "defa
 }
 
 const submit = () => click(query('[role="dialog"] button[type="submit"]'));
-
-test("Jobs page shows only Board and List (Automations tab is removed)", async () => {
-  visit("#/jobs");
-  localStorage.setItem("jidoka-jobs-view", "automations");
-  mockApi().on(JobService.method.listJobs, () => ({ doneTotal: 0, doneLimit: 20 }));
-
-  await render(React.createElement(JobsPage, { runners: [] }));
-
-  await eventually(() => expect(document.querySelector('[aria-label="Show jobs as"]')).toBeTruthy());
-  expect(queryAll(`[aria-label="Show jobs as"] button`).map(btn => btn.textContent)).toStrictEqual(["Board", "List"]);
-  expect(document.querySelector("tr[data-automation]")).toBe(null);
-});
 
 test("Automations page lists file and UI automations, creates/edits/deletes, and runs with overrides opening the job", async () => {
   visit("#/automations");

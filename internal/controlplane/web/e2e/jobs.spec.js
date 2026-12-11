@@ -1,53 +1,102 @@
-// The Jobs screen by keyboard alone: every control is reached in reading
-// order, shows its focus, and works from the keys.
+// The Jobs list beside its preview, in a browser: J and K move through the
+// jobs, Enter opens one, a click previews a job and a second click opens it,
+// and in a narrow window a row opens its job at once.
 import { expect, test } from "@playwright/test";
 import { open, viewports } from "./app.js";
 
 test.use({ viewport: viewports.desktop });
 
-// focusTo presses Tab until the focus is on target, and returns how many
-// presses it took, so the order controls are reached in can be compared.
-async function focusTo(page, target, limit = 60) {
-  for (let presses = 1; presses <= limit; presses++) {
-    await page.keyboard.press("Tab");
-    if (await target.evaluate(element => element === document.activeElement)) return presses;
-  }
-  throw new Error("never reached by Tab");
-}
+const row = (page, id) => page.locator(`[data-job-row="${id}"]`);
+const title = (page, id) => row(page, id).locator("a[data-job-title]");
+const preview = page => page.getByRole("complementary", { name: "Job preview" });
+const selected = page => page.locator("[data-job-row][data-selected]");
 
-test("the jobs screen works from the keyboard, in reading order, with a visible focus", async ({ page }) => {
+test("J and K move through the jobs, the preview follows, and Enter opens the job", async ({ page }) => {
   await open(page, "#/jobs");
-  const view = page.getByRole("group", { name: "Show jobs as" });
-  const filters = page.getByRole("group", { name: "Show jobs that are" });
-  const list = view.getByRole("button", { name: "List" });
-  const failed = filters.getByRole("button", { name: /^Failed/ });
-  const source = page.getByRole("combobox", { name: "Source" });
+  const order = await page.locator("[data-job-row]").evaluateAll(rows => rows.map(item => item.dataset.jobRow));
+  expect(order.slice(0, 4)).toEqual(["j_review", "j_gate", "j_failed", "j_long_output"]);
+  await expect(selected(page), "the first job is selected to start with").toHaveAttribute("data-job-row", "j_review");
+  await expect(preview(page).getByRole("heading", { level: 2 })).toHaveText("Show retry counts on the webhook deliveries table");
 
-  const toList = await focusTo(page, list);
-  const outline = await list.evaluate(element => getComputedStyle(element).outlineStyle);
-  expect(outline, "the focused control shows its ring").toBe("solid");
+  await page.keyboard.press("j");
+  await page.keyboard.press("j");
+  await expect(selected(page)).toHaveAttribute("data-job-row", "j_failed");
+  await expect(title(page, "j_failed"), "the row's link has the focus").toBeFocused();
+  await expect(row(page, "j_failed"), "and shows it").toHaveCSS("outline-style", "solid");
+  await expect(title(page, "j_failed")).toHaveAttribute("aria-current", "true");
+  await expect(preview(page).getByRole("heading", { level: 2 })).toHaveText("Backport the invoice rounding fix to the June release");
+
+  await page.keyboard.press("k");
+  await expect(selected(page)).toHaveAttribute("data-job-row", "j_gate");
+  await expect(preview(page).getByRole("heading", { level: 2 })).toHaveText("Backfill the customer region column before the EU split");
+
   await page.keyboard.press("Enter");
-  await expect(list).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("table", { name: "Jobs" })).toBeVisible();
+  await expect(page).toHaveURL(/#\/jobs\/j_gate$/);
+  await expect(page.locator(".app-main h1")).toHaveText("Backfill the customer region column before the EU split");
 
-  const toFailed = await focusTo(page, failed, 10);
-  await page.keyboard.press("Space");
-  await expect(failed).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("table", { name: "Jobs" })).toBeVisible();
-
-  const toSource = await focusTo(page, source, 10);
-  // Forward from the view toggle: New job, then All, Running, Done, Failed;
-  // then Needs a person and Cancelled before the source.
-  expect([toList, toFailed, toSource], "the header, the filters, then the source").toEqual([toList, 5, 3]);
-
-  // The first job link comes after the toolbar, and opens the job.
-  const firstJob = page.getByRole("table", { name: "Jobs" }).getByRole("link").first();
-  await focusTo(page, firstJob);
-  const href = await firstJob.getAttribute("href");
-  await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(new RegExp(`${href}$`));
-
-  // Back on Jobs, the list and the filter are as they were left.
+  // Back on Jobs, the same job is selected, and J goes on from it.
   await page.goBack();
-  await expect(page.getByRole("group", { name: "Show jobs that are" }).getByRole("button", { name: /^Failed/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(selected(page)).toHaveAttribute("data-job-row", "j_gate");
+  await page.keyboard.press("j");
+  await expect(selected(page)).toHaveAttribute("data-job-row", "j_failed");
+});
+
+test("J moves past the bottom of the list, which scrolls to keep the job in view", async ({ page }) => {
+  await page.setViewportSize({ width: viewports.desktop.width, height: 520 });
+  await open(page, "#/jobs");
+  const count = await page.locator("[data-job-row]").count();
+  for (let index = 1; index < count; index++) await page.keyboard.press("j");
+  const last = page.locator("[data-job-row]").last();
+  await expect(last).toHaveAttribute("data-selected", "true");
+  await expect(last).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("j");
+  await expect(last, "J stops at the last job").toHaveAttribute("data-selected", "true");
+});
+
+test("a click shows a job beside the list, and a click on the job shown opens it", async ({ page }) => {
+  await open(page, "#/jobs");
+  await title(page, "j_running").click();
+  await expect(page).toHaveURL(/#\/jobs$/);
+  await expect(selected(page)).toHaveAttribute("data-job-row", "j_running");
+  await expect(preview(page).getByRole("heading", { level: 2 })).toHaveText("Add cursor pagination to the invoices endpoint");
+  await expect(preview(page).locator('[data-step="implement"]')).toHaveAttribute("data-state", "running");
+  await expect(row(page, "j_running").getByRole("img", { name: /^Steps: / })).toHaveAccessibleName("Steps: checkout passed, implement running, publish pending, merge-gate pending, merge pending");
+
+  await title(page, "j_running").click();
+  await expect(page).toHaveURL(/#\/jobs\/j_running$/);
+});
+
+test("Enter on a view chooses it, and a key in a filter is the filter's", async ({ page }) => {
+  await open(page, "#/jobs");
+  const failed = page.getByRole("group", { name: "Views" }).getByRole("button", { name: /^Failed/ });
+  await failed.focus();
+  await page.keyboard.press("Enter");
+  await expect(failed).toHaveAttribute("aria-pressed", "true");
+  await expect(page, "Enter on a control is the control's").toHaveURL(/#\/jobs$/);
+  await expect(page.locator("[data-job-row]")).toHaveCount(2);
+
+  // Tab goes on from the views to the filters.
+  const project = page.getByRole("combobox", { name: "Project" });
+  for (let presses = 0; presses < 4 && !(await project.evaluate(element => element === document.activeElement)); presses++) await page.keyboard.press("Tab");
+  await expect(project).toBeFocused();
+  await expect(page.locator('[data-filter="project"]'), "the chip shows the focus of its select").toHaveCSS("outline-style", "solid");
+  await page.keyboard.press("j");
+  await expect(selected(page), "J in a filter moves nothing").toHaveAttribute("data-job-row", "j_failed");
+  await project.selectOption("acme/api");
+  await expect(page.locator("[data-job-row]")).toHaveCount(1);
+  await expect(page.locator('[data-filter="project"] > span')).toHaveText("Project: acme/api");
+});
+
+test("under about 1100px the preview hides and a click on a row opens its job", async ({ page }) => {
+  await page.setViewportSize({ width: 1050, height: 900 });
+  await open(page, "#/jobs");
+  await expect(preview(page)).toBeHidden();
+  await expect(selected(page), "with no preview, the first job is not lit until a person chooses one").toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await title(page, "j_done").click();
+  await expect(page).toHaveURL(/#\/jobs\/j_done$/);
+
+  await page.goBack();
+  await page.keyboard.press("j");
+  await page.keyboard.press("Enter");
+  await expect(page, "J and Enter work without the preview too").toHaveURL(/#\/jobs\/j_gate$/);
 });

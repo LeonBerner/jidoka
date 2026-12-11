@@ -39,8 +39,8 @@ function copyDocsScreenshots() {
   const docs = new URL("../../../../docs/screenshots/readonly-ui/", import.meta.url);
   mkdirSync(docs, { recursive: true });
   const shots = {
-    "jobs.png": "jobs-board-desktop-dark.png",
-    "jobs-phone.png": "jobs-board-phone-dark.png",
+    "jobs.png": "jobs-desktop-dark.png",
+    "jobs-phone.png": "jobs-phone-dark.png",
     "job.png": "job-gate-desktop-dark.png",
     "job-phone.png": "job-gate-phone-dark.png",
     "failed-attempt.png": "job-retried-desktop-dark.png",

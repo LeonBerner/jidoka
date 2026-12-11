@@ -127,7 +127,7 @@ function Workspace({ me }: { me: GetMeResponse }) {
       role={role}
       onRefresh={() => inbox.refetch()}
     />}
-    {route.view === "jobs" && <JobsPage runners={runners} role={role} />}
+    {route.view === "jobs" && <JobsPage runners={runners} role={role} me={me} />}
     {route.view === "automations" && <AutomationsPage runners={runners} role={role} />}
     {route.view === "new" && role !== UserRole.VIEWER && <NewJobPage role={role} />}
     {route.view === "job" && <JobPage key={route.jobID} jobID={route.jobID} role={role} />}

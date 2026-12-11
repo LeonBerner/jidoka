@@ -29,29 +29,29 @@ type Api = ReturnType<typeof install>;
 const job = (id: string, title: string, state: c.JobState, extra: c.Friendly<typeof c.JobSchema> = {}) =>
   c.job({ id, title, state, repository: "owner/repo", pipeline: "coding", createdAt: now, updatedAt: now, ...extra });
 
-const board = (api: Api) => api.calls(JobService.method.listJobs).filter(call => call.request.view === JobListView.BOARD);
-const column = (name: string) => queryAll(`[aria-labelledby="board-${name}"] [data-job-card]`).map(card => card.textContent);
+const listed = (api: Api) => api.calls(JobService.method.listJobs).filter(call => call.request.view === JobListView.BOARD);
+const group = (name: string) => queryAll(`[data-job-group="${name}"] [data-job-row]`).map(row => `${row.dataset.state} ${query("[data-job-title]", row).textContent}`);
 const watchJobs = (api: Api) => api.streams(JobService.method.watchJobs);
 const watchJob = (api: Api) => api.streams(JobService.method.watchJob);
 
 // quiet is the time it takes for everything the app was told to have been read.
 const quiet = () => new Promise(resolve => setTimeout(resolve, 400));
 
-test("a change to a job reaches the board in a second, with no poll, and the card shows its new state", async () => {
+test("a change to a job reaches the jobs list in a second, with no poll, and the row shows its new state", async () => {
   const jobs = [job("j_1", "Center the toasts", JobState.RUNNING)];
   const api = install(jobs);
   await openApp("#/jobs");
-  await eventually(() => expect(column("running")).toHaveLength(1));
+  await eventually(() => expect(group("on_the_line")).toHaveLength(1));
   await eventually(() => expect(watchJobs(api)).toHaveLength(1));
   expect(api.calls(JobService.method.watchJobs).map(call => call.wire), "the app watches every job").toStrictEqual([{}]);
-  expect(column("done")).toHaveLength(0);
+  expect(group("finished")).toHaveLength(0);
 
   jobs[0] = job("j_1", "Center the toasts", JobState.DONE);
   const asked = Date.now();
   watchJobs(api)[0].push({ jobId: "j_1" });
-  await eventually(() => expect(column("done")).toHaveLength(1));
-  expect(column("done")[0]).toContain("Center the toasts");
-  expect(column("running"), "and it left the column it was in").toHaveLength(0);
+  await eventually(() => expect(group("finished")).toHaveLength(1));
+  expect(group("finished")[0]).toContain("Center the toasts");
+  expect(group("on_the_line"), "and it left the group it was in").toHaveLength(0);
   expect(Date.now() - asked, "in under a second").toBeLessThan(1000);
 });
 
@@ -59,16 +59,16 @@ test("the first message of a stream reads again what the stream covers", async (
   const jobs = [job("j_1", "Center the toasts", JobState.QUEUED)];
   const api = install(jobs);
   await openApp("#/jobs");
-  await eventually(() => expect(column("queued")).toHaveLength(1));
+  await eventually(() => expect(group("on_the_line")).toStrictEqual(["queued Center the toasts"]));
   await eventually(() => expect(watchJobs(api)).toHaveLength(1));
-  const reads = () => board(api).length;
+  const reads = () => listed(api).length;
   const before = reads();
 
-  // The job started between the board's read and the stream's first message.
+  // The job started between the list's read and the stream's first message.
   jobs[0] = job("j_1", "Center the toasts", JobState.RUNNING);
   watchJobs(api)[0].push({});
-  await eventually(() => expect(column("running")).toHaveLength(1));
-  expect(reads(), "the board was read once more").toBe(before + 1);
+  await eventually(() => expect(group("on_the_line")).toStrictEqual(["running Center the toasts"]));
+  expect(reads(), "the list was read once more").toBe(before + 1);
 });
 
 test("a burst of changes to one job, heard on both streams, is read once", async () => {
@@ -143,7 +143,7 @@ test("with nothing on the streams, time makes no read of a job, a run or the sta
   await navigate("#/insights");
   await eventually(() => expect(api.calls(InsightsService.method.getStats)).toHaveLength(1));
   await navigate("#/jobs");
-  await eventually(() => expect(board(api)).toHaveLength(1));
+  await eventually(() => expect(listed(api)).toHaveLength(1));
   await navigate("#/jobs/j_1");
   await eventually(() => expect(watchJob(api).length).toBeGreaterThan(0));
   await quiet();
@@ -234,7 +234,7 @@ test("a tab opened hidden opens no stream until it shows", async () => {
   onTestFinished(() => { Reflect.deleteProperty(document, "hidden"); });
   const api = install([job("j_1", "Center the toasts", JobState.RUNNING)]);
   await openApp("#/jobs");
-  await eventually(() => expect(column("running")).toHaveLength(1));
+  await eventually(() => expect(group("on_the_line")).toHaveLength(1));
   await quiet();
   expect(api.calls(JobService.method.watchJobs)).toHaveLength(0);
 

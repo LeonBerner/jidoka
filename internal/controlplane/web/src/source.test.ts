@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
 import React from "react";
-import { InsightsService, create, getJob, job, JobSchema, JobState, type Job, PullRequestState, stats } from "./test-fixtures";
-import { mockApi } from "./test-api";
-import { click, eventually, query, queryAll, render, setValue, staticHtml } from "./test-dom";
+import { InsightsService, create, getJob, job, JobSchema, JobService, JobState, type Job, PullRequestState, stats } from "./test-fixtures";
+import { listJobsFrom, mockApi } from "./test-api";
+import { buttonNamed, click, eventually, query, queryAll, render, setValue, staticHtml } from "./test-dom";
 import { JobsPage } from "@/jobs/jobs-page";
 import { JobView } from "@/job/page";
 import { DashboardPage } from "@/dashboard/dashboard-page";
@@ -13,22 +13,25 @@ const now = new Date().toISOString();
 const fromLinear = job({ id: "j_lin", title: "Fix the toasts", repository: "owner/repo", pipeline: "default", state: JobState.PR_READY, source: "linear", sourceUrl: "https://linear.app/team/issue/ENG-158/fix", pullRequest: { number: 12, url: "https://github.com/owner/repo/pull/12", state: PullRequestState.OPEN }, createdAt: now, updatedAt: now });
 const fromCurl = job({ id: "j_api", title: "Bump the deps", repository: "owner/repo", pipeline: "default", state: JobState.DONE, source: "api", pullRequest: { number: 9, url: "https://github.com/owner/repo/pull/9", state: PullRequestState.MERGED }, createdAt: now, updatedAt: now });
 
-test("the jobs list shows each job's source and its pull request as a chip", () => {
-  localStorage.setItem("jidoka-jobs-view", "list");
-  const list = staticHtml(React.createElement(JobsPage, { jobs: [fromLinear, fromCurl], runners: [], loaded: true }));
+// showJobs puts the jobs list on screen with the jobs given, as the control plane sends them.
+async function showJobs(jobs: Job[]) {
+  mockApi()
+    .on(JobService.method.listJobs, listJobsFrom(jobs))
+    .on(JobService.method.getJob, ({ jobId }) => getJob({ job: jobs.find(item => item.id === jobId) }));
+  await render(React.createElement(JobsPage, { runners: [] }));
+  await eventually(() => expect(queryAll("[data-job-row]")).toHaveLength(jobs.length));
+}
 
-  const rows = [...list.matchAll(/<tr [^>]*data-job-row[^>]*>(.*?)<\/tr>/g)].map(match => match[1]);
-  const linear = rows.find(row => row.includes("Fix the toasts"));
-  const curl = rows.find(row => row.includes("Bump the deps"));
-  expect(linear).toMatch(/<span data-slot="badge" class="[^"]*\bsource" data-source="linear"><svg[^>]*>.*?<\/svg><span>Linear<\/span><\/span>/);
-  expect(curl).toMatch(/data-source="api"><svg[^>]*>.*?<\/svg><span>API<\/span>/);
-  expect(linear).toMatch(/<a data-slot="badge" href="https:\/\/github.com\/owner\/repo\/pull\/12" target="_blank" rel="noreferrer" class="[^"]*\bpr-chip" data-state="open" aria-label="Pull request #12, open"><svg[^>]*lucide-git-pull-request[^>]*>.*?<\/svg><span class="tabular-nums">#12<\/span><span class="pr-chip-state font-normal">Open<\/span><\/a>/);
-  expect(linear).toMatch(/<span data-slot="status-badge"[^>]*data-andon="attention"[^>]*><svg[^>]*lucide-hand[^>]*>.*?<\/svg>Needs you<\/span>/);
-  expect(curl).toMatch(/<a data-slot="status-badge"[^>]*\bpr-chip" data-andon="done" data-state="merged"[^>]*><svg[^>]*lucide-git-merge[^>]*>.*Merged<\/span><\/a>/);
-  expect(curl).toMatch(/<span data-slot="status-badge"[^>]*data-andon="done"[^>]*><svg[^>]*lucide-check[^>]*>.*?<\/svg>Done<\/span>/);
-
-  for (const label of ["Running", "Done", "Failed", "Needs a person", "Cancelled"]) expect(list, label).toMatch(new RegExp(`>${label}<span data-slot="segmented-count"`));
-  expect(list).toMatch(/<option value="" selected="">All sources<\/option><option value="api">API<\/option><option value="linear">Linear<\/option>/);
+test("the jobs list shows each job's source and its pull request as a chip", async () => {
+  await showJobs([fromLinear, fromCurl]);
+  const linear = query('[data-job-row="j_lin"]');
+  const curl = query('[data-job-row="j_api"]');
+  expect(query("[data-job-meta]", linear).innerHTML).toMatch(/<svg[^>]*lucide-square-kanban[^>]*>.*?<\/svg>Linear<\/span>$/);
+  expect(query("[data-job-meta]", curl).innerHTML).toMatch(/<svg[^>]*lucide-terminal[^>]*>.*?<\/svg>API<\/span>$/);
+  expect(query(".pr-chip", linear).outerHTML).toMatch(/^<a data-slot="badge" href="https:\/\/github.com\/owner\/repo\/pull\/12" target="_blank" rel="noreferrer" class="[^"]*\bpr-chip" data-state="open" aria-label="Pull request #12, open"><svg[^>]*lucide-git-pull-request[^>]*>.*?<\/svg><span class="tabular-nums">#12<\/span><span class="pr-chip-state font-normal">Open<\/span><\/a>$/);
+  expect(query(".pr-chip", curl).outerHTML).toMatch(/^<a data-slot="status-badge"[^>]*\bpr-chip" data-andon="done" data-state="merged"[^>]*><svg[^>]*lucide-git-merge[^>]*>.*Merged<\/span><\/a>$/);
+  expect(query('[data-slot="status-icon"]', linear).getAttribute("aria-label")).toBe("Needs you");
+  expect(queryAll('select[aria-label="Source"] option').map(option => option.textContent)).toStrictEqual(["Any source", "API", "Linear"]);
 });
 
 test("a job from Linear links to its issue, and one from curl links nowhere", () => {
@@ -45,24 +48,20 @@ test("a job from Linear links to its issue, and one from curl links nowhere", ()
 });
 
 test("filtering the jobs list by source or state shows only those jobs", async () => {
-  localStorage.setItem("jidoka-jobs-view", "list");
   const fromWeb = job({ id: "j_web", title: "Tidy the README", repository: "owner/repo", pipeline: "default", source: "web", state: JobState.FAILED, createdAt: now, updatedAt: now });
-  await render(React.createElement(JobsPage, { jobs: [fromLinear, fromCurl, fromWeb], runners: [], loaded: true }));
+  await showJobs([fromLinear, fromCurl, fromWeb]);
   const titles = () => queryAll("[data-job-row] [data-job-title]").map(cell => cell.textContent).sort();
   expect(titles()).toStrictEqual(["Bump the deps", "Fix the toasts", "Tidy the README"]);
 
-  const select = query<HTMLSelectElement>('select[aria-label="Source"]');
-  await setValue(select, "linear");
+  const source = query<HTMLSelectElement>('select[aria-label="Source"]');
+  await setValue(source, "linear");
   expect(titles()).toStrictEqual(["Fix the toasts"]);
 
-  await setValue(select, "");
-  const chip = query('[aria-label="Show jobs that are"] [data-value="failed"]');
-  await click(chip);
-  expect(chip.getAttribute("aria-pressed")).toBe("true");
+  await setValue(source, "");
+  await setValue(query<HTMLSelectElement>('select[aria-label="State"]'), "failed");
   expect(titles()).toStrictEqual(["Tidy the README"]);
 
-  // Clicking the chosen chip again shows every job.
-  await click(chip);
+  await click(buttonNamed("Clear filters"));
   expect(titles().length).toBe(3);
 });
 

@@ -24,8 +24,8 @@ function install() {
     .on(RunService.method.listRunEvents, () => c.runEvents());
 }
 
-const board = (api: ReturnType<typeof install>) => api.calls(JobService.method.listJobs).filter(call => call.request.view === JobListView.BOARD);
-const cards = () => queryAll("[data-job-card]").map(card => card.textContent);
+const listed = (api: ReturnType<typeof install>) => api.calls(JobService.method.listJobs).filter(call => call.request.view === JobListView.BOARD);
+const rows = () => queryAll("[data-job-row] [data-job-title]").map(title => title.textContent);
 
 test("Jobs, a job and back shows the Jobs from the cache at once, and asks for them again behind it", async () => {
   let title = "Center the toasts";
@@ -38,9 +38,9 @@ test("Jobs, a job and back shows the Jobs from the cache at once, and asks for t
     })
     .on(JobService.method.getJob, () => c.getJob({ job: c.job({ id: "j_1", title, state: JobState.RUNNING, repository: "owner/repo", pipeline: "coding", createdAt: now, updatedAt: now }), runs: [c.run({ id: "run_1", state: c.RunState.RUNNING, startedAt: now })] }));
   await openApp("#/jobs");
-  await eventually(() => expect(cards()).toHaveLength(1));
-  expect(cards()[0]).toContain("Center the toasts");
-  expect(board(api), "the board is asked for once").toHaveLength(1);
+  await eventually(() => expect(rows()).toHaveLength(1));
+  expect(rows()[0]).toContain("Center the toasts");
+  expect(listed(api), "the list is asked for once").toHaveLength(1);
 
   // Open the job. Jobs leaves the screen, but not the cache.
   await click(query('a[href="#/jobs/j_1"]'));
@@ -51,20 +51,18 @@ test("Jobs, a job and back shows the Jobs from the cache at once, and asks for t
   hold = true;
   await navigate("#/jobs");
 
-  // The last answer is there at once, marked as refreshing, and nothing blank came between.
-  expect(cards(), "the cached board shows before the new one has arrived").toHaveLength(1);
-  expect(cards()[0], "with the title it had").not.toContain("and the banners");
+  // The last answer is there at once, and nothing blank came between.
+  expect(rows(), "the cached list shows before the new one has arrived").toHaveLength(1);
+  expect(rows()[0], "with the title it had").not.toContain("and the banners");
   expect(document.querySelector("[data-jobs-skeleton]"), "no skeleton for what is already known").toBe(null);
-  expect(query('[role="status"][aria-label="Refreshing Jobs"]').textContent).toBe("Refreshing");
-  await eventually(() => expect(board(api), "and the board is asked for again").toHaveLength(2));
+  await eventually(() => expect(listed(api), "and the list is asked for again").toHaveLength(2));
 
   // The new answer replaces it when it comes.
   await act(async () => reopened.resolve());
-  await eventually(() => expect(cards()[0]).toMatch(/and the banners/));
-  expect(document.querySelector('[aria-label="Refreshing Jobs"]')).toBe(null);
+  await eventually(() => expect(rows()[0]).toMatch(/and the banners/));
 });
 
-test("approving a gate updates the job page, the inbox count and the inbox, and every Jobs board it was on, without a reload", async () => {
+test("approving a gate updates the job page, the inbox count and the inbox, and the Jobs list it was on, without a reload", async () => {
   let state = JobState.WAITING;
   const gate = { step: "approve-prod", message: "Promote to production?", waitingSince: now };
   const gateJob = () => c.job({ id: "j_gate", title: "Promote the release", state, repository: "owner/repo", pipeline: "coding", createdBy: "alice", createdAt: now, updatedAt: now, ...(state === JobState.WAITING ? { gate } : {}) });
@@ -73,13 +71,13 @@ test("approving a gate updates the job page, the inbox count and the inbox, and 
     .on(JobService.method.getJob, () => c.getJob({ job: gateJob(), runs: [c.run({ id: "run_1", state: state === JobState.WAITING ? c.RunState.WAITING : c.RunState.RUNNING, startedAt: now })] }))
     .on(JobService.method.approveGate, () => { state = JobState.RUNNING; return {}; });
   const inboxCount = () => document.querySelector('nav[aria-label="Primary"] [data-inbox-count]')?.textContent ?? "";
-  const column = (name: string) => queryAll(`[aria-labelledby="board-${name}"] [data-job-card]`).length;
+  const group = (name: string) => queryAll(`[data-job-group="${name}"] [data-job-row]`).length;
 
-  // The Jobs board sees the gate waiting, and the inbox counts it.
+  // The Jobs list sees the gate waiting, and the inbox counts it.
   await openApp("#/jobs");
-  await eventually(() => expect(cards()).toHaveLength(1));
+  await eventually(() => expect(rows()).toHaveLength(1));
   await eventually(() => expect(inboxCount()).toBe("1"));
-  expect(column("running"), "the job is not running yet").toBe(0);
+  expect(group("on_the_line"), "the job is not running yet").toBe(0);
 
   // Open the job, and decide its gate there.
   await click(query('a[href="#/jobs/j_gate"]'));
@@ -97,14 +95,14 @@ test("approving a gate updates the job page, the inbox count and the inbox, and 
   expect(reads(JobService.method.listJobs), "and the inbox list with it").toBeGreaterThan(listReads);
   expect(api.writes()).toStrictEqual([["JobService/ApproveGate", { jobId: "j_gate" }]]);
 
-  // The inbox shows the answer the shell already holds, and the board it was on reads it as running.
+  // The inbox shows the answer the shell already holds, and the list it was on reads it as running.
   await navigate("#/home");
   expect(query("h1").textContent).toBe("Inbox");
   expect(document.body.textContent).toMatch(/Nothing waits on you/);
   expect(document.querySelector("[data-inbox-gate]")).toBe(null);
   await navigate("#/jobs");
-  await eventually(() => expect(column("running")).toBe(1));
-  expect(column("review")).toBe(0);
+  await eventually(() => expect(group("on_the_line")).toBe(1));
+  expect(group("needs_person")).toBe(0);
 });
 
 // changed has the job's stream say that one more event was written, and waits

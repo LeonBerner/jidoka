@@ -1,96 +1,111 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import type { MouseEvent } from "react";
+import { StatusIcon } from "@/components/ui/status-icon";
+import { StepLamp } from "@/components/ui/step-lamp";
 import type { Job } from "@/gen/jidoka/v1/jobs_pb";
 import { timestampISO } from "@/lib/timestamp";
 import { cn } from "@/lib/utils";
 import { relativeTime } from "../display";
-import { jobState, paginationOf, type JobStateName } from "../jobs";
+import { jobAndon, stepAndon, stepWords } from "../job/states";
+import { jobState, sourceLabel } from "../jobs";
 import { PRChip } from "../pr-chip";
 import { RiskBadge } from "../risk-badge";
 import { jobHref } from "../routes";
-import { Source } from "../source-mark";
-import { aboveCover, coverLink, PipelineBadge } from "./job-board";
-import { JobStatus, needsPerson } from "./job-status";
+import { SourceIcon } from "../source-mark";
+import type { PipelineNode } from "../step-log";
+import type { Group } from "./list";
 
-// The columns of the jobs table, and from which width each shows. The state
-// leads every row, so the column of badges is what the eye runs down.
-export const listColumns = [
-  { key: "status", label: "Status" },
-  { key: "title", label: "Job", className: "w-full" },
-  { key: "source", label: "Source", className: "max-lg:hidden" },
-  { key: "repo", label: "Repository", className: "max-md:hidden" },
-  { key: "pipeline", label: "Pipeline", className: "max-xl:hidden" },
-  { key: "pr", label: "PR" },
-  { key: "risk", label: "Risk", className: "max-md:hidden" },
-  { key: "updated", label: "Updated", className: "text-right" },
-];
-
-const column = Object.fromEntries(listColumns.map(item => [item.key, item.className]));
-
-function Updated({ job }: { job: Job }) {
-  return <time dateTime={timestampISO(job.updatedAt)} title={timestampISO(job.updatedAt)} className="whitespace-nowrap tabular-nums">{relativeTime(job.updatedAt)}</time>;
+// Lamps are a live job's steps, one unlabelled lamp each, read out as one
+// sentence.
+function Lamps({ steps }: { steps: PipelineNode[] }) {
+  const said = steps.map(step => `${step.name} ${(stepWords[step.state] || step.state).toLowerCase()}`).join(", ");
+  return <span data-job-lamps role="img" aria-label={`Steps: ${said}`} className="flex items-center gap-1">
+    {steps.map(step => <StepLamp key={step.name} state={stepAndon(step.state).state} />)}
+  </span>;
 }
 
-type Row = { job: Job; state: JobStateName };
+// The row draws its link's focus ring inside its own edges, so the ring goes
+// round the whole row and the list does not cut it off.
+const rowRing = "has-[[data-job-title]:focus-visible]:outline-2 has-[[data-job-title]:focus-visible]:-outline-offset-2 has-[[data-job-title]:focus-visible]:outline-solid has-[[data-job-title]:focus-visible]:outline-(color:--focus-outline-color)";
 
-function JobRow({ job, state }: Row) {
-  return <TableRow data-job-row={job.id} data-state={state} className={cn("relative", needsPerson(state) && "bg-(--status-attention-tint) [tbody_&]:hover:bg-(--status-attention-tint)")}>
-    <TableCell data-column="status" className={column.status}><JobStatus state={state} job={job} /></TableCell>
-    <TableCell data-column="title" className={cn(column.title, "max-w-0 truncate")}><a data-job-title className={coverLink} href={jobHref(job.id)} title={job.title || job.id}>{job.title || job.id}</a></TableCell>
-    <TableCell data-column="source" className={column.source}><Source source={job.source} /></TableCell>
-    <TableCell data-column="repo" className={cn(column.repo, "whitespace-nowrap text-text-secondary")}>{job.repository}</TableCell>
-    <TableCell data-column="pipeline" className={column.pipeline}><PipelineBadge job={job} /></TableCell>
-    <TableCell data-column="pr" className={aboveCover}><PRChip job={job} /></TableCell>
-    <TableCell data-column="risk" className={column.risk}><RiskBadge job={job} /></TableCell>
-    <TableCell data-column="updated" className={cn(column.updated, "text-text-secondary")}><Updated job={job} /></TableCell>
-  </TableRow>;
-}
+// The selected row is lit. A row selected only because it comes first is lit
+// only while the preview beside the list shows it.
+const lit = "border-l-text-primary bg-background-hover";
+const litBesidePreview = "@4xl/page:border-l-text-primary @4xl/page:bg-background-hover";
 
-// JobStack is the list on a phone: one job to a row, its title whole, then its
-// state, repository and age.
-function JobStack({ rows }: { rows: Row[] }) {
-  return <ul data-job-stack aria-label="Jobs" className="flex flex-col rounded-container border border-border-subtle bg-background-surface shadow-(--shadow-low) sm:hidden">
-    {rows.map(({ job, state }) => <li key={job.id} data-job-item={job.id} data-state={state} className={cn(
-      "relative flex min-h-(--size-row-touch) flex-col justify-center gap-1 border-b border-border-subtle px-3 py-2 last:border-b-0",
-      needsPerson(state) && "bg-(--status-attention-tint)",
-    )}>
-      <a className={cn(coverLink, "text-base text-pretty [overflow-wrap:anywhere]")} href={jobHref(job.id)}>{job.title || job.id}</a>
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-text-secondary">
-        <JobStatus state={state} job={job} />
-        <span className="min-w-0 [overflow-wrap:anywhere]">{job.repository}</span>
-        <Updated job={job} />
-      </div>
-    </li>)}
-  </ul>;
-}
+type RowProps = {
+  job: Job;
+  selected: boolean;
+  // chosen says a person chose the selected row, with a click or a key.
+  chosen: boolean;
+  steps?: PipelineNode[];
+  now: number;
+  onOpen: (event: MouseEvent<HTMLAnchorElement>, id: string) => void;
+};
 
-type PageInfo = ReturnType<typeof paginationOf>;
-
-function Pagination({ pagination, onPrev, onNext }: { pagination: PageInfo; onPrev: () => void; onNext: () => void }) {
-  return <nav aria-label="Jobs pages" className="flex flex-wrap items-center justify-between gap-3 text-sm text-text-secondary">
-    <span data-pagination-summary className="tabular-nums">Showing {pagination.start} to {pagination.end} of {pagination.total}</span>
-    <div className="flex items-center gap-3">
-      <Button size="sm" disabled={!pagination.hasPrev} onClick={onPrev}><ChevronLeft aria-hidden="true" />Previous</Button>
-      <span data-pagination-page className="whitespace-nowrap tabular-nums">Page {pagination.page} of {pagination.totalPages}</span>
-      <Button size="sm" disabled={!pagination.hasNext} onClick={onNext}>Next<ChevronRight aria-hidden="true" /></Button>
+// JobRow is one job: its state, its title over its ID, project, pipeline and
+// source, then the merge gate's risk, its pull request, a live job's step
+// lamps and when it last changed. The title links to the job and covers the
+// row; the pull request is a link of its own above it. In a narrow list a row
+// keeps its state, title and age.
+function JobRow({ job, selected, chosen, steps, now, onOpen }: RowProps) {
+  const state = jobState(job);
+  const andon = jobAndon(state, job);
+  const title = job.title || job.id;
+  return <li data-job-row={job.id} data-state={state} data-selected={selected || undefined} className={cn(
+    "relative grid min-h-(--size-row-default) grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-l-2 border-b-border-subtle border-l-transparent py-1 pr-4 pl-3 max-md:min-h-(--size-row-touch)",
+    "transition-colors duration-(--duration-fast) ease-standard hover:bg-background-hover",
+    rowRing,
+    selected && (chosen ? lit : litBesidePreview),
+  )}>
+    <StatusIcon state={andon.state} icon={andon.icon} label={andon.label} />
+    <div className="flex min-w-0 flex-col">
+      <a
+        data-job-title
+        href={jobHref(job.id)}
+        aria-current={selected || undefined}
+        title={title}
+        onClick={event => onOpen(event, job.id)}
+        className="text-sm font-medium text-text-primary outline-none [overflow-wrap:anywhere] after:absolute after:inset-0 after:content-[''] @lg:truncate"
+      >{title}</a>
+      <p data-job-meta className="flex min-w-0 items-center gap-3 text-xs whitespace-nowrap text-text-secondary @max-lg:hidden">
+        <span className="font-mono">{job.id}</span>
+        <span className="min-w-0 truncate">{job.repository}</span>
+        {job.pipeline && <span className="min-w-0 truncate font-mono">{job.pipeline}</span>}
+        <span className="inline-flex items-center gap-1"><SourceIcon source={job.source} className="size-(--size-icon-sm) shrink-0" />{sourceLabel(job.source)}</span>
+      </p>
     </div>
-  </nav>;
+    <div className="flex items-center gap-3 [&_a]:relative [&_a]:z-10">
+      <span className="flex items-center gap-2 @max-lg:hidden">
+        <RiskBadge job={job} />
+        <PRChip job={job} />
+        {steps && steps.length > 0 && <Lamps steps={steps} />}
+      </span>
+      <time dateTime={timestampISO(job.updatedAt)} title={timestampISO(job.updatedAt)} className="min-w-14 text-right text-xs whitespace-nowrap text-text-secondary tabular-nums">{relativeTime(job.updatedAt, now)}</time>
+    </div>
+  </li>;
 }
 
-// JobList is the jobs newest first: a table from a small tablet up, a stack of
-// rows on a phone, and the pages under both.
-export function JobList({ jobs, pagination, onPrev, onNext }: { jobs: Job[]; pagination: PageInfo; onPrev: () => void; onNext: () => void }) {
-  const rows = jobs.map(job => ({ job, state: jobState(job) }));
-  const showPagination = pagination && (pagination.totalPages > 1 || pagination.hasPrev || pagination.hasNext);
-  return <>
-    <Table label="Jobs" className="max-sm:hidden">
-      <TableHeader>
-        <TableRow>{listColumns.map(item => <TableHead key={item.key} data-column={item.key} className={item.className}>{item.label}</TableHead>)}</TableRow>
-      </TableHeader>
-      <TableBody>{rows.map(row => <JobRow key={row.job.id} {...row} />)}</TableBody>
-    </Table>
-    <JobStack rows={rows} />
-    {showPagination && <Pagination pagination={pagination} onPrev={onPrev} onNext={onNext} />}
-  </>;
+type JobListProps = {
+  groups: Group[];
+  selected: string;
+  chosen: boolean;
+  steps: Map<string, PipelineNode[]>;
+  now: number;
+  onOpen: RowProps["onOpen"];
+};
+
+// JobList is the jobs in their groups, each under a heading that names it and
+// counts its jobs.
+export function JobList({ groups, selected, chosen, steps, now, onOpen }: JobListProps) {
+  return <div data-job-list>
+    {groups.map(group => <section key={group.id} data-job-group={group.id} aria-labelledby={`jobs-${group.id}`}>
+      <h2 id={`jobs-${group.id}`} className="flex h-(--size-element-md) items-center gap-2 border-b border-border-subtle px-4 text-xs font-medium text-text-secondary">
+        {group.label}
+        <span data-group-count className="font-normal text-text-tertiary tabular-nums">{group.jobs.length}</span>
+      </h2>
+      <ul aria-labelledby={`jobs-${group.id}`}>
+        {group.jobs.map(job => <JobRow key={job.id} job={job} selected={job.id === selected} chosen={chosen} steps={steps.get(job.id)} now={now} onOpen={onOpen} />)}
+      </ul>
+    </section>)}
+  </div>;
 }

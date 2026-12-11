@@ -106,22 +106,37 @@ test.describe("phone", () => {
     expect(await strip.evaluate(element => element.scrollWidth > element.clientWidth), "seven steps do not fit a phone, so the strip scrolls").toBe(true);
   });
 
-  test("the board is one column", async ({ page }) => {
+  test("the jobs list runs the width of the screen, a row keeps its state, title and age, and there is no preview", async ({ page }) => {
     await open(page, "#/jobs");
-    const columns = await box(page.locator("[data-board-column]"));
-    expect(new Set(columns.map(column => column.left)).size).toBe(1);
+    const [list] = await box(page.locator("[data-jobs-list]"));
+    expect(list.width).toBe(viewports.phone.width);
+    await expect(page.locator("[data-job-preview]")).toBeHidden();
+    const row = page.locator('[data-job-row="j_review"]');
+    await expect(row.locator("[data-job-meta]")).toBeHidden();
+    await expect(row.locator(".pr-chip")).toBeHidden();
+    await expect(row.locator("time")).toBeVisible();
+    const [item] = await box(row);
+    expect(item.height, "a row a finger can take").toBeGreaterThanOrEqual(48);
   });
 });
 
 test.describe("desktop", () => {
   test.use({ viewport: viewports.desktop });
 
-  test("board columns sit side by side at one full height", async ({ page }) => {
+  test("the jobs list and its preview sit side by side down to the panel's foot, and each scrolls on its own", async ({ page }) => {
+    await page.setViewportSize({ width: viewports.desktop.width, height: 520 });
     await open(page, "#/jobs");
-    const columns = await box(page.locator("[data-board-column]"));
-    expect(columns.length).toBeGreaterThan(1);
-    expect(new Set(columns.map(column => column.top)).size, "one row").toBe(1);
-    expect(new Set(columns.map(column => column.height)).size, "one height").toBe(1);
+    const [list] = await box(page.locator("[data-jobs-list]"));
+    const [preview] = await box(page.locator("[data-job-preview]"));
+    const panel = await page.locator(".app-main").evaluate(element => element.getBoundingClientRect().top + element.clientTop + element.clientHeight);
+    expect(preview.left, "the preview is to the right of the list").toBe(list.right);
+    expect([preview.top, preview.bottom], "at the list's height").toEqual([list.top, list.bottom]);
+    expect(list.bottom, "down to the panel's foot").toBe(panel);
+    expect(await page.locator(".app-main").evaluate(element => element.scrollHeight - element.clientHeight), "the panel itself does not scroll").toBe(0);
+    expect(await page.locator("[data-jobs-list]").evaluate(element => element.scrollHeight > element.clientHeight), "the list scrolls").toBe(true);
+    await page.locator("[data-jobs-list]").evaluate(element => element.scrollTo(0, element.scrollHeight));
+    const [after] = await box(page.locator("[data-job-preview]"));
+    expect(after.top, "the preview stays while the list scrolls").toBe(preview.top);
   });
 
   test("pipeline nodes are one height and stay inside the pipeline", async ({ page }) => {
