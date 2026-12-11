@@ -235,6 +235,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/user", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, s.user) })
 	handle("GET /api/v1/repos/{owner}/{repo}", s.getRepo)
 	handle("GET /api/v1/repos/{owner}/{repo}/branches/{branch...}", s.getBranch)
+	handle("DELETE /api/v1/repos/{owner}/{repo}/branches/{branch...}", s.deleteBranch)
 	handle("GET /api/v1/repos/{owner}/{repo}/pulls", s.listPulls)
 	handle("POST /api/v1/repos/{owner}/{repo}/pulls", s.createPull)
 	handle("GET /api/v1/repos/{owner}/{repo}/pulls/{index}", s.getPullOrDiff)
@@ -341,16 +342,6 @@ func (s *Server) getRepo(w http.ResponseWriter, _ *http.Request, repo *Repo) {
 		"allow_fast_forward_only_merge": allows("fast-forward-only"),
 		"default_merge_style":           "merge",
 	})
-}
-
-func (s *Server) getBranch(w http.ResponseWriter, r *http.Request, repo *Repo) {
-	branch := r.PathValue("branch")
-	sha := repo.revParse(branch)
-	if repo.Remote != "" && sha == "" {
-		writeError(w, http.StatusNotFound, "The target couldn't be found.")
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"name": branch, "protected": repo.Protected && branch == repo.DefaultBranch, "commit": map[string]string{"id": sha}})
 }
 
 // listPulls filters by state and, like Forgejo after v15, by head branch. It

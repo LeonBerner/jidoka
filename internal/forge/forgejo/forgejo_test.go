@@ -256,6 +256,36 @@ func TestUpdateBranchMergesTheBase(t *testing.T) {
 	}
 }
 
+// DeleteBranch deletes a branch from the repository and leaves the others. A
+// branch that is not there is already deleted, so a second delete succeeds. A
+// refusal keeps Forgejo's kind.
+func TestDeleteBranchConvergesOnTheBranchBeingGone(t *testing.T) {
+	server, app := newServer(t)
+	remote := newRemote(t)
+	git(t, remote, "branch", "jidoka/screenshots/j_1", "main")
+	server.Update(func() { app.Remote = remote })
+	host := newForge(server)
+
+	for range 2 {
+		if err := host.DeleteBranch(t.Context(), repo, "jidoka/screenshots/j_1"); err != nil {
+			t.Fatal(err)
+		}
+		if heads := git(t, remote, "for-each-ref", "--format=%(refname)"); heads != "refs/heads/jidoka/j_1\nrefs/heads/main" {
+			t.Fatalf("branches = %q, want jidoka/j_1 and main", heads)
+		}
+	}
+	if err := host.DeleteBranch(t.Context(), repo, "main"); !forge.IsPermanent(err) || err.Error() != "can not delete default branch" {
+		t.Fatalf("the default branch: %v (%s), want a permanent refusal", err, forge.KindOf(err))
+	}
+	server.Fail("DELETE", "/repos/owner/app/branches/", http.StatusBadGateway, "", 1)
+	if err := host.DeleteBranch(t.Context(), repo, "jidoka/screenshots/j_1"); !forge.IsTransient(err) {
+		t.Fatalf("an outage: %v (%s), want transient", err, forge.KindOf(err))
+	}
+	if !slices.Contains(server.Calls(), "DELETE /repos/owner/app/branches/jidoka/screenshots/j_1") {
+		t.Fatalf("calls = %q", server.Calls())
+	}
+}
+
 // Parents and OnBase read the repository's commits: a merge of the base into
 // the branch has the old head and the base's head as its parents, and only
 // the base's commits are on the base.
