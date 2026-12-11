@@ -67,27 +67,27 @@ function serve(scenario = "factory") {
 
 type Api = ReturnType<typeof serve>;
 
-const inboxLink = () => query('nav[aria-label="Primary"] a[href="#/inbox"]');
+const homeLink = () => query('nav[aria-label="Primary"] a[href="#/home"]');
 const gateRow = () => `[data-inbox-gate="${gateJob.id}"]`;
 const decisions = (api: Api) => unary.flatMap(method => api.calls(method)).filter(call => call.http === "POST").map(call => ({ method: call.http, url: call.url, body: call.wire }));
 const inboxCalls = (api: Api) => api.calls(JobService.method.listJobs).filter(call => call.request.states.length);
 
-test("the inbox lists the gate I can decide and the job I started that failed, and the nav counts them", async () => {
+test("Home lists the gate I can decide and the job I started that failed, and the nav counts them on Home", async () => {
   const api = serve();
-  await openApp("#/inbox");
+  await openApp("#/home");
   await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("Inbox"));
   await eventually(() => query(gateRow()));
   expect(queryAll("[data-inbox-failed]").map(row => row.dataset.inboxFailed), "a failed job someone else started is not mine").toStrictEqual(["j_failed"]);
-  expect(inboxLink().getAttribute("aria-label")).toBe("Inbox, 2 waiting on you");
-  expect(inboxLink().getAttribute("aria-current")).toBe("page");
-  expect(query("[data-inbox-count]", inboxLink()).textContent).toBe("2");
+  expect(homeLink().getAttribute("aria-label")).toBe("Home, 2 waiting on you");
+  expect(homeLink().getAttribute("aria-current")).toBe("page");
+  expect(query("[data-inbox-count]", homeLink()).textContent).toBe("2");
   expect(query(gateRow()).textContent).toMatch(/Apply this backfill to production\?/);
   expect(inboxCalls(api)[0].wire).toStrictEqual({ states: ["JOB_STATE_WAITING", "JOB_STATE_FAILED"], sort: "JOB_SORT_UPDATED", limit: 100 });
 });
 
 test("a gate approved from the inbox sends the decision with its reason and leaves the inbox", async () => {
   const api = serve();
-  await openApp("#/inbox");
+  await openApp("#/home");
   await eventually(() => query(gateRow()));
   const gate = query(gateRow());
   const reason = query<HTMLInputElement>("input", gate);
@@ -97,12 +97,12 @@ test("a gate approved from the inbox sends the decision with its reason and leav
 
   await eventually(() => expect(document.querySelector(gateRow())).toBe(null));
   expect(decisions(api)).toStrictEqual([{ method: "POST", url: "/api/jidoka.v1.JobService/ApproveGate", body: { jobId: "j_gate", reason: "Checked the plan with the DBA" } }]);
-  await eventually(() => expect(inboxLink().getAttribute("aria-label")).toBe("Inbox, 1 waiting on you"));
+  await eventually(() => expect(homeLink().getAttribute("aria-label")).toBe("Home, 1 waiting on you"));
 });
 
 test("a gate denied from the inbox sends a denial", async () => {
   const api = serve();
-  await openApp("#/inbox");
+  await openApp("#/home");
   await eventually(() => query(gateRow()));
   await click(buttonNamed("Deny", query(gateRow())));
   await eventually(() => expect(document.querySelector(gateRow())).toBe(null));
@@ -111,7 +111,7 @@ test("a gate denied from the inbox sends a denial", async () => {
 
 test("a decision the API refuses stays in the inbox with the reason it failed", async () => {
   serve().on(JobService.method.approveGate, () => connectFailure("failed_precondition", "The gate was already decided."));
-  await openApp("#/inbox");
+  await openApp("#/home");
   await eventually(() => query(gateRow()));
   await click(buttonNamed("Approve", query(gateRow())));
   await eventually(() => expect(document.querySelector('[data-inbox-gate] [role="alert"]')?.textContent).toBe("The gate was already decided."));
@@ -119,23 +119,23 @@ test("a decision the API refuses stays in the inbox with the reason it failed", 
 
 test("a viewer has nothing to decide: no count, no buttons, and words that say why", async () => {
   serve("viewer");
-  await openApp("#/inbox");
+  await openApp("#/home");
   await eventually(() => expect(document.querySelector('[data-slot="empty-state"]')?.textContent || "").toMatch(/Gates wait for an operator or an admin/));
   expect(document.querySelector("[data-inbox-gate]")).toBe(null);
-  expect(inboxLink().querySelector("[data-inbox-count]")).toBe(null);
-  expect(inboxLink().getAttribute("aria-label"), "the link is just Inbox").toBe(null);
+  expect(homeLink().querySelector("[data-inbox-count]")).toBe(null);
+  expect(homeLink().getAttribute("aria-label"), "the link is just Home").toBe(null);
 });
 
 test("with nothing waiting the inbox says what belongs there", async () => {
   serve("empty");
-  await openApp("#/inbox");
+  await openApp("#/home");
   await eventually(() => expect(document.querySelector('[data-slot="empty-state"]')?.textContent || "").toMatch(/Nothing waits on you/));
-  expect(inboxLink().querySelector("[data-inbox-count]")).toBe(null);
+  expect(homeLink().querySelector("[data-inbox-count]")).toBe(null);
 });
 
 test("an inbox that fails to load says so and retries", async () => {
   const api = serve("error");
-  await openApp("#/inbox");
+  await openApp("#/home");
   await eventually(() => expect(document.querySelector('[data-slot="error-banner"]')?.textContent || "").toMatch(/Couldn’t load jobs/));
   const before = inboxCalls(api).length;
   await click(buttonNamed("Retry"));
@@ -173,8 +173,8 @@ test("Ctrl+K opens the palette on the search field, and the arrow keys and Enter
 
 test("the palette lists shortcuts beside their commands and moves with the arrow keys", async () => {
   serve();
-  await openApp("#/dashboard");
-  await eventually(() => inboxLink());
+  await openApp("#/insights");
+  await eventually(() => homeLink());
   const field = await palette();
   const options = queryAll('[role="option"]');
   const newJob = options.find(option => option.textContent?.startsWith("Start a new job"));
@@ -197,8 +197,8 @@ test("the palette lists shortcuts beside their commands and moves with the arrow
 
 test("the palette finds a job by title, ID or repository and opens it", async () => {
   const api = serve();
-  await openApp("#/dashboard");
-  await eventually(() => inboxLink());
+  await openApp("#/insights");
+  await eventually(() => homeLink());
   const field = await palette();
   await eventually(() => expect(api.calls(JobService.method.listJobs).some(call => !call.request.states.length && call.request.sort === JobSort.UPDATED && call.request.limit === 100)).toBeTruthy());
   for (const search of ["invoice rounding", "j_failed", "release"]) {
@@ -213,8 +213,8 @@ test("the palette finds a job by title, ID or repository and opens it", async ()
 
 test("Enter on a gate in the palette opens its job at the gate panel and decides nothing", async () => {
   const api = serve();
-  await openApp("#/dashboard");
-  await eventually(() => expect(inboxLink().getAttribute("aria-label")).toBe("Inbox, 2 waiting on you"));
+  await openApp("#/insights");
+  await eventually(() => expect(homeLink().getAttribute("aria-label")).toBe("Home, 2 waiting on you"));
   const field = await palette();
   await setValue(field, "approve");
   await eventually(() => expect(activeOption(field).textContent).toMatch(/^Backfill the customer region column.*Gate approve-migration in acme\/api$/));
@@ -224,13 +224,13 @@ test("Enter on a gate in the palette opens its job at the gate panel and decides
   expect(document.querySelector('[role="dialog"]'), "going to the gate closes the palette").toBe(null);
   await eventually(() => query("[data-gate]"));
   expect(decisions(api), "only the gate panel decides").toStrictEqual([]);
-  expect(inboxLink().getAttribute("aria-label")).toBe("Inbox, 2 waiting on you");
+  expect(homeLink().getAttribute("aria-label")).toBe("Home, 2 waiting on you");
 });
 
 test("a viewer's palette has no gates and no new job", async () => {
   serve("viewer");
   await openApp("#/jobs");
-  await eventually(() => inboxLink());
+  await eventually(() => homeLink());
   await palette();
   const labels = queryAll('[role="option"]').map(option => option.textContent ?? "");
   expect(document.getElementById("palette-group-waiting-on-you")).toBe(null);

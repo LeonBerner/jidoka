@@ -140,7 +140,7 @@ test("with nothing on the streams, time makes no read of a job, a run or the sta
   const api = install([running], { j_1: c.getJob({ job: running, runs: [c.run({ id: "run_1", state: RunState.RUNNING, startedAt: now })] }) });
   await openApp("#/jobs/j_1");
   await eventually(() => expect(api.calls(RunService.method.listRunEvents)).toHaveLength(1));
-  await navigate("#/dashboard");
+  await navigate("#/insights");
   await eventually(() => expect(api.calls(InsightsService.method.getStats)).toHaveLength(1));
   await navigate("#/jobs");
   await eventually(() => expect(board(api)).toHaveLength(1));

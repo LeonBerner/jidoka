@@ -80,7 +80,7 @@ test("Member UI passes role through App to Day-1 empty states on Dashboard, Jobs
     .on(c.JobService.method.listJobs, () => ({ doneTotal: 0 }))
     .on(c.PipelineService.method.listPipelines, () => ({ defaultPipeline: "coding", pipelines: [{ name: "coding", description: "Code.", steps: [] }] }))
     .on(c.SetupService.method.listRepositories, () => c.listRepositories());
-  await openApp("#/dashboard");
+  await openApp("#/insights");
 
   // Dashboard empty state lets member start a job.
   await eventually(() => expect(document.querySelector("[data-slot=empty-state]")).toBeTruthy());

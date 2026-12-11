@@ -1,16 +1,26 @@
 import type { ReactNode } from "react";
-import { CalendarClock, ChartColumn, Hand, Inbox, LoaderCircle, LogOut, Rows3, Search, Server, Settings2, type LucideIcon } from "lucide-react";
+import { Bot, CalendarClock, ChartColumn, FlaskConical, Hand, House, LoaderCircle, LogOut, Rows3, Search, Server, Settings2, Workflow, type LucideIcon } from "lucide-react";
 import { Brand } from "@/components/ui/brand";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip } from "@/components/ui/tooltip";
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import { cn, focusRing, pressable } from "@/lib/utils";
-import { navHref, navigation, phoneBarPages, settingsHref } from "./routes";
+import { navHref, navigation, phoneBarPages, settingsHref, type NavGroup, type NavPage } from "./routes";
 import { shortcutKeys } from "./shortcuts";
 
-const icons: Record<string, LucideIcon> = { inbox: Inbox, dashboard: ChartColumn, jobs: Rows3, automations: CalendarClock, runners: Server, settings: Settings2 };
-const groups = ["work", "factory"];
-const byPage: Record<string, { page: string; label: string }> = Object.fromEntries(navigation.map(item => [item.page, item]));
+const icons: Record<NavPage, LucideIcon> = {
+  home: House,
+  jobs: Rows3,
+  pipelines: Workflow,
+  agents: Bot,
+  automations: CalendarClock,
+  evals: FlaskConical,
+  runners: Server,
+  insights: ChartColumn,
+  settings: Settings2,
+};
+const groups = [...new Set<NavGroup>(navigation.map(item => item.group))].filter(group => group !== "settings");
+const byPage = Object.fromEntries(navigation.map(item => [item.page, item])) as Record<NavPage, (typeof navigation)[number]>;
 
 const sidebarItem = cn(
   "flex h-(--size-element-md) w-full items-center gap-2 rounded-element px-2 text-left text-base text-text-secondary",
@@ -35,7 +45,7 @@ type SignOut = { busy: boolean; run: () => void };
 // ShellProps is what the shell's sidebar and bars read. A bar takes only the
 // ones it draws.
 type ShellProps = {
-  active: string;
+  active: NavPage;
   role: UserRole;
   inboxCount: number;
   settingsAttention: boolean;
@@ -51,15 +61,15 @@ export function Kbd({ children }: { children?: ReactNode }) {
 }
 
 // InboxCount is how many things wait on the person: a number in the attention
-// colours beside the word Inbox, which says what it counts.
+// colours beside the word Home, whose link says what it counts.
 function InboxCount({ count, className }: { count: number; className?: string }) {
   if (!count) return null;
   return <span data-inbox-count aria-hidden="true" className={cn("inline-flex h-4 min-w-4 items-center justify-center rounded-inner bg-(--status-attention-tint) px-1 text-xs font-medium tabular-nums text-(--status-attention-fg)", className)}>{count}</span>;
 }
 
-function navLabel(page: string, inboxCount: number): string | undefined {
+function navLabel(page: NavPage, inboxCount: number): string | undefined {
   const { label } = byPage[page];
-  if (page !== "inbox" || !inboxCount) return undefined;
+  if (page !== "home" || !inboxCount) return undefined;
   return `${label}, ${inboxCount} waiting on you`;
 }
 
@@ -86,7 +96,7 @@ function Sidebar({ active, role, inboxCount, settingsAttention, handle, avatar, 
             <a href={navHref(page, role)} aria-current={active === page ? "page" : undefined} aria-label={navLabel(page, inboxCount)} className={sidebarItem}>
               <Icon aria-hidden="true" />
               <span className="flex-1">{label}</span>
-              {page === "inbox" && <InboxCount count={inboxCount} />}
+              {page === "home" && <InboxCount count={inboxCount} />}
             </a>
           </li>;
         })}
@@ -156,7 +166,7 @@ function PhoneBar({ active, role, inboxCount }: Pick<ShellProps, "active" | "rol
           )}>
             <Icon aria-hidden="true" />
             <span>{byPage[page].label}</span>
-            {page === "inbox" && <InboxCount count={inboxCount} className="absolute top-1 left-[calc(50%+var(--spacing-1))]" />}
+            {page === "home" && <InboxCount count={inboxCount} className="absolute top-1 left-[calc(50%+var(--spacing-1))]" />}
           </a>
         </li>;
       })}

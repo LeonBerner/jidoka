@@ -16,7 +16,7 @@ test("with no search the palette lists gates, actions, every page and each Setti
   expect(labels(commands)).toStrictEqual([
     "Backfill the region column",
     "Start a new job",
-    "Inbox", "Dashboard", "Jobs", "Automations", "Runners",
+    "Home", "Jobs", "Pipelines", "Agents", "Automations", "Evals", "Runners", "Insights",
     "Overview", "Projects", "GitHub", "Linear", "Tokens", "Team", "Pipelines and agents", "My Account",
   ]);
   expect(commands.find(command => command.id === "new-job")?.keys, "the N shortcut shows beside its command").toStrictEqual(["N"]);

@@ -86,7 +86,7 @@ test("sign in, find a job, then read what its steps printed", async () => {
   // Jobs open as a board, and the List button shows the same jobs as rows.
   await eventually(() => expect(document.querySelector("[data-job-card]")).toBeTruthy());
   expect(query("h1").textContent).toBe("Jobs");
-  expect(queryAll("a", query('nav[aria-label="Primary"]')).map(link => link.textContent)).toStrictEqual(["Inbox", "Dashboard", "Jobs", "Automations", "Runners", "Settings"]);
+  expect(queryAll("a", query('nav[aria-label="Primary"]')).map(link => link.textContent)).toStrictEqual(["Home", "Jobs", "Pipelines", "Agents", "Automations", "Evals", "Runners", "Insights", "Settings"]);
   expect(queryAll(`[aria-label="Show jobs as"] button`).map(btn => btn.textContent)).toStrictEqual(["Board", "List"]);
   expect(queryAll("[data-board-column] h2").map(head => head.textContent)).toStrictEqual(["Queued0", "Running0", "Review0", "Done2"]);
   await click(buttonNamed("List", query('[aria-label="Show jobs as"]')));
@@ -114,7 +114,7 @@ test("sign in, find a job, then read what its steps printed", async () => {
   await eventually(() => expect(api.calls(JobService.method.rerunJob).length).toBe(1));
   expect(api.calls(JobService.method.rerunJob)[0].request.jobId).toBe("j_new");
 
-  await navigate("#/dashboard");
+  await navigate("#/insights");
   await eventually(() => expect(document.querySelectorAll("[data-slot=stat]")[1]?.querySelector("dd")?.textContent).toBe("2h 0m"));
   expect(query("h1").textContent).toBe("Dashboard");
   expect(document.querySelectorAll('[aria-labelledby="runs-chart"]  [data-day]').length).toBe(14);
