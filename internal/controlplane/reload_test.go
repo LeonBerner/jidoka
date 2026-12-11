@@ -174,6 +174,7 @@ linear:
 	writeFile(t, filepath.Join(rf.factoryDir, "prompts", "rules.md"), "New rules v2.\n")
 	writeFile(t, filepath.Join(rf.factoryDir, "scripts", "lint.sh"), "#!/bin/sh\necho lint\n")
 	writeFile(t, filepath.Join(rf.factoryDir, "skills", "core", "SKILL.md"), "---\nname: core\ndescription: Read first.\n---\n")
+	writeFile(t, filepath.Join(rf.factoryDir, "projects", "owner", "beta", "prompts", "rules.md"), "Beta's rules.\n")
 	writeFile(t, filepath.Join(rf.factoryDir, "pipelines", "fast.yaml"), "description: Fast pipeline.\nsteps:\n  - name: work\n    agent: implement\n")
 	writeFile(t, filepath.Join(rf.factoryDir, "pipelines", "default.yaml"), "description: Default v2.\nsteps:\n  - name: work\n    run: echo new-step\n")
 	writeFile(t, filepath.Join(rf.factoryDir, "automations", "nightly.md"), "---\nschedule: \"0 9 * * *\"\ntimezone: UTC\nrepo: owner/beta\npipeline: fast\n---\nRun nightly checks.\n")
@@ -201,6 +202,7 @@ linear:
 		"prompt updated: rules.md",
 		"script added: lint.sh",
 		"skill file added: core/SKILL.md",
+		"project overlay file added: owner/beta/prompts/rules.md",
 		"automation added: nightly",
 	} {
 		if !slices.Contains(res.Changed, want) {

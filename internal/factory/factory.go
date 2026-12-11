@@ -55,8 +55,13 @@ type Factory struct {
 	Agents map[string]harness.Agent
 	// Files are agents/*.md, prompts/*.md, scripts/* and the files in each
 	// skill's folder, by path. Every run carries them into its control
-	// directory, where steps read them.
+	// directory, where steps read them, with its project's overlay applied
+	// (FilesFor).
 	Files map[string]string
+	// Overlays are the project overlays in projects/: by repository as
+	// stored, owner/name on github.com and host/owner/name elsewhere, each
+	// project's prompts and skill files, by the path in Files they overlay.
+	Overlays map[string]map[string]string
 	// Sources are every file the factory was parsed from, by path. They are
 	// all that is needed to rebuild it with FromSources.
 	Sources map[string]string
