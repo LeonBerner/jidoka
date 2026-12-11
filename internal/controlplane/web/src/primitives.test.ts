@@ -27,6 +27,7 @@ import { Select } from "@/components/ui/select";
 import { Stat, StatGrid } from "@/components/ui/stat";
 import { StatusIcon } from "@/components/ui/status-icon";
 import { andon, andonStates } from "@/components/ui/status";
+import { StepLamp } from "@/components/ui/step-lamp";
 import { Table, TableBody, TableRow, TableRowHead } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Toolbar } from "@/components/ui/toolbar";
@@ -277,6 +278,23 @@ test("a status icon stands alone in its state's solid, and is named only when no
   const named = renderToStaticMarkup(React.createElement(StatusIcon, { state: "stopped", label: "Failed" }));
   expect(named).toMatch(/role="img" aria-label="Failed"/);
   expect(named).not.toMatch(/aria-hidden/);
+});
+
+test("a step lamp is lit in its state's solid, dark while queued, and always says its state", () => {
+  const h = React.createElement;
+  for (const state of andonStates) {
+    const lamp = query("[data-slot=step-lamp]", markup(h(StepLamp, { state })));
+    const lit = state !== "queued";
+    expect(lamp.dataset.andon).toBe(state);
+    expect(lamp.dataset.lit).toBe(String(lit));
+    const square = query("[aria-hidden=true]", lamp);
+    expect(square.className.includes(`bg-(--status-${state})`), `${state} fills with its solid only when lit`).toBe(lit);
+    expect(square.className.includes("inset-ring-border-strong"), `${state} is a hairline outline only when dark`).toBe(!lit);
+    expect(lamp.textContent, `${state} is never colour alone`).toBe(andon[state].label);
+  }
+  const named = query("[data-slot=step-lamp]", markup(h(StepLamp, { state: "stopped", label: "implement" })));
+  expect(named.className, "the label is set in mono").toMatch(/font-mono/);
+  expect(named.textContent, "a label names the step, and the state follows it").toBe("implement, Failed");
 });
 
 test("an inline description list sets each term over its value", () => {

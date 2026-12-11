@@ -110,6 +110,12 @@ and opens one factory pull request with the lessons that qualify and the rules t
 earn their place. It runs as an automation, weekly by default.
 _Avoid_: learning run, retro, reflection
 
+**Project overlay**:
+The prompts and skills in `factory/projects/<repo>/`, which apply only to that project's jobs.
+Its prompt is added after the shared prompt of the same name, and its skill takes the place of
+the shared skill of the same name.
+_Avoid_: project factory, override, repo config
+
 ## Skills
 
 **Skill**:

@@ -31,6 +31,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Stat, StatGrid } from "@/components/ui/stat";
 import { andonStates, type AndonState } from "@/components/ui/status";
 import { StatusIcon } from "@/components/ui/status-icon";
+import { StepLamp } from "@/components/ui/step-lamp";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TextLink } from "@/components/ui/text-link";
@@ -61,7 +62,7 @@ const jobs: { id: string; title: string; state: AndonState; label: string; updat
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return <section className="flex min-w-0 flex-col gap-4 border-t border-border-subtle pt-6">
-    <h2 className="text-md font-semibold text-balance">{title}</h2>
+    <h2 className="text-md font-medium text-balance">{title}</h2>
     {children}
   </section>;
 }
@@ -380,14 +381,28 @@ function Drawings() {
   </Section>;
 }
 
+// lampSteps names a step for each state, as a run's lamps show them.
+const lampSteps: Record<AndonState, string> = { done: "checkout", running: "implement", attention: "approve", stopped: "test", cancelled: "notify", queued: "ship" };
+
+function Lamps() {
+  return <Section title="Step lamp">
+    <Row label="Lit in a step's state, dark while it is queued">
+      {andonStates.map(state => <StepLamp key={state} state={state} />)}
+    </Row>
+    <Row label="With the step's name beside it">
+      {andonStates.map(state => <StepLamp key={state} state={state} label={lampSteps[state]} />)}
+    </Row>
+  </Section>;
+}
+
 function Pipelines() {
   return <Section title="Pipeline strip">
     <Row label="A run: each node says how far its step got">
       <PipelineStrip label="Pipeline of j_8f2c41" className="w-full">
-        <PipelineNode glyph={<StatusIcon state="done" />} name="checkout" nameClassName="font-medium text-text-primary" meta="4s" metaClassName="text-text-secondary" label="checkout: Done" />
-        <PipelineNode glyph={<StatusIcon state="stopped" />} name="implement" nameClassName="font-medium text-text-primary" meta="Failed after 6m 12s" metaClassName="text-(--status-stopped-fg)" edge="stopped" label="implement: Failed"
+        <PipelineNode glyph={<StepLamp state="done" />} name="checkout" nameClassName="font-medium text-text-primary" meta="4s" metaClassName="text-text-secondary" label="checkout: Done" />
+        <PipelineNode glyph={<StepLamp state="stopped" />} name="implement" nameClassName="font-medium text-text-primary" meta="Failed after 6m 12s" metaClassName="text-(--status-stopped-fg)" edge="stopped" label="implement: Failed"
           footer={<AgentBadges agents={[{ name: "implement", harness: "claude", model: "claude-opus-5-5" }]} step="implement" compact className="mt-1 w-full flex-col items-start" />} />
-        <PipelineNode glyph={<StatusIcon state="queued" icon={CircleDashed} />} name="review" nameClassName="text-text-secondary" meta="Pending" metaClassName="text-text-secondary" dashed disabled label="review: Pending" />
+        <PipelineNode glyph={<StepLamp state="queued" />} name="review" nameClassName="text-text-secondary" meta="Pending" metaClassName="text-text-secondary" dashed disabled label="review: Pending" />
       </PipelineStrip>
     </Row>
     <Row label="A configured pipeline: numbered steps that open their details, one selected">
@@ -421,13 +436,14 @@ export default function Gallery() {
   return <div data-standalone className="min-h-dvh bg-background-body font-sans text-base tracking-normal text-text-primary [font-feature-settings:normal]">
     <main className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-6 md:px-8">
       <header className="flex flex-col gap-1">
-        <h1 className="text-lg font-semibold text-balance">Primitives</h1>
+        <h1 className="text-lg font-medium text-balance">Primitives</h1>
         <p className="max-w-(--size-prose) text-sm text-text-secondary">Every shared component in every variant, drawn from the design tokens alone.</p>
       </header>
       <Buttons />
       <Forms />
       <Badges />
       <Containers />
+      <Lamps />
       <Pipelines />
       <Overlays />
       <Navigation />

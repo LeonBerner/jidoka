@@ -106,7 +106,7 @@ func TestABrokenSkillStopsTheFactoryAndIsNamed(t *testing.T) {
 		{"hidden file", "skills/core/.env: invalid file name", func(files map[string]string) {
 			files["skills/core/.env"] = "x"
 		}},
-		{"too big", "agents, prompts, scripts and skills must add up to less than 4 MiB", func(files map[string]string) {
+		{"too big", "agents, prompts, scripts, skills and project overlays must add up to less than 4 MiB", func(files map[string]string) {
 			for _, name := range []string{"a", "b", "c", "d", "e"} {
 				files["skills/core/references/"+name+".md"] = strings.Repeat("x", 1<<20-1)
 			}

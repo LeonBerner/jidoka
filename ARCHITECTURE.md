@@ -446,14 +446,18 @@ permissions are what limit a step.
 ## Configuration
 
 Jidoka runs from one directory, normally a git repository. `config.yaml`, `runner.yaml`, and
-`factory/` (pipelines, agents, prompts, scripts, skills, automations) are committed there. `.jidoka/`
-holds the SQLite database, tokens, and workspaces, and git ignores it. Commands read the config
-in the current directory unless `--config` names one, and relative paths resolve from the
-config file's directory. Secrets come from the environment or secret files, never from
-`config.yaml`. Every run carries `agents/`, `prompts/`, `scripts/` and `skills/` to the
-runner. A step with `agent: <name>` runs `jidoka agent <name>`, which builds the command for
-`claude`, `codex`, `pi`, or `agy`, lists the skills in the agent's system prompt, and formats
-its stream.
+`factory/` (pipelines, agents, prompts, scripts, skills, project overlays, automations) are
+committed there. `.jidoka/` holds the SQLite database, tokens, and workspaces, and git ignores
+it. Commands read the config in the current directory unless `--config` names one, and relative
+paths resolve from the config file's directory. Secrets come from the environment or secret
+files, never from `config.yaml`. Every run carries `agents/`, `prompts/`, `scripts/` and
+`skills/` to the runner, with its job's project overlay from `projects/<repo>/` applied:
+`Assign` sends `Factory.FilesFor(repo)` from the run's factory snapshot, so the runner sees only
+shared paths. An overlay's prompt is added after the shared prompt of the same name, and its
+skill replaces the shared skill of the same name
+([Project overlays](docs/factory.md#project-overlays)). A step with `agent: <name>` runs
+`jidoka agent <name>`, which builds the command for `claude`, `codex`, `pi`, or `agy`, lists the
+skills in the agent's system prompt, and formats its stream.
 
 ## Packages
 
@@ -490,7 +494,7 @@ internal/orchestrator  the Orchestrator interface: start, signal and cancel a jo
 internal/tracker       the Tracker interface: what the intake needs from an issue tracker, and nothing else
 internal/githubapp     short-lived, one-repository tokens and bot identity from a GitHub App
 internal/forgeauth     a step's forge variables and credential helper, scoped to the job's repository
-internal/factory       loads pipelines, agents, prompts, scripts, skills, automations and manifests; owns the saved automations, the projects added in the web app and the factory snapshots
+internal/factory       loads pipelines, agents, prompts, scripts, skills, project overlays, automations and manifests; owns the saved automations, the projects added in the web app and the factory snapshots
 internal/controlplane  HTTP routes, GitHub OAuth, 3-role RBAC, leader leases, MCP endpoint, live reload and embedded UI
 internal/agentrunner   the runner daemon on api/runner/sdk, and the local, Docker, Kubernetes and E2B executors
 internal/dockerrunner  hardened Docker / gVisor container execution and live event streaming

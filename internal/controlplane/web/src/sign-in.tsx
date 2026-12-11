@@ -171,7 +171,7 @@ function Identity() {
     <Figure name="sign-in" ground="body" className="w-32 md:w-44" />
     <Brand />
     <div className="flex flex-col gap-2">
-      <h1 className="text-lg font-semibold text-balance text-text-primary">A job runner for coding agents</h1>
+      <h1 className="text-lg font-medium text-balance text-text-primary">A job runner for coding agents</h1>
       <p className="max-w-(--size-prose) text-base text-pretty text-text-secondary">See what each job is running and what is waiting on a person.</p>
     </div>
   </div>;

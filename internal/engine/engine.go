@@ -389,7 +389,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 		Vars:           map[string]string{"repo": claim.Job.Repo, "auto_merge": strconv.FormatBool(cfg.autoMerge)},
 		Inputs:         inputs,
 		Prompt:         jobstore.RenderLog(claim.Entries),
-		Files:          cfg.factory.Files,
+		Files:          cfg.factory.FilesFor(claim.Job.Repo),
 		Steps:          steps,
 		TimeoutMillis:  timeoutMillis,
 		GitName:        access.identity.Name,

@@ -10,7 +10,7 @@ export function Panel({ title, titleId, actions, className, children, ...props }
   const headingId = titleId || generated;
   return <section data-slot="panel" aria-labelledby={title ? headingId : undefined} className={cn("min-w-0 rounded-container border border-border-subtle bg-background-surface shadow-(--shadow-low)", className)} {...props}>
     {(title || actions) && <header className="flex min-h-(--size-row-default) flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border-subtle px-4 py-1">
-      {title && <h2 id={headingId} className="text-md font-semibold text-balance text-text-primary">{title}</h2>}
+      {title && <h2 id={headingId} className="text-md font-medium text-balance text-text-primary">{title}</h2>}
       {actions && <div className="flex min-w-0 items-center gap-2">{actions}</div>}
     </header>}
     {children}

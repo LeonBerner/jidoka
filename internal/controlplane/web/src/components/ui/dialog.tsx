@@ -44,7 +44,7 @@ export function DialogContent({ title, description, footer, className, children,
     >
       <header className="flex items-start justify-between gap-3 px-4 pt-4">
         <div className="flex flex-col gap-1">
-          <DialogPrimitive.Title className="text-md font-semibold text-balance">{title}</DialogPrimitive.Title>
+          <DialogPrimitive.Title className="text-md font-medium text-balance">{title}</DialogPrimitive.Title>
           {description
             ? <DialogPrimitive.Description className="text-sm text-text-secondary">{description}</DialogPrimitive.Description>
             : <DialogPrimitive.Description className="sr-only">{title}</DialogPrimitive.Description>}

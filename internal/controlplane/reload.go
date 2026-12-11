@@ -590,16 +590,18 @@ func diffFactory(prev, next *factory.Factory) []string {
 		}
 	}
 
-	for _, kind := range []struct{ prefix, label string }{
-		{"prompts/", "prompt"},
-		{"scripts/", "script"},
-		{"skills/", "skill file"},
+	for _, kind := range []struct {
+		label      string
+		prev, next map[string]string
+	}{
+		{"prompt", filterPrefix(prev.Files, "prompts/"), filterPrefix(next.Files, "prompts/")},
+		{"script", filterPrefix(prev.Files, "scripts/"), filterPrefix(next.Files, "scripts/")},
+		{"skill file", filterPrefix(prev.Files, "skills/"), filterPrefix(next.Files, "skills/")},
+		{"project overlay file", filterPrefix(prev.Sources, "projects/"), filterPrefix(next.Sources, "projects/")},
 	} {
-		prevFiles := filterPrefix(prev.Files, kind.prefix)
-		nextFiles := filterPrefix(next.Files, kind.prefix)
-		for _, name := range sortedUnionKeys(prevFiles, nextFiles) {
-			oldBody, hadOld := prevFiles[name]
-			newBody, hasNew := nextFiles[name]
+		for _, name := range sortedUnionKeys(kind.prev, kind.next) {
+			oldBody, hadOld := kind.prev[name]
+			newBody, hasNew := kind.next[name]
 			switch {
 			case !hadOld && hasNew:
 				changed = append(changed, kind.label+" added: "+name)

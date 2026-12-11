@@ -22,7 +22,7 @@ export function JobHeader({ job, state, children }: { job: Job; state: JobStateN
   const { state: andon, label, icon } = jobAndon(state, job);
   return <header data-job-head className="flex min-w-0 flex-col gap-3 md:flex-row md:items-start md:justify-between md:gap-6">
     <div className="flex min-w-0 flex-col gap-1">
-      <h1 className="text-xl font-semibold text-balance break-words text-text-primary">{job.title || job.id}</h1>
+      <h1 className="text-lg font-medium text-balance break-words text-text-primary">{job.title || job.id}</h1>
       {job.id && <p data-job-id className="flex items-center gap-1 text-sm text-text-secondary">
         <Code>{job.id}</Code>
         <CopyButton key={job.id} value={job.id} label={`Copy job ID ${job.id}`} />

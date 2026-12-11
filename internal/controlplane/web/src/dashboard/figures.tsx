@@ -55,7 +55,7 @@ export type StatFigure = { label: string; value?: ReactNode; detail?: ReactNode;
 export function StatRow({ label, loading, stats }: { label: string; loading: boolean; stats: StatFigure[] }) {
   return <StatGrid label={label}>
     {stats.map(stat => loading
-      ? <Stat key={stat.label} label={stat.label} value={<Skeleton className="h-(--text-xl--line-height) w-16" />} detail={<Skeleton className="h-(--text-xs--line-height) w-3/4" />} />
+      ? <Stat key={stat.label} label={stat.label} value={<Skeleton className="h-(--text-lg--line-height) w-16" />} detail={<Skeleton className="h-(--text-xs--line-height) w-3/4" />} />
       : <Stat key={stat.label} {...stat} />)}
   </StatGrid>;
 }

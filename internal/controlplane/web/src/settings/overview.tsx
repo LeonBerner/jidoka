@@ -59,7 +59,7 @@ function Checklist({ title, checks, current }: { title: string; checks: SetupChe
   const id = `setup-${title.toLowerCase()}`;
   return <Panel aria-labelledby={id}>
     <header className="flex min-h-(--size-row-default) items-center border-b border-border-subtle px-4">
-      <h2 id={id} className="text-md font-semibold text-balance">{title}</h2>
+      <h2 id={id} className="text-md font-medium text-balance">{title}</h2>
     </header>
     <ol className="m-0 list-none p-0">
       {checks.map(check => <CheckRow key={check.name} check={check} current={check === current} />)}
@@ -80,7 +80,7 @@ function SetupProgress({ setup, next }: { setup: Setup; next: SetupCheck | null 
       {setup.ready
         ? <div data-setup-ready className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-1">
-            <h2 id="setup-progress-title" className="text-md font-semibold text-balance">Every required step is done</h2>
+            <h2 id="setup-progress-title" className="text-md font-medium text-balance">Every required step is done</h2>
             <p className="text-sm text-pretty text-text-secondary">Everything is connected and ready for your first run</p>
           </div>
           <Button asChild variant="primary">
@@ -89,7 +89,7 @@ function SetupProgress({ setup, next }: { setup: Setup; next: SetupCheck | null 
         </div>
         : next && <div data-setup-next className="flex flex-col gap-3">
           <div className="flex min-w-0 flex-col gap-1">
-            <h2 id="setup-progress-title" className="text-md font-semibold text-balance">Next step: {next.name}</h2>
+            <h2 id="setup-progress-title" className="text-md font-medium text-balance">Next step: {next.name}</h2>
             <p className="max-w-(--size-prose) text-sm text-pretty text-text-secondary">{next.detail}</p>
             {next.fix && <p className="max-w-(--size-prose) text-base text-pretty text-text-primary">{next.fix}</p>}
           </div>
