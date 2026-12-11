@@ -24,9 +24,10 @@ type fakeControlPlane struct {
 	completions map[string]runnerv1.Completion
 	// done receives the ID of each run whose completion it records.
 	done chan string
-	// streams counts the streams it welcomed, and live holds those still open.
+	// streams counts the streams it welcomed, and live holds the drop of each
+	// stream and waiting exchange still open.
 	streams int
-	live    map[*fakeStream]struct{}
+	live    map[any]context.CancelFunc
 	// calls counts the streams the runner opened and the exchanges it sent,
 	// and readies the readies it sent on either.
 	calls   int
@@ -46,7 +47,7 @@ type fakeControlPlane struct {
 }
 
 func newFakeControlPlane(queue ...string) *fakeControlPlane {
-	plane := &fakeControlPlane{heartbeats: map[string]int{}, completions: map[string]runnerv1.Completion{}, done: make(chan string, 16), live: map[*fakeStream]struct{}{}}
+	plane := &fakeControlPlane{heartbeats: map[string]int{}, completions: map[string]runnerv1.Completion{}, done: make(chan string, 16), live: map[any]context.CancelFunc{}}
 	for _, id := range queue {
 		plane.queue = append(plane.queue, runnerv1.RunRequest{RunID: id, Pipeline: "default"})
 	}
@@ -110,8 +111,8 @@ func (p *fakeControlPlane) goDown() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.down = true
-	for stream := range p.live {
-		stream.drop()
+	for _, drop := range p.live {
+		drop()
 	}
 }
 
@@ -163,12 +164,13 @@ func (p *fakeControlPlane) streamCount() int {
 	return p.streams
 }
 
-// drop ends every open stream, as a control plane that restarts does.
+// drop ends every open stream and waiting exchange, as a control plane that
+// restarts does.
 func (p *fakeControlPlane) drop() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	for stream := range p.live {
-		stream.drop()
+	for _, drop := range p.live {
+		drop()
 	}
 }
 
@@ -219,12 +221,12 @@ func (p *fakeControlPlane) exchange(ctx context.Context, request *connect.Reques
 	var answers []runnerv1.ControlMessage
 	for _, message := range request.Msg.Messages {
 		if message.Ready != nil {
-			p.readied()
-			if run := p.wait(ctx, time.Duration(request.Msg.WaitMillis)*time.Millisecond); run != nil {
-				answers = append(answers, runnerv1.ControlMessage{Run: run})
-			}
-			if err := p.admit(); err != nil {
+			run, err := p.hold(ctx, request)
+			if err != nil {
 				return nil, err
+			}
+			if run != nil {
+				answers = append(answers, runnerv1.ControlMessage{Run: run})
 			}
 			continue
 		}
@@ -237,6 +239,27 @@ func (p *fakeControlPlane) exchange(ctx context.Context, request *connect.Reques
 		}
 	}
 	return connect.NewResponse(&runnerv1.ExchangeResponse{Messages: answers}), nil
+}
+
+// hold counts the ready of an exchange and waits for a run to answer it, for
+// as long as the exchange asks. goDown and drop end the wait, as a control
+// plane that restarts ends every exchange it holds, and the exchange fails as
+// one out of reach does.
+func (p *fakeControlPlane) hold(ctx context.Context, request *connect.Request[runnerv1.ExchangeRequest]) (*runnerv1.RunRequest, error) {
+	ctx, drop := context.WithCancel(ctx)
+	defer drop()
+	p.mu.Lock()
+	p.live[request] = drop
+	p.readies++
+	p.mu.Unlock()
+	run := p.wait(ctx, time.Duration(request.Msg.WaitMillis)*time.Millisecond)
+	p.mu.Lock()
+	delete(p.live, request)
+	p.mu.Unlock()
+	if ctx.Err() != nil {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("the exchange was dropped"))
+	}
+	return run, p.admit()
 }
 
 // wait gives out a run as soon as one is queued, for up to wait or until the
@@ -258,7 +281,6 @@ func (p *fakeControlPlane) wait(ctx context.Context, wait time.Duration) *runner
 type fakeStream struct {
 	mu     sync.Mutex
 	stream *connect.BidiStream[runnerv1.RunnerMessage, runnerv1.ControlMessage]
-	drop   context.CancelFunc
 }
 
 func (s *fakeStream) send(message runnerv1.ControlMessage) error {
@@ -284,14 +306,14 @@ func (p *fakeControlPlane) connect(ctx context.Context, bidi *connect.BidiStream
 	var answering sync.WaitGroup
 	defer answering.Wait()
 	defer drop()
-	stream := &fakeStream{stream: bidi, drop: drop}
+	stream := &fakeStream{stream: bidi}
 	p.mu.Lock()
 	if p.refusingStreams {
 		p.mu.Unlock()
 		return connect.NewError(connect.CodeUnavailable, errors.New("streams are refused"))
 	}
 	p.streams++
-	p.live[stream] = struct{}{}
+	p.live[stream] = drop
 	p.mu.Unlock()
 	defer func() {
 		p.mu.Lock()
