@@ -13,7 +13,7 @@ import { CommandPalette } from "./command-palette";
 import { HomePage } from "./home/home-page";
 import { inboxItems, inboxRequest } from "./inbox";
 import { AutomationsPage } from "./automations/automations-page";
-import { DashboardPage } from "./dashboard/dashboard-page";
+import { InsightsPage } from "./insights/insights-page";
 import { EvalsPage } from "./evals-page";
 import { JobPage } from "./job/page";
 import { JobsPage } from "./jobs/jobs-page";
@@ -132,7 +132,7 @@ function Workspace({ me }: { me: GetMeResponse }) {
     {route.view === "automations" && <AutomationsPage runners={runners} role={role} />}
     {route.view === "new" && role !== UserRole.VIEWER && <NewJobPage key={route.from} role={role} from={route.from} />}
     {route.view === "job" && <JobPage key={route.jobID} jobID={route.jobID} role={role} />}
-    {route.view === "insights" && <DashboardPage role={role} />}
+    {route.view === "insights" && <InsightsPage role={role} />}
     {(route.view === "pipelines" || route.view === "agents") && <FactoryPage />}
     {route.view === "evals" && <EvalsPage />}
     {route.view === "settings" && <SettingsPage page={route.page ?? ""} me={me} role={role} />}

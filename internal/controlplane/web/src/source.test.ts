@@ -1,11 +1,10 @@
 import { expect, test } from "vitest";
 import React from "react";
-import { InsightsService, create, getJob, job, JobSchema, JobService, JobState, type Job, PullRequestState, stats } from "./test-fixtures";
+import { create, getJob, job, JobSchema, JobService, JobState, type Job, PullRequestState } from "./test-fixtures";
 import { listJobsFrom, mockApi } from "./test-api";
 import { buttonNamed, click, eventually, query, queryAll, render, setValue, staticHtml } from "./test-dom";
 import { JobsPage } from "@/jobs/jobs-page";
 import { JobView } from "@/job/page";
-import { DashboardPage } from "@/dashboard/dashboard-page";
 import { Source } from "@/source-mark";
 import { orderSources } from "@/jobs";
 
@@ -63,20 +62,6 @@ test("filtering the jobs list by source or state shows only those jobs", async (
 
   await click(buttonNamed("Clear filters"));
   expect(titles().length).toBe(3);
-});
-
-test("the dashboard breaks jobs down by source", async () => {
-  const jobs = (total: number, done: number, failed: number) => ({ total, active: 0, done, failed, cancelled: 0 });
-  mockApi().on(InsightsService.method.getStats, () => stats({
-    jobs: jobs(5, 4, 1), runs: { total: 5, succeeded: 4, failed: 1 }, successRate: 0.8,
-    runTime: { median: 60000, p90: 90000 }, waitTime: { median: 1000, p90: 2000 }, tokens: 10,
-    bySource: [{ name: "linear", jobs: jobs(3, 3, 0), runTime: 60000 }, { name: "api", jobs: jobs(2, 1, 1) }],
-  }));
-  await render(React.createElement(DashboardPage));
-  await eventually(() => query('[aria-labelledby="sources-table"] tbody'));
-  const rows = queryAll('[aria-labelledby="sources-table"] tbody tr');
-  expect(rows.map(row => [query("th", row).textContent, query("td", row).textContent])).toStrictEqual([["Linear", "3"], ["API", "2"]]);
-  expect(rows[0].querySelector('th .source[data-source="linear"] svg'), "each source has its icon").toBeTruthy();
 });
 
 test("a job from Forgejo issues shows the Forgejo mark and label", () => {

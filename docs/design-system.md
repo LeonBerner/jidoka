@@ -305,6 +305,22 @@ starts next.
 The shell loads the inbox, so the nav count, Needs you and the palette never disagree. The count is in the
 attention colours beside the word Home, and the link’s name says it: “Home, 2 waiting on you”.
 
+### Insights
+
+Insights (`src/insights/`) says how the line has run over 7, 30 or 90 days, for every project or one, and opens on
+30. `insightsView` in `src/insights/insights.ts` works out every number from `GetStats`, and the components only draw
+them. Down the page:
+
+1. **Four figures:** jobs finished, success rate, merged without a person and spend. Each says how it moved on the
+   days before the range, then what it is made of. A count or a spend moves by a share of itself (“+18%”), a share by
+   points (“+3 points”). The days before are a second read of twice the range, less the range. `GetStats` looks back
+   90 days at most, so 90 days have nothing to compare with, and the line under the title says so.
+2. **Runs per day:** a column a day, 320px tall and as wide as its panel. Failures sit at the foot in the `stopped`
+   solid. Runs that succeeded are ink, today’s darker, and the dates are mono, with today named. The plot is one tab
+   stop, and the arrow keys read each day.
+3. **Harness and model:** how often each harness and model’s steps passed, as a Meter, then the median a run spent
+   on it and the median time a step on it ran.
+
 ### Command palette
 
 ⌘K on a Mac, Ctrl+K elsewhere, or the Search button in the sidebar or the phone’s top bar. It lists, in this order:
@@ -359,7 +375,7 @@ few steps as segments, done ones in the `--status-done` solid; IconButton with a
 StatusIcon is a state's icon alone in its solid, beside a word that says the state (a step row, a gate's head). StepLamp is a step's state as a lamp; see [Step lamp](#step-lamp). PipelineStrip is a pipeline's steps left to right in a labelled region that scrolls sideways, and PipelineNode is one step in it: a glyph in a 16px box (the step's number in Settings), a name, a line of meta and a footer slot, with edge, dashed and selected borders. It is a button when it opens something (Settings' step dialog) and a plain tile when it does not.
 Notice is news that does not stop the page (“No runners are online”, a job no runner can take), in the tint and icon of
 the state it is about, read out politely; a load or an action that failed is an ErrorBanner. Disclosure is a summary
-that opens: with a `title` it is a section of the page, such as the Dashboard's detailed metrics; without one its
+that opens: with a `title` it is a section of the page, such as the revoked tokens on Tokens; without one its
 summary is the whole line, such as a job's prompt. DescriptionList's `inline` layout sets each term over its value in a
 wrapping row: the facts under a job's title. Its `rows` layout rules each fact off from the next, a term beside its value (over it on a phone): a Settings page of facts, each with its hint. Problem is one thing set up wrong, said where it shows: what is wrong in the text colour and icon of its state (`attention` for a branch no check guards, `stopped` for a repository Jidoka cannot read), then a TextLink to the guide that fixes it. CopyButton says "Copied" in a polite live region as well as its label.
 Avatar is a person's picture beside their name, square on `--radius-element` like every control, or their initials on the
@@ -392,7 +408,7 @@ The mark is an andon cord hanging from its rail: the cord any worker may pull to
   `src/brand-mark.test.ts` fails when a copy draws a different mark.
 - The lockup is the mark at 20px beside "Jidoka" in Geist semibold, gap 8px. Smallest size 16px.
 - The favicon is the one place the mark shows state: its handle may take the andon colour of the worst job on the
-  dashboard (stopped, then attention, then running). Wiring that is #18.
+  line (stopped, then attention, then running). Wiring that is #18.
 
 ## Hairline figures
 
@@ -474,7 +490,7 @@ app uses, Tailwind's name wins.
 | `--color-background-*`, `--color-text-*`, `--color-border-control` | adopted | `body`, `surface`, `overlay`, plus `sunken` and `hover`; text `primary`, `secondary`, `tertiary` |
 | `--color-accent`, `--color-on-accent` | adopted | the accent is the ink, not a hue |
 | `--color-<status>`, `--color-<status>-muted`, `--color-text-<status>` (info, success, warning, error) | renamed to `--status-<state>`, `-tint`, `-fg` | six job states named by meaning, not four generic tones; one prefix so a state is one search |
-| named hues, syntax colours, data-viz ramps | skipped | no hue outside the andon; logs are plain mono; a dashboard series takes a `--status-*` solid only when it is a state (a run's outcome, a merged pull request), and otherwise a neutral step of ink |
+| named hues, syntax colours, data-viz ramps | skipped | no hue outside the andon; logs are plain mono; a chart series takes a `--status-*` solid only when it is a state (a run that failed), and otherwise a neutral step of ink |
 | `--spacing-*` (4px base) | adopted | integer steps only, no `0-5` or `1-5` |
 | `--size-element-sm/md/lg` (28/32/36) | adopted | plus `--size-row-*` and `--size-hit-target`, which Astryx does not have |
 | `--radius-none/inner/element/container` | adopted, smaller | 0, 2, 6, 12px instead of 0, 8, 12, 16 |
