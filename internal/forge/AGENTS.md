@@ -28,6 +28,12 @@ The port to the code hosts Jidoka works on, and its GitHub and Forgejo adapters.
 - `DeleteBranch` of a branch that is not there succeeds, so a delete sent again converges. The
   adapter reads the host's answer for it: GitHub's 422 "Reference does not exist" or 404, and
   Forgejo's 404 (`TestDeleteBranchConvergesOnTheBranchBeingGone`).
+- `ReviewComments` returns what was written on a pull request, oldest first: review texts,
+  comments on its diff and comments on the pull request, each with its author, a link, and
+  `Bot` set for a bot's account (GitHub's `Bot` type or `[bot]` login, Forgejo's handle).
+  `PullCommits` names each commit's forge account, or none when the forge matched no account
+  to its author. Both read every page (`TestReviewCommentsReadReviewsTheDiffAndTheConversationOldestFirst`,
+  `TestPullCommitsReadEveryPageAndNameTheirAuthors`).
 - `ghclient` runs `gh` with no shell and redacts tokens from its errors
   (`TestErrorsAreClassifiedAndRedacted`).
 - Every comment Jidoka posts on a Forgejo issue ends with `<!-- jidoka -->`, so its own comments

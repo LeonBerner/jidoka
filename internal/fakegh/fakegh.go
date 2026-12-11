@@ -169,6 +169,12 @@ case "$method $endpoint" in
 "GET repos/"*"/pulls/"*"/reviews"*)
   number=$(printf %%s "$endpoint" | sed -n 's/.*pulls\/\([0-9]*\)\/reviews.*/\1/p')
   show "$dir/reviews-$number" '[[]]';;
+"GET repos/"*"/pulls/"*"/comments"*)
+  number=$(printf %%s "$endpoint" | sed -n 's/.*pulls\/\([0-9]*\)\/comments.*/\1/p')
+  show "$dir/review-comments-$number" '[[]]';;
+"GET repos/"*"/issues/"*"/comments"*)
+  number=$(printf %%s "$endpoint" | sed -n 's/.*issues\/\([0-9]*\)\/comments.*/\1/p')
+  show "$dir/issue-comments-$number" '[[]]';;
 "GET repos/"*"/branches/"*) show "$dir/branch" '{"protected":true}';;
 "GET repos/"*"/git/commits/"*|"GET repos/"*"/compare/"*)
   # Commits come from the test's remote, as on GitHub.
@@ -321,6 +327,26 @@ func (g *GitHub) SetMergeSHA(number int, sha string) {
 func (g *GitHub) SetReviews(number int, reviews ...map[string]any) {
 	g.t.Helper()
 	g.write("reviews-"+strconv.Itoa(number), [][]map[string]any{reviews})
+}
+
+// SetReviewComments sets the comments on a PR's diff, as GitHub's REST API
+// lists them.
+func (g *GitHub) SetReviewComments(number int, comments ...map[string]any) {
+	g.t.Helper()
+	g.write("review-comments-"+strconv.Itoa(number), [][]map[string]any{comments})
+}
+
+// SetIssueComments sets the comments on an issue or PR, as GitHub's REST API
+// lists them.
+func (g *GitHub) SetIssueComments(number int, comments ...map[string]any) {
+	g.t.Helper()
+	g.write("issue-comments-"+strconv.Itoa(number), [][]map[string]any{comments})
+}
+
+// SetCommits sets a PR's commits, as GitHub's REST API lists them.
+func (g *GitHub) SetCommits(number int, commits ...map[string]any) {
+	g.t.Helper()
+	g.write("commits-"+strconv.Itoa(number), [][]map[string]any{commits})
 }
 
 // SetAccess sets the default branch's protection and the login's rights.

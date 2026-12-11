@@ -123,6 +123,30 @@ func (f *Forge) Reviews(ctx context.Context, repo forge.RepoRef, number int) ([]
 	return reviews, nil
 }
 
+func (f *Forge) ReviewComments(ctx context.Context, repo forge.RepoRef, number int) ([]forge.ReviewComment, error) {
+	found, err := f.client.ReviewComments(ctx, repo.Path(), number)
+	if err != nil {
+		return nil, classify(err)
+	}
+	comments := make([]forge.ReviewComment, len(found))
+	for i, comment := range found {
+		comments[i] = forge.ReviewComment(comment)
+	}
+	return comments, nil
+}
+
+func (f *Forge) PullCommits(ctx context.Context, repo forge.RepoRef, number int) ([]forge.Commit, error) {
+	found, err := f.client.PullCommits(ctx, repo.Path(), number)
+	if err != nil {
+		return nil, classify(err)
+	}
+	commits := make([]forge.Commit, len(found))
+	for i, commit := range found {
+		commits[i] = forge.Commit(commit)
+	}
+	return commits, nil
+}
+
 func (f *Forge) Comment(ctx context.Context, repo forge.RepoRef, number int, body string) error {
 	return classify(f.client.PostComment(ctx, repo.Path(), number, body))
 }

@@ -658,22 +658,12 @@ type Review struct {
 // Reviews lists a PR's submitted reviews, oldest first. Pending reviews,
 // which only their author can see, are left out.
 func (c *Client) Reviews(ctx context.Context, repository string, number int) ([]Review, error) {
-	if err := validRepository(repository); err != nil {
-		return nil, err
-	}
-	output, err := c.run(ctx, repository, "list reviews", nil, "api", "--method", "GET", "--paginate", "--slurp", fmt.Sprintf("repos/%s/pulls/%d/reviews?per_page=100", repository, number))
-	if err != nil {
-		return nil, err
-	}
 	var pages [][]struct {
-		User *struct {
-			Login string `json:"login"`
-			Type  string `json:"type"`
-		} `json:"user"`
+		User        *account   `json:"user"`
 		State       string     `json:"state"`
 		SubmittedAt *time.Time `json:"submitted_at"`
 	}
-	if err := decode("list reviews", output, &pages); err != nil {
+	if err := c.pages(ctx, repository, "list reviews", fmt.Sprintf("repos/%s/pulls/%d/reviews", repository, number), &pages); err != nil {
 		return nil, err
 	}
 	reviews := []Review{}
@@ -682,12 +672,8 @@ func (c *Client) Reviews(ctx context.Context, repository string, number int) ([]
 			if review.State == "PENDING" || review.SubmittedAt == nil {
 				continue
 			}
-			found := Review{SubmittedAt: *review.SubmittedAt}
-			if review.User != nil {
-				found.Login = review.User.Login
-				found.Bot = review.User.Type == "Bot" || strings.HasSuffix(review.User.Login, "[bot]")
-			}
-			reviews = append(reviews, found)
+			login, bot := review.User.identity()
+			reviews = append(reviews, Review{Login: login, Bot: bot, SubmittedAt: *review.SubmittedAt})
 		}
 	}
 	slices.SortStableFunc(reviews, func(a, b Review) int { return a.SubmittedAt.Compare(b.SubmittedAt) })
