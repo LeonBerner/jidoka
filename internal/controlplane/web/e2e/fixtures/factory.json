@@ -7009,13 +7009,34 @@
           },
           {
             "id": "116",
-            "kind": "HISTORY_KIND_REPORT",
-            "author": "web",
-            "body": "pr_ready: Opened #1283. Arrow keys move the date range picker's focus by a day and Page Up and Page Down by a month, with tests.",
-            "createdAt": "2026-05-31T15:44:05Z"
+            "kind": "HISTORY_KIND_COMMENT",
+            "author": "omar@acme.dev",
+            "body": "Retry from step test.",
+            "createdAt": "2026-05-31T15:40:58Z"
           },
           {
             "id": "117",
+            "kind": "HISTORY_KIND_MESSAGE",
+            "author": "jidoka",
+            "body": "The run ended without a report: step publish: exit status 1: git push: remote: Permission to acme/web.git denied to jidoka-acme[bot].",
+            "createdAt": "2026-05-31T15:43:03.300Z"
+          },
+          {
+            "id": "118",
+            "kind": "HISTORY_KIND_COMMENT",
+            "author": "omar@acme.dev",
+            "body": "Retry from step publish.",
+            "createdAt": "2026-05-31T15:49:26Z"
+          },
+          {
+            "id": "119",
+            "kind": "HISTORY_KIND_REPORT",
+            "author": "web",
+            "body": "pr_ready: Opened #1283. Arrow keys move the date range picker's focus by a day and Page Up and Page Down by a month, with tests.",
+            "createdAt": "2026-05-31T15:52:35Z"
+          },
+          {
+            "id": "120",
             "kind": "HISTORY_KIND_MESSAGE",
             "author": "jidoka",
             "body": "Merged: https://github.com/acme/web/pull/1283",
@@ -7089,15 +7110,11 @@
           },
           {
             "id": "run_retried_2",
-            "state": "RUN_STATE_SUCCEEDED",
+            "state": "RUN_STATE_FAILED",
             "harness": "steps",
             "runner": "mac-studio",
-            "tokens": "33700",
-            "costUsd": 0.09,
-            "report": {
-              "outcome": "no_change",
-              "summary": "Opened #1283. Arrow keys move the date range picker's focus by a day and Page Up and Page Down by a month, with tests."
-            },
+            "tokens": "8100",
+            "costUsd": 0.02,
             "steps": [
               {
                 "name": "checkout",
@@ -7122,6 +7139,77 @@
                 "kind": "STEP_KIND_COMMAND",
                 "state": "STEP_STATE_SUCCEEDED",
                 "duration": "88.700s"
+              },
+              {
+                "name": "publish",
+                "kind": "STEP_KIND_COMMAND",
+                "state": "STEP_STATE_FAILED",
+                "tokens": "8100",
+                "costUsd": 0.02,
+                "duration": "18.600s",
+                "agents": [
+                  {
+                    "name": "publish",
+                    "harness": "claude",
+                    "model": "sonnet"
+                  }
+                ],
+                "contextTokens": "7850",
+                "error": "exit status 1: git push: remote: Permission to acme/web.git denied to jidoka-acme[bot]."
+              },
+              {
+                "name": "merge-gate",
+                "kind": "STEP_KIND_COMMAND",
+                "state": "STEP_STATE_SKIPPED"
+              },
+              {
+                "name": "merge",
+                "kind": "STEP_KIND_COMMAND",
+                "state": "STEP_STATE_SKIPPED"
+              }
+            ],
+            "hasPatch": true,
+            "hasCheckpoint": true,
+            "failedStep": "publish",
+            "resumeFromStep": "test",
+            "startedAt": "2026-05-31T15:41:05Z",
+            "endedAt": "2026-05-31T15:43:01.300Z"
+          },
+          {
+            "id": "run_retried_3",
+            "state": "RUN_STATE_SUCCEEDED",
+            "harness": "steps",
+            "runner": "build-02",
+            "tokens": "33700",
+            "costUsd": 0.09,
+            "report": {
+              "outcome": "pr_ready",
+              "summary": "Opened #1283. Arrow keys move the date range picker's focus by a day and Page Up and Page Down by a month, with tests."
+            },
+            "steps": [
+              {
+                "name": "checkout",
+                "kind": "STEP_KIND_COMMAND",
+                "state": "STEP_STATE_SUCCEEDED",
+                "duration": "6.100s"
+              },
+              {
+                "name": "install",
+                "kind": "STEP_KIND_COMMAND",
+                "state": "STEP_STATE_SKIPPED",
+                "resumed": true
+              },
+              {
+                "name": "implement",
+                "kind": "STEP_KIND_COMMAND",
+                "state": "STEP_STATE_SKIPPED",
+                "resumed": true
+              },
+              {
+                "name": "test",
+                "kind": "STEP_KIND_COMMAND",
+                "state": "STEP_STATE_SKIPPED",
+                "resumed": true
               },
               {
                 "name": "publish",
@@ -7162,15 +7250,15 @@
                 "duration": "0.900s"
               }
             ],
-            "resumeFromStep": "test",
-            "startedAt": "2026-05-31T15:41:05Z",
-            "endedAt": "2026-05-31T15:44:08Z"
+            "resumeFromStep": "publish",
+            "startedAt": "2026-05-31T15:49:35Z",
+            "endedAt": "2026-05-31T15:52:38Z"
           }
         ],
         "figures": {
-          "tokens": "623900",
-          "costUsd": 4.56,
-          "elapsed": "1418.400s",
+          "tokens": "632000",
+          "costUsd": 4.58,
+          "elapsed": "1534.700s",
           "merged": true
         },
         "steps": [
@@ -8876,107 +8964,196 @@
             "message": "state=succeeded exit_code=0 message="
           },
           {
-            "sequence": "11",
             "time": "2026-05-31T15:42:42.600Z",
+            "type": "step.started",
+            "message": "name=publish",
+            "sequence": "11"
+          },
+          {
+            "time": "2026-05-31T15:42:42.614Z",
+            "type": "run.started",
+            "message": "command=publish",
+            "sequence": "12"
+          },
+          {
+            "time": "2026-05-31T15:42:42.631Z",
+            "type": "process.started",
+            "message": "pid=49582",
+            "sequence": "13"
+          },
+          {
+            "time": "2026-05-31T15:42:59.600Z",
+            "type": "process.output",
+            "stream": "stdout",
+            "data": "Q2xhdWRlIENvZGUgc3RhcnRlZCB3aXRoIGNsYXVkZS1zb25uZXQtNC01CuKWuCBSdW4gZ2l0IGxvZyAtLW9uZWxpbmUgb3JpZ2luL0hFQUQuLkhFQUQK4pa4IFB1c2ggdGhlIGJyYW5jaAo=",
+            "sequence": "14"
+          },
+          {
+            "time": "2026-05-31T15:43:00.600Z",
+            "type": "process.output",
+            "stream": "stderr",
+            "data": "cmVtb3RlOiBQZXJtaXNzaW9uIHRvIGFjbWUvd2ViLmdpdCBkZW5pZWQgdG8gamlkb2thLWFjbWVbYm90XS4KZmF0YWw6IHVuYWJsZSB0byBhY2Nlc3MgJ2h0dHBzOi8vZ2l0aHViLmNvbS9hY21lL3dlYi5naXQvJzogVGhlIHJlcXVlc3RlZCBVUkwgcmV0dXJuZWQgZXJyb3I6IDQwMwo=",
+            "sequence": "15"
+          },
+          {
+            "time": "2026-05-31T15:43:01Z",
+            "type": "process.output",
+            "stream": "stdout",
+            "data": "S2VwdCB0aGUgY2hhbmdlIGFzIGEgcGF0Y2g6IGppZG9rYS1qX3JldHJpZWQtcnVuX3JldHJpZWRfMi5wYXRjaAo=",
+            "sequence": "16"
+          },
+          {
+            "time": "2026-05-31T15:43:01.300Z",
+            "type": "run.completed",
+            "message": "state=failed exit_code=1 message=exit status 1",
+            "sequence": "17"
+          }
+        ],
+        "nextCursor": "17"
+      }
+    },
+    "GET /api/jidoka.v1.RunService/ListRunEvents {\"runId\":\"run_retried_3\"}": {
+      "body": {
+        "events": [
+          {
+            "sequence": "1",
+            "time": "2026-05-31T15:49:36.200Z",
+            "type": "step.started",
+            "message": "name=checkout"
+          },
+          {
+            "sequence": "2",
+            "time": "2026-05-31T15:49:36.214Z",
+            "type": "run.started",
+            "message": "command=checkout"
+          },
+          {
+            "sequence": "3",
+            "time": "2026-05-31T15:49:36.231Z",
+            "type": "process.started",
+            "message": "pid=49508"
+          },
+          {
+            "sequence": "4",
+            "time": "2026-05-31T15:49:39.150Z",
+            "type": "process.output",
+            "stream": "stdout",
+            "data": "Q2xvbmluZyBhY21lL3dlYiBpbnRvIHRoZSB3b3Jrc3BhY2UKQ2xvbmVkIGFjbWUvd2ViIGF0IDc3YzJlMTggKG1haW4pClN3aXRjaGVkIHRvIGEgbmV3IGJyYW5jaCAnamlkb2thL2pfcmV0cmllZCcKUmVzdG9yZWQgdGhlIHdvcmtzcGFjZSBmcm9tIHRoZSBjaGVja3BvaW50IG9mIHJ1bl9yZXRyaWVkXzIK"
+          },
+          {
+            "sequence": "5",
+            "time": "2026-05-31T15:49:42.100Z",
+            "type": "run.completed",
+            "message": "state=succeeded exit_code=0 message="
+          },
+          {
+            "sequence": "6",
+            "time": "2026-05-31T15:51:12.600Z",
             "type": "step.started",
             "message": "name=publish"
           },
           {
-            "sequence": "12",
-            "time": "2026-05-31T15:42:42.614Z",
+            "sequence": "7",
+            "time": "2026-05-31T15:51:12.614Z",
             "type": "run.started",
             "message": "command=publish"
           },
           {
-            "sequence": "13",
-            "time": "2026-05-31T15:42:42.631Z",
+            "sequence": "8",
+            "time": "2026-05-31T15:51:12.631Z",
             "type": "process.started",
             "message": "pid=49582"
           },
           {
-            "sequence": "14",
-            "time": "2026-05-31T15:42:57.320Z",
+            "sequence": "9",
+            "time": "2026-05-31T15:51:27.320Z",
             "type": "process.output",
             "stream": "stdout",
             "data": "4pa4IFB1c2ggdGhlIGJyYW5jaApUbyBnaXRodWIuY29tOmFjbWUvd2ViLmdpdAogKiBbbmV3IGJyYW5jaF0gICAgICBqaWRva2EvdF9yZXRyaWVkIC0+IGppZG9rYS90X3JldHJpZWQKQ2xhdWRlIENvZGUgc3RhcnRlZCB3aXRoIGNsYXVkZS1zb25uZXQtNC01CuKWuCBSdW4gZ2l0IGxvZyAtLW9uZWxpbmUgb3JpZ2luL0hFQUQuLkhFQUQK4pa4IFdyaXRlICRKSURPS0FfRElSL3ByLWJvZHkubWQK4pa4IFJ1biBnaCBwciBjcmVhdGUgLS10aXRsZSAiU3VwcG9ydCBrZXlib2FyZCBuYXZpZ2F0aW9uIGluIHRoZSBkYXRlIHJhbmdlIHBpY2tlciIgLS1ib2R5LWZpbGUgIiRKSURPS0FfRElSL3ByLWJvZHkubWQiCk9wZW5lZCBodHRwczovL2dpdGh1Yi5jb20vYWNtZS93ZWIvcHVsbC8xMjgzCg=="
           },
           {
-            "sequence": "15",
-            "time": "2026-05-31T15:43:11.980Z",
+            "sequence": "10",
+            "time": "2026-05-31T15:51:41.980Z",
             "type": "process.output",
             "stream": "stdout",
             "data": "RmluaXNoZWQgYWZ0ZXIgNSB0dXJucyBpbiAzNHMsICQwLjA2Cg=="
           },
           {
-            "sequence": "16",
-            "time": "2026-05-31T15:43:26.700Z",
+            "sequence": "11",
+            "time": "2026-05-31T15:51:56.700Z",
             "type": "run.completed",
             "message": "state=succeeded exit_code=0 message="
           },
           {
-            "sequence": "17",
-            "time": "2026-05-31T15:43:27.600Z",
+            "sequence": "12",
+            "time": "2026-05-31T15:51:57.600Z",
             "type": "step.started",
             "message": "name=merge-gate"
           },
           {
-            "sequence": "18",
-            "time": "2026-05-31T15:43:27.614Z",
+            "sequence": "13",
+            "time": "2026-05-31T15:51:57.614Z",
             "type": "run.started",
             "message": "command=merge-gate"
           },
           {
-            "sequence": "19",
-            "time": "2026-05-31T15:43:27.631Z",
+            "sequence": "14",
+            "time": "2026-05-31T15:51:57.631Z",
             "type": "process.started",
             "message": "pid=49619"
           },
           {
-            "sequence": "20",
-            "time": "2026-05-31T15:43:46.400Z",
+            "sequence": "15",
+            "time": "2026-05-31T15:52:16.400Z",
             "type": "process.output",
             "stream": "stdout",
             "data": "Q2xhdWRlIENvZGUgc3RhcnRlZCB3aXRoIGNsYXVkZS1oYWlrdS00LTUK4pa4IFJ1biBnaXQgc2hvdyBvcmlnaW4vSEVBRDouamlkb2thL21lcmdlLXBvbGljeS5tZArilrggUnVuIGdpdCBkaWZmIC0tc3RhdCBvcmlnaW4vSEVBRC4uLkhFQUQK4pa4IFJlYWQgdGhlIGNoYW5nZWQgZmlsZXMKVGhlIGNoYW5nZSBpcyBjb250YWluZWQgYW5kIHJldmVydHMgY2xlYW5seS4gUmlzazogbG93LgrilrggV3JpdGUgbWVyZ2UtZ2F0ZS5qc29uCkZpbmlzaGVkIGFmdGVyIDYgdHVybnMgaW4gNDFzLCAkMC4wMwpNZXJnZSBnYXRlOiBhcHByb3ZlIChsb3cgcmlzaykgZm9yICMxMjgzCg=="
           },
           {
-            "sequence": "21",
-            "time": "2026-05-31T15:44:05.200Z",
+            "sequence": "16",
+            "time": "2026-05-31T15:52:35.200Z",
             "type": "run.completed",
             "message": "state=succeeded exit_code=0 message="
           },
           {
-            "sequence": "22",
-            "time": "2026-05-31T15:44:06.100Z",
+            "sequence": "17",
+            "time": "2026-05-31T15:52:36.100Z",
             "type": "step.started",
             "message": "name=merge"
           },
           {
-            "sequence": "23",
-            "time": "2026-05-31T15:44:06.114Z",
+            "sequence": "18",
+            "time": "2026-05-31T15:52:36.114Z",
             "type": "run.started",
             "message": "command=merge"
           },
           {
-            "sequence": "24",
-            "time": "2026-05-31T15:44:06.131Z",
+            "sequence": "19",
+            "time": "2026-05-31T15:52:36.131Z",
             "type": "process.started",
             "message": "pid=49656"
           },
           {
-            "sequence": "25",
-            "time": "2026-05-31T15:44:06.550Z",
+            "sequence": "20",
+            "time": "2026-05-31T15:52:36.550Z",
             "type": "process.output",
             "stream": "stdout",
             "data": "SGFuZGVkICMxMjgzIHRvIHRoZSBjb250cm9sIHBsYW5lLiBJdCBtZXJnZXMgb25jZSBldmVyeSBjaGVjayBwYXNzZXMuCg=="
           },
           {
-            "sequence": "26",
-            "time": "2026-05-31T15:44:07Z",
+            "sequence": "21",
+            "time": "2026-05-31T15:52:37Z",
             "type": "run.completed",
             "message": "state=succeeded exit_code=0 message="
           }
         ],
-        "nextCursor": "26"
+        "nextCursor": "21"
+      }
+    },
+    "GET /api/jidoka.v1.RunService/GetRunPatch {\"runId\":\"run_retried_2\"}": {
+      "body": {
+        "patch": "RnJvbSAzZjZhMmMxZDllOGI3YTZmNWU0ZDNjMmIxYTA5ZjhlN2Q2YzViNGEzIE1vbiBTZXAgMTcgMDA6MDA6MDAgMjAwMQpGcm9tOiBqaWRva2EtYWNtZVtib3RdIDxqaWRva2FAYWNtZS5kZXY+CkRhdGU6IFN1biwgMzEgTWF5IDIwMjYgMTU6NDI6NTUgKzAwMDAKU3ViamVjdDogW1BBVENIXSBTdXBwb3J0IGtleWJvYXJkIG5hdmlnYXRpb24gaW4gdGhlIGRhdGUgcmFuZ2UgcGlja2VyCgpBcnJvdyBrZXlzIG1vdmUgdGhlIGZvY3VzIGJ5IGEgZGF5LCBhbmQgUGFnZSBVcCBhbmQgUGFnZSBEb3duIGJ5IGEgbW9udGgsCmFzIGluIHRoZSBXQUktQVJJQSBkYXRlIHBpY2tlciBwYXR0ZXJuLgotLS0KIHNyYy9jb21wb25lbnRzL0RhdGVSYW5nZVBpY2tlci50ZXN0LnRzeCB8IDIwICsrKysrKysrKysrKysrKysrKysrCiBzcmMvY29tcG9uZW50cy9EYXRlUmFuZ2VQaWNrZXIudHN4ICAgICAgfCAyMCArKysrKysrKysrKysrKysrKy0tLQogMiBmaWxlcyBjaGFuZ2VkLCAzNyBpbnNlcnRpb25zKCspLCAzIGRlbGV0aW9ucygtKQoKZGlmZiAtLWdpdCBhL3NyYy9jb21wb25lbnRzL0RhdGVSYW5nZVBpY2tlci50c3ggYi9zcmMvY29tcG9uZW50cy9EYXRlUmFuZ2VQaWNrZXIudHN4CmluZGV4IDRiMWQyZTcuLjljM2EwZjUgMTAwNjQ0Ci0tLSBhL3NyYy9jb21wb25lbnRzL0RhdGVSYW5nZVBpY2tlci50c3gKKysrIGIvc3JjL2NvbXBvbmVudHMvRGF0ZVJhbmdlUGlja2VyLnRzeApAQCAtNDEsNyArNDEsMjEgQEAgZXhwb3J0IGZ1bmN0aW9uIERhdGVSYW5nZVBpY2tlcih7IHZhbHVlLCBvbkNoYW5nZSB9OiBQcm9wcykgewogICBjb25zdCBbZm9jdXNlZCwgc2V0Rm9jdXNlZF0gPSB1c2VTdGF0ZSh2YWx1ZS5zdGFydCk7CgotICBmdW5jdGlvbiBvbktleURvd24oZXZlbnQ6IEtleWJvYXJkRXZlbnQpIHsKLSAgICBpZiAoZXZlbnQua2V5ID09PSAiRW50ZXIiKSBvbkNoYW5nZShzZWxlY3QoZm9jdXNlZCkpOwotICB9CisgIGZ1bmN0aW9uIG9uS2V5RG93bihldmVudDogS2V5Ym9hcmRFdmVudCkgeworICAgIGNvbnN0IG1vdmVzOiBSZWNvcmQ8c3RyaW5nLCAoZGF5OiBEYXRlKSA9PiBEYXRlPiA9IHsKKyAgICAgIEFycm93TGVmdDogZGF5ID0+IGFkZERheXMoZGF5LCAtMSksCisgICAgICBBcnJvd1JpZ2h0OiBkYXkgPT4gYWRkRGF5cyhkYXksIDEpLAorICAgICAgQXJyb3dVcDogZGF5ID0+IGFkZERheXMoZGF5LCAtNyksCisgICAgICBBcnJvd0Rvd246IGRheSA9PiBhZGREYXlzKGRheSwgNyksCisgICAgICBQYWdlVXA6IGRheSA9PiBhZGRNb250aHMoZGF5LCAtMSksCisgICAgICBQYWdlRG93bjogZGF5ID0+IGFkZE1vbnRocyhkYXksIDEpLAorICAgIH07CisgICAgY29uc3QgbW92ZSA9IG1vdmVzW2V2ZW50LmtleV07CisgICAgaWYgKG1vdmUpIHsKKyAgICAgIGV2ZW50LnByZXZlbnREZWZhdWx0KCk7CisgICAgICBzZXRGb2N1c2VkKG1vdmUoZm9jdXNlZCkpOworICAgICAgcmV0dXJuOworICAgIH0KKyAgICBpZiAoZXZlbnQua2V5ID09PSAiRW50ZXIiKSBvbkNoYW5nZShzZWxlY3QoZm9jdXNlZCkpOworICB9CgogICByZXR1cm4gPGRpdiByb2xlPSJncmlkIiBvbktleURvd249e29uS2V5RG93bn0+CmRpZmYgLS1naXQgYS9zcmMvY29tcG9uZW50cy9EYXRlUmFuZ2VQaWNrZXIudGVzdC50c3ggYi9zcmMvY29tcG9uZW50cy9EYXRlUmFuZ2VQaWNrZXIudGVzdC50c3gKaW5kZXggN2UwYzNiMi4uYjVkOGE0MSAxMDA2NDQKLS0tIGEvc3JjL2NvbXBvbmVudHMvRGF0ZVJhbmdlUGlja2VyLnRlc3QudHN4CisrKyBiL3NyYy9jb21wb25lbnRzL0RhdGVSYW5nZVBpY2tlci50ZXN0LnRzeApAQCAtODgsMyArODgsMjMgQEAgdGVzdCgic2VsZWN0cyBhIHN0YXJ0IGFuZCBlbmQgZGF0ZSIsIGFzeW5jICgpID0+IHsKICAgZXhwZWN0KG9uQ2hhbmdlKS50b0hhdmVCZWVuQ2FsbGVkV2l0aCh7IHN0YXJ0OiBtYXkoMyksIGVuZDogbWF5KDkpIH0pOwogfSk7CisKK3Rlc3QoIm1vdmVzIGJ5IGtleWJvYXJkIiwgYXN5bmMgKCkgPT4geworICByZW5kZXIoPERhdGVSYW5nZVBpY2tlciB2YWx1ZT17eyBzdGFydDogbWF5KDE0KSwgZW5kOiBtYXkoMTQpIH19IG9uQ2hhbmdlPXsoKSA9PiB7fX0gLz4pOworICBjb25zdCBncmlkID0gc2NyZWVuLmdldEJ5Um9sZSgiZ3JpZCIpOworICBhd2FpdCB1c2VyLmNsaWNrKHNjcmVlbi5nZXRCeVRleHQoIjE0IikpOworCisgIGF3YWl0IHVzZXIua2V5Ym9hcmQoIntBcnJvd1JpZ2h0fSIpOworICBleHBlY3QoZm9jdXNlZERheShncmlkKSkudG9CZSgiMTUiKTsKKyAgYXdhaXQgdXNlci5rZXlib2FyZCgie0Fycm93RG93bn0iKTsKKyAgZXhwZWN0KGZvY3VzZWREYXkoZ3JpZCkpLnRvQmUoIjIyIik7CisgIGF3YWl0IHVzZXIua2V5Ym9hcmQoIntQYWdlRG93bn0iKTsKKyAgZXhwZWN0KGZvY3VzZWREYXkoZ3JpZCkpLnRvQmUoIjIyIEp1bmUiKTsKKyAgYXdhaXQgdXNlci5rZXlib2FyZCgie1BhZ2VVcH17UGFnZVVwfSIpOworICBleHBlY3QoZm9jdXNlZERheShncmlkKSkudG9CZSgiMjIgQXByaWwiKTsKKyAgYXdhaXQgdXNlci5rZXlib2FyZCgie0Fycm93TGVmdH17QXJyb3dVcH0iKTsKKyAgZXhwZWN0KGZvY3VzZWREYXkoZ3JpZCkpLnRvQmUoIjE0IEFwcmlsIik7Cit9KTsKKworY29uc3QgZm9jdXNlZERheSA9IChncmlkOiBIVE1MRWxlbWVudCkgPT4gZ3JpZC5xdWVyeVNlbGVjdG9yKCJbdGFiaW5kZXg9JzAnXSIpPy5nZXRBdHRyaWJ1dGUoImFyaWEtbGFiZWwiKTsKKwotLSAKMi40Ny4xCg==",
+        "fileName": "jidoka-j_retried-run_retried_2.patch"
       }
     },
     "GET /api/jidoka.v1.RunService/ListRunEvents {\"runId\":\"run_cancelled_1\"}": {

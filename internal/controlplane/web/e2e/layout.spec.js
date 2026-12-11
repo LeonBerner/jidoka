@@ -84,15 +84,17 @@ test.describe("phone", () => {
     for (const head of await heads.all()) await expect(head).toBeVisible();
   });
 
-  test("a gate's step row keeps its chevron on one line", async ({ page }) => {
+  test("a run's step rows each keep to one line, and the runs come before the step panel", async ({ page }) => {
     await open(page, "#/jobs/j_gate");
-    const rows = page.locator("li[data-step] > button");
+    const rows = page.locator("[data-runs] li[data-step] > button");
     await expect(rows.first()).toBeVisible();
     for (const row of await rows.all()) {
       const middles = (await box(row.locator(":scope > *:visible"))).map(child => child.top + child.height / 2);
       expect(Math.max(...middles) - Math.min(...middles), "one line").toBeLessThan(4);
     }
-    await expect(page.locator("[data-step-note]:visible, [data-step-spend]:visible")).toHaveCount(0);
+    const [runs] = await box(page.locator("[data-runs]"));
+    const [panel] = await box(page.locator("[data-step-panel]"));
+    expect(runs.bottom, "one column: the runs, then the step panel").toBeLessThanOrEqual(panel.top);
   });
 
   test("a wide pipeline scrolls inside its settings card", async ({ page }) => {
@@ -139,17 +141,15 @@ test.describe("desktop", () => {
     expect(after.top, "the preview stays while the list scrolls").toBe(preview.top);
   });
 
-  test("pipeline nodes are one height and stay inside the pipeline", async ({ page }) => {
+  test("a job's runs sit beside its step panel, each step one row of one height", async ({ page }) => {
     await open(page, "#/jobs/j_running");
-    const pipeline = page.locator("[data-pipeline]").first();
-    const nodes = await box(pipeline.locator("li"));
-    expect(nodes.length).toBeGreaterThan(1);
-    expect(new Set(nodes.map(node => node.height)).size).toBe(1);
-    const [frame] = await box(pipeline.locator("ol"));
-    for (const node of nodes) {
-      expect(node.top).toBeGreaterThan(frame.top);
-      expect(node.bottom).toBeLessThan(frame.bottom);
-    }
+    const [runs] = await box(page.locator("[data-runs-column]"));
+    const [panel] = await box(page.locator("[data-step-panel]"));
+    expect(runs.right, "the runs on the left").toBeLessThanOrEqual(panel.left);
+    expect(Math.abs(runs.top - panel.top), "beside the step panel, not above it").toBeLessThan(24);
+    const rows = await box(page.locator("[data-runs] li[data-step]"));
+    expect(rows.length).toBeGreaterThan(1);
+    expect(new Set(rows.map(row => row.height)).size).toBe(1);
   });
 
   test("a figure's sparkline sits under its words, across the figure, and never over them", async ({ page }) => {
