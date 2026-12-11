@@ -64,7 +64,7 @@ test.describe("phone", () => {
     expect(button.bottom, "Start job sits above the bottom bar").toBeLessThanOrEqual(bar.top);
   });
 
-  test("the dashboard chart leaves room for its last date", async ({ page }) => {
+  test("the runs chart leaves room for its last date", async ({ page }) => {
     await open(page, "#/insights");
     const chart = page.locator("[data-chart-dates]").first();
     const [frame] = await box(chart);
@@ -76,12 +76,11 @@ test.describe("phone", () => {
     expect(labels.at(-1), "the last date's text ends inside the chart").toBeLessThanOrEqual(frame.right);
   });
 
-  test("the spend table keeps its spend columns", async ({ page }) => {
+  test("the harness and model table keeps the model, its success rate and its cost, and fits the screen", async ({ page }) => {
     await open(page, "#/insights");
-    await page.getByRole("tab", { name: "Spending" }).click();
-    const heads = page.locator("[data-spend-table] thead th");
-    await expect(heads.first()).toBeVisible();
-    for (const head of await heads.all()) await expect(head).toBeVisible();
+    const table = page.locator('[aria-labelledby="models-table"] [data-slot=table]');
+    await expect(table.locator("thead th:visible")).toHaveText(["Model", "Success rate", "Cost per run"]);
+    expect(await table.evaluate(element => element.scrollWidth - element.clientWidth), "no sideways scroll").toBe(0);
   });
 
   test("a run's step rows each keep to one line, and the runs come before the step panel", async ({ page }) => {
@@ -152,49 +151,48 @@ test.describe("desktop", () => {
     expect(new Set(rows.map(row => row.height)).size).toBe(1);
   });
 
-  test("a figure's sparkline sits under its words, across the figure, and never over them", async ({ page }) => {
+  test("Insights' figures line up in one row of four", async ({ page }) => {
     await open(page, "#/insights");
-    const stat = page.locator("[data-slot=stat]").filter({ has: page.locator("[data-sparkline]") }).first();
-    const { overlaps, spans } = await stat.evaluate(element => {
-      const line = element.querySelector("[data-sparkline]").getBoundingClientRect();
-      const words = [...element.querySelectorAll("dt, dd")].filter(child => !child.contains(element.querySelector("[data-sparkline]")));
-      const style = getComputedStyle(element);
-      const inner = element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-      return { overlaps: words.some(word => word.getBoundingClientRect().bottom > line.top), spans: Math.abs(line.width - inner) < 1 };
-    });
-    expect(overlaps, "no word sits over the line").toBe(false);
-    expect(spans, "the line spans the figure").toBe(true);
-  });
-
-  test("the dashboard's figures line up in one row of four", async ({ page }) => {
-    await open(page, "#/insights");
-    const stats = await box(page.locator("[data-tab=overview] > [data-slot=stat-grid] [data-slot=stat]"));
+    const stats = await box(page.locator("[data-insights] > [data-slot=stat-grid] [data-slot=stat]"));
     expect(stats).toHaveLength(4);
     expect(new Set(stats.map(stat => stat.top)).size, "one row").toBe(1);
     expect(new Set(stats.map(stat => stat.height)).size, "one height").toBe(1);
   });
 
+  test("the runs chart is 320px tall and runs the width of its panel, today last", async ({ page }) => {
+    await open(page, "#/insights");
+    const chart = page.locator('[data-chart="runs"]');
+    const [plot] = await box(chart.locator('[role="group"]'));
+    const [frame] = await box(chart.locator(":scope > div"));
+    const [grid] = await box(chart.locator('[role="group"]').locator(".."));
+    expect(grid.height, "320px tall").toBe(320);
+    expect(frame.right - plot.right, "to the panel's padding").toBeCloseTo(16, 0);
+    const days = await box(chart.locator("[data-day]"));
+    expect(days).toHaveLength(30);
+    expect(days.at(-1).right, "the last column ends at the plot's edge").toBeCloseTo(plot.right, 0);
+    await expect(chart.locator("[data-day]").last()).toHaveAttribute("data-today", "true");
+  });
+
   test("the model column's head lines up with its names", async ({ page }) => {
     await open(page, "#/insights");
-    await page.getByRole("tab", { name: "Models" }).click();
     const head = page.locator("th[data-model-name]");
     await expect(head).toHaveCSS("text-align", "left");
   });
 
   test("a chart reads by keyboard: one tab stop, arrow keys move the reading, Escape closes it", async ({ page }) => {
     await open(page, "#/insights");
-    const plot = page.locator('[data-chart="runs-chart"] [role="group"]');
+    const plot = page.locator('[data-chart="runs"] [role="group"]');
     await plot.focus();
     await expect(plot).toHaveCSS("outline-style", "solid");
     await page.keyboard.press("ArrowRight");
     await expect(plot.locator("[data-chart-reading]")).toBeVisible();
-    await expect(plot.getByRole("status")).toHaveText(/^Jun 1: /);
+    await expect(plot.getByRole("status")).toHaveText(/^Today: /);
     await page.keyboard.press("ArrowLeft");
     await expect(plot.getByRole("status")).toHaveText(/^May 31: /);
     await page.keyboard.press("Escape");
     await expect(plot.locator("[data-chart-reading]")).toHaveCount(0);
     await page.keyboard.press("Tab");
-    await expect(page.locator('[data-chart="runs-chart"] [role="group"]'), "Tab leaves the chart").not.toBeFocused();
+    await expect(page.locator('[data-chart="runs"] [role="group"]'), "Tab leaves the chart").not.toBeFocused();
   });
 
   test("the New job form draws one chevron per select, one title hint, and keeps Start job in view", async ({ page }) => {

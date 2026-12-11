@@ -11,7 +11,7 @@ import type { AgentRef, Runner, RunnerJob } from "@/gen/jidoka/v1/runners_pb";
 import type { AndonState } from "@/components/ui/status";
 import { durationMillis, timestampMillis } from "@/lib/timestamp";
 import { waitingForRunner } from "../agents";
-import { formatMillis, formatPercent, formatSpend, formatTokens, formatUSD, handsFreeMerges } from "../dashboard";
+import { formatMillis, formatPercent, formatSpend, formatTokens, formatUSD, handsFreeMerges } from "../stats";
 import type { InboxItem } from "../inbox";
 import { failureReason, formatDuration, jobState, waitingForPlace } from "../jobs";
 import { stepAndon } from "../job/states";

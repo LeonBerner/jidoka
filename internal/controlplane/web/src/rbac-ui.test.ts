@@ -71,7 +71,7 @@ test("Admin Settings -> Team lists members, guards sole admin, and creates one-t
   expect(api.calls(c.TeamService.method.createInvite).map(call => call.request.githubLogin)).toStrictEqual(["newdev"]);
 });
 
-test("Member UI passes role through App to Day-1 empty states on Dashboard, Jobs, Runners, and New Job", async () => {
+test("Member UI passes role through App to Day-1 empty states on Insights, Jobs, Runners, and New Job", async () => {
   mockApi()
     .on(c.IdentityService.method.getAuthStatus, () => c.authStatus({ methods: github }))
     .on(c.IdentityService.method.getMe, () => c.me({ role: c.UserRole.MEMBER, user: { id: "usr_2", githubLogin: "dev", name: "Dev", email: "dev@example.com" } }))
@@ -82,9 +82,9 @@ test("Member UI passes role through App to Day-1 empty states on Dashboard, Jobs
     .on(c.SetupService.method.listRepositories, () => c.listRepositories());
   await openApp("#/insights");
 
-  // Dashboard empty state lets member start a job.
+  // The Insights empty state lets a member start a job.
   await eventually(() => expect(document.querySelector("[data-slot=empty-state]")).toBeTruthy());
-  expect(document.querySelector('[data-slot=empty-state] a[href="#/new"]'), "member sees New job CTA on empty Dashboard").toBeTruthy();
+  expect(document.querySelector('[data-slot=empty-state] a[href="#/new"]'), "member sees New job CTA on empty Insights").toBeTruthy();
 
   // Runners empty state hides admin-only Tokens link from member.
   await navigate("#/runners");

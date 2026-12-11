@@ -4,7 +4,7 @@ import { Code } from "@/components/ui/code";
 import { StatusIcon } from "@/components/ui/status-icon";
 import { cn, focusRing } from "@/lib/utils";
 import { agentSummary } from "../agents";
-import { contextTitle } from "../dashboard";
+import { contextTitle } from "../stats";
 import { latestAction, noStepsNote, runContext, runDuration, runSpend, shortSha, spendTitle, type RunOutcome, type RunView, type StepView } from "../step-log";
 import { runEnding, runLabel, type Ending, type RunEntry, type Selection } from "./runs";
 import { runAndon, stepAndon, stepStatusText, stepTone } from "./states";

@@ -1,7 +1,7 @@
 import { expect, onTestFinished, test } from "vitest";
 import React, { act } from "react";
 import { AutomationsPage } from "@/automations/automations-page";
-import { DashboardPage } from "@/dashboard/dashboard-page";
+import { InsightsPage } from "@/insights/insights-page";
 import { JobPage } from "@/job/page";
 import { JobsPage } from "@/jobs/jobs-page";
 import { NewJobPage } from "@/new-job/new-job-page";
@@ -382,7 +382,7 @@ test("Sign Out button disables and shows spinner while signing out", async () =>
   await eventually(() => expect(document.querySelector("[data-sign-in]")).toBeTruthy());
 });
 
-test("Page-level fetch errors render styled retryable error banners on Jobs, Dashboard, Automations, and Job pages", async () => {
+test("Page-level fetch errors render styled retryable error banners on Jobs, Insights, Automations, and Job pages", async () => {
   let jobsCalls = 0;
   let statsCalls = 0;
   let autoCalls = 0;
@@ -424,8 +424,8 @@ test("Page-level fetch errors render styled retryable error banners on Jobs, Das
   await click(query('[data-slot="error-banner"] button'));
   await eventually(() => expect(document.querySelector('[data-slot="error-banner"]')).toBe(null));
 
-  // DashboardPage
-  await render(React.createElement(DashboardPage));
+  // InsightsPage
+  await render(React.createElement(InsightsPage));
   await eventually(() => expect(document.querySelector('[data-slot=error-banner][role="alert"]')?.textContent || "").toMatch(/stats fetch failed/));
   await click(query("[data-slot=error-banner] button"));
   await eventually(() => expect(document.querySelector("[data-slot=error-banner]")).toBe(null));

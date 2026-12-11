@@ -141,7 +141,7 @@ test("with nothing on the streams, time makes no read of a job, a run or the sta
   await openApp("#/jobs/j_1");
   await eventually(() => expect(api.calls(RunService.method.listRunEvents)).toHaveLength(1));
   await navigate("#/insights");
-  await eventually(() => expect(api.calls(InsightsService.method.getStats)).toHaveLength(1));
+  await eventually(() => expect(api.calls(InsightsService.method.getStats).map(call => call.request.days)).toStrictEqual([30, 60]));
   await navigate("#/jobs");
   await eventually(() => expect(listed(api)).toHaveLength(1));
   await navigate("#/jobs/j_1");

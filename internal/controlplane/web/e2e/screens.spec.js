@@ -12,13 +12,13 @@ import { open, settled, themes, viewports } from "./app.js";
 // element to click, such as the summary of a disclosure.
 // Every other screen has data, and must show none.
 export const screens = [
-  // The shell is in every shot. Insights shows the dashboard until its own
-  // screen lands.
+  // The shell is in every shot. Insights opens on 30 days and is shot at
+  // each of its ranges.
   { name: "home", hash: "#/home", themes },
   { name: "home-palette", hash: "#/home", themes, palette: true },
   { name: "insights", hash: "#/insights", themes },
-  { name: "insights-models", hash: "#/insights", tab: "Models", themes },
-  { name: "insights-spending", hash: "#/insights", tab: "Spending", themes },
+  { name: "insights-7-days", hash: "#/insights", click: "7 days", shows: "[data-change] >> nth=3", themes },
+  { name: "insights-90-days", hash: "#/insights", click: "90 days", themes },
   { name: "jobs", hash: "#/jobs", themes },
   // Job detail is on the tokens, so every state of it is shot in both themes.
   { name: "job-running", hash: "#/jobs/j_running", themes },
@@ -82,7 +82,7 @@ export const screens = [
   { name: "viewer-job-gate", hash: "#/jobs/j_gate", scenario: "viewer", themes },
   { name: "viewer-settings", hash: "#/settings/account", scenario: "viewer", themes },
   { name: "empty-home", hash: "#/home", scenario: "empty", themes },
-  // A set-up install before its first job: the dashboard's own empty state.
+  // A set-up install before its first job: Insights' own empty state.
   { name: "no-jobs-insights", hash: "#/insights", scenario: "no-jobs", figure: true, themes },
   { name: "empty-jobs", hash: "#/jobs", scenario: "empty", figure: true, themes },
   { name: "empty-automations", hash: "#/automations", scenario: "empty", figure: true, themes },

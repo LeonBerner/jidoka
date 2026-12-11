@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import React, { act } from "react";
 import type { DescMessage, DescMethodUnary, MessageInitShape } from "@bufbuild/protobuf";
 import { AutomationsPage } from "@/automations/automations-page";
-import { DashboardPage } from "@/dashboard/dashboard-page";
+import { InsightsPage } from "@/insights/insights-page";
 import { JobPage } from "@/job/page";
 import { JobsPage } from "@/jobs/jobs-page";
 import { NewJobPage } from "@/new-job/new-job-page";
@@ -10,7 +10,7 @@ import { RunnersPage } from "@/runners/runners-page";
 
 import * as c from "./test-fixtures";
 import { connectFailure, mockApi, type Handler } from "./test-api";
-import { buttonNamed, click, deferred, eventually, found, navigate, openApp, query, queryAll, render, selectTab, setValue } from "./test-dom";
+import { buttonNamed, click, deferred, eventually, found, navigate, openApp, query, queryAll, render, setValue } from "./test-dom";
 
 const { AutomationService, IdentityService, InsightsService, JobService, PipelineService, RunnerService, RunService, SetupService, TeamService } = c;
 
@@ -45,78 +45,60 @@ test("App boot renders a layout-matched shell skeleton instead of a blank screen
   expect(booting()).toBe(null);
 });
 
-test("Dashboard renders skeletons + reserved header control on cold load, and preserves data with refreshing indicator on filter changes", async () => {
+test("Insights holds its layout on a cold load, and keeps its numbers while a new range or project loads", async () => {
   const pending: { days: number; repository: string; resolve: () => void }[] = [];
+  // Jobs finished, by range: the 7 and 30 days, and the 14 and 60 the page reads beside them.
+  const finished: Record<number, [done: number, failed: number]> = { 7: [3, 0], 14: [5, 1], 30: [8, 1], 60: [14, 2] };
   const makeStats = (days: number, repository: string) => c.stats({
     days,
     repository,
     repositories: ["owner/app", "owner/api"],
-    jobs: { total: days === 7 ? 3 : 9, active: 0, done: days === 7 ? 3 : 8, failed: days === 7 ? 0 : 1, cancelled: 0 },
-    runs: { total: days === 7 ? 3 : 10, succeeded: days === 7 ? 3 : 9, failed: days === 7 ? 0 : 1, cancelled: 0 },
-    successRate: days === 7 ? 1 : 0.9,
-    runTime: { median: 60_000, p90: 120_000 },
-    waitTime: { median: 2_000, p90: 5_000 },
-    tokens: 100_000,
-    costUsd: 4.5,
-    hasCost: true,
-    daily: [{ day: "2026-11-28", jobs: days === 7 ? 1 : 3, succeeded: 1, opened: 1, merged: 1, costUsd: 1.5, hasCost: true, tokens: 10_000 }],
-    pullRequests: { opened: 2, merged: 2, mergeRate: 1 },
-    cycle: { merged: 2, reviewed: 1, toMerge: { median: 60_000, p90: 120_000 } },
-    touches: { reviews: 1, perPullRequest: 0.5 },
+    jobs: { total: finished[days][0] + finished[days][1], done: finished[days][0], failed: finished[days][1] },
+    runs: { total: 4, succeeded: 3, failed: 1 },
+    daily: [{ day: "2026-11-28", jobs: 1, succeeded: 3, failed: 1 }],
   });
   mockApi().on(InsightsService.method.getStats, ({ days, repository }) => new Promise(resolve => {
     pending.push({ days, repository, resolve: () => resolve(makeStats(days, repository)) });
   }));
+  const answer = async () => {
+    const asked = pending.splice(0);
+    await act(async () => asked.forEach(request => request.resolve()));
+    return asked.map(({ days, repository }) => [days, repository]);
+  };
+  const jobsFinished = () => query("[data-slot=stat] dt + dd").textContent;
 
-  await render(React.createElement(DashboardPage));
+  await render(React.createElement(InsightsPage));
 
-  // Cold load shows layout-matched skeleton and reserves repo-filter space; no bare Loading text or refresh spinner.
-  const busy = () => document.querySelector('[role="tabpanel"][data-state="active"][aria-busy="true"]');
-  expect(busy(), "the tab is busy while it loads").toBeTruthy();
-  expect(query('[role="status"]', found(busy())).textContent).toBe("Loading the dashboard");
-  expect(document.querySelector("p.page-note[role='status']")).toBe(null);
-  expect(document.querySelector("header [data-repo-skeleton]"), "reserves repo filter width during cold load").toBeTruthy();
-  expect(document.querySelector("[data-refresh]"), "no refresh indicator during cold load").toBe(null);
-  // The skeleton is the final layout: the four figures keep their labels, and every chart and table keeps its title.
-  expect(queryAll("[data-slot=stat] dt", found(busy())).map(label => label.textContent)).toStrictEqual(["PRs merged", "Cycle time", "Hands-free merges", "Jobs"]);
-  expect(queryAll("[data-chart][aria-busy=true] h2", found(busy())).map(title => title.textContent)).toStrictEqual(["Pull requests per day", "Runs per day", "Jobs started per day", "Step runs per day", "By pipeline", "By repository", "By source"]);
+  const busy = () => document.querySelector('[data-insights][aria-busy="true"]');
+  expect(query('[role="status"]', found(busy())).textContent).toBe("Loading Insights");
+  expect(document.querySelector("header [data-project-skeleton]"), "the project filter keeps its place").toBeTruthy();
+  expect(document.querySelector("[data-refresh]"), "no updating mark on a cold load").toBe(null);
+  expect(queryAll("[data-slot=stat] dt", found(busy())).map(label => label.textContent)).toStrictEqual(["Jobs finished", "Success rate", "Merged without a person", "Spend"]);
+  expect(queryAll("[data-slot=panel][aria-busy=true] h2", found(busy())).map(title => title.textContent)).toStrictEqual(["Runs per day", "Harness and model"]);
 
-  // Switching tabs during cold load switches skeleton layout cleanly.
-  await selectTab("Spending");
-  expect(queryAll("[data-slot=stat] dt", found(busy())).map(label => label.textContent)).toStrictEqual(["Total spend this month", "Spend (14 days)", "Cost per merged PR", "Context per run"]);
-  await selectTab("Overview");
+  await eventually(() => expect(pending.length).toBe(2));
+  expect(await answer(), "the range, and twice the range to compare with").toStrictEqual([[30, ""], [60, ""]]);
+  await eventually(() => expect(busy()).toBe(null));
+  expect(document.querySelector("[data-project-skeleton]")).toBe(null);
+  expect(document.querySelector('select[aria-label="Project"]')).toBeTruthy();
+  expect(jobsFinished()).toBe("9");
 
-  // Resolve initial 14-day stats.
-  expect(pending.length).toBe(1);
-  await act(async () => found(pending.shift()).resolve());
-  await eventually(() => expect(document.querySelector('[data-tab="overview"]:not([aria-busy])')).toBeTruthy());
-  expect(busy()).toBe(null);
-  expect(document.querySelector("[data-repo-skeleton]")).toBe(null);
-  expect(document.querySelector('select[aria-label="Repository"]')).toBeTruthy();
-  expect(query('[data-tab="overview"] > [data-slot=stat-grid]').textContent).toMatch(/Jobs.*9/);
-
-  // Switch time range to 7 days while request is held: previous data stays visible with refreshing indicator.
-  await click(buttonNamed("7 days", query('[aria-label="Time range"]')));
-  await eventually(() => expect(pending.length).toBe(1));
-  expect(busy(), "filter change must not collapse to skeleton").toBe(null);
-  expect(document.querySelector('[data-tab="overview"]'), "previous dashboard panel stays mounted").toBeTruthy();
-  expect(query('[data-tab="overview"] > [data-slot=stat-grid]').textContent, "previous numbers remain visible").toMatch(/Jobs.*9/);
-  expect(query('[data-tab="overview"]').getAttribute("data-refreshing")).toBe("true");
-  expect(document.querySelector('[data-refresh][aria-label="Refreshing Dashboard"]')).toBeTruthy();
-
-  // Resolve 7-day stats: numbers update and refreshing indicator clears.
-  await act(async () => found(pending.shift()).resolve());
-  await eventually(() => expect(query('[data-tab="overview"] > [data-slot=stat-grid]').textContent).toMatch(/Jobs.*3/));
+  await click(buttonNamed("7 days", query('[aria-label="Range"]')));
+  await eventually(() => expect(pending.length).toBe(2));
+  expect(busy(), "a new range does not fall back to skeletons").toBe(null);
+  expect(jobsFinished(), "the last numbers stay").toBe("9");
+  expect(query("[data-insights]").getAttribute("data-refreshing")).toBe("true");
+  expect(document.querySelector('[data-refresh][aria-label="Updating Insights"]')).toBeTruthy();
+  expect(await answer()).toStrictEqual([[7, ""], [14, ""]]);
+  await eventually(() => expect(jobsFinished()).toBe("3"));
   expect(document.querySelector("[data-refresh]")).toBe(null);
-  expect(query('[data-tab="overview"]').getAttribute("data-refreshing")).toBe(null);
+  expect(query("[data-insights]").getAttribute("data-refreshing")).toBe(null);
 
-  // Change repository filter while request is held: previous data stays visible with refreshing indicator.
-  await setValue(query<HTMLSelectElement>('select[aria-label="Repository"]'), "owner/app");
-  await eventually(() => expect(pending.length).toBe(1));
-  expect(pending[0].repository).toBe("owner/app");
-  expect(document.querySelector('[data-tab="overview"]'), "repo filter change preserves previous panel").toBeTruthy();
-  expect(document.querySelector('[data-refresh][aria-label="Refreshing Dashboard"]')).toBeTruthy();
-  await act(async () => found(pending.shift()).resolve());
+  await setValue(query<HTMLSelectElement>('select[aria-label="Project"]'), "owner/app");
+  await eventually(() => expect(pending.length).toBe(2));
+  expect(jobsFinished()).toBe("3");
+  expect(document.querySelector('[data-refresh][aria-label="Updating Insights"]')).toBeTruthy();
+  expect(await answer()).toStrictEqual([[7, "owner/app"], [14, "owner/app"]]);
   await eventually(() => expect(document.querySelector("[data-refresh]")).toBe(null));
 });
 

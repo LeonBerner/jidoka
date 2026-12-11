@@ -110,23 +110,11 @@ test("sign in, find a job, then read what its steps printed", async () => {
   expect(api.calls(JobService.method.rerunJob)[0].request.jobId).toBe("j_new");
 
   await navigate("#/insights");
-  await eventually(() => expect(document.querySelectorAll("[data-slot=stat]")[1]?.querySelector("dd")?.textContent).toBe("2h 0m"));
-  expect(query("h1").textContent).toBe("Dashboard");
-  expect(document.querySelectorAll('[aria-labelledby="runs-chart"]  [data-day]').length).toBe(14);
-  expect(query('[aria-labelledby="pipelines-table"]').textContent).toMatch(/coding.*50%.*1m 30s/);
-  const merge = query('[aria-labelledby="merge-heading"]');
-  expect(queryAll("[data-slot=stat]", merge).map(tile => query("dd", tile).textContent)).toStrictEqual(["30m 0s", "1h 0m", "None yet", "1.3"]);
-  expect(merge.textContent).toMatch(/2 of 3 merged PRs reviewed by a person/);
-  expect(merge.textContent).toMatch(/2 replies, 1 rerun, 1 review/);
-  const exec = query('[aria-labelledby="execution-heading"]');
-  expect(exec.textContent).toMatch(/Run success75%/);
-  expect(query('[aria-labelledby="prs-chart"]').textContent).toMatch(/Merge rate 50% of 6 opened PRs/);
-  expect(document.querySelectorAll('[aria-labelledby="prs-chart"] polyline').length).toBe(2);
-  expect(queryAll('[aria-labelledby="steps-chart"] ul li').map(item => item.textContent)).toStrictEqual(["Implement", "Review", "Lint"]);
-  await hover(query('[aria-labelledby="steps-chart"] [data-day]'));
-  await eventually(() => expect(document.querySelector('[aria-labelledby="steps-chart"] [data-chart-reading]')?.textContent || "").toMatch(/Implement\s*2.*Review\s*1.*Lint\s*0/));
-  await click(query('[aria-label="Time range"] button:nth-child(1)'));
-  await eventually(() => expect(document.querySelectorAll('[aria-labelledby="runs-chart"]  [data-day]').length).toBe(7));
+  await eventually(() => expect(document.querySelectorAll("[data-slot=stat]")[1]?.querySelector("dd")?.textContent).toBe("75%"));
+  expect(query("h1").textContent).toBe("Insights");
+  expect(document.querySelectorAll('[aria-labelledby="runs-chart"] [data-day]').length).toBe(30);
+  await click(buttonNamed("7 days", query('[aria-label="Range"]')));
+  await eventually(() => expect(document.querySelectorAll('[aria-labelledby="runs-chart"] [data-day]').length).toBe(7));
   await hover(query('[aria-labelledby="runs-chart"] [data-day]'));
   await eventually(() => expect(document.querySelector('[aria-labelledby="runs-chart"] [data-chart-reading]')?.textContent || "").toMatch(/Nov 1.*Succeeded\s*0.*Failed\s*1/));
 

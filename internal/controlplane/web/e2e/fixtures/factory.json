@@ -11045,6 +11045,4844 @@
           }
         ]
       }
+    },
+    "GET /api/jidoka.v1.InsightsService/GetStats {\"days\":60}": {
+      "body": {
+        "days": 60,
+        "repositories": [
+          "acme/api",
+          "acme/docs",
+          "acme/web"
+        ],
+        "jobs": {
+          "total": 326,
+          "active": 2,
+          "waiting": 1,
+          "done": 271,
+          "failed": 48,
+          "cancelled": 4
+        },
+        "runs": {
+          "total": 341,
+          "succeeded": 289,
+          "failed": 48,
+          "cancelled": 4
+        },
+        "successRate": 0.86,
+        "runTime": {
+          "median": "812s",
+          "p90": "1620s"
+        },
+        "waitTime": {
+          "median": "4.2s",
+          "p90": "31s"
+        },
+        "tokens": "127526235",
+        "costUsd": 1007.46,
+        "hasCost": true,
+        "costUnknown": 5,
+        "costPerMergedPr": 4.73,
+        "monthSpend": {
+          "month": "2026-06",
+          "costUsd": 36.42,
+          "hasCost": true,
+          "tokens": "4610100",
+          "runs": 11,
+          "costUnknown": 0,
+          "mergedPullRequests": 10,
+          "costPerMergedPullRequest": 3.64
+        },
+        "daily": [
+          {
+            "day": "2026-04-03",
+            "jobs": 1,
+            "succeeded": 2,
+            "failed": 1,
+            "cancelled": 0,
+            "opened": 1,
+            "merged": 0,
+            "costUsd": 6.3,
+            "hasCost": true,
+            "tokens": "797555",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 2,
+              "implement": 2,
+              "publish": 2,
+              "merge-gate": 2,
+              "merge": 2,
+              "test": 1
+            },
+            "context": {
+              "tokens": "18400",
+              "runs": 2
+            }
+          },
+          {
+            "day": "2026-04-04",
+            "jobs": 8,
+            "succeeded": 8,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 7,
+            "merged": 6,
+            "costUsd": 25.39,
+            "hasCost": true,
+            "tokens": "3213850",
+            "costUnknown": 1,
+            "touches": 1,
+            "steps": {
+              "checkout": 8,
+              "implement": 8,
+              "publish": 8,
+              "merge-gate": 8,
+              "merge": 8,
+              "review": 1,
+              "revise": 1,
+              "test": 4
+            },
+            "context": {
+              "tokens": "83340",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-04-05",
+            "jobs": 5,
+            "succeeded": 5,
+            "failed": 0,
+            "cancelled": 1,
+            "opened": 4,
+            "merged": 3,
+            "costUsd": 16.95,
+            "hasCost": true,
+            "tokens": "2145145",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 6,
+              "implement": 5,
+              "publish": 5,
+              "merge-gate": 5,
+              "merge": 5,
+              "test": 3
+            },
+            "context": {
+              "tokens": "65240",
+              "runs": 7
+            }
+          },
+          {
+            "day": "2026-04-06",
+            "jobs": 8,
+            "succeeded": 7,
+            "failed": 1,
+            "cancelled": 0,
+            "opened": 6,
+            "merged": 5,
+            "costUsd": 23.48,
+            "hasCost": true,
+            "tokens": "2971940",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 8,
+              "implement": 8,
+              "publish": 7,
+              "merge-gate": 7,
+              "merge": 7,
+              "test": 3
+            },
+            "context": {
+              "tokens": "84420",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-04-07",
+            "jobs": 5,
+            "succeeded": 6,
+            "failed": 1,
+            "cancelled": 0,
+            "opened": 5,
+            "merged": 4,
+            "costUsd": 19.33,
+            "hasCost": true,
+            "tokens": "2447235",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 6,
+              "implement": 6,
+              "publish": 6,
+              "merge-gate": 6,
+              "merge": 6,
+              "test": 3
+            },
+            "context": {
+              "tokens": "66080",
+              "runs": 7
+            }
+          },
+          {
+            "day": "2026-04-08",
+            "jobs": 7,
+            "succeeded": 6,
+            "failed": 2,
+            "cancelled": 0,
+            "opened": 5,
+            "merged": 5,
+            "costUsd": 22.61,
+            "hasCost": true,
+            "tokens": "2861525",
+            "costUnknown": 1,
+            "touches": 1,
+            "steps": {
+              "checkout": 8,
+              "implement": 8,
+              "publish": 6,
+              "merge-gate": 6,
+              "merge": 6,
+              "review": 1,
+              "revise": 1,
+              "test": 3
+            },
+            "context": {
+              "tokens": "85500",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-04-09",
+            "jobs": 0,
+            "succeeded": 0,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 0,
+            "merged": 0,
+            "costUsd": 0.73,
+            "hasCost": false,
+            "tokens": "92820",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {}
+          },
+          {
+            "day": "2026-04-10",
+            "jobs": 0,
+            "succeeded": 1,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 0,
+            "merged": 0,
+            "costUsd": 3.31,
+            "hasCost": true,
+            "tokens": "418115",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 1,
+              "implement": 1,
+              "publish": 1,
+              "merge-gate": 1,
+              "merge": 1,
+              "test": 1
+            },
+            "context": {
+              "tokens": "9620",
+              "runs": 1
+            }
+          },
+          {
+            "day": "2026-04-11",
+            "jobs": 4,
+            "succeeded": 3,
+            "failed": 3,
+            "cancelled": 0,
+            "opened": 2,
+            "merged": 2,
+            "costUsd": 11.04,
+            "hasCost": true,
+            "tokens": "1397910",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 4,
+              "implement": 4,
+              "publish": 3,
+              "merge-gate": 3,
+              "merge": 3,
+              "test": 2
+            },
+            "context": {
+              "tokens": "48400",
+              "runs": 5
+            }
+          },
+          {
+            "day": "2026-04-12",
+            "jobs": 7,
+            "succeeded": 6,
+            "failed": 2,
+            "cancelled": 0,
+            "opened": 5,
+            "merged": 5,
+            "costUsd": 21.87,
+            "hasCost": true,
+            "tokens": "2768705",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 8,
+              "implement": 8,
+              "publish": 6,
+              "merge-gate": 6,
+              "merge": 6,
+              "test": 3
+            },
+            "context": {
+              "tokens": "87660",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-04-13",
+            "jobs": 4,
+            "succeeded": 2,
+            "failed": 2,
+            "cancelled": 1,
+            "opened": 1,
+            "merged": 1,
+            "costUsd": 7.92,
+            "hasCost": true,
+            "tokens": "1003000",
+            "costUnknown": 1,
+            "touches": 0,
+            "steps": {
+              "checkout": 4,
+              "implement": 3,
+              "publish": 2,
+              "merge-gate": 2,
+              "merge": 2,
+              "review": 1,
+              "revise": 1,
+              "test": 1
+            },
+            "context": {
+              "tokens": "49000",
+              "runs": 5
+            }
+          },
+          {
+            "day": "2026-04-14",
+            "jobs": 6,
+            "succeeded": 5,
+            "failed": 0,
+            "cancelled": 1,
+            "opened": 4,
+            "merged": 4,
+            "costUsd": 17.37,
+            "hasCost": true,
+            "tokens": "2199290",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 6,
+              "implement": 5,
+              "publish": 5,
+              "merge-gate": 5,
+              "merge": 5,
+              "test": 3
+            },
+            "context": {
+              "tokens": "69020",
+              "runs": 7
+            }
+          },
+          {
+            "day": "2026-04-15",
+            "jobs": 8,
+            "succeeded": 9,
+            "failed": 1,
+            "cancelled": 0,
+            "opened": 8,
+            "merged": 8,
+            "costUsd": 30.96,
+            "hasCost": true,
+            "tokens": "3918585",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 9,
+              "implement": 9,
+              "publish": 9,
+              "merge-gate": 9,
+              "merge": 9,
+              "test": 5
+            },
+            "context": {
+              "tokens": "109120",
+              "runs": 11
+            }
+          },
+          {
+            "day": "2026-04-16",
+            "jobs": 2,
+            "succeeded": 2,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 1,
+            "merged": 1,
+            "costUsd": 5.99,
+            "hasCost": true,
+            "tokens": "758880",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 2,
+              "implement": 2,
+              "publish": 2,
+              "merge-gate": 2,
+              "merge": 2,
+              "test": 1
+            },
+            "context": {
+              "tokens": "19960",
+              "runs": 2
+            }
+          },
+          {
+            "day": "2026-04-17",
+            "jobs": 2,
+            "succeeded": 3,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 2,
+            "merged": 2,
+            "costUsd": 8.57,
+            "hasCost": true,
+            "tokens": "1084175",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 3,
+              "implement": 3,
+              "publish": 3,
+              "merge-gate": 3,
+              "merge": 3,
+              "test": 2
+            },
+            "context": {
+              "tokens": "30120",
+              "runs": 3
+            }
+          },
+          {
+            "day": "2026-04-18",
+            "jobs": 6,
+            "succeeded": 6,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 5,
+            "merged": 5,
+            "costUsd": 19.4,
+            "hasCost": true,
+            "tokens": "2454970",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 6,
+              "implement": 6,
+              "publish": 6,
+              "merge-gate": 6,
+              "merge": 6,
+              "test": 3
+            },
+            "context": {
+              "tokens": "70700",
+              "runs": 7
+            }
+          },
+          {
+            "day": "2026-04-19",
+            "jobs": 8,
+            "succeeded": 7,
+            "failed": 2,
+            "cancelled": 0,
+            "opened": 6,
+            "merged": 5,
+            "costUsd": 24.21,
+            "hasCost": true,
+            "tokens": "3064760",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 8,
+              "implement": 8,
+              "publish": 7,
+              "merge-gate": 7,
+              "merge": 7,
+              "test": 3
+            },
+            "context": {
+              "tokens": "91440",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-04-20",
+            "jobs": 5,
+            "succeeded": 6,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 5,
+            "merged": 4,
+            "costUsd": 20.07,
+            "hasCost": true,
+            "tokens": "2540055",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 6,
+              "implement": 6,
+              "publish": 6,
+              "merge-gate": 6,
+              "merge": 6,
+              "test": 3
+            },
+            "context": {
+              "tokens": "71540",
+              "runs": 7
+            }
+          },
+          {
+            "day": "2026-04-21",
+            "jobs": 8,
+            "succeeded": 8,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 7,
+            "merged": 6,
+            "costUsd": 25.39,
+            "hasCost": true,
+            "tokens": "3213850",
+            "costUnknown": 1,
+            "touches": 1,
+            "steps": {
+              "checkout": 8,
+              "implement": 8,
+              "publish": 8,
+              "merge-gate": 8,
+              "merge": 8,
+              "review": 1,
+              "revise": 1,
+              "test": 4
+            },
+            "context": {
+              "tokens": "92520",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-04-22",
+            "jobs": 5,
+            "succeeded": 5,
+            "failed": 0,
+            "cancelled": 1,
+            "opened": 4,
+            "merged": 3,
+            "costUsd": 16.95,
+            "hasCost": true,
+            "tokens": "2145145",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 6,
+              "implement": 5,
+              "publish": 5,
+              "merge-gate": 5,
+              "merge": 5,
+              "test": 3
+            },
+            "context": {
+              "tokens": "72380",
+              "runs": 7
+            }
+          },
+          {
+            "day": "2026-04-23",
+            "jobs": 1,
+            "succeeded": 1,
+            "failed": 1,
+            "cancelled": 0,
+            "opened": 0,
+            "merged": 0,
+            "costUsd": 3.0,
+            "hasCost": true,
+            "tokens": "379440",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 1,
+              "implement": 1,
+              "publish": 1,
+              "merge-gate": 1,
+              "merge": 1,
+              "test": 1
+            },
+            "context": {
+              "tokens": "10400",
+              "runs": 1
+            }
+          },
+          {
+            "day": "2026-04-24",
+            "jobs": 1,
+            "succeeded": 2,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 1,
+            "merged": 0,
+            "costUsd": 5.57,
+            "hasCost": true,
+            "tokens": "704735",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 2,
+              "implement": 2,
+              "publish": 2,
+              "merge-gate": 2,
+              "merge": 2,
+              "test": 1
+            },
+            "context": {
+              "tokens": "20920",
+              "runs": 2
+            }
+          },
+          {
+            "day": "2026-04-25",
+            "jobs": 7,
+            "succeeded": 6,
+            "failed": 2,
+            "cancelled": 0,
+            "opened": 5,
+            "merged": 5,
+            "costUsd": 22.61,
+            "hasCost": true,
+            "tokens": "2861525",
+            "costUnknown": 1,
+            "touches": 1,
+            "steps": {
+              "checkout": 8,
+              "implement": 8,
+              "publish": 6,
+              "merge-gate": 6,
+              "merge": 6,
+              "review": 1,
+              "revise": 1,
+              "test": 3
+            },
+            "context": {
+              "tokens": "94680",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-04-26",
+            "jobs": 4,
+            "succeeded": 3,
+            "failed": 2,
+            "cancelled": 0,
+            "opened": 2,
+            "merged": 2,
+            "costUsd": 11.41,
+            "hasCost": true,
+            "tokens": "1444320",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 4,
+              "implement": 4,
+              "publish": 3,
+              "merge-gate": 3,
+              "merge": 3,
+              "test": 2
+            },
+            "context": {
+              "tokens": "52900",
+              "runs": 5
+            }
+          },
+          {
+            "day": "2026-04-27",
+            "jobs": 7,
+            "succeeded": 6,
+            "failed": 3,
+            "cancelled": 0,
+            "opened": 5,
+            "merged": 5,
+            "costUsd": 22.24,
+            "hasCost": true,
+            "tokens": "2815115",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 8,
+              "implement": 8,
+              "publish": 6,
+              "merge-gate": 6,
+              "merge": 6,
+              "test": 3
+            },
+            "context": {
+              "tokens": "95760",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-04-28",
+            "jobs": 4,
+            "succeeded": 3,
+            "failed": 2,
+            "cancelled": 0,
+            "opened": 2,
+            "merged": 2,
+            "costUsd": 11.04,
+            "hasCost": true,
+            "tokens": "1397910",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 4,
+              "implement": 4,
+              "publish": 3,
+              "merge-gate": 3,
+              "merge": 3,
+              "test": 2
+            },
+            "context": {
+              "tokens": "53500",
+              "runs": 5
+            }
+          },
+          {
+            "day": "2026-04-29",
+            "jobs": 7,
+            "succeeded": 6,
+            "failed": 2,
+            "cancelled": 0,
+            "opened": 5,
+            "merged": 5,
+            "costUsd": 21.87,
+            "hasCost": true,
+            "tokens": "2768705",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 8,
+              "implement": 8,
+              "publish": 6,
+              "merge-gate": 6,
+              "merge": 6,
+              "test": 3
+            },
+            "context": {
+              "tokens": "96840",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-04-30",
+            "jobs": 0,
+            "succeeded": 0,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 0,
+            "merged": 0,
+            "costUsd": 0.0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {}
+          },
+          {
+            "day": "2026-05-01",
+            "jobs": 2,
+            "succeeded": 2,
+            "failed": 1,
+            "cancelled": 0,
+            "opened": 1,
+            "merged": 1,
+            "costUsd": 6.36,
+            "hasCost": true,
+            "tokens": "805290",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 2,
+              "implement": 2,
+              "publish": 2,
+              "merge-gate": 2,
+              "merge": 2,
+              "test": 1
+            },
+            "context": {
+              "tokens": "21760",
+              "runs": 2
+            }
+          },
+          {
+            "day": "2026-05-02",
+            "jobs": 8,
+            "succeeded": 9,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 8,
+            "merged": 8,
+            "costUsd": 30.96,
+            "hasCost": true,
+            "tokens": "3918585",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 9,
+              "implement": 9,
+              "publish": 9,
+              "merge-gate": 9,
+              "merge": 9,
+              "test": 5
+            },
+            "context": {
+              "tokens": "120340",
+              "runs": 11
+            }
+          },
+          {
+            "day": "2026-05-03",
+            "jobs": 1,
+            "succeeded": 2,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 1,
+            "merged": 0,
+            "costUsd": 7.41,
+            "hasCost": true,
+            "tokens": "938300",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 2,
+              "implement": 2,
+              "publish": 2,
+              "merge-gate": 2,
+              "merge": 2,
+              "test": 1
+            },
+            "context": {
+              "tokens": "18400",
+              "runs": 2
+            }
+          },
+          {
+            "day": "2026-05-04",
+            "jobs": 9,
+            "succeeded": 9,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 8,
+            "merged": 7,
+            "costUsd": 29.87,
+            "hasCost": true,
+            "tokens": "3781000",
+            "costUnknown": 1,
+            "touches": 1,
+            "steps": {
+              "checkout": 9,
+              "implement": 9,
+              "publish": 9,
+              "merge-gate": 9,
+              "merge": 9,
+              "review": 1,
+              "revise": 1,
+              "test": 5
+            },
+            "context": {
+              "tokens": "83340",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-05-05",
+            "jobs": 6,
+            "succeeded": 6,
+            "failed": 0,
+            "cancelled": 1,
+            "opened": 5,
+            "merged": 4,
+            "costUsd": 19.94,
+            "hasCost": true,
+            "tokens": "2523700",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 7,
+              "implement": 6,
+              "publish": 6,
+              "merge-gate": 6,
+              "merge": 6,
+              "test": 3
+            },
+            "context": {
+              "tokens": "65240",
+              "runs": 7
+            }
+          },
+          {
+            "day": "2026-05-06",
+            "jobs": 9,
+            "succeeded": 8,
+            "failed": 1,
+            "cancelled": 0,
+            "opened": 7,
+            "merged": 6,
+            "costUsd": 27.62,
+            "hasCost": true,
+            "tokens": "3496400",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 9,
+              "implement": 9,
+              "publish": 8,
+              "merge-gate": 8,
+              "merge": 8,
+              "test": 4
+            },
+            "context": {
+              "tokens": "84420",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-05-07",
+            "jobs": 6,
+            "succeeded": 7,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 6,
+            "merged": 5,
+            "costUsd": 22.74,
+            "hasCost": true,
+            "tokens": "2879100",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 7,
+              "implement": 7,
+              "publish": 7,
+              "merge-gate": 7,
+              "merge": 7,
+              "test": 4
+            },
+            "context": {
+              "tokens": "66080",
+              "runs": 7
+            }
+          },
+          {
+            "day": "2026-05-08",
+            "jobs": 8,
+            "succeeded": 7,
+            "failed": 2,
+            "cancelled": 0,
+            "opened": 6,
+            "merged": 6,
+            "costUsd": 26.6,
+            "hasCost": true,
+            "tokens": "3366500",
+            "costUnknown": 1,
+            "touches": 1,
+            "steps": {
+              "checkout": 9,
+              "implement": 9,
+              "publish": 7,
+              "merge-gate": 7,
+              "merge": 7,
+              "review": 1,
+              "revise": 1,
+              "test": 4
+            },
+            "context": {
+              "tokens": "85500",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-05-09",
+            "jobs": 0,
+            "succeeded": 0,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 0,
+            "merged": 0,
+            "costUsd": 0.86,
+            "hasCost": false,
+            "tokens": "109200",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {}
+          },
+          {
+            "day": "2026-05-10",
+            "jobs": 0,
+            "succeeded": 1,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 0,
+            "merged": 0,
+            "costUsd": 3.89,
+            "hasCost": true,
+            "tokens": "491900",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 1,
+              "implement": 1,
+              "publish": 1,
+              "merge-gate": 1,
+              "merge": 1,
+              "test": 1
+            },
+            "context": {
+              "tokens": "9620",
+              "runs": 1
+            }
+          },
+          {
+            "day": "2026-05-11",
+            "jobs": 5,
+            "succeeded": 3,
+            "failed": 2,
+            "cancelled": 0,
+            "opened": 2,
+            "merged": 2,
+            "costUsd": 12.99,
+            "hasCost": true,
+            "tokens": "1644600",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 5,
+              "implement": 5,
+              "publish": 3,
+              "merge-gate": 3,
+              "merge": 3,
+              "test": 2
+            },
+            "context": {
+              "tokens": "48400",
+              "runs": 5
+            }
+          },
+          {
+            "day": "2026-05-12",
+            "jobs": 8,
+            "succeeded": 7,
+            "failed": 2,
+            "cancelled": 0,
+            "opened": 6,
+            "merged": 6,
+            "costUsd": 25.73,
+            "hasCost": true,
+            "tokens": "3257300",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 9,
+              "implement": 9,
+              "publish": 7,
+              "merge-gate": 7,
+              "merge": 7,
+              "test": 4
+            },
+            "context": {
+              "tokens": "87660",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-05-13",
+            "jobs": 5,
+            "succeeded": 2,
+            "failed": 2,
+            "cancelled": 1,
+            "opened": 1,
+            "merged": 1,
+            "costUsd": 9.32,
+            "hasCost": true,
+            "tokens": "1180000",
+            "costUnknown": 1,
+            "touches": 0,
+            "steps": {
+              "checkout": 5,
+              "implement": 4,
+              "publish": 2,
+              "merge-gate": 2,
+              "merge": 2,
+              "review": 1,
+              "revise": 1,
+              "test": 1
+            },
+            "context": {
+              "tokens": "49000",
+              "runs": 5
+            }
+          },
+          {
+            "day": "2026-05-14",
+            "jobs": 7,
+            "succeeded": 6,
+            "failed": 0,
+            "cancelled": 1,
+            "opened": 5,
+            "merged": 5,
+            "costUsd": 20.44,
+            "hasCost": true,
+            "tokens": "2587400",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 7,
+              "implement": 6,
+              "publish": 6,
+              "merge-gate": 6,
+              "merge": 6,
+              "test": 3
+            },
+            "context": {
+              "tokens": "69020",
+              "runs": 7
+            }
+          },
+          {
+            "day": "2026-05-15",
+            "jobs": 10,
+            "succeeded": 11,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 10,
+            "merged": 10,
+            "costUsd": 36.42,
+            "hasCost": true,
+            "tokens": "4610100",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 11,
+              "implement": 11,
+              "publish": 11,
+              "merge-gate": 11,
+              "merge": 11,
+              "test": 6
+            },
+            "context": {
+              "tokens": "109120",
+              "runs": 11
+            }
+          },
+          {
+            "day": "2026-05-16",
+            "jobs": 2,
+            "succeeded": 2,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 1,
+            "merged": 1,
+            "costUsd": 7.05,
+            "hasCost": true,
+            "tokens": "892800",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 2,
+              "implement": 2,
+              "publish": 2,
+              "merge-gate": 2,
+              "merge": 2,
+              "test": 1
+            },
+            "context": {
+              "tokens": "19960",
+              "runs": 2
+            }
+          },
+          {
+            "day": "2026-05-17",
+            "jobs": 2,
+            "succeeded": 3,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 2,
+            "merged": 2,
+            "costUsd": 10.08,
+            "hasCost": true,
+            "tokens": "1275500",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 3,
+              "implement": 3,
+              "publish": 3,
+              "merge-gate": 3,
+              "merge": 3,
+              "test": 2
+            },
+            "context": {
+              "tokens": "30120",
+              "runs": 3
+            }
+          },
+          {
+            "day": "2026-05-18",
+            "jobs": 7,
+            "succeeded": 7,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 6,
+            "merged": 6,
+            "costUsd": 22.82,
+            "hasCost": true,
+            "tokens": "2888200",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 7,
+              "implement": 7,
+              "publish": 7,
+              "merge-gate": 7,
+              "merge": 7,
+              "test": 4
+            },
+            "context": {
+              "tokens": "70700",
+              "runs": 7
+            }
+          },
+          {
+            "day": "2026-05-19",
+            "jobs": 9,
+            "succeeded": 8,
+            "failed": 1,
+            "cancelled": 0,
+            "opened": 7,
+            "merged": 6,
+            "costUsd": 28.48,
+            "hasCost": true,
+            "tokens": "3605600",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 9,
+              "implement": 9,
+              "publish": 8,
+              "merge-gate": 8,
+              "merge": 8,
+              "test": 4
+            },
+            "context": {
+              "tokens": "91440",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-05-20",
+            "jobs": 6,
+            "succeeded": 7,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 6,
+            "merged": 5,
+            "costUsd": 23.61,
+            "hasCost": true,
+            "tokens": "2988300",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 7,
+              "implement": 7,
+              "publish": 7,
+              "merge-gate": 7,
+              "merge": 7,
+              "test": 4
+            },
+            "context": {
+              "tokens": "71540",
+              "runs": 7
+            }
+          },
+          {
+            "day": "2026-05-21",
+            "jobs": 9,
+            "succeeded": 9,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 8,
+            "merged": 7,
+            "costUsd": 29.87,
+            "hasCost": true,
+            "tokens": "3781000",
+            "costUnknown": 1,
+            "touches": 1,
+            "steps": {
+              "checkout": 9,
+              "implement": 9,
+              "publish": 9,
+              "merge-gate": 9,
+              "merge": 9,
+              "review": 1,
+              "revise": 1,
+              "test": 5
+            },
+            "context": {
+              "tokens": "92520",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-05-22",
+            "jobs": 6,
+            "succeeded": 6,
+            "failed": 0,
+            "cancelled": 1,
+            "opened": 5,
+            "merged": 4,
+            "costUsd": 19.94,
+            "hasCost": true,
+            "tokens": "2523700",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 7,
+              "implement": 6,
+              "publish": 6,
+              "merge-gate": 6,
+              "merge": 6,
+              "test": 3
+            },
+            "context": {
+              "tokens": "72380",
+              "runs": 7
+            }
+          },
+          {
+            "day": "2026-05-23",
+            "jobs": 1,
+            "succeeded": 1,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 0,
+            "merged": 0,
+            "costUsd": 3.53,
+            "hasCost": true,
+            "tokens": "446400",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 1,
+              "implement": 1,
+              "publish": 1,
+              "merge-gate": 1,
+              "merge": 1,
+              "test": 1
+            },
+            "context": {
+              "tokens": "10400",
+              "runs": 1
+            }
+          },
+          {
+            "day": "2026-05-24",
+            "jobs": 1,
+            "succeeded": 2,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 1,
+            "merged": 0,
+            "costUsd": 6.55,
+            "hasCost": true,
+            "tokens": "829100",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 2,
+              "implement": 2,
+              "publish": 2,
+              "merge-gate": 2,
+              "merge": 2,
+              "test": 1
+            },
+            "context": {
+              "tokens": "20920",
+              "runs": 2
+            }
+          },
+          {
+            "day": "2026-05-25",
+            "jobs": 8,
+            "succeeded": 7,
+            "failed": 2,
+            "cancelled": 0,
+            "opened": 6,
+            "merged": 6,
+            "costUsd": 26.6,
+            "hasCost": true,
+            "tokens": "3366500",
+            "costUnknown": 1,
+            "touches": 1,
+            "steps": {
+              "checkout": 9,
+              "implement": 9,
+              "publish": 7,
+              "merge-gate": 7,
+              "merge": 7,
+              "review": 1,
+              "revise": 1,
+              "test": 4
+            },
+            "context": {
+              "tokens": "94680",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-05-26",
+            "jobs": 5,
+            "succeeded": 3,
+            "failed": 2,
+            "cancelled": 0,
+            "opened": 2,
+            "merged": 2,
+            "costUsd": 13.42,
+            "hasCost": true,
+            "tokens": "1699200",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 5,
+              "implement": 5,
+              "publish": 3,
+              "merge-gate": 3,
+              "merge": 3,
+              "test": 2
+            },
+            "context": {
+              "tokens": "52900",
+              "runs": 5
+            }
+          },
+          {
+            "day": "2026-05-27",
+            "jobs": 8,
+            "succeeded": 7,
+            "failed": 2,
+            "cancelled": 0,
+            "opened": 6,
+            "merged": 6,
+            "costUsd": 26.16,
+            "hasCost": true,
+            "tokens": "3311900",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 9,
+              "implement": 9,
+              "publish": 7,
+              "merge-gate": 7,
+              "merge": 7,
+              "test": 4
+            },
+            "context": {
+              "tokens": "95760",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-05-28",
+            "jobs": 5,
+            "succeeded": 3,
+            "failed": 2,
+            "cancelled": 0,
+            "opened": 2,
+            "merged": 2,
+            "costUsd": 12.99,
+            "hasCost": true,
+            "tokens": "1644600",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 5,
+              "implement": 5,
+              "publish": 3,
+              "merge-gate": 3,
+              "merge": 3,
+              "test": 2
+            },
+            "context": {
+              "tokens": "53500",
+              "runs": 5
+            }
+          },
+          {
+            "day": "2026-05-29",
+            "jobs": 8,
+            "succeeded": 7,
+            "failed": 2,
+            "cancelled": 0,
+            "opened": 6,
+            "merged": 6,
+            "costUsd": 25.73,
+            "hasCost": true,
+            "tokens": "3257300",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 9,
+              "implement": 9,
+              "publish": 7,
+              "merge-gate": 7,
+              "merge": 7,
+              "test": 4
+            },
+            "context": {
+              "tokens": "96840",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-05-30",
+            "jobs": 0,
+            "succeeded": 0,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 0,
+            "merged": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {}
+          },
+          {
+            "day": "2026-05-31",
+            "jobs": 2,
+            "succeeded": 2,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 1,
+            "merged": 1,
+            "costUsd": 7.48,
+            "hasCost": true,
+            "tokens": "947400",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 2,
+              "implement": 2,
+              "publish": 2,
+              "merge-gate": 2,
+              "merge": 2,
+              "test": 1
+            },
+            "context": {
+              "tokens": "21760",
+              "runs": 2
+            }
+          },
+          {
+            "day": "2026-06-01",
+            "jobs": 10,
+            "succeeded": 11,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 10,
+            "merged": 10,
+            "costUsd": 36.42,
+            "hasCost": true,
+            "tokens": "4610100",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 11,
+              "implement": 11,
+              "publish": 11,
+              "merge-gate": 11,
+              "merge": 11,
+              "test": 6
+            },
+            "context": {
+              "tokens": "120340",
+              "runs": 11
+            }
+          }
+        ],
+        "byPipeline": [
+          {
+            "name": "default",
+            "jobs": {
+              "total": 101,
+              "active": 2,
+              "waiting": 0,
+              "done": 85,
+              "failed": 12,
+              "cancelled": 2
+            },
+            "runTime": "744s",
+            "runs": 110,
+            "tokens": "42738522",
+            "costUsd": 337.63,
+            "hasCost": true,
+            "costUnknown": 3,
+            "mergedPullRequests": 72
+          },
+          {
+            "name": "web",
+            "jobs": {
+              "total": 44,
+              "active": 0,
+              "waiting": 0,
+              "done": 38,
+              "failed": 5,
+              "cancelled": 1
+            },
+            "runTime": "1212s",
+            "runs": 48,
+            "tokens": "18611937",
+            "costUsd": 147.03,
+            "hasCost": true,
+            "costUnknown": 1,
+            "mergedPullRequests": 31
+          },
+          {
+            "name": "reviewed",
+            "jobs": {
+              "total": 11,
+              "active": 1,
+              "waiting": 0,
+              "done": 9,
+              "failed": 1,
+              "cancelled": 0
+            },
+            "runTime": "1880s",
+            "runs": 12,
+            "tokens": "4825317",
+            "costUsd": 38.12,
+            "hasCost": true,
+            "costUnknown": 0,
+            "mergedPullRequests": 8
+          },
+          {
+            "name": "schema-change",
+            "jobs": {
+              "total": 7,
+              "active": 0,
+              "waiting": 1,
+              "done": 5,
+              "failed": 1,
+              "cancelled": 0
+            },
+            "runTime": "1410s",
+            "runs": 7,
+            "tokens": "2757324",
+            "costUsd": 21.78,
+            "hasCost": true,
+            "costUnknown": 0,
+            "mergedPullRequests": 5
+          }
+        ],
+        "byRepository": [
+          {
+            "name": "acme/api",
+            "jobs": {
+              "total": 85,
+              "active": 1,
+              "waiting": 1,
+              "done": 71,
+              "failed": 10,
+              "cancelled": 2
+            },
+            "runTime": "768s",
+            "runs": 93,
+            "tokens": "35845212",
+            "costUsd": 283.17,
+            "hasCost": true,
+            "costUnknown": 3,
+            "mergedPullRequests": 60
+          },
+          {
+            "name": "acme/web",
+            "jobs": {
+              "total": 73,
+              "active": 2,
+              "waiting": 0,
+              "done": 60,
+              "failed": 9,
+              "cancelled": 2
+            },
+            "runTime": "1034s",
+            "runs": 80,
+            "tokens": "31019895",
+            "costUsd": 245.05,
+            "hasCost": true,
+            "costUnknown": 2,
+            "mergedPullRequests": 52
+          },
+          {
+            "name": "acme/docs",
+            "jobs": {
+              "total": 5,
+              "active": 0,
+              "waiting": 0,
+              "done": 4,
+              "failed": 1,
+              "cancelled": 0
+            },
+            "runTime": "402s",
+            "runs": 5,
+            "tokens": "2067993",
+            "costUsd": 16.34,
+            "hasCost": true,
+            "costUnknown": 0,
+            "mergedPullRequests": 3
+          }
+        ],
+        "bySource": [
+          {
+            "name": "linear",
+            "jobs": {
+              "total": 78,
+              "active": 2,
+              "waiting": 0,
+              "done": 64,
+              "failed": 10,
+              "cancelled": 2
+            },
+            "runTime": "901s",
+            "runs": 85,
+            "tokens": "33087888",
+            "costUsd": 261.39,
+            "hasCost": true,
+            "costUnknown": 2,
+            "mergedPullRequests": 56
+          },
+          {
+            "name": "web",
+            "jobs": {
+              "total": 39,
+              "active": 1,
+              "waiting": 0,
+              "done": 32,
+              "failed": 5,
+              "cancelled": 1
+            },
+            "runTime": "812s",
+            "runs": 43,
+            "tokens": "16543944",
+            "costUsd": 130.69,
+            "hasCost": true,
+            "costUnknown": 1,
+            "mergedPullRequests": 28
+          },
+          {
+            "name": "schedule",
+            "jobs": {
+              "total": 28,
+              "active": 0,
+              "waiting": 0,
+              "done": 24,
+              "failed": 3,
+              "cancelled": 1
+            },
+            "runTime": "520s",
+            "runs": 30,
+            "tokens": "11718627",
+            "costUsd": 92.58,
+            "hasCost": true,
+            "costUnknown": 1,
+            "mergedPullRequests": 20
+          },
+          {
+            "name": "api",
+            "jobs": {
+              "total": 18,
+              "active": 0,
+              "waiting": 1,
+              "done": 15,
+              "failed": 2,
+              "cancelled": 0
+            },
+            "runTime": "690s",
+            "runs": 20,
+            "tokens": "7582641",
+            "costUsd": 59.9,
+            "hasCost": true,
+            "costUnknown": 1,
+            "mergedPullRequests": 13
+          }
+        ],
+        "models": [
+          {
+            "harness": "claude",
+            "model": "opus",
+            "runs": 178,
+            "steps": 178,
+            "passed": 154,
+            "failed": 20,
+            "cancelled": 4,
+            "passRate": 0.89,
+            "openedPullRequests": 126,
+            "mergedPullRequests": 116,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "742s",
+              "p90": "1390s"
+            },
+            "tokens": "59282466",
+            "costUsd": 495.55,
+            "hasCost": true,
+            "medianCostUsd": 2.84,
+            "costUnknown": 0,
+            "touchesPerPullRequest": 0.3,
+            "reworkRate": 0.12
+          },
+          {
+            "harness": "claude",
+            "model": "sonnet",
+            "runs": 178,
+            "steps": 178,
+            "passed": 154,
+            "failed": 20,
+            "cancelled": 4,
+            "passRate": 0.89,
+            "openedPullRequests": 126,
+            "mergedPullRequests": 116,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "41s",
+              "p90": "58s"
+            },
+            "tokens": "3446655",
+            "costUsd": 27.23,
+            "hasCost": true,
+            "medianCostUsd": 0.05,
+            "costUnknown": 0
+          },
+          {
+            "harness": "claude",
+            "model": "haiku",
+            "runs": 178,
+            "steps": 178,
+            "passed": 154,
+            "failed": 20,
+            "cancelled": 4,
+            "passRate": 0.89,
+            "openedPullRequests": 126,
+            "mergedPullRequests": 116,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "38s",
+              "p90": "61s"
+            },
+            "tokens": "2067993",
+            "costUsd": 21.78,
+            "hasCost": true,
+            "medianCostUsd": 0.03,
+            "costUnknown": 0
+          },
+          {
+            "harness": "codex",
+            "model": "gpt-5-codex",
+            "runs": 5,
+            "steps": 10,
+            "passed": 5,
+            "failed": 0,
+            "cancelled": 0,
+            "passRate": 1,
+            "openedPullRequests": 4,
+            "mergedPullRequests": 3,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "288s",
+              "p90": "401s"
+            },
+            "tokens": "4135986",
+            "costUsd": 0,
+            "hasCost": false,
+            "costUnknown": 5
+          }
+        ],
+        "modelSteps": [
+          {
+            "step": "implement",
+            "harness": "claude",
+            "model": "opus",
+            "runs": 178,
+            "steps": 178,
+            "passed": 154,
+            "failed": 20,
+            "cancelled": 4,
+            "passRate": 0.89,
+            "openedPullRequests": 126,
+            "mergedPullRequests": 116,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "742s",
+              "p90": "1390s"
+            },
+            "tokens": "59282466",
+            "costUsd": 495.55,
+            "hasCost": true,
+            "medianCostUsd": 2.84,
+            "costUnknown": 0,
+            "touchesPerPullRequest": 0.3,
+            "reworkRate": 0.12
+          },
+          {
+            "step": "publish",
+            "harness": "claude",
+            "model": "sonnet",
+            "runs": 178,
+            "steps": 178,
+            "passed": 154,
+            "failed": 20,
+            "cancelled": 4,
+            "passRate": 0.89,
+            "openedPullRequests": 126,
+            "mergedPullRequests": 116,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "41s",
+              "p90": "58s"
+            },
+            "tokens": "3446655",
+            "costUsd": 27.23,
+            "hasCost": true,
+            "medianCostUsd": 0.05,
+            "costUnknown": 0
+          },
+          {
+            "step": "merge-gate",
+            "harness": "claude",
+            "model": "haiku",
+            "runs": 178,
+            "steps": 178,
+            "passed": 154,
+            "failed": 20,
+            "cancelled": 4,
+            "passRate": 0.89,
+            "openedPullRequests": 126,
+            "mergedPullRequests": 116,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "38s",
+              "p90": "61s"
+            },
+            "tokens": "2067993",
+            "costUsd": 21.78,
+            "hasCost": true,
+            "medianCostUsd": 0.03,
+            "costUnknown": 0
+          },
+          {
+            "step": "review",
+            "harness": "codex",
+            "model": "gpt-5-codex",
+            "runs": 5,
+            "steps": 10,
+            "passed": 5,
+            "failed": 0,
+            "cancelled": 0,
+            "passRate": 1,
+            "openedPullRequests": 4,
+            "mergedPullRequests": 3,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "288s",
+              "p90": "401s"
+            },
+            "tokens": "4135986",
+            "costUsd": 0,
+            "hasCost": false,
+            "costUnknown": 5
+          }
+        ],
+        "pullRequests": {
+          "opened": 233,
+          "merged": 213,
+          "mergeRate": 0.91
+        },
+        "mergeGate": {
+          "evaluated": 126,
+          "approved": 103,
+          "autoMerged": 93,
+          "heldPolicy": 15,
+          "heldTripwire": 8,
+          "lowRisk": 101,
+          "mediumRisk": 20,
+          "highRisk": 5
+        },
+        "cycle": {
+          "merged": 213,
+          "reviewed": 60,
+          "toMerge": {
+            "median": "2460s",
+            "p90": "7920s"
+          },
+          "toPullRequest": {
+            "median": "930s",
+            "p90": "1740s"
+          },
+          "toReview": {
+            "median": "1380s",
+            "p90": "5100s"
+          },
+          "reviewToMerge": {
+            "median": "660s",
+            "p90": "2880s"
+          }
+        },
+        "touches": {
+          "replies": 9,
+          "reruns": 6,
+          "reviews": 26,
+          "perPullRequest": 0.35
+        },
+        "steward": {
+          "retries": 10,
+          "rescued": 6
+        },
+        "steps": [
+          "checkout",
+          "implement",
+          "merge",
+          "merge-gate",
+          "publish",
+          "test",
+          "review",
+          "revise"
+        ],
+        "context": {
+          "tokens": "1791560",
+          "runs": 178
+        }
+      }
+    },
+    "GET /api/jidoka.v1.InsightsService/GetStats {\"days\":90}": {
+      "body": {
+        "days": 90,
+        "repositories": [
+          "acme/api",
+          "acme/docs",
+          "acme/web"
+        ],
+        "jobs": {
+          "total": 468,
+          "active": 2,
+          "waiting": 1,
+          "done": 385,
+          "failed": 76,
+          "cancelled": 4
+        },
+        "runs": {
+          "total": 483,
+          "succeeded": 403,
+          "failed": 76,
+          "cancelled": 4
+        },
+        "successRate": 0.84,
+        "runTime": {
+          "median": "812s",
+          "p90": "1620s"
+        },
+        "waitTime": {
+          "median": "4.2s",
+          "p90": "31s"
+        },
+        "tokens": "179226060",
+        "costUsd": 1415.9,
+        "hasCost": true,
+        "costUnknown": 5,
+        "costPerMergedPr": 4.72,
+        "monthSpend": {
+          "month": "2026-06",
+          "costUsd": 36.42,
+          "hasCost": true,
+          "tokens": "4610100",
+          "runs": 11,
+          "costUnknown": 0,
+          "mergedPullRequests": 10,
+          "costPerMergedPullRequest": 3.64
+        },
+        "daily": [
+          {
+            "day": "2026-03-04",
+            "jobs": 1,
+            "succeeded": 2,
+            "failed": 1,
+            "cancelled": 0,
+            "opened": 1,
+            "merged": 0,
+            "costUsd": 5.56,
+            "hasCost": true,
+            "tokens": "703725",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 2,
+              "implement": 2,
+              "publish": 2,
+              "merge-gate": 2,
+              "merge": 2,
+              "test": 1
+            },
+            "context": {
+              "tokens": "18400",
+              "runs": 2
+            }
+          },
+          {
+            "day": "2026-03-05",
+            "jobs": 7,
+            "succeeded": 7,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 6,
+            "merged": 5,
+            "costUsd": 22.4,
+            "hasCost": true,
+            "tokens": "2835750",
+            "costUnknown": 1,
+            "touches": 1,
+            "steps": {
+              "checkout": 7,
+              "implement": 7,
+              "publish": 7,
+              "merge-gate": 7,
+              "merge": 7,
+              "review": 1,
+              "revise": 1,
+              "test": 4
+            },
+            "context": {
+              "tokens": "83340",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-03-06",
+            "jobs": 4,
+            "succeeded": 4,
+            "failed": 0,
+            "cancelled": 1,
+            "opened": 4,
+            "merged": 3,
+            "costUsd": 14.96,
+            "hasCost": true,
+            "tokens": "1892775",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 5,
+              "implement": 4,
+              "publish": 4,
+              "merge-gate": 4,
+              "merge": 4,
+              "test": 2
+            },
+            "context": {
+              "tokens": "65240",
+              "runs": 7
+            }
+          },
+          {
+            "day": "2026-03-07",
+            "jobs": 7,
+            "succeeded": 6,
+            "failed": 2,
+            "cancelled": 0,
+            "opened": 5,
+            "merged": 4,
+            "costUsd": 20.71,
+            "hasCost": true,
+            "tokens": "2622300",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 7,
+              "implement": 7,
+              "publish": 6,
+              "merge-gate": 6,
+              "merge": 6,
+              "test": 3
+            },
+            "context": {
+              "tokens": "84420",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-03-08",
+            "jobs": 4,
+            "succeeded": 5,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 4,
+            "merged": 4,
+            "costUsd": 17.05,
+            "hasCost": true,
+            "tokens": "2159325",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 5,
+              "implement": 5,
+              "publish": 5,
+              "merge-gate": 5,
+              "merge": 5,
+              "test": 3
+            },
+            "context": {
+              "tokens": "66080",
+              "runs": 7
+            }
+          },
+          {
+            "day": "2026-03-09",
+            "jobs": 6,
+            "succeeded": 5,
+            "failed": 2,
+            "cancelled": 0,
+            "opened": 4,
+            "merged": 4,
+            "costUsd": 19.95,
+            "hasCost": true,
+            "tokens": "2524875",
+            "costUnknown": 1,
+            "touches": 1,
+            "steps": {
+              "checkout": 7,
+              "implement": 7,
+              "publish": 5,
+              "merge-gate": 5,
+              "merge": 5,
+              "review": 1,
+              "revise": 1,
+              "test": 3
+            },
+            "context": {
+              "tokens": "85500",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-03-10",
+            "jobs": 0,
+            "succeeded": 0,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 0,
+            "merged": 0,
+            "costUsd": 0.65,
+            "hasCost": false,
+            "tokens": "81900",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {}
+          },
+          {
+            "day": "2026-03-11",
+            "jobs": 0,
+            "succeeded": 1,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 0,
+            "merged": 0,
+            "costUsd": 2.92,
+            "hasCost": true,
+            "tokens": "368925",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 1,
+              "implement": 1,
+              "publish": 1,
+              "merge-gate": 1,
+              "merge": 1,
+              "test": 1
+            },
+            "context": {
+              "tokens": "9620",
+              "runs": 1
+            }
+          },
+          {
+            "day": "2026-03-12",
+            "jobs": 4,
+            "succeeded": 2,
+            "failed": 2,
+            "cancelled": 0,
+            "opened": 2,
+            "merged": 2,
+            "costUsd": 9.74,
+            "hasCost": true,
+            "tokens": "1233450",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 4,
+              "implement": 4,
+              "publish": 2,
+              "merge-gate": 2,
+              "merge": 2,
+              "test": 2
+            },
+            "context": {
+              "tokens": "48400",
+              "runs": 5
+            }
+          },
+          {
+            "day": "2026-03-13",
+            "jobs": 6,
+            "succeeded": 5,
+            "failed": 3,
+            "cancelled": 0,
+            "opened": 4,
+            "merged": 4,
+            "costUsd": 19.3,
+            "hasCost": true,
+            "tokens": "2442975",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 7,
+              "implement": 7,
+              "publish": 5,
+              "merge-gate": 5,
+              "merge": 5,
+              "test": 3
+            },
+            "context": {
+              "tokens": "87660",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-03-14",
+            "jobs": 4,
+            "succeeded": 2,
+            "failed": 2,
+            "cancelled": 1,
+            "opened": 1,
+            "merged": 1,
+            "costUsd": 6.99,
+            "hasCost": true,
+            "tokens": "885000",
+            "costUnknown": 1,
+            "touches": 0,
+            "steps": {
+              "checkout": 4,
+              "implement": 3,
+              "publish": 2,
+              "merge-gate": 2,
+              "merge": 2,
+              "review": 1,
+              "revise": 1,
+              "test": 1
+            },
+            "context": {
+              "tokens": "49000",
+              "runs": 5
+            }
+          },
+          {
+            "day": "2026-03-15",
+            "jobs": 5,
+            "succeeded": 4,
+            "failed": 0,
+            "cancelled": 1,
+            "opened": 4,
+            "merged": 4,
+            "costUsd": 15.33,
+            "hasCost": true,
+            "tokens": "1940550",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 5,
+              "implement": 4,
+              "publish": 4,
+              "merge-gate": 4,
+              "merge": 4,
+              "test": 2
+            },
+            "context": {
+              "tokens": "69020",
+              "runs": 7
+            }
+          },
+          {
+            "day": "2026-03-16",
+            "jobs": 8,
+            "succeeded": 8,
+            "failed": 1,
+            "cancelled": 0,
+            "opened": 8,
+            "merged": 8,
+            "costUsd": 27.32,
+            "hasCost": true,
+            "tokens": "3457575",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 8,
+              "implement": 8,
+              "publish": 8,
+              "merge-gate": 8,
+              "merge": 8,
+              "test": 4
+            },
+            "context": {
+              "tokens": "109120",
+              "runs": 11
+            }
+          },
+          {
+            "day": "2026-03-17",
+            "jobs": 2,
+            "succeeded": 2,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 1,
+            "merged": 1,
+            "costUsd": 5.29,
+            "hasCost": true,
+            "tokens": "669600",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 2,
+              "implement": 2,
+              "publish": 2,
+              "merge-gate": 2,
+              "merge": 2,
+              "test": 1
+            },
+            "context": {
+              "tokens": "19960",
+              "runs": 2
+            }
+          },
+          {
+            "day": "2026-03-18",
+            "jobs": 2,
+            "succeeded": 2,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 2,
+            "merged": 2,
+            "costUsd": 7.56,
+            "hasCost": true,
+            "tokens": "956625",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 2,
+              "implement": 2,
+              "publish": 2,
+              "merge-gate": 2,
+              "merge": 2,
+              "test": 2
+            },
+            "context": {
+              "tokens": "30120",
+              "runs": 3
+            }
+          },
+          {
+            "day": "2026-03-19",
+            "jobs": 5,
+            "succeeded": 5,
+            "failed": 1,
+            "cancelled": 0,
+            "opened": 4,
+            "merged": 4,
+            "costUsd": 17.12,
+            "hasCost": true,
+            "tokens": "2166150",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 5,
+              "implement": 5,
+              "publish": 5,
+              "merge-gate": 5,
+              "merge": 5,
+              "test": 3
+            },
+            "context": {
+              "tokens": "70700",
+              "runs": 7
+            }
+          },
+          {
+            "day": "2026-03-20",
+            "jobs": 7,
+            "succeeded": 6,
+            "failed": 1,
+            "cancelled": 0,
+            "opened": 5,
+            "merged": 4,
+            "costUsd": 21.36,
+            "hasCost": true,
+            "tokens": "2704200",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 7,
+              "implement": 7,
+              "publish": 6,
+              "merge-gate": 6,
+              "merge": 6,
+              "test": 3
+            },
+            "context": {
+              "tokens": "91440",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-03-21",
+            "jobs": 4,
+            "succeeded": 5,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 4,
+            "merged": 4,
+            "costUsd": 17.71,
+            "hasCost": true,
+            "tokens": "2241225",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 5,
+              "implement": 5,
+              "publish": 5,
+              "merge-gate": 5,
+              "merge": 5,
+              "test": 3
+            },
+            "context": {
+              "tokens": "71540",
+              "runs": 7
+            }
+          },
+          {
+            "day": "2026-03-22",
+            "jobs": 7,
+            "succeeded": 7,
+            "failed": 1,
+            "cancelled": 0,
+            "opened": 6,
+            "merged": 5,
+            "costUsd": 22.4,
+            "hasCost": true,
+            "tokens": "2835750",
+            "costUnknown": 1,
+            "touches": 1,
+            "steps": {
+              "checkout": 7,
+              "implement": 7,
+              "publish": 7,
+              "merge-gate": 7,
+              "merge": 7,
+              "review": 1,
+              "revise": 1,
+              "test": 4
+            },
+            "context": {
+              "tokens": "92520",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-03-23",
+            "jobs": 4,
+            "succeeded": 4,
+            "failed": 0,
+            "cancelled": 1,
+            "opened": 4,
+            "merged": 3,
+            "costUsd": 14.96,
+            "hasCost": true,
+            "tokens": "1892775",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 5,
+              "implement": 4,
+              "publish": 4,
+              "merge-gate": 4,
+              "merge": 4,
+              "test": 2
+            },
+            "context": {
+              "tokens": "72380",
+              "runs": 7
+            }
+          },
+          {
+            "day": "2026-03-24",
+            "jobs": 1,
+            "succeeded": 1,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 0,
+            "merged": 0,
+            "costUsd": 2.65,
+            "hasCost": true,
+            "tokens": "334800",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 1,
+              "implement": 1,
+              "publish": 1,
+              "merge-gate": 1,
+              "merge": 1,
+              "test": 1
+            },
+            "context": {
+              "tokens": "10400",
+              "runs": 1
+            }
+          },
+          {
+            "day": "2026-03-25",
+            "jobs": 1,
+            "succeeded": 2,
+            "failed": 1,
+            "cancelled": 0,
+            "opened": 1,
+            "merged": 0,
+            "costUsd": 4.91,
+            "hasCost": true,
+            "tokens": "621825",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 2,
+              "implement": 2,
+              "publish": 2,
+              "merge-gate": 2,
+              "merge": 2,
+              "test": 1
+            },
+            "context": {
+              "tokens": "20920",
+              "runs": 2
+            }
+          },
+          {
+            "day": "2026-03-26",
+            "jobs": 6,
+            "succeeded": 5,
+            "failed": 2,
+            "cancelled": 0,
+            "opened": 4,
+            "merged": 4,
+            "costUsd": 19.95,
+            "hasCost": true,
+            "tokens": "2524875",
+            "costUnknown": 1,
+            "touches": 1,
+            "steps": {
+              "checkout": 7,
+              "implement": 7,
+              "publish": 5,
+              "merge-gate": 5,
+              "merge": 5,
+              "review": 1,
+              "revise": 1,
+              "test": 3
+            },
+            "context": {
+              "tokens": "94680",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-03-27",
+            "jobs": 4,
+            "succeeded": 2,
+            "failed": 2,
+            "cancelled": 0,
+            "opened": 2,
+            "merged": 2,
+            "costUsd": 10.06,
+            "hasCost": true,
+            "tokens": "1274400",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 4,
+              "implement": 4,
+              "publish": 2,
+              "merge-gate": 2,
+              "merge": 2,
+              "test": 2
+            },
+            "context": {
+              "tokens": "52900",
+              "runs": 5
+            }
+          },
+          {
+            "day": "2026-03-28",
+            "jobs": 6,
+            "succeeded": 5,
+            "failed": 3,
+            "cancelled": 0,
+            "opened": 4,
+            "merged": 4,
+            "costUsd": 19.62,
+            "hasCost": true,
+            "tokens": "2483925",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 7,
+              "implement": 7,
+              "publish": 5,
+              "merge-gate": 5,
+              "merge": 5,
+              "test": 3
+            },
+            "context": {
+              "tokens": "95760",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-03-29",
+            "jobs": 4,
+            "succeeded": 2,
+            "failed": 2,
+            "cancelled": 0,
+            "opened": 2,
+            "merged": 2,
+            "costUsd": 9.74,
+            "hasCost": true,
+            "tokens": "1233450",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 4,
+              "implement": 4,
+              "publish": 2,
+              "merge-gate": 2,
+              "merge": 2,
+              "test": 2
+            },
+            "context": {
+              "tokens": "53500",
+              "runs": 5
+            }
+          },
+          {
+            "day": "2026-03-30",
+            "jobs": 6,
+            "succeeded": 5,
+            "failed": 2,
+            "cancelled": 0,
+            "opened": 4,
+            "merged": 4,
+            "costUsd": 19.3,
+            "hasCost": true,
+            "tokens": "2442975",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 7,
+              "implement": 7,
+              "publish": 5,
+              "merge-gate": 5,
+              "merge": 5,
+              "test": 3
+            },
+            "context": {
+              "tokens": "96840",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-03-31",
+            "jobs": 0,
+            "succeeded": 0,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 0,
+            "merged": 0,
+            "costUsd": 0.0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {}
+          },
+          {
+            "day": "2026-04-01",
+            "jobs": 2,
+            "succeeded": 2,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 1,
+            "merged": 1,
+            "costUsd": 5.61,
+            "hasCost": true,
+            "tokens": "710550",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 2,
+              "implement": 2,
+              "publish": 2,
+              "merge-gate": 2,
+              "merge": 2,
+              "test": 1
+            },
+            "context": {
+              "tokens": "21760",
+              "runs": 2
+            }
+          },
+          {
+            "day": "2026-04-02",
+            "jobs": 8,
+            "succeeded": 8,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 8,
+            "merged": 8,
+            "costUsd": 27.32,
+            "hasCost": true,
+            "tokens": "3457575",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 8,
+              "implement": 8,
+              "publish": 8,
+              "merge-gate": 8,
+              "merge": 8,
+              "test": 4
+            },
+            "context": {
+              "tokens": "120340",
+              "runs": 11
+            }
+          },
+          {
+            "day": "2026-04-03",
+            "jobs": 1,
+            "succeeded": 2,
+            "failed": 1,
+            "cancelled": 0,
+            "opened": 1,
+            "merged": 0,
+            "costUsd": 6.3,
+            "hasCost": true,
+            "tokens": "797555",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 2,
+              "implement": 2,
+              "publish": 2,
+              "merge-gate": 2,
+              "merge": 2,
+              "test": 1
+            },
+            "context": {
+              "tokens": "18400",
+              "runs": 2
+            }
+          },
+          {
+            "day": "2026-04-04",
+            "jobs": 8,
+            "succeeded": 8,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 7,
+            "merged": 6,
+            "costUsd": 25.39,
+            "hasCost": true,
+            "tokens": "3213850",
+            "costUnknown": 1,
+            "touches": 1,
+            "steps": {
+              "checkout": 8,
+              "implement": 8,
+              "publish": 8,
+              "merge-gate": 8,
+              "merge": 8,
+              "review": 1,
+              "revise": 1,
+              "test": 4
+            },
+            "context": {
+              "tokens": "83340",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-04-05",
+            "jobs": 5,
+            "succeeded": 5,
+            "failed": 0,
+            "cancelled": 1,
+            "opened": 4,
+            "merged": 3,
+            "costUsd": 16.95,
+            "hasCost": true,
+            "tokens": "2145145",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 6,
+              "implement": 5,
+              "publish": 5,
+              "merge-gate": 5,
+              "merge": 5,
+              "test": 3
+            },
+            "context": {
+              "tokens": "65240",
+              "runs": 7
+            }
+          },
+          {
+            "day": "2026-04-06",
+            "jobs": 8,
+            "succeeded": 7,
+            "failed": 1,
+            "cancelled": 0,
+            "opened": 6,
+            "merged": 5,
+            "costUsd": 23.48,
+            "hasCost": true,
+            "tokens": "2971940",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 8,
+              "implement": 8,
+              "publish": 7,
+              "merge-gate": 7,
+              "merge": 7,
+              "test": 3
+            },
+            "context": {
+              "tokens": "84420",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-04-07",
+            "jobs": 5,
+            "succeeded": 6,
+            "failed": 1,
+            "cancelled": 0,
+            "opened": 5,
+            "merged": 4,
+            "costUsd": 19.33,
+            "hasCost": true,
+            "tokens": "2447235",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 6,
+              "implement": 6,
+              "publish": 6,
+              "merge-gate": 6,
+              "merge": 6,
+              "test": 3
+            },
+            "context": {
+              "tokens": "66080",
+              "runs": 7
+            }
+          },
+          {
+            "day": "2026-04-08",
+            "jobs": 7,
+            "succeeded": 6,
+            "failed": 2,
+            "cancelled": 0,
+            "opened": 5,
+            "merged": 5,
+            "costUsd": 22.61,
+            "hasCost": true,
+            "tokens": "2861525",
+            "costUnknown": 1,
+            "touches": 1,
+            "steps": {
+              "checkout": 8,
+              "implement": 8,
+              "publish": 6,
+              "merge-gate": 6,
+              "merge": 6,
+              "review": 1,
+              "revise": 1,
+              "test": 3
+            },
+            "context": {
+              "tokens": "85500",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-04-09",
+            "jobs": 0,
+            "succeeded": 0,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 0,
+            "merged": 0,
+            "costUsd": 0.73,
+            "hasCost": false,
+            "tokens": "92820",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {}
+          },
+          {
+            "day": "2026-04-10",
+            "jobs": 0,
+            "succeeded": 1,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 0,
+            "merged": 0,
+            "costUsd": 3.31,
+            "hasCost": true,
+            "tokens": "418115",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 1,
+              "implement": 1,
+              "publish": 1,
+              "merge-gate": 1,
+              "merge": 1,
+              "test": 1
+            },
+            "context": {
+              "tokens": "9620",
+              "runs": 1
+            }
+          },
+          {
+            "day": "2026-04-11",
+            "jobs": 4,
+            "succeeded": 3,
+            "failed": 3,
+            "cancelled": 0,
+            "opened": 2,
+            "merged": 2,
+            "costUsd": 11.04,
+            "hasCost": true,
+            "tokens": "1397910",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 4,
+              "implement": 4,
+              "publish": 3,
+              "merge-gate": 3,
+              "merge": 3,
+              "test": 2
+            },
+            "context": {
+              "tokens": "48400",
+              "runs": 5
+            }
+          },
+          {
+            "day": "2026-04-12",
+            "jobs": 7,
+            "succeeded": 6,
+            "failed": 2,
+            "cancelled": 0,
+            "opened": 5,
+            "merged": 5,
+            "costUsd": 21.87,
+            "hasCost": true,
+            "tokens": "2768705",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 8,
+              "implement": 8,
+              "publish": 6,
+              "merge-gate": 6,
+              "merge": 6,
+              "test": 3
+            },
+            "context": {
+              "tokens": "87660",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-04-13",
+            "jobs": 4,
+            "succeeded": 2,
+            "failed": 2,
+            "cancelled": 1,
+            "opened": 1,
+            "merged": 1,
+            "costUsd": 7.92,
+            "hasCost": true,
+            "tokens": "1003000",
+            "costUnknown": 1,
+            "touches": 0,
+            "steps": {
+              "checkout": 4,
+              "implement": 3,
+              "publish": 2,
+              "merge-gate": 2,
+              "merge": 2,
+              "review": 1,
+              "revise": 1,
+              "test": 1
+            },
+            "context": {
+              "tokens": "49000",
+              "runs": 5
+            }
+          },
+          {
+            "day": "2026-04-14",
+            "jobs": 6,
+            "succeeded": 5,
+            "failed": 0,
+            "cancelled": 1,
+            "opened": 4,
+            "merged": 4,
+            "costUsd": 17.37,
+            "hasCost": true,
+            "tokens": "2199290",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 6,
+              "implement": 5,
+              "publish": 5,
+              "merge-gate": 5,
+              "merge": 5,
+              "test": 3
+            },
+            "context": {
+              "tokens": "69020",
+              "runs": 7
+            }
+          },
+          {
+            "day": "2026-04-15",
+            "jobs": 8,
+            "succeeded": 9,
+            "failed": 1,
+            "cancelled": 0,
+            "opened": 8,
+            "merged": 8,
+            "costUsd": 30.96,
+            "hasCost": true,
+            "tokens": "3918585",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 9,
+              "implement": 9,
+              "publish": 9,
+              "merge-gate": 9,
+              "merge": 9,
+              "test": 5
+            },
+            "context": {
+              "tokens": "109120",
+              "runs": 11
+            }
+          },
+          {
+            "day": "2026-04-16",
+            "jobs": 2,
+            "succeeded": 2,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 1,
+            "merged": 1,
+            "costUsd": 5.99,
+            "hasCost": true,
+            "tokens": "758880",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 2,
+              "implement": 2,
+              "publish": 2,
+              "merge-gate": 2,
+              "merge": 2,
+              "test": 1
+            },
+            "context": {
+              "tokens": "19960",
+              "runs": 2
+            }
+          },
+          {
+            "day": "2026-04-17",
+            "jobs": 2,
+            "succeeded": 3,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 2,
+            "merged": 2,
+            "costUsd": 8.57,
+            "hasCost": true,
+            "tokens": "1084175",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 3,
+              "implement": 3,
+              "publish": 3,
+              "merge-gate": 3,
+              "merge": 3,
+              "test": 2
+            },
+            "context": {
+              "tokens": "30120",
+              "runs": 3
+            }
+          },
+          {
+            "day": "2026-04-18",
+            "jobs": 6,
+            "succeeded": 6,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 5,
+            "merged": 5,
+            "costUsd": 19.4,
+            "hasCost": true,
+            "tokens": "2454970",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 6,
+              "implement": 6,
+              "publish": 6,
+              "merge-gate": 6,
+              "merge": 6,
+              "test": 3
+            },
+            "context": {
+              "tokens": "70700",
+              "runs": 7
+            }
+          },
+          {
+            "day": "2026-04-19",
+            "jobs": 8,
+            "succeeded": 7,
+            "failed": 2,
+            "cancelled": 0,
+            "opened": 6,
+            "merged": 5,
+            "costUsd": 24.21,
+            "hasCost": true,
+            "tokens": "3064760",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 8,
+              "implement": 8,
+              "publish": 7,
+              "merge-gate": 7,
+              "merge": 7,
+              "test": 3
+            },
+            "context": {
+              "tokens": "91440",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-04-20",
+            "jobs": 5,
+            "succeeded": 6,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 5,
+            "merged": 4,
+            "costUsd": 20.07,
+            "hasCost": true,
+            "tokens": "2540055",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 6,
+              "implement": 6,
+              "publish": 6,
+              "merge-gate": 6,
+              "merge": 6,
+              "test": 3
+            },
+            "context": {
+              "tokens": "71540",
+              "runs": 7
+            }
+          },
+          {
+            "day": "2026-04-21",
+            "jobs": 8,
+            "succeeded": 8,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 7,
+            "merged": 6,
+            "costUsd": 25.39,
+            "hasCost": true,
+            "tokens": "3213850",
+            "costUnknown": 1,
+            "touches": 1,
+            "steps": {
+              "checkout": 8,
+              "implement": 8,
+              "publish": 8,
+              "merge-gate": 8,
+              "merge": 8,
+              "review": 1,
+              "revise": 1,
+              "test": 4
+            },
+            "context": {
+              "tokens": "92520",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-04-22",
+            "jobs": 5,
+            "succeeded": 5,
+            "failed": 0,
+            "cancelled": 1,
+            "opened": 4,
+            "merged": 3,
+            "costUsd": 16.95,
+            "hasCost": true,
+            "tokens": "2145145",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 6,
+              "implement": 5,
+              "publish": 5,
+              "merge-gate": 5,
+              "merge": 5,
+              "test": 3
+            },
+            "context": {
+              "tokens": "72380",
+              "runs": 7
+            }
+          },
+          {
+            "day": "2026-04-23",
+            "jobs": 1,
+            "succeeded": 1,
+            "failed": 1,
+            "cancelled": 0,
+            "opened": 0,
+            "merged": 0,
+            "costUsd": 3.0,
+            "hasCost": true,
+            "tokens": "379440",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 1,
+              "implement": 1,
+              "publish": 1,
+              "merge-gate": 1,
+              "merge": 1,
+              "test": 1
+            },
+            "context": {
+              "tokens": "10400",
+              "runs": 1
+            }
+          },
+          {
+            "day": "2026-04-24",
+            "jobs": 1,
+            "succeeded": 2,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 1,
+            "merged": 0,
+            "costUsd": 5.57,
+            "hasCost": true,
+            "tokens": "704735",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 2,
+              "implement": 2,
+              "publish": 2,
+              "merge-gate": 2,
+              "merge": 2,
+              "test": 1
+            },
+            "context": {
+              "tokens": "20920",
+              "runs": 2
+            }
+          },
+          {
+            "day": "2026-04-25",
+            "jobs": 7,
+            "succeeded": 6,
+            "failed": 2,
+            "cancelled": 0,
+            "opened": 5,
+            "merged": 5,
+            "costUsd": 22.61,
+            "hasCost": true,
+            "tokens": "2861525",
+            "costUnknown": 1,
+            "touches": 1,
+            "steps": {
+              "checkout": 8,
+              "implement": 8,
+              "publish": 6,
+              "merge-gate": 6,
+              "merge": 6,
+              "review": 1,
+              "revise": 1,
+              "test": 3
+            },
+            "context": {
+              "tokens": "94680",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-04-26",
+            "jobs": 4,
+            "succeeded": 3,
+            "failed": 2,
+            "cancelled": 0,
+            "opened": 2,
+            "merged": 2,
+            "costUsd": 11.41,
+            "hasCost": true,
+            "tokens": "1444320",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 4,
+              "implement": 4,
+              "publish": 3,
+              "merge-gate": 3,
+              "merge": 3,
+              "test": 2
+            },
+            "context": {
+              "tokens": "52900",
+              "runs": 5
+            }
+          },
+          {
+            "day": "2026-04-27",
+            "jobs": 7,
+            "succeeded": 6,
+            "failed": 3,
+            "cancelled": 0,
+            "opened": 5,
+            "merged": 5,
+            "costUsd": 22.24,
+            "hasCost": true,
+            "tokens": "2815115",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 8,
+              "implement": 8,
+              "publish": 6,
+              "merge-gate": 6,
+              "merge": 6,
+              "test": 3
+            },
+            "context": {
+              "tokens": "95760",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-04-28",
+            "jobs": 4,
+            "succeeded": 3,
+            "failed": 2,
+            "cancelled": 0,
+            "opened": 2,
+            "merged": 2,
+            "costUsd": 11.04,
+            "hasCost": true,
+            "tokens": "1397910",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 4,
+              "implement": 4,
+              "publish": 3,
+              "merge-gate": 3,
+              "merge": 3,
+              "test": 2
+            },
+            "context": {
+              "tokens": "53500",
+              "runs": 5
+            }
+          },
+          {
+            "day": "2026-04-29",
+            "jobs": 7,
+            "succeeded": 6,
+            "failed": 2,
+            "cancelled": 0,
+            "opened": 5,
+            "merged": 5,
+            "costUsd": 21.87,
+            "hasCost": true,
+            "tokens": "2768705",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 8,
+              "implement": 8,
+              "publish": 6,
+              "merge-gate": 6,
+              "merge": 6,
+              "test": 3
+            },
+            "context": {
+              "tokens": "96840",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-04-30",
+            "jobs": 0,
+            "succeeded": 0,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 0,
+            "merged": 0,
+            "costUsd": 0.0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {}
+          },
+          {
+            "day": "2026-05-01",
+            "jobs": 2,
+            "succeeded": 2,
+            "failed": 1,
+            "cancelled": 0,
+            "opened": 1,
+            "merged": 1,
+            "costUsd": 6.36,
+            "hasCost": true,
+            "tokens": "805290",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 2,
+              "implement": 2,
+              "publish": 2,
+              "merge-gate": 2,
+              "merge": 2,
+              "test": 1
+            },
+            "context": {
+              "tokens": "21760",
+              "runs": 2
+            }
+          },
+          {
+            "day": "2026-05-02",
+            "jobs": 8,
+            "succeeded": 9,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 8,
+            "merged": 8,
+            "costUsd": 30.96,
+            "hasCost": true,
+            "tokens": "3918585",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 9,
+              "implement": 9,
+              "publish": 9,
+              "merge-gate": 9,
+              "merge": 9,
+              "test": 5
+            },
+            "context": {
+              "tokens": "120340",
+              "runs": 11
+            }
+          },
+          {
+            "day": "2026-05-03",
+            "jobs": 1,
+            "succeeded": 2,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 1,
+            "merged": 0,
+            "costUsd": 7.41,
+            "hasCost": true,
+            "tokens": "938300",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 2,
+              "implement": 2,
+              "publish": 2,
+              "merge-gate": 2,
+              "merge": 2,
+              "test": 1
+            },
+            "context": {
+              "tokens": "18400",
+              "runs": 2
+            }
+          },
+          {
+            "day": "2026-05-04",
+            "jobs": 9,
+            "succeeded": 9,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 8,
+            "merged": 7,
+            "costUsd": 29.87,
+            "hasCost": true,
+            "tokens": "3781000",
+            "costUnknown": 1,
+            "touches": 1,
+            "steps": {
+              "checkout": 9,
+              "implement": 9,
+              "publish": 9,
+              "merge-gate": 9,
+              "merge": 9,
+              "review": 1,
+              "revise": 1,
+              "test": 5
+            },
+            "context": {
+              "tokens": "83340",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-05-05",
+            "jobs": 6,
+            "succeeded": 6,
+            "failed": 0,
+            "cancelled": 1,
+            "opened": 5,
+            "merged": 4,
+            "costUsd": 19.94,
+            "hasCost": true,
+            "tokens": "2523700",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 7,
+              "implement": 6,
+              "publish": 6,
+              "merge-gate": 6,
+              "merge": 6,
+              "test": 3
+            },
+            "context": {
+              "tokens": "65240",
+              "runs": 7
+            }
+          },
+          {
+            "day": "2026-05-06",
+            "jobs": 9,
+            "succeeded": 8,
+            "failed": 1,
+            "cancelled": 0,
+            "opened": 7,
+            "merged": 6,
+            "costUsd": 27.62,
+            "hasCost": true,
+            "tokens": "3496400",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 9,
+              "implement": 9,
+              "publish": 8,
+              "merge-gate": 8,
+              "merge": 8,
+              "test": 4
+            },
+            "context": {
+              "tokens": "84420",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-05-07",
+            "jobs": 6,
+            "succeeded": 7,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 6,
+            "merged": 5,
+            "costUsd": 22.74,
+            "hasCost": true,
+            "tokens": "2879100",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 7,
+              "implement": 7,
+              "publish": 7,
+              "merge-gate": 7,
+              "merge": 7,
+              "test": 4
+            },
+            "context": {
+              "tokens": "66080",
+              "runs": 7
+            }
+          },
+          {
+            "day": "2026-05-08",
+            "jobs": 8,
+            "succeeded": 7,
+            "failed": 2,
+            "cancelled": 0,
+            "opened": 6,
+            "merged": 6,
+            "costUsd": 26.6,
+            "hasCost": true,
+            "tokens": "3366500",
+            "costUnknown": 1,
+            "touches": 1,
+            "steps": {
+              "checkout": 9,
+              "implement": 9,
+              "publish": 7,
+              "merge-gate": 7,
+              "merge": 7,
+              "review": 1,
+              "revise": 1,
+              "test": 4
+            },
+            "context": {
+              "tokens": "85500",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-05-09",
+            "jobs": 0,
+            "succeeded": 0,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 0,
+            "merged": 0,
+            "costUsd": 0.86,
+            "hasCost": false,
+            "tokens": "109200",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {}
+          },
+          {
+            "day": "2026-05-10",
+            "jobs": 0,
+            "succeeded": 1,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 0,
+            "merged": 0,
+            "costUsd": 3.89,
+            "hasCost": true,
+            "tokens": "491900",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 1,
+              "implement": 1,
+              "publish": 1,
+              "merge-gate": 1,
+              "merge": 1,
+              "test": 1
+            },
+            "context": {
+              "tokens": "9620",
+              "runs": 1
+            }
+          },
+          {
+            "day": "2026-05-11",
+            "jobs": 5,
+            "succeeded": 3,
+            "failed": 2,
+            "cancelled": 0,
+            "opened": 2,
+            "merged": 2,
+            "costUsd": 12.99,
+            "hasCost": true,
+            "tokens": "1644600",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 5,
+              "implement": 5,
+              "publish": 3,
+              "merge-gate": 3,
+              "merge": 3,
+              "test": 2
+            },
+            "context": {
+              "tokens": "48400",
+              "runs": 5
+            }
+          },
+          {
+            "day": "2026-05-12",
+            "jobs": 8,
+            "succeeded": 7,
+            "failed": 2,
+            "cancelled": 0,
+            "opened": 6,
+            "merged": 6,
+            "costUsd": 25.73,
+            "hasCost": true,
+            "tokens": "3257300",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 9,
+              "implement": 9,
+              "publish": 7,
+              "merge-gate": 7,
+              "merge": 7,
+              "test": 4
+            },
+            "context": {
+              "tokens": "87660",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-05-13",
+            "jobs": 5,
+            "succeeded": 2,
+            "failed": 2,
+            "cancelled": 1,
+            "opened": 1,
+            "merged": 1,
+            "costUsd": 9.32,
+            "hasCost": true,
+            "tokens": "1180000",
+            "costUnknown": 1,
+            "touches": 0,
+            "steps": {
+              "checkout": 5,
+              "implement": 4,
+              "publish": 2,
+              "merge-gate": 2,
+              "merge": 2,
+              "review": 1,
+              "revise": 1,
+              "test": 1
+            },
+            "context": {
+              "tokens": "49000",
+              "runs": 5
+            }
+          },
+          {
+            "day": "2026-05-14",
+            "jobs": 7,
+            "succeeded": 6,
+            "failed": 0,
+            "cancelled": 1,
+            "opened": 5,
+            "merged": 5,
+            "costUsd": 20.44,
+            "hasCost": true,
+            "tokens": "2587400",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 7,
+              "implement": 6,
+              "publish": 6,
+              "merge-gate": 6,
+              "merge": 6,
+              "test": 3
+            },
+            "context": {
+              "tokens": "69020",
+              "runs": 7
+            }
+          },
+          {
+            "day": "2026-05-15",
+            "jobs": 10,
+            "succeeded": 11,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 10,
+            "merged": 10,
+            "costUsd": 36.42,
+            "hasCost": true,
+            "tokens": "4610100",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 11,
+              "implement": 11,
+              "publish": 11,
+              "merge-gate": 11,
+              "merge": 11,
+              "test": 6
+            },
+            "context": {
+              "tokens": "109120",
+              "runs": 11
+            }
+          },
+          {
+            "day": "2026-05-16",
+            "jobs": 2,
+            "succeeded": 2,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 1,
+            "merged": 1,
+            "costUsd": 7.05,
+            "hasCost": true,
+            "tokens": "892800",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 2,
+              "implement": 2,
+              "publish": 2,
+              "merge-gate": 2,
+              "merge": 2,
+              "test": 1
+            },
+            "context": {
+              "tokens": "19960",
+              "runs": 2
+            }
+          },
+          {
+            "day": "2026-05-17",
+            "jobs": 2,
+            "succeeded": 3,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 2,
+            "merged": 2,
+            "costUsd": 10.08,
+            "hasCost": true,
+            "tokens": "1275500",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 3,
+              "implement": 3,
+              "publish": 3,
+              "merge-gate": 3,
+              "merge": 3,
+              "test": 2
+            },
+            "context": {
+              "tokens": "30120",
+              "runs": 3
+            }
+          },
+          {
+            "day": "2026-05-18",
+            "jobs": 7,
+            "succeeded": 7,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 6,
+            "merged": 6,
+            "costUsd": 22.82,
+            "hasCost": true,
+            "tokens": "2888200",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 7,
+              "implement": 7,
+              "publish": 7,
+              "merge-gate": 7,
+              "merge": 7,
+              "test": 4
+            },
+            "context": {
+              "tokens": "70700",
+              "runs": 7
+            }
+          },
+          {
+            "day": "2026-05-19",
+            "jobs": 9,
+            "succeeded": 8,
+            "failed": 1,
+            "cancelled": 0,
+            "opened": 7,
+            "merged": 6,
+            "costUsd": 28.48,
+            "hasCost": true,
+            "tokens": "3605600",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 9,
+              "implement": 9,
+              "publish": 8,
+              "merge-gate": 8,
+              "merge": 8,
+              "test": 4
+            },
+            "context": {
+              "tokens": "91440",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-05-20",
+            "jobs": 6,
+            "succeeded": 7,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 6,
+            "merged": 5,
+            "costUsd": 23.61,
+            "hasCost": true,
+            "tokens": "2988300",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 7,
+              "implement": 7,
+              "publish": 7,
+              "merge-gate": 7,
+              "merge": 7,
+              "test": 4
+            },
+            "context": {
+              "tokens": "71540",
+              "runs": 7
+            }
+          },
+          {
+            "day": "2026-05-21",
+            "jobs": 9,
+            "succeeded": 9,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 8,
+            "merged": 7,
+            "costUsd": 29.87,
+            "hasCost": true,
+            "tokens": "3781000",
+            "costUnknown": 1,
+            "touches": 1,
+            "steps": {
+              "checkout": 9,
+              "implement": 9,
+              "publish": 9,
+              "merge-gate": 9,
+              "merge": 9,
+              "review": 1,
+              "revise": 1,
+              "test": 5
+            },
+            "context": {
+              "tokens": "92520",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-05-22",
+            "jobs": 6,
+            "succeeded": 6,
+            "failed": 0,
+            "cancelled": 1,
+            "opened": 5,
+            "merged": 4,
+            "costUsd": 19.94,
+            "hasCost": true,
+            "tokens": "2523700",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 7,
+              "implement": 6,
+              "publish": 6,
+              "merge-gate": 6,
+              "merge": 6,
+              "test": 3
+            },
+            "context": {
+              "tokens": "72380",
+              "runs": 7
+            }
+          },
+          {
+            "day": "2026-05-23",
+            "jobs": 1,
+            "succeeded": 1,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 0,
+            "merged": 0,
+            "costUsd": 3.53,
+            "hasCost": true,
+            "tokens": "446400",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 1,
+              "implement": 1,
+              "publish": 1,
+              "merge-gate": 1,
+              "merge": 1,
+              "test": 1
+            },
+            "context": {
+              "tokens": "10400",
+              "runs": 1
+            }
+          },
+          {
+            "day": "2026-05-24",
+            "jobs": 1,
+            "succeeded": 2,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 1,
+            "merged": 0,
+            "costUsd": 6.55,
+            "hasCost": true,
+            "tokens": "829100",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 2,
+              "implement": 2,
+              "publish": 2,
+              "merge-gate": 2,
+              "merge": 2,
+              "test": 1
+            },
+            "context": {
+              "tokens": "20920",
+              "runs": 2
+            }
+          },
+          {
+            "day": "2026-05-25",
+            "jobs": 8,
+            "succeeded": 7,
+            "failed": 2,
+            "cancelled": 0,
+            "opened": 6,
+            "merged": 6,
+            "costUsd": 26.6,
+            "hasCost": true,
+            "tokens": "3366500",
+            "costUnknown": 1,
+            "touches": 1,
+            "steps": {
+              "checkout": 9,
+              "implement": 9,
+              "publish": 7,
+              "merge-gate": 7,
+              "merge": 7,
+              "review": 1,
+              "revise": 1,
+              "test": 4
+            },
+            "context": {
+              "tokens": "94680",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-05-26",
+            "jobs": 5,
+            "succeeded": 3,
+            "failed": 2,
+            "cancelled": 0,
+            "opened": 2,
+            "merged": 2,
+            "costUsd": 13.42,
+            "hasCost": true,
+            "tokens": "1699200",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 5,
+              "implement": 5,
+              "publish": 3,
+              "merge-gate": 3,
+              "merge": 3,
+              "test": 2
+            },
+            "context": {
+              "tokens": "52900",
+              "runs": 5
+            }
+          },
+          {
+            "day": "2026-05-27",
+            "jobs": 8,
+            "succeeded": 7,
+            "failed": 2,
+            "cancelled": 0,
+            "opened": 6,
+            "merged": 6,
+            "costUsd": 26.16,
+            "hasCost": true,
+            "tokens": "3311900",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 9,
+              "implement": 9,
+              "publish": 7,
+              "merge-gate": 7,
+              "merge": 7,
+              "test": 4
+            },
+            "context": {
+              "tokens": "95760",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-05-28",
+            "jobs": 5,
+            "succeeded": 3,
+            "failed": 2,
+            "cancelled": 0,
+            "opened": 2,
+            "merged": 2,
+            "costUsd": 12.99,
+            "hasCost": true,
+            "tokens": "1644600",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 5,
+              "implement": 5,
+              "publish": 3,
+              "merge-gate": 3,
+              "merge": 3,
+              "test": 2
+            },
+            "context": {
+              "tokens": "53500",
+              "runs": 5
+            }
+          },
+          {
+            "day": "2026-05-29",
+            "jobs": 8,
+            "succeeded": 7,
+            "failed": 2,
+            "cancelled": 0,
+            "opened": 6,
+            "merged": 6,
+            "costUsd": 25.73,
+            "hasCost": true,
+            "tokens": "3257300",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 9,
+              "implement": 9,
+              "publish": 7,
+              "merge-gate": 7,
+              "merge": 7,
+              "test": 4
+            },
+            "context": {
+              "tokens": "96840",
+              "runs": 9
+            }
+          },
+          {
+            "day": "2026-05-30",
+            "jobs": 0,
+            "succeeded": 0,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 0,
+            "merged": 0,
+            "costUsd": 0,
+            "hasCost": false,
+            "tokens": "0",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {}
+          },
+          {
+            "day": "2026-05-31",
+            "jobs": 2,
+            "succeeded": 2,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 1,
+            "merged": 1,
+            "costUsd": 7.48,
+            "hasCost": true,
+            "tokens": "947400",
+            "costUnknown": 0,
+            "touches": 0,
+            "steps": {
+              "checkout": 2,
+              "implement": 2,
+              "publish": 2,
+              "merge-gate": 2,
+              "merge": 2,
+              "test": 1
+            },
+            "context": {
+              "tokens": "21760",
+              "runs": 2
+            }
+          },
+          {
+            "day": "2026-06-01",
+            "jobs": 10,
+            "succeeded": 11,
+            "failed": 0,
+            "cancelled": 0,
+            "opened": 10,
+            "merged": 10,
+            "costUsd": 36.42,
+            "hasCost": true,
+            "tokens": "4610100",
+            "costUnknown": 0,
+            "touches": 1,
+            "steps": {
+              "checkout": 11,
+              "implement": 11,
+              "publish": 11,
+              "merge-gate": 11,
+              "merge": 11,
+              "test": 6
+            },
+            "context": {
+              "tokens": "120340",
+              "runs": 11
+            }
+          }
+        ],
+        "byPipeline": [
+          {
+            "name": "default",
+            "jobs": {
+              "total": 101,
+              "active": 2,
+              "waiting": 0,
+              "done": 85,
+              "failed": 12,
+              "cancelled": 2
+            },
+            "runTime": "744s",
+            "runs": 110,
+            "tokens": "42738522",
+            "costUsd": 337.63,
+            "hasCost": true,
+            "costUnknown": 3,
+            "mergedPullRequests": 72
+          },
+          {
+            "name": "web",
+            "jobs": {
+              "total": 44,
+              "active": 0,
+              "waiting": 0,
+              "done": 38,
+              "failed": 5,
+              "cancelled": 1
+            },
+            "runTime": "1212s",
+            "runs": 48,
+            "tokens": "18611937",
+            "costUsd": 147.03,
+            "hasCost": true,
+            "costUnknown": 1,
+            "mergedPullRequests": 31
+          },
+          {
+            "name": "reviewed",
+            "jobs": {
+              "total": 11,
+              "active": 1,
+              "waiting": 0,
+              "done": 9,
+              "failed": 1,
+              "cancelled": 0
+            },
+            "runTime": "1880s",
+            "runs": 12,
+            "tokens": "4825317",
+            "costUsd": 38.12,
+            "hasCost": true,
+            "costUnknown": 0,
+            "mergedPullRequests": 8
+          },
+          {
+            "name": "schema-change",
+            "jobs": {
+              "total": 7,
+              "active": 0,
+              "waiting": 1,
+              "done": 5,
+              "failed": 1,
+              "cancelled": 0
+            },
+            "runTime": "1410s",
+            "runs": 7,
+            "tokens": "2757324",
+            "costUsd": 21.78,
+            "hasCost": true,
+            "costUnknown": 0,
+            "mergedPullRequests": 5
+          }
+        ],
+        "byRepository": [
+          {
+            "name": "acme/api",
+            "jobs": {
+              "total": 85,
+              "active": 1,
+              "waiting": 1,
+              "done": 71,
+              "failed": 10,
+              "cancelled": 2
+            },
+            "runTime": "768s",
+            "runs": 93,
+            "tokens": "35845212",
+            "costUsd": 283.17,
+            "hasCost": true,
+            "costUnknown": 3,
+            "mergedPullRequests": 60
+          },
+          {
+            "name": "acme/web",
+            "jobs": {
+              "total": 73,
+              "active": 2,
+              "waiting": 0,
+              "done": 60,
+              "failed": 9,
+              "cancelled": 2
+            },
+            "runTime": "1034s",
+            "runs": 80,
+            "tokens": "31019895",
+            "costUsd": 245.05,
+            "hasCost": true,
+            "costUnknown": 2,
+            "mergedPullRequests": 52
+          },
+          {
+            "name": "acme/docs",
+            "jobs": {
+              "total": 5,
+              "active": 0,
+              "waiting": 0,
+              "done": 4,
+              "failed": 1,
+              "cancelled": 0
+            },
+            "runTime": "402s",
+            "runs": 5,
+            "tokens": "2067993",
+            "costUsd": 16.34,
+            "hasCost": true,
+            "costUnknown": 0,
+            "mergedPullRequests": 3
+          }
+        ],
+        "bySource": [
+          {
+            "name": "linear",
+            "jobs": {
+              "total": 78,
+              "active": 2,
+              "waiting": 0,
+              "done": 64,
+              "failed": 10,
+              "cancelled": 2
+            },
+            "runTime": "901s",
+            "runs": 85,
+            "tokens": "33087888",
+            "costUsd": 261.39,
+            "hasCost": true,
+            "costUnknown": 2,
+            "mergedPullRequests": 56
+          },
+          {
+            "name": "web",
+            "jobs": {
+              "total": 39,
+              "active": 1,
+              "waiting": 0,
+              "done": 32,
+              "failed": 5,
+              "cancelled": 1
+            },
+            "runTime": "812s",
+            "runs": 43,
+            "tokens": "16543944",
+            "costUsd": 130.69,
+            "hasCost": true,
+            "costUnknown": 1,
+            "mergedPullRequests": 28
+          },
+          {
+            "name": "schedule",
+            "jobs": {
+              "total": 28,
+              "active": 0,
+              "waiting": 0,
+              "done": 24,
+              "failed": 3,
+              "cancelled": 1
+            },
+            "runTime": "520s",
+            "runs": 30,
+            "tokens": "11718627",
+            "costUsd": 92.58,
+            "hasCost": true,
+            "costUnknown": 1,
+            "mergedPullRequests": 20
+          },
+          {
+            "name": "api",
+            "jobs": {
+              "total": 18,
+              "active": 0,
+              "waiting": 1,
+              "done": 15,
+              "failed": 2,
+              "cancelled": 0
+            },
+            "runTime": "690s",
+            "runs": 20,
+            "tokens": "7582641",
+            "costUsd": 59.9,
+            "hasCost": true,
+            "costUnknown": 1,
+            "mergedPullRequests": 13
+          }
+        ],
+        "models": [
+          {
+            "harness": "claude",
+            "model": "opus",
+            "runs": 178,
+            "steps": 178,
+            "passed": 154,
+            "failed": 20,
+            "cancelled": 4,
+            "passRate": 0.89,
+            "openedPullRequests": 126,
+            "mergedPullRequests": 116,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "742s",
+              "p90": "1390s"
+            },
+            "tokens": "59282466",
+            "costUsd": 495.55,
+            "hasCost": true,
+            "medianCostUsd": 2.84,
+            "costUnknown": 0,
+            "touchesPerPullRequest": 0.3,
+            "reworkRate": 0.12
+          },
+          {
+            "harness": "claude",
+            "model": "sonnet",
+            "runs": 178,
+            "steps": 178,
+            "passed": 154,
+            "failed": 20,
+            "cancelled": 4,
+            "passRate": 0.89,
+            "openedPullRequests": 126,
+            "mergedPullRequests": 116,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "41s",
+              "p90": "58s"
+            },
+            "tokens": "3446655",
+            "costUsd": 27.23,
+            "hasCost": true,
+            "medianCostUsd": 0.05,
+            "costUnknown": 0
+          },
+          {
+            "harness": "claude",
+            "model": "haiku",
+            "runs": 178,
+            "steps": 178,
+            "passed": 154,
+            "failed": 20,
+            "cancelled": 4,
+            "passRate": 0.89,
+            "openedPullRequests": 126,
+            "mergedPullRequests": 116,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "38s",
+              "p90": "61s"
+            },
+            "tokens": "2067993",
+            "costUsd": 21.78,
+            "hasCost": true,
+            "medianCostUsd": 0.03,
+            "costUnknown": 0
+          },
+          {
+            "harness": "codex",
+            "model": "gpt-5-codex",
+            "runs": 5,
+            "steps": 10,
+            "passed": 5,
+            "failed": 0,
+            "cancelled": 0,
+            "passRate": 1,
+            "openedPullRequests": 4,
+            "mergedPullRequests": 3,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "288s",
+              "p90": "401s"
+            },
+            "tokens": "4135986",
+            "costUsd": 0,
+            "hasCost": false,
+            "costUnknown": 5
+          }
+        ],
+        "modelSteps": [
+          {
+            "step": "implement",
+            "harness": "claude",
+            "model": "opus",
+            "runs": 178,
+            "steps": 178,
+            "passed": 154,
+            "failed": 20,
+            "cancelled": 4,
+            "passRate": 0.89,
+            "openedPullRequests": 126,
+            "mergedPullRequests": 116,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "742s",
+              "p90": "1390s"
+            },
+            "tokens": "59282466",
+            "costUsd": 495.55,
+            "hasCost": true,
+            "medianCostUsd": 2.84,
+            "costUnknown": 0,
+            "touchesPerPullRequest": 0.3,
+            "reworkRate": 0.12
+          },
+          {
+            "step": "publish",
+            "harness": "claude",
+            "model": "sonnet",
+            "runs": 178,
+            "steps": 178,
+            "passed": 154,
+            "failed": 20,
+            "cancelled": 4,
+            "passRate": 0.89,
+            "openedPullRequests": 126,
+            "mergedPullRequests": 116,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "41s",
+              "p90": "58s"
+            },
+            "tokens": "3446655",
+            "costUsd": 27.23,
+            "hasCost": true,
+            "medianCostUsd": 0.05,
+            "costUnknown": 0
+          },
+          {
+            "step": "merge-gate",
+            "harness": "claude",
+            "model": "haiku",
+            "runs": 178,
+            "steps": 178,
+            "passed": 154,
+            "failed": 20,
+            "cancelled": 4,
+            "passRate": 0.89,
+            "openedPullRequests": 126,
+            "mergedPullRequests": 116,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "38s",
+              "p90": "61s"
+            },
+            "tokens": "2067993",
+            "costUsd": 21.78,
+            "hasCost": true,
+            "medianCostUsd": 0.03,
+            "costUnknown": 0
+          },
+          {
+            "step": "review",
+            "harness": "codex",
+            "model": "gpt-5-codex",
+            "runs": 5,
+            "steps": 10,
+            "passed": 5,
+            "failed": 0,
+            "cancelled": 0,
+            "passRate": 1,
+            "openedPullRequests": 4,
+            "mergedPullRequests": 3,
+            "mergeRate": 0.92,
+            "stepTime": {
+              "median": "288s",
+              "p90": "401s"
+            },
+            "tokens": "4135986",
+            "costUsd": 0,
+            "hasCost": false,
+            "costUnknown": 5
+          }
+        ],
+        "pullRequests": {
+          "opened": 328,
+          "merged": 300,
+          "mergeRate": 0.91
+        },
+        "mergeGate": {
+          "evaluated": 126,
+          "approved": 103,
+          "autoMerged": 93,
+          "heldPolicy": 15,
+          "heldTripwire": 8,
+          "lowRisk": 101,
+          "mediumRisk": 20,
+          "highRisk": 5
+        },
+        "cycle": {
+          "merged": 300,
+          "reviewed": 90,
+          "toMerge": {
+            "median": "2460s",
+            "p90": "7920s"
+          },
+          "toPullRequest": {
+            "median": "930s",
+            "p90": "1740s"
+          },
+          "toReview": {
+            "median": "1380s",
+            "p90": "5100s"
+          },
+          "reviewToMerge": {
+            "median": "660s",
+            "p90": "2880s"
+          }
+        },
+        "touches": {
+          "replies": 9,
+          "reruns": 6,
+          "reviews": 26,
+          "perPullRequest": 0.35
+        },
+        "steward": {
+          "retries": 10,
+          "rescued": 6
+        },
+        "steps": [
+          "checkout",
+          "implement",
+          "merge",
+          "merge-gate",
+          "publish",
+          "test",
+          "review",
+          "revise"
+        ],
+        "context": {
+          "tokens": "1791560",
+          "runs": 178
+        }
+      }
     }
   }
 }
