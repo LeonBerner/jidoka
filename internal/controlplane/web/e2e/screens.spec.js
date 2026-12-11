@@ -14,13 +14,13 @@ const listView = { "jidoka-jobs-view": "list" };
 // element to click, such as the summary of a disclosure.
 // Every other screen has data, and must show none.
 export const screens = [
-  // The shell is in every shot; the inbox and the dashboard are on the
-  // tokens, so they and the palette show the shell in both themes.
-  { name: "inbox", hash: "#/inbox", themes },
-  { name: "inbox-palette", hash: "#/inbox", themes, palette: true },
-  { name: "dashboard", hash: "#/dashboard", themes },
-  { name: "dashboard-models", hash: "#/dashboard", tab: "Models", themes },
-  { name: "dashboard-spending", hash: "#/dashboard", tab: "Spending", themes },
+  // The shell is in every shot. Home shows the inbox and Insights the
+  // dashboard until their own screens land.
+  { name: "home", hash: "#/home", themes },
+  { name: "home-palette", hash: "#/home", themes, palette: true },
+  { name: "insights", hash: "#/insights", themes },
+  { name: "insights-models", hash: "#/insights", tab: "Models", themes },
+  { name: "insights-spending", hash: "#/insights", tab: "Spending", themes },
   { name: "jobs-board", hash: "#/jobs", themes },
   { name: "jobs-list", hash: "#/jobs", storage: listView, themes },
   // Job detail is on the tokens, so every state of it is shot in both themes.
@@ -35,6 +35,10 @@ export const screens = [
   { name: "job-long-output", hash: "#/jobs/j_long_output", themes },
   // A job no runner has taken yet: its empty state, without a figure.
   { name: "job-empty", hash: "#/jobs/j_fresh", themes },
+  // Pipelines and Agents show the factory as Settings does, without its
+  // topics, until their own screens land. Evals says what an eval is.
+  { name: "pipelines", hash: "#/pipelines", themes },
+  { name: "evals", hash: "#/evals", themes },
   { name: "automations", hash: "#/automations", themes },
   // Run starts one run with any field changed for it alone; Edit changes a
   // saved automation; New starts an empty one; Delete asks in place.
@@ -74,14 +78,13 @@ export const screens = [
   // An agent row opened: the variants that share its prompt.
   { name: "settings-pipelines-agent", hash: "#/settings/pipelines", scenario: "pipelines-detail", open: '[data-agent-group="implement"] summary', themes },
   { name: "settings-account", hash: "#/settings/account", themes },
-  { name: "viewer-inbox", hash: "#/inbox", scenario: "viewer", themes },
+  { name: "viewer-home", hash: "#/home", scenario: "viewer", themes },
   { name: "viewer-jobs", hash: "#/jobs", scenario: "viewer", themes },
   { name: "viewer-job-gate", hash: "#/jobs/j_gate", scenario: "viewer", themes },
   { name: "viewer-settings", hash: "#/settings/account", scenario: "viewer", themes },
-  { name: "empty-inbox", hash: "#/inbox", scenario: "empty", themes },
-  { name: "empty-dashboard", hash: "#/dashboard", scenario: "empty", themes },
+  { name: "empty-home", hash: "#/home", scenario: "empty", themes },
   // A set-up install before its first job: the dashboard's own empty state.
-  { name: "no-jobs-dashboard", hash: "#/dashboard", scenario: "no-jobs", figure: true, themes },
+  { name: "no-jobs-insights", hash: "#/insights", scenario: "no-jobs", figure: true, themes },
   { name: "empty-jobs", hash: "#/jobs", scenario: "empty", figure: true, themes },
   { name: "empty-jobs-list", hash: "#/jobs", scenario: "empty", storage: listView, figure: true, themes },
   { name: "empty-automations", hash: "#/automations", scenario: "empty", figure: true, themes },
@@ -94,8 +97,8 @@ export const screens = [
   { name: "empty-settings-github", hash: "#/settings/github", scenario: "empty", themes },
   { name: "empty-settings-linear", hash: "#/settings/linear", scenario: "empty", themes },
   { name: "empty-settings-pipelines", hash: "#/settings/pipelines", scenario: "no-factory", themes },
-  { name: "error-inbox", hash: "#/inbox", scenario: "error" },
-  { name: "error-dashboard", hash: "#/dashboard", scenario: "error", themes },
+  { name: "error-home", hash: "#/home", scenario: "error" },
+  { name: "error-insights", hash: "#/insights", scenario: "error", themes },
   { name: "error-jobs", hash: "#/jobs", scenario: "error", themes },
   // A job that fails to load has no title to show, only the error.
   { name: "error-job", hash: "#/jobs/j_gate", scenario: "error", failedJob: true, themes },
@@ -160,8 +163,12 @@ for (const theme of themes) {
             expect(await horizontalOverflow(page), "nothing is wider than the screen").toEqual([]);
           }
           // Grow the window to the whole page, so the phone's fixed navigation
-          // bar sits at the bottom of the shot instead of across the middle.
-          const height = await page.evaluate(() => document.documentElement.scrollHeight);
+          // bar sits at the bottom of the shot instead of across the middle,
+          // and on a desk the panel the page scrolls in shows all of it.
+          const height = await page.evaluate(() => {
+            const panel = document.querySelector(".app-main");
+            return document.documentElement.scrollHeight + (panel ? panel.scrollHeight - panel.clientHeight : 0);
+          });
           await page.setViewportSize({ width: size.width, height: Math.max(size.height, height) });
           await expect(page).toHaveScreenshot(`${screen.name}-${viewport}-${theme}.png`, { fullPage: true });
         });
@@ -171,14 +178,17 @@ for (const theme of themes) {
 }
 
 // horizontalOverflow lists elements that stick out past the right edge of the
-// viewport, which would make a phone scroll sideways.
+// viewport, which would make a phone scroll sideways, or past the panel the
+// page scrolls in on a desk.
 function horizontalOverflow(page) {
   return page.evaluate(() => {
-    const width = document.documentElement.clientWidth;
-    if (document.documentElement.scrollWidth <= width) return [];
-    return [...document.querySelectorAll("body *")]
-      .filter(element => element.getBoundingClientRect().right > width + 0.5)
-      .slice(0, 5)
-      .map(element => `${element.tagName.toLowerCase()}.${[...element.classList].join(".")}`);
+    return [document.documentElement, document.querySelector(".app-main")].filter(Boolean).flatMap(frame => {
+      if (frame.scrollWidth <= frame.clientWidth) return [];
+      const edge = frame === document.documentElement ? frame.clientWidth : frame.getBoundingClientRect().left + frame.clientLeft + frame.clientWidth;
+      return [...frame.querySelectorAll("*")]
+        .filter(element => element.getBoundingClientRect().right > edge + 0.5)
+        .slice(0, 5)
+        .map(element => `${element.tagName.toLowerCase()}.${[...element.classList].join(".")}`);
+    });
   });
 }
