@@ -125,6 +125,9 @@ func TestAPersonMergesAPullRequestTheMergeGateHeld(t *testing.T) {
 	if detail.Job.State != jidokav1.JobState_JOB_STATE_DONE || detail.Job.PullRequest.GetState() != jidokav1.PullRequestState_PULL_REQUEST_STATE_MERGED || detail.Hold != "" {
 		t.Fatalf("job = %v, pull request %v, hold %q; want done once its workflow saw the merge", detail.Job.State, detail.Job.PullRequest.GetState(), detail.Hold)
 	}
+	if by := detail.Job.PullRequest.GetMergedBy(); by != "runner-1" {
+		t.Fatalf("merged by = %q, want the person who merged it", by)
+	}
 	if !slices.ContainsFunc(detail.History, func(entry *jidokav1.HistoryEntry) bool {
 		return entry.Kind == jidokav1.HistoryKind_HISTORY_KIND_COMMENT && entry.Author == "runner-1" && entry.Body == "Merged pull request #7."
 	}) {
@@ -228,5 +231,22 @@ func TestTheHoldIsWhatJidokaSaidLast(t *testing.T) {
 	waiting.Shipping = `{"head":"abc"}`
 	if got := holdOf(waiting, looked); got != "" {
 		t.Fatalf("hold = %q for a pull request that waits for its checks", got)
+	}
+}
+
+// A job's pull request says who merged it: Jidoka, the person who merged it
+// from Jidoka, or no one for a merge on the forge, which Jidoka cannot attribute.
+func TestAPullRequestSaysWhoMergedIt(t *testing.T) {
+	for _, test := range []struct {
+		job  jobs.Job
+		want string
+	}{
+		{jobs.Job{MergedBy: jobs.MergedByJidoka}, "jidoka"},
+		{jobs.Job{MergedBy: jobs.MergedByPerson, MergedByName: "ana"}, "ana"},
+		{jobs.Job{}, ""},
+	} {
+		if got := mergedBy(test.job); got != test.want {
+			t.Errorf("mergedBy(%q, %q) = %q, want %q", test.job.MergedBy, test.job.MergedByName, got, test.want)
+		}
 	}
 }

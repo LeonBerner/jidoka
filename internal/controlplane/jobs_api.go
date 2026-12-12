@@ -480,6 +480,7 @@ func (s *Server) jobMessage(record jobstore.Job, state jidokav1.JobState, runsOn
 			StateChangedAt: timestampPointer(record.PRStateAt),
 			Url:            s.state().forges.PRURL(record.Repo, record.PRNumber),
 			WaitsForChecks: isWaitingForCI(record),
+			MergedBy:       mergedBy(record.Job),
 		}
 	}
 	if record.MergeGateDecision != "" || record.MergeGateRisk != "" || record.MergeGateReason != "" {
@@ -490,6 +491,18 @@ func (s *Server) jobMessage(record jobstore.Job, state jidokav1.JobState, runsOn
 		}
 	}
 	return job
+}
+
+// mergedBy is who merged the job's pull request, as PullRequest.merged_by
+// says: "jidoka", a person's name, or empty when Jidoka cannot tell.
+func mergedBy(job jobs.Job) string {
+	switch job.MergedBy {
+	case jobs.MergedByJidoka:
+		return "jidoka"
+	case jobs.MergedByPerson:
+		return job.MergedByName
+	}
+	return ""
 }
 
 // isWaitingForCI reports whether a pr_ready job is waiting on CI checks to

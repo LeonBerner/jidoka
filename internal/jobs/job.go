@@ -130,7 +130,10 @@ type Job struct {
 	// person merging from the web app, and empty for any other merge, such as
 	// one on the forge, and while the pull request is not merged.
 	MergedBy MergedBy `json:"-"`
-	Reviews  *Reviews `json:"-"`
+	// MergedByName is the name of the person who merged the pull request from
+	// the web app. It is empty unless MergedBy is MergedByPerson.
+	MergedByName string   `json:"-"`
+	Reviews      *Reviews `json:"-"`
 
 	// Shipping is what the control plane keeps while it waits for the pull
 	// request's checks, to merge it or report a failed one. Empty when nothing waits.

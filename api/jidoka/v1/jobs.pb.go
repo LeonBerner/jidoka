@@ -2447,9 +2447,12 @@ type PullRequest struct {
 	Url string `protobuf:"bytes,4,opt,name=url,proto3" json:"url,omitempty"`
 	// waits_for_checks is true while Jidoka holds the pull request until its
 	// checks pass, to merge it. It is false when a person has to merge it.
-	WaitsForChecks bool `protobuf:"varint,5,opt,name=waits_for_checks,json=waitsForChecks,proto3" json:"waits_for_checks,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	WaitsForChecks bool `protobuf:"varint,5,opt,name=waits_for_checks,json=waitsForChecks,proto3" json:"waits_for_checks,omitempty"` // merged_by is who merged it: "jidoka" when Jidoka merged it itself, or the
+	// name of the person who merged it from Jidoka. It is empty while it is not
+	// merged, and for a merge on the forge, which Jidoka cannot attribute.
+	MergedBy      string `protobuf:"bytes,6,opt,name=merged_by,json=mergedBy,proto3" json:"merged_by,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PullRequest) Reset() {
@@ -2515,6 +2518,13 @@ func (x *PullRequest) GetWaitsForChecks() bool {
 		return x.WaitsForChecks
 	}
 	return false
+}
+
+func (x *PullRequest) GetMergedBy() string {
+	if x != nil {
+		return x.MergedBy
+	}
+	return ""
 }
 
 // MergeGate is the merge gate's judgment of a job's pull request.
@@ -4759,13 +4769,14 @@ const file_jidoka_v1_jobs_proto_rawDesc = "" +
 	"\n" +
 	"decided_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tdecidedAt\x123\n" +
 	"\bdecision\x18\b \x01(\x0e2\x17.jidoka.v1.GateDecisionR\bdecision\x12\x16\n" +
-	"\x06reason\x18\t \x01(\tR\x06reason\"\xda\x01\n" +
+	"\x06reason\x18\t \x01(\tR\x06reason\"\xf7\x01\n" +
 	"\vPullRequest\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\x05R\x06number\x121\n" +
 	"\x05state\x18\x02 \x01(\x0e2\x1b.jidoka.v1.PullRequestStateR\x05state\x12D\n" +
 	"\x10state_changed_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x0estateChangedAt\x12\x10\n" +
 	"\x03url\x18\x04 \x01(\tR\x03url\x12(\n" +
-	"\x10waits_for_checks\x18\x05 \x01(\bR\x0ewaitsForChecks\"\x83\x01\n" +
+	"\x10waits_for_checks\x18\x05 \x01(\bR\x0ewaitsForChecks\x12\x1b\n" +
+	"\tmerged_by\x18\x06 \x01(\tR\bmergedBy\"\x83\x01\n" +
 	"\tMergeGate\x124\n" +
 	"\bdecision\x18\x01 \x01(\x0e2\x18.jidoka.v1.MergeDecisionR\bdecision\x12(\n" +
 	"\x04risk\x18\x02 \x01(\x0e2\x14.jidoka.v1.MergeRiskR\x04risk\x12\x16\n" +

@@ -256,7 +256,7 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 		}
 		next := job
 		next.UpdatedAt = now
-		next.MergedBy = MergedByPerson
+		next.MergedBy, next.MergedByName = MergedByPerson, event.By
 		return next, []Effect{
 			Note{By: event.By, Comment: Comment{Body: fmt.Sprintf("Merged pull request #%d.", event.Number)}},
 			PRComment{Body: fmt.Sprintf("Merged from Jidoka by %s.", event.By)},
@@ -588,7 +588,7 @@ func runAgain(job Job, e RunAgain, now time.Time) Job {
 	// opens and counts its own. An open one stays, and the new run works on it.
 	if finishedPR(job) {
 		next.PreviousPRNumber = max(job.PreviousPRNumber, job.PRNumber)
-		next.PRNumber, next.MergedAt, next.MergedBy, next.PROpenedAt, next.Reviews = 0, nil, "", nil, nil
+		next.PRNumber, next.MergedAt, next.MergedBy, next.MergedByName, next.PROpenedAt, next.Reviews = 0, nil, "", "", nil, nil
 	}
 	return next
 }
