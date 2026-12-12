@@ -728,6 +728,72 @@ func TestRerunConflictsUntilTheCancelledRunStops(t *testing.T) {
 	}
 }
 
+// A reply never stops a run. A running job keeps the caller's note for its next
+// run and runs again when its run ends, instead of ending; a job that ended runs
+// again at once.
+func TestReplyJobWaitsForTheRunThatIsGoing(t *testing.T) {
+	f := newFixture(t)
+	run := f.queueRun(t)
+	for name, message := range map[string]string{"empty": " \n", "too long": strings.Repeat("x", maxReplyBytes+1)} {
+		if _, err := f.replyJob(t, run.JobID, message, f.token); codeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("%s message: err = %v", name, err)
+		}
+	}
+	if _, err := f.replyJob(t, "j_missing", "Hello", f.token); codeOf(err) != connect.CodeNotFound {
+		t.Fatalf("missing job: err = %v", err)
+	}
+
+	replied, err := f.replyJob(t, run.JobID, " Keep the old name as an alias.\n", f.token)
+	if err != nil || replied.State != jidokav1.JobState_JOB_STATE_RUNNING {
+		t.Fatalf("reply to a running job = %v, err = %v", replied, err)
+	}
+	if f.heartbeat(t, f.token, run.RunID) {
+		t.Fatal("the reply stopped the run that is going")
+	}
+	history := f.jobDetail(t, run.JobID).History
+	note := history[len(history)-1]
+	if note.Kind != jidokav1.HistoryKind_HISTORY_KIND_COMMENT || note.Author != "runner-1" || note.Body != "Keep the old name as an alias." || note.ConsumedByRun != "" {
+		t.Fatalf("history ends with %+v, want the caller's note, unread", note)
+	}
+
+	f.mustComplete(t, f.token, run.RunID, runnerv1.Completion{State: string(runs.Succeeded), Report: &runnerv1.Report{Outcome: "no_change", Summary: "Nothing to do."}})
+	if got := f.getJob(t, run.JobID); got.State != jidokav1.JobState_JOB_STATE_QUEUED {
+		t.Fatalf("after the run ended: state = %v, want queued to run again", got.State)
+	}
+	advance(t, f.server.engine, run.JobID)
+	next := f.mustNextRun(t, f.token, stepsHello)
+	if !strings.Contains(next.Prompt, "Keep the old name as an alias.") {
+		t.Fatalf("next run's prompt %q does not carry the reply", next.Prompt)
+	}
+	history = f.jobDetail(t, run.JobID).History
+	if read := history[slices.IndexFunc(history, func(entry *jidokav1.HistoryEntry) bool { return entry.Body == note.Body })]; read.ConsumedByRun != next.RunID {
+		t.Fatalf("reply = %+v, want it read by run %s", read, next.RunID)
+	}
+
+	f.mustComplete(t, f.token, next.RunID, runnerv1.Completion{State: string(runs.Succeeded), Report: &runnerv1.Report{Outcome: "no_change", Summary: "Done."}})
+	if got := f.getJob(t, run.JobID); got.State != jidokav1.JobState_JOB_STATE_DONE {
+		t.Fatalf("after the run that read the reply: state = %v, want done", got.State)
+	}
+	again, err := f.replyJob(t, run.JobID, "One more thing.", f.token)
+	if err != nil || again.State != jidokav1.JobState_JOB_STATE_QUEUED {
+		t.Fatalf("reply to a done job = %v, err = %v, want it queued again", again, err)
+	}
+}
+
+// An eval job replays another job, so it takes no reply.
+func TestReplyJobRefusesAnEvalJob(t *testing.T) {
+	f := newFixture(t)
+	original := f.assign(t, "eval-original")
+	f.finishWithChange(t, original.ID, strings.Repeat("f", 40))
+	started, err := f.evalClient().StartEval(t.Context(), withToken(connect.NewRequest(&jidokav1.StartEvalRequest{FactoryFiles: candidateFiles, JobIds: []string{original.ID}}), f.token))
+	if err != nil || len(started.Msg.Jobs) != 1 {
+		t.Fatalf("StartEval = %v, err = %v", started, err)
+	}
+	if _, err := f.replyJob(t, started.Msg.Jobs[0].EvalJobId, "Hello", f.token); codeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("reply to an eval job: err = %v", err)
+	}
+}
+
 // A job's merge gate is on the single job, the list and the board.
 func TestJobMergeGateIsOnTheListAndTheBoard(t *testing.T) {
 	f := newFixture(t)

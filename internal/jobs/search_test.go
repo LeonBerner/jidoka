@@ -35,7 +35,7 @@ var legal = map[string]map[jobs.State][]jobs.State{
 	"run ended":         {working: {working, waiting, prReady, done, failed}},
 	"cannot run":        {working: {failed}},
 	"queue timed out":   {working: {failed}},
-	"input added":       {working: {working}, waiting: {waiting}, prReady: {working}},
+	"reply":             {working: {working}, waiting: {waiting}, prReady: {working}, done: {working}, failed: {working}, cancelled: {working}},
 	"gate approved":     {waiting: {working}},
 	"gate denied":       {waiting: {cancelled}},
 	"gate timed out":    {waiting: {cancelled}},
@@ -124,10 +124,6 @@ var moves = []move{
 		e.Report, e.PR = reported(runnerv1.OutcomePRReady), openPR
 		e.Handover = &jobs.Handover{Watch: "watch", MergeGate: &jobs.MergeGate{Decision: "approve", Risk: "low"}}
 	})},
-	{"the run hands its pull request over while input waits", ended(runs.Succeeded, func(e *jobs.RunEnded) {
-		e.Report, e.PR, e.UnreadInput = reported(runnerv1.OutcomePRReady), openPR, true
-		e.Handover = &jobs.Handover{Watch: "watch", MergeGate: &jobs.MergeGate{Decision: "approve", Risk: "low"}}
-	})},
 	{"the run opens a pull request for the merge gate run", ended(runs.Succeeded, func(e *jobs.RunEnded) {
 		e.Report, e.PR, e.MergeGateHead = reported(runnerv1.OutcomePRReady), openPR, "head"
 	})},
@@ -146,11 +142,11 @@ var moves = []move{
 	{"no runner takes the run in time", always(func(jobs.Job) jobs.Event {
 		return jobs.QueueTimedOut{Run: "run", Timeout: 30 * time.Minute}
 	})},
-	{"input arrives", always(func(jobs.Job) jobs.Event {
-		return jobs.InputAdded{Input: jobs.Input{Kind: "comment", By: "ana", Body: "Also fix the docs."}}
+	{"a person replies", always(func(jobs.Job) jobs.Event {
+		return jobs.Reply{By: "ana", Comments: []jobs.Comment{{Body: "Also fix the docs."}}}
 	})},
-	{"input arrives while the automation is busy", always(func(jobs.Job) jobs.Event {
-		return jobs.InputAdded{Input: jobs.Input{Kind: "ci", By: "jidoka", Body: "CI failed."}, ScheduleBusy: true}
+	{"a person replies while a run is going", always(func(jobs.Job) jobs.Event {
+		return jobs.Reply{By: "ana", Comments: []jobs.Comment{{Body: "Also fix the docs."}}, Busy: true}
 	})},
 	{"a person approves the gate", always(func(jobs.Job) jobs.Event {
 		return jobs.GateApproved{By: "ana", NextStep: afterGate, CheckpointRun: gateRun}
@@ -180,7 +176,7 @@ var moves = []move{
 		return jobs.RunAgain{By: "ana", Touch: jobs.TouchRerun, FromStep: "test"}
 	})},
 	{"a person runs the job again while a run is going", always(func(jobs.Job) jobs.Event {
-		return jobs.RunAgain{By: "ana", Touch: jobs.TouchReply, Busy: true}
+		return jobs.RunAgain{By: "ana", Touch: jobs.TouchRerun, Busy: true}
 	})},
 	{"the pull request is seen open", func(job jobs.Job, now time.Time) (jobs.Event, time.Time) {
 		return jobs.PRSeen{Listed: job.Generation(), Number: 7, State: jobs.PROpen, At: now}, now
@@ -253,6 +249,7 @@ var properties = []property{
 	{"no illegal transition is accepted", legalStep, refused, "an event a job must refuse"},
 	{"a resumed gate keeps its checkpoint", keepsCheckpoint, retriesResumption, "a retry of a run that resumes from an approved gate"},
 	{"a rerun ends active work", endsActiveWork, rerunsShipping, "a rerun of a job whose pull request waits to merge on the merge gate's verdict"},
+	{"a reply reaches a run", reachesRun, wouldEndUnread, "a run that ends while a reply waits and would end the job"},
 }
 
 // maxStates bounds the search. It reaches a fixed point far below it.
@@ -384,9 +381,9 @@ func mustRefuse(job jobs.Job, event jobs.Event, now time.Time) string {
 		if job.Gate == nil || job.Gate.TimeoutAt == nil || job.Gate.TimeoutAt.After(now) {
 			return "before its gate's timeout"
 		}
-	case jobs.InputAdded:
-		if e.ScheduleBusy && job.State == prReady {
-			return "while another job of its automation works"
+	case jobs.Reply:
+		if e.Busy && !inTurn(job) {
+			return "while a run is going"
 		}
 	case jobs.RunAgain:
 		switch {
@@ -448,6 +445,8 @@ func wellFormed(job jobs.Job) string {
 		return fmt.Sprintf("a %s job waits to retry", job.State)
 	case job.Shipping != "" && job.State != prReady:
 		return fmt.Sprintf("a %s job waits to merge", job.State)
+	case job.Replied && !inTurn(job):
+		return fmt.Sprintf("a reply waits on a %s job", job.State)
 	}
 	return ""
 }
@@ -490,16 +489,19 @@ func keepsCheckpoint(s step) string {
 }
 
 // continuesResumption reports a step after which the run a job resumes is still to come, or to
-// come again: a runner taking it, input arriving, or a retry after a lost runner or a failed run.
+// come again: a runner taking it, a reply arriving, or a retry after a lost runner or a failed run.
+// A run that fails for good settles the turn, even when a reply then runs the job again.
 func continuesResumption(s step) bool {
 	if s.err != nil || s.next.State != working {
 		return false
 	}
 	switch e := s.event.(type) {
-	case jobs.RunStarted, jobs.InputAdded:
+	case jobs.RunStarted:
 		return true
+	case jobs.Reply:
+		return inTurn(s.from.job)
 	case jobs.RunEnded:
-		return e.Status == runs.Interrupted || e.Status == runs.Failed || e.Status == runs.TimedOut
+		return (e.Status == runs.Interrupted || e.Status == runs.Failed || e.Status == runs.TimedOut) && !wouldEndUnread(s)
 	}
 	return false
 }
@@ -559,16 +561,81 @@ func endsActiveWork(s step) string {
 }
 
 // isRerun reports a step that sends a job back to work from review or from an end: a person
-// running it again, input for a job in review, or PR Steward. A gate approval is no rerun: it
-// resumes the turn the gate paused.
+// running it again or replying to it, PR Steward, or a run that ends while a reply waits that
+// would end the job. A gate approval is no rerun: it resumes the turn the gate paused.
 func isRerun(s step) bool {
 	switch s.event.(type) {
 	case jobs.RunAgain, jobs.StewardRequeue:
 		return true
-	case jobs.InputAdded:
-		return s.from.job.State == prReady
+	case jobs.Reply:
+		return !inTurn(s.from.job)
+	case jobs.RunEnded:
+		return wouldEndUnread(s)
 	}
 	return false
+}
+
+// inTurn reports a job whose run is queued, running or paused at a gate.
+func inTurn(job jobs.Job) bool { return job.State == working || job.State == waiting }
+
+// readsReply reports a job that goes on to a run that reads its log: any working job's next
+// run but the merge gate run, or the run a waiting job's approval starts.
+func readsReply(job jobs.Job) bool {
+	return job.State == working && job.MergeGateHead == "" || job.State == waiting
+}
+
+// reachesRun checks that a reply reaches a run that reads it. A reply to a job whose run is
+// going never stops the run or moves the job, and waits for the job's next run. While one waits,
+// a run that ends leaves the job going on to a run that reads it: a retry or a gate with the
+// reply still waiting, or a run from the first step. Only a runner taking a run that reads the
+// log reads it, and only the job's turn ending drops it.
+func reachesRun(s step) string {
+	if s.err != nil {
+		return ""
+	}
+	from, next := s.from.job, s.next
+	if _, ok := s.event.(jobs.Reply); ok {
+		switch {
+		case slices.ContainsFunc(s.effects, func(effect jobs.Effect) bool { _, ok := effect.(jobs.StopRuns); return ok }):
+			return fmt.Sprintf("a reply to a %s job stopped its run", from.State)
+		case inTurn(from) && next.State != from.State:
+			return fmt.Sprintf("a reply moved a %s job to %s", from.State, next.State)
+		case inTurn(from) && !next.Replied:
+			return fmt.Sprintf("a reply to a %s job does not wait for its next run", from.State)
+		}
+		return ""
+	}
+	if !from.Replied {
+		return ""
+	}
+	switch s.event.(type) {
+	case jobs.RunEnded:
+		fresh := next.State == working && next.MergeGateHead == "" && next.ResumeFromStep == "" && next.ResumeCheckpointRun == ""
+		if next.Replied && !readsReply(next) || !next.Replied && !fresh {
+			return fmt.Sprintf("a run that ended while a reply waited left a %s job with no run to read it (merge gate run %q, resume from %q, reply waiting %v)", next.State, next.MergeGateHead, next.ResumeFromStep, next.Replied)
+		}
+	case jobs.RunStarted:
+		if reads := from.MergeGateHead == ""; next.Replied == reads {
+			return fmt.Sprintf("a runner took a run that reads the log: %v, and the reply still waits: %v", reads, next.Replied)
+		}
+	default:
+		if inTurn(next) && !next.Replied {
+			return fmt.Sprintf("%q dropped a reply while the job's turn goes on", s.event)
+		}
+	}
+	return ""
+}
+
+// wouldEndUnread reports a run that ends while a reply waits and, with none waiting, would leave
+// the job with no run to read it: ended, in review or waiting for its merge gate run.
+func wouldEndUnread(s step) bool {
+	if _, ended := s.event.(jobs.RunEnded); !ended || s.err != nil || !s.from.job.Replied {
+		return false
+	}
+	unreplied := s.from.job
+	unreplied.Replied = false
+	next, _, err := jobs.Decide(unreplied, s.event, s.now)
+	return err == nil && !readsReply(next)
 }
 
 func rerunsShipping(s step) bool {

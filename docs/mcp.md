@@ -7,7 +7,7 @@ A bot or assistant can connect to Jidoka over [Model Context Protocol](https://m
 Give each bot its own token so it can be revoked on its own. Create one in **Settings → Tokens** in the web app (`Bot — run & inspect (MCP / API)` or `Bot — read-only (MCP / API)`), or via the CLI:
 
 ```sh
-# Can read everything the read tools do, and create, cancel, rerun and decide jobs.
+# Can read everything the read tools do, and create, cancel, rerun, reply to and decide jobs.
 jidoka token create grokbot --scope run
 
 # Read-only access: list and inspect jobs, read output, automations and stats.
@@ -52,5 +52,6 @@ starts have the source `mcp`. `tools/list` has the argument schema and descripti
 | `run_automation` | `run` | Start a job from an automation by `name`, changing any of its fields for this job |
 | `cancel_job` | `run` | Cancel a job that has not ended. Its pull request stays open |
 | `rerun_job` | `run` | Run a job that ended again, from its first step or from `from_step` |
+| `reply_job` | `run` | Add a note for a job's next run. A job with no run going runs again at once; a run that is going goes on, and the job runs again when it ends |
 | `approve_gate` | `run` | Approve a job waiting at an approval gate, so it resumes from the next step |
 | `deny_gate` | `run` | Deny a job waiting at an approval gate, which cancels it |

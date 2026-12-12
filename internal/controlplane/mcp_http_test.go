@@ -408,6 +408,10 @@ func TestMCPToolsRunTheConnectProcedures(t *testing.T) {
 	if rerun.Job.Id != ended.Job.Id || rerun.Job.State != jidokav1.JobState_JOB_STATE_QUEUED {
 		t.Fatalf("rerun = %v", rerun)
 	}
+	replied := mcpOutput(t, f.mcpTool(t, run, "reply_job", map[string]any{"job_id": ended.Job.Id, "message": "Keep it short."}), &jidokav1.ReplyJobResponse{})
+	if replied.Job.Id != ended.Job.Id || replied.Job.State != jidokav1.JobState_JOB_STATE_QUEUED {
+		t.Fatalf("reply = %v", replied)
+	}
 
 	// Automations and stats.
 	if _, err := f.createAutomation(t, "nightly", automationSpec("Update dependencies")); err != nil {

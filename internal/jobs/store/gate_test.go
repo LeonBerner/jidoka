@@ -281,15 +281,16 @@ func TestCancelAndGuardsWhileWaiting(t *testing.T) {
 	remaining := int64(120_000)
 	pauseAtGate(t, store, job, jobs.Gate{Step: "approve-spec", Message: "Build?", TimeoutAt: &timeoutAt}, &remaining, true)
 
-	// Rerun, RerunFromStep, Reply, and DeleteJob all return jobs.ErrStillWorking while waiting.
+	// Rerun, RerunFromStep and DeleteJob all return jobs.ErrStillWorking while waiting.
 	if _, err := store.Rerun(ctx, job.ID, "alice"); !errors.Is(err, jobs.ErrStillWorking) {
 		t.Fatalf("Rerun while waiting = %v, want jobs.ErrStillWorking", err)
 	}
 	if _, err := store.RerunFromStep(ctx, job.ID, "alice", "implement"); !errors.Is(err, jobs.ErrStillWorking) {
 		t.Fatalf("RerunFromStep while waiting = %v, want jobs.ErrStillWorking", err)
 	}
-	if _, err := store.Reply(ctx, job.ID, "alice", []jobs.Comment{{Body: "hello"}}); !errors.Is(err, jobs.ErrStillWorking) {
-		t.Fatalf("Reply while waiting = %v, want jobs.ErrStillWorking", err)
+	// A reply waits for the run after the gate.
+	if replied, err := store.Reply(ctx, job.ID, "alice", []jobs.Comment{{Body: "hello"}}); err != nil || replied.State != jobs.Waiting || !replied.Replied {
+		t.Fatalf("Reply while waiting = (%+v, %v), want waiting with the reply waiting", replied.Job, err)
 	}
 	if err := store.DeleteJob(ctx, job.ID); !errors.Is(err, jobs.ErrStillWorking) {
 		t.Fatalf("DeleteJob while waiting = %v, want jobs.ErrStillWorking", err)
@@ -358,7 +359,7 @@ func TestWaitingIncludedInActiveUniqueIndexes(t *testing.T) {
 			t.Fatalf("second job for waiting schedule = (%+v, %v, %v), want existing %s", dup, created, err, first.ID)
 		}
 
-		// A pr_ready job on the same schedule cannot return to working via AddInput while another is waiting.
+		// A pr_ready job on the same schedule cannot return to working on a reply while another is waiting.
 		prReq := request("sched:pr")
 		prReq.Source = "schedule:deploy-pr"
 		prJob, _, err := store.CreateJob(ctx, prReq)
@@ -376,13 +377,8 @@ func TestWaitingIncludedInActiveUniqueIndexes(t *testing.T) {
 		}
 		pauseAtGate(t, store, waitingJob, jobs.Gate{Step: "approve", Message: "Deploy?", TimeoutAt: &timeoutAt}, nil, true)
 
-		if _, added, err := store.AddInput(ctx, prJob.ID, Input{
-			Kind:      EntryComment,
-			Author:    "alice",
-			Body:      "Follow up",
-			SourceKey: "sched:pr:comment",
-		}); !errors.Is(err, jobs.ErrStillWorking) || added {
-			t.Fatalf("AddInput while another schedule job is waiting = (added=%v, err=%v), want (false, jobs.ErrStillWorking)", added, err)
+		if _, err := store.Reply(ctx, prJob.ID, "alice", []jobs.Comment{{Body: "Follow up", Key: "sched:pr:comment"}}); !errors.Is(err, jobs.ErrStillWorking) {
+			t.Fatalf("Reply while another schedule job is waiting = %v, want jobs.ErrStillWorking", err)
 		}
 	})
 }
@@ -523,7 +519,7 @@ func TestWaitingJobCountsOnTheBoard(t *testing.T) {
 func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 	ctx := t.Context()
 
-	t.Run("runs.Succeeded with queued input clears remaining timeout and preserves gate history", func(t *testing.T) {
+	t.Run("runs.Succeeded with a reply waiting clears remaining timeout and runs the job afresh", func(t *testing.T) {
 		store := openStore(t)
 		now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
 		store.SetClock(func() time.Time { return now })
@@ -533,7 +529,6 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 		_, gateRun := pauseAtGate(t, store, job, jobs.Gate{Step: "approve-spec", Message: "Build?"}, &remaining, true)
 
 		now = now.Add(5 * time.Minute)
-		approvedAt := now
 		if _, err := store.ApproveGate(ctx, job.ID, "alice", "looks good", "implement"); err != nil {
 			t.Fatalf("ApproveGate: %v", err)
 		}
@@ -552,14 +547,9 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 			t.Fatalf("ClaimRun resumed = (%+v, %v)", claim, err)
 		}
 
-		// Queue unconsumed input while the resumed run is executing.
-		if _, added, err := store.AddInput(ctx, job.ID, Input{
-			Kind:      EntryReview,
-			Author:    "bob",
-			Body:      "Please rename this helper",
-			SourceKey: "review:queued-during-resumed-run",
-		}); err != nil || !added {
-			t.Fatalf("AddInput = (added=%v, err=%v)", added, err)
+		// A person replies while the resumed run is executing.
+		if _, err := store.Reply(ctx, job.ID, "bob", []jobs.Comment{{Body: "Please rename this helper"}}); err != nil {
+			t.Fatalf("Reply: %v", err)
 		}
 
 		updated, transitioned, err := store.CompleteRun(ctx, runstore.Completion{
@@ -575,8 +565,8 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 		if updated.RemainingTimeoutMillis != nil {
 			t.Fatalf("RemainingTimeoutMillis = %d, want nil", *updated.RemainingTimeoutMillis)
 		}
-		if updated.Gate == nil || updated.Gate.Decision != jobs.Approved || updated.Gate.DecidedBy != "alice" || updated.Gate.Reason != "looks good" || updated.Gate.DecidedAt == nil || !updated.Gate.DecidedAt.Equal(approvedAt) {
-			t.Fatalf("gate decision history = %+v, want preserved approval", updated.Gate)
+		if updated.Gate != nil {
+			t.Fatalf("job = %+v, want no gate left, as a reply after the run would leave it", updated.Job)
 		}
 
 		followUp, err := store.QueueRun(ctx, job.ID, runnerv1.StepsHarness, nil, 0)

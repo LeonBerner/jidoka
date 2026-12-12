@@ -43,7 +43,7 @@ func TestMovedSinceListsTheJobsThatMovedInTheWindow(t *testing.T) {
 
 	// A job changing counts as moving, whenever it was created.
 	at = at.AddDate(0, 0, 1)
-	if _, _, err := store.AddInput(ctx, old.ID, Input{Kind: EntryComment, Author: "alice", Body: "again"}); err != nil {
+	if _, err := store.Reply(ctx, old.ID, "alice", []jobs.Comment{{Body: "again"}}); err != nil {
 		t.Fatal(err)
 	}
 	moved, err = store.MovedSince(ctx, since.Add(time.Nanosecond), "")
@@ -131,9 +131,10 @@ func TestTouchesOfAndFeedbackRoundsReadThePeopleAJobNeeded(t *testing.T) {
 
 	needy := createJob(t, store, "api:needy")
 	quiet := createJob(t, store, "api:quiet")
-	// Two comments taken in by one run are one round of feedback.
+	// Two replies taken in by one run are one round of feedback, and two touches.
+	start := at
 	for _, body := range []string{"first", "second"} {
-		if _, _, err := store.AddInput(ctx, needy.ID, Input{Kind: EntryComment, Author: "alice", Body: body}); err != nil {
+		if _, err := store.Reply(ctx, needy.ID, "alice", []jobs.Comment{{Body: body}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -150,12 +151,18 @@ func TestTouchesOfAndFeedbackRoundsReadThePeopleAJobNeeded(t *testing.T) {
 	finishJob(t, store, needy, runs.Succeeded, jobs.Failed)
 
 	touches, err := store.TouchesOf(ctx, []string{needy.ID, quiet.ID})
-	if err != nil || len(touches) != 2 {
+	if err != nil || len(touches) != 4 {
 		t.Fatalf("touches = %+v, err = %v", touches, err)
 	}
-	slices.SortFunc(touches, func(a, b HumanTouch) int { return a.At.Compare(b.At) })
-	if touches[0].JobID != needy.ID || touches[0].Kind != jobs.TouchRerun || !touches[0].At.Equal(at.Add(-time.Hour)) || touches[1].Kind != jobs.TouchReply || !touches[1].At.Equal(at) {
-		t.Fatalf("touches = %+v", touches)
+	slices.SortStableFunc(touches, func(a, b HumanTouch) int { return a.At.Compare(b.At) })
+	want := []struct {
+		kind jobs.Touch
+		at   time.Time
+	}{{jobs.TouchReply, start}, {jobs.TouchReply, start}, {jobs.TouchRerun, at.Add(-time.Hour)}, {jobs.TouchReply, at}}
+	for i, touch := range touches {
+		if touch.JobID != needy.ID || touch.Kind != want[i].kind || !touch.At.Equal(want[i].at) {
+			t.Fatalf("touches = %+v", touches)
+		}
 	}
 	rounds, err := store.FeedbackRounds(ctx, []string{needy.ID, quiet.ID})
 	if err != nil || len(rounds) != 1 || rounds[needy.ID] != 3 {

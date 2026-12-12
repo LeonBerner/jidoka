@@ -139,13 +139,18 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 	}
 	track(unclaimed)
 
-	// Input moves a job that waits for review back to work.
-	reviewed := start("project:input")
-	apply(reviewed, runEnd{State: jobs.PRReady, PRNumber: 7, Shipping: `{}`, MergeGate: &jobs.MergeGate{Decision: "approve", Risk: "low", Reason: "small"}}.ended())
-	if _, added, err := store.AddInput(ctx, reviewed.ID, Input{Kind: EntryComment, Author: "bob", Body: "Rename it."}); err != nil || !added {
-		t.Fatalf("AddInput = %v, %v", added, err)
+	// A reply waits for the next run of a job whose run is going, so the run that
+	// ends runs the job again.
+	replied := start("project:reply")
+	running := claimRun(t, store, replied).Run
+	if _, err := store.Reply(ctx, replied.ID, "bob", []jobs.Comment{{Body: "Rename it."}}); err != nil {
+		t.Fatalf("Reply: %v", err)
 	}
-	track(reviewed)
+	track(replied)
+	if _, _, err := store.CompleteRun(ctx, runstore.Completion{RunID: running.ID, Status: runs.Succeeded}, endedAs(jobs.Done), nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	track(replied)
 
 	// A pull request seen open, then checks pending and merged, then a reply and a rerun,
 	// which release the merged pull request and count the person's time.

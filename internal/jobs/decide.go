@@ -24,6 +24,9 @@ func Decide(job Job, event Event, now time.Time) (Job, []Effect, error) {
 		return job, nil, err
 	}
 	next.HoldsPlace = holdsPlace(job, next, event)
+	// A reply waits for a run only while the job's turn lasts. A job a person
+	// cancels, or that cannot run, drops it.
+	next.Replied = next.Replied && next.State.inTurn()
 	effects = append(effects, tells(job, next, event, effects)...)
 	effects = append(effects, traces(job, next, event)...)
 	if job.Eval {
@@ -88,7 +91,7 @@ func tells(job, next Job, event Event, effects []Effect) []Effect {
 	tell := func(milestone Milestone, text string) {
 		told = append(told, Tell{Milestone: milestone, PR: next.PRNumber, Text: text})
 	}
-	if _, again := event.(RunAgain); again {
+	if runsAgain(job, event) {
 		tell(MilestoneStarted, "")
 	}
 	if next.State == Waiting && job.State != Waiting && next.Gate != nil {
@@ -134,6 +137,10 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 		}
 		next := job
 		next.UpdatedAt = now
+		// Every run but the merge gate run reads the job's whole log, replies and all.
+		if job.MergeGateHead == "" {
+			next.Replied = false
+		}
 		return next, nil, nil
 
 	case RunEnded:
@@ -141,6 +148,9 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 			return illegal(ErrNotWorking)
 		}
 		next, effects := runEnded(job, event, now)
+		if job.Replied && !readsReply(next) {
+			next, effects = replyRuns(next, effects, now)
+		}
 		return next, withNotice(next, effects), nil
 
 	case CannotRun:
@@ -157,21 +167,19 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 		next, effects := move(job, change{state: Failed, message: unclaimed(event)}, now, false)
 		return next, withNotice(next, effects), nil
 
-	case InputAdded:
-		if !job.State.Active() {
-			return illegal(ErrEnded)
+	case Reply:
+		again := RunAgain{By: event.By, Touch: TouchReply, Comments: event.Comments}
+		if job.State.inTurn() {
+			// The run goes on, and the job's next run reads the reply.
+			next := job.newTurn()
+			next.Replied = true
+			next.UpdatedAt = now
+			return next, append(notes(again), RecordTouch{Touch: TouchReply, By: event.By}), nil
 		}
-		if job.State == PRReady && event.ScheduleBusy {
+		if event.Busy {
 			return illegal(ErrStillWorking)
 		}
-		next := job.newTurn()
-		next.Shipping = ""
-		next.UpdatedAt = now
-		if job.State == PRReady {
-			next.State = Working
-			next = next.mergeGate(nil).resume("", "")
-		}
-		return next, []Effect{Log{Input: event.Input}}, nil
+		return runAgain(job, again, now), runAgainEffects(job, again), nil
 
 	case GateApproved:
 		if job.State != Waiting {
@@ -219,7 +227,7 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 		return next, append([]Effect{StopRuns{}}, effects...), nil
 
 	case RunAgain:
-		if job.State == Working || job.State == Waiting || event.Busy {
+		if job.State.inTurn() || event.Busy {
 			return illegal(ErrStillWorking)
 		}
 		if event.FromStep != "" && event.CheckpointRun == "" {
@@ -372,10 +380,10 @@ func move(job Job, c change, now time.Time, clearResume bool) (Job, []Effect) {
 	return next, effects
 }
 
-// runEnded is the row of the state table for the end of a run. The job ends
-// done (with a pull request or without one), waiting at a gate, or failed, or
-// works on when input arrived during the run, or retries when the runner was
-// lost or the run failed.
+// runEnded is the row of the state table for the end of a run, as it would be
+// with no reply waiting. The job ends done (with a pull request or without
+// one), waiting at a gate, or failed, works on to its merge gate run, or
+// retries when the runner was lost or the run failed.
 func runEnded(job Job, e RunEnded, now time.Time) (Job, []Effect) {
 	status := e.Status
 	var c change
@@ -402,9 +410,6 @@ func runEnded(job Job, e RunEnded, now time.Time) (Job, []Effect) {
 				c.state, c.message = Failed, runnerLost(job.Retried[RunnerLost]+1)
 			}
 		}
-	}
-	if c.state == PRReady && e.UnreadInput {
-		c.state, c.mergeGate = Working, nil
 	}
 	// A pull request that the pipeline's merge gate run judges waits for it.
 	judged := c.state == PRReady && e.MergeGateHead != ""
@@ -576,14 +581,52 @@ func runAgain(job Job, e RunAgain, now time.Time) Job {
 }
 
 func runAgainEffects(job Job, e RunAgain) []Effect {
-	var effects []Effect
-	for _, comment := range e.Comments {
-		effects = append(effects, Note{By: e.By, Comment: comment})
-	}
+	effects := notes(e)
 	if finishedPR(job) {
 		effects = append(effects, ForgetTouches{})
 	}
 	return append(effects, RecordTouch{Touch: e.Touch, By: e.By})
+}
+
+// notes adds the comments a person ran the job again with to its log.
+func notes(e RunAgain) []Effect {
+	var effects []Effect
+	for _, comment := range e.Comments {
+		effects = append(effects, Note{By: e.By, Comment: comment})
+	}
+	return effects
+}
+
+// runsAgain reports an event that runs a job with no run going again: a person
+// running it again, or replying to it.
+func runsAgain(job Job, event Event) bool {
+	switch event.(type) {
+	case RunAgain:
+		return true
+	case Reply:
+		return !job.State.inTurn()
+	}
+	return false
+}
+
+// readsReply reports whether the run a job goes on to reads a reply: one that
+// works on to any run but the merge gate run, or waits at a gate whose
+// approval starts one.
+func readsReply(job Job) bool {
+	return job.State == Working && job.MergeGateHead == "" || job.State == Waiting
+}
+
+// replyRuns is the end of a run that a reply came during, when the job would
+// go on to no run that reads it: it ended, waits in review or waits for its
+// merge gate run. It runs again from its first step instead, as a reply to the
+// job just after the run would make it, and that run reads the reply.
+func replyRuns(ended Job, effects []Effect, now time.Time) (Job, []Effect) {
+	next := runAgain(ended, RunAgain{}, now)
+	next.Replied = false
+	if finishedPR(ended) {
+		effects = append(effects, ForgetTouches{})
+	}
+	return next, effects
 }
 
 func finishedPR(job Job) bool {

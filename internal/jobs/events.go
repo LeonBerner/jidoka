@@ -49,8 +49,6 @@ type RunEnded struct {
 	// trigger steps, and from on_merge rules for a pull request it merged.
 	StepTriggers  bool
 	MergeTriggers bool
-	// UnreadInput says input arrived during the run, so the job works on.
-	UnreadInput bool
 	// MergeGateHead is the head of the pull request the run left open, when
 	// the job's pipeline has a merge gate run and the run that ended was not
 	// one. The job's next run is then the merge gate run, which judges it.
@@ -102,19 +100,14 @@ type QueueTimedOut struct {
 	Reason string
 }
 
-// InputAdded is new input for an active job: a reply, a review or a CI result.
-type InputAdded struct {
-	Input Input
-	// ScheduleBusy says another job of the same automation is working.
-	ScheduleBusy bool
-}
-
-// Input is one entry for the job's log. Decide does not read Kind.
-type Input struct {
-	Kind string
-	By   string
-	Body string
-	Key  string
+// Reply is a person replying to a job, with comments for its log. A job with no
+// run going runs again at once. A job whose run is queued, running or paused at
+// a gate keeps the reply for the run that reads it, and that run goes on.
+type Reply struct {
+	By       string
+	Comments []Comment
+	// Busy says a run of the job, or another job of its automation, is going.
+	Busy bool
 }
 
 // GateApproved is a person approving the gate a job waits at. The next run
@@ -207,7 +200,7 @@ func (RunStarted) String() string     { return "run started" }
 func (RunEnded) String() string       { return "run ended" }
 func (CannotRun) String() string      { return "cannot run" }
 func (QueueTimedOut) String() string  { return "queue timed out" }
-func (InputAdded) String() string     { return "input added" }
+func (Reply) String() string          { return "reply" }
 func (GateApproved) String() string   { return "gate approved" }
 func (GateDenied) String() string     { return "gate denied" }
 func (GateTimedOut) String() string   { return "gate timed out" }

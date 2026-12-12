@@ -158,7 +158,7 @@ func TestAPersonsTurnCountsRetriesFromZero(t *testing.T) {
 		event  Event
 		checks int
 	}{
-		{"input added", waitingToRetry, InputAdded{Input: Input{Kind: "comment", By: "ana", Body: "Try the other API."}}, 1},
+		{"reply", waitingToRetry, Reply{By: "ana", Comments: []Comment{{Body: "Try the other API."}}}, 1},
 		{"gate approved", waiting, GateApproved{By: "ana", NextStep: "work", CheckpointRun: "run_1"}, 1},
 		{"run again", shipping, RunAgain{By: "ana", Touch: TouchRerun}, 0},
 		{"steward requeue", shipping, StewardRequeue{Listed: shipping.Generation(), Retry: RetryPolicy{Retries: 2}, Prompt: "Fix it."}, 2},

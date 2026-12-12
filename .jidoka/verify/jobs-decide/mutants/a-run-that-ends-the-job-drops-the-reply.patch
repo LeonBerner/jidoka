@@ -1,0 +1,16 @@
+Breaks: a run that ends the job while a reply waits drops the reply, so no run ever reads it.
+Expect: a reply reaches a run: a run that ended while a reply waited left a
+
+diff --git a/internal/jobs/decide.go b/internal/jobs/decide.go
+index 651f445f..42042f4c 100644
+--- a/internal/jobs/decide.go
++++ b/internal/jobs/decide.go
+@@ -148,7 +148,7 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
+ 			return illegal(ErrNotWorking)
+ 		}
+ 		next, effects := runEnded(job, event, now)
+-		if job.Replied && !readsReply(next) {
++		if job.Replied && !readsReply(next) && next.State == Working {
+ 			next, effects = replyRuns(next, effects, now)
+ 		}
+ 		return next, withNotice(next, effects), nil

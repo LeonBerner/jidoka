@@ -56,7 +56,7 @@ func TestFirstPRPostsTheLinkOnce(t *testing.T) {
 	withPR(e)
 	job := newIssueJob(t, e)
 	prReady(t, e, job)
-	if _, _, err := e.Store.AddInput(t.Context(), job.ID, jobstore.Input{Kind: jobstore.EntryComment, Author: "alice", Body: "Change it", SourceKey: "c2"}); err != nil {
+	if _, err := e.Store.Reply(t.Context(), job.ID, "alice", []jobs.Comment{{Body: "Change it"}}); err != nil {
 		t.Fatal(err)
 	}
 	prReady(t, e, job)
@@ -76,12 +76,12 @@ func TestFirstPRWithNoIssuePostsNoLink(t *testing.T) {
 	}
 }
 
-func TestInputDuringRunStartsTheNextRunAtOnce(t *testing.T) {
+func TestAReplyDuringARunStartsTheNextRunOnceItEnds(t *testing.T) {
 	e := newEngine(t)
 	withPR(e)
 	job := newJob(t, e, "api")
 	request := assignRun(t, e)
-	if _, _, err := e.Store.AddInput(t.Context(), job.ID, jobstore.Input{Kind: jobstore.EntryComment, Author: "alice", Body: "Also this", SourceKey: "c"}); err != nil {
+	if _, err := e.Store.Reply(t.Context(), job.ID, "alice", []jobs.Comment{{Body: "Also this"}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := e.Complete(t.Context(), request.RunID, succeed("pr_ready", "Opened")); err != nil {
@@ -124,23 +124,5 @@ func TestCancelFromEveryActiveStateStopsWorkAndKeepsThePR(t *testing.T) {
 				t.Fatalf("error = %v", err)
 			}
 		})
-	}
-}
-
-func TestEndedJobIgnoresEveryEvent(t *testing.T) {
-	e := newEngine(t)
-	withPR(e)
-	job := newJob(t, e, "api")
-	prReady(t, e, job)
-	if _, err := e.Store.Cancel(t.Context(), job.ID, "alice"); err != nil {
-		t.Fatal(err)
-	}
-	before := len(messages(t, e, job.ID))
-	if _, added, err := e.Store.AddInput(t.Context(), job.ID, jobstore.Input{Kind: jobstore.EntryComment, Author: "alice", Body: "Hello"}); err != nil || added {
-		t.Fatalf("added = %v, err = %v", added, err)
-	}
-	got, _ := e.Store.Job(t.Context(), job.ID)
-	if got.State != jobs.Cancelled || got.MergedAt != nil || len(messages(t, e, job.ID)) != before {
-		t.Fatalf("job = %+v", got)
 	}
 }

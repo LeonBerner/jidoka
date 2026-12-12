@@ -22,7 +22,7 @@ func TestAJobHoldsItsPlaceFromItsClaimedRunUntilItStopsWorking(t *testing.T) {
 		{with(succeeded(runnerv1.OutcomePRReady, "Opened a fix."), func(e *RunEnded) { e.Run, e.PR, e.MergeGateHead = "run_1", openPR, "abc123" }), Working, true},
 		{RunStarted{Run: "run_2"}, Working, true},
 		{with(succeeded(runnerv1.OutcomePRReady, "Judged it."), func(e *RunEnded) { e.PR = openPR }), PRReady, false},
-		{InputAdded{Input: Input{Kind: "comment", By: "ana", Body: "Also fix the docs."}}, Working, false},
+		{Reply{By: "ana", Comments: []Comment{{Body: "Also fix the docs."}}}, Working, false},
 		{RunStarted{Run: "run_3"}, Working, true},
 		{RunEnded{Run: "run_3", Status: runs.Waiting, Gate: &Pause{Step: "approve", Timeout: time.Hour}}, Waiting, true},
 		{GateApproved{By: "ana", NextStep: "implement", CheckpointRun: "run_3"}, Working, true},

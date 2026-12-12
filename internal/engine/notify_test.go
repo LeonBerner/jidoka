@@ -332,14 +332,14 @@ func TestWebhookDoesNotNotifyForNonWaitingStates(t *testing.T) {
 		}
 	})
 
-	t.Run("pr_ready flipped back to working by new input", func(t *testing.T) {
+	t.Run("pr_ready flipped back to working by a reply", func(t *testing.T) {
 		spy := newWebhookSpy(t, http.StatusOK)
 		e := newEngine(t)
 		e.NotifyWebhook, e.PublicURL = spy.server.URL, "https://jidoka.example.com"
 		fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) { return &forge.PR{Number: 42}, nil }
 		job := newPrivateJob(t, e, "Follow-up arrived")
 		run := assignRun(t, e)
-		if _, _, err := e.Store.AddInput(t.Context(), job.ID, jobstore.Input{Kind: jobstore.EntryComment, Author: "alice", Body: "One more thing"}); err != nil {
+		if _, err := e.Store.Reply(t.Context(), job.ID, "alice", []jobs.Comment{{Body: "One more thing"}}); err != nil {
 			t.Fatal(err)
 		}
 		if err := e.Complete(t.Context(), run.RunID, succeed(runnerv1.OutcomePRReady, "Opened")); err != nil {
@@ -347,7 +347,7 @@ func TestWebhookDoesNotNotifyForNonWaitingStates(t *testing.T) {
 		}
 		deliver(t, e)
 		if posts := spy.snapshot(); len(posts) != 0 {
-			t.Fatalf("expected no notification when new input returned job to working, got %+v", posts)
+			t.Fatalf("expected no notification when a reply returned job to working, got %+v", posts)
 		}
 	})
 }

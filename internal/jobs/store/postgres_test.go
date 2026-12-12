@@ -248,55 +248,10 @@ func TestConcurrentCompleteRunSingleTransition(t *testing.T) {
 	}
 }
 
-func TestConcurrentAddInputDuplicateSourceKey(t *testing.T) {
-	store := openStore(t)
+func TestConcurrentScheduleContentionInReplyAndStewardRequeue(t *testing.T) {
 	ctx := t.Context()
 
-	job := createJob(t, store, "concurrent:add-input:base")
-	if _, _, err := store.Apply(ctx, job.ID, endedAsPR(jobs.PRReady, 12)); err != nil {
-		t.Fatal(err)
-	}
-
-	var addedCount atomic.Int32
-	var wg sync.WaitGroup
-	errCh := make(chan error, 8)
-	for range 8 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			got, added, err := store.AddInput(ctx, job.ID, Input{
-				Kind:      EntryComment,
-				Author:    "bob",
-				Body:      "same comment",
-				SourceKey: "concurrent:add-input:dup",
-			})
-			if err != nil {
-				errCh <- err
-				return
-			}
-			if got.ID != job.ID {
-				errCh <- fmt.Errorf("got job ID %q, want %q", got.ID, job.ID)
-				return
-			}
-			if added {
-				addedCount.Add(1)
-			}
-		}()
-	}
-	wg.Wait()
-	close(errCh)
-	for err := range errCh {
-		t.Fatalf("AddInput error: %v", err)
-	}
-	if addedCount.Load() != 1 {
-		t.Fatalf("addedCount = %d, want 1", addedCount.Load())
-	}
-}
-
-func TestConcurrentScheduleContentionInAddInputAndStewardRequeue(t *testing.T) {
-	ctx := t.Context()
-
-	t.Run("AddInput vs CreateJob", func(t *testing.T) {
+	t.Run("Reply vs CreateJob", func(t *testing.T) {
 		store := openStore(t)
 		for i := range 10 {
 			schedule := fmt.Sprintf("schedule:race-input-%d", i)
@@ -312,7 +267,6 @@ func TestConcurrentScheduleContentionInAddInputAndStewardRequeue(t *testing.T) {
 
 			freshKey := fmt.Sprintf("race:input:fresh:%d", i)
 			var wg sync.WaitGroup
-			var inputAdded bool
 			var inputErr error
 			var secondCreated bool
 			var secondErr error
@@ -320,12 +274,7 @@ func TestConcurrentScheduleContentionInAddInputAndStewardRequeue(t *testing.T) {
 			wg.Add(2)
 			go func() {
 				defer wg.Done()
-				_, inputAdded, inputErr = store.AddInput(ctx, first.ID, Input{
-					Kind:      EntryComment,
-					Author:    "alice",
-					Body:      "Fix lint",
-					SourceKey: freshKey,
-				})
+				_, inputErr = store.Reply(ctx, first.ID, "alice", []jobs.Comment{{Body: "Fix lint", Key: freshKey}})
 			}()
 			go func() {
 				defer wg.Done()
@@ -340,24 +289,18 @@ func TestConcurrentScheduleContentionInAddInputAndStewardRequeue(t *testing.T) {
 			}
 			switch {
 			case inputErr == nil:
-				if !inputAdded {
-					t.Fatalf("iter %d: AddInput silently dropped fresh SourceKey (added=false, err=nil)", i)
-				}
 				if secondCreated {
-					t.Fatalf("iter %d: both AddInput and CreateJob transitioned to working", i)
+					t.Fatalf("iter %d: both Reply and CreateJob transitioned to working", i)
 				}
 			case errors.Is(inputErr, jobs.ErrStillWorking):
-				if inputAdded {
-					t.Fatalf("iter %d: AddInput returned added=true with jobs.ErrStillWorking", i)
-				}
 				if !secondCreated {
-					t.Fatalf("iter %d: AddInput got jobs.ErrStillWorking without second job created", i)
+					t.Fatalf("iter %d: Reply got jobs.ErrStillWorking without second job created", i)
 				}
 				if _, err := store.JobBySourceKey(ctx, freshKey); !errors.Is(err, ErrNotFound) {
 					t.Fatalf("iter %d: fresh SourceKey recorded despite jobs.ErrStillWorking: err=%v", i, err)
 				}
 			default:
-				t.Fatalf("iter %d: unexpected AddInput err = %v", i, inputErr)
+				t.Fatalf("iter %d: unexpected Reply err = %v", i, inputErr)
 			}
 		}
 	})

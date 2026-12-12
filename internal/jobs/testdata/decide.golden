@@ -41,14 +41,6 @@ working | run ended: pull request ready and open | -> pr_ready
     do  post "Opened a PR: https://forge.test/pr/7"
     do  drop checkpoints
     do  tell pr
-working | run ended: pull request ready and open, input waiting | -> working
-    set PRNumber = "7"
-    set PROpenedAt = 2026-01-02T10:00:00Z
-    set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7}
-    do  report "pr_ready: Opened a fix."
-    do  drop checkpoints
-    do  tell pr
 working | run ended: pull request for the merge gate run | -> working
     set PRNumber = "7"
     set PROpenedAt = 2026-01-02T10:00:00Z
@@ -57,14 +49,6 @@ working | run ended: pull request for the merge gate run | -> working
     do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate_head":"abc123"}
     do  report "pr_ready: Opened a fix."
     do  post "Opened a PR: https://forge.test/pr/7"
-    do  drop checkpoints
-    do  tell pr
-working | run ended: pull request for the merge gate run, input waiting | -> working
-    set PRNumber = "7"
-    set PROpenedAt = 2026-01-02T10:00:00Z
-    set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7}
-    do  report "pr_ready: Opened a fix."
     do  drop checkpoints
     do  tell pr
 working | run ended: pull request ready but none open | -> failed
@@ -157,14 +141,18 @@ working | queue timed out | -> failed
     do  post "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
     do  notify failed
     do  tell failed "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
-working | input added | -> working
+working | reply | -> working
+    set Replied = "true"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append input.added by ana {"from":"working","to":"working","kind":"comment"}
-    do  log comment from ana "Also fix the docs."
-working | input added, automation busy | -> working
+    do  append input.added by ana {"from":"working","to":"working","kind":"reply"}
+    do  note from ana "Also fix the docs."
+    do  record reply by ana
+working | reply, still busy | -> working
+    set Replied = "true"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append input.added by jidoka {"from":"working","to":"working","kind":"ci"}
-    do  log ci from jidoka "CI failed."
+    do  append input.added by ana {"from":"working","to":"working","kind":"reply"}
+    do  note from ana "Also fix the docs."
+    do  record reply by ana
 working | gate approved | illegal: the job is not waiting at a gate
 working | gate approved, no checkpoint | illegal: the job is not waiting at a gate
 working | gate denied | illegal: the job is not waiting at a gate
@@ -231,14 +219,6 @@ working (automation) | run ended: pull request ready and open | -> pr_ready
     do  post "Opened a PR: https://forge.test/pr/7"
     do  drop checkpoints
     do  tell pr
-working (automation) | run ended: pull request ready and open, input waiting | -> working
-    set PRNumber = "7"
-    set PROpenedAt = 2026-01-02T10:00:00Z
-    set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7}
-    do  report "pr_ready: Opened a fix."
-    do  drop checkpoints
-    do  tell pr
 working (automation) | run ended: pull request for the merge gate run | -> working
     set PRNumber = "7"
     set PROpenedAt = 2026-01-02T10:00:00Z
@@ -247,14 +227,6 @@ working (automation) | run ended: pull request for the merge gate run | -> worki
     do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate_head":"abc123"}
     do  report "pr_ready: Opened a fix."
     do  post "Opened a PR: https://forge.test/pr/7"
-    do  drop checkpoints
-    do  tell pr
-working (automation) | run ended: pull request for the merge gate run, input waiting | -> working
-    set PRNumber = "7"
-    set PROpenedAt = 2026-01-02T10:00:00Z
-    set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7}
-    do  report "pr_ready: Opened a fix."
     do  drop checkpoints
     do  tell pr
 working (automation) | run ended: pull request ready but none open | -> failed
@@ -347,14 +319,18 @@ working (automation) | queue timed out | -> failed
     do  post "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
     do  notify failed
     do  tell failed "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
-working (automation) | input added | -> working
+working (automation) | reply | -> working
+    set Replied = "true"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append input.added by ana {"from":"working","to":"working","kind":"comment"}
-    do  log comment from ana "Also fix the docs."
-working (automation) | input added, automation busy | -> working
+    do  append input.added by ana {"from":"working","to":"working","kind":"reply"}
+    do  note from ana "Also fix the docs."
+    do  record reply by ana
+working (automation) | reply, still busy | -> working
+    set Replied = "true"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append input.added by jidoka {"from":"working","to":"working","kind":"ci"}
-    do  log ci from jidoka "CI failed."
+    do  append input.added by ana {"from":"working","to":"working","kind":"reply"}
+    do  note from ana "Also fix the docs."
+    do  record reply by ana
 working (automation) | gate approved | illegal: the job is not waiting at a gate
 working (automation) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
 working (automation) | gate denied | illegal: the job is not waiting at a gate
@@ -427,15 +403,6 @@ working (retries used up) | run ended: pull request ready and open | -> pr_ready
     do  post "Opened a PR: https://forge.test/pr/7"
     do  drop checkpoints
     do  tell pr
-working (retries used up) | run ended: pull request ready and open, input waiting | -> working
-    set PRNumber = "7"
-    set PROpenedAt = 2026-01-02T10:00:00Z
-    set RetryAt = nil
-    set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7}
-    do  report "pr_ready: Opened a fix."
-    do  drop checkpoints
-    do  tell pr
 working (retries used up) | run ended: pull request for the merge gate run | -> working
     set PRNumber = "7"
     set PROpenedAt = 2026-01-02T10:00:00Z
@@ -445,15 +412,6 @@ working (retries used up) | run ended: pull request for the merge gate run | -> 
     do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate_head":"abc123"}
     do  report "pr_ready: Opened a fix."
     do  post "Opened a PR: https://forge.test/pr/7"
-    do  drop checkpoints
-    do  tell pr
-working (retries used up) | run ended: pull request for the merge gate run, input waiting | -> working
-    set PRNumber = "7"
-    set PROpenedAt = 2026-01-02T10:00:00Z
-    set RetryAt = nil
-    set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7}
-    do  report "pr_ready: Opened a fix."
     do  drop checkpoints
     do  tell pr
 working (retries used up) | run ended: pull request ready but none open | -> failed
@@ -570,18 +528,22 @@ working (retries used up) | queue timed out | -> failed
     do  post "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
     do  notify failed
     do  tell failed "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
-working (retries used up) | input added | -> working
+working (retries used up) | reply | -> working
     set Retried = {}
     set RetryAt = nil
+    set Replied = "true"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append input.added by ana {"from":"working","to":"working","kind":"comment"}
-    do  log comment from ana "Also fix the docs."
-working (retries used up) | input added, automation busy | -> working
+    do  append input.added by ana {"from":"working","to":"working","kind":"reply"}
+    do  note from ana "Also fix the docs."
+    do  record reply by ana
+working (retries used up) | reply, still busy | -> working
     set Retried = {}
     set RetryAt = nil
+    set Replied = "true"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append input.added by jidoka {"from":"working","to":"working","kind":"ci"}
-    do  log ci from jidoka "CI failed."
+    do  append input.added by ana {"from":"working","to":"working","kind":"reply"}
+    do  note from ana "Also fix the docs."
+    do  record reply by ana
 working (retries used up) | gate approved | illegal: the job is not waiting at a gate
 working (retries used up) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
 working (retries used up) | gate denied | illegal: the job is not waiting at a gate
@@ -609,15 +571,362 @@ working (retries used up) | checks seen unchanged | illegal: the job changed sin
 working (retries used up) | steward requeue | illegal: the job changed since it was listed
 working (retries used up) | steward requeue, retries used up | illegal: the job changed since it was listed
 
+## working (replied)
+working (replied) | run started | -> working
+    set Replied = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.started by jidoka {"from":"working","to":"working","run":"run_1"}
+working (replied) | run ended: runner lost | -> working
+    set Retried = {}
+    set Replied = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"interrupted"}
+    do  post "Stopped after 3 attempts, because the runner was lost each time."
+    do  drop checkpoints
+working (replied) | run ended: waiting at a gate with a timeout | -> waiting
+    set Gate = {Step:"approve" Message:"Check the plan." Details:"plan.md" WaitingSince:2026-01-02T12:00:00Z TimeoutAt:2026-01-02T13:00:00Z}
+    set RemainingTimeoutMillis = "300000"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve","message":"Check the plan.","timeout_at":"2026-01-02T13:00:00Z"}}
+    do  drop checkpoints but this run's
+    do  notify gate
+    do  tell gate "Check the plan."
+working (replied) | run ended: waiting at a gate without a timeout | -> waiting
+    set Gate = {Step:"approve" WaitingSince:2026-01-02T12:00:00Z}
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve"}}
+    do  drop checkpoints but this run's
+    do  notify gate
+    do  tell gate
+working (replied) | run ended: pull request ready and open | -> working
+    set PRNumber = "7"
+    set PROpenedAt = 2026-01-02T10:00:00Z
+    set Retried = {}
+    set Replied = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7}
+    do  report "pr_ready: Opened a fix."
+    do  post "Opened a PR: https://forge.test/pr/7"
+    do  drop checkpoints
+    do  tell pr
+working (replied) | run ended: pull request for the merge gate run | -> working
+    set PRNumber = "7"
+    set PROpenedAt = 2026-01-02T10:00:00Z
+    set Retried = {}
+    set Replied = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7}
+    do  report "pr_ready: Opened a fix."
+    do  post "Opened a PR: https://forge.test/pr/7"
+    do  drop checkpoints
+    do  tell pr
+working (replied) | run ended: pull request ready but none open | -> working
+    set Retried = {}
+    set Replied = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready"}
+    do  report "pr_ready: Opened a fix."
+    do  post "Reported a PR but none is open for this branch."
+    do  drop checkpoints
+working (replied) | run ended: no change | -> working
+    set Retried = {}
+    set Replied = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"no_change"}
+    do  report "no_change: Nothing to do."
+    do  post "Nothing to do."
+    do  drop checkpoints
+working (replied) | run ended: no change, pull request left open | -> working
+    set PRNumber = "7"
+    set PROpenedAt = 2026-01-02T10:00:00Z
+    set Retried = {}
+    set Replied = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
+    do  report "pr_ready: Left it for review."
+    do  post "Left it for review."
+    do  drop checkpoints
+    do  tell pr
+working (replied) | run ended: no change, pull request merged | -> working
+    set PreviousPRNumber = "7"
+    set Retried = {}
+    set Replied = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"no_change"}
+    do  report "merged: Merged it."
+    do  post "Merged it."
+    do  drop checkpoints
+    do  start triggered jobs
+    do  start on_merge jobs
+    do  forget touches
+working (replied) | run ended: reported failed, patch saved | -> working
+    set Retried = {}
+    set Replied = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"failed"}
+    do  report "failed: Tests fail"
+    do  post "Tests fail. The change is saved as a patch: download it from the job page and apply it with git am."
+    do  drop checkpoints
+working (replied) | run ended: no report | -> working
+    set Retried = {}
+    set Replied = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded"}
+    do  post "The run ended without a report: result.json is missing"
+    do  drop checkpoints
+working (replied) | run ended: step failed | -> working
+    set Retried = {}
+    set Replied = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","outcome":"failed"}
+    do  report "failed: Lint failed."
+    do  post "Lint failed."
+    do  drop checkpoints but this run's
+working (replied) | run ended: timed out | -> working
+    set Retried = {}
+    set Replied = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"timed_out"}
+    do  post "The run ended without a report: timed_out"
+    do  drop checkpoints but this run's
+working (replied) | run ended: refused | -> working
+    set Retried = {}
+    set Replied = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","refused":"Jidoka could not load the saved checkpoint for this run."}
+    do  post "Jidoka could not load the saved checkpoint for this run."
+    do  drop checkpoints but this run's
+working (replied) | cannot run | -> failed
+    set Replied = "false"
+    set HoldsPlace = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.cannot_run by jidoka {"from":"working","to":"failed","reason":"Pipeline \"fix\" is not in the factory."}
+    do  post "Pipeline \"fix\" is not in the factory."
+    do  notify failed
+    do  tell failed "Pipeline \"fix\" is not in the factory."
+working (replied) | queue timed out | -> failed
+    set Replied = "false"
+    set HoldsPlace = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append queue.timed_out by jidoka {"from":"working","to":"failed","run":"run_2","reason":"no online runner has label gpu"}
+    do  post "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
+    do  notify failed
+    do  tell failed "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
+working (replied) | reply | -> working
+    set Retried = {}
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append input.added by ana {"from":"working","to":"working","kind":"reply"}
+    do  note from ana "Also fix the docs."
+    do  record reply by ana
+working (replied) | reply, still busy | -> working
+    set Retried = {}
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append input.added by ana {"from":"working","to":"working","kind":"reply"}
+    do  note from ana "Also fix the docs."
+    do  record reply by ana
+working (replied) | gate approved | illegal: the job is not waiting at a gate
+working (replied) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
+working (replied) | gate denied | illegal: the job is not waiting at a gate
+working (replied) | gate timed out | illegal: the job is not waiting at a gate
+working (replied) | cancel | -> cancelled
+    set Replied = "false"
+    set HoldsPlace = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.cancelled by ana {"from":"working","to":"cancelled"}
+    do  stop runs
+    do  post "Cancelled by ana"
+    do  drop checkpoints
+working (replied) | run again | illegal: the job is still running
+working (replied) | run again from a step | illegal: the job is still running
+working (replied) | run again from a step, no checkpoint | illegal: the job is still running
+working (replied) | run again, still busy | illegal: the job is still running
+working (replied) | pull request seen open | illegal: the job changed since it was listed
+working (replied) | pull request seen merged | illegal: the job changed since it was listed
+working (replied) | pull request seen closed | illegal: the job changed since it was listed
+working (replied) | pull request seen, job changed since listed | illegal: the job changed since it was listed
+working (replied) | checks seen merged | illegal: the job changed since it was listed
+working (replied) | checks seen failed | illegal: the job changed since it was listed
+working (replied) | checks seen still running | illegal: the job changed since it was listed
+working (replied) | checks seen unchanged | illegal: the job changed since it was listed
+working (replied) | steward requeue | illegal: the job changed since it was listed
+working (replied) | steward requeue, retries used up | illegal: the job changed since it was listed
+
+## working (replied, merge gate run next)
+working (replied, merge gate run next) | run started | -> working
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.started by jidoka {"from":"working","to":"working","run":"run_1"}
+working (replied, merge gate run next) | run ended: runner lost | -> working
+    set MergeGateHead = ""
+    set Replied = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"interrupted","pr_number":7}
+working (replied, merge gate run next) | run ended: waiting at a gate with a timeout | -> waiting
+    set Gate = {Step:"approve" Message:"Check the plan." Details:"plan.md" WaitingSince:2026-01-02T12:00:00Z TimeoutAt:2026-01-02T13:00:00Z}
+    set RemainingTimeoutMillis = "300000"
+    set MergeGateHead = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"waiting","run":"run_2","status":"waiting","pr_number":7,"gate":{"step":"approve","message":"Check the plan.","timeout_at":"2026-01-02T13:00:00Z"}}
+    do  drop checkpoints but this run's
+    do  notify gate
+    do  tell gate "Check the plan."
+working (replied, merge gate run next) | run ended: waiting at a gate without a timeout | -> waiting
+    set Gate = {Step:"approve" WaitingSince:2026-01-02T12:00:00Z}
+    set MergeGateHead = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"waiting","run":"run_2","status":"waiting","pr_number":7,"gate":{"step":"approve"}}
+    do  drop checkpoints but this run's
+    do  notify gate
+    do  tell gate
+working (replied, merge gate run next) | run ended: pull request ready and open | -> working
+    set MergeGateHead = ""
+    set Replied = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7}
+    do  report "pr_ready: Opened a fix."
+    do  drop checkpoints
+working (replied, merge gate run next) | run ended: pull request for the merge gate run | -> working
+    set MergeGateHead = ""
+    set Replied = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7}
+    do  report "pr_ready: Opened a fix."
+    do  drop checkpoints
+working (replied, merge gate run next) | run ended: pull request ready but none open | -> working
+    set MergeGateHead = ""
+    set Replied = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7}
+    do  report "pr_ready: Opened a fix."
+    do  post "Reported a PR but none is open for this branch."
+    do  drop checkpoints
+working (replied, merge gate run next) | run ended: no change | -> working
+    set MergeGateHead = ""
+    set Replied = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
+    do  report "no_change: Nothing to do."
+    do  post "Nothing to do."
+    do  drop checkpoints
+working (replied, merge gate run next) | run ended: no change, pull request left open | -> working
+    set MergeGateHead = ""
+    set Replied = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
+    do  report "pr_ready: Left it for review."
+    do  post "Left it for review."
+    do  drop checkpoints
+working (replied, merge gate run next) | run ended: no change, pull request merged | -> working
+    set PRNumber = "0"
+    set PreviousPRNumber = "7"
+    set PROpenedAt = nil
+    set MergeGateHead = ""
+    set Replied = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"no_change"}
+    do  report "merged: Merged it."
+    do  post "Merged it."
+    do  drop checkpoints
+    do  start triggered jobs
+    do  start on_merge jobs
+    do  forget touches
+working (replied, merge gate run next) | run ended: reported failed, patch saved | -> working
+    set MergeGateHead = ""
+    set Replied = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"failed","pr_number":7}
+    do  report "failed: Tests fail"
+    do  post "Tests fail. The change is saved as a patch: download it from the job page and apply it with git am."
+    do  drop checkpoints
+working (replied, merge gate run next) | run ended: no report | -> working
+    set MergeGateHead = ""
+    set Replied = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","pr_number":7}
+    do  post "The run ended without a report: result.json is missing"
+    do  drop checkpoints
+working (replied, merge gate run next) | run ended: step failed | -> working
+    set MergeGateHead = ""
+    set Replied = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","outcome":"failed","pr_number":7}
+    do  report "failed: Lint failed."
+    do  post "Lint failed. Retry 1 of 2 starts in 1m."
+working (replied, merge gate run next) | run ended: timed out | -> working
+    set MergeGateHead = ""
+    set Replied = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"timed_out","pr_number":7}
+    do  post "The run ended without a report: timed_out. Retry 1 of 2 starts in 1m."
+working (replied, merge gate run next) | run ended: refused | -> working
+    set MergeGateHead = ""
+    set Replied = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","refused":"Jidoka could not load the saved checkpoint for this run.","pr_number":7}
+    do  post "Jidoka could not load the saved checkpoint for this run."
+    do  drop checkpoints but this run's
+working (replied, merge gate run next) | cannot run | -> failed
+    set MergeGateHead = ""
+    set Replied = "false"
+    set HoldsPlace = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.cannot_run by jidoka {"from":"working","to":"failed","reason":"Pipeline \"fix\" is not in the factory."}
+    do  post "Pipeline \"fix\" is not in the factory."
+    do  notify failed
+    do  tell failed "Pipeline \"fix\" is not in the factory."
+working (replied, merge gate run next) | queue timed out | -> failed
+    set MergeGateHead = ""
+    set Replied = "false"
+    set HoldsPlace = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append queue.timed_out by jidoka {"from":"working","to":"failed","run":"run_2","reason":"no online runner has label gpu"}
+    do  post "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
+    do  notify failed
+    do  tell failed "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
+working (replied, merge gate run next) | reply | -> working
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append input.added by ana {"from":"working","to":"working","kind":"reply"}
+    do  note from ana "Also fix the docs."
+    do  record reply by ana
+working (replied, merge gate run next) | reply, still busy | -> working
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append input.added by ana {"from":"working","to":"working","kind":"reply"}
+    do  note from ana "Also fix the docs."
+    do  record reply by ana
+working (replied, merge gate run next) | gate approved | illegal: the job is not waiting at a gate
+working (replied, merge gate run next) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
+working (replied, merge gate run next) | gate denied | illegal: the job is not waiting at a gate
+working (replied, merge gate run next) | gate timed out | illegal: the job is not waiting at a gate
+working (replied, merge gate run next) | cancel | -> cancelled
+    set MergeGateHead = ""
+    set Replied = "false"
+    set HoldsPlace = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.cancelled by ana {"from":"working","to":"cancelled"}
+    do  stop runs
+    do  post "Cancelled by ana"
+    do  drop checkpoints
+working (replied, merge gate run next) | run again | illegal: the job is still running
+working (replied, merge gate run next) | run again from a step | illegal: the job is still running
+working (replied, merge gate run next) | run again from a step, no checkpoint | illegal: the job is still running
+working (replied, merge gate run next) | run again, still busy | illegal: the job is still running
+working (replied, merge gate run next) | pull request seen open | illegal: the job changed since it was listed
+working (replied, merge gate run next) | pull request seen merged | illegal: the job changed since it was listed
+working (replied, merge gate run next) | pull request seen closed | illegal: the job changed since it was listed
+working (replied, merge gate run next) | pull request seen, job changed since listed | illegal: the job changed since it was listed
+working (replied, merge gate run next) | checks seen merged | illegal: the job changed since it was listed
+working (replied, merge gate run next) | checks seen failed | illegal: the job changed since it was listed
+working (replied, merge gate run next) | checks seen still running | illegal: the job changed since it was listed
+working (replied, merge gate run next) | checks seen unchanged | illegal: the job changed since it was listed
+working (replied, merge gate run next) | steward requeue | illegal: the job changed since it was listed
+working (replied, merge gate run next) | steward requeue, retries used up | illegal: the job changed since it was listed
+
 ## waiting
 waiting | run started | illegal: the job is not working
 waiting | run ended: runner lost | illegal: the job is not working
 waiting | run ended: waiting at a gate with a timeout | illegal: the job is not working
 waiting | run ended: waiting at a gate without a timeout | illegal: the job is not working
 waiting | run ended: pull request ready and open | illegal: the job is not working
-waiting | run ended: pull request ready and open, input waiting | illegal: the job is not working
 waiting | run ended: pull request for the merge gate run | illegal: the job is not working
-waiting | run ended: pull request for the merge gate run, input waiting | illegal: the job is not working
 waiting | run ended: pull request ready but none open | illegal: the job is not working
 waiting | run ended: no change | illegal: the job is not working
 waiting | run ended: no change, pull request left open | illegal: the job is not working
@@ -629,14 +938,18 @@ waiting | run ended: timed out | illegal: the job is not working
 waiting | run ended: refused | illegal: the job is not working
 waiting | cannot run | illegal: the job is not working
 waiting | queue timed out | illegal: the job is not working
-waiting | input added | -> waiting
+waiting | reply | -> waiting
+    set Replied = "true"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append input.added by ana {"from":"waiting","to":"waiting","kind":"comment"}
-    do  log comment from ana "Also fix the docs."
-waiting | input added, automation busy | -> waiting
+    do  append input.added by ana {"from":"waiting","to":"waiting","kind":"reply"}
+    do  note from ana "Also fix the docs."
+    do  record reply by ana
+waiting | reply, still busy | -> waiting
+    set Replied = "true"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append input.added by jidoka {"from":"waiting","to":"waiting","kind":"ci"}
-    do  log ci from jidoka "CI failed."
+    do  append input.added by ana {"from":"waiting","to":"waiting","kind":"reply"}
+    do  note from ana "Also fix the docs."
+    do  record reply by ana
 waiting | gate approved | -> working
     set Gate = {DecidedBy:"ana" DecidedAt:2026-01-02T12:00:00Z Decision:"approved" Reason:"looks right"}
     set ResumeFromStep = "implement"
@@ -693,9 +1006,7 @@ pr_ready | run ended: runner lost | illegal: the job is not working
 pr_ready | run ended: waiting at a gate with a timeout | illegal: the job is not working
 pr_ready | run ended: waiting at a gate without a timeout | illegal: the job is not working
 pr_ready | run ended: pull request ready and open | illegal: the job is not working
-pr_ready | run ended: pull request ready and open, input waiting | illegal: the job is not working
 pr_ready | run ended: pull request for the merge gate run | illegal: the job is not working
-pr_ready | run ended: pull request for the merge gate run, input waiting | illegal: the job is not working
 pr_ready | run ended: pull request ready but none open | illegal: the job is not working
 pr_ready | run ended: no change | illegal: the job is not working
 pr_ready | run ended: no change, pull request left open | illegal: the job is not working
@@ -707,15 +1018,20 @@ pr_ready | run ended: timed out | illegal: the job is not working
 pr_ready | run ended: refused | illegal: the job is not working
 pr_ready | cannot run | illegal: the job is not working
 pr_ready | queue timed out | illegal: the job is not working
-pr_ready | input added | -> working
+pr_ready | reply | -> working
+    set PRState = ""
+    set PRStateAt = nil
     set Shipping = ""
     set MergeGateDecision = ""
     set MergeGateRisk = ""
     set MergeGateReason = ""
+    set Retried = {}
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append input.added by ana {"from":"pr_ready","to":"working","kind":"comment"}
-    do  log comment from ana "Also fix the docs."
-pr_ready | input added, automation busy | illegal: the job is still running
+    do  append job.run_again by ana {"from":"pr_ready","to":"working","touch":"reply"}
+    do  note from ana "Also fix the docs."
+    do  record reply by ana
+    do  tell started
+pr_ready | reply, still busy | illegal: the job is still running
 pr_ready | gate approved | illegal: the job is not waiting at a gate
 pr_ready | gate approved, no checkpoint | illegal: the job is not waiting at a gate
 pr_ready | gate denied | illegal: the job is not waiting at a gate
@@ -736,9 +1052,9 @@ pr_ready | run again | -> working
     set MergeGateReason = ""
     set Retried = {}
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append job.run_again by ana {"from":"pr_ready","to":"working","touch":"reply"}
-    do  note from ana "Try again."
-    do  record reply by ana
+    do  append job.run_again by ana {"from":"pr_ready","to":"working","touch":"rerun"}
+    do  note from ana "Run the job again."
+    do  record rerun by ana
     do  tell started
 pr_ready | run again from a step | -> working
     set PRState = ""
@@ -826,9 +1142,7 @@ done | run ended: runner lost | illegal: the job is not working
 done | run ended: waiting at a gate with a timeout | illegal: the job is not working
 done | run ended: waiting at a gate without a timeout | illegal: the job is not working
 done | run ended: pull request ready and open | illegal: the job is not working
-done | run ended: pull request ready and open, input waiting | illegal: the job is not working
 done | run ended: pull request for the merge gate run | illegal: the job is not working
-done | run ended: pull request for the merge gate run, input waiting | illegal: the job is not working
 done | run ended: pull request ready but none open | illegal: the job is not working
 done | run ended: no change | illegal: the job is not working
 done | run ended: no change, pull request left open | illegal: the job is not working
@@ -840,8 +1154,20 @@ done | run ended: timed out | illegal: the job is not working
 done | run ended: refused | illegal: the job is not working
 done | cannot run | illegal: the job is not working
 done | queue timed out | illegal: the job is not working
-done | input added | illegal: the job has ended
-done | input added, automation busy | illegal: the job has ended
+done | reply | -> working
+    set PRNumber = "0"
+    set PreviousPRNumber = "7"
+    set PRState = ""
+    set PRStateAt = nil
+    set PROpenedAt = nil
+    set MergedAt = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.run_again by ana {"from":"done","to":"working","touch":"reply","released_pr":7}
+    do  note from ana "Also fix the docs."
+    do  forget touches
+    do  record reply by ana
+    do  tell started
+done | reply, still busy | illegal: the job is still running
 done | gate approved | illegal: the job is not waiting at a gate
 done | gate approved, no checkpoint | illegal: the job is not waiting at a gate
 done | gate denied | illegal: the job is not waiting at a gate
@@ -855,10 +1181,10 @@ done | run again | -> working
     set PROpenedAt = nil
     set MergedAt = nil
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append job.run_again by ana {"from":"done","to":"working","touch":"reply","released_pr":7}
-    do  note from ana "Try again."
+    do  append job.run_again by ana {"from":"done","to":"working","touch":"rerun","released_pr":7}
+    do  note from ana "Run the job again."
     do  forget touches
-    do  record reply by ana
+    do  record rerun by ana
     do  tell started
 done | run again from a step | -> working
     set PRNumber = "0"
@@ -894,9 +1220,7 @@ failed | run ended: runner lost | illegal: the job is not working
 failed | run ended: waiting at a gate with a timeout | illegal: the job is not working
 failed | run ended: waiting at a gate without a timeout | illegal: the job is not working
 failed | run ended: pull request ready and open | illegal: the job is not working
-failed | run ended: pull request ready and open, input waiting | illegal: the job is not working
 failed | run ended: pull request for the merge gate run | illegal: the job is not working
-failed | run ended: pull request for the merge gate run, input waiting | illegal: the job is not working
 failed | run ended: pull request ready but none open | illegal: the job is not working
 failed | run ended: no change | illegal: the job is not working
 failed | run ended: no change, pull request left open | illegal: the job is not working
@@ -908,8 +1232,15 @@ failed | run ended: timed out | illegal: the job is not working
 failed | run ended: refused | illegal: the job is not working
 failed | cannot run | illegal: the job is not working
 failed | queue timed out | illegal: the job is not working
-failed | input added | illegal: the job has ended
-failed | input added, automation busy | illegal: the job has ended
+failed | reply | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.run_again by ana {"from":"failed","to":"working","touch":"reply"}
+    do  note from ana "Also fix the docs."
+    do  record reply by ana
+    do  tell started
+failed | reply, still busy | illegal: the job is still running
 failed | gate approved | illegal: the job is not waiting at a gate
 failed | gate approved, no checkpoint | illegal: the job is not waiting at a gate
 failed | gate denied | illegal: the job is not waiting at a gate
@@ -919,9 +1250,9 @@ failed | run again | -> working
     set PRState = ""
     set PRStateAt = nil
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append job.run_again by ana {"from":"failed","to":"working","touch":"reply"}
-    do  note from ana "Try again."
-    do  record reply by ana
+    do  append job.run_again by ana {"from":"failed","to":"working","touch":"rerun"}
+    do  note from ana "Run the job again."
+    do  record rerun by ana
     do  tell started
 failed | run again from a step | -> working
     set PRState = ""
@@ -971,9 +1302,7 @@ cancelled | run ended: runner lost | illegal: the job is not working
 cancelled | run ended: waiting at a gate with a timeout | illegal: the job is not working
 cancelled | run ended: waiting at a gate without a timeout | illegal: the job is not working
 cancelled | run ended: pull request ready and open | illegal: the job is not working
-cancelled | run ended: pull request ready and open, input waiting | illegal: the job is not working
 cancelled | run ended: pull request for the merge gate run | illegal: the job is not working
-cancelled | run ended: pull request for the merge gate run, input waiting | illegal: the job is not working
 cancelled | run ended: pull request ready but none open | illegal: the job is not working
 cancelled | run ended: no change | illegal: the job is not working
 cancelled | run ended: no change, pull request left open | illegal: the job is not working
@@ -985,8 +1314,15 @@ cancelled | run ended: timed out | illegal: the job is not working
 cancelled | run ended: refused | illegal: the job is not working
 cancelled | cannot run | illegal: the job is not working
 cancelled | queue timed out | illegal: the job is not working
-cancelled | input added | illegal: the job has ended
-cancelled | input added, automation busy | illegal: the job has ended
+cancelled | reply | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.run_again by ana {"from":"cancelled","to":"working","touch":"reply"}
+    do  note from ana "Also fix the docs."
+    do  record reply by ana
+    do  tell started
+cancelled | reply, still busy | illegal: the job is still running
 cancelled | gate approved | illegal: the job is not waiting at a gate
 cancelled | gate approved, no checkpoint | illegal: the job is not waiting at a gate
 cancelled | gate denied | illegal: the job is not waiting at a gate
@@ -996,9 +1332,9 @@ cancelled | run again | -> working
     set PRState = ""
     set PRStateAt = nil
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append job.run_again by ana {"from":"cancelled","to":"working","touch":"reply"}
-    do  note from ana "Try again."
-    do  record reply by ana
+    do  append job.run_again by ana {"from":"cancelled","to":"working","touch":"rerun"}
+    do  note from ana "Run the job again."
+    do  record rerun by ana
     do  tell started
 cancelled | run again from a step | -> working
     set PRState = ""
@@ -1084,15 +1420,6 @@ working (traced) | run ended: pull request ready and open | -> pr_ready
     do  drop checkpoints
     do  tell pr
     do  trace run run_2
-working (traced) | run ended: pull request ready and open, input waiting | -> working
-    set PRNumber = "7"
-    set PROpenedAt = 2026-01-02T10:00:00Z
-    set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7}
-    do  report "pr_ready: Opened a fix."
-    do  drop checkpoints
-    do  tell pr
-    do  trace run run_2
 working (traced) | run ended: pull request for the merge gate run | -> working
     set PRNumber = "7"
     set PROpenedAt = 2026-01-02T10:00:00Z
@@ -1101,15 +1428,6 @@ working (traced) | run ended: pull request for the merge gate run | -> working
     do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate_head":"abc123"}
     do  report "pr_ready: Opened a fix."
     do  post "Opened a PR: https://forge.test/pr/7"
-    do  drop checkpoints
-    do  tell pr
-    do  trace run run_2
-working (traced) | run ended: pull request for the merge gate run, input waiting | -> working
-    set PRNumber = "7"
-    set PROpenedAt = 2026-01-02T10:00:00Z
-    set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7}
-    do  report "pr_ready: Opened a fix."
     do  drop checkpoints
     do  tell pr
     do  trace run run_2
@@ -1220,14 +1538,18 @@ working (traced) | queue timed out | -> failed
     do  notify failed
     do  tell failed "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
     do  trace the job
-working (traced) | input added | -> working
+working (traced) | reply | -> working
+    set Replied = "true"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append input.added by ana {"from":"working","to":"working","kind":"comment"}
-    do  log comment from ana "Also fix the docs."
-working (traced) | input added, automation busy | -> working
+    do  append input.added by ana {"from":"working","to":"working","kind":"reply"}
+    do  note from ana "Also fix the docs."
+    do  record reply by ana
+working (traced) | reply, still busy | -> working
+    set Replied = "true"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append input.added by jidoka {"from":"working","to":"working","kind":"ci"}
-    do  log ci from jidoka "CI failed."
+    do  append input.added by ana {"from":"working","to":"working","kind":"reply"}
+    do  note from ana "Also fix the docs."
+    do  record reply by ana
 working (traced) | gate approved | illegal: the job is not waiting at a gate
 working (traced) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
 working (traced) | gate denied | illegal: the job is not waiting at a gate
@@ -1260,9 +1582,7 @@ pr_ready (traced) | run ended: runner lost | illegal: the job is not working
 pr_ready (traced) | run ended: waiting at a gate with a timeout | illegal: the job is not working
 pr_ready (traced) | run ended: waiting at a gate without a timeout | illegal: the job is not working
 pr_ready (traced) | run ended: pull request ready and open | illegal: the job is not working
-pr_ready (traced) | run ended: pull request ready and open, input waiting | illegal: the job is not working
 pr_ready (traced) | run ended: pull request for the merge gate run | illegal: the job is not working
-pr_ready (traced) | run ended: pull request for the merge gate run, input waiting | illegal: the job is not working
 pr_ready (traced) | run ended: pull request ready but none open | illegal: the job is not working
 pr_ready (traced) | run ended: no change | illegal: the job is not working
 pr_ready (traced) | run ended: no change, pull request left open | illegal: the job is not working
@@ -1274,12 +1594,16 @@ pr_ready (traced) | run ended: timed out | illegal: the job is not working
 pr_ready (traced) | run ended: refused | illegal: the job is not working
 pr_ready (traced) | cannot run | illegal: the job is not working
 pr_ready (traced) | queue timed out | illegal: the job is not working
-pr_ready (traced) | input added | -> working
+pr_ready (traced) | reply | -> working
+    set PRState = ""
+    set PRStateAt = nil
     set Shipping = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append input.added by ana {"from":"pr_ready","to":"working","kind":"comment"}
-    do  log comment from ana "Also fix the docs."
-pr_ready (traced) | input added, automation busy | illegal: the job is still running
+    do  append job.run_again by ana {"from":"pr_ready","to":"working","touch":"reply"}
+    do  note from ana "Also fix the docs."
+    do  record reply by ana
+    do  tell started
+pr_ready (traced) | reply, still busy | illegal: the job is still running
 pr_ready (traced) | gate approved | illegal: the job is not waiting at a gate
 pr_ready (traced) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
 pr_ready (traced) | gate denied | illegal: the job is not waiting at a gate
@@ -1297,9 +1621,9 @@ pr_ready (traced) | run again | -> working
     set PRStateAt = nil
     set Shipping = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append job.run_again by ana {"from":"pr_ready","to":"working","touch":"reply"}
-    do  note from ana "Try again."
-    do  record reply by ana
+    do  append job.run_again by ana {"from":"pr_ready","to":"working","touch":"rerun"}
+    do  note from ana "Run the job again."
+    do  record rerun by ana
     do  tell started
 pr_ready (traced) | run again from a step | -> working
     set PRState = ""
@@ -1391,9 +1715,7 @@ failed (traced) | run ended: runner lost | illegal: the job is not working
 failed (traced) | run ended: waiting at a gate with a timeout | illegal: the job is not working
 failed (traced) | run ended: waiting at a gate without a timeout | illegal: the job is not working
 failed (traced) | run ended: pull request ready and open | illegal: the job is not working
-failed (traced) | run ended: pull request ready and open, input waiting | illegal: the job is not working
 failed (traced) | run ended: pull request for the merge gate run | illegal: the job is not working
-failed (traced) | run ended: pull request for the merge gate run, input waiting | illegal: the job is not working
 failed (traced) | run ended: pull request ready but none open | illegal: the job is not working
 failed (traced) | run ended: no change | illegal: the job is not working
 failed (traced) | run ended: no change, pull request left open | illegal: the job is not working
@@ -1405,8 +1727,15 @@ failed (traced) | run ended: timed out | illegal: the job is not working
 failed (traced) | run ended: refused | illegal: the job is not working
 failed (traced) | cannot run | illegal: the job is not working
 failed (traced) | queue timed out | illegal: the job is not working
-failed (traced) | input added | illegal: the job has ended
-failed (traced) | input added, automation busy | illegal: the job has ended
+failed (traced) | reply | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.run_again by ana {"from":"failed","to":"working","touch":"reply"}
+    do  note from ana "Also fix the docs."
+    do  record reply by ana
+    do  tell started
+failed (traced) | reply, still busy | illegal: the job is still running
 failed (traced) | gate approved | illegal: the job is not waiting at a gate
 failed (traced) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
 failed (traced) | gate denied | illegal: the job is not waiting at a gate
@@ -1416,9 +1745,9 @@ failed (traced) | run again | -> working
     set PRState = ""
     set PRStateAt = nil
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append job.run_again by ana {"from":"failed","to":"working","touch":"reply"}
-    do  note from ana "Try again."
-    do  record reply by ana
+    do  append job.run_again by ana {"from":"failed","to":"working","touch":"rerun"}
+    do  note from ana "Run the job again."
+    do  record rerun by ana
     do  tell started
 failed (traced) | run again from a step | -> working
     set PRState = ""

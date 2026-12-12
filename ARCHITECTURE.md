@@ -67,7 +67,11 @@ A decision comes first: a **Gate** panel with the gate's message, safe `<pre>` d
 held for a person. Parent and direct child job links sit under the runs. **Run again** adds an
 entry to the job and queues a new run on the same branch (and a failed run with a saved
 checkpoint can rerun from a picked step; when the checkpoint cannot be saved, for example
-because it exceeds `4 MiB`, the failed step's error says so). **Start one like this** opens the
+because it exceeds `4 MiB`, the failed step's error says so). **Reply**, under the step's log,
+adds a note to the job's log for its next run (`JobService/ReplyJob`). It never stops a run: a
+job with no run going runs again at once, and one whose run is queued, running or at a gate
+keeps the note for its next run, so a run that ends meanwhile runs the job again instead of
+ending it. A run that started from a reply shows it in the runs column. **Start one like this** opens the
 **New job** form filled from the job. The form renders fields for any declared pipeline inputs
 and sends `JobService/CreateJob`. Jobs start from the web app, [run API](docs/run-api.md),
 [MCP](docs/mcp.md) (`POST /mcp`), automations, linked triggers (`trigger:` / `on_merge:`), or
@@ -240,7 +244,10 @@ common moves:
 | From | Event | To |
 | --- | --- | --- |
 | working | run ended: pull request ready and open | pr_ready |
-| working | run ended: pull request ready and open, input waiting | working |
+| working (replied) | run ended: pull request ready and open | working |
+| working (replied) | run ended: no change | working |
+| working (replied) | run ended: step failed | working |
+| working (replied, merge gate run next) | run ended: pull request ready and open | working |
 | working | run ended: pull request for the merge gate run | working |
 | working | run ended: pull request ready but none open | failed |
 | working | run ended: no change | done |
@@ -257,7 +264,8 @@ common moves:
 | working | run ended: refused | failed |
 | working | run ended: runner lost | working |
 | working (retries used up) | run ended: runner lost | failed |
-| working (retries used up) | input added | working |
+| working (retries used up) | reply | working |
+| waiting | reply | waiting |
 | working | cannot run | failed |
 | working | queue timed out | failed |
 | working | cancel | cancelled |
@@ -265,7 +273,7 @@ common moves:
 | waiting | gate denied | cancelled |
 | waiting | gate timed out | cancelled |
 | waiting | cancel | cancelled |
-| pr_ready | input added | working |
+| pr_ready | reply | working |
 | pr_ready | checks seen merged | done |
 | pr_ready | checks seen failed | failed |
 | pr_ready | steward requeue | working |
@@ -275,7 +283,9 @@ common moves:
 | pr_ready | cancel | cancelled |
 | failed | pull request seen merged | done |
 | failed | run again | working |
+| failed | reply | working |
 | done | run again | working |
+| done | reply | working |
 | cancelled | run again | working |
 
 The control plane refuses a run that a runner has claimed when the run's pipeline is gone,

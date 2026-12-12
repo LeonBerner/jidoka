@@ -24,9 +24,6 @@ type Post struct{ Body string }
 // Report is the agent's report, added to the job's log.
 type Report struct{ Body string }
 
-// Log adds the event's input to the job's log.
-type Log struct{ Input Input }
-
 // Note adds a person's comment to the job's log.
 type Note struct {
 	By      string
@@ -120,10 +117,7 @@ func (e Tell) String() string {
 	}
 	return fmt.Sprintf("tell %s %q", e.Milestone, e.Text)
 }
-func (e Report) String() string { return fmt.Sprintf("report %q", e.Body) }
-func (e Log) String() string {
-	return fmt.Sprintf("log %s from %s %q", e.Input.Kind, e.Input.By, e.Input.Body)
-}
+func (e Report) String() string  { return fmt.Sprintf("report %q", e.Body) }
 func (e Note) String() string    { return fmt.Sprintf("note from %s %q", e.By, e.Comment.Body) }
 func (e Prompt) String() string  { return fmt.Sprintf("prompt %q", e.Body) }
 func (StopRuns) String() string  { return "stop runs" }

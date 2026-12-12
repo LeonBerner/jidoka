@@ -33,6 +33,10 @@ var States = []State{Working, Waiting, PRReady, Done, Failed, Cancelled}
 // Active reports whether the job can still change without a person running it again.
 func (s State) Active() bool { return s == Working || s == Waiting || s == PRReady }
 
+// inTurn reports whether the job's run is queued, running or paused at a gate,
+// so it cannot run again yet.
+func (s State) inTurn() bool { return s == Working || s == Waiting }
+
 // PRState is what Jidoka last read of a job's pull request.
 type PRState string
 
@@ -142,6 +146,13 @@ type Job struct {
 	// starts in a fresh workspace at this head of the job's pull request.
 	// It is never set together with the two fields above.
 	MergeGateHead string `json:"-"`
+	// Replied says a person replied while the job's run was queued, running or
+	// paused at a gate, and no run has read the reply yet: every run but the
+	// merge gate run reads the job's whole log when a runner takes it. A run
+	// that ends while it is set, and would end the job, send it to review or
+	// leave it to the merge gate run, runs the job again from its first step
+	// instead, and that run reads the reply.
+	Replied bool `json:"-"`
 	// HoldsPlace says the job holds one of its project's places, which a
 	// project's cap counts: from when a runner claims its run until it stops
 	// working or waiting at a gate. Its later runs (a retry, a resume after a

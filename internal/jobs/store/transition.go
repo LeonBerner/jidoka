@@ -53,8 +53,6 @@ func (s *Store) record(ctx context.Context, tx transaction, job Job, next jobs.J
 			}
 		case jobs.Report:
 			err = insertEntry(ctx, tx, job.ID, EntryReport, job.Agent, effect.Body, "", now)
-		case jobs.Log:
-			err = insertEntry(ctx, tx, job.ID, effect.Input.Kind, effect.Input.By, effect.Input.Body, effect.Input.Key, now)
 		case jobs.Note:
 			err = insertEntry(ctx, tx, job.ID, EntryComment, effect.By, effect.Comment.Body, effect.Comment.Key, now)
 		case jobs.Prompt:

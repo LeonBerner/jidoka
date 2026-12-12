@@ -38,7 +38,6 @@ type Querier interface {
 	CountPlaces(ctx context.Context, repo string) (int64, error)
 	// How many of a JSON array of jobs there are for each pipeline, harness, model and runs_on.
 	CountQueuedSpecs(ctx context.Context, ids string) ([]CountQueuedSpecsRow, error)
-	CountUnreadInput(ctx context.Context, arg CountUnreadInputParams) (int64, error)
 	DeleteJob(ctx context.Context, id string) error
 	DeleteJobEntries(ctx context.Context, jobID string) error
 	DeleteJobEvents(ctx context.Context, jobID string) error
