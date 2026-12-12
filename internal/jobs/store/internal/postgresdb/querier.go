@@ -69,18 +69,27 @@ type Querier interface {
 	// The jobs of a filter that are working, waiting or in review, oldest first.
 	ListActiveJobs(ctx context.Context, arg ListActiveJobsParams) ([]Job, error)
 	ListChildJobs(ctx context.Context, parentJobID string) ([]Job, error)
-	// The eval jobs that keep a factory snapshot, oldest first: the jobs of one eval.
-	ListEvalJobs(ctx context.Context, factorySnapshot string) ([]Job, error)
+	// The eval jobs that keep any of a JSON array of factory snapshots, oldest first: the jobs of
+	// those evals.
+	ListEvalJobs(ctx context.Context, factorySnapshots string) ([]Job, error)
+	// The factory snapshots of the newest evals, newest first. An eval is the eval jobs that keep
+	// one snapshot, and it is as new as the first of them.
+	ListEvals(ctx context.Context, page int64) ([]string, error)
 	// How many runs took in a comment or a review, for each of a JSON array of jobs that has one.
 	ListFeedbackRounds(ctx context.Context, jobIds string) ([]ListFeedbackRoundsRow, error)
 	// The most recently updated jobs of a filter that are none of working, waiting or in review.
 	ListFinishedJobs(ctx context.Context, arg ListFinishedJobsParams) ([]Job, error)
+	// One page of the jobs of a JSON array of pipelines that finished their work, done, pr_ready or
+	// failed, newest first. Eval jobs are left out.
+	ListFinishedJobsOf(ctx context.Context, arg ListFinishedJobsOfParams) ([]string, error)
 	ListJobEntries(ctx context.Context, jobID string) ([]ListJobEntriesRow, error)
 	ListJobEvents(ctx context.Context, jobID string) ([]JobEvent, error)
 	// One page of a job's log after a seq, oldest first, for a stream that follows the log.
 	ListJobEventsAfter(ctx context.Context, arg ListJobEventsAfterParams) ([]JobEvent, error)
 	// The facts of each of a JSON array of jobs, in the order they were made. An empty repo matches all.
 	ListJobFactsByID(ctx context.Context, arg ListJobFactsByIDParams) ([]ListJobFactsByIDRow, error)
+	// The type and body of every event of a JSON array of jobs, each job's oldest first.
+	ListJobMoves(ctx context.Context, jobIds string) ([]ListJobMovesRow, error)
 	ListJobOrigins(ctx context.Context, repo string) ([]string, error)
 	ListJobOutbox(ctx context.Context, jobID string) ([]Outbox, error)
 	// A job's human touches, in a fixed order so two readings of the same touches compare equal.

@@ -1,10 +1,12 @@
 package sources
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/LeonBerner/jidoka/internal/factory"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
@@ -14,8 +16,15 @@ import (
 // replayed with its candidate factory.
 var ErrInvalidEval = errors.New("invalid eval")
 
-// maxEvalJobs caps the jobs one eval replays, since each one is a full run.
-const maxEvalJobs = 100
+// ErrNothingToReplay means an eval that names no job found none to replay.
+var ErrNothingToReplay = errors.New("there is no job to replay")
+
+const (
+	// maxEvalJobs caps the jobs one eval replays, since each one is a full run.
+	maxEvalJobs = 100
+	// defaultEvalJobs is how many jobs an eval that names none replays.
+	defaultEvalJobs = 20
+)
 
 // EvalRequest asks to replay past jobs with a candidate factory.
 type EvalRequest struct {
@@ -25,8 +34,14 @@ type EvalRequest struct {
 	Snapshot jobstore.Snapshot
 	// Factory is the candidate, loaded, whose pipelines the jobs must run.
 	Factory *factory.Factory
-	// JobIDs are the jobs to replay, each once.
+	// JobIDs are the jobs to replay, each once. When it is empty, the eval
+	// replays the Count newest finished jobs of the Touched pipelines.
 	JobIDs []string
+	// Touched names the pipelines the candidate changes (factory.Touched).
+	Touched []string
+	// Count is how many jobs an eval that names none replays: 1 to 100, and
+	// 20 when 0.
+	Count int
 	// By is the person who asked.
 	By string
 }
@@ -37,25 +52,32 @@ type EvalPair struct {
 	Eval     string
 }
 
-// StartEval creates an eval job for each job request names: the same
+// StartEval creates an eval job for each job request names, or picks: the same
 // prompt, repository, pipeline, inputs, overrides and merge commit, run from the
 // commit the job started from, with the candidate factory. It checks every job
 // before it creates any. Starting the same eval again starts no second job for
 // a job it already replays.
 func (i *Intake) StartEval(ctx context.Context, request EvalRequest) ([]EvalPair, error) {
-	if len(request.JobIDs) == 0 {
-		return nil, fmt.Errorf("%w: name at least one job to replay", ErrInvalidEval)
+	if request.Count < 0 || request.Count > maxEvalJobs {
+		return nil, fmt.Errorf("%w: count must be 1 to %d, or 0 for %d", ErrInvalidEval, maxEvalJobs, defaultEvalJobs)
 	}
-	if len(request.JobIDs) > maxEvalJobs {
+	ids := request.JobIDs
+	if len(ids) == 0 {
+		var err error
+		if ids, err = i.pickEvalJobs(ctx, request.Touched, cmp.Or(request.Count, defaultEvalJobs)); err != nil {
+			return nil, err
+		}
+	}
+	if len(ids) > maxEvalJobs {
 		return nil, fmt.Errorf("%w: an eval replays at most %d jobs", ErrInvalidEval, maxEvalJobs)
 	}
-	changes, err := i.Runs.ChangesByJob(ctx, request.JobIDs)
+	changes, err := i.Runs.ChangesByJob(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	replays := make([]jobstore.NewJob, 0, len(request.JobIDs))
+	replays := make([]jobstore.NewJob, 0, len(ids))
 	seen := map[string]bool{}
-	for _, id := range request.JobIDs {
+	for _, id := range ids {
 		if seen[id] {
 			return nil, fmt.Errorf("%w: job %s is named twice", ErrInvalidEval, id)
 		}
@@ -109,6 +131,40 @@ func (i *Intake) StartEval(ctx context.Context, request EvalRequest) ([]EvalPair
 		pairs = append(pairs, EvalPair{Original: replay.ReplayOf, Eval: job.ID})
 	}
 	return pairs, nil
+}
+
+// pickEvalJobs names the count newest jobs of pipelines that finished, done,
+// with a pull request ready or failed, and that an eval can replay: each got as
+// far as a checkout, so Jidoka knows the commit it started from. Eval jobs and
+// cancelled jobs are left out.
+func (i *Intake) pickEvalJobs(ctx context.Context, pipelines []string, count int) ([]string, error) {
+	if len(pipelines) == 0 {
+		return nil, fmt.Errorf("%w: the candidate factory changes no pipeline, so no job would run differently", ErrNothingToReplay)
+	}
+	var picked []string
+	for skip := 0; len(picked) < count; skip += maxEvalJobs {
+		page, err := i.Store.FinishedJobsOf(ctx, pipelines, skip, maxEvalJobs)
+		if err != nil {
+			return nil, err
+		}
+		changes, err := i.Runs.ChangesByJob(ctx, page)
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range page {
+			// A job that finished while the pages were read moves the rest down one, so one may come again.
+			if changes[id].FirstBaseSHA != "" && !slices.Contains(picked, id) && len(picked) < count {
+				picked = append(picked, id)
+			}
+		}
+		if len(page) < maxEvalJobs {
+			break
+		}
+	}
+	if len(picked) == 0 {
+		return nil, fmt.Errorf("%w: no job of the pipelines the candidate factory changes (%s) has finished after it got as far as a checkout", ErrNothingToReplay, strings.Join(pipelines, ", "))
+	}
+	return picked, nil
 }
 
 // runsWhereItMay is why the candidate's pipeline of that name could run where

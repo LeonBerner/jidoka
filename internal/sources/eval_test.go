@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -38,11 +39,17 @@ func newEvalIntake(t *testing.T) *Intake {
 	return &Intake{Orchestrator: engine.New(engine.Options{Store: store}), Store: store, Runs: runs, Pipelines: candidateFactory("default").Pipeline}
 }
 
-// finishedJob runs a job once, to the end, with a run that measured its change from base.
+// finishedJob runs a job of the default pipeline once, to the end, with a run that measured its change from base.
 func finishedJob(t *testing.T, intake *Intake, key, base string) jobstore.Job {
 	t.Helper()
+	return finishedJobOf(t, intake, key, "default", base)
+}
+
+// finishedJobOf is finishedJob for a job of pipeline. A run with no base measured no change.
+func finishedJobOf(t *testing.T, intake *Intake, key, pipeline, base string) jobstore.Job {
+	t.Helper()
 	job, _, err := intake.Store.CreateJob(t.Context(), jobstore.NewJob{
-		Source: "api", Repo: "owner/repo", BaseBranch: "develop", Title: "Fix it", Body: "Fix the bug in parse.go", Agent: "default",
+		Source: "api", Repo: "owner/repo", BaseBranch: "develop", Title: "Fix it", Body: "Fix the bug in parse.go", Agent: pipeline,
 		Harness: "codex", Model: "gpt-5", Vars: map[string]string{"area": "parser"}, MergeSHA: mergeSHA, CreatedBy: "alice", SourceKey: key,
 	})
 	if err != nil {
@@ -55,7 +62,10 @@ func finishedJob(t *testing.T, intake *Intake, key, base string) jobstore.Job {
 	if err != nil || claim == nil {
 		t.Fatalf("claim = %v, err = %v", claim, err)
 	}
-	completion := runstore.Completion{RunID: claim.Run.ID, Status: runs.Succeeded, Change: &runnerv1.Change{BaseSHA: base, Files: 2, Additions: 9, Deletions: 1}}
+	completion := runstore.Completion{RunID: claim.Run.ID, Status: runs.Succeeded}
+	if base != "" {
+		completion.Change = &runnerv1.Change{BaseSHA: base, Files: 2, Additions: 9, Deletions: 1}
+	}
 	ended := jobs.RunEnded{Status: runs.Succeeded, Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done."}}
 	if _, _, err := intake.Store.CompleteRun(t.Context(), completion, ended, nil, nil); err != nil {
 		t.Fatal(err)
@@ -115,7 +125,6 @@ func TestStartEvalRefusesWhatItCannotReplayAndStartsNothing(t *testing.T) {
 	}
 	valid := candidateFactory("default")
 	for name, ids := range map[string][]string{
-		"no jobs":           nil,
 		"an unknown job":    {measured.ID, "j_missing"},
 		"a job named twice": {measured.ID, measured.ID},
 		"no base commit":    {measured.ID, unmeasured.ID},
@@ -164,5 +173,47 @@ func TestStartEvalRefusesACandidateThatWouldRunWhereThePipelineMayNot(t *testing
 	intake.Pipelines = candidateFactory("other").Pipeline
 	if err := start("gone", current); !errors.Is(err, ErrInvalidEval) {
 		t.Errorf("a pipeline the current factory does not have: err = %v, want ErrInvalidEval", err)
+	}
+}
+
+// An eval that names no job replays the newest jobs of the pipelines the
+// candidate changes that it can replay: finished, and with a commit to start
+// from.
+func TestStartEvalPicksTheNewestFinishedJobsOfThePipelinesTheCandidateChanges(t *testing.T) {
+	intake := newEvalIntake(t)
+	clock := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	intake.Store.SetClock(func() time.Time {
+		clock = clock.Add(time.Second)
+		return clock
+	})
+	oldest := finishedJob(t, intake, "api:oldest", evalBase)
+	finishedJobOf(t, intake, "api:other", "other", evalBase)
+	newer := finishedJob(t, intake, "api:newer", evalBase)
+	finishedJob(t, intake, "api:unmeasured", "")
+	newest := finishedJob(t, intake, "api:newest", evalBase)
+	pick := func(hash string, touched []string, count int) ([]string, error) {
+		pairs, err := intake.StartEval(t.Context(), EvalRequest{Hash: hash, Snapshot: evalCandidate(hash), Factory: candidateFactory("default", "other"), Touched: touched, Count: count})
+		originals := make([]string, 0, len(pairs))
+		for _, pair := range pairs {
+			originals = append(originals, pair.Original)
+		}
+		return originals, err
+	}
+
+	if got, err := pick("hash-two", []string{"default"}, 2); err != nil || !slices.Equal(got, []string{newest.ID, newer.ID}) {
+		t.Fatalf("two picked = %v, %v, want the newest two of default that started from a commit", got, err)
+	}
+	if got, err := pick("hash-all", []string{"default"}, 0); err != nil || !slices.Equal(got, []string{newest.ID, newer.ID, oldest.ID}) {
+		t.Fatalf("picked with no count = %v, %v, want up to 20", got, err)
+	}
+	for name, touched := range map[string][]string{"no pipeline changed": nil, "no job to replay": {"review"}} {
+		if _, err := pick("hash-none", touched, 0); !errors.Is(err, ErrNothingToReplay) {
+			t.Errorf("%s: err = %v, want ErrNothingToReplay", name, err)
+		}
+	}
+	for _, count := range []int{-1, 101} {
+		if _, err := pick("hash-bad", []string{"default"}, count); !errors.Is(err, ErrInvalidEval) {
+			t.Errorf("count %d: err = %v, want ErrInvalidEval", count, err)
+		}
 	}
 }

@@ -138,3 +138,19 @@ SELECT job_id, CAST(COUNT(DISTINCT consumed_by_run) AS BIGINT) AS rounds
 FROM job_entries
 WHERE job_id IN (SELECT jsonb_array_elements_text(CAST(CAST(sqlc.arg(job_ids) AS TEXT) AS JSONB))) AND kind IN ('comment', 'review') AND consumed_by_run IS NOT NULL
 GROUP BY job_id;
+
+-- name: ListEvalJobs :many
+-- The eval jobs that keep any of a JSON array of factory snapshots, oldest first: the jobs of
+-- those evals.
+SELECT * FROM jobs WHERE factory_snapshot IN (SELECT jsonb_array_elements_text(CAST(CAST(sqlc.arg(factory_snapshots) AS TEXT) AS JSONB))) AND factory_snapshot <> '' ORDER BY created_at, id;
+
+-- name: ListFinishedJobsOf :many
+-- One page of the jobs of a JSON array of pipelines that finished their work, done, pr_ready or
+-- failed, newest first. Eval jobs are left out.
+SELECT id FROM jobs
+WHERE agent IN (SELECT jsonb_array_elements_text(CAST(CAST(sqlc.arg(pipelines) AS TEXT) AS JSONB))) AND state IN ('done', 'pr_ready', 'failed') AND source <> 'eval'
+ORDER BY seq DESC LIMIT CAST(sqlc.arg(page) AS BIGINT) OFFSET CAST(sqlc.arg(skip) AS BIGINT);
+
+-- name: ListJobMoves :many
+-- The type and body of every event of a JSON array of jobs, each job's oldest first.
+SELECT job_id, type, body FROM job_events WHERE job_id IN (SELECT jsonb_array_elements_text(CAST(CAST(sqlc.arg(job_ids) AS TEXT) AS JSONB))) ORDER BY job_id, seq;

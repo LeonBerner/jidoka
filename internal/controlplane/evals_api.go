@@ -5,11 +5,16 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/durationpb"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
+	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/insights"
 	"github.com/LeonBerner/jidoka/internal/sources"
 )
@@ -19,8 +24,13 @@ import (
 // whole factory gets twice that.
 const maxEvalRequestBytes = 8 << 20
 
-// evalAPI serves jidoka.v1.EvalService.
-type evalAPI struct{ server *Server }
+// evalAPI serves jidoka.v1.EvalService. role is the part of the control plane
+// the process runs: only one that runs all of it tries its own factory
+// directory, as only it can reload one.
+type evalAPI struct {
+	server *Server
+	role   Role
+}
 
 func (a evalAPI) StartEval(ctx context.Context, request *connect.Request[jidokav1.StartEvalRequest]) (*connect.Response[jidokav1.StartEvalResponse], error) {
 	s := a.server
@@ -29,15 +39,30 @@ func (a evalAPI) StartEval(ctx context.Context, request *connect.Request[jidokav
 	for _, id := range request.Msg.JobIds {
 		ids = append(ids, strings.TrimSpace(id))
 	}
-	candidate, err := s.engine.Candidate(request.Msg.FactoryFiles)
-	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("the candidate factory is not valid: %w", err))
+	files, invalid := request.Msg.FactoryFiles, connect.CodeInvalidArgument
+	if request.Msg.CandidateOnDisk {
+		var err error
+		if files, err = a.candidateOnDisk(request.Msg); err != nil {
+			return nil, err
+		}
+		// The files are the control plane's own, so the caller cannot fix them in the request.
+		invalid = connect.CodeFailedPrecondition
 	}
-	pairs, err := s.intake.StartEval(ctx, sources.EvalRequest{Hash: candidate.Hash, Snapshot: candidate.Snapshot, Factory: candidate.Factory, JobIDs: ids, By: caller.Name})
-	if errors.Is(err, sources.ErrInvalidEval) {
+	candidate, err := s.engine.Candidate(files)
+	if err != nil {
+		return nil, connect.NewError(invalid, fmt.Errorf("the candidate factory is not valid: %w", err))
+	}
+	eval := sources.EvalRequest{Hash: candidate.Hash, Snapshot: candidate.Snapshot, Factory: candidate.Factory, JobIDs: ids, Count: int(request.Msg.Count), By: caller.Name}
+	if len(ids) == 0 {
+		eval.Touched = factory.Touched(s.state().factory, candidate.Factory)
+	}
+	pairs, err := s.intake.StartEval(ctx, eval)
+	switch {
+	case errors.Is(err, sources.ErrInvalidEval):
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
-	}
-	if err != nil {
+	case errors.Is(err, sources.ErrNothingToReplay):
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	case err != nil:
 		return nil, apiError(err)
 	}
 	s.auditAPI(ctx, request, "eval.started", candidate.Hash, slog.Int("jobs", len(pairs)))
@@ -46,6 +71,30 @@ func (a evalAPI) StartEval(ctx context.Context, request *connect.Request[jidokav
 		response.Jobs = append(response.Jobs, &jidokav1.EvalPair{OriginalJobId: pair.Original, EvalJobId: pair.Eval})
 	}
 	return connect.NewResponse(response), nil
+}
+
+// candidateOnDisk reads the candidate factory from the control plane's factory
+// directory: its files as they are on disk now, which differ from the loaded
+// factory's by the changes not yet reloaded.
+func (a evalAPI) candidateOnDisk(request *jidokav1.StartEvalRequest) (map[string]string, error) {
+	if len(request.FactoryFiles) > 0 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("send factory_files or set candidate_on_disk, not both"))
+	}
+	if a.role != RoleAll {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the control plane runs as separate processes, which apply factory changes only when they restart: restart them to apply the factory directory's changes"))
+	}
+	state := a.server.state()
+	if state.config.Path() == "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the control plane was not started from a configuration file, so it has no factory directory to try"))
+	}
+	files, err := factory.ReadSources(state.config.Server.Factory)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("the factory directory cannot be read: %w", err))
+	}
+	if maps.Equal(files, state.factory.Sources) {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the factory directory has not changed since the control plane loaded it"))
+	}
+	return files, nil
 }
 
 func (a evalAPI) GetEval(ctx context.Context, request *connect.Request[jidokav1.GetEvalRequest]) (*connect.Response[jidokav1.GetEvalResponse], error) {
@@ -63,7 +112,7 @@ func (a evalAPI) GetEval(ctx context.Context, request *connect.Request[jidokav1.
 		return nil, apiError(err)
 	}
 	outcome := func(job insights.EvalJob) *jidokav1.EvalOutcome {
-		message := &jidokav1.EvalOutcome{JobId: job.JobID, Tokens: job.Tokens, Cost: job.Cost}
+		message := &jidokav1.EvalOutcome{JobId: job.JobID, Tokens: job.Tokens, Cost: job.Cost, MergeGateAllows: job.MergeGateAllows, RunTime: durationOrNil(job.RunTime)}
 		if job.State != "" {
 			message.State = jobStateOf(job.State, running[job.JobID])
 		}
@@ -72,9 +121,43 @@ func (a evalAPI) GetEval(ctx context.Context, request *connect.Request[jidokav1.
 		}
 		return message
 	}
-	response := &jidokav1.GetEvalResponse{Eval: report.Hash}
+	response := &jidokav1.GetEvalResponse{Eval: evalMessage(report)}
 	for _, row := range report.Rows {
 		response.Rows = append(response.Rows, &jidokav1.EvalComparison{Original: outcome(row.Original), Eval: outcome(row.Eval)})
 	}
 	return connect.NewResponse(response), nil
+}
+
+func (a evalAPI) ListEvals(ctx context.Context, _ *connect.Request[jidokav1.ListEvalsRequest]) (*connect.Response[jidokav1.ListEvalsResponse], error) {
+	reports, err := a.server.insights.Evals(ctx)
+	if err != nil {
+		return nil, apiError(err)
+	}
+	response := &jidokav1.ListEvalsResponse{Evals: make([]*jidokav1.Eval, 0, len(reports))}
+	for _, report := range reports {
+		response.Evals = append(response.Evals, evalMessage(report))
+	}
+	return connect.NewResponse(response), nil
+}
+
+// evalMessage is an eval without its rows.
+func evalMessage(report insights.EvalReport) *jidokav1.Eval {
+	totals := func(side insights.EvalTotals) *jidokav1.EvalTotals {
+		return &jidokav1.EvalTotals{
+			Succeeded: int32(side.Succeeded), MergeGateAllows: int32(side.MergeGateAllows),
+			MedianRunTime: durationOrNil(side.MedianRunTime), SpendPerJob: side.SpendPerJob,
+		}
+	}
+	return &jidokav1.Eval{
+		Name: report.Hash, StartedAt: timestamppb.New(report.StartedAt), StartedBy: report.StartedBy,
+		Jobs: int32(len(report.Rows)), Ended: int32(report.Ended),
+		Live: totals(report.Live), Candidate: totals(report.Candidate),
+	}
+}
+
+func durationOrNil(length *time.Duration) *durationpb.Duration {
+	if length == nil {
+		return nil
+	}
+	return durationpb.New(*length)
 }

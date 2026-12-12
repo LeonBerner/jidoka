@@ -33,9 +33,9 @@ var States = []State{Working, Waiting, PRReady, Done, Failed, Cancelled}
 // Active reports whether the job can still change without a person running it again.
 func (s State) Active() bool { return s == Working || s == Waiting || s == PRReady }
 
-// inTurn reports whether the job's run is queued, running or paused at a gate,
-// so it cannot run again yet.
-func (s State) inTurn() bool { return s == Working || s == Waiting }
+// InTurn reports whether the job's run is queued, running or paused at a gate,
+// so it cannot run again yet. A job's turn lasts until it leaves these states.
+func (s State) InTurn() bool { return s == Working || s == Waiting }
 
 // PRState is what Jidoka last read of a job's pull request.
 type PRState string

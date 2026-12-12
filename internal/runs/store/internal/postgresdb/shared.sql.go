@@ -900,36 +900,6 @@ func (q *Queries) ListRunStages(ctx context.Context, run string) ([]ListRunStage
 	return items, nil
 }
 
-const listRunTimes = `-- name: ListRunTimes :many
-SELECT started_at, ended_at FROM runs WHERE job_id = $1 AND started_at IS NOT NULL
-`
-
-type ListRunTimesRow = sqlitedb.ListRunTimesRow
-
-// When each started run of a job started and ended. A run that is still going has no end.
-func (q *Queries) ListRunTimes(ctx context.Context, jobID string) ([]ListRunTimesRow, error) {
-	rows, err := q.db.QueryContext(ctx, listRunTimes, jobID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListRunTimesRow
-	for rows.Next() {
-		var i ListRunTimesRow
-		if err := rows.Scan(&i.StartedAt, &i.EndedAt); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listRunning = `-- name: ListRunning :many
 SELECT r.runner, r.id, r.job_id, r.kind, r.reviewer, r.started_at, p.step, p.step_started_at, p.action
 FROM runs r LEFT JOIN run_progress p ON p.run = r.id

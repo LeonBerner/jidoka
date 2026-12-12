@@ -2,9 +2,12 @@ package jobstore
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"strings"
 	"time"
 
+	eventsv1 "github.com/LeonBerner/jidoka/api/events/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
@@ -163,4 +166,53 @@ func (s *Store) FeedbackRounds(ctx context.Context, ids []string) (map[string]in
 		rounds[row.JobID] = int(row.Rounds)
 	}
 	return rounds, nil
+}
+
+// FirstTurn is what a job's log says of its first turn: from its creation until
+// it first leaves working and waiting, as when it is done, has a pull request
+// ready, fails or is cancelled. A later turn, such as PR Steward fixing a check
+// or a person replying, is not in it.
+type FirstTurn struct {
+	// Runs are the runs that started in it, oldest first.
+	Runs []string
+	// MergeGate is the merge gate's judgment as the turn's last run ended. It
+	// is empty when none judged the job in its first turn.
+	MergeGate jobs.MergeGate
+}
+
+// FirstTurns reads the first turn of each of ids from its log. A job with no
+// log is left out.
+func (s *Store) FirstTurns(ctx context.Context, ids []string) (map[string]FirstTurn, error) {
+	rows, err := s.pool.ListJobMoves(ctx, names(ids))
+	if err != nil {
+		return nil, err
+	}
+	turns := map[string]FirstTurn{}
+	over := map[string]bool{}
+	for _, row := range rows {
+		if over[row.JobID] {
+			continue
+		}
+		var body struct {
+			eventsv1.Move
+			Run       string              `json:"run"`
+			MergeGate *eventsv1.MergeGate `json:"merge_gate"`
+		}
+		if err := json.Unmarshal([]byte(row.Body), &body); err != nil {
+			return nil, fmt.Errorf("an event of job %s: %w", row.JobID, err)
+		}
+		turn := turns[row.JobID]
+		switch eventsv1.Type(row.Type) {
+		case eventsv1.RunStarted:
+			turn.Runs = append(turn.Runs, body.Run)
+		case eventsv1.RunEnded:
+			turn.MergeGate = jobs.MergeGate{}
+			if gate := body.MergeGate; gate != nil {
+				turn.MergeGate = jobs.MergeGate{Decision: gate.Decision, Risk: gate.Risk, Reason: gate.Reason}
+			}
+		}
+		turns[row.JobID] = turn
+		over[row.JobID] = !jobs.State(body.To).InTurn()
+	}
+	return turns, nil
 }

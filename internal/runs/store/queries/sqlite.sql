@@ -73,6 +73,13 @@ SELECT job_id, base_sha, CAST(files_changed AS BIGINT) AS files_changed, CAST(ad
 FROM runs WHERE job_id IN (SELECT value FROM json_each(CAST(sqlc.arg(job_ids) AS TEXT))) AND files_changed IS NOT NULL
 ORDER BY job_id, seq, id;
 
+-- name: ListStartedRuns :many
+-- Each started run of a JSON array of jobs, each job's oldest first: when it started and ended,
+-- and the tokens and cost it reported. A run that is still going has no end.
+SELECT id, job_id, started_at, ended_at, tokens, cost
+FROM runs WHERE job_id IN (SELECT value FROM json_each(CAST(sqlc.arg(job_ids) AS TEXT))) AND started_at IS NOT NULL
+ORDER BY job_id, seq, id;
+
 -- name: ListJobTotals :many
 -- The tokens and cost of all the runs of each of a JSON array of jobs, added up, and how many
 -- of the runs reported a cost. The cost means nothing when none did.

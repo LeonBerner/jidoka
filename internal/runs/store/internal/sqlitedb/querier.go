@@ -73,14 +73,15 @@ type Querier interface {
 	ListQueuedRuns(ctx context.Context, arg ListQueuedRunsParams) ([]ListQueuedRunsRow, error)
 	// Has the columns of ListJobRunStages, so a row of either reads the same way.
 	ListRunStages(ctx context.Context, run string) ([]ListRunStagesRow, error)
-	// When each started run of a job started and ended. A run that is still going has no end.
-	ListRunTimes(ctx context.Context, jobID string) ([]ListRunTimesRow, error)
 	ListRunning(ctx context.Context, status string) ([]ListRunningRow, error)
 	ListRunningJobs(ctx context.Context, status string) ([]string, error)
 	// The runs PruneEvents would prune the events of, if it pruned those that ended before a
 	// time, whose output is not compacted yet: oldest first, up to a limit.
 	ListRunsToCompact(ctx context.Context, arg ListRunsToCompactParams) ([]string, error)
 	ListSnapshotsInUse(ctx context.Context, arg ListSnapshotsInUseParams) ([]string, error)
+	// Each started run of a JSON array of jobs, each job's oldest first: when it started and ended,
+	// and the tokens and cost it reported. A run that is still going has no end.
+	ListStartedRuns(ctx context.Context, jobIds string) ([]ListStartedRunsRow, error)
 	ListStepEvents(ctx context.Context, run string) ([]string, error)
 	ListStepEventsUpTo(ctx context.Context, arg ListStepEventsUpToParams) ([]string, error)
 	// One row per UTC day that has a run that ended since. A run that timed out or

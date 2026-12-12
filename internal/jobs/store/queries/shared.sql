@@ -239,6 +239,8 @@ DELETE FROM outbox WHERE job_id = sqlc.arg(job_id);
 -- The factory snapshots that jobs keep for every run, which eval jobs do.
 SELECT DISTINCT factory_snapshot FROM jobs WHERE factory_snapshot <> '';
 
--- name: ListEvalJobs :many
--- The eval jobs that keep a factory snapshot, oldest first: the jobs of one eval.
-SELECT * FROM jobs WHERE factory_snapshot = sqlc.arg(factory_snapshot) AND factory_snapshot <> '' ORDER BY created_at, id;
+-- name: ListEvals :many
+-- The factory snapshots of the newest evals, newest first. An eval is the eval jobs that keep
+-- one snapshot, and it is as new as the first of them.
+SELECT factory_snapshot FROM jobs WHERE factory_snapshot <> ''
+GROUP BY factory_snapshot ORDER BY MIN(created_at) DESC, factory_snapshot DESC LIMIT CAST(sqlc.arg(page) AS BIGINT);

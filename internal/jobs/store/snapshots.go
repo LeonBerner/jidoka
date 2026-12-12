@@ -25,9 +25,3 @@ func (s *Store) SnapshotsInUse(ctx context.Context, tx *sql.Tx) ([]string, error
 	kept, err := s.bind(tx).ListKeptSnapshots(ctx)
 	return append(used, kept...), err
 }
-
-// EvalJobs lists the eval jobs that keep the factory snapshot hash, oldest
-// first: the jobs of one eval.
-func (s *Store) EvalJobs(ctx context.Context, hash string) ([]Job, error) {
-	return toJobs(s.pool.ListEvalJobs(ctx, hash))
-}

@@ -170,14 +170,30 @@ func (s *Store) ChangesByJob(ctx context.Context, jobIDs []string) (map[string]J
 	return changes, nil
 }
 
-// Ran adds up how long the started runs of a job ran. A run that has not ended
-// counts up to now. Time spent queued, and between runs, is not in it.
-func (s *Store) Ran(ctx context.Context, jobID string, now time.Time) (time.Duration, error) {
-	rows, err := s.pool.ListRunTimes(ctx, jobID)
+// StartedRun is a run of a job that started: how long it ran, and what it
+// reported it used.
+type StartedRun struct {
+	ID string
+	// Ran is how long it ran: from its start to its end, or to now while it
+	// runs. Time spent queued is not in it.
+	Ran    time.Duration
+	Tokens int64
+	// Cost is nil when the run reported none.
+	Cost *float64
+}
+
+// RanByJob lists the started runs of each of jobIDs, each job's oldest first. A
+// job with no started run is left out.
+func (s *Store) RanByJob(ctx context.Context, jobIDs []string, now time.Time) (map[string][]StartedRun, error) {
+	wanted, err := names(jobIDs)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	var ran time.Duration
+	rows, err := s.pool.ListStartedRuns(ctx, wanted)
+	if err != nil {
+		return nil, err
+	}
+	ran := map[string][]StartedRun{}
 	for _, row := range rows {
 		started := database.ParseTime(row.StartedAt)
 		if started == nil {
@@ -187,9 +203,11 @@ func (s *Store) Ran(ctx context.Context, jobID string, now time.Time) (time.Dura
 		if ended := database.ParseTime(row.EndedAt); ended != nil {
 			end = *ended
 		}
-		if length := end.Sub(*started); length > 0 {
-			ran += length
+		run := StartedRun{ID: row.ID, Ran: max(end.Sub(*started), 0), Tokens: row.Tokens.Int64}
+		if row.Cost.Valid {
+			run.Cost = &row.Cost.Float64
 		}
+		ran[row.JobID] = append(ran[row.JobID], run)
 	}
 	return ran, nil
 }

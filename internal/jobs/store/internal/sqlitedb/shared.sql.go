@@ -900,81 +900,26 @@ func (q *Queries) ListChildJobs(ctx context.Context, parentJobID string) ([]Job,
 	return items, nil
 }
 
-const listEvalJobs = `-- name: ListEvalJobs :many
-SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha, trace_id, factory_snapshot, base_sha, replay_of, runner_lost_retries, run_failed_retries, retry_at, merge_gate_head, holds_place, replied FROM jobs WHERE factory_snapshot = ?1 AND factory_snapshot <> '' ORDER BY created_at, id
+const listEvals = `-- name: ListEvals :many
+SELECT factory_snapshot FROM jobs WHERE factory_snapshot <> ''
+GROUP BY factory_snapshot ORDER BY MIN(created_at) DESC, factory_snapshot DESC LIMIT CAST(?1 AS BIGINT)
 `
 
-// The eval jobs that keep a factory snapshot, oldest first: the jobs of one eval.
-func (q *Queries) ListEvalJobs(ctx context.Context, factorySnapshot string) ([]Job, error) {
-	rows, err := q.db.QueryContext(ctx, listEvalJobs, factorySnapshot)
+// The factory snapshots of the newest evals, newest first. An eval is the eval jobs that keep
+// one snapshot, and it is as new as the first of them.
+func (q *Queries) ListEvals(ctx context.Context, page int64) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listEvals, page)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []Job
+	var items []string
 	for rows.Next() {
-		var i Job
-		if err := rows.Scan(
-			&i.ID,
-			&i.Seq,
-			&i.Source,
-			&i.Origin,
-			&i.SourceUrl,
-			&i.Repo,
-			&i.BaseBranch,
-			&i.IssueNumber,
-			&i.Title,
-			&i.State,
-			&i.Agent,
-			&i.Harness,
-			&i.Model,
-			&i.RunsOn,
-			&i.Vars,
-			&i.PrNumber,
-			&i.PreviousPrNumber,
-			&i.CreatedBy,
-			&i.HumanCommits,
-			&i.MergedAt,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.PrState,
-			&i.PrStateAt,
-			&i.Shipping,
-			&i.PrOpenedAt,
-			&i.FirstReviewAt,
-			&i.HumanReviews,
-			&i.MergeGateDecision,
-			&i.MergeGateRisk,
-			&i.MergeGateReason,
-			&i.StewardRetries,
-			&i.ResumeFromStep,
-			&i.ResumeCheckpointRun,
-			&i.GateStep,
-			&i.GateMessage,
-			&i.GateDetails,
-			&i.GateWaitingSince,
-			&i.GateTimeoutAt,
-			&i.GateDecidedBy,
-			&i.GateDecidedAt,
-			&i.GateDecision,
-			&i.GateReason,
-			&i.RemainingTimeoutMs,
-			&i.ParentJobID,
-			&i.MergeSha,
-			&i.TraceID,
-			&i.FactorySnapshot,
-			&i.BaseSha,
-			&i.ReplayOf,
-			&i.RunnerLostRetries,
-			&i.RunFailedRetries,
-			&i.RetryAt,
-			&i.MergeGateHead,
-			&i.HoldsPlace,
-			&i.Replied,
-		); err != nil {
+		var factory_snapshot string
+		if err := rows.Scan(&factory_snapshot); err != nil {
 			return nil, err
 		}
-		items = append(items, i)
+		items = append(items, factory_snapshot)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
