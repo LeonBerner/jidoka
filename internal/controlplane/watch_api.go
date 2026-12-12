@@ -106,6 +106,12 @@ func (o *watchStream[Message]) follow(w *watcher, onBatch func([]change) error) 
 			case <-o.closed:
 				return connect.NewError(connect.CodeUnavailable, errors.New("jidoka is shutting down"))
 			case <-o.quiet.C:
+				// A heartbeat keeps a stream open past a proxy's idle timeout,
+				// which used to make the client reconnect and sign in again,
+				// so the caller must still be allowed to watch.
+				if err := recheck(o.ctx); err != nil {
+					return err
+				}
 				if err := o.send(o.heartbeat()); err != nil {
 					return err
 				}

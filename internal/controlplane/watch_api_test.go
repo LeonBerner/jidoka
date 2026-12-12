@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -85,6 +86,52 @@ func TestAQuietWatchSendsAHeartbeatEvery30SecondsUntilItsClientLeaves(t *testing
 		}
 		if !slices.Equal(got, want) {
 			t.Fatalf("in two minutes the client heard %v, want %v", got, want)
+		}
+	})
+}
+
+// A heartbeat keeps a stream open past a proxy's idle timeout, so a caller
+// whose access ends stops getting heartbeats and the stream ends at the next
+// one, even while nothing changes.
+func TestAQuietWatchEndsOnceItsCallerMayNoLongerWatch(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		changes := newFeed()
+		w, unwatch := changes.watch("")
+		defer unwatch()
+		revoked := errors.New("session revoked")
+		var access atomic.Pointer[error]
+		ctx := context.WithValue(t.Context(), recheckKey{}, func() error {
+			if err := access.Load(); err != nil {
+				return *err
+			}
+			return nil
+		})
+		client := &watchClient{opened: time.Now(), heard: make(chan heard, 64)}
+		out := newWatchStream(ctx, changes, client, func() *jidokav1.WatchJobsResponse {
+			return &jidokav1.WatchJobsResponse{Heartbeat: true}
+		})
+		ended := make(chan error, 1)
+		go func() {
+			ended <- out.follow(w, func([]change) error { return nil })
+		}()
+
+		time.Sleep(40 * time.Second)
+		access.Store(&revoked)
+		select {
+		case err := <-ended:
+			if !errors.Is(err, revoked) {
+				t.Fatalf("the stream ended with %v, want the failed access check", err)
+			}
+		case <-time.After(time.Hour):
+			t.Fatal("the stream outlived its caller's access")
+		}
+		close(client.heard)
+		var got []heard
+		for message := range client.heard {
+			got = append(got, message)
+		}
+		if want := []heard{{at: 30 * time.Second, heartbeat: true}}; !slices.Equal(got, want) {
+			t.Fatalf("the client heard %v, want only the heartbeat before its access ended", got)
 		}
 	})
 }
