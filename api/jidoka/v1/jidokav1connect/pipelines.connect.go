@@ -38,6 +38,9 @@ const (
 	PipelineServiceListPipelinesProcedure = "/jidoka.v1.PipelineService/ListPipelines"
 	// PipelineServiceReloadProcedure is the fully-qualified name of the PipelineService's Reload RPC.
 	PipelineServiceReloadProcedure = "/jidoka.v1.PipelineService/Reload"
+	// PipelineServiceGetFactoryChangesProcedure is the fully-qualified name of the PipelineService's
+	// GetFactoryChanges RPC.
+	PipelineServiceGetFactoryChangesProcedure = "/jidoka.v1.PipelineService/GetFactoryChanges"
 )
 
 // PipelineServiceClient is a client for the jidoka.v1.PipelineService service.
@@ -56,7 +59,19 @@ type PipelineServiceClient interface {
 	// It lives here because the factory is what a reload is for, and
 	// ListPipelines is where a person sees the result. It needs ACCESS_ADMIN,
 	// because it also applies config.yaml.
+	//
+	// A reload reaches only the process that answers it, so it fails with
+	// FAILED_PRECONDITION when the control plane runs as processes of separate
+	// roles: restart them to apply a change (ADR 0016).
 	Reload(context.Context, *connect.Request[v1.ReloadRequest]) (*connect.Response[v1.ReloadResponse], error)
+	// GetFactoryChanges compares the factory directory with the factory the
+	// control plane runs, the live one. The directory is the candidate factory:
+	// what a reload would apply, and what an eval of it would try. It names each
+	// file that differs with a diff, the pipelines the changes touch, and why the
+	// files would not load, if they would not. It is empty when nothing differs,
+	// or when the control plane was not started from a configuration file and so
+	// has nothing to reload from.
+	GetFactoryChanges(context.Context, *connect.Request[v1.GetFactoryChangesRequest]) (*connect.Response[v1.GetFactoryChangesResponse], error)
 }
 
 // NewPipelineServiceClient constructs a client for the jidoka.v1.PipelineService service. By
@@ -83,13 +98,21 @@ func NewPipelineServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(pipelineServiceMethods.ByName("Reload")),
 			connect.WithClientOptions(opts...),
 		),
+		getFactoryChanges: connect.NewClient[v1.GetFactoryChangesRequest, v1.GetFactoryChangesResponse](
+			httpClient,
+			baseURL+PipelineServiceGetFactoryChangesProcedure,
+			connect.WithSchema(pipelineServiceMethods.ByName("GetFactoryChanges")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // pipelineServiceClient implements PipelineServiceClient.
 type pipelineServiceClient struct {
-	listPipelines *connect.Client[v1.ListPipelinesRequest, v1.ListPipelinesResponse]
-	reload        *connect.Client[v1.ReloadRequest, v1.ReloadResponse]
+	listPipelines     *connect.Client[v1.ListPipelinesRequest, v1.ListPipelinesResponse]
+	reload            *connect.Client[v1.ReloadRequest, v1.ReloadResponse]
+	getFactoryChanges *connect.Client[v1.GetFactoryChangesRequest, v1.GetFactoryChangesResponse]
 }
 
 // ListPipelines calls jidoka.v1.PipelineService.ListPipelines.
@@ -100,6 +123,11 @@ func (c *pipelineServiceClient) ListPipelines(ctx context.Context, req *connect.
 // Reload calls jidoka.v1.PipelineService.Reload.
 func (c *pipelineServiceClient) Reload(ctx context.Context, req *connect.Request[v1.ReloadRequest]) (*connect.Response[v1.ReloadResponse], error) {
 	return c.reload.CallUnary(ctx, req)
+}
+
+// GetFactoryChanges calls jidoka.v1.PipelineService.GetFactoryChanges.
+func (c *pipelineServiceClient) GetFactoryChanges(ctx context.Context, req *connect.Request[v1.GetFactoryChangesRequest]) (*connect.Response[v1.GetFactoryChangesResponse], error) {
+	return c.getFactoryChanges.CallUnary(ctx, req)
 }
 
 // PipelineServiceHandler is an implementation of the jidoka.v1.PipelineService service.
@@ -118,7 +146,19 @@ type PipelineServiceHandler interface {
 	// It lives here because the factory is what a reload is for, and
 	// ListPipelines is where a person sees the result. It needs ACCESS_ADMIN,
 	// because it also applies config.yaml.
+	//
+	// A reload reaches only the process that answers it, so it fails with
+	// FAILED_PRECONDITION when the control plane runs as processes of separate
+	// roles: restart them to apply a change (ADR 0016).
 	Reload(context.Context, *connect.Request[v1.ReloadRequest]) (*connect.Response[v1.ReloadResponse], error)
+	// GetFactoryChanges compares the factory directory with the factory the
+	// control plane runs, the live one. The directory is the candidate factory:
+	// what a reload would apply, and what an eval of it would try. It names each
+	// file that differs with a diff, the pipelines the changes touch, and why the
+	// files would not load, if they would not. It is empty when nothing differs,
+	// or when the control plane was not started from a configuration file and so
+	// has nothing to reload from.
+	GetFactoryChanges(context.Context, *connect.Request[v1.GetFactoryChangesRequest]) (*connect.Response[v1.GetFactoryChangesResponse], error)
 }
 
 // NewPipelineServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -141,12 +181,21 @@ func NewPipelineServiceHandler(svc PipelineServiceHandler, opts ...connect.Handl
 		connect.WithSchema(pipelineServiceMethods.ByName("Reload")),
 		connect.WithHandlerOptions(opts...),
 	)
+	pipelineServiceGetFactoryChangesHandler := connect.NewUnaryHandler(
+		PipelineServiceGetFactoryChangesProcedure,
+		svc.GetFactoryChanges,
+		connect.WithSchema(pipelineServiceMethods.ByName("GetFactoryChanges")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/jidoka.v1.PipelineService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case PipelineServiceListPipelinesProcedure:
 			pipelineServiceListPipelinesHandler.ServeHTTP(w, r)
 		case PipelineServiceReloadProcedure:
 			pipelineServiceReloadHandler.ServeHTTP(w, r)
+		case PipelineServiceGetFactoryChangesProcedure:
+			pipelineServiceGetFactoryChangesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -162,4 +211,8 @@ func (UnimplementedPipelineServiceHandler) ListPipelines(context.Context, *conne
 
 func (UnimplementedPipelineServiceHandler) Reload(context.Context, *connect.Request[v1.ReloadRequest]) (*connect.Response[v1.ReloadResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("jidoka.v1.PipelineService.Reload is not implemented"))
+}
+
+func (UnimplementedPipelineServiceHandler) GetFactoryChanges(context.Context, *connect.Request[v1.GetFactoryChangesRequest]) (*connect.Response[v1.GetFactoryChangesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("jidoka.v1.PipelineService.GetFactoryChanges is not implemented"))
 }

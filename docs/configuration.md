@@ -145,6 +145,13 @@ configuration and factory. A job that is working but has no run yet when the rel
 queued after it, so it takes the reloaded factory. Forges are the exception: they are credentials,
 so every run uses the live ones.
 
+The web app shows the same. While the factory directory differs from the factory the control
+plane runs, Pipelines, a changed pipeline's page, Agents, Automations and Evals say which files
+changed, with **View diff**, and an admin gets **Reload**, which applies `config.yaml` too, as
+`jidoka reload` does. A control plane that runs as processes of separate roles
+([ADR 0016](adr/0016-control-plane-roles.md)) refuses a reload from either, because it would reach
+only the process that answers: restart the processes to apply a change.
+
 With no token, `jidoka reload` makes an operator token in the local database for its one call,
 sends it only to a control plane on this machine (`localhost` or a loopback address), and
 deletes it after. The token stops working after five minutes in any case, and the control plane

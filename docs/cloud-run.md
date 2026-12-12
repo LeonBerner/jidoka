@@ -135,7 +135,7 @@ One service runs every part of the control plane. To scale the API on its own, d
 2.  Deploy an `api` service with `--args=start,--config=/srv/jidoka/config.yaml,--role=api` and as many instances as you need. It serves the web UI, the API, MCP, the streams and the runner protocol.
 3.  Optional: deploy a `fanout` service with `--args=start,--config=/srv/jidoka/config.yaml,--role=fanout`, and route `/api/jidoka.v1.JobService/WatchJobs` and `/api/jidoka.v1.JobService/WatchJob` to it in the load balancer's URL map.
 
-The services tell each other what they commit over PostgreSQL `LISTEN`/`NOTIFY`. Each process holds one more connection to PostgreSQL for it. `jidoka reload` reloads only the process it reaches, so redeploy the services to change their configuration.
+The services tell each other what they commit over PostgreSQL `LISTEN`/`NOTIFY`. Each process holds one more connection to PostgreSQL for it. A reload would reach only the process that answers, so the control plane refuses one, from `jidoka reload` or the web app: redeploy the services to change their configuration.
 
 ---
 

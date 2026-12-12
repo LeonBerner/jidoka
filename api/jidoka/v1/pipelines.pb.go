@@ -90,6 +90,65 @@ func (FactoryFileStatus) EnumDescriptor() ([]byte, []int) {
 	return file_jidoka_v1_pipelines_proto_rawDescGZIP(), []int{0}
 }
 
+// FactoryFileChangeKind is how a file of the factory directory differs from
+// the live factory.
+type FactoryFileChangeKind int32
+
+const (
+	// FACTORY_FILE_CHANGE_KIND_UNSPECIFIED is a kind this version does not know.
+	FactoryFileChangeKind_FACTORY_FILE_CHANGE_KIND_UNSPECIFIED FactoryFileChangeKind = 0
+	// FACTORY_FILE_CHANGE_KIND_ADDED is a file the live factory does not have.
+	FactoryFileChangeKind_FACTORY_FILE_CHANGE_KIND_ADDED FactoryFileChangeKind = 1
+	// FACTORY_FILE_CHANGE_KIND_REMOVED is a file the factory directory no longer
+	// has.
+	FactoryFileChangeKind_FACTORY_FILE_CHANGE_KIND_REMOVED FactoryFileChangeKind = 2
+	// FACTORY_FILE_CHANGE_KIND_CHANGED is a file both have, with other contents.
+	FactoryFileChangeKind_FACTORY_FILE_CHANGE_KIND_CHANGED FactoryFileChangeKind = 3
+)
+
+// Enum value maps for FactoryFileChangeKind.
+var (
+	FactoryFileChangeKind_name = map[int32]string{
+		0: "FACTORY_FILE_CHANGE_KIND_UNSPECIFIED",
+		1: "FACTORY_FILE_CHANGE_KIND_ADDED",
+		2: "FACTORY_FILE_CHANGE_KIND_REMOVED",
+		3: "FACTORY_FILE_CHANGE_KIND_CHANGED",
+	}
+	FactoryFileChangeKind_value = map[string]int32{
+		"FACTORY_FILE_CHANGE_KIND_UNSPECIFIED": 0,
+		"FACTORY_FILE_CHANGE_KIND_ADDED":       1,
+		"FACTORY_FILE_CHANGE_KIND_REMOVED":     2,
+		"FACTORY_FILE_CHANGE_KIND_CHANGED":     3,
+	}
+)
+
+func (x FactoryFileChangeKind) Enum() *FactoryFileChangeKind {
+	p := new(FactoryFileChangeKind)
+	*p = x
+	return p
+}
+
+func (x FactoryFileChangeKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (FactoryFileChangeKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_jidoka_v1_pipelines_proto_enumTypes[1].Descriptor()
+}
+
+func (FactoryFileChangeKind) Type() protoreflect.EnumType {
+	return &file_jidoka_v1_pipelines_proto_enumTypes[1]
+}
+
+func (x FactoryFileChangeKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use FactoryFileChangeKind.Descriptor instead.
+func (FactoryFileChangeKind) EnumDescriptor() ([]byte, []int) {
+	return file_jidoka_v1_pipelines_proto_rawDescGZIP(), []int{1}
+}
+
 // ListPipelinesRequest has no fields.
 type ListPipelinesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -844,6 +903,213 @@ func (x *ReloadResponse) GetFactoryWarning() string {
 	return ""
 }
 
+// GetFactoryChangesRequest has no fields.
+type GetFactoryChangesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetFactoryChangesRequest) Reset() {
+	*x = GetFactoryChangesRequest{}
+	mi := &file_jidoka_v1_pipelines_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetFactoryChangesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetFactoryChangesRequest) ProtoMessage() {}
+
+func (x *GetFactoryChangesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_jidoka_v1_pipelines_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetFactoryChangesRequest.ProtoReflect.Descriptor instead.
+func (*GetFactoryChangesRequest) Descriptor() ([]byte, []int) {
+	return file_jidoka_v1_pipelines_proto_rawDescGZIP(), []int{11}
+}
+
+// GetFactoryChangesResponse is how the factory directory differs from the live
+// factory.
+type GetFactoryChangesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// files lists each file that differs, by path. It is empty when none does.
+	Files []*FactoryFileChange `protobuf:"bytes,1,rep,name=files,proto3" json:"files,omitempty"`
+	// problem says why the files in the factory directory would not load, so
+	// that neither a reload nor an eval can try them. It is empty when they load.
+	Problem string `protobuf:"bytes,2,opt,name=problem,proto3" json:"problem,omitempty"`
+	// pipelines names the candidate's pipelines the changes touch, sorted: the
+	// ones whose jobs could run differently, and so the ones an eval replays. A
+	// pipeline is touched when it is new or its definition differs, when an agent
+	// or a script one of its steps uses differs, or, for a pipeline with an agent
+	// step, when a prompt, a skill or a project overlay differs. It is empty when
+	// the changes touch none, such as a change to automations alone, and when
+	// the files do not load.
+	Pipelines []string `protobuf:"bytes,3,rep,name=pipelines,proto3" json:"pipelines,omitempty"`
+	// candidate names the candidate's snapshot, as an eval of it is named. It is
+	// empty when the files do not load.
+	Candidate string `protobuf:"bytes,4,opt,name=candidate,proto3" json:"candidate,omitempty"`
+	// restart_to_apply says the control plane runs as processes of separate
+	// roles, each with the factory it loaded, so a reload, or an eval of the
+	// factory directory, would reach only the process that answers. Restart the
+	// processes to apply the changes.
+	RestartToApply bool `protobuf:"varint,5,opt,name=restart_to_apply,json=restartToApply,proto3" json:"restart_to_apply,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *GetFactoryChangesResponse) Reset() {
+	*x = GetFactoryChangesResponse{}
+	mi := &file_jidoka_v1_pipelines_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetFactoryChangesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetFactoryChangesResponse) ProtoMessage() {}
+
+func (x *GetFactoryChangesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_jidoka_v1_pipelines_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetFactoryChangesResponse.ProtoReflect.Descriptor instead.
+func (*GetFactoryChangesResponse) Descriptor() ([]byte, []int) {
+	return file_jidoka_v1_pipelines_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *GetFactoryChangesResponse) GetFiles() []*FactoryFileChange {
+	if x != nil {
+		return x.Files
+	}
+	return nil
+}
+
+func (x *GetFactoryChangesResponse) GetProblem() string {
+	if x != nil {
+		return x.Problem
+	}
+	return ""
+}
+
+func (x *GetFactoryChangesResponse) GetPipelines() []string {
+	if x != nil {
+		return x.Pipelines
+	}
+	return nil
+}
+
+func (x *GetFactoryChangesResponse) GetCandidate() string {
+	if x != nil {
+		return x.Candidate
+	}
+	return ""
+}
+
+func (x *GetFactoryChangesResponse) GetRestartToApply() bool {
+	if x != nil {
+		return x.RestartToApply
+	}
+	return false
+}
+
+// FactoryFileChange is one file of the factory directory that differs from the
+// live factory.
+type FactoryFileChange struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// path is the file's path, relative to the factory directory.
+	Path string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	// kind says whether the file was added, removed or changed.
+	Kind FactoryFileChangeKind `protobuf:"varint,2,opt,name=kind,proto3,enum=jidoka.v1.FactoryFileChangeKind" json:"kind,omitempty"`
+	// diff is a unified diff from live/<path> to candidate/<path>. It is empty
+	// when too_large is set.
+	Diff string `protobuf:"bytes,3,opt,name=diff,proto3" json:"diff,omitempty"`
+	// too_large says the diff is left out, because with the diffs before it the
+	// answer would pass 1 MiB.
+	TooLarge      bool `protobuf:"varint,4,opt,name=too_large,json=tooLarge,proto3" json:"too_large,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FactoryFileChange) Reset() {
+	*x = FactoryFileChange{}
+	mi := &file_jidoka_v1_pipelines_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FactoryFileChange) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FactoryFileChange) ProtoMessage() {}
+
+func (x *FactoryFileChange) ProtoReflect() protoreflect.Message {
+	mi := &file_jidoka_v1_pipelines_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FactoryFileChange.ProtoReflect.Descriptor instead.
+func (*FactoryFileChange) Descriptor() ([]byte, []int) {
+	return file_jidoka_v1_pipelines_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *FactoryFileChange) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *FactoryFileChange) GetKind() FactoryFileChangeKind {
+	if x != nil {
+		return x.Kind
+	}
+	return FactoryFileChangeKind_FACTORY_FILE_CHANGE_KIND_UNSPECIFIED
+}
+
+func (x *FactoryFileChange) GetDiff() string {
+	if x != nil {
+		return x.Diff
+	}
+	return ""
+}
+
+func (x *FactoryFileChange) GetTooLarge() bool {
+	if x != nil {
+		return x.TooLarge
+	}
+	return false
+}
+
 var File_jidoka_v1_pipelines_proto protoreflect.FileDescriptor
 
 const file_jidoka_v1_pipelines_proto_rawDesc = "" +
@@ -901,17 +1167,35 @@ const file_jidoka_v1_pipelines_proto_rawDesc = "" +
 	"\x0eReloadResponse\x12\x18\n" +
 	"\achanged\x18\x01 \x03(\tR\achanged\x12%\n" +
 	"\x0erestart_needed\x18\x02 \x03(\tR\rrestartNeeded\x12'\n" +
-	"\x0ffactory_warning\x18\x03 \x01(\tR\x0efactoryWarning*\xe0\x01\n" +
+	"\x0ffactory_warning\x18\x03 \x01(\tR\x0efactoryWarning\"\x1a\n" +
+	"\x18GetFactoryChangesRequest\"\xcf\x01\n" +
+	"\x19GetFactoryChangesResponse\x122\n" +
+	"\x05files\x18\x01 \x03(\v2\x1c.jidoka.v1.FactoryFileChangeR\x05files\x12\x18\n" +
+	"\aproblem\x18\x02 \x01(\tR\aproblem\x12\x1c\n" +
+	"\tpipelines\x18\x03 \x03(\tR\tpipelines\x12\x1c\n" +
+	"\tcandidate\x18\x04 \x01(\tR\tcandidate\x12(\n" +
+	"\x10restart_to_apply\x18\x05 \x01(\bR\x0erestartToApply\"\x8e\x01\n" +
+	"\x11FactoryFileChange\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x124\n" +
+	"\x04kind\x18\x02 \x01(\x0e2 .jidoka.v1.FactoryFileChangeKindR\x04kind\x12\x12\n" +
+	"\x04diff\x18\x03 \x01(\tR\x04diff\x12\x1b\n" +
+	"\ttoo_large\x18\x04 \x01(\bR\btooLarge*\xe0\x01\n" +
 	"\x11FactoryFileStatus\x12#\n" +
 	"\x1fFACTORY_FILE_STATUS_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bFACTORY_FILE_STATUS_CURRENT\x10\x01\x12\"\n" +
 	"\x1eFACTORY_FILE_STATUS_CUSTOMIZED\x10\x02\x12 \n" +
 	"\x1cFACTORY_FILE_STATUS_OUTDATED\x10\x03\x12\x1e\n" +
 	"\x1aFACTORY_FILE_STATUS_EDITED\x10\x04\x12\x1f\n" +
-	"\x1bFACTORY_FILE_STATUS_MISSING\x10\x052\xb3\x01\n" +
+	"\x1bFACTORY_FILE_STATUS_MISSING\x10\x05*\xb1\x01\n" +
+	"\x15FactoryFileChangeKind\x12(\n" +
+	"$FACTORY_FILE_CHANGE_KIND_UNSPECIFIED\x10\x00\x12\"\n" +
+	"\x1eFACTORY_FILE_CHANGE_KIND_ADDED\x10\x01\x12$\n" +
+	" FACTORY_FILE_CHANGE_KIND_REMOVED\x10\x02\x12$\n" +
+	" FACTORY_FILE_CHANGE_KIND_CHANGED\x10\x032\x9c\x02\n" +
 	"\x0fPipelineService\x12[\n" +
 	"\rListPipelines\x12\x1f.jidoka.v1.ListPipelinesRequest\x1a .jidoka.v1.ListPipelinesResponse\"\a\x88\xb5\x18\x02\x90\x02\x01\x12C\n" +
-	"\x06Reload\x12\x18.jidoka.v1.ReloadRequest\x1a\x19.jidoka.v1.ReloadResponse\"\x04\x88\xb5\x18\x04B5Z3github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1b\x06proto3"
+	"\x06Reload\x12\x18.jidoka.v1.ReloadRequest\x1a\x19.jidoka.v1.ReloadResponse\"\x04\x88\xb5\x18\x04\x12g\n" +
+	"\x11GetFactoryChanges\x12#.jidoka.v1.GetFactoryChangesRequest\x1a$.jidoka.v1.GetFactoryChangesResponse\"\a\x88\xb5\x18\x02\x90\x02\x01B5Z3github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1b\x06proto3"
 
 var (
 	file_jidoka_v1_pipelines_proto_rawDescOnce sync.Once
@@ -925,50 +1209,58 @@ func file_jidoka_v1_pipelines_proto_rawDescGZIP() []byte {
 	return file_jidoka_v1_pipelines_proto_rawDescData
 }
 
-var file_jidoka_v1_pipelines_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_jidoka_v1_pipelines_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_jidoka_v1_pipelines_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_jidoka_v1_pipelines_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_jidoka_v1_pipelines_proto_goTypes = []any{
-	(FactoryFileStatus)(0),        // 0: jidoka.v1.FactoryFileStatus
-	(*ListPipelinesRequest)(nil),  // 1: jidoka.v1.ListPipelinesRequest
-	(*ListPipelinesResponse)(nil), // 2: jidoka.v1.ListPipelinesResponse
-	(*Pipeline)(nil),              // 3: jidoka.v1.Pipeline
-	(*PipelineInput)(nil),         // 4: jidoka.v1.PipelineInput
-	(*PipelineTrigger)(nil),       // 5: jidoka.v1.PipelineTrigger
-	(*StepDefinition)(nil),        // 6: jidoka.v1.StepDefinition
-	(*StepGate)(nil),              // 7: jidoka.v1.StepGate
-	(*StepScript)(nil),            // 8: jidoka.v1.StepScript
-	(*FactoryUpdate)(nil),         // 9: jidoka.v1.FactoryUpdate
-	(*ReloadRequest)(nil),         // 10: jidoka.v1.ReloadRequest
-	(*ReloadResponse)(nil),        // 11: jidoka.v1.ReloadResponse
-	nil,                           // 12: jidoka.v1.PipelineTrigger.InputsEntry
-	(*durationpb.Duration)(nil),   // 13: google.protobuf.Duration
-	(*AgentRef)(nil),              // 14: jidoka.v1.AgentRef
+	(FactoryFileStatus)(0),            // 0: jidoka.v1.FactoryFileStatus
+	(FactoryFileChangeKind)(0),        // 1: jidoka.v1.FactoryFileChangeKind
+	(*ListPipelinesRequest)(nil),      // 2: jidoka.v1.ListPipelinesRequest
+	(*ListPipelinesResponse)(nil),     // 3: jidoka.v1.ListPipelinesResponse
+	(*Pipeline)(nil),                  // 4: jidoka.v1.Pipeline
+	(*PipelineInput)(nil),             // 5: jidoka.v1.PipelineInput
+	(*PipelineTrigger)(nil),           // 6: jidoka.v1.PipelineTrigger
+	(*StepDefinition)(nil),            // 7: jidoka.v1.StepDefinition
+	(*StepGate)(nil),                  // 8: jidoka.v1.StepGate
+	(*StepScript)(nil),                // 9: jidoka.v1.StepScript
+	(*FactoryUpdate)(nil),             // 10: jidoka.v1.FactoryUpdate
+	(*ReloadRequest)(nil),             // 11: jidoka.v1.ReloadRequest
+	(*ReloadResponse)(nil),            // 12: jidoka.v1.ReloadResponse
+	(*GetFactoryChangesRequest)(nil),  // 13: jidoka.v1.GetFactoryChangesRequest
+	(*GetFactoryChangesResponse)(nil), // 14: jidoka.v1.GetFactoryChangesResponse
+	(*FactoryFileChange)(nil),         // 15: jidoka.v1.FactoryFileChange
+	nil,                               // 16: jidoka.v1.PipelineTrigger.InputsEntry
+	(*durationpb.Duration)(nil),       // 17: google.protobuf.Duration
+	(*AgentRef)(nil),                  // 18: jidoka.v1.AgentRef
 }
 var file_jidoka_v1_pipelines_proto_depIdxs = []int32{
-	3,  // 0: jidoka.v1.ListPipelinesResponse.pipelines:type_name -> jidoka.v1.Pipeline
-	9,  // 1: jidoka.v1.ListPipelinesResponse.factory_updates:type_name -> jidoka.v1.FactoryUpdate
-	13, // 2: jidoka.v1.Pipeline.timeout:type_name -> google.protobuf.Duration
-	4,  // 3: jidoka.v1.Pipeline.inputs:type_name -> jidoka.v1.PipelineInput
-	5,  // 4: jidoka.v1.Pipeline.on_merge:type_name -> jidoka.v1.PipelineTrigger
-	6,  // 5: jidoka.v1.Pipeline.steps:type_name -> jidoka.v1.StepDefinition
-	12, // 6: jidoka.v1.PipelineTrigger.inputs:type_name -> jidoka.v1.PipelineTrigger.InputsEntry
-	7,  // 7: jidoka.v1.StepDefinition.gate:type_name -> jidoka.v1.StepGate
-	5,  // 8: jidoka.v1.StepDefinition.trigger:type_name -> jidoka.v1.PipelineTrigger
-	8,  // 9: jidoka.v1.StepDefinition.scripts:type_name -> jidoka.v1.StepScript
-	13, // 10: jidoka.v1.StepDefinition.timeout:type_name -> google.protobuf.Duration
-	13, // 11: jidoka.v1.StepDefinition.idle_timeout:type_name -> google.protobuf.Duration
-	14, // 12: jidoka.v1.StepDefinition.agents:type_name -> jidoka.v1.AgentRef
-	13, // 13: jidoka.v1.StepGate.timeout:type_name -> google.protobuf.Duration
+	4,  // 0: jidoka.v1.ListPipelinesResponse.pipelines:type_name -> jidoka.v1.Pipeline
+	10, // 1: jidoka.v1.ListPipelinesResponse.factory_updates:type_name -> jidoka.v1.FactoryUpdate
+	17, // 2: jidoka.v1.Pipeline.timeout:type_name -> google.protobuf.Duration
+	5,  // 3: jidoka.v1.Pipeline.inputs:type_name -> jidoka.v1.PipelineInput
+	6,  // 4: jidoka.v1.Pipeline.on_merge:type_name -> jidoka.v1.PipelineTrigger
+	7,  // 5: jidoka.v1.Pipeline.steps:type_name -> jidoka.v1.StepDefinition
+	16, // 6: jidoka.v1.PipelineTrigger.inputs:type_name -> jidoka.v1.PipelineTrigger.InputsEntry
+	8,  // 7: jidoka.v1.StepDefinition.gate:type_name -> jidoka.v1.StepGate
+	6,  // 8: jidoka.v1.StepDefinition.trigger:type_name -> jidoka.v1.PipelineTrigger
+	9,  // 9: jidoka.v1.StepDefinition.scripts:type_name -> jidoka.v1.StepScript
+	17, // 10: jidoka.v1.StepDefinition.timeout:type_name -> google.protobuf.Duration
+	17, // 11: jidoka.v1.StepDefinition.idle_timeout:type_name -> google.protobuf.Duration
+	18, // 12: jidoka.v1.StepDefinition.agents:type_name -> jidoka.v1.AgentRef
+	17, // 13: jidoka.v1.StepGate.timeout:type_name -> google.protobuf.Duration
 	0,  // 14: jidoka.v1.FactoryUpdate.status:type_name -> jidoka.v1.FactoryFileStatus
-	1,  // 15: jidoka.v1.PipelineService.ListPipelines:input_type -> jidoka.v1.ListPipelinesRequest
-	10, // 16: jidoka.v1.PipelineService.Reload:input_type -> jidoka.v1.ReloadRequest
-	2,  // 17: jidoka.v1.PipelineService.ListPipelines:output_type -> jidoka.v1.ListPipelinesResponse
-	11, // 18: jidoka.v1.PipelineService.Reload:output_type -> jidoka.v1.ReloadResponse
-	17, // [17:19] is the sub-list for method output_type
-	15, // [15:17] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	15, // 15: jidoka.v1.GetFactoryChangesResponse.files:type_name -> jidoka.v1.FactoryFileChange
+	1,  // 16: jidoka.v1.FactoryFileChange.kind:type_name -> jidoka.v1.FactoryFileChangeKind
+	2,  // 17: jidoka.v1.PipelineService.ListPipelines:input_type -> jidoka.v1.ListPipelinesRequest
+	11, // 18: jidoka.v1.PipelineService.Reload:input_type -> jidoka.v1.ReloadRequest
+	13, // 19: jidoka.v1.PipelineService.GetFactoryChanges:input_type -> jidoka.v1.GetFactoryChangesRequest
+	3,  // 20: jidoka.v1.PipelineService.ListPipelines:output_type -> jidoka.v1.ListPipelinesResponse
+	12, // 21: jidoka.v1.PipelineService.Reload:output_type -> jidoka.v1.ReloadResponse
+	14, // 22: jidoka.v1.PipelineService.GetFactoryChanges:output_type -> jidoka.v1.GetFactoryChangesResponse
+	20, // [20:23] is the sub-list for method output_type
+	17, // [17:20] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_jidoka_v1_pipelines_proto_init() }
@@ -984,8 +1276,8 @@ func file_jidoka_v1_pipelines_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_jidoka_v1_pipelines_proto_rawDesc), len(file_jidoka_v1_pipelines_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   12,
+			NumEnums:      2,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
