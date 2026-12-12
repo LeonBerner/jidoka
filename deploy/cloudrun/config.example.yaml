@@ -6,7 +6,7 @@
 server:
   public_url: https://jidoka.example.com
   # Jidoka reads X-Forwarded-For only on a request from one of these, and from
-  # the right passes over each entry one of these wrote. Only Google's front
+  # the right passes over each entry that is one of these. Only Google's front
   # end reaches a Cloud Run container, and Google documents no address it
   # connects from, so trust the ranges no internet client can send from, and
   # narrow them to the front end's once the audit log's peer shows it. Behind

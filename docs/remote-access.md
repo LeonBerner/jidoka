@@ -65,10 +65,10 @@ Anything that does these five things works:
    address that sent it, and the log names each of the first eight such senders once. Add a sender
    to `trusted_proxies` only if it is your proxy's address, which `peer` shows in the audit log.
 5. **Be the only way in.** A request that reaches Jidoka's port without passing through the proxy
-   skips the proxy's HTTPS. If it arrives from an address in `trusted_proxies`, it can also name any
-   address in `X-Forwarded-For`. Listening on `127.0.0.1` is not always enough: software in front that
-   shares Jidoka's network can forward its own address's port to loopback, so a peer arrives from
-   `127.0.0.1` like the proxy does. Check 2 below tells you.
+   skips the proxy's HTTPS. If it arrives from an address in `trusted_proxies`, it can also name
+   any address in `X-Forwarded-For`. Listening on `127.0.0.1` is not always enough: software in
+   front that shares Jidoka's network can forward its own address's port to loopback, so a peer
+   arrives from `127.0.0.1` like the proxy does. Check 2 below tells you.
 
 ## Trust only your proxy
 
