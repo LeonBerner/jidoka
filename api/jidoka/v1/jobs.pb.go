@@ -4314,11 +4314,16 @@ func (*WatchJobsRequest) Descriptor() ([]byte, []int) {
 	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{44}
 }
 
-// WatchJobsResponse is one change, or the first message, which has no job_id.
+// WatchJobsResponse is one change, the first message, which has no job_id, or a
+// heartbeat.
 type WatchJobsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// job_id names the job that changed. It is empty in the first message.
-	JobId         string `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	// job_id names the job that changed. It is empty in the first message and in
+	// a heartbeat.
+	JobId string `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	// heartbeat is true in a message that only keeps the stream open. It names
+	// no change.
+	Heartbeat     bool `protobuf:"varint,2,opt,name=heartbeat,proto3" json:"heartbeat,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4358,6 +4363,13 @@ func (x *WatchJobsResponse) GetJobId() string {
 		return x.JobId
 	}
 	return ""
+}
+
+func (x *WatchJobsResponse) GetHeartbeat() bool {
+	if x != nil {
+		return x.Heartbeat
+	}
+	return false
 }
 
 // WatchJobRequest asks for one job's changes.
@@ -4417,8 +4429,8 @@ func (x *WatchJobRequest) GetSinceSeq() int64 {
 	return 0
 }
 
-// WatchJobResponse is one event, one run that changed, or the first message,
-// which has neither.
+// WatchJobResponse is one event, one run that changed, the first message, which
+// has neither, or a heartbeat.
 type WatchJobResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// seq is the seq of the last event the stream has sent, or, in the first
@@ -4428,7 +4440,10 @@ type WatchJobResponse struct {
 	Event *JobEvent `protobuf:"bytes,2,opt,name=event,proto3" json:"event,omitempty"`
 	// run_id names a run of the job that was queued, started, ended or sent
 	// output. Read its output with RunService.ListRunEvents.
-	RunId         string `protobuf:"bytes,3,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	RunId string `protobuf:"bytes,3,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	// heartbeat is true in a message that only keeps the stream open. It has no
+	// event and no run_id, and names no change.
+	Heartbeat     bool `protobuf:"varint,4,opt,name=heartbeat,proto3" json:"heartbeat,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4482,6 +4497,13 @@ func (x *WatchJobResponse) GetRunId() string {
 		return x.RunId
 	}
 	return ""
+}
+
+func (x *WatchJobResponse) GetHeartbeat() bool {
+	if x != nil {
+		return x.Heartbeat
+	}
+	return false
 }
 
 // JobEvent is one entry in a job's event log. Each job numbers its events from
@@ -4874,18 +4896,20 @@ const file_jidoka_v1_jobs_proto_rawDesc = "" +
 	"\x10DeleteJobRequest\x12\x15\n" +
 	"\x06job_id\x18\x01 \x01(\tR\x05jobId\"\x13\n" +
 	"\x11DeleteJobResponse\"\x12\n" +
-	"\x10WatchJobsRequest\"*\n" +
+	"\x10WatchJobsRequest\"H\n" +
 	"\x11WatchJobsResponse\x12\x15\n" +
-	"\x06job_id\x18\x01 \x01(\tR\x05jobId\"X\n" +
+	"\x06job_id\x18\x01 \x01(\tR\x05jobId\x12\x1c\n" +
+	"\theartbeat\x18\x02 \x01(\bR\theartbeat\"X\n" +
 	"\x0fWatchJobRequest\x12\x15\n" +
 	"\x06job_id\x18\x01 \x01(\tR\x05jobId\x12 \n" +
 	"\tsince_seq\x18\x02 \x01(\x03H\x00R\bsinceSeq\x88\x01\x01B\f\n" +
 	"\n" +
-	"_since_seq\"f\n" +
+	"_since_seq\"\x84\x01\n" +
 	"\x10WatchJobResponse\x12\x10\n" +
 	"\x03seq\x18\x01 \x01(\x03R\x03seq\x12)\n" +
 	"\x05event\x18\x02 \x01(\v2\x13.jidoka.v1.JobEventR\x05event\x12\x15\n" +
-	"\x06run_id\x18\x03 \x01(\tR\x05runId\"\xa0\x01\n" +
+	"\x06run_id\x18\x03 \x01(\tR\x05runId\x12\x1c\n" +
+	"\theartbeat\x18\x04 \x01(\bR\theartbeat\"\xa0\x01\n" +
 	"\bJobEvent\x12\x10\n" +
 	"\x03seq\x18\x01 \x01(\x03R\x03seq\x12\x12\n" +
 	"\x04type\x18\x02 \x01(\tR\x04type\x12\x18\n" +

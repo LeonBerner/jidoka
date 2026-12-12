@@ -300,7 +300,9 @@ or send `0` for the whole log. A `sinceSeq` past the end of the log is `INVALID_
 deleted while you watch ends the stream with `NOT_FOUND`. The first message has no `event` and no `runId`; its `seq` is where the stream starts.
 Keep the `seq` of the last message you read, and pass it as `sinceSeq` when you open the stream again, so you miss no
 event and see none twice. A message with a `runId` says that run was queued, started, ended or printed more: read its
-output with `ListRunEvents`.
+output with `ListRunEvents`. A stream that has sent nothing for 30 seconds sends a heartbeat, a message with
+`heartbeat` set to `true`, so that a proxy does not close it as idle. A heartbeat names no change, and its `seq` is
+the same as the last message's.
 
 ```sh
 printf '\0\0\0\0\x1e{"jobId":"j_cc205867de0efc0e"}' | curl -sSN "$JIDOKA_URL/api/jidoka.v1.JobService/WatchJob" \
@@ -330,7 +332,7 @@ printf '\0\0\0\0\x1e{"jobId":"j_cc205867de0efc0e"}' | curl -sSN "$JIDOKA_URL/api
 `jidoka.v1.JobService/WatchJobs` streams the ID of each job that changes: a new job, a new event, a run queued,
 started or ended, or a deleted job. It does not stream a run's output. The first message is empty and says the stream
 is watching: read the jobs you show after it, and you miss no change. Several changes to one job close together may come
-as one message.
+as one message. A stream that has sent nothing for 30 seconds sends `{"heartbeat": true}`, which names no change.
 
 <!-- jidoka.v1.JobService/WatchJobs request -->
 ```json

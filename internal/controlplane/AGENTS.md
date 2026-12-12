@@ -39,7 +39,10 @@ The control plane's HTTP server, and the web app it embeds.
   restart instead (`TestASplitControlPlaneSaysToRestartInsteadOfReloading`). The feed only wakes a stream. `WatchJob` reads the event log from the database after the last seq it
   sent, and subscribes before it reads, so a reconnect with the last seq has no gap and no
   duplicate. A stream sends at most one batch per `watchBatchInterval` (250 ms), and `publish`
-  never blocks.
+  never blocks. A watch sends each message through its `watchStream`, which sends a heartbeat
+  once the watch has sent nothing for `watchKeepalive` (30 s), so a proxy that closes an idle
+  response keeps it open. The web app ignores heartbeats
+  (`TestAQuietWatchSendsAHeartbeatEvery30SecondsUntilItsClientLeaves`).
 - `telemetry.otlp_endpoint` turns traces on (`telemetry.go`): `New` makes the OTLP exporter the engine
   sends spans through and sets `jobstore.Store.SetTracing`, so jobs created from then on are traced
   ([ADR 0011](../../docs/adr/0011-job-traces-from-the-outbox.md)). It is read at startup, so a reload

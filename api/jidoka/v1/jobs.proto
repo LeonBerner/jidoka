@@ -112,7 +112,8 @@ service JobService {
   // output is not a change here; WatchJob streams it. The first message has no
   // job_id and says the stream is watching, so a client that reads its jobs
   // again after that message misses no change. A burst of changes to one job
-  // may arrive as one message.
+  // may arrive as one message. A stream that has sent nothing for 30 seconds
+  // sends a heartbeat, so a proxy that closes an idle response keeps it open.
   rpc WatchJobs(WatchJobsRequest) returns (stream WatchJobsResponse) {
     option (jidoka.v1.access) = ACCESS_READ;
   }
@@ -121,7 +122,8 @@ service JobService {
   // the events after since_seq in order, each once, then every new one as it
   // is written, and names a run each time it is queued, starts, ends or sends
   // output. The first message has no event and no run_id and says the stream
-  // is watching. It fails with NOT_FOUND when no job has that ID or the job is
+  // is watching. A stream that has sent nothing for 30 seconds sends a
+  // heartbeat. It fails with NOT_FOUND when no job has that ID or the job is
   // deleted while watched, and with INVALID_ARGUMENT when since_seq is negative
   // or after the job's last event.
   rpc WatchJob(WatchJobRequest) returns (stream WatchJobResponse) {
@@ -986,10 +988,15 @@ message DeleteJobResponse {}
 // WatchJobsRequest asks for every change to any job.
 message WatchJobsRequest {}
 
-// WatchJobsResponse is one change, or the first message, which has no job_id.
+// WatchJobsResponse is one change, the first message, which has no job_id, or a
+// heartbeat.
 message WatchJobsResponse {
-  // job_id names the job that changed. It is empty in the first message.
+  // job_id names the job that changed. It is empty in the first message and in
+  // a heartbeat.
   string job_id = 1;
+  // heartbeat is true in a message that only keeps the stream open. It names
+  // no change.
+  bool heartbeat = 2;
 }
 
 // WatchJobRequest asks for one job's changes.
@@ -1002,8 +1009,8 @@ message WatchJobRequest {
   optional int64 since_seq = 2;
 }
 
-// WatchJobResponse is one event, one run that changed, or the first message,
-// which has neither.
+// WatchJobResponse is one event, one run that changed, the first message, which
+// has neither, or a heartbeat.
 message WatchJobResponse {
   // seq is the seq of the last event the stream has sent, or, in the first
   // message, the one it starts after. Reconnect with it as since_seq.
@@ -1013,6 +1020,9 @@ message WatchJobResponse {
   // run_id names a run of the job that was queued, started, ended or sent
   // output. Read its output with RunService.ListRunEvents.
   string run_id = 3;
+  // heartbeat is true in a message that only keeps the stream open. It has no
+  // event and no run_id, and names no change.
+  bool heartbeat = 4;
 }
 
 // JobEvent is one entry in a job's event log. Each job numbers its events from

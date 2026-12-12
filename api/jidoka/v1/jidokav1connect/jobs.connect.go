@@ -119,13 +119,15 @@ type JobServiceClient interface {
 	// output is not a change here; WatchJob streams it. The first message has no
 	// job_id and says the stream is watching, so a client that reads its jobs
 	// again after that message misses no change. A burst of changes to one job
-	// may arrive as one message.
+	// may arrive as one message. A stream that has sent nothing for 30 seconds
+	// sends a heartbeat, so a proxy that closes an idle response keeps it open.
 	WatchJobs(context.Context, *connect.Request[v1.WatchJobsRequest]) (*connect.ServerStreamForClient[v1.WatchJobsResponse], error)
 	// WatchJob streams one job's event log and the output of its runs. It sends
 	// the events after since_seq in order, each once, then every new one as it
 	// is written, and names a run each time it is queued, starts, ends or sends
 	// output. The first message has no event and no run_id and says the stream
-	// is watching. It fails with NOT_FOUND when no job has that ID or the job is
+	// is watching. A stream that has sent nothing for 30 seconds sends a
+	// heartbeat. It fails with NOT_FOUND when no job has that ID or the job is
 	// deleted while watched, and with INVALID_ARGUMENT when since_seq is negative
 	// or after the job's last event.
 	WatchJob(context.Context, *connect.Request[v1.WatchJobRequest]) (*connect.ServerStreamForClient[v1.WatchJobResponse], error)
@@ -354,13 +356,15 @@ type JobServiceHandler interface {
 	// output is not a change here; WatchJob streams it. The first message has no
 	// job_id and says the stream is watching, so a client that reads its jobs
 	// again after that message misses no change. A burst of changes to one job
-	// may arrive as one message.
+	// may arrive as one message. A stream that has sent nothing for 30 seconds
+	// sends a heartbeat, so a proxy that closes an idle response keeps it open.
 	WatchJobs(context.Context, *connect.Request[v1.WatchJobsRequest], *connect.ServerStream[v1.WatchJobsResponse]) error
 	// WatchJob streams one job's event log and the output of its runs. It sends
 	// the events after since_seq in order, each once, then every new one as it
 	// is written, and names a run each time it is queued, starts, ends or sends
 	// output. The first message has no event and no run_id and says the stream
-	// is watching. It fails with NOT_FOUND when no job has that ID or the job is
+	// is watching. A stream that has sent nothing for 30 seconds sends a
+	// heartbeat. It fails with NOT_FOUND when no job has that ID or the job is
 	// deleted while watched, and with INVALID_ARGUMENT when since_seq is negative
 	// or after the job's last event.
 	WatchJob(context.Context, *connect.Request[v1.WatchJobRequest], *connect.ServerStream[v1.WatchJobResponse]) error

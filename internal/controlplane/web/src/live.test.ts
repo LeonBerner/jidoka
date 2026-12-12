@@ -155,6 +155,23 @@ test("with nothing on the streams, time makes no read of a job, a run or the sta
   expect(counts()).toStrictEqual(before);
 });
 
+test("a heartbeat, which keeps a quiet stream open behind a proxy, reads nothing", async () => {
+  const running = job("j_1", "Center the toasts", JobState.RUNNING);
+  const api = install([running], { j_1: c.getJob({ job: running, runs: [c.run({ id: "run_1", state: RunState.RUNNING, startedAt: now })] }) });
+  await openApp("#/jobs/j_1");
+  await eventually(() => expect(api.calls(RunService.method.listRunEvents)).toHaveLength(1));
+  await eventually(() => { expect(watchJobs(api)).toHaveLength(1); expect(watchJob(api)).toHaveLength(1); });
+  await quiet();
+  const counts = () => [api.calls(JobService.method.listJobs).length, api.calls(JobService.method.getJob).length, api.calls(RunService.method.listRunEvents).length, api.calls(InsightsService.method.getStats).length];
+  const before = counts();
+
+  watchJobs(api)[0].push({ heartbeat: true });
+  watchJob(api)[0].push({ seq: 0n, heartbeat: true });
+  await quiet();
+  expect(counts()).toStrictEqual(before);
+  expect(watchJobs(api)[0].open && watchJob(api)[0].open, "and both streams stay open").toBe(true);
+});
+
 test("after a stream breaks, the job's stream opens again from the last event it carried, with a growing pause", async () => {
   vi.useFakeTimers();
   onTestFinished(() => { vi.useRealTimers(); });
