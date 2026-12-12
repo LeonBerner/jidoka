@@ -8,16 +8,21 @@ import (
 	"database/sql"
 )
 
+type ForgeAccount struct {
+	UserID    string
+	Host      string
+	AccountID string
+	Login     string
+}
+
 type User struct {
-	ID          string
-	Role        string
-	GithubID    sql.NullString
-	GithubLogin string
-	Email       string
-	Name        string
-	AvatarUrl   string
-	InvitedBy   string
-	DisabledAt  sql.NullString
-	CreatedAt   string
-	UpdatedAt   string
+	ID         string
+	Role       string
+	Email      string
+	Name       string
+	AvatarUrl  string
+	InvitedBy  string
+	DisabledAt sql.NullString
+	CreatedAt  string
+	UpdatedAt  string
 }

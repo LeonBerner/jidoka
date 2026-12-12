@@ -8,4 +8,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity/internal/sqlitedb"
 )
 
+type ForgeAccount = sqlitedb.ForgeAccount
+
 type User = sqlitedb.User

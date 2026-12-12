@@ -36,7 +36,7 @@ func memberMessage(user identity.User) *jidokav1.Member {
 	return &jidokav1.Member{
 		Id:          user.ID,
 		Role:        userRoles.value(user.Role, jidokav1.UserRole_USER_ROLE_UNSPECIFIED),
-		GithubLogin: user.GitHubLogin,
+		GithubLogin: user.GitHubLogin(),
 		Email:       user.Email,
 		Name:        user.Name,
 		AvatarUrl:   user.AvatarURL,

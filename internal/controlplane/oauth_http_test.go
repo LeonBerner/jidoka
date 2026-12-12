@@ -528,7 +528,7 @@ func TestGitHubSignInKeepsAnEmailsOtherLetters(t *testing.T) {
 	if _, err := of.identity.UserByEmail(t.Context(), "kate@example.com"); !errors.Is(err, identity.ErrNotFound) {
 		t.Fatalf("UserByEmail(kate@example.com) = %v, want not found: the Kelvin sign was folded into k", err)
 	}
-	if user, err := of.identity.UserByEmail(t.Context(), "Kate@example.com"); err != nil || user.GitHubID != "101" {
+	if user, err := of.identity.UserByEmail(t.Context(), "Kate@example.com"); err != nil || user.Accounts[0].ID != "101" {
 		t.Fatalf("UserByEmail of the stored address = %+v, %v", user, err)
 	}
 }

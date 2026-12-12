@@ -19,40 +19,54 @@ FROM users u
 ORDER BY CASE WHEN u.disabled_at IS NULL THEN 0 ELSE 1 END ASC, u.created_at ASC, u.id ASC;
 
 -- name: GetUser :one
-SELECT id, role, github_id, github_login, email, name, avatar_url, invited_by, disabled_at, created_at, updated_at
+SELECT id, role, email, name, avatar_url, invited_by, disabled_at, created_at, updated_at
 FROM users WHERE id = sqlc.arg(id);
 
 -- name: GetUserByIDOrLogin :one
-SELECT id, role, github_id, github_login, email, name, avatar_url, invited_by, disabled_at, created_at, updated_at
+-- The user with the ID, or the one whose account on host has the login now.
+SELECT id, role, email, name, avatar_url, invited_by, disabled_at, created_at, updated_at
 FROM users
-WHERE id = sqlc.arg(key) OR LOWER(github_login) = LOWER(sqlc.arg(key))
+WHERE id = sqlc.arg(key)
+   OR id IN (SELECT user_id FROM forge_accounts WHERE host = sqlc.arg(host) AND LOWER(login) = LOWER(sqlc.arg(key)))
 LIMIT 1;
-
--- name: GetUserByGitHubID :one
-SELECT id, role, github_id, github_login, email, name, avatar_url, invited_by, disabled_at, created_at, updated_at
-FROM users WHERE github_id = sqlc.arg(github_id);
 
 -- name: ListUsersByEmail :many
 -- Active users first. An email is stored as lowerEmail lowered it and compared
 -- exactly, since LOWER folds some letters outside ASCII into ASCII ones in
 -- PostgreSQL's locales.
-SELECT id, role, github_id, github_login, email, name, avatar_url, invited_by, disabled_at, created_at, updated_at
+SELECT id, role, email, name, avatar_url, invited_by, disabled_at, created_at, updated_at
 FROM users WHERE email = sqlc.arg(email)
 ORDER BY disabled_at IS NOT NULL LIMIT 2;
 
 -- name: CountActiveUsersWithRole :one
 SELECT COUNT(*) FROM users WHERE role = sqlc.arg(role) AND disabled_at IS NULL;
 
--- name: CountUsersByGitHubID :one
-SELECT COUNT(*) FROM users WHERE github_id = sqlc.arg(github_id);
-
 -- name: CountUsersByEmail :one
 SELECT COUNT(*) FROM users WHERE email = sqlc.arg(email);
 
 -- name: InsertUser :exec
-INSERT INTO users(id, role, github_id, github_login, email, name, avatar_url, invited_by, created_at, updated_at)
-VALUES (sqlc.arg(id), sqlc.arg(role), sqlc.arg(github_id), sqlc.arg(github_login), sqlc.arg(email),
-        sqlc.arg(name), sqlc.arg(avatar_url), sqlc.arg(invited_by), sqlc.arg(created_at), sqlc.arg(updated_at));
+INSERT INTO users(id, role, email, name, avatar_url, invited_by, created_at, updated_at)
+VALUES (sqlc.arg(id), sqlc.arg(role), sqlc.arg(email), sqlc.arg(name), sqlc.arg(avatar_url), sqlc.arg(invited_by),
+        sqlc.arg(created_at), sqlc.arg(updated_at));
+
+-- name: GetAccountHolder :one
+-- The user whose account on host has the ID.
+SELECT user_id FROM forge_accounts WHERE host = sqlc.arg(host) AND account_id = sqlc.arg(account_id);
+
+-- name: ListForgeAccounts :many
+SELECT user_id, host, account_id, login FROM forge_accounts;
+
+-- name: ListForgeAccountsOfUser :many
+SELECT user_id, host, account_id, login FROM forge_accounts WHERE user_id = sqlc.arg(user_id);
+
+-- name: PutForgeAccount :exec
+-- Sets the user's account on host, in place of any they had there.
+INSERT INTO forge_accounts(user_id, host, account_id, login)
+VALUES (sqlc.arg(user_id), sqlc.arg(host), sqlc.arg(account_id), sqlc.arg(login))
+ON CONFLICT (user_id, host) DO UPDATE SET account_id = excluded.account_id, login = excluded.login;
+
+-- name: DeleteForgeAccount :execrows
+DELETE FROM forge_accounts WHERE user_id = sqlc.arg(user_id) AND host = sqlc.arg(host);
 
 -- name: SetUserAccess :exec
 UPDATE users
@@ -61,8 +75,7 @@ WHERE id = sqlc.arg(id);
 
 -- name: RefreshUserProfile :exec
 UPDATE users
-SET github_login = sqlc.arg(github_login), email = sqlc.arg(email), name = sqlc.arg(name),
-    avatar_url = sqlc.arg(avatar_url), updated_at = sqlc.arg(updated_at)
+SET email = sqlc.arg(email), name = sqlc.arg(name), avatar_url = sqlc.arg(avatar_url), updated_at = sqlc.arg(updated_at)
 WHERE id = sqlc.arg(id);
 
 -- name: InsertInvite :exec
@@ -118,17 +131,19 @@ VALUES (sqlc.arg(id), sqlc.arg(token_hash), sqlc.arg(auth_method), sqlc.arg(user
         sqlc.arg(idle_expires_at), sqlc.arg(expires_at));
 
 -- name: GetLiveSession :one
--- A session that is neither revoked nor expired, with the token or user behind it.
--- stale says last_seen_at is older than cutoff, so the caller should refresh it.
+-- A session that is neither revoked nor expired, with the token or user behind it, and
+-- the user's login on host. stale says last_seen_at is older than cutoff, so the caller
+-- should refresh it.
 SELECT
     s.id, s.auth_method, s.user_id, s.token_id, s.expires_at,
     CAST((s.last_seen_at < sqlc.arg(cutoff)) AS BOOLEAN) AS stale,
     t.name AS token_name, t.role AS token_role, t.scope AS token_scope, t.revoked_at AS token_revoked_at,
-    u.role AS user_role, u.github_login AS user_github_login, u.email AS user_email,
+    u.role AS user_role, a.login AS user_login, u.email AS user_email,
     u.name AS user_name, u.avatar_url AS user_avatar_url, u.disabled_at AS user_disabled_at
 FROM sessions s
 LEFT JOIN tokens t ON s.token_id = t.id
 LEFT JOIN users u ON s.user_id = u.id
+LEFT JOIN forge_accounts a ON a.user_id = u.id AND a.host = sqlc.arg(host)
 WHERE s.token_hash = sqlc.arg(token_hash)
   AND s.revoked_at IS NULL
   AND s.idle_expires_at > sqlc.arg(now)

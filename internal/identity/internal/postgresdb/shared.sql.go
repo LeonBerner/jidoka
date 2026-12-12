@@ -79,17 +79,6 @@ func (q *Queries) CountUsersByEmail(ctx context.Context, email string) (int64, e
 	return count, err
 }
 
-const countUsersByGitHubID = `-- name: CountUsersByGitHubID :one
-SELECT COUNT(*) FROM users WHERE github_id = $1
-`
-
-func (q *Queries) CountUsersByGitHubID(ctx context.Context, githubID sql.NullString) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countUsersByGitHubID, githubID)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const createSignInLimit = `-- name: CreateSignInLimit :exec
 INSERT INTO sign_in_limits(client, paid_off_at, allowed) VALUES($1, 0, 1)
 ON CONFLICT(client) DO NOTHING
@@ -109,6 +98,20 @@ DELETE FROM tokens WHERE expires_at <= $1
 func (q *Queries) DeleteExpiredTokens(ctx context.Context, now sql.NullString) error {
 	_, err := q.db.ExecContext(ctx, deleteExpiredTokens, now)
 	return err
+}
+
+const deleteForgeAccount = `-- name: DeleteForgeAccount :execrows
+DELETE FROM forge_accounts WHERE user_id = $1 AND host = $2
+`
+
+type DeleteForgeAccountParams = sqlitedb.DeleteForgeAccountParams
+
+func (q *Queries) DeleteForgeAccount(ctx context.Context, arg DeleteForgeAccountParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteForgeAccount, arg.UserID, arg.Host)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const deleteOAuthTransactionsExpiredBefore = `-- name: DeleteOAuthTransactionsExpiredBefore :exec
@@ -166,6 +169,20 @@ func (q *Queries) DeleteTokensNamed(ctx context.Context, name string) error {
 	return err
 }
 
+const getAccountHolder = `-- name: GetAccountHolder :one
+SELECT user_id FROM forge_accounts WHERE host = $1 AND account_id = $2
+`
+
+type GetAccountHolderParams = sqlitedb.GetAccountHolderParams
+
+// The user whose account on host has the ID.
+func (q *Queries) GetAccountHolder(ctx context.Context, arg GetAccountHolderParams) (string, error) {
+	row := q.db.QueryRowContext(ctx, getAccountHolder, arg.Host, arg.AccountID)
+	var user_id string
+	err := row.Scan(&user_id)
+	return user_id, err
+}
+
 const getActiveTokenOwner = `-- name: GetActiveTokenOwner :one
 SELECT created_by FROM tokens WHERE id = $1 AND revoked_at IS NULL
 `
@@ -219,26 +236,33 @@ SELECT
     s.id, s.auth_method, s.user_id, s.token_id, s.expires_at,
     CAST((s.last_seen_at < $1) AS BOOLEAN) AS stale,
     t.name AS token_name, t.role AS token_role, t.scope AS token_scope, t.revoked_at AS token_revoked_at,
-    u.role AS user_role, u.github_login AS user_github_login, u.email AS user_email,
+    u.role AS user_role, a.login AS user_login, u.email AS user_email,
     u.name AS user_name, u.avatar_url AS user_avatar_url, u.disabled_at AS user_disabled_at
 FROM sessions s
 LEFT JOIN tokens t ON s.token_id = t.id
 LEFT JOIN users u ON s.user_id = u.id
-WHERE s.token_hash = $2
+LEFT JOIN forge_accounts a ON a.user_id = u.id AND a.host = $2
+WHERE s.token_hash = $3
   AND s.revoked_at IS NULL
-  AND s.idle_expires_at > $3
-  AND s.expires_at > $3
-  AND (t.expires_at IS NULL OR t.expires_at > $3)
+  AND s.idle_expires_at > $4
+  AND s.expires_at > $4
+  AND (t.expires_at IS NULL OR t.expires_at > $4)
 `
 
 type GetLiveSessionParams = sqlitedb.GetLiveSessionParams
 
 type GetLiveSessionRow = sqlitedb.GetLiveSessionRow
 
-// A session that is neither revoked nor expired, with the token or user behind it.
-// stale says last_seen_at is older than cutoff, so the caller should refresh it.
+// A session that is neither revoked nor expired, with the token or user behind it, and
+// the user's login on host. stale says last_seen_at is older than cutoff, so the caller
+// should refresh it.
 func (q *Queries) GetLiveSession(ctx context.Context, arg GetLiveSessionParams) (GetLiveSessionRow, error) {
-	row := q.db.QueryRowContext(ctx, getLiveSession, arg.Cutoff, arg.TokenHash, arg.Now)
+	row := q.db.QueryRowContext(ctx, getLiveSession,
+		arg.Cutoff,
+		arg.Host,
+		arg.TokenHash,
+		arg.Now,
+	)
 	var i GetLiveSessionRow
 	err := row.Scan(
 		&i.ID,
@@ -252,7 +276,7 @@ func (q *Queries) GetLiveSession(ctx context.Context, arg GetLiveSessionParams) 
 		&i.TokenScope,
 		&i.TokenRevokedAt,
 		&i.UserRole,
-		&i.UserGithubLogin,
+		&i.UserLogin,
 		&i.UserEmail,
 		&i.UserName,
 		&i.UserAvatarUrl,
@@ -333,7 +357,7 @@ func (q *Queries) GetUnansweredInvite(ctx context.Context, id string) (GetUnansw
 }
 
 const getUser = `-- name: GetUser :one
-SELECT id, role, github_id, github_login, email, name, avatar_url, invited_by, disabled_at, created_at, updated_at
+SELECT id, role, email, name, avatar_url, invited_by, disabled_at, created_at, updated_at
 FROM users WHERE id = $1
 `
 
@@ -343,32 +367,6 @@ func (q *Queries) GetUser(ctx context.Context, id string) (User, error) {
 	err := row.Scan(
 		&i.ID,
 		&i.Role,
-		&i.GithubID,
-		&i.GithubLogin,
-		&i.Email,
-		&i.Name,
-		&i.AvatarUrl,
-		&i.InvitedBy,
-		&i.DisabledAt,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
-}
-
-const getUserByGitHubID = `-- name: GetUserByGitHubID :one
-SELECT id, role, github_id, github_login, email, name, avatar_url, invited_by, disabled_at, created_at, updated_at
-FROM users WHERE github_id = $1
-`
-
-func (q *Queries) GetUserByGitHubID(ctx context.Context, githubID sql.NullString) (User, error) {
-	row := q.db.QueryRowContext(ctx, getUserByGitHubID, githubID)
-	var i User
-	err := row.Scan(
-		&i.ID,
-		&i.Role,
-		&i.GithubID,
-		&i.GithubLogin,
 		&i.Email,
 		&i.Name,
 		&i.AvatarUrl,
@@ -381,20 +379,22 @@ func (q *Queries) GetUserByGitHubID(ctx context.Context, githubID sql.NullString
 }
 
 const getUserByIDOrLogin = `-- name: GetUserByIDOrLogin :one
-SELECT id, role, github_id, github_login, email, name, avatar_url, invited_by, disabled_at, created_at, updated_at
+SELECT id, role, email, name, avatar_url, invited_by, disabled_at, created_at, updated_at
 FROM users
-WHERE id = $1 OR LOWER(github_login) = LOWER($1)
+WHERE id = $1
+   OR id IN (SELECT user_id FROM forge_accounts WHERE host = $2 AND LOWER(login) = LOWER($1))
 LIMIT 1
 `
 
-func (q *Queries) GetUserByIDOrLogin(ctx context.Context, key string) (User, error) {
-	row := q.db.QueryRowContext(ctx, getUserByIDOrLogin, key)
+type GetUserByIDOrLoginParams = sqlitedb.GetUserByIDOrLoginParams
+
+// The user with the ID, or the one whose account on host has the login now.
+func (q *Queries) GetUserByIDOrLogin(ctx context.Context, arg GetUserByIDOrLoginParams) (User, error) {
+	row := q.db.QueryRowContext(ctx, getUserByIDOrLogin, arg.Key, arg.Host)
 	var i User
 	err := row.Scan(
 		&i.ID,
 		&i.Role,
-		&i.GithubID,
-		&i.GithubLogin,
 		&i.Email,
 		&i.Name,
 		&i.AvatarUrl,
@@ -501,9 +501,9 @@ func (q *Queries) InsertToken(ctx context.Context, arg InsertTokenParams) error 
 }
 
 const insertUser = `-- name: InsertUser :exec
-INSERT INTO users(id, role, github_id, github_login, email, name, avatar_url, invited_by, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5,
-        $6, $7, $8, $9, $10)
+INSERT INTO users(id, role, email, name, avatar_url, invited_by, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6,
+        $7, $8)
 `
 
 type InsertUserParams = sqlitedb.InsertUserParams
@@ -512,8 +512,6 @@ func (q *Queries) InsertUser(ctx context.Context, arg InsertUserParams) error {
 	_, err := q.db.ExecContext(ctx, insertUser,
 		arg.ID,
 		arg.Role,
-		arg.GithubID,
-		arg.GithubLogin,
 		arg.Email,
 		arg.Name,
 		arg.AvatarUrl,
@@ -544,6 +542,70 @@ func (q *Queries) ListActiveTokensOwnedBy(ctx context.Context, createdBy sql.Nul
 			&i.Name,
 			&i.Role,
 			&i.Scope,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listForgeAccounts = `-- name: ListForgeAccounts :many
+SELECT user_id, host, account_id, login FROM forge_accounts
+`
+
+func (q *Queries) ListForgeAccounts(ctx context.Context) ([]ForgeAccount, error) {
+	rows, err := q.db.QueryContext(ctx, listForgeAccounts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ForgeAccount
+	for rows.Next() {
+		var i ForgeAccount
+		if err := rows.Scan(
+			&i.UserID,
+			&i.Host,
+			&i.AccountID,
+			&i.Login,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listForgeAccountsOfUser = `-- name: ListForgeAccountsOfUser :many
+SELECT user_id, host, account_id, login FROM forge_accounts WHERE user_id = $1
+`
+
+func (q *Queries) ListForgeAccountsOfUser(ctx context.Context, userID string) ([]ForgeAccount, error) {
+	rows, err := q.db.QueryContext(ctx, listForgeAccountsOfUser, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ForgeAccount
+	for rows.Next() {
+		var i ForgeAccount
+		if err := rows.Scan(
+			&i.UserID,
+			&i.Host,
+			&i.AccountID,
+			&i.Login,
 		); err != nil {
 			return nil, err
 		}
@@ -728,7 +790,7 @@ func (q *Queries) ListTokens(ctx context.Context) ([]ListTokensRow, error) {
 
 const listUsers = `-- name: ListUsers :many
 SELECT
-    u.id, u.role, u.github_id, u.github_login, u.email, u.name, u.avatar_url, u.invited_by, u.disabled_at, u.created_at, u.updated_at,
+    u.id, u.role, u.email, u.name, u.avatar_url, u.invited_by, u.disabled_at, u.created_at, u.updated_at,
     CAST(COALESCE((SELECT MAX(s.last_seen_at) FROM sessions s WHERE s.user_id = u.id), '') AS TEXT) AS last_seen_at
 FROM users u
 ORDER BY CASE WHEN u.disabled_at IS NULL THEN 0 ELSE 1 END ASC, u.created_at ASC, u.id ASC
@@ -750,8 +812,6 @@ func (q *Queries) ListUsers(ctx context.Context) ([]ListUsersRow, error) {
 		if err := rows.Scan(
 			&i.User.ID,
 			&i.User.Role,
-			&i.User.GithubID,
-			&i.User.GithubLogin,
 			&i.User.Email,
 			&i.User.Name,
 			&i.User.AvatarUrl,
@@ -775,7 +835,7 @@ func (q *Queries) ListUsers(ctx context.Context) ([]ListUsersRow, error) {
 }
 
 const listUsersByEmail = `-- name: ListUsersByEmail :many
-SELECT id, role, github_id, github_login, email, name, avatar_url, invited_by, disabled_at, created_at, updated_at
+SELECT id, role, email, name, avatar_url, invited_by, disabled_at, created_at, updated_at
 FROM users WHERE email = $1
 ORDER BY disabled_at IS NOT NULL LIMIT 2
 `
@@ -795,8 +855,6 @@ func (q *Queries) ListUsersByEmail(ctx context.Context, email string) ([]User, e
 		if err := rows.Scan(
 			&i.ID,
 			&i.Role,
-			&i.GithubID,
-			&i.GithubLogin,
 			&i.Email,
 			&i.Name,
 			&i.AvatarUrl,
@@ -838,18 +896,35 @@ func (q *Queries) MarkBootstrapped(ctx context.Context, bootstrappedAt sql.NullS
 	return err
 }
 
+const putForgeAccount = `-- name: PutForgeAccount :exec
+INSERT INTO forge_accounts(user_id, host, account_id, login)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (user_id, host) DO UPDATE SET account_id = excluded.account_id, login = excluded.login
+`
+
+type PutForgeAccountParams = sqlitedb.PutForgeAccountParams
+
+// Sets the user's account on host, in place of any they had there.
+func (q *Queries) PutForgeAccount(ctx context.Context, arg PutForgeAccountParams) error {
+	_, err := q.db.ExecContext(ctx, putForgeAccount,
+		arg.UserID,
+		arg.Host,
+		arg.AccountID,
+		arg.Login,
+	)
+	return err
+}
+
 const refreshUserProfile = `-- name: RefreshUserProfile :exec
 UPDATE users
-SET github_login = $1, email = $2, name = $3,
-    avatar_url = $4, updated_at = $5
-WHERE id = $6
+SET email = $1, name = $2, avatar_url = $3, updated_at = $4
+WHERE id = $5
 `
 
 type RefreshUserProfileParams = sqlitedb.RefreshUserProfileParams
 
 func (q *Queries) RefreshUserProfile(ctx context.Context, arg RefreshUserProfileParams) error {
 	_, err := q.db.ExecContext(ctx, refreshUserProfile,
-		arg.GithubLogin,
 		arg.Email,
 		arg.Name,
 		arg.AvatarUrl,
