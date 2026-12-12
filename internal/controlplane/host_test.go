@@ -7,15 +7,21 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 )
 
 func handlerListeningOn(t *testing.T, listen string) http.Handler {
 	t.Helper()
-	fakegh.Install(t, testConfig().GitHub.Handle)
-	stores := openTestStores(t)
 	loaded := testConfig()
 	loaded.Server.Listen = listen
+	return handlerFor(t, loaded)
+}
+
+func handlerFor(t *testing.T, loaded config.Config) http.Handler {
+	t.Helper()
+	fakegh.Install(t, testConfig().GitHub.Handle)
+	stores := openTestStores(t)
 	server, err := New(loaded, stores, testFactory(), "v1.2.3", io.Discard)
 	if err != nil {
 		t.Fatal(err)
@@ -73,9 +79,25 @@ func TestLoopbackListenRejectsOtherHosts(t *testing.T) {
 	}
 }
 
-func TestNonLoopbackListenServesAnyHost(t *testing.T) {
+func TestNonLoopbackListenWithoutPublicURLNeedsTheTokenOnlyOptIn(t *testing.T) {
+	fakegh.Install(t, testConfig().GitHub.Handle)
+	stores := openTestStores(t)
 	for _, listen := range []string{"10.0.0.5:7331", "0.0.0.0:7331", ":7331"} {
-		handler := handlerListeningOn(t, listen)
+		loaded := testConfig()
+		loaded.Server.Listen = listen
+		_, err := New(loaded, stores, testFactory(), "v1.2.3", io.Discard)
+		if err == nil || !strings.Contains(err.Error(), "allow_token_only_public") {
+			t.Errorf("listen %s without public_url started: %v", listen, err)
+		}
+	}
+}
+
+func TestNonLoopbackListenWithTheOptInServesAnyHost(t *testing.T) {
+	for _, listen := range []string{"10.0.0.5:7331", "0.0.0.0:7331", ":7331"} {
+		loaded := testConfig()
+		loaded.Server.Listen = listen
+		loaded.Auth.AllowTokenOnlyPublic = true
+		handler := handlerFor(t, loaded)
 		for _, host := range []string{"evil.example", "10.0.0.5:7331", "jidoka.internal"} {
 			if response := serveWithHost(handler, "/healthz", host); response.Code != http.StatusOK {
 				t.Errorf("listen %s, Host %q = %d: %s", listen, host, response.Code, response.Body)

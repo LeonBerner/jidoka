@@ -580,22 +580,14 @@ func DecodeStrict(path string, body []byte, target any) error {
 }
 
 func applyServerDefaults(server Server, getenv func(string) string) (Server, error) {
-	server.PublicURL = strings.TrimSpace(server.PublicURL)
-	if server.PublicURL != "" {
-		parsed, err := url.Parse(server.PublicURL)
-		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-			return Server{}, errors.New("public_url must be an http or https URL")
-		}
-		server.PublicURL = strings.TrimRight(server.PublicURL, "/")
+	server, err := applyReach(server, getenv)
+	if err != nil {
+		return Server{}, err
 	}
 	server.Listen = strings.TrimSpace(server.Listen)
 	if server.Listen == "" {
-		var port string
-		var cloudRun bool
-		if getenv != nil {
-			port = strings.TrimSpace(getenv("PORT"))
-			cloudRun = strings.TrimSpace(getenv("K_SERVICE")) != ""
-		}
+		port := strings.TrimSpace(getenv("PORT"))
+		cloudRun := strings.TrimSpace(getenv("K_SERVICE")) != ""
 		if port != "" && (cloudRun || server.PublicURL != "") {
 			p, err := strconv.Atoi(port)
 			if err != nil || p < 1 || p > 65535 {
@@ -605,9 +597,6 @@ func applyServerDefaults(server Server, getenv func(string) string) (Server, err
 		} else {
 			server.Listen = defaultListen
 		}
-	}
-	if server.TrustedProxyHops < 0 || server.TrustedProxyHops > MaxTrustedProxyHops {
-		return Server{}, fmt.Errorf("server.trusted_proxy_hops must be between 0 and %d", MaxTrustedProxyHops)
 	}
 	server.DefaultPipeline = strings.TrimSpace(server.DefaultPipeline)
 	if server.DefaultPipeline == "" {
@@ -663,7 +652,6 @@ func applyServerDefaults(server Server, getenv func(string) string) (Server, err
 	if server.Factory == "" {
 		server.Factory = defaultFactoryDir
 	}
-	var err error
 	for _, path := range []*string{&server.Database, &server.Factory, &server.TLSCert, &server.TLSKey} {
 		if *path == "" {
 			continue
@@ -684,6 +672,10 @@ func applyAuthDefaults(auth Auth, getenv func(string) string) (Auth, error) {
 	// when the control plane starts (so CLI commands work without secrets set).
 	auth.GitHub.ClientID = strings.TrimSpace(getenv(GitHubOAuthClientIDEnv))
 	auth.GitHub.ClientSecret = strings.TrimSpace(getenv(GitHubOAuthClientSecretEnv))
+	auth, err := signInFromEnv(auth, getenv)
+	if err != nil {
+		return Auth{}, err
+	}
 
 	if envBootstrap := strings.TrimSpace(getenv(BootstrapAdminEnv)); envBootstrap != "" {
 		auth.BootstrapAdmin = envBootstrap

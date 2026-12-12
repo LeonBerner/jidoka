@@ -193,6 +193,9 @@ An install from before this layout keeps TOML config in `~/.jidoka`. To move it:
 ## A runner on another machine
 
 Set `listen` to a private address on the control plane, and create a token for the runner.
+Without `public_url`, the control plane also needs `auth.allow_token_only_public: true` to start
+there, since it then answers to any name. [Reach Jidoka from another device](remote-access.md)
+puts HTTPS in front instead.
 On the other machine, set `control_plane` and `token_file` in `runner.yaml`. See
 [Runners](runners.md). The runner dials out, so it needs no inbound route.
 

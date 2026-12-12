@@ -509,6 +509,94 @@ func TestPortFallbackSafetyAndNotifyWebhookEnv(t *testing.T) {
 	}
 }
 
+func TestTheEnvironmentSaysHowPeopleReachTheControlPlane(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	writeTestFile(t, path, `server:
+  listen: 0.0.0.0:7331
+  public_url: http://localhost:7331
+github:
+  handle: bot
+`)
+	t.Setenv(ListenEnv, "127.0.0.1:7331")
+	t.Setenv(PublicURLEnv, "https://jidoka.example.net/")
+	t.Setenv(TrustedProxyHopsEnv, "1")
+	t.Setenv(AllowTokenOnlyPublicEnv, "true")
+	loaded, err := LoadConfig(path)
+	if err != nil {
+		t.Fatalf("LoadConfig: %v", err)
+	}
+	if loaded.Server.Listen != "127.0.0.1:7331" {
+		t.Errorf("Listen = %q, want the environment's", loaded.Server.Listen)
+	}
+	if loaded.Server.PublicURL != "https://jidoka.example.net" {
+		t.Errorf("PublicURL = %q, want the environment's, without the trailing slash", loaded.Server.PublicURL)
+	}
+	if loaded.Server.TrustedProxyHops != 1 {
+		t.Errorf("TrustedProxyHops = %d, want 1", loaded.Server.TrustedProxyHops)
+	}
+	if !loaded.Auth.AllowTokenOnlyPublic {
+		t.Error("AllowTokenOnlyPublic = false, want true")
+	}
+
+	for name, value := range map[string]string{
+		PublicURLEnv:            "ftp://jidoka.example.net",
+		TrustedProxyHopsEnv:     "11",
+		AllowTokenOnlyPublicEnv: "yes please",
+		GitHubSignInEnv:         "on",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv(name, value)
+			_, err := LoadConfig(path)
+			if err == nil || !strings.Contains(err.Error(), name) {
+				t.Fatalf("LoadConfig(%s=%q) error = %v, want one that names %s", name, value, err, name)
+			}
+		})
+	}
+	t.Setenv(TrustedProxyHopsEnv, "one")
+	if _, err := LoadConfig(path); err == nil {
+		t.Fatal("LoadConfig accepted trusted proxy hops that are not a number")
+	}
+}
+
+func TestTheEnvironmentTurnsOnGitHubSignIn(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	writeTestFile(t, path, `server:
+  public_url: https://jidoka.example.net
+github:
+  handle: bot
+`)
+	t.Setenv(GitHubSignInEnv, "true")
+	loaded, err := LoadConfig(path)
+	if err != nil {
+		t.Fatalf("LoadConfig: %v", err)
+	}
+	if !loaded.Auth.GitHub.Enabled {
+		t.Error("GitHub.Enabled = false, want the environment's true")
+	}
+	if loaded.Auth.TokenSigninEnabled() {
+		t.Error("token sign-in is on, want it off by default once GitHub sign-in is on")
+	}
+}
+
+func TestTheEnvironmentCanTurnTokenOnlyPublicSignInOff(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	writeTestFile(t, path, `server:
+  public_url: https://jidoka.example.net
+auth:
+  allow_token_only_public: true
+github:
+  handle: bot
+`)
+	t.Setenv(AllowTokenOnlyPublicEnv, "false")
+	loaded, err := LoadConfig(path)
+	if err != nil {
+		t.Fatalf("LoadConfig: %v", err)
+	}
+	if loaded.Auth.AllowTokenOnlyPublic {
+		t.Error("AllowTokenOnlyPublic = true, want the environment's false over the file's true")
+	}
+}
+
 func TestCloudRunConfigExampleLoads(t *testing.T) {
 	t.Setenv("K_SERVICE", "jidoka")
 	t.Setenv("PORT", "8080")

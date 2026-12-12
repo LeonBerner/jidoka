@@ -53,7 +53,9 @@ snapshot is.
 `deploy.py` only updates images. Before the first release, apply
 `deploy/kubernetes/control-plane-gke` once and create the Secrets listed in
 [Runners](../runners.md#running-the-runner-in-the-cluster). Put `config.yaml` and the factory
-directory on the state volume, with `listen` on a Pod address such as `0.0.0.0:7341`.
+directory on the state volume, with `listen` on a Pod address such as `0.0.0.0:7341`. A Pod
+address is not loopback, so `config.yaml` also needs `server.public_url` or
+`auth.allow_token_only_public: true`, or the control plane refuses to start.
 
 ## Failure and rollback
 

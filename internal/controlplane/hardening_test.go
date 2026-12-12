@@ -531,6 +531,7 @@ func TestATypedRunnerTokenReachesTheRunnerProtocol(t *testing.T) {
 func TestCloudRunRefusesSQLiteDatabase(t *testing.T) {
 	t.Setenv("K_SERVICE", "jidoka-prod")
 	cfg := testConfig()
+	cfg.Server.Listen = ":8080"
 	cfg.Server.Database = filepath.Join(t.TempDir(), "jobs.db")
 	if _, err := New(cfg, Stores{}, testFactory(), "v1.0.0", io.Discard); err == nil || !strings.Contains(err.Error(), "DATABASE_URL") {
 		t.Fatalf("expected Cloud Run SQLite guardrail error, got: %v", err)

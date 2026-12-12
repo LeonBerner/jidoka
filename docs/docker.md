@@ -44,7 +44,9 @@ docker build -f deploy/docker/Dockerfile -t jidoka .
 
 The first start runs `jidoka init` in `/data`, with `listen: 0.0.0.0:7331` and
 `public_url: http://localhost:7331`. A request that names any other host gets 421, and a browser
-is sent on to `localhost`, so the DNS rebinding protection stays on.
+is sent on to `localhost`, so the DNS rebinding protection stays on. To open it from your phone or
+another computer, put a VPN, tunnel or reverse proxy of your choice in front and set the variables
+below; [Reach Jidoka from another device](remote-access.md) says what it must do.
 
 Every start writes the runner's `runner.yaml` from the container's environment. There is no
 `runner.yaml` to edit.
@@ -57,6 +59,7 @@ Every start writes the runner's `runner.yaml` from the container's environment. 
 | `JIDOKA_SLOTS` | The runner | How many runs at once. 2 unless set. See [Slots](#slots) |
 | `JIDOKA_SANDBOX` | The runner | `true` runs each step under bubblewrap as well. It needs three more Docker options. See [The sandbox](#the-sandbox) |
 | `LINEAR_CLIENT_ID`, `LINEAR_CLIENT_SECRET` | The control plane | [Start jobs from Linear](linear.md) |
+| `JIDOKA_PUBLIC_URL`, `JIDOKA_TRUSTED_PROXY_HOPS`, `JIDOKA_LISTEN`, `JIDOKA_GITHUB_SIGNIN`, `JIDOKA_ALLOW_TOKEN_ONLY_PUBLIC` | The control plane | How people reach it through what runs in front of it and sign in there, in place of `server.public_url`, `server.trusted_proxy_hops`, `server.listen`, `auth.github.enabled` and `auth.allow_token_only_public`. See [Reach Jidoka from another device](remote-access.md) |
 
 The control plane never gets the agent credentials or the variables `JIDOKA_RUNNER_ENV` names.
 
