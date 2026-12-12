@@ -17,6 +17,7 @@ export function TabsTrigger({ className, ...props }: ComponentProps<typeof TabsP
       "relative -mb-px inline-flex h-(--size-element-md) shrink-0 items-center gap-2 border-b-2 border-transparent text-base text-text-secondary",
       "transition-colors duration-(--duration-fast) ease-standard hover:text-text-primary",
       "data-[state=active]:border-accent data-[state=active]:font-medium data-[state=active]:text-text-primary",
+      "disabled:cursor-not-allowed disabled:text-text-tertiary disabled:hover:text-text-tertiary",
       "[&_svg]:size-(--size-icon-md)",
       focusRing,
       className,

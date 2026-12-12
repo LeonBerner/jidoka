@@ -505,6 +505,21 @@ func TestCompleteRejectsAPatchTooLarge(t *testing.T) {
 	}
 }
 
+// A route either names its playbook or says why route.json is not valid. One
+// that does neither, or both, came from no runner that read the file.
+func TestCompleteRejectsARouteNoRunnerCouldHaveRead(t *testing.T) {
+	e := newEngine(t)
+	newJob(t, e, "api")
+	request := assignRun(t, e)
+	for _, route := range []runnerv1.Route{{}, {Playbook: "bug-fix", Invalid: "route.json has no reason"}, {Invalid: strings.Repeat("x", runnerv1.MaxControlFileBytes)}} {
+		completion := succeed("no_change", "Done")
+		completion.Route = &route
+		if err := e.Complete(t.Context(), request.RunID, completion); !errors.Is(err, ErrInvalidCompletion) {
+			t.Fatalf("route %.80v: error = %v", route, err)
+		}
+	}
+}
+
 func TestCompleteRejectsUnknownStateAndInactiveRuns(t *testing.T) {
 	e := newEngine(t)
 	newJob(t, e, "api")

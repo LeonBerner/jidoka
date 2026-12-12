@@ -82,8 +82,8 @@ type Route struct {
 // ErrNoRoute means the control directory has no route.json.
 var ErrNoRoute = errors.New("the agent wrote no route.json")
 
-// ReadRoute reads and strictly validates route.json in the control directory.
-// Whitespace in the reason and in each check collapses to single spaces.
+// ReadRoute reads and strictly validates route.json in the control directory,
+// as ParseRoute does.
 func ReadRoute(control string) (Route, error) {
 	body, err := os.ReadFile(filepath.Join(control, RouteFile))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -97,6 +97,12 @@ func ReadRoute(control string) (Route, error) {
 	if err != nil {
 		return Route{}, err
 	}
+	return ParseRoute(body)
+}
+
+// ParseRoute strictly validates the body of a route.json. Whitespace in the
+// reason and in each check collapses to single spaces.
+func ParseRoute(body []byte) (Route, error) {
 	if len(body) > runnerv1.MaxControlFileBytes {
 		return Route{}, fmt.Errorf("route.json is larger than %d KiB", runnerv1.MaxControlFileBytes>>10)
 	}
@@ -176,6 +182,26 @@ func AddRoute(body, control string) string {
 		section += formatRoute(route)
 	}
 	return appendSection(body, section)
+}
+
+// ReportRoute is what a run reports of the route.json body its agent left:
+// the route, with the title of its playbook and of each principle, or why the
+// file is not valid. The screens stay in the pull request.
+func ReportRoute(body []byte) runnerv1.Route {
+	route, err := ParseRoute(body)
+	if err != nil {
+		return runnerv1.Route{Invalid: clip(err.Error(), maxRouteNoteRunes)}
+	}
+	report := runnerv1.Route{
+		Playbook:      string(route.Playbook),
+		PlaybookTitle: playbooks[route.Playbook],
+		Reason:        route.Reason,
+		Checks:        route.Checks,
+	}
+	for _, principle := range route.Principles {
+		report.Principles = append(report.Principles, runnerv1.RoutePrinciple{Name: string(principle), Title: principles[principle]})
+	}
+	return report
 }
 
 // appendSection ends body with section, after a blank line when body holds

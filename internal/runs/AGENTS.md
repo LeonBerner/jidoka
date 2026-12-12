@@ -39,6 +39,8 @@ A run's lifecycle, and the store that records each run and what it leaves behind
 - A run keeps the change its runner measured when it ended (`base_sha`, `files_changed`,
   `additions`, `deletions`), all NULL counts when it measured none. `ChangesByJob` gives each job
   the base of its oldest measured run, where its work began, and the change of its newest.
+- A run keeps the route its runner reported when it ended (`route`, JSON of `runnerv1.Route`),
+  NULL when the run left no `route.json`. The route is the run's, not a step's.
 - Retention changes a finished run's data only through the methods in `retention.go`, which the
   jobs store calls with the jobs it protects. `PruneBlobs` deletes a run's activity, patch and
   progress. `CompactOutput` makes each step's `process.output` one event of at most

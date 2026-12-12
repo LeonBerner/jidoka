@@ -50,6 +50,9 @@ type Completion struct {
 	// LessonGroups is what the run left in LessonGroupsFile, at most
 	// MaxControlFileBytes, when it succeeded. Only a lessons pass's is read.
 	LessonGroups string `json:"lesson_groups,omitempty"`
+	// Route is the route.json the run's agent left, however the run ended.
+	// It is nil when the run left none.
+	Route *Route `json:"route,omitempty"`
 }
 
 // Change is the committed difference between a job's branch and the commit it

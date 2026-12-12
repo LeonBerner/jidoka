@@ -86,7 +86,9 @@ type Run struct {
 	Tokens   *int64
 	Cost     *float64
 	Report   *runnerv1.Report
-	Stages   []runnerv1.StageResult
+	// Route is the route.json the run's agent left, set once the run ends.
+	Route  *runnerv1.Route
+	Stages []runnerv1.StageResult
 	// Patch says the run saved its change as a patch, which Patch reads.
 	Patch bool
 	// Checkpoint says the run saved a workspace checkpoint for resuming from a failed step.
@@ -149,6 +151,12 @@ func newRun(row sqlitedb.GetRunRow) (Run, error) {
 		run.Report = &runnerv1.Report{}
 		if err := json.Unmarshal([]byte(row.Report.String), run.Report); err != nil {
 			return Run{}, fmt.Errorf("decode stored report: %w", err)
+		}
+	}
+	if row.Route.Valid {
+		run.Route = &runnerv1.Route{}
+		if err := json.Unmarshal([]byte(row.Route.String), run.Route); err != nil {
+			return Run{}, fmt.Errorf("decode stored route: %w", err)
 		}
 	}
 	return run, nil

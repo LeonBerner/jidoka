@@ -21,6 +21,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forgeauth"
 	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
 const (
@@ -495,6 +496,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 	output.Stages = results
 	output.Patch = savedPatch(workspace.Control)
 	output.Change = captureChange(workspace, request.BaseBranch, request.BaseSHA)
+	output.Route = runRoute(workspace.Control)
 	if output.State == StateSucceeded {
 		output.Ship = handedOver
 		output.LessonGroups, _ = readControlFile(workspace.Control, runnerv1.LessonGroupsFile)
@@ -516,17 +518,39 @@ func secretValues(environment, names []string) []string {
 }
 
 // maskResult masks secrets in what a run reports to people: its error, each
-// step's error, its summary, its gate details and a lessons pass's groups.
+// step's error, its summary, its gate details, a lessons pass's groups and
+// what its agent wrote in its route.
 func maskResult(result *RunResult, secrets []string) {
 	result.Error = runnerv1.MaskSecrets(result.Error, secrets...)
 	result.GateDetails = runnerv1.MaskSecrets(result.GateDetails, secrets...)
 	result.LessonGroups = runnerv1.MaskSecrets(result.LessonGroups, secrets...)
+	if route := result.Route; route != nil {
+		route.Reason = runnerv1.MaskSecrets(route.Reason, secrets...)
+		route.Invalid = runnerv1.MaskSecrets(route.Invalid, secrets...)
+		for index := range route.Checks {
+			route.Checks[index] = runnerv1.MaskSecrets(route.Checks[index], secrets...)
+		}
+	}
 	if result.Report != nil {
 		result.Report.Summary = runnerv1.MaskSecrets(result.Report.Summary, secrets...)
 	}
 	for index := range result.Stages {
 		result.Stages[index].Error = runnerv1.MaskSecrets(result.Stages[index].Error, secrets...)
 	}
+}
+
+// runRoute is the route the run's agent left in route.json, read the way
+// every control file is, or nil when it left none.
+func runRoute(control string) *runnerv1.Route {
+	body, err := readControlBytes(control, ship.RouteFile, runnerv1.MaxControlFileBytes)
+	if err != nil {
+		return &runnerv1.Route{Invalid: err.Error()}
+	}
+	if body == nil {
+		return nil
+	}
+	route := ship.ReportRoute(body)
+	return &route
 }
 
 // savedPatch is the change a step saved in the control directory because it

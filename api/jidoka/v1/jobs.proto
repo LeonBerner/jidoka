@@ -647,6 +647,39 @@ message Run {
   // request that the runs before it left, which the run checked out and
   // judged.
   string head_sha = 16;
+  // route is how the run's agent said it did its work, from the route.json it
+  // left. It belongs to the run, not to one step. It is unset when the run
+  // left none, or has not ended.
+  RunRoute route = 17;
+}
+
+// RunRoute is the route.json a run's agent left: the core skill's playbook it
+// followed and why, the principles that changed a decision, and the checks it
+// ran. The screens it changed are in the pull request. A route.json that is
+// not valid leaves only invalid.
+message RunRoute {
+  // playbook names the playbook, as its file in skills/core/playbooks does.
+  string playbook = 1;
+  // playbook_title is the playbook's title.
+  string playbook_title = 2;
+  // reason says why the playbook fit the job.
+  string reason = 3;
+  // principles are the principles that changed a decision, in the agent's
+  // order.
+  repeated RoutePrinciple principles = 4;
+  // checks are the commands the agent ran to check its work.
+  repeated string checks = 5;
+  // invalid says why route.json is not valid. It is empty when it is.
+  string invalid = 6;
+}
+
+// RoutePrinciple is one of the core skill's principles.
+message RoutePrinciple {
+  // name names the principle, as its file in skills/core/references/principles
+  // does.
+  string name = 1;
+  // title is the principle's title.
+  string title = 2;
 }
 
 // RunReport is what a run said about its work when it ended.

@@ -36,7 +36,7 @@ const layouts: Record<Layout, string> = {
 const items: Record<Layout, string> = {
   columns: "col-span-2 grid grid-cols-subgrid items-baseline",
   inline: "flex min-w-0 flex-col gap-1",
-  rows: "flex min-w-0 flex-col gap-1 border-t border-border-subtle py-3 first:border-t-0 sm:col-span-2 sm:grid sm:grid-cols-subgrid sm:items-baseline",
+  rows: "flex min-w-0 flex-col gap-1 border-t border-border-subtle py-3 first:border-t-0 sm:col-span-2 sm:grid sm:grid-cols-subgrid sm:items-baseline sm:gap-x-6",
 };
 
 export function Description({ term, hint, className, children }: { term: ReactNode; hint?: ReactNode; className?: string; children?: ReactNode }) {

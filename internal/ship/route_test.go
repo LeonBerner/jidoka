@@ -5,10 +5,13 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/skills"
 )
 
@@ -165,6 +168,38 @@ func TestAddRouteKeepsTheNoteOnAnInvalidRouteShort(t *testing.T) {
 	added := strings.TrimPrefix(AddRoute("Body", control), "Body")
 	if len(added) > 1000 || !strings.Contains(added, "route.json is not valid") {
 		t.Fatalf("AddRoute added %d bytes: %.200q", len(added), added)
+	}
+}
+
+// A run reports its route with the titles a person reads, or why route.json
+// is not valid in a few hundred characters, and never the screens.
+func TestReportRouteGivesTheRouteWithItsTitlesOrWhyItIsNotValid(t *testing.T) {
+	body := `{"playbook":"bug-fix","reason":" The handler  returned 500. ","principles":["fix-root-causes","show-the-check-fails"],` +
+		`"checks":["go test ./..."],"screens":[{"name":"Toast","light":"toast-light.png","dark":"toast-dark.png"}]}`
+	got := ReportRoute([]byte(body))
+	want := runnerv1.Route{
+		Playbook:      "bug-fix",
+		PlaybookTitle: "Bug fix",
+		Reason:        "The handler returned 500.",
+		Principles:    []runnerv1.RoutePrinciple{{Name: "fix-root-causes", Title: "Fix root causes"}, {Name: "show-the-check-fails", Title: "Show the check fails"}},
+		Checks:        []string{"go test ./..."},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("ReportRoute = %+v, want %+v", got, want)
+	}
+	if err := got.Validate(); err != nil {
+		t.Fatalf("a route ReportRoute gives fails Validate: %v", err)
+	}
+
+	invalid := ReportRoute([]byte(`{"playbook":"` + strings.Repeat("x", 60<<10) + `","reason":"r"}`))
+	if invalid.Playbook != "" || !strings.HasPrefix(invalid.Invalid, "route.json has an unknown playbook") || utf8.RuneCountInString(invalid.Invalid) > maxRouteNoteRunes+1 {
+		t.Fatalf("ReportRoute of an unknown playbook = %.200q", invalid.Invalid)
+	}
+	if err := invalid.Validate(); err != nil {
+		t.Fatalf("an invalid route ReportRoute gives fails Validate: %v", err)
+	}
+	if empty := ReportRoute(nil); empty.Invalid == "" {
+		t.Fatalf("ReportRoute of an empty route.json = %+v, want why it is not valid", empty)
 	}
 }
 
