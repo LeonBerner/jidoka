@@ -260,15 +260,15 @@ and **Evals** shows the one that runs, each job beside its replay, and the evals
 The `default` pipeline runs a read-only `merge-gate` step after `publish` and before `merge` to
 triage each pull request's blast radius before handing it to the control plane:
 
-- **`github.auto_merge: true` (default):** Enables auto-merge for low-risk approved pull
-  requests. The control plane merges a pull request only when CI checks pass, `review`
-  accepted the change, and `merge-gate` approved it as `low` risk. Medium- and high-risk
-  changes stay open for human review with the gate's judgment posted as a PR comment.
-- **`github.auto_merge: false` (observe mode):** Runs `merge-gate` in **observe mode**. The
-  gate still evaluates every pull request and posts its judgment comment (`approve` or
-  `human_review`, risk level, and reason) on GitHub, while the control plane never merges the
-  pull request. Use observe mode to validate and tune your merge policy before enabling
-  auto-merge.
+- **`github.auto_merge: false` (default, observe mode):** Runs `merge-gate` in **observe
+  mode**. The gate still evaluates every pull request and posts its judgment comment
+  (`approve` or `human_review`, risk level, and reason) on GitHub, while the control plane
+  never merges the pull request. Use observe mode to validate and tune your merge policy
+  before enabling auto-merge.
+- **`github.auto_merge: true`:** Enables auto-merge for low-risk approved pull requests. The
+  control plane merges a pull request only when CI checks pass, `review` accepted the change,
+  and `merge-gate` approved it as `low` risk. Medium- and high-risk changes stay open for
+  human review with the gate's judgment posted as a PR comment.
 - **Per-repository override:** By default, `merge-gate` applies
   `factory/prompts/merge-policy.md`. Commit `.jidoka/merge-policy.md` to a repository's
   default branch to override the policy for that repository. The gate reads it from
