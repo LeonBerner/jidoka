@@ -35,24 +35,9 @@ func TestConstraintViolationsAreTold(t *testing.T) {
 		if !isScheduleActiveUniqueViolation(err) {
 			t.Fatalf("expected schedule unique violation match for %v", err)
 		}
-		if isSourceKeyUniqueViolation(err) {
-			t.Fatalf("schedule unique violation misclassified as source_key: %v", err)
-		}
 	}
-	for _, err := range []error{
-		sqliteSourceKeyErr,
-		pgSourceKeyErr,
-		errors.New(`ERROR: duplicate key value violates unique constraint "job_entries_source_key_key" (SQLSTATE 23505)`),
-	} {
-		if !isSourceKeyUniqueViolation(err) {
-			t.Fatalf("expected source_key unique violation match for %v", err)
-		}
+	for _, err := range []error{nil, errors.New("other error"), pgOtherErr, sqliteSourceKeyErr, pgSourceKeyErr} {
 		if isScheduleActiveUniqueViolation(err) {
-			t.Fatalf("source_key unique violation misclassified as schedule: %v", err)
-		}
-	}
-	for _, err := range []error{nil, errors.New("other error"), pgOtherErr} {
-		if isScheduleActiveUniqueViolation(err) || isSourceKeyUniqueViolation(err) {
 			t.Fatalf("unexpected constraint match for %v", err)
 		}
 	}

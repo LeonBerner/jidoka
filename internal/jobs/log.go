@@ -47,8 +47,11 @@ func logged(job, next Job, event Event, effects []Effect) Append {
 		body = eventsv1.CannotRun{Move: move, Reason: e.Reason}
 	case QueueTimedOut:
 		body = eventsv1.Unclaimed{Move: move, Run: e.Run, Reason: e.Reason}
-	case InputAdded:
-		actor, body = e.Input.By, eventsv1.Input{Move: move, Kind: e.Input.Kind}
+	case Reply:
+		actor, body = e.By, eventsv1.Input{Move: move, Kind: string(TouchReply)}
+		if runsAgain(job, e) {
+			body = ranAgain(job, move, TouchReply, "")
+		}
 	case GateApproved:
 		actor, body = e.By, eventsv1.Approved{Move: move, Step: gateOf(job).Step, Reason: e.Reason, NextStep: e.NextStep}
 	case GateDenied:
@@ -59,11 +62,7 @@ func logged(job, next Job, event Event, effects []Effect) Append {
 	case Cancel:
 		actor, body = e.By, eventsv1.Cancelled{Move: move}
 	case RunAgain:
-		again := eventsv1.RunAgain{Move: move, Touch: string(e.Touch), FromStep: e.FromStep}
-		if finishedPR(job) {
-			again.ReleasedPR = job.PRNumber
-		}
-		actor, body = e.By, again
+		actor, body = e.By, ranAgain(job, move, e.Touch, e.FromStep)
 	case PRSeen:
 		body = eventsv1.PullRequest{Move: move, Number: e.Number, State: string(e.State)}
 	case ChecksSeen:
@@ -82,6 +81,16 @@ func logged(job, next Job, event Event, effects []Effect) Append {
 		actor = Actor
 	}
 	return Append{Actor: actor, Body: body}
+}
+
+// ranAgain is the body of a person running job again, and the finished pull
+// request it lets go of.
+func ranAgain(job Job, move eventsv1.Move, touch Touch, fromStep string) eventsv1.RunAgain {
+	again := eventsv1.RunAgain{Move: move, Touch: string(touch), FromStep: fromStep}
+	if finishedPR(job) {
+		again.ReleasedPR = job.PRNumber
+	}
+	return again
 }
 
 // gateOf is the job's gate, or an empty one.

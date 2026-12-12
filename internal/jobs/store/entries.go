@@ -21,14 +21,6 @@ type Entry struct {
 	ConsumedByRun string    `json:"consumed_by_run,omitempty"`
 }
 
-// Input is new text for an existing job. SourceKey makes it idempotent.
-type Input struct {
-	Kind      string
-	Author    string
-	Body      string
-	SourceKey string
-}
-
 func loadEntries(ctx context.Context, q queries, jobID string) ([]Entry, error) {
 	rows, err := q.ListJobEntries(ctx, jobID)
 	if err != nil {

@@ -43,6 +43,8 @@ const (
 	JobServiceCancelJobProcedure = "/jidoka.v1.JobService/CancelJob"
 	// JobServiceRerunJobProcedure is the fully-qualified name of the JobService's RerunJob RPC.
 	JobServiceRerunJobProcedure = "/jidoka.v1.JobService/RerunJob"
+	// JobServiceReplyJobProcedure is the fully-qualified name of the JobService's ReplyJob RPC.
+	JobServiceReplyJobProcedure = "/jidoka.v1.JobService/ReplyJob"
 	// JobServiceApproveGateProcedure is the fully-qualified name of the JobService's ApproveGate RPC.
 	JobServiceApproveGateProcedure = "/jidoka.v1.JobService/ApproveGate"
 	// JobServiceDenyGateProcedure is the fully-qualified name of the JobService's DenyGate RPC.
@@ -79,6 +81,15 @@ type JobServiceClient interface {
 	// FAILED_PRECONDITION while the job is still running or waiting, and with
 	// INVALID_ARGUMENT when from_step cannot be resumed from.
 	RerunJob(context.Context, *connect.Request[v1.RerunJobRequest]) (*connect.Response[v1.RerunJobResponse], error)
+	// ReplyJob adds a note from the caller to a job, which the job's next run
+	// reads. It never stops a run. A job with no run going runs again at once, on
+	// the same branch. A job whose run is queued, running or waiting at a gate
+	// keeps the note for its next run, and when that run ends the job runs again
+	// instead of ending. It fails with NOT_FOUND when no job has that ID, with
+	// INVALID_ARGUMENT when the message is empty or over 4096 bytes, and with
+	// FAILED_PRECONDITION for an eval job, or for a job that ended while a run of
+	// it, or of another job of its automation, is still going.
+	ReplyJob(context.Context, *connect.Request[v1.ReplyJobRequest]) (*connect.Response[v1.ReplyJobResponse], error)
 	// ApproveGate lets a job that waits at an approval gate carry on with the
 	// step after it. It fails with NOT_FOUND when no job has that ID, and with
 	// FAILED_PRECONDITION when the job does not wait at a gate or the gate's step
@@ -151,6 +162,12 @@ func NewJobServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...
 			connect.WithSchema(jobServiceMethods.ByName("RerunJob")),
 			connect.WithClientOptions(opts...),
 		),
+		replyJob: connect.NewClient[v1.ReplyJobRequest, v1.ReplyJobResponse](
+			httpClient,
+			baseURL+JobServiceReplyJobProcedure,
+			connect.WithSchema(jobServiceMethods.ByName("ReplyJob")),
+			connect.WithClientOptions(opts...),
+		),
 		approveGate: connect.NewClient[v1.ApproveGateRequest, v1.ApproveGateResponse](
 			httpClient,
 			baseURL+JobServiceApproveGateProcedure,
@@ -191,6 +208,7 @@ type jobServiceClient struct {
 	getJob      *connect.Client[v1.GetJobRequest, v1.GetJobResponse]
 	cancelJob   *connect.Client[v1.CancelJobRequest, v1.CancelJobResponse]
 	rerunJob    *connect.Client[v1.RerunJobRequest, v1.RerunJobResponse]
+	replyJob    *connect.Client[v1.ReplyJobRequest, v1.ReplyJobResponse]
 	approveGate *connect.Client[v1.ApproveGateRequest, v1.ApproveGateResponse]
 	denyGate    *connect.Client[v1.DenyGateRequest, v1.DenyGateResponse]
 	deleteJob   *connect.Client[v1.DeleteJobRequest, v1.DeleteJobResponse]
@@ -221,6 +239,11 @@ func (c *jobServiceClient) CancelJob(ctx context.Context, req *connect.Request[v
 // RerunJob calls jidoka.v1.JobService.RerunJob.
 func (c *jobServiceClient) RerunJob(ctx context.Context, req *connect.Request[v1.RerunJobRequest]) (*connect.Response[v1.RerunJobResponse], error) {
 	return c.rerunJob.CallUnary(ctx, req)
+}
+
+// ReplyJob calls jidoka.v1.JobService.ReplyJob.
+func (c *jobServiceClient) ReplyJob(ctx context.Context, req *connect.Request[v1.ReplyJobRequest]) (*connect.Response[v1.ReplyJobResponse], error) {
+	return c.replyJob.CallUnary(ctx, req)
 }
 
 // ApproveGate calls jidoka.v1.JobService.ApproveGate.
@@ -272,6 +295,15 @@ type JobServiceHandler interface {
 	// FAILED_PRECONDITION while the job is still running or waiting, and with
 	// INVALID_ARGUMENT when from_step cannot be resumed from.
 	RerunJob(context.Context, *connect.Request[v1.RerunJobRequest]) (*connect.Response[v1.RerunJobResponse], error)
+	// ReplyJob adds a note from the caller to a job, which the job's next run
+	// reads. It never stops a run. A job with no run going runs again at once, on
+	// the same branch. A job whose run is queued, running or waiting at a gate
+	// keeps the note for its next run, and when that run ends the job runs again
+	// instead of ending. It fails with NOT_FOUND when no job has that ID, with
+	// INVALID_ARGUMENT when the message is empty or over 4096 bytes, and with
+	// FAILED_PRECONDITION for an eval job, or for a job that ended while a run of
+	// it, or of another job of its automation, is still going.
+	ReplyJob(context.Context, *connect.Request[v1.ReplyJobRequest]) (*connect.Response[v1.ReplyJobResponse], error)
 	// ApproveGate lets a job that waits at an approval gate carry on with the
 	// step after it. It fails with NOT_FOUND when no job has that ID, and with
 	// FAILED_PRECONDITION when the job does not wait at a gate or the gate's step
@@ -340,6 +372,12 @@ func NewJobServiceHandler(svc JobServiceHandler, opts ...connect.HandlerOption) 
 		connect.WithSchema(jobServiceMethods.ByName("RerunJob")),
 		connect.WithHandlerOptions(opts...),
 	)
+	jobServiceReplyJobHandler := connect.NewUnaryHandler(
+		JobServiceReplyJobProcedure,
+		svc.ReplyJob,
+		connect.WithSchema(jobServiceMethods.ByName("ReplyJob")),
+		connect.WithHandlerOptions(opts...),
+	)
 	jobServiceApproveGateHandler := connect.NewUnaryHandler(
 		JobServiceApproveGateProcedure,
 		svc.ApproveGate,
@@ -382,6 +420,8 @@ func NewJobServiceHandler(svc JobServiceHandler, opts ...connect.HandlerOption) 
 			jobServiceCancelJobHandler.ServeHTTP(w, r)
 		case JobServiceRerunJobProcedure:
 			jobServiceRerunJobHandler.ServeHTTP(w, r)
+		case JobServiceReplyJobProcedure:
+			jobServiceReplyJobHandler.ServeHTTP(w, r)
 		case JobServiceApproveGateProcedure:
 			jobServiceApproveGateHandler.ServeHTTP(w, r)
 		case JobServiceDenyGateProcedure:
@@ -419,6 +459,10 @@ func (UnimplementedJobServiceHandler) CancelJob(context.Context, *connect.Reques
 
 func (UnimplementedJobServiceHandler) RerunJob(context.Context, *connect.Request[v1.RerunJobRequest]) (*connect.Response[v1.RerunJobResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("jidoka.v1.JobService.RerunJob is not implemented"))
+}
+
+func (UnimplementedJobServiceHandler) ReplyJob(context.Context, *connect.Request[v1.ReplyJobRequest]) (*connect.Response[v1.ReplyJobResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("jidoka.v1.JobService.ReplyJob is not implemented"))
 }
 
 func (UnimplementedJobServiceHandler) ApproveGate(context.Context, *connect.Request[v1.ApproveGateRequest]) (*connect.Response[v1.ApproveGateResponse], error) {

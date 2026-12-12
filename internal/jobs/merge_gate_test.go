@@ -36,18 +36,23 @@ func TestAPullRequestWaitsForItsMergeGateRun(t *testing.T) {
 	}
 }
 
-// Input that arrives before a pull request is judged is worked on first: the
-// job runs from its first step again, and the merge gate run waits for the
-// pull request that run leaves.
-func TestInputBeforeTheMergeGateRunRunsTheJobAgainFirst(t *testing.T) {
-	waiting := Job{State: Working, MergeGateHead: "abc123", PRNumber: 7, UpdatedAt: t0}
+// A reply that arrives before a pull request is judged is worked on first. The
+// merge gate run reads no reply, so once it ends the job runs from its first
+// step again, and the merge gate run waits for the pull request that run leaves.
+func TestAReplyBeforeTheMergeGateRunRunsTheJobAgainFirst(t *testing.T) {
+	job := Job{State: Working, MergeGateHead: "abc123", PRNumber: 7, UpdatedAt: t0}
+	job, _ = decide(t, job, Reply{By: "ana", Comments: []Comment{{Body: "Also fix the docs."}}}, now)
+	job, _ = decide(t, job, RunStarted{Run: "run_3"}, now)
+	if !job.Replied {
+		t.Fatalf("after the merge gate run started: job = %+v, want the reply still waiting", job)
+	}
 	judged := with(succeeded(runnerv1.OutcomeNoChange, "Left open."), func(e *RunEnded) {
-		e.PR, e.UnreadInput = openPR, true
+		e.PR = openPR
 		e.Handover = &Handover{Watch: "watch-1"}
 	})
-	job, _ := decide(t, waiting, judged, now)
+	job, _ = decide(t, job, judged, now)
 	if job.State != Working || job.MergeGateHead != "" || job.ResumeFromStep != "" || job.Shipping != "" {
-		t.Fatalf("job = %+v, want a run from the first step", job)
+		t.Fatalf("job = %+v, want a run from the first step that reads the reply", job)
 	}
 }
 

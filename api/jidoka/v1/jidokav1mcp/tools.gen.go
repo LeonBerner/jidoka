@@ -205,6 +205,26 @@ var Tools = []Tool{
 		ReadOnly: false,
 	},
 	{
+		Name:        "reply_job",
+		Procedure:   "/jidoka.v1.JobService/ReplyJob",
+		Description: "ReplyJob adds a note from the caller to a job, which the job's next run reads. It never stops a run. A job with no run going runs again at once, on the same branch. A job whose run is queued, running or waiting at a gate keeps the note for its next run, and when that run ends the job runs again instead of ending. It fails with NOT_FOUND when no job has that ID, with INVALID_ARGUMENT when the message is empty or over 4096 bytes, and with FAILED_PRECONDITION for an eval job, or for a job that ended while a run of it, or of another job of its automation, is still going.",
+		InputSchema: json.RawMessage(`{
+	"additionalProperties": false,
+	"properties": {
+		"job_id": {
+			"description": "job_id identifies the job.",
+			"type": "string"
+		},
+		"message": {
+			"description": "message is the note, which the next run reads in the job's log. It is required, and at most 4096 bytes.",
+			"type": "string"
+		}
+	},
+	"type": "object"
+}`),
+		ReadOnly: false,
+	},
+	{
 		Name:        "approve_gate",
 		Procedure:   "/jidoka.v1.JobService/ApproveGate",
 		Description: "ApproveGate lets a job that waits at an approval gate carry on with the step after it. It fails with NOT_FOUND when no job has that ID, and with FAILED_PRECONDITION when the job does not wait at a gate or the gate's step is no longer in its pipeline.",

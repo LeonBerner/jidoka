@@ -148,7 +148,7 @@ func TestCompleteRunWaitingAndAssignUsesRemainingTimeoutBudget(t *testing.T) {
 	}
 }
 
-func TestPostGateRunSucceededWithQueuedInputGetsFullTimeout(t *testing.T) {
+func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 	t.Run("pipeline timeout", func(t *testing.T) {
 		e := newEngine(t)
 		e.Factory = &factory.Factory{Pipelines: map[string]factory.Pipeline{
@@ -199,14 +199,9 @@ func TestPostGateRunSucceededWithQueuedInputGetsFullTimeout(t *testing.T) {
 			t.Fatalf("req2.ResumeFromStep = %q, want %q", req2.ResumeFromStep, "implement")
 		}
 
-		// Review feedback arrives while Run 2 is executing, and Run 2 succeeds with an open PR.
-		if _, added, err := e.Store.AddInput(t.Context(), job.ID, jobstore.Input{
-			Kind:      jobstore.EntryReview,
-			Author:    "bob",
-			Body:      "Please add a regression test",
-			SourceKey: "review:post-gate-followup",
-		}); err != nil || !added {
-			t.Fatalf("AddInput = (added=%v, err=%v)", added, err)
+		// A person replies while Run 2 is executing, and Run 2 succeeds with an open PR.
+		if _, err := e.Store.Reply(t.Context(), job.ID, "bob", []jobs.Comment{{Body: "Please add a regression test"}}); err != nil {
+			t.Fatalf("Reply: %v", err)
 		}
 		now = now.Add(5 * time.Minute)
 		if err := e.Complete(t.Context(), req2.RunID, succeed(runnerv1.OutcomePRReady, "Opened PR #7.")); err != nil {
@@ -223,8 +218,8 @@ func TestPostGateRunSucceededWithQueuedInputGetsFullTimeout(t *testing.T) {
 		if got.RemainingTimeoutMillis != nil {
 			t.Fatalf("RemainingTimeoutMillis = %d, want nil", *got.RemainingTimeoutMillis)
 		}
-		if got.Gate == nil || got.Gate.Decision != jobs.Approved || got.Gate.DecidedBy != "alice" || got.Gate.Reason != "ship it" {
-			t.Fatalf("gate history = %+v, want preserved approval", got.Gate)
+		if got.Gate != nil {
+			t.Fatalf("gate = %+v, want none: the reply runs the job again, as a reply after the run would", got.Gate)
 		}
 
 		// Run 3 is a brand-new full follow-up run and receives the full 60m pipeline timeout.
@@ -293,13 +288,8 @@ func TestPostGateRunSucceededWithQueuedInputGetsFullTimeout(t *testing.T) {
 		if req2.TimeoutMillis != (10 * time.Minute).Milliseconds() {
 			t.Fatalf("req2.TimeoutMillis = %d, want %d", req2.TimeoutMillis, (10 * time.Minute).Milliseconds())
 		}
-		if _, added, err := e.Store.AddInput(t.Context(), job.ID, jobstore.Input{
-			Kind:      jobstore.EntryComment,
-			Author:    "bob",
-			Body:      "Follow up",
-			SourceKey: "comment:default-timeout",
-		}); err != nil || !added {
-			t.Fatalf("AddInput = (added=%v, err=%v)", added, err)
+		if _, err := e.Store.Reply(t.Context(), job.ID, "bob", []jobs.Comment{{Body: "Follow up"}}); err != nil {
+			t.Fatalf("Reply: %v", err)
 		}
 		if err := e.Complete(t.Context(), req2.RunID, succeed(runnerv1.OutcomePRReady, "Opened PR #9.")); err != nil {
 			t.Fatalf("Complete(RunSucceeded): %v", err)

@@ -41,6 +41,13 @@ var jobIn = []struct {
 	{"working (retries used up)", Job{
 		State: Working, Retried: Retries{RunnerLost: 2, RunFailed: 2}, RetryAt: at(t0.Add(time.Hour)), HoldsPlace: true, UpdatedAt: t0,
 	}},
+	// A person replied while the job's run ran, and no run has read the reply yet. Its runs
+	// have failed as often as retrying allows, so a run that ends on a failure would end the job.
+	{"working (replied)", Job{State: Working, Replied: true, Retried: Retries{RunnerLost: 2, RunFailed: 2}, HoldsPlace: true, UpdatedAt: t0}},
+	// A reply came in after a run opened a pull request, before its merge gate run ends.
+	{"working (replied, merge gate run next)", Job{
+		State: Working, Replied: true, MergeGateHead: "abc123", PRNumber: 7, PROpenedAt: at(t0), HoldsPlace: true, UpdatedAt: t0,
+	}},
 	{"waiting", Job{
 		State:                  Waiting,
 		Gate:                   &Gate{Step: "approve", Message: "Check the plan.", WaitingSince: at(t0), TimeoutAt: at(t0.Add(time.Hour))},
@@ -108,20 +115,9 @@ var events = []struct {
 			e.Handover = &Handover{Watch: "watch-2", MergeGate: &MergeGate{Decision: "approve", Risk: "low", Reason: "small"}}
 		})
 	}},
-	{"run ended: pull request ready and open, input waiting", func(Job) Event {
-		return with(succeeded(runnerv1.OutcomePRReady, "Opened a fix."), func(e *RunEnded) {
-			e.PR, e.UnreadInput = openPR, true
-			e.Handover = &Handover{Watch: "watch-2", MergeGate: &MergeGate{Decision: "approve"}}
-		})
-	}},
 	{"run ended: pull request for the merge gate run", func(Job) Event {
 		return with(succeeded(runnerv1.OutcomePRReady, "Opened a fix."), func(e *RunEnded) {
 			e.PR, e.PRLink, e.MergeGateHead = openPR, "https://forge.test/pr/7", "abc123"
-		})
-	}},
-	{"run ended: pull request for the merge gate run, input waiting", func(Job) Event {
-		return with(succeeded(runnerv1.OutcomePRReady, "Opened a fix."), func(e *RunEnded) {
-			e.PR, e.MergeGateHead, e.UnreadInput = openPR, "abc123", true
 		})
 	}},
 	{"run ended: pull request ready but none open", func(Job) Event {
@@ -155,11 +151,11 @@ var events = []struct {
 	{"queue timed out", func(Job) Event {
 		return QueueTimedOut{Run: "run_2", Timeout: 30 * time.Minute, Reason: "no online runner has label gpu"}
 	}},
-	{"input added", func(Job) Event {
-		return InputAdded{Input: Input{Kind: "comment", By: "ana", Body: "Also fix the docs."}}
+	{"reply", func(Job) Event {
+		return Reply{By: "ana", Comments: []Comment{{Body: "Also fix the docs."}}}
 	}},
-	{"input added, automation busy", func(Job) Event {
-		return InputAdded{Input: Input{Kind: "ci", By: "jidoka", Body: "CI failed."}, ScheduleBusy: true}
+	{"reply, still busy", func(Job) Event {
+		return Reply{By: "ana", Comments: []Comment{{Body: "Also fix the docs."}}, Busy: true}
 	}},
 	{"gate approved", func(Job) Event {
 		return GateApproved{By: "ana", Reason: "looks right", NextStep: "implement", CheckpointRun: "run_1"}
@@ -171,7 +167,7 @@ var events = []struct {
 	{"gate timed out", func(Job) Event { return GateTimedOut{} }},
 	{"cancel", func(Job) Event { return Cancel{By: "ana"} }},
 	{"run again", func(Job) Event {
-		return RunAgain{By: "ana", Touch: TouchReply, Comments: []Comment{{Body: "Try again.", Key: "linear:c1"}}}
+		return RunAgain{By: "ana", Touch: TouchRerun, Comments: []Comment{{Body: "Run the job again."}}}
 	}},
 	{"run again from a step", func(Job) Event {
 		return RunAgain{By: "ana", Touch: TouchRerun, Comments: []Comment{{Body: "Retry from step test."}}, FromStep: "test", CheckpointRun: "run_1"}

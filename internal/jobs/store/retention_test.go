@@ -68,13 +68,8 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 
 				assertCheckpointExists(t, store, run1.ID, true)
 				if tc.addMidInput {
-					if _, added, err := store.AddInput(ctx, job.ID, Input{
-						Kind:      EntryComment,
-						Author:    "bob",
-						Body:      "Follow up",
-						SourceKey: "api:mid:" + tc.name,
-					}); err != nil || !added {
-						t.Fatalf("AddInput = (%v, %v)", added, err)
+					if _, err := store.Reply(ctx, job.ID, "bob", []jobs.Comment{{Body: "Follow up"}}); err != nil {
+						t.Fatalf("Reply: %v", err)
 					}
 				}
 				if _, _, err := store.CompleteRun(ctx, runstore.Completion{

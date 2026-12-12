@@ -37,7 +37,9 @@ type DenyGate struct{ By, Reason string }
 // with the checkpoint its last failed run saved.
 type Rerun struct{ By, FromStep string }
 
-// Reply adds comments to an ended job and runs it again, so the run sees them.
+// Reply adds a person's comments to a job for its next run, which sees them. A
+// job with no run going runs again at once. A run that is going goes on, and
+// when it ends the job runs again instead of ending.
 type Reply struct {
 	By       string
 	Comments []jobs.Comment

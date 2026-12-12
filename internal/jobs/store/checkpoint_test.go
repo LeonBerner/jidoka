@@ -186,22 +186,17 @@ func setupResumedRun(t *testing.T, store *Store, sourceKey string) (Job, runstor
 	return job, run1, claim2.Run
 }
 
-func TestResumedRunWithMidRunInputClearsCheckpointFields(t *testing.T) {
+func TestResumedRunWithAReplyMidRunClearsCheckpointFields(t *testing.T) {
 	store := openStore(t)
 	job, _, run2 := setupResumedRun(t, store, "api:resume-mid-input")
 
-	// New input arrives while the resumed run is in progress.
-	if _, added, err := store.AddInput(t.Context(), job.ID, Input{
-		Kind:      EntryComment,
-		Author:    "bob",
-		Body:      "Please also update docs.",
-		SourceKey: "api:comment:1",
-	}); err != nil || !added {
-		t.Fatalf("AddInput = added:%v err:%v", added, err)
+	// A person replies while the resumed run is in progress.
+	if _, err := store.Reply(t.Context(), job.ID, "bob", []jobs.Comment{{Body: "Please also update docs."}}); err != nil {
+		t.Fatalf("Reply: %v", err)
 	}
 
-	// The resumed run succeeds with a PRReady transition, which CompleteRun converts
-	// to jobs.Working because of the unconsumed mid-run input.
+	// The resumed run succeeds with a PRReady transition, which jobs.Decide turns
+	// into jobs.Working because the reply waits for a run to read it.
 	updated, transitioned, err := store.CompleteRun(t.Context(), runstore.Completion{
 		RunID:  run2.ID,
 		Status: runs.Succeeded,
@@ -245,12 +240,12 @@ func TestResumedRunCheckpointRetentionByCompletionStatus(t *testing.T) {
 			store := openStore(t)
 			job, run1, run2 := setupResumedRun(t, store, "api:status:"+string(tc.status))
 
-			// A run that succeeded leaves its job working when input arrived
+			// A run that succeeded leaves its job working when a person replied
 			// during the run: the job would be pr_ready, and goes back to work.
 			ended := endedAs(jobs.Working)
 			if tc.status == runs.Succeeded {
-				if _, added, err := store.AddInput(t.Context(), job.ID, Input{Kind: EntryComment, Author: "bob", Body: "Follow up", SourceKey: "api:mid-run"}); err != nil || !added {
-					t.Fatalf("AddInput = (%v, %v)", added, err)
+				if _, err := store.Reply(t.Context(), job.ID, "bob", []jobs.Comment{{Body: "Follow up"}}); err != nil {
+					t.Fatalf("Reply: %v", err)
 				}
 				ended = endedAs(jobs.PRReady)
 			}

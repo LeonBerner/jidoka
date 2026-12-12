@@ -140,40 +140,53 @@ func TestCompleteRunStoresStagesInOrder(t *testing.T) {
 	}
 }
 
-func TestWaitingInputReturnsJobToWorking(t *testing.T) {
-	store := openStore(t)
-	job := createJob(t, store, "api:1")
-	claim := claimRun(t, store, job)
-	if _, _, err := store.AddInput(t.Context(), job.ID, Input{Kind: EntryComment, Author: "bob", Body: "Also this", SourceKey: "github:comment:2"}); err != nil {
-		t.Fatal(err)
-	}
-	completeRun(t, store, claim.Run.ID, jobs.PRReady)
-	if got := reload(t, store, job.ID); got.State != jobs.Working {
-		t.Fatalf("state = %s", got.State)
+// A reply during a run never stops it. The run that ends runs the job again
+// instead of ending it, and the next run reads the reply.
+func TestAReplyDuringARunWaitsForTheNextRun(t *testing.T) {
+	for _, state := range []jobs.State{jobs.PRReady, jobs.Done, jobs.Failed} {
+		t.Run(string(state), func(t *testing.T) {
+			store := openStore(t)
+			job := createJob(t, store, "api:1")
+			first := claimRun(t, store, job)
+			replied, err := store.Reply(t.Context(), job.ID, "bob", []jobs.Comment{{Body: "Also this"}})
+			if err != nil || replied.State != jobs.Working || !replied.Replied {
+				t.Fatalf("Reply = (%+v, %v), want working with the reply waiting", replied, err)
+			}
+			if run, _ := store.runs.Get(t.Context(), first.Run.ID); run.Status != runs.Running || run.CancelRequested {
+				t.Fatalf("run after the reply = %+v, want it running on", run)
+			}
+			completeRun(t, store, first.Run.ID, state)
+			if got := reload(t, store, job.ID); got.State != jobs.Working {
+				t.Fatalf("after the run = %+v, want working", got)
+			}
+			second := claimRun(t, store, job)
+			entries, err := store.Entries(t.Context(), job.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			reply := entries[len(entries)-1]
+			for _, entry := range entries {
+				if entry.Body == "Also this" {
+					reply = entry
+				}
+			}
+			if reply.Kind != EntryComment || reply.Author != "bob" || reply.ConsumedByRun != second.Run.ID {
+				t.Fatalf("reply entry = %+v, want a comment by bob read by run %s", reply, second.Run.ID)
+			}
+		})
 	}
 }
 
-func TestAFailedRunIgnoresWaitingInput(t *testing.T) {
-	store := openStore(t)
-	job := createJob(t, store, "api:1")
-	claim := claimRun(t, store, job)
-	if _, _, err := store.AddInput(t.Context(), job.ID, Input{Kind: EntryCI, Author: "github", Body: "CI failed on abc", SourceKey: "github:ci:abc"}); err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: runs.Succeeded}, endedAs(jobs.Failed), nil, nil); err != nil {
-		t.Fatal(err)
-	}
-	if got := reload(t, store, job.ID); got.State != jobs.Failed {
-		t.Fatalf("state = %s", got.State)
-	}
-}
-
-func TestEndedJobIgnoresWaitingInputAndCompletion(t *testing.T) {
+func TestEndedJobIgnoresTheCompletionOfItsCancelledRun(t *testing.T) {
 	store := openStore(t)
 	job := createJob(t, store, "api:1")
 	claim := claimRun(t, store, job)
 	if _, err := store.Cancel(t.Context(), job.ID, "alice"); err != nil {
 		t.Fatal(err)
+	}
+	// Its run has not stopped yet, so a reply cannot run the job again.
+	if _, err := store.Reply(t.Context(), job.ID, "bob", []jobs.Comment{{Body: "early"}}); !errors.Is(err, jobs.ErrStillWorking) {
+		t.Fatalf("Reply before the run stopped: err = %v, want %v", err, jobs.ErrStillWorking)
 	}
 	_, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: runs.Cancelled}, endedAs(jobs.Done), nil, nil)
 	if err != nil {
@@ -185,8 +198,8 @@ func TestEndedJobIgnoresWaitingInputAndCompletion(t *testing.T) {
 	if run, _ := store.runs.Get(t.Context(), claim.Run.ID); run.Status != runs.Cancelled {
 		t.Fatalf("status = %s", run.Status)
 	}
-	if _, added, err := store.AddInput(t.Context(), job.ID, Input{Kind: EntryComment, Author: "bob", Body: "late"}); err != nil || added {
-		t.Fatalf("added = %v, err = %v", added, err)
+	if again, err := store.Reply(t.Context(), job.ID, "bob", []jobs.Comment{{Body: "late"}}); err != nil || again.State != jobs.Working {
+		t.Fatalf("Reply after the run stopped = (%+v, %v), want the job running again", again, err)
 	}
 }
 

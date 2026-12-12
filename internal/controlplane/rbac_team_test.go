@@ -118,6 +118,7 @@ func TestRBACMatrixAcrossAllRolesAndPlanes(t *testing.T) {
 		{"CreateJob", http.MethodPost, "/api/jidoka.v1.JobService/CreateJob", map[string]any{"key": "k1", "pipeline": "default", "repository": "owner/repo", "prompt": "hi"}, 401, 403, 200, 200, 403},
 		{"CancelJob", http.MethodPost, "/api/jidoka.v1.JobService/CancelJob", map[string]string{"jobId": "j_missing"}, 401, 403, 404, 404, 403},
 		{"RerunJob", http.MethodPost, "/api/jidoka.v1.JobService/RerunJob", map[string]string{"jobId": "j_missing"}, 401, 403, 404, 404, 403},
+		{"ReplyJob", http.MethodPost, "/api/jidoka.v1.JobService/ReplyJob", map[string]string{"jobId": "j_missing", "message": "Hello"}, 401, 403, 404, 404, 403},
 		{"ApproveGate", http.MethodPost, "/api/jidoka.v1.JobService/ApproveGate", map[string]string{"jobId": "j_missing"}, 401, 403, 404, 404, 403},
 		{"DenyGate", http.MethodPost, "/api/jidoka.v1.JobService/DenyGate", map[string]string{"jobId": "j_missing"}, 401, 403, 404, 404, 403},
 		{"ListRunEvents", http.MethodPost, "/api/jidoka.v1.RunService/ListRunEvents", map[string]string{"runId": "run_missing"}, 401, 404, 404, 404, 403},

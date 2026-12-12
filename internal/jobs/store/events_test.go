@@ -90,7 +90,7 @@ func TestEventsAppendedAtTheSameTimeNeverLeaveAGapOrADuplicate(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, _, err := store.AddInput(ctx, job.ID, Input{Kind: EntryComment, Author: "alice", Body: "more", SourceKey: fmt.Sprintf("comment:%d", i)})
+			_, err := store.Reply(ctx, job.ID, "alice", []jobs.Comment{{Body: "more", Key: fmt.Sprintf("comment:%d", i)}})
 			errs <- err
 		}()
 	}
@@ -98,7 +98,7 @@ func TestEventsAppendedAtTheSameTimeNeverLeaveAGapOrADuplicate(t *testing.T) {
 	close(errs)
 	for err := range errs {
 		if err != nil {
-			t.Fatalf("AddInput: %v", err)
+			t.Fatalf("Reply: %v", err)
 		}
 	}
 

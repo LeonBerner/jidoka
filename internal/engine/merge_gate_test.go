@@ -155,14 +155,14 @@ func TestAFailedMergeGateRunKeepsNoCheckpoint(t *testing.T) {
 	}
 }
 
-// Input that arrives while a merge gate run waits or runs is not read by it,
+// A reply that arrives while a merge gate run waits or runs is not read by it,
 // so the job runs from its first step again once it ends.
-func TestInputForAJobThatWaitsForItsMergeGateRunIsWorkedOnAfterIt(t *testing.T) {
+func TestAReplyToAJobThatWaitsForItsMergeGateRunIsWorkedOnAfterIt(t *testing.T) {
 	e := newMergingEngine(t)
 	judgedPull(e)
 	job := newJob(t, e, "api")
 	opened(t, e, assignRun(t, e))
-	if _, _, err := e.Store.AddInput(t.Context(), job.ID, jobstore.Input{Kind: jobstore.EntryComment, Author: "alice", Body: "Also this", SourceKey: "c"}); err != nil {
+	if _, err := e.Store.Reply(t.Context(), job.ID, "alice", []jobs.Comment{{Body: "Also this"}}); err != nil {
 		t.Fatal(err)
 	}
 	gate := assignRun(t, e)
@@ -174,7 +174,7 @@ func TestInputForAJobThatWaitsForItsMergeGateRunIsWorkedOnAfterIt(t *testing.T) 
 	}
 	next := assignRun(t, e)
 	if next.HeadSHA != "" || stepList(next) != "checkout work" || !strings.Contains(next.Prompt, "Also this") {
-		t.Fatalf("next run = %s at %q, prompt %q; want a run from the first step with the input", stepList(next), next.HeadSHA, next.Prompt)
+		t.Fatalf("next run = %s at %q, prompt %q; want a run from the first step with the reply", stepList(next), next.HeadSHA, next.Prompt)
 	}
 }
 

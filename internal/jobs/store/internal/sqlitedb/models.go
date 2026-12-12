@@ -71,6 +71,7 @@ type Job struct {
 	RetryAt             sql.NullString
 	MergeGateHead       string
 	HoldsPlace          int64
+	Replied             int64
 }
 
 type JobEvent struct {

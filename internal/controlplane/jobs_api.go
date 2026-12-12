@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -270,6 +271,21 @@ func (a jobAPI) RerunJob(ctx context.Context, request *connect.Request[jidokav1.
 	return connect.NewResponse(&jidokav1.RerunJobResponse{Job: job}), nil
 }
 
+func (a jobAPI) ReplyJob(ctx context.Context, request *connect.Request[jidokav1.ReplyJobRequest]) (*connect.Response[jidokav1.ReplyJobResponse], error) {
+	s := a.server
+	caller, _ := principalFromContext(ctx)
+	record, err := s.replyJob(ctx, request.Msg.GetJobId(), caller.Name, request.Msg.GetMessage())
+	if err != nil {
+		return nil, lookupError("job", request.Msg.GetJobId(), err)
+	}
+	s.auditAPI(ctx, request, "job.replied", record.ID)
+	job, err := s.jobFor(ctx, record)
+	if err != nil {
+		return nil, apiError(err)
+	}
+	return connect.NewResponse(&jidokav1.ReplyJobResponse{Job: job}), nil
+}
+
 func (a jobAPI) ApproveGate(ctx context.Context, request *connect.Request[jidokav1.ApproveGateRequest]) (*connect.Response[jidokav1.ApproveGateResponse], error) {
 	s := a.server
 	caller, _ := principalFromContext(ctx)
@@ -367,6 +383,30 @@ func (s *Server) rerunJob(ctx context.Context, id, by, fromStep string) (jobstor
 		}
 	}
 	return s.orchestrator.Signal(ctx, id, orchestrator.Rerun{By: by, FromStep: fromStep})
+}
+
+// maxReplyBytes is the longest note a reply may carry: a few paragraphs, a
+// small part of the log a run reads (jobstore.MaxLogBytes).
+const maxReplyBytes = 4 << 10
+
+// replyJob adds by's note to a job for its next run. An eval job replays
+// another, so a note from a person would spoil the comparison.
+func (s *Server) replyJob(ctx context.Context, id, by, message string) (jobstore.Job, error) {
+	message = strings.TrimSpace(message)
+	switch {
+	case message == "":
+		return jobstore.Job{}, connect.NewError(connect.CodeInvalidArgument, errors.New("a reply needs a message"))
+	case len(message) > maxReplyBytes:
+		return jobstore.Job{}, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("a reply is at most %d bytes, and this one is %d", maxReplyBytes, len(message)))
+	}
+	existing, err := s.store.Job(ctx, id)
+	if err != nil {
+		return jobstore.Job{}, err
+	}
+	if existing.Eval {
+		return jobstore.Job{}, connect.NewError(connect.CodeFailedPrecondition, errors.New("an eval job replays another job, so it takes no reply"))
+	}
+	return s.orchestrator.Signal(ctx, id, orchestrator.Reply{By: by, Comments: []jobs.Comment{{Body: message}}})
 }
 
 // jobFor is the API's job for a job the caller just changed.

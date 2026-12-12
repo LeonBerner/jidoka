@@ -28,11 +28,21 @@ func (s *Store) RerunFromStep(ctx context.Context, jobID, by, fromStep string) (
 	return s.runAgain(ctx, jobID, jobs.RunAgain{By: by, Touch: jobs.TouchRerun, Comments: []jobs.Comment{{Body: fmt.Sprintf("Retry from step %s.", fromStep)}}, FromStep: fromStep})
 }
 
-// Reply adds comments to an ended job and runs it again on the same
-// branch. The new run's prompt is the whole log, so it sees them. It returns
-// jobs.ErrStillWorking while any run of the job is queued or running.
+// Reply adds a person's comments to a job's log for its next run, whose prompt
+// is the whole log. A job with no run going runs again on the same branch at
+// once. One whose run is queued, running or paused at a gate keeps them for
+// its next run, and a run that ends meanwhile runs the job again instead of
+// ending it. It returns jobs.ErrStillWorking for a job that ended while a run
+// of it, or of another job of its automation, is still going.
 func (s *Store) Reply(ctx context.Context, jobID, by string, comments []jobs.Comment) (Job, error) {
-	return s.runAgain(ctx, jobID, jobs.RunAgain{By: by, Touch: jobs.TouchReply, Comments: comments})
+	job, err := s.applyLocked(ctx, jobID, s.now(), func(tx transaction, job Job) (jobs.Event, error) {
+		busy, err := s.busy(ctx, tx, job)
+		return jobs.Reply{By: by, Comments: comments, Busy: busy}, err
+	})
+	if err != nil && isScheduleActiveUniqueViolation(err) {
+		return Job{}, jobs.ErrStillWorking
+	}
+	return job, err
 }
 
 func (s *Store) runAgain(ctx context.Context, jobID string, event jobs.RunAgain) (Job, error) {

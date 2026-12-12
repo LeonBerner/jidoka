@@ -233,8 +233,9 @@ func (s *Store) claim(ctx context.Context, candidates []candidate, runner string
 		if err != nil && !errors.As(err, &illegal) {
 			return err
 		}
-		// A merge gate run only judges the pull request. Input that waits for the
-		// job stays unread, so the job runs from its first step again after it.
+		// Every other run reads the whole log, and its entries name it. A merge gate
+		// run only judges the pull request, so a reply that waits stays unread, as
+		// jobs.Decide keeps it, and the job runs from its first step again after it.
 		if candidate.Kind == runstore.KindAgent && candidate.Head == "" {
 			if err = tx.MarkInputRead(ctx, sqlitedb.MarkInputReadParams{
 				Run: some(candidate.ID), JobID: candidate.JobID, Request: EntryRequest, Comment: EntryComment, Review: EntryReview, Ci: EntryCI,
@@ -311,8 +312,8 @@ func (s *Store) RenewLease(ctx context.Context, runID string, leaseUntil time.Ti
 
 // CompleteRun records a run's end. When the run was its working job's
 // turn, ended says how the run went and jobs.Decide says what becomes of the
-// job; the store fills in the run's final status and whether input arrived
-// meanwhile. Otherwise the job stays as it is, and jobs.OutOfTurn says what
+// job; the store fills in the run's final status. Otherwise the job stays as
+// it is, and jobs.OutOfTurn says what
 // the run's end still owes. It returns the updated job and true when the job moved.
 func (s *Store) CompleteRun(ctx context.Context, completion runstore.Completion, ended jobs.RunEnded, triggers, onMerge []Trigger) (Job, bool, error) {
 	var updated Job
@@ -348,11 +349,6 @@ func (s *Store) CompleteRun(ctx context.Context, completion runstore.Completion,
 		var effects []jobs.Effect
 		if isTurn {
 			ended.Run, ended.Status = completion.RunID, status
-			var waiting int64
-			if waiting, err = tx.CountUnreadInput(ctx, sqlitedb.CountUnreadInputParams{JobID: job.ID, Request: EntryRequest, Comment: EntryComment, Review: EntryReview, Ci: EntryCI}); err != nil {
-				return err
-			}
-			ended.UnreadInput = waiting > 0
 			if next, effects, err = jobs.Decide(job.Job, ended, now); err != nil {
 				return err
 			}

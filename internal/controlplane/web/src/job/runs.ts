@@ -1,4 +1,4 @@
-import { StepState, type PipelineStep, type Run } from "@/gen/jidoka/v1/jobs_pb";
+import { HistoryKind, StepState, type HistoryEntry, type PipelineStep, type Run } from "@/gen/jidoka/v1/jobs_pb";
 import type { JobStateName } from "../jobs";
 import type { RunView, StepStateName } from "../step-log";
 
@@ -62,6 +62,17 @@ export type RunEntry = { view: RunView; open: boolean };
 export function runsColumn(views: RunView[], selection: Selection | null): RunEntry[] {
   const latest = views.at(-1)?.run.id;
   return views.map(view => ({ view, open: view.run.id === latest || view.run.id === selection?.runId })).reverse();
+}
+
+// repliesByRun is what people replied to a job, oldest first, by the run that
+// read it: why that run started. A reply no run has read yet is under "".
+export function repliesByRun(history: HistoryEntry[]): Map<string, HistoryEntry[]> {
+  const replies = new Map<string, HistoryEntry[]>();
+  for (const entry of history) {
+    if (entry.kind !== HistoryKind.COMMENT) continue;
+    replies.set(entry.consumedByRun, [...replies.get(entry.consumedByRun) ?? [], entry]);
+  }
+  return replies;
 }
 
 // runLabel names a run: a merge gate run as one, any other by its number.

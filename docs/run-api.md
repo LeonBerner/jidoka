@@ -406,6 +406,22 @@ must come after `checkout` and not after the step that failed). It fails with `f
 {"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_QUEUED", "repository": "owner/name", "pipeline": "deploy"}}
 ```
 
+`jidoka.v1.JobService/ReplyJob` adds a note from the caller to a job's log, which the job's next run reads. It never
+stops a run. A job with no run going runs again at once, on the same branch. A job that is `JOB_STATE_QUEUED`,
+`JOB_STATE_RUNNING` or `JOB_STATE_WAITING` keeps the note for its next run, and when the run that is going ends, the job
+runs again instead of ending. Several notes sent during one run lead to one more run. It fails with `invalid_argument`
+for an empty message or one over 4096 bytes, and with `failed_precondition` for an eval job.
+
+<!-- jidoka.v1.JobService/ReplyJob request -->
+```json
+{"jobId": "j_cc205867de0efc0e", "message": "Keep the old endpoint as an alias for one release."}
+```
+
+<!-- jidoka.v1.JobService/ReplyJob response -->
+```json
+{"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_RUNNING", "repository": "owner/name", "pipeline": "deploy"}}
+```
+
 `jidoka.v1.JobService/DeleteJob` removes a job with its runs, logs and history for good. It needs a full-scope token.
 
 <!-- jidoka.v1.JobService/DeleteJob request -->

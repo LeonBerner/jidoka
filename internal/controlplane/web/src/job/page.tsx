@@ -20,8 +20,9 @@ import { History } from "./history";
 import { LinkedJobs } from "./linked-jobs";
 import { HeldMerge, MergeGateVerdict } from "./merge-gate";
 import { FailurePanel, Prompt, Queued, ResultPanel } from "./outcome";
-import { PlannedSteps, RunList } from "./run-list";
-import { firstChoice, pickStep, pickTab, resumableSteps, runsColumn, selectionOf } from "./runs";
+import { ReplyBox } from "./reply";
+import { NextRun, PlannedSteps, RunList } from "./run-list";
+import { firstChoice, pickStep, pickTab, repliesByRun, resumableSteps, runLabel, runsColumn, selectionOf } from "./runs";
 import { JobSkeleton } from "./skeleton";
 import { StepPanel } from "./step-panel";
 import { useRunsEvents } from "./use-runs-events";
@@ -84,6 +85,11 @@ export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, re
   const resumable = resumableSteps(state, latest, planned);
   const warning = waitingWarning(waitingFor, waitingForLabels, waitingForIsolation);
   const queued = job.waitingForProjectCap ? waitingForPlace(job) : waitingForRunner(waitingFor, waitingForLabels, waitingForIsolation);
+  const replies = repliesByRun(history);
+  // A reply that a running or paused job has not read waits for its next run.
+  const latestView = views.at(-1);
+  const unread = latestView && (state === "running" || state === "waiting") ? replies.get("") ?? [] : [];
+  const nextRunAfter = state === "waiting" ? "After the gate" : `After ${latestView ? runLabel(latestView).toLowerCase() : "this run"}`;
   // A picked step shows at the top of the step panel. When that top is off
   // screen or low on it, as under the runs on a phone, the panel comes into
   // view, or the pick would change nothing a person can see.
@@ -122,8 +128,9 @@ export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, re
     <div data-job-body className="grid min-w-0 border-t border-border-subtle lg:grid-cols-[auto_minmax(0,1fr)]">
       {decisions.length > 0 && <div data-decisions className="flex min-w-0 flex-col gap-4 px-4 pt-5 md:px-8 lg:col-start-2 lg:row-start-1 lg:pl-6">{decisions}</div>}
       <div data-runs-column className="flex min-w-0 flex-col gap-6 border-b border-border-subtle px-2 py-5 md:px-6 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:w-72 lg:border-r lg:border-b-0 lg:px-3">
+        {unread.length > 0 && <NextRun replies={unread} after={nextRunAfter} />}
         {views.length
-          ? <RunList entries={runsColumn(views, selection)} selection={selection} now={now} queued={queued} loaded={eventsByRun} onPick={pick} onChanges={showChanges} />
+          ? <RunList entries={runsColumn(views, selection)} replies={replies} selection={selection} now={now} queued={queued} loaded={eventsByRun} onPick={pick} onChanges={showChanges} />
           : <div data-no-run className="flex min-w-0 flex-col gap-3">
             <p className="px-2 text-sm text-pretty text-text-secondary">No run yet. The first run shows here once a runner takes the job.</p>
             <PlannedSteps steps={planned.map(each => blankStep(each.name, "pending", { agents: each.agents }))} now={now} />
@@ -144,6 +151,7 @@ export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, re
           rerunFrom={canRun && selected.run.id === latest?.id && resumable.includes(step?.name ?? "")}
           pullRequest={job.pullRequest}
         />}
+        {canRun && job.source !== "eval" && <ReplyBox jobId={job.id} state={state} />}
         {result && !failure && finished && <ResultPanel result={result} />}
         {state !== "needs_you" && <MergeGateVerdict job={job} />}
         {prompt && <Prompt text={prompt} />}

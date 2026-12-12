@@ -235,54 +235,6 @@ func (s *Store) busy(ctx context.Context, tx transaction, job Job) (bool, error)
 	return active > 0, err
 }
 
-// AddInput appends new text to an active job and applies its state row. The
-// bool reports whether the entry was added. It returns jobs.ErrStillWorking
-// when moving a scheduled job from pr_ready to working would conflict with
-// another working job for the same schedule.
-func (s *Store) AddInput(ctx context.Context, jobID string, input Input) (Job, bool, error) {
-	var job Job
-	added := false
-	err := s.inTx(ctx, func(tx transaction) error {
-		var err error
-		if job, err = loadJobForUpdate(ctx, tx, jobID); err != nil {
-			return err
-		}
-		if input.SourceKey != "" {
-			if _, err = jobForSourceKey(ctx, tx, input.SourceKey); err == nil {
-				return nil
-			} else if !errors.Is(err, ErrNotFound) {
-				return err
-			}
-		}
-		event := jobs.InputAdded{Input: jobs.Input{Kind: input.Kind, By: input.Author, Body: input.Body, Key: input.SourceKey}}
-		if job.State == jobs.PRReady {
-			if event.ScheduleBusy, err = hasOtherWorkingScheduleJob(ctx, tx, job); err != nil {
-				return err
-			}
-		}
-		updated, err := s.decide(ctx, tx, job, event, linked{}, s.now())
-		if errors.Is(err, jobs.ErrEnded) {
-			return nil
-		}
-		job, added = updated, err == nil
-		return err
-	})
-	if err != nil {
-		if isScheduleActiveUniqueViolation(err) {
-			return Job{}, false, jobs.ErrStillWorking
-		}
-		if input.SourceKey != "" && isSourceKeyUniqueViolation(err) {
-			if _, keyErr := jobForSourceKey(ctx, s.pool, input.SourceKey); keyErr == nil {
-				if existing, lookupErr := s.Job(ctx, jobID); lookupErr == nil {
-					return existing, false, nil
-				}
-			}
-		}
-		return Job{}, false, err
-	}
-	return job, added, nil
-}
-
 // JobBySourceKey finds the job that a piece of intake went to.
 func (s *Store) JobBySourceKey(ctx context.Context, key string) (Job, error) {
 	return jobForSourceKey(ctx, s.pool, key)

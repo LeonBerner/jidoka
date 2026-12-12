@@ -1,7 +1,8 @@
 import React, { useRef } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Reply } from "lucide-react";
 import { Code } from "@/components/ui/code";
 import { StatusIcon } from "@/components/ui/status-icon";
+import type { HistoryEntry } from "@/gen/jidoka/v1/jobs_pb";
 import { cn, focusRing } from "@/lib/utils";
 import { agentSummary } from "../agents";
 import { contextTitle } from "../stats";
@@ -56,10 +57,37 @@ function StepRow({ step, now, selected = false, onPick }: { step: StepView; now:
   </li>;
 }
 
+// Replies are what people told a run, which it read when it started: why it
+// started. A long one is cut short here; History has all of it.
+function Replies({ entries, label }: { entries: HistoryEntry[]; label: string }) {
+  return <ul data-replies aria-label={label} className="m-0 flex list-none flex-col gap-1 p-0">
+    {entries.map(entry => <li key={String(entry.id)} className="flex min-w-0 items-start gap-2 text-xs">
+      <span className="flex h-(--text-xs--line-height) shrink-0 items-center"><Reply aria-hidden="true" className="size-(--size-icon-sm) text-text-tertiary" /></span>
+      <p className="line-clamp-3 min-w-0 text-pretty break-words">
+        <span className="font-medium text-text-primary">{entry.author}</span> <span className="text-text-secondary">{entry.body}</span>
+      </p>
+    </li>)}
+  </ul>;
+}
+
+// NextRun is the run that the replies a running or paused job has not read yet
+// wait for. It starts once the run that is going ends, or its gate is approved.
+export function NextRun({ replies, after }: { replies: HistoryEntry[]; after: string }) {
+  return <section data-next-run aria-labelledby="next-run" className="flex min-w-0 flex-col gap-2 px-2">
+    <header className="flex min-w-0 items-baseline justify-between gap-3">
+      <h2 id="next-run" className="text-base font-medium text-text-secondary">Next run</h2>
+      <span className="text-xs text-text-tertiary">{after}</span>
+    </header>
+    <Replies entries={replies} label="Replies the next run reads" />
+  </section>;
+}
+
 // OpenRun is a run with its steps as a timeline: its name, where it stands and
-// where it ran, what it spent, and what it is doing now.
-function OpenRun({ view, selection, now, queued, loaded, onPick, onChanges }: {
+// where it ran, what it spent, the replies it started with, and what it is
+// doing now.
+function OpenRun({ view, replies = [], selection, now, queued, loaded, onPick, onChanges }: {
   view: RunView;
+  replies?: HistoryEntry[];
   selection: Selection | null;
   now: number;
   queued: string;
@@ -88,6 +116,7 @@ function OpenRun({ view, selection, now, queued, loaded, onPick, onChanges }: {
         {spent && <span className="tabular-nums" title={spendTitle(results.some(result => result.costUnknown))}>{spent}</span>}
         {context && <span data-run-context className="tabular-nums" title={contextTitle}>{context}</span>}
       </p>
+      {replies.length > 0 && <Replies entries={replies} label={`Replies ${runLabel(view).toLowerCase()} started with`} />}
       {current && <p data-run-now aria-live="polite" className="flex min-w-0 items-center gap-2 text-xs">
         <Code className="shrink-0 font-medium">{current.name}</Code>
         <span className="min-w-0 truncate font-mono text-text-secondary">{latestAction(current.output) || "Working"}</span>
@@ -124,9 +153,11 @@ function RunLine({ view, onOpen }: { view: RunView; onOpen: () => void }) {
 
 // RunList is every run of the job, newest first: the latest and the one whose
 // step the panel shows open, each other run one line. A line gives way to its
-// open run, so the keyboard moves on to the step it opens on.
-export function RunList({ entries, loaded, ...props }: {
+// open run, so the keyboard moves on to the step it opens on. An open run shows
+// the replies it read, and a queued run the replies it will read.
+export function RunList({ entries, loaded, replies, ...props }: {
   entries: RunEntry[];
+  replies: Map<string, HistoryEntry[]>;
   selection: Selection | null;
   now: number;
   queued: string;
@@ -141,7 +172,9 @@ export function RunList({ entries, loaded, ...props }: {
   };
   return <ol ref={list} data-runs aria-label="Runs" className="m-0 flex list-none flex-col gap-4 p-0">
     {entries.map(({ view, open: shown }) => <li key={view.run.id}>
-      {shown ? <OpenRun view={view} loaded={view.run.id in loaded} {...props} /> : <RunLine view={view} onOpen={() => open(view)} />}
+      {shown
+        ? <OpenRun view={view} replies={replies.get(view.run.id) ?? (view.outcome === "queued" && !view.mergeGate ? replies.get("") : undefined)} loaded={view.run.id in loaded} {...props} />
+        : <RunLine view={view} onOpen={() => open(view)} />}
     </li>)}
   </ol>;
 }

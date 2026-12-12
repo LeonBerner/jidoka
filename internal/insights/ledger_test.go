@@ -37,7 +37,7 @@ func TestLedgerAveragesMergedHumanJobs(t *testing.T) {
 
 	first := createJob(t, store, "api:first")
 	finishRun(t, store, first.ID, &runnerv1.Report{Outcome: "pr_ready", Summary: "s"}, 100, &cost)
-	if _, _, err := store.AddInput(ctx, first.ID, jobstore.Input{Kind: jobstore.EntryComment, Author: "alice", Body: "answer"}); err != nil {
+	if _, err := store.Reply(ctx, first.ID, "alice", []jobs.Comment{{Body: "answer"}}); err != nil {
 		t.Fatal(err)
 	}
 	finishRun(t, store, first.ID, &runnerv1.Report{Outcome: "pr_ready", Summary: "s"}, 300, &cost)
@@ -105,7 +105,7 @@ func TestJobElapsedCountsOnlyTimeRunsSpentRunning(t *testing.T) {
 	}
 	answer := func() {
 		t.Helper()
-		if _, _, err := store.AddInput(ctx, job.ID, jobstore.Input{Kind: jobstore.EntryComment, Author: "alice", Body: "again"}); err != nil {
+		if _, err := store.Reply(ctx, job.ID, "alice", []jobs.Comment{{Body: "again"}}); err != nil {
 			t.Fatal(err)
 		}
 		queue()

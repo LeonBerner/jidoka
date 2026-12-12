@@ -152,6 +152,15 @@ func (f *fixture) rerunJob(t *testing.T, id, fromStep, token string) (*jidokav1.
 	return response.Msg.Job, nil
 }
 
+func (f *fixture) replyJob(t *testing.T, id, message, token string) (*jidokav1.Job, error) {
+	t.Helper()
+	response, err := f.jobClient().ReplyJob(t.Context(), withToken(connect.NewRequest(&jidokav1.ReplyJobRequest{JobId: id, Message: message}), token))
+	if err != nil {
+		return nil, err
+	}
+	return response.Msg.Job, nil
+}
+
 func (f *fixture) approveGate(t *testing.T, id, reason, token string) (*jidokav1.Job, error) {
 	t.Helper()
 	response, err := f.jobClient().ApproveGate(t.Context(), withToken(connect.NewRequest(&jidokav1.ApproveGateRequest{JobId: id, Reason: reason}), token))

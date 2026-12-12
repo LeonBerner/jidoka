@@ -21,16 +21,24 @@ A job's lifecycle, and the store that records it.
   a failure, a run that no runner took within its queue timeout (`QueueTimedOut`) and an
   automated job at a gate never retry. A retry runs the run that ended again:
   it resumes where that run did, from the checkpoint it did, which stays. A person's turn
-  (`InputAdded`, `GateApproved`, `RunAgain`) and a PR Steward requeue count lost runners and
-  failed runs from zero and clear `RetryAt`; only `RunAgain` counts PR Steward's from zero
-  (`retry_test.go`).
+  (`Reply`, `GateApproved`, `RunAgain`) and a PR Steward requeue count lost runners and
+  failed runs from zero and clear `RetryAt`; only running the job again, or replying to a job
+  with no run going, counts PR Steward's from zero (`retry_test.go`).
+- A reply never stops a run (`reply_test.go`). A job with no run going runs again at once. One
+  whose run is queued, running or paused at a gate logs the reply and sets `Job.Replied`, which
+  only `Decide` sets and clears: a `RunStarted` of any run but the merge gate run clears it,
+  because that run reads the whole log, and so does the job's turn ending (a cancel, a denied or
+  timed-out gate, `CannotRun`, `QueueTimedOut`). A run that ends while it is set, and would end
+  the job, send it to review or leave it to the merge gate run, runs the job again from its first
+  step instead (`replyRuns`), as a reply just after the run would, so the replies sent during one
+  run lead to one more run, which reads them.
 - A run that ends with an open pull request and a `RunEnded.MergeGateHead` leaves the job
   `working`, with `Job.MergeGateHead` set, so its next run is the merge gate run at that head
-  ([ADR 0019](../../docs/adr/0019-the-merge-gate-runs-as-a-run-of-its-own.md)). Input that waits
-  wins: the job runs from its first step instead. A job's next run starts afresh, resumes from a
-  checkpoint, or is the merge gate run, never two of them: `resume` clears the head and `judge`
-  clears the resume (`merge_gate_test.go`). `ClaimRun` marks no input read for a merge gate
-  run, so input that arrives before it ends sends the job back to its first step.
+  ([ADR 0019](../../docs/adr/0019-the-merge-gate-runs-as-a-run-of-its-own.md)). A reply that
+  waits wins: the job runs from its first step instead. A job's next run starts afresh, resumes
+  from a checkpoint, or is the merge gate run, never two of them: `resume` clears the head and
+  `judge` clears the resume (`merge_gate_test.go`). The merge gate run reads no reply, so one that
+  arrives before it ends sends the job back to its first step.
 - A job holds one of its project's places (`Job.HoldsPlace`) from the `RunStarted` of a claim
   until it moves to a state other than working or waiting, whatever the event (`holdsPlace`),
   so its retries, its resume after a gate and its merge gate run belong to the place it took

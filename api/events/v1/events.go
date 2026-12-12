@@ -142,9 +142,11 @@ type Unclaimed struct {
 	Reason string `json:"reason,omitempty"`
 }
 
-// Input is new input for an active job. Its text is in the job's log.
+// Input is new input for a job whose run is queued, running or paused at a gate,
+// which the job's next run reads. Its text is in the job's log.
 type Input struct {
 	Move
+	// Kind is what the input is: a reply.
 	Kind string `json:"kind"`
 }
 

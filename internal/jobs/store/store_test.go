@@ -218,32 +218,26 @@ func TestOneActiveJobPerIssueAndAcknowledgement(t *testing.T) {
 	}
 }
 
-func TestAddInputFollowsStateRows(t *testing.T) {
-	for _, test := range []struct {
-		from, want jobs.State
-		kind       string
-	}{
-		{jobs.Working, jobs.Working, EntryComment},
-		{jobs.PRReady, jobs.Working, EntryReview},
-		{jobs.PRReady, jobs.Working, EntryCI},
-		{jobs.PRReady, jobs.Working, EntryComment},
-	} {
+func TestAReplyMovesAJobAsItsStateSays(t *testing.T) {
+	for _, from := range []jobs.State{jobs.Working, jobs.PRReady, jobs.Done, jobs.Failed} {
 		store := openStore(t)
 		job := createJob(t, store, "api:1")
-		if _, _, err := store.Apply(t.Context(), job.ID, moveTo(test.from)); err != nil {
-			t.Fatal(err)
+		if from != jobs.Working {
+			if _, _, err := store.Apply(t.Context(), job.ID, moveTo(from)); err != nil {
+				t.Fatal(err)
+			}
 		}
-		got, added, err := store.AddInput(t.Context(), job.ID, Input{Kind: test.kind, Author: "bob", Body: "text", SourceKey: "k"})
-		if err != nil || !added || got.State != test.want {
-			t.Fatalf("%s + %s: state = %s, added = %v, err = %v", test.from, test.kind, got.State, added, err)
+		got, err := store.Reply(t.Context(), job.ID, "bob", []jobs.Comment{{Body: "text", Key: "k"}})
+		if err != nil || got.State != jobs.Working || got.Replied != (from == jobs.Working) {
+			t.Fatalf("a reply to a %s job = (%+v, %v), want working, with the reply waiting only for a run going", from, got, err)
 		}
-		if _, added, err = store.AddInput(t.Context(), job.ID, Input{Kind: test.kind, Author: "bob", Body: "text", SourceKey: "k"}); err != nil || added {
-			t.Fatalf("repeat added = %v, err = %v", added, err)
+		if commented, err := store.JobBySourceKey(t.Context(), "k"); err != nil || commented.ID != job.ID {
+			t.Fatalf("%s: the reply's key names %+v, err = %v", from, commented, err)
 		}
 	}
 }
 
-func TestAddInputScheduleContentionReturnsErrStillWorking(t *testing.T) {
+func TestAReplyDuringScheduleContentionReturnsErrStillWorking(t *testing.T) {
 	ctx := t.Context()
 	store := openStore(t)
 
@@ -267,46 +261,17 @@ func TestAddInputScheduleContentionReturnsErrStillWorking(t *testing.T) {
 		t.Fatalf("create second schedule job: second=%+v created=%v err=%v", second, created, err)
 	}
 
-	// Adding fresh input with a SourceKey to the pr_ready job must fail with
-	// jobs.ErrStillWorking instead of silently returning (job, false, nil).
-	_, added, err := store.AddInput(ctx, first.ID, Input{
-		Kind:      EntryComment,
-		Author:    "bob",
-		Body:      "Please update the tests",
-		SourceKey: "github:comment:fresh-1",
-	})
-	if !errors.Is(err, jobs.ErrStillWorking) || added {
-		t.Fatalf("AddInput with fresh SourceKey during schedule contention: added=%v err=%v, want added=false err=jobs.ErrStillWorking", added, err)
+	// A reply to the pr_ready job cannot run it again while the other works,
+	// and leaves nothing behind.
+	if _, err := store.Reply(ctx, first.ID, "bob", []jobs.Comment{{Body: "Please update the tests"}}); !errors.Is(err, jobs.ErrStillWorking) {
+		t.Fatalf("Reply during schedule contention: err=%v, want jobs.ErrStillWorking", err)
 	}
-	if _, err := store.JobBySourceKey(ctx, "github:comment:fresh-1"); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("fresh SourceKey should not be recorded on contention: err=%v", err)
-	}
-	if got := reload(t, store, first.ID); got.State != jobs.PRReady {
-		t.Fatalf("first job state = %s, want %s", got.State, jobs.PRReady)
+	if got := reload(t, store, first.ID); got.State != jobs.PRReady || got.Replied {
+		t.Fatalf("first job = %+v, want %s with no reply waiting", got, jobs.PRReady)
 	}
 	entries, err := store.Entries(ctx, first.ID)
 	if err != nil || len(entries) != 1 {
-		t.Fatalf("entries after contended AddInput = %+v, err=%v", entries, err)
-	}
-
-	// Empty SourceKey must also return jobs.ErrStillWorking.
-	if _, added, err := store.AddInput(ctx, first.ID, Input{
-		Kind:   EntryComment,
-		Author: "bob",
-		Body:   "No source key",
-	}); !errors.Is(err, jobs.ErrStillWorking) || added {
-		t.Fatalf("AddInput without SourceKey during schedule contention: added=%v err=%v, want added=false err=jobs.ErrStillWorking", added, err)
-	}
-
-	// An already-recorded SourceKey remains idempotent even during contention.
-	existing, added, err := store.AddInput(ctx, first.ID, Input{
-		Kind:      EntryComment,
-		Author:    "bob",
-		Body:      "duplicate",
-		SourceKey: "sched:nightly:1",
-	})
-	if err != nil || added || existing.ID != first.ID {
-		t.Fatalf("duplicate SourceKey during contention: existing=%+v added=%v err=%v", existing, added, err)
+		t.Fatalf("entries after a refused reply = %+v, err=%v", entries, err)
 	}
 
 	// A working job on a different schedule does not block first.
@@ -316,28 +281,20 @@ func TestAddInputScheduleContentionReturnsErrStillWorking(t *testing.T) {
 		t.Fatalf("create other schedule job: created=%v err=%v", created, err)
 	}
 
-	// Once the contending job on the same schedule leaves working, retrying
-	// AddInput with the fresh SourceKey succeeds.
+	// Once the contending job on the same schedule leaves working, the reply
+	// runs the job again.
 	if _, _, err := store.Apply(ctx, second.ID, moveTo(jobs.Done)); err != nil {
 		t.Fatal(err)
 	}
-	updated, added, err := store.AddInput(ctx, first.ID, Input{
-		Kind:      EntryComment,
-		Author:    "bob",
-		Body:      "Please update the tests",
-		SourceKey: "github:comment:fresh-1",
-	})
-	if err != nil || !added || updated.State != jobs.Working {
-		t.Fatalf("AddInput after contention cleared: updated=%+v added=%v err=%v", updated, added, err)
-	}
-	if got, err := store.JobBySourceKey(ctx, "github:comment:fresh-1"); err != nil || got.ID != first.ID {
-		t.Fatalf("JobBySourceKey = (%+v, %v), want %s", got, err, first.ID)
+	updated, err := store.Reply(ctx, first.ID, "bob", []jobs.Comment{{Body: "Please update the tests"}})
+	if err != nil || updated.State != jobs.Working {
+		t.Fatalf("Reply after contention cleared: updated=%+v err=%v", updated, err)
 	}
 }
 
 // A job keeps how often it retried, and when it retries next, until a person
 // sets it to work again.
-func TestAJobKeepsItsRetriesUntilAPersonsInput(t *testing.T) {
+func TestAJobKeepsItsRetriesUntilAPersonReplies(t *testing.T) {
 	store := openStore(t)
 	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
 	store.SetClock(func() time.Time { return now })
@@ -351,7 +308,7 @@ func TestAJobKeepsItsRetriesUntilAPersonsInput(t *testing.T) {
 	if retryAt := now.Add(10 * time.Second); err != nil || retrying.Retried != (jobs.Retries{jobs.RunnerLost: 1}) || retrying.RetryAt == nil || !retrying.RetryAt.Equal(retryAt) {
 		t.Fatalf("job = %+v, err = %v; want one retry after a lost runner, at %s", retrying, err, retryAt)
 	}
-	answered, _, err := store.AddInput(t.Context(), job.ID, Input{Kind: EntryComment, Author: "alice", Body: "Answer"})
+	answered, err := store.Reply(t.Context(), job.ID, "alice", []jobs.Comment{{Body: "Answer"}})
 	if err != nil || answered.Retried != (jobs.Retries{}) || answered.RetryAt != nil {
 		t.Fatalf("job = %+v, err = %v; want no retries and no wait", answered, err)
 	}
