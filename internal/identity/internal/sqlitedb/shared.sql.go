@@ -71,7 +71,7 @@ func (q *Queries) CountTokensNamed(ctx context.Context, name string) (int64, err
 }
 
 const countUsersByEmail = `-- name: CountUsersByEmail :one
-SELECT COUNT(*) FROM users WHERE LOWER(email) = ?1
+SELECT COUNT(*) FROM users WHERE email = ?1
 `
 
 func (q *Queries) CountUsersByEmail(ctx context.Context, email string) (int64, error) {
@@ -944,9 +944,13 @@ func (q *Queries) ListUsers(ctx context.Context) ([]ListUsersRow, error) {
 
 const listUsersByEmail = `-- name: ListUsersByEmail :many
 SELECT id, role, github_id, github_login, email, name, avatar_url, invited_by, disabled_at, created_at, updated_at
-FROM users WHERE LOWER(email) = ?1 LIMIT 2
+FROM users WHERE email = ?1
+ORDER BY disabled_at IS NOT NULL LIMIT 2
 `
 
+// Active users first. An email is stored as lowerEmail lowered it and compared
+// exactly, since LOWER folds some letters outside ASCII into ASCII ones in
+// PostgreSQL's locales.
 func (q *Queries) ListUsersByEmail(ctx context.Context, email string) ([]User, error) {
 	rows, err := q.db.QueryContext(ctx, listUsersByEmail, email)
 	if err != nil {
@@ -1075,21 +1079,6 @@ type RevokeInvitesForGitHubIDParams struct {
 
 func (q *Queries) RevokeInvitesForGitHubID(ctx context.Context, arg RevokeInvitesForGitHubIDParams) error {
 	_, err := q.db.ExecContext(ctx, revokeInvitesForGitHubID, arg.RevokedAt, arg.GithubID)
-	return err
-}
-
-const revokeInvitesForUserEmail = `-- name: RevokeInvitesForUserEmail :exec
-UPDATE invites SET revoked_at = ?1
-WHERE LOWER(email) = LOWER(?2) AND accepted_at IS NULL AND revoked_at IS NULL
-`
-
-type RevokeInvitesForUserEmailParams struct {
-	RevokedAt sql.NullString
-	Email     string
-}
-
-func (q *Queries) RevokeInvitesForUserEmail(ctx context.Context, arg RevokeInvitesForUserEmailParams) error {
-	_, err := q.db.ExecContext(ctx, revokeInvitesForUserEmail, arg.RevokedAt, arg.Email)
 	return err
 }
 

@@ -65,7 +65,7 @@ func (s *Store) CreateInvite(ctx context.Context, role string, github GitHubAcco
 	if !ValidUserRole(role) {
 		return Invite{}, "", fmt.Errorf("invalid role %q; must be admin, member, or viewer", role)
 	}
-	email = strings.ToLower(strings.TrimSpace(email))
+	email = lowerEmail(email)
 	if (github.ID == "" && email == "") || (github.ID != "" && email != "") {
 		return Invite{}, "", errors.New("specify exactly one of github_login or email")
 	}
@@ -237,7 +237,7 @@ func inviteMatchesProfile(inv Invite, githubID string, verifiedEmails []string) 
 	case inv.GitHubID != "":
 		return inv.GitHubID == githubID
 	case inv.Email != "":
-		return slices.Contains(verifiedEmails, strings.ToLower(inv.Email))
+		return slices.Contains(verifiedEmails, lowerEmail(inv.Email))
 	}
 	return false
 }

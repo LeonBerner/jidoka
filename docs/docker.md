@@ -63,6 +63,7 @@ Every start writes the runner's `runner.yaml` from the container's environment. 
 | `JIDOKA_PROXY_HEADER`, `JIDOKA_PROXY_MATCH`, `JIDOKA_PROXY_SECRET` | The control plane | Sign people in from a header the proxy in front sets, in place of `auth.proxy.header` and `auth.proxy.match`, with the secret the proxy sends. See [Sign people in at the proxy](remote-access.md#sign-people-in-at-the-proxy) |
 
 The control plane never gets the agent credentials or the variables `JIDOKA_RUNNER_ENV` names.
+The runner never gets `JIDOKA_PROXY_SECRET`, and `JIDOKA_RUNNER_ENV` cannot name it.
 
 ## Who can read what
 

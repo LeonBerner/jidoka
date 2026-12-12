@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -203,8 +204,15 @@ const (
 )
 
 // Parse reads a value of auth.proxy.header as what m names a member by. It is
-// false for a value that cannot name one.
+// false for a value that cannot name one, and for any value with a byte
+// outside ASCII: strings.ToLower folds some other letters into ASCII ones,
+// İ (U+0130) into i and the Kelvin sign into k, so alİce@ would name alice@.
 func (m ProxyMatch) Parse(value string) (string, bool) {
+	for i := range len(value) {
+		if value[i] >= utf8.RuneSelf {
+			return "", false
+		}
+	}
 	value = strings.TrimSpace(value)
 	switch m {
 	case MatchGitHubID:
@@ -226,8 +234,8 @@ type ProxySignIn struct {
 	// Header is the header that names the person, such as X-Forwarded-Email.
 	// Empty turns proxy sign-in off.
 	Header string `yaml:"header"`
-	// Match is what Header names a member by: MatchGitHubID, the default, or
-	// MatchEmail.
+	// Match is what Header names a member by: MatchGitHubID or MatchEmail.
+	// Header needs it.
 	Match ProxyMatch `yaml:"match"`
 	// Secret is JIDOKA_PROXY_SECRET. It is never read from the file.
 	Secret string `yaml:"-"`
@@ -257,6 +265,11 @@ func (p ProxySignIn) Check(trusted Proxies) error {
 // from every request.
 var ownHeaders = []string{"Authorization", "Cookie", "X-Forwarded-For", ProxySecretHeader}
 
+// loginHeaders are the headers that the common proxies put the person's login
+// in. A person can rename their GitHub login to a number, such as another
+// member's GitHub user ID, so MatchGitHubID is refused with them.
+var loginHeaders = []string{"X-Forwarded-User", "X-Auth-Request-User", "Remote-User", "X-Forwarded-Preferred-Username"}
+
 // proxySignInFromEnv takes auth.proxy from the environment where it names it,
 // and checks the header's name and the match.
 func proxySignInFromEnv(proxy ProxySignIn, getenv func(string) string) (ProxySignIn, error) {
@@ -284,8 +297,12 @@ func proxySignInFromEnv(proxy ProxySignIn, getenv func(string) string) (ProxySig
 	}
 	switch proxy.Match {
 	case "":
-		proxy.Match = MatchGitHubID
-	case MatchGitHubID, MatchEmail:
+		return ProxySignIn{}, fmt.Errorf("%s needs auth.proxy.match or %s: %s when the header holds the person's GitHub user ID, %s when it holds their email", headerFrom, ProxyMatchEnv, MatchGitHubID, MatchEmail)
+	case MatchGitHubID:
+		if slices.Contains(loginHeaders, proxy.Header) {
+			return ProxySignIn{}, fmt.Errorf("%s: %s holds a login at the common proxies, and a person who renames their GitHub login to another member's user ID would sign in as them; use %s with the header that holds the email", matchFrom, proxy.Header, MatchEmail)
+		}
+	case MatchEmail:
 	default:
 		return ProxySignIn{}, fmt.Errorf("%s must be %s or %s, not %q", matchFrom, MatchGitHubID, MatchEmail, proxy.Match)
 	}

@@ -44,12 +44,15 @@ the numeric user ID their forge gives them, and Linear's `allowed_users` by Line
 invite is redeemed only through its link.
 
 **A proxy's word counts only with its secret.** With `auth.proxy.header`, the proxy in front
-signs in the member a header names, by GitHub user ID or, with `match: email`, by email. Jidoka
-takes the header only from an address in `server.trusted_proxies` that also sends
-`JIDOKA_PROXY_SECRET`, since an agent's step or a forwarded peer can share the proxy's address.
-It removes the header from every other request, adds no member from it, and refuses a person who
-is not one. An email is only as sure as the proxy's sign-in, and an address can be given to
-someone else later, so prefer `github-id`. See
+signs in the member a header names, by GitHub user ID with `match: github-id` or by email with
+`match: email`. `match` has no default, and `github-id` is refused with a header that holds a
+login, since a person can rename their login to another member's user ID. Jidoka takes the
+header only from an address in `server.trusted_proxies` that also sends `JIDOKA_PROXY_SECRET`,
+since an agent's step or a forwarded peer can share the proxy's address. It removes the header
+from every other request, adds no member from it, and refuses a person who is not one. The
+secret proves only that a request came through the proxy, not who set the header, so the proxy
+must replace a header the browser sent on every path. An email is only as sure as the proxy's
+sign-in, and an address can be given to someone else later, so prefer `github-id`. See
 [Sign people in at the proxy](docs/remote-access.md#sign-people-in-at-the-proxy).
 
 **Tokens belong to people.** A token belongs to whoever was shown its secret. Disabling that

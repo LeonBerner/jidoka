@@ -16,7 +16,7 @@ Loading and checking `config.yaml` for the control plane and `runner.yaml` for r
 - Secrets come from the environment or from secret files, never from the YAML. Their fields are
   `yaml:"-"`, so a secret in the file is an unknown key (`TestForgesNeverReadATokenFromTheFile`).
 - An E2B runner's `E2B_API_KEY` stays with the runner. `LoadRunner` refuses it in `env`, which
-  every step gets, and `JIDOKA_PROXY_SECRET` on any runner
+  every step gets, and `JIDOKA_PROXY_SECRET` in `env` or `docker.env` on any runner
   (`TestLoadRunnerRejectsInvalidConfiguration`).
 - Relative paths resolve from the config file's directory, not the working directory.
 - `server.trusted_proxies` refuses a public range wider than a /16 of IPv4 or a /32 of IPv6,
@@ -24,8 +24,11 @@ Loading and checking `config.yaml` for the control plane and `runner.yaml` for r
   IPv4 (`TestTrustedProxiesRefuseAWidePublicRange`,
   `TestTrustedProxiesReadAnIPv4RangeWrittenAsIPv6AsIPv4`). An empty list believes no one's
   `X-Forwarded-For`.
-- `auth.proxy.header` cannot name a header Jidoka reads for something else, and its value must
-  take the form `auth.proxy.match` says (`ProxyMatch.Parse`). Its secret, `JIDOKA_PROXY_SECRET`,
+- `auth.proxy.header` cannot name a header Jidoka reads for something else, and needs
+  `auth.proxy.match`, which has no default. `github-id` is refused with a header the common
+  proxies put a login in (`loginHeaders`), since a login can be renamed to another member's user
+  ID. A value of the header must take the form the match says, in ASCII only
+  (`ProxyMatch.Parse`). Its secret, `JIDOKA_PROXY_SECRET`,
   comes only from the environment, and `ProxySignIn.Check` refuses a short one or an empty
   `server.trusted_proxies` when the control plane starts, not when the CLI loads the file
   (`TestProxySignInIsSetFromTheFileOrTheEnvironment`).

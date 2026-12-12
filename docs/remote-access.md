@@ -161,17 +161,26 @@ names, so nobody types a token. Set these, then restart:
 | Setting | Environment | Set it to |
 | --- | --- | --- |
 | `auth.proxy.header` | `JIDOKA_PROXY_HEADER` | The header in which the proxy names the person |
-| `auth.proxy.match` | `JIDOKA_PROXY_MATCH` | `github-id` when the header holds the person's GitHub user ID, the default. `email` when it holds their email |
+| `auth.proxy.match` | `JIDOKA_PROXY_MATCH` | `github-id` when the header holds the person's GitHub user ID. `email` when it holds their email. There is no default |
 | None, it is a secret | `JIDOKA_PROXY_SECRET` | At least 32 random characters, such as the output of `openssl rand -hex 32` |
 
 `server.trusted_proxies` must name the address the proxy connects from. The control plane
-refuses to start without the secret and a trusted proxy. Then set up the proxy:
+refuses to start without the match, the secret and a trusted proxy. Then set up the proxy:
 
-1. Set the header to the person it signed in, in place of any copy the browser sent. A proxy
-   that adds a second copy makes Jidoka sign in nobody.
+1. Set the header to the person the proxy signed in, in place of any copy the browser sent, on
+   every request. That includes the paths the proxy lets through without signing anyone in, such
+   as paths you open for runners and the CLI. A proxy that adds a second copy makes Jidoka sign in
+   nobody. A proxy that passes on the browser's copy lets anyone sign in as any member.
+
+   Use `github-id` only with a header that holds the GitHub user ID. Never use it with a header
+   that holds a login, even a login that is a number. A person can rename their GitHub login to
+   another member's user ID, and would then sign in as that member. For example, oauth2-proxy
+   with GitHub puts the login in `X-Forwarded-User` and the email in `X-Forwarded-Email`, so use
+   `X-Forwarded-Email` with `match: email`. Jidoka refuses to start with `github-id` and
+   `X-Forwarded-User`, `X-Auth-Request-User`, `Remote-User` or `X-Forwarded-Preferred-Username`.
 2. Add `Jidoka-Proxy-Secret: <the secret>` to every request it passes to Jidoka.
-3. Keep the secret where only the proxy and the control plane can read it. Never put it in a
-   runner's `env` or in a file a step can read.
+3. Give the secret to the proxy and the control plane only, never to a runner or a step. Never
+   put it in a runner's `env` or `docker.env`, or in a file a step can read.
 
 To check it:
 
@@ -181,6 +190,13 @@ To check it:
    `curl -s -H 'X-Forwarded-Email: you@example.com' -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:7331/api/jidoka.v1.IdentityService/GetMe`.
    The answer is `unauthenticated`, and the log has `auth.login.denied` with the reason
    `wrong_secret`, or `untrusted_sender` when `127.0.0.1` is not a trusted proxy.
+3. Name another member in the header through the proxy. Copy the proxy's sign-in cookie from your
+   browser, then send the header with that member's email or ID through `public_url`:
+   `curl -s -H 'Cookie: <the proxy's cookie>' -H 'X-Forwarded-Email: someone-else@example.com' -H 'Content-Type: application/json' -d '{}' https://jidoka.example.net/api/jidoka.v1.IdentityService/GetMe`.
+   The answer names you, or Jidoka refuses it and the log has `auth.login.denied` with the reason
+   `several_values`. Send it again without the cookie. That answer names nobody. If either answer
+   names the other member, the proxy passes on the browser's copy of the header. Fix the proxy
+   before anyone uses it.
 
 ### How the header is trusted
 
@@ -195,13 +211,14 @@ To check it:
   `"reason":"untrusted_sender"` or `"wrong_secret"`.
 - **It names a member, and never adds one.** People become members by accepting an invite with
   GitHub, or as `auth.bootstrap_admin`, which records their GitHub user ID and email. A person
-  the header names who is not a member, is turned off, or shares an email with another member is
-  refused. The sign-in screen says why, and the log records `auth.login.denied`.
-- **`github-id` is the default because an ID never changes hands.** GitHub never gives a user ID
-  to anyone else. A login can be renamed and then taken by someone else, so Jidoka never matches
-  one. An email is only as sure as the proxy's sign-in. Use `email` only when that sign-in checks
-  that the person reads the address, and your organization never gives an address to someone
-  else. Turn a member off when they leave.
+  the header names who is not a member, is turned off, or shares an email with another active
+  member is refused. The sign-in screen says why, and the log records `auth.login.denied`.
+- **`github-id` is the surer match, because an ID never changes hands.** GitHub never gives a
+  user ID to anyone else. A login can be renamed and then taken by someone else, so Jidoka never
+  matches one. An email is only as sure as the proxy's sign-in. Use `email` only when that sign-in
+  checks that the person reads the address, and your organization never gives an address to
+  someone else. Turn a member off when they leave. Jidoka takes an email from the header only in
+  ASCII, and lowers only `A` to `Z`, so a look-alike letter such as `İ` never stands for `i`.
 - **It is checked on every request.** Jidoka makes no session from it, so the proxy's sign-in is
   the session. Sign out at the proxy, since Jidoka shows no Sign out. A member turned off, or
   given another role, is refused or changed on their next request.
@@ -230,7 +247,6 @@ vendors change their defaults, so the checks are what to trust.
 | A port published only on `127.0.0.1` is reachable from the network | Point 5, check 2 | Docker before 28.3.3 (CVE-2025-54388). Use a current Docker |
 | A response that sends nothing for a while is closed | Check 5, only when the timeout is under 30 seconds | Cloudflare, after about two minutes. The job pages' responses send a heartbeat every 30 seconds while they have nothing else to send, so the pages stay open behind it |
 | The proxy cannot add a header of your own, so it cannot send the secret | Signing in at the proxy | `tailscale serve`. Put a reverse proxy that can add one behind it |
-| The proxy's header holds a login, which can change hands | Signing in at the proxy | oauth2-proxy's `X-Forwarded-User` with GitHub. Use the email header, with `match: email` |
 
 A certificate for a name puts the name in public Certificate Transparency logs, so the names of
 private machines become public. Use a name that says nothing you would not publish, or a

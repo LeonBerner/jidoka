@@ -33,8 +33,12 @@ SELECT id, role, github_id, github_login, email, name, avatar_url, invited_by, d
 FROM users WHERE github_id = sqlc.arg(github_id);
 
 -- name: ListUsersByEmail :many
+-- Active users first. An email is stored as lowerEmail lowered it and compared
+-- exactly, since LOWER folds some letters outside ASCII into ASCII ones in
+-- PostgreSQL's locales.
 SELECT id, role, github_id, github_login, email, name, avatar_url, invited_by, disabled_at, created_at, updated_at
-FROM users WHERE LOWER(email) = sqlc.arg(email) LIMIT 2;
+FROM users WHERE email = sqlc.arg(email)
+ORDER BY disabled_at IS NOT NULL LIMIT 2;
 
 -- name: CountActiveUsersWithRole :one
 SELECT COUNT(*) FROM users WHERE role = sqlc.arg(role) AND disabled_at IS NULL;
@@ -43,7 +47,7 @@ SELECT COUNT(*) FROM users WHERE role = sqlc.arg(role) AND disabled_at IS NULL;
 SELECT COUNT(*) FROM users WHERE github_id = sqlc.arg(github_id);
 
 -- name: CountUsersByEmail :one
-SELECT COUNT(*) FROM users WHERE LOWER(email) = sqlc.arg(email);
+SELECT COUNT(*) FROM users WHERE email = sqlc.arg(email);
 
 -- name: InsertUser :exec
 INSERT INTO users(id, role, github_id, github_login, email, name, avatar_url, invited_by, created_at, updated_at)
@@ -105,10 +109,6 @@ WHERE github_id = sqlc.arg(github_id) AND accepted_at IS NULL AND revoked_at IS 
 -- name: RevokeInvitesForEmail :exec
 UPDATE invites SET revoked_at = sqlc.arg(revoked_at)
 WHERE email = sqlc.arg(email) AND accepted_at IS NULL AND revoked_at IS NULL;
-
--- name: RevokeInvitesForUserEmail :exec
-UPDATE invites SET revoked_at = sqlc.arg(revoked_at)
-WHERE LOWER(email) = LOWER(sqlc.arg(email)) AND accepted_at IS NULL AND revoked_at IS NULL;
 
 -- name: InsertSession :exec
 INSERT INTO sessions(id, token_hash, auth_method, user_id, token_id, user_agent, ip_address,

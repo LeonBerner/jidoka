@@ -55,6 +55,9 @@ type Querier interface {
 	// Active users first, then oldest first, each with their latest session activity.
 	// last_seen_at is empty for a user who never signed in.
 	ListUsers(ctx context.Context) ([]ListUsersRow, error)
+	// Active users first. An email is stored as lowerEmail lowered it and compared
+	// exactly, since LOWER folds some letters outside ASCII into ASCII ones in
+	// PostgreSQL's locales.
 	ListUsersByEmail(ctx context.Context, email string) ([]User, error)
 	// SQLite locks the whole database for a writing transaction, so it has no row locks.
 	LockActiveTokenNamed(ctx context.Context, name string) (LockActiveTokenNamedRow, error)
@@ -66,7 +69,6 @@ type Querier interface {
 	RevokeInvite(ctx context.Context, arg RevokeInviteParams) (int64, error)
 	RevokeInvitesForEmail(ctx context.Context, arg RevokeInvitesForEmailParams) error
 	RevokeInvitesForGitHubID(ctx context.Context, arg RevokeInvitesForGitHubIDParams) error
-	RevokeInvitesForUserEmail(ctx context.Context, arg RevokeInvitesForUserEmailParams) error
 	RevokeSession(ctx context.Context, arg RevokeSessionParams) (int64, error)
 	RevokeSessionOfToken(ctx context.Context, arg RevokeSessionOfTokenParams) (int64, error)
 	RevokeSessionOfUser(ctx context.Context, arg RevokeSessionOfUserParams) (int64, error)
