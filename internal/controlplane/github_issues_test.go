@@ -324,7 +324,7 @@ func TestGitHubIssuesRejectsPipelineWithRequiredInputs(t *testing.T) {
 	}
 
 	base := config.Config{
-		Server: config.Server{DefaultPipeline: "default"},
+		Server: config.Server{Listen: "127.0.0.1:0", DefaultPipeline: "default"},
 		GitHub: config.GitHub{Handle: "jidoka-bot", Repositories: []string{"owner/alpha"}},
 		GitHubIssues: config.GitHubIssues{
 			AllowedUsers: []string{"alice"},

@@ -672,7 +672,7 @@ func applyAuthDefaults(auth Auth, getenv func(string) string) (Auth, error) {
 	// when the control plane starts (so CLI commands work without secrets set).
 	auth.GitHub.ClientID = strings.TrimSpace(getenv(GitHubOAuthClientIDEnv))
 	auth.GitHub.ClientSecret = strings.TrimSpace(getenv(GitHubOAuthClientSecretEnv))
-	auth, err := tokenOnlyPublicFromEnv(auth, getenv)
+	auth, err := signInFromEnv(auth, getenv)
 	if err != nil {
 		return Auth{}, err
 	}

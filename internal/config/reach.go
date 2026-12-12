@@ -7,16 +7,18 @@ import (
 	"strings"
 )
 
-// ListenEnv, PublicURLEnv, TrustedProxyHopsEnv and AllowTokenOnlyPublicEnv
-// override server.listen, server.public_url, server.trusted_proxy_hops and
+// ListenEnv, PublicURLEnv, TrustedProxyHopsEnv, GitHubSignInEnv and
+// AllowTokenOnlyPublicEnv override server.listen, server.public_url,
+// server.trusted_proxy_hops, auth.github.enabled and
 // auth.allow_token_only_public. Together they say how people reach the control
 // plane through whatever runs in front of it (a VPN, a tunnel or a reverse
-// proxy), so a container can be put behind one without editing config.yaml.
-// docs/remote-access.md describes them.
+// proxy) and how they sign in there, so a container can be put behind one
+// without editing config.yaml. docs/remote-access.md describes them.
 const (
 	ListenEnv               = "JIDOKA_LISTEN"
 	PublicURLEnv            = "JIDOKA_PUBLIC_URL"
 	TrustedProxyHopsEnv     = "JIDOKA_TRUSTED_PROXY_HOPS"
+	GitHubSignInEnv         = "JIDOKA_GITHUB_SIGNIN"
 	AllowTokenOnlyPublicEnv = "JIDOKA_ALLOW_TOKEN_ONLY_PUBLIC"
 )
 
@@ -54,17 +56,22 @@ func applyReach(server Server, getenv func(string) string) (Server, error) {
 	return server, nil
 }
 
-// tokenOnlyPublicFromEnv sets auth.allow_token_only_public from the
-// environment when it names it.
-func tokenOnlyPublicFromEnv(auth Auth, getenv func(string) string) (Auth, error) {
-	allow := strings.TrimSpace(getenv(AllowTokenOnlyPublicEnv))
-	if allow == "" {
-		return auth, nil
+// signInFromEnv sets auth.github.enabled and auth.allow_token_only_public
+// from the environment when it names them.
+func signInFromEnv(auth Auth, getenv func(string) string) (Auth, error) {
+	for name, setting := range map[string]*bool{
+		GitHubSignInEnv:         &auth.GitHub.Enabled,
+		AllowTokenOnlyPublicEnv: &auth.AllowTokenOnlyPublic,
+	} {
+		value := strings.TrimSpace(getenv(name))
+		if value == "" {
+			continue
+		}
+		parsed, err := strconv.ParseBool(value)
+		if err != nil {
+			return Auth{}, fmt.Errorf("%s must be true or false, not %q", name, value)
+		}
+		*setting = parsed
 	}
-	value, err := strconv.ParseBool(allow)
-	if err != nil {
-		return Auth{}, fmt.Errorf("%s must be true or false, not %q", AllowTokenOnlyPublicEnv, allow)
-	}
-	auth.AllowTokenOnlyPublic = value
 	return auth, nil
 }

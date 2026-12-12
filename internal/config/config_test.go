@@ -542,6 +542,7 @@ github:
 		PublicURLEnv:            "ftp://jidoka.example.net",
 		TrustedProxyHopsEnv:     "11",
 		AllowTokenOnlyPublicEnv: "yes please",
+		GitHubSignInEnv:         "on",
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Setenv(name, value)
@@ -554,6 +555,26 @@ github:
 	t.Setenv(TrustedProxyHopsEnv, "one")
 	if _, err := LoadConfig(path); err == nil {
 		t.Fatal("LoadConfig accepted trusted proxy hops that are not a number")
+	}
+}
+
+func TestTheEnvironmentTurnsOnGitHubSignIn(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	writeTestFile(t, path, `server:
+  public_url: https://jidoka.example.net
+github:
+  handle: bot
+`)
+	t.Setenv(GitHubSignInEnv, "true")
+	loaded, err := LoadConfig(path)
+	if err != nil {
+		t.Fatalf("LoadConfig: %v", err)
+	}
+	if !loaded.Auth.GitHub.Enabled {
+		t.Error("GitHub.Enabled = false, want the environment's true")
+	}
+	if loaded.Auth.TokenSigninEnabled() {
+		t.Error("token sign-in is on, want it off by default once GitHub sign-in is on")
 	}
 }
 

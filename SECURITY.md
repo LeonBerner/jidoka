@@ -122,8 +122,9 @@ unless:
 Every route needs a session or a token, except `/healthz`, which then reports no version,
 sign-in, and the web app's own files. Sign-in attempts are limited per address across every
 replica, and session cookies are `Secure` and `__Host-` over HTTPS. A control plane that
-listens beyond `127.0.0.1` without `server.public_url` gets none of these checks, so set
-it to the address people use. A public control plane is as exposed as any sign-in page, so run the
+listens beyond `127.0.0.1` without `server.public_url` cannot check the Host of a request, so
+it refuses to start unless `auth.allow_token_only_public: true` says token sign-in at any
+address is intended. Set `server.public_url` to the address people use instead. A public control plane is as exposed as any sign-in page, so run the
 latest release.
 
 **Linear is read by polling.** Jidoka calls Linear; Linear never calls Jidoka, so nothing about

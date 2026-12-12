@@ -417,15 +417,15 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 //     never cross the network in the clear.
 //   - Non-loopback server.public_url requires auth.github.enabled: true unless
 //     auth.allow_token_only_public: true is explicitly set.
+//   - A listener beyond loopback without server.public_url gets no Host check,
+//     so it requires auth.allow_token_only_public: true as well.
 //   - auth.github.enabled: true requires server.public_url and OAuth env secrets.
 func validateAuthStartup(cfg config.Config) error {
-	if svc := strings.TrimSpace(os.Getenv("K_SERVICE")); svc != "" {
-		if !config.IsPostgresURL(cfg.Server.Database) {
-			return fmt.Errorf("refusing to start on Cloud Run (K_SERVICE=%q) with SQLite database; set %s to a PostgreSQL connection URL", svc, config.DatabaseURLEnv)
-		}
-		if cfg.Server.PublicURL == "" && !cfg.Auth.AllowTokenOnlyPublic {
-			return fmt.Errorf("refusing to start on Cloud Run (K_SERVICE=%q) without server.public_url (set server.public_url or auth.allow_token_only_public: true)", svc)
-		}
+	if svc := strings.TrimSpace(os.Getenv("K_SERVICE")); svc != "" && !config.IsPostgresURL(cfg.Server.Database) {
+		return fmt.Errorf("refusing to start on Cloud Run (K_SERVICE=%q) with SQLite database; set %s to a PostgreSQL connection URL", svc, config.DatabaseURLEnv)
+	}
+	if !isLoopbackListen(cfg.Server.Listen) && cfg.Server.PublicURL == "" && !cfg.Auth.AllowTokenOnlyPublic {
+		return fmt.Errorf("refusing to start listening on %q, beyond this machine, without server.public_url: set it to the address people use, or set auth.allow_token_only_public: true if token sign-in at any address is intended", cfg.Server.Listen)
 	}
 	if isPublicNonLoopback(cfg.Server.PublicURL) && !strings.HasPrefix(cfg.Server.PublicURL, "https://") {
 		return fmt.Errorf("refusing to start on non-loopback server.public_url %q: it must start with https://. Serve HTTPS with server.tls_cert and server.tls_key or a proxy in front, or keep the control plane on 127.0.0.1 and reach it over SSH", cfg.Server.PublicURL)
