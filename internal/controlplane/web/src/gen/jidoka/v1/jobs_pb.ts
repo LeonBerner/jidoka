@@ -1071,13 +1071,12 @@ export type PullRequest = Message<"jidoka.v1.PullRequest"> & {
    * waits_for_checks is true while Jidoka holds the pull request until its
    * checks pass, to merge it. It is false when a person has to merge it.
    *
-   * merged_by is who merged it: "jidoka" when Jidoka merged it itself, or the
-   *
    * @generated from field: bool waits_for_checks = 5;
    */
   waitsForChecks: boolean;
 
   /**
+   * merged_by is who merged it: "jidoka" when Jidoka merged it itself, or the
    * name of the person who merged it from Jidoka. It is empty while it is not
    * merged, and for a merge on the forge, which Jidoka cannot attribute.
    *

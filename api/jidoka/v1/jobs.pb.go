@@ -2447,7 +2447,8 @@ type PullRequest struct {
 	Url string `protobuf:"bytes,4,opt,name=url,proto3" json:"url,omitempty"`
 	// waits_for_checks is true while Jidoka holds the pull request until its
 	// checks pass, to merge it. It is false when a person has to merge it.
-	WaitsForChecks bool `protobuf:"varint,5,opt,name=waits_for_checks,json=waitsForChecks,proto3" json:"waits_for_checks,omitempty"` // merged_by is who merged it: "jidoka" when Jidoka merged it itself, or the
+	WaitsForChecks bool `protobuf:"varint,5,opt,name=waits_for_checks,json=waitsForChecks,proto3" json:"waits_for_checks,omitempty"`
+	// merged_by is who merged it: "jidoka" when Jidoka merged it itself, or the
 	// name of the person who merged it from Jidoka. It is empty while it is not
 	// merged, and for a merge on the forge, which Jidoka cannot attribute.
 	MergedBy      string `protobuf:"bytes,6,opt,name=merged_by,json=mergedBy,proto3" json:"merged_by,omitempty"`
