@@ -1,5 +1,4 @@
 import type { Ref } from "react";
-import { skipToken, useQuery } from "@connectrpc/connect-query";
 import { CornerDownLeft } from "lucide-react";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -8,14 +7,16 @@ import { Description, DescriptionList } from "@/components/ui/description-list";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusIcon } from "@/components/ui/status-icon";
-import { JobService, type GetJobResponse, type Job } from "@/gen/jidoka/v1/jobs_pb";
+import type { GetJobResponse, Job } from "@/gen/jidoka/v1/jobs_pb";
 import type { RunnerJob } from "@/gen/jidoka/v1/runners_pb";
 import { durationMillis, timestampISO } from "@/lib/timestamp";
 import { cn } from "@/lib/utils";
 import { Kbd } from "../app-shell";
 import { relativeTime, useNow } from "../display";
 import { jobAndon, stepAndon, stepStatusText, stepTone } from "../job/states";
-import { formatDuration, jobState, noPullRequest, waitingForPlace } from "../jobs";
+import { useJob } from "../job/use-job";
+import { WhyItWaitsCompact } from "../job/why-it-waits";
+import { formatDuration, jobState, noPullRequest } from "../jobs";
 import { PRChip } from "../pr-chip";
 import { errorText, useRetry } from "../query";
 import { RiskBadge } from "../risk-badge";
@@ -44,7 +45,7 @@ function Preview({ job, detail, progress }: { job: Job; detail: GetJobResponse; 
       </Button>
     </header>
     <h2 className="text-md font-medium text-balance [overflow-wrap:anywhere] text-text-primary">{job.title || job.id}</h2>
-    {job.waitingForProjectCap > 0 && <p data-waiting-for-place className="text-sm text-text-secondary">{waitingForPlace(job)}</p>}
+    {state === "queued" && <WhyItWaitsCompact wait={detail.wait} />}
     <DescriptionList label="Job" data-preview-facts>
       <Description term="Project">{job.repository}</Description>
       <Description term="Pipeline"><Code>{job.pipeline}</Code></Description>
@@ -93,7 +94,7 @@ function PreviewSkeleton() {
 // JobPreview shows the selected job beside the list. It reads the job as its
 // page does, so opening it shows what the preview showed at once.
 export function JobPreview({ jobId, progress, className, ref }: { jobId: string; progress?: RunnerJob; className?: string; ref?: Ref<HTMLElement> }) {
-  const answer = useQuery(JobService.method.getJob, jobId ? { jobId } : skipToken);
+  const answer = useJob(jobId);
   const { retry, retrying } = useRetry(answer.refetch);
   const error = errorText(answer.error);
   const detail = answer.data;

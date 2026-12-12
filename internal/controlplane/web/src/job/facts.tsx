@@ -41,7 +41,7 @@ export function JobFacts({ job, state, runs, figures }: { job: Job; state: JobSt
     {job.baseBranch && <Description term="Base branch"><Code>{job.baseBranch}</Code></Description>}
     <Description term="Pipeline"><TextLink href={navHref("pipelines")} className="font-mono">{job.pipeline}</TextLink></Description>
     {inputs.length > 0 && <Description term="Inputs">{inputs.map(([name, value]) => <span key={name} data-job-input className="inline-flex items-baseline gap-1"><Code>{name}</Code><span>{value}</span></span>)}</Description>}
-    {job.runsOn.length > 0 && state !== "queued" && <Description term="Runs on">{job.runsOn.map(label => <Badge key={label} data-runner-label>{label}</Badge>)}</Description>}
+    {job.runsOn.length > 0 && <Description term="Runs on">{job.runsOn.map(label => <Badge key={label} data-runner-label>{label}</Badge>)}</Description>}
     <Description term="Source">
       <Source source={job.source} />
       {original && <TextLink href={original} external>{sourceLinkText(original)}</TextLink>}

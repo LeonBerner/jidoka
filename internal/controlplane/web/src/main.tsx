@@ -32,7 +32,7 @@ import { isNewJobShortcut, isPaletteShortcut } from "./shortcuts";
 import { SignIn } from "./sign-in";
 import "./styles.css";
 
-// How often the fleet is asked for again while the app is open. Jobs are not polled: useLiveJobs hears when they change.
+// How often the fleet is asked for again while the app is open. Jobs are not polled, but for a queued one on screen: useLiveJobs hears when they change.
 const fleetPollMillis = 2000;
 
 // followRedirect moves an old address, such as #/setup, to where it lives now,

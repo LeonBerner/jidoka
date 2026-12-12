@@ -174,6 +174,10 @@ export const runEvent = (init: Friendly<typeof m.RunEventSchema> = {}) => build(
 // getJob is a GetJobResponse. Pass the messages built above.
 export const getJob = (init: MessageInitShape<typeof m.GetJobResponseSchema> = {}) => create(m.GetJobResponseSchema, init);
 
+// queueWait is why a queued job waits, its reasons in order:
+// queueWait({ case: "projectCap", value: { repository: "acme/api", cap: 2, held: 2 } }).
+export const queueWait = (...reasons: NonNullable<MessageInitShape<typeof m.WaitReasonSchema>["reason"]>[]) => create(m.QueueWaitSchema, { reasons: reasons.map(reason => ({ reason })) });
+
 // reply answers a Connect call with a message, or with what a message is made
 // from: reply(ListRunnersResponseSchema, { runners: [] }). The init is checked
 // against the method's output, so a field the API does not send fails the type check.

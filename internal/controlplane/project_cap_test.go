@@ -118,9 +118,8 @@ func TestSettingsSetsTheCapOfAProjectAddedInTheApp(t *testing.T) {
 	}
 }
 
-// The job page and the board say a queued job waits for its project's cap
-// while the project's other job holds its one place, and stop saying so once
-// that job stops working.
+// A queued job says it waits for its project's cap while the project's other
+// job holds its one place, and stops saying so once that job stops working.
 func TestAJobSaysItWaitsForItsProjectsCap(t *testing.T) {
 	f := newFixture(t)
 	f.listing([]string{"owner/repo"}, map[string]config.Project{"owner/repo": capOf(1)})
@@ -133,12 +132,6 @@ func TestAJobSaysItWaitsForItsProjectsCap(t *testing.T) {
 	if run := f.nextRun(t, f.token, stepsHello); run != nil {
 		t.Fatalf("the runner was given a run of %s past its project's cap", run.JobID)
 	}
-	if got := f.getJob(t, second.ID).WaitingForProjectCap; got != 1 {
-		t.Fatalf("the waiting job's page says it waits for a cap of %d, want 1", got)
-	}
-	if got := f.getJob(t, first.JobID).WaitingForProjectCap; got != 0 {
-		t.Fatalf("the running job's page says it waits for a cap of %d", got)
-	}
 	capped := &jidokav1.WaitReason{Reason: &jidokav1.WaitReason_ProjectCap{ProjectCap: &jidokav1.ProjectCap{Repository: "owner/repo", Cap: 1, Held: 1}}}
 	busy := &jidokav1.WaitReason{Reason: &jidokav1.WaitReason_RunnersBusy{RunnersBusy: &jidokav1.RunnersBusy{Runners: []string{"runner-1"}}}}
 	if got := f.jobDetail(t, second.ID).Wait; !proto.Equal(got, &jidokav1.QueueWait{Reasons: []*jidokav1.WaitReason{capped, busy}}) {
@@ -147,18 +140,14 @@ func TestAJobSaysItWaitsForItsProjectsCap(t *testing.T) {
 	if got := f.jobDetail(t, first.JobID).Wait; got != nil {
 		t.Fatalf("the running job's page says it waits for %v", got)
 	}
-	board := f.jobList(t, &jidokav1.ListJobsRequest{View: jidokav1.JobListView_JOB_LIST_VIEW_BOARD})
-	for _, job := range board.Jobs {
-		if want := map[string]int32{second.ID: 1}[job.Id]; job.WaitingForProjectCap != want {
-			t.Fatalf("the board says %s waits for a cap of %d, want %d", job.Id, job.WaitingForProjectCap, want)
-		}
-	}
 
 	if _, err := f.cancelJob(t, first.JobID, f.token); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.getJob(t, second.ID).WaitingForProjectCap; got != 0 {
-		t.Fatalf("once the first job stopped, the waiting job's page says it waits for a cap of %d", got)
+	for _, reason := range f.jobDetail(t, second.ID).Wait.GetReasons() {
+		if reason.GetProjectCap() != nil {
+			t.Fatalf("once the first job stopped, the waiting job still waits for its project's cap: %v", reason)
+		}
 	}
 	if run := f.nextRun(t, f.token, stepsHello); run == nil || run.JobID != second.ID {
 		t.Fatalf("the runner was given %+v, want the run of %s", run, second.ID)

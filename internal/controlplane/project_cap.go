@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
@@ -64,30 +63,4 @@ func projectCap(limit *int) *int32 {
 		return nil
 	}
 	return new(int32(*limit))
-}
-
-// places says which jobs wait for their project's cap: each project's cap, and
-// how many places its jobs hold.
-type places struct {
-	caps jobstore.ProjectCaps
-	held jobstore.Places
-}
-
-// places reads the caps and the places held now.
-func (s *Server) places(ctx context.Context) (places, error) {
-	caps, err := s.projectCaps(ctx)
-	if err != nil {
-		return places{}, err
-	}
-	held, err := s.store.Places(ctx)
-	return places{caps: caps, held: held}, err
-}
-
-// waitingFor is the cap a job in state waits for, or 0 when it does not wait
-// for its project's cap.
-func (p places) waitingFor(record jobstore.Job, state jidokav1.JobState) int32 {
-	if state != jidokav1.JobState_JOB_STATE_QUEUED {
-		return 0
-	}
-	return int32(p.caps.WaitsFor(record, p.held))
 }

@@ -1,15 +1,11 @@
 import React, { useRef, useState, type ReactNode } from "react";
-import { useQuery } from "@connectrpc/connect-query";
 import { ErrorBanner } from "@/components/ui/error-banner";
-import { Notice } from "@/components/ui/notice";
-import { HistoryKind, JobService, type GetJobResponse } from "@/gen/jidoka/v1/jobs_pb";
+import { HistoryKind, type GetJobResponse } from "@/gen/jidoka/v1/jobs_pb";
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
-import type { Isolation } from "@/gen/jidoka/v1/runners_pb";
-import { harnessList, isolationNeed, labelList, runnerNeeds, waitingForRunner } from "../agents";
 import { useNow } from "../display";
 import { useLiveJob } from "../live";
 import { errorText, useRetry } from "../query";
-import { failureReason, isFinished, jobState, waitingForPlace } from "../jobs";
+import { failureReason, isFinished, jobState } from "../jobs";
 import { blankStep, runViews } from "../step-log";
 import { CancelJob, DeleteJob, RunAgain, StartLikeThis } from "./actions";
 import { Deliveries } from "./deliveries";
@@ -19,27 +15,18 @@ import { JobHeader } from "./header";
 import { History } from "./history";
 import { LinkedJobs } from "./linked-jobs";
 import { HeldMerge, MergeGateVerdict } from "./merge-gate";
-import { FailurePanel, Prompt, Queued, ResultPanel } from "./outcome";
+import { FailurePanel, Prompt, ResultPanel } from "./outcome";
 import { ReplyBox } from "./reply";
 import { NextRun, PlannedSteps, RunList } from "./run-list";
 import { firstChoice, pickStep, pickTab, repliesByRun, resumableSteps, runLabel, runsColumn, selectionOf } from "./runs";
 import { JobSkeleton } from "./skeleton";
 import { StepPanel } from "./step-panel";
+import { useJob } from "./use-job";
 import { useRunsEvents } from "./use-runs-events";
+import { waitLine } from "./wait";
+import { WhyItWaits } from "./why-it-waits";
 
 export { formatCountdown } from "./gate-panel";
-
-// waitingWarning says why a queued job cannot start: no online runner has the
-// harness its agents run, the labels it targets or the isolation its pipeline
-// needs.
-function waitingWarning(waitingFor: string[], waitingForLabels: string[], waitingForIsolation: Isolation): string {
-  const isolation = isolationNeed(waitingForIsolation);
-  if ([waitingFor.length, waitingForLabels.length, isolation].filter(Boolean).length > 1) return `No online runner has ${runnerNeeds(waitingFor, waitingForLabels, waitingForIsolation)}, which this job requires, so it cannot start. Configure a runner with them and restart the runner.`;
-  if (waitingFor.length) return `No online runner has ${harnessList(waitingFor)}, which this job’s agents run, so it cannot start. Install ${waitingFor.length === 1 ? "it" : "them"} on a runner and restart the runner.`;
-  if (waitingForLabels.length) return `No online runner has ${labelList(waitingForLabels)}, which this job targets, so it cannot start. Add ${waitingForLabels.length === 1 ? "it" : "them"} to a runner in runner.yaml and restart the runner.`;
-  if (isolation) return `No online runner gives ${isolation}, which this job’s pipeline needs, so it cannot start. Connect a runner that gives it, or lower the pipeline’s isolation.`;
-  return "";
-}
 
 // Frame is the page's column while the job loads, or when it cannot be shown.
 function Frame({ children }: { children: ReactNode }) {
@@ -61,7 +48,7 @@ type JobViewProps = {
 // runs. What it does to the job, such as cancelling it, is read back by the
 // page that loaded it, through the cache.
 export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, retrying = false }: JobViewProps) {
-  const { job, history, runs, figures, steps: planned, waitingForHarnesses: waitingFor, waitingForLabels, waitingForIsolation, children, deliveries } = detail;
+  const { job, history, runs, figures, steps: planned, wait, children, deliveries } = detail;
   const [choice, setChoice] = useState(firstChoice);
   const stepColumn = useRef<HTMLDivElement>(null);
   const latest = runs.at(-1);
@@ -83,8 +70,7 @@ export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, re
   const result = [...runs].reverse().map(run => run.report?.summary ?? "").find(Boolean) ?? "";
   const failure = state === "failed" ? failureReason(history) : "";
   const resumable = resumableSteps(state, latest, planned);
-  const warning = waitingWarning(waitingFor, waitingForLabels, waitingForIsolation);
-  const queued = job.waitingForProjectCap ? waitingForPlace(job) : waitingForRunner(waitingFor, waitingForLabels, waitingForIsolation);
+  const queued = waitLine(wait);
   const replies = repliesByRun(history);
   // A reply that a running or paused job has not read waits for its next run.
   const latestView = views.at(-1);
@@ -110,8 +96,7 @@ export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, re
     state === "waiting" && <GatePanel key={`gate:${job.gate?.step ?? ""}`} job={job} canRun={canRun} />,
     state === "needs_you" && <HeldMerge key="held" job={job} />,
     failure && <FailurePanel key="failure" reason={failure} />,
-    (state === "queued" || !runs.length) && <Queued key="queued" words={queued} runsOn={job.runsOn} />,
-    warning && <Notice key="warning" state="attention">{warning}</Notice>,
+    state === "queued" && <WhyItWaits key="wait" wait={wait} />,
   ].filter(Boolean);
 
   return <div data-job-page className="flex min-w-0 flex-col">
@@ -162,13 +147,14 @@ export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, re
   </div>;
 }
 
-// JobPage loads one job and keeps it current from the job's stream. The job is
+// JobPage loads one job and keeps it current from the job's stream, and while
+// it is queued, by asking again for why it waits (useJob). The job is
 // cached under its ID, so a reply for a job someone has left never shows under
 // another, going back to one shows what it last said at once, and anything
 // that changes the job, here or on another screen, asks for it again.
 export function JobPage({ jobID, role = UserRole.ADMIN }: { jobID: string; role?: UserRole }) {
   useLiveJob(jobID);
-  const answer = useQuery(JobService.method.getJob, { jobId: jobID });
+  const answer = useJob(jobID);
   const { retry, retrying } = useRetry(answer.refetch);
   const error = errorText(answer.error);
   const detail = answer.data;

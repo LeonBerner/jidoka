@@ -51,13 +51,6 @@ export function runnerNeeds(harnesses: readonly string[] = [], labels: readonly 
   return [harnessList(harnesses), labelList(labels), isolationNeed(isolation)].filter(Boolean).join(" and ");
 }
 
-// waitingForRunner says what a queued job waits for: any runner, or one with
-// the harnesses, host labels or isolation no online runner has.
-export function waitingForRunner(harnesses: readonly string[] = [], labels: readonly string[] = [], isolation = Isolation.UNSPECIFIED): string {
-  const needs = runnerNeeds(harnesses, labels, isolation);
-  return needs ? `Waiting for a runner with ${needs}` : "Waiting for a runner";
-}
-
 // agentSummary says what runs an agent: its model, or the harness's default
 // model when the agent names none.
 export function agentSummary(agent: Pick<AgentRef, "harness" | "model">): string {

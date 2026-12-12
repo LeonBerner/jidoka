@@ -58,14 +58,14 @@ func TestAProjectAtItsCapLeavesItsNextJobQueuedWhileAnotherProjectsJobRuns(t *te
 	if started(second)() {
 		t.Fatal("the second job started while its project's first job ran")
 	}
-	if waiting := s.job(t, second.Id); waiting.State != jidokav1.JobState_JOB_STATE_QUEUED || waiting.WaitingForProjectCap != 1 {
-		t.Fatalf("the second job is %s waiting for a cap of %d, want queued for its project's cap of 1", waiting.State, waiting.WaitingForProjectCap)
+	if waiting := s.jobDetail(t, second.Id); waiting.Job.State != jidokav1.JobState_JOB_STATE_QUEUED || waiting.Wait.GetReasons()[0].GetProjectCap().GetCap() != 1 {
+		t.Fatalf("the second job is %s and waits for %v, want queued for its project's cap of 1", waiting.Job.State, waiting.Wait)
 	}
 
 	release(first)
 	eventually(t, "the second job to start once the first ended", started(second))
-	if running := s.job(t, second.Id); running.WaitingForProjectCap != 0 {
-		t.Fatalf("the running second job still waits for a cap of %d", running.WaitingForProjectCap)
+	if running := s.jobDetail(t, second.Id); running.Wait != nil {
+		t.Fatalf("the running second job still waits for %v", running.Wait)
 	}
 	release(second)
 	release(other)

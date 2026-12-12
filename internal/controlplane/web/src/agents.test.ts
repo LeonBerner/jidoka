@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { agentSummary, agentTitle, harnessLabel, harnessList, isolationName, labelList, pipelineAgents, waitingForRunner } from "./agents";
+import { agentSummary, agentTitle, harnessLabel, harnessList, isolationName, labelList, pipelineAgents, runnerNeeds } from "./agents";
 import { AgentRefSchema, create, Isolation, pipelineSpec } from "./test-fixtures";
 
 const agentRef = (name: string, harness: string, model = "") => create(AgentRefSchema, { name, harness, model });
@@ -26,17 +26,17 @@ test("a queued job says which harnesses and labels it waits for", () => {
   expect(labelList([])).toBe("");
   expect(labelList(["macos"])).toBe("label macos");
   expect(labelList(["arm64", "gpu", "macos"])).toBe("labels arm64, gpu and macos");
-  expect(waitingForRunner()).toBe("Waiting for a runner");
-  expect(waitingForRunner(["codex"])).toBe("Waiting for a runner with Codex");
-  expect(waitingForRunner([], ["macos"])).toBe("Waiting for a runner with label macos");
-  expect(waitingForRunner(["codex"], ["arm64", "macos"])).toBe("Waiting for a runner with Codex and labels arm64 and macos");
+  expect(runnerNeeds()).toBe("");
+  expect(runnerNeeds(["codex"])).toBe("Codex");
+  expect(runnerNeeds([], ["macos"])).toBe("label macos");
+  expect(runnerNeeds(["codex"], ["arm64", "macos"])).toBe("Codex and labels arm64 and macos");
 });
 
 test("a queued job says which isolation it waits for, and a runner which it gives", () => {
-  expect(waitingForRunner([], [], Isolation.GVISOR)).toBe("Waiting for a runner with at least gVisor isolation");
-  expect(waitingForRunner(["codex"], ["gpu"], Isolation.MICROVM)).toBe("Waiting for a runner with Codex and label gpu and at least microVM isolation");
-  expect(waitingForRunner([], [], Isolation.NONE), "every runner gives none").toBe("Waiting for a runner");
-  expect(waitingForRunner([], [], Isolation.UNSPECIFIED)).toBe("Waiting for a runner");
+  expect(runnerNeeds([], [], Isolation.GVISOR)).toBe("at least gVisor isolation");
+  expect(runnerNeeds(["codex"], ["gpu"], Isolation.MICROVM)).toBe("Codex and label gpu and at least microVM isolation");
+  expect(runnerNeeds([], [], Isolation.NONE), "every runner gives none").toBe("");
+  expect(runnerNeeds([], [], Isolation.UNSPECIFIED)).toBe("");
   expect([Isolation.NONE, Isolation.PROCESS, Isolation.CONTAINER, Isolation.GVISOR, Isolation.MICROVM].map(level => isolationName(level))).toStrictEqual([
     "none", "process", "container", "gvisor", "microvm",
   ]);

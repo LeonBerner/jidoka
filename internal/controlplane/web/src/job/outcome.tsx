@@ -1,5 +1,4 @@
 import React from "react";
-import { Badge } from "@/components/ui/badge";
 import { Disclosure } from "@/components/ui/disclosure";
 import { PanelSection } from "@/components/ui/panel";
 import { StatusIcon } from "@/components/ui/status-icon";
@@ -17,19 +16,6 @@ export function FailurePanel({ reason }: { reason: string }) {
     <PanelSection>
       <p className="max-w-(--size-prose) text-base text-pretty break-words text-text-primary"><Linked text={reason} /></p>
     </PanelSection>
-  </section>;
-}
-
-// Queued is what a job no runner has taken waits for, and the labels a runner
-// needs to take it.
-export function Queued({ words, runsOn }: { words: string; runsOn: string[] }) {
-  return <section data-queued aria-labelledby="job-queued" className="flex min-w-0 flex-col gap-2">
-    <h2 id="job-queued" className="flex items-center gap-2 text-md font-medium text-text-primary">
-      <StatusIcon state="queued" />{words}
-    </h2>
-    {runsOn.length > 0 && <p className="flex flex-wrap items-center gap-2 text-sm text-text-secondary">
-      It needs a runner labelled {runsOn.map(label => <Badge key={label} data-runner-label>{label}</Badge>)}
-    </p>}
   </section>;
 }
 

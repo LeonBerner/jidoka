@@ -12,11 +12,11 @@ import type { AgentRef, Runner, RunnerJob } from "@/gen/jidoka/v1/runners_pb";
 import type { SetupCheck } from "@/gen/jidoka/v1/setup_pb";
 import type { AndonState } from "@/components/ui/status";
 import { durationMillis, timestampMillis } from "@/lib/timestamp";
-import { waitingForRunner } from "../agents";
 import { formatMillis, formatPercent, formatSpend, formatTokens, formatUSD, handsFreeMerges } from "../stats";
 import type { InboxItem } from "../inbox";
-import { failureReason, formatDuration, jobState, waitingForPlace } from "../jobs";
+import { failureReason, formatDuration, jobState } from "../jobs";
 import { stepAndon } from "../job/states";
+import { waitLine } from "../job/wait";
 import { titleOf } from "../new-job";
 import { runnerState } from "../runners/fleet";
 import { jobSteps } from "../step-log";
@@ -146,10 +146,7 @@ export function lampsOf(detail: GetJobResponse, holding?: RunnerJob): Lamp[] {
 
 function doingOf(job: Job, state: LineState, detail?: GetJobResponse, holding?: RunnerJob): Doing | undefined {
   if (state === "waiting_for_ci") return { kind: "checks", pullRequest: job.pullRequest?.number ?? 0 };
-  if (state === "queued") {
-    if (job.waitingForProjectCap) return { kind: "waiting", reason: waitingForPlace(job) };
-    return { kind: "waiting", reason: waitingForRunner(detail?.waitingForHarnesses, detail?.waitingForLabels, detail?.waitingForIsolation) };
-  }
+  if (state === "queued") return { kind: "waiting", reason: waitLine(detail?.wait) };
   if (!holding?.step) return undefined;
   return { kind: "step", step: holding.step, agents: holding.agents, startedAt: holding.stepStartedAt };
 }

@@ -128,6 +128,17 @@ func (f *fixture) jobDetail(t *testing.T, id string) *jidokav1.GetJobResponse {
 	return detail
 }
 
+// lacking is what GetJob says the closest online runner lacks of a queued
+// job's run, or nil when no runner lacking something holds the job back.
+func lacking(detail *jidokav1.GetJobResponse) *jidokav1.RunnerLacks {
+	for _, reason := range detail.GetWait().GetReasons() {
+		if lacks := reason.GetRunnerLacks(); lacks != nil {
+			return lacks
+		}
+	}
+	return nil
+}
+
 // getJob is the job GetJob returns. It fails the test on an error.
 func (f *fixture) getJob(t *testing.T, id string) *jidokav1.Job {
 	t.Helper()

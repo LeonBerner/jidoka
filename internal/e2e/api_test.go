@@ -51,11 +51,17 @@ func (s *system) createJobOn(t *testing.T, repository, key, pipeline, prompt str
 // job reads a job through JobService.GetJob.
 func (s *system) job(t *testing.T, id string) *jidokav1.Job {
 	t.Helper()
+	return s.jobDetail(t, id).Job
+}
+
+// jobDetail is everything GetJob says about a job.
+func (s *system) jobDetail(t *testing.T, id string) *jidokav1.GetJobResponse {
+	t.Helper()
 	response, err := s.jobClient().GetJob(t.Context(), withToken(connect.NewRequest(&jidokav1.GetJobRequest{JobId: id}), s.token))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return response.Msg.Job
+	return response.Msg
 }
 
 func (s *system) rerunJob(t *testing.T, id string) error {

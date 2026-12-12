@@ -230,8 +230,8 @@ so its retries, its resume after a gate and its merge gate run are never held ba
 gives a runner a queued run of a job that holds no place only while its project has a free
 one, and counts the places under a lock on the project (an advisory lock on PostgreSQL; SQLite
 has one writer), so two claims at once never both take the last place. A run held back stays
-queued, and the job page and the board say it waits for its project's cap. When a job stops,
-its change wakes the waiting runners, and the next claim takes the run. A step that
+queued, and the job page, its preview and Home say it waits for its project's cap. When a job
+stops, its change wakes the waiting runners, and the next claim takes the run. A step that
 prints nothing for its `idle_timeout` (15 minutes by default) is stopped so a hung agent frees
 its slot. Jidoka records tokens and cost reported by agents, but does not enforce a spend cap.
 Use your model provider's spend limits.
