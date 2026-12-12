@@ -148,16 +148,6 @@ case "$method $endpoint" in
   payload=$(cat)
   printf '%%s\t%%s\n' "$number" "$payload" >> "$dir/posted"
   echo '{}';;
-"DELETE repos/"*"/git/refs/heads/"*)
-  # A branch is deleted from the test's remote, as on GitHub, which answers 422
-  # for a branch that is not there.
-  branch=${endpoint#repos/*/*/git/refs/heads/}
-  remote=$(cat "$dir/remote" 2>/dev/null)
-  if [ -z "$remote" ] || ! git -C "$remote" rev-parse --verify --quiet "refs/heads/$branch" > /dev/null; then
-    echo '{"message":"Reference does not exist","status":"422"}'
-    echo 'gh: Reference does not exist (HTTP 422)' >&2; exit 1
-  fi
-  git -C "$remote" update-ref -d "refs/heads/$branch";;
 "POST repos/"*"/labels") cat > /dev/null; echo '[]';;
 "DELETE repos/"*"/labels/"*) echo '[]';;
 "GET repos/"*"/permission")

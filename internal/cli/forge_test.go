@@ -120,7 +120,7 @@ func TestPROpenShowsTheScreenshotsBeforeTheRoute(t *testing.T) {
 	if code := Execute(t.Context(), []string{"pr", "open", "--title", "Show retry counts", "--body-file", "-"}, strings.NewReader("Shows retry counts.\n"), &stdout, &stderr, "test"); code != 0 || stdout.String() != "https://github.com/owner/repo/pull/7\n" {
 		t.Fatalf("code = %d, stdout = %q, stderr = %q", code, stdout.String(), stderr.String())
 	}
-	commit := runGitCLI(t, origin, "rev-parse", "refs/heads/jidoka/screenshots/j_1")
+	commit := runGitCLI(t, origin, "rev-parse", "refs/jidoka/screenshots/j_1")
 	raw := "https://github.com/owner/repo/raw/" + commit + "/"
 	want := "Shows retry counts.\n\n## Screenshots\n\n| Screen | Light | Dark |\n| --- | --- | --- |\n" +
 		"| Jobs board | ![Jobs board in light](" + raw + "jobs-light.png) | ![Jobs board in dark](" + raw + "jobs-dark.png) |\n\n" +

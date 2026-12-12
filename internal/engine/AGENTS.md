@@ -14,7 +14,7 @@ pull request they open, and what runners and forges report.
   job triggers and `on_merge`, PR Steward and the merge of a handed-over pull request, the
   factory snapshot each run keeps, an eval's candidate snapshot, and the worker that delivers the outbox: child-job
   triggers, Jidoka's messages on issues, the `notify.webhook` post, what jobs tell their
-  issue trackers, trace spans and the deletion of a job's screenshots branch. Also what a
+  issue trackers and trace spans. Also what a
   lessons pass reads and records (`lessons.go`): the corrections it collects before its run is
   queued, its input at `Assign`, and the plan `Complete` records.
   It owns no table: it works through the jobs store, the runs store, the factory store and the
@@ -125,13 +125,6 @@ pull request they open, and what runners and forges report.
   keeps that run in its trace (`TestARunCancelledWhileItRunsIsExportedWithItsSteps`). `Assign`
   gives each step of a traced job's run its span's `traceparent` (`Step.TraceParent`), named by
   the step's position, the same position the runs store keeps (`traces_test.go`).
-- A `screenshots` row deletes `ship.ScreenshotsBranch(job)` from the forge of the repository the
-  row names (`sendScreenshots`). The branch comes from the row's job, never from its payload, so a
-  row deletes no other branch. Its sender is registered while forges are, like `message`. A
-  branch that is not there counts as deleted, so a job that pushed no screenshots, which is most
-  jobs, delivers its row on the first send, and a row sent again after a crash converges
-  (`screenshots_test.go`). A repository no forge serves, or a refusal the forge calls permanent,
-  ends the row with its error kept; any other failure is retried with the outbox's backoff.
 - A lessons pass is a pipeline with a step whose whole command is `jidoka lessons plan`
   (`runnerv1.IsLessonsPlanStep`). `advance` collects its corrections before its run is queued,
   and an error there backs the workflow off without queuing it. Collecting settles each proposed

@@ -406,13 +406,8 @@ the row's key decides the outcome:
 | `tracker` | Linear, with the comment ID derived from the key | no duplicate |
 | `tracker` | GitHub Issues or Forgejo issues | at most one duplicate, because comments take no key |
 | `trace` | the OTLP collector at `telemetry.otlp_endpoint` | the spans are sent again with the same IDs, because OTLP has no idempotency key |
-| `screenshots` | the job's forge, deleting `jidoka/screenshots/<job id>` | no harm, because a branch that is gone counts as deleted |
 
-Moving a tracker issue to a state is idempotent, so only its comments can repeat. A
-`screenshots` row deletes a job's screenshots branch once nothing shows the screenshots: when
-the job moves into done, or into failed or cancelled with no open pull request, or, for a job that
-ended with its pull request open, when that pull request merges or closes. Most jobs never pushed
-screenshots, so the delete usually finds nothing, which counts as delivered.
+Moving a tracker issue to a state is idempotent, so only its comments can repeat.
 
 ## Runners
 
@@ -503,7 +498,7 @@ internal/traces        a job as one OpenTelemetry trace: the span model, derived
 internal/database      opens SQLite or PostgreSQL, migrates the schema, and hands out the pool and transactions that each module's generated queries run on; it owns the leader leases and no module's tables
 internal/identity      owns users, sessions, invites, API tokens and the state of a GitHub sign-in
 internal/fleet         owns the runners: what each machine or cluster that asks for work last said about itself
-internal/engine        the durable orchestrator (a DBOS workflow per job), run queue, leases, PR Steward, eval candidates, the lessons a lessons pass reads and records, and the worker that delivers the outbox (child jobs, messages on issues, the webhook, tracker updates, trace spans, screenshot branches to delete); turns what runners and forges report into events
+internal/engine        the durable orchestrator (a DBOS workflow per job), run queue, leases, PR Steward, eval candidates, the lessons a lessons pass reads and records, and the worker that delivers the outbox (child jobs, messages on issues, the webhook, tracker updates, trace spans); turns what runners and forges report into events
 
 internal/ship          merge-gate evaluation, check watcher, branch updates and merge handoff
 internal/sources       schedules, Linear poller and the single intake path

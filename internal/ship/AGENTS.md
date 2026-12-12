@@ -16,7 +16,7 @@ tripwire, and the rules for when a pull request may merge.
   reader, and `AddRoute`, which ends a pull request's body with the route. The names it takes
   are the skill's file names (`TestRouteNamesMatchTheCoreSkill`).
 - The screens a route lists: `AddScreenshots`, which pushes their screenshots from the control
-  directory's `screenshots/` to `ScreenshotsBranch` and shows them in the pull request's body.
+  directory's `screenshots/` to `ScreenshotsRef` and shows them in the pull request's body.
 
 ## Invariants
 

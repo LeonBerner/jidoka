@@ -61,21 +61,24 @@ func addScreenshots(t *testing.T, workspace, control string, log io.Writer) stri
 	})
 }
 
-// The pull request shows each screen in light and dark from a branch of the
-// job's own, which holds the screenshots and nothing else, and the
-// workspace's change stays as it was.
+// The pull request shows each screen in light and dark from a ref of the
+// job's own, which holds the screenshots and nothing else and is no branch,
+// and the workspace's change stays as it was.
 func TestAPullRequestShowsTheScreenshotsTheRouteLists(t *testing.T) {
 	origin, workspace, control := screenshotJob(t, jobsRoute, "jobs-light.png", "jobs-dark.png")
 	body := addScreenshots(t, workspace, control, io.Discard)
 
-	commit := run(t, origin, "rev-parse", "refs/heads/jidoka/screenshots/j_1")
+	commit := run(t, origin, "rev-parse", "refs/jidoka/screenshots/j_1")
 	want := "## Summary\n\nShows retry counts.\n\n## Screenshots\n\n| Screen | Light | Dark |\n| --- | --- | --- |\n" +
 		"| Jobs board | ![Jobs board in light](https://forge.test/raw/" + commit + "/jobs-light.png) | ![Jobs board in dark](https://forge.test/raw/" + commit + "/jobs-dark.png) |\n"
 	if body != want {
 		t.Fatalf("body =\n%s\nwant\n%s", body, want)
 	}
 	if files := run(t, origin, "ls-tree", "--name-only", commit); files != "jobs-dark.png\njobs-light.png" {
-		t.Fatalf("the branch holds %q", files)
+		t.Fatalf("the ref holds %q", files)
+	}
+	if branches := run(t, origin, "branch", "--contains", commit); branches != "" {
+		t.Fatalf("the screenshots are on the branches %q", branches)
 	}
 	if light := run(t, origin, "cat-file", "blob", commit+":jobs-light.png"); light != string(pngSignature)+"jobs-light.png" {
 		t.Fatalf("jobs-light.png holds %q", light)
@@ -94,16 +97,16 @@ func TestAPullRequestShowsTheScreenshotsTheRouteLists(t *testing.T) {
 	}
 }
 
-// A later run replaces what the branch held, so its pull request shows the
+// A later run replaces what the ref held, so its pull request shows the
 // screenshots it took.
 func TestScreenshotsReplaceTheOnesAnEarlierRunPushed(t *testing.T) {
 	origin, workspace, control := screenshotJob(t, jobsRoute, "jobs-light.png", "jobs-dark.png")
 	addScreenshots(t, workspace, control, io.Discard)
-	first := run(t, origin, "rev-parse", "refs/heads/jidoka/screenshots/j_1")
+	first := run(t, origin, "rev-parse", "refs/jidoka/screenshots/j_1")
 	write(t, filepath.Join(control, ScreenshotsDir, "jobs-dark.png"), string(pngSignature)+"darker")
 
 	body := addScreenshots(t, workspace, control, io.Discard)
-	second := run(t, origin, "rev-parse", "refs/heads/jidoka/screenshots/j_1")
+	second := run(t, origin, "rev-parse", "refs/jidoka/screenshots/j_1")
 	if second == first || !strings.Contains(body, second+"/jobs-dark.png") {
 		t.Fatalf("first = %s, second = %s, body:\n%s", first, second, body)
 	}
@@ -138,13 +141,13 @@ func TestScreenshotsThatCannotBeShownSayWhy(t *testing.T) {
 		{name: "too large", setup: func(t *testing.T, _, control string) {
 			write(t, filepath.Join(control, ScreenshotsDir, "jobs-dark.png"), string(pngSignature)+strings.Repeat("x", maxScreenshotBytes))
 		}, want: "the screenshot jobs-dark.png is larger than 5 MiB"},
-		{name: "no job", jobID: "-", want: "the step has no job ID to name their branch after"},
+		{name: "no job", jobID: "-", want: "the step has no job ID to name their ref after"},
 		{name: "rejected", setup: func(t *testing.T, origin, _ string) {
 			hook := filepath.Join(origin, "hooks", "pre-receive")
 			if err := os.WriteFile(hook, []byte("#!/bin/sh\necho 'no screenshots here' >&2\nexit 1\n"), 0o700); err != nil {
 				t.Fatal(err)
 			}
-		}, want: "they could not be pushed to jidoka/screenshots/j_1"},
+		}, want: "they could not be pushed to refs/jidoka/screenshots/j_1"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			origin, workspace, control := screenshotJob(t, jobsRoute, "jobs-light.png", "jobs-dark.png")
@@ -164,8 +167,8 @@ func TestScreenshotsThatCannotBeShownSayWhy(t *testing.T) {
 			if body != want {
 				t.Fatalf("body =\n%s\nwant\n%s", body, want)
 			}
-			if branches := run(t, origin, "branch", "--list", "jidoka/screenshots/*"); branches != "" {
-				t.Fatalf("pushed %q", branches)
+			if refs := run(t, origin, "for-each-ref", "refs/jidoka"); refs != "" {
+				t.Fatalf("pushed %q", refs)
 			}
 			if test.name == "rejected" && !strings.Contains(log.String(), "no screenshots here") {
 				t.Fatalf("log = %q, want what the remote said", log.String())

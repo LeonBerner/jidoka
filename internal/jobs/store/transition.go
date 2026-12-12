@@ -97,8 +97,6 @@ func (s *Store) record(ctx context.Context, tx transaction, job Job, next jobs.J
 			owed = append(owed, outbound{effect: i, kind: DeliverTrace, key: key, payload: message})
 		case jobs.Notify:
 			owed = append(owed, outbound{effect: i, kind: DeliverWebhook, payload: notice(job, next, effect.Reason)})
-		case jobs.DropScreenshots:
-			owed = append(owed, outbound{effect: i, kind: DeliverScreenshots, payload: ScreenshotsMessage{Repo: job.Repo}})
 		case jobs.RecordTouch:
 			err = tx.InsertTouch(ctx, sqlitedb.InsertTouchParams{JobID: job.ID, Kind: string(effect.Touch), Author: effect.By, At: database.Stamp(now)})
 		case jobs.ForgetTouches:
