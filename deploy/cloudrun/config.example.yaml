@@ -6,14 +6,16 @@
 server:
   public_url: https://jidoka.example.com
   # Jidoka reads X-Forwarded-For only on a request from one of these, and from
-  # the right passes over each entry that is one of these. Only Google's front
-  # end reaches a Cloud Run container, and Google documents no address it
-  # connects from, so trust the ranges no internet client can send from, and
-  # narrow them to the front end's once the audit log's peer shows it. Behind
-  # an external Application Load Balancer, add its forwarding rule's IP
-  # address, which it writes after the client's.
-  trusted_proxies: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10,
-                    169.254.0.0/16, 127.0.0.0/8, "fc00::/7", "fe80::/10", "::1"]
+  # the right passes over each entry that is one of these. Trust only the
+  # proxies' own addresses, never a range your clients also use: a client in
+  # the VPC, such as a runner VM, would be passed over and could name any
+  # address. Google documents no address its front end connects to a Cloud Run
+  # container from, so this guesses link-local, which no VPC client can send
+  # from. If the guess is wrong, every person counts as the front end and the
+  # log names its address once; check that it is the audit log's peer and put
+  # that address here. Behind an external Application Load Balancer, add its
+  # forwarding rule's IP address, which it writes after the client's.
+  trusted_proxies: [169.254.0.0/16]
 
 auth:
   # Set JIDOKA_BOOTSTRAP_ADMIN=github-id:<your GitHub user ID> on first deploy to become

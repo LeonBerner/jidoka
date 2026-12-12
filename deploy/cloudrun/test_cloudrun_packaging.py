@@ -48,6 +48,9 @@ class CloudRunPackagingTests(unittest.TestCase):
         self.assertIn("trusted_proxies: [", example_cfg)
         self.assertIn("forwarding rule's IP", example_cfg)
         self.assertNotIn("trusted_proxy_hops", example_cfg)
+        # A private range a VPC client also uses would let it name any address.
+        for client_range in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10"):
+            self.assertNotIn(client_range, example_cfg)
         self.assertIn("private_key_file: /secrets/github-app.pem", example_cfg)
         for secret_key in ("client_secret:", "database:", "mch_", "ghp_"):
             self.assertNotIn(secret_key, example_cfg)
