@@ -17,7 +17,6 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/insights"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
@@ -229,16 +228,44 @@ func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.Ge
 			response.Deliveries = append(response.Deliveries, message)
 		}
 	}
-	if len(history) > 0 && history[len(history)-1].Status == runs.Queued {
-		runners, err := s.fleet.Runners(ctx)
+	if response.Job.State == jidokav1.JobState_JOB_STATE_QUEUED {
+		wait, err := s.engine.Wait(ctx, record)
 		if err != nil {
 			return nil, apiError(err)
 		}
-		missing := engine.WaitingFor(loaded, fleet.Online(runners, s.now()), record.Agent, record.Harness, record.Model, record.RunsOn)
-		response.WaitingForHarnesses, response.WaitingForLabels = missing.Harnesses, missing.Labels
-		response.WaitingForIsolation = neededIsolation(missing.Isolation)
+		response.Wait = queueWait(wait)
+		for _, reason := range wait.Reasons {
+			if lacks, ok := reason.(engine.RunnerLacks); ok {
+				response.WaitingForHarnesses, response.WaitingForLabels = lacks.Harnesses, lacks.Labels
+				response.WaitingForIsolation = neededIsolation(lacks.Isolation)
+			}
+		}
 	}
 	return connect.NewResponse(response), nil
+}
+
+// queueWait is why a queued job waits, as the API sends it.
+func queueWait(wait engine.Wait) *jidokav1.QueueWait {
+	message := &jidokav1.QueueWait{FailsAt: timestampPointer(wait.FailsAt)}
+	for _, reason := range wait.Reasons {
+		sent := &jidokav1.WaitReason{}
+		switch reason := reason.(type) {
+		case engine.NoRunnerOnline:
+			sent.Reason = &jidokav1.WaitReason_NoRunnerOnline{NoRunnerOnline: &jidokav1.NoRunnerOnline{}}
+		case engine.RunnerLacks:
+			sent.Reason = &jidokav1.WaitReason_RunnerLacks{RunnerLacks: &jidokav1.RunnerLacks{Harnesses: reason.Harnesses, Labels: reason.Labels, Isolation: neededIsolation(reason.Isolation)}}
+		case engine.ProjectCap:
+			sent.Reason = &jidokav1.WaitReason_ProjectCap{ProjectCap: &jidokav1.ProjectCap{Repository: reason.Repo, Cap: int32(reason.Cap), Held: int32(reason.Held)}}
+		case engine.RunnersBusy:
+			sent.Reason = &jidokav1.WaitReason_RunnersBusy{RunnersBusy: &jidokav1.RunnersBusy{Runners: reason.Runners}}
+		case engine.RetryBackoff:
+			sent.Reason = &jidokav1.WaitReason_RetryBackoff{RetryBackoff: &jidokav1.RetryBackoff{RetryAt: timestamp(reason.At)}}
+		case engine.CandidateUnread:
+			sent.Reason = &jidokav1.WaitReason_CandidateUnread{CandidateUnread: &jidokav1.CandidateUnread{}}
+		}
+		message.Reasons = append(message.Reasons, sent)
+	}
+	return message
 }
 
 func (a jobAPI) CancelJob(ctx context.Context, request *connect.Request[jidokav1.CancelJobRequest]) (*connect.Response[jidokav1.CancelJobResponse], error) {

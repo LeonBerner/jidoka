@@ -69,21 +69,24 @@ func TestAJobFailsWhenNoRunnerTakesItsRunInTime(t *testing.T) {
 		name     string
 		pipeline factory.Pipeline
 		runner   *runnerv1.Hello
-		why      string
+		// busy has the runner take a run of another job first.
+		busy bool
+		why  string
 	}{
-		{"no runner is online", withQueueTimeout(testPipeline(), 30*time.Minute), nil, "no runner was online"},
-		{"no runner has its label", waitsForAGPU(30 * time.Minute), &runnerv1.Hello{Harnesses: steps.Harnesses, Labels: []string{"arm64"}, Kind: "local", Slots: 1}, "no online runner has label gpu"},
+		{"no runner is online", withQueueTimeout(testPipeline(), 30*time.Minute), nil, false, "no runner was online"},
+		{"no runner has its label", waitsForAGPU(30 * time.Minute), &runnerv1.Hello{Harnesses: steps.Harnesses, Labels: []string{"arm64"}, Kind: "local", Slots: 1}, false, "no online runner has label gpu"},
 		{"no runner has its harness", func() factory.Pipeline {
 			pipeline := withQueueTimeout(testPipeline(), 30*time.Minute)
 			pipeline.Steps[1].Run = "jidoka agent implement"
 			return pipeline
-		}(), &runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness, "claude"}, Probed: true, Kind: "local", Slots: 1}, "no online runner has harness codex"},
+		}(), &runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness, "claude"}, Probed: true, Kind: "local", Slots: 1}, false, "no online runner has harness codex"},
 		{"no runner gives its isolation", func() factory.Pipeline {
 			pipeline := withQueueTimeout(testPipeline(), 30*time.Minute)
 			pipeline.Isolation = runnerv1.IsolationGVisor
 			return pipeline
-		}(), &runnerv1.Hello{Harnesses: steps.Harnesses, Isolation: runnerv1.IsolationContainer, Kind: "docker", Slots: 1}, "no online runner has at least gvisor isolation"},
-		{"every runner that could take it is busy", withQueueTimeout(testPipeline(), 30*time.Minute), &steps, "every online runner that could take it was busy"},
+		}(), &runnerv1.Hello{Harnesses: steps.Harnesses, Isolation: runnerv1.IsolationContainer, Kind: "docker", Slots: 1}, false, "no online runner has at least gvisor isolation"},
+		{"every runner that could take it is busy", withQueueTimeout(testPipeline(), 30*time.Minute), &steps, true, "every online runner that could take it was busy"},
+		{"a runner that could take it does not ask", withQueueTimeout(testPipeline(), 30*time.Minute), &steps, false, "no runner that could take it asked for it"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			e := newEngine(t)
@@ -91,6 +94,9 @@ func TestAJobFailsWhenNoRunnerTakesItsRunInTime(t *testing.T) {
 			e.Factory.Agents = map[string]harness.Agent{"implement": {Name: "implement", Harness: "codex"}}
 			now := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
 			clockAt(e, &now)
+			if test.busy {
+				occupy(t, e, "runner-1", *test.runner)
+			}
 			job := newJob(t, e, "api")
 			advance(t, e, job.ID)
 			deadline := queuedRun(t, e, job.ID).QueueTimeoutAt

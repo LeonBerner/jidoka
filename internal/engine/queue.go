@@ -6,57 +6,225 @@ import (
 	"fmt"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// WaitingFor is what keeps every online runner from taking a job of this
-// pipeline and job-level overrides. It is empty when an online runner can take
-// one, when no runner is online, or when the pipeline is gone, since such a
-// job is claimed only to fail.
-func WaitingFor(loaded *factory.Factory, online []fleet.Runner, pipelineName, harnessName, model string, jobRunsOn []string) fleet.Needs {
-	if loaded == nil {
-		return fleet.Needs{}
+// runNeeds is what a runner needs to take run, a run of job, as the factory
+// of cfg says: the labels of the job and its pipeline, the pipeline's
+// isolation, and the harnesses of the part of the pipeline the run carries
+// out. A run whose pipeline, or whose merge gate run, is gone needs nothing,
+// because it is claimed only to fail.
+func runNeeds(cfg *runConfig, job jobstore.Job, run runstore.Run) fleet.Needs {
+	if cfg.factory == nil {
+		return fleet.Needs{Labels: job.RunsOn}
 	}
-	pipeline, ok := loaded.Pipeline(pipelineName)
+	pipeline, ok := cfg.factory.Pipeline(job.Agent)
 	if !ok {
 		return fleet.Needs{}
 	}
-	return fleet.Lacking(online, fleet.Needs{
-		Harnesses: loaded.Needs(pipeline.WithOverride(harnessName, model)),
-		Labels:    EffectiveRunsOn(pipeline, jobRunsOn),
-		Isolation: pipeline.Isolation,
-	})
-}
-
-// wait is why no runner takes a queued run: no runner is online, or the
-// closest online runner lacks what the run needs, or the run's project runs as
-// many jobs as its cap allows, or, when none of these holds, every runner that
-// could take it is busy. A job whose run waits past its queue timeout fails
-// with it.
-type wait struct {
-	online int
-	lacks  fleet.Needs
-	// repo is the run's project, and cap its cap when its jobs hold every
-	// place, or 0.
-	repo string
-	cap  int
-}
-
-func (w wait) String() string {
-	switch {
-	case w.online == 0:
-		return "no runner was online"
-	case w.lacks.Count() > 0:
-		return "no online runner has " + w.lacks.String()
-	case w.cap == 1:
-		return w.repo + " was at its cap of 1 running job"
-	case w.cap > 1:
-		return fmt.Sprintf("%s was at its cap of %d running jobs", w.repo, w.cap)
+	part, ok := runPart(pipeline.WithOverride(job.Harness, job.Model), run)
+	if !ok {
+		return fleet.Needs{}
 	}
-	return "every online runner that could take it was busy"
+	return fleet.Needs{
+		Harnesses: cfg.factory.Needs(part),
+		Labels:    EffectiveRunsOn(pipeline, job.RunsOn),
+		Isolation: pipeline.Isolation,
+	}
+}
+
+// candidateUnread says whether a run of job waits for its eval candidate,
+// which resolveConfig could not read for the reason fallback gives, and a
+// later read may.
+func candidateUnread(job jobstore.Job, fallback error) bool {
+	return job.Eval && fallback != nil && candidateLost(fallback) == ""
+}
+
+// Wait is why a job that shows as queued has no runner yet, as a claim would
+// decide it now.
+type Wait struct {
+	// Reasons hold the job back, what lasts longest first: at most one about
+	// the runners, the eval candidate or the retry, and the project's cap
+	// when that holds too. Busy runners free up by themselves, so a cap comes
+	// before them. It is empty when nothing holds the job back, and a runner
+	// takes it within seconds.
+	Reasons []WaitReason
+	// FailsAt is when the job fails if no runner has taken its run by then.
+	// It is nil when the run waits without limit, or no run is queued yet.
+	FailsAt *time.Time
+}
+
+// String says why the job waits, for the sentence it fails with when its run
+// waits past its queue timeout: the first reason.
+func (w Wait) String() string {
+	if len(w.Reasons) == 0 {
+		return "no runner that could take it asked for it"
+	}
+	return w.Reasons[0].String()
+}
+
+// WaitReason is one thing that holds a queued job back: NoRunnerOnline,
+// RunnerLacks, ProjectCap, RunnersBusy, RetryBackoff or CandidateUnread.
+type WaitReason interface {
+	String() string
+	waitReason()
+}
+
+// NoRunnerOnline is a job no runner can take, because none is online.
+type NoRunnerOnline struct{}
+
+// RunnerLacks is a job no online runner can take: what the closest one lacks
+// of what its run needs.
+type RunnerLacks struct{ fleet.Needs }
+
+// ProjectCap is a job that holds none of its project's places while the
+// project's jobs hold every one its cap allows.
+type ProjectCap struct{ jobstore.PlaceWait }
+
+// RunnersBusy is a job that the named online runners could take, but each runs
+// as many runs as it has slots.
+type RunnersBusy struct{ Runners []string }
+
+// RetryBackoff is a job that runs again by itself at At, once the backoff of
+// its retry has passed.
+type RetryBackoff struct{ At time.Time }
+
+// CandidateUnread is an eval job whose candidate factory could not be read
+// yet, so no runner is given its run until it can.
+type CandidateUnread struct{}
+
+func (NoRunnerOnline) waitReason()  {}
+func (RunnerLacks) waitReason()     {}
+func (ProjectCap) waitReason()      {}
+func (RunnersBusy) waitReason()     {}
+func (RetryBackoff) waitReason()    {}
+func (CandidateUnread) waitReason() {}
+
+func (NoRunnerOnline) String() string { return "no runner was online" }
+func (r RunnerLacks) String() string  { return "no online runner has " + r.Needs.String() }
+func (RunnersBusy) String() string    { return "every online runner that could take it was busy" }
+func (CandidateUnread) String() string {
+	return "its candidate factory could not be read"
+}
+func (r RetryBackoff) String() string {
+	return "it waits to retry until " + r.At.UTC().Format(time.RFC3339)
+}
+func (c ProjectCap) String() string {
+	if c.Cap == 1 {
+		return c.Repo + " was at its cap of 1 running job"
+	}
+	return fmt.Sprintf("%s was at its cap of %d running jobs", c.Repo, c.Cap)
+}
+
+// Wait is why job, which shows as queued, has no runner yet: what Assign
+// checks, against the runners online now, the factory its run was queued with
+// and its project's cap.
+func (e *Engine) Wait(ctx context.Context, job jobstore.Job) (Wait, error) {
+	if _, waits := e.waitsToRetry(job); waits {
+		return Wait{Reasons: []WaitReason{RetryBackoff{At: *job.RetryAt}}}, nil
+	}
+	run, queued, err := e.Runs.QueuedFor(ctx, job.ID)
+	if err != nil || !queued {
+		return Wait{}, err
+	}
+	return e.waitOf(ctx, job, run)
+}
+
+// waitOf is why run, the queued run of job, has no runner yet.
+func (e *Engine) waitOf(ctx context.Context, job jobstore.Job, run runstore.Run) (Wait, error) {
+	runner, err := e.runnerReason(ctx, job, run)
+	if err != nil {
+		return Wait{}, err
+	}
+	caps, err := e.projectCaps(ctx)
+	if err != nil {
+		return Wait{}, err
+	}
+	place, err := e.Store.WaitsForPlace(ctx, job, caps)
+	if err != nil {
+		return Wait{}, err
+	}
+	wait := Wait{FailsAt: run.QueueTimeoutAt}
+	if runner != nil {
+		wait.Reasons = append(wait.Reasons, runner)
+	}
+	if place != nil {
+		wait.Reasons = append(wait.Reasons, ProjectCap{*place})
+		if _, busy := runner.(RunnersBusy); busy {
+			wait.Reasons[0], wait.Reasons[1] = wait.Reasons[1], wait.Reasons[0]
+		}
+	}
+	return wait, nil
+}
+
+// runnerReason is what keeps the runners online now from run, the queued run
+// of job, as Assign decides it with the factory the run was queued with. It is
+// nil when one of them would take the run when it next asks.
+func (e *Engine) runnerReason(ctx context.Context, job jobstore.Job, run runstore.Run) (WaitReason, error) {
+	runners, err := e.Fleet.Runners(ctx)
+	if err != nil {
+		return nil, err
+	}
+	online := fleet.Online(runners, e.now())
+	if len(online) == 0 {
+		return NoRunnerOnline{}, nil
+	}
+	cfg, fallback := e.resolveConfig(ctx, run)
+	if candidateUnread(job, fallback) {
+		return CandidateUnread{}, nil
+	}
+	needs := runNeeds(cfg, job, run)
+	if lacks := fleet.Lacking(online, needs); lacks.Count() > 0 {
+		return RunnerLacks{lacks}, nil
+	}
+	running, err := e.Runs.Running(ctx)
+	if err != nil {
+		return nil, err
+	}
+	taken := map[string]int{}
+	for _, held := range running {
+		taken[held.Runner]++
+	}
+	var busy RunnersBusy
+	for _, runner := range online {
+		if needs.LackedBy(runner).Count() > 0 {
+			continue
+		}
+		if taken[runner.Name] < runner.Slots {
+			return nil, nil
+		}
+		busy.Runners = append(busy.Runners, runner.Name)
+	}
+	return busy, nil
+}
+
+// Blocked is what the closest of online lacks of each queued run that none of
+// them can take, as Assign decides with the factory the run was queued with.
+// It is empty when no runner is online, since then any runner would do.
+func (e *Engine) Blocked(ctx context.Context, online []fleet.Runner) ([]fleet.Needs, error) {
+	if len(online) == 0 {
+		return nil, nil
+	}
+	queue, err := e.Store.Queue(ctx, []string{runnerv1.StepsHarness})
+	if err != nil {
+		return nil, err
+	}
+	var blocked []fleet.Needs
+	for _, queued := range queue {
+		cfg, fallback := e.resolveConfig(ctx, queued.Run)
+		if candidateUnread(queued.Job, fallback) {
+			continue
+		}
+		if lacks := fleet.Lacking(online, runNeeds(cfg, queued.Job, queued.Run)); lacks.Count() > 0 {
+			blocked = append(blocked, lacks)
+		}
+	}
+	return blocked, nil
 }
 
 // queueTimeout is how long a run of pipeline may wait for a runner: the
@@ -85,11 +253,15 @@ func (e *Engine) expireQueue(ctx context.Context, jobID string) (time.Duration, 
 	if left := run.QueueTimeoutAt.Sub(now); left > 0 {
 		return min(left, e.recheck), nil
 	}
-	reason, err := e.waitedFor(ctx, run)
+	job, err := e.Store.Job(ctx, run.JobID)
 	if err != nil {
 		return tickInterval, err
 	}
-	timedOut := jobs.QueueTimedOut{Reason: reason}
+	wait, err := e.waitOf(ctx, job, run)
+	if err != nil {
+		return tickInterval, err
+	}
+	timedOut := jobs.QueueTimedOut{Reason: wait.String()}
 	if run.QueuedAt != nil {
 		timedOut.Timeout = run.QueueTimeoutAt.Sub(*run.QueuedAt)
 	}
@@ -98,28 +270,4 @@ func (e *Engine) expireQueue(ctx context.Context, jobID string) (time.Duration, 
 		return tickInterval, err
 	}
 	return e.recheck, nil
-}
-
-// waitedFor says why no runner took a queued run, as the Runners page and the
-// job page do, with the factory the run was queued with.
-func (e *Engine) waitedFor(ctx context.Context, run runstore.Run) (string, error) {
-	job, err := e.Store.Job(ctx, run.JobID)
-	if err != nil {
-		return "", err
-	}
-	runners, err := e.Fleet.Runners(ctx)
-	if err != nil {
-		return "", err
-	}
-	online := fleet.Online(runners, e.now())
-	lacks := WaitingFor(e.FactoryForRun(ctx, run), online, job.Agent, job.Harness, job.Model, job.RunsOn)
-	caps, err := e.projectCaps(ctx)
-	if err != nil {
-		return "", err
-	}
-	held, err := e.Store.Places(ctx)
-	if err != nil {
-		return "", err
-	}
-	return wait{online: len(online), lacks: lacks, repo: job.Repo, cap: caps.WaitsFor(job, held)}.String(), nil
 }

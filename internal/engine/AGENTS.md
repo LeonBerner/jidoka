@@ -9,7 +9,7 @@ pull request they open, and what runners and forges report.
   which runs each job as a DBOS Transact workflow
   ([ADR 0013](../../docs/adr/0013-durable-execution-with-dbos.md)), and the one step each workflow
   takes, `Engine.Advance` (`advance.go`), with the store commands it wraps (`orchestrator.go`). Also
-  assigning runs to runners, what a queued run waits for (`WaitingFor`) and its queue timeout
+  assigning runs to runners, why a queued job waits (`Wait`) and its queue timeout
   (`queue.go`), leases and heartbeats, run completion, linked
   job triggers and `on_merge`, PR Steward and the merge of a handed-over pull request, the
   factory snapshot each run keeps, an eval's candidate snapshot, and the worker that delivers the outbox: child-job
@@ -45,15 +45,22 @@ pull request they open, and what runners and forges report.
   never moves it. Once that passes, `queueRun` times the run out through `jobstore.TimeOutQueue`,
   which takes the job's row as a claim does and cancels the run only while it is queued, so a
   runner that claimed it first keeps it (`queue_test.go`,
-  `TestADurableQueueTimesOutOnceAcrossARestart`). The job fails with what no online runner had,
-  from `WaitingFor`, the check the Runners page and the job page use, read against the factory
-  the run was queued with.
+  `TestADurableQueueTimesOutOnceAcrossARestart`). The job fails with the first reason `Wait`
+  gives.
+- What a run needs of a runner is `runNeeds`, read against the factory the run was queued with:
+  the labels, the isolation and the harnesses of the run's part (`runPart`). A run claimed only
+  to fail needs nothing. `Assign` takes a run only when the asking runner lacks none of it, the
+  Runners page's `Blocked` groups the runs no online runner has it for, and `Wait`, which the job
+  page reads, names why a job has no runner: no runner online, what the closest one lacks, an
+  eval candidate not read yet, the project's cap (`jobstore.WaitsForPlace`, the test a claim
+  makes), every runner that could take it busy, or a retry's backoff. `Wait` names nothing
+  exactly when a free runner that asks takes the run (`wait_test.go`).
 - `Assign` reads each project's cap at every claim (`Options.ProjectCaps`, which the control
   plane builds from `config.yaml`'s `projects` and the projects added in the web app) and hands
   it to `jobstore.ClaimRun`, which holds back a run of a job with no place while its project's
   jobs hold every one. A merge gate run belongs to a job that holds its place, so it is claimed
   at the cap (`project_cap_test.go`). A run that waits for its project's cap past its queue
-  timeout fails its job, which names the cap (`wait`).
+  timeout fails its job, which names the cap (`Wait`).
 - A run whose lease ran out ends through `jobstore.ExpireLease`, as a run whose runner was
   lost, in the transaction that applies it to its job, so its job retries as after any lost
   runner (`leases.go`). The leader looks for such runs every second, outside any workflow,

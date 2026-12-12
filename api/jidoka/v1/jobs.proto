@@ -453,7 +453,90 @@ message GetJobResponse {
   // when it keeps a queued run from starting because the closest online runner
   // gives less. It is unspecified otherwise.
   Isolation waiting_for_isolation = 10;
+  // wait says why the job has no runner yet, as a claim would decide it now.
+  // It is unset unless the job is queued.
+  QueueWait wait = 11;
 }
+
+// QueueWait is why a queued job has no runner yet.
+message QueueWait {
+  // reasons hold the job back, what lasts longest first: at most one of
+  // no_runner_online, runner_lacks, runners_busy, retry_backoff and
+  // candidate_unread, and project_cap when that holds too. It is empty when
+  // nothing holds the job back, and a runner takes it within seconds.
+  repeated WaitReason reasons = 1;
+  // fails_at is when the job fails if no runner has taken its run by then, the
+  // run's queue timeout. It is unset when the run waits without limit, or no
+  // run is queued yet.
+  google.protobuf.Timestamp fails_at = 2;
+}
+
+// WaitReason is one thing that holds a queued job back.
+message WaitReason {
+  // reason is what holds it back. A reason this version does not know leaves
+  // it unset.
+  oneof reason {
+    // no_runner_online is set when no runner is online.
+    NoRunnerOnline no_runner_online = 1;
+    // runner_lacks is what the closest online runner lacks of what the run
+    // needs, when no online runner has it all.
+    RunnerLacks runner_lacks = 2;
+    // project_cap is set when the job holds none of its project's places and
+    // the project's jobs hold every one its cap allows.
+    ProjectCap project_cap = 3;
+    // runners_busy names the online runners that could take the run, when each
+    // runs as many runs as it has slots.
+    RunnersBusy runners_busy = 4;
+    // retry_backoff is set while the job waits out the backoff of its retry,
+    // before its next run is queued.
+    RetryBackoff retry_backoff = 5;
+    // candidate_unread is set when an eval job's candidate factory could not be
+    // read yet, so no runner is given its run until it can.
+    CandidateUnread candidate_unread = 6;
+  }
+}
+
+// NoRunnerOnline says no runner is online to take the run.
+message NoRunnerOnline {}
+
+// RunnerLacks is what the closest online runner lacks of what a queued run
+// needs.
+message RunnerLacks {
+  // harnesses names the harnesses the run's agents need and the runner lacks.
+  repeated string harnesses = 1;
+  // labels names the host labels the run needs and the runner lacks.
+  repeated string labels = 2;
+  // isolation is the least isolation the job's pipeline needs, when the runner
+  // gives less. It is unspecified otherwise.
+  Isolation isolation = 3;
+}
+
+// ProjectCap is a project cap that holds a job back.
+message ProjectCap {
+  // repository is the job's project, as "owner/name".
+  string repository = 1;
+  // cap is how many of the project's jobs may run at once.
+  int32 cap = 2;
+  // held is how many of the project's places its jobs hold, as many as cap or
+  // more.
+  int32 held = 3;
+}
+
+// RunnersBusy names the online runners that could take a queued run, each of
+// which runs as many runs as it has slots.
+message RunnersBusy {
+  // runners are the runners' names, as ListRunners reports them.
+  repeated string runners = 1;
+}
+
+// RetryBackoff is a job's wait for its retry.
+message RetryBackoff {
+  // retry_at is when the job runs again by itself.
+  google.protobuf.Timestamp retry_at = 1;
+}
+
+// CandidateUnread says an eval job's candidate factory could not be read yet.
+message CandidateUnread {}
 
 // Delivery is a message Jidoka sends outside itself for a job, such as a
 // comment on its issue, and has not delivered. Jidoka tries again until the

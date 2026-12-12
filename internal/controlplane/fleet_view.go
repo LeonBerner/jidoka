@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
@@ -43,31 +42,26 @@ func (s *Server) fleetView(ctx context.Context) (fleetView, error) {
 		return fleetView{}, err
 	}
 	if queue.Waiting > 0 {
-		specs, err := s.store.QueuedSpecs(ctx)
+		lacking, err := s.engine.Blocked(ctx, fleet.Online(runners, s.now()))
 		if err != nil {
 			return fleetView{}, err
 		}
-		queue.Blocked = s.blocked(runners, specs)
+		queue.Blocked = blocked(lacking)
 	}
 	return fleetView{Runners: runners, Jobs: jobs, Queue: queue}, nil
 }
 
 // blocked groups the queued runs that no online runner can take by what they
-// wait for: harnesses, host labels and isolation. specs counts the queued runs
-// by pipeline and job-level overrides.
-func (s *Server) blocked(runners []fleet.Runner, specs []jobstore.QueuedSpec) []runstore.HarnessWait {
-	online := fleet.Online(runners, s.now())
+// wait for: harnesses, host labels and isolation. lacking is what the closest
+// online runner lacks of each run.
+func blocked(lacking []fleet.Needs) []runstore.HarnessWait {
 	byMissing := map[string]*runstore.HarnessWait{}
-	for _, spec := range specs {
-		missing := engine.WaitingFor(s.state().factory, online, spec.Pipeline, spec.Harness, spec.Model, spec.RunsOn)
-		if missing.Count() == 0 {
-			continue
-		}
+	for _, missing := range lacking {
 		key := strings.Join(missing.Harnesses, ",") + "|" + strings.Join(missing.Labels, ",") + "|" + missing.Isolation.String()
 		if byMissing[key] == nil {
 			byMissing[key] = &runstore.HarnessWait{Harnesses: missing.Harnesses, Labels: missing.Labels, Isolation: missing.Isolation}
 		}
-		byMissing[key].Waiting += spec.Waiting
+		byMissing[key].Waiting++
 	}
 	keys := make([]string, 0, len(byMissing))
 	for key := range byMissing {

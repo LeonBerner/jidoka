@@ -220,8 +220,7 @@ the time it runs. A run may wait for a runner as long as the pipeline's `queue_t
 be taken by (`runs.queue_timeout_at`), and the job's workflow waits for it. A run still queued
 then is cancelled and its job fails, in the transaction that holds the job's row as a claim
 does, so a run claimed a moment before stays claimed. The error names what no online runner
-had, from the same check the Runners page uses (`engine.WaitingFor`), or that its project was
-at its cap.
+had, from the same check a claim makes (`engine.Wait`), or that its project was at its cap.
 
 A project may cap how many of its jobs run at once, with `max_running_jobs` under `projects:`
 in `config.yaml`, or in Settings for a project added there. The cap counts jobs, not runs. A

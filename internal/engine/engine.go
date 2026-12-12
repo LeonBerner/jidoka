@@ -286,30 +286,14 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 		}
 		return found
 	}
+	asking := fleet.Runner{Labels: hello.Labels, Harnesses: hello.Harnesses, Isolation: hello.Isolation, Probed: hello.Probed}
 	accept := func(run runstore.Run, job jobstore.Job) bool {
 		found := resolve(run)
 		// An eval run whose candidate may yet be read waits for it, unclaimed.
-		if job.Eval && found.fallback != nil && candidateLost(found.fallback) == "" {
+		if candidateUnread(job, found.fallback) {
 			return false
 		}
-		cfg := found.cfg
-		if cfg.factory == nil {
-			return HasAll(hello.Labels, job.RunsOn)
-		}
-		pipeline, ok := cfg.factory.Pipeline(job.Agent)
-		// A job whose pipeline is gone is claimed so that it fails.
-		if !ok {
-			return true
-		}
-		if !HasAll(hello.Labels, EffectiveRunsOn(pipeline, job.RunsOn)) || !hello.Isolation.Covers(pipeline.Isolation) {
-			return false
-		}
-		if !hello.Probed {
-			return true
-		}
-		part, ok := runPart(pipeline.WithOverride(job.Harness, job.Model), run)
-		// A merge gate run whose pipeline no longer has one is claimed so that it fails.
-		return !ok || HasAll(hello.Harnesses, cfg.factory.Needs(part))
+		return runNeeds(found.cfg, job, run).LackedBy(asking).Count() == 0
 	}
 	caps, err := e.projectCaps(ctx)
 	if err != nil {
@@ -957,14 +941,4 @@ func (e *Engine) readReviews(ctx context.Context, runID string, number int, merg
 		return nil, err
 	}
 	return &reviews, nil
-}
-
-// HasAll says whether have holds every name in want.
-func HasAll(have, want []string) bool {
-	for _, name := range want {
-		if !slices.Contains(have, name) {
-			return false
-		}
-	}
-	return true
 }

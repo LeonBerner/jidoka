@@ -142,50 +142,6 @@ func (q *Queries) CountJobsByState(ctx context.Context, arg CountJobsByStatePara
 	return items, nil
 }
 
-const countQueuedSpecs = `-- name: CountQueuedSpecs :many
-SELECT agent, harness, model, runs_on, CAST(COUNT(*) AS BIGINT) AS waiting
-FROM jobs WHERE id IN (SELECT value FROM json_each(CAST(?1 AS TEXT)))
-GROUP BY agent, harness, model, runs_on ORDER BY agent, harness, model, runs_on
-`
-
-type CountQueuedSpecsRow struct {
-	Agent   string
-	Harness string
-	Model   string
-	RunsOn  string
-	Waiting int64
-}
-
-// How many of a JSON array of jobs there are for each pipeline, harness, model and runs_on.
-func (q *Queries) CountQueuedSpecs(ctx context.Context, ids string) ([]CountQueuedSpecsRow, error) {
-	rows, err := q.db.QueryContext(ctx, countQueuedSpecs, ids)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []CountQueuedSpecsRow
-	for rows.Next() {
-		var i CountQueuedSpecsRow
-		if err := rows.Scan(
-			&i.Agent,
-			&i.Harness,
-			&i.Model,
-			&i.RunsOn,
-			&i.Waiting,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listActiveJobs = `-- name: ListActiveJobs :many
 SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha, trace_id, factory_snapshot, base_sha, replay_of, runner_lost_retries, run_failed_retries, retry_at, merge_gate_head, holds_place, replied FROM jobs
 WHERE state IN ('working', 'waiting', 'pr_ready')

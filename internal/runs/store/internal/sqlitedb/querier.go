@@ -67,8 +67,6 @@ type Querier interface {
 	// The tokens and cost of all the runs of each of a JSON array of jobs, added up, and how many
 	// of the runs reported a cost. The cost means nothing when none did.
 	ListJobTotals(ctx context.Context, jobIds string) ([]ListJobTotalsRow, error)
-	// The job of each queued agent run. A job has at most one, so each job is listed once.
-	ListQueuedAgentJobs(ctx context.Context, arg ListQueuedAgentJobsParams) ([]string, error)
 	// A page of the queued agent runs that need one of the harnesses, a JSON array of names.
 	ListQueuedRuns(ctx context.Context, arg ListQueuedRunsParams) ([]ListQueuedRunsRow, error)
 	// Has the columns of ListJobRunStages, so a row of either reads the same way.

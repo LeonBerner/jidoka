@@ -43,7 +43,8 @@ A job's lifecycle, and the store that records it.
   until it moves to a state other than working or waiting, whatever the event (`holdsPlace`),
   so its retries, its resume after a gate and its merge gate run belong to the place it took
   (`place_test.go`). `ClaimRun` gives a run of a job that holds no place only while its project
-  has a free place under the `ProjectCaps` it is given. It counts the places after it locks the
+  has a free place under the `ProjectCaps` it is given, by the test `WaitsForPlace` makes for the
+  job page (`waitsForPlace`). It counts the places after it locks the
   job and before the run, under `LockPlaces` (an advisory lock on PostgreSQL), so claims at once
   never take more places than the cap (`TestClaimsAtOnceNeverTakeMoreThanAProjectsCap`). A
   project with no free place has the runs of its jobs that hold none left out of the claim, and
