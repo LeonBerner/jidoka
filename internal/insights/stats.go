@@ -665,7 +665,7 @@ func (b *builder) countMergeGate() {
 		}
 		if decision == "approve" && risk == "low" {
 			mg.Approved++
-			if (job.PRState == jobs.PRMerged || job.MergedAt != nil) && job.HumanReviews == 0 && job.FirstReviewAt == nil {
+			if job.MergedBy == jobs.MergedByJidoka && job.HumanReviews == 0 && job.FirstReviewAt == nil {
 				mg.AutoMerged++
 			}
 			continue

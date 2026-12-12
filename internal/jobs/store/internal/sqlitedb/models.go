@@ -72,6 +72,7 @@ type Job struct {
 	MergeGateHead       string
 	HoldsPlace          int64
 	Replied             int64
+	MergedBy            string
 }
 
 type JobEvent struct {
