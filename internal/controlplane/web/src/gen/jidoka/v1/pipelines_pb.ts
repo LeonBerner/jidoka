@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file jidoka/v1/pipelines.proto.
  */
 export const file_jidoka_v1_pipelines: GenFile = /*@__PURE__*/
-  fileDesc("ChlqaWRva2EvdjEvcGlwZWxpbmVzLnByb3RvEglqaWRva2EudjEiFgoUTGlzdFBpcGVsaW5lc1JlcXVlc3QijAEKFUxpc3RQaXBlbGluZXNSZXNwb25zZRImCglwaXBlbGluZXMYASADKAsyEy5qaWRva2EudjEuUGlwZWxpbmUSGAoQZGVmYXVsdF9waXBlbGluZRgCIAEoCRIxCg9mYWN0b3J5X3VwZGF0ZXMYAyADKAsyGC5qaWRva2EudjEuRmFjdG9yeVVwZGF0ZSKdAgoIUGlwZWxpbmUSDAoEbmFtZRgBIAEoCRITCgtkZXNjcmlwdGlvbhgCIAEoCRIPCgdleHRlbmRzGAMgASgJEg8KB2hhcm5lc3MYBCABKAkSDQoFbW9kZWwYBSABKAkSDwoHcnVuc19vbhgGIAMoCRIqCgd0aW1lb3V0GAcgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uEigKBmlucHV0cxgIIAMoCzIYLmppZG9rYS52MS5QaXBlbGluZUlucHV0EiwKCG9uX21lcmdlGAkgAygLMhouamlkb2thLnYxLlBpcGVsaW5lVHJpZ2dlchIoCgVzdGVwcxgKIAMoCzIZLmppZG9rYS52MS5TdGVwRGVmaW5pdGlvbiJgCg1QaXBlbGluZUlucHV0EgwKBG5hbWUYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkSGgoNZGVmYXVsdF92YWx1ZRgDIAEoCUgAiAEBQhAKDl9kZWZhdWx0X3ZhbHVlIooBCg9QaXBlbGluZVRyaWdnZXISEAoIcGlwZWxpbmUYASABKAkSNgoGaW5wdXRzGAIgAygLMiYuamlkb2thLnYxLlBpcGVsaW5lVHJpZ2dlci5JbnB1dHNFbnRyeRotCgtJbnB1dHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIqUCCg5TdGVwRGVmaW5pdGlvbhIMCgRuYW1lGAEgASgJEgsKA3J1bhgCIAEoCRIhCgRnYXRlGAMgASgLMhMuamlkb2thLnYxLlN0ZXBHYXRlEisKB3RyaWdnZXIYBCABKAsyGi5qaWRva2EudjEuUGlwZWxpbmVUcmlnZ2VyEiYKB3NjcmlwdHMYBSADKAsyFS5qaWRva2EudjEuU3RlcFNjcmlwdBIqCgd0aW1lb3V0GAYgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uEi8KDGlkbGVfdGltZW91dBgHIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbhIjCgZhZ2VudHMYCCADKAsyEy5qaWRva2EudjEuQWdlbnRSZWYiWAoIU3RlcEdhdGUSDwoHbWVzc2FnZRgBIAEoCRIqCgd0aW1lb3V0GAIgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uEg8KB2RldGFpbHMYAyABKAkiKwoKU3RlcFNjcmlwdBIMCgRwYXRoGAEgASgJEg8KB2NvbnRlbnQYAiABKAkiSwoNRmFjdG9yeVVwZGF0ZRIMCgRwYXRoGAEgASgJEiwKBnN0YXR1cxgCIAEoDjIcLmppZG9rYS52MS5GYWN0b3J5RmlsZVN0YXR1cyIPCg1SZWxvYWRSZXF1ZXN0IlIKDlJlbG9hZFJlc3BvbnNlEg8KB2NoYW5nZWQYASADKAkSFgoOcmVzdGFydF9uZWVkZWQYAiADKAkSFwoPZmFjdG9yeV93YXJuaW5nGAMgASgJKuABChFGYWN0b3J5RmlsZVN0YXR1cxIjCh9GQUNUT1JZX0ZJTEVfU1RBVFVTX1VOU1BFQ0lGSUVEEAASHwobRkFDVE9SWV9GSUxFX1NUQVRVU19DVVJSRU5UEAESIgoeRkFDVE9SWV9GSUxFX1NUQVRVU19DVVNUT01JWkVEEAISIAocRkFDVE9SWV9GSUxFX1NUQVRVU19PVVREQVRFRBADEh4KGkZBQ1RPUllfRklMRV9TVEFUVVNfRURJVEVEEAQSHwobRkFDVE9SWV9GSUxFX1NUQVRVU19NSVNTSU5HEAUyswEKD1BpcGVsaW5lU2VydmljZRJbCg1MaXN0UGlwZWxpbmVzEh8uamlkb2thLnYxLkxpc3RQaXBlbGluZXNSZXF1ZXN0GiAuamlkb2thLnYxLkxpc3RQaXBlbGluZXNSZXNwb25zZSIHkAIBiLUYAhJDCgZSZWxvYWQSGC5qaWRva2EudjEuUmVsb2FkUmVxdWVzdBoZLmppZG9rYS52MS5SZWxvYWRSZXNwb25zZSIEiLUYBEI1WjNnaXRodWIuY29tL0xlb25CZXJuZXIvamlkb2thL2FwaS9qaWRva2EvdjE7amlkb2thdjFiBnByb3RvMw", [file_google_protobuf_duration, file_jidoka_v1_access, file_jidoka_v1_runners]);
+  fileDesc("ChlqaWRva2EvdjEvcGlwZWxpbmVzLnByb3RvEglqaWRva2EudjEiFgoUTGlzdFBpcGVsaW5lc1JlcXVlc3QijAEKFUxpc3RQaXBlbGluZXNSZXNwb25zZRImCglwaXBlbGluZXMYASADKAsyEy5qaWRva2EudjEuUGlwZWxpbmUSGAoQZGVmYXVsdF9waXBlbGluZRgCIAEoCRIxCg9mYWN0b3J5X3VwZGF0ZXMYAyADKAsyGC5qaWRva2EudjEuRmFjdG9yeVVwZGF0ZSKdAgoIUGlwZWxpbmUSDAoEbmFtZRgBIAEoCRITCgtkZXNjcmlwdGlvbhgCIAEoCRIPCgdleHRlbmRzGAMgASgJEg8KB2hhcm5lc3MYBCABKAkSDQoFbW9kZWwYBSABKAkSDwoHcnVuc19vbhgGIAMoCRIqCgd0aW1lb3V0GAcgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uEigKBmlucHV0cxgIIAMoCzIYLmppZG9rYS52MS5QaXBlbGluZUlucHV0EiwKCG9uX21lcmdlGAkgAygLMhouamlkb2thLnYxLlBpcGVsaW5lVHJpZ2dlchIoCgVzdGVwcxgKIAMoCzIZLmppZG9rYS52MS5TdGVwRGVmaW5pdGlvbiJgCg1QaXBlbGluZUlucHV0EgwKBG5hbWUYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkSGgoNZGVmYXVsdF92YWx1ZRgDIAEoCUgAiAEBQhAKDl9kZWZhdWx0X3ZhbHVlIooBCg9QaXBlbGluZVRyaWdnZXISEAoIcGlwZWxpbmUYASABKAkSNgoGaW5wdXRzGAIgAygLMiYuamlkb2thLnYxLlBpcGVsaW5lVHJpZ2dlci5JbnB1dHNFbnRyeRotCgtJbnB1dHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIqUCCg5TdGVwRGVmaW5pdGlvbhIMCgRuYW1lGAEgASgJEgsKA3J1bhgCIAEoCRIhCgRnYXRlGAMgASgLMhMuamlkb2thLnYxLlN0ZXBHYXRlEisKB3RyaWdnZXIYBCABKAsyGi5qaWRva2EudjEuUGlwZWxpbmVUcmlnZ2VyEiYKB3NjcmlwdHMYBSADKAsyFS5qaWRva2EudjEuU3RlcFNjcmlwdBIqCgd0aW1lb3V0GAYgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uEi8KDGlkbGVfdGltZW91dBgHIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbhIjCgZhZ2VudHMYCCADKAsyEy5qaWRva2EudjEuQWdlbnRSZWYiWAoIU3RlcEdhdGUSDwoHbWVzc2FnZRgBIAEoCRIqCgd0aW1lb3V0GAIgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uEg8KB2RldGFpbHMYAyABKAkiKwoKU3RlcFNjcmlwdBIMCgRwYXRoGAEgASgJEg8KB2NvbnRlbnQYAiABKAkiSwoNRmFjdG9yeVVwZGF0ZRIMCgRwYXRoGAEgASgJEiwKBnN0YXR1cxgCIAEoDjIcLmppZG9rYS52MS5GYWN0b3J5RmlsZVN0YXR1cyIPCg1SZWxvYWRSZXF1ZXN0IlIKDlJlbG9hZFJlc3BvbnNlEg8KB2NoYW5nZWQYASADKAkSFgoOcmVzdGFydF9uZWVkZWQYAiADKAkSFwoPZmFjdG9yeV93YXJuaW5nGAMgASgJIhoKGEdldEZhY3RvcnlDaGFuZ2VzUmVxdWVzdCKZAQoZR2V0RmFjdG9yeUNoYW5nZXNSZXNwb25zZRIrCgVmaWxlcxgBIAMoCzIcLmppZG9rYS52MS5GYWN0b3J5RmlsZUNoYW5nZRIPCgdwcm9ibGVtGAIgASgJEhEKCXBpcGVsaW5lcxgDIAMoCRIRCgljYW5kaWRhdGUYBCABKAkSGAoQcmVzdGFydF90b19hcHBseRgFIAEoCCJyChFGYWN0b3J5RmlsZUNoYW5nZRIMCgRwYXRoGAEgASgJEi4KBGtpbmQYAiABKA4yIC5qaWRva2EudjEuRmFjdG9yeUZpbGVDaGFuZ2VLaW5kEgwKBGRpZmYYAyABKAkSEQoJdG9vX2xhcmdlGAQgASgIKuABChFGYWN0b3J5RmlsZVN0YXR1cxIjCh9GQUNUT1JZX0ZJTEVfU1RBVFVTX1VOU1BFQ0lGSUVEEAASHwobRkFDVE9SWV9GSUxFX1NUQVRVU19DVVJSRU5UEAESIgoeRkFDVE9SWV9GSUxFX1NUQVRVU19DVVNUT01JWkVEEAISIAocRkFDVE9SWV9GSUxFX1NUQVRVU19PVVREQVRFRBADEh4KGkZBQ1RPUllfRklMRV9TVEFUVVNfRURJVEVEEAQSHwobRkFDVE9SWV9GSUxFX1NUQVRVU19NSVNTSU5HEAUqsQEKFUZhY3RvcnlGaWxlQ2hhbmdlS2luZBIoCiRGQUNUT1JZX0ZJTEVfQ0hBTkdFX0tJTkRfVU5TUEVDSUZJRUQQABIiCh5GQUNUT1JZX0ZJTEVfQ0hBTkdFX0tJTkRfQURERUQQARIkCiBGQUNUT1JZX0ZJTEVfQ0hBTkdFX0tJTkRfUkVNT1ZFRBACEiQKIEZBQ1RPUllfRklMRV9DSEFOR0VfS0lORF9DSEFOR0VEEAMynAIKD1BpcGVsaW5lU2VydmljZRJbCg1MaXN0UGlwZWxpbmVzEh8uamlkb2thLnYxLkxpc3RQaXBlbGluZXNSZXF1ZXN0GiAuamlkb2thLnYxLkxpc3RQaXBlbGluZXNSZXNwb25zZSIHkAIBiLUYAhJDCgZSZWxvYWQSGC5qaWRva2EudjEuUmVsb2FkUmVxdWVzdBoZLmppZG9rYS52MS5SZWxvYWRSZXNwb25zZSIEiLUYBBJnChFHZXRGYWN0b3J5Q2hhbmdlcxIjLmppZG9rYS52MS5HZXRGYWN0b3J5Q2hhbmdlc1JlcXVlc3QaJC5qaWRva2EudjEuR2V0RmFjdG9yeUNoYW5nZXNSZXNwb25zZSIHkAIBiLUYAkI1WjNnaXRodWIuY29tL0xlb25CZXJuZXIvamlkb2thL2FwaS9qaWRva2EvdjE7amlkb2thdjFiBnByb3RvMw", [file_google_protobuf_duration, file_jidoka_v1_access, file_jidoka_v1_runners]);
 
 /**
  * ListPipelinesRequest has no fields.
@@ -449,6 +449,127 @@ export const ReloadResponseSchema: GenMessage<ReloadResponse> = /*@__PURE__*/
   messageDesc(file_jidoka_v1_pipelines, 10);
 
 /**
+ * GetFactoryChangesRequest has no fields.
+ *
+ * @generated from message jidoka.v1.GetFactoryChangesRequest
+ */
+export type GetFactoryChangesRequest = Message<"jidoka.v1.GetFactoryChangesRequest"> & {
+};
+
+/**
+ * Describes the message jidoka.v1.GetFactoryChangesRequest.
+ * Use `create(GetFactoryChangesRequestSchema)` to create a new message.
+ */
+export const GetFactoryChangesRequestSchema: GenMessage<GetFactoryChangesRequest> = /*@__PURE__*/
+  messageDesc(file_jidoka_v1_pipelines, 11);
+
+/**
+ * GetFactoryChangesResponse is how the factory directory differs from the live
+ * factory.
+ *
+ * @generated from message jidoka.v1.GetFactoryChangesResponse
+ */
+export type GetFactoryChangesResponse = Message<"jidoka.v1.GetFactoryChangesResponse"> & {
+  /**
+   * files lists each file that differs, by path. It is empty when none does.
+   *
+   * @generated from field: repeated jidoka.v1.FactoryFileChange files = 1;
+   */
+  files: FactoryFileChange[];
+
+  /**
+   * problem says why the files in the factory directory would not load, so
+   * that neither a reload nor an eval can try them. It is empty when they load.
+   *
+   * @generated from field: string problem = 2;
+   */
+  problem: string;
+
+  /**
+   * pipelines names the candidate's pipelines the changes touch, sorted: the
+   * ones whose jobs could run differently, and so the ones an eval replays. A
+   * pipeline is touched when it is new or its definition differs, when an agent
+   * or a script one of its steps uses differs, or, for a pipeline with an agent
+   * step, when a prompt, a skill or a project overlay differs. It is empty when
+   * the changes touch none, such as a change to automations alone, and when
+   * the files do not load.
+   *
+   * @generated from field: repeated string pipelines = 3;
+   */
+  pipelines: string[];
+
+  /**
+   * candidate names the candidate's snapshot, as an eval of it is named. It is
+   * empty when the files do not load.
+   *
+   * @generated from field: string candidate = 4;
+   */
+  candidate: string;
+
+  /**
+   * restart_to_apply says the control plane runs as processes of separate
+   * roles, each with the factory it loaded, so a reload, or an eval of the
+   * factory directory, would reach only the process that answers. Restart the
+   * processes to apply the changes.
+   *
+   * @generated from field: bool restart_to_apply = 5;
+   */
+  restartToApply: boolean;
+};
+
+/**
+ * Describes the message jidoka.v1.GetFactoryChangesResponse.
+ * Use `create(GetFactoryChangesResponseSchema)` to create a new message.
+ */
+export const GetFactoryChangesResponseSchema: GenMessage<GetFactoryChangesResponse> = /*@__PURE__*/
+  messageDesc(file_jidoka_v1_pipelines, 12);
+
+/**
+ * FactoryFileChange is one file of the factory directory that differs from the
+ * live factory.
+ *
+ * @generated from message jidoka.v1.FactoryFileChange
+ */
+export type FactoryFileChange = Message<"jidoka.v1.FactoryFileChange"> & {
+  /**
+   * path is the file's path, relative to the factory directory.
+   *
+   * @generated from field: string path = 1;
+   */
+  path: string;
+
+  /**
+   * kind says whether the file was added, removed or changed.
+   *
+   * @generated from field: jidoka.v1.FactoryFileChangeKind kind = 2;
+   */
+  kind: FactoryFileChangeKind;
+
+  /**
+   * diff is a unified diff from live/<path> to candidate/<path>. It is empty
+   * when too_large is set.
+   *
+   * @generated from field: string diff = 3;
+   */
+  diff: string;
+
+  /**
+   * too_large says the diff is left out, because with the diffs before it the
+   * answer would pass 1 MiB.
+   *
+   * @generated from field: bool too_large = 4;
+   */
+  tooLarge: boolean;
+};
+
+/**
+ * Describes the message jidoka.v1.FactoryFileChange.
+ * Use `create(FactoryFileChangeSchema)` to create a new message.
+ */
+export const FactoryFileChangeSchema: GenMessage<FactoryFileChange> = /*@__PURE__*/
+  messageDesc(file_jidoka_v1_pipelines, 13);
+
+/**
  * FactoryFileStatus says how a shipped factory file compares to the one the
  * binary ships.
  *
@@ -507,6 +628,49 @@ export const FactoryFileStatusSchema: GenEnum<FactoryFileStatus> = /*@__PURE__*/
   enumDesc(file_jidoka_v1_pipelines, 0);
 
 /**
+ * FactoryFileChangeKind is how a file of the factory directory differs from
+ * the live factory.
+ *
+ * @generated from enum jidoka.v1.FactoryFileChangeKind
+ */
+export enum FactoryFileChangeKind {
+  /**
+   * FACTORY_FILE_CHANGE_KIND_UNSPECIFIED is a kind this version does not know.
+   *
+   * @generated from enum value: FACTORY_FILE_CHANGE_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * FACTORY_FILE_CHANGE_KIND_ADDED is a file the live factory does not have.
+   *
+   * @generated from enum value: FACTORY_FILE_CHANGE_KIND_ADDED = 1;
+   */
+  ADDED = 1,
+
+  /**
+   * FACTORY_FILE_CHANGE_KIND_REMOVED is a file the factory directory no longer
+   * has.
+   *
+   * @generated from enum value: FACTORY_FILE_CHANGE_KIND_REMOVED = 2;
+   */
+  REMOVED = 2,
+
+  /**
+   * FACTORY_FILE_CHANGE_KIND_CHANGED is a file both have, with other contents.
+   *
+   * @generated from enum value: FACTORY_FILE_CHANGE_KIND_CHANGED = 3;
+   */
+  CHANGED = 3,
+}
+
+/**
+ * Describes the enum jidoka.v1.FactoryFileChangeKind.
+ */
+export const FactoryFileChangeKindSchema: GenEnum<FactoryFileChangeKind> = /*@__PURE__*/
+  enumDesc(file_jidoka_v1_pipelines, 1);
+
+/**
  * PipelineService is the factory's pipelines: the steps a job runs, in order,
  * and how they are set up. Pipelines come from files in factory/pipelines/, so
  * the service reads them and reloads them after an edit.
@@ -538,12 +702,32 @@ export const PipelineService: GenService<{
    * ListPipelines is where a person sees the result. It needs ACCESS_ADMIN,
    * because it also applies config.yaml.
    *
+   * A reload reaches only the process that answers it, so it fails with
+   * FAILED_PRECONDITION when the control plane runs as processes of separate
+   * roles: restart them to apply a change (ADR 0016).
+   *
    * @generated from rpc jidoka.v1.PipelineService.Reload
    */
   reload: {
     methodKind: "unary";
     input: typeof ReloadRequestSchema;
     output: typeof ReloadResponseSchema;
+  },
+  /**
+   * GetFactoryChanges compares the factory directory with the factory the
+   * control plane runs, the live one. The directory is the candidate factory:
+   * what a reload would apply, and what an eval of it would try. It names each
+   * file that differs with a diff, the pipelines the changes touch, and why the
+   * files would not load, if they would not. It is empty when nothing differs,
+   * or when the control plane was not started from a configuration file and so
+   * has nothing to reload from.
+   *
+   * @generated from rpc jidoka.v1.PipelineService.GetFactoryChanges
+   */
+  getFactoryChanges: {
+    methodKind: "unary";
+    input: typeof GetFactoryChangesRequestSchema;
+    output: typeof GetFactoryChangesResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_jidoka_v1_pipelines, 0);

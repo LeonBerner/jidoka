@@ -14,8 +14,12 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 )
 
-// pipelineAPI serves jidoka.v1.PipelineService.
-type pipelineAPI struct{ server *Server }
+// pipelineAPI serves jidoka.v1.PipelineService. role is the part of the
+// control plane the process runs, since a reload reaches only this process.
+type pipelineAPI struct {
+	server *Server
+	role   Role
+}
 
 func (a pipelineAPI) ListPipelines(context.Context, *connect.Request[jidokav1.ListPipelinesRequest]) (*connect.Response[jidokav1.ListPipelinesResponse], error) {
 	st := a.server.state()
@@ -40,6 +44,9 @@ func factoryUpdateMessages(updates []factory.FileUpdate) []*jidokav1.FactoryUpda
 }
 
 func (a pipelineAPI) Reload(ctx context.Context, _ *connect.Request[jidokav1.ReloadRequest]) (*connect.Response[jidokav1.ReloadResponse], error) {
+	if a.role != RoleAll {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errSplitRoles)
+	}
 	s := a.server
 	result, err := s.Reload(ctx)
 	if errors.Is(err, errReloadInvalid) {

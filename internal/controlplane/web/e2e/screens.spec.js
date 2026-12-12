@@ -42,9 +42,12 @@ export const screens = [
   // The Factory: every pipeline with its steps and figures, then with a
   // pipeline no job has run and factory files out of date; one pipeline's
   // page, a step of it open in its dialog; and every agent. Evals says what
-  // an eval is.
+  // an eval is. Changes in the factory directory not yet reloaded head each
+  // page, and View diff shows them.
   { name: "pipelines", hash: "#/pipelines", themes },
   { name: "pipelines-detail", hash: "#/pipelines", scenario: "pipelines-detail", themes },
+  { name: "pipelines-changes", hash: "#/pipelines", scenario: "factory-changes", themes },
+  { name: "pipelines-changes-diff", hash: "#/pipelines", scenario: "factory-changes", click: "View diff", shows: "[data-factory-diff]", themes },
   { name: "pipeline", hash: "#/pipelines/default", scenario: "pipelines-detail", themes },
   { name: "pipeline-gate", hash: "#/pipelines/schema-change", scenario: "pipelines-detail", click: "Inspect step 4, approve-migration (Gate)", shows: "[data-step-inspector]", themes },
   { name: "pipeline-agent-step", hash: "#/pipelines/neon", scenario: "pipelines-detail", click: "Inspect step 2, implement (Agent)", shows: "[data-step-inspector]", themes },

@@ -1,8 +1,10 @@
 package factory
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -38,6 +40,32 @@ func TestUnifiedDiff(t *testing.T) {
 	added := UnifiedDiff("a", "b", "", "one\ntwo\n")
 	if !strings.Contains(added, "+one\n+two\n") {
 		t.Fatalf("expected added lines:\n%s", added)
+	}
+}
+
+// The control plane diffs whatever is in the factory directory, so a file
+// rewritten from scratch must not cost memory that grows with the square of
+// its lines: past maxDiffEdits, the middle shows as removed, then added.
+func TestUnifiedDiffOfARewrittenFileStaysCheap(t *testing.T) {
+	const lines = 5000
+	var before, after strings.Builder
+	before.WriteString("kept\n")
+	after.WriteString("kept\n")
+	for line := range lines {
+		fmt.Fprintf(&before, "old %d\n", line)
+		fmt.Fprintf(&after, "new %d\n", line)
+	}
+	var start, end runtime.MemStats
+	runtime.ReadMemStats(&start)
+	diff := UnifiedDiff("a", "b", before.String(), after.String())
+	runtime.ReadMemStats(&end)
+	if allocated := end.TotalAlloc - start.TotalAlloc; allocated > 64<<20 {
+		t.Fatalf("diffing %d rewritten lines allocated %d MiB", lines, allocated>>20)
+	}
+	header := fmt.Sprintf("@@ -1,%d +1,%d @@\n kept\n-old 0\n", lines+1, lines+1)
+	removed := strings.Index(diff, fmt.Sprintf("-old %d\n", lines-1))
+	if !strings.Contains(diff, header) || removed < 0 || removed > strings.Index(diff, "+new 0\n") {
+		t.Fatalf("diff does not remove every old line before it adds the new ones:\n%.300s", diff)
 	}
 }
 

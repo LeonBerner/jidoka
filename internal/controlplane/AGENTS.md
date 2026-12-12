@@ -34,7 +34,9 @@ The control plane's HTTP server, and the web app it embeds.
   processes' changes there ([ADR 0016](../../docs/adr/0016-control-plane-roles.md)).
 - `Serve` runs one `Role`. `Role.serves` says which methods of the contract a role answers, and
   `Role.schedules` whether it runs the leader's work. A role other than `RoleAll` needs the
-  changes channel, so it is refused on SQLite. The feed only wakes a stream. `WatchJob` reads the event log from the database after the last seq it
+  changes channel, so it is refused on SQLite. Each process loaded the factory itself, so `Reload`
+  answers FAILED_PRECONDITION on any role but `RoleAll`, and `GetFactoryChanges` says to
+  restart instead (`TestASplitControlPlaneSaysToRestartInsteadOfReloading`). The feed only wakes a stream. `WatchJob` reads the event log from the database after the last seq it
   sent, and subscribes before it reads, so a reconnect with the last seq has no gap and no
   duplicate. A stream sends at most one batch per `watchBatchInterval` (250 ms), and `publish`
   never blocks.

@@ -23,6 +23,7 @@ import { errorText, useRetry } from "../query";
 import { startOnPipelineHref } from "../routes";
 import { sentence } from "../settings";
 import { durationShort, factoryDays, pipelineRows, stepKind, stepPreview, type PipelineFigures } from "./factory";
+import { FactoryChanges } from "./factory-changes";
 import { FactoryPage, useFigures } from "./page";
 import { PipelineMeta } from "./pipeline-meta";
 import { StepInspectorDialog } from "./step-inspector-dialog";
@@ -147,6 +148,7 @@ export function PipelinePage({ name, role = UserRole.ADMIN }: { name: string; ro
     sub={row && <Code data-pipeline-file>{row.file}</Code>}
     action={canStart && <Button asChild variant="primary"><a href={startOnPipelineHref(name)}><Play aria-hidden="true" />Start a job with it</a></Button>}
   >
+    <FactoryChanges role={role} pipeline={name} />
     {error && <ErrorBanner message={error} onRetry={retry} retrying={retrying} />}
     {!listed.data && !listed.error && <PipelineSkeleton />}
     {listed.data && !row && <NoSuchPipeline name={name} />}

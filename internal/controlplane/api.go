@@ -41,7 +41,7 @@ func (s *Server) mountAPI(mux *http.ServeMux, role Role) {
 	mount(jidokav1connect.NewJobServiceHandler(jobAPI{s}, limit))
 	mount(jidokav1connect.NewRunServiceHandler(runAPI{s}, limit))
 	mount(jidokav1connect.NewAutomationServiceHandler(automationAPI{s}, limit))
-	mount(jidokav1connect.NewPipelineServiceHandler(pipelineAPI{s}, limit))
+	mount(jidokav1connect.NewPipelineServiceHandler(pipelineAPI{server: s, role: role}, limit))
 	mount(jidokav1connect.NewAgentServiceHandler(agentAPI{s}, limit))
 	mount(jidokav1connect.NewIdentityServiceHandler(identityAPI{s}, limit))
 	mount(jidokav1connect.NewTeamServiceHandler(teamAPI{s}, limit))

@@ -10338,6 +10338,9 @@
         ]
       }
     },
+    "GET /api/jidoka.v1.PipelineService/GetFactoryChanges": {
+      "body": {}
+    },
     "GET /api/jidoka.v1.PipelineService/ListPipelines": {
       "body": {
         "pipelines": [

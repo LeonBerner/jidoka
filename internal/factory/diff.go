@@ -2,6 +2,7 @@ package factory
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -199,34 +200,28 @@ func diffLines(a, b []string) []diffOp {
 	return ops
 }
 
+// maxDiffEdits bounds the search for the shortest edit script, whose cost
+// grows with the square of the edits. A change bigger than that, such as a
+// file rewritten from scratch, shows the lines between its common prefix and
+// suffix as removed, then added.
+const maxDiffEdits = 1000
+
 func myersDiff(a, b []string) []diffOp {
 	n, m := len(a), len(b)
-	if n == 0 {
-		ops := make([]diffOp, m)
-		for i, line := range b {
-			ops[i] = diffOp{kind: diffInsert, text: line}
-		}
-		return ops
-	}
-	if m == 0 {
-		ops := make([]diffOp, n)
-		for i, line := range a {
-			ops[i] = diffOp{kind: diffDelete, text: line}
-		}
-		return ops
+	if n == 0 || m == 0 {
+		return replaced(a, b)
 	}
 
-	maxD := n + m
-	offset := maxD
-	v := make([]int, 2*maxD+1)
-	trace := make([][]int, 0, min(maxD+1, 64))
+	offset := n + m
+	v := make([]int, 2*offset+1)
+	// trace[d] is v[offset-d : offset+d+1] as step d found it: the furthest x
+	// reached on each diagonal k after d-1 edits, at trace[d][k+d].
+	var trace [][]int
 
-	foundD := maxD
+	foundD := -1
 search:
-	for d := 0; d <= maxD; d++ {
-		snap := make([]int, len(v))
-		copy(snap, v)
-		trace = append(trace, snap)
+	for d := 0; d <= min(n+m, maxDiffEdits); d++ {
+		trace = append(trace, slices.Clone(v[offset-d:offset+d+1]))
 		for k := -d; k <= d; k += 2 {
 			var x int
 			if k == -d || (k != d && v[offset+k-1] < v[offset+k+1]) {
@@ -246,6 +241,9 @@ search:
 			}
 		}
 	}
+	if foundD < 0 {
+		return replaced(a, b)
+	}
 
 	var reversed []diffOp
 	x, y := n, m
@@ -253,12 +251,12 @@ search:
 		prev := trace[d]
 		k := x - y
 		var prevK int
-		if k == -d || (k != d && prev[offset+k-1] < prev[offset+k+1]) {
+		if k == -d || (k != d && prev[k-1+d] < prev[k+1+d]) {
 			prevK = k + 1
 		} else {
 			prevK = k - 1
 		}
-		prevX := prev[offset+prevK]
+		prevX := prev[prevK+d]
 		prevY := prevX - prevK
 		for x > prevX && y > prevY {
 			x--
@@ -279,8 +277,18 @@ search:
 		reversed = append(reversed, diffOp{kind: diffEqual, text: a[x]})
 	}
 
-	for l, r := 0, len(reversed)-1; l < r; l, r = l+1, r-1 {
-		reversed[l], reversed[r] = reversed[r], reversed[l]
-	}
+	slices.Reverse(reversed)
 	return reversed
+}
+
+// replaced is every line of a removed, then every line of b added.
+func replaced(a, b []string) []diffOp {
+	ops := make([]diffOp, 0, len(a)+len(b))
+	for _, line := range a {
+		ops = append(ops, diffOp{kind: diffDelete, text: line})
+	}
+	for _, line := range b {
+		ops = append(ops, diffOp{kind: diffInsert, text: line})
+	}
+	return ops
 }

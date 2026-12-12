@@ -129,10 +129,10 @@ function Workspace({ me }: { me: GetMeResponse }) {
     {route.view === "new" && role !== UserRole.VIEWER && <NewJobPage key={`${route.from}:${route.pipeline}`} role={role} from={route.from} pipeline={route.pipeline} />}
     {route.view === "job" && <JobPage key={route.jobID} jobID={route.jobID} role={role} />}
     {route.view === "insights" && <InsightsPage role={role} />}
-    {route.view === "pipelines" && <PipelinesPage />}
+    {route.view === "pipelines" && <PipelinesPage role={role} />}
     {route.view === "pipeline" && <PipelinePage key={route.pipeline} name={route.pipeline ?? ""} role={role} />}
-    {route.view === "agents" && <AgentsPage />}
-    {route.view === "evals" && <EvalsPage />}
+    {route.view === "agents" && <AgentsPage role={role} />}
+    {route.view === "evals" && <EvalsPage role={role} />}
     {route.view === "settings" && <SettingsPage page={route.page ?? ""} me={me} role={role} />}
     {route.view === "runners" && <RunnersPage runners={runners} queue={fleet.data?.queue} loaded={fleet.data !== undefined} error={errorText(fleet.error)} role={role} onRetry={() => fleet.refetch()} />}
     <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} role={role} inbox={items} />
