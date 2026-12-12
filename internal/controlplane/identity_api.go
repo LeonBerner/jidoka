@@ -117,12 +117,17 @@ func (a identityAPI) GetMe(ctx context.Context, _ *connect.Request[jidokav1.GetM
 		Version:    a.server.version,
 	}
 	if caller.Kind == "user" {
+		accounts, err := a.server.identity.ForgeAccounts(ctx, caller.UserID)
+		if err != nil {
+			return nil, apiError(err)
+		}
 		response.Identity = &jidokav1.GetMeResponse_User{User: &jidokav1.Profile{
 			Id:          caller.UserID,
 			GithubLogin: caller.GitHubLogin,
 			Name:        caller.DisplayName,
 			Email:       caller.Email,
 			AvatarUrl:   caller.AvatarURL,
+			Accounts:    accountMessages(accounts),
 		}}
 	} else {
 		response.Identity = &jidokav1.GetMeResponse_TokenName{TokenName: caller.Name}

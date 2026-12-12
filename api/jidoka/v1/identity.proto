@@ -163,7 +163,7 @@ message GetMeResponse {
 message Profile {
   // id identifies the person in Jidoka.
   string id = 1;
-  // github_login is the GitHub account the person signed in with.
+  // github_login is the login of the GitHub account the person signed in with.
   string github_login = 2;
   // name is the person's display name.
   string name = 3;
@@ -171,6 +171,20 @@ message Profile {
   string email = 4;
   // avatar_url is the URL of the person's GitHub avatar.
   string avatar_url = 5;
+  // accounts are the person's forge accounts: the github.com one they sign in
+  // with first, then the others by host.
+  repeated ForgeAccount accounts = 6;
+}
+
+// ForgeAccount is a person's account on a forge.
+message ForgeAccount {
+  // host is the forge's host, such as github.com.
+  string host = 1;
+  // account_id is the forge's ID for the account, which never changes.
+  string account_id = 2;
+  // login is the account's name when Jidoka last saw it. Its owner may have
+  // changed it since.
+  string login = 3;
 }
 
 // ListMySessionsRequest has no fields.

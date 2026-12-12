@@ -49,6 +49,12 @@ const (
 	// TeamServiceRevokeInviteProcedure is the fully-qualified name of the TeamService's RevokeInvite
 	// RPC.
 	TeamServiceRevokeInviteProcedure = "/jidoka.v1.TeamService/RevokeInvite"
+	// TeamServiceLinkForgeAccountProcedure is the fully-qualified name of the TeamService's
+	// LinkForgeAccount RPC.
+	TeamServiceLinkForgeAccountProcedure = "/jidoka.v1.TeamService/LinkForgeAccount"
+	// TeamServiceUnlinkForgeAccountProcedure is the fully-qualified name of the TeamService's
+	// UnlinkForgeAccount RPC.
+	TeamServiceUnlinkForgeAccountProcedure = "/jidoka.v1.TeamService/UnlinkForgeAccount"
 )
 
 // TeamServiceClient is a client for the jidoka.v1.TeamService service.
@@ -76,6 +82,17 @@ type TeamServiceClient interface {
 	// RevokeInvite withdraws a pending invite, so its link stops working. It fails
 	// with NOT_FOUND for an invite that is not pending.
 	RevokeInvite(context.Context, *connect.Request[v1.RevokeInviteRequest]) (*connect.Response[v1.RevokeInviteResponse], error)
+	// LinkForgeAccount links a member to the account that has a login on a forge
+	// other than GitHub, in place of any account they had there. The host must be
+	// one of ListMembers' linkable_hosts, or it fails with INVALID_ARGUMENT. It
+	// fails with NOT_FOUND for an unknown member or a login the forge does not
+	// have, and with ALREADY_EXISTS when another member has the account.
+	LinkForgeAccount(context.Context, *connect.Request[v1.LinkForgeAccountRequest]) (*connect.Response[v1.LinkForgeAccountResponse], error)
+	// UnlinkForgeAccount removes a member's account on a forge other than GitHub,
+	// including one no longer configured. It fails with INVALID_ARGUMENT for
+	// github.com, whose account the member signs in with, and with NOT_FOUND when
+	// the member has no account there.
+	UnlinkForgeAccount(context.Context, *connect.Request[v1.UnlinkForgeAccountRequest]) (*connect.Response[v1.UnlinkForgeAccountResponse], error)
 }
 
 // NewTeamServiceClient constructs a client for the jidoka.v1.TeamService service. By default, it
@@ -127,17 +144,31 @@ func NewTeamServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(teamServiceMethods.ByName("RevokeInvite")),
 			connect.WithClientOptions(opts...),
 		),
+		linkForgeAccount: connect.NewClient[v1.LinkForgeAccountRequest, v1.LinkForgeAccountResponse](
+			httpClient,
+			baseURL+TeamServiceLinkForgeAccountProcedure,
+			connect.WithSchema(teamServiceMethods.ByName("LinkForgeAccount")),
+			connect.WithClientOptions(opts...),
+		),
+		unlinkForgeAccount: connect.NewClient[v1.UnlinkForgeAccountRequest, v1.UnlinkForgeAccountResponse](
+			httpClient,
+			baseURL+TeamServiceUnlinkForgeAccountProcedure,
+			connect.WithSchema(teamServiceMethods.ByName("UnlinkForgeAccount")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // teamServiceClient implements TeamServiceClient.
 type teamServiceClient struct {
-	listMembers      *connect.Client[v1.ListMembersRequest, v1.ListMembersResponse]
-	updateMember     *connect.Client[v1.UpdateMemberRequest, v1.UpdateMemberResponse]
-	listInvites      *connect.Client[v1.ListInvitesRequest, v1.ListInvitesResponse]
-	createInvite     *connect.Client[v1.CreateInviteRequest, v1.CreateInviteResponse]
-	regenerateInvite *connect.Client[v1.RegenerateInviteRequest, v1.RegenerateInviteResponse]
-	revokeInvite     *connect.Client[v1.RevokeInviteRequest, v1.RevokeInviteResponse]
+	listMembers        *connect.Client[v1.ListMembersRequest, v1.ListMembersResponse]
+	updateMember       *connect.Client[v1.UpdateMemberRequest, v1.UpdateMemberResponse]
+	listInvites        *connect.Client[v1.ListInvitesRequest, v1.ListInvitesResponse]
+	createInvite       *connect.Client[v1.CreateInviteRequest, v1.CreateInviteResponse]
+	regenerateInvite   *connect.Client[v1.RegenerateInviteRequest, v1.RegenerateInviteResponse]
+	revokeInvite       *connect.Client[v1.RevokeInviteRequest, v1.RevokeInviteResponse]
+	linkForgeAccount   *connect.Client[v1.LinkForgeAccountRequest, v1.LinkForgeAccountResponse]
+	unlinkForgeAccount *connect.Client[v1.UnlinkForgeAccountRequest, v1.UnlinkForgeAccountResponse]
 }
 
 // ListMembers calls jidoka.v1.TeamService.ListMembers.
@@ -170,6 +201,16 @@ func (c *teamServiceClient) RevokeInvite(ctx context.Context, req *connect.Reque
 	return c.revokeInvite.CallUnary(ctx, req)
 }
 
+// LinkForgeAccount calls jidoka.v1.TeamService.LinkForgeAccount.
+func (c *teamServiceClient) LinkForgeAccount(ctx context.Context, req *connect.Request[v1.LinkForgeAccountRequest]) (*connect.Response[v1.LinkForgeAccountResponse], error) {
+	return c.linkForgeAccount.CallUnary(ctx, req)
+}
+
+// UnlinkForgeAccount calls jidoka.v1.TeamService.UnlinkForgeAccount.
+func (c *teamServiceClient) UnlinkForgeAccount(ctx context.Context, req *connect.Request[v1.UnlinkForgeAccountRequest]) (*connect.Response[v1.UnlinkForgeAccountResponse], error) {
+	return c.unlinkForgeAccount.CallUnary(ctx, req)
+}
+
 // TeamServiceHandler is an implementation of the jidoka.v1.TeamService service.
 type TeamServiceHandler interface {
 	// ListMembers returns every person who has signed in. The answer is never
@@ -195,6 +236,17 @@ type TeamServiceHandler interface {
 	// RevokeInvite withdraws a pending invite, so its link stops working. It fails
 	// with NOT_FOUND for an invite that is not pending.
 	RevokeInvite(context.Context, *connect.Request[v1.RevokeInviteRequest]) (*connect.Response[v1.RevokeInviteResponse], error)
+	// LinkForgeAccount links a member to the account that has a login on a forge
+	// other than GitHub, in place of any account they had there. The host must be
+	// one of ListMembers' linkable_hosts, or it fails with INVALID_ARGUMENT. It
+	// fails with NOT_FOUND for an unknown member or a login the forge does not
+	// have, and with ALREADY_EXISTS when another member has the account.
+	LinkForgeAccount(context.Context, *connect.Request[v1.LinkForgeAccountRequest]) (*connect.Response[v1.LinkForgeAccountResponse], error)
+	// UnlinkForgeAccount removes a member's account on a forge other than GitHub,
+	// including one no longer configured. It fails with INVALID_ARGUMENT for
+	// github.com, whose account the member signs in with, and with NOT_FOUND when
+	// the member has no account there.
+	UnlinkForgeAccount(context.Context, *connect.Request[v1.UnlinkForgeAccountRequest]) (*connect.Response[v1.UnlinkForgeAccountResponse], error)
 }
 
 // NewTeamServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -242,6 +294,18 @@ func NewTeamServiceHandler(svc TeamServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(teamServiceMethods.ByName("RevokeInvite")),
 		connect.WithHandlerOptions(opts...),
 	)
+	teamServiceLinkForgeAccountHandler := connect.NewUnaryHandler(
+		TeamServiceLinkForgeAccountProcedure,
+		svc.LinkForgeAccount,
+		connect.WithSchema(teamServiceMethods.ByName("LinkForgeAccount")),
+		connect.WithHandlerOptions(opts...),
+	)
+	teamServiceUnlinkForgeAccountHandler := connect.NewUnaryHandler(
+		TeamServiceUnlinkForgeAccountProcedure,
+		svc.UnlinkForgeAccount,
+		connect.WithSchema(teamServiceMethods.ByName("UnlinkForgeAccount")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/jidoka.v1.TeamService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case TeamServiceListMembersProcedure:
@@ -256,6 +320,10 @@ func NewTeamServiceHandler(svc TeamServiceHandler, opts ...connect.HandlerOption
 			teamServiceRegenerateInviteHandler.ServeHTTP(w, r)
 		case TeamServiceRevokeInviteProcedure:
 			teamServiceRevokeInviteHandler.ServeHTTP(w, r)
+		case TeamServiceLinkForgeAccountProcedure:
+			teamServiceLinkForgeAccountHandler.ServeHTTP(w, r)
+		case TeamServiceUnlinkForgeAccountProcedure:
+			teamServiceUnlinkForgeAccountHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -287,4 +355,12 @@ func (UnimplementedTeamServiceHandler) RegenerateInvite(context.Context, *connec
 
 func (UnimplementedTeamServiceHandler) RevokeInvite(context.Context, *connect.Request[v1.RevokeInviteRequest]) (*connect.Response[v1.RevokeInviteResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("jidoka.v1.TeamService.RevokeInvite is not implemented"))
+}
+
+func (UnimplementedTeamServiceHandler) LinkForgeAccount(context.Context, *connect.Request[v1.LinkForgeAccountRequest]) (*connect.Response[v1.LinkForgeAccountResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("jidoka.v1.TeamService.LinkForgeAccount is not implemented"))
+}
+
+func (UnimplementedTeamServiceHandler) UnlinkForgeAccount(context.Context, *connect.Request[v1.UnlinkForgeAccountRequest]) (*connect.Response[v1.UnlinkForgeAccountResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("jidoka.v1.TeamService.UnlinkForgeAccount is not implemented"))
 }

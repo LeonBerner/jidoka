@@ -8,8 +8,8 @@ import "jidoka/v1/identity.proto";
 
 option go_package = "github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1";
 
-// TeamService is the people who sign in with GitHub, and the invites that bring
-// new ones. Every call needs an admin.
+// TeamService is the people who sign in with GitHub, their forge accounts, and
+// the invites that bring new ones. Every call needs an admin.
 service TeamService {
   // ListMembers returns every person who has signed in. The answer is never
   // cached.
@@ -53,6 +53,23 @@ service TeamService {
   rpc RevokeInvite(RevokeInviteRequest) returns (RevokeInviteResponse) {
     option (jidoka.v1.access) = ACCESS_ADMIN;
   }
+
+  // LinkForgeAccount links a member to the account that has a login on a forge
+  // other than GitHub, in place of any account they had there. The host must be
+  // one of ListMembers' linkable_hosts, or it fails with INVALID_ARGUMENT. It
+  // fails with NOT_FOUND for an unknown member or a login the forge does not
+  // have, and with ALREADY_EXISTS when another member has the account.
+  rpc LinkForgeAccount(LinkForgeAccountRequest) returns (LinkForgeAccountResponse) {
+    option (jidoka.v1.access) = ACCESS_ADMIN;
+  }
+
+  // UnlinkForgeAccount removes a member's account on a forge other than GitHub,
+  // including one no longer configured. It fails with INVALID_ARGUMENT for
+  // github.com, whose account the member signs in with, and with NOT_FOUND when
+  // the member has no account there.
+  rpc UnlinkForgeAccount(UnlinkForgeAccountRequest) returns (UnlinkForgeAccountResponse) {
+    option (jidoka.v1.access) = ACCESS_ADMIN;
+  }
 }
 
 // ListMembersRequest has no fields.
@@ -62,6 +79,9 @@ message ListMembersRequest {}
 message ListMembersResponse {
   // members lists every member.
   repeated Member members = 1;
+  // linkable_hosts are the hosts of the configured forges other than GitHub,
+  // whose accounts an admin links with LinkForgeAccount.
+  repeated string linkable_hosts = 2;
 }
 
 // Member is a person who signed in with GitHub.
@@ -70,7 +90,7 @@ message Member {
   string id = 1;
   // role is what the member may do.
   UserRole role = 2;
-  // github_login is the member's GitHub account.
+  // github_login is the login of the GitHub account the member signs in with.
   string github_login = 3;
   // email is the member's primary email.
   string email = 4;
@@ -90,6 +110,9 @@ message Member {
   google.protobuf.Timestamp created_at = 10;
   // updated_at is when the member last changed.
   google.protobuf.Timestamp updated_at = 11;
+  // accounts are the member's forge accounts: the github.com one they sign in
+  // with first, then the others by host.
+  repeated ForgeAccount accounts = 12;
 }
 
 // UpdateMemberRequest names the member and the change. Set role, disabled, or
@@ -180,3 +203,33 @@ message RevokeInviteRequest {
 
 // RevokeInviteResponse has no fields.
 message RevokeInviteResponse {}
+
+// LinkForgeAccountRequest names the member, the forge and the login.
+message LinkForgeAccountRequest {
+  // member_id is the member's id.
+  string member_id = 1;
+  // host is the forge's host, one of ListMembers' linkable_hosts.
+  string host = 2;
+  // login is the member's login on the forge now.
+  string login = 3;
+}
+
+// LinkForgeAccountResponse is the member with the account linked.
+message LinkForgeAccountResponse {
+  // member is the member as they are now.
+  Member member = 1;
+}
+
+// UnlinkForgeAccountRequest names the member and the forge.
+message UnlinkForgeAccountRequest {
+  // member_id is the member's id.
+  string member_id = 1;
+  // host is the forge's host.
+  string host = 2;
+}
+
+// UnlinkForgeAccountResponse is the member without the account.
+message UnlinkForgeAccountResponse {
+  // member is the member as they are now.
+  Member member = 1;
+}

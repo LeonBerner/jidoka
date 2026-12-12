@@ -572,14 +572,17 @@ type Profile struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// id identifies the person in Jidoka.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// github_login is the GitHub account the person signed in with.
+	// github_login is the login of the GitHub account the person signed in with.
 	GithubLogin string `protobuf:"bytes,2,opt,name=github_login,json=githubLogin,proto3" json:"github_login,omitempty"`
 	// name is the person's display name.
 	Name string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
 	// email is the person's primary email.
 	Email string `protobuf:"bytes,4,opt,name=email,proto3" json:"email,omitempty"`
 	// avatar_url is the URL of the person's GitHub avatar.
-	AvatarUrl     string `protobuf:"bytes,5,opt,name=avatar_url,json=avatarUrl,proto3" json:"avatar_url,omitempty"`
+	AvatarUrl string `protobuf:"bytes,5,opt,name=avatar_url,json=avatarUrl,proto3" json:"avatar_url,omitempty"`
+	// accounts are the person's forge accounts: the github.com one they sign in
+	// with first, then the others by host.
+	Accounts      []*ForgeAccount `protobuf:"bytes,6,rep,name=accounts,proto3" json:"accounts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -649,6 +652,78 @@ func (x *Profile) GetAvatarUrl() string {
 	return ""
 }
 
+func (x *Profile) GetAccounts() []*ForgeAccount {
+	if x != nil {
+		return x.Accounts
+	}
+	return nil
+}
+
+// ForgeAccount is a person's account on a forge.
+type ForgeAccount struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// host is the forge's host, such as github.com.
+	Host string `protobuf:"bytes,1,opt,name=host,proto3" json:"host,omitempty"`
+	// account_id is the forge's ID for the account, which never changes.
+	AccountId string `protobuf:"bytes,2,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	// login is the account's name when Jidoka last saw it. Its owner may have
+	// changed it since.
+	Login         string `protobuf:"bytes,3,opt,name=login,proto3" json:"login,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ForgeAccount) Reset() {
+	*x = ForgeAccount{}
+	mi := &file_jidoka_v1_identity_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ForgeAccount) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ForgeAccount) ProtoMessage() {}
+
+func (x *ForgeAccount) ProtoReflect() protoreflect.Message {
+	mi := &file_jidoka_v1_identity_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ForgeAccount.ProtoReflect.Descriptor instead.
+func (*ForgeAccount) Descriptor() ([]byte, []int) {
+	return file_jidoka_v1_identity_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *ForgeAccount) GetHost() string {
+	if x != nil {
+		return x.Host
+	}
+	return ""
+}
+
+func (x *ForgeAccount) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *ForgeAccount) GetLogin() string {
+	if x != nil {
+		return x.Login
+	}
+	return ""
+}
+
 // ListMySessionsRequest has no fields.
 type ListMySessionsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -658,7 +733,7 @@ type ListMySessionsRequest struct {
 
 func (x *ListMySessionsRequest) Reset() {
 	*x = ListMySessionsRequest{}
-	mi := &file_jidoka_v1_identity_proto_msgTypes[9]
+	mi := &file_jidoka_v1_identity_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -670,7 +745,7 @@ func (x *ListMySessionsRequest) String() string {
 func (*ListMySessionsRequest) ProtoMessage() {}
 
 func (x *ListMySessionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_identity_proto_msgTypes[9]
+	mi := &file_jidoka_v1_identity_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -683,7 +758,7 @@ func (x *ListMySessionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMySessionsRequest.ProtoReflect.Descriptor instead.
 func (*ListMySessionsRequest) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_identity_proto_rawDescGZIP(), []int{9}
+	return file_jidoka_v1_identity_proto_rawDescGZIP(), []int{10}
 }
 
 // ListMySessionsResponse is the caller's open sessions.
@@ -697,7 +772,7 @@ type ListMySessionsResponse struct {
 
 func (x *ListMySessionsResponse) Reset() {
 	*x = ListMySessionsResponse{}
-	mi := &file_jidoka_v1_identity_proto_msgTypes[10]
+	mi := &file_jidoka_v1_identity_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -709,7 +784,7 @@ func (x *ListMySessionsResponse) String() string {
 func (*ListMySessionsResponse) ProtoMessage() {}
 
 func (x *ListMySessionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_identity_proto_msgTypes[10]
+	mi := &file_jidoka_v1_identity_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -722,7 +797,7 @@ func (x *ListMySessionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMySessionsResponse.ProtoReflect.Descriptor instead.
 func (*ListMySessionsResponse) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_identity_proto_rawDescGZIP(), []int{10}
+	return file_jidoka_v1_identity_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ListMySessionsResponse) GetSessions() []*BrowserSession {
@@ -755,7 +830,7 @@ type BrowserSession struct {
 
 func (x *BrowserSession) Reset() {
 	*x = BrowserSession{}
-	mi := &file_jidoka_v1_identity_proto_msgTypes[11]
+	mi := &file_jidoka_v1_identity_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -767,7 +842,7 @@ func (x *BrowserSession) String() string {
 func (*BrowserSession) ProtoMessage() {}
 
 func (x *BrowserSession) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_identity_proto_msgTypes[11]
+	mi := &file_jidoka_v1_identity_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -780,7 +855,7 @@ func (x *BrowserSession) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BrowserSession.ProtoReflect.Descriptor instead.
 func (*BrowserSession) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_identity_proto_rawDescGZIP(), []int{11}
+	return file_jidoka_v1_identity_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *BrowserSession) GetId() string {
@@ -843,7 +918,7 @@ type RevokeMySessionRequest struct {
 
 func (x *RevokeMySessionRequest) Reset() {
 	*x = RevokeMySessionRequest{}
-	mi := &file_jidoka_v1_identity_proto_msgTypes[12]
+	mi := &file_jidoka_v1_identity_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -855,7 +930,7 @@ func (x *RevokeMySessionRequest) String() string {
 func (*RevokeMySessionRequest) ProtoMessage() {}
 
 func (x *RevokeMySessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_identity_proto_msgTypes[12]
+	mi := &file_jidoka_v1_identity_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -868,7 +943,7 @@ func (x *RevokeMySessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeMySessionRequest.ProtoReflect.Descriptor instead.
 func (*RevokeMySessionRequest) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_identity_proto_rawDescGZIP(), []int{12}
+	return file_jidoka_v1_identity_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *RevokeMySessionRequest) GetId() string {
@@ -888,7 +963,7 @@ type RevokeMySessionResponse struct {
 
 func (x *RevokeMySessionResponse) Reset() {
 	*x = RevokeMySessionResponse{}
-	mi := &file_jidoka_v1_identity_proto_msgTypes[13]
+	mi := &file_jidoka_v1_identity_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -900,7 +975,7 @@ func (x *RevokeMySessionResponse) String() string {
 func (*RevokeMySessionResponse) ProtoMessage() {}
 
 func (x *RevokeMySessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_identity_proto_msgTypes[13]
+	mi := &file_jidoka_v1_identity_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -913,7 +988,7 @@ func (x *RevokeMySessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeMySessionResponse.ProtoReflect.Descriptor instead.
 func (*RevokeMySessionResponse) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_identity_proto_rawDescGZIP(), []int{13}
+	return file_jidoka_v1_identity_proto_rawDescGZIP(), []int{14}
 }
 
 // PrepareInviteRequest is the secret of an invite link.
@@ -927,7 +1002,7 @@ type PrepareInviteRequest struct {
 
 func (x *PrepareInviteRequest) Reset() {
 	*x = PrepareInviteRequest{}
-	mi := &file_jidoka_v1_identity_proto_msgTypes[14]
+	mi := &file_jidoka_v1_identity_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -939,7 +1014,7 @@ func (x *PrepareInviteRequest) String() string {
 func (*PrepareInviteRequest) ProtoMessage() {}
 
 func (x *PrepareInviteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_identity_proto_msgTypes[14]
+	mi := &file_jidoka_v1_identity_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -952,7 +1027,7 @@ func (x *PrepareInviteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrepareInviteRequest.ProtoReflect.Descriptor instead.
 func (*PrepareInviteRequest) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_identity_proto_rawDescGZIP(), []int{14}
+	return file_jidoka_v1_identity_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *PrepareInviteRequest) GetToken() string {
@@ -978,7 +1053,7 @@ type PrepareInviteResponse struct {
 
 func (x *PrepareInviteResponse) Reset() {
 	*x = PrepareInviteResponse{}
-	mi := &file_jidoka_v1_identity_proto_msgTypes[15]
+	mi := &file_jidoka_v1_identity_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -990,7 +1065,7 @@ func (x *PrepareInviteResponse) String() string {
 func (*PrepareInviteResponse) ProtoMessage() {}
 
 func (x *PrepareInviteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_identity_proto_msgTypes[15]
+	mi := &file_jidoka_v1_identity_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1003,7 +1078,7 @@ func (x *PrepareInviteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrepareInviteResponse.ProtoReflect.Descriptor instead.
 func (*PrepareInviteResponse) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_identity_proto_rawDescGZIP(), []int{15}
+	return file_jidoka_v1_identity_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *PrepareInviteResponse) GetRole() UserRole {
@@ -1054,14 +1129,20 @@ const file_jidoka_v1_identity_proto_rawDesc = "" +
 	"\n" +
 	"token_name\x18\x05 \x01(\tH\x00R\ttokenNameB\n" +
 	"\n" +
-	"\bidentity\"\x85\x01\n" +
+	"\bidentity\"\xba\x01\n" +
 	"\aProfile\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
 	"\fgithub_login\x18\x02 \x01(\tR\vgithubLogin\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12\x14\n" +
 	"\x05email\x18\x04 \x01(\tR\x05email\x12\x1d\n" +
 	"\n" +
-	"avatar_url\x18\x05 \x01(\tR\tavatarUrl\"\x17\n" +
+	"avatar_url\x18\x05 \x01(\tR\tavatarUrl\x123\n" +
+	"\baccounts\x18\x06 \x03(\v2\x17.jidoka.v1.ForgeAccountR\baccounts\"W\n" +
+	"\fForgeAccount\x12\x12\n" +
+	"\x04host\x18\x01 \x01(\tR\x04host\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x02 \x01(\tR\taccountId\x12\x14\n" +
+	"\x05login\x18\x03 \x01(\tR\x05login\"\x17\n" +
 	"\x15ListMySessionsRequest\"O\n" +
 	"\x16ListMySessionsResponse\x125\n" +
 	"\bsessions\x18\x01 \x03(\v2\x19.jidoka.v1.BrowserSessionR\bsessions\"\xa9\x02\n" +
@@ -1121,7 +1202,7 @@ func file_jidoka_v1_identity_proto_rawDescGZIP() []byte {
 }
 
 var file_jidoka_v1_identity_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_jidoka_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_jidoka_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_jidoka_v1_identity_proto_goTypes = []any{
 	(AuthMethod)(0),                 // 0: jidoka.v1.AuthMethod
 	(UserRole)(0),                   // 1: jidoka.v1.UserRole
@@ -1134,44 +1215,46 @@ var file_jidoka_v1_identity_proto_goTypes = []any{
 	(*GetMeRequest)(nil),            // 8: jidoka.v1.GetMeRequest
 	(*GetMeResponse)(nil),           // 9: jidoka.v1.GetMeResponse
 	(*Profile)(nil),                 // 10: jidoka.v1.Profile
-	(*ListMySessionsRequest)(nil),   // 11: jidoka.v1.ListMySessionsRequest
-	(*ListMySessionsResponse)(nil),  // 12: jidoka.v1.ListMySessionsResponse
-	(*BrowserSession)(nil),          // 13: jidoka.v1.BrowserSession
-	(*RevokeMySessionRequest)(nil),  // 14: jidoka.v1.RevokeMySessionRequest
-	(*RevokeMySessionResponse)(nil), // 15: jidoka.v1.RevokeMySessionResponse
-	(*PrepareInviteRequest)(nil),    // 16: jidoka.v1.PrepareInviteRequest
-	(*PrepareInviteResponse)(nil),   // 17: jidoka.v1.PrepareInviteResponse
-	(*timestamppb.Timestamp)(nil),   // 18: google.protobuf.Timestamp
+	(*ForgeAccount)(nil),            // 11: jidoka.v1.ForgeAccount
+	(*ListMySessionsRequest)(nil),   // 12: jidoka.v1.ListMySessionsRequest
+	(*ListMySessionsResponse)(nil),  // 13: jidoka.v1.ListMySessionsResponse
+	(*BrowserSession)(nil),          // 14: jidoka.v1.BrowserSession
+	(*RevokeMySessionRequest)(nil),  // 15: jidoka.v1.RevokeMySessionRequest
+	(*RevokeMySessionResponse)(nil), // 16: jidoka.v1.RevokeMySessionResponse
+	(*PrepareInviteRequest)(nil),    // 17: jidoka.v1.PrepareInviteRequest
+	(*PrepareInviteResponse)(nil),   // 18: jidoka.v1.PrepareInviteResponse
+	(*timestamppb.Timestamp)(nil),   // 19: google.protobuf.Timestamp
 }
 var file_jidoka_v1_identity_proto_depIdxs = []int32{
 	0,  // 0: jidoka.v1.GetAuthStatusResponse.methods:type_name -> jidoka.v1.AuthMethod
 	0,  // 1: jidoka.v1.GetMeResponse.auth_method:type_name -> jidoka.v1.AuthMethod
 	1,  // 2: jidoka.v1.GetMeResponse.role:type_name -> jidoka.v1.UserRole
 	10, // 3: jidoka.v1.GetMeResponse.user:type_name -> jidoka.v1.Profile
-	13, // 4: jidoka.v1.ListMySessionsResponse.sessions:type_name -> jidoka.v1.BrowserSession
-	0,  // 5: jidoka.v1.BrowserSession.auth_method:type_name -> jidoka.v1.AuthMethod
-	18, // 6: jidoka.v1.BrowserSession.created_at:type_name -> google.protobuf.Timestamp
-	18, // 7: jidoka.v1.BrowserSession.last_seen_at:type_name -> google.protobuf.Timestamp
-	1,  // 8: jidoka.v1.PrepareInviteResponse.role:type_name -> jidoka.v1.UserRole
-	2,  // 9: jidoka.v1.IdentityService.GetAuthStatus:input_type -> jidoka.v1.GetAuthStatusRequest
-	4,  // 10: jidoka.v1.IdentityService.SignIn:input_type -> jidoka.v1.SignInRequest
-	6,  // 11: jidoka.v1.IdentityService.SignOut:input_type -> jidoka.v1.SignOutRequest
-	8,  // 12: jidoka.v1.IdentityService.GetMe:input_type -> jidoka.v1.GetMeRequest
-	11, // 13: jidoka.v1.IdentityService.ListMySessions:input_type -> jidoka.v1.ListMySessionsRequest
-	14, // 14: jidoka.v1.IdentityService.RevokeMySession:input_type -> jidoka.v1.RevokeMySessionRequest
-	16, // 15: jidoka.v1.IdentityService.PrepareInvite:input_type -> jidoka.v1.PrepareInviteRequest
-	3,  // 16: jidoka.v1.IdentityService.GetAuthStatus:output_type -> jidoka.v1.GetAuthStatusResponse
-	5,  // 17: jidoka.v1.IdentityService.SignIn:output_type -> jidoka.v1.SignInResponse
-	7,  // 18: jidoka.v1.IdentityService.SignOut:output_type -> jidoka.v1.SignOutResponse
-	9,  // 19: jidoka.v1.IdentityService.GetMe:output_type -> jidoka.v1.GetMeResponse
-	12, // 20: jidoka.v1.IdentityService.ListMySessions:output_type -> jidoka.v1.ListMySessionsResponse
-	15, // 21: jidoka.v1.IdentityService.RevokeMySession:output_type -> jidoka.v1.RevokeMySessionResponse
-	17, // 22: jidoka.v1.IdentityService.PrepareInvite:output_type -> jidoka.v1.PrepareInviteResponse
-	16, // [16:23] is the sub-list for method output_type
-	9,  // [9:16] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	11, // 4: jidoka.v1.Profile.accounts:type_name -> jidoka.v1.ForgeAccount
+	14, // 5: jidoka.v1.ListMySessionsResponse.sessions:type_name -> jidoka.v1.BrowserSession
+	0,  // 6: jidoka.v1.BrowserSession.auth_method:type_name -> jidoka.v1.AuthMethod
+	19, // 7: jidoka.v1.BrowserSession.created_at:type_name -> google.protobuf.Timestamp
+	19, // 8: jidoka.v1.BrowserSession.last_seen_at:type_name -> google.protobuf.Timestamp
+	1,  // 9: jidoka.v1.PrepareInviteResponse.role:type_name -> jidoka.v1.UserRole
+	2,  // 10: jidoka.v1.IdentityService.GetAuthStatus:input_type -> jidoka.v1.GetAuthStatusRequest
+	4,  // 11: jidoka.v1.IdentityService.SignIn:input_type -> jidoka.v1.SignInRequest
+	6,  // 12: jidoka.v1.IdentityService.SignOut:input_type -> jidoka.v1.SignOutRequest
+	8,  // 13: jidoka.v1.IdentityService.GetMe:input_type -> jidoka.v1.GetMeRequest
+	12, // 14: jidoka.v1.IdentityService.ListMySessions:input_type -> jidoka.v1.ListMySessionsRequest
+	15, // 15: jidoka.v1.IdentityService.RevokeMySession:input_type -> jidoka.v1.RevokeMySessionRequest
+	17, // 16: jidoka.v1.IdentityService.PrepareInvite:input_type -> jidoka.v1.PrepareInviteRequest
+	3,  // 17: jidoka.v1.IdentityService.GetAuthStatus:output_type -> jidoka.v1.GetAuthStatusResponse
+	5,  // 18: jidoka.v1.IdentityService.SignIn:output_type -> jidoka.v1.SignInResponse
+	7,  // 19: jidoka.v1.IdentityService.SignOut:output_type -> jidoka.v1.SignOutResponse
+	9,  // 20: jidoka.v1.IdentityService.GetMe:output_type -> jidoka.v1.GetMeResponse
+	13, // 21: jidoka.v1.IdentityService.ListMySessions:output_type -> jidoka.v1.ListMySessionsResponse
+	16, // 22: jidoka.v1.IdentityService.RevokeMySession:output_type -> jidoka.v1.RevokeMySessionResponse
+	18, // 23: jidoka.v1.IdentityService.PrepareInvite:output_type -> jidoka.v1.PrepareInviteResponse
+	17, // [17:24] is the sub-list for method output_type
+	10, // [10:17] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_jidoka_v1_identity_proto_init() }
@@ -1190,7 +1273,7 @@ func file_jidoka_v1_identity_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_jidoka_v1_identity_proto_rawDesc), len(file_jidoka_v1_identity_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   16,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

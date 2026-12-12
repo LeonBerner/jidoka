@@ -320,6 +320,9 @@ func TestGitHubOAuthBootstrapInvitesRenameAndSecurity(t *testing.T) {
 		me.GetUser().GetGithubLogin() != "OctoCat" || me.GetUser().GetEmail() != "octo@example.com" || me.GetTokenName() != "" {
 		t.Fatalf("GetMe = %v", &me)
 	}
+	if accounts := me.GetUser().GetAccounts(); len(accounts) != 1 || accounts[0].Host != "github.com" || accounts[0].AccountId != "101" || accounts[0].Login != "OctoCat" {
+		t.Fatalf("GetMe accounts = %v, want the github.com account signed in with", accounts)
+	}
 
 	// 2. Regenerating/revoking a workspace token with the SAME name as the OAuth admin
 	// must NEVER clobber the admin's OAuth session cookie!

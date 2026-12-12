@@ -137,6 +137,8 @@ func TestRBACMatrixAcrossAllRolesAndPlanes(t *testing.T) {
 		{"CreateInvite", http.MethodPost, "/api/jidoka.v1.TeamService/CreateInvite", map[string]any{}, 401, 403, 403, 400, 403},
 		{"RegenerateInvite", http.MethodPost, "/api/jidoka.v1.TeamService/RegenerateInvite", map[string]string{"id": "missing"}, 401, 403, 403, 404, 403},
 		{"RevokeInvite", http.MethodPost, "/api/jidoka.v1.TeamService/RevokeInvite", map[string]string{"id": "missing"}, 401, 403, 403, 404, 403},
+		{"LinkForgeAccount", http.MethodPost, "/api/jidoka.v1.TeamService/LinkForgeAccount", map[string]any{}, 401, 403, 403, 400, 403},
+		{"UnlinkForgeAccount", http.MethodPost, "/api/jidoka.v1.TeamService/UnlinkForgeAccount", map[string]any{}, 401, 403, 403, 404, 403},
 		{"AddProject", http.MethodPost, "/api/jidoka.v1.SetupService/AddProject", map[string]any{}, 401, 403, 403, 400, 403},
 		{"RemoveProject", http.MethodPost, "/api/jidoka.v1.SetupService/RemoveProject", map[string]string{"repository": "owner/missing"}, 401, 403, 403, 404, 403},
 		{"SetProjectCap", http.MethodPost, "/api/jidoka.v1.SetupService/SetProjectCap", map[string]string{"repository": "owner/missing"}, 401, 403, 403, 404, 403},
