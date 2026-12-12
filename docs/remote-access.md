@@ -185,10 +185,11 @@ To check it:
 ### How the header is trusted
 
 - **The secret proves the proxy.** An address cannot: whatever shares the proxy's address
-  connects from it too. An agent's step on the same machine reaches `127.0.0.1`. A process on a
-  Docker host reaches a container from the gateway of Docker's network. Software in front can
-  forward a peer's connection to loopback, as in the first known trap below. So the header counts
-  only on a request from an address in `trusted_proxies` that also carries the secret. Jidoka
+  connects from it too, such as the agent steps that [Trust only your proxy](#trust-only-your-proxy)
+  lists, or a peer that software in front forwards to loopback, as in the first known trap below.
+  A mistake in `trusted_proxies` costs an address in the audit log, but a forged header would
+  cost an account. So the header counts only on a request from an address in `trusted_proxies`
+  that also carries the secret, which keeps a proxy on Jidoka's own machine safe to use. Jidoka
   removes the header and the secret from every request before it reads anything else. A header
   from any other sender is ignored, and the log records `auth.login.denied` with
   `"reason":"untrusted_sender"` or `"wrong_secret"`.
