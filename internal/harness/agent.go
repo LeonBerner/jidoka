@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -29,7 +30,10 @@ type Agent struct {
 	Model string
 	// Program replaces the harness's program, such as a full path. The
 	// arguments stay the harness's own. Its key in the file is command.
+	// An acp agent's command is its program, then Args, split on spaces
+	// with no shell, and its Harness is acp:<the program's base name>.
 	Program string
+	Args    []string
 	Prompt  string
 }
 
@@ -59,8 +63,13 @@ func ParseAgent(name, body string) (Agent, error) {
 	if err := decoder.Decode(&settings); err != nil && !errors.Is(err, io.EOF) {
 		return Agent{}, fmt.Errorf("front matter: %w", err)
 	}
-	if _, ok := lookup(settings.Harness); !ok {
-		return Agent{}, fmt.Errorf("harness must be one of %s, not %q", strings.Join(Names(), ", "), settings.Harness)
+	spec, ok := lookup(settings.Harness)
+	if !ok {
+		names := make([]string, 0, len(specs))
+		for _, spec := range specs {
+			names = append(names, spec.Name)
+		}
+		return Agent{}, fmt.Errorf("harness must be one of %s, not %q", strings.Join(names, ", "), settings.Harness)
 	}
 	if err := ValidateModel(settings.Model); err != nil {
 		return Agent{}, err
@@ -68,7 +77,21 @@ func ParseAgent(name, body string) (Agent, error) {
 	if strings.TrimSpace(prompt) == "" {
 		return Agent{}, errors.New("the prompt after the front matter is empty")
 	}
-	return Agent{Name: name, Harness: settings.Harness, Model: settings.Model, Program: settings.Command, Prompt: strings.TrimSpace(prompt)}, nil
+	agent := Agent{Name: name, Harness: settings.Harness, Model: settings.Model, Program: settings.Command, Prompt: strings.TrimSpace(prompt)}
+	if spec.CommandRequired {
+		command := strings.Fields(settings.Command)
+		if len(command) == 0 {
+			return Agent{}, fmt.Errorf("harness %s needs command:, the program that runs the agent and the arguments that make it speak ACP", spec.Name)
+		}
+		agent.Harness, agent.Program = ACPHarness(filepath.Base(command[0])), command[0]
+		if len(command) > 1 {
+			agent.Args = command[1:]
+		}
+		if err := ValidateRunnerHarness(agent.Harness); err != nil {
+			return Agent{}, fmt.Errorf("command: %w", err)
+		}
+	}
+	return agent, nil
 }
 
 // modelName is what a model may be called: letters, digits and . _ : / -, as
@@ -115,7 +138,7 @@ func (a Agent) Override(harnessName, model string) (Agent, error) {
 	if harnessName != "" && harnessName != a.Harness {
 		a.Harness = harnessName
 		a.Model = ""
-		a.Program = ""
+		a.Program, a.Args = "", nil
 	}
 	if model != "" {
 		a.Model = model
@@ -124,12 +147,13 @@ func (a Agent) Override(harnessName, model string) (Agent, error) {
 }
 
 // Run runs the agent for one turn on system, its instructions, and prompt,
-// the task, and returns its exit code. A harness with an ACP adapter runs
-// through it when lookPath finds the adapter and the agent file names no
-// command; otherwise the harness's command line runs, with its output
-// formatted. When usagePath is set, Run records the agent in the step's usage
-// file before it starts, with contextTokens, the caller's estimate of what it
-// put into the agent's context, and adds what the agent reported when it ends.
+// the task, and returns its exit code. An acp agent's program runs through
+// the ACP client. A harness with an ACP adapter runs through it when lookPath
+// finds the adapter and the agent file names no command; otherwise the
+// harness's command line runs, with its output formatted. When usagePath is
+// set, Run records the agent in the step's usage file before it starts, with
+// contextTokens, the caller's estimate of what it put into the agent's
+// context, and adds what the agent reported when it ends.
 func (a Agent) Run(ctx context.Context, system, prompt string, contextTokens int64, stdout, stderr io.Writer, usagePath string, lookPath func(string) (string, error)) (int, error) {
 	return a.run(ctx, system, prompt, contextTokens, stdout, stderr, usagePath, lookPath, time.Now)
 }
@@ -139,6 +163,10 @@ func (a Agent) run(ctx context.Context, system, prompt string, contextTokens int
 		recordAgent(usagePath, runnerv1.Agent{Name: a.Name, Harness: a.Harness, Model: a.Model, ContextTokens: contextTokens}, now)
 	}
 	turn := Request{System: system, Prompt: prompt, Model: a.Model}
+	if program, ok := ACPProgram(a.Harness); ok {
+		adapter := acpAdapter{program: a.Program, args: a.Args, title: program + " (ACP)", signIn: program}
+		return runACP(ctx, adapter, a.Program, "", turn, stdout, stderr, usagePath, now)
+	}
 	if adapter, ok := acpAdapters[a.Harness]; ok && a.Program == "" {
 		if program, err := lookPath(adapter.program); err == nil {
 			// A harness's program has the harness's name.

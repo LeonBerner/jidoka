@@ -47,12 +47,20 @@ func NewDaemon(runnerConfig config.Runner, executor Executor, log io.Writer) (*D
 		log = io.Discard
 	}
 	daemon := &Daemon{config: runnerConfig, token: token, executor: executor, log: log}
-	// Steps on a local runner run the harnesses found on this PATH. A Docker
-	// runner uses configured docker.harnesses or probes its image. A Kubernetes
-	// runner's steps run in its cluster image, which it cannot see.
+	// Steps on a local runner run the harnesses found on this PATH, and the
+	// programs in acp found there. A Docker runner uses configured
+	// docker.harnesses or probes its image. A Kubernetes runner's steps run in
+	// its cluster image, which it cannot see.
 	switch {
 	case runnerConfig.Local():
 		daemon.installed = harness.Installed(exec.LookPath)
+		for _, program := range runnerConfig.ACP {
+			if _, err := exec.LookPath(program); err != nil {
+				fmt.Fprintf(log, "jidoka: warning: acp: %s is not on PATH, so this runner takes no agent that runs it\n", program)
+				continue
+			}
+			daemon.installed = append(daemon.installed, harness.ACPHarness(program))
+		}
 	case runnerConfig.Docker != nil && len(runnerConfig.Docker.Harnesses) > 0:
 		daemon.installed = append([]string(nil), runnerConfig.Docker.Harnesses...)
 	default:

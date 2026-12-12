@@ -10,13 +10,15 @@ import (
 )
 
 // Needs lists the harnesses a pipeline's agents run, sorted, so the control
-// plane sends its jobs only to a runner that has them. An agent that names its
-// own program is left out: a runner cannot tell whether it has that program.
+// plane sends its jobs only to a runner that has them. An agent of a native
+// harness that names its own program is left out: a runner cannot tell
+// whether it has that program. An acp agent's harness, acp:<program>, names
+// the program a runner lists under acp:.
 func (f *Factory) Needs(pipeline Pipeline) []string {
 	seen := map[string]bool{}
 	for _, step := range pipeline.Steps {
 		for _, agent := range f.stepResolvedAgents(pipeline.EffectiveStep(step)) {
-			if agent.Program == "" {
+			if _, acp := harness.ACPProgram(agent.Harness); acp || agent.Program == "" {
 				seen[agent.Harness] = true
 			}
 		}

@@ -40,6 +40,7 @@ func NewDocker(ctx context.Context, runnerConfig config.Runner, log io.Writer) (
 		Config:   cfg,
 		Env:      effectiveEnv,
 		RunnerID: dockerrunner.RunnerID(runnerConfig.DataDirectory),
+		ACP:      runnerConfig.ACP,
 	}
 	if err := connector.CheckRuntime(ctx, log); err != nil {
 		return nil, err

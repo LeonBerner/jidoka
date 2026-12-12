@@ -284,20 +284,25 @@ func TestProbeHarnessesUsesHardenedContainer(t *testing.T) {
 	var gotArgs []string
 	c := Connector{
 		Config: cfg,
-		user:   func() (string, int, int) { return "1000:1000", 1000, 1000 },
+		// A name that is not a plain program never reaches the probe's script.
+		ACP:  []string{"opencode", "gemini", "x;reboot"},
+		user: func() (string, int, int) { return "1000:1000", 1000, 1000 },
 		runCmd: func(_ context.Context, _ []string, _ int, args ...string) ([]byte, error) {
 			gotArgs = append([]string(nil), args...)
-			return []byte("codex\nclaude\nunknown-tool\nclaude\n"), nil
+			return []byte("codex\nclaude\nunknown-tool\nclaude\nopencode\nx;reboot\n"), nil
 		},
 	}
 	found, err := c.ProbeHarnesses(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Join(found, ",") != "claude,codex" {
+	if strings.Join(found, ",") != "acp:opencode,claude,codex" {
 		t.Fatalf("found = %v", found)
 	}
 	joined := strings.Join(gotArgs, " ")
+	if script := gotArgs[len(gotArgs)-1]; !strings.Contains(script, "for h in agy claude codex pi opencode gemini;") || strings.Contains(script, "reboot") {
+		t.Fatalf("probe script = %s", script)
+	}
 	for _, want := range []string{"--rm", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--network=none", "--runtime=runsc", "--entrypoint sh"} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("missing %q in probe args: %s", want, joined)
