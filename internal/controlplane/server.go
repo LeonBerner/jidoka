@@ -423,6 +423,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 //   - A listener beyond loopback without server.public_url gets no Host check,
 //     so it requires auth.allow_token_only_public: true as well.
 //   - auth.github.enabled: true requires server.public_url and OAuth env secrets.
+//   - auth.proxy.header requires JIDOKA_PROXY_SECRET and server.trusted_proxies.
 func validateAuthStartup(cfg config.Config) error {
 	if svc := strings.TrimSpace(os.Getenv("K_SERVICE")); svc != "" && !config.IsPostgresURL(cfg.Server.Database) {
 		return fmt.Errorf("refusing to start on Cloud Run (K_SERVICE=%q) with SQLite database; set %s to a PostgreSQL connection URL", svc, config.DatabaseURLEnv)
@@ -444,7 +445,7 @@ func validateAuthStartup(cfg config.Config) error {
 			return err
 		}
 	}
-	return nil
+	return cfg.Auth.Proxy.Check(cfg.Server.TrustedProxies)
 }
 
 // linearPoller checks the Linear section against the factory and the
@@ -694,7 +695,7 @@ func (s *Server) handler(role Role) http.Handler {
 		mux.Handle("/mcp", s.mcpHandler(mux))
 		mux.Handle("/", http.FileServer(http.FS(mustSub(webAssets, "web/dist"))))
 	}
-	var handler http.Handler = s.csrfMiddleware(mux)
+	var handler http.Handler = s.proxyHeaders(s.csrfMiddleware(mux))
 	cfg := s.state().config
 	loopback := isLoopbackListen(cfg.Server.Listen)
 	if cfg.Server.PublicURL != "" {

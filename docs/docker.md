@@ -60,6 +60,7 @@ Every start writes the runner's `runner.yaml` from the container's environment. 
 | `JIDOKA_SANDBOX` | The runner | `true` runs each step under bubblewrap as well. It needs three more Docker options. See [The sandbox](#the-sandbox) |
 | `LINEAR_CLIENT_ID`, `LINEAR_CLIENT_SECRET` | The control plane | [Start jobs from Linear](linear.md) |
 | `JIDOKA_PUBLIC_URL`, `JIDOKA_TRUSTED_PROXIES`, `JIDOKA_LISTEN`, `JIDOKA_GITHUB_SIGNIN`, `JIDOKA_ALLOW_TOKEN_ONLY_PUBLIC` | The control plane | How people reach it through what runs in front of it and sign in there, in place of `server.public_url`, `server.trusted_proxies`, `server.listen`, `auth.github.enabled` and `auth.allow_token_only_public`. See [Reach Jidoka from another device](remote-access.md) |
+| `JIDOKA_PROXY_HEADER`, `JIDOKA_PROXY_MATCH`, `JIDOKA_PROXY_SECRET` | The control plane | Sign people in from a header the proxy in front sets, in place of `auth.proxy.header` and `auth.proxy.match`, with the secret the proxy sends. See [Sign people in at the proxy](remote-access.md#sign-people-in-at-the-proxy) |
 
 The control plane never gets the agent credentials or the variables `JIDOKA_RUNNER_ENV` names.
 

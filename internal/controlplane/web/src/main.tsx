@@ -4,7 +4,7 @@ import "@fontsource-variable/geist";
 import "@fontsource-variable/geist-mono";
 import { useQuery } from "@connectrpc/connect-query";
 import { breadcrumbs, galleryHash, navPage, redirectFor, routeFromHash } from "@/routes";
-import { IdentityService, UserRole, type GetMeResponse } from "@/gen/jidoka/v1/identity_pb";
+import { AuthMethod, IdentityService, UserRole, type GetMeResponse } from "@/gen/jidoka/v1/identity_pb";
 import { JobService } from "@/gen/jidoka/v1/jobs_pb";
 import { RunnerService } from "@/gen/jidoka/v1/runners_pb";
 import { SetupService } from "@/gen/jidoka/v1/setup_pb";
@@ -115,7 +115,7 @@ function Workspace({ me }: { me: GetMeResponse }) {
     handle={handle}
     avatar={user?.avatarUrl}
     onOpenPalette={() => setPaletteOpen(true)}
-    signOut={{ busy: signOut.isPending, run: signOutNow }}
+    signOut={me.authMethod === AuthMethod.PROXY ? undefined : { busy: signOut.isPending, run: signOutNow }}
   >
     {route.view === "home" && <HomePage
       inbox={{ items, loaded: inbox.data !== undefined, error: errorText(inbox.error), retrying: inbox.isError && inbox.isFetching }}
@@ -141,9 +141,9 @@ function Workspace({ me }: { me: GetMeResponse }) {
 
 // App asks who is signed in, and shows the sign-in screen until a person is.
 function App() {
-  const { checking, me, methods, error, retry } = useSession();
+  const { checking, me, methods, proxyRefusal, error, retry } = useSession();
   if (checking) return <BootSkeleton />;
-  if (!me) return <SignIn authStatus={{ methods }} error={error} onRetry={retry} onSignedIn={retry} />;
+  if (!me) return <SignIn authStatus={{ methods }} proxyRefusal={proxyRefusal} error={error} onRetry={retry} onSignedIn={retry} />;
   return <Workspace me={me} />;
 }
 

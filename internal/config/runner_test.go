@@ -98,6 +98,7 @@ func TestLoadRunnerRejectsInvalidConfiguration(t *testing.T) {
 		{runnerBase + "e2b:\n  template: jidoka-runner\ndocker:\n  image: ghcr.io/leonberner/jidoka-runner:latest\n", "configure only one of docker, kubernetes and e2b"},
 		{runnerBase + "login: true\ne2b:\n  template: jidoka-runner\n", "E2B runners do not support login"},
 		{runnerBase + "env: [ANTHROPIC_API_KEY, E2B_API_KEY]\ne2b:\n  template: jidoka-runner\n", "E2B_API_KEY stays with the runner"},
+		{runnerBase + "env: [ANTHROPIC_API_KEY, JIDOKA_PROXY_SECRET]\n", "JIDOKA_PROXY_SECRET proves a request came through the proxy"},
 		{runnerBase + "e2b: {}\n", "e2b: template is required"},
 		{runnerBase + "e2b:\n  template: --evil\n", "invalid template"},
 		{runnerBase + "e2b:\n  template: jidoka-runner\n  api_url: http://api.e2b.app\n", "api_url"},

@@ -8,7 +8,7 @@ import type { MessageInitShape } from "@bufbuild/protobuf";
 import { AccountPage } from "@/settings/account/account-page";
 import { accountLine, deviceName, displayRole, inviteTarget, teamLine } from "@/settings/people";
 import { TeamPage } from "@/settings/team/team-page";
-import { browserSession, create, GetMeResponseSchema, IdentityService, ProfileSchema, TeamService, teamInvite, teamMember, UserRole } from "./test-fixtures";
+import { AuthMethod, browserSession, create, GetMeResponseSchema, IdentityService, ProfileSchema, TeamService, teamInvite, teamMember, UserRole } from "./test-fixtures";
 import { connectFailure, mockApi } from "./test-api";
 import { appStyles, scanned } from "./test-files";
 import { active, buttonNamed, click, eventually, press, query, queryAll, render, setValue, signedOut } from "./test-dom";
@@ -52,6 +52,7 @@ test("deviceName reads a browser's User-Agent as the browser and the system, and
   expect(teamLine([], invites.slice(0, 1))).toBe("No members, 1 invite waiting");
   expect(accountLine(signedInAs({ user: { githubLogin: "boss" } }))).toBe("Signed in with GitHub as @boss");
   expect(accountLine(signedInAs({ tokenName: "admin" }))).toBe("Signed in with the admin token");
+  expect(accountLine({ ...signedInAs({ user: { githubLogin: "boss" } }), authMethod: AuthMethod.PROXY })).toBe("Signed in as @boss by the proxy in front of Jidoka, where you sign out");
   expect(inviteTarget(invites[0])).toStrictEqual({ name: "@newdev", kind: "GitHub" });
   expect(inviteTarget(invites[1])).toStrictEqual({ name: "ann@team.example", kind: "Email" });
   expect(displayRole(UserRole.VIEWER)).toBe("Viewer");

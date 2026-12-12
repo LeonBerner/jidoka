@@ -55,6 +55,7 @@ type Querier interface {
 	// Active users first, then oldest first, each with their latest session activity.
 	// last_seen_at is empty for a user who never signed in.
 	ListUsers(ctx context.Context) ([]ListUsersRow, error)
+	ListUsersByEmail(ctx context.Context, email string) ([]User, error)
 	// Locks the row until the transaction ends, so two revokes of one token cannot both win.
 	LockActiveTokenNamed(ctx context.Context, name string) (LockActiveTokenNamedRow, error)
 	// Serializes the transaction against every other one that provisions users or

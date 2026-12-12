@@ -32,6 +32,10 @@ LIMIT 1;
 SELECT id, role, github_id, github_login, email, name, avatar_url, invited_by, disabled_at, created_at, updated_at
 FROM users WHERE github_id = sqlc.arg(github_id);
 
+-- name: ListUsersByEmail :many
+SELECT id, role, github_id, github_login, email, name, avatar_url, invited_by, disabled_at, created_at, updated_at
+FROM users WHERE LOWER(email) = sqlc.arg(email) LIMIT 2;
+
 -- name: CountActiveUsersWithRole :one
 SELECT COUNT(*) FROM users WHERE role = sqlc.arg(role) AND disabled_at IS NULL;
 

@@ -280,6 +280,9 @@ func applyRunnerDefaults(runner Runner) (Runner, error) {
 	if runner.E2B != nil && slices.Contains(runner.Env, E2BAPIKeyEnv) {
 		return Runner{}, fmt.Errorf("env: %s stays with the runner and never reaches a step; remove it from env", E2BAPIKeyEnv)
 	}
+	if slices.Contains(runner.Env, ProxySecretEnv) {
+		return Runner{}, fmt.Errorf("env: %s proves a request came through the proxy in front of the control plane, so a step that held it could sign in as any member; remove it from env", ProxySecretEnv)
+	}
 	if runner.Login.Copy, err = cleanLoginCopy(runner.Login.Copy); err != nil {
 		return Runner{}, fmt.Errorf("login.copy: %w", err)
 	}

@@ -139,6 +139,42 @@ func (s *Store) FindUserByIDOrLogin(ctx context.Context, idOrLogin string) (User
 	return userFrom(row), nil
 }
 
+// ErrSeveralUsers means more than one member has the email asked for, so it
+// names nobody.
+var ErrSeveralUsers = errors.New("more than one member has this email")
+
+// UserByGitHubID returns the member with that GitHub user ID.
+func (s *Store) UserByGitHubID(ctx context.Context, id string) (User, error) {
+	row, err := s.pool.GetUserByGitHubID(ctx, orNull(id))
+	if err != nil {
+		return User{}, found(err)
+	}
+	return userFrom(row), nil
+}
+
+// UserByEmail returns the one member whose email is address, as GitHub
+// verified it when they last signed in with GitHub. Two members can hold one
+// address, since GitHub lets an address move between accounts; then it is
+// ErrSeveralUsers.
+func (s *Store) UserByEmail(ctx context.Context, address string) (User, error) {
+	address = strings.ToLower(strings.TrimSpace(address))
+	if address == "" {
+		return User{}, ErrNotFound
+	}
+	rows, err := s.pool.ListUsersByEmail(ctx, address)
+	if err != nil {
+		return User{}, err
+	}
+	switch len(rows) {
+	case 0:
+		return User{}, ErrNotFound
+	case 1:
+		return userFrom(rows[0]), nil
+	default:
+		return User{}, ErrSeveralUsers
+	}
+}
+
 // UpdateUser updates a team member's role and/or disabled status inside an
 // auth_state-serialized transaction. Enforces the last-admin invariant (409 /
 // ErrLastAdmin) and, when disabling, revokes all active sessions for that user,

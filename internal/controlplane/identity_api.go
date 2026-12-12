@@ -29,13 +29,26 @@ func refuseSignIn(err error) error {
 func (a identityAPI) GetAuthStatus(ctx context.Context, request *connect.Request[jidokav1.GetAuthStatusRequest]) (*connect.Response[jidokav1.GetAuthStatusResponse], error) {
 	s := a.server
 	cfg := s.state().config
-	_, _, err := s.authenticateRequest(callRequest(ctx, request))
+	r := callRequest(ctx, request)
+	caller, _, err := s.authenticateRequest(r)
 	response := &jidokav1.GetAuthStatusResponse{Authenticated: err == nil}
+	var refusal proxyRefusal
+	if errors.As(err, &refusal) {
+		response.ProxyRefusal = refusal.text
+	}
+	// The web app asks first thing, so this is when a person the proxy names
+	// signs in, as far as the audit log goes.
+	if err == nil && caller.AuthMethod == authMethodProxy {
+		s.audit(r, "auth.login.succeeded", caller.UserID, caller.Name, caller.UserID, "succeeded", slog.String("method", authMethodProxy))
+	}
 	if cfg.Auth.GitHub.Enabled {
 		response.Methods = append(response.Methods, jidokav1.AuthMethod_AUTH_METHOD_GITHUB)
 	}
 	if cfg.Auth.TokenSigninEnabled() {
 		response.Methods = append(response.Methods, jidokav1.AuthMethod_AUTH_METHOD_TOKEN)
+	}
+	if cfg.Auth.Proxy.Enabled() {
+		response.Methods = append(response.Methods, jidokav1.AuthMethod_AUTH_METHOD_PROXY)
 	}
 	reply := connect.NewResponse(response)
 	return reply, nil
@@ -103,7 +116,7 @@ func (a identityAPI) GetMe(ctx context.Context, _ *connect.Request[jidokav1.GetM
 		Role:       userRoles.value(caller.Role, jidokav1.UserRole_USER_ROLE_UNSPECIFIED),
 		Version:    a.server.version,
 	}
-	if caller.AuthMethod == identity.AuthMethodGitHub {
+	if caller.Kind == "user" {
 		response.Identity = &jidokav1.GetMeResponse_User{User: &jidokav1.Profile{
 			Id:          caller.UserID,
 			GithubLogin: caller.GitHubLogin,
@@ -125,7 +138,7 @@ var errNoSession = connect.NewError(connect.CodePermissionDenied, errors.New("se
 func (a identityAPI) ListMySessions(ctx context.Context, _ *connect.Request[jidokav1.ListMySessionsRequest]) (*connect.Response[jidokav1.ListMySessionsResponse], error) {
 	s := a.server
 	caller, ok := principalFromContext(ctx)
-	if !ok || !caller.ViaCookie {
+	if !ok || !caller.browser() {
 		return nil, errNoSession
 	}
 	var (
@@ -159,7 +172,7 @@ func (a identityAPI) ListMySessions(ctx context.Context, _ *connect.Request[jido
 func (a identityAPI) RevokeMySession(ctx context.Context, request *connect.Request[jidokav1.RevokeMySessionRequest]) (*connect.Response[jidokav1.RevokeMySessionResponse], error) {
 	s := a.server
 	caller, ok := principalFromContext(ctx)
-	if !ok || !caller.ViaCookie {
+	if !ok || !caller.browser() {
 		return nil, errNoSession
 	}
 	id := request.Msg.Id

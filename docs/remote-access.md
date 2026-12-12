@@ -37,7 +37,8 @@ Which sign-in fits depends on who can reach the address:
 | A reverse proxy on a server, or a tunnel without a sign-in | Anyone | GitHub |
 
 A proxy that asks you to sign in first, such as a zero trust gateway, adds a layer. Jidoka still
-asks who you are, because its roles decide what you may do. Runners, the CLI and MCP clients
+asks who you are, because its roles decide what you may do, unless the proxy tells it: see
+[Sign people in at the proxy](#sign-people-in-at-the-proxy). Runners, the CLI and MCP clients
 cannot pass a sign-in page in a browser, so let them through with the gateway's machine
 credentials, not by exempting a path.
 
@@ -151,6 +152,66 @@ any VPN, tunnel or proxy, and each one fails when the matching point above does 
 5. **Live pages.** Open a running job and leave the page alone for five minutes. Its log keeps
    growing without a reload.
 
+## Sign people in at the proxy
+
+Some proxies sign a person in before they reach Jidoka, and pass on who that person is in a
+request header, such as `X-Forwarded-Email`. Jidoka can sign them in as the member that header
+names, so nobody types a token. Set these, then restart:
+
+| Setting | Environment | Set it to |
+| --- | --- | --- |
+| `auth.proxy.header` | `JIDOKA_PROXY_HEADER` | The header in which the proxy names the person |
+| `auth.proxy.match` | `JIDOKA_PROXY_MATCH` | `github-id` when the header holds the person's GitHub user ID, the default. `email` when it holds their email |
+| None, it is a secret | `JIDOKA_PROXY_SECRET` | At least 32 random characters, such as the output of `openssl rand -hex 32` |
+
+`server.trusted_proxies` must name the address the proxy connects from. The control plane
+refuses to start without the secret and a trusted proxy. Then set up the proxy:
+
+1. Set the header to the person it signed in, in place of any copy the browser sent. A proxy
+   that adds a second copy makes Jidoka sign in nobody.
+2. Add `Jidoka-Proxy-Secret: <the secret>` to every request it passes to Jidoka.
+3. Keep the secret where only the proxy and the control plane can read it. Never put it in a
+   runner's `env` or in a file a step can read.
+
+To check it:
+
+1. Open `public_url` through the proxy. Jidoka opens signed in, with no sign-in screen, and the
+   control plane's log has `auth.login.succeeded` with `"method":"proxy"`.
+2. On the machine that runs Jidoka, send the header without the secret:
+   `curl -s -H 'X-Forwarded-Email: you@example.com' -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:7331/api/jidoka.v1.IdentityService/GetMe`.
+   The answer is `unauthenticated`, and the log has `auth.login.denied` with the reason
+   `wrong_secret`, or `untrusted_sender` when `127.0.0.1` is not a trusted proxy.
+
+### How the header is trusted
+
+- **The secret proves the proxy.** An address cannot: whatever shares the proxy's address
+  connects from it too. An agent's step on the same machine reaches `127.0.0.1`. A process on a
+  Docker host reaches a container from the gateway of Docker's network. Software in front can
+  forward a peer's connection to loopback, as in the first known trap below. So the header counts
+  only on a request from an address in `trusted_proxies` that also carries the secret. Jidoka
+  removes the header and the secret from every request before it reads anything else. A header
+  from any other sender is ignored, and the log records `auth.login.denied` with
+  `"reason":"untrusted_sender"` or `"wrong_secret"`.
+- **It names a member, and never adds one.** People become members by accepting an invite with
+  GitHub, or as `auth.bootstrap_admin`, which records their GitHub user ID and email. A person
+  the header names who is not a member, is turned off, or shares an email with another member is
+  refused. The sign-in screen says why, and the log records `auth.login.denied`.
+- **`github-id` is the default because an ID never changes hands.** GitHub never gives a user ID
+  to anyone else. A login can be renamed and then taken by someone else, so Jidoka never matches
+  one. An email is only as sure as the proxy's sign-in. Use `email` only when that sign-in checks
+  that the person reads the address, and your organization never gives an address to someone
+  else. Turn a member off when they leave.
+- **It is checked on every request.** Jidoka makes no session from it, so the proxy's sign-in is
+  the session. Sign out at the proxy; Jidoka shows no Sign out. A member turned off, or given
+  another role, is refused or changed on their next request.
+- **The person the proxy names is the only one a browser can be.** A session cookie in the same
+  browser does not count while the proxy names someone, since on a shared browser it can be
+  another person's. A token in the `Authorization` header still counts, so the CLI, runners and
+  MCP clients work through the proxy with their own tokens.
+- **It is not GitHub sign-in.** A `public_url` other than loopback still needs
+  `auth.github.enabled` or `auth.allow_token_only_public`. Keep GitHub sign-in on while people
+  still need to join, since an invite is accepted with GitHub.
+
 ## Known traps
 
 These are the ways the checks have been seen to fail. The examples are not tested here, and
@@ -167,6 +228,8 @@ vendors change their defaults, so the checks are what to trust.
 | The software in front forgets its identity on restart, so the address changes | Check 1 | Containers whose state is not on a volume, such as Tailscale's without `TS_STATE_DIR` |
 | A port published only on `127.0.0.1` is reachable from the network | Point 5, check 2 | Docker before 28.3.3 (CVE-2025-54388). Use a current Docker |
 | A response that sends nothing for a while is closed | Check 5, only when the timeout is under 30 seconds | Cloudflare, after about two minutes. The job pages' responses send a heartbeat every 30 seconds while they have nothing else to send, so the pages stay open behind it |
+| The proxy cannot add a header of your own, so it cannot send the secret | Signing in at the proxy | `tailscale serve`. Put a reverse proxy that can add one behind it |
+| The proxy's header holds a login, which can change hands | Signing in at the proxy | oauth2-proxy's `X-Forwarded-User` with GitHub. Use the email header, with `match: email` |
 
 A certificate for a name puts the name in public Certificate Transparency logs, so the names of
 private machines become public. Use a name that says nothing you would not publish, or a

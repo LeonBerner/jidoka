@@ -107,6 +107,8 @@ github:
 | `auth.disable_token_signin` | Turn off token sign-in at `IdentityService/SignIn`. Browser sessions a token signed in stop working once the control plane restarts with it on. Defaults to `true` when `auth.github.enabled` is `true`, and `false` otherwise |
 | `auth.allow_token_only_public` | Allow token-only sign-in when `public_url` is not loopback, or when `listen` is not loopback and `public_url` is not set, such as on a private network only your devices join. Defaults to `false`. Overridden by `JIDOKA_ALLOW_TOKEN_ONLY_PUBLIC` (`true` or `false`) |
 | `auth.bootstrap_admin` | First admin account, by GitHub user ID: `github-id:<id>`. `gh api users/<login> --jq .id` prints the ID. Overridden by `JIDOKA_BOOTSTRAP_ADMIN`. Inert after the first admin signs in |
+| `auth.proxy.header` | The header in which the proxy in front names the person it signed in, such as `X-Forwarded-Email`. Signs in the member it names, on each request, but only on a request from an address in `server.trusted_proxies` that also carries `JIDOKA_PROXY_SECRET` in a `Jidoka-Proxy-Secret` header. The control plane refuses to start without both. Off when empty, the default. Overridden by `JIDOKA_PROXY_HEADER`. See [Sign people in at the proxy](remote-access.md#sign-people-in-at-the-proxy) |
+| `auth.proxy.match` | What the header names a member by: `github-id`, their GitHub user ID, the default, or `email`, the primary email of their GitHub account when they last signed in with GitHub. Overridden by `JIDOKA_PROXY_MATCH` |
 | `github.handle` | The bot's login. Use a dedicated account. With a GitHub App, runs commit as the app's bot account instead |
 | `github.repositories` | Repositories Jidoka works on. You can also add them on Settings → Projects, with no restart. File-backed automations name repositories listed here; UI-managed automations and `linear.projects` / `linear.teams` can also use repositories added on Settings → Projects |
 | `github.auto_merge` | Controls auto-merge for pull requests. Off (`false`) by default, which is **observe mode**: `merge-gate` comments its verdict and a person merges every pull request. Set `true` to let the control plane merge low-risk pull requests once checks pass, `review` accepted the change, and `merge-gate` approved them as `low` risk. Medium- and high-risk pull requests still stay open for a person. Steps see it as `JIDOKA_AUTO_MERGE` |
@@ -175,8 +177,8 @@ reload, `jidoka reload` names them and does not apply them):
 
 Environment variables read by the control plane process (`DATABASE_URL`, `GH_TOKEN`,
 `GITHUB_OAUTH_CLIENT_ID`, `GITHUB_OAUTH_CLIENT_SECRET`, `JIDOKA_BOOTSTRAP_ADMIN`,
-`NOTIFY_WEBHOOK_URL`, `LINEAR_CLIENT_ID`, `LINEAR_CLIENT_SECRET`, `LINEAR_API_TOKEN`) also
-need a restart when changed.
+`JIDOKA_PROXY_SECRET`, `NOTIFY_WEBHOOK_URL`, `LINEAR_CLIENT_ID`, `LINEAR_CLIENT_SECRET`,
+`LINEAR_API_TOKEN`) also need a restart when changed.
 
 ### Trying a factory change on past jobs
 

@@ -348,7 +348,7 @@ func (s *Server) auditAPI(ctx context.Context, request connect.AnyRequest, actio
 	if caller.UserID != "" {
 		id = caller.UserID
 	}
-	s.audit(callRequest(ctx, request), action, id, caller.Name, target, "succeeded", append([]slog.Attr{slog.Bool("api", true)}, extra...)...)
+	s.audit(callRequest(ctx, request), action, id, caller.Name, target, "succeeded", append([]slog.Attr{slog.Bool("api", true), slog.String("method", caller.AuthMethod)}, extra...)...)
 }
 
 // callRequest is the HTTP request a Connect call stands for, with what the

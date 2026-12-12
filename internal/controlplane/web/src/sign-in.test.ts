@@ -152,6 +152,33 @@ test("SignIn shows the empty state when the control plane has every way in turne
   expect(document.querySelector("#token")).toBe(null);
 });
 
+// While the proxy in front names a person, Jidoka signs in that person or
+// nobody: a token would not help, but accepting an invite with GitHub can make
+// them a member.
+test("App says why the person the proxy named is refused, keeps GitHub and hides the token form", async () => {
+  const refusal = "The proxy in front of Jidoka signed you in as mallory@example.com, and no member of this Jidoka has that email.";
+  let refused = true;
+  mockApi().on(c.IdentityService.method.getAuthStatus, () => c.authStatus({ authenticated: false, methods: [AuthMethod.GITHUB, AuthMethod.TOKEN, AuthMethod.PROXY], proxyRefusal: refused ? refusal : "" }));
+  await openApp("#/");
+
+  await eventually(() => query("[data-sign-in]"));
+  const alert = query('[data-sign-in] [role="alert"]');
+  expect(query("p", alert).textContent).toBe(refusal);
+  expect(githubLink(), "an invite is accepted with GitHub").toBeTruthy();
+  expect(document.querySelector("#token"), "a token cannot sign in while the proxy names someone").toBe(null);
+
+  refused = false;
+  await click(found(retryButton(alert)));
+  await eventually(() => expect(document.querySelector('[data-sign-in] [role="alert"]')).toBe(null));
+  expect(document.querySelector("#token"), "the token form is back once the proxy names nobody").toBeTruthy();
+});
+
+test("SignIn does not claim no way in is on when the proxy's person is refused", async () => {
+  await showSignIn("#/sign-in", { methods: [AuthMethod.PROXY] }, { proxyRefusal: "Your Jidoka account is turned off." });
+  expect(query('[role="alert"]').textContent).toMatch(/turned off/);
+  expect(document.body.textContent).not.toMatch(/No way to sign in is turned on/);
+});
+
 test("SignIn does not claim no way in is on while a boot error hides the methods", async () => {
   await showSignIn("#/sign-in", noMethods, { error: "control plane starting", onRetry: async () => {} });
   expect(query('[role="alert"]').textContent).toMatch(/control plane starting/);

@@ -76,6 +76,14 @@ The control plane's HTTP server, and the web app it embeds.
   range wider than one address outside link-local. It only warns: Cloud Run's link-local guess
   may hold the container's own address, and nothing but Jidoka runs there
   (`TestStartWarnsAboutATrustedAddressThisMachineCanConnectFrom`).
+- `proxyHeaders` removes `auth.proxy.header` and `Jidoka-Proxy-Secret` from every request
+  before anything reads them (`TestTheProxysHeadersNeverReachAHandler`). The header counts only
+  from a sender in `server.trusted_proxies` that sends the secret, since an agent's step or a
+  forwarded peer can share the proxy's address
+  (`TestAForgedHeaderFromTheProxysOwnAddressSignsInNobody`). It is checked on every request and
+  makes no session. A browser it names is that member or nobody, whatever cookie it holds; only a
+  token in `Authorization` counts over it (`TestAPersonTheProxyNamesIsThatMemberOrNobody`). Each
+  refusal is audited, and `GetAuthStatus` says why in `proxy_refusal`.
 - The web app reads with `useQuery` and writes with `useWrite` from `src/query.tsx`, never with a
   Connect client in an effect ([ADR 0006](../../docs/adr/0006-server-state-in-query-cache.md)).
   The one exception is `src/live.ts`, the only place that opens a stream: `WatchJobs` and

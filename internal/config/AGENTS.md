@@ -16,13 +16,19 @@ Loading and checking `config.yaml` for the control plane and `runner.yaml` for r
 - Secrets come from the environment or from secret files, never from the YAML. Their fields are
   `yaml:"-"`, so a secret in the file is an unknown key (`TestForgesNeverReadATokenFromTheFile`).
 - An E2B runner's `E2B_API_KEY` stays with the runner. `LoadRunner` refuses it in `env`, which
-  every step gets (`TestLoadRunnerRejectsInvalidConfiguration`).
+  every step gets, and `JIDOKA_PROXY_SECRET` on any runner
+  (`TestLoadRunnerRejectsInvalidConfiguration`).
 - Relative paths resolve from the config file's directory, not the working directory.
 - `server.trusted_proxies` refuses a public range wider than a /16 of IPv4 or a /32 of IPv6,
   which would let everyone in it name any address, and reads an IPv4 range written as IPv6 as
   IPv4 (`TestTrustedProxiesRefuseAWidePublicRange`,
   `TestTrustedProxiesReadAnIPv4RangeWrittenAsIPv6AsIPv4`). An empty list believes no one's
   `X-Forwarded-For`.
+- `auth.proxy.header` cannot name a header Jidoka reads for something else, and its value must
+  take the form `auth.proxy.match` says (`ProxyMatch.Parse`). Its secret, `JIDOKA_PROXY_SECRET`,
+  comes only from the environment, and `ProxySignIn.Check` refuses a short one or an empty
+  `server.trusted_proxies` when the control plane starts, not when the CLI loads the file
+  (`TestProxySignInIsSetFromTheFileOrTheEnvironment`).
 - `login.copy` needs `sandbox.enabled`. Only a sandboxed login run has a private home to copy
   into, so the setting is an error elsewhere instead of one with no effect
   (`TestLoadRunnerRejectsLoginCopyWithoutTheSandbox`).

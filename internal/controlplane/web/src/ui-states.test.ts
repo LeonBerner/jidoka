@@ -382,6 +382,21 @@ test("Sign Out button disables and shows spinner while signing out", async () =>
   await eventually(() => expect(document.querySelector("[data-sign-in]")).toBeTruthy());
 });
 
+// A person the proxy in front signed in has no session here: the proxy signs
+// them in again on the next request, so they sign out at the proxy.
+test("a person the proxy signed in is offered no Sign out", async () => {
+  mockApi()
+    .on(c.IdentityService.method.getAuthStatus, () => c.authStatus())
+    .on(c.IdentityService.method.getMe, () => c.me({ authMethod: c.AuthMethod.PROXY, user: { id: "usr_1", githubLogin: "boss" } }))
+    .on(c.SetupService.method.getSetup, () => c.getSetup())
+    .on(c.RunnerService.method.listRunners, () => ({ runners: [], queue: { waiting: 0 } }));
+  await openApp("#/runners");
+
+  await eventually(() => query("[data-sidebar-user]"));
+  expect(query("[data-sidebar-user]").textContent).toMatch(/@boss/);
+  expect(queryAll("button").filter(button => /Sign out/.test(button.textContent ?? "") || button.getAttribute("aria-label") === "Sign out")).toStrictEqual([]);
+});
+
 test("Page-level fetch errors render styled retryable error banners on Jobs, Insights, Automations, and Job pages", async () => {
   let jobsCalls = 0;
   let statsCalls = 0;

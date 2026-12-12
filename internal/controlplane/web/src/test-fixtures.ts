@@ -201,7 +201,7 @@ export const runPatch = (init: Friendly<typeof m.GetRunPatchResponseSchema> = {}
 // authStatus is a GetAuthStatusResponse. By default someone is signed in and
 // token sign-in is on. Pass methods: [AuthMethod.GITHUB, AuthMethod.TOKEN] to
 // change how a person can sign in.
-export const authStatus = ({ authenticated = true, methods = [m.AuthMethod.TOKEN] }: { authenticated?: boolean; methods?: identityPb.AuthMethod[] } = {}) => build(m.GetAuthStatusResponseSchema, { authenticated, methods });
+export const authStatus = ({ authenticated = true, methods = [m.AuthMethod.TOKEN], proxyRefusal = "" }: { authenticated?: boolean; methods?: identityPb.AuthMethod[]; proxyRefusal?: string } = {}) => build(m.GetAuthStatusResponseSchema, { authenticated, methods, proxyRefusal });
 
 // me is a GetMeResponse: an admin signed in with a token named alice. Pass
 // user: { githubLogin, name, ... } to be a person signed in with GitHub.

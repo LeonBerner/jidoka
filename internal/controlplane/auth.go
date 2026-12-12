@@ -21,7 +21,7 @@ const (
 // Principal describes the authenticated caller attached to a request context.
 type Principal struct {
 	Kind        string // "user" or "token"
-	AuthMethod  string // "github" or "token"
+	AuthMethod  string // "github", "token" or "proxy"
 	UserID      string
 	TokenID     string
 	SessionID   string
@@ -34,6 +34,13 @@ type Principal struct {
 	DisplayName string
 	AvatarURL   string
 	ViaCookie   bool
+}
+
+// browser reports whether the caller is a person in a browser, signed in with
+// a session cookie or by the proxy in front, rather than a program that sent a
+// token in the Authorization header.
+func (p Principal) browser() bool {
+	return p.ViaCookie || p.AuthMethod == authMethodProxy
 }
 
 // maker is the caller as the maker of a token, which then belongs to the
@@ -125,6 +132,10 @@ func (s *Server) authenticateRequest(r *http.Request) (Principal, int, error) {
 			TokenScope: auth.Scope,
 			ViaCookie:  false,
 		}, 0, nil
+	}
+
+	if claim, ok := proxyClaimIn(r); ok {
+		return s.proxyMember(r, claim)
 	}
 
 	cookieVal, ok := readSessionCookie(cfg, r)

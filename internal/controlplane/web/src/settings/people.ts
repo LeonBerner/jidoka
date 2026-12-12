@@ -1,6 +1,6 @@
 // The words Team and My account show for people, their roles and the
 // browsers they sign in from. Pure, so the tests read them without a page.
-import { UserRole, type GetMeResponse, type Profile } from "../gen/jidoka/v1/identity_pb";
+import { AuthMethod, UserRole, type GetMeResponse, type Profile } from "../gen/jidoka/v1/identity_pb";
 import type { Invite, Member } from "../gen/jidoka/v1/team_pb";
 
 // roles lists the roles a person can be given, with the name each goes by.
@@ -43,6 +43,7 @@ export function signedInToken(me: GetMeResponse | undefined): string {
 // accountLine says who this browser is signed in as, and how.
 export function accountLine(me: GetMeResponse | undefined): string {
   const user = signedInProfile(me);
+  if (user && me?.authMethod === AuthMethod.PROXY) return `Signed in as @${user.githubLogin} by the proxy in front of Jidoka, where you sign out`;
   if (user) return `Signed in with GitHub as @${user.githubLogin}`;
   const token = signedInToken(me);
   return token ? `Signed in with the ${token} token` : "";
