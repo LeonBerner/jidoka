@@ -15,8 +15,47 @@ env:
   GORACE: atexit_sleep_ms=0
 
 jobs:
+  # A pull request that changes only docs runs the docs checks and skips the rest.
+  # scripts/ci_changes.py says which files are docs.
+  changes:
+    name: Changed files
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.classify.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Classify the changed files
+        id: classify
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 scripts/ci_changes.py
+
+  docs:
+    name: Docs checks
+    needs: changes
+    if: needs.changes.outputs.code == 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Run the tests that read the docs
+        run: go test $(grep -v -e '^#' -e '^$' scripts/docs-tests.txt | sed 's|^|./|')
+
   linux:
     name: Linux checks
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -105,6 +144,8 @@ jobs:
 
   macos:
     name: macOS checks
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: macos-15
     timeout-minutes: 20
     steps:
@@ -128,6 +169,8 @@ jobs:
 
   postgres:
     name: PostgreSQL 16 tests
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     services:
@@ -169,6 +212,8 @@ jobs:
 
   web-e2e:
     name: Web UI checks
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     # The image the baselines were rendered in. e2e/gate.js derives the same tag
@@ -209,6 +254,8 @@ jobs:
 
   formal:
     name: Formal checks
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -240,6 +287,8 @@ jobs:
     name: check
     if: always()
     needs:
+      - changes
+      - docs
       - linux
       - macos
       - postgres
@@ -248,16 +297,27 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Require every platform check
+      # A skipped job passes a required check, so this job decides: every check
+      # passed for a code change, and the docs checks passed for a docs change.
+      - name: Require every check the change needs
         env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          CODE: ${{ needs.changes.outputs.code }}
+          DOCS_RESULT: ${{ needs.docs.result }}
           LINUX_RESULT: ${{ needs.linux.result }}
           MACOS_RESULT: ${{ needs.macos.result }}
           POSTGRES_RESULT: ${{ needs.postgres.result }}
           WEB_E2E_RESULT: ${{ needs.web-e2e.result }}
           FORMAL_RESULT: ${{ needs.formal.result }}
         run: |
-          test "$LINUX_RESULT" = success
-          test "$MACOS_RESULT" = success
-          test "$POSTGRES_RESULT" = success
-          test "$WEB_E2E_RESULT" = success
-          test "$FORMAL_RESULT" = success
+          test "$CHANGES_RESULT" = success
+          if [ "$CODE" = true ]; then
+            platform=success docs=skipped
+          else
+            test "$CODE" = false
+            platform=skipped docs=success
+          fi
+          test "$DOCS_RESULT" = "$docs"
+          for result in "$LINUX_RESULT" "$MACOS_RESULT" "$POSTGRES_RESULT" "$WEB_E2E_RESULT" "$FORMAL_RESULT"; do
+            test "$result" = "$platform"
+          done

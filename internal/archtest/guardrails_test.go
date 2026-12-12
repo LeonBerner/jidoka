@@ -34,6 +34,36 @@ func TestEveryTestedPackageHasATier(t *testing.T) {
 	}
 }
 
+func TestEveryPackageThatReadsTheDocsIsADocsTest(t *testing.T) {
+	list, err := os.ReadFile("../../scripts/docs-tests.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, problem := range checkDocsTests(trackedFiles(t), list) {
+		t.Error(problem)
+	}
+}
+
+func TestCheckDocsTests(t *testing.T) {
+	files := map[string][]byte{
+		"internal/a/a_test.go": []byte(`os.ReadFile("../../docs/run-api.md")`),
+		"internal/b/b_test.go": []byte(`os.ReadFile("../../ARCHITECTURE.md")`),
+		"internal/c/c_test.go": []byte(`filepath.Join(root, "docs", "factory.md")`),
+		"internal/d/d_test.go": []byte(`os.WriteFile(filepath.Join(dir, "notes.md"), body, 0o600)`),
+		"internal/e/e_test.go": []byte(`os.ReadFile("../../docs/mcp.md")`),
+		"internal/f/f_test.go": []byte(`Trigger{Pipeline: "docs"}`),
+	}
+	problems := checkDocsTests(files, []byte("# comment\ninternal/a\ninternal/d\ninternal/e\ninternal/gone\n"))
+	want := []string{
+		"line 5: internal/gone has no tests; take it off the list",
+		"internal/b has tests that read the docs; add it to scripts/docs-tests.txt",
+		"internal/c has tests that read the docs; add it to scripts/docs-tests.txt",
+	}
+	if !slices.Equal(problems, want) {
+		t.Errorf("problems = %q, want %q", problems, want)
+	}
+}
+
 func lines(n int) []byte { return []byte(strings.Repeat("x\n", n)) }
 
 func TestCheckFileSizes(t *testing.T) {
