@@ -84,6 +84,24 @@ class RunnerConfigTests(unittest.TestCase):
 
 
 @unittest.skipUnless(BASH and VERSION >= (4, 4), "the entrypoint runs on the image's bash 5; this host's bash is older")
+class RunnerProcessTests(unittest.TestCase):
+    """The runner runs as root with the container's environment, less what only the control plane may hold."""
+
+    def test_the_runner_never_holds_the_proxys_secret(self):
+        result = subprocess.run(
+            [BASH, "-c", 'source "$1"; jidoka=/usr/bin/env; runner_command; "${as_runner[@]}"', "_", str(ENTRYPOINT)],
+            env={"PATH": "/usr/bin:/bin", "JIDOKA_PROXY_SECRET": "s" * 32, "ANTHROPIC_API_KEY": "a"},
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        environment = dict(line.split("=", 1) for line in result.stdout.splitlines())
+        self.assertNotIn("JIDOKA_PROXY_SECRET", environment)
+        self.assertEqual(environment.get("ANTHROPIC_API_KEY"), "a")
+        self.assertEqual(environment.get("HOME"), "/root")
+
+
+@unittest.skipUnless(BASH and VERSION >= (4, 4), "the entrypoint runs on the image's bash 5; this host's bash is older")
 class StepUserTests(unittest.TestCase):
     """The entrypoint creates a step user for each slot, and only the ones that are missing."""
 

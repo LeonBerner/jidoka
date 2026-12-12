@@ -43,6 +43,21 @@ else, so Jidoka never decides who someone is by it. A GitHub sign-in, an invite,
 the numeric user ID their forge gives them, and Linear's `allowed_users` by Linear's user ID. An
 invite is redeemed only through its link.
 
+**A proxy's word counts only with its secret.** With `auth.proxy.header`, the proxy in front
+signs in the member a header names, by GitHub user ID with `match: github-id` or by email with
+`match: email`. `match` has no default, and `github-id` is refused with a header that holds a
+login, since a person can rename their login to another member's user ID; that check knows
+header names, not what they hold. Jidoka takes the header only with `JIDOKA_PROXY_SECRET`,
+since an agent's step or a forwarded peer can share the proxy's address, and also only from
+`server.trusted_proxies` when that lists any address. The secret does not make an address safe
+to trust for `X-Forwarded-For`, so a proxy on Jidoka's own machine leaves the list empty. It
+removes the header from every other request, adds no member from it, and refuses a person who
+is not one. The secret proves only that a request came through the proxy, not who set the
+header, so the proxy must replace a header the browser sent on every path. An email is only as
+sure as the proxy's sign-in, and an address can be given to someone else later. Use
+`github-id` when the proxy can send the GitHub user ID, and `email` otherwise. See
+[Sign people in at the proxy](docs/remote-access.md#sign-people-in-at-the-proxy).
+
 **Tokens belong to people.** A token belongs to whoever was shown its secret. Disabling that
 person revokes their tokens and ends their sessions, and a role change revokes any token the
 new role could not hold. Only admins make tokens. Tokens are stored as hashes, and can be
@@ -119,10 +134,10 @@ unless:
 - GitHub sign-in is on (`auth.github.enabled`), or `auth.allow_token_only_public: true` says
   token sign-in alone is intended.
 
-Every route needs a session or a token, except `/healthz`, which then reports no version,
-sign-in, and the web app's own files. Sign-in attempts are limited per address across every
-replica, and session cookies are `Secure` and `__Host-` over HTTPS. The address comes from
-`X-Forwarded-For` only where an address in `server.trusted_proxies` wrote it, and anything that
+Every route needs a session, a token or the proxy's header, except `/healthz`, which then
+reports no version, sign-in, and the web app's own files. Sign-in attempts are limited per address
+across every replica, and session cookies are `Secure` and `__Host-` over HTTPS. The address comes
+from `X-Forwarded-For` only where an address in `server.trusted_proxies` wrote it, and anything that
 connects from a trusted address can name any address. So trust no address that an agent step can
 connect from ([Trust only your proxy](docs/remote-access.md#trust-only-your-proxy)). A control plane that
 listens beyond `127.0.0.1` without `server.public_url` cannot check the Host of a request, so

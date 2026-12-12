@@ -88,6 +88,13 @@ control_plane_command() {
 	as_jidoka+=(/usr/local/sbin/jidoka)
 }
 
+# runner_command sets as_runner to the command that runs jidoka as the runner,
+# as root, without JIDOKA_PROXY_SECRET. Only the control plane checks the
+# secret, and with it anyone could sign in as any member through the proxy.
+runner_command() {
+	as_runner=(env -u JIDOKA_PROXY_SECRET HOME=/root "$jidoka")
+}
+
 # prepare_data gives /data to the control plane and, on the first start, runs
 # init there. A start that finds no runner token, the last file init writes,
 # runs it again, and init keeps the files that exist.
@@ -134,6 +141,7 @@ main() {
 	step_users
 	create_step_users
 	control_plane_command
+	runner_command
 	install -d -m 0700 "$(dirname "$runner_config")"
 	(umask 077 && runner_yaml >"$runner_config.tmp")
 	mv "$runner_config.tmp" "$runner_config"
@@ -143,7 +151,7 @@ main() {
 	"${as_jidoka[@]}" start --config "$data/config.yaml" &
 	control_plane=$!
 	wait_for_control_plane
-	HOME=/root "$jidoka" runner start --config "$runner_config" &
+	"${as_runner[@]}" runner start --config "$runner_config" &
 	runner=$!
 
 	local status=0

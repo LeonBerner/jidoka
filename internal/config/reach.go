@@ -3,9 +3,12 @@ package config
 import (
 	"fmt"
 	"net/netip"
+	"net/textproto"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -145,8 +148,8 @@ func applyReach(server Server, getenv func(string) string) (Server, error) {
 	return server, nil
 }
 
-// signInFromEnv sets auth.github.enabled and auth.allow_token_only_public
-// from the environment when it names them.
+// signInFromEnv sets auth.github.enabled, auth.allow_token_only_public and
+// auth.proxy from the environment when it names them, and checks auth.proxy.
 func signInFromEnv(auth Auth, getenv func(string) string) (Auth, error) {
 	for name, setting := range map[string]*bool{
 		GitHubSignInEnv:         &auth.GitHub.Enabled,
@@ -162,5 +165,142 @@ func signInFromEnv(auth Auth, getenv func(string) string) (Auth, error) {
 		}
 		*setting = parsed
 	}
+	proxy, err := proxySignInFromEnv(auth.Proxy, getenv)
+	if err != nil {
+		return Auth{}, err
+	}
+	auth.Proxy = proxy
 	return auth, nil
+}
+
+// ProxyHeaderEnv, ProxyMatchEnv and ProxySecretEnv set auth.proxy: the header
+// in which the proxy in front names the person it signed in, what it names them
+// by, and the secret the proxy proves itself with. The secret comes only from
+// the environment.
+const (
+	ProxyHeaderEnv = "JIDOKA_PROXY_HEADER"
+	ProxyMatchEnv  = "JIDOKA_PROXY_MATCH"
+	ProxySecretEnv = "JIDOKA_PROXY_SECRET"
+)
+
+// ProxySecretHeader is the header in which the proxy sends JIDOKA_PROXY_SECRET.
+const ProxySecretHeader = "Jidoka-Proxy-Secret"
+
+// MinProxySecretLength is the fewest characters JIDOKA_PROXY_SECRET may have.
+const MinProxySecretLength = 32
+
+// ProxyMatch is what auth.proxy.header names a member by.
+type ProxyMatch string
+
+const (
+	// MatchGitHubID names a member by their GitHub user ID, which they keep
+	// when they change their login and which nobody else is ever given.
+	MatchGitHubID ProxyMatch = "github-id"
+	// MatchEmail names a member by their email, as GitHub verified it when
+	// they last signed in with GitHub. The proxy's sign-in decides who holds an
+	// address, and can give it to someone else later.
+	MatchEmail ProxyMatch = "email"
+)
+
+// Parse reads a value of auth.proxy.header as what m names a member by. It is
+// false for a value that cannot name one, and for any value with a byte
+// outside ASCII: strings.ToLower folds some other letters into ASCII ones,
+// İ (U+0130) into i and the Kelvin sign into k, so alİce@ would name alice@.
+func (m ProxyMatch) Parse(value string) (string, bool) {
+	for i := range len(value) {
+		if value[i] >= utf8.RuneSelf {
+			return "", false
+		}
+	}
+	value = strings.TrimSpace(value)
+	switch m {
+	case MatchGitHubID:
+		return value, isUserID(value)
+	case MatchEmail:
+		value = strings.ToLower(value)
+		local, domain, ok := strings.Cut(value, "@")
+		return value, ok && local != "" && domain != "" && !strings.Contains(domain, "@") &&
+			len(value) <= 254 && !strings.ContainsAny(value, " \t\r\n,;<>\"")
+	}
+	return "", false
+}
+
+// ProxySignIn is auth.proxy: members sign in from a header that the proxy in
+// front of Jidoka sets for the person it signed in. The header counts only on
+// a request from an address in server.trusted_proxies that also carries Secret
+// in ProxySecretHeader. It names an existing member; nobody is added from it.
+type ProxySignIn struct {
+	// Header is the header that names the person, such as X-Forwarded-Email.
+	// Empty turns proxy sign-in off.
+	Header string `yaml:"header"`
+	// Match is what Header names a member by: MatchGitHubID or MatchEmail.
+	// Header needs it.
+	Match ProxyMatch `yaml:"match"`
+	// Secret is JIDOKA_PROXY_SECRET. It is never read from the file.
+	Secret string `yaml:"-"`
+}
+
+// Enabled reports whether members sign in from the proxy's header.
+func (p ProxySignIn) Enabled() bool { return p.Header != "" }
+
+// Check reports why the control plane cannot take the proxy's header: the
+// secret is missing or short. Only the control plane
+// calls it, so CLI commands work without the secret.
+func (p ProxySignIn) Check() error {
+	if !p.Enabled() {
+		return nil
+	}
+	if len(p.Secret) < MinProxySecretLength {
+		return fmt.Errorf("auth.proxy.header needs %s, at least %d characters that the proxy sends in the %s header; make one with openssl rand -hex 32", ProxySecretEnv, MinProxySecretLength, ProxySecretHeader)
+	}
+	return nil
+}
+
+// ownHeaders are the headers Jidoka reads to decide who sent a request or
+// where it came from. auth.proxy.header cannot be one, since it is removed
+// from every request.
+var ownHeaders = []string{"Authorization", "Cookie", "X-Forwarded-For", ProxySecretHeader}
+
+// loginHeaders are the headers that the common proxies put the person's login
+// in. A person can rename their GitHub login to a number, such as another
+// member's GitHub user ID, so MatchGitHubID is refused with them.
+var loginHeaders = []string{"X-Forwarded-User", "X-Auth-Request-User", "Remote-User", "X-Forwarded-Preferred-Username"}
+
+// proxySignInFromEnv takes auth.proxy from the environment where it names it,
+// and checks the header's name and the match.
+func proxySignInFromEnv(proxy ProxySignIn, getenv func(string) string) (ProxySignIn, error) {
+	headerFrom, matchFrom := "auth.proxy.header", "auth.proxy.match"
+	if header := strings.TrimSpace(getenv(ProxyHeaderEnv)); header != "" {
+		proxy.Header, headerFrom = header, ProxyHeaderEnv
+	}
+	if match := strings.TrimSpace(getenv(ProxyMatchEnv)); match != "" {
+		proxy.Match, matchFrom = ProxyMatch(match), ProxyMatchEnv
+	}
+	proxy.Secret = strings.TrimSpace(getenv(ProxySecretEnv))
+	proxy.Header = strings.TrimSpace(proxy.Header)
+	if proxy.Header == "" {
+		if proxy.Match != "" {
+			return ProxySignIn{}, fmt.Errorf("%s needs auth.proxy.header, the header the proxy names the person in", matchFrom)
+		}
+		return proxy, nil
+	}
+	if strings.Trim(proxy.Header, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-") != "" {
+		return ProxySignIn{}, fmt.Errorf("%s: %q is not a header name", headerFrom, proxy.Header)
+	}
+	proxy.Header = textproto.CanonicalMIMEHeaderKey(proxy.Header)
+	if slices.Contains(ownHeaders, proxy.Header) {
+		return ProxySignIn{}, fmt.Errorf("%s: Jidoka reads %s for something else; name the header the proxy puts the person in", headerFrom, proxy.Header)
+	}
+	switch proxy.Match {
+	case "":
+		return ProxySignIn{}, fmt.Errorf("%s needs auth.proxy.match or %s: %s when the header holds the person's GitHub user ID, %s when it holds their email", headerFrom, ProxyMatchEnv, MatchGitHubID, MatchEmail)
+	case MatchGitHubID:
+		if slices.Contains(loginHeaders, proxy.Header) {
+			return ProxySignIn{}, fmt.Errorf("%s: %s holds a login at the common proxies, and a person who renames their GitHub login to another member's user ID would sign in as them; use %s with the header that holds the email", matchFrom, proxy.Header, MatchEmail)
+		}
+	case MatchEmail:
+	default:
+		return ProxySignIn{}, fmt.Errorf("%s must be %s or %s, not %q", matchFrom, MatchGitHubID, MatchEmail, proxy.Match)
+	}
+	return proxy, nil
 }

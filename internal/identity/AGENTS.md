@@ -33,6 +33,12 @@ Who can act: team members, their browser sessions, invites, API tokens and GitHu
   jobs; the schedule asks it before an automation that user saved starts a job.
 - A change to a user's role or status keeps at least one active admin (`ErrLastAdmin`,
   `TestConcurrentUpdateUserLastAdminPreserved`).
+- Only a GitHub sign-in adds a user. `UserByGitHubID` and `UserByEmail` find one for the proxy
+  in front, and an email two active users hold names neither (`ErrSeveralUsers`,
+  `TestAMemberIsFoundByGitHubIDOrByAnEmailNoOneElseHolds`).
+- An email is stored and compared with only `A` to `Z` lowered (`lowerEmail`), never by
+  `strings.ToLower` or SQL's `LOWER`, which fold `İ` into `i` and the Kelvin sign into `k`
+  (`TestAnEmailNamesOnlyTheAddressWithItsLetters`).
 - An OAuth transaction is consumed once (`TestConcurrentConsumeOAuthTransactionSingleUse`).
 - `AllowSignIn` limits each address's attempts to sign in with a token bucket in
   `sign_in_limits`, so the limit holds across every replica

@@ -43,6 +43,8 @@ export function useSession() {
     checking: firstAsk(status) || (authenticated && firstAsk(who)),
     me: authenticated ? who.data : undefined,
     methods: status.data?.methods ?? defaultMethods.methods,
+    // Why the control plane refuses the person the proxy in front named, if it does.
+    proxyRefusal: status.data?.proxyRefusal ?? "",
     error: errorText(status.error) || errorText(who.error),
     retry,
   };

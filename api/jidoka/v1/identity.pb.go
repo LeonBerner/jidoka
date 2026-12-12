@@ -32,6 +32,10 @@ const (
 	AuthMethod_AUTH_METHOD_TOKEN AuthMethod = 1
 	// AUTH_METHOD_GITHUB is a GitHub account the person signs in with.
 	AuthMethod_AUTH_METHOD_GITHUB AuthMethod = 2
+	// AUTH_METHOD_PROXY is a header that the proxy in front of Jidoka sets for
+	// the person it signed in. It holds for one request at a time, so there is no
+	// session to sign out of: the person signs out at the proxy.
+	AuthMethod_AUTH_METHOD_PROXY AuthMethod = 3
 )
 
 // Enum value maps for AuthMethod.
@@ -40,11 +44,13 @@ var (
 		0: "AUTH_METHOD_UNSPECIFIED",
 		1: "AUTH_METHOD_TOKEN",
 		2: "AUTH_METHOD_GITHUB",
+		3: "AUTH_METHOD_PROXY",
 	}
 	AuthMethod_value = map[string]int32{
 		"AUTH_METHOD_UNSPECIFIED": 0,
 		"AUTH_METHOD_TOKEN":       1,
 		"AUTH_METHOD_GITHUB":      2,
+		"AUTH_METHOD_PROXY":       3,
 	}
 )
 
@@ -179,7 +185,14 @@ type GetAuthStatusResponse struct {
 	Authenticated bool `protobuf:"varint,1,opt,name=authenticated,proto3" json:"authenticated,omitempty"`
 	// methods are the ways a person can sign in on this instance. It is empty
 	// when none is on.
-	Methods       []AuthMethod `protobuf:"varint,2,rep,packed,name=methods,proto3,enum=jidoka.v1.AuthMethod" json:"methods,omitempty"`
+	Methods []AuthMethod `protobuf:"varint,2,rep,packed,name=methods,proto3,enum=jidoka.v1.AuthMethod" json:"methods,omitempty"`
+	// proxy_refusal says why the control plane does not sign in the person the
+	// proxy in front named, such as someone who is not a member. It is empty
+	// when the proxy named nobody, or a member it signed in. While the proxy
+	// names a person, the control plane signs in that person or nobody, so
+	// another way in helps only by changing the members, as accepting an invite
+	// with GitHub does.
+	ProxyRefusal  string `protobuf:"bytes,3,opt,name=proxy_refusal,json=proxyRefusal,proto3" json:"proxy_refusal,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -226,6 +239,13 @@ func (x *GetAuthStatusResponse) GetMethods() []AuthMethod {
 		return x.Methods
 	}
 	return nil
+}
+
+func (x *GetAuthStatusResponse) GetProxyRefusal() string {
+	if x != nil {
+		return x.ProxyRefusal
+	}
+	return ""
 }
 
 // SignInRequest is the token to sign in with.
@@ -1012,10 +1032,11 @@ var File_jidoka_v1_identity_proto protoreflect.FileDescriptor
 const file_jidoka_v1_identity_proto_rawDesc = "" +
 	"\n" +
 	"\x18jidoka/v1/identity.proto\x12\tjidoka.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16jidoka/v1/access.proto\"\x16\n" +
-	"\x14GetAuthStatusRequest\"n\n" +
+	"\x14GetAuthStatusRequest\"\x93\x01\n" +
 	"\x15GetAuthStatusResponse\x12$\n" +
 	"\rauthenticated\x18\x01 \x01(\bR\rauthenticated\x12/\n" +
-	"\amethods\x18\x02 \x03(\x0e2\x15.jidoka.v1.AuthMethodR\amethods\"%\n" +
+	"\amethods\x18\x02 \x03(\x0e2\x15.jidoka.v1.AuthMethodR\amethods\x12#\n" +
+	"\rproxy_refusal\x18\x03 \x01(\tR\fproxyRefusal\"%\n" +
 	"\rSignInRequest\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\"/\n" +
 	"\x0eSignInResponse\x12\x1d\n" +
@@ -1066,12 +1087,13 @@ const file_jidoka_v1_identity_proto_rawDesc = "" +
 	"\x04role\x18\x01 \x01(\x0e2\x13.jidoka.v1.UserRoleR\x04role\x12\x1f\n" +
 	"\vtarget_hint\x18\x02 \x01(\tR\n" +
 	"targetHint\x12\x1b\n" +
-	"\tstart_url\x18\x03 \x01(\tR\bstartUrl*X\n" +
+	"\tstart_url\x18\x03 \x01(\tR\bstartUrl*o\n" +
 	"\n" +
 	"AuthMethod\x12\x1b\n" +
 	"\x17AUTH_METHOD_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11AUTH_METHOD_TOKEN\x10\x01\x12\x16\n" +
-	"\x12AUTH_METHOD_GITHUB\x10\x02*f\n" +
+	"\x12AUTH_METHOD_GITHUB\x10\x02\x12\x15\n" +
+	"\x11AUTH_METHOD_PROXY\x10\x03*f\n" +
 	"\bUserRole\x12\x19\n" +
 	"\x15USER_ROLE_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fUSER_ROLE_ADMIN\x10\x01\x12\x14\n" +

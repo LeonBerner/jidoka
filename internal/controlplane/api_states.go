@@ -172,10 +172,11 @@ func neededIsolation(level runnerv1.Isolation) jidokav1.Isolation {
 	return isolations.value(level.String(), jidokav1.Isolation_ISOLATION_UNSPECIFIED)
 }
 
-// authMethods are how a session signed in.
+// authMethods are how a caller signed in.
 var authMethods = names[string, jidokav1.AuthMethod]{
 	{identity.AuthMethodToken, jidokav1.AuthMethod_AUTH_METHOD_TOKEN},
 	{identity.AuthMethodGitHub, jidokav1.AuthMethod_AUTH_METHOD_GITHUB},
+	{authMethodProxy, jidokav1.AuthMethod_AUTH_METHOD_PROXY},
 }
 
 // userRoles are the roles a person has.

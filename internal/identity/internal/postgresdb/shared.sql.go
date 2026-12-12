@@ -69,7 +69,7 @@ func (q *Queries) CountTokensNamed(ctx context.Context, name string) (int64, err
 }
 
 const countUsersByEmail = `-- name: CountUsersByEmail :one
-SELECT COUNT(*) FROM users WHERE LOWER(email) = $1
+SELECT COUNT(*) FROM users WHERE email = $1
 `
 
 func (q *Queries) CountUsersByEmail(ctx context.Context, email string) (int64, error) {
@@ -774,6 +774,50 @@ func (q *Queries) ListUsers(ctx context.Context) ([]ListUsersRow, error) {
 	return items, nil
 }
 
+const listUsersByEmail = `-- name: ListUsersByEmail :many
+SELECT id, role, github_id, github_login, email, name, avatar_url, invited_by, disabled_at, created_at, updated_at
+FROM users WHERE email = $1
+ORDER BY disabled_at IS NOT NULL LIMIT 2
+`
+
+// Active users first. An email is stored as lowerEmail lowered it and compared
+// exactly, since LOWER folds some letters outside ASCII into ASCII ones in
+// PostgreSQL's locales.
+func (q *Queries) ListUsersByEmail(ctx context.Context, email string) ([]User, error) {
+	rows, err := q.db.QueryContext(ctx, listUsersByEmail, email)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []User
+	for rows.Next() {
+		var i User
+		if err := rows.Scan(
+			&i.ID,
+			&i.Role,
+			&i.GithubID,
+			&i.GithubLogin,
+			&i.Email,
+			&i.Name,
+			&i.AvatarUrl,
+			&i.InvitedBy,
+			&i.DisabledAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockAuthState = `-- name: LockAuthState :exec
 UPDATE auth_state SET id = id WHERE id = 1
 `
@@ -851,18 +895,6 @@ type RevokeInvitesForGitHubIDParams = sqlitedb.RevokeInvitesForGitHubIDParams
 
 func (q *Queries) RevokeInvitesForGitHubID(ctx context.Context, arg RevokeInvitesForGitHubIDParams) error {
 	_, err := q.db.ExecContext(ctx, revokeInvitesForGitHubID, arg.RevokedAt, arg.GithubID)
-	return err
-}
-
-const revokeInvitesForUserEmail = `-- name: RevokeInvitesForUserEmail :exec
-UPDATE invites SET revoked_at = $1
-WHERE LOWER(email) = LOWER($2) AND accepted_at IS NULL AND revoked_at IS NULL
-`
-
-type RevokeInvitesForUserEmailParams = sqlitedb.RevokeInvitesForUserEmailParams
-
-func (q *Queries) RevokeInvitesForUserEmail(ctx context.Context, arg RevokeInvitesForUserEmailParams) error {
-	_, err := q.db.ExecContext(ctx, revokeInvitesForUserEmail, arg.RevokedAt, arg.Email)
 	return err
 }
 

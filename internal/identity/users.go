@@ -139,6 +139,57 @@ func (s *Store) FindUserByIDOrLogin(ctx context.Context, idOrLogin string) (User
 	return userFrom(row), nil
 }
 
+// ErrSeveralUsers means more than one active member has the email asked for,
+// so it names nobody.
+var ErrSeveralUsers = errors.New("more than one member has this email")
+
+// UserByGitHubID returns the member with that GitHub user ID.
+func (s *Store) UserByGitHubID(ctx context.Context, id string) (User, error) {
+	row, err := s.pool.GetUserByGitHubID(ctx, orNull(id))
+	if err != nil {
+		return User{}, found(err)
+	}
+	return userFrom(row), nil
+}
+
+// UserByEmail returns the active member whose email is address, as GitHub
+// verified it when they last signed in with GitHub, or, when no active member
+// holds it, one who is turned off, so the caller can say so. Two active
+// members can hold one address, since GitHub lets an address move between
+// accounts; then it is ErrSeveralUsers.
+func (s *Store) UserByEmail(ctx context.Context, address string) (User, error) {
+	address = lowerEmail(address)
+	if address == "" {
+		return User{}, ErrNotFound
+	}
+	rows, err := s.pool.ListUsersByEmail(ctx, address)
+	if err != nil {
+		return User{}, err
+	}
+	switch {
+	case len(rows) == 0:
+		return User{}, ErrNotFound
+	case len(rows) > 1 && !rows[1].DisabledAt.Valid:
+		return User{}, ErrSeveralUsers
+	}
+	return userFrom(rows[0]), nil
+}
+
+// lowerEmail is address without the spaces around it and with its ASCII
+// letters in lower case. Every email is stored this way, so the queries
+// compare emails exactly. It leaves other letters as they are: strings.ToLower
+// turns İ (U+0130) into i and the Kelvin sign into k, so one address would
+// stand for another.
+func lowerEmail(address string) string {
+	lowered := []byte(strings.TrimSpace(address))
+	for i, c := range lowered {
+		if 'A' <= c && c <= 'Z' {
+			lowered[i] = c + 'a' - 'A'
+		}
+	}
+	return string(lowered)
+}
+
 // UpdateUser updates a team member's role and/or disabled status inside an
 // auth_state-serialized transaction. Enforces the last-admin invariant (409 /
 // ErrLastAdmin) and, when disabling, revokes all active sessions for that user,
@@ -225,7 +276,7 @@ func (s *Store) UpdateUser(ctx context.Context, id string, role *string, disable
 				}
 			}
 			if updated.Email != "" {
-				if err := tx.RevokeInvitesForUserEmail(ctx, sqlitedb.RevokeInvitesForUserEmailParams{RevokedAt: orNull(nowStamp), Email: updated.Email}); err != nil {
+				if err := tx.RevokeInvitesForEmail(ctx, sqlitedb.RevokeInvitesForEmailParams{RevokedAt: orNull(nowStamp), Email: updated.Email}); err != nil {
 					return err
 				}
 			}

@@ -228,6 +228,9 @@ func authRestartDiff(prev, next config.Auth) bool {
 	if prev.GitHub.Enabled != next.GitHub.Enabled {
 		return true
 	}
+	if prev.Proxy != next.Proxy {
+		return true
+	}
 	if (prev.DisableTokenSignin == nil) != (next.DisableTokenSignin == nil) {
 		return true
 	}

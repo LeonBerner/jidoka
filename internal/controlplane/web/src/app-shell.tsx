@@ -71,7 +71,9 @@ type ShellProps = {
   handle?: string;
   avatar?: string;
   onOpenPalette: () => void;
-  signOut: SignOut;
+  // signOut is unset for a person the proxy in front signed in: there is no
+  // session here to end, so they sign out at the proxy.
+  signOut?: SignOut;
 };
 
 // Kbd is a key, as the palette and its trigger show them.
@@ -161,7 +163,7 @@ function Sidebar({ active, role, inboxCount, handle, avatar, onOpenPalette, sign
         <span className="min-w-0 flex-1 truncate font-medium text-text-primary">{handle}</span>
         <span className="text-xs text-text-tertiary">{UserRole[role]?.toLowerCase()}</span>
       </a>}
-      <SignOutButton className={sidebarItem} signOut={signOut} withLabel />
+      {signOut && <SignOutButton className={sidebarItem} signOut={signOut} withLabel />}
     </div>
   </aside>;
 }
@@ -229,7 +231,7 @@ function PhoneTopBar({ active, role, onOpenPalette, signOut }: Omit<ShellProps, 
         <Settings2 aria-hidden="true" />
       </a>
     </Tooltip>
-    <SignOutButton className={iconLink} signOut={signOut} />
+    {signOut && <SignOutButton className={iconLink} signOut={signOut} />}
   </header>;
 }
 

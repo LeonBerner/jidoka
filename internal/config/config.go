@@ -408,6 +408,8 @@ type Auth struct {
 	// JIDOKA_BOOTSTRAP_ADMIN overrides the YAML value when set.
 	BootstrapAdmin string     `yaml:"bootstrap_admin"`
 	GitHub         AuthGitHub `yaml:"github"`
+	// Proxy signs members in from a header the proxy in front sets (reach.go).
+	Proxy ProxySignIn `yaml:"proxy"`
 }
 
 // TokenSigninEnabled reports whether IdentityService.SignIn accepts operator tokens.

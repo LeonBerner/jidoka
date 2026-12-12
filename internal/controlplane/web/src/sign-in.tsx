@@ -49,6 +49,11 @@ function buildOAuthStartURL(startUrl: string | undefined, hash: string): string 
 type SignInProps = {
   // How a person can sign in on this instance, as GetAuthStatus says.
   authStatus?: Pick<GetAuthStatusResponse, "methods">;
+  // Why the control plane refuses the person the proxy in front named. While
+  // the proxy names someone, only that person can be signed in, so a token
+  // would not help and its form is hidden. GitHub stays, since accepting an
+  // invite with it can make them a member.
+  proxyRefusal?: string;
   // A failure to ask the control plane who is signed in, shown with a retry.
   error?: string;
   onRetry?: () => unknown;
@@ -58,7 +63,7 @@ type SignInProps = {
 // SignIn is the first screen a new person sees: what Jidoka is beside the way
 // in. On a desk the two sit side by side, centred in the window; on a phone
 // the identity comes first, from the top.
-export function SignIn({ authStatus = { methods: [] }, error: initialError = "", onRetry, onSignedIn }: SignInProps) {
+export function SignIn({ authStatus = { methods: [] }, proxyRefusal = "", error: initialError = "", onRetry, onSignedIn }: SignInProps) {
   const [token, setToken] = useState("");
   const [error, setError] = useState(() => parseHashError(window.location.hash) || initialError);
   const [showingBootError, setShowingBootError] = useState(() => !parseHashError(window.location.hash) && Boolean(initialError));
@@ -73,7 +78,7 @@ export function SignIn({ authStatus = { methods: [] }, error: initialError = "",
   const pending = signIn.isPending;
 
   const githubEnabled = authStatus.methods.includes(AuthMethod.GITHUB);
-  const tokenEnabled = authStatus.methods.includes(AuthMethod.TOKEN);
+  const tokenEnabled = authStatus.methods.includes(AuthMethod.TOKEN) && !proxyRefusal;
 
   // Re-sync the banner only when the boot error prop itself changes. Local
   // errors (token or invite failures) clear showingBootError and must not be
@@ -128,12 +133,15 @@ export function SignIn({ authStatus = { methods: [] }, error: initialError = "",
   const startHref = buildOAuthStartURL(invite?.startUrl, window.location.hash);
   // A boot error means the methods are not known yet, so the panel shows the
   // error and Retry rather than claiming no method is on.
-  const noMethod = !githubEnabled && !tokenEnabled && !showingBootError;
+  const noMethod = !githubEnabled && !tokenEnabled && !showingBootError && !proxyRefusal;
 
   return <main data-sign-in className="flex min-h-dvh items-start justify-center bg-background-body px-4 py-8 md:items-center md:px-8">
     <div className="grid w-full max-w-4xl items-center gap-8 md:grid-cols-2 md:gap-12">
       <Identity />
       <Panel title="Sign in" className="w-full">
+        {proxyRefusal && <PanelSection>
+          <ErrorBanner message={proxyRefusal} onRetry={onRetry ? retry : undefined} retrying={retrying} />
+        </PanelSection>}
         {error && <PanelSection>
           <ErrorBanner message={error} onRetry={showingBootError && onRetry ? retry : undefined} retrying={retrying} />
         </PanelSection>}

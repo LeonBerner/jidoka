@@ -64,10 +64,10 @@ func (s *Store) ResolveGitHubLogin(ctx context.Context, profile GitHubProfile, b
 	login := strings.TrimSpace(profile.Login)
 	displayName := truncateField(profile.Name, 256)
 	avatarURL := sanitizeAvatarURL(profile.AvatarURL)
-	primaryEmail := strings.ToLower(strings.TrimSpace(profile.PrimaryEmail))
+	primaryEmail := lowerEmail(profile.PrimaryEmail)
 	verifiedEmails := make([]string, 0, len(profile.VerifiedEmails))
 	for _, em := range profile.VerifiedEmails {
-		em = strings.ToLower(strings.TrimSpace(em))
+		em = lowerEmail(em)
 		if em != "" && !slices.Contains(verifiedEmails, em) {
 			verifiedEmails = append(verifiedEmails, em)
 		}

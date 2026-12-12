@@ -79,6 +79,10 @@ enum AuthMethod {
   AUTH_METHOD_TOKEN = 1;
   // AUTH_METHOD_GITHUB is a GitHub account the person signs in with.
   AUTH_METHOD_GITHUB = 2;
+  // AUTH_METHOD_PROXY is a header that the proxy in front of Jidoka sets for
+  // the person it signed in. It holds for one request at a time, so there is no
+  // session to sign out of: the person signs out at the proxy.
+  AUTH_METHOD_PROXY = 3;
 }
 
 // UserRole is what a signed-in person may do. A token signs in as the role its
@@ -106,6 +110,13 @@ message GetAuthStatusResponse {
   // methods are the ways a person can sign in on this instance. It is empty
   // when none is on.
   repeated AuthMethod methods = 2;
+  // proxy_refusal says why the control plane does not sign in the person the
+  // proxy in front named, such as someone who is not a member. It is empty
+  // when the proxy named nobody, or a member it signed in. While the proxy
+  // names a person, the control plane signs in that person or nobody, so
+  // another way in helps only by changing the members, as accepting an invite
+  // with GitHub does.
+  string proxy_refusal = 3;
 }
 
 // SignInRequest is the token to sign in with.

@@ -3,6 +3,7 @@ package controlplane
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -510,5 +511,24 @@ func TestOAuthCallbackRejectsReplayAndStateMismatch(t *testing.T) {
 	of.h.ServeHTTP(replayRec, replayReq)
 	if replayRec.Code != http.StatusFound || replayRec.Header().Get("Location") != "/#/sign-in?error=oauth_failed" {
 		t.Fatalf("replay = %d loc=%q", replayRec.Code, replayRec.Header().Get("Location"))
+	}
+}
+
+// GitHub sign-in stores a verified email with only A to Z lowered, so an
+// address written with a lookalike letter, such as the Kelvin sign, never
+// becomes the plain address another person holds.
+func TestGitHubSignInKeepsAnEmailsOtherLetters(t *testing.T) {
+	of := newOAuthFixture(t, "github-id:101")
+	of.gh.setIdentity(101, "OctoCat", "Octo Cat", "https://avatars.githubusercontent.com/u/101", []map[string]any{
+		{"email": "Kate@Example.com", "primary": true, "verified": true},
+	})
+	if resp, cookie := of.doOAuthLogin(t, "/#/jobs", nil); resp.StatusCode != http.StatusFound || cookie == nil {
+		t.Fatalf("sign-in = %d, cookie %v", resp.StatusCode, cookie)
+	}
+	if _, err := of.identity.UserByEmail(t.Context(), "kate@example.com"); !errors.Is(err, identity.ErrNotFound) {
+		t.Fatalf("UserByEmail(kate@example.com) = %v, want not found: the Kelvin sign was folded into k", err)
+	}
+	if user, err := of.identity.UserByEmail(t.Context(), "Kate@example.com"); err != nil || user.GitHubID != "101" {
+		t.Fatalf("UserByEmail of the stored address = %+v, %v", user, err)
 	}
 }

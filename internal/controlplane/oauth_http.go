@@ -341,7 +341,7 @@ func (s *Server) fetchGitHubOAuthProfile(ctx context.Context, cfg config.Config,
 			if !em.Verified {
 				continue
 			}
-			addr := strings.ToLower(strings.TrimSpace(em.Email))
+			addr := strings.TrimSpace(em.Email)
 			if addr == "" {
 				continue
 			}
