@@ -76,7 +76,11 @@ any VPN, tunnel or proxy, and each one fails when the matching point above does 
    people can reach Jidoka around the proxy.
 3. **Who can reach it.** With token sign-in only, turn the private network off on the phone and
    open `public_url` over mobile data. It does not load. Then read the network's access rules:
-   only your own devices may reach the address.
+   only your own devices may reach the address. Jidoka checks part of this itself. With token
+   sign-in only, it looks up the name in `public_url` when it starts, and logs a warning when the
+   name resolves to a public address. It asks the resolver of its own machine, and a private
+   network can give that resolver a different answer than the internet gets. A start without the
+   warning does not prove that the name is private.
 4. **Addresses.** Sign in, then find the `auth.login.succeeded` line in the control plane's log.
    Its `ip` is your device's address on that network, not the proxy's and not `127.0.0.1`. If it
    is the proxy's, raise `trusted_proxy_hops`; if it is an address you did not use, lower it.
