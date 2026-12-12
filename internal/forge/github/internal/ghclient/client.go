@@ -510,6 +510,53 @@ func (c *Client) MergePR(ctx context.Context, repository string, number int, hea
 	return c.mergeCommitSHA(ctx, repository, number), nil
 }
 
+// ClosePR closes a pull request while it is open and deletes its branch,
+// leaving a merged one and a fork's branch alone. GitHub answers 422 for a
+// branch already gone, which gh pr close --delete-branch also takes as done.
+func (c *Client) ClosePR(ctx context.Context, repository string, number int) error {
+	if err := validRepository(repository); err != nil {
+		return err
+	}
+	output, err := c.run(ctx, repository, "read pull request", nil, "pr", "view", strconv.Itoa(number), "--repo", repository, "--json", "state,headRefName,isCrossRepository")
+	if err != nil {
+		return err
+	}
+	var pr struct {
+		State             string `json:"state"`
+		HeadRefName       string `json:"headRefName"`
+		IsCrossRepository bool   `json:"isCrossRepository"`
+	}
+	if err := decode("read pull request", output, &pr); err != nil {
+		return err
+	}
+	if pr.State == StateMerged {
+		return nil
+	}
+	if pr.State == StateOpen {
+		if _, err := c.run(ctx, repository, "close pull request", nil, "pr", "close", strconv.Itoa(number), "--repo", repository); err != nil {
+			return err
+		}
+	}
+	if pr.IsCrossRepository {
+		return nil
+	}
+	_, err = c.run(ctx, repository, "delete branch", nil, "api", "--method", "DELETE", fmt.Sprintf("repos/%s/git/refs/heads/%s", repository, escapeBranch(pr.HeadRefName)))
+	if status := HTTPStatus(err); status == http.StatusNotFound || status == http.StatusUnprocessableEntity {
+		return nil
+	}
+	return err
+}
+
+// escapeBranch escapes each part of a branch name for a path, keeping its
+// slashes.
+func escapeBranch(name string) string {
+	parts := strings.Split(name, "/")
+	for i, part := range parts {
+		parts[i] = url.PathEscape(part)
+	}
+	return strings.Join(parts, "/")
+}
+
 func (c *Client) mergeCommitSHA(ctx context.Context, repository string, number int) string {
 	output, err := c.run(ctx, repository, "read merge commit", nil, "pr", "view", strconv.Itoa(number), "--repo", repository, "--json", "mergeCommit")
 	if err != nil {

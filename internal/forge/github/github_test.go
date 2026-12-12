@@ -143,6 +143,36 @@ func TestFindPRReadsMergedAndClosedPullRequests(t *testing.T) {
 	}
 }
 
+// Close closes the pull request and deletes its branch, and closing it again
+// finds both done. A merged pull request and a fork's branch are left alone.
+func TestCloseClosesThePullRequestAndDeletesItsBranchOnce(t *testing.T) {
+	github := fakegh.Install(t, "bot")
+	github.SetBranchPR("jidoka/j_1", 7, "OPEN", false)
+	github.SetBranchPR("feature", 8, "OPEN", true)
+	github.SetBranchPR("jidoka/j_2", 9, "MERGED", false)
+	f := New(nil)
+	for _, number := range []int{7, 7, 8, 9} {
+		if err := f.Close(t.Context(), repo, number); err != nil {
+			t.Fatalf("Close(%d) = %v", number, err)
+		}
+	}
+	if found, err := f.FindPR(t.Context(), repo, "jidoka/j_1"); err != nil || found == nil || !found.Closed || found.Merged {
+		t.Fatalf("closed: %+v, %v", found, err)
+	}
+	if closed, deleted := github.Closed(), github.DeletedBranches(); !slices.Equal(closed, []string{"7", "8"}) || !slices.Equal(deleted, []string{"jidoka/j_1"}) {
+		t.Fatalf("closed %q and deleted %q, want 7 and the fork's 8 closed once and only jidoka/j_1 deleted", closed, deleted)
+	}
+}
+
+func TestCloseFailsWhenTheBranchCannotBeDeleted(t *testing.T) {
+	github := fakegh.Install(t, "bot")
+	github.SetBranchPR("jidoka/j_1", 7, "OPEN", false)
+	github.FailOn("git/refs/heads", "gh: Resource not accessible by integration (HTTP 403)")
+	if err := New(nil).Close(t.Context(), repo, 7); !forge.IsPermanent(err) {
+		t.Fatalf("err = %v (%s), want a permanent failure", err, forge.KindOf(err))
+	}
+}
+
 func TestPullRequestAndChecksAreNeutral(t *testing.T) {
 	github := fakegh.Install(t, "bot")
 	github.SetBranchPR("jidoka/j_1", 7, "OPEN", false)

@@ -238,6 +238,47 @@ func TestMergeStandsWhenTheBranchCannotBeDeleted(t *testing.T) {
 	}
 }
 
+// Close closes the pull request and deletes its branch, and closing it again
+// finds both done. A merged pull request and a fork's branch are left alone.
+func TestCloseClosesThePullRequestAndDeletesItsBranchOnce(t *testing.T) {
+	server, app := newServer(t)
+	open := server.AddPull(app, "jidoka/j_1", "main")
+	fork := server.AddPull(app, "feature", "main")
+	merged := server.AddPull(app, "jidoka/j_2", "main")
+	server.Update(func() { fork.Fork, merged.Merged = true, true })
+	host := newForge(server)
+	for range 2 {
+		if err := host.Close(t.Context(), repo, open.Number); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if found, err := host.FindPR(t.Context(), repo, "jidoka/j_1"); err != nil || found == nil || !found.Closed || found.Merged {
+		t.Fatalf("closed: %+v, %v", found, err)
+	}
+	for _, number := range []int{fork.Number, merged.Number} {
+		if err := host.Close(t.Context(), repo, number); err != nil {
+			t.Fatalf("Close(%d) = %v", number, err)
+		}
+	}
+	server.Read(func() {
+		if !fork.Closed || merged.Closed || !slices.Equal(app.DeletedBranches, []string{"jidoka/j_1"}) {
+			t.Fatalf("fork closed = %t, merged closed = %t, deleted %q; want the fork closed and only jidoka/j_1 deleted", fork.Closed, merged.Closed, app.DeletedBranches)
+		}
+	})
+	if closes := slices.DeleteFunc(server.Calls(), func(call string) bool { return call != "PATCH /repos/owner/app/pulls/1" }); len(closes) != 1 {
+		t.Fatalf("closed pull request 1 %d times, want once", len(closes))
+	}
+}
+
+func TestCloseFailsWhenTheBranchCannotBeDeleted(t *testing.T) {
+	server, app := newServer(t)
+	pull := server.AddPull(app, "jidoka/j_1", "main")
+	server.Fail("DELETE", "/repos/owner/app/branches/", http.StatusForbidden, "branch jidoka/j_1 is protected", 1)
+	if err := newForge(server).Close(t.Context(), repo, pull.Number); !forge.IsPermanent(err) || err.Error() != "branch jidoka/j_1 is protected" {
+		t.Fatalf("err = %v (%s), want Forgejo's refusal", err, forge.KindOf(err))
+	}
+}
+
 // A branch update merges the base in, whatever style the repository updates
 // branches with by default, so its head merges the old head with the base.
 func TestUpdateBranchMergesTheBase(t *testing.T) {

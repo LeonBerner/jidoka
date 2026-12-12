@@ -48,14 +48,15 @@ case "$1 $2" in
     head=$(git ls-remote "$(cat "$dir/remote")" "refs/heads/$branch" | cut -f1)
   fi
   if [ -z "$head" ]; then head=fakehead; fi
+  fork=false; if [ -f "$dir/pr-fork-$number" ]; then fork=true; fi
   case "$*" in
   *--json*)
     state=$(sed -n 's/.*"number":'"$number"',"state":"\([A-Z]*\)".*/\1/p' "$file")
     merge_sha=$(sed -n 's/.*"mergeCommit":{"oid":"\([^"]*\)"}.*/\1/p' "$file")
     if [ "$state" = MERGED ] && [ -n "$merge_sha" ]; then
-      printf '{"number":%%s,"url":"https://github.com/owner/repo/pull/%%s","state":"%%s","mergeStateStatus":"CLEAN","baseRefName":"main","headRefOid":"%%s","mergeCommit":{"oid":"%%s"}}\n' "$number" "$number" "$state" "$head" "$merge_sha"
+      printf '{"number":%%s,"url":"https://github.com/owner/repo/pull/%%s","state":"%%s","mergeStateStatus":"CLEAN","baseRefName":"main","headRefName":"%%s","isCrossRepository":%%s,"headRefOid":"%%s","mergeCommit":{"oid":"%%s"}}\n' "$number" "$number" "$state" "$branch" "$fork" "$head" "$merge_sha"
     else
-      printf '{"number":%%s,"url":"https://github.com/owner/repo/pull/%%s","state":"%%s","mergeStateStatus":"CLEAN","baseRefName":"main","headRefOid":"%%s","mergeCommit":null}\n' "$number" "$number" "$state" "$head"
+      printf '{"number":%%s,"url":"https://github.com/owner/repo/pull/%%s","state":"%%s","mergeStateStatus":"CLEAN","baseRefName":"main","headRefName":"%%s","isCrossRepository":%%s,"headRefOid":"%%s","mergeCommit":null}\n' "$number" "$number" "$state" "$branch" "$fork" "$head"
     fi;;
   *) echo "https://github.com/owner/repo/pull/$number";;
   esac
@@ -113,6 +114,16 @@ case "$1 $2" in
     [ -f "$list" ] && sed -i.bak "s/\"number\":$number,\"state\":\"OPEN\"/\"number\":$number,\"state\":\"MERGED\",\"mergedAt\":\"2026-01-02T03:04:05Z\",\"mergeCommit\":{\"oid\":\"$merge_sha\"}/" "$list" && rm -f "$list.bak"
   done
   exit 0;;
+"pr close")
+  number=$3
+  if grep -q "\"number\":$number,\"state\":\"MERGED\"" "$dir"/prlist-* 2>/dev/null; then
+    echo "X Pull request owner/repo#$number can't be closed because it was already merged" >&2; exit 1
+  fi
+  echo "$number" >> "$dir/closed"
+  for list in "$dir"/prlist-*; do
+    [ -f "$list" ] && sed -i.bak "s/\"number\":$number,\"state\":\"OPEN\"/\"number\":$number,\"state\":\"CLOSED\",\"closedAt\":\"2026-01-02T03:04:05Z\"/" "$list" && rm -f "$list.bak"
+  done
+  exit 0;;
 "pr comment")
   number=$3
   body=
@@ -150,6 +161,15 @@ case "$method $endpoint" in
   echo '{}';;
 "POST repos/"*"/labels") cat > /dev/null; echo '[]';;
 "DELETE repos/"*"/labels/"*) echo '[]';;
+"DELETE repos/"*"/git/refs/heads/"*)
+  # A branch is gone once deleted, or when the test's remote lacks it.
+  branch=${endpoint#*/git/refs/heads/}
+  remote=$(cat "$dir/remote" 2>/dev/null)
+  if grep -qxF "$branch" "$dir/deleted-branches" 2>/dev/null || { [ -n "$remote" ] && ! git -C "$remote" show-ref --verify --quiet "refs/heads/$branch"; }; then
+    echo 'gh: Reference does not exist (HTTP 422)' >&2; exit 1
+  fi
+  if [ -n "$remote" ]; then git -C "$remote" update-ref -d "refs/heads/$branch"; fi
+  printf '%%s\n' "$branch" >> "$dir/deleted-branches";;
 "GET repos/"*"/permission")
   login=$(printf %%s "$endpoint" | sed -n 's/.*collaborators\/\(.*\)\/permission/\1/p')
   if [ -f "$dir/permission-$login" ]; then cat "$dir/permission-$login"; else echo 'gh: Not Found (HTTP 404)' >&2; exit 1; fi;;
@@ -299,6 +319,9 @@ func (g *GitHub) SetBranchPR(branch string, number int, state string, fork bool)
 	g.t.Helper()
 	g.write("prlist-"+strings.ReplaceAll(branch, "/", "_"), []map[string]any{{"number": number, "state": state, "isCrossRepository": fork}})
 	g.writeText("pr-branch-"+strconv.Itoa(number), branch)
+	if fork {
+		g.writeText("pr-fork-"+strconv.Itoa(number), "")
+	}
 }
 
 // SetBranchPRs sets the full PR list for a branch.
@@ -422,6 +445,12 @@ func (g *GitHub) SetNoChecks() {
 
 // Merged returns the PRs that were merged.
 func (g *GitHub) Merged() []string { return lines(g.read("merged")) }
+
+// Closed returns the PRs that were closed with gh pr close.
+func (g *GitHub) Closed() []string { return lines(g.read("closed")) }
+
+// DeletedBranches returns the branches that were deleted, oldest first.
+func (g *GitHub) DeletedBranches() []string { return lines(g.read("deleted-branches")) }
 
 // PRComments returns the comments agents posted with gh pr comment.
 func (g *GitHub) PRComments() []string { return lines(g.read("pr-comments")) }

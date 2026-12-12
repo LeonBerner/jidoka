@@ -71,7 +71,10 @@ type Repo struct {
 	// Statuses are the commit statuses by commit SHA. The key "" holds the
 	// statuses of every commit with none of its own.
 	Statuses map[string][]Status
-	next     int
+	// DeletedBranches are the branches deleted through the API, oldest
+	// first. A repository with no Remote has every other branch.
+	DeletedBranches []string
+	next            int
 }
 
 // Pull is one pull request.
@@ -232,6 +235,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/user", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, s.user) })
 	handle("GET /api/v1/repos/{owner}/{repo}", s.getRepo)
 	handle("GET /api/v1/repos/{owner}/{repo}/branches/{branch...}", s.getBranch)
+	handle("DELETE /api/v1/repos/{owner}/{repo}/branches/{branch...}", s.deleteBranch)
 	handle("GET /api/v1/repos/{owner}/{repo}/pulls", s.listPulls)
 	handle("POST /api/v1/repos/{owner}/{repo}/pulls", s.createPull)
 	handle("GET /api/v1/repos/{owner}/{repo}/pulls/{index}", s.getPullOrDiff)
@@ -342,16 +346,6 @@ func (s *Server) getRepo(w http.ResponseWriter, _ *http.Request, repo *Repo) {
 	})
 }
 
-func (s *Server) getBranch(w http.ResponseWriter, r *http.Request, repo *Repo) {
-	branch := r.PathValue("branch")
-	sha := repo.revParse(branch)
-	if repo.Remote != "" && sha == "" {
-		writeError(w, http.StatusNotFound, "The target couldn't be found.")
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"name": branch, "protected": repo.Protected && branch == repo.DefaultBranch, "commit": map[string]string{"id": sha}})
-}
-
 // listPulls filters by state and, like Forgejo after v15, by head branch. It
 // pages by page and limit, newest first.
 func (s *Server) listPulls(w http.ResponseWriter, r *http.Request, repo *Repo) {
@@ -400,11 +394,20 @@ func (s *Server) getPull(w http.ResponseWriter, _ *http.Request, repo *Repo, pul
 
 func (s *Server) editPull(w http.ResponseWriter, r *http.Request, repo *Repo, pull *Pull) {
 	var request struct {
-		Title, Body *string
-		Base        string
+		Title, Body, State *string
+		Base               string
 	}
 	if !readJSON(w, r, &request) {
 		return
+	}
+	if request.State != nil {
+		if pull.Merged {
+			writeError(w, http.StatusPreconditionFailed, "cannot change state of this pull request, it was already merged")
+			return
+		}
+		if closed := *request.State == "closed"; closed != pull.Closed {
+			pull.Closed, pull.ChangedAt = closed, time.Now().UTC()
+		}
 	}
 	if request.Title != nil {
 		pull.Title = *request.Title
