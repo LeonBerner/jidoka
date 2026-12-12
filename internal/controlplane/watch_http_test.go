@@ -96,6 +96,20 @@ func (m *messages[T]) ends() error {
 	}
 }
 
+// maybe is the next message if one arrives within silence.
+func (m *messages[T]) maybe() (result[T], bool) {
+	m.t.Helper()
+	select {
+	case r := <-m.results:
+		if r.err != nil {
+			m.t.Fatalf("the stream ended: %v", r.err)
+		}
+		return r, true
+	case <-time.After(silence):
+		return result[T]{}, false
+	}
+}
+
 // none checks that nothing arrives for a while.
 func (m *messages[T]) none() {
 	m.t.Helper()
@@ -396,15 +410,28 @@ func TestAStreamSendsAtMostOneBatchEvery250Milliseconds(t *testing.T) {
 	f.flip(t, job)
 	f.flip(t, job)
 	f.flip(t, job)
-	second := stream.next()
-	if gap := second.at.Sub(first.at); gap < 200*time.Millisecond {
-		t.Fatalf("two batches came %v apart, want at least 250ms (less the client's lag)", gap)
+	flipped := time.Since(first.at)
+	batches := []result[jidokav1.WatchJobsResponse]{first, stream.next()}
+	for {
+		next, ok := stream.maybe()
+		if !ok {
+			break
+		}
+		batches = append(batches, next)
 	}
-	if second.message.JobId != job.ID {
-		t.Fatalf("second = %v", second.message)
+	for i := 1; i < len(batches); i++ {
+		if gap := batches[i].at.Sub(batches[i-1].at); gap < 200*time.Millisecond {
+			t.Fatalf("batches %d and %d came %v apart, want at least 250ms (less the client's lag)", i-1, i, gap)
+		}
+		if batches[i].message.JobId != job.ID {
+			t.Fatalf("batch %d = %v", i, batches[i].message)
+		}
 	}
-	// The three changes were one batch, and so one message.
-	stream.none()
+	// Changes made well inside one interval are one batch, and so one message. A
+	// slow machine can take longer than that to make them.
+	if flipped < watchBatchInterval/2 && len(batches) != 2 {
+		t.Fatalf("three changes made within %v came as %d batches, want 1", flipped, len(batches)-1)
+	}
 }
 
 func TestAStreamSendsEachMessageAtOnceWhileItStaysOpen(t *testing.T) {
