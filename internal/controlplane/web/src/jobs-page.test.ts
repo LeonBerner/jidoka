@@ -6,7 +6,7 @@ import React, { act } from "react";
 import { JobsPage } from "@/jobs/jobs-page";
 import * as c from "./test-fixtures";
 import { listJobsFrom, mockApi } from "./test-api";
-import { buttonNamed, click, eventually, found, press, query, queryAll, render, setValue, unmount } from "./test-dom";
+import { buttonNamed, click, drawFigures, eventually, found, press, query, queryAll, render, setValue, unmount } from "./test-dom";
 
 const { JobService, JobState, JobListView, PullRequestState, MergeRisk, StepState, RunState, UserRole } = c;
 const now = Date.now();
@@ -234,7 +234,7 @@ test("a view with nothing in it says so, and leads back to every job", async () 
   await showJobs();
   await click(tab("Failed"));
   expect(query('[data-slot="empty-state"]').textContent).toMatch(/^No jobs in this view/);
-  expect(document.querySelector('[data-slot="empty-state"] [data-hairline]'), "a narrowed list is not an empty one, so it has no figure").toBe(null);
+  expect(document.querySelector('[data-slot="empty-state"] [data-slot="figure"]'), "a narrowed list is not an empty one, so it has no figure").toBe(null);
   await click(buttonNamed("Show all jobs"));
   expect(tab("All").getAttribute("aria-pressed")).toBe("true");
 
@@ -244,11 +244,13 @@ test("a view with nothing in it says so, and leads back to every job", async () 
   expect(rows()).toHaveLength(jobs.length - 1);
 });
 
-test("before the first job, the list says where jobs come from, and offers New job to whoever may start one", async () => {
+test("before the first job, the list draws its conveyor, says where jobs come from, and offers New job to whoever may start one", async () => {
+  drawFigures();
   serve([]);
   for (const role of [UserRole.ADMIN, UserRole.MEMBER, UserRole.VIEWER]) {
     await render(page({ role }));
-    await eventually(() => expect(query('[data-slot="empty-state"]').textContent).toMatch(/^No jobs yet/));
+    await eventually(() => expect(query('[data-slot="empty-state"] h2').textContent).toBe("No jobs yet"));
+    await eventually(() => query('[data-slot="empty-state"] [data-hairline="line"] svg'));
     expect(query('[data-slot="empty-state"]').textContent).toMatch(/POST \/jidoka\/run/);
     expect(Boolean(document.querySelector('[data-slot="empty-state"] a[href="#/new"]')), `${role} may start a job`).toBe(role !== UserRole.VIEWER);
     await unmount();

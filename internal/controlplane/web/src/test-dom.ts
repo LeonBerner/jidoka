@@ -81,6 +81,20 @@ export async function eventually(check: () => void, attempts = 100) {
   }
 }
 
+// drawFigures lets Hairline figures draw, which jsdom stops for want of
+// IntersectionObserver and matchMedia. It returns the boxes figures watch
+// for whether they are on screen: a figure taken down stops watching its box.
+export function drawFigures() {
+  const watched = new Set<Element>();
+  vi.stubGlobal("IntersectionObserver", class {
+    observe(box: Element) { watched.add(box); }
+    unobserve(box: Element) { watched.delete(box); }
+    disconnect() { watched.clear(); }
+  });
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  return watched;
+}
+
 // deferred is a promise a test settles when it chooses, such as the answer to a
 // request that has to stay open.
 export function deferred<T = Response>() {

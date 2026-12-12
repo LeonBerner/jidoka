@@ -1,6 +1,6 @@
 import { basename } from "node:path";
 import { expect, test, vi } from "vitest";
-import React, { forwardRef, type ComponentProps } from "react";
+import React, { act, forwardRef, type ComponentProps } from "react";
 import type { LucideProps } from "lucide-react";
 import { renderToStaticMarkup } from "react-dom/server";
 import gallery from "./gallery.tsx?raw";
@@ -32,7 +32,7 @@ import { Table, TableBody, TableRow, TableRowHead } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Toolbar } from "@/components/ui/toolbar";
 import { focusRing } from "@/lib/utils";
-import { active, click, eventually, found, markup, openApp, press, query, queryAll, render } from "./test-dom";
+import { active, click, drawFigures, eventually, found, markup, openApp, press, query, queryAll, render, unmount } from "./test-dom";
 import { scanned } from "./test-files";
 
 // Only .ts and .tsx files are primitives, and nothing else is in the folder.
@@ -259,6 +259,27 @@ test("an empty state whose figure cannot draw keeps its words", async () => {
   expect(quiet.mock.calls.length > 0, "the figure did fail to draw").toBeTruthy();
   expect(withId(document, state.getAttribute("aria-labelledby")).textContent).toBe("No runners connected");
   expect(state.textContent).toMatch(/Start a runner\./);
+});
+
+test("an empty state's figure reads out what is under the pointer, and stops when the state leaves", async () => {
+  const watched = drawFigures();
+  await render(React.createElement(EmptyState, { title: "No runners connected", figure: "runners" }, "Start a runner."));
+  await eventually(() => query('[data-hairline="rack"] svg'));
+  const rack = query('[data-hairline="rack"]');
+  const readOut = () => query('[data-slot="figure"] p').textContent;
+  expect(rack.getAttribute("role")).toBe("img");
+  expect(rack.getAttribute("aria-label")).toBe("An empty rack, its rails holding no machine");
+  expect(readOut()).toBe("rest");
+  expect([...watched]).toStrictEqual([rack]);
+
+  rack.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 320 }) as DOMRect;
+  await act(async () => { rack.dispatchEvent(new PointerEvent("pointermove", { clientX: 200, clientY: 134, pointerType: "mouse" })); });
+  expect(readOut()).toBe("slot 3 · 0");
+  await act(async () => { rack.dispatchEvent(new PointerEvent("pointerleave", { pointerType: "mouse" })); });
+  await eventually(() => expect(readOut()).toBe("rest"));
+
+  await unmount();
+  expect(watched.size, "the figure was taken down with its empty state").toBe(0);
 });
 
 test("an empty state without a figure draws none", () => {
