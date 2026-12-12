@@ -25,11 +25,11 @@ func (s *Server) audit(r *http.Request, action, actorID, actorName, target, outc
 	if s == nil || s.auditLog == nil {
 		return
 	}
-	var ip string
+	var ip, peer string
 	if r != nil {
-		ip = clientIP(r, s.state().config.Server.TrustedProxyHops)
+		ip, peer = s.origin(r)
 	}
-	attrs := make([]any, 0, 14+len(extra)*2)
+	attrs := make([]any, 0, 8+len(extra))
 	attrs = append(attrs,
 		slog.Bool("audit", true),
 		slog.String("action", action),
@@ -38,6 +38,7 @@ func (s *Server) audit(r *http.Request, action, actorID, actorName, target, outc
 		slog.String("target", target),
 		slog.String("outcome", outcome),
 		slog.String("ip", ip),
+		slog.String("peer", peer),
 	)
 	for _, attr := range extra {
 		attrs = append(attrs, attr)

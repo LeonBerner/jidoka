@@ -214,7 +214,7 @@ func (s *Server) githubOAuthCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sessionSecret, _, err := s.identity.CreateUserSession(r.Context(), resolved.User.ID, r.UserAgent(), clientIP(r, cfg.Server.TrustedProxyHops))
+	sessionSecret, _, err := s.identity.CreateUserSession(r.Context(), resolved.User.ID, r.UserAgent(), s.clientIP(r))
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, s.internal(r.URL.Path, err))
 		return

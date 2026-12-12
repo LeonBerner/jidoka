@@ -124,7 +124,7 @@ export BOOTSTRAP_ADMIN="github-id:$(gh api user --jq .id)"   # your GitHub user 
 
 ### Custom Domains & `--no-default-uri`
 
-1.  Map your custom domain (`jidoka.example.com`) via Cloud Run domain mappings or an External HTTPS Load Balancer (set `server.trusted_proxy_hops: 2` if placing a Global HTTPS LB / Cloud Armor in front of Cloud Run; leave `1` for direct Cloud Run GFE).
+1.  Map your custom domain (`jidoka.example.com`) via Cloud Run domain mappings or an External HTTPS Load Balancer (set `server.trusted_proxy_hops: 2` if placing an external Application Load Balancer / Cloud Armor in front of Cloud Run, since it adds the client's address and its own to `X-Forwarded-For`, and set the service's ingress to internal and Cloud Load Balancing so no request skips it; leave `1` for Cloud Run's own front end). Google documents no address Cloud Run's front end connects to the container from, so the example's `server.trusted_proxies` lists the ranges no internet client can send from. If the log says Jidoka ignored `X-Forwarded-For` from an address outside them, add that address.
 2.  Once the custom domain is active, redeploy with `NO_DEFAULT_URI=1` (`--no-default-uri`) so API bearer traffic is not also reachable on the default `*.run.app` hostname.
 
 ### Scale the API apart from the scheduler

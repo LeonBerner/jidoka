@@ -1,9 +1,44 @@
 package identity
 
 import (
+	"fmt"
 	"testing"
 	"time"
 )
+
+// An IPv6 address shares its limit with the rest of its /64, which one
+// subscriber usually holds whole. An IPv4 address written as IPv6 is the same
+// IPv4 address.
+func TestTheSignInLimitCountsAnIPv6AddressByIts64(t *testing.T) {
+	store := openStore(t)
+	ctx := t.Context()
+	try := func(client string) bool {
+		t.Helper()
+		allowed, err := store.AllowSignIn(ctx, client)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return allowed
+	}
+	for attempt := range DefaultSignInAttempts {
+		if !try(fmt.Sprintf("2001:db8:1:2::%x", attempt+1)) {
+			t.Fatalf("attempt %d was refused, want allowed", attempt+1)
+		}
+	}
+	if try("2001:db8:1:2:ffff:ffff:ffff:ffff") {
+		t.Fatal("another address in the same /64 was allowed past the limit")
+	}
+	if !try("2001:db8:1:3::1") {
+		t.Fatal("the next /64's first attempt was refused")
+	}
+
+	for range DefaultSignInAttempts {
+		try("198.51.100.7")
+	}
+	if try("::ffff:198.51.100.7") {
+		t.Fatal("an IPv4 address written as IPv6 was allowed past its limit")
+	}
+}
 
 // Two processes on one database share one limit on a client's attempts to sign
 // in, so a tier of replicas does not multiply it. The client earns an attempt

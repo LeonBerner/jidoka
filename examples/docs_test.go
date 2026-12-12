@@ -56,8 +56,8 @@ func TestExampleConfigsAndFactoryLoad(t *testing.T) {
 				if !cfg.Auth.GitHub.Enabled {
 					t.Fatalf("Auth.GitHub.Enabled = false, want true")
 				}
-				if cfg.Server.TrustedProxyHops != 1 {
-					t.Fatalf("TrustedProxyHops = %d, want 1", cfg.Server.TrustedProxyHops)
+				if len(cfg.Server.TrustedProxies) == 0 || cfg.Server.TrustedProxyHops != 1 {
+					t.Fatalf("TrustedProxies = %v with %d hops, want Cloud Run's front end, 1 hop", cfg.Server.TrustedProxies, cfg.Server.TrustedProxyHops)
 				}
 				if cfg.GitHub.App == nil || cfg.GitHub.App.ID <= 0 {
 					t.Fatalf("GitHub.App = %+v, want non-nil with positive ID", cfg.GitHub.App)

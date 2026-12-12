@@ -63,6 +63,11 @@ The control plane's HTTP server, and the web app it embeds.
   request the same ([ADR 0018](../../docs/adr/0018-a-stateless-api-tier.md)). `allowSignIn`
   asks identity, which keeps the sign-in limit in the database. The GitHub lookup cache is per
   process and lives `githubCacheTTL`.
+- The sign-in limit, sessions and the audit log take a request's address from `requestFrom`:
+  the address that sent it, unless that is in `server.trusted_proxies`. Then it is the entry
+  `trusted_proxy_hops` from the right of `X-Forwarded-For`, and never one further left
+  (`TestARequestCountsAsTheAddressATrustedProxySaw`). An audit line records both, as `ip` and
+  `peer`.
 - The web app reads with `useQuery` and writes with `useWrite` from `src/query.tsx`, never with a
   Connect client in an effect ([ADR 0006](../../docs/adr/0006-server-state-in-query-cache.md)).
   The one exception is `src/live.ts`, the only place that opens a stream: `WatchJobs` and

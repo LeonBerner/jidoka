@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -324,23 +323,6 @@ func TestSignOutAllowedForReadScopedToken(t *testing.T) {
 }
 
 func TestSignInIsLimitedByClientAddress(t *testing.T) {
-	req := httptest.NewRequest(http.MethodPost, "/api/jidoka.v1.IdentityService/SignIn", nil)
-	req.RemoteAddr = "198.51.100.1:4321"
-	req.Header.Set("X-Forwarded-For", "203.0.113.9, 10.0.0.1, 10.0.0.2")
-
-	if got := clientIP(req, 0); got != "198.51.100.1" {
-		t.Fatalf("hops=0 got %q, want 198.51.100.1", got)
-	}
-	if got := clientIP(req, 1); got != "10.0.0.2" {
-		t.Fatalf("hops=1 got %q, want 10.0.0.2", got)
-	}
-	if got := clientIP(req, 2); got != "10.0.0.1" {
-		t.Fatalf("hops=2 got %q, want 10.0.0.1", got)
-	}
-	if got := clientIP(req, 3); got != "203.0.113.9" {
-		t.Fatalf("hops=3 got %q, want 203.0.113.9", got)
-	}
-
 	// SignIn is resource_exhausted after the limit, with a Retry-After.
 	f := newFixture(t)
 	for i := 0; i < identity.DefaultSignInAttempts; i++ {
@@ -379,92 +361,7 @@ func TestPrepareInviteIsRateLimitedByAddress(t *testing.T) {
 	}
 }
 
-func TestClientIPCombinesMultipleXForwardedForHeaders(t *testing.T) {
-	t.Run("multiple header lines select rightmost trusted hop", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodPost, "/api/jidoka.v1.IdentityService/SignIn", nil)
-		req.RemoteAddr = "192.0.2.1:4321"
-		req.Header.Add("X-Forwarded-For", "198.51.100.99")
-		req.Header.Add("X-Forwarded-For", "203.0.113.5")
-
-		if got := clientIP(req, 0); got != "192.0.2.1" {
-			t.Fatalf("hops=0 got %q, want 192.0.2.1", got)
-		}
-		if got := clientIP(req, 1); got != "203.0.113.5" {
-			t.Fatalf("hops=1 got %q, want 203.0.113.5", got)
-		}
-		if got := clientIP(req, 2); got != "198.51.100.99" {
-			t.Fatalf("hops=2 got %q, want 198.51.100.99", got)
-		}
-	})
-
-	t.Run("comma-separated values across multiple header lines preserve order", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodPost, "/api/jidoka.v1.IdentityService/SignIn", nil)
-		req.RemoteAddr = "192.0.2.1:4321"
-		req.Header.Add("X-Forwarded-For", "198.51.100.1, 198.51.100.2")
-		req.Header.Add("X-Forwarded-For", "203.0.113.5, 10.0.0.1")
-
-		if got := clientIP(req, 1); got != "10.0.0.1" {
-			t.Fatalf("hops=1 got %q, want 10.0.0.1", got)
-		}
-		if got := clientIP(req, 2); got != "203.0.113.5" {
-			t.Fatalf("hops=2 got %q, want 203.0.113.5", got)
-		}
-		if got := clientIP(req, 3); got != "198.51.100.2" {
-			t.Fatalf("hops=3 got %q, want 198.51.100.2", got)
-		}
-		if got := clientIP(req, 4); got != "198.51.100.1" {
-			t.Fatalf("hops=4 got %q, want 198.51.100.1", got)
-		}
-	})
-
-	t.Run("empty first header does not mask subsequent real client IP", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodPost, "/api/jidoka.v1.IdentityService/SignIn", nil)
-		req.RemoteAddr = "192.0.2.1:4321"
-		req.Header.Add("X-Forwarded-For", "")
-		req.Header.Add("X-Forwarded-For", "203.0.113.5")
-
-		if got := clientIP(req, 1); got != "203.0.113.5" {
-			t.Fatalf("hops=1 with empty first header got %q, want 203.0.113.5", got)
-		}
-	})
-
-	t.Run("the sign-in limit holds despite rotating spoofed first header", func(t *testing.T) {
-		fakegh.Install(t, testConfig().GitHub.Handle)
-		stores := openTestStores(t)
-		cfg := testConfig()
-		cfg.Server.TrustedProxyHops = 1
-		srv, err := New(cfg, stores, testFactory(), "v1.2.3", io.Discard)
-		if err != nil {
-			t.Fatal(err)
-		}
-		h := srv.Handler()
-
-		send := func(spoofed string) *httptest.ResponseRecorder {
-			req := httptest.NewRequest(http.MethodPost, "/api/jidoka.v1.IdentityService/SignIn", bytes.NewBufferString(`{"token":"wrong"}`))
-			req.Host = "127.0.0.1"
-			req.RemoteAddr = "192.0.2.1:4321"
-			req.Header.Set("Content-Type", "application/json")
-			req.Header.Add("X-Forwarded-For", spoofed)
-			req.Header.Add("X-Forwarded-For", "203.0.113.5")
-			rec := httptest.NewRecorder()
-			h.ServeHTTP(rec, req)
-			return rec
-		}
-
-		for i := range identity.DefaultSignInAttempts {
-			rec := send(fmt.Sprintf("198.51.100.%d", i+1))
-			if rec.Code != http.StatusUnauthorized {
-				t.Fatalf("attempt %d = %d, want 401", i+1, rec.Code)
-			}
-		}
-		rec := send("198.51.100.250")
-		if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") == "" {
-			t.Fatalf("rate limited response = %d, Retry-After=%q, want 429 with Retry-After", rec.Code, rec.Header().Get("Retry-After"))
-		}
-	})
-}
-
-func TestReloadTreatsPublicURLProxyHopsAndAuthAsRestartOnly(t *testing.T) {
+func TestReloadTreatsPublicURLTrustedProxiesAndAuthAsRestartOnly(t *testing.T) {
 	fakegh.Install(t, testConfig().GitHub.Handle)
 	dir := t.TempDir()
 	factoryDir := filepath.Join(dir, "factory")
@@ -476,7 +373,7 @@ func TestReloadTreatsPublicURLProxyHopsAndAuthAsRestartOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfgPath := filepath.Join(dir, "config.yaml")
-	initial := "server:\n  listen: 127.0.0.1:7331\n  factory: factory\n  public_url: http://127.0.0.1:7331\n  trusted_proxy_hops: 0\ngithub:\n  handle: jidoka-bot\n"
+	initial := "server:\n  listen: 127.0.0.1:7331\n  factory: factory\n  public_url: http://127.0.0.1:7331\ngithub:\n  handle: jidoka-bot\n"
 	if err := os.WriteFile(cfgPath, []byte(initial), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -498,8 +395,8 @@ func TestReloadTreatsPublicURLProxyHopsAndAuthAsRestartOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Mutate public_url, trusted_proxy_hops, and auth in config.yaml and reload.
-	updated := "server:\n  listen: 127.0.0.1:7331\n  factory: factory\n  public_url: https://jidoka.example.com\n  trusted_proxy_hops: 1\nauth:\n  disable_token_signin: true\n  github:\n    enabled: true\ngithub:\n  handle: jidoka-bot\n"
+	// Mutate public_url, the trusted proxies, and auth in config.yaml and reload.
+	updated := "server:\n  listen: 127.0.0.1:7331\n  factory: factory\n  public_url: https://jidoka.example.com\n  trusted_proxies: [127.0.0.1]\n  trusted_proxy_hops: 2\nauth:\n  disable_token_signin: true\n  github:\n    enabled: true\ngithub:\n  handle: jidoka-bot\n"
 	if err := os.WriteFile(cfgPath, []byte(updated), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -508,13 +405,13 @@ func TestReloadTreatsPublicURLProxyHopsAndAuthAsRestartOnly(t *testing.T) {
 		t.Fatalf("Reload failed: %v", err)
 	}
 	joined := strings.Join(res.RestartNeeded, ",")
-	for _, want := range []string{"server.public_url", "server.trusted_proxy_hops", "auth"} {
+	for _, want := range []string{"server.public_url", "server.trusted_proxies", "server.trusted_proxy_hops", "auth"} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("RestartNeeded = %v, missing %q", res.RestartNeeded, want)
 		}
 	}
 	effective := srv.state().config
-	if effective.Server.PublicURL != "http://127.0.0.1:7331" || effective.Server.TrustedProxyHops != 0 || effective.Auth.GitHub.Enabled || !effective.Auth.TokenSigninEnabled() {
+	if effective.Server.PublicURL != "http://127.0.0.1:7331" || len(effective.Server.TrustedProxies) != 0 || effective.Server.TrustedProxyHops != 1 || effective.Auth.GitHub.Enabled || !effective.Auth.TokenSigninEnabled() {
 		t.Fatalf("restart-only auth/proxy settings leaked into effective config: %+v", effective)
 	}
 }

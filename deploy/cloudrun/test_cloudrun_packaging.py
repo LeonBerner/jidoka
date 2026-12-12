@@ -45,6 +45,7 @@ class CloudRunPackagingTests(unittest.TestCase):
         self.assertIn("COPY --chmod=0755 factory/ /srv/jidoka/factory/", example_df)
 
         example_cfg = (CLOUDRUN_DIR / "config.example.yaml").read_text(encoding="utf-8")
+        self.assertIn("trusted_proxies: [", example_cfg)
         self.assertIn("trusted_proxy_hops: 1", example_cfg)
         self.assertIn("private_key_file: /secrets/github-app.pem", example_cfg)
         for secret_key in ("client_secret:", "database:", "mch_", "ghp_"):

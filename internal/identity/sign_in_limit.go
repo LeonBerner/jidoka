@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"net/netip"
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/identity/internal/sqlitedb"
@@ -20,11 +21,11 @@ const (
 
 // AllowSignIn counts an attempt to sign in from client, an address, and
 // reports whether it is within the limit. The limit is a token bucket in the
-// database, so it holds across every process that serves sign-in.
+// database, so it holds across every process that serves sign-in. An IPv6
+// address counts with the rest of its /64, which one subscriber usually holds
+// whole, so changing the low bits does not buy more attempts.
 func (s *Store) AllowSignIn(ctx context.Context, client string) (bool, error) {
-	if client == "" {
-		client = "unknown"
-	}
+	client = signInBucket(client)
 	now := s.now().UnixMilli()
 	interval := SignInInterval.Milliseconds()
 	take := sqlitedb.TakeSignInAttemptParams{
@@ -44,6 +45,21 @@ func (s *Store) AllowSignIn(ctx context.Context, client string) (bool, error) {
 		return allowed == 1, err
 	}
 	return false, errors.New("the sign-in limit of " + client + " kept being deleted")
+}
+
+// signInBucket names the limit that counts an attempt from client: an IPv4
+// address, an IPv6 /64, or "unknown" when client is not an address.
+func signInBucket(client string) string {
+	addr, err := netip.ParseAddr(client)
+	if err != nil {
+		return "unknown"
+	}
+	addr = addr.Unmap().WithZone("")
+	if addr.Is4() {
+		return addr.String()
+	}
+	prefix, _ := addr.Prefix(64)
+	return prefix.String()
 }
 
 // SetSignInAttempts replaces how many attempts to sign in a client may make at

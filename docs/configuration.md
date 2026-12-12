@@ -93,7 +93,8 @@ github:
 | --- | --- |
 | `listen` | Address for the UI, API and runners. Defaults to `127.0.0.1:7331` (or `:$PORT` when `PORT` is set on Cloud Run or with `public_url`). On loopback, requests whose Host is not `localhost`, `127.0.0.1` or `[::1]` get 421, blocking DNS rebinding. Anywhere else, it needs `public_url`, or `auth.allow_token_only_public`, or the control plane refuses to start. Overridden by `JIDOKA_LISTEN` |
 | `public_url` | Base URL of the web app, such as `https://jidoka.example.com`. Used for GitHub OAuth callbacks, invite links, and job links in webhook posts (`<public_url>/#/jobs/<id>`). Any address but loopback must be `https://`, and then needs GitHub sign-in or `auth.allow_token_only_public`, or the control plane refuses to start. Overridden by `JIDOKA_PUBLIC_URL`. See [Reach Jidoka from another device](remote-access.md) and [Security](../SECURITY.md#trust-model) |
-| `trusted_proxy_hops` | Number of reverse proxies in front of the control plane (`0` to `10`, default `0`). Set `1` on Cloud Run, or `2` behind an HTTPS Load Balancer. Overridden by `JIDOKA_TRUSTED_PROXY_HOPS` |
+| `trusted_proxies` | Addresses and CIDRs the proxies in front of the control plane connect from, such as `[127.0.0.1]` for a reverse proxy on the same machine. The sign-in limit and the audit log count a request by the address that sent it, unless that address is one of these: then by its `X-Forwarded-For`. Empty by default, which believes no one's header. `0.0.0.0/0` and `::/0` are refused. Overridden by `JIDOKA_TRUSTED_PROXIES`, a comma-separated list. See [Reach Jidoka from another device](remote-access.md) |
+| `trusted_proxy_hops` | How many proxies that add `X-Forwarded-For` a request passes through, the last one in `trusted_proxies` (`1` to `10`, default `1`). The person's address is the entry this many from the header's right. Set `2` behind an HTTPS load balancer in front of Cloud Run. Overridden by `JIDOKA_TRUSTED_PROXY_HOPS` |
 | `database` | SQLite file path (default `.jidoka/jobs.db`) or a PostgreSQL URL (`postgres://` or `postgresql://`). A PostgreSQL host on the network needs `sslmode=verify-full` or `verify-ca`; a Unix socket or loopback address does not. Overridden by the `DATABASE_URL` environment variable. Each job runs as a [DBOS Transact](adr/0013-durable-execution-with-dbos.md) workflow, and DBOS keeps its tables here too: in the SQLite file, or in the `dbos` schema on PostgreSQL. Back this up |
 | `factory` | The factory directory |
 | `default_pipeline` | The pipeline a job uses when it names none. Cannot declare required [pipeline inputs](factory.md#pipeline-inputs) (inputs with no `default:`) |
@@ -165,6 +166,7 @@ reload, `jidoka reload` names them and does not apply them):
 
 - `server.listen`
 - `server.public_url`
+- `server.trusted_proxies`
 - `server.trusted_proxy_hops`
 - `server.database`
 - `server.tls_cert`

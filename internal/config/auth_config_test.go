@@ -21,7 +21,7 @@ func TestAuthAndProxyConfigDefaultsAndValidation(t *testing.T) {
 	t.Setenv(GitHubOAuthClientSecretEnv, "")
 	t.Setenv(BootstrapAdminEnv, "")
 
-	// Quickstart config: token sign-in enabled by default, trusted_proxy_hops=0.
+	// Quickstart config: token sign-in enabled by default, no trusted proxies.
 	path := writeTempConfig(t, `
 server:
   listen: 127.0.0.1:7331
@@ -32,7 +32,7 @@ github:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !cfg.Auth.TokenSigninEnabled() || cfg.Auth.GitHub.Enabled || cfg.Server.TrustedProxyHops != 0 {
+	if !cfg.Auth.TokenSigninEnabled() || cfg.Auth.GitHub.Enabled || len(cfg.Server.TrustedProxies) != 0 {
 		t.Fatalf("quickstart cfg = %+v", cfg)
 	}
 

@@ -48,7 +48,7 @@ func (a identityAPI) SignIn(ctx context.Context, request *connect.Request[jidoka
 	if err := s.allowSignIn(ctx, r); err != nil {
 		return nil, refuseSignIn(err)
 	}
-	ip := clientIP(r, cfg.Server.TrustedProxyHops)
+	ip := s.clientIP(r)
 	if !cfg.Auth.TokenSigninEnabled() {
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("token sign-in is disabled on this instance"))
 	}

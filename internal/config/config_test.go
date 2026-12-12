@@ -611,8 +611,8 @@ func TestCloudRunConfigExampleLoads(t *testing.T) {
 	if loaded.Server.Listen != ":8080" {
 		t.Fatalf("Listen = %q, want :8080", loaded.Server.Listen)
 	}
-	if loaded.Server.TrustedProxyHops != 1 {
-		t.Fatalf("TrustedProxyHops = %d, want 1", loaded.Server.TrustedProxyHops)
+	if len(loaded.Server.TrustedProxies) == 0 || loaded.Server.TrustedProxyHops != 1 {
+		t.Fatalf("TrustedProxies = %v with %d hops, want Cloud Run's front end, 1 hop", loaded.Server.TrustedProxies, loaded.Server.TrustedProxyHops)
 	}
 	if !IsPostgresURL(loaded.Server.Database) {
 		t.Fatalf("Database = %q, want postgres URL", loaded.Server.Database)

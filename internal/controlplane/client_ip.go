@@ -1,52 +1,89 @@
 package controlplane
 
 import (
+	"cmp"
 	"context"
 	"errors"
-	"net"
+	"fmt"
 	"net/http"
+	"net/netip"
 	"strconv"
 	"strings"
 
+	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
-// clientIP extracts the caller IP respecting server.trusted_proxy_hops.
-// With trustedProxyHops == 0 (the default), X-Forwarded-For is ignored so a
-// direct VM cannot be spoofed. With N > 0 trusted hops, it combines all
-// X-Forwarded-For header values in order (RFC 9110 §5.3) and selects the IP
-// N hops from the right, falling back to r.RemoteAddr.
-func clientIP(r *http.Request, trustedProxyHops int) string {
-	if r == nil {
+// requestFrom says who sent r. peer is the address that connected. client is
+// the person's address: peer, unless peer is one of proxies. Then it is the
+// address hops entries from the right of X-Forwarded-For, which the first of
+// hops proxies saw. A header with fewer entries skipped a proxy, so only the
+// entry peer added counts. At an entry that is not an address, client is the
+// last proxy's, never anything further left, which the person could have
+// written.
+func requestFrom(r *http.Request, proxies config.Proxies, hops int) (client, peer netip.Addr) {
+	peer = parseHop(r.RemoteAddr)
+	if !proxies.Contains(peer) {
+		return peer, peer
+	}
+	var entries []string
+	for _, line := range r.Header.Values("X-Forwarded-For") {
+		entries = append(entries, strings.Split(line, ",")...)
+	}
+	if len(entries) < hops {
+		hops = 1
+	}
+	client = peer
+	for i := len(entries) - 1; i >= 0 && i >= len(entries)-hops; i-- {
+		hop := parseHop(entries[i])
+		if !hop.IsValid() {
+			break
+		}
+		client = hop
+	}
+	return client, peer
+}
+
+// parseHop reads one address from X-Forwarded-For or RemoteAddr, with or
+// without a port and brackets. It returns the zero Addr for anything else.
+func parseHop(entry string) netip.Addr {
+	entry = strings.TrimSpace(entry)
+	if addrPort, err := netip.ParseAddrPort(entry); err == nil {
+		return addrPort.Addr().Unmap().WithZone("")
+	}
+	entry = strings.TrimSuffix(strings.TrimPrefix(entry, "["), "]")
+	if addr, err := netip.ParseAddr(entry); err == nil {
+		return addr.Unmap().WithZone("")
+	}
+	return netip.Addr{}
+}
+
+// origin is requestFrom with the server's proxies, as text, "" for an address
+// it could not read. The first X-Forwarded-For from a sender that is not a
+// proxy is logged with the sender, since a proxy that is missing from
+// server.trusted_proxies makes every person look like the proxy.
+func (s *Server) origin(r *http.Request) (client, peer string) {
+	server := s.state().config.Server
+	clientAddr, peerAddr := requestFrom(r, server.TrustedProxies, server.TrustedProxyHops)
+	if len(r.Header.Values("X-Forwarded-For")) > 0 && !server.TrustedProxies.Contains(peerAddr) {
+		s.untrustedForward.Do(func() {
+			fmt.Fprintf(s.log, "jidoka: ignored X-Forwarded-For from %s, which is not in server.trusted_proxies, so its requests count as its own. Add it if it is your proxy. (Said once.)\n", cmp.Or(addrText(peerAddr), r.RemoteAddr))
+		})
+	}
+	return addrText(clientAddr), addrText(peerAddr)
+}
+
+// clientIP is the address of the person who sent r, "" when it is unknown.
+func (s *Server) clientIP(r *http.Request) string {
+	client, _ := s.origin(r)
+	return client
+}
+
+func addrText(addr netip.Addr) string {
+	if !addr.IsValid() {
 		return ""
 	}
-	if trustedProxyHops > 0 {
-		if xffValues := r.Header.Values("X-Forwarded-For"); len(xffValues) > 0 {
-			ips := make([]string, 0, len(xffValues))
-			for _, value := range xffValues {
-				for _, part := range strings.Split(value, ",") {
-					candidate := strings.TrimSpace(part)
-					if ip := net.ParseIP(candidate); ip != nil {
-						ips = append(ips, ip.String())
-					}
-				}
-			}
-			if len(ips) >= trustedProxyHops {
-				return ips[len(ips)-trustedProxyHops]
-			}
-			if len(ips) > 0 {
-				return ips[0]
-			}
-		}
-	}
-	host, _, err := net.SplitHostPort(strings.TrimSpace(r.RemoteAddr))
-	if err != nil {
-		host = strings.TrimSpace(r.RemoteAddr)
-	}
-	if ip := net.ParseIP(host); ip != nil {
-		return ip.String()
-	}
-	return host
+	return addr.String()
 }
 
 // retryAfter is the Retry-After of a refused attempt to sign in: by then the
@@ -60,7 +97,7 @@ var errTooManyAttempts = errors.New("too many attempts; try again shortly")
 // errTooManyAttempts when the caller's address has made too many. Identity
 // counts in the database, so the limit holds across every process.
 func (s *Server) allowSignIn(ctx context.Context, r *http.Request) error {
-	allowed, err := s.identity.AllowSignIn(ctx, clientIP(r, s.state().config.Server.TrustedProxyHops))
+	allowed, err := s.identity.AllowSignIn(ctx, s.clientIP(r))
 	if err != nil {
 		return err
 	}
