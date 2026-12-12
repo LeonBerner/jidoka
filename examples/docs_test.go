@@ -51,20 +51,6 @@ func TestExampleConfigsAndFactoryLoad(t *testing.T) {
 				}
 			},
 		},
-		{
-			rel: filepath.Join("deploy", "cloudrun", "config.example.yaml"),
-			check: func(t *testing.T, cfg config.Config) {
-				if !cfg.Auth.GitHub.Enabled {
-					t.Fatalf("Auth.GitHub.Enabled = false, want true")
-				}
-				if len(cfg.Server.TrustedProxies) == 0 {
-					t.Fatal("TrustedProxies is empty, want Cloud Run's front end")
-				}
-				if cfg.GitHub.App == nil || cfg.GitHub.App.ID <= 0 {
-					t.Fatalf("GitHub.App = %+v, want non-nil with positive ID", cfg.GitHub.App)
-				}
-			},
-		},
 	} {
 		t.Run(tc.rel, func(t *testing.T) {
 			cfg, err := config.LoadConfig(filepath.Join(root, tc.rel))

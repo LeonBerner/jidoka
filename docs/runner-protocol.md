@@ -171,8 +171,7 @@ changes. It also answers a `heartbeat` for such a run with `cancel`. A runner th
 ## The fallback
 
 A runner uses `Exchange` when `Connect` fails and `Exchange` succeeds. That happens behind a
-proxy that speaks only HTTP/1.1, such as Cloud Run without HTTP/2 end to end. The runner logs
-one line when it falls back.
+proxy that speaks only HTTP/1.1. The runner logs one line when it falls back.
 
 `ExchangeRequest` has these fields:
 

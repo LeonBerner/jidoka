@@ -98,8 +98,7 @@ Or leave `trusted_proxies` empty. Every request then counts as the proxy's addre
 shares one sign-in limit, and the audit log names the proxy.
 
 Jidoka warns at start about an entry in `trusted_proxies` that holds an address of its own
-machine or container, loopback included, and about any range wider than one address outside
-link-local.
+machine or container, loopback included, and about any range wider than one address.
 
 ## Check your setup
 

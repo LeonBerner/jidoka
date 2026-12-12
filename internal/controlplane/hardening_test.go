@@ -34,7 +34,7 @@ func TestProxyAwareHostCookieAndSecurityHeaders(t *testing.T) {
 	opToken := f.newToken(t, "alice", identity.RoleOperator)
 	f.server.config.Server.PublicURL = "https://jidoka.example.com"
 
-	// Over a plain-HTTP backend connection (like Cloud Run behind TLS termination),
+	// Over a plain-HTTP backend connection (like a proxy that terminates TLS),
 	// https:// public_url still produces __Host-jidoka_session with Secure=true and HSTS.
 	req := httptest.NewRequest(http.MethodPost, "/api/jidoka.v1.IdentityService/SignIn", bytes.NewBufferString(`{"token":"`+opToken+`"}`))
 	req.Host = "jidoka.example.com"
@@ -109,26 +109,26 @@ func TestCanonicalHostAndLoopbackProxyHost(t *testing.T) {
 		t.Fatalf("evil host on loopback proxy = %d, want 421", rec.Code)
 	}
 
-	// 2. Non-loopback listener (Cloud Run) with public_url: redirects *.run.app on GET /,
-	// rejects *.run.app on /api/v1/* and /auth/github/callback, exempts /healthz.
+	// 2. Non-loopback listener with public_url: redirects another host's name on GET /,
+	// rejects it on /api/v1/* and /auth/github/callback, exempts /healthz.
 	cfg.Server.Listen = "0.0.0.0:8080"
 	srv2, err := New(cfg, stores, testFactory(), "v1.2.3", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
 	h2 := srv2.Handler()
-	if rec := serveWithHost(h2, "/healthz", "jidoka-abc.a.run.app"); rec.Code != http.StatusOK {
-		t.Fatalf("healthz on run.app alias = %d, want 200", rec.Code)
+	if rec := serveWithHost(h2, "/healthz", "jidoka.alias.example"); rec.Code != http.StatusOK {
+		t.Fatalf("healthz on an alias = %d, want 200", rec.Code)
 	}
-	rec := serveWithHost(h2, "/?foo=bar", "jidoka-abc.a.run.app")
+	rec := serveWithHost(h2, "/?foo=bar", "jidoka.alias.example")
 	if rec.Code != http.StatusTemporaryRedirect || rec.Header().Get("Location") != "https://jidoka.example.com/?foo=bar" {
-		t.Fatalf("GET / on run.app = %d, Location=%q", rec.Code, rec.Header().Get("Location"))
+		t.Fatalf("GET / on an alias = %d, Location=%q", rec.Code, rec.Header().Get("Location"))
 	}
-	if rec := serveWithHost(h2, listJobsPath, "jidoka-abc.a.run.app"); rec.Code != http.StatusMisdirectedRequest {
-		t.Fatalf("API on run.app = %d, want 421", rec.Code)
+	if rec := serveWithHost(h2, listJobsPath, "jidoka.alias.example"); rec.Code != http.StatusMisdirectedRequest {
+		t.Fatalf("API on an alias = %d, want 421", rec.Code)
 	}
-	if rec := serveWithHost(h2, "/auth/github/callback", "jidoka-abc.a.run.app"); rec.Code != http.StatusMisdirectedRequest {
-		t.Fatalf("OAuth callback on run.app = %d, want 421", rec.Code)
+	if rec := serveWithHost(h2, "/auth/github/callback", "jidoka.alias.example"); rec.Code != http.StatusMisdirectedRequest {
+		t.Fatalf("OAuth callback on an alias = %d, want 421", rec.Code)
 	}
 	// Local loopback access (e.g. jidoka reload on 127.0.0.1:8080) still works on wildcard listeners.
 	if rec := serveWithHost(h2, listJobsPath, "127.0.0.1:8080"); rec.Code != http.StatusUnauthorized {
@@ -425,18 +425,13 @@ func TestATypedRunnerTokenReachesTheRunnerProtocol(t *testing.T) {
 	}
 }
 
-func TestCloudRunRefusesSQLiteDatabase(t *testing.T) {
-	t.Setenv("K_SERVICE", "jidoka-prod")
+func TestAWildcardListenerNeedsPublicURLAndLogsNoDatabaseSecret(t *testing.T) {
 	cfg := testConfig()
 	cfg.Server.Listen = ":8080"
-	cfg.Server.Database = filepath.Join(t.TempDir(), "jobs.db")
-	if _, err := New(cfg, Stores{}, testFactory(), "v1.0.0", io.Discard); err == nil || !strings.Contains(err.Error(), "DATABASE_URL") {
-		t.Fatalf("expected Cloud Run SQLite guardrail error, got: %v", err)
-	}
-	// With PostgreSQL URL but empty public_url and allow_token_only_public=false, refuse startup.
+	// With a PostgreSQL URL but empty public_url and allow_token_only_public=false, refuse startup.
 	cfg.Server.Database = "postgres://jidoka:secret@db.example.com:5432/jidoka?sslmode=require"
 	if _, err := New(cfg, Stores{}, testFactory(), "v1.0.0", io.Discard); err == nil || !strings.Contains(err.Error(), "server.public_url") {
-		t.Fatalf("expected Cloud Run empty public_url guardrail error, got: %v", err)
+		t.Fatalf("expected empty public_url guardrail error, got: %v", err)
 	}
 	// With Postgres + explicit allow_token_only_public, startup succeeds and redacts DSN in logs.
 	cfg.Auth.AllowTokenOnlyPublic = true

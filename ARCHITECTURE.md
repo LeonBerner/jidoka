@@ -29,9 +29,9 @@ protocol in `api/runner/v1`.
 
 The control plane stores jobs, runs, automations, users, tokens, and pipelines in SQLite or
 PostgreSQL (`DATABASE_URL`). It never runs a step. Runners dial out to the control plane, so a
-runner behind a firewall needs no inbound route. On Cloud Run, a database `leader_leases` table
-ensures only one control-plane process runs the job workflows and the background loops during
-rolling deploys (see [Orchestration](#orchestration)).
+runner behind a firewall needs no inbound route. When several control-plane processes share one
+database, a `leader_leases` table ensures only one of them runs the job workflows and the
+background loops, during rolling deploys too (see [Orchestration](#orchestration)).
 Both engines take their schema from one migration history in `internal/database/migrations/`
 ([ADR 0004](docs/adr/0004-schema-migrations.md)).
 

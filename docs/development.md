@@ -146,7 +146,6 @@ Focused commands are also available:
 ```sh
 just test
 python3 -m unittest discover -s deploy/kubernetes -p 'test_*.py'
-python3 -m unittest discover -s deploy/cloudrun -p 'test_*.py'
 (cd internal/controlplane/web && npm test)
 (cd internal/controlplane/web && npm run e2e)
 go test ./internal/runner

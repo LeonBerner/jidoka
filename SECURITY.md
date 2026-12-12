@@ -123,12 +123,12 @@ no person approved.
 
 ### The control plane on a network
 
-The control plane may face the internet. The [Cloud Run deploy](docs/cloud-run.md) gives it a
-public HTTPS address. The [VM deploy](docs/vm-deployment.md) keeps it on `127.0.0.1`, reached
-over SSH, and [one container](docs/docker.md) publishes it on the host's `127.0.0.1` only. All
-three are supported. Publish the one container more widely only behind HTTPS, with a public
-`server.public_url`. With a public `server.public_url`, the control plane refuses to start
-unless:
+The control plane may face the internet. The [VM deploy](docs/vm-deployment.md) keeps it on
+`127.0.0.1`, reached over SSH, [one container](docs/docker.md) publishes it on the host's
+`127.0.0.1` only, and [Kubernetes](docs/local-factory/continuous-deployment.md) reaches it through
+an authenticated port-forward. All three are supported. Publish the one container more widely only
+behind HTTPS, with a public `server.public_url`. With a public `server.public_url`, the control
+plane refuses to start unless:
 
 - the address is `https://`, so tokens and sessions never cross the internet in the clear; and
 - GitHub sign-in is on (`auth.github.enabled`), or `auth.allow_token_only_public: true` says

@@ -441,65 +441,13 @@ func TestDatabaseURLEnvOverridesConfigAndSkipsPathResolution(t *testing.T) {
 	}
 }
 
-func TestPortFallbackSafetyAndNotifyWebhookEnv(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "config.yaml")
-
-	// 1. Local dev (no K_SERVICE, no public_url): PORT is ignored to avoid accidental 0.0.0.0 exposure.
+func TestNotifyWebhookEnv(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
 	writeTestFile(t, path, "github:\n  handle: bot\n")
-	t.Setenv("PORT", "8080")
-	t.Setenv("K_SERVICE", "")
-	loaded, err := LoadConfig(path)
-	if err != nil {
-		t.Fatalf("local PORT LoadConfig: %v", err)
-	}
-	if loaded.Server.Listen != defaultListen {
-		t.Fatalf("local listen = %q, want %q", loaded.Server.Listen, defaultListen)
-	}
 
-	// 2. Cloud Run (K_SERVICE set, listen omitted): PORT binds :8080.
-	t.Setenv("K_SERVICE", "jidoka")
-	loaded, err = LoadConfig(path)
-	if err != nil {
-		t.Fatalf("Cloud Run PORT LoadConfig: %v", err)
-	}
-	if loaded.Server.Listen != ":8080" {
-		t.Fatalf("Cloud Run listen = %q, want :8080", loaded.Server.Listen)
-	}
-
-	// 3. Explicit server.listen always wins over PORT.
-	writeTestFile(t, path, "server:\n  listen: 127.0.0.1:9000\ngithub:\n  handle: bot\n")
-	loaded, err = LoadConfig(path)
-	if err != nil {
-		t.Fatalf("explicit listen LoadConfig: %v", err)
-	}
-	if loaded.Server.Listen != "127.0.0.1:9000" {
-		t.Fatalf("explicit listen = %q, want 127.0.0.1:9000", loaded.Server.Listen)
-	}
-
-	// 4. public_url set with omitted listen honors PORT.
-	t.Setenv("K_SERVICE", "")
-	writeTestFile(t, path, "server:\n  public_url: https://jidoka.example.com\ngithub:\n  handle: bot\n")
-	loaded, err = LoadConfig(path)
-	if err != nil {
-		t.Fatalf("public_url PORT LoadConfig: %v", err)
-	}
-	if loaded.Server.Listen != ":8080" {
-		t.Fatalf("public_url listen = %q, want :8080", loaded.Server.Listen)
-	}
-
-	// 5. Invalid PORT fails closed when gated on.
-	for _, bad := range []string{"0", "70000", "abc"} {
-		t.Setenv("PORT", bad)
-		if _, err := LoadConfig(path); err == nil {
-			t.Fatalf("expected error for invalid PORT=%q", bad)
-		}
-	}
-	t.Setenv("PORT", "8080")
-
-	// 6. NOTIFY_WEBHOOK_URL overrides notify.webhook and validates URL.
+	// NOTIFY_WEBHOOK_URL overrides notify.webhook and validates URL.
 	t.Setenv(NotifyWebhookEnv, "https://hooks.example.com/secret-token")
-	loaded, err = LoadConfig(path)
+	loaded, err := LoadConfig(path)
 	if err != nil {
 		t.Fatalf("NOTIFY_WEBHOOK_URL LoadConfig: %v", err)
 	}
@@ -593,34 +541,6 @@ github:
 	}
 	if loaded.Auth.AllowTokenOnlyPublic {
 		t.Error("AllowTokenOnlyPublic = true, want the environment's false over the file's true")
-	}
-}
-
-func TestCloudRunConfigExampleLoads(t *testing.T) {
-	t.Setenv("K_SERVICE", "jidoka")
-	t.Setenv("PORT", "8080")
-	t.Setenv(DatabaseURLEnv, "postgres://jidoka:pass@/jidoka?host=/cloudsql/proj:us-central1:inst")
-	t.Setenv(GitHubOAuthClientIDEnv, "client-id")
-	t.Setenv(GitHubOAuthClientSecretEnv, "client-secret")
-
-	loaded, err := LoadConfig(filepath.Join("..", "..", "deploy", "cloudrun", "config.example.yaml"))
-	if err != nil {
-		t.Fatalf("LoadConfig(deploy/cloudrun/config.example.yaml): %v", err)
-	}
-	if loaded.Server.Listen != ":8080" {
-		t.Fatalf("Listen = %q, want :8080", loaded.Server.Listen)
-	}
-	if len(loaded.Server.TrustedProxies) == 0 {
-		t.Fatal("TrustedProxies is empty, want Cloud Run's front end")
-	}
-	if !IsPostgresURL(loaded.Server.Database) {
-		t.Fatalf("Database = %q, want postgres URL", loaded.Server.Database)
-	}
-	if !loaded.Auth.GitHub.Enabled {
-		t.Fatal("expected auth.github.enabled = true")
-	}
-	if loaded.GitHub.App == nil || loaded.GitHub.App.PrivateKeyFile != "/secrets/github-app.pem" {
-		t.Fatalf("GitHub.App = %+v", loaded.GitHub.App)
 	}
 }
 

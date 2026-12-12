@@ -33,8 +33,8 @@ func proxiesOf(cidrs ...string) config.Proxies {
 // and nothing further left is read.
 func TestARequestCountsAsTheAddressATrustedProxySaw(t *testing.T) {
 	proxies := proxiesOf("10.0.0.0/24", "fd00::/8")
-	// Cloud Run's front end at 10.0.0.2, alone and behind an external
-	// Application Load Balancer whose forwarding rule is 34.120.0.10.
+	// A proxy at 10.0.0.2, alone and behind a load balancer at 34.120.0.10
+	// that adds its own address to X-Forwarded-For.
 	frontEnd := proxiesOf("10.0.0.2/32")
 	behindLoadBalancer := proxiesOf("10.0.0.2/32", "34.120.0.10/32")
 	for _, tc := range []struct {
@@ -251,10 +251,8 @@ func interfaceAddrs(cidrs ...string) []net.Addr {
 // address, as a step in the Docker image did when Docker gave Jidoka the
 // address the docs trusted for the proxy.
 func TestStartWarnsAboutATrustedAddressThisMachineCanConnectFrom(t *testing.T) {
-	// Jidoka's container on the docs' network, and a Cloud Run container,
-	// whose sandbox may give it a link-local address.
+	// Jidoka's container on the docs' network.
 	container := interfaceAddrs("127.0.0.1/8", "::1/128", "172.30.0.2/24", "fe80::42:acff:fe1e:2/64")
-	cloudRun := interfaceAddrs("127.0.0.1/8", "::1/128", "169.254.8.1/30")
 	for _, tc := range []struct {
 		name    string
 		trusted string
@@ -269,7 +267,6 @@ func TestStartWarnsAboutATrustedAddressThisMachineCanConnectFrom(t *testing.T) {
 		{"a loopback address no interface lists", "127.0.0.2/32", container, "trusts 127.0.0.2, an address"},
 		{"loopback when the interfaces are unknown", "127.0.0.1/32", nil, "trusts 127.0.0.1, an address"},
 		{"an IPv6 link-local range", "fe80::/10", container, "trusts fe80::/10, which holds fe80::42:acff:fe1e:2, an address"},
-		{"Cloud Run's link-local guess", "169.254.0.0/16", cloudRun, "trusts 169.254.0.0/16, which holds 169.254.8.1, an address"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			warnings := TrustedProxyWarnings(proxiesOf(tc.trusted), tc.own, nil)
@@ -286,11 +283,10 @@ func TestStartWarnsAboutATrustedAddressThisMachineCanConnectFrom(t *testing.T) {
 }
 
 // Anything that connects from an address in a trusted range can name any
-// address, so a range wider than one address is said out loud, except
-// link-local, which only the machine and its link use.
+// address, so a range wider than one address is said out loud.
 func TestStartWarnsThatEveryAddressInATrustedRangeIsBelieved(t *testing.T) {
 	loopbackOnly := interfaceAddrs("127.0.0.1/8", "::1/128")
-	for _, trusted := range []string{"10.0.0.0/8", "172.16.0.0/12", "192.168.1.0/24", "100.64.0.0/10", "fc00::/7", "34.120.0.0/16", "172.30.0.2/31"} {
+	for _, trusted := range []string{"10.0.0.0/8", "172.16.0.0/12", "192.168.1.0/24", "100.64.0.0/10", "fc00::/7", "34.120.0.0/16", "172.30.0.2/31", "169.254.0.0/16", "fe80::/10"} {
 		warnings := TrustedProxyWarnings(proxiesOf(trusted), loopbackOnly, nil)
 		want := "server.trusted_proxies believes X-Forwarded-For from every address in " + trusted + ", so only proxies may use those addresses"
 		if !slices.Equal(warnings, []string{want}) {
@@ -299,9 +295,9 @@ func TestStartWarnsThatEveryAddressInATrustedRangeIsBelieved(t *testing.T) {
 	}
 }
 
-func TestStartSaysNothingAboutAProxysOwnAddressOrLinkLocal(t *testing.T) {
+func TestStartSaysNothingAboutAProxysOwnAddress(t *testing.T) {
 	container := interfaceAddrs("127.0.0.1/8", "::1/128", "172.30.0.129/24")
-	proxies := proxiesOf("172.30.0.2/32", "34.120.0.10/32", "2001:db8::2/128", "169.254.0.0/16", "169.254.8.0/24", "fe80::/10")
+	proxies := proxiesOf("172.30.0.2/32", "34.120.0.10/32", "2001:db8::2/128")
 	if warnings := TrustedProxyWarnings(proxies, container, nil); len(warnings) != 0 {
 		t.Fatalf("warnings = %q, want none", warnings)
 	}

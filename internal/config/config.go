@@ -57,7 +57,7 @@ const (
 )
 
 // IsPostgresURL reports whether dsn is a PostgreSQL connection URL
-// (postgres:// or postgresql://), including empty-host Cloud SQL Unix socket URLs.
+// (postgres:// or postgresql://), including Unix socket URLs with an empty host.
 func IsPostgresURL(dsn string) bool {
 	lower := strings.ToLower(strings.TrimSpace(dsn))
 	return strings.HasPrefix(lower, "postgres://") || strings.HasPrefix(lower, "postgresql://")
@@ -586,17 +586,7 @@ func applyServerDefaults(server Server, getenv func(string) string) (Server, err
 	}
 	server.Listen = strings.TrimSpace(server.Listen)
 	if server.Listen == "" {
-		port := strings.TrimSpace(getenv("PORT"))
-		cloudRun := strings.TrimSpace(getenv("K_SERVICE")) != ""
-		if port != "" && (cloudRun || server.PublicURL != "") {
-			p, err := strconv.Atoi(port)
-			if err != nil || p < 1 || p > 65535 {
-				return Server{}, fmt.Errorf("PORT must be an integer between 1 and 65535 (got %q)", port)
-			}
-			server.Listen = ":" + port
-		} else {
-			server.Listen = defaultListen
-		}
+		server.Listen = defaultListen
 	}
 	server.DefaultPipeline = strings.TrimSpace(server.DefaultPipeline)
 	if server.DefaultPipeline == "" {

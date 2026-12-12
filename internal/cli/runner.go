@@ -43,9 +43,6 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("load factory: %w", err)
 			}
-			if svc := strings.TrimSpace(os.Getenv("K_SERVICE")); svc != "" && !config.IsPostgresURL(jidokaConfig.Server.Database) {
-				return fmt.Errorf("refusing to start on Cloud Run (K_SERVICE=%q) with SQLite database; set %s to a PostgreSQL connection URL", svc, config.DatabaseURLEnv)
-			}
 			db, err := database.Open(jidokaConfig.Server.Database)
 			if err != nil {
 				return err
