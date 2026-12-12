@@ -133,9 +133,16 @@ func addrText(addr netip.Addr) string {
 // from. own is the machine's interface addresses, from net.InterfaceAddrs. A
 // loopback entry is this machine's whether or not own lists it. A range that
 // starts in link-local lies inside it, since config refuses a wider one.
-func TrustedProxyWarnings(proxies config.Proxies, own []net.Addr) []string {
+// gateways is the machine's default gateways, from DefaultGateways: behind a
+// port Docker publishes, every process on the host, and a step that reaches
+// the host, connects from the gateway.
+func TrustedProxyWarnings(proxies config.Proxies, own []net.Addr, gateways []netip.Addr) []string {
 	var warnings []string
 	for _, proxy := range proxies {
+		if gateway, ok := gatewayIn(proxy, gateways); ok {
+			warnings = append(warnings, fmt.Sprintf("server.trusted_proxies trusts %s, this machine's gateway: behind a published port every process on the host connects from it, agent steps included when they can reach the host, and can name any address in X-Forwarded-For; put the proxy on a network of its own and trust its address instead", gateway))
+			continue
+		}
 		if addr, ok := ownAddressIn(proxy, own); ok {
 			trusted := addr.String()
 			if !proxy.IsSingleIP() {
@@ -152,6 +159,34 @@ func TrustedProxyWarnings(proxies config.Proxies, own []net.Addr) []string {
 }
 
 // ownAddressIn returns an address of this machine that proxy holds.
+func gatewayIn(proxy netip.Prefix, gateways []netip.Addr) (netip.Addr, bool) {
+	for _, gateway := range gateways {
+		if proxy.Contains(gateway) {
+			return gateway, true
+		}
+	}
+	return netip.Addr{}, false
+}
+
+// DefaultGateways reads the IPv4 default gateways from the text of Linux's
+// /proc/net/route. Anything it cannot read gives no gateway.
+func DefaultGateways(routes string) []netip.Addr {
+	var gateways []netip.Addr
+	for _, line := range strings.Split(routes, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 3 || fields[1] != "00000000" {
+			continue
+		}
+		raw, err := strconv.ParseUint(fields[2], 16, 32)
+		if err != nil || raw == 0 {
+			continue
+		}
+		// The kernel writes the address in host byte order, little-endian here.
+		gateways = append(gateways, netip.AddrFrom4([4]byte{byte(raw), byte(raw >> 8), byte(raw >> 16), byte(raw >> 24)}))
+	}
+	return gateways
+}
+
 func ownAddressIn(proxy netip.Prefix, own []net.Addr) (netip.Addr, bool) {
 	for _, addr := range own {
 		ipNet, ok := addr.(*net.IPNet)

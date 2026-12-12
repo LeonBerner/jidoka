@@ -272,7 +272,7 @@ func TestStartWarnsAboutATrustedAddressThisMachineCanConnectFrom(t *testing.T) {
 		{"Cloud Run's link-local guess", "169.254.0.0/16", cloudRun, "trusts 169.254.0.0/16, which holds 169.254.8.1, an address"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			warnings := TrustedProxyWarnings(proxiesOf(tc.trusted), tc.own)
+			warnings := TrustedProxyWarnings(proxiesOf(tc.trusted), tc.own, nil)
 			if len(warnings) != 1 {
 				t.Fatalf("warnings = %q, want one", warnings)
 			}
@@ -291,7 +291,7 @@ func TestStartWarnsAboutATrustedAddressThisMachineCanConnectFrom(t *testing.T) {
 func TestStartWarnsThatEveryAddressInATrustedRangeIsBelieved(t *testing.T) {
 	loopbackOnly := interfaceAddrs("127.0.0.1/8", "::1/128")
 	for _, trusted := range []string{"10.0.0.0/8", "172.16.0.0/12", "192.168.1.0/24", "100.64.0.0/10", "fc00::/7", "34.120.0.0/16", "172.30.0.2/31"} {
-		warnings := TrustedProxyWarnings(proxiesOf(trusted), loopbackOnly)
+		warnings := TrustedProxyWarnings(proxiesOf(trusted), loopbackOnly, nil)
 		want := "server.trusted_proxies believes X-Forwarded-For from every address in " + trusted + ", so only proxies may use those addresses"
 		if !slices.Equal(warnings, []string{want}) {
 			t.Errorf("%s: warnings = %q, want %q", trusted, warnings, want)
@@ -302,7 +302,34 @@ func TestStartWarnsThatEveryAddressInATrustedRangeIsBelieved(t *testing.T) {
 func TestStartSaysNothingAboutAProxysOwnAddressOrLinkLocal(t *testing.T) {
 	container := interfaceAddrs("127.0.0.1/8", "::1/128", "172.30.0.129/24")
 	proxies := proxiesOf("172.30.0.2/32", "34.120.0.10/32", "2001:db8::2/128", "169.254.0.0/16", "169.254.8.0/24", "fe80::/10")
-	if warnings := TrustedProxyWarnings(proxies, container); len(warnings) != 0 {
+	if warnings := TrustedProxyWarnings(proxies, container, nil); len(warnings) != 0 {
 		t.Fatalf("warnings = %q, want none", warnings)
+	}
+}
+
+// Behind a port Docker publishes, every process on the host connects from the
+// container's gateway, and so does a step that reaches the host. Trusting the
+// gateway warns; trusting a proxy on a network of its own does not.
+func TestTrustingTheGatewayWarns(t *testing.T) {
+	// /proc/net/route in a container on Docker's default bridge network.
+	routes := "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\n" +
+		"eth0\t00000000\t010011AC\t0003\t0\t0\t0\t00000000\t0\t0\t0\n" +
+		"eth0\t000011AC\t00000000\t0001\t0\t0\t0\t0000FFFF\t0\t0\t0\n"
+	gateways := DefaultGateways(routes)
+	if want := []netip.Addr{netip.MustParseAddr("172.17.0.1")}; !slices.Equal(gateways, want) {
+		t.Fatalf("DefaultGateways = %v, want %v", gateways, want)
+	}
+	if got := DefaultGateways("not a route table"); len(got) != 0 {
+		t.Fatalf("DefaultGateways of junk = %v, want none", got)
+	}
+
+	warnings := TrustedProxyWarnings(proxiesOf("172.17.0.1/32"), nil, gateways)
+	if len(warnings) != 1 || !strings.Contains(warnings[0], "172.17.0.1, this machine's gateway") {
+		t.Fatalf("trusting the gateway warned %q, want one warning naming it", warnings)
+	}
+	// docs/remote-access.md's network: the proxy at .2, Docker's gateway at .128.
+	quiet := TrustedProxyWarnings(proxiesOf("172.30.0.2/32"), nil, []netip.Addr{netip.MustParseAddr("172.30.0.128")})
+	if len(quiet) != 0 {
+		t.Fatalf("trusting a proxy on a network of its own warned %q", quiet)
 	}
 }

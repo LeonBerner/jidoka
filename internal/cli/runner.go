@@ -71,7 +71,8 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 			}
 			// If the interfaces cannot be listed, a loopback entry still warns.
 			own, _ := net.InterfaceAddrs()
-			for _, warning := range controlplane.TrustedProxyWarnings(jidokaConfig.Server.TrustedProxies, own) {
+			routes, _ := os.ReadFile("/proc/net/route")
+			for _, warning := range controlplane.TrustedProxyWarnings(jidokaConfig.Server.TrustedProxies, own, controlplane.DefaultGateways(string(routes))) {
 				fmt.Fprintf(log, "jidoka: warning: %s\n", warning)
 			}
 			warnNoOperatorToken := !jidokaConfig.Auth.GitHub.Enabled && !hasActiveOperatorToken(command.Context(), people)

@@ -118,10 +118,14 @@ any VPN, tunnel or proxy, and each one fails when the matching point above does 
    network can give that resolver a different answer than the internet gets. A start without the
    warning does not prove that the name is private.
 4. **Addresses.** Sign in, then find the `auth.login.succeeded` line in the control plane's log.
-   Its `peer` is the proxy's address. With `trusted_proxies` empty, its `ip` is the proxy's
-   address too, and everyone shares the proxy's sign-in limit. That setup is safe, and the check
-   ends there. To count each person by their own address instead, add the address in `peer` to
-   `trusted_proxies`, but only if it is your proxy's alone, and restart Jidoka. Then, from the
+   Its `peer` is the address that connected to Jidoka. With `trusted_proxies` empty, its `ip` is
+   that address too, and everyone shares one sign-in limit. That setup is safe, and the check
+   ends there. `peer` is not always the proxy's own address: behind a port Docker publishes, it is
+   Docker's gateway, such as `172.17.0.1`, which every process on the host connects from, and
+   which must never be trusted. To count each person by their own address instead, put the proxy
+   on a network of its own, as in [In a container](#in-a-container), add its address to
+   `trusted_proxies`, and restart Jidoka. Jidoka warns at start when a trusted address is one of
+   its own or its gateway. Then, from the
    device, send through the proxy a request that names an address you do not use. With GitHub
    sign-in:
 
