@@ -14,7 +14,7 @@ const nav = [
   ["Evals", "#/evals", "Evals"],
   ["Runners", "#/runners", "Runners"],
   ["Insights", "#/insights", "Insights"],
-  ["Settings", "#/settings/overview", "Overview"],
+  ["Settings", "#/settings/projects", "Projects"],
 ];
 
 const box = locator => locator.evaluateAll(elements => elements.map(element => {

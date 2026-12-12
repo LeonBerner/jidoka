@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
@@ -93,5 +94,34 @@ func TestReloadTreatsTheOTLPEndpointAsRestartOnly(t *testing.T) {
 	}
 	if server.state().config.Telemetry.OTLPEndpoint != "" {
 		t.Error("a reload turned traces on")
+	}
+}
+
+func TestSetupSaysWhetherJobsAreTraced(t *testing.T) {
+	fakegh.Install(t, testConfig().GitHub.Handle)
+	traces := func(server *Server) *jidokav1.SetupCheck {
+		t.Helper()
+		setup, err := server.setup(t.Context(), false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return check(setup, "OpenTelemetry")
+	}
+	off, _ := telemetryConfig(t, "")
+	server, err := New(off, openTestStores(t), testFactory(), "v1.2.3", io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := traces(server); got.Ok || got.Required || got.Warning || !strings.Contains(got.Fix, "telemetry.otlp_endpoint") || !strings.HasSuffix(got.Link, "configuration.md#job-traces") {
+		t.Errorf("with no endpoint, the check = %+v", got)
+	}
+
+	on, _ := telemetryConfig(t, "http://127.0.0.1:4318")
+	server, err = New(on, openTestStores(t), testFactory(), "v1.2.3", io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := traces(server); !got.Ok || got.Fix != "" {
+		t.Errorf("with an endpoint, the check = %+v", got)
 	}
 }

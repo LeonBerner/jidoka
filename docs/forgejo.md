@@ -71,8 +71,9 @@ forges:
 `github.auto_merge` and `github.steward_retries` apply to every forge. `jidoka reload` applies
 changes to `forges`, including a new token, with no restart.
 
-Settings shows one check per server, which passes when the token signs in as `handle`, and
-each repository's default branch, branch protection, and whether the bot is an admin.
+**Settings → Integrations** shows Forgejo connected once every server's token signs in as `handle`, and Home's
+Needs you says which server refused it. **Integrations → GitHub** shows each repository's default branch, branch
+protection, and whether the bot is an admin.
 
 ### 4. Start a job
 

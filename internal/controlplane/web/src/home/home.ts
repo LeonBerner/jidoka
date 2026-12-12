@@ -1,13 +1,15 @@
 // What Home shows: what waits on the person, what is on the line, what
 // shipped today, and the fleet, the week and the next automations beside
-// them. It is worked out here from the jobs Home reads and what GetJob says
-// about the ones it shows, so the components only render it.
+// them. It is worked out here from the jobs Home reads, the setup's problems
+// and what GetJob says about the jobs it shows, so the components only render
+// it.
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import type { Automation } from "@/gen/jidoka/v1/automations_pb";
 import type { GetStatsRequestSchema, GetStatsResponse } from "@/gen/jidoka/v1/insights_pb";
 import { JobListView, JobState, PullRequestState, type GetJobResponse, type Job, type ListJobsRequestSchema } from "@/gen/jidoka/v1/jobs_pb";
 import type { AgentRef, Runner, RunnerJob } from "@/gen/jidoka/v1/runners_pb";
+import type { SetupCheck } from "@/gen/jidoka/v1/setup_pb";
 import type { AndonState } from "@/components/ui/status";
 import { durationMillis, timestampMillis } from "@/lib/timestamp";
 import { waitingForRunner } from "../agents";
@@ -42,9 +44,9 @@ export type Section<Row> = { rows: Row[]; total: number };
 export type LineState = "running" | "waiting_for_ci" | "queued";
 const lineOrder: LineState[] = ["running", "waiting_for_ci", "queued"];
 
-// HomeJobs is which jobs go in which section, in order, before anything is
-// known about their runs.
-export type HomeJobs = { needsYou: InboxItem[]; onTheLine: Section<{ job: Job; state: LineState }>; shippedToday: Section<Job> };
+// HomeJobs is what goes in which section, in order, before anything is known
+// about the jobs' runs: the setup's problems and the inbox wait on the person.
+export type HomeJobs = { setup: SetupCheck[]; needsYou: InboxItem[]; onTheLine: Section<{ job: Job; state: LineState }>; shippedToday: Section<Job> };
 
 function lineState(job: Job): LineState | undefined {
   const state = jobState(job);
@@ -67,11 +69,12 @@ function section<T>(all: T[]): Section<T> {
   return { rows: all.slice(0, shownRows), total: all.length };
 }
 
-// homeJobs sorts what Home reads into its sections. Needs you is the inbox as
-// the shell has it. On the line runs from the jobs a runner holds to the ones
-// that wait for one, the oldest first in each. Shipped today is the jobs that
-// ended well on the person's calendar day, the newest first.
-export function homeJobs({ inbox = [], line = [], now = Date.now() }: { inbox?: InboxItem[]; line?: Job[]; now?: number }): HomeJobs {
+// homeJobs sorts what Home reads into its sections. Needs you is the setup's
+// problems, then the inbox as the shell has it. On the line runs from the jobs
+// a runner holds to the ones that wait for one, the oldest first in each.
+// Shipped today is the jobs that ended well on the person's calendar day, the
+// newest first.
+export function homeJobs({ setup = [], inbox = [], line = [], now = Date.now() }: { setup?: SetupCheck[]; inbox?: InboxItem[]; line?: Job[]; now?: number }): HomeJobs {
   const created = (job: Job) => timestampMillis(job.createdAt) || 0;
   const onTheLine = line
     .flatMap(job => {
@@ -83,7 +86,7 @@ export function homeJobs({ inbox = [], line = [], now = Date.now() }: { inbox?: 
   const shippedToday = line
     .filter(job => job.state === JobState.DONE && sameDay(shipped(job), now))
     .sort((a, b) => shipped(b) - shipped(a));
-  return { needsYou: inbox, onTheLine: section(onTheLine), shippedToday: section(shippedToday) };
+  return { setup, needsYou: inbox, onTheLine: section(onTheLine), shippedToday: section(shippedToday) };
 }
 
 // detailIds are the jobs whose GetJob Home reads: a failure says which step
@@ -96,9 +99,11 @@ export function detailIds({ needsYou, onTheLine, shippedToday }: HomeJobs): stri
 // Failure is the step a failed job stopped at, and why.
 export type Failure = { step: string; reason: string };
 
-// NeedsYouRow is one thing that waits on the person. A failure also says
-// where it stopped once its GetJob has answered; loading says it has not yet.
+// NeedsYouRow is one thing that waits on the person: a setup check that found
+// a problem, or a job. A failure also says where it stopped once its GetJob
+// has answered; loading says it has not yet.
 export type NeedsYouRow =
+  | { kind: "setup"; check: SetupCheck }
   | { kind: "gate" | "hold"; job: Job; since?: Timestamp }
   | { kind: "failed"; job: Job; since?: Timestamp; failure?: Failure; loading: boolean };
 
@@ -160,11 +165,11 @@ function spendOf(detail: GetJobResponse | undefined): string {
 // homeSections is what each row of Home says, from the jobs homeJobs sorted
 // and what Home knows about them.
 export function homeSections(jobs: HomeJobs, { details = new Map(), loading = new Set(), running = new Map() }: Details = {}): HomeSections {
-  const needsYou = jobs.needsYou.map((item): NeedsYouRow => {
+  const needsYou = [...jobs.setup.map((check): NeedsYouRow => ({ kind: "setup", check })), ...jobs.needsYou.map((item): NeedsYouRow => {
     if (item.kind !== "failed") return { kind: item.kind, job: item.job, since: item.since };
     const detail = details.get(item.job.id);
     return { kind: "failed", job: item.job, since: item.since, failure: detail && failureOf(detail), loading: loading.has(item.job.id) };
-  });
+  })];
   const onTheLine = jobs.onTheLine.rows.map(({ job, state }): LineRow => {
     const detail = details.get(job.id);
     const holding = running.get(job.id);
@@ -195,13 +200,18 @@ export function automationName(prompt: string, limit = 40): string {
   return name || (words[0] ?? "").slice(0, limit);
 }
 
-// headline is the title of Home: how many jobs need the person, and how many
-// are on the line.
-export function headline(needsYou: number, onTheLine: number): string {
+// headline is the title of Home: how many jobs and setup problems need the
+// person, and how many jobs are on the line.
+export function headline(needsYou: number, onTheLine: number, setup = 0): string {
   const jobs = (count: number) => `${count} ${count === 1 ? "job" : "jobs"}`;
-  if (!needsYou) return `${onTheLine ? jobs(onTheLine) : "No jobs"} on the line, none need you`;
-  const line = onTheLine ? `${onTheLine} ${onTheLine === 1 ? "is" : "are"} on the line` : "none are on the line";
-  return `${jobs(needsYou)} ${needsYou === 1 ? "needs" : "need"} you, ${line}`;
+  const problems = (count: number) => `${count} setup ${count === 1 ? "problem" : "problems"}`;
+  if (!needsYou && !setup) return `${onTheLine ? jobs(onTheLine) : "No jobs"} on the line, none need you`;
+  const waiting = [needsYou && jobs(needsYou), setup && problems(setup)].filter(Boolean).join(" and ");
+  const are = onTheLine === 1 ? "is" : "are";
+  const line = needsYou
+    ? (onTheLine ? `${onTheLine} ${are} on the line` : "none are on the line")
+    : `${onTheLine ? jobs(onTheLine) : "no jobs"} ${are} on the line`;
+  return `${waiting} ${needsYou + setup === 1 ? "needs" : "need"} you, ${line}`;
 }
 
 // FleetFigures is how many runners hold a job, of how many, and the names of

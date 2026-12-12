@@ -1,5 +1,5 @@
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
-import { defaultSettingsPage, settingsPages, visibleSettingsPages } from "./settings";
+import { defaultSettingsPage, openSettingsPages, resolveSettingsPage, settingsTopic } from "./settings";
 
 // navigation is the app's primary nav, in order: the work (what waits on you,
 // then every job), the factory that does it, and how it runs. Settings sits
@@ -43,13 +43,13 @@ export type Route = { view: View; jobID: string; page?: string; pipeline?: strin
 // views are the views an address names by itself: every page of the nav, and
 // the new job form. A job and a Settings page are named under theirs.
 const views = new Set<string>([...navigation.map(item => item.page), "new"]);
-const settingsPageNames = new Set(settingsPages.map(([page]) => page));
 
 // #/<page> opens a page of the nav, #/jobs/<id> opens one job,
 // #/pipelines/<name> one pipeline, #/new starts a job, #/new?from=<id> starts
 // one like that job, #/new?pipeline=<name> one on that pipeline, and
-// #/settings/<page> shows one page of settings. #/, and any address the app
-// does not know, opens Home.
+// #/settings/<page> shows one page of settings, such as
+// #/settings/integrations/github. #/, and any address the app does not know,
+// opens Home.
 export function routeFromHash(hash: string, role: UserRole = UserRole.ADMIN): Route {
   const value = hash.replace(/^#\//, "");
   if (value.startsWith("new?")) {
@@ -73,19 +73,15 @@ export function routeFromHash(hash: string, role: UserRole = UserRole.ADMIN): Ro
   }
   if (value === "jobs/") return { view: "jobs", jobID: "" };
   if (value === "settings" || value.startsWith("settings/")) {
-    const page = value.slice("settings/".length);
-    const allowed = new Set(visibleSettingsPages(role).map(([name]) => name));
-    const fallback = defaultSettingsPage(role);
-    return { view: "settings", jobID: "", page: settingsPageNames.has(page) && allowed.has(page) ? page : fallback };
+    return { view: "settings", jobID: "", page: resolveSettingsPage(value.slice("settings/".length), role) };
   }
   return { view: views.has(value) ? value as View : "home", jobID: "" };
 }
 
-// redirectFor is the hash a route moved to, or "" when it has not moved. The
-// old setup page is now the Settings overview.
+// redirectFor is the hash a route moved to, or "" when it has not moved: a
+// Settings address names the page it opened, and a viewer has no new job form.
 export function redirectFor(hash: string, role: UserRole = UserRole.ADMIN): string {
   const value = hash.replace(/^#\/?/, "");
-  if (value === "setup" || value.startsWith("setup/")) return settingsHref(defaultSettingsPage(role));
   if (role === UserRole.VIEWER && (value === "new" || value.startsWith("new?"))) return "#/jobs";
   const route = routeFromHash(hash, role);
   if (route.view === "settings" && route.page && hash !== settingsHref(route.page)) return settingsHref(route.page);
@@ -134,25 +130,34 @@ export function navPage(route: Route): NavPage {
 // page itself and a group's heading go nowhere.
 export type Crumb = { label: string; href?: string };
 
-const settingsLabels = new Map(settingsPages);
+const settingsLabels = new Map(openSettingsPages().map(entry => [entry.page, entry.label]));
 
-// subpages name the page a route shows under its nav item, for the views that
-// have one.
-const subpages: Partial<Record<View, (route: Route) => string | undefined>> = {
-  job: route => route.jobID,
-  pipeline: route => route.pipeline,
-  new: () => "New job",
-  settings: route => settingsLabels.get(route.page ?? ""),
+// settingsTrail is the trail inside Settings: a page of the side nav, or a
+// page under one, after the page it sits under.
+function settingsTrail(page = ""): Crumb[] {
+  const label = settingsLabels.get(page);
+  if (!label) return [];
+  const topic = settingsTopic(page);
+  return topic === page ? [{ label }] : [{ label: settingsLabels.get(topic) ?? topic, href: settingsHref(topic) }, { label }];
+}
+
+// subpages are the pages a route shows under its nav item, for the views that
+// have them.
+const subpages: Partial<Record<View, (route: Route) => Crumb[]>> = {
+  job: route => route.jobID ? [{ label: route.jobID }] : [],
+  pipeline: route => route.pipeline ? [{ label: route.pipeline }] : [],
+  new: () => [{ label: "New job" }],
+  settings: route => settingsTrail(route.page),
 };
 
 // breadcrumbs is the trail to a route: its group's heading, if the group has
-// one, then its nav item, then the page under that item, if there is one.
+// one, then its nav item, then the pages under that item, if there are any.
 export function breadcrumbs(route: Route, role: UserRole = UserRole.ADMIN): Crumb[] {
   const page = navPage(route);
   const item = navigation.find(entry => entry.page === page) ?? navigation[0];
   const heading = groupHeadings[item.group];
   const trail: Crumb[] = heading ? [{ label: heading }] : [];
-  const subpage = subpages[route.view]?.(route);
-  if (!subpage) return [...trail, { label: item.label }];
-  return [...trail, { label: item.label, href: navHref(item.page, role) }, { label: subpage }];
+  const under = subpages[route.view]?.(route) ?? [];
+  if (!under.length) return [...trail, { label: item.label }];
+  return [...trail, { label: item.label, href: navHref(item.page, role) }, ...under];
 }

@@ -356,8 +356,9 @@ or an OpenTelemetry Collector) and every job created from then on is one trace. 
 `<endpoint>/v1/traces`, or to the endpoint as written when its path already ends in `/v1/traces`.
 A request that takes longer than 10 seconds fails and is retried. A collector's 4xx answer other than
 408 and 429, such as a rejected API key, ends the row with the answer kept, and a redirect is not
-followed. Traces are off by default. A job created while they are off is never
-traced, and a job created while they are on keeps its trace if you turn them off.
+followed. Traces are off by default, and **Settings → Integrations** in the web app says whether they
+are on. A job created while they are off is never traced, and a job created while they are on keeps
+its trace if you turn them off.
 
 Send credentials, such as a Honeycomb API key, in the standard `OTEL_EXPORTER_OTLP_HEADERS`
 variable of the control plane process (`x-honeycomb-team=...`), never in `config.yaml`.

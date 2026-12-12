@@ -330,8 +330,8 @@ test("Settings Account and Team show skeletons on cold load, preserve cached dat
 
   await openApp("#/settings/account");
 
-  // Cold load on My Account shows SettingsHead + SessionsSkeleton (no bare Loading sessions).
-  await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("My Account"));
+  // Cold load on My account shows SettingsHead + SessionsSkeleton (no bare Loading sessions).
+  await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("My account"));
   expect(document.querySelector("[data-settings-sub]")).toBeTruthy();
   expect(document.querySelector("[data-settings-skeleton][role='status'][aria-busy='true']")).toBeTruthy();
   expect(document.querySelectorAll("[data-settings-skeleton] [data-skeleton-row]").length).toBe(2);
@@ -355,13 +355,13 @@ test("Settings Account and Team show skeletons on cold load, preserve cached dat
   await eventually(() => expect(document.querySelector('tr[data-member="boss"]')?.textContent || "").toMatch(/Boss v1/));
   expect(document.querySelector('tr[data-invite="inv_1"]')).toBeTruthy();
 
-  // Switch back to My Account while requests are held: cached sessions render immediately with refresh spinner.
+  // Switch back to My account while requests are held: cached sessions render immediately with refresh spinner.
   sessionAgent = "Chrome v2";
   await navigate("#/settings/account");
-  expect(document.querySelector("h1")?.textContent).toBe("My Account");
+  expect(document.querySelector("h1")?.textContent).toBe("My account");
   expect(document.querySelector("[data-settings-skeleton]"), "Account renders cached sessions immediately").toBe(null);
   expect(document.querySelector('table[aria-label="Sessions"]')?.textContent || "").toMatch(/Chrome v1/);
-  expect(document.querySelector('[data-settings-refresh][aria-label="Refreshing My Account"]')).toBeTruthy();
+  expect(document.querySelector('[data-settings-refresh][aria-label="Refreshing My account"]')).toBeTruthy();
   await release(IdentityService.method.listMySessions);
   await eventually(() => expect(document.querySelector('table[aria-label="Sessions"]')?.textContent || "").toMatch(/Chrome v2/));
   await eventually(() => expect(document.querySelector("[data-settings-refresh]")).toBe(null));

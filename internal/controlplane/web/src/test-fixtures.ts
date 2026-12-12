@@ -238,7 +238,7 @@ export const stats = (init: Stats<insightsPb.GetStatsResponse> = {}) => {
 };
 
 // A member of the team, an invite no one has accepted, an API token and a
-// browser session, as the Team, Tokens and My Account pages list them.
+// browser session, as the Team, Tokens and My account pages list them.
 export const teamMember = ({ role = m.UserRole.MEMBER, ...init }: Friendly<typeof m.MemberSchema> = {}) => build(m.MemberSchema, { role, ...init });
 
 export const teamInvite = ({ role = m.UserRole.MEMBER, ...init }: Friendly<typeof m.InviteSchema> = {}) => build(m.InviteSchema, { role, ...init });

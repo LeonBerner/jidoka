@@ -69,8 +69,9 @@ test("Home counts what waits on me in the nav, from any page", async ({ page }) 
 test("every address lands on a page, and one the app does not know lands on Home", async ({ page }) => {
   const landings = [
     ["#/", "#/", "Home"],
-    ["#/setup", "#/settings/overview", "Settings"],
-    ["#/settings", "#/settings/overview", "Settings"],
+    ["#/setup", "#/setup", "Home"],
+    ["#/settings", "#/settings/projects", "Settings"],
+    ["#/settings/integrations/github", "#/settings/integrations/github", "Settings"],
     ["#/inbox", "#/inbox", "Home"],
     ["#/dashboard", "#/dashboard", "Home"],
     ["#/jobs", "#/jobs", "Jobs"],

@@ -1,20 +1,10 @@
 import { expect, test } from "vitest";
 import React from "react";
 import { staticHtml } from "./test-dom";
-import { create, FactoryFileStatus, SetupCheckSchema, SetupService, ProjectSource, setupPage } from "./test-fixtures";
+import { SetupService, ProjectSource, setupPage } from "./test-fixtures";
 
-import { factoryUpdates, missingSteps, repoName, settingsNeedAttention, setupLine, shouldOpenSetup } from "@/setup";
-import { nextStep, OverviewPage } from "@/settings/overview";
+import { isForgeCheck, repoName, setupProblems } from "@/setup";
 import { ProjectsPage, projectsLine } from "@/settings/projects";
-
-const checks = (...states: [string, boolean, boolean?][]) => setupPage({ checks: states.map(([name, ok, required = true]) => ({ name, ok, required })) });
-
-test("only required checks that fail are missing", () => {
-  const setup = checks(["GitHub", true], ["Runner", false], ["Linear", false, false]);
-  expect(missingSteps(setup).map(check => check.name)).toStrictEqual(["Runner"]);
-  expect(setupLine(setup)).toBe("1 of 2 required steps are done");
-  expect(setupLine(checks(["GitHub", true], ["Linear", false, false]))).toBe("Jidoka is ready to take jobs");
-});
 
 test("a pasted link becomes owner/name on GitHub and host/owner/name elsewhere", () => {
   expect(repoName(" https://github.com/owner/repo/ ")).toBe("owner/repo");
@@ -26,24 +16,23 @@ test("a pasted link becomes owner/name on GitHub and host/owner/name elsewhere",
   for (const bad of ["", "owner", "owner/", "a/b/c", "owner/re po", "ftp://git.example.com/team/app"]) expect(repoName(bad), bad).toBe("");
 });
 
-test("a new install opens on setup, but a deep link stays where it points", () => {
-  const unready = checks(["Runner", false]);
-  expect(shouldOpenSetup(unready, "")).toBe(true);
-  expect(shouldOpenSetup(unready, "#/")).toBe(true);
-  expect(shouldOpenSetup(unready, "#/home")).toBe(false);
-  expect(shouldOpenSetup(unready, "#/jobs/j_1")).toBe(false);
-  expect(shouldOpenSetup(checks(["Runner", true]), "")).toBe(false);
+test("a setup problem is a required check that fails or a warning, never a feature that is off", () => {
+  const setup = setupPage({ checks: [
+    { name: "GitHub", ok: true, required: true },
+    { name: "Runner", ok: false, required: true },
+    { name: "Linear", ok: false, required: false },
+    { name: "Factory", ok: false, required: false, warning: true },
+  ] });
+  expect(setupProblems(setup).map(check => check.name)).toStrictEqual(["Runner", "Factory"]);
+  expect(setupProblems(undefined)).toStrictEqual([]);
 });
 
-test("out-of-date factory files mark Settings as needing attention without hijacking the start page", () => {
-  const ready = setupPage({ checks: [{ name: "Runner", ok: true, required: true }], factoryUpdates: [{ path: "scripts/publish.sh", status: FactoryFileStatus.OUTDATED }] });
-  expect(factoryUpdates(ready).length).toBe(1);
-  expect(settingsNeedAttention(ready)).toBe(true);
-  expect(shouldOpenSetup(ready, "")).toBe(false);
-  expect(settingsNeedAttention(checks(["Runner", true]))).toBe(false);
+test("a Forgejo's check is the one named for a host", () => {
+  for (const name of ["git.acme.dev", "forgejo.example.com:3000"]) expect(isForgeCheck({ name }), name).toBe(true);
+  for (const name of ["GitHub", "GitHub Issues", "Runner", "Agents", "Projects", "Linear", "OpenTelemetry", "Factory"]) expect(isForgeCheck({ name }), name).toBe(false);
 });
 
-test("OverviewPage and ProjectsPage render immediately from the cached setup and show layout-matched skeletons on cold load", () => {
+test("ProjectsPage renders immediately from the cached setup and shows a layout-matched skeleton on cold load", () => {
   const initialSetup = setupPage({
     ready: true,
     checks: [
@@ -54,53 +43,14 @@ test("OverviewPage and ProjectsPage render immediately from the cached setup and
     installUrl: "https://github.com/apps/jidokaagent/installations/new",
   });
 
-  // Cold loads show skeletons in the page's shape, with a status for screen
-  // readers, and hold the line under the title.
-  const coldOverview = staticHtml(React.createElement(OverviewPage));
-  expect(coldOverview).toMatch(/data-settings-sub="true" aria-hidden="true"[^>]*><span data-slot="skeleton"/);
-  expect(coldOverview).toMatch(/data-settings-skeleton="true" role="status" aria-busy="true"/);
-  expect(coldOverview).toMatch(/<span class="sr-only">Checking setup<\/span>/);
-  expect(coldOverview.match(/data-skeleton-row/g)?.length).toBe(4);
-
+  // A cold load shows a skeleton in the page's shape, with a status for screen
+  // readers, and holds the line under the title.
   const coldProjects = staticHtml(React.createElement(ProjectsPage));
   expect(coldProjects).toMatch(/data-settings-sub="true" aria-hidden="true"[^>]*><span data-slot="skeleton"/);
   expect(coldProjects).toMatch(/data-settings-skeleton="true" role="status" aria-busy="true"/);
   expect(coldProjects).toMatch(/<span class="sr-only">Loading projects<\/span>/);
 
-  // Warm loads, with the setup already cached, render checklist and projects immediately without skeletons.
-  const warmOverview = staticHtml(React.createElement(OverviewPage), answered => answered(SetupService.method.getSetup, { setup: initialSetup }));
-  expect(warmOverview).toMatch(/Jidoka is ready to take jobs</);
-  expect(warmOverview).toMatch(/Connected as jidoka-bot/);
-  expect(warmOverview).toMatch(/data-setup-ready/);
-  expect(warmOverview).toMatch(/role="progressbar" aria-label="Required setup steps" aria-valuemin="0" aria-valuemax="2" aria-valuenow="2"/);
-  expect(warmOverview).toMatch(/href="#\/new"[^>]*>.*Start your first job/);
-  expect(warmOverview).not.toMatch(/data-settings-skeleton/);
-  expect(warmOverview).not.toMatch(/Checking setup/);
-  expect(warmOverview, "nothing is next once setup is ready").not.toMatch(/aria-current="step"/);
-
-  // Unready setup hides the Start your first job CTA and leads with the next step.
-  const unreadyOverview = staticHtml(React.createElement(OverviewPage), answered => answered(SetupService.method.getSetup, {
-    setup: setupPage({
-      ready: false,
-      checks: [
-        { name: "GitHub", ok: true, required: true, detail: "Connected as jidoka-bot." },
-        { name: "Linear", ok: false, required: false, detail: "Off. This is optional.", fix: "Set linear.teams." },
-        { name: "Runner", ok: false, required: true, detail: "No runner has connected yet.", fix: "Start one with jidoka runner start." },
-        { name: "Projects", ok: false, required: true, detail: "No repository is connected yet" },
-      ],
-      projects: [],
-    }),
-  }));
-  expect(unreadyOverview).not.toMatch(/data-setup-ready/);
-  expect(unreadyOverview).not.toMatch(/Start your first job/);
-  expect(unreadyOverview).toMatch(/aria-valuenow="1"[^>]*aria-valuetext="1 of 3 required steps are done"/);
-  expect(unreadyOverview).toMatch(/data-setup-next[^>]*>.*Next step: Runner.*Start one with jidoka runner start\..*href="#\/runners"[^>]*>Open Runners/);
-  expect(unreadyOverview).toMatch(/data-setup-check="Runner" aria-current="step"/);
-  expect(unreadyOverview.match(/aria-current="step"/g)?.length, "one step is next").toBe(1);
-  expect(unreadyOverview, "required steps come first, optional after").toMatch(/id="setup-required".*GitHub.*Runner.*Projects.*id="setup-optional".*Linear/);
-  expect(unreadyOverview).toMatch(/data-setup-check="Projects"[^>]*>.*?Needed/);
-  expect(unreadyOverview).toMatch(/data-setup-check="Linear"[^>]*>.*?Not set up/);
-
+  // A warm load, with the setup already cached, renders the projects at once.
   const warmProjects = staticHtml(React.createElement(ProjectsPage), answered => answered(SetupService.method.getSetup, { setup: initialSetup }));
   expect(warmProjects).toMatch(/1 repository connected</);
   expect(warmProjects).toMatch(/data-project="owner\/web"/);
@@ -110,15 +60,7 @@ test("OverviewPage and ProjectsPage render immediately from the cached setup and
   expect(warmProjects).not.toMatch(/Loading projects/);
 });
 
-test("the next setup step is the first missing required check, then anything out of date, never an optional one", () => {
-  const github = create(SetupCheckSchema, { name: "GitHub", ok: true, required: true });
-  const runner = create(SetupCheckSchema, { name: "Runner", ok: false, required: true });
-  const factory = create(SetupCheckSchema, { name: "Factory", ok: false, required: false, warning: true });
-  const linear = create(SetupCheckSchema, { name: "Linear", ok: false, required: false });
-  expect(nextStep([github, factory, runner, linear])).toBe(runner);
-  expect(nextStep([github, linear, factory])).toBe(factory);
-  expect(nextStep([github, linear])).toBe(null);
-  expect(nextStep()).toBe(null);
+test("the projects line counts the repositories connected", () => {
   expect(projectsLine(0)).toBe("No repository is connected yet");
   expect(projectsLine(1)).toBe("1 repository connected");
   expect(projectsLine(3)).toBe("3 repositories connected");

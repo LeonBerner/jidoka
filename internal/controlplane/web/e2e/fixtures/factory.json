@@ -60,6 +60,12 @@
               "detail": "Connected as acme-jidoka."
             },
             {
+              "name": "git.acme.dev",
+              "ok": true,
+              "required": true,
+              "detail": "Connected to Forgejo as acme-jidoka."
+            },
+            {
               "name": "Runner",
               "ok": true,
               "required": true,
@@ -67,11 +73,9 @@
             },
             {
               "name": "Agents",
-              "ok": false,
+              "ok": true,
               "required": false,
-              "detail": "No online runner can run these pipelines, so their jobs wait: reviewed needs claude and codex.",
-              "fix": "Install the missing harness on a runner and restart it, or change the pipelines' agents.",
-              "link": "https://github.com/LeonBerner/jidoka/blob/main/docs/runners.md"
+              "detail": "Every pipeline can run on an online runner."
             },
             {
               "name": "Projects",
@@ -92,6 +96,14 @@
               "detail": "Off. This is optional.",
               "fix": "Add a github_issues section to config.yaml with allowed_users to start jobs from labeled GitHub issues.",
               "link": "https://github.com/LeonBerner/jidoka/blob/main/docs/github-issues.md#set-it-up"
+            },
+            {
+              "name": "OpenTelemetry",
+              "ok": false,
+              "required": false,
+              "detail": "Off. This is optional.",
+              "fix": "Set telemetry.otlp_endpoint in config.yaml to an OTLP/HTTP collector and restart the control plane to send each job as one trace.",
+              "link": "https://github.com/LeonBerner/jidoka/blob/main/docs/configuration.md#job-traces"
             }
           ],
           "projects": [

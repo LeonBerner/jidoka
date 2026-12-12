@@ -140,7 +140,7 @@ pipeline does not exist, or if the pipeline declares required inputs with no `de
    environment, restart the control plane so it reads them. Once the credentials are loaded,
    future edits to the `linear` section in `config.yaml` (`projects`, `teams`, `allowed_users`,
    `pipeline`, `poll_interval`, `max_jobs_per_hour`) apply live with `jidoka reload` without a
-   restart. Open **Settings → Linear** in the web app. It should say **On** and list your teams.
+   restart. Open **Settings → Integrations → Linear** in the web app. It should say **On** and list your teams.
 2. In Linear, make a small test issue in a connected team, such as "Add a sentence to the
    README saying hello". Delegate or assign it to Jidoka.
 3. Within a minute, the issue moves to **In Progress** and Jidoka comments that it is

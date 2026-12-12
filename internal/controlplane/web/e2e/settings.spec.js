@@ -1,10 +1,11 @@
-// The Settings shell, Overview, Projects, Tokens, Team and My Account in a
+// The Settings shell, Projects, Integrations, Tokens, Team and My account in a
 // browser, against the fixtures: the keyboard reaches every topic in order
 // with a visible ring, removing a repository, revoking a token, changing a
 // role and signing out this browser each ask in place and Escape backs out,
 // and a repository, a token and an invite are added from the keyboard. On
-// GitHub and Linear, Tab walks each fix link in reading order with a visible
-// ring, and Retry is reachable when a load fails.
+// Integrations, Manage opens GitHub from the keyboard. On GitHub and Linear,
+// Tab walks each fix link in reading order with a visible ring, and Retry is
+// reachable when a load fails.
 import { expect, test } from "@playwright/test";
 import { open, viewports } from "./app.js";
 
@@ -15,17 +16,29 @@ for (const [viewport, size] of Object.entries(viewports)) {
     test.use({ viewport: size });
 
     test("Tab walks the Settings topics in order, each with a focus ring", async ({ page }) => {
-      await open(page, "#/settings/overview");
+      await open(page, "#/settings/projects");
       const topics = page.getByRole("navigation", { name: "Settings" }).getByRole("link");
-      await expect(topics).toHaveText(["Overview", "Projects", "GitHub", "Linear", "Tokens", "Team", "My Account"]);
+      await expect(topics).toHaveText(["Projects", "Integrations", "Team", "Tokens", "My account"]);
       await topics.first().focus();
       expect(await ring(topics.first())).toBe("solid");
       await page.keyboard.press("Tab");
       await expect(topics.nth(1)).toBeFocused();
       expect(await ring(topics.nth(1))).toBe("solid");
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Projects");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Integrations");
       await expect(topics.nth(1)).toHaveAttribute("aria-current", "page");
+    });
+
+    test("Manage on an integration opens its page from the keyboard, and a guide opens in a new tab", async ({ page }) => {
+      await open(page, "#/settings/integrations");
+      const manage = page.getByRole("link", { name: "Manage GitHub" });
+      await manage.focus();
+      expect(await ring(manage)).toBe("solid");
+      await expect(page.getByRole("link", { name: "Turn on OpenTelemetry (opens in a new tab)" })).toHaveAttribute("target", "_blank");
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/#\/settings\/integrations\/github$/);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("GitHub");
+      await expect(page.getByRole("navigation", { name: "Settings" }).getByRole("link", { name: "Integrations" })).toHaveAttribute("aria-current", "page");
     });
 
     test("removing a repository asks in place, and Escape gives focus back", async ({ page }) => {
@@ -47,8 +60,8 @@ for (const [viewport, size] of Object.entries(viewports)) {
     });
 
     test("Tab walks GitHub's fix links in reading order, each with a focus ring", async ({ page }) => {
-      await open(page, "#/settings/github", { scenario: "integrations-misconfigured" });
-      const region = page.locator('[data-settings-page="github"]');
+      await open(page, "#/settings/integrations/github", { scenario: "integrations-misconfigured" });
+      const region = page.locator('[data-settings-page="integrations/github"]');
       await expect(region.locator("[data-branch]")).toHaveCount(4);
       const links = region.getByRole("link");
       const names = await links.evaluateAll(all => all.filter(link => link.getClientRects().length).map(link => link.textContent.replace(" (opens in a new tab)", "")));
@@ -64,7 +77,7 @@ for (const [viewport, size] of Object.entries(viewports)) {
     });
 
     test("Linear with nothing mapped links the guide that maps them from the keyboard", async ({ page }) => {
-      await open(page, "#/settings/linear", { scenario: "integrations-misconfigured" });
+      await open(page, "#/settings/integrations/linear", { scenario: "integrations-misconfigured" });
       const guide = page.getByRole("link", { name: /Map projects and teams/ });
       await guide.focus();
       expect(await ring(guide)).toBe("solid");
@@ -72,7 +85,7 @@ for (const [viewport, size] of Object.entries(viewports)) {
     });
 
     test("a failed Linear load says what broke and offers Retry from the keyboard", async ({ page }) => {
-      await open(page, "#/settings/linear", { scenario: "integrations-error" });
+      await open(page, "#/settings/integrations/linear", { scenario: "integrations-error" });
       const retry = page.getByRole("button", { name: "Retry" });
       await expect(page.getByRole("alert")).toContainText("Couldn’t read the Linear settings");
       await retry.focus();

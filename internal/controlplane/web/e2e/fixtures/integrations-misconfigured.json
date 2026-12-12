@@ -1,7 +1,88 @@
 {
-  "description": "The working install with its integrations set up wrong: the GitHub App cannot be reached, a branch has no protection and the login is an admin there, one repository cannot be read, and Linear is on with no project or team mapped.",
+  "description": "The working install with its integrations set up wrong: the GitHub App cannot be reached, the Forgejo token is refused, a branch has no protection and the login is an admin there, one repository cannot be read, and Linear is on with no project or team mapped.",
   "extends": "factory",
   "responses": {
+    "GET /api/jidoka.v1.SetupService/GetSetup": {
+      "body": {
+        "setup": {
+          "ready": false,
+          "checks": [
+            {
+              "name": "GitHub",
+              "ok": false,
+              "required": true,
+              "detail": "Jidoka cannot reach the GitHub App: the private key was rejected: 401 A JSON web token could not be decoded",
+              "fix": "Check github.app.id and the private key file in config.yaml."
+            },
+            {
+              "name": "git.acme.dev",
+              "ok": false,
+              "required": true,
+              "detail": "Jidoka cannot sign in to git.acme.dev: 401 Unauthorized",
+              "fix": "Check that FORGEJO_TOKEN holds an access token of acme-jidoka, and the forge's api_url and handle in config.yaml (forges, token_env).",
+              "link": "https://github.com/LeonBerner/jidoka/blob/main/docs/forgejo.md"
+            },
+            {
+              "name": "Runner",
+              "ok": true,
+              "required": true,
+              "detail": "build-02, mac-studio online."
+            },
+            {
+              "name": "Agents",
+              "ok": true,
+              "required": false,
+              "detail": "Every pipeline can run on an online runner."
+            },
+            {
+              "name": "Projects",
+              "ok": true,
+              "required": true,
+              "detail": "3 connected."
+            },
+            {
+              "name": "Linear",
+              "ok": true,
+              "required": false,
+              "detail": "On. Issues assigned to the Jidoka app start jobs."
+            },
+            {
+              "name": "GitHub Issues",
+              "ok": false,
+              "required": false,
+              "detail": "Off. This is optional.",
+              "fix": "Add a github_issues section to config.yaml with allowed_users to start jobs from labeled GitHub issues.",
+              "link": "https://github.com/LeonBerner/jidoka/blob/main/docs/github-issues.md#set-it-up"
+            },
+            {
+              "name": "OpenTelemetry",
+              "ok": false,
+              "required": false,
+              "detail": "Off. This is optional.",
+              "fix": "Set telemetry.otlp_endpoint in config.yaml to an OTLP/HTTP collector and restart the control plane to send each job as one trace.",
+              "link": "https://github.com/LeonBerner/jidoka/blob/main/docs/configuration.md#job-traces"
+            }
+          ],
+          "projects": [
+            {
+              "repository": "acme/api",
+              "source": "PROJECT_SOURCE_CONFIG",
+              "maxRunningJobs": 2
+            },
+            {
+              "repository": "acme/web",
+              "source": "PROJECT_SOURCE_CONFIG"
+            },
+            {
+              "repository": "acme/docs",
+              "source": "PROJECT_SOURCE_APP",
+              "addedBy": "mlindqvist",
+              "maxRunningJobs": 1
+            }
+          ]
+        }
+      }
+    },
     "GET /api/jidoka.v1.SetupService/GetGitHubSettings": {
       "body": {
         "handle": "acme-jidoka",

@@ -17,18 +17,18 @@ test("with no search the palette lists gates, actions, every page and each Setti
     "Backfill the region column",
     "Start a new job",
     "Home", "Jobs", "Pipelines", "Agents", "Automations", "Evals", "Runners", "Insights",
-    "Overview", "Projects", "GitHub", "Linear", "Tokens", "Team", "My Account",
+    "Projects", "Integrations", "Team", "Tokens", "My account", "GitHub", "Linear",
   ]);
   expect(commands.find(command => command.id === "new-job")?.keys, "the N shortcut shows beside its command").toStrictEqual(["N"]);
   expect(commands[0]?.href, "a gate opens its job's page, where the gate is decided").toBe("#/jobs/j_gate");
   expect(commands[0]?.detail).toBe("Gate approve-migration in acme/api");
-  expect(commands.find(command => command.label === "Overview")?.href).toBe("#/settings/overview");
+  expect(commands.find(command => command.label === "GitHub")?.href, "the pages under Integrations are found by name").toBe("#/settings/integrations/github");
 });
 
 test("a viewer is offered no new job, and only the Settings pages a viewer has", () => {
   const commands = filterCommands(paletteCommands({ role: UserRole.VIEWER, inbox: [], jobs }), "");
   expect(commands.some(command => command.id === "new-job")).toBe(false);
-  expect(labels(commands.filter(command => command.group === "Settings"))).toStrictEqual(["My Account"]);
+  expect(labels(commands.filter(command => command.group === "Settings"))).toStrictEqual(["My account"]);
 });
 
 test("jobs are found by title, ID or repository", () => {

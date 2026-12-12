@@ -7,14 +7,17 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusIcon } from "@/components/ui/status-icon";
+import { TextLink } from "@/components/ui/text-link";
 import type { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import type { Job } from "@/gen/jidoka/v1/jobs_pb";
+import type { SetupCheck } from "@/gen/jidoka/v1/setup_pb";
 import { timestampISO } from "@/lib/timestamp";
 import { canDecideGates } from "../inbox";
 import { formatCountdown } from "../job/gate-panel";
 import { useGateDecision } from "../job/use-gate-decision";
 import { mergeGateRisk } from "../jobs";
 import { errorText } from "../query";
+import { checkLink } from "../settings";
 import type { NeedsYouRow } from "./home";
 import { HomeSection, JobTitle, Meta, Rows, RowsSkeleton, StateWord } from "./section";
 
@@ -127,6 +130,35 @@ function FailedRow({ row, now }: { row: Extract<NeedsYouRow, { kind: "failed" }>
   </div>;
 }
 
+// SetupRow is a setup check that found a problem: what it found and what to
+// do, the page that holds more about it, and the guide that fixes it.
+function SetupRow({ check }: { check: SetupCheck }) {
+  const [href, label] = checkLink(check.name);
+  return <div role="listitem" data-inbox-setup={check.name} className="flex gap-3 px-4 py-3">
+    <StatusIcon state="attention" className="mt-0.5" />
+    <div className="flex min-w-0 flex-1 flex-col gap-2">
+      <div className="flex min-w-0 flex-col gap-1">
+        <p className="min-w-0 truncate font-medium text-text-primary">{check.name}</p>
+        <Meta>{[<StateWord key="state" state="attention">{check.required ? "Needs setting up" : "Needs a look"}</StateWord>]}</Meta>
+      </div>
+      <p className="max-w-(--size-prose) text-sm text-pretty break-words text-text-primary">
+        {check.detail}{check.fix && ` ${check.fix}`}
+      </p>
+      {(href || check.link) && <div className="flex flex-wrap items-center gap-3">
+        {href && <Button asChild size="sm"><a href={href}>{label}</a></Button>}
+        {check.link && <TextLink href={check.link} external className="text-sm">Read how</TextLink>}
+      </div>}
+    </div>
+  </div>;
+}
+
+function Row({ row, now }: { row: NeedsYouRow; now: number }) {
+  if (row.kind === "setup") return <SetupRow check={row.check} />;
+  if (row.kind === "failed") return <FailedRow row={row} now={now} />;
+  if (row.kind === "gate") return <GateRow job={row.job} now={now} />;
+  return <HoldRow job={row.job} now={now} />;
+}
+
 function Empty({ role }: { role?: UserRole }) {
   const action = <Button asChild><a href="#/jobs">Open jobs</a></Button>;
   if (!canDecideGates(role)) {
@@ -139,18 +171,14 @@ function Empty({ role }: { role?: UserRole }) {
   </EmptyState>;
 }
 
-// NeedsYou is what waits on the person signed in: gates to decide in place,
-// pull requests to merge, then their failed jobs.
+// NeedsYou is what waits on the person signed in: setup problems to fix,
+// gates to decide in place, pull requests to merge, then their failed jobs.
 export function NeedsYou({ rows, loaded, role, now }: { rows: NeedsYouRow[]; loaded: boolean; role?: UserRole; now: number }) {
   return <HomeSection id="home-needs-you" title="Needs you" count={loaded ? rows.length : undefined}>
     {!loaded && <RowsSkeleton label="Loading what needs you" />}
     {loaded && !rows.length && <Empty role={role} />}
     {rows.length > 0 && <Rows label="Needs you">
-      {rows.map(row => row.kind === "failed"
-        ? <FailedRow key={row.job.id} row={row} now={now} />
-        : row.kind === "gate"
-          ? <GateRow key={row.job.id} job={row.job} now={now} />
-          : <HoldRow key={row.job.id} job={row.job} now={now} />)}
+      {rows.map(row => <Row key={row.kind === "setup" ? `setup:${row.check.name}` : row.job.id} row={row} now={now} />)}
     </Rows>}
   </HomeSection>;
 }

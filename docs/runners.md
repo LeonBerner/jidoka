@@ -353,7 +353,7 @@ a runner a new label, an admin removes it on the Runners page once it has stoppe
 regenerates its token, and it registers again with what `runner.yaml` says now.
 
 Each runner's card on the Runners page shows its harnesses, and its kind, isolation and labels on one line, as
-`runner.yaml` spells them. When no online runner can run a pipeline, the Settings overview says which harness, label or
+`runner.yaml` spells them. When no online runner can run a pipeline, Home's Needs you says which harness, label or
 [isolation](#isolation) is missing. The Runners page says what queued runs wait for and links the queued jobs that need a
 label no online runner has, and the job's page says what it waits for. A
 `jidoka agent <name>` call in a shell comment does not count.
@@ -740,7 +740,7 @@ give runner tokens only to runners whose configuration you control.
 
 When no online runner gives the level a queued job needs, the job waits rather than running
 with less. The Runners page says how many runs wait and for which level ("1 run is waiting for a
-runner with at least gVisor isolation"), the job's page says it too, and the Settings overview
+runner with at least gVisor isolation"), the job's page says it too, and Home's Needs you
 names each pipeline no online runner can run. To start them, connect a runner that gives the
 level, such as a Docker runner with `runtime: runsc` for `gvisor`, or lower the pipeline's
 `isolation:`.

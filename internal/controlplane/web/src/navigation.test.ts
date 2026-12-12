@@ -201,9 +201,9 @@ test("every page of the nav opens in the panel, lit in the nav, under its trail"
     await click(query(`[data-sidebar] a[href="${navHref(page)}"]`));
     await eventually(() => expect(query('[data-sidebar] a[aria-current="page"]').textContent, `${label} is lit`).toMatch(new RegExp(`^${label}`)));
     await eventually(() => expect(document.querySelector("main h1"), `${label} has a page`).toBeTruthy());
-    expect(trail().at(-1), `${label} ends the trail`).toBe(page === "settings" ? "Overview" : label);
+    expect(trail().at(-1), `${label} ends the trail`).toBe(page === "settings" ? "Projects" : label);
   }
-  expect(trail(), "a Settings page sits under Settings").toStrictEqual(["Settings", "Overview"]);
+  expect(trail(), "a Settings page sits under Settings").toStrictEqual(["Settings", "Projects"]);
   await click(query(`[data-sidebar] a[href="${navHref("evals")}"]`));
   await eventually(() => expect(query("main h1").textContent).toBe("Evals"));
   expect(trail(), "a factory page sits under its group").toStrictEqual(["Factory", "Evals"]);
