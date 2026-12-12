@@ -7,68 +7,107 @@ import (
 	"fmt"
 	"net/http"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
 // requestFrom says who sent r. peer is the address that connected. client is
-// the person's address: peer, unless peer is one of proxies. Then it is the
-// address hops entries from the right of X-Forwarded-For, which the first of
-// hops proxies saw. A header with fewer entries skipped a proxy, so only the
-// entry peer added counts. At an entry that is not an address, client is the
-// last proxy's, never anything further left, which the person could have
-// written.
-func requestFrom(r *http.Request, proxies config.Proxies, hops int) (client, peer netip.Addr) {
+// the person's address: peer, unless peer is one of proxies. Then client is
+// read from X-Forwarded-For, right to left. An entry that is one of proxies is
+// passed over, since that proxy wrote the entry to its left, and the first
+// entry that is not is the client. Nothing further left is read, since the
+// person could have written it. At an entry that is not an address the walk
+// stops, and the client is the last proxy it passed. If every entry is a
+// proxy, the client is the leftmost. The header is read in place, and only as
+// far as the client.
+func requestFrom(r *http.Request, proxies config.Proxies) (client, peer netip.Addr) {
 	peer = parseHop(r.RemoteAddr)
-	if !proxies.Contains(peer) {
-		return peer, peer
-	}
-	var entries []string
-	for _, line := range r.Header.Values("X-Forwarded-For") {
-		entries = append(entries, strings.Split(line, ",")...)
-	}
-	if len(entries) < hops {
-		hops = 1
-	}
 	client = peer
-	for i := len(entries) - 1; i >= 0 && i >= len(entries)-hops; i-- {
-		hop := parseHop(entries[i])
-		if !hop.IsValid() {
-			break
+	if !proxies.Contains(peer) {
+		return client, peer
+	}
+	lines := r.Header.Values("X-Forwarded-For")
+	for i := len(lines) - 1; i >= 0; i-- {
+		line := lines[i]
+		for {
+			comma := strings.LastIndexByte(line, ',')
+			hop := parseHop(line[comma+1:])
+			if !hop.IsValid() {
+				return client, peer
+			}
+			client = hop
+			if !proxies.Contains(hop) {
+				return client, peer
+			}
+			if comma < 0 {
+				break
+			}
+			line = line[:comma]
 		}
-		client = hop
 	}
 	return client, peer
 }
 
 // parseHop reads one address from X-Forwarded-For or RemoteAddr, with or
-// without a port and brackets. It returns the zero Addr for anything else.
+// without a port and brackets. It returns the zero Addr for anything else. It
+// tries one parse, so an address costs no allocation.
 func parseHop(entry string) netip.Addr {
 	entry = strings.TrimSpace(entry)
-	if addrPort, err := netip.ParseAddrPort(entry); err == nil {
-		return addrPort.Addr().Unmap().WithZone("")
+	var addr netip.Addr
+	var err error
+	switch {
+	case strings.HasPrefix(entry, "[") && strings.HasSuffix(entry, "]"):
+		addr, err = netip.ParseAddr(entry[1 : len(entry)-1])
+	case strings.HasPrefix(entry, "[") || strings.Count(entry, ":") == 1:
+		var addrPort netip.AddrPort
+		addrPort, err = netip.ParseAddrPort(entry)
+		addr = addrPort.Addr()
+	default:
+		addr, err = netip.ParseAddr(entry)
 	}
-	entry = strings.TrimSuffix(strings.TrimPrefix(entry, "["), "]")
-	if addr, err := netip.ParseAddr(entry); err == nil {
-		return addr.Unmap().WithZone("")
+	if err != nil {
+		return netip.Addr{}
 	}
-	return netip.Addr{}
+	return addr.Unmap().WithZone("")
+}
+
+// maxIgnoredSenders is how many senders origin names in the log, so that
+// requests from ever more addresses cannot fill it.
+const maxIgnoredSenders = 8
+
+// ignoredSenders is the senders whose X-Forwarded-For origin has said it
+// ignored, the first maxIgnoredSenders of them.
+type ignoredSenders struct {
+	mu      sync.Mutex
+	senders []netip.Addr
+}
+
+// add reports whether sender is new and there was room to remember it.
+func (s *ignoredSenders) add(sender netip.Addr) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.senders) == maxIgnoredSenders || slices.Contains(s.senders, sender) {
+		return false
+	}
+	s.senders = append(s.senders, sender)
+	return true
 }
 
 // origin is requestFrom with the server's proxies, as text, "" for an address
-// it could not read. The first X-Forwarded-For from a sender that is not a
-// proxy is logged with the sender, since a proxy that is missing from
-// server.trusted_proxies makes every person look like the proxy.
+// it could not read. X-Forwarded-For from a sender that is not a proxy is
+// logged with the sender, once for each of the first maxIgnoredSenders, since
+// a proxy that is missing from server.trusted_proxies makes every person look
+// like the proxy.
 func (s *Server) origin(r *http.Request) (client, peer string) {
-	server := s.state().config.Server
-	clientAddr, peerAddr := requestFrom(r, server.TrustedProxies, server.TrustedProxyHops)
-	if len(r.Header.Values("X-Forwarded-For")) > 0 && !server.TrustedProxies.Contains(peerAddr) {
-		s.untrustedForward.Do(func() {
-			fmt.Fprintf(s.log, "jidoka: ignored X-Forwarded-For from %s, which is not in server.trusted_proxies, so its requests count as its own. Add it if it is your proxy. (Said once.)\n", cmp.Or(addrText(peerAddr), r.RemoteAddr))
-		})
+	proxies := s.state().config.Server.TrustedProxies
+	clientAddr, peerAddr := requestFrom(r, proxies)
+	if len(r.Header.Values("X-Forwarded-For")) > 0 && !proxies.Contains(peerAddr) && s.ignoredForward.add(peerAddr) {
+		fmt.Fprintf(s.log, "jidoka: ignored X-Forwarded-For from %s, which is not in server.trusted_proxies, so its requests count as its own. Add it only if it is your proxy's address. (Said once for each of the first %d senders.)\n", cmp.Or(addrText(peerAddr), r.RemoteAddr), maxIgnoredSenders)
 	}
 	return addrText(clientAddr), addrText(peerAddr)
 }

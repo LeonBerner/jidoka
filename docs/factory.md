@@ -7,7 +7,7 @@ scripts, skills, automations, or reloadable `config.yaml` settings. An invalid f
 or during `jidoka reload` leaves the running control plane unchanged and reports the
 problem. Runs already queued or running keep the job they started with.
 
-Only `server.listen`, `server.public_url`, `server.trusted_proxies`, `server.trusted_proxy_hops`, `server.database`,
+Only `server.listen`, `server.public_url`, `server.trusted_proxies`, `server.database`,
 `server.tls_cert`, `server.tls_key`, `auth.*`, and `notify.webhook` in `config.yaml` (plus
 process environment variables such as `GH_TOKEN` and `LINEAR_*`) still need a control plane
 restart; `jidoka reload` names any of those settings when they differ and does not apply

@@ -396,7 +396,7 @@ func TestReloadTreatsPublicURLTrustedProxiesAndAuthAsRestartOnly(t *testing.T) {
 	}
 
 	// Mutate public_url, the trusted proxies, and auth in config.yaml and reload.
-	updated := "server:\n  listen: 127.0.0.1:7331\n  factory: factory\n  public_url: https://jidoka.example.com\n  trusted_proxies: [127.0.0.1]\n  trusted_proxy_hops: 2\nauth:\n  disable_token_signin: true\n  github:\n    enabled: true\ngithub:\n  handle: jidoka-bot\n"
+	updated := "server:\n  listen: 127.0.0.1:7331\n  factory: factory\n  public_url: https://jidoka.example.com\n  trusted_proxies: [10.0.0.2]\nauth:\n  disable_token_signin: true\n  github:\n    enabled: true\ngithub:\n  handle: jidoka-bot\n"
 	if err := os.WriteFile(cfgPath, []byte(updated), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -405,13 +405,13 @@ func TestReloadTreatsPublicURLTrustedProxiesAndAuthAsRestartOnly(t *testing.T) {
 		t.Fatalf("Reload failed: %v", err)
 	}
 	joined := strings.Join(res.RestartNeeded, ",")
-	for _, want := range []string{"server.public_url", "server.trusted_proxies", "server.trusted_proxy_hops", "auth"} {
+	for _, want := range []string{"server.public_url", "server.trusted_proxies", "auth"} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("RestartNeeded = %v, missing %q", res.RestartNeeded, want)
 		}
 	}
 	effective := srv.state().config
-	if effective.Server.PublicURL != "http://127.0.0.1:7331" || len(effective.Server.TrustedProxies) != 0 || effective.Server.TrustedProxyHops != 1 || effective.Auth.GitHub.Enabled || !effective.Auth.TokenSigninEnabled() {
+	if effective.Server.PublicURL != "http://127.0.0.1:7331" || len(effective.Server.TrustedProxies) != 0 || effective.Auth.GitHub.Enabled || !effective.Auth.TokenSigninEnabled() {
 		t.Fatalf("restart-only auth/proxy settings leaked into effective config: %+v", effective)
 	}
 }

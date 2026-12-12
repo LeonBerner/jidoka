@@ -36,8 +36,6 @@ const (
 	// MaxStewardRetries caps github.steward_retries so a broken pull request
 	// cannot loop indefinitely.
 	MaxStewardRetries = 5
-	// MaxTrustedProxyHops caps server.trusted_proxy_hops, which defaults to 1.
-	MaxTrustedProxyHops = 10
 	// DefaultRetentionDays is how long a finished run keeps its activity events,
 	// patch and progress, and a job event its snapshot, when server.retention_days
 	// is omitted.
@@ -113,7 +111,6 @@ type Server struct {
 	Listen                  string  `yaml:"listen"`
 	PublicURL               string  `yaml:"public_url"`
 	TrustedProxies          Proxies `yaml:"trusted_proxies"`
-	TrustedProxyHops        int     `yaml:"trusted_proxy_hops"`
 	Database                string  `yaml:"database"`
 	Factory                 string  `yaml:"factory"`
 	DefaultPipeline         string  `yaml:"default_pipeline"`

@@ -92,7 +92,7 @@ su - jidoka -c 'cd && jidoka reload'
 ```
 
 Changes to `server.listen`, `server.public_url`, `server.trusted_proxies`,
-`server.trusted_proxy_hops`, `server.database`, `server.tls_cert`, `server.tls_key`, `auth.*`, `notify.webhook`, or
+`server.database`, `server.tls_cert`, `server.tls_key`, `auth.*`, `notify.webhook`, or
 `/etc/jidoka/*.env` still require a service restart (`jidoka reload` names any setting
 that needs one).
 

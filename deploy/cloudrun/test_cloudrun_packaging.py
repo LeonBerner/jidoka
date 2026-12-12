@@ -46,7 +46,8 @@ class CloudRunPackagingTests(unittest.TestCase):
 
         example_cfg = (CLOUDRUN_DIR / "config.example.yaml").read_text(encoding="utf-8")
         self.assertIn("trusted_proxies: [", example_cfg)
-        self.assertIn("trusted_proxy_hops: 1", example_cfg)
+        self.assertIn("forwarding rule's IP", example_cfg)
+        self.assertNotIn("trusted_proxy_hops", example_cfg)
         self.assertIn("private_key_file: /secrets/github-app.pem", example_cfg)
         for secret_key in ("client_secret:", "database:", "mch_", "ghp_"):
             self.assertNotIn(secret_key, example_cfg)

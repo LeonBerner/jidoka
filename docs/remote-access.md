@@ -16,8 +16,7 @@ change.
 | Setting | Environment | Set it to |
 | --- | --- | --- |
 | `server.public_url` | `JIDOKA_PUBLIC_URL` | The address you open in the browser, such as `https://jidoka.example.net`. It must be `https://` unless it is loopback (`localhost`, `127.0.0.1` or `[::1]`), and the certificate in front must cover its name |
-| `server.trusted_proxies` | `JIDOKA_TRUSTED_PROXIES` | The address the proxy in front connects to Jidoka from, such as `127.0.0.1` for a tunnel client or reverse proxy on the same machine, or a list of them. Leave it empty when nothing in front adds `X-Forwarded-For`: a VPN that only carries packets is not a proxy |
-| `server.trusted_proxy_hops` | `JIDOKA_TRUSTED_PROXY_HOPS` | How many HTTP proxies that add `X-Forwarded-For` a request passes through, the last of them in `trusted_proxies`. `1`, the default, for one tunnel client or reverse proxy |
+| `server.trusted_proxies` | `JIDOKA_TRUSTED_PROXIES` | The address the proxy in front connects to Jidoka from, or a list of them, but only an address that code you do not trust cannot connect from. See [Trust only your proxy](#trust-only-your-proxy). Leave it empty when nothing in front adds `X-Forwarded-For`, such as a VPN that only carries packets, or when the proxy has no address of its own |
 | `server.listen` | `JIDOKA_LISTEN` | Where Jidoka listens. Leave the default unless the proxy cannot reach it there |
 | `auth.github.enabled` | `JIDOKA_GITHUB_SIGNIN` | `true` to sign in with GitHub. Needs `GITHUB_OAUTH_CLIENT_ID` and `GITHUB_OAUTH_CLIENT_SECRET` from a GitHub OAuth app whose callback is `<public_url>/auth/github/callback`. Turns token sign-in off unless `auth.disable_token_signin` says otherwise |
 | `auth.allow_token_only_public` | `JIDOKA_ALLOW_TOKEN_ONLY_PUBLIC` | `true` to sign in with only a token at an address other than loopback. Only when the address is on a private network that the internet cannot reach and only your devices may use |
@@ -59,14 +58,40 @@ Anything that does these five things works:
    stale. When a proxy closes one after a timeout, the web app opens it again, waiting up to 30
    seconds between tries.
 4. **Add `X-Forwarded-For`.** The sign-in limit and the audit log count by the address of the
-   person, which Jidoka takes from that header, `trusted_proxy_hops` entries from its right, but
-   only on a request from an address in `trusted_proxies`. Any other request counts as the address
-   that sent it, and the log says once that Jidoka ignored its header, and from which address.
+   person, which Jidoka reads from that header, but only on a request from an address in
+   `trusted_proxies`. It reads the header from the right, passes over each entry that is in
+   `trusted_proxies`, and takes the first entry that is not. Any other request counts as the
+   address that sent it, and the log names each of the first eight such senders once. Add a sender
+   to `trusted_proxies` only if it is your proxy's address, which `peer` shows in the audit log.
 5. **Be the only way in.** A request that reaches Jidoka's port without passing through the proxy
-   skips the proxy's HTTPS. If it arrives from the proxy's address, it can also claim any address
-   in `X-Forwarded-For`. Listening on `127.0.0.1` is not always enough: software in front that
+   skips the proxy's HTTPS. If it arrives from an address in `trusted_proxies`, it can also name any
+   address in `X-Forwarded-For`. Listening on `127.0.0.1` is not always enough: software in front that
    shares Jidoka's network can forward its own address's port to loopback, so a peer arrives from
    `127.0.0.1` like the proxy does. Check 2 below tells you.
+
+## Trust only your proxy
+
+Jidoka believes an `X-Forwarded-For` entry only when an address in `trusted_proxies` wrote it.
+Anything that connects to Jidoka from a trusted address can write any entry, so it can name any
+address. It can then spend the sign-in attempts of a person's address and lock them out, or hide
+behind another address in the audit log.
+
+So list an address only if code you do not trust cannot connect from it. Agent steps are such code,
+and these are the ways they share an address with a proxy:
+
+- The steps of a runner with isolation `none` or `process` share its machine's network. On the
+  proxy's machine, they connect from `127.0.0.1` like the proxy does.
+- In the [Docker image](docker.md), the steps share the container's network. They connect from
+  `127.0.0.1` and from the container's own address.
+- Every process on a host reaches a port published on the host's `127.0.0.1` from the gateway of
+  Docker's network, `172.17.0.1` on the default one. A container that can reach the host's loopback
+  reaches the port from there too, as the Docker image's own steps do through `host.lima.internal`
+  with Colima.
+
+Instead, give the proxy an address of its own: run it in a container on a Docker network of its
+own, and trust that container's address alone, as in [In a container](#in-a-container). Or leave
+`trusted_proxies` empty. Every request then counts as the proxy's address, so everyone shares one
+sign-in limit, and the audit log names the proxy.
 
 ## Check your setup
 
@@ -82,10 +107,10 @@ any VPN, tunnel or proxy, and each one fails when the matching point above does 
    open `public_url` over mobile data. It does not load. Then read the network's access rules:
    only your own devices may reach the address.
 4. **Addresses.** Sign in, then find the `auth.login.succeeded` line in the control plane's log.
-   Its `ip` is your device's address on that network, not the proxy's and not `127.0.0.1`, and its
-   `peer` is the proxy's. If `ip` is the proxy's, put the address the log says Jidoka ignored
-   `X-Forwarded-For` from in `trusted_proxies`, or raise `trusted_proxy_hops`; if it is an address
-   you did not use, lower it.
+   Its `peer` is the proxy's address. With `trusted_proxies` empty, its `ip` is the proxy's address
+   too. Otherwise `ip` is your device's address on that network. If `ip` is the proxy's address,
+   add the address in `peer` to `trusted_proxies`, but only if it is your proxy's alone. If `ip` is
+   an address you did not use, an address in `trusted_proxies` is not a proxy's. Remove it.
 5. **Live pages.** Open a running job and leave the page alone for five minutes. Its log keeps
    growing without a reload.
 
@@ -124,10 +149,14 @@ address the proxy serves on it.
 
 ## In a container
 
-The [Docker image](docker.md) takes the variables. Run what you chose in front of it on the host,
-and publish Jidoka's port only on `127.0.0.1`, where only the host reaches it. A proxy on the host
-then connects from the gateway of Docker's network, `172.17.0.1` on the default one, so that is the
-address to trust; if the log names another, trust that one. Then run the checks.
+The [Docker image](docker.md) takes the variables. Its steps connect to Jidoka from `127.0.0.1`
+and from the container's own address, so never trust either.
+
+With what you chose in front running on the host, publish Jidoka's port only on `127.0.0.1`, where
+only the host reaches it, and leave `JIDOKA_TRUSTED_PROXIES` unset. The proxy then connects from
+the gateway of Docker's network, and so does everything else on the host, as
+[Trust only your proxy](#trust-only-your-proxy) describes. Every request counts as the gateway's
+address. Then run the checks.
 
 On a private network that only your devices join, with token sign-in:
 
@@ -136,20 +165,22 @@ docker run -d --name jidoka \
   -p 127.0.0.1:7331:7331 \
   -v jidoka-data:/data \
   -e JIDOKA_PUBLIC_URL=https://jidoka.example.net \
-  -e JIDOKA_TRUSTED_PROXIES=172.17.0.1 \
   -e JIDOKA_ALLOW_TOKEN_ONLY_PUBLIC=true \
   -e GH_TOKEN="$(gh auth token)" -e CLAUDE_CODE_OAUTH_TOKEN \
   ghcr.io/leonberner/jidoka
 ```
 
+To count each person by their own address, run the proxy in a container on a Docker network of
+its own, and trust that container's address alone. Jidoka joins the network and publishes no port.
 Behind a tunnel or a reverse proxy that anyone can reach, with GitHub sign-in:
 
 ```sh
+docker network create --subnet 172.30.0.0/24 jidoka-front
 docker run -d --name jidoka \
-  -p 127.0.0.1:7331:7331 \
+  --network jidoka-front \
   -v jidoka-data:/data \
   -e JIDOKA_PUBLIC_URL=https://jidoka.example.net \
-  -e JIDOKA_TRUSTED_PROXIES=172.17.0.1 \
+  -e JIDOKA_TRUSTED_PROXIES=172.30.0.2 \
   -e JIDOKA_GITHUB_SIGNIN=true \
   -e GITHUB_OAUTH_CLIENT_ID -e GITHUB_OAUTH_CLIENT_SECRET \
   -e JIDOKA_BOOTSTRAP_ADMIN=github-id:<your GitHub user ID> \
@@ -157,9 +188,14 @@ docker run -d --name jidoka \
   ghcr.io/leonberner/jidoka
 ```
 
-`gh api users/<login> --jq .id` prints your GitHub user ID. You can also run the software in front
-as a container whose network Jidoka joins (`network_mode: service:<name>`). Then it connects from
-`127.0.0.1`, so trust that, and it shares Jidoka's network, which is the case the first known trap
-describes, so run check 2.
+Then start the proxy with `docker run --network jidoka-front --ip 172.30.0.2` and its own options,
+and have it send requests to `http://jidoka:7331`. Trust `172.30.0.2` alone, not the network,
+because Jidoka's own address on the network is one its steps connect from.
+`gh api users/<login> --jq .id` prints your GitHub user ID.
+
+You can also run the software in front as a container whose network Jidoka joins
+(`network_mode: service:<name>`). The proxy and Jidoka's steps then share one network and both
+connect from `127.0.0.1`, so leave `JIDOKA_TRUSTED_PROXIES` unset. The first known trap describes
+this case too, so run check 2.
 
 Jidoka is reachable only while the container runs and the machine is awake.

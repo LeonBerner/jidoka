@@ -17,34 +17,52 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
-// A request is counted by the address the first trusted proxy saw. Only a
-// trusted sender's X-Forwarded-For counts, and only the entries the proxies
-// added to it, never one the person could have written.
+// proxiesOf is server.trusted_proxies for the given CIDRs.
+func proxiesOf(cidrs ...string) config.Proxies {
+	proxies := make(config.Proxies, 0, len(cidrs))
+	for _, cidr := range cidrs {
+		proxies = append(proxies, netip.MustParsePrefix(cidr))
+	}
+	return proxies
+}
+
+// A request counts as the address the first trusted proxy saw. Only a trusted
+// sender's X-Forwarded-For is read, from the right, and only past entries a
+// trusted proxy wrote. The first entry no trusted proxy wrote is the client,
+// and nothing further left is read.
 func TestARequestCountsAsTheAddressATrustedProxySaw(t *testing.T) {
-	proxies := config.Proxies{netip.MustParsePrefix("10.0.0.0/24"), netip.MustParsePrefix("fd00::/8")}
+	proxies := proxiesOf("10.0.0.0/24", "fd00::/8")
+	// Cloud Run's front end at 10.0.0.2, alone and behind an external
+	// Application Load Balancer whose forwarding rule is 34.120.0.10.
+	frontEnd := proxiesOf("10.0.0.2/32")
+	behindLoadBalancer := proxiesOf("10.0.0.2/32", "34.120.0.10/32")
 	for _, tc := range []struct {
 		name    string
 		proxies config.Proxies
 		remote  string
 		header  []string
-		hops    int
 		client  string
 	}{
-		{"an untrusted sender counts as itself whatever the header says", proxies, "203.0.113.7:5000", []string{"198.51.100.1"}, 1, "203.0.113.7"},
-		{"no proxies trust no sender", nil, "10.0.0.2:5000", []string{"198.51.100.1"}, 1, "10.0.0.2"},
-		{"a trusted proxy names the person", proxies, "10.0.0.2:5000", []string{"198.51.100.1"}, 1, "198.51.100.1"},
-		{"a forged leftmost entry is passed over", proxies, "10.0.0.2:5000", []string{"192.0.2.66, 198.51.100.1"}, 1, "198.51.100.1"},
-		{"a bracketed IPv6 entry", proxies, "10.0.0.2:5000", []string{"[2001:db8::1]"}, 1, "2001:db8::1"},
-		{"an IPv6 entry with a port", proxies, "10.0.0.2:5000", []string{"[2001:db8::1]:443"}, 1, "2001:db8::1"},
-		{"an IPv4 entry with a port", proxies, "10.0.0.2:5000", []string{"198.51.100.1:5678"}, 1, "198.51.100.1"},
-		{"a trusted IPv6 proxy", proxies, "[fd00::2]:443", []string{"198.51.100.1"}, 1, "198.51.100.1"},
-		{"a chain of two trusted proxies", proxies, "10.0.0.2:5000", []string{"192.0.2.66, 198.51.100.1, 10.0.0.1"}, 2, "198.51.100.1"},
-		{"header lines join in order", proxies, "10.0.0.2:5000", []string{"192.0.2.66, 198.51.100.1", "10.0.0.1"}, 2, "198.51.100.1"},
-		{"an empty first line hides nothing", proxies, "10.0.0.2:5000", []string{"", "198.51.100.1"}, 1, "198.51.100.1"},
-		{"an entry that is not an address leaves the proxy", proxies, "10.0.0.2:5000", []string{"198.51.100.1, unknown"}, 1, "10.0.0.2"},
-		{"an entry that is not an address stops at the last proxy", proxies, "10.0.0.2:5000", []string{"198.51.100.1, _hidden, 10.0.0.1"}, 3, "10.0.0.1"},
-		{"a header shorter than the chain counts only the sender's entry", proxies, "10.0.0.2:5000", []string{"192.0.2.66, 198.51.100.1"}, 3, "198.51.100.1"},
-		{"a proxy that adds no header counts as itself", proxies, "10.0.0.2:5000", nil, 1, "10.0.0.2"},
+		{"an untrusted sender counts as itself whatever the header says", proxies, "203.0.113.7:5000", []string{"198.51.100.1"}, "203.0.113.7"},
+		{"no proxies trust no sender", nil, "10.0.0.2:5000", []string{"198.51.100.1"}, "10.0.0.2"},
+		{"a trusted proxy names the person", proxies, "10.0.0.2:5000", []string{"198.51.100.1"}, "198.51.100.1"},
+		{"a forged leftmost entry is passed over", proxies, "10.0.0.2:5000", []string{"192.0.2.66, 198.51.100.1"}, "198.51.100.1"},
+		{"a bracketed IPv6 entry", proxies, "10.0.0.2:5000", []string{"[2001:db8::1]"}, "2001:db8::1"},
+		{"an IPv6 entry with a port", proxies, "10.0.0.2:5000", []string{"[2001:db8::1]:443"}, "2001:db8::1"},
+		{"an IPv4 entry with a port", proxies, "10.0.0.2:5000", []string{"198.51.100.1:5678"}, "198.51.100.1"},
+		{"an IPv4 entry written as IPv6", proxies, "10.0.0.2:5000", []string{"::ffff:198.51.100.1"}, "198.51.100.1"},
+		{"a trusted IPv6 proxy", proxies, "[fd00::2]:443", []string{"198.51.100.1"}, "198.51.100.1"},
+		{"a chain of trusted proxies is passed over", proxies, "10.0.0.2:5000", []string{"192.0.2.66, 198.51.100.1, 10.0.0.1, fd00::9"}, "198.51.100.1"},
+		{"header lines join in order", proxies, "10.0.0.2:5000", []string{"192.0.2.66, 198.51.100.1", "10.0.0.1"}, "198.51.100.1"},
+		{"an empty first line hides nothing", proxies, "10.0.0.2:5000", []string{"", "198.51.100.1"}, "198.51.100.1"},
+		{"a request that skips the outer proxy counts as the address the inner one saw", frontEnd, "10.0.0.2:5000", []string{"6.6.6.6, 203.0.113.9"}, "203.0.113.9"},
+		{"behind a trusted load balancer, the address it saw", behindLoadBalancer, "10.0.0.2:5000", []string{"198.51.100.1, 34.120.0.10"}, "198.51.100.1"},
+		{"a request around the load balancer that writes its entry counts as its sender", behindLoadBalancer, "10.0.0.2:5000", []string{"6.6.6.6, 34.120.0.10, 203.0.113.9"}, "203.0.113.9"},
+		{"every entry trusted counts as the leftmost", proxies, "10.0.0.2:5000", []string{"10.0.0.7, 10.0.0.1"}, "10.0.0.7"},
+		{"an entry that is not an address leaves the proxy", proxies, "10.0.0.2:5000", []string{"198.51.100.1, unknown"}, "10.0.0.2"},
+		{"an entry that is not an address stops at the last trusted hop", proxies, "10.0.0.2:5000", []string{"198.51.100.1, _hidden, 10.0.0.1"}, "10.0.0.1"},
+		{"an empty entry stops at the last trusted hop", proxies, "10.0.0.2:5000", []string{"198.51.100.1,, 10.0.0.1"}, "10.0.0.1"},
+		{"a proxy that adds no header counts as itself", proxies, "10.0.0.2:5000", nil, "10.0.0.2"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := httptest.NewRequest(http.MethodGet, "/", nil)
@@ -52,7 +70,7 @@ func TestARequestCountsAsTheAddressATrustedProxySaw(t *testing.T) {
 			for _, line := range tc.header {
 				r.Header.Add("X-Forwarded-For", line)
 			}
-			client, peer := requestFrom(r, tc.proxies, tc.hops)
+			client, peer := requestFrom(r, tc.proxies)
 			if client.String() != tc.client {
 				t.Errorf("client = %s, want %s", client, tc.client)
 			}
@@ -60,6 +78,22 @@ func TestARequestCountsAsTheAddressATrustedProxySaw(t *testing.T) {
 				t.Errorf("peer = %s, want %s", peer, want)
 			}
 		})
+	}
+}
+
+// A trusted sender's X-Forwarded-For is read in place, so a header of 1 MiB
+// costs no allocation, even when every entry in it is passed over.
+func TestReadingXForwardedForAllocatesNothing(t *testing.T) {
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.RemoteAddr = "10.0.0.2:5000"
+	r.Header.Set("X-Forwarded-For", "10.0.0.7"+strings.Repeat(", 10.0.0.1", 1<<20/len(", 10.0.0.1")))
+	proxies := proxiesOf("10.0.0.0/24")
+	var client netip.Addr
+	if allocs := testing.AllocsPerRun(10, func() { client, _ = requestFrom(r, proxies) }); allocs != 0 {
+		t.Errorf("reading a 1 MiB X-Forwarded-For allocates %.0f times, want none", allocs)
+	}
+	if client != netip.MustParseAddr("10.0.0.7") {
+		t.Errorf("client = %s, want the leftmost entry, 10.0.0.7", client)
 	}
 }
 
@@ -78,14 +112,13 @@ func signInFrom(handler http.Handler, remote string, forwardedFor ...string) int
 	return w.Code
 }
 
-// newServerBehind is a control plane that trusts the proxy at 10.0.0.2 and
+// newServerBehind is a control plane that trusts the proxies at cidrs and
 // writes its log to log.
-func newServerBehind(t *testing.T, log io.Writer) *Server {
+func newServerBehind(t *testing.T, log io.Writer, cidrs ...string) *Server {
 	t.Helper()
 	fakegh.Install(t, testConfig().GitHub.Handle)
 	cfg := testConfig()
-	cfg.Server.TrustedProxies = config.Proxies{netip.MustParsePrefix("10.0.0.2/32")}
-	cfg.Server.TrustedProxyHops = 1
+	cfg.Server.TrustedProxies = proxiesOf(cidrs...)
 	server, err := New(cfg, openTestStores(t), testFactory(), "v1.2.3", log)
 	if err != nil {
 		t.Fatal(err)
@@ -96,7 +129,7 @@ func newServerBehind(t *testing.T, log io.Writer) *Server {
 // Whatever X-Forwarded-For says, attempts to sign in are counted against the
 // person's address, so a new header each time buys no more of them.
 func TestTheSignInLimitHoldsWhateverXForwardedForSays(t *testing.T) {
-	handler := newServerBehind(t, io.Discard).Handler()
+	handler := newServerBehind(t, io.Discard, "10.0.0.2/32").Handler()
 	for _, tc := range []struct {
 		name string
 		send func(attempt int) int
@@ -124,18 +157,32 @@ func TestTheSignInLimitHoldsWhateverXForwardedForSays(t *testing.T) {
 	}
 }
 
+// Attempts that skip the load balancer and name another address in
+// X-Forwarded-For count against their sender, so they cannot lock that
+// address out of signing in.
+func TestAttemptsAroundTheLoadBalancerCannotLockAnotherAddressOut(t *testing.T) {
+	handler := newServerBehind(t, io.Discard, "10.0.0.2/32", "34.120.0.10/32").Handler()
+	for range identity.DefaultSignInAttempts + 1 {
+		signInFrom(handler, "10.0.0.2:4321", "6.6.6.6, 203.0.113.9")
+	}
+	if code := signInFrom(handler, "10.0.0.2:4321", "6.6.6.6, 34.120.0.10"); code != http.StatusUnauthorized {
+		t.Fatalf("6.6.6.6 signing in through the load balancer = %d, want 401", code)
+	}
+	if code := signInFrom(handler, "10.0.0.2:4321", "203.0.113.9"); code != http.StatusTooManyRequests {
+		t.Fatalf("the sender of the attempts = %d, want 429", code)
+	}
+}
+
 // The audit log keeps the address that connected, peer, beside the person's,
-// ip, so a forged address can be told from a real one. A header from a sender
-// that is not a proxy is ignored, and said so once.
+// ip, so a forged address can be told from a real one.
 func TestTheAuditLogRecordsWhoSentARequest(t *testing.T) {
-	var log, audit bytes.Buffer
-	server := newServerBehind(t, &log)
+	var audit bytes.Buffer
+	server := newServerBehind(t, io.Discard, "10.0.0.2/32")
 	server.auditLog = newAuditLogger(&audit)
 	handler := server.Handler()
 
 	signInFrom(handler, "10.0.0.2:4321", "198.51.100.1")
 	signInFrom(handler, "192.0.2.1:4321", "198.51.100.1")
-	signInFrom(handler, "192.0.2.9:4321", "198.51.100.1")
 
 	type record struct {
 		Action, IP, Peer string
@@ -151,12 +198,35 @@ func TestTheAuditLogRecordsWhoSentARequest(t *testing.T) {
 	want := []record{
 		{"auth.login.denied", "198.51.100.1", "10.0.0.2"},
 		{"auth.login.denied", "192.0.2.1", "192.0.2.1"},
-		{"auth.login.denied", "192.0.2.9", "192.0.2.9"},
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("audit = %v, want %v", got, want)
 	}
-	if warnings := strings.Count(log.String(), "ignored X-Forwarded-For"); warnings != 1 || !strings.Contains(log.String(), "from 192.0.2.1,") {
-		t.Fatalf("log = %q, want one warning that names 192.0.2.1", log.String())
+}
+
+// X-Forwarded-For from a sender that is not a proxy is ignored, and the log
+// says so once for each sender, so another sender cannot use up the line that
+// would name a proxy missing from the list. It names the first eight.
+func TestTheLogNamesEachSenderWhoseHeaderItIgnored(t *testing.T) {
+	var log bytes.Buffer
+	handler := newServerBehind(t, &log, "10.0.0.2/32").Handler()
+	for range 3 {
+		signInFrom(handler, "192.0.2.1:4321", "198.51.100.1")
+	}
+	signInFrom(handler, "10.0.0.2:4321", "198.51.100.1")
+	signInFrom(handler, "172.17.0.1:4321", "198.51.100.1")
+	for sender := range 20 {
+		signInFrom(handler, fmt.Sprintf("192.0.2.%d:4321", 100+sender), "198.51.100.1")
+	}
+
+	var named []string
+	for _, line := range strings.Split(strings.TrimSpace(log.String()), "\n") {
+		if sender, ok := strings.CutPrefix(line, "jidoka: ignored X-Forwarded-For from "); ok {
+			named = append(named, strings.SplitN(sender, ",", 2)[0])
+		}
+	}
+	want := []string{"192.0.2.1", "172.17.0.1", "192.0.2.100", "192.0.2.101", "192.0.2.102", "192.0.2.103", "192.0.2.104", "192.0.2.105"}
+	if !slices.Equal(named, want) {
+		t.Fatalf("the log names %v, want %v", named, want)
 	}
 }

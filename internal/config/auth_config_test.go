@@ -42,7 +42,7 @@ github:
 server:
   listen: 0.0.0.0:8080
   public_url: https://jidoka.example.com
-  trusted_proxy_hops: 1
+  trusted_proxies: [10.0.0.2]
 auth:
   bootstrap_admin: GitHub-ID:583231
   github:
@@ -57,7 +57,7 @@ github:
 	if cfg.Auth.TokenSigninEnabled() {
 		t.Fatal("TokenSigninEnabled should default to false when auth.github.enabled is true")
 	}
-	if cfg.Auth.BootstrapAdmin != "github-id:583231" || cfg.Server.TrustedProxyHops != 1 {
+	if cfg.Auth.BootstrapAdmin != "github-id:583231" || len(cfg.Server.TrustedProxies) != 1 {
 		t.Fatalf("cfg = %+v", cfg)
 	}
 	if err := cfg.Auth.CheckCredentials(); err == nil || !strings.Contains(err.Error(), GitHubOAuthClientIDEnv) {
@@ -94,14 +94,12 @@ auth:
 		t.Fatal("explicit disable_token_signin: false should enable token sign-in")
 	}
 
-	// Invalid trusted_proxy_hops and invalid bootstrap_admin are rejected.
+	// Invalid bootstrap_admin values are rejected.
 	for _, bad := range []struct {
 		name string
 		yaml string
 		want string
 	}{
-		{"negative hops", "server:\n  trusted_proxy_hops: -1\n", "trusted_proxy_hops"},
-		{"excessive hops", "server:\n  trusted_proxy_hops: 11\n", "trusted_proxy_hops"},
 		{"bad bootstrap format", "auth:\n  bootstrap_admin: octocat\n", "bootstrap_admin"},
 		{"empty bootstrap ID", "auth:\n  bootstrap_admin: \"github-id:\"\n", "bootstrap_admin"},
 		{"bootstrap by login", "auth:\n  bootstrap_admin: github:octocat\n", "github-id"},
