@@ -5,9 +5,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
@@ -29,8 +32,9 @@ func (s *system) jidokaCLI(t *testing.T, args ...string) string {
 	return string(output)
 }
 
-// An eval replays a merged job with the factory on disk, from the commit the job started from,
-// and its pull request is left open even though auto-merge is on and the merge gate approves.
+// An eval replays a merged job with the factory on disk, from the commit the job started from.
+// Its pull request is closed with its branch deleted, never merged, even though auto-merge is on
+// and the merge gate approves.
 func TestAnEvalReplaysAJobWithACandidateFactoryAndNeverMerges(t *testing.T) {
 	s := startWith(t, options{claude: changingClaude})
 	base := git(t, t.TempDir(), "ls-remote", s.remote, "refs/heads/main")[:40]
@@ -50,19 +54,28 @@ func TestAnEvalReplaysAJobWithACandidateFactoryAndNeverMerges(t *testing.T) {
 	if name == nil {
 		t.Fatalf("eval start printed:\n%s", started)
 	}
-	report := s.jidokaCLI(t, "eval", "report", "--wait", name[1])
-	t.Logf("jidoka eval report:\n%s", report)
-
 	replays, err := s.store.EvalJobs(t.Context(), name[1])
 	if err != nil || len(replays) != 1 {
 		t.Fatalf("eval jobs = %+v, err = %v", replays, err)
 	}
-	replay := s.waitForState(t, replays[0].ID, jobs.PRReady)
+	replay := s.waitForState(t, replays[0].ID, jobs.Done)
+	report := s.jidokaCLI(t, "eval", "report", "--wait", name[1])
+	t.Logf("jidoka eval report:\n%s", report)
 	if replay.BaseSHA != base || replay.ReplayOf != original.Id {
 		t.Fatalf("eval job = %+v, want it to start from %s", replay, base)
 	}
-	if merged := s.github.Merged(); len(merged) != 1 {
-		t.Fatalf("merged = %v, want the eval job's pull request left open", merged)
+	number := strconv.Itoa(replay.PRNumber)
+	if merged, closed := s.github.Merged(), s.github.Closed(); len(merged) != 1 || !slices.Equal(closed, []string{number}) {
+		t.Fatalf("merged = %v, closed = %v, want the eval job's pull request #%s closed, not merged", merged, closed, number)
+	}
+	if left := git(t, t.TempDir(), "ls-remote", s.remote, "refs/heads/"+replay.Branch()); left != "" {
+		t.Fatalf("the eval job's branch is still on the remote: %s", left)
+	}
+	why := "Eval job `" + replay.ID + "` replayed `" + original.Id + "` for eval `" + name[1] + "`."
+	if posted := s.github.Posted(); !slices.ContainsFunc(posted, func(post fakegh.Post) bool {
+		return post.Number == replay.PRNumber && strings.HasPrefix(post.Body, why)
+	}) {
+		t.Fatalf("posted = %+v, want a comment on #%s that says why it closed", posted, number)
 	}
 	if args := s.read(t, "args"); !strings.Contains(args, "CANDIDATE MARKER") {
 		t.Fatalf("the eval run did not use the candidate's agent:\n%s", args)
@@ -76,7 +89,7 @@ func TestAnEvalReplaysAJobWithACandidateFactoryAndNeverMerges(t *testing.T) {
 	for _, want := range []string{
 		"Eval " + name[1] + ": 1 job",
 		original.Id, replay.ID,
-		"done → pr_ready",
+		"done → done",
 		"120 → 120",
 		"$0.25 → $0.25",
 		"+1 -0 in 1 file → +1 -0 in 1 file",

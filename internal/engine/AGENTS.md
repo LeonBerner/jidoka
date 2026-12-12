@@ -70,7 +70,12 @@ pull request they open, and what runners and forges report.
   factory; an eval run whose candidate cannot be read is refused. It starts from its base
   commit (`RunRequest.BaseSHA`). A candidate (`Candidate`) has auto-merge off. `jobs.Decide` never lets an eval job
   wait on its checks, so the engine never merges its pull request and PR Steward never runs it
-  (`eval_test.go`).
+  (`eval_test.go`). Once an eval job ends, the pull request watcher (`checkPR`) closes its pull
+  request and deletes its branch (`forge.Close`), then records the pull request closed in the
+  same look. An open one first gets a comment that says why. One that a person closed first has
+  its branch deleted without a comment. A look that fails part way leaves the pull request open in
+  the store, so the next look tries again. No eval leaves a pull request open or a workflow
+  watching one.
 - The engine trusts no step about merging. `ship.NewWatch` asks `ship.Blocker` again with the
   control plane's own `github.auto_merge`. The merge goes through `guardedPull`, which checks
   the job is still shipping, and names the head commit whose checks passed.

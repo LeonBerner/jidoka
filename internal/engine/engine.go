@@ -700,7 +700,7 @@ func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, pare
 
 	var promptLoaded bool
 	prompt := parent.Title
-	parentURL := e.parentJobURL(parent.ID)
+	parentURL := e.jobURL(parent.ID)
 	seen := make(map[string]struct{}, len(triggers))
 	var pending []jobstore.Trigger
 	for _, trig := range triggers {
@@ -759,7 +759,7 @@ func (e *Engine) resolveOnMerge(ctx context.Context, fac *factory.Factory, paren
 		return nil
 	}
 	prompt := e.Store.Request(ctx, parent)
-	parentURL := e.parentJobURL(parent.ID)
+	parentURL := e.jobURL(parent.ID)
 	sha := strings.TrimSpace(mergeSHA)
 	var pending []jobstore.Trigger
 	for idx, spec := range parentPipeline.OnMerge {
@@ -784,7 +784,8 @@ func (e *Engine) resolveOnMerge(ctx context.Context, fac *factory.Factory, paren
 	return pending
 }
 
-func (e *Engine) parentJobURL(jobID string) string {
+// jobURL links to a job's page, or is empty when there is no public URL.
+func (e *Engine) jobURL(jobID string) string {
 	if base := strings.TrimRight(strings.TrimSpace(e.PublicURL), "/"); base != "" {
 		return base + "/#/jobs/" + url.PathEscape(jobID)
 	}

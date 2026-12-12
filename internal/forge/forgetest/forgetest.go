@@ -66,6 +66,8 @@ type Forge struct {
 	access   map[string]forge.Access
 	labels   map[string][]string
 	comments []Comment
+	// deleted lists the branches Close deleted, as "repo branch".
+	deleted []string
 }
 
 var _ forge.Forge = (*Forge)(nil)
@@ -231,6 +233,49 @@ func (f *Forge) Merge(_ context.Context, repo forge.RepoRef, number int, head st
 		return "", pull.MergeErr
 	}
 	return pull.MergeSHA, nil
+}
+
+// Close marks the pull request closed in what SetPull and SetPR put on the
+// fake, and deletes the branch SetPR gave it. A merged one stays merged.
+func (f *Forge) Close(_ context.Context, repo forge.RepoRef, number int) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	pull, found := f.pulls[numbered(repo, number)]
+	if found && pull.PR.State == forge.PROpen {
+		pull.PR.State = forge.PRClosed
+	}
+	for key, pr := range f.prs {
+		if !strings.HasPrefix(key, repo.String()+" ") || pr.Number != number {
+			continue
+		}
+		found = true
+		if pr.Merged {
+			continue
+		}
+		pr.Closed = true
+		f.prs[key] = pr
+		if !slices.Contains(f.deleted, key) {
+			f.deleted = append(f.deleted, key)
+		}
+	}
+	if !found {
+		return notFound("pull request " + numbered(repo, number))
+	}
+	return nil
+}
+
+// DeletedBranches lists the branches of repo that Close deleted, oldest
+// first.
+func (f *Forge) DeletedBranches(repo string) []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var branches []string
+	for _, key := range f.deleted {
+		if branch, ok := strings.CutPrefix(key, ref(repo).String()+" "); ok {
+			branches = append(branches, branch)
+		}
+	}
+	return branches
 }
 
 func (f *Forge) UpdateBranch(_ context.Context, repo forge.RepoRef, number int) error {

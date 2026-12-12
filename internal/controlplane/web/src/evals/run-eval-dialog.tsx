@@ -63,7 +63,7 @@ export function RunEvalDialog({ pipelines, onStarted }: { pipelines: string[]; o
       <Field label="Jobs to replay" hint={`From 1 to ${maxReplays}. Fewer when fewer have finished.`} error={valid ? undefined : `Choose from 1 to ${maxReplays} jobs`}>
         <Input type="number" inputMode="numeric" min={1} max={maxReplays} value={count} onChange={event => setCount(event.target.value)} className="w-24" />
       </Field>
-      <Notice state="attention">Each replay opens a real pull request on its repository. Jidoka never merges it, starts no linked job and tells no tracker.</Notice>
+      <Notice state="attention">Each replay opens a real pull request on its repository. Jidoka closes it once the replay ends, never merges it, starts no linked job and tells no tracker.</Notice>
       {failure && <ErrorBanner message={`Couldn’t start the eval. ${sentence(failure)}`} />}
     </form>
   </DialogContent>;

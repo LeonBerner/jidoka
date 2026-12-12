@@ -24,6 +24,10 @@ type Forge interface {
 	// its branch, and returns the commit landed on the base branch when the
 	// host reports it.
 	Merge(ctx context.Context, repo RepoRef, number int, head string) (string, error)
+	// Close closes a pull request unmerged and deletes its branch. One
+	// already closed has its branch deleted, and a branch already gone is no
+	// error. A merged pull request and a fork's branch are left alone.
+	Close(ctx context.Context, repo RepoRef, number int) error
 	// UpdateBranch merges a pull request's base into its branch, so the
 	// branch's new head has the old head and a commit on the base as its
 	// parents.

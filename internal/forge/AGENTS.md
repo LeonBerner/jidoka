@@ -23,6 +23,9 @@ The port to the code hosts Jidoka works on, and its GitHub and Forgejo adapters.
   `host/owner/name` elsewhere. Jobs, config and source keys store that form.
 - `Merge` merges only while the pull request's head is the head it was given. `PullDiff` returns
   the whole diff or an error, never a truncated diff.
+- `Close` reads the pull request first, closes it only while it is open and then deletes its
+  branch, so a second call finds both done and is no error. It never touches a merged pull
+  request or a fork's branch (`TestCloseClosesThePullRequestAndDeletesItsBranchOnce`).
 - `UpdateBranch` merges the base into the branch and never rebases it, so the new head's
   parents are the old head and a commit on the base, which `Parents` and `OnBase` read back.
 - `ReviewComments` returns what was written on a pull request, oldest first: review texts,

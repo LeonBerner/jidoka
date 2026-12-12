@@ -170,6 +170,29 @@ func (f *Forge) Merge(ctx context.Context, repo forge.RepoRef, number int, head 
 	}
 }
 
+// Close closes the pull request while it is open and then deletes its
+// branch, which Forgejo answers with not found once it is gone.
+func (f *Forge) Close(ctx context.Context, repo forge.RepoRef, number int) error {
+	found, err := f.client.pull(ctx, repo, number)
+	if err != nil || found.Merged {
+		return err
+	}
+	if found.state() == forge.PROpen {
+		err := f.client.do(ctx, http.MethodPatch, fmt.Sprintf("%s/pulls/%d", repoPath(repo), number), nil, map[string]string{"state": "closed"}, nil)
+		if err != nil {
+			return err
+		}
+	}
+	if found.fromFork() {
+		return nil
+	}
+	err = f.client.do(ctx, http.MethodDelete, repoPath(repo)+"/branches/"+escapeBranch(found.Head.Ref), nil, nil, nil)
+	if forge.IsNotFound(err) {
+		return nil
+	}
+	return err
+}
+
 // UpdateBranch merges the base into the branch, whatever update style the
 // repository defaults to, so the new head's parents are the old head and the
 // base's head. Forgejo allows a merge wherever it allows a rebase.

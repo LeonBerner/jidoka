@@ -86,6 +86,10 @@ func (f *Forge) Merge(ctx context.Context, repo forge.RepoRef, number int, head 
 	return sha, refusal(err)
 }
 
+func (f *Forge) Close(ctx context.Context, repo forge.RepoRef, number int) error {
+	return classify(f.client.ClosePR(ctx, repo.Path(), number))
+}
+
 // UpdateBranch merges the base into the branch, as gh pr update-branch does
 // without --rebase.
 func (f *Forge) UpdateBranch(ctx context.Context, repo forge.RepoRef, number int) error {
