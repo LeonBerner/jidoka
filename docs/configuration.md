@@ -237,11 +237,13 @@ An eval job is a normal job with source `eval` that reaches nothing outside Jido
 merges its pull request, whatever `github.auto_merge` says, and every step sees
 `JIDOKA_AUTO_MERGE=false`; PR Steward never runs it again; it starts no linked job, sends no
 `notify.webhook` post and tells no tracker. It does push its branch, and its pipeline may open a
-pull request, which you close when you have read the report. A step that calls `gh pr merge`
-itself is not stopped by any of this, so branch protection stays what limits a step. Starting an
-eval needs a full operator token (`jidoka.v1.EvalService/StartEval`), because the candidate's
-scripts run on your runners as a reload would let them; reading a report needs a read token. Pass
-`--url` and `--token` to reach a remote control plane, as with `jidoka reload`.
+pull request. Once the eval job ends, Jidoka comments on that pull request to say why, closes it
+and deletes its branch. An eval leaves nothing open, and the change stays on the eval job's page.
+If a person closed the pull request first, Jidoka still deletes its branch. A step that calls
+`gh pr merge` itself is not stopped by any of this, so branch protection stays what limits a step.
+Starting an eval needs a full operator token (`jidoka.v1.EvalService/StartEval`), because the
+candidate's scripts run on your runners as a reload would let them; reading a report needs a read
+token. Pass `--url` and `--token` to reach a remote control plane, as with `jidoka reload`.
 
 `eval start` sends the candidate's files. A caller of the API can instead set
 `candidate_on_disk`, and the control plane reads its own factory directory, with the changes it

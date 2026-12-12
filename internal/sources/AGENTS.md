@@ -24,7 +24,9 @@ The intake: every way a job starts.
   (`factory.Touched`) that are done, have a pull request ready or failed, 20 unless it asks for 1
   to 100, and leaves out eval jobs and jobs with no commit they started from. It fails with
   `ErrNothingToReplay` when it finds none
-  (`TestStartEvalPicksTheNewestFinishedJobsOfThePipelinesTheCandidateChanges`).
+  (`TestStartEvalPicksTheNewestFinishedJobsOfThePipelinesTheCandidateChanges`). No eval job's
+  pull request stays open. The [engine](../engine/AGENTS.md) closes it and deletes its branch
+  once the job ends.
 - Every request has a source key, and a repeated key returns the job it first made, so a
   retry starts nothing new. `intake_test.go` checks it.
 - An automation saved in the web app acts for the user in its `created_by`. `Schedule` asks

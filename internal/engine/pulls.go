@@ -107,8 +107,9 @@ func (e *Engine) wait(ctx context.Context, d time.Duration) bool {
 
 // checkPR asks the forge about the pull request on the job's branch, and
 // records when it merges or closes. When one merges, it also reads who
-// reviewed it. Jidoka finds the pull request by the branch it named, never by
-// asking the agent. listed is the job as the step read it.
+// reviewed it. It closes an eval job's pull request and records it closed in
+// the same look. Jidoka finds the pull request by the branch it named, never
+// by asking the agent. listed is the job as the step read it.
 func (e *Engine) checkPR(ctx context.Context, listed jobstore.Job) error {
 	pr, err := e.lookUpPR(ctx, listed)
 	if err != nil {
@@ -116,6 +117,12 @@ func (e *Engine) checkPR(ctx context.Context, listed jobstore.Job) error {
 	}
 	if pr == nil {
 		return nil
+	}
+	if listed.Eval && !pr.Merged {
+		if err := e.closeEvalPR(ctx, listed, *pr); err != nil {
+			return fmt.Errorf("job %s (%s): close pull request #%d: %w", listed.ID, listed.Repo, pr.Number, err)
+		}
+		pr.Closed = true
 	}
 	state := jobs.PROpen
 	switch {
@@ -298,6 +305,28 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 		shipped.Failed = true
 	}
 	return e.setShipping(ctx, job, shipped)
+}
+
+// closeEvalPR closes an eval job's pull request and deletes its branch, so no
+// eval leaves one open or a workflow watching it. One still open first gets a
+// comment that says why. A person who closed it first, or a look that closed
+// it and failed to delete the branch, leaves a branch that this deletes.
+func (e *Engine) closeEvalPR(ctx context.Context, job jobstore.Job, pr forge.PR) error {
+	host, repo, err := e.forges().Resolve(job.Repo)
+	if err != nil {
+		return err
+	}
+	if !pr.Closed {
+		where := "the job page"
+		if link := e.jobURL(job.ID); link != "" {
+			where = "[the job page](" + link + ")"
+		}
+		note := fmt.Sprintf("Eval job `%s` replayed `%s` for eval `%s`. Jidoka closes eval pull requests; the change is on %s.", job.ID, job.ReplayOf, job.FactorySnapshot, where)
+		if err := host.Comment(ctx, repo, pr.Number, note); err != nil {
+			return err
+		}
+	}
+	return host.Close(ctx, repo, pr.Number)
 }
 
 // lookUpPR finds the pull request on a job's branch, or nil when it has none.

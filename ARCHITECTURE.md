@@ -358,7 +358,8 @@ it, its first measured base commit, and the snapshot, which the job keeps for ev
 engine queues an eval job's runs with that snapshot and sends the base commit as
 `JIDOKA_BASE_SHA`. `jobs.Decide` drops the effects of an eval job that reach outside Jidoka
 (linked jobs, webhook notices, tracker updates) and never lets one wait on its checks, so the
-engine never merges its pull request. `insights.Eval` compares each job with its replay: state, tokens, cost,
+engine never merges its pull request. Once the eval job ends, the engine's pull request watcher
+closes the pull request and deletes its branch (`forge.Close`). `insights.Eval` compares each job with its replay: state, tokens, cost,
 run time, merge gate and change, counting only the runs of each job's first turn, which the jobs
 store reads from its log (`FirstTurns`), and adds up each side over the pairs whose eval job
 ended. See [Trying a factory change on past jobs](docs/configuration.md#trying-a-factory-change-on-past-jobs).

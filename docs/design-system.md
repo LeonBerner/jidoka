@@ -394,7 +394,8 @@ pipeline's page does while the changes touch that pipeline (`FactoryChanges` in 
 is drawn as a draft: the surface with a dashed hairline and no hue, because nothing in it runs yet. It names the
 changed files, then **View diff**, a dialog with each file's diff from the live factory in mono, and for an admin
 **Run eval** and **Reload**. Run eval opens a dialog that names the pipelines the changes touch, asks how many of their
-newest finished jobs to replay (20 unless changed, at most 100) and says each replay opens a real pull request.
+newest finished jobs to replay (20 unless changed, at most 100) and says each replay opens a real pull request,
+which Jidoka closes once the replay ends.
 Files that do not load turn both off and say why, as a Problem, and changes that touch no pipeline turn Run eval off;
 a control plane split into roles says to restart it instead. A reload's outcome takes the changes' place as a Notice: what it applied, done, or attention when a
 setting waits for a restart.

@@ -33,8 +33,9 @@ _Avoid_: channel
 **Eval**:
 A replay of past jobs with a candidate factory, to compare what each job did with what its
 replay does. Each replay is an eval job, which starts from the commit its job started from,
-keeps the candidate for every run, is never merged by Jidoka, and starts no linked job and
-tells no tracker or webhook. An eval is named by the hash of its candidate's snapshot.
+keeps the candidate for every run, and starts no linked job and tells no tracker or webhook.
+Jidoka never merges an eval job's pull request. It closes the pull request and deletes its
+branch once the eval job ends. An eval is named by the hash of its candidate's snapshot.
 _Avoid_: benchmark, experiment, test run
 
 **Candidate factory**:

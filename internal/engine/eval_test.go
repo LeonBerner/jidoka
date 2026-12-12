@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"database/sql"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -66,28 +67,86 @@ func TestAnEvalJobRunsWithItsCandidateFromItsBaseCommit(t *testing.T) {
 	}
 }
 
-func TestAnEvalJobsPullRequestIsNeverMerged(t *testing.T) {
-	e := newSnapshotEngine(t, loadSources(t, sourcesWith(candidatePipeline, "rules")))
+// evalJobWithPR runs an eval job of e until its pull request, number 42 on
+// its branch, is ready, with checks that pass and a merge gate that allows it.
+func evalJobWithPR(t *testing.T, e *Engine) (jobstore.Job, *forgetest.Pull) {
+	t.Helper()
 	candidate, err := e.Candidate(sourcesWith(candidatePipeline, "rules"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	withPR(e)
+	job := newEvalJob(t, e, candidate.Snapshot)
+	fakeForge(e).SetPR("owner/repo", job.Branch(), &forge.PR{Number: 42})
 	pull := &forgetest.Pull{
 		PR:     forge.PullRequest{Number: 42, URL: "https://github.com/owner/repo/pull/42", State: forge.PROpen, MergeState: forge.MergeReady, HeadSHA: "sha1"},
 		Checks: []forge.Check{{Name: "test", State: forge.CheckPass}},
 	}
 	fakeForge(e).SetPull("owner/repo", pull)
-	job := newEvalJob(t, e, candidate.Snapshot)
 	run := assignRun(t, e)
 	completion := succeed(runnerv1.OutcomeNoChange, "Opened https://github.com/owner/repo/pull/42")
 	completion.Ship = &runnerv1.Ship{Verdict: ship.Accepted, WithoutReview: true, Head: "sha1", MergeGateDecision: "approve", MergeGateRisk: "low"}
 	handOver(t, e, run, completion)
+	if got := jobOf(t, e, job.ID); got.State != jobs.PRReady || got.Shipping != "" {
+		t.Fatalf("eval job = %+v, want its pull request ready and unwatched", got)
+	}
+	return job, pull
+}
+
+func TestAnEvalJobsPullRequestIsClosedWithItsBranchAndNeverMerged(t *testing.T) {
+	e := newSnapshotEngine(t, loadSources(t, sourcesWith(candidatePipeline, "rules")))
+	e.PublicURL = "https://jidoka.example.test/"
+	job, pull := evalJobWithPR(t, e)
 	checkPRs(t, e)
-	checkPRs(t, e)
+
 	got := jobOf(t, e, job.ID)
-	if len(pull.Merged) != 0 || got.State != jobs.PRReady || got.Shipping != "" {
-		t.Fatalf("eval job = %+v, merged %v, want its pull request left open and unwatched", got, pull.Merged)
+	if got.State != jobs.Done || got.PRState != jobs.PRClosed || len(pull.Merged) != 0 || pull.PR.State != forge.PRClosed {
+		t.Fatalf("eval job = %+v, pull request %s, merged %v; want it done with its pull request closed, never merged", got, pull.PR.State, pull.Merged)
+	}
+	if deleted := fakeForge(e).DeletedBranches("owner/repo"); !slices.Equal(deleted, []string{job.Branch()}) {
+		t.Fatalf("deleted branches %q, want %q", deleted, job.Branch())
+	}
+	note := "Eval job `" + job.ID + "` replayed `j_replayed` for eval `" + job.FactorySnapshot +
+		"`. Jidoka closes eval pull requests; the change is on [the job page](https://jidoka.example.test/#/jobs/" + job.ID + ")."
+	if comments := fakeForge(e).Comments(); !slices.Equal(comments, []forgetest.Comment{{Repo: "owner/repo", Number: 42, Body: note}}) {
+		t.Fatalf("comments = %+v, want one that says why it closed", comments)
+	}
+	if live, err := e.Store.LiveJobs(t.Context()); err != nil || slices.Contains(live, job.ID) {
+		t.Fatalf("live jobs = %v, %v; want no workflow left watching the eval job", live, err)
+	}
+}
+
+// A person who closes an eval job's pull request first leaves its branch,
+// which Jidoka deletes without a comment.
+func TestAnEvalJobsBranchIsDeletedWhenAPersonClosedItsPullRequest(t *testing.T) {
+	e := newSnapshotEngine(t, loadSources(t, sourcesWith(candidatePipeline, "rules")))
+	job, _ := evalJobWithPR(t, e)
+	fakeForge(e).SetPR("owner/repo", job.Branch(), &forge.PR{Number: 42, Closed: true})
+	checkPRs(t, e)
+
+	if got := jobOf(t, e, job.ID); got.State != jobs.Done || got.PRState != jobs.PRClosed {
+		t.Fatalf("eval job = %+v, want it done with its pull request closed", got)
+	}
+	if deleted := fakeForge(e).DeletedBranches("owner/repo"); !slices.Equal(deleted, []string{job.Branch()}) {
+		t.Fatalf("deleted branches %q, want %q", deleted, job.Branch())
+	}
+	if comments := fakeForge(e).Comments(); len(comments) != 0 {
+		t.Fatalf("comments = %+v, want none on a pull request a person closed", comments)
+	}
+}
+
+func TestOnlyAnEvalJobsPullRequestIsClosed(t *testing.T) {
+	e := newEngine(t)
+	job := newJob(t, e, "api")
+	fakeForge(e).SetPR("owner/repo", job.Branch(), &forge.PR{Number: 42})
+	prReady(t, e, job)
+	checkPRs(t, e)
+	checkPRs(t, e)
+
+	if got := jobOf(t, e, job.ID); got.State != jobs.PRReady || got.PRState != jobs.PROpen {
+		t.Fatalf("job = %+v, want its pull request left open", got)
+	}
+	if deleted, comments := fakeForge(e).DeletedBranches("owner/repo"), fakeForge(e).Comments(); len(deleted) != 0 || len(comments) != 0 {
+		t.Fatalf("deleted branches %q and comments %+v, want none", deleted, comments)
 	}
 }
 
