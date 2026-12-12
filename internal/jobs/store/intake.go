@@ -235,6 +235,37 @@ func (s *Store) busy(ctx context.Context, tx transaction, job Job) (bool, error)
 	return active > 0, err
 }
 
+// checkIssueFree returns jobs.ErrIssueTaken, naming the job, when another job
+// holds the job's issue: the index allows one job in an active state per
+// issue, and the job could not move to working beside it. It reads the same
+// states as the index, through FindActiveIssueJob.
+func checkIssueFree(ctx context.Context, q queries, job Job) error {
+	if job.IssueNumber == 0 {
+		return nil
+	}
+	holder, err := toJob(q.FindActiveIssueJob(ctx, sqlitedb.FindActiveIssueJobParams{Repo: job.Repo, IssueNumber: int64(job.IssueNumber)}))
+	if errors.Is(err, ErrNotFound) || (err == nil && holder.ID == job.ID) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return &jobs.IssueTakenError{JobID: holder.ID, Repo: holder.Repo, IssueNumber: holder.IssueNumber}
+}
+
+// issueTaken turns the index's refusal into jobs.ErrIssueTaken naming the
+// job that holds the issue, which it looks up after the write rolled back.
+func (s *Store) issueTaken(ctx context.Context, jobID string) error {
+	job, err := s.Job(ctx, jobID)
+	if err != nil {
+		return err
+	}
+	if err := checkIssueFree(ctx, s.pool, job); err != nil {
+		return err
+	}
+	return jobs.ErrIssueTaken
+}
+
 // JobBySourceKey finds the job that a piece of intake went to.
 func (s *Store) JobBySourceKey(ctx context.Context, key string) (Job, error) {
 	return jobForSourceKey(ctx, s.pool, key)

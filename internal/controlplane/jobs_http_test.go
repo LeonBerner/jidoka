@@ -1009,3 +1009,34 @@ func TestJobsCarryTheirPullRequestLink(t *testing.T) {
 		}
 	}
 }
+
+func TestRerunAndReplyRefuseWhenAnotherJobHoldsTheIssue(t *testing.T) {
+	f := newFixture(t)
+	issueJob := func(key string) jobstore.Job {
+		job, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "owner/repo", Title: "T", Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: key, IssueNumber: 42})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return job
+	}
+	a := issueJob("issue-a")
+	if _, _, err := f.store.Apply(t.Context(), a.ID, jobs.CannotRun{}); err != nil {
+		t.Fatal(err)
+	}
+	b := issueJob("issue-b")
+
+	check := func(what string, err error) {
+		t.Helper()
+		if codeOf(err) != connect.CodeFailedPrecondition {
+			t.Fatalf("%s: err = %v, want failed_precondition", what, err)
+		}
+		message := err.Error()
+		if !strings.Contains(message, b.ID) || !strings.Contains(message, "owner/repo#42") || strings.Contains(message, "UNIQUE") || strings.Contains(message, "constraint") {
+			t.Fatalf("%s: message = %q", what, message)
+		}
+	}
+	_, err := f.rerunJob(t, a.ID, "", f.token)
+	check("rerun", err)
+	_, err = f.replyJob(t, a.ID, "again", f.token)
+	check("reply", err)
+}

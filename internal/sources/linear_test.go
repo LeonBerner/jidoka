@@ -19,6 +19,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/orchestrator"
 )
 
 const appUser = "app-user"
@@ -1783,5 +1784,50 @@ func TestACommentIDIsAStableVersion4UUID(t *testing.T) {
 	}
 	if !regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`).MatchString(id) {
 		t.Fatalf("commentID = %q, want a UUID in v4 format", id)
+	}
+}
+
+// refusingReplies is an orchestrator that refuses a reply with err while err is set.
+type refusingReplies struct {
+	orchestrator.Orchestrator
+	err error
+}
+
+func (r *refusingReplies) Signal(ctx context.Context, jobID string, signal orchestrator.Signal) (jobstore.Job, error) {
+	if _, reply := signal.(orchestrator.Reply); reply && r.err != nil {
+		return jobstore.Job{}, r.err
+	}
+	return r.Orchestrator.Signal(ctx, jobID, signal)
+}
+
+// A reply to a job whose issue another job holds waits for a later poll, as
+// one to a job that is still running does.
+func TestRepliesWaitWhileAnotherJobHoldsTheIssue(t *testing.T) {
+	for name, refusal := range map[string]error{
+		"still working": jobs.ErrStillWorking,
+		"issue taken":   &jobs.IssueTakenError{JobID: "j_other", Repo: "owner/repo", IssueNumber: 7},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := newPolling(t)
+			job := p.started(t)
+			if _, _, err := p.store.Apply(t.Context(), job.ID, noChange("Which page?")); err != nil {
+				t.Fatal(err)
+			}
+			p.poll(t)
+			refuse := &refusingReplies{Orchestrator: p.poller.Intake.Orchestrator, err: refusal}
+			p.poller.Intake.Orchestrator = refuse
+			p.now = p.now.Add(time.Minute)
+			p.linear.reply("a1", "octo", "The checkout page.", p.now)
+			p.poll(t)
+			if got := p.state(t, job.ID); got != jobs.Done {
+				t.Fatalf("a refused reply ran the job: %q", got)
+			}
+			refuse.err = nil
+			p.now = p.now.Add(time.Minute)
+			p.poll(t)
+			if got := p.state(t, job.ID); got != jobs.Working {
+				t.Fatalf("the reply was lost: %q", got)
+			}
+		})
 	}
 }

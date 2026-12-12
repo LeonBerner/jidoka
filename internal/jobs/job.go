@@ -226,6 +226,10 @@ var (
 	// ErrStillWorking means the job, or another job of its automation, has a
 	// run going or about to, so it cannot run again yet.
 	ErrStillWorking = errors.New("the job is still running")
+	// ErrIssueTaken means another job holds the job's issue, so the job
+	// cannot run again until that one ends. The error is an *IssueTakenError
+	// that names the other job.
+	ErrIssueTaken = errors.New("another job is working on the issue")
 	// ErrNoCheckpoint means no saved checkpoint is there to resume from.
 	ErrNoCheckpoint = errors.New("no saved checkpoint is available to resume from")
 	// ErrStale means the job changed since the caller listed it.
@@ -249,3 +253,17 @@ func (e *IllegalError) Error() string {
 }
 
 func (e *IllegalError) Unwrap() error { return e.Reason }
+
+// IssueTakenError is ErrIssueTaken with the job that holds the issue.
+type IssueTakenError struct {
+	JobID       string
+	Repo        string
+	IssueNumber int
+}
+
+func (e *IssueTakenError) Error() string {
+	return fmt.Sprintf("job %s is already working on %s#%d; reply there, or cancel it first", e.JobID, e.Repo, e.IssueNumber)
+}
+
+// Is makes errors.Is(err, ErrIssueTaken) true.
+func (e *IssueTakenError) Is(target error) bool { return target == ErrIssueTaken }

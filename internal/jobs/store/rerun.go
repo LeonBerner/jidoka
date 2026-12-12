@@ -33,20 +33,30 @@ func (s *Store) RerunFromStep(ctx context.Context, jobID, by, fromStep string) (
 // once. One whose run is queued, running or paused at a gate keeps them for
 // its next run, and a run that ends meanwhile runs the job again instead of
 // ending it. It returns jobs.ErrStillWorking for a job that ended while a run
-// of it, or of another job of its automation, is still going.
+// of it, or of another job of its automation, is still going, and
+// jobs.ErrIssueTaken, naming the job, when another job holds its issue.
 func (s *Store) Reply(ctx context.Context, jobID, by string, comments []jobs.Comment) (Job, error) {
 	job, err := s.applyLocked(ctx, jobID, s.now(), func(tx transaction, job Job) (jobs.Event, error) {
+		if err := checkIssueFree(ctx, tx, job); err != nil {
+			return nil, err
+		}
 		busy, err := s.busy(ctx, tx, job)
 		return jobs.Reply{By: by, Comments: comments, Busy: busy}, err
 	})
 	if err != nil && isScheduleActiveUniqueViolation(err) {
 		return Job{}, jobs.ErrStillWorking
 	}
+	if err != nil && isIssueActiveUniqueViolation(err) {
+		return Job{}, s.issueTaken(ctx, jobID)
+	}
 	return job, err
 }
 
 func (s *Store) runAgain(ctx context.Context, jobID string, event jobs.RunAgain) (Job, error) {
 	job, err := s.applyLocked(ctx, jobID, s.now(), func(tx transaction, job Job) (jobs.Event, error) {
+		if err := checkIssueFree(ctx, tx, job); err != nil {
+			return nil, err
+		}
 		var err error
 		if event.Busy, err = s.busy(ctx, tx, job); err != nil {
 			return nil, err
@@ -58,6 +68,9 @@ func (s *Store) runAgain(ctx context.Context, jobID string, event jobs.RunAgain)
 	})
 	if err != nil && isScheduleActiveUniqueViolation(err) {
 		return Job{}, jobs.ErrStillWorking
+	}
+	if err != nil && isIssueActiveUniqueViolation(err) {
+		return Job{}, s.issueTaken(ctx, jobID)
 	}
 	return job, err
 }
