@@ -9,7 +9,7 @@ import type { StepStateName } from "@/step-log";
 import { connectFailure, mockApi } from "./test-api";
 import { active, buttonNamed, click, eventually, found, press, query, queryAll, render, selectTab, setValue, signedOut, staticHtml, visit } from "./test-dom";
 import { scanned } from "./test-files";
-import { JobService, RunService, JobState, RunState, StepState, StepKind, GateDecision, HistoryKind, PullRequestState, MergeDecision, MergeRisk, UserRole, job, run, step, historyEntry, figures, child, pipelineStep, getJob, runEvents, stepStarted, processOutput, at, utf8, type Friendly, type GetJobResponse, type PullRequestSchema, type RunEvent, type StepResult, type StepResultSchema } from "./test-fixtures";
+import { JobService, RunService, JobState, RunState, StepState, StepKind, GateDecision, HistoryKind, PullRequestState, MergeDecision, MergeRisk, UserRole, job, run, step, historyEntry, figures, child, pipelineStep, getJob, queueWait, runEvents, stepStarted, processOutput, at, utf8, type Friendly, type GetJobResponse, type PullRequestSchema, type RunEvent, type StepResult, type StepResultSchema } from "./test-fixtures";
 
 const now = new Date().toISOString();
 const baseJob = { id: "j_1", title: "Fix the toasts", repository: "owner/repo", pipeline: "default", createdAt: now, updatedAt: now };
@@ -266,7 +266,7 @@ test("Cancel job asks in place, Escape backs out, and confirming cancels the job
   expect(refreshes(), "a failed cancel changes nothing, so the job is not read again").toBe(1);
 });
 
-test("JobPage reads the job when its stream names a change, and never on a timer", async () => {
+test("JobPage reads the job when its stream names a change, and a job that is not queued never on a timer", async () => {
   // The page's timers of the old poll are held, not run, until the test advances the clock.
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   onTestFinished(() => { vi.useRealTimers(); });
@@ -304,6 +304,32 @@ test("JobPage reads the job when its stream names a change, and never on a timer
   expect(loads().length).toBe(3);
   expect(badge()).toMatch(/Running/);
   expect(runsShown()).toStrictEqual(["Run 2", "Run 1Succeeded (closed)"]);
+});
+
+test("JobPage reads a queued job again every 2 seconds, so why it waits stays current, until a runner takes it", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  onTestFinished(() => { vi.useRealTimers(); });
+  const queued = run({ id: "run_1", state: RunState.QUEUED });
+  const replies = [
+    detail({ state: JobState.QUEUED }, { runs: [queued], wait: queueWait({ case: "runnersBusy", value: { runners: ["mac-1"] } }) }),
+    detail({ state: JobState.QUEUED }, { runs: [queued], wait: queueWait() }),
+    detail({ state: JobState.RUNNING }, { runs: [run({ id: "run_1", state: RunState.RUNNING, startedAt: now })] }),
+  ];
+  let next = 0;
+  const api = jobApi().on(JobService.method.getJob, () => replies[Math.min(next++, replies.length - 1)]);
+  await render(React.createElement(JobPage, { jobID: "j_1" }));
+  const loads = () => api.calls(JobService.method.getJob).length;
+  await eventually(() => expect(query("[data-wait-reason]").dataset.waitReason).toBe("runnersBusy"));
+
+  await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+  await eventually(() => expect(query("[data-wait-clear]").textContent).toBe("Nothing holds it back. A runner takes it within seconds."));
+  expect(loads(), "the queued job was asked for again after 2 seconds").toBe(2);
+
+  await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+  await eventually(() => expect(query("[data-job-head] [data-slot=status-badge]").textContent).toMatch(/Running/));
+  expect(document.querySelector("[data-why-it-waits]"), "a running job does not wait").toBe(null);
+  await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+  expect(loads(), "once a runner took it, nothing asks for it on a timer").toBe(3);
 });
 
 test("JobPage aborts the read of a job it leaves, and says what went wrong with a read that failed", async () => {
@@ -925,28 +951,45 @@ test("every job and step state reads as its andon state, word and icon", async (
 test("a job with no run yet says so, what it waits for, and the steps it will run", async () => {
   const html = staticView(detail({ state: JobState.QUEUED }, { runs: [], steps: pipelineOf("checkout", "implement") }));
   expect(html).toMatch(/<div data-no-run="true"[^>]*><p[^>]*>No run yet\. The first run shows here once a runner takes the job\.<\/p>/);
-  expect(html).toMatch(/<h2 id="job-queued"[^>]*><svg[^>]*lucide-clock[^>]*>.*?<\/svg>Waiting for a runner<\/h2>/);
+  expect(html).toMatch(/<section data-why-it-waits="true"[^>]*><header[^>]*><svg[^>]*lucide-clock[^>]*>.*?<\/svg><h2[^>]*>Why it waits<\/h2><\/header>/);
+  expect(html, "with no reason, it says a runner takes it at once").toMatch(/<p data-wait-clear="true"[^>]*>Nothing holds it back\. A runner takes it within seconds\.<\/p>/);
   expect(html, "a screen with data shows no figure").not.toMatch(/data-slot="figure"/);
   expect(html).toMatch(/<ol data-steps="true" aria-label="Planned steps"/);
   expect(html, "a planned step is pending and opens nothing").toMatch(/<li data-step="checkout" data-state="pending"[^>]*><div class/);
   expect(html, "and nothing has a step to show").not.toMatch(/data-step-panel/);
 });
 
-test("a queued job says what it waits for: a place in its project, or a runner with its labels", async () => {
+test("a queued job says why it waits, with the fix for each reason, the way to the runners and when it fails", async () => {
   jobApi();
   const queued = run({ id: "run_1", state: RunState.QUEUED });
-  const page = (init: Parameters<typeof job>[0]) => detail({ state: JobState.QUEUED, ...init }, { runs: [queued] });
+  const page = (wait: GetJobResponse["wait"]) => detail({ state: JobState.QUEUED, runsOn: ["gpu", "linux"] }, { runs: [queued], wait });
+  const reasons = () => queryAll("[data-why-it-waits] [data-wait-reason]").map(row => [row.dataset.waitReason, query("[data-andon]", row).dataset.andon, row.textContent]);
 
-  await render(React.createElement(JobView, { detail: page({ waitingForProjectCap: 2 }) }));
+  await render(React.createElement(JobView, { detail: page(queueWait(
+    { case: "projectCap", value: { repository: "owner/repo", cap: 2, held: 2 } },
+    { case: "runnersBusy", value: { runners: ["mac-1"] } },
+  )) }));
   expect(query("[data-run-status]").textContent).toBe("Waiting for a place: owner/repo runs at most 2 jobs at once");
-  expect(query("#job-queued").textContent).toBe("Waiting for a place: owner/repo runs at most 2 jobs at once");
-  expect(document.querySelector('[data-slot="banner"], [data-slot="notice"]'), "a full project is no problem to fix").toBe(null);
+  expect(reasons(), "what clears by itself has the queued lamp").toStrictEqual([
+    ["projectCap", "queued", "owner/repo is at its project cap: its jobs hold 2 of 2 placesIt starts when one of the project’s jobs stops"],
+    ["runnersBusy", "queued", "Every runner that could take it is busy: mac-1It starts when it finishes a run"],
+  ]);
+  expect(query<HTMLAnchorElement>("[data-why-it-waits] a").getAttribute("href")).toBe("#/runners");
+  expect(query("[data-why-it-waits] a").textContent).toBe("See runners");
+  expect(document.querySelector("[data-wait-fails-at]"), "a run with no queue timeout never fails for waiting").toBe(null);
+  expect(document.querySelector('[data-slot="banner"], [data-slot="notice"]'), "said once, in the panel").toBe(null);
 
-  await render(React.createElement(JobView, { detail: page({ runsOn: ["gpu", "linux"] }) }));
-  expect(query("[data-run-status]").textContent, "a job its cap does not hold back waits for a runner").toBe("Waiting for a runner");
-  expect(query("[data-queued]").textContent).toBe("Waiting for a runnerIt needs a runner labelled gpulinux");
-  expect(queryAll("[data-queued] [data-runner-label]").map(label => label.textContent)).toStrictEqual(["gpu", "linux"]);
-  expect(document.querySelector("[data-job-facts] [data-runner-label]"), "said once, where it waits").toBe(null);
+  const failsAt = new Date(Date.now() + 25 * 60_000);
+  const lacking = queueWait({ case: "runnerLacks", value: { labels: ["gpu"] } });
+  lacking.failsAt = at(failsAt);
+  await render(React.createElement(JobView, { detail: page(lacking) }));
+  expect(query("[data-run-status]").textContent).toBe("Waiting for a runner with label gpu");
+  expect(reasons(), "what a person has to fix has the attention lamp").toStrictEqual([
+    ["runnerLacks", "attention", "No online runner has label gpuAdd it to a runner in runner.yaml and restart the runner"],
+  ]);
+  const clock = failsAt.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  expect(query("[data-wait-fails-at]").textContent).toMatch(new RegExp(`^If no runner takes it by (.+, )?${clock}, the job fails$`));
+  expect(queryAll("[data-job-facts] [data-runner-label]").map(label => label.textContent), "its labels are among its facts").toStrictEqual(["gpu", "linux"]);
 });
 
 // The token layer is styles.css. A job screen that writes its own colour or

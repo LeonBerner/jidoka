@@ -310,10 +310,6 @@ func (s *Server) automationMessages(ctx context.Context) ([]*jidokav1.Automation
 	if err != nil {
 		return nil, err
 	}
-	held, err := s.places(ctx)
-	if err != nil {
-		return nil, err
-	}
 	users, err := s.identity.ListUsers(ctx)
 	if err != nil {
 		return nil, err
@@ -345,7 +341,7 @@ func (s *Server) automationMessages(ctx context.Context) ([]*jidokav1.Automation
 			Paused:    status.Paused,
 		}
 		if last := status.LastJob; last != nil {
-			job := s.jobMessage(last.Job, jobStateOf(last.Job.State, running[last.ID]), effectiveRunsOnFrom(loaded, last.Job), held)
+			job := s.jobMessage(last.Job, jobStateOf(last.Job.State, running[last.ID]), effectiveRunsOnFrom(loaded, last.Job))
 			automation.LastJob = &jidokav1.LastJob{Job: job, Outcome: last.Outcome}
 		}
 		automations = append(automations, automation)

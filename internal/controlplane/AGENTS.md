@@ -65,7 +65,9 @@ The control plane's HTTP server, and the web app it embeds.
   Connect client in an effect ([ADR 0006](../../docs/adr/0006-server-state-in-query-cache.md)).
   The one exception is `src/live.ts`, the only place that opens a stream: `WatchJobs` and
   `WatchJob` say which reads of jobs went stale and the cache asks for them again, so job
-  screens do not poll. Fleet, automations and setup still poll with `refetchInterval`.
+  screens do not poll, but for the one queued job a page or the Jobs preview shows: why it waits
+  turns on the runners, which no stream announces, so `useJob` reads it again every 2 s while it is
+  queued. Fleet, automations and setup still poll with `refetchInterval`.
 - `GetJob` lists a job's `deliveries`: outbox rows not yet delivered or ended with an error
   ([ADR 0010](../../docs/adr/0010-transactional-outbox.md)). The job page shows those that failed
   or were given up on. A delivery that fails, is retried or is given up on reports its job

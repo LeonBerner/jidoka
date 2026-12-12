@@ -842,7 +842,7 @@ func TestReloadGetJobWaitingForHonorsTheFactoryTheRunWasQueuedWith(t *testing.T)
 
 	waitingFor := func(id string) []string {
 		t.Helper()
-		return rf.jobDetail(t, id).WaitingForHarnesses
+		return lacking(rf.jobDetail(t, id)).GetHarnesses()
 	}
 
 	// Queue three jobs before reload.

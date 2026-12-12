@@ -10,8 +10,9 @@ import { describeError, SignedOutError, transport } from "./client";
 // A read that was answered a moment ago is shown at once and asked again in the
 // background whenever a screen opens, because the control plane changes under
 // us: runs finish, runners come and go. So nothing is fresh (staleTime 0). Jobs
-// are kept current by the streams in live.ts, and the fleet, the automations and
-// the setup through refetchInterval on their own query.
+// are kept current by the streams in live.ts, and the fleet, the automations,
+// the setup and a queued job on screen through refetchInterval on their own
+// query.
 // Unused answers are kept for five minutes, long enough to go Jobs, a job and
 // back, or between Settings pages, and short enough that a screen opened after
 // a long absence starts from a skeleton and not from yesterday. A failed read
@@ -84,8 +85,9 @@ export function errorText(failure: unknown): string {
 
 // pollEvery is a refetchInterval: ask again every millis. A query that was
 // refused for lack of a sign-in stops. Only what no stream announces is polled:
-// the fleet, the automations and the setup. Jobs are read when live.ts hears
-// that they changed.
+// the fleet, the automations, the setup, and why a queued job on screen waits,
+// which turns on the runners (job/use-job.ts). Every other read of a job is
+// made when live.ts hears that it changed.
 export function pollEvery(millis: number) {
   return ({ state }: { state: { error: unknown } }): number | false => state.error instanceof SignedOutError ? false : millis;
 }

@@ -6008,9 +6008,18 @@
             "name": "merge"
           }
         ],
-        "waitingForHarnesses": [
-          "codex"
-        ]
+        "wait": {
+          "reasons": [
+            {
+              "runnerLacks": {
+                "harnesses": [
+                  "codex"
+                ]
+              }
+            }
+          ],
+          "failsAt": "2026-06-01T12:48:10Z"
+        }
       }
     },
     "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"j_fresh\"}": {

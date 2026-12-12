@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import React from "react";
 import { staticHtml } from "./test-dom";
-import { getJob, Isolation, job, JobListView, JobService, JobState, pipelineStep, run, runner, runnerJob, RunState, StepState } from "./test-fixtures";
+import { getJob, Isolation, job, JobListView, JobService, JobState, pipelineStep, queueWait, run, runner, runnerJob, RunState, StepState } from "./test-fixtures";
 import { JobsPage } from "@/jobs/jobs-page";
 import { JobView } from "@/job/page";
 
@@ -35,26 +35,18 @@ test("a run that saved its change as a patch offers it from the job page", () =>
   expect(page(false), "a run with no patch offers none").not.toMatch(/data-run-patch/);
 });
 
-test("a queued job names the harness no online runner has", () => {
+test("a queued job names the harness, label or isolation no online runner has", () => {
   const now = new Date().toISOString();
-  const queued = job({ id: "j_1", title: "Review it", repository: "owner/repo", pipeline: "review", state: JobState.QUEUED, createdAt: now, updatedAt: now });
+  const queued = job({ id: "j_1", title: "Review it", repository: "owner/repo", pipeline: "review", state: JobState.QUEUED, createdAt: now, updatedAt: now, runsOn: ["arm64", "macos"] });
   const waiting = run({ id: "run_1", state: RunState.QUEUED });
-  const page = (waitingForHarnesses?: string[]) => staticHtml(React.createElement(JobView, { detail: getJob({ job: queued, runs: [waiting], waitingForHarnesses }) }));
-  expect(page(["codex"])).toMatch(/Waiting for a runner with Codex/);
-  expect(page(["codex"])).toMatch(/No online runner has Codex, which this job’s agents run, so it cannot start/);
-  expect(page(undefined)).toMatch(/Waiting for a runner</);
-  expect(page(undefined)).not.toMatch(/data-slot="notice"/);
+  const page = (lacks: { harnesses?: string[]; labels?: string[]; isolation?: Isolation }) => staticHtml(React.createElement(JobView, { detail: getJob({ job: queued, runs: [waiting], wait: queueWait({ case: "runnerLacks", value: lacks }) }) }));
 
-  const labelled = job({ id: "j_1", title: "Review it", repository: "owner/repo", pipeline: "review", state: JobState.QUEUED, createdAt: now, updatedAt: now, runsOn: ["arm64", "macos"] });
-  const labelOnly = staticHtml(React.createElement(JobView, { detail: getJob({ job: labelled, runs: [waiting], waitingForLabels: ["arm64"] }) }));
-  expect(labelOnly).toMatch(/Waiting for a runner with label arm64/);
-  expect(labelOnly).toMatch(/No online runner has label arm64, which this job targets, so it cannot start/);
-  expect(labelOnly).toMatch(/data-queued.*It needs a runner labelled <span[^>]*data-runner-label="true">arm64<\/span><span[^>]*data-runner-label="true">macos<\/span>/);
-  expect(labelOnly, "while it waits, its labels are where it says what it waits for").not.toMatch(/<dt[^>]*>Runs on<\/dt>/);
-
-  const sealed = staticHtml(React.createElement(JobView, { detail: getJob({ job: queued, runs: [waiting], waitingForIsolation: Isolation.GVISOR }) }));
-  expect(sealed).toMatch(/Waiting for a runner with at least gVisor isolation/);
-  expect(sealed).toMatch(/No online runner gives at least gVisor isolation, which this job’s pipeline needs, so it cannot start/);
-  const everything = staticHtml(React.createElement(JobView, { detail: getJob({ job: queued, runs: [waiting], waitingForHarnesses: ["codex"], waitingForIsolation: Isolation.GVISOR }) }));
-  expect(everything).toMatch(/No online runner has Codex and at least gVisor isolation, which this job requires, so it cannot start/);
+  const codex = page({ harnesses: ["codex"] });
+  expect(codex).toMatch(/data-run-status[^>]*>.*Waiting for a runner with Codex</);
+  expect(codex).toMatch(/data-wait-reason="runnerLacks".*No online runner has Codex<\/p><p[^>]*>Install it on a runner and restart the runner</);
+  expect(page({ labels: ["arm64"] })).toMatch(/No online runner has label arm64<\/p><p[^>]*>Add it to a runner in runner\.yaml and restart the runner</);
+  expect(page({ isolation: Isolation.GVISOR })).toMatch(/No online runner gives at least gVisor isolation<\/p><p[^>]*>Connect a runner that gives it, or lower the pipeline’s isolation</);
+  expect(page({ harnesses: ["codex"], isolation: Isolation.GVISOR })).toMatch(/No online runner has Codex and at least gVisor isolation<\/p><p[^>]*>Configure a runner with them and restart the runner</);
+  expect(codex, "the panel says it, and no notice says it again").not.toMatch(/data-slot="notice"/);
+  expect(codex, "its labels are among its facts").toMatch(/<dt[^>]*>Runs on<\/dt>/);
 });

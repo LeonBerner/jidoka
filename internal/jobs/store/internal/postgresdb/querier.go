@@ -99,8 +99,6 @@ type Querier interface {
 	ListMergedJobs(ctx context.Context, arg ListMergedJobsParams) ([]ListMergedJobsRow, error)
 	// The jobs whose pull request was open when it was last looked at.
 	ListOpenPRJobs(ctx context.Context, arg ListOpenPRJobsParams) ([]Job, error)
-	// How many jobs of each project, by its name in lower case, hold one of its places.
-	ListPlaces(ctx context.Context) ([]ListPlacesRow, error)
 	// The jobs whose runs keep all their blobs: working, waiting or in review, or waiting at a gate.
 	ListProtectedJobs(ctx context.Context, arg ListProtectedJobsParams) ([]string, error)
 	// Every repository a job was made for, which the dashboard offers as a filter.

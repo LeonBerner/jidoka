@@ -1,7 +1,7 @@
 // The Jobs list beside its preview, as an operator uses it: what it asks the
 // control plane for, how views and filters narrow it, how a view is saved, how
 // J, K, Enter and a click move between jobs, and what it keeps between visits.
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 import React, { act } from "react";
 import { JobsPage } from "@/jobs/jobs-page";
 import * as c from "./test-fixtures";
@@ -175,14 +175,21 @@ test("clicking a row shows it in the preview, and clicking it again opens it", a
   expect(selectedRow()).toBe("j_running");
 });
 
-test("a queued job held back by its project's cap says so beside the list", async () => {
-  serve([job("j_held", "Held back", JobState.QUEUED, { waitingForProjectCap: 2 }), job("j_next", "Next for a runner", JobState.QUEUED, { createdAt: at(40) })]);
+test("a queued job says why it waits beside the list", async () => {
+  const held = job("j_held", "Held back", JobState.QUEUED);
+  details.j_held = c.getJob({ job: held, steps: pipeline, wait: c.queueWait({ case: "projectCap", value: { repository: "acme/api", cap: 2, held: 2 } }) });
+  onTestFinished(() => { delete details.j_held; });
+  serve([held, job("j_next", "Next for a runner", JobState.QUEUED, { createdAt: at(40) }), jobs[3]]);
   await showJobs();
   await pick("j_held");
-  await eventually(() => expect(query("[data-waiting-for-place]", preview()).textContent).toBe("Waiting for a place: acme/api runs at most 2 jobs at once"));
+  await eventually(() => expect(queryAll("[data-why-it-waits] [data-wait-reason]", preview()).map(row => row.textContent)).toStrictEqual(["acme/api is at its project cap: its jobs hold 2 of 2 placesIt starts when one of the project’s jobs stops"]));
+  expect(query("[data-why-it-waits] a", preview()).getAttribute("href")).toBe("#/runners");
   await pick("j_next");
   await eventually(() => expect(query("h2", preview()).textContent).toBe("Next for a runner"));
-  expect(preview().querySelector("[data-waiting-for-place]"), "a job no cap holds back says nothing of one").toBe(null);
+  expect(query("[data-why-it-waits] [data-wait-clear]", preview()).textContent, "a job nothing holds back says a runner takes it").toBe("Nothing holds it back. A runner takes it within seconds.");
+  await pick("j_running");
+  await eventually(() => expect(query("h2", preview()).textContent).toBe("Center the toasts"));
+  expect(preview().querySelector("[data-why-it-waits]"), "a running job does not wait").toBe(null);
 });
 
 test("a live job's row lights a lamp for each step, from its latest attempt and the step its runner is on", async () => {

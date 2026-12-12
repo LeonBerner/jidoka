@@ -1602,39 +1602,6 @@ func (q *Queries) ListOpenPRJobs(ctx context.Context, arg ListOpenPRJobsParams) 
 	return items, nil
 }
 
-const listPlaces = `-- name: ListPlaces :many
-SELECT LOWER(repo) AS repo, COUNT(*) AS held FROM jobs WHERE holds_place = 1 GROUP BY LOWER(repo)
-`
-
-type ListPlacesRow struct {
-	Repo string
-	Held int64
-}
-
-// How many jobs of each project, by its name in lower case, hold one of its places.
-func (q *Queries) ListPlaces(ctx context.Context) ([]ListPlacesRow, error) {
-	rows, err := q.db.QueryContext(ctx, listPlaces)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListPlacesRow
-	for rows.Next() {
-		var i ListPlacesRow
-		if err := rows.Scan(&i.Repo, &i.Held); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listProtectedJobs = `-- name: ListProtectedJobs :many
 SELECT id FROM jobs
 WHERE state IN (?1, ?2, ?3) OR gate_waiting_since IS NOT NULL OR COALESCE(gate_step, '') <> ''

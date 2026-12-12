@@ -139,10 +139,6 @@ func (a jobAPI) ListJobs(ctx context.Context, request *connect.Request[jidokav1.
 	if err != nil {
 		return nil, apiError(err)
 	}
-	held, err := s.places(ctx)
-	if err != nil {
-		return nil, apiError(err)
-	}
 	loaded := s.state().factory
 	response := &jidokav1.ListJobsResponse{
 		Total:   int32(page.Total),
@@ -167,7 +163,7 @@ func (a jobAPI) ListJobs(ctx context.Context, request *connect.Request[jidokav1.
 		response.DoneLimit = new(int32(*page.DoneLimit))
 	}
 	for _, record := range page.Jobs {
-		response.Jobs = append(response.Jobs, s.jobMessage(record, jobStateOf(record.State, running[record.ID]), effectiveRunsOnFrom(loaded, record), held))
+		response.Jobs = append(response.Jobs, s.jobMessage(record, jobStateOf(record.State, running[record.ID]), effectiveRunsOnFrom(loaded, record)))
 	}
 	return connect.NewResponse(response), nil
 }
@@ -199,13 +195,9 @@ func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.Ge
 	if err != nil {
 		return nil, apiError(err)
 	}
-	held, err := s.places(ctx)
-	if err != nil {
-		return nil, apiError(err)
-	}
 	loaded := s.factoryForJob(ctx, record, history)
 	response := &jidokav1.GetJobResponse{
-		Job:      s.jobMessage(record, jobStateOf(record.State, anyRunning(history)), effectiveRunsOnFrom(loaded, record), held),
+		Job:      s.jobMessage(record, jobStateOf(record.State, anyRunning(history)), effectiveRunsOnFrom(loaded, record)),
 		Figures:  figuresMessage(figures),
 		Steps:    pipelineSteps(pipelineStepsFrom(loaded, record.Agent, record.Harness, record.Model)),
 		Children: children,
@@ -234,12 +226,6 @@ func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.Ge
 			return nil, apiError(err)
 		}
 		response.Wait = queueWait(wait)
-		for _, reason := range wait.Reasons {
-			if lacks, ok := reason.(engine.RunnerLacks); ok {
-				response.WaitingForHarnesses, response.WaitingForLabels = lacks.Harnesses, lacks.Labels
-				response.WaitingForIsolation = neededIsolation(lacks.Isolation)
-			}
-		}
 	}
 	return connect.NewResponse(response), nil
 }
@@ -442,11 +428,7 @@ func (s *Server) jobFor(ctx context.Context, record jobstore.Job) (*jidokav1.Job
 	if err != nil {
 		return nil, err
 	}
-	held, err := s.places(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return s.jobMessage(record, jobStateOf(record.State, anyRunning(history)), effectiveRunsOnFrom(s.factoryForJob(ctx, record, history), record), held), nil
+	return s.jobMessage(record, jobStateOf(record.State, anyRunning(history)), effectiveRunsOnFrom(s.factoryForJob(ctx, record, history), record)), nil
 }
 
 func anyRunning(history []runstore.Run) bool {
@@ -458,7 +440,7 @@ func anyRunning(history []runstore.Run) bool {
 	return false
 }
 
-func (s *Server) jobMessage(record jobstore.Job, state jidokav1.JobState, runsOn []string, held places) *jidokav1.Job {
+func (s *Server) jobMessage(record jobstore.Job, state jidokav1.JobState, runsOn []string) *jidokav1.Job {
 	job := &jidokav1.Job{
 		Id:         record.ID,
 		Title:      record.Title,
@@ -477,7 +459,6 @@ func (s *Server) jobMessage(record jobstore.Job, state jidokav1.JobState, runsOn
 		UpdatedAt:  timestamp(record.UpdatedAt),
 		ParentId:   record.ParentJobID,
 	}
-	job.WaitingForProjectCap = held.waitingFor(record, state)
 	if gate := record.Gate; gate != nil {
 		job.Gate = &jidokav1.Gate{
 			Step:         gate.Step,

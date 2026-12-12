@@ -358,7 +358,7 @@ func TestGetJobReturnsTheWholeJobPage(t *testing.T) {
 	if detail.Figures.Tokens != 900 || detail.Figures.GetCostUsd() != 0.25 || detail.Figures.Elapsed == nil {
 		t.Fatalf("figures = %v", detail.Figures)
 	}
-	if len(detail.WaitingForHarnesses) != 0 || len(detail.WaitingForLabels) != 0 || len(detail.Children) != 0 {
+	if detail.Wait != nil || len(detail.Children) != 0 {
 		t.Fatalf("detail = %v", detail)
 	}
 

@@ -60,15 +60,11 @@ func TestAProjectAtItsCapHoldsBackItsNextJobButNoOtherProjects(t *testing.T) {
 	if got := claimedJob(t, store, oneAtOnce); got != "" {
 		t.Fatalf("claimed %s while its project was at its cap", got)
 	}
-	held, err := store.Places(t.Context())
-	if err != nil || held["owner/repo"] != 1 || held["owner/other"] != 1 {
-		t.Fatalf("places = %v, err = %v; want one held in each project", held, err)
+	if wait, err := store.WaitsForPlace(t.Context(), reload(t, store, second.ID), oneAtOnce); err != nil || wait == nil || *wait != (PlaceWait{Repo: "Owner/Repo", Cap: 1, Held: 1}) {
+		t.Fatalf("the waiting job waits for %+v (err %v), want the cap of 1 with its one place held", wait, err)
 	}
-	if limit := oneAtOnce.WaitsFor(reload(t, store, second.ID), held); limit != 1 {
-		t.Fatalf("the waiting job waits for a cap of %d, want 1", limit)
-	}
-	if limit := oneAtOnce.WaitsFor(reload(t, store, first.ID), held); limit != 0 {
-		t.Fatalf("the job that holds the place waits for a cap of %d", limit)
+	if wait, err := store.WaitsForPlace(t.Context(), reload(t, store, first.ID), oneAtOnce); err != nil || wait != nil {
+		t.Fatalf("the job that holds the place waits for %+v (err %v)", wait, err)
 	}
 
 	history, err := store.runs.ForJob(t.Context(), first.ID)
@@ -160,7 +156,7 @@ func TestClaimsAtOnceNeverTakeMoreThanAProjectsCap(t *testing.T) {
 	if claimed != limit {
 		t.Fatalf("claimed %d runs of a project capped at %d", claimed, limit)
 	}
-	if held, err := store.Places(t.Context()); err != nil || held["owner/repo"] != limit {
-		t.Fatalf("places = %v, err = %v", held, err)
+	if wait, err := store.WaitsForPlace(t.Context(), createJob(t, store, "late"), caps); err != nil || wait == nil || wait.Held != limit {
+		t.Fatalf("a new job waits for %+v (err %v), want every one of the %d places held", wait, err, limit)
 	}
 }

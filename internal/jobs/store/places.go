@@ -18,17 +18,6 @@ func (c ProjectCaps) Of(repo string) (int, bool) {
 	return limit, ok
 }
 
-// WaitsFor is the cap of job's project when the job waits for one of its
-// places: it holds none, and the project's jobs hold as many as its cap. It is
-// 0 when the job holds a place, or its project has no cap or a free place.
-func (c ProjectCaps) WaitsFor(job Job, held Places) int {
-	wait, _ := waitsForPlace(job, c, func() (int64, error) { return int64(held[strings.ToLower(job.Repo)]), nil })
-	if wait == nil {
-		return 0
-	}
-	return wait.Cap
-}
-
 // PlaceWait is a project cap a job waits for: the job holds none of its
 // project's places, and the project's jobs hold Held of them, as many as its
 // Cap or more.
@@ -58,23 +47,6 @@ func waitsForPlace(job Job, caps ProjectCaps, held func() (int64, error)) (*Plac
 		return nil, err
 	}
 	return &PlaceWait{Repo: job.Repo, Cap: limit, Held: int(count)}, nil
-}
-
-// Places is how many jobs of each project hold one of its places, by the
-// project's name in lower case.
-type Places map[string]int
-
-// Places reads how many jobs of each project hold one of its places.
-func (s *Store) Places(ctx context.Context) (Places, error) {
-	rows, err := s.pool.ListPlaces(ctx)
-	if err != nil {
-		return nil, err
-	}
-	held := make(Places, len(rows))
-	for _, row := range rows {
-		held[row.Repo] = int(row.Held)
-	}
-	return held, nil
 }
 
 // projectFull is a job whose project's jobs hold every place its cap allows,

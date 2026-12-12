@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { automation, figures, GateDecision, getJob, HistoryKind, job, JobListView, JobState, me as meMessage, pipelineStep, PullRequestState, run, runner, runnerJob, RunState, setupPage, stats, StepKind, StepState, UserRole } from "./test-fixtures";
+import { automation, figures, GateDecision, getJob, HistoryKind, job, JobListView, JobState, me as meMessage, pipelineStep, PullRequestState, queueWait, run, runner, runnerJob, RunState, setupPage, stats, StepKind, StepState, UserRole } from "./test-fixtures";
 import { detailIds, fleetFigures, headline, homeJobs, homeSections, lampsOf, lineRequest, shownRows, upNext, weekFigures } from "@/home/home";
 import { inboxItems } from "@/inbox";
 import { setupProblems } from "@/setup";
@@ -102,7 +102,7 @@ test("each row says what its job is doing, where it failed and what it cost", ()
   const jobs = homeJobs({ inbox, line, now });
   const details = new Map([
     ["j_failed", getJob({ job: failedJob, runs: [run({ state: RunState.FAILED, failedStep: "test", steps: [{ name: "checkout" }, { name: "test", state: StepState.FAILED, error: "2 of 214 tests failed\nin internal/invoices" }] })] })],
-    ["j_queued_old", getJob({ job: line[0], waitingForHarnesses: ["codex"] })],
+    ["j_queued_old", getJob({ job: line[0], wait: queueWait({ case: "runnerLacks", value: { harnesses: ["codex"] } }) })],
     ["j_merged_today", getJob({ job: line[6], figures: figures({ costUsd: 1.7, elapsed: 586_900 }) })],
     ["j_done_today", getJob({ job: line[7], figures: figures({ tokens: 232_400n }) })],
   ]);
@@ -121,8 +121,9 @@ test("each row says what its job is doing, where it failed and what it cost", ()
 });
 
 test("a queued job held back by its project's cap says so", () => {
-  const capped = job({ id: "j_capped", state: JobState.QUEUED, repository: "acme/api", waitingForProjectCap: 2 });
-  const { onTheLine } = homeSections(homeJobs({ line: [capped], now }));
+  const capped = job({ id: "j_capped", state: JobState.QUEUED, repository: "acme/api" });
+  const detail = getJob({ job: capped, wait: queueWait({ case: "projectCap", value: { repository: "acme/api", cap: 2, held: 2 } }) });
+  const { onTheLine } = homeSections(homeJobs({ line: [capped], now }), { details: new Map([["j_capped", detail]]) });
   expect(onTheLine.rows[0].doing).toStrictEqual({ kind: "waiting", reason: "Waiting for a place: acme/api runs at most 2 jobs at once" });
 });
 

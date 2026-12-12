@@ -113,7 +113,7 @@ func TestQueuedRunsSayWhichHarnessTheyWaitFor(t *testing.T) {
 	}
 	waitingFor := func(id string) []string {
 		t.Helper()
-		return f.jobDetail(t, id).WaitingForHarnesses
+		return lacking(f.jobDetail(t, id)).GetHarnesses()
 	}
 	if got := blocked(); len(got) != 0 {
 		t.Fatalf("with no runner online the queue waits for any runner, not a harness: %+v", got)
@@ -207,7 +207,7 @@ func TestQueuedRunsSayWhichIsolationTheyWaitFor(t *testing.T) {
 	if blocked := listed.Queue.Blocked; len(blocked) != 1 || blocked[0].Isolation != jidokav1.Isolation_ISOLATION_GVISOR || len(blocked[0].Harnesses) != 0 || len(blocked[0].Labels) != 0 || blocked[0].Waiting != 1 {
 		t.Fatalf("blocked = %v, want 1 run waiting for gvisor", blocked)
 	}
-	if got := f.jobDetail(t, job.ID).WaitingForIsolation; got != jidokav1.Isolation_ISOLATION_GVISOR {
+	if got := lacking(f.jobDetail(t, job.ID)).GetIsolation(); got != jidokav1.Isolation_ISOLATION_GVISOR {
 		t.Fatalf("the job waits for %v, want gvisor", got)
 	}
 	if agents := check(f.getSetup(t, false), "Agents"); agents.Ok || !strings.Contains(agents.Detail, "untrusted needs isolation gvisor") || !strings.Contains(agents.Fix, "isolation") || strings.Contains(agents.Fix, "harness") {
@@ -268,7 +268,7 @@ func TestAHelloRecordsLabelsAndTheQueueSaysWhichLabelsARunWaitsFor(t *testing.T)
 	}
 
 	detail := f.jobDetail(t, iosJob.ID)
-	if !slices.Equal(detail.Job.RunsOn, []string{"arm64", "macos"}) || len(detail.WaitingForHarnesses) != 0 || !slices.Equal(detail.WaitingForLabels, []string{"arm64"}) {
+	if lacks := lacking(detail); !slices.Equal(detail.Job.RunsOn, []string{"arm64", "macos"}) || len(lacks.GetHarnesses()) != 0 || !slices.Equal(lacks.GetLabels(), []string{"arm64"}) {
 		t.Fatalf("detail = %v", detail)
 	}
 

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { child, historyEntry, HistoryKind, job, JobState, MergeDecision, MergeRisk, PullRequestState, runner, runnerJob } from "./test-fixtures";
-import { childState, failureReason, formatDuration, isFinished, jobsAtOnce, jobState, linkParts, mergeGate, mergeGateDecision, mergeGateRisk, noPullRequest, prChip, prLink, prState, prSummary, runningJobs, sourceLabel, sourceLink, sourceLinkText, stateLabels, waitingForPlace } from "@/jobs";
+import { childState, failureReason, formatDuration, isFinished, jobsAtOnce, jobState, linkParts, mergeGate, mergeGateDecision, mergeGateRisk, noPullRequest, prChip, prLink, prState, prSummary, runningJobs, sourceLabel, sourceLink, sourceLinkText, stateLabels } from "@/jobs";
 
 test("job states read as the UI's job states, keeping waiting and pr_ready distinct from done", () => {
   expect(jobState(job({ state: JobState.QUEUED }))).toBe("queued");
@@ -80,9 +80,7 @@ test("a failed job's reason is the last thing Jidoka said", () => {
   expect(failureReason()).toBe("");
 });
 
-test("a job held back by its project's cap says the project runs as many jobs as it allows", () => {
-  expect(waitingForPlace(job({ repository: "owner/repo", waitingForProjectCap: 1 }))).toBe("Waiting for a place: owner/repo runs at most 1 job at once");
-  expect(waitingForPlace(job({ repository: "owner/repo", waitingForProjectCap: 3 }))).toBe("Waiting for a place: owner/repo runs at most 3 jobs at once");
+test("a project's cap says how many of its jobs run at once", () => {
   expect(jobsAtOnce(1)).toBe("1 job at once");
   expect(jobsAtOnce(12)).toBe("12 jobs at once");
 });

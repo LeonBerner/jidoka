@@ -1,5 +1,6 @@
 // How a change to a job reaches the screen: two Connect server streams, and no
-// polling. This is the one place the app opens a stream, and so the one
+// polling, but for a queued job on screen, whose wait turns on the runners
+// (job/use-job.ts). This is the one place the app opens a stream, and so the one
 // exception to reading only through the cache: a stream is not a read, it only
 // says which reads have gone stale, and the cache asks for them again.
 //

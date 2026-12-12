@@ -360,7 +360,11 @@ why, the principles that changed a decision and the checks it ran, as facts rule
 the run's, so it says so and every agent step of the run shows the same one; on any other step the tab is turned
 off. A tab the picked step does not have shows its log. Until a person picks a step, the panel shows the one
 running, waiting on a person or that stopped the latest run. A decision comes before both, a gate to approve or a
-pull request held for a person, so on a phone it leads the page, and picking a step brings the panel into view.
+pull request held for a person, so on a phone it leads the page, and picking a step brings the panel into view. A
+queued job has **Why it waits** there instead: one row for each thing that holds it back (no runner online, what the
+closest runner lacks, its project cap, busy runners, a retry's backoff), with the attention lamp when a person has
+to fix it and the queued lamp when it clears by itself, then **See runners** and when the job fails if no runner
+takes it. The Jobs preview shows the same reasons, smaller.
 `src/job/runs.ts` holds the pick and the order of the runs.
 
 ### Factory
