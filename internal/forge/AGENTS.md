@@ -25,9 +25,6 @@ The port to the code hosts Jidoka works on, and its GitHub and Forgejo adapters.
   the whole diff or an error, never a truncated diff.
 - `UpdateBranch` merges the base into the branch and never rebases it, so the new head's
   parents are the old head and a commit on the base, which `Parents` and `OnBase` read back.
-- `DeleteBranch` of a branch that is not there succeeds, so a delete sent again converges. The
-  adapter reads the host's answer for it: GitHub's 422 "Reference does not exist" or 404, and
-  Forgejo's 404 (`TestDeleteBranchConvergesOnTheBranchBeingGone`).
 - `ReviewComments` returns what was written on a pull request, oldest first: review texts,
   comments on its diff and comments on the pull request, each with its author, a link, and
   `Bot` set for a bot's account (GitHub's `Bot` type or `[bot]` login, Forgejo's handle).

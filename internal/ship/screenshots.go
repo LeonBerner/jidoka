@@ -41,13 +41,13 @@ type Screen struct {
 	Dark  string `json:"dark"`
 }
 
-// ScreenshotsBranch is the branch that holds a job's screenshots. It is not
-// the job's own branch, so a pull request can show the screenshots without
-// carrying them in its diff. The control plane deletes it once nothing shows
-// the screenshots: when the job ends, or when the open pull request of a job
-// that ended merges or closes.
-func ScreenshotsBranch(jobID string) string {
-	return "jidoka/screenshots/" + jobID
+// ScreenshotsRef is the ref that holds a job's screenshots. It is not the
+// job's branch, so a pull request shows the screenshots without carrying them
+// in its diff, and not a branch at all, so it stays out of branch lists and
+// default clones. It is never deleted: it keeps the commit a pull request's
+// images link to from being collected once the pull request has merged.
+func ScreenshotsRef(jobID string) string {
+	return "refs/jidoka/screenshots/" + jobID
 }
 
 // ScreenshotOptions says where AddScreenshots finds a run's screenshots and
@@ -120,13 +120,13 @@ func checkScreens(screens []Screen) error {
 }
 
 // pushScreenshots makes one commit, with no parent, of the screenshots and
-// nothing else, force-pushes it to the job's screenshots branch and returns
+// nothing else, force-pushes it to the job's screenshots ref and returns
 // it. It builds the commit in a repository of its own, so the workspace's
 // index and worktree stay as they are, and fetches it into the workspace to
 // push it with the workspace's own credentials.
 func pushScreenshots(ctx context.Context, options ScreenshotOptions, screens []Screen) (string, error) {
 	if options.JobID == "" {
-		return "", errors.New("the step has no job ID to name their branch after")
+		return "", errors.New("the step has no job ID to name their ref after")
 	}
 	stage, err := os.MkdirTemp("", "jidoka-screenshots-")
 	if err != nil {
@@ -143,21 +143,21 @@ func pushScreenshots(ctx context.Context, options ScreenshotOptions, screens []S
 		}
 	}
 	git := loggedGit(options)
-	branch := ScreenshotsBranch(options.JobID)
-	commit, err := screenshotsCommit(ctx, git, stage, files, branch)
+	ref := ScreenshotsRef(options.JobID)
+	commit, err := screenshotsCommit(ctx, git, stage, files, options.JobID)
 	if err != nil {
 		return "", errors.New("git could not commit them")
 	}
-	if _, err := git(ctx, io.Discard, "push", "--quiet", "--force", "origin", commit+":refs/heads/"+branch); err != nil {
-		return "", fmt.Errorf("they could not be pushed to %s", branch)
+	if _, err := git(ctx, io.Discard, "push", "--quiet", "--force", "origin", commit+":"+ref); err != nil {
+		return "", fmt.Errorf("they could not be pushed to %s", ref)
 	}
 	return commit, nil
 }
 
 // screenshotsCommit commits files in stage, a folder that holds only them, as
 // HEAD's author, and fetches the commit into the workspace. Its message skips
-// CI, since the branch holds no code to check.
-func screenshotsCommit(ctx context.Context, git Git, stage string, files []string, branch string) (string, error) {
+// CI, since the commit holds no code to check.
+func screenshotsCommit(ctx context.Context, git Git, stage string, files []string, jobID string) (string, error) {
 	if _, err := gitOutput(ctx, git, "init", "--quiet", stage); err != nil {
 		return "", err
 	}
@@ -174,7 +174,7 @@ func screenshotsCommit(ctx context.Context, git Git, stage string, files []strin
 	}
 	name, email, _ := strings.Cut(author, "\x00")
 	commit, err := gitOutput(ctx, git, "-C", stage, "-c", "user.name="+name, "-c", "user.email="+email,
-		"commit-tree", "--no-gpg-sign", tree, "-m", "Screenshots for "+branch+" [skip ci]")
+		"commit-tree", "--no-gpg-sign", tree, "-m", "Screenshots for job "+jobID+" [skip ci]")
 	if err != nil {
 		return "", err
 	}

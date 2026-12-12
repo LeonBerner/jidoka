@@ -86,7 +86,7 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 			"title, body and base are updated instead, so running it again never opens a second one. When the agent wrote " +
 			"$JIDOKA_DIR/route.json, the body ends with that route: the playbook it followed, why, the principles that " +
 			"changed a decision and the checks it ran. When the route lists screens, their screenshots in " +
-			"$JIDOKA_DIR/" + ship.ScreenshotsDir + "/ are force-pushed to the branch " + ship.ScreenshotsBranch("$JIDOKA_JOB_ID") +
+			"$JIDOKA_DIR/" + ship.ScreenshotsDir + "/ are force-pushed to the ref " + ship.ScreenshotsRef("$JIDOKA_JOB_ID") +
 			" first, and a Screenshots section before the route shows each screen in light and dark.",
 		Args: cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {

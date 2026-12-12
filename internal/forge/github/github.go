@@ -92,10 +92,6 @@ func (f *Forge) UpdateBranch(ctx context.Context, repo forge.RepoRef, number int
 	return refusal(f.client.UpdateBranch(ctx, repo.Path(), number))
 }
 
-func (f *Forge) DeleteBranch(ctx context.Context, repo forge.RepoRef, branch string) error {
-	return classify(f.client.DeleteBranch(ctx, repo.Path(), branch))
-}
-
 func (f *Forge) Parents(ctx context.Context, repo forge.RepoRef, sha string) ([]string, error) {
 	parents, err := f.client.Parents(ctx, repo.Path(), sha)
 	return parents, classify(err)

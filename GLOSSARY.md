@@ -140,10 +140,11 @@ the principles that changed a decision, the checks it ran, and the screens it ch
 request shows it.
 _Avoid_: trace, plan
 
-**Screenshots branch**:
-`jidoka/screenshots/<job id>`, which holds the screenshots of the screens a job changed, so its
-pull request can show them without carrying them in its diff.
-_Avoid_: image branch, assets branch
+**Screenshots ref**:
+`refs/jidoka/screenshots/<job id>`, which holds the screenshots of the screens a job changed, so
+its pull request can show them without carrying them in its diff. It is not a branch, and it is
+never deleted, so a merged pull request's images keep working.
+_Avoid_: screenshots branch, image branch, assets branch
 
 **Playbook**:
 The steps for one kind of work inside a step, such as a bug fix or a refactoring. It is not a

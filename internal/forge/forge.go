@@ -28,9 +28,6 @@ type Forge interface {
 	// branch's new head has the old head and a commit on the base as its
 	// parents.
 	UpdateBranch(ctx context.Context, repo RepoRef, number int) error
-	// DeleteBranch deletes a branch. A branch that does not exist is
-	// already deleted, so deleting it again succeeds.
-	DeleteBranch(ctx context.Context, repo RepoRef, branch string) error
 	// Parents lists a commit's parents.
 	Parents(ctx context.Context, repo RepoRef, sha string) ([]string, error)
 	// OnBase reports whether a pull request's base branch holds a commit:

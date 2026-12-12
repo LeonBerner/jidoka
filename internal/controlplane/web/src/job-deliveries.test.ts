@@ -35,12 +35,10 @@ test("each known kind has words, and a kind the page does not know shows as its 
   const html = view(
     { kind: "trigger", attempts: 1, lastError: "x", nextAttemptAt: inMinutes(1) },
     { kind: "tracker", attempts: 1, lastError: "x", nextAttemptAt: inMinutes(1) },
-    { kind: "screenshots", attempts: 1, lastError: "x", nextAttemptAt: inMinutes(1) },
     { kind: "carrier-pigeon", attempts: 1, lastError: "x", nextAttemptAt: inMinutes(1) },
   );
   expect(html).toMatch(/Start the child job/);
   expect(html).toMatch(/Update the tracker/);
-  expect(html).toMatch(/Delete the screenshots branch/);
   expect(html).toMatch(/carrier-pigeon/);
 });
 
