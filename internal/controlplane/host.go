@@ -1,11 +1,18 @@
 package controlplane
 
 import (
+	"context"
+	"fmt"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
+
+	"github.com/LeonBerner/jidoka/internal/config"
 )
 
 // loopbackHosts are the only Host names a loopback control plane answers to.
@@ -59,6 +66,55 @@ func publicURLHost(publicURL string) string {
 func isPublicNonLoopback(publicURL string) bool {
 	host := publicURLHost(publicURL)
 	return host != "" && !isLoopbackHost(host)
+}
+
+// privateRanges hold the addresses the internet cannot reach: RFC 1918, the
+// shared space mesh VPNs such as Tailscale use (RFC 6598), unique local,
+// link-local and loopback.
+var privateRanges = []netip.Prefix{
+	netip.MustParsePrefix("10.0.0.0/8"),
+	netip.MustParsePrefix("172.16.0.0/12"),
+	netip.MustParsePrefix("192.168.0.0/16"),
+	netip.MustParsePrefix("100.64.0.0/10"),
+	netip.MustParsePrefix("fc00::/7"),
+	netip.MustParsePrefix("169.254.0.0/16"),
+	netip.MustParsePrefix("fe80::/10"),
+	netip.MustParsePrefix("127.0.0.0/8"),
+	netip.MustParsePrefix("::1/128"),
+}
+
+// lookupTimeout bounds how long start waits for server.public_url's name.
+const lookupTimeout = 2 * time.Second
+
+// Resolver looks up the addresses a name resolves to. *net.Resolver is one.
+type Resolver interface {
+	LookupNetIP(ctx context.Context, network, host string) ([]netip.Addr, error)
+}
+
+// PublicTokenSignInWarning warns when token sign-in is all that guards a
+// non-loopback server.public_url and its name resolves to an address outside
+// privateRanges, as it does once a VPN publishes the name or a tunnel serves
+// it. A lookup that fails or outlasts lookupTimeout says nothing, because a
+// private name often has no public record.
+func PublicTokenSignInWarning(ctx context.Context, cfg config.Config, resolver Resolver) string {
+	publicURL, err := url.Parse(cfg.Server.PublicURL)
+	if err != nil || cfg.Auth.GitHub.Enabled || !isPublicNonLoopback(cfg.Server.PublicURL) {
+		return ""
+	}
+	host := publicURL.Hostname()
+	ctx, cancel := context.WithTimeout(ctx, lookupTimeout)
+	defer cancel()
+	addresses, err := resolver.LookupNetIP(ctx, "ip", host)
+	if err != nil {
+		return ""
+	}
+	for _, address := range addresses {
+		address = address.Unmap()
+		if !slices.ContainsFunc(privateRanges, func(private netip.Prefix) bool { return private.Contains(address) }) {
+			return fmt.Sprintf("token-only sign-in may be open to the internet: server.public_url's host %s resolves to the public address %s; turn on GitHub sign-in (auth.github.enabled: true or JIDOKA_GITHUB_SIGNIN=true)", host, address)
+		}
+	}
+	return ""
 }
 
 // isPort reports whether value is a decimal TCP port number.

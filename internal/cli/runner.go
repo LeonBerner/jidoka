@@ -66,6 +66,9 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if warning := controlplane.PublicTokenSignInWarning(command.Context(), jidokaConfig, net.DefaultResolver); warning != "" {
+				fmt.Fprintf(log, "jidoka: warning: %s\n", warning)
+			}
 			warnNoOperatorToken := !jidokaConfig.Auth.GitHub.Enabled && !hasActiveOperatorToken(command.Context(), people)
 			warnNoGitHubAuth := jidokaConfig.GitHub.App == nil &&
 				strings.TrimSpace(os.Getenv(config.GitHubTokenEnv)) == "" &&
