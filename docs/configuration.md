@@ -344,6 +344,10 @@ An invite for a GitHub login is for the account that has that login when the inv
 `jidoka invite create` and **Settings → Team** look up its numeric user ID on GitHub. Only that
 account can accept it, and only through the invite's link, even if it later changes its login.
 
+Each person's forge accounts are kept by the forge's numeric ID for them: their GitHub account
+from signing in, which keeps its login up to date, and an account on each Forgejo in `forges`,
+which an admin links in **Settings → Team** ([Forgejo](forgejo.md#6-link-your-teams-forgejo-accounts)).
+
 A full operator token can do everything except take runs. A scoped token (`read` or `run`)
 cannot sign in to the web app or manage tokens and projects. A runner token can poll for runs
 and report on its own runs, and gets 403 anywhere else. `init` makes the `local` runner a

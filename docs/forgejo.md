@@ -138,6 +138,16 @@ forges:
 Jobs from Forgejo issues show the source **Forgejo** in the web app. `jidoka reload` applies
 changes to the `issues` block with no restart.
 
+### 6. Link your team's Forgejo accounts
+
+People sign in to Jidoka with GitHub, so Jidoka knows their GitHub account but not their
+Forgejo one. An admin links it in **Settings → Team**: **Link** beside the server in a member's
+**Forge accounts**, then their Forgejo login. Jidoka looks the login up with the bot's token and
+keeps the account's numeric ID, which never changes, so the link survives a rename. A member has
+one account on each server, and an account belongs to one member. The bot must be able to see
+the account: a private user it cannot see cannot be linked. **Settings → My account** shows each
+person the accounts linked to them.
+
 ## How it works on Forgejo
 
 Steps see `JIDOKA_FORGE_KIND=forgejo` and the API root in `JIDOKA_FORGE_API_URL`, and

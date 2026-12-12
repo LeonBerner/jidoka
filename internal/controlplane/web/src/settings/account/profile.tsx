@@ -4,10 +4,11 @@ import { Code } from "@/components/ui/code";
 import { Description, DescriptionList } from "@/components/ui/description-list";
 import { Panel, PanelSection } from "@/components/ui/panel";
 import type { GetMeResponse } from "../../gen/jidoka/v1/identity_pb";
-import { displayRole, signedInProfile, signedInToken } from "../people";
+import { displayRole, forgeName, signedInProfile, signedInToken } from "../people";
 
-// Profile is who this browser is signed in as: a GitHub account, or a
-// workspace token, and the role either one has.
+// Profile is who this browser is signed in as: a person, with their account
+// on each forge, or a workspace token, and the role either one has. An admin
+// links the accounts on Team.
 export function Profile({ me }: { me?: GetMeResponse }) {
   const user = signedInProfile(me);
   const token = signedInToken(me);
@@ -19,7 +20,7 @@ export function Profile({ me }: { me?: GetMeResponse }) {
         {user
           ? <>
             <Description term="Name">{name}</Description>
-            <Description term="GitHub">@{user.githubLogin}</Description>
+            {user.accounts.map(account => <Description key={account.host} term={forgeName(account.host)}>@{account.login}</Description>)}
             {user.email && <Description term="Email"><span className="break-words">{user.email}</span></Description>}
           </>
           : <Description term="Token"><Code>{token}</Code></Description>}

@@ -1,6 +1,6 @@
 // The words Team and My account show for people, their roles and the
 // browsers they sign in from. Pure, so the tests read them without a page.
-import { AuthMethod, UserRole, type GetMeResponse, type Profile } from "../gen/jidoka/v1/identity_pb";
+import { AuthMethod, UserRole, type ForgeAccount, type GetMeResponse, type Profile } from "../gen/jidoka/v1/identity_pb";
 import type { Invite, Member } from "../gen/jidoka/v1/team_pb";
 
 // roles lists the roles a person can be given, with the name each goes by.
@@ -52,6 +52,37 @@ export function accountLine(me: GetMeResponse | undefined): string {
 // memberName is what a member is called: their name, else their login.
 export function memberName(member: Pick<Member, "name" | "githubLogin" | "id">): string {
   return member.name || member.githubLogin || member.id;
+}
+
+// githubHost is github.com, whose account a person signs in with, so only
+// signing in sets it.
+export const githubHost = "github.com";
+
+// forgeName is what a forge goes by: GitHub for github.com, and any other by
+// its host.
+export function forgeName(host: string): string {
+  return host === githubHost ? "GitHub" : host;
+}
+
+// An AccountLine is one forge on a member's row: their login there, or none
+// on a forge an admin may link them on.
+export type AccountLine = { host: string; login?: string };
+
+// accountLines lists a member's forges: GitHub's account, which they sign in
+// with, first, then by host each account they have and each forge in linkable
+// where they have none.
+export function accountLines(accounts: Pick<ForgeAccount, "host" | "login">[], linkable: string[]): AccountLine[] {
+  const lines: AccountLine[] = accounts.map(({ host, login }) => ({ host, login }));
+  for (const host of linkable) if (!accounts.some(account => account.host === host)) lines.push({ host });
+  const rank = (line: AccountLine) => (line.host === githubHost ? 0 : 1);
+  return lines.sort((a, b) => rank(a) - rank(b) || a.host.localeCompare(b.host));
+}
+
+// showsAccounts says whether Team needs a column for forge accounts: when an
+// admin may link one, or someone has one besides GitHub's. A team on GitHub
+// alone sees each login under the member's name.
+export function showsAccounts(members: Pick<Member, "accounts">[], linkable: string[]): boolean {
+  return linkable.length > 0 || members.some(member => member.accounts.some(account => account.host !== githubHost));
 }
 
 // inviteTarget is who an invite is for: a GitHub login or an email address,

@@ -18,20 +18,24 @@ import { active, buttonNamed, click, eventually, press, query, queryAll, render,
 // with a role, or a token.
 const signedInAs = ({ role = UserRole.ADMIN, user, tokenName }: { role?: UserRole; user?: MessageInitShape<typeof ProfileSchema>; tokenName?: string }) => create(GetMeResponseSchema, { role, identity: user ? { case: "user", value: user } : { case: "tokenName", value: tokenName ?? "" } });
 
+// onGitHub is the github.com account a person signs in with.
+const onGitHub = (accountId: string, login: string) => ({ host: "github.com", accountId, login });
 const members = [
-  teamMember({ id: "usr_1", role: UserRole.ADMIN, githubLogin: "boss", name: "Boss", email: "boss@team.example", lastSeenAt: "2026-11-26T12:00:00Z" }),
-  teamMember({ id: "usr_2", role: UserRole.MEMBER, githubLogin: "dev", name: "Dev", email: "dev@team.example", lastSeenAt: "2026-11-26T11:00:00Z" }),
-  teamMember({ id: "usr_3", role: UserRole.VIEWER, githubLogin: "ops", disabledAt: "2026-11-20T00:00:00Z" }),
+  teamMember({ id: "usr_1", role: UserRole.ADMIN, githubLogin: "boss", accounts: [onGitHub("1", "boss")], name: "Boss", email: "boss@team.example", lastSeenAt: "2026-11-26T12:00:00Z" }),
+  teamMember({ id: "usr_2", role: UserRole.MEMBER, githubLogin: "dev", accounts: [onGitHub("2", "dev"), { host: "forgejo.test", accountId: "77", login: "dev-fj" }], name: "Dev", email: "dev@team.example", lastSeenAt: "2026-11-26T11:00:00Z" }),
+  teamMember({ id: "usr_3", role: UserRole.VIEWER, githubLogin: "ops", accounts: [onGitHub("3", "ops")], disabledAt: "2026-11-20T00:00:00Z" }),
 ];
 const invites = [
   teamInvite({ id: "inv_1", role: UserRole.ADMIN, githubLogin: "newdev", expiresAt: "2026-12-03T00:00:00Z" }),
   teamInvite({ id: "inv_2", role: UserRole.VIEWER, email: "ann@team.example", expiresAt: "2026-12-04T00:00:00Z" }),
 ];
 const teamApi = () => mockApi()
-  .on(TeamService.method.listMembers, () => ({ members }))
+  .on(TeamService.method.listMembers, () => ({ members, linkableHosts: ["forgejo.test"] }))
   .on(TeamService.method.listInvites, () => ({ invites }))
   .on(TeamService.method.updateMember, () => ({ member: members[1] }))
-  .on(TeamService.method.revokeInvite, () => ({}));
+  .on(TeamService.method.revokeInvite, () => ({}))
+  .on(TeamService.method.linkForgeAccount, () => ({ member: members[0] }))
+  .on(TeamService.method.unlinkForgeAccount, () => ({ member: members[1] }));
 
 test("deviceName reads a browser's User-Agent as the browser and the system, and leaves anything else as it is", () => {
   const agents = {
@@ -135,6 +139,82 @@ test("disabling a member and revoking an invite each ask first, and Keep puts th
   expect(api.writes()).toStrictEqual([["TeamService/UpdateMember", { id: "usr_2", disabled: true }], ["TeamService/RevokeInvite", { id: "inv_1" }]]);
 });
 
+test("each member's forge accounts show one forge to a line: GitHub's never unlinks, and a forge they have none on offers Link", async () => {
+  teamApi();
+  await render(React.createElement(TeamPage, { me: signedInAs({ user: { id: "usr_1", githubLogin: "boss" } }) }));
+  await eventually(() => expect(document.querySelector('tr[data-member="dev"]')).toBeTruthy());
+  expect(queryAll('table[aria-label="Members"] thead th').map(head => head.textContent.trim())).toStrictEqual(["Member", "Email", "Forge accounts", "Role", "Last seen", "Actions"]);
+  const lines = (login: string) => queryAll(`tr[data-member="${login}"] li[data-account]`).map(line => line.textContent);
+  expect(lines("dev")).toStrictEqual(["GitHub@dev", "forgejo.test@dev-fj"]);
+  expect(lines("boss")).toStrictEqual(["GitHub@boss", "forgejo.testLink"]);
+  expect(document.querySelector('li[data-account="github.com"] button'), "GitHub's account comes from signing in").toBe(null);
+  expect(query('tr[data-member="dev"] button[aria-label="Unlink @dev-fj on forgejo.test"]')).toBeTruthy();
+  expect(query('tr[data-member="boss"] button[aria-label="Link boss on forgejo.test"]')).toBeTruthy();
+});
+
+test("a team on GitHub alone has no forge accounts column: each login stays under the member's name", async () => {
+  teamApi().on(TeamService.method.listMembers, () => ({ members: [members[0], members[2]] }));
+  await render(React.createElement(TeamPage));
+  await eventually(() => expect(document.querySelector('tr[data-member="boss"]')).toBeTruthy());
+  expect(queryAll('table[aria-label="Members"] thead th').map(head => head.textContent.trim())).toStrictEqual(["Member", "Email", "Role", "Last seen", "Actions"]);
+  expect(document.querySelector("li[data-account]")).toBe(null);
+});
+
+test("linking asks for the login in place: Escape takes the focus back to Link, a refusal shows under the login, and Link account sends it", async () => {
+  let refuse = true;
+  const api = teamApi().on(TeamService.method.linkForgeAccount, () => (refuse
+    ? connectFailure("already_exists", "another member is linked to ana on forgejo.test")
+    : { member: members[0] }));
+  await render(React.createElement(TeamPage));
+  await eventually(() => expect(document.querySelector('tr[data-member="boss"]')).toBeTruthy());
+  const link = () => query('button[aria-label="Link boss on forgejo.test"]');
+
+  await click(link());
+  const form = () => query('[data-link-row] form[aria-label="Link boss on forgejo.test"]');
+  const login = () => query<HTMLInputElement>("input", form());
+  expect(document.activeElement, "the focus goes to the login").toBe(login());
+  expect(query("label", form()).textContent).toBe("Boss’s login on forgejo.test");
+  expect(query<HTMLButtonElement>('button[aria-label="Disable dev"]').disabled, "one question at a time").toBe(true);
+  await press(form(), "Escape");
+  expect(document.querySelector("[data-link-row]")).toBe(null);
+  expect(document.activeElement, "Escape takes the focus back to Link").toBe(link());
+
+  await click(link());
+  await setValue(login(), " ana ");
+  await click(buttonNamed("Link account", form()));
+  await eventually(() => expect(query("[data-link-row] [role=alert]").textContent).toBe("another member is linked to ana on forgejo.test"));
+  expect(login().getAttribute("aria-invalid"), "the login says it was refused").toBe("true");
+  expect(document.querySelector("[data-slot=error-banner]"), "the refusal is the row's to show").toBe(null);
+
+  refuse = false;
+  await click(buttonNamed("Link account", form()));
+  await eventually(() => expect(document.querySelector("[data-link-row]")).toBe(null));
+  expect(api.writes()).toStrictEqual([
+    ["TeamService/LinkForgeAccount", { memberId: "usr_1", host: "forgejo.test", login: "ana" }],
+    ["TeamService/LinkForgeAccount", { memberId: "usr_1", host: "forgejo.test", login: "ana" }],
+  ]);
+});
+
+test("unlinking an account asks first, Keep puts the focus back, and Unlink account sends it", async () => {
+  const api = teamApi();
+  await render(React.createElement(TeamPage));
+  await eventually(() => expect(document.querySelector('tr[data-member="dev"]')).toBeTruthy());
+  const unlink = () => query('button[aria-label="Unlink @dev-fj on forgejo.test"]');
+
+  await click(unlink());
+  const question = query("[data-confirm-row] [data-slot=confirm-inline]");
+  expect(question.getAttribute("aria-label")).toBe("Unlink @dev-fj on forgejo.test?");
+  expect(question.textContent).toMatch(/Jidoka no longer takes @dev-fj on forgejo\.test for Dev/);
+  await click(buttonNamed("Keep", question));
+  expect(document.activeElement).toBe(unlink());
+  expect(api.writes()).toStrictEqual([]);
+
+  await click(unlink());
+  await click(buttonNamed("Unlink account", query("[data-confirm-row]")));
+  await eventually(() => expect(document.querySelector("[data-confirm-row]")).toBe(null));
+  expect(api.writes()).toStrictEqual([["TeamService/UnlinkForgeAccount", { memberId: "usr_2", host: "forgejo.test" }]]);
+});
+
 test("a new link for an invite replaces the one shown, and a failed one keeps it and says why", async () => {
   let fail = false;
   teamApi().on(TeamService.method.regenerateInvite, () => (fail
@@ -184,7 +264,7 @@ const sessions = [
 
 test("sessions show the device, when each was last seen and where from, and mark this browser", async () => {
   mockApi().on(IdentityService.method.listMySessions, () => ({ sessions }));
-  await render(React.createElement(AccountPage, { me: signedInAs({ role: UserRole.MEMBER, user: { githubLogin: "dev", name: "Dev", email: "dev@team.example" } }) }));
+  await render(React.createElement(AccountPage, { me: signedInAs({ role: UserRole.MEMBER, user: { githubLogin: "dev", accounts: [onGitHub("2", "dev")], name: "Dev", email: "dev@team.example" } }) }));
   await eventually(() => expect(document.querySelectorAll("tr[data-session]").length).toBe(2));
   expect(query("[data-settings-sub]").textContent).toBe("Signed in with GitHub as @dev");
   const profile = query("[data-account-profile]");
@@ -199,6 +279,17 @@ test("sessions show the device, when each was last seen and where from, and mark
   expect(lastActive.getAttribute("datetime")).toBe("2026-11-26T12:00:00.000Z");
   expect(lastActive.getAttribute("title"), "the full time is in its title").toBeTruthy();
   expect(query('tr[data-session="ses_2"]').textContent).toMatch(/10\.0\.0\.2/);
+});
+
+test("My account lists your account on each forge, GitHub's first, and changes none of them", async () => {
+  mockApi().on(IdentityService.method.listMySessions, () => ({ sessions }));
+  const accounts = [onGitHub("2", "dev"), { host: "forgejo.test", accountId: "77", login: "dev-fj" }];
+  await render(React.createElement(AccountPage, { me: signedInAs({ role: UserRole.MEMBER, user: { githubLogin: "dev", accounts, name: "Dev" } }) }));
+  await eventually(() => expect(document.querySelectorAll("tr[data-session]").length).toBe(2));
+  const profile = query("[data-account-profile]");
+  expect(queryAll("dt", profile).map(term => term.textContent)).toStrictEqual(["Name", "GitHub", "forgejo.test", "Role"]);
+  expect(queryAll("dd", profile).slice(1, 3).map(value => value.textContent)).toStrictEqual(["@dev", "@dev-fj"]);
+  expect(profile.querySelector("button"), "an admin links accounts on Team").toBe(null);
 });
 
 test("signing out this browser warns first, Escape keeps it, and the answer signs you out", async () => {
