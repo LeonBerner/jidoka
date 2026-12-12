@@ -202,8 +202,8 @@ To check it:
   that the person reads the address, and your organization never gives an address to someone
   else. Turn a member off when they leave.
 - **It is checked on every request.** Jidoka makes no session from it, so the proxy's sign-in is
-  the session. Sign out at the proxy; Jidoka shows no Sign out. A member turned off, or given
-  another role, is refused or changed on their next request.
+  the session. Sign out at the proxy, since Jidoka shows no Sign out. A member turned off, or
+  given another role, is refused or changed on their next request.
 - **The person the proxy names is the only one a browser can be.** A session cookie in the same
   browser does not count while the proxy names someone, since on a shared browser it can be
   another person's. A token in the `Authorization` header still counts, so the CLI, runners and
