@@ -148,9 +148,6 @@ jobs:
           - title: One-container
             suffix: ""
             file: deploy/docker/Dockerfile
-          - title: Cloud Run
-            suffix: -cloudrun
-            file: deploy/cloudrun/Dockerfile
           - title: Kubernetes control-plane
             suffix: -control-plane
             file: deploy/kubernetes/control-plane.Dockerfile

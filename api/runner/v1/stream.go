@@ -23,7 +23,7 @@ const (
 )
 
 // MaxExchangeWait caps ExchangeRequest.WaitMillis, so a long poll ends well
-// inside the request timeouts of proxies and Cloud Run.
+// inside the request timeouts of proxies.
 const MaxExchangeWait = 25 * time.Second
 
 // Hello says what a runner is and what it can run. It opens every stream and

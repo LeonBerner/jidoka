@@ -64,8 +64,8 @@ Built and merged:
 - One-off jobs with the `default` pipeline, the **New job** form, and a top-level
   **Automations** section (file-backed or database-backed, with optional cron schedules and
   one-off prompt, harness, or model overrides).
-- PostgreSQL (`DATABASE_URL`), database-backed `leader_leases`, Cloud Run packaging, GitHub
-  OAuth sign-in, database invites, and 3-role RBAC (`admin`, `member`, `viewer`).
+- PostgreSQL (`DATABASE_URL`), database-backed `leader_leases`, GitHub OAuth sign-in,
+  database invites, and 3-role RBAC (`admin`, `member`, `viewer`).
 - An **MCP server** (`POST /mcp`) so bots and team assistants can list jobs and automations,
   run jobs (with optional pipeline `vars`), follow status and output, approve or deny gates, and
   cancel jobs using scoped bearer tokens (`read` and `run`), each revocable on its own.

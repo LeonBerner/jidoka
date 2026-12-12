@@ -129,13 +129,11 @@ func addrText(addr netip.Addr) string {
 // TrustedProxyWarnings warns at start about each server.trusted_proxies entry
 // that more than a proxy may connect from: one that holds an address of this
 // machine, which every process here can connect from, or else a range wider
-// than one address outside link-local, which no client beyond the link sends
-// from. own is the machine's interface addresses, from net.InterfaceAddrs. A
-// loopback entry is this machine's whether or not own lists it. A range that
-// starts in link-local lies inside it, since config refuses a wider one.
-// gateways is the machine's default gateways, from DefaultGateways: behind a
-// port Docker publishes, every process on the host, and a step that reaches
-// the host, connects from the gateway.
+// than one address. own is the machine's interface addresses, from
+// net.InterfaceAddrs. A loopback entry is this machine's whether or not own
+// lists it. gateways is the machine's default gateways, from DefaultGateways:
+// behind a port Docker publishes, every process on the host, and a step that
+// reaches the host, connects from the gateway.
 func TrustedProxyWarnings(proxies config.Proxies, own []net.Addr, gateways []netip.Addr) []string {
 	var warnings []string
 	for _, proxy := range proxies {
@@ -151,7 +149,7 @@ func TrustedProxyWarnings(proxies config.Proxies, own []net.Addr, gateways []net
 			warnings = append(warnings, fmt.Sprintf("server.trusted_proxies trusts %s, an address of this machine: every process here, agent steps included, can connect from it and name any address in X-Forwarded-For; trust it only if no code you do not trust runs here", trusted))
 			continue
 		}
-		if !proxy.IsSingleIP() && !proxy.Addr().IsLinkLocalUnicast() {
+		if !proxy.IsSingleIP() {
 			warnings = append(warnings, fmt.Sprintf("server.trusted_proxies believes X-Forwarded-For from every address in %s, so only proxies may use those addresses", proxy))
 		}
 	}

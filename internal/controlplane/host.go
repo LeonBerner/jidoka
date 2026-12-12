@@ -140,8 +140,8 @@ func loopbackHostOnly(allowedPublicHost string, next http.Handler) http.Handler 
 }
 
 // canonicalHostOnly enforces that browser requests on a public deployment
-// arrive on the canonical server.public_url host so Cloud Run's *.run.app
-// alias cannot break __Host- OAuth cookies. GET /healthz, loopback hosts
+// arrive on the canonical server.public_url host so another name for the same
+// address cannot break __Host- OAuth cookies. GET /healthz, loopback hosts
 // (used by local CLI commands such as jidoka reload even on wildcard
 // listeners), and bearer-authenticated API calls are exempt.
 func canonicalHostOnly(publicURL string, next http.Handler) http.Handler {

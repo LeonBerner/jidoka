@@ -46,15 +46,12 @@ updates:
     directories:
       - /deploy/docker
       - /deploy/kubernetes
-      - /deploy/cloudrun
       - /.devcontainer
     schedule:
       interval: weekly
       day: monday
     open-pull-requests-limit: 3
     ignore:
-      # Dockerfile.example builds on the release image, which release-please bumps.
-      - dependency-name: ghcr.io/leonberner/jidoka-cloudrun
       # The runner stays on a Node LTS line until someone moves it on purpose.
       - dependency-name: node
         update-types:

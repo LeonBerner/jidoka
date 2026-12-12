@@ -73,9 +73,7 @@ The control plane's HTTP server, and the web app it embeds.
   place (`TestReadingXForwardedForAllocatesNothing`). An audit line records both, as `ip` and
   `peer`. `TrustedProxyWarnings` warns at start about an entry that holds an address of this
   machine, loopback included, since every process here can connect from it, and about any other
-  range wider than one address outside link-local. It only warns: Cloud Run's link-local guess
-  may hold the container's own address, and nothing but Jidoka runs there
-  (`TestStartWarnsAboutATrustedAddressThisMachineCanConnectFrom`).
+  range wider than one address (`TestStartWarnsAboutATrustedAddressThisMachineCanConnectFrom`).
 - `proxyHeaders` removes `auth.proxy.header` and `Jidoka-Proxy-Secret` from every request
   before anything reads them (`TestTheProxysHeadersNeverReachAHandler`). The header counts only
   with the secret, since an agent's step or a forwarded peer can share the proxy's address

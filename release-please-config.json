@@ -24,8 +24,6 @@
     ".": {
       "extra-files": [
         "README.md",
-        "deploy/cloudrun/Dockerfile.example",
-        "docs/cloud-run.md",
         "docs/vm-deployment.md"
       ]
     }

@@ -171,7 +171,7 @@ class ImageTests(unittest.TestCase):
     repo=Path(__file__).resolve().parents[2]
 
     def test_every_image_we_build_starts_from_a_digest(self):
-        dockerfiles=[self.repo/'deploy/docker/Dockerfile',self.repo/'deploy/kubernetes/control-plane.Dockerfile',self.repo/'deploy/cloudrun/Dockerfile']
+        dockerfiles=[self.repo/'deploy/docker/Dockerfile',self.repo/'deploy/kubernetes/control-plane.Dockerfile']
         for dockerfile in dockerfiles:
             stages=set()
             for line in re.findall(r'(?m)^FROM .*$',dockerfile.read_text()):

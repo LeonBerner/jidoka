@@ -428,9 +428,6 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 //   - auth.github.enabled: true requires server.public_url and OAuth env secrets.
 //   - auth.proxy.header requires JIDOKA_PROXY_SECRET and server.trusted_proxies.
 func validateAuthStartup(cfg config.Config) error {
-	if svc := strings.TrimSpace(os.Getenv("K_SERVICE")); svc != "" && !config.IsPostgresURL(cfg.Server.Database) {
-		return fmt.Errorf("refusing to start on Cloud Run (K_SERVICE=%q) with SQLite database; set %s to a PostgreSQL connection URL", svc, config.DatabaseURLEnv)
-	}
 	if !isLoopbackListen(cfg.Server.Listen) && cfg.Server.PublicURL == "" && !cfg.Auth.AllowTokenOnlyPublic {
 		return fmt.Errorf("refusing to start listening on %q, beyond this machine, without server.public_url: set it to the address people use, or set auth.allow_token_only_public: true if token sign-in at any address is intended", cfg.Server.Listen)
 	}
@@ -804,7 +801,7 @@ func (s *Server) Serve(ctx context.Context, role Role, onListening func(net.Addr
 	select {
 	case err = <-served:
 	case <-ctx.Done():
-		// Parallel SIGTERM shutdown (Cloud Run 10s budget): cancel background
+		// Parallel SIGTERM shutdown: cancel background
 		// loops immediately while draining active HTTP requests (6s max).
 		stopBG()
 		shutdown, cancel := context.WithTimeout(context.WithoutCancel(ctx), httpShutdownTimeout)
