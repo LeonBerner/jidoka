@@ -124,7 +124,11 @@ export BOOTSTRAP_ADMIN="github-id:$(gh api user --jq .id)"   # your GitHub user 
 
 ### Custom Domains & `--no-default-uri`
 
-1.  Map your custom domain (`jidoka.example.com`) via Cloud Run domain mappings or an External HTTPS Load Balancer (set `server.trusted_proxy_hops: 2` if placing a Global HTTPS LB / Cloud Armor in front of Cloud Run; leave `1` for direct Cloud Run GFE).
+1.  Map your custom domain (`jidoka.example.com`) with a Cloud Run domain mapping or an external Application Load Balancer.
+    *   **A domain mapping** reaches the service from the internet, like the `run.app` URL, so it needs the ingress `deploy.sh` sets by default, `all`.
+    *   **An external Application Load Balancer** writes the client's address and then its forwarding rule's IP address to `X-Forwarded-For`, so add that IP address to `server.trusted_proxies`. Deploy with `LOAD_BALANCER=1`, which sets the ingress to `internal-and-cloud-load-balancing`, so no request skips the load balancer and its Cloud Armor rules.
+
+    Jidoka reads `X-Forwarded-For` from the right, passes over each entry that is in `server.trusted_proxies`, and counts the request as the first entry that is not. Trust only the proxies' own addresses, never a range your clients also use. A client in the VPC, such as a runner VM, reaches the service through the front end, and the front end writes the client's private address. If that address is trusted, Jidoka passes over it and believes whatever the client wrote to its left. Google documents no address Cloud Run's front end connects to the container from, so the example's `server.trusted_proxies` guesses link-local (`169.254.0.0/16`), which no VPC client can send from. If the guess is wrong, every person counts as the front end, which shares one sign-in limit among everyone, and the log names the address once. Add it only if it is the front end's, which `peer` shows in the audit log, and add that one address, not its range. If Cloud Run gives the container a link-local address too, Jidoka warns at start that `169.254.0.0/16` holds an address of this machine. Only Jidoka runs in the container, and its runners run elsewhere, so no agent step can connect from that address, and the warning needs no change.
 2.  Once the custom domain is active, redeploy with `NO_DEFAULT_URI=1` (`--no-default-uri`) so API bearer traffic is not also reachable on the default `*.run.app` hostname.
 
 ### Scale the API apart from the scheduler

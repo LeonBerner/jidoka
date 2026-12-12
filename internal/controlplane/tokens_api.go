@@ -124,7 +124,7 @@ func (a tokenAPI) RegenerateToken(ctx context.Context, request *connect.Request[
 	var cookie string
 	if caller.Kind == "token" && caller.ViaCookie && caller.Name == name {
 		r := callRequest(ctx, request)
-		session, _, err := s.identity.CreateTokenSession(ctx, newTokenID, r.UserAgent(), clientIP(r, s.state().config.Server.TrustedProxyHops))
+		session, _, err := s.identity.CreateTokenSession(ctx, newTokenID, r.UserAgent(), s.clientIP(r))
 		if err != nil {
 			return nil, apiError(err)
 		}

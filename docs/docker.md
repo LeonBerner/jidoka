@@ -59,7 +59,7 @@ Every start writes the runner's `runner.yaml` from the container's environment. 
 | `JIDOKA_SLOTS` | The runner | How many runs at once. 2 unless set. See [Slots](#slots) |
 | `JIDOKA_SANDBOX` | The runner | `true` runs each step under bubblewrap as well. It needs three more Docker options. See [The sandbox](#the-sandbox) |
 | `LINEAR_CLIENT_ID`, `LINEAR_CLIENT_SECRET` | The control plane | [Start jobs from Linear](linear.md) |
-| `JIDOKA_PUBLIC_URL`, `JIDOKA_TRUSTED_PROXY_HOPS`, `JIDOKA_LISTEN`, `JIDOKA_GITHUB_SIGNIN`, `JIDOKA_ALLOW_TOKEN_ONLY_PUBLIC` | The control plane | How people reach it through what runs in front of it and sign in there, in place of `server.public_url`, `server.trusted_proxy_hops`, `server.listen`, `auth.github.enabled` and `auth.allow_token_only_public`. See [Reach Jidoka from another device](remote-access.md) |
+| `JIDOKA_PUBLIC_URL`, `JIDOKA_TRUSTED_PROXIES`, `JIDOKA_LISTEN`, `JIDOKA_GITHUB_SIGNIN`, `JIDOKA_ALLOW_TOKEN_ONLY_PUBLIC` | The control plane | How people reach it through what runs in front of it and sign in there, in place of `server.public_url`, `server.trusted_proxies`, `server.listen`, `auth.github.enabled` and `auth.allow_token_only_public`. See [Reach Jidoka from another device](remote-access.md) |
 
 The control plane never gets the agent credentials or the variables `JIDOKA_RUNNER_ENV` names.
 
@@ -93,6 +93,8 @@ A step can:
 
 - share the container's network with the other runs and the control plane, reach any host, and
   reach the control plane's API on `127.0.0.1:7331`, which still asks for a token;
+- connect to the control plane from `127.0.0.1` and from the container's own address, so
+  `JIDOKA_TRUSTED_PROXIES` must name neither ([Trust only your proxy](remote-access.md#trust-only-your-proxy));
 - see every process's command line, and use all of the container's CPU and memory;
 - read a file another run left in `/tmp`, when a tool wrote it there rather than to `TMPDIR`
   and did not make it private.

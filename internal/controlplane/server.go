@@ -115,6 +115,9 @@ type Server struct {
 	// sendTimeout is how long one message of a stream may take to reach its
 	// client. Tests shorten it.
 	sendTimeout time.Duration
+	// ignoredForward is the senders not in server.trusted_proxies whose
+	// X-Forwarded-For origin has logged that it ignored.
+	ignoredForward ignoredSenders
 }
 
 type serverState struct {

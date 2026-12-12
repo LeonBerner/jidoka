@@ -18,6 +18,11 @@ Loading and checking `config.yaml` for the control plane and `runner.yaml` for r
 - An E2B runner's `E2B_API_KEY` stays with the runner. `LoadRunner` refuses it in `env`, which
   every step gets (`TestLoadRunnerRejectsInvalidConfiguration`).
 - Relative paths resolve from the config file's directory, not the working directory.
+- `server.trusted_proxies` refuses a public range wider than a /16 of IPv4 or a /32 of IPv6,
+  which would let everyone in it name any address, and reads an IPv4 range written as IPv6 as
+  IPv4 (`TestTrustedProxiesRefuseAWidePublicRange`,
+  `TestTrustedProxiesReadAnIPv4RangeWrittenAsIPv6AsIPv4`). An empty list believes no one's
+  `X-Forwarded-For`.
 - `login.copy` needs `sandbox.enabled`. Only a sandboxed login run has a private home to copy
   into, so the setting is an error elsewhere instead of one with no effect
   (`TestLoadRunnerRejectsLoginCopyWithoutTheSandbox`).

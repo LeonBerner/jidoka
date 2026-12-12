@@ -121,7 +121,10 @@ unless:
 
 Every route needs a session or a token, except `/healthz`, which then reports no version,
 sign-in, and the web app's own files. Sign-in attempts are limited per address across every
-replica, and session cookies are `Secure` and `__Host-` over HTTPS. A control plane that
+replica, and session cookies are `Secure` and `__Host-` over HTTPS. The address comes from
+`X-Forwarded-For` only where an address in `server.trusted_proxies` wrote it, and anything that
+connects from a trusted address can name any address. So trust no address that an agent step can
+connect from ([Trust only your proxy](docs/remote-access.md#trust-only-your-proxy)). A control plane that
 listens beyond `127.0.0.1` without `server.public_url` cannot check the Host of a request, so
 it refuses to start unless `auth.allow_token_only_public: true` says token sign-in at any
 address is intended. Set `server.public_url` to the address people use instead. A public control plane is as exposed as any sign-in page, so run the

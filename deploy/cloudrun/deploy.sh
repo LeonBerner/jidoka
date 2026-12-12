@@ -14,6 +14,11 @@
 #                    omit when connecting over TLS to Neon/RDS/Supabase
 #   BOOTSTRAP_ADMIN  One-time initial admin by GitHub user ID (e.g. github-id:583231)
 #   NO_DEFAULT_URI   Set to 1 after mapping a custom domain to disable *.run.app
+#   LOAD_BALANCER    Set to 1 when an external Application Load Balancer fronts
+#                    the service, so that only it and the VPC reach the service
+#                    (--ingress=internal-and-cloud-load-balancing). Leave it
+#                    unset for the run.app URL or a Cloud Run domain mapping,
+#                    which need --ingress=all.
 #   SECRET_VERSION   Secret Manager version pin (default: latest; pin an integer
 #                    in production for strict rollback determinism)
 
@@ -27,6 +32,10 @@ SERVICE="${SERVICE:-jidoka}"
 AR_REPO="${AR_REPO:-jidoka}"
 SECRET_VERSION="${SECRET_VERSION:-latest}"
 IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/${AR_REPO}/control-plane:${TAG}"
+INGRESS=all
+if [[ "${LOAD_BALANCER:-0}" == "1" ]]; then
+  INGRESS=internal-and-cloud-load-balancing
+fi
 
 echo "==> Building and pushing ${IMAGE}"
 docker build --platform linux/amd64 -t "${IMAGE}" .
@@ -50,7 +59,7 @@ deploy_args=(
   "--cpu=1"
   "--memory=512Mi"
   "--timeout=120"
-  "--ingress=all"
+  "--ingress=${INGRESS}"
   "--set-secrets=$(IFS=,; echo "${secrets[*]}")"
 )
 

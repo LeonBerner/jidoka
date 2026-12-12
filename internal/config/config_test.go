@@ -2,8 +2,10 @@ package config
 
 import (
 	"fmt"
+	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -132,6 +134,7 @@ func TestLoadConfigNamesOldKeys(t *testing.T) {
 		{"storage:\n  backend: local\n", "storage"},
 		{"server:\n  max_turns_without_human: 5\n", "max_turns_without_human"},
 		{"server:\n  orchestrator: durable\n", "orchestrator on line 2"},
+		{"server:\n  trusted_proxy_hops: 2\n", "trusted_proxy_hops on line 2"},
 	} {
 		path := filepath.Join(t.TempDir(), "config.yaml")
 		writeTestFile(t, path, test.body)
@@ -519,7 +522,7 @@ github:
 `)
 	t.Setenv(ListenEnv, "127.0.0.1:7331")
 	t.Setenv(PublicURLEnv, "https://jidoka.example.net/")
-	t.Setenv(TrustedProxyHopsEnv, "1")
+	t.Setenv(TrustedProxiesEnv, "10.0.0.2")
 	t.Setenv(AllowTokenOnlyPublicEnv, "true")
 	loaded, err := LoadConfig(path)
 	if err != nil {
@@ -531,8 +534,8 @@ github:
 	if loaded.Server.PublicURL != "https://jidoka.example.net" {
 		t.Errorf("PublicURL = %q, want the environment's, without the trailing slash", loaded.Server.PublicURL)
 	}
-	if loaded.Server.TrustedProxyHops != 1 {
-		t.Errorf("TrustedProxyHops = %d, want 1", loaded.Server.TrustedProxyHops)
+	if want := (Proxies{netip.MustParsePrefix("10.0.0.2/32")}); !slices.Equal(loaded.Server.TrustedProxies, want) {
+		t.Errorf("TrustedProxies = %v, want the environment's %v", loaded.Server.TrustedProxies, want)
 	}
 	if !loaded.Auth.AllowTokenOnlyPublic {
 		t.Error("AllowTokenOnlyPublic = false, want true")
@@ -540,7 +543,7 @@ github:
 
 	for name, value := range map[string]string{
 		PublicURLEnv:            "ftp://jidoka.example.net",
-		TrustedProxyHopsEnv:     "11",
+		TrustedProxiesEnv:       "0.0.0.0/1",
 		AllowTokenOnlyPublicEnv: "yes please",
 		GitHubSignInEnv:         "on",
 	} {
@@ -551,10 +554,6 @@ github:
 				t.Fatalf("LoadConfig(%s=%q) error = %v, want one that names %s", name, value, err, name)
 			}
 		})
-	}
-	t.Setenv(TrustedProxyHopsEnv, "one")
-	if _, err := LoadConfig(path); err == nil {
-		t.Fatal("LoadConfig accepted trusted proxy hops that are not a number")
 	}
 }
 
@@ -611,8 +610,8 @@ func TestCloudRunConfigExampleLoads(t *testing.T) {
 	if loaded.Server.Listen != ":8080" {
 		t.Fatalf("Listen = %q, want :8080", loaded.Server.Listen)
 	}
-	if loaded.Server.TrustedProxyHops != 1 {
-		t.Fatalf("TrustedProxyHops = %d, want 1", loaded.Server.TrustedProxyHops)
+	if len(loaded.Server.TrustedProxies) == 0 {
+		t.Fatal("TrustedProxies is empty, want Cloud Run's front end")
 	}
 	if !IsPostgresURL(loaded.Server.Database) {
 		t.Fatalf("Database = %q, want postgres URL", loaded.Server.Database)

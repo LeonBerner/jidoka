@@ -66,6 +66,16 @@ The control plane's HTTP server, and the web app it embeds.
   request the same ([ADR 0018](../../docs/adr/0018-a-stateless-api-tier.md)). `allowSignIn`
   asks identity, which keeps the sign-in limit in the database. The GitHub lookup cache is per
   process and lives `githubCacheTTL`.
+- The sign-in limit, sessions and the audit log take a request's address from `requestFrom`:
+  the address that sent it, unless that is in `server.trusted_proxies`. Then it is the first
+  entry of `X-Forwarded-For`, read from the right, that is not in `server.trusted_proxies`, and
+  never one further left (`TestARequestCountsAsTheAddressATrustedProxySaw`). It reads the header in
+  place (`TestReadingXForwardedForAllocatesNothing`). An audit line records both, as `ip` and
+  `peer`. `TrustedProxyWarnings` warns at start about an entry that holds an address of this
+  machine, loopback included, since every process here can connect from it, and about any other
+  range wider than one address outside link-local. It only warns: Cloud Run's link-local guess
+  may hold the container's own address, and nothing but Jidoka runs there
+  (`TestStartWarnsAboutATrustedAddressThisMachineCanConnectFrom`).
 - The web app reads with `useQuery` and writes with `useWrite` from `src/query.tsx`, never with a
   Connect client in an effect ([ADR 0006](../../docs/adr/0006-server-state-in-query-cache.md)).
   The one exception is `src/live.ts`, the only place that opens a stream: `WatchJobs` and

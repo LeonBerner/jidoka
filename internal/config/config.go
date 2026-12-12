@@ -36,8 +36,6 @@ const (
 	// MaxStewardRetries caps github.steward_retries so a broken pull request
 	// cannot loop indefinitely.
 	MaxStewardRetries = 5
-	// MaxTrustedProxyHops caps server.trusted_proxy_hops.
-	MaxTrustedProxyHops = 10
 	// DefaultRetentionDays is how long a finished run keeps its activity events,
 	// patch and progress, and a job event its snapshot, when server.retention_days
 	// is omitted.
@@ -110,19 +108,19 @@ func RedactDatabaseURL(dsn string) string {
 }
 
 type Server struct {
-	Listen                  string `yaml:"listen"`
-	PublicURL               string `yaml:"public_url"`
-	TrustedProxyHops        int    `yaml:"trusted_proxy_hops"`
-	Database                string `yaml:"database"`
-	Factory                 string `yaml:"factory"`
-	DefaultPipeline         string `yaml:"default_pipeline"`
-	RunTimeout              string `yaml:"run_timeout"`
-	QueueTimeout            string `yaml:"queue_timeout"`
-	RetentionDays           *int   `yaml:"retention_days"`
-	OutputRetentionDays     *int   `yaml:"output_retention_days"`
-	CheckpointRetentionDays *int   `yaml:"checkpoint_retention_days"`
-	TLSCert                 string `yaml:"tls_cert"`
-	TLSKey                  string `yaml:"tls_key"`
+	Listen                  string  `yaml:"listen"`
+	PublicURL               string  `yaml:"public_url"`
+	TrustedProxies          Proxies `yaml:"trusted_proxies"`
+	Database                string  `yaml:"database"`
+	Factory                 string  `yaml:"factory"`
+	DefaultPipeline         string  `yaml:"default_pipeline"`
+	RunTimeout              string  `yaml:"run_timeout"`
+	QueueTimeout            string  `yaml:"queue_timeout"`
+	RetentionDays           *int    `yaml:"retention_days"`
+	OutputRetentionDays     *int    `yaml:"output_retention_days"`
+	CheckpointRetentionDays *int    `yaml:"checkpoint_retention_days"`
+	TLSCert                 string  `yaml:"tls_cert"`
+	TLSKey                  string  `yaml:"tls_key"`
 	runTimeout              time.Duration
 	queueTimeout            time.Duration
 	configDir               string

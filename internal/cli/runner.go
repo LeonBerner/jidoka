@@ -69,6 +69,12 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 			if warning := controlplane.PublicTokenSignInWarning(command.Context(), jidokaConfig, net.DefaultResolver); warning != "" {
 				fmt.Fprintf(log, "jidoka: warning: %s\n", warning)
 			}
+			// If the interfaces cannot be listed, a loopback entry still warns.
+			own, _ := net.InterfaceAddrs()
+			routes, _ := os.ReadFile("/proc/net/route")
+			for _, warning := range controlplane.TrustedProxyWarnings(jidokaConfig.Server.TrustedProxies, own, controlplane.DefaultGateways(string(routes))) {
+				fmt.Fprintf(log, "jidoka: warning: %s\n", warning)
+			}
 			warnNoOperatorToken := !jidokaConfig.Auth.GitHub.Enabled && !hasActiveOperatorToken(command.Context(), people)
 			warnNoGitHubAuth := jidokaConfig.GitHub.App == nil &&
 				strings.TrimSpace(os.Getenv(config.GitHubTokenEnv)) == "" &&
