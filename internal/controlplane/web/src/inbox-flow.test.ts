@@ -205,6 +205,32 @@ test("Needs you shows a held pull request with its risk and a link to it, and a 
   await eventually(() => expect(query('[data-inbox-failed="j_failed"]').textContent).toMatch(/checkout.*target base branch 'release\/2026\.06/));
 });
 
+test("a held pull request merges from Home once the dialog has read why it waits", async () => {
+  const fixtures = loadScenario("factory");
+  let answer = () => {};
+  const read = new Promise<void>(resolve => { answer = resolve; });
+  const api = fromFixtures()
+    .on(JobService.method.mergePullRequest, () => ({}))
+    .on(JobService.method.getJob, async (_, call) => {
+      await read;
+      const { status, body } = respond(fixtures, call.http, call.url);
+      return Response.json(body, { status });
+    });
+  await openApp("#/home");
+  await eventually(() => query('[data-inbox-hold="j_review"]'));
+  await click(buttonNamed("Merge", query('[data-inbox-hold="j_review"]')));
+  const dialog = () => query("[data-merge-dialog]");
+  expect(buttonNamed("Merge pull request", dialog()).disabled, "Merge waits for the reason").toBe(true);
+  answer();
+  await eventually(() => expect(query("[data-merge-hold]", dialog()).textContent).toMatch(/^Left open: merge gate requires human review \(medium risk\): Touches the delivery retry query/));
+  expect(buttonNamed("Merge pull request", dialog()).disabled).toBe(false);
+  expect(query("h2", dialog()).textContent).toBe("Merge pull request #1287");
+
+  await click(buttonNamed("Merge pull request", dialog()));
+  await eventually(() => expect(document.querySelector("[data-merge-dialog]")).toBe(null));
+  expect(api.calls(JobService.method.mergePullRequest).map(call => call.wire)).toStrictEqual([{ jobId: "j_review" }]);
+});
+
 test("the side column counts the runners that hold a job, sums up the week and names the next automations", async () => {
   fromFixtures();
   await openApp("#/home");

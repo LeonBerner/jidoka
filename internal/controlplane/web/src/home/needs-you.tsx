@@ -14,8 +14,9 @@ import type { SetupCheck } from "@/gen/jidoka/v1/setup_pb";
 import { timestampISO } from "@/lib/timestamp";
 import { canDecideGates } from "../inbox";
 import { formatCountdown } from "../job/gate-panel";
+import { MergeButton } from "../job/merge-gate";
 import { useGateDecision } from "../job/use-gate-decision";
-import { mergeGateRisk } from "../jobs";
+import { mergeGateRisk, mergesFromJidoka } from "../jobs";
 import { errorText } from "../query";
 import { checkLink } from "../settings";
 import type { NeedsYouRow } from "./home";
@@ -83,10 +84,12 @@ function HoldRisk({ job }: { job: Job }) {
 }
 
 // HoldRow is a pull request that waits for a person to merge it: what the
-// merge gate made of it, and the way to it.
+// merge gate made of it, the way to it, and Merge, as on the job page, when the
+// merge gate judged it.
 function HoldRow({ job, now }: { job: Job; now: number }) {
   const pullRequest = job.pullRequest;
   const reason = job.mergeGate?.reason.trim();
+  const merges = mergesFromJidoka(job);
   return <div role="listitem" data-inbox-hold={job.id} className="flex gap-3 px-4 py-3">
     <StatusIcon state="attention" className="mt-0.5" />
     <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -97,14 +100,15 @@ function HoldRow({ job, now }: { job: Job; now: number }) {
       <p className="max-w-(--size-prose) text-sm text-pretty text-text-primary">
         {reason || `Pull request #${pullRequest?.number} waits for a person to merge it.`}
       </p>
-      {pullRequest?.url && <div>
-        <Button asChild size="sm">
+      {(pullRequest?.url || merges) && <div className="flex flex-wrap items-center gap-2">
+        {pullRequest?.url && <Button asChild size="sm">
           <a href={pullRequest.url} target="_blank" rel="noreferrer">
             <GitPullRequest aria-hidden="true" />
             Review pull request #{pullRequest.number}
             <span className="sr-only"> (opens in a new tab)</span>
           </a>
-        </Button>
+        </Button>}
+        {merges && <MergeButton job={job} />}
       </div>}
     </div>
   </div>;
