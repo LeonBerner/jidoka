@@ -130,9 +130,12 @@ type Job struct {
 	// person merging from the web app, and empty for any other merge, such as
 	// one on the forge, and while the pull request is not merged.
 	MergedBy MergedBy `json:"-"`
-	// MergedByName is the name of the person who merged the pull request from
-	// the web app. It is empty unless MergedBy is MergedByPerson.
-	MergedByName string   `json:"-"`
+	// MergedByUser is the ID of the team member who merged the pull request
+	// from the web app: the one signed in, or the owner of the token used. It is
+	// empty unless MergedBy is MergedByPerson, and for a token that acts for no
+	// one. An ID, not a name, so it still names them after they change their
+	// login, name or email.
+	MergedByUser string   `json:"-"`
 	Reviews      *Reviews `json:"-"`
 
 	// Shipping is what the control plane keeps while it waits for the pull

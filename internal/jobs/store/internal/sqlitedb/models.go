@@ -73,7 +73,7 @@ type Job struct {
 	HoldsPlace          int64
 	Replied             int64
 	MergedBy            string
-	MergedByName        string
+	MergedByUser        string
 }
 
 type JobEvent struct {

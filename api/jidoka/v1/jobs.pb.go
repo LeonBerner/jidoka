@@ -2449,8 +2449,11 @@ type PullRequest struct {
 	// checks pass, to merge it. It is false when a person has to merge it.
 	WaitsForChecks bool `protobuf:"varint,5,opt,name=waits_for_checks,json=waitsForChecks,proto3" json:"waits_for_checks,omitempty"`
 	// merged_by is who merged it: "jidoka" when Jidoka merged it itself, or the
-	// name of the person who merged it from Jidoka. It is empty while it is not
-	// merged, and for a merge on the forge, which Jidoka cannot attribute.
+	// GitHub login of the team member who merged it from Jidoka, or their email
+	// when they have no login. Jidoka keeps the member's ID and reads their login
+	// when asked, so it follows a renamed account. It is empty while it is not
+	// merged, for a merge on the forge, which Jidoka cannot attribute, and for a
+	// token that acts for no team member.
 	MergedBy      string `protobuf:"bytes,6,opt,name=merged_by,json=mergedBy,proto3" json:"merged_by,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

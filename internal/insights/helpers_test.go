@@ -128,7 +128,7 @@ func mergeBy(t *testing.T, store fixture, job jobstore.Job, who jobs.MergedBy, a
 	ctx := t.Context()
 	switch who {
 	case jobs.MergedByPerson:
-		if _, err := store.RecordMerge(ctx, job.ID, "alice", openJob(t, store, job.ID).PRNumber, "abc123"); err != nil {
+		if _, err := store.RecordMerge(ctx, job.ID, "alice", "u-alice", openJob(t, store, job.ID).PRNumber, "abc123"); err != nil {
 			t.Fatal(err)
 		}
 	case jobs.MergedByJidoka:

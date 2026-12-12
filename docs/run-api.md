@@ -216,7 +216,7 @@ within about a minute of a merge or close. It stops checking once the pull reque
 | `JOB_STATE_RUNNING` | A runner holds it |
 | `JOB_STATE_WAITING` | Paused at a human [approval gate](factory.md#approval-gates). `gate` says what it asks. Approve it to resume from the next step, or deny or cancel it |
 | `JOB_STATE_PR_READY` | It opened a pull request that has not merged. `pullRequest.waitsForChecks` says whether Jidoka merges it once its checks pass, or a person has to |
-| `JOB_STATE_DONE` | It finished. `pullRequest`, when set, says whether the pull request is open, merged or closed, and `pullRequest.mergedBy` who merged it: `jidoka`, or the person who merged it from Jidoka. A merge on the forge leaves it empty |
+| `JOB_STATE_DONE` | It finished. `pullRequest`, when set, says whether the pull request is open, merged or closed, and `pullRequest.mergedBy` who merged it: `jidoka`, or the GitHub login of the team member who merged it from Jidoka, or their email when they have no login. Jidoka keeps the member's ID and reads their login when asked, so a renamed account shows its new login. A merge on the forge, or from Jidoka with a token that acts for no team member, leaves it empty |
 | `JOB_STATE_FAILED` | It could not finish |
 | `JOB_STATE_CANCELLED` | Someone cancelled or denied it, or a gate timed out |
 

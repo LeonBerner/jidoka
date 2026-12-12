@@ -177,7 +177,7 @@ func restore(ctx context.Context, q queries, snap snapshot) error {
 		ID: j.ID, Source: j.Source, Origin: j.Origin, SourceUrl: j.SourceUrl, Repo: j.Repo, BaseBranch: j.BaseBranch,
 		IssueNumber: j.IssueNumber, Title: j.Title, State: j.State, Agent: j.Agent, Harness: j.Harness, Model: j.Model,
 		RunsOn: j.RunsOn, Vars: j.Vars, PrNumber: j.PrNumber, PreviousPrNumber: j.PreviousPrNumber, CreatedBy: j.CreatedBy,
-		HumanCommits: j.HumanCommits, MergedAt: j.MergedAt, MergedBy: j.MergedBy, MergedByName: j.MergedByName, CreatedAt: j.CreatedAt, UpdatedAt: j.UpdatedAt, PrState: j.PrState,
+		HumanCommits: j.HumanCommits, MergedAt: j.MergedAt, MergedBy: j.MergedBy, MergedByUser: j.MergedByUser, CreatedAt: j.CreatedAt, UpdatedAt: j.UpdatedAt, PrState: j.PrState,
 		PrStateAt: j.PrStateAt, Shipping: j.Shipping, PrOpenedAt: j.PrOpenedAt, FirstReviewAt: j.FirstReviewAt,
 		HumanReviews: j.HumanReviews, MergeGateDecision: j.MergeGateDecision, MergeGateRisk: j.MergeGateRisk,
 		MergeGateReason: j.MergeGateReason, StewardRetries: j.StewardRetries, RunnerLostRetries: j.RunnerLostRetries,

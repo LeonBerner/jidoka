@@ -147,12 +147,12 @@ func (s *Store) SetShipping(ctx context.Context, listed Job, shipped Shipped) (J
 	return s.watch(ctx, listed.ID, event, linked{onMerge: shipped.Triggers}, false)
 }
 
-// RecordMerge records that by merged the job's pull request, number, from
-// Jidoka at head, and comments on the pull request that they did. It moves
+// RecordMerge records that by, acting for the team member user, merged the
+// job's pull request, number, from Jidoka at head, and comments on the pull request that they did. It moves
 // nothing: the job moves when Jidoka sees the merge, as after a merge on the
 // forge. It returns jobs.ErrNotItsPR when the job's pull request is another.
-func (s *Store) RecordMerge(ctx context.Context, jobID, by string, number int, head string) (Job, error) {
-	event := jobs.Merged{By: strings.TrimSpace(by), Number: number, Head: head}
+func (s *Store) RecordMerge(ctx context.Context, jobID, by, user string, number int, head string) (Job, error) {
+	event := jobs.Merged{By: strings.TrimSpace(by), User: user, Number: number, Head: head}
 	return s.applyLocked(ctx, jobID, s.now(), func(transaction, Job) (jobs.Event, error) { return event, nil })
 }
 

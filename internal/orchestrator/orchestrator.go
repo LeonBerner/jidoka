@@ -49,7 +49,10 @@ type Reply struct {
 // Jidoka, at Head. The job's workflow then sees the merge and ends the job, as
 // it would after a merge on the forge.
 type Merged struct {
-	By     string
+	By string
+	// User is the ID of the team member By acts for, or empty for a token that
+	// acts for no one.
+	User   string
 	Number int
 	Head   string
 }

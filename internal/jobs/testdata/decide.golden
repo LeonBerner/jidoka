@@ -929,7 +929,7 @@ working (replied, merge gate run next) | steward requeue | illegal: the job chan
 working (replied, merge gate run next) | steward requeue, retries used up | illegal: the job changed since it was listed
 working (replied, merge gate run next) | merged by a person | -> working
     set MergedBy = "person"
-    set MergedByName = "ana"
+    set MergedByUser = "u-ana"
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.merged by ana {"from":"working","to":"working","number":7,"head":"abc123"}
     do  note from ana "Merged pull request #7."
@@ -1156,7 +1156,7 @@ pr_ready | steward requeue | -> working
 pr_ready | steward requeue, retries used up | illegal: nothing changes
 pr_ready | merged by a person | -> pr_ready
     set MergedBy = "person"
-    set MergedByName = "ana"
+    set MergedByUser = "u-ana"
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.merged by ana {"from":"pr_ready","to":"pr_ready","number":7,"head":"abc123"}
     do  note from ana "Merged pull request #7."
@@ -1242,7 +1242,7 @@ done | steward requeue | illegal: the job changed since it was listed
 done | steward requeue, retries used up | illegal: the job changed since it was listed
 done | merged by a person | -> done
     set MergedBy = "person"
-    set MergedByName = "ana"
+    set MergedByUser = "u-ana"
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.merged by ana {"from":"done","to":"done","number":7,"head":"abc123"}
     do  note from ana "Merged pull request #7."
@@ -1332,7 +1332,7 @@ failed | steward requeue | illegal: the job changed since it was listed
 failed | steward requeue, retries used up | illegal: the job changed since it was listed
 failed | merged by a person | -> failed
     set MergedBy = "person"
-    set MergedByName = "ana"
+    set MergedByUser = "u-ana"
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.merged by ana {"from":"failed","to":"failed","number":7,"head":"abc123"}
     do  note from ana "Merged pull request #7."
@@ -1420,7 +1420,7 @@ cancelled | steward requeue | illegal: the job changed since it was listed
 cancelled | steward requeue, retries used up | illegal: the job changed since it was listed
 cancelled | merged by a person | -> cancelled
     set MergedBy = "person"
-    set MergedByName = "ana"
+    set MergedByUser = "u-ana"
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.merged by ana {"from":"cancelled","to":"cancelled","number":7,"head":"abc123"}
     do  note from ana "Merged pull request #7."
@@ -1764,7 +1764,7 @@ pr_ready (traced) | steward requeue, retries used up | -> working
     do  prompt "Fix the failing check."
 pr_ready (traced) | merged by a person | -> pr_ready
     set MergedBy = "person"
-    set MergedByName = "ana"
+    set MergedByUser = "u-ana"
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.merged by ana {"from":"pr_ready","to":"pr_ready","number":7,"head":"abc123"}
     do  note from ana "Merged pull request #7."
@@ -1855,7 +1855,7 @@ failed (traced) | steward requeue | illegal: the job changed since it was listed
 failed (traced) | steward requeue, retries used up | illegal: the job changed since it was listed
 failed (traced) | merged by a person | -> failed
     set MergedBy = "person"
-    set MergedByName = "ana"
+    set MergedByUser = "u-ana"
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.merged by ana {"from":"failed","to":"failed","number":7,"head":"abc123"}
     do  note from ana "Merged pull request #7."

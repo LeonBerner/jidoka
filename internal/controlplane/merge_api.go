@@ -19,7 +19,11 @@ func (a jobAPI) MergePullRequest(ctx context.Context, request *connect.Request[j
 	s := a.server
 	caller, _ := principalFromContext(ctx)
 	id := request.Msg.GetJobId()
-	record, err := s.mergePullRequest(ctx, id, caller.Name)
+	user, err := s.identity.ActsFor(ctx, caller.maker())
+	if err != nil {
+		return nil, apiError(err)
+	}
+	record, err := s.mergePullRequest(ctx, id, caller.Name, user)
 	if err != nil {
 		return nil, lookupError("job", id, err)
 	}
@@ -32,12 +36,12 @@ func (a jobAPI) MergePullRequest(ctx context.Context, request *connect.Request[j
 }
 
 // mergePullRequest merges the pull request of a job that waits for a person,
-// with Jidoka's token, at the head the merge gate judged, and records that by
-// merged it. It decides nothing about the job: the job's workflow sees the
+// with Jidoka's token, at the head the merge gate judged, and records that by,
+// acting for the team member user, merged it. It decides nothing about the job: the job's workflow sees the
 // merge and ends the job, as after a merge on the forge, so reviews, on_merge
 // triggers and lessons work as they do then. It keeps nothing between calls,
 // so any api replica answers it (ADR 0018).
-func (s *Server) mergePullRequest(ctx context.Context, id, by string) (jobstore.Job, error) {
+func (s *Server) mergePullRequest(ctx context.Context, id, by, user string) (jobstore.Job, error) {
 	job, err := s.store.Job(ctx, id)
 	if err != nil {
 		return jobstore.Job{}, err
@@ -64,7 +68,7 @@ func (s *Server) mergePullRequest(ctx context.Context, id, by string) (jobstore.
 	if _, err := pull.Merge(ctx, head); err != nil {
 		return jobstore.Job{}, forgeRefusal(pull, fmt.Sprintf("to merge pull request #%d", job.PRNumber), err)
 	}
-	return s.orchestrator.Signal(ctx, id, orchestrator.Merged{By: by, Number: job.PRNumber, Head: head})
+	return s.orchestrator.Signal(ctx, id, orchestrator.Merged{By: by, User: user, Number: job.PRNumber, Head: head})
 }
 
 // judgedHead is the commit a person may merge a job's pull request at: the head
