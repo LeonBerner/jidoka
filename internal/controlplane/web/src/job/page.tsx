@@ -94,7 +94,7 @@ export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, re
 
   const decisions = [
     state === "waiting" && <GatePanel key={`gate:${job.gate?.step ?? ""}`} job={job} canRun={canRun} />,
-    state === "needs_you" && <HeldMerge key="held" job={job} />,
+    state === "needs_you" && <HeldMerge key="held" job={job} canRun={canRun} />,
     failure && <FailurePanel key="failure" reason={failure} />,
     state === "queued" && <WhyItWaits key="wait" wait={wait} />,
   ].filter(Boolean);

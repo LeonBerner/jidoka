@@ -39,8 +39,9 @@ The UI has six top-level sections:
 
 - **Home:** what waits on the person signed in (every job paused at a gate they may decide,
   every pull request held for a person to merge, then every job they started that failed in the
-  last week), what is on the line, what shipped today, and a composer that starts a job. The nav
-  count and the command palette read the same inbox.
+  last week), what is on the line, what shipped today, and a composer that starts a job. A held
+  pull request the merge gate judged has **Merge**, as on the job page. The nav count and the
+  command palette read the same inbox.
 - **Insights:** jobs finished, success rate, merges without a person and spend over 7, 30 or 90
   days, each against the days before; the runs of each day; and each harness and model. All from
   `InsightsService/GetStats`.
@@ -65,7 +66,15 @@ waiting for a person), and beside them the picked step's live log, an agent step
 (its log read as messages and tool calls), and the change its run kept.
 A decision comes first: a **Gate** panel with the gate's message, safe `<pre>` details, and
 **Approve** / **Deny** controls (for `admin`/`member` roles), or a pull request the merge gate
-held for a person. Parent and direct child job links sit under the runs. **Run again** adds an
+held for a person. Its **Merge** opens a dialog that shows why the pull request waits
+(`GetJob`'s `hold`, what Jidoka said when it left it open) and the merge gate's verdict before
+it sends `JobService/MergePullRequest`. The control plane merges with Jidoka's token, at the head
+the job's merge gate run judged, and refuses when commits were pushed since, when the forge
+refuses (a required review, a protected branch) or for an eval job. The person goes in the audit
+log (`job.merged`), in the job's history and event log (`pr.merged`), and in a comment on the pull
+request. The job ends only when its workflow sees the merge, as after a merge on the forge, so
+reviews, `on_merge:` triggers and lessons work as they do then. Parent and direct child job links
+sit under the runs. **Run again** adds an
 entry to the job and queues a new run on the same branch (and a failed run with a saved
 checkpoint can rerun from a picked step; when the checkpoint cannot be saved, for example
 because it exceeds `4 MiB`, the failed step's error says so). **Reply**, under the step's log,
@@ -278,6 +287,7 @@ common moves:
 | pr_ready | checks seen merged | done |
 | pr_ready | checks seen failed | failed |
 | pr_ready | steward requeue | working |
+| pr_ready | merged by a person | pr_ready |
 | pr_ready | pull request seen merged | done |
 | pr_ready | pull request seen closed | done |
 | pr_ready | run again | working |

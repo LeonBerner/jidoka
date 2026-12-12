@@ -21,6 +21,9 @@ type Append struct {
 // Post is a message from Jidoka on the job, posted to its issue if it has one.
 type Post struct{ Body string }
 
+// PRComment is a comment from Jidoka on the job's pull request.
+type PRComment struct{ Body string }
+
 // Report is the agent's report, added to the job's log.
 type Report struct{ Body string }
 
@@ -103,8 +106,9 @@ func (e Append) String() string {
 	}
 	return fmt.Sprintf("append %s by %s %s", e.Body.Type(), e.Actor, body)
 }
-func (e Post) String() string   { return fmt.Sprintf("post %q", e.Body) }
-func (e Notify) String() string { return "notify " + string(e.Reason) }
+func (e Post) String() string      { return fmt.Sprintf("post %q", e.Body) }
+func (e PRComment) String() string { return fmt.Sprintf("comment on the pull request %q", e.Body) }
+func (e Notify) String() string    { return "notify " + string(e.Reason) }
 func (e Trace) String() string {
 	if e.Run == "" {
 		return "trace the job"

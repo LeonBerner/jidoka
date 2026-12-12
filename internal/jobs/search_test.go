@@ -44,6 +44,9 @@ var legal = map[string]map[jobs.State][]jobs.State{
 	"pull request seen": {prReady: {prReady, done}, failed: {failed, done}, cancelled: {cancelled}},
 	"checks seen":       {prReady: {prReady, done, failed}},
 	"steward requeue":   {prReady: {working}},
+	// The forge merged the pull request already, so a job that has it takes the merge in any
+	// state, and only Jidoka seeing it moves the job.
+	"merged by a person": {working: {working}, waiting: {waiting}, prReady: {prReady}, done: {done}, failed: {failed}, cancelled: {cancelled}},
 }
 
 var (
@@ -210,6 +213,9 @@ var moves = []move{
 	})},
 	{"a stale look has PR Steward run the job again", always(func(job jobs.Job) jobs.Event {
 		return jobs.StewardRequeue{Listed: stale(job), Retry: steward, Prompt: "Fix the failing check."}
+	})},
+	{"a person merges the pull request from Jidoka", always(func(jobs.Job) jobs.Event {
+		return jobs.Merged{By: "ana", Number: 7, Head: "head"}
 	})},
 }
 
@@ -407,6 +413,10 @@ func mustRefuse(job jobs.Job, event jobs.Event, now time.Time) string {
 			return "while nothing waits to merge"
 		case !e.Merged && !e.Failed && e.Watch == job.Shipping:
 			return "that changes nothing"
+		}
+	case jobs.Merged:
+		if job.PRNumber != e.Number {
+			return "for a pull request that is not its own"
 		}
 	case jobs.StewardRequeue:
 		switch {

@@ -55,8 +55,9 @@ Anything that does these five things works:
    `public_url`.
 3. **Pass a response on while it is still open.** The job pages update through responses that stay
    open as long as the page does. A proxy that holds a response back until it ends leaves the pages
-   stale. When a proxy closes one after a timeout, the web app opens it again, waiting up to 30
-   seconds between tries.
+   stale. Each of these responses sends a message at least every 30 seconds, so a proxy that
+   closes an idle response after a longer timeout leaves it open. When a proxy closes one anyway,
+   the web app opens it again, waiting up to 30 seconds between tries.
 4. **Add `X-Forwarded-For`.** The sign-in limit and the audit log count by the address of the
    person, which Jidoka reads from that header, but only on a request from an address in
    `trusted_proxies`. It reads the header from the right, passes over each entry that is in
@@ -105,7 +106,11 @@ any VPN, tunnel or proxy, and each one fails when the matching point above does 
    people can reach Jidoka around the proxy.
 3. **Who can reach it.** With token sign-in only, turn the private network off on the phone and
    open `public_url` over mobile data. It does not load. Then read the network's access rules:
-   only your own devices may reach the address.
+   only your own devices may reach the address. Jidoka checks part of this itself. With token
+   sign-in only, it looks up the name in `public_url` when it starts, and logs a warning when the
+   name resolves to a public address. It asks the resolver of its own machine, and a private
+   network can give that resolver a different answer than the internet gets. A start without the
+   warning does not prove that the name is private.
 4. **Addresses.** Sign in, then find the `auth.login.succeeded` line in the control plane's log.
    Its `peer` is the proxy's address. With `trusted_proxies` empty, its `ip` is the proxy's address
    too. Otherwise `ip` is your device's address on that network. If `ip` is the proxy's address,
@@ -128,7 +133,7 @@ vendors change their defaults, so the checks are what to trust.
 | The proxy sends the target's name as Host | Point 2 | NetBird's reverse proxy, unless "Pass Host Header" is on |
 | The software in front forgets its identity on restart, so the address changes | Check 1 | Containers whose state is not on a volume, such as Tailscale's without `TS_STATE_DIR` |
 | A port published only on `127.0.0.1` is reachable from the network | Point 5, check 2 | Docker before 28.3.3 (CVE-2025-54388). Use a current Docker |
-| An idle response is closed after a timeout | Check 5 | Cloudflare closes a response that sends no data for about two minutes. The page opens it again |
+| A response that sends nothing for a while is closed | Check 5, only when the timeout is under 30 seconds | Cloudflare, after about two minutes. The job pages' responses send a heartbeat every 30 seconds while they have nothing else to send, so the pages stay open behind it |
 
 A certificate for a name puts the name in public Certificate Transparency logs, so the names of
 private machines become public. Use a name that says nothing you would not publish, or a

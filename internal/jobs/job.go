@@ -232,6 +232,8 @@ var (
 	ErrStale = errors.New("the job changed since it was listed")
 	// ErrNoChange means the event changes nothing about the job.
 	ErrNoChange = errors.New("nothing changes")
+	// ErrNotItsPR means the pull request the event names is not the job's.
+	ErrNotItsPR = errors.New("the pull request is not the job's")
 )
 
 // IllegalError is a job that cannot take an event in its state. Reason is

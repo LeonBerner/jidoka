@@ -60,6 +60,13 @@ export function childState(child: Pick<ChildJob, "state" | "waitsForChecks">): J
   return stateName(child.state, child.waitsForChecks);
 }
 
+// mergesFromJidoka says a person may merge a job's pull request from Jidoka: it
+// waits for a person, and the merge gate judged it, so there is a commit the
+// merge gate saw to merge. An eval job's pull request is never merged.
+export function mergesFromJidoka(job: Pick<Job, "state" | "pullRequest" | "mergeGate" | "source"> | undefined): boolean {
+  return jobState(job) === "needs_you" && Boolean(job?.pullRequest?.number) && Boolean(job?.mergeGate?.decision) && job?.source !== "eval";
+}
+
 export function isFinished(state: JobStateName): boolean {
   return state === "needs_you" || state === "done" || state === "failed" || state === "cancelled";
 }

@@ -20,6 +20,11 @@ const (
 	// so a burst of changes is one batch and a page that reads again after each
 	// one is not flooded.
 	watchBatchInterval = 250 * time.Millisecond
+	// watchKeepalive is the longest a watch stays quiet. A proxy or tunnel may
+	// close a response that sends nothing for a while, Cloudflare after about
+	// two minutes, so a watch that has sent nothing for this long sends a
+	// heartbeat.
+	watchKeepalive = 30 * time.Second
 	// defaultSendTimeout is how long one message of a stream may take to reach
 	// its client. A stream lives as long as its client reads it, and a client
 	// that stops reading is dropped.
@@ -66,21 +71,55 @@ func send[Message any](ctx context.Context, stream interface{ Send(*Message) err
 	return err
 }
 
+// watchStream sends the messages of one watch, and its heartbeat whenever it
+// has sent nothing for watchKeepalive.
+type watchStream[Message any] struct {
+	ctx       context.Context
+	stream    interface{ Send(*Message) error }
+	heartbeat func() *Message
+	closed    <-chan struct{} // the feed's, closed when the server shuts down
+	quiet     *time.Timer     // fires once the stream has sent nothing for watchKeepalive
+}
+
+func newWatchStream[Message any](ctx context.Context, f *feed, stream interface{ Send(*Message) error }, heartbeat func() *Message) *watchStream[Message] {
+	return &watchStream[Message]{ctx: ctx, stream: stream, heartbeat: heartbeat, closed: f.closed, quiet: time.NewTimer(watchKeepalive)}
+}
+
+// send sends one message, and the stream's quiet time starts again.
+func (o *watchStream[Message]) send(message *Message) error {
+	o.quiet.Reset(watchKeepalive)
+	return send(o.ctx, o.stream, message)
+}
+
 // follow calls onBatch with the changes the watcher takes each time it is
 // woken, at most once per watchBatchInterval, until the client leaves, the
-// server shuts down, the caller may no longer watch, or onBatch fails.
-func (s *Server) follow(ctx context.Context, w *watcher, onBatch func([]change) error) error {
-	// pause waits for a wake or a timer, and a nil channel never fires.
+// server shuts down, the caller may no longer watch, or onBatch or a heartbeat
+// fails.
+func (o *watchStream[Message]) follow(w *watcher, onBatch func([]change) error) error {
+	// pause waits for a wake or a timer, and a nil channel never fires. A
+	// stream quiet for watchKeepalive sends its heartbeat meanwhile.
 	pause := func(wake <-chan struct{}, timer <-chan time.Time) error {
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-s.feed.closed:
-			return connect.NewError(connect.CodeUnavailable, errors.New("jidoka is shutting down"))
-		case <-wake:
-			return nil
-		case <-timer:
-			return nil
+		for {
+			select {
+			case <-o.ctx.Done():
+				return o.ctx.Err()
+			case <-o.closed:
+				return connect.NewError(connect.CodeUnavailable, errors.New("jidoka is shutting down"))
+			case <-o.quiet.C:
+				// A heartbeat keeps a stream open past a proxy's idle timeout,
+				// which used to make the client reconnect and sign in again,
+				// so the caller must still be allowed to watch.
+				if err := recheck(o.ctx); err != nil {
+					return err
+				}
+				if err := o.send(o.heartbeat()); err != nil {
+					return err
+				}
+			case <-wake:
+				return nil
+			case <-timer:
+				return nil
+			}
 		}
 	}
 	for {
@@ -91,7 +130,7 @@ func (s *Server) follow(ctx context.Context, w *watcher, onBatch func([]change) 
 		if len(batch) == 0 {
 			continue
 		}
-		if err := recheck(ctx); err != nil {
+		if err := recheck(o.ctx); err != nil {
 			return err
 		}
 		if err := onBatch(batch); err != nil {
@@ -110,17 +149,20 @@ func (a jobAPI) WatchJobs(ctx context.Context, _ *connect.Request[jidokav1.Watch
 	// it misses no change.
 	w, cancel := s.feed.watch("")
 	defer cancel()
-	if err := send(ctx, stream, &jidokav1.WatchJobsResponse{}); err != nil {
+	out := newWatchStream(ctx, s.feed, stream, func() *jidokav1.WatchJobsResponse {
+		return &jidokav1.WatchJobsResponse{Heartbeat: true}
+	})
+	if err := out.send(&jidokav1.WatchJobsResponse{}); err != nil {
 		return err
 	}
-	return s.follow(ctx, w, func(batch []change) error {
+	return out.follow(w, func(batch []change) error {
 		named := map[string]bool{}
 		for _, c := range batch {
 			if c.output || named[c.job] {
 				continue
 			}
 			named[c.job] = true
-			if err := send(ctx, stream, &jidokav1.WatchJobsResponse{JobId: c.job}); err != nil {
+			if err := out.send(&jidokav1.WatchJobsResponse{JobId: c.job}); err != nil {
 				return err
 			}
 		}
@@ -149,7 +191,10 @@ func (a jobAPI) WatchJob(ctx context.Context, request *connect.Request[jidokav1.
 			return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("since_seq %d is not in the log of job %q, which ends at %d", sent, jobID, last))
 		}
 	}
-	if err := send(ctx, stream, &jidokav1.WatchJobResponse{Seq: sent}); err != nil {
+	out := newWatchStream(ctx, s.feed, stream, func() *jidokav1.WatchJobResponse {
+		return &jidokav1.WatchJobResponse{Seq: sent, Heartbeat: true}
+	})
+	if err := out.send(&jidokav1.WatchJobResponse{Seq: sent}); err != nil {
 		return err
 	}
 	catchUp := func() error {
@@ -159,7 +204,7 @@ func (a jobAPI) WatchJob(ctx context.Context, request *connect.Request[jidokav1.
 				return apiError(err)
 			}
 			for _, record := range records {
-				if err := send(ctx, stream, &jidokav1.WatchJobResponse{Seq: record.Seq, Event: jobEvent(record)}); err != nil {
+				if err := out.send(&jidokav1.WatchJobResponse{Seq: record.Seq, Event: jobEvent(record)}); err != nil {
 					return err
 				}
 				sent = record.Seq
@@ -172,7 +217,7 @@ func (a jobAPI) WatchJob(ctx context.Context, request *connect.Request[jidokav1.
 	if err := catchUp(); err != nil {
 		return err
 	}
-	return s.follow(ctx, w, func(batch []change) error {
+	return out.follow(w, func(batch []change) error {
 		if err := catchUp(); err != nil {
 			return err
 		}
@@ -181,7 +226,7 @@ func (a jobAPI) WatchJob(ctx context.Context, request *connect.Request[jidokav1.
 			if c.run != "" {
 				if !runs[c.run] {
 					runs[c.run] = true
-					if err := send(ctx, stream, &jidokav1.WatchJobResponse{Seq: sent, RunId: c.run}); err != nil {
+					if err := out.send(&jidokav1.WatchJobResponse{Seq: sent, RunId: c.run}); err != nil {
 						return err
 					}
 				}

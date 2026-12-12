@@ -300,7 +300,9 @@ or send `0` for the whole log. A `sinceSeq` past the end of the log is `INVALID_
 deleted while you watch ends the stream with `NOT_FOUND`. The first message has no `event` and no `runId`; its `seq` is where the stream starts.
 Keep the `seq` of the last message you read, and pass it as `sinceSeq` when you open the stream again, so you miss no
 event and see none twice. A message with a `runId` says that run was queued, started, ended or printed more: read its
-output with `ListRunEvents`.
+output with `ListRunEvents`. A stream that has sent nothing for 30 seconds sends a heartbeat, a message with
+`heartbeat` set to `true`, so that a proxy does not close it as idle. A heartbeat names no change, and its `seq` is
+the same as the last message's.
 
 ```sh
 printf '\0\0\0\0\x1e{"jobId":"j_cc205867de0efc0e"}' | curl -sSN "$JIDOKA_URL/api/jidoka.v1.JobService/WatchJob" \
@@ -330,7 +332,7 @@ printf '\0\0\0\0\x1e{"jobId":"j_cc205867de0efc0e"}' | curl -sSN "$JIDOKA_URL/api
 `jidoka.v1.JobService/WatchJobs` streams the ID of each job that changes: a new job, a new event, a run queued,
 started or ended, or a deleted job. It does not stream a run's output. The first message is empty and says the stream
 is watching: read the jobs you show after it, and you miss no change. Several changes to one job close together may come
-as one message.
+as one message. A stream that has sent nothing for 30 seconds sends `{"heartbeat": true}`, which names no change.
 
 <!-- jidoka.v1.JobService/WatchJobs request -->
 ```json
@@ -376,6 +378,25 @@ curl -sS -X POST "$JIDOKA_URL/api/jidoka.v1.JobService/ApproveGate" \
 <!-- jidoka.v1.JobService/DenyGate response -->
 ```json
 {"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_CANCELLED", "repository": "owner/name", "pipeline": "deploy"}}
+```
+
+`jidoka.v1.JobService/MergePullRequest` merges a job's pull request that waits for a person (`JOB_STATE_PR_READY`
+without `pullRequest.waitsForChecks`), when the merge gate judged it. Jidoka merges with its own token, at the head
+commit the merge gate judged, so the forge's rules apply to it as to any merge Jidoka makes. The job's history and a
+comment on the pull request say who merged it. The answer is the job still in review: it ends `JOB_STATE_DONE` once
+Jidoka sees the merge, as after a merge on the forge. `GetJob` says why the pull request waits in `hold`. It fails with
+`failed_precondition` when the pull request does not wait for a person, no merge gate judged it, commits were pushed
+after it did, or the forge refuses the merge (its reason follows), and with `unavailable` when the forge cannot be
+reached.
+
+<!-- jidoka.v1.JobService/MergePullRequest request -->
+```json
+{"jobId": "j_cc205867de0efc0e"}
+```
+
+<!-- jidoka.v1.JobService/MergePullRequest response -->
+```json
+{"job": {"id": "j_cc205867de0efc0e", "title": "Drop the legacy region column.", "state": "JOB_STATE_PR_READY", "repository": "owner/name", "pipeline": "default", "pullRequest": {"number": 42, "state": "PULL_REQUEST_STATE_OPEN", "url": "https://github.com/owner/name/pull/42"}}}
 ```
 
 `jidoka.v1.JobService/CancelJob` stops a job that has not ended, or that holds a pull request for review. The pull request stays open.

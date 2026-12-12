@@ -65,6 +65,8 @@ func logged(job, next Job, event Event, effects []Effect) Append {
 		actor, body = e.By, ranAgain(job, move, e.Touch, e.FromStep)
 	case PRSeen:
 		body = eventsv1.PullRequest{Move: move, Number: e.Number, State: string(e.State)}
+	case Merged:
+		actor, body = e.By, eventsv1.Merged{Move: move, Number: e.Number, Head: e.Head}
 	case ChecksSeen:
 		result := "pending"
 		switch {

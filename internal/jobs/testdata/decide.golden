@@ -177,6 +177,8 @@ working | checks seen still running | illegal: the job changed since it was list
 working | checks seen unchanged | illegal: the job changed since it was listed
 working | steward requeue | illegal: the job changed since it was listed
 working | steward requeue, retries used up | illegal: the job changed since it was listed
+working | merged by a person | illegal: the pull request is not the job's
+working | merged by a person, another pull request | illegal: the pull request is not the job's
 
 ## working (automation)
 working (automation) | run started | -> working
@@ -355,6 +357,8 @@ working (automation) | checks seen still running | illegal: the job changed sinc
 working (automation) | checks seen unchanged | illegal: the job changed since it was listed
 working (automation) | steward requeue | illegal: the job changed since it was listed
 working (automation) | steward requeue, retries used up | illegal: the job changed since it was listed
+working (automation) | merged by a person | illegal: the pull request is not the job's
+working (automation) | merged by a person, another pull request | illegal: the pull request is not the job's
 
 ## working (retries used up)
 working (retries used up) | run started | -> working
@@ -570,6 +574,8 @@ working (retries used up) | checks seen still running | illegal: the job changed
 working (retries used up) | checks seen unchanged | illegal: the job changed since it was listed
 working (retries used up) | steward requeue | illegal: the job changed since it was listed
 working (retries used up) | steward requeue, retries used up | illegal: the job changed since it was listed
+working (retries used up) | merged by a person | illegal: the pull request is not the job's
+working (retries used up) | merged by a person, another pull request | illegal: the pull request is not the job's
 
 ## working (replied)
 working (replied) | run started | -> working
@@ -750,6 +756,8 @@ working (replied) | checks seen still running | illegal: the job changed since i
 working (replied) | checks seen unchanged | illegal: the job changed since it was listed
 working (replied) | steward requeue | illegal: the job changed since it was listed
 working (replied) | steward requeue, retries used up | illegal: the job changed since it was listed
+working (replied) | merged by a person | illegal: the pull request is not the job's
+working (replied) | merged by a person, another pull request | illegal: the pull request is not the job's
 
 ## working (replied, merge gate run next)
 working (replied, merge gate run next) | run started | -> working
@@ -919,6 +927,12 @@ working (replied, merge gate run next) | checks seen still running | illegal: th
 working (replied, merge gate run next) | checks seen unchanged | illegal: the job changed since it was listed
 working (replied, merge gate run next) | steward requeue | illegal: the job changed since it was listed
 working (replied, merge gate run next) | steward requeue, retries used up | illegal: the job changed since it was listed
+working (replied, merge gate run next) | merged by a person | -> working
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.merged by ana {"from":"working","to":"working","number":7,"head":"abc123"}
+    do  note from ana "Merged pull request #7."
+    do  comment on the pull request "Merged from Jidoka by ana."
+working (replied, merge gate run next) | merged by a person, another pull request | illegal: the pull request is not the job's
 
 ## waiting
 waiting | run started | illegal: the job is not working
@@ -999,6 +1013,8 @@ waiting | checks seen still running | illegal: the job changed since it was list
 waiting | checks seen unchanged | illegal: the job changed since it was listed
 waiting | steward requeue | illegal: the job changed since it was listed
 waiting | steward requeue, retries used up | illegal: the job changed since it was listed
+waiting | merged by a person | illegal: the pull request is not the job's
+waiting | merged by a person, another pull request | illegal: the pull request is not the job's
 
 ## pr_ready
 pr_ready | run started | illegal: the job is not working
@@ -1135,6 +1151,12 @@ pr_ready | steward requeue | -> working
     do  append steward.requeued by jidoka {"from":"pr_ready","to":"working","retry":2,"retry_at":"2026-01-02T12:10:00Z"}
     do  prompt "Fix the failing check."
 pr_ready | steward requeue, retries used up | illegal: nothing changes
+pr_ready | merged by a person | -> pr_ready
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.merged by ana {"from":"pr_ready","to":"pr_ready","number":7,"head":"abc123"}
+    do  note from ana "Merged pull request #7."
+    do  comment on the pull request "Merged from Jidoka by ana."
+pr_ready | merged by a person, another pull request | illegal: the pull request is not the job's
 
 ## done
 done | run started | illegal: the job is not working
@@ -1213,6 +1235,12 @@ done | checks seen still running | illegal: the job changed since it was listed
 done | checks seen unchanged | illegal: the job changed since it was listed
 done | steward requeue | illegal: the job changed since it was listed
 done | steward requeue, retries used up | illegal: the job changed since it was listed
+done | merged by a person | -> done
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.merged by ana {"from":"done","to":"done","number":7,"head":"abc123"}
+    do  note from ana "Merged pull request #7."
+    do  comment on the pull request "Merged from Jidoka by ana."
+done | merged by a person, another pull request | illegal: the pull request is not the job's
 
 ## failed
 failed | run started | illegal: the job is not working
@@ -1295,6 +1323,12 @@ failed | checks seen still running | illegal: the job changed since it was liste
 failed | checks seen unchanged | illegal: the job changed since it was listed
 failed | steward requeue | illegal: the job changed since it was listed
 failed | steward requeue, retries used up | illegal: the job changed since it was listed
+failed | merged by a person | -> failed
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.merged by ana {"from":"failed","to":"failed","number":7,"head":"abc123"}
+    do  note from ana "Merged pull request #7."
+    do  comment on the pull request "Merged from Jidoka by ana."
+failed | merged by a person, another pull request | illegal: the pull request is not the job's
 
 ## cancelled
 cancelled | run started | illegal: the job is not working
@@ -1375,6 +1409,12 @@ cancelled | checks seen still running | illegal: the job changed since it was li
 cancelled | checks seen unchanged | illegal: the job changed since it was listed
 cancelled | steward requeue | illegal: the job changed since it was listed
 cancelled | steward requeue, retries used up | illegal: the job changed since it was listed
+cancelled | merged by a person | -> cancelled
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.merged by ana {"from":"cancelled","to":"cancelled","number":7,"head":"abc123"}
+    do  note from ana "Merged pull request #7."
+    do  comment on the pull request "Merged from Jidoka by ana."
+cancelled | merged by a person, another pull request | illegal: the pull request is not the job's
 
 ## working (traced)
 working (traced) | run started | -> working
@@ -1575,6 +1615,8 @@ working (traced) | checks seen still running | illegal: the job changed since it
 working (traced) | checks seen unchanged | illegal: the job changed since it was listed
 working (traced) | steward requeue | illegal: the job changed since it was listed
 working (traced) | steward requeue, retries used up | illegal: the job changed since it was listed
+working (traced) | merged by a person | illegal: the pull request is not the job's
+working (traced) | merged by a person, another pull request | illegal: the pull request is not the job's
 
 ## pr_ready (traced)
 pr_ready (traced) | run started | illegal: the job is not working
@@ -1708,6 +1750,12 @@ pr_ready (traced) | steward requeue, retries used up | -> working
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append steward.requeued by jidoka {"from":"pr_ready","to":"working","retry":1}
     do  prompt "Fix the failing check."
+pr_ready (traced) | merged by a person | -> pr_ready
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.merged by ana {"from":"pr_ready","to":"pr_ready","number":7,"head":"abc123"}
+    do  note from ana "Merged pull request #7."
+    do  comment on the pull request "Merged from Jidoka by ana."
+pr_ready (traced) | merged by a person, another pull request | illegal: the pull request is not the job's
 
 ## failed (traced)
 failed (traced) | run started | illegal: the job is not working
@@ -1791,3 +1839,9 @@ failed (traced) | checks seen still running | illegal: the job changed since it 
 failed (traced) | checks seen unchanged | illegal: the job changed since it was listed
 failed (traced) | steward requeue | illegal: the job changed since it was listed
 failed (traced) | steward requeue, retries used up | illegal: the job changed since it was listed
+failed (traced) | merged by a person | -> failed
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.merged by ana {"from":"failed","to":"failed","number":7,"head":"abc123"}
+    do  note from ana "Merged pull request #7."
+    do  comment on the pull request "Merged from Jidoka by ana."
+failed (traced) | merged by a person, another pull request | illegal: the pull request is not the job's
