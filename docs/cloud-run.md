@@ -91,11 +91,11 @@ Optional secrets:
 
 ## 4. Build Your Baked-Config Image & Deploy
 
-Cloud Run deploys from **GCP Artifact Registry**. Create a small team config repository containing `config.yaml`, `factory/`, and a `Dockerfile` based on [`deploy/cloudrun/Dockerfile.example`](../deploy/cloudrun/Dockerfile.example) and [`deploy/cloudrun/config.example.yaml`](../deploy/cloudrun/config.example.yaml) (replacing `v0.2.0` with the published release tag you want):<!-- x-release-please-version -->
+Cloud Run deploys from **GCP Artifact Registry**. Create a small team config repository containing `config.yaml`, `factory/`, and a `Dockerfile` based on [`deploy/cloudrun/Dockerfile.example`](../deploy/cloudrun/Dockerfile.example) and [`deploy/cloudrun/config.example.yaml`](../deploy/cloudrun/config.example.yaml) (replacing `v0.3.0` with the published release tag you want):<!-- x-release-please-version -->
 
 <!-- x-release-please-start-version -->
 ```dockerfile
-FROM ghcr.io/leonberner/jidoka-cloudrun:v0.2.0
+FROM ghcr.io/leonberner/jidoka-cloudrun:v0.3.0
 COPY --chmod=0644 config.yaml /srv/jidoka/config.yaml
 COPY --chmod=0755 factory/ /srv/jidoka/factory/
 ```
