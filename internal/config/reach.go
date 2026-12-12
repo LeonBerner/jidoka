@@ -1,50 +1,55 @@
 package config
 
 import (
-	"errors"
 	"fmt"
 	"net/url"
 	"strconv"
 	"strings"
 )
 
-// PublicURLEnv, TrustedProxyHopsEnv and AllowTokenOnlyPublicEnv override
-// server.public_url, server.trusted_proxy_hops and auth.allow_token_only_public.
-// Together they say how people reach the control plane through whatever runs
-// in front of it (a VPN, a tunnel or a reverse proxy), so a container can be
-// put behind one without editing config.yaml. docs/remote-access.md describes
-// them.
+// ListenEnv, PublicURLEnv, TrustedProxyHopsEnv and AllowTokenOnlyPublicEnv
+// override server.listen, server.public_url, server.trusted_proxy_hops and
+// auth.allow_token_only_public. Together they say how people reach the control
+// plane through whatever runs in front of it (a VPN, a tunnel or a reverse
+// proxy), so a container can be put behind one without editing config.yaml.
+// docs/remote-access.md describes them.
 const (
+	ListenEnv               = "JIDOKA_LISTEN"
 	PublicURLEnv            = "JIDOKA_PUBLIC_URL"
 	TrustedProxyHopsEnv     = "JIDOKA_TRUSTED_PROXY_HOPS"
 	AllowTokenOnlyPublicEnv = "JIDOKA_ALLOW_TOKEN_ONLY_PUBLIC"
 )
 
-// applyReach takes server.public_url and server.trusted_proxy_hops from the
-// environment when it names them, and checks both.
+// applyReach takes server.listen, server.public_url and
+// server.trusted_proxy_hops from the environment when it names them, and
+// checks public_url and trusted_proxy_hops. An error names the setting the
+// value came from.
 func applyReach(server Server, getenv func(string) string) (Server, error) {
-	if getenv != nil {
-		if publicURL := strings.TrimSpace(getenv(PublicURLEnv)); publicURL != "" {
-			server.PublicURL = publicURL
+	if listen := strings.TrimSpace(getenv(ListenEnv)); listen != "" {
+		server.Listen = listen
+	}
+	publicURLFrom := "server.public_url"
+	if publicURL := strings.TrimSpace(getenv(PublicURLEnv)); publicURL != "" {
+		server.PublicURL, publicURLFrom = publicURL, PublicURLEnv
+	}
+	hopsFrom := "server.trusted_proxy_hops"
+	if hops := strings.TrimSpace(getenv(TrustedProxyHopsEnv)); hops != "" {
+		n, err := strconv.Atoi(hops)
+		if err != nil {
+			return Server{}, fmt.Errorf("%s must be a whole number between 0 and %d, not %q", TrustedProxyHopsEnv, MaxTrustedProxyHops, hops)
 		}
-		if hops := strings.TrimSpace(getenv(TrustedProxyHopsEnv)); hops != "" {
-			n, err := strconv.Atoi(hops)
-			if err != nil {
-				return Server{}, fmt.Errorf("%s must be a whole number between 0 and %d, not %q", TrustedProxyHopsEnv, MaxTrustedProxyHops, hops)
-			}
-			server.TrustedProxyHops = n
-		}
+		server.TrustedProxyHops, hopsFrom = n, TrustedProxyHopsEnv
 	}
 	server.PublicURL = strings.TrimSpace(server.PublicURL)
 	if server.PublicURL != "" {
 		parsed, err := url.Parse(server.PublicURL)
 		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-			return Server{}, errors.New("public_url must be an http or https URL")
+			return Server{}, fmt.Errorf("%s must be an http or https URL", publicURLFrom)
 		}
 		server.PublicURL = strings.TrimRight(server.PublicURL, "/")
 	}
 	if server.TrustedProxyHops < 0 || server.TrustedProxyHops > MaxTrustedProxyHops {
-		return Server{}, fmt.Errorf("server.trusted_proxy_hops must be between 0 and %d", MaxTrustedProxyHops)
+		return Server{}, fmt.Errorf("%s must be between 0 and %d", hopsFrom, MaxTrustedProxyHops)
 	}
 	return server, nil
 }

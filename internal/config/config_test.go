@@ -517,12 +517,16 @@ func TestTheEnvironmentSaysHowPeopleReachTheControlPlane(t *testing.T) {
 github:
   handle: bot
 `)
+	t.Setenv(ListenEnv, "127.0.0.1:7331")
 	t.Setenv(PublicURLEnv, "https://jidoka.example.net/")
 	t.Setenv(TrustedProxyHopsEnv, "1")
 	t.Setenv(AllowTokenOnlyPublicEnv, "true")
 	loaded, err := LoadConfig(path)
 	if err != nil {
 		t.Fatalf("LoadConfig: %v", err)
+	}
+	if loaded.Server.Listen != "127.0.0.1:7331" {
+		t.Errorf("Listen = %q, want the environment's", loaded.Server.Listen)
 	}
 	if loaded.Server.PublicURL != "https://jidoka.example.net" {
 		t.Errorf("PublicURL = %q, want the environment's, without the trailing slash", loaded.Server.PublicURL)
@@ -536,20 +540,39 @@ github:
 
 	for name, value := range map[string]string{
 		PublicURLEnv:            "ftp://jidoka.example.net",
-		TrustedProxyHopsEnv:     "one",
+		TrustedProxyHopsEnv:     "11",
 		AllowTokenOnlyPublicEnv: "yes please",
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Setenv(name, value)
 			_, err := LoadConfig(path)
-			if err == nil {
-				t.Fatalf("LoadConfig accepted %s=%q", name, value)
+			if err == nil || !strings.Contains(err.Error(), name) {
+				t.Fatalf("LoadConfig(%s=%q) error = %v, want one that names %s", name, value, err, name)
 			}
 		})
 	}
-	t.Setenv(TrustedProxyHopsEnv, "11")
+	t.Setenv(TrustedProxyHopsEnv, "one")
 	if _, err := LoadConfig(path); err == nil {
-		t.Fatal("LoadConfig accepted more trusted proxy hops than the maximum")
+		t.Fatal("LoadConfig accepted trusted proxy hops that are not a number")
+	}
+}
+
+func TestTheEnvironmentCanTurnTokenOnlyPublicSignInOff(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	writeTestFile(t, path, `server:
+  public_url: https://jidoka.example.net
+auth:
+  allow_token_only_public: true
+github:
+  handle: bot
+`)
+	t.Setenv(AllowTokenOnlyPublicEnv, "false")
+	loaded, err := LoadConfig(path)
+	if err != nil {
+		t.Fatalf("LoadConfig: %v", err)
+	}
+	if loaded.Auth.AllowTokenOnlyPublic {
+		t.Error("AllowTokenOnlyPublic = true, want the environment's false over the file's true")
 	}
 }
 

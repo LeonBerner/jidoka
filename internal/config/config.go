@@ -586,12 +586,8 @@ func applyServerDefaults(server Server, getenv func(string) string) (Server, err
 	}
 	server.Listen = strings.TrimSpace(server.Listen)
 	if server.Listen == "" {
-		var port string
-		var cloudRun bool
-		if getenv != nil {
-			port = strings.TrimSpace(getenv("PORT"))
-			cloudRun = strings.TrimSpace(getenv("K_SERVICE")) != ""
-		}
+		port := strings.TrimSpace(getenv("PORT"))
+		cloudRun := strings.TrimSpace(getenv("K_SERVICE")) != ""
 		if port != "" && (cloudRun || server.PublicURL != "") {
 			p, err := strconv.Atoi(port)
 			if err != nil || p < 1 || p > 65535 {
