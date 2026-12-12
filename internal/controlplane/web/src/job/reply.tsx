@@ -6,6 +6,7 @@ import { JobService } from "@/gen/jidoka/v1/jobs_pb";
 import type { JobStateName } from "../jobs";
 import { errorText, useWrite } from "../query";
 import { isApplePlatform } from "../shortcuts";
+import { LinkedMessage } from "./linked-message";
 
 // maxReplyBytes is the longest note ReplyJob takes.
 export const maxReplyBytes = 4096;
@@ -77,6 +78,6 @@ export function ReplyBox({ jobId, state }: { jobId: string; state: JobStateName 
         {!pending && <span aria-hidden="true" className="rounded-inner border border-current/40 px-1 text-xs font-normal max-md:hidden">{apple ? "⌘↵" : "Ctrl ↵"}</span>}
       </Button>
     </div>
-    {problem && <p id={`${replyId}-error`} role="alert" className="text-sm text-pretty text-(--status-stopped-fg)">{problem}</p>}
+    {problem && <p id={`${replyId}-error`} role="alert" className="text-sm text-pretty text-(--status-stopped-fg)"><LinkedMessage text={problem} /></p>}
   </form>;
 }

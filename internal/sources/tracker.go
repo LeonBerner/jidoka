@@ -382,6 +382,9 @@ func (p *Poller) runReplies(ctx context.Context, order []string, batches map[str
 		case errors.Is(err, jobs.ErrStillWorking):
 			p.unallow()
 			wait("the job is running")
+		case errors.Is(err, jobs.ErrIssueTaken):
+			p.unallow()
+			wait(err.Error())
 		case err != nil:
 			return err
 		default:

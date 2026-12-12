@@ -7,6 +7,7 @@ import { ConfirmInline } from "@/components/ui/confirm-inline";
 import { JobService } from "@/gen/jidoka/v1/jobs_pb";
 import { errorText, keyOf, useWrite } from "../query";
 import { newJobHref } from "../routes";
+import { LinkedMessage } from "./linked-message";
 
 // useAction runs one request at a time for a header action: it names what is
 // busy and keeps the error to show. A sign-out shows no error, since the app
@@ -32,7 +33,7 @@ function useAction() {
 
 function ActionError({ message }: { message: string }) {
   if (!message) return null;
-  return <p role="alert" className="basis-full text-sm text-pretty text-(--status-stopped-fg) sm:text-right">{message}</p>;
+  return <p role="alert" className="basis-full text-sm text-pretty text-(--status-stopped-fg) sm:text-right"><LinkedMessage text={message} /></p>;
 }
 
 // Confirmable is a destructive action's button, which asks in place before it
