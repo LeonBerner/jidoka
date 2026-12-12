@@ -47,12 +47,13 @@ func holdsPlace(job, next Job, event Event) bool {
 }
 
 // reachesOutside reports an effect that acts on the world outside Jidoka: a linked job,
-// which is real work, a webhook message or a tracker update. An eval job owes none of them.
-// Its trace stays, because it is a record of the job, and so do its posts, which go in its
-// log and on an issue only when the job has one, which an eval job never does.
+// which is real work, a webhook message, a tracker update or a comment on its pull request.
+// An eval job owes none of them. Its trace stays, because it is a record of the job, and so
+// do its posts, which go in its log and on an issue only when the job has one, which an eval
+// job never does.
 func reachesOutside(effect Effect) bool {
 	switch effect.(type) {
-	case StartLinked, Notify, Tell:
+	case StartLinked, Notify, Tell, PRComment:
 		return true
 	}
 	return false
@@ -248,6 +249,17 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 		}
 		next, effects, err := checksSeen(job, event, now)
 		return next, withNotice(next, effects), err
+
+	case Merged:
+		if job.PRNumber == 0 || job.PRNumber != event.Number {
+			return illegal(ErrNotItsPR)
+		}
+		next := job
+		next.UpdatedAt = now
+		return next, []Effect{
+			Note{By: event.By, Comment: Comment{Body: fmt.Sprintf("Merged pull request #%d.", event.Number)}},
+			PRComment{Body: fmt.Sprintf("Merged from Jidoka by %s.", event.By)},
+		}, nil
 
 	case StewardRequeue:
 		if job.State != PRReady || job.Shipping == "" || !job.in(event.Listed) {

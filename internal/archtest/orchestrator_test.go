@@ -23,7 +23,7 @@ const jobStore = module + "internal/jobs/store"
 // commands are the jobs store's methods that start, signal or cancel a job. Only
 // the orchestrator's adapter calls them; every other module calls the
 // Orchestrator port (internal/orchestrator).
-var commands = []string{"CreateJob", "ApproveGate", "DenyGate", "Rerun", "RerunFromStep", "Reply", "Cancel"}
+var commands = []string{"CreateJob", "ApproveGate", "DenyGate", "Rerun", "RerunFromStep", "Reply", "RecordMerge", "Cancel"}
 
 // adapter holds the Orchestrators, the built-in one and the durable one. The
 // jobs store may call its own methods.

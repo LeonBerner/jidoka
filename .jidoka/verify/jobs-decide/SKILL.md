@@ -53,9 +53,9 @@ it checks, a change to `Decide` that breaks a property fails here.
 
 ## Bounds
 
-The search starts from a new job, an automation's and an eval job, and tries 39 events at every
+The search starts from a new job, an automation's and an eval job, and tries 40 events at every
 step: each way a run can end, each person's action, and each look at the pull request and its
-checks, with stale and busy variants. It runs to a fixed point, about 7,600 states and 291,000
+checks, with stale and busy variants. It runs to a fixed point, about 8,300 states and 323,000
 steps in under a second. States are compared with their times reduced to set or not set,
 because `Decide` reads the clock only to time out a gate, and the gate's event picks its own time.
 The retry policies are small (two retries after a lost runner, one after a failed run, one for PR
@@ -65,7 +65,7 @@ constrains, such as a retry of a run that resumes from an approved gate, or a ru
 while a reply waits and would end the job.
 
 What the search does not cover: the store applying the effects, events that arrive at once (the
-store takes the job's row for each, so they never do), and inputs outside the 39 events, such as
+store takes the job's row for each, so they never do), and inputs outside the 40 events, such as
 other gate timeouts or retry policies.
 
 ## Done when

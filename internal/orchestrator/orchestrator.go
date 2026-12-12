@@ -24,7 +24,7 @@ type Orchestrator interface {
 	Cancel(ctx context.Context, jobID, by string) (jobstore.Job, error)
 }
 
-// Signal is one of ApproveGate, DenyGate, Rerun and Reply.
+// Signal is one of ApproveGate, DenyGate, Rerun, Reply and Merged.
 type Signal interface{ signal() }
 
 // ApproveGate lets a job waiting at a gate go on, from NextStep.
@@ -45,7 +45,17 @@ type Reply struct {
 	Comments []jobs.Comment
 }
 
+// Merged tells a job that a person merged its pull request, Number, from
+// Jidoka, at Head. The job's workflow then sees the merge and ends the job, as
+// it would after a merge on the forge.
+type Merged struct {
+	By     string
+	Number int
+	Head   string
+}
+
 func (ApproveGate) signal() {}
 func (DenyGate) signal()    {}
 func (Rerun) signal()       {}
 func (Reply) signal()       {}
+func (Merged) signal()      {}

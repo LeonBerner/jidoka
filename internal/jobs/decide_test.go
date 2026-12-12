@@ -206,6 +206,8 @@ var events = []struct {
 	{"steward requeue, retries used up", func(j Job) Event {
 		return StewardRequeue{Listed: j.Generation(), Retry: RetryPolicy{Retries: 1}, Prompt: "Fix the failing check."}
 	}},
+	{"merged by a person", func(Job) Event { return Merged{By: "ana", Number: 7, Head: "abc123"} }},
+	{"merged by a person, another pull request", func(Job) Event { return Merged{By: "ana", Number: 8, Head: "abc123"} }},
 }
 
 // TestDecideMatchesTheGoldenTable runs every event against a job in every
@@ -288,12 +290,12 @@ func TestOnlyATracedJobOwesSpans(t *testing.T) {
 
 // TestAnEvalJobMovesAlikeAndReachesNothingOutside checks that an eval job makes every move a
 // job makes, with every effect but those that act outside Jidoka: linked jobs, webhook
-// messages and tracker updates.
+// messages, tracker updates and comments on its pull request.
 func TestAnEvalJobMovesAlikeAndReachesNothingOutside(t *testing.T) {
 	// outsideEffect names the effects an eval job must never get, apart from the code it tests.
 	outsideEffect := func(effect Effect) bool {
 		switch effect.(type) {
-		case StartLinked, Notify, Tell:
+		case StartLinked, Notify, Tell, PRComment:
 			return true
 		}
 		return false
