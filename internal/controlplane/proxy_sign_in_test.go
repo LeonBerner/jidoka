@@ -352,9 +352,8 @@ func TestAWriteFromAnotherSiteIsRefusedThroughTheProxy(t *testing.T) {
 	}
 }
 
-// The control plane does not start with proxy sign-in but no secret, or no
-// trusted proxy to take the header from.
-func TestProxySignInNeedsASecretAndATrustedProxyToStart(t *testing.T) {
+// The control plane does not start with proxy sign-in but no secret.
+func TestProxySignInNeedsASecretToStart(t *testing.T) {
 	fakegh.Install(t, testConfig().GitHub.Handle)
 	for _, tc := range []struct {
 		name    string
@@ -363,7 +362,6 @@ func TestProxySignInNeedsASecretAndATrustedProxyToStart(t *testing.T) {
 		want    string
 	}{
 		{"no secret", "", config.Proxies{netip.MustParsePrefix("10.0.0.2/32")}, config.ProxySecretEnv},
-		{"no trusted proxy", proxySecret, nil, "server.trusted_proxies"},
 	} {
 		cfg := testConfig()
 		cfg.Server.TrustedProxies = tc.trusted
@@ -371,5 +369,39 @@ func TestProxySignInNeedsASecretAndATrustedProxyToStart(t *testing.T) {
 		if _, err := New(cfg, openTestStores(t), testFactory(), "v1.2.3", io.Discard); err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: New = %v, want an error that names %s", tc.name, err, tc.want)
 		}
+	}
+}
+
+// With server.trusted_proxies empty, the secret alone proves the proxy, so a
+// proxy on Jidoka's own machine never needs loopback trusted, where every
+// local process could forge X-Forwarded-For. With it set, the sender must be
+// in it as well.
+func TestTheSecretAloneProvesTheProxyWhenNoAddressIsTrusted(t *testing.T) {
+	cfg := testConfig()
+	cfg.Auth.Proxy = config.ProxySignIn{Header: "X-Forwarded-Email", Match: config.MatchEmail, Secret: proxySecret}
+	for _, tc := range []struct {
+		name    string
+		trusted config.Proxies
+		from    string
+		secrets []string
+		want    string
+	}{
+		{"no list, the secret", nil, "127.0.0.1:50000", []string{proxySecret}, ""},
+		{"no list, a wrong secret", nil, "127.0.0.1:50000", []string{"x" + proxySecret}, "wrong_secret"},
+		{"no list, no secret", nil, "127.0.0.1:50000", nil, "wrong_secret"},
+		{"a list, the proxy with the secret", config.Proxies{netip.MustParsePrefix("10.0.0.2/32")}, "10.0.0.2:50000", []string{proxySecret}, ""},
+		{"a list, another sender with the secret", config.Proxies{netip.MustParsePrefix("10.0.0.2/32")}, "10.0.0.9:50000", []string{proxySecret}, "untrusted_sender"},
+	} {
+		cfg.Server.TrustedProxies = tc.trusted
+		if got := senderRefusal(cfg, tc.from, tc.secrets); got != tc.want {
+			t.Errorf("%s: senderRefusal = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+	// And X-Forwarded-For from loopback is not believed when nothing is trusted.
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.RemoteAddr = "127.0.0.1:50000"
+	r.Header.Set("X-Forwarded-For", "203.0.113.50")
+	if client, _ := requestFrom(r, nil); client != netip.MustParseAddr("127.0.0.1") {
+		t.Fatalf("with nothing trusted, a local forged X-Forwarded-For counted as %s", client)
 	}
 }

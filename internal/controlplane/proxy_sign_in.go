@@ -62,12 +62,17 @@ func (s *Server) proxyHeaders(next http.Handler) http.Handler {
 }
 
 // senderRefusal says why a request that names a person in auth.proxy.header
-// did not come from the proxy, or "" when it did: from an address in
-// server.trusted_proxies, with the proxy's secret, once.
+// did not come from the proxy, or "" when it did: with the proxy's secret,
+// once, and from an address in server.trusted_proxies when that lists any.
+// The secret alone proves the proxy, so a proxy on Jidoka's own machine can
+// leave server.trusted_proxies empty, and X-Forwarded-For from loopback, which
+// every local process can send, is never believed.
 func senderRefusal(cfg config.Config, remoteAddr string, secrets []string) string {
-	peer, err := netip.ParseAddrPort(remoteAddr)
-	if err != nil || !cfg.Server.TrustedProxies.Contains(peer.Addr()) {
-		return "untrusted_sender"
+	if trusted := cfg.Server.TrustedProxies; len(trusted) > 0 {
+		peer, err := netip.ParseAddrPort(remoteAddr)
+		if err != nil || !trusted.Contains(peer.Addr()) {
+			return "untrusted_sender"
+		}
 	}
 	if len(secrets) != 1 || !sameSecret(secrets[0], cfg.Auth.Proxy.Secret) {
 		return "wrong_secret"

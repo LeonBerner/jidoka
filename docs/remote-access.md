@@ -161,11 +161,14 @@ names, so nobody types a token. Set these, then restart:
 | Setting | Environment | Set it to |
 | --- | --- | --- |
 | `auth.proxy.header` | `JIDOKA_PROXY_HEADER` | The header in which the proxy names the person |
-| `auth.proxy.match` | `JIDOKA_PROXY_MATCH` | `github-id` when the header holds the person's GitHub user ID. `email` when it holds their email. There is no default |
+| `auth.proxy.match` | `JIDOKA_PROXY_MATCH` | `email` when the header holds the person's email, which is what common proxies send. `github-id` only when you know the header holds their GitHub user ID. There is no default |
 | None, it is a secret | `JIDOKA_PROXY_SECRET` | At least 32 random characters, such as the output of `openssl rand -hex 32` |
 
-`server.trusted_proxies` must name the address the proxy connects from. The control plane
-refuses to start without the match, the secret and a trusted proxy. Then set up the proxy:
+The control plane refuses to start without the match and the secret. The secret proves the
+proxy. If `server.trusted_proxies` lists any address, the header must also come from one of
+them. Leave it empty when the proxy runs on Jidoka's own machine. Trusting loopback there would
+let every local process, agent steps included, name any address in `X-Forwarded-For`, which the
+secret does not prevent. Then set up the proxy:
 
 1. Set the header to the person the proxy signed in, in place of any copy the browser sent, on
    every request. That includes the paths the proxy lets through without signing anyone in, such
@@ -178,6 +181,8 @@ refuses to start without the match, the secret and a trusted proxy. Then set up 
    with GitHub puts the login in `X-Forwarded-User` and the email in `X-Forwarded-Email`, so use
    `X-Forwarded-Email` with `match: email`. Jidoka refuses to start with `github-id` and
    `X-Forwarded-User`, `X-Auth-Request-User`, `Remote-User` or `X-Forwarded-Preferred-Username`.
+   It checks the header's name only, so a proxy that puts a login under any other name gets past
+   it. Choose `github-id` only when you know what the header holds.
 2. Add `Jidoka-Proxy-Secret: <the secret>` to every request it passes to Jidoka.
 3. Give the secret to the proxy and the control plane only, never to a runner or a step. Never
    put it in a runner's `env` or `docker.env`, or in a file a step can read.
@@ -203,10 +208,11 @@ To check it:
 - **The secret proves the proxy.** An address cannot: whatever shares the proxy's address
   connects from it too, such as the agent steps that [Trust only your proxy](#trust-only-your-proxy)
   lists, or a peer that software in front forwards to loopback, as in the first known trap below.
-  A mistake in `trusted_proxies` costs an address in the audit log, but a forged header would
-  cost an account. So the header counts only on a request from an address in `trusted_proxies`
-  that also carries the secret, which keeps a proxy on Jidoka's own machine safe to use. Jidoka
-  removes the header and the secret from every request before it reads anything else. A header
+  So the header counts only on a request that carries the secret, and, when `trusted_proxies`
+  lists any address, only from one of them. The secret protects the header and nothing else: an
+  address in `trusted_proxies` still lets whatever connects from it name any address in
+  `X-Forwarded-For`, which can lock a person out of signing in. Jidoka removes the header and the
+  secret from every request before it reads anything else. A header
   from any other sender is ignored, and the log records `auth.login.denied` with
   `"reason":"untrusted_sender"` or `"wrong_secret"`.
 - **It names a member, and never adds one.** People become members by accepting an invite with

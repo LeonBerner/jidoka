@@ -445,7 +445,7 @@ func validateAuthStartup(cfg config.Config) error {
 			return err
 		}
 	}
-	return cfg.Auth.Proxy.Check(cfg.Server.TrustedProxies)
+	return cfg.Auth.Proxy.Check()
 }
 
 // linearPoller checks the Linear section against the factory and the

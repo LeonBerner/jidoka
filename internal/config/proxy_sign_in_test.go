@@ -71,9 +71,9 @@ func TestProxySignInIsSetFromTheFileOrTheEnvironment(t *testing.T) {
 		{"ready", want, trusted, ""},
 		{"no secret", ProxySignIn{Header: "X-Forwarded-Email", Match: MatchEmail}, trusted, ProxySecretEnv},
 		{"a short secret", ProxySignIn{Header: "X-Forwarded-Email", Match: MatchEmail, Secret: secret[1:]}, trusted, ProxySecretEnv},
-		{"no trusted proxy", want, nil, "server.trusted_proxies"},
+		{"no trusted proxy, the secret alone", want, nil, ""},
 	} {
-		err := tc.proxy.Check(tc.trusted)
+		err := tc.proxy.Check()
 		if (tc.want == "") != (err == nil) || (err != nil && !strings.Contains(err.Error(), tc.want)) {
 			t.Errorf("%s: Check = %v, want an error that names %q", tc.name, err, tc.want)
 		}

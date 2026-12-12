@@ -78,9 +78,11 @@ The control plane's HTTP server, and the web app it embeds.
   (`TestStartWarnsAboutATrustedAddressThisMachineCanConnectFrom`).
 - `proxyHeaders` removes `auth.proxy.header` and `Jidoka-Proxy-Secret` from every request
   before anything reads them (`TestTheProxysHeadersNeverReachAHandler`). The header counts only
-  from a sender in `server.trusted_proxies` that sends the secret, since an agent's step or a
-  forwarded peer can share the proxy's address
-  (`TestAForgedHeaderFromTheProxysOwnAddressSignsInNobody`). It is checked on every request and
+  with the secret, since an agent's step or a forwarded peer can share the proxy's address
+  (`TestAForgedHeaderFromTheProxysOwnAddressSignsInNobody`). When `server.trusted_proxies` lists
+  any address the sender must be in it too; when it is empty the secret alone proves the proxy,
+  so a proxy on this machine never needs loopback trusted
+  (`TestTheSecretAloneProvesTheProxyWhenNoAddressIsTrusted`). It is checked on every request and
   makes no session. A browser it names is that member or nobody, whatever cookie it holds; only a
   token in `Authorization` counts over it (`TestAPersonTheProxyNamesIsThatMemberOrNobody`). Each
   refusal is audited, and `GetAuthStatus` says why in `proxy_refusal`.

@@ -1,7 +1,6 @@
 package config
 
 import (
-	"errors"
 	"fmt"
 	"net/netip"
 	"net/textproto"
@@ -247,15 +246,12 @@ func (p ProxySignIn) Enabled() bool { return p.Header != "" }
 // Check reports why the control plane cannot take the proxy's header: the
 // secret is missing or short, or no proxy is trusted. Only the control plane
 // calls it, so CLI commands work without the secret.
-func (p ProxySignIn) Check(trusted Proxies) error {
+func (p ProxySignIn) Check() error {
 	if !p.Enabled() {
 		return nil
 	}
 	if len(p.Secret) < MinProxySecretLength {
 		return fmt.Errorf("auth.proxy.header needs %s, at least %d characters that the proxy sends in the %s header; make one with openssl rand -hex 32", ProxySecretEnv, MinProxySecretLength, ProxySecretHeader)
-	}
-	if len(trusted) == 0 {
-		return errors.New("auth.proxy.header needs server.trusted_proxies: the header counts only from the proxy's address")
 	}
 	return nil
 }
