@@ -122,7 +122,7 @@ func Load(directory string) (*Factory, error) {
 	if old, _ := filepath.Glob(filepath.Join(directory, "pipelines", "*.toml")); len(old) > 0 {
 		return nil, fmt.Errorf("pipeline: %s is TOML, and Jidoka now reads YAML. Rewrite it as %s", old[0], strings.TrimSuffix(old[0], ".toml")+".yaml")
 	}
-	sources, err := readSources(directory)
+	sources, err := ReadSources(directory)
 	if err != nil {
 		return nil, err
 	}
@@ -152,9 +152,10 @@ func FromSources(sources map[string]string) (*Factory, error) {
 	return factory, err
 }
 
-// readSources reads a factory directory's files by path, refusing anything
-// that is not a regular file under the size limit.
-func readSources(directory string) (map[string]string, error) {
+// ReadSources reads a factory directory's files by path, refusing anything
+// that is not a regular file under the size limit. It does not parse them, so
+// a caller can compare files that do not load yet with the loaded Sources.
+func ReadSources(directory string) (map[string]string, error) {
 	sources := map[string]string{}
 	total := 0
 	for _, kind := range sourceKinds {

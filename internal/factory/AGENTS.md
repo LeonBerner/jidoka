@@ -8,6 +8,9 @@ stores what the web app adds to them.
 - `internal/factory`: `Load` and `FromSources`, which read and validate a `factory/` directory,
   and `Upgrade`, which installs what `Shipped` holds against the manifest: the starter factory
   from `examples/factory` and each skill's folder from `skills/`.
+- `ReadSources`, which reads a factory directory's files without parsing them, so the control
+  plane can show edits that do not load yet, and `Touched` in `touched.go`, which names the
+  pipelines a candidate factory's changes touch and so the ones an eval replays.
 - `CheckSkills` and `ParseSkill` in `skills.go`, the one check of a skill. `internal/archtest`
   runs it on the repository's `skills/`.
 - The tables `automations`, `projects` and `factory_snapshots`. A project added in the web app

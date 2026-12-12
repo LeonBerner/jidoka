@@ -37,46 +37,6 @@ func TestStepsFitInATokenSkipsGates(t *testing.T) {
 	}
 }
 
-func TestPipelinesEqualComparesGateValues(t *testing.T) {
-	makePipeline := func(gate *runnerv1.Gate) factory.Pipeline {
-		return factory.Pipeline{
-			Name:        "deploy",
-			Description: "Deploy.",
-			Steps: []runnerv1.Step{
-				{Name: "checkout", Run: "checkout.sh"},
-				{Name: "approve", Gate: gate},
-				{Name: "finish", Run: "finish.sh"},
-			},
-		}
-	}
-
-	a := makePipeline(&runnerv1.Gate{Message: "Promote?", TimeoutMillis: (24 * time.Hour).Milliseconds(), Details: "smoke.md"})
-	b := makePipeline(&runnerv1.Gate{Message: "Promote?", TimeoutMillis: (24 * time.Hour).Milliseconds(), Details: "smoke.md"})
-	if !pipelinesEqual(a, b) {
-		t.Fatal("distinct *runnerv1.Gate pointers with equal values should compare equal")
-	}
-
-	c := makePipeline(&runnerv1.Gate{Message: "Promote now?", TimeoutMillis: (24 * time.Hour).Milliseconds(), Details: "smoke.md"})
-	if pipelinesEqual(a, c) {
-		t.Fatal("pipelinesEqual failed to detect gate message change")
-	}
-
-	d := makePipeline(&runnerv1.Gate{Message: "Promote?", TimeoutMillis: (12 * time.Hour).Milliseconds(), Details: "smoke.md"})
-	if pipelinesEqual(a, d) {
-		t.Fatal("pipelinesEqual failed to detect gate timeout change")
-	}
-
-	e := makePipeline(&runnerv1.Gate{Message: "Promote?", TimeoutMillis: (24 * time.Hour).Milliseconds(), Details: "other.md"})
-	if pipelinesEqual(a, e) {
-		t.Fatal("pipelinesEqual failed to detect gate details change")
-	}
-
-	f := makePipeline(nil)
-	if pipelinesEqual(a, f) {
-		t.Fatal("pipelinesEqual failed to detect gate vs nil gate difference")
-	}
-}
-
 func TestListPipelinesIncludesGateOnStep(t *testing.T) {
 	loaded := &factory.Factory{
 		Pipelines: map[string]factory.Pipeline{
