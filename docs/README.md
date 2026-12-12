@@ -26,6 +26,7 @@ Start with the [quick start](../README.md#quick-start).
 | [Forgejo](forgejo.md) | Work on repositories on a Forgejo server, such as Codeberg, and start jobs from its issues |
 | [Job traces](configuration.md#job-traces) | Send each job to an OpenTelemetry collector as one trace |
 | [Job events](configuration.md#exporting-a-jobs-events) | Export a job's event log as JSON lines, and rebuild the job tables from the log |
+| [Reach Jidoka from another device](remote-access.md) | Open the web app from your phone or another computer through a VPN, tunnel or reverse proxy of your choice |
 | [Docker](docker.md) | Run the control plane and a runner in one container, so agents never see your home folder or logins |
 | [VM deployment](vm-deployment.md) | Run the control plane and a runner on a VM |
 | [Cloud Run deployment](cloud-run.md) | Run the control plane on Google Cloud Run with PostgreSQL and Secret Manager, as one service or one service for each role |

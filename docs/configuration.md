@@ -92,8 +92,8 @@ github:
 | Key | Meaning |
 | --- | --- |
 | `listen` | Address for the UI, API and runners. Defaults to `127.0.0.1:7331` (or `:$PORT` when `PORT` is set on Cloud Run or with `public_url`). On loopback, requests whose Host is not `localhost`, `127.0.0.1` or `[::1]` get 421, blocking DNS rebinding |
-| `public_url` | Base URL of the web app, such as `https://jidoka.example.com`. Used for GitHub OAuth callbacks, invite links, and job links in webhook posts (`<public_url>/#/jobs/<id>`). Any address but loopback must be `https://`, and then needs GitHub sign-in or `auth.allow_token_only_public`, or the control plane refuses to start. See [Security](../SECURITY.md#trust-model) |
-| `trusted_proxy_hops` | Number of reverse proxies in front of the control plane (`0` to `10`, default `0`). Set `1` on Cloud Run, or `2` behind an HTTPS Load Balancer |
+| `public_url` | Base URL of the web app, such as `https://jidoka.example.com`. Used for GitHub OAuth callbacks, invite links, and job links in webhook posts (`<public_url>/#/jobs/<id>`). Any address but loopback must be `https://`, and then needs GitHub sign-in or `auth.allow_token_only_public`, or the control plane refuses to start. Overridden by `JIDOKA_PUBLIC_URL`. See [Reach Jidoka from another device](remote-access.md) and [Security](../SECURITY.md#trust-model) |
+| `trusted_proxy_hops` | Number of reverse proxies in front of the control plane (`0` to `10`, default `0`). Set `1` on Cloud Run, or `2` behind an HTTPS Load Balancer. Overridden by `JIDOKA_TRUSTED_PROXY_HOPS` |
 | `database` | SQLite file path (default `.jidoka/jobs.db`) or a PostgreSQL URL (`postgres://` or `postgresql://`). A PostgreSQL host on the network needs `sslmode=verify-full` or `verify-ca`; a Unix socket or loopback address does not. Overridden by the `DATABASE_URL` environment variable. Each job runs as a [DBOS Transact](adr/0013-durable-execution-with-dbos.md) workflow, and DBOS keeps its tables here too: in the SQLite file, or in the `dbos` schema on PostgreSQL. Back this up |
 | `factory` | The factory directory |
 | `default_pipeline` | The pipeline a job uses when it names none. Cannot declare required [pipeline inputs](factory.md#pipeline-inputs) (inputs with no `default:`) |
@@ -105,7 +105,7 @@ github:
 | `tls_cert`, `tls_key` | Serve HTTPS, and mark the sign-in cookie Secure |
 | `auth.github.enabled` | Turn on GitHub OAuth sign-in for people. Needs `GITHUB_OAUTH_CLIENT_ID` and `GITHUB_OAUTH_CLIENT_SECRET` in the environment |
 | `auth.disable_token_signin` | Turn off token sign-in at `IdentityService/SignIn`. Browser sessions a token signed in stop working once the control plane restarts with it on. Defaults to `true` when `auth.github.enabled` is `true`, and `false` otherwise |
-| `auth.allow_token_only_public` | Allow token-only sign-in when `public_url` is not loopback. Defaults to `false` |
+| `auth.allow_token_only_public` | Allow token-only sign-in when `public_url` is not loopback, such as on a private network only your devices join. Defaults to `false`. Overridden by `JIDOKA_ALLOW_TOKEN_ONLY_PUBLIC` (`true` or `false`) |
 | `auth.bootstrap_admin` | First admin account, by GitHub user ID: `github-id:<id>`. `gh api users/<login> --jq .id` prints the ID. Overridden by `JIDOKA_BOOTSTRAP_ADMIN`. Inert after the first admin signs in |
 | `github.handle` | The bot's login. Use a dedicated account. With a GitHub App, runs commit as the app's bot account instead |
 | `github.repositories` | Repositories Jidoka works on. You can also add them on Settings → Projects, with no restart. File-backed automations name repositories listed here; UI-managed automations and `linear.projects` / `linear.teams` can also use repositories added on Settings → Projects |

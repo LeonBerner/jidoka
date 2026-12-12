@@ -509,6 +509,50 @@ func TestPortFallbackSafetyAndNotifyWebhookEnv(t *testing.T) {
 	}
 }
 
+func TestTheEnvironmentSaysHowPeopleReachTheControlPlane(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	writeTestFile(t, path, `server:
+  listen: 0.0.0.0:7331
+  public_url: http://localhost:7331
+github:
+  handle: bot
+`)
+	t.Setenv(PublicURLEnv, "https://jidoka.example.net/")
+	t.Setenv(TrustedProxyHopsEnv, "1")
+	t.Setenv(AllowTokenOnlyPublicEnv, "true")
+	loaded, err := LoadConfig(path)
+	if err != nil {
+		t.Fatalf("LoadConfig: %v", err)
+	}
+	if loaded.Server.PublicURL != "https://jidoka.example.net" {
+		t.Errorf("PublicURL = %q, want the environment's, without the trailing slash", loaded.Server.PublicURL)
+	}
+	if loaded.Server.TrustedProxyHops != 1 {
+		t.Errorf("TrustedProxyHops = %d, want 1", loaded.Server.TrustedProxyHops)
+	}
+	if !loaded.Auth.AllowTokenOnlyPublic {
+		t.Error("AllowTokenOnlyPublic = false, want true")
+	}
+
+	for name, value := range map[string]string{
+		PublicURLEnv:            "ftp://jidoka.example.net",
+		TrustedProxyHopsEnv:     "one",
+		AllowTokenOnlyPublicEnv: "yes please",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv(name, value)
+			_, err := LoadConfig(path)
+			if err == nil {
+				t.Fatalf("LoadConfig accepted %s=%q", name, value)
+			}
+		})
+	}
+	t.Setenv(TrustedProxyHopsEnv, "11")
+	if _, err := LoadConfig(path); err == nil {
+		t.Fatal("LoadConfig accepted more trusted proxy hops than the maximum")
+	}
+}
+
 func TestCloudRunConfigExampleLoads(t *testing.T) {
 	t.Setenv("K_SERVICE", "jidoka")
 	t.Setenv("PORT", "8080")
