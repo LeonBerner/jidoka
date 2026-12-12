@@ -39,9 +39,8 @@ func (a jobAPI) MergePullRequest(ctx context.Context, request *connect.Request[j
 // with Jidoka's token, at the head the merge gate judged, and records that by,
 // acting for the team member user, merged it. It decides nothing about the
 // job: the job's workflow sees the merge and ends the job, as after a merge on
-// the forge, so reviews, on_merge
-// triggers and lessons work as they do then. It keeps nothing between calls,
-// so any api replica answers it (ADR 0018).
+// the forge, so reviews, on_merge triggers and lessons work as they do then. It
+// keeps nothing between calls, so any api replica answers it (ADR 0018).
 func (s *Server) mergePullRequest(ctx context.Context, id, by, user string) (jobstore.Job, error) {
 	job, err := s.store.Job(ctx, id)
 	if err != nil {
