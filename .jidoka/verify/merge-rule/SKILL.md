@@ -6,6 +6,7 @@ command: just verify-merge-rule
 covers:
   - internal/ship/watch.go
   - internal/ship/merge.go#Blocker
+  - internal/ship/gate.go#Gate.Allows
   - internal/ship/gate.go#gateBlocker
   - internal/ship/review.go#mergeBlocker
   - internal/ship/tripwire.go#TripwireFindings

@@ -80,9 +80,10 @@ func TestAnEvalReplaysAJobWithACandidateFactoryAndNeverMerges(t *testing.T) {
 		"120 → 120",
 		"$0.25 → $0.25",
 		"+1 -0 in 1 file → +1 -0 in 1 file",
-		"1 succeeded → 1 succeeded",
+		"over the 1 pair whose eval job ended",
+		"Succeeded 1 → 1",
 	} {
-		if !strings.Contains(report, want) {
+		if !strings.Contains(strings.Join(strings.Fields(report), " "), want) {
 			t.Fatalf("the report lacks %q:\n%s", want, report)
 		}
 	}
