@@ -139,3 +139,77 @@ func TestReplyToAnOpenPullRequestKeepsIt(t *testing.T) {
 		t.Fatalf("pr_number = %d", again.PRNumber)
 	}
 }
+
+// issueJobs makes job A, ended as failed, and job B on the same issue in state
+// held, or on another issue when other is set.
+func issueJobs(t *testing.T, store *Store, held jobs.State, other bool) (a, b Job) {
+	t.Helper()
+	first := request("api:issue-a")
+	first.IssueNumber = 42
+	a, _, err := store.CreateJob(t.Context(), first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := store.Apply(t.Context(), a.ID, moveTo(jobs.Failed)); err != nil {
+		t.Fatal(err)
+	}
+	second := request("api:issue-b")
+	second.IssueNumber = 42
+	if other {
+		second.IssueNumber = 43
+	}
+	b, created, err := store.CreateJob(t.Context(), second)
+	if err != nil || !created {
+		t.Fatalf("B: created = %v, err = %v", created, err)
+	}
+	if _, err := store.q().ExecContext(t.Context(), `UPDATE jobs SET state=? WHERE id=?`, held, b.ID); err != nil {
+		t.Fatal(err)
+	}
+	return a, b
+}
+
+func TestRunAgainRefusesWhenAnotherJobHoldsTheIssue(t *testing.T) {
+	again := map[string]func(*Store, string) (Job, error){
+		"rerun":     func(s *Store, id string) (Job, error) { return s.Rerun(t.Context(), id, "alice") },
+		"from step": func(s *Store, id string) (Job, error) { return s.RerunFromStep(t.Context(), id, "alice", "build") },
+		"reply": func(s *Store, id string) (Job, error) {
+			return s.Reply(t.Context(), id, "alice", []jobs.Comment{{Body: "again"}})
+		},
+	}
+	for name, run := range again {
+		for _, held := range []jobs.State{jobs.Working, jobs.Waiting, jobs.PRReady} {
+			t.Run(name+" "+string(held), func(t *testing.T) {
+				store := openStore(t)
+				a, b := issueJobs(t, store, held, false)
+				before, _ := store.Entries(t.Context(), a.ID)
+				_, err := run(store, a.ID)
+				var taken *jobs.IssueTakenError
+				if !errors.Is(err, jobs.ErrIssueTaken) || !errors.As(err, &taken) || taken.JobID != b.ID {
+					t.Fatalf("err = %v, want ErrIssueTaken naming %s", err, b.ID)
+				}
+				got, _ := store.Job(t.Context(), a.ID)
+				after, _ := store.Entries(t.Context(), a.ID)
+				if got.State != jobs.Failed || len(after) != len(before) {
+					t.Fatalf("A changed: state = %s, entries %d -> %d", got.State, len(before), len(after))
+				}
+			})
+		}
+	}
+}
+
+func TestRunAgainGoesAheadWhenNoOtherJobHoldsTheIssue(t *testing.T) {
+	for name, endedB := range map[string]bool{"B ended": true, "another issue": false} {
+		t.Run(name, func(t *testing.T) {
+			store := openStore(t)
+			state := jobs.Working
+			if endedB {
+				state = jobs.Cancelled
+			}
+			a, _ := issueJobs(t, store, state, !endedB)
+			got, err := store.Reply(t.Context(), a.ID, "alice", []jobs.Comment{{Body: "again"}})
+			if err != nil || got.State != jobs.Working {
+				t.Fatalf("job = %+v, err = %v", got, err)
+			}
+		})
+	}
+}
