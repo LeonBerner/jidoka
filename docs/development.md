@@ -90,7 +90,7 @@ The web app reads and writes the control plane through TanStack Query and Connec
 ([ADR 0006](adr/0006-server-state-in-query-cache.md)). A screen reads with `useQuery` and writes with `useWrite` from `src/query.tsx`, which asks again
 for every read of the service it changed. Job reads do not poll: `src/live.ts` follows the
 `WatchJobs` and `WatchJob` streams and asks again for the reads a change makes stale
-([ADR 0008](adr/0008-live-updates-over-connect-streams.md)). Runners, automations and setup poll
+([ADR 0008](adr/0008-live-updates-over-connect-streams.md)). Runners, automations, setup and a running eval poll
 with `refetchInterval`. Tests render into a fresh cache and answer the calls with `mockApi`, so
 a screen that is left and shown again in one test finds what it loaded.
 

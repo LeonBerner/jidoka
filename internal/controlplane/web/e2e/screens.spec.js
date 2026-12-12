@@ -41,9 +41,10 @@ export const screens = [
   { name: "job-empty", hash: "#/jobs/j_fresh", themes },
   // The Factory: every pipeline with its steps and figures, then with a
   // pipeline no job has run and factory files out of date; one pipeline's
-  // page, a step of it open in its dialog; and every agent. Evals says what
-  // an eval is. Changes in the factory directory not yet reloaded head each
-  // page, and View diff shows them.
+  // page, a step of it open in its dialog; and every agent. Changes in the
+  // factory directory not yet reloaded head each page, View diff shows them
+  // and Run eval tries them. Evals opens on the eval that runs, an address
+  // opens a finished one, and with none it says what an eval is.
   { name: "pipelines", hash: "#/pipelines", themes },
   { name: "pipelines-detail", hash: "#/pipelines", scenario: "pipelines-detail", themes },
   { name: "pipelines-changes", hash: "#/pipelines", scenario: "factory-changes", themes },
@@ -52,7 +53,10 @@ export const screens = [
   { name: "pipeline-gate", hash: "#/pipelines/schema-change", scenario: "pipelines-detail", click: "Inspect step 4, approve-migration (Gate)", shows: "[data-step-inspector]", themes },
   { name: "pipeline-agent-step", hash: "#/pipelines/neon", scenario: "pipelines-detail", click: "Inspect step 2, implement (Agent)", shows: "[data-step-inspector]", themes },
   { name: "agents", hash: "#/agents", scenario: "pipelines-detail", themes },
-  { name: "evals", hash: "#/evals", figure: true, themes },
+  { name: "evals", hash: "#/evals", themes },
+  { name: "evals-finished", hash: "#/evals/c41d9e0a7b2e4f6d8c0a1b3d5e7f9a2c4e6b8d0f1a3c5e7b9d2f4a6c8e0b1d3f", themes },
+  { name: "evals-empty", hash: "#/evals", scenario: "empty", figure: true, themes },
+  { name: "evals-run", hash: "#/evals", scenario: "factory-changes", click: "Run eval", shows: "[data-run-eval]", themes },
   { name: "automations", hash: "#/automations", themes },
   // Run starts one run with any field changed for it alone; Edit changes a
   // saved automation; New starts an empty one; Delete asks in place.

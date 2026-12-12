@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { UserRole } from "./test-fixtures";
-import { breadcrumbs, groupHeadings, jobHref, navHref, navigation, navPage, newJobHref, phoneBarPages, pipelineHref, redirectFor, routeFromHash, settingsHref, startOnPipelineHref, type Route } from "@/routes";
+import { breadcrumbs, evalHref, groupHeadings, jobHref, navHref, navigation, navPage, newJobHref, phoneBarPages, pipelineHref, redirectFor, routeFromHash, settingsHref, startOnPipelineHref, type Route } from "@/routes";
 
 test("the nav is Home and Jobs, then the factory, then how it runs, with Settings apart", () => {
   const groups = Object.entries(Object.groupBy(navigation, item => groupHeadings[item.group] ?? item.group)).map(([heading, items]) => [heading, items?.map(item => item.label)]);
@@ -79,6 +79,12 @@ test("a pipeline has its own page under Pipelines, which starts a job on it", ()
   expect(redirectFor(startOnPipelineHref("web"), UserRole.VIEWER)).toBe("#/jobs");
 });
 
+test("Evals opens on one eval at its own address", () => {
+  expect(routeFromHash(evalHref("9b20e41c7d3a"))).toStrictEqual({ view: "eval", jobID: "", eval: "9b20e41c7d3a" });
+  expect(navPage(routeFromHash(evalHref("9b20e41c7d3a")))).toBe("evals");
+  expect(routeFromHash("#/evals/%E0%A4%A"), "a malformed name opens Evals").toStrictEqual({ view: "evals", jobID: "" });
+});
+
 test("a malformed job route opens the list", () => {
   expect(routeFromHash("#/jobs/%E0%A4%A")).toStrictEqual({ view: "jobs", jobID: "" });
 });
@@ -98,6 +104,7 @@ const addresses: [string, Route][] = [
   ["#/pipelines/default", { view: "pipeline", jobID: "", pipeline: "default" }],
   ["#/agents", { view: "agents", jobID: "" }],
   ["#/evals", { view: "evals", jobID: "" }],
+  ["#/evals/9b20e41c7d3a", { view: "eval", jobID: "", eval: "9b20e41c7d3a" }],
   ["#/insights", { view: "insights", jobID: "" }],
 ];
 
@@ -156,5 +163,6 @@ test("the trail to a page under a nav item links back to that item", () => {
   expect(trail("#/settings/integrations")).toStrictEqual([{ label: "Settings", href: "#/settings/projects" }, { label: "Integrations" }]);
   expect(trail("#/settings/integrations/github"), "a page under Integrations links back to it").toStrictEqual([{ label: "Settings", href: "#/settings/projects" }, { label: "Integrations", href: "#/settings/integrations" }, { label: "GitHub" }]);
   expect(trail("#/pipelines/schema-change")).toStrictEqual([{ label: "Factory" }, { label: "Pipelines", href: "#/pipelines" }, { label: "schema-change" }]);
+  expect(trail("#/evals/9b20e41c7d3a"), "an eval goes by its short name").toStrictEqual([{ label: "Factory" }, { label: "Evals", href: "#/evals" }, { label: "9b20e41" }]);
   expect(trail("#/settings/team", UserRole.MEMBER), "a page the role may not see is its first one").toStrictEqual([{ label: "Settings", href: "#/settings/account" }, { label: "My account" }]);
 });

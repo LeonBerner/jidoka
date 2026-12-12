@@ -1,17 +1,17 @@
 // The factory directory's changes not yet reloaded (#288): on every page of
-// the Factory, which files changed, each one's diff, and for an admin Reload,
-// which says what it applied.
+// the Factory, which files changed, each one's diff, and for an admin Run eval,
+// which tries them on past jobs, and Reload, which says what it applied.
 import { expect, test } from "vitest";
 import React, { type ReactElement } from "react";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { AutomationsPage } from "@/automations/automations-page";
-import { EvalsPage } from "@/evals-page";
+import { EvalsPage } from "@/evals/evals-page";
 import { AgentsPage } from "@/factory/agents-page";
 import { PipelinePage } from "@/factory/pipeline-page";
 import { PipelinesPage } from "@/factory/pipelines-page";
-import { AgentService, AutomationService, FactoryFileChangeKind, InsightsService, PipelineService, pipelineSpec, SetupService, stats, UserRole, type GetFactoryChangesResponseSchema } from "./test-fixtures";
+import { AgentService, AutomationService, EvalService, FactoryFileChangeKind, InsightsService, PipelineService, pipelineSpec, SetupService, stats, UserRole, type GetFactoryChangesResponseSchema } from "./test-fixtures";
 import { connectFailure, mockApi } from "./test-api";
-import { buttonNamed, click, deferred, eventually, found, query, queryAll, render } from "./test-dom";
+import { buttonNamed, click, deferred, eventually, found, query, queryAll, render, setValue, visit } from "./test-dom";
 
 type Changes = MessageInitShape<typeof GetFactoryChangesResponseSchema>;
 
@@ -113,23 +113,64 @@ test("a reload that fails says why, and the changes stay", async () => {
   expect(document.querySelector("[data-reload-outcome]")).toBeNull();
 });
 
-test("files that do not load turn Reload off and say why, and a split control plane says to restart", async () => {
+test("files that do not load turn Run eval and Reload off and say why, and a split control plane says to restart", async () => {
   let changes: Changes = { ...edited, problem: "pipeline default: yaml: line 2: did not find expected key", pipelines: [], candidate: "" };
   serve(() => changes);
   await render(React.createElement(PipelinesPage));
   await eventually(() => expect(banner()).toBeTruthy());
-  expect(buttonNamed("Reload").disabled).toBe(true);
+  expect([buttonNamed("Run eval").disabled, buttonNamed("Reload").disabled]).toStrictEqual([true, true]);
   expect(query("[data-slot='problem']", found(banner())).textContent).toBe("These files don’t load, so they can’t be reloaded. Pipeline default: yaml: line 2: did not find expected key.");
 
   changes = { problem: "prompts/linked.md: prompts/linked.md must be a regular file under 1 MiB" };
   await render(React.createElement(AgentsPage));
   await eventually(() => expect(query("p", found(banner())).textContent).toBe("The factory directory doesn’t load"));
-  expect(queryAll("button", found(banner())), "with no file to show there is no diff").toHaveLength(1);
+  expect(queryAll("button", found(banner())).map(button => button.textContent), "with no file to show there is no diff").toStrictEqual(["Run eval", "Reload"]);
 
   changes = { ...edited, restartToApply: true };
   await render(React.createElement(EvalsPage));
   await eventually(() => expect(banner()?.textContent).toContain("Restart them to apply the changes."));
   expect(queryAll("button", found(banner())).map(button => button.textContent)).toStrictEqual(["View diff"]);
+});
+
+test("Run eval replays the newest finished jobs of the touched pipelines, warns of real pull requests, and opens the eval it starts", async () => {
+  const api = serve(() => ({ ...edited, pipelines: ["default", "web"] }))
+    .on(EvalService.method.startEval, () => ({ eval: "9b20e41c", jobs: [{ originalJobId: "j_1", evalJobId: "j_2" }] }));
+  visit("#/pipelines");
+  await render(React.createElement(PipelinesPage));
+  await eventually(() => expect(banner()).toBeTruthy());
+  expect(queryAll("button", found(banner())).map(button => button.textContent)).toStrictEqual(["View diff", "Run eval", "Reload"]);
+
+  await click(buttonNamed("Run eval"));
+  const dialog = query("[data-run-eval]");
+  expect(query("h2", dialog).textContent).toBe("Run eval");
+  expect(query("form p", dialog).textContent).toBe("It replays the newest jobs that finished on default and web, the pipelines these changes touch.");
+  expect(query("[data-slot='notice']", dialog).textContent).toBe("Each replay opens a real pull request on its repository. Jidoka never merges it, starts no linked job and tells no tracker.");
+  const count = query<HTMLInputElement>("input", dialog);
+  expect(count.value, "an eval replays 20 jobs unless asked").toBe("20");
+
+  await setValue(count, "101");
+  expect(buttonNamed("Start eval").disabled, "the control plane replays at most 100").toBe(true);
+  await setValue(count, "5");
+  await click(buttonNamed("Start eval"));
+  await eventually(() => expect(window.location.hash).toBe("#/evals/9b20e41c"));
+  expect(api.calls(EvalService.method.startEval).map(call => call.wire)).toStrictEqual([{ candidateOnDisk: true, count: 5 }]);
+  expect(document.querySelector("[data-run-eval]"), "the dialog closes once the eval starts").toBeNull();
+});
+
+test("Run eval says why it cannot start: changes that touch no pipeline, or a refusal from the control plane", async () => {
+  let changes: Changes = { ...edited, pipelines: [] };
+  serve(() => changes).on(EvalService.method.startEval, () => connectFailure("failed_precondition", "there is no job to replay: no job of the pipelines the candidate factory changes (default) has finished after it got as far as a checkout"));
+  await render(React.createElement(PipelinesPage));
+  await eventually(() => expect(banner()).toBeTruthy());
+  expect(buttonNamed("Run eval").disabled).toBe(true);
+  expect(banner()?.textContent).toContain("These changes touch no pipeline, so an eval has no job to replay.");
+
+  changes = edited;
+  await render(React.createElement(AgentsPage));
+  await eventually(() => expect(buttonNamed("Run eval").disabled).toBe(false));
+  await click(buttonNamed("Run eval"));
+  await click(buttonNamed("Start eval"));
+  await eventually(() => expect(query("[data-run-eval] [data-slot='error-banner']").textContent).toBe("Couldn’t start the eval. There is no job to replay: no job of the pipelines the candidate factory changes (default) has finished after it got as far as a checkout."));
 });
 
 test("nothing shows while the directory matches the live factory, or when the control plane cannot say", async () => {

@@ -147,8 +147,9 @@ so every run uses the live ones.
 
 The web app shows the same. While the factory directory differs from the factory the control
 plane runs, Pipelines, a changed pipeline's page, Agents, Automations and Evals say which files
-changed, with **View diff**, and an admin gets **Reload**, which applies `config.yaml` too, as
-`jidoka reload` does. A control plane that runs as processes of separate roles
+changed, with **View diff**, and an admin gets **Run eval**, which starts an eval of the changes on
+the server (see [Trying a factory change on past jobs](#trying-a-factory-change-on-past-jobs)), and
+**Reload**, which applies `config.yaml` too, as `jidoka reload` does. A control plane that runs as processes of separate roles
 ([ADR 0016](adr/0016-control-plane-roles.md)) refuses a reload from either, because it would reach
 only the process that answers: restart the processes to apply a change.
 
@@ -247,6 +248,8 @@ scripts run on your runners as a reload would let them; reading a report needs a
 has not reloaded. It refuses when the directory has not changed since it loaded it, and on a
 control plane that runs as [separate processes](adr/0016-control-plane-roles.md), which apply
 factory changes only when they restart. `ListEvals` lists the newest 20 evals with their totals.
+The web app does both: **Run eval** above the Factory pages starts an eval of the factory directory,
+and **Evals** shows the one that runs, each job beside its replay, and the evals before it.
 
 ### Merge gate, observe mode and per-repository policy
 

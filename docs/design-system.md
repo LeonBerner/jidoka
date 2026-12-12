@@ -382,13 +382,21 @@ the pages only render them.
 - **Agents** is a table: harness, model, the steps that run each agent and in which pipelines, and how those steps
   went (`model_steps`, matched on step, harness and model).
 - **Automations** lists what an automation runs, when, its last job and Run.
+- **Evals** opens on the eval that runs, or else the newest (`src/evals/`): its state, how many of its jobs it has
+  replayed, then a table of the live factory beside the candidate (jobs that succeeded and that the merge gate would
+  allow, each out of the replays that ended, the median run time and the spend per job) with the change in neutral ink,
+  since a better or worse figure is not a state. Each job sits beside its replay, both linking to their pages, and
+  the evals before it follow as Past evals. It asks again every 10 s while an eval runs. `comparisonRows` and `pairs`
+  in `src/evals/evals.ts` work out every row.
 
 While the factory directory differs from the live factory, Pipelines, Agents, Automations and Evals open on it, and a
 pipeline's page does while the changes touch that pipeline (`FactoryChanges` in `src/factory/factory-changes.tsx`). It
 is drawn as a draft: the surface with a dashed hairline and no hue, because nothing in it runs yet. It names the
 changed files, then **View diff**, a dialog with each file's diff from the live factory in mono, and for an admin
-**Reload**. Files that do not load turn Reload off and say why, as a Problem; a control plane split into roles says to
-restart it instead. A reload's outcome takes the changes' place as a Notice: what it applied, done, or attention when a
+**Run eval** and **Reload**. Run eval opens a dialog that names the pipelines the changes touch, asks how many of their
+newest finished jobs to replay (20 unless changed, at most 100) and says each replay opens a real pull request.
+Files that do not load turn both off and say why, as a Problem, and changes that touch no pipeline turn Run eval off;
+a control plane split into roles says to restart it instead. A reload's outcome takes the changes' place as a Notice: what it applied, done, or attention when a
 setting waits for a restart.
 
 Settings has no factory page.
@@ -419,7 +427,7 @@ A page under Integrations keeps Integrations current in the side nav, and its tr
 
 Each page has one address: `#/home`, `#/jobs`, `#/jobs/<id>`, `#/new` (`#/new?from=<id>` fills it from that job,
 `#/new?pipeline=<name>` opens it on a pipeline), `#/pipelines`, `#/pipelines/<name>`, `#/agents`,
-`#/automations`, `#/evals`, `#/runners`, `#/insights`, `#/settings/<page>` and `#/settings/integrations/<name>`. An
+`#/automations`, `#/evals`, `#/evals/<name>`, `#/runners`, `#/insights`, `#/settings/<page>` and `#/settings/integrations/<name>`. An
 address the app does not know opens Home in place, and so do `#/inbox`, `#/dashboard` and `#/setup`, which Home and
 Insights replaced: nothing redirects them. `redirectFor` in `src/routes.ts` replaces an address in place, so Back does
 not return to it: `#/settings` with no page, or a Settings page a role may not open, goes to the first one it may, and

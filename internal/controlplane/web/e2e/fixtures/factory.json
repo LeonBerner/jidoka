@@ -10341,6 +10341,1569 @@
     "GET /api/jidoka.v1.PipelineService/GetFactoryChanges": {
       "body": {}
     },
+    "GET /api/jidoka.v1.EvalService/ListEvals": {
+      "body": {
+        "evals": [
+          {
+            "name": "9b20e41c7d3a5f6e8b1c2d4e6f8a0b2c4d6e8f0a1b3c5d7e9f1a3b5c7d9e1f3a",
+            "startedAt": "2026-06-01T11:34:00Z",
+            "startedBy": "mlindqvist",
+            "jobs": 20,
+            "ended": 14,
+            "live": {
+              "succeeded": 11,
+              "mergeGateAllows": 9,
+              "medianRunTime": "1150s",
+              "spendPerJob": 2.8
+            },
+            "candidate": {
+              "succeeded": 13,
+              "mergeGateAllows": 10,
+              "medianRunTime": "1420s",
+              "spendPerJob": 3.35
+            }
+          },
+          {
+            "name": "c41d9e0a7b2e4f6d8c0a1b3d5e7f9a2c4e6b8d0f1a3c5e7b9d2f4a6c8e0b1d3f",
+            "startedAt": "2026-05-30T09:12:00Z",
+            "startedBy": "mlindqvist",
+            "jobs": 30,
+            "ended": 30,
+            "live": {
+              "succeeded": 24,
+              "mergeGateAllows": 18,
+              "medianRunTime": "1320s",
+              "spendPerJob": 3.1
+            },
+            "candidate": {
+              "succeeded": 27,
+              "mergeGateAllows": 21,
+              "medianRunTime": "1290s",
+              "spendPerJob": 3.3
+            }
+          },
+          {
+            "name": "77ab0125e9c3d1f7a5b3e1c9d7f5a3b1e9c7d5f3a1b9e7c5d3f1a9b7e5c3d1f9",
+            "startedAt": "2026-05-27T15:40:00Z",
+            "startedBy": "jkato",
+            "jobs": 30,
+            "ended": 30,
+            "live": {
+              "succeeded": 25,
+              "mergeGateAllows": 19,
+              "medianRunTime": "1260s",
+              "spendPerJob": 2.9
+            },
+            "candidate": {
+              "succeeded": 21,
+              "mergeGateAllows": 15,
+              "medianRunTime": "1100s",
+              "spendPerJob": 2.4
+            }
+          }
+        ]
+      }
+    },
+    "GET /api/jidoka.v1.EvalService/GetEval {\"eval\":\"9b20e41c7d3a5f6e8b1c2d4e6f8a0b2c4d6e8f0a1b3c5d7e9f1a3b5c7d9e1f3a\"}": {
+      "body": {
+        "eval": {
+          "name": "9b20e41c7d3a5f6e8b1c2d4e6f8a0b2c4d6e8f0a1b3c5d7e9f1a3b5c7d9e1f3a",
+          "startedAt": "2026-06-01T11:34:00Z",
+          "startedBy": "mlindqvist",
+          "jobs": 20,
+          "ended": 14,
+          "live": {
+            "succeeded": 11,
+            "mergeGateAllows": 9,
+            "medianRunTime": "1150s",
+            "spendPerJob": 2.8
+          },
+          "candidate": {
+            "succeeded": 13,
+            "mergeGateAllows": 10,
+            "medianRunTime": "1420s",
+            "spendPerJob": 3.35
+          }
+        },
+        "rows": [
+          {
+            "original": {
+              "jobId": "j_c53edf",
+              "state": "JOB_STATE_DONE",
+              "tokens": "348055",
+              "cost": 2.97,
+              "mergeGateAllows": true,
+              "runTime": "838s"
+            },
+            "eval": {
+              "jobId": "j_d75528",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "239023",
+              "cost": 4.52,
+              "mergeGateAllows": true,
+              "runTime": "1342s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_6fd7b9",
+              "state": "JOB_STATE_DONE",
+              "tokens": "129718",
+              "cost": 3.28,
+              "mergeGateAllows": true,
+              "runTime": "1276s"
+            },
+            "eval": {
+              "jobId": "j_474ee2",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "359216",
+              "cost": 4.56,
+              "mergeGateAllows": true,
+              "runTime": "1131s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_4b3e86",
+              "state": "JOB_STATE_DONE",
+              "tokens": "253118",
+              "cost": 2.93,
+              "mergeGateAllows": true,
+              "runTime": "906s"
+            },
+            "eval": {
+              "jobId": "j_9ecba9",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "265488",
+              "cost": 3.13,
+              "mergeGateAllows": true,
+              "runTime": "999s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_68b14e",
+              "state": "JOB_STATE_DONE",
+              "tokens": "216572",
+              "cost": 1.95,
+              "mergeGateAllows": true,
+              "runTime": "1618s"
+            },
+            "eval": {
+              "jobId": "j_f43aa0",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "367676",
+              "cost": 4.38,
+              "mergeGateAllows": true,
+              "runTime": "1805s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_cc3299",
+              "state": "JOB_STATE_DONE",
+              "tokens": "207879",
+              "cost": 3.55,
+              "mergeGateAllows": true,
+              "runTime": "1665s"
+            },
+            "eval": {
+              "jobId": "j_0095ca",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "113021",
+              "cost": 2.5,
+              "mergeGateAllows": true,
+              "runTime": "1476s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_71832c",
+              "state": "JOB_STATE_DONE",
+              "tokens": "314865",
+              "cost": 2.02,
+              "mergeGateAllows": true,
+              "runTime": "980s"
+            },
+            "eval": {
+              "jobId": "j_7a2bdd",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "346307",
+              "cost": 4.59,
+              "mergeGateAllows": true,
+              "runTime": "1891s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_37d66e",
+              "state": "JOB_STATE_DONE",
+              "tokens": "145436",
+              "cost": 3.11,
+              "mergeGateAllows": true,
+              "runTime": "1792s"
+            },
+            "eval": {
+              "jobId": "j_9a573b",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "363264",
+              "cost": 2.53,
+              "mergeGateAllows": true,
+              "runTime": "1431s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_9347d0",
+              "state": "JOB_STATE_DONE",
+              "tokens": "281799",
+              "cost": 2.56,
+              "mergeGateAllows": true,
+              "runTime": "855s"
+            },
+            "eval": {
+              "jobId": "j_e3d59a",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "232216",
+              "cost": 2.48,
+              "mergeGateAllows": true,
+              "runTime": "2032s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_5f9b03",
+              "state": "JOB_STATE_DONE",
+              "tokens": "116220",
+              "cost": 2.02,
+              "mergeGateAllows": true,
+              "runTime": "1248s"
+            },
+            "eval": {
+              "jobId": "j_10e1c2",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "148275",
+              "cost": 4.28,
+              "mergeGateAllows": true,
+              "runTime": "1799s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_13c8d3",
+              "state": "JOB_STATE_DONE",
+              "tokens": "355027",
+              "cost": 2.46,
+              "mergeGateAllows": false,
+              "runTime": "1791s"
+            },
+            "eval": {
+              "jobId": "j_29164e",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "203470",
+              "cost": 4.21,
+              "mergeGateAllows": true,
+              "runTime": "1617s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_d6bea4",
+              "state": "JOB_STATE_DONE",
+              "tokens": "267363",
+              "cost": 2.0,
+              "mergeGateAllows": false,
+              "runTime": "1599s"
+            },
+            "eval": {
+              "jobId": "j_8ce86e",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "140476",
+              "cost": 3.26,
+              "mergeGateAllows": false,
+              "runTime": "1780s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_aba892",
+              "state": "JOB_STATE_FAILED",
+              "tokens": "222101",
+              "cost": 2.08,
+              "mergeGateAllows": false,
+              "runTime": "1154s"
+            },
+            "eval": {
+              "jobId": "j_617956",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "275066",
+              "cost": 4.07,
+              "mergeGateAllows": false,
+              "runTime": "861s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_da2ddc",
+              "state": "JOB_STATE_FAILED",
+              "tokens": "194700",
+              "cost": 1.91,
+              "mergeGateAllows": false,
+              "runTime": "936s"
+            },
+            "eval": {
+              "jobId": "j_1fd7b0",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "360073",
+              "cost": 3.57,
+              "mergeGateAllows": false,
+              "runTime": "1084s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_0dab33",
+              "state": "JOB_STATE_FAILED",
+              "tokens": "381965",
+              "cost": 2.09,
+              "mergeGateAllows": false,
+              "runTime": "1085s"
+            },
+            "eval": {
+              "jobId": "j_3fb716",
+              "state": "JOB_STATE_FAILED",
+              "tokens": "274059",
+              "cost": 4.17,
+              "mergeGateAllows": false,
+              "runTime": "1987s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_12a1fa",
+              "state": "JOB_STATE_FAILED",
+              "tokens": "144956",
+              "cost": 2.95,
+              "mergeGateAllows": false,
+              "runTime": "1126s"
+            },
+            "eval": {
+              "jobId": "j_0b13f0",
+              "state": "JOB_STATE_RUNNING",
+              "tokens": "0",
+              "runTime": "180s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_0baa28",
+              "state": "JOB_STATE_FAILED",
+              "tokens": "116702",
+              "cost": 2.33,
+              "mergeGateAllows": false,
+              "runTime": "941s"
+            },
+            "eval": {
+              "jobId": "j_d9eab6",
+              "state": "JOB_STATE_RUNNING",
+              "tokens": "0",
+              "runTime": "420s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_b359bb",
+              "state": "JOB_STATE_FAILED",
+              "tokens": "344050",
+              "cost": 2.92,
+              "mergeGateAllows": false,
+              "runTime": "1058s"
+            },
+            "eval": {
+              "jobId": "j_df4463",
+              "state": "JOB_STATE_RUNNING",
+              "tokens": "0",
+              "runTime": "240s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_c8555a",
+              "state": "JOB_STATE_FAILED",
+              "tokens": "326528",
+              "cost": 3.81,
+              "mergeGateAllows": false,
+              "runTime": "1258s"
+            },
+            "eval": {
+              "jobId": "j_6611f6",
+              "state": "JOB_STATE_QUEUED",
+              "tokens": "0"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_56bed2",
+              "state": "JOB_STATE_FAILED",
+              "tokens": "164910",
+              "cost": 2.62,
+              "mergeGateAllows": false,
+              "runTime": "796s"
+            },
+            "eval": {
+              "jobId": "j_6825f8",
+              "state": "JOB_STATE_QUEUED",
+              "tokens": "0"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_3c0352",
+              "state": "JOB_STATE_FAILED",
+              "tokens": "327267",
+              "cost": 3.44,
+              "mergeGateAllows": false,
+              "runTime": "1077s"
+            },
+            "eval": {
+              "jobId": "j_e276fc",
+              "state": "JOB_STATE_QUEUED",
+              "tokens": "0"
+            }
+          }
+        ]
+      }
+    },
+    "GET /api/jidoka.v1.EvalService/GetEval {\"eval\":\"c41d9e0a7b2e4f6d8c0a1b3d5e7f9a2c4e6b8d0f1a3c5e7b9d2f4a6c8e0b1d3f\"}": {
+      "body": {
+        "eval": {
+          "name": "c41d9e0a7b2e4f6d8c0a1b3d5e7f9a2c4e6b8d0f1a3c5e7b9d2f4a6c8e0b1d3f",
+          "startedAt": "2026-05-30T09:12:00Z",
+          "startedBy": "mlindqvist",
+          "jobs": 30,
+          "ended": 30,
+          "live": {
+            "succeeded": 24,
+            "mergeGateAllows": 18,
+            "medianRunTime": "1320s",
+            "spendPerJob": 3.1
+          },
+          "candidate": {
+            "succeeded": 27,
+            "mergeGateAllows": 21,
+            "medianRunTime": "1290s",
+            "spendPerJob": 3.3
+          }
+        },
+        "rows": [
+          {
+            "original": {
+              "jobId": "j_44cb63",
+              "state": "JOB_STATE_DONE",
+              "tokens": "339750",
+              "cost": 3.63,
+              "mergeGateAllows": true,
+              "runTime": "1230s"
+            },
+            "eval": {
+              "jobId": "j_204f89",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "279027",
+              "cost": 4.05,
+              "mergeGateAllows": true,
+              "runTime": "1026s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_f9c859",
+              "state": "JOB_STATE_DONE",
+              "tokens": "398472",
+              "cost": 3.63,
+              "mergeGateAllows": true,
+              "runTime": "1440s"
+            },
+            "eval": {
+              "jobId": "j_0e838f",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "313511",
+              "cost": 2.69,
+              "mergeGateAllows": true,
+              "runTime": "1671s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_752052",
+              "state": "JOB_STATE_DONE",
+              "tokens": "91703",
+              "cost": 1.86,
+              "mergeGateAllows": true,
+              "runTime": "1354s"
+            },
+            "eval": {
+              "jobId": "j_34571e",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "84826",
+              "cost": 4.44,
+              "mergeGateAllows": true,
+              "runTime": "864s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_6ee61d",
+              "state": "JOB_STATE_DONE",
+              "tokens": "196230",
+              "cost": 3.63,
+              "mergeGateAllows": true,
+              "runTime": "751s"
+            },
+            "eval": {
+              "jobId": "j_d81fa9",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "369857",
+              "cost": 2.61,
+              "mergeGateAllows": true,
+              "runTime": "1814s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_700411",
+              "state": "JOB_STATE_DONE",
+              "tokens": "298198",
+              "cost": 3.81,
+              "mergeGateAllows": true,
+              "runTime": "1295s"
+            },
+            "eval": {
+              "jobId": "j_eb5125",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "132428",
+              "cost": 2.48,
+              "mergeGateAllows": true,
+              "runTime": "886s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_97c07b",
+              "state": "JOB_STATE_DONE",
+              "tokens": "301305",
+              "cost": 3.02,
+              "mergeGateAllows": true,
+              "runTime": "1378s"
+            },
+            "eval": {
+              "jobId": "j_3de549",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "179535",
+              "cost": 2.79,
+              "mergeGateAllows": true,
+              "runTime": "1837s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_ffac62",
+              "state": "JOB_STATE_DONE",
+              "tokens": "207265",
+              "cost": 3.58,
+              "mergeGateAllows": true,
+              "runTime": "805s"
+            },
+            "eval": {
+              "jobId": "j_c965a5",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "297219",
+              "cost": 3.73,
+              "mergeGateAllows": true,
+              "runTime": "1763s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_bfd913",
+              "state": "JOB_STATE_DONE",
+              "tokens": "136587",
+              "cost": 3.67,
+              "mergeGateAllows": true,
+              "runTime": "1593s"
+            },
+            "eval": {
+              "jobId": "j_2c457a",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "286178",
+              "cost": 2.96,
+              "mergeGateAllows": true,
+              "runTime": "1846s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_0f2473",
+              "state": "JOB_STATE_DONE",
+              "tokens": "390999",
+              "cost": 3.19,
+              "mergeGateAllows": true,
+              "runTime": "821s"
+            },
+            "eval": {
+              "jobId": "j_f04aba",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "169312",
+              "cost": 2.44,
+              "mergeGateAllows": true,
+              "runTime": "1394s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_064c64",
+              "state": "JOB_STATE_DONE",
+              "tokens": "201727",
+              "cost": 2.77,
+              "mergeGateAllows": true,
+              "runTime": "1762s"
+            },
+            "eval": {
+              "jobId": "j_662702",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "382930",
+              "cost": 2.92,
+              "mergeGateAllows": true,
+              "runTime": "1918s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_89deff",
+              "state": "JOB_STATE_DONE",
+              "tokens": "147763",
+              "cost": 3.04,
+              "mergeGateAllows": true,
+              "runTime": "1475s"
+            },
+            "eval": {
+              "jobId": "j_02ec4e",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "187733",
+              "cost": 3.11,
+              "mergeGateAllows": true,
+              "runTime": "1803s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_f652fa",
+              "state": "JOB_STATE_DONE",
+              "tokens": "344618",
+              "cost": 2.79,
+              "mergeGateAllows": true,
+              "runTime": "1792s"
+            },
+            "eval": {
+              "jobId": "j_babeae",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "267060",
+              "cost": 3.08,
+              "mergeGateAllows": true,
+              "runTime": "1200s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_a98ad9",
+              "state": "JOB_STATE_DONE",
+              "tokens": "172909",
+              "cost": 3.12,
+              "mergeGateAllows": true,
+              "runTime": "731s"
+            },
+            "eval": {
+              "jobId": "j_ea9237",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "128025",
+              "cost": 4.08,
+              "mergeGateAllows": true,
+              "runTime": "1311s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_82b5e6",
+              "state": "JOB_STATE_DONE",
+              "tokens": "88750",
+              "cost": 2.89,
+              "mergeGateAllows": true,
+              "runTime": "888s"
+            },
+            "eval": {
+              "jobId": "j_109e7b",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "227428",
+              "cost": 2.65,
+              "mergeGateAllows": true,
+              "runTime": "967s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_5e8539",
+              "state": "JOB_STATE_DONE",
+              "tokens": "167802",
+              "cost": 2.18,
+              "mergeGateAllows": true,
+              "runTime": "1293s"
+            },
+            "eval": {
+              "jobId": "j_b05831",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "168156",
+              "cost": 3.71,
+              "mergeGateAllows": true,
+              "runTime": "1001s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_96c7c1",
+              "state": "JOB_STATE_DONE",
+              "tokens": "328392",
+              "cost": 2.07,
+              "mergeGateAllows": true,
+              "runTime": "1339s"
+            },
+            "eval": {
+              "jobId": "j_e8cea6",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "282667",
+              "cost": 2.89,
+              "mergeGateAllows": true,
+              "runTime": "1790s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_6046b0",
+              "state": "JOB_STATE_DONE",
+              "tokens": "347447",
+              "cost": 4.14,
+              "mergeGateAllows": true,
+              "runTime": "938s"
+            },
+            "eval": {
+              "jobId": "j_844fbc",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "306311",
+              "cost": 4.12,
+              "mergeGateAllows": true,
+              "runTime": "1321s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_736439",
+              "state": "JOB_STATE_DONE",
+              "tokens": "98521",
+              "cost": 3.53,
+              "mergeGateAllows": true,
+              "runTime": "1450s"
+            },
+            "eval": {
+              "jobId": "j_092589",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "313658",
+              "cost": 3.83,
+              "mergeGateAllows": true,
+              "runTime": "1123s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_da73d6",
+              "state": "JOB_STATE_DONE",
+              "tokens": "197018",
+              "cost": 3.06,
+              "mergeGateAllows": false,
+              "runTime": "1681s"
+            },
+            "eval": {
+              "jobId": "j_70f273",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "287040",
+              "cost": 3.75,
+              "mergeGateAllows": true,
+              "runTime": "1731s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_a47a54",
+              "state": "JOB_STATE_DONE",
+              "tokens": "145894",
+              "cost": 4.12,
+              "mergeGateAllows": false,
+              "runTime": "836s"
+            },
+            "eval": {
+              "jobId": "j_da43e9",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "104872",
+              "cost": 2.8,
+              "mergeGateAllows": true,
+              "runTime": "1434s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_2723f3",
+              "state": "JOB_STATE_DONE",
+              "tokens": "298194",
+              "cost": 3.16,
+              "mergeGateAllows": false,
+              "runTime": "1268s"
+            },
+            "eval": {
+              "jobId": "j_9ee7fb",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "84446",
+              "cost": 3.46,
+              "mergeGateAllows": true,
+              "runTime": "1194s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_1369cb",
+              "state": "JOB_STATE_DONE",
+              "tokens": "346796",
+              "cost": 1.89,
+              "mergeGateAllows": false,
+              "runTime": "1572s"
+            },
+            "eval": {
+              "jobId": "j_6f6800",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "261891",
+              "cost": 2.26,
+              "mergeGateAllows": false,
+              "runTime": "1176s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_ddaba3",
+              "state": "JOB_STATE_DONE",
+              "tokens": "284504",
+              "cost": 2.51,
+              "mergeGateAllows": false,
+              "runTime": "1651s"
+            },
+            "eval": {
+              "jobId": "j_636384",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "89017",
+              "cost": 2.85,
+              "mergeGateAllows": false,
+              "runTime": "1075s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_cdfd81",
+              "state": "JOB_STATE_DONE",
+              "tokens": "185304",
+              "cost": 3.86,
+              "mergeGateAllows": false,
+              "runTime": "771s"
+            },
+            "eval": {
+              "jobId": "j_900d55",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "375352",
+              "cost": 4.04,
+              "mergeGateAllows": false,
+              "runTime": "1161s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_dbc566",
+              "state": "JOB_STATE_FAILED",
+              "tokens": "278827",
+              "cost": 4.04,
+              "mergeGateAllows": false,
+              "runTime": "1222s"
+            },
+            "eval": {
+              "jobId": "j_6d123d",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "360142",
+              "cost": 3.26,
+              "mergeGateAllows": false,
+              "runTime": "1054s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_7822ca",
+              "state": "JOB_STATE_FAILED",
+              "tokens": "149739",
+              "cost": 2.21,
+              "mergeGateAllows": false,
+              "runTime": "838s"
+            },
+            "eval": {
+              "jobId": "j_2171fc",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "362176",
+              "cost": 2.55,
+              "mergeGateAllows": false,
+              "runTime": "1008s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_aa1a81",
+              "state": "JOB_STATE_FAILED",
+              "tokens": "258407",
+              "cost": 2.07,
+              "mergeGateAllows": false,
+              "runTime": "1395s"
+            },
+            "eval": {
+              "jobId": "j_82b588",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "396660",
+              "cost": 4.03,
+              "mergeGateAllows": false,
+              "runTime": "1485s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_fa430d",
+              "state": "JOB_STATE_FAILED",
+              "tokens": "248152",
+              "cost": 1.89,
+              "mergeGateAllows": false,
+              "runTime": "1744s"
+            },
+            "eval": {
+              "jobId": "j_454c11",
+              "state": "JOB_STATE_FAILED",
+              "tokens": "279350",
+              "cost": 4.25,
+              "mergeGateAllows": false,
+              "runTime": "1070s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_4b6ea0",
+              "state": "JOB_STATE_FAILED",
+              "tokens": "387970",
+              "cost": 3.68,
+              "mergeGateAllows": false,
+              "runTime": "1344s"
+            },
+            "eval": {
+              "jobId": "j_400242",
+              "state": "JOB_STATE_FAILED",
+              "tokens": "120187",
+              "cost": 3.48,
+              "mergeGateAllows": false,
+              "runTime": "1034s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_29da40",
+              "state": "JOB_STATE_FAILED",
+              "tokens": "375932",
+              "cost": 3.08,
+              "mergeGateAllows": false,
+              "runTime": "1387s"
+            },
+            "eval": {
+              "jobId": "j_889000",
+              "state": "JOB_STATE_FAILED",
+              "tokens": "320002",
+              "cost": 4.33,
+              "mergeGateAllows": false,
+              "runTime": "1386s"
+            }
+          }
+        ]
+      }
+    },
+    "GET /api/jidoka.v1.EvalService/GetEval {\"eval\":\"77ab0125e9c3d1f7a5b3e1c9d7f5a3b1e9c7d5f3a1b9e7c5d3f1a9b7e5c3d1f9\"}": {
+      "body": {
+        "eval": {
+          "name": "77ab0125e9c3d1f7a5b3e1c9d7f5a3b1e9c7d5f3a1b9e7c5d3f1a9b7e5c3d1f9",
+          "startedAt": "2026-05-27T15:40:00Z",
+          "startedBy": "jkato",
+          "jobs": 30,
+          "ended": 30,
+          "live": {
+            "succeeded": 25,
+            "mergeGateAllows": 19,
+            "medianRunTime": "1260s",
+            "spendPerJob": 2.9
+          },
+          "candidate": {
+            "succeeded": 21,
+            "mergeGateAllows": 15,
+            "medianRunTime": "1100s",
+            "spendPerJob": 2.4
+          }
+        },
+        "rows": [
+          {
+            "original": {
+              "jobId": "j_1cf44d",
+              "state": "JOB_STATE_DONE",
+              "tokens": "168648",
+              "cost": 3.57,
+              "mergeGateAllows": true,
+              "runTime": "882s"
+            },
+            "eval": {
+              "jobId": "j_2ee433",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "241552",
+              "cost": 2.65,
+              "mergeGateAllows": true,
+              "runTime": "1513s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_124bc8",
+              "state": "JOB_STATE_DONE",
+              "tokens": "346897",
+              "cost": 4.08,
+              "mergeGateAllows": true,
+              "runTime": "1534s"
+            },
+            "eval": {
+              "jobId": "j_51178f",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "313231",
+              "cost": 3.31,
+              "mergeGateAllows": true,
+              "runTime": "1617s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_1264ac",
+              "state": "JOB_STATE_DONE",
+              "tokens": "246967",
+              "cost": 3.98,
+              "mergeGateAllows": true,
+              "runTime": "1407s"
+            },
+            "eval": {
+              "jobId": "j_0e0d40",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "355645",
+              "cost": 2.43,
+              "mergeGateAllows": true,
+              "runTime": "1691s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_78e52a",
+              "state": "JOB_STATE_DONE",
+              "tokens": "250468",
+              "cost": 2.22,
+              "mergeGateAllows": true,
+              "runTime": "752s"
+            },
+            "eval": {
+              "jobId": "j_76118d",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "347504",
+              "cost": 2.94,
+              "mergeGateAllows": true,
+              "runTime": "1172s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_5d1a97",
+              "state": "JOB_STATE_DONE",
+              "tokens": "270974",
+              "cost": 3.7,
+              "mergeGateAllows": true,
+              "runTime": "1522s"
+            },
+            "eval": {
+              "jobId": "j_e42a9c",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "269732",
+              "cost": 4.55,
+              "mergeGateAllows": true,
+              "runTime": "1828s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_5286cb",
+              "state": "JOB_STATE_DONE",
+              "tokens": "211020",
+              "cost": 2.98,
+              "mergeGateAllows": true,
+              "runTime": "1619s"
+            },
+            "eval": {
+              "jobId": "j_ccbae8",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "341129",
+              "cost": 3.3,
+              "mergeGateAllows": true,
+              "runTime": "1853s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_b5358d",
+              "state": "JOB_STATE_DONE",
+              "tokens": "377640",
+              "cost": 3.54,
+              "mergeGateAllows": true,
+              "runTime": "1595s"
+            },
+            "eval": {
+              "jobId": "j_e8ccf7",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "319364",
+              "cost": 3.27,
+              "mergeGateAllows": true,
+              "runTime": "1514s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_a63ac8",
+              "state": "JOB_STATE_DONE",
+              "tokens": "242300",
+              "cost": 2.53,
+              "mergeGateAllows": true,
+              "runTime": "1251s"
+            },
+            "eval": {
+              "jobId": "j_550715",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "344371",
+              "cost": 3.46,
+              "mergeGateAllows": true,
+              "runTime": "1772s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_d0371e",
+              "state": "JOB_STATE_DONE",
+              "tokens": "348378",
+              "cost": 2.68,
+              "mergeGateAllows": true,
+              "runTime": "1123s"
+            },
+            "eval": {
+              "jobId": "j_9faa0f",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "119518",
+              "cost": 4.04,
+              "mergeGateAllows": true,
+              "runTime": "1761s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_044fdd",
+              "state": "JOB_STATE_DONE",
+              "tokens": "381158",
+              "cost": 3.37,
+              "mergeGateAllows": true,
+              "runTime": "917s"
+            },
+            "eval": {
+              "jobId": "j_61ff89",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "390221",
+              "cost": 2.59,
+              "mergeGateAllows": true,
+              "runTime": "956s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_36687e",
+              "state": "JOB_STATE_DONE",
+              "tokens": "190351",
+              "cost": 4.06,
+              "mergeGateAllows": true,
+              "runTime": "1203s"
+            },
+            "eval": {
+              "jobId": "j_45e350",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "301730",
+              "cost": 4.33,
+              "mergeGateAllows": true,
+              "runTime": "1308s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_1051aa",
+              "state": "JOB_STATE_DONE",
+              "tokens": "170115",
+              "cost": 2.4,
+              "mergeGateAllows": true,
+              "runTime": "1381s"
+            },
+            "eval": {
+              "jobId": "j_1d146b",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "123465",
+              "cost": 2.3,
+              "mergeGateAllows": true,
+              "runTime": "1504s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_0cf9fb",
+              "state": "JOB_STATE_DONE",
+              "tokens": "214055",
+              "cost": 2.11,
+              "mergeGateAllows": true,
+              "runTime": "779s"
+            },
+            "eval": {
+              "jobId": "j_14ed83",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "162375",
+              "cost": 3.91,
+              "mergeGateAllows": true,
+              "runTime": "1533s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_00fdc9",
+              "state": "JOB_STATE_DONE",
+              "tokens": "159387",
+              "cost": 4.13,
+              "mergeGateAllows": true,
+              "runTime": "780s"
+            },
+            "eval": {
+              "jobId": "j_c568e4",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "260460",
+              "cost": 4.44,
+              "mergeGateAllows": true,
+              "runTime": "1300s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_39ea32",
+              "state": "JOB_STATE_DONE",
+              "tokens": "96153",
+              "cost": 2.54,
+              "mergeGateAllows": true,
+              "runTime": "1355s"
+            },
+            "eval": {
+              "jobId": "j_927215",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "397275",
+              "cost": 3.92,
+              "mergeGateAllows": true,
+              "runTime": "1797s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_87236d",
+              "state": "JOB_STATE_DONE",
+              "tokens": "198241",
+              "cost": 2.02,
+              "mergeGateAllows": true,
+              "runTime": "1003s"
+            },
+            "eval": {
+              "jobId": "j_cdbfce",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "245835",
+              "cost": 4.18,
+              "mergeGateAllows": false,
+              "runTime": "1741s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_e548e8",
+              "state": "JOB_STATE_DONE",
+              "tokens": "286020",
+              "cost": 2.97,
+              "mergeGateAllows": true,
+              "runTime": "1700s"
+            },
+            "eval": {
+              "jobId": "j_414c75",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "155408",
+              "cost": 4.27,
+              "mergeGateAllows": false,
+              "runTime": "1941s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_84a849",
+              "state": "JOB_STATE_DONE",
+              "tokens": "372526",
+              "cost": 4.1,
+              "mergeGateAllows": true,
+              "runTime": "1542s"
+            },
+            "eval": {
+              "jobId": "j_860f8d",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "109769",
+              "cost": 2.66,
+              "mergeGateAllows": false,
+              "runTime": "848s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_528438",
+              "state": "JOB_STATE_DONE",
+              "tokens": "201453",
+              "cost": 3.02,
+              "mergeGateAllows": true,
+              "runTime": "945s"
+            },
+            "eval": {
+              "jobId": "j_576766",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "96463",
+              "cost": 4.59,
+              "mergeGateAllows": false,
+              "runTime": "1694s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_e3af62",
+              "state": "JOB_STATE_DONE",
+              "tokens": "389978",
+              "cost": 2.35,
+              "mergeGateAllows": false,
+              "runTime": "1250s"
+            },
+            "eval": {
+              "jobId": "j_25a80a",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "268654",
+              "cost": 2.67,
+              "mergeGateAllows": false,
+              "runTime": "987s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_8eb6a2",
+              "state": "JOB_STATE_DONE",
+              "tokens": "281721",
+              "cost": 2.78,
+              "mergeGateAllows": false,
+              "runTime": "967s"
+            },
+            "eval": {
+              "jobId": "j_027864",
+              "state": "JOB_STATE_PR_READY",
+              "tokens": "348478",
+              "cost": 3.88,
+              "mergeGateAllows": false,
+              "runTime": "915s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_342db5",
+              "state": "JOB_STATE_DONE",
+              "tokens": "201386",
+              "cost": 2.05,
+              "mergeGateAllows": false,
+              "runTime": "721s"
+            },
+            "eval": {
+              "jobId": "j_331575",
+              "state": "JOB_STATE_FAILED",
+              "tokens": "353015",
+              "cost": 3.74,
+              "mergeGateAllows": false,
+              "runTime": "1169s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_9e946a",
+              "state": "JOB_STATE_DONE",
+              "tokens": "307401",
+              "cost": 2.82,
+              "mergeGateAllows": false,
+              "runTime": "1081s"
+            },
+            "eval": {
+              "jobId": "j_c28fb7",
+              "state": "JOB_STATE_FAILED",
+              "tokens": "384651",
+              "cost": 3.54,
+              "mergeGateAllows": false,
+              "runTime": "1256s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_d6063e",
+              "state": "JOB_STATE_DONE",
+              "tokens": "271985",
+              "cost": 1.85,
+              "mergeGateAllows": false,
+              "runTime": "958s"
+            },
+            "eval": {
+              "jobId": "j_5cc987",
+              "state": "JOB_STATE_FAILED",
+              "tokens": "142175",
+              "cost": 3.59,
+              "mergeGateAllows": false,
+              "runTime": "1758s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_be947f",
+              "state": "JOB_STATE_DONE",
+              "tokens": "133037",
+              "cost": 2.05,
+              "mergeGateAllows": false,
+              "runTime": "732s"
+            },
+            "eval": {
+              "jobId": "j_9dd628",
+              "state": "JOB_STATE_FAILED",
+              "tokens": "88242",
+              "cost": 4.11,
+              "mergeGateAllows": false,
+              "runTime": "1623s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_d243e9",
+              "state": "JOB_STATE_FAILED",
+              "tokens": "388671",
+              "cost": 3.27,
+              "mergeGateAllows": false,
+              "runTime": "1560s"
+            },
+            "eval": {
+              "jobId": "j_f8c307",
+              "state": "JOB_STATE_FAILED",
+              "tokens": "229086",
+              "cost": 2.06,
+              "mergeGateAllows": false,
+              "runTime": "1219s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_273154",
+              "state": "JOB_STATE_FAILED",
+              "tokens": "140695",
+              "cost": 3.17,
+              "mergeGateAllows": false,
+              "runTime": "1645s"
+            },
+            "eval": {
+              "jobId": "j_70366e",
+              "state": "JOB_STATE_FAILED",
+              "tokens": "322862",
+              "cost": 2.36,
+              "mergeGateAllows": false,
+              "runTime": "1222s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_ca4304",
+              "state": "JOB_STATE_FAILED",
+              "tokens": "144465",
+              "cost": 1.99,
+              "mergeGateAllows": false,
+              "runTime": "1254s"
+            },
+            "eval": {
+              "jobId": "j_3e5353",
+              "state": "JOB_STATE_FAILED",
+              "tokens": "255365",
+              "cost": 3.67,
+              "mergeGateAllows": false,
+              "runTime": "1033s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_35f721",
+              "state": "JOB_STATE_FAILED",
+              "tokens": "341068",
+              "cost": 2.5,
+              "mergeGateAllows": false,
+              "runTime": "1649s"
+            },
+            "eval": {
+              "jobId": "j_0ca162",
+              "state": "JOB_STATE_FAILED",
+              "tokens": "154169",
+              "cost": 4.08,
+              "mergeGateAllows": false,
+              "runTime": "917s"
+            }
+          },
+          {
+            "original": {
+              "jobId": "j_f7e944",
+              "state": "JOB_STATE_FAILED",
+              "tokens": "235589",
+              "cost": 2.75,
+              "mergeGateAllows": false,
+              "runTime": "1510s"
+            },
+            "eval": {
+              "jobId": "j_f482af",
+              "state": "JOB_STATE_FAILED",
+              "tokens": "336266",
+              "cost": 3.55,
+              "mergeGateAllows": false,
+              "runTime": "1775s"
+            }
+          }
+        ]
+      }
+    },
     "GET /api/jidoka.v1.PipelineService/ListPipelines": {
       "body": {
         "pipelines": [
