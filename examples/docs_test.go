@@ -3,6 +3,7 @@ package examples_test
 import (
 	"io/fs"
 	"maps"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -617,4 +618,59 @@ func itoa(n int) string {
 		n /= 10
 	}
 	return string(buf[i:])
+}
+
+// Docker gives a container that asks for no address any free one in its
+// network's --ip-range, or in the whole subnet without one. The container
+// example in docs/remote-access.md trusts the proxy's address, so Docker must
+// never give that address to Jidoka's container, whose steps connect from its
+// own address and could then name any address.
+func TestTheContainerExampleTrustsAnAddressNoOtherContainerGets(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join(repoRoot(t), "docs", "remote-access.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var example string
+	for _, block := range regexp.MustCompile("(?s)```sh\n(.*?)```").FindAllStringSubmatch(string(raw), -1) {
+		if strings.Contains(block[1], "JIDOKA_TRUSTED_PROXIES=") {
+			example = strings.ReplaceAll(block[1], "\\\n", " ")
+		}
+	}
+	flag := func(command, name string) string {
+		match := regexp.MustCompile(`(?:^|\s)` + name + `[ =](\S+)`).FindStringSubmatch(command)
+		if match == nil {
+			return ""
+		}
+		return match[1]
+	}
+	var subnet, ipRange, jidokaIP string
+	var trusted []netip.Addr
+	fixed := map[netip.Addr]bool{}
+	for _, command := range strings.Split(example, "\n") {
+		switch {
+		case strings.HasPrefix(command, "docker network create"):
+			subnet, ipRange = flag(command, "--subnet"), flag(command, "--ip-range")
+		case strings.HasPrefix(command, "docker run") && strings.Contains(command, "JIDOKA_TRUSTED_PROXIES="):
+			jidokaIP = flag(command, "--ip")
+			for _, entry := range strings.Split(flag(command, "-e JIDOKA_TRUSTED_PROXIES"), ",") {
+				trusted = append(trusted, netip.MustParseAddr(entry))
+			}
+		case strings.HasPrefix(command, "docker run"):
+			if address := flag(command, "--ip"); address != "" {
+				fixed[netip.MustParseAddr(address)] = true
+			}
+		}
+	}
+	if subnet == "" || ipRange == "" || jidokaIP == "" || len(trusted) == 0 {
+		t.Fatalf("the example sets --subnet %q, --ip-range %q, Jidoka's --ip %q and trusts %v; it needs all four:\n%s", subnet, ipRange, jidokaIP, trusted, example)
+	}
+	network, addresses := netip.MustParsePrefix(subnet), netip.MustParsePrefix(ipRange)
+	for _, address := range trusted {
+		if !network.Contains(address) || addresses.Contains(address) || !fixed[address] {
+			t.Errorf("the example trusts %s, which must be a proxy's fixed address in %s and outside --ip-range %s", address, network, addresses)
+		}
+	}
+	if own := netip.MustParseAddr(jidokaIP); slices.Contains(trusted, own) || !network.Contains(own) {
+		t.Errorf("Jidoka's own address %s is trusted or outside %s", own, network)
+	}
 }

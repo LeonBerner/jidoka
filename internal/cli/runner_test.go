@@ -19,6 +19,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/dockerrunner"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
@@ -174,6 +175,15 @@ func TestStartStartupDiagnostics(t *testing.T) {
 		logs := runStartUntilListening(t, configPath)
 		if strings.Contains(logs, "neither github.app nor GH_TOKEN") {
 			t.Fatalf("unexpected GitHub auth warning when github.app is configured:\n%s", logs)
+		}
+	})
+
+	t.Run("warns about a trusted proxy address that every process here can connect from", func(t *testing.T) {
+		fakegh.Install(t, "jidoka-bot")
+		t.Setenv(config.TrustedProxiesEnv, "127.0.0.1")
+		logs := runStartUntilListening(t, writeStartConfig(t))
+		if !strings.Contains(logs, "jidoka: warning: server.trusted_proxies trusts 127.0.0.1, an address of this machine") {
+			t.Fatalf("logs missing the trusted address warning:\n%s", logs)
 		}
 	})
 

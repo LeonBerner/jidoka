@@ -1,5 +1,6 @@
 import re
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -70,6 +71,30 @@ class CloudRunPackagingTests(unittest.TestCase):
             self.assertIn(required_flag, text)
         proc = subprocess.run(["bash", "-n", str(script)], capture_output=True, text=True)
         self.assertEqual(proc.returncode, 0, proc.stderr)
+
+    def deploy_args(self, **env):
+        """Runs deploy.sh with stand-ins for docker and gcloud, and returns the
+        arguments gcloud got."""
+        with tempfile.TemporaryDirectory() as bin_dir:
+            got = Path(bin_dir) / "gcloud.args"
+            (Path(bin_dir) / "docker").write_text("#!/bin/sh\nexit 0\n")
+            (Path(bin_dir) / "gcloud").write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" > "{got}"\n')
+            for tool in ("docker", "gcloud"):
+                (Path(bin_dir) / tool).chmod(0o755)
+            env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "PROJECT_ID": "p", "REGION": "r", "TAG": "t", **env}
+            proc = subprocess.run(
+                ["bash", str(CLOUDRUN_DIR / "deploy.sh")], cwd=bin_dir, env=env, capture_output=True, text=True
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            return got.read_text(encoding="utf-8").splitlines()
+
+    def test_deploy_script_lets_only_the_load_balancer_in_behind_one(self):
+        # The run.app URL and a domain mapping reach the service from the internet.
+        self.assertIn("--ingress=all", self.deploy_args())
+        # Behind a load balancer, no request may skip it and its Cloud Armor rules.
+        behind = self.deploy_args(LOAD_BALANCER="1")
+        self.assertIn("--ingress=internal-and-cloud-load-balancing", behind)
+        self.assertNotIn("--ingress=all", behind)
 
     def test_release_workflow_publishes_sha_pinned_multiarch_image(self):
         workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")

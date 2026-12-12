@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -228,5 +229,80 @@ func TestTheLogNamesEachSenderWhoseHeaderItIgnored(t *testing.T) {
 	want := []string{"192.0.2.1", "172.17.0.1", "192.0.2.100", "192.0.2.101", "192.0.2.102", "192.0.2.103", "192.0.2.104", "192.0.2.105"}
 	if !slices.Equal(named, want) {
 		t.Fatalf("the log names %v, want %v", named, want)
+	}
+}
+
+// interfaceAddrs is what net.InterfaceAddrs gives for the given CIDRs: each
+// interface's address with its network's mask, and IPv4 in 16 bytes.
+func interfaceAddrs(cidrs ...string) []net.Addr {
+	addrs := make([]net.Addr, 0, len(cidrs))
+	for _, cidr := range cidrs {
+		ip, network, err := net.ParseCIDR(cidr)
+		if err != nil {
+			panic(err)
+		}
+		addrs = append(addrs, &net.IPNet{IP: ip, Mask: network.Mask})
+	}
+	return addrs
+}
+
+// Every process on a machine, agent steps included, can connect from the
+// machine's own addresses and from loopback. Trusting one lets them name any
+// address, as a step in the Docker image did when Docker gave Jidoka the
+// address the docs trusted for the proxy.
+func TestStartWarnsAboutATrustedAddressThisMachineCanConnectFrom(t *testing.T) {
+	// Jidoka's container on the docs' network, and a Cloud Run container,
+	// whose sandbox may give it a link-local address.
+	container := interfaceAddrs("127.0.0.1/8", "::1/128", "172.30.0.2/24", "fe80::42:acff:fe1e:2/64")
+	cloudRun := interfaceAddrs("127.0.0.1/8", "::1/128", "169.254.8.1/30")
+	for _, tc := range []struct {
+		name    string
+		trusted string
+		own     []net.Addr
+		named   string
+	}{
+		{"the container's own address", "172.30.0.2/32", container, "server.trusted_proxies trusts 172.30.0.2, an address of this machine"},
+		{"a range that holds it", "172.30.0.0/24", container, "server.trusted_proxies trusts 172.30.0.0/24, which holds 172.30.0.2, an address of this machine"},
+		{"loopback", "127.0.0.1/32", container, "trusts 127.0.0.1, an address"},
+		{"the loopback range", "127.0.0.0/8", container, "trusts 127.0.0.0/8, which holds 127.0.0.1, an address"},
+		{"IPv6 loopback", "::1/128", container, "trusts ::1, an address"},
+		{"a loopback address no interface lists", "127.0.0.2/32", container, "trusts 127.0.0.2, an address"},
+		{"loopback when the interfaces are unknown", "127.0.0.1/32", nil, "trusts 127.0.0.1, an address"},
+		{"an IPv6 link-local range", "fe80::/10", container, "trusts fe80::/10, which holds fe80::42:acff:fe1e:2, an address"},
+		{"Cloud Run's link-local guess", "169.254.0.0/16", cloudRun, "trusts 169.254.0.0/16, which holds 169.254.8.1, an address"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			warnings := TrustedProxyWarnings(proxiesOf(tc.trusted), tc.own)
+			if len(warnings) != 1 {
+				t.Fatalf("warnings = %q, want one", warnings)
+			}
+			for _, want := range []string{tc.named, "agent steps included, can connect from it and name any address", "only if no code you do not trust runs here"} {
+				if !strings.Contains(warnings[0], want) {
+					t.Errorf("warning = %q, want it to say %q", warnings[0], want)
+				}
+			}
+		})
+	}
+}
+
+// Anything that connects from an address in a trusted range can name any
+// address, so a range wider than one address is said out loud, except
+// link-local, which only the machine and its link use.
+func TestStartWarnsThatEveryAddressInATrustedRangeIsBelieved(t *testing.T) {
+	loopbackOnly := interfaceAddrs("127.0.0.1/8", "::1/128")
+	for _, trusted := range []string{"10.0.0.0/8", "172.16.0.0/12", "192.168.1.0/24", "100.64.0.0/10", "fc00::/7", "34.120.0.0/16", "172.30.0.2/31"} {
+		warnings := TrustedProxyWarnings(proxiesOf(trusted), loopbackOnly)
+		want := "server.trusted_proxies believes X-Forwarded-For from every address in " + trusted + ", so only proxies may use those addresses"
+		if !slices.Equal(warnings, []string{want}) {
+			t.Errorf("%s: warnings = %q, want %q", trusted, warnings, want)
+		}
+	}
+}
+
+func TestStartSaysNothingAboutAProxysOwnAddressOrLinkLocal(t *testing.T) {
+	container := interfaceAddrs("127.0.0.1/8", "::1/128", "172.30.0.129/24")
+	proxies := proxiesOf("172.30.0.2/32", "34.120.0.10/32", "2001:db8::2/128", "169.254.0.0/16", "169.254.8.0/24", "fe80::/10")
+	if warnings := TrustedProxyWarnings(proxies, container); len(warnings) != 0 {
+		t.Fatalf("warnings = %q, want none", warnings)
 	}
 }

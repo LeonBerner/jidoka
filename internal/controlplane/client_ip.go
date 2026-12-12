@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/netip"
 	"slices"
@@ -123,6 +124,45 @@ func addrText(addr netip.Addr) string {
 		return ""
 	}
 	return addr.String()
+}
+
+// TrustedProxyWarnings warns at start about each server.trusted_proxies entry
+// that more than a proxy may connect from: one that holds an address of this
+// machine, which every process here can connect from, or else a range wider
+// than one address outside link-local, which no client beyond the link sends
+// from. own is the machine's interface addresses, from net.InterfaceAddrs. A
+// loopback entry is this machine's whether or not own lists it. A range that
+// starts in link-local lies inside it, since config refuses a wider one.
+func TrustedProxyWarnings(proxies config.Proxies, own []net.Addr) []string {
+	var warnings []string
+	for _, proxy := range proxies {
+		if addr, ok := ownAddressIn(proxy, own); ok {
+			trusted := addr.String()
+			if !proxy.IsSingleIP() {
+				trusted = fmt.Sprintf("%s, which holds %s", proxy, addr)
+			}
+			warnings = append(warnings, fmt.Sprintf("server.trusted_proxies trusts %s, an address of this machine: every process here, agent steps included, can connect from it and name any address in X-Forwarded-For; trust it only if no code you do not trust runs here", trusted))
+			continue
+		}
+		if !proxy.IsSingleIP() && !proxy.Addr().IsLinkLocalUnicast() {
+			warnings = append(warnings, fmt.Sprintf("server.trusted_proxies believes X-Forwarded-For from every address in %s, so only proxies may use those addresses", proxy))
+		}
+	}
+	return warnings
+}
+
+// ownAddressIn returns an address of this machine that proxy holds.
+func ownAddressIn(proxy netip.Prefix, own []net.Addr) (netip.Addr, bool) {
+	for _, addr := range own {
+		ipNet, ok := addr.(*net.IPNet)
+		if !ok {
+			continue
+		}
+		if ip, ok := netip.AddrFromSlice(ipNet.IP); ok && proxy.Contains(ip.Unmap()) {
+			return ip.Unmap(), true
+		}
+	}
+	return proxy.Addr(), proxy.Addr().IsLoopback()
 }
 
 // retryAfter is the Retry-After of a refused attempt to sign in: by then the
