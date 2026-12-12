@@ -118,8 +118,9 @@ const final = new Set([Code.NotFound, Code.PermissionDenied, Code.InvalidArgumen
 // a hidden tab closes it, as a browser allows few connections to one host, and
 // showing the tab opens it at once. open is asked for a new stream each time,
 // so it may carry what the last one read. A refusal for lack of a sign-in ends
-// the session, which is not retried.
-function keepOpen<T>(open: (signal: AbortSignal) => AsyncIterable<T>, onMessage: (message: T) => void, onSignedOut: () => void): () => void {
+// the session, which is not retried. A heartbeat, which the control plane sends
+// on a stream quiet for 30 seconds so a proxy does not close it, says nothing.
+function keepOpen<T extends { heartbeat: boolean }>(open: (signal: AbortSignal) => AsyncIterable<T>, onMessage: (message: T) => void, onSignedOut: () => void): () => void {
   let live: AbortController | undefined;
   let retry: ReturnType<typeof setTimeout> | undefined;
   let failures = 0;
@@ -138,7 +139,7 @@ function keepOpen<T>(open: (signal: AbortSignal) => AsyncIterable<T>, onMessage:
     try {
       for await (const message of open(own.signal)) {
         failures = 0;
-        onMessage(message);
+        if (!message.heartbeat) onMessage(message);
       }
     } catch (failure) {
       if (own.signal.aborted) return;

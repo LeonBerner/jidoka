@@ -55,8 +55,9 @@ Anything that does these five things works:
    `public_url`.
 3. **Pass a response on while it is still open.** The job pages update through responses that stay
    open as long as the page does. A proxy that holds a response back until it ends leaves the pages
-   stale. When a proxy closes one after a timeout, the web app opens it again, waiting up to 30
-   seconds between tries.
+   stale. Each of these responses sends a message at least every 30 seconds, so a proxy that
+   closes an idle response after a longer timeout leaves it open. When a proxy closes one anyway,
+   the web app opens it again, waiting up to 30 seconds between tries.
 4. **Add `X-Forwarded-For`.** The sign-in limit and the audit log count by the address of the
    person, which Jidoka takes from that header, `trusted_proxy_hops` entries from its right.
 5. **Be the only way in.** A request that reaches Jidoka's port without passing through the proxy
@@ -101,7 +102,7 @@ vendors change their defaults, so the checks are what to trust.
 | The proxy sends the target's name as Host | Point 2 | NetBird's reverse proxy, unless "Pass Host Header" is on |
 | The software in front forgets its identity on restart, so the address changes | Check 1 | Containers whose state is not on a volume, such as Tailscale's without `TS_STATE_DIR` |
 | A port published only on `127.0.0.1` is reachable from the network | Point 5, check 2 | Docker before 28.3.3 (CVE-2025-54388). Use a current Docker |
-| An idle response is closed after a timeout | Check 5 | Cloudflare closes a response that sends no data for about two minutes. The page opens it again |
+| A response that sends nothing for a while is closed | Check 5, only when the timeout is under 30 seconds | Cloudflare, after about two minutes. The job pages' responses send a heartbeat every 30 seconds while they have nothing else to send, so the pages stay open behind it |
 
 A certificate for a name puts the name in public Certificate Transparency logs, so the names of
 private machines become public. Use a name that says nothing you would not publish, or a
