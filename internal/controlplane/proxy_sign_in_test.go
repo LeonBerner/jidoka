@@ -216,6 +216,7 @@ func TestAPersonTheProxyNamesIsThatMemberOrNobody(t *testing.T) {
 		{"someone who is not a member, beside alice's session", withAlicesSession(named("X-Forwarded-Email", "mallory@example.com", proxySecret)), "not_a_member", "", "no member of this Jidoka has that email"},
 		{"a member who is turned off", named("X-Forwarded-Email", "bob@example.com", proxySecret), "disabled", bob.User.ID, "turned off"},
 		{"a value that is not an email", named("X-Forwarded-Email", "alice", proxySecret), "malformed", "", "does not name a member"},
+		{"an address with a dotted capital I that folds into alice", named("X-Forwarded-Email", "al\u0130ce@example.com", proxySecret), "malformed", "", "does not name a member"},
 		{"two people at once", func() http.Header {
 			h := named("X-Forwarded-Email", "mallory@example.com", proxySecret)
 			h.Add("X-Forwarded-Email", "alice@example.com")
@@ -249,14 +250,16 @@ func TestAPersonTheProxyNamesIsThatMemberOrNobody(t *testing.T) {
 	}
 }
 
-// An address that two members hold names neither of them.
+// An address that two members hold names neither of them, until an admin
+// turns off the one who no longer holds it, as the refusal says to.
 func TestAnEmailTwoMembersHoldSignsInNeither(t *testing.T) {
 	b := newBehindProxy(t, "X-Forwarded-Email", config.MatchEmail)
 	invite, _, err := b.people.CreateInvite(t.Context(), identity.UserRoleViewer, identity.GitHubAccount{ID: "202", Login: "bob"}, "", b.alice.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.people.ResolveGitHubLogin(t.Context(), identity.GitHubProfile{ID: "202", Login: "bob", PrimaryEmail: "alice@example.com", VerifiedEmails: []string{"alice@example.com"}}, "", invite.ID); err != nil {
+	bob, err := b.people.ResolveGitHubLogin(t.Context(), identity.GitHubProfile{ID: "202", Login: "bob", PrimaryEmail: "alice@example.com", VerifiedEmails: []string{"alice@example.com"}}, "", invite.ID)
+	if err != nil {
 		t.Fatal(err)
 	}
 	if code, me := b.call(t, "10.0.0.2:4000", "GetMe", named("X-Forwarded-Email", "alice@example.com", proxySecret)); code != http.StatusForbidden || !strings.Contains(me["message"].(string), "More than one member") {
@@ -264,6 +267,15 @@ func TestAnEmailTwoMembersHoldSignsInNeither(t *testing.T) {
 	}
 	if got := b.audited(t); len(got) != 1 || got[0][1] != "several_members" {
 		t.Fatalf("audit = %v, want one denial for several_members", got)
+	}
+
+	disabled := true
+	if _, err := b.people.UpdateUser(t.Context(), bob.User.ID, nil, &disabled); err != nil {
+		t.Fatal(err)
+	}
+	code, me := b.call(t, "10.0.0.2:4000", "GetMe", named("X-Forwarded-Email", "alice@example.com", proxySecret))
+	if user, _ := me["user"].(map[string]any); code != http.StatusOK || user["id"] != b.alice.ID {
+		t.Fatalf("GetMe with bob turned off = %d %v, want alice", code, me)
 	}
 }
 

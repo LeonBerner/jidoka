@@ -7,7 +7,8 @@ import (
 )
 
 // auth.proxy names the header the proxy puts the person in and what it names
-// them by, from the file or the environment. The secret comes only from the
+// them by, from the file or the environment. Both are needed, and github-id
+// is refused with a header that holds a login. The secret comes only from the
 // environment, and the control plane needs it and a trusted proxy to start.
 func TestProxySignInIsSetFromTheFileOrTheEnvironment(t *testing.T) {
 	secret := strings.Repeat("s", MinProxySecretLength)
@@ -28,8 +29,8 @@ func TestProxySignInIsSetFromTheFileOrTheEnvironment(t *testing.T) {
 		t.Fatalf("with the environment set, Proxy = %+v (%v), want X-Person-Id by github-id", loaded.Auth.Proxy, err)
 	}
 	t.Setenv(ProxyMatchEnv, "")
-	if loaded, err = LoadConfig(writeTempConfig(t, "{}\n")); err != nil || loaded.Auth.Proxy.Match != MatchGitHubID {
-		t.Fatalf("with no match, Proxy = %+v (%v), want github-id", loaded.Auth.Proxy, err)
+	if _, err = LoadConfig(writeTempConfig(t, "{}\n")); err == nil || !strings.Contains(err.Error(), "auth.proxy.match") || !strings.Contains(err.Error(), ProxyMatchEnv) {
+		t.Errorf("with no match, LoadConfig = %v, want an error that asks for auth.proxy.match or %s", err, ProxyMatchEnv)
 	}
 	t.Setenv(ProxyHeaderEnv, "")
 	if loaded, err = LoadConfig(writeTempConfig(t, "{}\n")); err != nil || loaded.Auth.Proxy.Enabled() {
@@ -38,6 +39,11 @@ func TestProxySignInIsSetFromTheFileOrTheEnvironment(t *testing.T) {
 
 	for _, bad := range []struct{ yaml, want string }{
 		{"auth:\n  proxy:\n    header: X-Forwarded-Email\n    match: login\n", `auth.proxy.match must be github-id or email, not "login"`},
+		{"auth:\n  proxy:\n    header: X-Forwarded-Email\n", "auth.proxy.header needs auth.proxy.match"},
+		{"auth:\n  proxy:\n    header: x-forwarded-user\n    match: github-id\n", "X-Forwarded-User holds a login"},
+		{"auth:\n  proxy:\n    header: X-Auth-Request-User\n    match: github-id\n", "X-Auth-Request-User holds a login"},
+		{"auth:\n  proxy:\n    header: REMOTE-USER\n    match: github-id\n", "Remote-User holds a login"},
+		{"auth:\n  proxy:\n    header: X-Forwarded-Preferred-Username\n    match: github-id\n", "X-Forwarded-Preferred-Username holds a login"},
 		{"auth:\n  proxy:\n    match: email\n", "auth.proxy.match needs auth.proxy.header"},
 		{"auth:\n  proxy:\n    header: \"X Email\"\n", `auth.proxy.header: "X Email" is not a header name`},
 		{"auth:\n  proxy:\n    header: authorization\n", "Jidoka reads Authorization for something else"},
@@ -97,6 +103,10 @@ func TestAProxyHeaderValueNamesAMemberOnlyInItsForm(t *testing.T) {
 		{MatchEmail, "alice@example.com, mallory@example.com", "", false},
 		{MatchEmail, "alice@evil@example.com", "", false},
 		{MatchEmail, "Alice <alice@example.com>", "", false},
+		{MatchEmail, "al\u0130ce@example.com", "", false},
+		{MatchEmail, "\u212Aate@example.com", "", false},
+		{MatchEmail, "alice@example.com\u00a0", "", false},
+		{MatchGitHubID, "101\u00a0", "", false},
 		{ProxyMatch("login"), "alice", "", false},
 	} {
 		got, ok := tc.match.Parse(tc.value)
