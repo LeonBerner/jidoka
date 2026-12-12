@@ -15,8 +15,6 @@ import (
 // prompt, then the task, as with Codex. The prompt is the value of --print.
 type Agy struct{}
 
-func (Agy) Name() string { return "agy" }
-
 func (Agy) Command(request Request) ([]string, string) {
 	args := []string{"agy", "--print", request.System + "\n\n# The task\n\n" + request.Prompt, "--output-format", "stream-json", "--dangerously-skip-permissions"}
 	if request.Model != "" {
@@ -89,10 +87,7 @@ func formatAgy(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*Usa
 		switch e.Event {
 		case "init":
 			model = e.Init.Model
-			if e.Init.Model != "" {
-				return []string{"Antigravity started with " + e.Init.Model}, true
-			}
-			return []string{"Antigravity started"}, true
+			return []string{startLine(title("agy"), e.Init.Model)}, true
 		case "step_update":
 			step := e.Step
 			switch step.Type {

@@ -45,7 +45,7 @@ type acpAdapter struct {
 // Claude Code loads only the runner's own settings, as on its command line.
 var acpAdapters = map[string]acpAdapter{
 	"claude": {
-		program: "claude-agent-acp", title: "Claude Code", appendsSystem: true, modelMeta: "_claude/model", executableEnv: "CLAUDE_CODE_EXECUTABLE",
+		program: "claude-agent-acp", title: title("claude"), appendsSystem: true, modelMeta: "_claude/model", executableEnv: "CLAUDE_CODE_EXECUTABLE",
 		claudeOptions: map[string]any{"settingSources": []string{"user"}},
 	},
 }
@@ -182,11 +182,7 @@ func (s *acpSession) run(turn Request) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	started := s.adapter.title + " started"
-	if model != "" {
-		started += " with " + model
-	}
-	if err := s.log.write(started); err != nil {
+	if err := s.log.write(startLine(s.adapter.title, model)); err != nil {
 		return "", err
 	}
 	at := s.now()

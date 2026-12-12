@@ -151,7 +151,7 @@ func (i *Intake) Assign(ctx context.Context, request AssignRequest, by string) (
 		return jobstore.Job{}, false, invalid("issue_number must be positive")
 	}
 	harnessName := strings.TrimSpace(request.Harness)
-	if err := factory.ValidateHarnessOverride(harnessName); err != nil {
+	if err := harness.ValidateOverride(harnessName); err != nil {
 		return jobstore.Job{}, false, invalid("%v", err)
 	}
 	if err := harness.ValidateModel(strings.TrimSpace(request.Model)); err != nil {

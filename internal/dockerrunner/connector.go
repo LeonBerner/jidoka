@@ -256,7 +256,7 @@ func (c Connector) ProbeHarnesses(ctx context.Context) ([]string, error) {
 	found := []string{}
 	for _, line := range strings.Split(string(out), "\n") {
 		name := strings.TrimSpace(line)
-		if _, ok := harness.Find(name); !ok {
+		if !slices.Contains(names, name) {
 			continue
 		}
 		if _, dup := seen[name]; dup {

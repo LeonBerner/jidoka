@@ -67,7 +67,6 @@ type Request struct {
 
 // Harness is one coding agent's command line.
 type Harness interface {
-	Name() string
 	// Command is the agent's argv and what to send on its stdin.
 	Command(Request) (args []string, stdin string)
 	// Format copies the agent's output from r to w as readable lines, and
@@ -75,12 +74,61 @@ type Harness interface {
 	Format(r io.Reader, w io.Writer, cwd string) (*Usage, error)
 }
 
-var harnesses = map[string]Harness{"agy": Agy{}, "claude": Claude{}, "codex": Codex{}, "pi": Pi{}}
+// Spec is a harness an agent file may name. Every check of a harness name
+// reads specs.
+type Spec struct {
+	// Name is what an agent file's harness: says.
+	Name string
+	// Title names the harness in the first line of its log. The web app
+	// names it the same.
+	Title string
+	// line is the harness's own command line and the formatter of its
+	// stream. Its program has the harness's name.
+	line Harness
+}
 
-// Find returns the harness with a name.
-func Find(name string) (Harness, bool) {
-	found, ok := harnesses[name]
-	return found, ok
+// specs are the harnesses Jidoka runs, sorted by name.
+var specs = []Spec{
+	{Name: "agy", Title: "Antigravity", line: Agy{}},
+	{Name: "claude", Title: "Claude Code", line: Claude{}},
+	{Name: "codex", Title: "Codex", line: Codex{}},
+	{Name: "pi", Title: "Pi", line: Pi{}},
+}
+
+// lookup returns the spec of the harness an agent file names.
+func lookup(name string) (Spec, bool) {
+	at := slices.IndexFunc(specs, func(spec Spec) bool { return spec.Name == name })
+	if at < 0 {
+		return Spec{}, false
+	}
+	return specs[at], true
+}
+
+// ValidateOverride checks that name is empty or a harness an override may
+// switch an agent to.
+func ValidateOverride(name string) error {
+	if name == "" {
+		return nil
+	}
+	if _, ok := lookup(name); !ok {
+		return fmt.Errorf("harness must be one of %s, not %q", strings.Join(Names(), ", "), name)
+	}
+	return nil
+}
+
+// title is the title of the harness an agent file names.
+func title(name string) string {
+	spec, _ := lookup(name)
+	return spec.Title
+}
+
+// startLine is the first line of an agent's log, which the web app's
+// transcript reads: what runs the agent, then the model when it is known.
+func startLine(title, model string) string {
+	if model == "" {
+		return title + " started"
+	}
+	return title + " started with " + model
 }
 
 // Installed lists the harnesses whose program lookPath finds, sorted. Each
@@ -95,13 +143,13 @@ func Installed(lookPath func(string) (string, error)) []string {
 	return installed
 }
 
-// Names lists the harnesses Jidoka knows, sorted.
+// Names lists the harnesses whose program has the harness's name, sorted:
+// the ones a runner looks for.
 func Names() []string {
-	names := make([]string, 0, len(harnesses))
-	for name := range harnesses {
-		names = append(names, name)
+	names := make([]string, 0, len(specs))
+	for _, spec := range specs {
+		names = append(names, spec.Name)
 	}
-	slices.Sort(names)
 	return names
 }
 
