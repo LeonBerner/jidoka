@@ -13,8 +13,6 @@ import (
 	"strconv"
 	"strings"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/githubapp"
@@ -571,7 +569,7 @@ func diffFactory(prev, next *factory.Factory) []string {
 			changed = append(changed, "pipeline added: "+name)
 		case hadOld && !hasNew:
 			changed = append(changed, "pipeline removed: "+name)
-		case !pipelinesEqual(oldPipeline, newPipeline):
+		case !oldPipeline.Equal(newPipeline):
 			changed = append(changed, "pipeline updated: "+name)
 		}
 	}
@@ -629,58 +627,6 @@ func diffFactory(prev, next *factory.Factory) []string {
 	}
 
 	return changed
-}
-
-func inputsEqual(a, b factory.Input) bool {
-	if a.Description != b.Description {
-		return false
-	}
-	if (a.Default == nil) != (b.Default == nil) {
-		return false
-	}
-	return a.Default == nil || *a.Default == *b.Default
-}
-
-func gatesEqual(a, b *runnerv1.Gate) bool {
-	if (a == nil) != (b == nil) {
-		return false
-	}
-	return a == nil || *a == *b
-}
-
-func triggersEqual(a, b *runnerv1.Trigger) bool {
-	if (a == nil) != (b == nil) {
-		return false
-	}
-	return a == nil || (a.Pipeline == b.Pipeline && maps.Equal(a.Vars, b.Vars))
-}
-
-func triggerSpecsEqual(a, b factory.TriggerSpec) bool {
-	return a.Pipeline == b.Pipeline && maps.Equal(a.Vars, b.Vars)
-}
-
-func stepsEqual(a, b runnerv1.Step) bool {
-	return a.Name == b.Name &&
-		a.Run == b.Run &&
-		gatesEqual(a.Gate, b.Gate) &&
-		triggersEqual(a.Trigger, b.Trigger) &&
-		a.TimeoutMillis == b.TimeoutMillis &&
-		a.IdleTimeoutMillis == b.IdleTimeoutMillis &&
-		a.Harness == b.Harness &&
-		a.Model == b.Model
-}
-
-func pipelinesEqual(a, b factory.Pipeline) bool {
-	return a.Name == b.Name &&
-		a.Description == b.Description &&
-		a.Extends == b.Extends &&
-		a.Timeout == b.Timeout &&
-		a.Harness == b.Harness &&
-		a.Model == b.Model &&
-		slices.Equal(a.RunsOn, b.RunsOn) &&
-		maps.EqualFunc(a.Inputs, b.Inputs, inputsEqual) &&
-		slices.EqualFunc(a.OnMerge, b.OnMerge, triggerSpecsEqual) &&
-		slices.EqualFunc(a.Steps, b.Steps, stepsEqual)
 }
 
 func automationsEqual(a, b factory.Automation) bool {

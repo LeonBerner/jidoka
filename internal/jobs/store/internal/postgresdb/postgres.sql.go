@@ -222,6 +222,92 @@ func (q *Queries) ListActiveJobs(ctx context.Context, arg ListActiveJobsParams) 
 	return items, nil
 }
 
+const listEvalJobs = `-- name: ListEvalJobs :many
+SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha, trace_id, factory_snapshot, base_sha, replay_of, runner_lost_retries, run_failed_retries, retry_at, merge_gate_head, holds_place, replied FROM jobs WHERE factory_snapshot IN (SELECT jsonb_array_elements_text(CAST(CAST($1 AS TEXT) AS JSONB))) AND factory_snapshot <> '' ORDER BY created_at, id
+`
+
+// The eval jobs that keep any of a JSON array of factory snapshots, oldest first: the jobs of
+// those evals.
+func (q *Queries) ListEvalJobs(ctx context.Context, factorySnapshots string) ([]Job, error) {
+	rows, err := q.db.QueryContext(ctx, listEvalJobs, factorySnapshots)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Job
+	for rows.Next() {
+		var i Job
+		if err := rows.Scan(
+			&i.ID,
+			&i.Seq,
+			&i.Source,
+			&i.Origin,
+			&i.SourceUrl,
+			&i.Repo,
+			&i.BaseBranch,
+			&i.IssueNumber,
+			&i.Title,
+			&i.State,
+			&i.Agent,
+			&i.Harness,
+			&i.Model,
+			&i.RunsOn,
+			&i.Vars,
+			&i.PrNumber,
+			&i.PreviousPrNumber,
+			&i.CreatedBy,
+			&i.HumanCommits,
+			&i.MergedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.PrState,
+			&i.PrStateAt,
+			&i.Shipping,
+			&i.PrOpenedAt,
+			&i.FirstReviewAt,
+			&i.HumanReviews,
+			&i.MergeGateDecision,
+			&i.MergeGateRisk,
+			&i.MergeGateReason,
+			&i.StewardRetries,
+			&i.ResumeFromStep,
+			&i.ResumeCheckpointRun,
+			&i.GateStep,
+			&i.GateMessage,
+			&i.GateDetails,
+			&i.GateWaitingSince,
+			&i.GateTimeoutAt,
+			&i.GateDecidedBy,
+			&i.GateDecidedAt,
+			&i.GateDecision,
+			&i.GateReason,
+			&i.RemainingTimeoutMs,
+			&i.ParentJobID,
+			&i.MergeSha,
+			&i.TraceID,
+			&i.FactorySnapshot,
+			&i.BaseSha,
+			&i.ReplayOf,
+			&i.RunnerLostRetries,
+			&i.RunFailedRetries,
+			&i.RetryAt,
+			&i.MergeGateHead,
+			&i.HoldsPlace,
+			&i.Replied,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listFeedbackRounds = `-- name: ListFeedbackRounds :many
 SELECT job_id, CAST(COUNT(DISTINCT consumed_by_run) AS BIGINT) AS rounds
 FROM job_entries
@@ -356,6 +442,39 @@ func (q *Queries) ListFinishedJobs(ctx context.Context, arg ListFinishedJobsPara
 	return items, nil
 }
 
+const listFinishedJobsOf = `-- name: ListFinishedJobsOf :many
+SELECT id FROM jobs
+WHERE agent IN (SELECT jsonb_array_elements_text(CAST(CAST($1 AS TEXT) AS JSONB))) AND state IN ('done', 'pr_ready', 'failed') AND source <> 'eval'
+ORDER BY seq DESC LIMIT CAST($3 AS BIGINT) OFFSET CAST($2 AS BIGINT)
+`
+
+type ListFinishedJobsOfParams = sqlitedb.ListFinishedJobsOfParams
+
+// One page of the jobs of a JSON array of pipelines that finished their work, done, pr_ready or
+// failed, newest first. Eval jobs are left out.
+func (q *Queries) ListFinishedJobsOf(ctx context.Context, arg ListFinishedJobsOfParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listFinishedJobsOf, arg.Pipelines, arg.Skip, arg.Page)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listJobFactsByID = `-- name: ListJobFactsByID :many
 SELECT id, source, origin, repo, agent, state, created_at, updated_at, pr_opened_at, merged_at, first_review_at, pr_state, human_reviews, human_commits, steward_retries, merge_gate_decision, merge_gate_risk, merge_gate_reason
 FROM jobs
@@ -397,6 +516,36 @@ func (q *Queries) ListJobFactsByID(ctx context.Context, arg ListJobFactsByIDPara
 			&i.MergeGateRisk,
 			&i.MergeGateReason,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listJobMoves = `-- name: ListJobMoves :many
+SELECT job_id, type, body FROM job_events WHERE job_id IN (SELECT jsonb_array_elements_text(CAST(CAST($1 AS TEXT) AS JSONB))) ORDER BY job_id, seq
+`
+
+type ListJobMovesRow = sqlitedb.ListJobMovesRow
+
+// The type and body of every event of a JSON array of jobs, each job's oldest first.
+func (q *Queries) ListJobMoves(ctx context.Context, jobIds string) ([]ListJobMovesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listJobMoves, jobIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListJobMovesRow
+	for rows.Next() {
+		var i ListJobMovesRow
+		if err := rows.Scan(&i.JobID, &i.Type, &i.Body); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -138,7 +138,7 @@ func TestChangesByJobKeepTheFirstBaseAndTheLatestChange(t *testing.T) {
 	}
 }
 
-func TestRanCountsOnlyTheTimeRunsSpentRunning(t *testing.T) {
+func TestRanByJobCountsOnlyTheTimeEachRunSpentRunning(t *testing.T) {
 	f := open(t)
 	start := f.now
 
@@ -146,20 +146,32 @@ func TestRanCountsOnlyTheTimeRunsSpentRunning(t *testing.T) {
 	f.now = start.Add(10 * time.Minute)
 	f.claim(queued.ID, "runner-1")
 	f.now = start.Add(40 * time.Minute)
-	if err := f.finish(completion(queued.ID, runs.Succeeded, nil, nil)); err != nil {
+	tokens, cost := int64(900), 1.25
+	if err := f.finish(completion(queued.ID, runs.Succeeded, &tokens, &cost)); err != nil {
 		t.Fatal(err)
 	}
 	// A run still going counts up to now.
 	f.now = start.Add(2 * time.Hour)
-	f.running("job-1", "runner-1")
+	going := f.running("job-1", "runner-1")
 	f.enqueue("job-2", "claude")
 
 	now := start.Add(2*time.Hour + 5*time.Minute)
-	if ran, err := f.store.Ran(t.Context(), "job-1", now); err != nil || ran != 35*time.Minute {
-		t.Fatalf("job-1 ran %v, err = %v, want 30m and the 5m so far", ran, err)
+	ran, err := f.store.RanByJob(t.Context(), []string{"job-1", "job-2"}, now)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if ran, err := f.store.Ran(t.Context(), "job-2", now); err != nil || ran != 0 {
-		t.Fatalf("job-2 ran %v, err = %v, want 0 for a run that never started", ran, err)
+	if _, ok := ran["job-2"]; ok || len(ran) != 1 {
+		t.Fatalf("ran = %+v, want job-1 alone: a run that never started is not in it", ran)
+	}
+	if len(ran["job-1"]) != 2 {
+		t.Fatalf("job-1 = %+v, want its two runs that started", ran["job-1"])
+	}
+	first, second := ran["job-1"][0], ran["job-1"][1]
+	if first.ID != queued.ID || first.Ran != 30*time.Minute || first.Tokens != 900 || first.Cost == nil || *first.Cost != 1.25 {
+		t.Fatalf("job-1 = %+v, want the first run's 30m, 900 tokens and $1.25 first", ran["job-1"])
+	}
+	if second.ID != going || second.Ran != 5*time.Minute || second.Tokens != 0 || second.Cost != nil {
+		t.Fatalf("the run still going = %+v, want its 5m so far and nothing reported", second)
 	}
 }
 

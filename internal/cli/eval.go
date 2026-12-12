@@ -11,6 +11,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/spf13/cobra"
+	"google.golang.org/protobuf/types/known/durationpb"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
@@ -35,20 +36,21 @@ func newEvalCommand(options *commandOptions) *cobra.Command {
 	command.PersistentFlags().StringVar(&token, "token", "", "operator API token (default $JIDOKA_TOKEN or local database)")
 
 	var factoryDir string
+	var count int32
 	start := &cobra.Command{
-		Use:   "start JOB_ID...",
+		Use:   "start [JOB_ID...]",
 		Short: "Replay jobs with the factory on disk",
 		Long: "Replay each job with the candidate factory: the factory directory of config.yaml as it is on disk now, " +
-			"or --factory. Its files are checked here first, and the control plane checks every job before it starts " +
-			"any. It prints the eval's name, for jidoka eval report.",
-		Args: cobra.MinimumNArgs(1),
+			"or --factory. With no job named, the control plane replays the --count newest jobs that are done, have a " +
+			"pull request ready or failed, of the pipelines the candidate changes. Its files are checked here first, " +
+			"and the control plane checks every job before it starts any. It prints the eval's name, for jidoka eval report.",
 		RunE: func(cmd *cobra.Command, jobIDs []string) error {
 			files, err := candidateFiles(options, factoryDir)
 			if err != nil {
 				return err
 			}
 			return withEvalService(cmd.Context(), options, serverURL, token, func(client jidokav1connect.EvalServiceClient, plane controlPlane) error {
-				request := connect.NewRequest(&jidokav1.StartEvalRequest{FactoryFiles: files, JobIds: jobIDs})
+				request := connect.NewRequest(&jidokav1.StartEvalRequest{FactoryFiles: files, JobIds: jobIDs, Count: count})
 				plane.authorize(request)
 				response, err := client.StartEval(cmd.Context(), request)
 				if err != nil {
@@ -60,6 +62,7 @@ func newEvalCommand(options *commandOptions) *cobra.Command {
 		},
 	}
 	start.Flags().StringVar(&factoryDir, "factory", "", "candidate factory directory (default: the factory of config.yaml)")
+	start.Flags().Int32Var(&count, "count", 20, "with no job named, how many jobs to replay, from 1 to 100")
 
 	var wait bool
 	report := &cobra.Command{
@@ -150,60 +153,29 @@ func evalGoing(report *jidokav1.GetEvalResponse) bool {
 }
 
 // printEvalReport prints one row for each job the eval replayed, each figure as
-// the job's, an arrow, and its eval job's, then the totals.
+// the job's, an arrow, and its eval job's, then the control plane's totals.
 func printEvalReport(out io.Writer, report *jidokav1.GetEvalResponse) {
-	fmt.Fprintf(out, "Eval %s: %s\n\n", report.Eval, evalCount(len(report.Rows), "job", "jobs"))
+	eval := report.GetEval()
+	fmt.Fprintf(out, "Eval %s: %s, %d ended\n\n", eval.GetName(), evalCount(int(eval.GetJobs()), "job", "jobs"), eval.GetEnded())
 	table := tabwriter.NewWriter(out, 0, 0, 3, ' ', 0)
 	fmt.Fprintln(table, "JOB\tEVAL JOB\tOUTCOME\tTOKENS\tCOST\tDIFF")
-	var before, after evalTotals
 	for _, row := range report.Rows {
-		before.add(row.Original)
-		after.add(row.Eval)
 		fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%s\t%s\n", row.Original.GetJobId(), row.Eval.GetJobId(),
 			evalCompared(evalState(row.Original), evalState(row.Eval)),
 			evalCompared(fmt.Sprint(row.Original.GetTokens()), fmt.Sprint(row.Eval.GetTokens())),
 			evalCompared(evalDollars(row.Original.Cost), evalDollars(row.Eval.Cost)),
 			evalCompared(evalDiff(row.Original.GetChange()), evalDiff(row.Eval.GetChange())))
 	}
-	fmt.Fprintf(table, "TOTAL\t\t%s\t%s\t%s\t%s\n",
-		evalCompared(fmt.Sprintf("%d succeeded", before.succeeded), fmt.Sprintf("%d succeeded", after.succeeded)),
-		evalCompared(fmt.Sprint(before.tokens), fmt.Sprint(after.tokens)),
-		evalCompared(evalDollars(before.totalCost()), evalDollars(after.totalCost())),
-		evalCompared(evalLines(before.added, before.deleted), evalLines(after.added, after.deleted)))
 	_ = table.Flush()
-}
 
-// evalTotals adds up one side of an eval.
-type evalTotals struct {
-	// succeeded counts the jobs that ended done or with a pull request.
-	succeeded int
-	tokens    int64
-	// cost adds up the costs reported, and costed says whether any job reported one.
-	cost           float64
-	costed         bool
-	added, deleted int64
-}
-
-func (t *evalTotals) add(outcome *jidokav1.EvalOutcome) {
-	switch outcome.GetState() {
-	case jidokav1.JobState_JOB_STATE_DONE, jidokav1.JobState_JOB_STATE_PR_READY:
-		t.succeeded++
-	}
-	t.tokens += outcome.GetTokens()
-	if outcome.Cost != nil {
-		t.cost += outcome.GetCost()
-		t.costed = true
-	}
-	t.added += outcome.GetChange().GetAdditions()
-	t.deleted += outcome.GetChange().GetDeletions()
-}
-
-// totalCost is the total, or nil when no job reported a cost.
-func (t evalTotals) totalCost() *float64 {
-	if !t.costed {
-		return nil
-	}
-	return &t.cost
+	live, candidate := eval.GetLive(), eval.GetCandidate()
+	fmt.Fprintf(out, "\nLive factory → candidate, over the %s whose eval job ended:\n", evalCount(int(eval.GetEnded()), "pair", "pairs"))
+	totals := tabwriter.NewWriter(out, 0, 0, 3, ' ', 0)
+	fmt.Fprintf(totals, "  Succeeded\t%s\n", evalCompared(fmt.Sprint(live.GetSucceeded()), fmt.Sprint(candidate.GetSucceeded())))
+	fmt.Fprintf(totals, "  Merge gate allows\t%s\n", evalCompared(fmt.Sprint(live.GetMergeGateAllows()), fmt.Sprint(candidate.GetMergeGateAllows())))
+	fmt.Fprintf(totals, "  Median run time\t%s\n", evalCompared(evalDuration(live.GetMedianRunTime()), evalDuration(candidate.GetMedianRunTime())))
+	fmt.Fprintf(totals, "  Spend per job\t%s\n", evalCompared(evalDollars(live.SpendPerJob), evalDollars(candidate.SpendPerJob)))
+	_ = totals.Flush()
 }
 
 func evalCompared(before, after string) string { return before + " → " + after }
@@ -222,6 +194,14 @@ func evalDollars(cost *float64) string {
 		return "-"
 	}
 	return fmt.Sprintf("$%.2f", *cost)
+}
+
+// evalDuration is a length to the second, or "-" when nothing was measured.
+func evalDuration(length *durationpb.Duration) string {
+	if length == nil {
+		return "-"
+	}
+	return length.AsDuration().Round(time.Second).String()
 }
 
 func evalDiff(change *jidokav1.EvalChange) string {

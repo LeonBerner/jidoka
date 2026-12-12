@@ -223,6 +223,3 @@ FROM run_stages s JOIN runs r ON r.id = s.run
 WHERE r.ended_at >= sqlc.arg(since) AND s.state <> sqlc.arg(skipped) AND s.agents <> ''
 ORDER BY r.seq, r.id, s.position;
 
--- name: ListRunTimes :many
--- When each started run of a job started and ended. A run that is still going has no end.
-SELECT started_at, ended_at FROM runs WHERE job_id = sqlc.arg(job_id) AND started_at IS NOT NULL;

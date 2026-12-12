@@ -4,6 +4,8 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { Duration, Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_duration, file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import { file_jidoka_v1_access } from "./access_pb";
 import type { JobState } from "./jobs_pb";
 import { file_jidoka_v1_jobs } from "./jobs_pb";
@@ -13,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file jidoka/v1/evals.proto.
  */
 export const file_jidoka_v1_evals: GenFile = /*@__PURE__*/
-  fileDesc("ChVqaWRva2EvdjEvZXZhbHMucHJvdG8SCWppZG9rYS52MSKeAQoQU3RhcnRFdmFsUmVxdWVzdBJECg1mYWN0b3J5X2ZpbGVzGAEgAygLMi0uamlkb2thLnYxLlN0YXJ0RXZhbFJlcXVlc3QuRmFjdG9yeUZpbGVzRW50cnkSDwoHam9iX2lkcxgCIAMoCRozChFGYWN0b3J5RmlsZXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIkQKEVN0YXJ0RXZhbFJlc3BvbnNlEgwKBGV2YWwYASABKAkSIQoEam9icxgCIAMoCzITLmppZG9rYS52MS5FdmFsUGFpciI4CghFdmFsUGFpchIXCg9vcmlnaW5hbF9qb2JfaWQYASABKAkSEwoLZXZhbF9qb2JfaWQYAiABKAkiHgoOR2V0RXZhbFJlcXVlc3QSDAoEZXZhbBgBIAEoCSJICg9HZXRFdmFsUmVzcG9uc2USDAoEZXZhbBgBIAEoCRInCgRyb3dzGAIgAygLMhkuamlkb2thLnYxLkV2YWxDb21wYXJpc29uImAKDkV2YWxDb21wYXJpc29uEigKCG9yaWdpbmFsGAEgASgLMhYuamlkb2thLnYxLkV2YWxPdXRjb21lEiQKBGV2YWwYAiABKAsyFi5qaWRva2EudjEuRXZhbE91dGNvbWUilAEKC0V2YWxPdXRjb21lEg4KBmpvYl9pZBgBIAEoCRIiCgVzdGF0ZRgCIAEoDjITLmppZG9rYS52MS5Kb2JTdGF0ZRIOCgZ0b2tlbnMYAyABKAMSEQoEY29zdBgEIAEoAUgAiAEBEiUKBmNoYW5nZRgFIAEoCzIVLmppZG9rYS52MS5FdmFsQ2hhbmdlQgcKBV9jb3N0IlMKCkV2YWxDaGFuZ2USEAoIYmFzZV9zaGEYASABKAkSDQoFZmlsZXMYAiABKAMSEQoJYWRkaXRpb25zGAMgASgDEhEKCWRlbGV0aW9ucxgEIAEoAzKmAQoLRXZhbFNlcnZpY2USTAoJU3RhcnRFdmFsEhsuamlkb2thLnYxLlN0YXJ0RXZhbFJlcXVlc3QaHC5qaWRva2EudjEuU3RhcnRFdmFsUmVzcG9uc2UiBIi1GAQSSQoHR2V0RXZhbBIZLmppZG9rYS52MS5HZXRFdmFsUmVxdWVzdBoaLmppZG9rYS52MS5HZXRFdmFsUmVzcG9uc2UiB5ACAYi1GAJCNVozZ2l0aHViLmNvbS9MZW9uQmVybmVyL2ppZG9rYS9hcGkvamlkb2thL3YxO2ppZG9rYXYxYgZwcm90bzM", [file_jidoka_v1_access, file_jidoka_v1_jobs]);
+  fileDesc("ChVqaWRva2EvdjEvZXZhbHMucHJvdG8SCWppZG9rYS52MSLIAQoQU3RhcnRFdmFsUmVxdWVzdBJECg1mYWN0b3J5X2ZpbGVzGAEgAygLMi0uamlkb2thLnYxLlN0YXJ0RXZhbFJlcXVlc3QuRmFjdG9yeUZpbGVzRW50cnkSDwoHam9iX2lkcxgCIAMoCRIZChFjYW5kaWRhdGVfb25fZGlzaxgDIAEoCBINCgVjb3VudBgEIAEoBRozChFGYWN0b3J5RmlsZXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIkQKEVN0YXJ0RXZhbFJlc3BvbnNlEgwKBGV2YWwYASABKAkSIQoEam9icxgCIAMoCzITLmppZG9rYS52MS5FdmFsUGFpciI4CghFdmFsUGFpchIXCg9vcmlnaW5hbF9qb2JfaWQYASABKAkSEwoLZXZhbF9qb2JfaWQYAiABKAkiHgoOR2V0RXZhbFJlcXVlc3QSDAoEZXZhbBgBIAEoCSJZCg9HZXRFdmFsUmVzcG9uc2USHQoEZXZhbBgBIAEoCzIPLmppZG9rYS52MS5FdmFsEicKBHJvd3MYAiADKAsyGS5qaWRva2EudjEuRXZhbENvbXBhcmlzb24iEgoQTGlzdEV2YWxzUmVxdWVzdCIzChFMaXN0RXZhbHNSZXNwb25zZRIeCgVldmFscxgBIAMoCzIPLmppZG9rYS52MS5FdmFsIsQBCgRFdmFsEgwKBG5hbWUYASABKAkSLgoKc3RhcnRlZF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKc3RhcnRlZF9ieRgDIAEoCRIMCgRqb2JzGAQgASgFEg0KBWVuZGVkGAUgASgFEiMKBGxpdmUYBiABKAsyFS5qaWRva2EudjEuRXZhbFRvdGFscxIoCgljYW5kaWRhdGUYByABKAsyFS5qaWRva2EudjEuRXZhbFRvdGFscyKcAQoKRXZhbFRvdGFscxIRCglzdWNjZWVkZWQYASABKAUSGQoRbWVyZ2VfZ2F0ZV9hbGxvd3MYAiABKAUSMgoPbWVkaWFuX3J1bl90aW1lGAMgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uEhoKDXNwZW5kX3Blcl9qb2IYBCABKAFIAIgBAUIQCg5fc3BlbmRfcGVyX2pvYiJgCg5FdmFsQ29tcGFyaXNvbhIoCghvcmlnaW5hbBgBIAEoCzIWLmppZG9rYS52MS5FdmFsT3V0Y29tZRIkCgRldmFsGAIgASgLMhYuamlkb2thLnYxLkV2YWxPdXRjb21lItwBCgtFdmFsT3V0Y29tZRIOCgZqb2JfaWQYASABKAkSIgoFc3RhdGUYAiABKA4yEy5qaWRva2EudjEuSm9iU3RhdGUSDgoGdG9rZW5zGAMgASgDEhEKBGNvc3QYBCABKAFIAIgBARIlCgZjaGFuZ2UYBSABKAsyFS5qaWRva2EudjEuRXZhbENoYW5nZRIZChFtZXJnZV9nYXRlX2FsbG93cxgGIAEoCBIrCghydW5fdGltZRgHIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbkIHCgVfY29zdCJTCgpFdmFsQ2hhbmdlEhAKCGJhc2Vfc2hhGAEgASgJEg0KBWZpbGVzGAIgASgDEhEKCWFkZGl0aW9ucxgDIAEoAxIRCglkZWxldGlvbnMYBCABKAMy9wEKC0V2YWxTZXJ2aWNlEkwKCVN0YXJ0RXZhbBIbLmppZG9rYS52MS5TdGFydEV2YWxSZXF1ZXN0Ghwuamlkb2thLnYxLlN0YXJ0RXZhbFJlc3BvbnNlIgSItRgEEkkKB0dldEV2YWwSGS5qaWRva2EudjEuR2V0RXZhbFJlcXVlc3QaGi5qaWRva2EudjEuR2V0RXZhbFJlc3BvbnNlIgeQAgGItRgCEk8KCUxpc3RFdmFscxIbLmppZG9rYS52MS5MaXN0RXZhbHNSZXF1ZXN0Ghwuamlkb2thLnYxLkxpc3RFdmFsc1Jlc3BvbnNlIgeQAgGItRgCQjVaM2dpdGh1Yi5jb20vTGVvbkJlcm5lci9qaWRva2EvYXBpL2ppZG9rYS92MTtqaWRva2F2MWIGcHJvdG8z", [file_google_protobuf_duration, file_google_protobuf_timestamp, file_jidoka_v1_access, file_jidoka_v1_jobs]);
 
 /**
  * StartEvalRequest is a candidate factory and the past jobs to replay with it.
@@ -30,11 +32,29 @@ export type StartEvalRequest = Message<"jidoka.v1.StartEvalRequest"> & {
   factoryFiles: { [key: string]: string };
 
   /**
-   * job_ids are the jobs to replay, each named once.
+   * job_ids are the jobs to replay, each named once. When it is empty, the
+   * control plane picks them.
    *
    * @generated from field: repeated string job_ids = 2;
    */
   jobIds: string[];
+
+  /**
+   * candidate_on_disk makes the candidate the control plane's own factory
+   * directory as it is on disk now, with the changes it has not reloaded.
+   * factory_files must then be empty.
+   *
+   * @generated from field: bool candidate_on_disk = 3;
+   */
+  candidateOnDisk: boolean;
+
+  /**
+   * count is how many past jobs the control plane picks when job_ids is empty:
+   * 1 to 100, and 20 when it is 0.
+   *
+   * @generated from field: int32 count = 4;
+   */
+  count: number;
 };
 
 /**
@@ -58,8 +78,8 @@ export type StartEvalResponse = Message<"jidoka.v1.StartEvalResponse"> & {
   eval: string;
 
   /**
-   * jobs pairs each job named with the eval job that replays it, in the order
-   * they were named.
+   * jobs pairs each job replayed with the eval job that replays it, in the
+   * order they were named or picked.
    *
    * @generated from field: repeated jidoka.v1.EvalPair jobs = 2;
    */
@@ -123,17 +143,18 @@ export const GetEvalRequestSchema: GenMessage<GetEvalRequest> = /*@__PURE__*/
   messageDesc(file_jidoka_v1_evals, 3);
 
 /**
- * GetEvalResponse is the comparison, one row for each eval job, oldest first.
+ * GetEvalResponse is the eval and its comparison, one row for each eval job,
+ * oldest first.
  *
  * @generated from message jidoka.v1.GetEvalResponse
  */
 export type GetEvalResponse = Message<"jidoka.v1.GetEvalResponse"> & {
   /**
-   * eval names the eval.
+   * eval is the eval, with each side's totals.
    *
-   * @generated from field: string eval = 1;
+   * @generated from field: jidoka.v1.Eval eval = 1;
    */
-  eval: string;
+  eval?: Eval | undefined;
 
   /**
    * rows compare each past job with its eval job.
@@ -149,6 +170,156 @@ export type GetEvalResponse = Message<"jidoka.v1.GetEvalResponse"> & {
  */
 export const GetEvalResponseSchema: GenMessage<GetEvalResponse> = /*@__PURE__*/
   messageDesc(file_jidoka_v1_evals, 4);
+
+/**
+ * ListEvalsRequest asks for the newest evals.
+ *
+ * @generated from message jidoka.v1.ListEvalsRequest
+ */
+export type ListEvalsRequest = Message<"jidoka.v1.ListEvalsRequest"> & {
+};
+
+/**
+ * Describes the message jidoka.v1.ListEvalsRequest.
+ * Use `create(ListEvalsRequestSchema)` to create a new message.
+ */
+export const ListEvalsRequestSchema: GenMessage<ListEvalsRequest> = /*@__PURE__*/
+  messageDesc(file_jidoka_v1_evals, 5);
+
+/**
+ * ListEvalsResponse is the newest evals, newest first.
+ *
+ * @generated from message jidoka.v1.ListEvalsResponse
+ */
+export type ListEvalsResponse = Message<"jidoka.v1.ListEvalsResponse"> & {
+  /**
+   * evals are the evals, each with its totals.
+   *
+   * @generated from field: repeated jidoka.v1.Eval evals = 1;
+   */
+  evals: Eval[];
+};
+
+/**
+ * Describes the message jidoka.v1.ListEvalsResponse.
+ * Use `create(ListEvalsResponseSchema)` to create a new message.
+ */
+export const ListEvalsResponseSchema: GenMessage<ListEvalsResponse> = /*@__PURE__*/
+  messageDesc(file_jidoka_v1_evals, 6);
+
+/**
+ * Eval is one eval: its name, who started it and when, how far it got, and
+ * each side's totals over the pairs whose eval job has ended, so both sides
+ * count the same jobs.
+ *
+ * @generated from message jidoka.v1.Eval
+ */
+export type Eval = Message<"jidoka.v1.Eval"> & {
+  /**
+   * name is the candidate snapshot's hash, as StartEval returns it.
+   *
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * started_at is when its first eval job was made.
+   *
+   * @generated from field: google.protobuf.Timestamp started_at = 2;
+   */
+  startedAt?: Timestamp | undefined;
+
+  /**
+   * started_by is who made its first eval job.
+   *
+   * @generated from field: string started_by = 3;
+   */
+  startedBy: string;
+
+  /**
+   * jobs counts its eval jobs.
+   *
+   * @generated from field: int32 jobs = 4;
+   */
+  jobs: number;
+
+  /**
+   * ended counts its eval jobs that are no longer queued, working or waiting.
+   * The eval runs while ended is less than jobs.
+   *
+   * @generated from field: int32 ended = 5;
+   */
+  ended: number;
+
+  /**
+   * live adds up the jobs replayed by the pairs that ended.
+   *
+   * @generated from field: jidoka.v1.EvalTotals live = 6;
+   */
+  live?: EvalTotals | undefined;
+
+  /**
+   * candidate adds up the eval jobs of the pairs that ended.
+   *
+   * @generated from field: jidoka.v1.EvalTotals candidate = 7;
+   */
+  candidate?: EvalTotals | undefined;
+};
+
+/**
+ * Describes the message jidoka.v1.Eval.
+ * Use `create(EvalSchema)` to create a new message.
+ */
+export const EvalSchema: GenMessage<Eval> = /*@__PURE__*/
+  messageDesc(file_jidoka_v1_evals, 7);
+
+/**
+ * EvalTotals adds up one side of an eval. Run time and spend count only the
+ * runs of each job's first turn, until it was first no longer working or
+ * waiting, because an eval job never gets the runs PR Steward or a reply would
+ * add later.
+ *
+ * @generated from message jidoka.v1.EvalTotals
+ */
+export type EvalTotals = Message<"jidoka.v1.EvalTotals"> & {
+  /**
+   * succeeded counts the jobs that are done or have a pull request ready.
+   *
+   * @generated from field: int32 succeeded = 1;
+   */
+  succeeded: number;
+
+  /**
+   * merge_gate_allows counts the jobs the merge gate would let Jidoka merge:
+   * it approved them with low risk.
+   *
+   * @generated from field: int32 merge_gate_allows = 2;
+   */
+  mergeGateAllows: number;
+
+  /**
+   * median_run_time is the median of the jobs' run times. It is unset when no
+   * job ran.
+   *
+   * @generated from field: google.protobuf.Duration median_run_time = 3;
+   */
+  medianRunTime?: Duration | undefined;
+
+  /**
+   * spend_per_job is the mean cost of the jobs that reported one, in US
+   * dollars. It is unset when none did.
+   *
+   * @generated from field: optional double spend_per_job = 4;
+   */
+  spendPerJob?: number | undefined;
+};
+
+/**
+ * Describes the message jidoka.v1.EvalTotals.
+ * Use `create(EvalTotalsSchema)` to create a new message.
+ */
+export const EvalTotalsSchema: GenMessage<EvalTotals> = /*@__PURE__*/
+  messageDesc(file_jidoka_v1_evals, 8);
 
 /**
  * EvalComparison is a past job beside the eval job that replayed it.
@@ -176,10 +347,11 @@ export type EvalComparison = Message<"jidoka.v1.EvalComparison"> & {
  * Use `create(EvalComparisonSchema)` to create a new message.
  */
 export const EvalComparisonSchema: GenMessage<EvalComparison> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_evals, 5);
+  messageDesc(file_jidoka_v1_evals, 9);
 
 /**
- * EvalOutcome is what one job did.
+ * EvalOutcome is what one job did. Its tokens, cost, merge gate and run time
+ * count only its first turn, as EvalTotals does.
  *
  * @generated from message jidoka.v1.EvalOutcome
  */
@@ -221,6 +393,22 @@ export type EvalOutcome = Message<"jidoka.v1.EvalOutcome"> & {
    * @generated from field: jidoka.v1.EvalChange change = 5;
    */
   change?: EvalChange | undefined;
+
+  /**
+   * merge_gate_allows says the merge gate would let Jidoka merge the job: it
+   * approved it with low risk.
+   *
+   * @generated from field: bool merge_gate_allows = 6;
+   */
+  mergeGateAllows: boolean;
+
+  /**
+   * run_time is how long its runs ran, up to now for one still running. It is
+   * unset when none started.
+   *
+   * @generated from field: google.protobuf.Duration run_time = 7;
+   */
+  runTime?: Duration | undefined;
 };
 
 /**
@@ -228,7 +416,7 @@ export type EvalOutcome = Message<"jidoka.v1.EvalOutcome"> & {
  * Use `create(EvalOutcomeSchema)` to create a new message.
  */
 export const EvalOutcomeSchema: GenMessage<EvalOutcome> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_evals, 6);
+  messageDesc(file_jidoka_v1_evals, 10);
 
 /**
  * EvalChange is the committed difference between a job's branch and the commit
@@ -271,7 +459,7 @@ export type EvalChange = Message<"jidoka.v1.EvalChange"> & {
  * Use `create(EvalChangeSchema)` to create a new message.
  */
 export const EvalChangeSchema: GenMessage<EvalChange> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_evals, 7);
+  messageDesc(file_jidoka_v1_evals, 11);
 
 /**
  * EvalService replays past jobs with a candidate factory, so a change to the
@@ -286,13 +474,19 @@ export const EvalChangeSchema: GenMessage<EvalChange> = /*@__PURE__*/
 export const EvalService: GenService<{
   /**
    * StartEval creates an eval job for each job named, with the same prompt,
-   * repository, pipeline, inputs and overrides. It checks every job before it
-   * creates any, and fails with INVALID_ARGUMENT when the candidate is not a
-   * valid factory or a job cannot be replayed with it: it is unknown, it is an
-   * eval job, its pipeline is not in the candidate or no longer in the factory,
-   * the candidate's pipeline asks for less isolation or fewer runs_on labels
-   * than the factory's, or no run of it got as far as a checkout. Starting the
-   * same eval again starts no second eval job for a job it already replays.
+   * repository, pipeline, inputs and overrides. With no job named, it picks the
+   * newest jobs of the pipelines the candidate changes that are done, have a
+   * pull request ready or failed, leaving out eval jobs and jobs none of whose
+   * runs got as far as a checkout. It checks every job before it creates any,
+   * and fails with INVALID_ARGUMENT when the candidate is not a valid factory or
+   * a job cannot be replayed with it: it is unknown, it is an eval job, its
+   * pipeline is not in the candidate or no longer in the factory, the
+   * candidate's pipeline asks for less isolation or fewer runs_on labels than
+   * the factory's, or no run of it got as far as a checkout. It fails with
+   * FAILED_PRECONDITION when it has no job to pick, and, for a candidate on
+   * disk, when the factory directory matches the loaded factory or the control
+   * plane runs as separate processes. Starting the same eval again starts no
+   * second eval job for a job it already replays.
    *
    * It needs ACCESS_ADMIN, because the candidate's scripts run on runners with
    * each repository's token, as a reload would let them.
@@ -315,6 +509,16 @@ export const EvalService: GenService<{
     methodKind: "unary";
     input: typeof GetEvalRequestSchema;
     output: typeof GetEvalResponseSchema;
+  },
+  /**
+   * ListEvals lists the newest 20 evals, newest first, with no paging.
+   *
+   * @generated from rpc jidoka.v1.EvalService.ListEvals
+   */
+  listEvals: {
+    methodKind: "unary";
+    input: typeof ListEvalsRequestSchema;
+    output: typeof ListEvalsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_jidoka_v1_evals, 0);

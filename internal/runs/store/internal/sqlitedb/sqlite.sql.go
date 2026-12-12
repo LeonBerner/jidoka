@@ -274,6 +274,53 @@ func (q *Queries) ListRunsToCompact(ctx context.Context, arg ListRunsToCompactPa
 	return items, nil
 }
 
+const listStartedRuns = `-- name: ListStartedRuns :many
+SELECT id, job_id, started_at, ended_at, tokens, cost
+FROM runs WHERE job_id IN (SELECT value FROM json_each(CAST(?1 AS TEXT))) AND started_at IS NOT NULL
+ORDER BY job_id, seq, id
+`
+
+type ListStartedRunsRow struct {
+	ID        string
+	JobID     string
+	StartedAt sql.NullString
+	EndedAt   sql.NullString
+	Tokens    sql.NullInt64
+	Cost      sql.NullFloat64
+}
+
+// Each started run of a JSON array of jobs, each job's oldest first: when it started and ended,
+// and the tokens and cost it reported. A run that is still going has no end.
+func (q *Queries) ListStartedRuns(ctx context.Context, jobIds string) ([]ListStartedRunsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listStartedRuns, jobIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListStartedRunsRow
+	for rows.Next() {
+		var i ListStartedRunsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.JobID,
+			&i.StartedAt,
+			&i.EndedAt,
+			&i.Tokens,
+			&i.Cost,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockRun = `-- name: LockRun :one
 SELECT status, cancel_requested_at FROM runs WHERE id = ?1
 `

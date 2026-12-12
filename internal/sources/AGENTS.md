@@ -19,7 +19,12 @@ The intake: every way a job starts.
   any, and an eval's source keys (`eval:<hash>:<job>`) make starting it again a no-op
   (`eval_test.go`). The candidate's pipeline asks for at least the isolation and every
   `runs_on` label of the current factory's pipeline of that name, so an eval job runs only where
-  that pipeline may (`TestStartEvalRefusesACandidateThatWouldRunWhereThePipelineMayNot`).
+  that pipeline may (`TestStartEvalRefusesACandidateThatWouldRunWhereThePipelineMayNot`). An eval
+  that names no job replays the newest jobs of the pipelines the candidate changes
+  (`factory.Touched`) that are done, have a pull request ready or failed, 20 unless it asks for 1
+  to 100, and leaves out eval jobs and jobs with no commit they started from. It fails with
+  `ErrNothingToReplay` when it finds none
+  (`TestStartEvalPicksTheNewestFinishedJobsOfThePipelinesTheCandidateChanges`).
 - Every request has a source key, and a repeated key returns the job it first made, so a
   retry starts nothing new. `intake_test.go` checks it.
 - An automation saved in the web app acts for the user in its `created_by`. `Schedule` asks

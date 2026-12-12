@@ -26,7 +26,7 @@ func Decide(job Job, event Event, now time.Time) (Job, []Effect, error) {
 	next.HoldsPlace = holdsPlace(job, next, event)
 	// A reply waits for a run only while the job's turn lasts. A job a person
 	// cancels, or that cannot run, drops it.
-	next.Replied = next.Replied && next.State.inTurn()
+	next.Replied = next.Replied && next.State.InTurn()
 	effects = append(effects, tells(job, next, event, effects)...)
 	effects = append(effects, traces(job, next, event)...)
 	if job.Eval {
@@ -169,7 +169,7 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 
 	case Reply:
 		again := RunAgain{By: event.By, Touch: TouchReply, Comments: event.Comments}
-		if job.State.inTurn() {
+		if job.State.InTurn() {
 			// The run goes on, and the job's next run reads the reply.
 			next := job.newTurn()
 			next.Replied = true
@@ -227,7 +227,7 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 		return next, append([]Effect{StopRuns{}}, effects...), nil
 
 	case RunAgain:
-		if job.State.inTurn() || event.Busy {
+		if job.State.InTurn() || event.Busy {
 			return illegal(ErrStillWorking)
 		}
 		if event.FromStep != "" && event.CheckpointRun == "" {
@@ -604,7 +604,7 @@ func runsAgain(job Job, event Event) bool {
 	case RunAgain:
 		return true
 	case Reply:
-		return !job.State.inTurn()
+		return !job.State.InTurn()
 	}
 	return false
 }

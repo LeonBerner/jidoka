@@ -94,10 +94,14 @@ func ReadGate(control string) (Gate, error) {
 	return gate, nil
 }
 
+// Allows reports whether the gate lets Jidoka merge on its own. Only an
+// explicit "approve" with "low" risk does.
+func (g Gate) Allows() bool { return g.Decision == GateApprove && g.Risk == RiskLow }
+
 // gateBlocker says why the merge gate stops an automatic merge, or "" when it
-// allows one. Only an explicit "approve" with "low" risk allows auto-merge.
+// allows one.
 func gateBlocker(gate Gate) string {
-	if gate.Decision == GateApprove && gate.Risk == RiskLow {
+	if gate.Allows() {
 		return ""
 	}
 	return fmt.Sprintf("merge gate requires human review (%s risk): %s", gate.Risk, gate.Reason)

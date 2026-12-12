@@ -72,9 +72,12 @@ func (in *Insights) JobFigures(ctx context.Context, jobID string) (Figures, erro
 	if err != nil {
 		return Figures{}, err
 	}
-	figures[0].Elapsed, err = in.runs.Ran(ctx, jobID, in.now())
+	ran, err := in.runs.RanByJob(ctx, []string{jobID}, in.now())
 	if err != nil {
 		return Figures{}, err
+	}
+	for _, run := range ran[jobID] {
+		figures[0].Elapsed += run.Ran
 	}
 	return figures[0], nil
 }

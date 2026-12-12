@@ -176,12 +176,19 @@ Before you reload a change to a prompt, an agent's model or a pipeline, you can 
 with it and compare. Edit the factory directory, leave the control plane as it is, and run:
 
 ```sh
-jidoka eval start j_3f9a2c1d7b6e4a00 j_8c1d0e2f4a5b6c7d
+jidoka eval start
 jidoka eval report --wait <eval>
 ```
 
-`eval start` reads and checks the factory directory as it is on disk (or `--factory <dir>`),
-and the control plane starts one **eval job** for each job: the same prompt, repository,
+`eval start` reads and checks the factory directory as it is on disk (or `--factory <dir>`).
+With no job named, the control plane replays the 20 newest jobs (`--count`, 1 to 100) of the
+pipelines the change touches that are done, have a pull request ready or failed. A pipeline is
+touched when its definition changes, or an agent or a script one of its steps uses, and a change
+under `prompts/`, `skills/` or `projects/` touches every pipeline with an agent step. A change
+to automations alone touches none, so there is nothing to replay. You can also name the jobs:
+`jidoka eval start j_3f9a2c1d7b6e4a00 j_8c1d0e2f4a5b6c7d`.
+
+The control plane starts one **eval job** for each job: the same prompt, repository,
 pipeline, inputs, overrides and `JIDOKA_MERGE_SHA`, but no `JIDOKA_PARENT_JOB_ID`, because an
 eval job is not a linked job, with the candidate factory for every run, starting from the
 commit the job started from (`JIDOKA_BASE_SHA`). It checks every job first and starts none when
@@ -194,19 +201,29 @@ a job it already replays. It prints the eval's name, which is the hash of the ca
 snapshot.
 
 `eval report` prints one row per job, each figure as the original's, an arrow, and the eval
-job's, then the totals. `--wait` waits until no eval job is queued or running:
+job's, then each side's totals. `--wait` waits until no eval job is queued or running:
 
 ```text
-Eval 9c1e0d…: 2 jobs
+Eval 9c1e0d…: 2 jobs, 2 ended
 
-JOB                  EVAL JOB             OUTCOME                     TOKENS              COST              DIFF
-j_3f9a2c1d7b6e4a00   j_51d2a8e09c3b7f41   done → pr_ready             48210 → 31877       $1.92 → $1.10     +88 -12 in 3 files → +61 -4 in 2 files
-j_8c1d0e2f4a5b6c7d   j_a07e44b1d9026c3e   failed → pr_ready           102400 → 88310      $4.10 → $3.52     +0 -0 in 0 files → +140 -9 in 5 files
-TOTAL                                     1 succeeded → 2 succeeded   150610 → 120187     $6.02 → $4.62     +88 -12 → +201 -13
+JOB                  EVAL JOB             OUTCOME             TOKENS            COST            DIFF
+j_3f9a2c1d7b6e4a00   j_51d2a8e09c3b7f41   done → pr_ready     48210 → 31877     $1.92 → $1.10   +88 -12 in 3 files → +61 -4 in 2 files
+j_8c1d0e2f4a5b6c7d   j_a07e44b1d9026c3e   failed → pr_ready   102400 → 88310    $4.10 → $3.52   +0 -0 in 0 files → +140 -9 in 5 files
+
+Live factory → candidate, over the 2 pairs whose eval job ended:
+  Succeeded           1 → 2
+  Merge gate allows   0 → 1
+  Median run time     14m10s → 11m2s
+  Spend per job       $3.01 → $2.31
 ```
 
-A job that ran before Jidoka measured changes shows `-` for its diff, and cannot be replayed,
-because Jidoka does not know the commit it started from.
+The totals count only the pairs whose eval job has ended, so both sides count the same jobs. A
+job succeeded when it is done or has a pull request ready, and the merge gate allows it when it
+approved it with low risk. Tokens, cost, run time and the merge gate count only a job's first
+turn, until it was first no longer working or waiting: an eval job never gets PR Steward or a
+reply, so a later run of the job it replays is left out. A job that ran before Jidoka measured
+changes shows `-` for its diff, and cannot be replayed, because Jidoka does not know the commit
+it started from.
 
 An eval job is a normal job with source `eval` that reaches nothing outside Jidoka: Jidoka never
 merges its pull request, whatever `github.auto_merge` says, and every step sees
@@ -217,6 +234,12 @@ itself is not stopped by any of this, so branch protection stays what limits a s
 eval needs a full operator token (`jidoka.v1.EvalService/StartEval`), because the candidate's
 scripts run on your runners as a reload would let them; reading a report needs a read token. Pass
 `--url` and `--token` to reach a remote control plane, as with `jidoka reload`.
+
+`eval start` sends the candidate's files. A caller of the API can instead set
+`candidate_on_disk`, and the control plane reads its own factory directory, with the changes it
+has not reloaded. It refuses when the directory has not changed since it loaded it, and on a
+control plane that runs as [separate processes](adr/0016-control-plane-roles.md), which apply
+factory changes only when they restart. `ListEvals` lists the newest 20 evals with their totals.
 
 ### Merge gate, observe mode and per-repository policy
 

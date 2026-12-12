@@ -48,7 +48,7 @@ func (s *Server) mountAPI(mux *http.ServeMux, role Role) {
 	mount(jidokav1connect.NewTokenServiceHandler(tokenAPI{s}, limit))
 	mount(jidokav1connect.NewSetupServiceHandler(setupAPI{s}, limit))
 	mount(jidokav1connect.NewInsightsServiceHandler(insightsAPI{s}, limit))
-	mount(jidokav1connect.NewEvalServiceHandler(evalAPI{s}, connect.WithReadMaxBytes(maxEvalRequestBytes), hide))
+	mount(jidokav1connect.NewEvalServiceHandler(evalAPI{server: s, role: role}, connect.WithReadMaxBytes(maxEvalRequestBytes), hide))
 }
 
 // requireAccess authenticates a call to a Connect procedure as the method's

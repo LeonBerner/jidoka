@@ -37,18 +37,26 @@ const (
 	EvalServiceStartEvalProcedure = "/jidoka.v1.EvalService/StartEval"
 	// EvalServiceGetEvalProcedure is the fully-qualified name of the EvalService's GetEval RPC.
 	EvalServiceGetEvalProcedure = "/jidoka.v1.EvalService/GetEval"
+	// EvalServiceListEvalsProcedure is the fully-qualified name of the EvalService's ListEvals RPC.
+	EvalServiceListEvalsProcedure = "/jidoka.v1.EvalService/ListEvals"
 )
 
 // EvalServiceClient is a client for the jidoka.v1.EvalService service.
 type EvalServiceClient interface {
 	// StartEval creates an eval job for each job named, with the same prompt,
-	// repository, pipeline, inputs and overrides. It checks every job before it
-	// creates any, and fails with INVALID_ARGUMENT when the candidate is not a
-	// valid factory or a job cannot be replayed with it: it is unknown, it is an
-	// eval job, its pipeline is not in the candidate or no longer in the factory,
-	// the candidate's pipeline asks for less isolation or fewer runs_on labels
-	// than the factory's, or no run of it got as far as a checkout. Starting the
-	// same eval again starts no second eval job for a job it already replays.
+	// repository, pipeline, inputs and overrides. With no job named, it picks the
+	// newest jobs of the pipelines the candidate changes that are done, have a
+	// pull request ready or failed, leaving out eval jobs and jobs none of whose
+	// runs got as far as a checkout. It checks every job before it creates any,
+	// and fails with INVALID_ARGUMENT when the candidate is not a valid factory or
+	// a job cannot be replayed with it: it is unknown, it is an eval job, its
+	// pipeline is not in the candidate or no longer in the factory, the
+	// candidate's pipeline asks for less isolation or fewer runs_on labels than
+	// the factory's, or no run of it got as far as a checkout. It fails with
+	// FAILED_PRECONDITION when it has no job to pick, and, for a candidate on
+	// disk, when the factory directory matches the loaded factory or the control
+	// plane runs as separate processes. Starting the same eval again starts no
+	// second eval job for a job it already replays.
 	//
 	// It needs ACCESS_ADMIN, because the candidate's scripts run on runners with
 	// each repository's token, as a reload would let them.
@@ -57,6 +65,8 @@ type EvalServiceClient interface {
 	// is, what it used and how much it changed. It fails with NOT_FOUND when the
 	// eval has no jobs.
 	GetEval(context.Context, *connect.Request[v1.GetEvalRequest]) (*connect.Response[v1.GetEvalResponse], error)
+	// ListEvals lists the newest 20 evals, newest first, with no paging.
+	ListEvals(context.Context, *connect.Request[v1.ListEvalsRequest]) (*connect.Response[v1.ListEvalsResponse], error)
 }
 
 // NewEvalServiceClient constructs a client for the jidoka.v1.EvalService service. By default, it
@@ -83,6 +93,13 @@ func NewEvalServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		listEvals: connect.NewClient[v1.ListEvalsRequest, v1.ListEvalsResponse](
+			httpClient,
+			baseURL+EvalServiceListEvalsProcedure,
+			connect.WithSchema(evalServiceMethods.ByName("ListEvals")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -90,6 +107,7 @@ func NewEvalServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 type evalServiceClient struct {
 	startEval *connect.Client[v1.StartEvalRequest, v1.StartEvalResponse]
 	getEval   *connect.Client[v1.GetEvalRequest, v1.GetEvalResponse]
+	listEvals *connect.Client[v1.ListEvalsRequest, v1.ListEvalsResponse]
 }
 
 // StartEval calls jidoka.v1.EvalService.StartEval.
@@ -102,16 +120,27 @@ func (c *evalServiceClient) GetEval(ctx context.Context, req *connect.Request[v1
 	return c.getEval.CallUnary(ctx, req)
 }
 
+// ListEvals calls jidoka.v1.EvalService.ListEvals.
+func (c *evalServiceClient) ListEvals(ctx context.Context, req *connect.Request[v1.ListEvalsRequest]) (*connect.Response[v1.ListEvalsResponse], error) {
+	return c.listEvals.CallUnary(ctx, req)
+}
+
 // EvalServiceHandler is an implementation of the jidoka.v1.EvalService service.
 type EvalServiceHandler interface {
 	// StartEval creates an eval job for each job named, with the same prompt,
-	// repository, pipeline, inputs and overrides. It checks every job before it
-	// creates any, and fails with INVALID_ARGUMENT when the candidate is not a
-	// valid factory or a job cannot be replayed with it: it is unknown, it is an
-	// eval job, its pipeline is not in the candidate or no longer in the factory,
-	// the candidate's pipeline asks for less isolation or fewer runs_on labels
-	// than the factory's, or no run of it got as far as a checkout. Starting the
-	// same eval again starts no second eval job for a job it already replays.
+	// repository, pipeline, inputs and overrides. With no job named, it picks the
+	// newest jobs of the pipelines the candidate changes that are done, have a
+	// pull request ready or failed, leaving out eval jobs and jobs none of whose
+	// runs got as far as a checkout. It checks every job before it creates any,
+	// and fails with INVALID_ARGUMENT when the candidate is not a valid factory or
+	// a job cannot be replayed with it: it is unknown, it is an eval job, its
+	// pipeline is not in the candidate or no longer in the factory, the
+	// candidate's pipeline asks for less isolation or fewer runs_on labels than
+	// the factory's, or no run of it got as far as a checkout. It fails with
+	// FAILED_PRECONDITION when it has no job to pick, and, for a candidate on
+	// disk, when the factory directory matches the loaded factory or the control
+	// plane runs as separate processes. Starting the same eval again starts no
+	// second eval job for a job it already replays.
 	//
 	// It needs ACCESS_ADMIN, because the candidate's scripts run on runners with
 	// each repository's token, as a reload would let them.
@@ -120,6 +149,8 @@ type EvalServiceHandler interface {
 	// is, what it used and how much it changed. It fails with NOT_FOUND when the
 	// eval has no jobs.
 	GetEval(context.Context, *connect.Request[v1.GetEvalRequest]) (*connect.Response[v1.GetEvalResponse], error)
+	// ListEvals lists the newest 20 evals, newest first, with no paging.
+	ListEvals(context.Context, *connect.Request[v1.ListEvalsRequest]) (*connect.Response[v1.ListEvalsResponse], error)
 }
 
 // NewEvalServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -142,12 +173,21 @@ func NewEvalServiceHandler(svc EvalServiceHandler, opts ...connect.HandlerOption
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	evalServiceListEvalsHandler := connect.NewUnaryHandler(
+		EvalServiceListEvalsProcedure,
+		svc.ListEvals,
+		connect.WithSchema(evalServiceMethods.ByName("ListEvals")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/jidoka.v1.EvalService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case EvalServiceStartEvalProcedure:
 			evalServiceStartEvalHandler.ServeHTTP(w, r)
 		case EvalServiceGetEvalProcedure:
 			evalServiceGetEvalHandler.ServeHTTP(w, r)
+		case EvalServiceListEvalsProcedure:
+			evalServiceListEvalsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -163,4 +203,8 @@ func (UnimplementedEvalServiceHandler) StartEval(context.Context, *connect.Reque
 
 func (UnimplementedEvalServiceHandler) GetEval(context.Context, *connect.Request[v1.GetEvalRequest]) (*connect.Response[v1.GetEvalResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("jidoka.v1.EvalService.GetEval is not implemented"))
+}
+
+func (UnimplementedEvalServiceHandler) ListEvals(context.Context, *connect.Request[v1.ListEvalsRequest]) (*connect.Response[v1.ListEvalsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("jidoka.v1.EvalService.ListEvals is not implemented"))
 }

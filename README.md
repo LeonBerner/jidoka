@@ -234,12 +234,14 @@ To check a change to a prompt, a model or a pipeline, replay past jobs with it b
 reload:
 
 ```sh
-jidoka eval start j_3f9a2c1d7b6e4a00 j_8c1d0e2f4a5b6c7d
+jidoka eval start
 jidoka eval report --wait <eval>
 ```
 
-The report puts the outcome, tokens, cost, and diff of each eval job beside those of the job
-it replays. An eval job never merges and notifies no one. See
+`eval start` replays the 20 newest finished jobs of the pipelines your change touches, or the
+jobs you name. The report puts the outcome, tokens, cost, and diff of each eval job beside those
+of the job it replays, then each side's totals: jobs that succeeded, jobs the merge gate would
+allow, median run time and spend per job. An eval job never merges and notifies no one. See
 [Trying a factory change on past jobs](docs/configuration.md#trying-a-factory-change-on-past-jobs).
 
 ## How it fits together
