@@ -51,7 +51,9 @@ func sanitizeAvatarURL(raw string) string {
 
 // ResolveGitHubLogin resolves a verified GitHub OAuth profile inside a single
 // transaction locked on auth_state:
-//  1. Existing user by immutable github_id -> disabled check or profile refresh.
+//  1. Existing user by the immutable ID of their github.com account ->
+//     disabled check or profile refresh, which keeps the account's login
+//     current.
 //  2. One-time bootstrap_admin, which names an account by ID, if
 //     auth_state.bootstrapped_at IS NULL.
 //  3. The pending unexpired invite inviteID, staged when its link was opened,
@@ -89,12 +91,20 @@ func (s *Store) ResolveGitHubLogin(ctx context.Context, profile GitHubProfile, b
 			return err
 		}
 
-		row, err := tx.GetUserByGitHubID(ctx, orNull(profile.ID))
+		account := ForgeAccount{Host: GitHubHost, ID: profile.ID, Login: login}
+		holder, err := tx.GetAccountHolder(ctx, sqlitedb.GetAccountHolderParams{Host: GitHubHost, AccountID: profile.ID})
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
 		if err == nil {
-			u := userFrom(row)
+			row, err := tx.GetUser(ctx, holder)
+			if err != nil {
+				return err
+			}
+			u, err := withAccounts(ctx, tx, userFrom(row))
+			if err != nil {
+				return err
+			}
 			if u.DisabledAt != nil {
 				result = GitHubLoginResult{User: u, Outcome: "denied_disabled"}
 				retErr = ErrUserDisabled
@@ -105,16 +115,20 @@ func (s *Store) ResolveGitHubLogin(ctx context.Context, profile GitHubProfile, b
 				emailToStore = primaryEmail
 			}
 			if err := tx.RefreshUserProfile(ctx, sqlitedb.RefreshUserProfileParams{
-				GithubLogin: login,
-				Email:       emailToStore,
-				Name:        displayName,
-				AvatarUrl:   avatarURL,
-				UpdatedAt:   nowStamp,
-				ID:          u.ID,
+				Email:     emailToStore,
+				Name:      displayName,
+				AvatarUrl: avatarURL,
+				UpdatedAt: nowStamp,
+				ID:        u.ID,
 			}); err != nil {
 				return err
 			}
-			u.GitHubLogin = login
+			if err := putAccount(ctx, tx, u.ID, account); err != nil {
+				return err
+			}
+			if u, err = withAccounts(ctx, tx, u); err != nil {
+				return err
+			}
 			u.Email = emailToStore
 			u.Name = displayName
 			u.AvatarURL = avatarURL
@@ -133,16 +147,15 @@ func (s *Store) ResolveGitHubLogin(ctx context.Context, profile GitHubProfile, b
 				return err
 			}
 			u := User{
-				ID:          "usr_" + idHex,
-				Role:        UserRoleAdmin,
-				GitHubID:    profile.ID,
-				GitHubLogin: login,
-				Email:       primaryEmail,
-				Name:        displayName,
-				AvatarURL:   avatarURL,
-				InvitedBy:   "bootstrap",
-				CreatedAt:   now,
-				UpdatedAt:   now,
+				ID:        "usr_" + idHex,
+				Role:      UserRoleAdmin,
+				Accounts:  []ForgeAccount{account},
+				Email:     primaryEmail,
+				Name:      displayName,
+				AvatarURL: avatarURL,
+				InvitedBy: "bootstrap",
+				CreatedAt: now,
+				UpdatedAt: now,
 			}
 			if err := tx.MarkBootstrapped(ctx, orNull(nowStamp)); err != nil {
 				return err
@@ -179,16 +192,15 @@ func (s *Store) ResolveGitHubLogin(ctx context.Context, profile GitHubProfile, b
 			return err
 		}
 		u := User{
-			ID:          "usr_" + idHex,
-			Role:        matched.Role,
-			GitHubID:    profile.ID,
-			GitHubLogin: login,
-			Email:       primaryEmail,
-			Name:        displayName,
-			AvatarURL:   avatarURL,
-			InvitedBy:   matched.CreatedBy,
-			CreatedAt:   now,
-			UpdatedAt:   now,
+			ID:        "usr_" + idHex,
+			Role:      matched.Role,
+			Accounts:  []ForgeAccount{account},
+			Email:     primaryEmail,
+			Name:      displayName,
+			AvatarURL: avatarURL,
+			InvitedBy: matched.CreatedBy,
+			CreatedAt: now,
+			UpdatedAt: now,
 		}
 		if err := insertUser(ctx, tx, u, nowStamp); err != nil {
 			return err

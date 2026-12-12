@@ -13,6 +13,8 @@ A fake `gh` command for tests.
   agent processes in one test share one fake.
 - It answers in the shape the real `gh` does, for the commands `internal/forge/github` runs. A
   new `gh` call there needs an answer here.
+- `SetAccount` gives GitHub an account, which `users/{login}` finds in any case and
+  `user/{id}` finds by ID. Setting another login for the same ID renames it.
 - `Install` uses `t.Setenv`, so a test that installs it cannot call `t.Parallel`.
 - `Calls` and `Tokens` record each command line and its `GH_TOKEN`, so a test can check which
   token a call used.

@@ -249,7 +249,7 @@ func mayStartJobs(people *identity.Store) func(context.Context, string) (bool, e
 	}
 	return func(ctx context.Context, login string) (bool, error) {
 		user, err := people.FindUserByIDOrLogin(ctx, login)
-		if errors.Is(err, identity.ErrNotFound) || (err == nil && !strings.EqualFold(user.GitHubLogin, login)) {
+		if errors.Is(err, identity.ErrNotFound) || (err == nil && !strings.EqualFold(user.GitHubLogin(), login)) {
 			return false, nil
 		}
 		if err != nil {

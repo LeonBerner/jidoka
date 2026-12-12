@@ -17,6 +17,9 @@ A fake Forgejo server for tests.
   requests then read their head and base commits from what steps really pushed.
 - Change state with `Update` and read it with `Read` while requests may be running.
 - Each login is one account, and `UserID` is its `id` in every user Forgejo shows.
+  `AddAccount` gives the server a person that `/users/{username}` and `/users/search?uid=`
+  find. `RenameAccount` gives them another login and keeps their ID, as a rename on Forgejo
+  does.
 
 ## Tests
 

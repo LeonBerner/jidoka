@@ -12,7 +12,10 @@
           "githubLogin": "praman",
           "name": "Priya Raman",
           "email": "priya@acme.dev",
-          "avatarUrl": ""
+          "avatarUrl": "",
+          "accounts": [
+            { "host": "github.com", "accountId": "7340916", "login": "praman" }
+          ]
         }
       }
     },

@@ -200,7 +200,7 @@ func (s *Server) githubOAuthCallback(w http.ResponseWriter, r *http.Request) {
 
 	resolved, err := s.identity.ResolveGitHubLogin(r.Context(), profile, cfg.Auth.BootstrapAdmin, tx.InviteID)
 	if errors.Is(err, identity.ErrUserDisabled) {
-		s.audit(r, "auth.login.denied", resolved.User.ID, resolved.User.GitHubLogin, "github:"+profile.Login, "denied", slog.String("reason", "disabled"))
+		s.audit(r, "auth.login.denied", resolved.User.ID, resolved.User.GitHubLogin(), "github:"+profile.Login, "denied", slog.String("reason", "disabled"))
 		http.Redirect(w, r, "/#/sign-in?error=disabled", http.StatusFound)
 		return
 	}
@@ -223,11 +223,11 @@ func (s *Server) githubOAuthCallback(w http.ResponseWriter, r *http.Request) {
 
 	switch resolved.Outcome {
 	case "bootstrapped":
-		s.audit(r, "member.bootstrapped", resolved.User.ID, resolved.User.GitHubLogin, resolved.User.ID, "succeeded", slog.String("role", resolved.User.Role))
+		s.audit(r, "member.bootstrapped", resolved.User.ID, resolved.User.GitHubLogin(), resolved.User.ID, "succeeded", slog.String("role", resolved.User.Role))
 	case "invited":
-		s.audit(r, "invite.accepted", resolved.User.ID, resolved.User.GitHubLogin, resolved.InviteID, "succeeded", slog.String("role", resolved.User.Role))
+		s.audit(r, "invite.accepted", resolved.User.ID, resolved.User.GitHubLogin(), resolved.InviteID, "succeeded", slog.String("role", resolved.User.Role))
 	}
-	s.audit(r, "auth.login.succeeded", resolved.User.ID, resolved.User.GitHubLogin, resolved.User.ID, "succeeded", slog.String("method", "github"))
+	s.audit(r, "auth.login.succeeded", resolved.User.ID, resolved.User.GitHubLogin(), resolved.User.ID, "succeeded", slog.String("method", "github"))
 
 	http.Redirect(w, r, sanitizeReturnTo(tx.ReturnTo), http.StatusFound)
 }

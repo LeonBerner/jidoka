@@ -223,6 +223,49 @@ func TestIssueCommentAndLabels(t *testing.T) {
 	}
 }
 
+// Account finds an account by its login in any case. Once its owner renames
+// it, the old login finds nothing and AccountByID finds it under the new one.
+func TestAccountByIDFollowsARename(t *testing.T) {
+	github := fakegh.Install(t, "bot")
+	github.SetAccount(583231, "octocat")
+	f := New(nil)
+	found, err := f.Account(t.Context(), "OctoCat")
+	if err != nil || found != (forge.Account{ID: "583231", Login: "octocat"}) {
+		t.Fatalf("Account = %+v, %v", found, err)
+	}
+	github.SetAccount(583231, "octo-renamed")
+	if _, err := f.Account(t.Context(), "octocat"); !errors.Is(err, forge.ErrNoAccount) {
+		t.Fatalf("Account of the old login = %v, want ErrNoAccount", err)
+	}
+	found, err = f.AccountByID(t.Context(), "583231")
+	if err != nil || found != (forge.Account{ID: "583231", Login: "octo-renamed"}) {
+		t.Fatalf("AccountByID = %+v, %v", found, err)
+	}
+	if _, err := f.AccountByID(t.Context(), "999"); !errors.Is(err, forge.ErrNoAccount) {
+		t.Fatalf("AccountByID of no account = %v, want ErrNoAccount", err)
+	}
+	asked := len(github.Calls())
+	if _, err := f.Account(t.Context(), "../repos/owner/repo"); !errors.Is(err, forge.ErrNoAccount) || len(github.Calls()) != asked {
+		t.Fatalf("Account of a path = %v after %d calls, want ErrNoAccount without asking GitHub", err, len(github.Calls())-asked)
+	}
+	if _, err := f.AccountByID(t.Context(), "octocat"); !errors.Is(err, forge.ErrNoAccount) || len(github.Calls()) != asked {
+		t.Fatalf("AccountByID of a login = %v, want ErrNoAccount without asking GitHub", err)
+	}
+	calls := strings.Join(github.Calls(), "\n")
+	for _, want := range []string{"api --method GET users/OctoCat", "api --method GET user/583231"} {
+		if !strings.Contains(calls, want) {
+			t.Errorf("calls missing %q:\n%s", want, calls)
+		}
+	}
+
+	// A failure that is not GitHub's answer keeps its kind, so a caller never
+	// takes an outage for an account that is gone.
+	github.Fail("gh: Bad Gateway (HTTP 502)")
+	if _, err := f.AccountByID(t.Context(), "583231"); errors.Is(err, forge.ErrNoAccount) || !forge.IsTransient(err) {
+		t.Fatalf("AccountByID while GitHub fails = %v (%s), want a transient failure", err, forge.KindOf(err))
+	}
+}
+
 func TestWithoutAnAppRunsUseTheRunnersCredentials(t *testing.T) {
 	f := New(nil)
 	if _, err := f.StepToken(t.Context(), repo); !errors.Is(err, forge.ErrNoStepToken) {

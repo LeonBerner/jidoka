@@ -316,7 +316,7 @@ func (s *Server) automationMessages(ctx context.Context) ([]*jidokav1.Automation
 	}
 	logins := make(map[string]string, len(users))
 	for _, user := range users {
-		logins[user.ID] = user.GitHubLogin
+		logins[user.ID] = user.GitHubLogin()
 	}
 	loaded := s.state().factory
 	automations := make([]*jidokav1.Automation, 0, len(statuses))

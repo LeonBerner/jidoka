@@ -13,7 +13,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file jidoka/v1/identity.proto.
  */
 export const file_jidoka_v1_identity: GenFile = /*@__PURE__*/
-  fileDesc("ChhqaWRva2EvdjEvaWRlbnRpdHkucHJvdG8SCWppZG9rYS52MSIWChRHZXRBdXRoU3RhdHVzUmVxdWVzdCJtChVHZXRBdXRoU3RhdHVzUmVzcG9uc2USFQoNYXV0aGVudGljYXRlZBgBIAEoCBImCgdtZXRob2RzGAIgAygOMhUuamlkb2thLnYxLkF1dGhNZXRob2QSFQoNcHJveHlfcmVmdXNhbBgDIAEoCSIeCg1TaWduSW5SZXF1ZXN0Eg0KBXRva2VuGAEgASgJIiQKDlNpZ25JblJlc3BvbnNlEhIKCnRva2VuX25hbWUYASABKAkiEAoOU2lnbk91dFJlcXVlc3QiEQoPU2lnbk91dFJlc3BvbnNlIg4KDEdldE1lUmVxdWVzdCK1AQoNR2V0TWVSZXNwb25zZRIqCgthdXRoX21ldGhvZBgBIAEoDjIVLmppZG9rYS52MS5BdXRoTWV0aG9kEiEKBHJvbGUYAiABKA4yEy5qaWRva2EudjEuVXNlclJvbGUSDwoHdmVyc2lvbhgDIAEoCRIiCgR1c2VyGAQgASgLMhIuamlkb2thLnYxLlByb2ZpbGVIABIUCgp0b2tlbl9uYW1lGAUgASgJSABCCgoIaWRlbnRpdHkiXAoHUHJvZmlsZRIKCgJpZBgBIAEoCRIUCgxnaXRodWJfbG9naW4YAiABKAkSDAoEbmFtZRgDIAEoCRINCgVlbWFpbBgEIAEoCRISCgphdmF0YXJfdXJsGAUgASgJIhcKFUxpc3RNeVNlc3Npb25zUmVxdWVzdCJFChZMaXN0TXlTZXNzaW9uc1Jlc3BvbnNlEisKCHNlc3Npb25zGAEgAygLMhkuamlkb2thLnYxLkJyb3dzZXJTZXNzaW9uIuMBCg5Ccm93c2VyU2Vzc2lvbhIKCgJpZBgBIAEoCRIqCgthdXRoX21ldGhvZBgCIAEoDjIVLmppZG9rYS52MS5BdXRoTWV0aG9kEhIKCnVzZXJfYWdlbnQYAyABKAkSEgoKaXBfYWRkcmVzcxgEIAEoCRIuCgpjcmVhdGVkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIwCgxsYXN0X3NlZW5fYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB2N1cnJlbnQYByABKAgiJAoWUmV2b2tlTXlTZXNzaW9uUmVxdWVzdBIKCgJpZBgBIAEoCSIZChdSZXZva2VNeVNlc3Npb25SZXNwb25zZSIlChRQcmVwYXJlSW52aXRlUmVxdWVzdBINCgV0b2tlbhgBIAEoCSJiChVQcmVwYXJlSW52aXRlUmVzcG9uc2USIQoEcm9sZRgBIAEoDjITLmppZG9rYS52MS5Vc2VyUm9sZRITCgt0YXJnZXRfaGludBgCIAEoCRIRCglzdGFydF91cmwYAyABKAkqbwoKQXV0aE1ldGhvZBIbChdBVVRIX01FVEhPRF9VTlNQRUNJRklFRBAAEhUKEUFVVEhfTUVUSE9EX1RPS0VOEAESFgoSQVVUSF9NRVRIT0RfR0lUSFVCEAISFQoRQVVUSF9NRVRIT0RfUFJPWFkQAypmCghVc2VyUm9sZRIZChVVU0VSX1JPTEVfVU5TUEVDSUZJRUQQABITCg9VU0VSX1JPTEVfQURNSU4QARIUChBVU0VSX1JPTEVfTUVNQkVSEAISFAoQVVNFUl9ST0xFX1ZJRVdFUhADMtoECg9JZGVudGl0eVNlcnZpY2USWwoNR2V0QXV0aFN0YXR1cxIfLmppZG9rYS52MS5HZXRBdXRoU3RhdHVzUmVxdWVzdBogLmppZG9rYS52MS5HZXRBdXRoU3RhdHVzUmVzcG9uc2UiB5ACAYi1GAESQwoGU2lnbkluEhguamlkb2thLnYxLlNpZ25JblJlcXVlc3QaGS5qaWRva2EudjEuU2lnbkluUmVzcG9uc2UiBIi1GAESRgoHU2lnbk91dBIZLmppZG9rYS52MS5TaWduT3V0UmVxdWVzdBoaLmppZG9rYS52MS5TaWduT3V0UmVzcG9uc2UiBIi1GAISQwoFR2V0TWUSFy5qaWRva2EudjEuR2V0TWVSZXF1ZXN0Ghguamlkb2thLnYxLkdldE1lUmVzcG9uc2UiB5ACAYi1GAISXgoOTGlzdE15U2Vzc2lvbnMSIC5qaWRva2EudjEuTGlzdE15U2Vzc2lvbnNSZXF1ZXN0GiEuamlkb2thLnYxLkxpc3RNeVNlc3Npb25zUmVzcG9uc2UiB5ACAYi1GAISXgoPUmV2b2tlTXlTZXNzaW9uEiEuamlkb2thLnYxLlJldm9rZU15U2Vzc2lvblJlcXVlc3QaIi5qaWRva2EudjEuUmV2b2tlTXlTZXNzaW9uUmVzcG9uc2UiBIi1GAISWAoNUHJlcGFyZUludml0ZRIfLmppZG9rYS52MS5QcmVwYXJlSW52aXRlUmVxdWVzdBogLmppZG9rYS52MS5QcmVwYXJlSW52aXRlUmVzcG9uc2UiBIi1GAFCNVozZ2l0aHViLmNvbS9MZW9uQmVybmVyL2ppZG9rYS9hcGkvamlkb2thL3YxO2ppZG9rYXYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_jidoka_v1_access]);
+  fileDesc("ChhqaWRva2EvdjEvaWRlbnRpdHkucHJvdG8SCWppZG9rYS52MSIWChRHZXRBdXRoU3RhdHVzUmVxdWVzdCJtChVHZXRBdXRoU3RhdHVzUmVzcG9uc2USFQoNYXV0aGVudGljYXRlZBgBIAEoCBImCgdtZXRob2RzGAIgAygOMhUuamlkb2thLnYxLkF1dGhNZXRob2QSFQoNcHJveHlfcmVmdXNhbBgDIAEoCSIeCg1TaWduSW5SZXF1ZXN0Eg0KBXRva2VuGAEgASgJIiQKDlNpZ25JblJlc3BvbnNlEhIKCnRva2VuX25hbWUYASABKAkiEAoOU2lnbk91dFJlcXVlc3QiEQoPU2lnbk91dFJlc3BvbnNlIg4KDEdldE1lUmVxdWVzdCK1AQoNR2V0TWVSZXNwb25zZRIqCgthdXRoX21ldGhvZBgBIAEoDjIVLmppZG9rYS52MS5BdXRoTWV0aG9kEiEKBHJvbGUYAiABKA4yEy5qaWRva2EudjEuVXNlclJvbGUSDwoHdmVyc2lvbhgDIAEoCRIiCgR1c2VyGAQgASgLMhIuamlkb2thLnYxLlByb2ZpbGVIABIUCgp0b2tlbl9uYW1lGAUgASgJSABCCgoIaWRlbnRpdHkihwEKB1Byb2ZpbGUSCgoCaWQYASABKAkSFAoMZ2l0aHViX2xvZ2luGAIgASgJEgwKBG5hbWUYAyABKAkSDQoFZW1haWwYBCABKAkSEgoKYXZhdGFyX3VybBgFIAEoCRIpCghhY2NvdW50cxgGIAMoCzIXLmppZG9rYS52MS5Gb3JnZUFjY291bnQiPwoMRm9yZ2VBY2NvdW50EgwKBGhvc3QYASABKAkSEgoKYWNjb3VudF9pZBgCIAEoCRINCgVsb2dpbhgDIAEoCSIXChVMaXN0TXlTZXNzaW9uc1JlcXVlc3QiRQoWTGlzdE15U2Vzc2lvbnNSZXNwb25zZRIrCghzZXNzaW9ucxgBIAMoCzIZLmppZG9rYS52MS5Ccm93c2VyU2Vzc2lvbiLjAQoOQnJvd3NlclNlc3Npb24SCgoCaWQYASABKAkSKgoLYXV0aF9tZXRob2QYAiABKA4yFS5qaWRva2EudjEuQXV0aE1ldGhvZBISCgp1c2VyX2FnZW50GAMgASgJEhIKCmlwX2FkZHJlc3MYBCABKAkSLgoKY3JlYXRlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMAoMbGFzdF9zZWVuX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIPCgdjdXJyZW50GAcgASgIIiQKFlJldm9rZU15U2Vzc2lvblJlcXVlc3QSCgoCaWQYASABKAkiGQoXUmV2b2tlTXlTZXNzaW9uUmVzcG9uc2UiJQoUUHJlcGFyZUludml0ZVJlcXVlc3QSDQoFdG9rZW4YASABKAkiYgoVUHJlcGFyZUludml0ZVJlc3BvbnNlEiEKBHJvbGUYASABKA4yEy5qaWRva2EudjEuVXNlclJvbGUSEwoLdGFyZ2V0X2hpbnQYAiABKAkSEQoJc3RhcnRfdXJsGAMgASgJKm8KCkF1dGhNZXRob2QSGwoXQVVUSF9NRVRIT0RfVU5TUEVDSUZJRUQQABIVChFBVVRIX01FVEhPRF9UT0tFThABEhYKEkFVVEhfTUVUSE9EX0dJVEhVQhACEhUKEUFVVEhfTUVUSE9EX1BST1hZEAMqZgoIVXNlclJvbGUSGQoVVVNFUl9ST0xFX1VOU1BFQ0lGSUVEEAASEwoPVVNFUl9ST0xFX0FETUlOEAESFAoQVVNFUl9ST0xFX01FTUJFUhACEhQKEFVTRVJfUk9MRV9WSUVXRVIQAzLaBAoPSWRlbnRpdHlTZXJ2aWNlElsKDUdldEF1dGhTdGF0dXMSHy5qaWRva2EudjEuR2V0QXV0aFN0YXR1c1JlcXVlc3QaIC5qaWRva2EudjEuR2V0QXV0aFN0YXR1c1Jlc3BvbnNlIgeQAgGItRgBEkMKBlNpZ25JbhIYLmppZG9rYS52MS5TaWduSW5SZXF1ZXN0Ghkuamlkb2thLnYxLlNpZ25JblJlc3BvbnNlIgSItRgBEkYKB1NpZ25PdXQSGS5qaWRva2EudjEuU2lnbk91dFJlcXVlc3QaGi5qaWRva2EudjEuU2lnbk91dFJlc3BvbnNlIgSItRgCEkMKBUdldE1lEhcuamlkb2thLnYxLkdldE1lUmVxdWVzdBoYLmppZG9rYS52MS5HZXRNZVJlc3BvbnNlIgeQAgGItRgCEl4KDkxpc3RNeVNlc3Npb25zEiAuamlkb2thLnYxLkxpc3RNeVNlc3Npb25zUmVxdWVzdBohLmppZG9rYS52MS5MaXN0TXlTZXNzaW9uc1Jlc3BvbnNlIgeQAgGItRgCEl4KD1Jldm9rZU15U2Vzc2lvbhIhLmppZG9rYS52MS5SZXZva2VNeVNlc3Npb25SZXF1ZXN0GiIuamlkb2thLnYxLlJldm9rZU15U2Vzc2lvblJlc3BvbnNlIgSItRgCElgKDVByZXBhcmVJbnZpdGUSHy5qaWRva2EudjEuUHJlcGFyZUludml0ZVJlcXVlc3QaIC5qaWRva2EudjEuUHJlcGFyZUludml0ZVJlc3BvbnNlIgSItRgBQjVaM2dpdGh1Yi5jb20vTGVvbkJlcm5lci9qaWRva2EvYXBpL2ppZG9rYS92MTtqaWRva2F2MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_jidoka_v1_access]);
 
 /**
  * GetAuthStatusRequest has no fields.
@@ -233,7 +233,7 @@ export type Profile = Message<"jidoka.v1.Profile"> & {
   id: string;
 
   /**
-   * github_login is the GitHub account the person signed in with.
+   * github_login is the login of the GitHub account the person signed in with.
    *
    * @generated from field: string github_login = 2;
    */
@@ -259,6 +259,14 @@ export type Profile = Message<"jidoka.v1.Profile"> & {
    * @generated from field: string avatar_url = 5;
    */
   avatarUrl: string;
+
+  /**
+   * accounts are the person's forge accounts: the github.com one they sign in
+   * with first, then the others by host.
+   *
+   * @generated from field: repeated jidoka.v1.ForgeAccount accounts = 6;
+   */
+  accounts: ForgeAccount[];
 };
 
 /**
@@ -267,6 +275,42 @@ export type Profile = Message<"jidoka.v1.Profile"> & {
  */
 export const ProfileSchema: GenMessage<Profile> = /*@__PURE__*/
   messageDesc(file_jidoka_v1_identity, 8);
+
+/**
+ * ForgeAccount is a person's account on a forge.
+ *
+ * @generated from message jidoka.v1.ForgeAccount
+ */
+export type ForgeAccount = Message<"jidoka.v1.ForgeAccount"> & {
+  /**
+   * host is the forge's host, such as github.com.
+   *
+   * @generated from field: string host = 1;
+   */
+  host: string;
+
+  /**
+   * account_id is the forge's ID for the account, which never changes.
+   *
+   * @generated from field: string account_id = 2;
+   */
+  accountId: string;
+
+  /**
+   * login is the account's name when Jidoka last saw it. Its owner may have
+   * changed it since.
+   *
+   * @generated from field: string login = 3;
+   */
+  login: string;
+};
+
+/**
+ * Describes the message jidoka.v1.ForgeAccount.
+ * Use `create(ForgeAccountSchema)` to create a new message.
+ */
+export const ForgeAccountSchema: GenMessage<ForgeAccount> = /*@__PURE__*/
+  messageDesc(file_jidoka_v1_identity, 9);
 
 /**
  * ListMySessionsRequest has no fields.
@@ -281,7 +325,7 @@ export type ListMySessionsRequest = Message<"jidoka.v1.ListMySessionsRequest"> &
  * Use `create(ListMySessionsRequestSchema)` to create a new message.
  */
 export const ListMySessionsRequestSchema: GenMessage<ListMySessionsRequest> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_identity, 9);
+  messageDesc(file_jidoka_v1_identity, 10);
 
 /**
  * ListMySessionsResponse is the caller's open sessions.
@@ -302,7 +346,7 @@ export type ListMySessionsResponse = Message<"jidoka.v1.ListMySessionsResponse">
  * Use `create(ListMySessionsResponseSchema)` to create a new message.
  */
 export const ListMySessionsResponseSchema: GenMessage<ListMySessionsResponse> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_identity, 10);
+  messageDesc(file_jidoka_v1_identity, 11);
 
 /**
  * BrowserSession is one browser a person or a token is signed in on.
@@ -365,7 +409,7 @@ export type BrowserSession = Message<"jidoka.v1.BrowserSession"> & {
  * Use `create(BrowserSessionSchema)` to create a new message.
  */
 export const BrowserSessionSchema: GenMessage<BrowserSession> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_identity, 11);
+  messageDesc(file_jidoka_v1_identity, 12);
 
 /**
  * RevokeMySessionRequest names the session to end.
@@ -386,7 +430,7 @@ export type RevokeMySessionRequest = Message<"jidoka.v1.RevokeMySessionRequest">
  * Use `create(RevokeMySessionRequestSchema)` to create a new message.
  */
 export const RevokeMySessionRequestSchema: GenMessage<RevokeMySessionRequest> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_identity, 12);
+  messageDesc(file_jidoka_v1_identity, 13);
 
 /**
  * RevokeMySessionResponse has no fields. Call ListMySessions for the sessions
@@ -402,7 +446,7 @@ export type RevokeMySessionResponse = Message<"jidoka.v1.RevokeMySessionResponse
  * Use `create(RevokeMySessionResponseSchema)` to create a new message.
  */
 export const RevokeMySessionResponseSchema: GenMessage<RevokeMySessionResponse> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_identity, 13);
+  messageDesc(file_jidoka_v1_identity, 14);
 
 /**
  * PrepareInviteRequest is the secret of an invite link.
@@ -423,7 +467,7 @@ export type PrepareInviteRequest = Message<"jidoka.v1.PrepareInviteRequest"> & {
  * Use `create(PrepareInviteRequestSchema)` to create a new message.
  */
 export const PrepareInviteRequestSchema: GenMessage<PrepareInviteRequest> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_identity, 14);
+  messageDesc(file_jidoka_v1_identity, 15);
 
 /**
  * PrepareInviteResponse says what the invite is for and where to go next.
@@ -459,7 +503,7 @@ export type PrepareInviteResponse = Message<"jidoka.v1.PrepareInviteResponse"> &
  * Use `create(PrepareInviteResponseSchema)` to create a new message.
  */
 export const PrepareInviteResponseSchema: GenMessage<PrepareInviteResponse> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_identity, 15);
+  messageDesc(file_jidoka_v1_identity, 16);
 
 /**
  * AuthMethod is a way to sign in to the web app.

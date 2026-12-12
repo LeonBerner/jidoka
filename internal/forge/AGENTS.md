@@ -34,6 +34,12 @@ The port to the code hosts Jidoka works on, and its GitHub and Forgejo adapters.
   `PullCommits` names each commit's forge account, or none when the forge matched no account
   to its author. Both read every page (`TestReviewCommentsReadReviewsTheDiffAndTheConversationOldestFirst`,
   `TestPullCommitsReadEveryPageAndNameTheirAuthors`).
+- `Account` finds the account that has a login now, and `AccountByID` the account with an ID
+  under the login it has now, so a rename is followed by ID. A login or ID that could change
+  the path an adapter asks for names no account (`ValidLogin`, `ValidAccountID`). Only the
+  forge's answer that it has no such account is `ErrNoAccount`; any other failure keeps its
+  kind (`TestAccountByIDFollowsARename`). GitHub's lookups name no repository, so they run on
+  the process's own `gh` credentials, not an installation token.
 - `ghclient` runs `gh` with no shell and redacts tokens from its errors
   (`TestErrorsAreClassifiedAndRedacted`).
 - Every comment Jidoka posts on a Forgejo issue ends with `<!-- jidoka -->`, so its own comments

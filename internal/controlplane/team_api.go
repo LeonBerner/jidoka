@@ -3,12 +3,16 @@ package controlplane
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
 	"strings"
 
 	"connectrpc.com/connect"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
+	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
@@ -36,7 +40,7 @@ func memberMessage(user identity.User) *jidokav1.Member {
 	return &jidokav1.Member{
 		Id:          user.ID,
 		Role:        userRoles.value(user.Role, jidokav1.UserRole_USER_ROLE_UNSPECIFIED),
-		GithubLogin: user.GitHubLogin,
+		GithubLogin: user.GitHubLogin(),
 		Email:       user.Email,
 		Name:        user.Name,
 		AvatarUrl:   user.AvatarURL,
@@ -45,7 +49,32 @@ func memberMessage(user identity.User) *jidokav1.Member {
 		LastSeenAt:  timestampPointer(user.LastSeenAt),
 		CreatedAt:   timestamp(user.CreatedAt),
 		UpdatedAt:   timestamp(user.UpdatedAt),
+		Accounts:    accountMessages(user.Accounts),
 	}
+}
+
+func accountMessages(accounts []identity.ForgeAccount) []*jidokav1.ForgeAccount {
+	messages := make([]*jidokav1.ForgeAccount, len(accounts))
+	for i, account := range accounts {
+		messages[i] = &jidokav1.ForgeAccount{Host: account.Host, AccountId: account.ID, Login: account.Login}
+	}
+	return messages
+}
+
+// linkableHosts are the hosts of the configured forges other than GitHub,
+// whose accounts an admin links by hand: people sign in with their GitHub one.
+func linkableHosts(forges forge.Forges) []string {
+	hosts := slices.Sorted(maps.Keys(forges))
+	return slices.DeleteFunc(hosts, func(host string) bool { return host == identity.GitHubHost })
+}
+
+// linkableForge is the forge an admin links accounts on at host, or
+// INVALID_ARGUMENT when host is not one of linkableHosts.
+func linkableForge(forges forge.Forges, host string) (forge.Forge, error) {
+	if !slices.Contains(linkableHosts(forges), host) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("%q is not a forge whose accounts an admin links; members sign in with their GitHub account", host))
+	}
+	return forges[host], nil
 }
 
 func inviteMessage(invite identity.Invite) *jidokav1.Invite {
@@ -65,7 +94,7 @@ func (a teamAPI) ListMembers(ctx context.Context, _ *connect.Request[jidokav1.Li
 	if err != nil {
 		return nil, apiError(err)
 	}
-	response := &jidokav1.ListMembersResponse{}
+	response := &jidokav1.ListMembersResponse{LinkableHosts: linkableHosts(a.server.state().forges)}
 	for _, user := range users {
 		response.Members = append(response.Members, memberMessage(user))
 	}
@@ -181,4 +210,50 @@ func (a teamAPI) RevokeInvite(ctx context.Context, request *connect.Request[jido
 	}
 	s.auditAPI(ctx, request, "invite.revoked", id)
 	return connect.NewResponse(&jidokav1.RevokeInviteResponse{}), nil
+}
+
+func (a teamAPI) LinkForgeAccount(ctx context.Context, request *connect.Request[jidokav1.LinkForgeAccountRequest]) (*connect.Response[jidokav1.LinkForgeAccountResponse], error) {
+	s, msg := a.server, request.Msg
+	host, err := linkableForge(s.state().forges, msg.Host)
+	if err != nil {
+		return nil, err
+	}
+	login := strings.TrimPrefix(strings.TrimSpace(msg.Login), "@")
+	// The account is the one that has the login now, by its ID.
+	found, err := host.Account(ctx, login)
+	switch {
+	case errors.Is(err, forge.ErrNoAccount):
+		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("%s has no account %q that Jidoka can see", msg.Host, login))
+	case forge.IsTransient(err):
+		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("%s could not be reached to look up %q, so try again: %w", msg.Host, login, err))
+	case err != nil:
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%s refused to look up %q: %w", msg.Host, login, err))
+	}
+	linked, err := s.identity.LinkForgeAccount(ctx, msg.MemberId, identity.ForgeAccount{Host: msg.Host, ID: found.ID, Login: found.Login})
+	switch {
+	case errors.Is(err, identity.ErrNotFound):
+		return nil, connect.NewError(connect.CodeNotFound, errors.New("member not found"))
+	case errors.Is(err, identity.ErrAccountTaken):
+		return nil, connect.NewError(connect.CodeAlreadyExists, fmt.Errorf("another member is linked to %s on %s", found.Login, msg.Host))
+	case err != nil:
+		return nil, apiError(err)
+	}
+	s.auditAPI(ctx, request, "member.account_linked", linked.ID, slog.String("host", msg.Host), slog.String("account_id", found.ID), slog.String("login", found.Login))
+	return connect.NewResponse(&jidokav1.LinkForgeAccountResponse{Member: memberMessage(linked)}), nil
+}
+
+func (a teamAPI) UnlinkForgeAccount(ctx context.Context, request *connect.Request[jidokav1.UnlinkForgeAccountRequest]) (*connect.Response[jidokav1.UnlinkForgeAccountResponse], error) {
+	s, msg := a.server, request.Msg
+	// An account on a forge no longer configured can still be unlinked.
+	unlinked, err := s.identity.UnlinkForgeAccount(ctx, msg.MemberId, msg.Host)
+	switch {
+	case errors.Is(err, identity.ErrSignInAccount):
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	case errors.Is(err, identity.ErrNotFound):
+		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("the member has no account on %q", msg.Host))
+	case err != nil:
+		return nil, apiError(err)
+	}
+	s.auditAPI(ctx, request, "member.account_unlinked", unlinked.ID, slog.String("host", msg.Host))
+	return connect.NewResponse(&jidokav1.UnlinkForgeAccountResponse{Member: memberMessage(unlinked)}), nil
 }

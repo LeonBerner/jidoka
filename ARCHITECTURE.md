@@ -53,7 +53,8 @@ The UI has six top-level sections:
   optional cron schedules, pipeline `vars`, `runs_on`, and harness or model overrides.
 - **Runners:** online runners, their labels and harnesses, busy slots, and queue wait times.
 - **Settings:** setup checks, projects, GitHub App, Linear, tokens, team and invites (3-role
-  RBAC: `admin`, `member`, `viewer`, with optional GitHub OAuth), pipelines and agents, and
+  RBAC: `admin`, `member`, `viewer`, with optional GitHub OAuth), each member's forge accounts
+  (GitHub's from signing in, the others linked by an admin), pipelines and agents, and
   account. A new install opens on Settings overview until every required check passes.
 
 A project is a repository Jidoka works on: listed in `github.repositories` or added in

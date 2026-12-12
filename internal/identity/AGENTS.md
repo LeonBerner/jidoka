@@ -1,11 +1,13 @@
 # internal/identity
 
-Who can act: team members, their browser sessions, invites, API tokens and GitHub sign-in.
+Who can act: team members, their forge accounts, their browser sessions, invites, API tokens
+and GitHub sign-in.
 
 ## Owns
 
-- `internal/identity`: the tables `users`, `sessions`, `invites`, `tokens`, `auth_state`,
-  `oauth_transactions` and `sign_in_limits`, and the roles and scopes a token or user can have.
+- `internal/identity`: the tables `users`, `forge_accounts`, `sessions`, `invites`, `tokens`,
+  `auth_state`, `oauth_transactions` and `sign_in_limits`, and the roles and scopes a token or
+  user can have.
 
 ## Invariants
 
@@ -31,6 +33,15 @@ Who can act: team members, their browser sessions, invites, API tokens and GitHu
 - `ActsFor` is the user a caller acts for, the same owner a token they make gets.
   `MayStartJobs` is true only for a user who exists, is not disabled and has a role that starts
   jobs; the schedule asks it before an automation that user saved starts a job.
+- A person is found by their forge account's ID, never its login, which only caches the name
+  it had when last seen. Signing in finds them by their github.com account, refreshes its login,
+  and gives a new person theirs in the same transaction that makes them, as the first admin or
+  through an invite (`TestSignInKeepsEachPersonsGitHubAccount`).
+- A person has at most one account on each forge, and an account belongs to one person
+  (`ErrAccountTaken`, `TestAForgeAccountBelongsToOnePerson`). Linking an account on a forge
+  replaces the one they had there (`TestAnAdminLinksAndUnlinksAForgeAccount`). Only signing in
+  sets the github.com account, so linking and unlinking refuse it (`ErrSignInAccount`,
+  `TestTheGitHubAccountComesOnlyFromSigningIn`).
 - A change to a user's role or status keeps at least one active admin (`ErrLastAdmin`,
   `TestConcurrentUpdateUserLastAdminPreserved`).
 - Only a GitHub sign-in adds a user. `UserByGitHubID` and `UserByEmail` find one for the proxy

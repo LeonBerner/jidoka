@@ -226,6 +226,11 @@ _Avoid_: retry strategy, attempts
 A code host Jidoka opens and merges pull requests on, such as GitHub or Forgejo.
 _Avoid_: git host, SCM, provider
 
+**Forge account**:
+A person's account on a forge, linked to them by the forge's ID for it, which never changes.
+Signing in with GitHub links their github.com account; an admin links the others.
+_Avoid_: identity, connected account
+
 **Tracker**:
 An issue tracker that starts jobs and hears back about them, such as Linear or GitHub Issues.
 _Avoid_: issue source, ticketing system

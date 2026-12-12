@@ -7,7 +7,7 @@ import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import { file_jidoka_v1_access } from "./access_pb";
-import type { UserRole } from "./identity_pb";
+import type { ForgeAccount, UserRole } from "./identity_pb";
 import { file_jidoka_v1_identity } from "./identity_pb";
 import type { Message } from "@bufbuild/protobuf";
 
@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file jidoka/v1/team.proto.
  */
 export const file_jidoka_v1_team: GenFile = /*@__PURE__*/
-  fileDesc("ChRqaWRva2EvdjEvdGVhbS5wcm90bxIJamlkb2thLnYxIhQKEkxpc3RNZW1iZXJzUmVxdWVzdCI5ChNMaXN0TWVtYmVyc1Jlc3BvbnNlEiIKB21lbWJlcnMYASADKAsyES5qaWRva2EudjEuTWVtYmVyItUCCgZNZW1iZXISCgoCaWQYASABKAkSIQoEcm9sZRgCIAEoDjITLmppZG9rYS52MS5Vc2VyUm9sZRIUCgxnaXRodWJfbG9naW4YAyABKAkSDQoFZW1haWwYBCABKAkSDAoEbmFtZRgFIAEoCRISCgphdmF0YXJfdXJsGAYgASgJEhIKCmludml0ZWRfYnkYByABKAkSLwoLZGlzYWJsZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDGxhc3Rfc2Vlbl9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKY3JlYXRlZF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKdXBkYXRlZF9hdBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAidgoTVXBkYXRlTWVtYmVyUmVxdWVzdBIKCgJpZBgBIAEoCRImCgRyb2xlGAIgASgOMhMuamlkb2thLnYxLlVzZXJSb2xlSACIAQESFQoIZGlzYWJsZWQYAyABKAhIAYgBAUIHCgVfcm9sZUILCglfZGlzYWJsZWQiOQoUVXBkYXRlTWVtYmVyUmVzcG9uc2USIQoGbWVtYmVyGAEgASgLMhEuamlkb2thLnYxLk1lbWJlciIUChJMaXN0SW52aXRlc1JlcXVlc3QiOQoTTGlzdEludml0ZXNSZXNwb25zZRIiCgdpbnZpdGVzGAEgAygLMhEuamlkb2thLnYxLkludml0ZSLQAQoGSW52aXRlEgoKAmlkGAEgASgJEiEKBHJvbGUYAiABKA4yEy5qaWRva2EudjEuVXNlclJvbGUSFAoMZ2l0aHViX2xvZ2luGAMgASgJEg0KBWVtYWlsGAQgASgJEhIKCmNyZWF0ZWRfYnkYBSABKAkSLgoKZXhwaXJlc19hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKY3JlYXRlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiXQoTQ3JlYXRlSW52aXRlUmVxdWVzdBIhCgRyb2xlGAEgASgOMhMuamlkb2thLnYxLlVzZXJSb2xlEhQKDGdpdGh1Yl9sb2dpbhgCIAEoCRINCgVlbWFpbBgDIAEoCSJNChRDcmVhdGVJbnZpdGVSZXNwb25zZRIhCgZpbnZpdGUYASABKAsyES5qaWRva2EudjEuSW52aXRlEhIKCmludml0ZV91cmwYAiABKAkiJQoXUmVnZW5lcmF0ZUludml0ZVJlcXVlc3QSCgoCaWQYASABKAkiUQoYUmVnZW5lcmF0ZUludml0ZVJlc3BvbnNlEiEKBmludml0ZRgBIAEoCzIRLmppZG9rYS52MS5JbnZpdGUSEgoKaW52aXRlX3VybBgCIAEoCSIhChNSZXZva2VJbnZpdGVSZXF1ZXN0EgoKAmlkGAEgASgJIhYKFFJldm9rZUludml0ZVJlc3BvbnNlMqMECgtUZWFtU2VydmljZRJVCgtMaXN0TWVtYmVycxIdLmppZG9rYS52MS5MaXN0TWVtYmVyc1JlcXVlc3QaHi5qaWRva2EudjEuTGlzdE1lbWJlcnNSZXNwb25zZSIHkAIBiLUYBBJVCgxVcGRhdGVNZW1iZXISHi5qaWRva2EudjEuVXBkYXRlTWVtYmVyUmVxdWVzdBofLmppZG9rYS52MS5VcGRhdGVNZW1iZXJSZXNwb25zZSIEiLUYBBJVCgtMaXN0SW52aXRlcxIdLmppZG9rYS52MS5MaXN0SW52aXRlc1JlcXVlc3QaHi5qaWRva2EudjEuTGlzdEludml0ZXNSZXNwb25zZSIHkAIBiLUYBBJVCgxDcmVhdGVJbnZpdGUSHi5qaWRva2EudjEuQ3JlYXRlSW52aXRlUmVxdWVzdBofLmppZG9rYS52MS5DcmVhdGVJbnZpdGVSZXNwb25zZSIEiLUYBBJhChBSZWdlbmVyYXRlSW52aXRlEiIuamlkb2thLnYxLlJlZ2VuZXJhdGVJbnZpdGVSZXF1ZXN0GiMuamlkb2thLnYxLlJlZ2VuZXJhdGVJbnZpdGVSZXNwb25zZSIEiLUYBBJVCgxSZXZva2VJbnZpdGUSHi5qaWRva2EudjEuUmV2b2tlSW52aXRlUmVxdWVzdBofLmppZG9rYS52MS5SZXZva2VJbnZpdGVSZXNwb25zZSIEiLUYBEI1WjNnaXRodWIuY29tL0xlb25CZXJuZXIvamlkb2thL2FwaS9qaWRva2EvdjE7amlkb2thdjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_jidoka_v1_access, file_jidoka_v1_identity]);
+  fileDesc("ChRqaWRva2EvdjEvdGVhbS5wcm90bxIJamlkb2thLnYxIhQKEkxpc3RNZW1iZXJzUmVxdWVzdCJRChNMaXN0TWVtYmVyc1Jlc3BvbnNlEiIKB21lbWJlcnMYASADKAsyES5qaWRva2EudjEuTWVtYmVyEhYKDmxpbmthYmxlX2hvc3RzGAIgAygJIoADCgZNZW1iZXISCgoCaWQYASABKAkSIQoEcm9sZRgCIAEoDjITLmppZG9rYS52MS5Vc2VyUm9sZRIUCgxnaXRodWJfbG9naW4YAyABKAkSDQoFZW1haWwYBCABKAkSDAoEbmFtZRgFIAEoCRISCgphdmF0YXJfdXJsGAYgASgJEhIKCmludml0ZWRfYnkYByABKAkSLwoLZGlzYWJsZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDGxhc3Rfc2Vlbl9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKY3JlYXRlZF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKdXBkYXRlZF9hdBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKQoIYWNjb3VudHMYDCADKAsyFy5qaWRva2EudjEuRm9yZ2VBY2NvdW50InYKE1VwZGF0ZU1lbWJlclJlcXVlc3QSCgoCaWQYASABKAkSJgoEcm9sZRgCIAEoDjITLmppZG9rYS52MS5Vc2VyUm9sZUgAiAEBEhUKCGRpc2FibGVkGAMgASgISAGIAQFCBwoFX3JvbGVCCwoJX2Rpc2FibGVkIjkKFFVwZGF0ZU1lbWJlclJlc3BvbnNlEiEKBm1lbWJlchgBIAEoCzIRLmppZG9rYS52MS5NZW1iZXIiFAoSTGlzdEludml0ZXNSZXF1ZXN0IjkKE0xpc3RJbnZpdGVzUmVzcG9uc2USIgoHaW52aXRlcxgBIAMoCzIRLmppZG9rYS52MS5JbnZpdGUi0AEKBkludml0ZRIKCgJpZBgBIAEoCRIhCgRyb2xlGAIgASgOMhMuamlkb2thLnYxLlVzZXJSb2xlEhQKDGdpdGh1Yl9sb2dpbhgDIAEoCRINCgVlbWFpbBgEIAEoCRISCgpjcmVhdGVkX2J5GAUgASgJEi4KCmV4cGlyZXNfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCmNyZWF0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIl0KE0NyZWF0ZUludml0ZVJlcXVlc3QSIQoEcm9sZRgBIAEoDjITLmppZG9rYS52MS5Vc2VyUm9sZRIUCgxnaXRodWJfbG9naW4YAiABKAkSDQoFZW1haWwYAyABKAkiTQoUQ3JlYXRlSW52aXRlUmVzcG9uc2USIQoGaW52aXRlGAEgASgLMhEuamlkb2thLnYxLkludml0ZRISCgppbnZpdGVfdXJsGAIgASgJIiUKF1JlZ2VuZXJhdGVJbnZpdGVSZXF1ZXN0EgoKAmlkGAEgASgJIlEKGFJlZ2VuZXJhdGVJbnZpdGVSZXNwb25zZRIhCgZpbnZpdGUYASABKAsyES5qaWRva2EudjEuSW52aXRlEhIKCmludml0ZV91cmwYAiABKAkiIQoTUmV2b2tlSW52aXRlUmVxdWVzdBIKCgJpZBgBIAEoCSIWChRSZXZva2VJbnZpdGVSZXNwb25zZSJJChdMaW5rRm9yZ2VBY2NvdW50UmVxdWVzdBIRCgltZW1iZXJfaWQYASABKAkSDAoEaG9zdBgCIAEoCRINCgVsb2dpbhgDIAEoCSI9ChhMaW5rRm9yZ2VBY2NvdW50UmVzcG9uc2USIQoGbWVtYmVyGAEgASgLMhEuamlkb2thLnYxLk1lbWJlciI8ChlVbmxpbmtGb3JnZUFjY291bnRSZXF1ZXN0EhEKCW1lbWJlcl9pZBgBIAEoCRIMCgRob3N0GAIgASgJIj8KGlVubGlua0ZvcmdlQWNjb3VudFJlc3BvbnNlEiEKBm1lbWJlchgBIAEoCzIRLmppZG9rYS52MS5NZW1iZXIy7wUKC1RlYW1TZXJ2aWNlElUKC0xpc3RNZW1iZXJzEh0uamlkb2thLnYxLkxpc3RNZW1iZXJzUmVxdWVzdBoeLmppZG9rYS52MS5MaXN0TWVtYmVyc1Jlc3BvbnNlIgeQAgGItRgEElUKDFVwZGF0ZU1lbWJlchIeLmppZG9rYS52MS5VcGRhdGVNZW1iZXJSZXF1ZXN0Gh8uamlkb2thLnYxLlVwZGF0ZU1lbWJlclJlc3BvbnNlIgSItRgEElUKC0xpc3RJbnZpdGVzEh0uamlkb2thLnYxLkxpc3RJbnZpdGVzUmVxdWVzdBoeLmppZG9rYS52MS5MaXN0SW52aXRlc1Jlc3BvbnNlIgeQAgGItRgEElUKDENyZWF0ZUludml0ZRIeLmppZG9rYS52MS5DcmVhdGVJbnZpdGVSZXF1ZXN0Gh8uamlkb2thLnYxLkNyZWF0ZUludml0ZVJlc3BvbnNlIgSItRgEEmEKEFJlZ2VuZXJhdGVJbnZpdGUSIi5qaWRva2EudjEuUmVnZW5lcmF0ZUludml0ZVJlcXVlc3QaIy5qaWRva2EudjEuUmVnZW5lcmF0ZUludml0ZVJlc3BvbnNlIgSItRgEElUKDFJldm9rZUludml0ZRIeLmppZG9rYS52MS5SZXZva2VJbnZpdGVSZXF1ZXN0Gh8uamlkb2thLnYxLlJldm9rZUludml0ZVJlc3BvbnNlIgSItRgEEmEKEExpbmtGb3JnZUFjY291bnQSIi5qaWRva2EudjEuTGlua0ZvcmdlQWNjb3VudFJlcXVlc3QaIy5qaWRva2EudjEuTGlua0ZvcmdlQWNjb3VudFJlc3BvbnNlIgSItRgEEmcKElVubGlua0ZvcmdlQWNjb3VudBIkLmppZG9rYS52MS5VbmxpbmtGb3JnZUFjY291bnRSZXF1ZXN0GiUuamlkb2thLnYxLlVubGlua0ZvcmdlQWNjb3VudFJlc3BvbnNlIgSItRgEQjVaM2dpdGh1Yi5jb20vTGVvbkJlcm5lci9qaWRva2EvYXBpL2ppZG9rYS92MTtqaWRva2F2MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_jidoka_v1_access, file_jidoka_v1_identity]);
 
 /**
  * ListMembersRequest has no fields.
@@ -44,6 +44,14 @@ export type ListMembersResponse = Message<"jidoka.v1.ListMembersResponse"> & {
    * @generated from field: repeated jidoka.v1.Member members = 1;
    */
   members: Member[];
+
+  /**
+   * linkable_hosts are the hosts of the configured forges other than GitHub,
+   * whose accounts an admin links with LinkForgeAccount.
+   *
+   * @generated from field: repeated string linkable_hosts = 2;
+   */
+  linkableHosts: string[];
 };
 
 /**
@@ -74,7 +82,7 @@ export type Member = Message<"jidoka.v1.Member"> & {
   role: UserRole;
 
   /**
-   * github_login is the member's GitHub account.
+   * github_login is the login of the GitHub account the member signs in with.
    *
    * @generated from field: string github_login = 3;
    */
@@ -137,6 +145,14 @@ export type Member = Message<"jidoka.v1.Member"> & {
    * @generated from field: google.protobuf.Timestamp updated_at = 11;
    */
   updatedAt?: Timestamp | undefined;
+
+  /**
+   * accounts are the member's forge accounts: the github.com one they sign in
+   * with first, then the others by host.
+   *
+   * @generated from field: repeated jidoka.v1.ForgeAccount accounts = 12;
+   */
+  accounts: ForgeAccount[];
 };
 
 /**
@@ -455,8 +471,113 @@ export const RevokeInviteResponseSchema: GenMessage<RevokeInviteResponse> = /*@_
   messageDesc(file_jidoka_v1_team, 13);
 
 /**
- * TeamService is the people who sign in with GitHub, and the invites that bring
- * new ones. Every call needs an admin.
+ * LinkForgeAccountRequest names the member, the forge and the login.
+ *
+ * @generated from message jidoka.v1.LinkForgeAccountRequest
+ */
+export type LinkForgeAccountRequest = Message<"jidoka.v1.LinkForgeAccountRequest"> & {
+  /**
+   * member_id is the member's id.
+   *
+   * @generated from field: string member_id = 1;
+   */
+  memberId: string;
+
+  /**
+   * host is the forge's host, one of ListMembers' linkable_hosts.
+   *
+   * @generated from field: string host = 2;
+   */
+  host: string;
+
+  /**
+   * login is the member's login on the forge now.
+   *
+   * @generated from field: string login = 3;
+   */
+  login: string;
+};
+
+/**
+ * Describes the message jidoka.v1.LinkForgeAccountRequest.
+ * Use `create(LinkForgeAccountRequestSchema)` to create a new message.
+ */
+export const LinkForgeAccountRequestSchema: GenMessage<LinkForgeAccountRequest> = /*@__PURE__*/
+  messageDesc(file_jidoka_v1_team, 14);
+
+/**
+ * LinkForgeAccountResponse is the member with the account linked.
+ *
+ * @generated from message jidoka.v1.LinkForgeAccountResponse
+ */
+export type LinkForgeAccountResponse = Message<"jidoka.v1.LinkForgeAccountResponse"> & {
+  /**
+   * member is the member as they are now.
+   *
+   * @generated from field: jidoka.v1.Member member = 1;
+   */
+  member?: Member | undefined;
+};
+
+/**
+ * Describes the message jidoka.v1.LinkForgeAccountResponse.
+ * Use `create(LinkForgeAccountResponseSchema)` to create a new message.
+ */
+export const LinkForgeAccountResponseSchema: GenMessage<LinkForgeAccountResponse> = /*@__PURE__*/
+  messageDesc(file_jidoka_v1_team, 15);
+
+/**
+ * UnlinkForgeAccountRequest names the member and the forge.
+ *
+ * @generated from message jidoka.v1.UnlinkForgeAccountRequest
+ */
+export type UnlinkForgeAccountRequest = Message<"jidoka.v1.UnlinkForgeAccountRequest"> & {
+  /**
+   * member_id is the member's id.
+   *
+   * @generated from field: string member_id = 1;
+   */
+  memberId: string;
+
+  /**
+   * host is the forge's host.
+   *
+   * @generated from field: string host = 2;
+   */
+  host: string;
+};
+
+/**
+ * Describes the message jidoka.v1.UnlinkForgeAccountRequest.
+ * Use `create(UnlinkForgeAccountRequestSchema)` to create a new message.
+ */
+export const UnlinkForgeAccountRequestSchema: GenMessage<UnlinkForgeAccountRequest> = /*@__PURE__*/
+  messageDesc(file_jidoka_v1_team, 16);
+
+/**
+ * UnlinkForgeAccountResponse is the member without the account.
+ *
+ * @generated from message jidoka.v1.UnlinkForgeAccountResponse
+ */
+export type UnlinkForgeAccountResponse = Message<"jidoka.v1.UnlinkForgeAccountResponse"> & {
+  /**
+   * member is the member as they are now.
+   *
+   * @generated from field: jidoka.v1.Member member = 1;
+   */
+  member?: Member | undefined;
+};
+
+/**
+ * Describes the message jidoka.v1.UnlinkForgeAccountResponse.
+ * Use `create(UnlinkForgeAccountResponseSchema)` to create a new message.
+ */
+export const UnlinkForgeAccountResponseSchema: GenMessage<UnlinkForgeAccountResponse> = /*@__PURE__*/
+  messageDesc(file_jidoka_v1_team, 17);
+
+/**
+ * TeamService is the people who sign in with GitHub, their forge accounts, and
+ * the invites that bring new ones. Every call needs an admin.
  *
  * @generated from service jidoka.v1.TeamService
  */
@@ -531,6 +652,33 @@ export const TeamService: GenService<{
     methodKind: "unary";
     input: typeof RevokeInviteRequestSchema;
     output: typeof RevokeInviteResponseSchema;
+  },
+  /**
+   * LinkForgeAccount links a member to the account that has a login on a forge
+   * other than GitHub, in place of any account they had there. The host must be
+   * one of ListMembers' linkable_hosts, or it fails with INVALID_ARGUMENT. It
+   * fails with NOT_FOUND for an unknown member or a login the forge does not
+   * have, and with ALREADY_EXISTS when another member has the account.
+   *
+   * @generated from rpc jidoka.v1.TeamService.LinkForgeAccount
+   */
+  linkForgeAccount: {
+    methodKind: "unary";
+    input: typeof LinkForgeAccountRequestSchema;
+    output: typeof LinkForgeAccountResponseSchema;
+  },
+  /**
+   * UnlinkForgeAccount removes a member's account on a forge other than GitHub,
+   * including one no longer configured. It fails with INVALID_ARGUMENT for
+   * github.com, whose account the member signs in with, and with NOT_FOUND when
+   * the member has no account there.
+   *
+   * @generated from rpc jidoka.v1.TeamService.UnlinkForgeAccount
+   */
+  unlinkForgeAccount: {
+    methodKind: "unary";
+    input: typeof UnlinkForgeAccountRequestSchema;
+    output: typeof UnlinkForgeAccountResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_jidoka_v1_team, 0);

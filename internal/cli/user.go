@@ -37,7 +37,7 @@ func newUserCommand(options *commandOptions) *cobra.Command {
 					status = "disabled"
 				}
 				fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
-					u.ID, u.GitHubLogin, dashIfEmpty(u.Name), dashIfEmpty(u.Email), u.Role, status, displayTime(u.LastSeenAt), u.CreatedAt.Format(time.RFC3339))
+					u.ID, u.GitHubLogin(), dashIfEmpty(u.Name), dashIfEmpty(u.Email), u.Role, status, displayTime(u.LastSeenAt), u.CreatedAt.Format(time.RFC3339))
 			}
 			return table.Flush()
 		},
@@ -69,7 +69,7 @@ func newUserCommand(options *commandOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			fmt.Fprintf(options.stdout, "updated %s (%s) role to %s\n", updated.GitHubLogin, updated.ID, updated.Role)
+			fmt.Fprintf(options.stdout, "updated %s (%s) role to %s\n", updated.GitHubLogin(), updated.ID, updated.Role)
 			return nil
 		},
 	})
@@ -97,7 +97,7 @@ func newUserCommand(options *commandOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			fmt.Fprintf(options.stdout, "disabled %s (%s)\n", updated.GitHubLogin, updated.ID)
+			fmt.Fprintf(options.stdout, "disabled %s (%s)\n", updated.GitHubLogin(), updated.ID)
 			return nil
 		},
 	})
@@ -125,7 +125,7 @@ func newUserCommand(options *commandOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			fmt.Fprintf(options.stdout, "enabled %s (%s)\n", updated.GitHubLogin, updated.ID)
+			fmt.Fprintf(options.stdout, "enabled %s (%s)\n", updated.GitHubLogin(), updated.ID)
 			return nil
 		},
 	})

@@ -23,7 +23,7 @@ function Members({ team, me, confirm }: { team: Team; me?: GetMeResponse; confir
       <p>People join the team by accepting an invite. Invite a teammate above, or name the first admin with <Code>auth.bootstrap_admin</Code> in <Code>config.yaml</Code>.</p>
     </EmptyState>;
   }
-  return <Panel title="Members"><MembersTable members={team.members} me={me} team={team} confirm={confirm} /></Panel>;
+  return <Panel title="Members"><MembersTable members={team.members} linkable={team.linkableHosts} me={me} team={team} confirm={confirm} /></Panel>;
 }
 
 function Invites({ team, confirm }: { team: Team; confirm: Confirm }) {
@@ -36,9 +36,10 @@ function Invites({ team, confirm }: { team: Team; confirm: Confirm }) {
   </Panel>;
 }
 
-// TeamPage invites teammates, sets their roles, and turns their access off
-// and on without a redeploy. Changing a role, disabling a member and revoking
-// an invite each ask first, in place.
+// TeamPage invites teammates, sets their roles, links their accounts on each
+// forge other than GitHub, and turns their access off and on without a
+// redeploy. Changing a role, disabling a member, unlinking an account and
+// revoking an invite each ask first, in place.
 export function TeamPage({ me }: { me?: GetMeResponse }) {
   const team = useTeam();
   const confirm = useConfirm();

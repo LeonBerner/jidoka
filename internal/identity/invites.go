@@ -2,6 +2,7 @@ package identity
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"slices"
@@ -98,17 +99,11 @@ func (s *Store) CreateInvite(ctx context.Context, role string, github GitHubAcco
 		if err := tx.LockAuthState(ctx); err != nil {
 			return err
 		}
-		var existing int64
-		var err error
-		if github.ID != "" {
-			existing, err = tx.CountUsersByGitHubID(ctx, orNull(github.ID))
-		} else {
-			existing, err = tx.CountUsersByEmail(ctx, email)
-		}
+		taken, err := inviteTargetTaken(ctx, tx, github.ID, email)
 		if err != nil {
 			return err
 		}
-		if existing > 0 {
+		if taken {
 			return ErrInviteConflict
 		}
 		if github.ID != "" {
@@ -144,6 +139,20 @@ func (s *Store) CreateInvite(ctx context.Context, role string, github GitHubAcco
 		ExpiresAt:   exp,
 		CreatedAt:   now,
 	}, secret, nil
+}
+
+// inviteTargetTaken reports whether a person already has the GitHub account
+// with githubID, or, for an invite by email, the email.
+func inviteTargetTaken(ctx context.Context, tx transaction, githubID, email string) (bool, error) {
+	if githubID == "" {
+		existing, err := tx.CountUsersByEmail(ctx, email)
+		return existing > 0, err
+	}
+	_, err := tx.GetAccountHolder(ctx, sqlitedb.GetAccountHolderParams{Host: GitHubHost, AccountID: githubID})
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // ListPendingInvites returns unexpired, unaccepted, unrevoked invites, newest first.

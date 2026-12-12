@@ -14,13 +14,14 @@ export type NewInvite = { role: UserRole; githubLogin?: string; email?: string }
 // InviteLink is the one-time link an invite made, and who it is for.
 export type InviteLink = { url: string; invite?: Invite };
 
-// useTeam loads the members and the pending invites, and runs one change to
-// them at a time. busy names the change in flight, so only its own control
-// shows the spinner while every other control waits. A change asks for both
-// lists again before it is done. inviteLink is the one-time link the last
-// invite made: the server never shows it again.
+// useTeam loads the members, the forges an admin may link their accounts on,
+// and the pending invites, and runs one change to them at a time. busy names
+// the change in flight, so only its own control shows the spinner while every
+// other control waits. A change asks for both lists again before it is done.
+// inviteLink is the one-time link the last invite made: the server never
+// shows it again.
 export function useTeam() {
-  const members = useQuery(TeamService.method.listMembers, {}, { select: reply => reply.members });
+  const members = useQuery(TeamService.method.listMembers, {});
   const invites = useQuery(TeamService.method.listInvites, {}, { select: reply => reply.invites });
   const { retry, retrying } = useRetry(async () => { await Promise.all([members.refetch(), invites.refetch()]); });
   const refreshing = useRevalidating(members.isFetching || invites.isFetching);
@@ -28,13 +29,17 @@ export function useTeam() {
   const createInvite = useWrite(TeamService.method.createInvite);
   const regenerateInvite = useWrite(TeamService.method.regenerateInvite);
   const revokeInvite = useWrite(TeamService.method.revokeInvite);
+  const linkAccount = useWrite(TeamService.method.linkForgeAccount);
+  const unlinkAccount = useWrite(TeamService.method.unlinkForgeAccount);
   const [busy, setBusy] = useState<Busy | null>(null);
   const [actionError, setActionError] = useState("");
   const [inviteLink, setInviteLink] = useState<InviteLink | null>(null);
   // The page shows the people once both lists have arrived.
   const loaded = members.data !== undefined && invites.data !== undefined;
 
-  async function run(id: string, kind: string, request: () => Promise<unknown>): Promise<boolean> {
+  // run makes one change. Why it failed goes above the page, or to fail when
+  // the change has a place of its own to say so.
+  async function run(id: string, kind: string, request: () => Promise<unknown>, fail: (reason: string) => void = setActionError): Promise<boolean> {
     if (busy) return false;
     setBusy({ id, kind });
     setActionError("");
@@ -42,7 +47,7 @@ export function useTeam() {
       await request();
       return true;
     } catch (failure) {
-      setActionError(errorText(failure));
+      fail(errorText(failure));
       return false;
     } finally {
       setBusy(null);
@@ -50,7 +55,8 @@ export function useTeam() {
   }
 
   return {
-    members: loaded ? members.data : null,
+    members: loaded ? members.data?.members : null,
+    linkableHosts: members.data?.linkableHosts ?? [],
     invites: loaded ? invites.data : null,
     loadError: errorText(members.error) || errorText(invites.error),
     refreshing: loaded && refreshing,
@@ -69,6 +75,9 @@ export function useTeam() {
       setInviteLink({ url: regenerated.inviteUrl, invite: regenerated.invite });
     }),
     revokeInvite: (id: string) => run(id, "revoke", () => revokeInvite.mutateAsync({ id })),
+    linkAccount: (memberId: string, host: string, login: string, fail: (reason: string) => void) =>
+      run(memberId, `link:${host}`, () => linkAccount.mutateAsync({ memberId, host, login }), fail),
+    unlinkAccount: (memberId: string, host: string) => run(memberId, `unlink:${host}`, () => unlinkAccount.mutateAsync({ memberId, host })),
   };
 }
 

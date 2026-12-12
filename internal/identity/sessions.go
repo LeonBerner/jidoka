@@ -125,7 +125,7 @@ func (s *Store) AuthenticateSession(ctx context.Context, secret string) (Session
 	nowStamp := database.Stamp(now)
 	cutoff := database.Stamp(now.Add(-tokenUseInterval))
 
-	row, err := s.pool.GetLiveSession(ctx, sqlitedb.GetLiveSessionParams{Cutoff: cutoff, TokenHash: hashToken(secret), Now: nowStamp})
+	row, err := s.pool.GetLiveSession(ctx, sqlitedb.GetLiveSessionParams{Cutoff: cutoff, Host: GitHubHost, TokenHash: hashToken(secret), Now: nowStamp})
 	if err != nil {
 		return SessionAuth{}, found(err)
 	}
@@ -147,11 +147,11 @@ func (s *Store) AuthenticateSession(ctx context.Context, secret string) (Session
 		}
 		auth.UserID = row.UserID.String
 		auth.Role = row.UserRole.String
-		auth.GitHubLogin = row.UserGithubLogin.String
+		auth.GitHubLogin = row.UserLogin.String
 		auth.Email = row.UserEmail.String
 		auth.DisplayName = row.UserName.String
 		auth.AvatarURL = row.UserAvatarUrl.String
-		auth.Name = row.UserGithubLogin.String
+		auth.Name = row.UserLogin.String
 		if auth.Name == "" {
 			auth.Name = row.UserName.String
 		}

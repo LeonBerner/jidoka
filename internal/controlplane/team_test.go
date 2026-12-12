@@ -2,6 +2,9 @@ package controlplane
 
 import (
 	"bytes"
+	"net/http"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -102,5 +105,107 @@ func TestTeamServiceRefusesWhatItCannotDo(t *testing.T) {
 	members, err := f.teamClient().ListMembers(t.Context(), withToken(connect.NewRequest(&jidokav1.ListMembersRequest{}), f.token))
 	if err != nil || len(members.Msg.Members) != 0 || members.Header().Get("Cache-Control") != "no-store" {
 		t.Errorf("members = %v, err = %v", members, err)
+	}
+}
+
+// An admin links a member to the account that has a login on a Forgejo, by
+// that account's ID, and unlinks it again. The members list says which forges
+// an admin may link: every configured one but GitHub, whose account comes only
+// from signing in.
+func TestAnAdminLinksAndUnlinksAMembersForgejoAccount(t *testing.T) {
+	f, forgejo := newForgejoFixture(t)
+	var logs bytes.Buffer
+	f.server.auditLog = newAuditLogger(&logs)
+	ctx := t.Context()
+	boss, err := f.identity.ResolveGitHubLogin(ctx, identity.GitHubProfile{ID: "1", Login: "boss"}, "github-id:1", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	invite, _, err := f.identity.CreateInvite(ctx, identity.UserRoleMember, identity.GitHubAccount{ID: "2", Login: "dev"}, "", boss.User.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dev, err := f.identity.ResolveGitHubLogin(ctx, identity.GitHubProfile{ID: "2", Login: "dev"}, "", invite.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ana := strconv.FormatInt(forgejo.AddAccount("ana"), 10)
+	team := f.teamClient()
+	link := func(member, host, login string) (*jidokav1.Member, error) {
+		t.Helper()
+		reply, err := team.LinkForgeAccount(ctx, withToken(connect.NewRequest(&jidokav1.LinkForgeAccountRequest{MemberId: member, Host: host, Login: login}), f.token))
+		if err != nil {
+			return nil, err
+		}
+		return reply.Msg.Member, nil
+	}
+	unlink := func(member, host string) (*jidokav1.Member, error) {
+		t.Helper()
+		reply, err := team.UnlinkForgeAccount(ctx, withToken(connect.NewRequest(&jidokav1.UnlinkForgeAccountRequest{MemberId: member, Host: host}), f.token))
+		if err != nil {
+			return nil, err
+		}
+		return reply.Msg.Member, nil
+	}
+	accounts := func(member *jidokav1.Member) []string {
+		var each []string
+		for _, account := range member.GetAccounts() {
+			each = append(each, account.Host+" "+account.AccountId+" "+account.Login)
+		}
+		return each
+	}
+
+	listed, err := team.ListMembers(ctx, withToken(connect.NewRequest(&jidokav1.ListMembersRequest{}), f.token))
+	if err != nil || !slices.Equal(listed.Msg.LinkableHosts, []string{"forgejo.test"}) {
+		t.Fatalf("linkable hosts = %v, %v", listed.Msg.GetLinkableHosts(), err)
+	}
+	if got := accounts(listed.Msg.Members[1]); !slices.Equal(got, []string{"github.com 2 dev"}) || listed.Msg.Members[1].GithubLogin != "dev" {
+		t.Fatalf("dev's accounts = %q", got)
+	}
+
+	linked, err := link(dev.User.ID, "forgejo.test", " @ANA ")
+	if err != nil || !slices.Equal(accounts(linked), []string{"github.com 2 dev", "forgejo.test " + ana + " ana"}) {
+		t.Fatalf("linked = %q, %v", accounts(linked), err)
+	}
+	for name, test := range map[string]struct {
+		member, host, login string
+		code                connect.Code
+	}{
+		"GitHub, whose account comes from signing in": {dev.User.ID, "github.com", "dev", connect.CodeInvalidArgument},
+		"a forge Jidoka does not know":                {dev.User.ID, "codeberg.org", "ana", connect.CodeInvalidArgument},
+		"a login the forge does not have":             {dev.User.ID, "forgejo.test", "nobody", connect.CodeNotFound},
+		"a member who is not there":                   {"usr_missing", "forgejo.test", "ana", connect.CodeNotFound},
+		"an account another member has":               {boss.User.ID, "forgejo.test", "ana", connect.CodeAlreadyExists},
+	} {
+		if _, err := link(test.member, test.host, test.login); codeOf(err) != test.code {
+			t.Errorf("linking %s: %v, want %s", name, err, test.code)
+		}
+	}
+	forgejo.Fail("GET", "/users/", http.StatusBadGateway, "", 1)
+	if _, err := link(boss.User.ID, "forgejo.test", "ana"); codeOf(err) != connect.CodeUnavailable {
+		t.Errorf("linking while Forgejo fails: %v, want UNAVAILABLE", err)
+	}
+
+	unlinked, err := unlink(dev.User.ID, "forgejo.test")
+	if err != nil || !slices.Equal(accounts(unlinked), []string{"github.com 2 dev"}) {
+		t.Fatalf("unlinked = %q, %v", accounts(unlinked), err)
+	}
+	if _, err := unlink(dev.User.ID, "forgejo.test"); codeOf(err) != connect.CodeNotFound {
+		t.Errorf("unlinking twice: %v, want NOT_FOUND", err)
+	}
+	if _, err := unlink(dev.User.ID, "github.com"); codeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("unlinking GitHub: %v, want INVALID_ARGUMENT", err)
+	}
+	// An account on a forge since taken out of config.yaml can still go.
+	if _, err := f.identity.LinkForgeAccount(ctx, dev.User.ID, identity.ForgeAccount{Host: "old.example", ID: "9", Login: "dev"}); err != nil {
+		t.Fatal(err)
+	}
+	if unlinked, err := unlink(dev.User.ID, "old.example"); err != nil || len(unlinked.Accounts) != 1 {
+		t.Errorf("unlinking an account on a forge no longer configured = %v, %v", unlinked, err)
+	}
+	for _, action := range []string{`"action":"member.account_linked"`, `"action":"member.account_unlinked"`, `"account_id":"` + ana + `"`} {
+		if !strings.Contains(logs.String(), action) {
+			t.Errorf("no %s in the audit log %s", action, logs.String())
+		}
 	}
 }

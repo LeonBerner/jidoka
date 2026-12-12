@@ -66,7 +66,7 @@ func TestAMemberIsFoundByGitHubIDOrByAnEmailNoOneElseHolds(t *testing.T) {
 	if _, err := store.ResolveGitHubLogin(ctx, GitHubProfile{ID: "101", Login: "octocat", PrimaryEmail: "octo@new.example", VerifiedEmails: []string{"octo@new.example"}}, "", ""); err != nil {
 		t.Fatal(err)
 	}
-	if found, err := store.UserByEmail(ctx, "octo@example.com"); err != nil || found.GitHubID != "202" {
+	if found, err := store.UserByEmail(ctx, "octo@example.com"); err != nil || found.Accounts[0].ID != "202" {
 		t.Fatalf("UserByEmail(octo@example.com) = %+v, %v, want the member with GitHub ID 202", found, err)
 	}
 	if _, err := store.UpdateUser(ctx, hubot.User.ID, nil, &off); err != nil {

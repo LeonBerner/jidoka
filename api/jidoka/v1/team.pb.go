@@ -63,7 +63,10 @@ func (*ListMembersRequest) Descriptor() ([]byte, []int) {
 type ListMembersResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// members lists every member.
-	Members       []*Member `protobuf:"bytes,1,rep,name=members,proto3" json:"members,omitempty"`
+	Members []*Member `protobuf:"bytes,1,rep,name=members,proto3" json:"members,omitempty"`
+	// linkable_hosts are the hosts of the configured forges other than GitHub,
+	// whose accounts an admin links with LinkForgeAccount.
+	LinkableHosts []string `protobuf:"bytes,2,rep,name=linkable_hosts,json=linkableHosts,proto3" json:"linkable_hosts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -105,6 +108,13 @@ func (x *ListMembersResponse) GetMembers() []*Member {
 	return nil
 }
 
+func (x *ListMembersResponse) GetLinkableHosts() []string {
+	if x != nil {
+		return x.LinkableHosts
+	}
+	return nil
+}
+
 // Member is a person who signed in with GitHub.
 type Member struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -112,7 +122,7 @@ type Member struct {
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// role is what the member may do.
 	Role UserRole `protobuf:"varint,2,opt,name=role,proto3,enum=jidoka.v1.UserRole" json:"role,omitempty"`
-	// github_login is the member's GitHub account.
+	// github_login is the login of the GitHub account the member signs in with.
 	GithubLogin string `protobuf:"bytes,3,opt,name=github_login,json=githubLogin,proto3" json:"github_login,omitempty"`
 	// email is the member's primary email.
 	Email string `protobuf:"bytes,4,opt,name=email,proto3" json:"email,omitempty"`
@@ -131,7 +141,10 @@ type Member struct {
 	// created_at is when the member first signed in.
 	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// updated_at is when the member last changed.
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// accounts are the member's forge accounts: the github.com one they sign in
+	// with first, then the others by host.
+	Accounts      []*ForgeAccount `protobuf:"bytes,12,rep,name=accounts,proto3" json:"accounts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -239,6 +252,13 @@ func (x *Member) GetCreatedAt() *timestamppb.Timestamp {
 func (x *Member) GetUpdatedAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *Member) GetAccounts() []*ForgeAccount {
+	if x != nil {
+		return x.Accounts
 	}
 	return nil
 }
@@ -844,14 +864,226 @@ func (*RevokeInviteResponse) Descriptor() ([]byte, []int) {
 	return file_jidoka_v1_team_proto_rawDescGZIP(), []int{13}
 }
 
+// LinkForgeAccountRequest names the member, the forge and the login.
+type LinkForgeAccountRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// member_id is the member's id.
+	MemberId string `protobuf:"bytes,1,opt,name=member_id,json=memberId,proto3" json:"member_id,omitempty"`
+	// host is the forge's host, one of ListMembers' linkable_hosts.
+	Host string `protobuf:"bytes,2,opt,name=host,proto3" json:"host,omitempty"`
+	// login is the member's login on the forge now.
+	Login         string `protobuf:"bytes,3,opt,name=login,proto3" json:"login,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LinkForgeAccountRequest) Reset() {
+	*x = LinkForgeAccountRequest{}
+	mi := &file_jidoka_v1_team_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LinkForgeAccountRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LinkForgeAccountRequest) ProtoMessage() {}
+
+func (x *LinkForgeAccountRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_jidoka_v1_team_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LinkForgeAccountRequest.ProtoReflect.Descriptor instead.
+func (*LinkForgeAccountRequest) Descriptor() ([]byte, []int) {
+	return file_jidoka_v1_team_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *LinkForgeAccountRequest) GetMemberId() string {
+	if x != nil {
+		return x.MemberId
+	}
+	return ""
+}
+
+func (x *LinkForgeAccountRequest) GetHost() string {
+	if x != nil {
+		return x.Host
+	}
+	return ""
+}
+
+func (x *LinkForgeAccountRequest) GetLogin() string {
+	if x != nil {
+		return x.Login
+	}
+	return ""
+}
+
+// LinkForgeAccountResponse is the member with the account linked.
+type LinkForgeAccountResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// member is the member as they are now.
+	Member        *Member `protobuf:"bytes,1,opt,name=member,proto3" json:"member,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LinkForgeAccountResponse) Reset() {
+	*x = LinkForgeAccountResponse{}
+	mi := &file_jidoka_v1_team_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LinkForgeAccountResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LinkForgeAccountResponse) ProtoMessage() {}
+
+func (x *LinkForgeAccountResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_jidoka_v1_team_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LinkForgeAccountResponse.ProtoReflect.Descriptor instead.
+func (*LinkForgeAccountResponse) Descriptor() ([]byte, []int) {
+	return file_jidoka_v1_team_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *LinkForgeAccountResponse) GetMember() *Member {
+	if x != nil {
+		return x.Member
+	}
+	return nil
+}
+
+// UnlinkForgeAccountRequest names the member and the forge.
+type UnlinkForgeAccountRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// member_id is the member's id.
+	MemberId string `protobuf:"bytes,1,opt,name=member_id,json=memberId,proto3" json:"member_id,omitempty"`
+	// host is the forge's host.
+	Host          string `protobuf:"bytes,2,opt,name=host,proto3" json:"host,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UnlinkForgeAccountRequest) Reset() {
+	*x = UnlinkForgeAccountRequest{}
+	mi := &file_jidoka_v1_team_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UnlinkForgeAccountRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UnlinkForgeAccountRequest) ProtoMessage() {}
+
+func (x *UnlinkForgeAccountRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_jidoka_v1_team_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UnlinkForgeAccountRequest.ProtoReflect.Descriptor instead.
+func (*UnlinkForgeAccountRequest) Descriptor() ([]byte, []int) {
+	return file_jidoka_v1_team_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *UnlinkForgeAccountRequest) GetMemberId() string {
+	if x != nil {
+		return x.MemberId
+	}
+	return ""
+}
+
+func (x *UnlinkForgeAccountRequest) GetHost() string {
+	if x != nil {
+		return x.Host
+	}
+	return ""
+}
+
+// UnlinkForgeAccountResponse is the member without the account.
+type UnlinkForgeAccountResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// member is the member as they are now.
+	Member        *Member `protobuf:"bytes,1,opt,name=member,proto3" json:"member,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UnlinkForgeAccountResponse) Reset() {
+	*x = UnlinkForgeAccountResponse{}
+	mi := &file_jidoka_v1_team_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UnlinkForgeAccountResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UnlinkForgeAccountResponse) ProtoMessage() {}
+
+func (x *UnlinkForgeAccountResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_jidoka_v1_team_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UnlinkForgeAccountResponse.ProtoReflect.Descriptor instead.
+func (*UnlinkForgeAccountResponse) Descriptor() ([]byte, []int) {
+	return file_jidoka_v1_team_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *UnlinkForgeAccountResponse) GetMember() *Member {
+	if x != nil {
+		return x.Member
+	}
+	return nil
+}
+
 var File_jidoka_v1_team_proto protoreflect.FileDescriptor
 
 const file_jidoka_v1_team_proto_rawDesc = "" +
 	"\n" +
 	"\x14jidoka/v1/team.proto\x12\tjidoka.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16jidoka/v1/access.proto\x1a\x18jidoka/v1/identity.proto\"\x14\n" +
-	"\x12ListMembersRequest\"B\n" +
+	"\x12ListMembersRequest\"i\n" +
 	"\x13ListMembersResponse\x12+\n" +
-	"\amembers\x18\x01 \x03(\v2\x11.jidoka.v1.MemberR\amembers\"\xbd\x03\n" +
+	"\amembers\x18\x01 \x03(\v2\x11.jidoka.v1.MemberR\amembers\x12%\n" +
+	"\x0elinkable_hosts\x18\x02 \x03(\tR\rlinkableHosts\"\xf2\x03\n" +
 	"\x06Member\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12'\n" +
 	"\x04role\x18\x02 \x01(\x0e2\x13.jidoka.v1.UserRoleR\x04role\x12!\n" +
@@ -870,7 +1102,8 @@ const file_jidoka_v1_team_proto_rawDesc = "" +
 	"created_at\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\x8a\x01\n" +
+	"updated_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x123\n" +
+	"\baccounts\x18\f \x03(\v2\x17.jidoka.v1.ForgeAccountR\baccounts\"\x8a\x01\n" +
 	"\x13UpdateMemberRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12,\n" +
 	"\x04role\x18\x02 \x01(\x0e2\x13.jidoka.v1.UserRoleH\x00R\x04role\x88\x01\x01\x12\x1f\n" +
@@ -909,14 +1142,27 @@ const file_jidoka_v1_team_proto_rawDesc = "" +
 	"invite_url\x18\x02 \x01(\tR\tinviteUrl\"%\n" +
 	"\x13RevokeInviteRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x16\n" +
-	"\x14RevokeInviteResponse2\xa3\x04\n" +
+	"\x14RevokeInviteResponse\"`\n" +
+	"\x17LinkForgeAccountRequest\x12\x1b\n" +
+	"\tmember_id\x18\x01 \x01(\tR\bmemberId\x12\x12\n" +
+	"\x04host\x18\x02 \x01(\tR\x04host\x12\x14\n" +
+	"\x05login\x18\x03 \x01(\tR\x05login\"E\n" +
+	"\x18LinkForgeAccountResponse\x12)\n" +
+	"\x06member\x18\x01 \x01(\v2\x11.jidoka.v1.MemberR\x06member\"L\n" +
+	"\x19UnlinkForgeAccountRequest\x12\x1b\n" +
+	"\tmember_id\x18\x01 \x01(\tR\bmemberId\x12\x12\n" +
+	"\x04host\x18\x02 \x01(\tR\x04host\"G\n" +
+	"\x1aUnlinkForgeAccountResponse\x12)\n" +
+	"\x06member\x18\x01 \x01(\v2\x11.jidoka.v1.MemberR\x06member2\xef\x05\n" +
 	"\vTeamService\x12U\n" +
 	"\vListMembers\x12\x1d.jidoka.v1.ListMembersRequest\x1a\x1e.jidoka.v1.ListMembersResponse\"\a\x88\xb5\x18\x04\x90\x02\x01\x12U\n" +
 	"\fUpdateMember\x12\x1e.jidoka.v1.UpdateMemberRequest\x1a\x1f.jidoka.v1.UpdateMemberResponse\"\x04\x88\xb5\x18\x04\x12U\n" +
 	"\vListInvites\x12\x1d.jidoka.v1.ListInvitesRequest\x1a\x1e.jidoka.v1.ListInvitesResponse\"\a\x88\xb5\x18\x04\x90\x02\x01\x12U\n" +
 	"\fCreateInvite\x12\x1e.jidoka.v1.CreateInviteRequest\x1a\x1f.jidoka.v1.CreateInviteResponse\"\x04\x88\xb5\x18\x04\x12a\n" +
 	"\x10RegenerateInvite\x12\".jidoka.v1.RegenerateInviteRequest\x1a#.jidoka.v1.RegenerateInviteResponse\"\x04\x88\xb5\x18\x04\x12U\n" +
-	"\fRevokeInvite\x12\x1e.jidoka.v1.RevokeInviteRequest\x1a\x1f.jidoka.v1.RevokeInviteResponse\"\x04\x88\xb5\x18\x04B5Z3github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1b\x06proto3"
+	"\fRevokeInvite\x12\x1e.jidoka.v1.RevokeInviteRequest\x1a\x1f.jidoka.v1.RevokeInviteResponse\"\x04\x88\xb5\x18\x04\x12a\n" +
+	"\x10LinkForgeAccount\x12\".jidoka.v1.LinkForgeAccountRequest\x1a#.jidoka.v1.LinkForgeAccountResponse\"\x04\x88\xb5\x18\x04\x12g\n" +
+	"\x12UnlinkForgeAccount\x12$.jidoka.v1.UnlinkForgeAccountRequest\x1a%.jidoka.v1.UnlinkForgeAccountResponse\"\x04\x88\xb5\x18\x04B5Z3github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1b\x06proto3"
 
 var (
 	file_jidoka_v1_team_proto_rawDescOnce sync.Once
@@ -930,58 +1176,70 @@ func file_jidoka_v1_team_proto_rawDescGZIP() []byte {
 	return file_jidoka_v1_team_proto_rawDescData
 }
 
-var file_jidoka_v1_team_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_jidoka_v1_team_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_jidoka_v1_team_proto_goTypes = []any{
-	(*ListMembersRequest)(nil),       // 0: jidoka.v1.ListMembersRequest
-	(*ListMembersResponse)(nil),      // 1: jidoka.v1.ListMembersResponse
-	(*Member)(nil),                   // 2: jidoka.v1.Member
-	(*UpdateMemberRequest)(nil),      // 3: jidoka.v1.UpdateMemberRequest
-	(*UpdateMemberResponse)(nil),     // 4: jidoka.v1.UpdateMemberResponse
-	(*ListInvitesRequest)(nil),       // 5: jidoka.v1.ListInvitesRequest
-	(*ListInvitesResponse)(nil),      // 6: jidoka.v1.ListInvitesResponse
-	(*Invite)(nil),                   // 7: jidoka.v1.Invite
-	(*CreateInviteRequest)(nil),      // 8: jidoka.v1.CreateInviteRequest
-	(*CreateInviteResponse)(nil),     // 9: jidoka.v1.CreateInviteResponse
-	(*RegenerateInviteRequest)(nil),  // 10: jidoka.v1.RegenerateInviteRequest
-	(*RegenerateInviteResponse)(nil), // 11: jidoka.v1.RegenerateInviteResponse
-	(*RevokeInviteRequest)(nil),      // 12: jidoka.v1.RevokeInviteRequest
-	(*RevokeInviteResponse)(nil),     // 13: jidoka.v1.RevokeInviteResponse
-	(UserRole)(0),                    // 14: jidoka.v1.UserRole
-	(*timestamppb.Timestamp)(nil),    // 15: google.protobuf.Timestamp
+	(*ListMembersRequest)(nil),         // 0: jidoka.v1.ListMembersRequest
+	(*ListMembersResponse)(nil),        // 1: jidoka.v1.ListMembersResponse
+	(*Member)(nil),                     // 2: jidoka.v1.Member
+	(*UpdateMemberRequest)(nil),        // 3: jidoka.v1.UpdateMemberRequest
+	(*UpdateMemberResponse)(nil),       // 4: jidoka.v1.UpdateMemberResponse
+	(*ListInvitesRequest)(nil),         // 5: jidoka.v1.ListInvitesRequest
+	(*ListInvitesResponse)(nil),        // 6: jidoka.v1.ListInvitesResponse
+	(*Invite)(nil),                     // 7: jidoka.v1.Invite
+	(*CreateInviteRequest)(nil),        // 8: jidoka.v1.CreateInviteRequest
+	(*CreateInviteResponse)(nil),       // 9: jidoka.v1.CreateInviteResponse
+	(*RegenerateInviteRequest)(nil),    // 10: jidoka.v1.RegenerateInviteRequest
+	(*RegenerateInviteResponse)(nil),   // 11: jidoka.v1.RegenerateInviteResponse
+	(*RevokeInviteRequest)(nil),        // 12: jidoka.v1.RevokeInviteRequest
+	(*RevokeInviteResponse)(nil),       // 13: jidoka.v1.RevokeInviteResponse
+	(*LinkForgeAccountRequest)(nil),    // 14: jidoka.v1.LinkForgeAccountRequest
+	(*LinkForgeAccountResponse)(nil),   // 15: jidoka.v1.LinkForgeAccountResponse
+	(*UnlinkForgeAccountRequest)(nil),  // 16: jidoka.v1.UnlinkForgeAccountRequest
+	(*UnlinkForgeAccountResponse)(nil), // 17: jidoka.v1.UnlinkForgeAccountResponse
+	(UserRole)(0),                      // 18: jidoka.v1.UserRole
+	(*timestamppb.Timestamp)(nil),      // 19: google.protobuf.Timestamp
+	(*ForgeAccount)(nil),               // 20: jidoka.v1.ForgeAccount
 }
 var file_jidoka_v1_team_proto_depIdxs = []int32{
 	2,  // 0: jidoka.v1.ListMembersResponse.members:type_name -> jidoka.v1.Member
-	14, // 1: jidoka.v1.Member.role:type_name -> jidoka.v1.UserRole
-	15, // 2: jidoka.v1.Member.disabled_at:type_name -> google.protobuf.Timestamp
-	15, // 3: jidoka.v1.Member.last_seen_at:type_name -> google.protobuf.Timestamp
-	15, // 4: jidoka.v1.Member.created_at:type_name -> google.protobuf.Timestamp
-	15, // 5: jidoka.v1.Member.updated_at:type_name -> google.protobuf.Timestamp
-	14, // 6: jidoka.v1.UpdateMemberRequest.role:type_name -> jidoka.v1.UserRole
-	2,  // 7: jidoka.v1.UpdateMemberResponse.member:type_name -> jidoka.v1.Member
-	7,  // 8: jidoka.v1.ListInvitesResponse.invites:type_name -> jidoka.v1.Invite
-	14, // 9: jidoka.v1.Invite.role:type_name -> jidoka.v1.UserRole
-	15, // 10: jidoka.v1.Invite.expires_at:type_name -> google.protobuf.Timestamp
-	15, // 11: jidoka.v1.Invite.created_at:type_name -> google.protobuf.Timestamp
-	14, // 12: jidoka.v1.CreateInviteRequest.role:type_name -> jidoka.v1.UserRole
-	7,  // 13: jidoka.v1.CreateInviteResponse.invite:type_name -> jidoka.v1.Invite
-	7,  // 14: jidoka.v1.RegenerateInviteResponse.invite:type_name -> jidoka.v1.Invite
-	0,  // 15: jidoka.v1.TeamService.ListMembers:input_type -> jidoka.v1.ListMembersRequest
-	3,  // 16: jidoka.v1.TeamService.UpdateMember:input_type -> jidoka.v1.UpdateMemberRequest
-	5,  // 17: jidoka.v1.TeamService.ListInvites:input_type -> jidoka.v1.ListInvitesRequest
-	8,  // 18: jidoka.v1.TeamService.CreateInvite:input_type -> jidoka.v1.CreateInviteRequest
-	10, // 19: jidoka.v1.TeamService.RegenerateInvite:input_type -> jidoka.v1.RegenerateInviteRequest
-	12, // 20: jidoka.v1.TeamService.RevokeInvite:input_type -> jidoka.v1.RevokeInviteRequest
-	1,  // 21: jidoka.v1.TeamService.ListMembers:output_type -> jidoka.v1.ListMembersResponse
-	4,  // 22: jidoka.v1.TeamService.UpdateMember:output_type -> jidoka.v1.UpdateMemberResponse
-	6,  // 23: jidoka.v1.TeamService.ListInvites:output_type -> jidoka.v1.ListInvitesResponse
-	9,  // 24: jidoka.v1.TeamService.CreateInvite:output_type -> jidoka.v1.CreateInviteResponse
-	11, // 25: jidoka.v1.TeamService.RegenerateInvite:output_type -> jidoka.v1.RegenerateInviteResponse
-	13, // 26: jidoka.v1.TeamService.RevokeInvite:output_type -> jidoka.v1.RevokeInviteResponse
-	21, // [21:27] is the sub-list for method output_type
-	15, // [15:21] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	18, // 1: jidoka.v1.Member.role:type_name -> jidoka.v1.UserRole
+	19, // 2: jidoka.v1.Member.disabled_at:type_name -> google.protobuf.Timestamp
+	19, // 3: jidoka.v1.Member.last_seen_at:type_name -> google.protobuf.Timestamp
+	19, // 4: jidoka.v1.Member.created_at:type_name -> google.protobuf.Timestamp
+	19, // 5: jidoka.v1.Member.updated_at:type_name -> google.protobuf.Timestamp
+	20, // 6: jidoka.v1.Member.accounts:type_name -> jidoka.v1.ForgeAccount
+	18, // 7: jidoka.v1.UpdateMemberRequest.role:type_name -> jidoka.v1.UserRole
+	2,  // 8: jidoka.v1.UpdateMemberResponse.member:type_name -> jidoka.v1.Member
+	7,  // 9: jidoka.v1.ListInvitesResponse.invites:type_name -> jidoka.v1.Invite
+	18, // 10: jidoka.v1.Invite.role:type_name -> jidoka.v1.UserRole
+	19, // 11: jidoka.v1.Invite.expires_at:type_name -> google.protobuf.Timestamp
+	19, // 12: jidoka.v1.Invite.created_at:type_name -> google.protobuf.Timestamp
+	18, // 13: jidoka.v1.CreateInviteRequest.role:type_name -> jidoka.v1.UserRole
+	7,  // 14: jidoka.v1.CreateInviteResponse.invite:type_name -> jidoka.v1.Invite
+	7,  // 15: jidoka.v1.RegenerateInviteResponse.invite:type_name -> jidoka.v1.Invite
+	2,  // 16: jidoka.v1.LinkForgeAccountResponse.member:type_name -> jidoka.v1.Member
+	2,  // 17: jidoka.v1.UnlinkForgeAccountResponse.member:type_name -> jidoka.v1.Member
+	0,  // 18: jidoka.v1.TeamService.ListMembers:input_type -> jidoka.v1.ListMembersRequest
+	3,  // 19: jidoka.v1.TeamService.UpdateMember:input_type -> jidoka.v1.UpdateMemberRequest
+	5,  // 20: jidoka.v1.TeamService.ListInvites:input_type -> jidoka.v1.ListInvitesRequest
+	8,  // 21: jidoka.v1.TeamService.CreateInvite:input_type -> jidoka.v1.CreateInviteRequest
+	10, // 22: jidoka.v1.TeamService.RegenerateInvite:input_type -> jidoka.v1.RegenerateInviteRequest
+	12, // 23: jidoka.v1.TeamService.RevokeInvite:input_type -> jidoka.v1.RevokeInviteRequest
+	14, // 24: jidoka.v1.TeamService.LinkForgeAccount:input_type -> jidoka.v1.LinkForgeAccountRequest
+	16, // 25: jidoka.v1.TeamService.UnlinkForgeAccount:input_type -> jidoka.v1.UnlinkForgeAccountRequest
+	1,  // 26: jidoka.v1.TeamService.ListMembers:output_type -> jidoka.v1.ListMembersResponse
+	4,  // 27: jidoka.v1.TeamService.UpdateMember:output_type -> jidoka.v1.UpdateMemberResponse
+	6,  // 28: jidoka.v1.TeamService.ListInvites:output_type -> jidoka.v1.ListInvitesResponse
+	9,  // 29: jidoka.v1.TeamService.CreateInvite:output_type -> jidoka.v1.CreateInviteResponse
+	11, // 30: jidoka.v1.TeamService.RegenerateInvite:output_type -> jidoka.v1.RegenerateInviteResponse
+	13, // 31: jidoka.v1.TeamService.RevokeInvite:output_type -> jidoka.v1.RevokeInviteResponse
+	15, // 32: jidoka.v1.TeamService.LinkForgeAccount:output_type -> jidoka.v1.LinkForgeAccountResponse
+	17, // 33: jidoka.v1.TeamService.UnlinkForgeAccount:output_type -> jidoka.v1.UnlinkForgeAccountResponse
+	26, // [26:34] is the sub-list for method output_type
+	18, // [18:26] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_jidoka_v1_team_proto_init() }
@@ -998,7 +1256,7 @@ func file_jidoka_v1_team_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_jidoka_v1_team_proto_rawDesc), len(file_jidoka_v1_team_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   14,
+			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

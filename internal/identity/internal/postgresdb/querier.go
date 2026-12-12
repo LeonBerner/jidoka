@@ -17,22 +17,25 @@ type Querier interface {
 	// Counts revoked tokens too: a name is never given to a new token twice.
 	CountTokensNamed(ctx context.Context, name string) (int64, error)
 	CountUsersByEmail(ctx context.Context, email string) (int64, error)
-	CountUsersByGitHubID(ctx context.Context, githubID sql.NullString) (int64, error)
 	// Creates a client's bucket paid off, unless it has one. sqlc does not rewrite a named argument
 	// in an ON CONFLICT clause on SQLite, so TakeSignInAttempt is an UPDATE of its own.
 	CreateSignInLimit(ctx context.Context, client string) error
 	DeleteExpiredTokens(ctx context.Context, now sql.NullString) error
+	DeleteForgeAccount(ctx context.Context, arg DeleteForgeAccountParams) (int64, error)
 	DeleteOAuthTransactionsExpiredBefore(ctx context.Context, now string) error
 	DeleteSessionsEndedBefore(ctx context.Context, cutoff sql.NullString) error
 	DeleteSessionsOfExpiredTokens(ctx context.Context, now sql.NullString) error
 	DeleteSessionsOfTokenNamed(ctx context.Context, name string) error
 	DeleteSignInLimitsPaidOffBy(ctx context.Context, now int64) error
 	DeleteTokensNamed(ctx context.Context, name string) error
+	// The user whose account on host has the ID.
+	GetAccountHolder(ctx context.Context, arg GetAccountHolderParams) (string, error)
 	GetActiveTokenOwner(ctx context.Context, id string) (sql.NullString, error)
 	GetBootstrappedAt(ctx context.Context) (sql.NullString, error)
 	GetInviteBySecretHash(ctx context.Context, arg GetInviteBySecretHashParams) (GetInviteBySecretHashRow, error)
-	// A session that is neither revoked nor expired, with the token or user behind it.
-	// stale says last_seen_at is older than cutoff, so the caller should refresh it.
+	// A session that is neither revoked nor expired, with the token or user behind it, and
+	// the user's login on host. stale says last_seen_at is older than cutoff, so the caller
+	// should refresh it.
 	GetLiveSession(ctx context.Context, arg GetLiveSessionParams) (GetLiveSessionRow, error)
 	GetOpenInvite(ctx context.Context, arg GetOpenInviteParams) (GetOpenInviteRow, error)
 	// stale says the token has not been used since cutoff, so the caller should record this use.
@@ -40,14 +43,16 @@ type Querier interface {
 	// An invite nobody has accepted or revoked, expired or not.
 	GetUnansweredInvite(ctx context.Context, id string) (GetUnansweredInviteRow, error)
 	GetUser(ctx context.Context, id string) (User, error)
-	GetUserByGitHubID(ctx context.Context, githubID sql.NullString) (User, error)
-	GetUserByIDOrLogin(ctx context.Context, key string) (User, error)
+	// The user with the ID, or the one whose account on host has the login now.
+	GetUserByIDOrLogin(ctx context.Context, arg GetUserByIDOrLoginParams) (User, error)
 	InsertInvite(ctx context.Context, arg InsertInviteParams) error
 	InsertOAuthTransaction(ctx context.Context, arg InsertOAuthTransactionParams) error
 	InsertSession(ctx context.Context, arg InsertSessionParams) error
 	InsertToken(ctx context.Context, arg InsertTokenParams) error
 	InsertUser(ctx context.Context, arg InsertUserParams) error
 	ListActiveTokensOwnedBy(ctx context.Context, createdBy sql.NullString) ([]ListActiveTokensOwnedByRow, error)
+	ListForgeAccounts(ctx context.Context) ([]ForgeAccount, error)
+	ListForgeAccountsOfUser(ctx context.Context, userID string) ([]ForgeAccount, error)
 	ListLiveSessionsOfToken(ctx context.Context, arg ListLiveSessionsOfTokenParams) ([]ListLiveSessionsOfTokenRow, error)
 	ListLiveSessionsOfUser(ctx context.Context, arg ListLiveSessionsOfUserParams) ([]ListLiveSessionsOfUserRow, error)
 	ListPendingInvites(ctx context.Context, now string) ([]ListPendingInvitesRow, error)
@@ -65,6 +70,8 @@ type Querier interface {
 	// invites, by writing the singleton row.
 	LockAuthState(ctx context.Context) error
 	MarkBootstrapped(ctx context.Context, bootstrappedAt sql.NullString) error
+	// Sets the user's account on host, in place of any they had there.
+	PutForgeAccount(ctx context.Context, arg PutForgeAccountParams) error
 	RefreshUserProfile(ctx context.Context, arg RefreshUserProfileParams) error
 	RevokeInvite(ctx context.Context, arg RevokeInviteParams) (int64, error)
 	RevokeInvitesForEmail(ctx context.Context, arg RevokeInvitesForEmailParams) error

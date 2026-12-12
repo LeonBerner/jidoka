@@ -190,6 +190,34 @@ func (f *Forge) Identity(ctx context.Context) (forge.Identity, error) {
 	return forge.Identity{Name: found.Name, Email: found.Email}, err
 }
 
+func (f *Forge) Account(ctx context.Context, login string) (forge.Account, error) {
+	if !forge.ValidLogin(login) {
+		return forge.Account{}, fmt.Errorf("%w: %q is not a GitHub login", forge.ErrNoAccount, login)
+	}
+	found, err := f.client.User(ctx, login)
+	return account(found, err, "GitHub has no account "+login)
+}
+
+func (f *Forge) AccountByID(ctx context.Context, id string) (forge.Account, error) {
+	if !forge.ValidAccountID(id) {
+		return forge.Account{}, fmt.Errorf("%w: %q is not a GitHub account ID", forge.ErrNoAccount, id)
+	}
+	found, err := f.client.UserByID(ctx, id)
+	return account(found, err, "GitHub has no account with ID "+id)
+}
+
+// account reads gh's answer to a lookup of an account. GitHub answers 404
+// when it has none.
+func account(found ghclient.Account, err error, missing string) (forge.Account, error) {
+	if ghclient.IsNotFound(err) {
+		return forge.Account{}, fmt.Errorf("%w: %s", forge.ErrNoAccount, missing)
+	}
+	if err != nil {
+		return forge.Account{}, classify(err)
+	}
+	return forge.Account(found), nil
+}
+
 // Endpoint is GitHub's. A GitHub App's step tokens expire; the runner's own
 // token is the runner's business.
 func (f *Forge) Endpoint() forge.Endpoint {

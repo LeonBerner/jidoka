@@ -5,10 +5,12 @@ package forgejo
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/LeonBerner/jidoka/internal/forge"
@@ -378,6 +380,51 @@ func (f *Forge) Identity(ctx context.Context) (forge.Identity, error) {
 		identity.Email = found.Login + "@noreply." + f.options.Host
 	}
 	return identity, nil
+}
+
+// Account reads the account that has login now. Forgejo answers 404 when it
+// has none, or when the bot may not see it.
+func (f *Forge) Account(ctx context.Context, login string) (forge.Account, error) {
+	if !forge.ValidLogin(login) {
+		return forge.Account{}, fmt.Errorf("%w: %q is not a login on %s", forge.ErrNoAccount, login, f.options.Host)
+	}
+	var found user
+	err := f.client.do(ctx, http.MethodGet, "/users/"+url.PathEscape(login), nil, nil, &found)
+	if forge.IsNotFound(err) {
+		return forge.Account{}, fmt.Errorf("%w: %s has no account %s", forge.ErrNoAccount, f.options.Host, login)
+	}
+	if err != nil {
+		return forge.Account{}, err
+	}
+	return found.account()
+}
+
+// AccountByID finds the account with that ID through the user search, the
+// one place Forgejo's API looks a person up by ID. The search lists only
+// people, so an organization's ID finds none.
+func (f *Forge) AccountByID(ctx context.Context, id string) (forge.Account, error) {
+	if !forge.ValidAccountID(id) {
+		return forge.Account{}, fmt.Errorf("%w: %q is not an account ID", forge.ErrNoAccount, id)
+	}
+	var found struct {
+		Data []user `json:"data"`
+	}
+	if err := f.client.do(ctx, http.MethodGet, "/users/search", url.Values{"uid": {id}}, nil, &found); err != nil {
+		return forge.Account{}, err
+	}
+	for _, each := range found.Data {
+		if strconv.FormatInt(each.ID, 10) == id {
+			return each.account()
+		}
+	}
+	return forge.Account{}, fmt.Errorf("%w: %s has no account with ID %s", forge.ErrNoAccount, f.options.Host, id)
+}
+
+func (u user) account() (forge.Account, error) {
+	if u.ID <= 0 || u.Login == "" {
+		return forge.Account{}, errors.New("the answer from Forgejo names no account")
+	}
+	return forge.Account{ID: strconv.FormatInt(u.ID, 10), Login: u.Login}, nil
 }
 
 func (f *Forge) Endpoint() forge.Endpoint {

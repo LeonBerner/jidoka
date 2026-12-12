@@ -20,7 +20,10 @@
           "githubLogin": "mlindqvist",
           "name": "Maya Lindqvist",
           "email": "maya@acme.dev",
-          "avatarUrl": ""
+          "avatarUrl": "",
+          "accounts": [
+            { "host": "github.com", "accountId": "5810243", "login": "mlindqvist" }
+          ]
         }
       }
     },

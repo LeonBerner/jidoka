@@ -3,8 +3,8 @@ import type { UserRole } from "../gen/jidoka/v1/identity_pb";
 
 // A Question is the one thing a page is asking in place: the key of the
 // control that asked it, and what the answer would change, such as the role a
-// member would take.
-export type Question = { key: string; role?: UserRole };
+// member would take or the forge an account is on.
+export type Question = { key: string; role?: UserRole; host?: string };
 
 // useConfirm holds the one question a page is asking in place, with
 // ConfirmInline, and the control that asked it. Keep, or Escape, puts the
@@ -24,7 +24,7 @@ export function useConfirm() {
     if (element) triggers.current.set(key, element);
     else triggers.current.delete(key);
   }, []);
-  const ask = useCallback((key: string, detail: { role?: UserRole } = {}) => setAsking({ key, ...detail }), []);
+  const ask = useCallback((key: string, detail: Omit<Question, "key"> = {}) => setAsking({ key, ...detail }), []);
   const keep = useCallback(() => setAsking(current => {
     returnTo.current = current?.key || null;
     return null;

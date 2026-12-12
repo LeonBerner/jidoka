@@ -138,7 +138,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
   --include) include=true;;
   --method) method=$2; shift;;
-  repos/*|user|graphql) endpoint=$1;;
+  repos/*|user|user/*|users/*|graphql) endpoint=$1;;
   esac
   shift
 done
@@ -150,6 +150,15 @@ case "$method $endpoint" in
     printf '\r\n'
   fi
   cat "$dir/user";;
+"GET users/"*)
+  # A login matches in any case, as on GitHub.
+  file=$(grep -liF "\"login\":\"${endpoint#users/}\"" "$dir"/account-* 2>/dev/null | head -n 1)
+  if [ -z "$file" ]; then echo 'gh: Not Found (HTTP 404)' >&2; exit 1; fi
+  cat "$file";;
+"GET user/"*)
+  file="$dir/account-${endpoint#user/}"
+  if [ ! -f "$file" ]; then echo 'gh: Not Found (HTTP 404)' >&2; exit 1; fi
+  cat "$file";;
 "GET repos/"*"/issues/comments?"*) show "$dir/comments" '[[]]';;
 "POST graphql")
   number=$(sed -n 's/.*"number":\([0-9]*\).*/\1/p')
@@ -294,6 +303,13 @@ func (g *GitHub) read(name string) string {
 		g.t.Fatal(err)
 	}
 	return string(body)
+}
+
+// SetAccount gives GitHub an account, which users/{login} and user/{id}
+// answer. Setting one with an ID GitHub has renames that account.
+func (g *GitHub) SetAccount(id int64, login string) {
+	g.t.Helper()
+	g.write("account-"+strconv.FormatInt(id, 10), map[string]any{"id": id, "login": login, "type": "User"})
 }
 
 // SetIssue sets an issue's title and text.

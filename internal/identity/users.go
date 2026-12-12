@@ -67,18 +67,19 @@ func ValidUserRole(role string) bool {
 
 // User is a human team member authenticated via GitHub OAuth.
 type User struct {
-	ID          string     `json:"id"`
-	Role        string     `json:"role"`
-	GitHubID    string     `json:"-"`
-	GitHubLogin string     `json:"github_login"`
-	Email       string     `json:"email"`
-	Name        string     `json:"name"`
-	AvatarURL   string     `json:"avatar_url"`
-	InvitedBy   string     `json:"invited_by,omitempty"`
-	DisabledAt  *time.Time `json:"disabled_at"`
-	LastSeenAt  *time.Time `json:"last_seen_at,omitempty"`
-	CreatedAt   time.Time  `json:"created_at"`
-	UpdatedAt   time.Time  `json:"updated_at,omitempty"`
+	ID   string `json:"id"`
+	Role string `json:"role"`
+	// Accounts are the person's forge accounts, github.com first, then by
+	// host. Everyone has a github.com account, which they sign in with.
+	Accounts   []ForgeAccount `json:"accounts"`
+	Email      string         `json:"email"`
+	Name       string         `json:"name"`
+	AvatarURL  string         `json:"avatar_url"`
+	InvitedBy  string         `json:"invited_by,omitempty"`
+	DisabledAt *time.Time     `json:"disabled_at"`
+	LastSeenAt *time.Time     `json:"last_seen_at,omitempty"`
+	CreatedAt  time.Time      `json:"created_at"`
+	UpdatedAt  time.Time      `json:"updated_at,omitempty"`
 }
 
 // MayStartJobs reports whether the team member with that ID may start jobs
@@ -94,32 +95,40 @@ func (s *Store) MayStartJobs(ctx context.Context, id string) (bool, error) {
 	return !row.DisabledAt.Valid && AllowsScope(RoleOperator, RoleToScope(row.Role), ScopeRun), nil
 }
 
+// userFrom reads a user's row, without their accounts.
 func userFrom(row sqlitedb.User) User {
 	return User{
-		ID:          row.ID,
-		Role:        row.Role,
-		GitHubID:    row.GithubID.String,
-		GitHubLogin: row.GithubLogin,
-		Email:       row.Email,
-		Name:        row.Name,
-		AvatarURL:   row.AvatarUrl,
-		InvitedBy:   row.InvitedBy,
-		DisabledAt:  database.ParseTime(row.DisabledAt),
-		CreatedAt:   parseStamp(row.CreatedAt),
-		UpdatedAt:   parseStamp(row.UpdatedAt),
+		ID:         row.ID,
+		Role:       row.Role,
+		Email:      row.Email,
+		Name:       row.Name,
+		AvatarURL:  row.AvatarUrl,
+		InvitedBy:  row.InvitedBy,
+		DisabledAt: database.ParseTime(row.DisabledAt),
+		CreatedAt:  parseStamp(row.CreatedAt),
+		UpdatedAt:  parseStamp(row.UpdatedAt),
 	}
 }
 
 // ListUsers returns all team members ordered active first, then oldest first,
-// along with each member's most recent session activity timestamp.
+// along with each member's accounts and most recent session activity timestamp.
 func (s *Store) ListUsers(ctx context.Context) ([]User, error) {
 	rows, err := s.pool.ListUsers(ctx)
 	if err != nil {
 		return nil, err
 	}
+	linked, err := s.pool.ListForgeAccounts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	accounts := map[string][]ForgeAccount{}
+	for _, row := range linked {
+		accounts[row.UserID] = append(accounts[row.UserID], accountFrom(row))
+	}
 	users := make([]User, 0, len(rows))
 	for _, row := range rows {
 		user := userFrom(row.User)
+		user.Accounts = sortAccounts(accounts[user.ID])
 		user.LastSeenAt = database.ParseTime(sql.NullString{String: row.LastSeenAt, Valid: row.LastSeenAt != ""})
 		users = append(users, user)
 	}
@@ -132,11 +141,11 @@ func (s *Store) FindUserByIDOrLogin(ctx context.Context, idOrLogin string) (User
 	if key == "" {
 		return User{}, ErrNotFound
 	}
-	row, err := s.pool.GetUserByIDOrLogin(ctx, key)
+	row, err := s.pool.GetUserByIDOrLogin(ctx, sqlitedb.GetUserByIDOrLoginParams{Key: key, Host: GitHubHost})
 	if err != nil {
 		return User{}, found(err)
 	}
-	return userFrom(row), nil
+	return withAccounts(ctx, s.pool, userFrom(row))
 }
 
 // ErrSeveralUsers means more than one active member has the email asked for,
@@ -145,11 +154,15 @@ var ErrSeveralUsers = errors.New("more than one member has this email")
 
 // UserByGitHubID returns the member with that GitHub user ID.
 func (s *Store) UserByGitHubID(ctx context.Context, id string) (User, error) {
-	row, err := s.pool.GetUserByGitHubID(ctx, orNull(id))
+	holder, err := s.pool.GetAccountHolder(ctx, sqlitedb.GetAccountHolderParams{Host: GitHubHost, AccountID: id})
 	if err != nil {
 		return User{}, found(err)
 	}
-	return userFrom(row), nil
+	row, err := s.pool.GetUser(ctx, holder)
+	if err != nil {
+		return User{}, found(err)
+	}
+	return withAccounts(ctx, s.pool, userFrom(row))
 }
 
 // UserByEmail returns the active member whose email is address, as GitHub
@@ -172,7 +185,7 @@ func (s *Store) UserByEmail(ctx context.Context, address string) (User, error) {
 	case len(rows) > 1 && !rows[1].DisabledAt.Valid:
 		return User{}, ErrSeveralUsers
 	}
-	return userFrom(rows[0]), nil
+	return withAccounts(ctx, s.pool, userFrom(rows[0]))
 }
 
 // lowerEmail is address without the spaces around it and with its ASCII
@@ -214,7 +227,9 @@ func (s *Store) UpdateUser(ctx context.Context, id string, role *string, disable
 		if err != nil {
 			return found(err)
 		}
-		updated = userFrom(row)
+		if updated, err = withAccounts(ctx, tx, userFrom(row)); err != nil {
+			return err
+		}
 
 		nextRole := updated.Role
 		if role != nil {
@@ -270,8 +285,8 @@ func (s *Store) UpdateUser(ctx context.Context, id string, role *string, disable
 			if err := tx.RevokeSessionsOfUser(ctx, sqlitedb.RevokeSessionsOfUserParams{RevokedAt: orNull(nowStamp), UserID: orNull(id)}); err != nil {
 				return err
 			}
-			if updated.GitHubID != "" {
-				if err := tx.RevokeInvitesForGitHubID(ctx, sqlitedb.RevokeInvitesForGitHubIDParams{RevokedAt: orNull(nowStamp), GithubID: updated.GitHubID}); err != nil {
+			if github, ok := updated.Account(GitHubHost); ok {
+				if err := tx.RevokeInvitesForGitHubID(ctx, sqlitedb.RevokeInvitesForGitHubIDParams{RevokedAt: orNull(nowStamp), GithubID: github.ID}); err != nil {
 					return err
 				}
 			}
@@ -289,18 +304,25 @@ func (s *Store) UpdateUser(ctx context.Context, id string, role *string, disable
 	return updated, nil
 }
 
-// insertUser stores u, created and updated at stamp.
+// insertUser stores u and their accounts, created and updated at stamp.
 func insertUser(ctx context.Context, tx transaction, u User, stamp string) error {
-	return tx.InsertUser(ctx, sqlitedb.InsertUserParams{
-		ID:          u.ID,
-		Role:        u.Role,
-		GithubID:    orNull(u.GitHubID),
-		GithubLogin: u.GitHubLogin,
-		Email:       u.Email,
-		Name:        u.Name,
-		AvatarUrl:   u.AvatarURL,
-		InvitedBy:   u.InvitedBy,
-		CreatedAt:   stamp,
-		UpdatedAt:   stamp,
+	err := tx.InsertUser(ctx, sqlitedb.InsertUserParams{
+		ID:        u.ID,
+		Role:      u.Role,
+		Email:     u.Email,
+		Name:      u.Name,
+		AvatarUrl: u.AvatarURL,
+		InvitedBy: u.InvitedBy,
+		CreatedAt: stamp,
+		UpdatedAt: stamp,
 	})
+	if err != nil {
+		return err
+	}
+	for _, account := range u.Accounts {
+		if err := putAccount(ctx, tx, u.ID, account); err != nil {
+			return err
+		}
+	}
+	return nil
 }
