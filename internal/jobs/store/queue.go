@@ -6,6 +6,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 // RunnerJob is one run a runner is doing, with the step it is on and the
@@ -65,44 +66,30 @@ func (s *Store) RunningJobs(ctx context.Context) ([]RunnerJob, error) {
 	return jobs, nil
 }
 
-// QueuedSpec counts queued agent runs sharing a pipeline and job-level
-// harness/model/runs_on overrides.
-type QueuedSpec struct {
-	Pipeline string
-	Harness  string
-	Model    string
-	RunsOn   []string
-	Waiting  int
+// QueuedRun is a run no runner has taken yet, and its job.
+type QueuedRun struct {
+	Run runstore.Run
+	Job Job
 }
 
-// QueuedSpecs counts the agent runs no runner has taken yet by pipeline and
-// job-level harness/model/runs_on overrides. The runs store names the jobs
-// with a queued agent run, and the jobs' own table says what each asks for,
-// both read in one snapshot. A run whose job is gone is left out.
-func (s *Store) QueuedSpecs(ctx context.Context) ([]QueuedSpec, error) {
-	specs := []QueuedSpec{}
-	err := s.inTxReadOnly(ctx, func(tx transaction) error {
-		queued, err := s.runs.QueuedAgentJobs(ctx, tx.Tx)
+// Queue lists the queued runs that need one of harnesses, oldest first, each
+// with its job. A run whose job is gone is left out.
+func (s *Store) Queue(ctx context.Context, harnesses []string) ([]QueuedRun, error) {
+	var queue []QueuedRun
+	for offset := 0; ; offset += claimPage {
+		page, err := s.runs.Queued(ctx, harnesses, claimPage, offset)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		rows, err := tx.CountQueuedSpecs(ctx, names(queued))
+		found, err := s.accepted(ctx, page, nil)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		for _, row := range rows {
-			specs = append(specs, QueuedSpec{
-				Pipeline: row.Agent,
-				Harness:  row.Harness,
-				Model:    row.Model,
-				RunsOn:   splitLabels(row.RunsOn),
-				Waiting:  int(row.Waiting),
-			})
+		for _, queued := range found {
+			queue = append(queue, QueuedRun{Run: queued.run, Job: queued.job})
 		}
-		return nil
-	})
-	if err != nil {
-		return nil, err
+		if len(page) < claimPage {
+			return queue, nil
+		}
 	}
-	return specs, nil
 }

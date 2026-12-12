@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
@@ -137,6 +138,14 @@ func TestAJobSaysItWaitsForItsProjectsCap(t *testing.T) {
 	}
 	if got := f.getJob(t, first.JobID).WaitingForProjectCap; got != 0 {
 		t.Fatalf("the running job's page says it waits for a cap of %d", got)
+	}
+	capped := &jidokav1.WaitReason{Reason: &jidokav1.WaitReason_ProjectCap{ProjectCap: &jidokav1.ProjectCap{Repository: "owner/repo", Cap: 1, Held: 1}}}
+	busy := &jidokav1.WaitReason{Reason: &jidokav1.WaitReason_RunnersBusy{RunnersBusy: &jidokav1.RunnersBusy{Runners: []string{"runner-1"}}}}
+	if got := f.jobDetail(t, second.ID).Wait; !proto.Equal(got, &jidokav1.QueueWait{Reasons: []*jidokav1.WaitReason{capped, busy}}) {
+		t.Fatalf("the waiting job waits for %v, want the cap of owner/repo with its one place held, then runner-1's one slot", got)
+	}
+	if got := f.jobDetail(t, first.JobID).Wait; got != nil {
+		t.Fatalf("the running job's page says it waits for %v", got)
 	}
 	board := f.jobList(t, &jidokav1.ListJobsRequest{View: jidokav1.JobListView_JOB_LIST_VIEW_BOARD})
 	for _, job := range board.Jobs {

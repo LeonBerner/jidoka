@@ -36,8 +36,6 @@ type Querier interface {
 	CountOtherScheduleJobs(ctx context.Context, arg CountOtherScheduleJobsParams) (int64, error)
 	// How many jobs of a project, named in any case, hold one of its places.
 	CountPlaces(ctx context.Context, repo string) (int64, error)
-	// How many of a JSON array of jobs there are for each pipeline, harness, model and runs_on.
-	CountQueuedSpecs(ctx context.Context, ids string) ([]CountQueuedSpecsRow, error)
 	DeleteJob(ctx context.Context, id string) error
 	DeleteJobEntries(ctx context.Context, jobID string) error
 	DeleteJobEvents(ctx context.Context, jobID string) error

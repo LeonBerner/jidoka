@@ -115,12 +115,6 @@ FROM jobs
 WHERE (CAST(sqlc.arg(repo) AS TEXT) = '' OR repo = sqlc.arg(repo)) AND (CAST(sqlc.arg(origin) AS TEXT) = '' OR origin = sqlc.arg(origin))
 GROUP BY state;
 
--- name: CountQueuedSpecs :many
--- How many of a JSON array of jobs there are for each pipeline, harness, model and runs_on.
-SELECT agent, harness, model, runs_on, CAST(COUNT(*) AS BIGINT) AS waiting
-FROM jobs WHERE id IN (SELECT jsonb_array_elements_text(CAST(CAST(sqlc.arg(ids) AS TEXT) AS JSONB)))
-GROUP BY agent, harness, model, runs_on ORDER BY agent, harness, model, runs_on;
-
 -- name: ListJobFactsByID :many
 -- The facts of each of a JSON array of jobs, in the order they were made. An empty repo matches all.
 SELECT id, source, origin, repo, agent, state, created_at, updated_at, pr_opened_at, merged_at, first_review_at, pr_state, human_reviews, human_commits, steward_retries, merge_gate_decision, merge_gate_risk, merge_gate_reason

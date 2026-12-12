@@ -3,6 +3,8 @@ package jobstore
 import (
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -96,34 +98,36 @@ func TestRunningJobsShowWhatAJobIsDoing(t *testing.T) {
 	}
 }
 
-func TestQueuedSpecsCountsWaitingRunsByPipeline(t *testing.T) {
+// The queue lists each queued run of the harnesses asked for with its job,
+// oldest first, across pages, and leaves out a running run.
+func TestTheQueueListsEachQueuedRunWithItsJob(t *testing.T) {
 	store := openStore(t)
-	claimRun(t, store, createJob(t, store, "api:1"))
-	for _, key := range []string{"api:2", "api:3"} {
-		if _, err := store.QueueRun(t.Context(), createJob(t, store, key).ID, "steps", nil, 0); err != nil {
+	previous := claimPage
+	claimPage = 2
+	t.Cleanup(func() { claimPage = previous })
+	claimRun(t, store, createJob(t, store, "running"))
+	var want []string
+	for index := range 3 {
+		job := createJob(t, store, fmt.Sprint("queued-", index))
+		run, err := store.QueueRun(t.Context(), job.ID, "steps", nil, 0)
+		if err != nil {
 			t.Fatal(err)
 		}
+		want = append(want, run.ID+" of "+job.ID)
 	}
-	other := request("api:4")
-	other.Agent = "review"
-	job, _, err := store.CreateJob(t.Context(), other)
+	if _, err := store.QueueRun(t.Context(), createJob(t, store, "other harness").ID, "codex", nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	queue, err := store.Queue(t.Context(), []string{"steps"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.QueueRun(t.Context(), job.ID, "steps", nil, 0); err != nil {
-		t.Fatal(err)
+	var got []string
+	for _, queued := range queue {
+		got = append(got, queued.Run.ID+" of "+queued.Job.ID)
 	}
-	specs, err := store.QueuedSpecs(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	pipelines := map[string]int{}
-	for _, spec := range specs {
-		pipelines[spec.Pipeline] += spec.Waiting
-	}
-	pipeline := request("api:5").Agent
-	if len(pipelines) != 2 || pipelines[pipeline] != 2 || pipelines["review"] != 1 {
-		t.Fatalf("specs = %+v", specs)
+	if !slices.Equal(got, want) {
+		t.Fatalf("queue = %v, want %v", got, want)
 	}
 }
 
