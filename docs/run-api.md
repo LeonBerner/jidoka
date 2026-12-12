@@ -216,7 +216,7 @@ within about a minute of a merge or close. It stops checking once the pull reque
 | `JOB_STATE_RUNNING` | A runner holds it |
 | `JOB_STATE_WAITING` | Paused at a human [approval gate](factory.md#approval-gates). `gate` says what it asks. Approve it to resume from the next step, or deny or cancel it |
 | `JOB_STATE_PR_READY` | It opened a pull request that has not merged. `pullRequest.waitsForChecks` says whether Jidoka merges it once its checks pass, or a person has to |
-| `JOB_STATE_DONE` | It finished. `pullRequest`, when set, says whether the pull request is open, merged or closed |
+| `JOB_STATE_DONE` | It finished. `pullRequest`, when set, says whether the pull request is open, merged or closed, and `pullRequest.mergedBy` who merged it: `jidoka`, or the person who merged it from Jidoka. A merge on the forge leaves it empty |
 | `JOB_STATE_FAILED` | It could not finish |
 | `JOB_STATE_CANCELLED` | Someone cancelled or denied it, or a gate timed out |
 
@@ -383,7 +383,7 @@ curl -sS -X POST "$JIDOKA_URL/api/jidoka.v1.JobService/ApproveGate" \
 `jidoka.v1.JobService/MergePullRequest` merges a job's pull request that waits for a person (`JOB_STATE_PR_READY`
 without `pullRequest.waitsForChecks`), when the merge gate judged it. Jidoka merges with its own token, at the head
 commit the merge gate judged, so the forge's rules apply to it as to any merge Jidoka makes. The job's history and a
-comment on the pull request say who merged it. The answer is the job still in review: it ends `JOB_STATE_DONE` once
+comment on the pull request say who merged it, and so does `pullRequest.mergedBy`. The answer is the job still in review: it ends `JOB_STATE_DONE` once
 Jidoka sees the merge, as after a merge on the forge. `GetJob` says why the pull request waits in `hold`. It fails with
 `failed_precondition` when the pull request does not wait for a person, no merge gate judged it, commits were pushed
 after it did, or the forge refuses the merge (its reason follows), and with `unavailable` when the forge cannot be

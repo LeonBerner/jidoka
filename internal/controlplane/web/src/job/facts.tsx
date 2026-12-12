@@ -7,7 +7,7 @@ import { TextLink } from "@/components/ui/text-link";
 import type { Job, JobFigures, Run } from "@/gen/jidoka/v1/jobs_pb";
 import { durationMillis, timestampISO } from "@/lib/timestamp";
 import { relativeTime } from "../display";
-import { formatDuration, noPullRequest, sourceLink, sourceLinkText, type JobStateName } from "../jobs";
+import { formatDuration, mergedBy, noPullRequest, sourceLink, sourceLinkText, type JobStateName } from "../jobs";
 import { PRChip } from "../pr-chip";
 import { RiskBadge } from "../risk-badge";
 import { navHref } from "../routes";
@@ -35,6 +35,7 @@ export function JobFacts({ job, state, runs, figures }: { job: Job; state: JobSt
   const elapsedMillis = durationMillis(figures?.elapsed) ?? 0;
   const elapsed = elapsedMillis > 0 ? formatDuration(elapsedMillis) : "";
   const costUnknown = runs.some(run => run.steps.some(step => step.costUnknown));
+  const merger = mergedBy(job);
   const spent = figures ? spend({ tokens: figures.tokens, costUsd: figures.costUsd, costUnknown }) : "";
   return <DescriptionList label="Job" layout="inline" data-job-facts>
     <Description term="Project">{job.repository}</Description>
@@ -51,6 +52,7 @@ export function JobFacts({ job, state, runs, figures }: { job: Job; state: JobSt
     <Description term="Pull request">
       {job.pullRequest ? <><PRChip job={job} /><RiskBadge job={job} />{job.pullRequest.stateChangedAt && <span className="text-text-secondary"><Time value={job.pullRequest.stateChangedAt} /></span>}</> : noPullRequest(state)}
     </Description>
+    {merger && <Description term="Merged by">{merger}</Description>}
     {elapsed && <Description term="Run time"><span title="Combined run time across runs, excluding wait time">{elapsed}</span></Description>}
     {spent && <Description term="Spend"><span title={spendTitle(costUnknown)}>{spent}</span></Description>}
   </DescriptionList>;
