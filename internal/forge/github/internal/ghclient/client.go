@@ -733,6 +733,42 @@ func (c *Client) TokenScopes(ctx context.Context) ([]string, error) {
 	return scopes, nil
 }
 
+// Account is a GitHub account: its numeric ID and the login it has now.
+type Account struct {
+	ID    string
+	Login string
+}
+
+// User reads the account that has login now. The caller checks the login.
+func (c *Client) User(ctx context.Context, login string) (Account, error) {
+	return c.account(ctx, "users/"+url.PathEscape(login))
+}
+
+// UserByID reads the account with a numeric ID, under the login it has now.
+// The caller checks the ID.
+func (c *Client) UserByID(ctx context.Context, id string) (Account, error) {
+	return c.account(ctx, "user/"+url.PathEscape(id))
+}
+
+func (c *Client) account(ctx context.Context, endpoint string) (Account, error) {
+	const operation = "read account"
+	output, err := c.run(ctx, "", operation, nil, "api", "--method", "GET", endpoint)
+	if err != nil {
+		return Account{}, err
+	}
+	var found struct {
+		ID    int64  `json:"id"`
+		Login string `json:"login"`
+	}
+	if err := decode(operation, output, &found); err != nil {
+		return Account{}, err
+	}
+	if found.ID <= 0 || found.Login == "" {
+		return Account{}, &Error{Kind: ErrorMalformed, Operation: operation, Detail: "the answer names no account"}
+	}
+	return Account{ID: strconv.FormatInt(found.ID, 10), Login: found.Login}, nil
+}
+
 // Access is what a login may do on a repository and whether its default
 // branch is protected.
 type Access struct {

@@ -34,9 +34,11 @@ type Server struct {
 	// Set it through Update while requests may be running.
 	MaxResponseItems int
 
-	mu       sync.Mutex
-	user     User
-	repos    map[string]*Repo
+	mu    sync.Mutex
+	user  User
+	repos map[string]*Repo
+	// accounts are the logins of the people AddAccount gave the server, by ID.
+	accounts map[int64]string
 	failures []failure
 	calls    []string
 	// comments numbers issue comments across every repository, as
@@ -164,7 +166,7 @@ type failure struct {
 // New starts a fake Forgejo that the test closes when it ends.
 func New(t testing.TB, token string, user User) *Server {
 	t.Helper()
-	s := &Server{Token: token, user: user, repos: map[string]*Repo{}}
+	s := &Server{Token: token, user: user, repos: map[string]*Repo{}, accounts: map[int64]string{}}
 	s.Server = httptest.NewServer(s.routes())
 	t.Cleanup(s.Close)
 	return s
@@ -233,6 +235,8 @@ func (s *Server) routes() http.Handler {
 		})
 	}
 	mux.HandleFunc("GET /api/v1/user", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, s.user) })
+	mux.HandleFunc("GET /api/v1/users/{username}", s.getAccount)
+	mux.HandleFunc("GET /api/v1/users/search", s.searchAccounts)
 	handle("GET /api/v1/repos/{owner}/{repo}", s.getRepo)
 	handle("GET /api/v1/repos/{owner}/{repo}/branches/{branch...}", s.getBranch)
 	handle("DELETE /api/v1/repos/{owner}/{repo}/branches/{branch...}", s.deleteBranch)

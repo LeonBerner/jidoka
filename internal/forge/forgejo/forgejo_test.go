@@ -1,8 +1,10 @@
 package forgejo
 
 import (
+	"errors"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -426,6 +428,47 @@ func TestStepTokenIdentityAndEndpoint(t *testing.T) {
 	}
 	if url := host.IssueURL(repo, 4); url != "https://forgejo.test/owner/app/issues/4" {
 		t.Fatalf("IssueURL = %q", url)
+	}
+}
+
+// Account finds a person by their login in any case. Once they rename their
+// account, the old login finds nothing and AccountByID finds them under the
+// new one.
+func TestAccountByIDFollowsARename(t *testing.T) {
+	server, _ := newServer(t)
+	host := newForge(server)
+	id := server.AddAccount("ana")
+	want := forge.Account{ID: strconv.FormatInt(id, 10), Login: "ana"}
+	if found, err := host.Account(t.Context(), "ANA"); err != nil || found != want {
+		t.Fatalf("Account = %+v, %v; want %+v", found, err, want)
+	}
+	server.RenameAccount(id, "ana-b")
+	if _, err := host.Account(t.Context(), "ana"); !errors.Is(err, forge.ErrNoAccount) {
+		t.Fatalf("Account of the old login = %v, want ErrNoAccount", err)
+	}
+	want.Login = "ana-b"
+	if found, err := host.AccountByID(t.Context(), want.ID); err != nil || found != want {
+		t.Fatalf("AccountByID = %+v, %v; want %+v", found, err, want)
+	}
+	if _, err := host.AccountByID(t.Context(), "12345"); !errors.Is(err, forge.ErrNoAccount) {
+		t.Fatalf("AccountByID of no account = %v, want ErrNoAccount", err)
+	}
+	asked := len(server.Calls())
+	if _, err := host.Account(t.Context(), "../repos/owner/app"); !errors.Is(err, forge.ErrNoAccount) || len(server.Calls()) != asked {
+		t.Fatalf("Account of a path = %v, want ErrNoAccount without asking Forgejo", err)
+	}
+	if !slices.Contains(server.Calls(), "GET /users/search?uid="+want.ID) {
+		t.Fatalf("calls = %q, want a search by ID", server.Calls())
+	}
+
+	// A failure that is not Forgejo's answer keeps its kind, so a caller never
+	// takes an outage for an account that is gone.
+	server.Fail("GET", "/users/", http.StatusBadGateway, "", 2)
+	if _, err := host.Account(t.Context(), "ana-b"); errors.Is(err, forge.ErrNoAccount) || !forge.IsTransient(err) {
+		t.Fatalf("Account while Forgejo fails = %v (%s), want a transient failure", err, forge.KindOf(err))
+	}
+	if _, err := host.AccountByID(t.Context(), want.ID); errors.Is(err, forge.ErrNoAccount) || !forge.IsTransient(err) {
+		t.Fatalf("AccountByID while Forgejo fails = %v (%s), want a transient failure", err, forge.KindOf(err))
 	}
 }
 

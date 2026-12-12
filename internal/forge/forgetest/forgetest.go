@@ -56,15 +56,17 @@ type Forge struct {
 	// Steps is what Endpoint returns. Its Kind defaults to GitHub's.
 	Steps forge.Endpoint
 
-	mu       sync.Mutex
-	prs      map[string]forge.PR
-	pulls    map[string]*Pull
-	reviews  map[string][]forge.Review
-	remarks  map[string][]forge.ReviewComment
-	commits  map[string][]forge.Commit
-	issues   map[string]forge.Issue
-	access   map[string]forge.Access
-	labels   map[string][]string
+	mu      sync.Mutex
+	prs     map[string]forge.PR
+	pulls   map[string]*Pull
+	reviews map[string][]forge.Review
+	remarks map[string][]forge.ReviewComment
+	commits map[string][]forge.Commit
+	issues  map[string]forge.Issue
+	access  map[string]forge.Access
+	labels  map[string][]string
+	// accounts are the logins of the forge's accounts, by ID.
+	accounts map[string]string
 	comments []Comment
 	// deleted lists the branches Close deleted, as "repo branch".
 	deleted []string
@@ -75,14 +77,15 @@ var _ forge.Forge = (*Forge)(nil)
 // New returns an empty fake forge.
 func New() *Forge {
 	return &Forge{
-		prs:     map[string]forge.PR{},
-		pulls:   map[string]*Pull{},
-		reviews: map[string][]forge.Review{},
-		remarks: map[string][]forge.ReviewComment{},
-		commits: map[string][]forge.Commit{},
-		issues:  map[string]forge.Issue{},
-		access:  map[string]forge.Access{},
-		labels:  map[string][]string{},
+		prs:      map[string]forge.PR{},
+		pulls:    map[string]*Pull{},
+		reviews:  map[string][]forge.Review{},
+		remarks:  map[string][]forge.ReviewComment{},
+		commits:  map[string][]forge.Commit{},
+		issues:   map[string]forge.Issue{},
+		access:   map[string]forge.Access{},
+		labels:   map[string][]string{},
+		accounts: map[string]string{},
 	}
 }
 
@@ -414,6 +417,37 @@ func (f *Forge) Identity(ctx context.Context) (forge.Identity, error) {
 		return f.IdentityFunc(ctx)
 	}
 	return forge.Identity{}, forge.ErrNoIdentity
+}
+
+// SetAccount gives the forge an account. Setting one with an ID the forge has
+// renames that account.
+func (f *Forge) SetAccount(account forge.Account) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.accounts[account.ID] = account.Login
+}
+
+// Account finds the account that has login now, in any case, as forges match
+// logins.
+func (f *Forge) Account(_ context.Context, login string) (forge.Account, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for id, has := range f.accounts {
+		if strings.EqualFold(has, login) {
+			return forge.Account{ID: id, Login: has}, nil
+		}
+	}
+	return forge.Account{}, fmt.Errorf("%w: %s", forge.ErrNoAccount, login)
+}
+
+func (f *Forge) AccountByID(_ context.Context, id string) (forge.Account, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	login, ok := f.accounts[id]
+	if !ok {
+		return forge.Account{}, fmt.Errorf("%w: ID %s", forge.ErrNoAccount, id)
+	}
+	return forge.Account{ID: id, Login: login}, nil
 }
 
 func (f *Forge) Endpoint() forge.Endpoint {
