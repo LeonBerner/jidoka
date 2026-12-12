@@ -383,6 +383,14 @@ the pages only render them.
   went (`model_steps`, matched on step, harness and model).
 - **Automations** lists what an automation runs, when, its last job and Run.
 
+While the factory directory differs from the live factory, Pipelines, Agents, Automations and Evals open on it, and a
+pipeline's page does while the changes touch that pipeline (`FactoryChanges` in `src/factory/factory-changes.tsx`). It
+is drawn as a draft: the surface with a dashed hairline and no hue, because nothing in it runs yet. It names the
+changed files, then **View diff**, a dialog with each file's diff from the live factory in mono, and for an admin
+**Reload**. Files that do not load turn Reload off and say why, as a Problem; a control plane split into roles says to
+restart it instead. A reload's outcome takes the changes' place as a Notice: what it applied, done, or attention when a
+setting waits for a restart.
+
 Settings has no factory page.
 
 ### Settings

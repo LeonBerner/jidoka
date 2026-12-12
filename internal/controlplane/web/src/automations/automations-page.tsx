@@ -7,6 +7,7 @@ import { AutomationService, type Automation } from "@/gen/jidoka/v1/automations_
 import type { Runner } from "@/gen/jidoka/v1/runners_pb";
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import { onlineHarnessSet } from "../automations";
+import { FactoryChanges } from "../factory/factory-changes";
 import { errorText, pollEvery, useRetry, useWrite } from "../query";
 import { AutomationEditorDialog } from "./automation-editor-dialog";
 import { AutomationList } from "./automation-list";
@@ -98,6 +99,7 @@ export function AutomationsPage({ runners = [], role = UserRole.ADMIN }: { runne
       <h1 className="text-lg font-medium text-balance">Automations</h1>
       {canRun && <Button variant="primary" onClick={() => setCreateOpen(true)}><Plus aria-hidden="true" />New automation</Button>}
     </header>
+    <FactoryChanges role={role} />
     <AutomationsView
       runners={runners}
       role={role}

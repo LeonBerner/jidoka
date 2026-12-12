@@ -7,12 +7,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "@/components/ui/table";
 import { TextLink } from "@/components/ui/text-link";
 import { AgentService } from "@/gen/jidoka/v1/agents_pb";
+import { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import { harnessLabel } from "../agents";
 import { HarnessMark } from "../harness-mark";
 import { errorText, useRetry } from "../query";
 import { pipelineHref } from "../routes";
 import { sentence } from "../settings";
 import { agentRows, factoryDays, type AgentRow, type AgentSteps } from "./factory";
+import { FactoryChanges } from "./factory-changes";
 import { FactoryPage, FigureCell, useFigures } from "./page";
 
 const num = "text-right";
@@ -76,7 +78,7 @@ function NoAgents() {
 
 // AgentsPage is every agent in the factory: the harness and model it runs
 // on, the steps that run it, and how those steps went.
-export function AgentsPage() {
+export function AgentsPage({ role = UserRole.ADMIN }: { role?: UserRole }) {
   const listed = useQuery(AgentService.method.listAgents);
   const figures = useFigures();
   const { retry, retrying } = useRetry(() => Promise.all([listed.refetch(), figures.refetch()]));
@@ -88,6 +90,7 @@ export function AgentsPage() {
     title="Agents"
     sub={<p>Each agent picks a harness, a model and a prompt for the steps that name it, from <Code>factory/agents/</Code>. Figures cover the last {factoryDays} days.</p>}
   >
+    <FactoryChanges role={role} />
     {error && <ErrorBanner message={error} onRetry={retry} retrying={retrying} />}
     {!rows && !listed.error && <AgentsSkeleton />}
     {rows && (rows.length ? <AgentTable rows={rows} loading={figures.isPending} /> : <NoAgents />)}

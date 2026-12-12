@@ -1,0 +1,44 @@
+{
+  "description": "The detailed factory with three files in the factory directory not yet reloaded: a changed agent, a changed pipeline and a new prompt, which touch two pipelines.",
+  "extends": "pipelines-detail",
+  "responses": {
+    "GET /api/jidoka.v1.PipelineService/GetFactoryChanges": {
+      "body": {
+        "files": [
+          {
+            "path": "agents/review.md",
+            "kind": "FACTORY_FILE_CHANGE_KIND_CHANGED",
+            "diff": "--- live/agents/review.md\n+++ candidate/agents/review.md\n@@ -1,6 +1,6 @@\n ---\n-harness: codex\n-model: gpt-5-codex\n+harness: claude\n+model: opus\n ---\n Review the branch against the issue. Name each problem with its file and line,\n and say whether it blocks the merge.\n"
+          },
+          {
+            "path": "pipelines/default.yaml",
+            "kind": "FACTORY_FILE_CHANGE_KIND_CHANGED",
+            "diff": "--- live/pipelines/default.yaml\n+++ candidate/pipelines/default.yaml\n@@ -9,6 +9,10 @@\n   - name: implement\n     agent: implement\n\n+  - name: review\n+    timeout: 15m\n+    agent: review\n+\n   - name: publish\n     timeout: 10m\n     run: publish.sh\n"
+          },
+          {
+            "path": "prompts/plan.md",
+            "kind": "FACTORY_FILE_CHANGE_KIND_ADDED",
+            "diff": "--- live/prompts/plan.md\n+++ candidate/prompts/plan.md\n@@ -0,0 +1,4 @@\n+Before you change any code, write the plan as a short list: the files you will\n+touch, the order, and how you will know each step worked.\n+\n+Keep the plan under ten lines.\n"
+          }
+        ],
+        "pipelines": [
+          "default",
+          "neon",
+          "reviewed",
+          "schema-change",
+          "web"
+        ],
+        "candidate": "9b20e41c7d3a5f6e8b1c2d4e6f8a0b2c4d6e8f0a1b3c5d7e9f1a3b5c7d9e1f3a"
+      }
+    },
+    "POST /api/jidoka.v1.PipelineService/Reload": {
+      "body": {
+        "changed": [
+          "pipeline updated: default",
+          "agent updated: review",
+          "prompt added: plan.md"
+        ]
+      }
+    }
+  }
+}

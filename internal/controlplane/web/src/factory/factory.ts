@@ -3,7 +3,7 @@
 // classed and previewed, and the words the pages say. Pure, so it can be
 // tested apart from the pages.
 import type { Agent } from "@/gen/jidoka/v1/agents_pb";
-import type { ListPipelinesResponse, Pipeline, StepDefinition } from "@/gen/jidoka/v1/pipelines_pb";
+import type { GetFactoryChangesResponse, ListPipelinesResponse, Pipeline, StepDefinition } from "@/gen/jidoka/v1/pipelines_pb";
 import type { AgentRef } from "@/gen/jidoka/v1/runners_pb";
 import { doneRate, formatCount, formatMillis, formatPercent, formatUSD, type ModelStats, type StatsGroup, type StatsView } from "../stats";
 
@@ -175,4 +175,18 @@ export function factoryUpdateLine(updates: unknown[]): string {
   return updates.length === 1
     ? "1 factory file is out of date."
     : `${updates.length} factory files are out of date.`;
+}
+
+// factoryFilesLine says how many files of the factory directory differ from
+// the live factory.
+export function factoryFilesLine(files: number): string {
+  return files === 1 ? "1 factory file changed since the last reload" : `${files} factory files changed since the last reload`;
+}
+
+// showsFactoryChanges says whether a page shows the factory directory's
+// changes: any page of the Factory while a file differs or the directory does
+// not load, and a pipeline's page only while they touch that pipeline.
+export function showsFactoryChanges(changes: GetFactoryChangesResponse | undefined, pipeline?: string): changes is GetFactoryChangesResponse {
+  if (!changes || (!changes.files.length && !changes.problem)) return false;
+  return pipeline === undefined || changes.pipelines.includes(pipeline);
 }
