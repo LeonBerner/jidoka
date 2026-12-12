@@ -186,7 +186,7 @@ test("sign in, find a job, then read what its steps printed", async () => {
 test("every page of the nav opens in the panel, lit in the nav, under its trail", async () => {
   const fixtures = loadScenario("factory");
   const api = mockApi();
-  const services = [c.AgentService, c.AutomationService, c.IdentityService, c.InsightsService, c.JobService, c.PipelineService, c.RunnerService, c.RunService, c.SetupService, c.TeamService, c.TokenService];
+  const services = [c.AgentService, c.AutomationService, c.EvalService, c.IdentityService, c.InsightsService, c.JobService, c.PipelineService, c.RunnerService, c.RunService, c.SetupService, c.TeamService, c.TokenService];
   for (const method of services.flatMap(service => service.methods.filter((method): method is DescMethodUnary => method.methodKind === "unary"))) {
     api.on(method, (_, call) => {
       const { status, body } = respond(fixtures, call.http, call.url);
@@ -207,5 +207,5 @@ test("every page of the nav opens in the panel, lit in the nav, under its trail"
   await click(query(`[data-sidebar] a[href="${navHref("evals")}"]`));
   await eventually(() => expect(query("main h1").textContent).toBe("Evals"));
   expect(trail(), "a factory page sits under its group").toStrictEqual(["Factory", "Evals"]);
-  expect(query("main [data-slot=empty-state]").textContent).toMatch(/replays past jobs with a candidate factory/);
+  await eventually(() => expect(query("main [data-eval] h2").textContent, "Evals opens on the eval that runs").toBe("Eval 9b20e41"));
 });

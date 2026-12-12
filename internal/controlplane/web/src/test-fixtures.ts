@@ -22,6 +22,7 @@ import * as tokensPb from "@/gen/jidoka/v1/tokens_pb";
 // Every generated message type, enum and schema the tests build from.
 export * from "@/gen/jidoka/v1/agents_pb";
 export * from "@/gen/jidoka/v1/automations_pb";
+export * from "@/gen/jidoka/v1/evals_pb";
 export * from "@/gen/jidoka/v1/identity_pb";
 export * from "@/gen/jidoka/v1/insights_pb";
 export * from "@/gen/jidoka/v1/jobs_pb";

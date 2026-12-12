@@ -31,22 +31,23 @@ export const groupHeadings: Partial<Record<NavGroup, string>> = { factory: "Fact
 // Settings are in the top bar instead, so the bar keeps five.
 export const phoneBarPages: NavPage[] = ["home", "jobs", "pipelines", "runners", "insights"];
 
-// View is what a route shows: a page of the nav, one job, one pipeline, or
-// the new job form.
-export type View = NavPage | "job" | "pipeline" | "new";
+// View is what a route shows: a page of the nav, one job, one pipeline, one
+// eval, or the new job form.
+export type View = NavPage | "job" | "pipeline" | "eval" | "new";
 
 // Route is where an address points: the view to show, the job it opens, for
-// Settings the page, the pipeline it opens or starts a job on, and for the new
-// job form the job it starts from.
-export type Route = { view: View; jobID: string; page?: string; pipeline?: string; from?: string };
+// Settings the page, the pipeline it opens or starts a job on, the eval it
+// opens, and for the new job form the job it starts from.
+export type Route = { view: View; jobID: string; page?: string; pipeline?: string; eval?: string; from?: string };
 
 // views are the views an address names by itself: every page of the nav, and
 // the new job form. A job and a Settings page are named under theirs.
 const views = new Set<string>([...navigation.map(item => item.page), "new"]);
 
 // #/<page> opens a page of the nav, #/jobs/<id> opens one job,
-// #/pipelines/<name> one pipeline, #/new starts a job, #/new?from=<id> starts
-// one like that job, #/new?pipeline=<name> one on that pipeline, and
+// #/pipelines/<name> one pipeline, #/evals/<name> Evals on one eval, #/new
+// starts a job, #/new?from=<id> starts one like that job,
+// #/new?pipeline=<name> one on that pipeline, and
 // #/settings/<page> shows one page of settings, such as
 // #/settings/integrations/github. #/, and any address the app does not know,
 // opens Home.
@@ -62,6 +63,13 @@ export function routeFromHash(hash: string, role: UserRole = UserRole.ADMIN): Ro
       return { view: "pipeline", jobID: "", pipeline: decodeURIComponent(value.slice(10)) };
     } catch {
       return { view: "pipelines", jobID: "" };
+    }
+  }
+  if (value.startsWith("evals/") && value.slice(6)) {
+    try {
+      return { view: "eval", jobID: "", eval: decodeURIComponent(value.slice(6)) };
+    } catch {
+      return { view: "evals", jobID: "" };
     }
   }
   if (value.startsWith("jobs/") && value.slice(5)) {
@@ -110,6 +118,17 @@ export function pipelineHref(name: string): string {
   return `#/pipelines/${encodeURIComponent(name)}`;
 }
 
+// evalHref opens Evals on one eval.
+export function evalHref(name: string): string {
+  return `#/evals/${encodeURIComponent(name)}`;
+}
+
+// shortEvalName is an eval's name as the app shows it: the first seven
+// characters of its candidate's hash, as git shortens a commit.
+export function shortEvalName(name: string): string {
+  return name.slice(0, 7);
+}
+
 export function settingsHref(page: string): string {
   return `#/settings/${page}`;
 }
@@ -120,9 +139,10 @@ export function navHref(page: NavPage, role: UserRole = UserRole.ADMIN): string 
 }
 
 // navPage is the nav item a route lights up: a job and the new job form are
-// part of Jobs, and a pipeline of Pipelines.
+// part of Jobs, a pipeline of Pipelines and an eval of Evals.
 export function navPage(route: Route): NavPage {
   if (route.view === "pipeline") return "pipelines";
+  if (route.view === "eval") return "evals";
   return route.view === "job" || route.view === "new" ? "jobs" : route.view;
 }
 
@@ -146,6 +166,7 @@ function settingsTrail(page = ""): Crumb[] {
 const subpages: Partial<Record<View, (route: Route) => Crumb[]>> = {
   job: route => route.jobID ? [{ label: route.jobID }] : [],
   pipeline: route => route.pipeline ? [{ label: route.pipeline }] : [],
+  eval: route => route.eval ? [{ label: shortEvalName(route.eval) }] : [],
   new: () => [{ label: "New job" }],
   settings: route => settingsTrail(route.page),
 };

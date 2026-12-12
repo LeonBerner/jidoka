@@ -14,7 +14,7 @@ import { HomePage } from "./home/home-page";
 import { inboxItems, inboxRequest } from "./inbox";
 import { AutomationsPage } from "./automations/automations-page";
 import { InsightsPage } from "./insights/insights-page";
-import { EvalsPage } from "./evals-page";
+import { EvalsPage } from "./evals/evals-page";
 import { AgentsPage } from "./factory/agents-page";
 import { PipelinePage } from "./factory/pipeline-page";
 import { PipelinesPage } from "./factory/pipelines-page";
@@ -132,7 +132,7 @@ function Workspace({ me }: { me: GetMeResponse }) {
     {route.view === "pipelines" && <PipelinesPage role={role} />}
     {route.view === "pipeline" && <PipelinePage key={route.pipeline} name={route.pipeline ?? ""} role={role} />}
     {route.view === "agents" && <AgentsPage role={role} />}
-    {route.view === "evals" && <EvalsPage role={role} />}
+    {(route.view === "evals" || route.view === "eval") && <EvalsPage role={role} name={route.eval} />}
     {route.view === "settings" && <SettingsPage page={route.page ?? ""} me={me} role={role} />}
     {route.view === "runners" && <RunnersPage runners={runners} queue={fleet.data?.queue} loaded={fleet.data !== undefined} error={errorText(fleet.error)} role={role} onRetry={() => fleet.refetch()} />}
     <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} role={role} inbox={items} />

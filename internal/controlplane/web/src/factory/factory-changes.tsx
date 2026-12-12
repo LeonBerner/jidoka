@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@connectrpc/connect-query";
-import { Layers, LoaderCircle } from "lucide-react";
+import { FlaskConical, Layers, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Code } from "@/components/ui/code";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
@@ -11,6 +11,7 @@ import { AgentService } from "@/gen/jidoka/v1/agents_pb";
 import { AutomationService } from "@/gen/jidoka/v1/automations_pb";
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import { FactoryFileChangeKind, PipelineService, type FactoryFileChange, type GetFactoryChangesResponse, type ReloadResponse } from "@/gen/jidoka/v1/pipelines_pb";
+import { RunEvalDialog } from "../evals/run-eval-dialog";
 import { errorText, useWrite } from "../query";
 import { sentence } from "../settings";
 import { factoryFilesLine, showsFactoryChanges } from "./factory";
@@ -54,11 +55,14 @@ function ReloadOutcome({ outcome }: { outcome: ReloadResponse }) {
 
 // ChangesBanner is the factory directory's changes, drawn as a draft: a dashed
 // hairline and no hue, since nothing in it runs yet. Its buttons are View diff
-// for anyone, and Reload for an admin while the files load and one process
-// holds the whole control plane.
+// for anyone, then Run eval and Reload for an admin while the files load and
+// one process holds the whole control plane. Run eval also needs a pipeline
+// the changes touch, whose jobs it replays.
 function ChangesBanner({ changes, admin, reloading, onReload }: { changes: GetFactoryChangesResponse; admin: boolean; reloading: boolean; onReload: () => void }) {
-  const { files, problem, restartToApply } = changes;
+  const { files, problem, pipelines, restartToApply } = changes;
+  const [evaluating, setEvaluating] = useState(false);
   const title = files.length ? factoryFilesLine(files.length) : "The factory directory doesn’t load";
+  const acts = admin && !restartToApply;
   return <section data-factory-changes aria-label="Factory changes" className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-3 rounded-container border border-dashed border-border-strong bg-background-surface px-4 py-3">
     <div className="flex min-w-0 grow basis-80 items-start gap-2">
       <span className="flex h-5 shrink-0 items-center"><Layers className="size-(--size-icon-md) text-text-secondary" aria-hidden="true" /></span>
@@ -66,6 +70,7 @@ function ChangesBanner({ changes, admin, reloading, onReload }: { changes: GetFa
         <p className="font-medium text-balance">{title}</p>
         {files.length > 0 && <ChangedPaths files={files} />}
         {problem && <Problem state="stopped">{files.length ? "These files don’t load, so they can’t be reloaded. " : ""}{sentence(problem)}</Problem>}
+        {acts && !problem && !pipelines.length && <p className="text-sm text-text-secondary">These changes touch no pipeline, so an eval has no job to replay.</p>}
         {restartToApply && <Problem>This control plane runs as separate processes, and a reload would reach only one. Restart them to apply the changes.</Problem>}
       </div>
     </div>
@@ -74,7 +79,11 @@ function ChangesBanner({ changes, admin, reloading, onReload }: { changes: GetFa
         <DialogTrigger asChild><Button size="sm">View diff</Button></DialogTrigger>
         <FactoryDiffDialog files={files} />
       </Dialog>}
-      {admin && !restartToApply && <Button size="sm" onClick={onReload} disabled={reloading || Boolean(problem)} aria-busy={reloading || undefined}>
+      {acts && <Dialog open={evaluating} onOpenChange={setEvaluating}>
+        <DialogTrigger asChild><Button size="sm" disabled={Boolean(problem) || !pipelines.length}><FlaskConical aria-hidden="true" />Run eval</Button></DialogTrigger>
+        <RunEvalDialog pipelines={pipelines} onStarted={() => setEvaluating(false)} />
+      </Dialog>}
+      {acts && <Button size="sm" onClick={onReload} disabled={reloading || Boolean(problem)} aria-busy={reloading || undefined}>
         {reloading && <LoaderCircle className="motion-safe:animate-spin-running" aria-hidden="true" />}
         {reloading ? "Reloading" : "Reload"}
       </Button>}
