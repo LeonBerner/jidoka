@@ -292,8 +292,9 @@ the page:
       has waited longest is on top. Each has its question, an optional reason, and Approve and Deny, which send the
       same request as the job page.
    3. Every pull request held for a person to merge, for the same roles: a job whose pull request is ready and does
-      not wait for its checks. Each has the merge gate’s risk and reason, and a link to the pull request. The one
-      that has waited longest is on top.
+      not wait for its checks. Each has the merge gate’s risk and reason, and a link to the pull request. One the
+      merge gate judged also has **Merge**, which opens the job page’s merge dialog. The one that has waited longest
+      is on top.
    4. Every job they started that failed in the last 7 days, newest first, with the step it stopped at and why. A
       job’s `created_by` is matched against the GitHub login, or the token name for a token. After a week a failure
       leaves the inbox. The Jobs list’s Failed filter still has it.
@@ -361,6 +362,9 @@ the run's, so it says so and every agent step of the run shows the same one; on 
 off. A tab the picked step does not have shows its log. Until a person picks a step, the panel shows the one
 running, waiting on a person or that stopped the latest run. A decision comes before both, a gate to approve or a
 pull request held for a person, so on a phone it leads the page, and picking a step brings the panel into view. A
+held pull request the merge gate judged has **Merge**, the panel’s primary button. It opens a dialog that says why
+the pull request waits, in Jidoka’s words, beside the merge gate’s verdict, and its **Merge pull request** stays off
+until that reason is read. A merge the forge refuses keeps the dialog open with the forge’s reason. A
 queued job has **Why it waits** there instead: one row for each thing that holds it back (no runner online, what the
 closest runner lacks, its project cap, busy runners, a retry's backoff), with the attention lamp when a person has
 to fix it and the queued lamp when it clears by itself, then **See runners** and when the job fails if no runner

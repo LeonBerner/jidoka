@@ -40,6 +40,7 @@ const (
 	JobCancelled    Type = "job.cancelled"
 	JobRunAgain     Type = "job.run_again"
 	PRSeen          Type = "pr.seen"
+	PRMerged        Type = "pr.merged"
 	ChecksSeen      Type = "checks.seen"
 	StewardRequeued Type = "steward.requeued"
 )
@@ -191,6 +192,15 @@ type PullRequest struct {
 	State  string `json:"state"`
 }
 
+// Merged is a person merging the job's pull request from Jidoka, with Jidoka's
+// token, at the head the merge gate judged. The actor is the person. The job
+// moves when Jidoka sees the merge, in the pr.seen event that follows.
+type Merged struct {
+	Move
+	Number int    `json:"number"`
+	Head   string `json:"head"`
+}
+
 // Checks is one look at the checks of a pull request the job waits to ship.
 type Checks struct {
 	Move
@@ -219,6 +229,7 @@ func (TimedOut) Type() Type    { return GateTimedOut }
 func (Cancelled) Type() Type   { return JobCancelled }
 func (RunAgain) Type() Type    { return JobRunAgain }
 func (PullRequest) Type() Type { return PRSeen }
+func (Merged) Type() Type      { return PRMerged }
 func (Checks) Type() Type      { return ChecksSeen }
 func (Requeued) Type() Type    { return StewardRequeued }
 
@@ -234,5 +245,6 @@ func (TimedOut) Version() int    { return 1 }
 func (Cancelled) Version() int   { return 1 }
 func (RunAgain) Version() int    { return 1 }
 func (PullRequest) Version() int { return 1 }
+func (Merged) Version() int      { return 1 }
 func (Checks) Version() int      { return 1 }
 func (Requeued) Version() int    { return 1 }

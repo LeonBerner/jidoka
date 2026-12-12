@@ -378,6 +378,25 @@ curl -sS -X POST "$JIDOKA_URL/api/jidoka.v1.JobService/ApproveGate" \
 {"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_CANCELLED", "repository": "owner/name", "pipeline": "deploy"}}
 ```
 
+`jidoka.v1.JobService/MergePullRequest` merges a job's pull request that waits for a person (`JOB_STATE_PR_READY`
+without `pullRequest.waitsForChecks`), when the merge gate judged it. Jidoka merges with its own token, at the head
+commit the merge gate judged, so the forge's rules apply to it as to any merge Jidoka makes. The job's history and a
+comment on the pull request say who merged it. The answer is the job still in review: it ends `JOB_STATE_DONE` once
+Jidoka sees the merge, as after a merge on the forge. `GetJob` says why the pull request waits in `hold`. It fails with
+`failed_precondition` when the pull request does not wait for a person, no merge gate judged it, commits were pushed
+after it did, or the forge refuses the merge (its reason follows), and with `unavailable` when the forge cannot be
+reached.
+
+<!-- jidoka.v1.JobService/MergePullRequest request -->
+```json
+{"jobId": "j_cc205867de0efc0e"}
+```
+
+<!-- jidoka.v1.JobService/MergePullRequest response -->
+```json
+{"job": {"id": "j_cc205867de0efc0e", "title": "Drop the legacy region column.", "state": "JOB_STATE_PR_READY", "repository": "owner/name", "pipeline": "default", "pullRequest": {"number": 42, "state": "PULL_REQUEST_STATE_OPEN", "url": "https://github.com/owner/name/pull/42"}}}
+```
+
 `jidoka.v1.JobService/CancelJob` stops a job that has not ended, or that holds a pull request for review. The pull request stays open.
 It fails with `failed_precondition` for a job that ended.
 

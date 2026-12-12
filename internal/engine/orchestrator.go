@@ -28,6 +28,8 @@ func (e *Engine) Signal(ctx context.Context, jobID string, signal orchestrator.S
 		return e.Store.RerunFromStep(ctx, jobID, s.By, s.FromStep)
 	case orchestrator.Reply:
 		return e.Store.Reply(ctx, jobID, s.By, s.Comments)
+	case orchestrator.Merged:
+		return e.Store.RecordMerge(ctx, jobID, s.By, s.Number, s.Head)
 	}
 	return jobstore.Job{}, fmt.Errorf("unknown signal %T", signal)
 }

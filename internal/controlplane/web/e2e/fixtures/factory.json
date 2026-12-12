@@ -6400,7 +6400,8 @@
           {
             "name": "merge"
           }
-        ]
+        ],
+        "hold": "Left open: merge gate requires human review (medium risk): Touches the delivery retry query that billing reconciliation also reads. The change looks right, but someone who owns billing should confirm the new index is used. https://github.com/acme/web/pull/1287"
       }
     },
     "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"j_rate_limit\"}": {
@@ -10221,6 +10222,33 @@
             "decidedBy": "mlindqvist",
             "decidedAt": "2026-06-01T12:00:00Z",
             "decision": "GATE_DECISION_DENIED"
+          }
+        }
+      }
+    },
+    "POST /api/jidoka.v1.JobService/MergePullRequest {\"jobId\":\"j_review\"}": {
+      "body": {
+        "job": {
+          "id": "j_review",
+          "title": "Show retry counts on the webhook deliveries table",
+          "state": "JOB_STATE_PR_READY",
+          "repository": "acme/web",
+          "pipeline": "default",
+          "source": "linear",
+          "sourceUrl": "https://linear.app/acme/issue/WEB-913/show-retry-counts-on-the-webhook-deliveries-table",
+          "createdBy": "priya@acme.dev",
+          "createdAt": "2026-06-01T10:31:09Z",
+          "updatedAt": "2026-06-01T10:58:20Z",
+          "pullRequest": {
+            "number": 1287,
+            "state": "PULL_REQUEST_STATE_OPEN",
+            "stateChangedAt": "2026-06-01T10:55:09Z",
+            "url": "https://github.com/acme/web/pull/1287"
+          },
+          "mergeGate": {
+            "decision": "MERGE_DECISION_HUMAN_REVIEW",
+            "risk": "MERGE_RISK_MEDIUM",
+            "reason": "Touches the delivery retry query that billing reconciliation also reads. The change looks right, but someone who owns billing should confirm the new index is used."
           }
         }
       }

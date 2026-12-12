@@ -17,7 +17,8 @@ import (
 const (
 	// DeliverTrigger starts a linked job. Its payload is a Trigger.
 	DeliverTrigger = "trigger"
-	// DeliverMessage is Jidoka's message on a job's issue. Its payload is an IssueMessage.
+	// DeliverMessage is Jidoka's comment on a job's issue or pull request. Its payload is an
+	// IssueMessage.
 	DeliverMessage = "message"
 	// DeliverWebhook tells notify.webhook that a job needs a person. Its payload is a Notice.
 	DeliverWebhook = "webhook"
@@ -44,7 +45,8 @@ type TraceMessage struct {
 // that merged is never moved back to In Progress by a late start.
 var orderedKinds = []string{DeliverTracker}
 
-// IssueMessage is a message to comment on a job's issue.
+// IssueMessage is a comment on a job's issue, or on its pull request, which a forge numbers
+// as an issue.
 type IssueMessage struct {
 	Repo   string `json:"repo"`
 	Number int    `json:"number"`

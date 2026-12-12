@@ -185,6 +185,16 @@ type ChecksSeen struct {
 	MergeTriggers bool
 }
 
+// Merged is a person merging the job's pull request, Number, from Jidoka, at
+// Head, the commit the merge gate judged. The forge has merged it already, so
+// a job that has that pull request takes it whatever it is doing, and moves
+// only when Jidoka sees the merge (PRSeen), as after a merge on the forge.
+type Merged struct {
+	By     string
+	Number int
+	Head   string
+}
+
 // StewardRequeue is PR Steward running a shipping job again to fix a failed
 // check or a merge conflict, with Prompt saying what to fix.
 type StewardRequeue struct {
@@ -208,4 +218,5 @@ func (Cancel) String() string         { return "cancel" }
 func (RunAgain) String() string       { return "run again" }
 func (PRSeen) String() string         { return "pull request seen" }
 func (ChecksSeen) String() string     { return "checks seen" }
+func (Merged) String() string         { return "merged by a person" }
 func (StewardRequeue) String() string { return "steward requeue" }

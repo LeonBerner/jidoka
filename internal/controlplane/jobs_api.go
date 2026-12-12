@@ -201,6 +201,7 @@ func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.Ge
 		Figures:  figuresMessage(figures),
 		Steps:    pipelineSteps(pipelineStepsFrom(loaded, record.Agent, record.Harness, record.Model)),
 		Children: children,
+		Hold:     holdOf(record, entries),
 	}
 	for _, entry := range entries {
 		response.History = append(response.History, &jidokav1.HistoryEntry{

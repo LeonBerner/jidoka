@@ -265,6 +265,22 @@ var Tools = []Tool{
 		ReadOnly: false,
 	},
 	{
+		Name:        "merge_pull_request",
+		Procedure:   "/jidoka.v1.JobService/MergePullRequest",
+		Description: "MergePullRequest merges a job's pull request that waits for a person, at the head commit the merge gate judged, with Jidoka's own token. The job's log and a comment on the pull request say who merged it. The job ends once Jidoka sees the merge, as after a merge on the forge. It fails with NOT_FOUND when no job has that ID, with FAILED_PRECONDITION when the job's pull request does not wait for a person, the merge gate did not judge it, commits were pushed after it did, or the forge refuses the merge, with the forge's reason, and with UNAVAILABLE when the forge cannot be reached.",
+		InputSchema: json.RawMessage(`{
+	"additionalProperties": false,
+	"properties": {
+		"job_id": {
+			"description": "job_id identifies the job.",
+			"type": "string"
+		}
+	},
+	"type": "object"
+}`),
+		ReadOnly: false,
+	},
+	{
 		Name:        "list_automations",
 		Procedure:   "/jidoka.v1.AutomationService/ListAutomations",
 		Description: "ListAutomations returns every automation, from files and saved in Jidoka, with when each is next due and the job it started last.",

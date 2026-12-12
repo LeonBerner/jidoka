@@ -51,6 +51,10 @@ func (s *Store) record(ctx context.Context, tx transaction, job Job, next jobs.J
 			if job.IssueNumber != 0 {
 				owed = append(owed, outbound{effect: i, kind: DeliverMessage, payload: IssueMessage{Repo: job.Repo, Number: job.IssueNumber, Body: effect.Body}})
 			}
+		case jobs.PRComment:
+			if job.PRNumber != 0 {
+				owed = append(owed, outbound{effect: i, kind: DeliverMessage, payload: IssueMessage{Repo: job.Repo, Number: job.PRNumber, Body: effect.Body}})
+			}
 		case jobs.Report:
 			err = insertEntry(ctx, tx, job.ID, EntryReport, job.Agent, effect.Body, "", now)
 		case jobs.Note:

@@ -88,6 +88,19 @@ service JobService {
     option (jidoka.v1.mcp_tool) = true;
   }
 
+  // MergePullRequest merges a job's pull request that waits for a person, at
+  // the head commit the merge gate judged, with Jidoka's own token. The job's
+  // log and a comment on the pull request say who merged it. The job ends
+  // once Jidoka sees the merge, as after a merge on the forge. It fails with
+  // NOT_FOUND when no job has that ID, with FAILED_PRECONDITION when the job's
+  // pull request does not wait for a person, the merge gate did not judge it,
+  // commits were pushed after it did, or the forge refuses the merge, with the
+  // forge's reason, and with UNAVAILABLE when the forge cannot be reached.
+  rpc MergePullRequest(MergePullRequestRequest) returns (MergePullRequestResponse) {
+    option (jidoka.v1.access) = ACCESS_RUN;
+    option (jidoka.v1.mcp_tool) = true;
+  }
+
   // DeleteJob removes a job that ended, with its runs, logs and history, for
   // good. It fails with NOT_FOUND when no job has that ID.
   rpc DeleteJob(DeleteJobRequest) returns (DeleteJobResponse) {
@@ -448,6 +461,11 @@ message GetJobResponse {
   // wait says why the job has no runner yet, as a claim would decide it now.
   // It is unset unless the job is queued.
   QueueWait wait = 11;
+  // hold says why the job's pull request waits for a person, in Jidoka's
+  // words: what it said last on the job, when the run that handed the pull
+  // request over or a later look at its checks left it open. It is empty
+  // unless the pull request waits for a person.
+  string hold = 12;
 }
 
 // QueueWait is why a queued job has no runner yet.
@@ -939,6 +957,19 @@ message DenyGateRequest {
 
 // DenyGateResponse is the job after it ended.
 message DenyGateResponse {
+  // job is the job.
+  Job job = 1;
+}
+
+// MergePullRequestRequest names the job whose pull request to merge.
+message MergePullRequestRequest {
+  // job_id identifies the job.
+  string job_id = 1;
+}
+
+// MergePullRequestResponse is the job once its pull request merged. It ends
+// when Jidoka sees the merge, a moment later.
+message MergePullRequestResponse {
   // job is the job.
   Job job = 1;
 }
