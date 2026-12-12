@@ -407,6 +407,9 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	if warning := factory.WarningLine(loaded.Updates); warning != "" {
 		fmt.Fprintf(log, "jidoka: warning: %s\n", warning)
 	}
+	if warning := proxySignInWarning(jidokaConfig); warning != "" {
+		fmt.Fprintf(log, "jidoka: warning: %s\n", warning)
+	}
 	if stores.Identity != nil && publicAuthActive(jidokaConfig) {
 		if hasLegacy, err := stores.Identity.HasActiveRoleAllToken(context.Background()); err == nil && hasLegacy {
 			fmt.Fprintf(log, "jidoka: warning: active legacy role-less token(s) exist and will be rejected on this public deployment; replace them with typed operator or --runner tokens\n")

@@ -244,7 +244,7 @@ type ProxySignIn struct {
 func (p ProxySignIn) Enabled() bool { return p.Header != "" }
 
 // Check reports why the control plane cannot take the proxy's header: the
-// secret is missing or short, or no proxy is trusted. Only the control plane
+// secret is missing or short. Only the control plane
 // calls it, so CLI commands work without the secret.
 func (p ProxySignIn) Check() error {
 	if !p.Enabled() {

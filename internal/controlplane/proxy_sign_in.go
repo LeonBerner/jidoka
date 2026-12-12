@@ -27,7 +27,8 @@ type proxyClaimKey struct{}
 
 // proxyHeaders takes auth.proxy.header and Jidoka-Proxy-Secret off every
 // request, so no handler reads either. The header counts only on a request
-// from an address in server.trusted_proxies that carries the proxy's secret.
+// that carries the proxy's secret, and from an address in
+// server.trusted_proxies when that lists any.
 // The address alone proves nothing: whatever shares it connects from it too,
 // such as an agent's step on the same machine, or a peer that the software in
 // front forwards to loopback. A header that counts goes on in the request's
@@ -85,6 +86,18 @@ func senderRefusal(cfg config.Config, remoteAddr string, secrets []string) strin
 func sameSecret(sent, want string) bool {
 	got, expected := sha256.Sum256([]byte(sent)), sha256.Sum256([]byte(want))
 	return want != "" && subtle.ConstantTimeCompare(got[:], expected[:]) == 1
+}
+
+// proxySignInWarning warns at start when proxy sign-in takes the secret alone
+// while Jidoka listens beyond loopback. That is right for a proxy on this
+// machine, but a proxy on another machine should also be named in
+// server.trusted_proxies, so a leaked secret is not enough from any address
+// that reaches the port.
+func proxySignInWarning(cfg config.Config) string {
+	if !cfg.Auth.Proxy.Enabled() || len(cfg.Server.TrustedProxies) > 0 || isLoopbackListen(cfg.Server.Listen) {
+		return ""
+	}
+	return fmt.Sprintf("auth.proxy.header takes the proxy's secret from any address, since server.trusted_proxies is empty and Jidoka listens on %s; if the proxy runs on another machine, add its address to server.trusted_proxies", cfg.Server.Listen)
 }
 
 // proxyClaimIn is the proxy's claim on r, when the proxy made one.

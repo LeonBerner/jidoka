@@ -166,7 +166,9 @@ names, so nobody types a token. Set these, then restart:
 
 The control plane refuses to start without the match and the secret. The secret proves the
 proxy. If `server.trusted_proxies` lists any address, the header must also come from one of
-them. Leave it empty when the proxy runs on Jidoka's own machine. Trusting loopback there would
+them. Leave it empty when the proxy runs on Jidoka's own machine. When the proxy runs on another
+machine, list its address, so a secret that leaks is not enough on its own; Jidoka warns at start
+when the list is empty and it listens beyond loopback. Trusting loopback there would
 let every local process, agent steps included, name any address in `X-Forwarded-For`, which the
 secret does not prevent. Then set up the proxy:
 

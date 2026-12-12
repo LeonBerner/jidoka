@@ -405,3 +405,32 @@ func TestTheSecretAloneProvesTheProxyWhenNoAddressIsTrusted(t *testing.T) {
 		t.Fatalf("with nothing trusted, a local forged X-Forwarded-For counted as %s", client)
 	}
 }
+
+// With server.trusted_proxies empty the secret alone proves the proxy, which
+// is right for a proxy on this machine. Listening beyond loopback, start warns
+// that a proxy on another machine should be named too.
+func TestStartWarnsWhenTheProxysSecretCountsFromAnyAddress(t *testing.T) {
+	signIn := config.ProxySignIn{Header: "X-Forwarded-Email", Match: config.MatchEmail, Secret: proxySecret}
+	for _, tc := range []struct {
+		name    string
+		listen  string
+		trusted config.Proxies
+		proxy   config.ProxySignIn
+		warns   bool
+	}{
+		{"every address, no list", "0.0.0.0:7331", nil, signIn, true},
+		{"a port on every address, no list", ":7331", nil, signIn, true},
+		{"loopback, no list", "127.0.0.1:7331", nil, signIn, false},
+		{"every address, a list", "0.0.0.0:7331", config.Proxies{netip.MustParsePrefix("10.0.0.2/32")}, signIn, false},
+		{"proxy sign-in off", "0.0.0.0:7331", nil, config.ProxySignIn{}, false},
+	} {
+		cfg := testConfig()
+		cfg.Server.Listen = tc.listen
+		cfg.Server.TrustedProxies = tc.trusted
+		cfg.Auth.Proxy = tc.proxy
+		warning := proxySignInWarning(cfg)
+		if (warning != "") != tc.warns || (tc.warns && !strings.Contains(warning, "add its address to server.trusted_proxies")) {
+			t.Errorf("%s: warning = %q, want a warning: %v", tc.name, warning, tc.warns)
+		}
+	}
+}
