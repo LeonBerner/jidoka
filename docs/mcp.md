@@ -55,3 +55,4 @@ starts have the source `mcp`. `tools/list` has the argument schema and descripti
 | `reply_job` | `run` | Add a note for a job's next run. A job with no run going runs again at once; a run that is going goes on, and the job runs again when it ends |
 | `approve_gate` | `run` | Approve a job waiting at an approval gate, so it resumes from the next step |
 | `deny_gate` | `run` | Deny a job waiting at an approval gate, which cancels it |
+| `merge_pull_request` | `run` | Merge a job's pull request that the merge gate held for a person, at the head it judged, with Jidoka's token. `get_job`'s `hold` says why it waits. The forge's rules still apply |

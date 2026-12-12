@@ -49,6 +49,9 @@ const (
 	JobServiceApproveGateProcedure = "/jidoka.v1.JobService/ApproveGate"
 	// JobServiceDenyGateProcedure is the fully-qualified name of the JobService's DenyGate RPC.
 	JobServiceDenyGateProcedure = "/jidoka.v1.JobService/DenyGate"
+	// JobServiceMergePullRequestProcedure is the fully-qualified name of the JobService's
+	// MergePullRequest RPC.
+	JobServiceMergePullRequestProcedure = "/jidoka.v1.JobService/MergePullRequest"
 	// JobServiceDeleteJobProcedure is the fully-qualified name of the JobService's DeleteJob RPC.
 	JobServiceDeleteJobProcedure = "/jidoka.v1.JobService/DeleteJob"
 	// JobServiceWatchJobsProcedure is the fully-qualified name of the JobService's WatchJobs RPC.
@@ -99,6 +102,15 @@ type JobServiceClient interface {
 	// NOT_FOUND when no job has that ID, and with FAILED_PRECONDITION when the
 	// job does not wait at a gate.
 	DenyGate(context.Context, *connect.Request[v1.DenyGateRequest]) (*connect.Response[v1.DenyGateResponse], error)
+	// MergePullRequest merges a job's pull request that waits for a person, at
+	// the head commit the merge gate judged, with Jidoka's own token. The job's
+	// log and a comment on the pull request say who merged it. The job ends
+	// once Jidoka sees the merge, as after a merge on the forge. It fails with
+	// NOT_FOUND when no job has that ID, with FAILED_PRECONDITION when the job's
+	// pull request does not wait for a person, the merge gate did not judge it,
+	// commits were pushed after it did, or the forge refuses the merge, with the
+	// forge's reason, and with UNAVAILABLE when the forge cannot be reached.
+	MergePullRequest(context.Context, *connect.Request[v1.MergePullRequestRequest]) (*connect.Response[v1.MergePullRequestResponse], error)
 	// DeleteJob removes a job that ended, with its runs, logs and history, for
 	// good. It fails with NOT_FOUND when no job has that ID.
 	DeleteJob(context.Context, *connect.Request[v1.DeleteJobRequest]) (*connect.Response[v1.DeleteJobResponse], error)
@@ -180,6 +192,12 @@ func NewJobServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...
 			connect.WithSchema(jobServiceMethods.ByName("DenyGate")),
 			connect.WithClientOptions(opts...),
 		),
+		mergePullRequest: connect.NewClient[v1.MergePullRequestRequest, v1.MergePullRequestResponse](
+			httpClient,
+			baseURL+JobServiceMergePullRequestProcedure,
+			connect.WithSchema(jobServiceMethods.ByName("MergePullRequest")),
+			connect.WithClientOptions(opts...),
+		),
 		deleteJob: connect.NewClient[v1.DeleteJobRequest, v1.DeleteJobResponse](
 			httpClient,
 			baseURL+JobServiceDeleteJobProcedure,
@@ -203,17 +221,18 @@ func NewJobServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...
 
 // jobServiceClient implements JobServiceClient.
 type jobServiceClient struct {
-	createJob   *connect.Client[v1.CreateJobRequest, v1.CreateJobResponse]
-	listJobs    *connect.Client[v1.ListJobsRequest, v1.ListJobsResponse]
-	getJob      *connect.Client[v1.GetJobRequest, v1.GetJobResponse]
-	cancelJob   *connect.Client[v1.CancelJobRequest, v1.CancelJobResponse]
-	rerunJob    *connect.Client[v1.RerunJobRequest, v1.RerunJobResponse]
-	replyJob    *connect.Client[v1.ReplyJobRequest, v1.ReplyJobResponse]
-	approveGate *connect.Client[v1.ApproveGateRequest, v1.ApproveGateResponse]
-	denyGate    *connect.Client[v1.DenyGateRequest, v1.DenyGateResponse]
-	deleteJob   *connect.Client[v1.DeleteJobRequest, v1.DeleteJobResponse]
-	watchJobs   *connect.Client[v1.WatchJobsRequest, v1.WatchJobsResponse]
-	watchJob    *connect.Client[v1.WatchJobRequest, v1.WatchJobResponse]
+	createJob        *connect.Client[v1.CreateJobRequest, v1.CreateJobResponse]
+	listJobs         *connect.Client[v1.ListJobsRequest, v1.ListJobsResponse]
+	getJob           *connect.Client[v1.GetJobRequest, v1.GetJobResponse]
+	cancelJob        *connect.Client[v1.CancelJobRequest, v1.CancelJobResponse]
+	rerunJob         *connect.Client[v1.RerunJobRequest, v1.RerunJobResponse]
+	replyJob         *connect.Client[v1.ReplyJobRequest, v1.ReplyJobResponse]
+	approveGate      *connect.Client[v1.ApproveGateRequest, v1.ApproveGateResponse]
+	denyGate         *connect.Client[v1.DenyGateRequest, v1.DenyGateResponse]
+	mergePullRequest *connect.Client[v1.MergePullRequestRequest, v1.MergePullRequestResponse]
+	deleteJob        *connect.Client[v1.DeleteJobRequest, v1.DeleteJobResponse]
+	watchJobs        *connect.Client[v1.WatchJobsRequest, v1.WatchJobsResponse]
+	watchJob         *connect.Client[v1.WatchJobRequest, v1.WatchJobResponse]
 }
 
 // CreateJob calls jidoka.v1.JobService.CreateJob.
@@ -254,6 +273,11 @@ func (c *jobServiceClient) ApproveGate(ctx context.Context, req *connect.Request
 // DenyGate calls jidoka.v1.JobService.DenyGate.
 func (c *jobServiceClient) DenyGate(ctx context.Context, req *connect.Request[v1.DenyGateRequest]) (*connect.Response[v1.DenyGateResponse], error) {
 	return c.denyGate.CallUnary(ctx, req)
+}
+
+// MergePullRequest calls jidoka.v1.JobService.MergePullRequest.
+func (c *jobServiceClient) MergePullRequest(ctx context.Context, req *connect.Request[v1.MergePullRequestRequest]) (*connect.Response[v1.MergePullRequestResponse], error) {
+	return c.mergePullRequest.CallUnary(ctx, req)
 }
 
 // DeleteJob calls jidoka.v1.JobService.DeleteJob.
@@ -313,6 +337,15 @@ type JobServiceHandler interface {
 	// NOT_FOUND when no job has that ID, and with FAILED_PRECONDITION when the
 	// job does not wait at a gate.
 	DenyGate(context.Context, *connect.Request[v1.DenyGateRequest]) (*connect.Response[v1.DenyGateResponse], error)
+	// MergePullRequest merges a job's pull request that waits for a person, at
+	// the head commit the merge gate judged, with Jidoka's own token. The job's
+	// log and a comment on the pull request say who merged it. The job ends
+	// once Jidoka sees the merge, as after a merge on the forge. It fails with
+	// NOT_FOUND when no job has that ID, with FAILED_PRECONDITION when the job's
+	// pull request does not wait for a person, the merge gate did not judge it,
+	// commits were pushed after it did, or the forge refuses the merge, with the
+	// forge's reason, and with UNAVAILABLE when the forge cannot be reached.
+	MergePullRequest(context.Context, *connect.Request[v1.MergePullRequestRequest]) (*connect.Response[v1.MergePullRequestResponse], error)
 	// DeleteJob removes a job that ended, with its runs, logs and history, for
 	// good. It fails with NOT_FOUND when no job has that ID.
 	DeleteJob(context.Context, *connect.Request[v1.DeleteJobRequest]) (*connect.Response[v1.DeleteJobResponse], error)
@@ -390,6 +423,12 @@ func NewJobServiceHandler(svc JobServiceHandler, opts ...connect.HandlerOption) 
 		connect.WithSchema(jobServiceMethods.ByName("DenyGate")),
 		connect.WithHandlerOptions(opts...),
 	)
+	jobServiceMergePullRequestHandler := connect.NewUnaryHandler(
+		JobServiceMergePullRequestProcedure,
+		svc.MergePullRequest,
+		connect.WithSchema(jobServiceMethods.ByName("MergePullRequest")),
+		connect.WithHandlerOptions(opts...),
+	)
 	jobServiceDeleteJobHandler := connect.NewUnaryHandler(
 		JobServiceDeleteJobProcedure,
 		svc.DeleteJob,
@@ -426,6 +465,8 @@ func NewJobServiceHandler(svc JobServiceHandler, opts ...connect.HandlerOption) 
 			jobServiceApproveGateHandler.ServeHTTP(w, r)
 		case JobServiceDenyGateProcedure:
 			jobServiceDenyGateHandler.ServeHTTP(w, r)
+		case JobServiceMergePullRequestProcedure:
+			jobServiceMergePullRequestHandler.ServeHTTP(w, r)
 		case JobServiceDeleteJobProcedure:
 			jobServiceDeleteJobHandler.ServeHTTP(w, r)
 		case JobServiceWatchJobsProcedure:
@@ -471,6 +512,10 @@ func (UnimplementedJobServiceHandler) ApproveGate(context.Context, *connect.Requ
 
 func (UnimplementedJobServiceHandler) DenyGate(context.Context, *connect.Request[v1.DenyGateRequest]) (*connect.Response[v1.DenyGateResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("jidoka.v1.JobService.DenyGate is not implemented"))
+}
+
+func (UnimplementedJobServiceHandler) MergePullRequest(context.Context, *connect.Request[v1.MergePullRequestRequest]) (*connect.Response[v1.MergePullRequestResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("jidoka.v1.JobService.MergePullRequest is not implemented"))
 }
 
 func (UnimplementedJobServiceHandler) DeleteJob(context.Context, *connect.Request[v1.DeleteJobRequest]) (*connect.Response[v1.DeleteJobResponse], error) {
