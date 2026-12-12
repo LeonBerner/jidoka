@@ -22,6 +22,8 @@ export const screens = [
   { name: "jobs", hash: "#/jobs", themes },
   // Job detail is on the tokens, so every state of it is shot in both themes.
   { name: "job-running", hash: "#/jobs/j_running", themes },
+  // The running agent step read as its transcript.
+  { name: "job-running-transcript", hash: "#/jobs/j_running", tab: "Transcript", shows: "[data-transcript]", themes },
   { name: "job-queued", hash: "#/jobs/j_queued", themes },
   { name: "job-gate", hash: "#/jobs/j_gate", themes },
   { name: "job-review", hash: "#/jobs/j_review", themes },

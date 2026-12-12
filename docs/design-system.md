@@ -352,8 +352,10 @@ so the browser can fold its own bars away as you read.
 A job reads as runs, then steps, then what the picked step did. Under the title and its facts, the runs column lists
 every run, newest first: the latest and the one whose step is shown are open, with their steps as a timeline (state
 icon, name, agent, time), and each other run is one line that says how it ended. A merge gate run is named as one,
-and linked jobs sit under the runs. Beside them, the step panel shows the picked step: **Log**, what it printed, and
-**Changes**, the patch its run kept when it could not push. Until a person picks a step, the panel shows the one
+and linked jobs sit under the runs. Beside them, the step panel shows the picked step: **Log**, what it printed;
+**Transcript**, on a step an agent ran, the same log read as the agent's messages, its tool calls (the verb, then what
+it acted on in mono, and why a call failed under it) and how it ended; and **Changes**, the patch its run kept when it
+could not push. A tab the picked step does not have shows its log. Until a person picks a step, the panel shows the one
 running, waiting on a person or that stopped the latest run. A decision comes before both, a gate to approve or a
 pull request held for a person, so on a phone it leads the page, and picking a step brings the panel into view.
 `src/job/runs.ts` holds the pick and the order of the runs.

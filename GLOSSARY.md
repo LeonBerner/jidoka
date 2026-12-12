@@ -140,6 +140,12 @@ the principles that changed a decision, the checks it ran, and the screens it ch
 request shows it.
 _Avoid_: trace, plan
 
+**Transcript**:
+An agent step's log read as what the agent did: what it said, each tool call with what it acted
+on and why it failed, and how it ended. The job page reads it from the log, which is all Jidoka
+keeps of an agent's stream.
+_Avoid_: trace, conversation, raw stream
+
 **Screenshots ref**:
 `refs/jidoka/screenshots/<job id>`, which holds the screenshots of the screens a job changed, so
 its pull request can show them without carrying them in its diff. It is not a branch, and it is
