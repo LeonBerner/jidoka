@@ -32,8 +32,14 @@ and the Agent Client Protocol (ACP) client that runs a harness through its adapt
   by these names. A new harness goes in the `harnesses` map.
 - A formatter passes any line it does not know through unchanged
   (`TestFormatPassesOtherOutputThrough`), and `Run` keeps the agent's exit code.
-- Action lines start with `ActionPrefix`. The web app has the same constant in
-  `internal/controlplane/web/src/step-log.ts`; change both together.
+- The step log is the agent's transcript, and no raw harness stream leaves the runner. A stream
+  holds tool input and output (file contents, command output, perhaps secrets) and outgrows the
+  64 KiB a step keeps, so the formatter's lines are all Jidoka keeps of it. The job page's
+  Transcript tab reads those lines (`internal/controlplane/web/src/transcript.ts`): the start
+  line (`<harness> started`, then ` with <model>` when known), the agent's text, an action line
+  per call (`ActionPrefix`, a verb, then what it acted on), `  failed…` under a call that failed,
+  and the summary (`Finished …` or `Stopped …`). `step-log.ts` has `ActionPrefix` too. Change a
+  line's shape in both places together.
 - `Run` adds to `usage.json` rather than replacing it, so a step that runs two agents reports
   both (`TestRunAddsUpEveryAgentInAStep`). `internal/runner` reads and removes it after the step, within its own 1 MiB bound, not the
   64 KiB of a control file.

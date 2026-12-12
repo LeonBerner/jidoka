@@ -61,7 +61,8 @@ Settings (stored in the `projects` table, active with no restart). Edits to `con
 
 A job page reads as runs, then steps, then what the picked step did: every run, newest first,
 with its steps and each step's state (including `waiting` on a gate and `Held` on `merge` when
-waiting for a person), and beside them the picked step's live log and the change its run kept.
+waiting for a person), and beside them the picked step's live log, an agent step's transcript
+(its log read as messages and tool calls), and the change its run kept.
 A decision comes first: a **Gate** panel with the gate's message, safe `<pre>` details, and
 **Approve** / **Deny** controls (for `admin`/`member` roles), or a pull request the merge gate
 held for a person. Parent and direct child job links sit under the runs. **Run again** adds an

@@ -13,6 +13,7 @@ import { Changes } from "./changes";
 import { runLabel, type StepTab } from "./runs";
 import { LogSkeleton, StepLog } from "./step";
 import { stepAndon, stepWords } from "./states";
+import { Transcript } from "./transcript";
 
 // wordTones colour a step's state word where a person should look.
 const wordTones: Partial<Record<AndonState, string>> = {
@@ -49,10 +50,11 @@ function StepSummary({ step, now, jobId, rerunFrom }: { step: StepView; now: num
   </div>;
 }
 
-// StepOutput is what the step printed, as it prints it. Until its run's
-// events are read, a step may not know it has started. A gate prints nothing,
-// so its summary is all it has.
-function StepOutput({ step, loaded }: { step: StepView; loaded: boolean }) {
+// StepOutput is what the step printed, as it prints it or read as a
+// transcript. Until its run's events are read, a step may not know it has
+// started. A gate prints nothing, so its summary is all it has.
+function StepOutput({ step, loaded, read }: { step: StepView; loaded: boolean; read: Reading }) {
+  if (step.output && read === "transcript") return <Transcript output={step.output} trimmed={step.trimmed} label={`Transcript of ${step.name}`} />;
   if (step.output) return <StepLog text={step.output} trimmed={step.trimmed} label={`Output of ${step.name}`} />;
   if (!loaded && step.state !== "skipped") return <LogSkeleton />;
   const quiet = quietNotes[step.state];
@@ -61,7 +63,13 @@ function StepOutput({ step, loaded }: { step: StepView; loaded: boolean }) {
   return <p data-step-quiet className="text-sm text-text-secondary">This step printed nothing.</p>;
 }
 
-// StepPanel is what the picked step did: its log, or the change its run kept.
+// Reading is how the panel shows what a step printed: as it printed it, or,
+// for an agent step, as the agent's transcript.
+type Reading = Extract<StepTab, "log" | "transcript">;
+
+// StepPanel is what the picked step did: its log, an agent step's transcript,
+// or the change its run kept. A tab the picked step does not have shows its
+// log.
 export function StepPanel({ view, step, tab, onTab, now, loaded, error, onRetry, jobId, rerunFrom, pullRequest }: {
   view: RunView;
   step: StepView | undefined;
@@ -76,11 +84,20 @@ export function StepPanel({ view, step, tab, onTab, now, loaded, error, onRetry,
   pullRequest?: PullRequest;
 }) {
   const label = runLabel(view);
+  const agent = Boolean(step?.agents?.length);
+  const shown = tab === "transcript" && !agent ? "log" : tab;
+  const output = (read: Reading) => <TabsContent value={read} className="flex min-w-0 flex-col gap-3">
+    {error && <ErrorBanner message={error} onRetry={onRetry} />}
+    {step
+      ? <><StepSummary step={step} now={now} jobId={jobId} rerunFrom={rerunFrom} /><StepOutput step={step} loaded={loaded} read={read} /></>
+      : <p data-step-quiet className="text-sm text-text-secondary">{noStepsNote(view.outcome, loaded)}</p>}
+  </TabsContent>;
   return <section data-step-panel aria-label={step ? `${step.name}, ${label.toLowerCase()}` : label} className="flex min-w-0 flex-col">
-    <Tabs value={tab} onValueChange={value => onTab(value as StepTab)} className="flex min-w-0 flex-col">
+    <Tabs value={shown} onValueChange={value => onTab(value as StepTab)} className="flex min-w-0 flex-col">
       <div className="flex min-w-0 flex-wrap items-end justify-between gap-x-4 gap-y-1 border-b border-border-subtle">
         <TabsList aria-label={step ? `What ${step.name} did` : `What ${label.toLowerCase()} did`} className="border-b-0">
           <TabsTrigger value="log">Log</TabsTrigger>
+          {agent && <TabsTrigger value="transcript">Transcript</TabsTrigger>}
           <TabsTrigger value="changes">Changes</TabsTrigger>
         </TabsList>
         <p data-step-heading className="flex min-w-0 flex-wrap items-center gap-2 pb-1 text-sm text-text-secondary">
@@ -89,12 +106,8 @@ export function StepPanel({ view, step, tab, onTab, now, loaded, error, onRetry,
           {step && <AgentBadges agents={step.agents} step={step.name} compact />}
         </p>
       </div>
-      <TabsContent value="log" className="flex min-w-0 flex-col gap-3">
-        {error && <ErrorBanner message={error} onRetry={onRetry} />}
-        {step
-          ? <><StepSummary step={step} now={now} jobId={jobId} rerunFrom={rerunFrom} /><StepOutput step={step} loaded={loaded} /></>
-          : <p data-step-quiet className="text-sm text-text-secondary">{noStepsNote(view.outcome, loaded)}</p>}
-      </TabsContent>
+      {output("log")}
+      {agent && output("transcript")}
       <TabsContent value="changes">
         <Changes run={view.run} pullRequest={pullRequest} />
       </TabsContent>

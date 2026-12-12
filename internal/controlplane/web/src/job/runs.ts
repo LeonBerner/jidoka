@@ -2,9 +2,9 @@ import { HistoryKind, StepState, type HistoryEntry, type PipelineStep, type Run 
 import type { JobStateName } from "../jobs";
 import type { RunView, StepStateName } from "../step-log";
 
-// StepTab is what the step panel shows of its step: what the step printed, or
-// the change its run kept.
-export type StepTab = "log" | "changes";
+// StepTab is what the step panel shows of its step: what the step printed,
+// what an agent step's agent did, or the change its run kept.
+export type StepTab = "log" | "transcript" | "changes";
 
 // Selection is what the step panel shows: a run, one of its steps, and a tab.
 export type Selection = { runId: string; step: string; tab: StepTab };
