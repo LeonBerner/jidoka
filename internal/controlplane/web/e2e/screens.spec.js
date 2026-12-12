@@ -7,8 +7,9 @@ import { open, settled, themes, viewports } from "./app.js";
 // the baseline's file name. themes lists the themes a screen is shot in, dark
 // alone unless given. A standalone screen has no app shell around it. figure
 // marks the screens that show a Hairline figure: empty states and sign-in.
-// click names a button to press first, or several, pressed in turn; shows
-// is a selector the page must then show before it is shot. open names an
+// click names a button to press first, or several, pressed in turn; tab names
+// the tab to pick after them; shows is a selector the page must then show
+// before it is shot. open names an
 // element to click, such as the summary of a disclosure.
 // Every other screen has data, and must show none.
 export const screens = [
@@ -28,6 +29,8 @@ export const screens = [
   { name: "job-gate", hash: "#/jobs/j_gate", themes },
   { name: "job-review", hash: "#/jobs/j_review", themes },
   { name: "job-done", hash: "#/jobs/j_done", themes },
+  // The route the done run's agent left, on its agent step.
+  { name: "job-done-route", hash: "#/jobs/j_done", click: "implement", tab: "Route", shows: "[data-route]", themes },
   { name: "job-failed", hash: "#/jobs/j_failed", themes },
   { name: "job-retried", hash: "#/jobs/j_retried", themes },
   // The same three runs, with the run that could not push open on the patch it kept.
@@ -134,8 +137,8 @@ for (const theme of themes) {
       for (const screen of screens.filter(screen => (screen.themes || ["dark"]).includes(theme))) {
         test(screen.name, async ({ page }) => {
           await open(page, screen.hash, screen);
-          if (screen.tab) await page.getByRole("tab", { name: screen.tab }).click();
           for (const name of [screen.click || []].flat()) await page.getByRole("button", { name }).click();
+          if (screen.tab) await page.getByRole("tab", { name: screen.tab }).click();
           if (screen.open) await page.locator(screen.open).click();
           if (screen.shows) await expect(page.locator(screen.shows)).toBeVisible();
           if (screen.select) await page.getByRole("combobox", { name: screen.select[0] }).selectOption({ label: screen.select[1] });

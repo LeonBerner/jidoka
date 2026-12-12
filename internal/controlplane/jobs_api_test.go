@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
@@ -309,6 +310,11 @@ func TestGetJobReturnsTheWholeJobPage(t *testing.T) {
 		Cost:       &cost,
 		Report:     &runnerv1.Report{Outcome: "failed", Summary: "Could not publish", FailedStep: "publish"},
 		Checkpoint: &runnerv1.Checkpoint{FailedStep: "publish", HeadSHA: "111", Patch: []byte("p")},
+		Route: &runnerv1.Route{
+			Playbook: "bug-fix", PlaybookTitle: "Bug fix", Reason: "The handler returned 500.",
+			Principles: []runnerv1.RoutePrinciple{{Name: "fix-root-causes", Title: "Fix root causes"}},
+			Checks:     []string{"go test ./..."},
+		},
 		Stages: []runnerv1.StageResult{
 			{Name: "checkout", Kind: "step", State: "succeeded", DurationMillis: 1000},
 			{Name: "work", Kind: "step", State: "succeeded", DurationMillis: 4000, Tokens: &tokens, Cost: &cost, Agents: []runnerv1.Agent{{Name: "coder", Harness: "codex", Model: "gpt-5-codex"}}},
@@ -337,6 +343,14 @@ func TestGetJobReturnsTheWholeJobPage(t *testing.T) {
 	if len(got.Steps) != 3 || got.Steps[0].Name != "checkout" || got.Steps[0].Kind != jidokav1.StepKind_STEP_KIND_COMMAND || got.Steps[0].State != jidokav1.StepState_STEP_STATE_SUCCEEDED ||
 		got.Steps[0].Duration.AsDuration() != time.Second || got.Steps[2].State != jidokav1.StepState_STEP_STATE_FAILED || got.Steps[2].Error != "rejected" {
 		t.Fatalf("steps = %v", got.Steps)
+	}
+	wantRoute := &jidokav1.RunRoute{
+		Playbook: "bug-fix", PlaybookTitle: "Bug fix", Reason: "The handler returned 500.",
+		Principles: []*jidokav1.RoutePrinciple{{Name: "fix-root-causes", Title: "Fix root causes"}},
+		Checks:     []string{"go test ./..."},
+	}
+	if !proto.Equal(got.Route, wantRoute) {
+		t.Fatalf("route = %v, want %v", got.Route, wantRoute)
 	}
 	if work := got.Steps[1]; work.GetTokens() != 900 || work.GetCostUsd() != 0.25 || len(work.Agents) != 1 || work.Agents[0].Name != "coder" || work.Agents[0].Harness != "codex" || work.Agents[0].Model != "gpt-5-codex" {
 		t.Fatalf("work step = %v", work)

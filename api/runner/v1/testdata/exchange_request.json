@@ -130,7 +130,22 @@
           "additions": 40,
           "deletions": 7
         },
-        "lesson_groups": "[{\"statement\":\"Wrap errors with context.\",\"change\":\"rule\",\"evidence\":[\"ev_1\"]}]"
+        "lesson_groups": "[{\"statement\":\"Wrap errors with context.\",\"change\":\"rule\",\"evidence\":[\"ev_1\"]}]",
+        "route": {
+          "playbook": "bug-fix",
+          "playbook_title": "Bug fix",
+          "reason": "The handler returned 500 for an unknown ID.",
+          "principles": [
+            {
+              "name": "fix-root-causes",
+              "title": "Fix root causes"
+            }
+          ],
+          "checks": [
+            "go test ./internal/webhooks/..."
+          ],
+          "invalid": "route.json has no reason"
+        }
       }
     }
   ],

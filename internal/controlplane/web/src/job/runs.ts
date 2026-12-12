@@ -3,8 +3,9 @@ import type { JobStateName } from "../jobs";
 import type { RunView, StepStateName } from "../step-log";
 
 // StepTab is what the step panel shows of its step: what the step printed,
-// what an agent step's agent did, or the change its run kept.
-export type StepTab = "log" | "transcript" | "changes";
+// what an agent step's agent did, the change its run kept, or the route its
+// run's agent left.
+export type StepTab = "log" | "transcript" | "changes" | "route";
 
 // Selection is what the step panel shows: a run, one of its steps, and a tab.
 export type Selection = { runId: string; step: string; tab: StepTab };

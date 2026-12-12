@@ -10,6 +10,7 @@ import { AgentBadges } from "../agent-badge";
 import { gateDecisionNote, noStepsNote, spend, spendTitle, stepTime, type RunView, type StepView } from "../step-log";
 import { RunAgain } from "./actions";
 import { Changes } from "./changes";
+import { Route } from "./route";
 import { runLabel, type StepTab } from "./runs";
 import { LogSkeleton, StepLog } from "./step";
 import { stepAndon, stepWords } from "./states";
@@ -68,8 +69,8 @@ function StepOutput({ step, loaded, read }: { step: StepView; loaded: boolean; r
 type Reading = Extract<StepTab, "log" | "transcript">;
 
 // StepPanel is what the picked step did: its log, an agent step's transcript,
-// or the change its run kept. A tab the picked step does not have shows its
-// log.
+// the change its run kept, or, on an agent step, the route its run's agent
+// left. A tab the picked step does not have shows its log.
 export function StepPanel({ view, step, tab, onTab, now, loaded, error, onRetry, jobId, rerunFrom, pullRequest }: {
   view: RunView;
   step: StepView | undefined;
@@ -85,7 +86,8 @@ export function StepPanel({ view, step, tab, onTab, now, loaded, error, onRetry,
 }) {
   const label = runLabel(view);
   const agent = Boolean(step?.agents?.length);
-  const shown = tab === "transcript" && !agent ? "log" : tab;
+  const route = agent ? view.run.route : undefined;
+  const shown = (tab === "transcript" && !agent) || (tab === "route" && !route) ? "log" : tab;
   const output = (read: Reading) => <TabsContent value={read} className="flex min-w-0 flex-col gap-3">
     {error && <ErrorBanner message={error} onRetry={onRetry} />}
     {step
@@ -99,6 +101,7 @@ export function StepPanel({ view, step, tab, onTab, now, loaded, error, onRetry,
           <TabsTrigger value="log">Log</TabsTrigger>
           {agent && <TabsTrigger value="transcript">Transcript</TabsTrigger>}
           <TabsTrigger value="changes">Changes</TabsTrigger>
+          <TabsTrigger value="route" disabled={!route}>Route</TabsTrigger>
         </TabsList>
         <p data-step-heading className="flex min-w-0 flex-wrap items-center gap-2 pb-1 text-sm text-text-secondary">
           <span>{label}</span>
@@ -111,6 +114,9 @@ export function StepPanel({ view, step, tab, onTab, now, loaded, error, onRetry,
       <TabsContent value="changes">
         <Changes run={view.run} pullRequest={pullRequest} />
       </TabsContent>
+      {route && <TabsContent value="route">
+        <Route route={route} run={label} />
+      </TabsContent>}
     </Tabs>
   </section>;
 }

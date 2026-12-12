@@ -135,6 +135,7 @@ func completion(result runner.RunResult) runnerv1.Completion {
 		Triggers:     result.Triggers,
 		Change:       result.Change,
 		LessonGroups: result.LessonGroups,
+		Route:        result.Route,
 	}
 	completion.Tokens, completion.Cost = runnerv1.Totals(result.Stages)
 	return completion

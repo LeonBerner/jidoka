@@ -37,7 +37,7 @@ const stepRow = (name: string) => query(`[data-runs] li[data-step="${name}"] > b
 
 test("an agent step reads as a transcript beside its log: the agent's words, each call and why it failed, and how it ended", async () => {
   await showJob();
-  expect(tabs()).toStrictEqual(["Log", "Transcript", "Changes"]);
+  expect(tabs()).toStrictEqual(["Log", "Transcript", "Changes", "Route"]);
   expect(query("[data-step-panel] [data-log]").textContent, "the log stays the first view").toBe(implementLog);
 
   await selectTab("Transcript");
@@ -59,7 +59,7 @@ test("a step no agent ran has no transcript, and shows its log while the transcr
   await showJob();
   await selectTab("Transcript");
   await click(stepRow("checkout"));
-  expect(tabs()).toStrictEqual(["Log", "Changes"]);
+  expect(tabs()).toStrictEqual(["Log", "Changes", "Route"]);
   expect(query("[data-step-panel] [data-log]").textContent).toBe("Cloned owner/repo\n");
 
   await click(stepRow("implement"));

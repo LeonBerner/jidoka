@@ -13,8 +13,11 @@ tripwire, and the rules for when a pull request may merge.
   `.jidoka/verify/<name>/SKILL.md`, `Verify`, which runs the checks a change touches and writes
   `verify.json`, and its strict reader. `jidoka verify` runs this code inside a step.
 - `route.json`, where an agent says which playbook of the core skill it followed, its strict
-  reader, and `AddRoute`, which ends a pull request's body with the route. The names it takes
-  are the skill's file names (`TestRouteNamesMatchTheCoreSkill`).
+  reader (`ReadRoute`, and `ParseRoute` for a body read elsewhere), `AddRoute`, which ends a pull
+  request's body with the route, and `ReportRoute`, the route a run reports when it ends, with
+  the titles of its names. The names it takes are the skill's file names
+  (`TestRouteNamesMatchTheCoreSkill`). The runner reads the file itself, through its hostile
+  control-file reader, and hands the body to `ReportRoute`.
 - The screens a route lists: `AddScreenshots`, which pushes their screenshots from the control
   directory's `screenshots/` to `ScreenshotsRef` and shows them in the pull request's body.
 

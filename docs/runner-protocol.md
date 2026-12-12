@@ -92,6 +92,11 @@ never ran is `skipped`. `failed_step` names the step that failed or timed out.
 lessons pass's agent groups its evidence into lessons there, and the control plane reads it only
 from a run of a pipeline with a step whose whole command is `jidoka lessons plan`. Such a run
 carries the pass's input among its files, as `prompts/lessons-input.json`.
+`route` is what the run's agent left in `$JIDOKA_DIR/route.json`, read once the run's steps end,
+however it ended: the playbook and each principle by name and title, the reason and the checks,
+or, in `invalid` alone, why the file is not valid. A run that left none sends no `route`. The
+control plane refuses a completion whose route names no playbook and gives no reason, does both,
+or is larger than 64 KiB.
 
 ### ControlMessage
 

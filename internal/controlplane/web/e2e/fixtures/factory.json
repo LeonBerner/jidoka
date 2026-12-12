@@ -6620,6 +6620,26 @@
               "outcome": "no_change",
               "summary": "Opened #2041. Unknown webhook IDs now return 404 with a problem+json body instead of 500, with a regression test."
             },
+            "route": {
+              "playbook": "bug-fix",
+              "playbookTitle": "Bug fix",
+              "reason": "An unknown webhook ID returned 500 instead of 404, a fault in existing behaviour.",
+              "principles": [
+                {
+                  "name": "show-the-check-fails",
+                  "title": "Show the check fails"
+                },
+                {
+                  "name": "fix-root-causes",
+                  "title": "Fix root causes"
+                }
+              ],
+              "checks": [
+                "go test ./internal/webhooks/ -run TestUnknownWebhook",
+                "go test ./internal/webhooks/...",
+                "go vet ./..."
+              ]
+            },
             "steps": [
               {
                 "name": "checkout",
