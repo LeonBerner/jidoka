@@ -42,8 +42,8 @@ file in your repository. It runs Codex on your VM every weekday at 9, and anyone
   `gate` step can pause between steps for human approval, and a `trigger` step or `on_merge`
   rule can start a downstream pipeline as a linked child job.
 - **Jobs ship themselves.** The default pipeline has a second agent review the change, opens
-  a pull request, waits for its checks and merges it when the review is clean. A team that
-  wants a person to merge sets `auto_merge: false`. How it ships is a prompt in the factory that a team edits. Branch
+  a pull request, waits for its checks and merges it when the review is clean. Auto-merge is
+  off until a team sets `github.auto_merge: true`, so a person merges at first. How it ships is a prompt in the factory that a team edits. Branch
   protection and the GitHub token's permissions are the real limits on a step.
 - **Simple over clever.** Fewer settings, fewer pipelines, short docs.
 

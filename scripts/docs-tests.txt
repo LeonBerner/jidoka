@@ -1,0 +1,9 @@
+# The packages whose tests read the docs. A pull request that changes only docs
+# (scripts/ci_changes.py says which) runs these and skips the other checks.
+# `go test ./internal/archtest` fails when a package's tests read a doc and it is
+# not here, or when a package here has no tests.
+
+examples
+internal/archtest
+internal/controlplane
+internal/jobs

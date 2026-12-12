@@ -10,6 +10,9 @@ The repository's guardrails, as tests.
 - The file-size limit (`maxLines`), module guides and test tiers in `guardrails.go`, with
   `oversized` in `guardrails_test.go` and the list in
   [scripts/test-tiers.txt](../../scripts/test-tiers.txt).
+- The docs tests rule in `guardrails.go`: every package whose tests read a doc is in
+  [scripts/docs-tests.txt](../../scripts/docs-tests.txt), which is all CI runs for a pull request
+  that changes only docs.
 - The skills rule in `skills.go`: nothing under `skills/` mentions `JIDOKA_` or `factory/`. The
   rest of what a skill needs, `factory.CheckSkills` checks, as every factory does when it loads.
   The plugin manifests in the dot folders of `skills/` are no skills.
@@ -34,6 +37,9 @@ The repository's guardrails, as tests.
 - Every package with tests is in `scripts/test-tiers.txt` once, as `unit`, `contract` or `e2e`.
   [docs/development.md](../../docs/development.md#tests) says what each tier may do. Put a
   package in the cheapest tier its tests fit.
+- Every package whose tests open a doc (a path into `docs/`, a root Markdown file, or `"docs"`
+  joined to the root) is in `scripts/docs-tests.txt`, and every package there has tests. A test
+  that finds a doc another way is not seen, so list its package by hand.
 - The checks read the files git tracks, so `git add` a new file before you run them. Each check
   is a function with its own test on a fake file map; change both together.
 

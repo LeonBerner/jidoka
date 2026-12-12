@@ -140,6 +140,46 @@ func checkTestTiers(files map[string][]byte, list []byte) []string {
 	return problems
 }
 
+// readsDocs matches a test that opens a doc of the repository: a path into docs/, a
+// Markdown file at the root such as ARCHITECTURE.md, or "docs" joined to the root. A bare
+// "docs" is no read: a pipeline or step may be called that.
+var readsDocs = regexp.MustCompile(`"(\.\./)+(docs/|[A-Z][A-Z_-]*\.md")|Join\([^)]*"docs"`)
+
+// checkDocsTests reports each package whose tests read the docs but which list does not
+// name, and each listed package that has no tests. CI runs only the listed packages for a
+// pull request that changes only docs, so an unlisted one would stop checking them.
+func checkDocsTests(files map[string][]byte, list []byte) []string {
+	tested, reading := map[string]bool{}, map[string]bool{}
+	for name, content := range files {
+		if !strings.HasSuffix(name, "_test.go") || skipped(name) {
+			continue
+		}
+		tested[path.Dir(name)] = true
+		if readsDocs.Match(content) {
+			reading[path.Dir(name)] = true
+		}
+	}
+	var problems []string
+	listed := map[string]bool{}
+	scanner := bufio.NewScanner(bytes.NewReader(list))
+	for number := 1; scanner.Scan(); number++ {
+		pkg := strings.TrimSpace(scanner.Text())
+		if pkg == "" || strings.HasPrefix(pkg, "#") {
+			continue
+		}
+		if !tested[pkg] {
+			problems = append(problems, fmt.Sprintf("line %d: %s has no tests; take it off the list", number, pkg))
+		}
+		listed[pkg] = true
+	}
+	for _, pkg := range sortedKeys(reading) {
+		if !listed[pkg] {
+			problems = append(problems, fmt.Sprintf("%s has tests that read the docs; add it to scripts/docs-tests.txt", pkg))
+		}
+	}
+	return problems
+}
+
 func sortedKeys[V any](m map[string]V) []string {
 	keys := make([]string, 0, len(m))
 	for key := range m {

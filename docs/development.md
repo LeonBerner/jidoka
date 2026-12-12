@@ -153,7 +153,10 @@ go test ./internal/runner
 ```
 
 CI requires `check`, `Linux checks`, `macOS checks`, `PostgreSQL 16 tests`, `Web UI checks` and `Formal checks` on
-the current PR revision. Run frontend builds before Go checks, not concurrently: Go embeds
+the current PR revision. A pull request that changes only docs (the root Markdown files, `docs/` except
+`docs/design-system/`, and module guides; [scripts/ci_changes.py](../scripts/ci_changes.py) decides) skips those and
+runs `Docs checks`: the packages in [scripts/docs-tests.txt](../scripts/docs-tests.txt), whose tests read the docs.
+`check` fails unless the checks the change needs passed. Run frontend builds before Go checks, not concurrently: Go embeds
 `web/dist`, so replacing that directory during a build can race file discovery.
 For infrastructure changes, distinguish fake-client tests from live cluster proof.
 Never put runtime archives or authentication files in build contexts.
