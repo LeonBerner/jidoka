@@ -375,7 +375,9 @@ engine never merges its pull request. Once the eval job ends, the engine's pull 
 closes the pull request and deletes its branch (`forge.Close`). `insights.Eval` compares each job with its replay: state, tokens, cost,
 run time, merge gate and change, counting only the runs of each job's first turn, which the jobs
 store reads from its log (`FirstTurns`), and adds up each eval job that ended and, once, each job
-it replays. See [Trying a factory change on past jobs](docs/configuration.md#trying-a-factory-change-on-past-jobs).
+it replays. `insights.CompareEvals` sets evals side by side over the jobs all of them replayed,
+trial by trial, and judges each pair by one rule: an eval is better only when its lowest
+per-trial rate of merge gate allows is above the other's highest. See [Trying a factory change on past jobs](docs/configuration.md#trying-a-factory-change-on-past-jobs).
 
 **Lessons passes** propose what people's corrections teach as one pull request on the factory's
 repository, which a person merges or closes ([Lessons from corrections](docs/factory.md#lessons-from-corrections)).

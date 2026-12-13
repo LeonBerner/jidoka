@@ -26,8 +26,10 @@ The `jidoka` commands, and the one place that wires the control plane and the ru
 - `jidoka reload` and `jidoka eval` call `PipelineService/Reload` and `EvalService` through the
   generated Connect clients, not hand-written requests, and find the control plane and a token
   the same way (`dialControlPlane`). A token the command makes for itself goes only to a
-  loopback address and expires after `ownTokenLifetime`, so `jidoka eval report --wait` dials
-  again for each look (`TestATokenACommandMakesGoesOnlyToThisMachineAndExpires`).
+  loopback address and expires after `ownTokenLifetime`, so `jidoka eval report --wait` and
+  `compare --wait` dial again for each look (`TestATokenACommandMakesGoesOnlyToThisMachineAndExpires`).
+  `jidoka eval compare` prints what `EvalService/CompareEvals` returns: its figures and verdicts
+  are the control plane's (`internal/insights`), and the command only formats them.
 - A step command reaches the forge through `forge.Step` with the step's own token from
   `forgeauth.TokenEnv`, never the control plane's credentials.
 - `jidoka pr open` adds no screenshots and no route to an eval job's pull request, so a review or

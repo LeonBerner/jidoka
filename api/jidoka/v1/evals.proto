@@ -51,6 +51,18 @@ service EvalService {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (jidoka.v1.access) = ACCESS_READ;
   }
+
+  // CompareEvals sets evals side by side over the jobs every one of them
+  // replayed: each trial of each eval, so the noise between trials shows, and
+  // what its eval jobs spent and how long they ran. Then it judges each pair
+  // by one fixed rule: an eval is better only when its lowest per-trial rate
+  // of merge gate allows is above the other's highest, and otherwise they tie.
+  // It fails with INVALID_ARGUMENT unless it names 2 to 20 evals, each once,
+  // and with NOT_FOUND when an eval has no jobs.
+  rpc CompareEvals(CompareEvalsRequest) returns (CompareEvalsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (jidoka.v1.access) = ACCESS_READ;
+  }
 }
 
 // StartEvalRequest is a candidate factory and the past jobs to replay with it.
@@ -111,6 +123,67 @@ message GetEvalResponse {
 
 // ListEvalsRequest asks for the newest evals.
 message ListEvalsRequest {}
+
+// CompareEvalsRequest names the evals to compare.
+message CompareEvalsRequest {
+  // evals are the names StartEval returned, 2 to 20 of them.
+  repeated string evals = 1;
+}
+
+// CompareEvalsResponse is the evals side by side and a verdict for each pair.
+message CompareEvalsResponse {
+  // job_ids are the jobs every eval replayed, which every figure counts.
+  repeated string job_ids = 1;
+  // evals are the evals, in the order named.
+  repeated EvalSummary evals = 2;
+  // verdicts judge each eval against every one named after it, in order.
+  repeated EvalVerdict verdicts = 3;
+}
+
+// EvalSummary is one eval in a comparison, over the jobs compared.
+message EvalSummary {
+  // name names the eval.
+  string name = 1;
+  // trials adds up each trial that has an eval job, by trial number.
+  repeated EvalTrial trials = 2;
+  // spend_per_job is the mean cost of the eval jobs that ended and reported
+  // one, in US dollars. It is unset when none did.
+  optional double spend_per_job = 3;
+  // cost_per_allowed_job is what the eval jobs that ended cost in all, in US
+  // dollars, for each one the merge gate would allow. It is unset when none
+  // reported a cost or the merge gate would allow none.
+  optional double cost_per_allowed_job = 4;
+  // median_run_time is the median run time of the eval jobs that ended. It is
+  // unset when none ran.
+  google.protobuf.Duration median_run_time = 5;
+}
+
+// EvalTrial adds up one trial of an eval over the jobs compared.
+message EvalTrial {
+  // trial numbers the trial, from 1.
+  int32 trial = 1;
+  // jobs counts its eval jobs.
+  int32 jobs = 2;
+  // ended counts its eval jobs that are no longer queued, working or waiting,
+  // which succeeded and merge_gate_allows are out of.
+  int32 ended = 3;
+  // succeeded counts the eval jobs that ended done or with a pull request
+  // ready.
+  int32 succeeded = 4;
+  // merge_gate_allows counts the eval jobs that ended that the merge gate
+  // would let Jidoka merge.
+  int32 merge_gate_allows = 5;
+}
+
+// EvalVerdict judges two evals by how often the merge gate would allow their
+// eval jobs.
+message EvalVerdict {
+  // a and b name the evals, a named before b.
+  string a = 1;
+  string b = 2;
+  // better names the better of a and b. It is empty when they tie.
+  string better = 3;
+}
 
 // ListEvalsResponse is the newest evals, newest first.
 message ListEvalsResponse {

@@ -2,9 +2,11 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -19,8 +21,13 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 )
 
-// evalPollInterval is how often jidoka eval report --wait asks again.
+// evalPollInterval is how often jidoka eval report --wait and compare --wait
+// ask again.
 const evalPollInterval = 10 * time.Second
+
+// maxComparedEvals is how many evals jidoka eval compare takes, as many as
+// EvalService/CompareEvals does.
+const maxComparedEvals = 20
 
 func newEvalCommand(options *commandOptions) *cobra.Command {
 	var serverURL, token string
@@ -76,39 +83,97 @@ func newEvalCommand(options *commandOptions) *cobra.Command {
 			"queued or running.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			// Each look dials again, so a token the command makes for itself
-			// lives for one call however long the eval takes.
-			for {
-				var report *jidokav1.GetEvalResponse
-				err := withEvalService(cmd.Context(), options, serverURL, token, func(client jidokav1connect.EvalServiceClient, plane controlPlane) error {
-					request := connect.NewRequest(&jidokav1.GetEvalRequest{Eval: args[0]})
-					plane.authorize(request)
-					response, err := client.GetEval(cmd.Context(), request)
-					if err != nil {
-						return plane.failed(err)
-					}
-					report = response.Msg
-					return nil
-				})
-				if err != nil {
-					return err
-				}
-				if !wait || !evalGoing(report) {
-					printEvalReport(options.stdout, report)
-					return nil
-				}
-				select {
-				case <-cmd.Context().Done():
-					return cmd.Context().Err()
-				case <-time.After(evalPollInterval):
-				}
+			reports, err := lookAtEvals(cmd.Context(), options, serverURL, token, args, wait)
+			if err != nil {
+				return err
 			}
+			printEvalReport(options.stdout, reports[0])
+			return nil
 		},
 	}
 	report.Flags().BoolVar(&wait, "wait", false, "wait until no eval job is queued or running")
 
-	command.AddCommand(start, report)
+	var waitAll bool
+	compare := &cobra.Command{
+		Use:   "compare [LABEL=]EVAL [LABEL=]EVAL...",
+		Short: "Set evals side by side over the jobs they all replayed, and judge each pair",
+		Long: "Print one column for each eval, over the jobs every one of them replayed: how often the merge gate would " +
+			"allow its eval jobs and how often they succeeded, trial by trial, so the noise between trials shows, then " +
+			"spend per job, cost per job the merge gate would allow, and median run time. Then judge each eval against " +
+			"every one after it by one fixed rule: an eval is better only when its lowest per-trial rate of merge gate " +
+			"allows is above the other's highest, and otherwise they tie. LABEL names an eval's column, such as " +
+			"router=9c1e0d…. With --wait it first waits until no eval job of any of them is queued or running.",
+		Args: cobra.RangeArgs(2, maxComparedEvals),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			columns, err := parseEvalColumns(args)
+			if err != nil {
+				return err
+			}
+			names := make([]string, len(columns))
+			for i, column := range columns {
+				names[i] = column.name
+			}
+			if _, err := lookAtEvals(cmd.Context(), options, serverURL, token, names, waitAll); err != nil {
+				return err
+			}
+			var compared *jidokav1.CompareEvalsResponse
+			err = withEvalService(cmd.Context(), options, serverURL, token, func(client jidokav1connect.EvalServiceClient, plane controlPlane) error {
+				request := connect.NewRequest(&jidokav1.CompareEvalsRequest{Evals: names})
+				plane.authorize(request)
+				response, err := client.CompareEvals(cmd.Context(), request)
+				if err != nil {
+					return plane.failed(err)
+				}
+				compared = response.Msg
+				return nil
+			})
+			if err != nil {
+				return err
+			}
+			if len(compared.JobIds) == 0 {
+				return errors.New("no job was replayed by every eval named, so there is nothing to compare")
+			}
+			printEvalComparison(options.stdout, compared, columns)
+			return nil
+		},
+	}
+	compare.Flags().BoolVar(&waitAll, "wait", false, "wait until no eval job of any eval named is queued or running")
+
+	command.AddCommand(start, report, compare)
 	return command
+}
+
+// lookAtEvals gets each eval of names, and with wait looks again every
+// evalPollInterval until no eval job of any of them is queued or running. Each
+// look dials again, so a token the command makes for itself lives for one call
+// however long the evals take.
+func lookAtEvals(ctx context.Context, options *commandOptions, serverURL, token string, names []string, wait bool) ([]*jidokav1.GetEvalResponse, error) {
+	for {
+		reports := make([]*jidokav1.GetEvalResponse, 0, len(names))
+		err := withEvalService(ctx, options, serverURL, token, func(client jidokav1connect.EvalServiceClient, plane controlPlane) error {
+			for _, name := range names {
+				request := connect.NewRequest(&jidokav1.GetEvalRequest{Eval: name})
+				plane.authorize(request)
+				response, err := client.GetEval(ctx, request)
+				if err != nil {
+					return plane.failed(err)
+				}
+				reports = append(reports, response.Msg)
+			}
+			return nil
+		})
+		if err != nil {
+			return nil, err
+		}
+		if !wait || !slices.ContainsFunc(reports, evalGoing) {
+			return reports, nil
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(evalPollInterval):
+		}
+	}
 }
 
 // candidateFiles reads the candidate factory's files, after checking that they

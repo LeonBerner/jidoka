@@ -39,6 +39,9 @@ const (
 	EvalServiceGetEvalProcedure = "/jidoka.v1.EvalService/GetEval"
 	// EvalServiceListEvalsProcedure is the fully-qualified name of the EvalService's ListEvals RPC.
 	EvalServiceListEvalsProcedure = "/jidoka.v1.EvalService/ListEvals"
+	// EvalServiceCompareEvalsProcedure is the fully-qualified name of the EvalService's CompareEvals
+	// RPC.
+	EvalServiceCompareEvalsProcedure = "/jidoka.v1.EvalService/CompareEvals"
 )
 
 // EvalServiceClient is a client for the jidoka.v1.EvalService service.
@@ -68,6 +71,14 @@ type EvalServiceClient interface {
 	GetEval(context.Context, *connect.Request[v1.GetEvalRequest]) (*connect.Response[v1.GetEvalResponse], error)
 	// ListEvals lists the newest 20 evals, newest first, with no paging.
 	ListEvals(context.Context, *connect.Request[v1.ListEvalsRequest]) (*connect.Response[v1.ListEvalsResponse], error)
+	// CompareEvals sets evals side by side over the jobs every one of them
+	// replayed: each trial of each eval, so the noise between trials shows, and
+	// what its eval jobs spent and how long they ran. Then it judges each pair
+	// by one fixed rule: an eval is better only when its lowest per-trial rate
+	// of merge gate allows is above the other's highest, and otherwise they tie.
+	// It fails with INVALID_ARGUMENT unless it names 2 to 20 evals, each once,
+	// and with NOT_FOUND when an eval has no jobs.
+	CompareEvals(context.Context, *connect.Request[v1.CompareEvalsRequest]) (*connect.Response[v1.CompareEvalsResponse], error)
 }
 
 // NewEvalServiceClient constructs a client for the jidoka.v1.EvalService service. By default, it
@@ -101,14 +112,22 @@ func NewEvalServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		compareEvals: connect.NewClient[v1.CompareEvalsRequest, v1.CompareEvalsResponse](
+			httpClient,
+			baseURL+EvalServiceCompareEvalsProcedure,
+			connect.WithSchema(evalServiceMethods.ByName("CompareEvals")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // evalServiceClient implements EvalServiceClient.
 type evalServiceClient struct {
-	startEval *connect.Client[v1.StartEvalRequest, v1.StartEvalResponse]
-	getEval   *connect.Client[v1.GetEvalRequest, v1.GetEvalResponse]
-	listEvals *connect.Client[v1.ListEvalsRequest, v1.ListEvalsResponse]
+	startEval    *connect.Client[v1.StartEvalRequest, v1.StartEvalResponse]
+	getEval      *connect.Client[v1.GetEvalRequest, v1.GetEvalResponse]
+	listEvals    *connect.Client[v1.ListEvalsRequest, v1.ListEvalsResponse]
+	compareEvals *connect.Client[v1.CompareEvalsRequest, v1.CompareEvalsResponse]
 }
 
 // StartEval calls jidoka.v1.EvalService.StartEval.
@@ -124,6 +143,11 @@ func (c *evalServiceClient) GetEval(ctx context.Context, req *connect.Request[v1
 // ListEvals calls jidoka.v1.EvalService.ListEvals.
 func (c *evalServiceClient) ListEvals(ctx context.Context, req *connect.Request[v1.ListEvalsRequest]) (*connect.Response[v1.ListEvalsResponse], error) {
 	return c.listEvals.CallUnary(ctx, req)
+}
+
+// CompareEvals calls jidoka.v1.EvalService.CompareEvals.
+func (c *evalServiceClient) CompareEvals(ctx context.Context, req *connect.Request[v1.CompareEvalsRequest]) (*connect.Response[v1.CompareEvalsResponse], error) {
+	return c.compareEvals.CallUnary(ctx, req)
 }
 
 // EvalServiceHandler is an implementation of the jidoka.v1.EvalService service.
@@ -153,6 +177,14 @@ type EvalServiceHandler interface {
 	GetEval(context.Context, *connect.Request[v1.GetEvalRequest]) (*connect.Response[v1.GetEvalResponse], error)
 	// ListEvals lists the newest 20 evals, newest first, with no paging.
 	ListEvals(context.Context, *connect.Request[v1.ListEvalsRequest]) (*connect.Response[v1.ListEvalsResponse], error)
+	// CompareEvals sets evals side by side over the jobs every one of them
+	// replayed: each trial of each eval, so the noise between trials shows, and
+	// what its eval jobs spent and how long they ran. Then it judges each pair
+	// by one fixed rule: an eval is better only when its lowest per-trial rate
+	// of merge gate allows is above the other's highest, and otherwise they tie.
+	// It fails with INVALID_ARGUMENT unless it names 2 to 20 evals, each once,
+	// and with NOT_FOUND when an eval has no jobs.
+	CompareEvals(context.Context, *connect.Request[v1.CompareEvalsRequest]) (*connect.Response[v1.CompareEvalsResponse], error)
 }
 
 // NewEvalServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -182,6 +214,13 @@ func NewEvalServiceHandler(svc EvalServiceHandler, opts ...connect.HandlerOption
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	evalServiceCompareEvalsHandler := connect.NewUnaryHandler(
+		EvalServiceCompareEvalsProcedure,
+		svc.CompareEvals,
+		connect.WithSchema(evalServiceMethods.ByName("CompareEvals")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/jidoka.v1.EvalService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case EvalServiceStartEvalProcedure:
@@ -190,6 +229,8 @@ func NewEvalServiceHandler(svc EvalServiceHandler, opts ...connect.HandlerOption
 			evalServiceGetEvalHandler.ServeHTTP(w, r)
 		case EvalServiceListEvalsProcedure:
 			evalServiceListEvalsHandler.ServeHTTP(w, r)
+		case EvalServiceCompareEvalsProcedure:
+			evalServiceCompareEvalsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -209,4 +250,8 @@ func (UnimplementedEvalServiceHandler) GetEval(context.Context, *connect.Request
 
 func (UnimplementedEvalServiceHandler) ListEvals(context.Context, *connect.Request[v1.ListEvalsRequest]) (*connect.Response[v1.ListEvalsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("jidoka.v1.EvalService.ListEvals is not implemented"))
+}
+
+func (UnimplementedEvalServiceHandler) CompareEvals(context.Context, *connect.Request[v1.CompareEvalsRequest]) (*connect.Response[v1.CompareEvalsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("jidoka.v1.EvalService.CompareEvals is not implemented"))
 }

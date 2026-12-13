@@ -82,6 +82,53 @@ func TestAnEvalStartsReplaysAndReportsThem(t *testing.T) {
 	}
 }
 
+// Two evals of the same job compare trial by trial, and a reader may compare
+// them. With no eval job ended, neither is better.
+func TestEvalsCompareOverTheJobsBothReplayed(t *testing.T) {
+	f := newFixture(t)
+	original := f.assign(t, "eval-original")
+	f.finishWithChange(t, original.ID, strings.Repeat("f", 40))
+	start := func(description string) string {
+		files := map[string]string{"pipelines/default.yaml": "description: " + description + "\nsteps:\n  - name: work\n    run: candidate.sh\n"}
+		started, err := f.evalClient().StartEval(t.Context(), withToken(connect.NewRequest(&jidokav1.StartEvalRequest{FactoryFiles: files, JobIds: []string{original.ID}, Trials: 2}), f.token))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return started.Msg.Eval
+	}
+	router, baseline := start("The router."), start("The baseline.")
+	reader, err := f.identity.CreateScopedToken(t.Context(), "ci-read", identity.RoleOperator, identity.ScopeRead, identity.Maker{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	compare := func(names ...string) (*jidokav1.CompareEvalsResponse, error) {
+		response, err := f.evalClient().CompareEvals(t.Context(), withToken(connect.NewRequest(&jidokav1.CompareEvalsRequest{Evals: names}), reader))
+		if err != nil {
+			return nil, err
+		}
+		return response.Msg, nil
+	}
+
+	compared, err := compare(router, baseline)
+	if err != nil || len(compared.JobIds) != 1 || compared.JobIds[0] != original.ID || len(compared.Evals) != 2 || compared.Evals[0].Name != router {
+		t.Fatalf("compared = %+v, err = %v", compared, err)
+	}
+	if trials := compared.Evals[1].Trials; len(trials) != 2 || trials[1].Trial != 2 || trials[1].Jobs != 1 || trials[1].Ended != 0 {
+		t.Fatalf("baseline's trials = %+v, want 2 trials of one queued eval job", trials)
+	}
+	if verdicts := compared.Verdicts; len(verdicts) != 1 || verdicts[0].A != router || verdicts[0].B != baseline || verdicts[0].Better != "" {
+		t.Fatalf("verdicts = %+v, want a tie", verdicts)
+	}
+	for name, names := range map[string][]string{"one eval": {router}, "an eval named twice": {router, " " + router}} {
+		if _, err := compare(names...); codeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("%s: err = %v, want invalid argument", name, err)
+		}
+	}
+	if _, err := compare(router, "nothing"); codeOf(err) != connect.CodeNotFound {
+		t.Errorf("an unknown eval: err = %v, want not found", err)
+	}
+}
+
 // finishedJob runs a job of pipeline to done through the store, with a run that
 // measured its change from base.
 func finishedJob(t *testing.T, store *jobstore.Store, key, pipeline, base string) jobstore.Job {

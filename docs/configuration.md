@@ -244,6 +244,38 @@ reply, so a later run of the job it replays is left out. A job that ran before J
 changes shows `-` for its diff, and cannot be replayed, because Jidoka does not know the commit
 it started from.
 
+To weigh two or more candidates against each other, start an eval of each over the same jobs
+with the same `--trials`, then compare them:
+
+```sh
+jidoka eval compare --wait router=<eval> baseline=<eval>
+```
+
+It prints one column for each eval, over the jobs every one of them replayed, and a verdict for
+each pair:
+
+```text
+Over the 5 jobs every eval replayed:
+
+                               router         baseline
+Eval                           9c1e0d4a7b2e   77ab0125e9c3
+Eval jobs ended                15/15          15/15
+Merge gate allows, per trial   4/5 3/5 4/5    1/5 2/5 1/5
+Succeeded, per trial           5/5 4/5 5/5    3/5 4/5 3/5
+Spend per job                  $2.10          $1.20
+Cost per allowed job           $2.86          $4.50
+Median run time                12m30s         9m0s
+
+router vs baseline: router is better. Merge gate allows a trial 60%–80% against 20%–40%; cost per allowed job $2.86 against $4.50.
+```
+
+`LABEL=` names a column and is optional. Each trial is shown apart, so the noise between trials
+shows. Spend per job is the mean cost of the eval jobs that ended, and cost per allowed job what
+they cost in all for each one the merge gate would allow. The verdict follows one rule, fixed in
+code: an eval is better only when its lowest per-trial rate of merge gate allows is above the
+other's highest. Anything closer is a tie, because one eval's trials spread that far by chance.
+The cost per allowed job is printed beside it whatever the verdict.
+
 An eval job is a normal job with source `eval` that reaches nothing outside Jidoka: Jidoka never
 merges its pull request, whatever `github.auto_merge` says, and every step sees
 `JIDOKA_AUTO_MERGE=false`; PR Steward never runs it again; it starts no linked job, sends no

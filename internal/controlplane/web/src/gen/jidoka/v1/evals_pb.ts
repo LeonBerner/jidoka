@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file jidoka/v1/evals.proto.
  */
 export const file_jidoka_v1_evals: GenFile = /*@__PURE__*/
-  fileDesc("ChVqaWRva2EvdjEvZXZhbHMucHJvdG8SCWppZG9rYS52MSLYAQoQU3RhcnRFdmFsUmVxdWVzdBJECg1mYWN0b3J5X2ZpbGVzGAEgAygLMi0uamlkb2thLnYxLlN0YXJ0RXZhbFJlcXVlc3QuRmFjdG9yeUZpbGVzRW50cnkSDwoHam9iX2lkcxgCIAMoCRIZChFjYW5kaWRhdGVfb25fZGlzaxgDIAEoCBINCgVjb3VudBgEIAEoBRIOCgZ0cmlhbHMYBSABKAUaMwoRRmFjdG9yeUZpbGVzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJEChFTdGFydEV2YWxSZXNwb25zZRIMCgRldmFsGAEgASgJEiEKBGpvYnMYAiADKAsyEy5qaWRva2EudjEuRXZhbFBhaXIiRwoIRXZhbFBhaXISFwoPb3JpZ2luYWxfam9iX2lkGAEgASgJEhMKC2V2YWxfam9iX2lkGAIgASgJEg0KBXRyaWFsGAMgASgFIh4KDkdldEV2YWxSZXF1ZXN0EgwKBGV2YWwYASABKAkiWQoPR2V0RXZhbFJlc3BvbnNlEh0KBGV2YWwYASABKAsyDy5qaWRva2EudjEuRXZhbBInCgRyb3dzGAIgAygLMhkuamlkb2thLnYxLkV2YWxDb21wYXJpc29uIhIKEExpc3RFdmFsc1JlcXVlc3QiMwoRTGlzdEV2YWxzUmVzcG9uc2USHgoFZXZhbHMYASADKAsyDy5qaWRva2EudjEuRXZhbCLEAQoERXZhbBIMCgRuYW1lGAEgASgJEi4KCnN0YXJ0ZWRfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCnN0YXJ0ZWRfYnkYAyABKAkSDAoEam9icxgEIAEoBRINCgVlbmRlZBgFIAEoBRIjCgRsaXZlGAYgASgLMhUuamlkb2thLnYxLkV2YWxUb3RhbHMSKAoJY2FuZGlkYXRlGAcgASgLMhUuamlkb2thLnYxLkV2YWxUb3RhbHMiqgEKCkV2YWxUb3RhbHMSEQoJc3VjY2VlZGVkGAEgASgFEhkKEW1lcmdlX2dhdGVfYWxsb3dzGAIgASgFEjIKD21lZGlhbl9ydW5fdGltZRgDIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbhIaCg1zcGVuZF9wZXJfam9iGAQgASgBSACIAQESDAoEam9icxgFIAEoBUIQCg5fc3BlbmRfcGVyX2pvYiJvCg5FdmFsQ29tcGFyaXNvbhIoCghvcmlnaW5hbBgBIAEoCzIWLmppZG9rYS52MS5FdmFsT3V0Y29tZRIkCgRldmFsGAIgASgLMhYuamlkb2thLnYxLkV2YWxPdXRjb21lEg0KBXRyaWFsGAMgASgFItwBCgtFdmFsT3V0Y29tZRIOCgZqb2JfaWQYASABKAkSIgoFc3RhdGUYAiABKA4yEy5qaWRva2EudjEuSm9iU3RhdGUSDgoGdG9rZW5zGAMgASgDEhEKBGNvc3QYBCABKAFIAIgBARIlCgZjaGFuZ2UYBSABKAsyFS5qaWRva2EudjEuRXZhbENoYW5nZRIZChFtZXJnZV9nYXRlX2FsbG93cxgGIAEoCBIrCghydW5fdGltZRgHIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbkIHCgVfY29zdCJTCgpFdmFsQ2hhbmdlEhAKCGJhc2Vfc2hhGAEgASgJEg0KBWZpbGVzGAIgASgDEhEKCWFkZGl0aW9ucxgDIAEoAxIRCglkZWxldGlvbnMYBCABKAMy9wEKC0V2YWxTZXJ2aWNlEkwKCVN0YXJ0RXZhbBIbLmppZG9rYS52MS5TdGFydEV2YWxSZXF1ZXN0Ghwuamlkb2thLnYxLlN0YXJ0RXZhbFJlc3BvbnNlIgSItRgEEkkKB0dldEV2YWwSGS5qaWRva2EudjEuR2V0RXZhbFJlcXVlc3QaGi5qaWRva2EudjEuR2V0RXZhbFJlc3BvbnNlIgeQAgGItRgCEk8KCUxpc3RFdmFscxIbLmppZG9rYS52MS5MaXN0RXZhbHNSZXF1ZXN0Ghwuamlkb2thLnYxLkxpc3RFdmFsc1Jlc3BvbnNlIgeQAgGItRgCQjVaM2dpdGh1Yi5jb20vTGVvbkJlcm5lci9qaWRva2EvYXBpL2ppZG9rYS92MTtqaWRva2F2MWIGcHJvdG8z", [file_google_protobuf_duration, file_google_protobuf_timestamp, file_jidoka_v1_access, file_jidoka_v1_jobs]);
+  fileDesc("ChVqaWRva2EvdjEvZXZhbHMucHJvdG8SCWppZG9rYS52MSLYAQoQU3RhcnRFdmFsUmVxdWVzdBJECg1mYWN0b3J5X2ZpbGVzGAEgAygLMi0uamlkb2thLnYxLlN0YXJ0RXZhbFJlcXVlc3QuRmFjdG9yeUZpbGVzRW50cnkSDwoHam9iX2lkcxgCIAMoCRIZChFjYW5kaWRhdGVfb25fZGlzaxgDIAEoCBINCgVjb3VudBgEIAEoBRIOCgZ0cmlhbHMYBSABKAUaMwoRRmFjdG9yeUZpbGVzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJEChFTdGFydEV2YWxSZXNwb25zZRIMCgRldmFsGAEgASgJEiEKBGpvYnMYAiADKAsyEy5qaWRva2EudjEuRXZhbFBhaXIiRwoIRXZhbFBhaXISFwoPb3JpZ2luYWxfam9iX2lkGAEgASgJEhMKC2V2YWxfam9iX2lkGAIgASgJEg0KBXRyaWFsGAMgASgFIh4KDkdldEV2YWxSZXF1ZXN0EgwKBGV2YWwYASABKAkiWQoPR2V0RXZhbFJlc3BvbnNlEh0KBGV2YWwYASABKAsyDy5qaWRva2EudjEuRXZhbBInCgRyb3dzGAIgAygLMhkuamlkb2thLnYxLkV2YWxDb21wYXJpc29uIhIKEExpc3RFdmFsc1JlcXVlc3QiJAoTQ29tcGFyZUV2YWxzUmVxdWVzdBINCgVldmFscxgBIAMoCSJ4ChRDb21wYXJlRXZhbHNSZXNwb25zZRIPCgdqb2JfaWRzGAEgAygJEiUKBWV2YWxzGAIgAygLMhYuamlkb2thLnYxLkV2YWxTdW1tYXJ5EigKCHZlcmRpY3RzGAMgAygLMhYuamlkb2thLnYxLkV2YWxWZXJkaWN0It8BCgtFdmFsU3VtbWFyeRIMCgRuYW1lGAEgASgJEiQKBnRyaWFscxgCIAMoCzIULmppZG9rYS52MS5FdmFsVHJpYWwSGgoNc3BlbmRfcGVyX2pvYhgDIAEoAUgAiAEBEiEKFGNvc3RfcGVyX2FsbG93ZWRfam9iGAQgASgBSAGIAQESMgoPbWVkaWFuX3J1bl90aW1lGAUgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uQhAKDl9zcGVuZF9wZXJfam9iQhcKFV9jb3N0X3Blcl9hbGxvd2VkX2pvYiJlCglFdmFsVHJpYWwSDQoFdHJpYWwYASABKAUSDAoEam9icxgCIAEoBRINCgVlbmRlZBgDIAEoBRIRCglzdWNjZWVkZWQYBCABKAUSGQoRbWVyZ2VfZ2F0ZV9hbGxvd3MYBSABKAUiMwoLRXZhbFZlcmRpY3QSCQoBYRgBIAEoCRIJCgFiGAIgASgJEg4KBmJldHRlchgDIAEoCSIzChFMaXN0RXZhbHNSZXNwb25zZRIeCgVldmFscxgBIAMoCzIPLmppZG9rYS52MS5FdmFsIsQBCgRFdmFsEgwKBG5hbWUYASABKAkSLgoKc3RhcnRlZF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKc3RhcnRlZF9ieRgDIAEoCRIMCgRqb2JzGAQgASgFEg0KBWVuZGVkGAUgASgFEiMKBGxpdmUYBiABKAsyFS5qaWRva2EudjEuRXZhbFRvdGFscxIoCgljYW5kaWRhdGUYByABKAsyFS5qaWRva2EudjEuRXZhbFRvdGFscyKqAQoKRXZhbFRvdGFscxIRCglzdWNjZWVkZWQYASABKAUSGQoRbWVyZ2VfZ2F0ZV9hbGxvd3MYAiABKAUSMgoPbWVkaWFuX3J1bl90aW1lGAMgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uEhoKDXNwZW5kX3Blcl9qb2IYBCABKAFIAIgBARIMCgRqb2JzGAUgASgFQhAKDl9zcGVuZF9wZXJfam9iIm8KDkV2YWxDb21wYXJpc29uEigKCG9yaWdpbmFsGAEgASgLMhYuamlkb2thLnYxLkV2YWxPdXRjb21lEiQKBGV2YWwYAiABKAsyFi5qaWRva2EudjEuRXZhbE91dGNvbWUSDQoFdHJpYWwYAyABKAUi3AEKC0V2YWxPdXRjb21lEg4KBmpvYl9pZBgBIAEoCRIiCgVzdGF0ZRgCIAEoDjITLmppZG9rYS52MS5Kb2JTdGF0ZRIOCgZ0b2tlbnMYAyABKAMSEQoEY29zdBgEIAEoAUgAiAEBEiUKBmNoYW5nZRgFIAEoCzIVLmppZG9rYS52MS5FdmFsQ2hhbmdlEhkKEW1lcmdlX2dhdGVfYWxsb3dzGAYgASgIEisKCHJ1bl90aW1lGAcgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uQgcKBV9jb3N0IlMKCkV2YWxDaGFuZ2USEAoIYmFzZV9zaGEYASABKAkSDQoFZmlsZXMYAiABKAMSEQoJYWRkaXRpb25zGAMgASgDEhEKCWRlbGV0aW9ucxgEIAEoAzLRAgoLRXZhbFNlcnZpY2USTAoJU3RhcnRFdmFsEhsuamlkb2thLnYxLlN0YXJ0RXZhbFJlcXVlc3QaHC5qaWRva2EudjEuU3RhcnRFdmFsUmVzcG9uc2UiBIi1GAQSSQoHR2V0RXZhbBIZLmppZG9rYS52MS5HZXRFdmFsUmVxdWVzdBoaLmppZG9rYS52MS5HZXRFdmFsUmVzcG9uc2UiB5ACAYi1GAISTwoJTGlzdEV2YWxzEhsuamlkb2thLnYxLkxpc3RFdmFsc1JlcXVlc3QaHC5qaWRva2EudjEuTGlzdEV2YWxzUmVzcG9uc2UiB5ACAYi1GAISWAoMQ29tcGFyZUV2YWxzEh4uamlkb2thLnYxLkNvbXBhcmVFdmFsc1JlcXVlc3QaHy5qaWRva2EudjEuQ29tcGFyZUV2YWxzUmVzcG9uc2UiB5ACAYi1GAJCNVozZ2l0aHViLmNvbS9MZW9uQmVybmVyL2ppZG9rYS9hcGkvamlkb2thL3YxO2ppZG9rYXYxYgZwcm90bzM", [file_google_protobuf_duration, file_google_protobuf_timestamp, file_jidoka_v1_access, file_jidoka_v1_jobs]);
 
 /**
  * StartEvalRequest is a candidate factory and the past jobs to replay with it.
@@ -204,6 +204,201 @@ export const ListEvalsRequestSchema: GenMessage<ListEvalsRequest> = /*@__PURE__*
   messageDesc(file_jidoka_v1_evals, 5);
 
 /**
+ * CompareEvalsRequest names the evals to compare.
+ *
+ * @generated from message jidoka.v1.CompareEvalsRequest
+ */
+export type CompareEvalsRequest = Message<"jidoka.v1.CompareEvalsRequest"> & {
+  /**
+   * evals are the names StartEval returned, 2 to 20 of them.
+   *
+   * @generated from field: repeated string evals = 1;
+   */
+  evals: string[];
+};
+
+/**
+ * Describes the message jidoka.v1.CompareEvalsRequest.
+ * Use `create(CompareEvalsRequestSchema)` to create a new message.
+ */
+export const CompareEvalsRequestSchema: GenMessage<CompareEvalsRequest> = /*@__PURE__*/
+  messageDesc(file_jidoka_v1_evals, 6);
+
+/**
+ * CompareEvalsResponse is the evals side by side and a verdict for each pair.
+ *
+ * @generated from message jidoka.v1.CompareEvalsResponse
+ */
+export type CompareEvalsResponse = Message<"jidoka.v1.CompareEvalsResponse"> & {
+  /**
+   * job_ids are the jobs every eval replayed, which every figure counts.
+   *
+   * @generated from field: repeated string job_ids = 1;
+   */
+  jobIds: string[];
+
+  /**
+   * evals are the evals, in the order named.
+   *
+   * @generated from field: repeated jidoka.v1.EvalSummary evals = 2;
+   */
+  evals: EvalSummary[];
+
+  /**
+   * verdicts judge each eval against every one named after it, in order.
+   *
+   * @generated from field: repeated jidoka.v1.EvalVerdict verdicts = 3;
+   */
+  verdicts: EvalVerdict[];
+};
+
+/**
+ * Describes the message jidoka.v1.CompareEvalsResponse.
+ * Use `create(CompareEvalsResponseSchema)` to create a new message.
+ */
+export const CompareEvalsResponseSchema: GenMessage<CompareEvalsResponse> = /*@__PURE__*/
+  messageDesc(file_jidoka_v1_evals, 7);
+
+/**
+ * EvalSummary is one eval in a comparison, over the jobs compared.
+ *
+ * @generated from message jidoka.v1.EvalSummary
+ */
+export type EvalSummary = Message<"jidoka.v1.EvalSummary"> & {
+  /**
+   * name names the eval.
+   *
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * trials adds up each trial that has an eval job, by trial number.
+   *
+   * @generated from field: repeated jidoka.v1.EvalTrial trials = 2;
+   */
+  trials: EvalTrial[];
+
+  /**
+   * spend_per_job is the mean cost of the eval jobs that ended and reported
+   * one, in US dollars. It is unset when none did.
+   *
+   * @generated from field: optional double spend_per_job = 3;
+   */
+  spendPerJob?: number | undefined;
+
+  /**
+   * cost_per_allowed_job is what the eval jobs that ended cost in all, in US
+   * dollars, for each one the merge gate would allow. It is unset when none
+   * reported a cost or the merge gate would allow none.
+   *
+   * @generated from field: optional double cost_per_allowed_job = 4;
+   */
+  costPerAllowedJob?: number | undefined;
+
+  /**
+   * median_run_time is the median run time of the eval jobs that ended. It is
+   * unset when none ran.
+   *
+   * @generated from field: google.protobuf.Duration median_run_time = 5;
+   */
+  medianRunTime?: Duration | undefined;
+};
+
+/**
+ * Describes the message jidoka.v1.EvalSummary.
+ * Use `create(EvalSummarySchema)` to create a new message.
+ */
+export const EvalSummarySchema: GenMessage<EvalSummary> = /*@__PURE__*/
+  messageDesc(file_jidoka_v1_evals, 8);
+
+/**
+ * EvalTrial adds up one trial of an eval over the jobs compared.
+ *
+ * @generated from message jidoka.v1.EvalTrial
+ */
+export type EvalTrial = Message<"jidoka.v1.EvalTrial"> & {
+  /**
+   * trial numbers the trial, from 1.
+   *
+   * @generated from field: int32 trial = 1;
+   */
+  trial: number;
+
+  /**
+   * jobs counts its eval jobs.
+   *
+   * @generated from field: int32 jobs = 2;
+   */
+  jobs: number;
+
+  /**
+   * ended counts its eval jobs that are no longer queued, working or waiting,
+   * which succeeded and merge_gate_allows are out of.
+   *
+   * @generated from field: int32 ended = 3;
+   */
+  ended: number;
+
+  /**
+   * succeeded counts the eval jobs that ended done or with a pull request
+   * ready.
+   *
+   * @generated from field: int32 succeeded = 4;
+   */
+  succeeded: number;
+
+  /**
+   * merge_gate_allows counts the eval jobs that ended that the merge gate
+   * would let Jidoka merge.
+   *
+   * @generated from field: int32 merge_gate_allows = 5;
+   */
+  mergeGateAllows: number;
+};
+
+/**
+ * Describes the message jidoka.v1.EvalTrial.
+ * Use `create(EvalTrialSchema)` to create a new message.
+ */
+export const EvalTrialSchema: GenMessage<EvalTrial> = /*@__PURE__*/
+  messageDesc(file_jidoka_v1_evals, 9);
+
+/**
+ * EvalVerdict judges two evals by how often the merge gate would allow their
+ * eval jobs.
+ *
+ * @generated from message jidoka.v1.EvalVerdict
+ */
+export type EvalVerdict = Message<"jidoka.v1.EvalVerdict"> & {
+  /**
+   * a and b name the evals, a named before b.
+   *
+   * @generated from field: string a = 1;
+   */
+  a: string;
+
+  /**
+   * @generated from field: string b = 2;
+   */
+  b: string;
+
+  /**
+   * better names the better of a and b. It is empty when they tie.
+   *
+   * @generated from field: string better = 3;
+   */
+  better: string;
+};
+
+/**
+ * Describes the message jidoka.v1.EvalVerdict.
+ * Use `create(EvalVerdictSchema)` to create a new message.
+ */
+export const EvalVerdictSchema: GenMessage<EvalVerdict> = /*@__PURE__*/
+  messageDesc(file_jidoka_v1_evals, 10);
+
+/**
  * ListEvalsResponse is the newest evals, newest first.
  *
  * @generated from message jidoka.v1.ListEvalsResponse
@@ -222,7 +417,7 @@ export type ListEvalsResponse = Message<"jidoka.v1.ListEvalsResponse"> & {
  * Use `create(ListEvalsResponseSchema)` to create a new message.
  */
 export const ListEvalsResponseSchema: GenMessage<ListEvalsResponse> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_evals, 6);
+  messageDesc(file_jidoka_v1_evals, 11);
 
 /**
  * Eval is one eval: its name, who started it and when, how far it got, and
@@ -288,7 +483,7 @@ export type Eval = Message<"jidoka.v1.Eval"> & {
  * Use `create(EvalSchema)` to create a new message.
  */
 export const EvalSchema: GenMessage<Eval> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_evals, 7);
+  messageDesc(file_jidoka_v1_evals, 12);
 
 /**
  * EvalTotals adds up one side of an eval. Run time and spend count only the
@@ -344,7 +539,7 @@ export type EvalTotals = Message<"jidoka.v1.EvalTotals"> & {
  * Use `create(EvalTotalsSchema)` to create a new message.
  */
 export const EvalTotalsSchema: GenMessage<EvalTotals> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_evals, 8);
+  messageDesc(file_jidoka_v1_evals, 13);
 
 /**
  * EvalComparison is a past job beside an eval job that replayed it.
@@ -379,7 +574,7 @@ export type EvalComparison = Message<"jidoka.v1.EvalComparison"> & {
  * Use `create(EvalComparisonSchema)` to create a new message.
  */
 export const EvalComparisonSchema: GenMessage<EvalComparison> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_evals, 9);
+  messageDesc(file_jidoka_v1_evals, 14);
 
 /**
  * EvalOutcome is what one job did. Its tokens, cost, merge gate and run time
@@ -448,7 +643,7 @@ export type EvalOutcome = Message<"jidoka.v1.EvalOutcome"> & {
  * Use `create(EvalOutcomeSchema)` to create a new message.
  */
 export const EvalOutcomeSchema: GenMessage<EvalOutcome> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_evals, 10);
+  messageDesc(file_jidoka_v1_evals, 15);
 
 /**
  * EvalChange is the committed difference between a job's branch and the commit
@@ -491,7 +686,7 @@ export type EvalChange = Message<"jidoka.v1.EvalChange"> & {
  * Use `create(EvalChangeSchema)` to create a new message.
  */
 export const EvalChangeSchema: GenMessage<EvalChange> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_evals, 11);
+  messageDesc(file_jidoka_v1_evals, 16);
 
 /**
  * EvalService replays past jobs with a candidate factory, so a change to the
@@ -552,6 +747,22 @@ export const EvalService: GenService<{
     methodKind: "unary";
     input: typeof ListEvalsRequestSchema;
     output: typeof ListEvalsResponseSchema;
+  },
+  /**
+   * CompareEvals sets evals side by side over the jobs every one of them
+   * replayed: each trial of each eval, so the noise between trials shows, and
+   * what its eval jobs spent and how long they ran. Then it judges each pair
+   * by one fixed rule: an eval is better only when its lowest per-trial rate
+   * of merge gate allows is above the other's highest, and otherwise they tie.
+   * It fails with INVALID_ARGUMENT unless it names 2 to 20 evals, each once,
+   * and with NOT_FOUND when an eval has no jobs.
+   *
+   * @generated from rpc jidoka.v1.EvalService.CompareEvals
+   */
+  compareEvals: {
+    methodKind: "unary";
+    input: typeof CompareEvalsRequestSchema;
+    output: typeof CompareEvalsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_jidoka_v1_evals, 0);
