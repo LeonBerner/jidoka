@@ -328,11 +328,26 @@ Antigravity waits for a runner that has it instead of failing on one that doesn'
 with its own `command` is not checked. Install a harness and restart the runner for it to
 count.
 
-A Docker runner probes its image at startup for `agy`, `claude`, `codex` and `pi` (unless
-`docker.harnesses` lists them explicitly), so it reports the image's harnesses on the Runners
-page and only takes jobs its image can run.
+An [`acp` agent](factory.md#any-agent-that-speaks-acp) names its program, and a runner offers
+only the programs `acp:` lists, by the name it finds on `PATH`:
+
+```yaml
+control_plane: http://10.0.0.5:7331
+acp: [opencode, gemini]
+```
+
+The runner offers `acp:opencode` when it finds `opencode`, takes the jobs whose agents run it,
+and warns at start about each program it does not find. A name is letters, digits and `. _ -`,
+with no path. Install the program, sign it in or set its key in `env:`, and restart the runner.
+
+A Docker runner probes its image at startup for `agy`, `claude`, `codex`, `pi` and each
+program `acp:` lists (unless `docker.harnesses` lists them explicitly, with each program as
+`acp:<program>`, such as `acp:opencode`), so it reports the image's harnesses on the Runners
+page and only takes jobs its image can run. `acp:` and `docker.harnesses` together are an
+error, since a runner with `docker.harnesses` does not probe its image.
 
 A Kubernetes runner takes any job whose `runs_on` labels it advertises, because its image decides which harnesses exist.
+So does an E2B runner. Neither takes `acp:`.
 
 ### Targeting hosts with labels
 
@@ -379,7 +394,7 @@ docker:
   cpus: 2                # default CPU limit
   pids_limit: 512        # prevent fork bombs
   env: [ANTHROPIC_API_KEY]
-  # harnesses: [claude, codex]  # optional; probed from the image when omitted
+  # harnesses: [claude, codex, "acp:opencode"]  # optional; probed from the image when omitted
 ```
 
 ### Hardened defaults

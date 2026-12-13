@@ -476,7 +476,9 @@ func (l *acpLog) update(u acpUpdate) error {
 }
 
 // toolCall shows a call once its input is known, as the input names what it
-// does, or when it ends without one.
+// does, or when it ends without one. A call still pending may have only part
+// of its input, under a title that stands in for the one to come, so it
+// shows once it is no longer pending.
 func (l *acpLog) toolCall(u acpUpdate) error {
 	call, ok := l.open[u.ToolCallID]
 	if !ok {
@@ -498,7 +500,7 @@ func (l *acpLog) toolCall(u acpUpdate) error {
 	}
 	ended := u.Status == "completed" || u.Status == "failed"
 	var lines []string
-	if !call.shown && (hasInput(u.RawInput) || ended) {
+	if !call.shown && (hasInput(u.RawInput) && u.Status != "pending" || ended) {
 		call.shown = true
 		lines = append(lines, ActionPrefix+l.action(call))
 	}

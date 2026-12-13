@@ -13,12 +13,14 @@ export type TranscriptEntry =
   | { kind: "text"; text: string };
 
 // startLine is how a formatter says its harness started: "Codex started", or
-// "Claude Code started with claude-opus-4-5" when it knows the model.
-const startLine = /^(?:Claude Code|Codex|Pi|Antigravity) started(?: with \S+)?$/;
+// "Claude Code started with claude-opus-4-5" when it knows the model. An acp
+// agent starts as its program: "opencode (ACP) started".
+const startLine = /^(?:Claude Code|Codex|Pi|Antigravity|[A-Za-z0-9][\w.-]* \(ACP\)) started(?: with \S+)?$/;
 
 // summaryLine matches how each formatter ends an agent: "Finished after 12
-// turns in 3m4s, $0.42", "Finished in 45s", Codex's "Finished turn 2", or
-// "Stopped (max_turns) after …" and "Stopped: …" when the agent did not finish.
+// turns in 3m4s, $0.42", "Finished in 45s, cost unknown", Codex's "Finished
+// turn 2", or "Stopped (max_turns) after …" and "Stopped: …" when the agent
+// did not finish.
 const summaryLine = /^(?:Finished (?:after \d+ turns?\b|in \d|turn \d+$)|Stopped(?: \(|: ))/;
 
 // failureLine is a tool call that failed: "  failed: <why>" or "  failed with

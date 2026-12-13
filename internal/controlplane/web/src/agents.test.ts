@@ -11,6 +11,13 @@ test("an agent is summed up by its model, or its harness's default", () => {
   expect(agentTitle(agentRef("review", "codex"))).toBe("Agent review, on Codex, model the harness default");
 });
 
+test("an acp agent is named by its program", () => {
+  expect(harnessLabel("acp:opencode")).toBe("opencode (ACP)");
+  expect(agentSummary(agentRef("review", "acp:opencode"))).toBe("opencode (ACP) default");
+  expect(agentTitle(agentRef("review", "acp:gemini", "gemini-3-pro"))).toBe("Agent review, on gemini (ACP), model gemini-3-pro");
+  expect(runnerNeeds(["acp:opencode", "claude"])).toBe("opencode (ACP) and Claude Code");
+});
+
 test("a pipeline's agents are listed once each, in the order steps run them", () => {
   const review = agentRef("review", "agy", "gemini-4-neon-high");
   const revise = agentRef("revise", "claude");

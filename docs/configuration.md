@@ -288,6 +288,7 @@ See [Runners](runners.md) for each type.
 | `data_directory` | Workspaces and activity, removed after each run |
 | `slots` | How many runs at once |
 | `env` | Variables passed from the runner's environment to every step. See [Runners](runners.md#what-steps-can-use) |
+| `acp` | The programs that speak the Agent Client Protocol this runner offers, such as `[opencode, gemini]`, each a plain name it finds on `PATH` or, for a Docker runner, in its image. Defaults to none. Rejected with `kubernetes`, `e2b` or `docker.harnesses`. See [Which jobs a runner takes](runners.md#which-jobs-a-runner-takes) |
 | `login` | `true` lets steps use the logins on this machine. Local runners only. Without `sandbox.enabled`, steps get the real `HOME`, `USER` and `LOGNAME`. With it, steps keep a private home and the runner copies the Codex and Pi login files into it, and never copies anything back. See [Login mode](credentials.md#login-mode) |
 | `login.copy` | A block form, `login: {copy: [.claude/skills]}`, that also copies these paths below the user's home into a sandboxed run's private home. Defaults to none. Contents only, never a symbolic link. An error without `sandbox.enabled` |
 | `sandbox.enabled` | Run every step of a local runner in a sandbox: Seatbelt on macOS, bubblewrap on Linux. Defaults to `false`. macOS and Linux only. Rejected with `docker`, `kubernetes` or `e2b`. See [Sandboxing local runs](runners.md#sandboxing-local-runs) |

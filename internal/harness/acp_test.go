@@ -161,6 +161,9 @@ func playACPAgent(turn, logPath string) int {
 				answer(`{"stopReason":"cancelled"}`)
 				continue
 			case "silent":
+				update(`{"sessionUpdate":"tool_call","toolCallId":"t1","title":"bash","kind":"execute","status":"pending","rawInput":{"cwd":%q}}`, got.Cwd)
+				update(`{"sessionUpdate":"tool_call_update","toolCallId":"t1","title":"ls -a","kind":"execute","status":"in_progress","rawInput":{"command":"ls -a"}}`)
+				update(`{"sessionUpdate":"tool_call_update","toolCallId":"t1","title":"ls -a","status":"completed"}`)
 				update(`{"sessionUpdate":"agent_message_chunk","messageId":"m1","content":{"type":"text","text":"I looked."}}`)
 				update(`{"sessionUpdate":"current_mode_update","currentModeId":"build"}`)
 				update(`{"sessionUpdate":"available_commands_update","availableCommands":[]}`)
@@ -368,21 +371,25 @@ func acpAgent(t *testing.T, args, model string) (Agent, string) {
 // An acp agent runs the program its file names, with its arguments. Its
 // instructions come first in the prompt, with no Claude Code options. An
 // agent that reports no usage records the model it ran and an unknown cost,
-// never a cost of nothing, and its log says so. Updates the client does not
-// know show no line.
+// never a cost of nothing, and its log says so. A call shows under the title
+// it runs with, not the one it had while pending, and updates the client does
+// not know show no line.
 func TestAgentRunsAnACPAgentItsFileNames(t *testing.T) {
 	agent, program := acpAgent(t, "acp --stdio", "")
 	result, err := acpRun(t, agent, "silent")
 	if err != nil || result.code != 0 {
 		t.Fatalf("code = %d, err = %v, stderr = %s", result.code, err, result.stderr)
 	}
-	if want := program + " (ACP) started with opus\nI looked.\nFinished in 0s, cost unknown\n"; result.stdout != want {
+	if want := program + " (ACP) started with opus\n" + ActionPrefix + "Run ls -a\nI looked.\nFinished in 0s, cost unknown\n"; result.stdout != want {
 		t.Errorf("stdout =\n%s\nwant\n%s", result.stdout, want)
 	}
 	if got := result.got; got.Args != "acp --stdio" || got.Prompt != "Rules.\n\n# The task\n\nFix it." || got.System != "" || got.SettingSources != "" || got.Model != "" {
 		t.Errorf("the agent received %+v", got)
 	}
-	wantAgents := []runnerv1.Agent{{Name: "review", Harness: "acp:" + program, Model: "opus", StartedAt: clockStart, EndedAt: clockStart, ContextTokens: 1500}}
+	wantAgents := []runnerv1.Agent{{
+		Name: "review", Harness: "acp:" + program, Model: "opus", StartedAt: clockStart, EndedAt: clockStart, ContextTokens: 1500,
+		Tools: []runnerv1.ToolCall{{Name: "execute", StartedAt: clockStart, EndedAt: clockStart}},
+	}}
 	if usage := result.usage; !reflect.DeepEqual(usage.Agents, wantAgents) || usage.Tokens != 0 || usage.Cost != 0 || !usage.CostUnknown {
 		t.Errorf("usage = %+v\nwant agents %+v", usage, wantAgents)
 	}

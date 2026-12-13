@@ -47,6 +47,20 @@ step_users() {
 	done
 }
 
+# acp_programs sets programs to the names in JIDOKA_RUNNER_ACP: the programs
+# that speak the Agent Client Protocol the runner offers, which an image built
+# on this one installs.
+acp_programs() {
+	local name names
+	programs=()
+	IFS=$', \t\n' read -ra names <<<"${JIDOKA_RUNNER_ACP-}"
+	for name in "${names[@]}"; do
+		[[ -n $name ]] || continue
+		[[ $name =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || fail "JIDOKA_RUNNER_ACP: $name is not a program name"
+		programs+=("$name")
+	done
+}
+
 # create_step_users creates each step user that does not exist yet:
 # jidoka-step-N gets UID and GID 2000+N, a group of its own, no home and no
 # login shell. A restarted container keeps the users it created before.
@@ -69,6 +83,7 @@ runner_yaml() {
 	local IFS=,
 	echo "step_users: [${users[*]}]"
 	echo "env: [${variables[*]}]"
+	((${#programs[@]} == 0)) || echo "acp: [${programs[*]}]"
 	case ${JIDOKA_SANDBOX:-false} in
 	true) printf 'sandbox:\n  enabled: true\n' ;;
 	false) ;;
@@ -139,6 +154,7 @@ main() {
 	[[ $EUID -eq 0 ]] || fail "start this container as root. It runs the control plane as jidoka and the steps of each run as a jidoka-step user of their own."
 	step_variables
 	step_users
+	acp_programs
 	create_step_users
 	control_plane_command
 	runner_command

@@ -28,7 +28,7 @@ class RunnerConfigTests(unittest.TestCase):
 
     def runner_yaml(self, **env):
         return subprocess.run(
-            [BASH, "-c", 'source "$1"; step_variables; step_users; runner_yaml', "_", str(ENTRYPOINT)],
+            [BASH, "-c", 'source "$1"; step_variables; step_users; acp_programs; runner_yaml', "_", str(ENTRYPOINT)],
             env={"PATH": "/usr/bin:/bin", **env},
             capture_output=True,
             text=True,
@@ -75,6 +75,20 @@ class RunnerConfigTests(unittest.TestCase):
         self.assertIn("slots: 3\n", result.stdout)
         self.assertIn("step_users: [jidoka-step-1,jidoka-step-2,jidoka-step-3]\n", result.stdout)
         self.assertIn("sandbox:\n  enabled: true\n", result.stdout)
+
+    def test_the_runner_offers_the_acp_programs_jidoka_runner_acp_names(self):
+        result = self.runner_yaml()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("acp:", result.stdout)
+        result = self.runner_yaml(JIDOKA_RUNNER_ACP="opencode, gemini,,cursor-agent")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("acp: [opencode,gemini,cursor-agent]\n", result.stdout)
+
+    def test_a_name_in_jidoka_runner_acp_that_is_not_a_program_stops_the_start(self):
+        result = self.runner_yaml(JIDOKA_RUNNER_ACP="opencode,/opt/bin/gemini")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("JIDOKA_RUNNER_ACP: /opt/bin/gemini is not a program name", result.stderr)
+        self.assertEqual(result.stdout, "")
 
     def test_bad_slots_or_sandbox_values_stop_the_start(self):
         for env, message in [({"JIDOKA_SLOTS": "0"}, "JIDOKA_SLOTS"), ({"JIDOKA_SLOTS": "two"}, "JIDOKA_SLOTS"), ({"JIDOKA_SANDBOX": "yes"}, "JIDOKA_SANDBOX")]:

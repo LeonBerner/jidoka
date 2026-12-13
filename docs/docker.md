@@ -56,6 +56,7 @@ Every start writes the runner's `runner.yaml` from the container's environment. 
 | `GH_TOKEN` | The control plane and the runner | The bot's GitHub token. Steps get it scoped to the job's repository. Not needed with a [GitHub App](github-app.md) |
 | `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` | Steps, each one that is set | The agents' credentials |
 | `JIDOKA_RUNNER_ENV` | Steps | More variables for steps, named and separated by commas, such as `LINEAR_API_KEY,NPM_TOKEN`. Each must be set, or the container stops at start and names the one that is not |
+| `JIDOKA_RUNNER_ACP` | The runner | The programs that speak the Agent Client Protocol it offers, separated by commas, such as `opencode,gemini`. This image has none, so build one on it that installs them. See [Any agent that speaks ACP](factory.md#any-agent-that-speaks-acp) |
 | `JIDOKA_SLOTS` | The runner | How many runs at once. 2 unless set. See [Slots](#slots) |
 | `JIDOKA_SANDBOX` | The runner | `true` runs each step under bubblewrap as well. It needs three more Docker options. See [The sandbox](#the-sandbox) |
 | `LINEAR_CLIENT_ID`, `LINEAR_CLIENT_SECRET` | The control plane | [Start jobs from Linear](linear.md) |
