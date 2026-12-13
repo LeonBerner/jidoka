@@ -106,6 +106,29 @@ func TestTrustedProxiesReadAnIPv4RangeWrittenAsIPv6AsIPv4(t *testing.T) {
 	}
 }
 
+// A range inside a NAT64 prefix holds the IPv4 addresses it carries, so it is
+// limited as the IPv4 range it carries. One that holds every IPv4 address
+// behind NAT64 is refused; a narrow one is kept as written, the address its
+// proxy connects from.
+func TestTrustedProxiesLimitANAT64RangeAsTheIPv4RangeItCarries(t *testing.T) {
+	loaded, err := LoadConfig(writeTempConfig(t, "server:\n  trusted_proxies: [\"64:ff9b::198.51.100.0/120\", \"64:ff9b:1::203.0.113.7\"]\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Proxies{netip.MustParsePrefix("64:ff9b::c633:6400/120"), netip.MustParsePrefix("64:ff9b:1::cb00:7107/128")}
+	if !slices.Equal(loaded.Server.TrustedProxies, want) {
+		t.Fatalf("TrustedProxies = %v, want %v", loaded.Server.TrustedProxies, want)
+	}
+	for _, list := range []string{
+		`["64:ff9b::/96"]`, `["64:ff9b::/104"]`, `["64:ff9b::/64"]`, `["64:ff9b::/32"]`,
+		`["64:ff9b:1::/48"]`, `["64:ff9b:1:2::/96"]`, `["64:ff9b:1::/40"]`,
+	} {
+		if _, err := LoadConfig(writeTempConfig(t, "server:\n  trusted_proxies: "+list+"\n")); err == nil || !strings.Contains(err.Error(), "is wider than a /16") {
+			t.Errorf("trusted_proxies %s: %v, want an error that says it is wider than a /16", list, err)
+		}
+	}
+}
+
 // JIDOKA_TRUSTED_PROXIES is a comma-separated list in place of
 // server.trusted_proxies, checked the same way.
 func TestTheEnvironmentNamesTheTrustedProxies(t *testing.T) {
