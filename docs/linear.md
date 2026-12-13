@@ -202,7 +202,9 @@ Jidoka writes to Linear itself. The agent gets no Linear access.
   posts one comment on the issue with the gate's static `message` and a link to the job in
   Jidoka (when `server.public_url` is set) so someone can approve or deny it there. Gate
   `details` files are never posted to Linear.
-- **Pull request.** Jidoka comments the pull request's link on the issue.
+- **Pull request.** Jidoka comments the pull request's link on the issue. `jidoka pr open` ends
+  the pull request's body with `Fixes ENG-123`, so where the repository is connected to
+  Linear's GitHub integration the issue links the pull request and moves on merge.
 - **Merge.** When the pull request merges, the issue moves to **Done**, or the team's first
   completed state.
 - **Closed.** When the pull request closes without merging, Jidoka comments on the issue

@@ -132,7 +132,10 @@ comments for human follow-up replies — even when `GH_TOKEN` belongs to an allo
   Jidoka posts one comment with the gate's static `message` and a link to the job in
   Jidoka (when `server.public_url` is set) so someone can approve or deny it there. Gate
   `details` files are never posted to GitHub.
-- **Pull request.** Comments the pull request link on the issue.
+- **Pull request.** Comments the pull request link on the issue. `jidoka pr open` ends the pull
+  request's body with `Closes #12`, so the issue's Development sidebar shows the pull request
+  and GitHub closes the issue when it merges into the default branch. Into another base branch
+  it writes `Part of #12`, which only links, and Jidoka closes the issue on merge as below.
 - **Merge.** When the pull request merges, removes the trigger label (and `in_progress_label`
   if configured), closes the issue as `completed`, and posts a closing comment.
 - **Closed.** When the pull request closes without merging, comments on the issue with the pull
