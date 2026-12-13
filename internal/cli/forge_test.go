@@ -30,6 +30,7 @@ func stepOnBranch(t *testing.T) {
 	t.Setenv("JIDOKA_FORGE_TOKEN", "step-token")
 	t.Setenv("JIDOKA_FORGE_API_URL", "")
 	t.Setenv("JIDOKA_BASE_BRANCH", "")
+	t.Setenv("JIDOKA_ISSUE", "")
 	t.Setenv("JIDOKA_DIR", "")
 }
 
@@ -88,6 +89,63 @@ func TestPROpenEndsTheBodyWithTheRoute(t *testing.T) {
 				t.Fatalf("body =\n%s\nwant\n%s", body, test.want)
 			}
 		})
+	}
+}
+
+// With the job's issue in $JIDOKA_ISSUE, jidoka pr open puts the line that
+// closes it before the route: "Closes" on the forge, "Fixes" for a tracker,
+// and "Part of" when the base is not the default branch, where GitHub ignores
+// a closing keyword. A body that already closes the issue keeps its own line.
+func TestPROpenLinksTheJobsIssue(t *testing.T) {
+	const route = "\n\n## Route\n\nFollowed the **Bug fix** playbook: The export dropped its last row.\n\n- **Principles:** none\n- **Checks:** none\n"
+	for _, test := range []struct {
+		name, issue, base, body, want string
+	}{
+		{name: "no issue", body: "Fixes the export.", want: "Fixes the export." + route},
+		{name: "forge issue", issue: "#12", body: "Fixes the export.", want: "Fixes the export.\n\nCloses #12" + route},
+		{name: "tracker issue", issue: "ENG-123", body: "Fixes the export.", want: "Fixes the export.\n\nFixes ENG-123" + route},
+		{name: "already closed by the body", issue: "#12", body: "Fixes the export.\n\nfixes: #12", want: "Fixes the export.\n\nfixes: #12" + route},
+		{name: "the default branch by name", issue: "#12", base: "main", body: "Fixes the export.", want: "Fixes the export.\n\nCloses #12" + route},
+		{name: "another base branch", issue: "#12", base: "release", body: "Fixes the export.", want: "Fixes the export.\n\nPart of #12" + route},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			github := fakegh.Install(t, "jidoka-bot")
+			stepOnBranch(t)
+			workspace, _ := os.Getwd()
+			runGitCLI(t, workspace, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+			control := t.TempDir()
+			t.Setenv("JIDOKA_DIR", control)
+			t.Setenv("JIDOKA_ISSUE", test.issue)
+			t.Setenv("JIDOKA_BASE_BRANCH", test.base)
+			if err := os.WriteFile(filepath.Join(control, "route.json"), []byte(`{"playbook":"bug-fix","reason":"The export dropped its last row."}`), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			for range 2 {
+				var stdout, stderr bytes.Buffer
+				if code := Execute(t.Context(), []string{"pr", "open", "--title", "Fix the export", "--body-file", "-"}, strings.NewReader(test.body), &stdout, &stderr, "test"); code != 0 {
+					t.Fatalf("code = %d, stderr = %q", code, stderr.String())
+				}
+				if body := github.PRBody(7); body != test.want {
+					t.Fatalf("body =\n%s\nwant\n%s", body, test.want)
+				}
+			}
+		})
+	}
+}
+
+// A base branch the clone cannot name as its default gets "Part of", so the
+// issue still links and nothing claims to close it.
+func TestPROpenLinksWithoutClosingWhenTheDefaultBranchIsUnknown(t *testing.T) {
+	github := fakegh.Install(t, "jidoka-bot")
+	stepOnBranch(t)
+	t.Setenv("JIDOKA_ISSUE", "#12")
+	t.Setenv("JIDOKA_BASE_BRANCH", "main")
+	var stdout, stderr bytes.Buffer
+	if code := Execute(t.Context(), []string{"pr", "open", "--title", "T", "--body-file", "-"}, strings.NewReader("Body"), &stdout, &stderr, "test"); code != 0 {
+		t.Fatalf("code = %d, stderr = %q", code, stderr.String())
+	}
+	if body := github.PRBody(7); body != "Body\n\nPart of #12\n" {
+		t.Fatalf("body = %q", body)
 	}
 }
 
