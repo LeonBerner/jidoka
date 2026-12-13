@@ -194,6 +194,36 @@ func TestAssignBuildsTheRunRequest(t *testing.T) {
 	}
 }
 
+// A run names the issue its job works on, the way the job's pull request
+// closes it, and names none for a job that came with no issue.
+func TestAssignNamesTheJobsIssue(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		job  jobstore.NewJob
+		want string
+	}{
+		{name: "GitHub Issues", job: jobstore.NewJob{Source: "github", Origin: "github", SourceKey: "github:Owner/Repo#12"}, want: "#12"},
+		{name: "Forgejo", job: jobstore.NewJob{Source: "forgejo", Origin: "forgejo", SourceKey: "forgejo:owner/repo#7"}, want: "#7"},
+		{name: "an issue in another repository", job: jobstore.NewJob{Source: "forgejo", Origin: "forgejo", SourceKey: "forgejo:forgejo.test/other/app#7"}, want: "other/app#7"},
+		{name: "Linear", job: jobstore.NewJob{Source: "linear", Origin: "linear", SourceKey: "linear:5f0c", SourceURL: "https://linear.app/acme/issue/ENG-123/fix-the-export"}, want: "ENG-123"},
+		{name: "an issue number", job: jobstore.NewJob{Source: "api", Origin: jobstore.OriginAPI, SourceKey: "api:issue-12", IssueNumber: 12}, want: "#12"},
+		{name: "a prompt", job: jobstore.NewJob{Source: "run", Origin: jobstore.OriginAPI, SourceKey: "run:prompt"}},
+		{name: "a schedule", job: jobstore.NewJob{Source: "schedule:nightly", SourceKey: "schedule:nightly:1"}},
+		{name: "a tracker's key from another source", job: jobstore.NewJob{Source: "run", Origin: "github", SourceKey: "github:owner/repo#12"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			e := newEngine(t)
+			test.job.Repo, test.job.Title, test.job.Body, test.job.Agent, test.job.CreatedBy = "owner/repo", "Title", "THE REQUEST", "default", "alice"
+			if _, _, err := e.Store.CreateJob(t.Context(), test.job); err != nil {
+				t.Fatal(err)
+			}
+			if request := assignRun(t, e); request.Issue != test.want {
+				t.Fatalf("issue = %q, want %q", request.Issue, test.want)
+			}
+		})
+	}
+}
+
 func TestAssignPassesJobVarsAsRunRequestInputs(t *testing.T) {
 	e := newEngine(t)
 	job, created, err := e.Store.CreateJob(t.Context(), jobstore.NewJob{

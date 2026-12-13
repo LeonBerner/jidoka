@@ -56,6 +56,9 @@ func TestAnEvalJobRunsWithItsCandidateFromItsBaseCommit(t *testing.T) {
 	// Another replica, with another factory and no cache, queues and hands out the run.
 	other := restartedOn(e, loadSources(t, sourcesWith(quickPipeline, "newer rules")), time.Hour, "bot-one", true)
 	request := assignRun(t, other)
+	if request.Issue != "" {
+		t.Fatalf("an eval run names issue %q, so its pull request would show on the real issue", request.Issue)
+	}
 	if len(request.Steps) != 2 || request.Steps[1].Run != "candidate.sh" || request.Files["prompts/rules.md"] != "candidate rules" {
 		t.Fatalf("the eval run did not get its candidate: steps = %+v, files = %v", request.Steps, request.Files)
 	}
