@@ -47,14 +47,29 @@ func (s *Store) AllowSignIn(ctx context.Context, client string) (bool, error) {
 	return false, errors.New("the sign-in limit of " + client + " kept being deleted")
 }
 
+// nat64Ranges are the ranges in which NAT64 and SIIT write an IPv4 address as
+// IPv6, in its last 32 bits: the well-known prefix and the local-use prefix.
+// Behind NAT64 every IPv4 client is in one /64 of them.
+var nat64Ranges = []netip.Prefix{
+	netip.MustParsePrefix("64:ff9b::/96"),
+	netip.MustParsePrefix("64:ff9b:1::/48"),
+}
+
 // signInBucket names the limit that counts an attempt from client: an IPv4
-// address, an IPv6 /64, or "unknown" when client is not an address.
+// address, an IPv6 /64, or "unknown" when client is not an address. An
+// address in nat64Ranges counts as the IPv4 address it carries.
 func signInBucket(client string) string {
 	addr, err := netip.ParseAddr(client)
 	if err != nil {
 		return "unknown"
 	}
 	addr = addr.Unmap().WithZone("")
+	for _, nat64 := range nat64Ranges {
+		if nat64.Contains(addr) {
+			b := addr.As16()
+			addr = netip.AddrFrom4([4]byte(b[12:]))
+		}
+	}
 	if addr.Is4() {
 		return addr.String()
 	}

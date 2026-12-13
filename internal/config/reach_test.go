@@ -106,6 +106,43 @@ func TestTrustedProxiesReadAnIPv4RangeWrittenAsIPv6AsIPv4(t *testing.T) {
 	}
 }
 
+// A range behind NAT64 is the IPv4 range it carries, so the IPv4 limit holds:
+// 64:ff9b::/96, which carries every IPv4 address, is refused, and a client
+// behind NAT64 matches the IPv4 range its address carries. NAT64 carries no
+// private address, so a range that would carry one is refused and a client that
+// carries one is never a proxy.
+func TestTrustedProxiesReadARangeBehindNAT64AsIPv4(t *testing.T) {
+	loaded, err := LoadConfig(writeTempConfig(t, "server:\n  trusted_proxies: [\"64:ff9b::c000:200/120\", \"64:ff9b:1:abcd::203.0.113.0/112\", 127.0.0.1]\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Proxies{netip.MustParsePrefix("192.0.2.0/24"), netip.MustParsePrefix("203.0.0.0/16"), netip.MustParsePrefix("127.0.0.1/32")}
+	if !slices.Equal(loaded.Server.TrustedProxies, want) {
+		t.Fatalf("TrustedProxies = %v, want %v", loaded.Server.TrustedProxies, want)
+	}
+	for addr, trusted := range map[string]bool{
+		"192.0.2.9": true, "64:ff9b::192.0.2.9": true, "64:ff9b:1::c000:209": true, "64:ff9b::203.0.5.1": true,
+		"64:ff9b::198.51.100.1": false, "64:ff9b::127.0.0.1": false, "64:ff9b:2::192.0.2.9": false,
+	} {
+		if got := loaded.Server.TrustedProxies.Contains(netip.MustParseAddr(addr)); got != trusted {
+			t.Errorf("Contains(%s) = %v, want %v", addr, got, trusted)
+		}
+	}
+	for list, want := range map[string]string{
+		`["64:ff9b::/96"]`:               "64:ff9b::/96 is wider than a /16",
+		`["64:ff9b::/64"]`:               "64:ff9b::/64 is wider than a /16",
+		`["64:ff9b::/32"]`:               "64:ff9b::/32 is wider than a /16",
+		`["64:ff9b:1::/48"]`:             "64:ff9b:1::/48 is wider than a /16",
+		`["64:ff9b:1:ffff::c000:0/111"]`: "is wider than a /16",
+		`["64:ff9b::a00:0/104"]`:         "carries private IPv4 addresses",
+		`["64:ff9b::127.0.0.1"]`:         "carries private IPv4 addresses",
+	} {
+		if _, err := LoadConfig(writeTempConfig(t, "server:\n  trusted_proxies: "+list+"\n")); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("trusted_proxies %s: %v, want an error that says %q", list, err, want)
+		}
+	}
+}
+
 // JIDOKA_TRUSTED_PROXIES is a comma-separated list in place of
 // server.trusted_proxies, checked the same way.
 func TestTheEnvironmentNamesTheTrustedProxies(t *testing.T) {
