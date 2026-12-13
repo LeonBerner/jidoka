@@ -90,6 +90,22 @@ func TestGetFactoryChangesSaysWhyTheDirectoryDoesNotLoad(t *testing.T) {
 	}
 }
 
+// The candidate is checked against the live config.yaml too, so a change the
+// reload would refuse shows its problem before anyone presses Reload.
+func TestGetFactoryChangesSaysWhatTheReloadWouldRefuse(t *testing.T) {
+	rf := newReloadFixture(t)
+	if err := os.Remove(filepath.Join(rf.factoryDir, "pipelines", "default.yaml")); err != nil {
+		t.Fatal(err)
+	}
+	changes := rf.factoryChanges(t)
+	if len(changes.Files) != 1 || !strings.Contains(changes.Problem, `default_pipeline "default" is not in the factory`) || changes.Candidate != "" {
+		t.Fatalf("changes = %v, want the default_pipeline named as the problem", changes)
+	}
+	if _, err := rf.reloadAs(t, rf.token); err == nil || !strings.Contains(err.Error(), changes.Problem) {
+		t.Fatalf("reload = %v, want it refused with %q", err, changes.Problem)
+	}
+}
+
 func TestGetFactoryChangesLeavesOutDiffsPastItsCap(t *testing.T) {
 	rf := newReloadFixture(t)
 	big := strings.Repeat("A line of a long prompt.\n", maxFactoryDiffBytes/2/25)

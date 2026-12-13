@@ -3,8 +3,6 @@ package controlplane
 import (
 	"context"
 	"errors"
-	"path/filepath"
-	"strings"
 
 	"connectrpc.com/connect"
 
@@ -36,27 +34,24 @@ func (a pipelineAPI) GetFactoryChanges(context.Context, *connect.Request[jidokav
 	response := &jidokav1.GetFactoryChangesResponse{RestartToApply: a.role != RoleAll}
 	sources, err := factory.ReadSources(directory)
 	if err != nil {
-		response.Problem = withoutDirectory(err, directory)
+		response.Problem = factory.WithoutDirectory(err, directory)
 		return connect.NewResponse(response), nil
 	}
 	if response.Files = factoryFileChanges(live.Sources, sources); len(response.Files) == 0 {
 		return connect.NewResponse(&jidokav1.GetFactoryChangesResponse{}), nil
 	}
 	candidate, err := a.server.engine.Candidate(sources)
+	if err == nil {
+		// What the reload would refuse shows before anyone asks for one.
+		err = candidate.Factory.ValidateFor(st.config)
+	}
 	if err != nil {
-		response.Problem = withoutDirectory(err, directory)
+		response.Problem = factory.WithoutDirectory(err, directory)
 		return connect.NewResponse(response), nil
 	}
 	response.Candidate = candidate.Hash
 	response.Pipelines = factory.Touched(live, candidate.Factory)
 	return connect.NewResponse(response), nil
-}
-
-// withoutDirectory is a factory file's problem without the factory's path on
-// this machine, which is not a reader's business: the path inside the factory
-// says which file it is.
-func withoutDirectory(err error, directory string) string {
-	return strings.ReplaceAll(err.Error(), filepath.Clean(directory)+string(filepath.Separator), "")
 }
 
 // factoryFileChanges lists each file that differs between live and candidate,

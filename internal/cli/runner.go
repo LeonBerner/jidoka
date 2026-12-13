@@ -39,9 +39,9 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			loaded, err := factory.Load(jidokaConfig.Server.Factory)
+			loaded, err := factory.LoadFor(jidokaConfig.Server.Factory, jidokaConfig)
 			if err != nil {
-				return fmt.Errorf("load factory: %w", err)
+				return fmt.Errorf("load factory:\n%s\nRun jidoka factory check to check a fix without starting", factory.WithoutDirectory(err, jidokaConfig.Server.Factory))
 			}
 			db, err := database.Open(jidokaConfig.Server.Database)
 			if err != nil {

@@ -23,6 +23,13 @@ stores what the web app adds to them.
   through its one `SnapshotUser`, the jobs store, which answers for queued and running runs and
   for eval jobs ([`internal/archtest`](../archtest/imports_test.go)). `NewStore` takes exactly
   one, so wiring that leaves eval jobs out does not compile.
+- `LoadFor` and `ValidateFor` are the one check of a factory against a control plane's
+  configuration. `jidoka start`, `jidoka reload`, the web app's factory changes and
+  `jidoka factory check` all use them, so they agree on what loads.
+- A factory's problems are all reported, joined, each file's under its path in the factory:
+  every agent's, then every pipeline's once the agents parse, every skill's, overlay's and
+  automation's, and every `Validate` problem (`TestFromSourcesReportsEveryFilesProblem`,
+  `TestValidateReportsEveryProblem`).
 - `FromSources` validates exactly as `Load` does (`TestFromSourcesValidatesLikeLoad`). Trigger
   and `on_merge` cycles are checked after `extends` is expanded.
 - A pipeline's merge policy comes from its own last `jidoka merge` step, never from a run
