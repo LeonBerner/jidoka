@@ -112,6 +112,14 @@ func TestStepCreatePROnAnotherBaseAndRefusal(t *testing.T) {
 	}
 }
 
+func TestStepReadsTheDefaultBranch(t *testing.T) {
+	server, app := newServer(t)
+	server.Update(func() { app.DefaultBranch = "trunk" })
+	if branch, err := NewStep(server.APIURL(), token).DefaultBranch(t.Context(), repo); err != nil || branch != "trunk" {
+		t.Fatalf("branch = %q, err = %v", branch, err)
+	}
+}
+
 func TestStepEditsAPullRequest(t *testing.T) {
 	server, app := newServer(t)
 	pull := server.AddPull(app, "jidoka/j_1", "main")

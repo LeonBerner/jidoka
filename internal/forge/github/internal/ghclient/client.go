@@ -779,6 +779,27 @@ type Access struct {
 	Admin bool
 }
 
+// DefaultBranch reads a repository's default branch.
+func (c *Client) DefaultBranch(ctx context.Context, repository string) (string, error) {
+	if err := validRepository(repository); err != nil {
+		return "", err
+	}
+	output, err := c.run(ctx, repository, "read repository", nil, "api", "--method", "GET", "repos/"+repository)
+	if err != nil {
+		return "", err
+	}
+	var found struct {
+		DefaultBranch string `json:"default_branch"`
+	}
+	if err := decode("read repository", output, &found); err != nil {
+		return "", err
+	}
+	if found.DefaultBranch == "" {
+		return "", &Error{Kind: ErrorMalformed, Operation: "read repository", Detail: "no default branch"}
+	}
+	return found.DefaultBranch, nil
+}
+
 // RepositoryAccess reads a repository's default branch, whether that branch
 // is protected and whether the login is an admin there.
 func (c *Client) RepositoryAccess(ctx context.Context, repository string) (Access, error) {

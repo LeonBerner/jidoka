@@ -30,6 +30,7 @@ func stepOnBranch(t *testing.T) {
 	t.Setenv("JIDOKA_FORGE_TOKEN", "step-token")
 	t.Setenv("JIDOKA_FORGE_API_URL", "")
 	t.Setenv("JIDOKA_BASE_BRANCH", "")
+	t.Setenv("JIDOKA_ISSUE", "")
 	t.Setenv("JIDOKA_DIR", "")
 }
 
@@ -86,6 +87,47 @@ func TestPROpenEndsTheBodyWithTheRoute(t *testing.T) {
 			}
 			if body := github.PRBody(7); body != test.want {
 				t.Fatalf("body =\n%s\nwant\n%s", body, test.want)
+			}
+		})
+	}
+}
+
+// When $JIDOKA_ISSUE names the job's issue, the body jidoka pr open gives the
+// forge closes it, before the route, unless the body closes it already. Into a
+// branch other than the default, where GitHub ignores closing words, it links
+// the issue without closing it.
+func TestPROpenLinksTheJobsIssue(t *testing.T) {
+	const route = `{"playbook":"bug-fix","reason":"The export dropped its last row.","checks":["go test ./..."]}`
+	const routeSection = "## Route\n\nFollowed the **Bug fix** playbook: The export dropped its last row.\n\n- **Principles:** none\n- **Checks:** `go test ./...`\n"
+	for _, test := range []struct {
+		name, issue, base, body, want string
+	}{
+		{name: "an issue", issue: "#12", body: "Fixes the export.\n", want: "Fixes the export.\n\nCloses #12\n\n" + routeSection},
+		{name: "a body that closes it", issue: "#12", body: "Done.\n\nfixes: #12\n", want: "Done.\n\nfixes: #12\n\n" + routeSection},
+		{name: "the default base named", issue: "#12", base: "main", body: "Fixes the export.\n", want: "Fixes the export.\n\nCloses #12\n\n" + routeSection},
+		{name: "another base", issue: "#12", base: "release/1.2", body: "Fixes the export.\n", want: "Fixes the export.\n\nPart of #12\n\n" + routeSection},
+		{name: "no issue", body: "Fixes the export.\n", want: "Fixes the export.\n\n" + routeSection},
+		{name: "a Linear issue", issue: "ENG-123", body: "Fixes the export.\n", want: "Fixes the export.\n\nFixes ENG-123\n\n" + routeSection},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			github := fakegh.Install(t, "jidoka-bot")
+			stepOnBranch(t)
+			control := t.TempDir()
+			t.Setenv("JIDOKA_DIR", control)
+			t.Setenv("JIDOKA_ISSUE", test.issue)
+			t.Setenv("JIDOKA_BASE_BRANCH", test.base)
+			if err := os.WriteFile(filepath.Join(control, "route.json"), []byte(route), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			// Run twice: updating the open pull request keeps the line.
+			for range 2 {
+				var stdout, stderr bytes.Buffer
+				if code := Execute(t.Context(), []string{"pr", "open", "--title", "Fix the export", "--body-file", "-"}, strings.NewReader(test.body), &stdout, &stderr, "test"); code != 0 {
+					t.Fatalf("code = %d, stderr = %q", code, stderr.String())
+				}
+				if body := github.PRBody(7); body != test.want {
+					t.Fatalf("body =\n%s\nwant\n%s", body, test.want)
+				}
 			}
 		})
 	}

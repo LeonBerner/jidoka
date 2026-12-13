@@ -58,6 +58,9 @@ type Step interface {
 	// labels: the open one, or otherwise the newest. It is nil when the branch
 	// has none.
 	BranchPR(ctx context.Context, repo RepoRef, branch string) (*BranchPR, error)
+	// DefaultBranch is the repository's default branch, the one a pull
+	// request's closing keywords work on.
+	DefaultBranch(ctx context.Context, repo RepoRef) (string, error)
 	// CreatePR opens a ready-for-review pull request and returns its URL.
 	CreatePR(ctx context.Context, repo RepoRef, change PRChange) (string, error)
 	// EditPR replaces an open pull request's title, body and, when set, base.

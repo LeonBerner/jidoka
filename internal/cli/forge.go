@@ -83,7 +83,10 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 		Short: "Open or update the pull request for the current branch and print its URL",
 		Long: "Open a ready-for-review pull request from the current branch into $JIDOKA_BASE_BRANCH, or the repository's " +
 			"default branch when it is empty, and print its URL. When the branch already has an open pull request, its " +
-			"title, body and base are updated instead, so running it again never opens a second one. When the agent wrote " +
+			"title, body and base are updated instead, so running it again never opens a second one. When $JIDOKA_ISSUE " +
+			"names the job's issue and the body does not close it yet, the body gets the line that does: Closes #12, or " +
+			"Fixes ENG-123 for Linear, or Part of #12 when the base is not the repository's default branch, where a forge " +
+			"ignores closing words. When the agent wrote " +
 			"$JIDOKA_DIR/route.json, the body ends with that route: the playbook it followed, why, the principles that " +
 			"changed a decision and the checks it ran. When the route lists screens, their screenshots in " +
 			"$JIDOKA_DIR/" + ship.ScreenshotsDir + "/ are force-pushed to the ref " + ship.ScreenshotsRef("$JIDOKA_JOB_ID") +
@@ -97,6 +100,10 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 			body, err := readBody(bodyFile, options)
 			if err != nil {
 				return err
+			}
+			base := os.Getenv("JIDOKA_BASE_BRANCH")
+			if issue := os.Getenv("JIDOKA_ISSUE"); issue != "" {
+				body = ship.AddIssueLink(body, issue, onDefaultBranch(command, host, repo, base, options))
 			}
 			control := os.Getenv("JIDOKA_DIR")
 			body = ship.AddScreenshots(command.Context(), body, ship.ScreenshotOptions{
@@ -113,7 +120,7 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 			}
 			url, err := ship.OpenPR(command.Context(), host, repo, forge.PRChange{
 				Head:  branch,
-				Base:  os.Getenv("JIDOKA_BASE_BRANCH"),
+				Base:  base,
 				Title: strings.TrimSpace(title),
 				Body:  body,
 			})
@@ -130,6 +137,22 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 	_ = open.MarkFlagRequired("body-file")
 	pr.AddCommand(open)
 	return pr
+}
+
+// onDefaultBranch reports whether a pull request into base targets the
+// repository's default branch, where a forge honours closing words. An empty
+// base is the default branch. When the forge cannot say, it is taken as
+// another branch, so the issue is linked but not closed by the merge.
+func onDefaultBranch(command *cobra.Command, host forge.Step, repo forge.RepoRef, base string, options *commandOptions) bool {
+	if base == "" {
+		return true
+	}
+	branch, err := host.DefaultBranch(command.Context(), repo)
+	if err != nil {
+		fmt.Fprintf(options.stderr, "jidoka pr open: read the default branch of %s: %v\n", repo, err)
+		return false
+	}
+	return branch == base
 }
 
 func readBody(path string, options *commandOptions) (string, error) {

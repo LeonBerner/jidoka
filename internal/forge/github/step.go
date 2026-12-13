@@ -41,6 +41,11 @@ func (s *Step) BranchPR(ctx context.Context, repo forge.RepoRef, branch string) 
 	return pr, nil
 }
 
+func (s *Step) DefaultBranch(ctx context.Context, repo forge.RepoRef) (string, error) {
+	branch, err := s.client.DefaultBranch(ctx, repo.Path())
+	return branch, stepFailure(err)
+}
+
 func (s *Step) CreatePR(ctx context.Context, repo forge.RepoRef, change forge.PRChange) (string, error) {
 	url, err := s.client.CreatePR(ctx, repo.Path(), change.Head, change.Base, change.Title, change.Body)
 	return url, stepFailure(err)
