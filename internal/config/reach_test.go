@@ -106,6 +106,45 @@ func TestTrustedProxiesReadAnIPv4RangeWrittenAsIPv6AsIPv4(t *testing.T) {
 	}
 }
 
+// Behind NAT64 or SIIT every IPv4 client appears as an address in
+// 64:ff9b::/96 or 64:ff9b:1::/48, so a range there is read as the IPv4 range it
+// carries and held to the IPv4 limit. A NAT64 sender is its IPv4 address.
+func TestTrustedProxiesReadANAT64RangeAsIPv4(t *testing.T) {
+	loaded, err := LoadConfig(writeTempConfig(t, "server:\n  trusted_proxies: [\"64:ff9b::192.0.2.0/120\", \"64:ff9b:1::203.0.113.7\"]\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Proxies{netip.MustParsePrefix("192.0.2.0/24"), netip.MustParsePrefix("203.0.113.7/32")}
+	if !slices.Equal(loaded.Server.TrustedProxies, want) {
+		t.Fatalf("TrustedProxies = %v, want %v", loaded.Server.TrustedProxies, want)
+	}
+	for addr, trusted := range map[string]bool{"192.0.2.9": true, "64:ff9b::192.0.2.9": true, "64:ff9b:1::203.0.113.7": true, "203.0.113.7": true, "64:ff9b::198.51.100.1": false} {
+		if got := loaded.Server.TrustedProxies.Contains(netip.MustParseAddr(addr)); got != trusted {
+			t.Errorf("Contains(%s) = %v, want %v", addr, got, trusted)
+		}
+	}
+	for list, want := range map[string]string{
+		`["64:ff9b::/96"]`:          "is wider than a /16",
+		`["64:ff9b::/104"]`:         "is wider than a /16",
+		`["64:ff9b:1:abcd::/96"]`:   "is wider than a /16",
+		`["64:ff9b::/64"]`:          "carry every IPv4 address",
+		`["64:ff9b:1::/48"]`:        "carry every IPv4 address",
+		`["64:ff9b::/32"]`:          "carry every IPv4 address",
+		`["64:ff9b::10.0.0.0/104"]`: "",
+	} {
+		_, err := LoadConfig(writeTempConfig(t, "server:\n  trusted_proxies: "+list+"\n"))
+		if want == "" {
+			if err != nil {
+				t.Errorf("trusted_proxies %s: %v, want it allowed", list, err)
+			}
+			continue
+		}
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("trusted_proxies %s: %v, want an error that says %q", list, err, want)
+		}
+	}
+}
+
 // JIDOKA_TRUSTED_PROXIES is a comma-separated list in place of
 // server.trusted_proxies, checked the same way.
 func TestTheEnvironmentNamesTheTrustedProxies(t *testing.T) {

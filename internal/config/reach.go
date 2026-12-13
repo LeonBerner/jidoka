@@ -49,9 +49,39 @@ var privateRanges = []netip.Prefix{
 	netip.MustParsePrefix("fe80::/10"),
 }
 
+// nat64Ranges are the NAT64 and SIIT prefixes, the well-known one and the one
+// for local use. Behind them every IPv4 client appears as an IPv6 address that
+// carries its IPv4 address in the last 32 bits, as a NAT64 prefix of /96 puts
+// it.
+var nat64Ranges = []netip.Prefix{
+	netip.MustParsePrefix("64:ff9b::/96"),
+	netip.MustParsePrefix("64:ff9b:1::/48"),
+}
+
+// Unmap returns the IPv4 address that addr carries, when it is an IPv4 address
+// written as IPv6 or an address in nat64Ranges, and else addr. It drops the
+// zone.
+func Unmap(addr netip.Addr) netip.Addr {
+	addr = addr.Unmap().WithZone("")
+	if isNAT64(addr) {
+		raw := addr.As16()
+		return netip.AddrFrom4([4]byte(raw[12:]))
+	}
+	return addr
+}
+
+func isNAT64(addr netip.Addr) bool {
+	for _, nat64 := range nat64Ranges {
+		if nat64.Contains(addr) {
+			return true
+		}
+	}
+	return false
+}
+
 // Contains reports whether addr is one of the proxies.
 func (p Proxies) Contains(addr netip.Addr) bool {
-	addr = addr.Unmap().WithZone("")
+	addr = Unmap(addr)
 	for _, prefix := range p {
 		if prefix.Contains(addr) {
 			return true
@@ -75,9 +105,11 @@ func (p *Proxies) UnmarshalYAML(node *yaml.Node) error {
 }
 
 // parseProxies reads addresses and CIDRs, and writes an IPv4 range given as
-// IPv6, such as ::ffff:10.0.0.0/104, as IPv4. It refuses a public range wider
-// than a /16 of IPv4 or a /32 of IPv6, which no proxy needs and which would let
-// every client in it name any address.
+// IPv6, such as ::ffff:10.0.0.0/104 or 64:ff9b::192.0.2.0/120 behind NAT64, as
+// IPv4. It refuses a public range wider than a /16 of IPv4 or a /32 of IPv6,
+// which no proxy needs and which would let every client in it name any
+// address, and a range that holds more than one /96 of a NAT64 prefix, each
+// of which carries every IPv4 address.
 func parseProxies(entries []string, from string) (Proxies, error) {
 	proxies := make(Proxies, 0, len(entries))
 	for _, entry := range entries {
@@ -96,9 +128,17 @@ func parseProxies(entries []string, from string) (Proxies, error) {
 			}
 			prefix = netip.PrefixFrom(prefix.Addr().Unmap(), prefix.Bits()-96)
 		}
+		if prefix.Bits() >= 96 && isNAT64(prefix.Addr()) {
+			prefix = netip.PrefixFrom(Unmap(prefix.Addr()), prefix.Bits()-96)
+		}
 		prefix = prefix.Masked()
 		if limit := publicLimit(prefix); prefix.Bits() < limit {
 			return nil, fmt.Errorf("%s: %s is wider than a /%d of public addresses, so anyone in it could name any address; list the addresses your proxies connect from", from, entry, limit)
+		}
+		for _, nat64 := range nat64Ranges {
+			if prefix.Addr().Is6() && prefix.Overlaps(nat64) {
+				return nil, fmt.Errorf("%s: %s holds more than one /96 of NAT64 addresses, which carry every IPv4 address; write IPv4 ranges as IPv4", from, entry)
+			}
 		}
 		proxies = append(proxies, prefix)
 	}
