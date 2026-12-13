@@ -92,8 +92,8 @@ func (t *claudeTasks) started(e event) []string {
 		task.background = true
 	default:
 		// Claude Code marks only subagents and shell commands; any other
-		// task runs only in the background.
-		task.background = task.taskType != "local_agent" && task.taskType != "local_bash"
+		// task it names runs only in the background.
+		task.background = task.taskType != "" && task.taskType != "local_agent" && task.taskType != "local_bash"
 	}
 	// A subagent or command its call did not send to the background, such as
 	// one whose definition runs it there, shows under its call's line.

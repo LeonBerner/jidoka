@@ -253,6 +253,7 @@ func TestFormatPassesBackgroundWorkThatEnded(t *testing.T) {
 {"type":"system","subtype":"task_notification","task_id":"a3","tool_use_id":"t3","status":"completed"}
 {"type":"assistant","message":{"content":[{"type":"tool_use","id":"t4","name":"Bash","input":{"command":"go test ./..."}}]}}
 {"type":"system","subtype":"task_started","task_id":"b1","tool_use_id":"t4","description":"go test ./...","task_type":"local_bash"}
+{"type":"system","subtype":"task_started","task_id":"o1","tool_use_id":"t4","description":"An older Claude Code's task"}
 {"type":"system","subtype":"task_updated","task_id":"a2","patch":{"status":"failed","error":"API error"}}
 {"type":"system","subtype":"task_notification","task_id":"a2","tool_use_id":"t2","status":"failed"}
 {"type":"system","subtype":"task_notification","task_id":"a1","tool_use_id":"t1","status":"stopped"}
@@ -281,7 +282,8 @@ func TestFormatPassesBackgroundWorkThatEnded(t *testing.T) {
 	if out.String() != want {
 		t.Fatalf("got:\n%s\nwant:\n%s", out.String(), want)
 	}
-	// A foreground command that reported no end is done with its call.
+	// A foreground command that reported no end is done with its call, and
+	// so is a task an older Claude Code did not say ran in the background.
 	if usage == nil || usage.Unfinished != nil || usage.Tokens != 30 || usage.Cost != 0.25 {
 		t.Fatalf("usage = %+v", usage)
 	}

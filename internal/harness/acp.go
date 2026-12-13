@@ -110,7 +110,7 @@ func runACP(ctx context.Context, adapter acpAdapter, program, executable string,
 		encoder: json.NewEncoder(in),
 		receive: json.NewDecoder(out),
 		now:     now,
-		log:     &acpLog{w: stdout, cwd: cwd, modelMeta: adapter.modelMeta, calls: newToolLog(now), open: map[string]*acpToolCall{}, background: map[string]bool{}},
+		log:     &acpLog{w: stdout, cwd: cwd, modelMeta: adapter.modelMeta, calls: newToolLog(now), open: map[string]*acpToolCall{}},
 	}
 	stopWatching := context.AfterFunc(ctx, func() {
 		if session.cancel() {
@@ -438,12 +438,11 @@ type acpLog struct {
 	calls     *toolLog
 	// open are the tool calls that have not ended, by id.
 	open map[string]*acpToolCall
-	// background are the commands sent to the background, by call id, and
-	// backgroundCommands the commands, in order. The adapter answers the prompt
-	// once the turn's background subagents end, but not its commands, which
-	// it reports the end of only to a client that takes JetBrains AIR's
-	// extensions. One still running ends with the adapter.
-	background         map[string]bool
+	// backgroundCommands are the commands sent to the background, in order.
+	// The adapter answers the prompt once the turn's background subagents
+	// end, but not its commands, whose end it reports only to a client that
+	// takes JetBrains AIR's extensions. One still running ends with the
+	// adapter.
 	backgroundCommands []string
 	// message is the agent's message so far. It shows when it ends.
 	messageID string
@@ -528,8 +527,7 @@ func (l *acpLog) toolCall(u acpUpdate) error {
 		delete(l.open, u.ToolCallID)
 		l.calls.end(u.ToolCallID, u.Status == "failed")
 		// A command sent to the background completes once it is handed off.
-		if call.background && call.kind == "execute" && u.Status == "completed" && !l.background[u.ToolCallID] {
-			l.background[u.ToolCallID] = true
+		if call.background && call.kind == "execute" && u.Status == "completed" {
 			l.backgroundCommands = append(l.backgroundCommands, l.title(call))
 		}
 	}
