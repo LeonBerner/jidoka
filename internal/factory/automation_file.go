@@ -59,7 +59,7 @@ func parseAutomation(name, body string) (Automation, error) {
 	if err := runnerv1.ValidateBaseBranch(settings.BaseBranch); err != nil {
 		return Automation{}, err
 	}
-	if err := ValidateHarnessOverride(strings.TrimSpace(settings.Harness)); err != nil {
+	if err := harness.ValidateOverride(strings.TrimSpace(settings.Harness)); err != nil {
 		return Automation{}, err
 	}
 	if err := harness.ValidateModel(strings.TrimSpace(settings.Model)); err != nil {

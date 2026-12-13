@@ -25,19 +25,6 @@ func parseDuration(field, value string) (time.Duration, error) {
 	return duration, nil
 }
 
-// ValidateHarnessOverride checks that value is empty or a supported harness name.
-func ValidateHarnessOverride(value string) error {
-	if value == "" {
-		return nil
-	}
-	if _, ok := harness.Find(value); !ok {
-		return fmt.Errorf("harness must be one of %s, not %q", strings.Join(harness.Names(), ", "), value)
-	}
-	return nil
-}
-
-func validateHarnessOverride(value string) error { return ValidateHarnessOverride(value) }
-
 func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipeline, error) {
 	var settings struct {
 		Description  string    `yaml:"description"`
@@ -80,7 +67,7 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 	if err != nil {
 		return rawPipeline{}, err
 	}
-	if err := validateHarnessOverride(settings.Harness); err != nil {
+	if err := harness.ValidateOverride(settings.Harness); err != nil {
 		return rawPipeline{}, err
 	}
 	if err := harness.ValidateModel(strings.TrimSpace(settings.Model)); err != nil {
@@ -162,7 +149,7 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 			return rawPipeline{}, fmt.Errorf("step %s is listed twice", step.Name)
 		}
 		names[step.Name] = true
-		if err := validateHarnessOverride(step.Harness); err != nil {
+		if err := harness.ValidateOverride(step.Harness); err != nil {
 			return rawPipeline{}, fmt.Errorf("step %s: %w", step.Name, err)
 		}
 		if err := harness.ValidateModel(strings.TrimSpace(step.Model)); err != nil {

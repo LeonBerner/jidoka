@@ -59,7 +59,7 @@ func ParseAgent(name, body string) (Agent, error) {
 	if err := decoder.Decode(&settings); err != nil && !errors.Is(err, io.EOF) {
 		return Agent{}, fmt.Errorf("front matter: %w", err)
 	}
-	if _, ok := Find(settings.Harness); !ok {
+	if _, ok := lookup(settings.Harness); !ok {
 		return Agent{}, fmt.Errorf("harness must be one of %s, not %q", strings.Join(Names(), ", "), settings.Harness)
 	}
 	if err := ValidateModel(settings.Model); err != nil {
@@ -105,19 +105,17 @@ func MergeOverride(baseHarness, baseModel, overHarness, overModel string) (strin
 }
 
 // Override returns a copy of the agent with harness and/or model replaced.
-// When harnessName is non-empty it must name a known harness; switching to a
+// When harnessName is non-empty it must pass ValidateOverride; switching to a
 // different harness clears the agent file's model and custom command unless
 // model is also given.
 func (a Agent) Override(harnessName, model string) (Agent, error) {
-	if harnessName != "" {
-		if _, ok := Find(harnessName); !ok {
-			return Agent{}, fmt.Errorf("harness must be one of %s, not %q", strings.Join(Names(), ", "), harnessName)
-		}
-		if harnessName != a.Harness {
-			a.Harness = harnessName
-			a.Model = ""
-			a.Program = ""
-		}
+	if err := ValidateOverride(harnessName); err != nil {
+		return Agent{}, err
+	}
+	if harnessName != "" && harnessName != a.Harness {
+		a.Harness = harnessName
+		a.Model = ""
+		a.Program = ""
 	}
 	if model != "" {
 		a.Model = model
@@ -148,16 +146,16 @@ func (a Agent) run(ctx context.Context, system, prompt string, contextTokens int
 			return runACP(ctx, adapter, program, executable, turn, stdout, stderr, usagePath, now)
 		}
 	}
-	found, _ := Find(a.Harness)
+	spec, _ := lookup(a.Harness)
 	args, stdin := a.command(turn)
-	return run(ctx, found.Format, args, strings.NewReader(stdin), stdout, stderr, usagePath, now)
+	return run(ctx, spec.line.Format, args, strings.NewReader(stdin), stdout, stderr, usagePath, now)
 }
 
 // command is the agent's argv and stdin for one turn on its harness's own
 // command line.
 func (a Agent) command(turn Request) ([]string, string) {
-	found, _ := Find(a.Harness)
-	args, stdin := found.Command(turn)
+	spec, _ := lookup(a.Harness)
+	args, stdin := spec.line.Command(turn)
 	if a.Program != "" {
 		args[0] = a.Program
 	}

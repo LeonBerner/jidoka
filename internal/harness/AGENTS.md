@@ -29,7 +29,7 @@ and the Agent Client Protocol (ACP) client that runs a harness through its adapt
   factory's rules tell every agent to follow the repository's `CLAUDE.md` and `AGENTS.md`.
 - A harness's program has the harness's name. Local runners find harnesses with `Installed`,
   Docker runners probe their image with `Names()`, and the control plane matches runs to runners
-  by these names. A new harness goes in the `harnesses` map.
+  by these names. A new harness goes in `specs`.
 - A formatter passes any line it does not know through unchanged
   (`TestFormatPassesOtherOutputThrough`), and `Run` keeps the agent's exit code.
 - The step log is the agent's transcript, and no raw harness stream leaves the runner. A stream

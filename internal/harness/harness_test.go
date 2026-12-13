@@ -47,22 +47,22 @@ func TestParseAgentRejectsBadFiles(t *testing.T) {
 func TestEachHarnessBuildsItsCommand(t *testing.T) {
 	request := Request{System: "Rules.", Prompt: "Fix it.", Model: "m"}
 	for _, test := range []struct {
-		harness Harness
+		harness string
 		args    []string
 		stdin   string
 	}{
-		{Claude{}, []string{"claude", "--print", "--verbose", "--output-format", "stream-json", "--dangerously-skip-permissions", "--setting-sources", "user", "--append-system-prompt", "Rules.", "--model", "m"}, "Fix it."},
-		{Codex{}, []string{"codex", "exec", "--json", "--skip-git-repo-check", "--dangerously-bypass-approvals-and-sandbox", "--model", "m", "-"}, "Rules.\n\n# The task\n\nFix it."},
-		{Pi{}, []string{"pi", "--print", "--mode", "json", "--no-session", "--append-system-prompt", "Rules.", "--model", "m", "--", "Fix it."}, ""},
-		{Agy{}, []string{"agy", "--print", "Rules.\n\n# The task\n\nFix it.", "--output-format", "stream-json", "--dangerously-skip-permissions", "--model", "m"}, ""},
+		{"claude", []string{"claude", "--print", "--verbose", "--output-format", "stream-json", "--dangerously-skip-permissions", "--setting-sources", "user", "--append-system-prompt", "Rules.", "--model", "m"}, "Fix it."},
+		{"codex", []string{"codex", "exec", "--json", "--skip-git-repo-check", "--dangerously-bypass-approvals-and-sandbox", "--model", "m", "-"}, "Rules.\n\n# The task\n\nFix it."},
+		{"pi", []string{"pi", "--print", "--mode", "json", "--no-session", "--append-system-prompt", "Rules.", "--model", "m", "--", "Fix it."}, ""},
+		{"agy", []string{"agy", "--print", "Rules.\n\n# The task\n\nFix it.", "--output-format", "stream-json", "--dangerously-skip-permissions", "--model", "m"}, ""},
 	} {
-		args, stdin := test.harness.Command(request)
+		args, stdin := Agent{Harness: test.harness}.command(request)
 		if !slices.Equal(args, test.args) || stdin != test.stdin {
-			t.Errorf("%s: args = %q, stdin = %q", test.harness.Name(), args, stdin)
+			t.Errorf("%s: args = %q, stdin = %q", test.harness, args, stdin)
 		}
-		if found, ok := Find(test.harness.Name()); !ok || found.Name() != test.harness.Name() {
-			t.Errorf("Find(%q) = %v, %v", test.harness.Name(), found, ok)
-		}
+	}
+	if got := strings.Join(Names(), ","); got != "agy,claude,codex,pi" {
+		t.Errorf("a runner looks for %s", got)
 	}
 	if args, _ := (Claude{}).Command(Request{System: "Rules."}); slices.Contains(args, "--model") {
 		t.Fatalf("an empty model still passed --model: %q", args)

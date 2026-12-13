@@ -47,7 +47,7 @@ func (i *Intake) Run(ctx context.Context, request RunRequest, by string) (jobsto
 	}
 	pipeline := strings.TrimSpace(request.Pipeline)
 	harnessName := strings.TrimSpace(request.Harness)
-	if err := factory.ValidateHarnessOverride(harnessName); err != nil {
+	if err := harness.ValidateOverride(harnessName); err != nil {
 		return jobstore.Job{}, false, invalid("%v", err)
 	}
 	model := strings.TrimSpace(request.Model)

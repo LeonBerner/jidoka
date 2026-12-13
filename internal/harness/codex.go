@@ -13,8 +13,6 @@ import (
 // message, then the task.
 type Codex struct{}
 
-func (Codex) Name() string { return "codex" }
-
 func (Codex) Command(request Request) ([]string, string) {
 	args := []string{"codex", "exec", "--json", "--skip-git-repo-check", "--dangerously-bypass-approvals-and-sandbox"}
 	if request.Model != "" {
@@ -94,7 +92,7 @@ func formatCodex(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*U
 		}
 		switch e.Type {
 		case "thread.started":
-			return []string{"Codex started"}, true
+			return []string{startLine(title("codex"), "")}, true
 		case "turn.completed":
 			turns++
 			if usage == nil {
