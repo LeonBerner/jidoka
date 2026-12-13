@@ -889,11 +889,17 @@ func (repo *Repo) revParse(branch string) string {
 }
 
 func (repo *Repo) git(args ...string) string {
-	output, err := exec.Command("git", append([]string{"--git-dir", repo.Remote}, args...)...).Output()
+	output, err := repo.gitBytes(args...)
 	if err != nil {
 		return ""
 	}
 	return strings.TrimSpace(string(output))
+}
+
+// gitBytes is what git prints for args on the repository's Remote, byte for
+// byte, such as a file's contents.
+func (repo *Repo) gitBytes(args ...string) ([]byte, error) {
+	return exec.Command("git", append([]string{"--git-dir", repo.Remote}, args...)...).Output()
 }
 
 func nonNil[T any](items []T) []T {

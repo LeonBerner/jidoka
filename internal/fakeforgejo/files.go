@@ -2,7 +2,6 @@ package fakeforgejo
 
 import (
 	"net/http"
-	"os/exec"
 	"strings"
 )
 
@@ -52,7 +51,7 @@ func (s *Server) getRaw(w http.ResponseWriter, r *http.Request, repo *Repo) {
 		writeError(w, http.StatusNotFound, "The target couldn't be found.")
 		return
 	}
-	body, err := exec.Command("git", "--git-dir", repo.Remote, "cat-file", "blob", blob).Output()
+	body, err := repo.gitBytes("cat-file", "blob", blob)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
