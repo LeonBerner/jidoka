@@ -91,6 +91,8 @@ type options struct {
 	repositories string
 	// slots is how many runs the runner takes at once, one when unset.
 	slots int
+	// warm has the runner keep warm workspaces.
+	warm bool
 }
 
 func git(t *testing.T, directory string, args ...string) string {
@@ -238,11 +240,12 @@ type outside struct {
 	root, output, remote string
 	github               *fakegh.GitHub
 	slots                int
+	warm                 bool
 }
 
 func prepare(t *testing.T, chosen options) outside {
 	t.Helper()
-	found := outside{root: t.TempDir(), output: t.TempDir(), remote: newRemote(t), github: fakegh.Install(t, "jidoka-bot"), slots: max(chosen.slots, 1)}
+	found := outside{root: t.TempDir(), output: t.TempDir(), remote: newRemote(t), github: fakegh.Install(t, "jidoka-bot"), slots: max(chosen.slots, 1), warm: chosen.warm}
 	found.github.SetRemote(found.remote)
 	bin := filepath.Join(found.root, "bin")
 	if chosen.claude != nil {
@@ -284,7 +287,7 @@ func (o outside) runRunner(t *testing.T, ctx context.Context, address, token str
 	t.Helper()
 	writeFile(t, filepath.Join(o.root, "runner.token"), token+"\n", 0o600)
 	runnerPath := filepath.Join(o.root, "runner.yaml")
-	writeFile(t, runnerPath, fmt.Sprintf("control_plane: http://%s\ntoken_file: runner.token\ndata_directory: runner-data\nslots: %d\nenv: [ANTHROPIC_API_KEY]\n", address, o.slots), 0o600)
+	writeFile(t, runnerPath, fmt.Sprintf("control_plane: http://%s\ntoken_file: runner.token\ndata_directory: runner-data\nslots: %d\nenv: [ANTHROPIC_API_KEY]\nwarm_workspaces: %t\n", address, o.slots, o.warm), 0o600)
 	runnerConfig, err := config.LoadRunner(runnerPath)
 	if err != nil {
 		t.Fatal(err)
@@ -294,6 +297,11 @@ func (o outside) runRunner(t *testing.T, ctx context.Context, address, token str
 		t.Fatal(err)
 	}
 	local.Jidoka = filepath.Join(jidokaBin, "jidoka")
+	// A warm workspace's clone comes from the test's remote, as gh repo
+	// clone's does.
+	if warm := local.WarmStore(); warm != nil {
+		warm.CloneFrom("https://github.com/owner/repo.git", o.remote)
+	}
 	log := &lockedBuffer{}
 	daemon, err := agentrunner.NewDaemon(runnerConfig, local, log)
 	if err != nil {

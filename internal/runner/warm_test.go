@@ -53,7 +53,7 @@ func warmStore(t *testing.T, data, remote string) *WarmStore {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store.cloneConfig = [][2]string{{"url." + remote + ".insteadOf", "https://github.com/owner/repo.git"}}
+	store.CloneFrom("https://github.com/owner/repo.git", remote)
 	return store
 }
 

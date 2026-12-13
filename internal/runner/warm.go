@@ -54,8 +54,7 @@ type WarmStore struct {
 	directory string
 	// environment is what the git that clones gets: proxies and certificates.
 	environment []string
-	// cloneConfig is more git configuration for a clone. Tests point a
-	// repository's URL at a local remote with it.
+	// cloneConfig is more git configuration for a clone (CloneFrom).
 	cloneConfig [][2]string
 }
 
@@ -79,6 +78,12 @@ func OpenWarmStore(dataDirectory, scope string, environment []string) (*WarmStor
 	}
 	store.sweep()
 	return store, nil
+}
+
+// CloneFrom makes the store's builds clone remote wherever they would clone
+// url. Tests stand a local Git remote in for a forge with it.
+func (s *WarmStore) CloneFrom(url, remote string) {
+	s.cloneConfig = append(s.cloneConfig, [2]string{"url." + remote + ".insteadOf", url})
 }
 
 // Directory is where the store keeps its warm workspaces.
