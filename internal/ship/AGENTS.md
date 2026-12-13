@@ -18,6 +18,9 @@ tripwire, and the rules for when a pull request may merge.
   the titles of its names. The names it takes are the skill's file names
   (`TestRouteNamesMatchTheCoreSkill`). The runner reads the file itself, through its hostile
   control-file reader, and hands the body to `ReportRoute`.
+- `LinkIssue`, which adds the line that links a pull request's body to `$JIDOKA_ISSUE`: `Closes
+  #12`, `Fixes ENG-123` for Linear, or `Part of #12` off the default branch, unless the body
+  already closes the issue.
 - The screens a route lists: `AddScreenshots`, which pushes their screenshots from the control
   directory's `screenshots/` to `ScreenshotsRef` and shows them in the pull request's body.
 
