@@ -7,8 +7,8 @@ import (
 )
 
 // An IPv6 address shares its limit with the rest of its /64, which one
-// subscriber usually holds whole. An IPv4 address written as IPv6 is the same
-// IPv4 address.
+// subscriber usually holds whole. An IPv4 address written as IPv6, or by NAT64,
+// is the same IPv4 address.
 func TestTheSignInLimitCountsAnIPv6AddressByIts64(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()
@@ -37,6 +37,18 @@ func TestTheSignInLimitCountsAnIPv6AddressByIts64(t *testing.T) {
 	}
 	if try("::ffff:198.51.100.7") {
 		t.Fatal("an IPv4 address written as IPv6 was allowed past its limit")
+	}
+	for _, client := range []string{"64:ff9b::198.51.100.7", "64:ff9b:1::198.51.100.7"} {
+		if try(client) {
+			t.Fatalf("%s, which NAT64 carries 198.51.100.7 in, was allowed past its limit", client)
+		}
+	}
+	// Behind NAT64 every IPv4 client shares 64:ff9b::/64, yet each keeps
+	// its own limit.
+	for _, client := range []string{"64:ff9b::198.51.100.8", "64:ff9b:1::198.51.100.9"} {
+		if !try(client) {
+			t.Fatalf("%s was refused with the limit of another IPv4 address behind NAT64", client)
+		}
 	}
 }
 

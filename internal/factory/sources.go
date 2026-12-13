@@ -224,35 +224,40 @@ func parse(sources map[string]string) (*Factory, error) {
 		Overlays:  map[string]map[string]string{},
 		Sources:   maps.Clone(sources),
 	}
-	if err := eachSource(sources, agentsKind, func(name, body string) error {
+	agentsProblem := eachSource(sources, agentsKind, func(name, body string) error {
 		agent, err := harness.ParseAgent(name, body)
 		if err != nil {
 			return err
 		}
 		factory.Agents[name] = agent
 		return nil
-	}); err != nil {
-		return nil, err
-	}
-	rawPipelines := map[string]rawPipeline{}
-	if err := eachSource(sources, pipelinesKind, func(name, body string) error {
-		pipeline, err := parsePipeline(name, body, factory.Agents)
-		if err != nil {
-			return err
+	})
+	// A pipeline names its agents, so it is checked only once every agent
+	// parses: one problem would cause the next.
+	problems := []error{agentsProblem}
+	if agentsProblem == nil {
+		rawPipelines := map[string]rawPipeline{}
+		pipelinesProblem := eachSource(sources, pipelinesKind, func(name, body string) error {
+			pipeline, err := parsePipeline(name, body, factory.Agents)
+			if err != nil {
+				return err
+			}
+			rawPipelines[name] = pipeline
+			return nil
+		})
+		switch {
+		case pipelinesProblem != nil:
+			problems = append(problems, pipelinesProblem)
+		case len(rawPipelines) == 0:
+			return nil, errNoPipelines
+		default:
+			pipelines, err := resolvePipelines(rawPipelines)
+			if err != nil {
+				problems = append(problems, fmt.Errorf("pipeline: %w", err))
+			}
+			factory.Pipelines = pipelines
 		}
-		rawPipelines[name] = pipeline
-		return nil
-	}); err != nil {
-		return nil, err
 	}
-	if len(rawPipelines) == 0 {
-		return nil, errNoPipelines
-	}
-	pipelines, err := resolvePipelines(rawPipelines)
-	if err != nil {
-		return nil, fmt.Errorf("pipeline: %w", err)
-	}
-	factory.Pipelines = pipelines
 	total := 0
 	for path, body := range sources {
 		kind, _ := kindOf(path)
@@ -273,20 +278,17 @@ func parse(sources map[string]string) (*Factory, error) {
 		}
 		factory.Overlays[repo][shared] = body
 	}
-	if err := errors.Join(CheckSkills(sources)...); err != nil {
-		return nil, err
-	}
-	if err := factory.checkOverlays(); err != nil {
-		return nil, err
-	}
-	if err := eachSource(sources, automationsKind, func(name, body string) error {
+	problems = append(problems, CheckSkills(sources)...)
+	problems = append(problems, factory.checkOverlays())
+	problems = append(problems, eachSource(sources, automationsKind, func(name, body string) error {
 		automation, err := parseAutomation(name, body)
 		if err != nil {
 			return err
 		}
 		factory.Automations = append(factory.Automations, automation)
 		return nil
-	}); err != nil {
+	}))
+	if err := errors.Join(problems...); err != nil {
 		return nil, err
 	}
 	return factory, nil
@@ -312,7 +314,7 @@ func checkSources(sources map[string]string) error {
 }
 
 // eachSource visits one kind's files in name order, the way a directory read
-// would, and words a problem under the kind's label.
+// would, and reports every file's problem under its path.
 func eachSource(sources map[string]string, kind sourceKind, visit func(name, body string) error) error {
 	var paths []string
 	for path := range sources {
@@ -321,12 +323,13 @@ func eachSource(sources map[string]string, kind sourceKind, visit func(name, bod
 		}
 	}
 	sort.Strings(paths)
+	var problems []error
 	for _, path := range paths {
 		base := filepath.Base(path)
 		name := strings.TrimSuffix(base, filepath.Ext(base))
 		if err := visit(name, sources[path]); err != nil {
-			return kind.problem(path, fmt.Errorf("%s: %w", name, err))
+			problems = append(problems, fmt.Errorf("%s: %w", path, err))
 		}
 	}
-	return nil
+	return errors.Join(problems...)
 }

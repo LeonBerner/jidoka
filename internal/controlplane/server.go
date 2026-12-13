@@ -267,7 +267,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	if err := validateAuthStartup(jidokaConfig); err != nil {
 		return nil, err
 	}
-	if err := loaded.Validate(jidokaConfig.Server.EffectiveDefaultPipeline(), jidokaConfig.Repositories()); err != nil {
+	if err := loaded.ValidateFor(jidokaConfig); err != nil {
 		return nil, err
 	}
 	app, appKeyHash, err := loadAppWithHash(jidokaConfig, loaded)
@@ -557,10 +557,14 @@ func githubIssuesPoller(jidokaConfig config.Config, loaded *factory.Factory, app
 		Repositories:    watched,
 		Label:           ghIssues.EffectiveLabel(),
 		InProgressLabel: ghIssues.InProgressLabel,
+		// The token's account claims issues. GitHub assigns no GitHub App.
+		Assignee: jidokaConfig.GitHub.Handle,
+		Log:      log,
 	}
 	if app != nil {
 		tracker.TokenFor = app.CachedToken
 		tracker.Token = ""
+		tracker.Assignee = ""
 	}
 	return &sources.Poller{
 		Tracker: tracker,
@@ -596,7 +600,7 @@ func forgejoIssuesPollers(jidokaConfig config.Config, loaded *factory.Factory, i
 		}
 		tracker := forgejo.NewIssues(
 			forgejo.Options{Host: entry.Host, APIURL: entry.APIURL, Token: entry.Token, Handle: entry.Handle},
-			forgejo.IssueOptions{Repositories: slices.Clone(issues.Repositories), Label: issues.Label, InProgressLabel: issues.InProgressLabel, Labels: store},
+			forgejo.IssueOptions{Repositories: slices.Clone(issues.Repositories), Label: issues.Label, InProgressLabel: issues.InProgressLabel, Labels: store, Log: log},
 		)
 		pollers = append(pollers, &sources.Poller{
 			Tracker: tracker,

@@ -2,13 +2,16 @@
 package factory
 
 import (
+	"errors"
 	"fmt"
 	"maps"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf8"
 
+	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/harness"
 )
 
@@ -158,29 +161,56 @@ func (f *Factory) computeInheritedNonEmpty(name string) map[string]string {
 	return inherited
 }
 
-// Validate checks what depends on the control plane's own configuration.
+// Validate checks what depends on the control plane's own configuration, and
+// reports every problem it finds.
 func (f *Factory) Validate(defaultPipeline string, repositories []string) error {
-	def, ok := f.Pipeline(defaultPipeline)
-	if !ok {
-		return fmt.Errorf("default_pipeline %q is not in the factory", defaultPipeline)
-	}
-	if required := def.RequiredInputs(); len(required) > 0 {
-		return fmt.Errorf("default_pipeline %q declares required inputs (%s) and cannot be used as default_pipeline", defaultPipeline, strings.Join(required, ", "))
-	}
-	if _, err := def.ResolveVars(nil); err != nil {
-		return fmt.Errorf("default_pipeline %q: %w", defaultPipeline, err)
+	var problems []error
+	if def, ok := f.Pipeline(defaultPipeline); !ok {
+		problems = append(problems, fmt.Errorf("default_pipeline %q is not in the factory", defaultPipeline))
+	} else if required := def.RequiredInputs(); len(required) > 0 {
+		problems = append(problems, fmt.Errorf("default_pipeline %q declares required inputs (%s) and cannot be used as default_pipeline", defaultPipeline, strings.Join(required, ", ")))
+	} else if _, err := def.ResolveVars(nil); err != nil {
+		problems = append(problems, fmt.Errorf("default_pipeline %q: %w", defaultPipeline, err))
 	}
 	for _, automation := range f.Automations {
+		if !slices.Contains(repositories, automation.Repo) {
+			problems = append(problems, fmt.Errorf("automation %s: repository %q is not listed in config.yaml (github.repositories or forges)", automation.Name, automation.Repo))
+		}
 		pipeline, ok := f.Pipeline(automation.Pipeline)
 		if !ok {
-			return fmt.Errorf("automation %s: pipeline %q is not in the factory", automation.Name, automation.Pipeline)
-		}
-		if !slices.Contains(repositories, automation.Repo) {
-			return fmt.Errorf("automation %s: repository %q is not listed in config.yaml (github.repositories or forges)", automation.Name, automation.Repo)
+			problems = append(problems, fmt.Errorf("automation %s: pipeline %q is not in the factory", automation.Name, automation.Pipeline))
+			continue
 		}
 		if _, err := pipeline.ResolveVars(automation.Vars); err != nil {
-			return fmt.Errorf("automation %s: %w", automation.Name, err)
+			problems = append(problems, fmt.Errorf("automation %s: %w", automation.Name, err))
 		}
 	}
-	return nil
+	return errors.Join(problems...)
+}
+
+// ValidateFor is Validate against a control plane's configuration. jidoka
+// start, jidoka reload, the web app's factory changes and jidoka factory check
+// all check a factory with it, so they agree on what loads.
+func (f *Factory) ValidateFor(jidokaConfig config.Config) error {
+	return f.Validate(jidokaConfig.Server.EffectiveDefaultPipeline(), jidokaConfig.Repositories())
+}
+
+// LoadFor loads a factory directory and validates it against a control
+// plane's configuration, the way jidoka start and jidoka reload do.
+func LoadFor(directory string, jidokaConfig config.Config) (*Factory, error) {
+	loaded, err := Load(directory)
+	if err != nil {
+		return nil, err
+	}
+	if err := loaded.ValidateFor(jidokaConfig); err != nil {
+		return nil, err
+	}
+	return loaded, nil
+}
+
+// WithoutDirectory is a factory's problem without the factory's path on this
+// machine, which is not a reader's business: the path inside the factory says
+// which file it is.
+func WithoutDirectory(err error, directory string) string {
+	return strings.ReplaceAll(err.Error(), filepath.Clean(directory)+string(filepath.Separator), "")
 }

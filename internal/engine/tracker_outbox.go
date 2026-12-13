@@ -36,7 +36,7 @@ func (e *Engine) sendTracker(ctx context.Context, row jobstore.Delivery) error {
 	case jobs.MilestoneGate:
 		err = target.Comment(ctx, issue, gateComment(row.JobID, message.Text, e.PublicURL), key)
 	case jobs.MilestonePR:
-		err = target.Comment(ctx, issue, "Jidoka opened a pull request: "+e.forges().PRURL(message.Repo, message.PR), key)
+		err = target.Review(ctx, issue, "Jidoka opened a pull request: "+e.forges().PRURL(message.Repo, message.PR), key)
 	case jobs.MilestoneMerged:
 		err = target.Finish(ctx, issue, key)
 	case jobs.MilestoneClosed:

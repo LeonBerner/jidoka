@@ -68,12 +68,9 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 	effectiveConfig.Notify = prev.config.Notify
 	effectiveConfig.Telemetry = prev.config.Telemetry
 
-	nextFactory, err := factory.Load(effectiveConfig.Server.Factory)
+	nextFactory, err := factory.LoadFor(effectiveConfig.Server.Factory, effectiveConfig)
 	if err != nil {
 		return ReloadResult{}, invalidReload(fmt.Errorf("load factory: %w", err))
-	}
-	if err := nextFactory.Validate(effectiveConfig.Server.EffectiveDefaultPipeline(), effectiveConfig.Repositories()); err != nil {
-		return ReloadResult{}, invalidReload(err)
 	}
 
 	nextApp, nextAppKeyHash, err := loadAppWithHash(effectiveConfig, nextFactory)
@@ -513,7 +510,8 @@ func githubIssuesPollerChanged(prevCfg config.Config, prevAppHash [32]byte, prev
 		!slices.Equal(effectiveGitHubIssuesRepositories(prevCfg), effectiveGitHubIssuesRepositories(nextCfg)) ||
 		prev.PollInterval() != next.PollInterval() ||
 		prev.EffectiveMaxJobsPerHour() != next.EffectiveMaxJobsPerHour() ||
-		prev.Token != next.Token
+		prev.Token != next.Token ||
+		prevCfg.GitHub.Handle != nextCfg.GitHub.Handle
 }
 
 func diffGitHubIssues(prevCfg, nextCfg config.Config) string {

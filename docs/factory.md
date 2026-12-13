@@ -28,6 +28,27 @@ factory/
 Keep what an agent is told in `agents/`, shell in `scripts/`, and pipelines to a short list
 of steps that call them.
 
+## Checking the factory
+
+`jidoka factory check` runs the checks `jidoka start` and `jidoka reload` run on the factory
+directory and `config.yaml`, with no server, no database and no network:
+
+```sh
+$ jidoka factory check
+factory loads: 3 pipelines, 7 agents, 0 automations
+```
+
+When the factory does not load, it prints every problem, one per line, with each file's path
+inside the factory, and exits 1. Pass `--config` for another `config.yaml`, and `--dir` to
+check another factory directory against it, such as a pull request's `factory/` in CI.
+
+A broken factory stops a start, and the process exits with every problem and nothing else
+running. It does not stop a running control plane: `jidoka reload` keeps the factory it has.
+So run `jidoka factory check` before a restart or a reload, and in CI on each change to
+`factory/`. A control plane that runs as processes of separate roles cannot reload, so check
+before you restart it. The web app's factory changes, on Pipelines, Agents, Automations and
+Evals, show the same problems before you press **Reload**.
+
 ## Upgrading shipped factory files
 
 `jidoka init` records the SHA-256 hash of each shipped file in `factory/manifest.yaml`.
@@ -1005,7 +1026,7 @@ Steps reach the job's forge through `jidoka`, with the step's own token:
 | --- | --- |
 | `jidoka checkout` | Clone `$JIDOKA_REPO` from its forge into the current directory, which must be empty, or fetch and switch when it already holds a clone of `$JIDOKA_REPO`, as a warm workspace does |
 | `jidoka push` | Push the current branch to `origin`, and save `change.patch` when the forge rejects it |
-| `jidoka pr open --title T --body-file F` | Open a ready pull request from the current branch into `$JIDOKA_BASE_BRANCH` (or the default branch when it is empty) and print its URL. When the branch already has an open pull request, update its title, body and base instead. `--body-file -` reads the body from stdin. The body ends with the route from `route.json`, when there is one, after the screenshots it lists (see [Control files](#control-files)). A refusal fails the step with the forge's answer |
+| `jidoka pr open --title T --body-file F` | Open a ready pull request from the current branch into `$JIDOKA_BASE_BRANCH` (or the default branch when it is empty) and print its URL. When the branch already has an open pull request, update its title, body and base instead. `--body-file -` reads the body from stdin. When `$JIDOKA_ISSUE` is set and the body does not close that issue yet, a `Closes #12` line (`Fixes ENG-123` for Linear) links it, so the issue shows the pull request and closes when it merges. Into a `$JIDOKA_BASE_BRANCH` that is not the default branch, where GitHub ignores closing keywords, an issue on the forge gets `Part of #12` instead. The body ends with the route from `route.json`, when there is one, after the screenshots it lists (see [Control files](#control-files)). A refusal fails the step with the forge's answer |
 | `jidoka merge` | Comment the merge gate's judgment and label the pull request, then hand it to the control plane |
 
 `git` works too: the step's credential helper gives the token for the job's repository, on its
@@ -1053,6 +1074,7 @@ Step names are letters, digits, hyphens and underscores, and are unique in a pip
 | `JIDOKA_BASE_SHA` | The commit an [eval job](configuration.md#trying-a-factory-change-on-past-jobs) starts from, set only on eval jobs. A checkout script branches from it (the shipped `checkout.sh` does) |
 | `JIDOKA_HEAD_SHA` | The pull request head a [merge gate run](#merge-gate-and-policy) judges, set only in that run. A checkout script switches the job's branch to it (the shipped `checkout.sh` does) |
 | `JIDOKA_JOB_ID` | The job's ID |
+| `JIDOKA_ISSUE` | The issue the job works on, as its pull request names it: `#12` for an issue of the job's repository (from [GitHub Issues](github-issues.md), [Forgejo](forgejo.md) or an `issue_number` job), `owner/repo#12` for an issue of another repository, and the identifier, such as `ENG-123`, from [Linear](linear.md). Unset for a job from a prompt, a schedule or a trigger, and for an eval job. `jidoka pr open` reads it |
 | `JIDOKA_PIPELINE` | The pipeline's name |
 | `JIDOKA_DIR` | The control directory, outside the workspace |
 | `JIDOKA_INPUT_<NAME>` | Value of each declared pipeline input (`<NAME>` upper-cased), such as `JIDOKA_INPUT_ENVIRONMENT` |

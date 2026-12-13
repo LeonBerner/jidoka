@@ -197,12 +197,19 @@ trimmed), such as `pipeline:spec-and-build` or
 Jidoka writes to Linear itself. The agent gets no Linear access.
 
 - **Pickup.** The issue moves to **In Progress**, or the team's first started state if it
-  has none by that name, and Jidoka comments that it is working on it.
+  has none by that name, and Jidoka comments that it is working on it. An issue already in a
+  started state, such as **In Review** when a reply runs the job again, stays where it is.
+  The app is already the issue's delegate or assignee, which is how Linear shows the issue is
+  Jidoka's.
 - **Approval gate.** When a job pauses at a [`gate:` step](factory.md#approval-gates), Jidoka
   posts one comment on the issue with the gate's static `message` and a link to the job in
   Jidoka (when `server.public_url` is set) so someone can approve or deny it there. Gate
   `details` files are never posted to Linear.
-- **Pull request.** Jidoka comments the pull request's link on the issue.
+- **Pull request.** The issue moves to the team's started state named **In Review**, if it has
+  one, and Jidoka comments the pull request's link on it. A team with no such state keeps the
+  issue where it is. `jidoka pr open` ends
+  the pull request's body with `Fixes ENG-123`, so where the repository is connected to
+  Linear's GitHub integration the issue links the pull request and moves on merge.
 - **Merge.** When the pull request merges, the issue moves to **Done**, or the team's first
   completed state.
 - **Closed.** When the pull request closes without merging, Jidoka comments on the issue

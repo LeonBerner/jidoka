@@ -17,3 +17,10 @@ Read only what your change needs:
 `go test ./internal/archtest` holds the rules that keep this layout cheap to read: the dependency
 rule, the vocabulary, a 1,000-line limit on hand-written Go files, a guide in every module and a
 tier for every tested package.
+
+## Pull requests
+
+Title every pull request as a Conventional Commit, such as `feat(ship): add a marker`: the
+required `PR title` check fails on anything else, because the squash merge makes the title the
+commit subject that release-please reads. [CONTRIBUTING.md](CONTRIBUTING.md#commits-and-releases)
+lists the accepted types.

@@ -22,7 +22,13 @@ repositories you want to watch, or a `GH_TOKEN` in the control plane's environme
   [GitHub App setup](github-app.md#1-create-the-app) link).
 - **Fixed token (`GH_TOKEN`).** Without a GitHub App, set `GH_TOKEN` (or `GITHUB_TOKEN`) in the
   control plane's environment with permission to read issues, manage labels, close issues, and
-  post comments on the watched repositories. Never put tokens in `config.yaml`.
+  post comments on the watched repositories. Never put tokens in `config.yaml`. The token
+  belongs to `github.handle`, a machine user, and Jidoka assigns that account to each issue it
+  takes. Give it push access to the repositories: GitHub assigns no one else.
+
+GitHub assigns only people, Copilot and GitHub's partner agents, never another GitHub App. So
+with `github.app`, an issue shows it is Jidoka's by its status, below, and not by an assignee. A
+`GH_TOKEN` for a machine user is the only way to have Jidoka as the assignee.
 
 ### 2. Add the `github_issues` section
 
@@ -127,21 +133,31 @@ invisible HTML marker (`<!-- jidoka -->`) so Jidoka never mistakes its own statu
 comments for human follow-up replies — even when `GH_TOKEN` belongs to an allowed user.
 
 - **Pickup.** Ensures the issue is open and carries the trigger label, adds `in_progress_label`
-  when configured, and posts a comment saying Jidoka started a job.
+  when configured, sets the issue's status to **In progress**, and posts a comment saying
+  Jidoka started a job. With a `GH_TOKEN`, it also adds `github.handle` to the issue's
+  assignees, next to any it has. GitHub drops an assignee without push access without an
+  error, so Jidoka checks, and logs once when it cannot assign the account. The issue stays
+  assigned when the job ends, so the closed issue records who did the work, and the trigger
+  label alone still decides whether the issue is Jidoka's.
 - **Approval gate.** When a job pauses at a [`gate:` step](factory.md#approval-gates),
   Jidoka posts one comment with the gate's static `message` and a link to the job in
   Jidoka (when `server.public_url` is set) so someone can approve or deny it there. Gate
   `details` files are never posted to GitHub.
-- **Pull request.** Comments the pull request link on the issue.
+- **Pull request.** Sets the issue's status to **In review** and comments the pull request
+  link on the issue. `jidoka pr open` ends the pull
+  request's body with `Closes #12`, so the issue's Development sidebar shows the pull request
+  and GitHub closes the issue when it merges into the default branch. Into another base branch
+  it writes `Part of #12`, which only links, and Jidoka closes the issue on merge as below.
 - **Merge.** When the pull request merges, removes the trigger label (and `in_progress_label`
-  if configured), closes the issue as `completed`, and posts a closing comment.
+  if configured), closes the issue as `completed`, which sets its status to **Done**, and posts
+  a closing comment.
 - **Closed.** When the pull request closes without merging, comments on the issue with the pull
   request link and leaves the issue open.
 - **No pull request.** When the job ends with nothing to change (such as missing requirements),
-  removes `in_progress_label` (if configured), keeps the trigger label, and comments the job's
-  result so a person can reply.
-- **Failure.** Removes `in_progress_label` (if configured), keeps the trigger label, and
-  comments the failure reason so a person can reply.
+  removes `in_progress_label` (if configured), keeps the trigger label, sets the status back to
+  **Todo**, and comments the job's result so a person can reply.
+- **Failure.** Removes `in_progress_label` (if configured), keeps the trigger label, sets the
+  status back to **Todo**, and comments the failure reason so a person can reply.
 - **Follow-up comments.** A comment posted on the open, trigger-labeled issue by someone in
   `allowed_users`, after the job started and once the job has ended, runs the same job again on
   the same branch and pull request with the comment appended to its log. A comment left while
@@ -152,6 +168,17 @@ comments for human follow-up replies — even when `GH_TOKEN` belongs to an allo
   it, Jidoka cancels the active job (whether running or waiting at a gate) on the next poll.
 
 Each status update happens once per job. If a write to GitHub fails, the next poll tries again.
+
+### Issue statuses
+
+GitHub's [issue statuses](https://docs.github.com/en/issues/tracking-your-work-with-issues/learning-about-issues/about-issue-statuses)
+are in public preview. Where a repository has none, the issue's status is empty and Jidoka sets
+none, so `in_progress_label` is the only sign of a running job there. GitHub ignores a status the
+token may not set, as in an archived or locked repository, without an error. Jidoka checks, and
+logs once when a status did not take. A status never fails a milestone. A project whose Status
+field syncs with the issue's status follows it, with no project access for Jidoka. GitHub moves
+the status itself too, such as to **In progress** when a pull request links the issue, and
+setting the status an issue already has changes nothing.
 
 ## Live reload
 

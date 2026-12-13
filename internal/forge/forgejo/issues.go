@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/forge"
@@ -48,22 +50,28 @@ type IssueOptions struct {
 	// Labels remembers each label's name, since Forgejo's timeline shows a
 	// label by its current name, even for an event from before a rename.
 	Labels tracker.LabelNames
+	// Log hears of a claim Forgejo did not take.
+	Log io.Writer
 }
 
 // Issues is one Forgejo's issues as a tracker. An issue is Jidoka's while it
 // is open and carries the trigger label, and the person who put the label on
 // is read from the issue's timeline.
 type Issues struct {
-	host    string
+	host string
+	// handle is the bot's login, which Start assigns each issue to.
+	handle  string
 	options IssueOptions
 	client  *client
+	// cannotAssign logs once that Forgejo does not assign the bot.
+	cannotAssign sync.Once
 }
 
 var _ tracker.Tracker = (*Issues)(nil)
 
 // NewIssues returns the issues of the Forgejo server describes.
 func NewIssues(server Options, options IssueOptions) *Issues {
-	return &Issues{host: server.Host, options: options, client: newClient(server.APIURL, server.Token)}
+	return &Issues{host: server.Host, handle: server.Handle, options: options, client: newClient(server.APIURL, server.Token)}
 }
 
 func (t *Issues) Name() string { return TrackerName }
@@ -235,14 +243,15 @@ func (t *Issues) labelChanges(ctx context.Context, repo forge.RepoRef, number in
 	return changes, nil
 }
 
-// Start opens the issue, puts the trigger and in-progress labels on, and
-// says Jidoka is on it.
+// Start opens the issue, puts the trigger and in-progress labels on, assigns
+// the bot and says Jidoka is on it.
 func (t *Issues) Start(ctx context.Context, reference, _ string) error {
 	repo, number, err := t.parse(reference)
 	if err != nil {
 		return err
 	}
-	if err := t.setState(ctx, repo, number, "open"); err != nil {
+	opened, err := t.setState(ctx, repo, number, "open")
+	if err != nil {
 		return err
 	}
 	labels := []string{t.options.Label}
@@ -253,7 +262,44 @@ func (t *Issues) Start(ctx context.Context, reference, _ string) error {
 	if err := t.client.do(ctx, http.MethodPost, path, nil, map[string][]string{"labels": labels}, nil); err != nil {
 		return err
 	}
+	t.claim(ctx, repo, number, opened.Assignees)
 	return t.Comment(ctx, reference, startComment, "")
+}
+
+// claim adds the bot to the issue's assignees, unless it is one already.
+// Forgejo's edit replaces the assignees, so the ones the issue has are sent
+// with it. Forgejo ignores assignees from an account that may not change
+// them, so the answer is checked. A claim that does not land is logged, never
+// an error: the trigger label is what makes the issue Jidoka's.
+func (t *Issues) claim(ctx context.Context, repo forge.RepoRef, number int, assignees []user) {
+	logins := make([]string, 0, len(assignees)+1)
+	for _, assignee := range assignees {
+		if strings.EqualFold(assignee.Login, t.handle) {
+			return
+		}
+		logins = append(logins, assignee.Login)
+	}
+	if t.handle == "" {
+		return
+	}
+	var answer issue
+	path := fmt.Sprintf("%s/issues/%d", repoPath(repo), number)
+	if err := t.client.do(ctx, http.MethodPatch, path, nil, map[string][]string{"assignees": append(logins, t.handle)}, &answer); err != nil {
+		fmt.Fprintf(t.log(), "jidoka: forgejo: assign %s on %s#%d: %v\n", t.handle, repo, number, err)
+		return
+	}
+	if !slices.ContainsFunc(answer.Assignees, func(assignee user) bool { return strings.EqualFold(assignee.Login, t.handle) }) {
+		t.cannotAssign.Do(func() {
+			fmt.Fprintf(t.log(), "jidoka: forgejo: %s cannot assign %s on %s#%d, so issues do not show they are Jidoka's; give the account write access to the repository\n", t.host, t.handle, repo, number)
+		})
+	}
+}
+
+func (t *Issues) log() io.Writer {
+	if t.options.Log == nil {
+		return io.Discard
+	}
+	return t.options.Log
 }
 
 // Replies lists the comments people left on open issues carrying the trigger
@@ -327,6 +373,12 @@ func (t *Issues) Comment(ctx context.Context, reference, body, _ string) error {
 	return t.client.comment(ctx, repo, number, body)
 }
 
+// Review comments that Jidoka opened a pull request for the issue. Forgejo
+// has no API for a board's columns, so the issue stays as it is.
+func (t *Issues) Review(ctx context.Context, reference, comment, key string) error {
+	return t.Comment(ctx, reference, comment, key)
+}
+
 // Return takes the in-progress label off and comments, because the job
 // ended with no pull request.
 func (t *Issues) Return(ctx context.Context, reference, comment, _ string) error {
@@ -357,7 +409,7 @@ func (t *Issues) Finish(ctx context.Context, reference, _ string) error {
 	if err := t.stopProgress(ctx, reference); err != nil {
 		return err
 	}
-	if err := t.setState(ctx, repo, number, "closed"); err != nil {
+	if _, err := t.setState(ctx, repo, number, "closed"); err != nil {
 		return err
 	}
 	return t.Comment(ctx, reference, finishComment, "")
@@ -395,8 +447,11 @@ func (t *Issues) stopProgress(ctx context.Context, reference string) error {
 	return t.client.removeLabel(ctx, repo, number, t.options.InProgressLabel)
 }
 
-func (t *Issues) setState(ctx context.Context, repo forge.RepoRef, number int, state string) error {
-	return t.client.do(ctx, http.MethodPatch, fmt.Sprintf("%s/issues/%d", repoPath(repo), number), nil, map[string]string{"state": state}, nil)
+// setState opens or closes the issue, and returns it as it is then.
+func (t *Issues) setState(ctx context.Context, repo forge.RepoRef, number int, state string) (issue, error) {
+	var answer issue
+	err := t.client.do(ctx, http.MethodPatch, fmt.Sprintf("%s/issues/%d", repoPath(repo), number), nil, map[string]string{"state": state}, &answer)
+	return answer, err
 }
 
 // repo parses a watched repository, which must be on this Forgejo.

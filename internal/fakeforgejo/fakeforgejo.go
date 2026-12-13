@@ -76,7 +76,10 @@ type Repo struct {
 	// DeletedBranches are the branches deleted through the API, oldest
 	// first. A repository with no Remote has every other branch.
 	DeletedBranches []string
-	next            int
+	// CannotAssign means the token's account may not change assignees, so
+	// Forgejo ignores them in an edit without an error.
+	CannotAssign bool
+	next         int
 }
 
 // Pull is one pull request.
@@ -122,6 +125,8 @@ type Issue struct {
 	// shows them.
 	Events    []LabelEvent
 	UpdatedAt time.Time
+	// Assignees are the logins the issue is assigned to.
+	Assignees []string
 }
 
 // Comment is one comment on an issue.
@@ -567,7 +572,11 @@ func (s *Server) listIssues(w http.ResponseWriter, r *http.Request, repo *Repo) 
 }
 
 func (s *Server) editIssue(w http.ResponseWriter, r *http.Request, repo *Repo) {
-	var request struct{ State string }
+	var request struct {
+		State string
+		// Assignees replace the issue's, as in Forgejo.
+		Assignees *[]string
+	}
 	if !readJSON(w, r, &request) {
 		return
 	}
@@ -576,6 +585,9 @@ func (s *Server) editIssue(w http.ResponseWriter, r *http.Request, repo *Repo) {
 	if !ok {
 		writeError(w, http.StatusNotFound, "The target couldn't be found.")
 		return
+	}
+	if request.Assignees != nil && !repo.CannotAssign {
+		issue.Assignees = slices.Clone(*request.Assignees)
 	}
 	switch request.State {
 	case "open", "closed":
@@ -786,6 +798,10 @@ func (repo *Repo) htmlURL(kind string, number int) string {
 }
 
 func (repo *Repo) issueJSON(number int, issue *Issue) map[string]any {
+	assignees := []map[string]any{}
+	for _, login := range issue.Assignees {
+		assignees = append(assignees, account(login))
+	}
 	state := "open"
 	if issue.Closed {
 		state = "closed"
@@ -798,6 +814,7 @@ func (repo *Repo) issueJSON(number int, issue *Issue) map[string]any {
 		"html_url":   repo.htmlURL("issues", number),
 		"labels":     repo.labelsJSON(issue.Labels),
 		"updated_at": issue.UpdatedAt,
+		"assignees":  assignees,
 	}
 }
 
