@@ -38,6 +38,20 @@ type orphanSweeper interface {
 	SweepOrphans(ctx context.Context, log io.Writer) error
 }
 
+// warmKeeper is an executor that can keep warm workspaces.
+type warmKeeper interface {
+	WarmStore() *runner.WarmStore
+}
+
+// warmStore is where executor keeps its warm workspaces, or nil when it
+// keeps none.
+func warmStore(executor Executor) *runner.WarmStore {
+	if keeper, ok := executor.(warmKeeper); ok {
+		return keeper.WarmStore()
+	}
+	return nil
+}
+
 func NewDaemon(runnerConfig config.Runner, executor Executor, log io.Writer) (*Daemon, error) {
 	token, err := runnerConfig.Token()
 	if err != nil {
@@ -116,6 +130,9 @@ func (d *Daemon) hello() runnerv1.Hello {
 		Probed:    d.installed != nil,
 		Kind:      d.config.Kind(),
 		Slots:     d.config.Slots,
+		// The control plane sends a setup only to a runner that keeps the
+		// warm workspace it builds.
+		WarmWorkspaces: warmStore(d.executor) != nil,
 	}
 }
 
@@ -144,6 +161,7 @@ func completion(result runner.RunResult) runnerv1.Completion {
 		Change:       result.Change,
 		LessonGroups: result.LessonGroups,
 		Route:        result.Route,
+		Warm:         result.Warm,
 	}
 	completion.Tokens, completion.Cost = runnerv1.Totals(result.Stages)
 	return completion

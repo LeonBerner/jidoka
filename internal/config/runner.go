@@ -76,6 +76,10 @@ type Runner struct {
 	Sandbox Sandbox `yaml:"sandbox"`
 	// Login lets steps use the logins on this machine. See Login.
 	Login Login `yaml:"login"`
+	// WarmWorkspaces keeps each project's warm workspace in the data
+	// directory, so its runs start from a copy. It is off by default for the
+	// disk it takes.
+	WarmWorkspaces bool `yaml:"warm_workspaces"`
 	// StepUsers are the OS users a local runner starts steps as, one for each
 	// run going at once, with the git it runs on a run's workspace. Empty is
 	// the runner's own user for every run.
@@ -295,6 +299,9 @@ func applyRunnerDefaults(runner Runner) (Runner, error) {
 		case runner.Login.Enabled:
 			return Runner{}, errors.New("step_users: a step that runs as another user cannot use this user's logins; remove login or step_users")
 		}
+	}
+	if runner.WarmWorkspaces && (runner.Kubernetes != nil || runner.E2B != nil) {
+		return Runner{}, fmt.Errorf("warm_workspaces: only local and Docker runners keep warm workspaces, and this runner is %s; remove warm_workspaces", runner.Kind())
 	}
 	if runner.E2B != nil && slices.Contains(runner.Env, E2BAPIKeyEnv) {
 		return Runner{}, fmt.Errorf("env: %s stays with the runner and never reaches a step; remove it from env", E2BAPIKeyEnv)

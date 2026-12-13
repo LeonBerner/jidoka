@@ -53,6 +53,7 @@ type Forge struct {
 	CommentFunc   func(ctx context.Context, repo forge.RepoRef, number int, body string) error
 	StepTokenFunc func(ctx context.Context, repo forge.RepoRef) (string, error)
 	IdentityFunc  func(ctx context.Context) (forge.Identity, error)
+	BlobsFunc     func(ctx context.Context, repo forge.RepoRef, ref string, paths []string) (string, map[string]string, error)
 	// Steps is what Endpoint returns. Its Kind defaults to GitHub's.
 	Steps forge.Endpoint
 
@@ -70,6 +71,10 @@ type Forge struct {
 	comments []Comment
 	// deleted lists the branches Close deleted, as "repo branch".
 	deleted []string
+	// trees are the files of each commit, by "repo commit", and heads the
+	// commit of each branch, by "repo branch".
+	trees map[string]map[string]string
+	heads map[string]string
 }
 
 var _ forge.Forge = (*Forge)(nil)
@@ -77,6 +82,8 @@ var _ forge.Forge = (*Forge)(nil)
 // New returns an empty fake forge.
 func New() *Forge {
 	return &Forge{
+		trees:    map[string]map[string]string{},
+		heads:    map[string]string{},
 		prs:      map[string]forge.PR{},
 		pulls:    map[string]*Pull{},
 		reviews:  map[string][]forge.Review{},

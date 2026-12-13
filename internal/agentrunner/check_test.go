@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -52,6 +54,35 @@ func TestCheckReachesTheRepositorysOwnHost(t *testing.T) {
 	request := requests[0]
 	if request.Repository != "codeberg.org/team/app" || request.Steps[0].Run != "git ls-remote 'https://codeberg.org/team/app.git' HEAD > /dev/null" {
 		t.Fatalf("request = %+v", request)
+	}
+}
+
+// warmExecutor is an executor that keeps warm workspaces in store.
+type warmExecutor struct {
+	executorFunc
+	store *runner.WarmStore
+}
+
+func (w warmExecutor) WarmStore() *runner.WarmStore { return w.store }
+
+// The check says how much disk the warm workspaces take, and where.
+func TestCheckReportsTheSizeOfTheWarmWorkspaces(t *testing.T) {
+	store, err := runner.OpenWarmStore(t.TempDir(), "local", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(store.Directory(), "kept"), bytes.Repeat([]byte("x"), 3<<20), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	executor := warmExecutor{executorFunc(func(context.Context, runnerv1.RunRequest) runner.RunResult {
+		return runner.RunResult{State: runner.StateSucceeded}
+	}), store}
+	var output bytes.Buffer
+	if err := Check(t.Context(), executor, config.Runner{DataDirectory: t.TempDir()}, "owner/repo", &output); err != nil {
+		t.Fatal(err)
+	}
+	if want := "warm workspaces: 3.0 MiB in " + store.Directory() + "\n"; !strings.HasSuffix(output.String(), want) {
+		t.Fatalf("output = %q, want it to end %q", output.String(), want)
 	}
 }
 

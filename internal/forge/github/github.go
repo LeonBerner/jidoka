@@ -175,6 +175,28 @@ func (f *Forge) Access(ctx context.Context, repo forge.RepoRef) (forge.Access, e
 	return forge.Access(found), nil
 }
 
+func (f *Forge) Blobs(ctx context.Context, repo forge.RepoRef, ref string, paths []string) (string, map[string]string, error) {
+	commit, blobs, err := f.client.Blobs(ctx, repo.Path(), ref, paths)
+	if err != nil {
+		return "", nil, classify(err)
+	}
+	if commit == "" {
+		return "", nil, forge.Classify(forge.NotFound, fmt.Errorf("%s has no commit %s", repo, ref))
+	}
+	return commit, blobs, nil
+}
+
+func (f *Forge) File(ctx context.Context, repo forge.RepoRef, commit, path string) ([]byte, error) {
+	text, found, err := f.client.File(ctx, repo.Path(), commit, path)
+	if err != nil {
+		return nil, classify(err)
+	}
+	if !found {
+		return nil, fmt.Errorf("%w: %s at %s", forge.ErrNoFile, path, commit)
+	}
+	return text, nil
+}
+
 func (f *Forge) StepToken(ctx context.Context, repo forge.RepoRef) (string, error) {
 	if f.app == nil {
 		return "", forge.ErrNoStepToken

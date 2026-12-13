@@ -88,6 +88,25 @@ func TestTheHelloSaysWhatTheRunnerIs(t *testing.T) {
 	}
 }
 
+// A runner says it keeps warm workspaces when, and only when, runner.yaml
+// gives it a store for them.
+func TestTheHelloSaysWhetherTheRunnerKeepsWarmWorkspaces(t *testing.T) {
+	for _, warm := range []bool{false, true} {
+		runnerConfig := config.Runner{ControlPlane: "http://127.0.0.1:1", TokenFile: tokenFile(t), DataDirectory: t.TempDir(), Slots: 1, WarmWorkspaces: warm}
+		local, err := NewLocal(runnerConfig)
+		if err != nil {
+			t.Fatal(err)
+		}
+		daemon, err := NewDaemon(runnerConfig, local, io.Discard)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := daemon.hello().WarmWorkspaces; got != warm {
+			t.Fatalf("with warm_workspaces %v, the hello says warm_workspaces %v", warm, got)
+		}
+	}
+}
+
 // A local runner offers each program in acp that it finds on PATH, and warns
 // about each it does not.
 func TestALocalRunnerOffersTheACPProgramsOnItsPath(t *testing.T) {
@@ -127,6 +146,7 @@ func TestACompletionCarriesEverythingTheRunReported(t *testing.T) {
 		Checkpoint:  &runnerv1.Checkpoint{FailedStep: "approve-spec", ControlFiles: map[string]string{"spec.md": "# Spec\n"}},
 		Triggers:    []runnerv1.TriggerRequest{{Step: "start-deploy", Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}}},
 		Change:      &runnerv1.Change{BaseSHA: strings.Repeat("0", 40), Files: 1},
+		Warm:        runnerv1.WarmBuilt,
 		Stages: []runnerv1.StageResult{
 			{Name: "spec", Kind: "step", State: string(runner.StateSucceeded), Tokens: &tokens, Cost: &cost},
 			{Name: "approve-spec", Kind: "gate", State: runnerv1.StageWaiting},
@@ -136,6 +156,7 @@ func TestACompletionCarriesEverythingTheRunReported(t *testing.T) {
 	want := runnerv1.Completion{
 		State: "waiting", Report: result.Report, Tokens: &tokens, Cost: &cost, Stages: result.Stages, Patch: result.Patch, Ship: result.Ship,
 		FailedStep: "spec", GateStep: "approve-spec", GateDetails: "# Spec", Checkpoint: result.Checkpoint, Triggers: result.Triggers, Change: result.Change,
+		Warm: runnerv1.WarmBuilt,
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("completion = %+v\nwant %+v", got, want)

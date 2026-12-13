@@ -187,6 +187,16 @@ runner or the E2B runner, and set the pipeline's `isolation:` so its jobs never 
 plane, an agent can read and change its database. The [VM setup](docs/vm-deployment.md) runs
 the runner as `jidoka-runner`, apart from the control plane's `jidoka`, and turns the sandbox on.
 
+**A project's setup runs at its default branch, without secrets.** A runner that keeps warm
+workspaces runs a repository's [`.jidoka/setup.yaml`](docs/factory.md#warm-workspaces) and keeps
+what it leaves for the project's later runs. The control plane reads the setup only at the tip of
+the default branch, so neither a pull request nor a job's branch can change the setup that a run
+starts from. The setup runs with no forge token and none of the variables in `runner.yaml`'s
+`env`. Each run starts from its own copy, and two projects never share a warm workspace. Whoever
+can push to the default branch chooses what the setup runs, as they choose the code each run
+builds. A dependency that the setup installs is in every later run of the project until the key
+changes, so protect the default branch.
+
 #### The local sandbox
 
 `sandbox.enabled: true` in `runner.yaml` runs every step under a Seatbelt profile on macOS and

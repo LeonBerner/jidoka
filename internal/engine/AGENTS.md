@@ -34,6 +34,13 @@ pull request they open, and what runners and forges report.
 - A run carries its job's project overlay and no other: `Assign` sends `FilesFor(job.Repo)` of
   the factory the run was queued with, so a reload never changes a queued run's overlay
   (`overlay_test.go`).
+- `Assign` gives a run `Warm` only when the runner's hello says `warm_workspaces` and the
+  repository has `.jidoka/setup.yaml` at the tip of its default branch, never at a job's branch.
+  It reads the setup and its key files through the forge within 5 seconds, and remembers what it
+  read at each repository's last tip (`warm.go`). The key is a hash of the repository, the setup
+  file and its key files' blob IDs, so it changes with them and with no other commit. A read
+  that fails, takes too long or finds a setup that does not parse is logged, and the run goes out
+  without `Warm`. No run is refused for one (`warm_test.go`).
 - The engine never counts retries. It fills each `jobs.RunEnded` and `jobs.StewardRequeue` with
   the pipeline's retry policies (`retry.go`, with the defaults in `defaultRetry`), and
   `jobs.Decide` says whether the job runs again and when (`Job.RetryAt`). `advance`, the one

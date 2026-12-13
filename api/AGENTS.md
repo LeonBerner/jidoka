@@ -47,6 +47,8 @@ The contracts: the public API that the web app, the CLI and MCP call, and the ru
   of [docs/runner-protocol.md](../docs/runner-protocol.md) it checks, and so does each check
   the control plane of a case makes on every message. A rule the suite checks is one the spec
   states.
+- A case of what a runner may leave out, such as warm workspaces, runs only for a runner whose
+  hello says it offers it, and skips for the rest.
 - Every runner passes the suite: the example (`example_test.go`) and the local, Docker and
   Kubernetes runners (`TestProtocolConformance` in `internal/agentrunner`). A behavior of the
   protocol is tested there, not in one runner's own tests

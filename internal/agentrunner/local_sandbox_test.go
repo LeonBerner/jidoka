@@ -191,6 +191,28 @@ func TestSandboxedMktempUsesTheRunsTemporaryDirectory(t *testing.T) {
 	}
 }
 
+// A warm workspace's setup runs in the sandbox a run's steps do: it writes
+// its own workspace, home and temporary files, and reads and writes nothing
+// outside them.
+func TestASandboxedSetupStaysInItsBuild(t *testing.T) {
+	s := newSandboxedRunner(t, config.Sandbox{}, "")
+	warm, err := runner.OpenWarmStore(s.data, "local", s.local.environment(environmentAllowlist))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.local.warm = warm
+	outside := filepath.Join(s.home, "escaped")
+	request := sandboxedRequest(`test -f ready && test -f "$HOME/ready" && test ! -s stolen`)
+	request.Repository, request.Vars = "", nil
+	request.Warm = &runnerv1.Warm{Key: strings.Repeat("d", 64), Run: `touch ready "$HOME/ready" "$TMPDIR/ready"; echo escaped > ` + quote(outside) + ` || true; cat ` + quote(filepath.Join(s.state, "runner.token")) + ` > stolen || true`}
+	if result := s.local.Execute(t.Context(), request); result.State != runner.StateSucceeded || result.Warm != runnerv1.WarmBuilt {
+		t.Fatalf("result = %+v", result)
+	}
+	if _, err := os.Stat(outside); !os.IsNotExist(err) {
+		t.Fatalf("the setup wrote %s", outside)
+	}
+}
+
 func TestSandboxGrantsTheExtraPaths(t *testing.T) {
 	base := canonical(t, t.TempDir())
 	// A path Seatbelt would misread, were it pasted into the profile.

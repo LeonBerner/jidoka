@@ -124,6 +124,8 @@ func TestLoadRunnerRejectsInvalidConfiguration(t *testing.T) {
 		{runnerBase + "acp: [opencode]\nkubernetes:\n  secret: s\n", "acp: a runner on kubernetes cannot see what its steps run on"},
 		{runnerBase + "acp: [opencode]\ne2b:\n  template: jidoka-runner\n", "acp: a runner on e2b cannot see what its steps run on"},
 		{runnerBase + "acp: [opencode]\ndocker:\n  image: img:latest\n  harnesses: [claude]\n", "acp: a Docker runner with docker.harnesses offers only those"},
+		{runnerBase + "warm_workspaces: true\nkubernetes:\n  secret: s\n", "warm_workspaces: only local and Docker runners keep warm workspaces, and this runner is kubernetes"},
+		{runnerBase + "warm_workspaces: true\ne2b:\n  template: jidoka-runner\n", "warm_workspaces: only local and Docker runners keep warm workspaces, and this runner is e2b"},
 	} {
 		if _, _, err := loadRunnerBody(t, test.body); err == nil || !strings.Contains(err.Error(), test.want) {
 			t.Fatalf("%q: error = %v, want %q", test.body, err, test.want)

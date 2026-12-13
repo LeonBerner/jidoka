@@ -13,6 +13,8 @@ A fake `gh` command for tests.
   agent processes in one test share one fake.
 - It answers in the shape the real `gh` does, for the commands `internal/forge/github` runs. A
   new `gh` call there needs an answer here.
+- Commits, comparisons and the files and blobs GraphQL reads come from the Git remote
+  `SetRemote` names, as they would from the repository on GitHub.
 - `SetAccount` gives GitHub an account, which `users/{login}` finds in any case and
   `user/{id}` finds by ID. Setting another login for the same ID renames it.
 - `Install` uses `t.Setenv`, so a test that installs it cannot call `t.Parallel`.

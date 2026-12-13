@@ -266,6 +266,9 @@ step in a later run builds with. Share a cache only between runs you trust equal
 `sandbox.read` exposes the cache without that risk, but most tools fail when they cannot write
 their cache. On Linux, create the cache directories before you start the runner.
 
+A [warm workspace](#warm-workspaces) gives each run its own copy of a project's dependencies
+instead, so no run can change what a later run builds with.
+
 ### Running steps as another user
 
 On Linux, a local runner that runs as root can give each of the runs it holds at once an OS
@@ -483,6 +486,74 @@ sudo iptables -I DOCKER-USER -d 169.254.169.254 -j DROP
 
 Make the rule persistent with your distribution's firewall tooling. On AWS, requiring IMDSv2 with
 a hop limit of 1 also keeps containers on a bridge from reading the metadata service.
+
+## Warm workspaces
+
+A local or Docker runner can keep each project's warm workspace: the workspace and home that the
+project's setup left at the default branch. Each later run of the project starts from a copy of
+it, with the clone and the installed dependencies in place. `jidoka checkout` then fetches instead
+of cloning, and the agent's first install finds everything there. Turn it on in `runner.yaml`:
+
+```yaml
+warm_workspaces: true
+```
+
+It is off by default, because a warm workspace takes as much disk as the project's clone and
+dependencies. The runner keeps one for each project in `data_directory/warm/`, and
+`jidoka runner check` prints how much they take. Kubernetes and E2B runners keep none yet, and
+refuse `warm_workspaces`.
+
+A project declares its setup in `.jidoka/setup.yaml` on its default branch:
+
+```yaml
+run: |
+  npm ci
+  go mod download
+key: [package-lock.json, go.sum]
+```
+
+When the setup file or a file in `key` changes on the default branch, the next run builds a new
+warm workspace, and the runner removes the project's old one.
+
+### How a runner builds a warm workspace
+
+A run that comes with a key the runner keeps nothing for builds the warm workspace before its
+first step:
+
+1. The runner clones the repository at the default branch's tip with the run's token, as
+   `jidoka checkout` does.
+2. It runs the setup in the workspace, in the run's own isolation. A local runner runs it in the
+   run's sandbox and as its step user. A Docker runner runs it in a container of its image, with
+   the same hardening as a run's. The setup gets no forge token and none of the variables in
+   `env`.
+3. It checks what the setup left. `git status` must show nothing, so add what the setup makes,
+   such as `node_modules/`, to `.gitignore`. No file may hold the run's token or the value of a
+   variable in `env`.
+
+Two runs that need the same new warm workspace at once build it once. The second run waits for
+the build and starts from a copy of it.
+
+A run never fails because of its warm workspace. When the setup fails, or what it left does not
+pass the checks, the runner keeps nothing and the run starts with an empty workspace. The first
+step's output starts with a line that says how the run started:
+
+```text
+Warm workspace 3f2a91c from main@1a2b3c4 (built in 2m10s)
+Warm workspace 3f2a91c from main@1a2b3c4 (kept from an earlier run)
+No warm workspace 3f2a91c: the setup left changes git does not ignore, such as dist/app.js. Add what it makes to .gitignore. The run starts empty.
+```
+
+### What a run gets
+
+Each run gets its own copy of the warm workspace and its home. The runner copies with `cp -c` on
+macOS and `cp --reflink=auto` on Linux. On a file system that can clone files, such as APFS, Btrfs
+or XFS, a copy shares the warm workspace's blocks until a run changes a file. What a run changes
+never reaches the warm workspace or a later run, and no step ever gets the warm workspace itself.
+
+A Docker runner keeps the warm workspaces of each image apart, by the image's name and ID. After
+you change the image, the runner builds again, and removes the old image's warm workspaces when it
+next starts. A local runner keeps one set. After you upgrade a tool the setup uses, such as
+Node.js, remove `data_directory/warm/` so that the next runs build again.
 
 ## Kubernetes runner
 

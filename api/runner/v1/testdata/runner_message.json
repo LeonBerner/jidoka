@@ -10,7 +10,8 @@
     "isolation": "process",
     "probed": true,
     "kind": "local (seatbelt)",
-    "slots": 2
+    "slots": 2,
+    "warm_workspaces": true
   },
   "ready": {},
   "heartbeat": {
@@ -100,6 +101,7 @@
         "review.json": "{\"verdict\":\"approve\"}"
       }
     },
+    "warm": "built",
     "triggers": [
       {
         "step": "docs",
