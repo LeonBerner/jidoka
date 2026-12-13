@@ -19,6 +19,10 @@ uses it.
 - `workspaceGit` is the only way runner code runs git (`TestOnlyWorkspaceGitRunsGit`). It turns
   off hooks, filters, drivers, helpers, signing and command-running transports, and never looks
   inside submodules, because a step can write anything into `.git`.
+  The runner's git sends the forge token only when it fetches a checkpoint's base, and only
+  for the job's repository: `withForge` adds Jidoka's own helper (`forgeauth.GitSettings`),
+  which answers for https on the repository's host and path, after every override
+  (`TestResumeFetchesAnOrphanedBaseWithTheForgeToken`).
 - Treat a step's control directory as hostile. `readControlBytes` opens no link, only a regular
   file, within a size limit. Read control files through it, and write and remove them through
   `writeControlFile` and `removeControlFile`, which follow no link a step left

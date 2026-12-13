@@ -13,6 +13,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
 const checkpointCommandTimeout = 30 * time.Second
@@ -104,8 +105,9 @@ func captureCheckpoint(workspace Workspace, branch, baseBranch, failedStep strin
 // restoreCheckpoint restores control files and applies any saved git commit
 // patch and uncommitted worktree diff into workspace. The steps that ran
 // before it may have changed the control directory, so the files go through
-// writeControlFile.
-func restoreCheckpoint(ctx context.Context, workspace Workspace, checkpoint *runnerv1.Checkpoint, log *eventLog) error {
+// writeControlFile. When repository is set, a base commit the workspace lacks
+// is fetched with the forge token, which goes only to that repository.
+func restoreCheckpoint(ctx context.Context, workspace Workspace, checkpoint *runnerv1.Checkpoint, repository string, log *eventLog) error {
 	if checkpoint == nil {
 		return nil
 	}
@@ -134,6 +136,13 @@ func restoreCheckpoint(ctx context.Context, workspace Workspace, checkpoint *run
 	git := openWorkspaceGit(cmdCtx, workspace)
 	if !isGitWorkTree(cmdCtx, git) {
 		return errors.New("workspace is not a git repository")
+	}
+	if repository != "" {
+		repo, err := forge.ParseRepo(repository)
+		if err != nil {
+			return err
+		}
+		git = git.withForge(repo)
 	}
 
 	appliedCommits := false
@@ -295,6 +304,8 @@ func resolveCheckpointBase(ctx context.Context, git workspaceGit, branch, baseBr
 	return "", nil
 }
 
+// resolveRestoreBaseSHA finds baseSHA in the workspace, or fetches it from
+// origin with git, which may send the forge token.
 func resolveRestoreBaseSHA(ctx context.Context, git workspaceGit, baseSHA string) (string, error) {
 	if !validGitSHA.MatchString(baseSHA) {
 		return "", fmt.Errorf("invalid base commit %q", baseSHA)

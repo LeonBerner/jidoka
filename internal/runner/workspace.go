@@ -367,7 +367,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 			continue
 		}
 		if resumeIdx >= 0 && index == resumeIdx && !restored {
-			if restoreErr := restoreCheckpoint(ctx, workspace, request.Checkpoint, log); restoreErr != nil {
+			if restoreErr := restoreCheckpoint(ctx, workspace, request.Checkpoint, request.Repository, log); restoreErr != nil {
 				output.State = StateFailed
 				output.FailedStep = step.Name
 				output.Error = fmt.Sprintf("restore checkpoint: %v", restoreErr)
@@ -511,7 +511,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 			handedOver = shipped
 		}
 		if resumeIdx >= 0 && index == checkoutIdx && index < resumeIdx && !restored {
-			if restoreErr := restoreCheckpoint(ctx, workspace, request.Checkpoint, log); restoreErr != nil {
+			if restoreErr := restoreCheckpoint(ctx, workspace, request.Checkpoint, request.Repository, log); restoreErr != nil {
 				output.State = StateFailed
 				output.FailedStep = request.Steps[resumeIdx].Name
 				output.Error = fmt.Sprintf("restore checkpoint: %v", restoreErr)
