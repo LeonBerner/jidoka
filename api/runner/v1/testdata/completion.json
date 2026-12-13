@@ -68,6 +68,7 @@
       "review.json": "{\"verdict\":\"approve\"}"
     }
   },
+  "warm": "built",
   "triggers": [
     {
       "step": "docs",
