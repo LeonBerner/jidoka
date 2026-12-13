@@ -13,6 +13,12 @@ import (
 // can start hooks and MCP servers before the agent's first turn.
 type Claude struct{}
 
+// claudeEnv lifts the ceiling on how long Claude Code waits for background
+// work after its last turn, 10 minutes by default, after which it stops the
+// work and exits 0 as if it were done. The step's idle_timeout and timeout
+// bound the wait instead, and say why they stopped it.
+var claudeEnv = []string{"CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0"}
+
 func (Claude) Command(request Request) ([]string, string) {
 	args := []string{"claude", "--print", "--verbose", "--output-format", "stream-json", "--dangerously-skip-permissions", "--setting-sources", "user", "--append-system-prompt", request.System}
 	if request.Model != "" {
@@ -56,6 +62,18 @@ type event struct {
 		Type        string  `json:"rateLimitType"`
 		Utilization float64 `json:"utilization"`
 	} `json:"rate_limit_info"`
+	// A task's system events: task_started, task_updated and
+	// task_notification.
+	TaskID         string `json:"task_id"`
+	TaskType       string `json:"task_type"`
+	Description    string `json:"description"`
+	IsBackgrounded bool   `json:"is_backgrounded"`
+	ParentTaskID   string `json:"parent_task_id"`
+	Status         string `json:"status"`
+	Patch          struct {
+		Status         string `json:"status"`
+		IsBackgrounded bool   `json:"is_backgrounded"`
+	} `json:"patch"`
 }
 
 type block struct {
@@ -69,10 +87,15 @@ type block struct {
 	IsError   bool            `json:"is_error"`
 }
 
+// formatClaude reads the stream to its end, as Claude Code may take another
+// turn after a result to handle background work that ended, and writes
+// another result. Each result counts the tokens of its own turns, and its
+// cost is the run's so far.
 func formatClaude(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*Usage, error) {
 	var usage *Usage
 	var model string
 	calls := newToolLog(now)
+	tasks := newClaudeTasks()
 	err := eachLine(r, w, cwd, func(line string) ([]string, bool) {
 		var parsed event
 		if json.Unmarshal([]byte(line), &parsed) != nil || !claudeEvents[parsed.Type] {
@@ -82,25 +105,156 @@ func formatClaude(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*
 			model = parsed.Model
 		}
 		if parsed.Type == "result" {
-			u := parsed.Usage
-			usage = &Usage{
-				Tokens: u.Input + u.Output + u.CacheCreation + u.CacheRead,
-				Cost:   parsed.TotalCost,
-				Input:  tokens(u.Input + u.CacheCreation + u.CacheRead),
-				Output: tokens(u.Output),
+			if usage == nil {
+				usage = &Usage{Input: tokens(0), Output: tokens(0)}
 			}
+			u := parsed.Usage
+			usage.Tokens += u.Input + u.Output + u.CacheCreation + u.CacheRead
+			usage.Cost = parsed.TotalCost
+			*usage.Input += u.Input + u.CacheCreation + u.CacheRead
+			*usage.Output += u.Output
 		}
 		for _, b := range parsed.Message.Content {
 			switch b.Type {
 			case "tool_use":
 				calls.begin(b.ID, b.Name)
+				tasks.stopping(b)
 			case "tool_result":
 				calls.end(b.ToolUseID, b.IsError)
 			}
 		}
+		if parsed.Type == "system" {
+			return append(describe(parsed, cwd), tasks.read(parsed)...), true
+		}
 		return describe(parsed, cwd), true
 	})
+	if unfinished := tasks.unfinished(); len(unfinished) > 0 && err == nil {
+		if usage == nil {
+			usage = &Usage{}
+		}
+		usage.Unfinished = unfinished
+		for _, work := range unfinished {
+			if _, err = fmt.Fprintf(w, "Stopped: %s did not finish\n", work); err != nil {
+				break
+			}
+		}
+	}
 	return calls.into(withModel(usage, model)), err
+}
+
+// claudeTasks follows the tasks Claude Code runs, by task id: subagents,
+// shell commands and other work that can go on in the background after a
+// turn. task_started opens one, and task_notification, or a task_updated
+// that ends it, closes it. Claude Code may leave out the notification, but
+// not the update.
+type claudeTasks struct {
+	byID  map[string]*claudeTask
+	order []string
+	// stoppedByAgent are the tasks the agent stopped itself, with TaskStop.
+	stoppedByAgent map[string]bool
+}
+
+type claudeTask struct {
+	kind, description string
+	background        bool
+	// ofSubagent says a subagent started it, so it is the subagent's to wait
+	// for.
+	ofSubagent bool
+	// status is how it ended: completed, failed or stopped. It is empty while
+	// the task runs.
+	status string
+}
+
+func newClaudeTasks() *claudeTasks {
+	return &claudeTasks{byID: map[string]*claudeTask{}, stoppedByAgent: map[string]bool{}}
+}
+
+// stopping notes a TaskStop call: the agent stopping its own task.
+func (t *claudeTasks) stopping(b block) {
+	if b.Name != "TaskStop" {
+		return
+	}
+	for _, key := range []string{"task_id", "shell_id"} {
+		if id, _ := b.Input[key].(string); id != "" {
+			t.stoppedByAgent[id] = true
+		}
+	}
+}
+
+// read follows a system event, and returns the line that says a background
+// task failed.
+func (t *claudeTasks) read(e event) []string {
+	task := t.byID[e.TaskID]
+	switch e.Subtype {
+	case "task_started":
+		if e.TaskID == "" || task != nil {
+			return nil
+		}
+		kind := "task"
+		switch e.TaskType {
+		case "local_agent":
+			kind = "subagent"
+		case "local_bash":
+			kind = "command"
+		}
+		t.byID[e.TaskID] = &claudeTask{kind: kind, description: firstLine(e.Description, 120), background: e.IsBackgrounded, ofSubagent: e.ParentTaskID != ""}
+		t.order = append(t.order, e.TaskID)
+	case "task_updated":
+		if task == nil {
+			return nil
+		}
+		task.background = task.background || e.Patch.IsBackgrounded
+		switch e.Patch.Status {
+		case "running", "pending":
+			// Claude Code can resume a subagent that ended.
+			task.status = ""
+		case "killed":
+			return task.end("stopped")
+		case "completed", "failed":
+			return task.end(e.Patch.Status)
+		}
+	case "task_notification":
+		if task != nil {
+			return task.end(e.Status)
+		}
+	}
+	return nil
+}
+
+// end closes the task once with status. A background task that failed is
+// the agent's to handle, so it only shows.
+func (task *claudeTask) end(status string) []string {
+	if task.status != "" || status == "" {
+		return nil
+	}
+	task.status = status
+	if status == "failed" && task.background && !task.ofSubagent {
+		return []string{"  failed: " + task.name()}
+	}
+	return nil
+}
+
+// name is what the log calls the task: background subagent "Fix the test".
+func (task *claudeTask) name() string {
+	name := task.kind
+	if task.background {
+		name = "background " + name
+	}
+	return name + ` "` + task.description + `"`
+}
+
+// unfinished names the tasks of the agent's own that never ended, or that
+// Claude Code stopped when the agent had not.
+func (t *claudeTasks) unfinished() []string {
+	var names []string
+	for _, id := range t.order {
+		task := t.byID[id]
+		if task.ofSubagent || task.status != "" && (task.status != "stopped" || t.stoppedByAgent[id]) {
+			continue
+		}
+		names = append(names, task.name())
+	}
+	return names
 }
 
 func describe(e event, cwd string) []string {
@@ -203,6 +357,9 @@ func action(b block, cwd string) string {
 	case "WebSearch":
 		return "Search the web for " + firstLine(text("query"), 120)
 	case "Task", "Agent":
+		if background, _ := b.Input["run_in_background"].(bool); background {
+			return "Start a background subagent: " + firstLine(text("description"), 120)
+		}
 		return "Start a subagent: " + firstLine(text("description"), 120)
 	case "TodoWrite":
 		return "Update the plan"

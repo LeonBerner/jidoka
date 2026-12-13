@@ -149,7 +149,7 @@ func TestUsageFileHoldsEachAgentOfAStep(t *testing.T) {
 	}
 	agent := func(name string, command []string) {
 		recordAgent(path, runnerv1.Agent{Name: name, Harness: "claude"}, clock)
-		if code, err := run(t.Context(), format, command, strings.NewReader(""), io.Discard, io.Discard, path, clock); err != nil || code != 0 {
+		if code, err := run(t.Context(), format, command, nil, strings.NewReader(""), io.Discard, io.Discard, path, clock); err != nil || code != 0 {
 			t.Fatalf("code = %d, err = %v", code, err)
 		}
 	}
