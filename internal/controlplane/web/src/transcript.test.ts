@@ -40,6 +40,7 @@ test("an action reads as its verb and what it acted on, with the verbs of more t
   const calls = transcript(lines(
     "▸ Search the web for connect-query streaming",
     "▸ Start a subagent: find the flaky test",
+    "▸ Start a background subagent: implement the retry",
     "▸ Update the plan",
     "▸ Use mcp__linear__get_issue",
     "▸ Fetch https://example.test/spec",
@@ -48,6 +49,7 @@ test("an action reads as its verb and what it acted on, with the verbs of more t
   expect(calls.map(entry => entry.kind === "call" ? [entry.verb, entry.target] : entry)).toStrictEqual([
     ["Search the web for", "connect-query streaming"],
     ["Start a subagent", "find the flaky test"],
+    ["Start a background subagent", "implement the retry"],
     ["Update the plan", ""],
     ["Use", "mcp__linear__get_issue"],
     ["Fetch", "https://example.test/spec"],
@@ -63,6 +65,9 @@ test("each harness's start and summary lines are recognised, and the agent's own
   expect(kinds(lines("Pi started", "Finished after 3 turns"))).toStrictEqual([["start", "Pi started"], ["summary", "Finished after 3 turns"]]);
   expect(kinds(lines("Antigravity started with gemini-3-pro", "Finished after 1 turn"))).toStrictEqual([["start", "Antigravity started with gemini-3-pro"], ["summary", "Finished after 1 turn"]]);
   expect(kinds(lines("Finished in 45s, $0.10", "Stopped (max_turns) after 30 turns in 9m0s"))).toStrictEqual([["summary", "Finished in 45s, $0.10"], ["summary", "Stopped (max_turns) after 30 turns in 9m0s"]]);
+  expect(kinds(lines("Finished after 2 turns in 9s, $0.05", 'Stopped: background subagent "Implement the retry" did not finish'))).toStrictEqual([
+    ["summary", "Finished after 2 turns in 9s, $0.05"], ["summary", 'Stopped: background subagent "Implement the retry" did not finish'],
+  ]);
   expect(kinds(lines("The build started with errors", "Finished the refactor first.", "Stopped here because the tests pass."))).toStrictEqual([
     ["message", "The build started with errors\nFinished the refactor first.\nStopped here because the tests pass."],
   ]);
