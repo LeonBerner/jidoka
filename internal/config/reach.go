@@ -49,6 +49,14 @@ var privateRanges = []netip.Prefix{
 	netip.MustParsePrefix("fe80::/10"),
 }
 
+// nat64Ranges are where NAT64 and SIIT put IPv4 senders: the well-known and the
+// local-use prefix (RFC 6052, RFC 8215). An address in one carries the IPv4
+// address in its last 32 bits.
+var nat64Ranges = []netip.Prefix{
+	netip.MustParsePrefix("64:ff9b::/96"),
+	netip.MustParsePrefix("64:ff9b:1::/48"),
+}
+
 // Contains reports whether addr is one of the proxies.
 func (p Proxies) Contains(addr netip.Addr) bool {
 	addr = addr.Unmap().WithZone("")
@@ -106,8 +114,21 @@ func parseProxies(entries []string, from string) (Proxies, error) {
 }
 
 // publicLimit is the widest prefix length a trusted range may have: none
-// inside privateRanges, else /16 for IPv4 and /32 for IPv6.
+// inside privateRanges, else /16 for IPv4 and /32 for IPv6. A range that
+// meets nat64Ranges is held to the limit of the IPv4 range it carries, 96 bits
+// on; one wider than a /96 carries every IPv4 address.
 func publicLimit(prefix netip.Prefix) int {
+	for _, nat64 := range nat64Ranges {
+		if !nat64.Overlaps(prefix) {
+			continue
+		}
+		carried := netip.PrefixFrom(netip.IPv4Unspecified(), 0)
+		if prefix.Bits() >= 96 {
+			addr := prefix.Addr().As16()
+			carried = netip.PrefixFrom(netip.AddrFrom4([4]byte(addr[12:])), prefix.Bits()-96)
+		}
+		return 96 + publicLimit(carried)
+	}
 	for _, private := range privateRanges {
 		if private.Bits() <= prefix.Bits() && private.Contains(prefix.Addr()) {
 			return 0
