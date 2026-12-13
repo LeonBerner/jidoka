@@ -29,7 +29,7 @@ const failureLine = /^\s+(failed\b.*)$/;
 
 // phrases are the verbs of more than one word that formatters start an action
 // with. Any other action's verb is its first word.
-const phrases = ["Search the web for", "Search for", "Start a subagent:", "Update the plan"];
+const phrases = ["Search the web for", "Search for", "Start a background subagent:", "Start a subagent:", "Update the plan"];
 
 function call(action: string): TranscriptEntry {
   const phrase = phrases.find(each => action === each || action.startsWith(`${each} `));

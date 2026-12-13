@@ -65,6 +65,19 @@ anything back. Claude Code and Antigravity keep their logins in the keychain, so
 token in `env`. See [Login mode](credentials.md#login-mode) for the files, the Claude token
 and what a token refresh inside a run costs.
 
+### Background work of Claude Code
+
+Claude Code can run a subagent or a shell command in the background, and moves one there by
+itself when it reaches its timeout. On its own, `claude --print` waits 10 minutes for such work
+after the agent's last turn, then stops it and still exits 0. Jidoka runs Claude Code with no
+such ceiling (`CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0`), on its command line and through
+`claude-agent-acp`, so the step's own `idle_timeout` and `timeout` bound background work and
+say why they stopped it. A step fails when Claude Code stops background work it started, or
+when that work never ends, with a line such as
+`Stopped: background subagent "Implement the retry" did not finish`. Through
+`claude-agent-acp`, a background command still running when the agent ends its turn, such as
+a dev server, stops with the adapter; the log names it, and the step does not fail for it.
+
 ### Sandboxing local runs
 
 A local runner can run every step in a sandbox. On macOS it uses a Seatbelt profile through

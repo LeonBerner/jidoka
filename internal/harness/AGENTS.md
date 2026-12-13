@@ -48,6 +48,15 @@ agent that speaks ACP.
   program (`ACPHarness`), which a runner offers only for the programs `runner.yaml`'s `acp:` lists.
   A new native harness goes in `specs`. No `acp` agent's name goes in this package's code: the
   factory names the program.
+- Claude Code runs with `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0` (`claudeEnv`, the spec's `env`),
+  on its command line and through its adapter, so the step's timeouts bound background work
+  (`TestEachHarnessBuildsItsCommand`, `TestAgentRunsAClaudeTurnThroughACP`). The Claude
+  formatter tracks tasks by `task_id`, and a background task that never ended, or that was
+  stopped after the last `result`, goes on `Usage.Unfinished` with a `Stopped: background …
+  did not finish` line, and `run` turns the agent's exit 0 into 1
+  (`TestFormatJudgesEachEndOfATask`, `TestRunFailsAnAgentWhoseBackgroundWorkWasStopped`).
+  Through ACP, Jidoka asks for background tasks with the AIR `asyncTasks` capability and logs a
+  `Cut off: …` line for each still running at the end of the turn, without failing the step.
 - A formatter passes any line it does not know through unchanged
   (`TestFormatPassesOtherOutputThrough`), and `Run` keeps the agent's exit code.
 - The step log is the agent's transcript, and no raw harness stream leaves the runner. A stream
