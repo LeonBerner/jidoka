@@ -28,6 +28,27 @@ factory/
 Keep what an agent is told in `agents/`, shell in `scripts/`, and pipelines to a short list
 of steps that call them.
 
+## Checking the factory
+
+`jidoka factory check` runs the checks `jidoka start` and `jidoka reload` run on the factory
+directory and `config.yaml`, with no server, no database and no network:
+
+```sh
+$ jidoka factory check
+factory loads: 3 pipelines, 7 agents, 0 automations
+```
+
+When the factory does not load, it prints every problem, one per line, with each file's path
+inside the factory, and exits 1. Pass `--config` for another `config.yaml`, and `--dir` to
+check another factory directory against it, such as a pull request's `factory/` in CI.
+
+A broken factory stops a start, and the process exits with every problem and nothing else
+running. It does not stop a running control plane: `jidoka reload` keeps the factory it has.
+So run `jidoka factory check` before a restart or a reload, and in CI on each change to
+`factory/`. A control plane that runs as processes of separate roles cannot reload, so check
+before you restart it. The web app's factory changes, on Pipelines, Agents, Automations and
+Evals, show the same problems before you press **Reload**.
+
 ## Upgrading shipped factory files
 
 `jidoka init` records the SHA-256 hash of each shipped file in `factory/manifest.yaml`.

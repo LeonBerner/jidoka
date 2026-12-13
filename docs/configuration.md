@@ -155,6 +155,9 @@ the server (see [Trying a factory change on past jobs](#trying-a-factory-change-
 ([ADR 0016](adr/0016-control-plane-roles.md)) refuses a reload from either, because it would reach
 only the process that answers: restart the processes to apply a change.
 
+When the changed files would not load, or `config.yaml` would refuse them, the web app says why
+instead, as `jidoka reload` and `jidoka factory check` would.
+
 With no token, `jidoka reload` makes an operator token in the local database for its one call,
 sends it only to a control plane on this machine (`localhost` or a loopback address), and
 deletes it after. The token stops working after five minutes in any case, and the control plane

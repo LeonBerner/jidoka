@@ -6,6 +6,7 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/spf13/cobra"
 )
 
@@ -29,7 +30,39 @@ func newFactoryCommand(options *commandOptions) *cobra.Command {
 	}
 	upgrade.Flags().BoolVar(&force, "force", false, "overwrite edited files with the shipped versions")
 	root.AddCommand(upgrade)
+	var directory string
+	check := &cobra.Command{
+		Use:   "check",
+		Short: "Check that the factory loads against config.yaml, with no server and no database",
+		Long: "Check runs the checks jidoka start and jidoka reload run on the factory directory and config.yaml,\n" +
+			"and prints every problem it finds. Run it before a restart or a reload, and in CI.",
+		Args: cobra.NoArgs,
+		RunE: func(_ *cobra.Command, _ []string) error {
+			jidokaConfig, err := config.LoadConfig(options.configPath)
+			if err != nil {
+				return err
+			}
+			if directory == "" {
+				directory = jidokaConfig.Server.Factory
+			}
+			return checkFactory(directory, jidokaConfig, options.stdout)
+		},
+	}
+	check.Flags().StringVar(&directory, "dir", "", "check this factory directory instead of server.factory in config.yaml")
+	root.AddCommand(check)
 	return root
+}
+
+// checkFactory loads a factory directory against a configuration, the way
+// jidoka start does, and prints what loaded. When it does not load, the error
+// names each problem on its own line, and jidoka exits 1.
+func checkFactory(directory string, jidokaConfig config.Config, output io.Writer) error {
+	loaded, err := factory.LoadFor(directory, jidokaConfig)
+	if err != nil {
+		return &runner.RuntimeError{Cause: fmt.Errorf("the factory does not load:\n%s", factory.WithoutDirectory(err, directory))}
+	}
+	fmt.Fprintf(output, "factory loads: %d pipelines, %d agents, %d automations\n", len(loaded.Pipelines), len(loaded.Agents), len(loaded.Automations))
+	return nil
 }
 
 func upgradeFactory(directory string, force bool, output io.Writer) error {

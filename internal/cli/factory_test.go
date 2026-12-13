@@ -219,3 +219,87 @@ func TestFactoryUpgradeCLIHandlesUneditedEditedMissingAndForce(t *testing.T) {
 		t.Fatalf("third upgrade output = %q", stdout.String())
 	}
 }
+
+// initFactory runs jidoka init in a new directory, which it then works in.
+func initFactory(t *testing.T) string {
+	t.Helper()
+	directory := inTempDirectory(t)
+	if exitCode := Execute(t.Context(), []string{"init"}, strings.NewReader(""), &bytes.Buffer{}, &bytes.Buffer{}, "test"); exitCode != 0 {
+		t.Fatalf("init exit code = %d", exitCode)
+	}
+	return directory
+}
+
+// factoryCheck runs jidoka factory check with args, and gives its exit code,
+// stdout and stderr.
+func factoryCheck(t *testing.T, args ...string) (int, string, string) {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	exitCode := Execute(t.Context(), append([]string{"factory", "check"}, args...), strings.NewReader(""), &stdout, &stderr, "test")
+	return exitCode, stdout.String(), stderr.String()
+}
+
+func TestFactoryCheckPassesTheStarterFactoryAndCountsIt(t *testing.T) {
+	initFactory(t)
+	exitCode, stdout, stderr := factoryCheck(t)
+	if exitCode != 0 || stdout != "factory loads: 3 pipelines, 7 agents, 0 automations\n" || stderr != "" {
+		t.Fatalf("exit = %d, stdout = %q, stderr = %q", exitCode, stdout, stderr)
+	}
+}
+
+func TestFactoryCheckNamesEveryBadAgentFileAndTheKey(t *testing.T) {
+	directory := initFactory(t)
+	writeConfigFile(t, directory, "factory/agents/review.md", "---\nharness: claude\ncolour: red\n---\nReview.\n")
+	exitCode, stdout, stderr := factoryCheck(t)
+	if exitCode != 1 || stdout != "" || !strings.Contains(stderr, "agents/review.md: front matter") || !strings.Contains(stderr, "colour") {
+		t.Fatalf("exit = %d, stdout = %q, stderr = %q", exitCode, stdout, stderr)
+	}
+	if strings.Contains(stderr, directory) {
+		t.Fatalf("stderr names the factory's path on this machine: %q", stderr)
+	}
+
+	writeConfigFile(t, directory, "factory/agents/publish.md", "no front matter\n")
+	exitCode, _, stderr = factoryCheck(t)
+	for _, want := range []string{"\nagents/publish.md: must start with ---", "\nagents/review.md: front matter"} {
+		if exitCode != 1 || !strings.Contains(stderr, want) {
+			t.Errorf("exit = %d, stderr = %q, want it to say %q on a line of its own", exitCode, stderr, want)
+		}
+	}
+}
+
+func TestFactoryCheckValidatesTheFactoryAgainstTheConfig(t *testing.T) {
+	directory := initFactory(t)
+	writeConfigFile(t, directory, "config.yaml", "server:\n  factory: factory\n  default_pipeline: ghost\n\ngithub:\n  handle: jidoka-bot\n")
+	exitCode, _, stderr := factoryCheck(t)
+	if exitCode != 1 || !strings.Contains(stderr, `default_pipeline "ghost" is not in the factory`) {
+		t.Fatalf("exit = %d, stderr = %q", exitCode, stderr)
+	}
+}
+
+func TestFactoryCheckChecksAnotherDirectoryWithDir(t *testing.T) {
+	directory := initFactory(t)
+	if err := os.CopyFS(filepath.Join(directory, "candidate"), os.DirFS(filepath.Join(directory, "factory"))); err != nil {
+		t.Fatal(err)
+	}
+	writeConfigFile(t, directory, "candidate/agents/review.md", "no front matter\n")
+	if exitCode, stdout, stderr := factoryCheck(t); exitCode != 0 {
+		t.Fatalf("the configured factory: exit = %d, stdout = %q, stderr = %q", exitCode, stdout, stderr)
+	}
+	exitCode, _, stderr := factoryCheck(t, "--dir", "candidate")
+	if exitCode != 1 || !strings.Contains(stderr, "\nagents/review.md: must start with ---") {
+		t.Fatalf("--dir candidate: exit = %d, stderr = %q", exitCode, stderr)
+	}
+}
+
+func TestStartNamesEveryFactoryProblemAndTheCheckCommand(t *testing.T) {
+	directory := initFactory(t)
+	writeConfigFile(t, directory, "factory/agents/review.md", "no front matter\n")
+	writeConfigFile(t, directory, "factory/agents/publish.md", "no front matter\n")
+	var stderr bytes.Buffer
+	exitCode := Execute(t.Context(), []string{"start"}, strings.NewReader(""), &bytes.Buffer{}, &stderr, "test")
+	for _, want := range []string{"\nagents/publish.md: ", "\nagents/review.md: ", "\nRun jidoka factory check to check a fix without starting"} {
+		if exitCode == 0 || !strings.Contains(stderr.String(), want) {
+			t.Errorf("exit = %d, stderr = %q, want %q", exitCode, stderr.String(), want)
+		}
+	}
+}
