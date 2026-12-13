@@ -38,6 +38,23 @@ func TestTheSignInLimitCountsAnIPv6AddressByIts64(t *testing.T) {
 	if try("::ffff:198.51.100.7") {
 		t.Fatal("an IPv4 address written as IPv6 was allowed past its limit")
 	}
+
+	// Behind NAT64, every IPv4 client is in 64:ff9b::/96 or 64:ff9b:1::/48,
+	// one /64. Each is counted as the IPv4 address it carries.
+	for range DefaultSignInAttempts {
+		try("64:ff9b::203.0.113.1")
+	}
+	if try("64:ff9b::203.0.113.1") {
+		t.Fatal("a NAT64 address was allowed past its limit")
+	}
+	if try("203.0.113.1") {
+		t.Fatal("the IPv4 address a NAT64 address carries was allowed past its limit")
+	}
+	for _, client := range []string{"64:ff9b::203.0.113.2", "64:ff9b:1::203.0.113.3", "64:ff9b:1::203.0.113.4"} {
+		if !try(client) {
+			t.Fatalf("%s was refused for another IPv4 client's attempts", client)
+		}
+	}
 }
 
 // Two processes on one database share one limit on a client's attempts to sign

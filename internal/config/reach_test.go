@@ -106,6 +106,33 @@ func TestTrustedProxiesReadAnIPv4RangeWrittenAsIPv6AsIPv4(t *testing.T) {
 	}
 }
 
+// Behind NAT64, an IPv4 sender appears inside 64:ff9b::/96 or
+// 64:ff9b:1::/48, so a range there is held to the limit of the IPv4 range it
+// carries in its last 32 bits.
+func TestTrustedProxiesHoldANAT64RangeToTheIPv4Limit(t *testing.T) {
+	for _, list := range []string{
+		`["64:ff9b::/96"]`,
+		`["64:ff9b::/111"]`,
+		`["64:ff9b::/32"]`,
+		`["64:ff9b:1::/48"]`,
+		`["64:ff9b:1::/96"]`,
+		`["64:ff9b:1:ffff::/64"]`,
+	} {
+		_, err := LoadConfig(writeTempConfig(t, "server:\n  trusted_proxies: "+list+"\n"))
+		if err == nil || !strings.Contains(err.Error(), "is wider than") {
+			t.Errorf("trusted_proxies %s: %v, want refused", list, err)
+		}
+	}
+	for _, list := range []string{
+		`["64:ff9b::/112", "64:ff9b::c000:201", "64:ff9b:1::a00:0/104"]`,
+		`["64:ff9b:1:ffff::c000:200/120"]`,
+	} {
+		if _, err := LoadConfig(writeTempConfig(t, "server:\n  trusted_proxies: "+list+"\n")); err != nil {
+			t.Errorf("trusted_proxies %s: %v, want loaded", list, err)
+		}
+	}
+}
+
 // JIDOKA_TRUSTED_PROXIES is a comma-separated list in place of
 // server.trusted_proxies, checked the same way.
 func TestTheEnvironmentNamesTheTrustedProxies(t *testing.T) {
