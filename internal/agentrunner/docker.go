@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
@@ -45,6 +46,16 @@ func NewDocker(ctx context.Context, runnerConfig config.Runner, log io.Writer) (
 	if err := connector.CheckRuntime(ctx, log); err != nil {
 		return nil, err
 	}
+	if runnerConfig.WarmWorkspaces {
+		// A warm workspace is only as good as the image it was built in, so
+		// each image, by name and by ID, keeps its own.
+		scope := strings.TrimSuffix("docker "+cfg.Image+" "+connector.ImageID(ctx), " ")
+		warm, err := runner.OpenWarmStore(runnerConfig.DataDirectory, scope, environmentOf(os.Getenv, environmentAllowlist))
+		if err != nil {
+			return nil, err
+		}
+		connector.Warm, connector.RefreshToken = warm, refreshToken(runnerConfig)
+	}
 	return &Docker{
 		connector:     connector,
 		dataDirectory: runnerConfig.DataDirectory,
@@ -54,6 +65,10 @@ func NewDocker(ctx context.Context, runnerConfig config.Runner, log io.Writer) (
 func (d *Docker) Execute(ctx context.Context, request runnerv1.RunRequest) runner.RunResult {
 	return d.connector.Execute(ctx, request, d.dataDirectory)
 }
+
+// WarmStore is where the runner keeps its warm workspaces, or nil when it
+// keeps none.
+func (d *Docker) WarmStore() *runner.WarmStore { return d.connector.Warm }
 
 func (d *Docker) ProbeHarnesses(ctx context.Context) ([]string, error) {
 	return d.connector.ProbeHarnesses(ctx)

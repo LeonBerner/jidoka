@@ -38,6 +38,8 @@ type RunResult struct {
 	LessonGroups string `json:"lesson_groups,omitempty"`
 	// Route is the route.json the run's agent left, or nil when it left none.
 	Route *runnerv1.Route `json:"route,omitempty"`
+	// Warm is how a run whose request had Warm started.
+	Warm runnerv1.WarmOutcome `json:"warm,omitempty"`
 }
 
 // ForgeEndpoint is how the run's steps reach repo, the request's Repository.

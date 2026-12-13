@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/LeonBerner/jidoka/internal/forge"
@@ -45,13 +46,16 @@ func stepForge(command string) (forge.Step, forge.RepoRef, error) {
 	}
 }
 
-// newCheckoutCommand clones the job's repository into the current directory.
+// newCheckoutCommand clones the job's repository into the current directory,
+// or brings the clone of it a warm workspace holds up to date.
 func newCheckoutCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "checkout",
 		Short: "Clone the job's repository into the current directory, inside a step",
-		Long: "Clone $JIDOKA_REPO from its forge into the current directory, which must be empty, with the step's own " +
-			"forge token. Switching to the job's branch is up to the step.",
+		Long: "Clone $JIDOKA_REPO from its forge into the current directory with the step's own forge token. The " +
+			"directory must be empty, unless it holds a clone of $JIDOKA_REPO already, as a run that starts from a warm " +
+			"workspace does: then it fetches from origin and moves the branch it is on to origin's, as a fresh clone " +
+			"leaves it. Switching to the job's branch is up to the step.",
 		Args: cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
 			host, repo, err := stepForge("checkout")
@@ -62,12 +66,52 @@ func newCheckoutCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if holdsCloneOf(command, directory, repo) {
+				if err := fetchAndSwitch(command); err != nil {
+					return fmt.Errorf("update the clone of %s: %w", repo, err)
+				}
+				return nil
+			}
 			if err := host.Clone(command.Context(), repo, directory); err != nil {
 				return fmt.Errorf("clone %s: %w", repo, err)
 			}
 			return nil
 		},
 	}
+}
+
+// holdsCloneOf reports whether directory is the top of a clone whose origin
+// is repo.
+func holdsCloneOf(command *cobra.Command, directory string, repo forge.RepoRef) bool {
+	var top, origin strings.Builder
+	if _, err := runGit(command.Context(), &top, "rev-parse", "--show-toplevel"); err != nil {
+		return false
+	}
+	here, err := filepath.EvalSymlinks(directory)
+	if err != nil || filepath.Clean(strings.TrimSpace(top.String())) != here {
+		return false
+	}
+	if _, err := runGit(command.Context(), &origin, "config", "--get", "remote.origin.url"); err != nil {
+		return false
+	}
+	cloned, err := forge.ParseRepo(strings.TrimSpace(origin.String()))
+	return err == nil && cloned == repo
+}
+
+// fetchAndSwitch fetches every branch from origin and moves the branch the
+// clone is on to origin's.
+func fetchAndSwitch(command *cobra.Command) error {
+	var branch strings.Builder
+	if _, err := runGit(command.Context(), &branch, "symbolic-ref", "--quiet", "--short", "HEAD"); err != nil {
+		return errors.New("the clone is on no branch")
+	}
+	name := strings.TrimSpace(branch.String())
+	for _, args := range [][]string{{"fetch", "--quiet", "--prune", "origin"}, {"switch", "--quiet", "--force-create", name, "origin/" + name}} {
+		if stderr, err := runGit(command.Context(), io.Discard, args...); err != nil {
+			return fmt.Errorf("git %s: %s", args[0], strings.TrimSpace(stderr+" "+err.Error()))
+		}
+	}
+	return nil
 }
 
 // newPRCommand holds jidoka pr open, which opens the pull request for the

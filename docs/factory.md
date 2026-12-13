@@ -625,7 +625,7 @@ The shipped agents:
 | `implement` | Read the [router](#skills), follow the playbook for the kind of work, run the repository's own checks, read its own diff, and commit. It writes `route.json`: the playbook, why it fit, the principles that changed a decision and the checks it ran. Never push, open a pull request or merge |
 | `review` | Shipped for opt-in review pipelines (such as `cross-model-review.yaml`): review the branch in the router's review mode without changing it, run the checks, and write `review.json`: a verdict of `accepted`, `revision_needed` or `human_decision_needed`, and findings marked unambiguous or not |
 | `revise` | Shipped for opt-in review pipelines: fix the unambiguous findings and mark them addressed. `scripts/revise.sh` runs it only when the verdict is `revision_needed`, then runs `review` again |
-| `publish` | Open one ready pull request with `jidoka pr open`, with a summary, testing, optional review (only when `review.json` exists), and assumptions. `jidoka pr open` adds the screenshots and the route from `route.json` after them. It never pushes or merges. `scripts/publish.sh` pushes the branch first with `jidoka push`, and runs it only when the branch has commits |
+| `publish` | Open one ready pull request with `jidoka pr open`, titled in the form the repository asks for (such as a Conventional Commit, read from its contributing guides, title checks and recent commit subjects), with a summary, testing, optional review (only when `review.json` exists), and assumptions. `jidoka pr open` adds the screenshots and the route from `route.json` after them. It never pushes or merges. `scripts/publish.sh` pushes the branch first with `jidoka push`, and runs it only when the branch has commits |
 | `merge-gate` | Judge the final diff against `.jidoka/merge-policy.md` from `origin/HEAD` (or `prompts/merge-policy.md`), without changing files or forge credentials, and write `merge-gate.json` (`approve` + `low` risk, or `human_review`). `scripts/merge-gate.sh` skips branches with no commits or unaccepted reviews |
 
 When you opt into a separate review step (see [`cross-model-review.yaml`](../examples/pipelines/cross-model-review.yaml)),
@@ -740,7 +740,7 @@ The default pipeline runs a read-only `merge-gate` step (`scripts/merge-gate.sh`
 - **Blast-radius judgment:** Code quality and tests are verified in `implement` (and any opt-in `review` step), and CI runs before merge. `agents/merge-gate.md` (pinned to `haiku` by default for low cost and latency) inspects `git diff "${JIDOKA_BASE_REF:-origin/HEAD}...HEAD"` and decides whether the change is reversible, low-risk work (`decision: "approve"`, `risk: "low"`) or needs a person (`decision: "human_review"`, `risk: "medium"` or `"high"`).
 - **Default policy:** `prompts/merge-policy.md` approves normal, reversible engineering work (features, UI updates, bug fixes, refactors, tests, documentation) and requires human review for high-blast-radius or hard-to-revert changes (database migrations/schema changes, auth/session/token/secrets logic, billing or breaking public APIs, CI/deployment/dependency upgrades, or weakening tests/safety checks).
 - **Per-repository override (security invariant):** Commit `.jidoka/merge-policy.md` to a repository's default branch to override `prompts/merge-policy.md` for that repository. The agent **always** reads it from the repository's default branch via `git show origin/HEAD:.jidoka/merge-policy.md` — never from the working tree, the PR branch, or a custom target `base_branch` (`$JIDOKA_BASE_REF`) — so neither a pull request nor a target feature branch can weaken its own merge policy. See [Merge policies](merge-policies.md) for copy-paste starter policies (`conservative`, `balanced`, `fast-startup`, `strict-fintech`).
-- **Credential isolation & deterministic tripwire:** `scripts/merge-gate.sh` unsets `JIDOKA_FORGE_TOKEN`, `GH_TOKEN` and `GITHUB_TOKEN` before running the judge agent, skips branches with no commits or unaccepted reviews, and runs `jidoka gate --tripwire` so plain Go code forces `human_review` (`high` risk) for workflow files (`.github/workflows/`, `.forgejo/workflows/`, `.gitea/workflows/`), agent settings (`.claude/`, `.mcp.json`, `.codex/`), merge-policy edits, [formal checks](#formal-checks) (`.jidoka/verify/`), SQL migrations, or newly skipped tests — regardless of what the model returned.
+- **Credential isolation & deterministic tripwire:** `scripts/merge-gate.sh` unsets `JIDOKA_FORGE_TOKEN`, `GH_TOKEN` and `GITHUB_TOKEN` before running the judge agent, skips branches with no commits or unaccepted reviews, and runs `jidoka gate --tripwire` so plain Go code forces `human_review` (`high` risk) for workflow files (`.github/workflows/`, `.forgejo/workflows/`, `.gitea/workflows/`), agent settings (`.claude/`, `.mcp.json`, `.codex/`), merge-policy edits, the [warm workspace setup](#warm-workspaces) (`.jidoka/setup.yaml`), [formal checks](#formal-checks) (`.jidoka/verify/`), SQL migrations, or newly skipped tests — regardless of what the model returned.
 - **PR comments, outcome labels & observe mode:** `jidoka merge` posts the Merge Gate judgment as a comment on the pull request through the job's forge and applies an outcome label (`merge-gate:auto-merge`, `merge-gate:human-review`, `merge-gate:tripwire`, or `merge-gate:observe`). Setting `github.auto_merge: false` acts as **observe mode**: the gate still evaluates every pull request and comments its judgment without merging anything.
 - **Opting out:** In a custom pipeline without a `merge-gate` step, use `jidoka merge --without-review` (or `jidoka merge` if you include a `review` step), without `--require-gate`.
 
@@ -825,6 +825,44 @@ the repository's `justfile`.
 merge gate run, after `merge-gate` and last before `merge`, so that no agent runs between the
 checks and the merge. In a repository with no formal checks it merges as `default` does. Name it in
 a job, or set `default_pipeline: formal-verify` in `config.yaml`, to run the checks.
+
+### Warm workspaces
+
+A repository can name its setup, such as installing its dependencies, in `.jidoka/setup.yaml`.
+A runner that keeps warm workspaces runs the setup once and starts each later run of the project
+from a copy of what it left. Then `checkout` finds the clone in place, and the agent's first
+install finds the dependencies.
+
+```yaml
+# .jidoka/setup.yaml
+run: |
+  npm ci
+  go mod download
+key: [package-lock.json, go.sum]
+```
+
+| Key | Value |
+| --- | --- |
+| `run` | The setup, a shell script. It must not be empty |
+| `key` | Optional. Up to 32 files whose content decides when the warm workspace is stale, each a path from the repository's root such as `go.sum` |
+
+The control plane reads the file only at the tip of the repository's default branch. A job's
+branch or a pull request never chooses the setup its own run starts from. For each run on a runner
+that keeps warm workspaces, the control plane sends the script, the commit it read the script at,
+and a key. The key is a hash of the repository, the setup file and the blob of each file that
+`key` lists:
+
+- A commit that changes the setup file or a key file changes the key, and the runner builds a new
+  warm workspace at that commit.
+- Any other commit keeps the key, and the runner uses the warm workspace it kept.
+- A key file that the commit does not have counts as well, so adding a lockfile changes the key. A
+  path that names a directory counts as a missing file.
+
+A run never needs a warm workspace. It starts empty, as on a runner that keeps none, when the
+repository has no setup file and when the file does not parse. An unknown key, an empty `run` and
+a `key` path outside the repository each stop it from parsing. It also starts empty when the forge
+does not answer within 5 seconds. The control plane's log says why. What the setup can reach is
+in [Security](../SECURITY.md#runners).
 
 ### Prompts and scripts
 
@@ -986,7 +1024,7 @@ Steps reach the job's forge through `jidoka`, with the step's own token:
 
 | Command | What it does |
 | --- | --- |
-| `jidoka checkout` | Clone `$JIDOKA_REPO` from its forge into the current directory, which must be empty |
+| `jidoka checkout` | Clone `$JIDOKA_REPO` from its forge into the current directory, which must be empty, or fetch and switch when it already holds a clone of `$JIDOKA_REPO`, as a warm workspace does |
 | `jidoka push` | Push the current branch to `origin`, and save `change.patch` when the forge rejects it |
 | `jidoka pr open --title T --body-file F` | Open a ready pull request from the current branch into `$JIDOKA_BASE_BRANCH` (or the default branch when it is empty) and print its URL. When the branch already has an open pull request, update its title, body and base instead. `--body-file -` reads the body from stdin. When `$JIDOKA_ISSUE` is set and the body does not close that issue yet, a `Closes #12` line (`Fixes ENG-123` for Linear) links it, so the issue shows the pull request and closes when it merges. Into a `$JIDOKA_BASE_BRANCH` that is not the default branch, where GitHub ignores closing keywords, an issue on the forge gets `Part of #12` instead. The body ends with the route from `route.json`, when there is one, after the screenshots it lists (see [Control files](#control-files)). A refusal fails the step with the forge's answer |
 | `jidoka merge` | Comment the merge gate's judgment and label the pull request, then hand it to the control plane |

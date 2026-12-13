@@ -29,6 +29,10 @@ type Options struct {
 	// HeartbeatInterval is how often the runner renews a lease. Zero means
 	// the spec's 30 seconds. A short one keeps the suite fast.
 	HeartbeatInterval time.Duration
+	// SecretVariable names a variable the runner passes to every step, such
+	// as an API key, which the setup of a warm workspace must not get. Empty
+	// skips that case.
+	SecretVariable string
 }
 
 // Run runs every case as a subtest of t. For each, it serves a fresh control
@@ -43,7 +47,7 @@ func Run(t *testing.T, options Options, start func(t *testing.T, target Target))
 	for _, each := range cases {
 		t.Run(each.name, func(t *testing.T) {
 			p := newPlane(t, each.streams)
-			each.check(&check{T: t, plane: p, heartbeat: heartbeat, start: func() { start(t, p.target()) }})
+			each.check(&check{T: t, plane: p, heartbeat: heartbeat, secret: options.SecretVariable, start: func() { start(t, p.target()) }})
 		})
 	}
 }
@@ -53,6 +57,8 @@ type check struct {
 	*testing.T
 	plane     *plane
 	heartbeat time.Duration
+	// secret is Options.SecretVariable.
+	secret string
 	// start launches the runner, once the case has set up its plane.
 	start func()
 }
@@ -75,6 +81,10 @@ var cases = []struct {
 	{"without a stream heartbeats renew a running run, and a cancel answer stops it", false, heartbeats},
 	{"a runner whose token is rejected tries once per step, and each step doubles", true, rejectedToken},
 	{"a run with an invalid ID is never taken", true, invalidRunID},
+	{"a run with warm starts from a copy of its warm workspace, which the runner builds when it keeps none", true, warmStarts},
+	{"a new warm key builds a new warm workspace", true, newWarmKeyBuilds},
+	{"a setup that fails starts the run empty and cold, and never fails it", true, failingSetup},
+	{"a setup runs with none of the run's secrets", true, setupWithoutSecrets},
 }
 
 // newRun is a run of steps, each a shell command, with a fresh valid ID.

@@ -38,12 +38,13 @@ var event = RunEvent{
 }
 
 var hello = Hello{
-	Harnesses: []string{StepsHarness, "claude"},
-	Labels:    []string{"macos"},
-	Isolation: IsolationProcess,
-	Probed:    true,
-	Kind:      "local (seatbelt)",
-	Slots:     2,
+	Harnesses:      []string{StepsHarness, "claude"},
+	Labels:         []string{"macos"},
+	Isolation:      IsolationProcess,
+	Probed:         true,
+	Kind:           "local (seatbelt)",
+	Slots:          2,
+	WarmWorkspaces: true,
 }
 
 var runRequest = RunRequest{
@@ -81,6 +82,11 @@ var runRequest = RunRequest{
 	ForgeToken:     "ghs_token",
 	ResumeFromStep: "review",
 	Checkpoint:     checkpoint,
+	Warm: &Warm{
+		Key:    "3f2a91c0d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f",
+		Commit: "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+		Run:    "npm ci\n",
+	},
 }
 
 var completion = Completion{
@@ -133,6 +139,7 @@ var completion = Completion{
 	GateStep:     "approve",
 	GateDetails:  "Looks fine.",
 	Checkpoint:   checkpoint,
+	Warm:         WarmBuilt,
 	Triggers:     []TriggerRequest{{Step: "docs", Pipeline: "docs", Vars: map[string]string{"topic": "api"}}},
 	Change:       &Change{BaseSHA: "5555555555555555555555555555555555555555", Files: 3, Additions: 40, Deletions: 7},
 	LessonGroups: `[{"statement":"Wrap errors with context.","change":"rule","evidence":["ev_1"]}]`,

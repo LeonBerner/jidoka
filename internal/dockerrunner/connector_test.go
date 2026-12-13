@@ -63,7 +63,7 @@ func TestBuildRunArgsHardenedDefaults(t *testing.T) {
 		Tmp:       "/data/work/" + fixtureRun + "/tmp",
 		Exchange:  "/data/work/" + fixtureRun + "/exchange",
 	}
-	args, env := c.BuildRunArgs(ContainerName(fixtureRun), dirs, "ghs_run_secret", "1001:1001")
+	args, env := c.BuildRunArgs(ContainerName(fixtureRun), dirs, "ghs_run_secret", "1001:1001", "")
 	joined := strings.Join(args, " ")
 
 	for _, want := range []string{
@@ -136,7 +136,7 @@ func TestBuildRunArgsWithGVisorLimitsNetworkAndProxy(t *testing.T) {
 		hostEnv: func() []string { return nil },
 	}
 	dirs := RunDirs{Workspace: "/w", Control: "/c", Home: "/h", Tmp: "/t", Exchange: "/e"}
-	args, _ := c.BuildRunArgs("jidoka-test", dirs, "", "1000:1000")
+	args, _ := c.BuildRunArgs("jidoka-test", dirs, "", "1000:1000", "")
 	joined := strings.Join(args, " ")
 
 	for _, want := range []string{
@@ -159,7 +159,7 @@ func TestBuildRunArgsWithGVisorLimitsNetworkAndProxy(t *testing.T) {
 
 	// Proxy URLs containing credentials must keep credentials out of argv.
 	c.Config.ProxyURL = "http://user:proxysecret@egress:3128"
-	args, env := c.BuildRunArgs("jidoka-test", dirs, "", "1000:1000")
+	args, env := c.BuildRunArgs("jidoka-test", dirs, "", "1000:1000", "")
 	if strings.Contains(strings.Join(args, " "), "proxysecret") {
 		t.Fatalf("proxy credentials leaked into argv: %v", args)
 	}
@@ -1106,7 +1106,7 @@ func TestBuildRunArgsAndExecuteEmitRunnerIDLabel(t *testing.T) {
 			hostEnv:  func() []string { return nil },
 		}
 		dirs := RunDirs{Workspace: "/w", Control: "/c", Home: "/h", Tmp: "/t", Exchange: "/e"}
-		args, _ := c.BuildRunArgs(ContainerName(fixtureRun), dirs, "", "1000:1000")
+		args, _ := c.BuildRunArgs(ContainerName(fixtureRun), dirs, "", "1000:1000", "")
 		joined := strings.Join(args, " ")
 		for _, want := range []string{
 			"--label jidoka.managed-by=jidoka",

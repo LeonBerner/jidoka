@@ -43,6 +43,9 @@ type Hello struct {
 	Probed bool   `json:"probed,omitempty"`
 	Kind   string `json:"kind,omitempty"`
 	Slots  int    `json:"slots,omitempty"`
+	// WarmWorkspaces says the runner keeps warm workspaces. The control plane
+	// sets RunRequest.Warm only for a runner that does.
+	WarmWorkspaces bool `json:"warm_workspaces,omitempty"`
 }
 
 // RunnerMessage is one message from a runner. Exactly one field is set.

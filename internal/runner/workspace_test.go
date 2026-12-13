@@ -734,3 +734,39 @@ func TestRunOutputAndTheReportHideSecrets(t *testing.T) {
 		t.Errorf("stdout = %q, stderr = %q, summary = %q", stdout, stderr, result.Report.Summary)
 	}
 }
+
+// A step can leave directories it made read-only, as Go's module cache is,
+// and a link to a directory outside its run. RemoveAll removes the first and
+// leaves what the link leads to as it was.
+func TestRemoveAllRemovesWhatAStepMadeReadOnlyAndNothingOutside(t *testing.T) {
+	outside := t.TempDir()
+	if err := os.Chmod(outside, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(outside, 0o700) })
+	run := filepath.Join(t.TempDir(), "run")
+	module := filepath.Join(run, "home", "go", "pkg", "mod", "m@v1")
+	if err := os.MkdirAll(module, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(module, "go.mod"), []byte("module m\n"), 0o444); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(run, "home", "link")); err != nil {
+		t.Fatal(err)
+	}
+	for directory := module; directory != filepath.Join(run, "home"); directory = filepath.Dir(directory) {
+		if err := os.Chmod(directory, 0o555); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := RemoveAll(run); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(run); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the run is still there: %v", err)
+	}
+	if info, err := os.Stat(outside); err != nil || info.Mode().Perm() != 0o555 {
+		t.Fatalf("the directory outside the run is %v, err = %v; want it unchanged at 0555", info.Mode(), err)
+	}
+}

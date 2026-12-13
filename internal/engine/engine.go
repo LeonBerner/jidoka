@@ -137,6 +137,10 @@ type Engine struct {
 	// jobChanged, when set, hears of each job the engine changed outside the
 	// job's workflow, so the durable orchestrator wakes the workflow.
 	jobChanged func(jobID string)
+	// warm remembers each repository's setup, and warmTimeout bounds reading
+	// it for a run.
+	warm        warmReads
+	warmTimeout time.Duration
 }
 
 func New(options Options) *Engine {
@@ -147,7 +151,7 @@ func New(options Options) *Engine {
 	if now == nil {
 		now = time.Now
 	}
-	return &Engine{Options: options, now: now, recheck: LeaseDuration, wake: make(chan struct{}, 1)}
+	return &Engine{Options: options, now: now, recheck: LeaseDuration, wake: make(chan struct{}, 1), warmTimeout: warmReadTimeout}
 }
 
 func (e *Engine) autoMerge() bool {
@@ -377,6 +381,10 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 			inputs = nil
 		}
 	}
+	var warm *runnerv1.Warm
+	if hello.WarmWorkspaces {
+		warm = e.warmFor(ctx, claim.Run.ID, claim.Job.Repo)
+	}
 	return &runnerv1.RunRequest{
 		RunID:          claim.Run.ID,
 		JobID:          claim.Job.ID,
@@ -402,6 +410,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 		ForgeToken:     access.token,
 		ResumeFromStep: claim.Run.ResumeFromStep,
 		Checkpoint:     checkpoint,
+		Warm:           warm,
 	}, nil
 }
 
@@ -638,6 +647,9 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 	_, moved, err := e.Store.CompleteRun(ctx, runstore.Completion{RunID: runID, Status: runStatus, Report: runReport, Tokens: completion.Tokens, Cost: completion.Cost, Stages: completion.Stages, Patch: completion.Patch, FailedStep: failedStep, Checkpoint: completion.Checkpoint, Change: completion.Change, Route: completion.Route}, ended, stepTriggers, onMergeTriggers)
 	if moved {
 		e.changed(loadedJob.ID)
+	}
+	if err == nil && completion.Warm != "" {
+		e.logWarm(runID, completion.Warm)
 	}
 	return err
 }

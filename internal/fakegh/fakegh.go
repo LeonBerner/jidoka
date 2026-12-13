@@ -22,6 +22,11 @@ if [ -f "$dir/fail-on" ]; then
   case "$*" in *"$pattern"*) tail -n +2 "$dir/fail-on" >&2; exit 1;; esac
 fi
 show() { if [ -f "$1" ]; then cat "$1"; else echo "$2"; fi; }
+# json_text prints what it reads as a JSON string. It escapes what a test's
+# files hold: backslashes, quotes and newlines.
+json_text() {
+  { cat; printf x; } | sed 's/\\/\\\\/g; s/"/\\"/g' | awk 'BEGIN { ORS = "" } { text = text (NR > 1 ? "\\n" : "") $0 } END { sub(/x$/, "", text); print "\"" text "\"" }'
+}
 case "$1 $2" in
 "repo clone")
   # gh repo clone REPO DIR -- GIT-FLAGS clones the remote the test set.
@@ -80,7 +85,6 @@ case "$1 $2" in
   done
   printf '[{"number":%%s,"state":"OPEN","isCrossRepository":false}]' "$number" > "$dir/prlist-$(printf %%s "$branch" | tr / _)"
   printf '%%s' "$branch" > "$dir/pr-branch-$number"
-  cp "$dir/open-pr" "$dir/pr-$number"
   echo "https://github.com/owner/repo/pull/$number"
   exit 0;;
 "pr edit")
@@ -134,14 +138,19 @@ esac
 include=
 method=GET
 endpoint=
+fields=
 while [ $# -gt 0 ]; do
   case "$1" in
   --include) include=true;;
   --method) method=$2; shift;;
+  -f) fields="$fields$2
+"; shift;;
   repos/*|user|user/*|users/*|graphql) endpoint=$1;;
   esac
   shift
 done
+# field prints the value of a -f key=value field.
+field() { printf '%%s' "$fields" | sed -n "s/^$1=//p" | head -n 1; }
 case "$method $endpoint" in
 "GET user")
   if [ "$include" = true ]; then
@@ -161,8 +170,37 @@ case "$method $endpoint" in
   cat "$file";;
 "GET repos/"*"/issues/comments?"*) show "$dir/comments" '[[]]';;
 "POST graphql")
-  number=$(sed -n 's/.*"number":\([0-9]*\).*/\1/p')
-  show "$dir/pr-$number" '{"data":{"repository":null}}';;
+  # Commits and files come from the test's remote, as on GitHub. A query
+  # with $expression reads a file's text, and one with $ref reads a commit
+  # and the entry at each $pN.
+  remote=$(cat "$dir/remote" 2>/dev/null)
+  if [ -z "$remote" ]; then echo '{"data":{"repository":{"object":null}}}'; exit 0; fi
+  repo() { git --git-dir "$remote" --literal-pathspecs "$@"; }
+  expression=$(field expression)
+  if [ -n "$expression" ]; then
+    oid=$(repo rev-parse --verify --quiet --end-of-options "$expression")
+    if [ -z "$oid" ]; then
+      echo '{"data":{"repository":{"object":null}}}'
+    elif [ "$(repo cat-file -t "$oid")" = blob ]; then
+      printf '{"data":{"repository":{"object":{"oid":"%%s","text":%%s,"isTruncated":false}}}}\n' "$oid" "$(repo cat-file blob "$oid" | json_text)"
+    else
+      echo '{"data":{"repository":{"object":{}}}}'
+    fi
+    exit 0
+  fi
+  commit=$(repo rev-parse --verify --quiet --end-of-options "$(field ref)^{commit}")
+  if [ -z "$commit" ]; then echo '{"data":{"repository":{"object":null}}}'; exit 0; fi
+  object="\"oid\":\"$commit\""
+  for name in $(printf '%%s' "$fields" | sed -n 's/^\(p[0-9]*\)=.*/\1/p'); do
+    entry=$(repo ls-tree "$commit" -- "$(field "$name")")
+    if [ -n "$entry" ]; then
+      set -- $entry
+      object="$object,\"$name\":{\"oid\":\"$3\",\"type\":\"$2\"}"
+    else
+      object="$object,\"$name\":null"
+    fi
+  done
+  printf '{"data":{"repository":{"object":{%%s}}}}\n' "$object";;
 "POST repos/"*"/comments")
   number=$(printf %%s "$endpoint" | sed -n 's/.*issues\/\([0-9]*\)\/comments/\1/p')
   payload=$(cat)
@@ -250,29 +288,6 @@ func Install(t testing.TB, login string) *GitHub {
 	github := &GitHub{t: t, dir: dir}
 	github.write("user", map[string]string{"login": login})
 	github.writeText("next-pr", "7\n")
-	github.write("open-pr", map[string]any{
-		"data": map[string]any{
-			"repository": map[string]any{
-				"pullRequest": map[string]any{
-					"state":      "OPEN",
-					"headRefOid": "abc123",
-					"reviews":    map[string]any{"nodes": []map[string]any{}},
-					"commits": map[string]any{
-						"nodes": []map[string]any{{
-							"commit": map[string]any{
-								"statusCheckRollup": map[string]any{
-									"contexts": map[string]any{
-										"nodes":    []map[string]any{},
-										"pageInfo": map[string]bool{"hasNextPage": false},
-									},
-								},
-							},
-						}},
-					},
-				},
-			},
-		},
-	})
 	return github
 }
 

@@ -58,6 +58,13 @@ type Forge interface {
 	// Access reads the repository's default branch, whether it is protected,
 	// and whether Jidoka's login administers it.
 	Access(ctx context.Context, repo RepoRef) (Access, error)
+	// Blobs reads the commit ref names, a branch or a commit, and the blob ID
+	// of each of paths that is a file there. A path with no file, such as a
+	// missing one or a directory, is left out of blobs.
+	Blobs(ctx context.Context, repo RepoRef, ref string, paths []string) (commit string, blobs map[string]string, err error)
+	// File reads a file at a commit. It returns ErrNoFile when the commit has
+	// no file at path.
+	File(ctx context.Context, repo RepoRef, commit, path string) ([]byte, error)
 	// StepToken mints a short-lived token for one repository, for a run's
 	// steps. It returns ErrNoStepToken when runs use the runner's own
 	// credentials instead.
@@ -85,6 +92,8 @@ var (
 	ErrNoIdentity = errors.New("the forge has no bot identity")
 	// ErrNoForge means no configured forge serves a repository's host.
 	ErrNoForge = errors.New("no forge is configured for this host")
+	// ErrNoFile means a commit has no file at a path.
+	ErrNoFile = errors.New("the commit has no such file")
 )
 
 // Forges finds the forge for a repository by its host.

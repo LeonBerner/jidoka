@@ -42,6 +42,9 @@ type Completion struct {
 	// files saved when a step after checkout fails or pauses at a gate, so the
 	// job can resume from a later step.
 	Checkpoint *Checkpoint `json:"checkpoint,omitempty"`
+	// Warm is how a run whose request had Warm started. It is empty for one
+	// without.
+	Warm WarmOutcome `json:"warm,omitempty"`
 	// Triggers lists downstream pipelines recorded by trigger steps during the run.
 	Triggers []TriggerRequest `json:"triggers,omitempty"`
 	// Change is what the job's branch held beyond the commit it started from

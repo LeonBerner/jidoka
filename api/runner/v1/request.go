@@ -96,6 +96,9 @@ type RunRequest struct {
 	// Checkpoint, skips earlier steps, and executes from this step onward.
 	ResumeFromStep string      `json:"resume_from_step,omitempty"`
 	Checkpoint     *Checkpoint `json:"checkpoint,omitempty"`
+	// Warm, when set, starts the run from a copy of its project's warm
+	// workspace. See Warm.
+	Warm *Warm `json:"warm,omitempty"`
 }
 
 // fileName is one part of a factory file's path. It never starts with a dot.

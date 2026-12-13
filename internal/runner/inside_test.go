@@ -64,14 +64,31 @@ func TestReadRequestAllowsLargeCheckpointAndRejectsOversize(t *testing.T) {
 
 func TestRunInsideWithoutAnyGitHubTokenFails(t *testing.T) {
 	t.Setenv("GH_TOKEN", "")
-	result := RunInside(t.Context(), runnerv1.RunRequest{}, t.TempDir(), t.TempDir(), t.TempDir())
+	result := RunInside(t.Context(), runnerv1.RunRequest{Repository: "owner/repo"}, t.TempDir(), t.TempDir(), t.TempDir())
 	if result.State != StateFailed || !strings.Contains(result.Error, "GH_TOKEN") {
 		t.Fatalf("result = %+v", result)
 	}
 }
 
+// A run that names no repository, such as the setup of a warm workspace,
+// needs no token. It shows how its workspace started first.
+func TestRunInsideWithoutARepositoryNeedsNoTokenAndShowsHowItStarted(t *testing.T) {
+	t.Setenv("GH_TOKEN", "")
+	t.Setenv(WarmEnv, "Warm workspace 3f2a91c (built in 2s)")
+	request := stepsRequest(runnerv1.Step{Name: "setup", Run: `test -z "${JIDOKA_WARM:-}"`})
+	request.Repository, request.Vars = "", nil
+	runtime := t.TempDir()
+	result := RunInside(t.Context(), request, t.TempDir(), t.TempDir(), runtime)
+	if result.State != StateSucceeded {
+		t.Fatalf("result = %+v", result)
+	}
+	if output := stepOutput(t, filepath.Join(runtime, "runs", request.RunID, "events.jsonl"), "setup"); output != "Warm workspace 3f2a91c (built in 2s)\n" {
+		t.Fatalf("the setup step printed %q", output)
+	}
+}
+
 func TestInsideEnvironmentDropsHomeTokensAndClusterDetails(t *testing.T) {
-	environ := []string{"PATH=/bin", "HOME=/x", "GH_TOKEN=g", "GITHUB_TOKEN=g", "ANTHROPIC_API_KEY=a", "AWS_REGION=r", "KUBERNETES_SERVICE_HOST=10.0.0.1", "GIT_DIR=/other"}
+	environ := []string{"PATH=/bin", "HOME=/x", "GH_TOKEN=g", "GITHUB_TOKEN=g", "ANTHROPIC_API_KEY=a", "AWS_REGION=r", "KUBERNETES_SERVICE_HOST=10.0.0.1", "GIT_DIR=/other", "JIDOKA_WARM=Warm workspace 3f2a91c"}
 	if got := strings.Join(insideEnvironment(environ), " "); got != "PATH=/bin ANTHROPIC_API_KEY=a AWS_REGION=r" {
 		t.Fatalf("environment = %s", got)
 	}

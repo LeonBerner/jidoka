@@ -88,6 +88,9 @@ type eventLog struct {
 	fileLimit       int64
 	reserveBytes    int64
 	outputTruncated bool
+	// opening is a line the first step to start shows first, such as how
+	// the run's workspace started.
+	opening string
 }
 
 func newEventLog(path string) (*eventLog, error) {
@@ -125,6 +128,20 @@ func (log *eventLog) append(eventType, stream, message string) error {
 		return fmt.Errorf("write event log: %w", err)
 	}
 	return nil
+}
+
+// stepStarted records that a step started. The first to start shows the
+// log's opening line first, so the job page shows it with that step.
+func (log *eventLog) stepStarted(name string) error {
+	if err := log.append("step.started", "", "name="+name); err != nil {
+		return err
+	}
+	opening := log.opening
+	log.opening = ""
+	if opening == "" {
+		return nil
+	}
+	return log.appendOutput("stdout", []byte(opening+"\n"))
 }
 
 func (log *eventLog) outputReserve() int64 {

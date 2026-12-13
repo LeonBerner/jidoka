@@ -21,6 +21,10 @@ The port to the code hosts Jidoka works on, and its GitHub and Forgejo adapters.
   [archtest](../archtest/AGENTS.md) enforces both.
 - `RepoRef.String` parses back to the same `RepoRef`: `owner/name` on github.com,
   `host/owner/name` elsewhere. Jobs, config and source keys store that form.
+- `Blobs` names the commit a branch or commit names and reads every path's blob ID at that one
+  commit, leaving out a path with no file there, such as a missing one or a directory. `File`
+  reads a file at a commit, and a path with no file is `ErrNoFile`
+  (`TestBlobsAndFileReadTheRepositorysCommits`).
 - `Merge` merges only while the pull request's head is the head it was given. `PullDiff` returns
   the whole diff or an error, never a truncated diff.
 - `Close` reads the pull request first, closes it only while it is open and then deletes its

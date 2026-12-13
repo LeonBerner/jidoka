@@ -45,6 +45,12 @@ The runner daemon, and the local, Docker, Kubernetes and E2B ways it runs a run.
   conformance suites.
 - A completion carries everything the run reported, with the tokens and cost of its stages
   added up (`TestACompletionCarriesEverythingTheRunReported`).
+- With `warm_workspaces`, a local or Docker runner holds a `runner.WarmStore` and its hello says
+  so (`TestTheHelloSaysWhetherTheRunnerKeepsWarmWorkspaces`). A setup runs in the run's own
+  isolation with none of its secrets: a local one in the run's seat, its sandbox and user, with
+  only `environmentAllowlist`, and a Docker one in a container of the run's image with no forge
+  token and nothing of `env`. Two runs of a new key build it once (`TestConformance`).
+  `jidoka runner check` reports the store's size.
 
 ## Tests
 
@@ -62,3 +68,9 @@ The runner daemon, and the local, Docker, Kubernetes and E2B ways it runs a run.
   builds the test binary as its own user and runs them with sudo:
   `sudo ./agentrunner.test -test.run StepUser` from this directory. `TestProtocolConformance`
   takes under a minute, as long as its slowest kind, Kubernetes.
+- `JIDOKA_TEST_DOCKER_IMAGE=<image> go test -run '^TestProtocolConformanceOnRealDocker$' ./internal/agentrunner`
+  (contract, on the real `docker`; skipped without the variable). It runs the runner
+  conformance suite, the warm workspace cases included, on the Docker runner in a runner image
+  built from this tree: `docker build --target runner -f deploy/docker/Dockerfile -t <image> .`.
+  Each run's directories are bind-mounted, so `TMPDIR` must be a directory Docker shares. On
+  Colima and Docker Desktop for Mac that is one under your home, not the default `/var/folders`.

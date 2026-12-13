@@ -38,15 +38,17 @@ type plane struct {
 	mu    sync.Mutex
 	queue []runnerv1.RunRequest
 	// calls holds when each call of the runner protocol came.
-	calls    []time.Time
-	got      []received
-	sent     []answered
-	hellos   []runnerv1.Hello
-	live     map[int]*stream
-	opened   int
-	dropped  int
-	waiting  int
-	given    map[string]bool
+	calls   []time.Time
+	got     []received
+	sent    []answered
+	hellos  []runnerv1.Hello
+	live    map[int]*stream
+	opened  int
+	dropped int
+	waiting int
+	given   map[string]bool
+	// warm holds the runs given with warm.
+	warm     map[string]bool
 	held     map[string]bool
 	invalid  map[string]bool
 	runs     map[string]*runState
@@ -94,7 +96,7 @@ func newPlane(t *testing.T, streams bool) *plane {
 	_, _ = rand.Read(random)
 	p := &plane{
 		t: t, token: "conformance-" + hex.EncodeToString(random), streams: streams,
-		live: map[int]*stream{}, given: map[string]bool{}, held: map[string]bool{}, invalid: map[string]bool{}, runs: map[string]*runState{},
+		live: map[int]*stream{}, given: map[string]bool{}, warm: map[string]bool{}, held: map[string]bool{}, invalid: map[string]bool{}, runs: map[string]*runState{},
 	}
 	mux := http.NewServeMux()
 	codec := connect.WithCodec(runnerv1.Codec{})
@@ -172,6 +174,7 @@ func (p *plane) take(ctx context.Context, stream int) *runnerv1.RunRequest {
 			run := p.queue[0]
 			p.queue = p.queue[1:]
 			p.given[run.RunID] = true
+			p.warm[run.RunID] = run.Warm != nil
 			if runnerv1.ValidRunID(run.RunID) {
 				p.held[run.RunID] = true
 			} else {
@@ -354,9 +357,15 @@ func decode(batch []json.RawMessage) ([]runnerv1.RunEvent, error) {
 // states are the ends a completion may report.
 var states = []string{"succeeded", "failed", "cancelled", "timed_out", "waiting"}
 
+// warmOutcomes are how a run with warm may start.
+var warmOutcomes = []runnerv1.WarmOutcome{runnerv1.WarmHit, runnerv1.WarmBuilt, runnerv1.WarmCold}
+
 func (p *plane) checkCompletion(completion runnerv1.Completion) {
 	if !slices.Contains(states, completion.State) {
 		p.problem("run %s completed in state %q, which is not one of %q", completion.RunID, completion.State, states)
+	}
+	if had := p.warm[completion.RunID]; (had && !slices.Contains(warmOutcomes, completion.Warm)) || (!had && completion.Warm != "") {
+		p.problem("run %s completed with warm %q, given with warm %v: \"It is `hit`, `built` or `cold` for a run whose request had `warm`, and empty for one without.\"", completion.RunID, completion.Warm, had)
 	}
 	p.run(completion.RunID).completed = true
 }

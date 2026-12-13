@@ -65,6 +65,7 @@ token, the stream ends with `unauthenticated` or `permission_denied`.
 | `probed` | bool | The runner looked for its harnesses. When false, it takes a run for any agent. |
 | `kind` | string | `local`, `docker`, `docker (runsc)`, `kubernetes` or `e2b` for Jidoka's own runners, or a name another runner gives itself, shown on the fleet page |
 | `slots` | int | How many runs the runner executes at once |
+| `warm_workspaces` | bool | The runner keeps [warm workspaces](#warm-workspaces) |
 
 ### RunnerMessage
 
@@ -97,6 +98,8 @@ however it ended: the playbook and each principle by name and title, the reason 
 or, in `invalid` alone, why the file is not valid. A run that left none sends no `route`. The
 control plane refuses a completion whose route names no playbook and gives no reason, does both,
 or is larger than 64 KiB.
+`warm` says how a run whose request had `warm` started, as [Warm workspaces](#warm-workspaces)
+says.
 
 ### ControlMessage
 
@@ -117,7 +120,8 @@ the pull request head the run judges. The runner gives it to steps as `JIDOKA_HE
 refuses a value that is not a full SHA, and saves no checkpoint for the run. `issue` names the
 issue the job works on, as its pull request links it (`#12`, `owner/repo#12` or a tracker's
 identifier such as `ENG-123`), and is absent when it works on none. The runner gives it to
-steps as `JIDOKA_ISSUE`.
+steps as `JIDOKA_ISSUE`. `warm` asks the runner to start the run from a
+[warm workspace](#warm-workspaces).
 
 `Ack` has these fields:
 
@@ -227,6 +231,32 @@ A local runner gives a step a forge token that expires. Before a step, the runne
 | The run is another runner's | `permission_denied` |
 | The run is not running | `failed_precondition` |
 
+## Warm workspaces
+
+A project can declare a setup, such as `npm ci && go mod download`, in `.jidoka/setup.yaml`. A
+runner whose hello says `warm_workspaces` runs it once and keeps what it leaves, the project's
+warm workspace, so that later runs of the project start with the clone and what the setup
+installed in place. The control plane sets a run's `warm` only for such a runner.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `key` | string | The hex SHA-256 that names the warm workspace, read from the setup file and the files it lists as its key. A new key builds a new one. |
+| `commit` | string | The default branch's tip the key was read at |
+| `run` | string | The setup, a shell script |
+
+A run with `warm` starts from a copy of the warm workspace for `key`: the workspace and the home
+its setup left. A runner that keeps none for `key` builds one first. It clones `repository` at
+`commit`, when the run names a repository, and runs `run` in the workspace, in the run's own
+isolation. The setup runs with none of the run's secrets: no forge token and none of the
+variables the runner passes to steps. A run's changes never reach the warm workspace. A setup
+that fails leaves the run to start empty and report `cold`, never to fail. So does a warm
+workspace the runner will not keep, such as one that holds a secret of the run.
+
+A completion's `warm` is `built` for a run that started from a warm workspace built for it, `hit`
+for one that started from a warm workspace the runner kept, and `cold` for one that started
+empty. It is `hit`, `built` or `cold` for a run whose request had `warm`, and empty for one
+without.
+
 ## Conformance
 
 [`api/runner/conformance`](../api/runner/conformance) checks a runner against this page. For
@@ -258,7 +288,10 @@ func TestMyRunner(t *testing.T) {
 }
 ```
 
-The runs it sends have shell steps such as `true`, `exit 3` and `sleep 120`. Give your runner a
+The runs it sends have shell steps such as `true`, `exit 3` and `sleep 120`. The cases of warm
+workspaces run only for a runner whose hello says `warm_workspaces`, and send setups without a
+repository. Set `conformance.Options.SecretVariable` to a variable your runner passes to every
+step, and the suite checks that a setup does not get it. Give your runner a
 short heartbeat interval for the test and the suite the same one: with the spec's 30 seconds
 the suite takes minutes, and with 300 ms it takes about half a minute.
 

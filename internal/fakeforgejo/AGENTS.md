@@ -14,7 +14,8 @@ A fake Forgejo server for tests.
   needs an answer here that matches Forgejo's, or the adapter's tests prove nothing.
 - Every request must carry the server's `Token`. One without it is refused.
 - A repository may be backed by a local Git remote, which its `clone_url` names. Its pull
-  requests then read their head and base commits from what steps really pushed.
+  requests then read their head and base commits from what steps really pushed, and its
+  `contents` and `raw` routes read its files.
 - Change state with `Update` and read it with `Read` while requests may be running.
 - Each login is one account, and `UserID` is its `id` in every user Forgejo shows.
   `AddAccount` gives the server a person that `/users/{username}` and `/users/search?uid=`
