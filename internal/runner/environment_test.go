@@ -6,6 +6,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
 func TestExecuteUsesOnlyTheGivenEnvironment(t *testing.T) {
@@ -38,5 +40,23 @@ func TestSanitizedEnvironmentRemovesRepositoryOverrides(t *testing.T) {
 	joined := strings.Join(sanitizedEnvironment([]string{"PATH=/bin", "GIT_DIR=/other", "GIT_WORK_TREE=/other", "GIT_CONFIG_KEY_0=x", "GH_TOKEN=kept"}), "\n")
 	if joined != "PATH=/bin\nGH_TOKEN=kept" {
 		t.Fatalf("environment = %q", joined)
+	}
+}
+
+func TestAStepGetsTheIssueItsJobWorksOn(t *testing.T) {
+	for issue, want := range map[string]string{"#12": "JIDOKA_ISSUE=#12", "ENG-123": "JIDOKA_ISSUE=ENG-123", "": ""} {
+		environment, err := stepEnvironment(WorkspaceOptions{Request: runnerv1.RunRequest{JobID: "j_1", Issue: issue}, Home: t.TempDir()}, t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got string
+		for _, entry := range environment {
+			if strings.HasPrefix(entry, "JIDOKA_ISSUE=") {
+				got = entry
+			}
+		}
+		if got != want {
+			t.Fatalf("issue %q gives %q, want %q", issue, got, want)
+		}
 	}
 }
