@@ -7,16 +7,19 @@ import (
 	"iter"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 )
 
 // skippedTestMarker pairs a substring found in an added test line with the
-// short label shown in the tripwire reason.
+// short label shown in the tripwire reason. A jsOnly marker counts only in
+// JavaScript and TypeScript test files.
 type skippedTestMarker struct {
 	needle string
 	label  string
+	jsOnly bool
 }
 
 var skippedTestMarkers = []skippedTestMarker{
@@ -32,11 +35,31 @@ var skippedTestMarkers = []skippedTestMarker{
 	{needle: "xit(", label: "xit"},
 	{needle: "xtest(", label: "xtest"},
 	{needle: "xdescribe(", label: "xdescribe"},
+	{needle: "it.fixme(", label: "it.fixme"},
+	{needle: "test.fixme(", label: "test.fixme"},
+	{needle: "test.describe.skip(", label: "test.describe.skip"},
+	{needle: "test.describe.fixme(", label: "test.describe.fixme"},
+	{needle: "it.todo(", label: "it.todo"},
+	{needle: "test.todo(", label: "test.todo"},
+	{needle: "describe.todo(", label: "describe.todo"},
+	{needle: "it.skipIf(", label: "it.skipIf"},
+	{needle: "test.skipIf(", label: "test.skipIf"},
+	{needle: "describe.skipIf(", label: "describe.skipIf"},
+	{needle: ".skip.each(", label: ".skip.each"},
+	{needle: ".concurrent.skip(", label: ".concurrent.skip"},
+	// node:test's context: t.skip() and t.todo() inside a running test.
+	{needle: "t.skip(", label: "t.skip", jsOnly: true},
+	{needle: "t.todo(", label: "t.todo", jsOnly: true},
 	{needle: "@pytest.mark.skip", label: "@pytest.mark.skip"},
 	{needle: "@unittest.skip", label: "@unittest.skip"},
 	{needle: "pytest.skip(", label: "pytest.skip"},
 	{needle: "#[ignore", label: "#[ignore]"},
 }
+
+// skipOptionPattern finds node:test's { skip } and { todo } options set to
+// true or to a string reason. It leaves out skip: false, numbers such as a
+// page's skip: 10, and longer names such as shouldSkip or skipLines.
+var skipOptionPattern = regexp.MustCompile("(?:^|[^\\w$.])(skip|todo)\\s*:\\s*(?:true\\b|['\"`])")
 
 // CheckTripwire runs deterministic checks on the branch diff against base
 // (defaulting to origin/HEAD) that no LLM judgment can override:
@@ -156,11 +179,18 @@ func isTestFile(path string) bool {
 		strings.HasSuffix(base, ".rs") {
 		return true
 	}
-	if strings.HasPrefix(clean, "__tests__/") || strings.Contains(clean, "/__tests__/") {
-		switch filepath.Ext(base) {
-		case ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".mts", ".cts":
-			return true
-		}
+	return (strings.HasPrefix(clean, "__tests__/") || strings.Contains(clean, "/__tests__/")) && isJSFile(base)
+}
+
+// isJSTestFile reports whether path is a JavaScript or TypeScript test file.
+func isJSTestFile(path string) bool {
+	return isJSFile(path) && isTestFile(path)
+}
+
+func isJSFile(path string) bool {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".mts", ".cts":
+		return true
 	}
 	return false
 }
@@ -395,18 +425,25 @@ func findSkippedTests(patch string) []string {
 		if file.newPath != "" && !isTestFile(file.newPath) {
 			continue
 		}
+		js := isJSTestFile(file.newPath)
+		found := func(label string) {
+			entry := fmt.Sprintf("skips tests in %s (%s)", file.newPath, label)
+			if file.newPath == "" {
+				entry = fmt.Sprintf("skips tests (%s)", label)
+			}
+			findings = addFinding(findings, entry)
+		}
 		for _, added := range file.added {
 			for _, marker := range skippedTestMarkers {
-				if !containsSkippedMarker(added, marker.needle) {
-					continue
+				if (!marker.jsOnly || js) && containsSkippedMarker(added, marker.needle) {
+					found(marker.label)
 				}
-				entry := fmt.Sprintf("skips tests in %s (%s)", file.newPath, marker.label)
-				if file.newPath == "" {
-					entry = fmt.Sprintf("skips tests (%s)", marker.label)
-				}
-				if !slices.Contains(findings, entry) {
-					findings = append(findings, entry)
-				}
+			}
+			if !js {
+				continue
+			}
+			for _, match := range skipOptionPattern.FindAllStringSubmatch(added, -1) {
+				found("{ " + match[1] + ": … }")
 			}
 		}
 	}
