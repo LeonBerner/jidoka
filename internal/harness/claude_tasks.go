@@ -64,11 +64,12 @@ func (l *taskLog) update(e event) []string {
 			return []string{"  runs in the background: " + t.name}
 		}
 	case "task_updated":
+		var lines []string
 		if e.Patch.IsBackgrounded && !t.background {
 			t.background = true
-			return []string{"  moved to the background: " + t.name}
+			lines = append(lines, "  moved to the background: "+t.name)
 		}
-		return l.end(t, e.Patch.Status)
+		return append(lines, l.end(t, e.Patch.Status)...)
 	case "task_notification":
 		return l.end(t, e.Status)
 	}

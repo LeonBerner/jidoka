@@ -495,7 +495,10 @@ func (l *acpLog) update(u acpUpdate) error {
 	case "tool_call", "tool_call_update":
 		return l.toolCall(u)
 	case "async_task_spawned":
-		if _, known := l.tasks[u.AsyncTaskID]; !known && u.AsyncTaskID != "" {
+		if u.AsyncTaskID == "" {
+			return nil
+		}
+		if _, known := l.tasks[u.AsyncTaskID]; !known {
 			l.taskOrder = append(l.taskOrder, u.AsyncTaskID)
 		}
 		l.tasks[u.AsyncTaskID] = &acpTask{name: acpTaskName(u)}

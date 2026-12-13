@@ -281,6 +281,8 @@ func TestFormatFailsAStreamWhoseBackgroundTaskNeverEnded(t *testing.T) {
 {"type":"system","subtype":"task_started","task_id":"t2","description":"npm run dev","task_type":"local_bash","is_backgrounded":true}
 {"type":"system","subtype":"task_updated","task_id":"t2","patch":{"status":"killed"}}
 {"type":"system","subtype":"task_started","task_id":"t3","description":"Read the tests","task_type":"local_agent","is_backgrounded":false}
+{"type":"system","subtype":"task_started","task_id":"t4","description":"go vet ./...","task_type":"local_bash","is_backgrounded":false}
+{"type":"system","subtype":"task_updated","task_id":"t4","patch":{"is_backgrounded":true,"status":"failed"}}
 {"type":"result","subtype":"success","num_turns":1,"duration_ms":1000}
 `
 	var out bytes.Buffer
@@ -288,7 +290,7 @@ func TestFormatFailsAStreamWhoseBackgroundTaskNeverEnded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "  runs in the background: subagent \"Write the docs\"\n  runs in the background: command \"npm run dev\"\nFinished after 1 turns in 1s\nStopped: background subagent \"Write the docs\" did not finish\n"; out.String() != want {
+	if want := "  runs in the background: subagent \"Write the docs\"\n  runs in the background: command \"npm run dev\"\n  moved to the background: command \"go vet ./...\"\n  failed: background command \"go vet ./...\"\nFinished after 1 turns in 1s\nStopped: background subagent \"Write the docs\" did not finish\n"; out.String() != want {
 		t.Fatalf("got %q\nwant %q", out.String(), want)
 	}
 	if usage == nil || !slices.Equal(usage.Unfinished, []string{`background subagent "Write the docs"`}) {
