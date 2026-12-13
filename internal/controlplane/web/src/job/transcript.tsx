@@ -16,6 +16,7 @@ const verbIcons: Record<string, LucideIcon> = {
   "Search the web for": Globe,
   Fetch: Globe,
   "Start a subagent": Bot,
+  "Start a background subagent": Bot,
   "Update the plan": ListChecks,
 };
 

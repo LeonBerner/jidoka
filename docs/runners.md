@@ -320,6 +320,23 @@ the run's user cannot reach.
 
 [One container](docker.md) runs a local runner this way, with a step user for each slot.
 
+### Background work in Claude Code
+
+A Claude Code agent can run subagents and shell commands in the background, and Claude Code
+moves a subagent or command that runs long to the background by itself. After the agent's last
+turn, Claude Code waits for that work. Jidoka runs it with no ceiling on the wait
+(`CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0`), so the step's `idle_timeout` and `timeout` bound
+background work, as they bound the rest of the step.
+
+A step fails when Claude Code stops background work the agent started before the agent saw it
+end, even though Claude Code exits 0. Its log ends with a line such as
+`Stopped: background subagent "Implement the retry" did not finish`. Background work that failed
+while the agent went on only shows as `failed:` in the log, as the agent can handle it.
+
+Through Claude Code's ACP adapter, a background shell command still running when the turn ends
+stops with the adapter. The log names it, `cut off: background command "npm run dev" …`, and the
+step does not fail, since a dev server left running is normal.
+
 ### Which jobs a runner takes
 
 When a local runner starts, it looks for `agy`, `claude`, `codex` and `pi` on its `PATH`.

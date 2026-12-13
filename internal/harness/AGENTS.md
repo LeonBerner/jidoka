@@ -48,15 +48,29 @@ agent that speaks ACP.
   program (`ACPHarness`), which a runner offers only for the programs `runner.yaml`'s `acp:` lists.
   A new native harness goes in `specs`. No `acp` agent's name goes in this package's code: the
   factory names the program.
+- Claude Code runs with `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0` on its command line and through
+  its adapter (`claudeEnv`), so the step's timeouts, not Claude Code, bound the background work it
+  waits for after the last turn (`TestEachHarnessBuildsItsCommand`). Each harness's `Command`
+  returns the variables it adds to the runner's environment.
+- A step never succeeds while its work runs on. `formatClaude` follows `task_*` events
+  (`claude_tasks.go`): a background task of the main conversation that never ended, or that Claude
+  Code stopped with no turn of the agent after it, is in `Usage.Unfinished` and logs
+  `Stopped: <work> did not finish`, and `run` turns an exit 0 into 1
+  (`TestRunFailsWhenClaudeCodeStoppedBackgroundWork`). The streams in `testdata/` are written by
+  hand from the SDK's types; see `testdata/README.md`. Through ACP the client asks for the
+  adapter's task updates (`acpTaskUpdates`) and only logs a background shell cut off at the end of
+  the turn, since a dev server left running is normal.
 - A formatter passes any line it does not know through unchanged
-  (`TestFormatPassesOtherOutputThrough`), and `Run` keeps the agent's exit code.
+  (`TestFormatPassesOtherOutputThrough`), and `Run` keeps the agent's exit code, but for an exit 0 with
+  unfinished work.
 - The step log is the agent's transcript, and no raw harness stream leaves the runner. A stream
   holds tool input and output (file contents, command output, perhaps secrets) and outgrows the
   64 KiB a step keeps, so the formatter's lines are all Jidoka keeps of it. The job page's
   Transcript tab reads those lines (`internal/controlplane/web/src/transcript.ts`): the start
   line (`startLine`: the spec's title, or `<program> (ACP)`, then ` started`, then ` with <model>`
   when known), the agent's text, an action line per call (`ActionPrefix`, a verb, then what it
-  acted on), `  failed…` under a call that failed, and the summary (`Finished …` or `Stopped …`,
+  acted on, such as `Start a background subagent:`), `  failed…` under a call that failed, and
+  the summary (`Finished …` or `Stopped …`,
   ending `, cost unknown` through ACP when the agent reported no cost). `step-log.ts` has
   `ActionPrefix` too, and `agents.ts`'s `harnessLabel` names each harness as its start line does.
   Change a line's shape in all of them together.
