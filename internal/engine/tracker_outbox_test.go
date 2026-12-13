@@ -275,7 +275,7 @@ func TestAJobsMilestonesAreToldInOrderEvenWhenOneFails(t *testing.T) {
 
 	now = now.Add(retryAfter(1) + time.Second)
 	deliver(t, e)
-	if got, want := summary(linear.made()), []string{"start issue-5", "comment issue-5", "finish issue-5"}; fmt.Sprint(got) != fmt.Sprint(want) {
+	if got, want := summary(linear.made()), []string{"start issue-5", "review issue-5", "finish issue-5"}; fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("calls = %v, want %v", got, want)
 	}
 }
