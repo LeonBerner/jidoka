@@ -244,16 +244,17 @@ job's, then each side's totals. `--wait` waits until no eval job is queued or ru
 ```text
 Eval 9c1e0d…: 3 eval jobs, 3 ended
 
-JOB                  TRIAL   EVAL JOB             OUTCOME             TOKENS            COST            DIFF
-j_3f9a2c1d7b6e4a00   1       j_51d2a8e09c3b7f41   done → pr_ready     48210 → 31877     $1.92 → $1.10   +88 -12 in 3 files → +61 -4 in 2 files
-j_3f9a2c1d7b6e4a00   2       j_c2e9a4f07b1d3e58   done → failed       48210 → 40112     $1.92 → $1.71   +88 -12 in 3 files → +12 -0 in 1 file
-j_8c1d0e2f4a5b6c7d   1       j_a07e44b1d9026c3e   failed → pr_ready   102400 → 88310    $4.10 → $3.52   +0 -0 in 0 files → +140 -9 in 5 files
+JOB                  TRIAL   EVAL JOB             OUTCOME             TOKENS            COST            DIFF                                     HELD-OUT TESTS
+j_3f9a2c1d7b6e4a00   1       j_51d2a8e09c3b7f41   done → pr_ready     48210 → 31877     $1.92 → $1.10   +88 -12 in 3 files → +61 -4 in 2 files   passed
+j_3f9a2c1d7b6e4a00   2       j_c2e9a4f07b1d3e58   done → failed       48210 → 40112     $1.92 → $1.71   +88 -12 in 3 files → +12 -0 in 1 file    -
+j_8c1d0e2f4a5b6c7d   1       j_a07e44b1d9026c3e   failed → pr_ready   102400 → 88310    $4.10 → $3.52   +0 -0 in 0 files → +140 -9 in 5 files    -
 
 Live factory (2 jobs) → candidate (3 eval jobs that ended):
-  Succeeded           1/2 → 2/3
-  Merge gate allows   0/2 → 1/3
-  Median run time     14m10s → 11m2s
-  Spend per job       $3.01 → $2.11
+  Succeeded               1/2 → 2/3
+  Merge gate allows       0/2 → 1/3
+  Median run time         14m10s → 11m2s
+  Spend per job           $3.01 → $2.11
+  Held-out tests passed   - → 1/2
 ```
 
 The totals count only the eval jobs that have ended: the candidate's side counts each of them,
@@ -278,24 +279,73 @@ each pair:
 ```text
 Over the 5 jobs every eval replayed:
 
-                               router         baseline
-Eval                           9c1e0d4a7b2e   77ab0125e9c3
-Eval jobs ended                15/15          15/15
-Merge gate allows, per trial   4/5 3/5 4/5    1/5 2/5 1/5
-Succeeded, per trial           5/5 4/5 5/5    3/5 4/5 3/5
-Spend per job                  $2.10          $1.20
-Cost per allowed job           $2.86          $4.50
-Median run time                12m30s         9m0s
+                                   router         baseline
+Eval                               9c1e0d4a7b2e   77ab0125e9c3
+Eval jobs ended                    15/15          15/15
+Merge gate allows, per trial       4/5 3/5 4/5    1/5 2/5 1/5
+Succeeded, per trial               5/5 4/5 5/5    3/5 4/5 3/5
+Held-out tests passed, per trial   3/4 4/4 3/4    1/4 2/4 1/4
+Spend per job                      $2.10          $1.20
+Cost per allowed job               $2.86          $4.50
+Median run time                    12m30s         9m0s
 
-router vs baseline: router is better. Merge gate allows a trial 60%–80% against 20%–40%; cost per allowed job $2.86 against $4.50.
+router vs baseline: router is better on held-out tests. Held-out tests pass a trial 75%–100% against 25%–50%; merge gate allows a trial 60%–80% against 20%–40%; cost per allowed job $2.86 against $4.50.
 ```
 
 `LABEL=` names a column and is optional. Each trial is shown apart, so the noise between trials
 shows. Spend per job is the mean cost of the eval jobs that ended, and cost per allowed job what
 they cost in all for each one the merge gate would allow. The verdict follows one rule, fixed in
-code: an eval is better only when its lowest per-trial rate of merge gate allows is above the
-other's highest. Anything closer is a tie, because one eval's trials spread that far by chance.
-The cost per allowed job is printed beside it whatever the verdict.
+code: an eval is better only when its lowest per-trial rate is above the other's highest.
+Anything closer is a tie, because one eval's trials spread that far by chance. The rate is the
+share of eval jobs that passed their [held-out tests](#held-out-tests) when both evals ran
+held-out tests for the same jobs, and otherwise the share the merge gate would allow, and the
+verdict says which it judged by. The merge gate rates how far a change reaches and how easily it
+is undone, not whether its code is right, so held-out tests are the better measure where there are
+some. The cost per allowed job is printed beside it whatever the verdict.
+
+### Held-out tests
+
+An eval can run the tests each replayed job's merged pull request added, its **held-out tests**,
+on the work of each of its eval jobs. Add a last step to the candidate's pipeline, so it runs in
+the merge gate run, after the merge step:
+
+```yaml
+  - name: holdout
+    run: jidoka holdout -- go test ./...
+```
+
+Outside an eval job, `jidoka holdout` does nothing. In an eval job's merge gate run it fetches
+`refs/pull/<n>/head` of the replayed job's merged pull request with the step's own token, which
+GitHub and Forgejo keep after the branch is deleted. Only that run learns the number
+(`JIDOKA_REPLAY_PR`), so the agent an eval tries cannot look the change up. It takes the test
+files that the pull request's own commits changed since the commit the job started from: the
+commits on its first-parent line, without merges, so tests its base branch brought in stay out.
+
+| Language | Held out |
+| --- | --- |
+| Go | `*_test.go`, and any file under `testdata/` |
+| Python | `test_*.py` and `*_test.py` |
+| JavaScript, TypeScript and others | `*.test.*` and `*.spec.*`, and a JavaScript or TypeScript file under `__tests__/` |
+
+A Rust file holds its tests beside the code they test, so it is never held out. `jidoka holdout`
+copies each held-out file the pull request has over the eval job's work, removes each one it
+deleted, and runs the command from the repository's root, without the step's forge token, with
+the files, one to a line, in `$JIDOKA_HOLDOUT_FILES`. It writes `holdout.json` in `$JIDOKA_DIR`:
+the pull request, the files, the command, its exit code, whether it passed and the last 16 KiB
+of its output, with secrets masked. A replayed job whose pull request did not merge, or changed
+no test file, has no held-out tests, and nothing runs. The command stops after `--timeout`, 10
+minutes by default, and counts as failed. The step exits 0 whatever the tests do, so it never
+changes how the eval job ends, and fails only when it cannot fetch the pull request or write
+`holdout.json`.
+
+The report shows each eval job's held-out tests, `passed`, `failed` or `-`, and the candidate's
+total. A job has held-out tests when any of its eval jobs ran them. Then every one of its eval
+jobs that ended counts, and one that never got to run them, such as one that failed before its
+merge gate run, did not pass them, so a candidate that does less work never looks better for it.
+
+Held-out tests can leak. The eval job's clone holds the default branch as it is now, which may
+already contain the replayed job's fix, and an agent that reads the history can find it. Jidoka
+does not close that yet.
 
 ### Measuring the router
 
@@ -320,6 +370,12 @@ It starts an eval of each with `jidoka eval start --trials`, then runs `jidoka e
 on the three. `--prune` adds one variant for each file in `skills/core/references/principles`,
 without the file and without each table row or sentence that links to it, and compares each with
 the router. A principle whose variant ties with the router is one the results do not need.
+
+`--holdout-command 'go test ./...'` has every variant run the [held-out tests](#held-out-tests)
+with that command: it ends the steps of each pipeline with a merge gate run of its own with
+`jidoka holdout -- go test ./...`, so the command is part of every variant alike, and a pipeline
+that extends one inherits the step. The comparison then judges the variants by the held-out tests
+wherever they ran them for the same jobs.
 
 Name the jobs. With no job named, each variant would pick the jobs its own changes touch, and
 the evals would not replay the same work. Run it where `jidoka eval start` reaches your control

@@ -376,11 +376,17 @@ agent cannot find the change the original made in Git (what stays open is in
 (linked jobs, webhook notices, tracker updates) and never lets one wait on its checks, so the
 engine never merges its pull request. Once the eval job ends, the engine's pull request watcher
 closes the pull request and deletes its branch (`forge.Close`). `insights.Eval` compares each job with its replay: state, tokens, cost,
-run time, merge gate and change, counting only the runs of each job's first turn, which the jobs
-store reads from its log (`FirstTurns`), and adds up each eval job that ended and, once, each job
-it replays. `insights.CompareEvals` sets evals side by side over the jobs all of them replayed,
+run time, merge gate, held-out tests and change, counting only the runs of each job's first turn,
+which the jobs store reads from its log (`FirstTurns`), and adds up each eval job that ended and,
+once, each job it replays. An eval job's merge gate run alone gets the number of the replayed
+job's merged pull request (`RunRequest.ReplayPR`), and a `jidoka holdout` step there copies the
+test files that pull request changed onto the eval job's work, runs them and writes
+`holdout.json`, which the runner reports and the runs store keeps (`runs.holdout`) from that run
+alone. `insights.CompareEvals` sets evals side by side over the jobs all of them replayed,
 trial by trial, and judges each pair by one rule: an eval is better only when its lowest
-per-trial rate of merge gate allows is above the other's highest. See [Trying a factory change on past jobs](docs/configuration.md#trying-a-factory-change-on-past-jobs).
+per-trial rate is above the other's highest. The rate is the share of eval jobs that passed their
+held-out tests when both evals ran them for the same jobs, and the share the merge gate would
+allow otherwise. See [Trying a factory change on past jobs](docs/configuration.md#trying-a-factory-change-on-past-jobs).
 
 **Lessons passes** propose what people's corrections teach as one pull request on the factory's
 repository, which a person merges or closes ([Lessons from corrections](docs/factory.md#lessons-from-corrections)).

@@ -48,6 +48,13 @@ trials, each an eval job of its own, so the spread between trials shows how much
 is noise.
 _Avoid_: attempt, repetition, sample
 
+**Held-out tests**:
+The test files that a job's merged pull request changed, which an eval job's merge gate run
+copies onto the eval job's work and runs with `jidoka holdout`. They say whether a replay's code
+does what the job's own did, which the merge gate does not judge. An eval is judged by them when
+the evals it is compared with ran them for the same jobs.
+_Avoid_: hidden tests, golden tests, oracle tests
+
 **Intake**:
 The one path every request takes to become a job. A request it has seen before does not
 make a second job.
