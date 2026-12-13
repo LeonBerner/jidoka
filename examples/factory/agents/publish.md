@@ -26,9 +26,10 @@ there is nothing to push, so never push here.
      verdict and summary from `review.json`, and if `first-review.json` also
      exists, list each of its findings and whether it was addressed.
    - **Assumptions:** each line of assumptions.md, if there is one.
-   - The issue or link from the prompt, if there is one.
-   End the body there. `jidoka pr open` adds the screenshots and the route
-   from route.json after it, so do not write them yourself. Do not add a "Generated with" line, a Co-Authored-By
+   - Any other link from the prompt that a reviewer needs.
+   End the body there. `jidoka pr open` adds the line that links and closes
+   the job's issue (`Closes #12`, or `Fixes ENG-123` for Linear), then the
+   screenshots and the route from route.json, so do not write them yourself. Do not add a "Generated with" line, a Co-Authored-By
    line or any other note about who or what wrote it.
 2. `jidoka pr open` prints the pull request's URL. Write "Opened: " and that
    URL to result.md.

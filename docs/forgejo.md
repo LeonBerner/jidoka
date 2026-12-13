@@ -131,7 +131,10 @@ forges:
   Jidoka's own comments end with `<!-- jidoka -->` and never count as replies.
 - **Writing back.** Jidoka comments when it starts, links the pull request, and says why a
   job failed or ended with no change. When the pull request merges, it takes its labels off
-  and closes the issue.
+  and closes the issue. `jidoka pr open` also ends the pull request's body with `Closes #12`,
+  unless the body already closes the issue, so the issue's timeline shows the pull request and
+  Forgejo closes it on merge too. Into a `base_branch` that is not the default branch, the line
+  is `Part of #12`.
 - **Taking it back.** Removing the label, closing the issue or deleting it cancels a running
   job.
 
