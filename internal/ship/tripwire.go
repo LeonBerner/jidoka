@@ -7,6 +7,7 @@ import (
 	"iter"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -32,11 +33,38 @@ var skippedTestMarkers = []skippedTestMarker{
 	{needle: "xit(", label: "xit"},
 	{needle: "xtest(", label: "xtest"},
 	{needle: "xdescribe(", label: "xdescribe"},
+	// Playwright, Vitest and Jest. describe.skip( after a "." is not matched,
+	// so Playwright's test.describe.* needs entries of its own.
+	{needle: "it.fixme(", label: "it.fixme"},
+	{needle: "test.fixme(", label: "test.fixme"},
+	{needle: "test.describe.skip(", label: "test.describe.skip"},
+	{needle: "test.describe.fixme(", label: "test.describe.fixme"},
+	{needle: "it.todo(", label: "it.todo"},
+	{needle: "test.todo(", label: "test.todo"},
+	{needle: "describe.todo(", label: "describe.todo"},
+	{needle: "it.skipIf(", label: "it.skipIf"},
+	{needle: "test.skipIf(", label: "test.skipIf"},
+	{needle: "describe.skipIf(", label: "describe.skipIf"},
+	{needle: ".skip.each(", label: ".skip.each"},
+	{needle: ".concurrent.skip(", label: ".concurrent.skip"},
 	{needle: "@pytest.mark.skip", label: "@pytest.mark.skip"},
 	{needle: "@unittest.skip", label: "@unittest.skip"},
 	{needle: "pytest.skip(", label: "pytest.skip"},
 	{needle: "#[ignore", label: "#[ignore]"},
 }
+
+// jsSkippedTestMarkers are skip markers only JavaScript and TypeScript test
+// files are read for: node:test's context calls, whose lower-case names would
+// be too loose in other languages.
+var jsSkippedTestMarkers = []skippedTestMarker{
+	{needle: "t.skip(", label: "t.skip"},
+	{needle: "t.todo(", label: "t.todo"},
+}
+
+// jsSkipOption matches node:test's { skip: … } and { todo: … } options when
+// they turn a test off: true or a string reason. It leaves out skip: false,
+// skip: 10 and longer names such as shouldSkip or skipLines.
+var jsSkipOption = regexp.MustCompile("(?:^|[^\\w$.])(skip|todo)\\s*:\\s*(?:true\\b|['\"`])")
 
 // CheckTripwire runs deterministic checks on the branch diff against base
 // (defaulting to origin/HEAD) that no LLM judgment can override:
@@ -140,6 +168,18 @@ func isMigrationPath(lower string) bool {
 		return true
 	}
 	if strings.HasSuffix(lower, ".sql") && (strings.HasPrefix(lower, "db/") || strings.Contains(lower, "/db/") || strings.HasPrefix(lower, "schema/") || strings.Contains(lower, "/schema/")) {
+		return true
+	}
+	return false
+}
+
+// isJSTestFile reports whether path is a JavaScript or TypeScript test file.
+func isJSTestFile(path string) bool {
+	if !isTestFile(path) {
+		return false
+	}
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".mts", ".cts":
 		return true
 	}
 	return false
@@ -395,18 +435,30 @@ func findSkippedTests(patch string) []string {
 		if file.newPath != "" && !isTestFile(file.newPath) {
 			continue
 		}
+		js := isJSTestFile(file.newPath)
+		report := func(label string) {
+			entry := fmt.Sprintf("skips tests in %s (%s)", file.newPath, label)
+			if file.newPath == "" {
+				entry = fmt.Sprintf("skips tests (%s)", label)
+			}
+			findings = addFinding(findings, entry)
+		}
 		for _, added := range file.added {
 			for _, marker := range skippedTestMarkers {
-				if !containsSkippedMarker(added, marker.needle) {
-					continue
+				if containsSkippedMarker(added, marker.needle) {
+					report(marker.label)
 				}
-				entry := fmt.Sprintf("skips tests in %s (%s)", file.newPath, marker.label)
-				if file.newPath == "" {
-					entry = fmt.Sprintf("skips tests (%s)", marker.label)
+			}
+			if !js {
+				continue
+			}
+			for _, marker := range jsSkippedTestMarkers {
+				if containsSkippedMarker(added, marker.needle) {
+					report(marker.label)
 				}
-				if !slices.Contains(findings, entry) {
-					findings = append(findings, entry)
-				}
+			}
+			for _, match := range jsSkipOption.FindAllStringSubmatch(added, -1) {
+				report("{ " + match[1] + ": … }")
 			}
 		}
 	}
