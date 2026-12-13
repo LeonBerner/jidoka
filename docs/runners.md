@@ -760,6 +760,21 @@ names each pipeline no online runner can run. To start them, connect a runner th
 level, such as a Docker runner with `runtime: runsc` for `gvisor`, or lower the pipeline's
 `isolation:`.
 
+## Background work
+
+Claude Code can run a subagent or a shell command in the background, at the agent's request or
+by itself when a call reaches its time limit. On every runner, Jidoka runs Claude Code with no
+background-wait ceiling (`CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0`), so after the agent's last
+turn Claude Code waits for that work, and the step's `idle_timeout` and `timeout` bound it (see
+[Factory files](factory.md)). A step fails when Claude Code stops background work it started:
+its log ends with a line such as `Stopped: background subagent "Implement the retry" did not
+finish`. A background task that failed while the agent went on is the agent's to handle, so it
+is only logged.
+
+Through `claude-agent-acp`, the adapter answers the turn once its background subagents end, but
+not its background commands, which stop with the adapter. The log names each such command, and
+the step does not fail for it, since a dev server left running is normal.
+
 ## Watching the fleet
 
 The Runners page has a card for every runner that has asked for work: where it runs, its

@@ -49,7 +49,14 @@ agent that speaks ACP.
   A new native harness goes in `specs`. No `acp` agent's name goes in this package's code: the
   factory names the program.
 - A formatter passes any line it does not know through unchanged
-  (`TestFormatPassesOtherOutputThrough`), and `Run` keeps the agent's exit code.
+  (`TestFormatPassesOtherOutputThrough`), and `Run` keeps the agent's exit code, but for one
+  case: Claude Code exits 0 when it stops background work, so a stream with a background task
+  still running at its end, or stopped after the last `result`, ends in `Stopped: … did not
+  finish` and exit code 1 (`claude_tasks.go`, `testdata/claude-background-*.jsonl`). Claude
+  Code runs with `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0` (`claudeEnv`), on its command line and
+  through its adapter, so the step's timeouts bound background work instead. Through ACP, a
+  background command still running at `end_turn` is only named, as it dies with the adapter;
+  the client declares the AIR `asyncTasks` capability to the Claude adapter to hear of them.
 - The step log is the agent's transcript, and no raw harness stream leaves the runner. A stream
   holds tool input and output (file contents, command output, perhaps secrets) and outgrows the
   64 KiB a step keeps, so the formatter's lines are all Jidoka keeps of it. The job page's
