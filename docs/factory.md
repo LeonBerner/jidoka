@@ -514,9 +514,9 @@ An agent file says which harness runs it, which model to ask for, and what to te
 
 ```markdown
 ---
-harness: codex        # agy, claude, codex or pi
+harness: codex        # agy, claude, codex, pi or acp
 model: gpt-5-codex    # optional; the harness's default otherwise
-command: /opt/codex   # optional; the program to run, if it is not on PATH
+command: /opt/codex   # optional; the program to run, if it is not on PATH. acp needs one
 ---
 Review the change on this branch...
 ```
@@ -541,6 +541,7 @@ own way and adds its own instructions.
 | `codex` | `codex exec --json`, with the system prompt first in the message, since Codex takes no separate one |
 | `pi` | `pi --print --mode json --no-session` with the system prompt appended to Pi's own |
 | `agy` | Google's Antigravity CLI: `agy --print <prompt> --output-format stream-json --dangerously-skip-permissions`, with the system prompt first in the prompt, since agy takes no separate one. Gemini models such as `gemini-4-neon-high`. agy reports tokens but no cost |
+| `acp` | Any agent that speaks the Agent Client Protocol, through the same client as Claude Code's adapter: the program and arguments `command:` names, with the system prompt first in the prompt. See [Any agent that speaks ACP](#any-agent-that-speaks-acp) |
 
 The web app shows which agent runs each step, on which harness and model: on the New job
 form, on the job page, and on Home for the jobs on the line.
@@ -550,6 +551,51 @@ which `jidoka agent` records.
 
 Each harness must be installed and signed in on the runner. To use a different agent for a
 step, change `harness` in its file. To change what a step asks for, edit its prompt.
+
+#### Any agent that speaks ACP
+
+`harness: acp` runs a coding agent Jidoka has no code for, as long as it speaks the
+[Agent Client Protocol](https://agentclientprotocol.com) (ACP). `command:` is required: the
+agent's program, then the arguments that make it speak ACP, split on spaces with no shell.
+
+```markdown
+---
+harness: acp
+command: opencode acp
+model: anthropic/claude-sonnet-4-5
+---
+Review the change on this branch...
+```
+
+- **Its harness is its program.** Once Jidoka reads the file, the agent's harness is `acp:` and
+  the program's name, here `acp:opencode`. The job page, `usage.json` and Insights show it as
+  `opencode (ACP)`, and its log starts `opencode (ACP) started with <model>`. A run goes only to
+  a runner that lists `opencode` under [`acp:`](runners.md#which-jobs-a-runner-takes) and finds it.
+- **Model.** `model:` sets the agent's model option. An agent that offers no choice of model
+  fails the step when the file names one, and runs its own default when the file names none.
+  The step records the model the agent said it runs.
+- **Permissions.** The agent runs headless. Jidoka allows each call it asks about once, always
+  only when the agent offers nothing else, and never rejects one. It picks no mode, since each
+  agent names its own. An agent that needs a flag to skip its prompts takes it in `command:`.
+- **Tools.** The agent uses its own. Jidoka offers it no files and no terminal of its own, and
+  when a turn fails after the agent asked for them, the step's error names what it asked for.
+- **Cost.** The step records the tokens the agent reports, and the cost when it reports one.
+  When it reports none, the log's last line ends `cost unknown`, and the job page and Insights
+  show the cost as not reported, never as $0.
+- **Stopping.** A cancelled or timed-out step asks the agent to cancel its turn, and stops its
+  process five seconds later if it is still running.
+- **Overrides.** A pipeline, step or job can switch an `acp` agent to another harness, which drops
+  its command. Nothing can switch an agent to `acp`, since an override has no command to give.
+
+Jidoka never signs an agent in. An agent that needs a sign-in fails the step with `sign in to
+<program> on the runner, or set its key in the runner's env`. Give it one of these:
+
+- **A key.** Set the agent's API key in the runner's environment and name it in `env:` in
+  `runner.yaml` (`docker.env` for a Docker runner).
+- **The runner's login.** Sign the program in on the runner as the runner's user and set
+  `login: true`. A sandboxed run gets a private home with only Codex's and Pi's login files, so
+  add the folder below your home where the program keeps its login to `login.copy`. See
+  [Login mode](credentials.md#login-mode).
 
 The shipped agents:
 
@@ -942,9 +988,11 @@ Finished after 12 turns in 3m10s, $0.42
 
 Lines that start with `▸` are actions. The job page shows the latest one as what a running
 job is doing. Through ACP the last line reads `Finished in 3m10s, $0.42`, since ACP counts no
-turns, and when the turn fails the step log ends with what the adapter wrote to stderr.
+turns, or `Finished in 3m10s, cost unknown` when the agent reported no cost, and when the turn
+fails the step log ends with what the adapter wrote to stderr.
 `jidoka agent` also records the tokens and cost the agent reports, so the
-job page and the dashboard can count them. Codex and agy report tokens but no cost, so their
+job page and the dashboard can count them. Codex and agy report tokens but no cost, and an
+[`acp` agent](#any-agent-that-speaks-acp) may report neither, so their
 steps show the cost as not reported, and a total that leaves them out ends in `+`. An agent
 with no `model:` shows the model its harness said it started with. To run some other command from
 a `run` step with the same live lines, wrap it: `jidoka agent-log -- <command>`. Output

@@ -194,7 +194,7 @@ func (s *Server) automationFromSpec(ctx context.Context, name string, spec *jido
 		return factory.SavedAutomation{}, invalidArgument("prompt is required")
 	}
 	harnessName := strings.TrimSpace(spec.GetHarness())
-	if err := factory.ValidateHarnessOverride(harnessName); err != nil {
+	if err := harness.ValidateOverride(harnessName); err != nil {
 		return factory.SavedAutomation{}, invalidArgument("%w", err)
 	}
 	if err := harness.ValidateModel(strings.TrimSpace(spec.GetModel())); err != nil {
@@ -271,7 +271,7 @@ func (s *Server) runOverrides(ctx context.Context, msg *jidokav1.RunAutomationRe
 	}
 	if msg.Harness != nil {
 		harnessName := strings.TrimSpace(msg.GetHarness())
-		if err := factory.ValidateHarnessOverride(harnessName); err != nil {
+		if err := harness.ValidateOverride(harnessName); err != nil {
 			return overrides, invalidArgument("%w", err)
 		}
 		overrides.Harness = harnessName

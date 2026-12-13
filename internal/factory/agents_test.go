@@ -15,6 +15,7 @@ func TestNeedsListsTheHarnessesAPipelinesAgentsRun(t *testing.T) {
 			"implement": {Name: "implement", Harness: "claude"},
 			"review":    {Name: "review", Harness: "agy"},
 			"custom":    {Name: "custom", Harness: "codex", Program: "/opt/codex"},
+			"open":      {Name: "open", Harness: "acp:opencode", Program: "/opt/bin/opencode", Args: []string{"acp"}},
 		},
 	}
 	pipeline := Pipeline{Steps: []runnerv1.Step{
@@ -26,6 +27,15 @@ func TestNeedsListsTheHarnessesAPipelinesAgentsRun(t *testing.T) {
 	}}
 	if got := factory.Needs(pipeline); !slices.Equal(got, []string{"agy", "claude"}) {
 		t.Fatalf("needs = %v", got)
+	}
+	// An acp agent needs a runner that offers its program, and one switched to
+	// a native harness needs that harness.
+	open := Pipeline{Steps: []runnerv1.Step{{Name: "open", Run: "jidoka agent open"}}}
+	if got := factory.Needs(open); !slices.Equal(got, []string{"acp:opencode"}) {
+		t.Fatalf("needs = %v", got)
+	}
+	if got := factory.Needs(open.WithOverride("codex", "")); !slices.Equal(got, []string{"codex"}) {
+		t.Fatalf("needs with an override = %v", got)
 	}
 	if got := factory.Needs(Pipeline{Steps: []runnerv1.Step{{Name: "test", Run: "go test ./..."}}}); len(got) != 0 {
 		t.Fatalf("needs = %v", got)

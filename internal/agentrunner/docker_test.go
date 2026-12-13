@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -66,6 +67,30 @@ func TestNewDockerValidatesConfigEnvAndRuntime(t *testing.T) {
 	}
 	harnesses, err := d.ProbeHarnesses(t.Context())
 	if err != nil || strings.Join(harnesses, ",") != "claude,codex" {
+		t.Fatalf("harnesses = %v, err = %v", harnesses, err)
+	}
+}
+
+// A Docker runner looks for each program in acp in its image, and offers the
+// ones it finds.
+func TestADockerRunnerOffersTheACPProgramsInItsImage(t *testing.T) {
+	// The fake docker runs the probe's script with this PATH as the image's.
+	image := t.TempDir()
+	if err := os.WriteFile(filepath.Join(image, "opencode"), []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", image+string(os.PathListSeparator)+"/usr/bin:/bin")
+	installFakeDocker(t, `{"runc":{"path":"runc"}}`, "")
+	d, err := NewDocker(t.Context(), config.Runner{
+		DataDirectory: t.TempDir(),
+		ACP:           []string{"opencode", "gemini"},
+		Docker:        &config.Docker{Image: "ghcr.io/leonberner/jidoka-runner:latest"},
+	}, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	harnesses, err := d.ProbeHarnesses(t.Context())
+	if err != nil || !slices.Contains(harnesses, "acp:opencode") || slices.Contains(harnesses, "acp:gemini") {
 		t.Fatalf("harnesses = %v, err = %v", harnesses, err)
 	}
 }

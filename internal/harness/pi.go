@@ -13,8 +13,6 @@ import (
 // line.
 type Pi struct{}
 
-func (Pi) Name() string { return "pi" }
-
 func (Pi) Command(request Request) ([]string, string) {
 	args := []string{"pi", "--print", "--mode", "json", "--no-session", "--append-system-prompt", request.System}
 	if request.Model != "" {
@@ -67,7 +65,7 @@ func formatPi(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*Usag
 		}
 		switch e.Type {
 		case "agent_start":
-			return []string{"Pi started"}, true
+			return []string{startLine(title("pi"), "")}, true
 		case "agent_end":
 			return []string{fmt.Sprintf("Finished after %d turns", turns)}, true
 		case "turn_end":

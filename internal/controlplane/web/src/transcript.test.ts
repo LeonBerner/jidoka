@@ -68,6 +68,17 @@ test("each harness's start and summary lines are recognised, and the agent's own
   ]);
 });
 
+test("an acp agent's log starts with its program and ends saying when its cost is unknown", () => {
+  const kinds = (log: string) => transcript(log).map(entry => [entry.kind, "text" in entry ? entry.text : ""]);
+  expect(kinds(lines("opencode (ACP) started with anthropic/claude-sonnet-4-5", "Reviewed it.", "Finished in 45s, cost unknown"))).toStrictEqual([
+    ["start", "opencode (ACP) started with anthropic/claude-sonnet-4-5"], ["message", "Reviewed it."], ["summary", "Finished in 45s, cost unknown"],
+  ]);
+  expect(kinds(lines("cursor-agent (ACP) started", "Stopped (cancelled) after 3s, cost unknown"))).toStrictEqual([
+    ["start", "cursor-agent (ACP) started"], ["summary", "Stopped (cancelled) after 3s, cost unknown"],
+  ]);
+  expect(kinds(lines("My notes (ACP) started"))).toStrictEqual([["message", "My notes (ACP) started"]]);
+});
+
 test("a line the transcript cannot place keeps its words as text", () => {
   expect(transcript(lines("▸ Run go vet ./...", "  failed: vet: 1 issue", "  failed: a second result", "  cancelled: Run", "warning: a line on stderr"))).toStrictEqual([
     { kind: "call", verb: "Run", target: "go vet ./...", failure: "failed: vet: 1 issue" },

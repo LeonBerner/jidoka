@@ -18,7 +18,7 @@ func TestParseAgentReadsFrontMatterAndPrompt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if agent != (Agent{Name: "review", Harness: "codex", Model: "gpt-5", Program: "/opt/bin/codex", Prompt: "Review the branch."}) {
+	if want := (Agent{Name: "review", Harness: "codex", Model: "gpt-5", Program: "/opt/bin/codex", Prompt: "Review the branch."}); !reflect.DeepEqual(agent, want) {
 		t.Fatalf("agent = %+v", agent)
 	}
 	args, stdin := agent.command(Request{System: "Rules.", Prompt: "Fix it.", Model: agent.Model})
@@ -27,12 +27,34 @@ func TestParseAgentReadsFrontMatterAndPrompt(t *testing.T) {
 	}
 }
 
+// An acp agent's command is its program and the arguments that make it speak
+// ACP, and its harness is acp:<program>, which a runner offers.
+func TestParseAgentReadsAnACPAgentsCommand(t *testing.T) {
+	for _, test := range []struct {
+		command string
+		want    Agent
+	}{
+		{"opencode acp", Agent{Name: "review", Harness: "acp:opencode", Model: "anthropic/claude-sonnet-4-5", Program: "opencode", Args: []string{"acp"}, Prompt: "Review."}},
+		{" /opt/bin/gemini   --experimental-acp ", Agent{Name: "review", Harness: "acp:gemini", Model: "anthropic/claude-sonnet-4-5", Program: "/opt/bin/gemini", Args: []string{"--experimental-acp"}, Prompt: "Review."}},
+		{"my-agent", Agent{Name: "review", Harness: "acp:my-agent", Model: "anthropic/claude-sonnet-4-5", Program: "my-agent", Prompt: "Review."}},
+	} {
+		agent, err := ParseAgent("review", "---\nharness: acp\ncommand: "+test.command+"\nmodel: anthropic/claude-sonnet-4-5\n---\nReview.\n")
+		if err != nil || !reflect.DeepEqual(agent, test.want) {
+			t.Errorf("command %q: agent = %+v, err = %v", test.command, agent, err)
+		}
+	}
+}
+
 func TestParseAgentRejectsBadFiles(t *testing.T) {
 	for _, test := range []struct{ name, body, want string }{
 		{"no front matter", "Review.\n", "must start with ---"},
 		{"unclosed", "---\nharness: claude\nReview.\n", "not closed"},
-		{"no harness", "---\nmodel: x\n---\nReview.\n", "harness must be one of agy, claude, codex, pi"},
+		{"no harness", "---\nmodel: x\n---\nReview.\n", "harness must be one of acp, agy, claude, codex, pi"},
 		{"unknown harness", "---\nharness: gemini\n---\nReview.\n", `not "gemini"`},
+		{"an acp agent's name", "---\nharness: acp:opencode\ncommand: opencode acp\n---\nReview.\n", `not "acp:opencode"`},
+		{"acp without a command", "---\nharness: acp\n---\nReview.\n", "harness acp needs command:"},
+		{"acp with a blank command", "---\nharness: acp\ncommand: '  '\n---\nReview.\n", "harness acp needs command:"},
+		{"acp with a program no runner can offer", "---\nharness: acp\ncommand: /opt/bin/open+code acp\n---\nReview.\n", `the program in "acp:open+code" must be a plain name`},
 		{"unknown key", "---\nharness: claude\nsteps: 3\n---\nReview.\n", "steps"},
 		{"empty prompt", "---\nharness: claude\n---\n\n", "prompt after the front matter is empty"},
 	} {
@@ -47,22 +69,22 @@ func TestParseAgentRejectsBadFiles(t *testing.T) {
 func TestEachHarnessBuildsItsCommand(t *testing.T) {
 	request := Request{System: "Rules.", Prompt: "Fix it.", Model: "m"}
 	for _, test := range []struct {
-		harness Harness
+		harness string
 		args    []string
 		stdin   string
 	}{
-		{Claude{}, []string{"claude", "--print", "--verbose", "--output-format", "stream-json", "--dangerously-skip-permissions", "--setting-sources", "user", "--append-system-prompt", "Rules.", "--model", "m"}, "Fix it."},
-		{Codex{}, []string{"codex", "exec", "--json", "--skip-git-repo-check", "--dangerously-bypass-approvals-and-sandbox", "--model", "m", "-"}, "Rules.\n\n# The task\n\nFix it."},
-		{Pi{}, []string{"pi", "--print", "--mode", "json", "--no-session", "--append-system-prompt", "Rules.", "--model", "m", "--", "Fix it."}, ""},
-		{Agy{}, []string{"agy", "--print", "Rules.\n\n# The task\n\nFix it.", "--output-format", "stream-json", "--dangerously-skip-permissions", "--model", "m"}, ""},
+		{"claude", []string{"claude", "--print", "--verbose", "--output-format", "stream-json", "--dangerously-skip-permissions", "--setting-sources", "user", "--append-system-prompt", "Rules.", "--model", "m"}, "Fix it."},
+		{"codex", []string{"codex", "exec", "--json", "--skip-git-repo-check", "--dangerously-bypass-approvals-and-sandbox", "--model", "m", "-"}, "Rules.\n\n# The task\n\nFix it."},
+		{"pi", []string{"pi", "--print", "--mode", "json", "--no-session", "--append-system-prompt", "Rules.", "--model", "m", "--", "Fix it."}, ""},
+		{"agy", []string{"agy", "--print", "Rules.\n\n# The task\n\nFix it.", "--output-format", "stream-json", "--dangerously-skip-permissions", "--model", "m"}, ""},
 	} {
-		args, stdin := test.harness.Command(request)
+		args, stdin := Agent{Harness: test.harness}.command(request)
 		if !slices.Equal(args, test.args) || stdin != test.stdin {
-			t.Errorf("%s: args = %q, stdin = %q", test.harness.Name(), args, stdin)
+			t.Errorf("%s: args = %q, stdin = %q", test.harness, args, stdin)
 		}
-		if found, ok := Find(test.harness.Name()); !ok || found.Name() != test.harness.Name() {
-			t.Errorf("Find(%q) = %v, %v", test.harness.Name(), found, ok)
-		}
+	}
+	if got := strings.Join(Names(), ","); got != "agy,claude,codex,pi" {
+		t.Errorf("a runner looks for %s", got)
 	}
 	if args, _ := (Claude{}).Command(Request{System: "Rules."}); slices.Contains(args, "--model") {
 		t.Fatalf("an empty model still passed --model: %q", args)
@@ -248,7 +270,7 @@ func TestAgentOverrideAndMergeOverride(t *testing.T) {
 	base := Agent{Name: "review", Harness: "codex", Model: "gpt-5", Program: "/opt/codex", Prompt: "Review."}
 
 	same, err := base.Override("", "")
-	if err != nil || same != base {
+	if err != nil || !reflect.DeepEqual(same, base) {
 		t.Fatalf("no override: %+v, err = %v", same, err)
 	}
 
@@ -258,7 +280,7 @@ func TestAgentOverrideAndMergeOverride(t *testing.T) {
 	}
 
 	sameHarness, err := base.Override("codex", "")
-	if err != nil || sameHarness != base {
+	if err != nil || !reflect.DeepEqual(sameHarness, base) {
 		t.Fatalf("same harness: %+v, err = %v", sameHarness, err)
 	}
 
@@ -274,6 +296,22 @@ func TestAgentOverrideAndMergeOverride(t *testing.T) {
 
 	if _, err := base.Override("bogus", ""); err == nil || !strings.Contains(err.Error(), `not "bogus"`) {
 		t.Fatalf("invalid harness error = %v", err)
+	}
+
+	// An override has no command to give an acp agent, and an acp agent
+	// switched to a native harness loses its command.
+	for _, name := range []string{"acp", "acp:opencode"} {
+		if _, err := base.Override(name, ""); err == nil || !strings.Contains(err.Error(), "an override cannot switch to "+name) {
+			t.Errorf("override to %s: err = %v", name, err)
+		}
+		if err := ValidateOverride(name); err == nil {
+			t.Errorf("ValidateOverride(%q) passed", name)
+		}
+	}
+	acp := Agent{Name: "review", Harness: "acp:opencode", Model: "anthropic/claude-sonnet-4-5", Program: "opencode", Args: []string{"acp"}, Prompt: "Review."}
+	switched, err := acp.Override("codex", "")
+	if want := (Agent{Name: "review", Harness: "codex", Prompt: "Review."}); err != nil || !reflect.DeepEqual(switched, want) {
+		t.Fatalf("acp agent switched to codex: %+v, err = %v", switched, err)
 	}
 
 	for _, test := range []struct {

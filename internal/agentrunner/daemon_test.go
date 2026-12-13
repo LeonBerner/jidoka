@@ -88,6 +88,29 @@ func TestTheHelloSaysWhatTheRunnerIs(t *testing.T) {
 	}
 }
 
+// A local runner offers each program in acp that it finds on PATH, and warns
+// about each it does not.
+func TestALocalRunnerOffersTheACPProgramsOnItsPath(t *testing.T) {
+	bin := t.TempDir()
+	for _, name := range []string{"claude", "opencode"} {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", bin)
+	var log strings.Builder
+	daemon, err := NewDaemon(config.Runner{ControlPlane: "http://127.0.0.1:1", TokenFile: tokenFile(t), ACP: []string{"opencode", "gemini"}}, nil, &log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hello := daemon.hello(); strings.Join(hello.Harnesses, ",") != "steps,claude,acp:opencode" || !hello.Probed {
+		t.Fatalf("hello = %+v", hello)
+	}
+	if want := "jidoka: warning: acp: gemini is not on PATH, so this runner takes no agent that runs it\n"; log.String() != want {
+		t.Fatalf("log = %q, want %q", log.String(), want)
+	}
+}
+
 // Everything a run reports reaches the control plane, with the tokens and
 // cost of its stages added up.
 func TestACompletionCarriesEverythingTheRunReported(t *testing.T) {

@@ -13,8 +13,6 @@ import (
 // can start hooks and MCP servers before the agent's first turn.
 type Claude struct{}
 
-func (Claude) Name() string { return "claude" }
-
 func (Claude) Command(request Request) ([]string, string) {
 	args := []string{"claude", "--print", "--verbose", "--output-format", "stream-json", "--dangerously-skip-permissions", "--setting-sources", "user", "--append-system-prompt", request.System}
 	if request.Model != "" {
@@ -109,7 +107,7 @@ func describe(e event, cwd string) []string {
 	switch e.Type {
 	case "system":
 		if e.Subtype == "init" && e.Model != "" {
-			return []string{"Claude Code started with " + e.Model}
+			return []string{startLine(title("claude"), e.Model)}
 		}
 	case "assistant":
 		var lines []string

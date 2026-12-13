@@ -114,7 +114,16 @@ func TestLoadRunnerRejectsInvalidConfiguration(t *testing.T) {
 		{runnerBase + "docker:\n  image: img:latest\n  cpus: -1\n", "cpus must be positive"},
 		{runnerBase + "docker:\n  image: img:latest\n  pids_limit: -5\n", "pids_limit must be positive"},
 		{runnerBase + "docker:\n  image: img:latest\n  env: [BAD=VAR]\n", "invalid environment variable"},
-		{runnerBase + "docker:\n  image: img:latest\n  harnesses: [unknown]\n", "unknown harness"},
+		{runnerBase + "docker:\n  image: img:latest\n  harnesses: [unknown]\n", `docker.harnesses: harness must be one of agy, claude, codex, pi or acp:<program>, not "unknown"`},
+		{runnerBase + "docker:\n  image: img:latest\n  harnesses: [acp]\n", `not "acp"`},
+		{runnerBase + "docker:\n  image: img:latest\n  harnesses: [\"acp:bin/opencode\"]\n", `docker.harnesses: the program in "acp:bin/opencode" must be a plain name`},
+		{runnerBase + "docker:\n  image: img:latest\n  harnesses: [\"acp:open code\"]\n", `docker.harnesses: the program in "acp:open code" must be a plain name`},
+		{runnerBase + "acp: [/usr/local/bin/opencode]\n", `acp: the program in "acp:/usr/local/bin/opencode" must be a plain name`},
+		{runnerBase + "acp: [\"opencode acp\"]\n", `acp: the program in "acp:opencode acp" must be a plain name`},
+		{runnerBase + "acp: [-opencode]\n", "must be a plain name"},
+		{runnerBase + "acp: [opencode]\nkubernetes:\n  secret: s\n", "acp: a runner on kubernetes cannot see what its steps run on"},
+		{runnerBase + "acp: [opencode]\ne2b:\n  template: jidoka-runner\n", "acp: a runner on e2b cannot see what its steps run on"},
+		{runnerBase + "acp: [opencode]\ndocker:\n  image: img:latest\n  harnesses: [claude]\n", "acp: a Docker runner with docker.harnesses offers only those"},
 	} {
 		if _, _, err := loadRunnerBody(t, test.body); err == nil || !strings.Contains(err.Error(), test.want) {
 			t.Fatalf("%q: error = %v, want %q", test.body, err, test.want)
@@ -146,7 +155,7 @@ docker:
   cpus: 4.5
   pids_limit: 1024
   env: [ANTHROPIC_API_KEY, OPENAI_API_KEY]
-  harnesses: [codex, claude, codex]
+  harnesses: [codex, "acp:opencode", claude, codex]
 `)
 	if err != nil {
 		t.Fatal(err)
@@ -160,8 +169,22 @@ docker:
 	if got := strings.Join(gvisor.EffectiveEnv(), ","); got != "ANTHROPIC_API_KEY,OPENAI_API_KEY" {
 		t.Fatalf("effective env = %q", got)
 	}
-	if got := strings.Join(gvisor.Docker.Harnesses, ","); got != "claude,codex" {
+	if got := strings.Join(gvisor.Docker.Harnesses, ","); got != "acp:opencode,claude,codex" {
 		t.Fatalf("harnesses = %q", got)
+	}
+}
+
+// A runner lists the programs that speak ACP by the plain names it finds on
+// PATH.
+func TestLoadRunnerReadsTheACPProgramsItOffers(t *testing.T) {
+	for _, body := range []string{
+		runnerBase + "acp: [opencode, gemini, cursor-agent, agent_2.1]\n",
+		runnerBase + "acp: [opencode, gemini, cursor-agent, agent_2.1]\ndocker:\n  image: img:latest\n",
+	} {
+		runner, _, err := loadRunnerBody(t, body)
+		if err != nil || strings.Join(runner.ACP, ",") != "opencode,gemini,cursor-agent,agent_2.1" {
+			t.Fatalf("%q: acp = %v, err = %v", body, runner.ACP, err)
+		}
 	}
 }
 

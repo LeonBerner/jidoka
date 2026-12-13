@@ -4,7 +4,11 @@ import type { Pipeline } from "@/gen/jidoka/v1/pipelines_pb";
 // The harnesses Jidoka runs, by the name an agent file gives.
 const harnesses: Record<string, string> = { claude: "Claude Code", codex: "Codex", agy: "Antigravity", pi: "Pi" };
 
+// harnessLabel names a harness as its log's start line does. An acp agent's
+// harness, acp:<program>, is "<program> (ACP)".
 export function harnessLabel(harness = ""): string {
+  const program = /^acp:(.+)$/.exec(harness)?.[1];
+  if (program) return `${program} (ACP)`;
   return harnesses[harness] || harness;
 }
 
