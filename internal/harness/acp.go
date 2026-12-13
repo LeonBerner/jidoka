@@ -45,6 +45,9 @@ type acpAdapter struct {
 	// claudeOptions are the Claude Agent SDK options session/new sends as
 	// _meta.claudeCode.options.
 	claudeOptions map[string]any
+	// env are the variables, NAME=value, the adapter gets added to the
+	// runner's own.
+	env []string
 }
 
 // acpAdapters are the harnesses that can run through ACP, by harness name.
@@ -52,7 +55,7 @@ type acpAdapter struct {
 var acpAdapters = map[string]acpAdapter{
 	"claude": {
 		program: "claude-agent-acp", title: title("claude"), signIn: "claude", appendsSystem: true, modelMeta: "_claude/model", executableEnv: "CLAUDE_CODE_EXECUTABLE",
-		claudeOptions: map[string]any{"settingSources": []string{"user"}},
+		claudeOptions: map[string]any{"settingSources": []string{"user"}}, env: claudeEnv,
 	},
 }
 
@@ -81,8 +84,12 @@ func runACP(ctx context.Context, adapter acpAdapter, program, executable string,
 	defer kill()
 	process := exec.CommandContext(alive, program, adapter.args...)
 	process.WaitDelay = acpExitWait
+	env := adapter.env
 	if adapter.executableEnv != "" && executable != "" {
-		process.Env = append(os.Environ(), adapter.executableEnv+"="+executable)
+		env = append(slices.Clip(env), adapter.executableEnv+"="+executable)
+	}
+	if len(env) > 0 {
+		process.Env = append(os.Environ(), env...)
 	}
 	logs := &tail{limit: acpStderrTail}
 	process.Stderr = logs
@@ -103,7 +110,7 @@ func runACP(ctx context.Context, adapter acpAdapter, program, executable string,
 		encoder: json.NewEncoder(in),
 		receive: json.NewDecoder(out),
 		now:     now,
-		log:     &acpLog{w: stdout, cwd: cwd, modelMeta: adapter.modelMeta, calls: newToolLog(now), open: map[string]*acpToolCall{}},
+		log:     &acpLog{w: stdout, cwd: cwd, modelMeta: adapter.modelMeta, calls: newToolLog(now), open: map[string]*acpToolCall{}, background: map[string]bool{}},
 	}
 	stopWatching := context.AfterFunc(ctx, func() {
 		if session.cancel() {
@@ -258,7 +265,8 @@ func (s *acpSession) run(turn Request) (string, error) {
 		return "", fmt.Errorf("send the task: %w", err)
 	}
 	s.log.tokens = answer.Usage
-	return answer.StopReason, s.log.write(s.log.summary(answer.StopReason, s.now().Sub(at)))
+	lines := append([]string{s.log.summary(answer.StopReason, s.now().Sub(at))}, s.log.cutOff()...)
+	return answer.StopReason, s.log.write(lines...)
 }
 
 // setModel asks for model on the session's model option, when model is set,
@@ -430,6 +438,13 @@ type acpLog struct {
 	calls     *toolLog
 	// open are the tool calls that have not ended, by id.
 	open map[string]*acpToolCall
+	// background are the commands sent to the background, by call id, and
+	// backgroundCommands the commands, in order. The adapter answers the prompt
+	// once the turn's background subagents end, but not its commands, which
+	// it reports the end of only to a client that takes JetBrains AIR's
+	// extensions. One still running ends with the adapter.
+	background      map[string]bool
+	backgroundCommands []string
 	// message is the agent's message so far. It shows when it ends.
 	messageID string
 	message   strings.Builder
@@ -445,6 +460,8 @@ type acpToolCall struct {
 	name, title, kind string
 	// shown is whether the call's action line is written.
 	shown bool
+	// background is whether the call asked to run in the background.
+	background bool
 }
 
 func (l *acpLog) update(u acpUpdate) error {
@@ -498,6 +515,9 @@ func (l *acpLog) toolCall(u acpUpdate) error {
 	if u.Kind != "" {
 		call.kind = u.Kind
 	}
+	if inBackground(u.RawInput) {
+		call.background = true
+	}
 	ended := u.Status == "completed" || u.Status == "failed"
 	var lines []string
 	if !call.shown && (hasInput(u.RawInput) && u.Status != "pending" || ended) {
@@ -507,6 +527,11 @@ func (l *acpLog) toolCall(u acpUpdate) error {
 	if ended {
 		delete(l.open, u.ToolCallID)
 		l.calls.end(u.ToolCallID, u.Status == "failed")
+		// A command sent to the background completes once it is handed off.
+		if call.background && call.kind == "execute" && u.Status == "completed" && !l.background[u.ToolCallID] {
+			l.background[u.ToolCallID] = true
+			l.backgroundCommands = append(l.backgroundCommands, l.title(call))
+		}
 	}
 	if u.Status == "failed" {
 		var output string
@@ -516,6 +541,25 @@ func (l *acpLog) toolCall(u acpUpdate) error {
 		lines = append(lines, "  failed: "+firstLine(output, 200))
 	}
 	return l.write(lines...)
+}
+
+// inBackground says whether a call's input asks to run it in the background.
+func inBackground(raw json.RawMessage) bool {
+	var input struct {
+		RunInBackground bool `json:"run_in_background"`
+	}
+	return json.Unmarshal(raw, &input) == nil && input.RunInBackground
+}
+
+// cutOff names the commands the turn sent to the background, which end with
+// the adapter when they still run. A command left running, such as a dev
+// server, is no failure.
+func (l *acpLog) cutOff() []string {
+	lines := make([]string, 0, len(l.backgroundCommands))
+	for _, command := range l.backgroundCommands {
+		lines = append(lines, "  stopped with the agent, if still running: background command "+strconv.Quote(firstLine(command, 160)))
+	}
+	return lines
 }
 
 func hasInput(raw json.RawMessage) bool {

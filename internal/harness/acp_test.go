@@ -49,6 +49,9 @@ type received struct {
 	SettingSources string
 	// Cancelled says it was asked to cancel its turn.
 	Cancelled bool
+	// WaitCeiling is the ceiling Claude Code was given on its wait for
+	// background work.
+	WaitCeiling string
 }
 
 // playACPAgent is a fake ACP agent. It answers like claude-agent-acp, and in
@@ -57,11 +60,12 @@ type received struct {
 // "hang" answers the task only once it is cancelled, and a model named
 // "nonsense" is refused. The other turns support ACP in part: "silent"
 // reports no usage, "allow_always" and "rejects" offer only those
-// permissions, "needs_fs" fails without the client's files, and "auth" needs
-// a sign-in.
+// permissions, "needs_fs" fails without the client's files, "auth" needs
+// a sign-in, and "background" ends its turn with a command still running in
+// the background.
 func playACPAgent(turn, logPath string) int {
 	in, out := json.NewDecoder(os.Stdin), json.NewEncoder(os.Stdout)
-	got := received{Args: strings.Join(os.Args[1:], " "), Executable: os.Getenv("CLAUDE_CODE_EXECUTABLE")}
+	got := received{Args: strings.Join(os.Args[1:], " "), Executable: os.Getenv("CLAUDE_CODE_EXECUTABLE"), WaitCeiling: os.Getenv("CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS")}
 	save := func() {
 		data, _ := json.Marshal(got)
 		_ = os.WriteFile(logPath, data, 0o600)
@@ -169,6 +173,17 @@ func playACPAgent(turn, logPath string) int {
 				update(`{"sessionUpdate":"available_commands_update","availableCommands":[]}`)
 				answer(`{"stopReason":"end_turn"}`)
 				continue
+			case "background":
+				// The adapter answers once a background command is handed
+				// off, and reports nothing more of it to a client without
+				// JetBrains AIR's extensions.
+				update(`{"sessionUpdate":"tool_call","toolCallId":"t1","name":"Bash","kind":"execute","title":"npm run dev","status":"pending","rawInput":{"command":"npm run dev","run_in_background":true}}`)
+				update(`{"sessionUpdate":"tool_call_update","toolCallId":"t1","status":"completed","rawOutput":"Command running in background with ID: b1"}`)
+				update(`{"sessionUpdate":"tool_call","toolCallId":"t2","name":"Bash","kind":"execute","title":"go test ./...","status":"pending","rawInput":{"command":"go test ./...","run_in_background":true}}`)
+				update(`{"sessionUpdate":"tool_call_update","toolCallId":"t2","status":"failed","rawOutput":"Exit code 1"}`)
+				update(`{"sessionUpdate":"agent_message_chunk","messageId":"m1","content":{"type":"text","text":"The server is up."}}`)
+				answer(`{"stopReason":"end_turn"}`)
+				continue
 			case "allow_always":
 				got.Permission = ask(`[{"optionId":"allow-always","kind":"allow_always"},{"optionId":"reject","kind":"reject_once"}]`)
 				answer(`{"stopReason":"end_turn"}`)
@@ -274,7 +289,7 @@ func TestAgentRunsAClaudeTurnThroughACP(t *testing.T) {
 	// The adapter runs the runner's Claude Code with only the runner's own
 	// settings, the instructions add to its own, the agent may do what it asks
 	// to only once, and it gets no file from Jidoka.
-	if want := (received{Cwd: cwd, System: "Rules.", Prompt: "Fix it.", Permission: "allow-once", Refused: -32601, Executable: "/runner/bin/claude", SettingSources: "user"}); result.got != want {
+	if want := (received{Cwd: cwd, System: "Rules.", Prompt: "Fix it.", Permission: "allow-once", Refused: -32601, Executable: "/runner/bin/claude", SettingSources: "user", WaitCeiling: "0"}); result.got != want {
 		t.Errorf("the agent received %+v\nwant %+v", result.got, want)
 	}
 	// Input counts the cache tokens. The model is the one Claude Code says it
@@ -490,5 +505,27 @@ func TestAgentRunsTheHarnessCommandLineWithoutAnAdapter(t *testing.T) {
 				t.Fatalf("usage = %+v", usage)
 			}
 		})
+	}
+}
+
+// A command left running in the background at the end of the turn, such as a
+// dev server, ends with the adapter. The step succeeds, and its log names the
+// command.
+func TestACPTurnNamesTheBackgroundCommandsItLeaves(t *testing.T) {
+	result, err := acpRun(t, Agent{Name: "implement", Harness: "claude"}, "background")
+	if err != nil || result.code != 0 {
+		t.Fatalf("code = %d, err = %v, stderr = %s", result.code, err, result.stderr)
+	}
+	want := strings.Join([]string{
+		"Claude Code started with opus",
+		ActionPrefix + "Run npm run dev",
+		ActionPrefix + "Run go test ./...",
+		"  failed: Exit code 1",
+		"The server is up.",
+		"Finished in 0s, cost unknown",
+		`  stopped with the agent, if still running: background command "npm run dev"`,
+	}, "\n") + "\n"
+	if result.stdout != want {
+		t.Errorf("stdout =\n%s\nwant\n%s", result.stdout, want)
 	}
 }

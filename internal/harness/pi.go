@@ -13,12 +13,12 @@ import (
 // line.
 type Pi struct{}
 
-func (Pi) Command(request Request) ([]string, string) {
+func (Pi) Command(request Request) ([]string, string, []string) {
 	args := []string{"pi", "--print", "--mode", "json", "--no-session", "--append-system-prompt", request.System}
 	if request.Model != "" {
 		args = append(args, "--model", request.Model)
 	}
-	return append(args, "--", request.Prompt), ""
+	return append(args, "--", request.Prompt), "", nil
 }
 
 type piEvent struct {
