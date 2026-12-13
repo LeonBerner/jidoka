@@ -2,6 +2,8 @@ package cli
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -56,6 +58,34 @@ func TestTheEvalReportComparesEachJobAndPrintsTheTotals(t *testing.T) {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("the report lacks %q:\n%s", want, out.String())
 		}
+	}
+}
+
+// A dry run checks the candidate as jidoka eval start does and reaches no
+// control plane, so a script can prove the factories it builds load.
+func TestADryRunChecksTheCandidateAndStartsNothing(t *testing.T) {
+	candidate := filepath.Join(t.TempDir(), "factory")
+	if err := os.CopyFS(candidate, os.DirFS("../../examples/factory")); err != nil {
+		t.Fatal(err)
+	}
+	dryRun := func() (int, string) {
+		var stdout, stderr bytes.Buffer
+		code := Execute(t.Context(), []string{"eval", "start", "--dry-run", "--factory", candidate, "--url", "http://127.0.0.1:1", "j_1"}, strings.NewReader(""), &stdout, &stderr, "test")
+		return code, stdout.String() + stderr.String()
+	}
+	if code, out := dryRun(); code != 0 || !strings.Contains(out, "The candidate factory in "+candidate+" loads: 3 pipelines, 7 agents and 0 files in skills/. Started nothing.") {
+		t.Fatalf("code = %d, output = %q", code, out)
+	}
+	skill := filepath.Join(candidate, "skills", "core")
+	if err := os.MkdirAll(skill, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	body := "---\nname: core\ndescription: The router.\n---\nSee [Gone](references/gone.md).\n"
+	if err := os.WriteFile(filepath.Join(skill, "SKILL.md"), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code, out := dryRun(); code == 0 || !strings.Contains(out, "references/gone.md") {
+		t.Fatalf("a skill that links to nothing: code = %d, output = %q, want it refused", code, out)
 	}
 }
 

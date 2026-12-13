@@ -44,6 +44,7 @@ func newEvalCommand(options *commandOptions) *cobra.Command {
 
 	var factoryDir string
 	var count, trials int32
+	var dryRun bool
 	start := &cobra.Command{
 		Use:   "start [JOB_ID...]",
 		Short: "Replay jobs with the factory on disk",
@@ -52,14 +53,19 @@ func newEvalCommand(options *commandOptions) *cobra.Command {
 			"pull request ready or failed, of the pipelines the candidate changes. With --trials, it replays each job " +
 			"that many times, each replay a trial of its own. Its files are checked here first, and the control plane " +
 			"checks every job before it starts any. Starting the same eval again starts only the trials it lacks. It " +
-			"prints the eval's name, for jidoka eval report.",
+			"prints the eval's name, for jidoka eval report. With --dry-run it only checks that the candidate loads, " +
+			"and reaches no control plane.",
 		RunE: func(cmd *cobra.Command, jobIDs []string) error {
-			files, err := candidateFiles(options, factoryDir)
+			directory, candidate, err := loadCandidate(options, factoryDir)
 			if err != nil {
 				return err
 			}
+			if dryRun {
+				printCandidate(options.stdout, directory, candidate)
+				return nil
+			}
 			return withEvalService(cmd.Context(), options, serverURL, token, func(client jidokav1connect.EvalServiceClient, plane controlPlane) error {
-				request := connect.NewRequest(&jidokav1.StartEvalRequest{FactoryFiles: files, JobIds: jobIDs, Count: count, Trials: trials})
+				request := connect.NewRequest(&jidokav1.StartEvalRequest{FactoryFiles: candidate.Sources, JobIds: jobIDs, Count: count, Trials: trials})
 				plane.authorize(request)
 				response, err := client.StartEval(cmd.Context(), request)
 				if err != nil {
@@ -73,6 +79,7 @@ func newEvalCommand(options *commandOptions) *cobra.Command {
 	start.Flags().StringVar(&factoryDir, "factory", "", "candidate factory directory (default: the factory of config.yaml)")
 	start.Flags().Int32Var(&count, "count", 20, "with no job named, how many jobs to replay, from 1 to 100")
 	start.Flags().Int32Var(&trials, "trials", 1, "how many times to replay each job, from 1 to 5; the jobs times the trials is at most 100")
+	start.Flags().BoolVar(&dryRun, "dry-run", false, "check that the candidate loads, say what it holds, and start nothing")
 
 	var wait bool
 	report := &cobra.Command{
@@ -176,21 +183,35 @@ func lookAtEvals(ctx context.Context, options *commandOptions, serverURL, token 
 	}
 }
 
-// candidateFiles reads the candidate factory's files, after checking that they
-// load as a factory. The control plane checks them again.
-func candidateFiles(options *commandOptions, directory string) (map[string]string, error) {
+// loadCandidate loads the candidate factory from directory, or from the
+// factory directory of config.yaml, with the check the control plane makes
+// again. It returns the directory it read.
+func loadCandidate(options *commandOptions, directory string) (string, *factory.Factory, error) {
 	if directory == "" {
 		cfg, err := config.LoadConfig(options.configPath)
 		if err != nil {
-			return nil, err
+			return "", nil, err
 		}
 		directory = cfg.Server.Factory
 	}
 	loaded, err := factory.Load(directory)
 	if err != nil {
-		return nil, fmt.Errorf("the candidate factory in %s: %w", directory, err)
+		return "", nil, fmt.Errorf("the candidate factory in %s: %w", directory, err)
 	}
-	return loaded.Sources, nil
+	return directory, loaded, nil
+}
+
+// printCandidate says that a candidate loads and what it holds.
+func printCandidate(out io.Writer, directory string, candidate *factory.Factory) {
+	skills := 0
+	for path := range candidate.Sources {
+		if strings.HasPrefix(path, "skills/") {
+			skills++
+		}
+	}
+	fmt.Fprintf(out, "The candidate factory in %s loads: %s, %s and %s. Started nothing.\n", directory,
+		evalCount(len(candidate.Pipelines), "pipeline", "pipelines"), evalCount(len(candidate.Agents), "agent", "agents"),
+		evalCount(skills, "file in skills/", "files in skills/"))
 }
 
 func withEvalService(ctx context.Context, options *commandOptions, flagURL, flagToken string, call func(jidokav1connect.EvalServiceClient, controlPlane) error) error {
