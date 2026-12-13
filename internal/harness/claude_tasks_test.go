@@ -99,7 +99,8 @@ func TestFormatKeepsTheLastResultsUsage(t *testing.T) {
 }
 
 // A step whose agent exits 0 after Claude Code stopped its background work
-// fails, and usage.json still records the agent's end.
+// fails, and usage.json still records the agent's end. Claude Code ran with
+// no ceiling on its wait for background work.
 func TestRunFailsAClaudeTurnWhoseBackgroundWorkWasStopped(t *testing.T) {
 	code, usagePath := runFake(t, backgroundStopped(t))
 	if code != 1 {
@@ -112,7 +113,7 @@ func TestRunFailsAClaudeTurnWhoseBackgroundWorkWasStopped(t *testing.T) {
 	if len(usage.Agents) != 1 || usage.Agents[0].EndedAt.IsZero() || usage.Tokens != 160 || usage.Cost != 0.05 {
 		t.Fatalf("usage = %+v", usage)
 	}
-	if log := readFile(t, filepath.Join(filepath.Dir(usagePath), "log")); !strings.HasSuffix(log, "\nStopped: background subagent \"Implement the upload retry\" did not finish\n") {
+	if log := readFile(t, filepath.Join(filepath.Dir(usagePath), "log")); !strings.HasPrefix(log, "ceiling=0\n") || !strings.HasSuffix(log, "\nStopped: background subagent \"Implement the upload retry\" did not finish\n") {
 		t.Fatalf("log:\n%s", log)
 	}
 }
@@ -137,7 +138,7 @@ func runFake(t *testing.T, stream string) (int, string) {
 		t.Fatal(err)
 	}
 	fake := filepath.Join(dir, "claude")
-	if err := os.WriteFile(fake, []byte("#!/bin/sh\ncat \""+streamPath+"\"\n"), 0o700); err != nil {
+	if err := os.WriteFile(fake, []byte("#!/bin/sh\necho \"ceiling=$CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS\" >&2\ncat \""+streamPath+"\"\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	log, err := os.Create(filepath.Join(dir, "log"))
