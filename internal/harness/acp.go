@@ -524,6 +524,11 @@ func (l *acpLog) toolCall(u acpUpdate) error {
 		l.open[u.ToolCallID] = call
 		l.calls.begin(u.ToolCallID, call.name)
 	}
+	var input map[string]any
+	if json.Unmarshal(u.RawInput, &input) == nil {
+		// claude-agent-acp's tool call id is Claude Code's tool_use_id.
+		l.tasks.call(u.ToolCallID, input)
+	}
 	if u.Title != "" {
 		call.title = u.Title
 	}

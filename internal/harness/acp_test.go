@@ -49,6 +49,10 @@ type received struct {
 	SettingSources string
 	// Cancelled says it was asked to cancel its turn.
 	Cancelled bool
+	// TaskMessages are the SDK messages it was asked to forward, and
+	// BackgroundWait the ceiling on Claude Code's wait for background work.
+	TaskMessages   string
+	BackgroundWait string
 }
 
 // playACPAgent is a fake ACP agent. It answers like claude-agent-acp, and in
@@ -61,7 +65,7 @@ type received struct {
 // a sign-in.
 func playACPAgent(turn, logPath string) int {
 	in, out := json.NewDecoder(os.Stdin), json.NewEncoder(os.Stdout)
-	got := received{Args: strings.Join(os.Args[1:], " "), Executable: os.Getenv("CLAUDE_CODE_EXECUTABLE")}
+	got := received{Args: strings.Join(os.Args[1:], " "), Executable: os.Getenv("CLAUDE_CODE_EXECUTABLE"), BackgroundWait: os.Getenv("CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS")}
 	save := func() {
 		data, _ := json.Marshal(got)
 		_ = os.WriteFile(logPath, data, 0o600)
@@ -118,13 +122,19 @@ func playACPAgent(turn, logPath string) int {
 				Meta struct {
 					SystemPrompt struct{ Append string }
 					ClaudeCode   struct {
-						Options struct{ SettingSources []string }
+						Options            struct{ SettingSources []string }
+						EmitRawSDKMessages []struct{ Type, Subtype string }
 					}
 				} `json:"_meta"`
 			}
 			_ = json.Unmarshal(request.Params, &params)
 			got.Cwd, got.System = params.Cwd, params.Meta.SystemPrompt.Append
 			got.SettingSources = strings.Join(params.Meta.ClaudeCode.Options.SettingSources, ",")
+			var messages []string
+			for _, message := range params.Meta.ClaudeCode.EmitRawSDKMessages {
+				messages = append(messages, message.Type+"/"+message.Subtype)
+			}
+			got.TaskMessages = strings.Join(messages, ",")
 			if turn == "auth" {
 				send(`{"jsonrpc":"2.0","id":%s,"error":{"code":-32000,"message":"Authentication required"}}`, request.ID)
 				continue
@@ -175,6 +185,21 @@ func playACPAgent(turn, logPath string) int {
 				continue
 			case "rejects":
 				got.Permission = ask(`[{"optionId":"reject","kind":"reject_once"},{"optionId":"reject-always","kind":"reject_always"}]`)
+				answer(`{"stopReason":"end_turn"}`)
+				continue
+			case "background":
+				// A background subagent, which the adapter waits for, and a
+				// dev server still running when the turn ends.
+				task := func(message string, args ...any) {
+					send(`{"jsonrpc":"2.0","method":"_claude/sdkMessage","params":{"sessionId":"s1","message":`+message+`}}`, args...)
+				}
+				update(`{"sessionUpdate":"tool_call","toolCallId":"t1","name":"Agent","kind":"think","title":"Write the docs","status":"pending","rawInput":{"description":"Write the docs","run_in_background":true}}`)
+				task(`{"type":"system","subtype":"task_started","task_id":"a1","tool_use_id":"t1","description":"Write the docs","task_type":"local_agent","is_backgrounded":true}`)
+				update(`{"sessionUpdate":"tool_call","toolCallId":"t2","name":"Bash","kind":"execute","title":"npm run dev","status":"pending","rawInput":{"command":"npm run dev","run_in_background":true}}`)
+				task(`{"type":"system","subtype":"task_started","task_id":"b1","tool_use_id":"t2","description":"npm run dev","task_type":"local_bash","is_backgrounded":true}`)
+				update(`{"sessionUpdate":"tool_call_update","toolCallId":"t2","status":"completed","rawOutput":"Command running in background with ID: b1"}`)
+				update(`{"sessionUpdate":"tool_call_update","toolCallId":"t1","status":"completed"}`)
+				task(`{"type":"system","subtype":"task_notification","task_id":"a1","tool_use_id":"t1","status":"completed"}`)
 				answer(`{"stopReason":"end_turn"}`)
 				continue
 			case "needs_fs":
@@ -274,7 +299,7 @@ func TestAgentRunsAClaudeTurnThroughACP(t *testing.T) {
 	// The adapter runs the runner's Claude Code with only the runner's own
 	// settings, the instructions add to its own, the agent may do what it asks
 	// to only once, and it gets no file from Jidoka.
-	if want := (received{Cwd: cwd, System: "Rules.", Prompt: "Fix it.", Permission: "allow-once", Refused: -32601, Executable: "/runner/bin/claude", SettingSources: "user"}); result.got != want {
+	if want := (received{Cwd: cwd, System: "Rules.", Prompt: "Fix it.", Permission: "allow-once", Refused: -32601, Executable: "/runner/bin/claude", SettingSources: "user", TaskMessages: "system/task_started,system/task_updated,system/task_notification", BackgroundWait: "0"}); result.got != want {
 		t.Errorf("the agent received %+v\nwant %+v", result.got, want)
 	}
 	// Input counts the cache tokens. The model is the one Claude Code says it
@@ -291,6 +316,30 @@ func TestAgentRunsAClaudeTurnThroughACP(t *testing.T) {
 	}}
 	if usage := result.usage; !reflect.DeepEqual(usage.Agents, wantAgents) || usage.Tokens != 774 || usage.Cost != 0.0123 || usage.CostUnknown {
 		t.Errorf("usage = %+v\nwant agents %+v", usage, wantAgents)
+	}
+}
+
+// Through the adapter, a background command still running when the turn ends
+// stops with the adapter. The log names it, and the step still succeeds, as
+// a dev server left running is normal. Claude Code runs with no ceiling on
+// its wait for background work, and forwards its task messages.
+func TestAgentNamesBackgroundWorkThatOutlastsAnACPTurn(t *testing.T) {
+	result, err := acpRun(t, Agent{Name: "implement", Harness: "claude"}, "background")
+	if err != nil || result.code != 0 {
+		t.Fatalf("code = %d, err = %v, stderr = %s", result.code, err, result.stderr)
+	}
+	want := strings.Join([]string{
+		"Claude Code started with opus",
+		ActionPrefix + "Run npm run dev",
+		ActionPrefix + "Write the docs",
+		"Finished in 0s, cost unknown",
+		`Cut off: background command "npm run dev" was still running when the turn ended`,
+	}, "\n") + "\n"
+	if result.stdout != want {
+		t.Errorf("stdout =\n%s\nwant\n%s", result.stdout, want)
+	}
+	if got := result.got; got.BackgroundWait != "0" || got.TaskMessages != "system/task_started,system/task_updated,system/task_notification" {
+		t.Errorf("the agent received %+v", got)
 	}
 }
 
