@@ -382,7 +382,9 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 		}
 	}
 	var warm *runnerv1.Warm
-	if hello.WarmWorkspaces {
+	// A warm workspace is built at the default branch's tip, which may hold
+	// what came after an eval job's base commit.
+	if hello.WarmWorkspaces && claim.Job.BaseSHA == "" {
 		warm = e.warmFor(ctx, claim.Run.ID, claim.Job.Repo)
 	}
 	return &runnerv1.RunRequest{

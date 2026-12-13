@@ -515,6 +515,10 @@ key: [package-lock.json, go.sum]
 When the setup file or a file in `key` changes on the default branch, the next run builds a new
 warm workspace, and the runner removes the project's old one.
 
+An [eval job](configuration.md#trying-a-factory-change-on-past-jobs)'s runs start empty, without
+the warm workspace: it is built at the default branch's tip, which may hold the change the job it
+replays made.
+
 ### How a runner builds a warm workspace
 
 A run that comes with a key the runner keeps nothing for builds the warm workspace before its

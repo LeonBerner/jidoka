@@ -148,3 +148,28 @@ func TestOnlyARunnerThatKeepsWarmWorkspacesGetsWarm(t *testing.T) {
 		t.Errorf("a runner that keeps warm workspaces got Warm %+v, want one at c1", warm)
 	}
 }
+
+// A warm workspace is the setup at the default branch's tip, which may hold
+// what came after an eval job's base commit, so an eval job's run goes out
+// without one.
+func TestAnEvalJobsRunGoesOutWithoutWarm(t *testing.T) {
+	e := newSnapshotEngine(t, loadSources(t, sourcesWith(quickPipeline, "rules")))
+	fake := fakeForge(e)
+	onMain(fake, "owner/repo", "c1", map[string]string{setupPath: warmSetup, "package-lock.json": "{}"})
+	candidate, err := e.Candidate(sourcesWith(candidatePipeline, "candidate rules"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	job := newEvalJob(t, e, candidate.Snapshot)
+	queueRuns(t, e)
+	request, err := e.Assign(t.Context(), "runner-1", warmHello)
+	if err != nil || request == nil || request.JobID != job.ID {
+		t.Fatalf("request = %+v, err = %v; want a run of %s", request, err, job.ID)
+	}
+	if request.Warm != nil {
+		t.Errorf("the eval job's run got Warm %+v, want none", request.Warm)
+	}
+	if warm := assignOn(t, e, "owner/repo", "live", warmHello).Warm; warm == nil || warm.Commit != "c1" {
+		t.Errorf("a job with no base got Warm %+v, want one at c1", warm)
+	}
+}
