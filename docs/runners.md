@@ -209,6 +209,17 @@ sandboxes off. With `sandbox.enabled: true`, the Jidoka sandbox is the one sandb
 agent. On macOS an agent's own sandbox could not run inside it anyway, because Seatbelt
 profiles do not nest.
 
+Jidoka runs Claude Code with no ceiling on how long it waits for background work, such as a
+subagent or a command it started in the background, after the agent's last turn
+(`CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0`). A step's `idle_timeout` and `timeout` bound that
+work instead, and say why they stopped it. A step fails when Claude Code stops background work
+it started without the agent hearing how it ended, or when that work never ends, and its log
+says so: `Stopped: background subagent "…" did not finish`. Through `claude-agent-acp`, the
+step ends when the agent ends its turn. The adapter waits for the background subagents the turn
+started, but not for background commands, which stop with it: the step log names each one still
+running (`cut off: background command "…" was still running`), and the step does not fail for
+it, since a dev server left running is normal.
+
 #### Reading denials on macOS
 
 When a step fails or times out on macOS, the runner appends what the sandbox denied to that

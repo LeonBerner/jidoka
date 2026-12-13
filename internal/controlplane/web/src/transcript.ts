@@ -20,7 +20,8 @@ const startLine = /^(?:Claude Code|Codex|Pi|Antigravity|[A-Za-z0-9][\w.-]* \(ACP
 // summaryLine matches how each formatter ends an agent: "Finished after 12
 // turns in 3m4s, $0.42", "Finished in 45s, cost unknown", Codex's "Finished
 // turn 2", or "Stopped (max_turns) after …" and "Stopped: …" when the agent
-// did not finish.
+// did not finish, such as Claude Code's "Stopped: background subagent "…" did
+// not finish" after its last result.
 const summaryLine = /^(?:Finished (?:after \d+ turns?\b|in \d|turn \d+$)|Stopped(?: \(|: ))/;
 
 // failureLine is a tool call that failed: "  failed: <why>" or "  failed with
@@ -29,7 +30,7 @@ const failureLine = /^\s+(failed\b.*)$/;
 
 // phrases are the verbs of more than one word that formatters start an action
 // with. Any other action's verb is its first word.
-const phrases = ["Search the web for", "Search for", "Start a subagent:", "Update the plan"];
+const phrases = ["Search the web for", "Search for", "Start a subagent:", "Start a background subagent:", "Update the plan"];
 
 function call(action: string): TranscriptEntry {
   const phrase = phrases.find(each => action === each || action.startsWith(`${each} `));
