@@ -106,6 +106,55 @@ func TestTrustedProxiesReadAnIPv4RangeWrittenAsIPv6AsIPv4(t *testing.T) {
 	}
 }
 
+// A range in a NAT64 prefix holds the IPv4 addresses it carries, so it gets
+// the IPv4 limit on its last 32 bits. One that holds a whole NAT64 /96, every
+// IPv4 address, is refused.
+func TestTrustedProxiesLimitANAT64RangeAsTheIPv4RangeItCarries(t *testing.T) {
+	list := `["64:ff9b::192.0.2.0/120", "64:ff9b::198.51.0.0/112", "64:ff9b:1:2::10.0.0.0/104"]`
+	loaded, err := LoadConfig(writeTempConfig(t, "server:\n  trusted_proxies: "+list+"\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, addr := range []string{"64:ff9b::192.0.2.9", "64:ff9b::198.51.7.1", "64:ff9b:1:2::10.1.2.3"} {
+		if !loaded.Server.TrustedProxies.Contains(netip.MustParseAddr(addr)) {
+			t.Errorf("Contains(%s) = false, want true", addr)
+		}
+	}
+	for _, list := range []string{
+		`["64:ff9b::/96"]`,
+		`["64:ff9b::/64"]`,
+		`["64:ff9b::/32"]`,
+		`["64:ff9b::198.0.0.0/111"]`,
+		`["64:ff9b:1::/48"]`,
+		`["64:ff9b:1:2::/96"]`,
+		`["64:ff9b:1:ffff::/64"]`,
+	} {
+		if _, err := LoadConfig(writeTempConfig(t, "server:\n  trusted_proxies: "+list+"\n")); err == nil || !strings.Contains(err.Error(), "is wider than a /16") {
+			t.Errorf("trusted_proxies %s: %v, want an error that says %q", list, err, "is wider than a /16")
+		}
+	}
+}
+
+// IPv4InNAT64 reads the IPv4 address a NAT64 address carries in its last 32
+// bits, and nothing from other addresses.
+func TestIPv4InNAT64(t *testing.T) {
+	for addr, want := range map[string]string{
+		"64:ff9b::198.51.100.7":        "198.51.100.7",
+		"64:ff9b:1:abcd::198.51.100.7": "198.51.100.7",
+		"64:ff9b::c633:6407%eth0":      "198.51.100.7",
+		"64:ff9b:2::198.51.100.7":      "",
+		"64:ff9b:0:0:1::198.51.100.7":  "",
+		"::ffff:198.51.100.7":          "",
+		"198.51.100.7":                 "",
+		"2001:db8::198.51.100.7":       "",
+	} {
+		got, ok := IPv4InNAT64(netip.MustParseAddr(addr))
+		if (want == "") == ok || (ok && got.String() != want) {
+			t.Errorf("IPv4InNAT64(%s) = %v, %v; want %q", addr, got, ok, want)
+		}
+	}
+}
+
 // JIDOKA_TRUSTED_PROXIES is a comma-separated list in place of
 // server.trusted_proxies, checked the same way.
 func TestTheEnvironmentNamesTheTrustedProxies(t *testing.T) {

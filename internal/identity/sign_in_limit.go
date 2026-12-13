@@ -7,6 +7,7 @@ import (
 	"net/netip"
 	"time"
 
+	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/identity/internal/sqlitedb"
 )
 
@@ -48,13 +49,18 @@ func (s *Store) AllowSignIn(ctx context.Context, client string) (bool, error) {
 }
 
 // signInBucket names the limit that counts an attempt from client: an IPv4
-// address, an IPv6 /64, or "unknown" when client is not an address.
+// address, an IPv6 /64, or "unknown" when client is not an address. A NAT64
+// address counts as the IPv4 address it carries, since behind NAT64 every
+// IPv4 client shares one /64.
 func signInBucket(client string) string {
 	addr, err := netip.ParseAddr(client)
 	if err != nil {
 		return "unknown"
 	}
 	addr = addr.Unmap().WithZone("")
+	if ipv4, ok := config.IPv4InNAT64(addr); ok {
+		addr = ipv4
+	}
 	if addr.Is4() {
 		return addr.String()
 	}

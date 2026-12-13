@@ -77,7 +77,8 @@ func (p *Proxies) UnmarshalYAML(node *yaml.Node) error {
 // parseProxies reads addresses and CIDRs, and writes an IPv4 range given as
 // IPv6, such as ::ffff:10.0.0.0/104, as IPv4. It refuses a public range wider
 // than a /16 of IPv4 or a /32 of IPv6, which no proxy needs and which would let
-// every client in it name any address.
+// every client in it name any address. A range in a NAT64 prefix stays IPv6,
+// as its proxies connect from, but is held to the IPv4 limit (publicLimit).
 func parseProxies(entries []string, from string) (Proxies, error) {
 	proxies := make(Proxies, 0, len(entries))
 	for _, entry := range entries {
@@ -98,6 +99,9 @@ func parseProxies(entries []string, from string) (Proxies, error) {
 		}
 		prefix = prefix.Masked()
 		if limit := publicLimit(prefix); prefix.Bits() < limit {
+			if limit > 96 {
+				return nil, fmt.Errorf("%s: %s is wider than a /%d of the public IPv4 addresses NAT64 writes as IPv6, so anyone in it could name any address; list the addresses your proxies connect from", from, entry, limit-96)
+			}
 			return nil, fmt.Errorf("%s: %s is wider than a /%d of public addresses, so anyone in it could name any address; list the addresses your proxies connect from", from, entry, limit)
 		}
 		proxies = append(proxies, prefix)
@@ -105,9 +109,43 @@ func parseProxies(entries []string, from string) (Proxies, error) {
 	return proxies, nil
 }
 
+// nat64Ranges are the prefixes NAT64 and SIIT write IPv4 addresses in: the
+// well-known 64:ff9b::/96 and the local-use 64:ff9b:1::/48, from which a
+// network takes a /96. Behind one, every IPv4 client on the internet has an
+// address in it.
+var nat64Ranges = []netip.Prefix{
+	netip.MustParsePrefix("64:ff9b::/96"),
+	netip.MustParsePrefix("64:ff9b:1::/48"),
+}
+
+// IPv4InNAT64 returns the IPv4 address that addr, an address in a NAT64
+// prefix, carries in its last 32 bits. It reports false for any other address.
+func IPv4InNAT64(addr netip.Addr) (netip.Addr, bool) {
+	addr = addr.WithZone("")
+	for _, nat64 := range nat64Ranges {
+		if nat64.Contains(addr) {
+			bytes := addr.As16()
+			return netip.AddrFrom4([4]byte(bytes[12:])), true
+		}
+	}
+	return netip.Addr{}, false
+}
+
 // publicLimit is the widest prefix length a trusted range may have: none
-// inside privateRanges, else /16 for IPv4 and /32 for IPv6.
+// inside privateRanges, else /16 for IPv4 and /32 for IPv6. A range in a NAT64
+// prefix gets the limit of the IPv4 range it carries, plus the 96 bits before
+// it, so one that holds a whole /96 holds every IPv4 address and is refused.
 func publicLimit(prefix netip.Prefix) int {
+	for _, nat64 := range nat64Ranges {
+		if !nat64.Overlaps(prefix) {
+			continue
+		}
+		ipv4, ok := IPv4InNAT64(prefix.Addr())
+		if !ok || prefix.Bits() < 96 {
+			return 96 + 16
+		}
+		return 96 + publicLimit(netip.PrefixFrom(ipv4, prefix.Bits()-96))
+	}
 	for _, private := range privateRanges {
 		if private.Bits() <= prefix.Bits() && private.Contains(prefix.Addr()) {
 			return 0
