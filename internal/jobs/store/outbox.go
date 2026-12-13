@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/database"
@@ -155,20 +154,12 @@ func notice(job Job, next jobs.Job, reason jobs.NotifyReason) Notice {
 	return notice
 }
 
-// trackerMessage is the row a milestone owes the issue tracker of a job that came from one,
-// or nil for a job that did not. A tracker's job has the tracker's name for its source and
-// origin, and the request key "<source>:<issue>" that the poller gave it.
+// trackerMessage is the row a milestone owes the issue tracker of a job that came from one
+// (trackerIssue), or nil for a job that did not.
 func trackerMessage(ctx context.Context, q queries, job Job, milestone jobs.Milestone, pr int, text string) (*TrackerMessage, error) {
-	if !fromTracker(job.Origin) || job.Origin != job.Source {
-		return nil, nil
-	}
-	key, err := q.GetRequestKey(ctx, sqlitedb.GetRequestKeyParams{JobID: job.ID, Kind: EntryRequest})
-	if err != nil {
-		return nil, fmt.Errorf("find the issue of job %s: %w", job.ID, err)
-	}
-	issue, ok := strings.CutPrefix(key.String, job.Source+":")
-	if !ok || issue == "" {
-		return nil, nil
+	issue, err := trackerIssue(ctx, q, job)
+	if err != nil || issue == "" {
+		return nil, err
 	}
 	return &TrackerMessage{Source: job.Source, Issue: issue, Milestone: milestone, Repo: job.Repo, PR: pr, Text: text}, nil
 }

@@ -19,6 +19,9 @@ type Claim struct {
 	Run     runstore.Run
 	Job     Job
 	Entries []Entry
+	// Issue is how the job's pull request names the issue it works on
+	// (issueRef), or empty when it works on none.
+	Issue string
 }
 
 // LatestCheckpoint returns the run ID and saved checkpoint of a job's
@@ -251,7 +254,11 @@ func (s *Store) claim(ctx context.Context, candidates []candidate, runner string
 		if err != nil {
 			return err
 		}
-		claim = &Claim{Run: run, Job: job, Entries: entries}
+		issue, err := issueRef(ctx, tx, job)
+		if err != nil {
+			return err
+		}
+		claim = &Claim{Run: run, Job: job, Entries: entries, Issue: issue}
 		return nil
 	})
 	return claim, err

@@ -237,6 +237,9 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 	if request.HeadSHA != "" {
 		environment = append(environment, "JIDOKA_HEAD_SHA="+request.HeadSHA)
 	}
+	if request.Issue != "" {
+		environment = append(environment, "JIDOKA_ISSUE="+request.Issue)
+	}
 	if request.ParentJobID != "" {
 		environment = append(environment, "JIDOKA_PARENT_JOB_ID="+request.ParentJobID)
 	}

@@ -384,6 +384,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 		BaseBranch:     claim.Job.BaseBranch,
 		BaseSHA:        claim.Job.BaseSHA,
 		HeadSHA:        claim.Run.Head,
+		Issue:          claim.Issue,
 		Vars:           map[string]string{"repo": claim.Job.Repo, "auto_merge": strconv.FormatBool(cfg.autoMerge)},
 		Inputs:         inputs,
 		Prompt:         jobstore.RenderLog(claim.Entries),

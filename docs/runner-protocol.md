@@ -115,6 +115,8 @@ runner. A runner never takes a run whose ID is not one. `head_sha` is set only o
 [merge gate run](adr/0019-the-merge-gate-runs-as-a-run-of-its-own.md): the full commit SHA of
 the pull request head the run judges. The runner gives it to steps as `JIDOKA_HEAD_SHA`,
 refuses a value that is not a full SHA, and saves no checkpoint for the run.
+`issue`, when set, is how the job's pull request names the issue the job works on: `#12`, `owner/repo#12`
+or a tracker's identifier such as `ENG-123`. The runner gives it to steps as `JIDOKA_ISSUE`.
 
 `Ack` has these fields:
 
