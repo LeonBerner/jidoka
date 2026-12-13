@@ -5,6 +5,7 @@ package runnerv1
 
 import (
 	"encoding/hex"
+	"fmt"
 	"regexp"
 	"strings"
 	"time"
@@ -66,10 +67,16 @@ type RunRequest struct {
 	// request that the runs before it left, which the run checks out and
 	// judges. Steps get it as JIDOKA_HEAD_SHA. The run restores no checkpoint
 	// and saves none.
-	HeadSHA string            `json:"head_sha,omitempty"`
-	Vars    map[string]string `json:"vars,omitempty"`
-	Inputs  map[string]string `json:"inputs,omitempty"`
-	Prompt  string            `json:"prompt"`
+	HeadSHA string `json:"head_sha,omitempty"`
+	// Issue names the issue the job works on, the way its pull request
+	// should: "#12", "owner/repo#12" for an issue in another repository, or a
+	// Linear identifier such as ENG-123. Steps get it as JIDOKA_ISSUE, which
+	// jidoka pr open reads to link the pull request to the issue. It is empty
+	// for a job that works on no issue, and for an eval job.
+	Issue  string            `json:"issue,omitempty"`
+	Vars   map[string]string `json:"vars,omitempty"`
+	Inputs map[string]string `json:"inputs,omitempty"`
+	Prompt string            `json:"prompt"`
 	// Files are the factory's agents, prompts, scripts and skills, by a path
 	// FilePath matches, such as prompts/plan.md or skills/core/SKILL.md. They
 	// are written to the control directory.
@@ -108,4 +115,16 @@ func ValidRunID(value string) bool {
 	}
 	_, err := hex.DecodeString(strings.TrimPrefix(value, "run_"))
 	return err == nil
+}
+
+// issueRef is the form of RunRequest.Issue: an issue number with an optional
+// owner/repo in front, or a Linear identifier such as ENG-123.
+var issueRef = regexp.MustCompile(`^(([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)?#[1-9][0-9]*|[A-Za-z][A-Za-z0-9]*-[0-9]+)$`)
+
+// ValidateIssue validates the optional issue a run's job works on.
+func ValidateIssue(issue string) error {
+	if issue == "" || issueRef.MatchString(issue) {
+		return nil
+	}
+	return fmt.Errorf("issue %q is neither #<number>, <owner>/<repo>#<number> nor a Linear identifier", issue)
 }

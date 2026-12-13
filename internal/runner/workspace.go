@@ -217,6 +217,9 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 	if err := runnerv1.ValidateHeadSHA(request.HeadSHA); err != nil {
 		return nil, err
 	}
+	if err := runnerv1.ValidateIssue(request.Issue); err != nil {
+		return nil, err
+	}
 	environment := append([]string(nil), options.Environment...)
 	environment = append(environment,
 		"HOME="+options.Home,
@@ -230,6 +233,7 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 		"JIDOKA_BASE_BRANCH="+request.BaseBranch,
 		"JIDOKA_BASE_REF="+runnerv1.RunBaseRef(request.BaseBranch, request.BaseSHA),
 		"JIDOKA_DIR="+control,
+		"JIDOKA_ISSUE="+request.Issue,
 	)
 	if request.BaseSHA != "" {
 		environment = append(environment, "JIDOKA_BASE_SHA="+request.BaseSHA)

@@ -101,3 +101,16 @@ func TestValidateBaseBranch(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateIssue(t *testing.T) {
+	for _, issue := range []string{"", "#12", "owner/repo#12", "my-org/my.repo#7", "ENG-123", "A1-9"} {
+		if err := ValidateIssue(issue); err != nil {
+			t.Errorf("ValidateIssue(%q) = %v, want nil", issue, err)
+		}
+	}
+	for _, issue := range []string{"12", "#", "#0", "#12\nCloses #13", "forgejo.test/owner/repo#12", "ENG-", "-123", "#12 extra"} {
+		if err := ValidateIssue(issue); err == nil {
+			t.Errorf("ValidateIssue(%q) = nil, want an error", issue)
+		}
+	}
+}
