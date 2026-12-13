@@ -93,6 +93,14 @@ export function prSummary(job: WithPullRequest | undefined): string {
   return state ? `#${pullRequest.number} · ${state}` : `#${pullRequest.number}`;
 }
 
+// mergedBy is who merged the job's pull request: Jidoka, or the person who
+// merged it from Jidoka. A merge on the forge says nothing, since Jidoka
+// cannot tell who made it.
+export function mergedBy(job: WithPullRequest | undefined): string {
+  const by = job?.pullRequest?.mergedBy ?? "";
+  return by === "jidoka" ? "Jidoka" : by;
+}
+
 // noPullRequest is what a job without a pull request shows in its place. One
 // still going may open one yet; one that ended never will.
 export function noPullRequest(state: JobStateName): string {

@@ -193,7 +193,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 	track(failing)
 	merged := start("project:merged")
 	apply(merged, runEnd{State: jobs.PRReady, PRNumber: 9}.ended())
-	if _, err := store.RecordMerge(ctx, merged.ID, "alice", 9, "sha9"); err != nil {
+	if _, err := store.RecordMerge(ctx, merged.ID, "alice", "u-alice", 9, "sha9"); err != nil {
 		t.Fatal(err)
 	}
 	track(merged)

@@ -215,7 +215,7 @@ var moves = []move{
 		return jobs.StewardRequeue{Listed: stale(job), Retry: steward, Prompt: "Fix the failing check."}
 	})},
 	{"a person merges the pull request from Jidoka", always(func(jobs.Job) jobs.Event {
-		return jobs.Merged{By: "ana", Number: 7, Head: "head"}
+		return jobs.Merged{By: "ana", User: "u-ana", Number: 7, Head: "head"}
 	})},
 }
 
