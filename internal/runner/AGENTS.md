@@ -38,6 +38,13 @@ uses it.
   and nothing is ever copied back to the real home (`TestLoginRunLeavesTheRealHomeAndLaterRunsAlone`
   in `internal/agentrunner`). Add a harness's login file to `loginFiles` only when it is a plain
   file in the home.
+- `codex exec` reads no key from its environment, so `PrepareWorkspace` logs Codex in when the
+  steps get `OPENAI_API_KEY` and `codex` is on the runner's own `PATH`, never the factory's
+  scripts. It pipes the key to `codex login --with-api-key` on stdin with the steps'
+  environment, so the login lands in their `HOME` or `CODEX_HOME`, and never when `SharedHome`
+  says the home is the user's own (`codexlogin_test.go`,
+  `TestUnsandboxedLoginRunLeavesTheUsersCodexLogin`). A failed login fails the run, and its
+  error holds no output, which could echo the key.
 - Each step that ran has `StageResult.StartedAt`; a skipped one has none. A step's `TraceParent`
   becomes its `TRACEPARENT` in `stepOverrideEnvironment`, and a step without one gets none, even
   when the base environment has one (`TestAStepGetsItsTraceParentAndReportsWhenItStarted`). The

@@ -43,7 +43,7 @@ their job Secret, so this local token check does not apply to them.
 | --- | --- | --- | --- |
 | Anthropic API key, `ANTHROPIC_API_KEY` | Yes | Yes | Billed to the key owner |
 | Bedrock, Google Cloud or Foundry variables | Yes | Yes | Billed through the provider |
-| OpenAI API key, `OPENAI_API_KEY` | Yes | Yes | A Codex step runs `codex login --with-api-key` itself |
+| OpenAI API key, `OPENAI_API_KEY` | Yes | Yes | `codex exec` ignores it, so the runner pipes it to `codex login --with-api-key` in the run's private home before the first step |
 | Claude login, `login: true` | No | Yes | Local runners without the sandbox only: the step uses your real home and keychain. With the sandbox, use the token below |
 | Claude `setup-token`, `CLAUDE_CODE_OAUTH_TOKEN` | No | Yes | Lasts one year, so a run never refreshes it. Local or Kubernetes. Needed for Claude Code in a sandboxed login run |
 | ChatGPT login, `login: true` | No | Yes | Local runners only, with `slots: 1`. With the sandbox, a refresh in a run can break your own login, see [Login mode](#login-mode) |
@@ -85,7 +85,10 @@ What a step gets depends on the [sandbox](runners.md#sandboxing-local-runs).
 
 Codex keeps its login in `auth.json` only when `cli_auth_credentials_store` is `file`, which
 is its default. If you set it to `keyring` or `auto`, the login may be in the keychain and
-nothing is copied. A login file that is missing is skipped. The `agy` row is from its
+nothing is copied. A login file that is missing is skipped. With `OPENAI_API_KEY` in `env` as
+well, the run's copy of `auth.json` is replaced by a login with the key, since `codex exec`
+reads no key from its environment. A login run without the sandbox uses your own home, so the
+runner logs nothing in there, and Codex uses your own login. The `agy` row is from its
 documentation, since no run here used `agy`.
 
 ### Create the Claude token
@@ -145,7 +148,8 @@ a step refreshes is deleted with the run, and relying on a login file that rotat
   refresh token as single use (inference). The run's refresh then spends the refresh token
   in your real `~/.codex/auth.json`, and your own `codex` and every later run probably need
   `codex login` again. OpenAI calls an API key the right way to authenticate automation. Use
-  `OPENAI_API_KEY` in `env`, and a Codex step runs `codex login --with-api-key` itself. If you
+  `OPENAI_API_KEY` in `env`, and the runner logs Codex in with it, as [Spike results](#spike-results)
+  shows `codex exec` reads no key from its environment. If you
   keep the ChatGPT login, use `slots: 1`, so two runs never refresh one login together, and use
   `codex` on that machine often enough that `last_refresh` stays recent.
 - **Pi.** It saves refreshed OAuth credentials with `AuthStorage.modify` in `auth.json`. Whether
@@ -170,3 +174,20 @@ they show what each tool sends, not a completed model turn.
 | Claude with `CLAUDE_CODE_OAUTH_TOKEN`, private home | Sent as `Authorization: Bearer`. Repeated on 2026-12-07 with Claude Code 2.1.332 |
 | `claude auth status` with a private `HOME` on a logged-in Mac | Not logged in |
 | `codex login status` with a private `CODEX_HOME` on a logged-in Mac | Not logged in. The directory must exist first |
+
+Repeated on 2026-12-13 on Linux with Codex 0.177.4, for `codex exec --json
+--skip-git-repo-check --dangerously-bypass-approvals-and-sandbox`, the command a Codex step
+runs. Each run had an empty private `HOME` and `CODEX_HOME`, a fake key, and
+`openai_base_url` pointed at the recording server in `config.toml`.
+
+| Test | Result |
+| --- | --- |
+| `codex exec` with `OPENAI_API_KEY`, private home | No credentials sent. Without the server in `config.toml` it stops with `Not logged in. Run codex login or set CODEX_API_KEY.` |
+| `codex exec` with `CODEX_API_KEY`, private home | `Authorization: Bearer` with the key |
+| `codex login --with-api-key` with the key on stdin, then `codex exec` | `Authorization: Bearer` with the key. `auth.json` holds `"auth_mode": "apikey"` and the key |
+| `codex login --with-api-key`, then `codex exec` with a different `OPENAI_API_KEY` | `Authorization: Bearer` with the login's key: the variable is ignored |
+| The runner's workspace setup with `OPENAI_API_KEY`, then `codex exec` in the step's environment | `Authorization: Bearer` with the key |
+
+So the runner logs Codex in: before the first step, when `OPENAI_API_KEY` is set and `codex` is
+on the runner's `PATH`, it pipes the key to `codex login --with-api-key` with the steps' `HOME`
+and `CODEX_HOME`. The key is never on a command line. A failed login fails the run.
