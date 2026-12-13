@@ -373,6 +373,13 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 			inputs = nil
 		}
 	}
+	// A run that cannot name its issue still runs: its pull request only
+	// lacks the link.
+	issue, err := e.Store.IssueRef(ctx, claim.Job)
+	if err != nil {
+		fmt.Fprintf(e.Log, "jidoka: run %s cannot name the issue of job %s: %v\n", claim.Run.ID, claim.Job.ID, err)
+		issue = ""
+	}
 	return &runnerv1.RunRequest{
 		RunID:          claim.Run.ID,
 		JobID:          claim.Job.ID,
@@ -384,6 +391,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 		BaseBranch:     claim.Job.BaseBranch,
 		BaseSHA:        claim.Job.BaseSHA,
 		HeadSHA:        claim.Run.Head,
+		Issue:          issue,
 		Vars:           map[string]string{"repo": claim.Job.Repo, "auto_merge": strconv.FormatBool(cfg.autoMerge)},
 		Inputs:         inputs,
 		Prompt:         jobstore.RenderLog(claim.Entries),

@@ -243,6 +243,12 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 	if request.MergeSHA != "" {
 		environment = append(environment, "JIDOKA_MERGE_SHA="+request.MergeSHA)
 	}
+	if request.Issue != "" {
+		if strings.ContainsAny(request.Issue, "\x00\r\n") {
+			return nil, fmt.Errorf("invalid issue %q", request.Issue)
+		}
+		environment = append(environment, "JIDOKA_ISSUE="+request.Issue)
+	}
 	environment = withScriptsOnPath(environment, control)
 	for _, name := range slices.Sorted(maps.Keys(request.Vars)) {
 		if !varName.MatchString(name) {

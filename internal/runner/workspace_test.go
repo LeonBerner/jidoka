@@ -79,6 +79,29 @@ func TestStepsShareTheWorkspaceAndSeeTheJob(t *testing.T) {
 	}
 }
 
+// A step reads the job's issue as JIDOKA_ISSUE, and a job with none leaves it
+// unset.
+func TestStepsSeeTheJobsIssue(t *testing.T) {
+	step := runnerv1.Step{Name: "issue", Run: `printf '%s|%s' "${JIDOKA_ISSUE-unset}" "$JIDOKA_JOB_ID" > out`}
+	for issue, want := range map[string]string{"#12": "#12|j_1", "ENG-123": "ENG-123|j_1", "": "unset|j_1"} {
+		request := stepsRequest(step)
+		request.Issue = issue
+		result, workspace := run(t, request)
+		if result.State != StateSucceeded {
+			t.Fatalf("result = %+v", result)
+		}
+		if out, err := os.ReadFile(filepath.Join(workspace.Directory, "out")); err != nil || string(out) != want {
+			t.Fatalf("issue %q: out = %q, err = %v, want %q", issue, out, err, want)
+		}
+	}
+	request := stepsRequest(step)
+	request.Issue = "#12\nJIDOKA_REPO=evil/repo"
+	root := t.TempDir()
+	if _, err := PrepareWorkspace(WorkspaceOptions{Request: request, Root: root, Home: filepath.Join(root, "home")}); err == nil || !strings.Contains(err.Error(), "invalid issue") {
+		t.Fatalf("err = %v, want a run whose issue spans lines refused", err)
+	}
+}
+
 func TestStepsRunFactoryScriptsByNameAndReadItsPrompts(t *testing.T) {
 	request := stepsRequest(runnerv1.Step{Name: "greet", Run: `greet.sh world > out`})
 	request.Files = map[string]string{
