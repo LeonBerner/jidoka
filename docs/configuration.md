@@ -217,6 +217,27 @@ Starting the same eval again starts no second eval job for
 a trial it already has, so a rerun with more trials starts only the new ones. It prints the eval's
 name, which is the hash of the candidate's snapshot.
 
+An eval job's agent should not find the change the job it replays made, so its workspace holds no
+history after the base commit. `jidoka checkout` ends the clone there: the default branch,
+`origin/HEAD` and `$JIDOKA_BASE_BRANCH` point at the base commit, the eval job's own branch stays,
+and no other branch, tag, reflog entry or object is left. An `agent:` step, such as `implement`,
+runs without the forge token, so its agent cannot fetch later commits with git or read the
+original's pull request with `gh`. The runs start without a
+[warm workspace](runners.md#warm-workspaces), which is built at the default branch's tip. Steps
+that push, open the pull request or merge keep the token. These ways to later history stay open:
+
+- A repository anyone can read, such as a public one, needs no token. The agent can fetch it, or
+  read the original's pull request, over whatever network its runner allows.
+- An agent that a `run:` step starts keeps the token: the publish agent in `publish.sh`, which
+  opens the pull request with it, and the review and revise agents in `review.sh` and `revise.sh`.
+- Another process of the same OS user may hold the token in its environment, which a step can
+  read where the system allows it, as Linux does through `/proc/<pid>/environ`: the process that
+  runs a Docker, Kubernetes or E2B run's steps, a local runner started with `GH_TOKEN`, or a step
+  of another run on the same runner.
+- A local runner without the [sandbox](runners.md#sandboxing-local-runs) lets a step read the
+  user's own home, with its `gh` login and SSH keys, and `login.copy` can copy them into a
+  sandboxed run's home.
+
 `eval report` prints one row per eval job, each figure as the original's, an arrow, and the eval
 job's, then each side's totals. `--wait` waits until no eval job is queued or running:
 
