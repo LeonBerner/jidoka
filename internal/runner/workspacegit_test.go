@@ -142,7 +142,7 @@ func TestCheckpointRunsNoProgramTheWorkspaceConfigures(t *testing.T) {
 		t.Fatalf("capture ran programs the workspace configured:\n%s", got)
 	}
 
-	if err := restoreCheckpoint(context.Background(), Workspace{Directory: target, Control: t.TempDir(), Environment: env}, cp, nil); err != nil {
+	if err := restoreCheckpoint(context.Background(), Workspace{Directory: target, Control: t.TempDir(), Environment: env}, cp, "", nil); err != nil {
 		t.Fatalf("restoreCheckpoint: %v", err)
 	}
 	if got := readMarker(t, marker); got != "" {

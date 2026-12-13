@@ -172,9 +172,11 @@ func TestResumeWithATokenTheForgeRefusesFailsOnTheFetchAndHidesTheToken(t *testi
 	if result.State != StateFailed || result.FailedStep != "implement" {
 		t.Fatalf("resume = %+v", result)
 	}
-	want := "restore checkpoint: resolve checkpoint base commit " + checkpoint.BaseSHA + ": fetch base commit " + checkpoint.BaseSHA + " from https://" + repository + ".git: "
-	if !strings.HasPrefix(result.Error, want) {
-		t.Fatalf("error = %q, want it to start with %q", result.Error, want)
+	want := "restore checkpoint: resolve checkpoint base commit " + checkpoint.BaseSHA + ": fetch base commit " + checkpoint.BaseSHA + " from origin: "
+	// The runner's git sent the token and the forge refused it, rather than
+	// sending none.
+	if !strings.HasPrefix(result.Error, want) || !strings.Contains(result.Error, "Authentication failed") {
+		t.Fatalf("error = %q, want it to start with %q and say the forge refused the token", result.Error, want)
 	}
 	if !strings.Contains(output, "token ***") {
 		t.Fatalf("output = %q, want the step's masked token", output)
