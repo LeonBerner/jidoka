@@ -137,13 +137,12 @@ func restoreCheckpoint(ctx context.Context, workspace Workspace, checkpoint *run
 	if !isGitWorkTree(cmdCtx, git) {
 		return errors.New("workspace is not a git repository")
 	}
-	fetcher := git
 	if repository != "" {
 		repo, err := forge.ParseRepo(repository)
 		if err != nil {
 			return err
 		}
-		fetcher = git.withForge(repo)
+		git = git.withForge(repo)
 	}
 
 	appliedCommits := false
@@ -154,7 +153,7 @@ func restoreCheckpoint(ctx context.Context, workspace Workspace, checkpoint *run
 	if checkpoint.HeadSHA == "" || currentHead != checkpoint.HeadSHA {
 		switch {
 		case checkpoint.BaseSHA != "":
-			baseSHA, err := resolveRestoreBaseSHA(cmdCtx, git, fetcher, checkpoint.BaseSHA)
+			baseSHA, err := resolveRestoreBaseSHA(cmdCtx, git, checkpoint.BaseSHA)
 			if err != nil {
 				return fmt.Errorf("resolve checkpoint base commit %s: %w", checkpoint.BaseSHA, err)
 			}
@@ -306,8 +305,8 @@ func resolveCheckpointBase(ctx context.Context, git workspaceGit, branch, baseBr
 }
 
 // resolveRestoreBaseSHA finds baseSHA in the workspace, or fetches it from
-// origin with fetcher, which may send the forge token.
-func resolveRestoreBaseSHA(ctx context.Context, git, fetcher workspaceGit, baseSHA string) (string, error) {
+// origin with git, which may send the forge token.
+func resolveRestoreBaseSHA(ctx context.Context, git workspaceGit, baseSHA string) (string, error) {
 	if !validGitSHA.MatchString(baseSHA) {
 		return "", fmt.Errorf("invalid base commit %q", baseSHA)
 	}
@@ -316,12 +315,12 @@ func resolveRestoreBaseSHA(ctx context.Context, git, fetcher workspaceGit, baseS
 	}
 	// When restoring into a shallow checkout after origin/HEAD advanced, the
 	// pinned base commit may not be present locally yet. Fetch it from origin.
-	fetchErr := fetcher.run(ctx, nil, "fetch", "--no-tags", "--upload-pack=git-upload-pack", "--depth=1", "origin", baseSHA)
+	fetchErr := git.run(ctx, nil, "fetch", "--no-tags", "--upload-pack=git-upload-pack", "--depth=1", "origin", baseSHA)
 	if fetchErr != nil {
 		if shallow, err := git.output(ctx, "rev-parse", "--is-shallow-repository"); err == nil && shallow == "true" {
-			_ = fetcher.run(ctx, nil, "fetch", "--no-tags", "--upload-pack=git-upload-pack", "--unshallow", "origin")
+			_ = git.run(ctx, nil, "fetch", "--no-tags", "--upload-pack=git-upload-pack", "--unshallow", "origin")
 		} else {
-			_ = fetcher.run(ctx, nil, "fetch", "--no-tags", "--upload-pack=git-upload-pack", "origin")
+			_ = git.run(ctx, nil, "fetch", "--no-tags", "--upload-pack=git-upload-pack", "origin")
 		}
 	}
 	if sha, err := git.output(ctx, "rev-parse", "--verify", baseSHA+"^{commit}"); err == nil && sha != "" {

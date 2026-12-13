@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"slices"
-	"strconv"
 	"strings"
 	"syscall"
 
@@ -27,8 +26,11 @@ import (
 // steps' user too, so it trusts the repository a step made and owns what it
 // writes there.
 type workspaceGit struct {
-	dir     string
-	env     []string
+	dir string
+	env []string
+	// config is the command-line config every command gets, in order: the
+	// overrides first, then any setting that must win over them.
+	config  [][2]string
 	sandbox Sandbox
 	user    *syscall.Credential
 }
@@ -65,13 +67,12 @@ var staticGitOverrides = [][2]string{
 // names of the repository's settings, which runs nothing, to turn off the
 // drivers, hooks and helpers the repository defines under names of its own.
 func openWorkspaceGit(ctx context.Context, workspace Workspace) workspaceGit {
-	base := checkpointGitEnv(workspace.Environment)
-	git := workspaceGit{dir: workspace.Directory, env: workspaceGitEnv(base, staticGitOverrides), sandbox: workspace.Sandbox, user: workspace.User}
+	git := workspaceGit{dir: workspace.Directory, env: workspaceGitEnv(checkpointGitEnv(workspace.Environment)), config: staticGitOverrides, sandbox: workspace.Sandbox, user: workspace.User}
 	names, err := git.output(ctx, "config", "--null", "--name-only", "--list")
 	if err != nil {
 		return git
 	}
-	git.env = workspaceGitEnv(base, append(slices.Clone(staticGitOverrides), namedGitOverrides(strings.Split(names, "\x00"))...))
+	git.config = slices.Concat(staticGitOverrides, namedGitOverrides(strings.Split(names, "\x00")))
 	return git
 }
 
@@ -118,10 +119,10 @@ func namedGitOverrides(names []string) [][2]string {
 	return overrides
 }
 
-// workspaceGitEnv is base with the overrides as command-line config, no
-// system or global config, no prompt, and the runner's own PATH: the step's
-// PATH starts with $JIDOKA_DIR/scripts, which a step can write.
-func workspaceGitEnv(base []string, overrides [][2]string) []string {
+// workspaceGitEnv is base with no system or global config, no prompt, and
+// the runner's own PATH: the step's PATH starts with $JIDOKA_DIR/scripts,
+// which a step can write.
+func workspaceGitEnv(base []string) []string {
 	env := slices.DeleteFunc(slices.Clone(base), func(entry string) bool {
 		name, _, _ := strings.Cut(entry, "=")
 		switch name {
@@ -140,10 +141,16 @@ func workspaceGitEnv(base []string, overrides [][2]string) []string {
 		"GIT_TERMINAL_PROMPT=0",
 		"GIT_ASKPASS=",
 		"SSH_ASKPASS=",
-		fmt.Sprintf("GIT_CONFIG_COUNT=%d", len(overrides)),
 	)
-	for i, override := range overrides {
-		env = append(env, fmt.Sprintf("GIT_CONFIG_KEY_%d=%s", i, override[0]), fmt.Sprintf("GIT_CONFIG_VALUE_%d=%s", i, override[1]))
+	return env
+}
+
+// configEnv is config as command-line config, which git reads after every
+// file, so each setting wins over the repository's.
+func configEnv(config [][2]string) []string {
+	env := []string{fmt.Sprintf("GIT_CONFIG_COUNT=%d", len(config))}
+	for i, setting := range config {
+		env = append(env, fmt.Sprintf("GIT_CONFIG_KEY_%d=%s", i, setting[0]), fmt.Sprintf("GIT_CONFIG_VALUE_%d=%s", i, setting[1]))
 	}
 	return env
 }
@@ -168,21 +175,10 @@ func (g workspaceGit) withEnv(extra ...string) workspaceGit {
 // withForge returns git with the forge's credential helper for repo after
 // every override, so it sends the step's forge token over https to repo's own
 // host and path and nowhere else. The helper is Jidoka's, never one the
-// repository names, and it reads the token from JIDOKA_FORGE_TOKEN. Use it
-// only to fetch.
+// repository names, and it reads the token from JIDOKA_FORGE_TOKEN. Git runs
+// a credential helper only when it talks to a remote.
 func (g workspaceGit) withForge(repo forge.RepoRef) workspaceGit {
-	count := 0
-	for _, entry := range g.env {
-		if value, ok := strings.CutPrefix(entry, "GIT_CONFIG_COUNT="); ok {
-			count, _ = strconv.Atoi(value)
-		}
-	}
-	env := slices.DeleteFunc(slices.Clone(g.env), func(entry string) bool { return strings.HasPrefix(entry, "GIT_CONFIG_COUNT=") })
-	settings := forgeauth.GitSettings(repo)
-	for i, setting := range settings {
-		env = append(env, fmt.Sprintf("GIT_CONFIG_KEY_%d=%s", count+i, setting[0]), fmt.Sprintf("GIT_CONFIG_VALUE_%d=%s", count+i, setting[1]))
-	}
-	g.env = append(env, fmt.Sprintf("GIT_CONFIG_COUNT=%d", count+len(settings)))
+	g.config = slices.Concat(g.config, forgeauth.GitSettings(repo))
 	return g
 }
 
@@ -193,7 +189,7 @@ func (g workspaceGit) command(ctx context.Context, args ...string) *exec.Cmd {
 	}
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	cmd.Dir = g.dir
-	cmd.Env = g.env
+	cmd.Env = slices.Concat(g.env, configEnv(g.config))
 	cmd.SysProcAttr = &syscall.SysProcAttr{Credential: g.user}
 	return cmd
 }

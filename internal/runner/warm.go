@@ -15,7 +15,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
-	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -397,8 +396,11 @@ func (s *WarmStore) clone(ctx context.Context, request runnerv1.RunRequest, work
 	}
 	// The forge's credential helper, which reads the token from the
 	// environment, follows the settings that turn every other program off.
-	overrides := slices.Concat(staticGitOverrides, gitConfigOf(credentials), s.cloneConfig)
-	git := workspaceGit{dir: workspace, env: workspaceGitEnv(append(slices.Clone(s.environment), credentials...), overrides)}
+	git := workspaceGit{
+		dir:    workspace,
+		env:    workspaceGitEnv(append(slices.Clone(s.environment), credentials...)),
+		config: slices.Concat(staticGitOverrides, forgeauth.GitSettings(repo), s.cloneConfig),
+	}
 	if err := git.run(ctx, nil, "clone", "--quiet", "--no-checkout", "--", repo.CloneURL(), "."); err != nil {
 		return warmMeta{}, err
 	}
@@ -410,22 +412,6 @@ func (s *WarmStore) clone(ctx context.Context, request runnerv1.RunRequest, work
 		return warmMeta{}, err
 	}
 	return warmMeta{Branch: branch, Commit: commit}, nil
-}
-
-// gitConfigOf is the git configuration an environment sets with
-// GIT_CONFIG_COUNT, GIT_CONFIG_KEY_<n> and GIT_CONFIG_VALUE_<n>, in order.
-func gitConfigOf(environment []string) [][2]string {
-	values := map[string]string{}
-	for _, entry := range environment {
-		name, value, _ := strings.Cut(entry, "=")
-		values[name] = value
-	}
-	count, _ := strconv.Atoi(values["GIT_CONFIG_COUNT"])
-	config := make([][2]string, 0, count)
-	for index := range count {
-		config = append(config, [2]string{values[fmt.Sprintf("GIT_CONFIG_KEY_%d", index)], values[fmt.Sprintf("GIT_CONFIG_VALUE_%d", index)]})
-	}
-	return config
 }
 
 // check says why the runner will not keep what the setup left in directory,
