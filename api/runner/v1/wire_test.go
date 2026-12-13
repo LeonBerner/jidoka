@@ -57,6 +57,7 @@ var runRequest = RunRequest{
 	BaseBranch:  "main",
 	BaseSHA:     "5555555555555555555555555555555555555555",
 	HeadSHA:     "6666666666666666666666666666666666666666",
+	Issue:       "#12",
 	Vars:        map[string]string{"repo": "owner/repo"},
 	Inputs:      map[string]string{"issue": "42"},
 	Prompt:      "Fix the bug.",
