@@ -64,7 +64,7 @@ curl -sS -X POST "$JIDOKA_URL/api/jidoka.v1.JobService/CreateJob" \
 | `harness`, `model` | Optional. Run the job's agents with this harness or model in place of the pipeline's |
 | `runsOn` | Optional. Runner labels (such as `["macos", "arm64"]`) a runner must advertise to take the job's runs, on top of the pipeline's `runs_on` |
 | `title` | Optional. The job's title. Without one, the first line of the prompt, or the issue's title |
-| `prompt` or `issueNumber` | The work: what to do, or the issue of the repository to work on. Send exactly one |
+| `prompt` or `issueNumber` | The work: what to do, or the issue of the repository to work on. Send exactly one. A job on an issue opens its pull request with `Closes #<issue>` in the body, so the forge links the issue and closes it when the pull request merges into the default branch |
 
 The response is the job, and whether this call created it. A repeated key answers with the first job and `created` false.
 
