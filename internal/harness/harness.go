@@ -52,6 +52,10 @@ type Usage struct {
 	Tools         []runnerv1.ToolCall `json:"-"`
 	ToolsDropped  int                 `json:"-"`
 	EndedAt       time.Time           `json:"-"`
+	// Unfinished names the background work the harness stopped, or left
+	// running, when the agent ended. Run fails an agent that left any, even
+	// when its program exits 0.
+	Unfinished []string `json:"-"`
 }
 
 // Request is one agent turn: the instructions, the task and the model.
@@ -353,7 +357,8 @@ type Formatter func(r io.Reader, w io.Writer, cwd string) (*Usage, error)
 
 // Run starts command with stdin, formats its stdout onto stdout, and passes
 // its stderr through. It adds the reported usage to usagePath, when the agent
-// reported any and usagePath is set, and returns the command's exit code.
+// reported any and usagePath is set, and returns the command's exit code, or 1
+// when the command exits 0 but left background work unfinished.
 func Run(ctx context.Context, format Formatter, command []string, stdin io.Reader, stdout, stderr io.Writer, usagePath string) (int, error) {
 	return run(ctx, format, command, nil, stdin, stdout, stderr, usagePath, time.Now)
 }
@@ -390,6 +395,9 @@ func run(ctx context.Context, format Formatter, command, env []string, stdin io.
 	}
 	if formatErr != nil {
 		return 1, formatErr
+	}
+	if usage != nil && len(usage.Unfinished) > 0 {
+		return 1, nil
 	}
 	return 0, nil
 }
