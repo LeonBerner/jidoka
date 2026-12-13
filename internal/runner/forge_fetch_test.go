@@ -202,13 +202,11 @@ func TestResumeWithAWrongForgeTokenSaysWhichBaseItCouldNotFetchAndHidesTheToken(
 	if !strings.Contains(output, "token ") {
 		t.Fatalf("the checkout's output is missing, so the test would not see a leak:\n%s", output)
 	}
-	for _, secret := range []string{wrong} {
-		if strings.Contains(output, secret) || strings.Contains(res.Error, secret) {
-			t.Errorf("the forge token shows in the output %q or error %q", output, res.Error)
-		}
-		if res.Report != nil && strings.Contains(res.Report.Summary, secret) {
-			t.Errorf("the forge token shows in the report %q", res.Report.Summary)
-		}
+	if strings.Contains(output, wrong) || strings.Contains(res.Error, wrong) {
+		t.Errorf("the forge token shows in the output %q or error %q", output, res.Error)
+	}
+	if res.Report != nil && strings.Contains(res.Report.Summary, wrong) {
+		t.Errorf("the forge token shows in the report %q", res.Report.Summary)
 	}
 }
 
