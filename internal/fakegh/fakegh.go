@@ -80,7 +80,6 @@ case "$1 $2" in
   done
   printf '[{"number":%%s,"state":"OPEN","isCrossRepository":false}]' "$number" > "$dir/prlist-$(printf %%s "$branch" | tr / _)"
   printf '%%s' "$branch" > "$dir/pr-branch-$number"
-  cp "$dir/open-pr" "$dir/pr-$number"
   echo "https://github.com/owner/repo/pull/$number"
   exit 0;;
 "pr edit")
@@ -160,9 +159,6 @@ case "$method $endpoint" in
   if [ ! -f "$file" ]; then echo 'gh: Not Found (HTTP 404)' >&2; exit 1; fi
   cat "$file";;
 "GET repos/"*"/issues/comments?"*) show "$dir/comments" '[[]]';;
-"POST graphql")
-  number=$(sed -n 's/.*"number":\([0-9]*\).*/\1/p')
-  show "$dir/pr-$number" '{"data":{"repository":null}}';;
 "POST repos/"*"/comments")
   number=$(printf %%s "$endpoint" | sed -n 's/.*issues\/\([0-9]*\)\/comments/\1/p')
   payload=$(cat)
@@ -250,29 +246,6 @@ func Install(t testing.TB, login string) *GitHub {
 	github := &GitHub{t: t, dir: dir}
 	github.write("user", map[string]string{"login": login})
 	github.writeText("next-pr", "7\n")
-	github.write("open-pr", map[string]any{
-		"data": map[string]any{
-			"repository": map[string]any{
-				"pullRequest": map[string]any{
-					"state":      "OPEN",
-					"headRefOid": "abc123",
-					"reviews":    map[string]any{"nodes": []map[string]any{}},
-					"commits": map[string]any{
-						"nodes": []map[string]any{{
-							"commit": map[string]any{
-								"statusCheckRollup": map[string]any{
-									"contexts": map[string]any{
-										"nodes":    []map[string]any{},
-										"pageInfo": map[string]bool{"hasNextPage": false},
-									},
-								},
-							},
-						}},
-					},
-				},
-			},
-		},
-	})
 	return github
 }
 
