@@ -7,8 +7,8 @@ import (
 )
 
 // An IPv6 address shares its limit with the rest of its /64, which one
-// subscriber usually holds whole. An IPv4 address written as IPv6 is the same
-// IPv4 address.
+// subscriber usually holds whole. An IPv4 address written as IPv6, or by NAT64,
+// is the same IPv4 address.
 func TestTheSignInLimitCountsAnIPv6AddressByIts64(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()
