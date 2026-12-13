@@ -134,6 +134,7 @@ func TestTrustedProxiesReadANAT64RangeAsIPv4(t *testing.T) {
 		`["64:ff9b::/32"]`:     "write IPv4 ranges as IPv4",
 		`["64:ff9b:1::/48"]`:   "write IPv4 ranges as IPv4",
 		`["64:ff9b:1:2::/64"]`: "write IPv4 ranges as IPv4",
+		`["64:ff9b:0:1::/32"]`: "write IPv4 ranges as IPv4",
 	} {
 		if _, err := LoadConfig(writeTempConfig(t, "server:\n  trusted_proxies: "+list+"\n")); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("trusted_proxies %s: %v, want an error that says %q", list, err, want)
