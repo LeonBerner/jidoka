@@ -83,7 +83,10 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 		Short: "Open or update the pull request for the current branch and print its URL",
 		Long: "Open a ready-for-review pull request from the current branch into $JIDOKA_BASE_BRANCH, or the repository's " +
 			"default branch when it is empty, and print its URL. When the branch already has an open pull request, its " +
-			"title, body and base are updated instead, so running it again never opens a second one. When the agent wrote " +
+			"title, body and base are updated instead, so running it again never opens a second one. When " +
+			"$JIDOKA_ISSUE names an issue the body does not already close, the body gets the line that links the pull " +
+			"request to it and closes it on merge: Closes #12, Fixes ENG-123 for Linear, or Part of #12 when the base is not " +
+			"the default branch, where GitHub ignores the keyword. When the agent wrote " +
 			"$JIDOKA_DIR/route.json, the body ends with that route: the playbook it followed, why, the principles that " +
 			"changed a decision and the checks it ran. When the route lists screens, their screenshots in " +
 			"$JIDOKA_DIR/" + ship.ScreenshotsDir + "/ are force-pushed to the ref " + ship.ScreenshotsRef("$JIDOKA_JOB_ID") +
@@ -98,6 +101,8 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			base := os.Getenv("JIDOKA_BASE_BRANCH")
+			body = ship.AddIssueLink(body, os.Getenv("JIDOKA_ISSUE"), repo.Path(), targetsDefaultBranch(command, base))
 			control := os.Getenv("JIDOKA_DIR")
 			body = ship.AddScreenshots(command.Context(), body, ship.ScreenshotOptions{
 				Git:     runGit,
@@ -113,7 +118,7 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 			}
 			url, err := ship.OpenPR(command.Context(), host, repo, forge.PRChange{
 				Head:  branch,
-				Base:  os.Getenv("JIDOKA_BASE_BRANCH"),
+				Base:  base,
 				Title: strings.TrimSpace(title),
 				Body:  body,
 			})
@@ -130,6 +135,21 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 	_ = open.MarkFlagRequired("body-file")
 	pr.AddCommand(open)
 	return pr
+}
+
+// targetsDefaultBranch reports whether the pull request merges into the
+// repository's default branch: base is empty, or is the branch origin/HEAD
+// names in the clone. When the clone does not say, it reports false, so the
+// issue is linked without a keyword GitHub would ignore.
+func targetsDefaultBranch(command *cobra.Command, base string) bool {
+	if base == "" {
+		return true
+	}
+	var stdout strings.Builder
+	if _, err := runGit(command.Context(), &stdout, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"); err != nil {
+		return false
+	}
+	return strings.TrimPrefix(strings.TrimSpace(stdout.String()), "origin/") == base
 }
 
 func readBody(path string, options *commandOptions) (string, error) {

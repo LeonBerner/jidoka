@@ -30,6 +30,7 @@ func stepOnBranch(t *testing.T) {
 	t.Setenv("JIDOKA_FORGE_TOKEN", "step-token")
 	t.Setenv("JIDOKA_FORGE_API_URL", "")
 	t.Setenv("JIDOKA_BASE_BRANCH", "")
+	t.Setenv("JIDOKA_ISSUE", "")
 	t.Setenv("JIDOKA_DIR", "")
 }
 
@@ -91,6 +92,50 @@ func TestPROpenEndsTheBodyWithTheRoute(t *testing.T) {
 	}
 }
 
+// jidoka pr open links the pull request to the job's issue, before the route,
+// with the line that closes the issue on merge, unless the body already
+// closes it or the base is not the default branch, where GitHub ignores the
+// keyword. Opening it again keeps the one line.
+func TestPROpenLinksThePullRequestToItsIssue(t *testing.T) {
+	const summary = "## Summary\n\nFixes the export.\n"
+	const route = "\n## Route\n\nFollowed the **Bug fix** playbook: The export dropped its last row.\n\n- **Principles:** none\n- **Checks:** none\n"
+	for _, test := range []struct {
+		name, issue, base, originHead, body, want string
+	}{
+		{name: "no issue", body: summary, want: summary + route},
+		{name: "forge issue", issue: "#12", body: summary, want: summary + "\nCloses #12\n" + route},
+		{name: "linear issue", issue: "ENG-123", body: summary, want: summary + "\nFixes ENG-123\n" + route},
+		{name: "body already closes it", issue: "#12", body: "Fixes the export.\n\nfixes: #12\n", want: "Fixes the export.\n\nfixes: #12\n" + route},
+		{name: "another base", issue: "#12", base: "release/1.2", originHead: "main", body: summary, want: summary + "\nPart of #12\n" + route},
+		{name: "a base the clone cannot place", issue: "#12", base: "main", body: summary, want: summary + "\nPart of #12\n" + route},
+		{name: "the default branch named as base", issue: "#12", base: "main", originHead: "main", body: summary, want: summary + "\nCloses #12\n" + route},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			github := fakegh.Install(t, "jidoka-bot")
+			stepOnBranch(t)
+			if test.originHead != "" {
+				runGitCLI(t, ".", "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/"+test.originHead)
+			}
+			control := t.TempDir()
+			t.Setenv("JIDOKA_DIR", control)
+			t.Setenv("JIDOKA_ISSUE", test.issue)
+			t.Setenv("JIDOKA_BASE_BRANCH", test.base)
+			if err := os.WriteFile(filepath.Join(control, "route.json"), []byte(`{"playbook":"bug-fix","reason":"The export dropped its last row."}`), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			for range 2 {
+				var stdout, stderr bytes.Buffer
+				if code := Execute(t.Context(), []string{"pr", "open", "--title", "Fix the export", "--body-file", "-"}, strings.NewReader(test.body), &stdout, &stderr, "test"); code != 0 {
+					t.Fatalf("code = %d, stderr = %q", code, stderr.String())
+				}
+				if body := github.PRBody(7); body != test.want {
+					t.Fatalf("body =\n%s\nwant\n%s", body, test.want)
+				}
+			}
+		})
+	}
+}
+
 // When route.json lists screens, jidoka pr open pushes their screenshots to
 // the job's screenshots branch and shows them before the route, from that
 // branch on GitHub. It still prints only the pull request's URL.
@@ -142,7 +187,8 @@ func TestPROpenSaysWhatTheForgeRefused(t *testing.T) {
 }
 
 // On a Forgejo repository, jidoka pr open reaches the Forgejo API that
-// JIDOKA_FORGE_API_URL names, with the step's token.
+// JIDOKA_FORGE_API_URL names, with the step's token, and closes the issue the
+// same way as on GitHub.
 func TestPROpenOnForgejo(t *testing.T) {
 	server := fakeforgejo.New(t, "step-token", fakeforgejo.User{Login: "jidoka"})
 	app := server.AddRepo("owner", "app")
@@ -150,6 +196,7 @@ func TestPROpenOnForgejo(t *testing.T) {
 	t.Setenv("JIDOKA_REPO", "forgejo.test/owner/app")
 	t.Setenv("JIDOKA_FORGE_KIND", "forgejo")
 	t.Setenv("JIDOKA_FORGE_API_URL", server.APIURL())
+	t.Setenv("JIDOKA_ISSUE", "#3")
 	for _, title := range []string{"Use Postgres", "Use Postgres 17"} {
 		var stdout, stderr bytes.Buffer
 		code := Execute(t.Context(), []string{"pr", "open", "--title", title, "--body-file", "-"}, strings.NewReader("Body for "+title), &stdout, &stderr, "test")
@@ -158,7 +205,7 @@ func TestPROpenOnForgejo(t *testing.T) {
 		}
 	}
 	server.Read(func() {
-		if len(app.Pulls) != 1 || app.Pulls[0].Title != "Use Postgres 17" || app.Pulls[0].Body != "Body for Use Postgres 17" || app.Pulls[0].Head != "jidoka/j_1" {
+		if len(app.Pulls) != 1 || app.Pulls[0].Title != "Use Postgres 17" || app.Pulls[0].Body != "Body for Use Postgres 17\n\nCloses #3\n" || app.Pulls[0].Head != "jidoka/j_1" {
 			t.Fatalf("pulls = %+v", app.Pulls)
 		}
 	})
