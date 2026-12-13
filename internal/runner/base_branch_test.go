@@ -62,6 +62,25 @@ func TestStepEnvironmentBaseBranchVars(t *testing.T) {
 	})
 }
 
+// A step gets the job's issue as JIDOKA_ISSUE, empty when the job has none.
+func TestStepEnvironmentIssue(t *testing.T) {
+	for _, issue := range []string{"", "#12"} {
+		req := stepsRequest(runnerv1.Step{Name: "env", Run: `printf '%s|%s' "${JIDOKA_ISSUE-unset}" "$JIDOKA_BASE_BRANCH" > out`})
+		req.Issue = issue
+		res, ws := run(t, req)
+		if res.State != StateSucceeded {
+			t.Fatalf("result = %+v", res)
+		}
+		got, err := os.ReadFile(filepath.Join(ws.Directory, "out"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got) != issue+"|" {
+			t.Fatalf("env output = %q, want %q", got, issue+"|")
+		}
+	}
+}
+
 func TestCheckpointUsesCustomBaseBranch(t *testing.T) {
 	bare := initBareRemote(t)
 	// Add a release/1.2 branch on bare with its own commit beyond main.

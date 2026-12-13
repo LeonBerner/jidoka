@@ -228,6 +228,7 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 		"JIDOKA_PIPELINE="+request.Pipeline,
 		"JIDOKA_BRANCH="+request.Branch,
 		"JIDOKA_BASE_BRANCH="+request.BaseBranch,
+		"JIDOKA_ISSUE="+request.Issue,
 		"JIDOKA_BASE_REF="+runnerv1.RunBaseRef(request.BaseBranch, request.BaseSHA),
 		"JIDOKA_DIR="+control,
 	)

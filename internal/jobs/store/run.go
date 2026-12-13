@@ -2,6 +2,7 @@ package jobstore
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"slices"
 	"strings"
@@ -19,6 +20,9 @@ type Claim struct {
 	Run     runstore.Run
 	Job     Job
 	Entries []Entry
+	// Issue is how the run's pull request names the job's issue (issueRef),
+	// or empty when the job has none.
+	Issue string
 }
 
 // LatestCheckpoint returns the run ID and saved checkpoint of a job's
@@ -251,7 +255,11 @@ func (s *Store) claim(ctx context.Context, candidates []candidate, runner string
 		if err != nil {
 			return err
 		}
-		claim = &Claim{Run: run, Job: job, Entries: entries}
+		key, err := tx.GetRequestKey(ctx, sqlitedb.GetRequestKeyParams{JobID: job.ID, Kind: EntryRequest})
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		claim = &Claim{Run: run, Job: job, Entries: entries, Issue: issueRef(job, key.String)}
 		return nil
 	})
 	return claim, err
