@@ -85,21 +85,21 @@ func OpenWarmStore(dataDirectory, scope string, environment []string) (*WarmStor
 func (s *WarmStore) Directory() string { return s.root }
 
 // Size is how many bytes the files of the store take, before the file
-// system shares any blocks between copies.
+// system shares any blocks between copies. A file that a running runner
+// removes as it is counted does not count.
 func (s *WarmStore) Size() (int64, error) {
 	var size int64
 	err := filepath.WalkDir(s.root, func(_ string, entry fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if entry.Type().IsRegular() {
-			info, err := entry.Info()
-			if err != nil {
-				return err
+		if err == nil && entry.Type().IsRegular() {
+			var info fs.FileInfo
+			if info, err = entry.Info(); err == nil {
+				size += info.Size()
 			}
-			size += info.Size()
 		}
-		return nil
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		return err
 	})
 	return size, err
 }
