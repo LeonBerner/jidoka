@@ -16,6 +16,11 @@ uses it.
 - `workspaceGit` is the only way runner code runs git (`TestOnlyWorkspaceGitRunsGit`). It turns
   off hooks, filters, drivers, helpers, signing and command-running transports, and never looks
   inside submodules, because a step can write anything into `.git`.
+- The runner's git sends the forge token only for the job's repository, and only when it
+  fetches a checkpoint's base commit that the workspace lacks (`withForge`). The forge's helper
+  comes after every override, answers only for https on the job's host and path, and is then
+  the only helper git runs (`TestAResumeFetchesTheBaseFromAPrivateRepositoryWithTheJobsToken`,
+  `TestTheRunnersFetchStartsNoHelperAStepNamed`).
 - Treat a step's control directory as hostile. `readControlBytes` opens no link, only a regular
   file, within a size limit. Read control files through it, and write and remove them through
   `writeControlFile` and `removeControlFile`, which follow no link a step left

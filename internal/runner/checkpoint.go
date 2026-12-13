@@ -13,6 +13,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
 const checkpointCommandTimeout = 30 * time.Second
@@ -104,8 +105,9 @@ func captureCheckpoint(workspace Workspace, branch, baseBranch, failedStep strin
 // restoreCheckpoint restores control files and applies any saved git commit
 // patch and uncommitted worktree diff into workspace. The steps that ran
 // before it may have changed the control directory, so the files go through
-// writeControlFile.
-func restoreCheckpoint(ctx context.Context, workspace Workspace, checkpoint *runnerv1.Checkpoint, log *eventLog) error {
+// writeControlFile. repository is the job's: the fetch of a base commit the
+// workspace lacks sends the job's token to it, and only to it.
+func restoreCheckpoint(ctx context.Context, workspace Workspace, repository string, checkpoint *runnerv1.Checkpoint, log *eventLog) error {
 	if checkpoint == nil {
 		return nil
 	}
@@ -144,7 +146,11 @@ func restoreCheckpoint(ctx context.Context, workspace Workspace, checkpoint *run
 	if checkpoint.HeadSHA == "" || currentHead != checkpoint.HeadSHA {
 		switch {
 		case checkpoint.BaseSHA != "":
-			baseSHA, err := resolveRestoreBaseSHA(cmdCtx, git, checkpoint.BaseSHA)
+			fetcher := git
+			if repo, err := forge.ParseRepo(repository); err == nil {
+				fetcher = git.withForge(repo)
+			}
+			baseSHA, err := resolveRestoreBaseSHA(cmdCtx, git, fetcher, checkpoint.BaseSHA)
 			if err != nil {
 				return fmt.Errorf("resolve checkpoint base commit %s: %w", checkpoint.BaseSHA, err)
 			}
@@ -295,7 +301,9 @@ func resolveCheckpointBase(ctx context.Context, git workspaceGit, branch, baseBr
 	return "", nil
 }
 
-func resolveRestoreBaseSHA(ctx context.Context, git workspaceGit, baseSHA string) (string, error) {
+// resolveRestoreBaseSHA finds baseSHA in the workspace, or fetches it from
+// origin with fetcher, which may hold the job's forge credentials.
+func resolveRestoreBaseSHA(ctx context.Context, git, fetcher workspaceGit, baseSHA string) (string, error) {
 	if !validGitSHA.MatchString(baseSHA) {
 		return "", fmt.Errorf("invalid base commit %q", baseSHA)
 	}
@@ -304,12 +312,12 @@ func resolveRestoreBaseSHA(ctx context.Context, git workspaceGit, baseSHA string
 	}
 	// When restoring into a shallow checkout after origin/HEAD advanced, the
 	// pinned base commit may not be present locally yet. Fetch it from origin.
-	fetchErr := git.run(ctx, nil, "fetch", "--no-tags", "--upload-pack=git-upload-pack", "--depth=1", "origin", baseSHA)
+	fetchErr := fetcher.run(ctx, nil, "fetch", "--no-tags", "--upload-pack=git-upload-pack", "--depth=1", "origin", baseSHA)
 	if fetchErr != nil {
 		if shallow, err := git.output(ctx, "rev-parse", "--is-shallow-repository"); err == nil && shallow == "true" {
-			_ = git.run(ctx, nil, "fetch", "--no-tags", "--upload-pack=git-upload-pack", "--unshallow", "origin")
+			_ = fetcher.run(ctx, nil, "fetch", "--no-tags", "--upload-pack=git-upload-pack", "--unshallow", "origin")
 		} else {
-			_ = git.run(ctx, nil, "fetch", "--no-tags", "--upload-pack=git-upload-pack", "origin")
+			_ = fetcher.run(ctx, nil, "fetch", "--no-tags", "--upload-pack=git-upload-pack", "origin")
 		}
 	}
 	if sha, err := git.output(ctx, "rev-parse", "--verify", baseSHA+"^{commit}"); err == nil && sha != "" {

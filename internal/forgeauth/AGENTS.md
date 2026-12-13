@@ -6,7 +6,8 @@ A step's forge credentials, scoped to the job's repository.
 
 - `internal/forgeauth`: `StepEnvironment`, the forge variables every step gets
   (`JIDOKA_FORGE_HOST`, `JIDOKA_FORGE_KIND`, `JIDOKA_FORGE_TOKEN`, `JIDOKA_FORGE_API_URL`, and
-  `GH_TOKEN`, `GITHUB_TOKEN` and `GH_HOST` on GitHub), and the git credential helper.
+  `GH_TOKEN`, `GITHUB_TOKEN` and `GH_HOST` on GitHub), and the git credential helper with the
+  settings that install it (`GitSettings`), which the runner's own git uses too.
 
 ## Invariants
 
@@ -18,7 +19,7 @@ A step's forge credentials, scoped to the job's repository.
   `TestCredentialHelperShellSnippetScoping` and
   `TestGitCredentialFillResetsGlobalHelpersAndScopesCredentials` check this with real git.
 - The host and path are written into a shell snippet, so only a `RepoRef` that
-  `forge.ParseRepo` gives back unchanged may reach it. A token with a line break or NUL is
+  `forge.ParseRepo` gives back unchanged may reach it, `GitSettings` included. A token with a line break or NUL is
   refused.
 - `TokenVariables` lists every variable that holds the token. A new one goes there too, so a new
   token replaces each and a script can strip them all.
