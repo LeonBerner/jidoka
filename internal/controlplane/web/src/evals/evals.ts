@@ -24,7 +24,7 @@ export const replayedLine = (shown: Pick<Eval, "jobs" | "ended">): string => `${
 // figure over the pairs whose replay ended, and how the candidate moved it.
 export type ComparisonRow = { label: string; live: string; candidate: string; change: string };
 
-const none: Pick<EvalTotals, "succeeded" | "mergeGateAllows"> = { succeeded: 0, mergeGateAllows: 0 };
+const none: Pick<EvalTotals, "jobs" | "succeeded" | "mergeGateAllows"> = { jobs: 0, succeeded: 0, mergeGateAllows: 0 };
 
 // signed is a difference with its sign, a minus sign for a fall, or Same.
 function signed(difference: number, format: (size: number) => string): string {
@@ -45,17 +45,32 @@ const runTime = (duration: Duration | undefined) => {
 
 const spend = (dollars: number | undefined) => dollars === undefined ? "None reported" : formatUSD(dollars);
 
+// sameJobs says both sides count as many jobs, as they do when the eval
+// replayed each job once. With trials, the candidate counts each replay and the
+// live factory each job once.
+const sameJobs = (shown: Eval) => (shown.live ?? none).jobs === (shown.candidate ?? none).jobs;
+
+// countChange is how the candidate moved a count of its side's jobs: in jobs
+// when both sides count as many, else in percentage points of each side's
+// jobs.
+function countChange(shown: Eval, count: (side: Pick<EvalTotals, "jobs" | "succeeded" | "mergeGateAllows">) => number): string {
+  const live = shown.live ?? none;
+  const candidate = shown.candidate ?? none;
+  if (sameJobs(shown)) return signed(count(candidate) - count(live), String);
+  if (!live.jobs || !candidate.jobs) return "";
+  return signed(Math.round(100 * count(candidate) / candidate.jobs - 100 * count(live) / live.jobs), points => `${points} pts`);
+}
+
 // comparisonRows are an eval's four rows: jobs that succeeded and that the
-// merge gate would allow, each out of the pairs that ended, then the median
-// run time and the spend per job.
+// merge gate would allow, each out of its side's jobs, then the median run
+// time and the spend per job.
 export function comparisonRows(shown: Eval): ComparisonRow[] {
   const live = shown.live ?? none;
   const candidate = shown.candidate ?? none;
-  const outOf = (count: number) => `${count} of ${shown.ended}`;
-  const count = (size: number) => String(size);
+  const outOf = (count: number, side: Pick<EvalTotals, "jobs">) => `${count} of ${side.jobs}`;
   return [
-    { label: "Jobs that succeeded", live: outOf(live.succeeded), candidate: outOf(candidate.succeeded), change: signed(candidate.succeeded - live.succeeded, count) },
-    { label: "Merge gate would allow", live: outOf(live.mergeGateAllows), candidate: outOf(candidate.mergeGateAllows), change: signed(candidate.mergeGateAllows - live.mergeGateAllows, count) },
+    { label: "Jobs that succeeded", live: outOf(live.succeeded, live), candidate: outOf(candidate.succeeded, candidate), change: countChange(shown, side => side.succeeded) },
+    { label: "Merge gate would allow", live: outOf(live.mergeGateAllows, live), candidate: outOf(candidate.mergeGateAllows, candidate), change: countChange(shown, side => side.mergeGateAllows) },
     {
       label: "Median run time",
       live: runTime(shown.live?.medianRunTime),
@@ -72,10 +87,21 @@ export function comparisonRows(shown: Eval): ComparisonRow[] {
 }
 
 // succeededLine is an eval in a line: how many jobs succeeded on each side,
-// out of the pairs that ended.
+// out of its side's jobs.
 export function succeededLine(shown: Eval): string {
   if (!shown.ended) return "None ended yet";
-  return `${(shown.live ?? none).succeeded} → ${(shown.candidate ?? none).succeeded} of ${shown.ended}`;
+  const live = shown.live ?? none;
+  const candidate = shown.candidate ?? none;
+  if (sameJobs(shown)) return `${live.succeeded} → ${candidate.succeeded} of ${candidate.jobs}`;
+  return `${live.succeeded} of ${live.jobs} → ${candidate.succeeded} of ${candidate.jobs}`;
+}
+
+// countedLine says which jobs each side's figures count.
+export function countedLine(shown: Eval): string {
+  const live = shown.live ?? none;
+  const candidate = shown.candidate ?? none;
+  if (sameJobs(shown)) return `Both sides count the ${candidate.jobs === 1 ? "job" : `${candidate.jobs} jobs`} whose replay has ended.`;
+  return `The live factory counts each of the ${live.jobs === 1 ? "job" : `${live.jobs} jobs`} with a replay that ended, and the candidate each of those ${candidate.jobs} replays.`;
 }
 
 // OutcomeState is where one job of an eval is, as a state badge says it. A

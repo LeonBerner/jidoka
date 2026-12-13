@@ -16,7 +16,7 @@ var evalBase = strings.Repeat("c", 40)
 
 func evalRequest(key, replayOf string, snapshot Snapshot) NewJob {
 	job := request(key)
-	job.Source, job.ReplayOf, job.Snapshot, job.BaseSHA = OriginEval, replayOf, snapshot, evalBase
+	job.Source, job.ReplayOf, job.Trial, job.Snapshot, job.BaseSHA = OriginEval, replayOf, 1, snapshot, evalBase
 	return job
 }
 
@@ -28,7 +28,7 @@ func TestAnEvalJobKeepsItsSnapshotAndBaseCommit(t *testing.T) {
 	if err != nil || !created {
 		t.Fatalf("created = %v, err = %v", created, err)
 	}
-	if job.FactorySnapshot != "hash-1" || job.BaseSHA != evalBase || !job.Eval || job.Origin != OriginEval || job.ReplayOf != original.ID {
+	if job.FactorySnapshot != "hash-1" || job.BaseSHA != evalBase || !job.Eval || job.Origin != OriginEval || job.ReplayOf != original.ID || job.Trial != 1 {
 		t.Fatalf("eval job = %+v", job)
 	}
 	if stored, err := saved.Snapshot(t.Context(), "hash-1"); err != nil || !bytes.Equal(stored, body) {
@@ -48,6 +48,9 @@ func TestAnEvalJobKeepsItsSnapshotAndBaseCommit(t *testing.T) {
 	}
 	if rows := deliveries(t, store, job.ID); len(rows) != 0 {
 		t.Fatalf("an eval job owes %+v, want nothing", rows)
+	}
+	if listed[0].Trial != 1 {
+		t.Fatalf("the eval job read back as trial %d, want 1", listed[0].Trial)
 	}
 	checkProjection(t, store, job.ID)
 
@@ -100,6 +103,16 @@ func TestOnlyAnEvalJobKeepsASnapshot(t *testing.T) {
 	replaysNothing := evalRequest("eval:nothing", "", saved.ForRun("hash-6", []byte("x")))
 	if _, _, err := store.CreateJob(t.Context(), replaysNothing); err == nil {
 		t.Fatal("an eval job that replays no job was created")
+	}
+	noTrial := evalRequest("eval:no-trial", "j_replayed", saved.ForRun("hash-7", []byte("x")))
+	noTrial.Trial = 0
+	if _, _, err := store.CreateJob(t.Context(), noTrial); err == nil {
+		t.Fatal("an eval job that is no trial was created")
+	}
+	trialNotEval := request("api:trial")
+	trialNotEval.Trial = 1
+	if _, _, err := store.CreateJob(t.Context(), trialNotEval); err == nil {
+		t.Fatal("a job that is not an eval job was made a trial")
 	}
 	withoutBase := evalRequest("eval:no-base", "j_replayed", saved.ForRun("hash-5", []byte("x")))
 	withoutBase.BaseSHA = ""

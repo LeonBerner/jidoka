@@ -3,6 +3,8 @@ package insights
 import (
 	"context"
 	"database/sql"
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -43,10 +45,16 @@ func newEvalClock(t *testing.T) *evalClock {
 // replay makes the eval job of the eval hash that replays original, made by bob.
 func (c *evalClock) replay(t *testing.T, hash string, original jobstore.Job) jobstore.Job {
 	t.Helper()
+	return c.trial(t, hash, original, 1)
+}
+
+// trial is replay for one trial of original.
+func (c *evalClock) trial(t *testing.T, hash string, original jobstore.Job, trial int) jobstore.Job {
+	t.Helper()
 	c.at = c.at.Add(time.Minute)
 	replay, _, err := c.store.CreateJob(t.Context(), jobstore.NewJob{
 		Source: jobstore.OriginEval, Repo: "owner/repo", Title: "Title", Body: "Do the work", Agent: "default", CreatedBy: "bob",
-		SourceKey: "eval:" + hash + ":" + original.ID, ReplayOf: original.ID, Snapshot: candidate(hash), BaseSHA: evalBase,
+		SourceKey: fmt.Sprintf("eval:%s:%s:%d", hash, original.ID, trial), ReplayOf: original.ID, Trial: trial, Snapshot: candidate(hash), BaseSHA: evalBase,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -149,13 +157,56 @@ func TestAnEvalAddsUpOnlyThePairsWhoseEvalJobEnded(t *testing.T) {
 	if err != nil || len(report.Rows) != 3 || report.Ended != 2 {
 		t.Fatalf("report = %+v, err = %v, want 3 pairs, 2 ended", report, err)
 	}
-	if got := report.Live; got.Succeeded != 1 || got.MergeGateAllows != 0 || got.MedianRunTime == nil || *got.MedianRunTime != 10*time.Minute ||
+	if got := report.Live; got.Jobs != 2 || got.Succeeded != 1 || got.MergeGateAllows != 0 || got.MedianRunTime == nil || *got.MedianRunTime != 10*time.Minute ||
 		got.SpendPerJob == nil || *got.SpendPerJob != 2 {
 		t.Fatalf("live = %+v, want 1 done, a median of 10m and $2 a job from the one that reported a cost, without the slow job", got)
 	}
-	if got := report.Candidate; got.Succeeded != 2 || got.MergeGateAllows != 1 || got.MedianRunTime == nil || *got.MedianRunTime != 2*time.Minute ||
+	if got := report.Candidate; got.Jobs != 2 || got.Succeeded != 2 || got.MergeGateAllows != 1 || got.MedianRunTime == nil || *got.MedianRunTime != 2*time.Minute ||
 		got.SpendPerJob == nil || *got.SpendPerJob != 2 {
 		t.Fatalf("candidate = %+v, want 2 succeeded, 1 the gate allows, a median of 2m and $2 a job", got)
+	}
+}
+
+// The live side counts each job once, and the candidate side each of its
+// trials that ended, so a fraction of each reads right. A trial started later
+// joins its job's rows.
+func TestAnEvalCountsEachJobOnceAndEachTrialThatEnded(t *testing.T) {
+	c := newEvalClock(t)
+	done := createJob(t, c.store, "api:done")
+	c.run(t, done.ID, 10*time.Minute, 100, dollars(2), nil, endedAs(jobs.Done))
+	failed := createJob(t, c.store, "api:failed")
+	c.run(t, failed.ID, 20*time.Minute, 100, dollars(4), nil, endedAs(jobs.Failed))
+
+	firstOfDone := c.trial(t, "hash-1", done, 1)
+	c.run(t, firstOfDone.ID, time.Minute, 50, dollars(1), nil, endedAs(jobs.Done))
+	firstOfFailed := c.trial(t, "hash-1", failed, 1)
+	c.run(t, firstOfFailed.ID, 2*time.Minute, 50, dollars(1), nil, endedAs(jobs.Failed))
+	secondOfDone := c.trial(t, "hash-1", done, 2)
+	c.run(t, secondOfDone.ID, 3*time.Minute, 50, dollars(1), nil,
+		runEnd{State: jobs.PRReady, PRNumber: 9, Shipping: `{"head":"sha"}`, MergeGate: &allowed}.ended())
+	thirdOfDone := c.trial(t, "hash-1", done, 3)
+	c.start(t, thirdOfDone.ID)
+
+	report, err := c.store.insights.Eval(t.Context(), "hash-1")
+	if err != nil || report.Ended != 3 {
+		t.Fatalf("report = %+v, err = %v, want 3 eval jobs ended", report, err)
+	}
+	var rows []string
+	for _, row := range report.Rows {
+		rows = append(rows, fmt.Sprintf("%s %d %s", row.Original.JobID, row.Trial, row.Eval.JobID))
+	}
+	want := []string{
+		fmt.Sprintf("%s 1 %s", done.ID, firstOfDone.ID), fmt.Sprintf("%s 2 %s", done.ID, secondOfDone.ID), fmt.Sprintf("%s 3 %s", done.ID, thirdOfDone.ID),
+		fmt.Sprintf("%s 1 %s", failed.ID, firstOfFailed.ID),
+	}
+	if !slices.Equal(rows, want) {
+		t.Fatalf("rows = %q, want each job's trials together, in order", rows)
+	}
+	if got := report.Live; got.Jobs != 2 || got.Succeeded != 1 || got.SpendPerJob == nil || *got.SpendPerJob != 3 {
+		t.Fatalf("live = %+v, want both jobs once, 1 of them done, at $3 a job", got)
+	}
+	if got := report.Candidate; got.Jobs != 3 || got.Succeeded != 2 || got.MergeGateAllows != 1 {
+		t.Fatalf("candidate = %+v, want the 3 trials that ended, 2 succeeded, 1 the gate allows", got)
 	}
 }
 

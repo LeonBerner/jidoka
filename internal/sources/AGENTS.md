@@ -16,8 +16,9 @@ The intake: every way a job starts.
   `Intake`, not around it. `Schedule` and `Poller` start, reply to and cancel jobs through their
   `Intake`.
 - `Intake.StartEval` makes eval jobs: it checks every job it is asked to replay before it creates
-  any, and an eval's source keys (`eval:<hash>:<job>`) make starting it again a no-op
-  (`eval_test.go`). The candidate's pipeline asks for at least the isolation and every
+  any, and an eval's source keys (`eval:<hash>:<job>:<trial>`) make starting it again start only
+  the trials it lacks (`TestStartEvalReplaysEachJobOncePerTrial`). It makes 1 to 5 trials of each
+  job, and at most 100 eval jobs in all. The candidate's pipeline asks for at least the isolation and every
   `runs_on` label of the current factory's pipeline of that name, so an eval job runs only where
   that pipeline may (`TestStartEvalRefusesACandidateThatWouldRunWhereThePipelineMayNot`). An eval
   that names no job replays the newest jobs of the pipelines the candidate changes

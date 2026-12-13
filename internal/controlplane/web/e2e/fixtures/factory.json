@@ -10400,12 +10400,14 @@
             "jobs": 20,
             "ended": 14,
             "live": {
+              "jobs": 14,
               "succeeded": 11,
               "mergeGateAllows": 9,
               "medianRunTime": "1150s",
               "spendPerJob": 2.8
             },
             "candidate": {
+              "jobs": 14,
               "succeeded": 13,
               "mergeGateAllows": 10,
               "medianRunTime": "1420s",
@@ -10419,12 +10421,14 @@
             "jobs": 30,
             "ended": 30,
             "live": {
+              "jobs": 30,
               "succeeded": 24,
               "mergeGateAllows": 18,
               "medianRunTime": "1320s",
               "spendPerJob": 3.1
             },
             "candidate": {
+              "jobs": 30,
               "succeeded": 27,
               "mergeGateAllows": 21,
               "medianRunTime": "1290s",
@@ -10438,12 +10442,14 @@
             "jobs": 30,
             "ended": 30,
             "live": {
+              "jobs": 30,
               "succeeded": 25,
               "mergeGateAllows": 19,
               "medianRunTime": "1260s",
               "spendPerJob": 2.9
             },
             "candidate": {
+              "jobs": 30,
               "succeeded": 21,
               "mergeGateAllows": 15,
               "medianRunTime": "1100s",
@@ -10462,12 +10468,14 @@
           "jobs": 20,
           "ended": 14,
           "live": {
+            "jobs": 14,
             "succeeded": 11,
             "mergeGateAllows": 9,
             "medianRunTime": "1150s",
             "spendPerJob": 2.8
           },
           "candidate": {
+            "jobs": 14,
             "succeeded": 13,
             "mergeGateAllows": 10,
             "medianRunTime": "1420s",
@@ -10832,12 +10840,14 @@
           "jobs": 30,
           "ended": 30,
           "live": {
+            "jobs": 30,
             "succeeded": 24,
             "mergeGateAllows": 18,
             "medianRunTime": "1320s",
             "spendPerJob": 3.1
           },
           "candidate": {
+            "jobs": 30,
             "succeeded": 27,
             "mergeGateAllows": 21,
             "medianRunTime": "1290s",
@@ -11397,12 +11407,14 @@
           "jobs": 30,
           "ended": 30,
           "live": {
+            "jobs": 30,
             "succeeded": 25,
             "mergeGateAllows": 19,
             "medianRunTime": "1260s",
             "spendPerJob": 2.9
           },
           "candidate": {
+            "jobs": 30,
             "succeeded": 21,
             "mergeGateAllows": 15,
             "medianRunTime": "1100s",

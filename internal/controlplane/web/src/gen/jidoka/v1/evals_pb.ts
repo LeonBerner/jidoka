@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file jidoka/v1/evals.proto.
  */
 export const file_jidoka_v1_evals: GenFile = /*@__PURE__*/
-  fileDesc("ChVqaWRva2EvdjEvZXZhbHMucHJvdG8SCWppZG9rYS52MSLIAQoQU3RhcnRFdmFsUmVxdWVzdBJECg1mYWN0b3J5X2ZpbGVzGAEgAygLMi0uamlkb2thLnYxLlN0YXJ0RXZhbFJlcXVlc3QuRmFjdG9yeUZpbGVzRW50cnkSDwoHam9iX2lkcxgCIAMoCRIZChFjYW5kaWRhdGVfb25fZGlzaxgDIAEoCBINCgVjb3VudBgEIAEoBRozChFGYWN0b3J5RmlsZXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIkQKEVN0YXJ0RXZhbFJlc3BvbnNlEgwKBGV2YWwYASABKAkSIQoEam9icxgCIAMoCzITLmppZG9rYS52MS5FdmFsUGFpciI4CghFdmFsUGFpchIXCg9vcmlnaW5hbF9qb2JfaWQYASABKAkSEwoLZXZhbF9qb2JfaWQYAiABKAkiHgoOR2V0RXZhbFJlcXVlc3QSDAoEZXZhbBgBIAEoCSJZCg9HZXRFdmFsUmVzcG9uc2USHQoEZXZhbBgBIAEoCzIPLmppZG9rYS52MS5FdmFsEicKBHJvd3MYAiADKAsyGS5qaWRva2EudjEuRXZhbENvbXBhcmlzb24iEgoQTGlzdEV2YWxzUmVxdWVzdCIzChFMaXN0RXZhbHNSZXNwb25zZRIeCgVldmFscxgBIAMoCzIPLmppZG9rYS52MS5FdmFsIsQBCgRFdmFsEgwKBG5hbWUYASABKAkSLgoKc3RhcnRlZF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKc3RhcnRlZF9ieRgDIAEoCRIMCgRqb2JzGAQgASgFEg0KBWVuZGVkGAUgASgFEiMKBGxpdmUYBiABKAsyFS5qaWRva2EudjEuRXZhbFRvdGFscxIoCgljYW5kaWRhdGUYByABKAsyFS5qaWRva2EudjEuRXZhbFRvdGFscyKcAQoKRXZhbFRvdGFscxIRCglzdWNjZWVkZWQYASABKAUSGQoRbWVyZ2VfZ2F0ZV9hbGxvd3MYAiABKAUSMgoPbWVkaWFuX3J1bl90aW1lGAMgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uEhoKDXNwZW5kX3Blcl9qb2IYBCABKAFIAIgBAUIQCg5fc3BlbmRfcGVyX2pvYiJgCg5FdmFsQ29tcGFyaXNvbhIoCghvcmlnaW5hbBgBIAEoCzIWLmppZG9rYS52MS5FdmFsT3V0Y29tZRIkCgRldmFsGAIgASgLMhYuamlkb2thLnYxLkV2YWxPdXRjb21lItwBCgtFdmFsT3V0Y29tZRIOCgZqb2JfaWQYASABKAkSIgoFc3RhdGUYAiABKA4yEy5qaWRva2EudjEuSm9iU3RhdGUSDgoGdG9rZW5zGAMgASgDEhEKBGNvc3QYBCABKAFIAIgBARIlCgZjaGFuZ2UYBSABKAsyFS5qaWRva2EudjEuRXZhbENoYW5nZRIZChFtZXJnZV9nYXRlX2FsbG93cxgGIAEoCBIrCghydW5fdGltZRgHIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbkIHCgVfY29zdCJTCgpFdmFsQ2hhbmdlEhAKCGJhc2Vfc2hhGAEgASgJEg0KBWZpbGVzGAIgASgDEhEKCWFkZGl0aW9ucxgDIAEoAxIRCglkZWxldGlvbnMYBCABKAMy9wEKC0V2YWxTZXJ2aWNlEkwKCVN0YXJ0RXZhbBIbLmppZG9rYS52MS5TdGFydEV2YWxSZXF1ZXN0Ghwuamlkb2thLnYxLlN0YXJ0RXZhbFJlc3BvbnNlIgSItRgEEkkKB0dldEV2YWwSGS5qaWRva2EudjEuR2V0RXZhbFJlcXVlc3QaGi5qaWRva2EudjEuR2V0RXZhbFJlc3BvbnNlIgeQAgGItRgCEk8KCUxpc3RFdmFscxIbLmppZG9rYS52MS5MaXN0RXZhbHNSZXF1ZXN0Ghwuamlkb2thLnYxLkxpc3RFdmFsc1Jlc3BvbnNlIgeQAgGItRgCQjVaM2dpdGh1Yi5jb20vTGVvbkJlcm5lci9qaWRva2EvYXBpL2ppZG9rYS92MTtqaWRva2F2MWIGcHJvdG8z", [file_google_protobuf_duration, file_google_protobuf_timestamp, file_jidoka_v1_access, file_jidoka_v1_jobs]);
+  fileDesc("ChVqaWRva2EvdjEvZXZhbHMucHJvdG8SCWppZG9rYS52MSLYAQoQU3RhcnRFdmFsUmVxdWVzdBJECg1mYWN0b3J5X2ZpbGVzGAEgAygLMi0uamlkb2thLnYxLlN0YXJ0RXZhbFJlcXVlc3QuRmFjdG9yeUZpbGVzRW50cnkSDwoHam9iX2lkcxgCIAMoCRIZChFjYW5kaWRhdGVfb25fZGlzaxgDIAEoCBINCgVjb3VudBgEIAEoBRIOCgZ0cmlhbHMYBSABKAUaMwoRRmFjdG9yeUZpbGVzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJEChFTdGFydEV2YWxSZXNwb25zZRIMCgRldmFsGAEgASgJEiEKBGpvYnMYAiADKAsyEy5qaWRva2EudjEuRXZhbFBhaXIiRwoIRXZhbFBhaXISFwoPb3JpZ2luYWxfam9iX2lkGAEgASgJEhMKC2V2YWxfam9iX2lkGAIgASgJEg0KBXRyaWFsGAMgASgFIh4KDkdldEV2YWxSZXF1ZXN0EgwKBGV2YWwYASABKAkiWQoPR2V0RXZhbFJlc3BvbnNlEh0KBGV2YWwYASABKAsyDy5qaWRva2EudjEuRXZhbBInCgRyb3dzGAIgAygLMhkuamlkb2thLnYxLkV2YWxDb21wYXJpc29uIhIKEExpc3RFdmFsc1JlcXVlc3QiMwoRTGlzdEV2YWxzUmVzcG9uc2USHgoFZXZhbHMYASADKAsyDy5qaWRva2EudjEuRXZhbCLEAQoERXZhbBIMCgRuYW1lGAEgASgJEi4KCnN0YXJ0ZWRfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCnN0YXJ0ZWRfYnkYAyABKAkSDAoEam9icxgEIAEoBRINCgVlbmRlZBgFIAEoBRIjCgRsaXZlGAYgASgLMhUuamlkb2thLnYxLkV2YWxUb3RhbHMSKAoJY2FuZGlkYXRlGAcgASgLMhUuamlkb2thLnYxLkV2YWxUb3RhbHMiqgEKCkV2YWxUb3RhbHMSEQoJc3VjY2VlZGVkGAEgASgFEhkKEW1lcmdlX2dhdGVfYWxsb3dzGAIgASgFEjIKD21lZGlhbl9ydW5fdGltZRgDIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbhIaCg1zcGVuZF9wZXJfam9iGAQgASgBSACIAQESDAoEam9icxgFIAEoBUIQCg5fc3BlbmRfcGVyX2pvYiJvCg5FdmFsQ29tcGFyaXNvbhIoCghvcmlnaW5hbBgBIAEoCzIWLmppZG9rYS52MS5FdmFsT3V0Y29tZRIkCgRldmFsGAIgASgLMhYuamlkb2thLnYxLkV2YWxPdXRjb21lEg0KBXRyaWFsGAMgASgFItwBCgtFdmFsT3V0Y29tZRIOCgZqb2JfaWQYASABKAkSIgoFc3RhdGUYAiABKA4yEy5qaWRva2EudjEuSm9iU3RhdGUSDgoGdG9rZW5zGAMgASgDEhEKBGNvc3QYBCABKAFIAIgBARIlCgZjaGFuZ2UYBSABKAsyFS5qaWRva2EudjEuRXZhbENoYW5nZRIZChFtZXJnZV9nYXRlX2FsbG93cxgGIAEoCBIrCghydW5fdGltZRgHIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbkIHCgVfY29zdCJTCgpFdmFsQ2hhbmdlEhAKCGJhc2Vfc2hhGAEgASgJEg0KBWZpbGVzGAIgASgDEhEKCWFkZGl0aW9ucxgDIAEoAxIRCglkZWxldGlvbnMYBCABKAMy9wEKC0V2YWxTZXJ2aWNlEkwKCVN0YXJ0RXZhbBIbLmppZG9rYS52MS5TdGFydEV2YWxSZXF1ZXN0Ghwuamlkb2thLnYxLlN0YXJ0RXZhbFJlc3BvbnNlIgSItRgEEkkKB0dldEV2YWwSGS5qaWRva2EudjEuR2V0RXZhbFJlcXVlc3QaGi5qaWRva2EudjEuR2V0RXZhbFJlc3BvbnNlIgeQAgGItRgCEk8KCUxpc3RFdmFscxIbLmppZG9rYS52MS5MaXN0RXZhbHNSZXF1ZXN0Ghwuamlkb2thLnYxLkxpc3RFdmFsc1Jlc3BvbnNlIgeQAgGItRgCQjVaM2dpdGh1Yi5jb20vTGVvbkJlcm5lci9qaWRva2EvYXBpL2ppZG9rYS92MTtqaWRva2F2MWIGcHJvdG8z", [file_google_protobuf_duration, file_google_protobuf_timestamp, file_jidoka_v1_access, file_jidoka_v1_jobs]);
 
 /**
  * StartEvalRequest is a candidate factory and the past jobs to replay with it.
@@ -55,6 +55,15 @@ export type StartEvalRequest = Message<"jidoka.v1.StartEvalRequest"> & {
    * @generated from field: int32 count = 4;
    */
   count: number;
+
+  /**
+   * trials is how many eval jobs replay each job: 1 to 5, and 1 when it is 0.
+   * The jobs times the trials is at most 100. Each eval job is a trial,
+   * numbered from 1.
+   *
+   * @generated from field: int32 trials = 5;
+   */
+  trials: number;
 };
 
 /**
@@ -78,8 +87,8 @@ export type StartEvalResponse = Message<"jidoka.v1.StartEvalResponse"> & {
   eval: string;
 
   /**
-   * jobs pairs each job replayed with the eval job that replays it, in the
-   * order they were named or picked.
+   * jobs pairs each job replayed with each eval job that replays it, in the
+   * order the jobs were named or picked, then by trial.
    *
    * @generated from field: repeated jidoka.v1.EvalPair jobs = 2;
    */
@@ -94,7 +103,7 @@ export const StartEvalResponseSchema: GenMessage<StartEvalResponse> = /*@__PURE_
   messageDesc(file_jidoka_v1_evals, 1);
 
 /**
- * EvalPair is a past job and the eval job that replays it.
+ * EvalPair is a past job and an eval job that replays it.
  *
  * @generated from message jidoka.v1.EvalPair
  */
@@ -112,6 +121,13 @@ export type EvalPair = Message<"jidoka.v1.EvalPair"> & {
    * @generated from field: string eval_job_id = 2;
    */
   evalJobId: string;
+
+  /**
+   * trial is which of the job's replays in the eval the eval job is, from 1.
+   *
+   * @generated from field: int32 trial = 3;
+   */
+  trial: number;
 };
 
 /**
@@ -143,8 +159,9 @@ export const GetEvalRequestSchema: GenMessage<GetEvalRequest> = /*@__PURE__*/
   messageDesc(file_jidoka_v1_evals, 3);
 
 /**
- * GetEvalResponse is the eval and its comparison, one row for each eval job,
- * oldest first.
+ * GetEvalResponse is the eval and its comparison, one row for each eval job.
+ * The rows keep each job's trials together, in the order the jobs were first
+ * replayed, and by trial.
  *
  * @generated from message jidoka.v1.GetEvalResponse
  */
@@ -209,8 +226,8 @@ export const ListEvalsResponseSchema: GenMessage<ListEvalsResponse> = /*@__PURE_
 
 /**
  * Eval is one eval: its name, who started it and when, how far it got, and
- * each side's totals over the pairs whose eval job has ended, so both sides
- * count the same jobs.
+ * each side's totals over the eval jobs that ended: each of them on the
+ * candidate's side, and each job they replay once on the live side.
  *
  * @generated from message jidoka.v1.Eval
  */
@@ -252,14 +269,14 @@ export type Eval = Message<"jidoka.v1.Eval"> & {
   ended: number;
 
   /**
-   * live adds up the jobs replayed by the pairs that ended.
+   * live adds up the jobs that an eval job that ended replays, each once.
    *
    * @generated from field: jidoka.v1.EvalTotals live = 6;
    */
   live?: EvalTotals | undefined;
 
   /**
-   * candidate adds up the eval jobs of the pairs that ended.
+   * candidate adds up the eval jobs that ended.
    *
    * @generated from field: jidoka.v1.EvalTotals candidate = 7;
    */
@@ -312,6 +329,14 @@ export type EvalTotals = Message<"jidoka.v1.EvalTotals"> & {
    * @generated from field: optional double spend_per_job = 4;
    */
   spendPerJob?: number | undefined;
+
+  /**
+   * jobs counts the jobs added up, which succeeded and merge_gate_allows are
+   * out of.
+   *
+   * @generated from field: int32 jobs = 5;
+   */
+  jobs: number;
 };
 
 /**
@@ -322,7 +347,7 @@ export const EvalTotalsSchema: GenMessage<EvalTotals> = /*@__PURE__*/
   messageDesc(file_jidoka_v1_evals, 8);
 
 /**
- * EvalComparison is a past job beside the eval job that replayed it.
+ * EvalComparison is a past job beside an eval job that replayed it.
  *
  * @generated from message jidoka.v1.EvalComparison
  */
@@ -340,6 +365,13 @@ export type EvalComparison = Message<"jidoka.v1.EvalComparison"> & {
    * @generated from field: jidoka.v1.EvalOutcome eval = 2;
    */
   eval?: EvalOutcome | undefined;
+
+  /**
+   * trial is which of the job's replays in the eval the eval job is, from 1.
+   *
+   * @generated from field: int32 trial = 3;
+   */
+  trial: number;
 };
 
 /**
@@ -473,8 +505,9 @@ export const EvalChangeSchema: GenMessage<EvalChange> = /*@__PURE__*/
  */
 export const EvalService: GenService<{
   /**
-   * StartEval creates an eval job for each job named, with the same prompt,
-   * repository, pipeline, inputs and overrides. With no job named, it picks the
+   * StartEval creates an eval job for each trial of each job named, with the
+   * same prompt, repository, pipeline, inputs and overrides. With no job named,
+   * it picks the
    * newest jobs of the pipelines the candidate changes that are done, have a
    * pull request ready or failed, leaving out eval jobs and jobs none of whose
    * runs got as far as a checkout. It checks every job before it creates any,
@@ -486,7 +519,7 @@ export const EvalService: GenService<{
    * FAILED_PRECONDITION when it has no job to pick, and, for a candidate on
    * disk, when the factory directory matches the loaded factory or the control
    * plane runs as separate processes. Starting the same eval again starts no
-   * second eval job for a job it already replays.
+   * second eval job for a trial of a job it already replays.
    *
    * It needs ACCESS_ADMIN, because the candidate's scripts run on runners with
    * each repository's token, as a reload would let them.

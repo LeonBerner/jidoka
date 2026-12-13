@@ -50,12 +50,12 @@ func TestAnEvalStartsReplaysAndReportsThem(t *testing.T) {
 	original := f.assign(t, "eval-original")
 	f.finishWithChange(t, original.ID, base)
 
-	started, err := f.evalClient().StartEval(t.Context(), withToken(connect.NewRequest(&jidokav1.StartEvalRequest{FactoryFiles: candidateFiles, JobIds: []string{original.ID}}), f.token))
+	started, err := f.evalClient().StartEval(t.Context(), withToken(connect.NewRequest(&jidokav1.StartEvalRequest{FactoryFiles: candidateFiles, JobIds: []string{original.ID}, Trials: 2}), f.token))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if started.Msg.Eval == "" || len(started.Msg.Jobs) != 1 || started.Msg.Jobs[0].OriginalJobId != original.ID {
-		t.Fatalf("started = %+v", started.Msg)
+	if started.Msg.Eval == "" || len(started.Msg.Jobs) != 2 || started.Msg.Jobs[0].OriginalJobId != original.ID || started.Msg.Jobs[0].Trial != 1 || started.Msg.Jobs[1].Trial != 2 {
+		t.Fatalf("started = %+v, want 2 trials of the job", started.Msg)
 	}
 	replay, err := f.store.Job(t.Context(), started.Msg.Jobs[0].EvalJobId)
 	if err != nil || !replay.Eval || replay.BaseSHA != base {
@@ -63,13 +63,16 @@ func TestAnEvalStartsReplaysAndReportsThem(t *testing.T) {
 	}
 
 	report, err := f.evalClient().GetEval(t.Context(), withToken(connect.NewRequest(&jidokav1.GetEvalRequest{Eval: started.Msg.Eval}), f.token))
-	if err != nil || len(report.Msg.Rows) != 1 {
-		t.Fatalf("report = %+v, err = %v", report, err)
+	if err != nil || len(report.Msg.Rows) != 2 || report.Msg.Rows[1].Trial != 2 {
+		t.Fatalf("report = %+v, err = %v, want a row for each trial", report, err)
 	}
-	if got := report.Msg.Eval; got.GetName() != started.Msg.Eval || got.GetJobs() != 1 || got.GetEnded() != 0 || got.GetLive().GetSucceeded() != 0 {
-		t.Fatalf("eval = %+v, want one job, still queued, so no totals yet", got)
+	if got := report.Msg.Eval; got.GetName() != started.Msg.Eval || got.GetJobs() != 2 || got.GetEnded() != 0 || got.GetLive().GetJobs() != 0 || got.GetCandidate().GetJobs() != 0 {
+		t.Fatalf("eval = %+v, want two eval jobs, still queued, so no totals yet", got)
 	}
 	row := report.Msg.Rows[0]
+	if row.Trial != 1 {
+		t.Fatalf("the first row is trial %d, want 1", row.Trial)
+	}
 	if got := row.Original; got.JobId != original.ID || got.State != jidokav1.JobState_JOB_STATE_DONE || got.Tokens != 700 || got.RunTime == nil ||
 		got.Change.GetBaseSha() != base || got.Change.GetFiles() != 2 || got.Change.GetAdditions() != 30 || got.Change.GetDeletions() != 5 {
 		t.Fatalf("original = %+v", got)

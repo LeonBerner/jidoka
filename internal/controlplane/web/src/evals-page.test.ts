@@ -5,7 +5,7 @@ import { expect, onTestFinished, test, vi } from "vitest";
 import React, { act } from "react";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { EvalsPage } from "@/evals/evals-page";
-import { comparisonRows } from "@/evals/evals";
+import { comparisonRows, countedLine, succeededLine } from "@/evals/evals";
 import { EvalSchema, EvalService, JobState, PipelineService, type GetEvalResponseSchema } from "./test-fixtures";
 import { connectFailure, mockApi } from "./test-api";
 import { eventually, found, query, queryAll, render } from "./test-dom";
@@ -20,8 +20,8 @@ const running: EvalInit = {
   startedBy: "alice",
   jobs: 3,
   ended: 2,
-  live: { succeeded: 1, mergeGateAllows: 1, medianRunTime: { seconds: 1150n }, spendPerJob: 2.8 },
-  candidate: { succeeded: 2, mergeGateAllows: 1, medianRunTime: { seconds: 1420n }, spendPerJob: 3.35 },
+  live: { jobs: 2, succeeded: 1, mergeGateAllows: 1, medianRunTime: { seconds: 1150n }, spendPerJob: 2.8 },
+  candidate: { jobs: 2, succeeded: 2, mergeGateAllows: 1, medianRunTime: { seconds: 1420n }, spendPerJob: 3.35 },
 };
 const finished: EvalInit = {
   name: "c41d9e0a5b6c7d8e",
@@ -29,8 +29,8 @@ const finished: EvalInit = {
   startedBy: "bob",
   jobs: 4,
   ended: 4,
-  live: { succeeded: 3 },
-  candidate: { succeeded: 2 },
+  live: { jobs: 4, succeeded: 3 },
+  candidate: { jobs: 4, succeeded: 2 },
 };
 const runningReport: Report = {
   eval: running,
@@ -133,8 +133,22 @@ test("with no eval yet the page says what one is, and a replay that has not ende
   expect(document.querySelector("[data-eval-comparison]")).toBeNull();
 });
 
+test("with trials, each side counts out of its own jobs and the change is in percentage points", () => {
+  const trials = create(EvalSchema, {
+    ...running, jobs: 6, ended: 6,
+    live: { ...running.live, jobs: 2, succeeded: 1, mergeGateAllows: 1 },
+    candidate: { ...running.candidate, jobs: 6, succeeded: 5, mergeGateAllows: 2 },
+  });
+  expect(comparisonRows(trials).slice(0, 2).map(row => [row.live, row.candidate, row.change])).toStrictEqual([
+    ["1 of 2", "5 of 6", "+33 pts"],
+    ["1 of 2", "2 of 6", "−17 pts"],
+  ]);
+  expect(succeededLine(trials)).toBe("1 of 2 → 5 of 6");
+  expect(countedLine(trials)).toBe("The live factory counts each of the 2 jobs with a replay that ended, and the candidate each of those 6 replays.");
+});
+
 test("a side with no run or no cost says so, and the change is left blank", () => {
-  const rows = comparisonRows(create(EvalSchema, { ...running, candidate: { succeeded: 0, mergeGateAllows: 0 } }));
+  const rows = comparisonRows(create(EvalSchema, { ...running, candidate: { jobs: 2, succeeded: 0, mergeGateAllows: 0 } }));
   expect(rows.slice(2).map(row => [row.candidate, row.change])).toStrictEqual([["None yet", ""], ["None reported", ""]]);
   expect(rows[0].change).toBe("−1");
 });

@@ -1,6 +1,7 @@
 package insights
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"time"
@@ -35,14 +36,18 @@ type EvalJob struct {
 	Change *runnerv1.Change `json:"change,omitempty"`
 }
 
-// EvalRow is a past job beside the eval job that replayed it.
+// EvalRow is a past job beside an eval job that replayed it, and Trial which
+// of the job's replays in the eval it is, from 1.
 type EvalRow struct {
 	Original EvalJob `json:"original"`
 	Eval     EvalJob `json:"eval"`
+	Trial    int     `json:"trial"`
 }
 
 // EvalTotals adds up one side of an eval.
 type EvalTotals struct {
+	// Jobs counts the jobs it adds up.
+	Jobs int `json:"jobs"`
 	// Succeeded counts the jobs that are done or have a pull request ready.
 	Succeeded int `json:"succeeded"`
 	// MergeGateAllows counts the jobs the merge gate would let Jidoka merge.
@@ -55,8 +60,9 @@ type EvalTotals struct {
 }
 
 // EvalReport is an eval: who started it and when, how far it got, each side's
-// totals, and each job it replayed beside its replay, oldest replay first. Hash
-// names it: its candidate factory's snapshot.
+// totals, and each job it replayed beside each of its replays. The rows keep
+// each job's replays together, in the order the jobs were first replayed, and
+// by trial. Hash names it: its candidate factory's snapshot.
 type EvalReport struct {
 	Hash string `json:"hash"`
 	// StartedAt is when its first eval job was made, and StartedBy who made it.
@@ -65,8 +71,8 @@ type EvalReport struct {
 	// Ended counts the eval jobs that are no longer working or waiting. The
 	// eval runs while it is less than the rows.
 	Ended int `json:"ended"`
-	// Live adds up the jobs replayed, and Candidate their eval jobs, over the
-	// pairs whose eval job ended, so both sides count the same jobs.
+	// Candidate adds up the eval jobs that ended, and Live the jobs they
+	// replayed, each once however many of its trials ended.
 	Live      EvalTotals `json:"live"`
 	Candidate EvalTotals `json:"candidate"`
 	Rows      []EvalRow  `json:"rows"`
@@ -115,12 +121,27 @@ func (in *Insights) evals(ctx context.Context, hashes []string) ([]EvalReport, e
 		if len(report.Rows) == 0 {
 			report.StartedAt, report.StartedBy = replay.CreatedAt, replay.CreatedBy
 		}
-		report.Rows = append(report.Rows, EvalRow{Original: did[replay.ReplayOf], Eval: did[replay.ID]})
+		report.Rows = append(report.Rows, EvalRow{Original: did[replay.ReplayOf], Eval: did[replay.ID], Trial: replay.Trial})
 	}
 	for i := range reports {
+		reports[i].groupByJob()
 		reports[i].addUp()
 	}
 	return reports, nil
+}
+
+// groupByJob keeps each job's rows together, by trial, where its oldest replay
+// is: a trial added by starting the eval again joins its job.
+func (r *EvalReport) groupByJob() {
+	first := map[string]int{}
+	for i, row := range r.Rows {
+		if _, seen := first[row.Original.JobID]; !seen {
+			first[row.Original.JobID] = i
+		}
+	}
+	slices.SortStableFunc(r.Rows, func(a, b EvalRow) int {
+		return cmp.Or(cmp.Compare(first[a.Original.JobID], first[b.Original.JobID]), cmp.Compare(a.Trial, b.Trial))
+	})
 }
 
 // evalJobs says what each of ids did in its first turn. A deleted job has no
@@ -179,12 +200,19 @@ func (in *Insights) evalJobs(ctx context.Context, ids []string) (map[string]Eval
 	return did, nil
 }
 
-// addUp counts the eval jobs that ended, and adds up each side of their pairs.
+// addUp counts the eval jobs that ended and adds them up, and adds up the jobs
+// they replayed, each once.
 func (r *EvalReport) addUp() {
 	var live, candidate []EvalJob
+	counted := map[string]bool{}
 	for _, row := range r.Rows {
-		if !row.Eval.State.InTurn() {
-			live, candidate = append(live, row.Original), append(candidate, row.Eval)
+		if row.Eval.State.InTurn() {
+			continue
+		}
+		candidate = append(candidate, row.Eval)
+		if !counted[row.Original.JobID] {
+			counted[row.Original.JobID] = true
+			live = append(live, row.Original)
 		}
 	}
 	r.Ended = len(candidate)
@@ -192,7 +220,7 @@ func (r *EvalReport) addUp() {
 }
 
 func evalTotals(side []EvalJob) EvalTotals {
-	var totals EvalTotals
+	totals := EvalTotals{Jobs: len(side)}
 	var runTimes []int64
 	var spent float64
 	costed := 0

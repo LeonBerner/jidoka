@@ -43,8 +43,9 @@ const (
 
 // EvalServiceClient is a client for the jidoka.v1.EvalService service.
 type EvalServiceClient interface {
-	// StartEval creates an eval job for each job named, with the same prompt,
-	// repository, pipeline, inputs and overrides. With no job named, it picks the
+	// StartEval creates an eval job for each trial of each job named, with the
+	// same prompt, repository, pipeline, inputs and overrides. With no job named,
+	// it picks the
 	// newest jobs of the pipelines the candidate changes that are done, have a
 	// pull request ready or failed, leaving out eval jobs and jobs none of whose
 	// runs got as far as a checkout. It checks every job before it creates any,
@@ -56,7 +57,7 @@ type EvalServiceClient interface {
 	// FAILED_PRECONDITION when it has no job to pick, and, for a candidate on
 	// disk, when the factory directory matches the loaded factory or the control
 	// plane runs as separate processes. Starting the same eval again starts no
-	// second eval job for a job it already replays.
+	// second eval job for a trial of a job it already replays.
 	//
 	// It needs ACCESS_ADMIN, because the candidate's scripts run on runners with
 	// each repository's token, as a reload would let them.
@@ -127,8 +128,9 @@ func (c *evalServiceClient) ListEvals(ctx context.Context, req *connect.Request[
 
 // EvalServiceHandler is an implementation of the jidoka.v1.EvalService service.
 type EvalServiceHandler interface {
-	// StartEval creates an eval job for each job named, with the same prompt,
-	// repository, pipeline, inputs and overrides. With no job named, it picks the
+	// StartEval creates an eval job for each trial of each job named, with the
+	// same prompt, repository, pipeline, inputs and overrides. With no job named,
+	// it picks the
 	// newest jobs of the pipelines the candidate changes that are done, have a
 	// pull request ready or failed, leaving out eval jobs and jobs none of whose
 	// runs got as far as a checkout. It checks every job before it creates any,
@@ -140,7 +142,7 @@ type EvalServiceHandler interface {
 	// FAILED_PRECONDITION when it has no job to pick, and, for a candidate on
 	// disk, when the factory directory matches the loaded factory or the control
 	// plane runs as separate processes. Starting the same eval again starts no
-	// second eval job for a job it already replays.
+	// second eval job for a trial of a job it already replays.
 	//
 	// It needs ACCESS_ADMIN, because the candidate's scripts run on runners with
 	// each repository's token, as a reload would let them.

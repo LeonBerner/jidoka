@@ -50,7 +50,7 @@ func TestAnEvalReplaysAJobWithACandidateFactoryAndNeverMerges(t *testing.T) {
 	writeFile(t, implement, readFile(t, implement)+"\nCANDIDATE MARKER: keep the change small.\n", 0o600)
 
 	started := s.jidokaCLI(t, "eval", "start", "--factory", candidate, original.Id)
-	name := regexp.MustCompile(`Started eval ([0-9a-f]{64}) with 1 job`).FindStringSubmatch(started)
+	name := regexp.MustCompile(`Started eval ([0-9a-f]{64}) with 1 eval job:`).FindStringSubmatch(started)
 	if name == nil {
 		t.Fatalf("eval start printed:\n%s", started)
 	}
@@ -87,14 +87,14 @@ func TestAnEvalReplaysAJobWithACandidateFactoryAndNeverMerges(t *testing.T) {
 		}
 	}
 	for _, want := range []string{
-		"Eval " + name[1] + ": 1 job",
-		original.Id, replay.ID,
+		"Eval " + name[1] + ": 1 eval job",
+		original.Id + " 1 " + replay.ID,
 		"done → done",
 		"120 → 120",
 		"$0.25 → $0.25",
 		"+1 -0 in 1 file → +1 -0 in 1 file",
-		"over the 1 pair whose eval job ended",
-		"Succeeded 1 → 1",
+		"Live factory (1 job) → candidate (1 eval job that ended):",
+		"Succeeded 1/1 → 1/1",
 	} {
 		if !strings.Contains(strings.Join(strings.Fields(report), " "), want) {
 			t.Fatalf("the report lacks %q:\n%s", want, report)

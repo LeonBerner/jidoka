@@ -74,6 +74,7 @@ type Job struct {
 	Replied             int64
 	MergedBy            string
 	MergedByUser        string
+	Trial               int64
 }
 
 type JobEvent struct {

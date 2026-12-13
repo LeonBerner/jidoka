@@ -36,21 +36,23 @@ func newEvalCommand(options *commandOptions) *cobra.Command {
 	command.PersistentFlags().StringVar(&token, "token", "", "operator API token (default $JIDOKA_TOKEN or local database)")
 
 	var factoryDir string
-	var count int32
+	var count, trials int32
 	start := &cobra.Command{
 		Use:   "start [JOB_ID...]",
 		Short: "Replay jobs with the factory on disk",
 		Long: "Replay each job with the candidate factory: the factory directory of config.yaml as it is on disk now, " +
 			"or --factory. With no job named, the control plane replays the --count newest jobs that are done, have a " +
-			"pull request ready or failed, of the pipelines the candidate changes. Its files are checked here first, " +
-			"and the control plane checks every job before it starts any. It prints the eval's name, for jidoka eval report.",
+			"pull request ready or failed, of the pipelines the candidate changes. With --trials, it replays each job " +
+			"that many times, each replay a trial of its own. Its files are checked here first, and the control plane " +
+			"checks every job before it starts any. Starting the same eval again starts only the trials it lacks. It " +
+			"prints the eval's name, for jidoka eval report.",
 		RunE: func(cmd *cobra.Command, jobIDs []string) error {
 			files, err := candidateFiles(options, factoryDir)
 			if err != nil {
 				return err
 			}
 			return withEvalService(cmd.Context(), options, serverURL, token, func(client jidokav1connect.EvalServiceClient, plane controlPlane) error {
-				request := connect.NewRequest(&jidokav1.StartEvalRequest{FactoryFiles: files, JobIds: jobIDs, Count: count})
+				request := connect.NewRequest(&jidokav1.StartEvalRequest{FactoryFiles: files, JobIds: jobIDs, Count: count, Trials: trials})
 				plane.authorize(request)
 				response, err := client.StartEval(cmd.Context(), request)
 				if err != nil {
@@ -63,13 +65,15 @@ func newEvalCommand(options *commandOptions) *cobra.Command {
 	}
 	start.Flags().StringVar(&factoryDir, "factory", "", "candidate factory directory (default: the factory of config.yaml)")
 	start.Flags().Int32Var(&count, "count", 20, "with no job named, how many jobs to replay, from 1 to 100")
+	start.Flags().Int32Var(&trials, "trials", 1, "how many times to replay each job, from 1 to 5; the jobs times the trials is at most 100")
 
 	var wait bool
 	report := &cobra.Command{
 		Use:   "report EVAL",
 		Short: "Compare each job an eval replayed with its replay",
-		Long: "Print one row for each job the eval replayed, with its outcome, tokens, cost and diff size beside its " +
-			"eval job's, and the totals. With --wait it first waits until no eval job is queued or running.",
+		Long: "Print one row for each eval job, each trial of a job on a row of its own, with the job's outcome, tokens, " +
+			"cost and diff size beside its eval job's, and the totals. With --wait it first waits until no eval job is " +
+			"queued or running.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// Each look dials again, so a token the command makes for itself
@@ -134,9 +138,9 @@ func withEvalService(ctx context.Context, options *commandOptions, flagURL, flag
 }
 
 func printEvalStarted(out io.Writer, started *jidokav1.StartEvalResponse) {
-	fmt.Fprintf(out, "Started eval %s with %s:\n", started.Eval, evalCount(len(started.Jobs), "job", "jobs"))
+	fmt.Fprintf(out, "Started eval %s with %s:\n", started.Eval, evalCount(len(started.Jobs), "eval job", "eval jobs"))
 	for _, pair := range started.Jobs {
-		fmt.Fprintf(out, "  %s → %s\n", pair.OriginalJobId, pair.EvalJobId)
+		fmt.Fprintf(out, "  %s → %s, trial %d\n", pair.OriginalJobId, pair.EvalJobId, pair.Trial)
 	}
 	fmt.Fprintf(out, "Compare them with: jidoka eval report --wait %s\n", started.Eval)
 }
@@ -152,15 +156,17 @@ func evalGoing(report *jidokav1.GetEvalResponse) bool {
 	return false
 }
 
-// printEvalReport prints one row for each job the eval replayed, each figure as
-// the job's, an arrow, and its eval job's, then the control plane's totals.
+// printEvalReport prints one row for each eval job, each figure as the job's,
+// an arrow, and its eval job's, then the control plane's totals. Each total is
+// a fraction of its side's jobs, since the live side counts each job once and
+// the candidate side each trial.
 func printEvalReport(out io.Writer, report *jidokav1.GetEvalResponse) {
 	eval := report.GetEval()
-	fmt.Fprintf(out, "Eval %s: %s, %d ended\n\n", eval.GetName(), evalCount(int(eval.GetJobs()), "job", "jobs"), eval.GetEnded())
+	fmt.Fprintf(out, "Eval %s: %s, %d ended\n\n", eval.GetName(), evalCount(int(eval.GetJobs()), "eval job", "eval jobs"), eval.GetEnded())
 	table := tabwriter.NewWriter(out, 0, 0, 3, ' ', 0)
-	fmt.Fprintln(table, "JOB\tEVAL JOB\tOUTCOME\tTOKENS\tCOST\tDIFF")
+	fmt.Fprintln(table, "JOB\tTRIAL\tEVAL JOB\tOUTCOME\tTOKENS\tCOST\tDIFF")
 	for _, row := range report.Rows {
-		fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%s\t%s\n", row.Original.GetJobId(), row.Eval.GetJobId(),
+		fmt.Fprintf(table, "%s\t%d\t%s\t%s\t%s\t%s\t%s\n", row.Original.GetJobId(), row.Trial, row.Eval.GetJobId(),
 			evalCompared(evalState(row.Original), evalState(row.Eval)),
 			evalCompared(fmt.Sprint(row.Original.GetTokens()), fmt.Sprint(row.Eval.GetTokens())),
 			evalCompared(evalDollars(row.Original.Cost), evalDollars(row.Eval.Cost)),
@@ -169,16 +175,20 @@ func printEvalReport(out io.Writer, report *jidokav1.GetEvalResponse) {
 	_ = table.Flush()
 
 	live, candidate := eval.GetLive(), eval.GetCandidate()
-	fmt.Fprintf(out, "\nLive factory → candidate, over the %s whose eval job ended:\n", evalCount(int(eval.GetEnded()), "pair", "pairs"))
+	fmt.Fprintf(out, "\nLive factory (%s) → candidate (%s that ended):\n",
+		evalCount(int(live.GetJobs()), "job", "jobs"), evalCount(int(candidate.GetJobs()), "eval job", "eval jobs"))
 	totals := tabwriter.NewWriter(out, 0, 0, 3, ' ', 0)
-	fmt.Fprintf(totals, "  Succeeded\t%s\n", evalCompared(fmt.Sprint(live.GetSucceeded()), fmt.Sprint(candidate.GetSucceeded())))
-	fmt.Fprintf(totals, "  Merge gate allows\t%s\n", evalCompared(fmt.Sprint(live.GetMergeGateAllows()), fmt.Sprint(candidate.GetMergeGateAllows())))
+	fmt.Fprintf(totals, "  Succeeded\t%s\n", evalCompared(evalOutOf(live.GetSucceeded(), live.GetJobs()), evalOutOf(candidate.GetSucceeded(), candidate.GetJobs())))
+	fmt.Fprintf(totals, "  Merge gate allows\t%s\n", evalCompared(evalOutOf(live.GetMergeGateAllows(), live.GetJobs()), evalOutOf(candidate.GetMergeGateAllows(), candidate.GetJobs())))
 	fmt.Fprintf(totals, "  Median run time\t%s\n", evalCompared(evalDuration(live.GetMedianRunTime()), evalDuration(candidate.GetMedianRunTime())))
 	fmt.Fprintf(totals, "  Spend per job\t%s\n", evalCompared(evalDollars(live.SpendPerJob), evalDollars(candidate.SpendPerJob)))
 	_ = totals.Flush()
 }
 
 func evalCompared(before, after string) string { return before + " → " + after }
+
+// evalOutOf is a count of a side's jobs as a fraction of them, such as 3/5.
+func evalOutOf(count, jobs int32) string { return fmt.Sprintf("%d/%d", count, jobs) }
 
 // evalState is a job's state as the job page names it, or deleted.
 func evalState(outcome *jidokav1.EvalOutcome) string {

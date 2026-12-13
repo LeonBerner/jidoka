@@ -201,7 +201,11 @@ under `prompts/`, `skills/` or `projects/` touches every pipeline with an agent 
 to automations alone touches none, so there is nothing to replay. You can also name the jobs:
 `jidoka eval start j_3f9a2c1d7b6e4a00 j_8c1d0e2f4a5b6c7d`.
 
-The control plane starts one **eval job** for each job: the same prompt, repository,
+One replay of a job is one sample: the same agent on the same job can pass one day and fail the
+next. `--trials 3` replays each job three times, and each replay is a **trial** of its own, numbered
+from 1. Trials are 1 to 5, and the jobs times the trials is at most 100.
+
+The control plane starts one **eval job** for each trial of each job: the same prompt, repository,
 pipeline, inputs, overrides and `JIDOKA_MERGE_SHA`, but no `JIDOKA_PARENT_JOB_ID`, because an
 eval job is not a linked job, with the candidate factory for every run, starting from the
 commit the job started from (`JIDOKA_BASE_SHA`). It checks every job first and starts none when
@@ -210,28 +214,30 @@ whose runs got as far as a checkout. A candidate changes what runs, not where: i
 ask for at least the `isolation` and every `runs_on` label of the pipeline of the same name that
 the control plane runs now, and a pipeline the control plane no longer has cannot be replayed.
 Starting the same eval again starts no second eval job for
-a job it already replays. It prints the eval's name, which is the hash of the candidate's
-snapshot.
+a trial it already has, so a rerun with more trials starts only the new ones. It prints the eval's
+name, which is the hash of the candidate's snapshot.
 
-`eval report` prints one row per job, each figure as the original's, an arrow, and the eval
+`eval report` prints one row per eval job, each figure as the original's, an arrow, and the eval
 job's, then each side's totals. `--wait` waits until no eval job is queued or running:
 
 ```text
-Eval 9c1e0d…: 2 jobs, 2 ended
+Eval 9c1e0d…: 3 eval jobs, 3 ended
 
-JOB                  EVAL JOB             OUTCOME             TOKENS            COST            DIFF
-j_3f9a2c1d7b6e4a00   j_51d2a8e09c3b7f41   done → pr_ready     48210 → 31877     $1.92 → $1.10   +88 -12 in 3 files → +61 -4 in 2 files
-j_8c1d0e2f4a5b6c7d   j_a07e44b1d9026c3e   failed → pr_ready   102400 → 88310    $4.10 → $3.52   +0 -0 in 0 files → +140 -9 in 5 files
+JOB                  TRIAL   EVAL JOB             OUTCOME             TOKENS            COST            DIFF
+j_3f9a2c1d7b6e4a00   1       j_51d2a8e09c3b7f41   done → pr_ready     48210 → 31877     $1.92 → $1.10   +88 -12 in 3 files → +61 -4 in 2 files
+j_3f9a2c1d7b6e4a00   2       j_c2e9a4f07b1d3e58   done → failed       48210 → 40112     $1.92 → $1.71   +88 -12 in 3 files → +12 -0 in 1 file
+j_8c1d0e2f4a5b6c7d   1       j_a07e44b1d9026c3e   failed → pr_ready   102400 → 88310    $4.10 → $3.52   +0 -0 in 0 files → +140 -9 in 5 files
 
-Live factory → candidate, over the 2 pairs whose eval job ended:
-  Succeeded           1 → 2
-  Merge gate allows   0 → 1
+Live factory (2 jobs) → candidate (3 eval jobs that ended):
+  Succeeded           1/2 → 2/3
+  Merge gate allows   0/2 → 1/3
   Median run time     14m10s → 11m2s
-  Spend per job       $3.01 → $2.31
+  Spend per job       $3.01 → $2.11
 ```
 
-The totals count only the pairs whose eval job has ended, so both sides count the same jobs. A
-job succeeded when it is done or has a pull request ready, and the merge gate allows it when it
+The totals count only the eval jobs that have ended: the candidate's side counts each of them,
+and the live side each job they replay once, whatever its number of trials. So each count is a
+fraction of its own side's jobs. A job succeeded when it is done or has a pull request ready, and the merge gate allows it when it
 approved it with low risk. Tokens, cost, run time and the merge gate count only a job's first
 turn, until it was first no longer working or waiting: an eval job never gets PR Steward or a
 reply, so a later run of the job it replays is left out. A job that ran before Jidoka measured

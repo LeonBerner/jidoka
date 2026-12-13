@@ -13,7 +13,7 @@ import { Section } from "../job/section";
 import { errorText, pollEvery, useRetry } from "../query";
 import { jobHref, shortEvalName } from "../routes";
 import { sentence } from "../settings";
-import { comparisonRows, evalPollMillis, isRunning, pairs, replayedLine, type ComparisonRow, type Pair, type PairSide } from "./evals";
+import { comparisonRows, countedLine, evalPollMillis, isRunning, pairs, replayedLine, type ComparisonRow, type Pair, type PairSide } from "./evals";
 
 const num = "text-right";
 const jobLink = cn("rounded-inner font-mono text-text-primary underline-offset-2 hover:underline", focusRing);
@@ -110,7 +110,7 @@ export function EvalDetail({ name }: { name: string }) {
       </DescriptionList>
       {shown.ended
         ? <>
-          <p className="text-sm text-text-secondary">Both sides count the {shown.ended === 1 ? "job" : `${shown.ended} jobs`} whose replay has ended.</p>
+          <p className="text-sm text-text-secondary">{countedLine(shown)}</p>
           <Comparison rows={comparisonRows(shown)} />
         </>
         : <p className="text-sm text-text-secondary">No replay has ended yet. The table fills in as they end.</p>}

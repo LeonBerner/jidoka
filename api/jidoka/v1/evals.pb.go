@@ -38,7 +38,11 @@ type StartEvalRequest struct {
 	CandidateOnDisk bool `protobuf:"varint,3,opt,name=candidate_on_disk,json=candidateOnDisk,proto3" json:"candidate_on_disk,omitempty"`
 	// count is how many past jobs the control plane picks when job_ids is empty:
 	// 1 to 100, and 20 when it is 0.
-	Count         int32 `protobuf:"varint,4,opt,name=count,proto3" json:"count,omitempty"`
+	Count int32 `protobuf:"varint,4,opt,name=count,proto3" json:"count,omitempty"`
+	// trials is how many eval jobs replay each job: 1 to 5, and 1 when it is 0.
+	// The jobs times the trials is at most 100. Each eval job is a trial,
+	// numbered from 1.
+	Trials        int32 `protobuf:"varint,5,opt,name=trials,proto3" json:"trials,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -101,13 +105,20 @@ func (x *StartEvalRequest) GetCount() int32 {
 	return 0
 }
 
+func (x *StartEvalRequest) GetTrials() int32 {
+	if x != nil {
+		return x.Trials
+	}
+	return 0
+}
+
 // StartEvalResponse names the eval and its jobs.
 type StartEvalResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// eval names the eval, for GetEval.
 	Eval string `protobuf:"bytes,1,opt,name=eval,proto3" json:"eval,omitempty"`
-	// jobs pairs each job replayed with the eval job that replays it, in the
-	// order they were named or picked.
+	// jobs pairs each job replayed with each eval job that replays it, in the
+	// order the jobs were named or picked, then by trial.
 	Jobs          []*EvalPair `protobuf:"bytes,2,rep,name=jobs,proto3" json:"jobs,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -157,13 +168,15 @@ func (x *StartEvalResponse) GetJobs() []*EvalPair {
 	return nil
 }
 
-// EvalPair is a past job and the eval job that replays it.
+// EvalPair is a past job and an eval job that replays it.
 type EvalPair struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// original_job_id is the past job.
 	OriginalJobId string `protobuf:"bytes,1,opt,name=original_job_id,json=originalJobId,proto3" json:"original_job_id,omitempty"`
 	// eval_job_id is the eval job.
-	EvalJobId     string `protobuf:"bytes,2,opt,name=eval_job_id,json=evalJobId,proto3" json:"eval_job_id,omitempty"`
+	EvalJobId string `protobuf:"bytes,2,opt,name=eval_job_id,json=evalJobId,proto3" json:"eval_job_id,omitempty"`
+	// trial is which of the job's replays in the eval the eval job is, from 1.
+	Trial         int32 `protobuf:"varint,3,opt,name=trial,proto3" json:"trial,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -212,6 +225,13 @@ func (x *EvalPair) GetEvalJobId() string {
 	return ""
 }
 
+func (x *EvalPair) GetTrial() int32 {
+	if x != nil {
+		return x.Trial
+	}
+	return 0
+}
+
 // GetEvalRequest names an eval.
 type GetEvalRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -258,8 +278,9 @@ func (x *GetEvalRequest) GetEval() string {
 	return ""
 }
 
-// GetEvalResponse is the eval and its comparison, one row for each eval job,
-// oldest first.
+// GetEvalResponse is the eval and its comparison, one row for each eval job.
+// The rows keep each job's trials together, in the order the jobs were first
+// replayed, and by trial.
 type GetEvalResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// eval is the eval, with each side's totals.
@@ -398,8 +419,8 @@ func (x *ListEvalsResponse) GetEvals() []*Eval {
 }
 
 // Eval is one eval: its name, who started it and when, how far it got, and
-// each side's totals over the pairs whose eval job has ended, so both sides
-// count the same jobs.
+// each side's totals over the eval jobs that ended: each of them on the
+// candidate's side, and each job they replay once on the live side.
 type Eval struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// name is the candidate snapshot's hash, as StartEval returns it.
@@ -413,9 +434,9 @@ type Eval struct {
 	// ended counts its eval jobs that are no longer queued, working or waiting.
 	// The eval runs while ended is less than jobs.
 	Ended int32 `protobuf:"varint,5,opt,name=ended,proto3" json:"ended,omitempty"`
-	// live adds up the jobs replayed by the pairs that ended.
+	// live adds up the jobs that an eval job that ended replays, each once.
 	Live *EvalTotals `protobuf:"bytes,6,opt,name=live,proto3" json:"live,omitempty"`
-	// candidate adds up the eval jobs of the pairs that ended.
+	// candidate adds up the eval jobs that ended.
 	Candidate     *EvalTotals `protobuf:"bytes,7,opt,name=candidate,proto3" json:"candidate,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -516,7 +537,10 @@ type EvalTotals struct {
 	MedianRunTime *durationpb.Duration `protobuf:"bytes,3,opt,name=median_run_time,json=medianRunTime,proto3" json:"median_run_time,omitempty"`
 	// spend_per_job is the mean cost of the jobs that reported one, in US
 	// dollars. It is unset when none did.
-	SpendPerJob   *float64 `protobuf:"fixed64,4,opt,name=spend_per_job,json=spendPerJob,proto3,oneof" json:"spend_per_job,omitempty"`
+	SpendPerJob *float64 `protobuf:"fixed64,4,opt,name=spend_per_job,json=spendPerJob,proto3,oneof" json:"spend_per_job,omitempty"`
+	// jobs counts the jobs added up, which succeeded and merge_gate_allows are
+	// out of.
+	Jobs          int32 `protobuf:"varint,5,opt,name=jobs,proto3" json:"jobs,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -579,13 +603,22 @@ func (x *EvalTotals) GetSpendPerJob() float64 {
 	return 0
 }
 
-// EvalComparison is a past job beside the eval job that replayed it.
+func (x *EvalTotals) GetJobs() int32 {
+	if x != nil {
+		return x.Jobs
+	}
+	return 0
+}
+
+// EvalComparison is a past job beside an eval job that replayed it.
 type EvalComparison struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// original is the past job.
 	Original *EvalOutcome `protobuf:"bytes,1,opt,name=original,proto3" json:"original,omitempty"`
 	// eval is the eval job.
-	Eval          *EvalOutcome `protobuf:"bytes,2,opt,name=eval,proto3" json:"eval,omitempty"`
+	Eval *EvalOutcome `protobuf:"bytes,2,opt,name=eval,proto3" json:"eval,omitempty"`
+	// trial is which of the job's replays in the eval the eval job is, from 1.
+	Trial         int32 `protobuf:"varint,3,opt,name=trial,proto3" json:"trial,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -632,6 +665,13 @@ func (x *EvalComparison) GetEval() *EvalOutcome {
 		return x.Eval
 	}
 	return nil
+}
+
+func (x *EvalComparison) GetTrial() int32 {
+	if x != nil {
+		return x.Trial
+	}
+	return 0
 }
 
 // EvalOutcome is what one job did. Its tokens, cost, merge gate and run time
@@ -818,21 +858,23 @@ var File_jidoka_v1_evals_proto protoreflect.FileDescriptor
 
 const file_jidoka_v1_evals_proto_rawDesc = "" +
 	"\n" +
-	"\x15jidoka/v1/evals.proto\x12\tjidoka.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16jidoka/v1/access.proto\x1a\x14jidoka/v1/jobs.proto\"\x82\x02\n" +
+	"\x15jidoka/v1/evals.proto\x12\tjidoka.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16jidoka/v1/access.proto\x1a\x14jidoka/v1/jobs.proto\"\x9a\x02\n" +
 	"\x10StartEvalRequest\x12R\n" +
 	"\rfactory_files\x18\x01 \x03(\v2-.jidoka.v1.StartEvalRequest.FactoryFilesEntryR\ffactoryFiles\x12\x17\n" +
 	"\ajob_ids\x18\x02 \x03(\tR\x06jobIds\x12*\n" +
 	"\x11candidate_on_disk\x18\x03 \x01(\bR\x0fcandidateOnDisk\x12\x14\n" +
-	"\x05count\x18\x04 \x01(\x05R\x05count\x1a?\n" +
+	"\x05count\x18\x04 \x01(\x05R\x05count\x12\x16\n" +
+	"\x06trials\x18\x05 \x01(\x05R\x06trials\x1a?\n" +
 	"\x11FactoryFilesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"P\n" +
 	"\x11StartEvalResponse\x12\x12\n" +
 	"\x04eval\x18\x01 \x01(\tR\x04eval\x12'\n" +
-	"\x04jobs\x18\x02 \x03(\v2\x13.jidoka.v1.EvalPairR\x04jobs\"R\n" +
+	"\x04jobs\x18\x02 \x03(\v2\x13.jidoka.v1.EvalPairR\x04jobs\"h\n" +
 	"\bEvalPair\x12&\n" +
 	"\x0foriginal_job_id\x18\x01 \x01(\tR\roriginalJobId\x12\x1e\n" +
-	"\veval_job_id\x18\x02 \x01(\tR\tevalJobId\"$\n" +
+	"\veval_job_id\x18\x02 \x01(\tR\tevalJobId\x12\x14\n" +
+	"\x05trial\x18\x03 \x01(\x05R\x05trial\"$\n" +
 	"\x0eGetEvalRequest\x12\x12\n" +
 	"\x04eval\x18\x01 \x01(\tR\x04eval\"e\n" +
 	"\x0fGetEvalResponse\x12#\n" +
@@ -850,17 +892,19 @@ const file_jidoka_v1_evals_proto_rawDesc = "" +
 	"\x04jobs\x18\x04 \x01(\x05R\x04jobs\x12\x14\n" +
 	"\x05ended\x18\x05 \x01(\x05R\x05ended\x12)\n" +
 	"\x04live\x18\x06 \x01(\v2\x15.jidoka.v1.EvalTotalsR\x04live\x123\n" +
-	"\tcandidate\x18\a \x01(\v2\x15.jidoka.v1.EvalTotalsR\tcandidate\"\xd4\x01\n" +
+	"\tcandidate\x18\a \x01(\v2\x15.jidoka.v1.EvalTotalsR\tcandidate\"\xe8\x01\n" +
 	"\n" +
 	"EvalTotals\x12\x1c\n" +
 	"\tsucceeded\x18\x01 \x01(\x05R\tsucceeded\x12*\n" +
 	"\x11merge_gate_allows\x18\x02 \x01(\x05R\x0fmergeGateAllows\x12A\n" +
 	"\x0fmedian_run_time\x18\x03 \x01(\v2\x19.google.protobuf.DurationR\rmedianRunTime\x12'\n" +
-	"\rspend_per_job\x18\x04 \x01(\x01H\x00R\vspendPerJob\x88\x01\x01B\x10\n" +
-	"\x0e_spend_per_job\"p\n" +
+	"\rspend_per_job\x18\x04 \x01(\x01H\x00R\vspendPerJob\x88\x01\x01\x12\x12\n" +
+	"\x04jobs\x18\x05 \x01(\x05R\x04jobsB\x10\n" +
+	"\x0e_spend_per_job\"\x86\x01\n" +
 	"\x0eEvalComparison\x122\n" +
 	"\boriginal\x18\x01 \x01(\v2\x16.jidoka.v1.EvalOutcomeR\boriginal\x12*\n" +
-	"\x04eval\x18\x02 \x01(\v2\x16.jidoka.v1.EvalOutcomeR\x04eval\"\x9a\x02\n" +
+	"\x04eval\x18\x02 \x01(\v2\x16.jidoka.v1.EvalOutcomeR\x04eval\x12\x14\n" +
+	"\x05trial\x18\x03 \x01(\x05R\x05trial\"\x9a\x02\n" +
 	"\vEvalOutcome\x12\x15\n" +
 	"\x06job_id\x18\x01 \x01(\tR\x05jobId\x12)\n" +
 	"\x05state\x18\x02 \x01(\x0e2\x13.jidoka.v1.JobStateR\x05state\x12\x16\n" +
