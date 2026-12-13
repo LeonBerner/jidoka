@@ -87,6 +87,8 @@ type fakeLinear struct {
 	// oldestFirst lists each issue's history oldest first, an order Linear
 	// does not promise against.
 	oldestFirst bool
+	// noReview leaves In Review off every team's board.
+	noReview bool
 }
 
 type fakeReply struct {
@@ -141,7 +143,12 @@ func (f *fakeLinear) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		answer(map[string]any{"issueUpdate": map[string]any{"success": true}})
 		return
 	case strings.Contains(request.Query, "TeamStates"):
-		answer(map[string]any{"issue": map[string]any{"team": map[string]any{"states": map[string]any{"nodes": fakeStates}}}})
+		states := slices.DeleteFunc(slices.Clone(fakeStates), func(state linearState) bool { return f.noReview && state.Name == "In Review" })
+		node := map[string]any{"team": map[string]any{"states": map[string]any{"nodes": states}}}
+		if issue := f.issue(request.Variables["issue"].(string)); issue != nil && strings.Contains(request.Query, "state { type }") {
+			node["state"] = map[string]any{"type": stateType(issue.state)}
+		}
+		answer(map[string]any{"issue": node})
 		return
 	case strings.Contains(request.Query, "query States"):
 		nodes := []map[string]any{}
@@ -1203,7 +1210,8 @@ func TestAClosedPullRequestIsCommentedOnItsIssue(t *testing.T) {
 	if got := p.linear.news("a1"); strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("comments = %v", got)
 	}
-	if got := p.linear.stateOf("a1"); got != "s-progress" {
+	// Closing the pull request only comments: the issue stays where opening it moved it.
+	if got := p.linear.stateOf("a1"); got != "s-review" {
 		t.Fatalf("state = %q", got)
 	}
 }

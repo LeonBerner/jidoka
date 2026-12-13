@@ -327,6 +327,12 @@ func (t *Issues) Comment(ctx context.Context, reference, body, _ string) error {
 	return t.client.comment(ctx, repo, number, body)
 }
 
+// Review comments that Jidoka opened a pull request for the issue. Forgejo
+// has no API for a board's columns, so the issue stays as it is.
+func (t *Issues) Review(ctx context.Context, reference, comment, key string) error {
+	return t.Comment(ctx, reference, comment, key)
+}
+
 // Return takes the in-progress label off and comments, because the job
 // ended with no pull request.
 func (t *Issues) Return(ctx context.Context, reference, comment, _ string) error {

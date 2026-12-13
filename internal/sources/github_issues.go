@@ -413,6 +413,11 @@ func (g *GitHubIssues) Comment(ctx context.Context, issue, body, _ string) error
 	return err
 }
 
+// Review comments that Jidoka opened a pull request for the issue.
+func (g *GitHubIssues) Review(ctx context.Context, issue, comment, key string) error {
+	return g.Comment(ctx, issue, comment, key)
+}
+
 // Return removes the optional in-progress label and comments on the issue when
 // a job finished without opening a pull request.
 func (g *GitHubIssues) Return(ctx context.Context, issue, comment, _ string) error {

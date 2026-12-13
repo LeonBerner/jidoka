@@ -51,6 +51,9 @@ func (r *recordingTracker) Start(_ context.Context, issue, key string) error {
 func (r *recordingTracker) Comment(_ context.Context, issue, body, key string) error {
 	return r.write("comment", issue, body, key)
 }
+func (r *recordingTracker) Review(_ context.Context, issue, comment, key string) error {
+	return r.write("review", issue, comment, key)
+}
 func (r *recordingTracker) Return(_ context.Context, issue, comment, key string) error {
 	return r.write("return", issue, comment, key)
 }
@@ -127,7 +130,7 @@ func TestEveryMilestoneIsOneCallOnTheTracker(t *testing.T) {
 	deliver(t, e)
 
 	calls := linear.made()
-	if got, want := summary(calls), []string{"start issue-1", "comment issue-1", "comment issue-1"}; fmt.Sprint(got) != fmt.Sprint(want) {
+	if got, want := summary(calls), []string{"start issue-1", "comment issue-1", "review issue-1"}; fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("calls = %v, want %v", got, want)
 	}
 	if gate := calls[1].text; !strings.Contains(gate, "Ship it?") || !strings.Contains(gate, "https://jidoka.example.com/#/jobs/"+job.ID) || strings.Contains(gate, "SECRET") {
