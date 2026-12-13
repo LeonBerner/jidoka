@@ -87,7 +87,10 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 			"$JIDOKA_DIR/route.json, the body ends with that route: the playbook it followed, why, the principles that " +
 			"changed a decision and the checks it ran. When the route lists screens, their screenshots in " +
 			"$JIDOKA_DIR/" + ship.ScreenshotsDir + "/ are force-pushed to the ref " + ship.ScreenshotsRef("$JIDOKA_JOB_ID") +
-			" first, and a Screenshots section before the route shows each screen in light and dark.",
+			" first, and a Screenshots section before the route shows each screen in light and dark. When $JIDOKA_ISSUE names " +
+			"the job's issue and the body does not close it yet, a line before them links it: Closes #12, or Fixes ENG-123 for " +
+			"a tracker's issue, so the issue closes when the pull request merges. Into a base that is not the default branch, " +
+			"where the forge ignores a closing keyword, an issue on the forge gets Part of #12 instead.",
 		Args: cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
 			host, repo, err := stepForge("pr open")
@@ -98,6 +101,8 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			base := os.Getenv("JIDOKA_BASE_BRANCH")
+			body = ship.AddIssue(body, os.Getenv("JIDOKA_ISSUE"), base == "" || base == originDefaultBranch(command))
 			control := os.Getenv("JIDOKA_DIR")
 			body = ship.AddScreenshots(command.Context(), body, ship.ScreenshotOptions{
 				Git:     runGit,
@@ -113,7 +118,7 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 			}
 			url, err := ship.OpenPR(command.Context(), host, repo, forge.PRChange{
 				Head:  branch,
-				Base:  os.Getenv("JIDOKA_BASE_BRANCH"),
+				Base:  base,
 				Title: strings.TrimSpace(title),
 				Body:  body,
 			})
@@ -140,6 +145,17 @@ func readBody(path string, options *commandOptions) (string, error) {
 	}
 	body, err := os.ReadFile(path)
 	return string(body), err
+}
+
+// originDefaultBranch is the default branch of the repository the workspace
+// was cloned from, which a clone records as origin/HEAD, or empty when it is
+// not known.
+func originDefaultBranch(command *cobra.Command) string {
+	var stdout strings.Builder
+	if _, err := runGit(command.Context(), &stdout, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"); err != nil {
+		return ""
+	}
+	return strings.TrimPrefix(strings.TrimSpace(stdout.String()), "origin/")
 }
 
 func currentBranch(command *cobra.Command) (string, error) {
