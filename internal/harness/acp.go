@@ -443,7 +443,7 @@ type acpLog struct {
 	// once the turn's background subagents end, but not its commands, which
 	// it reports the end of only to a client that takes JetBrains AIR's
 	// extensions. One still running ends with the adapter.
-	background      map[string]bool
+	background         map[string]bool
 	backgroundCommands []string
 	// message is the agent's message so far. It shows when it ends.
 	messageID string
