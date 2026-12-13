@@ -117,7 +117,9 @@ A `ControlMessage` sets exactly one field.
 runner. A runner never takes a run whose ID is not one. `head_sha` is set only on a
 [merge gate run](adr/0019-the-merge-gate-runs-as-a-run-of-its-own.md): the full commit SHA of
 the pull request head the run judges. The runner gives it to steps as `JIDOKA_HEAD_SHA`,
-refuses a value that is not a full SHA, and saves no checkpoint for the run. `issue` names the
+refuses a value that is not a full SHA, and saves no checkpoint for the run. `replay_pr` is set
+only on an eval job's merge gate run: the number of the pull request that merged the work of the
+job the eval job replays. The runner gives it to steps as `JIDOKA_REPLAY_PR`. `issue` names the
 issue the job works on, as its pull request links it (`#12`, `owner/repo#12` or a tracker's
 identifier such as `ENG-123`), and is absent when it works on none. The runner gives it to
 steps as `JIDOKA_ISSUE`. `warm` asks the runner to start the run from a

@@ -98,3 +98,23 @@ func TestAStepGetsTheIssueItsJobWorksOn(t *testing.T) {
 		}
 	}
 }
+
+// Only a run the control plane gives the replayed job's pull request, an eval
+// job's merge gate run, tells its steps.
+func TestAStepGetsThePullRequestItsEvalJobReplaysOnlyWhenItsRunHasOne(t *testing.T) {
+	for number, want := range map[int]string{7: "JIDOKA_REPLAY_PR=7", 0: ""} {
+		environment, err := stepEnvironment(WorkspaceOptions{Request: runnerv1.RunRequest{JobID: "j_1", ReplayPR: number}, Home: t.TempDir()}, t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got string
+		for _, entry := range environment {
+			if strings.HasPrefix(entry, "JIDOKA_REPLAY_PR=") {
+				got = entry
+			}
+		}
+		if got != want {
+			t.Fatalf("pull request %d gives %q, want %q", number, got, want)
+		}
+	}
+}

@@ -153,6 +153,55 @@ func TestOnlyAnEvalJobsPullRequestIsClosed(t *testing.T) {
 	}
 }
 
+// Only an eval job's merge gate run learns which pull request merged the work
+// of the job it replays, so the agent the eval tries never sees it. A job whose
+// pull request did not merge has none to give.
+func TestOnlyAnEvalJobsMergeGateRunGetsThePullRequestItReplays(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		merged bool
+		want   int
+	}{
+		{name: "merged", merged: true, want: 7},
+		{name: "closed", want: 0},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			e := newSnapshotEngine(t, loadSources(t, sourcesWith(candidatePipeline, "rules")))
+			original := newJob(t, e, "api")
+			fakeForge(e).SetPR("owner/repo", original.Branch(), &forge.PR{Number: 7, Merged: test.merged, Closed: !test.merged})
+			if err := e.Complete(t.Context(), assignRun(t, e).RunID, succeed(runnerv1.OutcomeNoChange, "Done.")); err != nil {
+				t.Fatal(err)
+			}
+			if got := jobOf(t, e, original.ID); got.State != jobs.Done || got.PRNumber != 7 {
+				t.Fatalf("original = %+v, want done with pull request 7", got)
+			}
+			candidate, err := e.Candidate(sourcesWith(candidatePipeline, "rules"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			replay, _, err := e.Store.CreateJob(t.Context(), jobstore.NewJob{
+				Source: jobstore.OriginEval, Repo: "owner/repo", Title: "Title", Body: "THE REQUEST", Agent: "default",
+				CreatedBy: "alice", SourceKey: "eval:replay", Snapshot: candidate.Snapshot, BaseSHA: evalBase, ReplayOf: original.ID, Trial: 1,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			fakeForge(e).SetPR("owner/repo", replay.Branch(), &forge.PR{Number: 42})
+			fakeForge(e).SetPull("owner/repo", &forgetest.Pull{PR: forge.PullRequest{Number: 42, State: forge.PROpen, MergeState: forge.MergeReady, HeadSHA: "sha1"}})
+
+			implement := assignRun(t, e)
+			if implement.ReplayPR != 0 {
+				t.Fatalf("the eval job's first run gets pull request %d, want none", implement.ReplayPR)
+			}
+			opened(t, e, implement)
+			gate := assignRun(t, e)
+			if gate.HeadSHA != "sha1" || gate.ReplayPR != test.want {
+				t.Fatalf("the merge gate run at %q gets pull request %d, want %d", gate.HeadSHA, gate.ReplayPR, test.want)
+			}
+		})
+	}
+}
+
 // lostSnapshot names a snapshot that was never stored.
 type lostSnapshot struct{}
 

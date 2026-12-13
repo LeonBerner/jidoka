@@ -67,7 +67,9 @@ uses it.
 - However a run ends, it reports the `route.json` its agent left (`runRoute`), read through
   `readControlBytes` and checked by `ship.ReportRoute`, or why the file is not valid.
 - A merge gate run (`RunRequest.HeadSHA` set) saves no checkpoint, and its steps get the head
-  as `JIDOKA_HEAD_SHA`. A head that is not a full commit SHA fails the run before any step.
+  as `JIDOKA_HEAD_SHA`. A head that is not a full commit SHA fails the run before any step. An
+  eval job's merge gate run may also carry `RunRequest.ReplayPR`, which its steps get as
+  `JIDOKA_REPLAY_PR`; no other run has it.
 - When a run ends with a git repository in its workspace, `captureChange` reports the committed
   change since the commit the job started from: `RunRequest.BaseSHA` when set, else the merge
   base of `HEAD` and the base branch. A step gets that commit as `JIDOKA_BASE_SHA` and as

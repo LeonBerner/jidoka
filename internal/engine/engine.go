@@ -368,6 +368,10 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 	if err != nil {
 		return nil, e.refuse(ctx, claim.Run.ID, "Jidoka could not read the issue this job works on.")
 	}
+	replayPR, err := e.replayPR(ctx, claim.Job, claim.Run)
+	if err != nil {
+		return nil, e.refuse(ctx, claim.Run.ID, "Jidoka could not read the job this eval job replays.")
+	}
 	var inputs map[string]string
 	if len(claim.Job.Vars) > 0 {
 		inputs = make(map[string]string, len(claim.Job.Vars))
@@ -398,6 +402,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 		BaseBranch:     claim.Job.BaseBranch,
 		BaseSHA:        claim.Job.BaseSHA,
 		HeadSHA:        claim.Run.Head,
+		ReplayPR:       replayPR,
 		Issue:          issue,
 		Vars:           map[string]string{"repo": claim.Job.Repo, "auto_merge": strconv.FormatBool(cfg.autoMerge)},
 		Inputs:         inputs,

@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -268,6 +269,9 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 	}
 	if request.HeadSHA != "" {
 		environment = append(environment, "JIDOKA_HEAD_SHA="+request.HeadSHA)
+	}
+	if request.ReplayPR > 0 {
+		environment = append(environment, "JIDOKA_REPLAY_PR="+strconv.Itoa(request.ReplayPR))
 	}
 	if request.Issue != "" {
 		environment = append(environment, "JIDOKA_ISSUE="+request.Issue)
