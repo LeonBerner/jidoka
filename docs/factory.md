@@ -1073,6 +1073,7 @@ Step names are letters, digits, hyphens and underscores, and are unique in a pip
 | `JIDOKA_BASE_REF` | `$JIDOKA_BASE_SHA` when it is set, else `origin/<base_branch>` when `base_branch` is set, otherwise `origin/HEAD` |
 | `JIDOKA_BASE_SHA` | The commit an [eval job](configuration.md#trying-a-factory-change-on-past-jobs) starts from, set only on eval jobs. `jidoka checkout` ends the clone there, and a checkout script branches from it and fetches nothing later (the shipped `checkout.sh` does) |
 | `JIDOKA_HEAD_SHA` | The pull request head a [merge gate run](#merge-gate-and-policy) judges, set only in that run. A checkout script switches the job's branch to it (the shipped `checkout.sh` does) |
+| `JIDOKA_REPLAY_PR` | The number of the merged pull request of the job an eval job replays, set only in the eval job's merge gate run. `jidoka holdout` fetches its [held-out tests](configuration.md#held-out-tests) from it |
 | `JIDOKA_JOB_ID` | The job's ID |
 | `JIDOKA_ISSUE` | The issue the job works on, as its pull request names it: `#12` for an issue of the job's repository (from [GitHub Issues](github-issues.md), [Forgejo](forgejo.md) or an `issue_number` job), `owner/repo#12` for an issue of another repository, and the identifier, such as `ENG-123`, from [Linear](linear.md). Unset for a job from a prompt, a schedule or a trigger, and for an eval job. `jidoka pr open` reads it |
 | `JIDOKA_PIPELINE` | The pipeline's name |
@@ -1105,6 +1106,7 @@ so a commit never picks them up. Each file must be a regular file of at most 64 
 | `lessons-groups.json` | A [lessons pass](#lessons-from-corrections)'s groups: a JSON array, each entry the `lesson` it adds to or none, a one-line `statement`, its `change` (`rule`, `skill`, `check`, `sharpen` or `remove`), the IDs of its `evidence` and whether the factory has it `stated`. A run that succeeds reports it to the control plane |
 | `lessons-plan.md` | What `jidoka lessons plan` asks the lessons-write agent to change: each lesson, its kind, its folder and its evidence. It is there only when a lesson qualified |
 | `verify.json` | What `jidoka verify` found: `head`, the commit it ran on, and `checks`, one for each [formal check](#formal-checks) the change touches, with its `name`, its `result` (`pass`, `fail` or `drift`) and a `detail` that says why it failed or drifted. `jidoka merge` leaves the pull request open unless every check passed at its head |
+| `holdout.json` | What `jidoka holdout` found in an eval job's merge gate run: the `pull_request` its [held-out tests](configuration.md#held-out-tests) came from, the `files`, the `command`, its `exit_code`, whether it `passed` and the end of its `output`. The run reports it, and the eval report and comparison read it |
 
 Steps run headless and nothing can answer a question mid-step (use a [`gate:` step](#approval-gates)
 when a job should pause between steps for human approval). `prompts/rules.md` tells the agent to

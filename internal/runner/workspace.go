@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -268,6 +269,9 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 	}
 	if request.HeadSHA != "" {
 		environment = append(environment, "JIDOKA_HEAD_SHA="+request.HeadSHA)
+	}
+	if request.ReplayPR > 0 {
+		environment = append(environment, "JIDOKA_REPLAY_PR="+strconv.Itoa(request.ReplayPR))
 	}
 	if request.Issue != "" {
 		environment = append(environment, "JIDOKA_ISSUE="+request.Issue)
@@ -533,6 +537,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 	output.Patch = savedPatch(workspace.Control)
 	output.Change = captureChange(workspace, request.BaseBranch, request.BaseSHA)
 	output.Route = runRoute(workspace.Control)
+	output.Holdout = runHoldout(workspace.Control)
 	if output.State == StateSucceeded {
 		output.Ship = handedOver
 		output.LessonGroups, _ = readControlFile(workspace.Control, runnerv1.LessonGroupsFile)
@@ -554,8 +559,8 @@ func secretValues(environment, names []string) []string {
 }
 
 // maskResult masks secrets in what a run reports to people: its error, each
-// step's error, its summary, its gate details, a lessons pass's groups and
-// what its agent wrote in its route.
+// step's error, its summary, its gate details, a lessons pass's groups, what
+// its agent wrote in its route and its held-out tests' command and output.
 func maskResult(result *RunResult, secrets []string) {
 	result.Error = runnerv1.MaskSecrets(result.Error, secrets...)
 	result.GateDetails = runnerv1.MaskSecrets(result.GateDetails, secrets...)
@@ -565,6 +570,12 @@ func maskResult(result *RunResult, secrets []string) {
 		route.Invalid = runnerv1.MaskSecrets(route.Invalid, secrets...)
 		for index := range route.Checks {
 			route.Checks[index] = runnerv1.MaskSecrets(route.Checks[index], secrets...)
+		}
+	}
+	if holdout := result.Holdout; holdout != nil {
+		holdout.Output = runnerv1.MaskSecrets(holdout.Output, secrets...)
+		for index := range holdout.Command {
+			holdout.Command[index] = runnerv1.MaskSecrets(holdout.Command[index], secrets...)
 		}
 	}
 	if result.Report != nil {
@@ -587,6 +598,21 @@ func runRoute(control string) *runnerv1.Route {
 	}
 	route := ship.ReportRoute(body)
 	return &route
+}
+
+// runHoldout is the holdout.json jidoka holdout left, read the way every
+// control file is and checked by ship.ParseHoldout, or nil when it left none
+// or none that is valid.
+func runHoldout(control string) *runnerv1.Holdout {
+	body, err := readControlBytes(control, ship.HoldoutFile, runnerv1.MaxControlFileBytes)
+	if err != nil || body == nil {
+		return nil
+	}
+	holdout, err := ship.ParseHoldout(body)
+	if err != nil {
+		return nil
+	}
+	return &holdout
 }
 
 // savedPatch is the change a step saved in the control directory because it

@@ -11,6 +11,11 @@ With --prune it adds one variant for each principle file in skills/core/referenc
 the router without that file, and without every table row or sentence that links to it, so the
 factory still loads. Each one is compared with the router.
 
+With --holdout-command every variant runs the held-out tests: each pipeline with a merge gate
+run of its own gets a last step, `jidoka holdout -- COMMAND`, which runs the tests that each
+replayed job's merged pull request added on its eval job's work. The command is part of every
+variant alike, and `jidoka eval compare` then judges them by those tests.
+
 The variants are built the same way every time, so the same factory makes the same evals and a
 rerun starts only what is missing, then waits again. --dry-run builds the variants and checks
 each loads with `jidoka eval start --dry-run`, which reaches no control plane.
@@ -20,6 +25,7 @@ in the current directory.
 """
 
 import argparse
+import json
 import os
 import pathlib
 import re
@@ -40,6 +46,12 @@ SENTENCE_START = re.compile(r"[.!?](?=\s)|\n\s*\n|\n\s*(?:[-*]|\d+\.)\s")
 SENTENCE_END = re.compile(r"[.!?](?=\s|$)")
 EMPTY_ITEM = re.compile(r"^\s*(?:[-*]|\d+\.)\s*$")
 STARTED = re.compile(r"^Started eval (\S+) with ", re.MULTILINE)
+MERGE_GATE_RUN = re.compile(r"^merge_gate_run:", re.MULTILINE)
+STEPS = re.compile(r"^steps:[ \t]*(?:#.*)?$", re.MULTILINE)
+# A line that starts a top-level key, which ends the steps: list.
+TOP_LEVEL = re.compile(r"^[^\s#-]", re.MULTILINE)
+STEP_ITEM = re.compile(r"^([ \t]*)- ", re.MULTILINE)
+HOLDOUT_STEP = "holdout"
 
 
 class Variant:
@@ -115,8 +127,42 @@ def prune(factory, principle):
     return taken
 
 
-def build(factory, skills, out, with_prune):
-    """Builds each variant of factory in a folder of out named after it, and returns them."""
+def with_holdout(factory, command):
+    """Ends the steps: list of each pipeline with a merge gate run of its own with a step that runs
+    `jidoka holdout -- command`, so it runs in the merge gate run, after the merge step. A pipeline
+    that extends one gets the step from it. Returns the pipelines it changed, and fails when there
+    is none, or one has no steps: list or a step of that name already."""
+    changed = []
+    for path in sorted((factory / "pipelines").glob("*.yaml")):
+        text = path.read_text(encoding="utf-8")
+        if not MERGE_GATE_RUN.search(text):
+            continue
+        name = path.relative_to(factory)
+        steps = STEPS.search(text)
+        if steps is None:
+            raise SystemExit(f"{name} has a merge gate run but no steps: list to add the held-out tests to")
+        if re.search(r"^[ \t-]*name:[ \t]*" + HOLDOUT_STEP + r"[ \t]*$", text, re.MULTILINE):
+            raise SystemExit(f"{name} already has a step named {HOLDOUT_STEP}")
+        end = TOP_LEVEL.search(text, steps.end())
+        stop = end.start() if end else len(text)
+        item = STEP_ITEM.search(text, steps.end(), stop)
+        if item is None:
+            raise SystemExit(f"{name} lists no step to add the held-out tests after")
+        indent = item.group(1)
+        step = f"{indent}- name: {HOLDOUT_STEP}\n{indent}  run: {json.dumps('jidoka holdout -- ' + command)}\n"
+        head = text[:stop]
+        if not head.endswith("\n"):
+            head += "\n"
+        path.write_text(head + step + text[stop:], encoding="utf-8")
+        changed.append(name)
+    if not changed:
+        raise SystemExit(f"{factory} has no pipeline with a merge gate run to run the held-out tests in")
+    return changed
+
+
+def build(factory, skills, out, with_prune, holdout=None):
+    """Builds each variant of factory in a folder of out named after it, and returns them. With
+    holdout, every variant runs the held-out tests with that command."""
     if not (factory / IMPLEMENT).is_file():
         raise SystemExit(f"{factory} has no {IMPLEMENT}")
     overlays = sorted(factory.glob("projects/**/skills/core"))
@@ -132,6 +178,9 @@ def build(factory, skills, out, with_prune):
         about += f", with the skills in {os.path.relpath(skills)}"
     if not (router / CORE / "SKILL.md").is_file():
         raise SystemExit(f"{factory} has no {CORE}/SKILL.md to measure: pass --skills with the repository's skills folder")
+    if holdout:
+        pipelines = ", ".join(str(name) for name in with_holdout(router, holdout))
+        about += f", with held-out tests run by {holdout} in {pipelines}"
     variants = [Variant("router", about)]
 
     implement = out / "implement"
@@ -174,6 +223,7 @@ def main(argv=None):
     parser.add_argument("--skills", type=pathlib.Path, help="a folder of skills to use in place of the factory's own, such as this repository's skills/")
     parser.add_argument("--trials", type=int, default=1, help="how many times each eval replays each job, from 1 to 5")
     parser.add_argument("--prune", action="store_true", help="add one variant for each principle, without it")
+    parser.add_argument("--holdout-command", metavar="COMMAND", help="run the tests each replayed job added with this command in every variant's merge gate run, such as 'go test ./...'")
     parser.add_argument("--dry-run", action="store_true", help="build the variants and check each loads, and start nothing")
     parser.add_argument("--jidoka", default="jidoka", help="the jidoka binary to run")
     parser.add_argument("job_ids", nargs="+", metavar="JOB_ID", help="the past jobs every variant replays")
@@ -181,7 +231,7 @@ def main(argv=None):
 
     with tempfile.TemporaryDirectory(prefix="jidoka-router-") as folder:
         temporary = pathlib.Path(folder)
-        variants = build(args.factory.resolve(), args.skills.resolve() if args.skills else None, temporary, args.prune)
+        variants = build(args.factory.resolve(), args.skills.resolve() if args.skills else None, temporary, args.prune, args.holdout_command)
         width = max(len(variant.name) for variant in variants)
         for variant in variants:
             print(f"{variant.name:<{width}}  {variant.about}")

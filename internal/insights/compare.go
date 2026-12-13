@@ -21,6 +21,10 @@ type EvalTrial struct {
 	Ended           int `json:"ended"`
 	Succeeded       int `json:"succeeded"`
 	MergeGateAllows int `json:"merge_gate_allows"`
+	// HoldoutCounted counts the eval jobs that ended and replay one of the
+	// eval's HoldoutJobs, and HoldoutPassed those whose held-out tests passed.
+	HoldoutPassed  int `json:"holdout_passed"`
+	HoldoutCounted int `json:"holdout_counted"`
 }
 
 // EvalSummary is one eval in a comparison, over the jobs compared: each
@@ -37,13 +41,28 @@ type EvalSummary struct {
 	CostPerAllowedJob *float64 `json:"cost_per_allowed_job,omitempty"`
 	// MedianRunTime is nil when no eval job that ended ran.
 	MedianRunTime *time.Duration `json:"median_run_time,omitempty"`
+	// HoldoutJobs are the jobs compared that at least one of the eval's eval
+	// jobs ran held-out tests for, in order.
+	HoldoutJobs []string `json:"holdout_jobs,omitempty"`
 }
 
-// EvalVerdict judges two evals by how often the merge gate would allow their
-// eval jobs. Better is A or B, or empty when they tie.
+// Judged names what a verdict judged two evals by.
+type Judged string
+
+const (
+	// JudgedByMergeGate is how often the merge gate would allow their eval
+	// jobs.
+	JudgedByMergeGate Judged = "merge_gate"
+	// JudgedByHoldout is how often their eval jobs passed the held-out tests.
+	JudgedByHoldout Judged = "holdout"
+)
+
+// EvalVerdict judges two evals by their held-out tests or their merge gate, as
+// By says. Better is A or B, or empty when they tie.
 type EvalVerdict struct {
 	A      string `json:"a"`
 	B      string `json:"b"`
+	By     Judged `json:"by"`
 	Better string `json:"better,omitempty"`
 }
 
@@ -99,22 +118,30 @@ func replayedByAll(reports []EvalReport, id string) bool {
 func summarize(report EvalReport, ids []string) EvalSummary {
 	summary := EvalSummary{Hash: report.Hash}
 	byTrial := map[int][]EvalJob{}
+	rowsOf := map[int][]EvalRow{}
 	jobs := map[int]int{}
+	var rows []EvalRow
 	var ended []EvalJob
 	for _, row := range report.Rows {
 		if !slices.Contains(ids, row.Original.JobID) {
 			continue
 		}
+		rows = append(rows, row)
+		rowsOf[row.Trial] = append(rowsOf[row.Trial], row)
 		jobs[row.Trial]++
 		if !row.Eval.State.InTurn() {
 			byTrial[row.Trial] = append(byTrial[row.Trial], row.Eval)
 			ended = append(ended, row.Eval)
 		}
 	}
+	heldOut := heldOutJobs(rows)
+	summary.HoldoutJobs = slices.Sorted(maps.Keys(heldOut))
 	for _, trial := range slices.Sorted(maps.Keys(jobs)) {
 		totals := evalTotals(byTrial[trial])
+		passed, counted := countHoldout(rowsOf[trial], heldOut)
 		summary.Trials = append(summary.Trials, EvalTrial{
 			Trial: trial, Jobs: jobs[trial], Ended: totals.Jobs, Succeeded: totals.Succeeded, MergeGateAllows: totals.MergeGateAllows,
+			HoldoutPassed: passed, HoldoutCounted: counted,
 		})
 	}
 	totals := evalTotals(ended)
@@ -134,15 +161,22 @@ func summarize(report EvalReport, ids []string) EvalSummary {
 	return summary
 }
 
-// judge says a is better than b only when a's lowest per-trial rate of merge
-// gate allows is above b's highest, and b better than a the other way round.
-// Anything else, an eval with no trial that ended included, is a tie, because
-// the trials of one eval spread that far by chance. The rule is fixed here, so
-// every comparison is judged the same way.
+// judge says a is better than b only when a's lowest per-trial rate is above
+// b's highest, and b better than a the other way round. Anything else, an eval
+// with no trial to rate included, is a tie, because the trials of one eval
+// spread that far by chance. The rate is the share of the eval jobs that
+// passed their held-out tests when both evals ran held-out tests for the same
+// jobs, and else the share the merge gate would allow. The rule is fixed here,
+// so every comparison is judged the same way.
 func judge(a, b EvalSummary) EvalVerdict {
-	verdict := EvalVerdict{A: a.Hash, B: b.Hash}
-	aLow, aHigh, aOK := allowRange(a.Trials)
-	bLow, bHigh, bOK := allowRange(b.Trials)
+	verdict := EvalVerdict{A: a.Hash, B: b.Hash, By: JudgedByMergeGate}
+	rate := func(trial EvalTrial) evalRate { return evalRate{Count: trial.MergeGateAllows, Of: trial.Ended} }
+	if len(a.HoldoutJobs) > 0 && slices.Equal(a.HoldoutJobs, b.HoldoutJobs) {
+		verdict.By = JudgedByHoldout
+		rate = func(trial EvalTrial) evalRate { return evalRate{Count: trial.HoldoutPassed, Of: trial.HoldoutCounted} }
+	}
+	aLow, aHigh, aOK := rateRange(a.Trials, rate)
+	bLow, bHigh, bOK := rateRange(b.Trials, rate)
 	switch {
 	case !aOK || !bOK:
 	case bHigh.below(aLow):
@@ -153,28 +187,27 @@ func judge(a, b EvalSummary) EvalVerdict {
 	return verdict
 }
 
-// allowRate is the share of a trial's eval jobs that ended that the merge
-// gate would allow.
-type allowRate struct{ Allowed, Ended int }
+// evalRate is a share of a trial's eval jobs: Count of Of.
+type evalRate struct{ Count, Of int }
 
 // below compares two rates exactly, by cross-multiplying.
-func (r allowRate) below(other allowRate) bool {
-	return r.Allowed*other.Ended < other.Allowed*r.Ended
+func (r evalRate) below(other evalRate) bool {
+	return r.Count*other.Of < other.Count*r.Of
 }
 
-// allowRange is the lowest and highest merge gate allow rate of the trials
-// with an eval job that ended. ok is false when none has one.
-func allowRange(trials []EvalTrial) (low, high allowRate, ok bool) {
+// rateRange is the lowest and highest rate of the trials that have eval jobs
+// to rate. ok is false when none has.
+func rateRange(trials []EvalTrial, rate func(EvalTrial) evalRate) (low, high evalRate, ok bool) {
 	for _, trial := range trials {
-		if trial.Ended == 0 {
+		current := rate(trial)
+		if current.Of == 0 {
 			continue
 		}
-		rate := allowRate{Allowed: trial.MergeGateAllows, Ended: trial.Ended}
-		if !ok || rate.below(low) {
-			low = rate
+		if !ok || current.below(low) {
+			low = current
 		}
-		if !ok || high.below(rate) {
-			high = rate
+		if !ok || high.below(current) {
+			high = current
 		}
 		ok = true
 	}

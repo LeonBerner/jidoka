@@ -21,17 +21,17 @@ func TestTheEvalReportComparesEachJobAndPrintsTheTotals(t *testing.T) {
 		Eval: &jidokav1.Eval{
 			Name: "9c1e", Jobs: 3, Ended: 2,
 			Live:      &jidokav1.EvalTotals{Jobs: 1, Succeeded: 1, MedianRunTime: durationpb.New(12*time.Minute + 30*time.Second), SpendPerJob: cost(1.92)},
-			Candidate: &jidokav1.EvalTotals{Jobs: 2, Succeeded: 1, MergeGateAllows: 1, MedianRunTime: durationpb.New(9 * time.Minute)},
+			Candidate: &jidokav1.EvalTotals{Jobs: 2, Succeeded: 1, MergeGateAllows: 1, MedianRunTime: durationpb.New(9 * time.Minute), HoldoutPassed: 1, HoldoutCounted: 2},
 		},
 		Rows: []*jidokav1.EvalComparison{
 			{
 				Original: &jidokav1.EvalOutcome{JobId: "j_1", State: jidokav1.JobState_JOB_STATE_DONE, Tokens: 48210, Cost: cost(1.92), Change: &jidokav1.EvalChange{Files: 3, Additions: 88, Deletions: 12}},
-				Eval:     &jidokav1.EvalOutcome{JobId: "j_2", State: jidokav1.JobState_JOB_STATE_PR_READY, Tokens: 31877, Cost: cost(1.10), Change: &jidokav1.EvalChange{Files: 1, Additions: 61, Deletions: 4}},
+				Eval:     &jidokav1.EvalOutcome{JobId: "j_2", State: jidokav1.JobState_JOB_STATE_PR_READY, Tokens: 31877, Cost: cost(1.10), Change: &jidokav1.EvalChange{Files: 1, Additions: 61, Deletions: 4}, Holdout: jidokav1.EvalHoldout_EVAL_HOLDOUT_PASSED},
 				Trial:    1,
 			},
 			{
 				Original: &jidokav1.EvalOutcome{JobId: "j_1", State: jidokav1.JobState_JOB_STATE_DONE, Tokens: 48210},
-				Eval:     &jidokav1.EvalOutcome{JobId: "j_5", State: jidokav1.JobState_JOB_STATE_FAILED, Tokens: 1200},
+				Eval:     &jidokav1.EvalOutcome{JobId: "j_5", State: jidokav1.JobState_JOB_STATE_FAILED, Tokens: 1200, Holdout: jidokav1.EvalHoldout_EVAL_HOLDOUT_FAILED},
 				Trial:    2,
 			},
 			{
@@ -50,10 +50,12 @@ func TestTheEvalReportComparesEachJobAndPrintsTheTotals(t *testing.T) {
 		"done → pr_ready", "48210 → 31877", "$1.92 → $1.10", "+88 -12 in 3 files → +61 -4 in 1 file",
 		"done → failed", "deleted → running", "0 → 900", "- → -",
 		"Live factory (1 job) → candidate (2 eval jobs that ended):",
-		"Succeeded           1/1 → 1/2",
-		"Merge gate allows   0/1 → 1/2",
-		"Median run time     12m30s → 9m0s",
-		"Spend per job       $1.92 → -",
+		"Succeeded               1/1 → 1/2",
+		"Merge gate allows       0/1 → 1/2",
+		"Median run time         12m30s → 9m0s",
+		"Spend per job           $1.92 → -",
+		"Held-out tests passed   - → 1/2",
+		"+61 -4 in 1 file   passed", "- → -                                   failed",
 	} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("the report lacks %q:\n%s", want, out.String())

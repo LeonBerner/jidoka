@@ -243,7 +243,8 @@ jobs you name. The report puts the outcome, tokens, cost, and diff of each eval 
 of the job it replays, then each side's totals: jobs that succeeded, jobs the merge gate would
 allow, median run time and spend per job. `--trials` replays each job more than once, and
 `jidoka eval compare` sets evals side by side, trial by trial, and says which is better only when
-the gap is wider than the noise between trials. An eval job never merges and notifies no one. Once it
+the gap is wider than the noise between trials: by the tests each replayed job's merged pull
+request added, when both evals ran them with `jidoka holdout`, and by the merge gate otherwise. An eval job never merges and notifies no one. Once it
 ends, Jidoka closes its pull request and deletes its branch, and the change stays on its job page.
 See [Trying a factory change on past jobs](docs/configuration.md#trying-a-factory-change-on-past-jobs).
 

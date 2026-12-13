@@ -3,6 +3,8 @@ package engine
 import (
 	"context"
 	"database/sql"
+	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -150,6 +152,99 @@ func TestOnlyAnEvalJobsPullRequestIsClosed(t *testing.T) {
 	}
 	if deleted, comments := fakeForge(e).DeletedBranches("owner/repo"), fakeForge(e).Comments(); len(deleted) != 0 || len(comments) != 0 {
 		t.Fatalf("deleted branches %q and comments %+v, want none", deleted, comments)
+	}
+}
+
+// Only an eval job's merge gate run learns which pull request merged the work
+// of the job it replays, so the agent the eval tries never sees it. A job whose
+// pull request did not merge has none to give.
+func TestOnlyAnEvalJobsMergeGateRunGetsThePullRequestItReplays(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		merged bool
+		want   int
+	}{
+		{name: "merged", merged: true, want: 7},
+		{name: "closed", want: 0},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			e := newSnapshotEngine(t, loadSources(t, sourcesWith(candidatePipeline, "rules")))
+			original := newJob(t, e, "api")
+			fakeForge(e).SetPR("owner/repo", original.Branch(), &forge.PR{Number: 7, Merged: test.merged, Closed: !test.merged})
+			if err := e.Complete(t.Context(), assignRun(t, e).RunID, succeed(runnerv1.OutcomeNoChange, "Done.")); err != nil {
+				t.Fatal(err)
+			}
+			if got := jobOf(t, e, original.ID); got.State != jobs.Done || got.PRNumber != 7 {
+				t.Fatalf("original = %+v, want done with pull request 7", got)
+			}
+			candidate, err := e.Candidate(sourcesWith(candidatePipeline, "rules"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			replay, _, err := e.Store.CreateJob(t.Context(), jobstore.NewJob{
+				Source: jobstore.OriginEval, Repo: "owner/repo", Title: "Title", Body: "THE REQUEST", Agent: "default",
+				CreatedBy: "alice", SourceKey: "eval:replay", Snapshot: candidate.Snapshot, BaseSHA: evalBase, ReplayOf: original.ID, Trial: 1,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			fakeForge(e).SetPR("owner/repo", replay.Branch(), &forge.PR{Number: 42})
+			fakeForge(e).SetPull("owner/repo", &forgetest.Pull{PR: forge.PullRequest{Number: 42, State: forge.PROpen, MergeState: forge.MergeReady, HeadSHA: "sha1"}})
+
+			implement := assignRun(t, e)
+			if implement.ReplayPR != 0 {
+				t.Fatalf("the eval job's first run gets pull request %d, want none", implement.ReplayPR)
+			}
+			opened(t, e, implement)
+			gate := assignRun(t, e)
+			if gate.HeadSHA != "sha1" || gate.ReplayPR != test.want {
+				t.Fatalf("the merge gate run at %q gets pull request %d, want %d", gate.HeadSHA, gate.ReplayPR, test.want)
+			}
+		})
+	}
+}
+
+// Only an eval job's merge gate run runs held-out tests, so the control plane
+// keeps a holdout from that run alone: one from the run whose agent the eval
+// tries could be forged. A holdout no jidoka holdout could write is refused.
+func TestOnlyAnEvalJobsMergeGateRunKeepsItsHeldOutTests(t *testing.T) {
+	e := newSnapshotEngine(t, loadSources(t, sourcesWith(candidatePipeline, "rules")))
+	candidate, err := e.Candidate(sourcesWith(candidatePipeline, "rules"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	job := newEvalJob(t, e, candidate.Snapshot)
+	fakeForge(e).SetPR("owner/repo", job.Branch(), &forge.PR{Number: 42})
+	fakeForge(e).SetPull("owner/repo", &forgetest.Pull{PR: forge.PullRequest{Number: 42, State: forge.PROpen, MergeState: forge.MergeReady, HeadSHA: "sha1"}})
+	held := &runnerv1.Holdout{PullRequest: 7, Files: []string{"calc_test.go"}, Command: []string{"go", "test"}, ExitCode: 1, Output: "--- FAIL"}
+
+	implement := assignRun(t, e)
+	forged := succeed(runnerv1.OutcomeNoChange, "Opened a pull request.")
+	forged.Holdout = &runnerv1.Holdout{PullRequest: 7, Files: []string{"calc_test.go"}, Command: []string{"true"}, Passed: true}
+	if err := e.Complete(t.Context(), implement.RunID, forged); err != nil {
+		t.Fatal(err)
+	}
+	gate := assignRun(t, e)
+	invalid := succeed(runnerv1.OutcomeNoChange, "Judged.")
+	invalid.Holdout = &runnerv1.Holdout{PullRequest: 7, Files: []string{"calc_test.go"}, Command: []string{"go", "test"}, ExitCode: 1, Passed: true}
+	if err := e.Complete(t.Context(), gate.RunID, invalid); !errors.Is(err, ErrInvalidCompletion) {
+		t.Fatalf("a holdout that passed with exit code 1: err = %v, want ErrInvalidCompletion", err)
+	}
+	judged := succeed(runnerv1.OutcomeNoChange, "Judged.")
+	judged.Holdout = held
+	if err := e.Complete(t.Context(), gate.RunID, judged); err != nil {
+		t.Fatal(err)
+	}
+
+	ran, err := e.Runs.RanByJob(t.Context(), []string{job.ID}, time.Now())
+	if err != nil || len(ran[job.ID]) != 2 {
+		t.Fatalf("runs = %+v, err = %v", ran, err)
+	}
+	if got := ran[job.ID][0].Holdout; got != nil {
+		t.Fatalf("the implement run keeps the holdout its step left: %+v", got)
+	}
+	if got := ran[job.ID][1].Holdout; !reflect.DeepEqual(got, held) {
+		t.Fatalf("the merge gate run keeps %+v, want %+v", got, held)
 	}
 }
 

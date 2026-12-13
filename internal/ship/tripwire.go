@@ -172,20 +172,6 @@ func isMigrationPath(lower string) bool {
 	return false
 }
 
-func isTestFile(path string) bool {
-	clean := strings.ToLower(filepath.ToSlash(strings.TrimPrefix(path, "./")))
-	base := filepath.Base(clean)
-	if strings.HasSuffix(base, "_test.go") ||
-		strings.Contains(base, ".test.") ||
-		strings.Contains(base, ".spec.") ||
-		(strings.HasPrefix(base, "test_") && strings.HasSuffix(base, ".py")) ||
-		strings.HasSuffix(base, "_test.py") ||
-		strings.HasSuffix(base, ".rs") {
-		return true
-	}
-	return (strings.HasPrefix(clean, "__tests__/") || strings.Contains(clean, "/__tests__/")) && isJSFile(base)
-}
-
 // isJSTestFile reports whether path is a JavaScript or TypeScript test file.
 func isJSTestFile(path string) bool {
 	return isJSFile(path) && isTestFile(path)

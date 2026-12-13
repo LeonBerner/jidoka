@@ -33,6 +33,8 @@ type Completion struct {
 	Change *runnerv1.Change
 	// Route is the route.json the run's agent left, or nil when it left none.
 	Route *runnerv1.Route
+	// Holdout is the held-out tests an eval job's merge gate run ran, or nil.
+	Holdout *runnerv1.Holdout
 }
 
 // JobOf returns the job a run belongs to, inside the caller's transaction tx,
@@ -98,6 +100,13 @@ func (s *Store) Finish(ctx context.Context, tx *sql.Tx, c Completion, now time.T
 			return err
 		}
 		params.Route = sql.NullString{String: string(body), Valid: true}
+	}
+	if c.Holdout != nil {
+		body, err := json.Marshal(c.Holdout)
+		if err != nil {
+			return err
+		}
+		params.Holdout = sql.NullString{String: string(body), Valid: true}
 	}
 	queries := s.bind(tx)
 	finished, err := queries.FinishRun(ctx, params)

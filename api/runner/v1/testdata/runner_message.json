@@ -132,6 +132,20 @@
         "go test ./internal/webhooks/..."
       ],
       "invalid": "route.json has no reason"
+    },
+    "holdout": {
+      "pull_request": 7,
+      "files": [
+        "internal/calc/calc_test.go"
+      ],
+      "command": [
+        "go",
+        "test",
+        "./..."
+      ],
+      "exit_code": 1,
+      "passed": true,
+      "output": "--- FAIL: TestAdd"
     }
   }
 }

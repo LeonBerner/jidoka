@@ -76,8 +76,9 @@ ORDER BY job_id, seq, id;
 
 -- name: ListStartedRuns :many
 -- Each started run of a JSON array of jobs, each job's oldest first: when it started and ended,
--- and the tokens and cost it reported. A run that is still going has no end.
-SELECT id, job_id, started_at, ended_at, tokens, cost
+-- the tokens and cost it reported, and the held-out tests it ran. A run that is still going has
+-- no end.
+SELECT id, job_id, started_at, ended_at, tokens, cost, holdout
 FROM runs WHERE job_id IN (SELECT jsonb_array_elements_text(CAST(CAST(sqlc.arg(job_ids) AS TEXT) AS JSONB))) AND started_at IS NOT NULL
 ORDER BY job_id, seq, id;
 

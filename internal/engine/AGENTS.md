@@ -77,7 +77,12 @@ pull request they open, and what runners and forges report.
   workflow, yet its run still holds a slot until its lease runs out.
 - An eval job's runs are queued with the candidate snapshot the job keeps, never the current
   factory; an eval run whose candidate cannot be read is refused. It starts from its base
-  commit (`RunRequest.BaseSHA`). A candidate (`Candidate`) has auto-merge off. `jobs.Decide` never lets an eval job
+  commit (`RunRequest.BaseSHA`). Only its merge gate run gets `RunRequest.ReplayPR`, the number
+  of the pull request that merged the work of the job it replays, which `Assign` reads from the
+  jobs store, so the agent an eval tries never learns where that change is
+  (`TestOnlyAnEvalJobsMergeGateRunGetsThePullRequestItReplays`). `Complete` refuses a holdout no
+  `jidoka holdout` could write and keeps one only from an eval job's merge gate run, since a
+  step of the run an eval tries could forge one (`TestOnlyAnEvalJobsMergeGateRunKeepsItsHeldOutTests`). A candidate (`Candidate`) has auto-merge off. `jobs.Decide` never lets an eval job
   wait on its checks, so the engine never merges its pull request and PR Steward never runs it
   (`eval_test.go`). Once an eval job ends, the pull request watcher (`checkPR`) closes its pull
   request and deletes its branch (`forge.Close`), then records the pull request closed in the

@@ -85,6 +85,8 @@ case "$1 $2" in
   done
   printf '[{"number":%%s,"state":"OPEN","isCrossRepository":false}]' "$number" > "$dir/prlist-$(printf %%s "$branch" | tr / _)"
   printf '%%s' "$branch" > "$dir/pr-branch-$number"
+  # GitHub keeps the head as refs/pull/N/head, after the branch is gone too.
+  if [ -f "$dir/remote" ]; then git -C "$(cat "$dir/remote")" update-ref "refs/pull/$number/head" "refs/heads/$branch" 2>/dev/null || true; fi
   echo "https://github.com/owner/repo/pull/$number"
   exit 0;;
 "pr edit")
@@ -112,6 +114,8 @@ case "$1 $2" in
   number=$3
   if [ -f "$dir/merge-refused-$number" ]; then cat "$dir/merge-refused-$number" >&2; exit 1; fi
   echo "$number" >> "$dir/merged"
+  branch=$(cat "$dir/pr-branch-$number" 2>/dev/null)
+  if [ -n "$branch" ] && [ -f "$dir/remote" ]; then git -C "$(cat "$dir/remote")" update-ref "refs/pull/$number/head" "refs/heads/$branch" 2>/dev/null || true; fi
   merge_sha=$(cat "$dir/merge-sha-$number" 2>/dev/null || true)
   if [ -z "$merge_sha" ]; then merge_sha="fakemergesha"; fi
   for list in "$dir"/prlist-*; do

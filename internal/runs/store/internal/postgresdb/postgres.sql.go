@@ -227,7 +227,7 @@ func (q *Queries) ListRunsToCompact(ctx context.Context, arg ListRunsToCompactPa
 }
 
 const listStartedRuns = `-- name: ListStartedRuns :many
-SELECT id, job_id, started_at, ended_at, tokens, cost
+SELECT id, job_id, started_at, ended_at, tokens, cost, holdout
 FROM runs WHERE job_id IN (SELECT jsonb_array_elements_text(CAST(CAST($1 AS TEXT) AS JSONB))) AND started_at IS NOT NULL
 ORDER BY job_id, seq, id
 `
@@ -235,7 +235,8 @@ ORDER BY job_id, seq, id
 type ListStartedRunsRow = sqlitedb.ListStartedRunsRow
 
 // Each started run of a JSON array of jobs, each job's oldest first: when it started and ended,
-// and the tokens and cost it reported. A run that is still going has no end.
+// the tokens and cost it reported, and the held-out tests it ran. A run that is still going has
+// no end.
 func (q *Queries) ListStartedRuns(ctx context.Context, jobIds string) ([]ListStartedRunsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listStartedRuns, jobIds)
 	if err != nil {
@@ -252,6 +253,7 @@ func (q *Queries) ListStartedRuns(ctx context.Context, jobIds string) ([]ListSta
 			&i.EndedAt,
 			&i.Tokens,
 			&i.Cost,
+			&i.Holdout,
 		); err != nil {
 			return nil, err
 		}

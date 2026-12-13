@@ -2,8 +2,8 @@
 // @generated from file jidoka/v1/evals.proto (package jidoka.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Duration, Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_duration, file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import { file_jidoka_v1_access } from "./access_pb";
@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file jidoka/v1/evals.proto.
  */
 export const file_jidoka_v1_evals: GenFile = /*@__PURE__*/
-  fileDesc("ChVqaWRva2EvdjEvZXZhbHMucHJvdG8SCWppZG9rYS52MSLYAQoQU3RhcnRFdmFsUmVxdWVzdBJECg1mYWN0b3J5X2ZpbGVzGAEgAygLMi0uamlkb2thLnYxLlN0YXJ0RXZhbFJlcXVlc3QuRmFjdG9yeUZpbGVzRW50cnkSDwoHam9iX2lkcxgCIAMoCRIZChFjYW5kaWRhdGVfb25fZGlzaxgDIAEoCBINCgVjb3VudBgEIAEoBRIOCgZ0cmlhbHMYBSABKAUaMwoRRmFjdG9yeUZpbGVzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJEChFTdGFydEV2YWxSZXNwb25zZRIMCgRldmFsGAEgASgJEiEKBGpvYnMYAiADKAsyEy5qaWRva2EudjEuRXZhbFBhaXIiRwoIRXZhbFBhaXISFwoPb3JpZ2luYWxfam9iX2lkGAEgASgJEhMKC2V2YWxfam9iX2lkGAIgASgJEg0KBXRyaWFsGAMgASgFIh4KDkdldEV2YWxSZXF1ZXN0EgwKBGV2YWwYASABKAkiWQoPR2V0RXZhbFJlc3BvbnNlEh0KBGV2YWwYASABKAsyDy5qaWRva2EudjEuRXZhbBInCgRyb3dzGAIgAygLMhkuamlkb2thLnYxLkV2YWxDb21wYXJpc29uIhIKEExpc3RFdmFsc1JlcXVlc3QiJAoTQ29tcGFyZUV2YWxzUmVxdWVzdBINCgVldmFscxgBIAMoCSJ4ChRDb21wYXJlRXZhbHNSZXNwb25zZRIPCgdqb2JfaWRzGAEgAygJEiUKBWV2YWxzGAIgAygLMhYuamlkb2thLnYxLkV2YWxTdW1tYXJ5EigKCHZlcmRpY3RzGAMgAygLMhYuamlkb2thLnYxLkV2YWxWZXJkaWN0It8BCgtFdmFsU3VtbWFyeRIMCgRuYW1lGAEgASgJEiQKBnRyaWFscxgCIAMoCzIULmppZG9rYS52MS5FdmFsVHJpYWwSGgoNc3BlbmRfcGVyX2pvYhgDIAEoAUgAiAEBEiEKFGNvc3RfcGVyX2FsbG93ZWRfam9iGAQgASgBSAGIAQESMgoPbWVkaWFuX3J1bl90aW1lGAUgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uQhAKDl9zcGVuZF9wZXJfam9iQhcKFV9jb3N0X3Blcl9hbGxvd2VkX2pvYiJlCglFdmFsVHJpYWwSDQoFdHJpYWwYASABKAUSDAoEam9icxgCIAEoBRINCgVlbmRlZBgDIAEoBRIRCglzdWNjZWVkZWQYBCABKAUSGQoRbWVyZ2VfZ2F0ZV9hbGxvd3MYBSABKAUiMwoLRXZhbFZlcmRpY3QSCQoBYRgBIAEoCRIJCgFiGAIgASgJEg4KBmJldHRlchgDIAEoCSIzChFMaXN0RXZhbHNSZXNwb25zZRIeCgVldmFscxgBIAMoCzIPLmppZG9rYS52MS5FdmFsIsQBCgRFdmFsEgwKBG5hbWUYASABKAkSLgoKc3RhcnRlZF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKc3RhcnRlZF9ieRgDIAEoCRIMCgRqb2JzGAQgASgFEg0KBWVuZGVkGAUgASgFEiMKBGxpdmUYBiABKAsyFS5qaWRva2EudjEuRXZhbFRvdGFscxIoCgljYW5kaWRhdGUYByABKAsyFS5qaWRva2EudjEuRXZhbFRvdGFscyKqAQoKRXZhbFRvdGFscxIRCglzdWNjZWVkZWQYASABKAUSGQoRbWVyZ2VfZ2F0ZV9hbGxvd3MYAiABKAUSMgoPbWVkaWFuX3J1bl90aW1lGAMgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uEhoKDXNwZW5kX3Blcl9qb2IYBCABKAFIAIgBARIMCgRqb2JzGAUgASgFQhAKDl9zcGVuZF9wZXJfam9iIm8KDkV2YWxDb21wYXJpc29uEigKCG9yaWdpbmFsGAEgASgLMhYuamlkb2thLnYxLkV2YWxPdXRjb21lEiQKBGV2YWwYAiABKAsyFi5qaWRva2EudjEuRXZhbE91dGNvbWUSDQoFdHJpYWwYAyABKAUi3AEKC0V2YWxPdXRjb21lEg4KBmpvYl9pZBgBIAEoCRIiCgVzdGF0ZRgCIAEoDjITLmppZG9rYS52MS5Kb2JTdGF0ZRIOCgZ0b2tlbnMYAyABKAMSEQoEY29zdBgEIAEoAUgAiAEBEiUKBmNoYW5nZRgFIAEoCzIVLmppZG9rYS52MS5FdmFsQ2hhbmdlEhkKEW1lcmdlX2dhdGVfYWxsb3dzGAYgASgIEisKCHJ1bl90aW1lGAcgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uQgcKBV9jb3N0IlMKCkV2YWxDaGFuZ2USEAoIYmFzZV9zaGEYASABKAkSDQoFZmlsZXMYAiABKAMSEQoJYWRkaXRpb25zGAMgASgDEhEKCWRlbGV0aW9ucxgEIAEoAzLRAgoLRXZhbFNlcnZpY2USTAoJU3RhcnRFdmFsEhsuamlkb2thLnYxLlN0YXJ0RXZhbFJlcXVlc3QaHC5qaWRva2EudjEuU3RhcnRFdmFsUmVzcG9uc2UiBIi1GAQSSQoHR2V0RXZhbBIZLmppZG9rYS52MS5HZXRFdmFsUmVxdWVzdBoaLmppZG9rYS52MS5HZXRFdmFsUmVzcG9uc2UiB5ACAYi1GAISTwoJTGlzdEV2YWxzEhsuamlkb2thLnYxLkxpc3RFdmFsc1JlcXVlc3QaHC5qaWRva2EudjEuTGlzdEV2YWxzUmVzcG9uc2UiB5ACAYi1GAISWAoMQ29tcGFyZUV2YWxzEh4uamlkb2thLnYxLkNvbXBhcmVFdmFsc1JlcXVlc3QaHy5qaWRva2EudjEuQ29tcGFyZUV2YWxzUmVzcG9uc2UiB5ACAYi1GAJCNVozZ2l0aHViLmNvbS9MZW9uQmVybmVyL2ppZG9rYS9hcGkvamlkb2thL3YxO2ppZG9rYXYxYgZwcm90bzM", [file_google_protobuf_duration, file_google_protobuf_timestamp, file_jidoka_v1_access, file_jidoka_v1_jobs]);
+  fileDesc("ChVqaWRva2EvdjEvZXZhbHMucHJvdG8SCWppZG9rYS52MSLYAQoQU3RhcnRFdmFsUmVxdWVzdBJECg1mYWN0b3J5X2ZpbGVzGAEgAygLMi0uamlkb2thLnYxLlN0YXJ0RXZhbFJlcXVlc3QuRmFjdG9yeUZpbGVzRW50cnkSDwoHam9iX2lkcxgCIAMoCRIZChFjYW5kaWRhdGVfb25fZGlzaxgDIAEoCBINCgVjb3VudBgEIAEoBRIOCgZ0cmlhbHMYBSABKAUaMwoRRmFjdG9yeUZpbGVzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJEChFTdGFydEV2YWxSZXNwb25zZRIMCgRldmFsGAEgASgJEiEKBGpvYnMYAiADKAsyEy5qaWRva2EudjEuRXZhbFBhaXIiRwoIRXZhbFBhaXISFwoPb3JpZ2luYWxfam9iX2lkGAEgASgJEhMKC2V2YWxfam9iX2lkGAIgASgJEg0KBXRyaWFsGAMgASgFIh4KDkdldEV2YWxSZXF1ZXN0EgwKBGV2YWwYASABKAkiWQoPR2V0RXZhbFJlc3BvbnNlEh0KBGV2YWwYASABKAsyDy5qaWRva2EudjEuRXZhbBInCgRyb3dzGAIgAygLMhkuamlkb2thLnYxLkV2YWxDb21wYXJpc29uIhIKEExpc3RFdmFsc1JlcXVlc3QiJAoTQ29tcGFyZUV2YWxzUmVxdWVzdBINCgVldmFscxgBIAMoCSJ4ChRDb21wYXJlRXZhbHNSZXNwb25zZRIPCgdqb2JfaWRzGAEgAygJEiUKBWV2YWxzGAIgAygLMhYuamlkb2thLnYxLkV2YWxTdW1tYXJ5EigKCHZlcmRpY3RzGAMgAygLMhYuamlkb2thLnYxLkV2YWxWZXJkaWN0IvgBCgtFdmFsU3VtbWFyeRIMCgRuYW1lGAEgASgJEiQKBnRyaWFscxgCIAMoCzIULmppZG9rYS52MS5FdmFsVHJpYWwSGgoNc3BlbmRfcGVyX2pvYhgDIAEoAUgAiAEBEiEKFGNvc3RfcGVyX2FsbG93ZWRfam9iGAQgASgBSAGIAQESMgoPbWVkaWFuX3J1bl90aW1lGAUgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uEhcKD2hvbGRvdXRfam9iX2lkcxgGIAMoCUIQCg5fc3BlbmRfcGVyX2pvYkIXChVfY29zdF9wZXJfYWxsb3dlZF9qb2IilgEKCUV2YWxUcmlhbBINCgV0cmlhbBgBIAEoBRIMCgRqb2JzGAIgASgFEg0KBWVuZGVkGAMgASgFEhEKCXN1Y2NlZWRlZBgEIAEoBRIZChFtZXJnZV9nYXRlX2FsbG93cxgFIAEoBRIWCg5ob2xkb3V0X3Bhc3NlZBgGIAEoBRIXCg9ob2xkb3V0X2NvdW50ZWQYByABKAUiXwoLRXZhbFZlcmRpY3QSCQoBYRgBIAEoCRIJCgFiGAIgASgJEg4KBmJldHRlchgDIAEoCRIqCglqdWRnZWRfYnkYBCABKA4yFy5qaWRva2EudjEuRXZhbEp1ZGdlZEJ5IjMKEUxpc3RFdmFsc1Jlc3BvbnNlEh4KBWV2YWxzGAEgAygLMg8uamlkb2thLnYxLkV2YWwixAEKBEV2YWwSDAoEbmFtZRgBIAEoCRIuCgpzdGFydGVkX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBISCgpzdGFydGVkX2J5GAMgASgJEgwKBGpvYnMYBCABKAUSDQoFZW5kZWQYBSABKAUSIwoEbGl2ZRgGIAEoCzIVLmppZG9rYS52MS5FdmFsVG90YWxzEigKCWNhbmRpZGF0ZRgHIAEoCzIVLmppZG9rYS52MS5FdmFsVG90YWxzItsBCgpFdmFsVG90YWxzEhEKCXN1Y2NlZWRlZBgBIAEoBRIZChFtZXJnZV9nYXRlX2FsbG93cxgCIAEoBRIyCg9tZWRpYW5fcnVuX3RpbWUYAyABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24SGgoNc3BlbmRfcGVyX2pvYhgEIAEoAUgAiAEBEgwKBGpvYnMYBSABKAUSFgoOaG9sZG91dF9wYXNzZWQYBiABKAUSFwoPaG9sZG91dF9jb3VudGVkGAcgASgFQhAKDl9zcGVuZF9wZXJfam9iIm8KDkV2YWxDb21wYXJpc29uEigKCG9yaWdpbmFsGAEgASgLMhYuamlkb2thLnYxLkV2YWxPdXRjb21lEiQKBGV2YWwYAiABKAsyFi5qaWRva2EudjEuRXZhbE91dGNvbWUSDQoFdHJpYWwYAyABKAUihQIKC0V2YWxPdXRjb21lEg4KBmpvYl9pZBgBIAEoCRIiCgVzdGF0ZRgCIAEoDjITLmppZG9rYS52MS5Kb2JTdGF0ZRIOCgZ0b2tlbnMYAyABKAMSEQoEY29zdBgEIAEoAUgAiAEBEiUKBmNoYW5nZRgFIAEoCzIVLmppZG9rYS52MS5FdmFsQ2hhbmdlEhkKEW1lcmdlX2dhdGVfYWxsb3dzGAYgASgIEisKCHJ1bl90aW1lGAcgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uEicKB2hvbGRvdXQYCCABKA4yFi5qaWRva2EudjEuRXZhbEhvbGRvdXRCBwoFX2Nvc3QiUwoKRXZhbENoYW5nZRIQCghiYXNlX3NoYRgBIAEoCRINCgVmaWxlcxgCIAEoAxIRCglhZGRpdGlvbnMYAyABKAMSEQoJZGVsZXRpb25zGAQgASgDKmkKDEV2YWxKdWRnZWRCeRIeChpFVkFMX0pVREdFRF9CWV9VTlNQRUNJRklFRBAAEh0KGUVWQUxfSlVER0VEX0JZX01FUkdFX0dBVEUQARIaChZFVkFMX0pVREdFRF9CWV9IT0xET1VUEAIqXQoLRXZhbEhvbGRvdXQSHAoYRVZBTF9IT0xET1VUX1VOU1BFQ0lGSUVEEAASFwoTRVZBTF9IT0xET1VUX1BBU1NFRBABEhcKE0VWQUxfSE9MRE9VVF9GQUlMRUQQAjLRAgoLRXZhbFNlcnZpY2USTAoJU3RhcnRFdmFsEhsuamlkb2thLnYxLlN0YXJ0RXZhbFJlcXVlc3QaHC5qaWRva2EudjEuU3RhcnRFdmFsUmVzcG9uc2UiBIi1GAQSSQoHR2V0RXZhbBIZLmppZG9rYS52MS5HZXRFdmFsUmVxdWVzdBoaLmppZG9rYS52MS5HZXRFdmFsUmVzcG9uc2UiB5ACAYi1GAISTwoJTGlzdEV2YWxzEhsuamlkb2thLnYxLkxpc3RFdmFsc1JlcXVlc3QaHC5qaWRva2EudjEuTGlzdEV2YWxzUmVzcG9uc2UiB5ACAYi1GAISWAoMQ29tcGFyZUV2YWxzEh4uamlkb2thLnYxLkNvbXBhcmVFdmFsc1JlcXVlc3QaHy5qaWRva2EudjEuQ29tcGFyZUV2YWxzUmVzcG9uc2UiB5ACAYi1GAJCNVozZ2l0aHViLmNvbS9MZW9uQmVybmVyL2ppZG9rYS9hcGkvamlkb2thL3YxO2ppZG9rYXYxYgZwcm90bzM", [file_google_protobuf_duration, file_google_protobuf_timestamp, file_jidoka_v1_access, file_jidoka_v1_jobs]);
 
 /**
  * StartEvalRequest is a candidate factory and the past jobs to replay with it.
@@ -303,6 +303,15 @@ export type EvalSummary = Message<"jidoka.v1.EvalSummary"> & {
    * @generated from field: google.protobuf.Duration median_run_time = 5;
    */
   medianRunTime?: Duration | undefined;
+
+  /**
+   * holdout_job_ids are the jobs compared that at least one of the eval's eval
+   * jobs ran held-out tests for: the tests the job's merged pull request
+   * added, which the eval job's merge gate run ran on its work.
+   *
+   * @generated from field: repeated string holdout_job_ids = 6;
+   */
+  holdoutJobIds: string[];
 };
 
 /**
@@ -355,6 +364,20 @@ export type EvalTrial = Message<"jidoka.v1.EvalTrial"> & {
    * @generated from field: int32 merge_gate_allows = 5;
    */
   mergeGateAllows: number;
+
+  /**
+   * holdout_counted counts the eval jobs that ended and replay one of the
+   * eval's holdout_job_ids, and holdout_passed those that passed the held-out
+   * tests. An eval job that ended without running them did not pass them.
+   *
+   * @generated from field: int32 holdout_passed = 6;
+   */
+  holdoutPassed: number;
+
+  /**
+   * @generated from field: int32 holdout_counted = 7;
+   */
+  holdoutCounted: number;
 };
 
 /**
@@ -365,8 +388,8 @@ export const EvalTrialSchema: GenMessage<EvalTrial> = /*@__PURE__*/
   messageDesc(file_jidoka_v1_evals, 9);
 
 /**
- * EvalVerdict judges two evals by how often the merge gate would allow their
- * eval jobs.
+ * EvalVerdict judges two evals by their held-out tests or by their merge
+ * gate, as judged_by says.
  *
  * @generated from message jidoka.v1.EvalVerdict
  */
@@ -389,6 +412,13 @@ export type EvalVerdict = Message<"jidoka.v1.EvalVerdict"> & {
    * @generated from field: string better = 3;
    */
   better: string;
+
+  /**
+   * judged_by says what the trials were rated by.
+   *
+   * @generated from field: jidoka.v1.EvalJudgedBy judged_by = 4;
+   */
+  judgedBy: EvalJudgedBy;
 };
 
 /**
@@ -532,6 +562,20 @@ export type EvalTotals = Message<"jidoka.v1.EvalTotals"> & {
    * @generated from field: int32 jobs = 5;
    */
   jobs: number;
+
+  /**
+   * holdout_counted counts the eval jobs that replay a job some eval job of
+   * the eval ran held-out tests for, and holdout_passed those that passed
+   * them. Only the candidate's side has them.
+   *
+   * @generated from field: int32 holdout_passed = 6;
+   */
+  holdoutPassed: number;
+
+  /**
+   * @generated from field: int32 holdout_counted = 7;
+   */
+  holdoutCounted: number;
 };
 
 /**
@@ -636,6 +680,13 @@ export type EvalOutcome = Message<"jidoka.v1.EvalOutcome"> & {
    * @generated from field: google.protobuf.Duration run_time = 7;
    */
   runTime?: Duration | undefined;
+
+  /**
+   * holdout is what its held-out tests did, in its first turn.
+   *
+   * @generated from field: jidoka.v1.EvalHoldout holdout = 8;
+   */
+  holdout: EvalHoldout;
 };
 
 /**
@@ -687,6 +738,74 @@ export type EvalChange = Message<"jidoka.v1.EvalChange"> & {
  */
 export const EvalChangeSchema: GenMessage<EvalChange> = /*@__PURE__*/
   messageDesc(file_jidoka_v1_evals, 16);
+
+/**
+ * EvalJudgedBy names what a verdict judged two evals by.
+ *
+ * @generated from enum jidoka.v1.EvalJudgedBy
+ */
+export enum EvalJudgedBy {
+  /**
+   * @generated from enum value: EVAL_JUDGED_BY_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * EVAL_JUDGED_BY_MERGE_GATE is the share of eval jobs the merge gate would
+   * allow, which a verdict judges by when the evals did not both run held-out
+   * tests for the same jobs.
+   *
+   * @generated from enum value: EVAL_JUDGED_BY_MERGE_GATE = 1;
+   */
+  MERGE_GATE = 1,
+
+  /**
+   * EVAL_JUDGED_BY_HOLDOUT is the share of eval jobs that passed their
+   * held-out tests.
+   *
+   * @generated from enum value: EVAL_JUDGED_BY_HOLDOUT = 2;
+   */
+  HOLDOUT = 2,
+}
+
+/**
+ * Describes the enum jidoka.v1.EvalJudgedBy.
+ */
+export const EvalJudgedBySchema: GenEnum<EvalJudgedBy> = /*@__PURE__*/
+  enumDesc(file_jidoka_v1_evals, 0);
+
+/**
+ * EvalHoldout is what an eval job's held-out tests did: the tests the job it
+ * replays added in its merged pull request, which its merge gate run ran on its
+ * work with jidoka holdout.
+ *
+ * @generated from enum jidoka.v1.EvalHoldout
+ */
+export enum EvalHoldout {
+  /**
+   * EVAL_HOLDOUT_UNSPECIFIED means it ran none: the job it replays added none,
+   * its merge gate run did not get to them, or it is not an eval job.
+   *
+   * @generated from enum value: EVAL_HOLDOUT_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: EVAL_HOLDOUT_PASSED = 1;
+   */
+  PASSED = 1,
+
+  /**
+   * @generated from enum value: EVAL_HOLDOUT_FAILED = 2;
+   */
+  FAILED = 2,
+}
+
+/**
+ * Describes the enum jidoka.v1.EvalHoldout.
+ */
+export const EvalHoldoutSchema: GenEnum<EvalHoldout> = /*@__PURE__*/
+  enumDesc(file_jidoka_v1_evals, 1);
 
 /**
  * EvalService replays past jobs with a candidate factory, so a change to the
@@ -753,7 +872,10 @@ export const EvalService: GenService<{
    * replayed: each trial of each eval, so the noise between trials shows, and
    * what its eval jobs spent and how long they ran. Then it judges each pair
    * by one fixed rule: an eval is better only when its lowest per-trial rate
-   * of merge gate allows is above the other's highest, and otherwise they tie.
+   * is above the other's highest, and otherwise they tie. The rate is the
+   * share of eval jobs that passed their held-out tests when both evals ran
+   * held-out tests for the same jobs, and else the share the merge gate would
+   * allow.
    * It fails with INVALID_ARGUMENT unless it names 2 to 20 evals, each once,
    * and with NOT_FOUND when an eval has no jobs.
    *

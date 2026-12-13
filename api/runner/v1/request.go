@@ -67,6 +67,12 @@ type RunRequest struct {
 	// judges. Steps get it as JIDOKA_HEAD_SHA. The run restores no checkpoint
 	// and saves none.
 	HeadSHA string `json:"head_sha,omitempty"`
+	// ReplayPR is set only for an eval job's merge gate run: the number of the
+	// pull request that merged the work of the job the eval job replays, which
+	// holds the tests that work added. Steps get it as JIDOKA_REPLAY_PR. No
+	// other run gets it, so the agent an eval tries cannot look up the change
+	// it is meant to make.
+	ReplayPR int `json:"replay_pr,omitempty"`
 	// Issue names the issue the job works on, the way its pull request links
 	// it: #12 in the job's own repository, owner/repo#12 in another, or a
 	// tracker's identifier such as ENG-123. Steps get it as JIDOKA_ISSUE.

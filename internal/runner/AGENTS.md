@@ -61,13 +61,18 @@ uses it.
 - A checkpoint over `runnerv1.MaxPatchBytes` fails closed. It is never cut short.
 - No secret leaves a run in its output or report. Each stream of a step goes through a
   `runnerv1.Masker` with the values of the forge token's variables and
-  `WorkspaceOptions.SecretNames`, and `maskResult` masks the error, summary, gate details and
-  what the agent wrote in its route with every value a step got
-  (`TestRunOutputAndTheReportHideSecrets`, `TestARouteThatIsNotValidSaysWhyAndHidesSecrets`).
+  `WorkspaceOptions.SecretNames`, and `maskResult` masks the error, summary, gate details,
+  what the agent wrote in its route and the held-out tests' command and output with every value a
+  step got (`TestRunOutputAndTheReportHideSecrets`, `TestARouteThatIsNotValidSaysWhyAndHidesSecrets`,
+  `TestHeldOutTestOutputHidesSecrets`).
 - However a run ends, it reports the `route.json` its agent left (`runRoute`), read through
-  `readControlBytes` and checked by `ship.ReportRoute`, or why the file is not valid.
+  `readControlBytes` and checked by `ship.ReportRoute`, or why the file is not valid. It reports
+  the `holdout.json` `jidoka holdout` left the same way (`runHoldout`, `ship.ParseHoldout`), and
+  nothing for one that is not valid (`TestARunReportsItsHeldOutTestsHoweverItEnds`).
 - A merge gate run (`RunRequest.HeadSHA` set) saves no checkpoint, and its steps get the head
-  as `JIDOKA_HEAD_SHA`. A head that is not a full commit SHA fails the run before any step.
+  as `JIDOKA_HEAD_SHA`. A head that is not a full commit SHA fails the run before any step. An
+  eval job's merge gate run may also carry `RunRequest.ReplayPR`, which its steps get as
+  `JIDOKA_REPLAY_PR`; no other run has it.
 - When a run ends with a git repository in its workspace, `captureChange` reports the committed
   change since the commit the job started from: `RunRequest.BaseSHA` when set, else the merge
   base of `HEAD` and the base branch. A step gets that commit as `JIDOKA_BASE_SHA` and as

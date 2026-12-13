@@ -96,7 +96,9 @@ test("under about 1100px the preview hides and a click on a row opens its job", 
   await expect(page).toHaveURL(/#\/jobs\/j_done$/);
 
   await page.goBack();
+  await expect(selected(page), "the list is back before a key is pressed").toHaveAttribute("data-job-row", "j_review");
   await page.keyboard.press("j");
+  await expect(selected(page)).toHaveAttribute("data-job-row", "j_gate");
   await page.keyboard.press("Enter");
   await expect(page, "J and Enter work without the preview too").toHaveURL(/#\/jobs\/j_gate$/);
 });

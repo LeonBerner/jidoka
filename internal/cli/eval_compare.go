@@ -69,6 +69,13 @@ func printEvalComparison(out io.Writer, compared *jidokav1.CompareEvalsResponse,
 	row("Succeeded, per trial", func(summary *jidokav1.EvalSummary) string {
 		return perTrial(summary, func(trial *jidokav1.EvalTrial) int32 { return trial.Succeeded })
 	})
+	row("Held-out tests passed, per trial", func(summary *jidokav1.EvalSummary) string {
+		cells := make([]string, 0, len(summary.Trials))
+		for _, trial := range summary.Trials {
+			cells = append(cells, heldOutOf(trial.HoldoutPassed, trial.HoldoutCounted))
+		}
+		return strings.Join(cells, " ")
+	})
 	row("Spend per job", func(summary *jidokav1.EvalSummary) string { return evalDollars(summary.SpendPerJob) })
 	row("Cost per allowed job", func(summary *jidokav1.EvalSummary) string { return evalDollars(summary.CostPerAllowedJob) })
 	row("Median run time", func(summary *jidokav1.EvalSummary) string { return evalDuration(summary.MedianRunTime) })
@@ -85,10 +92,27 @@ func printEvalComparison(out io.Writer, compared *jidokav1.CompareEvalsResponse,
 		if verdict.Better != "" {
 			judged = labels[verdict.Better] + " is better"
 		}
-		fmt.Fprintf(out, "%s vs %s: %s. Merge gate allows a trial %s against %s; cost per allowed job %s against %s.\n",
-			labels[verdict.A], labels[verdict.B], judged, allowRange(a), allowRange(b),
+		measures := ""
+		if verdict.JudgedBy == jidokav1.EvalJudgedBy_EVAL_JUDGED_BY_HOLDOUT {
+			judged += " on held-out tests"
+			measures = fmt.Sprintf("Held-out tests pass a trial %s against %s; merge gate allows", holdoutRange(a), holdoutRange(b))
+		} else {
+			judged += " on the merge gate"
+			measures = "Merge gate allows"
+		}
+		fmt.Fprintf(out, "%s vs %s: %s. %s a trial %s against %s; cost per allowed job %s against %s.\n",
+			labels[verdict.A], labels[verdict.B], judged, measures, allowRange(a), allowRange(b),
 			evalDollars(a.CostPerAllowedJob), evalDollars(b.CostPerAllowedJob))
 	}
+}
+
+// heldOutOf is how many eval jobs passed the held-out tests out of those
+// counted, or - when none was.
+func heldOutOf(passed, counted int32) string {
+	if counted == 0 {
+		return "-"
+	}
+	return evalOutOf(passed, counted)
 }
 
 // perTrial is a count of each trial's eval jobs that ended, as a fraction of
@@ -108,10 +132,22 @@ func perTrial(summary *jidokav1.EvalSummary, count func(*jidokav1.EvalTrial) int
 // allowRange is the lowest and highest share of a trial's eval jobs that ended
 // that the merge gate would allow, as percentages, or - with none ended.
 func allowRange(summary *jidokav1.EvalSummary) string {
+	return shareRange(summary, func(trial *jidokav1.EvalTrial) (int32, int32) { return trial.MergeGateAllows, trial.Ended })
+}
+
+// holdoutRange is the lowest and highest share of a trial's eval jobs counted
+// that passed the held-out tests, as percentages, or - with none counted.
+func holdoutRange(summary *jidokav1.EvalSummary) string {
+	return shareRange(summary, func(trial *jidokav1.EvalTrial) (int32, int32) { return trial.HoldoutPassed, trial.HoldoutCounted })
+}
+
+// shareRange is the lowest and highest share of the trials that have eval jobs
+// to share, as percentages, or - with none.
+func shareRange(summary *jidokav1.EvalSummary, share func(*jidokav1.EvalTrial) (count, of int32)) string {
 	var shares []float64
 	for _, trial := range summary.Trials {
-		if trial.Ended > 0 {
-			shares = append(shares, 100*float64(trial.MergeGateAllows)/float64(trial.Ended))
+		if count, of := share(trial); of > 0 {
+			shares = append(shares, 100*float64(count)/float64(of))
 		}
 	}
 	if len(shares) == 0 {

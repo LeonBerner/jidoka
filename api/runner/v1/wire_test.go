@@ -58,6 +58,7 @@ var runRequest = RunRequest{
 	BaseBranch:  "main",
 	BaseSHA:     "5555555555555555555555555555555555555555",
 	HeadSHA:     "6666666666666666666666666666666666666666",
+	ReplayPR:    7,
 	Issue:       "#12",
 	Vars:        map[string]string{"repo": "owner/repo"},
 	Inputs:      map[string]string{"issue": "42"},
@@ -150,6 +151,14 @@ var completion = Completion{
 		Principles:    []RoutePrinciple{{Name: "fix-root-causes", Title: "Fix root causes"}},
 		Checks:        []string{"go test ./internal/webhooks/..."},
 		Invalid:       "route.json has no reason",
+	},
+	Holdout: &Holdout{
+		PullRequest: 7,
+		Files:       []string{"internal/calc/calc_test.go"},
+		Command:     []string{"go", "test", "./..."},
+		ExitCode:    1,
+		Passed:      true,
+		Output:      "--- FAIL: TestAdd",
 	},
 }
 

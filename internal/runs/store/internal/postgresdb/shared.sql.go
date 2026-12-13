@@ -168,8 +168,8 @@ func (q *Queries) ExpireRun(ctx context.Context, arg ExpireRunParams) (int64, er
 const finishRun = `-- name: FinishRun :execrows
 UPDATE runs SET status = $1, tokens = $2, cost = $3, report = $4, failed_step = $5, ended_at = $6,
   base_sha = $7, files_changed = $8, additions = $9, deletions = $10,
-  route = $11
-WHERE id = $12 AND status = $13
+  route = $11, holdout = $12
+WHERE id = $13 AND status = $14
 `
 
 type FinishRunParams = sqlitedb.FinishRunParams
@@ -188,6 +188,7 @@ func (q *Queries) FinishRun(ctx context.Context, arg FinishRunParams) (int64, er
 		arg.Additions,
 		arg.Deletions,
 		arg.Route,
+		arg.Holdout,
 		arg.ID,
 		arg.FromStatus,
 	)

@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -97,4 +98,24 @@ func mergeGateOf(request runnerv1.Ship) *jobs.MergeGate {
 		Risk:     risk,
 		Reason:   reason,
 	}
+}
+
+// replayPR is the number of the pull request that merged the work of the job
+// an eval job replays, for the eval job's merge gate run alone: that run
+// copies the tests the pull request added onto the eval job's work. Any other
+// run gets 0, so the agent an eval tries never learns where the change it is
+// meant to make is. It is 0 when the replayed job's pull request did not merge
+// or the job is gone.
+func (e *Engine) replayPR(ctx context.Context, job jobstore.Job, run runstore.Run) (int, error) {
+	if !job.Eval || run.Head == "" {
+		return 0, nil
+	}
+	original, err := e.Store.Job(ctx, job.ReplayOf)
+	if errors.Is(err, jobstore.ErrNotFound) {
+		return 0, nil
+	}
+	if err != nil || original.PRState != jobs.PRMerged {
+		return 0, err
+	}
+	return original.PRNumber, nil
 }

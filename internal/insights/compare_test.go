@@ -1,6 +1,7 @@
 package insights
 
 import (
+	"cmp"
 	"errors"
 	"slices"
 	"testing"
@@ -19,12 +20,26 @@ func trials(hash string, ended int, allows ...int) EvalSummary {
 	return summary
 }
 
+// heldOut gives summary held-out tests for jobs: in each trial, the passes
+// of passed, each out of counted eval jobs.
+func heldOut(summary EvalSummary, jobs []string, counted int, passed ...int) EvalSummary {
+	summary.HoldoutJobs = jobs
+	for i := range summary.Trials {
+		summary.Trials[i].HoldoutCounted, summary.Trials[i].HoldoutPassed = counted, passed[i]
+	}
+	return summary
+}
+
 // One eval beats another only when its worst trial is better than the other's
-// best, so a gap the trials' own spread could make is a tie.
+// best, so a gap the trials' own spread could make is a tie. The trials are
+// rated by the held-out tests when both evals ran them for the same jobs, and
+// by the merge gate otherwise.
 func TestAnEvalBeatsAnotherOnlyWhenItsWorstTrialBeatsTheOthersBest(t *testing.T) {
+	jobs, others := []string{"j_1", "j_2"}, []string{"j_1"}
 	for _, test := range []struct {
 		name   string
 		a, b   EvalSummary
+		by     Judged
 		better string
 	}{
 		{name: "a's worst above b's best", a: trials("a", 5, 4, 5, 4), b: trials("b", 5, 1, 3, 2), better: "a"},
@@ -36,11 +51,18 @@ func TestAnEvalBeatsAnotherOnlyWhenItsWorstTrialBeatsTheOthersBest(t *testing.T)
 		{name: "the same rate out of other counts", a: trials("a", 3, 2), b: trials("b", 6, 4)},
 		{name: "an eval with no trial that ended", a: trials("a", 0, 0, 0), b: trials("b", 5, 1)},
 		{name: "a trial with none ended is no trial", a: EvalSummary{Hash: "a", Trials: []EvalTrial{{Trial: 1, Ended: 5, MergeGateAllows: 5}, {Trial: 2, Jobs: 5}}}, b: trials("b", 5, 1), better: "a"},
+		{name: "held-out tests where the merge gate ties", a: heldOut(trials("a", 5, 3, 3), jobs, 4, 4, 3), b: heldOut(trials("b", 5, 3, 3), jobs, 4, 1, 2), by: JudgedByHoldout, better: "a"},
+		{name: "held-out tests over the merge gate", a: heldOut(trials("a", 5, 5, 5), jobs, 4, 1, 0), b: heldOut(trials("b", 5, 1, 1), jobs, 4, 4, 3), by: JudgedByHoldout, better: "b"},
+		{name: "held-out tests that overlap", a: heldOut(trials("a", 5, 5, 5), jobs, 4, 4, 2), b: heldOut(trials("b", 5, 1, 1), jobs, 4, 3, 1), by: JudgedByHoldout},
+		{name: "held-out tests for other jobs", a: heldOut(trials("a", 5, 5, 5), jobs, 4, 0, 0), b: heldOut(trials("b", 5, 1, 1), others, 2, 2, 2), better: "a"},
+		{name: "held-out tests in one eval only", a: heldOut(trials("a", 5, 1, 1), jobs, 4, 4, 4), b: trials("b", 5, 5, 5), better: "b"},
+		{name: "held-out tests with none counted", a: heldOut(trials("a", 5, 3), jobs, 0, 0), b: heldOut(trials("b", 5, 1), jobs, 4, 4), by: JudgedByHoldout},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			got := judge(test.a, test.b)
-			if got != (EvalVerdict{A: "a", B: "b", Better: test.better}) {
-				t.Fatalf("judge = %+v, want better %q", got, test.better)
+			want := EvalVerdict{A: "a", B: "b", By: cmp.Or(test.by, JudgedByMergeGate), Better: test.better}
+			if got != want {
+				t.Fatalf("judge = %+v, want %+v", got, want)
 			}
 		})
 	}
@@ -77,7 +99,7 @@ func TestEvalsCompareOverTheJobsEveryOneReplayed(t *testing.T) {
 	if !slices.Equal(baseline.Trials, []EvalTrial{{Trial: 1, Jobs: 1, Ended: 1, Succeeded: 1}, {Trial: 2, Jobs: 1}}) || baseline.CostPerAllowedJob != nil {
 		t.Fatalf("baseline = %+v, want one trial ended, none allowed", baseline)
 	}
-	if !slices.Equal(compared.Verdicts, []EvalVerdict{{A: "router", B: "baseline"}}) {
+	if !slices.Equal(compared.Verdicts, []EvalVerdict{{A: "router", B: "baseline", By: JudgedByMergeGate}}) {
 		t.Fatalf("verdicts = %+v, want a tie: router's trials spread over 0%% to 100%%", compared.Verdicts)
 	}
 

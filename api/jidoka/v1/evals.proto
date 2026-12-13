@@ -56,7 +56,10 @@ service EvalService {
   // replayed: each trial of each eval, so the noise between trials shows, and
   // what its eval jobs spent and how long they ran. Then it judges each pair
   // by one fixed rule: an eval is better only when its lowest per-trial rate
-  // of merge gate allows is above the other's highest, and otherwise they tie.
+  // is above the other's highest, and otherwise they tie. The rate is the
+  // share of eval jobs that passed their held-out tests when both evals ran
+  // held-out tests for the same jobs, and else the share the merge gate would
+  // allow.
   // It fails with INVALID_ARGUMENT unless it names 2 to 20 evals, each once,
   // and with NOT_FOUND when an eval has no jobs.
   rpc CompareEvals(CompareEvalsRequest) returns (CompareEvalsResponse) {
@@ -156,6 +159,10 @@ message EvalSummary {
   // median_run_time is the median run time of the eval jobs that ended. It is
   // unset when none ran.
   google.protobuf.Duration median_run_time = 5;
+  // holdout_job_ids are the jobs compared that at least one of the eval's eval
+  // jobs ran held-out tests for: the tests the job's merged pull request
+  // added, which the eval job's merge gate run ran on its work.
+  repeated string holdout_job_ids = 6;
 }
 
 // EvalTrial adds up one trial of an eval over the jobs compared.
@@ -173,16 +180,35 @@ message EvalTrial {
   // merge_gate_allows counts the eval jobs that ended that the merge gate
   // would let Jidoka merge.
   int32 merge_gate_allows = 5;
+  // holdout_counted counts the eval jobs that ended and replay one of the
+  // eval's holdout_job_ids, and holdout_passed those that passed the held-out
+  // tests. An eval job that ended without running them did not pass them.
+  int32 holdout_passed = 6;
+  int32 holdout_counted = 7;
 }
 
-// EvalVerdict judges two evals by how often the merge gate would allow their
-// eval jobs.
+// EvalJudgedBy names what a verdict judged two evals by.
+enum EvalJudgedBy {
+  EVAL_JUDGED_BY_UNSPECIFIED = 0;
+  // EVAL_JUDGED_BY_MERGE_GATE is the share of eval jobs the merge gate would
+  // allow, which a verdict judges by when the evals did not both run held-out
+  // tests for the same jobs.
+  EVAL_JUDGED_BY_MERGE_GATE = 1;
+  // EVAL_JUDGED_BY_HOLDOUT is the share of eval jobs that passed their
+  // held-out tests.
+  EVAL_JUDGED_BY_HOLDOUT = 2;
+}
+
+// EvalVerdict judges two evals by their held-out tests or by their merge
+// gate, as judged_by says.
 message EvalVerdict {
   // a and b name the evals, a named before b.
   string a = 1;
   string b = 2;
   // better names the better of a and b. It is empty when they tie.
   string better = 3;
+  // judged_by says what the trials were rated by.
+  EvalJudgedBy judged_by = 4;
 }
 
 // ListEvalsResponse is the newest evals, newest first.
@@ -231,6 +257,11 @@ message EvalTotals {
   // jobs counts the jobs added up, which succeeded and merge_gate_allows are
   // out of.
   int32 jobs = 5;
+  // holdout_counted counts the eval jobs that replay a job some eval job of
+  // the eval ran held-out tests for, and holdout_passed those that passed
+  // them. Only the candidate's side has them.
+  int32 holdout_passed = 6;
+  int32 holdout_counted = 7;
 }
 
 // EvalComparison is a past job beside an eval job that replayed it.
@@ -265,6 +296,19 @@ message EvalOutcome {
   // run_time is how long its runs ran, up to now for one still running. It is
   // unset when none started.
   google.protobuf.Duration run_time = 7;
+  // holdout is what its held-out tests did, in its first turn.
+  EvalHoldout holdout = 8;
+}
+
+// EvalHoldout is what an eval job's held-out tests did: the tests the job it
+// replays added in its merged pull request, which its merge gate run ran on its
+// work with jidoka holdout.
+enum EvalHoldout {
+  // EVAL_HOLDOUT_UNSPECIFIED means it ran none: the job it replays added none,
+  // its merge gate run did not get to them, or it is not an eval job.
+  EVAL_HOLDOUT_UNSPECIFIED = 0;
+  EVAL_HOLDOUT_PASSED = 1;
+  EVAL_HOLDOUT_FAILED = 2;
 }
 
 // EvalChange is the committed difference between a job's branch and the commit
