@@ -259,7 +259,7 @@ func (l *Local) Execute(ctx context.Context, request runnerv1.RunRequest) runner
 		// run's directory after it is removed. One that survives fails the
 		// next run's clear instead.
 		_ = held.clear()
-		os.RemoveAll(root)
+		_ = runner.RemoveAll(root)
 	}()
 	options, err := l.workspaceOptions(request, root)
 	if err != nil {

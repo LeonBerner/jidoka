@@ -483,7 +483,7 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 	if err != nil {
 		return failure(err)
 	}
-	defer os.RemoveAll(root)
+	defer runner.RemoveAll(root)
 	warm := c.startWarm(ctx, request, token, root)
 	if warm.Outcome == runnerv1.WarmBuilt && request.ForgeToken != "" && c.RefreshToken != nil {
 		if fresh, err := c.RefreshToken(ctx, request.RunID); err == nil && fresh != "" {

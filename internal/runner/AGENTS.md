@@ -70,6 +70,10 @@ uses it.
   holds its project's lock and renames its directory into place whole, a copy holds the warm
   workspace's shared lock, and a removal moves it aside first and skips one in use. A build's
   directory stays the runner's, and what the setup left is the runner's again once it ends.
+- A step or a setup can leave directories no one can write, as Go's module cache does. Remove
+  what a run wrote with `RemoveAll`, which makes each directory below the path writable first and
+  changes nothing outside it, never with `os.RemoveAll` (`TestARunLeavesNothingItMadeReadOnly` in
+  `internal/agentrunner`).
 - Imports only runner-side modules and the shared kernel (`TestImportsFollowTheDependencyRule`).
 
 ## Tests

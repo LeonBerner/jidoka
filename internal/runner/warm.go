@@ -292,7 +292,7 @@ func (s *WarmStore) build(ctx context.Context, request runnerv1.RunRequest, proj
 	if err != nil {
 		return err.Error()
 	}
-	defer os.RemoveAll(temporary)
+	defer RemoveAll(temporary)
 	if err := os.Chmod(temporary, 0o711); err != nil {
 		return err.Error()
 	}
@@ -357,7 +357,7 @@ func (s *WarmStore) build(ctx context.Context, request runnerv1.RunRequest, proj
 	}
 	for _, leftover := range leftovers {
 		if name := leftover.Name(); name != "workspace" && name != "home" {
-			if err := os.RemoveAll(filepath.Join(temporary, name)); err != nil {
+			if err := RemoveAll(filepath.Join(temporary, name)); err != nil {
 				return err.Error()
 			}
 		}
@@ -540,7 +540,7 @@ func (s *WarmStore) sweep() {
 				name := entry.Name()
 				switch {
 				case strings.HasPrefix(name, warmBuildPrefix), strings.HasPrefix(name, warmTrashPrefix):
-					_ = os.RemoveAll(filepath.Join(projectDirectory, name))
+					_ = RemoveAll(filepath.Join(projectDirectory, name))
 				case !ours:
 					removeWarm(filepath.Join(projectDirectory, name))
 				}
@@ -570,7 +570,7 @@ func removeWarm(path string) {
 	}
 	trash := filepath.Join(filepath.Dir(path), warmTrashPrefix+suffix)
 	if os.Rename(path, trash) == nil {
-		_ = os.RemoveAll(trash)
+		_ = RemoveAll(trash)
 	}
 }
 
@@ -651,7 +651,7 @@ func emptyDirectory(directory string) error {
 		return err
 	}
 	for _, entry := range entries {
-		if err := os.RemoveAll(filepath.Join(directory, entry.Name())); err != nil {
+		if err := RemoveAll(filepath.Join(directory, entry.Name())); err != nil {
 			return err
 		}
 	}
