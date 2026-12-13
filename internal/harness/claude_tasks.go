@@ -116,15 +116,17 @@ func (l *taskLog) unfinished() []string {
 	return names
 }
 
-// taskName says what a task is, from its task_type, and what it does.
+// taskName says what a task is, from its type, and what it does. Claude
+// Code's stream names the type as local_agent, local_bash or local_workflow,
+// and claude-agent-acp's updates as shell or workflow.
 func taskName(taskType, description string) string {
 	kind := "task"
 	switch taskType {
 	case "local_agent":
 		kind = "subagent"
-	case "local_bash":
+	case "local_bash", "shell":
 		kind = "command"
-	case "local_workflow":
+	case "local_workflow", "workflow":
 		kind = "workflow"
 	}
 	if description = firstLine(description, 120); description == "" {

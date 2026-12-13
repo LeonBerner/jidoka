@@ -45,6 +45,14 @@ type acpAdapter struct {
 	// claudeOptions are the Claude Agent SDK options session/new sends as
 	// _meta.claudeCode.options.
 	claudeOptions map[string]any
+	// env is what the adapter runs with on top of the runner's environment,
+	// as NAME=value.
+	env []string
+	// asyncTasks says the client asks for the adapter's updates on background
+	// commands, async_task_spawned and async_task_state_update, which
+	// claude-agent-acp sends only to a client that declares its AIR
+	// extension's asyncTasks capability.
+	asyncTasks bool
 }
 
 // acpAdapters are the harnesses that can run through ACP, by harness name.
@@ -52,7 +60,7 @@ type acpAdapter struct {
 var acpAdapters = map[string]acpAdapter{
 	"claude": {
 		program: "claude-agent-acp", title: title("claude"), signIn: "claude", appendsSystem: true, modelMeta: "_claude/model", executableEnv: "CLAUDE_CODE_EXECUTABLE",
-		claudeOptions: map[string]any{"settingSources": []string{"user"}},
+		claudeOptions: map[string]any{"settingSources": []string{"user"}}, env: claudeEnv, asyncTasks: true,
 	},
 }
 
@@ -81,8 +89,12 @@ func runACP(ctx context.Context, adapter acpAdapter, program, executable string,
 	defer kill()
 	process := exec.CommandContext(alive, program, adapter.args...)
 	process.WaitDelay = acpExitWait
+	env := slices.Clone(adapter.env)
 	if adapter.executableEnv != "" && executable != "" {
-		process.Env = append(os.Environ(), adapter.executableEnv+"="+executable)
+		env = append(env, adapter.executableEnv+"="+executable)
+	}
+	if len(env) > 0 {
+		process.Env = append(os.Environ(), env...)
 	}
 	logs := &tail{limit: acpStderrTail}
 	process.Stderr = logs
@@ -103,7 +115,7 @@ func runACP(ctx context.Context, adapter acpAdapter, program, executable string,
 		encoder: json.NewEncoder(in),
 		receive: json.NewDecoder(out),
 		now:     now,
-		log:     &acpLog{w: stdout, cwd: cwd, modelMeta: adapter.modelMeta, calls: newToolLog(now), open: map[string]*acpToolCall{}},
+		log:     &acpLog{w: stdout, cwd: cwd, modelMeta: adapter.modelMeta, calls: newToolLog(now), open: map[string]*acpToolCall{}, tasks: map[string]*acpTask{}},
 	}
 	stopWatching := context.AfterFunc(ctx, func() {
 		if session.cancel() {
@@ -209,6 +221,9 @@ func (s *acpSession) run(turn Request) (string, error) {
 		ProtocolVersion int `json:"protocolVersion"`
 	}
 	capabilities := map[string]any{"fs": map[string]bool{"readTextFile": false, "writeTextFile": false}, "terminal": false}
+	if s.adapter.asyncTasks {
+		capabilities["_meta"] = map[string]any{"jetbrains": map[string]any{"air": map[string]any{"version": 1, "capabilities": []string{"asyncTasks"}}}}
+	}
 	if err := s.call("initialize", map[string]any{"protocolVersion": acpVersion, "clientCapabilities": capabilities}, &initialized); err != nil {
 		return "", fmt.Errorf("initialize: %w", err)
 	}
@@ -258,7 +273,7 @@ func (s *acpSession) run(turn Request) (string, error) {
 		return "", fmt.Errorf("send the task: %w", err)
 	}
 	s.log.tokens = answer.Usage
-	return answer.StopReason, s.log.write(s.log.summary(answer.StopReason, s.now().Sub(at)))
+	return answer.StopReason, s.log.write(append([]string{s.log.summary(answer.StopReason, s.now().Sub(at))}, s.log.cutOff()...)...)
 }
 
 // setModel asks for model on the session's model option, when model is set,
@@ -412,6 +427,12 @@ type acpUpdate struct {
 	Status     string          `json:"status"`
 	RawInput   json.RawMessage `json:"rawInput"`
 	RawOutput  json.RawMessage `json:"rawOutput"`
+	// async_task_spawned and async_task_state_update, on a background
+	// command. Name is also the task's name.
+	AsyncTaskID string `json:"asyncTaskId"`
+	TaskType    string `json:"taskType"`
+	Description string `json:"description"`
+	State       string `json:"state"`
 	// usage_update. Cost is what the session has cost so far.
 	Cost *struct {
 		Amount   float64 `json:"amount"`
@@ -430,6 +451,9 @@ type acpLog struct {
 	calls     *toolLog
 	// open are the tool calls that have not ended, by id.
 	open map[string]*acpToolCall
+	// tasks are the background commands the agent started, by id, in order.
+	tasks     map[string]*acpTask
+	taskOrder []string
 	// message is the agent's message so far. It shows when it ends.
 	messageID string
 	message   strings.Builder
@@ -439,6 +463,13 @@ type acpLog struct {
 	cost   *float64
 	model  string
 	tokens *acpTokens
+}
+
+// acpTask is a background command, or other background work the adapter
+// reports as an async task.
+type acpTask struct {
+	name  string
+	ended bool
 }
 
 type acpToolCall struct {
@@ -463,6 +494,15 @@ func (l *acpLog) update(u acpUpdate) error {
 		l.message.WriteString(content.Text)
 	case "tool_call", "tool_call_update":
 		return l.toolCall(u)
+	case "async_task_spawned":
+		if _, known := l.tasks[u.AsyncTaskID]; !known && u.AsyncTaskID != "" {
+			l.taskOrder = append(l.taskOrder, u.AsyncTaskID)
+		}
+		l.tasks[u.AsyncTaskID] = &acpTask{name: acpTaskName(u)}
+	case "async_task_state_update":
+		if task, ok := l.tasks[u.AsyncTaskID]; ok {
+			task.ended = u.State == "completed" || u.State == "failed" || u.State == "stopped"
+		}
 	case "usage_update":
 		if u.Cost != nil && (u.Cost.Currency == "USD" || u.Cost.Currency == "") {
 			l.cost = &u.Cost.Amount
@@ -541,6 +581,29 @@ func (l *acpLog) action(call *acpToolCall) string {
 		return "Use " + call.name
 	}
 	return title
+}
+
+// cutOff names the background work still running as the turn ends. The
+// adapter holds its answer for background subagents, not for commands, and
+// those end with the adapter. A step does not fail for it, as a dev server
+// left running is normal.
+func (l *acpLog) cutOff() []string {
+	var lines []string
+	for _, id := range l.taskOrder {
+		if task := l.tasks[id]; !task.ended {
+			lines = append(lines, "  cut off at the end of the turn: background "+task.name)
+		}
+	}
+	return lines
+}
+
+// acpTaskName says what an async task is and does, as the Claude Code
+// formatter names a task.
+func acpTaskName(u acpUpdate) string {
+	if strings.TrimSpace(u.Description) == "" {
+		return taskName(u.TaskType, u.Name)
+	}
+	return taskName(u.TaskType, u.Description)
 }
 
 // summary is the last line of the turn. It says so when the agent reported no
