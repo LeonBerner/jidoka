@@ -13,6 +13,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/forgeauth"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
 // changingClaude is claudeScript with an agent whose commit changes a file, so the change has a size.
@@ -165,6 +166,87 @@ func TestAnEvalReplaysAJobWithACandidateFactoryAndNeverMerges(t *testing.T) {
 		if !strings.Contains(strings.Join(strings.Fields(report), " "), want) {
 			t.Fatalf("the report lacks %q:\n%s", want, report)
 		}
+	}
+}
+
+// fixingClaude is claudeScript with an agent whose commit fixes calc.txt and
+// adds calc.test.sh, a test of the fix, unless its prompt carries SKIP THE FIX,
+// when it changes notes.txt instead.
+func fixingClaude(output string) string {
+	return strings.Replace(claudeScript(output), "git commit --quiet --allow-empty -m 'use postgres'", `case "$*" in
+*"SKIP THE FIX"*) echo note >> notes.txt && git add notes.txt;;
+*) echo fixed > calc.txt && echo 'grep -qx fixed calc.txt' > calc.test.sh && git add calc.txt calc.test.sh;;
+esac
+git commit --quiet -m 'use postgres'`, 1)
+}
+
+// heldOutCandidate writes the shipped factory to a new folder with the
+// held-out tests at the end of its merge gate run, as measure_router.py
+// --holdout-command does, and with marker in the implement agent's prompt.
+func heldOutCandidate(t *testing.T, marker string) string {
+	t.Helper()
+	candidate := filepath.Join(t.TempDir(), "factory")
+	shippedFactory(t, candidate)
+	pipeline := filepath.Join(candidate, "pipelines", "default.yaml")
+	writeFile(t, pipeline, readFile(t, pipeline)+`
+  - name: holdout
+    run: jidoka holdout -- sh -c 'for test in $JIDOKA_HOLDOUT_FILES; do sh "$test" || exit 1; done'
+`, 0o600)
+	implement := filepath.Join(candidate, "agents", "implement.md")
+	writeFile(t, implement, readFile(t, implement)+"\n"+marker+"\n", 0o600)
+	return candidate
+}
+
+// An eval job's merge gate run runs the tests the replayed job's merged pull
+// request added on the eval job's work: they pass for a replay that makes the
+// same fix and fail for one that does not, and the comparison judges the two
+// evals by them.
+func TestAnEvalJobRunsTheHeldOutTestsOfTheJobItReplays(t *testing.T) {
+	s := startWith(t, options{claude: fixingClaude})
+	original := s.createPromptJob(t, "api:held-out-original", "default", "Fix calc\n\nTHE REQUEST")
+	done := s.waitForState(t, original.Id, jobs.Done)
+	if done.PRState != jobs.PRMerged {
+		t.Fatalf("original = %+v, want its pull request merged", done)
+	}
+
+	start := func(candidate string) (string, jobstore.Job) {
+		t.Helper()
+		started := s.jidokaCLI(t, "eval", "start", "--factory", candidate, original.Id)
+		name := regexp.MustCompile(`Started eval ([0-9a-f]{64}) with 1 eval job:`).FindStringSubmatch(started)
+		if name == nil {
+			t.Fatalf("eval start printed:\n%s", started)
+		}
+		replays, err := s.store.EvalJobs(t.Context(), name[1])
+		if err != nil || len(replays) != 1 {
+			t.Fatalf("eval jobs = %+v, err = %v", replays, err)
+		}
+		return name[1], s.waitForState(t, replays[0].ID, jobs.Done)
+	}
+	fixed, fixedJob := start(heldOutCandidate(t, "KEEP THE FIX"))
+	skipped, skippedJob := start(heldOutCandidate(t, "SKIP THE FIX"))
+
+	for _, test := range []struct {
+		name, eval, row, total string
+		job                    jobstore.Job
+	}{
+		{name: "the replay that fixes calc", eval: fixed, job: fixedJob, row: "passed", total: "Held-out tests passed - → 1/1"},
+		{name: "the replay that does not", eval: skipped, job: skippedJob, row: "failed", total: "Held-out tests passed - → 0/1"},
+	} {
+		report := strings.Join(strings.Fields(s.jidokaCLI(t, "eval", "report", test.eval)), " ")
+		row := original.Id + " 1 " + test.job.ID
+		if !strings.Contains(report, test.total) || !regexp.MustCompile(regexp.QuoteMeta(row)+` .* `+test.row+`\b`).MatchString(report) {
+			t.Fatalf("%s: the report lacks %q or %q on its row:\n%s", test.name, test.total, test.row, report)
+		}
+	}
+	compared := strings.Join(strings.Fields(s.jidokaCLI(t, "eval", "compare", "fixed="+fixed, "skipped="+skipped)), " ")
+	t.Logf("jidoka eval compare:\n%s", compared)
+	if want := "fixed vs skipped: fixed is better on held-out tests. Held-out tests pass a trial 100% against 0%"; !strings.Contains(compared, want) {
+		t.Fatalf("the comparison lacks %q:\n%s", want, compared)
+	}
+	// Only the merge gate run learns which pull request holds the tests; the
+	// agent the eval tries does not.
+	if environment := s.read(t, "env"); strings.Contains(environment, "JIDOKA_REPLAY_PR") || !strings.Contains(environment, "JIDOKA_BASE_SHA") {
+		t.Fatalf("the eval job's agent ran with:\n%s", environment)
 	}
 }
 
