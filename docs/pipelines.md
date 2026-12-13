@@ -127,7 +127,7 @@ supports. Use the same commands in your own scripts and agent prompts:
 
 | Command | What it does |
 | --- | --- |
-| `jidoka checkout` | Clone `$JIDOKA_REPO` into the workspace |
+| `jidoka checkout` | Clone `$JIDOKA_REPO` into the workspace, or fetch into the clone a [warm workspace](runners.md#warm-workspaces) holds |
 | `jidoka push` | Push the job's branch |
 | `jidoka pr open --title T --body-file F` | Open the branch's pull request against `$JIDOKA_BASE_BRANCH`, or update the open one, and print its URL |
 | `jidoka merge` | Comment and label the merge gate's judgment, and hand the pull request to the control plane |

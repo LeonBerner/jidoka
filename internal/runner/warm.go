@@ -436,7 +436,7 @@ func (s *WarmStore) check(ctx context.Context, directory string, cloned bool, se
 		}
 		if status != "" {
 			lines := strings.Split(status, "\n")
-			return fmt.Sprintf("the setup left changes git does not ignore, such as %s; add what it makes to .gitignore", strings.TrimSpace(lines[0][min(2, len(lines[0])):]))
+			return fmt.Sprintf("the setup left changes git does not ignore, such as %s. Add what it makes to .gitignore", strings.TrimSpace(lines[0][min(2, len(lines[0])):]))
 		}
 	}
 	holder, err := holdsSecret(directory, secrets)

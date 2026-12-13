@@ -207,8 +207,14 @@ is given to another runner.
 _Avoid_: lock, claim
 
 **Workspace**:
-The directory a run's steps work in. Every run starts with an empty one.
+The directory a run's steps work in. Every run starts with an empty one, or a copy of its
+project's warm workspace.
 _Avoid_: sandbox, checkout
+
+**Warm workspace**:
+A project's workspace after its setup ran at the default branch, which a runner keeps and copies
+into each later run of that project.
+_Avoid_: snapshot, environment, cache image
 
 **Checkpoint**:
 The saved state of a run's workspace, so a failed or gated job can resume from a step.
