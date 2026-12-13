@@ -85,7 +85,7 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 			"default branch when it is empty, and print its URL. When the branch already has an open pull request, its " +
 			"title, body and base are updated instead, so running it again never opens a second one. When $" + ship.IssueEnv +
 			" names the job's issue and the body does not close it yet, the body gets a line that does: Closes #12, or " +
-			"Fixes ENG-123 for a tracker's identifier, so the forge links the issue and closes it on merge. Into a " +
+			"Fixes ENG-123 for a tracker's identifier, so the forge links the issue and closes it on merge. Into a set " +
 			"$JIDOKA_BASE_BRANCH, where GitHub ignores that keyword, the line is Part of #12. When the agent wrote " +
 			"$JIDOKA_DIR/route.json, the body ends with that route: the playbook it followed, why, the principles that " +
 			"changed a decision and the checks it ran. When the route lists screens, their screenshots in " +
