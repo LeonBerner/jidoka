@@ -27,6 +27,9 @@ The `jidoka` commands, and the one place that wires the control plane and the ru
   again for each look (`TestATokenACommandMakesGoesOnlyToThisMachineAndExpires`).
 - A step command reaches the forge through `forge.Step` with the step's own token from
   `forgeauth.TokenEnv`, never the control plane's credentials.
+- `jidoka checkout` clones into an empty directory. It fetches instead only into the top of a
+  clone whose origin is `$JIDOKA_REPO`, as a warm workspace holds, and moves the branch it is on
+  to origin's (`checkout_test.go`).
 - `jidoka lessons plan` and `jidoka lessons pr` each plan from the pass's read-only input and the
   agent's groups, never from a file a later step could have changed. `pr` writes the title and
   body itself with `lessons.Body`, opens nothing when the pass proposes nothing, and refuses a
