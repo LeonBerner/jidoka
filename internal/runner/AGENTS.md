@@ -54,6 +54,8 @@ uses it.
   `readControlBytes` and checked by `ship.ReportRoute`, or why the file is not valid.
 - A merge gate run (`RunRequest.HeadSHA` set) saves no checkpoint, and its steps get the head
   as `JIDOKA_HEAD_SHA`. A head that is not a full commit SHA fails the run before any step.
+- A step gets `RunRequest.Issue` as `JIDOKA_ISSUE`, and a run with none sets none
+  (`issue_test.go`).
 - When a run ends with a git repository in its workspace, `captureChange` reports the committed
   change since the commit the job started from: `RunRequest.BaseSHA` when set, else the merge
   base of `HEAD` and the base branch. A step gets that commit as `JIDOKA_BASE_SHA` and as

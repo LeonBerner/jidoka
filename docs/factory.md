@@ -1014,6 +1014,7 @@ Step names are letters, digits, hyphens and underscores, and are unique in a pip
 | `JIDOKA_BASE_REF` | `$JIDOKA_BASE_SHA` when it is set, else `origin/<base_branch>` when `base_branch` is set, otherwise `origin/HEAD` |
 | `JIDOKA_BASE_SHA` | The commit an [eval job](configuration.md#trying-a-factory-change-on-past-jobs) starts from, set only on eval jobs. A checkout script branches from it (the shipped `checkout.sh` does) |
 | `JIDOKA_HEAD_SHA` | The pull request head a [merge gate run](#merge-gate-and-policy) judges, set only in that run. A checkout script switches the job's branch to it (the shipped `checkout.sh` does) |
+| `JIDOKA_ISSUE` | The issue the job works on, as its pull request names it: `#12` for a GitHub Issues, Forgejo or `issue_number` job, `owner/repo#12` for an issue in another repository, `ENG-123` for Linear. Empty on any other job, eval jobs included. `jidoka pr open` reads it to link the pull request to the issue |
 | `JIDOKA_JOB_ID` | The job's ID |
 | `JIDOKA_PIPELINE` | The pipeline's name |
 | `JIDOKA_DIR` | The control directory, outside the workspace |
