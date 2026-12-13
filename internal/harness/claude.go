@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"time"
 )
@@ -20,6 +21,12 @@ func (Claude) Command(request Request) ([]string, string) {
 	}
 	return args, request.Prompt
 }
+
+// claudeEnv is what Claude Code runs with, on its command line and through
+// its adapter. It waits for background work after the agent's last turn with
+// no ceiling of its own, so the step's idle_timeout and timeout bound that
+// work, and say why when they stop it.
+var claudeEnv = []string{"CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0"}
 
 func (Claude) Format(r io.Reader, w io.Writer, cwd string) (*Usage, error) { return Format(r, w, cwd) }
 
@@ -50,6 +57,22 @@ type event struct {
 		CacheCreation int64 `json:"cache_creation_input_tokens"`
 		CacheRead     int64 `json:"cache_read_input_tokens"`
 	} `json:"usage"`
+	// task_started, task_updated, task_notification and
+	// background_tasks_changed: the tasks Claude Code runs beside a turn.
+	TaskID         string `json:"task_id"`
+	ToolUseID      string `json:"tool_use_id"`
+	Description    string `json:"description"`
+	TaskType       string `json:"task_type"`
+	IsBackgrounded bool   `json:"is_backgrounded"`
+	Ambient        bool   `json:"ambient"`
+	SkipTranscript bool   `json:"skip_transcript"`
+	Status         string `json:"status"`
+	Patch          struct {
+		IsBackgrounded *bool `json:"is_backgrounded"`
+	} `json:"patch"`
+	Tasks []struct {
+		TaskID string `json:"task_id"`
+	} `json:"tasks"`
 	RateLimit struct {
 		Status      string  `json:"status"`
 		ResetsAt    int64   `json:"resetsAt"`
@@ -73,6 +96,19 @@ func formatClaude(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*
 	var usage *Usage
 	var model string
 	calls := newToolLog(now)
+	tasks := newClaudeTasks()
+	// held are assistant events that wait to show until Claude Code says
+	// whether the subagent they start runs in the background, and the
+	// events after them, so lines keep their order.
+	var held []event
+	release := func() []string {
+		var lines []string
+		for _, e := range held {
+			lines = append(lines, describe(e, cwd, tasks)...)
+		}
+		held = nil
+		return lines
+	}
 	err := eachLine(r, w, cwd, func(line string) ([]string, bool) {
 		var parsed event
 		if json.Unmarshal([]byte(line), &parsed) != nil || !claudeEvents[parsed.Type] {
@@ -98,12 +134,37 @@ func formatClaude(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*
 				calls.end(b.ToolUseID, b.IsError)
 			}
 		}
-		return describe(parsed, cwd), true
+		lines := tasks.read(parsed)
+		if parsed.Type == "assistant" && (len(held) > 0 || tasks.waitsFor(parsed)) {
+			held = append(held, parsed)
+		} else {
+			lines = append(lines, describe(parsed, cwd, tasks)...)
+			if parsed.Type != "system" || len(lines) > 0 {
+				lines = append(release(), lines...)
+			}
+		}
+		if len(held) > 0 && !slices.ContainsFunc(held, tasks.waitsFor) {
+			lines = append(lines, release()...)
+		}
+		return lines, true
 	})
-	return calls.into(withModel(usage, model)), err
+	unfinished := tasks.unfinished()
+	for _, line := range append(release(), unfinished...) {
+		if _, writeErr := fmt.Fprintln(w, unlinkFiles(cwd, line)); writeErr != nil && err == nil {
+			err = writeErr
+		}
+	}
+	usage = withModel(usage, model)
+	if len(unfinished) > 0 {
+		if usage == nil {
+			usage = &Usage{}
+		}
+		usage.Unfinished = unfinished
+	}
+	return calls.into(usage), err
 }
 
-func describe(e event, cwd string) []string {
+func describe(e event, cwd string, tasks *claudeTasks) []string {
 	switch e.Type {
 	case "system":
 		if e.Subtype == "init" && e.Model != "" {
@@ -118,7 +179,7 @@ func describe(e event, cwd string) []string {
 					lines = append(lines, text)
 				}
 			case "tool_use":
-				lines = append(lines, ActionPrefix+action(b, cwd))
+				lines = append(lines, ActionPrefix+action(b, cwd, tasks.inBackground(b)))
 			}
 		}
 		return lines
@@ -170,8 +231,9 @@ func rateLimit(e event) []string {
 }
 
 // action names one tool call in a few words: the command it ran, the file it
-// touched or what it searched for.
-func action(b block, cwd string) string {
+// touched or what it searched for. background says the call started a
+// subagent in the background.
+func action(b block, cwd string, background bool) string {
 	text := func(key string) string {
 		value, _ := b.Input[key].(string)
 		return value
@@ -203,6 +265,9 @@ func action(b block, cwd string) string {
 	case "WebSearch":
 		return "Search the web for " + firstLine(text("query"), 120)
 	case "Task", "Agent":
+		if background {
+			return "Start a background subagent: " + firstLine(text("description"), 120)
+		}
 		return "Start a subagent: " + firstLine(text("description"), 120)
 	case "TodoWrite":
 		return "Update the plan"

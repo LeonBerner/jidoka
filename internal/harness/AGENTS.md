@@ -49,7 +49,16 @@ agent that speaks ACP.
   A new native harness goes in `specs`. No `acp` agent's name goes in this package's code: the
   factory names the program.
 - A formatter passes any line it does not know through unchanged
-  (`TestFormatPassesOtherOutputThrough`), and `Run` keeps the agent's exit code.
+  (`TestFormatPassesOtherOutputThrough`), and `Run` keeps the agent's exit code, but fails an
+  agent that exits 0 when the formatter reports work in `Usage.Unfinished`.
+- A step is never done while its work runs on. Claude Code runs with no ceiling on its wait for
+  background work after the last turn (`claudeEnv`, on the command line and through ACP), so the
+  step's own timeouts bound it. The formatter follows each background task by `task_id`
+  (`claude_tasks.go`), and one that never ended, or that Claude Code stopped after the last
+  `result`, fails the step with `Stopped: background subagent "…" did not finish`
+  (`TestFormatTellsBackgroundWorkThatDidNotFinishFromWorkThatDid`). Through ACP the client asks
+  for the adapter's `asyncTasks` updates and names a background command the turn cut off, without
+  failing the step (`TestAgentNamesTheBackgroundCommandsItsTurnLeftRunning`).
 - The step log is the agent's transcript, and no raw harness stream leaves the runner. A stream
   holds tool input and output (file contents, command output, perhaps secrets) and outgrows the
   64 KiB a step keeps, so the formatter's lines are all Jidoka keeps of it. The job page's
@@ -57,7 +66,8 @@ agent that speaks ACP.
   line (`startLine`: the spec's title, or `<program> (ACP)`, then ` started`, then ` with <model>`
   when known), the agent's text, an action line per call (`ActionPrefix`, a verb, then what it
   acted on), `  failed…` under a call that failed, and the summary (`Finished …` or `Stopped …`,
-  ending `, cost unknown` through ACP when the agent reported no cost). `step-log.ts` has
+  ending `, cost unknown` through ACP when the agent reported no cost). A Claude Code step whose
+  background work did not finish has a `Stopped: …` line after its last `Finished …`. `step-log.ts` has
   `ActionPrefix` too, and `agents.ts`'s `harnessLabel` names each harness as its start line does.
   Change a line's shape in all of them together.
 - `Run` adds to `usage.json` rather than replacing it, so a step that runs two agents reports

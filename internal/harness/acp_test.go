@@ -10,12 +10,16 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
+
+// backgroundWait is the ceiling on Claude Code's wait for background work.
+const backgroundWait = "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS"
 
 // fakeACP names the turn the test binary plays when it runs as a fake ACP
 // agent, and fakeACPLog where it writes what it received.
@@ -49,6 +53,12 @@ type received struct {
 	SettingSources string
 	// Cancelled says it was asked to cancel its turn.
 	Cancelled bool
+	// BackgroundWait is the ceiling on Claude Code's wait for background
+	// work that the agent ran with.
+	BackgroundWait string
+	// AsyncTasks says the client asked for claude-agent-acp's background
+	// task updates.
+	AsyncTasks bool
 }
 
 // playACPAgent is a fake ACP agent. It answers like claude-agent-acp, and in
@@ -58,10 +68,11 @@ type received struct {
 // "nonsense" is refused. The other turns support ACP in part: "silent"
 // reports no usage, "allow_always" and "rejects" offer only those
 // permissions, "needs_fs" fails without the client's files, and "auth" needs
-// a sign-in.
+// a sign-in. "background" ends its turn with a background shell command still
+// running, as claude-agent-acp does, since it waits only for subagents.
 func playACPAgent(turn, logPath string) int {
 	in, out := json.NewDecoder(os.Stdin), json.NewEncoder(os.Stdout)
-	got := received{Args: strings.Join(os.Args[1:], " "), Executable: os.Getenv("CLAUDE_CODE_EXECUTABLE")}
+	got := received{Args: strings.Join(os.Args[1:], " "), Executable: os.Getenv("CLAUDE_CODE_EXECUTABLE"), BackgroundWait: os.Getenv(backgroundWait)}
 	save := func() {
 		data, _ := json.Marshal(got)
 		_ = os.WriteFile(logPath, data, 0o600)
@@ -111,6 +122,21 @@ func playACPAgent(turn, logPath string) int {
 		}
 		switch request.Method {
 		case "initialize":
+			var params struct {
+				ClientCapabilities struct {
+					Meta struct {
+						Jetbrains struct {
+							Air struct {
+								Version      int
+								Capabilities []string
+							}
+						}
+					} `json:"_meta"`
+				}
+			}
+			_ = json.Unmarshal(request.Params, &params)
+			air := params.ClientCapabilities.Meta.Jetbrains.Air
+			got.AsyncTasks = air.Version == 1 && slices.Contains(air.Capabilities, "asyncTasks")
 			answer(`{"protocolVersion":1,"agentInfo":{"name":"fake"}}`)
 		case "session/new":
 			var params struct {
@@ -177,6 +203,17 @@ func playACPAgent(turn, logPath string) int {
 				got.Permission = ask(`[{"optionId":"reject","kind":"reject_once"},{"optionId":"reject-always","kind":"reject_always"}]`)
 				answer(`{"stopReason":"end_turn"}`)
 				continue
+			case "background":
+				update(`{"sessionUpdate":"tool_call","toolCallId":"t1","name":"Bash","kind":"execute","title":"npm run dev","status":"pending","rawInput":{"command":"npm run dev","run_in_background":true}}`)
+				update(`{"sessionUpdate":"async_task_spawned","asyncTaskId":"b1","name":"Background task","taskType":"shell","description":"npm run dev","showInTranscript":true,"canStop":true,"toolCallId":"t1"}`)
+				update(`{"sessionUpdate":"tool_call_update","toolCallId":"t1","status":"completed","rawOutput":"Command running in background with ID: b1"}`)
+				update(`{"sessionUpdate":"tool_call","toolCallId":"t2","name":"Bash","kind":"execute","title":"go build ./...","status":"pending","rawInput":{"command":"go build ./...","run_in_background":true}}`)
+				update(`{"sessionUpdate":"async_task_spawned","asyncTaskId":"b2","name":"Background task","taskType":"shell","description":"go build ./...","showInTranscript":true,"canStop":true,"toolCallId":"t2"}`)
+				update(`{"sessionUpdate":"tool_call_update","toolCallId":"t2","status":"completed","rawOutput":"Command running in background with ID: b2"}`)
+				update(`{"sessionUpdate":"async_task_state_update","asyncTaskId":"b2","state":"completed"}`)
+				update(`{"sessionUpdate":"agent_message_chunk","messageId":"m1","content":{"type":"text","text":"The server is up."}}`)
+				answer(`{"stopReason":"end_turn"}`)
+				continue
 			case "needs_fs":
 				got.Refused = readFile()
 				send(`{"jsonrpc":"2.0","id":%s,"error":{"code":-32603,"message":"Internal error","data":{"details":"could not read the repository"}}}`, request.ID)
@@ -221,6 +258,8 @@ func acpRun(t *testing.T, agent Agent, turn string) (acpResult, error) {
 	logPath, usagePath := filepath.Join(dir, "received.json"), filepath.Join(dir, UsageFile)
 	t.Setenv(fakeACP, turn)
 	t.Setenv(fakeACPLog, logPath)
+	// The runner's own ceiling, which Jidoka's replaces.
+	t.Setenv(backgroundWait, "600000")
 	self, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -274,7 +313,9 @@ func TestAgentRunsAClaudeTurnThroughACP(t *testing.T) {
 	// The adapter runs the runner's Claude Code with only the runner's own
 	// settings, the instructions add to its own, the agent may do what it asks
 	// to only once, and it gets no file from Jidoka.
-	if want := (received{Cwd: cwd, System: "Rules.", Prompt: "Fix it.", Permission: "allow-once", Refused: -32601, Executable: "/runner/bin/claude", SettingSources: "user"}); result.got != want {
+	// It waits for background work with no ceiling of its own, and says
+	// what background work runs.
+	if want := (received{Cwd: cwd, System: "Rules.", Prompt: "Fix it.", Permission: "allow-once", Refused: -32601, Executable: "/runner/bin/claude", SettingSources: "user", BackgroundWait: "0", AsyncTasks: true}); result.got != want {
 		t.Errorf("the agent received %+v\nwant %+v", result.got, want)
 	}
 	// Input counts the cache tokens. The model is the one Claude Code says it
@@ -383,7 +424,8 @@ func TestAgentRunsAnACPAgentItsFileNames(t *testing.T) {
 	if want := program + " (ACP) started with opus\n" + ActionPrefix + "Run ls -a\nI looked.\nFinished in 0s, cost unknown\n"; result.stdout != want {
 		t.Errorf("stdout =\n%s\nwant\n%s", result.stdout, want)
 	}
-	if got := result.got; got.Args != "acp --stdio" || got.Prompt != "Rules.\n\n# The task\n\nFix it." || got.System != "" || got.SettingSources != "" || got.Model != "" {
+	// Claude Code's environment is Claude Code's alone.
+	if got := result.got; got.Args != "acp --stdio" || got.Prompt != "Rules.\n\n# The task\n\nFix it." || got.System != "" || got.SettingSources != "" || got.Model != "" || got.BackgroundWait != "600000" {
 		t.Errorf("the agent received %+v", got)
 	}
 	wantAgents := []runnerv1.Agent{{
@@ -392,6 +434,27 @@ func TestAgentRunsAnACPAgentItsFileNames(t *testing.T) {
 	}}
 	if usage := result.usage; !reflect.DeepEqual(usage.Agents, wantAgents) || usage.Tokens != 0 || usage.Cost != 0 || !usage.CostUnknown {
 		t.Errorf("usage = %+v\nwant agents %+v", usage, wantAgents)
+	}
+}
+
+// A background shell command still running when the turn ends ends with the
+// adapter. A dev server left running is normal, so the step succeeds, and its
+// log names the command.
+func TestAgentNamesTheBackgroundCommandsItsTurnLeftRunning(t *testing.T) {
+	result, err := acpRun(t, Agent{Name: "implement", Harness: "claude"}, "background")
+	if err != nil || result.code != 0 {
+		t.Fatalf("code = %d, err = %v, stderr = %s", result.code, err, result.stderr)
+	}
+	want := strings.Join([]string{
+		"Claude Code started with opus",
+		ActionPrefix + "Run npm run dev",
+		ActionPrefix + "Run go build ./...",
+		"The server is up.",
+		"Finished in 0s, cost unknown",
+		`  cut off: background shell "npm run dev" was still running when the turn ended`,
+	}, "\n") + "\n"
+	if result.stdout != want {
+		t.Errorf("stdout =\n%s\nwant\n%s", result.stdout, want)
 	}
 }
 
@@ -456,12 +519,13 @@ func TestAnAgentThatNeedsASignInSaysHow(t *testing.T) {
 // Code runs its own command line, whose stream the formatter reads.
 func TestAgentRunsTheHarnessCommandLineWithoutAnAdapter(t *testing.T) {
 	bin := t.TempDir()
-	script := "#!/bin/sh\nprintf '%s\\n' '" + `{"type":"system","subtype":"init","model":"claude-sonnet"}` + "' '" +
+	script := "#!/bin/sh\necho \"waits $" + backgroundWait + "\"\nprintf '%s\\n' '" + `{"type":"system","subtype":"init","model":"claude-sonnet"}` + "' '" +
 		`{"type":"result","subtype":"success","num_turns":1,"duration_ms":1000,"total_cost_usd":0.01,"usage":{"input_tokens":3,"output_tokens":4}}` + "'\n"
 	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin)
+	t.Setenv(backgroundWait, "600000")
 	self, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -483,7 +547,8 @@ func TestAgentRunsTheHarnessCommandLineWithoutAnAdapter(t *testing.T) {
 			if err != nil || code != 0 {
 				t.Fatalf("code = %d, err = %v", code, err)
 			}
-			if want := "Claude Code started with claude-sonnet\nFinished after 1 turns in 1s, $0.01\n"; stdout.String() != want {
+			// Claude Code waits for background work with no ceiling.
+			if want := "waits 0\nClaude Code started with claude-sonnet\nFinished after 1 turns in 1s, $0.01\n"; stdout.String() != want {
 				t.Fatalf("stdout = %q, want %q", stdout.String(), want)
 			}
 			if usage := readUsage(usagePath); len(usage.Agents) != 1 || usage.Agents[0].Model != "claude-sonnet" || usage.Tokens != 7 {
