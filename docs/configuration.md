@@ -276,6 +276,74 @@ code: an eval is better only when its lowest per-trial rate of merge gate allows
 other's highest. Anything closer is a tie, because one eval's trials spread that far by chance.
 The cost per allowed job is printed beside it whatever the verdict.
 
+### Measuring the router
+
+Whether the `core` router skill earns its place is a question for this kind of comparison. One
+command in the Jidoka repository builds the variants, starts an eval of each over the same jobs
+and compares them:
+
+```sh
+python3 scripts/measure_router.py --factory /srv/jidoka/factory --trials 3 \
+  j_3f9a2c1d7b6e4a00 j_8c1d0e2f4a5b6c7d j_51d2a8e09c3b7f41
+```
+
+It builds three variants of the factory in a temporary directory:
+
+| Variant | What it is |
+| --- | --- |
+| `router` | The factory as it is. |
+| `implement` | `agents/implement.md` with the prompt from before the router ([`scripts/implement-without-router.md`](../scripts/implement-without-router.md)) under the factory's own front matter. The skills stay. |
+| `baseline` | That prompt, and no `skills/` folder at all. |
+
+It starts an eval of each with `jidoka eval start --trials`, then runs `jidoka eval compare --wait`
+on the three. `--prune` adds one variant for each file in `skills/core/references/principles`,
+without the file and without each table row or sentence that links to it, and compares each with
+the router. A principle whose variant ties with the router is one the results do not need.
+
+Name the jobs. With no job named, each variant would pick the jobs its own changes touch, and
+the evals would not replay the same work. Run it where `jidoka eval start` reaches your control
+plane, with `$JIDOKA_URL` and `$JIDOKA_TOKEN` or from the directory that holds `config.yaml`, and
+with the factory directory on disk. `--jidoka` names the binary when it is not on `PATH`.
+
+The variants come out the same every time, so the same factory makes the same evals. Running the
+command again starts only the trials that are missing, then waits and compares again. That makes
+it safe to rerun after an interruption, or with more `--trials`.
+
+`--dry-run` builds every variant and checks that each loads with `jidoka eval start --dry-run`,
+which makes the check `eval start` makes and reaches no control plane:
+
+```text
+$ python3 scripts/measure_router.py --factory examples/factory --skills skills --dry-run j_3f9a2c1d7b6e4a00
+router      the factory as it is, with the skills in skills
+implement   agents/implement.md without the router
+baseline    agents/implement.md without the router, and no skills/
+
+$ jidoka eval start --dry-run --factory $VARIANTS/router
+The candidate factory in $VARIANTS/router loads: 3 pipelines, 7 agents and 18 files in skills/. Started nothing.
+...
+Dry run: 3 variants load. Without --dry-run, each replays 1 job in 1 trial.
+```
+
+**On a pull request that changes `skills/`**, check out the pull request in the Jidoka repository
+and pass its skills with `--skills skills`. The `router` and `implement` variants then carry the
+pull request's skills in place of the factory's own, and the comparison says whether the router
+with them still beats the variants without it. Use the same jobs and `--trials` as the last run:
+`baseline`, which has no skills, makes the same eval as before and starts nothing new, so only the
+variants the pull request changed run again:
+
+```sh
+gh pr checkout <number>
+python3 scripts/measure_router.py --factory /srv/jidoka/factory --skills skills --trials 3 \
+  j_3f9a2c1d7b6e4a00 j_8c1d0e2f4a5b6c7d j_51d2a8e09c3b7f41
+```
+
+The comparison has limits. A pipeline with a review step that reads the core skill in review
+mode, as `agents/review.md` does, loses it in `baseline` too, so a difference there can come from
+the review as well as from `implement`. The merge gate reads no skill. An eval job's pull request
+leaves the route out, but a review step in the same run can still read `route.json` in the
+control directory. One set of jobs measured again and again tunes the router to those jobs: keep
+some jobs back for the decision to make the router the default.
+
 An eval job is a normal job with source `eval` that reaches nothing outside Jidoka: Jidoka never
 merges its pull request, whatever `github.auto_merge` says, and every step sees
 `JIDOKA_AUTO_MERGE=false`; PR Steward never runs it again; it starts no linked job, sends no

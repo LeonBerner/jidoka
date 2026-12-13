@@ -241,7 +241,9 @@ jidoka eval report --wait <eval>
 `eval start` replays the 20 newest finished jobs of the pipelines your change touches, or the
 jobs you name. The report puts the outcome, tokens, cost, and diff of each eval job beside those
 of the job it replays, then each side's totals: jobs that succeeded, jobs the merge gate would
-allow, median run time and spend per job. An eval job never merges and notifies no one. Once it
+allow, median run time and spend per job. `--trials` replays each job more than once, and
+`jidoka eval compare` sets evals side by side, trial by trial, and says which is better only when
+the gap is wider than the noise between trials. An eval job never merges and notifies no one. Once it
 ends, Jidoka closes its pull request and deletes its branch, and the change stays on its job page.
 See [Trying a factory change on past jobs](docs/configuration.md#trying-a-factory-change-on-past-jobs).
 
