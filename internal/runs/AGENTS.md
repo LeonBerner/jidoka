@@ -41,6 +41,9 @@ A run's lifecycle, and the store that records each run and what it leaves behind
   the base of its oldest measured run, where its work began, and the change of its newest.
 - A run keeps the route its runner reported when it ended (`route`, JSON of `runnerv1.Route`),
   NULL when the run left no `route.json`. The route is the run's, not a step's.
+- A run keeps the held-out tests it ran (`holdout`, JSON of `runnerv1.Holdout`), which the engine
+  passes on only from an eval job's merge gate run, and NULL for any other run. `RanByJob` gives
+  each started run's.
 - Retention changes a finished run's data only through the methods in `retention.go`, which the
   jobs store calls with the jobs it protects. `PruneBlobs` deletes a run's activity, patch and
   progress. `CompactOutput` makes each step's `process.output` one event of at most

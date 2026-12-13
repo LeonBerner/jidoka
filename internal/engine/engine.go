@@ -523,6 +523,11 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 			return fmt.Errorf("%w: %v", ErrInvalidCompletion, err)
 		}
 	}
+	if completion.Holdout != nil {
+		if err := completion.Holdout.Validate(); err != nil {
+			return fmt.Errorf("%w: %v", ErrInvalidCompletion, err)
+		}
+	}
 	for _, trig := range completion.Triggers {
 		if strings.TrimSpace(trig.Step) == "" || strings.TrimSpace(trig.Pipeline) == "" {
 			return fmt.Errorf("%w: trigger step and pipeline are required", ErrInvalidCompletion)
@@ -559,6 +564,11 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 	if loadedRun.Head != "" {
 		// A merge gate run starts over at its head, so nothing resumes from it.
 		completion.Checkpoint = nil
+	}
+	if loadedRun.Head == "" || !loadedJob.Eval {
+		// Only an eval job's merge gate run runs held-out tests: any other
+		// run's holdout.json came from a step the eval tries.
+		completion.Holdout = nil
 	}
 	if runStatus == runs.Waiting {
 		gateStepName = completion.GateStep
@@ -651,7 +661,7 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 		}
 	}
 	ended.StepTriggers, ended.MergeTriggers = len(stepTriggers) > 0, len(onMergeTriggers) > 0
-	_, moved, err := e.Store.CompleteRun(ctx, runstore.Completion{RunID: runID, Status: runStatus, Report: runReport, Tokens: completion.Tokens, Cost: completion.Cost, Stages: completion.Stages, Patch: completion.Patch, FailedStep: failedStep, Checkpoint: completion.Checkpoint, Change: completion.Change, Route: completion.Route}, ended, stepTriggers, onMergeTriggers)
+	_, moved, err := e.Store.CompleteRun(ctx, runstore.Completion{RunID: runID, Status: runStatus, Report: runReport, Tokens: completion.Tokens, Cost: completion.Cost, Stages: completion.Stages, Patch: completion.Patch, FailedStep: failedStep, Checkpoint: completion.Checkpoint, Change: completion.Change, Route: completion.Route, Holdout: completion.Holdout}, ended, stepTriggers, onMergeTriggers)
 	if moved {
 		e.changed(loadedJob.ID)
 	}

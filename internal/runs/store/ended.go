@@ -180,6 +180,9 @@ type StartedRun struct {
 	Tokens int64
 	// Cost is nil when the run reported none.
 	Cost *float64
+	// Holdout is the held-out tests the run ran, which only an eval job's
+	// merge gate run keeps, or nil. A stored one that cannot be read is nil.
+	Holdout *runnerv1.Holdout
 }
 
 // RanByJob lists the started runs of each of jobIDs, each job's oldest first. A
@@ -206,6 +209,12 @@ func (s *Store) RanByJob(ctx context.Context, jobIDs []string, now time.Time) (m
 		run := StartedRun{ID: row.ID, Ran: max(end.Sub(*started), 0), Tokens: row.Tokens.Int64}
 		if row.Cost.Valid {
 			run.Cost = &row.Cost.Float64
+		}
+		if row.Holdout.Valid {
+			var holdout runnerv1.Holdout
+			if json.Unmarshal([]byte(row.Holdout.String), &holdout) == nil {
+				run.Holdout = &holdout
+			}
 		}
 		ran[row.JobID] = append(ran[row.JobID], run)
 	}

@@ -78,7 +78,8 @@ type Querier interface {
 	ListRunsToCompact(ctx context.Context, arg ListRunsToCompactParams) ([]string, error)
 	ListSnapshotsInUse(ctx context.Context, arg ListSnapshotsInUseParams) ([]string, error)
 	// Each started run of a JSON array of jobs, each job's oldest first: when it started and ended,
-	// and the tokens and cost it reported. A run that is still going has no end.
+	// the tokens and cost it reported, and the held-out tests it ran. A run that is still going has
+	// no end.
 	ListStartedRuns(ctx context.Context, jobIds string) ([]ListStartedRunsRow, error)
 	ListStepEvents(ctx context.Context, run string) ([]string, error)
 	ListStepEventsUpTo(ctx context.Context, arg ListStepEventsUpToParams) ([]string, error)
