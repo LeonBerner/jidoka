@@ -19,7 +19,7 @@ import (
 func holdoutWorkspace(t *testing.T) (string, string) {
 	t.Helper()
 	origin := filepath.Join(t.TempDir(), "origin.git")
-	runGitCLI(t, filepath.Dir(origin), "init", "--quiet", "--bare", origin)
+	runGitCLI(t, filepath.Dir(origin), "init", "--quiet", "--bare", "--initial-branch=main", origin)
 	seed := t.TempDir()
 	runGitCLI(t, seed, "init", "--quiet", "--initial-branch=main")
 	if err := os.MkdirAll(filepath.Join(seed, "sub"), 0o700); err != nil {
