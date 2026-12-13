@@ -40,6 +40,8 @@ test("an action reads as its verb and what it acted on, with the verbs of more t
   const calls = transcript(lines(
     "▸ Search the web for connect-query streaming",
     "▸ Start a subagent: find the flaky test",
+    "▸ Start a background subagent: write the docs",
+    '▸ Move to the background: command "go test ./..."',
     "▸ Update the plan",
     "▸ Use mcp__linear__get_issue",
     "▸ Fetch https://example.test/spec",
@@ -48,6 +50,8 @@ test("an action reads as its verb and what it acted on, with the verbs of more t
   expect(calls.map(entry => entry.kind === "call" ? [entry.verb, entry.target] : entry)).toStrictEqual([
     ["Search the web for", "connect-query streaming"],
     ["Start a subagent", "find the flaky test"],
+    ["Start a background subagent", "write the docs"],
+    ["Move to the background", 'command "go test ./..."'],
     ["Update the plan", ""],
     ["Use", "mcp__linear__get_issue"],
     ["Fetch", "https://example.test/spec"],
@@ -100,5 +104,12 @@ test("a log with nothing in it has no transcript, and one cut at its start begin
   expect(transcript("ing the handler.\n▸ Edit a.go")).toStrictEqual([
     { kind: "message", text: "ing the handler." },
     { kind: "call", verb: "Edit", target: "a.go", failure: "" },
+  ]);
+});
+
+test("a Claude Code run that left background work undone ends with a stopped line after its summary", () => {
+  const kinds = (log: string) => transcript(log).map(entry => [entry.kind, "text" in entry ? entry.text : ""]);
+  expect(kinds(lines("Finished after 2 turns in 6s, $0.01", 'Stopped: background subagent "Implement the retry" did not finish'))).toStrictEqual([
+    ["summary", "Finished after 2 turns in 6s, $0.01"], ["summary", 'Stopped: background subagent "Implement the retry" did not finish'],
   ]);
 });
