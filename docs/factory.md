@@ -967,7 +967,7 @@ Steps reach the job's forge through `jidoka`, with the step's own token:
 | --- | --- |
 | `jidoka checkout` | Clone `$JIDOKA_REPO` from its forge into the current directory, which must be empty |
 | `jidoka push` | Push the current branch to `origin`, and save `change.patch` when the forge rejects it |
-| `jidoka pr open --title T --body-file F` | Open a ready pull request from the current branch into `$JIDOKA_BASE_BRANCH` (or the default branch when it is empty) and print its URL. When the branch already has an open pull request, update its title, body and base instead. `--body-file -` reads the body from stdin. The body ends with the route from `route.json`, when there is one, after the screenshots it lists (see [Control files](#control-files)). A refusal fails the step with the forge's answer |
+| `jidoka pr open --title T --body-file F` | Open a ready pull request from the current branch into `$JIDOKA_BASE_BRANCH` (or the default branch when it is empty) and print its URL. When the branch already has an open pull request, update its title, body and base instead. `--body-file -` reads the body from stdin. When the job works on an issue (`$JIDOKA_ISSUE`), the body gets the line that links the pull request to it, unless it already closes that issue: `Closes #12`, so the forge closes the issue when the pull request merges, `Part of #12` when it merges into a branch other than the default, whose merges never close issues, and `Fixes ENG-123` for a Linear issue. The body ends with the route from `route.json`, when there is one, after the screenshots it lists (see [Control files](#control-files)). A refusal fails the step with the forge's answer |
 | `jidoka merge` | Comment the merge gate's judgment and label the pull request, then hand it to the control plane |
 
 `git` works too: the step's credential helper gives the token for the job's repository, on its
@@ -1018,6 +1018,7 @@ Step names are letters, digits, hyphens and underscores, and are unique in a pip
 | `JIDOKA_PIPELINE` | The pipeline's name |
 | `JIDOKA_DIR` | The control directory, outside the workspace |
 | `JIDOKA_INPUT_<NAME>` | Value of each declared pipeline input (`<NAME>` upper-cased), such as `JIDOKA_INPUT_ENVIRONMENT` |
+| `JIDOKA_ISSUE` | The issue the job works on, as its pull request names it: `#12` for a GitHub Issues or Forgejo job, or a job started with an `issue_number`, `owner/repo#12` for an issue in another repository, and the identifier, such as `ENG-123`, for a Linear job. Empty for any other job, and for an eval job. `jidoka pr open` reads it |
 | `JIDOKA_PARENT_JOB_ID` | The parent job's ID, when the job was started by a `trigger` step or `on_merge` |
 | `JIDOKA_MERGE_SHA` | The merge commit SHA landed on the base branch, when the job was started by `on_merge` |
 | `JIDOKA_HARNESS` | Effective harness override for the step, when set by the pipeline or step; read by `jidoka agent` |
