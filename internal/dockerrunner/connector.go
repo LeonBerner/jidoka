@@ -89,6 +89,13 @@ type Connector struct {
 	// ACP names the programs that speak ACP that ProbeHarnesses looks for in
 	// the image, from runner.yaml's acp.
 	ACP []string
+	// Warm keeps the warm workspaces runs start from. Nil keeps none.
+	Warm *runner.WarmStore
+	// RefreshToken asks the control plane for a new forge token for a run.
+	// A run whose warm workspace was built for it gets one, since the build
+	// took part of the hour a GitHub App token lasts. Nil keeps the token the
+	// run came with.
+	RefreshToken func(ctx context.Context, runID string) (string, error)
 
 	// Test hooks. Production code leaves these nil.
 	runCmd         func(ctx context.Context, env []string, limit int, args ...string) ([]byte, error)
@@ -277,6 +284,18 @@ func (c Connector) ProbeHarnesses(ctx context.Context) ([]string, error) {
 	return slices.Compact(found), nil
 }
 
+// ImageID is the ID of the image runs start from, or "" when Docker does not
+// have the image yet.
+func (c Connector) ImageID(ctx context.Context) string {
+	inspectCtx, cancel := context.WithTimeout(ctx, runtimeCheckTimeout)
+	defer cancel()
+	out, err := c.command(inspectCtx, nil, 4<<10, "image", "inspect", "--format", "{{.Id}}", c.Config.WithDefaults().Image)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
+}
+
 // RunnerID derives a deterministic, host-local identifier for a Docker runner
 // from its data directory so co-located runners scope orphan cleanup to their
 // own containers.
@@ -302,8 +321,9 @@ func ContainerName(runID string) string {
 // BuildRunArgs assembles the hardened docker run argument list and the process
 // environment for the docker CLI. Secret values (GH_TOKEN, configured env vars,
 // and proxy URLs with embedded credentials) are passed via process environment
-// with bare "-e NAME" flags so they never appear in argv.
-func (c Connector) BuildRunArgs(containerName string, dirs RunDirs, token, user string) ([]string, []string) {
+// with bare "-e NAME" flags so they never appear in argv. warm is the line
+// that says how the run's workspace started, or empty.
+func (c Connector) BuildRunArgs(containerName string, dirs RunDirs, token, user, warm string) ([]string, []string) {
 	cfg := c.Config.WithDefaults()
 	args := []string{
 		"run",
@@ -367,6 +387,10 @@ func (c Connector) BuildRunArgs(containerName string, dirs RunDirs, token, user 
 		)
 	}
 
+	if warm != "" {
+		args = append(args, "-e", runner.WarmEnv)
+		overrides[runner.WarmEnv] = warm
+	}
 	if token != "" {
 		args = append(args, "-e", "GH_TOKEN")
 		overrides["GH_TOKEN"] = token
@@ -417,9 +441,18 @@ func stateFor(ctx context.Context) runner.State {
 	return runner.StateFailed
 }
 
+// runTimeout is how long a run's steps may take together.
+func runTimeout(request runnerv1.RunRequest) time.Duration {
+	if timeout := time.Duration(request.TimeoutMillis) * time.Millisecond; timeout > 0 {
+		return timeout
+	}
+	return time.Hour
+}
+
 // Execute runs one request in an ephemeral, hardened Docker container, streams
 // live events from the mounted exchange directory to dataDirectory/runs/<id>,
-// and cleans up both the container and isolated per-run host directories.
+// and cleans up both the container and isolated per-run host directories. A
+// run with Warm starts from a copy of its warm workspace.
 func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dataDirectory string) runner.RunResult {
 	failure := func(err error) runner.RunResult {
 		return runner.RunResult{State: stateFor(ctx), Error: err.Error()}
@@ -431,10 +464,7 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 	if err := cfg.Validate(); err != nil {
 		return failure(err)
 	}
-	timeout := time.Duration(request.TimeoutMillis) * time.Millisecond
-	if timeout <= 0 {
-		timeout = time.Hour
-	}
+	timeout := runTimeout(request)
 	// A container cannot ask the control plane for a new GitHub App token
 	// between steps, so the token it starts with must last the whole run.
 	if runner.ExpiringToken(request) && timeout > githubapp.TokenLifetime {
@@ -454,7 +484,57 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 		return failure(err)
 	}
 	defer os.RemoveAll(root)
+	warm := c.startWarm(ctx, request, token, root)
+	if warm.Outcome == runnerv1.WarmBuilt && request.ForgeToken != "" && c.RefreshToken != nil {
+		if fresh, err := c.RefreshToken(ctx, request.RunID); err == nil && fresh != "" {
+			token = fresh
+		}
+	}
+	result := c.run(ctx, request, dirs, user, token, warm.Line(), dataDirectory)
+	result.Warm = warm.Outcome
+	return result
+}
 
+// startWarm gives a run with Warm its warm workspace in root. A build runs
+// the setup in a container of its own first.
+func (c Connector) startWarm(ctx context.Context, request runnerv1.RunRequest, token, root string) runner.WarmStart {
+	secrets := []string{token}
+	for _, name := range c.Env {
+		secrets = append(secrets, c.getEnv(name))
+	}
+	return c.Warm.Start(ctx, request, root, runner.WarmBuild{Token: token, Secrets: secrets, User: c.owner(), Setup: c.runSetup})
+}
+
+// runSetup runs a warm workspace's setup in root as the one step of a run in
+// a container of the run's image, hardened and on the network as a run's
+// is, with no forge token and nothing of env.
+func (c Connector) runSetup(ctx context.Context, root string, setup runnerv1.RunRequest) runner.RunResult {
+	dirs, user, err := c.prepareRunDirs(root)
+	if err != nil {
+		return runner.RunResult{State: stateFor(ctx), Error: err.Error()}
+	}
+	bare := c
+	bare.Env = nil
+	return bare.run(ctx, setup, dirs, user, "", "", root)
+}
+
+// owner is who a container's files on the host belong to: the container's
+// user when the runner runs as root, and otherwise the runner itself (nil).
+func (c Connector) owner() *syscall.Credential {
+	if os.Getuid() != 0 {
+		return nil
+	}
+	_, uid, gid := c.containerUser()
+	return &syscall.Credential{Uid: uint32(uid), Gid: uint32(gid)}
+}
+
+// run runs request in a container on dirs, with token and the warm line in
+// its environment, and streams its events to dataDirectory/runs/<id>.
+func (c Connector) run(ctx context.Context, request runnerv1.RunRequest, dirs RunDirs, user, token, warm, dataDirectory string) runner.RunResult {
+	failure := func(err error) runner.RunResult {
+		return runner.RunResult{State: stateFor(ctx), Error: err.Error()}
+	}
+	timeout := runTimeout(request)
 	exchangeRoot, err := os.OpenRoot(dirs.Exchange)
 	if err != nil {
 		return failure(fmt.Errorf("open exchange root: %w", err))
@@ -492,7 +572,7 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 	if strings.TrimSpace(runConnector.RunnerID) == "" && dataDirectory != "" {
 		runConnector.RunnerID = RunnerID(dataDirectory)
 	}
-	args, cmdEnv := runConnector.BuildRunArgs(containerName, dirs, token, user)
+	args, cmdEnv := runConnector.BuildRunArgs(containerName, dirs, token, user, warm)
 
 	relEvents := path.Join("runtime", "runs", request.RunID, "events.jsonl")
 	dstEvents := filepath.Join(dataDirectory, "runs", request.RunID, "events.jsonl")

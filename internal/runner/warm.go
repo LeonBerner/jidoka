@@ -66,6 +66,9 @@ type WarmStore struct {
 func OpenWarmStore(dataDirectory, scope string, environment []string) (*WarmStore, error) {
 	root := filepath.Join(dataDirectory, "warm")
 	store := &WarmStore{root: root, directory: filepath.Join(root, digest(scope)), environment: slices.Clone(environment)}
+	if err := os.MkdirAll(dataDirectory, 0o700); err != nil {
+		return nil, fmt.Errorf("warm workspaces: %w", err)
+	}
 	for _, directory := range []string{root, store.directory} {
 		if err := os.MkdirAll(directory, 0o711); err != nil {
 			return nil, fmt.Errorf("warm workspaces: %w", err)
@@ -108,8 +111,9 @@ type WarmBuild struct {
 	// Secrets are the values no file of a warm workspace may hold: the run's
 	// token and those of the variables runner.yaml passes to steps.
 	Secrets []string
-	// User owns the build's workspace and home while its setup runs. Nil is
-	// the runner's own user. Once the setup ends, they are the runner's.
+	// User owns the build's workspace and home while its setup runs, and the
+	// run's copy of them. Nil is the runner's own user. Once the setup ends,
+	// the build's are the runner's.
 	User *syscall.Credential
 	// Setup runs setup, a run of one step, with root as its directory, in
 	// the kind's own isolation and with none of the run's secrets. root holds
@@ -159,7 +163,8 @@ type warmMeta struct {
 }
 
 // Start gives a run whose request has Warm the workspace and home its warm
-// workspace left, in root's workspace/ and home/, which it makes. It builds
+// workspace left, in root's workspace/ and home/, which it makes and gives
+// to build.User. It builds
 // the warm workspace with build first when the store has none for the key.
 // It never fails the run: a run whose warm workspace cannot be built or
 // copied starts with both empty, and is cold. A nil store keeps none.
@@ -195,6 +200,13 @@ func (s *WarmStore) Start(ctx context.Context, request runnerv1.RunRequest, root
 		began := time.Now()
 		outcome, meta, reason = s.buildOnce(ctx, request, project, entry, targets, build)
 		start.Took = time.Since(began)
+	}
+	for _, target := range targets {
+		if outcome != runnerv1.WarmCold {
+			if err := Chown(target, build.User); err != nil {
+				outcome, reason = runnerv1.WarmCold, err.Error()
+			}
+		}
 	}
 	if outcome == runnerv1.WarmCold {
 		// The run starts empty, whatever a copy left.

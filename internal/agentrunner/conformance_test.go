@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -277,7 +278,7 @@ const secretValues = "GH_TOKEN=fixture-github\nANTHROPIC_API_KEY=fixture-anthrop
 
 func buildLocal(t *testing.T, data string) (Executor, config.Runner) {
 	t.Helper()
-	runnerConfig := config.Runner{DataDirectory: data, Slots: 1, Env: []string{"ANTHROPIC_API_KEY"}}
+	runnerConfig := config.Runner{DataDirectory: data, Slots: 1, Env: []string{"ANTHROPIC_API_KEY"}, WarmWorkspaces: true}
 	local, err := NewLocal(runnerConfig)
 	if err != nil {
 		t.Fatal(err)
@@ -559,8 +560,9 @@ func writeFakeDocker(bin, state, runtimes, harnesses string) error {
 func buildDocker(t *testing.T, data string) (Executor, config.Runner) {
 	t.Helper()
 	runnerConfig := config.Runner{
-		DataDirectory: data,
-		Slots:         1,
+		DataDirectory:  data,
+		Slots:          1,
+		WarmWorkspaces: true,
 		Docker: &config.Docker{
 			Image: "ghcr.io/leonberner/jidoka-runner:latest",
 			Env:   []string{"ANTHROPIC_API_KEY"},
@@ -769,6 +771,36 @@ func TestConformance(t *testing.T) {
 			result := executor.Execute(t.Context(), request)
 			if result.State != runner.StateTimedOut || result.Report != nil {
 				t.Fatalf("result = %+v", result)
+			}
+		}},
+
+		// Two runs at once with a new key build its warm workspace once. The
+		// second waits for the first's build and starts from a copy of it.
+		conformanceCase{"two runs with a new warm key build it once", func(t *testing.T, executor Executor, _, _, output string) {
+			if warmStore(executor) == nil {
+				t.Skip("this runner keeps no warm workspaces")
+			}
+			results := make(chan runner.RunResult, 2)
+			for index := range 2 {
+				request := conformanceRequest(runnerv1.Step{Name: "use", Run: "test -f ready"})
+				request.RunID = fmt.Sprintf("run_%024x", index+1)
+				request.Repository, request.Vars = "", nil
+				request.Warm = &runnerv1.Warm{Key: strings.Repeat("c", 64), Run: fmt.Sprintf("echo built >> %q; sleep 1; touch ready", filepath.Join(output, "builds"))}
+				go func() { results <- executor.Execute(t.Context(), request) }()
+			}
+			var outcomes []string
+			for range 2 {
+				result := <-results
+				if result.State != runner.StateSucceeded {
+					t.Fatalf("result = %+v", result)
+				}
+				outcomes = append(outcomes, string(result.Warm))
+			}
+			if slices.Sort(outcomes); !slices.Equal(outcomes, []string{"built", "hit"}) {
+				t.Fatalf("the runs started %q, want one built and one hit", outcomes)
+			}
+			if builds := readOutput(t, output, "builds"); builds != "built\n" {
+				t.Fatalf("the setup ran %d times", strings.Count(builds, "\n"))
 			}
 		}},
 

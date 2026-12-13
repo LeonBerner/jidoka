@@ -38,6 +38,8 @@ type Local struct {
 	// seats holds a seat for each step user, when runner.yaml names them. A
 	// run takes one and gives it back when it ends.
 	seats chan seat
+	// warm keeps the warm workspaces, when runner.yaml asks for them.
+	warm *runner.WarmStore
 }
 
 // A seat is what a run's steps run with: the OS user they start as and the
@@ -72,6 +74,11 @@ func NewLocal(runnerConfig config.Runner) (*Local, error) {
 	users, err := lookupStepUsers(runnerConfig.StepUsers, runnerConfig.Slots)
 	if err != nil {
 		return nil, err
+	}
+	if runnerConfig.WarmWorkspaces {
+		if local.warm, err = runner.OpenWarmStore(runnerConfig.DataDirectory, "local", local.environment(environmentAllowlist)); err != nil {
+			return nil, err
+		}
 	}
 	if len(users) == 0 {
 		if local.shared.sandbox, err = local.newSandbox(nil); err != nil {
@@ -171,10 +178,17 @@ func lookupStepUsers(names []string, slots int) ([]*syscall.Credential, error) {
 	return users, nil
 }
 
-func (l *Local) environment(names []string) []string {
+// WarmStore is where the runner keeps its warm workspaces, or nil when it
+// keeps none.
+func (l *Local) WarmStore() *runner.WarmStore { return l.warm }
+
+func (l *Local) environment(names []string) []string { return environmentOf(l.getenv, names) }
+
+// environmentOf is the variables names that getenv has set.
+func environmentOf(getenv func(string) string, names []string) []string {
 	environment := []string{}
 	for _, name := range names {
-		if value := l.getenv(name); value != "" {
+		if value := getenv(name); value != "" {
 			environment = append(environment, name+"="+value)
 		}
 	}
@@ -251,36 +265,103 @@ func (l *Local) Execute(ctx context.Context, request runnerv1.RunRequest) runner
 	if err != nil {
 		return failure(err)
 	}
+	warm := l.warm.Start(ctx, request, root, runner.WarmBuild{
+		Token:   options.GitHubToken,
+		Secrets: append(values(l.environment(l.config.Env)), options.GitHubToken),
+		User:    held.user,
+		Setup: func(ctx context.Context, root string, setup runnerv1.RunRequest) runner.RunResult {
+			return l.setup(ctx, held, root, setup)
+		},
+	})
 	workspace, err := runner.PrepareWorkspace(options)
 	if err != nil {
 		return failure(err)
 	}
-	if held.sandbox != nil {
-		policy, environment, err := held.sandbox.Prepare(root, workspace.ReadOnly, workspace.Environment)
-		if err != nil {
-			return failure(err)
-		}
-		workspace.Sandbox, workspace.Environment = policy, environment
-	} else if held.user != nil {
-		// Every step user can read /tmp, so a run keeps its temporary files
-		// in its own directory, as the sandbox does.
-		temporary := filepath.Join(root, "tmp")
-		if err := os.Mkdir(temporary, 0o700); err != nil {
-			return failure(err)
-		}
-		workspace.Environment = append(slices.DeleteFunc(slices.Clone(workspace.Environment), func(variable string) bool {
-			return strings.HasPrefix(variable, "TMPDIR=") || strings.HasPrefix(variable, "CLAUDE_CODE_TMPDIR=")
-		}), "TMPDIR="+temporary, "CLAUDE_CODE_TMPDIR="+temporary)
+	if err := confine(held, root, &workspace); err != nil {
+		return failure(err)
 	}
 	// Steps that run as another user own their run, and nothing else.
 	if err := runner.Chown(root, held.user); err != nil {
 		return failure(err)
 	}
-	workspace.User = held.user
 	if request.ForgeToken != "" {
-		workspace.RefreshToken = l.refreshToken(request.RunID)
+		refresh := refreshToken(l.config)
+		workspace.RefreshToken = func(ctx context.Context) (string, error) { return refresh(ctx, request.RunID) }
 	}
-	return runner.RunSteps(ctx, request, workspace, l.config.DataDirectory)
+	workspace.Warm = warm.Line()
+	result := runner.RunSteps(ctx, request, workspace, l.config.DataDirectory)
+	result.Warm = warm.Outcome
+	return result
+}
+
+// setup runs a warm workspace's setup in root as held runs a run's steps: in
+// its sandbox and as its user, with none of the run's secrets, nothing of
+// env and no login. No process of the seat's user outlives it.
+func (l *Local) setup(ctx context.Context, held seat, root string, setup runnerv1.RunRequest) runner.RunResult {
+	defer func() { _ = held.clear() }()
+	failure := func(err error) runner.RunResult {
+		return runner.RunResult{State: runner.StateFailed, Error: err.Error()}
+	}
+	workspace, err := runner.PrepareWorkspace(runner.WorkspaceOptions{
+		Request:     setup,
+		Root:        root,
+		Environment: l.environment(environmentAllowlist),
+		Home:        filepath.Join(root, "home"),
+		Jidoka:      l.Jidoka,
+	})
+	if err != nil {
+		return failure(err)
+	}
+	if err := confine(held, root, &workspace); err != nil {
+		return failure(err)
+	}
+	// The setup's user owns what root holds, never root itself.
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return failure(err)
+	}
+	for _, entry := range entries {
+		if err := runner.Chown(filepath.Join(root, entry.Name()), held.user); err != nil {
+			return failure(err)
+		}
+	}
+	return runner.RunSteps(ctx, setup, workspace, root)
+}
+
+// confine gives workspace's steps held's user and sandbox. A step user
+// without the sandbox keeps its temporary files in root, as the sandbox
+// does, since every step user can read /tmp.
+func confine(held seat, root string, workspace *runner.Workspace) error {
+	workspace.User = held.user
+	if held.sandbox != nil {
+		policy, environment, err := held.sandbox.Prepare(root, workspace.ReadOnly, workspace.Environment)
+		if err != nil {
+			return err
+		}
+		workspace.Sandbox, workspace.Environment = policy, environment
+		return nil
+	}
+	if held.user == nil {
+		return nil
+	}
+	temporary := filepath.Join(root, "tmp")
+	if err := os.Mkdir(temporary, 0o700); err != nil {
+		return err
+	}
+	workspace.Environment = append(slices.DeleteFunc(slices.Clone(workspace.Environment), func(variable string) bool {
+		return strings.HasPrefix(variable, "TMPDIR=") || strings.HasPrefix(variable, "CLAUDE_CODE_TMPDIR=")
+	}), "TMPDIR="+temporary, "CLAUDE_CODE_TMPDIR="+temporary)
+	return nil
+}
+
+// values are the values of an environment's variables.
+func values(environment []string) []string {
+	found := make([]string, 0, len(environment))
+	for _, entry := range environment {
+		_, value, _ := strings.Cut(entry, "=")
+		found = append(found, value)
+	}
+	return found
 }
 
 // take returns a seat that no running run holds. The runner SDK runs at most
@@ -304,13 +385,13 @@ func (l *Local) giveBack(held seat) {
 	}
 }
 
-// refreshToken asks the control plane for a new forge token for the run.
-func (l *Local) refreshToken(runID string) func(context.Context) (string, error) {
-	return func(ctx context.Context) (string, error) {
-		token, err := l.config.Token()
+// refreshToken asks the control plane for a new forge token for a run.
+func refreshToken(runnerConfig config.Runner) func(ctx context.Context, runID string) (string, error) {
+	return func(ctx context.Context, runID string) (string, error) {
+		token, err := runnerConfig.Token()
 		if err != nil {
 			return "", err
 		}
-		return sdk.RefreshToken(ctx, l.config.ControlPlane, token, runID)
+		return sdk.RefreshToken(ctx, runnerConfig.ControlPlane, token, runID)
 	}
 }

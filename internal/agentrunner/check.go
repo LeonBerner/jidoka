@@ -55,5 +55,25 @@ func Check(ctx context.Context, executor Executor, runnerConfig config.Runner, r
 		return errors.New("runner check failed")
 	}
 	fmt.Fprintf(output, "ok: a step reached %s, with %d variables from env\n", repo, len(runnerConfig.EffectiveEnv()))
+	if store := warmStore(executor); store != nil {
+		size, err := store.Size()
+		if err != nil {
+			return fmt.Errorf("measure the warm workspaces: %w", err)
+		}
+		fmt.Fprintf(output, "warm workspaces: %s in %s\n", byteSize(size), store.Directory())
+	}
 	return nil
+}
+
+// byteSize is a size as a person reads it, such as 1.4 GiB.
+func byteSize(size int64) string {
+	value, unit := float64(size), 0
+	units := []string{"B", "KiB", "MiB", "GiB", "TiB"}
+	for value >= 1024 && unit < len(units)-1 {
+		value, unit = value/1024, unit+1
+	}
+	if unit == 0 {
+		return fmt.Sprintf("%d B", size)
+	}
+	return fmt.Sprintf("%.1f %s", value, units[unit])
 }

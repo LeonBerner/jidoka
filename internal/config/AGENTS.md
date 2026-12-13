@@ -39,6 +39,8 @@ Loading and checking `config.yaml` for the control plane and `runner.yaml` for r
   user cannot use this user's logins (`TestLoadRunnerRejectsStepUsersItCannotApply`).
   `NewLocal`, not the config, checks that each slot gets a user of its own. It changes neither
   the runner's kind nor its isolation.
+- `warm_workspaces` needs a local or Docker runner. The others keep none yet, so the setting is an
+  error there instead of one with no effect (`TestLoadRunnerRejectsInvalidConfiguration`).
 - A runner's isolation follows from how `runner.yaml` runs steps (`Runner.Isolation`), never
   from a key of its own, so a runner cannot claim more than it gives
   (`TestARunnersIsolationFollowsFromWhereItRunsSteps`).
