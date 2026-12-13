@@ -10,11 +10,11 @@ GitHub and Linear rather than taking webhooks.
 
 ## Set up with the script
 
-As root, on Ubuntu or Debian, replacing `v0.2.0` with the published release tag you want:<!-- x-release-please-version -->
+As root, on Ubuntu or Debian, replacing `v0.3.0` with the published release tag you want:<!-- x-release-please-version -->
 
 <!-- x-release-please-start-version -->
 ```sh
-JIDOKA_VERSION=v0.2.0 bash scripts/setup-vm.sh
+JIDOKA_VERSION=v0.3.0 bash scripts/setup-vm.sh
 ```
 <!-- x-release-please-end -->
 
