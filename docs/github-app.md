@@ -18,7 +18,7 @@ and the job fails.
 | --- | --- | --- |
 | Contents | Read and write | Clone and push the job's branch |
 | Pull requests | Read and write | Open and update the pull request, and track it after the run |
-| Issues | Read and write | Read issues and post comments |
+| Issues | Read and write | Read issues, post comments and set an issue's status |
 | Checks | Read | Read CI results on the pull request |
 | Commit statuses | Read | Read CI results that use statuses |
 | Actions | Read | Read workflow run status for `gh pr checks` |
