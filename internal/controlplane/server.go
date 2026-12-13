@@ -600,7 +600,7 @@ func forgejoIssuesPollers(jidokaConfig config.Config, loaded *factory.Factory, i
 		}
 		tracker := forgejo.NewIssues(
 			forgejo.Options{Host: entry.Host, APIURL: entry.APIURL, Token: entry.Token, Handle: entry.Handle},
-			forgejo.IssueOptions{Repositories: slices.Clone(issues.Repositories), Label: issues.Label, InProgressLabel: issues.InProgressLabel, Labels: store},
+			forgejo.IssueOptions{Repositories: slices.Clone(issues.Repositories), Label: issues.Label, InProgressLabel: issues.InProgressLabel, Labels: store, Log: log},
 		)
 		pollers = append(pollers, &sources.Poller{
 			Tracker: tracker,

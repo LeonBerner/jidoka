@@ -288,6 +288,7 @@ type (
 		State       string    `json:"state"`
 		URL         string    `json:"html_url"`
 		Labels      []label   `json:"labels"`
+		Assignees   []user    `json:"assignees"`
 		UpdatedAt   time.Time `json:"updated_at"`
 		PullRequest *struct {
 			Merged bool `json:"merged"`
