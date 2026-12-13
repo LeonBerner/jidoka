@@ -416,7 +416,8 @@ func linearPollerChanged(prevCfg config.Config, prevActive bool, nextCfg config.
 		prev.Poll != next.Poll ||
 		prev.ClientID != next.ClientID ||
 		prev.ClientSecret != next.ClientSecret ||
-		prev.Token != next.Token
+		prev.Token != next.Token ||
+		prevCfg.GitHub.Handle != nextCfg.GitHub.Handle
 }
 
 func diffLinear(prevCfg, nextCfg config.Config) string {
@@ -510,7 +511,8 @@ func githubIssuesPollerChanged(prevCfg config.Config, prevAppHash [32]byte, prev
 		!slices.Equal(effectiveGitHubIssuesRepositories(prevCfg), effectiveGitHubIssuesRepositories(nextCfg)) ||
 		prev.PollInterval() != next.PollInterval() ||
 		prev.EffectiveMaxJobsPerHour() != next.EffectiveMaxJobsPerHour() ||
-		prev.Token != next.Token
+		prev.Token != next.Token ||
+		prevCfg.GitHub.Handle != nextCfg.GitHub.Handle
 }
 
 func diffGitHubIssues(prevCfg, nextCfg config.Config) string {

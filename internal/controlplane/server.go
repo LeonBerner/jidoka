@@ -557,10 +557,14 @@ func githubIssuesPoller(jidokaConfig config.Config, loaded *factory.Factory, app
 		Repositories:    watched,
 		Label:           ghIssues.EffectiveLabel(),
 		InProgressLabel: ghIssues.InProgressLabel,
+		// The token's account claims issues. GitHub assigns no GitHub App.
+		Assignee: jidokaConfig.GitHub.Handle,
+		Log:      log,
 	}
 	if app != nil {
 		tracker.TokenFor = app.CachedToken
 		tracker.Token = ""
+		tracker.Assignee = ""
 	}
 	return &sources.Poller{
 		Tracker: tracker,
