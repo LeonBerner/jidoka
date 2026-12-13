@@ -52,6 +52,10 @@ type Usage struct {
 	Tools         []runnerv1.ToolCall `json:"-"`
 	ToolsDropped  int                 `json:"-"`
 	EndedAt       time.Time           `json:"-"`
+	// Unfinished names the work the agent started that its harness stopped,
+	// or that never ended, after the agent's last turn. A formatter sets it,
+	// and Run fails an agent that exits 0 with any.
+	Unfinished []string `json:"-"`
 }
 
 // Request is one agent turn: the instructions, the task and the model.
@@ -89,13 +93,16 @@ type Spec struct {
 	// stream. Its program has the harness's name. acp has none: it runs
 	// whatever program its file names through the ACP client.
 	line Harness
+	// env is what the harness's program gets in its environment on top of
+	// the runner's, through its command line or its ACP adapter.
+	env []string
 }
 
 // specs are the harnesses Jidoka runs, sorted by name.
 var specs = []Spec{
 	{Name: "acp", CommandRequired: true},
 	{Name: "agy", Title: "Antigravity", line: Agy{}},
-	{Name: "claude", Title: "Claude Code", line: Claude{}},
+	{Name: "claude", Title: "Claude Code", line: Claude{}, env: claudeEnv},
 	{Name: "codex", Title: "Codex", line: Codex{}},
 	{Name: "pi", Title: "Pi", line: Pi{}},
 }
@@ -349,16 +356,20 @@ type Formatter func(r io.Reader, w io.Writer, cwd string) (*Usage, error)
 
 // Run starts command with stdin, formats its stdout onto stdout, and passes
 // its stderr through. It adds the reported usage to usagePath, when the agent
-// reported any and usagePath is set, and returns the command's exit code.
+// reported any and usagePath is set, and returns the command's exit code, or
+// 1 when the command exits 0 with work it started unfinished.
 func Run(ctx context.Context, format Formatter, command []string, stdin io.Reader, stdout, stderr io.Writer, usagePath string) (int, error) {
-	return run(ctx, format, command, stdin, stdout, stderr, usagePath, time.Now)
+	return run(ctx, format, command, nil, stdin, stdout, stderr, usagePath, time.Now)
 }
 
-func run(ctx context.Context, format Formatter, command []string, stdin io.Reader, stdout, stderr io.Writer, usagePath string, now func() time.Time) (int, error) {
+func run(ctx context.Context, format Formatter, command, env []string, stdin io.Reader, stdout, stderr io.Writer, usagePath string, now func() time.Time) (int, error) {
 	if len(command) == 0 {
 		return 2, errors.New("name the agent command after --")
 	}
 	process := exec.CommandContext(ctx, command[0], command[1:]...)
+	if len(env) > 0 {
+		process.Env = append(os.Environ(), env...)
+	}
 	process.Stdin = stdin
 	process.Stderr = stderr
 	output, err := process.StdoutPipe()
@@ -384,6 +395,9 @@ func run(ctx context.Context, format Formatter, command []string, stdin io.Reade
 	}
 	if formatErr != nil {
 		return 1, formatErr
+	}
+	if usage != nil && len(usage.Unfinished) > 0 {
+		return 1, nil
 	}
 	return 0, nil
 }

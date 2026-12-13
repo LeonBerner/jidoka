@@ -83,6 +83,18 @@ func TestEachHarnessBuildsItsCommand(t *testing.T) {
 			t.Errorf("%s: args = %q, stdin = %q", test.harness, args, stdin)
 		}
 	}
+	// Claude Code waits for background work with no ceiling of its own, on
+	// its command line and through its adapter, so the step's timeouts bound
+	// it. No other harness gets an environment of its own.
+	for _, name := range Names() {
+		spec, _ := lookup(name)
+		if want := map[bool][]string{true: {"CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0"}}[name == "claude"]; !slices.Equal(spec.env, want) {
+			t.Errorf("%s: env = %q, want %q", name, spec.env, want)
+		}
+	}
+	if env := acpAdapters["claude"].env; !slices.Equal(env, []string{"CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0"}) {
+		t.Errorf("claude-agent-acp: env = %q", env)
+	}
 	if got := strings.Join(Names(), ","); got != "agy,claude,codex,pi" {
 		t.Errorf("a runner looks for %s", got)
 	}
