@@ -42,6 +42,8 @@ type acpAdapter struct {
 	// harness's program on PATH, the one the runner was matched for, in place
 	// of the copy the adapter bundles.
 	executableEnv string
+	// env are variables, as KEY=value, to add to the runner's environment.
+	env []string
 	// claudeOptions are the Claude Agent SDK options session/new sends as
 	// _meta.claudeCode.options.
 	claudeOptions map[string]any
@@ -51,7 +53,7 @@ type acpAdapter struct {
 // Claude Code loads only the runner's own settings, as on its command line.
 var acpAdapters = map[string]acpAdapter{
 	"claude": {
-		program: "claude-agent-acp", title: title("claude"), signIn: "claude", appendsSystem: true, modelMeta: "_claude/model", executableEnv: "CLAUDE_CODE_EXECUTABLE",
+		program: "claude-agent-acp", title: title("claude"), signIn: "claude", appendsSystem: true, modelMeta: "_claude/model", executableEnv: "CLAUDE_CODE_EXECUTABLE", env: claudeEnv,
 		claudeOptions: map[string]any{"settingSources": []string{"user"}},
 	},
 }
@@ -81,8 +83,12 @@ func runACP(ctx context.Context, adapter acpAdapter, program, executable string,
 	defer kill()
 	process := exec.CommandContext(alive, program, adapter.args...)
 	process.WaitDelay = acpExitWait
+	env := adapter.env
 	if adapter.executableEnv != "" && executable != "" {
-		process.Env = append(os.Environ(), adapter.executableEnv+"="+executable)
+		env = append(slices.Clone(env), adapter.executableEnv+"="+executable)
+	}
+	if len(env) > 0 {
+		process.Env = append(os.Environ(), env...)
 	}
 	logs := &tail{limit: acpStderrTail}
 	process.Stderr = logs
@@ -103,7 +109,7 @@ func runACP(ctx context.Context, adapter acpAdapter, program, executable string,
 		encoder: json.NewEncoder(in),
 		receive: json.NewDecoder(out),
 		now:     now,
-		log:     &acpLog{w: stdout, cwd: cwd, modelMeta: adapter.modelMeta, calls: newToolLog(now), open: map[string]*acpToolCall{}},
+		log:     &acpLog{w: stdout, cwd: cwd, modelMeta: adapter.modelMeta, calls: newToolLog(now), open: map[string]*acpToolCall{}, background: map[string]*acpBackground{}, tasks: map[string]string{}},
 	}
 	stopWatching := context.AfterFunc(ctx, func() {
 		if session.cancel() {
@@ -258,7 +264,11 @@ func (s *acpSession) run(turn Request) (string, error) {
 		return "", fmt.Errorf("send the task: %w", err)
 	}
 	s.log.tokens = answer.Usage
-	return answer.StopReason, s.log.write(s.log.summary(answer.StopReason, s.now().Sub(at)))
+	lines := []string{s.log.summary(answer.StopReason, s.now().Sub(at))}
+	if answer.StopReason == "end_turn" {
+		lines = append(lines, s.log.cutOff()...)
+	}
+	return answer.StopReason, s.log.write(lines...)
 }
 
 // setModel asks for model on the session's model option, when model is set,
@@ -412,6 +422,10 @@ type acpUpdate struct {
 	Status     string          `json:"status"`
 	RawInput   json.RawMessage `json:"rawInput"`
 	RawOutput  json.RawMessage `json:"rawOutput"`
+	// async_task_spawned and async_task_state_update: background work, such
+	// as a shell command, and its state once it ends.
+	AsyncTaskID string `json:"asyncTaskId"`
+	State       string `json:"state"`
 	// usage_update. Cost is what the session has cost so far.
 	Cost *struct {
 		Amount   float64 `json:"amount"`
@@ -439,6 +453,18 @@ type acpLog struct {
 	cost   *float64
 	model  string
 	tokens *acpTokens
+	// background are the shell commands the agent started in the
+	// background, by tool call id, in the order of backgroundOrder. tasks
+	// are the tool call ids of the adapter's async tasks.
+	background      map[string]*acpBackground
+	backgroundOrder []string
+	tasks           map[string]string
+}
+
+// acpBackground is a shell command the agent started in the background.
+type acpBackground struct {
+	command string
+	ended   bool
 }
 
 type acpToolCall struct {
@@ -462,7 +488,10 @@ func (l *acpLog) update(u acpUpdate) error {
 		}
 		l.message.WriteString(content.Text)
 	case "tool_call", "tool_call_update":
+		l.backgroundCall(u)
 		return l.toolCall(u)
+	case "async_task_spawned", "async_task_state_update":
+		l.asyncTask(u)
 	case "usage_update":
 		if u.Cost != nil && (u.Cost.Currency == "USD" || u.Cost.Currency == "") {
 			l.cost = &u.Cost.Amount

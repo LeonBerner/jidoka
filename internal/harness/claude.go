@@ -13,12 +13,18 @@ import (
 // can start hooks and MCP servers before the agent's first turn.
 type Claude struct{}
 
-func (Claude) Command(request Request) ([]string, string) {
+// claudeEnv lifts Claude Code's ceiling on how long it waits, after the last
+// turn, for background work, 10 minutes by default, after which it stops the
+// work and still exits 0. The step's idle_timeout and timeout bound the wait
+// instead, and say why a step that waited too long stopped.
+var claudeEnv = []string{"CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0"}
+
+func (Claude) Command(request Request) ([]string, string, []string) {
 	args := []string{"claude", "--print", "--verbose", "--output-format", "stream-json", "--dangerously-skip-permissions", "--setting-sources", "user", "--append-system-prompt", request.System}
 	if request.Model != "" {
 		args = append(args, "--model", request.Model)
 	}
-	return args, request.Prompt
+	return args, request.Prompt, claudeEnv
 }
 
 func (Claude) Format(r io.Reader, w io.Writer, cwd string) (*Usage, error) { return Format(r, w, cwd) }
@@ -40,6 +46,12 @@ type event struct {
 	Message struct {
 		Content []block `json:"content"`
 	} `json:"message"`
+	// ParentToolUseID is the Agent call whose subagent wrote a message, and
+	// empty for the main conversation's.
+	ParentToolUseID string `json:"parent_tool_use_id"`
+	// The task_started, task_updated and task_notification events of
+	// background work.
+	taskEvent
 	IsError    bool    `json:"is_error"`
 	NumTurns   int     `json:"num_turns"`
 	DurationMS int64   `json:"duration_ms"`
@@ -73,6 +85,7 @@ func formatClaude(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*
 	var usage *Usage
 	var model string
 	calls := newToolLog(now)
+	tasks := newTaskLog()
 	err := eachLine(r, w, cwd, func(line string) ([]string, bool) {
 		var parsed event
 		if json.Unmarshal([]byte(line), &parsed) != nil || !claudeEvents[parsed.Type] {
@@ -98,9 +111,23 @@ func formatClaude(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*
 				calls.end(b.ToolUseID, b.IsError)
 			}
 		}
-		return describe(parsed, cwd), true
+		return append(describe(parsed, cwd), tasks.read(parsed)...), true
 	})
-	return calls.into(withModel(usage, model)), err
+	usage = withModel(usage, model)
+	if unfinished := tasks.unfinished(); len(unfinished) > 0 {
+		if usage == nil {
+			usage = &Usage{}
+		}
+		usage.Unfinished = unfinished
+		if err == nil {
+			for _, work := range unfinished {
+				if _, err = fmt.Fprintln(w, "Stopped: "+work+" did not finish"); err != nil {
+					break
+				}
+			}
+		}
+	}
+	return calls.into(usage), err
 }
 
 func describe(e event, cwd string) []string {
@@ -203,6 +230,9 @@ func action(b block, cwd string) string {
 	case "WebSearch":
 		return "Search the web for " + firstLine(text("query"), 120)
 	case "Task", "Agent":
+		if background, _ := b.Input["run_in_background"].(bool); background {
+			return "Start a background subagent: " + firstLine(text("description"), 120)
+		}
 		return "Start a subagent: " + firstLine(text("description"), 120)
 	case "TodoWrite":
 		return "Update the plan"
