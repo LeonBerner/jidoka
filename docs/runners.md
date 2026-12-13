@@ -722,6 +722,25 @@ npx playwright install chromium
 The image already has the system libraries. The download comes from `cdn.playwright.dev`, so a
 Kubernetes runner needs it in `allowed_hosts`.
 
+## Background work
+
+Claude Code can run a subagent or a shell command in the background, and moves one there by
+itself when it runs long. Run headless, it waits for that work after the agent's last turn, but
+by default only for 10 minutes; then it stops the work and still exits 0. Jidoka runs Claude Code
+with no such ceiling (`CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0`), so a step's
+[`idle_timeout` and `timeout`](factory.md#pipelines) bound background work, and say why when they
+end it.
+
+A step fails when Claude Code stops background work it started, or exits before that work ends,
+even when it exits 0. The step's log ends with `Stopped: background subagent "…" did not finish`.
+A background subagent that failed shows as `  failed: background subagent "…"` and leaves the
+step to the agent, which may have done the work another way.
+
+Through `claude-agent-acp`, the step ends when the agent ends its turn. The adapter waits for the
+background subagents that turn started first, but not for background shell commands: those stop
+with the adapter, and the log names each one with `  cut off: background shell "…"`. That does not
+fail the step, since an agent may leave a dev server running.
+
 ## Isolation
 
 Each runner gives one isolation level: how strongly it keeps a run from the machine it runs

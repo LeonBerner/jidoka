@@ -57,7 +57,9 @@ agent that speaks ACP.
   line (`startLine`: the spec's title, or `<program> (ACP)`, then ` started`, then ` with <model>`
   when known), the agent's text, an action line per call (`ActionPrefix`, a verb, then what it
   acted on), `  failed…` under a call that failed, and the summary (`Finished …` or `Stopped …`,
-  ending `, cost unknown` through ACP when the agent reported no cost). `step-log.ts` has
+  ending `, cost unknown` through ACP when the agent reported no cost). Claude Code's formatter
+  ends with `Stopped: background subagent "…" did not finish` for each background task it saw
+  stopped or never end. `step-log.ts` has
   `ActionPrefix` too, and `agents.ts`'s `harnessLabel` names each harness as its start line does.
   Change a line's shape in all of them together.
 - `Run` adds to `usage.json` rather than replacing it, so a step that runs two agents reports
@@ -71,6 +73,15 @@ agent that speaks ACP.
   at `runnerv1.MaxToolCalls` with the rest counted in `ToolsDropped`. `Agent.Run` records the
   caller's estimate of the agent's context tokens with its start, and nothing the agent reports
   changes it (`TestAgentRunsAClaudeTurnThroughACP`); `jidoka agent` measures it.
+- A step never succeeds while its work runs on. Claude Code runs with
+  `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0` (`Spec.env`, on its command line and through its
+  adapter alike), so the step's timeouts bound its background work. Its formatter follows tasks
+  from `task_started` to `task_notification` (or a `task_updated` that ends one) and reports a
+  background task that was stopped or never ended in `Usage.Unfinished`, which makes `run` turn
+  an exit 0 into 1 (`TestRunFailsAnAgentWhoseBackgroundWorkWasStopped`). Through ACP the client
+  asks `claude-agent-acp` for its `async_task_*` updates and names a background shell still
+  running at `end_turn` with `  cut off: …`, without failing the step
+  (`TestATurnNamesTheBackgroundShellItCutsOff`).
 - Switching harness without naming a model clears the model and custom command, an `acp` agent's
   arguments included, and no override switches an agent to `acp`
   (`TestAgentOverrideAndMergeOverride`).
