@@ -6,7 +6,9 @@ A step's forge credentials, scoped to the job's repository.
 
 - `internal/forgeauth`: `StepEnvironment`, the forge variables every step gets
   (`JIDOKA_FORGE_HOST`, `JIDOKA_FORGE_KIND`, `JIDOKA_FORGE_TOKEN`, `JIDOKA_FORGE_API_URL`, and
-  `GH_TOKEN`, `GITHUB_TOKEN` and `GH_HOST` on GitHub), and the git credential helper.
+  `GH_TOKEN`, `GITHUB_TOKEN` and `GH_HOST` on GitHub), and the git credential helper with
+  `GitSettings`, the git config that installs it, which the runner's own fetch of a
+  checkpoint's base uses too.
 
 ## Invariants
 
