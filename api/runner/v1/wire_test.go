@@ -152,6 +152,14 @@ var completion = Completion{
 		Checks:        []string{"go test ./internal/webhooks/..."},
 		Invalid:       "route.json has no reason",
 	},
+	Holdout: &Holdout{
+		PullRequest: 7,
+		Files:       []string{"internal/calc/calc_test.go"},
+		Command:     []string{"go", "test", "./..."},
+		ExitCode:    1,
+		Passed:      true,
+		Output:      "--- FAIL: TestAdd",
+	},
 }
 
 var runnerMessage = RunnerMessage{

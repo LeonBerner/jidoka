@@ -6,7 +6,8 @@ The `jidoka` commands, and the one place that wires the control plane and the ru
 
 - `internal/cli`: the cobra commands. The operator commands (`init`, `start`, `reload`, `eval`, `runner`,
   `token`, `invite`, `user`, `admin`, `factory`, `update`, `kubernetes`), the commands a step runs inside
-  a run (`agent`, `agent-log`, `checkout`, `push`, `pr`, `merge`, `verdict`, `gate`, `verify`, `lessons`), and the
+  a run (`agent`, `agent-log`, `checkout`, `push`, `pr`, `merge`, `verdict`, `gate`, `verify`, `holdout`,
+  `lessons`), and the
   hidden `inside` commands a Docker, Kubernetes or E2B run uses inside its container or sandbox.
 
 ## Invariants
@@ -35,6 +36,9 @@ The `jidoka` commands, and the one place that wires the control plane and the ru
 - `jidoka pr open` adds no screenshots and no route to an eval job's pull request, so a review or
   merge gate that reads it cannot tell which factory made the change. It knows an eval job by
   `$JIDOKA_BASE_SHA`, which only an eval job's runs get (`TestPROpenEndsTheBodyWithTheRoute`).
+- `jidoka holdout` acts only in an eval job (`$JIDOKA_BASE_SHA`). It runs the held-out tests from
+  the repository's root without the step's forge token, stops them after `--timeout`, and exits 0
+  whatever they do, so it never changes how a job ends (`holdout_test.go`).
 - `jidoka checkout` clones into an empty directory. It fetches instead only into the top of a
   clone whose origin is `$JIDOKA_REPO`, as a warm workspace holds, and moves the branch it is on
   to origin's (`checkout_test.go`). For an eval job (`$JIDOKA_BASE_SHA`) it then ends the clone at

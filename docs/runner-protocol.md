@@ -98,6 +98,12 @@ however it ended: the playbook and each principle by name and title, the reason 
 or, in `invalid` alone, why the file is not valid. A run that left none sends no `route`. The
 control plane refuses a completion whose route names no playbook and gives no reason, does both,
 or is larger than 64 KiB.
+`holdout` is what `jidoka holdout` left in `$JIDOKA_DIR/holdout.json`, read once the run's steps
+end, however it ended: the pull request the held-out files came from, the files, the command,
+its exit code, whether it passed, and the end of its output, at most 16 KiB. A run that left
+none, or none that is valid, sends no `holdout`. The control plane refuses a completion whose
+holdout is not one `jidoka holdout` could write, and keeps it only from an eval job's merge gate
+run.
 `warm` says how a run whose request had `warm` started, as [Warm workspaces](#warm-workspaces)
 says.
 

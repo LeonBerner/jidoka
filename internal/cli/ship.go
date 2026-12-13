@@ -227,15 +227,22 @@ func checkShell(directory string, options *commandOptions) ship.Shell {
 		shell := exec.CommandContext(ctx, "sh", "-c", command)
 		shell.Dir = directory
 		shell.Stdout, shell.Stderr = options.stdout, options.stderr
-		shell.Env = []string{}
-		for _, variable := range os.Environ() {
-			name, _, _ := strings.Cut(variable, "=")
-			if !slices.Contains(forgeauth.TokenVariables, name) {
-				shell.Env = append(shell.Env, variable)
-			}
-		}
+		shell.Env = withoutForgeToken(os.Environ())
 		return shell.Run()
 	}
+}
+
+// withoutForgeToken is environment without the variables that hold the
+// step's forge token, for a command that runs the change's own code.
+func withoutForgeToken(environment []string) []string {
+	kept := []string{}
+	for _, variable := range environment {
+		name, _, _ := strings.Cut(variable, "=")
+		if !slices.Contains(forgeauth.TokenVariables, name) {
+			kept = append(kept, variable)
+		}
+	}
+	return kept
 }
 
 func controlDirectory(command string) (string, error) {

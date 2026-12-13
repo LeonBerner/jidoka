@@ -18,6 +18,11 @@ tripwire, and the rules for when a pull request may merge.
   the titles of its names. The names it takes are the skill's file names
   (`TestRouteNamesMatchTheCoreSkill`). The runner reads the file itself, through its hostile
   control-file reader, and hands the body to `ReportRoute`.
+- An eval's held-out tests: `Holdout`, which copies the test files the replayed job's merged pull
+  request changed onto an eval job's work, runs a command and writes `holdout.json`, and its
+  strict reader (`ReadHoldout`, and `ParseHoldout` for a body read elsewhere). `jidoka holdout`
+  runs this code inside a step. What a test file is lives in one table, `testFilePatterns`,
+  which the tripwire reads too.
 - The screens a route lists: `AddScreenshots`, which pushes their screenshots from the control
   directory's `screenshots/` to `ScreenshotsRef` and shows them in the pull request's body.
 
@@ -44,6 +49,12 @@ tripwire, and the rules for when a pull request may merge.
 - The tripwire is code, not judgment: changes to CI workflows, agent settings (`.claude/`,
   `.mcp.json`, `.codex/`), the merge policy, formal checks (`.jidoka/verify/`) or migrations, or
   newly skipped tests, force `human_review` at high risk whatever the gate said.
+- `Holdout` holds out only the files the replayed job's own commits changed: the first-parent
+  line of its pull request's head since the eval job's base commit, without merges, so tests its
+  base branch brought in stay out. It never copies a file that holds code its tests check, such
+  as a Rust file. It removes any `holdout.json` first, and fails, writing none, only when it
+  cannot fetch the pull request or write the file; tests that fail are a result
+  (`holdout_test.go`).
 - `LookOnce` never waits. A running check returns `Waiting` and the engine looks again.
 - `ship` is part of the shared kernel and imports only the kernel
   (`internal/archtest/imports_test.go`).

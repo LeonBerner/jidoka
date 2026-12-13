@@ -56,6 +56,10 @@ type Completion struct {
 	// Route is the route.json the run's agent left, however the run ended.
 	// It is nil when the run left none.
 	Route *Route `json:"route,omitempty"`
+	// Holdout is the holdout.json jidoka holdout left, however the run ended.
+	// It is nil when the run left none, or none that is valid. The control
+	// plane keeps it only from an eval job's merge gate run.
+	Holdout *Holdout `json:"holdout,omitempty"`
 }
 
 // Change is the committed difference between a job's branch and the commit it
