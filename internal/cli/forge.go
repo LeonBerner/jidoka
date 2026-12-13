@@ -83,7 +83,10 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 		Short: "Open or update the pull request for the current branch and print its URL",
 		Long: "Open a ready-for-review pull request from the current branch into $JIDOKA_BASE_BRANCH, or the repository's " +
 			"default branch when it is empty, and print its URL. When the branch already has an open pull request, its " +
-			"title, body and base are updated instead, so running it again never opens a second one. When the agent wrote " +
+			"title, body and base are updated instead, so running it again never opens a second one. When $" + ship.IssueEnv +
+			" names the job's issue and the body does not close it yet, the body gets a line that does: Closes #12, or " +
+			"Fixes ENG-123 for a tracker's identifier, so the forge links the issue and closes it on merge. Into a " +
+			"$JIDOKA_BASE_BRANCH, where GitHub ignores that keyword, the line is Part of #12. When the agent wrote " +
 			"$JIDOKA_DIR/route.json, the body ends with that route: the playbook it followed, why, the principles that " +
 			"changed a decision and the checks it ran. When the route lists screens, their screenshots in " +
 			"$JIDOKA_DIR/" + ship.ScreenshotsDir + "/ are force-pushed to the ref " + ship.ScreenshotsRef("$JIDOKA_JOB_ID") +
@@ -98,6 +101,8 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			base := os.Getenv("JIDOKA_BASE_BRANCH")
+			body = ship.AddIssueLink(body, os.Getenv(ship.IssueEnv), base == "")
 			control := os.Getenv("JIDOKA_DIR")
 			body = ship.AddScreenshots(command.Context(), body, ship.ScreenshotOptions{
 				Git:     runGit,
@@ -113,7 +118,7 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 			}
 			url, err := ship.OpenPR(command.Context(), host, repo, forge.PRChange{
 				Head:  branch,
-				Base:  os.Getenv("JIDOKA_BASE_BRANCH"),
+				Base:  base,
 				Title: strings.TrimSpace(title),
 				Body:  body,
 			})

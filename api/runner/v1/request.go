@@ -58,6 +58,11 @@ type RunRequest struct {
 	Repository  string `json:"repository"`
 	Branch      string `json:"branch"`
 	BaseBranch  string `json:"base_branch,omitempty"`
+	// Issue is how the job's pull request names the issue it works on: #12
+	// in the job's own repository, owner/repo#12 in another, or a tracker's
+	// identifier such as ENG-123. Steps get it as JIDOKA_ISSUE. It is empty
+	// for a job with no issue.
+	Issue string `json:"issue,omitempty"`
 	// BaseSHA is the commit the job starts from in place of BaseBranch's tip,
 	// such as the commit an eval job's original job started from. Steps get it
 	// as JIDOKA_BASE_SHA and as JIDOKA_BASE_REF. Empty starts from the tip.
