@@ -93,8 +93,8 @@ type Spec struct {
 	// stream. Its program has the harness's name. acp has none: it runs
 	// whatever program its file names through the ACP client.
 	line Harness
-	// env is what the harness's program gets in its environment on top of
-	// the runner's, through its command line or its ACP adapter.
+	// env is what the harness's command line gets in its environment on top
+	// of the runner's. An ACP adapter has its own (acpAdapter.env).
 	env []string
 }
 
