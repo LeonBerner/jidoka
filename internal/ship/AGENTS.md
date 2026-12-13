@@ -20,6 +20,10 @@ tripwire, and the rules for when a pull request may merge.
   control-file reader, and hands the body to `ReportRoute`.
 - The screens a route lists: `AddScreenshots`, which pushes their screenshots from the control
   directory's `screenshots/` to `ScreenshotsRef` and shows them in the pull request's body.
+- `AddIssueLink`, which ends a pull request's body with the line that links and closes the job's
+  issue (`JIDOKA_ISSUE`): `Closes #12`, `Fixes ENG-123` for Linear, or `Part of #12` into a base
+  that is not the default branch, where GitHub ignores closing words. A body that already closes
+  the issue keeps its own line.
 
 ## Invariants
 

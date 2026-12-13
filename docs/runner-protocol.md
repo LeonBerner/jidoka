@@ -114,7 +114,10 @@ A `ControlMessage` sets exactly one field.
 runner. A runner never takes a run whose ID is not one. `head_sha` is set only on a
 [merge gate run](adr/0019-the-merge-gate-runs-as-a-run-of-its-own.md): the full commit SHA of
 the pull request head the run judges. The runner gives it to steps as `JIDOKA_HEAD_SHA`,
-refuses a value that is not a full SHA, and saves no checkpoint for the run.
+refuses a value that is not a full SHA, and saves no checkpoint for the run. `issue` names the
+issue the job works on the way a pull request's closing line does, such as `#12` or `ENG-123`,
+and is empty for a job with none and for an eval job. The runner gives it to steps as
+`JIDOKA_ISSUE`.
 
 `Ack` has these fields:
 

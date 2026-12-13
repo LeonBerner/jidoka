@@ -129,7 +129,7 @@ supports. Use the same commands in your own scripts and agent prompts:
 | --- | --- |
 | `jidoka checkout` | Clone `$JIDOKA_REPO` into the workspace |
 | `jidoka push` | Push the job's branch |
-| `jidoka pr open --title T --body-file F` | Open the branch's pull request against `$JIDOKA_BASE_BRANCH`, or update the open one, and print its URL |
+| `jidoka pr open --title T --body-file F` | Open the branch's pull request against `$JIDOKA_BASE_BRANCH`, or update the open one, and print its URL. The body links and closes the job's issue, `$JIDOKA_ISSUE`, with a line such as `Closes #12` |
 | `jidoka merge` | Comment and label the merge gate's judgment, and hand the pull request to the control plane |
 
 Every step gets `JIDOKA_REPO`, `JIDOKA_FORGE_HOST`, `JIDOKA_FORGE_KIND` and

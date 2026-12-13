@@ -37,7 +37,7 @@ func TestAssignFromIssueReadsIt(t *testing.T) {
 		t.Fatalf("source = %q, link = %q", job.Origin, job.SourceURL)
 	}
 	entries, _ := intake.Store.Entries(t.Context(), job.ID)
-	if !strings.Contains(entries[0].Body, "Login fails on Safari") || entries[1].Kind != jobstore.EntryMessage {
+	if !strings.Contains(entries[0].Body, "Login fails on Safari\n\nIssue #5: https://github.com/owner/repo/issues/5\n") || entries[1].Kind != jobstore.EntryMessage {
 		t.Fatalf("entries = %+v", entries)
 	}
 }
