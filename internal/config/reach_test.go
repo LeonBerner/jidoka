@@ -106,6 +106,41 @@ func TestTrustedProxiesReadAnIPv4RangeWrittenAsIPv6AsIPv4(t *testing.T) {
 	}
 }
 
+// An IPv4 range written as NAT64, in 64:ff9b::/96 or 64:ff9b:1::/48, is read
+// as the IPv4 range it carries, so the public limit counts its IPv4 bits and a
+// client behind NAT64 matches it. One wider than the IPv4 addresses it carries
+// is refused.
+func TestTrustedProxiesReadANAT64RangeAsIPv4(t *testing.T) {
+	loaded, err := LoadConfig(writeTempConfig(t, "server:\n  trusted_proxies: [\"64:ff9b::c000:200/120\", \"64:ff9b:1::c633:6407\"]\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Proxies{netip.MustParsePrefix("192.0.2.0/24"), netip.MustParsePrefix("198.51.100.7/32")}
+	if !slices.Equal(loaded.Server.TrustedProxies, want) {
+		t.Fatalf("TrustedProxies = %v, want %v", loaded.Server.TrustedProxies, want)
+	}
+	for _, addr := range []string{"192.0.2.9", "64:ff9b::192.0.2.9", "64:ff9b:1::198.51.100.7", "198.51.100.7"} {
+		if !loaded.Server.TrustedProxies.Contains(netip.MustParseAddr(addr)) {
+			t.Errorf("Contains(%s) = false, want true", addr)
+		}
+	}
+	if loaded.Server.TrustedProxies.Contains(netip.MustParseAddr("64:ff9b::198.51.100.8")) {
+		t.Error("Contains(64:ff9b::198.51.100.8) = true, want false")
+	}
+	for list, want := range map[string]string{
+		`["64:ff9b::/96"]`:     "is wider than a /16",
+		`["64:ff9b:1::/96"]`:   "is wider than a /16",
+		`["64:ff9b::/95"]`:     "write IPv4 ranges as IPv4",
+		`["64:ff9b::/32"]`:     "write IPv4 ranges as IPv4",
+		`["64:ff9b:1::/48"]`:   "write IPv4 ranges as IPv4",
+		`["64:ff9b:1:2::/64"]`: "write IPv4 ranges as IPv4",
+	} {
+		if _, err := LoadConfig(writeTempConfig(t, "server:\n  trusted_proxies: "+list+"\n")); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("trusted_proxies %s: %v, want an error that says %q", list, err, want)
+		}
+	}
+}
+
 // JIDOKA_TRUSTED_PROXIES is a comma-separated list in place of
 // server.trusted_proxies, checked the same way.
 func TestTheEnvironmentNamesTheTrustedProxies(t *testing.T) {
