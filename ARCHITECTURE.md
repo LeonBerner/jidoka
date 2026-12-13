@@ -116,7 +116,8 @@ branch, `jidoka/<job id>`. A fresh run starts at the first step in an empty work
 run headless without mid-step Q&A; when an agent guesses, it writes each guess to `assumptions.md`,
 and the publish step puts them in the pull request. The implement agent follows a playbook from
 the router skill and says which in `route.json`, and `jidoka pr open` ends the pull request's
-body with that route. The runner also reads it when the run's steps end and reports it with the
+body with that route, except for an eval job, whose pull request stays blind to the factory that
+made it. The runner also reads it when the run's steps end and reports it with the
 run, which keeps it (`runs.route`), so the job page shows it beside the run's agent steps.
 
 Between runs, Jidoka keeps what a step pushed to Git, the job log, and (when a run fails

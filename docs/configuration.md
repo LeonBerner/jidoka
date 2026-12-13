@@ -248,7 +248,8 @@ An eval job is a normal job with source `eval` that reaches nothing outside Jido
 merges its pull request, whatever `github.auto_merge` says, and every step sees
 `JIDOKA_AUTO_MERGE=false`; PR Steward never runs it again; it starts no linked job, sends no
 `notify.webhook` post and tells no tracker. It does push its branch, and its pipeline may open a
-pull request. Once the eval job ends, Jidoka comments on that pull request to say why, closes it
+pull request. `jidoka pr open` leaves the route and the screenshots out of that pull request, so a
+review or merge gate that reads it cannot tell which factory made the change. Once the eval job ends, Jidoka comments on that pull request to say why, closes it
 and deletes its branch. An eval leaves nothing open, and the change stays on the eval job's page.
 If a person closed the pull request first, Jidoka still deletes its branch. A step that calls
 `gh pr merge` itself is not stopped by any of this, so branch protection stays what limits a step.
