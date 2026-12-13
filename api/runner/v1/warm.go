@@ -7,8 +7,9 @@ import "regexp"
 // runner that keeps none for Key builds one first. A run never needs one to
 // succeed: a setup that fails leaves the run to start empty.
 type Warm struct {
-	// Key names the warm workspace: the hex SHA-256 of the setup file and of
-	// the files it lists as its key. A new key builds a new one.
+	// Key names the warm workspace: the hex SHA-256 of the repository, the
+	// setup file and the files it lists as its key. A new key builds a new
+	// one.
 	Key string `json:"key"`
 	// Commit is the default branch's tip the key was read at. A build clones
 	// Repository at it.
