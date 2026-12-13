@@ -106,6 +106,40 @@ func TestTrustedProxiesReadAnIPv4RangeWrittenAsIPv6AsIPv4(t *testing.T) {
 	}
 }
 
+// A range in a NAT64 prefix, 64:ff9b::/96 or 64:ff9b:1::/48, holds the IPv4
+// addresses it carries, so it is held to the IPv4 limit: its length less 96.
+// It stays IPv6, since only a sender through that translator is in it.
+func TestTrustedProxiesHoldANAT64RangeToTheIPv4Limit(t *testing.T) {
+	for _, tc := range []struct{ list, refused string }{
+		{`["64:ff9b::/96"]`, "64:ff9b::/96 is wider than a /16"},
+		{`["64:ff9b::/111"]`, "64:ff9b::/111 is wider than a /16"},
+		{`["64:ff9b:1:2::/96"]`, "64:ff9b:1:2::/96 is wider than a /16"},
+		{`["64:ff9b::/32"]`, "wider than the IPv4 addresses a NAT64 prefix carries"},
+		{`["64:ff9b:1::/48"]`, "wider than the IPv4 addresses a NAT64 prefix carries"},
+		{`["64:ff9b::/95"]`, "wider than the IPv4 addresses a NAT64 prefix carries"},
+	} {
+		_, err := LoadConfig(writeTempConfig(t, "server:\n  trusted_proxies: "+tc.list+"\n"))
+		if err == nil || !strings.Contains(err.Error(), tc.refused) {
+			t.Errorf("trusted_proxies %s: %v, want an error that says %q", tc.list, err, tc.refused)
+		}
+	}
+	loaded, err := LoadConfig(writeTempConfig(t, `server:
+  trusted_proxies: ["64:ff9b::203.0.113.0/120", "64:ff9b::198.51.0.0/112", "64:ff9b:1:2::10.0.0.0/104"]
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Proxies{netip.MustParsePrefix("64:ff9b::cb00:7100/120"), netip.MustParsePrefix("64:ff9b::c633:0/112"), netip.MustParsePrefix("64:ff9b:1:2::a00:0/104")}
+	if !slices.Equal(loaded.Server.TrustedProxies, want) {
+		t.Fatalf("TrustedProxies = %v, want %v", loaded.Server.TrustedProxies, want)
+	}
+	for addr, trusted := range map[string]bool{"64:ff9b::203.0.113.9": true, "203.0.113.9": false, "64:ff9b:1:2::10.1.2.3": true, "10.1.2.3": false} {
+		if got := loaded.Server.TrustedProxies.Contains(netip.MustParseAddr(addr)); got != trusted {
+			t.Errorf("Contains(%s) = %v, want %v", addr, got, trusted)
+		}
+	}
+}
+
 // JIDOKA_TRUSTED_PROXIES is a comma-separated list in place of
 // server.trusted_proxies, checked the same way.
 func TestTheEnvironmentNamesTheTrustedProxies(t *testing.T) {

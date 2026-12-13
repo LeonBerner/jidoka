@@ -49,6 +49,14 @@ var privateRanges = []netip.Prefix{
 	netip.MustParsePrefix("fe80::/10"),
 }
 
+// nat64Ranges are the NAT64 and SIIT prefixes, RFC 6052's 64:ff9b::/96 and
+// RFC 8215's 64:ff9b:1::/48. Behind one, an IPv4 client appears as an address
+// that carries its IPv4 address in the last 32 bits of a /96.
+var nat64Ranges = []netip.Prefix{
+	netip.MustParsePrefix("64:ff9b::/96"),
+	netip.MustParsePrefix("64:ff9b:1::/48"),
+}
+
 // Contains reports whether addr is one of the proxies.
 func (p Proxies) Contains(addr netip.Addr) bool {
 	addr = addr.Unmap().WithZone("")
@@ -77,7 +85,9 @@ func (p *Proxies) UnmarshalYAML(node *yaml.Node) error {
 // parseProxies reads addresses and CIDRs, and writes an IPv4 range given as
 // IPv6, such as ::ffff:10.0.0.0/104, as IPv4. It refuses a public range wider
 // than a /16 of IPv4 or a /32 of IPv6, which no proxy needs and which would let
-// every client in it name any address.
+// every client in it name any address. A range in a NAT64 prefix holds the
+// IPv4 addresses it carries, so the IPv4 limit applies to its length less 96;
+// it stays IPv6, since only senders through that translator are in it.
 func parseProxies(entries []string, from string) (Proxies, error) {
 	proxies := make(Proxies, 0, len(entries))
 	for _, entry := range entries {
@@ -97,12 +107,28 @@ func parseProxies(entries []string, from string) (Proxies, error) {
 			prefix = netip.PrefixFrom(prefix.Addr().Unmap(), prefix.Bits()-96)
 		}
 		prefix = prefix.Masked()
-		if limit := publicLimit(prefix); prefix.Bits() < limit {
+		checked := prefix
+		for _, nat64 := range nat64Ranges {
+			if !prefix.Overlaps(nat64) {
+				continue
+			}
+			if prefix.Bits() < 96 {
+				return nil, fmt.Errorf("%s: %s is wider than the IPv4 addresses a NAT64 prefix carries; list the addresses your proxies connect from", from, entry)
+			}
+			checked = netip.PrefixFrom(carriedIPv4(prefix.Addr()), prefix.Bits()-96)
+		}
+		if limit := publicLimit(checked); checked.Bits() < limit {
 			return nil, fmt.Errorf("%s: %s is wider than a /%d of public addresses, so anyone in it could name any address; list the addresses your proxies connect from", from, entry, limit)
 		}
 		proxies = append(proxies, prefix)
 	}
 	return proxies, nil
+}
+
+// carriedIPv4 is the IPv4 address in the last 32 bits of addr.
+func carriedIPv4(addr netip.Addr) netip.Addr {
+	b := addr.As16()
+	return netip.AddrFrom4([4]byte(b[12:]))
 }
 
 // publicLimit is the widest prefix length a trusted range may have: none

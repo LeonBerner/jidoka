@@ -22,7 +22,9 @@ Loading and checking `config.yaml` for the control plane and `runner.yaml` for r
 - `server.trusted_proxies` refuses a public range wider than a /16 of IPv4 or a /32 of IPv6,
   which would let everyone in it name any address, and reads an IPv4 range written as IPv6 as
   IPv4 (`TestTrustedProxiesRefuseAWidePublicRange`,
-  `TestTrustedProxiesReadAnIPv4RangeWrittenAsIPv6AsIPv4`). An empty list believes no one's
+  `TestTrustedProxiesReadAnIPv4RangeWrittenAsIPv6AsIPv4`). A range in a NAT64 prefix
+  (`64:ff9b::/96`, `64:ff9b:1::/48`) holds every IPv4 address it carries, so the IPv4 limit
+  applies to its length less 96, and it stays IPv6 (`TestTrustedProxiesHoldANAT64RangeToTheIPv4Limit`). An empty list believes no one's
   `X-Forwarded-For`.
 - `auth.proxy.header` cannot name a header Jidoka reads for something else, and needs
   `auth.proxy.match`, which has no default. `github-id` is refused with a header the common
