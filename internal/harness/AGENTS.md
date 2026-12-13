@@ -49,15 +49,23 @@ agent that speaks ACP.
   A new native harness goes in `specs`. No `acp` agent's name goes in this package's code: the
   factory names the program.
 - A formatter passes any line it does not know through unchanged
-  (`TestFormatPassesOtherOutputThrough`), and `Run` keeps the agent's exit code.
+  (`TestFormatPassesOtherOutputThrough`), and `Run` keeps the agent's exit code, except that an
+  agent that exits 0 with `Usage.Unfinished` set exits 1.
+- Claude Code runs with `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0` (`Spec.env`, `acpAdapter.env`),
+  so the step's timeouts, not Claude Code's, bound its wait for background work. The Claude
+  formatter follows its tasks (`claude_tasks.go`): a background task that never ends, or that
+  Claude Code stops after the last `result`, is named in a `Stopped: background … did not finish`
+  line and fails the step (`TestFormatTracksEachBackgroundTask`, `testdata/`). Through ACP the
+  client asks for the terminal extension, and a command still running in the background at the
+  end of the turn is named in a `Cut off:` line without failing the step.
 - The step log is the agent's transcript, and no raw harness stream leaves the runner. A stream
   holds tool input and output (file contents, command output, perhaps secrets) and outgrows the
   64 KiB a step keeps, so the formatter's lines are all Jidoka keeps of it. The job page's
   Transcript tab reads those lines (`internal/controlplane/web/src/transcript.ts`): the start
   line (`startLine`: the spec's title, or `<program> (ACP)`, then ` started`, then ` with <model>`
   when known), the agent's text, an action line per call (`ActionPrefix`, a verb, then what it
-  acted on), `  failed…` under a call that failed, and the summary (`Finished …` or `Stopped …`,
-  ending `, cost unknown` through ACP when the agent reported no cost). `step-log.ts` has
+  acted on), `  failed…` under a call that failed, and the summary (`Finished …`, `Stopped …` or
+  `Cut off: …`, ending `, cost unknown` through ACP when the agent reported no cost). `step-log.ts` has
   `ActionPrefix` too, and `agents.ts`'s `harnessLabel` names each harness as its start line does.
   Change a line's shape in all of them together.
 - `Run` adds to `usage.json` rather than replacing it, so a step that runs two agents reports
