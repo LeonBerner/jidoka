@@ -136,8 +136,9 @@ comments for human follow-up replies — even when `GH_TOKEN` belongs to an allo
   request's body with `Closes #12`, unless the body already closes the issue, so the issue lists
   the pull request under **Development** and GitHub closes it on merge. A pull request into a
   `base_branch` other than the default gets `Part of #12` instead, because GitHub closes no issue
-  from one, and Jidoka closes it on merge as below. The same holds for a job started through the
-  API with an `issue_number`.
+  from one, and Jidoka closes it on merge as below. A job started through the API with an
+  `issue_number` gets the same line, so GitHub closes its issue when its pull request merges into
+  the default branch.
 - **Merge.** When the pull request merges, removes the trigger label (and `in_progress_label`
   if configured), closes the issue as `completed`, and posts a closing comment.
 - **Closed.** When the pull request closes without merging, comments on the issue with the pull

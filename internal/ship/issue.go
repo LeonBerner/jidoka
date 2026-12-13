@@ -19,11 +19,12 @@ var (
 	closesForgeIssue = issueLink{word: "Closes", words: `close[sd]?|fix(?:e[sd])?|resolve[sd]?`}
 	// partOfForgeIssue only mentions the issue. GitHub ignores a closing word
 	// in a pull request into any branch but the default, so the issue is
-	// linked without one, and left to Jidoka to close on merge.
+	// linked without one. A tracker's job has its issue closed by Jidoka on
+	// merge; any other job leaves it open.
 	partOfForgeIssue = issueLink{word: "Part of", words: `close[sd]?|fix(?:e[sd])?|resolve[sd]?|part\s+of`}
 	// fixesTrackerIssue is Linear's: its magic words with an issue's
 	// identifier link the pull request, and move the issue on merge.
-	fixesTrackerIssue = issueLink{word: "Fixes", words: `(?:close|fix|resolve|complete|implement)(?:s|d|ed|es|ing)?`}
+	fixesTrackerIssue = issueLink{word: "Fixes", words: `clos(?:e[sd]?|ing)|fix(?:e[sd]|ing)?|resolv(?:e[sd]?|ing)|complet(?:e[sd]?|ing)|implement(?:s|ed|ing)?`}
 )
 
 // AddIssueLink ends body with the line that links the pull request to issue,

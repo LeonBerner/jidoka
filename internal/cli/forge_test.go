@@ -109,6 +109,8 @@ func TestPROpenLinksTheJobsIssueBeforeTheRoute(t *testing.T) {
 		{name: "another repository", issue: "owner/other#12", body: "Fixes the export.\n", want: "Fixes the export.\n\nCloses owner/other#12\n\n" + section},
 		{name: "Linear", issue: "ENG-123", body: "Fixes the export.\n", want: "Fixes the export.\n\nFixes ENG-123\n\n" + section},
 		{name: "Linear already linked", issue: "ENG-123", body: "Completes ENG-123.\n", want: "Completes ENG-123.\n\n" + section},
+		{name: "Linear closing", issue: "ENG-123", body: "Closing eng-123\n", want: "Closing eng-123\n\n" + section},
+		{name: "Linear another issue", issue: "ENG-12", body: "Fixes ENG-123\n", want: "Fixes ENG-123\n\nFixes ENG-12\n\n" + section},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			github := fakegh.Install(t, "jidoka-bot")
