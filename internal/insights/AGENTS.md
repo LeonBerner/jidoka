@@ -1,7 +1,7 @@
 # internal/insights
 
-Measures what Jidoka did: the stats Insights and Home show, the ledger, each job's figures and the report
-of an eval.
+Measures what Jidoka did: the stats Insights and Home show, the ledger, each job's figures, the report
+of an eval and the comparison of evals.
 
 ## Owns
 
@@ -16,6 +16,11 @@ of an eval.
   store that owns the table, not here
   ([ADR 0005](../../docs/adr/0005-typed-queries-with-sqlc.md)).
 - `Stats` reads only the days it shows, and the month so far for spend.
+- `CompareEvals` counts only the jobs every eval it compares replayed. One rule judges each pair,
+  `judge`: an eval is better only when its lowest per-trial rate of merge gate allows is above
+  the other's highest, and otherwise they tie. It is a pure function with a table test
+  (`TestAnEvalBeatsAnotherOnlyWhenItsWorstTrialBeatsTheOthersBest`), so every comparison is judged
+  alike.
 
 ## Tests
 

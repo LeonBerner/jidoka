@@ -134,7 +134,9 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 			" first, and a Screenshots section before the route shows each screen in light and dark. When $JIDOKA_ISSUE names " +
 			"the job's issue and the body does not close it yet, a line before them links it: Closes #12, or Fixes ENG-123 for " +
 			"a tracker's issue, so the issue closes when the pull request merges. Into a base that is not the default branch, " +
-			"where the forge ignores a closing keyword, an issue on the forge gets Part of #12 instead.",
+			"where the forge ignores a closing keyword, an issue on the forge gets Part of #12 instead. An eval job, the only " +
+			"job that starts from a fixed commit ($JIDOKA_BASE_SHA), gets neither screenshots nor a route, so a review or a " +
+			"merge gate that reads its pull request cannot tell which factory made the change.",
 		Args: cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
 			host, repo, err := stepForge("pr open")
@@ -147,15 +149,19 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 			}
 			base := os.Getenv("JIDOKA_BASE_BRANCH")
 			body = ship.AddIssue(body, os.Getenv("JIDOKA_ISSUE"), base == "" || base == originDefaultBranch(command))
-			control := os.Getenv("JIDOKA_DIR")
-			body = ship.AddScreenshots(command.Context(), body, ship.ScreenshotOptions{
-				Git:     runGit,
-				Log:     options.stderr,
-				Control: control,
-				JobID:   os.Getenv("JIDOKA_JOB_ID"),
-				URL:     func(commit, file string) string { return host.RawURL(repo, commit, file) },
-			})
-			body = ship.AddRoute(body, control)
+			// Only an eval job starts from a fixed commit. Its pull request keeps the
+			// eval blind: nothing in it says how the agent worked.
+			if os.Getenv("JIDOKA_BASE_SHA") == "" {
+				control := os.Getenv("JIDOKA_DIR")
+				body = ship.AddScreenshots(command.Context(), body, ship.ScreenshotOptions{
+					Git:     runGit,
+					Log:     options.stderr,
+					Control: control,
+					JobID:   os.Getenv("JIDOKA_JOB_ID"),
+					URL:     func(commit, file string) string { return host.RawURL(repo, commit, file) },
+				})
+				body = ship.AddRoute(body, control)
+			}
 			branch, err := currentBranch(command)
 			if err != nil {
 				return err

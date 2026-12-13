@@ -32,6 +32,7 @@ func stepOnBranch(t *testing.T) {
 	t.Setenv("JIDOKA_BASE_BRANCH", "")
 	t.Setenv("JIDOKA_ISSUE", "")
 	t.Setenv("JIDOKA_DIR", "")
+	t.Setenv("JIDOKA_BASE_SHA", "")
 }
 
 func TestPROpenOpensThenUpdatesTheBranchsPullRequest(t *testing.T) {
@@ -59,23 +60,28 @@ func TestPROpenOpensThenUpdatesTheBranchsPullRequest(t *testing.T) {
 }
 
 // The body jidoka pr open gives the forge ends with the route the agent wrote
-// in $JIDOKA_DIR/route.json, and is the body as given when it wrote none.
+// in $JIDOKA_DIR/route.json, and is the body as given when it wrote none. An
+// eval job's body never shows the route, so whoever reviews the pull request
+// cannot tell which factory made it.
 func TestPROpenEndsTheBodyWithTheRoute(t *testing.T) {
+	const route = `{"playbook":"bug-fix","reason":"The export dropped its last row.","checks":["go test ./..."]}`
 	for _, test := range []struct {
-		name, route, want string
+		name, route, baseSHA, want string
 	}{
 		{name: "no route", want: "## Summary\n\nFixes the export.\n"},
 		{
 			name:  "a route",
-			route: `{"playbook":"bug-fix","reason":"The export dropped its last row.","checks":["go test ./..."]}`,
+			route: route,
 			want:  "## Summary\n\nFixes the export.\n\n## Route\n\nFollowed the **Bug fix** playbook: The export dropped its last row.\n\n- **Principles:** none\n- **Checks:** `go test ./...`\n",
 		},
+		{name: "an eval job's route", route: route, baseSHA: strings.Repeat("d", 40), want: "## Summary\n\nFixes the export.\n"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			github := fakegh.Install(t, "jidoka-bot")
 			stepOnBranch(t)
 			control := t.TempDir()
 			t.Setenv("JIDOKA_DIR", control)
+			t.Setenv("JIDOKA_BASE_SHA", test.baseSHA)
 			if test.route != "" {
 				if err := os.WriteFile(filepath.Join(control, "route.json"), []byte(test.route), 0o600); err != nil {
 					t.Fatal(err)

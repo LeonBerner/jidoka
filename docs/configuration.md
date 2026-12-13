@@ -201,7 +201,11 @@ under `prompts/`, `skills/` or `projects/` touches every pipeline with an agent 
 to automations alone touches none, so there is nothing to replay. You can also name the jobs:
 `jidoka eval start j_3f9a2c1d7b6e4a00 j_8c1d0e2f4a5b6c7d`.
 
-The control plane starts one **eval job** for each job: the same prompt, repository,
+One replay of a job is one sample: the same agent on the same job can pass one day and fail the
+next. `--trials 3` replays each job three times, and each replay is a **trial** of its own, numbered
+from 1. Trials are 1 to 5, and the jobs times the trials is at most 100.
+
+The control plane starts one **eval job** for each trial of each job: the same prompt, repository,
 pipeline, inputs, overrides and `JIDOKA_MERGE_SHA`, but no `JIDOKA_PARENT_JOB_ID`, because an
 eval job is not a linked job, with the candidate factory for every run, starting from the
 commit the job started from (`JIDOKA_BASE_SHA`). It checks every job first and starts none when
@@ -210,39 +214,142 @@ whose runs got as far as a checkout. A candidate changes what runs, not where: i
 ask for at least the `isolation` and every `runs_on` label of the pipeline of the same name that
 the control plane runs now, and a pipeline the control plane no longer has cannot be replayed.
 Starting the same eval again starts no second eval job for
-a job it already replays. It prints the eval's name, which is the hash of the candidate's
-snapshot.
+a trial it already has, so a rerun with more trials starts only the new ones. It prints the eval's
+name, which is the hash of the candidate's snapshot.
 
-`eval report` prints one row per job, each figure as the original's, an arrow, and the eval
+`eval report` prints one row per eval job, each figure as the original's, an arrow, and the eval
 job's, then each side's totals. `--wait` waits until no eval job is queued or running:
 
 ```text
-Eval 9c1e0d…: 2 jobs, 2 ended
+Eval 9c1e0d…: 3 eval jobs, 3 ended
 
-JOB                  EVAL JOB             OUTCOME             TOKENS            COST            DIFF
-j_3f9a2c1d7b6e4a00   j_51d2a8e09c3b7f41   done → pr_ready     48210 → 31877     $1.92 → $1.10   +88 -12 in 3 files → +61 -4 in 2 files
-j_8c1d0e2f4a5b6c7d   j_a07e44b1d9026c3e   failed → pr_ready   102400 → 88310    $4.10 → $3.52   +0 -0 in 0 files → +140 -9 in 5 files
+JOB                  TRIAL   EVAL JOB             OUTCOME             TOKENS            COST            DIFF
+j_3f9a2c1d7b6e4a00   1       j_51d2a8e09c3b7f41   done → pr_ready     48210 → 31877     $1.92 → $1.10   +88 -12 in 3 files → +61 -4 in 2 files
+j_3f9a2c1d7b6e4a00   2       j_c2e9a4f07b1d3e58   done → failed       48210 → 40112     $1.92 → $1.71   +88 -12 in 3 files → +12 -0 in 1 file
+j_8c1d0e2f4a5b6c7d   1       j_a07e44b1d9026c3e   failed → pr_ready   102400 → 88310    $4.10 → $3.52   +0 -0 in 0 files → +140 -9 in 5 files
 
-Live factory → candidate, over the 2 pairs whose eval job ended:
-  Succeeded           1 → 2
-  Merge gate allows   0 → 1
+Live factory (2 jobs) → candidate (3 eval jobs that ended):
+  Succeeded           1/2 → 2/3
+  Merge gate allows   0/2 → 1/3
   Median run time     14m10s → 11m2s
-  Spend per job       $3.01 → $2.31
+  Spend per job       $3.01 → $2.11
 ```
 
-The totals count only the pairs whose eval job has ended, so both sides count the same jobs. A
-job succeeded when it is done or has a pull request ready, and the merge gate allows it when it
+The totals count only the eval jobs that have ended: the candidate's side counts each of them,
+and the live side each job they replay once, whatever its number of trials. So each count is a
+fraction of its own side's jobs. A job succeeded when it is done or has a pull request ready, and the merge gate allows it when it
 approved it with low risk. Tokens, cost, run time and the merge gate count only a job's first
 turn, until it was first no longer working or waiting: an eval job never gets PR Steward or a
 reply, so a later run of the job it replays is left out. A job that ran before Jidoka measured
 changes shows `-` for its diff, and cannot be replayed, because Jidoka does not know the commit
 it started from.
 
+To weigh two or more candidates against each other, start an eval of each over the same jobs
+with the same `--trials`, then compare them:
+
+```sh
+jidoka eval compare --wait router=<eval> baseline=<eval>
+```
+
+It prints one column for each eval, over the jobs every one of them replayed, and a verdict for
+each pair:
+
+```text
+Over the 5 jobs every eval replayed:
+
+                               router         baseline
+Eval                           9c1e0d4a7b2e   77ab0125e9c3
+Eval jobs ended                15/15          15/15
+Merge gate allows, per trial   4/5 3/5 4/5    1/5 2/5 1/5
+Succeeded, per trial           5/5 4/5 5/5    3/5 4/5 3/5
+Spend per job                  $2.10          $1.20
+Cost per allowed job           $2.86          $4.50
+Median run time                12m30s         9m0s
+
+router vs baseline: router is better. Merge gate allows a trial 60%–80% against 20%–40%; cost per allowed job $2.86 against $4.50.
+```
+
+`LABEL=` names a column and is optional. Each trial is shown apart, so the noise between trials
+shows. Spend per job is the mean cost of the eval jobs that ended, and cost per allowed job what
+they cost in all for each one the merge gate would allow. The verdict follows one rule, fixed in
+code: an eval is better only when its lowest per-trial rate of merge gate allows is above the
+other's highest. Anything closer is a tie, because one eval's trials spread that far by chance.
+The cost per allowed job is printed beside it whatever the verdict.
+
+### Measuring the router
+
+Whether the `core` router skill earns its place is a question for this kind of comparison. One
+command in the Jidoka repository builds the variants, starts an eval of each over the same jobs
+and compares them:
+
+```sh
+python3 scripts/measure_router.py --factory /srv/jidoka/factory --trials 3 \
+  j_3f9a2c1d7b6e4a00 j_8c1d0e2f4a5b6c7d j_51d2a8e09c3b7f41
+```
+
+It builds three variants of the factory in a temporary directory:
+
+| Variant | What it is |
+| --- | --- |
+| `router` | The factory as it is. |
+| `implement` | `agents/implement.md` with the prompt from before the router ([`scripts/implement-without-router.md`](../scripts/implement-without-router.md)) under the factory's own front matter. The skills stay. |
+| `baseline` | That prompt, and no `skills/` folder at all. |
+
+It starts an eval of each with `jidoka eval start --trials`, then runs `jidoka eval compare --wait`
+on the three. `--prune` adds one variant for each file in `skills/core/references/principles`,
+without the file and without each table row or sentence that links to it, and compares each with
+the router. A principle whose variant ties with the router is one the results do not need.
+
+Name the jobs. With no job named, each variant would pick the jobs its own changes touch, and
+the evals would not replay the same work. Run it where `jidoka eval start` reaches your control
+plane, with `$JIDOKA_URL` and `$JIDOKA_TOKEN` or from the directory that holds `config.yaml`, and
+with the factory directory on disk. `--jidoka` names the binary when it is not on `PATH`.
+
+The variants come out the same every time, so the same factory makes the same evals. Running the
+command again starts only the trials that are missing, then waits and compares again. That makes
+it safe to rerun after an interruption, or with more `--trials`.
+
+`--dry-run` builds every variant and checks that each loads with `jidoka eval start --dry-run`,
+which makes the check `eval start` makes and reaches no control plane:
+
+```text
+$ python3 scripts/measure_router.py --factory examples/factory --skills skills --dry-run j_3f9a2c1d7b6e4a00
+router      the factory as it is, with the skills in skills
+implement   agents/implement.md without the router
+baseline    agents/implement.md without the router, and no skills/
+
+$ jidoka eval start --dry-run --factory $VARIANTS/router
+The candidate factory in $VARIANTS/router loads: 3 pipelines, 7 agents and 18 files in skills/. Started nothing.
+...
+Dry run: 3 variants load. Without --dry-run, each replays 1 job in 1 trial.
+```
+
+**On a pull request that changes `skills/`**, check out the pull request in the Jidoka repository
+and pass its skills with `--skills skills`. The `router` and `implement` variants then carry the
+pull request's skills in place of the factory's own, and the comparison says whether the router
+with them still beats the variants without it. Use the same jobs and `--trials` as the last run:
+`baseline`, which has no skills, makes the same eval as before and starts nothing new, so only the
+variants the pull request changed run again:
+
+```sh
+gh pr checkout <number>
+python3 scripts/measure_router.py --factory /srv/jidoka/factory --skills skills --trials 3 \
+  j_3f9a2c1d7b6e4a00 j_8c1d0e2f4a5b6c7d j_51d2a8e09c3b7f41
+```
+
+The comparison has limits. A pipeline with a review step that reads the core skill in review
+mode, as `agents/review.md` does, loses it in `baseline` too, so a difference there can come from
+the review as well as from `implement`. The merge gate reads no skill. An eval job's pull request
+leaves the route out, but a review step in the same run can still read `route.json` in the
+control directory. One set of jobs measured again and again tunes the router to those jobs: keep
+some jobs back for the decision to make the router the default.
+
 An eval job is a normal job with source `eval` that reaches nothing outside Jidoka: Jidoka never
 merges its pull request, whatever `github.auto_merge` says, and every step sees
 `JIDOKA_AUTO_MERGE=false`; PR Steward never runs it again; it starts no linked job, sends no
 `notify.webhook` post and tells no tracker. It does push its branch, and its pipeline may open a
-pull request. Once the eval job ends, Jidoka comments on that pull request to say why, closes it
+pull request. `jidoka pr open` leaves the route and the screenshots out of that pull request, so a
+review or merge gate that reads it cannot tell which factory made the change. Once the eval job ends, Jidoka comments on that pull request to say why, closes it
 and deletes its branch. An eval leaves nothing open, and the change stays on the eval job's page.
 If a person closed the pull request first, Jidoka still deletes its branch. A step that calls
 `gh pr merge` itself is not stopped by any of this, so branch protection stays what limits a step.

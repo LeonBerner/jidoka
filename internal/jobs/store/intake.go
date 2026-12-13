@@ -43,8 +43,10 @@ type NewJob struct {
 	// has both, and no other job has either.
 	Snapshot Snapshot
 	BaseSHA  string
-	// ReplayOf is the job an eval job replays.
+	// ReplayOf is the job an eval job replays, and Trial which of its eval's
+	// replays of that job it is, from 1.
 	ReplayOf string
+	Trial    int
 }
 
 func jobForSourceKey(ctx context.Context, q queries, key string) (Job, error) {
@@ -93,8 +95,8 @@ func (s *Store) CreateJob(ctx context.Context, request NewJob) (Job, bool, error
 		return Job{}, false, err
 	}
 	eval := request.Source == OriginEval
-	if eval != (request.Snapshot != nil) || eval != (request.BaseSHA != "") || eval != (request.ReplayOf != "") {
-		return Job{}, false, errors.New("an eval job, and only an eval job, replays a job and keeps a factory snapshot and a base commit")
+	if eval != (request.Snapshot != nil) || eval != (request.BaseSHA != "") || eval != (request.ReplayOf != "") || eval != (request.Trial > 0) {
+		return Job{}, false, errors.New("an eval job, and only an eval job, replays a job as a trial from 1 and keeps a factory snapshot and a base commit")
 	}
 	if eval && request.IssueNumber != 0 {
 		return Job{}, false, errors.New("an eval job has no issue to post on")
@@ -164,6 +166,7 @@ func (s *Store) CreateJob(ctx context.Context, request NewJob) (Job, bool, error
 			FactorySnapshot: snapshot,
 			BaseSha:         request.BaseSHA,
 			ReplayOf:        request.ReplayOf,
+			Trial:           int64(request.Trial),
 			CreatedBy:       request.CreatedBy,
 			CreatedAt:       database.Stamp(now),
 		}); err != nil {
@@ -183,7 +186,7 @@ func (s *Store) CreateJob(ctx context.Context, request NewJob) (Job, bool, error
 			Move:   eventsv1.Move{To: string(jobs.Working)},
 			Source: request.Source, Origin: origin, Repo: request.Repo, BaseBranch: request.BaseBranch,
 			IssueNumber: request.IssueNumber, ParentJobID: request.ParentJobID,
-			FactorySnapshot: snapshot, BaseSHA: request.BaseSHA, ReplayOf: request.ReplayOf,
+			FactorySnapshot: snapshot, BaseSHA: request.BaseSHA, ReplayOf: request.ReplayOf, Trial: request.Trial,
 		}, now); err != nil {
 			return err
 		}

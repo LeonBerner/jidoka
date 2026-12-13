@@ -37,7 +37,7 @@ func newEvalJob(t *testing.T, e *Engine, snapshot jobstore.Snapshot) jobstore.Jo
 	t.Helper()
 	job, _, err := e.Store.CreateJob(t.Context(), jobstore.NewJob{
 		Source: jobstore.OriginEval, Repo: "owner/repo", Title: "Title", Body: "THE REQUEST", Agent: "default",
-		CreatedBy: "alice", SourceKey: "eval:" + snapshot.Hash() + ":" + t.Name(), Snapshot: snapshot, BaseSHA: evalBase, ReplayOf: "j_replayed",
+		CreatedBy: "alice", SourceKey: "eval:" + snapshot.Hash() + ":" + t.Name(), Snapshot: snapshot, BaseSHA: evalBase, ReplayOf: "j_replayed", Trial: 1,
 	})
 	if err != nil {
 		t.Fatal(err)

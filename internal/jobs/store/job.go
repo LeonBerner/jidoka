@@ -49,8 +49,10 @@ type Job struct {
 	// when a run is queued, from its base branch's tip.
 	FactorySnapshot string `json:"factory_snapshot,omitempty"`
 	BaseSHA         string `json:"base_sha,omitempty"`
-	// ReplayOf is the job an eval job replays. It is empty for any other job.
+	// ReplayOf is the job an eval job replays, and Trial which of its eval's
+	// replays of that job it is, from 1. They are empty and 0 for any other job.
 	ReplayOf string `json:"replay_of,omitempty"`
+	Trial    int    `json:"trial,omitempty"`
 	// Job is the job's lifecycle, which only jobs.Decide changes.
 	jobs.Job
 }
@@ -124,6 +126,7 @@ func toJob(row jobRow, err error) (Job, error) {
 		FactorySnapshot: row.FactorySnapshot,
 		BaseSHA:         row.BaseSha,
 		ReplayOf:        row.ReplayOf,
+		Trial:           int(row.Trial),
 		Job: jobs.Job{
 			State:             jobs.State(row.State),
 			Automation:        strings.HasPrefix(row.Source, sourceSchedulePrefix),

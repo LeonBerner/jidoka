@@ -16,8 +16,9 @@ option go_package = "github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1";
 // never merged by Jidoka, starts no linked job, and tells no tracker and no
 // webhook. An eval is named by the hash of its candidate's snapshot.
 service EvalService {
-  // StartEval creates an eval job for each job named, with the same prompt,
-  // repository, pipeline, inputs and overrides. With no job named, it picks the
+  // StartEval creates an eval job for each trial of each job named, with the
+  // same prompt, repository, pipeline, inputs and overrides. With no job named,
+  // it picks the
   // newest jobs of the pipelines the candidate changes that are done, have a
   // pull request ready or failed, leaving out eval jobs and jobs none of whose
   // runs got as far as a checkout. It checks every job before it creates any,
@@ -29,7 +30,7 @@ service EvalService {
   // FAILED_PRECONDITION when it has no job to pick, and, for a candidate on
   // disk, when the factory directory matches the loaded factory or the control
   // plane runs as separate processes. Starting the same eval again starts no
-  // second eval job for a job it already replays.
+  // second eval job for a trial of a job it already replays.
   //
   // It needs ACCESS_ADMIN, because the candidate's scripts run on runners with
   // each repository's token, as a reload would let them.
@@ -50,6 +51,18 @@ service EvalService {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (jidoka.v1.access) = ACCESS_READ;
   }
+
+  // CompareEvals sets evals side by side over the jobs every one of them
+  // replayed: each trial of each eval, so the noise between trials shows, and
+  // what its eval jobs spent and how long they ran. Then it judges each pair
+  // by one fixed rule: an eval is better only when its lowest per-trial rate
+  // of merge gate allows is above the other's highest, and otherwise they tie.
+  // It fails with INVALID_ARGUMENT unless it names 2 to 20 evals, each once,
+  // and with NOT_FOUND when an eval has no jobs.
+  rpc CompareEvals(CompareEvalsRequest) returns (CompareEvalsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (jidoka.v1.access) = ACCESS_READ;
+  }
 }
 
 // StartEvalRequest is a candidate factory and the past jobs to replay with it.
@@ -67,23 +80,29 @@ message StartEvalRequest {
   // count is how many past jobs the control plane picks when job_ids is empty:
   // 1 to 100, and 20 when it is 0.
   int32 count = 4;
+  // trials is how many eval jobs replay each job: 1 to 5, and 1 when it is 0.
+  // The jobs times the trials is at most 100. Each eval job is a trial,
+  // numbered from 1.
+  int32 trials = 5;
 }
 
 // StartEvalResponse names the eval and its jobs.
 message StartEvalResponse {
   // eval names the eval, for GetEval.
   string eval = 1;
-  // jobs pairs each job replayed with the eval job that replays it, in the
-  // order they were named or picked.
+  // jobs pairs each job replayed with each eval job that replays it, in the
+  // order the jobs were named or picked, then by trial.
   repeated EvalPair jobs = 2;
 }
 
-// EvalPair is a past job and the eval job that replays it.
+// EvalPair is a past job and an eval job that replays it.
 message EvalPair {
   // original_job_id is the past job.
   string original_job_id = 1;
   // eval_job_id is the eval job.
   string eval_job_id = 2;
+  // trial is which of the job's replays in the eval the eval job is, from 1.
+  int32 trial = 3;
 }
 
 // GetEvalRequest names an eval.
@@ -92,8 +111,9 @@ message GetEvalRequest {
   string eval = 1;
 }
 
-// GetEvalResponse is the eval and its comparison, one row for each eval job,
-// oldest first.
+// GetEvalResponse is the eval and its comparison, one row for each eval job.
+// The rows keep each job's trials together, in the order the jobs were first
+// replayed, and by trial.
 message GetEvalResponse {
   // eval is the eval, with each side's totals.
   Eval eval = 1;
@@ -104,6 +124,67 @@ message GetEvalResponse {
 // ListEvalsRequest asks for the newest evals.
 message ListEvalsRequest {}
 
+// CompareEvalsRequest names the evals to compare.
+message CompareEvalsRequest {
+  // evals are the names StartEval returned, 2 to 20 of them.
+  repeated string evals = 1;
+}
+
+// CompareEvalsResponse is the evals side by side and a verdict for each pair.
+message CompareEvalsResponse {
+  // job_ids are the jobs every eval replayed, which every figure counts.
+  repeated string job_ids = 1;
+  // evals are the evals, in the order named.
+  repeated EvalSummary evals = 2;
+  // verdicts judge each eval against every one named after it, in order.
+  repeated EvalVerdict verdicts = 3;
+}
+
+// EvalSummary is one eval in a comparison, over the jobs compared.
+message EvalSummary {
+  // name names the eval.
+  string name = 1;
+  // trials adds up each trial that has an eval job, by trial number.
+  repeated EvalTrial trials = 2;
+  // spend_per_job is the mean cost of the eval jobs that ended and reported
+  // one, in US dollars. It is unset when none did.
+  optional double spend_per_job = 3;
+  // cost_per_allowed_job is what the eval jobs that ended cost in all, in US
+  // dollars, for each one the merge gate would allow. It is unset when none
+  // reported a cost or the merge gate would allow none.
+  optional double cost_per_allowed_job = 4;
+  // median_run_time is the median run time of the eval jobs that ended. It is
+  // unset when none ran.
+  google.protobuf.Duration median_run_time = 5;
+}
+
+// EvalTrial adds up one trial of an eval over the jobs compared.
+message EvalTrial {
+  // trial numbers the trial, from 1.
+  int32 trial = 1;
+  // jobs counts its eval jobs.
+  int32 jobs = 2;
+  // ended counts its eval jobs that are no longer queued, working or waiting,
+  // which succeeded and merge_gate_allows are out of.
+  int32 ended = 3;
+  // succeeded counts the eval jobs that ended done or with a pull request
+  // ready.
+  int32 succeeded = 4;
+  // merge_gate_allows counts the eval jobs that ended that the merge gate
+  // would let Jidoka merge.
+  int32 merge_gate_allows = 5;
+}
+
+// EvalVerdict judges two evals by how often the merge gate would allow their
+// eval jobs.
+message EvalVerdict {
+  // a and b name the evals, a named before b.
+  string a = 1;
+  string b = 2;
+  // better names the better of a and b. It is empty when they tie.
+  string better = 3;
+}
+
 // ListEvalsResponse is the newest evals, newest first.
 message ListEvalsResponse {
   // evals are the evals, each with its totals.
@@ -111,8 +192,8 @@ message ListEvalsResponse {
 }
 
 // Eval is one eval: its name, who started it and when, how far it got, and
-// each side's totals over the pairs whose eval job has ended, so both sides
-// count the same jobs.
+// each side's totals over the eval jobs that ended: each of them on the
+// candidate's side, and each job they replay once on the live side.
 message Eval {
   // name is the candidate snapshot's hash, as StartEval returns it.
   string name = 1;
@@ -125,9 +206,9 @@ message Eval {
   // ended counts its eval jobs that are no longer queued, working or waiting.
   // The eval runs while ended is less than jobs.
   int32 ended = 5;
-  // live adds up the jobs replayed by the pairs that ended.
+  // live adds up the jobs that an eval job that ended replays, each once.
   EvalTotals live = 6;
-  // candidate adds up the eval jobs of the pairs that ended.
+  // candidate adds up the eval jobs that ended.
   EvalTotals candidate = 7;
 }
 
@@ -147,14 +228,19 @@ message EvalTotals {
   // spend_per_job is the mean cost of the jobs that reported one, in US
   // dollars. It is unset when none did.
   optional double spend_per_job = 4;
+  // jobs counts the jobs added up, which succeeded and merge_gate_allows are
+  // out of.
+  int32 jobs = 5;
 }
 
-// EvalComparison is a past job beside the eval job that replayed it.
+// EvalComparison is a past job beside an eval job that replayed it.
 message EvalComparison {
   // original is the past job.
   EvalOutcome original = 1;
   // eval is the eval job.
   EvalOutcome eval = 2;
+  // trial is which of the job's replays in the eval the eval job is, from 1.
+  int32 trial = 3;
 }
 
 // EvalOutcome is what one job did. Its tokens, cost, merge gate and run time

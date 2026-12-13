@@ -116,7 +116,8 @@ branch, `jidoka/<job id>`. A fresh run starts at the first step in an empty work
 run headless without mid-step Q&A; when an agent guesses, it writes each guess to `assumptions.md`,
 and the publish step puts them in the pull request. The implement agent follows a playbook from
 the router skill and says which in `route.json`, and `jidoka pr open` ends the pull request's
-body with that route. The runner also reads it when the run's steps end and reports it with the
+body with that route, except for an eval job, whose pull request stays blind to the factory that
+made it. The runner also reads it when the run's steps end and reports it with the
 run, which keeps it (`runs.route`), so the job page shows it beside the run's agent steps.
 
 Between runs, Jidoka keeps what a step pushed to Git, the job log, and (when a run fails
@@ -363,17 +364,20 @@ measures every run's change when it ends: the commit the branch started from (th
 `HEAD` and the base branch, or the job's own base commit) and the files, lines added and lines
 deleted since, stored on the run. `engine.Candidate` makes the candidate a factory snapshot with
 auto-merge off, and `sources.Intake.StartEval` checks every job, or picks the newest finished
-jobs of the pipelines `factory.Touched` says the candidate changes, and creates one eval job per job,
-with the original's prompt, pipeline, inputs, overrides and merge commit, a `replay_of` link to
-it, its first measured base commit, and the snapshot, which the job keeps for every run and a prune keeps while the job exists. The
+jobs of the pipelines `factory.Touched` says the candidate changes, and creates one eval job for
+each trial of each job (`--trials`, 1 to 5), with the original's prompt, pipeline, inputs, overrides
+and merge commit, a `replay_of` link to it and its trial number, its first measured base commit,
+and the snapshot, which the job keeps for every run and a prune keeps while the job exists. The
 engine queues an eval job's runs with that snapshot and sends the base commit as
 `JIDOKA_BASE_SHA`. `jobs.Decide` drops the effects of an eval job that reach outside Jidoka
 (linked jobs, webhook notices, tracker updates) and never lets one wait on its checks, so the
 engine never merges its pull request. Once the eval job ends, the engine's pull request watcher
 closes the pull request and deletes its branch (`forge.Close`). `insights.Eval` compares each job with its replay: state, tokens, cost,
 run time, merge gate and change, counting only the runs of each job's first turn, which the jobs
-store reads from its log (`FirstTurns`), and adds up each side over the pairs whose eval job
-ended. See [Trying a factory change on past jobs](docs/configuration.md#trying-a-factory-change-on-past-jobs).
+store reads from its log (`FirstTurns`), and adds up each eval job that ended and, once, each job
+it replays. `insights.CompareEvals` sets evals side by side over the jobs all of them replayed,
+trial by trial, and judges each pair by one rule: an eval is better only when its lowest
+per-trial rate of merge gate allows is above the other's highest. See [Trying a factory change on past jobs](docs/configuration.md#trying-a-factory-change-on-past-jobs).
 
 **Lessons passes** propose what people's corrections teach as one pull request on the factory's
 repository, which a person merges or closes ([Lessons from corrections](docs/factory.md#lessons-from-corrections)).

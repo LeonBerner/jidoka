@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -52,7 +53,10 @@ func (a evalAPI) StartEval(ctx context.Context, request *connect.Request[jidokav
 	if err != nil {
 		return nil, connect.NewError(invalid, fmt.Errorf("the candidate factory is not valid: %w", err))
 	}
-	eval := sources.EvalRequest{Hash: candidate.Hash, Snapshot: candidate.Snapshot, Factory: candidate.Factory, JobIDs: ids, Count: int(request.Msg.Count), By: caller.Name}
+	eval := sources.EvalRequest{
+		Hash: candidate.Hash, Snapshot: candidate.Snapshot, Factory: candidate.Factory, JobIDs: ids,
+		Count: int(request.Msg.Count), Trials: int(request.Msg.Trials), By: caller.Name,
+	}
 	if len(ids) == 0 {
 		eval.Touched = factory.Touched(s.state().factory, candidate.Factory)
 	}
@@ -68,7 +72,7 @@ func (a evalAPI) StartEval(ctx context.Context, request *connect.Request[jidokav
 	s.auditAPI(ctx, request, "eval.started", candidate.Hash, slog.Int("jobs", len(pairs)))
 	response := &jidokav1.StartEvalResponse{Eval: candidate.Hash}
 	for _, pair := range pairs {
-		response.Jobs = append(response.Jobs, &jidokav1.EvalPair{OriginalJobId: pair.Original, EvalJobId: pair.Eval})
+		response.Jobs = append(response.Jobs, &jidokav1.EvalPair{OriginalJobId: pair.Original, EvalJobId: pair.Eval, Trial: int32(pair.Trial)})
 	}
 	return connect.NewResponse(response), nil
 }
@@ -123,7 +127,7 @@ func (a evalAPI) GetEval(ctx context.Context, request *connect.Request[jidokav1.
 	}
 	response := &jidokav1.GetEvalResponse{Eval: evalMessage(report)}
 	for _, row := range report.Rows {
-		response.Rows = append(response.Rows, &jidokav1.EvalComparison{Original: outcome(row.Original), Eval: outcome(row.Eval)})
+		response.Rows = append(response.Rows, &jidokav1.EvalComparison{Original: outcome(row.Original), Eval: outcome(row.Eval), Trial: int32(row.Trial)})
 	}
 	return connect.NewResponse(response), nil
 }
@@ -140,11 +144,53 @@ func (a evalAPI) ListEvals(ctx context.Context, _ *connect.Request[jidokav1.List
 	return connect.NewResponse(response), nil
 }
 
+// maxComparedEvals caps the evals one comparison reads.
+const maxComparedEvals = 20
+
+func (a evalAPI) CompareEvals(ctx context.Context, request *connect.Request[jidokav1.CompareEvalsRequest]) (*connect.Response[jidokav1.CompareEvalsResponse], error) {
+	names := make([]string, 0, len(request.Msg.Evals))
+	for _, name := range request.Msg.Evals {
+		name = strings.TrimSpace(name)
+		if slices.Contains(names, name) {
+			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("the eval %q is named twice", name))
+		}
+		names = append(names, name)
+	}
+	if len(names) < 2 || len(names) > maxComparedEvals {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("name 2 to %d evals to compare", maxComparedEvals))
+	}
+	compared, err := a.server.insights.CompareEvals(ctx, names)
+	if errors.Is(err, insights.ErrNoEval) {
+		return nil, connect.NewError(connect.CodeNotFound, err)
+	}
+	if err != nil {
+		return nil, apiError(err)
+	}
+	response := &jidokav1.CompareEvalsResponse{JobIds: compared.JobIDs}
+	for _, summary := range compared.Evals {
+		message := &jidokav1.EvalSummary{
+			Name: summary.Hash, SpendPerJob: summary.SpendPerJob, CostPerAllowedJob: summary.CostPerAllowedJob,
+			MedianRunTime: durationOrNil(summary.MedianRunTime),
+		}
+		for _, trial := range summary.Trials {
+			message.Trials = append(message.Trials, &jidokav1.EvalTrial{
+				Trial: int32(trial.Trial), Jobs: int32(trial.Jobs), Ended: int32(trial.Ended),
+				Succeeded: int32(trial.Succeeded), MergeGateAllows: int32(trial.MergeGateAllows),
+			})
+		}
+		response.Evals = append(response.Evals, message)
+	}
+	for _, verdict := range compared.Verdicts {
+		response.Verdicts = append(response.Verdicts, &jidokav1.EvalVerdict{A: verdict.A, B: verdict.B, Better: verdict.Better})
+	}
+	return connect.NewResponse(response), nil
+}
+
 // evalMessage is an eval without its rows.
 func evalMessage(report insights.EvalReport) *jidokav1.Eval {
 	totals := func(side insights.EvalTotals) *jidokav1.EvalTotals {
 		return &jidokav1.EvalTotals{
-			Succeeded: int32(side.Succeeded), MergeGateAllows: int32(side.MergeGateAllows),
+			Jobs: int32(side.Jobs), Succeeded: int32(side.Succeeded), MergeGateAllows: int32(side.MergeGateAllows),
 			MedianRunTime: durationOrNil(side.MedianRunTime), SpendPerJob: side.SpendPerJob,
 		}
 	}

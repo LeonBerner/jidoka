@@ -85,8 +85,10 @@ type Created struct {
 	// hash of the candidate factory's snapshot and the commit it starts from.
 	FactorySnapshot string `json:"factory_snapshot,omitempty"`
 	BaseSHA         string `json:"base_sha,omitempty"`
-	// ReplayOf is the job an eval job replays.
+	// ReplayOf is the job an eval job replays, and Trial which of its eval's
+	// replays of that job it is, from 1.
 	ReplayOf string `json:"replay_of,omitempty"`
+	Trial    int    `json:"trial,omitempty"`
 }
 
 // Started is a runner taking one of the job's queued runs.

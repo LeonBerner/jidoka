@@ -50,12 +50,12 @@ func TestAnEvalStartsReplaysAndReportsThem(t *testing.T) {
 	original := f.assign(t, "eval-original")
 	f.finishWithChange(t, original.ID, base)
 
-	started, err := f.evalClient().StartEval(t.Context(), withToken(connect.NewRequest(&jidokav1.StartEvalRequest{FactoryFiles: candidateFiles, JobIds: []string{original.ID}}), f.token))
+	started, err := f.evalClient().StartEval(t.Context(), withToken(connect.NewRequest(&jidokav1.StartEvalRequest{FactoryFiles: candidateFiles, JobIds: []string{original.ID}, Trials: 2}), f.token))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if started.Msg.Eval == "" || len(started.Msg.Jobs) != 1 || started.Msg.Jobs[0].OriginalJobId != original.ID {
-		t.Fatalf("started = %+v", started.Msg)
+	if started.Msg.Eval == "" || len(started.Msg.Jobs) != 2 || started.Msg.Jobs[0].OriginalJobId != original.ID || started.Msg.Jobs[0].Trial != 1 || started.Msg.Jobs[1].Trial != 2 {
+		t.Fatalf("started = %+v, want 2 trials of the job", started.Msg)
 	}
 	replay, err := f.store.Job(t.Context(), started.Msg.Jobs[0].EvalJobId)
 	if err != nil || !replay.Eval || replay.BaseSHA != base {
@@ -63,19 +63,69 @@ func TestAnEvalStartsReplaysAndReportsThem(t *testing.T) {
 	}
 
 	report, err := f.evalClient().GetEval(t.Context(), withToken(connect.NewRequest(&jidokav1.GetEvalRequest{Eval: started.Msg.Eval}), f.token))
-	if err != nil || len(report.Msg.Rows) != 1 {
-		t.Fatalf("report = %+v, err = %v", report, err)
+	if err != nil || len(report.Msg.Rows) != 2 || report.Msg.Rows[1].Trial != 2 {
+		t.Fatalf("report = %+v, err = %v, want a row for each trial", report, err)
 	}
-	if got := report.Msg.Eval; got.GetName() != started.Msg.Eval || got.GetJobs() != 1 || got.GetEnded() != 0 || got.GetLive().GetSucceeded() != 0 {
-		t.Fatalf("eval = %+v, want one job, still queued, so no totals yet", got)
+	if got := report.Msg.Eval; got.GetName() != started.Msg.Eval || got.GetJobs() != 2 || got.GetEnded() != 0 || got.GetLive().GetJobs() != 0 || got.GetCandidate().GetJobs() != 0 {
+		t.Fatalf("eval = %+v, want two eval jobs, still queued, so no totals yet", got)
 	}
 	row := report.Msg.Rows[0]
+	if row.Trial != 1 {
+		t.Fatalf("the first row is trial %d, want 1", row.Trial)
+	}
 	if got := row.Original; got.JobId != original.ID || got.State != jidokav1.JobState_JOB_STATE_DONE || got.Tokens != 700 || got.RunTime == nil ||
 		got.Change.GetBaseSha() != base || got.Change.GetFiles() != 2 || got.Change.GetAdditions() != 30 || got.Change.GetDeletions() != 5 {
 		t.Fatalf("original = %+v", got)
 	}
 	if got := row.Eval; got.JobId != replay.ID || got.State != jidokav1.JobState_JOB_STATE_QUEUED || got.Change != nil || got.Cost != nil || got.RunTime != nil {
 		t.Fatalf("eval = %+v", got)
+	}
+}
+
+// Two evals of the same job compare trial by trial, and a reader may compare
+// them. With no eval job ended, neither is better.
+func TestEvalsCompareOverTheJobsBothReplayed(t *testing.T) {
+	f := newFixture(t)
+	original := f.assign(t, "eval-original")
+	f.finishWithChange(t, original.ID, strings.Repeat("f", 40))
+	start := func(description string) string {
+		files := map[string]string{"pipelines/default.yaml": "description: " + description + "\nsteps:\n  - name: work\n    run: candidate.sh\n"}
+		started, err := f.evalClient().StartEval(t.Context(), withToken(connect.NewRequest(&jidokav1.StartEvalRequest{FactoryFiles: files, JobIds: []string{original.ID}, Trials: 2}), f.token))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return started.Msg.Eval
+	}
+	router, baseline := start("The router."), start("The baseline.")
+	reader, err := f.identity.CreateScopedToken(t.Context(), "ci-read", identity.RoleOperator, identity.ScopeRead, identity.Maker{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	compare := func(names ...string) (*jidokav1.CompareEvalsResponse, error) {
+		response, err := f.evalClient().CompareEvals(t.Context(), withToken(connect.NewRequest(&jidokav1.CompareEvalsRequest{Evals: names}), reader))
+		if err != nil {
+			return nil, err
+		}
+		return response.Msg, nil
+	}
+
+	compared, err := compare(router, baseline)
+	if err != nil || len(compared.JobIds) != 1 || compared.JobIds[0] != original.ID || len(compared.Evals) != 2 || compared.Evals[0].Name != router {
+		t.Fatalf("compared = %+v, err = %v", compared, err)
+	}
+	if trials := compared.Evals[1].Trials; len(trials) != 2 || trials[1].Trial != 2 || trials[1].Jobs != 1 || trials[1].Ended != 0 {
+		t.Fatalf("baseline's trials = %+v, want 2 trials of one queued eval job", trials)
+	}
+	if verdicts := compared.Verdicts; len(verdicts) != 1 || verdicts[0].A != router || verdicts[0].B != baseline || verdicts[0].Better != "" {
+		t.Fatalf("verdicts = %+v, want a tie", verdicts)
+	}
+	for name, names := range map[string][]string{"one eval": {router}, "an eval named twice": {router, " " + router}} {
+		if _, err := compare(names...); codeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("%s: err = %v, want invalid argument", name, err)
+		}
+	}
+	if _, err := compare(router, "nothing"); codeOf(err) != connect.CodeNotFound {
+		t.Errorf("an unknown eval: err = %v, want not found", err)
 	}
 }
 

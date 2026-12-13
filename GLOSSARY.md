@@ -42,6 +42,12 @@ _Avoid_: benchmark, experiment, test run
 A factory an eval tries, usually the factory directory with changes not yet reloaded.
 _Avoid_: draft factory, staging factory
 
+**Trial**:
+One of an eval's replays of the same job, numbered from 1. An eval replays each job in 1 to 5
+trials, each an eval job of its own, so the spread between trials shows how much of a difference
+is noise.
+_Avoid_: attempt, repetition, sample
+
 **Intake**:
 The one path every request takes to become a job. A request it has seen before does not
 make a second job.

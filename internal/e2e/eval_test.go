@@ -39,7 +39,7 @@ func TestAnEvalReplaysAJobWithACandidateFactoryAndNeverMerges(t *testing.T) {
 	s := startWith(t, options{claude: changingClaude})
 	base := git(t, t.TempDir(), "ls-remote", s.remote, "refs/heads/main")[:40]
 	original := s.createPromptJob(t, "api:eval-original", "default", "Add a thing\n\nTHE REQUEST")
-	s.waitForState(t, original.Id, jobs.Done)
+	done := s.waitForState(t, original.Id, jobs.Done)
 	if merged := s.github.Merged(); len(merged) != 1 {
 		t.Fatalf("merged = %v, want the original's pull request", merged)
 	}
@@ -50,7 +50,7 @@ func TestAnEvalReplaysAJobWithACandidateFactoryAndNeverMerges(t *testing.T) {
 	writeFile(t, implement, readFile(t, implement)+"\nCANDIDATE MARKER: keep the change small.\n", 0o600)
 
 	started := s.jidokaCLI(t, "eval", "start", "--factory", candidate, original.Id)
-	name := regexp.MustCompile(`Started eval ([0-9a-f]{64}) with 1 job`).FindStringSubmatch(started)
+	name := regexp.MustCompile(`Started eval ([0-9a-f]{64}) with 1 eval job:`).FindStringSubmatch(started)
 	if name == nil {
 		t.Fatalf("eval start printed:\n%s", started)
 	}
@@ -63,6 +63,14 @@ func TestAnEvalReplaysAJobWithACandidateFactoryAndNeverMerges(t *testing.T) {
 	t.Logf("jidoka eval report:\n%s", report)
 	if replay.BaseSHA != base || replay.ReplayOf != original.Id {
 		t.Fatalf("eval job = %+v, want it to start from %s", replay, base)
+	}
+	// The eval job's pull request says nothing of how its agent worked, so
+	// the merge gate cannot tell which factory made it. The original's does.
+	if body := s.github.PRBody(done.PRNumber); !strings.Contains(body, "## Route") {
+		t.Fatalf("the original's pull request has no route:\n%s", body)
+	}
+	if body := s.github.PRBody(replay.PRNumber); strings.Contains(body, "## Route") || strings.Contains(body, "playbook") {
+		t.Fatalf("the eval job's pull request says how its agent worked:\n%s", body)
 	}
 	number := strconv.Itoa(replay.PRNumber)
 	if merged, closed := s.github.Merged(), s.github.Closed(); len(merged) != 1 || !slices.Equal(closed, []string{number}) {
@@ -87,14 +95,14 @@ func TestAnEvalReplaysAJobWithACandidateFactoryAndNeverMerges(t *testing.T) {
 		}
 	}
 	for _, want := range []string{
-		"Eval " + name[1] + ": 1 job",
-		original.Id, replay.ID,
+		"Eval " + name[1] + ": 1 eval job",
+		original.Id + " 1 " + replay.ID,
 		"done → done",
 		"120 → 120",
 		"$0.25 → $0.25",
 		"+1 -0 in 1 file → +1 -0 in 1 file",
-		"over the 1 pair whose eval job ended",
-		"Succeeded 1 → 1",
+		"Live factory (1 job) → candidate (1 eval job that ended):",
+		"Succeeded 1/1 → 1/1",
 	} {
 		if !strings.Contains(strings.Join(strings.Fields(report), " "), want) {
 			t.Fatalf("the report lacks %q:\n%s", want, report)

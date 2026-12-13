@@ -87,8 +87,8 @@ func TestStartEvalReplaysEachJobFromWhereItStarted(t *testing.T) {
 	request := EvalRequest{Hash: "hash-1", Snapshot: evalCandidate("hash-1"), Factory: candidateFactory("default"), JobIDs: []string{original.ID}, By: "bob"}
 
 	pairs, err := intake.StartEval(t.Context(), request)
-	if err != nil || len(pairs) != 1 || pairs[0].Original != original.ID {
-		t.Fatalf("pairs = %+v, err = %v", pairs, err)
+	if err != nil || len(pairs) != 1 || pairs[0].Original != original.ID || pairs[0].Trial != 1 {
+		t.Fatalf("pairs = %+v, err = %v, want one trial", pairs, err)
 	}
 	replay, err := intake.Store.Job(t.Context(), pairs[0].Eval)
 	if err != nil {
@@ -109,6 +109,52 @@ func TestStartEvalReplaysEachJobFromWhereItStarted(t *testing.T) {
 	}
 }
 
+// Each trial of a job is an eval job of its own, and starting the eval again,
+// with as many trials or more, starts only the trials it lacks.
+func TestStartEvalReplaysEachJobOncePerTrial(t *testing.T) {
+	intake := newEvalIntake(t)
+	first := finishedJob(t, intake, "api:first", evalBase)
+	second := finishedJob(t, intake, "api:second", evalBase)
+	start := func(trials int) ([]EvalPair, error) {
+		return intake.StartEval(t.Context(), EvalRequest{
+			Hash: "hash-1", Snapshot: evalCandidate("hash-1"), Factory: candidateFactory("default"), JobIDs: []string{first.ID, second.ID}, Trials: trials,
+		})
+	}
+	three, err := start(3)
+	if err != nil || len(three) != 6 {
+		t.Fatalf("pairs = %+v, err = %v, want 3 trials of 2 jobs", three, err)
+	}
+	for i, pair := range three {
+		want := EvalPair{Original: []string{first.ID, second.ID}[i/3], Eval: pair.Eval, Trial: i%3 + 1}
+		replay, err := intake.Store.Job(t.Context(), pair.Eval)
+		if err != nil || pair != want || replay.Trial != want.Trial || replay.ReplayOf != want.Original {
+			t.Fatalf("pair %d = %+v, eval job = %+v, %v, want %+v", i, pair, replay, err, want)
+		}
+	}
+	again, err := start(4)
+	if err != nil || len(again) != 8 {
+		t.Fatalf("pairs = %+v, err = %v, want 4 trials of 2 jobs", again, err)
+	}
+	for i, pair := range again {
+		if pair.Trial < 4 && pair.Eval != three[i/4*3+pair.Trial-1].Eval {
+			t.Errorf("trial %d of %s started again as %s", pair.Trial, pair.Original, pair.Eval)
+		}
+	}
+	if started, err := intake.Store.EvalJobs(t.Context(), "hash-1"); err != nil || len(started) != 8 {
+		t.Fatalf("eval jobs = %d, %v, want 8", len(started), err)
+	}
+
+	for _, trials := range []int{-1, 6} {
+		if _, err := start(trials); !errors.Is(err, ErrInvalidEval) {
+			t.Errorf("%d trials: err = %v, want ErrInvalidEval", trials, err)
+		}
+	}
+	many := EvalRequest{Hash: "hash-2", Snapshot: evalCandidate("hash-2"), Factory: candidateFactory("default"), Touched: []string{"default"}, Count: 21, Trials: 5}
+	if _, err := intake.StartEval(t.Context(), many); !errors.Is(err, ErrInvalidEval) {
+		t.Errorf("21 jobs of 5 trials: err = %v, want ErrInvalidEval", err)
+	}
+}
+
 func TestStartEvalRefusesWhatItCannotReplayAndStartsNothing(t *testing.T) {
 	intake := newEvalIntake(t)
 	measured := finishedJob(t, intake, "api:measured", evalBase)
@@ -118,7 +164,7 @@ func TestStartEvalRefusesWhatItCannotReplayAndStartsNothing(t *testing.T) {
 	}
 	evalJob, _, err := intake.Store.CreateJob(t.Context(), jobstore.NewJob{
 		Source: jobstore.OriginEval, Repo: "owner/repo", Title: "T", Body: "B", Agent: "default", CreatedBy: "alice",
-		SourceKey: "eval:hash-1:" + measured.ID, Snapshot: evalCandidate("hash-1"), BaseSHA: evalBase, ReplayOf: measured.ID,
+		SourceKey: "eval:hash-1:" + measured.ID + ":1", Snapshot: evalCandidate("hash-1"), BaseSHA: evalBase, ReplayOf: measured.ID, Trial: 1,
 	})
 	if err != nil {
 		t.Fatal(err)
