@@ -23,6 +23,7 @@ func TestARunCarriesTheIssueItsJobWorksOn(t *testing.T) {
 			want: "ENG-123",
 		},
 		{name: "an issue number", job: jobstore.NewJob{Source: "api", Origin: jobstore.OriginAPI, IssueNumber: 42, SourceKey: "api:issue-42"}, want: "#42"},
+		{name: "an issue no pull request can name", job: jobstore.NewJob{Source: "github", Origin: "github", SourceKey: "github:own er/tracker#5"}},
 		{name: "a prompt", job: jobstore.NewJob{Source: "api", Origin: jobstore.OriginAPI, SourceKey: "run:ui-1"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {

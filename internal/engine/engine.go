@@ -364,6 +364,10 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 	if err != nil {
 		return nil, e.refuse(ctx, claim.Run.ID, "Jidoka could not read which issue this job works on.")
 	}
+	if runnerv1.ValidateIssue(issue) != nil {
+		// A runner refuses a run whose issue is no reference. The run does without the link.
+		issue = ""
+	}
 	var inputs map[string]string
 	if len(claim.Job.Vars) > 0 {
 		inputs = make(map[string]string, len(claim.Job.Vars))
