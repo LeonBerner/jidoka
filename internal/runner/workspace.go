@@ -81,6 +81,9 @@ type Workspace struct {
 	// run's repository. Each step starts with a fresh one, so no step outlives
 	// the hour a GitHub App token lasts.
 	RefreshToken func(ctx context.Context) (string, error)
+	// Warm says how the run's workspace started, in the line its first step
+	// shows first (WarmStart.Line), or is empty.
+	Warm string
 }
 
 // PrepareWorkspace makes an empty workspace and writes the prompt beside it.
@@ -295,6 +298,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 	if err != nil {
 		return RunResult{State: StateFailed, Error: err.Error()}
 	}
+	log.opening = workspace.Warm
 
 	output := RunResult{State: StateSucceeded}
 	// secrets are every value of a secret variable a step got, the forge
@@ -349,7 +353,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 				output.Error = fmt.Sprintf("step %s: %s", step.Name, entry.Error)
 				break
 			}
-			_ = log.append("step.started", "", "name="+step.Name)
+			_ = log.stepStarted(step.Name)
 			var details string
 			var extraFiles []string
 			if step.Gate.Details != "" {
@@ -404,7 +408,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 				break
 			}
 			entry.StartedAt = time.Now().UTC()
-			_ = log.append("step.started", "", "name="+step.Name)
+			_ = log.stepStarted(step.Name)
 			intent := fmt.Sprintf("Trigger pipeline %s", step.Trigger.Pipeline)
 			if len(step.Trigger.Vars) > 0 {
 				parts := make([]string, 0, len(step.Trigger.Vars))
@@ -686,7 +690,7 @@ func runStep(ctx context.Context, request runnerv1.RunRequest, step runnerv1.Ste
 	if idle >= timeout {
 		idle = 0
 	}
-	if err := log.append("step.started", "", "name="+step.Name); err != nil {
+	if err := log.stepStarted(step.Name); err != nil {
 		return Result{}, nil, err
 	}
 	environment := stepOverrideEnvironment(workspace.Environment, step)

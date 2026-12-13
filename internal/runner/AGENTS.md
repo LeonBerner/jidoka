@@ -10,6 +10,9 @@ uses it.
   hand-off pipe, and `RunInside`, the run a Docker or Kubernetes container or an E2B sandbox
   makes from its `request.json` (at most `MaxRequestBytes`), with `WriteResult`, which writes
   its `result.json` whole or not at all.
+- `WarmStore` (`warm.go`): the warm workspaces a local or Docker runner keeps under
+  `<data_directory>/warm/`, how a build clones, runs the setup through its runner kind and checks
+  what it left, and the copy each run starts from.
 
 ## Invariants
 
@@ -59,6 +62,14 @@ uses it.
   base of `HEAD` and the base branch. A step gets that commit as `JIDOKA_BASE_SHA` and as
   `JIDOKA_BASE_REF`. A change git cannot measure, or one too large to list, is not reported
   (`change_test.go`).
+- A run never fails because of its warm workspace. A setup that fails, leaves a change git does
+  not ignore, or leaves the run's token or a value of `env` in any file is discarded, and the run
+  starts with an empty workspace and home and reports `cold` (`warm_test.go`). The setup gets none
+  of the run's secrets.
+- A ready warm workspace never changes and no step ever gets it: each run gets a copy. A build
+  holds its project's lock and renames its directory into place whole, a copy holds the warm
+  workspace's shared lock, and a removal moves it aside first and skips one in use. A build's
+  directory stays the runner's, and what the setup left is the runner's again once it ends.
 - Imports only runner-side modules and the shared kernel (`TestImportsFollowTheDependencyRule`).
 
 ## Tests

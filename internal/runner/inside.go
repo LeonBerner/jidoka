@@ -65,9 +65,14 @@ func WriteResult(path string, result RunResult) error {
 	return nil
 }
 
+// WarmEnv carries a run's WarmStart.Line from the runner into its container or sandbox, where
+// RunInside shows it. No step gets it.
+const WarmEnv = "JIDOKA_WARM"
+
 // RunInside runs request inside a container sandbox: its workspace in root, its private home in
 // home and its event log under runtime. The steps get the container's environment and, without a
-// token of the run's own, its GH_TOKEN.
+// token of the run's own, its GH_TOKEN. A run that names no repository needs no token, such as
+// the setup of a warm workspace.
 func RunInside(ctx context.Context, request runnerv1.RunRequest, root, home, runtime string) RunResult {
 	failure := func(err error) RunResult {
 		state := StateFailed
@@ -76,9 +81,12 @@ func RunInside(ctx context.Context, request runnerv1.RunRequest, root, home, run
 		}
 		return RunResult{State: state, Error: err.Error()}
 	}
-	token, err := RunToken(request, os.Getenv("GH_TOKEN"))
-	if err != nil {
-		return failure(err)
+	var token string
+	if request.Repository != "" {
+		var err error
+		if token, err = RunToken(request, os.Getenv("GH_TOKEN")); err != nil {
+			return failure(err)
+		}
 	}
 	workspace, err := PrepareWorkspace(WorkspaceOptions{
 		Request:     request,
@@ -90,16 +98,18 @@ func RunInside(ctx context.Context, request runnerv1.RunRequest, root, home, run
 	if err != nil {
 		return failure(err)
 	}
+	workspace.Warm = os.Getenv(WarmEnv)
 	return RunSteps(ctx, request, workspace, runtime)
 }
 
-// insideEnvironment is the container's environment, less what PrepareWorkspace sets itself and
-// the Kubernetes service addresses. Every variable of a Kubernetes Secret reaches the steps.
+// insideEnvironment is the container's environment, less what PrepareWorkspace sets itself, the
+// Kubernetes service addresses and WarmEnv. Every variable of a Kubernetes Secret reaches the
+// steps.
 func insideEnvironment(environ []string) []string {
 	kept := []string{}
 	for _, entry := range sanitizedEnvironment(environ) {
 		name, _, _ := strings.Cut(entry, "=")
-		if strings.HasPrefix(name, "KUBERNETES_") || slices.Contains([]string{"HOME", "GH_TOKEN", "GITHUB_TOKEN"}, name) {
+		if strings.HasPrefix(name, "KUBERNETES_") || slices.Contains([]string{"HOME", "GH_TOKEN", "GITHUB_TOKEN", WarmEnv}, name) {
 			continue
 		}
 		kept = append(kept, entry)
