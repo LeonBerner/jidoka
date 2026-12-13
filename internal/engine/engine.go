@@ -360,6 +360,11 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 	if err != nil {
 		return nil, e.refuse(ctx, claim.Run.ID, "Jidoka could not read the lessons this pass starts from.")
 	}
+	issue, err := e.issueRef(ctx, claim.Job)
+	if err != nil {
+		// The link to the issue is worth no failed run: the pull request opens without it.
+		fmt.Fprintf(e.Log, "jidoka: run %s carries no issue: %v\n", claim.Run.ID, err)
+	}
 	var inputs map[string]string
 	if len(claim.Job.Vars) > 0 {
 		inputs = make(map[string]string, len(claim.Job.Vars))
@@ -384,6 +389,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 		BaseBranch:     claim.Job.BaseBranch,
 		BaseSHA:        claim.Job.BaseSHA,
 		HeadSHA:        claim.Run.Head,
+		Issue:          issue,
 		Vars:           map[string]string{"repo": claim.Job.Repo, "auto_merge": strconv.FormatBool(cfg.autoMerge)},
 		Inputs:         inputs,
 		Prompt:         jobstore.RenderLog(claim.Entries),

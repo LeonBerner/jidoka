@@ -166,11 +166,24 @@ func trackerMessage(ctx context.Context, q queries, job Job, milestone jobs.Mile
 	if err != nil {
 		return nil, fmt.Errorf("find the issue of job %s: %w", job.ID, err)
 	}
-	issue, ok := strings.CutPrefix(key.String, job.Source+":")
-	if !ok || issue == "" {
+	issue := job.TrackerIssue(key.String)
+	if issue == "" {
 		return nil, nil
 	}
 	return &TrackerMessage{Source: job.Source, Issue: issue, Milestone: milestone, Repo: job.Repo, PR: pr, Text: text}, nil
+}
+
+// TrackerIssue is the issue a job came from as its tracker names it, out of the job's
+// request key, such as owner/repo#12 or a Linear issue's ID. It is empty for a job that
+// came from no tracker.
+func (t Job) TrackerIssue(requestKey string) string {
+	if !fromTracker(t.Origin) || t.Origin != t.Source {
+		return ""
+	}
+	if issue, ok := strings.CutPrefix(requestKey, t.Source+":"); ok {
+		return issue
+	}
+	return ""
 }
 
 // ClaimDeliveries takes up to limit due rows of a kind, oldest first, for one worker. A row
