@@ -319,3 +319,15 @@ func TestRunFailsAClaudeStepWhoseBackgroundWorkWasStopped(t *testing.T) {
 		t.Fatalf("usage = %+v", usage)
 	}
 }
+
+// Claude Code runs with no background-wait ceiling, even where the runner's
+// own environment sets one.
+func TestRunGivesClaudeNoBackgroundWaitCeiling(t *testing.T) {
+	t.Setenv("CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS", "600000")
+	_, _, env := Agent{Harness: "claude"}.command(Request{})
+	var out bytes.Buffer
+	code, err := run(t.Context(), Format, []string{"sh", "-c", `echo "ceiling=$CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS"`}, env, strings.NewReader(""), &out, io.Discard, "", time.Now)
+	if err != nil || code != 0 || out.String() != "ceiling=0\n" {
+		t.Fatalf("code = %d, err = %v, stdout = %q", code, err, out.String())
+	}
+}

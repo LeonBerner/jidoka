@@ -175,17 +175,17 @@ func (a Agent) run(ctx context.Context, system, prompt string, contextTokens int
 		}
 	}
 	spec, _ := lookup(a.Harness)
-	args, stdin := a.command(turn)
-	return run(ctx, spec.line.Format, args, strings.NewReader(stdin), stdout, stderr, usagePath, now)
+	args, stdin, env := a.command(turn)
+	return run(ctx, spec.line.Format, args, env, strings.NewReader(stdin), stdout, stderr, usagePath, now)
 }
 
-// command is the agent's argv and stdin for one turn on its harness's own
-// command line.
-func (a Agent) command(turn Request) ([]string, string) {
+// command is the agent's argv, stdin and environment for one turn on its
+// harness's own command line.
+func (a Agent) command(turn Request) (args []string, stdin string, env []string) {
 	spec, _ := lookup(a.Harness)
-	args, stdin := spec.line.Command(turn)
+	args, stdin = spec.line.Command(turn)
 	if a.Program != "" {
 		args[0] = a.Program
 	}
-	return args, stdin
+	return args, stdin, spec.env
 }
