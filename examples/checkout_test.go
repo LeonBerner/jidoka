@@ -128,6 +128,20 @@ func TestCheckoutBranchesFromTheJobsBaseCommit(t *testing.T) {
 	}
 }
 
+// jidoka checkout ends an eval job's clone at its base commit, with its base
+// branch there, so the script fetches no later tip of that branch. The fake
+// git fails every fetch.
+func TestAnEvalJobFetchesNoBaseBranch(t *testing.T) {
+	sha := strings.Repeat("a", 40)
+	branch, _, output, err := runCheckoutScript(t, 0, false, "JIDOKA_BASE_SHA="+sha, "JIDOKA_BASE_BRANCH=release")
+	if err != nil {
+		t.Fatalf("checkout.sh failed: %v\noutput:\n%s", err, output)
+	}
+	if branch != "jidoka/j_1 "+sha {
+		t.Fatalf("switched to %q, want jidoka/j_1 from %s", branch, sha)
+	}
+}
+
 func TestAMergeGateRunChecksOutThePullRequestsHead(t *testing.T) {
 	head, base := strings.Repeat("b", 40), strings.Repeat("a", 40)
 	branch, _, output, err := runCheckoutScript(t, 0, false, "JIDOKA_HEAD_SHA="+head, "JIDOKA_BASE_SHA="+base)

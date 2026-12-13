@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -8,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgejo"
 	githubforge "github.com/LeonBerner/jidoka/internal/forge/github"
@@ -55,11 +57,18 @@ func newCheckoutCommand() *cobra.Command {
 		Long: "Clone $JIDOKA_REPO from its forge into the current directory with the step's own forge token. The " +
 			"directory must be empty, unless it holds a clone of $JIDOKA_REPO already, as a run that starts from a warm " +
 			"workspace does: then it fetches from origin and moves the branch it is on to origin's, as a fresh clone " +
-			"leaves it. Switching to the job's branch is up to the step.",
+			"leaves it. Switching to the job's branch is up to the step. An eval job, the only job that starts from a " +
+			"fixed commit ($JIDOKA_BASE_SHA), gets a clone that ends at that commit: the branch it is on, origin's, " +
+			"origin/HEAD and $JIDOKA_BASE_BRANCH on origin point at it, the job's own branch on origin stays, and no " +
+			"other branch, tag, reflog or object is left, so its agent cannot find what the job it replays changed.",
 		Args: cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
 			host, repo, err := stepForge("checkout")
 			if err != nil {
+				return err
+			}
+			base := os.Getenv("JIDOKA_BASE_SHA")
+			if err := runnerv1.ValidateBaseSHA(base); err != nil {
 				return err
 			}
 			directory, err := os.Getwd()
@@ -70,14 +79,77 @@ func newCheckoutCommand() *cobra.Command {
 				if err := fetchAndSwitch(command); err != nil {
 					return fmt.Errorf("update the clone of %s: %w", repo, err)
 				}
+			} else if err := host.Clone(command.Context(), repo, directory); err != nil {
+				return fmt.Errorf("clone %s: %w", repo, err)
+			}
+			if base == "" {
 				return nil
 			}
-			if err := host.Clone(command.Context(), repo, directory); err != nil {
-				return fmt.Errorf("clone %s: %w", repo, err)
+			if err := endAt(command.Context(), base, os.Getenv("JIDOKA_BASE_BRANCH"), os.Getenv("JIDOKA_BRANCH")); err != nil {
+				return fmt.Errorf("end the clone of %s at %s: %w", repo, base, err)
 			}
 			return nil
 		},
 	}
+}
+
+// endAt leaves the clone with base and the history before it, as the
+// repository was when base was the tip of its default branch. The branch the
+// clone is on, origin's and origin/HEAD point at base, and so does baseBranch
+// on origin when it is set. jobBranch on origin stays, since only the job's
+// runs push to it. Every other ref goes, every reflog is emptied and every
+// object no ref reaches is removed.
+func endAt(ctx context.Context, base, baseBranch, jobBranch string) error {
+	git := func(stdin string, args ...string) (string, error) {
+		var stdout strings.Builder
+		if stderr, err := runGitWith(ctx, strings.NewReader(stdin), &stdout, args...); err != nil {
+			return "", fmt.Errorf("git %s: %s", args[0], strings.TrimSpace(stderr+" "+err.Error()))
+		}
+		return strings.TrimSpace(stdout.String()), nil
+	}
+	if _, err := git("", "cat-file", "-e", base+"^{commit}"); err != nil {
+		// No branch reaches base any more, such as after a force-push.
+		if _, err := git("", "fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "origin", base); err != nil {
+			return err
+		}
+	}
+	name, err := git("", "symbolic-ref", "--quiet", "--short", "HEAD")
+	if err != nil {
+		return errors.New("the clone is on no branch")
+	}
+	if _, err := git("", "switch", "--quiet", "--force-create", name, base); err != nil {
+		return err
+	}
+	refs, err := git("", "for-each-ref", "--format=%(refname)")
+	if err != nil {
+		return err
+	}
+	kept := map[string]bool{"refs/heads/" + name: true, "refs/remotes/origin/HEAD": true, "refs/remotes/origin/" + jobBranch: true}
+	var updates strings.Builder
+	for _, branch := range []string{name, baseBranch} {
+		if branch != "" && !kept["refs/remotes/origin/"+branch] {
+			kept["refs/remotes/origin/"+branch] = true
+			fmt.Fprintf(&updates, "update refs/remotes/origin/%s %s\n", branch, base)
+		}
+	}
+	for _, ref := range strings.Fields(refs) {
+		if !kept[ref] {
+			fmt.Fprintf(&updates, "delete %s\n", ref)
+		}
+	}
+	if _, err := git(updates.String(), "update-ref", "--no-deref", "--stdin"); err != nil {
+		return err
+	}
+	for _, args := range [][]string{
+		{"symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/" + name},
+		{"reflog", "expire", "--expire=now", "--all"},
+		{"gc", "--quiet", "--prune=now"},
+	} {
+		if _, err := git("", args...); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // holdsCloneOf reports whether directory is the top of a clone whose origin
