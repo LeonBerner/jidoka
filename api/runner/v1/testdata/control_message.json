@@ -5,6 +5,7 @@
     "job_id": "j_0123456789abcdef",
     "parent_job_id": "j_fedcba9876543210",
     "merge_sha": "3333333333333333333333333333333333333333",
+    "issue": "#12",
     "pipeline": "default",
     "repository": "github.com/owner/repo",
     "branch": "jidoka/j_0123456789abcdef",

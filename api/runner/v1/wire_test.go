@@ -51,6 +51,7 @@ var runRequest = RunRequest{
 	JobID:       "j_0123456789abcdef",
 	ParentJobID: "j_fedcba9876543210",
 	MergeSHA:    "3333333333333333333333333333333333333333",
+	Issue:       "#12",
 	Pipeline:    "default",
 	Repository:  "github.com/owner/repo",
 	Branch:      "jidoka/j_0123456789abcdef",
