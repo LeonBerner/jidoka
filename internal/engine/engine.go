@@ -360,6 +360,10 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 	if err != nil {
 		return nil, e.refuse(ctx, claim.Run.ID, "Jidoka could not read the lessons this pass starts from.")
 	}
+	issue, err := e.Store.Issue(ctx, claim.Job)
+	if err != nil {
+		return nil, e.refuse(ctx, claim.Run.ID, "Jidoka could not read the issue this job works on.")
+	}
 	var inputs map[string]string
 	if len(claim.Job.Vars) > 0 {
 		inputs = make(map[string]string, len(claim.Job.Vars))
@@ -382,6 +386,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 		Repository:     claim.Job.Repo,
 		Branch:         claim.Job.Branch(),
 		BaseBranch:     claim.Job.BaseBranch,
+		Issue:          issue,
 		BaseSHA:        claim.Job.BaseSHA,
 		HeadSHA:        claim.Run.Head,
 		Vars:           map[string]string{"repo": claim.Job.Repo, "auto_merge": strconv.FormatBool(cfg.autoMerge)},
