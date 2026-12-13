@@ -46,9 +46,9 @@ type WorkspaceOptions struct {
 	// SecretNames are the variables of Environment whose values run output
 	// and reports never show, besides the forge token.
 	SecretNames []string
-	// Home is private to the run: no step gets the user's own home.
+	// Home is the steps' home, private to the run unless SharedHome.
 	Home string
-	// SharedHome says Home is the user's own, in a login run without the
+	// SharedHome says Home is the user's own, as in a login run without the
 	// sandbox. The runner then writes no login into it, so the user's own
 	// Codex login stays as it is.
 	SharedHome bool
