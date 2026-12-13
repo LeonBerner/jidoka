@@ -2,6 +2,18 @@
 
 Every release of Jidoka, newest first. Release-please writes each section from the Conventional Commit titles of the pull requests merged since the last release.
 
+## [0.5.0](https://github.com/LeonBerner/jidoka/compare/v0.4.0...v0.5.0) (2026-12-13)
+
+
+### Features
+
+* **eval:** measure whether the router earns its place ([#395](https://github.com/LeonBerner/jidoka/issues/395)) ([1f99226](https://github.com/LeonBerner/jidoka/commit/1f992267e8a326f0aa29a6f22fb7116da4f60391))
+
+
+### Fixes
+
+* **runner:** fetch a checkpoint's base commit with the forge token ([#390](https://github.com/LeonBerner/jidoka/issues/390)) ([874d0c6](https://github.com/LeonBerner/jidoka/commit/874d0c612e58ce58aab0f20a9f512e0d9baf4770))
+
 ## [0.4.0](https://github.com/LeonBerner/jidoka/compare/v0.3.0...v0.4.0) (2026-12-13)
 
 
