@@ -310,3 +310,102 @@ func TestTripwireFindingsReadsEveryPathAForgesDiffNames(t *testing.T) {
 		})
 	}
 }
+
+// diffAdding is a forge's diff that adds one line to path.
+func diffAdding(path, line string) string {
+	return "diff --git a/" + path + " b/" + path + "\n--- a/" + path + "\n+++ b/" + path + "\n@@ -1 +1,2 @@\n x\n+" + line + "\n"
+}
+
+// Playwright, Vitest and node:test each have their own ways to turn a test
+// off, and the tripwire catches every one of them in a JS or TS test file.
+func TestTripwireCatchesJSAndTSSkips(t *testing.T) {
+	for _, tc := range []struct {
+		path, line, label string
+	}{
+		{"web/e2e/login.spec.js", `test.fixme("x", async () => {`, "test.fixme"},
+		{"web/e2e/login.spec.js", `  test.fixme(browserName === 'webkit');`, "test.fixme"},
+		{"web/e2e/login.spec.js", `test.describe.skip("x", () => {`, "test.describe.skip"},
+		{"web/e2e/login.spec.js", `test.describe.fixme("x", () => {`, "test.describe.fixme"},
+		{"src/app.test.ts", `it.fixme("x", () => {})`, "it.fixme"},
+		{"src/app.test.ts", `it.todo("x")`, "it.todo"},
+		{"src/app.test.ts", `test.todo("x")`, "test.todo"},
+		{"src/app.test.ts", `describe.todo("x")`, "describe.todo"},
+		{"src/app.test.ts", `it.skipIf(process.env.CI)("x", () => {})`, "it.skipIf"},
+		{"src/app.test.ts", `test.skipIf(process.env.CI)("x", () => {})`, "test.skipIf"},
+		{"src/app.test.ts", `describe.skipIf(process.env.CI)("x", () => {})`, "describe.skipIf"},
+		{"src/app.test.ts", `test.skip.each([1])("x", (n) => {})`, ".skip.each"},
+		{"src/app.test.ts", `it.concurrent.skip("x", async () => {})`, ".concurrent.skip"},
+		{"src/app.test.ts", `test("x", { skip: true }, () => {})`, "{ skip: … }"},
+		{"src/app.test.ts", `it("x", { skip: "flaky" }, () => {})`, "{ skip: … }"},
+		{"src/app.test.ts", "it(\"x\", {skip:`flaky`}, () => {})", "{ skip: … }"},
+		{"src/app.test.ts", `describe("x", { skip: 'later' }, () => {})`, "{ skip: … }"},
+		{"src/app.test.ts", `test("x", { todo: true }, () => {})`, "{ todo: … }"},
+		{"src/app.test.mjs", `  t.skip("reason");`, "t.skip"},
+		{"src/app.test.mjs", `  t.todo();`, "t.todo"},
+		{"src/app.test.ts", `test.skip("x", () => {})`, "test.skip"},
+		{"src/__tests__/app.ts", `test("x", { skip: true }, () => {})`, "{ skip: … }"},
+	} {
+		t.Run(tc.line, func(t *testing.T) {
+			want := []string{"skips tests in " + tc.path + " (" + tc.label + ")"}
+			if got := TripwireFindings(diffAdding(tc.path, tc.line)); !slices.Equal(got, want) {
+				t.Fatalf("TripwireFindings() = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+// Options that run the test, data that only looks like an option, and the
+// same lines outside a test file pass.
+func TestTripwireLetsJSAndTSLinesThatRunTestsPass(t *testing.T) {
+	for _, tc := range []struct{ path, line string }{
+		{"src/app.test.ts", `test("x", { skip: false }, () => {})`},
+		{"src/app.test.ts", `const page = { skip: 10, take: 5 };`},
+		{"src/app.test.ts", `const opts = { shouldSkip: true, skipLines: "a" };`},
+		{"src/app.test.ts", `const o = a.skip: true;`},
+		{"src/app.test.ts", `myit.skip("x")`},
+		{"src/app.ts", `test("x", { skip: true }, () => {})`},
+		{"src/app.ts", `test.fixme("x", async () => {})`},
+		{"src/app.ts", `t.skip("reason")`},
+		{"tests/test_app.py", `t.skip("reason")`},
+		{"tests/test_app.py", `params = {"skip": True, skip: 'x'}`},
+	} {
+		t.Run(tc.path+" "+tc.line, func(t *testing.T) {
+			if got := TripwireFindings(diffAdding(tc.path, tc.line)); len(got) != 0 {
+				t.Fatalf("TripwireFindings() = %q, want none", got)
+			}
+		})
+	}
+}
+
+// The step's CheckTripwire and the control plane's TripwireFindings find the
+// same JS and TS skips.
+func TestCheckTripwireCatchesJSAndTSSkipsLikeTripwireFindings(t *testing.T) {
+	const path = "web/e2e/login.spec.js"
+	lines := []string{`test.describe.fixme("x", () => {`, `  test("y", { todo: "later" }, () => {});`}
+	git := func(_ context.Context, stdout io.Writer, args ...string) (string, error) {
+		switch {
+		case len(args) >= 4 && args[0] == "diff" && args[1] == "--no-renames" && args[2] == "--name-only" && args[3] == "-z":
+			_, _ = io.WriteString(stdout, path+"\x00")
+		case len(args) >= 3 && args[0] == "diff" && args[1] == "--find-renames" && args[2] == "--unified=0":
+			_, _ = io.WriteString(stdout, "--- a/"+path+"\n+++ b/"+path+"\n@@ -1,0 +2,2 @@\n+"+strings.Join(lines, "\n+")+"\n")
+		default:
+			t.Fatalf("unexpected git call: %v", args)
+		}
+		return "", nil
+	}
+	got, err := CheckTripwire(t.Context(), git, "origin/main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"skips tests in " + path + " (test.describe.fixme)",
+		"skips tests in " + path + " ({ todo: … })",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("CheckTripwire() = %q, want %q", got, want)
+	}
+	forge := "diff --git a/" + path + " b/" + path + "\n--- a/" + path + "\n+++ b/" + path + "\n@@ -1 +1,3 @@\n x\n+" + strings.Join(lines, "\n+") + "\n"
+	if got := TripwireFindings(forge); !slices.Equal(got, want) {
+		t.Fatalf("TripwireFindings() = %q, want %q", got, want)
+	}
+}
