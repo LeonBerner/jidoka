@@ -252,6 +252,8 @@ func (s *Server) routes() http.Handler {
 	handle("GET /api/v1/repos/{owner}/{repo}/commits/{ref}/status", s.combinedStatus)
 	handle("GET /api/v1/repos/{owner}/{repo}/git/commits/{sha}", s.getCommit)
 	handle("GET /api/v1/repos/{owner}/{repo}/compare/{basehead...}", s.compare)
+	handle("GET /api/v1/repos/{owner}/{repo}/contents/{path...}", s.getContents)
+	handle("GET /api/v1/repos/{owner}/{repo}/raw/{path...}", s.getRaw)
 	handle("GET /api/v1/repos/{owner}/{repo}/issues", s.listIssues)
 	handle("GET /api/v1/repos/{owner}/{repo}/issues/comments", s.listRepoComments)
 	handle("GET /api/v1/repos/{owner}/{repo}/issues/{index}", s.getIssue)

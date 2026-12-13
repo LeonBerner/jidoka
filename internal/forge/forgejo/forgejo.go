@@ -4,7 +4,9 @@
 package forgejo
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -188,7 +190,7 @@ func (f *Forge) Close(ctx context.Context, repo forge.RepoRef, number int) error
 	if found.fromFork() {
 		return nil
 	}
-	err = f.client.do(ctx, http.MethodDelete, repoPath(repo)+"/branches/"+escapeBranch(found.Head.Ref), nil, nil, nil)
+	err = f.client.do(ctx, http.MethodDelete, repoPath(repo)+"/branches/"+escapePath(found.Head.Ref), nil, nil, nil)
 	if forge.IsNotFound(err) {
 		return nil
 	}
@@ -231,7 +233,7 @@ func (f *Forge) OnBase(ctx context.Context, repo forge.RepoRef, number int, sha 
 	var comparison struct {
 		TotalCommits *int `json:"total_commits"`
 	}
-	path := repoPath(repo) + "/compare/" + escapeBranch(found.Base.Ref) + "..." + url.PathEscape(sha)
+	path := repoPath(repo) + "/compare/" + escapePath(found.Base.Ref) + "..." + url.PathEscape(sha)
 	if err := f.client.do(ctx, http.MethodGet, path, url.Values{"verification": {"false"}, "files": {"false"}}, nil, &comparison); err != nil {
 		return false, err
 	}
@@ -353,10 +355,55 @@ func (f *Forge) Access(ctx context.Context, repo forge.RepoRef) (forge.Access, e
 		return forge.Access{}, err
 	}
 	var protection branch
-	if err := f.client.do(ctx, http.MethodGet, repoPath(repo)+"/branches/"+escapeBranch(settings.DefaultBranch), nil, nil, &protection); err != nil {
+	if err := f.client.do(ctx, http.MethodGet, repoPath(repo)+"/branches/"+escapePath(settings.DefaultBranch), nil, nil, &protection); err != nil {
 		return forge.Access{}, err
 	}
 	return forge.Access{DefaultBranch: settings.DefaultBranch, Protected: protection.Protected, Admin: settings.Permissions.Admin}, nil
+}
+
+// Blobs reads the commit ref names, then each path's entry at that commit, so
+// every blob ID comes from the one commit.
+func (f *Forge) Blobs(ctx context.Context, repo forge.RepoRef, ref string, paths []string) (string, map[string]string, error) {
+	var commit struct {
+		SHA string `json:"sha"`
+	}
+	query := url.Values{"stat": {"false"}, "verification": {"false"}, "files": {"false"}}
+	if err := f.client.do(ctx, http.MethodGet, repoPath(repo)+"/git/commits/"+url.PathEscape(ref), query, nil, &commit); err != nil {
+		return "", nil, err
+	}
+	blobs := map[string]string{}
+	for _, path := range paths {
+		answer, err := f.client.send(ctx, http.MethodGet, repoPath(repo)+"/contents/"+escapePath(path), url.Values{"ref": {commit.SHA}}, nil, "application/json")
+		if forge.IsNotFound(err) {
+			continue
+		}
+		if err != nil {
+			return "", nil, err
+		}
+		// A directory answers with the list of its entries.
+		if bytes.HasPrefix(bytes.TrimSpace(answer), []byte("[")) {
+			continue
+		}
+		var entry struct {
+			Type string `json:"type"`
+			SHA  string `json:"sha"`
+		}
+		if err := json.Unmarshal(answer, &entry); err != nil {
+			return "", nil, fmt.Errorf("read Forgejo's entry for %s: %w", path, err)
+		}
+		if entry.Type == "file" || entry.Type == "symlink" {
+			blobs[path] = entry.SHA
+		}
+	}
+	return commit.SHA, blobs, nil
+}
+
+func (f *Forge) File(ctx context.Context, repo forge.RepoRef, commit, path string) ([]byte, error) {
+	body, err := f.client.send(ctx, http.MethodGet, repoPath(repo)+"/raw/"+escapePath(path), url.Values{"ref": {commit}}, nil, "application/octet-stream")
+	if forge.IsNotFound(err) {
+		return nil, fmt.Errorf("%w: %s at %s", forge.ErrNoFile, path, commit)
+	}
+	return body, err
 }
 
 // StepToken is the bot's own token. It reaches every repository the bot
@@ -443,9 +490,9 @@ func issueURL(repo forge.RepoRef, number int) string {
 	return fmt.Sprintf("https://%s/%s/issues/%d", repo.Host, repo.Path(), number)
 }
 
-// escapeBranch escapes each part of a branch name for a path, keeping its
-// slashes, as Forgejo's branch routes expect.
-func escapeBranch(name string) string {
+// escapePath escapes each part of a branch name or a file's path for a
+// route, keeping its slashes, as Forgejo's branch and file routes expect.
+func escapePath(name string) string {
 	parts := strings.Split(name, "/")
 	for i, part := range parts {
 		parts[i] = url.PathEscape(part)
