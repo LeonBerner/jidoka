@@ -206,7 +206,7 @@ func (l *Local) workspaceOptions(request runnerv1.RunRequest, root string) (runn
 	// Without the sandbox a step runs as this user and can read the whole home
 	// anyway, so it gets the real one, and the identity a tool needs to find
 	// its login.
-	options.Home = home
+	options.Home, options.SharedHome = home, true
 	options.Environment = append(options.Environment, l.environment(loginAllowlist)...)
 	return options, nil
 }

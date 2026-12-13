@@ -303,3 +303,31 @@ func replaceWithLink(t *testing.T, path, target string) {
 		t.Fatal(err)
 	}
 }
+
+// A run logs Codex in with the runner's OPENAI_API_KEY, but only into a
+// private home: without the sandbox the home is the user's own, and a login
+// there would replace their own Codex login.
+func TestUnsandboxedLoginRunLeavesTheUsersCodexLogin(t *testing.T) {
+	home := fakeHome(t)
+	bin := t.TempDir()
+	codex := "#!/bin/sh\nmkdir -p \"$HOME/.codex\"; cat > \"$HOME/.codex/logged-in\"\n"
+	if err := os.WriteFile(filepath.Join(bin, "codex"), []byte(codex), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("OPENAI_API_KEY", "sk-test-key")
+	local := loginRunner(t, home)
+	local.config.Env = []string{"OPENAI_API_KEY"}
+	before := listFiles(t, home)
+	if result, output := look(t, local, `true`); result.State != runner.StateSucceeded {
+		t.Fatalf("result = %+v\n%s", result, output)
+	}
+	if after := listFiles(t, home); !slices.Equal(before, after) {
+		t.Fatalf("the run logged Codex in to the real home:\nbefore %v\nafter  %v", before, after)
+	}
+	local = sandboxedLoginRunner(t, home)
+	local.config.Env = []string{"OPENAI_API_KEY"}
+	if result, output := look(t, local, `cat "$HOME/.codex/logged-in"`); result.State != runner.StateSucceeded || output != "sk-test-key" {
+		t.Fatalf("a sandboxed login run was not logged in: %+v\n%q", result, output)
+	}
+}

@@ -46,8 +46,12 @@ type WorkspaceOptions struct {
 	// SecretNames are the variables of Environment whose values run output
 	// and reports never show, besides the forge token.
 	SecretNames []string
-	// Home is private to the run: no step gets the user's own home.
+	// Home is the steps' home, private to the run unless SharedHome.
 	Home string
+	// SharedHome says Home is the user's own, as in a login run without the
+	// sandbox. The runner then writes no login into it, so the user's own
+	// Codex login stays as it is.
+	SharedHome bool
 	// Seed, when set, copies the user's logins into Home before any step runs.
 	Seed *HomeSeed
 	// Jidoka is the program steps run as jidoka. Empty is this process's own
@@ -125,6 +129,11 @@ func PrepareWorkspace(options WorkspaceOptions) (Workspace, error) {
 		return Workspace{}, err
 	}
 	workspace.Environment = environment
+	if !options.SharedHome {
+		if err := loginCodex(options.Environment, environment); err != nil {
+			return Workspace{}, err
+		}
+	}
 	return workspace, nil
 }
 
