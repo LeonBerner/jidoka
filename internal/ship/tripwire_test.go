@@ -310,3 +310,89 @@ func TestTripwireFindingsReadsEveryPathAForgesDiffNames(t *testing.T) {
 		})
 	}
 }
+
+// jsDiff is a forge's diff that adds line to the file at path.
+func jsDiff(path, line string) string {
+	return "diff --git a/" + path + " b/" + path + "\n--- a/" + path + "\n+++ b/" + path + "\n@@ -1 +1,2 @@\n import { test } from \"x\";\n+" + line + "\n"
+}
+
+// Playwright, Vitest and node:test each turn a test off in more ways than
+// .skip(, and every one of them trips.
+func TestTripwireFindingsCatchesJSAndTSSkips(t *testing.T) {
+	cases := []struct {
+		path, line, label string
+	}{
+		{"e2e/a.spec.js", `test.fixme("x", async () => {`, "test.fixme"},
+		{"e2e/a.spec.js", `  test.fixme(browserName === 'webkit');`, "test.fixme"},
+		{"e2e/a.spec.js", `test.describe.skip("x", () => {`, "test.describe.skip"},
+		{"e2e/a.spec.js", `test.describe.fixme("x", () => {`, "test.describe.fixme"},
+		{"src/a.test.ts", `it.fixme("x", () => {})`, "it.fixme"},
+		{"src/a.test.ts", `it.todo("x")`, "it.todo"},
+		{"src/a.test.ts", `test.todo("x")`, "test.todo"},
+		{"src/a.test.ts", `describe.todo("x")`, "describe.todo"},
+		{"src/a.test.ts", `it.skipIf(process.env.CI)("x", () => {})`, "it.skipIf"},
+		{"src/a.test.ts", `test.skipIf(process.env.CI)("x", () => {})`, "test.skipIf"},
+		{"src/a.test.ts", `describe.skipIf(process.env.CI)("x", () => {})`, "describe.skipIf"},
+		{"src/a.test.ts", `test.skip.each([1])("x", () => {})`, ".skip.each"},
+		{"src/a.test.ts", `it.concurrent.skip("x", () => {})`, ".concurrent.skip"},
+		{"src/a.test.ts", `test("x", { skip: true }, () => {})`, "{ skip: … }"},
+		{"src/a.test.ts", `it("x", { skip: "flaky" }, () => {})`, "{ skip: … }"},
+		{"src/a.test.ts", "it(\"x\", { skip: `flaky` }, () => {})", "{ skip: … }"},
+		{"src/a.test.mjs", `test("x", {skip:'flaky'}, () => {})`, "{ skip: … }"},
+		{"src/a.test.ts", `test("x", { todo: true }, () => {})`, "{ todo: … }"},
+		{"src/__tests__/a.ts", `  t.skip("reason");`, "t.skip"},
+		{"src/a.test.ts", `  t.todo();`, "t.todo"},
+		{"src/a.test.ts", `test.skip("x", () => {})`, "test.skip"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.line, func(t *testing.T) {
+			want := "skips tests in " + tc.path + " (" + tc.label + ")"
+			if got := TripwireFindings(jsDiff(tc.path, tc.line)); !slices.Contains(got, want) {
+				t.Fatalf("TripwireFindings() = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+// Options that run the test, look like data, or sit outside a JS or TS test
+// file trip nothing.
+func TestTripwireFindingsIgnoresJSLinesThatRunTests(t *testing.T) {
+	cases := []struct{ path, line string }{
+		{"src/a.test.ts", `test("x", { skip: false }, () => {})`},
+		{"src/a.test.ts", `const page = { skip: 10, take: 5 };`},
+		{"src/a.test.ts", `const opts = { shouldSkip: true, skipLines: "a" };`},
+		{"src/a.test.ts", `const opts = { should_skip: true, x.skip: true };`},
+		{"src/a.test.ts", `it.skipped = true; const t2 = it.todos;`},
+		{"src/a.ts", `test("x", { skip: true }, () => {})`},
+		{"src/a.ts", `t.skip("reason")`},
+		{"src/a.ts", `test.fixme("x", () => {})`},
+		{"pkg/a_test.py", `t.skip("reason"); x = {skip: True}`},
+		{"pkg/a_test.go", `opts := map[string]any{"skip": true}; t.skip("x")`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.path+" "+tc.line, func(t *testing.T) {
+			if got := TripwireFindings(jsDiff(tc.path, tc.line)); len(got) != 0 {
+				t.Fatalf("TripwireFindings() = %q, want none", got)
+			}
+		})
+	}
+}
+
+// The step's CheckTripwire and the control plane's TripwireFindings agree on
+// JS and TS skips.
+func TestCheckTripwireCatchesJSSkips(t *testing.T) {
+	findings := tripwireRepo(t, "web/old.go", func(repo string) {
+		if err := os.MkdirAll(filepath.Join(repo, "web", "e2e"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		write(t, filepath.Join(repo, "web", "e2e", "a.spec.js"), "import { test } from \"@playwright/test\";\n\ntest(\"a\", { skip: \"flaky\" }, () => {});\ntest.fixme(\"b\", async () => {});\n")
+	})
+	for _, want := range []string{
+		"skips tests in web/e2e/a.spec.js ({ skip: … })",
+		"skips tests in web/e2e/a.spec.js (test.fixme)",
+	} {
+		if !slices.Contains(findings, want) {
+			t.Fatalf("findings = %v, want %q", findings, want)
+		}
+	}
+}
