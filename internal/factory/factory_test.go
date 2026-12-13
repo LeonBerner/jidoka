@@ -148,7 +148,7 @@ func TestLoadRejectsInvalidFactories(t *testing.T) {
 		{"missing agent", `agent "work" is not in agents/`, func(files map[string]string) {
 			files["pipelines/default.yaml"] = steps("  - name: b\n    agent: work\n")
 		}},
-		{"unknown harness", "harness must be one of agy, claude, codex, pi", func(files map[string]string) {
+		{"unknown harness", "harness must be one of acp, agy, claude, codex, pi", func(files map[string]string) {
 			files["agents/work.md"] = "---\nharness: gemini\n---\nWork.\n"
 		}},
 		{"no description", "add a description", func(files map[string]string) {
@@ -207,6 +207,12 @@ func TestLoadRejectsInvalidFactories(t *testing.T) {
 		}},
 		{"invalid step harness", "step b: harness must be one of agy, claude, codex, pi", func(files map[string]string) {
 			files["pipelines/default.yaml"] = "description: Bad.\n" + steps("  - name: b\n    run: \"true\"\n    harness: gemini\n")
+		}},
+		{"pipeline harness acp", "an override cannot switch to acp, as it has no command to give", func(files map[string]string) {
+			files["pipelines/default.yaml"] = "description: Bad.\nharness: acp\n" + steps("  - name: b\n    run: \"true\"\n")
+		}},
+		{"acp agent without a command", "harness acp needs command:", func(files map[string]string) {
+			files["agents/work.md"] = "---\nharness: acp\n---\nWork.\n"
 		}},
 		{"extends step override not in base", `step typo: not in base pipeline "default"`, func(files map[string]string) {
 			files["pipelines/neon.yaml"] = "description: Neon.\nextends: default\nsteps:\n  - name: typo\n    harness: agy\n"

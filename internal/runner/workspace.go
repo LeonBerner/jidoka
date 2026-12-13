@@ -587,11 +587,16 @@ func stepUsage(control string, entry *runnerv1.StageResult) {
 	if json.Unmarshal(usage.Agents, &entry.Agents) != nil {
 		entry.Agents = nil
 	}
-	if usage.Tokens < 0 || usage.Cost < 0 || (usage.Tokens == 0 && usage.Cost == 0) {
+	if usage.Tokens < 0 || usage.Cost < 0 {
 		return
 	}
-	entry.Tokens, entry.CostUnknown = &usage.Tokens, usage.CostUnknown
-	// A harness that reports no cost leaves it unknown, not free.
+	// A harness that reports no cost leaves it unknown, not free, whether or
+	// not it reported tokens.
+	entry.CostUnknown = usage.CostUnknown
+	if usage.Tokens == 0 && usage.Cost == 0 {
+		return
+	}
+	entry.Tokens = &usage.Tokens
 	if usage.Cost > 0 || !usage.CostUnknown {
 		entry.Cost = &usage.Cost
 	}

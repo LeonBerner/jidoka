@@ -33,10 +33,13 @@ func TestMain(m *testing.M) {
 
 // received is what the fake ACP agent was sent.
 type received struct {
+	// Args are the arguments it was started with.
+	Args                string
 	Cwd, System, Prompt string
 	// Model is the config option set and its value, "model=<value>".
 	Model string
-	// Permission is the option chosen for the permission it asked for.
+	// Permission is the option chosen for the permission it asked for, or
+	// "cancelled".
 	Permission string
 	// Refused is the error code of its request for a file.
 	Refused int
@@ -44,15 +47,21 @@ type received struct {
 	Executable string
 	// SettingSources are the settings Claude Code was told to load.
 	SettingSources string
+	// Cancelled says it was asked to cancel its turn.
+	Cancelled bool
 }
 
 // playACPAgent is a fake ACP agent. It answers like claude-agent-acp, and in
 // the turn "end_turn" runs two commands, one of which fails, and recalls a
 // memory. "max_tokens" stops short, "no_model" offers no model to choose,
-// "hang" never answers the task, and a model named "nonsense" is refused.
+// "hang" answers the task only once it is cancelled, and a model named
+// "nonsense" is refused. The other turns support ACP in part: "silent"
+// reports no usage, "allow_always" and "rejects" offer only those
+// permissions, "needs_fs" fails without the client's files, and "auth" needs
+// a sign-in.
 func playACPAgent(turn, logPath string) int {
 	in, out := json.NewDecoder(os.Stdin), json.NewEncoder(os.Stdout)
-	got := received{Executable: os.Getenv("CLAUDE_CODE_EXECUTABLE")}
+	got := received{Args: strings.Join(os.Args[1:], " "), Executable: os.Getenv("CLAUDE_CODE_EXECUTABLE")}
 	save := func() {
 		data, _ := json.Marshal(got)
 		_ = os.WriteFile(logPath, data, 0o600)
@@ -61,6 +70,29 @@ func playACPAgent(turn, logPath string) int {
 	send := func(message string, args ...any) { _ = out.Encode(json.RawMessage(fmt.Sprintf(message, args...))) }
 	update := func(update string, args ...any) {
 		send(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":`+update+`}}`, args...)
+	}
+	// ask asks the client to allow a tool call, offering options, and returns
+	// what it chose.
+	ask := func(options string) string {
+		send(`{"jsonrpc":"2.0","id":0,"method":"session/request_permission","params":{"sessionId":"s1","toolCall":{"toolCallId":"t1"},"options":%s}}`, options)
+		var permission struct {
+			Result struct {
+				Outcome struct{ Outcome, OptionID string }
+			}
+		}
+		_ = in.Decode(&permission)
+		if permission.Result.Outcome.OptionID == "" {
+			return permission.Result.Outcome.Outcome
+		}
+		return permission.Result.Outcome.OptionID
+	}
+	// readFile asks the client for a file and returns the error code of its
+	// answer.
+	readFile := func() int {
+		send(`{"jsonrpc":"2.0","id":1,"method":"fs/read_text_file","params":{"sessionId":"s1","path":"/etc/hosts"}}`)
+		var refusal struct{ Error struct{ Code int } }
+		_ = in.Decode(&refusal)
+		return refusal.Error.Code
 	}
 	for i := range 300 {
 		fmt.Fprintf(os.Stderr, "[session/create] sessionId=s1 phase=settings line=%d\n", i)
@@ -93,6 +125,10 @@ func playACPAgent(turn, logPath string) int {
 			_ = json.Unmarshal(request.Params, &params)
 			got.Cwd, got.System = params.Cwd, params.Meta.SystemPrompt.Append
 			got.SettingSources = strings.Join(params.Meta.ClaudeCode.Options.SettingSources, ",")
+			if turn == "auth" {
+				send(`{"jsonrpc":"2.0","id":%s,"error":{"code":-32000,"message":"Authentication required"}}`, request.ID)
+				continue
+			}
 			send(`{"jsonrpc":"2.0","method":"_auth/status_update","params":{}}`)
 			model := `,{"id":"model","name":"Model","category":"model","type":"select","currentValue":"opus"}`
 			if turn == "no_model" {
@@ -112,9 +148,36 @@ func playACPAgent(turn, logPath string) int {
 			var params struct{ Prompt []struct{ Text string } }
 			_ = json.Unmarshal(request.Params, &params)
 			got.Prompt = params.Prompt[0].Text
-			if turn == "hang" {
+			switch turn {
+			case "hang":
 				save()
-				time.Sleep(time.Minute)
+				for !got.Cancelled {
+					var message struct{ Method string }
+					if in.Decode(&message) != nil {
+						return 0
+					}
+					got.Cancelled = message.Method == "session/cancel"
+				}
+				answer(`{"stopReason":"cancelled"}`)
+				continue
+			case "silent":
+				update(`{"sessionUpdate":"agent_message_chunk","messageId":"m1","content":{"type":"text","text":"I looked."}}`)
+				update(`{"sessionUpdate":"current_mode_update","currentModeId":"build"}`)
+				update(`{"sessionUpdate":"available_commands_update","availableCommands":[]}`)
+				answer(`{"stopReason":"end_turn"}`)
+				continue
+			case "allow_always":
+				got.Permission = ask(`[{"optionId":"allow-always","kind":"allow_always"},{"optionId":"reject","kind":"reject_once"}]`)
+				answer(`{"stopReason":"end_turn"}`)
+				continue
+			case "rejects":
+				got.Permission = ask(`[{"optionId":"reject","kind":"reject_once"},{"optionId":"reject-always","kind":"reject_always"}]`)
+				answer(`{"stopReason":"end_turn"}`)
+				continue
+			case "needs_fs":
+				got.Refused = readFile()
+				send(`{"jsonrpc":"2.0","id":%s,"error":{"code":-32603,"message":"Internal error","data":{"details":"could not read the repository"}}}`, request.ID)
+				continue
 			}
 			cwd := got.Cwd
 			update(`{"sessionUpdate":"agent_thought_chunk","content":{"type":"text","text":"The user wants a file."}}`)
@@ -122,16 +185,8 @@ func playACPAgent(turn, logPath string) int {
 			update(`{"sessionUpdate":"agent_message_chunk","messageId":"m1","content":{"type":"text","text":"[out.txt](file://%s/out.txt)."}}`, cwd)
 			update(`{"sessionUpdate":"tool_call","toolCallId":"t1","name":"Bash","kind":"execute","title":"Terminal","status":"pending","rawInput":{},"content":[]}`)
 			update(`{"sessionUpdate":"tool_call_update","toolCallId":"t1","title":"echo hi > %s/out.txt","rawInput":{"command":"echo hi > out.txt"}}`, cwd)
-			send(`{"jsonrpc":"2.0","id":0,"method":"session/request_permission","params":{"sessionId":"s1","toolCall":{"toolCallId":"t1"},"options":[{"optionId":"allow-with-updates","kind":"allow_always"},{"optionId":"allow-once","kind":"allow_once"},{"optionId":"reject","kind":"reject_once"}]}}`)
-			var permission struct {
-				Result struct{ Outcome struct{ OptionID string } }
-			}
-			_ = in.Decode(&permission)
-			got.Permission = permission.Result.Outcome.OptionID
-			send(`{"jsonrpc":"2.0","id":1,"method":"fs/read_text_file","params":{"sessionId":"s1","path":"/etc/hosts"}}`)
-			var refusal struct{ Error struct{ Code int } }
-			_ = in.Decode(&refusal)
-			got.Refused = refusal.Error.Code
+			got.Permission = ask(`[{"optionId":"allow-with-updates","kind":"allow_always"},{"optionId":"allow-once","kind":"allow_once"},{"optionId":"reject","kind":"reject_once"}]`)
+			got.Refused = readFile()
 			update(`{"sessionUpdate":"tool_call","toolCallId":"t2","name":"Bash","kind":"execute","title":"go test ./...","status":"pending","rawInput":{"command":"go test ./..."}}`)
 			update(`{"sessionUpdate":"tool_call_update","toolCallId":"t1","status":"completed","rawOutput":"(Bash completed with no output)"}`)
 			update(`{"sessionUpdate":"usage_update","used":100,"size":1000,"_meta":{"_claude/model":"claude-haiku-5-5"}}`)
@@ -257,11 +312,11 @@ func TestAgentFailsOnAModelItCannotSet(t *testing.T) {
 	}
 }
 
-// A turn that stops short fails the step, and shows the end of what the
-// adapter logged.
+// A turn that stops short fails the step, shows the end of what the adapter
+// logged, and names what the agent asked for that Jidoka does not offer.
 func TestAgentFailsATurnThatStopsShort(t *testing.T) {
 	result, err := acpRun(t, Agent{Name: "implement", Harness: "claude"}, "max_tokens")
-	if err != nil || result.code != 1 {
+	if result.code != 1 || err == nil || !strings.Contains(err.Error(), `it asked for "fs/read_text_file", which Jidoka does not offer`) {
 		t.Fatalf("code = %d, err = %v", result.code, err)
 	}
 	if !strings.HasSuffix(result.stdout, "\nStopped (max_tokens) after 0s, $0.01\n") {
@@ -275,25 +330,118 @@ func TestAgentFailsATurnThatStopsShort(t *testing.T) {
 	}
 }
 
-func TestAgentStopsAnAdapterThatNeverAnswers(t *testing.T) {
+// A stopped step asks the agent to cancel its turn, and the agent that ends
+// it is not killed.
+func TestAStoppedStepCancelsTheAgentsTurn(t *testing.T) {
 	started := time.Now()
 	result, err := acpRun(t, Agent{Name: "implement", Harness: "claude"}, "hang")
-	if result.code != 1 || !errors.Is(err, context.DeadlineExceeded) || result.got.Prompt != "Fix it." {
+	if result.code != 1 || !errors.Is(err, context.DeadlineExceeded) || result.got.Prompt != "Fix it." || !result.got.Cancelled {
 		t.Fatalf("code = %d, err = %v, received = %+v", result.code, err, result.got)
+	}
+	if !strings.HasSuffix(result.stdout, "\nStopped (cancelled) after 0s, cost unknown\n") {
+		t.Errorf("stdout = %q", result.stdout)
 	}
 	if took := time.Since(started); took > acpExitWait {
 		t.Fatalf("took %s", took)
 	}
 }
 
-// An adapter that takes no instructions of its own gets them first in the
-// prompt, as Codex does.
-func TestAgentPutsTheInstructionsInThePromptOfAnAdapterWithoutThem(t *testing.T) {
-	acpAdapters["codex"] = acpAdapter{program: "claude-agent-acp", title: "Codex"}
-	t.Cleanup(func() { delete(acpAdapters, "codex") })
-	result, err := acpRun(t, Agent{Name: "review", Harness: "codex"}, "end_turn")
-	if got := result.got; err != nil || result.code != 0 || got.System != "" || got.Prompt != "Rules.\n\n# The task\n\nFix it." || !strings.HasPrefix(result.stdout, "Codex started with opus\n") {
-		t.Fatalf("code = %d, err = %v, received = %+v, stdout = %q", result.code, err, got, result.stdout)
+// acpAgent is an acp agent whose program is this test binary, the fake ACP
+// agent, started with args.
+func acpAgent(t *testing.T, args, model string) (Agent, string) {
+	t.Helper()
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	front := "harness: acp\ncommand: " + self + " " + args + "\n"
+	if model != "" {
+		front += "model: " + model + "\n"
+	}
+	agent, err := ParseAgent("review", "---\n"+front+"---\nReview.\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return agent, filepath.Base(self)
+}
+
+// An acp agent runs the program its file names, with its arguments. Its
+// instructions come first in the prompt, with no Claude Code options. An
+// agent that reports no usage records the model it ran and an unknown cost,
+// never a cost of nothing, and its log says so. Updates the client does not
+// know show no line.
+func TestAgentRunsAnACPAgentItsFileNames(t *testing.T) {
+	agent, program := acpAgent(t, "acp --stdio", "")
+	result, err := acpRun(t, agent, "silent")
+	if err != nil || result.code != 0 {
+		t.Fatalf("code = %d, err = %v, stderr = %s", result.code, err, result.stderr)
+	}
+	if want := program + " (ACP) started with opus\nI looked.\nFinished in 0s, cost unknown\n"; result.stdout != want {
+		t.Errorf("stdout =\n%s\nwant\n%s", result.stdout, want)
+	}
+	if got := result.got; got.Args != "acp --stdio" || got.Prompt != "Rules.\n\n# The task\n\nFix it." || got.System != "" || got.SettingSources != "" || got.Model != "" {
+		t.Errorf("the agent received %+v", got)
+	}
+	wantAgents := []runnerv1.Agent{{Name: "review", Harness: "acp:" + program, Model: "opus", StartedAt: clockStart, EndedAt: clockStart, ContextTokens: 1500}}
+	if usage := result.usage; !reflect.DeepEqual(usage.Agents, wantAgents) || usage.Tokens != 0 || usage.Cost != 0 || !usage.CostUnknown {
+		t.Errorf("usage = %+v\nwant agents %+v", usage, wantAgents)
+	}
+}
+
+// An agent with no model option runs a file that names no model, and fails
+// one that names a model.
+func TestAnACPAgentWithoutAModelRunsOnlyAFileWithoutOne(t *testing.T) {
+	agent, program := acpAgent(t, "acp", "")
+	result, err := acpRun(t, agent, "no_model")
+	if err != nil || result.code != 0 || !strings.HasPrefix(result.stdout, program+" (ACP) started\n") {
+		t.Fatalf("code = %d, err = %v, stdout = %q", result.code, err, result.stdout)
+	}
+	if agents := result.usage.Agents; len(agents) != 1 || agents[0].Model != "" {
+		t.Errorf("an agent with no model recorded one: %+v", agents)
+	}
+	agent, _ = acpAgent(t, "acp", "anthropic/claude-sonnet-4-5")
+	result, err = acpRun(t, agent, "no_model")
+	if result.code != 1 || err == nil || !strings.Contains(err.Error(), `it offers no choice of model, so it cannot run "anthropic/claude-sonnet-4-5"`) {
+		t.Fatalf("code = %d, err = %v", result.code, err)
+	}
+}
+
+// A headless agent is allowed what it asks for once, always only when it
+// offers nothing else, and never rejected: with only rejects offered, the call
+// is cancelled and the turn goes on.
+func TestAgentAllowsAlwaysOnlyWhenItIsAllThatIsOffered(t *testing.T) {
+	agent, _ := acpAgent(t, "acp", "")
+	for turn, want := range map[string]string{"allow_always": "allow-always", "rejects": "cancelled"} {
+		result, err := acpRun(t, agent, turn)
+		if err != nil || result.code != 0 || result.got.Permission != want {
+			t.Errorf("%s: code = %d, err = %v, chose %q, want %q", turn, result.code, err, result.got.Permission, want)
+		}
+	}
+}
+
+// An agent that needs the client's files is refused them, and the error of
+// the turn that fails names what it asked for.
+func TestAFailedTurnNamesWhatTheAgentAskedFor(t *testing.T) {
+	agent, program := acpAgent(t, "acp", "")
+	result, err := acpRun(t, agent, "needs_fs")
+	if result.code != 1 || result.got.Refused != -32601 || err == nil {
+		t.Fatalf("code = %d, refused with %d, err = %v", result.code, result.got.Refused, err)
+	}
+	if want := program + `: send the task: could not read the repository; it asked for "fs/read_text_file", which Jidoka does not offer`; !strings.HasSuffix(err.Error(), want) {
+		t.Errorf("err = %v, want it to end %q", err, want)
+	}
+}
+
+// Jidoka never signs an agent in. One that needs it fails the step with what a
+// person can do, and spent nothing.
+func TestAnAgentThatNeedsASignInSaysHow(t *testing.T) {
+	agent, program := acpAgent(t, "acp", "")
+	result, err := acpRun(t, agent, "auth")
+	if result.code != 1 || err == nil || !strings.Contains(err.Error(), "sign in to "+program+" on the runner, or set its key in the runner's env: Authentication required") {
+		t.Fatalf("code = %d, err = %v", result.code, err)
+	}
+	if result.usage.CostUnknown {
+		t.Errorf("an agent that never got the task has an unknown cost: %+v", result.usage)
 	}
 }
 

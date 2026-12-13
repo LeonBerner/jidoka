@@ -112,8 +112,8 @@ func (d Docker) Validate() error {
 		}
 	}
 	for _, name := range d.Harnesses {
-		if !slices.Contains(harness.Names(), name) {
-			return fmt.Errorf("docker.harnesses: unknown harness %q (supported: %s)", name, strings.Join(harness.Names(), ", "))
+		if err := harness.ValidateRunnerHarness(name); err != nil {
+			return fmt.Errorf("docker.harnesses: %w", err)
 		}
 	}
 	return nil

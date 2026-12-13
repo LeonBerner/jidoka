@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/harness"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -66,6 +67,11 @@ type Runner struct {
 	// Labels are optional host tags this runner advertises (e.g. macos, gpu, vpc)
 	// so pipelines and jobs can target specific hosts with runs_on.
 	Labels []string `yaml:"labels"`
+	// ACP names the programs that speak the Agent Client Protocol this
+	// runner offers, by the name it finds on PATH. A local runner offers
+	// acp:<program> for each it finds there, and a Docker runner for each its
+	// image has, so it takes the acp agents that run them.
+	ACP []string `yaml:"acp"`
 	// Sandbox confines every step of a local runner to its own run.
 	Sandbox Sandbox `yaml:"sandbox"`
 	// Login lets steps use the logins on this machine. See Login.
@@ -257,6 +263,19 @@ func applyRunnerDefaults(runner Runner) (Runner, error) {
 	}
 	if elsewhere > 1 {
 		return Runner{}, errors.New("configure only one of docker, kubernetes and e2b")
+	}
+	for _, program := range runner.ACP {
+		if err := harness.ValidateRunnerHarness(harness.ACPHarness(program)); err != nil {
+			return Runner{}, fmt.Errorf("acp: %w", err)
+		}
+	}
+	if len(runner.ACP) > 0 {
+		switch {
+		case runner.Kubernetes != nil, runner.E2B != nil:
+			return Runner{}, fmt.Errorf("acp: a runner on %s cannot see what its steps run on, so it takes any run; remove acp", runner.Kind())
+		case runner.Docker != nil && len(runner.Docker.Harnesses) > 0:
+			return Runner{}, errors.New("acp: a Docker runner with docker.harnesses offers only those and does not look in its image; name each program there as acp:<program>, or remove docker.harnesses")
+		}
 	}
 	if runner.Login.Enabled && runner.Kubernetes != nil {
 		return Runner{}, errors.New("login: Kubernetes runners do not support login")

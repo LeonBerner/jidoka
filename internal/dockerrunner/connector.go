@@ -86,6 +86,9 @@ type Connector struct {
 	// RunnerID scopes container labels and startup orphan sweeps to this runner
 	// instance so co-located Docker runners never affect each other's containers.
 	RunnerID string
+	// ACP names the programs that speak ACP that ProbeHarnesses looks for in
+	// the image, from runner.yaml's acp.
+	ACP []string
 
 	// Test hooks. Production code leaves these nil.
 	runCmd         func(ctx context.Context, env []string, limit int, args ...string) ([]byte, error)
@@ -221,8 +224,9 @@ func (c Connector) CheckRuntime(ctx context.Context, log io.Writer) error {
 }
 
 // ProbeHarnesses inspects the configured Docker image in a locked-down
-// ephemeral container to discover which supported coding harnesses are
-// installed on PATH.
+// ephemeral container to discover which supported coding harnesses, and which
+// programs in ACP, are installed on PATH. It names each program in ACP it
+// finds as acp:<program>.
 func (c Connector) ProbeHarnesses(ctx context.Context) ([]string, error) {
 	cfg := c.Config.WithDefaults()
 	if err := cfg.Validate(); err != nil {
@@ -232,7 +236,14 @@ func (c Connector) ProbeHarnesses(ctx context.Context) ([]string, error) {
 	defer cancel()
 	user, _, _ := c.containerUser()
 	names := harness.Names()
-	script := fmt.Sprintf(`for h in %s; do if command -v "$h" >/dev/null 2>&1; then printf '%%s\n' "$h"; fi; done`, strings.Join(names, " "))
+	programs := slices.Clone(names)
+	for _, program := range c.ACP {
+		// A program goes into the probe's script, so only a plain name does.
+		if harness.ValidateRunnerHarness(harness.ACPHarness(program)) == nil && !slices.Contains(programs, program) {
+			programs = append(programs, program)
+		}
+	}
+	script := fmt.Sprintf(`for h in %s; do if command -v "$h" >/dev/null 2>&1; then printf '%%s\n' "$h"; fi; done`, strings.Join(programs, " "))
 	args := []string{
 		"run",
 		"--rm",
@@ -252,21 +263,18 @@ func (c Connector) ProbeHarnesses(ctx context.Context) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	seen := make(map[string]struct{})
 	found := []string{}
 	for _, line := range strings.Split(string(out), "\n") {
-		name := strings.TrimSpace(line)
-		if !slices.Contains(names, name) {
-			continue
+		program := strings.TrimSpace(line)
+		if slices.Contains(names, program) {
+			found = append(found, program)
 		}
-		if _, dup := seen[name]; dup {
-			continue
+		if slices.Contains(c.ACP, program) && slices.Contains(programs, program) {
+			found = append(found, harness.ACPHarness(program))
 		}
-		seen[name] = struct{}{}
-		found = append(found, name)
 	}
 	slices.Sort(found)
-	return found, nil
+	return slices.Compact(found), nil
 }
 
 // RunnerID derives a deterministic, host-local identifier for a Docker runner

@@ -12,20 +12,26 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
-// acpAdapter is how Jidoka starts a harness as an agent of the Agent Client
-// Protocol (ACP): a program that takes JSON-RPC requests on its stdin and
-// answers on its stdout. Through it Jidoka sets the model, approves what the
-// agent asks permission for, and reads the agent's messages, tool calls and
-// usage as typed updates instead of parsing the harness's own stream.
+// acpAdapter is how Jidoka starts an agent of the Agent Client Protocol
+// (ACP): a program that takes JSON-RPC requests on its stdin and answers on
+// its stdout. Through it Jidoka sets the model, approves what the agent asks
+// permission for, and reads the agent's messages, tool calls and usage as
+// typed updates instead of parsing a harness's own stream. An acp agent's file
+// names its program and args; a native harness with an adapter runs through
+// the adapter when it is on PATH.
 type acpAdapter struct {
-	// program is the adapter's program. A harness runs through ACP when its
-	// adapter is on PATH.
+	// program is the adapter's program, and args what makes it speak ACP.
 	program string
+	args    []string
 	// title names the harness in the first line of its log.
 	title string
+	// signIn is the program a person signs in to on the runner, as Jidoka
+	// never signs an agent in.
+	signIn string
 	// appendsSystem says session/new takes the instructions as
 	// _meta.systemPrompt.append, to add to the harness's own. Otherwise they
 	// go first in the prompt, then the task, as Codex takes them.
@@ -45,7 +51,7 @@ type acpAdapter struct {
 // Claude Code loads only the runner's own settings, as on its command line.
 var acpAdapters = map[string]acpAdapter{
 	"claude": {
-		program: "claude-agent-acp", title: title("claude"), appendsSystem: true, modelMeta: "_claude/model", executableEnv: "CLAUDE_CODE_EXECUTABLE",
+		program: "claude-agent-acp", title: title("claude"), signIn: "claude", appendsSystem: true, modelMeta: "_claude/model", executableEnv: "CLAUDE_CODE_EXECUTABLE",
 		claudeOptions: map[string]any{"settingSources": []string{"user"}},
 	},
 }
@@ -56,19 +62,24 @@ const (
 	// acpStderrTail bounds how much of the adapter's stderr a failed turn
 	// shows. The adapter logs every phase of a session there.
 	acpStderrTail = 8 << 10
-	// acpExitWait is how long the adapter has to exit once its stdin closes.
+	// acpExitWait is how long the adapter has to end its turn once the step
+	// is stopped, and to exit once its stdin closes, before it is killed.
 	acpExitWait = 5 * time.Second
+	// acpAuthRequired is the error code of a request the agent cannot answer
+	// until someone signs it in.
+	acpAuthRequired = -32000
 )
 
 // runACP runs one turn through the adapter at program, pointed at the
 // harness's own program at executable when that is set. It writes readable
 // lines to stdout, adds the usage the turn reports to usagePath, when set,
 // and returns 0 when the agent ended its turn, or 1. The adapter's stderr
-// shows only when the turn fails.
+// shows only when the turn fails. When ctx ends, the agent is asked to cancel
+// its turn and has acpExitWait to stop before it is killed.
 func runACP(ctx context.Context, adapter acpAdapter, program, executable string, turn Request, stdout, stderr io.Writer, usagePath string, now func() time.Time) (int, error) {
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	process := exec.CommandContext(ctx, program)
+	alive, kill := context.WithCancel(context.WithoutCancel(ctx))
+	defer kill()
+	process := exec.CommandContext(alive, program, adapter.args...)
 	process.WaitDelay = acpExitWait
 	if adapter.executableEnv != "" && executable != "" {
 		process.Env = append(os.Environ(), adapter.executableEnv+"="+executable)
@@ -89,26 +100,43 @@ func runACP(ctx context.Context, adapter acpAdapter, program, executable string,
 	cwd, _ := os.Getwd()
 	session := &acpSession{
 		adapter: adapter,
-		send:    json.NewEncoder(in),
+		encoder: json.NewEncoder(in),
 		receive: json.NewDecoder(out),
 		now:     now,
 		log:     &acpLog{w: stdout, cwd: cwd, modelMeta: adapter.modelMeta, calls: newToolLog(now), open: map[string]*acpToolCall{}},
 	}
+	stopWatching := context.AfterFunc(ctx, func() {
+		if session.cancel() {
+			time.AfterFunc(acpExitWait, kill)
+		} else {
+			kill()
+		}
+	})
 	stopReason, turnErr := session.run(turn)
-	if turnErr != nil && ctx.Err() != nil {
+	stopWatching()
+	failed := turnErr != nil || stopReason != "end_turn"
+	if failed && ctx.Err() != nil {
 		turnErr = ctx.Err()
 	}
 	// Text the agent wrote before the turn broke off still shows.
 	_ = session.log.flush()
 	_ = in.Close()
-	stop := time.AfterFunc(acpExitWait, cancel)
+	exit := time.AfterFunc(acpExitWait, kill)
 	_ = process.Wait()
-	stop.Stop()
-	recordEnd(usagePath, session.log.usage(), now)
-	if turnErr == nil && stopReason == "end_turn" {
+	exit.Stop()
+	recordEnd(usagePath, session.log.usage(session.turn != ""), now)
+	if !failed {
 		return 0, nil
 	}
 	logs.writeTo(stderr)
+	if len(session.refused) > 0 {
+		asked := fmt.Sprintf("it asked for %s, which Jidoka does not offer", strings.Join(session.refused, " and "))
+		if turnErr == nil {
+			turnErr = errors.New(asked)
+		} else {
+			turnErr = fmt.Errorf("%w; %s", turnErr, asked)
+		}
+	}
 	if turnErr != nil {
 		return 1, fmt.Errorf("%s: %w", adapter.program, turnErr)
 	}
@@ -117,14 +145,41 @@ func runACP(ctx context.Context, adapter acpAdapter, program, executable string,
 
 // acpSession is one turn's conversation with an ACP agent. It sends one
 // request at a time and, while it waits for the answer, handles what the
-// agent sends: it approves permission requests and logs session updates.
+// agent sends: it approves permission requests, refuses any other request and
+// logs session updates.
 type acpSession struct {
 	adapter acpAdapter
-	send    *json.Encoder
+	// sending guards encoder and turn, since cancel sends from the goroutine
+	// that sees the step end.
+	sending sync.Mutex
+	encoder *json.Encoder
+	// turn is the session whose prompt has been sent, which cancel stops.
+	turn    string
 	receive *json.Decoder
 	lastID  int
 	now     func() time.Time
 	log     *acpLog
+	// refused are the methods the agent asked the client for, quoted, which
+	// a failed turn's error names.
+	refused []string
+}
+
+// send writes one message to the agent.
+func (s *acpSession) send(message rpcRequest) error {
+	s.sending.Lock()
+	defer s.sending.Unlock()
+	return s.encoder.Encode(message)
+}
+
+// cancel asks the agent to stop its turn, and says whether one was going.
+func (s *acpSession) cancel() bool {
+	s.sending.Lock()
+	defer s.sending.Unlock()
+	if s.turn == "" {
+		return false
+	}
+	_ = s.encoder.Encode(rpcRequest{JSONRPC: "2.0", Method: "session/cancel", Params: map[string]string{"sessionId": s.turn}})
+	return true
 }
 
 type acpConfigOption struct {
@@ -176,15 +231,24 @@ func (s *acpSession) run(turn Request) (string, error) {
 		ConfigOptions []acpConfigOption `json:"configOptions"`
 	}
 	if err := s.call("session/new", newSession, &created); err != nil {
+		if refusal, ok := errors.AsType[*rpcError](err); ok && refusal.Code == acpAuthRequired {
+			return "", fmt.Errorf("sign in to %s on the runner, or set its key in the runner's env: %w", s.adapter.signIn, err)
+		}
 		return "", fmt.Errorf("start a session: %w", err)
 	}
 	model, err := s.setModel(created.SessionID, created.ConfigOptions, turn.Model)
 	if err != nil {
 		return "", err
 	}
+	// The usage may name the model the agent used, such as the model an
+	// alias stands for.
+	s.log.model = model
 	if err := s.log.write(startLine(s.adapter.title, model)); err != nil {
 		return "", err
 	}
+	s.sending.Lock()
+	s.turn = created.SessionID
+	s.sending.Unlock()
 	at := s.now()
 	var answer struct {
 		StopReason string     `json:"stopReason"`
@@ -260,7 +324,7 @@ func (e *rpcError) Error() string {
 func (s *acpSession) call(method string, params, result any) error {
 	s.lastID++
 	id := strconv.Itoa(s.lastID)
-	if err := s.send.Encode(rpcRequest{JSONRPC: "2.0", ID: json.RawMessage(id), Method: method, Params: params}); err != nil {
+	if err := s.send(rpcRequest{JSONRPC: "2.0", ID: json.RawMessage(id), Method: method, Params: params}); err != nil {
 		return err
 	}
 	for {
@@ -304,8 +368,11 @@ func (s *acpSession) handle(message rpcMessage) error {
 		reply.Result = approve(message.Params)
 	} else {
 		reply.Error = &rpcError{Code: -32601, Message: "Method not found"}
+		if method := strconv.Quote(message.Method); !slices.Contains(s.refused, method) {
+			s.refused = append(s.refused, method)
+		}
 	}
-	return s.send.Encode(reply)
+	return s.send(reply)
 }
 
 // approve picks the option that allows the call once, and allows it always
@@ -366,8 +433,9 @@ type acpLog struct {
 	// message is the agent's message so far. It shows when it ends.
 	messageID string
 	message   strings.Builder
-	// cost and model are what the last usage_update said; tokens is what the
-	// prompt's answer said.
+	// cost is what the last usage_update said, and tokens what the prompt's
+	// answer said. model is the session's model, or the one the last
+	// usage_update named.
 	cost   *float64
 	model  string
 	tokens *acpTokens
@@ -400,7 +468,7 @@ func (l *acpLog) update(u acpUpdate) error {
 			l.cost = &u.Cost.Amount
 		}
 		var model string
-		if json.Unmarshal(u.Meta[l.modelMeta], &model) == nil && model != "" {
+		if l.modelMeta != "" && json.Unmarshal(u.Meta[l.modelMeta], &model) == nil && model != "" {
 			l.model = model
 		}
 	}
@@ -473,12 +541,17 @@ func (l *acpLog) action(call *acpToolCall) string {
 	return title
 }
 
+// summary is the last line of the turn. It says so when the agent reported no
+// cost, which is not a cost of nothing.
 func (l *acpLog) summary(stopReason string, took time.Duration) string {
 	summary := "Finished in " + took.Round(time.Second).String()
 	if stopReason != "end_turn" {
 		summary = "Stopped (" + stopReason + ") after " + took.Round(time.Second).String()
 	}
-	if l.cost != nil && *l.cost > 0 {
+	switch {
+	case l.cost == nil:
+		summary += ", cost unknown"
+	case *l.cost > 0:
 		summary += fmt.Sprintf(", $%.2f", *l.cost)
 	}
 	return summary
@@ -511,25 +584,23 @@ func (l *acpLog) flush() error {
 	return err
 }
 
-// usage is what the turn reported. The prompt's answer splits the tokens, and
-// the last usage_update has the cost and the model. A turn that broke off
-// keeps the cost it reported.
-func (l *acpLog) usage() *Usage {
-	var usage *Usage
+// usage is what the turn reported: the tokens only from the prompt's answer,
+// and the cost only from the last usage_update. A turn whose task was sent
+// and that reported no cost has an unknown cost, with or without tokens, so
+// it never reads as free. A turn that broke off keeps the cost it reported.
+func (l *acpLog) usage(sent bool) *Usage {
+	usage := &Usage{Model: l.model, CostUnknown: sent && l.cost == nil}
 	if t := l.tokens; t != nil {
-		total := t.Total
-		if total == 0 {
-			total = t.Input + t.Output + t.CachedRead + t.CachedWrite
+		usage.Tokens = t.Total
+		if usage.Tokens == 0 {
+			usage.Tokens = t.Input + t.Output + t.CachedRead + t.CachedWrite
 		}
-		usage = &Usage{Tokens: total, Input: tokens(t.Input + t.CachedRead + t.CachedWrite), Output: tokens(t.Output), CostUnknown: total > 0 && l.cost == nil}
+		usage.Input, usage.Output = tokens(t.Input+t.CachedRead+t.CachedWrite), tokens(t.Output)
 	}
 	if l.cost != nil {
-		if usage == nil {
-			usage = &Usage{}
-		}
 		usage.Cost = *l.cost
 	}
-	return l.calls.into(withModel(usage, l.model))
+	return l.calls.into(usage)
 }
 
 // tail keeps the last limit bytes written to it.
