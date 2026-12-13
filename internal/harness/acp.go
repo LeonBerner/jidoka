@@ -43,8 +43,22 @@ type acpAdapter struct {
 	// of the copy the adapter bundles.
 	executableEnv string
 	// claudeOptions are the Claude Agent SDK options session/new sends as
-	// _meta.claudeCode.options.
+	// _meta.claudeCode.options. An adapter with them also forwards the SDK's
+	// task messages (claudeTaskMessages).
 	claudeOptions map[string]any
+	// env is what the adapter runs with on top of the runner's environment,
+	// as KEY=value: its harness's env, which the harness's SDK reads too.
+	env []string
+}
+
+// claudeTaskMessages are the SDK messages claude-agent-acp forwards as
+// _claude/sdkMessage notifications when session/new asks for them in
+// _meta.claudeCode.emitRawSDKMessages: the ones that follow Claude Code's
+// tasks, so the log can name background work the turn left running.
+var claudeTaskMessages = []map[string]string{
+	{"type": "system", "subtype": "task_started"},
+	{"type": "system", "subtype": "task_updated"},
+	{"type": "system", "subtype": "task_notification"},
 }
 
 // acpAdapters are the harnesses that can run through ACP, by harness name.
@@ -81,8 +95,12 @@ func runACP(ctx context.Context, adapter acpAdapter, program, executable string,
 	defer kill()
 	process := exec.CommandContext(alive, program, adapter.args...)
 	process.WaitDelay = acpExitWait
+	env := adapter.env
 	if adapter.executableEnv != "" && executable != "" {
-		process.Env = append(os.Environ(), adapter.executableEnv+"="+executable)
+		env = append(slices.Clone(env), adapter.executableEnv+"="+executable)
+	}
+	if len(env) > 0 {
+		process.Env = append(os.Environ(), env...)
 	}
 	logs := &tail{limit: acpStderrTail}
 	process.Stderr = logs
@@ -103,7 +121,7 @@ func runACP(ctx context.Context, adapter acpAdapter, program, executable string,
 		encoder: json.NewEncoder(in),
 		receive: json.NewDecoder(out),
 		now:     now,
-		log:     &acpLog{w: stdout, cwd: cwd, modelMeta: adapter.modelMeta, calls: newToolLog(now), open: map[string]*acpToolCall{}},
+		log:     &acpLog{w: stdout, cwd: cwd, modelMeta: adapter.modelMeta, calls: newToolLog(now), tasks: newTaskLog(), open: map[string]*acpToolCall{}},
 	}
 	stopWatching := context.AfterFunc(ctx, func() {
 		if session.cancel() {
@@ -223,7 +241,7 @@ func (s *acpSession) run(turn Request) (string, error) {
 		prompt = turn.System + "\n\n# The task\n\n" + turn.Prompt
 	}
 	if s.adapter.claudeOptions != nil {
-		meta["claudeCode"] = map[string]any{"options": s.adapter.claudeOptions}
+		meta["claudeCode"] = map[string]any{"options": s.adapter.claudeOptions, "emitRawSDKMessages": claudeTaskMessages}
 	}
 	newSession := map[string]any{"cwd": s.log.cwd, "mcpServers": []any{}, "_meta": meta}
 	var created struct {
@@ -258,7 +276,10 @@ func (s *acpSession) run(turn Request) (string, error) {
 		return "", fmt.Errorf("send the task: %w", err)
 	}
 	s.log.tokens = answer.Usage
-	return answer.StopReason, s.log.write(s.log.summary(answer.StopReason, s.now().Sub(at)))
+	if err := s.log.write(s.log.summary(answer.StopReason, s.now().Sub(at))); err != nil {
+		return answer.StopReason, err
+	}
+	return answer.StopReason, s.log.cutOff()
 }
 
 // setModel asks for model on the session's model option, when model is set,
@@ -361,6 +382,14 @@ func (s *acpSession) handle(message rpcMessage) error {
 		if message.Method == "session/update" && json.Unmarshal(message.Params, &notification) == nil {
 			return s.log.update(notification.Update)
 		}
+		var forwarded struct {
+			Message json.RawMessage `json:"message"`
+		}
+		if message.Method == "_claude/sdkMessage" && json.Unmarshal(message.Params, &forwarded) == nil {
+			if task, ok := parseTaskMessage(forwarded.Message); ok {
+				return s.log.write(s.log.tasks.message(task)...)
+			}
+		}
 		return nil
 	}
 	reply := rpcRequest{JSONRPC: "2.0", ID: message.ID}
@@ -428,6 +457,9 @@ type acpLog struct {
 	cwd       string
 	modelMeta string
 	calls     *toolLog
+	// tasks follows Claude Code's tasks, from the SDK messages its adapter
+	// forwards.
+	tasks *taskLog
 	// open are the tool calls that have not ended, by id.
 	open map[string]*acpToolCall
 	// message is the agent's message so far. It shows when it ends.
@@ -557,6 +589,19 @@ func (l *acpLog) summary(stopReason string, took time.Duration) string {
 		summary += fmt.Sprintf(", $%.2f", *l.cost)
 	}
 	return summary
+}
+
+// cutOff names the background work still running when the turn ends. The
+// adapter holds its answer until the turn's background subagents end, but
+// not its background commands, and those stop with the adapter. That is no
+// failure, as a dev server left running is normal.
+func (l *acpLog) cutOff() error {
+	for _, task := range l.tasks.running() {
+		if err := l.write("Cut off: " + task.name() + " was still running when the turn ended"); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // write shows lines after the message they follow.

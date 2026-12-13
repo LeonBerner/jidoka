@@ -167,25 +167,26 @@ func (a Agent) run(ctx context.Context, system, prompt string, contextTokens int
 		adapter := acpAdapter{program: a.Program, args: a.Args, title: program + " (ACP)", signIn: program}
 		return runACP(ctx, adapter, a.Program, "", turn, stdout, stderr, usagePath, now)
 	}
+	spec, _ := lookup(a.Harness)
 	if adapter, ok := acpAdapters[a.Harness]; ok && a.Program == "" {
 		if program, err := lookPath(adapter.program); err == nil {
 			// A harness's program has the harness's name.
 			executable, _ := lookPath(a.Harness)
+			adapter.env = spec.env
 			return runACP(ctx, adapter, program, executable, turn, stdout, stderr, usagePath, now)
 		}
 	}
-	spec, _ := lookup(a.Harness)
-	args, stdin := a.command(turn)
-	return run(ctx, spec.line.Format, args, strings.NewReader(stdin), stdout, stderr, usagePath, now)
+	args, stdin, env := a.command(turn)
+	return run(ctx, spec.line.Format, args, env, strings.NewReader(stdin), stdout, stderr, usagePath, now)
 }
 
-// command is the agent's argv and stdin for one turn on its harness's own
-// command line.
-func (a Agent) command(turn Request) ([]string, string) {
+// command is the agent's argv, stdin and the environment it adds, as
+// KEY=value, for one turn on its harness's own command line.
+func (a Agent) command(turn Request) (args []string, stdin string, env []string) {
 	spec, _ := lookup(a.Harness)
-	args, stdin := spec.line.Command(turn)
+	args, stdin = spec.line.Command(turn)
 	if a.Program != "" {
 		args[0] = a.Program
 	}
-	return args, stdin
+	return args, stdin, spec.env
 }

@@ -69,10 +69,23 @@ type block struct {
 	IsError   bool            `json:"is_error"`
 }
 
+// claudeEnv is what Claude Code runs with on top of the runner's own
+// environment. With no ceiling on its wait for background work after the last
+// turn, Claude Code never stops that work itself, so the step's idle_timeout
+// and timeout bound it, and say why when they end it.
+var claudeEnv = []string{"CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0"}
+
+// formatClaude writes the lines of Claude Code's stream. Claude Code ends its
+// run once the background work of the agent's last turn has ended, or once it
+// stops that work. A run that left background work running or stopped after
+// its last turn did not finish, and its error says so: the agent ended its
+// turn, but not its work. The last result is the summary, as a background
+// task that ends can start another turn.
 func formatClaude(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*Usage, error) {
 	var usage *Usage
 	var model string
 	calls := newToolLog(now)
+	tasks := newTaskLog()
 	err := eachLine(r, w, cwd, func(line string) ([]string, bool) {
 		var parsed event
 		if json.Unmarshal([]byte(line), &parsed) != nil || !claudeEvents[parsed.Type] {
@@ -81,7 +94,11 @@ func formatClaude(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*
 		if parsed.Type == "system" && parsed.Subtype == "init" && parsed.Model != "" {
 			model = parsed.Model
 		}
+		if message, ok := parseTaskMessage([]byte(line)); ok {
+			return tasks.message(message), true
+		}
 		if parsed.Type == "result" {
+			tasks.result()
 			u := parsed.Usage
 			usage = &Usage{
 				Tokens: u.Input + u.Output + u.CacheCreation + u.CacheRead,
@@ -94,13 +111,24 @@ func formatClaude(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*
 			switch b.Type {
 			case "tool_use":
 				calls.begin(b.ID, b.Name)
+				tasks.call(b.ID, b.Input)
 			case "tool_result":
 				calls.end(b.ToolUseID, b.IsError)
 			}
 		}
 		return describe(parsed, cwd), true
 	})
-	return calls.into(withModel(usage, model)), err
+	usage = calls.into(withModel(usage, model))
+	if err != nil {
+		return usage, err
+	}
+	unfinished := tasks.unfinished()
+	for _, task := range unfinished {
+		if _, err := fmt.Fprintln(w, unlinkFiles(cwd, "Stopped: "+task.name()+" did not finish")); err != nil {
+			return usage, err
+		}
+	}
+	return usage, unfinishedError(unfinished)
 }
 
 func describe(e event, cwd string) []string {
@@ -203,6 +231,9 @@ func action(b block, cwd string) string {
 	case "WebSearch":
 		return "Search the web for " + firstLine(text("query"), 120)
 	case "Task", "Agent":
+		if background, _ := b.Input["run_in_background"].(bool); background {
+			return "Start a background subagent: " + firstLine(text("description"), 120)
+		}
 		return "Start a subagent: " + firstLine(text("description"), 120)
 	case "TodoWrite":
 		return "Update the plan"

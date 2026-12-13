@@ -21,7 +21,7 @@ func TestParseAgentReadsFrontMatterAndPrompt(t *testing.T) {
 	if want := (Agent{Name: "review", Harness: "codex", Model: "gpt-5", Program: "/opt/bin/codex", Prompt: "Review the branch."}); !reflect.DeepEqual(agent, want) {
 		t.Fatalf("agent = %+v", agent)
 	}
-	args, stdin := agent.command(Request{System: "Rules.", Prompt: "Fix it.", Model: agent.Model})
+	args, stdin, _ := agent.command(Request{System: "Rules.", Prompt: "Fix it.", Model: agent.Model})
 	if args[0] != "/opt/bin/codex" || !slices.Contains(args, "gpt-5") || stdin != "Rules.\n\n# The task\n\nFix it." {
 		t.Fatalf("args = %q, stdin = %q", args, stdin)
 	}
@@ -72,15 +72,18 @@ func TestEachHarnessBuildsItsCommand(t *testing.T) {
 		harness string
 		args    []string
 		stdin   string
+		env     []string
 	}{
-		{"claude", []string{"claude", "--print", "--verbose", "--output-format", "stream-json", "--dangerously-skip-permissions", "--setting-sources", "user", "--append-system-prompt", "Rules.", "--model", "m"}, "Fix it."},
-		{"codex", []string{"codex", "exec", "--json", "--skip-git-repo-check", "--dangerously-bypass-approvals-and-sandbox", "--model", "m", "-"}, "Rules.\n\n# The task\n\nFix it."},
-		{"pi", []string{"pi", "--print", "--mode", "json", "--no-session", "--append-system-prompt", "Rules.", "--model", "m", "--", "Fix it."}, ""},
-		{"agy", []string{"agy", "--print", "Rules.\n\n# The task\n\nFix it.", "--output-format", "stream-json", "--dangerously-skip-permissions", "--model", "m"}, ""},
+		// With no ceiling on Claude Code's wait for background work, the
+		// step's own timeouts bound it.
+		{"claude", []string{"claude", "--print", "--verbose", "--output-format", "stream-json", "--dangerously-skip-permissions", "--setting-sources", "user", "--append-system-prompt", "Rules.", "--model", "m"}, "Fix it.", []string{"CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0"}},
+		{"codex", []string{"codex", "exec", "--json", "--skip-git-repo-check", "--dangerously-bypass-approvals-and-sandbox", "--model", "m", "-"}, "Rules.\n\n# The task\n\nFix it.", nil},
+		{"pi", []string{"pi", "--print", "--mode", "json", "--no-session", "--append-system-prompt", "Rules.", "--model", "m", "--", "Fix it."}, "", nil},
+		{"agy", []string{"agy", "--print", "Rules.\n\n# The task\n\nFix it.", "--output-format", "stream-json", "--dangerously-skip-permissions", "--model", "m"}, "", nil},
 	} {
-		args, stdin := Agent{Harness: test.harness}.command(request)
-		if !slices.Equal(args, test.args) || stdin != test.stdin {
-			t.Errorf("%s: args = %q, stdin = %q", test.harness, args, stdin)
+		args, stdin, env := Agent{Harness: test.harness}.command(request)
+		if !slices.Equal(args, test.args) || stdin != test.stdin || !slices.Equal(env, test.env) {
+			t.Errorf("%s: args = %q, stdin = %q, env = %q", test.harness, args, stdin, env)
 		}
 	}
 	if got := strings.Join(Names(), ","); got != "agy,claude,codex,pi" {
