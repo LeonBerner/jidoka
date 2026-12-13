@@ -36,6 +36,8 @@ pull request they open, and what runners and forges report.
   (`overlay_test.go`).
 - `Assign` gives a run `Warm` only when the runner's hello says `warm_workspaces` and the
   repository has `.jidoka/setup.yaml` at the tip of its default branch, never at a job's branch.
+  An eval job's run never gets it, since that tip may hold what came after the job's base commit
+  (`TestAnEvalJobsRunGoesOutWithoutWarm`).
   It reads the setup and its key files through the forge within 5 seconds, and remembers what it
   read at each repository's last tip (`warm.go`). The key is a hash of the repository, the setup
   file and its key files' blob IDs, so it changes with them and with no other commit. A read

@@ -368,8 +368,11 @@ jobs of the pipelines `factory.Touched` says the candidate changes, and creates 
 each trial of each job (`--trials`, 1 to 5), with the original's prompt, pipeline, inputs, overrides
 and merge commit, a `replay_of` link to it and its trial number, its first measured base commit,
 and the snapshot, which the job keeps for every run and a prune keeps while the job exists. The
-engine queues an eval job's runs with that snapshot and sends the base commit as
-`JIDOKA_BASE_SHA`. `jobs.Decide` drops the effects of an eval job that reach outside Jidoka
+engine queues an eval job's runs with that snapshot, with no warm workspace, and sends the base
+commit as `JIDOKA_BASE_SHA`. `jidoka checkout` ends the run's clone at that commit, with no later
+ref, reflog entry or object, and the runner runs its `agent:` steps without the forge token, so the
+agent cannot find the change the original made in Git (what stays open is in
+[the configuration docs](docs/configuration.md#trying-a-factory-change-on-past-jobs)). `jobs.Decide` drops the effects of an eval job that reach outside Jidoka
 (linked jobs, webhook notices, tracker updates) and never lets one wait on its checks, so the
 engine never merges its pull request. Once the eval job ends, the engine's pull request watcher
 closes the pull request and deletes its branch (`forge.Close`). `insights.Eval` compares each job with its replay: state, tokens, cost,

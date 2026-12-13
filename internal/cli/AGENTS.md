@@ -37,7 +37,10 @@ The `jidoka` commands, and the one place that wires the control plane and the ru
   `$JIDOKA_BASE_SHA`, which only an eval job's runs get (`TestPROpenEndsTheBodyWithTheRoute`).
 - `jidoka checkout` clones into an empty directory. It fetches instead only into the top of a
   clone whose origin is `$JIDOKA_REPO`, as a warm workspace holds, and moves the branch it is on
-  to origin's (`checkout_test.go`).
+  to origin's (`checkout_test.go`). For an eval job (`$JIDOKA_BASE_SHA`) it then ends the clone at
+  the base commit: the branch it is on, origin's, `origin/HEAD` and `$JIDOKA_BASE_BRANCH` on origin
+  point at it, the job's own branch on origin stays, and no other ref, no reflog entry and no
+  object that no ref reaches is left (`TestCheckoutEndsAnEvalJobsCloneAtItsBase`).
 - `jidoka lessons plan` and `jidoka lessons pr` each plan from the pass's read-only input and the
   agent's groups, never from a file a later step could have changed. `pr` writes the title and
   body itself with `lessons.Body`, opens nothing when the pass proposes nothing, and refuses a

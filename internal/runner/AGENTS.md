@@ -73,6 +73,11 @@ uses it.
   base of `HEAD` and the base branch. A step gets that commit as `JIDOKA_BASE_SHA` and as
   `JIDOKA_BASE_REF`. A change git cannot measure, or one too large to list, is not reported
   (`change_test.go`).
+- In a run with `RunRequest.BaseSHA`, which only an eval job's runs have, a step whose whole
+  command is `jidoka agent <name>` (`agentStep`), as an `agent:` step's is, gets none of the
+  forge token's variables, so its agent cannot fetch what came after the base. A step that also
+  pushes or opens a pull request keeps them, as does every step of any other run, and the token
+  is still masked in every step's output (`TestAnEvalJobsAgentStepRunsWithoutTheForgeToken`).
 - A run never fails because of its warm workspace. A setup that fails, leaves a change git does
   not ignore, or leaves the run's token or a value of `env` in any file is discarded, and the run
   starts with an empty workspace and home and reports `cold` (`warm_test.go`). The setup gets none

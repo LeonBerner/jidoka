@@ -257,8 +257,15 @@ func workspaceHead(ctx context.Context) string {
 }
 
 func runGit(ctx context.Context, stdout io.Writer, args ...string) (string, error) {
+	return runGitWith(ctx, nil, stdout, args...)
+}
+
+// runGitWith runs git with stdin as its input and returns what it wrote to
+// stderr.
+func runGitWith(ctx context.Context, stdin io.Reader, stdout io.Writer, args ...string) (string, error) {
 	var stderr bytes.Buffer
 	command := exec.CommandContext(ctx, "git", args...)
+	command.Stdin = stdin
 	command.Stdout = stdout
 	command.Stderr = &stderr
 	err := command.Run()
