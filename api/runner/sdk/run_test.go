@@ -391,6 +391,28 @@ func TestDaemonSlowCompletionSucceedsPastTheCallTimeout(t *testing.T) {
 	})
 }
 
+// waitLeaseStops fails unless the run's heartbeat count holds still for a
+// window several heartbeat intervals long. A heartbeat the daemon sent just
+// before it stopped the lease can reach the control plane a moment later, so
+// the count may still grow once or twice; a lease that is still renewed never
+// holds still.
+func waitLeaseStops(t *testing.T, plane *fakeControlPlane, runID string) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	before := plane.heartbeatsOf(runID)
+	for {
+		time.Sleep(40 * time.Millisecond)
+		after := plane.heartbeatsOf(runID)
+		if after == before {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("lease kept renewing after giving up: %d then %d heartbeats", before, after)
+		}
+		before = after
+	}
+}
+
 func TestDaemonGivesUpOnACompletionRefusedUntilItsBudgetEndsAndFreesTheSlot(t *testing.T) {
 	eachTransport(t, func(t *testing.T, serve func(http.Handler) *httptest.Server) {
 		second := "run_0123456789abcdef01234568"
@@ -423,11 +445,7 @@ func TestDaemonGivesUpOnACompletionRefusedUntilItsBudgetEndsAndFreesTheSlot(t *t
 		}
 
 		// The lease of the abandoned run is no longer renewed.
-		before := plane.heartbeatsOf(fixtureRun)
-		time.Sleep(40 * time.Millisecond)
-		if after := plane.heartbeatsOf(fixtureRun); after != before {
-			t.Fatalf("lease kept renewing after giving up: %d then %d heartbeats", before, after)
-		}
+		waitLeaseStops(t, plane, fixtureRun)
 		// It retried with backoff, not in a tight 10ms loop of 18 or more.
 		mu.Lock()
 		count := len(attempts)
@@ -469,11 +487,7 @@ func TestDaemonGivesUpOnACompletionNeverAnsweredAndFreesTheSlot(t *testing.T) {
 		if id := waitDone(t, plane); id != second {
 			t.Fatalf("completed %q", id)
 		}
-		before := plane.heartbeatsOf(fixtureRun)
-		time.Sleep(40 * time.Millisecond)
-		if after := plane.heartbeatsOf(fixtureRun); after != before {
-			t.Fatalf("lease kept renewing after the budget ran out: %d then %d heartbeats", before, after)
-		}
+		waitLeaseStops(t, plane, fixtureRun)
 		if got := attempts.Load(); got < 2 {
 			t.Fatalf("attempts = %d, want at least 2 timed-out attempts before giving up", got)
 		}

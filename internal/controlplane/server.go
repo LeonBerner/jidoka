@@ -267,7 +267,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	if err := validateAuthStartup(jidokaConfig); err != nil {
 		return nil, err
 	}
-	if err := loaded.Validate(jidokaConfig.Server.EffectiveDefaultPipeline(), jidokaConfig.Repositories()); err != nil {
+	if err := loaded.ValidateFor(jidokaConfig); err != nil {
 		return nil, err
 	}
 	app, appKeyHash, err := loadAppWithHash(jidokaConfig, loaded)

@@ -266,6 +266,20 @@ func TestValidateChecksConfigurationReferences(t *testing.T) {
 	}
 }
 
+func TestValidateReportsEveryProblem(t *testing.T) {
+	factory, err := Load(writeFiles(t, validFactory()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	factory.Automations[0].Pipeline = "ghost"
+	err = factory.Validate("missing", []string{"owner/other"})
+	for _, want := range []string{`default_pipeline "missing"`, `pipeline "ghost"`, "github.repositories"} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("err = %v, want it to say %q", err, want)
+		}
+	}
+}
+
 // The default pipeline merges only when github.auto_merge is on, so its
 // description must not promise a merge.
 func TestShippedDefaultPipelineSaysMergingNeedsAutoMerge(t *testing.T) {
