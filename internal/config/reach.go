@@ -49,9 +49,35 @@ var privateRanges = []netip.Prefix{
 	netip.MustParsePrefix("fe80::/10"),
 }
 
-// Contains reports whether addr is one of the proxies.
-func (p Proxies) Contains(addr netip.Addr) bool {
+// ipv4Carriers are the IPv6 ranges an IPv4 address is written in, in their
+// last 32 bits: IPv4-mapped addresses, and NAT64 or SIIT, which writes every
+// IPv4 client on the internet in 64:ff9b::/96 or in a /96 of 64:ff9b:1::/48.
+var ipv4Carriers = []netip.Prefix{
+	netip.MustParsePrefix("::ffff:0:0/96"),
+	netip.MustParsePrefix("64:ff9b::/96"),
+	netip.MustParsePrefix("64:ff9b:1::/48"),
+}
+
+// Unmap returns the IPv4 address addr carries when it is in one of
+// ipv4Carriers, and addr otherwise, either way without a zone. Behind NAT64
+// each IPv4 client is a client of its own, not one of a shared /64.
+func Unmap(addr netip.Addr) netip.Addr {
 	addr = addr.Unmap().WithZone("")
+	if addr.Is6() {
+		for _, carrier := range ipv4Carriers[1:] {
+			if carrier.Contains(addr) {
+				bytes := addr.As16()
+				return netip.AddrFrom4([4]byte(bytes[12:]))
+			}
+		}
+	}
+	return addr
+}
+
+// Contains reports whether addr, or the IPv4 address it carries, is one of the
+// proxies.
+func (p Proxies) Contains(addr netip.Addr) bool {
+	addr = Unmap(addr)
 	for _, prefix := range p {
 		if prefix.Contains(addr) {
 			return true
@@ -75,7 +101,9 @@ func (p *Proxies) UnmarshalYAML(node *yaml.Node) error {
 }
 
 // parseProxies reads addresses and CIDRs, and writes an IPv4 range given as
-// IPv6, such as ::ffff:10.0.0.0/104, as IPv4. It refuses a public range wider
+// IPv6, such as ::ffff:10.0.0.0/104 or 64:ff9b::10.0.0.0/104, as IPv4, so the
+// IPv4 limit holds it. It refuses an IPv6 range that holds more than a /96 of
+// ipv4Carriers. It refuses a public range wider
 // than a /16 of IPv4 or a /32 of IPv6, which no proxy needs and which would let
 // every client in it name any address.
 func parseProxies(entries []string, from string) (Proxies, error) {
@@ -90,11 +118,15 @@ func parseProxies(entries []string, from string) (Proxies, error) {
 			}
 			prefix = netip.PrefixFrom(addr.WithZone(""), addr.BitLen())
 		}
-		if prefix.Addr().Is4In6() {
+		for _, carrier := range ipv4Carriers {
+			if !prefix.Overlaps(carrier) {
+				continue
+			}
 			if prefix.Bits() < 96 {
 				return nil, fmt.Errorf("%s: %s is wider than the IPv4 addresses written as IPv6; write IPv4 ranges as IPv4", from, entry)
 			}
-			prefix = netip.PrefixFrom(prefix.Addr().Unmap(), prefix.Bits()-96)
+			prefix = netip.PrefixFrom(Unmap(prefix.Addr()), prefix.Bits()-96)
+			break
 		}
 		prefix = prefix.Masked()
 		if limit := publicLimit(prefix); prefix.Bits() < limit {

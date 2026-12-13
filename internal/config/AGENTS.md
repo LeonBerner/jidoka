@@ -20,9 +20,9 @@ Loading and checking `config.yaml` for the control plane and `runner.yaml` for r
   (`TestLoadRunnerRejectsInvalidConfiguration`).
 - Relative paths resolve from the config file's directory, not the working directory.
 - `server.trusted_proxies` refuses a public range wider than a /16 of IPv4 or a /32 of IPv6,
-  which would let everyone in it name any address, and reads an IPv4 range written as IPv6 as
-  IPv4 (`TestTrustedProxiesRefuseAWidePublicRange`,
-  `TestTrustedProxiesReadAnIPv4RangeWrittenAsIPv6AsIPv4`). An empty list believes no one's
+  which would let everyone in it name any address, and reads an IPv4 range written as IPv6,
+  IPv4-mapped or NAT64, as IPv4 (`TestTrustedProxiesRefuseAWidePublicRange`,
+  `TestTrustedProxiesReadAnIPv4RangeWrittenAsIPv6AsIPv4`, `TestTrustedProxiesReadANAT64RangeAsIPv4`). An empty list believes no one's
   `X-Forwarded-For`.
 - `auth.proxy.header` cannot name a header Jidoka reads for something else, and needs
   `auth.proxy.match`, which has no default. `github-id` is refused with a header the common
