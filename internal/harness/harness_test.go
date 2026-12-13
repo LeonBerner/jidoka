@@ -21,7 +21,7 @@ func TestParseAgentReadsFrontMatterAndPrompt(t *testing.T) {
 	if want := (Agent{Name: "review", Harness: "codex", Model: "gpt-5", Program: "/opt/bin/codex", Prompt: "Review the branch."}); !reflect.DeepEqual(agent, want) {
 		t.Fatalf("agent = %+v", agent)
 	}
-	args, stdin := agent.command(Request{System: "Rules.", Prompt: "Fix it.", Model: agent.Model})
+	args, stdin, _ := agent.command(Request{System: "Rules.", Prompt: "Fix it.", Model: agent.Model})
 	if args[0] != "/opt/bin/codex" || !slices.Contains(args, "gpt-5") || stdin != "Rules.\n\n# The task\n\nFix it." {
 		t.Fatalf("args = %q, stdin = %q", args, stdin)
 	}
@@ -78,13 +78,17 @@ func TestEachHarnessBuildsItsCommand(t *testing.T) {
 		{"pi", []string{"pi", "--print", "--mode", "json", "--no-session", "--append-system-prompt", "Rules.", "--model", "m", "--", "Fix it."}, ""},
 		{"agy", []string{"agy", "--print", "Rules.\n\n# The task\n\nFix it.", "--output-format", "stream-json", "--dangerously-skip-permissions", "--model", "m"}, ""},
 	} {
-		args, stdin := Agent{Harness: test.harness}.command(request)
+		args, stdin, _ := Agent{Harness: test.harness}.command(request)
 		if !slices.Equal(args, test.args) || stdin != test.stdin {
 			t.Errorf("%s: args = %q, stdin = %q", test.harness, args, stdin)
 		}
 	}
 	if got := strings.Join(Names(), ","); got != "agy,claude,codex,pi" {
 		t.Errorf("a runner looks for %s", got)
+	}
+	// Background work runs until it ends or the step's own timeouts stop it.
+	if _, _, env := (Agent{Harness: "claude"}).command(request); !slices.Equal(env, []string{"CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0"}) {
+		t.Errorf("claude runs with env %q", env)
 	}
 	if args, _ := (Claude{}).Command(Request{System: "Rules."}); slices.Contains(args, "--model") {
 		t.Fatalf("an empty model still passed --model: %q", args)

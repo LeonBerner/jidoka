@@ -52,6 +52,10 @@ type Usage struct {
 	Tools         []runnerv1.ToolCall `json:"-"`
 	ToolsDropped  int                 `json:"-"`
 	EndedAt       time.Time           `json:"-"`
+	// Unfinished names the work the agent started that never finished, such
+	// as a background subagent its harness stopped. A run that exits 0 with
+	// any fails.
+	Unfinished []string `json:"-"`
 }
 
 // Request is one agent turn: the instructions, the task and the model.

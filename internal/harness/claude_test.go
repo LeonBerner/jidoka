@@ -6,7 +6,9 @@ import (
 	"io"
 	"math"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -203,5 +205,133 @@ func TestAgyFormatTurnsFileLinksIntoPathsInACutOffAnswer(t *testing.T) {
 	}
 	if want := "Changing [retry.go](internal/retry.go)\n"; out.String() != want {
 		t.Fatalf("got %q, want %q", out.String(), want)
+	}
+}
+
+// formatFixture formats a stream Claude Code wrote, from testdata.
+func formatFixture(t *testing.T, name string) (string, *Usage) {
+	t.Helper()
+	stream, err := os.Open(filepath.Join("testdata", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stream.Close()
+	var out bytes.Buffer
+	usage, err := Format(stream, &out, "/work")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out.String(), usage
+}
+
+// Claude Code stops background work still running after the last turn, and
+// exits 0. The step must not pass for work that never finished.
+func TestFormatSaysWhenClaudeCodeStopsBackgroundWork(t *testing.T) {
+	out, usage := formatFixture(t, "claude-background-stopped.jsonl")
+	want := strings.Join([]string{
+		"Claude Code started with claude-sonnet-5-5",
+		"Starting the subagent.",
+		ActionPrefix + "Start a background subagent: Sleep a while",
+		"started",
+		ActionPrefix + `Run python3 -c "import time; time.sleep(60)"`,
+		"Finished after 2 turns in 0s, $0.00",
+		`Stopped: background subagent "Sleep a while" did not finish`,
+		"",
+	}, "\n")
+	if out != want {
+		t.Fatalf("got:\n%s\nwant:\n%s", out, want)
+	}
+	if usage == nil || !slices.Equal(usage.Unfinished, []string{`background subagent "Sleep a while"`}) {
+		t.Fatalf("usage = %+v", usage)
+	}
+}
+
+// Background work that ends before Claude Code exits leaves the step to the
+// exit code. Each result counts the tokens of its own turns, and the last
+// one's cost is the run's.
+func TestFormatPassesBackgroundWorkThatFinished(t *testing.T) {
+	out, usage := formatFixture(t, "claude-background-completed.jsonl")
+	if !strings.HasSuffix(out, "\ndone\nClaude Code started with claude-sonnet-5-5\nstarted\nFinished after 2 turns in 0s, $0.00\nFinished after 1 turns in 0s, $0.00\n") {
+		t.Fatalf("got:\n%s", out)
+	}
+	if usage == nil || len(usage.Unfinished) != 0 || usage.Tokens != 45 || usage.Cost != 0.00042000000000000007 || *usage.Input != 30 || *usage.Output != 15 {
+		t.Fatalf("usage = %+v", usage)
+	}
+	// A task the agent stopped itself is its own choice.
+	if _, usage := formatFixture(t, "claude-task-stop.jsonl"); usage == nil || len(usage.Unfinished) != 0 {
+		t.Fatalf("a task the agent stopped: usage = %+v", usage)
+	}
+}
+
+// A background task that failed is the agent's to handle, so it shows and
+// the step goes on. One that never ended did not finish. A task a subagent
+// started is the subagent's, and a task moved to the background later counts
+// as background work.
+func TestFormatFollowsEachBackgroundTask(t *testing.T) {
+	stream := `{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"Agent","input":{"description":"Fix the flaky test","run_in_background":true}},{"type":"tool_use","id":"t2","name":"Bash","input":{"command":"go test ./...","run_in_background":true}},{"type":"tool_use","id":"t3","name":"Agent","input":{"description":"Review the diff"}}]}}
+{"type":"system","subtype":"task_started","task_id":"a1","tool_use_id":"t1","description":"Fix the flaky test","task_type":"local_agent","is_backgrounded":true}
+{"type":"system","subtype":"task_started","task_id":"b1","tool_use_id":"t2","description":"Run the tests","task_type":"local_bash","is_backgrounded":true}
+{"type":"system","subtype":"task_started","task_id":"a2","tool_use_id":"t3","description":"Review the diff","task_type":"local_agent","is_backgrounded":false}
+{"type":"system","subtype":"task_started","task_id":"b2","description":"Build","task_type":"local_bash","is_backgrounded":false,"parent_task_id":"a2"}
+{"type":"system","subtype":"task_updated","task_id":"a2","patch":{"is_backgrounded":true}}
+{"type":"system","subtype":"task_notification","task_id":"a1","tool_use_id":"t1","status":"failed","summary":"Fix the flaky test"}
+{"type":"system","subtype":"task_updated","task_id":"b1","patch":{"status":"completed"}}
+{"type":"result","subtype":"success","num_turns":3,"duration_ms":5000,"usage":{"input_tokens":3}}
+`
+	var out bytes.Buffer
+	usage, err := Format(strings.NewReader(stream), &out, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := strings.Join([]string{
+		ActionPrefix + "Start a background subagent: Fix the flaky test",
+		ActionPrefix + "Run go test ./...",
+		ActionPrefix + "Start a subagent: Review the diff",
+		`  failed: background subagent "Fix the flaky test"`,
+		"Finished after 3 turns in 5s",
+		`Stopped: background subagent "Review the diff" did not finish`,
+		"",
+	}, "\n")
+	if out.String() != want {
+		t.Fatalf("got:\n%s\nwant:\n%s", out.String(), want)
+	}
+	if usage == nil || !slices.Equal(usage.Unfinished, []string{`background subagent "Review the diff"`}) {
+		t.Fatalf("usage = %+v", usage)
+	}
+}
+
+// Jidoka runs Claude Code with no background-wait ceiling, and a run whose
+// background work Claude Code stopped fails, though Claude Code exited 0.
+// The agent still ends in the usage file.
+func TestAgentFailsAClaudeRunWhoseBackgroundWorkStopped(t *testing.T) {
+	bin := t.TempDir()
+	fixture, err := filepath.Abs(filepath.Join("testdata", "claude-background-stopped.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := "#!/bin/sh\ncat '" + fixture + "'\necho \"ceiling=$CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS\" >&2\n"
+	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS", "600000")
+	usagePath := filepath.Join(t.TempDir(), UsageFile)
+	noAdapter := func(name string) (string, error) {
+		if name == "claude-agent-acp" {
+			return "", exec.ErrNotFound
+		}
+		return exec.LookPath(name)
+	}
+	var stdout, stderr bytes.Buffer
+	code, err := Agent{Name: "implement", Harness: "claude"}.Run(t.Context(), "Rules.", "Fix it.", 0, &stdout, &stderr, usagePath, noAdapter)
+	if err != nil || code != 1 {
+		t.Fatalf("code = %d, err = %v", code, err)
+	}
+	if !strings.HasSuffix(stdout.String(), "\nStopped: background subagent \"Sleep a while\" did not finish\n") || stderr.String() != "ceiling=0\n" {
+		t.Fatalf("stdout = %q, stderr = %q", stdout.String(), stderr.String())
+	}
+	usage := readUsage(usagePath)
+	if len(usage.Agents) != 1 || usage.Agents[0].EndedAt.IsZero() || usage.Tokens != 30 {
+		t.Fatalf("usage = %+v", usage)
 	}
 }
