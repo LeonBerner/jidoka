@@ -66,6 +66,7 @@ func setUpFixtures() (string, error) {
 		return "", err
 	}
 	bin, docker := filepath.Join(directory, "bin"), filepath.Join(directory, "docker")
+	fakeBin = bin
 	for _, made := range []string{bin, docker} {
 		if err := os.Mkdir(made, 0o700); err != nil {
 			return directory, err
@@ -95,6 +96,9 @@ func setUpFixtures() (string, error) {
 	}
 	return directory, nil
 }
+
+// fakeBin is the directory on PATH that holds the fake kubectl and docker.
+var fakeBin string
 
 func clusterPath(state, name string) string { return filepath.Join(state, name) }
 
