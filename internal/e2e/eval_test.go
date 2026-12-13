@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/forgeauth"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
@@ -18,6 +19,27 @@ import (
 func changingClaude(output string) string {
 	return strings.Replace(claudeScript(output), "git commit --quiet --allow-empty -m 'use postgres'",
 		"echo postgres >> database.txt && git add database.txt && git commit --quiet -m 'use postgres'", 1)
+}
+
+// historyClaude is changingClaude with an implement step that first records, in files named after
+// its job, what its workspace lets it see: its environment, every ref, every commit a ref or a
+// reflog reaches, every object, and whether it has the commit in the output directory's later file.
+func historyClaude(output string) string {
+	return strings.Replace(changingClaude(output), "env > "+output+"/env\n", "env > "+output+"/env\n"+`job=$JIDOKA_JOB_ID
+env > `+output+`/env-$job
+git for-each-ref --format='%(refname) %(objectname)' > `+output+`/refs-$job
+git rev-list --all --reflog > `+output+`/commits-$job
+git cat-file --batch-all-objects --batch-check='%(objectname)' > `+output+`/objects-$job
+later=$(cat `+output+`/later 2> /dev/null || true)
+if [ -n "$later" ] && git cat-file -e "$later^{commit}" 2> /dev/null; then echo yes; else echo no; fi > `+output+`/reaches-later-$job
+`, 1)
+}
+
+// sortedLines is the lines of text, sorted.
+func sortedLines(text string) []string {
+	lines := strings.Split(strings.TrimSpace(text), "\n")
+	slices.Sort(lines)
+	return lines
 }
 
 // jidokaCLI runs the jidoka binary built from this tree against the control plane, as an operator does.
@@ -34,15 +56,22 @@ func (s *system) jidokaCLI(t *testing.T, args ...string) string {
 
 // An eval replays a merged job with the factory on disk, from the commit the job started from.
 // Its pull request is closed with its branch deleted, never merged, even though auto-merge is on
-// and the merge gate approves.
+// and the merge gate approves. Its agent sees no history after that commit, though the original's
+// change has landed on main since, and it holds no forge token to fetch it with.
 func TestAnEvalReplaysAJobWithACandidateFactoryAndNeverMerges(t *testing.T) {
-	s := startWith(t, options{claude: changingClaude})
+	s := startWith(t, options{claude: historyClaude})
 	base := git(t, t.TempDir(), "ls-remote", s.remote, "refs/heads/main")[:40]
 	original := s.createPromptJob(t, "api:eval-original", "default", "Add a thing\n\nTHE REQUEST")
 	done := s.waitForState(t, original.Id, jobs.Done)
 	if merged := s.github.Merged(); len(merged) != 1 {
 		t.Fatalf("merged = %v, want the original's pull request", merged)
 	}
+	// The original's change lands on main and gets a tag, and its branch stays, as on a forge.
+	here := t.TempDir()
+	later := git(t, here, "--git-dir", s.remote, "rev-parse", "refs/heads/"+done.Branch())
+	git(t, here, "--git-dir", s.remote, "update-ref", "refs/heads/main", later)
+	git(t, here, "--git-dir", s.remote, "update-ref", "refs/tags/v1", later)
+	writeFile(t, filepath.Join(s.output, "later"), later, 0o600)
 
 	candidate := filepath.Join(t.TempDir(), "factory")
 	shippedFactory(t, candidate)
@@ -63,6 +92,35 @@ func TestAnEvalReplaysAJobWithACandidateFactoryAndNeverMerges(t *testing.T) {
 	t.Logf("jidoka eval report:\n%s", report)
 	if replay.BaseSHA != base || replay.ReplayOf != original.Id {
 		t.Fatalf("eval job = %+v, want it to start from %s", replay, base)
+	}
+	// The eval job's agent has base and the history before it, and nothing later: no ref, reflog
+	// or unreachable object holds the original's change, and main and origin/HEAD are at base.
+	if reaches := s.read(t, "reaches-later-"+replay.ID); reaches != "no\n" {
+		t.Errorf("the eval job's agent has %s, a commit after its base", later)
+	}
+	if commits, want := sortedLines(s.read(t, "commits-"+replay.ID)), sortedLines(git(t, here, "--git-dir", s.remote, "rev-list", base)); !slices.Equal(commits, want) {
+		t.Errorf("the eval job's agent reaches the commits %v, want %v", commits, want)
+	}
+	var reachable []string
+	for _, line := range sortedLines(git(t, here, "--git-dir", s.remote, "rev-list", "--objects", base)) {
+		reachable = append(reachable, strings.Fields(line)[0])
+	}
+	slices.Sort(reachable)
+	if objects := sortedLines(s.read(t, "objects-"+replay.ID)); !slices.Equal(objects, reachable) {
+		t.Errorf("the eval job's agent has the objects %v, want only those of base and before, %v", objects, reachable)
+	}
+	wantRefs := []string{"refs/heads/" + replay.Branch() + " " + base, "refs/heads/main " + base, "refs/remotes/origin/HEAD " + base, "refs/remotes/origin/main " + base}
+	if refs := sortedLines(s.read(t, "refs-"+replay.ID)); !slices.Equal(refs, wantRefs) {
+		t.Errorf("the eval job's agent has the refs %q, want %q", refs, wantRefs)
+	}
+	// Nor can it fetch what is later: it holds no forge token. The original's agent held one.
+	for _, variable := range forgeauth.TokenVariables {
+		if env := "\n" + s.read(t, "env-"+replay.ID); strings.Contains(env, "\n"+variable+"=") {
+			t.Errorf("the eval job's agent has %s", variable)
+		}
+		if env := "\n" + s.read(t, "env-"+original.Id); !strings.Contains(env, "\n"+variable+"=") {
+			t.Errorf("the original's agent has no %s", variable)
+		}
 	}
 	// The eval job's pull request says nothing of how its agent worked, so
 	// the merge gate cannot tell which factory made it. The original's does.
