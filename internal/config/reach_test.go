@@ -99,6 +99,41 @@ func TestTrustedProxiesReadAnIPv4RangeWrittenAsIPv6AsIPv4(t *testing.T) {
 	for list, want := range map[string]string{
 		`["::ffff:0.0.0.0/96"]`: "is wider than a /16",
 		`["::ffff:0:0/95"]`:     "write IPv4 ranges as IPv4",
+		`["::/64"]`:             "write IPv4 ranges as IPv4",
+	} {
+		if _, err := LoadConfig(writeTempConfig(t, "server:\n  trusted_proxies: "+list+"\n")); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("trusted_proxies %s: %v, want an error that says %q", list, err, want)
+		}
+	}
+}
+
+// Behind NAT64 or SIIT every IPv4 client appears inside 64:ff9b::/96 or
+// 64:ff9b:1::/48, so a range there is read as the IPv4 range it carries, and
+// is held to the IPv4 limit. A sender there is the IPv4 address it carries.
+func TestTrustedProxiesReadANAT64RangeAsTheIPv4RangeItCarries(t *testing.T) {
+	loaded, err := LoadConfig(writeTempConfig(t, "server:\n  trusted_proxies: [\"64:ff9b::c000:200/120\", \"64:ff9b:1::a00:0/104\", \"64:ff9b::c633:6407\"]\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Proxies{netip.MustParsePrefix("192.0.2.0/24"), netip.MustParsePrefix("10.0.0.0/8"), netip.MustParsePrefix("198.51.100.7/32")}
+	if !slices.Equal(loaded.Server.TrustedProxies, want) {
+		t.Fatalf("TrustedProxies = %v, want %v", loaded.Server.TrustedProxies, want)
+	}
+	for addr, trusted := range map[string]bool{
+		"192.0.2.9": true, "64:ff9b::192.0.2.9": true, "64:ff9b:1::10.1.2.3": true, "64:ff9b::10.1.2.3": true,
+		"64:ff9b::198.51.100.7": true, "64:ff9b::198.51.100.8": false, "64:ff9b:1::203.0.113.1": false,
+	} {
+		if got := loaded.Server.TrustedProxies.Contains(netip.MustParseAddr(addr)); got != trusted {
+			t.Errorf("Contains(%s) = %v, want %v", addr, got, trusted)
+		}
+	}
+	for list, want := range map[string]string{
+		`["64:ff9b::/96"]`:        "is wider than a /16",
+		`["64:ff9b::c000:0/104"]`: "is wider than a /16",
+		`["64:ff9b:1::/96"]`:      "is wider than a /16",
+		`["64:ff9b:1::/48"]`:      "write IPv4 ranges as IPv4",
+		`["64:ff9b::/95"]`:        "write IPv4 ranges as IPv4",
+		`["64:ff9b::1:0:0:0/64"]`: "write IPv4 ranges as IPv4",
 	} {
 		if _, err := LoadConfig(writeTempConfig(t, "server:\n  trusted_proxies: "+list+"\n")); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("trusted_proxies %s: %v, want an error that says %q", list, err, want)
