@@ -805,6 +805,44 @@ merge gate run, after `merge-gate` and last before `merge`, so that no agent run
 checks and the merge. In a repository with no formal checks it merges as `default` does. Name it in
 a job, or set `default_pipeline: formal-verify` in `config.yaml`, to run the checks.
 
+### Warm workspaces
+
+A repository can name its setup, such as installing its dependencies, in `.jidoka/setup.yaml`.
+A runner that keeps warm workspaces runs the setup once and starts each later run of the project
+from a copy of what it left. Then `checkout` finds the clone in place, and the agent's first
+install finds the dependencies.
+
+```yaml
+# .jidoka/setup.yaml
+run: |
+  npm ci
+  go mod download
+key: [package-lock.json, go.sum]
+```
+
+| Key | Value |
+| --- | --- |
+| `run` | The setup, a shell script. It must not be empty |
+| `key` | Optional. Up to 32 files whose content decides when the warm workspace is stale, each a path from the repository's root such as `go.sum` |
+
+The control plane reads the file only at the tip of the repository's default branch. A job's
+branch or a pull request never chooses the setup its own run starts from. For each run on a runner
+that keeps warm workspaces, the control plane sends the script, the commit it read the script at,
+and a key. The key is a hash of the repository, the setup file and the blob of each file that
+`key` lists:
+
+- A commit that changes the setup file or a key file changes the key, and the runner builds a new
+  warm workspace at that commit.
+- Any other commit keeps the key, and the runner uses the warm workspace it kept.
+- A key file that the commit does not have counts as well, so adding a lockfile changes the key. A
+  path that names a directory counts as a missing file.
+
+A run never needs a warm workspace. It starts empty, as on a runner that keeps none, when the
+repository has no setup file and when the file does not parse. An unknown key, an empty `run` and
+a `key` path outside the repository each stop it from parsing. It also starts empty when the forge
+does not answer within 5 seconds. The control plane's log says why. What the setup can reach is
+in [Security](../SECURITY.md#runners).
+
 ### Prompts and scripts
 
 Every run carries the factory's `agents/`, `prompts/`, `scripts/` and `skills/` to the runner,
