@@ -101,11 +101,13 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			body = ship.LinkIssue(body, ship.IssueLink{
-				Ref:    os.Getenv("JIDOKA_ISSUE"),
-				Repo:   repo.Path(),
-				Closes: mergesIntoDefault(command, os.Getenv("JIDOKA_BASE_BRANCH")),
-			})
+			if issue := os.Getenv("JIDOKA_ISSUE"); issue != "" {
+				body = ship.LinkIssue(body, ship.IssueLink{
+					Ref:    issue,
+					Repo:   repo.Path(),
+					Closes: mergesIntoDefault(command, os.Getenv("JIDOKA_BASE_BRANCH")),
+				})
+			}
 			control := os.Getenv("JIDOKA_DIR")
 			body = ship.AddScreenshots(command.Context(), body, ship.ScreenshotOptions{
 				Git:     runGit,
