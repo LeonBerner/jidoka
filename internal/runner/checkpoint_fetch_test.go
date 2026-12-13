@@ -131,8 +131,8 @@ func prepareWithToken(t *testing.T, request runnerv1.RunRequest, token string) W
 // resumeStepsOnPrivateRemote resumes a paused job from a shallow clone, which
 // has only the rewritten main. The clone drops the job's helper and sends its
 // own header, so the runner's fetch of the base is the only git that uses the
-// job's token. The checkout also plants credential helpers in .git/config, which the runner's git must
-// never start.
+// job's token. The checkout also plants credential helpers in .git/config,
+// which the runner's git must never start.
 func resumeStepsOnPrivateRemote(t *testing.T, remote privateRemote, cloneToken, baseSHA, marker string) []runnerv1.Step {
 	t.Helper()
 	trap := filepath.Join(t.TempDir(), "helper.sh")
