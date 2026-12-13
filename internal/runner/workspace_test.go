@@ -79,6 +79,26 @@ func TestStepsShareTheWorkspaceAndSeeTheJob(t *testing.T) {
 	}
 }
 
+// A step sees the job's issue as JIDOKA_ISSUE, and a job with none has no
+// JIDOKA_ISSUE at all.
+func TestStepsSeeTheJobsIssue(t *testing.T) {
+	for _, issue := range []string{"#12", ""} {
+		request := stepsRequest(runnerv1.Step{Name: "env", Run: `printf '%s|%s' "$JIDOKA_ISSUE" "${JIDOKA_ISSUE+set}" > out`})
+		request.Issue = issue
+		result, workspace := run(t, request)
+		if result.State != StateSucceeded {
+			t.Fatalf("result = %+v", result)
+		}
+		want := "|"
+		if issue != "" {
+			want = issue + "|set"
+		}
+		if out, err := os.ReadFile(filepath.Join(workspace.Directory, "out")); err != nil || string(out) != want {
+			t.Fatalf("issue %q: out = %q, err = %v", issue, out, err)
+		}
+	}
+}
+
 func TestStepsRunFactoryScriptsByNameAndReadItsPrompts(t *testing.T) {
 	request := stepsRequest(runnerv1.Step{Name: "greet", Run: `greet.sh world > out`})
 	request.Files = map[string]string{
