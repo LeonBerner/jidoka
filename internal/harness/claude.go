@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"time"
 )
@@ -13,12 +14,19 @@ import (
 // can start hooks and MCP servers before the agent's first turn.
 type Claude struct{}
 
-func (Claude) Command(request Request) ([]string, string) {
+// claudeEnv is what Claude Code runs with, on its command line and through
+// its ACP adapter. Claude Code waits for background work after the agent's
+// last turn, and by default stops what still runs after 10 minutes and exits
+// 0. With no ceiling, the step's idle_timeout and timeout bound that wait and
+// say why they stopped it.
+var claudeEnv = []string{"CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0"}
+
+func (Claude) Command(request Request) ([]string, string, []string) {
 	args := []string{"claude", "--print", "--verbose", "--output-format", "stream-json", "--dangerously-skip-permissions", "--setting-sources", "user", "--append-system-prompt", request.System}
 	if request.Model != "" {
 		args = append(args, "--model", request.Model)
 	}
-	return args, request.Prompt
+	return args, request.Prompt, slices.Clone(claudeEnv)
 }
 
 func (Claude) Format(r io.Reader, w io.Writer, cwd string) (*Usage, error) { return Format(r, w, cwd) }
@@ -40,6 +48,21 @@ type event struct {
 	Message struct {
 		Content []block `json:"content"`
 	} `json:"message"`
+	// ParentToolUseID is the subagent call whose agent wrote an assistant or
+	// user message. It is empty for the main conversation's.
+	ParentToolUseID string `json:"parent_tool_use_id"`
+	// The task_started, task_updated and task_notification fields.
+	TaskID         string `json:"task_id"`
+	ToolUseID      string `json:"tool_use_id"`
+	ParentTaskID   string `json:"parent_task_id"`
+	Description    string `json:"description"`
+	TaskType       string `json:"task_type"`
+	IsBackgrounded *bool  `json:"is_backgrounded"`
+	Status         string `json:"status"`
+	Patch          struct {
+		Status         string `json:"status"`
+		IsBackgrounded *bool  `json:"is_backgrounded"`
+	} `json:"patch"`
 	IsError    bool    `json:"is_error"`
 	NumTurns   int     `json:"num_turns"`
 	DurationMS int64   `json:"duration_ms"`
@@ -73,6 +96,7 @@ func formatClaude(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*
 	var usage *Usage
 	var model string
 	calls := newToolLog(now)
+	tasks := newClaudeTasks()
 	err := eachLine(r, w, cwd, func(line string) ([]string, bool) {
 		var parsed event
 		if json.Unmarshal([]byte(line), &parsed) != nil || !claudeEvents[parsed.Type] {
@@ -98,9 +122,21 @@ func formatClaude(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*
 				calls.end(b.ToolUseID, b.IsError)
 			}
 		}
-		return describe(parsed, cwd), true
+		return append(describe(parsed, cwd), tasks.follow(parsed)...), true
 	})
-	return calls.into(withModel(usage, model)), err
+	usage = calls.into(withModel(usage, model))
+	if unfinished := tasks.unfinished(); len(unfinished) > 0 {
+		if usage == nil {
+			usage = &Usage{}
+		}
+		usage.Unfinished = unfinished
+		for _, work := range unfinished {
+			if _, writeErr := fmt.Fprintln(w, "Stopped: "+work+" did not finish"); writeErr != nil && err == nil {
+				err = writeErr
+			}
+		}
+	}
+	return usage, err
 }
 
 func describe(e event, cwd string) []string {
@@ -203,6 +239,9 @@ func action(b block, cwd string) string {
 	case "WebSearch":
 		return "Search the web for " + firstLine(text("query"), 120)
 	case "Task", "Agent":
+		if inBackground(b) {
+			return "Start a background subagent: " + firstLine(text("description"), 120)
+		}
 		return "Start a subagent: " + firstLine(text("description"), 120)
 	case "TodoWrite":
 		return "Update the plan"

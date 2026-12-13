@@ -13,13 +13,13 @@ import (
 // message, then the task.
 type Codex struct{}
 
-func (Codex) Command(request Request) ([]string, string) {
+func (Codex) Command(request Request) ([]string, string, []string) {
 	args := []string{"codex", "exec", "--json", "--skip-git-repo-check", "--dangerously-bypass-approvals-and-sandbox"}
 	if request.Model != "" {
 		args = append(args, "--model", request.Model)
 	}
 	args = append(args, "-")
-	return args, request.System + "\n\n# The task\n\n" + request.Prompt
+	return args, request.System + "\n\n# The task\n\n" + request.Prompt, nil
 }
 
 type codexEvent struct {

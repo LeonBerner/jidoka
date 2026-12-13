@@ -42,6 +42,8 @@ type acpAdapter struct {
 	// harness's program on PATH, the one the runner was matched for, in place
 	// of the copy the adapter bundles.
 	executableEnv string
+	// env are variables to add to the runner's environment, as NAME=value.
+	env []string
 	// claudeOptions are the Claude Agent SDK options session/new sends as
 	// _meta.claudeCode.options.
 	claudeOptions map[string]any
@@ -52,6 +54,7 @@ type acpAdapter struct {
 var acpAdapters = map[string]acpAdapter{
 	"claude": {
 		program: "claude-agent-acp", title: title("claude"), signIn: "claude", appendsSystem: true, modelMeta: "_claude/model", executableEnv: "CLAUDE_CODE_EXECUTABLE",
+		env:           claudeEnv,
 		claudeOptions: map[string]any{"settingSources": []string{"user"}},
 	},
 }
@@ -81,8 +84,12 @@ func runACP(ctx context.Context, adapter acpAdapter, program, executable string,
 	defer kill()
 	process := exec.CommandContext(alive, program, adapter.args...)
 	process.WaitDelay = acpExitWait
+	env := slices.Clone(adapter.env)
 	if adapter.executableEnv != "" && executable != "" {
-		process.Env = append(os.Environ(), adapter.executableEnv+"="+executable)
+		env = append(env, adapter.executableEnv+"="+executable)
+	}
+	if len(env) > 0 {
+		process.Env = append(os.Environ(), env...)
 	}
 	logs := &tail{limit: acpStderrTail}
 	process.Stderr = logs
@@ -103,7 +110,7 @@ func runACP(ctx context.Context, adapter acpAdapter, program, executable string,
 		encoder: json.NewEncoder(in),
 		receive: json.NewDecoder(out),
 		now:     now,
-		log:     &acpLog{w: stdout, cwd: cwd, modelMeta: adapter.modelMeta, calls: newToolLog(now), open: map[string]*acpToolCall{}},
+		log:     &acpLog{w: stdout, cwd: cwd, modelMeta: adapter.modelMeta, calls: newToolLog(now), open: map[string]*acpToolCall{}, shells: map[string]string{}},
 	}
 	stopWatching := context.AfterFunc(ctx, func() {
 		if session.cancel() {
@@ -208,7 +215,7 @@ func (s *acpSession) run(turn Request) (string, error) {
 	var initialized struct {
 		ProtocolVersion int `json:"protocolVersion"`
 	}
-	capabilities := map[string]any{"fs": map[string]bool{"readTextFile": false, "writeTextFile": false}, "terminal": false}
+	capabilities := map[string]any{"fs": map[string]bool{"readTextFile": false, "writeTextFile": false}, "terminal": false, "_meta": acpTaskUpdates}
 	if err := s.call("initialize", map[string]any{"protocolVersion": acpVersion, "clientCapabilities": capabilities}, &initialized); err != nil {
 		return "", fmt.Errorf("initialize: %w", err)
 	}
@@ -258,8 +265,14 @@ func (s *acpSession) run(turn Request) (string, error) {
 		return "", fmt.Errorf("send the task: %w", err)
 	}
 	s.log.tokens = answer.Usage
-	return answer.StopReason, s.log.write(s.log.summary(answer.StopReason, s.now().Sub(at)))
+	return answer.StopReason, s.log.write(append([]string{s.log.summary(answer.StopReason, s.now().Sub(at))}, s.log.cutOff()...)...)
 }
+
+// acpTaskUpdates asks claude-agent-acp, in the client's capabilities, for the
+// updates of the work an agent runs in the background: async_task_spawned and
+// async_task_state_update, from the JetBrains AIR extension to ACP. An agent
+// that does not know it ignores it.
+var acpTaskUpdates = map[string]any{"jetbrains": map[string]any{"air": map[string]any{"version": 1, "capabilities": []string{"asyncTasks"}}}}
 
 // setModel asks for model on the session's model option, when model is set,
 // and returns the model the session runs.
@@ -418,6 +431,12 @@ type acpUpdate struct {
 		Currency string  `json:"currency"`
 	} `json:"cost"`
 	Meta map[string]json.RawMessage `json:"_meta"`
+	// async_task_spawned and async_task_state_update, which name the task
+	// by AsyncTaskID. A shell's TaskType is "shell".
+	AsyncTaskID string `json:"asyncTaskId"`
+	TaskType    string `json:"taskType"`
+	Description string `json:"description"`
+	State       string `json:"state"`
 }
 
 // acpLog turns an ACP agent's session updates into readable lines, as a
@@ -439,6 +458,10 @@ type acpLog struct {
 	cost   *float64
 	model  string
 	tokens *acpTokens
+	// shells are the background shell commands still running, by task id,
+	// and shellOrder the order they started in.
+	shells     map[string]string
+	shellOrder []string
 }
 
 type acpToolCall struct {
@@ -463,6 +486,19 @@ func (l *acpLog) update(u acpUpdate) error {
 		l.message.WriteString(content.Text)
 	case "tool_call", "tool_call_update":
 		return l.toolCall(u)
+	case "async_task_spawned":
+		if _, seen := l.shells[u.AsyncTaskID]; u.TaskType == "shell" && u.AsyncTaskID != "" && !seen {
+			name := u.Name
+			if name == "" {
+				name = u.Description
+			}
+			l.shells[u.AsyncTaskID] = name
+			l.shellOrder = append(l.shellOrder, u.AsyncTaskID)
+		}
+	case "async_task_state_update":
+		if u.State == "completed" || u.State == "failed" || u.State == "stopped" {
+			delete(l.shells, u.AsyncTaskID)
+		}
 	case "usage_update":
 		if u.Cost != nil && (u.Cost.Currency == "USD" || u.Cost.Currency == "") {
 			l.cost = &u.Cost.Amount
@@ -557,6 +593,23 @@ func (l *acpLog) summary(stopReason string, took time.Duration) string {
 		summary += fmt.Sprintf(", $%.2f", *l.cost)
 	}
 	return summary
+}
+
+// cutOff names the background shell commands still running when the turn
+// ends, which stop with the adapter. A step may leave a dev server running,
+// so they do not fail it.
+func (l *acpLog) cutOff() []string {
+	var lines []string
+	for _, id := range l.shellOrder {
+		if name, running := l.shells[id]; running {
+			line := "  cut off: background command"
+			if name = firstLine(name, 160); name != "" {
+				line += " " + strconv.Quote(name)
+			}
+			lines = append(lines, line+" was still running when the turn ended")
+		}
+	}
+	return lines
 }
 
 // write shows lines after the message they follow.

@@ -52,6 +52,10 @@ type Usage struct {
 	Tools         []runnerv1.ToolCall `json:"-"`
 	ToolsDropped  int                 `json:"-"`
 	EndedAt       time.Time           `json:"-"`
+	// Unfinished names the background work the harness stopped after the
+	// agent's last turn, which the agent never saw end. Run fails an agent
+	// that exits 0 with any.
+	Unfinished []string `json:"-"`
 }
 
 // Request is one agent turn: the instructions, the task and the model.
@@ -67,8 +71,9 @@ type Request struct {
 
 // Harness is one coding agent's command line.
 type Harness interface {
-	// Command is the agent's argv and what to send on its stdin.
-	Command(Request) (args []string, stdin string)
+	// Command is the agent's argv, what to send on its stdin, and the
+	// variables to add to the runner's environment, as NAME=value.
+	Command(Request) (args []string, stdin string, env []string)
 	// Format copies the agent's output from r to w as readable lines, and
 	// returns the usage it reported, if any.
 	Format(r io.Reader, w io.Writer, cwd string) (*Usage, error)
@@ -349,16 +354,23 @@ type Formatter func(r io.Reader, w io.Writer, cwd string) (*Usage, error)
 
 // Run starts command with stdin, formats its stdout onto stdout, and passes
 // its stderr through. It adds the reported usage to usagePath, when the agent
-// reported any and usagePath is set, and returns the command's exit code.
+// reported any and usagePath is set, and returns the command's exit code, or
+// 1 when the command exited 0 but the formatter saw background work stopped
+// unfinished.
 func Run(ctx context.Context, format Formatter, command []string, stdin io.Reader, stdout, stderr io.Writer, usagePath string) (int, error) {
-	return run(ctx, format, command, stdin, stdout, stderr, usagePath, time.Now)
+	return run(ctx, format, command, nil, stdin, stdout, stderr, usagePath, time.Now)
 }
 
-func run(ctx context.Context, format Formatter, command []string, stdin io.Reader, stdout, stderr io.Writer, usagePath string, now func() time.Time) (int, error) {
+// run is Run with env, the variables to add to the runner's environment, and
+// a clock.
+func run(ctx context.Context, format Formatter, command, env []string, stdin io.Reader, stdout, stderr io.Writer, usagePath string, now func() time.Time) (int, error) {
 	if len(command) == 0 {
 		return 2, errors.New("name the agent command after --")
 	}
 	process := exec.CommandContext(ctx, command[0], command[1:]...)
+	if len(env) > 0 {
+		process.Env = append(os.Environ(), env...)
+	}
 	process.Stdin = stdin
 	process.Stderr = stderr
 	output, err := process.StdoutPipe()
@@ -384,6 +396,9 @@ func run(ctx context.Context, format Formatter, command []string, stdin io.Reade
 	}
 	if formatErr != nil {
 		return 1, formatErr
+	}
+	if usage != nil && len(usage.Unfinished) > 0 {
+		return 1, nil
 	}
 	return 0, nil
 }

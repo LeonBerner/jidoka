@@ -15,12 +15,12 @@ import (
 // prompt, then the task, as with Codex. The prompt is the value of --print.
 type Agy struct{}
 
-func (Agy) Command(request Request) ([]string, string) {
+func (Agy) Command(request Request) ([]string, string, []string) {
 	args := []string{"agy", "--print", request.System + "\n\n# The task\n\n" + request.Prompt, "--output-format", "stream-json", "--dangerously-skip-permissions"}
 	if request.Model != "" {
 		args = append(args, "--model", request.Model)
 	}
-	return args, ""
+	return args, "", nil
 }
 
 // agyEvent is one line of agy's stream-json output: an init, a step update or
