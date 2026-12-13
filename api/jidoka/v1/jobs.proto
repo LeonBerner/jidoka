@@ -665,6 +665,13 @@ message PullRequest {
   // waits_for_checks is true while Jidoka holds the pull request until its
   // checks pass, to merge it. It is false when a person has to merge it.
   bool waits_for_checks = 5;
+  // merged_by is who merged it: "jidoka" when Jidoka merged it itself, or the
+  // GitHub login of the team member who merged it from Jidoka, or their email
+  // when they have no login. Jidoka keeps the member's ID and reads their login
+  // when asked, so it follows a renamed account. It is empty while it is not
+  // merged, for a merge on the forge, which Jidoka cannot attribute, and for a
+  // token that acts for no team member.
+  string merged_by = 6;
 }
 
 // MergeGate is the merge gate's judgment of a job's pull request.

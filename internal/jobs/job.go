@@ -37,6 +37,16 @@ func (s State) Active() bool { return s == Working || s == Waiting || s == PRRea
 // so it cannot run again yet. A job's turn lasts until it leaves these states.
 func (s State) InTurn() bool { return s == Working || s == Waiting }
 
+// MergedBy says who merged a job's pull request.
+type MergedBy string
+
+const (
+	// MergedByJidoka is Jidoka's own merge, once its checks passed.
+	MergedByJidoka MergedBy = "jidoka"
+	// MergedByPerson is a person's merge from Jidoka's web app.
+	MergedByPerson MergedBy = "person"
+)
+
 // PRState is what Jidoka last read of a job's pull request.
 type PRState string
 
@@ -115,7 +125,18 @@ type Job struct {
 	PRStateAt  *time.Time `json:"pr_state_at,omitempty"`
 	PROpenedAt *time.Time `json:"-"`
 	MergedAt   *time.Time `json:"merged_at,omitempty"`
-	Reviews    *Reviews   `json:"-"`
+	// MergedBy is who merged the pull request: MergedByJidoka for Jidoka's own
+	// merge after the merge gate and the checks passed, MergedByPerson for a
+	// person merging from the web app, and empty for any other merge, such as
+	// one on the forge, and while the pull request is not merged.
+	MergedBy MergedBy `json:"-"`
+	// MergedByUser is the ID of the team member who merged the pull request
+	// from the web app: the one signed in, or the owner of the token used. It is
+	// empty unless MergedBy is MergedByPerson, and for a token that acts for no
+	// one. An ID, not a name, so it still names them after they change their
+	// login, name or email.
+	MergedByUser string   `json:"-"`
+	Reviews      *Reviews `json:"-"`
 
 	// Shipping is what the control plane keeps while it waits for the pull
 	// request's checks, to merge it or report a failed one. Empty when nothing waits.

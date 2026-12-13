@@ -190,7 +190,10 @@ type ChecksSeen struct {
 // a job that has that pull request takes it whatever it is doing, and moves
 // only when Jidoka sees the merge (PRSeen), as after a merge on the forge.
 type Merged struct {
-	By     string
+	By string
+	// User is the ID of the team member By acts for, or empty for a token that
+	// acts for no one.
+	User   string
 	Number int
 	Head   string
 }

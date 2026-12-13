@@ -13,6 +13,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
@@ -68,7 +69,13 @@ func (f *fixture) handOver(t *testing.T, key string, handed runnerv1.Ship) *jido
 
 func (f *fixture) mergePullRequest(t *testing.T, id string) (*jidokav1.Job, error) {
 	t.Helper()
-	response, err := f.jobClient().MergePullRequest(t.Context(), withToken(connect.NewRequest(&jidokav1.MergePullRequestRequest{JobId: id}), f.token))
+	return f.mergePullRequestAs(t, f.token, id)
+}
+
+// mergePullRequestAs merges the job's pull request from Jidoka with token.
+func (f *fixture) mergePullRequestAs(t *testing.T, token, id string) (*jidokav1.Job, error) {
+	t.Helper()
+	response, err := f.jobClient().MergePullRequest(t.Context(), withToken(connect.NewRequest(&jidokav1.MergePullRequestRequest{JobId: id}), token))
 	if err != nil {
 		return nil, err
 	}
@@ -124,6 +131,9 @@ func TestAPersonMergesAPullRequestTheMergeGateHeld(t *testing.T) {
 	detail := f.jobDetail(t, job.Id)
 	if detail.Job.State != jidokav1.JobState_JOB_STATE_DONE || detail.Job.PullRequest.GetState() != jidokav1.PullRequestState_PULL_REQUEST_STATE_MERGED || detail.Hold != "" {
 		t.Fatalf("job = %v, pull request %v, hold %q; want done once its workflow saw the merge", detail.Job.State, detail.Job.PullRequest.GetState(), detail.Hold)
+	}
+	if by := detail.Job.PullRequest.GetMergedBy(); by != "" {
+		t.Fatalf("merged by = %q, want no one for a token that acts for no team member", by)
 	}
 	if !slices.ContainsFunc(detail.History, func(entry *jidokav1.HistoryEntry) bool {
 		return entry.Kind == jidokav1.HistoryKind_HISTORY_KIND_COMMENT && entry.Author == "runner-1" && entry.Body == "Merged pull request #7."
@@ -228,5 +238,67 @@ func TestTheHoldIsWhatJidokaSaidLast(t *testing.T) {
 	waiting.Shipping = `{"head":"abc"}`
 	if got := holdOf(waiting, looked); got != "" {
 		t.Fatalf("hold = %q for a pull request that waits for its checks", got)
+	}
+}
+
+// A team member who merges a pull request from Jidoka is kept by their ID, so
+// the pull request names them by the GitHub login they have when it is read,
+// not the one they had when they merged it, and not by their token's name.
+func TestAPullRequestNamesTheTeamMemberWhoMergedIt(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	alice, err := f.identity.ResolveGitHubLogin(ctx, identity.GitHubProfile{ID: "1", Login: "alice", PrimaryEmail: "alice@example.com", VerifiedEmails: []string{"alice@example.com"}}, "github-id:1", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, err := f.identity.CreateScopedToken(ctx, "alice-laptop", identity.RoleOperator, identity.ScopeAll, identity.Maker{UserID: alice.User.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	job := f.handOver(t, "merge:member", highRisk)
+	if _, err := f.mergePullRequestAs(t, token, job.Id); err != nil {
+		t.Fatal(err)
+	}
+	advance(t, f.server.engine, job.Id)
+	record, err := f.store.Job(ctx, job.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if record.MergedBy != jobs.MergedByPerson || record.MergedByUser != alice.User.ID {
+		t.Fatalf("merged by %q, user %q; want a person, team member %q", record.MergedBy, record.MergedByUser, alice.User.ID)
+	}
+	if by := f.jobDetail(t, job.Id).Job.PullRequest.GetMergedBy(); by != "alice" {
+		t.Fatalf("merged by = %q, want alice", by)
+	}
+
+	if _, err := f.identity.ResolveGitHubLogin(ctx, identity.GitHubProfile{ID: "1", Login: "alice-renamed"}, "github-id:1", ""); err != nil {
+		t.Fatal(err)
+	}
+	if by := f.jobDetail(t, job.Id).Job.PullRequest.GetMergedBy(); by != "alice-renamed" {
+		t.Fatalf("merged by = %q after alice renamed her account, want alice-renamed", by)
+	}
+}
+
+// A job's pull request says who merged it: Jidoka, the team member who merged
+// it from Jidoka, by their login or else their email, or no one for a merge on
+// the forge or by a token that acts for no team member.
+func TestAPullRequestSaysWhoMergedIt(t *testing.T) {
+	members := memberNames([]identity.User{
+		{ID: "u-ana", Accounts: []identity.ForgeAccount{{Host: identity.GitHubHost, ID: "1", Login: "ana"}}, Email: "ana@example.com"},
+		{ID: "u-bo", Email: "bo@example.com"},
+	})
+	for _, test := range []struct {
+		job  jobs.Job
+		want string
+	}{
+		{jobs.Job{MergedBy: jobs.MergedByJidoka}, "jidoka"},
+		{jobs.Job{MergedBy: jobs.MergedByPerson, MergedByUser: "u-ana"}, "ana"},
+		{jobs.Job{MergedBy: jobs.MergedByPerson, MergedByUser: "u-bo"}, "bo@example.com"},
+		{jobs.Job{MergedBy: jobs.MergedByPerson}, ""},
+		{jobs.Job{}, ""},
+	} {
+		if got := mergedBy(test.job, members); got != test.want {
+			t.Errorf("mergedBy(%q, %q) = %q, want %q", test.job.MergedBy, test.job.MergedByUser, got, test.want)
+		}
 	}
 }

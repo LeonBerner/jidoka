@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/engine"
+	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/insights"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
@@ -162,8 +164,12 @@ func (a jobAPI) ListJobs(ctx context.Context, request *connect.Request[jidokav1.
 	if page.DoneLimit != nil {
 		response.DoneLimit = new(int32(*page.DoneLimit))
 	}
+	members, err := s.mergers(ctx, page.Jobs...)
+	if err != nil {
+		return nil, apiError(err)
+	}
 	for _, record := range page.Jobs {
-		response.Jobs = append(response.Jobs, s.jobMessage(record, jobStateOf(record.State, running[record.ID]), effectiveRunsOnFrom(loaded, record)))
+		response.Jobs = append(response.Jobs, s.jobMessage(record, jobStateOf(record.State, running[record.ID]), effectiveRunsOnFrom(loaded, record), members))
 	}
 	return connect.NewResponse(response), nil
 }
@@ -195,9 +201,13 @@ func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.Ge
 	if err != nil {
 		return nil, apiError(err)
 	}
+	members, err := s.mergers(ctx, record)
+	if err != nil {
+		return nil, apiError(err)
+	}
 	loaded := s.factoryForJob(ctx, record, history)
 	response := &jidokav1.GetJobResponse{
-		Job:      s.jobMessage(record, jobStateOf(record.State, anyRunning(history)), effectiveRunsOnFrom(loaded, record)),
+		Job:      s.jobMessage(record, jobStateOf(record.State, anyRunning(history)), effectiveRunsOnFrom(loaded, record), members),
 		Figures:  figuresMessage(figures),
 		Steps:    pipelineSteps(pipelineStepsFrom(loaded, record.Agent, record.Harness, record.Model)),
 		Children: children,
@@ -429,7 +439,11 @@ func (s *Server) jobFor(ctx context.Context, record jobstore.Job) (*jidokav1.Job
 	if err != nil {
 		return nil, err
 	}
-	return s.jobMessage(record, jobStateOf(record.State, anyRunning(history)), effectiveRunsOnFrom(s.factoryForJob(ctx, record, history), record)), nil
+	members, err := s.mergers(ctx, record)
+	if err != nil {
+		return nil, err
+	}
+	return s.jobMessage(record, jobStateOf(record.State, anyRunning(history)), effectiveRunsOnFrom(s.factoryForJob(ctx, record, history), record), members), nil
 }
 
 func anyRunning(history []runstore.Run) bool {
@@ -441,7 +455,9 @@ func anyRunning(history []runstore.Run) bool {
 	return false
 }
 
-func (s *Server) jobMessage(record jobstore.Job, state jidokav1.JobState, runsOn []string) *jidokav1.Job {
+// jobMessage is the API's job for record. members names the team members by
+// ID, as mergers does, to say who merged its pull request.
+func (s *Server) jobMessage(record jobstore.Job, state jidokav1.JobState, runsOn []string, members map[string]string) *jidokav1.Job {
 	job := &jidokav1.Job{
 		Id:         record.ID,
 		Title:      record.Title,
@@ -480,6 +496,7 @@ func (s *Server) jobMessage(record jobstore.Job, state jidokav1.JobState, runsOn
 			StateChangedAt: timestampPointer(record.PRStateAt),
 			Url:            s.state().forges.PRURL(record.Repo, record.PRNumber),
 			WaitsForChecks: isWaitingForCI(record),
+			MergedBy:       mergedBy(record.Job, members),
 		}
 	}
 	if record.MergeGateDecision != "" || record.MergeGateRisk != "" || record.MergeGateReason != "" {
@@ -490,6 +507,47 @@ func (s *Server) jobMessage(record jobstore.Job, state jidokav1.JobState, runsOn
 		}
 	}
 	return job
+}
+
+// mergedBy is who merged the job's pull request, as PullRequest.merged_by
+// says: "jidoka", the team member who merged it as members names them, or
+// empty when Jidoka cannot tell.
+func mergedBy(job jobs.Job, members map[string]string) string {
+	switch job.MergedBy {
+	case jobs.MergedByJidoka:
+		return "jidoka"
+	case jobs.MergedByPerson:
+		return members[job.MergedByUser]
+	}
+	return ""
+}
+
+// mergers names, by ID, the team members who merged the pull requests of
+// records from Jidoka. It reads the team only when one of them did.
+func (s *Server) mergers(ctx context.Context, records ...jobstore.Job) (map[string]string, error) {
+	if !slices.ContainsFunc(records, func(record jobstore.Job) bool { return record.MergedByUser != "" }) {
+		return nil, nil
+	}
+	users, err := s.identity.ListUsers(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return memberNames(users), nil
+}
+
+// memberNames names each team member by ID as the API names them: their
+// GitHub login, or their email when they have none. Both are read now, so a
+// member who changed theirs shows the one they have.
+func memberNames(users []identity.User) map[string]string {
+	names := make(map[string]string, len(users))
+	for _, user := range users {
+		name := user.GitHubLogin()
+		if name == "" {
+			name = user.Email
+		}
+		names[user.ID] = name
+	}
+	return names
 }
 
 // isWaitingForCI reports whether a pr_ready job is waiting on CI checks to

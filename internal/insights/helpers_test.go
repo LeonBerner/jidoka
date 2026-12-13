@@ -118,3 +118,44 @@ func (e runEnd) ended() jobs.RunEnded {
 	}
 	return ended
 }
+
+// mergeBy merges the pull request of a job that waits for a person, as who
+// did: Jidoka after the checks passed (the job's run handed it over with a
+// shipping watch), a person from the web app, or the forge
+// alone. Jidoka sees a merge of the other two afterwards, as on the forge.
+func mergeBy(t *testing.T, store fixture, job jobstore.Job, who jobs.MergedBy, at time.Time) {
+	t.Helper()
+	ctx := t.Context()
+	switch who {
+	case jobs.MergedByPerson:
+		if _, err := store.RecordMerge(ctx, job.ID, "alice", "u-alice", openJob(t, store, job.ID).PRNumber, "abc123"); err != nil {
+			t.Fatal(err)
+		}
+	case jobs.MergedByJidoka:
+		listed := openJob(t, store, job.ID)
+		if _, taken, err := store.SetShipping(ctx, listed, jobstore.Shipped{Merged: true, At: at}); err != nil || !taken {
+			t.Fatalf("Jidoka's merge taken = %v, err = %v", taken, err)
+		}
+		return
+	}
+	listed := openJob(t, store, job.ID)
+	if _, _, err := store.SetPRState(ctx, listed, jobstore.PRUpdate{Number: listed.PRNumber, State: jobs.PRMerged, At: at, Reviews: &jobs.Reviews{}}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// openJob is a job as the pull request watcher lists it.
+func openJob(t *testing.T, store fixture, id string) jobstore.Job {
+	t.Helper()
+	listed, err := store.JobsWithOpenPRs(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, job := range listed {
+		if job.ID == id {
+			return job
+		}
+	}
+	t.Fatalf("job %s has no open pull request", id)
+	return jobstore.Job{}
+}
