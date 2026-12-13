@@ -318,6 +318,7 @@ func (s *Server) automationMessages(ctx context.Context) ([]*jidokav1.Automation
 	for _, user := range users {
 		logins[user.ID] = user.GitHubLogin()
 	}
+	members := memberNames(users)
 	loaded := s.state().factory
 	automations := make([]*jidokav1.Automation, 0, len(statuses))
 	for _, status := range statuses {
@@ -341,7 +342,7 @@ func (s *Server) automationMessages(ctx context.Context) ([]*jidokav1.Automation
 			Paused:    status.Paused,
 		}
 		if last := status.LastJob; last != nil {
-			job := s.jobMessage(last.Job, jobStateOf(last.Job.State, running[last.ID]), effectiveRunsOnFrom(loaded, last.Job))
+			job := s.jobMessage(last.Job, jobStateOf(last.Job.State, running[last.ID]), effectiveRunsOnFrom(loaded, last.Job), members)
 			automation.LastJob = &jidokav1.LastJob{Job: job, Outcome: last.Outcome}
 		}
 		automations = append(automations, automation)

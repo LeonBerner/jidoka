@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { child, historyEntry, HistoryKind, job, JobState, MergeDecision, MergeRisk, PullRequestState, runner, runnerJob } from "./test-fixtures";
-import { childState, failureReason, formatDuration, isFinished, jobsAtOnce, jobState, linkParts, mergeGate, mergeGateDecision, mergeGateRisk, noPullRequest, prChip, prLink, prState, prSummary, runningJobs, sourceLabel, sourceLink, sourceLinkText, stateLabels } from "@/jobs";
+import { childState, failureReason, formatDuration, isFinished, jobsAtOnce, jobState, linkParts, mergedBy, mergeGate, mergeGateDecision, mergeGateRisk, noPullRequest, prChip, prLink, prState, prSummary, runningJobs, sourceLabel, sourceLink, sourceLinkText, stateLabels } from "@/jobs";
 
 test("job states read as the UI's job states, keeping waiting and pr_ready distinct from done", () => {
   expect(jobState(job({ state: JobState.QUEUED }))).toBe("queued");
@@ -55,6 +55,14 @@ test("a job's pull request says whether it is open, merged or closed", () => {
   expect(prSummary(pr(PullRequestState.MERGED))).toBe("#4 · Merged");
   expect(prSummary(pr(PullRequestState.UNSPECIFIED))).toBe("#4");
   expect(prSummary(job())).toBe("");
+});
+
+test("a merged pull request says who merged it, when Jidoka knows", () => {
+  const merged = (mergedBy: string) => job({ pullRequest: { number: 4, state: PullRequestState.MERGED, mergedBy } });
+  expect(mergedBy(merged("jidoka"))).toBe("Jidoka");
+  expect(mergedBy(merged("ana"))).toBe("ana");
+  expect(mergedBy(merged(""))).toBe("");
+  expect(mergedBy(job())).toBe("");
 });
 
 test("a job that ended without a pull request has none, not none yet", () => {

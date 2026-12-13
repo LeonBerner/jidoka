@@ -38,7 +38,10 @@ type Facts struct {
 	PROpenedAt    *time.Time
 	FirstReviewAt *time.Time
 	MergedAt      *time.Time
-	PRState       jobs.PRState
+	// MergedBy says who merged the pull request. It is empty for a merge Jidoka
+	// did not see made by itself or from its web app, such as one on the forge.
+	MergedBy jobs.MergedBy
+	PRState  jobs.PRState
 	// HumanReviews counts the reviews people left on the pull request.
 	HumanReviews int
 	// HumanCommits counts the commits people added to the job's branch. It is
@@ -63,6 +66,7 @@ func newFacts(row factsRow) Facts {
 		PROpenedAt:     database.ParseTime(row.PrOpenedAt),
 		FirstReviewAt:  database.ParseTime(row.FirstReviewAt),
 		MergedAt:       database.ParseTime(row.MergedAt),
+		MergedBy:       jobs.MergedBy(row.MergedBy),
 		PRState:        jobs.PRState(row.PrState.String),
 		HumanReviews:   int(row.HumanReviews.Int64),
 		StewardRetries: int(row.StewardRetries),
