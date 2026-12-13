@@ -57,8 +57,8 @@ that a download was built by this repository's release workflow:
 
 <!-- x-release-please-start-version -->
 ```sh
-gh attestation verify jidoka_0.5.0_linux_amd64.tar.gz --repo LeonBerner/jidoka
-gh attestation verify oci://ghcr.io/leonberner/jidoka:v0.5.0 --repo LeonBerner/jidoka
+gh attestation verify jidoka_0.6.0_linux_amd64.tar.gz --repo LeonBerner/jidoka
+gh attestation verify oci://ghcr.io/leonberner/jidoka:v0.6.0 --repo LeonBerner/jidoka
 ```
 <!-- x-release-please-end -->
 
@@ -69,7 +69,7 @@ checksums are signed with Jidoka's release key, and refuses an older release unl
 <!-- x-release-please-start-version -->
 ```sh
 jidoka update                   # latest release (alias: jidoka upgrade)
-jidoka update --version=v0.5.0  # a specific release
+jidoka update --version=v0.6.0  # a specific release
 ```
 <!-- x-release-please-end -->
 

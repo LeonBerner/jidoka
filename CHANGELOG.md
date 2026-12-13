@@ -2,6 +2,18 @@
 
 Every release of Jidoka, newest first. Release-please writes each section from the Conventional Commit titles of the pull requests merged since the last release.
 
+## [0.6.0](https://github.com/LeonBerner/jidoka/compare/v0.5.0...v0.6.0) (2026-12-13)
+
+
+### Features
+
+* **eval:** judge evals by the held-out tests of the jobs they replay ([#408](https://github.com/LeonBerner/jidoka/issues/408)) ([1a1addc](https://github.com/LeonBerner/jidoka/commit/1a1addcef85ff6dfd9eaa4f3d3efb7cebcf14da5))
+
+
+### Fixes
+
+* **eval:** show an eval job's agent no history after its base commit ([#407](https://github.com/LeonBerner/jidoka/issues/407)) ([6a7e355](https://github.com/LeonBerner/jidoka/commit/6a7e355f6a5b6d1b745c5f0ebfd89fc04f80bfdf))
+
 ## [0.5.0](https://github.com/LeonBerner/jidoka/compare/v0.4.0...v0.5.0) (2026-12-13)
 
 
