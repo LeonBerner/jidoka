@@ -26,6 +26,8 @@ type Step struct {
 	Calls  []string
 	// NextNumber numbers the next pull request CreatePR opens.
 	NextNumber int
+	// Default is the repository's default branch, main when empty.
+	Default string
 }
 
 var _ forge.Step = (*Step)(nil)
@@ -54,6 +56,16 @@ func (s *Step) BranchPR(_ context.Context, _ forge.RepoRef, branch string) (*for
 	found.Comments = slices.Clone(s.PR.Comments)
 	found.Labels = slices.Clone(s.PR.Labels)
 	return &found, nil
+}
+
+func (s *Step) DefaultBranch(_ context.Context, _ forge.RepoRef) (string, error) {
+	if err := s.record("default-branch"); err != nil {
+		return "", err
+	}
+	if s.Default == "" {
+		return "main", nil
+	}
+	return s.Default, nil
 }
 
 func (s *Step) CreatePR(_ context.Context, repo forge.RepoRef, change forge.PRChange) (string, error) {

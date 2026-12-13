@@ -31,6 +31,7 @@ func stepOnBranch(t *testing.T) {
 	t.Setenv("JIDOKA_FORGE_API_URL", "")
 	t.Setenv("JIDOKA_BASE_BRANCH", "")
 	t.Setenv("JIDOKA_DIR", "")
+	t.Setenv("JIDOKA_ISSUE", "")
 }
 
 func TestPROpenOpensThenUpdatesTheBranchsPullRequest(t *testing.T) {
@@ -184,5 +185,72 @@ func TestStepCommandsNeedAForgeTheyCanReach(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// When the job works on an issue, jidoka pr open links the pull request to it with a line
+// the forge or Linear reads, before the route, unless the body already closes it. Only a
+// merge into the default branch closes an issue, so a pull request into another branch only
+// names it.
+func TestPROpenLinksThePullRequestToItsIssue(t *testing.T) {
+	const route = `{"playbook":"bug-fix","reason":"The export dropped its last row.","checks":["go test ./..."]}`
+	const routeSection = "## Route\n\nFollowed the **Bug fix** playbook: The export dropped its last row.\n\n- **Principles:** none\n- **Checks:** `go test ./...`\n"
+	for _, test := range []struct {
+		name, issue, base, body, want string
+	}{
+		{name: "an issue", issue: "#12", body: "Fixes the export.\n", want: "Fixes the export.\n\nCloses #12\n\n" + routeSection},
+		{name: "a body that closes it", issue: "#12", body: "Fixes the export.\n\nfixes: #12\n", want: "Fixes the export.\n\nfixes: #12\n\n" + routeSection},
+		{name: "another branch", issue: "#12", base: "release/1.2", body: "Fixes the export.\n", want: "Fixes the export.\n\nPart of #12\n\n" + routeSection},
+		{name: "the default branch by name", issue: "#12", base: "main", body: "Fixes the export.\n", want: "Fixes the export.\n\nCloses #12\n\n" + routeSection},
+		{name: "a Linear issue", issue: "ENG-123", base: "release/1.2", body: "Fixes the export.\n", want: "Fixes the export.\n\nFixes ENG-123\n\n" + routeSection},
+		{name: "no issue", body: "Fixes the export.\n", want: "Fixes the export.\n\n" + routeSection},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			github := fakegh.Install(t, "jidoka-bot")
+			stepOnBranch(t)
+			control := t.TempDir()
+			t.Setenv("JIDOKA_DIR", control)
+			t.Setenv("JIDOKA_ISSUE", test.issue)
+			t.Setenv("JIDOKA_BASE_BRANCH", test.base)
+			if err := os.WriteFile(filepath.Join(control, "route.json"), []byte(route), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			// The second pr open updates the pull request the first opened, and keeps the line.
+			for range 2 {
+				var stdout, stderr bytes.Buffer
+				if code := Execute(t.Context(), []string{"pr", "open", "--title", "Fix the export", "--body-file", "-"}, strings.NewReader(test.body), &stdout, &stderr, "test"); code != 0 {
+					t.Fatalf("code = %d, stderr = %q", code, stderr.String())
+				}
+				if body := github.PRBody(7); body != test.want {
+					t.Fatalf("body =\n%s\nwant\n%s", body, test.want)
+				}
+			}
+		})
+	}
+}
+
+// When the forge cannot say which branch is the default, a pull request into another branch
+// names its issue without closing it, and the step says why.
+func TestPROpenNamesTheIssueWhenTheDefaultBranchIsUnknown(t *testing.T) {
+	server := fakeforgejo.New(t, "step-token", fakeforgejo.User{Login: "jidoka"})
+	app := server.AddRepo("owner", "app")
+	stepOnBranch(t)
+	t.Setenv("JIDOKA_REPO", "forgejo.test/owner/app")
+	t.Setenv("JIDOKA_FORGE_KIND", "forgejo")
+	t.Setenv("JIDOKA_FORGE_API_URL", server.APIURL())
+	t.Setenv("JIDOKA_ISSUE", "#3")
+	t.Setenv("JIDOKA_BASE_BRANCH", "main")
+	server.Update(func() { app.DefaultBranch = "" })
+	var stdout, stderr bytes.Buffer
+	if code := Execute(t.Context(), []string{"pr", "open", "--title", "T", "--body-file", "-"}, strings.NewReader("B"), &stdout, &stderr, "test"); code != 0 {
+		t.Fatalf("code = %d, stderr = %q", code, stderr.String())
+	}
+	server.Read(func() {
+		if len(app.Pulls) != 1 || app.Pulls[0].Body != "B\n\nPart of #3\n" {
+			t.Fatalf("pulls = %+v", app.Pulls)
+		}
+	})
+	if !strings.Contains(stderr.String(), "read the default branch of forgejo.test/owner/app") {
+		t.Fatalf("stderr = %q", stderr.String())
 	}
 }

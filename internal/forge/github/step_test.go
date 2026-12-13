@@ -142,3 +142,15 @@ func TestStepClonesTheRepository(t *testing.T) {
 		t.Fatalf("calls = %q", calls)
 	}
 }
+
+func TestStepReadsTheDefaultBranch(t *testing.T) {
+	github := fakegh.Install(t, "jidoka-bot")
+	github.SetRepository(map[string]any{"default_branch": "trunk"})
+	branch, err := NewStep("token").DefaultBranch(t.Context(), repo)
+	if err != nil || branch != "trunk" {
+		t.Fatalf("DefaultBranch = %q, %v", branch, err)
+	}
+	if calls := github.Calls(); len(calls) != 1 || calls[0] != "api --method GET repos/owner/repo" {
+		t.Fatalf("calls = %q", calls)
+	}
+}

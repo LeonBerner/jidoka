@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -83,7 +84,10 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 		Short: "Open or update the pull request for the current branch and print its URL",
 		Long: "Open a ready-for-review pull request from the current branch into $JIDOKA_BASE_BRANCH, or the repository's " +
 			"default branch when it is empty, and print its URL. When the branch already has an open pull request, its " +
-			"title, body and base are updated instead, so running it again never opens a second one. When the agent wrote " +
+			"title, body and base are updated instead, so running it again never opens a second one. When the job works " +
+			"on an issue, $JIDOKA_ISSUE, the body gets the line that links the pull request to it, unless it already closes " +
+			"it: Closes #12, so the forge closes the issue on merge, Part of #12 when the pull request does not merge into " +
+			"the default branch, whose merges alone close issues, and Fixes ENG-123 for a Linear issue. When the agent wrote " +
 			"$JIDOKA_DIR/route.json, the body ends with that route: the playbook it followed, why, the principles that " +
 			"changed a decision and the checks it ran. When the route lists screens, their screenshots in " +
 			"$JIDOKA_DIR/" + ship.ScreenshotsDir + "/ are force-pushed to the ref " + ship.ScreenshotsRef("$JIDOKA_JOB_ID") +
@@ -98,6 +102,7 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			body = linkIssue(command.Context(), host, repo, body, options.stderr)
 			control := os.Getenv("JIDOKA_DIR")
 			body = ship.AddScreenshots(command.Context(), body, ship.ScreenshotOptions{
 				Git:     runGit,
@@ -130,6 +135,26 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 	_ = open.MarkFlagRequired("body-file")
 	pr.AddCommand(open)
 	return pr
+}
+
+// linkIssue ends body with the line that links the pull request to $JIDOKA_ISSUE, the issue
+// the job works on. Only a merge into the default branch closes an issue, so a pull request
+// on the forge into $JIDOKA_BASE_BRANCH asks it which branch that is, and links the issue without
+// closing it when the forge cannot say.
+func linkIssue(ctx context.Context, host forge.Step, repo forge.RepoRef, body string, log io.Writer) string {
+	issue := strings.TrimSpace(os.Getenv("JIDOKA_ISSUE"))
+	if issue == "" {
+		return body
+	}
+	toDefault := true
+	if base := os.Getenv("JIDOKA_BASE_BRANCH"); base != "" && strings.Contains(issue, "#") {
+		defaultBranch, err := host.DefaultBranch(ctx, repo)
+		if err != nil {
+			fmt.Fprintf(log, "jidoka: read the default branch of %s: %v; the pull request names %s without closing it\n", repo, err, issue)
+		}
+		toDefault = err == nil && base == defaultBranch
+	}
+	return ship.LinkIssue(body, issue, repo.Path(), toDefault)
 }
 
 func readBody(path string, options *commandOptions) (string, error) {

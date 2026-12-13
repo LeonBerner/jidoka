@@ -165,3 +165,12 @@ func TestStepEnsuresALabelOnce(t *testing.T) {
 		t.Fatalf("PRURL = %q", url)
 	}
 }
+
+func TestStepReadsTheDefaultBranch(t *testing.T) {
+	server, app := newServer(t)
+	server.Update(func() { app.DefaultBranch = "trunk" })
+	branch, err := NewStep(server.APIURL(), token).DefaultBranch(t.Context(), repo)
+	if err != nil || branch != "trunk" {
+		t.Fatalf("DefaultBranch = %q, %v", branch, err)
+	}
+}

@@ -69,6 +69,17 @@ func (s *Step) BranchPR(ctx context.Context, repo forge.RepoRef, branch string) 
 	return pr, nil
 }
 
+func (s *Step) DefaultBranch(ctx context.Context, repo forge.RepoRef) (string, error) {
+	settings, err := s.client.repository(ctx, repo)
+	if err != nil {
+		return "", err
+	}
+	if settings.DefaultBranch == "" {
+		return "", fmt.Errorf("%s has no default branch", repo)
+	}
+	return settings.DefaultBranch, nil
+}
+
 func (s *Step) CreatePR(ctx context.Context, repo forge.RepoRef, change forge.PRChange) (string, error) {
 	base := change.Base
 	if base == "" {
