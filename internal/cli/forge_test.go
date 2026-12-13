@@ -30,6 +30,7 @@ func stepOnBranch(t *testing.T) {
 	t.Setenv("JIDOKA_FORGE_TOKEN", "step-token")
 	t.Setenv("JIDOKA_FORGE_API_URL", "")
 	t.Setenv("JIDOKA_BASE_BRANCH", "")
+	t.Setenv("JIDOKA_ISSUE", "")
 	t.Setenv("JIDOKA_DIR", "")
 }
 
@@ -83,6 +84,48 @@ func TestPROpenEndsTheBodyWithTheRoute(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			if code := Execute(t.Context(), []string{"pr", "open", "--title", "Fix the export", "--body-file", "-"}, strings.NewReader("## Summary\n\nFixes the export.\n"), &stdout, &stderr, "test"); code != 0 {
 				t.Fatalf("code = %d, stderr = %q", code, stderr.String())
+			}
+			if body := github.PRBody(7); body != test.want {
+				t.Fatalf("body =\n%s\nwant\n%s", body, test.want)
+			}
+		})
+	}
+}
+
+// A job that works on an issue gets a pull request whose body links it, in
+// the words its forge or tracker reads, before the route; a body that already
+// links it is left alone.
+func TestPROpenLinksTheJobsIssueBeforeTheRoute(t *testing.T) {
+	route := `{"playbook":"bug-fix","reason":"The export dropped its last row."}`
+	section := "## Route\n\nFollowed the **Bug fix** playbook: The export dropped its last row.\n\n- **Principles:** none\n- **Checks:** none\n"
+	for _, test := range []struct {
+		name, issue, base, body, want string
+	}{
+		{name: "no issue", body: "Fixes the export.\n", want: "Fixes the export.\n\n" + section},
+		{name: "an issue", issue: "#12", body: "Fixes the export.\n", want: "Fixes the export.\n\nCloses #12\n\n" + section},
+		{name: "already closed", issue: "#12", body: "Fixes the export.\n\nfixes: #12\n", want: "Fixes the export.\n\nfixes: #12\n\n" + section},
+		{name: "another issue closed", issue: "#12", body: "Resolves #123\n", want: "Resolves #123\n\nCloses #12\n\n" + section},
+		{name: "another base", issue: "#12", base: "release/1.2", body: "Fixes the export.\n", want: "Fixes the export.\n\nPart of #12\n\n" + section},
+		{name: "another repository", issue: "owner/other#12", body: "Fixes the export.\n", want: "Fixes the export.\n\nCloses owner/other#12\n\n" + section},
+		{name: "Linear", issue: "ENG-123", body: "Fixes the export.\n", want: "Fixes the export.\n\nFixes ENG-123\n\n" + section},
+		{name: "Linear already linked", issue: "ENG-123", body: "Completes ENG-123.\n", want: "Completes ENG-123.\n\n" + section},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			github := fakegh.Install(t, "jidoka-bot")
+			stepOnBranch(t)
+			control := t.TempDir()
+			t.Setenv("JIDOKA_DIR", control)
+			t.Setenv("JIDOKA_ISSUE", test.issue)
+			t.Setenv("JIDOKA_BASE_BRANCH", test.base)
+			if err := os.WriteFile(filepath.Join(control, "route.json"), []byte(route), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			// Opening it again, as a later run does, keeps the one line.
+			for range 2 {
+				var stdout, stderr bytes.Buffer
+				if code := Execute(t.Context(), []string{"pr", "open", "--title", "Fix the export", "--body-file", "-"}, strings.NewReader(test.body), &stdout, &stderr, "test"); code != 0 {
+					t.Fatalf("code = %d, stderr = %q", code, stderr.String())
+				}
 			}
 			if body := github.PRBody(7); body != test.want {
 				t.Fatalf("body =\n%s\nwant\n%s", body, test.want)
