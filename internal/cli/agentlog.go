@@ -17,7 +17,7 @@ func newAgentLogCommand(options *commandOptions) *cobra.Command {
 		Use:   "agent-log -- <command> [args...]",
 		Short: "Run an agent and print its progress as readable lines",
 		Long: "Run an agent and print its progress as it works. Claude Code's stream-json output becomes one line per message or action; other output passes through. " +
-			"Inside a step, the tokens and cost the agent reports are written to the control directory for the runner to record. It exits with the agent's exit code.",
+			"Inside a step, the tokens and cost the agent reports are written to the control directory for the runner to record. It exits with the agent's exit code, or 1 when Claude Code exits 0 after stopping background work the agent started.",
 		Args:               cobra.MinimumNArgs(1),
 		DisableFlagParsing: false,
 		RunE: func(command *cobra.Command, args []string) error {
