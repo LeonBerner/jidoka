@@ -7,8 +7,12 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
+
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
 const stream = `{"type":"system","subtype":"init","model":"claude-sonnet","cwd":"/work"}
@@ -204,4 +208,122 @@ func TestAgyFormatTurnsFileLinksIntoPathsInACutOffAnswer(t *testing.T) {
 	if want := "Changing [retry.go](internal/retry.go)\n"; out.String() != want {
 		t.Fatalf("got %q, want %q", out.String(), want)
 	}
+}
+
+// A background subagent that Claude Code stopped after the last turn did not
+// do its work, though Claude Code exits 0, so the step fails and says why.
+func TestFormatFailsBackgroundWorkClaudeStopped(t *testing.T) {
+	var out bytes.Buffer
+	usage, err := Format(fixture(t, "claude-background-stopped.jsonl"), &out, "/work")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := strings.Join([]string{
+		"Claude Code started with claude-opus-5-5",
+		"I'll hand the change to a subagent.",
+		ActionPrefix + "Start a background subagent: Implement the retry",
+		ActionPrefix + "Run sleep 600",
+		"Started the subagent; it will commit when it is done.",
+		"Finished after 2 turns in 9s, $0.12",
+		`Stopped: background subagent "Implement the retry" did not finish`,
+		"",
+	}, "\n")
+	if out.String() != want {
+		t.Fatalf("got:\n%s\nwant:\n%s", out.String(), want)
+	}
+	if usage == nil || len(usage.Unfinished) != 1 || usage.Tokens != 2150 {
+		t.Fatalf("usage = %+v", usage)
+	}
+}
+
+// Background work that ended before the last turn leaves the step to its
+// exit code. One that failed is the agent's to handle, so it only shows, and
+// the last of the results is the run's summary and usage.
+func TestFormatPassesBackgroundWorkThatEnded(t *testing.T) {
+	var out bytes.Buffer
+	usage, err := Format(fixture(t, "claude-background-completed.jsonl"), &out, "/work")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := strings.Join([]string{
+		"Claude Code started with claude-opus-5-5",
+		ActionPrefix + "Start a background subagent: Implement the retry",
+		ActionPrefix + "Start a background subagent: Update the docs",
+		"Both subagents are running.",
+		"Finished after 2 turns in 8s, $0.10",
+		`  failed: background subagent "Update the docs"`,
+		"The retry is committed. The docs subagent failed, so I updated docs/upload.md myself.",
+		"Finished after 4 turns in 4m20s, $0.90",
+		"",
+	}, "\n")
+	if out.String() != want {
+		t.Fatalf("got:\n%s\nwant:\n%s", out.String(), want)
+	}
+	if usage == nil || len(usage.Unfinished) != 0 || usage.Tokens != 9730 || usage.Cost != 0.9 || *usage.Output != 200 {
+		t.Fatalf("usage = %+v", usage)
+	}
+}
+
+// A background task that never ended, as when Claude Code exits without a
+// word on it, did not finish either. A foreground one ends with its call, so
+// only a background one counts, however it got there.
+func TestFormatFailsBackgroundWorkThatNeverEnded(t *testing.T) {
+	stream := `{"type":"system","subtype":"task_started","task_id":"a1","description":"Look around","task_type":"local_agent","is_backgrounded":false}
+{"type":"system","subtype":"task_started","task_id":"b1","tool_use_id":"toolu_9","description":"Run the e2e tests","task_type":"local_bash","is_backgrounded":false}
+{"type":"system","subtype":"task_updated","task_id":"b1","patch":{"is_backgrounded":true}}
+{"type":"result","subtype":"success","num_turns":1,"duration_ms":1000,"usage":{"input_tokens":3}}
+`
+	var out bytes.Buffer
+	usage, err := Format(strings.NewReader(stream), &out, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "Finished after 1 turns in 1s\nStopped: background shell \"Run the e2e tests\" did not finish\n"; out.String() != want {
+		t.Fatalf("got %q, want %q", out.String(), want)
+	}
+	if usage == nil || !slices.Equal(usage.Unfinished, []string{`background shell "Run the e2e tests"`}) {
+		t.Fatalf("usage = %+v", usage)
+	}
+}
+
+// Claude Code exits 0 after it stops background work, and the step fails,
+// with the agent's end still in usage.json.
+func TestRunFailsAnAgentWhoseBackgroundWorkWasStopped(t *testing.T) {
+	path, err := filepath.Abs(filepath.Join("testdata", "claude-background-stopped.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	usagePath := filepath.Join(t.TempDir(), UsageFile)
+	recordAgent(usagePath, runnerv1.Agent{Name: "implement", Harness: "claude"}, steppingClock())
+	var out bytes.Buffer
+	code, err := run(t.Context(), Format, []string{"sh", "-c", `cat "$0"; exit 0`, path}, nil, strings.NewReader(""), &out, io.Discard, usagePath, func() time.Time { return clockStart.Add(time.Minute) })
+	if err != nil || code != 1 {
+		t.Fatalf("code = %d, err = %v", code, err)
+	}
+	if !strings.HasSuffix(out.String(), "\nStopped: background subagent \"Implement the retry\" did not finish\n") {
+		t.Fatalf("stdout = %q", out.String())
+	}
+	usage := readUsage(usagePath)
+	if len(usage.Agents) != 1 || !usage.Agents[0].EndedAt.Equal(clockStart.Add(time.Minute)) || usage.Tokens != 2150 {
+		t.Fatalf("usage = %+v", usage)
+	}
+}
+
+// Claude Code runs with no ceiling on its wait for background work, so the
+// step's own timeouts bound it.
+func TestRunGivesTheAgentItsEnvironment(t *testing.T) {
+	var out bytes.Buffer
+	code, err := run(t.Context(), Format, []string{"sh", "-c", `echo "$CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS $HOME"`}, claudeEnv, strings.NewReader(""), &out, io.Discard, "", time.Now)
+	if err != nil || code != 0 || out.String() != "0 "+os.Getenv("HOME")+"\n" {
+		t.Fatalf("code = %d, err = %v, stdout = %q", code, err, out.String())
+	}
+}
+
+func fixture(t *testing.T, name string) io.Reader {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("testdata", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return bytes.NewReader(data)
 }

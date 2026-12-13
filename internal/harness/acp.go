@@ -71,18 +71,22 @@ const (
 )
 
 // runACP runs one turn through the adapter at program, pointed at the
-// harness's own program at executable when that is set. It writes readable
-// lines to stdout, adds the usage the turn reports to usagePath, when set,
-// and returns 0 when the agent ended its turn, or 1. The adapter's stderr
-// shows only when the turn fails. When ctx ends, the agent is asked to cancel
-// its turn and has acpExitWait to stop before it is killed.
-func runACP(ctx context.Context, adapter acpAdapter, program, executable string, turn Request, stdout, stderr io.Writer, usagePath string, now func() time.Time) (int, error) {
+// harness's own program at executable when that is set, with env added to its
+// environment. It writes readable lines to stdout, adds the usage the turn
+// reports to usagePath, when set, and returns 0 when the agent ended its
+// turn, or 1. The adapter's stderr shows only when the turn fails. When ctx
+// ends, the agent is asked to cancel its turn and has acpExitWait to stop
+// before it is killed.
+func runACP(ctx context.Context, adapter acpAdapter, program, executable string, env []string, turn Request, stdout, stderr io.Writer, usagePath string, now func() time.Time) (int, error) {
 	alive, kill := context.WithCancel(context.WithoutCancel(ctx))
 	defer kill()
 	process := exec.CommandContext(alive, program, adapter.args...)
 	process.WaitDelay = acpExitWait
 	if adapter.executableEnv != "" && executable != "" {
-		process.Env = append(os.Environ(), adapter.executableEnv+"="+executable)
+		env = append(slices.Clip(env), adapter.executableEnv+"="+executable)
+	}
+	if len(env) > 0 {
+		process.Env = append(os.Environ(), env...)
 	}
 	logs := &tail{limit: acpStderrTail}
 	process.Stderr = logs
