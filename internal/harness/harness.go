@@ -52,6 +52,10 @@ type Usage struct {
 	Tools         []runnerv1.ToolCall `json:"-"`
 	ToolsDropped  int                 `json:"-"`
 	EndedAt       time.Time           `json:"-"`
+	// Unfinished names the background work the agent started that its
+	// harness stopped, or that never ended, such as `background subagent
+	// "Fix the retry"`. Run fails an agent that exits 0 with any.
+	Unfinished []string `json:"-"`
 }
 
 // Request is one agent turn: the instructions, the task and the model.
@@ -89,13 +93,22 @@ type Spec struct {
 	// stream. Its program has the harness's name. acp has none: it runs
 	// whatever program its file names through the ACP client.
 	line Harness
+	// env is what the harness's program gets on top of the runner's
+	// environment, on its command line and through its ACP adapter alike.
+	env []string
 }
+
+// claudeEnv lifts Claude Code's ceiling on waiting for background work after
+// its last turn. At the ceiling it stops the work, drops its result and still
+// exits 0, so the step's own idle_timeout and timeout, which say why they
+// stopped it, bound the wait instead.
+var claudeEnv = []string{"CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0"}
 
 // specs are the harnesses Jidoka runs, sorted by name.
 var specs = []Spec{
 	{Name: "acp", CommandRequired: true},
 	{Name: "agy", Title: "Antigravity", line: Agy{}},
-	{Name: "claude", Title: "Claude Code", line: Claude{}},
+	{Name: "claude", Title: "Claude Code", line: Claude{}, env: claudeEnv},
 	{Name: "codex", Title: "Codex", line: Codex{}},
 	{Name: "pi", Title: "Pi", line: Pi{}},
 }
@@ -349,16 +362,21 @@ type Formatter func(r io.Reader, w io.Writer, cwd string) (*Usage, error)
 
 // Run starts command with stdin, formats its stdout onto stdout, and passes
 // its stderr through. It adds the reported usage to usagePath, when the agent
-// reported any and usagePath is set, and returns the command's exit code.
+// reported any and usagePath is set, and returns the command's exit code, or
+// 1 when it exited 0 but the formatter saw background work it did not finish.
 func Run(ctx context.Context, format Formatter, command []string, stdin io.Reader, stdout, stderr io.Writer, usagePath string) (int, error) {
-	return run(ctx, format, command, stdin, stdout, stderr, usagePath, time.Now)
+	return run(ctx, format, command, nil, stdin, stdout, stderr, usagePath, time.Now)
 }
 
-func run(ctx context.Context, format Formatter, command []string, stdin io.Reader, stdout, stderr io.Writer, usagePath string, now func() time.Time) (int, error) {
+// run is Run with env added to the runner's environment.
+func run(ctx context.Context, format Formatter, command, env []string, stdin io.Reader, stdout, stderr io.Writer, usagePath string, now func() time.Time) (int, error) {
 	if len(command) == 0 {
 		return 2, errors.New("name the agent command after --")
 	}
 	process := exec.CommandContext(ctx, command[0], command[1:]...)
+	if len(env) > 0 {
+		process.Env = append(os.Environ(), env...)
+	}
 	process.Stdin = stdin
 	process.Stderr = stderr
 	output, err := process.StdoutPipe()
@@ -384,6 +402,9 @@ func run(ctx context.Context, format Formatter, command []string, stdin io.Reade
 	}
 	if formatErr != nil {
 		return 1, formatErr
+	}
+	if usage != nil && len(usage.Unfinished) > 0 {
+		return 1, nil
 	}
 	return 0, nil
 }

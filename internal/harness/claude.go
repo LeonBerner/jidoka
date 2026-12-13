@@ -40,6 +40,17 @@ type event struct {
 	Message struct {
 		Content []block `json:"content"`
 	} `json:"message"`
+	// task_started, task_updated and task_notification.
+	TaskID         string `json:"task_id"`
+	ToolUseID      string `json:"tool_use_id"`
+	Description    string `json:"description"`
+	TaskType       string `json:"task_type"`
+	IsBackgrounded bool   `json:"is_backgrounded"`
+	Status         string `json:"status"`
+	Patch          struct {
+		Status         string `json:"status"`
+		IsBackgrounded *bool  `json:"is_backgrounded"`
+	} `json:"patch"`
 	IsError    bool    `json:"is_error"`
 	NumTurns   int     `json:"num_turns"`
 	DurationMS int64   `json:"duration_ms"`
@@ -69,10 +80,17 @@ type block struct {
 	IsError   bool            `json:"is_error"`
 }
 
+// formatClaude formats the stream and tracks the tasks it reports. Claude
+// Code can end its last turn while background work runs on, stop that work
+// and still exit 0, so a background task that did not finish gets a Stopped
+// line at the end and goes on the usage's Unfinished. Several results can
+// come, as a task's end can start another turn; the last one is the summary
+// and the usage.
 func formatClaude(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*Usage, error) {
 	var usage *Usage
 	var model string
 	calls := newToolLog(now)
+	tasks := newClaudeTasks()
 	err := eachLine(r, w, cwd, func(line string) ([]string, bool) {
 		var parsed event
 		if json.Unmarshal([]byte(line), &parsed) != nil || !claudeEvents[parsed.Type] {
@@ -81,7 +99,13 @@ func formatClaude(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*
 		if parsed.Type == "system" && parsed.Subtype == "init" && parsed.Model != "" {
 			model = parsed.Model
 		}
+		if parsed.Type == "system" {
+			if lines := tasks.event(parsed); lines != nil {
+				return lines, true
+			}
+		}
 		if parsed.Type == "result" {
+			tasks.result()
 			u := parsed.Usage
 			usage = &Usage{
 				Tokens: u.Input + u.Output + u.CacheCreation + u.CacheRead,
@@ -94,13 +118,26 @@ func formatClaude(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*
 			switch b.Type {
 			case "tool_use":
 				calls.begin(b.ID, b.Name)
+				tasks.call(b)
 			case "tool_result":
 				calls.end(b.ToolUseID, b.IsError)
 			}
 		}
 		return describe(parsed, cwd), true
 	})
-	return calls.into(withModel(usage, model)), err
+	usage = calls.into(withModel(usage, model))
+	if unfinished := tasks.unfinished(); len(unfinished) > 0 {
+		if usage == nil {
+			usage = &Usage{}
+		}
+		usage.Unfinished = unfinished
+		for _, name := range unfinished {
+			if _, writeErr := fmt.Fprintln(w, stoppedLine(name)); writeErr != nil && err == nil {
+				err = writeErr
+			}
+		}
+	}
+	return usage, err
 }
 
 func describe(e event, cwd string) []string {
@@ -203,6 +240,9 @@ func action(b block, cwd string) string {
 	case "WebSearch":
 		return "Search the web for " + firstLine(text("query"), 120)
 	case "Task", "Agent":
+		if background, _ := b.Input["run_in_background"].(bool); background {
+			return "Start a background subagent: " + firstLine(text("description"), 120)
+		}
 		return "Start a subagent: " + firstLine(text("description"), 120)
 	case "TodoWrite":
 		return "Update the plan"

@@ -45,6 +45,9 @@ type acpAdapter struct {
 	// claudeOptions are the Claude Agent SDK options session/new sends as
 	// _meta.claudeCode.options.
 	claudeOptions map[string]any
+	// env is what the adapter gets on top of the runner's environment: the
+	// harness's own, as the SDK reads the same variables.
+	env []string
 }
 
 // acpAdapters are the harnesses that can run through ACP, by harness name.
@@ -52,7 +55,7 @@ type acpAdapter struct {
 var acpAdapters = map[string]acpAdapter{
 	"claude": {
 		program: "claude-agent-acp", title: title("claude"), signIn: "claude", appendsSystem: true, modelMeta: "_claude/model", executableEnv: "CLAUDE_CODE_EXECUTABLE",
-		claudeOptions: map[string]any{"settingSources": []string{"user"}},
+		claudeOptions: map[string]any{"settingSources": []string{"user"}}, env: claudeEnv,
 	},
 }
 
@@ -81,8 +84,12 @@ func runACP(ctx context.Context, adapter acpAdapter, program, executable string,
 	defer kill()
 	process := exec.CommandContext(alive, program, adapter.args...)
 	process.WaitDelay = acpExitWait
+	env := slices.Clone(adapter.env)
 	if adapter.executableEnv != "" && executable != "" {
-		process.Env = append(os.Environ(), adapter.executableEnv+"="+executable)
+		env = append(env, adapter.executableEnv+"="+executable)
+	}
+	if len(env) > 0 {
+		process.Env = append(os.Environ(), env...)
 	}
 	logs := &tail{limit: acpStderrTail}
 	process.Stderr = logs
@@ -103,7 +110,7 @@ func runACP(ctx context.Context, adapter acpAdapter, program, executable string,
 		encoder: json.NewEncoder(in),
 		receive: json.NewDecoder(out),
 		now:     now,
-		log:     &acpLog{w: stdout, cwd: cwd, modelMeta: adapter.modelMeta, calls: newToolLog(now), open: map[string]*acpToolCall{}},
+		log:     &acpLog{w: stdout, cwd: cwd, modelMeta: adapter.modelMeta, calls: newToolLog(now), open: map[string]*acpToolCall{}, tasks: map[string]*acpTask{}},
 	}
 	stopWatching := context.AfterFunc(ctx, func() {
 		if session.cancel() {
@@ -208,7 +215,7 @@ func (s *acpSession) run(turn Request) (string, error) {
 	var initialized struct {
 		ProtocolVersion int `json:"protocolVersion"`
 	}
-	capabilities := map[string]any{"fs": map[string]bool{"readTextFile": false, "writeTextFile": false}, "terminal": false}
+	capabilities := map[string]any{"fs": map[string]bool{"readTextFile": false, "writeTextFile": false}, "terminal": false, "_meta": acpAsyncTasks}
 	if err := s.call("initialize", map[string]any{"protocolVersion": acpVersion, "clientCapabilities": capabilities}, &initialized); err != nil {
 		return "", fmt.Errorf("initialize: %w", err)
 	}
@@ -258,7 +265,10 @@ func (s *acpSession) run(turn Request) (string, error) {
 		return "", fmt.Errorf("send the task: %w", err)
 	}
 	s.log.tokens = answer.Usage
-	return answer.StopReason, s.log.write(s.log.summary(answer.StopReason, s.now().Sub(at)))
+	if err := s.log.write(s.log.summary(answer.StopReason, s.now().Sub(at))); err != nil {
+		return answer.StopReason, err
+	}
+	return answer.StopReason, s.log.write(s.log.cutOff()...)
 }
 
 // setModel asks for model on the session's model option, when model is set,
@@ -412,6 +422,13 @@ type acpUpdate struct {
 	Status     string          `json:"status"`
 	RawInput   json.RawMessage `json:"rawInput"`
 	RawOutput  json.RawMessage `json:"rawOutput"`
+	// async_task_spawned and async_task_state_update: background work, such
+	// as a shell command, that claude-agent-acp reports to a client that
+	// declares acpAsyncTasks. State is running, completed, failed or stopped.
+	AsyncTaskID string `json:"asyncTaskId"`
+	TaskType    string `json:"taskType"`
+	Description string `json:"description"`
+	State       string `json:"state"`
 	// usage_update. Cost is what the session has cost so far.
 	Cost *struct {
 		Amount   float64 `json:"amount"`
@@ -430,6 +447,9 @@ type acpLog struct {
 	calls     *toolLog
 	// open are the tool calls that have not ended, by id.
 	open map[string]*acpToolCall
+	// tasks are the background tasks that have not ended, by id, in taskOrder.
+	tasks     map[string]*acpTask
+	taskOrder []string
 	// message is the agent's message so far. It shows when it ends.
 	messageID string
 	message   strings.Builder
@@ -463,6 +483,8 @@ func (l *acpLog) update(u acpUpdate) error {
 		l.message.WriteString(content.Text)
 	case "tool_call", "tool_call_update":
 		return l.toolCall(u)
+	case "async_task_spawned", "async_task_state_update":
+		l.task(u)
 	case "usage_update":
 		if u.Cost != nil && (u.Cost.Currency == "USD" || u.Cost.Currency == "") {
 			l.cost = &u.Cost.Amount
@@ -518,18 +540,74 @@ func (l *acpLog) toolCall(u acpUpdate) error {
 	return l.write(lines...)
 }
 
+// acpAsyncTasks is the _meta of the client's capabilities that asks
+// claude-agent-acp for the lifecycle of background work, which it sends only
+// to a client of the JetBrains AIR extension that declares asyncTasks. Other
+// agents ignore it.
+var acpAsyncTasks = map[string]any{"jetbrains": map[string]any{"air": map[string]any{"version": 1, "capabilities": []string{"asyncTasks"}}}}
+
+// acpTask is background work the agent reported, such as a shell command,
+// that has not ended.
+type acpTask struct {
+	taskType, description string
+}
+
+// task tracks background work from its spawn to its end.
+func (l *acpLog) task(u acpUpdate) {
+	if u.AsyncTaskID == "" {
+		return
+	}
+	switch u.State {
+	case "completed", "failed", "stopped":
+		if _, open := l.tasks[u.AsyncTaskID]; open {
+			delete(l.tasks, u.AsyncTaskID)
+			l.taskOrder = slices.DeleteFunc(l.taskOrder, func(id string) bool { return id == u.AsyncTaskID })
+		}
+		return
+	}
+	if u.SessionUpdate != "async_task_spawned" {
+		return
+	}
+	if _, open := l.tasks[u.AsyncTaskID]; !open {
+		l.taskOrder = append(l.taskOrder, u.AsyncTaskID)
+	}
+	l.tasks[u.AsyncTaskID] = &acpTask{taskType: u.TaskType, description: u.Description}
+}
+
+// cutOff names the background work still running when the turn ended, which
+// stops with the agent. A dev server left running is normal, so it fails
+// nothing.
+func (l *acpLog) cutOff() []string {
+	var lines []string
+	for _, id := range l.taskOrder {
+		task := l.tasks[id]
+		kind := "task"
+		switch task.taskType {
+		case "shell":
+			kind = "command"
+		case "workflow":
+			kind = "workflow"
+		}
+		lines = append(lines, fmt.Sprintf("Cut off: background %s %q was still running when the turn ended", kind, firstLine(l.unlinked(task.description), 120)))
+	}
+	return lines
+}
+
+// unlinked is text with paths in the workspace made relative.
+func (l *acpLog) unlinked(text string) string {
+	if l.cwd == "" {
+		return text
+	}
+	return strings.ReplaceAll(text, l.cwd+"/", "")
+}
+
 func hasInput(raw json.RawMessage) bool {
 	raw = bytes.TrimSpace(raw)
 	return len(raw) > 0 && !bytes.Equal(raw, []byte("null")) && !bytes.Equal(raw, []byte("{}"))
 }
 
 // title is a call's title with paths in the workspace made relative.
-func (l *acpLog) title(call *acpToolCall) string {
-	if l.cwd == "" {
-		return call.title
-	}
-	return strings.ReplaceAll(call.title, l.cwd+"/", "")
-}
+func (l *acpLog) title(call *acpToolCall) string { return l.unlinked(call.title) }
 
 // action names a call as the formatters do. A command's title is the command.
 func (l *acpLog) action(call *acpToolCall) string {
