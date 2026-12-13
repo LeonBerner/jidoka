@@ -510,7 +510,8 @@ func githubIssuesPollerChanged(prevCfg config.Config, prevAppHash [32]byte, prev
 		!slices.Equal(effectiveGitHubIssuesRepositories(prevCfg), effectiveGitHubIssuesRepositories(nextCfg)) ||
 		prev.PollInterval() != next.PollInterval() ||
 		prev.EffectiveMaxJobsPerHour() != next.EffectiveMaxJobsPerHour() ||
-		prev.Token != next.Token
+		prev.Token != next.Token ||
+		prevCfg.GitHub.Handle != nextCfg.GitHub.Handle
 }
 
 func diffGitHubIssues(prevCfg, nextCfg config.Config) string {

@@ -129,8 +129,13 @@ forges:
 - **Replies.** A comment from an account whose ID is in `allowed_users` runs the job again with
   the comment added.
   Jidoka's own comments end with `<!-- jidoka -->` and never count as replies.
+- **Claiming it.** When a job starts, Jidoka adds the bot's `handle` to the issue's assignees,
+  next to any it has, and leaves it there when the job ends. Forgejo assigns only an account
+  with write access to the repository, which the bot needs anyway, and Jidoka logs once when it
+  cannot. The label alone still decides whether the issue is Jidoka's.
 - **Writing back.** Jidoka comments when it starts, links the pull request, and says why a
-  job failed or ended with no change. When the pull request merges, it takes its labels off
+  job failed or ended with no change. Forgejo has no API for project boards yet, so
+  `in_progress_label` is the only sign of a running job. When the pull request merges, it takes its labels off
   and closes the issue. `jidoka pr open` also ends the pull request's body with `Closes #12`,
   so the issue's timeline shows the pull request and Forgejo closes the issue on merge.
 - **Taking it back.** Removing the label, closing the issue or deleting it cancels a running

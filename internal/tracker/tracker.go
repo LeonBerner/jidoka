@@ -101,7 +101,10 @@ type Tracker interface {
 	// Assignments returns issues assigned to Jidoka and updated after
 	// since, oldest first.
 	Assignments(ctx context.Context, since time.Time) ([]Assignment, error)
-	// Start moves an issue to In Progress and says Jidoka is on it.
+	// Start moves an issue to In Progress, claims it for Jidoka where the
+	// tracker can show who has an issue, and says Jidoka is on it. A claim the
+	// tracker cannot take is logged, never an error. A rerun after a reply
+	// starts again, so Start leaves alone an issue that is already further on.
 	Start(ctx context.Context, issue, key string) error
 	// Replies returns every comment left by people, not Jidoka, on issues
 	// assigned to Jidoka, created after since and, unless until is zero,
@@ -111,6 +114,9 @@ type Tracker interface {
 	// Return moves an issue back out of In Progress with a comment, because
 	// the job ended with no pull request and the next move is a person's.
 	Return(ctx context.Context, issue, comment, key string) error
+	// Review moves an issue to In Review where the tracker has such a state,
+	// with a comment, because Jidoka opened a pull request for it.
+	Review(ctx context.Context, issue, comment, key string) error
 	// Comment posts body on an issue.
 	Comment(ctx context.Context, issue, body, key string) error
 	// Fail moves an issue back out of In Progress and says why.

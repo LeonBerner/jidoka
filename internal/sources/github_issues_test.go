@@ -39,6 +39,9 @@ type fakeGHStoredIssue struct {
 	timeline    []githubTimelineEvent
 	// timelineHasMore simulates a timeline truncated past maxGitHubTimelinePages.
 	timelineHasMore bool
+	assignees       []string
+	// status is the issue's status by name, or nil where statuses are off.
+	status *string
 }
 
 type fakeGHComment struct {
@@ -67,6 +70,30 @@ type fakeGitHub struct {
 	labelRemoves    int
 	// commented is called when GitHub has created a comment, before it answers.
 	commented func()
+	// pushers are the logins with push access, the only ones GitHub assigns.
+	// It drops any other without an error.
+	pushers      []string
+	assigneeAdds int
+	statusWrites int
+	// refuseStatus ignores every status write, as GitHub does for a caller
+	// that may not set it.
+	refuseStatus bool
+}
+
+// githubStatusCategories is GitHub's fixed set of issue statuses.
+var githubStatusCategories = map[string]string{
+	"Backlog": "backlog", "Todo": "planned", "In progress": "started", "In review": "started",
+	"Done": "completed", "Not planned": "not_planned", "Duplicate": "duplicate",
+}
+
+// statusOf is the issue's status by name, or "" where statuses are off.
+func (f *fakeGitHub) statusOf(issue *fakeGHStoredIssue) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if issue.status == nil {
+		return ""
+	}
+	return *issue.status
 }
 
 // ghUserID is the ID the fake GitHub gives the account with login, unless a
@@ -325,6 +352,28 @@ func (f *fakeGitHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// POST /repos/{owner}/{name}/issues/{number}/assignees
+	if r.Method == http.MethodPost && len(rest) == 3 && rest[2] == "assignees" {
+		if !exists {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		var req struct {
+			Assignees []string `json:"assignees"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		f.assigneeAdds++
+		for _, login := range req.Assignees {
+			pusher := slices.ContainsFunc(f.pushers, func(p string) bool { return strings.EqualFold(p, login) })
+			if pusher && !slices.ContainsFunc(iss.assignees, func(a string) bool { return strings.EqualFold(a, login) }) {
+				iss.assignees = append(iss.assignees, login)
+			}
+		}
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(toAPIModel(iss))
+		return
+	}
+
 	// POST /repos/{owner}/{name}/issues/{number}/labels
 	if r.Method == http.MethodPost && len(rest) == 3 && rest[2] == "labels" {
 		if !exists {
@@ -381,8 +430,9 @@ func (f *fakeGitHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		var req struct {
-			State       string `json:"state"`
-			StateReason string `json:"state_reason"`
+			State       string  `json:"state"`
+			StateReason string  `json:"state_reason"`
+			Status      *string `json:"status"`
 		}
 		_ = json.NewDecoder(r.Body).Decode(&req)
 		if req.State != "" {
@@ -393,6 +443,19 @@ func (f *fakeGitHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		if req.State == "closed" {
 			f.closeCalls++
+			if iss.status != nil && req.StateReason == "completed" {
+				done := "Done"
+				iss.status = &done
+			}
+		}
+		// Where statuses are off, or the caller may not set one, GitHub
+		// ignores the field without an error.
+		if req.Status != nil {
+			f.statusWrites++
+			if _, known := githubStatusCategories[*req.Status]; known && iss.status != nil && !f.refuseStatus {
+				status := *req.Status
+				iss.status = &status
+			}
 		}
 		_ = json.NewEncoder(w).Encode(toAPIModel(iss))
 		return
@@ -414,6 +477,12 @@ func toAPIModel(iss *fakeGHStoredIssue) githubIssue {
 		HTMLURL:   fmt.Sprintf("https://github.com/%s/issues/%d", iss.repo, iss.number),
 		Labels:    labels,
 		UpdatedAt: iss.updatedAt,
+	}
+	for _, login := range iss.assignees {
+		model.Assignees = append(model.Assignees, githubUser{ID: ghUserID(login), Login: login, Type: "User"})
+	}
+	if iss.status != nil {
+		model.Status = &githubStatus{Name: *iss.status, Category: githubStatusCategories[*iss.status]}
 	}
 	if iss.isPR {
 		model.PullRequest = json.RawMessage(`{"url":"https://api.github.com/repos/owner/repo/pulls/1"}`)

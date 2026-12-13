@@ -15,6 +15,10 @@ The Tracker port: what the intake needs from an issue tracker, and nothing else.
   whose tracker lets a client name a comment derives the ID from the key, so a repeat finds the
   comment and counts as sent (Linear's `commentCreate` input takes an `id`). One that does not
   ignores it, and a repeat can comment twice. Moving an issue to a state is idempotent.
+- Claiming an issue (an assignee) and setting a status beyond what the tracker needs to keep the
+  issue Jidoka's are best effort: a tracker that does not take them is logged, never an error,
+  so they never hold a milestone back. Each checks the tracker's answer, since GitHub ignores
+  an assignee or a status it cannot take without an error.
 - Jidoka writes to a tracker, never an agent. An agent reads issue text anyone may have
   written, so it gets no way to change the tracker.
 - One issue starts one job, ever: an `Assignment.Key` is stable for its issue.

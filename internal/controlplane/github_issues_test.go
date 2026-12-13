@@ -38,6 +38,7 @@ func (s *stubGitHubTracker) Replies(context.Context, time.Time, time.Time) ([]tr
 }
 func (s *stubGitHubTracker) Return(context.Context, string, string, string) error  { return nil }
 func (s *stubGitHubTracker) Comment(context.Context, string, string, string) error { return nil }
+func (s *stubGitHubTracker) Review(context.Context, string, string, string) error  { return nil }
 func (s *stubGitHubTracker) Fail(context.Context, string, string, string) error    { return nil }
 func (s *stubGitHubTracker) Finish(context.Context, string, string) error          { return nil }
 func (s *stubGitHubTracker) States(context.Context, []string) (map[string]tracker.IssueState, error) {
@@ -587,6 +588,9 @@ func (r *recordingTracker) Replies(context.Context, time.Time, time.Time) ([]tra
 	return nil, nil
 }
 func (r *recordingTracker) Return(context.Context, string, string, string) error { return nil }
+func (r *recordingTracker) Review(ctx context.Context, issue, comment, key string) error {
+	return r.Comment(ctx, issue, comment, key)
+}
 func (r *recordingTracker) Comment(_ context.Context, issue, body, _ string) error {
 	if r.comments == nil {
 		r.comments = map[string][]string{}

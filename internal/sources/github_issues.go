@@ -9,9 +9,11 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/forge"
@@ -59,10 +61,18 @@ type GitHubIssues struct {
 	// InProgressLabel, when non-empty, is added on Start and removed on Return,
 	// Fail, and Finish.
 	InProgressLabel string
+	// Assignee is the login Start assigns the issue to, so the issue shows it
+	// is Jidoka's. It is empty with a GitHub App, which GitHub does not assign.
+	Assignee string
+	// Log hears of a claim or a status GitHub did not take.
+	Log io.Writer
 	// Endpoint is the GitHub REST API base URL. Defaults to GitHubAPIEndpoint.
 	Endpoint string
 	// Client is the HTTP client used for API requests.
 	Client *http.Client
+
+	// cannotAssign and cannotSetStatus log each kind of refusal once.
+	cannotAssign, cannotSetStatus sync.Once
 }
 
 var _ tracker.Tracker = (*GitHubIssues)(nil)
@@ -119,8 +129,12 @@ type githubLabel struct {
 }
 
 type githubIssue struct {
-	Number      int             `json:"number"`
-	State       string          `json:"state"`
+	Number    int          `json:"number"`
+	State     string       `json:"state"`
+	Assignees []githubUser `json:"assignees"`
+	// Status is the issue's status, such as In progress. It is nil where
+	// GitHub has no issue statuses.
+	Status      *githubStatus   `json:"status"`
 	Title       string          `json:"title"`
 	Body        string          `json:"body"`
 	HTMLURL     string          `json:"html_url"`
@@ -132,6 +146,20 @@ type githubIssue struct {
 func (i githubIssue) isPR() bool {
 	return len(i.PullRequest) > 0 && string(i.PullRequest) != "null"
 }
+
+// githubStatus is one of GitHub's fixed issue statuses.
+type githubStatus struct {
+	Name     string `json:"name"`
+	Category string `json:"category"`
+}
+
+// GitHub's issue statuses that Jidoka sets, by their names.
+const (
+	githubTodo       = "Todo"
+	githubInProgress = "In progress"
+	githubInReview   = "In review"
+	githubDone       = "Done"
+)
 
 type githubTimelineEvent struct {
 	Event     string       `json:"event"`
@@ -266,14 +294,16 @@ func (g *GitHubIssues) labelChanges(ctx context.Context, repo string, number int
 }
 
 // Start ensures the issue is open, applies the trigger label (and optional
-// in-progress label), and posts a concise comment saying Jidoka started a job.
+// in-progress label), assigns Assignee, sets the status to In progress and
+// posts a concise comment saying Jidoka started a job.
 func (g *GitHubIssues) Start(ctx context.Context, issue, _ string) error {
 	repo, number, err := parseGitHubIssue(issue)
 	if err != nil {
 		return err
 	}
 	issueEndpoint := fmt.Sprintf("%s/repos/%s/issues/%d", g.endpoint(), repo, number)
-	if _, err := g.doJSON(ctx, repo, http.MethodPatch, issueEndpoint, map[string]string{"state": "open"}, nil); err != nil {
+	var opened githubIssue
+	if _, err := g.doJSON(ctx, repo, http.MethodPatch, issueEndpoint, map[string]string{"state": "open"}, &opened); err != nil {
 		return err
 	}
 	labels := []string{g.label()}
@@ -284,7 +314,57 @@ func (g *GitHubIssues) Start(ctx context.Context, issue, _ string) error {
 	if _, err := g.doJSON(ctx, repo, http.MethodPost, labelsEndpoint, map[string]any{"labels": labels}, nil); err != nil {
 		return err
 	}
+	g.claim(ctx, repo, number, opened.Assignees)
+	if opened.Status != nil {
+		g.setStatus(ctx, repo, number, githubInProgress)
+	}
 	return g.Comment(ctx, issue, githubStartComment, "")
+}
+
+// claim adds Assignee to the issue's assignees, unless it is one already.
+// GitHub assigns only accounts with push access and drops any other without
+// an error, so the answer is checked. A claim that does not land is logged,
+// never an error: the trigger label is what makes the issue Jidoka's.
+func (g *GitHubIssues) claim(ctx context.Context, repo string, number int, assignees []githubUser) {
+	if g.Assignee == "" || slices.ContainsFunc(assignees, func(user githubUser) bool { return strings.EqualFold(user.Login, g.Assignee) }) {
+		return
+	}
+	endpoint := fmt.Sprintf("%s/repos/%s/issues/%d/assignees", g.endpoint(), repo, number)
+	var answer githubIssue
+	if _, err := g.doJSON(ctx, repo, http.MethodPost, endpoint, map[string][]string{"assignees": {g.Assignee}}, &answer); err != nil {
+		fmt.Fprintf(g.log(), "jidoka: github: assign %s on %s#%d: %v\n", g.Assignee, repo, number, err)
+		return
+	}
+	if !slices.ContainsFunc(answer.Assignees, func(user githubUser) bool { return strings.EqualFold(user.Login, g.Assignee) }) {
+		g.cannotAssign.Do(func() {
+			fmt.Fprintf(g.log(), "jidoka: github: GitHub cannot assign %s on %s#%d, so issues do not show they are Jidoka's; GitHub assigns only accounts with push access to the repository\n", g.Assignee, repo, number)
+		})
+	}
+}
+
+// setStatus sets the issue's status. Where GitHub has no issue statuses the
+// answer's status is nil, and nothing is done. GitHub ignores a status the
+// caller may not set without an error, so the answer is checked. A status
+// that does not land is logged, never an error.
+func (g *GitHubIssues) setStatus(ctx context.Context, repo string, number int, name string) {
+	endpoint := fmt.Sprintf("%s/repos/%s/issues/%d", g.endpoint(), repo, number)
+	var answer githubIssue
+	if _, err := g.doJSON(ctx, repo, http.MethodPatch, endpoint, map[string]string{"status": name}, &answer); err != nil {
+		fmt.Fprintf(g.log(), "jidoka: github: set the status of %s#%d to %s: %v\n", repo, number, name, err)
+		return
+	}
+	if answer.Status != nil && !strings.EqualFold(answer.Status.Name, name) {
+		g.cannotSetStatus.Do(func() {
+			fmt.Fprintf(g.log(), "jidoka: github: GitHub did not set the status of %s#%d to %s; it ignores a status the token may not set, as in an archived or locked repository\n", repo, number, name)
+		})
+	}
+}
+
+func (g *GitHubIssues) log() io.Writer {
+	if g.Log == nil {
+		return io.Discard
+	}
+	return g.Log
 }
 
 // openLabeledIssues returns the issue numbers of all open non-PR issues in
@@ -413,8 +493,20 @@ func (g *GitHubIssues) Comment(ctx context.Context, issue, body, _ string) error
 	return err
 }
 
-// Return removes the optional in-progress label and comments on the issue when
-// a job finished without opening a pull request.
+// Review sets the issue's status to In review and comments, because Jidoka
+// opened a pull request for it.
+func (g *GitHubIssues) Review(ctx context.Context, issue, comment, key string) error {
+	repo, number, err := parseGitHubIssue(issue)
+	if err != nil {
+		return err
+	}
+	g.setStatus(ctx, repo, number, githubInReview)
+	return g.Comment(ctx, issue, comment, key)
+}
+
+// Return removes the optional in-progress label, sets the status back to
+// Todo and comments on the issue when a job finished without opening a pull
+// request. Jidoka stays assigned, since a reply runs the job again.
 func (g *GitHubIssues) Return(ctx context.Context, issue, comment, _ string) error {
 	repo, number, err := parseGitHubIssue(issue)
 	if err != nil {
@@ -425,10 +517,12 @@ func (g *GitHubIssues) Return(ctx context.Context, issue, comment, _ string) err
 			return err
 		}
 	}
+	g.setStatus(ctx, repo, number, githubTodo)
 	return g.Comment(ctx, issue, comment, "")
 }
 
-// Fail removes the optional in-progress label and comments why the job failed.
+// Fail removes the optional in-progress label, sets the status back to Todo
+// and comments why the job failed.
 // The trigger label is kept so the issue remains assigned to Jidoka and
 // follow-up replies can restart the job.
 func (g *GitHubIssues) Fail(ctx context.Context, issue, reason, _ string) error {
@@ -441,11 +535,13 @@ func (g *GitHubIssues) Fail(ctx context.Context, issue, reason, _ string) error 
 			return err
 		}
 	}
+	g.setStatus(ctx, repo, number, githubTodo)
 	return g.Comment(ctx, issue, "Jidoka's job failed: "+reason+"\n\nReply here to tell it what to change, and it will run again.", "")
 }
 
 // Finish removes the trigger label (and optional in-progress label), closes
-// the issue as completed, and posts a concise closing comment.
+// the issue as completed, which sets its status to Done, and posts a concise
+// closing comment. The assignee stays, to record who did the work.
 func (g *GitHubIssues) Finish(ctx context.Context, issue, _ string) error {
 	repo, number, err := parseGitHubIssue(issue)
 	if err != nil {
@@ -460,11 +556,15 @@ func (g *GitHubIssues) Finish(ctx context.Context, issue, _ string) error {
 		}
 	}
 	endpoint := fmt.Sprintf("%s/repos/%s/issues/%d", g.endpoint(), repo, number)
+	var closed githubIssue
 	if _, err := g.doJSON(ctx, repo, http.MethodPatch, endpoint, map[string]string{
 		"state":        "closed",
 		"state_reason": "completed",
-	}, nil); err != nil {
+	}, &closed); err != nil {
 		return err
+	}
+	if closed.Status != nil && !strings.EqualFold(closed.Status.Name, githubDone) {
+		g.setStatus(ctx, repo, number, githubDone)
 	}
 	return g.Comment(ctx, issue, githubFinishComment, "")
 }

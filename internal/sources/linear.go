@@ -293,18 +293,24 @@ func (l *Linear) hasComment(ctx context.Context, id string) bool {
 }
 
 // Start moves an issue to its team's In Progress state, or the first started
-// state if the team has none by that name, and says Jidoka is on it.
+// state if the team has none by that name, and says Jidoka is on it. An issue
+// already in a started state, such as In Review on a rerun, stays where it is,
+// as Linear asks of agents. One in a completed or canceled state is moved:
+// only a person running the job again starts it there, and a job whose issue
+// is not started is cancelled.
 func (l *Linear) Start(ctx context.Context, issue, key string) error {
-	states, err := l.teamStates(ctx, issue)
+	current, states, err := l.teamStates(ctx, issue)
 	if err != nil {
 		return err
 	}
-	state, ok := pickState(states, "started", "In Progress")
-	if !ok {
-		return errors.New("linear: the team has no started state")
-	}
-	if err := l.move(ctx, issue, state); err != nil {
-		return err
+	if current != "started" {
+		state, ok := pickState(states, "started", "In Progress")
+		if !ok {
+			return errors.New("linear: the team has no started state")
+		}
+		if err := l.move(ctx, issue, state); err != nil {
+			return err
+		}
 	}
 	return l.Comment(ctx, issue, acknowledgement, key)
 }
@@ -312,10 +318,28 @@ func (l *Linear) Start(ctx context.Context, issue, key string) error {
 // acknowledgement is Jidoka's comment when it starts a job on an issue.
 const acknowledgement = "Jidoka is working on this. It will comment here with the pull request, or with what it found if no change is needed."
 
+// Review moves an issue to its team's started state named In Review, if the
+// team has one, and comments. A team with none keeps the issue where it is.
+func (l *Linear) Review(ctx context.Context, issue, comment, key string) error {
+	_, states, err := l.teamStates(ctx, issue)
+	if err != nil {
+		return err
+	}
+	for _, state := range states {
+		if state.Type == "started" && strings.EqualFold(state.Name, "In Review") {
+			if err := l.move(ctx, issue, state.ID); err != nil {
+				return err
+			}
+			break
+		}
+	}
+	return l.Comment(ctx, issue, comment, key)
+}
+
 // Fail moves an issue back to its team's first unstarted state, such as Todo,
 // and comments why.
 func (l *Linear) Fail(ctx context.Context, issue, reason, key string) error {
-	states, err := l.teamStates(ctx, issue)
+	_, states, err := l.teamStates(ctx, issue)
 	if err != nil {
 		return err
 	}
@@ -332,7 +356,7 @@ func (l *Linear) Fail(ctx context.Context, issue, reason, key string) error {
 // Return moves an issue back to its team's first unstarted state, such as
 // Todo, and comments.
 func (l *Linear) Return(ctx context.Context, issue, comment, key string) error {
-	states, err := l.teamStates(ctx, issue)
+	_, states, err := l.teamStates(ctx, issue)
 	if err != nil {
 		return err
 	}
@@ -408,7 +432,7 @@ func (l *Linear) Replies(ctx context.Context, since, until time.Time) ([]tracker
 // Finish moves an issue to its team's Done state, or the first completed state
 // if the team has none by that name.
 func (l *Linear) Finish(ctx context.Context, issue, _ string) error {
-	states, err := l.teamStates(ctx, issue)
+	_, states, err := l.teamStates(ctx, issue)
 	if err != nil {
 		return err
 	}
@@ -465,9 +489,14 @@ type linearState struct {
 	Position float64 `json:"position"`
 }
 
-func (l *Linear) teamStates(ctx context.Context, issue string) ([]linearState, error) {
+// teamStates reads the type of the issue's state, such as started, and every
+// state on its team's board.
+func (l *Linear) teamStates(ctx context.Context, issue string) (string, []linearState, error) {
 	var answer struct {
 		Issue *struct {
+			State struct {
+				Type string `json:"type"`
+			} `json:"state"`
 			Team struct {
 				States struct {
 					Nodes []linearState `json:"nodes"`
@@ -475,14 +504,14 @@ func (l *Linear) teamStates(ctx context.Context, issue string) ([]linearState, e
 			} `json:"team"`
 		} `json:"issue"`
 	}
-	query := `query TeamStates($issue: String!) { issue(id: $issue) { team { states { nodes { id name type position } } } } }`
+	query := `query TeamStates($issue: String!) { issue(id: $issue) { state { type } team { states { nodes { id name type position } } } } }`
 	if err := l.do(ctx, query, map[string]any{"issue": issue}, &answer); err != nil {
-		return nil, err
+		return "", nil, err
 	}
 	if answer.Issue == nil {
-		return nil, errors.New("linear: the issue is gone")
+		return "", nil, errors.New("linear: the issue is gone")
 	}
-	return answer.Issue.Team.States.Nodes, nil
+	return answer.Issue.State.Type, answer.Issue.Team.States.Nodes, nil
 }
 
 // pickState chooses the state of a type with the given name, or else the
