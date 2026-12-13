@@ -14,13 +14,15 @@ import (
 
 // Every runner kind speaks the runner protocol as the spec says. The daemon
 // runs as jidoka runner start runs it, with its real executor; only docker,
-// kubectl and the E2B API are fake. The kinds run side by side.
+// kubectl and the E2B API are fake. The kinds run side by side. The local
+// and Docker runners keep warm workspaces, and every kind passes
+// ANTHROPIC_API_KEY to its steps.
 func TestProtocolConformance(t *testing.T) {
 	const heartbeat = 300 * time.Millisecond
 	for _, kind := range runnerTypes {
 		t.Run(kind.name, func(t *testing.T) {
 			t.Parallel()
-			conformance.Run(t, conformance.Options{HeartbeatInterval: heartbeat}, func(t *testing.T, target conformance.Target) {
+			conformance.Run(t, conformance.Options{HeartbeatInterval: heartbeat, SecretVariable: "ANTHROPIC_API_KEY"}, func(t *testing.T, target conformance.Target) {
 				executor, runnerConfig := kind.build(t, t.TempDir())
 				runnerConfig.ControlPlane = target.ControlPlane
 				runnerConfig.TokenFile = filepath.Join(t.TempDir(), "token")
