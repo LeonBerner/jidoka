@@ -83,7 +83,10 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 		Short: "Open or update the pull request for the current branch and print its URL",
 		Long: "Open a ready-for-review pull request from the current branch into $JIDOKA_BASE_BRANCH, or the repository's " +
 			"default branch when it is empty, and print its URL. When the branch already has an open pull request, its " +
-			"title, body and base are updated instead, so running it again never opens a second one. When the agent wrote " +
+			"title, body and base are updated instead, so running it again never opens a second one. When $JIDOKA_ISSUE names " +
+			"the job's issue and the body does not close it yet, the body gets a line that does: Closes #12 on a forge, Fixes " +
+			"ENG-123 for Linear, or Part of #12 when the pull request does not merge into the default branch, where the forge " +
+			"ignores closing keywords. When the agent wrote " +
 			"$JIDOKA_DIR/route.json, the body ends with that route: the playbook it followed, why, the principles that " +
 			"changed a decision and the checks it ran. When the route lists screens, their screenshots in " +
 			"$JIDOKA_DIR/" + ship.ScreenshotsDir + "/ are force-pushed to the ref " + ship.ScreenshotsRef("$JIDOKA_JOB_ID") +
@@ -98,6 +101,11 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			body = ship.LinkIssue(body, ship.IssueLink{
+				Ref:    os.Getenv("JIDOKA_ISSUE"),
+				Repo:   repo.Path(),
+				Closes: mergesIntoDefault(command, os.Getenv("JIDOKA_BASE_BRANCH")),
+			})
 			control := os.Getenv("JIDOKA_DIR")
 			body = ship.AddScreenshots(command.Context(), body, ship.ScreenshotOptions{
 				Git:     runGit,
@@ -140,6 +148,22 @@ func readBody(path string, options *commandOptions) (string, error) {
 	}
 	body, err := os.ReadFile(path)
 	return string(body), err
+}
+
+// mergesIntoDefault reports whether a pull request into base merges into the
+// repository's default branch: when base is empty, or names the branch
+// origin/HEAD points to. When the checkout does not know its default branch,
+// it says yes, so the issue still closes when it is.
+func mergesIntoDefault(command *cobra.Command, base string) bool {
+	if base == "" {
+		return true
+	}
+	var stdout strings.Builder
+	if _, err := runGit(command.Context(), &stdout, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"); err != nil {
+		return true
+	}
+	defaultBranch, ok := strings.CutPrefix(strings.TrimSpace(stdout.String()), "origin/")
+	return !ok || defaultBranch == base
 }
 
 func currentBranch(command *cobra.Command) (string, error) {

@@ -31,6 +31,7 @@ func stepOnBranch(t *testing.T) {
 	t.Setenv("JIDOKA_FORGE_API_URL", "")
 	t.Setenv("JIDOKA_BASE_BRANCH", "")
 	t.Setenv("JIDOKA_DIR", "")
+	t.Setenv("JIDOKA_ISSUE", "")
 }
 
 func TestPROpenOpensThenUpdatesTheBranchsPullRequest(t *testing.T) {
@@ -127,6 +128,57 @@ func TestPROpenShowsTheScreenshotsBeforeTheRoute(t *testing.T) {
 		"## Route\n\nFollowed the **Frontend** playbook: The board needs a retry count.\n\n- **Principles:** none\n- **Checks:** none\n"
 	if body := github.PRBody(7); body != want {
 		t.Fatalf("body =\n%s\nwant\n%s", body, want)
+	}
+}
+
+// jidoka pr open links the pull request to $JIDOKA_ISSUE with a line the forge
+// or the tracker closes the issue by, before the route, unless the body
+// already closes it. Into a branch other than the default, where GitHub
+// ignores closing keywords, the line only links.
+func TestPROpenLinksTheJobsIssue(t *testing.T) {
+	route := "\n## Route\n\nFollowed the **Bug fix** playbook: The export dropped its last row.\n\n- **Principles:** none\n- **Checks:** none\n"
+	for _, test := range []struct {
+		name, issue, base, body, want string
+	}{
+		{name: "no issue", body: "Fixes the export.\n", want: "Fixes the export.\n" + route},
+		{name: "a forge issue", issue: "#12", body: "Fixes the export.\n", want: "Fixes the export.\n\nCloses #12\n" + route},
+		{name: "a body that closes it", issue: "#12", body: "Fixes the export.\n\nfixes: #12\n", want: "Fixes the export.\n\nfixes: #12\n" + route},
+		{name: "a Linear issue", issue: "ENG-123", body: "Fixes the export.\n", want: "Fixes the export.\n\nFixes ENG-123\n" + route},
+		{name: "the default branch by name", issue: "#12", base: "main", body: "Fixes the export.\n", want: "Fixes the export.\n\nCloses #12\n" + route},
+		{name: "another base branch", issue: "#12", base: "develop", body: "Fixes the export.\n", want: "Fixes the export.\n\nPart of #12\n" + route},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			github := fakegh.Install(t, "jidoka-bot")
+			root := t.TempDir()
+			origin, workspace, control := filepath.Join(root, "origin.git"), filepath.Join(root, "workspace"), filepath.Join(root, "control")
+			runGitCLI(t, root, "init", "--quiet", "--bare", "--initial-branch=main", origin)
+			runGitCLI(t, root, "clone", "--quiet", origin, workspace)
+			runGitCLI(t, workspace, "switch", "--quiet", "-c", "main")
+			runGitCLI(t, workspace, "-c", "commit.gpgsign=false", "commit", "--quiet", "--allow-empty", "-m", "Start")
+			runGitCLI(t, workspace, "push", "--quiet", "origin", "main")
+			runGitCLI(t, workspace, "remote", "set-head", "origin", "--auto")
+			runGitCLI(t, workspace, "switch", "--quiet", "-c", "jidoka/j_1")
+			stepOnBranch(t)
+			t.Chdir(workspace)
+			t.Setenv("JIDOKA_ISSUE", test.issue)
+			t.Setenv("JIDOKA_BASE_BRANCH", test.base)
+			t.Setenv("JIDOKA_DIR", control)
+			if err := os.MkdirAll(control, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(control, "route.json"), []byte(`{"playbook":"bug-fix","reason":"The export dropped its last row."}`), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			for range 2 {
+				var stdout, stderr bytes.Buffer
+				if code := Execute(t.Context(), []string{"pr", "open", "--title", "Fix the export", "--body-file", "-"}, strings.NewReader(test.body), &stdout, &stderr, "test"); code != 0 {
+					t.Fatalf("code = %d, stderr = %q", code, stderr.String())
+				}
+				if body := github.PRBody(7); body != test.want {
+					t.Fatalf("body =\n%s\nwant\n%s", body, test.want)
+				}
+			}
+		})
 	}
 }
 
