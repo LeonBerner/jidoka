@@ -87,7 +87,10 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 			"$JIDOKA_DIR/route.json, the body ends with that route: the playbook it followed, why, the principles that " +
 			"changed a decision and the checks it ran. When the route lists screens, their screenshots in " +
 			"$JIDOKA_DIR/" + ship.ScreenshotsDir + "/ are force-pushed to the ref " + ship.ScreenshotsRef("$JIDOKA_JOB_ID") +
-			" first, and a Screenshots section before the route shows each screen in light and dark.",
+			" first, and a Screenshots section before the route shows each screen in light and dark. When the job works on " +
+			"an issue, $JIDOKA_ISSUE, the body names it before those sections: \"Closes #12\", or \"Fixes ENG-123\" for " +
+			"Linear, unless it already closes the issue, or \"Part of #12\" when the pull request does not merge into " +
+			"the default branch, where a forge ignores a closing keyword.",
 		Args: cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
 			host, repo, err := stepForge("pr open")
@@ -97,6 +100,10 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 			body, err := readBody(bodyFile, options)
 			if err != nil {
 				return err
+			}
+			base := os.Getenv("JIDOKA_BASE_BRANCH")
+			if issue := os.Getenv("JIDOKA_ISSUE"); issue != "" {
+				body = ship.LinkIssue(body, issue, repo.Path(), base == "" || base == defaultBranch(command))
 			}
 			control := os.Getenv("JIDOKA_DIR")
 			body = ship.AddScreenshots(command.Context(), body, ship.ScreenshotOptions{
@@ -113,7 +120,7 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 			}
 			url, err := ship.OpenPR(command.Context(), host, repo, forge.PRChange{
 				Head:  branch,
-				Base:  os.Getenv("JIDOKA_BASE_BRANCH"),
+				Base:  base,
 				Title: strings.TrimSpace(title),
 				Body:  body,
 			})
@@ -130,6 +137,16 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 	_ = open.MarkFlagRequired("body-file")
 	pr.AddCommand(open)
 	return pr
+}
+
+// defaultBranch is the repository's default branch as the clone knows it,
+// origin/HEAD, or empty when it does not know it.
+func defaultBranch(command *cobra.Command) string {
+	var stdout strings.Builder
+	if _, err := runGit(command.Context(), &stdout, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"); err != nil {
+		return ""
+	}
+	return strings.TrimPrefix(strings.TrimSpace(stdout.String()), "origin/")
 }
 
 func readBody(path string, options *commandOptions) (string, error) {

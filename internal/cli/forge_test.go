@@ -31,6 +31,7 @@ func stepOnBranch(t *testing.T) {
 	t.Setenv("JIDOKA_FORGE_API_URL", "")
 	t.Setenv("JIDOKA_BASE_BRANCH", "")
 	t.Setenv("JIDOKA_DIR", "")
+	t.Setenv("JIDOKA_ISSUE", "")
 }
 
 func TestPROpenOpensThenUpdatesTheBranchsPullRequest(t *testing.T) {
@@ -127,6 +128,55 @@ func TestPROpenShowsTheScreenshotsBeforeTheRoute(t *testing.T) {
 		"## Route\n\nFollowed the **Frontend** playbook: The board needs a retry count.\n\n- **Principles:** none\n- **Checks:** none\n"
 	if body := github.PRBody(7); body != want {
 		t.Fatalf("body =\n%s\nwant\n%s", body, want)
+	}
+}
+
+// When the job works on an issue, jidoka pr open names it before the
+// screenshots and the route, in the words its forge or Linear closes it with,
+// unless the body already closes it. Into a base that is not the default
+// branch, where GitHub ignores a closing keyword, it only links the issue.
+func TestPROpenLinksTheJobsIssue(t *testing.T) {
+	route := `{"playbook":"bug-fix","reason":"The export dropped its last row.","checks":["go test ./..."]}`
+	routeSection := "## Route\n\nFollowed the **Bug fix** playbook: The export dropped its last row.\n\n- **Principles:** none\n- **Checks:** `go test ./...`\n"
+	for _, test := range []struct {
+		name, issue, base, body, want string
+	}{
+		{name: "no issue", body: "Fixes the export.\n", want: "Fixes the export.\n\n" + routeSection},
+		{name: "a forge issue", issue: "#12", body: "Fixes the export.\n", want: "Fixes the export.\n\nCloses #12\n\n" + routeSection},
+		{name: "a body that already closes it", issue: "#12", body: "Fixes the export.\n\nfixes: #12\n", want: "Fixes the export.\n\nfixes: #12\n\n" + routeSection},
+		{name: "a Linear issue", issue: "ENG-123", body: "Fixes the export.\n", want: "Fixes the export.\n\nFixes ENG-123\n\n" + routeSection},
+		{name: "the default branch as the base", issue: "#12", base: "main", body: "Fixes the export.\n", want: "Fixes the export.\n\nCloses #12\n\n" + routeSection},
+		{name: "a base that is not the default", issue: "#12", base: "release", body: "Fixes the export.\n", want: "Fixes the export.\n\nPart of #12\n\n" + routeSection},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			github := fakegh.Install(t, "jidoka-bot")
+			root := t.TempDir()
+			origin, workspace, control := filepath.Join(root, "origin.git"), filepath.Join(root, "workspace"), t.TempDir()
+			runGitCLI(t, root, "init", "--quiet", "--bare", "--initial-branch=main", origin)
+			seed := filepath.Join(root, "seed")
+			runGitCLI(t, root, "clone", "--quiet", origin, seed)
+			runGitCLI(t, seed, "-c", "commit.gpgsign=false", "commit", "--quiet", "--allow-empty", "-m", "Start")
+			runGitCLI(t, seed, "push", "--quiet", "origin", "HEAD:main", "HEAD:release")
+			runGitCLI(t, root, "clone", "--quiet", origin, workspace)
+			runGitCLI(t, workspace, "switch", "--quiet", "-c", "jidoka/j_1")
+			stepOnBranch(t)
+			t.Chdir(workspace)
+			t.Setenv("JIDOKA_DIR", control)
+			t.Setenv("JIDOKA_ISSUE", test.issue)
+			t.Setenv("JIDOKA_BASE_BRANCH", test.base)
+			if err := os.WriteFile(filepath.Join(control, "route.json"), []byte(route), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			for range 2 {
+				var stdout, stderr bytes.Buffer
+				if code := Execute(t.Context(), []string{"pr", "open", "--title", "Fix the export", "--body-file", "-"}, strings.NewReader(test.body), &stdout, &stderr, "test"); code != 0 {
+					t.Fatalf("code = %d, stderr = %q", code, stderr.String())
+				}
+				if body := github.PRBody(7); body != test.want {
+					t.Fatalf("body =\n%s\nwant\n%s", body, test.want)
+				}
+			}
+		})
 	}
 }
 

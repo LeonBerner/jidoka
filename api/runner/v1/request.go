@@ -54,10 +54,15 @@ type RunRequest struct {
 	JobID       string `json:"job_id"`
 	ParentJobID string `json:"parent_job_id,omitempty"`
 	MergeSHA    string `json:"merge_sha,omitempty"`
-	Pipeline    string `json:"pipeline"`
-	Repository  string `json:"repository"`
-	Branch      string `json:"branch"`
-	BaseBranch  string `json:"base_branch,omitempty"`
+	// Issue names the issue the job works on, the way its pull request
+	// closes it: #12, owner/repo#12, or a Linear identifier such as ENG-123.
+	// It is empty for a job with no issue and for an eval job. Steps get it as
+	// JIDOKA_ISSUE.
+	Issue      string `json:"issue,omitempty"`
+	Pipeline   string `json:"pipeline"`
+	Repository string `json:"repository"`
+	Branch     string `json:"branch"`
+	BaseBranch string `json:"base_branch,omitempty"`
 	// BaseSHA is the commit the job starts from in place of BaseBranch's tip,
 	// such as the commit an eval job's original job started from. Steps get it
 	// as JIDOKA_BASE_SHA and as JIDOKA_BASE_REF. Empty starts from the tip.
