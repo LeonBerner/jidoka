@@ -14,9 +14,22 @@ there is nothing to push, so never push here.
    It targets `$JIDOKA_BASE_BRANCH`, or the repository's default branch when
    that is empty, and is ready for review, not a draft. If the branch already
    has an open pull request, the same command updates its title and body, so
-   never open a second one another way. If the repository
-   has a pull request template, fill it in. Otherwise write:
-   - A title that says what the change does, in under 70 characters.
+   never open a second one another way.
+
+   The title says what the change does, in under 70 characters, in the form
+   the repository asks for. Many repositories squash-merge, so the title
+   becomes the commit subject on the base branch and a CI check or release
+   tool reads it. Before you write it, look for the rule in the agent and
+   contributing guides (AGENTS.md, CLAUDE.md, CONTRIBUTING.md), in any
+   workflow under `.github/workflows/` that checks pull request titles, and
+   in the subjects of the last commits on the base branch
+   (`git log --format=%s -20 "origin/$JIDOKA_BASE_BRANCH"`, or the default
+   branch). If they use Conventional Commits, write one, such as
+   `fix(runner): retry a lost lease`, with a type and scope that fit the
+   change. A title a check would refuse blocks the merge.
+
+   If the repository has a pull request template, fill in the body from it.
+   Otherwise write:
    - **Summary:** what changed and why, in plain words a reviewer can check
      against the diff. Name the files that matter.
    - **Testing:** the commands you ran and what they showed.
