@@ -40,6 +40,7 @@ test("an action reads as its verb and what it acted on, with the verbs of more t
   const calls = transcript(lines(
     "▸ Search the web for connect-query streaming",
     "▸ Start a subagent: find the flaky test",
+    "▸ Start a background subagent: implement the retry",
     "▸ Update the plan",
     "▸ Use mcp__linear__get_issue",
     "▸ Fetch https://example.test/spec",
@@ -48,6 +49,7 @@ test("an action reads as its verb and what it acted on, with the verbs of more t
   expect(calls.map(entry => entry.kind === "call" ? [entry.verb, entry.target] : entry)).toStrictEqual([
     ["Search the web for", "connect-query streaming"],
     ["Start a subagent", "find the flaky test"],
+    ["Start a background subagent", "implement the retry"],
     ["Update the plan", ""],
     ["Use", "mcp__linear__get_issue"],
     ["Fetch", "https://example.test/spec"],
@@ -65,6 +67,15 @@ test("each harness's start and summary lines are recognised, and the agent's own
   expect(kinds(lines("Finished in 45s, $0.10", "Stopped (max_turns) after 30 turns in 9m0s"))).toStrictEqual([["summary", "Finished in 45s, $0.10"], ["summary", "Stopped (max_turns) after 30 turns in 9m0s"]]);
   expect(kinds(lines("The build started with errors", "Finished the refactor first.", "Stopped here because the tests pass."))).toStrictEqual([
     ["message", "The build started with errors\nFinished the refactor first.\nStopped here because the tests pass."],
+  ]);
+});
+
+test("a claude step whose background work was stopped ends in its own summary after the last turn's", () => {
+  const kinds = (log: string) => transcript(log).map(entry => [entry.kind, "text" in entry ? entry.text : ""]);
+  expect(kinds(lines("started", "Finished after 2 turns in 6s, $0.01", 'Stopped: background subagent "Implement the retry" did not finish'))).toStrictEqual([
+    ["message", "started"],
+    ["summary", "Finished after 2 turns in 6s, $0.01"],
+    ["summary", 'Stopped: background subagent "Implement the retry" did not finish'],
   ]);
 });
 
