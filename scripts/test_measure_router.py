@@ -83,6 +83,51 @@ class BuildTest(unittest.TestCase):
         self.assertIn("--skills", str(refused.exception))
 
 
+class HoldoutTest(unittest.TestCase):
+    """--holdout-command puts the same held-out tests at the end of every variant's merge gate run."""
+
+    def setUp(self):
+        self.out = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.out)
+
+    def test_every_variant_ends_its_merge_gate_run_with_the_same_held_out_tests(self):
+        measure_router.build(FACTORY, SKILLS, self.out, with_prune=False, holdout='go test ./... -run "Test.*"')
+        step = '  - name: holdout\n    run: "jidoka holdout -- go test ./... -run \\"Test.*\\""\n'
+        default = (FACTORY / "pipelines/default.yaml").read_text(encoding="utf-8")
+        for variant in ("router", "implement", "baseline"):
+            pipelines = tree(self.out / variant / "pipelines")
+            self.assertEqual(pipelines["default.yaml"], default + step, variant)
+            for name, text in tree(FACTORY / "pipelines").items():
+                if name != "default.yaml":
+                    self.assertEqual(pipelines[name], text, f"{variant}: {name} has no merge gate run of its own")
+
+    def factory(self, pipeline):
+        factory = self.out / "factory"
+        (factory / "pipelines").mkdir(parents=True)
+        (factory / "pipelines/default.yaml").write_text(pipeline, encoding="utf-8")
+        return factory
+
+    def test_the_step_takes_the_indent_of_the_list_and_ends_it(self):
+        factory = self.factory("merge_gate_run: merge\nsteps:\n- name: merge\n  run: jidoka merge\n# The end.\non_merge: []\n")
+        measure_router.with_holdout(factory, "make test")
+        self.assertEqual(
+            (factory / "pipelines/default.yaml").read_text(encoding="utf-8"),
+            'merge_gate_run: merge\nsteps:\n- name: merge\n  run: jidoka merge\n# The end.\n- name: holdout\n  run: "jidoka holdout -- make test"\non_merge: []\n',
+        )
+
+    def test_a_pipeline_it_cannot_add_to_is_refused(self):
+        for pipeline, why in [
+            ("merge_gate_run: merge\nextends: default\n", "no steps: list"),
+            ("merge_gate_run: merge\nsteps:\n  - name: holdout\n    run: true\n", "already has a step named holdout"),
+            ("steps:\n  - name: work\n    run: true\n", "no pipeline with a merge gate run"),
+        ]:
+            with self.subTest(why):
+                shutil.rmtree(self.out / "factory", ignore_errors=True)
+                with self.assertRaises(SystemExit) as refused:
+                    measure_router.with_holdout(self.factory(pipeline), "make test")
+                self.assertIn(why, str(refused.exception))
+
+
 class RunTest(unittest.TestCase):
     """Runs the script against a fake jidoka that records its calls."""
 
@@ -130,17 +175,18 @@ class RunTest(unittest.TestCase):
 class LoadTest(unittest.TestCase):
     """Builds jidoka and has it load every variant, as eval start would."""
 
-    def test_every_variant_loads(self):
+    def test_every_variant_loads_with_and_without_held_out_tests(self):
         binary = pathlib.Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, binary)
         jidoka = binary / "jidoka"
         subprocess.run(["go", "build", "-o", str(jidoka), "./cmd/jidoka"], cwd=REPO_ROOT, check=True)
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            code = measure_router.main(["--factory", str(FACTORY), "--skills", str(SKILLS), "--prune", "--dry-run", "--jidoka", str(jidoka), "j_1"])
-        self.assertEqual(code, 0, out.getvalue())
-        self.assertEqual(out.getvalue().count(" loads: "), 12, out.getvalue())
-        self.assertIn("Dry run: 12 variants load.", out.getvalue())
+        for extra in ([], ["--holdout-command", "go test ./..."]):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = measure_router.main(["--factory", str(FACTORY), "--skills", str(SKILLS), "--prune", "--dry-run", "--jidoka", str(jidoka), *extra, "j_1"])
+            self.assertEqual(code, 0, out.getvalue())
+            self.assertEqual(out.getvalue().count(" loads: "), 12, out.getvalue())
+            self.assertIn("Dry run: 12 variants load.", out.getvalue())
 
 
 if __name__ == "__main__":
