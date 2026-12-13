@@ -43,16 +43,7 @@ func StepEnvironment(token string, repo forge.RepoRef, endpoint forge.Endpoint) 
 	if kind == "" {
 		return nil, fmt.Errorf("%s: %w", repo, forge.ErrNoForge)
 	}
-	settings := [][2]string{
-		// An empty entry resets the list, so no broader helper from user
-		// config answers instead.
-		{"credential.helper", ""}, {"credential.helper", helper(repo)},
-		{"credential.https://" + repo.Host + ".helper", ""}, {"credential.https://" + repo.Host + ".helper", helper(repo)},
-		{"credential.useHttpPath", "true"},
-		{"http.extraHeader", ""}, {"http.https://" + repo.Host + "/.extraHeader", ""},
-		{"url.https://" + repo.Host + "/.insteadOf", "git@" + repo.Host + ":"},
-		{"url.https://" + repo.Host + "/.insteadOf", "ssh://git@" + repo.Host + "/"},
-	}
+	settings := GitSettings(repo)
 	env := []string{HostEnv + "=" + repo.Host, KindEnv + "=" + kind, TokenEnv + "=" + token}
 	if endpoint.APIURL != "" {
 		env = append(env, APIURLEnv+"="+endpoint.APIURL)
@@ -65,6 +56,24 @@ func StepEnvironment(token string, repo forge.RepoRef, endpoint forge.Endpoint) 
 		env = append(env, fmt.Sprintf("GIT_CONFIG_KEY_%d=%s", i, pair[0]), fmt.Sprintf("GIT_CONFIG_VALUE_%d=%s", i, pair[1]))
 	}
 	return env, nil
+}
+
+// GitSettings are the git settings, as key and value, that make git send the
+// token in JIDOKA_FORGE_TOKEN for https on repo's host and path and nowhere
+// else. Pass them as command-line config (GIT_CONFIG_COUNT) after any of your
+// own, since an empty credential.helper resets the helpers set before it.
+// repo must be one forge.ParseRepo gives back unchanged.
+func GitSettings(repo forge.RepoRef) [][2]string {
+	return [][2]string{
+		// An empty entry resets the list, so no broader helper from user
+		// config answers instead.
+		{"credential.helper", ""}, {"credential.helper", helper(repo)},
+		{"credential.https://" + repo.Host + ".helper", ""}, {"credential.https://" + repo.Host + ".helper", helper(repo)},
+		{"credential.useHttpPath", "true"},
+		{"http.extraHeader", ""}, {"http.https://" + repo.Host + "/.extraHeader", ""},
+		{"url.https://" + repo.Host + "/.insteadOf", "git@" + repo.Host + ":"},
+		{"url.https://" + repo.Host + "/.insteadOf", "ssh://git@" + repo.Host + "/"},
+	}
 }
 
 // helper is a git credential helper that answers only for https on the

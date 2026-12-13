@@ -11,6 +11,9 @@ import (
 	"slices"
 	"strings"
 	"syscall"
+
+	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/forgeauth"
 )
 
 // workspaceGit runs git on the host against a run's workspace. Steps can write
@@ -23,10 +26,12 @@ import (
 // steps' user too, so it trusts the repository a step made and owns what it
 // writes there.
 type workspaceGit struct {
-	dir     string
-	env     []string
-	sandbox Sandbox
-	user    *syscall.Credential
+	dir string
+	env []string
+	// overrides are the settings env gives git as command-line config.
+	overrides [][2]string
+	sandbox   Sandbox
+	user      *syscall.Credential
 }
 
 // staticGitOverrides turn off every program git would run from a setting
@@ -62,13 +67,25 @@ var staticGitOverrides = [][2]string{
 // drivers, hooks and helpers the repository defines under names of its own.
 func openWorkspaceGit(ctx context.Context, workspace Workspace) workspaceGit {
 	base := checkpointGitEnv(workspace.Environment)
-	git := workspaceGit{dir: workspace.Directory, env: workspaceGitEnv(base, staticGitOverrides), sandbox: workspace.Sandbox, user: workspace.User}
+	git := workspaceGit{dir: workspace.Directory, env: workspaceGitEnv(base, staticGitOverrides), overrides: staticGitOverrides, sandbox: workspace.Sandbox, user: workspace.User}
 	names, err := git.output(ctx, "config", "--null", "--name-only", "--list")
 	if err != nil {
 		return git
 	}
-	git.env = workspaceGitEnv(base, append(slices.Clone(staticGitOverrides), namedGitOverrides(strings.Split(names, "\x00"))...))
+	git.overrides = append(slices.Clone(staticGitOverrides), namedGitOverrides(strings.Split(names, "\x00"))...)
+	git.env = workspaceGitEnv(base, git.overrides)
 	return git
+}
+
+// withForge returns git with the forge's credential helper after every
+// override, so it can fetch from the job's repository with the token in
+// JIDOKA_FORGE_TOKEN. The helper is Jidoka's own and answers only for https
+// on repo's host and path. Its settings reset every helper before them, the
+// ones the repository names included, so no program from .git runs.
+func (g workspaceGit) withForge(repo forge.RepoRef) workspaceGit {
+	g.overrides = append(slices.Clone(g.overrides), forgeauth.GitSettings(repo)...)
+	g.env = workspaceGitEnv(g.env, g.overrides)
+	return g
 }
 
 // namedGitOverrides turns off each program a repository names in a setting
