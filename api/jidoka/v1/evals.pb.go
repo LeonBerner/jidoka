@@ -23,6 +23,115 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// EvalJudgedBy names what a verdict judged two evals by.
+type EvalJudgedBy int32
+
+const (
+	EvalJudgedBy_EVAL_JUDGED_BY_UNSPECIFIED EvalJudgedBy = 0
+	// EVAL_JUDGED_BY_MERGE_GATE is the share of eval jobs the merge gate would
+	// allow, which a verdict judges by when the evals did not both run held-out
+	// tests for the same jobs.
+	EvalJudgedBy_EVAL_JUDGED_BY_MERGE_GATE EvalJudgedBy = 1
+	// EVAL_JUDGED_BY_HOLDOUT is the share of eval jobs that passed their
+	// held-out tests.
+	EvalJudgedBy_EVAL_JUDGED_BY_HOLDOUT EvalJudgedBy = 2
+)
+
+// Enum value maps for EvalJudgedBy.
+var (
+	EvalJudgedBy_name = map[int32]string{
+		0: "EVAL_JUDGED_BY_UNSPECIFIED",
+		1: "EVAL_JUDGED_BY_MERGE_GATE",
+		2: "EVAL_JUDGED_BY_HOLDOUT",
+	}
+	EvalJudgedBy_value = map[string]int32{
+		"EVAL_JUDGED_BY_UNSPECIFIED": 0,
+		"EVAL_JUDGED_BY_MERGE_GATE":  1,
+		"EVAL_JUDGED_BY_HOLDOUT":     2,
+	}
+)
+
+func (x EvalJudgedBy) Enum() *EvalJudgedBy {
+	p := new(EvalJudgedBy)
+	*p = x
+	return p
+}
+
+func (x EvalJudgedBy) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (EvalJudgedBy) Descriptor() protoreflect.EnumDescriptor {
+	return file_jidoka_v1_evals_proto_enumTypes[0].Descriptor()
+}
+
+func (EvalJudgedBy) Type() protoreflect.EnumType {
+	return &file_jidoka_v1_evals_proto_enumTypes[0]
+}
+
+func (x EvalJudgedBy) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use EvalJudgedBy.Descriptor instead.
+func (EvalJudgedBy) EnumDescriptor() ([]byte, []int) {
+	return file_jidoka_v1_evals_proto_rawDescGZIP(), []int{0}
+}
+
+// EvalHoldout is what an eval job's held-out tests did: the tests the job it
+// replays added in its merged pull request, which its merge gate run ran on its
+// work with jidoka holdout.
+type EvalHoldout int32
+
+const (
+	// EVAL_HOLDOUT_UNSPECIFIED means it ran none: the job it replays added none,
+	// its merge gate run did not get to them, or it is not an eval job.
+	EvalHoldout_EVAL_HOLDOUT_UNSPECIFIED EvalHoldout = 0
+	EvalHoldout_EVAL_HOLDOUT_PASSED      EvalHoldout = 1
+	EvalHoldout_EVAL_HOLDOUT_FAILED      EvalHoldout = 2
+)
+
+// Enum value maps for EvalHoldout.
+var (
+	EvalHoldout_name = map[int32]string{
+		0: "EVAL_HOLDOUT_UNSPECIFIED",
+		1: "EVAL_HOLDOUT_PASSED",
+		2: "EVAL_HOLDOUT_FAILED",
+	}
+	EvalHoldout_value = map[string]int32{
+		"EVAL_HOLDOUT_UNSPECIFIED": 0,
+		"EVAL_HOLDOUT_PASSED":      1,
+		"EVAL_HOLDOUT_FAILED":      2,
+	}
+)
+
+func (x EvalHoldout) Enum() *EvalHoldout {
+	p := new(EvalHoldout)
+	*p = x
+	return p
+}
+
+func (x EvalHoldout) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (EvalHoldout) Descriptor() protoreflect.EnumDescriptor {
+	return file_jidoka_v1_evals_proto_enumTypes[1].Descriptor()
+}
+
+func (EvalHoldout) Type() protoreflect.EnumType {
+	return &file_jidoka_v1_evals_proto_enumTypes[1]
+}
+
+func (x EvalHoldout) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use EvalHoldout.Descriptor instead.
+func (EvalHoldout) EnumDescriptor() ([]byte, []int) {
+	return file_jidoka_v1_evals_proto_rawDescGZIP(), []int{1}
+}
+
 // StartEvalRequest is a candidate factory and the past jobs to replay with it.
 type StartEvalRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -499,6 +608,10 @@ type EvalSummary struct {
 	// median_run_time is the median run time of the eval jobs that ended. It is
 	// unset when none ran.
 	MedianRunTime *durationpb.Duration `protobuf:"bytes,5,opt,name=median_run_time,json=medianRunTime,proto3" json:"median_run_time,omitempty"`
+	// holdout_job_ids are the jobs compared that at least one of the eval's eval
+	// jobs ran held-out tests for: the tests the job's merged pull request
+	// added, which the eval job's merge gate run ran on its work.
+	HoldoutJobIds []string `protobuf:"bytes,6,rep,name=holdout_job_ids,json=holdoutJobIds,proto3" json:"holdout_job_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -568,6 +681,13 @@ func (x *EvalSummary) GetMedianRunTime() *durationpb.Duration {
 	return nil
 }
 
+func (x *EvalSummary) GetHoldoutJobIds() []string {
+	if x != nil {
+		return x.HoldoutJobIds
+	}
+	return nil
+}
+
 // EvalTrial adds up one trial of an eval over the jobs compared.
 type EvalTrial struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -584,8 +704,13 @@ type EvalTrial struct {
 	// merge_gate_allows counts the eval jobs that ended that the merge gate
 	// would let Jidoka merge.
 	MergeGateAllows int32 `protobuf:"varint,5,opt,name=merge_gate_allows,json=mergeGateAllows,proto3" json:"merge_gate_allows,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// holdout_counted counts the eval jobs that ended and replay one of the
+	// eval's holdout_job_ids, and holdout_passed those that passed the held-out
+	// tests. An eval job that ended without running them did not pass them.
+	HoldoutPassed  int32 `protobuf:"varint,6,opt,name=holdout_passed,json=holdoutPassed,proto3" json:"holdout_passed,omitempty"`
+	HoldoutCounted int32 `protobuf:"varint,7,opt,name=holdout_counted,json=holdoutCounted,proto3" json:"holdout_counted,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *EvalTrial) Reset() {
@@ -653,15 +778,31 @@ func (x *EvalTrial) GetMergeGateAllows() int32 {
 	return 0
 }
 
-// EvalVerdict judges two evals by how often the merge gate would allow their
-// eval jobs.
+func (x *EvalTrial) GetHoldoutPassed() int32 {
+	if x != nil {
+		return x.HoldoutPassed
+	}
+	return 0
+}
+
+func (x *EvalTrial) GetHoldoutCounted() int32 {
+	if x != nil {
+		return x.HoldoutCounted
+	}
+	return 0
+}
+
+// EvalVerdict judges two evals by their held-out tests or by their merge
+// gate, as judged_by says.
 type EvalVerdict struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// a and b name the evals, a named before b.
 	A string `protobuf:"bytes,1,opt,name=a,proto3" json:"a,omitempty"`
 	B string `protobuf:"bytes,2,opt,name=b,proto3" json:"b,omitempty"`
 	// better names the better of a and b. It is empty when they tie.
-	Better        string `protobuf:"bytes,3,opt,name=better,proto3" json:"better,omitempty"`
+	Better string `protobuf:"bytes,3,opt,name=better,proto3" json:"better,omitempty"`
+	// judged_by says what the trials were rated by.
+	JudgedBy      EvalJudgedBy `protobuf:"varint,4,opt,name=judged_by,json=judgedBy,proto3,enum=jidoka.v1.EvalJudgedBy" json:"judged_by,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -715,6 +856,13 @@ func (x *EvalVerdict) GetBetter() string {
 		return x.Better
 	}
 	return ""
+}
+
+func (x *EvalVerdict) GetJudgedBy() EvalJudgedBy {
+	if x != nil {
+		return x.JudgedBy
+	}
+	return EvalJudgedBy_EVAL_JUDGED_BY_UNSPECIFIED
 }
 
 // ListEvalsResponse is the newest evals, newest first.
@@ -885,9 +1033,14 @@ type EvalTotals struct {
 	SpendPerJob *float64 `protobuf:"fixed64,4,opt,name=spend_per_job,json=spendPerJob,proto3,oneof" json:"spend_per_job,omitempty"`
 	// jobs counts the jobs added up, which succeeded and merge_gate_allows are
 	// out of.
-	Jobs          int32 `protobuf:"varint,5,opt,name=jobs,proto3" json:"jobs,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Jobs int32 `protobuf:"varint,5,opt,name=jobs,proto3" json:"jobs,omitempty"`
+	// holdout_counted counts the eval jobs that replay a job some eval job of
+	// the eval ran held-out tests for, and holdout_passed those that passed
+	// them. Only the candidate's side has them.
+	HoldoutPassed  int32 `protobuf:"varint,6,opt,name=holdout_passed,json=holdoutPassed,proto3" json:"holdout_passed,omitempty"`
+	HoldoutCounted int32 `protobuf:"varint,7,opt,name=holdout_counted,json=holdoutCounted,proto3" json:"holdout_counted,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *EvalTotals) Reset() {
@@ -951,6 +1104,20 @@ func (x *EvalTotals) GetSpendPerJob() float64 {
 func (x *EvalTotals) GetJobs() int32 {
 	if x != nil {
 		return x.Jobs
+	}
+	return 0
+}
+
+func (x *EvalTotals) GetHoldoutPassed() int32 {
+	if x != nil {
+		return x.HoldoutPassed
+	}
+	return 0
+}
+
+func (x *EvalTotals) GetHoldoutCounted() int32 {
+	if x != nil {
+		return x.HoldoutCounted
 	}
 	return 0
 }
@@ -1041,7 +1208,9 @@ type EvalOutcome struct {
 	MergeGateAllows bool `protobuf:"varint,6,opt,name=merge_gate_allows,json=mergeGateAllows,proto3" json:"merge_gate_allows,omitempty"`
 	// run_time is how long its runs ran, up to now for one still running. It is
 	// unset when none started.
-	RunTime       *durationpb.Duration `protobuf:"bytes,7,opt,name=run_time,json=runTime,proto3" json:"run_time,omitempty"`
+	RunTime *durationpb.Duration `protobuf:"bytes,7,opt,name=run_time,json=runTime,proto3" json:"run_time,omitempty"`
+	// holdout is what its held-out tests did, in its first turn.
+	Holdout       EvalHoldout `protobuf:"varint,8,opt,name=holdout,proto3,enum=jidoka.v1.EvalHoldout" json:"holdout,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1123,6 +1292,13 @@ func (x *EvalOutcome) GetRunTime() *durationpb.Duration {
 		return x.RunTime
 	}
 	return nil
+}
+
+func (x *EvalOutcome) GetHoldout() EvalHoldout {
+	if x != nil {
+		return x.Holdout
+	}
+	return EvalHoldout_EVAL_HOLDOUT_UNSPECIFIED
 }
 
 // EvalChange is the committed difference between a job's branch and the commit
@@ -1231,25 +1407,29 @@ const file_jidoka_v1_evals_proto_rawDesc = "" +
 	"\x14CompareEvalsResponse\x12\x17\n" +
 	"\ajob_ids\x18\x01 \x03(\tR\x06jobIds\x12,\n" +
 	"\x05evals\x18\x02 \x03(\v2\x16.jidoka.v1.EvalSummaryR\x05evals\x122\n" +
-	"\bverdicts\x18\x03 \x03(\v2\x16.jidoka.v1.EvalVerdictR\bverdicts\"\x9c\x02\n" +
+	"\bverdicts\x18\x03 \x03(\v2\x16.jidoka.v1.EvalVerdictR\bverdicts\"\xc4\x02\n" +
 	"\vEvalSummary\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12,\n" +
 	"\x06trials\x18\x02 \x03(\v2\x14.jidoka.v1.EvalTrialR\x06trials\x12'\n" +
 	"\rspend_per_job\x18\x03 \x01(\x01H\x00R\vspendPerJob\x88\x01\x01\x124\n" +
 	"\x14cost_per_allowed_job\x18\x04 \x01(\x01H\x01R\x11costPerAllowedJob\x88\x01\x01\x12A\n" +
-	"\x0fmedian_run_time\x18\x05 \x01(\v2\x19.google.protobuf.DurationR\rmedianRunTimeB\x10\n" +
+	"\x0fmedian_run_time\x18\x05 \x01(\v2\x19.google.protobuf.DurationR\rmedianRunTime\x12&\n" +
+	"\x0fholdout_job_ids\x18\x06 \x03(\tR\rholdoutJobIdsB\x10\n" +
 	"\x0e_spend_per_jobB\x17\n" +
-	"\x15_cost_per_allowed_job\"\x95\x01\n" +
+	"\x15_cost_per_allowed_job\"\xe5\x01\n" +
 	"\tEvalTrial\x12\x14\n" +
 	"\x05trial\x18\x01 \x01(\x05R\x05trial\x12\x12\n" +
 	"\x04jobs\x18\x02 \x01(\x05R\x04jobs\x12\x14\n" +
 	"\x05ended\x18\x03 \x01(\x05R\x05ended\x12\x1c\n" +
 	"\tsucceeded\x18\x04 \x01(\x05R\tsucceeded\x12*\n" +
-	"\x11merge_gate_allows\x18\x05 \x01(\x05R\x0fmergeGateAllows\"A\n" +
+	"\x11merge_gate_allows\x18\x05 \x01(\x05R\x0fmergeGateAllows\x12%\n" +
+	"\x0eholdout_passed\x18\x06 \x01(\x05R\rholdoutPassed\x12'\n" +
+	"\x0fholdout_counted\x18\a \x01(\x05R\x0eholdoutCounted\"w\n" +
 	"\vEvalVerdict\x12\f\n" +
 	"\x01a\x18\x01 \x01(\tR\x01a\x12\f\n" +
 	"\x01b\x18\x02 \x01(\tR\x01b\x12\x16\n" +
-	"\x06better\x18\x03 \x01(\tR\x06better\":\n" +
+	"\x06better\x18\x03 \x01(\tR\x06better\x124\n" +
+	"\tjudged_by\x18\x04 \x01(\x0e2\x17.jidoka.v1.EvalJudgedByR\bjudgedBy\":\n" +
 	"\x11ListEvalsResponse\x12%\n" +
 	"\x05evals\x18\x01 \x03(\v2\x0f.jidoka.v1.EvalR\x05evals\"\xfe\x01\n" +
 	"\x04Eval\x12\x12\n" +
@@ -1261,19 +1441,21 @@ const file_jidoka_v1_evals_proto_rawDesc = "" +
 	"\x04jobs\x18\x04 \x01(\x05R\x04jobs\x12\x14\n" +
 	"\x05ended\x18\x05 \x01(\x05R\x05ended\x12)\n" +
 	"\x04live\x18\x06 \x01(\v2\x15.jidoka.v1.EvalTotalsR\x04live\x123\n" +
-	"\tcandidate\x18\a \x01(\v2\x15.jidoka.v1.EvalTotalsR\tcandidate\"\xe8\x01\n" +
+	"\tcandidate\x18\a \x01(\v2\x15.jidoka.v1.EvalTotalsR\tcandidate\"\xb8\x02\n" +
 	"\n" +
 	"EvalTotals\x12\x1c\n" +
 	"\tsucceeded\x18\x01 \x01(\x05R\tsucceeded\x12*\n" +
 	"\x11merge_gate_allows\x18\x02 \x01(\x05R\x0fmergeGateAllows\x12A\n" +
 	"\x0fmedian_run_time\x18\x03 \x01(\v2\x19.google.protobuf.DurationR\rmedianRunTime\x12'\n" +
 	"\rspend_per_job\x18\x04 \x01(\x01H\x00R\vspendPerJob\x88\x01\x01\x12\x12\n" +
-	"\x04jobs\x18\x05 \x01(\x05R\x04jobsB\x10\n" +
+	"\x04jobs\x18\x05 \x01(\x05R\x04jobs\x12%\n" +
+	"\x0eholdout_passed\x18\x06 \x01(\x05R\rholdoutPassed\x12'\n" +
+	"\x0fholdout_counted\x18\a \x01(\x05R\x0eholdoutCountedB\x10\n" +
 	"\x0e_spend_per_job\"\x86\x01\n" +
 	"\x0eEvalComparison\x122\n" +
 	"\boriginal\x18\x01 \x01(\v2\x16.jidoka.v1.EvalOutcomeR\boriginal\x12*\n" +
 	"\x04eval\x18\x02 \x01(\v2\x16.jidoka.v1.EvalOutcomeR\x04eval\x12\x14\n" +
-	"\x05trial\x18\x03 \x01(\x05R\x05trial\"\x9a\x02\n" +
+	"\x05trial\x18\x03 \x01(\x05R\x05trial\"\xcc\x02\n" +
 	"\vEvalOutcome\x12\x15\n" +
 	"\x06job_id\x18\x01 \x01(\tR\x05jobId\x12)\n" +
 	"\x05state\x18\x02 \x01(\x0e2\x13.jidoka.v1.JobStateR\x05state\x12\x16\n" +
@@ -1281,14 +1463,23 @@ const file_jidoka_v1_evals_proto_rawDesc = "" +
 	"\x04cost\x18\x04 \x01(\x01H\x00R\x04cost\x88\x01\x01\x12-\n" +
 	"\x06change\x18\x05 \x01(\v2\x15.jidoka.v1.EvalChangeR\x06change\x12*\n" +
 	"\x11merge_gate_allows\x18\x06 \x01(\bR\x0fmergeGateAllows\x124\n" +
-	"\brun_time\x18\a \x01(\v2\x19.google.protobuf.DurationR\arunTimeB\a\n" +
+	"\brun_time\x18\a \x01(\v2\x19.google.protobuf.DurationR\arunTime\x120\n" +
+	"\aholdout\x18\b \x01(\x0e2\x16.jidoka.v1.EvalHoldoutR\aholdoutB\a\n" +
 	"\x05_cost\"y\n" +
 	"\n" +
 	"EvalChange\x12\x19\n" +
 	"\bbase_sha\x18\x01 \x01(\tR\abaseSha\x12\x14\n" +
 	"\x05files\x18\x02 \x01(\x03R\x05files\x12\x1c\n" +
 	"\tadditions\x18\x03 \x01(\x03R\tadditions\x12\x1c\n" +
-	"\tdeletions\x18\x04 \x01(\x03R\tdeletions2\xd1\x02\n" +
+	"\tdeletions\x18\x04 \x01(\x03R\tdeletions*i\n" +
+	"\fEvalJudgedBy\x12\x1e\n" +
+	"\x1aEVAL_JUDGED_BY_UNSPECIFIED\x10\x00\x12\x1d\n" +
+	"\x19EVAL_JUDGED_BY_MERGE_GATE\x10\x01\x12\x1a\n" +
+	"\x16EVAL_JUDGED_BY_HOLDOUT\x10\x02*]\n" +
+	"\vEvalHoldout\x12\x1c\n" +
+	"\x18EVAL_HOLDOUT_UNSPECIFIED\x10\x00\x12\x17\n" +
+	"\x13EVAL_HOLDOUT_PASSED\x10\x01\x12\x17\n" +
+	"\x13EVAL_HOLDOUT_FAILED\x10\x022\xd1\x02\n" +
 	"\vEvalService\x12L\n" +
 	"\tStartEval\x12\x1b.jidoka.v1.StartEvalRequest\x1a\x1c.jidoka.v1.StartEvalResponse\"\x04\x88\xb5\x18\x04\x12I\n" +
 	"\aGetEval\x12\x19.jidoka.v1.GetEvalRequest\x1a\x1a.jidoka.v1.GetEvalResponse\"\a\x88\xb5\x18\x02\x90\x02\x01\x12O\n" +
@@ -1307,62 +1498,67 @@ func file_jidoka_v1_evals_proto_rawDescGZIP() []byte {
 	return file_jidoka_v1_evals_proto_rawDescData
 }
 
+var file_jidoka_v1_evals_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
 var file_jidoka_v1_evals_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_jidoka_v1_evals_proto_goTypes = []any{
-	(*StartEvalRequest)(nil),      // 0: jidoka.v1.StartEvalRequest
-	(*StartEvalResponse)(nil),     // 1: jidoka.v1.StartEvalResponse
-	(*EvalPair)(nil),              // 2: jidoka.v1.EvalPair
-	(*GetEvalRequest)(nil),        // 3: jidoka.v1.GetEvalRequest
-	(*GetEvalResponse)(nil),       // 4: jidoka.v1.GetEvalResponse
-	(*ListEvalsRequest)(nil),      // 5: jidoka.v1.ListEvalsRequest
-	(*CompareEvalsRequest)(nil),   // 6: jidoka.v1.CompareEvalsRequest
-	(*CompareEvalsResponse)(nil),  // 7: jidoka.v1.CompareEvalsResponse
-	(*EvalSummary)(nil),           // 8: jidoka.v1.EvalSummary
-	(*EvalTrial)(nil),             // 9: jidoka.v1.EvalTrial
-	(*EvalVerdict)(nil),           // 10: jidoka.v1.EvalVerdict
-	(*ListEvalsResponse)(nil),     // 11: jidoka.v1.ListEvalsResponse
-	(*Eval)(nil),                  // 12: jidoka.v1.Eval
-	(*EvalTotals)(nil),            // 13: jidoka.v1.EvalTotals
-	(*EvalComparison)(nil),        // 14: jidoka.v1.EvalComparison
-	(*EvalOutcome)(nil),           // 15: jidoka.v1.EvalOutcome
-	(*EvalChange)(nil),            // 16: jidoka.v1.EvalChange
-	nil,                           // 17: jidoka.v1.StartEvalRequest.FactoryFilesEntry
-	(*durationpb.Duration)(nil),   // 18: google.protobuf.Duration
-	(*timestamppb.Timestamp)(nil), // 19: google.protobuf.Timestamp
-	(JobState)(0),                 // 20: jidoka.v1.JobState
+	(EvalJudgedBy)(0),             // 0: jidoka.v1.EvalJudgedBy
+	(EvalHoldout)(0),              // 1: jidoka.v1.EvalHoldout
+	(*StartEvalRequest)(nil),      // 2: jidoka.v1.StartEvalRequest
+	(*StartEvalResponse)(nil),     // 3: jidoka.v1.StartEvalResponse
+	(*EvalPair)(nil),              // 4: jidoka.v1.EvalPair
+	(*GetEvalRequest)(nil),        // 5: jidoka.v1.GetEvalRequest
+	(*GetEvalResponse)(nil),       // 6: jidoka.v1.GetEvalResponse
+	(*ListEvalsRequest)(nil),      // 7: jidoka.v1.ListEvalsRequest
+	(*CompareEvalsRequest)(nil),   // 8: jidoka.v1.CompareEvalsRequest
+	(*CompareEvalsResponse)(nil),  // 9: jidoka.v1.CompareEvalsResponse
+	(*EvalSummary)(nil),           // 10: jidoka.v1.EvalSummary
+	(*EvalTrial)(nil),             // 11: jidoka.v1.EvalTrial
+	(*EvalVerdict)(nil),           // 12: jidoka.v1.EvalVerdict
+	(*ListEvalsResponse)(nil),     // 13: jidoka.v1.ListEvalsResponse
+	(*Eval)(nil),                  // 14: jidoka.v1.Eval
+	(*EvalTotals)(nil),            // 15: jidoka.v1.EvalTotals
+	(*EvalComparison)(nil),        // 16: jidoka.v1.EvalComparison
+	(*EvalOutcome)(nil),           // 17: jidoka.v1.EvalOutcome
+	(*EvalChange)(nil),            // 18: jidoka.v1.EvalChange
+	nil,                           // 19: jidoka.v1.StartEvalRequest.FactoryFilesEntry
+	(*durationpb.Duration)(nil),   // 20: google.protobuf.Duration
+	(*timestamppb.Timestamp)(nil), // 21: google.protobuf.Timestamp
+	(JobState)(0),                 // 22: jidoka.v1.JobState
 }
 var file_jidoka_v1_evals_proto_depIdxs = []int32{
-	17, // 0: jidoka.v1.StartEvalRequest.factory_files:type_name -> jidoka.v1.StartEvalRequest.FactoryFilesEntry
-	2,  // 1: jidoka.v1.StartEvalResponse.jobs:type_name -> jidoka.v1.EvalPair
-	12, // 2: jidoka.v1.GetEvalResponse.eval:type_name -> jidoka.v1.Eval
-	14, // 3: jidoka.v1.GetEvalResponse.rows:type_name -> jidoka.v1.EvalComparison
-	8,  // 4: jidoka.v1.CompareEvalsResponse.evals:type_name -> jidoka.v1.EvalSummary
-	10, // 5: jidoka.v1.CompareEvalsResponse.verdicts:type_name -> jidoka.v1.EvalVerdict
-	9,  // 6: jidoka.v1.EvalSummary.trials:type_name -> jidoka.v1.EvalTrial
-	18, // 7: jidoka.v1.EvalSummary.median_run_time:type_name -> google.protobuf.Duration
-	12, // 8: jidoka.v1.ListEvalsResponse.evals:type_name -> jidoka.v1.Eval
-	19, // 9: jidoka.v1.Eval.started_at:type_name -> google.protobuf.Timestamp
-	13, // 10: jidoka.v1.Eval.live:type_name -> jidoka.v1.EvalTotals
-	13, // 11: jidoka.v1.Eval.candidate:type_name -> jidoka.v1.EvalTotals
-	18, // 12: jidoka.v1.EvalTotals.median_run_time:type_name -> google.protobuf.Duration
-	15, // 13: jidoka.v1.EvalComparison.original:type_name -> jidoka.v1.EvalOutcome
-	15, // 14: jidoka.v1.EvalComparison.eval:type_name -> jidoka.v1.EvalOutcome
-	20, // 15: jidoka.v1.EvalOutcome.state:type_name -> jidoka.v1.JobState
-	16, // 16: jidoka.v1.EvalOutcome.change:type_name -> jidoka.v1.EvalChange
-	18, // 17: jidoka.v1.EvalOutcome.run_time:type_name -> google.protobuf.Duration
-	0,  // 18: jidoka.v1.EvalService.StartEval:input_type -> jidoka.v1.StartEvalRequest
-	3,  // 19: jidoka.v1.EvalService.GetEval:input_type -> jidoka.v1.GetEvalRequest
-	5,  // 20: jidoka.v1.EvalService.ListEvals:input_type -> jidoka.v1.ListEvalsRequest
-	6,  // 21: jidoka.v1.EvalService.CompareEvals:input_type -> jidoka.v1.CompareEvalsRequest
-	1,  // 22: jidoka.v1.EvalService.StartEval:output_type -> jidoka.v1.StartEvalResponse
-	4,  // 23: jidoka.v1.EvalService.GetEval:output_type -> jidoka.v1.GetEvalResponse
-	11, // 24: jidoka.v1.EvalService.ListEvals:output_type -> jidoka.v1.ListEvalsResponse
-	7,  // 25: jidoka.v1.EvalService.CompareEvals:output_type -> jidoka.v1.CompareEvalsResponse
-	22, // [22:26] is the sub-list for method output_type
-	18, // [18:22] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	19, // 0: jidoka.v1.StartEvalRequest.factory_files:type_name -> jidoka.v1.StartEvalRequest.FactoryFilesEntry
+	4,  // 1: jidoka.v1.StartEvalResponse.jobs:type_name -> jidoka.v1.EvalPair
+	14, // 2: jidoka.v1.GetEvalResponse.eval:type_name -> jidoka.v1.Eval
+	16, // 3: jidoka.v1.GetEvalResponse.rows:type_name -> jidoka.v1.EvalComparison
+	10, // 4: jidoka.v1.CompareEvalsResponse.evals:type_name -> jidoka.v1.EvalSummary
+	12, // 5: jidoka.v1.CompareEvalsResponse.verdicts:type_name -> jidoka.v1.EvalVerdict
+	11, // 6: jidoka.v1.EvalSummary.trials:type_name -> jidoka.v1.EvalTrial
+	20, // 7: jidoka.v1.EvalSummary.median_run_time:type_name -> google.protobuf.Duration
+	0,  // 8: jidoka.v1.EvalVerdict.judged_by:type_name -> jidoka.v1.EvalJudgedBy
+	14, // 9: jidoka.v1.ListEvalsResponse.evals:type_name -> jidoka.v1.Eval
+	21, // 10: jidoka.v1.Eval.started_at:type_name -> google.protobuf.Timestamp
+	15, // 11: jidoka.v1.Eval.live:type_name -> jidoka.v1.EvalTotals
+	15, // 12: jidoka.v1.Eval.candidate:type_name -> jidoka.v1.EvalTotals
+	20, // 13: jidoka.v1.EvalTotals.median_run_time:type_name -> google.protobuf.Duration
+	17, // 14: jidoka.v1.EvalComparison.original:type_name -> jidoka.v1.EvalOutcome
+	17, // 15: jidoka.v1.EvalComparison.eval:type_name -> jidoka.v1.EvalOutcome
+	22, // 16: jidoka.v1.EvalOutcome.state:type_name -> jidoka.v1.JobState
+	18, // 17: jidoka.v1.EvalOutcome.change:type_name -> jidoka.v1.EvalChange
+	20, // 18: jidoka.v1.EvalOutcome.run_time:type_name -> google.protobuf.Duration
+	1,  // 19: jidoka.v1.EvalOutcome.holdout:type_name -> jidoka.v1.EvalHoldout
+	2,  // 20: jidoka.v1.EvalService.StartEval:input_type -> jidoka.v1.StartEvalRequest
+	5,  // 21: jidoka.v1.EvalService.GetEval:input_type -> jidoka.v1.GetEvalRequest
+	7,  // 22: jidoka.v1.EvalService.ListEvals:input_type -> jidoka.v1.ListEvalsRequest
+	8,  // 23: jidoka.v1.EvalService.CompareEvals:input_type -> jidoka.v1.CompareEvalsRequest
+	3,  // 24: jidoka.v1.EvalService.StartEval:output_type -> jidoka.v1.StartEvalResponse
+	6,  // 25: jidoka.v1.EvalService.GetEval:output_type -> jidoka.v1.GetEvalResponse
+	13, // 26: jidoka.v1.EvalService.ListEvals:output_type -> jidoka.v1.ListEvalsResponse
+	9,  // 27: jidoka.v1.EvalService.CompareEvals:output_type -> jidoka.v1.CompareEvalsResponse
+	24, // [24:28] is the sub-list for method output_type
+	20, // [20:24] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_jidoka_v1_evals_proto_init() }
@@ -1380,13 +1576,14 @@ func file_jidoka_v1_evals_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_jidoka_v1_evals_proto_rawDesc), len(file_jidoka_v1_evals_proto_rawDesc)),
-			NumEnums:      0,
+			NumEnums:      2,
 			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_jidoka_v1_evals_proto_goTypes,
 		DependencyIndexes: file_jidoka_v1_evals_proto_depIdxs,
+		EnumInfos:         file_jidoka_v1_evals_proto_enumTypes,
 		MessageInfos:      file_jidoka_v1_evals_proto_msgTypes,
 	}.Build()
 	File_jidoka_v1_evals_proto = out.File

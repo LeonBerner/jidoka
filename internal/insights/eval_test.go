@@ -87,6 +87,18 @@ func (c *evalClock) run(t *testing.T, jobID string, took time.Duration, tokens i
 	}
 }
 
+// judged runs an eval job once, as its merge gate run, with what its held-out
+// tests did, and ends it as ended says.
+func (c *evalClock) judged(t *testing.T, jobID string, holdout *runnerv1.Holdout, ended jobs.RunEnded) {
+	t.Helper()
+	runID := c.start(t, jobID)
+	c.at = c.at.Add(time.Minute)
+	completion := runstore.Completion{RunID: runID, Status: ended.Status, Holdout: holdout}
+	if _, _, err := c.store.CompleteRun(t.Context(), completion, ended, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // stewardRuns has PR Steward run a job whose pull request waits to ship again,
 // for took, ending it done.
 func (c *evalClock) stewardRuns(t *testing.T, jobID string, took time.Duration, tokens int64, cost *float64) {
@@ -234,5 +246,63 @@ func TestNoEvalsListNone(t *testing.T) {
 	store := openStore(t)
 	if evals, err := store.insights.Evals(t.Context()); err != nil || len(evals) != 0 {
 		t.Fatalf("evals = %+v, err = %v", evals, err)
+	}
+}
+
+// An eval counts every eval job that ended of a job some eval job ran held-out
+// tests for, so one that never got to run them did not pass them. A job with
+// none is not counted.
+func TestHeldOutTestsCountEveryEvalJobOfAJobThatHasThem(t *testing.T) {
+	c := newEvalClock(t)
+	tested := createJob(t, c.store, "api:tested")
+	c.run(t, tested.ID, time.Minute, 10, nil, nil, endedAs(jobs.Done))
+	untested := createJob(t, c.store, "api:untested")
+	c.run(t, untested.ID, time.Minute, 10, nil, nil, endedAs(jobs.Done))
+	ran := func(passed bool) *runnerv1.Holdout {
+		holdout := &runnerv1.Holdout{PullRequest: 7, Files: []string{"calc_test.go"}, Command: []string{"go", "test"}, Passed: passed}
+		if !passed {
+			holdout.ExitCode = 1
+		}
+		return holdout
+	}
+	ready := runEnd{State: jobs.PRReady, PRNumber: 9}.ended()
+
+	c.judged(t, c.trial(t, "a", tested, 1).ID, ran(true), ready)
+	c.run(t, c.trial(t, "a", tested, 2).ID, time.Minute, 10, nil, nil, endedAs(jobs.Failed))
+	c.judged(t, c.trial(t, "a", untested, 1).ID, &runnerv1.Holdout{PullRequest: 8}, ready)
+	c.judged(t, c.trial(t, "a", untested, 2).ID, nil, ready)
+	c.judged(t, c.trial(t, "b", tested, 1).ID, ran(false), ready)
+	c.judged(t, c.trial(t, "b", tested, 2).ID, ran(true), ready)
+	c.judged(t, c.trial(t, "b", untested, 1).ID, nil, ready)
+	c.judged(t, c.trial(t, "b", untested, 2).ID, nil, ready)
+
+	report, err := c.store.insights.Eval(t.Context(), "a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []Holdout
+	for _, row := range report.Rows {
+		got = append(got, row.Eval.Holdout)
+	}
+	if !slices.Equal(got, []Holdout{HoldoutPassed, HoldoutNone, HoldoutNone, HoldoutNone}) {
+		t.Fatalf("held-out tests = %q, want the first trial of %s passed and none else ran", got, tested.ID)
+	}
+	if report.Candidate.HoldoutPassed != 1 || report.Candidate.HoldoutCounted != 2 || report.Live.HoldoutCounted != 0 {
+		t.Fatalf("candidate = %+v, live = %+v; want 1 of the 2 eval jobs of %s passed", report.Candidate, report.Live, tested.ID)
+	}
+
+	compared, err := c.store.insights.CompareEvals(t.Context(), []string{"a", "b"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, b := compared.Evals[0], compared.Evals[1]
+	if !slices.Equal(a.HoldoutJobs, []string{tested.ID}) || !slices.Equal(b.HoldoutJobs, []string{tested.ID}) {
+		t.Fatalf("held-out jobs = %q and %q, want %s", a.HoldoutJobs, b.HoldoutJobs, tested.ID)
+	}
+	if a.Trials[0].HoldoutPassed != 1 || a.Trials[0].HoldoutCounted != 1 || a.Trials[1].HoldoutPassed != 0 || a.Trials[1].HoldoutCounted != 1 {
+		t.Fatalf("a's trials = %+v, want 1/1 then 0/1", a.Trials)
+	}
+	if !slices.Equal(compared.Verdicts, []EvalVerdict{{A: "a", B: "b", By: JudgedByHoldout}}) {
+		t.Fatalf("verdicts = %+v, want a tie on the held-out tests", compared.Verdicts)
 	}
 }

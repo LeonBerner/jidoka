@@ -105,10 +105,12 @@ func newEvalCommand(options *commandOptions) *cobra.Command {
 		Use:   "compare [LABEL=]EVAL [LABEL=]EVAL...",
 		Short: "Set evals side by side over the jobs they all replayed, and judge each pair",
 		Long: "Print one column for each eval, over the jobs every one of them replayed: how often the merge gate would " +
-			"allow its eval jobs and how often they succeeded, trial by trial, so the noise between trials shows, then " +
-			"spend per job, cost per job the merge gate would allow, and median run time. Then judge each eval against " +
-			"every one after it by one fixed rule: an eval is better only when its lowest per-trial rate of merge gate " +
-			"allows is above the other's highest, and otherwise they tie. LABEL names an eval's column, such as " +
+			"allow its eval jobs, how often they succeeded and how often they passed their held-out tests, trial by " +
+			"trial, so the noise between trials shows, then spend per job, cost per job the merge gate would allow, and " +
+			"median run time. Then judge each eval against every one after it by one fixed rule: an eval is better only " +
+			"when its lowest per-trial rate is above the other's highest, and otherwise they tie. The rate is the share " +
+			"of eval jobs that passed their held-out tests when both evals ran held-out tests for the same jobs, and " +
+			"else the share the merge gate would allow; each verdict says which. LABEL names an eval's column, such as " +
 			"router=9c1e0d…. With --wait it first waits until no eval job of any of them is queued or running.",
 		Args: cobra.RangeArgs(2, maxComparedEvals),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -250,13 +252,14 @@ func printEvalReport(out io.Writer, report *jidokav1.GetEvalResponse) {
 	eval := report.GetEval()
 	fmt.Fprintf(out, "Eval %s: %s, %d ended\n\n", eval.GetName(), evalCount(int(eval.GetJobs()), "eval job", "eval jobs"), eval.GetEnded())
 	table := tabwriter.NewWriter(out, 0, 0, 3, ' ', 0)
-	fmt.Fprintln(table, "JOB\tTRIAL\tEVAL JOB\tOUTCOME\tTOKENS\tCOST\tDIFF")
+	fmt.Fprintln(table, "JOB\tTRIAL\tEVAL JOB\tOUTCOME\tTOKENS\tCOST\tDIFF\tHELD-OUT TESTS")
 	for _, row := range report.Rows {
-		fmt.Fprintf(table, "%s\t%d\t%s\t%s\t%s\t%s\t%s\n", row.Original.GetJobId(), row.Trial, row.Eval.GetJobId(),
+		fmt.Fprintf(table, "%s\t%d\t%s\t%s\t%s\t%s\t%s\t%s\n", row.Original.GetJobId(), row.Trial, row.Eval.GetJobId(),
 			evalCompared(evalState(row.Original), evalState(row.Eval)),
 			evalCompared(fmt.Sprint(row.Original.GetTokens()), fmt.Sprint(row.Eval.GetTokens())),
 			evalCompared(evalDollars(row.Original.Cost), evalDollars(row.Eval.Cost)),
-			evalCompared(evalDiff(row.Original.GetChange()), evalDiff(row.Eval.GetChange())))
+			evalCompared(evalDiff(row.Original.GetChange()), evalDiff(row.Eval.GetChange())),
+			evalHoldout(row.Eval))
 	}
 	_ = table.Flush()
 
@@ -268,7 +271,19 @@ func printEvalReport(out io.Writer, report *jidokav1.GetEvalResponse) {
 	fmt.Fprintf(totals, "  Merge gate allows\t%s\n", evalCompared(evalOutOf(live.GetMergeGateAllows(), live.GetJobs()), evalOutOf(candidate.GetMergeGateAllows(), candidate.GetJobs())))
 	fmt.Fprintf(totals, "  Median run time\t%s\n", evalCompared(evalDuration(live.GetMedianRunTime()), evalDuration(candidate.GetMedianRunTime())))
 	fmt.Fprintf(totals, "  Spend per job\t%s\n", evalCompared(evalDollars(live.SpendPerJob), evalDollars(candidate.SpendPerJob)))
+	fmt.Fprintf(totals, "  Held-out tests passed\t%s\n", evalCompared("-", heldOutOf(candidate.GetHoldoutPassed(), candidate.GetHoldoutCounted())))
 	_ = totals.Flush()
+}
+
+// evalHoldout is what an eval job's held-out tests did, or - when it ran none.
+func evalHoldout(outcome *jidokav1.EvalOutcome) string {
+	switch outcome.GetHoldout() {
+	case jidokav1.EvalHoldout_EVAL_HOLDOUT_PASSED:
+		return "passed"
+	case jidokav1.EvalHoldout_EVAL_HOLDOUT_FAILED:
+		return "failed"
+	}
+	return "-"
 }
 
 func evalCompared(before, after string) string { return before + " → " + after }

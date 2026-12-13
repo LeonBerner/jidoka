@@ -14,10 +14,23 @@ import (
 // listedEvals is how many evals Evals lists.
 const listedEvals = 20
 
+// Holdout is what an eval job's held-out tests did: the tests the job it
+// replays added, which its merge gate run ran on its work.
+type Holdout string
+
+const (
+	// HoldoutNone means the job ran no held-out tests: the job it replays
+	// added none, its merge gate run did not get to them, or it is not an
+	// eval job.
+	HoldoutNone   Holdout = ""
+	HoldoutPassed Holdout = "passed"
+	HoldoutFailed Holdout = "failed"
+)
+
 // EvalJob is what one job did, as an eval compares it. Its tokens, cost, run
-// time and merge gate count only its first turn (jobstore.FirstTurn): an eval
-// job never gets PR Steward or a reply, so a job that ran again after its first
-// turn is compared by what that turn did.
+// time, merge gate and held-out tests count only its first turn
+// (jobstore.FirstTurn): an eval job never gets PR Steward or a reply, so a job
+// that ran again after its first turn is compared by what that turn did.
 type EvalJob struct {
 	JobID string `json:"job_id"`
 	// State is where the job is now. It is empty when the job was deleted.
@@ -34,6 +47,8 @@ type EvalJob struct {
 	// Change is what its branch held beyond the commit it started from, as its
 	// newest run that measured it found. It is nil when no run measured one.
 	Change *runnerv1.Change `json:"change,omitempty"`
+	// Holdout is what its held-out tests did.
+	Holdout Holdout `json:"holdout,omitempty"`
 }
 
 // EvalRow is a past job beside an eval job that replayed it, and Trial which
@@ -57,6 +72,11 @@ type EvalTotals struct {
 	// SpendPerJob is the mean cost of the jobs that reported one. It is nil
 	// when none did.
 	SpendPerJob *float64 `json:"spend_per_job,omitempty"`
+	// HoldoutCounted counts the jobs that replay a job with held-out tests
+	// (heldOutJobs), and HoldoutPassed those whose held-out tests passed.
+	// Only the candidate's side has them.
+	HoldoutPassed  int `json:"holdout_passed"`
+	HoldoutCounted int `json:"holdout_counted"`
 }
 
 // EvalReport is an eval: who started it and when, how far it got, each side's
@@ -181,6 +201,12 @@ func (in *Insights) evalJobs(ctx context.Context, ids []string) (map[string]Eval
 			started = true
 			runTime += run.Ran
 			job.Tokens += run.Tokens
+			if run.Holdout != nil && run.Holdout.Ran() {
+				job.Holdout = HoldoutFailed
+				if run.Holdout.Passed {
+					job.Holdout = HoldoutPassed
+				}
+			}
 			if run.Cost != nil {
 				cost += *run.Cost
 				costed = true
@@ -217,6 +243,38 @@ func (r *EvalReport) addUp() {
 	}
 	r.Ended = len(candidate)
 	r.Live, r.Candidate = evalTotals(live), evalTotals(candidate)
+	r.Candidate.HoldoutPassed, r.Candidate.HoldoutCounted = countHoldout(r.Rows, heldOutJobs(r.Rows))
+}
+
+// heldOutJobs are the jobs of rows that at least one of their eval jobs ran
+// held-out tests for. Whether a job has held-out tests is the job's own: the
+// test files its merged pull request changed.
+func heldOutJobs(rows []EvalRow) map[string]bool {
+	jobs := map[string]bool{}
+	for _, row := range rows {
+		if row.Eval.Holdout != HoldoutNone {
+			jobs[row.Original.JobID] = true
+		}
+	}
+	return jobs
+}
+
+// countHoldout counts the eval jobs of rows that ended and replay one of
+// heldOut, and those of them whose held-out tests passed. An eval job that
+// ended without running them, such as one that failed before its merge gate
+// run, did not pass them, so a candidate that does less work on a job never
+// looks better for it.
+func countHoldout(rows []EvalRow, heldOut map[string]bool) (passed, counted int) {
+	for _, row := range rows {
+		if row.Eval.State.InTurn() || !heldOut[row.Original.JobID] {
+			continue
+		}
+		counted++
+		if row.Eval.Holdout == HoldoutPassed {
+			passed++
+		}
+	}
+	return passed, counted
 }
 
 func evalTotals(side []EvalJob) EvalTotals {

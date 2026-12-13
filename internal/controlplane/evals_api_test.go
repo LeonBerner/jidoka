@@ -116,8 +116,9 @@ func TestEvalsCompareOverTheJobsBothReplayed(t *testing.T) {
 	if trials := compared.Evals[1].Trials; len(trials) != 2 || trials[1].Trial != 2 || trials[1].Jobs != 1 || trials[1].Ended != 0 {
 		t.Fatalf("baseline's trials = %+v, want 2 trials of one queued eval job", trials)
 	}
-	if verdicts := compared.Verdicts; len(verdicts) != 1 || verdicts[0].A != router || verdicts[0].B != baseline || verdicts[0].Better != "" {
-		t.Fatalf("verdicts = %+v, want a tie", verdicts)
+	if verdicts := compared.Verdicts; len(verdicts) != 1 || verdicts[0].A != router || verdicts[0].B != baseline || verdicts[0].Better != "" ||
+		verdicts[0].JudgedBy != jidokav1.EvalJudgedBy_EVAL_JUDGED_BY_MERGE_GATE {
+		t.Fatalf("verdicts = %+v, want a tie by the merge gate, since neither ran held-out tests", verdicts)
 	}
 	for name, names := range map[string][]string{"one eval": {router}, "an eval named twice": {router, " " + router}} {
 		if _, err := compare(names...); codeOf(err) != connect.CodeInvalidArgument {

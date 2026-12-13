@@ -116,7 +116,10 @@ func (a evalAPI) GetEval(ctx context.Context, request *connect.Request[jidokav1.
 		return nil, apiError(err)
 	}
 	outcome := func(job insights.EvalJob) *jidokav1.EvalOutcome {
-		message := &jidokav1.EvalOutcome{JobId: job.JobID, Tokens: job.Tokens, Cost: job.Cost, MergeGateAllows: job.MergeGateAllows, RunTime: durationOrNil(job.RunTime)}
+		message := &jidokav1.EvalOutcome{
+			JobId: job.JobID, Tokens: job.Tokens, Cost: job.Cost, MergeGateAllows: job.MergeGateAllows, RunTime: durationOrNil(job.RunTime),
+			Holdout: evalHoldouts[job.Holdout],
+		}
 		if job.State != "" {
 			message.State = jobStateOf(job.State, running[job.JobID])
 		}
@@ -170,21 +173,35 @@ func (a evalAPI) CompareEvals(ctx context.Context, request *connect.Request[jido
 	for _, summary := range compared.Evals {
 		message := &jidokav1.EvalSummary{
 			Name: summary.Hash, SpendPerJob: summary.SpendPerJob, CostPerAllowedJob: summary.CostPerAllowedJob,
-			MedianRunTime: durationOrNil(summary.MedianRunTime),
+			MedianRunTime: durationOrNil(summary.MedianRunTime), HoldoutJobIds: summary.HoldoutJobs,
 		}
 		for _, trial := range summary.Trials {
 			message.Trials = append(message.Trials, &jidokav1.EvalTrial{
 				Trial: int32(trial.Trial), Jobs: int32(trial.Jobs), Ended: int32(trial.Ended),
 				Succeeded: int32(trial.Succeeded), MergeGateAllows: int32(trial.MergeGateAllows),
+				HoldoutPassed: int32(trial.HoldoutPassed), HoldoutCounted: int32(trial.HoldoutCounted),
 			})
 		}
 		response.Evals = append(response.Evals, message)
 	}
 	for _, verdict := range compared.Verdicts {
-		response.Verdicts = append(response.Verdicts, &jidokav1.EvalVerdict{A: verdict.A, B: verdict.B, Better: verdict.Better})
+		response.Verdicts = append(response.Verdicts, &jidokav1.EvalVerdict{A: verdict.A, B: verdict.B, Better: verdict.Better, JudgedBy: evalJudges[verdict.By]})
 	}
 	return connect.NewResponse(response), nil
 }
+
+// evalHoldouts and evalJudges name the insights values in the API's words.
+var (
+	evalHoldouts = map[insights.Holdout]jidokav1.EvalHoldout{
+		insights.HoldoutNone:   jidokav1.EvalHoldout_EVAL_HOLDOUT_UNSPECIFIED,
+		insights.HoldoutPassed: jidokav1.EvalHoldout_EVAL_HOLDOUT_PASSED,
+		insights.HoldoutFailed: jidokav1.EvalHoldout_EVAL_HOLDOUT_FAILED,
+	}
+	evalJudges = map[insights.Judged]jidokav1.EvalJudgedBy{
+		insights.JudgedByMergeGate: jidokav1.EvalJudgedBy_EVAL_JUDGED_BY_MERGE_GATE,
+		insights.JudgedByHoldout:   jidokav1.EvalJudgedBy_EVAL_JUDGED_BY_HOLDOUT,
+	}
+)
 
 // evalMessage is an eval without its rows.
 func evalMessage(report insights.EvalReport) *jidokav1.Eval {
@@ -192,6 +209,7 @@ func evalMessage(report insights.EvalReport) *jidokav1.Eval {
 		return &jidokav1.EvalTotals{
 			Jobs: int32(side.Jobs), Succeeded: int32(side.Succeeded), MergeGateAllows: int32(side.MergeGateAllows),
 			MedianRunTime: durationOrNil(side.MedianRunTime), SpendPerJob: side.SpendPerJob,
+			HoldoutPassed: int32(side.HoldoutPassed), HoldoutCounted: int32(side.HoldoutCounted),
 		}
 	}
 	return &jidokav1.Eval{

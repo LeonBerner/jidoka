@@ -75,7 +75,10 @@ type EvalServiceClient interface {
 	// replayed: each trial of each eval, so the noise between trials shows, and
 	// what its eval jobs spent and how long they ran. Then it judges each pair
 	// by one fixed rule: an eval is better only when its lowest per-trial rate
-	// of merge gate allows is above the other's highest, and otherwise they tie.
+	// is above the other's highest, and otherwise they tie. The rate is the
+	// share of eval jobs that passed their held-out tests when both evals ran
+	// held-out tests for the same jobs, and else the share the merge gate would
+	// allow.
 	// It fails with INVALID_ARGUMENT unless it names 2 to 20 evals, each once,
 	// and with NOT_FOUND when an eval has no jobs.
 	CompareEvals(context.Context, *connect.Request[v1.CompareEvalsRequest]) (*connect.Response[v1.CompareEvalsResponse], error)
@@ -181,7 +184,10 @@ type EvalServiceHandler interface {
 	// replayed: each trial of each eval, so the noise between trials shows, and
 	// what its eval jobs spent and how long they ran. Then it judges each pair
 	// by one fixed rule: an eval is better only when its lowest per-trial rate
-	// of merge gate allows is above the other's highest, and otherwise they tie.
+	// is above the other's highest, and otherwise they tie. The rate is the
+	// share of eval jobs that passed their held-out tests when both evals ran
+	// held-out tests for the same jobs, and else the share the merge gate would
+	// allow.
 	// It fails with INVALID_ARGUMENT unless it names 2 to 20 evals, each once,
 	// and with NOT_FOUND when an eval has no jobs.
 	CompareEvals(context.Context, *connect.Request[v1.CompareEvalsRequest]) (*connect.Response[v1.CompareEvalsResponse], error)
