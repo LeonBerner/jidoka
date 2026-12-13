@@ -13,6 +13,11 @@ import (
 // can start hooks and MCP servers before the agent's first turn.
 type Claude struct{}
 
+// claudeEnv lifts Claude Code's ceiling on the wait for background work after
+// its last turn, which stops that work after 10 minutes and still exits 0. The
+// step's own timeout and idle_timeout bound the wait instead, and say why.
+var claudeEnv = []string{"CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0"}
+
 func (Claude) Command(request Request) ([]string, string) {
 	args := []string{"claude", "--print", "--verbose", "--output-format", "stream-json", "--dangerously-skip-permissions", "--setting-sources", "user", "--append-system-prompt", request.System}
 	if request.Model != "" {

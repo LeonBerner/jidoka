@@ -45,6 +45,13 @@ type acpAdapter struct {
 	// claudeOptions are the Claude Agent SDK options session/new sends as
 	// _meta.claudeCode.options.
 	claudeOptions map[string]any
+	// env is what the adapter gets on top of the runner's environment: the
+	// harness's own, as the SDK reads the same variables as its program.
+	env []string
+	// terminalOutput asks for the terminal extension (_meta.terminal_output),
+	// with which claude-agent-acp ends a command's terminal only once the
+	// command ends, so a command left running in the background shows.
+	terminalOutput bool
 }
 
 // acpAdapters are the harnesses that can run through ACP, by harness name.
@@ -52,7 +59,7 @@ type acpAdapter struct {
 var acpAdapters = map[string]acpAdapter{
 	"claude": {
 		program: "claude-agent-acp", title: title("claude"), signIn: "claude", appendsSystem: true, modelMeta: "_claude/model", executableEnv: "CLAUDE_CODE_EXECUTABLE",
-		claudeOptions: map[string]any{"settingSources": []string{"user"}},
+		claudeOptions: map[string]any{"settingSources": []string{"user"}}, env: claudeEnv, terminalOutput: true,
 	},
 }
 
@@ -81,9 +88,11 @@ func runACP(ctx context.Context, adapter acpAdapter, program, executable string,
 	defer kill()
 	process := exec.CommandContext(alive, program, adapter.args...)
 	process.WaitDelay = acpExitWait
+	env := adapter.env
 	if adapter.executableEnv != "" && executable != "" {
-		process.Env = append(os.Environ(), adapter.executableEnv+"="+executable)
+		env = append(slices.Clip(env), adapter.executableEnv+"="+executable)
 	}
+	process.Env = withEnv(env)
 	logs := &tail{limit: acpStderrTail}
 	process.Stderr = logs
 	in, err := process.StdinPipe()
@@ -103,7 +112,7 @@ func runACP(ctx context.Context, adapter acpAdapter, program, executable string,
 		encoder: json.NewEncoder(in),
 		receive: json.NewDecoder(out),
 		now:     now,
-		log:     &acpLog{w: stdout, cwd: cwd, modelMeta: adapter.modelMeta, calls: newToolLog(now), open: map[string]*acpToolCall{}},
+		log:     &acpLog{w: stdout, cwd: cwd, modelMeta: adapter.modelMeta, calls: newToolLog(now), open: map[string]*acpToolCall{}, background: map[string]*acpToolCall{}},
 	}
 	stopWatching := context.AfterFunc(ctx, func() {
 		if session.cancel() {
@@ -209,6 +218,9 @@ func (s *acpSession) run(turn Request) (string, error) {
 		ProtocolVersion int `json:"protocolVersion"`
 	}
 	capabilities := map[string]any{"fs": map[string]bool{"readTextFile": false, "writeTextFile": false}, "terminal": false}
+	if s.adapter.terminalOutput {
+		capabilities["_meta"] = map[string]bool{"terminal_output": true}
+	}
 	if err := s.call("initialize", map[string]any{"protocolVersion": acpVersion, "clientCapabilities": capabilities}, &initialized); err != nil {
 		return "", fmt.Errorf("initialize: %w", err)
 	}
@@ -258,7 +270,9 @@ func (s *acpSession) run(turn Request) (string, error) {
 		return "", fmt.Errorf("send the task: %w", err)
 	}
 	s.log.tokens = answer.Usage
-	return answer.StopReason, s.log.write(s.log.summary(answer.StopReason, s.now().Sub(at)))
+	// The adapter, and every command it left running, stops with the turn.
+	lines := append(s.log.cutOff(), s.log.summary(answer.StopReason, s.now().Sub(at)))
+	return answer.StopReason, s.log.write(lines...)
 }
 
 // setModel asks for model on the session's model option, when model is set,
@@ -430,6 +444,10 @@ type acpLog struct {
 	calls     *toolLog
 	// open are the tool calls that have not ended, by id.
 	open map[string]*acpToolCall
+	// background are the commands that ended their call but still run in
+	// the background, by id, and backgroundOrder their ids as they started.
+	background      map[string]*acpToolCall
+	backgroundOrder []string
 	// message is the agent's message so far. It shows when it ends.
 	messageID string
 	message   strings.Builder
@@ -445,6 +463,9 @@ type acpToolCall struct {
 	name, title, kind string
 	// shown is whether the call's action line is written.
 	shown bool
+	// terminal is whether the call runs a command in a terminal of the
+	// terminal extension, whose end _meta.terminal_exit reports.
+	terminal bool
 }
 
 func (l *acpLog) update(u acpUpdate) error {
@@ -480,6 +501,13 @@ func (l *acpLog) update(u acpUpdate) error {
 // of its input, under a title that stands in for the one to come, so it
 // shows once it is no longer pending.
 func (l *acpLog) toolCall(u acpUpdate) error {
+	_, exited := u.Meta["terminal_exit"]
+	if _, running := l.background[u.ToolCallID]; running {
+		if exited {
+			delete(l.background, u.ToolCallID)
+		}
+		return nil
+	}
 	call, ok := l.open[u.ToolCallID]
 	if !ok {
 		if u.SessionUpdate != "tool_call" {
@@ -498,6 +526,9 @@ func (l *acpLog) toolCall(u acpUpdate) error {
 	if u.Kind != "" {
 		call.kind = u.Kind
 	}
+	if _, terminal := u.Meta["terminal_info"]; terminal {
+		call.terminal = true
+	}
 	ended := u.Status == "completed" || u.Status == "failed"
 	var lines []string
 	if !call.shown && (hasInput(u.RawInput) && u.Status != "pending" || ended) {
@@ -507,6 +538,12 @@ func (l *acpLog) toolCall(u acpUpdate) error {
 	if ended {
 		delete(l.open, u.ToolCallID)
 		l.calls.end(u.ToolCallID, u.Status == "failed")
+		// A command that went to the background completes its call at once,
+		// and its terminal exits only when the command does.
+		if u.Status == "completed" && call.terminal && !exited {
+			l.background[u.ToolCallID] = call
+			l.backgroundOrder = append(l.backgroundOrder, u.ToolCallID)
+		}
 	}
 	if u.Status == "failed" {
 		var output string
@@ -541,6 +578,19 @@ func (l *acpLog) action(call *acpToolCall) string {
 		return "Use " + call.name
 	}
 	return title
+}
+
+// cutOff names each command still running in the background when the turn
+// ends, which stops with the adapter. A step does not fail for one, as a
+// server left running is normal.
+func (l *acpLog) cutOff() []string {
+	var lines []string
+	for _, id := range l.backgroundOrder {
+		if call, running := l.background[id]; running {
+			lines = append(lines, `Cut off: background command "`+firstLine(l.title(call), 160)+`"`)
+		}
+	}
+	return lines
 }
 
 // summary is the last line of the turn. It says so when the agent reported no

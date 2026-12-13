@@ -49,6 +49,11 @@ type received struct {
 	SettingSources string
 	// Cancelled says it was asked to cancel its turn.
 	Cancelled bool
+	// BackgroundCeiling is the ceiling Claude Code was given on its wait for
+	// background work.
+	BackgroundCeiling string
+	// TerminalOutput says the client asked for the terminal extension.
+	TerminalOutput bool
 }
 
 // playACPAgent is a fake ACP agent. It answers like claude-agent-acp, and in
@@ -58,10 +63,10 @@ type received struct {
 // "nonsense" is refused. The other turns support ACP in part: "silent"
 // reports no usage, "allow_always" and "rejects" offer only those
 // permissions, "needs_fs" fails without the client's files, and "auth" needs
-// a sign-in.
+// a sign-in. "background" leaves a command running in the background.
 func playACPAgent(turn, logPath string) int {
 	in, out := json.NewDecoder(os.Stdin), json.NewEncoder(os.Stdout)
-	got := received{Args: strings.Join(os.Args[1:], " "), Executable: os.Getenv("CLAUDE_CODE_EXECUTABLE")}
+	got := received{Args: strings.Join(os.Args[1:], " "), Executable: os.Getenv("CLAUDE_CODE_EXECUTABLE"), BackgroundCeiling: os.Getenv("CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS")}
 	save := func() {
 		data, _ := json.Marshal(got)
 		_ = os.WriteFile(logPath, data, 0o600)
@@ -111,6 +116,15 @@ func playACPAgent(turn, logPath string) int {
 		}
 		switch request.Method {
 		case "initialize":
+			var params struct {
+				ClientCapabilities struct {
+					Meta struct {
+						TerminalOutput bool `json:"terminal_output"`
+					} `json:"_meta"`
+				}
+			}
+			_ = json.Unmarshal(request.Params, &params)
+			got.TerminalOutput = params.ClientCapabilities.Meta.TerminalOutput
 			answer(`{"protocolVersion":1,"agentInfo":{"name":"fake"}}`)
 		case "session/new":
 			var params struct {
@@ -177,6 +191,25 @@ func playACPAgent(turn, logPath string) int {
 				got.Permission = ask(`[{"optionId":"reject","kind":"reject_once"},{"optionId":"reject-always","kind":"reject_always"}]`)
 				answer(`{"stopReason":"end_turn"}`)
 				continue
+			case "background":
+				// As claude-agent-acp reports a command to a client with the
+				// terminal extension: its terminal exits with the call, or,
+				// when the command went to the background, once it ends.
+				terminal := func(id, command string, background bool) {
+					update(`{"sessionUpdate":"tool_call","toolCallId":%q,"name":"Bash","kind":"execute","title":%q,"status":"pending","rawInput":{"command":%q,"run_in_background":%t},"_meta":{"terminal_info":{"terminal_id":%q}}}`, id, command, command, background, id)
+					update(`{"sessionUpdate":"tool_call_update","toolCallId":%q,"_meta":{"terminal_output":{"terminal_id":%q,"data":""}}}`, id, id)
+					exit := fmt.Sprintf(`,"terminal_exit":{"terminal_id":%q,"exit_code":0,"signal":null}`, id)
+					if background {
+						exit = ""
+					}
+					update(`{"sessionUpdate":"tool_call_update","toolCallId":%q,"status":"completed","_meta":{"claudeCode":{"toolName":"Bash"}%s}}`, id, exit)
+				}
+				terminal("t1", "npm run dev", true)
+				terminal("t2", "sleep 1", true)
+				terminal("t3", "go build ./...", false)
+				update(`{"sessionUpdate":"tool_call_update","toolCallId":"t2","_meta":{"terminal_exit":{"terminal_id":"t2","exit_code":null,"signal":null}}}`)
+				answer(`{"stopReason":"end_turn"}`)
+				continue
 			case "needs_fs":
 				got.Refused = readFile()
 				send(`{"jsonrpc":"2.0","id":%s,"error":{"code":-32603,"message":"Internal error","data":{"details":"could not read the repository"}}}`, request.ID)
@@ -221,6 +254,8 @@ func acpRun(t *testing.T, agent Agent, turn string) (acpResult, error) {
 	logPath, usagePath := filepath.Join(dir, "received.json"), filepath.Join(dir, UsageFile)
 	t.Setenv(fakeACP, turn)
 	t.Setenv(fakeACPLog, logPath)
+	// The runner's own ceiling does not reach Claude Code.
+	t.Setenv("CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS", "600000")
 	self, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -273,8 +308,9 @@ func TestAgentRunsAClaudeTurnThroughACP(t *testing.T) {
 	cwd, _ := os.Getwd()
 	// The adapter runs the runner's Claude Code with only the runner's own
 	// settings, the instructions add to its own, the agent may do what it asks
-	// to only once, and it gets no file from Jidoka.
-	if want := (received{Cwd: cwd, System: "Rules.", Prompt: "Fix it.", Permission: "allow-once", Refused: -32601, Executable: "/runner/bin/claude", SettingSources: "user"}); result.got != want {
+	// to only once, and it gets no file from Jidoka. Claude Code waits for its
+	// background work with no ceiling of its own.
+	if want := (received{Cwd: cwd, System: "Rules.", Prompt: "Fix it.", Permission: "allow-once", Refused: -32601, Executable: "/runner/bin/claude", SettingSources: "user", BackgroundCeiling: "0", TerminalOutput: true}); result.got != want {
 		t.Errorf("the agent received %+v\nwant %+v", result.got, want)
 	}
 	// Input counts the cache tokens. The model is the one Claude Code says it
@@ -291,6 +327,26 @@ func TestAgentRunsAClaudeTurnThroughACP(t *testing.T) {
 	}}
 	if usage := result.usage; !reflect.DeepEqual(usage.Agents, wantAgents) || usage.Tokens != 774 || usage.Cost != 0.0123 || usage.CostUnknown {
 		t.Errorf("usage = %+v\nwant agents %+v", usage, wantAgents)
+	}
+}
+
+// A command still running in the background when the turn ends stops with
+// the adapter. The log names it, and the step does not fail for it.
+func TestAgentNamesABackgroundCommandTheTurnCutsOff(t *testing.T) {
+	result, err := acpRun(t, Agent{Name: "implement", Harness: "claude"}, "background")
+	if err != nil || result.code != 0 {
+		t.Fatalf("code = %d, err = %v, stderr = %s", result.code, err, result.stderr)
+	}
+	want := strings.Join([]string{
+		"Claude Code started with opus",
+		ActionPrefix + "Run npm run dev",
+		ActionPrefix + "Run sleep 1",
+		ActionPrefix + "Run go build ./...",
+		`Cut off: background command "npm run dev"`,
+		"Finished in 0s, cost unknown",
+	}, "\n") + "\n"
+	if result.stdout != want {
+		t.Errorf("stdout =\n%s\nwant\n%s", result.stdout, want)
 	}
 }
 
