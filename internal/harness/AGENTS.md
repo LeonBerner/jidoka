@@ -49,7 +49,20 @@ agent that speaks ACP.
   A new native harness goes in `specs`. No `acp` agent's name goes in this package's code: the
   factory names the program.
 - A formatter passes any line it does not know through unchanged
-  (`TestFormatPassesOtherOutputThrough`), and `Run` keeps the agent's exit code.
+  (`TestFormatPassesOtherOutputThrough`), and `Run` keeps the agent's exit code. A formatter's
+  error fails an agent that exited 0.
+- Claude Code never stops its own background work: it runs with
+  `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0` (a `Spec`'s `env`, on its command line and through
+  its adapter), so the step's timeouts bound the wait. `taskLog` (`tasks.go`) follows its tasks
+  by `task_id` from `system/task_*` messages: in the stream, and through ACP as the
+  `_claude/sdkMessage` notifications the adapter sends when `session/new` asks for them. On the
+  command line, a background task that never ended, or ended `stopped` after the last `result`,
+  fails the run with `Stopped: background <kind> "…" did not finish`
+  (`TestFormatFailsARunWhoseBackgroundSubagentWasStopped`). Through ACP the adapter waits for
+  the turn's background subagents, and a background command still running at `end_turn` is only
+  logged as `Cut off: …`, since it stops with the adapter
+  (`TestAgentNamesBackgroundWorkThatOutlastsAnACPTurn`). A `failed` background task is the
+  agent's to handle and is only logged.
 - The step log is the agent's transcript, and no raw harness stream leaves the runner. A stream
   holds tool input and output (file contents, command output, perhaps secrets) and outgrows the
   64 KiB a step keeps, so the formatter's lines are all Jidoka keeps of it. The job page's
