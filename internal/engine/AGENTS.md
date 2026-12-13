@@ -34,6 +34,9 @@ pull request they open, and what runners and forges report.
 - A run carries its job's project overlay and no other: `Assign` sends `FilesFor(job.Repo)` of
   the factory the run was queued with, so a reload never changes a queued run's overlay
   (`overlay_test.go`).
+- A run carries its job's issue as `RunRequest.Issue`, which `jobstore.IssueRef` reads from the
+  same facts as the job's tracker messages, so `jidoka pr open` closes it. An eval run and a
+  prompt's run carry none (`issue_test.go`, `eval_test.go`).
 - The engine never counts retries. It fills each `jobs.RunEnded` and `jobs.StewardRequeue` with
   the pipeline's retry policies (`retry.go`, with the defaults in `defaultRetry`), and
   `jobs.Decide` says whether the job runs again and when (`Job.RetryAt`). `advance`, the one
