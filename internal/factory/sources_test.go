@@ -41,6 +41,22 @@ func TestFromSourcesDoesNotShareItsInput(t *testing.T) {
 	}
 }
 
+func TestFromSourcesReportsEveryFilesProblem(t *testing.T) {
+	files := validFactory()
+	files["agents/review.md"] = "---\nharness: codex\ncolour: red\n---\nReview.\n"
+	files["agents/plan.md"] = "no front matter\n"
+	files["automations/broken.md"] = "not an automation\n"
+	_, err := FromSources(files)
+	if err == nil {
+		t.Fatal("a factory with three bad files loaded")
+	}
+	for _, want := range []string{"agents/plan.md: must start with ---", "agents/review.md: front matter", "colour", "automations/broken.md: "} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("err = %v, want it to say %q", err, want)
+		}
+	}
+}
+
 func TestFromSourcesValidatesLikeLoad(t *testing.T) {
 	for _, test := range []struct {
 		name, want string
