@@ -101,9 +101,9 @@ func (p *Proxies) UnmarshalYAML(node *yaml.Node) error {
 }
 
 // parseProxies reads addresses and CIDRs, and writes an IPv4 range given as
-// IPv6, such as ::ffff:10.0.0.0/104 or 64:ff9b::a00:0/104, as IPv4. It refuses a public range wider
-// than a /16 of IPv4 or a /32 of IPv6, which no proxy needs and which would let
-// every client in it name any address.
+// IPv6, such as ::ffff:10.0.0.0/104 or 64:ff9b::a00:0/104, as IPv4. It refuses
+// a public range wider than a /16 of IPv4 or a /32 of IPv6, which no proxy
+// needs and which would let every client in it name any address.
 func parseProxies(entries []string, from string) (Proxies, error) {
 	proxies := make(Proxies, 0, len(entries))
 	for _, entry := range entries {
