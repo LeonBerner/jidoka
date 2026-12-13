@@ -77,7 +77,8 @@ func (p *Proxies) UnmarshalYAML(node *yaml.Node) error {
 // parseProxies reads addresses and CIDRs, and writes an IPv4 range given as
 // IPv6, such as ::ffff:10.0.0.0/104, as IPv4. It refuses a public range wider
 // than a /16 of IPv4 or a /32 of IPv6, which no proxy needs and which would let
-// every client in it name any address.
+// every client in it name any address. A range of NAT64 addresses is held to
+// the IPv4 limit on its prefix length minus 96.
 func parseProxies(entries []string, from string) (Proxies, error) {
 	proxies := make(Proxies, 0, len(entries))
 	for _, entry := range entries {
@@ -105,9 +106,43 @@ func parseProxies(entries []string, from string) (Proxies, error) {
 	return proxies, nil
 }
 
+// nat64Ranges hold the IPv6 addresses that NAT64 and SIIT give IPv4 hosts: the
+// well-known prefix and the local-use prefix. An address in either carries an
+// IPv4 address in its last 32 bits.
+var nat64Ranges = []netip.Prefix{
+	netip.MustParsePrefix("64:ff9b::/96"),
+	netip.MustParsePrefix("64:ff9b:1::/48"),
+}
+
+// NAT64IPv4 reports the IPv4 address that addr carries when it is a NAT64
+// address, one in 64:ff9b::/96 or 64:ff9b:1::/48. Behind NAT64 every IPv4
+// client on the internet arrives as one, so it counts as that IPv4 address.
+func NAT64IPv4(addr netip.Addr) (netip.Addr, bool) {
+	addr = addr.WithZone("")
+	for _, nat64 := range nat64Ranges {
+		if nat64.Contains(addr) {
+			bytes := addr.As16()
+			return netip.AddrFrom4([4]byte(bytes[12:])), true
+		}
+	}
+	return netip.Addr{}, false
+}
+
 // publicLimit is the widest prefix length a trusted range may have: none
-// inside privateRanges, else /16 for IPv4 and /32 for IPv6.
+// inside privateRanges, else /16 for IPv4 and /32 for IPv6. A range of NAT64
+// addresses is held to the limit of the IPv4 range it carries, plus 96; one
+// that holds a whole NAT64 /96 holds every IPv4 address, so it is held to /112.
 func publicLimit(prefix netip.Prefix) int {
+	for _, nat64 := range nat64Ranges {
+		if !prefix.Overlaps(nat64) {
+			continue
+		}
+		if prefix.Bits() < 96 {
+			return 96 + 16
+		}
+		carried, _ := NAT64IPv4(prefix.Addr())
+		return 96 + publicLimit(netip.PrefixFrom(carried, prefix.Bits()-96))
+	}
 	for _, private := range privateRanges {
 		if private.Bits() <= prefix.Bits() && private.Contains(prefix.Addr()) {
 			return 0
