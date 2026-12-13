@@ -95,8 +95,10 @@ func invalid(format string, arguments ...any) error {
 	return fmt.Errorf("%w: %s", ErrInvalidRequest, fmt.Sprintf(format, arguments...))
 }
 
-func issueText(issue forge.Issue, author, request string) string {
-	return fmt.Sprintf("%s\n\n%s\n\nRequest from %s:\n%s", issue.Title, issue.Body, author, request)
+// issueText is the request of a job started from issue number, as its tracker
+// prompt ends: with the issue's reference and link, which the agent may name.
+func issueText(issue forge.Issue, number int, link, author, request string) string {
+	return fmt.Sprintf("%s\n\n%s\n\nIssue #%d: %s\n\nRequest from %s:\n%s", issue.Title, issue.Body, number, link, author, request)
 }
 
 // repository finds a connected repository by name, in any case: one listed in
@@ -200,15 +202,16 @@ func (i *Intake) Assign(ctx context.Context, request AssignRequest, by string) (
 	if jobTitle == "" {
 		jobTitle = issue.Title
 	}
+	link := host.IssueURL(repo, request.IssueNumber)
 	return i.Orchestrator.Start(ctx, jobstore.NewJob{
 		Source:      "api",
 		Origin:      jobstore.OriginAPI,
-		SourceURL:   host.IssueURL(repo, request.IssueNumber),
+		SourceURL:   link,
 		Repo:        repository,
 		BaseBranch:  request.BaseBranch,
 		IssueNumber: request.IssueNumber,
 		Title:       jobTitle,
-		Body:        issueText(issue, by, "Work on this issue."),
+		Body:        issueText(issue, request.IssueNumber, link, by, "Work on this issue."),
 		Agent:       selected,
 		Harness:     harnessName,
 		Model:       strings.TrimSpace(request.Model),
