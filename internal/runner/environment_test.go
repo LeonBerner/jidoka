@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/forgeauth"
 )
 
 func TestExecuteUsesOnlyTheGivenEnvironment(t *testing.T) {
@@ -32,6 +34,42 @@ func TestExecuteUsesOnlyTheGivenEnvironment(t *testing.T) {
 	for _, want := range []string{"GH_TOKEN=for-the-agent", "GIT_CONFIG_COUNT=1", "JIDOKA_RUN_ID="} {
 		if !strings.Contains(output, want) {
 			t.Fatalf("missing %s in: %s", want, output)
+		}
+	}
+}
+
+// An eval job's clone ends at its base commit, so a step that only runs an
+// agent gets no forge token to fetch what came after. A step that also
+// pushes keeps it, and so does the agent step of a job with no fixed base.
+func TestAnEvalJobsAgentStepRunsWithoutTheForgeToken(t *testing.T) {
+	jidoka := filepath.Join(t.TempDir(), "jidoka")
+	if err := os.WriteFile(jidoka, []byte("#!/bin/sh\nenv > \"$JIDOKA_DIR/$1-$2.env\"\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for base, agentGetsToken := range map[string]bool{strings.Repeat("a", 40): false, "": true} {
+		request := stepsRequest(
+			runnerv1.Step{Name: "implement", Run: "jidoka agent implement"},
+			runnerv1.Step{Name: "publish", Run: "jidoka push && jidoka agent publish"},
+		)
+		request.BaseSHA = base
+		root := t.TempDir()
+		workspace, err := PrepareWorkspace(WorkspaceOptions{Request: request, Root: root, GitHubToken: "the-token", Environment: []string{"PATH=" + os.Getenv("PATH")}, Home: filepath.Join(root, "home"), Jidoka: jidoka})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if result := RunSteps(t.Context(), request, workspace, t.TempDir()); result.State != StateSucceeded {
+			t.Fatalf("result = %+v", result)
+		}
+		for file, wantToken := range map[string]bool{"agent-implement.env": agentGetsToken, "push-.env": true, "agent-publish.env": true} {
+			environment, err := os.ReadFile(filepath.Join(workspace.Control, file))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, name := range forgeauth.TokenVariables {
+				if got := strings.Contains("\n"+string(environment), "\n"+name+"=the-token\n"); got != wantToken {
+					t.Errorf("base %q: %s has %s: %v, want %v", base, file, name, got, wantToken)
+				}
+			}
 		}
 	}
 }

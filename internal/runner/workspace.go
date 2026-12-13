@@ -705,6 +705,14 @@ func stepOverrideEnvironment(base []string, step runnerv1.Step) []string {
 	return env
 }
 
+// agentStep reports whether a step's whole command is jidoka agent <name>, as
+// a pipeline's agent: step is. Other steps may call jidoka agent too, but also
+// push or open a pull request, which needs the forge token.
+func agentStep(run string) bool {
+	words := strings.Fields(run)
+	return len(words) == 3 && words[0] == "jidoka" && words[1] == "agent"
+}
+
 // runStep runs one command step. A merge step, whose whole command is jidoka
 // merge, also returns the pull request it handed over, if any.
 func runStep(ctx context.Context, request runnerv1.RunRequest, step runnerv1.Step, merges bool, workspace Workspace, dataDirectory string, log *eventLog, remaining time.Duration, stderr io.Writer) (Result, *runnerv1.Ship, error) {
@@ -726,6 +734,14 @@ func runStep(ctx context.Context, request runnerv1.RunRequest, step runnerv1.Ste
 		return Result{}, nil, err
 	}
 	environment := stepOverrideEnvironment(workspace.Environment, step)
+	if request.BaseSHA != "" && agentStep(step.Run) {
+		// An eval job's agent gets no token to fetch what came after its
+		// base commit, such as the change the job it replays made.
+		environment = slices.DeleteFunc(environment, func(entry string) bool {
+			name, _, _ := strings.Cut(entry, "=")
+			return slices.Contains(forgeauth.TokenVariables, name)
+		})
+	}
 	var handover *handoff
 	var extraFiles []*os.File
 	if merges {
@@ -748,7 +764,7 @@ func runStep(ctx context.Context, request runnerv1.RunRequest, step runnerv1.Ste
 		Sandbox:       workspace.Sandbox,
 		User:          workspace.User,
 		ExtraFiles:    extraFiles,
-		Secrets:       secretValues(environment, workspace.SecretNames),
+		Secrets:       secretValues(workspace.Environment, workspace.SecretNames),
 		log:           log,
 	})
 	var shipped *runnerv1.Ship
