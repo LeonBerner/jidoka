@@ -40,6 +40,7 @@ test("an action reads as its verb and what it acted on, with the verbs of more t
   const calls = transcript(lines(
     "▸ Search the web for connect-query streaming",
     "▸ Start a subagent: find the flaky test",
+    "▸ Start a background subagent: run the slow suite",
     "▸ Update the plan",
     "▸ Use mcp__linear__get_issue",
     "▸ Fetch https://example.test/spec",
@@ -48,6 +49,7 @@ test("an action reads as its verb and what it acted on, with the verbs of more t
   expect(calls.map(entry => entry.kind === "call" ? [entry.verb, entry.target] : entry)).toStrictEqual([
     ["Search the web for", "connect-query streaming"],
     ["Start a subagent", "find the flaky test"],
+    ["Start a background subagent", "run the slow suite"],
     ["Update the plan", ""],
     ["Use", "mcp__linear__get_issue"],
     ["Fetch", "https://example.test/spec"],

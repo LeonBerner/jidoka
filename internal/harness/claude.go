@@ -121,7 +121,7 @@ func formatClaude(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*
 		usage.Unfinished = unfinished
 		if err == nil {
 			for _, work := range unfinished {
-				if _, err = fmt.Fprintln(w, "Stopped: "+work+" did not finish"); err != nil {
+				if _, err = fmt.Fprintln(w, unlinkFiles(cwd, "Stopped: "+work+" did not finish")); err != nil {
 					break
 				}
 			}

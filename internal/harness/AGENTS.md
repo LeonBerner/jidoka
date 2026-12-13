@@ -48,6 +48,16 @@ agent that speaks ACP.
   program (`ACPHarness`), which a runner offers only for the programs `runner.yaml`'s `acp:` lists.
   A new native harness goes in `specs`. No `acp` agent's name goes in this package's code: the
   factory names the program.
+- A step never counts as done while its background work runs on. Claude Code runs with
+  `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0` (`claudeEnv`, on its command line and through the
+  adapter), so the step's own timeouts bound the wait for background work. `claudetasks.go`
+  follows `task_started`, `task_updated` and `task_notification`: background work that Claude Code
+  stopped without the agent taking a turn after it, or that never ended, goes in
+  `Usage.Unfinished` with a `Stopped: … did not finish` line, and `run` fails a run that exited 0
+  with any (`TestFormatFollowsBackgroundTasks`, `TestRunFailsAnAgentWhoseBackgroundWorkWasStopped`,
+  on the streams in `testdata/`). Through ACP, a background shell command still running at
+  `end_turn` stops with the adapter, which is normal, so `acptasks.go` only names it
+  (`TestAgentNamesABackgroundCommandTheTurnCutOff`).
 - A formatter passes any line it does not know through unchanged
   (`TestFormatPassesOtherOutputThrough`), and `Run` keeps the agent's exit code.
 - The step log is the agent's transcript, and no raw harness stream leaves the runner. A stream
