@@ -449,7 +449,7 @@ func TestAClaudeTurnNamesTheBackgroundCommandsItCutsOff(t *testing.T) {
 		ActionPrefix + "Run go vet ./...",
 		"  failed: Exit code 1",
 		"Finished in 0s, $0.02",
-		`  cut off: background command "npm run dev", still running when the turn ended`,
+		"  cut off when the turn ended: background command npm run dev",
 	}, "\n") + "\n"
 	if result.stdout != want {
 		t.Errorf("stdout =\n%s\nwant\n%s", result.stdout, want)

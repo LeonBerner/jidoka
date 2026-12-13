@@ -576,7 +576,7 @@ func (l *acpLog) cutOff() []string {
 	var lines []string
 	for _, id := range l.backgroundOrder {
 		if call, running := l.background[id]; running {
-			lines = append(lines, `  cut off: background command "`+firstLine(l.title(call), 160)+`", still running when the turn ended`)
+			lines = append(lines, "  cut off when the turn ended: background command "+firstLine(l.title(call), 160))
 		}
 	}
 	return lines

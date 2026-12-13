@@ -49,7 +49,17 @@ agent that speaks ACP.
   A new native harness goes in `specs`. No `acp` agent's name goes in this package's code: the
   factory names the program.
 - A formatter passes any line it does not know through unchanged
-  (`TestFormatPassesOtherOutputThrough`), and `Run` keeps the agent's exit code.
+  (`TestFormatPassesOtherOutputThrough`), and `Run` keeps the agent's exit code, except that an
+  agent that exits 0 with work of its own unfinished (`Usage.Unfinished`) fails with 1.
+- No step passes while its work runs on. Claude Code runs with `claudeEnv`, which lifts its
+  10-minute wait for background work after the last turn, on its command line and through its
+  adapter, so the step's timeouts bound that work. The formatter follows Claude Code's tasks by
+  `task_id` and fails a run where one of the agent's own never ended or Claude Code stopped it
+  (`TestFormatSaysWhenClaudeCodeStopsBackgroundWork`, on streams recorded in `testdata/`). A
+  failed background task only shows, and one the agent stopped with `TaskStop` is its choice.
+  Through the adapter, which answers `end_turn` without waiting for background commands, the
+  client asks for terminal updates and names each command still running when the turn ends
+  (`TestAClaudeTurnNamesTheBackgroundCommandsItCutsOff`); the step goes on.
 - The step log is the agent's transcript, and no raw harness stream leaves the runner. A stream
   holds tool input and output (file contents, command output, perhaps secrets) and outgrows the
   64 KiB a step keeps, so the formatter's lines are all Jidoka keeps of it. The job page's
@@ -59,7 +69,8 @@ agent that speaks ACP.
   acted on), `  failed…` under a call that failed, and the summary (`Finished …` or `Stopped …`,
   ending `, cost unknown` through ACP when the agent reported no cost). `step-log.ts` has
   `ActionPrefix` too, and `agents.ts`'s `harnessLabel` names each harness as its start line does.
-  Change a line's shape in all of them together.
+  Change a line's shape in all of them together. Work Claude Code stopped adds a summary of
+  its own after the last: `Stopped: background subagent "…" did not finish`.
 - `Run` adds to `usage.json` rather than replacing it, so a step that runs two agents reports
   both (`TestRunAddsUpEveryAgentInAStep`). `internal/runner` reads and removes it after the step, within its own 1 MiB bound, not the
   64 KiB of a control file.
