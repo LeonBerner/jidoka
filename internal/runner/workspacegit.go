@@ -9,8 +9,12 @@ import (
 	"os"
 	"os/exec"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
+
+	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/forgeauth"
 )
 
 // workspaceGit runs git on the host against a run's workspace. Steps can write
@@ -159,6 +163,30 @@ func (g workspaceGit) tempDir() string {
 func (g workspaceGit) withEnv(extra ...string) workspaceGit {
 	g.env = append(slices.Clone(g.env), extra...)
 	return g
+}
+
+// withForge returns git that sends the job's forge token, through the
+// forge's own helper, for https on repo's host and path alone. Its settings
+// come after every override, so they reset each helper the repository names
+// and add only Jidoka's. Use it only to fetch from the job's repository.
+func (g workspaceGit) withForge(repo forge.RepoRef) (workspaceGit, error) {
+	settings, err := forgeauth.GitSettings(repo)
+	if err != nil {
+		return g, err
+	}
+	count := 0
+	env := slices.DeleteFunc(slices.Clone(g.env), func(entry string) bool {
+		value, ok := strings.CutPrefix(entry, "GIT_CONFIG_COUNT=")
+		if ok {
+			count, _ = strconv.Atoi(value)
+		}
+		return ok
+	})
+	for i, setting := range settings {
+		env = append(env, fmt.Sprintf("GIT_CONFIG_KEY_%d=%s", count+i, setting[0]), fmt.Sprintf("GIT_CONFIG_VALUE_%d=%s", count+i, setting[1]))
+	}
+	g.env = append(env, fmt.Sprintf("GIT_CONFIG_COUNT=%d", count+len(settings)))
+	return g, nil
 }
 
 func (g workspaceGit) command(ctx context.Context, args ...string) *exec.Cmd {
