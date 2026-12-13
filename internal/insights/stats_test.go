@@ -688,12 +688,13 @@ func TestStatsMergeGateBreakdown(t *testing.T) {
 	oldMerged := at.Add(15 * time.Minute)
 	oldJob := createInRepo("api:mg-old", "owner/app")
 	runTo(t, store, oldJob, runEnd{
-		State:      jobs.Done,
+		State:      jobs.PRReady,
 		PRNumber:   1,
 		PROpenedAt: &at,
-		MergedAt:   &oldMerged,
+		Shipping:   "watch",
 		MergeGate:  &jobs.MergeGate{Decision: "approve", Risk: "low", Reason: "Small doc typo."},
 	})
+	mergeBy(t, store, oldJob, jobs.MergedByJidoka, oldMerged)
 
 	// Jobs inside the 7-day window on June 15.
 	at = time.Date(2026, 6, 15, 9, 0, 0, 0, time.UTC)
@@ -707,12 +708,13 @@ func TestStatsMergeGateBreakdown(t *testing.T) {
 	autoMerged := createInRepo("api:mg-auto", "owner/app")
 	t1Merged := at.Add(20 * time.Minute)
 	runTo(t, store, autoMerged, runEnd{
-		State:      jobs.Done,
+		State:      jobs.PRReady,
 		PRNumber:   3,
 		PROpenedAt: &at,
-		MergedAt:   &t1Merged,
+		Shipping:   "watch",
 		MergeGate:  &jobs.MergeGate{Decision: "approve", Risk: "low", Reason: "Covered by unit tests."},
 	})
+	mergeBy(t, store, autoMerged, jobs.MergedByJidoka, t1Merged)
 
 	// 2. Approved + low risk + merged with a human review (e.g. observe mode) -> approved, not auto_merged.
 	reviewedApproved := createInRepo("api:mg-observed", "owner/app")
@@ -772,25 +774,16 @@ func TestStatsMergeGateBreakdown(t *testing.T) {
 		MergeGate:  &jobs.MergeGate{Decision: "human_review", Risk: "low", Reason: "Tripwire: touched deploy manifest"},
 	})
 
-	// 8. Separate repo: approved + low risk + merged via SetPRState with 0 reviews -> auto_merged.
+	// 8. Separate repo: approved + low risk + merged by Jidoka with 0 reviews -> auto_merged.
 	apiAuto := createInRepo("api:mg-api-auto", "owner/api")
 	runTo(t, store, apiAuto, runEnd{
 		State:      jobs.PRReady,
 		PRNumber:   10,
 		PROpenedAt: &at,
+		Shipping:   "watch",
 		MergeGate:  &jobs.MergeGate{Decision: "approve", Risk: "low", Reason: "Safe formatting change."},
 	})
-	listed, err := store.JobsWithOpenPRs(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, tk := range listed {
-		if tk.ID == apiAuto.ID {
-			if _, _, err := store.SetPRState(ctx, tk, jobstore.PRUpdate{Number: 10, State: jobs.PRMerged, At: at.Add(40 * time.Minute), OpenedAt: at, Reviews: &jobs.Reviews{}}); err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
+	mergeBy(t, store, apiAuto, jobs.MergedByJidoka, at.Add(40*time.Minute))
 
 	// Unfiltered 7-day window.
 	all7, err := store.insights.Stats(ctx, 7, "")
@@ -865,3 +858,32 @@ func TestStatsMergeGateBreakdown(t *testing.T) {
 }
 
 const hour = int64(time.Hour / time.Millisecond)
+
+// A merge a person made, from the web app or on the forge, is no merge
+// without a person, however little they reviewed.
+func TestStatsCountOnlyJidokasOwnMergeAsAutoMerged(t *testing.T) {
+	store := openStore(t)
+	at := time.Date(2026, 6, 15, 9, 0, 0, 0, time.UTC)
+	store.SetClock(func() time.Time { return at })
+
+	for number, who := range map[int]jobs.MergedBy{1: jobs.MergedByJidoka, 2: jobs.MergedByPerson, 3: ""} {
+		job := createJob(t, store, "api:merged-by-"+string(who)+"-"+string(rune('0'+number)))
+		runTo(t, store, job, runEnd{
+			State:      jobs.PRReady,
+			PRNumber:   number,
+			PROpenedAt: &at,
+			Shipping:   "watch",
+			MergeGate:  &jobs.MergeGate{Decision: "approve", Risk: "low", Reason: "Safe."},
+		})
+		mergeBy(t, store, job, who, at.Add(time.Hour))
+	}
+
+	stats, err := store.insights.Stats(t.Context(), 7, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := StatsMergeGate{Evaluated: 3, Approved: 3, AutoMerged: 1, LowRisk: 3}
+	if stats.MergeGate != want {
+		t.Fatalf("merge_gate = %+v, want %+v", stats.MergeGate, want)
+	}
+}

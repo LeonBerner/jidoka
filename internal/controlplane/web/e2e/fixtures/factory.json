@@ -3938,7 +3938,8 @@
               "number": 2041,
               "state": "PULL_REQUEST_STATE_MERGED",
               "stateChangedAt": "2026-06-01T09:14:02Z",
-              "url": "https://github.com/acme/api/pull/2041"
+              "url": "https://github.com/acme/api/pull/2041",
+              "mergedBy": "jidoka"
             },
             "mergeGate": {
               "decision": "MERGE_DECISION_APPROVE",
@@ -3994,7 +3995,8 @@
               "number": 1283,
               "state": "PULL_REQUEST_STATE_MERGED",
               "stateChangedAt": "2026-05-31T16:09:44Z",
-              "url": "https://github.com/acme/web/pull/1283"
+              "url": "https://github.com/acme/web/pull/1283",
+              "mergedBy": "mlindqvist"
             },
             "mergeGate": {
               "decision": "MERGE_DECISION_APPROVE",
@@ -4172,7 +4174,8 @@
               "number": 2041,
               "state": "PULL_REQUEST_STATE_MERGED",
               "stateChangedAt": "2026-06-01T09:14:02Z",
-              "url": "https://github.com/acme/api/pull/2041"
+              "url": "https://github.com/acme/api/pull/2041",
+              "mergedBy": "jidoka"
             },
             "mergeGate": {
               "decision": "MERGE_DECISION_APPROVE",
@@ -4228,7 +4231,8 @@
               "number": 1283,
               "state": "PULL_REQUEST_STATE_MERGED",
               "stateChangedAt": "2026-05-31T16:09:44Z",
-              "url": "https://github.com/acme/web/pull/1283"
+              "url": "https://github.com/acme/web/pull/1283",
+              "mergedBy": "mlindqvist"
             },
             "mergeGate": {
               "decision": "MERGE_DECISION_APPROVE",
@@ -4408,7 +4412,8 @@
               "number": 2041,
               "state": "PULL_REQUEST_STATE_MERGED",
               "stateChangedAt": "2026-06-01T09:14:02Z",
-              "url": "https://github.com/acme/api/pull/2041"
+              "url": "https://github.com/acme/api/pull/2041",
+              "mergedBy": "jidoka"
             },
             "mergeGate": {
               "decision": "MERGE_DECISION_APPROVE",
@@ -4464,7 +4469,8 @@
               "number": 1283,
               "state": "PULL_REQUEST_STATE_MERGED",
               "stateChangedAt": "2026-05-31T16:09:44Z",
-              "url": "https://github.com/acme/web/pull/1283"
+              "url": "https://github.com/acme/web/pull/1283",
+              "mergedBy": "mlindqvist"
             },
             "mergeGate": {
               "decision": "MERGE_DECISION_APPROVE",
@@ -4661,7 +4667,8 @@
               "number": 2041,
               "state": "PULL_REQUEST_STATE_MERGED",
               "stateChangedAt": "2026-06-01T09:14:02Z",
-              "url": "https://github.com/acme/api/pull/2041"
+              "url": "https://github.com/acme/api/pull/2041",
+              "mergedBy": "jidoka"
             },
             "mergeGate": {
               "decision": "MERGE_DECISION_APPROVE",
@@ -4706,7 +4713,8 @@
               "number": 1283,
               "state": "PULL_REQUEST_STATE_MERGED",
               "stateChangedAt": "2026-05-31T16:09:44Z",
-              "url": "https://github.com/acme/web/pull/1283"
+              "url": "https://github.com/acme/web/pull/1283",
+              "mergedBy": "mlindqvist"
             },
             "mergeGate": {
               "decision": "MERGE_DECISION_APPROVE",
@@ -4822,7 +4830,8 @@
               "number": 2041,
               "state": "PULL_REQUEST_STATE_MERGED",
               "stateChangedAt": "2026-06-01T09:14:02Z",
-              "url": "https://github.com/acme/api/pull/2041"
+              "url": "https://github.com/acme/api/pull/2041",
+              "mergedBy": "jidoka"
             },
             "mergeGate": {
               "decision": "MERGE_DECISION_APPROVE",
@@ -4867,7 +4876,8 @@
               "number": 1283,
               "state": "PULL_REQUEST_STATE_MERGED",
               "stateChangedAt": "2026-05-31T16:09:44Z",
-              "url": "https://github.com/acme/web/pull/1283"
+              "url": "https://github.com/acme/web/pull/1283",
+              "mergedBy": "mlindqvist"
             },
             "mergeGate": {
               "decision": "MERGE_DECISION_APPROVE",
@@ -5434,7 +5444,8 @@
               "number": 1283,
               "state": "PULL_REQUEST_STATE_MERGED",
               "stateChangedAt": "2026-05-31T16:09:44Z",
-              "url": "https://github.com/acme/web/pull/1283"
+              "url": "https://github.com/acme/web/pull/1283",
+              "mergedBy": "mlindqvist"
             },
             "mergeGate": {
               "decision": "MERGE_DECISION_APPROVE",
@@ -5537,7 +5548,8 @@
               "number": 1283,
               "state": "PULL_REQUEST_STATE_MERGED",
               "stateChangedAt": "2026-05-31T16:09:44Z",
-              "url": "https://github.com/acme/web/pull/1283"
+              "url": "https://github.com/acme/web/pull/1283",
+              "mergedBy": "mlindqvist"
             },
             "mergeGate": {
               "decision": "MERGE_DECISION_APPROVE",
@@ -5705,7 +5717,8 @@
               "number": 2041,
               "state": "PULL_REQUEST_STATE_MERGED",
               "stateChangedAt": "2026-06-01T09:14:02Z",
-              "url": "https://github.com/acme/api/pull/2041"
+              "url": "https://github.com/acme/api/pull/2041",
+              "mergedBy": "jidoka"
             },
             "mergeGate": {
               "decision": "MERGE_DECISION_APPROVE",
@@ -5793,7 +5806,8 @@
               "number": 2041,
               "state": "PULL_REQUEST_STATE_MERGED",
               "stateChangedAt": "2026-06-01T09:14:02Z",
-              "url": "https://github.com/acme/api/pull/2041"
+              "url": "https://github.com/acme/api/pull/2041",
+              "mergedBy": "jidoka"
             },
             "mergeGate": {
               "decision": "MERGE_DECISION_APPROVE",
@@ -6589,7 +6603,8 @@
             "number": 2041,
             "state": "PULL_REQUEST_STATE_MERGED",
             "stateChangedAt": "2026-06-01T09:14:02Z",
-            "url": "https://github.com/acme/api/pull/2041"
+            "url": "https://github.com/acme/api/pull/2041",
+            "mergedBy": "jidoka"
           },
           "mergeGate": {
             "decision": "MERGE_DECISION_APPROVE",
@@ -7031,7 +7046,8 @@
             "number": 1283,
             "state": "PULL_REQUEST_STATE_MERGED",
             "stateChangedAt": "2026-05-31T16:09:44Z",
-            "url": "https://github.com/acme/web/pull/1283"
+            "url": "https://github.com/acme/web/pull/1283",
+            "mergedBy": "mlindqvist"
           },
           "mergeGate": {
             "decision": "MERGE_DECISION_APPROVE",
@@ -10092,7 +10108,8 @@
               "number": 2041,
               "state": "PULL_REQUEST_STATE_MERGED",
               "stateChangedAt": "2026-06-01T09:14:02Z",
-              "url": "https://github.com/acme/api/pull/2041"
+              "url": "https://github.com/acme/api/pull/2041",
+              "mergedBy": "jidoka"
             },
             "mergeGate": {
               "decision": "MERGE_DECISION_APPROVE",
@@ -10137,7 +10154,8 @@
               "number": 1283,
               "state": "PULL_REQUEST_STATE_MERGED",
               "stateChangedAt": "2026-05-31T16:09:44Z",
-              "url": "https://github.com/acme/web/pull/1283"
+              "url": "https://github.com/acme/web/pull/1283",
+              "mergedBy": "mlindqvist"
             },
             "mergeGate": {
               "decision": "MERGE_DECISION_APPROVE",

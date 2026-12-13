@@ -206,8 +206,8 @@ var events = []struct {
 	{"steward requeue, retries used up", func(j Job) Event {
 		return StewardRequeue{Listed: j.Generation(), Retry: RetryPolicy{Retries: 1}, Prompt: "Fix the failing check."}
 	}},
-	{"merged by a person", func(Job) Event { return Merged{By: "ana", Number: 7, Head: "abc123"} }},
-	{"merged by a person, another pull request", func(Job) Event { return Merged{By: "ana", Number: 8, Head: "abc123"} }},
+	{"merged by a person", func(Job) Event { return Merged{By: "ana", User: "u-ana", Number: 7, Head: "abc123"} }},
+	{"merged by a person, another pull request", func(Job) Event { return Merged{By: "ana", User: "u-ana", Number: 8, Head: "abc123"} }},
 }
 
 // TestDecideMatchesTheGoldenTable runs every event against a job in every
