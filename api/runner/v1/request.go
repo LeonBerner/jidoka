@@ -66,10 +66,15 @@ type RunRequest struct {
 	// request that the runs before it left, which the run checks out and
 	// judges. Steps get it as JIDOKA_HEAD_SHA. The run restores no checkpoint
 	// and saves none.
-	HeadSHA string            `json:"head_sha,omitempty"`
-	Vars    map[string]string `json:"vars,omitempty"`
-	Inputs  map[string]string `json:"inputs,omitempty"`
-	Prompt  string            `json:"prompt"`
+	HeadSHA string `json:"head_sha,omitempty"`
+	// Issue is how the job's pull request names the issue the job works on:
+	// #12, owner/repo#12, or a Linear identifier such as ENG-123. Steps get
+	// it as JIDOKA_ISSUE, and jidoka pr open closes the issue with it. It is
+	// empty for a job with no issue, and for an eval.
+	Issue  string            `json:"issue,omitempty"`
+	Vars   map[string]string `json:"vars,omitempty"`
+	Inputs map[string]string `json:"inputs,omitempty"`
+	Prompt string            `json:"prompt"`
 	// Files are the factory's agents, prompts, scripts and skills, by a path
 	// FilePath matches, such as prompts/plan.md or skills/core/SKILL.md. They
 	// are written to the control directory.

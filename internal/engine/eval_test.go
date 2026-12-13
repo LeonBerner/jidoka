@@ -62,6 +62,9 @@ func TestAnEvalJobRunsWithItsCandidateFromItsBaseCommit(t *testing.T) {
 	if request.BaseSHA != evalBase || request.Vars["auto_merge"] != "false" {
 		t.Fatalf("base = %q, auto_merge = %q, want the job's base commit and auto-merge off", request.BaseSHA, request.Vars["auto_merge"])
 	}
+	if request.Issue != "" {
+		t.Fatalf("issue = %q, want none, so the eval's pull request stays off the real issue", request.Issue)
+	}
 	if got := jobOf(t, other, job.ID).FactorySnapshot; got != candidate.Hash {
 		t.Fatalf("job keeps %q, want %q", got, candidate.Hash)
 	}
