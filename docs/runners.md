@@ -213,7 +213,9 @@ command or monitor left over the same way only gets a line in the log
 (`cut off: background command "…"`): Claude Code holds the run open until it ends and then
 gives the agent another turn, so the agent has seen how it ended. Through `claude-agent-acp`,
 a background command still running when the turn ends stops with the adapter, and the log names
-it the same way, without failing the step.
+it the same way, without failing the step. An agent cannot schedule a wake-up
+(`ScheduleWakeup` or `CronCreate`): a pending one would hold its finished run open, printing
+nothing, until the step's `idle_timeout` stopped it.
 
 Jidoka starts Claude Code, Codex and Antigravity with their own permission checks and
 sandboxes off. With `sandbox.enabled: true`, the Jidoka sandbox is the one sandbox around the

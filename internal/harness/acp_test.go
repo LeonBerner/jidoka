@@ -48,6 +48,8 @@ type received struct {
 	Executable string
 	// SettingSources are the settings Claude Code was told to load.
 	SettingSources string
+	// Disallowed are the tools Claude Code was told to refuse.
+	Disallowed string
 	// Cancelled says it was asked to cancel its turn.
 	Cancelled bool
 	// BackgroundWait is the ceiling Claude Code was given on its wait for
@@ -141,13 +143,14 @@ func playACPAgent(turn, logPath string) int {
 				Meta struct {
 					SystemPrompt struct{ Append string }
 					ClaudeCode   struct {
-						Options struct{ SettingSources []string }
+						Options struct{ SettingSources, DisallowedTools []string }
 					}
 				} `json:"_meta"`
 			}
 			_ = json.Unmarshal(request.Params, &params)
 			got.Cwd, got.System = params.Cwd, params.Meta.SystemPrompt.Append
 			got.SettingSources = strings.Join(params.Meta.ClaudeCode.Options.SettingSources, ",")
+			got.Disallowed = strings.Join(params.Meta.ClaudeCode.Options.DisallowedTools, ",")
 			if turn == "auth" {
 				send(`{"jsonrpc":"2.0","id":%s,"error":{"code":-32000,"message":"Authentication required"}}`, request.ID)
 				continue
@@ -311,7 +314,7 @@ func TestAgentRunsAClaudeTurnThroughACP(t *testing.T) {
 	// settings and no ceiling on its wait for background work, the
 	// instructions add to its own, the agent may do what it asks to only
 	// once, and it gets no file from Jidoka.
-	if want := (received{Cwd: cwd, System: "Rules.", Prompt: "Fix it.", Permission: "allow-once", Refused: -32601, Executable: "/runner/bin/claude", SettingSources: "user", BackgroundWait: "0", AsyncTasks: true}); result.got != want {
+	if want := (received{Cwd: cwd, System: "Rules.", Prompt: "Fix it.", Permission: "allow-once", Refused: -32601, Executable: "/runner/bin/claude", SettingSources: "user", Disallowed: "ScheduleWakeup,CronCreate", BackgroundWait: "0", AsyncTasks: true}); result.got != want {
 		t.Errorf("the agent received %+v\nwant %+v", result.got, want)
 	}
 	// Input counts the cache tokens. The model is the one Claude Code says it

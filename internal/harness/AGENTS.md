@@ -50,7 +50,9 @@ agent that speaks ACP.
   factory names the program.
 - Claude Code runs with `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0` (`claudeEnv`), on its command
   line and through its adapter, so the step's timeouts bound its background work
-  (`TestEachHarnessBuildsItsCommand`). The formatter follows its tasks (`claude_tasks.go`): a
+  (`TestEachHarnessBuildsItsCommand`). Its agent cannot call `ScheduleWakeup` or `CronCreate`
+  (`claudeDisallowed`, the same both ways): a pending wake-up holds a finished run open, printing
+  nothing, until the step's `idle_timeout` stops it. The formatter follows its tasks (`claude_tasks.go`): a
   background subagent or workflow that was stopped, by anyone but the agent's own `TaskStop`,
   or never ended is in `Usage.Unfinished`, and `run` turns a 0 exit into 1 for it, with a
   `Stopped: …` line (`TestRunFailsAClaudeTurnWhoseBackgroundWorkWasStopped`, on `testdata/`).
