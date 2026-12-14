@@ -206,11 +206,14 @@ To run steps without the sandbox instead, set `sandbox.enabled: false`.
 
 Jidoka runs Claude Code with no ceiling on how long it waits for background work after the
 agent's last turn (`CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0`), so the step's `idle_timeout` and
-`timeout` bound that work. A step fails when its agent exits after Claude Code stopped
-background work the agent started, or left it running, and its log ends with a line such as
-`Stopped: background subagent "Implement the retry" did not finish`. Through
-`claude-agent-acp`, a background command still running when the turn ends stops with the
-adapter, and the log names it (`cut off: background command "…"`) without failing the step.
+`timeout` bound that work. A step fails when its agent exits after Claude Code stopped a
+background subagent or workflow the agent started, or left one running, and its log ends with a
+line such as `Stopped: background subagent "Implement the retry" did not finish`. A background
+command or monitor left over the same way only gets a line in the log
+(`cut off: background command "…"`): Claude Code holds the run open until it ends and then
+gives the agent another turn, so the agent has seen how it ended. Through `claude-agent-acp`,
+a background command still running when the turn ends stops with the adapter, and the log names
+it the same way, without failing the step.
 
 Jidoka starts Claude Code, Codex and Antigravity with their own permission checks and
 sandboxes off. With `sandbox.enabled: true`, the Jidoka sandbox is the one sandbox around the

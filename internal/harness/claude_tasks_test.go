@@ -118,6 +118,40 @@ func TestRunFailsAClaudeTurnWhoseBackgroundWorkWasStopped(t *testing.T) {
 	}
 }
 
+// A shell command or monitor holds the run open until it ends, and Claude
+// Code hands its end to the agent in another turn. One left over, such as a
+// monitor that never fired after the tests it watched for had ended, is
+// noted and fails nothing, while it ended or still ran when the stream did.
+func TestRunNotesALeftoverBackgroundCommandWithoutFailing(t *testing.T) {
+	for _, test := range []struct{ name, taskType, kind string }{
+		{"command", "local_bash", "command"},
+		{"monitor", "local_monitor", "monitor"},
+	} {
+		for name, stream := range map[string]string{
+			"stopped":    leftover(t, test.taskType),
+			"never ends": withoutTaskEnd(leftover(t, test.taskType)),
+		} {
+			t.Run(test.name+", "+name, func(t *testing.T) {
+				code, usagePath := runFake(t, stream)
+				log := readFile(t, filepath.Join(filepath.Dir(usagePath), "log"))
+				if code != 0 || !strings.HasSuffix(log, "\n  cut off: background "+test.kind+" \"Wait for go test to finish\"\n") {
+					t.Fatalf("code = %d, log:\n%s", code, log)
+				}
+			})
+		}
+	}
+}
+
+// leftover is the fixture with its background subagent swapped for a task of
+// taskType that watches the tests, which Claude Code stops after the turn.
+func leftover(t *testing.T, taskType string) string {
+	t.Helper()
+	return strings.NewReplacer(
+		`"task_type":"local_agent"`, `"task_type":"`+taskType+`"`,
+		`"Implement the upload retry"`, `"Wait for go test to finish"`,
+	).Replace(backgroundStopped(t))
+}
+
 // The agent stopped the task itself, with TaskStop, so its end is no surprise.
 func TestFormatLetsTheAgentStopItsOwnBackgroundWork(t *testing.T) {
 	stop := `{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_stop","name":"TaskStop","input":{"task_id":"a7f3c21"}}]},"parent_tool_use_id":null}` + "\n"
