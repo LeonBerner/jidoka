@@ -2,6 +2,18 @@
 
 Every release of Jidoka, newest first. Release-please writes each section from the Conventional Commit titles of the pull requests merged since the last release.
 
+## [0.7.0](https://github.com/LeonBerner/jidoka/compare/v0.6.0...v0.7.0) (2026-12-14)
+
+
+### Features
+
+* **skills:** reuse before writing, and comment only the why ([#454](https://github.com/LeonBerner/jidoka/issues/454)) ([462a349](https://github.com/LeonBerner/jidoka/commit/462a34992d75ce4a29762f373f69648c7fd99991))
+
+
+### Fixes
+
+* **harness:** end Claude steps that finished but were held open or failed by leftovers ([#450](https://github.com/LeonBerner/jidoka/issues/450)) ([4a4705f](https://github.com/LeonBerner/jidoka/commit/4a4705f1fd84bf56f95ee991ada6b2b3503c3d17))
+
 ## [0.6.0](https://github.com/LeonBerner/jidoka/compare/v0.5.0...v0.6.0) (2026-12-13)
 
 
