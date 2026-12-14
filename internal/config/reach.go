@@ -74,10 +74,21 @@ func (p *Proxies) UnmarshalYAML(node *yaml.Node) error {
 	return nil
 }
 
+// nat64 and nat64Local are the ranges in which NAT64 and SIIT write every IPv4
+// address as IPv6, in the last 32 bits. Jidoka takes the IPv4 address from the
+// last 32 bits of the local-use range too, as a translator that uses a /96 of
+// it writes it.
+var (
+	nat64      = netip.MustParsePrefix("64:ff9b::/96")
+	nat64Local = netip.MustParsePrefix("64:ff9b:1::/48")
+)
+
 // parseProxies reads addresses and CIDRs, and writes an IPv4 range given as
 // IPv6, such as ::ffff:10.0.0.0/104, as IPv4. It refuses a public range wider
 // than a /16 of IPv4 or a /32 of IPv6, which no proxy needs and which would let
-// every client in it name any address.
+// every client in it name any address. A range in nat64 or nat64Local stays
+// IPv6, the address the proxy connects from, but is held to the limit of the
+// IPv4 range it carries, and refused when it is wider than a /96.
 func parseProxies(entries []string, from string) (Proxies, error) {
 	proxies := make(Proxies, 0, len(entries))
 	for _, entry := range entries {
@@ -97,7 +108,15 @@ func parseProxies(entries []string, from string) (Proxies, error) {
 			prefix = netip.PrefixFrom(prefix.Addr().Unmap(), prefix.Bits()-96)
 		}
 		prefix = prefix.Masked()
-		if limit := publicLimit(prefix); prefix.Bits() < limit {
+		carried := prefix
+		if nat64.Overlaps(prefix) || nat64Local.Overlaps(prefix) {
+			if prefix.Bits() < 96 {
+				return nil, fmt.Errorf("%s: %s is wider than the IPv4 addresses NAT64 writes as IPv6, so anyone in it could name any address; list the addresses your proxies connect from", from, entry)
+			}
+			ipv4 := prefix.Addr().As16()
+			carried = netip.PrefixFrom(netip.AddrFrom4([4]byte(ipv4[12:])), prefix.Bits()-96)
+		}
+		if limit := publicLimit(carried); carried.Bits() < limit {
 			return nil, fmt.Errorf("%s: %s is wider than a /%d of public addresses, so anyone in it could name any address; list the addresses your proxies connect from", from, entry, limit)
 		}
 		proxies = append(proxies, prefix)

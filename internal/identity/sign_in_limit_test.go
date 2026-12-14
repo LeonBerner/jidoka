@@ -40,6 +40,36 @@ func TestTheSignInLimitCountsAnIPv6AddressByIts64(t *testing.T) {
 	}
 }
 
+// Behind NAT64, every IPv4 client appears in 64:ff9b::/96 or 64:ff9b:1::/48.
+// Each is counted as the IPv4 address it carries, so one cannot lock the others
+// out.
+func TestTheSignInLimitCountsANAT64AddressAsTheIPv4AddressItCarries(t *testing.T) {
+	store := openStore(t)
+	ctx := t.Context()
+	try := func(client string) bool {
+		t.Helper()
+		allowed, err := store.AllowSignIn(ctx, client)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return allowed
+	}
+	for _, prefix := range []string{"64:ff9b::", "64:ff9b:1::"} {
+		for range DefaultSignInAttempts {
+			try(prefix + "198.51.100.7")
+		}
+		if try(prefix + "198.51.100.7") {
+			t.Fatalf("%s198.51.100.7 was allowed past its limit", prefix)
+		}
+		if !try(prefix + "198.51.100.8") {
+			t.Fatalf("%s198.51.100.8 was refused when another IPv4 client used up its limit", prefix)
+		}
+	}
+	if try("198.51.100.7") {
+		t.Fatal("198.51.100.7 was allowed past the limit it used up through NAT64")
+	}
+}
+
 // Two processes on one database share one limit on a client's attempts to sign
 // in, so a tier of replicas does not multiply it. The client earns an attempt
 // back each interval, and pruning forgets a client once it has earned back all.

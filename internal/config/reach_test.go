@@ -126,3 +126,38 @@ func TestTheEnvironmentNamesTheTrustedProxies(t *testing.T) {
 		}
 	}
 }
+
+// Behind NAT64, every IPv4 client appears inside 64:ff9b::/96 or
+// 64:ff9b:1::/48, so a range there is held to the limit of the IPv4 range it
+// carries. It stays IPv6, since that is the address the proxy connects from.
+// A range wider than the IPv4 addresses it carries is refused.
+func TestTrustedProxiesHoldANAT64RangeToTheIPv4RangeItCarries(t *testing.T) {
+	loaded, err := LoadConfig(writeTempConfig(t, "server:\n  trusted_proxies: [\"64:ff9b::203.0.113.5\", \"64:ff9b::35.191.0.0/112\", \"64:ff9b:1::10.0.0.0/104\"]\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Proxies{netip.MustParsePrefix("64:ff9b::cb00:7105/128"), netip.MustParsePrefix("64:ff9b::23bf:0/112"), netip.MustParsePrefix("64:ff9b:1::a00:0/104")}
+	if !slices.Equal(loaded.Server.TrustedProxies, want) {
+		t.Fatalf("TrustedProxies = %v, want %v", loaded.Server.TrustedProxies, want)
+	}
+	for addr, trusted := range map[string]bool{"64:ff9b::203.0.113.5": true, "203.0.113.5": false, "64:ff9b::35.191.9.9": true, "64:ff9b::203.0.113.6": false} {
+		if got := loaded.Server.TrustedProxies.Contains(netip.MustParseAddr(addr)); got != trusted {
+			t.Errorf("Contains(%s) = %v, want %v", addr, got, trusted)
+		}
+	}
+	for _, tc := range []struct{ entry, want string }{
+		{"64:ff9b::/96", "is wider than a /16"},
+		{"64:ff9b::0.0.0.0/97", "is wider than a /16"},
+		{"64:ff9b::35.190.0.0/111", "is wider than a /16"},
+		{"64:ff9b:1::/96", "is wider than a /16"},
+		{"64:ff9b::/95", "is wider than the IPv4 addresses"},
+		{"64:ff9b:1::/48", "is wider than the IPv4 addresses"},
+		{"64:ff9b:1:2::/64", "is wider than the IPv4 addresses"},
+		{"64:ff9b::/32", "is wider than the IPv4 addresses"},
+	} {
+		_, err := LoadConfig(writeTempConfig(t, "server:\n  trusted_proxies: [\""+tc.entry+"\"]\n"))
+		if err == nil || !strings.Contains(err.Error(), tc.entry+" "+tc.want) {
+			t.Errorf("trusted_proxies [%s]: %v, want an error that says %q", tc.entry, err, tc.want)
+		}
+	}
+}

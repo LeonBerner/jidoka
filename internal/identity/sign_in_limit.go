@@ -23,7 +23,8 @@ const (
 // reports whether it is within the limit. The limit is a token bucket in the
 // database, so it holds across every process that serves sign-in. An IPv6
 // address counts with the rest of its /64, which one subscriber usually holds
-// whole, so changing the low bits does not buy more attempts.
+// whole, so changing the low bits does not buy more attempts. An address in a
+// NAT64 range counts as the IPv4 address it carries.
 func (s *Store) AllowSignIn(ctx context.Context, client string) (bool, error) {
 	client = signInBucket(client)
 	now := s.now().UnixMilli()
@@ -47,14 +48,27 @@ func (s *Store) AllowSignIn(ctx context.Context, client string) (bool, error) {
 	return false, errors.New("the sign-in limit of " + client + " kept being deleted")
 }
 
+// nat64 and nat64Local are the ranges in which NAT64 and SIIT write every IPv4
+// client as IPv6, in the last 32 bits. Counted by its /64, every IPv4 client
+// behind NAT64 would share one limit.
+var (
+	nat64      = netip.MustParsePrefix("64:ff9b::/96")
+	nat64Local = netip.MustParsePrefix("64:ff9b:1::/48")
+)
+
 // signInBucket names the limit that counts an attempt from client: an IPv4
-// address, an IPv6 /64, or "unknown" when client is not an address.
+// address, also when NAT64 writes it as IPv6, an IPv6 /64, or "unknown" when
+// client is not an address.
 func signInBucket(client string) string {
 	addr, err := netip.ParseAddr(client)
 	if err != nil {
 		return "unknown"
 	}
 	addr = addr.Unmap().WithZone("")
+	if nat64.Contains(addr) || nat64Local.Contains(addr) {
+		ipv6 := addr.As16()
+		addr = netip.AddrFrom4([4]byte(ipv6[12:]))
+	}
 	if addr.Is4() {
 		return addr.String()
 	}
