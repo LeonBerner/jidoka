@@ -53,14 +53,15 @@ type acpAdapter struct {
 }
 
 // acpAdapters are the harnesses that can run through ACP, by harness name.
-// Claude Code loads only the runner's own settings and waits on background
-// work as long as the step lets it, as on its command line. Its adapter tells
+// Claude Code loads only the runner's own settings, cannot schedule wake-ups
+// and waits on background work as long as the step lets it, as on its
+// command line. Its adapter tells
 // the client about background commands (async_task_* updates) only when the
 // client asks with the asyncTasks capability of JetBrains' AIR extension.
 var acpAdapters = map[string]acpAdapter{
 	"claude": {
 		program: "claude-agent-acp", title: title("claude"), signIn: "claude", appendsSystem: true, modelMeta: "_claude/model", executableEnv: "CLAUDE_CODE_EXECUTABLE",
-		claudeOptions:    map[string]any{"settingSources": []string{"user"}},
+		claudeOptions:    map[string]any{"settingSources": []string{"user"}, "disallowedTools": claudeDisallowed},
 		env:              claudeEnv,
 		capabilitiesMeta: map[string]any{"jetbrains": map[string]any{"air": map[string]any{"version": 1, "capabilities": []string{"asyncTasks"}}}},
 	},

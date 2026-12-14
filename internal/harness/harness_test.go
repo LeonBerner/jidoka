@@ -74,8 +74,9 @@ func TestEachHarnessBuildsItsCommand(t *testing.T) {
 		stdin   string
 		env     []string
 	}{
-		// Claude Code waits for background work as long as the step lets it.
-		{"claude", []string{"claude", "--print", "--verbose", "--output-format", "stream-json", "--dangerously-skip-permissions", "--setting-sources", "user", "--append-system-prompt", "Rules.", "--model", "m"}, "Fix it.", []string{"CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0"}},
+		// Claude Code waits for background work as long as the step lets it,
+		// and cannot schedule a wake-up that holds a finished run open.
+		{"claude", []string{"claude", "--print", "--verbose", "--output-format", "stream-json", "--dangerously-skip-permissions", "--setting-sources", "user", "--disallowedTools", "ScheduleWakeup,CronCreate", "--append-system-prompt", "Rules.", "--model", "m"}, "Fix it.", []string{"CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0"}},
 		{"codex", []string{"codex", "exec", "--json", "--skip-git-repo-check", "--dangerously-bypass-approvals-and-sandbox", "--model", "m", "-"}, "Rules.\n\n# The task\n\nFix it.", nil},
 		{"pi", []string{"pi", "--print", "--mode", "json", "--no-session", "--append-system-prompt", "Rules.", "--model", "m", "--", "Fix it."}, "", nil},
 		{"agy", []string{"agy", "--print", "Rules.\n\n# The task\n\nFix it.", "--output-format", "stream-json", "--dangerously-skip-permissions", "--model", "m"}, "", nil},

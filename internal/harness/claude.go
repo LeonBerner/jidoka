@@ -19,8 +19,15 @@ type Claude struct{}
 // of Claude Code stopping it after 10 minutes and exiting 0.
 var claudeEnv = []string{"CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0"}
 
+// claudeDisallowed are the tools Claude Code's agent cannot call, on its
+// command line and through its adapter. A wake-up it schedules holds the run
+// open, printing nothing, until it fires, up to an hour later, so a finished
+// agent with one pending hits the step's idle_timeout. Background commands and
+// monitors wait for what an agent waits on, and end when it does.
+var claudeDisallowed = []string{"ScheduleWakeup", "CronCreate"}
+
 func (Claude) Command(request Request) ([]string, string) {
-	args := []string{"claude", "--print", "--verbose", "--output-format", "stream-json", "--dangerously-skip-permissions", "--setting-sources", "user", "--append-system-prompt", request.System}
+	args := []string{"claude", "--print", "--verbose", "--output-format", "stream-json", "--dangerously-skip-permissions", "--setting-sources", "user", "--disallowedTools", strings.Join(claudeDisallowed, ","), "--append-system-prompt", request.System}
 	if request.Model != "" {
 		args = append(args, "--model", request.Model)
 	}

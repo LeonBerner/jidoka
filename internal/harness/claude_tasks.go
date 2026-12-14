@@ -152,9 +152,17 @@ func (t *claudeTasks) settle(id string, task *claudeTask, status string) {
 	}
 }
 
+// handedBack are the kinds of task that hold Claude Code's run open until
+// they end, after which it hands their end to the agent in another turn:
+// shell commands and monitors. They run checks and watch for things, so one
+// left over, such as a monitor that never fired, is noted and fails nothing,
+// as through ACP.
+var handedBack = map[string]bool{"command": true, "monitor": true}
+
 // outcome says how the background work ended once the stream has, and which
-// of it did not finish: work stopped by anyone but the agent, or still
-// running. Work that failed is the agent's to handle, so it is only noted.
+// of it did not finish: a subagent or workflow stopped by anyone but the
+// agent, or still running, since its work is the step's. Work that failed is
+// the agent's to handle, so it is only noted.
 func (t *claudeTasks) outcome() (lines, unfinished []string) {
 	for _, id := range t.order {
 		task := t.byID[id]
@@ -169,7 +177,10 @@ func (t *claudeTasks) outcome() (lines, unfinished []string) {
 		switch {
 		case task.end == taskFailed:
 			lines = append(lines, "  failed: "+name)
-		case task.end == taskRunning, task.end == taskStopped && !task.stoppedByAgent:
+		case task.end == taskCompleted, task.stoppedByAgent:
+		case handedBack[task.kind]:
+			lines = append(lines, "  cut off: "+name)
+		default:
 			lines = append(lines, "Stopped: "+name+" did not finish")
 			unfinished = append(unfinished, name)
 		}
