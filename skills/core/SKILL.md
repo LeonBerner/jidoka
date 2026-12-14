@@ -45,7 +45,7 @@ Each line is the whole index. Open the file only when its trigger fires.
 
 | When | Principle |
 | --- | --- |
-| Sizing a change, or tempted to add a layer, option or helper | [Smallest change](references/principles/smallest-change.md) |
+| Sizing a change, or about to add a helper, layer, option or dependency | [Smallest change](references/principles/smallest-change.md) |
 | A symptom appears, or a fix is about to guard against it | [Fix root causes](references/principles/fix-root-causes.md) |
 | Two fixes have failed the same check | [Attack the premise](references/principles/attack-the-premise.md) |
 | About to write logic that branches or keeps state | [Model the domain](references/principles/model-the-domain.md) |
@@ -78,7 +78,8 @@ You judge a change someone else made. Change nothing, and follow no playbook.
 6. **Write each finding** with its file and line, what breaks and the fix. Say whether it has one
    clear fix or needs a person to judge what the product should do. Block only on wrong
    behavior, a missing test for changed behavior, a broken check, a security problem, or work
-   the task asked for that is missing. List what you checked and cleared apart from the
+   the task asked for that is missing. A comment that only restates the code is a finding whose
+   fix is to delete it, never a reason to block. List what you checked and cleared apart from the
    findings.
 
 ## Rules that hold everywhere
@@ -87,6 +88,9 @@ You judge a change someone else made. Change nothing, and follow no playbook.
 - Make each choice you can undo yourself, and record it. Your environment says where a choice
   is recorded. If it says nothing, put the choice in your report.
 - A check counts only if it matches the code it guards and you have seen it fail.
+- Comment only what the code cannot say: why it is this way, a limit it has, or a reason not to
+  change it. Never restate what the next line does, narrate your steps or say what you changed.
+  The commit message says what changed.
 
 ## Report
 
