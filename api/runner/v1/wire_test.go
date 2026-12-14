@@ -55,6 +55,7 @@ var runRequest = RunRequest{
 	Repository:  "github.com/owner/repo",
 	Branch:      "jidoka/j_0123456789abcdef",
 	BaseBranch:  "main",
+	Issue:       "#12",
 	BaseSHA:     "5555555555555555555555555555555555555555",
 	HeadSHA:     "6666666666666666666666666666666666666666",
 	Vars:        map[string]string{"repo": "owner/repo"},
