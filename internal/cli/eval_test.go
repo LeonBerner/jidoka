@@ -2,15 +2,22 @@ package cli
 
 import (
 	"bytes"
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/durationpb"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
+	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
 )
 
 // The totals are the control plane's, each a fraction of its own side's jobs,
@@ -106,4 +113,122 @@ func TestAnEvalIsGoingWhileAnEvalJobIsQueuedOrRunning(t *testing.T) {
 			t.Errorf("evalGoing with an eval job %s = %v, want %v", state, got, going)
 		}
 	}
+}
+
+// A wait of hours outlasts a control plane that is slow or down for a moment:
+// once it has answered, a look it does not answer is asked again.
+func TestAWaitAsksAgainWhenTheControlPlaneDoesNotAnswer(t *testing.T) {
+	plane := serveEvalLooks(t, evalGoingLook, unavailableLook, hungLook, evalDoneLook)
+
+	code, stdout, stderr := waitForEval(t, plane.URL)
+
+	if code != 0 || !strings.Contains(stdout, "done → pr_ready") {
+		t.Fatalf("code = %d, stdout = %q, stderr = %q; want the report of the eval done", code, stdout, stderr)
+	}
+	if got := strings.Count(stderr, "the control plane did not answer, so asking again"); got != 2 {
+		t.Errorf("stderr names %d retries, want 2:\n%s", got, stderr)
+	}
+	if got := plane.asked.Load(); got != 4 {
+		t.Errorf("the control plane was asked %d times, want 4", got)
+	}
+}
+
+// A first look that fails is more likely a wrong URL or token than a busy
+// control plane, and a refusal does not change by asking again, so both end the
+// wait at once.
+func TestAWaitEndsOnAFailureItCannotWaitOut(t *testing.T) {
+	refusedLook := func(context.Context) (*jidokav1.GetEvalResponse, error) {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("an operator token is needed"))
+	}
+	for name, test := range map[string]struct {
+		looks []evalLook
+		want  string
+	}{
+		"the first look is not answered": {[]evalLook{unavailableLook, evalDoneLook}, "could not reach control plane"},
+		"a look is refused":              {[]evalLook{evalGoingLook, refusedLook, evalDoneLook}, "an operator token is needed"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			plane := serveEvalLooks(t, test.looks...)
+
+			code, _, stderr := waitForEval(t, plane.URL)
+
+			if code == 0 || !strings.Contains(stderr, test.want) || strings.Contains(stderr, "asking again") {
+				t.Fatalf("code = %d, stderr = %q; want it to end with %q and ask nothing again", code, stderr, test.want)
+			}
+			if got, want := plane.asked.Load(), int32(len(test.looks)-1); got != want {
+				t.Errorf("the control plane was asked %d times, want %d", got, want)
+			}
+		})
+	}
+}
+
+// evalLook is what the control plane answers to one GetEval.
+type evalLook func(context.Context) (*jidokav1.GetEvalResponse, error)
+
+func evalWith(state jidokav1.JobState) *jidokav1.GetEvalResponse {
+	return &jidokav1.GetEvalResponse{
+		Eval: &jidokav1.Eval{Name: "9c1e", Jobs: 1, Live: &jidokav1.EvalTotals{}, Candidate: &jidokav1.EvalTotals{}},
+		Rows: []*jidokav1.EvalComparison{{
+			Original: &jidokav1.EvalOutcome{JobId: "j_1", State: jidokav1.JobState_JOB_STATE_DONE},
+			Eval:     &jidokav1.EvalOutcome{JobId: "j_2", State: state},
+			Trial:    1,
+		}},
+	}
+}
+
+func evalGoingLook(context.Context) (*jidokav1.GetEvalResponse, error) {
+	return evalWith(jidokav1.JobState_JOB_STATE_RUNNING), nil
+}
+
+func evalDoneLook(context.Context) (*jidokav1.GetEvalResponse, error) {
+	return evalWith(jidokav1.JobState_JOB_STATE_PR_READY), nil
+}
+
+func unavailableLook(context.Context) (*jidokav1.GetEvalResponse, error) {
+	return nil, connect.NewError(connect.CodeUnavailable, errors.New("restarting"))
+}
+
+// hungLook answers only after the command has stopped waiting for it.
+func hungLook(ctx context.Context) (*jidokav1.GetEvalResponse, error) {
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+type evalLooks struct {
+	jidokav1connect.UnimplementedEvalServiceHandler
+	*httptest.Server
+	looks []evalLook
+	asked atomic.Int32
+}
+
+func (s *evalLooks) GetEval(ctx context.Context, _ *connect.Request[jidokav1.GetEvalRequest]) (*connect.Response[jidokav1.GetEvalResponse], error) {
+	look := s.looks[min(int(s.asked.Add(1)), len(s.looks))-1]
+	report, err := look(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(report), nil
+}
+
+// serveEvalLooks serves EvalService as a control plane does, answering each
+// GetEval with the next of looks and every later one with the last. A wait
+// asks it again at once and gives up on a call within a moment.
+func serveEvalLooks(t *testing.T, looks ...evalLook) *evalLooks {
+	interval, timeout := evalPollInterval, operatorCallTimeout
+	evalPollInterval, operatorCallTimeout = time.Millisecond, 250*time.Millisecond
+	t.Cleanup(func() { evalPollInterval, operatorCallTimeout = interval, timeout })
+
+	plane := &evalLooks{looks: looks}
+	path, handler := jidokav1connect.NewEvalServiceHandler(plane)
+	mux := http.NewServeMux()
+	mux.Handle("/api"+path, http.StripPrefix("/api", handler))
+	plane.Server = httptest.NewServer(mux)
+	t.Cleanup(plane.Close)
+	return plane
+}
+
+func waitForEval(t *testing.T, url string) (code int, stdout, stderr string) {
+	var out, errOut bytes.Buffer
+	code = Execute(t.Context(), []string{"eval", "report", "--wait", "--url", url, "--token", "operator", "9c1e"}, strings.NewReader(""), &out, &errOut, "test")
+	return code, out.String(), errOut.String()
 }

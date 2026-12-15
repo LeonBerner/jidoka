@@ -29,6 +29,10 @@ The `jidoka` commands, and the one place that wires the control plane and the ru
   the same way (`dialControlPlane`). A token the command makes for itself goes only to a
   loopback address and expires after `ownTokenLifetime`, so `jidoka eval report --wait` and
   `compare --wait` dial again for each look (`TestATokenACommandMakesGoesOnlyToThisMachineAndExpires`).
+  Once a wait's first look has answered, a look that times out or cannot reach the control plane
+  (`connect.CodeDeadlineExceeded` or `CodeUnavailable`) says so on stderr and asks again; any
+  other failure, or one on the first look, ends the command
+  (`TestAWaitAsksAgainWhenTheControlPlaneDoesNotAnswer`, `TestAWaitEndsOnAFailureItCannotWaitOut`).
   `jidoka eval compare` prints what `EvalService/CompareEvals` returns: its figures and verdicts
   are the control plane's (`internal/insights`), and the command only formats them.
 - A step command reaches the forge through `forge.Step` with the step's own token from
