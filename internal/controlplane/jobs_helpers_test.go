@@ -17,11 +17,6 @@ const listJobsPath = "/api/jidoka.v1.JobService/ListJobs?encoding=json&message=%
 // jobProcedure is the path of a JobService method, for a plain JSON call.
 func jobProcedure(method string) string { return "/api/jidoka.v1.JobService/" + method }
 
-// createJobBody is promptJob as the JSON a plain call sends.
-func createJobBody(key string) map[string]any {
-	return map[string]any{"key": key, "pipeline": "default", "repository": "owner/repo", "prompt": "Add a retry to the upload client"}
-}
-
 // jobClient and runClient are the generated Connect clients for JobService and
 // RunService. A read goes as a GET, as the web app sends it.
 func (f *fixture) jobClient() jidokav1connect.JobServiceClient {

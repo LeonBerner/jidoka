@@ -255,6 +255,8 @@ func TestAPIRefusesWhatItDoesNotServe(t *testing.T) {
 		{"an unknown procedure", http.MethodPost, "/api/jidoka.v1.RunnerService/Nope", http.StatusNotFound},
 		{"an unknown service", http.MethodPost, "/api/jidoka.v1.NoService/ListRunners", http.StatusNotFound},
 		{"a descriptor that is no method", http.MethodPost, "/api/jidoka.v1.Runner/ListRunners", http.StatusNotFound},
+		// Jobs never wait for a person's answer, so nothing takes one.
+		{"the route a job took an answer on", http.MethodPost, "/jidoka/jobs/j_1/input", http.StatusNotFound},
 		// Connect serves a GET only for a method with no side effects, so a
 		// cookie cannot change anything from a link or an image.
 		{"a GET of a method with side effects", http.MethodGet, "/api/jidoka.v1.RunnerService/RemoveRunner?encoding=json&message=%7B%22name%22%3A%22x%22%7D", http.StatusMethodNotAllowed},
