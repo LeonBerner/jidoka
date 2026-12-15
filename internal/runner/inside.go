@@ -22,6 +22,28 @@ const MaxRequestBytes = 16 << 20
 // saved patch and a failure checkpoint, base64 in JSON, besides the rest.
 const MaxResultBytes = 1<<20 + 3*runnerv1.MaxPatchBytes
 
+// ErrOutputLimit says a command a connector ran printed more than the connector reads.
+var ErrOutputLimit = errors.New("sandbox output limit exceeded")
+
+// LimitedWriter takes the first Remaining bytes written to it and refuses every later write, so
+// a connector reads a bounded amount from the command that reaches its sandbox. Exceeded says it
+// refused one, even when the command then failed or died of a broken pipe.
+type LimitedWriter struct {
+	Writer    io.Writer
+	Remaining int
+	Exceeded  bool
+}
+
+func (w *LimitedWriter) Write(p []byte) (int, error) {
+	if w.Exceeded || len(p) > w.Remaining {
+		w.Exceeded = true
+		return 0, ErrOutputLimit
+	}
+	n, err := w.Writer.Write(p)
+	w.Remaining -= n
+	return n, err
+}
+
 // ReadRequest decodes the request.json at path, refusing one over MaxRequestBytes.
 func ReadRequest(path string) (runnerv1.RunRequest, error) {
 	file, err := os.Open(path)

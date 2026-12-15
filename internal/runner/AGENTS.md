@@ -16,7 +16,7 @@ uses it.
 - The host half of the exchange, which the Docker, Kubernetes and E2B connectors share: `Spool`
   (`spool.go`), the one writer of a run's `<data_directory>/runs/<id>/events.jsonl` when its steps
   run elsewhere, `TailLines` (`tail.go`), which follows a growing event log line by line, and
-  `EndedState`, `MaxResultBytes` and `CheckTokenLasts`. Each connector keeps its own start, wait
+  `EndedState`, `MaxResultBytes`, `LimitedWriter` and `CheckTokenLasts`. Each connector keeps its own start, wait
   and stop. A process that exits, a Pod polled through `kubectl` and an RPC stream share no shape,
   so a port over them would hold each connector's whole flow. A new runner kind builds its
   `Execute` from these parts and `RunInside`.

@@ -508,7 +508,7 @@ func TestEventTailerIgnoresTransientErrorsAndRespectsMaxLog(t *testing.T) {
 	limited := Connector{Config: configuration(), run: func(_ context.Context, _ io.Reader, limit int, _ ...string) ([]byte, error) {
 		calls++
 		if limit < len(line1) {
-			return nil, errOutputLimit
+			return nil, runner.ErrOutputLimit
 		}
 		return []byte(line1), nil
 	}}
@@ -541,7 +541,7 @@ func TestEventTailerStopsWhenRemoteExceedsLimit(t *testing.T) {
 			}
 			out := []byte(remoteContent[start-1:])
 			if len(out) > limit {
-				return nil, errOutputLimit
+				return nil, runner.ErrOutputLimit
 			}
 			return out, nil
 		}}
@@ -595,8 +595,8 @@ func TestEventTailerStopsWhenRemoteExceedsLimit(t *testing.T) {
 
 				c := Connector{Config: configuration()}
 				_, err := c.command(t.Context(), nil, 16, "exec", "test-pod", "-c", "agent", "--", "tail", "-c", "+1", "/exchange/runtime/runs/x/events.jsonl")
-				if !errors.Is(err, errOutputLimit) {
-					t.Fatalf("command error = %v, want errOutputLimit", err)
+				if !errors.Is(err, runner.ErrOutputLimit) {
+					t.Fatalf("command error = %v, want runner.ErrOutputLimit", err)
 				}
 
 				// Reset call log and verify eventTailer stops after one overflow.

@@ -148,7 +148,7 @@ func (c Connector) command(ctx context.Context, env []string, limit int, args ..
 		cmd.Env = env
 	}
 	var out bytes.Buffer
-	cmd.Stdout = &limitedWriter{writer: &out, remaining: limit}
+	cmd.Stdout = &runner.LimitedWriter{Writer: &out, Remaining: limit}
 	var stderr cappedBuffer
 	stderr.limit = maxDiagnosticBytes
 	cmd.Stderr = &stderr
@@ -798,20 +798,6 @@ func readResultFile(exchangeRoot *os.Root, relPath string) (runner.RunResult, er
 		return runner.RunResult{}, err
 	}
 	return result, nil
-}
-
-type limitedWriter struct {
-	writer    io.Writer
-	remaining int
-}
-
-func (w *limitedWriter) Write(p []byte) (int, error) {
-	if len(p) > w.remaining {
-		return 0, errors.New("docker output limit exceeded")
-	}
-	n, err := w.writer.Write(p)
-	w.remaining -= n
-	return n, err
 }
 
 type cappedBuffer struct {

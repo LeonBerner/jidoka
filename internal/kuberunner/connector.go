@@ -43,7 +43,7 @@ func (c Connector) command(ctx context.Context, input io.Reader, limit int, args
 	cmd := exec.CommandContext(ctx, "kubectl", append(flags, args...)...)
 	cmd.Stdin = input
 	var out bytes.Buffer
-	limited := &limitedWriter{writer: &out, remaining: limit}
+	limited := &runner.LimitedWriter{Writer: &out, Remaining: limit}
 	cmd.Stdout = limited
 	var diagnostics commandDiagnostics
 	cmd.Stderr = &diagnostics
@@ -51,8 +51,8 @@ func (c Connector) command(ctx context.Context, input io.Reader, limit int, args
 		if ctx.Err() != nil {
 			return nil, fmt.Errorf("kubernetes command interrupted: %w", ctx.Err())
 		}
-		if limited.exceeded {
-			return nil, errOutputLimit
+		if limited.Exceeded {
+			return nil, runner.ErrOutputLimit
 		}
 		return nil, diagnostics.failure(err)
 	}
@@ -196,7 +196,7 @@ func (t *eventTailer) sync(ctx context.Context) {
 	// tail -c +N is 1-indexed: byte offset 0 is +1.
 	chunk, err := t.connector.command(ctx, nil, remaining, "exec", t.pod, "-c", "agent", "--", "tail", "-c", fmt.Sprintf("+%d", t.offset+1), t.remote)
 	if err != nil {
-		if errors.Is(err, errOutputLimit) {
+		if errors.Is(err, runner.ErrOutputLimit) {
 			t.offset = t.limit
 		}
 		return
