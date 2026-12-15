@@ -59,8 +59,8 @@ change is made and tested twice.
 
 ## Consequences
 
-- A forge whose issues are handed over by a label needs a `Host` of about 150 lines, not a
-  tracker of 500.
+- A forge whose issues are handed over by a label needs a `Host` of about 200 lines, mostly
+  its wire types (GitHub's is 253, Forgejo's 206), not a tracker of 500 to 800.
 - A rule about who may start work, such as a forge permission instead of `allowed_users`, is
   one change in `labeltracker` and one host method.
 - `gh` must be on the control plane's `PATH` for GitHub Issues, as it already was for the GitHub
