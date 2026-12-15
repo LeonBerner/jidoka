@@ -14,7 +14,7 @@ const codexLoginTimeout = 30 * time.Second
 
 // loginCodex logs Codex in to the run's private home with the runner's
 // OPENAI_API_KEY, so a Codex step sends it: codex exec reads no
-// OPENAI_API_KEY of its own (docs/credentials.md, Spike results). The key
+// OPENAI_API_KEY of its own. The key
 // goes on stdin, never on the command line. Nothing happens without a key or
 // without codex on the runner's own PATH, the one before the factory's
 // scripts, so no factory file runs here. environment is the steps', so the
