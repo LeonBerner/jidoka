@@ -3,11 +3,36 @@
 package runner
 
 import (
+	"bytes"
 	"errors"
+	"io"
+	"os"
 	"runtime"
+	"strings"
 	"syscall"
 	"testing"
 )
+
+func TestAStepAndWhatItStartsRunAtALowerPriority(t *testing.T) {
+	// Reading the prompt first waits until the runner has lowered the priority.
+	script := `cat >/dev/null; ps -o nice= -p $$; sh -c 'ps -o nice= -p $$'`
+	var stdout bytes.Buffer
+	_, err := Execute(t.Context(), Options{
+		Command:       Command{Name: "plan", Args: []string{"/bin/sh", "-c", script}, Timeout: testTimeout},
+		Directory:     t.TempDir(),
+		Prompt:        testPrompt,
+		Environment:   os.Environ(),
+		DataDirectory: t.TempDir(),
+		Stdout:        &stdout,
+		Stderr:        io.Discard,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Fields(stdout.String()); len(got) != 2 || got[0] != "10" || got[1] != "10" {
+		t.Fatalf("niceness of the step and its child = %q, want 10 for both", stdout.String())
+	}
+}
 
 func TestIgnorableProcessTreeTerminationError(t *testing.T) {
 	probeCalled := false

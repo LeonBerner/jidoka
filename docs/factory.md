@@ -120,7 +120,9 @@ branches, loops or parallel steps. To review and then fix, write the review step
 the fix step. A pipeline that merges runs its last steps as a
 [merge gate run](#merge-gate-and-policy), in a workspace of their own.
 
-Each step is a new process. Steps hand work on through files in the workspace.
+Each step is a new process. Steps hand work on through files in the workspace. A step and
+everything it starts run at a lower CPU priority (niceness 10), so a busy run cannot starve the
+control plane or anything else on the machine.
 
 A step that prints nothing for its `idle_timeout`, 15 minutes unless the step sets one, is
 stopped and the job fails saying so. So a hung agent frees its runner slot instead of

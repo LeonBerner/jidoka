@@ -258,6 +258,7 @@ func Execute(ctx context.Context, options Options) (result Result, returnErr err
 		closeFiles(stdinReader, stdinWriter, stdoutReader, stdoutWriter, stderrReader, stderrWriter)
 		return completeFailure(&result, log, runDirectory, fmt.Errorf("start command %q: %w", options.Command.Args[0], err))
 	}
+	priorityErr := lowerPriority(command.Process)
 	result.ProcessStopped = false
 	closeFiles(stdinReader, stdoutWriter, stderrWriter)
 	if err := log.append("process.started", "", fmt.Sprintf("pid=%d", command.Process.Pid)); err != nil {
@@ -266,6 +267,9 @@ func Execute(ctx context.Context, options Options) (result Result, returnErr err
 		_, _ = command.Process.Wait()
 		closeFiles(stdoutReader, stderrReader)
 		return completeFailure(&result, log, runDirectory, err)
+	}
+	if priorityErr != nil {
+		_ = log.append("process.priority_unchanged", "", priorityErr.Error())
 	}
 
 	inputResult := make(chan error, 1)

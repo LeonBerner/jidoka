@@ -61,6 +61,9 @@ uses it.
   holds no output, which could echo the key.
 - A timeout or cancel stops the step's whole process tree: SIGTERM, then a kill after
   `stopGrace`.
+- A step and everything it starts run at niceness 10 (`stepNiceness`), so steps cannot starve the
+  control plane of CPU. A failure to lower it is a `process.priority_unchanged` event, never a
+  failed run (`TestAStepAndWhatItStartsRunAtALowerPriority`).
 - A step that fails or times out after `checkout` saves a checkpoint, except in a merge gate run
   (`canCheckpointStep`). A checkpoint over `runnerv1.MaxPatchBytes` fails closed. It is never cut
   short.

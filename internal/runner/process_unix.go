@@ -22,6 +22,20 @@ func configureProcess(cmd *exec.Cmd, user *syscall.Credential) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Credential: user}
 }
 
+// stepNiceness keeps steps from starving the control plane and anything else
+// on the machine when they share its CPUs. Without contention it changes nothing.
+const stepNiceness = 10
+
+// lowerPriority sets the niceness of the step's process group just after it
+// starts, because SysProcAttr has no field for it. What the step forks later
+// inherits it.
+func lowerPriority(process *os.Process) error {
+	if err := syscall.Setpriority(syscall.PRIO_PGRP, process.Pid, stepNiceness); err != nil {
+		return fmt.Errorf("set niceness %d: %w", stepNiceness, err)
+	}
+	return nil
+}
+
 func terminateProcessTree(process *os.Process, owner processOwner) error {
 	if process == nil {
 		return nil
