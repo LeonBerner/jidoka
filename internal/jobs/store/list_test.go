@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
@@ -133,7 +134,7 @@ func TestListJobsPageFiltersStatesCountsAndSources(t *testing.T) {
 	}
 	queuedJob := newFrom("linear", "linear:2")
 	prReadyJob := newFrom("linear", "linear:3")
-	if _, _, err := store.Apply(t.Context(), prReadyJob.ID, endedAsPR(jobs.PRReady, 7)); err != nil {
+	if _, _, err := store.Apply(t.Context(), prReadyJob.ID, jobstest.EndedAsPR(jobs.PRReady, 7)); err != nil {
 		t.Fatal(err)
 	}
 	doneJob := newFrom("api", "api:1")

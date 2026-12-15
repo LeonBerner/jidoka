@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
 )
 
 // trials is an eval whose trials ended with these merge gate allows, each out
@@ -73,15 +74,15 @@ func TestAnEvalBeatsAnotherOnlyWhenItsWorstTrialBeatsTheOthersBest(t *testing.T)
 func TestEvalsCompareOverTheJobsEveryOneReplayed(t *testing.T) {
 	c := newEvalClock(t)
 	shared := createJob(t, c.store, "api:shared")
-	c.run(t, shared.ID, time.Minute, 10, nil, nil, endedAs(jobs.Done))
+	c.run(t, shared.ID, time.Minute, 10, nil, nil, jobstest.EndedAs(jobs.Done))
 	onlyRouter := createJob(t, c.store, "api:only-router")
-	c.run(t, onlyRouter.ID, time.Minute, 10, nil, nil, endedAs(jobs.Done))
-	allowedEnd := runEnd{State: jobs.PRReady, PRNumber: 9, Shipping: `{"head":"sha"}`, MergeGate: &allowed}.ended()
+	c.run(t, onlyRouter.ID, time.Minute, 10, nil, nil, jobstest.EndedAs(jobs.Done))
+	allowedEnd := jobstest.RunEnd{State: jobs.PRReady, PRNumber: 9, Shipping: `{"head":"sha"}`, MergeGate: &allowed}.Ended()
 
 	c.run(t, c.trial(t, "router", shared, 1).ID, 2*time.Minute, 10, dollars(1), nil, allowedEnd)
-	c.run(t, c.trial(t, "router", shared, 2).ID, 4*time.Minute, 10, dollars(3), nil, endedAs(jobs.Failed))
+	c.run(t, c.trial(t, "router", shared, 2).ID, 4*time.Minute, 10, dollars(3), nil, jobstest.EndedAs(jobs.Failed))
 	c.run(t, c.trial(t, "router", onlyRouter, 1).ID, time.Minute, 10, dollars(9), nil, allowedEnd)
-	c.run(t, c.trial(t, "baseline", shared, 1).ID, 6*time.Minute, 10, dollars(2), nil, endedAs(jobs.Done))
+	c.run(t, c.trial(t, "baseline", shared, 1).ID, 6*time.Minute, 10, dollars(2), nil, jobstest.EndedAs(jobs.Done))
 	c.start(t, c.trial(t, "baseline", shared, 2).ID)
 
 	compared, err := c.store.insights.CompareEvals(t.Context(), []string{"router", "baseline"})

@@ -9,6 +9,8 @@ A job's lifecycle, and the store that records it.
 - `internal/jobs/store`: the tables `jobs`, `job_entries`, `job_events`, `outbox`,
   `human_touches`, `source_cursors` and `tracker_label_names`, and the transactions that
   change a job and its runs together.
+- `internal/jobs/jobstest`: the run ends tests of the jobs store and of insights feed a job
+  (`EndedAs`, `RunEnd`).
 
 ## Invariants
 

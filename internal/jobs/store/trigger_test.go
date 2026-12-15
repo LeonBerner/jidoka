@@ -7,6 +7,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
@@ -180,7 +181,7 @@ func TestTriggersAreWrittenWithCompleteRunSetPRStateAndSetShipping(t *testing.T)
 
 		// Active jobs.PRMerged persists trigger.
 		tk1 := createJob(t, store, "pt-pr-merged")
-		if _, _, err := store.Apply(ctx, tk1.ID, endedAsPR(jobs.PRReady, 10)); err != nil {
+		if _, _, err := store.Apply(ctx, tk1.ID, jobstest.EndedAsPR(jobs.PRReady, 10)); err != nil {
 			t.Fatal(err)
 		}
 		listed1, err := store.Job(ctx, tk1.ID)
@@ -207,7 +208,7 @@ func TestTriggersAreWrittenWithCompleteRunSetPRStateAndSetShipping(t *testing.T)
 
 		// Cancelled job whose PR merges must NOT persist triggers.
 		tk2 := createJob(t, store, "pt-pr-cancelled")
-		if _, _, err := store.Apply(ctx, tk2.ID, endedAsPR(jobs.PRReady, 11)); err != nil {
+		if _, _, err := store.Apply(ctx, tk2.ID, jobstest.EndedAsPR(jobs.PRReady, 11)); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := store.Cancel(ctx, tk2.ID, "alice"); err != nil {
@@ -236,7 +237,7 @@ func TestTriggersAreWrittenWithCompleteRunSetPRStateAndSetShipping(t *testing.T)
 
 		// Closed PR must NOT persist triggers.
 		tk3 := createJob(t, store, "pt-pr-closed")
-		if _, _, err := store.Apply(ctx, tk3.ID, endedAsPR(jobs.PRReady, 12)); err != nil {
+		if _, _, err := store.Apply(ctx, tk3.ID, jobstest.EndedAsPR(jobs.PRReady, 12)); err != nil {
 			t.Fatal(err)
 		}
 		listed3, err := store.Job(ctx, tk3.ID)
@@ -276,11 +277,11 @@ func TestTriggersAreWrittenWithCompleteRunSetPRStateAndSetShipping(t *testing.T)
 		now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
 
 		tk := createJob(t, store, "pt-shipping")
-		if _, _, err := store.Apply(ctx, tk.ID, runEnd{
+		if _, _, err := store.Apply(ctx, tk.ID, jobstest.RunEnd{
 			State:    jobs.PRReady,
 			PRNumber: 20,
 			Shipping: `{"head":"sha1"}`,
-		}.ended()); err != nil {
+		}.Ended()); err != nil {
 			t.Fatal(err)
 		}
 		listed, err := store.Job(ctx, tk.ID)

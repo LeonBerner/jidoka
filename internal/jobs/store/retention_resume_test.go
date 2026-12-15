@@ -7,6 +7,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
@@ -24,7 +25,7 @@ func failedWithExpiredCheckpoint(t *testing.T, store *Store) (Job, string) {
 		Status:     runs.Failed,
 		FailedStep: "work",
 		Checkpoint: testCheckpoint("work"),
-	}, endedAs(jobs.Failed), nil, nil); err != nil {
+	}, jobstest.EndedAs(jobs.Failed), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	now = now.Add(DefaultCheckpointRetention + time.Hour)

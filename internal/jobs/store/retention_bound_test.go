@@ -11,6 +11,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
@@ -105,7 +106,7 @@ func busyJob(t *testing.T, store *Store, key string, perStep int) Job {
 	done := run("implement", "test", "review")
 	if _, _, err := store.CompleteRun(ctx, runstore.Completion{
 		RunID: done, Status: runs.Succeeded, Patch: []byte(strings.Repeat("+ a line of the change\n", 400)),
-	}, endedAs(jobs.Done), nil, nil); err != nil {
+	}, jobstest.EndedAs(jobs.Done), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	return job

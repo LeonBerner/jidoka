@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
@@ -117,7 +118,7 @@ func TestFirstTurnsEndWhereEachJobFirstLeftWorkingAndWaiting(t *testing.T) {
 	completeRun(t, store, lost, jobs.Working)
 	retried := claimRun(t, store, shipped).Run.ID
 	allowed := jobs.MergeGate{Decision: "approve", Risk: "low", Reason: "Safe."}
-	toShip := runEnd{State: jobs.PRReady, PRNumber: 42, Shipping: `{"head":"sha1"}`, MergeGate: &allowed}.ended()
+	toShip := jobstest.RunEnd{State: jobs.PRReady, PRNumber: 42, Shipping: `{"head":"sha1"}`, MergeGate: &allowed}.Ended()
 	if _, _, err := store.CompleteRun(ctx, runstore.Completion{RunID: retried, Status: runs.Succeeded}, toShip, nil, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +127,7 @@ func TestFirstTurnsEndWhereEachJobFirstLeftWorkingAndWaiting(t *testing.T) {
 	}
 	steward := claimRun(t, store, shipped).Run.ID
 	held := jobs.MergeGate{Decision: "human_review", Risk: "high", Reason: "Risky."}
-	if _, _, err := store.CompleteRun(ctx, runstore.Completion{RunID: steward, Status: runs.Succeeded}, runEnd{State: jobs.PRReady, PRNumber: 42, Shipping: `{"head":"sha2"}`, MergeGate: &held}.ended(), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(ctx, runstore.Completion{RunID: steward, Status: runs.Succeeded}, jobstest.RunEnd{State: jobs.PRReady, PRNumber: 42, Shipping: `{"head":"sha2"}`, MergeGate: &held}.Ended(), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 

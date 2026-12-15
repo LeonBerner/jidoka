@@ -10,6 +10,7 @@ import (
 
 	eventsv1 "github.com/LeonBerner/jidoka/api/events/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
@@ -147,7 +148,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 		t.Fatalf("Reply: %v", err)
 	}
 	track(replied)
-	if _, _, err := store.CompleteRun(ctx, runstore.Completion{RunID: running.ID, Status: runs.Succeeded}, endedAs(jobs.Done), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(ctx, runstore.Completion{RunID: running.ID, Status: runs.Succeeded}, jobstest.EndedAs(jobs.Done), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	track(replied)
@@ -155,7 +156,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 	// A pull request seen open, then checks pending and merged, then a reply and a rerun,
 	// which release the merged pull request and count the person's time.
 	shipped := start("project:ship")
-	apply(shipped, runEnd{State: jobs.PRReady, PRNumber: 7, Shipping: `{}`}.ended())
+	apply(shipped, jobstest.RunEnd{State: jobs.PRReady, PRNumber: 7, Shipping: `{}`}.Ended())
 	if _, ok, err := store.SetPRState(ctx, listed(shipped), PRUpdate{Number: 7, State: jobs.PROpen, At: clock, OpenedAt: t0}); err != nil || !ok {
 		t.Fatalf("SetPRState = %v, %v", ok, err)
 	}
@@ -170,7 +171,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 	track(shipped)
 	touched = shipped.ID
 	checkTouches(t, store, shipped.ID, 1)
-	apply(shipped, runEnd{State: jobs.PRReady, PRNumber: 7, Shipping: `{}`}.ended())
+	apply(shipped, jobstest.RunEnd{State: jobs.PRReady, PRNumber: 7, Shipping: `{}`}.Ended())
 	if _, ok, err := store.SetShipping(ctx, listed(shipped), Shipped{Merged: true, At: clock, Message: "Merged.", Reviews: &jobs.Reviews{Count: 1, First: &t0}}); err != nil || !ok {
 		t.Fatalf("SetShipping merged = %v, %v", ok, err)
 	}
@@ -186,13 +187,13 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 
 	// Checks that fail, and a pull request that merges outside Jidoka.
 	failing := start("project:checks-failed")
-	apply(failing, runEnd{State: jobs.PRReady, PRNumber: 8, Shipping: `{}`}.ended())
+	apply(failing, jobstest.RunEnd{State: jobs.PRReady, PRNumber: 8, Shipping: `{}`}.Ended())
 	if _, ok, err := store.SetShipping(ctx, listed(failing), Shipped{Failed: true, Message: "Check test failed."}); err != nil || !ok {
 		t.Fatalf("SetShipping failed = %v, %v", ok, err)
 	}
 	track(failing)
 	merged := start("project:merged")
-	apply(merged, runEnd{State: jobs.PRReady, PRNumber: 9}.ended())
+	apply(merged, jobstest.RunEnd{State: jobs.PRReady, PRNumber: 9}.Ended())
 	if _, err := store.RecordMerge(ctx, merged.ID, "alice", "u-alice", 9, "sha9"); err != nil {
 		t.Fatal(err)
 	}
@@ -204,7 +205,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 
 	// PR Steward runs a job again to fix a check.
 	steward := start("project:steward")
-	apply(steward, runEnd{State: jobs.PRReady, PRNumber: 42, Shipping: `{"head":"sha1"}`}.ended())
+	apply(steward, jobstest.RunEnd{State: jobs.PRReady, PRNumber: 42, Shipping: `{"head":"sha1"}`}.Ended())
 	if _, ok, err := store.StewardRequeue(ctx, listed(steward), StewardRequeueRequest{Retry: jobs.RetryPolicy{Retries: 2, Backoff: time.Minute}, Prompt: "Fix the failing check."}); err != nil || !ok {
 		t.Fatalf("StewardRequeue = %v, %v", ok, err)
 	}
@@ -236,7 +237,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 	// A run that ends a working job.
 	ended := start("project:ended")
 	run := claimRun(t, store, ended).Run
-	if _, _, err := store.CompleteRun(ctx, runstore.Completion{RunID: run.ID, Status: runs.Succeeded}, endedAs(jobs.Done), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(ctx, runstore.Completion{RunID: run.ID, Status: runs.Succeeded}, jobstest.EndedAs(jobs.Done), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	track(ended)

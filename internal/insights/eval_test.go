@@ -11,6 +11,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
@@ -110,7 +111,7 @@ func (c *evalClock) stewardRuns(t *testing.T, jobID string, took time.Duration, 
 	if _, ok, err := c.store.StewardRequeue(t.Context(), listed, jobstore.StewardRequeueRequest{Retry: jobs.RetryPolicy{Retries: 2}, Prompt: "Fix the failing check."}); err != nil || !ok {
 		t.Fatalf("requeued = %v, err = %v", ok, err)
 	}
-	c.run(t, jobID, took, tokens, cost, nil, runEnd{State: jobs.Done, PRNumber: 7, MergeGate: &held}.ended())
+	c.run(t, jobID, took, tokens, cost, nil, jobstest.RunEnd{State: jobs.Done, PRNumber: 7, MergeGate: &held}.Ended())
 }
 
 // A job that PR Steward ran again after its first turn is compared by that
@@ -119,14 +120,14 @@ func TestAnEvalComparesWhatEachJobDidInItsFirstTurn(t *testing.T) {
 	c := newEvalClock(t)
 	original := createJob(t, c.store, "api:original")
 	c.run(t, original.ID, 10*time.Minute, 900, dollars(1.5), &runnerv1.Change{BaseSHA: evalBase, Files: 4, Additions: 120, Deletions: 30},
-		runEnd{State: jobs.PRReady, PRNumber: 7, Shipping: `{"head":"sha"}`, MergeGate: &allowed}.ended())
+		jobstest.RunEnd{State: jobs.PRReady, PRNumber: 7, Shipping: `{"head":"sha"}`, MergeGate: &allowed}.Ended())
 	c.stewardRuns(t, original.ID, 5*time.Minute, 400, dollars(0.4))
 	unrelated := createJob(t, c.store, "api:unrelated")
-	c.run(t, unrelated.ID, time.Minute, 5, nil, nil, endedAs(jobs.Done))
+	c.run(t, unrelated.ID, time.Minute, 5, nil, nil, jobstest.EndedAs(jobs.Done))
 
 	replay := c.replay(t, "hash-1", original)
 	startedAt := c.at
-	c.run(t, replay.ID, 4*time.Minute, 300, dollars(0.5), &runnerv1.Change{BaseSHA: evalBase, Files: 1, Additions: 10}, endedAs(jobs.Failed))
+	c.run(t, replay.ID, 4*time.Minute, 300, dollars(0.5), &runnerv1.Change{BaseSHA: evalBase, Files: 1, Additions: 10}, jobstest.EndedAs(jobs.Failed))
 
 	report, err := c.store.insights.Eval(t.Context(), "hash-1")
 	if err != nil || report.Hash != "hash-1" || len(report.Rows) != 1 || report.Ended != 1 || report.StartedBy != "bob" || !report.StartedAt.Equal(startedAt) {
@@ -154,15 +155,15 @@ func TestAnEvalComparesWhatEachJobDidInItsFirstTurn(t *testing.T) {
 func TestAnEvalAddsUpOnlyThePairsWhoseEvalJobEnded(t *testing.T) {
 	c := newEvalClock(t)
 	quick := createJob(t, c.store, "api:quick")
-	c.run(t, quick.ID, 10*time.Minute, 100, dollars(2), nil, endedAs(jobs.Done))
+	c.run(t, quick.ID, 10*time.Minute, 100, dollars(2), nil, jobstest.EndedAs(jobs.Done))
 	failed := createJob(t, c.store, "api:failed")
-	c.run(t, failed.ID, 20*time.Minute, 100, nil, nil, endedAs(jobs.Failed))
+	c.run(t, failed.ID, 20*time.Minute, 100, nil, nil, jobstest.EndedAs(jobs.Failed))
 	slow := createJob(t, c.store, "api:slow")
-	c.run(t, slow.ID, 30*time.Minute, 100, dollars(4), nil, endedAs(jobs.Done))
+	c.run(t, slow.ID, 30*time.Minute, 100, dollars(4), nil, jobstest.EndedAs(jobs.Done))
 
-	c.run(t, c.replay(t, "hash-1", quick).ID, 2*time.Minute, 50, dollars(1), nil, endedAs(jobs.Done))
+	c.run(t, c.replay(t, "hash-1", quick).ID, 2*time.Minute, 50, dollars(1), nil, jobstest.EndedAs(jobs.Done))
 	c.run(t, c.replay(t, "hash-1", failed).ID, 6*time.Minute, 50, dollars(3), nil,
-		runEnd{State: jobs.PRReady, PRNumber: 8, Shipping: `{"head":"sha"}`, MergeGate: &allowed}.ended())
+		jobstest.RunEnd{State: jobs.PRReady, PRNumber: 8, Shipping: `{"head":"sha"}`, MergeGate: &allowed}.Ended())
 	c.start(t, c.replay(t, "hash-1", slow).ID)
 
 	report, err := c.store.insights.Eval(t.Context(), "hash-1")
@@ -185,17 +186,17 @@ func TestAnEvalAddsUpOnlyThePairsWhoseEvalJobEnded(t *testing.T) {
 func TestAnEvalCountsEachJobOnceAndEachTrialThatEnded(t *testing.T) {
 	c := newEvalClock(t)
 	done := createJob(t, c.store, "api:done")
-	c.run(t, done.ID, 10*time.Minute, 100, dollars(2), nil, endedAs(jobs.Done))
+	c.run(t, done.ID, 10*time.Minute, 100, dollars(2), nil, jobstest.EndedAs(jobs.Done))
 	failed := createJob(t, c.store, "api:failed")
-	c.run(t, failed.ID, 20*time.Minute, 100, dollars(4), nil, endedAs(jobs.Failed))
+	c.run(t, failed.ID, 20*time.Minute, 100, dollars(4), nil, jobstest.EndedAs(jobs.Failed))
 
 	firstOfDone := c.trial(t, "hash-1", done, 1)
-	c.run(t, firstOfDone.ID, time.Minute, 50, dollars(1), nil, endedAs(jobs.Done))
+	c.run(t, firstOfDone.ID, time.Minute, 50, dollars(1), nil, jobstest.EndedAs(jobs.Done))
 	firstOfFailed := c.trial(t, "hash-1", failed, 1)
-	c.run(t, firstOfFailed.ID, 2*time.Minute, 50, dollars(1), nil, endedAs(jobs.Failed))
+	c.run(t, firstOfFailed.ID, 2*time.Minute, 50, dollars(1), nil, jobstest.EndedAs(jobs.Failed))
 	secondOfDone := c.trial(t, "hash-1", done, 2)
 	c.run(t, secondOfDone.ID, 3*time.Minute, 50, dollars(1), nil,
-		runEnd{State: jobs.PRReady, PRNumber: 9, Shipping: `{"head":"sha"}`, MergeGate: &allowed}.ended())
+		jobstest.RunEnd{State: jobs.PRReady, PRNumber: 9, Shipping: `{"head":"sha"}`, MergeGate: &allowed}.Ended())
 	thirdOfDone := c.trial(t, "hash-1", done, 3)
 	c.start(t, thirdOfDone.ID)
 
@@ -225,8 +226,8 @@ func TestAnEvalCountsEachJobOnceAndEachTrialThatEnded(t *testing.T) {
 func TestEvalsListTheNewestFirstWithTheirTotals(t *testing.T) {
 	c := newEvalClock(t)
 	original := createJob(t, c.store, "api:original")
-	c.run(t, original.ID, 10*time.Minute, 100, nil, nil, endedAs(jobs.Done))
-	c.run(t, c.replay(t, "hash-old", original).ID, 3*time.Minute, 50, nil, nil, endedAs(jobs.Done))
+	c.run(t, original.ID, 10*time.Minute, 100, nil, nil, jobstest.EndedAs(jobs.Done))
+	c.run(t, c.replay(t, "hash-old", original).ID, 3*time.Minute, 50, nil, nil, jobstest.EndedAs(jobs.Done))
 	c.replay(t, "hash-new", original)
 
 	evals, err := c.store.insights.Evals(t.Context())
@@ -255,9 +256,9 @@ func TestNoEvalsListNone(t *testing.T) {
 func TestHeldOutTestsCountEveryEvalJobOfAJobThatHasThem(t *testing.T) {
 	c := newEvalClock(t)
 	tested := createJob(t, c.store, "api:tested")
-	c.run(t, tested.ID, time.Minute, 10, nil, nil, endedAs(jobs.Done))
+	c.run(t, tested.ID, time.Minute, 10, nil, nil, jobstest.EndedAs(jobs.Done))
 	untested := createJob(t, c.store, "api:untested")
-	c.run(t, untested.ID, time.Minute, 10, nil, nil, endedAs(jobs.Done))
+	c.run(t, untested.ID, time.Minute, 10, nil, nil, jobstest.EndedAs(jobs.Done))
 	ran := func(passed bool) *runnerv1.Holdout {
 		holdout := &runnerv1.Holdout{PullRequest: 7, Files: []string{"calc_test.go"}, Command: []string{"go", "test"}, Passed: passed}
 		if !passed {
@@ -265,10 +266,10 @@ func TestHeldOutTestsCountEveryEvalJobOfAJobThatHasThem(t *testing.T) {
 		}
 		return holdout
 	}
-	ready := runEnd{State: jobs.PRReady, PRNumber: 9}.ended()
+	ready := jobstest.RunEnd{State: jobs.PRReady, PRNumber: 9}.Ended()
 
 	c.judged(t, c.trial(t, "a", tested, 1).ID, ran(true), ready)
-	c.run(t, c.trial(t, "a", tested, 2).ID, time.Minute, 10, nil, nil, endedAs(jobs.Failed))
+	c.run(t, c.trial(t, "a", tested, 2).ID, time.Minute, 10, nil, nil, jobstest.EndedAs(jobs.Failed))
 	c.judged(t, c.trial(t, "a", untested, 1).ID, &runnerv1.Holdout{PullRequest: 8}, ready)
 	c.judged(t, c.trial(t, "a", untested, 2).ID, nil, ready)
 	c.judged(t, c.trial(t, "b", tested, 1).ID, ran(false), ready)

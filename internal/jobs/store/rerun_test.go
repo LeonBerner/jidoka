@@ -7,6 +7,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
@@ -57,7 +58,7 @@ func TestACancelledRunNeverLandsOnTheRerun(t *testing.T) {
 	if stop, err := store.RenewLease(t.Context(), old.ID, time.Now().Add(time.Minute)); err != nil || !stop {
 		t.Fatalf("revived: stop = %v, err = %v", stop, err)
 	}
-	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: old.ID, Status: runs.Succeeded}, endedAs(jobs.PRReady), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: old.ID, Status: runs.Succeeded}, jobstest.EndedAs(jobs.PRReady), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := store.Job(t.Context(), job.ID); got.State != jobs.Working {
@@ -75,7 +76,7 @@ func TestRerunWaitsForTheCancelledRunToEnd(t *testing.T) {
 	if _, err := store.Cancel(t.Context(), job.ID, "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: old.ID, Status: runs.Cancelled}, endedAs(jobs.Failed), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: old.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Failed), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	again, err := store.Rerun(t.Context(), job.ID, "alice")
@@ -128,7 +129,7 @@ func TestReplyToAnOpenPullRequestKeepsIt(t *testing.T) {
 	store := openStore(t)
 	job := createJob(t, store, "api:reply-open")
 	run := claimRun(t, store, job).Run
-	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: run.ID, Status: runs.Succeeded}, endedAsPR(jobs.PRReady, 7), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: run.ID, Status: runs.Succeeded}, jobstest.EndedAsPR(jobs.PRReady, 7), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	again, err := store.Reply(t.Context(), job.ID, "alice", []jobs.Comment{{Body: "Rename it."}})

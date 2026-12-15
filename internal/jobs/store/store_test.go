@@ -12,6 +12,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
@@ -50,76 +51,6 @@ func claimRun(t *testing.T, store *Store, job Job) *Claim {
 	return claim
 }
 
-// retrying is how a job in these tests retries: often after a lost runner, so a
-// run that ends a job working keeps it working, and never after a failed run.
-var retrying = jobs.RetryPolicies{jobs.RunnerLost: {Retries: 5}}
-
-// endedAs is the end of a run that takes its job to state. A job cannot end a
-// run cancelled: use moveTo, or jobs.Cancel.
-func endedAs(state jobs.State) jobs.RunEnded {
-	return endedAsPR(state, 0)
-}
-
-// endedAsPR is endedAs for a job whose run opened pull request number.
-func endedAsPR(state jobs.State, number int) jobs.RunEnded {
-	report := func(outcome string) *runnerv1.Report { return &runnerv1.Report{Outcome: outcome, Summary: "ended"} }
-	switch state {
-	case jobs.Working:
-		return jobs.RunEnded{Status: runs.Interrupted, PR: prFor(number), Retry: retrying}
-	case jobs.Waiting:
-		return jobs.RunEnded{Status: runs.Waiting, Gate: &jobs.Pause{Step: "approve"}, PR: prFor(number)}
-	case jobs.PRReady:
-		return jobs.RunEnded{Status: runs.Succeeded, Report: report(runnerv1.OutcomePRReady), PR: &jobs.PR{Number: number}}
-	case jobs.Done:
-		return jobs.RunEnded{Status: runs.Succeeded, Report: report(runnerv1.OutcomeNoChange), PR: prFor(number)}
-	case jobs.Failed:
-		return jobs.RunEnded{Status: runs.Succeeded, Report: report(runnerv1.OutcomeFailed), PR: prFor(number)}
-	}
-	panic("a run cannot end a job " + string(state))
-}
-
-func prFor(number int) *jobs.PR {
-	if number == 0 {
-		return nil
-	}
-	return &jobs.PR{Number: number}
-}
-
-// runEnd is a run's end described by what it leaves its job: the state, and
-// the pull request it opened, merged and had judged.
-type runEnd struct {
-	State                jobs.State
-	PRNumber             int
-	PROpenedAt, MergedAt *time.Time
-	Reviews              *jobs.Reviews
-	MergeGate            *jobs.MergeGate
-	Shipping             string
-	// Message is what a failed run says.
-	Message string
-}
-
-func (e runEnd) ended() jobs.RunEnded {
-	ended := endedAsPR(e.State, e.PRNumber)
-	if pr := ended.PR; pr != nil {
-		if e.PROpenedAt != nil {
-			pr.OpenedAt = *e.PROpenedAt
-		}
-		if e.MergedAt != nil {
-			pr.Merged, pr.ChangedAt = true, *e.MergedAt
-			ended.Reviews = e.Reviews
-		} else if e.State == jobs.Done {
-			pr.Closed = true
-		}
-	}
-	if e.Message != "" {
-		ended.Report.Summary = e.Message
-	}
-	if e.MergeGate != nil || e.Shipping != "" {
-		ended.Handover = &jobs.Handover{Watch: e.Shipping, MergeGate: e.MergeGate}
-	}
-	return ended
-}
-
 // dropReports forgets the report entries of a job, so a test that counts a
 // job's entries counts the ones it added.
 func dropReports(t *testing.T, store *Store, jobID string) {
@@ -139,7 +70,7 @@ func moveTo(state jobs.State) jobs.Event {
 	if state == jobs.Cancelled {
 		return jobs.Cancel{By: "test"}
 	}
-	return endedAs(state)
+	return jobstest.EndedAs(state)
 }
 
 // reported is the status a runner reports to take its job to state: a
@@ -156,7 +87,7 @@ func reported(state jobs.State) runs.State {
 
 func completeRun(t *testing.T, store *Store, runID string, state jobs.State) {
 	t.Helper()
-	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: runID, Status: reported(state)}, endedAs(state), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: runID, Status: reported(state)}, jobstest.EndedAs(state), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -247,7 +178,7 @@ func TestAReplyDuringScheduleContentionReturnsErrStillWorking(t *testing.T) {
 	if err != nil || !created {
 		t.Fatalf("create first schedule job: created=%v err=%v", created, err)
 	}
-	if _, _, err := store.Apply(ctx, first.ID, endedAsPR(jobs.PRReady, 10)); err != nil {
+	if _, _, err := store.Apply(ctx, first.ID, jobstest.EndedAsPR(jobs.PRReady, 10)); err != nil {
 		t.Fatal(err)
 	}
 	dropReports(t, store, first.ID)

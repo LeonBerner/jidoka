@@ -7,6 +7,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
@@ -74,7 +75,7 @@ func TestAJobThatDidNotComeFromATrackerOwesNoTracker(t *testing.T) {
 	store := openStore(t)
 	for _, key := range []string{"run:web-1", "schedule:nightly", "trigger:run:deploy"} {
 		job := createJob(t, store, key)
-		if _, _, err := store.Apply(t.Context(), job.ID, endedAs(jobs.Failed)); err != nil {
+		if _, _, err := store.Apply(t.Context(), job.ID, jobstest.EndedAs(jobs.Failed)); err != nil {
 			t.Fatal(err)
 		}
 		if messages := told(t, store, job.ID); len(messages) != 0 {
@@ -110,7 +111,7 @@ func TestATrackerJobOwesEachMilestoneItReaches(t *testing.T) {
 
 	t.Run("a pull request, its merge, and a rerun that opens another", func(t *testing.T) {
 		job := trackerJob(t, store, "pr")
-		apply(job, endedAsPR(jobs.PRReady, 7))
+		apply(job, jobstest.EndedAsPR(jobs.PRReady, 7))
 		messages := wantMilestones(t, store, job.ID, jobs.MilestoneStarted, jobs.MilestonePR)
 		if messages[1].PR != 7 || messages[1].Repo != "owner/repo" {
 			t.Fatalf("pull request message = %+v", messages[1])
@@ -119,22 +120,22 @@ func TestATrackerJobOwesEachMilestoneItReaches(t *testing.T) {
 		wantMilestones(t, store, job.ID, jobs.MilestoneStarted, jobs.MilestonePR, jobs.MilestoneMerged)
 		// A rerun tells the start again, and its own pull request is a new milestone.
 		apply(job, jobs.RunAgain{By: "ana", Touch: jobs.TouchRerun})
-		apply(job, endedAsPR(jobs.PRReady, 8))
+		apply(job, jobstest.EndedAsPR(jobs.PRReady, 8))
 		wantMilestones(t, store, job.ID, jobs.MilestoneStarted, jobs.MilestonePR, jobs.MilestoneMerged, jobs.MilestoneStarted, jobs.MilestonePR)
 	})
 
 	t.Run("a pull request closed without merging", func(t *testing.T) {
 		job := trackerJob(t, store, "closed")
-		apply(job, endedAsPR(jobs.PRReady, 9))
+		apply(job, jobstest.EndedAsPR(jobs.PRReady, 9))
 		apply(job, jobs.PRSeen{Listed: reload(t, store, job.ID).Generation(), Number: 9, State: jobs.PRClosed, At: time.Now()})
 		wantMilestones(t, store, job.ID, jobs.MilestoneStarted, jobs.MilestonePR, jobs.MilestoneClosed)
 	})
 
 	t.Run("an open pull request is not told again when the job runs on it", func(t *testing.T) {
 		job := trackerJob(t, store, "open")
-		apply(job, endedAsPR(jobs.PRReady, 10))
+		apply(job, jobstest.EndedAsPR(jobs.PRReady, 10))
 		apply(job, jobs.RunAgain{By: "ana", Touch: jobs.TouchReply})
-		apply(job, endedAsPR(jobs.PRReady, 10))
+		apply(job, jobstest.EndedAsPR(jobs.PRReady, 10))
 		wantMilestones(t, store, job.ID, jobs.MilestoneStarted, jobs.MilestonePR, jobs.MilestoneStarted)
 	})
 
