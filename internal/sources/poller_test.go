@@ -94,12 +94,17 @@ func (f *fakeTracker) Start(_ context.Context, issue, _ string) error {
 	return f.tell(issue, "start")
 }
 
-func (f *fakeTracker) Return(_ context.Context, issue, comment, _ string) error {
-	return f.tell(issue, "return: "+comment)
+func (f *fakeTracker) Return(_ context.Context, issue, text, _ string) error {
+	return f.tell(issue, "return: "+text)
 }
-
-func (f *fakeTracker) Review(_ context.Context, issue, comment, _ string) error {
-	return f.tell(issue, "review: "+comment)
+func (f *fakeTracker) Review(_ context.Context, issue, text, _ string) error {
+	return f.tell(issue, "review: "+text)
+}
+func (f *fakeTracker) Fail(_ context.Context, issue, text, _ string) error {
+	return f.tell(issue, "fail: "+text)
+}
+func (f *fakeTracker) Finish(_ context.Context, issue, _ string) error {
+	return f.tell(issue, "finish")
 }
 
 func (f *fakeTracker) Comment(_ context.Context, issue, body, _ string) error {
@@ -107,14 +112,6 @@ func (f *fakeTracker) Comment(_ context.Context, issue, body, _ string) error {
 		return errors.New("the issue is archived")
 	}
 	return f.tell(issue, "comment: "+body)
-}
-
-func (f *fakeTracker) Fail(_ context.Context, issue, reason, _ string) error {
-	return f.tell(issue, "fail: "+reason)
-}
-
-func (f *fakeTracker) Finish(_ context.Context, issue, _ string) error {
-	return f.tell(issue, "finish")
 }
 
 func (f *fakeTracker) States(_ context.Context, issues []string) (map[string]tracker.IssueState, error) {
