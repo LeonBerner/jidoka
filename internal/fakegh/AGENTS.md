@@ -17,6 +17,9 @@ A fake `gh` command for tests.
   `SetRemote` names, as they would from the repository on GitHub. Opening or merging a pull
   request points `refs/pull/<n>/head` there at its branch, which GitHub keeps after the branch is
   deleted.
+- An issue keeps the labels put on it and taken off, which `Labels` reads, and the repository
+  the labels created on it, which `RepoLabels` reads. As on GitHub, a second label with a name
+  and a color that is not six hex digits are refused with HTTP 422.
 - `SetAccount` gives GitHub an account, which `users/{login}` finds in any case and
   `user/{id}` finds by ID. Setting another login for the same ID renames it.
 - `Install` uses `t.Setenv`, so a test that installs it cannot call `t.Parallel`.

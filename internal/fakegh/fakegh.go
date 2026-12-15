@@ -5,8 +5,10 @@ package fakegh
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -95,6 +97,7 @@ case "$1 $2" in
     case "$1" in
     --title) printf '%%s\n' "$2" > "$dir/pr-title-$number";;
     --body-file) if [ "$2" = - ]; then cat > "$dir/pr-body-$number"; else cp "$2" "$dir/pr-body-$number"; fi;;
+    --base) printf '%%s' "$2" > "$dir/pr-base-$number";;
     esac
     shift
   done
@@ -215,12 +218,35 @@ case "$method $endpoint" in
   number=$(printf %%s "$endpoint" | sed -n 's/.*issues\/\([0-9]*\)\/comments/\1/p')
   printf '%%s\t%%s\n' "$number" "$payload" >> "$dir/posted"
   echo '{}';;
-"POST repos/"*"/labels") echo '[]';;
+"POST repos/"*"/issues/"*"/labels")
+  # An issue keeps each label put on it and taken off, in order.
+  number=$(printf %%s "$endpoint" | sed -n 's/.*issues\/\([0-9]*\)\/labels/\1/p')
+  printf '+%%s\n' "$payload" >> "$dir/labels-$number"
+  echo '[]';;
+"DELETE repos/"*"/labels/"*)
+  number=$(printf %%s "$endpoint" | sed -n 's/.*issues\/\([0-9]*\)\/labels\/.*/\1/p')
+  printf -- '-%%s\n' "${endpoint##*/labels/}" >> "$dir/labels-$number"
+  echo '[]';;
+"POST repos/"*"/labels")
+  # GitHub refuses a color that is not six hex digits, and a second label
+  # with a name.
+  label=$payload
+  name=$(printf %%s "$label" | sed -n 's/.*"name":"\([^"]*\)".*/\1/p')
+  code=
+  case "$(printf %%s "$label" | sed -n 's/.*"color":"\([^"]*\)".*/\1/p')" in
+  [0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]) ;;
+  *) code=invalid;;
+  esac
+  if grep -qF "\"name\":\"$name\"" "$dir/repo-labels" 2>/dev/null; then code=already_exists; fi
+  if [ -n "$code" ]; then
+    printf '{"message":"Validation Failed","errors":[{"resource":"Label","code":"%%s"}]}\ngh: Validation Failed (HTTP 422)\n' "$code" >&2; exit 1
+  fi
+  printf '%%s\n' "$label" >> "$dir/repo-labels"
+  echo '{}';;
 "PATCH repos/"*"/issues/"*|"POST repos/"*"/assignees")
   # GitHub answers an edit with the issue as the test set it.
   number=$(printf %%s "$endpoint" | sed -n 's/.*issues\/\([0-9]*\).*/\1/p')
   show "$dir/issue-$number" '{}';;
-"DELETE repos/"*"/labels/"*) echo '[]';;
 "DELETE repos/"*"/git/refs/heads/"*)
   # A branch is gone once deleted, or when the test's remote lacks it.
   branch=${endpoint#*/git/refs/heads/}
@@ -530,6 +556,56 @@ func (g *GitHub) PRBody(number int) string { return g.read("pr-body-" + strconv.
 // request.
 func (g *GitHub) PRTitle(number int) string {
 	return strings.TrimSuffix(g.read("pr-title-"+strconv.Itoa(number)), "\n")
+}
+
+// PRBase is the base a step last gave pr edit for a pull request, or empty.
+func (g *GitHub) PRBase(number int) string { return g.read("pr-base-" + strconv.Itoa(number)) }
+
+// Label is a repository label the code under test created.
+type Label struct {
+	Name        string `json:"name"`
+	Color       string `json:"color"`
+	Description string `json:"description"`
+}
+
+// RepoLabels returns the labels created on the repository, oldest first.
+func (g *GitHub) RepoLabels() []Label {
+	g.t.Helper()
+	var labels []Label
+	for _, line := range lines(g.read("repo-labels")) {
+		var label Label
+		if err := json.Unmarshal([]byte(line), &label); err != nil {
+			g.t.Fatalf("label %q: %v", line, err)
+		}
+		labels = append(labels, label)
+	}
+	return labels
+}
+
+// Labels returns the labels on an issue or PR, in the order they went on.
+func (g *GitHub) Labels(number int) []string {
+	g.t.Helper()
+	var labels []string
+	for _, line := range lines(g.read("labels-" + strconv.Itoa(number))) {
+		if escaped, removed := strings.CutPrefix(line, "-"); removed {
+			name, err := url.PathUnescape(escaped)
+			if err != nil {
+				g.t.Fatalf("removed label %q: %v", escaped, err)
+			}
+			labels = slices.DeleteFunc(labels, func(on string) bool { return on == name })
+			continue
+		}
+		var added struct{ Labels []string }
+		if err := json.Unmarshal([]byte(strings.TrimPrefix(line, "+")), &added); err != nil {
+			g.t.Fatalf("added labels %q: %v", line, err)
+		}
+		for _, name := range added.Labels {
+			if !slices.Contains(labels, name) {
+				labels = append(labels, name)
+			}
+		}
+	}
+	return labels
 }
 
 func lines(text string) []string {
