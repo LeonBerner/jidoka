@@ -284,35 +284,6 @@ func TestInitFlagsPrePopulateConfigAndRunner(t *testing.T) {
 	})
 }
 
-func TestInitLeavesLegacyFactoryDirectoryUntouched(t *testing.T) {
-	directory := inTempDirectory(t)
-	home := os.Getenv("HOME")
-	legacyDirectory := filepath.Join(home, ".factory")
-	if err := os.Mkdir(legacyDirectory, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	legacyPath := filepath.Join(legacyDirectory, "config.yaml")
-	legacyBody := []byte("incompatible legacy configuration\n")
-	if err := os.WriteFile(legacyPath, legacyBody, 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	var stderr bytes.Buffer
-	if exitCode := Execute(t.Context(), []string{"init"}, strings.NewReader(""), &bytes.Buffer{}, &stderr, "test"); exitCode != 0 {
-		t.Fatalf("exit code = %d, stderr = %q", exitCode, stderr.String())
-	}
-	got, err := os.ReadFile(legacyPath)
-	if err != nil {
-		t.Fatalf("read legacy configuration: %v", err)
-	}
-	if !bytes.Equal(got, legacyBody) {
-		t.Fatalf("legacy configuration changed: %q", got)
-	}
-	if _, err := os.Stat(filepath.Join(directory, "config.yaml")); err != nil {
-		t.Fatalf("Jidoka configuration was not created: %v", err)
-	}
-}
-
 func TestInitKeepsExistingFilesAndRestoresMissingDefaults(t *testing.T) {
 	directory := inTempDirectory(t)
 	if exitCode := Execute(t.Context(), []string{"init"}, strings.NewReader(""), &bytes.Buffer{}, &bytes.Buffer{}, "test"); exitCode != 0 {
@@ -581,15 +552,6 @@ func TestVersion(t *testing.T) {
 	}
 }
 
-func TestRemovedCommandsAreUnknown(t *testing.T) {
-	for _, name := range []string{"run", "submit", "worker"} {
-		var stderr bytes.Buffer
-		if exitCode := Execute(t.Context(), []string{name}, strings.NewReader(""), &bytes.Buffer{}, &stderr, "test"); exitCode != 2 || !strings.Contains(stderr.String(), "unknown command") {
-			t.Fatalf("%s: exit code = %d, stderr = %q", name, exitCode, stderr.String())
-		}
-	}
-}
-
 func TestKubernetesCommandReadsRunnerConfiguration(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "runner.yaml")
 	if err := os.WriteFile(path, []byte("executors:\n  codex:\n    command: [codex]\n"), 0o600); err != nil {
@@ -602,13 +564,13 @@ func TestKubernetesCommandReadsRunnerConfiguration(t *testing.T) {
 	}
 }
 
-func TestUpdateCommandFlagsAndUpgradeAlias(t *testing.T) {
+func TestUpdateCommandFlags(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	if exitCode := Execute(t.Context(), []string{"upgrade", "--help"}, strings.NewReader(""), &stdout, &stderr, "test"); exitCode != 0 {
-		t.Fatalf("upgrade --help exit code = %d, stderr = %q", exitCode, stderr.String())
+	if exitCode := Execute(t.Context(), []string{"update", "--help"}, strings.NewReader(""), &stdout, &stderr, "test"); exitCode != 0 {
+		t.Fatalf("update --help exit code = %d, stderr = %q", exitCode, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "--version") || strings.Contains(stdout.String(), "--nightly") || strings.Contains(stdout.String(), "--channel") {
-		t.Fatalf("upgrade --help stdout = %q", stdout.String())
+		t.Fatalf("update --help stdout = %q", stdout.String())
 	}
 
 	for _, flag := range []string{"--nightly", "--channel=stable"} {

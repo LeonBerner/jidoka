@@ -68,7 +68,7 @@ checksums are signed with Jidoka's release key, and refuses an older release unl
 
 <!-- x-release-please-start-version -->
 ```sh
-jidoka update                   # latest release (alias: jidoka upgrade)
+jidoka update                   # latest release
 jidoka update --version=v0.7.0  # a specific release
 ```
 <!-- x-release-please-end -->
