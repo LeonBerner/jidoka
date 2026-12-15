@@ -260,7 +260,7 @@ func TestAssignmentsSayWhoLastPutEachLabelOn(t *testing.T) {
 	host.label(relabelled, "eve", trigger, true, at(2))
 	stale := host.add(repo, 3, "Came off last", at(7))
 	host.label(stale, "alice", trigger, true, at(1))
-	stale.events = append(stale.events, LabelEvent{Key: trigger, At: at(2)})
+	stale.events = append(stale.events, LabelEvent{Key: trigger, By: "alice", At: at(2)})
 	unknown := host.add(repo, 4, "No event", at(8))
 	unknown.Labels = []Label{{Name: trigger, Key: trigger}}
 	gone := host.add(repo, 5, "Account gone", at(9))
