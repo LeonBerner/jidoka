@@ -28,9 +28,6 @@ type Automation struct {
 const frontMatterFence = "---\n"
 
 func parseAutomation(name, body string) (Automation, error) {
-	if strings.HasPrefix(body, "+++\n") {
-		return Automation{}, errors.New("front matter is TOML between +++ lines, and Jidoka now reads YAML between --- lines")
-	}
 	if !strings.HasPrefix(body, frontMatterFence) {
 		return Automation{}, errors.New("must start with --- YAML front matter")
 	}

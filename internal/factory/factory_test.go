@@ -160,13 +160,7 @@ func TestLoadRejectsInvalidFactories(t *testing.T) {
 		{"unknown key", "unknown key needs", func(files map[string]string) {
 			files["pipelines/default.yaml"] = steps("  - name: b\n    run: \"true\"\n    needs: a\n")
 		}},
-		{"old TOML pipeline", "is TOML, and Jidoka now reads YAML", func(files map[string]string) {
-			files["pipelines/old.toml"] = "[[steps]]\nname = \"b\"\nrun = \"true\"\n"
-		}},
 		{"no front matter", "front matter", func(files map[string]string) { files["automations/nightly.md"] = "Just a prompt\n" }},
-		{"TOML front matter", "Jidoka now reads YAML between --- lines", func(files map[string]string) {
-			files["automations/nightly.md"] = "+++\nrepo = \"x\"\n+++\nGo.\n"
-		}},
 		{"unclosed front matter", "not closed", func(files map[string]string) { files["automations/nightly.md"] = "---\nrepo: x\n" }},
 		{"bad cron", "", func(files map[string]string) {
 			files["automations/nightly.md"] = automation("schedule: nope\ntimezone: UTC\nrepo: o/r\npipeline: default\n")
@@ -174,8 +168,8 @@ func TestLoadRejectsInvalidFactories(t *testing.T) {
 		{"no repo", "repo and pipeline", func(files map[string]string) {
 			files["automations/nightly.md"] = automation("schedule: \"0 6 * * 1\"\ntimezone: UTC\npipeline: default\n")
 		}},
-		{"old agent key", "unknown key agent", func(files map[string]string) {
-			files["automations/nightly.md"] = automation("schedule: \"0 6 * * 1\"\ntimezone: UTC\nrepo: o/r\nagent: default\n")
+		{"unknown automation key", "unknown key owner", func(files map[string]string) {
+			files["automations/nightly.md"] = automation("schedule: \"0 6 * * 1\"\ntimezone: UTC\nrepo: o/r\npipeline: default\nowner: me\n")
 		}},
 		{"empty automation prompt", "prompt is empty", func(files map[string]string) {
 			files["automations/nightly.md"] = "---\nschedule: \"0 6 * * 1\"\ntimezone: UTC\nrepo: o/r\npipeline: default\n---\n\n"
