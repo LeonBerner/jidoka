@@ -23,7 +23,6 @@ const appUser = "app-user"
 
 type fakeIssue struct {
 	linearIssue
-	actor    string
 	assignee string
 	delegate string
 	state    string
@@ -324,7 +323,7 @@ func (f *fakeLinear) delegateAtCreation(id, team, creator string, at time.Time, 
 func (f *fakeLinear) add(id, team, actor string, at time.Time, give func(*fakeIssue, *linearChange)) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	issue := fakeIssue{actor: actor, state: "s-todo"}
+	issue := fakeIssue{state: "s-todo"}
 	issue.linearIssue = linearIssue{ID: id, Identifier: strings.ToUpper(team) + "-" + id, Title: "Fix " + id, Description: "The details of " + id, URL: "https://linear.app/x/issue/" + id, UpdatedAt: at}
 	issue.Team.Key = team
 	earlier := linearChange{CreatedAt: at.Add(-time.Hour), ActorID: "someone-earlier"}
