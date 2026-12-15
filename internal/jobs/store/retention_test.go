@@ -458,20 +458,7 @@ func TestRetentionPrunesBlobsAndKeepsActiveJobs(t *testing.T) {
 		}
 	}
 
-	// Dashboard metrics (Usage & Stats) remain intact over the pruned period.
-	usage, err := store.runs.Usage(ctx, 60)
-	if err != nil {
-		t.Fatalf("Usage: %v", err)
-	}
-	var totalRuns int
-	var totalTokens int64
-	for _, day := range usage.Days {
-		totalRuns += day.Succeeded + day.Failed + day.Cancelled
-		totalTokens += day.Tokens
-	}
-	if totalRuns < 7 || totalTokens < 4000 {
-		t.Fatalf("Usage totals after prune = (runs=%d, tokens=%d), expected historical totals intact", totalRuns, totalTokens)
-	}
+	// Dashboard metrics remain intact over the pruned period.
 	since := now.AddDate(0, 0, -60)
 	created, err := store.MovedSince(ctx, since, "")
 	if err != nil {
@@ -483,6 +470,13 @@ func TestRetentionPrunesBlobsAndKeepsActiveJobs(t *testing.T) {
 	}
 	if len(created) != 8 || len(ended) < 7 {
 		t.Fatalf("after prune: %d jobs and %d ended runs, expected historical counts intact", len(created), len(ended))
+	}
+	var totalTokens int64
+	for _, run := range ended {
+		totalTokens += run.Tokens
+	}
+	if totalTokens < 4000 {
+		t.Fatalf("tokens after prune = %d, expected historical totals intact", totalTokens)
 	}
 
 	// Running prune again immediately is a no-op.

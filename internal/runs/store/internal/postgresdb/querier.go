@@ -83,9 +83,6 @@ type Querier interface {
 	ListStartedRuns(ctx context.Context, jobIds string) ([]ListStartedRunsRow, error)
 	ListStepEvents(ctx context.Context, run string) ([]string, error)
 	ListStepEventsUpTo(ctx context.Context, arg ListStepEventsUpToParams) ([]string, error)
-	// One row per UTC day that has a run that ended since. A run that timed out or
-	// lost its runner counts as failed.
-	ListUsage(ctx context.Context, since sql.NullString) ([]ListUsageRow, error)
 	// Locks the row until the transaction ends, so two completions of one run, a
 	// heartbeat and a completion, or a cancel and a claim queue up one behind the other.
 	LockRun(ctx context.Context, id string) (LockRunRow, error)

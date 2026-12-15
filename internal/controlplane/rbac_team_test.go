@@ -112,7 +112,6 @@ func TestRBACMatrixAcrossAllRolesAndPlanes(t *testing.T) {
 		{"RunAutomation", http.MethodPost, "/api/jidoka.v1.AutomationService/RunAutomation", map[string]string{"name": "missing"}, 401, 403, 404, 404, 403},
 		{"Reload", http.MethodPost, "/api/jidoka.v1.PipelineService/Reload", map[string]any{}, 401, 403, 403, 400, 403},
 		{"GetLedger", http.MethodPost, "/api/jidoka.v1.InsightsService/GetLedger", map[string]any{}, 401, 200, 200, 200, 403},
-		{"GetUsage", http.MethodPost, "/api/jidoka.v1.InsightsService/GetUsage", map[string]any{}, 401, 200, 200, 200, 403},
 		{"GetStats", http.MethodPost, "/api/jidoka.v1.InsightsService/GetStats", map[string]any{}, 401, 200, 200, 200, 403},
 		{"GetJob", http.MethodPost, "/api/jidoka.v1.JobService/GetJob", map[string]string{"jobId": "j_missing"}, 401, 404, 404, 404, 403},
 		{"CreateJob", http.MethodPost, "/api/jidoka.v1.JobService/CreateJob", map[string]any{"key": "k1", "pipeline": "default", "repository": "owner/repo", "prompt": "hi"}, 401, 403, 200, 200, 403},

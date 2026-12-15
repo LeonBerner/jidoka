@@ -183,17 +183,6 @@ SELECT body FROM run_activity_events
 WHERE run = sqlc.arg(run) AND sequence <= sqlc.arg(up_to) AND body LIKE '%"step.started"%'
 ORDER BY sequence DESC;
 
--- name: ListUsage :many
--- One row per UTC day that has a run that ended since. A run that timed out or
--- lost its runner counts as failed.
-SELECT CAST(substr(ended_at, 1, 10) AS TEXT) AS day,
-  CAST(COALESCE(SUM(CASE WHEN status = 'succeeded' THEN 1 ELSE 0 END), 0) AS BIGINT) AS succeeded,
-  CAST(COALESCE(SUM(CASE WHEN status IN ('failed', 'timed_out', 'interrupted') THEN 1 ELSE 0 END), 0) AS BIGINT) AS failed,
-  CAST(COALESCE(SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END), 0) AS BIGINT) AS cancelled,
-  CAST(COALESCE(SUM(tokens), 0) AS BIGINT) AS tokens,
-  CAST(COALESCE(SUM(cost), 0) AS DOUBLE PRECISION) AS cost
-FROM runs WHERE ended_at >= sqlc.arg(since) GROUP BY 1;
-
 -- name: ListExpiredCheckpoints :many
 -- The checkpoints of the runs that ended before a time, whose job has no active
 -- run, with their jobs. A job's owner says which of them are still free.

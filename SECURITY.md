@@ -28,7 +28,7 @@ protect something, it says so.
 | --- | --- | --- |
 | Admin | Everything a member can, plus settings, projects, tokens, the team, runners, evals and deleting jobs | Take runs |
 | Member | Everything a viewer can, plus start, cancel and rerun jobs, decide gates and manage automations | Change settings, tokens or the team |
-| Viewer | Read every job of every project: its prompt, its runs' output and events, and the patch each run saved. Also usage, runners, pipelines and automations | Start, stop or decide anything. Read settings, tokens or the team |
+| Viewer | Read every job of every project: its prompt, its runs' output and events, and the patch each run saved. Also insights, runners, pipelines and automations | Start, stop or decide anything. Read settings, tokens or the team |
 | Runner token | Take runs it matches and report on the runs it holds | Anything a person can do |
 | Anyone who can write on a tracker or forge | Write issue text, comments and files that a step's agent reads | Start a job, unless they are in the tracker's `allowed_users` |
 

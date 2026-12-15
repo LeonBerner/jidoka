@@ -1,7 +1,6 @@
 package runstore_test
 
 import (
-	"context"
 	"database/sql"
 	"encoding/base64"
 	"encoding/json"
@@ -707,41 +706,6 @@ func TestActiveSnapshotsAreThoseOfQueuedAndRunningRuns(t *testing.T) {
 		}
 		return nil
 	})
-}
-
-func TestUsageCountsRunsByTheDayTheyEnded(t *testing.T) {
-	f := open(t)
-	end := func(day time.Time, job string, status runs.State, tokens int64, cost *float64) {
-		t.Helper()
-		f.now = day
-		id := f.running(job, "runner-1")
-		if err := f.finish(runstore.Completion{RunID: id, Status: status, Tokens: &tokens, Cost: cost}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	cost := 1.5
-	end(time.Date(2026, 5, 8, 23, 30, 0, 0, time.UTC), "job-1", runs.Succeeded, 100, nil)
-	today := time.Date(2026, 5, 10, 9, 0, 0, 0, time.UTC)
-	end(today, "job-2", runs.Succeeded, 200, &cost)
-	end(today, "job-3", runs.Failed, 50, &cost)
-	end(today, "job-4", runs.TimedOut, 0, nil)
-
-	usage, err := f.store.Usage(context.Background(), 14)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(usage.Days) != 14 || usage.Days[0].Day != "2026-04-27" || usage.Days[13].Day != "2026-05-10" {
-		t.Fatalf("days = %+v", usage.Days)
-	}
-	if got, want := usage.Days[13], (runstore.UsageDay{Day: "2026-05-10", Succeeded: 1, Failed: 2, Tokens: 250, Cost: 3}); got != want {
-		t.Fatalf("today = %+v, want %+v", got, want)
-	}
-	if got, want := usage.Days[11], (runstore.UsageDay{Day: "2026-05-08", Succeeded: 1, Tokens: 100}); got != want {
-		t.Fatalf("two days ago = %+v, want %+v", got, want)
-	}
-	if got, want := usage.Days[12], (runstore.UsageDay{Day: "2026-05-09"}); got != want {
-		t.Fatalf("yesterday = %+v, want %+v", got, want)
-	}
 }
 
 func TestEventStepNameReadsStepEvents(t *testing.T) {

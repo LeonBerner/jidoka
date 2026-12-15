@@ -13,9 +13,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/insights"
 )
 
-// usageDays is how far back the usage charts on Home look, and how far the
-// dashboard looks when it asks for no range.
-const usageDays = 14
+// defaultStatsDays is how far the dashboard looks when it asks for no range.
+const defaultStatsDays = 14
 
 // maxStatsDays is the longest window the dashboard can ask for.
 const maxStatsDays = 90
@@ -26,7 +25,7 @@ type insightsAPI struct{ server *Server }
 func (a insightsAPI) GetStats(ctx context.Context, request *connect.Request[jidokav1.GetStatsRequest]) (*connect.Response[jidokav1.GetStatsResponse], error) {
 	days := int(request.Msg.Days)
 	if days == 0 {
-		days = usageDays
+		days = defaultStatsDays
 	}
 	if days < 1 || days > maxStatsDays {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("days must be a whole number from 1 to 90"))
@@ -36,25 +35,6 @@ func (a insightsAPI) GetStats(ctx context.Context, request *connect.Request[jido
 		return nil, apiError(err)
 	}
 	return connect.NewResponse(statsMessage(stats)), nil
-}
-
-func (a insightsAPI) GetUsage(ctx context.Context, _ *connect.Request[jidokav1.GetUsageRequest]) (*connect.Response[jidokav1.GetUsageResponse], error) {
-	usage, err := a.server.runs.Usage(ctx, usageDays)
-	if err != nil {
-		return nil, apiError(err)
-	}
-	response := &jidokav1.GetUsageResponse{}
-	for _, day := range usage.Days {
-		response.Days = append(response.Days, &jidokav1.UsageDay{
-			Day:       day.Day,
-			Succeeded: int32(day.Succeeded),
-			Failed:    int32(day.Failed),
-			Cancelled: int32(day.Cancelled),
-			Tokens:    day.Tokens,
-			CostUsd:   day.Cost,
-		})
-	}
-	return connect.NewResponse(response), nil
 }
 
 func (a insightsAPI) GetLedger(ctx context.Context, request *connect.Request[jidokav1.GetLedgerRequest]) (*connect.Response[jidokav1.GetLedgerResponse], error) {

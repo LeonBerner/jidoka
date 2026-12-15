@@ -1028,50 +1028,6 @@ func (q *Queries) ListStepEventsUpTo(ctx context.Context, arg ListStepEventsUpTo
 	return items, nil
 }
 
-const listUsage = `-- name: ListUsage :many
-SELECT CAST(substr(ended_at, 1, 10) AS TEXT) AS day,
-  CAST(COALESCE(SUM(CASE WHEN status = 'succeeded' THEN 1 ELSE 0 END), 0) AS BIGINT) AS succeeded,
-  CAST(COALESCE(SUM(CASE WHEN status IN ('failed', 'timed_out', 'interrupted') THEN 1 ELSE 0 END), 0) AS BIGINT) AS failed,
-  CAST(COALESCE(SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END), 0) AS BIGINT) AS cancelled,
-  CAST(COALESCE(SUM(tokens), 0) AS BIGINT) AS tokens,
-  CAST(COALESCE(SUM(cost), 0) AS DOUBLE PRECISION) AS cost
-FROM runs WHERE ended_at >= $1 GROUP BY 1
-`
-
-type ListUsageRow = sqlitedb.ListUsageRow
-
-// One row per UTC day that has a run that ended since. A run that timed out or
-// lost its runner counts as failed.
-func (q *Queries) ListUsage(ctx context.Context, since sql.NullString) ([]ListUsageRow, error) {
-	rows, err := q.db.QueryContext(ctx, listUsage, since)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListUsageRow
-	for rows.Next() {
-		var i ListUsageRow
-		if err := rows.Scan(
-			&i.Day,
-			&i.Succeeded,
-			&i.Failed,
-			&i.Cancelled,
-			&i.Tokens,
-			&i.Cost,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const markOutputCompacted = `-- name: MarkOutputCompacted :exec
 UPDATE runs SET output_compacted = 1 WHERE id = $1
 `
