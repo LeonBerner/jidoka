@@ -222,32 +222,18 @@ func TestAnEvalOfTheFactoryDirectoryNeedsAChangeItCanTry(t *testing.T) {
 	}
 }
 
-func TestOnlyAnAdminStartsAnEval(t *testing.T) {
+// An eval of a job Jidoka does not have is invalid, and an eval that is not
+// there is not found. Only an admin starts one
+// (TestEveryMethodFollowsTheAccessInTheContract).
+func TestAnEvalNeedsJobsThatAreThere(t *testing.T) {
 	f := newFixture(t)
 	reader, err := f.identity.CreateScopedToken(t.Context(), "ci-read", identity.RoleOperator, identity.ScopeRead, identity.Maker{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	// A run token may start jobs, but not run a factory of its own choosing.
-	starter, err := f.identity.CreateScopedToken(t.Context(), "ci-run", identity.RoleOperator, identity.ScopeRun, identity.Maker{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	start := func(token string, ids ...string) connect.Code {
-		_, err := f.evalClient().StartEval(t.Context(), withToken(connect.NewRequest(&jidokav1.StartEvalRequest{FactoryFiles: candidateFiles, JobIds: ids}), token))
-		return codeOf(err)
-	}
-	if got := start(""); got != connect.CodeUnauthenticated {
-		t.Errorf("StartEval with no token = %v", got)
-	}
-	if got := start(reader, "j_missing"); got != connect.CodePermissionDenied {
-		t.Errorf("StartEval with a read token = %v, want permission denied", got)
-	}
-	if got := start(starter, "j_missing"); got != connect.CodePermissionDenied {
-		t.Errorf("StartEval with a run token = %v, want permission denied", got)
-	}
-	if got := start(f.token, "j_missing"); got != connect.CodeInvalidArgument {
-		t.Errorf("StartEval of an unknown job = %v, want invalid argument", got)
+	_, err = f.evalClient().StartEval(t.Context(), withToken(connect.NewRequest(&jidokav1.StartEvalRequest{FactoryFiles: candidateFiles, JobIds: []string{"j_missing"}}), f.token))
+	if codeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("StartEval of an unknown job = %v, want invalid argument", err)
 	}
 	_, err = f.evalClient().GetEval(t.Context(), withToken(connect.NewRequest(&jidokav1.GetEvalRequest{Eval: "nothing"}), reader))
 	if codeOf(err) != connect.CodeNotFound {

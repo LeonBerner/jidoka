@@ -12,52 +12,10 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
-
-func TestEveryRouteRequiresAValidToken(t *testing.T) {
-	f := newFixture(t)
-	for _, route := range []struct{ method, path string }{
-		{http.MethodPost, "/api" + runnerv1.ConnectProcedure},
-		{http.MethodPost, "/api" + runnerv1.ExchangeProcedure},
-		{http.MethodPost, "/api" + runnerv1.RefreshTokenProcedure},
-		{http.MethodGet, "/api/jidoka.v1.RunnerService/ListRunners?encoding=json&message=%7B%7D"},
-		{http.MethodPost, "/api/jidoka.v1.RunnerService/RemoveRunner"},
-		{http.MethodPost, "/api/jidoka.v1.RunService/ListRunEvents"},
-		{http.MethodPost, "/api/jidoka.v1.RunService/GetRunOutput"},
-		{http.MethodPost, "/api/jidoka.v1.RunService/GetRunPatch"},
-		{http.MethodPost, "/api/jidoka.v1.JobService/CreateJob"},
-		{http.MethodPost, "/api/jidoka.v1.JobService/ListJobs"},
-		{http.MethodPost, "/api/jidoka.v1.JobService/GetJob"},
-		{http.MethodPost, "/api/jidoka.v1.JobService/CancelJob"},
-		{http.MethodPost, "/api/jidoka.v1.JobService/RerunJob"},
-		{http.MethodPost, "/api/jidoka.v1.JobService/ApproveGate"},
-		{http.MethodPost, "/api/jidoka.v1.JobService/DenyGate"},
-		{http.MethodPost, "/api/jidoka.v1.JobService/DeleteJob"},
-		{http.MethodPost, "/api/jidoka.v1.InsightsService/GetLedger"},
-		{http.MethodPost, "/api/jidoka.v1.IdentityService/SignOut"},
-		{http.MethodPost, "/api/jidoka.v1.SetupService/ListRepositories"},
-		{http.MethodPost, "/api/jidoka.v1.AutomationService/ListAutomations"},
-		{http.MethodPost, "/api/jidoka.v1.AutomationService/CreateAutomation"},
-		{http.MethodPost, "/api/jidoka.v1.AutomationService/UpdateAutomation"},
-		{http.MethodPost, "/api/jidoka.v1.AutomationService/DeleteAutomation"},
-		{http.MethodPost, "/api/jidoka.v1.AutomationService/RunAutomation"},
-		{http.MethodPost, "/api/jidoka.v1.PipelineService/ListPipelines"},
-		{http.MethodPost, "/api/jidoka.v1.PipelineService/Reload"},
-		{http.MethodPost, "/api/jidoka.v1.AgentService/ListAgents"},
-		{http.MethodPost, "/mcp"},
-	} {
-		for _, token := range []string{"", "wrong"} {
-			response := f.call(t, route.method, route.path, token, struct{}{})
-			if response.Code != http.StatusUnauthorized {
-				t.Fatalf("%s %s with %q = %d: %s", route.method, route.path, token, response.Code, response.Body)
-			}
-		}
-	}
-}
 
 func (f *fixture) signInCookie(t *testing.T, token string) *http.Cookie {
 	t.Helper()
@@ -241,9 +199,6 @@ func TestGetMeNamesTheTokenAndHowItSignedIn(t *testing.T) {
 	me, err = f.me("", cookie)
 	if err != nil || me.GetTokenName() != "runner-1" || me.AuthMethod != jidokav1.AuthMethod_AUTH_METHOD_TOKEN {
 		t.Fatalf("me with a cookie = %v, err = %v", me, err)
-	}
-	if _, err := f.me("", nil); codeOf(err) != connect.CodeUnauthenticated {
-		t.Fatalf("me with nothing = %v", err)
 	}
 }
 

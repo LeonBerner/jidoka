@@ -212,25 +212,24 @@ func TestCSRFProtectionBlocksCrossOriginAndAllowsBearer(t *testing.T) {
 	}
 }
 
-func TestRunnerRoutesIgnoreSessionCookies(t *testing.T) {
+// The runner protocol answers only a token in the Authorization header: no
+// token, a wrong one or a browser's session is not a runner.
+func TestRunnerRoutesNeedATokenAndIgnoreSessionCookies(t *testing.T) {
 	f := newFixture(t)
 	cookie := f.signInCookie(t, f.token)
-
 	for _, path := range []string{
 		"/api" + runnerv1.ConnectProcedure,
 		"/api" + runnerv1.ExchangeProcedure,
 		"/api" + runnerv1.RefreshTokenProcedure,
 	} {
-		req, _ := http.NewRequest(http.MethodPost, f.http.URL+path, bytes.NewBufferString(`{}`))
-		req.Header.Set("Content-Type", "application/json")
-		req.AddCookie(cookie)
-		resp, err := f.http.Client().Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		resp.Body.Close()
-		if resp.StatusCode != http.StatusUnauthorized {
-			t.Fatalf("cookie-only POST %s = %d, want 401", path, resp.StatusCode)
+		for name, response := range map[string]*httptest.ResponseRecorder{
+			"no token":      f.call(t, http.MethodPost, path, "", map[string]any{}),
+			"a wrong token": f.call(t, http.MethodPost, path, "wrong", map[string]any{}),
+			"only a cookie": f.call(t, http.MethodPost, path, "", map[string]any{}, cookie),
+		} {
+			if response.Code != http.StatusUnauthorized {
+				t.Errorf("%s with %s = %d, want 401: %s", path, name, response.Code, response.Body)
+			}
 		}
 	}
 }

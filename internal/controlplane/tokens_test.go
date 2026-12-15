@@ -80,21 +80,6 @@ func TestTokensListWithoutSecretsAndRevokeFromTheWebApp(t *testing.T) {
 		t.Fatalf("a token leaked: %s", body)
 	}
 
-	// A runner's token cannot list, create, regenerate or revoke tokens.
-	if _, err := f.listTokens(runnerToken); codeOf(err) != connect.CodePermissionDenied {
-		t.Fatalf("a runner listed tokens: %v", err)
-	}
-	_, err = f.tokenClient().CreateToken(t.Context(), withToken(connect.NewRequest(&jidokav1.CreateTokenRequest{Name: "rogue", Role: jidokav1.TokenRole_TOKEN_ROLE_OPERATOR, Scope: jidokav1.TokenScope_TOKEN_SCOPE_FULL}), runnerToken))
-	if codeOf(err) != connect.CodePermissionDenied {
-		t.Fatalf("a runner created a token: %v", err)
-	}
-	if _, err := f.regenerateToken("alice", runnerToken); codeOf(err) != connect.CodePermissionDenied {
-		t.Fatalf("a runner regenerated a token: %v", err)
-	}
-	if _, err := f.revokeToken("alice", runnerToken); codeOf(err) != connect.CodePermissionDenied {
-		t.Fatalf("a runner revoked a token: %v", err)
-	}
-
 	revoked, err := f.revokeToken("vm-runner", f.token)
 	if err != nil {
 		t.Fatal(err)
@@ -290,12 +275,7 @@ func TestCreateAndRegenerateScopedBotTokensFromTheWebApp(t *testing.T) {
 		t.Fatalf("tokens = %v", list)
 	}
 
-	// Scoped tokens cannot manage tokens, and their MCP scopes are enforced.
-	for name, secret := range map[string]string{"run": runCreated.Secret, "read": readCreated.Secret} {
-		if _, err := f.listTokens(secret); codeOf(err) != connect.CodePermissionDenied {
-			t.Fatalf("%s token on ListTokens: %v, want permission_denied", name, err)
-		}
-	}
+	// Their MCP scopes are enforced.
 	if res := f.mcpTool(t, readCreated.Secret, "get_stats", nil); res.IsError {
 		t.Fatalf("read token get_stats failed: %s", res.Content[0].Text)
 	}

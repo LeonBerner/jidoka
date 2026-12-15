@@ -122,9 +122,7 @@ func (rf *reloadFixture) postReload(t *testing.T, token string) (int, ReloadResu
 		return http.StatusOK, ReloadResult{Changed: response.Changed, RestartNeeded: response.RestartNeeded, FactoryWarning: response.FactoryWarning}, ""
 	}
 	status := map[connect.Code]int{
-		connect.CodeInvalidArgument:  http.StatusBadRequest,
-		connect.CodeUnauthenticated:  http.StatusUnauthorized,
-		connect.CodePermissionDenied: http.StatusForbidden,
+		connect.CodeInvalidArgument: http.StatusBadRequest,
 	}[connect.CodeOf(err)]
 	if status == 0 {
 		status = http.StatusInternalServerError
@@ -522,32 +520,6 @@ github:
 		Key: "job-5", Pipeline: "legacy", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Should fail",
 	}, "alice"); err == nil || !strings.Contains(err.Error(), `pipeline "legacy" does not exist`) {
 		t.Fatalf("expected missing pipeline error, got %v", err)
-	}
-}
-
-func TestReloadRequiresFullOperatorToken(t *testing.T) {
-	rf := newReloadFixture(t)
-	runnerToken := rf.newToken(t, "runner-1", identity.RoleRunner)
-	readToken := rf.newScopedToken(t, "watcher", identity.ScopeRead)
-	runToken := rf.newScopedToken(t, "bot", identity.ScopeRun)
-
-	for _, tc := range []struct {
-		name  string
-		token string
-		want  int
-	}{
-		{"unauthenticated", "", http.StatusUnauthorized},
-		{"runner token", runnerToken, http.StatusForbidden},
-		{"read scope", readToken, http.StatusForbidden},
-		{"run scope", runToken, http.StatusForbidden},
-		{"full operator", rf.token, http.StatusOK},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			status, _, errMsg := rf.postReload(t, tc.token)
-			if status != tc.want {
-				t.Fatalf("status = %d, want %d (err=%q)", status, tc.want, errMsg)
-			}
-		})
 	}
 }
 

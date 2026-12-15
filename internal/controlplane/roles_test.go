@@ -34,7 +34,8 @@ func (f *fixture) newScopedToken(t *testing.T, name, scope string) string {
 }
 
 // A person's token cannot take runs, so it cannot get a run's GitHub token,
-// and a runner's token cannot use the API or sign in.
+// and only a full operator token signs in: a runner's or a scoped token cannot.
+// TestEveryMethodFollowsTheAccessInTheContract holds the rest of the API.
 func TestTokensOnlyDoWhatTheirRoleAllows(t *testing.T) {
 	f := newFixture(t)
 	operator := f.newToken(t, "alice", identity.RoleOperator)
@@ -46,14 +47,12 @@ func TestTokensOnlyDoWhatTheirRoleAllows(t *testing.T) {
 	}{
 		{"operator asks for a run", http.MethodPost, exchangePath, operator, runnerv1.ExchangeRequest{}, http.StatusForbidden},
 		{"runner asks for a run", http.MethodPost, exchangePath, runner, runnerv1.ExchangeRequest{}, http.StatusOK},
-		{"operator lists jobs", http.MethodPost, jobProcedure("ListJobs"), operator, map[string]any{}, http.StatusOK},
-		{"runner lists jobs", http.MethodPost, jobProcedure("ListJobs"), runner, map[string]any{}, http.StatusForbidden},
-		{"runner adds a project", http.MethodPost, "/api/jidoka.v1.SetupService/AddProject", runner, map[string]string{"repository": "owner/other"}, http.StatusForbidden},
 		{"runner signs in", http.MethodPost, "/api/jidoka.v1.IdentityService/SignIn", "", map[string]string{"token": runner}, http.StatusForbidden},
+		{"read token signs in", http.MethodPost, "/api/jidoka.v1.IdentityService/SignIn", "", map[string]string{"token": f.newScopedToken(t, "watcher", identity.ScopeRead)}, http.StatusForbidden},
+		{"run token signs in", http.MethodPost, "/api/jidoka.v1.IdentityService/SignIn", "", map[string]string{"token": f.newScopedToken(t, "grokbot", identity.ScopeRun)}, http.StatusForbidden},
 		{"operator signs in", http.MethodPost, "/api/jidoka.v1.IdentityService/SignIn", "", map[string]string{"token": operator}, http.StatusOK},
-		// A token from before roles keeps working for both.
+		// A token from before roles keeps working as a runner.
 		{"old token asks for a run", http.MethodPost, exchangePath, f.token, runnerv1.ExchangeRequest{}, http.StatusOK},
-		{"old token lists jobs", http.MethodPost, jobProcedure("ListJobs"), f.token, map[string]any{}, http.StatusOK},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			response := f.call(t, test.method, test.path, test.token, test.body)
@@ -115,57 +114,5 @@ func TestARunnerGetsAFreshGitHubTokenForItsOwnRun(t *testing.T) {
 	f.mustComplete(t, f.token, run.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "done"})
 	if _, err := f.refreshToken(t, f.token, run.RunID); codeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("after the run ended: err = %v", err)
-	}
-}
-
-func TestScopedTokensLimitHTTPRoutes(t *testing.T) {
-	f := newFixture(t)
-	f.connect(t)
-	readToken := f.newScopedToken(t, "watcher", identity.ScopeRead)
-	runToken := f.newScopedToken(t, "grokbot", identity.ScopeRun)
-	operatorToken := f.newToken(t, "alice", identity.RoleOperator)
-
-	for _, test := range []struct {
-		name, method, path, token string
-		body                      any
-		want                      int
-	}{
-		{"read lists jobs", http.MethodPost, jobProcedure("ListJobs"), readToken, map[string]any{}, http.StatusOK},
-		{"read gets a job", http.MethodPost, jobProcedure("GetJob"), readToken, map[string]string{"jobId": "j_missing"}, http.StatusNotFound},
-		{"read lists a run's events", http.MethodPost, "/api/jidoka.v1.RunService/ListRunEvents", readToken, map[string]string{"runId": "run_missing"}, http.StatusNotFound},
-		{"read gets a run's patch", http.MethodPost, "/api/jidoka.v1.RunService/GetRunPatch", readToken, map[string]string{"runId": "run_missing"}, http.StatusNotFound},
-		{"read lists automations", http.MethodPost, "/api/jidoka.v1.AutomationService/ListAutomations", readToken, map[string]any{}, http.StatusOK},
-		{"read lists pipelines", http.MethodPost, "/api/jidoka.v1.PipelineService/ListPipelines", readToken, map[string]any{}, http.StatusOK},
-		{"read lists agents", http.MethodPost, "/api/jidoka.v1.AgentService/ListAgents", readToken, map[string]any{}, http.StatusOK},
-		{"read cannot run an automation", http.MethodPost, "/api/jidoka.v1.AutomationService/RunAutomation", readToken, map[string]string{"name": "missing"}, http.StatusForbidden},
-		{"read cannot create an automation", http.MethodPost, "/api/jidoka.v1.AutomationService/CreateAutomation", readToken, map[string]any{}, http.StatusForbidden},
-		{"run runs an automation", http.MethodPost, "/api/jidoka.v1.AutomationService/RunAutomation", runToken, map[string]string{"name": "missing"}, http.StatusNotFound},
-		{"run cannot reload", http.MethodPost, "/api/jidoka.v1.PipelineService/Reload", runToken, map[string]any{}, http.StatusForbidden},
-		{"read cannot reload", http.MethodPost, "/api/jidoka.v1.PipelineService/Reload", readToken, map[string]any{}, http.StatusForbidden},
-		{"read cannot run job", http.MethodPost, jobProcedure("CreateJob"), readToken, createJobBody("k-read"), http.StatusForbidden},
-		{"read cannot cancel job", http.MethodPost, jobProcedure("CancelJob"), readToken, map[string]string{"jobId": "j_missing"}, http.StatusForbidden},
-		{"read cannot rerun job", http.MethodPost, jobProcedure("RerunJob"), readToken, map[string]string{"jobId": "j_missing"}, http.StatusForbidden},
-		{"read cannot approve a gate", http.MethodPost, jobProcedure("ApproveGate"), readToken, map[string]string{"jobId": "j_missing"}, http.StatusForbidden},
-		{"read cannot deny a gate", http.MethodPost, jobProcedure("DenyGate"), readToken, map[string]string{"jobId": "j_missing"}, http.StatusForbidden},
-		{"read cannot delete job", http.MethodPost, jobProcedure("DeleteJob"), readToken, map[string]string{"jobId": "j_missing"}, http.StatusForbidden},
-		{"run cannot delete job", http.MethodPost, jobProcedure("DeleteJob"), runToken, map[string]string{"jobId": "j_missing"}, http.StatusForbidden},
-		{"run cancels a job", http.MethodPost, jobProcedure("CancelJob"), runToken, map[string]string{"jobId": "j_missing"}, http.StatusNotFound},
-		{"operator deletes a job", http.MethodPost, jobProcedure("DeleteJob"), operatorToken, map[string]string{"jobId": "j_missing"}, http.StatusNotFound},
-		{"read cannot list tokens", http.MethodPost, "/api/jidoka.v1.TokenService/ListTokens", readToken, map[string]any{}, http.StatusForbidden},
-		{"read cannot sign in", http.MethodPost, "/api/jidoka.v1.IdentityService/SignIn", "", map[string]string{"token": readToken}, http.StatusForbidden},
-		{"run lists jobs", http.MethodPost, jobProcedure("ListJobs"), runToken, map[string]any{}, http.StatusOK},
-		{"run starts job", http.MethodPost, jobProcedure("CreateJob"), runToken, createJobBody("k-run"), http.StatusOK},
-		{"run cannot list tokens", http.MethodPost, "/api/jidoka.v1.TokenService/ListTokens", runToken, map[string]any{}, http.StatusForbidden},
-		{"run cannot add project", http.MethodPost, "/api/jidoka.v1.SetupService/AddProject", runToken, map[string]string{"repository": "owner/other"}, http.StatusForbidden},
-		{"run cannot sign in", http.MethodPost, "/api/jidoka.v1.IdentityService/SignIn", "", map[string]string{"token": runToken}, http.StatusForbidden},
-		{"operator lists tokens", http.MethodPost, "/api/jidoka.v1.TokenService/ListTokens", operatorToken, map[string]any{}, http.StatusOK},
-		{"operator signs in", http.MethodPost, "/api/jidoka.v1.IdentityService/SignIn", "", map[string]string{"token": operatorToken}, http.StatusOK},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			response := f.call(t, test.method, test.path, test.token, test.body)
-			if response.Code != test.want {
-				t.Fatalf("status = %d, want %d: %s", response.Code, test.want, response.Body)
-			}
-		})
 	}
 }

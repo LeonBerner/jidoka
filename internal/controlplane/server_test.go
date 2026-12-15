@@ -13,8 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
-
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/engine"
@@ -209,10 +207,6 @@ func TestListRepositoriesNamesTheConnectedRepositories(t *testing.T) {
 	f.connect(t)
 	if repositories, err := f.repositories(f.token); err != nil || !slices.Equal(repositories, []string{"owner/repo"}) {
 		t.Fatalf("repositories = %v, err = %v", repositories, err)
-	}
-	// It tells the web app whether it is signed in.
-	if _, err := f.repositories(""); codeOf(err) != connect.CodeUnauthenticated {
-		t.Fatalf("without a token: %v", err)
 	}
 }
 

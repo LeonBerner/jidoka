@@ -68,9 +68,6 @@ func TestRemoveRunnerForgetsOnlyAnIdleOfflineRunner(t *testing.T) {
 	if _, err := f.removeRunner(t, "nobody", operator); codeOf(err) != connect.CodeNotFound {
 		t.Fatalf("removing an unknown runner = %v", err)
 	}
-	if _, err := f.removeRunner(t, "old-laptop", ""); codeOf(err) != connect.CodeUnauthenticated {
-		t.Fatalf("removing without a token = %v", err)
-	}
 	if _, err := f.removeRunner(t, "old-laptop", operator); err != nil {
 		t.Fatalf("removing an idle offline runner: %v", err)
 	}

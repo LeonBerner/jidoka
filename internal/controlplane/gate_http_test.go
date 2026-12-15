@@ -275,7 +275,10 @@ func TestGateApproveAndDeny(t *testing.T) {
 	}
 }
 
-func TestGateRBACAndTokens(t *testing.T) {
+// A member, an admin and a run token each decide a gate, and the audit log names
+// whoever did. Who may decide one at all is in
+// TestEveryMethodFollowsTheAccessInTheContract.
+func TestAGateDecisionIsAuditedAsWhoeverMadeIt(t *testing.T) {
 	of := newOAuthFixture(t, "github-id:1")
 	loaded := gatedFactory()
 	of.server.factory = loaded
@@ -287,17 +290,8 @@ func TestGateRBACAndTokens(t *testing.T) {
 	of.gh.setIdentity(1, "boss", "Boss", "https://avatars.githubusercontent.com/u/1", []map[string]any{{"email": "boss@team.example", "primary": true, "verified": true}})
 	_, adminCookie := of.doOAuthLogin(t, "/", nil)
 	_, memberCookie := of.createUserWithSession(t, 2, "dev", "dev@team.example", identity.UserRoleMember)
-	_, viewerCookie := of.createUserWithSession(t, 3, "obs", "obs@team.example", identity.UserRoleViewer)
 
-	readTok, err := of.identity.CreateScopedToken(t.Context(), "ci-read", identity.RoleOperator, identity.ScopeRead, identity.Maker{})
-	if err != nil {
-		t.Fatal(err)
-	}
 	runTok, err := of.identity.CreateScopedToken(t.Context(), "ci-run", identity.RoleOperator, identity.ScopeRun, identity.Maker{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	runnerTok, err := of.identity.CreateToken(t.Context(), "vm-runner", identity.RoleRunner)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -339,25 +333,6 @@ func TestGateRBACAndTokens(t *testing.T) {
 		return created.Job.ID
 	}
 
-	// Forbidden callers get 403 (and unauthenticated gets 401) on both gate procedures.
-	id := makeWaiting("rbac-forbidden")
-	forbidden := map[string]string{"jobId": id}
-	for _, path := range []string{"/api/jidoka.v1.JobService/ApproveGate", "/api/jidoka.v1.JobService/DenyGate"} {
-		if code := of.call(t, http.MethodPost, path, "", forbidden).Code; code != http.StatusUnauthorized {
-			t.Fatalf("unauth %s = %d, want 401", path, code)
-		}
-		if code := of.call(t, http.MethodPost, path, "", forbidden, viewerCookie).Code; code != http.StatusForbidden {
-			t.Fatalf("viewer %s = %d, want 403", path, code)
-		}
-		if code := of.call(t, http.MethodPost, path, readTok, forbidden).Code; code != http.StatusForbidden {
-			t.Fatalf("read token %s = %d, want 403", path, code)
-		}
-		if code := of.call(t, http.MethodPost, path, runnerTok, forbidden).Code; code != http.StatusForbidden {
-			t.Fatalf("runner token %s = %d, want 403", path, code)
-		}
-	}
-
-	// Authorized callers (member, admin, run token) get 200 on both approve and deny.
 	cases := []struct {
 		name       string
 		procedure  string

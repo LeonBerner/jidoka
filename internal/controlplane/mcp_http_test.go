@@ -181,7 +181,7 @@ func TestMCPRefusesCallersWithoutAUsableBearerToken(t *testing.T) {
 	}
 
 	// A session cookie alone does not authenticate /mcp.
-	if response := f.call(t, http.MethodPost, "/mcp", "", []byte(`{"jsonrpc":"2.0","id":1,"method":"ping"}`), &http.Cookie{Name: sessionCookie, Value: f.token}); response.Code != http.StatusUnauthorized {
+	if response := f.call(t, http.MethodPost, "/mcp", "", []byte(`{"jsonrpc":"2.0","id":1,"method":"ping"}`), f.signInCookie(t, f.token)); response.Code != http.StatusUnauthorized {
 		t.Fatalf("cookie auth on /mcp = %d, want 401", response.Code)
 	}
 }
