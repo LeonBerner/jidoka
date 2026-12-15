@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -158,6 +157,7 @@ func (c Connector) runJob(ctx context.Context, name string, request runnerv1.Run
 		return result, fmt.Errorf("%w%s", err, c.prepareLog(ctx, pod))
 	}
 	events := c.newEventTailer(pod, request.RunID, dataDirectory)
+	defer events.close()
 	if err = c.awaitResult(ctx, pod, events); err != nil {
 		return result, fmt.Errorf("%w%s", err, c.prepareLog(ctx, pod))
 	}
@@ -173,14 +173,14 @@ func (c Connector) runJob(ctx context.Context, name string, request runnerv1.Run
 	return result, nil
 }
 
-// eventTailer copies new complete lines from the sandbox's event log into the
-// runner's spool, where the daemon forwards them to the control plane.
-// Activity is a display aid, so a copy failure never stops or fails the run.
+// eventTailer copies what the sandbox's event log gains into the runner's
+// spool, where the daemon forwards it to the control plane. Activity is a
+// display aid, so a copy failure never stops or fails the run.
 type eventTailer struct {
 	connector Connector
 	pod       string
 	remote    string
-	local     string
+	spool     *runner.Spool
 	offset    int64
 	limit     int64
 }
@@ -189,11 +189,15 @@ func (c Connector) newEventTailer(pod, runID, dataDirectory string) *eventTailer
 	if dataDirectory == "" {
 		return nil
 	}
+	spool, err := runner.OpenSpool(filepath.Join(dataDirectory, "runs", runID, "events.jsonl"))
+	if err != nil {
+		return nil
+	}
 	return &eventTailer{
 		connector: c,
 		pod:       pod,
 		remote:    "/exchange/runtime/runs/" + runID + "/events.jsonl",
-		local:     filepath.Join(dataDirectory, "runs", runID, "events.jsonl"),
+		spool:     spool,
 		limit:     MaxLog,
 	}
 }
@@ -211,27 +215,13 @@ func (t *eventTailer) sync(ctx context.Context) {
 		}
 		return
 	}
-	if len(chunk) == 0 {
-		return
-	}
-	// Append only complete lines so the daemon's spool never holds a torn write,
-	// and retry any trailing fragment on the next poll.
-	end := bytes.LastIndexByte(chunk, '\n')
-	if end < 0 {
-		return
-	}
-	complete := chunk[:end+1]
-	if err := os.MkdirAll(filepath.Dir(t.local), 0o700); err != nil {
-		return
-	}
-	file, err := os.OpenFile(t.local, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
-	if err != nil {
-		return
-	}
-	n, _ := file.Write(complete)
-	_ = file.Close()
-	if n > 0 {
-		t.offset += int64(n)
+	_, _ = t.spool.Write(chunk)
+	t.offset += int64(len(chunk))
+}
+
+func (t *eventTailer) close() {
+	if t != nil {
+		t.spool.Close()
 	}
 }
 
