@@ -15,7 +15,7 @@ Pick the closest match and copy it into `factory/pipelines/`:
 | Recipe | Best for | Features used | Extra files needed |
 | --- | --- | --- | --- |
 | [`cross-model-review.yaml`](../examples/pipelines/cross-model-review.yaml) | Catching blind spots with a second model family | `extends: default`, `after:`, step `harness` / `model` and `run:` override | None (requires `codex` or `agy` on runners) |
-| [`spec-and-build.yaml`](../examples/pipelines/spec-and-build.yaml) | Larger features where a person signs off on the plan first | `extends: default`, `before:`, `gate:` with `details` and `timeout` | Copy [`agents/spec.md`](../examples/pipelines/agents/spec.md) to `factory/agents/spec.md` |
+| [`plan-and-build.yaml`](../examples/pipelines/plan-and-build.yaml) | Larger features a person reviews commit by commit | `extends: default`, `before:`, agent `model:`, optional `gate:` | Copy [`agents/plan.md`](../examples/pipelines/agents/plan.md) to `factory/agents/plan.md` |
 | [`ship-and-deploy.yaml`](../examples/pipelines/ship-and-deploy.yaml) | Automatically deploying once a PR merges | `extends: default`, `on_merge:` with `vars` | Copy [`staged-deploy.yaml`](../examples/pipelines/staged-deploy.yaml) too |
 | [`staged-deploy.yaml`](../examples/pipelines/staged-deploy.yaml) | Staged rollouts with isolated deploy credentials | `runs_on: [deploy]`, `inputs:`, `JIDOKA_MERGE_SHA`, `gate:` | Your `deploy.sh` and `smoke-test.sh` in `factory/scripts/` |
 | [`release-cut.yaml`](../examples/pipelines/release-cut.yaml) | Parameterized release cuts with downstream handoff | Required & optional `inputs:`, `gate:`, `trigger:` step | Copy [`staged-deploy.yaml`](../examples/pipelines/staged-deploy.yaml) too |
@@ -42,22 +42,36 @@ To review with Google Antigravity instead of Codex, change the `review` step to
 `harness: agy` and `model: gemini-4-neon-high`. See
 [Extending pipelines and overriding harness or model](factory.md#extending-pipelines-and-overriding-harness-or-model).
 
-## Spec with approval gate
+## Plan and build
 
-**Files:** [`examples/pipelines/spec-and-build.yaml`](../examples/pipelines/spec-and-build.yaml) and
-[`examples/pipelines/agents/spec.md`](../examples/pipelines/agents/spec.md)
+**Files:** [`examples/pipelines/plan-and-build.yaml`](../examples/pipelines/plan-and-build.yaml) and
+[`examples/pipelines/agents/plan.md`](../examples/pipelines/agents/plan.md)
 
-Uses `extends: default` and `before: implement` to insert two steps in order before any code is
-written:
+Uses `extends: default` and `before: implement` to plan the job before any code is written:
 
-1. `spec` runs `factory/agents/spec.md` to write `$JIDOKA_DIR/spec.md`.
-2. `approve-spec` checkpoints the workspace, frees the runner slot, and moves the job to
-   `Waiting` (under **Needs a person** on Jobs, as **Needs approval**).
+1. `plan` runs `factory/agents/plan.md`. It reads the prompt and the repository, changes no
+   file, and writes `$JIDOKA_DIR/plan.md`: the goal, the non-goals, the risks and the pieces,
+   `## T1: …`, `## T2: …`, in build order. Each piece says what it changes, the files and the
+   check that proves it.
+2. `implement` builds the pieces in order, one commit per piece, and runs the checks before each
+   commit. Each commit ends with a `Piece: T<n>` trailer. When the work shows the plan is wrong,
+   it changes `plan.md` and says why in `assumptions.md`.
+3. `publish` adds a **Pieces** section to the pull request: each piece with its commit's short
+   SHA and what to look at in it.
 
-A reviewer reads `spec.md` in the job's **Gate** panel and clicks **Approve** (or calls
-`JobService/ApproveGate`) to resume at `implement`, or **Deny** to cancel. Time spent
-waiting never consumes the pipeline's `timeout`, and setting `timeout: 72h` on the gate also makes
-the pipeline safe for scheduled automations. See [Approval gates](factory.md#approval-gates).
+Review the pull request commit by commit. Each commit is one piece. The plan keeps a piece small
+enough to read in a few minutes, and the code builds and passes its checks after each one.
+Squash-merging afterwards is fine.
+
+The plan can run on a stronger model than the build. `factory/agents/plan.md` sets
+`model: fable`, and `implement` keeps its own model. The plan decides how the work is cut, so a
+stronger model pays off there.
+
+To sign off on the plan before any code is written, uncomment the `approve-plan` gate. The job
+then waits at the gate (under **Needs a person** on Jobs, as **Needs approval**) and frees its
+runner slot. A reviewer reads `plan.md` in the job's **Gate** panel and clicks **Approve** to
+resume at `implement`, or **Deny** to cancel. Time spent waiting never counts against the
+pipeline's `timeout`. See [Approval gates](factory.md#approval-gates).
 
 ## `on_merge` staged deploy with `runs_on`
 

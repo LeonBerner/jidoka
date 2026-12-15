@@ -170,9 +170,12 @@ func TestWorkedExamplePipelinesLoad(t *testing.T) {
 	if err := os.CopyFS(tmpFactory, os.DirFS(filepath.Join(root, "examples", "factory"))); err != nil {
 		t.Fatalf("copy examples/factory: %v", err)
 	}
-	specAgent := "---\nharness: claude\n---\nWrite $JIDOKA_DIR/spec.md.\n"
-	if err := os.WriteFile(filepath.Join(tmpFactory, "agents", "spec.md"), []byte(specAgent), 0o644); err != nil {
-		t.Fatalf("write spec agent: %v", err)
+	planAgent, err := os.ReadFile(filepath.Join(root, "examples", "pipelines", "agents", "plan.md"))
+	if err != nil {
+		t.Fatalf("read plan agent: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(tmpFactory, "agents", "plan.md"), planAgent, 0o644); err != nil {
+		t.Fatalf("write plan agent: %v", err)
 	}
 	if err := os.WriteFile(filepath.Join(tmpFactory, "pipelines", "feature.yaml"), []byte(featureYAML), 0o644); err != nil {
 		t.Fatalf("write feature.yaml: %v", err)
@@ -190,7 +193,7 @@ func TestWorkedExamplePipelinesLoad(t *testing.T) {
 	if !ok {
 		t.Fatal("feature pipeline missing")
 	}
-	wantFeatureSteps := []string{"checkout", "spec", "approve-spec", "implement", "publish", "merge-gate", "merge"}
+	wantFeatureSteps := []string{"checkout", "plan", "approve-plan", "implement", "publish", "merge-gate", "merge"}
 	gotFeatureSteps := make([]string, 0, len(feature.Steps))
 	for _, s := range feature.Steps {
 		gotFeatureSteps = append(gotFeatureSteps, s.Name)
@@ -201,8 +204,8 @@ func TestWorkedExamplePipelinesLoad(t *testing.T) {
 	if len(feature.OnMerge) != 1 || feature.OnMerge[0].Pipeline != "deploy" {
 		t.Fatalf("feature.OnMerge = %+v, want [{Pipeline:deploy}]", feature.OnMerge)
 	}
-	if feature.Steps[2].Gate == nil || feature.Steps[2].Gate.Details != "spec.md" {
-		t.Fatalf("approve-spec gate = %+v, want details=spec.md", feature.Steps[2].Gate)
+	if feature.Steps[2].Gate == nil || feature.Steps[2].Gate.Details != "plan.md" {
+		t.Fatalf("approve-plan gate = %+v, want details=plan.md", feature.Steps[2].Gate)
 	}
 
 	deploy, ok := loaded.Pipeline("deploy")
@@ -310,21 +313,21 @@ func TestPipelineGalleryLoads(t *testing.T) {
 		t.Fatalf("cross-model-review merge step = %+v, want jidoka merge --require-gate", crossMerge)
 	}
 
-	// Spec with approval gate recipe.
-	specBuild, ok := loaded.Pipeline("spec-and-build")
+	// Plan and build recipe: the plan runs on its own model before implement.
+	planBuild, ok := loaded.Pipeline("plan-and-build")
 	if !ok {
-		t.Fatal("spec-and-build pipeline missing")
+		t.Fatal("plan-and-build pipeline missing")
 	}
-	wantSpecSteps := []string{"checkout", "spec", "approve-spec", "implement", "publish", "merge-gate", "merge"}
-	gotSpecSteps := make([]string, 0, len(specBuild.Steps))
-	for _, s := range specBuild.Steps {
-		gotSpecSteps = append(gotSpecSteps, s.Name)
+	wantPlanSteps := []string{"checkout", "plan", "implement", "publish", "merge-gate", "merge"}
+	gotPlanSteps := make([]string, 0, len(planBuild.Steps))
+	for _, s := range planBuild.Steps {
+		gotPlanSteps = append(gotPlanSteps, s.Name)
 	}
-	if !slices.Equal(gotSpecSteps, wantSpecSteps) {
-		t.Fatalf("spec-and-build steps = %v, want %v", gotSpecSteps, wantSpecSteps)
+	if !slices.Equal(gotPlanSteps, wantPlanSteps) {
+		t.Fatalf("plan-and-build steps = %v, want %v", gotPlanSteps, wantPlanSteps)
 	}
-	if specBuild.Steps[2].Gate == nil || specBuild.Steps[2].Gate.Details != "spec.md" {
-		t.Fatalf("spec-and-build approve-spec gate = %+v, want details=spec.md", specBuild.Steps[2].Gate)
+	if got := loaded.StepAgents(planBuild.Steps[1]); len(got) != 1 || got[0].Name != "plan" || got[0].Harness != "claude" || got[0].Model != "fable" {
+		t.Fatalf("plan-and-build plan step agents = %+v, want plan on claude with fable", got)
 	}
 
 	// on_merge staged deploy recipes.
@@ -388,7 +391,7 @@ func TestPipelineGalleryLoads(t *testing.T) {
 		agents   []string
 	}{
 		{pipeline: "cross-model-review.yaml"},
-		{pipeline: "spec-and-build.yaml", agents: []string{"spec.md"}},
+		{pipeline: "plan-and-build.yaml", agents: []string{"plan.md"}},
 		{pipeline: "staged-deploy.yaml"},
 		{pipeline: "pr-only-observe.yaml"},
 		{pipeline: "frontend.yaml"},

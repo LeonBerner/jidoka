@@ -18,6 +18,13 @@ Investigation playbook. Change nothing, and write the answer, or the questions
 a person must answer, to result.md. The person can reply, and the job runs
 again with their answer at the end of the prompt.
 
+When `$JIDOKA_DIR/plan.md` exists, an earlier step cut the change into
+numbered pieces. Build them in order, one commit per piece, and run the checks
+before each commit. Write each subject the way the repository writes its
+commits, and end each message with a trailer that names the piece, such as
+`Piece: T2`. When the work shows the plan is wrong, change plan.md to match
+and say why in assumptions.md.
+
 - Run the repository's own checks, as its README, CLAUDE.md, AGENTS.md,
   Makefile or CI workflow describe them. If you could not run one, say so in
   assumptions.md.
