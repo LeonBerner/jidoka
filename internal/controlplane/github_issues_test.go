@@ -175,20 +175,12 @@ func TestReloadGitHubIssuesEnableUpdateDisableAndRejectInvalid(t *testing.T) {
 	rf := newReloadFixture(t)
 
 	// 1. Enable github_issues via reload.
-	writeFile(t, rf.configPath, `server:
-  listen: 127.0.0.1:0
-  database: .jidoka/jobs.db
-  factory: factory
-  default_pipeline: default
-  run_timeout: 30m
-
-github:
+	rf.writeConfig(t, `github:
   handle: jidoka-bot
   repositories:
     - owner/alpha
     - owner/beta
-
-github_issues:
+`, `github_issues:
   allowed_users: [583231]
   poll_seconds: 30
   max_jobs_per_hour: 8
@@ -206,20 +198,12 @@ github_issues:
 	}
 
 	// 2. Update github_issues settings via reload.
-	writeFile(t, rf.configPath, `server:
-  listen: 127.0.0.1:0
-  database: .jidoka/jobs.db
-  factory: factory
-  default_pipeline: default
-  run_timeout: 30m
-
-github:
+	rf.writeConfig(t, `github:
   handle: jidoka-bot
   repositories:
     - owner/alpha
     - owner/beta
-
-github_issues:
+`, `github_issues:
   label: bot-work
   allowed_users: [583231, 1024]
   repositories: [owner/beta]
@@ -239,19 +223,7 @@ github_issues:
 	}
 
 	// 3. Invalid github_issues config rejects reload and preserves previous poller.
-	writeFile(t, rf.configPath, `server:
-  listen: 127.0.0.1:0
-  database: .jidoka/jobs.db
-  factory: factory
-  default_pipeline: default
-  run_timeout: 30m
-
-github:
-  handle: jidoka-bot
-  repositories:
-    - owner/alpha
-
-github_issues:
+	rf.writeConfig(t, `github_issues:
   allowed_users: [583231]
   pipeline: missing-pipeline
 `)
@@ -264,18 +236,7 @@ github_issues:
 	}
 
 	// 4. Disable github_issues via reload.
-	writeFile(t, rf.configPath, `server:
-  listen: 127.0.0.1:0
-  database: .jidoka/jobs.db
-  factory: factory
-  default_pipeline: default
-  run_timeout: 30m
-
-github:
-  handle: jidoka-bot
-  repositories:
-    - owner/alpha
-`)
+	rf.writeConfig(t)
 	status, res, errMsg = rf.postReload(t, rf.token)
 	if status != http.StatusOK {
 		t.Fatalf("disable reload failed: %d %q", status, errMsg)
@@ -416,19 +377,7 @@ steps:
 `)
 
 	// 1. Enable github_issues with a pipeline that only declares optional inputs (including empty-string default).
-	writeFile(t, rf.configPath, `server:
-  listen: 127.0.0.1:0
-  database: .jidoka/jobs.db
-  factory: factory
-  default_pipeline: default
-  run_timeout: 30m
-
-github:
-  handle: jidoka-bot
-  repositories:
-    - owner/alpha
-
-github_issues:
+	rf.writeConfig(t, `github_issues:
   allowed_users: [583231]
   pipeline: optional
 `)
@@ -443,19 +392,7 @@ github_issues:
 	}
 
 	// 2. Pointing github_issues.pipeline to a pipeline with required inputs is rejected and preserves previous state.
-	writeFile(t, rf.configPath, `server:
-  listen: 127.0.0.1:0
-  database: .jidoka/jobs.db
-  factory: factory
-  default_pipeline: default
-  run_timeout: 30m
-
-github:
-  handle: jidoka-bot
-  repositories:
-    - owner/alpha
-
-github_issues:
+	rf.writeConfig(t, `github_issues:
   allowed_users: [583231]
   pipeline: deploy
 `)
@@ -472,19 +409,7 @@ github_issues:
 	}
 
 	// 3. Adding a required input to the currently configured github_issues.pipeline is rejected and preserves previous state.
-	writeFile(t, rf.configPath, `server:
-  listen: 127.0.0.1:0
-  database: .jidoka/jobs.db
-  factory: factory
-  default_pipeline: default
-  run_timeout: 30m
-
-github:
-  handle: jidoka-bot
-  repositories:
-    - owner/alpha
-
-github_issues:
+	rf.writeConfig(t, `github_issues:
   allowed_users: [583231]
   pipeline: optional
 `)
@@ -523,19 +448,7 @@ steps:
   - name: work
     run: echo optional
 `)
-	writeFile(t, rf.configPath, `server:
-  listen: 127.0.0.1:0
-  database: .jidoka/jobs.db
-  factory: factory
-  default_pipeline: default
-  run_timeout: 30m
-
-github:
-  handle: jidoka-bot
-  repositories:
-    - owner/alpha
-
-github_issues:
+	rf.writeConfig(t, `github_issues:
   allowed_users: [583231]
 `)
 	status, _, errMsg = rf.postReload(t, rf.token)
@@ -609,19 +522,7 @@ func TestReloadFactoryPipelinesUpdatesTrackerLabelRoutingLive(t *testing.T) {
 	rf := newReloadFixture(t)
 
 	// Enable github_issues in config.yaml (with only default pipeline in factory).
-	writeFile(t, rf.configPath, `server:
-  listen: 127.0.0.1:0
-  database: .jidoka/jobs.db
-  factory: factory
-  default_pipeline: default
-  run_timeout: 30m
-
-github:
-  handle: jidoka-bot
-  repositories:
-    - owner/alpha
-
-github_issues:
+	rf.writeConfig(t, `github_issues:
   allowed_users: [583231]
 `)
 	if status, _, errMsg := rf.postReload(t, rf.token); status != http.StatusOK {

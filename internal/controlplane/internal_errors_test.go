@@ -6,14 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
-	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
-	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/identity"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 // When the control plane fails on its own side, the caller reads only that it
@@ -21,10 +16,7 @@ import (
 func TestAFailureOnTheControlPlanesSideIsLoggedNotAnswered(t *testing.T) {
 	fakegh.Install(t, testConfig().GitHub.Handle)
 	db := databasetest.Open(t)
-	runs := runstore.New(db)
-	jobs := jobstore.New(db, runs)
-	runners := fleet.New(db, runs)
-	stores := Stores{Workflows: databasetest.SQLitePath(t), Jobs: jobs, Runs: runs, Leases: database.NewLeases(db), Identity: identity.New(db, runners), Fleet: runners, Factory: factory.NewStore(db, jobs)}
+	stores := storesOn(t, db)
 	log := &syncBuffer{}
 	server, err := New(testConfig(), stores, testFactory(), "v1", log)
 	if err != nil {

@@ -23,13 +23,10 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
-	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
 )
 
@@ -50,6 +47,34 @@ func writeFile(t *testing.T, path, content string) {
 	}
 }
 
+// reloadConfig is the config.yaml a reloadFixture starts with, one top-level
+// section each.
+var reloadConfig = []string{
+	"server:\n  listen: 127.0.0.1:0\n  database: .jidoka/jobs.db\n  factory: factory\n  default_pipeline: default\n  run_timeout: 30m\n",
+	"github:\n  handle: jidoka-bot\n  auto_merge: true\n  repositories:\n    - owner/alpha\n",
+}
+
+// configYAML is the config.yaml a reloadFixture starts with, with each section
+// given in place of the top-level section of the same name, or after the rest.
+func configYAML(sections ...string) string {
+	all := slices.Clone(reloadConfig)
+	for _, section := range sections {
+		name, _, _ := strings.Cut(section, ":")
+		if i := slices.IndexFunc(all, func(s string) bool { return strings.HasPrefix(s, name+":") }); i >= 0 {
+			all[i] = section
+		} else {
+			all = append(all, section)
+		}
+	}
+	return strings.Join(all, "\n")
+}
+
+// writeConfig writes configYAML(sections...) as the fixture's config.yaml.
+func (rf *reloadFixture) writeConfig(t *testing.T, sections ...string) {
+	t.Helper()
+	writeFile(t, rf.configPath, configYAML(sections...))
+}
+
 func newReloadFixture(t *testing.T) *reloadFixture {
 	t.Helper()
 	github := fakegh.Install(t, "jidoka-bot")
@@ -62,19 +87,7 @@ func newReloadFixture(t *testing.T) *reloadFixture {
 	writeFile(t, filepath.Join(factoryDir, "pipelines", "legacy.yaml"), "description: Legacy pipeline.\nsteps:\n  - name: legacy-step\n    run: echo legacy-run\n")
 
 	configPath := filepath.Join(dir, "config.yaml")
-	writeFile(t, configPath, `server:
-  listen: 127.0.0.1:0
-  database: .jidoka/jobs.db
-  factory: factory
-  default_pipeline: default
-  run_timeout: 30m
-
-github:
-  handle: jidoka-bot
-  auto_merge: true
-  repositories:
-    - owner/alpha
-`)
+	writeFile(t, configPath, configYAML())
 
 	loadedCfg, err := config.LoadConfig(configPath)
 	if err != nil {
@@ -88,10 +101,8 @@ github:
 	if err != nil {
 		t.Fatal(err)
 	}
-	runStore := runstore.New(db)
-	store := jobstore.New(db, runStore)
-	runners := fleet.New(db, runStore)
-	stores := Stores{Workflows: loadedCfg.Server.Database, Jobs: store, Runs: runStore, Leases: database.NewLeases(db), Identity: identity.New(db, runners), Fleet: runners, Factory: factory.NewStore(db, store)}
+	stores := storesOn(t, db)
+	stores.Workflows = loadedCfg.Server.Database
 	t.Cleanup(func() { _ = db.Close() })
 
 	server, err := New(loadedCfg, stores, loadedFac, "v1.2.3", io.Discard)
@@ -106,7 +117,7 @@ github:
 	t.Cleanup(web.Close)
 
 	return &reloadFixture{
-		fixture:    &fixture{server: server, store: store, identity: stores.Identity, fleet: stores.Fleet, http: web, token: token, github: github},
+		fixture:    &fixture{server: server, store: stores.Jobs, runs: stores.Runs, identity: stores.Identity, fleet: stores.Fleet, http: web, token: token, github: github},
 		dir:        dir,
 		configPath: configPath,
 		factoryDir: factoryDir,
@@ -145,22 +156,20 @@ func TestReloadAppliesConfigAndFactoryChanges(t *testing.T) {
 	}
 
 	// Update config.yaml and every part of the factory.
-	writeFile(t, rf.configPath, `server:
+	rf.writeConfig(t, `server:
   listen: 127.0.0.1:0
   database: .jidoka/jobs.db
   factory: factory
   default_pipeline: fast
   run_timeout: 45m
   queue_timeout: 4h
-
-github:
+`, `github:
   handle: new-bot
   auto_merge: false
   steward_retries: 4
   repositories:
     - owner/beta
-
-linear:
+`, `linear:
   app_user_id: app-1
   allowed_users: [user-1]
   poll_interval: 30s
@@ -232,14 +241,13 @@ linear:
 	}
 
 	// Disable Linear and remove the automation & legacy pipeline, then reload again.
-	writeFile(t, rf.configPath, `server:
+	rf.writeConfig(t, `server:
   listen: 127.0.0.1:0
   database: .jidoka/jobs.db
   factory: factory
   default_pipeline: default
   run_timeout: 45m
-
-github:
+`, `github:
   handle: new-bot
   auto_merge: false
   steward_retries: 4
@@ -372,15 +380,14 @@ func TestReloadNamesRestartRequiredSettingsAndDoesNotApplyThem(t *testing.T) {
 	rf := newReloadFixture(t)
 	origState := rf.server.state().config.Server
 
-	writeFile(t, rf.configPath, `server:
+	rf.writeConfig(t, `server:
   listen: 127.0.0.1:9999
   database: .jidoka/other.db
   factory: factory
   default_pipeline: default
   tls_cert: cert.pem
   tls_key: key.pem
-
-github:
+`, `github:
   handle: jidoka-bot
   repositories:
     - owner/alpha
@@ -452,14 +459,13 @@ func TestReloadKeepsAlreadyQueuedAndRunningJobsOnTheirOriginalJobDefinition(t *t
 	}
 
 	// Now edit config & factory and reload: edit default pipeline + rules.md, delete legacy pipeline, change auto_merge & run_timeout.
-	writeFile(t, rf.configPath, `server:
+	rf.writeConfig(t, `server:
   listen: 127.0.0.1:0
   database: .jidoka/jobs.db
   factory: factory
   default_pipeline: default
   run_timeout: 15m
-
-github:
+`, `github:
   handle: reloaded-bot
   auto_merge: false
   repositories:
@@ -573,18 +579,7 @@ func TestReloadConcurrentReadsAndServeLinearLifecycle(t *testing.T) {
 	// Toggle Linear on and off while Serve and concurrent readers run.
 	for i := range 3 {
 		if i%2 == 0 {
-			writeFile(t, rf.configPath, `server:
-  listen: 127.0.0.1:0
-  database: .jidoka/jobs.db
-  factory: factory
-  default_pipeline: default
-
-github:
-  handle: jidoka-bot
-  repositories:
-    - owner/alpha
-
-linear:
+			rf.writeConfig(t, `linear:
   app_user_id: app-1
   allowed_users: [user-1]
   poll_interval: 10m
@@ -592,17 +587,7 @@ linear:
     ENG: owner/alpha
 `)
 		} else {
-			writeFile(t, rf.configPath, `server:
-  listen: 127.0.0.1:0
-  database: .jidoka/jobs.db
-  factory: factory
-  default_pipeline: default
-
-github:
-  handle: jidoka-bot
-  repositories:
-    - owner/alpha
-`)
+			rf.writeConfig(t)
 		}
 		if _, err := rf.server.Reload(ctx); err != nil {
 			t.Fatalf("reload %d: %v", i, err)
@@ -655,14 +640,13 @@ func TestReloadConcurrentWithServeStartup(t *testing.T) {
 func TestReloadCancelledAndRerunQueuedJobUsesReloadedConfig(t *testing.T) {
 	reloadConfigV2 := func(t *testing.T, rf *reloadFixture) {
 		t.Helper()
-		writeFile(t, rf.configPath, `server:
+		rf.writeConfig(t, `server:
   listen: 127.0.0.1:0
   database: .jidoka/jobs.db
   factory: factory
   default_pipeline: default
   run_timeout: 15m
-
-github:
+`, `github:
   handle: reloaded-bot
   auto_merge: false
   repositories:
@@ -981,25 +965,13 @@ func TestReloadAppliesForges(t *testing.T) {
 	rf := newReloadFixture(t)
 	t.Setenv("FORGEJO_TOKEN", "first-token")
 	forges := func(handle string) string {
-		return `server:
-  listen: 127.0.0.1:0
-  database: .jidoka/jobs.db
-  factory: factory
-  default_pipeline: default
-  run_timeout: 30m
-
-github:
-  handle: jidoka-bot
-  repositories:
-    - owner/alpha
-
-forges:
+		return configYAML(`forges:
   - host: git.example.com
     kind: forgejo
     handle: ` + handle + `
     repositories: [team/app]
     token_env: FORGEJO_TOKEN
-`
+`)
 	}
 	writeFile(t, rf.configPath, forges("jidoka"))
 	status, res, errMsg := rf.postReload(t, rf.token)
