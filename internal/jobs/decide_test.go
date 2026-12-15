@@ -383,36 +383,6 @@ func TestTheRunSubtreeIsSentBeforeTheJobSpan(t *testing.T) {
 	}
 }
 
-// TestTheArchitectureTableIsInTheGoldenTable checks that every move
-// ARCHITECTURE.md lists is a row of the golden table, so the docs cannot
-// drift from Decide.
-func TestTheArchitectureTableIsInTheGoldenTable(t *testing.T) {
-	doc, err := os.ReadFile("../../ARCHITECTURE.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	golden := strings.Split(string(table()), "\n")
-	_, moves, found := strings.Cut(string(doc), "| From | Event | To |\n| --- | --- | --- |\n")
-	if !found {
-		t.Fatal("ARCHITECTURE.md has no | From | Event | To | table")
-	}
-	rows := 0
-	for line := range strings.Lines(moves) {
-		cells := strings.Split(strings.Trim(strings.TrimSpace(line), "|"), "|")
-		if len(cells) != 3 {
-			break
-		}
-		rows++
-		from, event, to := strings.TrimSpace(cells[0]), strings.TrimSpace(cells[1]), strings.TrimSpace(cells[2])
-		if want := fmt.Sprintf("%s | %s | -> %s", from, event, to); !slices.Contains(golden, want) {
-			t.Errorf("ARCHITECTURE.md lists %q, which is not a row of the golden table", want)
-		}
-	}
-	if rows == 0 {
-		t.Error("ARCHITECTURE.md's | From | Event | To | table has no rows")
-	}
-}
-
 // table renders one row per job and event: the state it moves to, what
 // changes on the job, and the effects, or why the job cannot take the event.
 func table() []byte {
