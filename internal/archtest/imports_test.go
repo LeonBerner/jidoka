@@ -105,6 +105,11 @@ var rules = []rule{
 		why:     "an adapter implements a port and never reaches into application code",
 	},
 	{
+		from:    []string{"internal/forge/labeltracker"},
+		mayOnly: []string{"internal/forge", "internal/tracker"},
+		why:     "the label tracker implements the Tracker port on a forge's issues, through a port of its own that each adapter fills",
+	},
+	{
 		from:    runnerSide,
 		mayOnly: append(append([]string{runnerSDK}, runnerSide...), shared...),
 		why:     "runners share only the shared kernel with the control plane",

@@ -6,6 +6,7 @@
 unit api/runner/v1
 unit internal/config
 unit internal/forge
+unit internal/forge/labeltracker
 unit internal/harness
 unit internal/jobs
 unit internal/lessons
