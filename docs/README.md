@@ -45,19 +45,3 @@ Start with the [quick start](../README.md#quick-start).
 | [Design system](design-system.md) | Build web app screens with the tokens, the components, and the mark |
 | [Glossary](../GLOSSARY.md) | Look up the words Jidoka uses |
 | [Examples](../examples/README.md) | See the files that `jidoka init` installs |
-
-## Design history
-
-These specs were written before the code. The code and the
-[architecture decisions](adr/README.md) are the record of what Jidoka does now.
-
-| Spec | What it proposed |
-| --- | --- |
-| [One workflow, any trigger](designs/generic-runner.md) | One API, pipelines of steps, and runners |
-| [Identity and access control](designs/identity-and-access.md) | GitHub OAuth, invites in the database, three roles, and public hardening |
-| [PostgreSQL storage](designs/postgresql-storage.md) | A PostgreSQL backend, claims without locks, migrations, and leader leases |
-| [Cloud Run packaging](designs/cloud-run-packaging.md) | The Cloud Run runtime, a container image with the config baked in, and Secret Manager |
-| [Production Cloud Run and auth](designs/production-cloud-run.md) | The parent architecture for Cloud Run, PostgreSQL, baked config, and public auth |
-| [Job sources](designs/issue-sources.md) | Where jobs come from, and how a new tracker plugs in |
-| [Gates, inputs, and triggers](designs/gates-and-triggers.md) | Human approval gates, pipeline inputs, and linked job triggers |
-| [GitHub-first design](designs/jidoka-redesign.md) | The first design, which One workflow, any trigger replaced |

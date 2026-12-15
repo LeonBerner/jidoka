@@ -622,5 +622,5 @@ state. [ADR 0011](adr/0011-job-traces-from-the-outbox.md) has the design.
 
 Every route needs `Authorization: Bearer <token>` or the sign-in cookie, except `GET /healthz`,
 `IdentityService/GetAuthStatus`, `GET /auth/github/start`, `GET /auth/github/callback`,
-`IdentityService/PrepareInvite`, `IdentityService/SignIn`, and static assets. See the
-[design](designs/jidoka-redesign.md#access) for the routes.
+`IdentityService/PrepareInvite`, `IdentityService/SignIn`, and static assets. The
+[run API](run-api.md) lists the routes.

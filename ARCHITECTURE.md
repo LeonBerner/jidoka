@@ -356,8 +356,7 @@ Work comes from the web app (**New job** and **Automations**), the [run API](doc
 (`JobService/CreateJob`), [MCP](docs/mcp.md) (`POST /mcp`, using bearer tokens with `read` or
 `run` scope), automation schedules, linked child triggers (`trigger:` steps and `on_merge:`),
 [Linear](docs/linear.md), and evals. Each job records its source (`web`, `api`, `mcp`, `schedule`,
-`trigger`, `linear` or `eval`) and a link to the original issue or parent job when there is one; see
-[job sources](docs/designs/issue-sources.md).
+`trigger`, `linear` or `eval`) and a link to the original issue or parent job when there is one.
 
 **Evals** (`jidoka eval`, `EvalService`) replay past jobs with a candidate factory. The runner
 measures every run's change when it ends: the commit the branch started from (the merge base of

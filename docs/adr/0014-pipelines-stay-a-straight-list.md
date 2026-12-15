@@ -8,7 +8,7 @@
 
 A pipeline is a straight list of steps ([VISION.md](../../VISION.md)). Steps run in order in
 one workspace on one runner, and the first that fails ends the run. The design for gates and
-triggers ([gates-and-triggers.md](../designs/gates-and-triggers.md)) ruled out loops, branches,
+triggers ruled out loops, branches,
 parallel steps and graph syntax. [ADR 0013](0013-durable-execution-with-dbos.md) then made each
 job a DBOS workflow. A durable engine makes branching look cheap, so this record decides on
 purpose whether pipelines gain conditions or fan-out.

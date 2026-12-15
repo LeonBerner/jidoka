@@ -223,7 +223,7 @@ within about a minute of a merge or close. It stops checking once the pull reque
 `source` says where a job came from: `web` for the web app, `api` for a call with a token such as `curl`, `mcp` for a bot
 calling the [MCP endpoint](mcp.md), `schedule` for an automation, `trigger` for a child job started by a
 [`trigger:` step or `on_merge`](factory.md#triggers-and-on_merge), or an issue tracker such as `github`
-([GitHub Issues](github-issues.md)) or `linear` ([Linear](linear.md)). See [job sources](designs/issue-sources.md).
+([GitHub Issues](github-issues.md)) or `linear` ([Linear](linear.md)).
 
 ### Follow a run
 

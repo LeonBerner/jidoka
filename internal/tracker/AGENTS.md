@@ -25,6 +25,9 @@ The Tracker port: what the intake needs from an issue tracker, and nothing else.
 - An `Assignment.Actor` and a `Reply.Author` are the tracker's ID for the person, never a login
   or a name, which can change hands.
 - Each adapter asserts that it implements the port with `var _ tracker.Tracker`.
+- A tracker's `Name()` is the source of the jobs it starts, so they show in the jobs list and its
+  filter with no change outside the adapter. Its icon and label are a line each in the web app
+  (`source-mark.tsx` and `sourceLabels` in `jobs.ts`). Until then it shows a generic icon.
 
 ## Tests
 
