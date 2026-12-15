@@ -32,4 +32,6 @@ The Tracker port: what the intake needs from an issue tracker, and nothing else.
 ## Tests
 
 - No tests of its own. The adapters' tests cover it: `go test ./internal/sources` (contract)
-  for Linear and GitHub Issues, and `go test ./internal/forge/forgejo` (contract) for Forgejo.
+  for Linear, `go test ./internal/forge/labeltracker` (unit) for the label tracker of GitHub's
+  and Forgejo's issues, and `go test ./internal/forge/github ./internal/forge/forgejo`
+  (contract) for their hosts.

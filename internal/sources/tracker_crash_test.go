@@ -2,11 +2,12 @@ package sources
 
 import (
 	"context"
-	"strings"
 	"testing"
 	"time"
 
+	"github.com/LeonBerner/jidoka/internal/factory"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/tracker"
 )
 
 // A worker that dies after it told a tracker something and before it marked the row leaves the row
@@ -101,45 +102,73 @@ func TestACrashAfterLinearCreatedACommentLeavesOneComment(t *testing.T) {
 	}
 }
 
-// GitHub Issues comments take no key, so a crash between the comment and its mark posts it twice,
-// and no more.
-func TestACrashAfterGitHubPostedACommentPostsItAtMostTwice(t *testing.T) {
-	p := newGHPolling(t, "owner/repo")
-	p.poll(t)
-	p.now = p.now.Add(time.Minute)
-	p.fake.addIssue("owner/repo", 10, "Ship feature", "Implement it", "jidoka", "alice", p.now)
-	if err := p.poller.Poll(t.Context()); err != nil {
+// keyless is a tracker that takes no key, as GitHub's and Forgejo's issues do, so each start
+// comments again. The calls this test does not make go to the nil Tracker it embeds.
+type keyless struct {
+	tracker.Tracker
+	given []tracker.Assignment
+	// starts counts the start comments. died is called after each, before the tracker answers.
+	starts int
+	died   func()
+}
+
+func (k *keyless) Name() string  { return "keyless" }
+func (k *keyless) Scope() string { return "" }
+func (k *keyless) Assignments(context.Context, time.Time) ([]tracker.Assignment, error) {
+	return k.given, nil
+}
+func (k *keyless) Replies(context.Context, time.Time, time.Time) ([]tracker.Reply, error) {
+	return nil, nil
+}
+func (k *keyless) Start(context.Context, string, string) error {
+	k.starts++
+	if k.died != nil {
+		k.died()
+	}
+	return nil
+}
+
+// A tracker that takes no key comments again when a crash lands between its comment and the mark,
+// so the start is said twice, and no more.
+func TestACrashAfterAKeylessTrackerCommentedSaysItAtMostTwice(t *testing.T) {
+	intake, _ := newIntake(t)
+	intake.Pipelines = func(name string) (factory.Pipeline, bool) { return factory.Pipeline{Name: name}, name == "default" }
+	now := time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC)
+	clock := func() time.Time { return now }
+	intake.Store.SetClock(clock)
+	issues := &keyless{}
+	poller := &Poller{Tracker: issues, Rules: TrackerRules{AllowedUsers: []string{"alice"}, DefaultPipeline: "default", Repositories: []string{"owner/repo"}},
+		Intake: intake, Store: intake.Store, MaxJobsPerHour: 10, now: clock}
+	if err := poller.Poll(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	job := p.jobs(t)[0]
+	now = now.Add(time.Minute)
+	issues.given = []tracker.Assignment{{Key: "keyless:owner/repo#10", Issue: "owner/repo#10", Title: "Ship feature", Repo: "owner/repo", Actor: "alice", UpdatedAt: now}}
+	if err := poller.Poll(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	job, err := intake.Store.JobBySourceKey(t.Context(), "keyless:owner/repo#10")
+	if err != nil {
+		t.Fatal(err)
+	}
+	deliverer := newDeliverer(intake.Store, clock, issues)
 
 	crashed, die := context.WithCancel(t.Context())
 	defer die()
-	p.fake.mu.Lock()
-	p.fake.commented = die
-	p.fake.mu.Unlock()
-	_ = p.engine.Deliver(crashed)
-	p.fake.mu.Lock()
-	p.fake.commented = nil
-	p.fake.mu.Unlock()
-
-	if row := trackerRows(t, p.store, job.ID)[0]; row.DeliveredAt != nil {
-		t.Fatalf("the row of the pass that died is delivered: %+v", row)
-	}
-	if got := p.fake.issueComments("owner/repo", 10); len(got) != 1 || !strings.Contains(got[0], "Jidoka") {
-		t.Fatalf("comments = %q, want the one the dead worker made", got)
+	issues.died = die
+	_ = deliverer.Deliver(crashed)
+	issues.died = nil
+	if row := trackerRows(t, intake.Store, job.ID)[0]; row.DeliveredAt != nil || issues.starts != 1 {
+		t.Fatalf("the row of the pass that died is %+v after %d starts", row, issues.starts)
 	}
 
 	for range 3 {
-		p.now = p.now.Add(afterTheClaim)
-		if err := p.engine.Deliver(t.Context()); err != nil {
+		now = now.Add(afterTheClaim)
+		if err := deliverer.Deliver(t.Context()); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if got := p.fake.issueComments("owner/repo", 10); len(got) != 2 {
-		t.Fatalf("comments = %q, want exactly two", got)
-	}
-	if row := trackerRows(t, p.store, job.ID)[0]; row.DeliveredAt == nil {
-		t.Fatalf("row = %+v", row)
+	if row := trackerRows(t, intake.Store, job.ID)[0]; row.DeliveredAt == nil || issues.starts != 2 {
+		t.Fatalf("row = %+v after %d starts, want delivered after exactly two", row, issues.starts)
 	}
 }

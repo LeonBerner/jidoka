@@ -329,52 +329,49 @@ type Issue struct {
 // IsPR reports whether the number belongs to a PR. GitHub lists PRs as issues.
 func (i Issue) IsPR() bool { return len(i.PullRequest) > 0 && string(i.PullRequest) != "null" }
 
+// REST sends one request to the REST API about repository: endpoint is below
+// the API root, body goes on stdin as JSON when it is not nil, and the answer
+// is decoded into out when out is not nil.
+func (c *Client) REST(ctx context.Context, repository, operation, method, endpoint string, body, out any) error {
+	if err := validRepository(repository); err != nil {
+		return err
+	}
+	args := []string{"api", "--method", method, endpoint}
+	var input []byte
+	if body != nil {
+		encoded, err := json.Marshal(body)
+		if err != nil {
+			return err
+		}
+		input, args = encoded, append(args, "--input", "-")
+	}
+	output, err := c.run(ctx, repository, operation, input, args...)
+	if err != nil || out == nil || len(bytes.TrimSpace(output)) == 0 {
+		return err
+	}
+	return decode(operation, output, out)
+}
+
 // Issue reads the title and text of an issue.
 func (c *Client) Issue(ctx context.Context, repository string, number int) (Issue, error) {
 	var issue Issue
-	if err := validRepository(repository); err != nil {
-		return issue, err
-	}
-	output, err := c.run(ctx, repository, "read issue", nil, "api", "--method", "GET", fmt.Sprintf("repos/%s/issues/%d", repository, number))
-	if err != nil {
-		return issue, err
-	}
-	return issue, decode("read issue", output, &issue)
+	err := c.REST(ctx, repository, "read issue", http.MethodGet, fmt.Sprintf("repos/%s/issues/%d", repository, number), nil, &issue)
+	return issue, err
 }
 
 // PostComment adds a comment to an issue or PR.
 func (c *Client) PostComment(ctx context.Context, repository string, number int, body string) error {
-	if err := validRepository(repository); err != nil {
-		return err
-	}
-	input, err := json.Marshal(map[string]string{"body": body})
-	if err != nil {
-		return err
-	}
-	_, err = c.run(ctx, repository, "post comment", input, "api", "--method", "POST", fmt.Sprintf("repos/%s/issues/%d/comments", repository, number), "--input", "-")
-	return err
+	return c.REST(ctx, repository, "post comment", http.MethodPost, fmt.Sprintf("repos/%s/issues/%d/comments", repository, number), map[string]string{"body": body}, nil)
 }
 
 // AddLabel adds a label to an issue or PR.
 func (c *Client) AddLabel(ctx context.Context, repository string, number int, label string) error {
-	if err := validRepository(repository); err != nil {
-		return err
-	}
-	input, err := json.Marshal(map[string][]string{"labels": {label}})
-	if err != nil {
-		return err
-	}
-	_, err = c.run(ctx, repository, "add label", input, "api", "--method", "POST", fmt.Sprintf("repos/%s/issues/%d/labels", repository, number), "--input", "-")
-	return err
+	return c.REST(ctx, repository, "add label", http.MethodPost, fmt.Sprintf("repos/%s/issues/%d/labels", repository, number), map[string][]string{"labels": {label}}, nil)
 }
 
 // RemoveLabel removes a label from an issue or PR.
 func (c *Client) RemoveLabel(ctx context.Context, repository string, number int, label string) error {
-	if err := validRepository(repository); err != nil {
-		return err
-	}
-	_, err := c.run(ctx, repository, "remove label", nil, "api", "--method", "DELETE", fmt.Sprintf("repos/%s/issues/%d/labels/%s", repository, number, url.PathEscape(label)))
-	return err
+	return c.REST(ctx, repository, "remove label", http.MethodDelete, fmt.Sprintf("repos/%s/issues/%d/labels/%s", repository, number, url.PathEscape(label)), nil, nil)
 }
 
 // PRRef is the PR found for a branch.

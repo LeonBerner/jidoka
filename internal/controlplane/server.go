@@ -553,19 +553,20 @@ func githubIssuesPoller(jidokaConfig config.Config, loaded *factory.Factory, app
 			watched = append(watched, canonical)
 		}
 	}
-	tracker := &sources.GitHubIssues{
-		Token:           token,
+	// The token's account claims issues. GitHub assigns no GitHub App.
+	assignee := jidokaConfig.GitHub.Handle
+	if app != nil {
+		assignee = ""
+	}
+	tracker, err := githubforge.NewIssues(app, labeltracker.Options{
 		Repositories:    watched,
 		Label:           ghIssues.EffectiveLabel(),
 		InProgressLabel: ghIssues.InProgressLabel,
-		// The token's account claims issues. GitHub assigns no GitHub App.
-		Assignee: jidokaConfig.GitHub.Handle,
-		Log:      log,
-	}
-	if app != nil {
-		tracker.TokenFor = app.CachedToken
-		tracker.Token = ""
-		tracker.Assignee = ""
+		Assignee:        assignee,
+		Log:             log,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("github_issues: %w", err)
 	}
 	return &sources.Poller{
 		Tracker: tracker,

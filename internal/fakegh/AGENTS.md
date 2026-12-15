@@ -21,7 +21,10 @@ A fake `gh` command for tests.
   `user/{id}` finds by ID. Setting another login for the same ID renames it.
 - `Install` uses `t.Setenv`, so a test that installs it cannot call `t.Parallel`.
 - `Calls` and `Tokens` record each command line and its `GH_TOKEN`, so a test can check which
-  token a call used.
+  token a call used. `Writes` records each API call that is not a read with its JSON body.
+- A REST list answers the page a call asks for (`page=`) from what `SetPage` set, or an empty
+  page, so a reader that stops at a short page ends. An edit of an issue answers with what
+  `SetIssueFields` set.
 
 ## Tests
 

@@ -145,12 +145,22 @@ while [ $# -gt 0 ]; do
   --method) method=$2; shift;;
   -f) fields="$fields$2
 "; shift;;
+  --input) input=$2; shift;;
   repos/*|user|user/*|users/*|graphql) endpoint=$1;;
   esac
   shift
 done
 # field prints the value of a -f key=value field.
 field() { printf '%%s' "$fields" | sed -n "s/^$1=//p" | head -n 1; }
+payload=
+if [ "$input" = - ]; then payload=$(cat); fi
+if [ "$method" != GET ]; then printf '%%s %%s %%s\n' "$method" "$endpoint" "$payload" >> "$dir/writes"; fi
+# page prints the page a list request asks for: the list's own, else its
+# every page, else an empty one.
+page() {
+  number=$(printf %%s "$endpoint" | sed -n 's/.*[?&]page=\([0-9]*\).*/\1/p')
+  if [ -f "$dir/$1-page-$number" ]; then cat "$dir/$1-page-$number"; else show "$dir/$1-every-page" '[]'; fi
+}
 case "$method $endpoint" in
 "GET user")
   if [ "$include" = true ]; then
@@ -168,7 +178,7 @@ case "$method $endpoint" in
   file="$dir/account-${endpoint#user/}"
   if [ ! -f "$file" ]; then echo 'gh: Not Found (HTTP 404)' >&2; exit 1; fi
   cat "$file";;
-"GET repos/"*"/issues/comments?"*) show "$dir/comments" '[[]]';;
+"GET repos/"*"/issues/comments?"*) page comments;;
 "POST graphql")
   # Commits and files come from the test's remote, as on GitHub. A query
   # with $expression reads a file's text, and one with $ref reads a commit
@@ -203,10 +213,13 @@ case "$method $endpoint" in
   printf '{"data":{"repository":{"object":{%%s}}}}\n' "$object";;
 "POST repos/"*"/comments")
   number=$(printf %%s "$endpoint" | sed -n 's/.*issues\/\([0-9]*\)\/comments/\1/p')
-  payload=$(cat)
   printf '%%s\t%%s\n' "$number" "$payload" >> "$dir/posted"
   echo '{}';;
-"POST repos/"*"/labels") cat > /dev/null; echo '[]';;
+"POST repos/"*"/labels") echo '[]';;
+"PATCH repos/"*"/issues/"*|"POST repos/"*"/assignees")
+  # GitHub answers an edit with the issue as the test set it.
+  number=$(printf %%s "$endpoint" | sed -n 's/.*issues\/\([0-9]*\).*/\1/p')
+  show "$dir/issue-$number" '{}';;
 "DELETE repos/"*"/labels/"*) echo '[]';;
 "DELETE repos/"*"/git/refs/heads/"*)
   # A branch is gone once deleted, or when the test's remote lacks it.
@@ -255,6 +268,8 @@ case "$method $endpoint" in
   esac
   if [ -z "$answer" ]; then echo 'gh: Not Found (HTTP 404)' >&2; exit 1; fi
   printf '%%s\n' "$answer";;
+"GET repos/"*"/issues?"*) page issues;;
+"GET repos/"*"/issues/"*"/timeline?"*) page "timeline-$(printf %%s "$endpoint" | sed -n 's/.*issues\/\([0-9]*\)\/timeline.*/\1/p')";;
 "GET repos/"*"/issues/"*)
   number=${endpoint##*/}
   if [ "$(cat "$dir/issue-$number" 2>/dev/null)" = missing ]; then echo 'gh: Not Found (HTTP 404)' >&2; exit 1; fi
@@ -332,6 +347,30 @@ func (g *GitHub) SetIssue(number int, title, body string) {
 	g.t.Helper()
 	g.write("issue-"+strconv.Itoa(number), map[string]string{"title": title, "body": body})
 }
+
+// SetIssueFields sets all GitHub answers for an issue, such as its state,
+// labels, assignees and status. An edit of the issue answers with it too.
+func (g *GitHub) SetIssueFields(number int, fields map[string]any) {
+	g.t.Helper()
+	g.write("issue-"+strconv.Itoa(number), fields)
+}
+
+// SetPage sets one page of a REST list: "issues" for a repository's issues,
+// "timeline-<number>" for an issue's timeline, and "comments" for the
+// comments on a repository's issues. Page 0 sets every page, for a list
+// longer than any reader reads.
+func (g *GitHub) SetPage(list string, page int, items ...map[string]any) {
+	g.t.Helper()
+	name := list + "-page-" + strconv.Itoa(page)
+	if page == 0 {
+		name = list + "-every-page"
+	}
+	g.write(name, append([]map[string]any{}, items...))
+}
+
+// Writes returns each API call that was not a read, oldest first, as its
+// method, endpoint and JSON body.
+func (g *GitHub) Writes() []string { return lines(g.read("writes")) }
 
 // SetIssuePR makes an issue number belong to a PR.
 func (g *GitHub) SetIssuePR(number int) {

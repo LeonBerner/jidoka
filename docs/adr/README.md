@@ -26,5 +26,6 @@ mark the old one superseded; do not edit or delete it.
 | [0018](0018-a-stateless-api-tier.md) | The API tier keeps no state of its own: the sign-in limit is in the database, and the e2e suite runs on three API replicas behind a load balancer |
 | [0019](0019-the-merge-gate-runs-as-a-run-of-its-own.md) | The merge gate runs as a run of its own, in a fresh workspace at the pull request's head, and only that run hands a pull request over |
 | [0020](0020-skills-one-router-and-formal-checks.md) | Nine principles behind one `core` router with implement and review modes, `jobs.Decide` checked in Go by bounded search and concurrent parts in TLA+, and the verify step opt-in until it moves into `default` |
+| [0021](0021-one-label-tracker-for-forge-issues.md) | GitHub's and Forgejo's issues are one `labeltracker.Tracker` over a small `Host` port each forge fills, and GitHub's goes through `gh` |
 
 Name a new record `NNNN-short-title.md` with the next number.
