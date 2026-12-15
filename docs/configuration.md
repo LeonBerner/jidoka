@@ -239,7 +239,9 @@ that push, open the pull request or merge keep the token. These ways to later hi
   sandboxed run's home.
 
 `eval report` prints one row per eval job, each figure as the original's, an arrow, and the eval
-job's, then each side's totals. `--wait` waits until no eval job is queued or running:
+job's, then each side's totals. `--wait` waits until no eval job is queued or running. Once the
+control plane has answered, a look it does not answer within 30s or that cannot reach it says so
+on stderr and asks again 10s later, so a wait of hours outlasts a restart:
 
 ```text
 Eval 9c1e0d…: 3 eval jobs, 3 ended

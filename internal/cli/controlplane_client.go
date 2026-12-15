@@ -20,7 +20,7 @@ import (
 )
 
 // operatorCallTimeout bounds one call an operator command makes to the control plane.
-const operatorCallTimeout = 30 * time.Second
+var operatorCallTimeout = 30 * time.Second
 
 // ownTokenLifetime is how long a token an operator command makes for itself
 // works. It covers one call with room to spare, so a command that cannot

@@ -23,7 +23,7 @@ import (
 
 // evalPollInterval is how often jidoka eval report --wait and compare --wait
 // ask again.
-const evalPollInterval = 10 * time.Second
+var evalPollInterval = 10 * time.Second
 
 // maxComparedEvals is how many evals jidoka eval compare takes, as many as
 // EvalService/CompareEvals does.
@@ -155,8 +155,11 @@ func newEvalCommand(options *commandOptions) *cobra.Command {
 // lookAtEvals gets each eval of names, and with wait looks again every
 // evalPollInterval until no eval job of any of them is queued or running. Each
 // look dials again, so a token the command makes for itself lives for one call
-// however long the evals take.
+// however long the evals take. A wait of hours rides out a control plane that
+// times out or cannot be reached once it has answered, but a first look that
+// fails ends it, since that is more often a wrong URL than a busy server.
 func lookAtEvals(ctx context.Context, options *commandOptions, serverURL, token string, names []string, wait bool) ([]*jidokav1.GetEvalResponse, error) {
+	answered := false
 	for {
 		reports := make([]*jidokav1.GetEvalResponse, 0, len(names))
 		err := withEvalService(ctx, options, serverURL, token, func(client jidokav1connect.EvalServiceClient, plane controlPlane) error {
@@ -171,11 +174,18 @@ func lookAtEvals(ctx context.Context, options *commandOptions, serverURL, token 
 			}
 			return nil
 		})
-		if err != nil {
+		var failure *connect.Error
+		switch {
+		case err == nil:
+			answered = true
+			if !wait || !slices.ContainsFunc(reports, evalGoing) {
+				return reports, nil
+			}
+		case wait && answered && errors.As(err, &failure) &&
+			(failure.Code() == connect.CodeUnavailable || failure.Code() == connect.CodeDeadlineExceeded):
+			fmt.Fprintf(options.stderr, "jidoka: the control plane did not answer, so asking again in %s: %v\n", evalPollInterval, err)
+		default:
 			return nil, err
-		}
-		if !wait || !slices.ContainsFunc(reports, evalGoing) {
-			return reports, nil
 		}
 		select {
 		case <-ctx.Done():
