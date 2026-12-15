@@ -5,6 +5,8 @@ import type { JsonValue } from "@bufbuild/protobuf";
 export interface FixtureResponse {
   status?: number;
   body?: JsonValue;
+  // from names the scenario whose answers to this key's path it takes.
+  from?: string;
 }
 
 export interface Scenario {

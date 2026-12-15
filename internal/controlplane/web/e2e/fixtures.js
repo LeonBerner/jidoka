@@ -14,7 +14,8 @@
 // The key that names the most parameters and fields wins, and a key that names
 // none matches any request to its path. A scenario can extend another. A path
 // it answers replaces everything its base answers for that path, so one key
-// can fail every call to a procedure.
+// can fail every call to a procedure. A key answered with {"from": "<scenario>"}
+// takes every key that scenario answers its path with.
 import { readFileSync, readdirSync } from "node:fs";
 
 const fixtureDir = new URL("./fixtures/", import.meta.url);
@@ -26,13 +27,21 @@ export const now = "2026-06-01T12:00:00.000Z";
 export const scenarioNames = readdirSync(fixtureDir).filter(name => name.endsWith(".json")).map(name => name.slice(0, -".json".length)).sort();
 
 export function loadScenario(name, seen = []) {
-  if (seen.includes(name)) throw new Error(`fixture scenario ${[...seen, name].join(" -> ")} extends itself`);
+  if (seen.includes(name)) throw new Error(`fixture scenario ${[...seen, name].join(" -> ")} refers to itself`);
   if (!scenarioNames.includes(name)) throw new Error(`no fixture scenario ${name}; have ${scenarioNames.join(", ")}`);
   const scenario = JSON.parse(readFileSync(new URL(`${name}.json`, fixtureDir), "utf8"));
+  const own = Object.entries(scenario.responses).flatMap(([key, response]) => response.from ? borrow(key, loadScenario(response.from, [...seen, name])) : [[key, response]]);
   const base = scenario.extends ? loadScenario(scenario.extends, [...seen, name]).responses : {};
-  const answered = new Set(Object.keys(scenario.responses).map(routeOf));
+  const answered = new Set(own.map(([key]) => routeOf(key)));
   const inherited = Object.fromEntries(Object.entries(base).filter(([key]) => !answered.has(routeOf(key))));
-  return { name, description: scenario.description || "", responses: { ...inherited, ...scenario.responses } };
+  return { name, description: scenario.description || "", responses: { ...inherited, ...Object.fromEntries(own) } };
+}
+
+// borrow is every key another scenario answers the route of key with.
+function borrow(key, from) {
+  const keys = Object.entries(from.responses).filter(([theirs]) => routeOf(theirs) === routeOf(key));
+  if (!keys.length) throw new Error(`fixture scenario ${from.name} does not answer ${routeOf(key)}`);
+  return keys;
 }
 
 // isStream says a procedure answers with a stream of messages, not one. A
