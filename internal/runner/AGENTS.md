@@ -13,6 +13,13 @@ uses it.
 - `WarmStore` (`warm.go`): the warm workspaces a local or Docker runner keeps under
   `<data_directory>/warm/`, how a build clones, runs the setup through its runner kind and checks
   what it left, and the copy each run starts from.
+- The host half of the exchange, which the Docker, Kubernetes and E2B connectors share: `Spool`
+  (`spool.go`), the one writer of a run's `<data_directory>/runs/<id>/events.jsonl` when its steps
+  run elsewhere, `TailLines` (`tail.go`), which follows a growing event log line by line, and
+  `EndedState`, `MaxResultBytes` and `CheckTokenLasts`. Each connector keeps its own start, wait
+  and stop. A process that exits, a Pod polled through `kubectl` and an RPC stream share no shape,
+  so a port over them would hold each connector's whole flow. A new runner kind builds its
+  `Execute` from these parts and `RunInside`.
 
 ## Invariants
 
@@ -99,6 +106,11 @@ uses it.
   what a run wrote with `RemoveAll`, which makes each directory below the path writable first and
   changes nothing outside it, never with `os.RemoveAll` (`TestARunLeavesNothingItMadeReadOnly` in
   `internal/agentrunner`).
+- A spool keeps only whole JSON lines whose sequence follows the last one it kept, within
+  `MaxEventLineBytes` and `MaxEventLogBytes`. The control plane refuses a gap for good, and the
+  runner SDK stops at a line that is not JSON. A step can write into its own event log, so a
+  connector writes a run's events only through `Spool` (`spool_test.go`,
+  `TestOnlyTheNextEventReachesTheSpool` in `internal/kuberunner`).
 - Imports only runner-side modules and the shared kernel (`TestImportsFollowTheDependencyRule`).
 - A step that fails or times out after `checkout` saves a checkpoint, except in a merge gate run
   (`canCheckpointStep`). When the checkpoint cannot be saved, the failed step's error says the
