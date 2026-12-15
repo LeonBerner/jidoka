@@ -51,9 +51,9 @@ func TestEveryRouteRequiresAValidToken(t *testing.T) {
 		{http.MethodPost, "/mcp"},
 	} {
 		for _, token := range []string{"", "wrong"} {
-			response, body := f.call(t, route.method, route.path, token, struct{}{})
-			if response.StatusCode != http.StatusUnauthorized {
-				t.Fatalf("%s %s with %q = %d: %s", route.method, route.path, token, response.StatusCode, body)
+			response := f.call(t, route.method, route.path, token, struct{}{})
+			if response.Code != http.StatusUnauthorized {
+				t.Fatalf("%s %s with %q = %d: %s", route.method, route.path, token, response.Code, response.Body)
 			}
 		}
 	}
@@ -69,21 +69,6 @@ func (f *fixture) signInCookie(t *testing.T, token string) *http.Cookie {
 		t.Fatal("sign in returned no session cookie")
 	}
 	return cookie
-}
-
-func (f *fixture) withCookie(t *testing.T, method, path, value string) *http.Response {
-	t.Helper()
-	request, err := http.NewRequest(method, f.http.URL+path, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	request.AddCookie(&http.Cookie{Name: sessionCookie, Value: value})
-	response, err := f.http.Client().Do(request)
-	if err != nil {
-		t.Fatal(err)
-	}
-	response.Body.Close()
-	return response
 }
 
 func findCookie(response *http.Response) *http.Cookie {
@@ -107,12 +92,12 @@ func TestSignInSetsAnOpaqueSessionCookie(t *testing.T) {
 	if !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode || cookie.Secure || cookie.Path != "/" || cookie.Domain != "" || cookie.MaxAge != int(sessionMaxAge.Seconds()) {
 		t.Fatalf("cookie attributes = %+v", cookie)
 	}
-	if got := f.withCookie(t, http.MethodGet, listJobsPath, cookie.Value); got.StatusCode != http.StatusOK {
-		t.Fatalf("status = %d", got.StatusCode)
+	if got := f.call(t, http.MethodGet, listJobsPath, "", nil, cookie); got.Code != http.StatusOK {
+		t.Fatalf("status = %d", got.Code)
 	}
 	// Stuffing the raw bearer token directly into the session cookie must not work.
-	if got := f.withCookie(t, http.MethodGet, listJobsPath, f.token); got.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("raw token in cookie = %d, want 401", got.StatusCode)
+	if got := f.call(t, http.MethodGet, listJobsPath, "", nil, &http.Cookie{Name: sessionCookie, Value: f.token}); got.Code != http.StatusUnauthorized {
+		t.Fatalf("raw token in cookie = %d, want 401", got.Code)
 	}
 }
 
@@ -194,8 +179,8 @@ func TestSignOutClearsAndRevokesTheSession(t *testing.T) {
 		t.Fatalf("cookie = %+v", cookie)
 	}
 	// Reusing the revoked session cookie must fail.
-	if got := f.withCookie(t, http.MethodGet, listJobsPath, signedIn.Value); got.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("revoked session still worked: %d", got.StatusCode)
+	if got := f.call(t, http.MethodGet, listJobsPath, "", nil, signedIn); got.Code != http.StatusUnauthorized {
+		t.Fatalf("revoked session still worked: %d", got.Code)
 	}
 }
 
@@ -205,11 +190,11 @@ func TestRevokingATokenEndsItsSignIn(t *testing.T) {
 	if err := f.identity.RevokeToken(t.Context(), "runner-1"); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.withCookie(t, http.MethodGet, listJobsPath, signedIn.Value); got.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("status = %d", got.StatusCode)
+	if got := f.call(t, http.MethodGet, listJobsPath, "", nil, signedIn); got.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d", got.Code)
 	}
-	if response, _ := f.call(t, http.MethodGet, listJobsPath, f.token, nil); response.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("status = %d", response.StatusCode)
+	if response := f.call(t, http.MethodGet, listJobsPath, f.token, nil); response.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d", response.Code)
 	}
 }
 

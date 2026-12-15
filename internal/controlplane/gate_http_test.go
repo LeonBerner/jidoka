@@ -3,7 +3,6 @@ package controlplane
 import (
 	"bytes"
 	"encoding/json"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -85,31 +84,6 @@ func pauseJobAtGate(t *testing.T, f *fixture, key, details string) jobstore.Job 
 		t.Fatalf("job state = %q, want waiting", tk.State)
 	}
 	return tk
-}
-
-func (f *fixture) callRaw(t *testing.T, method, path, token, contentType string, body []byte) (*http.Response, []byte) {
-	t.Helper()
-	var reader io.Reader
-	if body != nil {
-		reader = bytes.NewReader(body)
-	}
-	req, err := http.NewRequest(method, f.http.URL+path, reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if contentType != "" {
-		req.Header.Set("Content-Type", contentType)
-	}
-	if token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
-	}
-	resp, err := f.http.Client().Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	data, _ := io.ReadAll(resp.Body)
-	return resp, data
 }
 
 type auditRecord struct {
@@ -205,9 +179,9 @@ func TestGateApproveAndDeny(t *testing.T) {
 	}
 
 	// Malformed JSON is INVALID_ARGUMENT.
-	resp, body := f.callRaw(t, http.MethodPost, "/api/jidoka.v1.JobService/ApproveGate", f.token, "application/json", []byte("{bad"))
-	if resp.StatusCode != http.StatusBadRequest {
-		t.Fatalf("malformed json = %d: %s, want 400", resp.StatusCode, body)
+	resp := f.call(t, http.MethodPost, "/api/jidoka.v1.JobService/ApproveGate", f.token, []byte("{bad"))
+	if resp.Code != http.StatusBadRequest {
+		t.Fatalf("malformed json = %d: %s, want 400", resp.Code, resp.Body)
 	}
 
 	// Approve waiting1 with a reason that is trimmed and cut to 1 KiB on a character boundary.
@@ -330,7 +304,7 @@ func TestGateRBACAndTokens(t *testing.T) {
 
 	makeWaiting := func(key string) string {
 		t.Helper()
-		rec := of.doReq(http.MethodPost, "/api/jidoka.v1.JobService/CreateJob", nil, runTok, map[string]any{
+		rec := of.call(t, http.MethodPost, "/api/jidoka.v1.JobService/CreateJob", runTok, map[string]any{
 			"key":        key,
 			"pipeline":   "default",
 			"repository": "owner/repo",
@@ -369,16 +343,16 @@ func TestGateRBACAndTokens(t *testing.T) {
 	id := makeWaiting("rbac-forbidden")
 	forbidden := map[string]string{"jobId": id}
 	for _, path := range []string{"/api/jidoka.v1.JobService/ApproveGate", "/api/jidoka.v1.JobService/DenyGate"} {
-		if code := of.doReq(http.MethodPost, path, nil, "", forbidden).Code; code != http.StatusUnauthorized {
+		if code := of.call(t, http.MethodPost, path, "", forbidden).Code; code != http.StatusUnauthorized {
 			t.Fatalf("unauth %s = %d, want 401", path, code)
 		}
-		if code := of.doReq(http.MethodPost, path, viewerCookie, "", forbidden).Code; code != http.StatusForbidden {
+		if code := of.call(t, http.MethodPost, path, "", forbidden, viewerCookie).Code; code != http.StatusForbidden {
 			t.Fatalf("viewer %s = %d, want 403", path, code)
 		}
-		if code := of.doReq(http.MethodPost, path, nil, readTok, forbidden).Code; code != http.StatusForbidden {
+		if code := of.call(t, http.MethodPost, path, readTok, forbidden).Code; code != http.StatusForbidden {
 			t.Fatalf("read token %s = %d, want 403", path, code)
 		}
-		if code := of.doReq(http.MethodPost, path, nil, runnerTok, forbidden).Code; code != http.StatusForbidden {
+		if code := of.call(t, http.MethodPost, path, runnerTok, forbidden).Code; code != http.StatusForbidden {
 			t.Fatalf("runner token %s = %d, want 403", path, code)
 		}
 	}
@@ -400,7 +374,7 @@ func TestGateRBACAndTokens(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			jobID := makeWaiting("rbac-" + tc.name)
-			rec := of.doReq(http.MethodPost, "/api/jidoka.v1.JobService/"+tc.procedure, tc.cookie, tc.bearer, map[string]string{"jobId": jobID, "reason": "ok"})
+			rec := of.call(t, http.MethodPost, "/api/jidoka.v1.JobService/"+tc.procedure, tc.bearer, map[string]string{"jobId": jobID, "reason": "ok"}, tc.cookie)
 			if rec.Code != http.StatusOK {
 				t.Fatalf("%s = %d: %s, want 200", tc.name, rec.Code, rec.Body.String())
 			}

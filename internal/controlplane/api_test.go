@@ -187,7 +187,8 @@ func TestIdentityServicesFollowTheAccessInTheContract(t *testing.T) {
 		access := methodAccess(method)
 		levels[access]++
 		for _, c := range callers {
-			response, body := f.call(t, http.MethodPost, procedureOf(method), c.token, map[string]any{})
+			response := f.call(t, http.MethodPost, procedureOf(method), c.token, map[string]any{})
+			body := response.Body.Bytes()
 			var reply struct {
 				Code    string `json:"code"`
 				Message string `json:"message"`
@@ -201,7 +202,7 @@ func TestIdentityServicesFollowTheAccessInTheContract(t *testing.T) {
 					t.Fatalf("%s as %s: %v: %s", method.FullName(), c.name, err, body)
 				}
 			}
-			if response.StatusCode == http.StatusOK && got != 0 {
+			if response.Code == http.StatusOK && got != 0 {
 				t.Fatalf("%s as %s: status 200 with code %v", method.FullName(), c.name, got)
 			}
 			switch access {
@@ -241,21 +242,25 @@ func TestIdentityServicesFollowTheAccessInTheContract(t *testing.T) {
 func TestProceduresAnswerPlainJSON(t *testing.T) {
 	f := newFixture(t)
 	f.queueRun(t)
-	response, body := f.callRaw(t, http.MethodGet, "/api/jidoka.v1.RunnerService/ListRunners?encoding=json&message=%7B%7D", f.token, "", nil)
-	if response.StatusCode != http.StatusOK || !strings.Contains(string(body), `"name":"runner-1"`) || !strings.Contains(string(body), `"lastContact"`) {
-		t.Fatalf("GET = %d: %s", response.StatusCode, body)
+	response := f.call(t, http.MethodGet, "/api/jidoka.v1.RunnerService/ListRunners?encoding=json&message=%7B%7D", f.token, nil)
+	body := response.Body.String()
+	if response.Code != http.StatusOK || !strings.Contains(body, `"name":"runner-1"`) || !strings.Contains(body, `"lastContact"`) {
+		t.Fatalf("GET = %d: %s", response.Code, body)
 	}
-	response, body = f.call(t, http.MethodPost, "/api/jidoka.v1.RunnerService/ListRunners", f.token, struct{}{})
-	if response.StatusCode != http.StatusOK || !strings.Contains(string(body), `"name":"runner-1"`) {
-		t.Fatalf("POST = %d: %s", response.StatusCode, body)
+	response = f.call(t, http.MethodPost, "/api/jidoka.v1.RunnerService/ListRunners", f.token, struct{}{})
+	body = response.Body.String()
+	if response.Code != http.StatusOK || !strings.Contains(body, `"name":"runner-1"`) {
+		t.Fatalf("POST = %d: %s", response.Code, body)
 	}
-	response, body = f.call(t, http.MethodPost, "/api/jidoka.v1.RunnerService/RemoveRunner", f.token, map[string]string{"name": "runner-1"})
-	if response.StatusCode != http.StatusBadRequest || !strings.Contains(string(body), `"failed_precondition"`) {
-		t.Fatalf("removing an online runner = %d: %s", response.StatusCode, body)
+	response = f.call(t, http.MethodPost, "/api/jidoka.v1.RunnerService/RemoveRunner", f.token, map[string]string{"name": "runner-1"})
+	body = response.Body.String()
+	if response.Code != http.StatusBadRequest || !strings.Contains(body, `"failed_precondition"`) {
+		t.Fatalf("removing an online runner = %d: %s", response.Code, body)
 	}
-	response, body = f.call(t, http.MethodPost, "/api/jidoka.v1.RunnerService/RemoveRunner", "", map[string]string{"name": "runner-1"})
-	if response.StatusCode != http.StatusUnauthorized || !strings.Contains(string(body), `"unauthenticated"`) {
-		t.Fatalf("unauthenticated = %d: %s", response.StatusCode, body)
+	response = f.call(t, http.MethodPost, "/api/jidoka.v1.RunnerService/RemoveRunner", "", map[string]string{"name": "runner-1"})
+	body = response.Body.String()
+	if response.Code != http.StatusUnauthorized || !strings.Contains(body, `"unauthenticated"`) {
+		t.Fatalf("unauthenticated = %d: %s", response.Code, body)
 	}
 }
 
@@ -272,9 +277,9 @@ func TestAPIRefusesWhatItDoesNotServe(t *testing.T) {
 		// cookie cannot change anything from a link or an image.
 		{"a GET of a method with side effects", http.MethodGet, "/api/jidoka.v1.RunnerService/RemoveRunner?encoding=json&message=%7B%22name%22%3A%22x%22%7D", http.StatusMethodNotAllowed},
 	} {
-		response, body := f.call(t, test.method, test.path, f.token, nil)
-		if response.StatusCode != test.want {
-			t.Errorf("%s = %d: %s", test.name, response.StatusCode, body)
+		response := f.call(t, test.method, test.path, f.token, nil)
+		if response.Code != test.want {
+			t.Errorf("%s = %d: %s", test.name, response.Code, response.Body)
 		}
 	}
 }
@@ -327,8 +332,8 @@ func TestAPICallsWithACookieMustBeSameOrigin(t *testing.T) {
 	if projects, err := f.server.factoryStore.Projects(t.Context()); err != nil || len(projects) != 0 {
 		t.Fatalf("projects = %v, err = %v", projects, err)
 	}
-	if got := f.withCookie(t, http.MethodGet, listJobsPath, cookie.Value); got.StatusCode != http.StatusOK {
-		t.Fatalf("the cookie no longer works: %d", got.StatusCode)
+	if got := f.call(t, http.MethodGet, listJobsPath, "", nil, cookie); got.Code != http.StatusOK {
+		t.Fatalf("the cookie no longer works: %d", got.Code)
 	}
 	if got := post("/api/jidoka.v1.RunnerService/RemoveRunner", `{"name":"nobody"}`, ""); got != http.StatusNotFound {
 		t.Errorf("a same-origin POST with the cookie = %d, want 404 (no such runner)", got)
@@ -339,8 +344,8 @@ func TestAPICallsWithACookieMustBeSameOrigin(t *testing.T) {
 func TestAPIRefusesABodyOverTheLimit(t *testing.T) {
 	f := newFixture(t)
 	body := `{"name":"` + strings.Repeat("x", maxRequestBytes) + `"}`
-	response, data := f.callRaw(t, http.MethodPost, "/api/jidoka.v1.RunnerService/RemoveRunner", f.token, "application/json", []byte(body))
-	if response.StatusCode != http.StatusTooManyRequests || !strings.Contains(string(data), "resource_exhausted") {
-		t.Fatalf("an oversized body = %d: %s", response.StatusCode, data)
+	response := f.call(t, http.MethodPost, "/api/jidoka.v1.RunnerService/RemoveRunner", f.token, []byte(body))
+	if response.Code != http.StatusTooManyRequests || !strings.Contains(response.Body.String(), "resource_exhausted") {
+		t.Fatalf("an oversized body = %d: %s", response.Code, response.Body)
 	}
 }

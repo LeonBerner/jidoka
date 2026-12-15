@@ -56,9 +56,9 @@ func TestTokensOnlyDoWhatTheirRoleAllows(t *testing.T) {
 		{"old token lists jobs", http.MethodPost, jobProcedure("ListJobs"), f.token, map[string]any{}, http.StatusOK},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			response, body := f.call(t, test.method, test.path, test.token, test.body)
-			if response.StatusCode != test.want {
-				t.Fatalf("status = %d, want %d: %s", response.StatusCode, test.want, body)
+			response := f.call(t, test.method, test.path, test.token, test.body)
+			if response.Code != test.want {
+				t.Fatalf("status = %d, want %d: %s", response.Code, test.want, response.Body)
 			}
 		})
 	}
@@ -162,9 +162,9 @@ func TestScopedTokensLimitHTTPRoutes(t *testing.T) {
 		{"operator signs in", http.MethodPost, "/api/jidoka.v1.IdentityService/SignIn", "", map[string]string{"token": operatorToken}, http.StatusOK},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			response, body := f.call(t, test.method, test.path, test.token, test.body)
-			if response.StatusCode != test.want {
-				t.Fatalf("status = %d, want %d: %s", response.StatusCode, test.want, body)
+			response := f.call(t, test.method, test.path, test.token, test.body)
+			if response.Code != test.want {
+				t.Fatalf("status = %d, want %d: %s", response.Code, test.want, response.Body)
 			}
 		})
 	}

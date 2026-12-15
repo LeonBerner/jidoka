@@ -41,9 +41,9 @@ func TestAFailureOnTheControlPlanesSideIsLoggedNotAnswered(t *testing.T) {
 	if _, err := db.Pool().ExecContext(t.Context(), `ALTER TABLE jobs RENAME TO jobs_moved`); err != nil {
 		t.Fatal(err)
 	}
-	response, body := f.call(t, http.MethodPost, jobProcedure("ListJobs"), operator, map[string]any{})
-	if response.StatusCode != http.StatusInternalServerError || strings.Contains(string(body), "jobs") || !strings.Contains(string(body), `"internal error"`) {
-		t.Fatalf("a failed call answered %d: %s", response.StatusCode, body)
+	response := f.call(t, http.MethodPost, jobProcedure("ListJobs"), operator, map[string]any{})
+	if body := response.Body.String(); response.Code != http.StatusInternalServerError || strings.Contains(body, "jobs") || !strings.Contains(body, `"internal error"`) {
+		t.Fatalf("a failed call answered %d: %s", response.Code, body)
 	}
 	if !strings.Contains(log.String(), "ListJobs") || !strings.Contains(log.String(), "jobs") {
 		t.Fatalf("log = %q, want the store's error", log.String())
@@ -54,9 +54,9 @@ func TestAFailureOnTheControlPlanesSideIsLoggedNotAnswered(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, path := range []string{jobProcedure("ListJobs"), "/mcp"} {
-		response, body = f.call(t, http.MethodPost, path, operator, map[string]any{})
-		if response.StatusCode != http.StatusInternalServerError || strings.Contains(string(body), "tokens") || !strings.Contains(string(body), "internal error") {
-			t.Fatalf("%s: a failed token check answered %d: %s", path, response.StatusCode, body)
+		response = f.call(t, http.MethodPost, path, operator, map[string]any{})
+		if body := response.Body.String(); response.Code != http.StatusInternalServerError || strings.Contains(body, "tokens") || !strings.Contains(body, "internal error") {
+			t.Fatalf("%s: a failed token check answered %d: %s", path, response.Code, body)
 		}
 	}
 	if !strings.Contains(log.String(), "tokens") {

@@ -120,8 +120,8 @@ func TestJobProceduresGetListAndCancel(t *testing.T) {
 	}
 
 	// Jobs never wait for a person's answer, so nothing takes one.
-	if response, _ := f.call(t, http.MethodPost, "/jidoka/jobs/"+created.Id+"/input", f.token, map[string]string{"text": "Postgres"}); response.StatusCode != http.StatusNotFound {
-		t.Fatalf("input: status = %d", response.StatusCode)
+	if response := f.call(t, http.MethodPost, "/jidoka/jobs/"+created.Id+"/input", f.token, map[string]string{"text": "Postgres"}); response.Code != http.StatusNotFound {
+		t.Fatalf("input: status = %d", response.Code)
 	}
 
 	cancelled, err := f.cancelJob(t, created.Id, f.token)

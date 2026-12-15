@@ -82,34 +82,50 @@ func testFactory() *factory.Factory {
 	return &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": {Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "true"}}}}}
 }
 
-func (f *fixture) call(t *testing.T, method, path, token string, body any) (*http.Response, []byte) {
+// curl makes one call to h as curl would: to an absolute url, with the body as
+// JSON, or as it is when it is []byte, a bearer token when token is set, and
+// each cookie that is not nil.
+func curl(t *testing.T, h http.Handler, method, url, token string, body any, cookies ...*http.Cookie) *httptest.ResponseRecorder {
 	t.Helper()
-	encoded, err := json.Marshal(body)
-	if err != nil {
-		t.Fatal(err)
+	var reader io.Reader
+	switch body := body.(type) {
+	case nil:
+	case []byte:
+		reader = bytes.NewReader(body)
+	default:
+		encoded, err := json.Marshal(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		reader = bytes.NewReader(encoded)
 	}
-	request, err := http.NewRequest(method, f.http.URL+path, bytes.NewReader(encoded))
-	if err != nil {
-		t.Fatal(err)
-	}
+	request := httptest.NewRequest(method, url, reader)
 	if body != nil {
 		request.Header.Set("Content-Type", "application/json")
 	}
 	if token != "" {
 		request.Header.Set("Authorization", "Bearer "+token)
 	}
-	response, err := f.http.Client().Do(request)
-	if err != nil {
-		t.Fatal(err)
+	for _, cookie := range cookies {
+		if cookie != nil {
+			request.AddCookie(cookie)
+		}
 	}
-	defer response.Body.Close()
-	data, _ := io.ReadAll(response.Body)
+	response := httptest.NewRecorder()
+	h.ServeHTTP(response, request)
+	return response
+}
+
+// call sends one call to the fixture's control plane.
+func (f *fixture) call(t *testing.T, method, path, token string, body any, cookies ...*http.Cookie) *httptest.ResponseRecorder {
+	t.Helper()
+	response := curl(t, f.http.Config.Handler, method, f.http.URL+path, token, body, cookies...)
 	// Serve's delivery loop wakes when a request commits. These tests do not run it, so
 	// run its pass here, after the answer is read.
 	if err := f.server.engine.Deliver(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	return response, data
+	return response
 }
 
 // advance takes one step of each job's workflow, as the leader does.
@@ -134,9 +150,9 @@ func (f *fixture) queueRun(t *testing.T) runnerv1.RunRequest {
 
 func TestHealthzIsOpenAndReturnsVersion(t *testing.T) {
 	f := newFixture(t)
-	response, body := f.call(t, http.MethodGet, "/healthz", "", nil)
-	if response.StatusCode != http.StatusOK || !strings.Contains(string(body), "v1.2.3") {
-		t.Fatalf("%d: %s", response.StatusCode, body)
+	response := f.call(t, http.MethodGet, "/healthz", "", nil)
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "v1.2.3") {
+		t.Fatalf("%d: %s", response.Code, response.Body)
 	}
 }
 
@@ -155,12 +171,12 @@ func TestNewRejectsMissingHandleAndUnknownDefaultPipeline(t *testing.T) {
 
 func TestStaticUIIsOpenAndHasSecurityHeaders(t *testing.T) {
 	f := newFixture(t)
-	response, body := f.call(t, http.MethodGet, "/", "", nil)
-	if response.StatusCode != http.StatusOK || !strings.Contains(string(body), `<div id="root">`) {
-		t.Fatalf("status = %d: %s", response.StatusCode, body)
+	response := f.call(t, http.MethodGet, "/", "", nil)
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `<div id="root">`) {
+		t.Fatalf("status = %d: %s", response.Code, response.Body)
 	}
-	if !strings.Contains(response.Header.Get("Content-Security-Policy"), "frame-ancestors 'none'") || response.Header.Get("X-Content-Type-Options") != "nosniff" {
-		t.Fatalf("headers = %v", response.Header)
+	if !strings.Contains(response.Header().Get("Content-Security-Policy"), "frame-ancestors 'none'") || response.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("headers = %v", response.Header())
 	}
 }
 
@@ -177,13 +193,13 @@ func TestAPIAnswersAreNeverStored(t *testing.T) {
 		{"MCP", "/mcp", ""},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			response, body := f.call(t, http.MethodPost, test.path, test.token, map[string]any{})
-			if got := response.Header.Get("Cache-Control"); got != "no-store" {
-				t.Fatalf("Cache-Control = %q (status %d: %s)", got, response.StatusCode, body)
+			response := f.call(t, http.MethodPost, test.path, test.token, map[string]any{})
+			if got := response.Header().Get("Cache-Control"); got != "no-store" {
+				t.Fatalf("Cache-Control = %q (status %d: %s)", got, response.Code, response.Body)
 			}
 		})
 	}
-	if response, _ := f.call(t, http.MethodGet, "/", "", nil); response.Header.Get("Cache-Control") == "no-store" {
+	if response := f.call(t, http.MethodGet, "/", "", nil); response.Header().Get("Cache-Control") == "no-store" {
 		t.Fatal("the web app's page is never stored")
 	}
 }

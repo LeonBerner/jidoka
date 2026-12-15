@@ -265,16 +265,8 @@ func TestRoleAllRejectedOnPublicDeploymentsWithWarning(t *testing.T) {
 	}
 
 	h := srv.Handler()
-	call := func(method, path, bearer string, body string) int {
-		req := httptest.NewRequest(method, path, bytes.NewBufferString(body))
-		req.Host = "jidoka.example.com"
-		if bearer != "" {
-			req.Header.Set("Authorization", "Bearer "+bearer)
-		}
-		req.Header.Set("Content-Type", "application/json")
-		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, req)
-		return rec.Code
+	call := func(method, path, bearer, body string) int {
+		return curl(t, h, method, "http://jidoka.example.com"+path, bearer, []byte(body)).Code
 	}
 
 	if code := call(http.MethodGet, listJobsPath, legacyToken, ""); code != http.StatusForbidden {
@@ -413,15 +405,6 @@ func TestReloadTreatsPublicURLTrustedProxiesAndAuthAsRestartOnly(t *testing.T) {
 	effective := srv.state().config
 	if effective.Server.PublicURL != "http://127.0.0.1:7331" || len(effective.Server.TrustedProxies) != 0 || effective.Auth.GitHub.Enabled || !effective.Auth.TokenSigninEnabled() {
 		t.Fatalf("restart-only auth/proxy settings leaked into effective config: %+v", effective)
-	}
-}
-
-func TestATypedRunnerTokenReachesTheRunnerProtocol(t *testing.T) {
-	f := newFixture(t)
-	runnerTok := f.newToken(t, "vm-2", identity.RoleRunner)
-	resp, _ := f.call(t, http.MethodPost, exchangePath, runnerTok, runnerv1.ExchangeRequest{})
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("runner exchange = %d, want 200", resp.StatusCode)
 	}
 }
 
