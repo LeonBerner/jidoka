@@ -334,7 +334,6 @@ func TestExecuteStreamsEventsLiveWhileContainerRuns(t *testing.T) {
 	c := Connector{
 		Config:       fixtureConfig(),
 		getenv:       func(k string) string { return map[string]string{"GH_TOKEN": "tok"}[k] },
-		tailInterval: 10 * time.Millisecond,
 		startContainer: func(_ []string, args ...string) (containerProcess, error) {
 			// Locate host exchange dir from -v <host>:/exchange:rw
 			var exchangeDir string
@@ -660,7 +659,7 @@ func TestExchangeReadsRejectSymlinksAndFIFOs(t *testing.T) {
 		}
 	})
 
-	t.Run("forwardEvents rejects escaping directory symlink", func(t *testing.T) {
+	t.Run("an event log read rejects an escaping directory symlink", func(t *testing.T) {
 		exchange := t.TempDir()
 		if err := os.Symlink(outside, filepath.Join(exchange, "runtime")); err != nil {
 			t.Fatal(err)
@@ -670,15 +669,12 @@ func TestExchangeReadsRejectSymlinksAndFIFOs(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer root.Close()
-		dst := filepath.Join(t.TempDir(), "events.jsonl")
-		var offset, written int64
-		forwardEvents(root, path.Join("runtime", "runs", fixtureRun, "events.jsonl"), dst, &offset, &written)
-		if _, err := os.Stat(dst); !os.IsNotExist(err) {
-			t.Fatalf("expected no forwarded events for escaping dir symlink, stat err=%v", err)
+		if _, _, err := openRegularFileInRoot(root, path.Join("runtime", "runs", fixtureRun, "events.jsonl")); err == nil {
+			t.Fatal("expected error for escaping dir symlink")
 		}
 	})
 
-	t.Run("forwardEvents rejects escaping file symlink and intra-root symlink", func(t *testing.T) {
+	t.Run("an event log read rejects escaping file symlink and intra-root symlink", func(t *testing.T) {
 		for _, tc := range []struct {
 			name   string
 			target string
@@ -717,17 +713,14 @@ func TestExchangeReadsRejectSymlinksAndFIFOs(t *testing.T) {
 					t.Fatal(err)
 				}
 				defer root.Close()
-				dst := filepath.Join(t.TempDir(), "events.jsonl")
-				var offset, written int64
-				forwardEvents(root, path.Join("runtime", "runs", fixtureRun, "events.jsonl"), dst, &offset, &written)
-				if _, err := os.Stat(dst); !os.IsNotExist(err) {
-					t.Fatalf("expected no forwarded events for %s, stat err=%v", tc.name, err)
+				if _, _, err := openRegularFileInRoot(root, path.Join("runtime", "runs", fixtureRun, "events.jsonl")); err == nil {
+					t.Fatalf("expected error for %s", tc.name)
 				}
 			})
 		}
 	})
 
-	t.Run("forwardEvents rejects FIFO without blocking", func(t *testing.T) {
+	t.Run("an event log read rejects FIFO without blocking", func(t *testing.T) {
 		exchange := t.TempDir()
 		evDir := filepath.Join(exchange, "runtime", "runs", fixtureRun)
 		if err := os.MkdirAll(evDir, 0o700); err != nil {
@@ -741,128 +734,18 @@ func TestExchangeReadsRejectSymlinksAndFIFOs(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer root.Close()
-		dst := filepath.Join(t.TempDir(), "events.jsonl")
-		done := make(chan struct{})
+		done := make(chan error, 1)
 		go func() {
-			var offset, written int64
-			forwardEvents(root, path.Join("runtime", "runs", fixtureRun, "events.jsonl"), dst, &offset, &written)
-			close(done)
+			_, _, err := openRegularFileInRoot(root, path.Join("runtime", "runs", fixtureRun, "events.jsonl"))
+			done <- err
 		}()
 		select {
-		case <-done:
+		case err := <-done:
+			if err == nil {
+				t.Fatal("expected error for FIFO event log")
+			}
 		case <-time.After(2 * time.Second):
-			t.Fatal("forwardEvents blocked on FIFO")
-		}
-		if _, err := os.Stat(dst); !os.IsNotExist(err) {
-			t.Fatalf("expected no forwarded events for FIFO, stat err=%v", err)
-		}
-	})
-}
-
-func TestForwardEventsBoundsOversizedAndNewlineFreeFiles(t *testing.T) {
-	t.Run("newline-free oversized file stops forwarding and saturates cap", func(t *testing.T) {
-		exchange := t.TempDir()
-		evDir := filepath.Join(exchange, "runtime", "runs", fixtureRun)
-		if err := os.MkdirAll(evDir, 0o700); err != nil {
-			t.Fatal(err)
-		}
-		evPath := filepath.Join(evDir, "events.jsonl")
-		// 2 MiB with no newline exceeds maxEventLineBytes (1 MiB).
-		if err := os.WriteFile(evPath, bytes.Repeat([]byte("a"), 2<<20), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		root, err := os.OpenRoot(exchange)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer root.Close()
-
-		dst := filepath.Join(t.TempDir(), "events.jsonl")
-		var offset, written int64
-		rel := path.Join("runtime", "runs", fixtureRun, "events.jsonl")
-		forwardEvents(root, rel, dst, &offset, &written)
-
-		if written != runner.MaxEventLogBytes {
-			t.Fatalf("written = %d, want saturated %d", written, runner.MaxEventLogBytes)
-		}
-		if _, err := os.Stat(dst); !os.IsNotExist(err) {
-			t.Fatalf("expected no output file for newline-free garbage, stat err=%v", err)
-		}
-	})
-
-	t.Run("oversized line saturates cap so later smaller lines cannot bypass it", func(t *testing.T) {
-		exchange := t.TempDir()
-		evDir := filepath.Join(exchange, "runtime", "runs", fixtureRun)
-		if err := os.MkdirAll(evDir, 0o700); err != nil {
-			t.Fatal(err)
-		}
-		evPath := filepath.Join(evDir, "events.jsonl")
-		line1 := `{"sequence":1,"type":"step.started","message":"ok"}` + "\n"                             // 52 bytes
-		line2 := `{"sequence":2,"type":"step.output","message":"` + strings.Repeat("x", 80) + `"}` + "\n" // > 100 bytes
-		line3 := `{"sequence":3,"type":"small"}` + "\n"                                                   // 31 bytes (would fit in 100-52=48)
-		if err := os.WriteFile(evPath, []byte(line1+line2+line3), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		root, err := os.OpenRoot(exchange)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer root.Close()
-
-		dst := filepath.Join(t.TempDir(), "events.jsonl")
-		const maxBytes = int64(100)
-		var offset, written int64
-		rel := path.Join("runtime", "runs", fixtureRun, "events.jsonl")
-		forwardEventsWithLimit(root, rel, dst, &offset, &written, maxBytes, maxEventLineBytes)
-		// Run a second tick to prove line3 does not bypass the saturated cap.
-		forwardEventsWithLimit(root, rel, dst, &offset, &written, maxBytes, maxEventLineBytes)
-
-		if written != maxBytes {
-			t.Fatalf("written = %d, want %d", written, maxBytes)
-		}
-		got, err := os.ReadFile(dst)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if string(got) != line1 {
-			t.Fatalf("forwarded = %q, want only %q", string(got), line1)
-		}
-	})
-
-	t.Run("incomplete trailing line within budget is forwarded once completed", func(t *testing.T) {
-		exchange := t.TempDir()
-		evDir := filepath.Join(exchange, "runtime", "runs", fixtureRun)
-		if err := os.MkdirAll(evDir, 0o700); err != nil {
-			t.Fatal(err)
-		}
-		evPath := filepath.Join(evDir, "events.jsonl")
-		full := `{"sequence":1,"type":"step.started"}` + "\n"
-		if err := os.WriteFile(evPath, []byte(full[:15]), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		root, err := os.OpenRoot(exchange)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer root.Close()
-
-		dst := filepath.Join(t.TempDir(), "events.jsonl")
-		var offset, written int64
-		rel := path.Join("runtime", "runs", fixtureRun, "events.jsonl")
-		forwardEventsWithLimit(root, rel, dst, &offset, &written, 200, maxEventLineBytes)
-		if offset != 0 || written != 0 {
-			t.Fatalf("partial line advanced offset=%d written=%d", offset, written)
-		}
-		if err := os.WriteFile(evPath, []byte(full), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		forwardEventsWithLimit(root, rel, dst, &offset, &written, 200, maxEventLineBytes)
-		got, err := os.ReadFile(dst)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if string(got) != full || offset != int64(len(full)) || written != int64(len(full)) {
-			t.Fatalf("got=%q offset=%d written=%d", string(got), offset, written)
+			t.Fatal("an event log read blocked on FIFO")
 		}
 	})
 }

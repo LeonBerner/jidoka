@@ -1,7 +1,6 @@
 package dockerrunner
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"crypto/sha256"
@@ -36,9 +35,7 @@ const (
 	cleanupTimeout        = 30 * time.Second
 	runtimeCheckTimeout   = 30 * time.Second
 	probeTimeout          = 30 * time.Second
-	defaultTailInterval   = 100 * time.Millisecond
 	maxResultBytes        = 1<<20 + 3*runnerv1.MaxPatchBytes
-	maxEventLineBytes     = 1 << 20
 	maxDiagnosticBytes    = 4096
 	defaultNonRootUID     = 1000
 	defaultNonRootGID     = 1000
@@ -104,7 +101,6 @@ type Connector struct {
 	hostEnv        func() []string
 	goos           string
 	user           func() (string, int, int)
-	tailInterval   time.Duration
 	setupAllowance time.Duration
 	cancelGrace    time.Duration
 }
@@ -574,9 +570,16 @@ func (c Connector) run(ctx context.Context, request runnerv1.RunRequest, dirs Ru
 	}
 	args, cmdEnv := runConnector.BuildRunArgs(containerName, dirs, token, user, warm)
 
-	relEvents := path.Join("runtime", "runs", request.RunID, "events.jsonl")
-	dstEvents := filepath.Join(dataDirectory, "runs", request.RunID, "events.jsonl")
-	stopTail := c.startEventTailer(exchangeRoot, relEvents, dstEvents)
+	// Activity is a display aid, so a spool that cannot open never fails the run.
+	stopTail := func() {}
+	if spool, err := runner.OpenSpool(filepath.Join(dataDirectory, "runs", request.RunID, "events.jsonl")); err == nil {
+		defer spool.Close()
+		events := path.Join("runtime", "runs", request.RunID, "events.jsonl")
+		stopTail = runner.TailLines(func() (*os.File, error) {
+			file, _, err := openRegularFileInRoot(exchangeRoot, events)
+			return file, err
+		}, spool)
+	}
 
 	proc, err := c.startRun(cmdEnv, args...)
 	if err != nil {
@@ -809,148 +812,6 @@ func readResultFile(exchangeRoot *os.Root, relPath string) (runner.RunResult, er
 		return runner.RunResult{}, err
 	}
 	return result, nil
-}
-
-// startEventTailer tails complete JSONL lines from relSrc inside exchangeRoot
-// and appends them to dst while the container runs. Calling the returned stop
-// function stops the background ticker and performs one final drain before
-// returning.
-func (c Connector) startEventTailer(exchangeRoot *os.Root, relSrc, dst string) func() {
-	interval := c.tailInterval
-	if interval <= 0 {
-		interval = defaultTailInterval
-	}
-	stopCh := make(chan struct{})
-	doneCh := make(chan struct{})
-	var offset, written int64
-	drain := func() {
-		forwardEvents(exchangeRoot, relSrc, dst, &offset, &written)
-	}
-	go func() {
-		defer close(doneCh)
-		ticker := time.NewTicker(interval)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-stopCh:
-				drain()
-				return
-			case <-ticker.C:
-				drain()
-			}
-		}
-	}()
-	var once sync.Once
-	return func() {
-		once.Do(func() {
-			close(stopCh)
-			<-doneCh
-		})
-	}
-}
-
-func forwardEvents(exchangeRoot *os.Root, relSrc, dst string, offset, written *int64) {
-	forwardEventsWithLimit(exchangeRoot, relSrc, dst, offset, written, runner.MaxEventLogBytes, maxEventLineBytes)
-}
-
-func forwardEventsWithLimit(exchangeRoot *os.Root, relSrc, dst string, offset, written *int64, maxBytes, maxLine int64) {
-	if *written >= maxBytes {
-		return
-	}
-	file, info, err := openRegularFileInRoot(exchangeRoot, relSrc)
-	if err != nil {
-		return
-	}
-	defer file.Close()
-	if info.Size() <= *offset {
-		return
-	}
-	if _, err := file.Seek(*offset, io.SeekStart); err != nil {
-		return
-	}
-	remaining := maxBytes - *written
-	limited := io.LimitReader(file, remaining+1)
-	reader := bufio.NewReaderSize(limited, 64<<10)
-	var batch bytes.Buffer
-	nextOffset := *offset
-	nextWritten := *written
-	capped := false
-	for {
-		lineBudget := maxBytes - nextWritten
-		if lineBudget <= 0 {
-			capped = true
-			break
-		}
-		if maxLine > 0 && lineBudget > maxLine {
-			lineBudget = maxLine
-		}
-		line, complete, exceeded := readBoundedLine(reader, lineBudget)
-		if exceeded {
-			capped = true
-			break
-		}
-		if !complete {
-			// Incomplete trailing line or EOF: retry on the next tick.
-			break
-		}
-		if !json.Valid(line) {
-			nextOffset += int64(len(line))
-			continue
-		}
-		if nextWritten+int64(len(line)) > maxBytes {
-			capped = true
-			break
-		}
-		batch.Write(line)
-		nextOffset += int64(len(line))
-		nextWritten += int64(len(line))
-		if nextWritten >= maxBytes {
-			capped = true
-			break
-		}
-	}
-	if batch.Len() == 0 {
-		*offset = nextOffset
-		if capped {
-			*written = maxBytes
-		}
-		return
-	}
-	if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
-		return
-	}
-	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
-	if err != nil {
-		return
-	}
-	n, writeErr := out.Write(batch.Bytes())
-	closeErr := out.Close()
-	if writeErr == nil && closeErr == nil && n == batch.Len() {
-		*offset = nextOffset
-		if capped {
-			*written = maxBytes
-		} else {
-			*written = nextWritten
-		}
-	}
-}
-
-func readBoundedLine(r *bufio.Reader, maxLen int64) (line []byte, complete bool, exceeded bool) {
-	for {
-		frag, err := r.ReadSlice('\n')
-		if int64(len(line))+int64(len(frag)) > maxLen {
-			return nil, false, true
-		}
-		line = append(line, frag...)
-		switch {
-		case err == nil:
-			return line, true, false
-		case errors.Is(err, bufio.ErrBufferFull):
-			continue
-		default:
-			return line, false, false
-		}
-	}
 }
 
 type limitedWriter struct {
