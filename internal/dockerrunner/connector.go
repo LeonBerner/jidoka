@@ -24,7 +24,6 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/githubapp"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
@@ -35,7 +34,6 @@ const (
 	cleanupTimeout        = 30 * time.Second
 	runtimeCheckTimeout   = 30 * time.Second
 	probeTimeout          = 30 * time.Second
-	maxResultBytes        = 1<<20 + 3*runnerv1.MaxPatchBytes
 	maxDiagnosticBytes    = 4096
 	defaultNonRootUID     = 1000
 	defaultNonRootGID     = 1000
@@ -427,16 +425,6 @@ func mergeEnv(base []string, overrides map[string]string) []string {
 	return env
 }
 
-func stateFor(ctx context.Context) runner.State {
-	switch {
-	case errors.Is(ctx.Err(), context.Canceled):
-		return runner.StateCancelled
-	case errors.Is(ctx.Err(), context.DeadlineExceeded):
-		return runner.StateTimedOut
-	}
-	return runner.StateFailed
-}
-
 // runTimeout is how long a run's steps may take together.
 func runTimeout(request runnerv1.RunRequest) time.Duration {
 	if timeout := time.Duration(request.TimeoutMillis) * time.Millisecond; timeout > 0 {
@@ -451,7 +439,7 @@ func runTimeout(request runnerv1.RunRequest) time.Duration {
 // run with Warm starts from a copy of its warm workspace.
 func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dataDirectory string) runner.RunResult {
 	failure := func(err error) runner.RunResult {
-		return runner.RunResult{State: stateFor(ctx), Error: err.Error()}
+		return runner.RunResult{State: runner.EndedState(ctx), Error: err.Error()}
 	}
 	if !runnerv1.ValidRunID(request.RunID) {
 		return failure(fmt.Errorf("invalid run ID %q", request.RunID))
@@ -461,10 +449,8 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 		return failure(err)
 	}
 	timeout := runTimeout(request)
-	// A container cannot ask the control plane for a new GitHub App token
-	// between steps, so the token it starts with must last the whole run.
-	if runner.ExpiringToken(request) && timeout > githubapp.TokenLifetime {
-		return failure(fmt.Errorf("the run timeout of %s is longer than the one GitHub App token a Docker run keeps, which lasts %s; set the pipeline's timeout or run_timeout to %s or less", timeout, githubapp.TokenLifetime, githubapp.TokenLifetime))
+	if err := runner.CheckTokenLasts(request, timeout, "a Docker run"); err != nil {
+		return failure(err)
 	}
 	token, err := runner.RunToken(request, c.getEnv("GH_TOKEN"))
 	if err != nil {
@@ -507,7 +493,7 @@ func (c Connector) startWarm(ctx context.Context, request runnerv1.RunRequest, t
 func (c Connector) runSetup(ctx context.Context, root string, setup runnerv1.RunRequest) runner.RunResult {
 	dirs, user, err := c.prepareRunDirs(root)
 	if err != nil {
-		return runner.RunResult{State: stateFor(ctx), Error: err.Error()}
+		return runner.RunResult{State: runner.EndedState(ctx), Error: err.Error()}
 	}
 	bare := c
 	bare.Env = nil
@@ -528,7 +514,7 @@ func (c Connector) owner() *syscall.Credential {
 // its environment, and streams its events to dataDirectory/runs/<id>.
 func (c Connector) run(ctx context.Context, request runnerv1.RunRequest, dirs RunDirs, user, token, warm, dataDirectory string) runner.RunResult {
 	failure := func(err error) runner.RunResult {
-		return runner.RunResult{State: stateFor(ctx), Error: err.Error()}
+		return runner.RunResult{State: runner.EndedState(ctx), Error: err.Error()}
 	}
 	timeout := runTimeout(request)
 	exchangeRoot, err := os.OpenRoot(dirs.Exchange)
@@ -622,7 +608,7 @@ func (c Connector) run(ctx context.Context, request runnerv1.RunRequest, dirs Ru
 		if rmErr != nil {
 			errText = strings.TrimSpace(errText + " " + rmErr.Error())
 		}
-		return runner.RunResult{State: stateFor(runCtx), Error: errText}
+		return runner.RunResult{State: runner.EndedState(runCtx), Error: errText}
 	}
 
 	stopTail()
@@ -646,7 +632,7 @@ func (c Connector) run(ctx context.Context, request runnerv1.RunRequest, dirs Ru
 	if rmErr != nil {
 		parts = append(parts, rmErr.Error())
 	}
-	return runner.RunResult{State: stateFor(runCtx), Error: strings.Join(parts, ": ")}
+	return runner.RunResult{State: runner.EndedState(runCtx), Error: strings.Join(parts, ": ")}
 }
 
 func (c Connector) prepareRunDirs(root string) (RunDirs, string, error) {
@@ -800,11 +786,11 @@ func readResultFile(exchangeRoot *os.Root, relPath string) (runner.RunResult, er
 		return runner.RunResult{}, err
 	}
 	defer file.Close()
-	body, err := io.ReadAll(io.LimitReader(file, maxResultBytes+1))
+	body, err := io.ReadAll(io.LimitReader(file, runner.MaxResultBytes+1))
 	if err != nil {
 		return runner.RunResult{}, err
 	}
-	if len(body) > maxResultBytes {
+	if len(body) > runner.MaxResultBytes {
 		return runner.RunResult{}, errors.New("sandbox result exceeds size limit")
 	}
 	var result runner.RunResult

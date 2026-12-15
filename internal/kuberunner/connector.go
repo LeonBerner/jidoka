@@ -16,7 +16,6 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/githubapp"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
@@ -84,21 +83,11 @@ func objectName(prefix, value string) string {
 	return prefix + hex.EncodeToString(sum[:12])
 }
 
-func stateFor(ctx context.Context) runner.State {
-	switch {
-	case errors.Is(ctx.Err(), context.Canceled):
-		return runner.StateCancelled
-	case errors.Is(ctx.Err(), context.DeadlineExceeded):
-		return runner.StateTimedOut
-	}
-	return runner.StateFailed
-}
-
 // Execute runs one request in its own Job and removes the Job afterwards.
 // Cancelling ctx stops the run.
 func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dataDirectory string) runner.RunResult {
 	failure := func(err error) runner.RunResult {
-		return runner.RunResult{State: stateFor(ctx), Error: err.Error()}
+		return runner.RunResult{State: runner.EndedState(ctx), Error: err.Error()}
 	}
 	if !runnerv1.ValidRunID(request.RunID) {
 		return failure(fmt.Errorf("invalid run ID %q", request.RunID))
@@ -110,17 +99,15 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 		return failure(err)
 	}
 	timeout := time.Duration(request.TimeoutMillis) * time.Millisecond
-	// The pod cannot ask for a new GitHub token, unlike a local runner between
-	// steps, so the token it starts with must last the whole run.
-	if runner.ExpiringToken(request) && timeout > githubapp.TokenLifetime {
-		return failure(fmt.Errorf("the run timeout of %s is longer than the one GitHub App token a Kubernetes run keeps, which lasts %s; set the pipeline's timeout or run_timeout to %s or less", timeout, githubapp.TokenLifetime, githubapp.TokenLifetime))
+	if err := runner.CheckTokenLasts(request, timeout, "a Kubernetes run"); err != nil {
+		return failure(err)
 	}
 	runContext, cancel := context.WithTimeout(ctx, timeout+setupAllowance)
 	defer cancel()
 	name := objectName("run-", request.RunID)
 	result, err := c.runJob(runContext, name, request, timeout, dataDirectory)
 	if err != nil {
-		result = runner.RunResult{State: stateFor(runContext), Error: err.Error()}
+		result = runner.RunResult{State: runner.EndedState(runContext), Error: err.Error()}
 	}
 	if err := c.deleteJob(name); err != nil {
 		result.Error = strings.TrimSpace(result.Error + " " + err.Error())
@@ -161,8 +148,7 @@ func (c Connector) runJob(ctx context.Context, name string, request runnerv1.Run
 	if err = c.awaitResult(ctx, pod, events); err != nil {
 		return result, fmt.Errorf("%w%s", err, c.prepareLog(ctx, pod))
 	}
-	// The result carries a saved patch and optional failure checkpoint, base64 in JSON, besides the rest.
-	body, err = c.command(ctx, nil, 1<<20+3*runnerv1.MaxPatchBytes, "exec", pod, "-c", "agent", "--", "cat", "/exchange/result.json")
+	body, err = c.command(ctx, nil, runner.MaxResultBytes, "exec", pod, "-c", "agent", "--", "cat", "/exchange/result.json")
 	if err != nil {
 		return result, err
 	}

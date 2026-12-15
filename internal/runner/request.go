@@ -1,10 +1,14 @@
 package runner
 
 import (
+	"context"
 	"errors"
+	"fmt"
+	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/githubapp"
 )
 
 // RunResult is what one run produced, on either runner type.
@@ -62,6 +66,29 @@ func ExpiringToken(request runnerv1.RunRequest) bool {
 	}
 	repo, err := forge.ParseRepo(request.Repository)
 	return err != nil || ForgeEndpoint(request, repo).Kind == forge.KindGitHub
+}
+
+// CheckTokenLasts refuses a run whose GitHub App token would expire before its
+// timeout. A container or sandbox cannot ask the control plane for a new token
+// between steps, so the one it starts with must last the whole run. run names
+// the kind of run, such as "a Docker run".
+func CheckTokenLasts(request runnerv1.RunRequest, timeout time.Duration, run string) error {
+	if ExpiringToken(request) && timeout > githubapp.TokenLifetime {
+		return fmt.Errorf("the run timeout of %s is longer than the one GitHub App token %s keeps, which lasts %s; set the pipeline's timeout or run_timeout to %s or less", timeout, run, githubapp.TokenLifetime, githubapp.TokenLifetime)
+	}
+	return nil
+}
+
+// EndedState is the state of a run that stopped early: cancelled or timed out
+// when ctx says so, and otherwise failed.
+func EndedState(ctx context.Context) State {
+	switch {
+	case errors.Is(ctx.Err(), context.Canceled):
+		return StateCancelled
+	case errors.Is(ctx.Err(), context.DeadlineExceeded):
+		return StateTimedOut
+	}
+	return StateFailed
 }
 
 // ErrNoForgeToken means a run has no token of its own and the runner has no

@@ -18,6 +18,10 @@ import (
 // runner SDK's 32 MiB response cap.
 const MaxRequestBytes = 16 << 20
 
+// MaxResultBytes bounds the result.json a connector reads back from a sandbox, which can carry a
+// saved patch and a failure checkpoint, base64 in JSON, besides the rest.
+const MaxResultBytes = 1<<20 + 3*runnerv1.MaxPatchBytes
+
 // ReadRequest decodes the request.json at path, refusing one over MaxRequestBytes.
 func ReadRequest(path string) (runnerv1.RunRequest, error) {
 	file, err := os.Open(path)

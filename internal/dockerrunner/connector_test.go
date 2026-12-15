@@ -332,8 +332,8 @@ func TestExecuteStreamsEventsLiveWhileContainerRuns(t *testing.T) {
 	eventWritten := make(chan struct{})
 
 	c := Connector{
-		Config:       fixtureConfig(),
-		getenv:       func(k string) string { return map[string]string{"GH_TOKEN": "tok"}[k] },
+		Config: fixtureConfig(),
+		getenv: func(k string) string { return map[string]string{"GH_TOKEN": "tok"}[k] },
 		startContainer: func(_ []string, args ...string) (containerProcess, error) {
 			// Locate host exchange dir from -v <host>:/exchange:rw
 			var exchangeDir string
