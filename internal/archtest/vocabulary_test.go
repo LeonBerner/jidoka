@@ -10,11 +10,10 @@ import (
 	"testing"
 )
 
-// allowedWords lists where the old names may stay. A migration records what
-// the schema was, an ADR names the code it replaced, and a changelog is a log
-// of the past. Everything else says job or pipeline.
+// allowedWords lists where the old names may stay. An ADR names the code it
+// replaced, and a changelog is a log of the past. Everything else says job or
+// pipeline.
 var allowedWords = []exemption{
-	{path: "internal/database/migrations/*/0000[1-4]_*.sql", why: "a migration is history: it creates the tables under their old names, then renames them"},
 	{path: "docs/adr/0001-modular-monolith.md", line: "`internal/" + banned[0] + "s` owns", why: "the context names the package this ADR splits up"},
 	{path: "docs/adr/0001-modular-monolith.md", line: "decided partly in `" + banned[0] + "s`", why: "the context names the package this ADR splits up"},
 	{path: "docs/adr/0001-modular-monolith.md", line: "/api/v1/" + banned[0] + "s/", why: "the context names the old route this ADR replaces"},
