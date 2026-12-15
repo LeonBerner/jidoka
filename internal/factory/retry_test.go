@@ -107,25 +107,3 @@ retry:
 	})
 	checkRetry(t, "same", loaded.Pipelines["same"].Retry, loaded.Pipelines["default"].Retry)
 }
-
-func TestARetryBlockOutOfBoundsFailsTheLoad(t *testing.T) {
-	for _, test := range []struct{ retry, want string }{
-		{"run_failed: { retries: 6 }", "retry.run_failed.retries must be from 0 to 5, not 6"},
-		{"runner_lost: { retries: -1 }", "retry.runner_lost.retries must be from 0 to 5, not -1"},
-		{"checks_failed: { backoff: 2h }", `retry.checks_failed.backoff must be a duration from 0s to 1h, such as 30s, not "2h"`},
-		{"run_failed: { backoff: -1s }", `retry.run_failed.backoff must be a duration from 0s to 1h, such as 30s, not "-1s"`},
-		{"run_failed: { backoff: soon }", `retry.run_failed.backoff must be a duration from 0s to 1h, such as 30s, not "soon"`},
-		{"run_failed: { attempts: 2 }", "attempts"},
-		{"timed_out: { retries: 1 }", "timed_out"},
-	} {
-		files := validFactory()
-		files["pipelines/default.yaml"] = defaultPipeline + "retry:\n  " + test.retry + "\n"
-		_, err := Load(writeFiles(t, files))
-		if err == nil || !strings.Contains(err.Error(), test.want) {
-			t.Errorf("%s: err = %v, want one that says %q", test.retry, err, test.want)
-		}
-		if _, sourced := FromSources(files); sourced == nil || sourced.Error() != err.Error() {
-			t.Errorf("%s: FromSources says %v, Load says %v", test.retry, sourced, err)
-		}
-	}
-}

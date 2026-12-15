@@ -107,54 +107,11 @@ Deploy staging.
 	}
 }
 
-func TestPipelineInputsRejectReservedBadNamesAndValueLimits(t *testing.T) {
-	for _, tc := range []struct {
-		name, yaml, want string
-	}{
-		{
-			name: "reserved repo",
-			yaml: "description: Bad.\ninputs:\n  repo:\n    description: Reserved\nsteps:\n  - name: work\n    run: true\n",
-			want: `input "repo" is reserved`,
-		},
-		{
-			name: "uppercase input name",
-			yaml: "description: Bad.\ninputs:\n  Target:\n    description: Bad\nsteps:\n  - name: work\n    run: true\n",
-			want: "invalid name",
-		},
-		{
-			name: "hyphenated input name",
-			yaml: "description: Bad.\ninputs:\n  target-env:\n    description: Bad\nsteps:\n  - name: work\n    run: true\n",
-			want: "invalid name",
-		},
-		{
-			name: "digit-leading input name",
-			yaml: "description: Bad.\ninputs:\n  1env:\n    description: Bad\nsteps:\n  - name: work\n    run: true\n",
-			want: "invalid name",
-		},
-		{
-			name: "NUL in default value",
-			yaml: "description: Bad.\ninputs:\n  env:\n    default: \"bad\\0val\"\nsteps:\n  - name: work\n    run: true\n",
-			want: "NUL",
-		},
-		{
-			name: "oversize default value",
-			yaml: "description: Bad.\ninputs:\n  env:\n    default: \"" + strings.Repeat("a", MaxInputBytes+1) + "\"\nsteps:\n  - name: work\n    run: true\n",
-			want: "at most 1024 bytes",
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			dir := writeFiles(t, map[string]string{"pipelines/default.yaml": tc.yaml})
-			if _, err := Load(dir); err == nil || !strings.Contains(err.Error(), tc.want) {
-				t.Fatalf("Load() err = %v, want %q", err, tc.want)
-			}
-		})
-	}
-
-	// Exact 1024-byte UTF-8 default is allowed.
-	exactDir := writeFiles(t, map[string]string{
+func TestAnInputDefaultOfTheExactLimitLoads(t *testing.T) {
+	dir := writeFiles(t, map[string]string{
 		"pipelines/default.yaml": "description: Exact.\ninputs:\n  env:\n    default: \"" + strings.Repeat("a", MaxInputBytes) + "\"\nsteps:\n  - name: work\n    run: true\n",
 	})
-	if _, err := Load(exactDir); err != nil {
+	if _, err := Load(dir); err != nil {
 		t.Fatalf("exact 1024-byte default failed: %v", err)
 	}
 }

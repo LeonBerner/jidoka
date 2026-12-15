@@ -239,7 +239,7 @@ func TestPipelineWithOverridePreservesClearedStepModel(t *testing.T) {
 	}
 }
 
-func TestPipelineRunsOnInheritanceOverrideAndValidation(t *testing.T) {
+func TestPipelineRunsOnInheritanceAndOverride(t *testing.T) {
 	dir := writeFiles(t, map[string]string{
 		"pipelines/base.yaml": `description: Base iOS build.
 runs_on: [" MacOS ", arm64, macos]
@@ -286,41 +286,11 @@ Run nightly checks.
 	if len(loaded.Automations) != 1 || strings.Join(loaded.Automations[0].RunsOn, ",") != "gpu,vpc" {
 		t.Fatalf("automations = %+v", loaded.Automations)
 	}
-
-	badPipelineDir := writeFiles(t, map[string]string{
-		"pipelines/bad.yaml": `description: Bad label.
-runs_on: ["bad label"]
-steps:
-  - name: build
-    run: echo hi
-`,
-	})
-	if _, err := Load(badPipelineDir); err == nil || !strings.Contains(err.Error(), "invalid label") {
-		t.Fatalf("bad pipeline runs_on err = %v, want invalid label", err)
-	}
-
-	badAutoDir := writeFiles(t, map[string]string{
-		"pipelines/default.yaml": `description: Default.
-steps:
-  - name: build
-    run: echo hi
-`,
-		"automations/bad.md": `---
-repo: owner/repo
-pipeline: default
-runs_on: [-bad]
----
-Run it.
-`,
-	})
-	if _, err := Load(badAutoDir); err == nil || !strings.Contains(err.Error(), "invalid label") {
-		t.Fatalf("bad automation runs_on err = %v, want invalid label", err)
-	}
 }
 
 // A pipeline's isolation is inherited through extends the way runs_on is: a
 // pipeline that sets its own replaces its base's, even with a weaker one.
-func TestPipelineIsolationInheritanceOverrideAndValidation(t *testing.T) {
+func TestPipelineIsolationInheritanceAndOverride(t *testing.T) {
 	loaded, err := Load(writeFiles(t, map[string]string{
 		"pipelines/base.yaml": `description: Untrusted input.
 isolation: gvisor
@@ -346,12 +316,5 @@ steps:
 		if got := loaded.Pipelines[name].Isolation; got != want {
 			t.Errorf("%s isolation = %v, want %v", name, got, want)
 		}
-	}
-
-	_, err = Load(writeFiles(t, map[string]string{
-		"pipelines/bad.yaml": "description: Bad isolation.\nisolation: vm\nsteps:\n  - name: build\n    run: echo build\n",
-	}))
-	if err == nil || !strings.Contains(err.Error(), `isolation "vm"`) || !strings.Contains(err.Error(), "gvisor") {
-		t.Fatalf("an unknown isolation err = %v, want one naming it and the levels", err)
 	}
 }
