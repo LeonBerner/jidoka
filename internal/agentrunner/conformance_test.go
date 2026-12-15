@@ -715,6 +715,75 @@ func TestConformance(t *testing.T) {
 			}
 		}},
 
+		// A run's own token reaches its steps, and no file in the runner's data
+		// directory holds it while the run goes on, request.json included. The
+		// run leaves no work directory behind.
+		conformanceCase{"a run's own token reaches its steps and no file", func(t *testing.T, executor Executor, _, data, output string) {
+			const token = "run-token-6b1d0c9e"
+			started, release := filepath.Join(output, "started"), filepath.Join(output, "release")
+			request := conformanceRequest(runnerv1.Step{Name: "use", Run: fmt.Sprintf(`printf %%s "$GH_TOKEN" > %q && while [ ! -f %q ]; do sleep 0.05; done`, started, release)})
+			request.ForgeToken = token
+			finished := make(chan runner.RunResult, 1)
+			go func() { finished <- executor.Execute(t.Context(), request) }()
+			for deadline := time.Now().Add(30 * time.Second); readFileOrEmpty(started) != token; time.Sleep(20 * time.Millisecond) {
+				select {
+				case result := <-finished:
+					t.Fatalf("the run ended before its step got the token: %+v", result)
+				default:
+				}
+				if time.Now().After(deadline) {
+					t.Fatalf("the step got GH_TOKEN %q, want the run's own", readFileOrEmpty(started))
+				}
+			}
+			_ = filepath.WalkDir(data, func(path string, entry fs.DirEntry, err error) error {
+				if err == nil && entry.Type().IsRegular() && strings.Contains(readFileOrEmpty(path), token) {
+					t.Errorf("%s holds the run's token", path)
+				}
+				return nil
+			})
+			if err := os.WriteFile(release, nil, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case result := <-finished:
+				if result.State != runner.StateSucceeded {
+					t.Fatalf("result = %+v", result)
+				}
+			case <-time.After(30 * time.Second):
+				t.Fatal("run did not finish after release")
+			}
+			if _, err := os.Stat(filepath.Join(data, "work", request.RunID)); !errors.Is(err, fs.ErrNotExist) {
+				t.Fatalf("the run left its work directory: %v", err)
+			}
+		}},
+
+		// A gate stops the run, and the whole result comes back through the
+		// runner kind: the gate and its details, the triggers before it and
+		// the checkpoint.
+		conformanceCase{"a gate pauses the run and its result comes back whole", func(t *testing.T, executor Executor, remote, _, _ string) {
+			request := conformanceRequest(
+				cloneStep(remote),
+				runnerv1.Step{Name: "staging", Run: `test "$JIDOKA_PARENT_JOB_ID" = j_parent && printf 'all smoke tests passed\n' > "$JIDOKA_DIR/smoke.md"`},
+				runnerv1.Step{Name: "notify", Trigger: &runnerv1.Trigger{Pipeline: "audit", Vars: map[string]string{"env": "staging"}}},
+				runnerv1.Step{Name: "approve-prod", Gate: &runnerv1.Gate{Message: "Promote to production?", Details: "smoke.md"}},
+				runnerv1.Step{Name: "prod", Run: "exit 99"},
+			)
+			request.ParentJobID = "j_parent"
+			result := executor.Execute(t.Context(), request)
+			if result.State != runner.StateWaiting || result.GateStep != "approve-prod" || result.GateDetails != "all smoke tests passed" {
+				t.Fatalf("result = %+v", result)
+			}
+			if len(result.Triggers) != 1 || result.Triggers[0].Step != "notify" || result.Triggers[0].Pipeline != "audit" || result.Triggers[0].Vars["env"] != "staging" {
+				t.Fatalf("triggers = %+v", result.Triggers)
+			}
+			if checkpoint := result.Checkpoint; checkpoint == nil || checkpoint.HeadSHA == "" || checkpoint.BaseSHA == "" || checkpoint.ControlFiles["smoke.md"] != "all smoke tests passed\n" {
+				t.Fatalf("checkpoint = %+v", result.Checkpoint)
+			}
+			if stages := result.Stages; len(stages) != 5 || stages[3].Kind != "gate" || stages[3].State != runnerv1.StageWaiting || stages[4].State != runnerv1.StageSkipped {
+				t.Fatalf("stages = %+v", result.Stages)
+			}
+		}},
+
 		conformanceCase{"failing step", func(t *testing.T, executor Executor, _, _, _ string) {
 			result := executor.Execute(t.Context(), conformanceRequest(
 				runnerv1.Step{Name: "work", Run: "echo broken >&2; exit 3"},
@@ -868,6 +937,12 @@ func TestConformance(t *testing.T) {
 			}
 		}},
 	)
+}
+
+// readFileOrEmpty is the file at path, or empty when it cannot be read.
+func readFileOrEmpty(path string) string {
+	body, _ := os.ReadFile(path)
+	return string(body)
 }
 
 // spooled reads the whole lines of a run's spool.
