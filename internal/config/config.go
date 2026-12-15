@@ -532,19 +532,11 @@ func checkTelemetry(telemetry Telemetry) (Telemetry, error) {
 // decodeFile rejects keys the target does not define and names each one, so an
 // old configuration fails at startup with the key to remove.
 func decodeFile(path string, target any) error {
-	if filepath.Ext(path) == ".toml" {
-		return tomlError(path)
-	}
 	body, err := readBoundedFile(path, maxConfigBytes)
 	if err != nil {
 		return fmt.Errorf("read config %q: %w", path, err)
 	}
 	return DecodeStrict(path, body, target)
-}
-
-// tomlError says how to move a file from before Jidoka read YAML.
-func tomlError(path string) error {
-	return fmt.Errorf("%s is TOML, and Jidoka now reads YAML. Rewrite it as %s", path, strings.TrimSuffix(path, ".toml")+".yaml")
 }
 
 var unknownField = regexp.MustCompile(`^line (\d+): field (\S+) not found in type`)
@@ -925,24 +917,9 @@ func defaultConfigPath(name string) (string, error) {
 		return "", fmt.Errorf("resolve %s: %w", name, err)
 	}
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
-		old := strings.TrimSuffix(path, ".yaml") + ".toml"
-		if _, err := os.Stat(old); err == nil {
-			return "", tomlError(old)
-		}
-		return "", missingConfigError(name, filepath.Dir(path))
+		return "", fmt.Errorf("no %s in %s. Run Jidoka from the directory that holds its configuration, create one there with jidoka init, or pass --config", name, filepath.Dir(path))
 	}
 	return path, nil
-}
-
-func missingConfigError(name, directory string) error {
-	message := fmt.Sprintf("no %s in %s. Run Jidoka from the directory that holds its configuration, create one there with jidoka init, or pass --config", name, directory)
-	if home, err := os.UserHomeDir(); err == nil {
-		old := filepath.Join(home, ".jidoka", strings.TrimSuffix(name, ".yaml")+".toml")
-		if _, err := os.Stat(old); err == nil {
-			message += fmt.Sprintf(". Older versions kept it in %s; move its files here and rewrite them as YAML", filepath.Dir(old))
-		}
-	}
-	return errors.New(message)
 }
 
 func expandHome(path string) (string, error) {

@@ -564,16 +564,9 @@ func TestCommandsReadConfigurationFromTheCurrentDirectory(t *testing.T) {
 
 func TestCommandsExplainAMissingConfiguration(t *testing.T) {
 	inTempDirectory(t)
-	old := filepath.Join(os.Getenv("HOME"), ".jidoka")
-	if err := os.MkdirAll(old, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(old, "config.toml"), nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
 	var stderr bytes.Buffer
 	exitCode := Execute(t.Context(), []string{"token", "create", "someone"}, strings.NewReader(""), &bytes.Buffer{}, &stderr, "test")
-	if exitCode == 0 || !strings.Contains(stderr.String(), "no config.yaml in") || !strings.Contains(stderr.String(), "jidoka init") || !strings.Contains(stderr.String(), "Older versions kept it in "+old) {
+	if exitCode == 0 || !strings.Contains(stderr.String(), "no config.yaml in") || !strings.Contains(stderr.String(), "jidoka init") {
 		t.Fatalf("exit code = %d, stderr = %q", exitCode, stderr.String())
 	}
 }

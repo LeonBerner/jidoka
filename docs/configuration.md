@@ -2,8 +2,7 @@
 
 There are three places to configure Jidoka: [factory files](factory.md), the control
 plane's `config.yaml` and each runner's `runner.yaml`. All of them are YAML. An unknown key
-stops startup and names the key and its line. A file left over in TOML stops startup too,
-and says to rewrite it as YAML.
+stops startup and names the key and its line.
 
 Jidoka reads `config.yaml` or `runner.yaml` from the current directory, or the file
 `--config` names. Keep that directory in git with the factory, and start Jidoka from it.
