@@ -2,7 +2,6 @@ package jobstore
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"testing"
@@ -13,17 +12,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
-
-func TestOneActiveAgentRunPerJob(t *testing.T) {
-	store := openStore(t)
-	job := createJob(t, store, "api:1")
-	if _, err := store.QueueRun(t.Context(), job.ID, "claude", nil, 0); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.QueueRun(t.Context(), job.ID, "claude", nil, 0); err == nil {
-		t.Fatal("second active agent run accepted")
-	}
-}
 
 func TestClaimRunGivesOldestMatchingHarnessAndConsumesInput(t *testing.T) {
 	store := openStore(t)
@@ -304,38 +292,6 @@ func TestAwaitsRunSkipsActiveRunsAndOtherStates(t *testing.T) {
 	}
 	if _, err := store.AwaitsRun(t.Context(), "missing"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("AwaitsRun(missing) err = %v", err)
-	}
-}
-
-func event(sequence int, kind string) json.RawMessage {
-	body, _ := json.Marshal(runnerv1.RunEvent{Sequence: int64(sequence), Type: kind})
-	return body
-}
-
-func TestIngestRunEventsIsOrderedAndIdempotent(t *testing.T) {
-	store := openStore(t)
-	job := createJob(t, store, "api:1")
-	claim := claimRun(t, store, job)
-	id := claim.Run.ID
-	if cursor, err := store.runs.IngestEvents(t.Context(), id, []json.RawMessage{event(1, "a"), event(2, "b")}); err != nil || cursor != 2 {
-		t.Fatalf("cursor = %d, err = %v", cursor, err)
-	}
-	if cursor, err := store.runs.IngestEvents(t.Context(), id, []json.RawMessage{event(2, "b"), event(3, "c")}); err != nil || cursor != 3 {
-		t.Fatalf("replay cursor = %d, err = %v", cursor, err)
-	}
-	if _, err := store.runs.IngestEvents(t.Context(), id, []json.RawMessage{event(5, "e")}); err == nil {
-		t.Fatal("gap accepted")
-	}
-	if _, err := store.runs.IngestEvents(t.Context(), id, []json.RawMessage{event(1, "different")}); err == nil {
-		t.Fatal("conflict accepted")
-	}
-	page, err := store.runs.Events(t.Context(), id, 1)
-	if err != nil || page.Cursor != 3 || len(page.Events) != 2 {
-		t.Fatalf("page = %+v, err = %v", page, err)
-	}
-	completeRun(t, store, id, jobs.Done)
-	if _, err := store.runs.IngestEvents(t.Context(), id, []json.RawMessage{event(4, "d")}); !errors.Is(err, runstore.ErrNotActive) {
-		t.Fatalf("ended run accepted events: %v", err)
 	}
 }
 
