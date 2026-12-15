@@ -427,7 +427,7 @@ How triggers work:
 - **Syntax rules:** `trigger` is mutually exclusive with `run`, `agent`, and `gate`, and cannot set
   `timeout`, `idle_timeout`, `harness`, or `model`.
 - **What the child job receives:** Each triggered child job inherits the parent's `repo` and
-  initial `prompt`, records `source: trigger` and `parent_id` (plus `source_url` linking to the
+  initial `prompt`, records `source: trigger` and `parent_job_id` (plus `source_url` linking to the
   parent job when `server.public_url` is set), and receives any parent `vars` whose names are
   declared in the child pipeline's `inputs:`, overlaid with the trigger's explicit `vars:`. Steps in
   the child job receive:
