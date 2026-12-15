@@ -55,8 +55,8 @@ func handedOverOn(t *testing.T, e *Engine, autoMerge bool, request *runnerv1.Shi
 	completion.Ship = request
 	if e.Factory.Pipelines["default"].MergeGateRun != "" {
 		handOver(t, e, run, completion)
-	} else if err := e.Complete(t.Context(), run.RunID, completion); err != nil {
-		t.Fatal(err)
+	} else {
+		complete(t, e, run.RunID, completion)
 	}
 	// Reading the head the merge gate run judges is not a look at the pull
 	// request's checks, so the test counts looks from here.
@@ -68,16 +68,12 @@ func handedOverOn(t *testing.T, e *Engine, autoMerge bool, request *runnerv1.Shi
 // merge gate run to a runner and ends it with completion.
 func handOver(t *testing.T, e *Engine, run *runnerv1.RunRequest, completion runnerv1.Completion) *runnerv1.RunRequest {
 	t.Helper()
-	if err := e.Complete(t.Context(), run.RunID, succeed(runnerv1.OutcomeNoChange, "Opened a pull request.")); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, run.RunID, succeed(runnerv1.OutcomeNoChange, "Opened a pull request."))
 	gate := assignRun(t, e)
 	if gate.HeadSHA == "" {
 		t.Fatalf("run %s is not a merge gate run: %+v", gate.RunID, gate)
 	}
-	if err := e.Complete(t.Context(), gate.RunID, completion); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, gate.RunID, completion)
 	return gate
 }
 

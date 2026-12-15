@@ -54,7 +54,7 @@ func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 		Patch:        []byte("From abc\nSubject: [PATCH] Fix\n"),
 		ControlFiles: map[string]string{"assumptions.md": "Small change.\n"},
 	}
-	if err := e.Complete(t.Context(), req1.RunID, runnerv1.Completion{
+	complete(t, e, req1.RunID, runnerv1.Completion{
 		State:      string(runs.Failed),
 		Error:      "step review: exit 1",
 		FailedStep: "review",
@@ -64,9 +64,7 @@ func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 			{Name: "implement", Kind: "step", State: "succeeded"},
 			{Name: "review", Kind: "step", State: "failed", Error: "exit 1"},
 		},
-	}); err != nil {
-		t.Fatal(err)
-	}
+	})
 
 	// Resume from review -> Assign returns ResumeFromStep and saved Checkpoint.
 	if _, err := e.Store.RerunFromStep(t.Context(), job.ID, "alice", "review"); err != nil {
@@ -85,9 +83,7 @@ func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 	}
 
 	// If runner is lost (RunInterrupted), the automatic retry still carries ResumeFromStep and Checkpoint.
-	if err := e.Complete(t.Context(), req2.RunID, runnerv1.Completion{State: string(runs.Cancelled)}); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, req2.RunID, runnerv1.Completion{State: string(runs.Cancelled)})
 	later(e, time.Minute)
 	queueRuns(t, e)
 	req3, err := e.Assign(t.Context(), "runner-2", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
@@ -99,9 +95,7 @@ func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 	}
 
 	// Fail req3 without checkpoint -> full Rerun starts from scratch without checkpoint.
-	if err := e.Complete(t.Context(), req3.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "boom"}); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, req3.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "boom"})
 	if _, err := e.Store.Rerun(t.Context(), job.ID, "alice"); err != nil {
 		t.Fatal(err)
 	}

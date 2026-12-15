@@ -156,24 +156,18 @@ func claim(t *testing.T, e *Engine) *runnerv1.RunRequest {
 // gate run its workflow queues next, with completion.
 func handsOver(t *testing.T, e *Engine, completion runnerv1.Completion) {
 	t.Helper()
-	if err := e.Complete(t.Context(), claim(t, e).RunID, succeed(runnerv1.OutcomeNoChange, "Opened a pull request.")); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, claim(t, e).RunID, succeed(runnerv1.OutcomeNoChange, "Opened a pull request."))
 	gate := claim(t, e)
 	if gate.HeadSHA == "" {
 		t.Fatalf("run %s is not a merge gate run", gate.RunID)
 	}
-	if err := e.Complete(t.Context(), gate.RunID, completion); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, gate.RunID, completion)
 }
 
 func pauseAtTheGate(t *testing.T, e *Engine, run *runnerv1.RunRequest) {
 	t.Helper()
 	checkpoint := &runnerv1.Checkpoint{FailedStep: "approve", HeadSHA: "abc123", BaseRef: "origin/main"}
-	if err := e.Complete(t.Context(), run.RunID, runnerv1.Completion{State: string(runs.Waiting), GateStep: "approve", Checkpoint: checkpoint}); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, run.RunID, runnerv1.Completion{State: string(runs.Waiting), GateStep: "approve", Checkpoint: checkpoint})
 	if got := state(t, e, run.JobID); got != jobs.Waiting {
 		t.Fatalf("state = %s, want waiting", got)
 	}
@@ -264,9 +258,7 @@ func TestADurableJobWaitsAtAGateUntilAPersonApproves(t *testing.T) {
 	if resumed.JobID != job.ID || resumed.ResumeFromStep != "work" {
 		t.Fatalf("resumed run = %+v", resumed)
 	}
-	if err := e.Complete(t.Context(), resumed.RunID, succeed(runnerv1.OutcomeNoChange, "Done.")); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, resumed.RunID, succeed(runnerv1.OutcomeNoChange, "Done."))
 	reaches(t, e, job.ID, jobs.Done)
 	ends(t, d, job.ID)
 	if workflows := workflowsOf(t, d, job.ID); len(workflows) != 1 {

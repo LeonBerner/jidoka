@@ -160,9 +160,7 @@ func TestARunClaimedJustBeforeItsQueueTimeoutRunsOn(t *testing.T) {
 	if got := state(t, e, job.ID); got != jobs.Working {
 		t.Fatalf("job = %s, want working", got)
 	}
-	if err := e.Complete(t.Context(), request.RunID, succeed(runnerv1.OutcomeNoChange, "Done.")); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, request.RunID, succeed(runnerv1.OutcomeNoChange, "Done."))
 	if got := state(t, e, job.ID); got != jobs.Done {
 		t.Fatalf("job = %s, want done", got)
 	}
@@ -196,9 +194,7 @@ func TestAClaimAndAQueueTimeoutAtOnceHaveOneWinner(t *testing.T) {
 		switch {
 		case request != nil && request.RunID == run.ID && run.Status == runs.Running && got == jobs.Working:
 			outcomes["claimed"]++
-			if err := e.Complete(t.Context(), request.RunID, succeed(runnerv1.OutcomeNoChange, "Done.")); err != nil {
-				t.Fatal(err)
-			}
+			complete(t, e, request.RunID, succeed(runnerv1.OutcomeNoChange, "Done."))
 		case request == nil && run.Status == runs.Cancelled && got == jobs.Failed:
 			outcomes["timed out"]++
 		default:
@@ -231,9 +227,7 @@ func TestEveryKindOfRunHasAQueueTimeout(t *testing.T) {
 		}},
 		{"a rerun", func(t *testing.T, e *Engine, _ *time.Time) string {
 			job := newJob(t, e, "api")
-			if err := e.Complete(t.Context(), assignRun(t, e).RunID, succeed(runnerv1.OutcomeNoChange, "Done.")); err != nil {
-				t.Fatal(err)
-			}
+			complete(t, e, assignRun(t, e).RunID, succeed(runnerv1.OutcomeNoChange, "Done."))
 			if _, err := e.Store.Rerun(t.Context(), job.ID, "alice"); err != nil {
 				t.Fatal(err)
 			}
@@ -243,9 +237,7 @@ func TestEveryKindOfRunHasAQueueTimeout(t *testing.T) {
 		{"a resumed run", func(t *testing.T, e *Engine, _ *time.Time) string {
 			job := newJob(t, e, "api")
 			failed := runnerv1.Completion{State: string(runs.Failed), Error: "exit 1", FailedStep: "work", Checkpoint: &runnerv1.Checkpoint{FailedStep: "work", HeadSHA: "abc123", BaseRef: "origin/main"}}
-			if err := e.Complete(t.Context(), assignRun(t, e).RunID, failed); err != nil {
-				t.Fatal(err)
-			}
+			complete(t, e, assignRun(t, e).RunID, failed)
 			if _, err := e.Store.RerunFromStep(t.Context(), job.ID, "alice", "work"); err != nil {
 				t.Fatal(err)
 			}

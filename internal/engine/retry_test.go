@@ -34,17 +34,13 @@ func every(retries int, backoff time.Duration) factory.RetryPolicy {
 // failRun ends a run whose step failed.
 func failRun(t *testing.T, e *Engine, run *runnerv1.RunRequest) {
 	t.Helper()
-	if err := e.Complete(t.Context(), run.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "exit status 1"}); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, run.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "exit status 1"})
 }
 
 // loseRunner ends a run its runner stopped by itself, as one whose runner was lost.
 func loseRunner(t *testing.T, e *Engine, run *runnerv1.RunRequest) {
 	t.Helper()
-	if err := e.Complete(t.Context(), run.RunID, runnerv1.Completion{State: string(runs.Cancelled)}); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, run.RunID, runnerv1.Completion{State: string(runs.Cancelled)})
 }
 
 // noRunQueued checks that advancing the working jobs queues no run for a runner to take.

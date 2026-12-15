@@ -28,9 +28,7 @@ func withPR(e *Engine) {
 func prReady(t *testing.T, e *Engine, job jobstore.Job) {
 	t.Helper()
 	request := assignRun(t, e)
-	if err := e.Complete(t.Context(), request.RunID, succeed("pr_ready", "Opened")); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, request.RunID, succeed("pr_ready", "Opened"))
 	if got := state(t, e, job.ID); got != jobs.PRReady {
 		t.Fatalf("state = %s", got)
 	}
@@ -84,9 +82,7 @@ func TestAReplyDuringARunStartsTheNextRunOnceItEnds(t *testing.T) {
 	if _, err := e.Store.Reply(t.Context(), job.ID, "alice", []jobs.Comment{{Body: "Also this"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.Complete(t.Context(), request.RunID, succeed("pr_ready", "Opened")); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, request.RunID, succeed("pr_ready", "Opened"))
 	if got := state(t, e, job.ID); got != jobs.Working {
 		t.Fatalf("state = %s", got)
 	}

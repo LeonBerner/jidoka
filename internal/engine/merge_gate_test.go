@@ -34,9 +34,7 @@ func judgedPull(e *Engine) *forgetest.Pull {
 // opened ends run as a run that opened the job's pull request.
 func opened(t *testing.T, e *Engine, run *runnerv1.RunRequest) {
 	t.Helper()
-	if err := e.Complete(t.Context(), run.RunID, succeed(runnerv1.OutcomeNoChange, "Opened a pull request.")); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, run.RunID, succeed(runnerv1.OutcomeNoChange, "Opened a pull request."))
 }
 
 // The run that opens a pull request carries out the steps before the merge
@@ -91,16 +89,12 @@ func TestOnlyTheMergeGateRunHandsAPullRequestOver(t *testing.T) {
 	first := assignRun(t, e)
 	reported := succeed(runnerv1.OutcomeNoChange, "Opened a pull request.")
 	reported.Ship = &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"}
-	if err := e.Complete(t.Context(), first.RunID, reported); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, first.RunID, reported)
 	if got := jobOf(t, e, job.ID); got.State != jobs.Working || got.Shipping != "" {
 		t.Fatalf("job = %+v, want the merge gate run next and nothing shipping", got)
 	}
 	gate := assignRun(t, e)
-	if err := e.Complete(t.Context(), gate.RunID, reported); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, gate.RunID, reported)
 	checkPRs(t, e)
 	if got := jobOf(t, e, job.ID); got.State != jobs.Done || len(pull.Merged) != 1 || pull.Merged[0] != "sha1" {
 		t.Fatalf("job = %+v, merged %v; want sha1 merged from the merge gate run's hand-off", got, pull.Merged)
@@ -119,9 +113,7 @@ func TestAHandOverOfAnotherHeadIsHeld(t *testing.T) {
 	pull.PR.HeadSHA = "sha2"
 	handed := succeed(runnerv1.OutcomeNoChange, "Merges once its checks pass.")
 	handed.Ship = &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha2"}
-	if err := e.Complete(t.Context(), gate.RunID, handed); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, gate.RunID, handed)
 	var watch ship.Watch
 	if err := json.Unmarshal([]byte(jobOf(t, e, job.ID).Shipping), &watch); err != nil {
 		t.Fatal(err)
@@ -144,9 +136,7 @@ func TestAFailedMergeGateRunKeepsNoCheckpoint(t *testing.T) {
 	opened(t, e, assignRun(t, e))
 	gate := assignRun(t, e)
 	failed := runnerv1.Completion{State: string(runs.Failed), Error: "step merge: exit 1", FailedStep: "merge", Checkpoint: &runnerv1.Checkpoint{FailedStep: "merge", ControlFiles: map[string]string{"merge-gate.json": "{}"}}}
-	if err := e.Complete(t.Context(), gate.RunID, failed); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, gate.RunID, failed)
 	if got := jobOf(t, e, job.ID); got.State != jobs.Failed || got.MergeGateHead != "" {
 		t.Fatalf("job = %+v, want failed", got)
 	}
@@ -169,9 +159,7 @@ func TestAReplyToAJobThatWaitsForItsMergeGateRunIsWorkedOnAfterIt(t *testing.T) 
 	if gate.HeadSHA != "sha1" {
 		t.Fatalf("run %+v, want the merge gate run", gate)
 	}
-	if err := e.Complete(t.Context(), gate.RunID, succeed(runnerv1.OutcomeNoChange, "Left open.")); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, gate.RunID, succeed(runnerv1.OutcomeNoChange, "Left open."))
 	next := assignRun(t, e)
 	if next.HeadSHA != "" || stepList(next) != "checkout work" || !strings.Contains(next.Prompt, "Also this") {
 		t.Fatalf("next run = %s at %q, prompt %q; want a run from the first step with the reply", stepList(next), next.HeadSHA, next.Prompt)
@@ -200,18 +188,14 @@ func TestARunStartsOnlyTheTriggersOfItsOwnSteps(t *testing.T) {
 	first := assignRun(t, e)
 	opening := succeed(runnerv1.OutcomeNoChange, "Opened a pull request.")
 	opening.Triggers = both
-	if err := e.Complete(t.Context(), first.RunID, opening); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, first.RunID, opening)
 	gate := assignRun(t, e)
 	if gate.HeadSHA != "sha1" {
 		t.Fatalf("run %+v, want the merge gate run", gate)
 	}
 	judged := succeed(runnerv1.OutcomeNoChange, "Left open.")
 	judged.Triggers = both
-	if err := e.Complete(t.Context(), gate.RunID, judged); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, gate.RunID, judged)
 	if err := e.Deliver(t.Context()); err != nil {
 		t.Fatal(err)
 	}

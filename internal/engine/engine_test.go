@@ -116,6 +116,14 @@ func assignRun(t *testing.T, e *Engine) *runnerv1.RunRequest {
 	return request
 }
 
+// complete ends a run with completion, which the engine must accept.
+func complete(t *testing.T, e *Engine, runID string, completion runnerv1.Completion) {
+	t.Helper()
+	if err := e.Complete(t.Context(), runID, completion); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // testPipeline checks out and works. A pull request it opens waits for a person.
 func testPipeline() factory.Pipeline {
 	return factory.Pipeline{Name: "default", Steps: []runnerv1.Step{{Name: "checkout", Run: "gh repo clone", TimeoutMillis: 1000}, {Name: "work", Run: "claude -p"}}}
@@ -386,9 +394,7 @@ func TestReportIsLabelledWithWhatThePullRequestReached(t *testing.T) {
 		fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) { return test.pr, nil }
 		job := newJob(t, e, "api")
 		request := assignRun(t, e)
-		if err := e.Complete(t.Context(), request.RunID, succeed("no_change", "Done")); err != nil {
-			t.Fatal(err)
-		}
+		complete(t, e, request.RunID, succeed("no_change", "Done"))
 		entries, err := e.Store.Entries(t.Context(), job.ID)
 		if err != nil {
 			t.Fatal(err)
@@ -439,9 +445,7 @@ func TestReportRows(t *testing.T) {
 			fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) { return test.pr, nil }
 			job := newJob(t, e, "api")
 			request := assignRun(t, e)
-			if err := e.Complete(t.Context(), request.RunID, test.completion); err != nil {
-				t.Fatal(err)
-			}
+			complete(t, e, request.RunID, test.completion)
 			got, _ := e.Store.Job(t.Context(), job.ID)
 			if got.State != test.want {
 				t.Fatalf("state = %s, want %s", got.State, test.want)
@@ -467,9 +471,7 @@ func TestAutomationNeverWaitsForAPerson(t *testing.T) {
 		e := newEngine(t)
 		job := newJob(t, e, "schedule:nightly")
 		request := assignRun(t, e)
-		if err := e.Complete(t.Context(), request.RunID, completion); err != nil {
-			t.Fatal(err)
-		}
+		complete(t, e, request.RunID, completion)
 		if got := state(t, e, job.ID); got != jobs.Failed {
 			t.Fatalf("%+v: state = %s", completion, got)
 		}
@@ -483,9 +485,7 @@ func TestAFailedRunWithAPatchSaysHowToRecoverTheChange(t *testing.T) {
 	job := newJob(t, e, "api")
 	request := assignRun(t, e)
 	completion := runnerv1.Completion{State: string(runs.Failed), Error: "step publish: GitHub rejected the push", Patch: []byte("Subject: [PATCH] Use Postgres\n")}
-	if err := e.Complete(t.Context(), request.RunID, completion); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, request.RunID, completion)
 	want := "The run ended without a report: step publish: GitHub rejected the push. " + jobs.PatchSaved
 	if message := lastMessage(t, e, job.ID); message != want {
 		t.Fatalf("message = %q\nwant %q", message, want)
@@ -527,9 +527,7 @@ func TestCompleteRejectsUnknownStateAndInactiveRuns(t *testing.T) {
 	if err := e.Complete(t.Context(), request.RunID, runnerv1.Completion{State: "exploded"}); !errors.Is(err, ErrInvalidCompletion) {
 		t.Fatalf("error = %v", err)
 	}
-	if err := e.Complete(t.Context(), request.RunID, succeed("no_change", "Done")); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, request.RunID, succeed("no_change", "Done"))
 	if err := e.Complete(t.Context(), request.RunID, succeed("no_change", "Done")); !errors.Is(err, runstore.ErrNotActive) {
 		t.Fatalf("error = %v", err)
 	}
@@ -553,9 +551,7 @@ func TestPRLookupFailureLeavesRunActiveSoRunnerRetries(t *testing.T) {
 	if got := state(t, e, job.ID); got != jobs.Working {
 		t.Fatalf("state = %s", got)
 	}
-	if err := e.Complete(t.Context(), request.RunID, succeed("no_change", "Done")); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, request.RunID, succeed("no_change", "Done"))
 	if got := state(t, e, job.ID); got != jobs.Done {
 		t.Fatalf("state = %s", got)
 	}
@@ -565,9 +561,7 @@ func TestStoppedRunnerRequeuesWithoutBotheringAPerson(t *testing.T) {
 	e := newEngine(t)
 	job := newJob(t, e, "api")
 	first := assignRun(t, e)
-	if err := e.Complete(t.Context(), first.RunID, runnerv1.Completion{State: string(runs.Cancelled)}); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, first.RunID, runnerv1.Completion{State: string(runs.Cancelled)})
 	if got := state(t, e, job.ID); got != jobs.Working {
 		t.Fatalf("state = %s", got)
 	}
@@ -588,9 +582,7 @@ func TestEveryJobEndsDoneOrFailed(t *testing.T) {
 		fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) { return &forge.PR{Number: 1}, nil }
 		job := newJob(t, e, "api")
 		request := assignRun(t, e)
-		if err := e.Complete(t.Context(), request.RunID, succeed(outcome, "Summary")); err != nil {
-			t.Fatal(err)
-		}
+		complete(t, e, request.RunID, succeed(outcome, "Summary"))
 		if got := state(t, e, job.ID); got == jobs.Working {
 			t.Fatalf("%s: the job is still working", outcome)
 		}
@@ -598,9 +590,7 @@ func TestEveryJobEndsDoneOrFailed(t *testing.T) {
 	e := newEngine(t)
 	newJob(t, e, "api")
 	request := assignRun(t, e)
-	if err := e.Complete(t.Context(), request.RunID, succeed("needs_input", "Which API?")); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, request.RunID, succeed("needs_input", "Which API?"))
 	if message := lastMessage(t, e, request.JobID); !strings.Contains(message, "report outcome \"needs_input\" is not one of") {
 		t.Fatalf("message = %q", message)
 	}
@@ -645,9 +635,7 @@ func TestRunnerIsToldToStopAfterCancel(t *testing.T) {
 	if cancel, err := e.Heartbeat(t.Context(), request.RunID); err != nil || !cancel {
 		t.Fatalf("cancel = %v, err = %v", cancel, err)
 	}
-	if err := e.Complete(t.Context(), request.RunID, runnerv1.Completion{State: string(runs.Cancelled)}); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, request.RunID, runnerv1.Completion{State: string(runs.Cancelled)})
 	if got := state(t, e, job.ID); got != jobs.Cancelled {
 		t.Fatalf("state = %s", got)
 	}

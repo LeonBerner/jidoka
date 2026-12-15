@@ -71,9 +71,7 @@ func TestDeliverDoesNotPostToPRWhenThereIsNoIssue(t *testing.T) {
 	posts := recordPosts(e)
 	job := newJob(t, e, "run")
 	request := assignRun(t, e)
-	if err := e.Complete(t.Context(), request.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "exit 1"}); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, request.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "exit 1"})
 	if err := e.Deliver(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -93,9 +91,7 @@ func TestDeliverKeepsMessagesWithNoDestinationInJidoka(t *testing.T) {
 	posts := recordPosts(e)
 	job := newJob(t, e, "api")
 	request := assignRun(t, e)
-	if err := e.Complete(t.Context(), request.RunID, succeed("failed", "Stuck")); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, request.RunID, succeed("failed", "Stuck"))
 	if message := lastMessage(t, e, job.ID); message != "Stuck" {
 		t.Fatalf("message = %q", message)
 	}

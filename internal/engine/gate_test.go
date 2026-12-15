@@ -92,16 +92,14 @@ func TestCompleteRunWaitingAndAssignUsesRemainingTimeoutBudget(t *testing.T) {
 	// Run 1 runs for 15 minutes and pauses at a gate (RunWaiting).
 	now = now.Add(15 * time.Minute)
 	cp := &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: "abc123", BaseRef: "origin/main"}
-	if err := e.Complete(t.Context(), req1.RunID, runnerv1.Completion{
+	complete(t, e, req1.RunID, runnerv1.Completion{
 		State:      string(runs.Waiting),
 		Checkpoint: cp,
 		Stages: []runnerv1.StageResult{
 			{Name: "checkout", Kind: "step", State: string(runs.Succeeded)},
 			{Name: "spec", Kind: "step", State: string(runs.Succeeded)},
 		},
-	}); err != nil {
-		t.Fatalf("Complete(RunWaiting): %v", err)
-	}
+	})
 
 	paused, err := e.Store.Job(t.Context(), job.ID)
 	if err != nil {
@@ -132,12 +130,10 @@ func TestCompleteRunWaitingAndAssignUsesRemainingTimeoutBudget(t *testing.T) {
 
 	// Run 2 runs for another 20 minutes and hits a second gate -> 25m remaining.
 	now = now.Add(20 * time.Minute)
-	if err := e.Complete(t.Context(), req2.RunID, runnerv1.Completion{
+	complete(t, e, req2.RunID, runnerv1.Completion{
 		State:      string(runs.Waiting),
 		Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-prod", HeadSHA: "def456", BaseRef: "origin/main"},
-	}); err != nil {
-		t.Fatalf("Complete(second RunWaiting): %v", err)
-	}
+	})
 	if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "ship", "implement"); err != nil {
 		t.Fatalf("second ApproveGate: %v", err)
 	}
@@ -178,13 +174,11 @@ func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 			t.Fatalf("req1.TimeoutMillis = %d, want %d", req1.TimeoutMillis, (60 * time.Minute).Milliseconds())
 		}
 		now = now.Add(45 * time.Minute)
-		if err := e.Complete(t.Context(), req1.RunID, runnerv1.Completion{
+		complete(t, e, req1.RunID, runnerv1.Completion{
 			State:      string(runs.Waiting),
 			GateStep:   "approve-spec",
 			Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: "abc123", BaseRef: "origin/main"},
-		}); err != nil {
-			t.Fatalf("Complete(RunWaiting): %v", err)
-		}
+		})
 
 		// Approve gate -> Run 2 resumes at implement with 15m remaining budget.
 		if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "ship it", "implement"); err != nil {
@@ -204,9 +198,7 @@ func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 			t.Fatalf("Reply: %v", err)
 		}
 		now = now.Add(5 * time.Minute)
-		if err := e.Complete(t.Context(), req2.RunID, succeed(runnerv1.OutcomePRReady, "Opened PR #7.")); err != nil {
-			t.Fatalf("Complete(RunSucceeded): %v", err)
-		}
+		complete(t, e, req2.RunID, succeed(runnerv1.OutcomePRReady, "Opened PR #7."))
 
 		got, err := e.Store.Job(t.Context(), job.ID)
 		if err != nil {
@@ -234,13 +226,11 @@ func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 
 		// If Run 3 pauses at a gate after 20m, remaining budget is computed from full 60m (40m), not stale 15m.
 		now = now.Add(20 * time.Minute)
-		if err := e.Complete(t.Context(), req3.RunID, runnerv1.Completion{
+		complete(t, e, req3.RunID, runnerv1.Completion{
 			State:      string(runs.Waiting),
 			GateStep:   "approve-spec",
 			Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: "def456", BaseRef: "origin/main"},
-		}); err != nil {
-			t.Fatalf("Complete(Run 3 RunWaiting): %v", err)
-		}
+		})
 		paused3, err := e.Store.Job(t.Context(), job.ID)
 		if err != nil {
 			t.Fatal(err)
@@ -274,13 +264,11 @@ func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 		job := newJob(t, e, "api")
 		req1 := assignRun(t, e)
 		now = now.Add(30 * time.Minute)
-		if err := e.Complete(t.Context(), req1.RunID, runnerv1.Completion{
+		complete(t, e, req1.RunID, runnerv1.Completion{
 			State:      string(runs.Waiting),
 			GateStep:   "approve-spec",
 			Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: "abc123"},
-		}); err != nil {
-			t.Fatalf("Complete(RunWaiting): %v", err)
-		}
+		})
 		if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "", "implement"); err != nil {
 			t.Fatalf("ApproveGate: %v", err)
 		}
@@ -291,9 +279,7 @@ func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 		if _, err := e.Store.Reply(t.Context(), job.ID, "bob", []jobs.Comment{{Body: "Follow up"}}); err != nil {
 			t.Fatalf("Reply: %v", err)
 		}
-		if err := e.Complete(t.Context(), req2.RunID, succeed(runnerv1.OutcomePRReady, "Opened PR #9.")); err != nil {
-			t.Fatalf("Complete(RunSucceeded): %v", err)
-		}
+		complete(t, e, req2.RunID, succeed(runnerv1.OutcomePRReady, "Opened PR #9."))
 
 		req3 := assignRun(t, e)
 		wantDefault := (40 * time.Minute).Milliseconds()
@@ -325,13 +311,11 @@ func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 		job := newJob(t, e, "api")
 		req1 := assignRun(t, e)
 		now = now.Add(45 * time.Minute)
-		if err := e.Complete(t.Context(), req1.RunID, runnerv1.Completion{
+		complete(t, e, req1.RunID, runnerv1.Completion{
 			State:      string(runs.Waiting),
 			GateStep:   "approve-spec",
 			Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: "abc123"},
-		}); err != nil {
-			t.Fatalf("Complete(RunWaiting): %v", err)
-		}
+		})
 		if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "", "implement"); err != nil {
 			t.Fatalf("ApproveGate: %v", err)
 		}
@@ -343,9 +327,7 @@ func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 		}
 
 		// Runner shutdown reports RunCancelled on a working job -> RunInterrupted.
-		if err := e.Complete(t.Context(), req2.RunID, runnerv1.Completion{State: string(runs.Cancelled)}); err != nil {
-			t.Fatalf("Complete(RunCancelled): %v", err)
-		}
+		complete(t, e, req2.RunID, runnerv1.Completion{State: string(runs.Cancelled)})
 		now = now.Add(time.Minute)
 		req3 := assignRun(t, e)
 		if req3.TimeoutMillis != wantRemaining || req3.ResumeFromStep != "implement" || req3.Checkpoint == nil || req3.Checkpoint.HeadSHA != "abc123" {
@@ -374,12 +356,10 @@ func TestAssignFailsRunWhenRemainingTimeoutBudgetExhausted(t *testing.T) {
 
 	// Run consumes entire 1h budget before pausing at gate.
 	now = now.Add(65 * time.Minute)
-	if err := e.Complete(t.Context(), req1.RunID, runnerv1.Completion{
+	complete(t, e, req1.RunID, runnerv1.Completion{
 		State:      string(runs.Waiting),
 		Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve", HeadSHA: "abc123"},
-	}); err != nil {
-		t.Fatalf("Complete(RunWaiting): %v", err)
-	}
+	})
 	paused, err := e.Store.Job(t.Context(), job.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -434,7 +414,7 @@ func TestCompleteGatePopulatesMetadataAndFreesRunner(t *testing.T) {
 	req := assignRun(t, e)
 
 	now = now.Add(10 * time.Minute)
-	if err := e.Complete(t.Context(), req.RunID, runnerv1.Completion{
+	complete(t, e, req.RunID, runnerv1.Completion{
 		State:       string(runs.Waiting),
 		GateStep:    "approve-spec",
 		GateDetails: "# Spec\nBuild it.",
@@ -451,9 +431,7 @@ func TestCompleteGatePopulatesMetadataAndFreesRunner(t *testing.T) {
 			{Name: "approve-spec", Kind: "gate", State: runnerv1.StageWaiting},
 			{Name: "implement", Kind: "step", State: runnerv1.StageSkipped},
 		},
-	}); err != nil {
-		t.Fatalf("Complete(RunWaiting): %v", err)
-	}
+	})
 
 	// Runner slot is immediately free: no active run remains and its step queues none.
 	advance(t, e, job.ID)
@@ -517,13 +495,11 @@ func TestAutomationGateRequiresTimeout(t *testing.T) {
 			t.Fatal(err)
 		}
 		req := assignRun(t, e)
-		if err := e.Complete(t.Context(), req.RunID, runnerv1.Completion{
+		complete(t, e, req.RunID, runnerv1.Completion{
 			State:      string(runs.Waiting),
 			GateStep:   "approve-prod",
 			Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-prod", HeadSHA: "abc123"},
-		}); err != nil {
-			t.Fatalf("Complete: %v", err)
-		}
+		})
 
 		got, err := e.Store.Job(t.Context(), tk.ID)
 		if err != nil {
@@ -579,14 +555,12 @@ func TestAutomationGateRequiresTimeout(t *testing.T) {
 			t.Fatal(err)
 		}
 		req := assignRun(t, e)
-		if err := e.Complete(t.Context(), req.RunID, runnerv1.Completion{
+		complete(t, e, req.RunID, runnerv1.Completion{
 			State:       string(runs.Waiting),
 			GateStep:    "approve-prod",
 			GateDetails: "smoke passed",
 			Checkpoint:  &runnerv1.Checkpoint{FailedStep: "approve-prod", HeadSHA: "abc123"},
-		}); err != nil {
-			t.Fatalf("Complete: %v", err)
-		}
+		})
 
 		got, err := e.Store.Job(t.Context(), tk.ID)
 		if err != nil {
@@ -712,15 +686,13 @@ printf 'Finished on runner-b.\n' > "$JIDOKA_DIR/result.md"
 		t.Fatalf("resA = %+v", resA)
 	}
 	now = now.Add(5 * time.Minute)
-	if err := e1.Complete(t.Context(), req1.RunID, runnerv1.Completion{
+	complete(t, e1, req1.RunID, runnerv1.Completion{
 		State:       string(resA.State),
 		GateStep:    resA.GateStep,
 		GateDetails: resA.GateDetails,
 		Checkpoint:  resA.Checkpoint,
 		Stages:      resA.Stages,
-	}); err != nil {
-		t.Fatalf("e1.Complete: %v", err)
-	}
+	})
 
 	// Close the store completely (simulating control-plane restart).
 	if err := store1DB.Close(); err != nil {
@@ -775,13 +747,11 @@ printf 'Finished on runner-b.\n' > "$JIDOKA_DIR/result.md"
 	if resB.State != runner.StateSucceeded || resB.Report == nil || resB.Report.Summary != "Finished on runner-b." {
 		t.Fatalf("resB = %+v", resB)
 	}
-	if err := e2.Complete(t.Context(), req2.RunID, runnerv1.Completion{
+	complete(t, e2, req2.RunID, runnerv1.Completion{
 		State:  string(resB.State),
 		Report: resB.Report,
 		Stages: resB.Stages,
-	}); err != nil {
-		t.Fatalf("e2.Complete: %v", err)
-	}
+	})
 
 	final, err := store2.Job(t.Context(), tk.ID)
 	if err != nil {
@@ -895,13 +865,11 @@ func TestCompleteWaitingReturnsStoreErrors(t *testing.T) {
 		}
 
 		// Retrying once the transient error clears enforces the automation rule cleanly.
-		if err := e.Complete(t.Context(), req.RunID, runnerv1.Completion{
+		complete(t, e, req.RunID, runnerv1.Completion{
 			State:      string(runs.Waiting),
 			GateStep:   "approve-prod",
 			Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-prod", HeadSHA: "abc123"},
-		}); err != nil {
-			t.Fatalf("Complete retry: %v", err)
-		}
+		})
 		if got := state(t, e, tk.ID); got != jobs.Failed {
 			t.Fatalf("state after retry = %q, want %q", got, jobs.Failed)
 		}

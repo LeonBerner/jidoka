@@ -51,9 +51,7 @@ func end(t *testing.T, e *Engine, run *runnerv1.RunRequest, report *runnerv1.Shi
 	t.Helper()
 	completion := succeed(runnerv1.OutcomeNoChange, "Left a pull request.")
 	completion.Ship = report
-	if err := e.Complete(t.Context(), run.RunID, completion); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, run.RunID, completion)
 }
 
 // watchOf is the watch a job keeps while it waits to merge, if it waits.

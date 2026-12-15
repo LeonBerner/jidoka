@@ -171,9 +171,7 @@ func TestOnlyAnEvalJobsMergeGateRunGetsThePullRequestItReplays(t *testing.T) {
 			e := newSnapshotEngine(t, loadSources(t, sourcesWith(candidatePipeline, "rules")))
 			original := newJob(t, e, "api")
 			fakeForge(e).SetPR("owner/repo", original.Branch(), &forge.PR{Number: 7, Merged: test.merged, Closed: !test.merged})
-			if err := e.Complete(t.Context(), assignRun(t, e).RunID, succeed(runnerv1.OutcomeNoChange, "Done.")); err != nil {
-				t.Fatal(err)
-			}
+			complete(t, e, assignRun(t, e).RunID, succeed(runnerv1.OutcomeNoChange, "Done."))
 			if got := jobOf(t, e, original.ID); got.State != jobs.Done || got.PRNumber != 7 {
 				t.Fatalf("original = %+v, want done with pull request 7", got)
 			}
@@ -221,9 +219,7 @@ func TestOnlyAnEvalJobsMergeGateRunKeepsItsHeldOutTests(t *testing.T) {
 	implement := assignRun(t, e)
 	forged := succeed(runnerv1.OutcomeNoChange, "Opened a pull request.")
 	forged.Holdout = &runnerv1.Holdout{PullRequest: 7, Files: []string{"calc_test.go"}, Command: []string{"true"}, Passed: true}
-	if err := e.Complete(t.Context(), implement.RunID, forged); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, implement.RunID, forged)
 	gate := assignRun(t, e)
 	invalid := succeed(runnerv1.OutcomeNoChange, "Judged.")
 	invalid.Holdout = &runnerv1.Holdout{PullRequest: 7, Files: []string{"calc_test.go"}, Command: []string{"go", "test"}, ExitCode: 1, Passed: true}
@@ -232,9 +228,7 @@ func TestOnlyAnEvalJobsMergeGateRunKeepsItsHeldOutTests(t *testing.T) {
 	}
 	judged := succeed(runnerv1.OutcomeNoChange, "Judged.")
 	judged.Holdout = held
-	if err := e.Complete(t.Context(), gate.RunID, judged); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, gate.RunID, judged)
 
 	ran, err := e.Runs.RanByJob(t.Context(), []string{job.ID}, time.Now())
 	if err != nil || len(ran[job.ID]) != 2 {

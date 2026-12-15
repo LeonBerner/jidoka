@@ -159,9 +159,7 @@ func TestAPRMergedByTheRunRecordsItsReviews(t *testing.T) {
 	fakeForge(e).SetReviews("owner/repo", 42, reviewsAt(opened)...)
 	newJob(t, e, "api")
 	request := assignRun(t, e)
-	if err := e.Complete(t.Context(), request.RunID, succeed("no_change", "Merged")); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, request.RunID, succeed("no_change", "Merged"))
 	stats, err := insights.New(e.Store, e.Runs).Stats(t.Context(), 7, "")
 	if err != nil {
 		t.Fatal(err)
@@ -426,9 +424,7 @@ func TestFailedRerunAfterMergedPRDoesNotReattachHistoricalPR(t *testing.T) {
 		return reviewsAt(time.Now().UTC().Add(-time.Hour)), nil
 	}
 	req := assignRun(t, e)
-	if err := e.Complete(t.Context(), req.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "tests failed"}); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, req.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "tests failed"})
 
 	got := jobOf(t, e, job.ID)
 	if got.State != jobs.Failed || got.PRNumber != 0 || got.PRState != "" || got.MergedAt != nil {
@@ -491,9 +487,7 @@ func TestNoChangeReplyAfterClosedOrMergedPRDoesNotReattachHistoricalPR(t *testin
 				return reviewsAt(time.Now().UTC().Add(-time.Hour)), nil
 			}
 			req := assignRun(t, e)
-			if err := e.Complete(t.Context(), req.RunID, succeed(runnerv1.OutcomeNoChange, "Nothing to change")); err != nil {
-				t.Fatal(err)
-			}
+			complete(t, e, req.RunID, succeed(runnerv1.OutcomeNoChange, "Nothing to change"))
 
 			got := jobOf(t, e, job.ID)
 			if got.State != jobs.Done || got.PRNumber != 0 || got.PRState != "" || got.MergedAt != nil {
@@ -570,9 +564,7 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 			return reviewsAt(secondMerged.Add(-time.Minute)), nil
 		}
 		req := assignRun(t, e)
-		if err := e.Complete(t.Context(), req.RunID, succeed(runnerv1.OutcomeNoChange, "Merged #43")); err != nil {
-			t.Fatal(err)
-		}
+		complete(t, e, req.RunID, succeed(runnerv1.OutcomeNoChange, "Merged #43"))
 		got := jobOf(t, e, job.ID)
 		if got.State != jobs.Done || got.PRNumber != 43 || got.PRState != jobs.PRMerged || got.MergedAt == nil || !got.MergedAt.Equal(secondMerged) {
 			t.Fatalf("after new merged PR: %+v", got)
@@ -592,9 +584,7 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 		}
 		github.pr = forge.PR{Number: 43}
 		req := assignRun(t, e)
-		if err := e.Complete(t.Context(), req.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "ci failed"}); err != nil {
-			t.Fatal(err)
-		}
+		complete(t, e, req.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "ci failed"})
 		got := jobOf(t, e, job.ID)
 		if got.State != jobs.Failed || got.PRNumber != 43 {
 			t.Fatalf("after failed rerun with new open PR: %+v", got)
@@ -618,9 +608,7 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 			t.Fatal(err)
 		}
 		req := assignRun(t, e)
-		if err := e.Complete(t.Context(), req.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "boom"}); err != nil {
-			t.Fatal(err)
-		}
+		complete(t, e, req.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "boom"})
 		if got := jobOf(t, e, job.ID); got.State != jobs.Failed || got.PRNumber != 0 {
 			t.Fatalf("after first rerun: %+v", got)
 		}
@@ -630,9 +618,7 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 			t.Fatal(err)
 		}
 		req = assignRun(t, e)
-		if err := e.Complete(t.Context(), req.RunID, succeed(runnerv1.OutcomeNoChange, "Still nothing")); err != nil {
-			t.Fatal(err)
-		}
+		complete(t, e, req.RunID, succeed(runnerv1.OutcomeNoChange, "Still nothing"))
 		got := jobOf(t, e, job.ID)
 		if got.State != jobs.Done || got.PRNumber != 0 || got.PRState != "" || got.MergedAt != nil {
 			t.Fatalf("after second rerun: %+v", got)
@@ -661,9 +647,7 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 		merged := time.Date(2026, 11, 21, 14, 0, 0, 0, time.UTC)
 		github.pr = forge.PR{Number: 42, Merged: true, ChangedAt: merged}
 		req := assignRun(t, e)
-		if err := e.Complete(t.Context(), req.RunID, succeed(runnerv1.OutcomeNoChange, "Merged reopened PR")); err != nil {
-			t.Fatal(err)
-		}
+		complete(t, e, req.RunID, succeed(runnerv1.OutcomeNoChange, "Merged reopened PR"))
 		got := jobOf(t, e, job.ID)
 		if got.State != jobs.Done || got.PRNumber != 42 || got.PRState != jobs.PRMerged || got.MergedAt == nil || !got.MergedAt.Equal(merged) {
 			t.Fatalf("after merging reopened PR: %+v", got)

@@ -197,9 +197,7 @@ func (e *onMergeTestEnv) judge(t *testing.T, req *runnerv1.RunRequest, handed *r
 	t.Helper()
 	e.pr = &forge.PR{Number: 42}
 	opened := runnerv1.Completion{State: string(runs.Succeeded), Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Opened PR #42."}}
-	if err := e.eng.Complete(t.Context(), req.RunID, opened); err != nil {
-		t.Fatalf("Complete: %v", err)
-	}
+	engine.CompleteRun(t, e.eng, req.RunID, opened)
 	engine.AdvanceJobs(t, e.eng, req.JobID)
 	gate, err := e.eng.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || gate == nil || gate.HeadSHA != "headsha1" {
@@ -207,9 +205,7 @@ func (e *onMergeTestEnv) judge(t *testing.T, req *runnerv1.RunRequest, handed *r
 	}
 	judged := opened
 	judged.Ship = handed
-	if err := e.eng.Complete(t.Context(), gate.RunID, judged); err != nil {
-		t.Fatalf("Complete: %v", err)
-	}
+	engine.CompleteRun(t, e.eng, gate.RunID, judged)
 }
 
 func TestOnMergeAutoMergeFiresOnceAndInjectsMergeSHA(t *testing.T) {

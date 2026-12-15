@@ -104,9 +104,7 @@ func TestALinkedJobStartsWhenItsTriggerIsSentAgain(t *testing.T) {
 	parent := startDurableJob(t, d, "triggering")
 	completion := succeed(runnerv1.OutcomeNoChange, "Started the deploy.")
 	completion.Triggers = []runnerv1.TriggerRequest{{Step: "start-deploy", Pipeline: "deploy"}}
-	if err := e.Complete(t.Context(), claim(t, e).RunID, completion); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, claim(t, e).RunID, completion)
 	runsTheLinkedJob(t, e, d, parent.ID)
 }
 

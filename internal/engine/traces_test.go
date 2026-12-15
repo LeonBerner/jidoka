@@ -121,9 +121,7 @@ func TestDeliverExportsTheRunAndThenTheJobAsOneTrace(t *testing.T) {
 			Agents: []runnerv1.Agent{{Name: "default", Harness: "claude", Model: "sonnet", StartedAt: started.Add(time.Second), EndedAt: started.Add(6 * time.Second), InputTokens: &tokens}}},
 		{Name: "merge", Kind: "run", State: runnerv1.StageSkipped},
 	}}
-	if err := e.Complete(t.Context(), request.RunID, completion); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, request.RunID, completion)
 
 	deliver(t, e)
 
@@ -191,9 +189,7 @@ func TestARunCancelledWhileItRunsIsExportedWithItsSteps(t *testing.T) {
 		{Name: "work", Kind: "agent", State: string(runs.Cancelled), StartedAt: started.Add(time.Second), DurationMillis: 5000},
 		{Name: "merge", Kind: "run", State: runnerv1.StageSkipped},
 	}}
-	if err := e.Complete(t.Context(), request.RunID, completion); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, request.RunID, completion)
 
 	deliver(t, e)
 
@@ -316,9 +312,7 @@ func TestATraceRowForARunThatIsGoneIsDropped(t *testing.T) {
 	e.Store.SetTracing(true)
 	job := newJob(t, e, "api")
 	request := assignRun(t, e)
-	if err := e.Complete(t.Context(), request.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "x"}); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, request.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "x"})
 	if _, err := databasetest.SQL(db).ExecContext(t.Context(), `DELETE FROM runs WHERE id=?`, request.RunID); err != nil {
 		t.Fatal(err)
 	}

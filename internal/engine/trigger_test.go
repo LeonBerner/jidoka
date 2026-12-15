@@ -459,16 +459,14 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 
 	t.Run("forged trigger from pipeline without triggers", func(t *testing.T) {
 		parent, req := startAndAssign(t, "forged-no-trigger", "unprivileged")
-		if err := eng.Complete(t.Context(), req.RunID, runnerv1.Completion{
+		engine.CompleteRun(t, eng, req.RunID, runnerv1.Completion{
 			State:  string(runs.Succeeded),
 			Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done."},
 			Triggers: []runnerv1.TriggerRequest{
 				{Step: "work", Pipeline: "privileged-deploy", Vars: map[string]string{"environment": "production"}},
 				{Step: "fabricated", Pipeline: "privileged-deploy"},
 			},
-		}); err != nil {
-			t.Fatalf("Complete: %v", err)
-		}
+		})
 		deliverOutbox(t, eng)
 		children, err := store.ChildJobs(t.Context(), parent.ID)
 		if err != nil || len(children) != 0 {
@@ -478,7 +476,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 
 	t.Run("unknown step and non-trigger step", func(t *testing.T) {
 		parent, req := startAndAssign(t, "unknown-step", "gated")
-		if err := eng.Complete(t.Context(), req.RunID, runnerv1.Completion{
+		engine.CompleteRun(t, eng, req.RunID, runnerv1.Completion{
 			State:    string(runs.Waiting),
 			GateStep: "approve",
 			Checkpoint: &runnerv1.Checkpoint{
@@ -491,9 +489,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 				{Step: "checkout", Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}},
 				{Step: "approve", Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}},
 			},
-		}); err != nil {
-			t.Fatalf("Complete: %v", err)
-		}
+		})
 		deliverOutbox(t, eng)
 		children, err := store.ChildJobs(t.Context(), parent.ID)
 		if err != nil || len(children) != 0 {
@@ -526,7 +522,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 		for _, tc := range cases {
 			t.Run(tc.name, func(t *testing.T) {
 				parent, req := startAndAssign(t, "mismatch-"+tc.name, "gated")
-				if err := eng.Complete(t.Context(), req.RunID, runnerv1.Completion{
+				engine.CompleteRun(t, eng, req.RunID, runnerv1.Completion{
 					State:    string(runs.Waiting),
 					GateStep: "approve",
 					Checkpoint: &runnerv1.Checkpoint{
@@ -535,9 +531,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 						BaseRef:    "origin/main",
 					},
 					Triggers: []runnerv1.TriggerRequest{tc.trig},
-				}); err != nil {
-					t.Fatalf("Complete: %v", err)
-				}
+				})
 				deliverOutbox(t, eng)
 				children, err := store.ChildJobs(t.Context(), parent.ID)
 				if err != nil || len(children) != 0 {
@@ -616,15 +610,13 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 
 	t.Run("post-gate trigger blocked when RunSucceeded skips unapproved gate", func(t *testing.T) {
 		parent, req := startAndAssign(t, "forged-skip-gate", "gated")
-		if err := eng.Complete(t.Context(), req.RunID, runnerv1.Completion{
+		engine.CompleteRun(t, eng, req.RunID, runnerv1.Completion{
 			State:  string(runs.Succeeded),
 			Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done."},
 			Triggers: []runnerv1.TriggerRequest{
 				{Step: "post-trigger", Pipeline: "deploy", Vars: map[string]string{"environment": "production"}},
 			},
-		}); err != nil {
-			t.Fatalf("Complete: %v", err)
-		}
+		})
 		deliverOutbox(t, eng)
 		children, err := store.ChildJobs(t.Context(), parent.ID)
 		if err != nil || len(children) != 0 {
@@ -634,7 +626,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 
 	t.Run("RunWaiting with forged later gate or non-gate step rejects triggers", func(t *testing.T) {
 		parent1, req1 := startAndAssign(t, "forged-later-gate", "two-gates")
-		if err := eng.Complete(t.Context(), req1.RunID, runnerv1.Completion{
+		engine.CompleteRun(t, eng, req1.RunID, runnerv1.Completion{
 			State:    string(runs.Waiting),
 			GateStep: "gate-2",
 			Checkpoint: &runnerv1.Checkpoint{
@@ -646,9 +638,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 				{Step: "pre-trigger", Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}},
 				{Step: "mid-trigger", Pipeline: "deploy", Vars: map[string]string{"environment": "qa"}},
 			},
-		}); err != nil {
-			t.Fatalf("Complete two-gates: %v", err)
-		}
+		})
 		deliverOutbox(t, eng)
 		children1, err := store.ChildJobs(t.Context(), parent1.ID)
 		if err != nil || len(children1) != 0 {
@@ -656,7 +646,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 		}
 
 		parent2, req2 := startAndAssign(t, "forged-non-gate", "gated")
-		if err := eng.Complete(t.Context(), req2.RunID, runnerv1.Completion{
+		engine.CompleteRun(t, eng, req2.RunID, runnerv1.Completion{
 			State:    string(runs.Waiting),
 			GateStep: "finish",
 			Checkpoint: &runnerv1.Checkpoint{
@@ -667,9 +657,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 			Triggers: []runnerv1.TriggerRequest{
 				{Step: "pre-trigger", Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}},
 			},
-		}); err != nil {
-			t.Fatalf("Complete non-gate: %v", err)
-		}
+		})
 		deliverOutbox(t, eng)
 		children2, err := store.ChildJobs(t.Context(), parent2.ID)
 		if err != nil || len(children2) != 0 {
@@ -680,7 +668,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 	t.Run("deduplicates repeated trigger step in single completion", func(t *testing.T) {
 		parent, req := startAndAssign(t, "dedup-trigger", "gated")
 		callsBefore := triggerCalls
-		if err := eng.Complete(t.Context(), req.RunID, runnerv1.Completion{
+		engine.CompleteRun(t, eng, req.RunID, runnerv1.Completion{
 			State:    string(runs.Waiting),
 			GateStep: "approve",
 			Checkpoint: &runnerv1.Checkpoint{
@@ -692,9 +680,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 				{Step: "pre-trigger", Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}},
 				{Step: "pre-trigger", Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}},
 			},
-		}); err != nil {
-			t.Fatalf("Complete: %v", err)
-		}
+		})
 		deliverOutbox(t, eng)
 		if got := triggerCalls - callsBefore; got != 1 {
 			t.Fatalf("Trigger callback calls = %d, want 1", got)
