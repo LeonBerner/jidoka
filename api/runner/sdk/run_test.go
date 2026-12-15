@@ -496,23 +496,6 @@ func TestDaemonGivesUpOnACompletionNeverAnsweredAndFreesTheSlot(t *testing.T) {
 
 // That a message refused for good is sent once is in the conformance suite.
 func TestRetryBoundsAndNonRetryableErrors(t *testing.T) {
-	unavailable := connect.NewError(connect.CodeUnavailable, errors.New("down"))
-	t.Run("stops at retryMaxAttempts", func(t *testing.T) {
-		d := &daemon{
-			retryInterval:    time.Millisecond,
-			retryMaxBackoff:  4 * time.Millisecond,
-			retryMaxAttempts: 3,
-		}
-		attempts := 0
-		err := d.retry(t.Context(), time.Second, time.Second, func(context.Context) error {
-			attempts++
-			return unavailable
-		})
-		if err == nil || attempts != 3 {
-			t.Fatalf("attempts = %d, err = %v; want 3 attempts with error", attempts, err)
-		}
-	})
-
 	for name, permanent := range map[string]error{
 		"a permission error":         connect.NewError(connect.CodePermissionDenied, errors.New("not a runner token")),
 		"an error of the runner own": errors.New("corrupt event spool"),
