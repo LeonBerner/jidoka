@@ -172,7 +172,7 @@ func TestEveryMethodFollowsTheAccessInTheContract(t *testing.T) {
 		access := methodAccess(method)
 		levels[access]++
 		for _, c := range callers {
-			response := f.call(t, http.MethodPost, procedureOf(method), c.token, map[string]any{}, c.cookie)
+			response := curl(t, f.http.Config.Handler, http.MethodPost, f.http.URL+procedureOf(method), c.token, map[string]any{}, c.cookie)
 			var reply struct {
 				Code    string `json:"code"`
 				Message string `json:"message"`
