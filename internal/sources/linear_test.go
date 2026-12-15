@@ -1,12 +1,10 @@
 package sources
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/LeonBerner/jidoka/internal/engine"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -347,68 +345,15 @@ func (f *fakeLinear) add(id, team, actor string, at time.Time, give func(*fakeIs
 	f.issues = append(f.issues, issue)
 }
 
-type polling struct {
-	poller *Poller
-	linear *fakeLinear
-	store  *jobstore.Store
-	now    time.Time
-	log    *bytes.Buffer
-	// engine delivers what the jobs store owes the tracker, as it does in the control plane.
-	engine *engine.Engine
-}
-
+// newPolling polls Linear, faked by fakeLinear.
 func newPolling(t *testing.T) *polling {
 	t.Helper()
-	intake, _ := newIntake(t)
-	intake.Pipelines = func(name string) (factory.Pipeline, bool) {
-		if name == "default" {
-			return factory.Pipeline{Name: "default"}, true
-		}
-		return factory.Pipeline{}, false
-	}
 	fake := &fakeLinear{comments: map[string][]string{}}
 	server := httptest.NewServer(fake)
 	t.Cleanup(server.Close)
-	p := &polling{linear: fake, store: intake.Store, now: time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC), log: &bytes.Buffer{}}
-	p.poller = &Poller{
-		Tracker:        &Linear{Token: "lin_oauth_token", AppUserID: appUser, Endpoint: server.URL, Client: server.Client()},
-		Rules:          TrackerRules{AllowedUsers: []string{"octo"}, DefaultPipeline: "default", Teams: map[string]string{"ENG": "owner/repo"}},
-		Intake:         intake,
-		Store:          intake.Store,
-		Interval:       time.Minute,
-		MaxJobsPerHour: 20,
-		Log:            p.log,
-		now:            func() time.Time { return p.now },
-	}
-	intake.Store.SetClock(func() time.Time { return p.now })
-	p.engine = newDeliverer(intake.Store, func() time.Time { return p.now }, p.poller.Tracker)
+	p := pollingWith(t, &Linear{Token: "lin_oauth_token", AppUserID: appUser, Endpoint: server.URL, Client: server.Client()})
+	p.linear = fake
 	return p
-}
-
-// poll reads the tracker once, then delivers what the jobs owe it.
-func (p *polling) poll(t *testing.T) {
-	t.Helper()
-	if err := p.poller.Poll(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	p.deliver(t)
-}
-
-// deliver sends the tracker what the jobs owe it, without reading it.
-func (p *polling) deliver(t *testing.T) {
-	t.Helper()
-	if err := p.engine.Deliver(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func (p *polling) jobs(t *testing.T) []jobstore.Job {
-	t.Helper()
-	listed, err := p.store.ListJobs(t.Context(), jobstore.JobFilter{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return listed
 }
 
 func TestAnAssignmentStartsOneJob(t *testing.T) {
@@ -450,21 +395,6 @@ func TestAnAssignmentStartsOneJob(t *testing.T) {
 	if strings.Contains(query, "team: {key") {
 		t.Fatalf("query filters by team:\n%s", query)
 	}
-
-	// The same issue again, a later edit to it, and a restart all start nothing.
-	p.poll(t)
-	p.now = p.now.Add(time.Minute)
-	p.linear.mu.Lock()
-	p.linear.issues[0].UpdatedAt = p.now
-	p.linear.mu.Unlock()
-	p.poll(t)
-	restarted := &Poller{Tracker: p.poller.Tracker, Rules: p.poller.Rules, Intake: p.poller.Intake, Store: p.store, Interval: time.Minute, MaxJobsPerHour: 20, now: p.poller.now}
-	if err := restarted.Poll(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	if listed := p.jobs(t); len(listed) != 1 {
-		t.Fatalf("jobs = %+v", listed)
-	}
 }
 
 func TestADelegationStartsOneJob(t *testing.T) {
@@ -487,14 +417,6 @@ func TestADelegationStartsOneJob(t *testing.T) {
 			t.Fatalf("query lacks %s:\n%s", want, query)
 		}
 	}
-	// Later polls and edits to the issue start nothing more.
-	p.poll(t)
-	p.now = p.now.Add(time.Minute)
-	p.linear.set("a1", func(issue *fakeIssue) { issue.UpdatedAt = p.now })
-	p.poll(t)
-	if listed := p.jobs(t); len(listed) != 1 {
-		t.Fatalf("jobs = %+v", listed)
-	}
 }
 
 func TestOnlyAllowedUsersStartJobsByDelegating(t *testing.T) {
@@ -508,15 +430,6 @@ func TestOnlyAllowedUsersStartJobsByDelegating(t *testing.T) {
 	}
 	if want := `user "mallory" may not start jobs`; !strings.Contains(p.log.String(), want) {
 		t.Fatalf("log lacks %q:\n%s", want, p.log)
-	}
-}
-
-func TestTheFirstPollStartsNothingAlreadyAssigned(t *testing.T) {
-	p := newPolling(t)
-	p.linear.assign("old", "ENG", "octo", p.now.Add(-time.Hour))
-	p.poll(t)
-	if listed := p.jobs(t); len(listed) != 0 {
-		t.Fatalf("jobs = %+v", listed)
 	}
 }
 
@@ -538,7 +451,7 @@ func TestOnlyAllowedUsersInConnectedTeamsStartJobs(t *testing.T) {
 		}
 	}
 	// Only the issue that maps to no repository is told why.
-	if comments := p.linear.comments["elsewhere"]; len(comments) != 1 || !strings.Contains(comments[0], `its team "OPS" is not connected to a repository`) {
+	if comments := p.linear.comments["elsewhere"]; len(comments) != 1 || !strings.Contains(comments[0], `its team "OPS" is not connected to a repository`) || !strings.Contains(comments[0], "linear.projects") {
 		t.Fatalf("comments = %q", comments)
 	}
 	// Someone not allowed hears nothing, even about an unconnected team.
@@ -546,32 +459,6 @@ func TestOnlyAllowedUsersInConnectedTeamsStartJobs(t *testing.T) {
 		if comments := p.linear.comments[issue]; len(comments) != 0 {
 			t.Fatalf("%s comments = %q", issue, comments)
 		}
-	}
-}
-
-func TestARejectedNoRepositoryCommentDoesNotStopThePoll(t *testing.T) {
-	p := newPolling(t)
-	p.poll(t)
-	p.now = p.now.Add(time.Minute)
-	p.linear.brokenComments = map[string]bool{"archived": true}
-	p.linear.assign("archived", "OPS", "octo", p.now)
-	p.linear.assign("a1", "ENG", "octo", p.now.Add(time.Second))
-	p.poll(t)
-	if listed := p.jobs(t); len(listed) != 1 || listed[0].Title != "Fix a1" {
-		t.Fatalf("jobs = %+v", listed)
-	}
-	if want := "issue OPS-archived: comment failed"; !strings.Contains(p.log.String(), want) {
-		t.Fatalf("log lacks %q:\n%s", want, p.log)
-	}
-	// Once Linear takes comments again, the next handover is told why.
-	p.now = p.now.Add(time.Minute)
-	p.linear.mu.Lock()
-	p.linear.brokenComments = nil
-	p.linear.mu.Unlock()
-	p.linear.assign("archived", "OPS", "octo", p.now)
-	p.poll(t)
-	if comments := p.linear.comments["archived"]; len(comments) != 1 {
-		t.Fatalf("comments = %q", comments)
 	}
 }
 
@@ -680,174 +567,17 @@ func TestADelegationInHistoryOutranksTheCreator(t *testing.T) {
 	}
 }
 
+// The actor is who made the latest assignment, and it was given then.
 func TestTheActorIsWhoMadeTheLatestAssignment(t *testing.T) {
 	p := newPolling(t)
-	p.poll(t)
-	p.now = p.now.Add(time.Minute)
 	// someone-earlier assigned it first; octo assigned it again last.
 	p.linear.assign("again", "ENG", "octo", p.now)
-	p.poll(t)
-	if listed := p.jobs(t); len(listed) != 1 {
-		t.Fatalf("jobs = %+v", listed)
+	assignments, err := p.poller.Tracker.Assignments(t.Context(), p.now.Add(-time.Minute))
+	if err != nil {
+		t.Fatal(err)
 	}
-}
-
-func TestTheHourlyCapHoldsAnAssignmentForALaterPoll(t *testing.T) {
-	p := newPolling(t)
-	p.poller.MaxJobsPerHour = 1
-	p.poll(t)
-	p.now = p.now.Add(time.Minute)
-	p.linear.assign("first", "ENG", "octo", p.now)
-	p.linear.assign("second", "ENG", "octo", p.now.Add(time.Second))
-	p.poll(t)
-	if listed := p.jobs(t); len(listed) != 1 {
-		t.Fatalf("jobs = %+v", listed)
-	}
-	p.now = p.now.Add(time.Hour)
-	p.poll(t)
-	if listed := p.jobs(t); len(listed) != 2 {
-		t.Fatalf("the held assignment did not start: %+v", listed)
-	}
-}
-
-func TestSameTimestampAssignmentsWaitPastTheHourlyCap(t *testing.T) {
-	p := newPolling(t)
-	p.poller.MaxJobsPerHour = 1
-	p.poll(t)
-	p.now = p.now.Add(time.Minute)
-	shared := p.now
-	p.linear.delegate("first", "ENG", "octo", shared)
-	p.linear.delegate("second", "ENG", "octo", shared)
-	p.poll(t)
-	if listed := p.jobs(t); len(listed) != 1 {
-		t.Fatalf("poll 1 jobs = %+v, want 1", listed)
-	}
-
-	p.now = p.now.Add(time.Hour)
-	p.poll(t)
-	listed := p.jobs(t)
-	titles := map[string]bool{}
-	for _, job := range listed {
-		titles[job.Title] = true
-	}
-	if len(listed) != 2 || !titles["Fix first"] || !titles["Fix second"] {
-		t.Fatalf("poll 2 jobs = %+v, want both same-timestamp assignments started once", listed)
-	}
-	for _, id := range []string{"first", "second"} {
-		if comments := p.linear.comments[id]; len(comments) != 1 || comments[0] != acknowledgement {
-			t.Fatalf("issue %s comments = %v, want single acknowledgement", id, comments)
-		}
-	}
-
-	// Once both same-timestamp assignments finish, the cursor advances to their timestamp.
-	cursor, found, err := p.store.Cursor(t.Context(), "linear", "")
-	if err != nil || !found || !cursor.Equal(shared) {
-		t.Fatalf("cursor = %v (found=%v, err=%v), want %v", cursor, found, err, shared)
-	}
-	p.poll(t)
-	if listed := p.jobs(t); len(listed) != 2 {
-		t.Fatalf("poll 3 jobs = %+v, want 2", listed)
-	}
-	var lastAssignedQuery string
-	for _, query := range p.linear.queries {
-		if strings.Contains(query, "query Assigned") {
-			lastAssignedQuery = query
-		}
-	}
-	if want := fmt.Sprintf(`updatedAt: {gt: %q}`, shared.UTC().Format(time.RFC3339Nano)); !strings.Contains(lastAssignedQuery, want) {
-		t.Fatalf("last query = %s, want cursor advanced past %s", lastAssignedQuery, want)
-	}
-}
-
-func TestATransientErrorDoesNotSkipSameTimestampAssignments(t *testing.T) {
-	p := newPolling(t)
-	p.poller.MaxJobsPerHour = 2
-	p.poll(t)
-	p.now = p.now.Add(time.Minute)
-	shared := p.now
-	p.linear.delegate("first", "ENG", "octo", shared)
-	p.linear.delegate("second", "ENG", "octo", shared)
-
-	pollCtx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	calls := 0
-	basePipelines := p.poller.Intake.Pipelines
-	p.poller.Intake.Pipelines = func(name string) (factory.Pipeline, bool) {
-		calls++
-		if calls == 2 {
-			// Simulate a transient store/context failure while handling the second item.
-			cancel()
-		}
-		return basePipelines(name)
-	}
-
-	if err := p.poller.Poll(pollCtx); !errors.Is(err, context.Canceled) {
-		t.Fatalf("poll 1 err = %v, want context.Canceled", err)
-	}
-	if listed := p.jobs(t); len(listed) != 1 {
-		t.Fatalf("poll 1 jobs = %+v, want 1", listed)
-	}
-
-	// On the next poll (immediately, within the same hour), the second assignment
-	// must be retried and started without duplicating the first.
-	p.poller.Intake.Pipelines = basePipelines
-	p.poll(t)
-	listed := p.jobs(t)
-	titles := map[string]bool{}
-	for _, job := range listed {
-		titles[job.Title] = true
-	}
-	if len(listed) != 2 || !titles["Fix first"] || !titles["Fix second"] {
-		t.Fatalf("poll 2 jobs = %+v, want both same-timestamp assignments started once", listed)
-	}
-	for _, id := range []string{"first", "second"} {
-		if comments := p.linear.comments[id]; len(comments) != 1 || comments[0] != acknowledgement {
-			t.Fatalf("issue %s comments = %v, want single acknowledgement", id, comments)
-		}
-	}
-	cursor, found, err := p.store.Cursor(t.Context(), "linear", "")
-	if err != nil || !found || !cursor.Equal(shared) {
-		t.Fatalf("cursor = %v (found=%v, err=%v), want %v", cursor, found, err, shared)
-	}
-}
-
-func TestSameTimestampUnroutedAssignmentDoesNotDuplicateCommentOnRetry(t *testing.T) {
-	p := newPolling(t)
-	p.poller.MaxJobsPerHour = 1
-	p.poll(t)
-	p.now = p.now.Add(time.Minute)
-	p.linear.delegate("busy", "ENG", "octo", p.now)
-	p.poll(t)
-	if listed := p.jobs(t); len(listed) != 1 {
-		t.Fatalf("initial jobs = %+v, want 1", listed)
-	}
-
-	// Add a routable issue and an unrouted issue at the exact same timestamp.
-	// fakeLinear reverses same-timestamp issues, so "lost" is processed first
-	// and "ready" is deferred by the hourly cap.
-	p.now = p.now.Add(time.Minute)
-	shared := p.now
-	p.linear.delegate("ready", "ENG", "octo", shared)
-	p.linear.delegate("lost", "OPS", "octo", shared)
-	p.poll(t)
-	if listed := p.jobs(t); len(listed) != 1 {
-		t.Fatalf("poll 1 jobs = %+v, want 1", listed)
-	}
-	if comments := p.linear.news("lost"); len(comments) != 1 {
-		t.Fatalf("poll 1 unrouted comments = %q, want 1", comments)
-	}
-
-	p.now = p.now.Add(time.Hour)
-	p.poll(t)
-	if listed := p.jobs(t); len(listed) != 2 {
-		t.Fatalf("poll 2 jobs = %+v, want 2", listed)
-	}
-	if comments := p.linear.news("lost"); len(comments) != 1 {
-		t.Fatalf("poll 2 unrouted comments = %q, want 1 (no duplicate comment)", comments)
-	}
-	cursor, found, err := p.store.Cursor(t.Context(), "linear", "")
-	if err != nil || !found || !cursor.Equal(shared) {
-		t.Fatalf("cursor = %v (found=%v, err=%v), want %v", cursor, found, err, shared)
+	if len(assignments) != 1 || assignments[0].Actor != "octo" || !assignments[0].GivenAt.Equal(p.now) {
+		t.Fatalf("assignments = %+v", assignments)
 	}
 }
 
@@ -868,38 +598,14 @@ func TestAPullRequestIsCommentedOnItsIssueOnce(t *testing.T) {
 	}
 }
 
-func TestRateLimitsBackOffUpToFiveMinutes(t *testing.T) {
+func TestLinearAskingToSlowDownIsARateLimit(t *testing.T) {
 	p := newPolling(t)
-	p.linear.limited = 4
-	var waits []time.Duration
-	ctx, cancel := context.WithCancel(t.Context())
-	p.poller.sleep = func(_ context.Context, d time.Duration) bool {
-		waits = append(waits, d)
-		if len(waits) == 6 {
-			cancel()
-			return false
-		}
-		return true
-	}
-	p.poller.Run(ctx)
-	want := []time.Duration{2 * time.Minute, 4 * time.Minute, 5 * time.Minute, 5 * time.Minute, time.Minute, time.Minute}
-	if len(waits) != len(want) {
-		t.Fatalf("waits = %v", waits)
-	}
-	for index := range want {
-		if waits[index] != want[index] {
-			t.Fatalf("waits = %v, want %v", waits, want)
-		}
-	}
-	if !strings.Contains(p.log.String(), "rate limited; next poll in 2m0s") {
-		t.Fatalf("log:\n%s", p.log)
-	}
-	if err := p.poller.Poll(t.Context()); err != nil {
-		t.Fatal(err)
-	}
 	p.linear.limited = 1
 	if err := p.poller.Poll(t.Context()); !errors.Is(err, ErrRateLimited) {
 		t.Fatalf("err = %v", err)
+	}
+	if err := p.poller.Poll(t.Context()); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -924,28 +630,6 @@ func (p *polling) started(t *testing.T) jobstore.Job {
 func (p *polling) delegated(t *testing.T) jobstore.Job {
 	t.Helper()
 	return p.startedBy(t, p.linear.delegate)
-}
-
-func (p *polling) startedBy(t *testing.T, give func(id, team, actor string, at time.Time)) jobstore.Job {
-	t.Helper()
-	p.poll(t)
-	p.now = p.now.Add(time.Minute)
-	give("a1", "ENG", "octo", p.now)
-	p.poll(t)
-	listed := p.jobs(t)
-	if len(listed) != 1 {
-		t.Fatalf("jobs = %+v", listed)
-	}
-	return listed[0]
-}
-
-func (p *polling) state(t *testing.T, id string) jobs.State {
-	t.Helper()
-	job, err := p.store.Job(t.Context(), id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return job.State
 }
 
 func TestPickingUpAnIssueMovesItToInProgressOnce(t *testing.T) {
@@ -1453,45 +1137,6 @@ func TestAProjectMappingWorksWithNoTeams(t *testing.T) {
 	p.poll(t)
 	if listed := p.jobs(t); len(listed) != 1 || listed[0].Repo != "acme/airtime" {
 		t.Fatalf("jobs = %+v", listed)
-	}
-}
-
-func TestAnIssueThatMapsToNoRepositoryIsToldOnce(t *testing.T) {
-	p := newPolling(t)
-	p.poller.Rules.Projects = map[string]string{"Jidoka": "LeonBerner/jidoka"}
-	p.poll(t)
-	p.now = p.now.Add(time.Minute)
-	p.linear.delegate("lost", "OPS", "octo", p.now)
-	p.linear.inProject("lost", "p-slip", "Slip")
-	p.poll(t)
-	if listed := p.jobs(t); len(listed) != 0 {
-		t.Fatalf("jobs = %+v", listed)
-	}
-	if want := `issue OPS-lost ignored: project "Slip" and team "OPS" are not connected`; !strings.Contains(p.log.String(), want) {
-		t.Fatalf("log lacks %q:\n%s", want, p.log)
-	}
-	comments := p.linear.news("lost")
-	if len(comments) != 1 || !strings.Contains(comments[0], `its project "Slip" and team "OPS" are not connected to a repository`) || !strings.Contains(comments[0], "linear.projects") {
-		t.Fatalf("comments = %q", comments)
-	}
-
-	// An edit to the issue does not repeat the comment.
-	p.now = p.now.Add(time.Minute)
-	p.linear.set("lost", func(issue *fakeIssue) { issue.UpdatedAt = p.now })
-	p.poll(t)
-	if comments := p.linear.news("lost"); len(comments) != 1 {
-		t.Fatalf("comments = %q", comments)
-	}
-
-	// Handing it to Jidoka again tells it again.
-	p.now = p.now.Add(time.Minute)
-	p.linear.set("lost", func(issue *fakeIssue) {
-		issue.UpdatedAt = p.now
-		issue.History.Nodes = append(issue.History.Nodes, linearChange{CreatedAt: p.now, ActorID: "octo", ToDelegate: &linearUser{ID: appUser}})
-	})
-	p.poll(t)
-	if comments := p.linear.news("lost"); len(comments) != 2 {
-		t.Fatalf("comments = %q", comments)
 	}
 }
 
