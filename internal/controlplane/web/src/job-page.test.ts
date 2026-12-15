@@ -8,7 +8,6 @@ import type { JobStateName } from "@/jobs";
 import type { StepStateName } from "@/step-log";
 import { connectFailure, mockApi } from "./test-api";
 import { active, buttonNamed, click, eventually, found, press, query, queryAll, render, selectTab, setValue, signedOut, staticHtml, visit } from "./test-dom";
-import { scanned } from "./test-files";
 import { JobService, RunService, JobState, RunState, StepState, StepKind, GateDecision, HistoryKind, PullRequestState, MergeDecision, MergeRisk, UserRole, job, run, step, historyEntry, figures, child, pipelineStep, getJob, queueWait, runEvents, stepStarted, processOutput, at, utf8, type Friendly, type GetJobResponse, type PullRequestSchema, type RunEvent, type StepResult, type StepResultSchema } from "./test-fixtures";
 
 const now = new Date().toISOString();
@@ -990,24 +989,4 @@ test("a queued job says why it waits, with the fix for each reason, the way to t
   const clock = failsAt.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   expect(query("[data-wait-fails-at]").textContent).toMatch(new RegExp(`^If no runner takes it by (.+, )?${clock}, the job fails$`));
   expect(queryAll("[data-job-facts] [data-runner-label]").map(label => label.textContent), "its labels are among its facts").toStrictEqual(["gpu", "linux"]);
-});
-
-// The token layer is styles.css. A job screen that writes its own colour or
-// length has stepped outside it, as the primitives may not either.
-test("the job screen draws from the tokens: no colour literal, no px or rem, nothing off the grid", () => {
-  const sources = scanned(import.meta.glob<string>("./job/*.{js,jsx,ts,tsx}", { query: "?raw", import: "default", eager: true }), "./job/", "./job/page.tsx");
-  const banned = [
-    [/#[0-9a-f]{3,8}\b/i, "a hex colour"],
-    [/\b(?:rgba?|hsla?|oklch|oklab|lab|lch|color-mix)\(/, "a colour function"],
-    [/\d(?:px|rem|em)\b/, "a px, rem or em length"],
-    [/[\w:]-\d+\.5\b/, "a half step off the 4px grid"],
-    [/\bstyle=\{/, "an inline style"],
-    [/className="(?:[^"]*\s)?(?:text-(?:success|warning|danger|info|muted-foreground|faint)|pill|panel|label|prose|page|back-link|page-note|page-warning)(?=[\s"])/, "a legacy class"],
-  ];
-  for (const [path, source] of sources) {
-    const name = path.slice("./".length);
-    const code = source.replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
-    for (const [pattern, what] of banned) expect(code, `${name} has ${what}`).not.toMatch(pattern);
-    expect(code, `${name} imports a legacy component`).not.toMatch(/components\/legacy\//);
-  }
 });

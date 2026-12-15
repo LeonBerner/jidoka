@@ -7,7 +7,6 @@ import React from "react";
 import { TokensPage } from "@/settings/tokens/tokens-page";
 import { at, apiToken, create, TokenRole, TokenSchema, TokenScope, TokenService } from "./test-fixtures";
 import { connectFailure, mockApi } from "./test-api";
-import { appStyles, scanned } from "./test-files";
 import { buttonNamed, click, eventually, query, queryAll, render } from "./test-dom";
 
 
@@ -92,17 +91,4 @@ test("a failed regenerate keeps the question open and says why; revoking a token
   await eventually(() => expect(rows().length).toBe(1));
   expect(document.querySelector("[data-token-secret]"), "a revoked token's secret is no use, so it goes").toBe(null);
   expect(api.writes()).toStrictEqual([["TokenService/RegenerateToken", { name: "build-02" }], ["TokenService/RegenerateToken", { name: "build-02" }], ["TokenService/RevokeToken", { name: "build-02" }]]);
-});
-
-test("Tokens draws on the tokens alone: no legacy class, colour literal or length in its JSX", () => {
-  const sources = scanned(import.meta.glob<string>("./settings/tokens/*", { query: "?raw", import: "default", eager: true }), "./settings/tokens/", "./settings/tokens/tokens-page.tsx");
-  const legacy = /\b(?:pill|list|empty|page-note|page-sub|form-error|panel|field-label|field-control|skeleton|skeleton-[\w-]+|settings-[\w-]+|token-[\w-]+|state-working|text-danger)\b/;
-  for (const [file, source] of sources) {
-    const code = source.replace(/\/\/.*$/gm, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
-    for (const [, classes] of code.matchAll(/className="([^"]*)"/g)) expect(classes, `${file} uses a legacy class: ${classes}`).not.toMatch(legacy);
-    expect(code, `${file} has a colour literal`).not.toMatch(/#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch)\(/i);
-    expect(code, `${file} has a raw length or an inline style`).not.toMatch(/\d(?:px|rem)\b|style=\{/);
-    expect(code, `${file} imports a legacy component`).not.toMatch(/components\/legacy/);
-  }
-  expect(appStyles, "the screen's styles.css block is gone").not.toMatch(/\.token-/);
 });

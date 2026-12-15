@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
-import { appStyles } from "./test-files";
+import { appStyles, scanned } from "./test-files";
 
 // The design system's tokens live in docs/design-system/tokens.css. These
 // tests hold every colour pair the system promises to WCAG AA, in both themes.
@@ -144,4 +144,31 @@ test("the app's tokens are the design system's, in both themes", () => {
   expect(spin.includes("var(--duration-spin)"), "the running icon turns at --duration-spin").toBeTruthy();
   expect(appLight).toStrictEqual({ ...declarations(docs, `:root, [data-theme="light"] {`), ...declarations(scales, ":root {") });
   expect(declarations(appStyles, "@media (prefers-color-scheme: dark) {")).toStrictEqual(declarations(docs, `[data-theme="dark"] {`));
+});
+
+// The token layer is styles.css, and every class is a Tailwind utility on its
+// tokens. A screen or primitive that writes its own colour or length has
+// stepped outside it. The few that must are named beside the rule, and each
+// must still need it.
+test("every screen and primitive draws from the tokens: no class of its own, colour literal, length or inline style", () => {
+  expect(appStyles.replace(/\/\*[\s\S]*?\*\//g, ""), "styles.css styles no class: the old screens' blocks are gone").not.toMatch(/(?:^|[\s,{}])\.[a-z]/);
+  const sources = scanned(import.meta.glob<string>(["./**/*.{ts,tsx}", "!./gen/**", "!./**/*.test.ts", "!./test-*.ts"], { query: "?raw", import: "default", eager: true }),
+    "./components/ui/", "./job/", "./jobs/", "./runners/", "./factory/", "./settings/", "./sign-in.tsx", "./gallery.tsx");
+  const banned: [RegExp, string, allowed: string[]][] = [
+    [/#[0-9a-f]{3,8}\b/i, "a hex colour", []],
+    [/\b(?:rgba?|hsla?|oklch|oklab|lab|lch|color-mix)\(/, "a colour function", []],
+    // A hairline in a calc, the Home side column and code a size under its text have no token.
+    [/\d(?:px|rem|em)\b/, "a px, rem or em length", ["./app-shell.tsx", "./new-job/new-job-form.tsx", "./home/home-page.tsx", "./components/ui/code.tsx"]],
+    // The current page's 2px bar, and status icons set down to the first line of text beside them.
+    [/[\w:]-\d+\.5\b/, "a half step off the 4px grid", ["./app-shell.tsx", "./home/needs-you.tsx", "./home/on-the-line.tsx"]],
+    // A meter's and a chart's bars are as long as the numbers they show.
+    [/\bstyle=\{/, "an inline style", ["./components/ui/meter.tsx", "./insights/runs-chart.tsx"]],
+  ];
+  for (const [path, source] of sources) {
+    const code = source.replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+    for (const [pattern, what, allowed] of banned) {
+      if (allowed.includes(path)) expect(code, `${path} no longer has ${what}: take it off the list`).toMatch(pattern);
+      else expect(code, `${path} has ${what}`).not.toMatch(pattern);
+    }
+  }
 });

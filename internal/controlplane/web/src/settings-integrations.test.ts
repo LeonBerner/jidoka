@@ -11,7 +11,7 @@ import { create, GetGitHubSettingsResponseSchema, GetLinearSettingsResponseSchem
 import { ListTokensResponseSchema } from "@/gen/jidoka/v1/tokens_pb";
 import { loadScenario } from "../e2e/fixtures.js";
 import { branchProblems, fixes, githubLine, githubWarnings, integrations, integrationsLine, linearLine, onGitHub, protection, routingNote } from "@/settings/integrations";
-import { appStyles, scanned } from "./test-files";
+import { scanned } from "./test-files";
 import { markup, query, queryAll } from "./test-dom";
 import { Branches } from "@/settings/github/branches";
 import { Connection } from "@/settings/github/connection";
@@ -241,26 +241,6 @@ test("Linear off: the steps that turn it on, then the setup guide", () => {
 const screens = () => scanned(import.meta.glob<string>(["./settings/github/*", "./settings/linear/*", "./settings/integrations-page.tsx", "./settings/facts.tsx", "./settings/panel-skeleton.tsx"], { query: "?raw", import: "default", eager: true }),
   "./settings/github/", "./settings/linear/", "./settings/integrations-page.tsx", "./settings/facts.tsx", "./settings/panel-skeleton.tsx");
 
-test("the screen is drawn from primitives and tokens: no retired class, no raw colour or size", () => {
-  const retired = /^(settings-(?:fact|facts|inline|link|values|warnings|map|howto|section|row|row-main|skeleton|body)|page-note|page-sub|pill(?:-\w+)?|skeleton(?:-\w+)?|form-error|chart-title|list|empty)$/;
-  const banned = [
-    [/#[0-9a-f]{3,8}\b/i, "a hex colour"],
-    [/\b(?:rgba?|hsla?|oklch|oklab|color-mix)\(/, "a colour function"],
-    [/\d(?:px|rem|em)\b/, "a raw length"],
-    [/style=\{/, "an inline style"],
-  ];
-  for (const [file, code] of screens()) {
-    const source = code.replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
-    for (const [, classes] of source.matchAll(/className="([^"]*)"/g)) {
-      for (const name of classes.split(/\s+/)) expect(name, `${file} uses the retired class ${name}`).not.toMatch(retired);
-    }
-    for (const [pattern, what] of banned) expect(source, `${file} has ${what}`).not.toMatch(pattern);
-  }
+test("each file of the screen stays under 300 lines", () => {
   for (const [file, code] of screens()) expect(code.split("\n").length <= 300, `${file} stays under 300 lines`).toBeTruthy();
-});
-
-test("the GitHub and Linear block is gone from styles.css", () => {
-  for (const selector of [".settings-fact", ".settings-facts", ".settings-inline", ".settings-link", ".settings-values", ".settings-warnings", ".settings-map", ".settings-howto", ".skeleton-heading"]) {
-    expect(!new RegExp(`${selector.replace(".", "\\.")}\\b(?!-)`).test(appStyles), `${selector} is gone`).toBeTruthy();
-  }
 });

@@ -7,7 +7,6 @@ import { JobsPage } from "@/jobs/jobs-page";
 import { getJob, job as buildJob, JobService, JobState, PullRequestState } from "./test-fixtures";
 import { listJobsFrom, mockApi } from "./test-api";
 import { eventually, query, queryAll, render } from "./test-dom";
-import { scanned } from "./test-files";
 
 const now = new Date().toISOString();
 const job = (id: string, title: string, fields: Parameters<typeof buildJob>[0]) => buildJob({ id, title, repository: "acme/api", pipeline: "default", source: "web", createdAt: now, updatedAt: now, ...fields });
@@ -72,24 +71,4 @@ test("the preview stands beside the list only where it fits, and where it does n
   const link = query<HTMLAnchorElement>('[data-job-row="j_done"] a[data-job-title]');
   const followed = await act(async () => link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1, button: 0 })));
   expect(followed).toBe(true);
-});
-
-// The screen is drawn from components/ui and the tokens alone, so none of the
-// class names its old styles.css block defined may come back, and no colour
-// or length may be written into it by hand.
-test("the jobs screen uses none of its old classes and no raw colour or size", async () => {
-  const sources = scanned(import.meta.glob<string>("./jobs/*", { query: "?raw", import: "default", eager: true }), "./jobs/", "./jobs/jobs-page.tsx");
-  const retired = ["jobs", "job-title", "job-detail", "job-updated", "job-pr", "job-risk", "job-source", "job-filters", "quick-filters", "filter-chip", "filter-chip-count", "source-filter", "link-button", "page-actions", "board", "board-column", "board-column-head", "board-dot", "board-count", "board-card", "board-card-title", "board-card-foot", "gate-badge", "pagination", "pill", "page", "page-head", "empty", "list-card", "jobs-skeleton", "page-refresh", "page-updating", "state-working"];
-  const banned = [
-    [/#[0-9a-f]{3,8}\b/i, "a hex colour"],
-    [/\b(?:rgba?|hsla?|oklch|oklab|color-mix)\(/, "a colour function"],
-    [/\d(?:px|rem)\b/, "a px or rem length"],
-    [/\bstyle=\{/, "an inline style"],
-  ];
-  for (const [name, source] of sources) {
-    const classes = [...source.matchAll(/className=(?:"([^"]*)"|\{[^}]*?"([^"]*)")/g)].flatMap(match => (match[1] ?? match[2]).split(/\s+/));
-    for (const retiredClass of retired) expect(!classes.includes(retiredClass), `${name} uses the retired class ${retiredClass}`).toBeTruthy();
-    const code = source.replace(/\/\/.*$/gm, "");
-    for (const [pattern, what] of banned) expect(code, `${name} has ${what}`).not.toMatch(pattern);
-  }
 });

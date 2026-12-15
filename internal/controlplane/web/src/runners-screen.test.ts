@@ -6,7 +6,6 @@ import React, { type ComponentProps } from "react";
 import { RunnersPage } from "@/runners/runners-page";
 import { runner, runQueue, UserRole } from "./test-fixtures";
 import { active, click, markup, press, query, queryAll, render } from "./test-dom";
-import { scanned } from "./test-files";
 
 const now = Date.UTC(2026, 10, 24, 12, 0, 0);
 const ago = (seconds: number) => new Date(now - seconds * 1000).toISOString();
@@ -87,26 +86,4 @@ test("Remove asks in place; Escape keeps the runner and puts focus back on Remov
   await press(group, "Escape");
   expect(document.querySelector('[aria-label="Remove lost-box?"]')).toBe(null);
   expect(active().getAttribute("aria-label")).toBe("Remove lost-box");
-});
-
-// The screen is drawn from components/ui and the tokens alone, so none of the
-// class names its old styles.css block defined may come back, and no colour
-// or length may be written into it by hand.
-test("the runners screen uses none of its old classes and no raw colour or size", () => {
-  const sources = scanned(import.meta.glob<string>("./runners/*", { query: "?raw", import: "default", eager: true }), "./runners/", "./runners/runners-page.tsx", "./runners/runner-card.tsx");
-  const retired = ["runner-row", "runner-actions", "runner-slots", "slot-meter", "slot-meter-bar", "live-dot", "runner-name", "runner-harnesses", "runner-labels", "runner-label", "runner-jobs", "runner-job-step", "runners-head", "runners-skeleton", "skeleton-runner-row", "page", "page-head", "page-head-main", "page-sub", "page-warning", "page-skeleton", "skeleton", "skeleton-sub", "settings-sub-spacer", "list", "pill", "pill-success", "pill-warning", "token-confirm", "form-error", "state-working", "text-danger"];
-  const banned = [
-    [/#[0-9a-f]{3,8}\b/i, "a hex colour"],
-    [/\b(?:rgba?|hsla?|oklch|oklab|color-mix)\(/, "a colour function"],
-    [/\d(?:px|rem)\b/, "a px or rem length"],
-    [/\bstyle=\{/, "an inline style"],
-    [/components\/legacy\//, "a legacy component"],
-  ];
-  for (const [name, source] of sources) {
-    const code = source.replace(/\/\/.*$/gm, "");
-    // Every string may hold classes (runner-card.tsx keeps some in constants), save an ARIA role.
-    const classes = [...code.replace(/role="\w+"/g, "").matchAll(/"([^"]*)"/g)].flatMap(match => match[1].split(/\s+/));
-    for (const retiredClass of retired) expect(!classes.includes(retiredClass), `${name} uses the retired class ${retiredClass}`).toBeTruthy();
-    for (const [pattern, what] of banned) expect(code, `${name} has ${what}`).not.toMatch(pattern);
-  }
 });

@@ -97,7 +97,8 @@ The control plane's HTTP server, and the web app it embeds.
   or were given up on. A delivery that fails, is retried or is given up on reports its job
   through `OnChange`, so `WatchJobs` names the job and the open page reads it again at once.
 - Screens follow [the design system](../../docs/design-system.md): only state has colour, and a
-  state is an icon and a word. `src/design-tokens.test.ts` holds the colours to WCAG AA.
+  state is an icon and a word. `src/design-tokens.test.ts` holds the colours to WCAG AA, and
+  every source file to the tokens: no colour literal, raw length or inline style.
 - `web/dist` is committed. After a web change run `npm run build` and commit it; CI fails when it
   is stale.
 - The leader holds the `control-plane` row of `leader_leases` for 45 s and renews it every 15 s

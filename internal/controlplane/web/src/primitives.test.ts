@@ -42,21 +42,6 @@ const primitiveSources = () => scanned(import.meta.glob<string>("./components/ui
 // An id React makes (":r1:") is no selector, so the element is found by comparing ids.
 const withId = (scope: ParentNode, id: string | null) => found(queryAll("[id]", scope).find(element => element.id === id), `element with id ${id}`);
 
-// The token layer is styles.css. A primitive that writes its own colour or
-// length has stepped outside it.
-test("primitives use tokens: no colour literal, no px or rem, nothing off the 4px grid", () => {
-  const banned = [
-    [/#[0-9a-f]{3,8}\b/i, "a hex colour"],
-    [/\b(?:rgba?|hsla?|oklch|oklab|lab|lch|color-mix)\(/, "a colour function"],
-    [/\d(?:px|rem)\b/, "a px or rem length"],
-    [/[\w:]-\d+\.5\b/, "a half step off the 4px grid"],
-  ];
-  for (const { name, source } of [...primitiveSources(), { name: "gallery.tsx", source: gallery }]) {
-    const code = source.replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
-    for (const [pattern, what] of banned) expect(code, `${name} has ${what}`).not.toMatch(pattern);
-  }
-});
-
 test("every control a keyboard reaches shows the focus ring", () => {
   const h = React.createElement;
   const controls = {
