@@ -2,6 +2,7 @@ package runner
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"os"
 	"sync"
@@ -29,13 +30,16 @@ func TailLines(open func() (*os.File, error), out io.Writer) (stop func()) {
 			return
 		}
 		defer file.Close()
-		if _, err := file.Seek(offset, io.SeekStart); err != nil {
+		info, err := file.Stat()
+		if err != nil || info.Size() <= offset {
 			return
 		}
-		body, err := io.ReadAll(io.LimitReader(file, limit-offset))
-		if err != nil {
+		body := make([]byte, min(info.Size(), limit)-offset)
+		read, err := file.ReadAt(body, offset)
+		if err != nil && !errors.Is(err, io.EOF) {
 			return
 		}
+		body = body[:read]
 		whole := bytes.LastIndexByte(body, '\n') + 1
 		if whole == 0 && len(body) > MaxEventLineBytes {
 			offset = limit

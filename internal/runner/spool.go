@@ -51,7 +51,7 @@ func OpenSpool(path string) (*Spool, error) {
 // It takes every byte, so it never fails.
 func (s *Spool) Write(p []byte) (int, error) {
 	taken := len(p)
-	var batch []byte
+	batch := make([]byte, 0, len(p))
 	for len(p) > 0 {
 		newline := bytes.IndexByte(p, '\n')
 		if newline < 0 {
