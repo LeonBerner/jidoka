@@ -494,6 +494,7 @@ func TestDaemonGivesUpOnACompletionNeverAnsweredAndFreesTheSlot(t *testing.T) {
 	})
 }
 
+// That a message refused for good is sent once is in the conformance suite.
 func TestRetryBoundsAndNonRetryableErrors(t *testing.T) {
 	unavailable := connect.NewError(connect.CodeUnavailable, errors.New("down"))
 	t.Run("stops at retryMaxAttempts", func(t *testing.T) {
@@ -513,7 +514,6 @@ func TestRetryBoundsAndNonRetryableErrors(t *testing.T) {
 	})
 
 	for name, permanent := range map[string]error{
-		"a refusal for good":         &refusal{runnerv1.Ack{Error: "run is not active"}},
 		"a permission error":         connect.NewError(connect.CodePermissionDenied, errors.New("not a runner token")),
 		"an error of the runner own": errors.New("corrupt event spool"),
 	} {
@@ -552,7 +552,9 @@ func TestRetryBoundsAndNonRetryableErrors(t *testing.T) {
 	})
 
 	// A message whose stream ended before its answer goes again on the next
-	// stream, even when the end the runner saw was its own close.
+	// stream, even when the end the runner saw was its own close. The
+	// conformance suite's broken stream ends with an error of the control
+	// plane's, which is retryable on its own.
 	t.Run("retries a message whose stream ended", func(t *testing.T) {
 		d := &daemon{retryInterval: time.Millisecond, retryMaxBackoff: 4 * time.Millisecond}
 		attempts := 0
