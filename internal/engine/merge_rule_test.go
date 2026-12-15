@@ -163,8 +163,13 @@ func TestMergeRuleOnlyAMergeGateRunHandsAPullRequestOver(t *testing.T) {
 					found.see("a merge gate run's hand-off that started a wait to merge", started && watch.Hold == "")
 					found.see("a hand-off from a run that is not the merge gate run", notMergeGateRun)
 					found.see("such a hand-off whose job then waited for a person", notMergeGateRun && jobOf(t, e, job.ID).State == jobs.PRReady)
-					found.see("a hand-off of another head, held", started && report.Head == "sha2" && watch.Hold != "")
-					found.see("a hand-off of no head, held", started && report.Head == "" && watch.Hold != "")
+					found.see("a hand-off of another head, held", started && report.Head == "sha2" && watch.Hold == ship.ErrHeadMoved.Error())
+					found.see("a hand-off of no head, held", started && report.Head == "" && watch.Hold == ship.ErrNoHead.Error())
+					if started && watch.Hold != "" {
+						if checkPRs(t, e); len(pull.Merged) != 0 {
+							t.Fatalf("%s: broken: %s merged %v, though its hand-off was held", mergeGateRule, name, pull.Merged)
+						}
+					}
 				}
 			}
 		}

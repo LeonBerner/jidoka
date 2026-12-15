@@ -2,7 +2,6 @@ package engine
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -16,7 +15,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
 // judgedPull is the open pull request #42 of owner/repo, at head sha1, whose
@@ -74,54 +72,6 @@ func stepList(request *runnerv1.RunRequest) string {
 		names[i] = step.Name
 	}
 	return strings.Join(names, " ")
-}
-
-// A run other than the merge gate run hands nothing over, whatever it reports,
-// and the merge gate run's hand-off is the one that ships.
-func TestOnlyTheMergeGateRunHandsAPullRequestOver(t *testing.T) {
-	e := newMergingEngine(t)
-	e.AutoMerge = true
-	pull := judgedPull(e)
-	job := newJob(t, e, jobstore.NewJob{})
-	first := assignRun(t, e)
-	reported := succeed(runnerv1.OutcomeNoChange, "Opened a pull request.")
-	reported.Ship = &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"}
-	complete(t, e, first.RunID, reported)
-	if got := jobOf(t, e, job.ID); got.State != jobs.Working || got.Shipping != "" {
-		t.Fatalf("job = %+v, want the merge gate run next and nothing shipping", got)
-	}
-	gate := assignRun(t, e)
-	complete(t, e, gate.RunID, reported)
-	checkPRs(t, e)
-	if got := jobOf(t, e, job.ID); got.State != jobs.Done || len(pull.Merged) != 1 || pull.Merged[0] != "sha1" {
-		t.Fatalf("job = %+v, merged %v; want sha1 merged from the merge gate run's hand-off", got, pull.Merged)
-	}
-}
-
-// The merge gate run judges the head it was given. A hand-off that names any
-// other head is held, so a commit pushed after the first run never merges.
-func TestAHandOverOfAnotherHeadIsHeld(t *testing.T) {
-	e := newMergingEngine(t)
-	e.AutoMerge = true
-	pull := judgedPull(e)
-	job := newJob(t, e, jobstore.NewJob{})
-	opened(t, e, assignRun(t, e))
-	gate := assignRun(t, e)
-	pull.PR.HeadSHA = "sha2"
-	handed := succeed(runnerv1.OutcomeNoChange, "Merges once its checks pass.")
-	handed.Ship = &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha2"}
-	complete(t, e, gate.RunID, handed)
-	var watch ship.Watch
-	if err := json.Unmarshal([]byte(jobOf(t, e, job.ID).Shipping), &watch); err != nil {
-		t.Fatal(err)
-	}
-	if watch.Hold != ship.ErrHeadMoved.Error() {
-		t.Fatalf("hold = %q, want %q", watch.Hold, ship.ErrHeadMoved)
-	}
-	checkPRs(t, e)
-	if len(pull.Merged) != 0 {
-		t.Fatalf("merged %v", pull.Merged)
-	}
 }
 
 // A merge gate run starts over at its head, so a failed one keeps no
