@@ -53,3 +53,6 @@ The intake: every way a job starts.
 ## Tests
 
 - `go test ./internal/sources` (contract, on SQLite; set `TEST_POSTGRES_URL` for PostgreSQL)
+- `poller_test.go` tests what the `Poller` does against `fakeTracker`, a tracker held in memory.
+  An adapter's tests, such as `linear_test.go`, check only what it sends to its tracker and
+  reads back.
