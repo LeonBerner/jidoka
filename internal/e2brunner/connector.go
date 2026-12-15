@@ -205,7 +205,7 @@ type sandboxRun struct {
 	envd
 	request  runnerv1.RunRequest
 	lifetime time.Duration
-	spool    *spool
+	spool    *runner.Spool
 	stderr   []byte
 }
 
@@ -221,10 +221,10 @@ func (r *sandboxRun) execute(ctx context.Context, environment map[string]string,
 	if err := r.upload(ctx, Directory+"/request.json", body); err != nil {
 		return interrupted(ctx, r.lifetime, fmt.Errorf("copy the run request into the sandbox: %w", err))
 	}
-	if r.spool, err = openSpool(filepath.Join(dataDirectory, "runs", r.request.RunID, "events.jsonl")); err != nil {
+	if r.spool, err = runner.OpenSpool(filepath.Join(dataDirectory, "runs", r.request.RunID, "events.jsonl")); err != nil {
 		return interrupted(ctx, r.lifetime, err)
 	}
-	defer r.spool.close()
+	defer r.spool.Close()
 	stream, err := r.start(ctx, processConfig{Cmd: "jidoka", Args: []string{"inside", "e2b"}, Envs: environment, Cwd: Directory}, r.request.RunID)
 	if err != nil {
 		return interrupted(ctx, r.lifetime, fmt.Errorf("start jidoka inside e2b: %w", err))
@@ -233,7 +233,7 @@ func (r *sandboxRun) execute(ctx context.Context, environment map[string]string,
 	if err != nil {
 		return interrupted(ctx, r.lifetime, err)
 	}
-	if r.spool.behind {
+	if r.spool.Behind() {
 		r.catchUp(ctx)
 	}
 	var result runner.RunResult
@@ -265,7 +265,7 @@ func (r *sandboxRun) follow(ctx context.Context, stream *processStream) (*proces
 		case errors.As(err, &failed):
 			return nil, fmt.Errorf("jidoka inside e2b: %w", err)
 		}
-		r.spool.restart()
+		r.spool.Restart()
 		if stream, err = r.reattach(ctx); err != nil {
 			return nil, err
 		}
@@ -282,7 +282,7 @@ func (r *sandboxRun) read(stream *processStream) (*processEnd, error) {
 		case err != nil:
 			return nil, err
 		case event.Data != nil:
-			r.spool.write(event.Data.Stdout)
+			_, _ = r.spool.Write(event.Data.Stdout)
 			r.stderr = append(r.stderr, event.Data.Stderr...)
 			if len(r.stderr) > maxStderrTail {
 				r.stderr = r.stderr[len(r.stderr)-maxStderrTail:]
@@ -316,8 +316,8 @@ func (r *sandboxRun) reattach(ctx context.Context) (*processStream, error) {
 // catchUp spools the events the stream lost from the event log in the
 // sandbox. A failed read leaves the spool behind for the next one.
 func (r *sandboxRun) catchUp(ctx context.Context) {
-	if log, err := r.download(ctx, Directory+"/runtime/runs/"+r.request.RunID+"/events.jsonl", runner.MaxEventLogBytes+maxEventLineBytes); err == nil {
-		r.spool.catchUp(log)
+	if log, err := r.download(ctx, Directory+"/runtime/runs/"+r.request.RunID+"/events.jsonl", runner.MaxEventLogBytes+runner.MaxEventLineBytes); err == nil {
+		r.spool.CatchUp(log)
 	}
 }
 
