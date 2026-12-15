@@ -5,8 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/runs"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +13,9 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
@@ -118,21 +119,10 @@ func notices(t *testing.T, e *Engine, jobID string) []jobstore.Notice {
 	return notices
 }
 
+// newPrivateJob is a job whose request no notification may carry.
 func newPrivateJob(t *testing.T, e *Engine, title string) jobstore.Job {
 	t.Helper()
-	job, _, err := e.Store.CreateJob(t.Context(), jobstore.NewJob{
-		Source:    "api",
-		Repo:      "owner/repo",
-		Title:     title,
-		Body:      "SECRET_PROMPT_QUESTION_TEXT private_code_snippet()",
-		Agent:     "default",
-		CreatedBy: "alice",
-		SourceKey: "key:" + t.Name() + ":" + title,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return job
+	return newJob(t, e, jobstore.NewJob{Title: title, Body: "SECRET_PROMPT_QUESTION_TEXT private_code_snippet()"})
 }
 
 func TestWebhookNotifiesOnPRReadyAndFailedWithoutPrivateOutput(t *testing.T) {

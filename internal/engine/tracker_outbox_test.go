@@ -87,10 +87,7 @@ func withTrackers(e *Engine, trackers ...tracker.Tracker) {
 // trackerJob is a job the way the poller starts one.
 func trackerJob(t *testing.T, e *Engine, source, issue string) jobstore.Job {
 	t.Helper()
-	job, _, err := e.Store.CreateJob(t.Context(), jobstore.NewJob{Source: source, Origin: source, Repo: "owner/repo", Title: "Title", Body: "THE REQUEST", Agent: "default", CreatedBy: "alice", SourceKey: source + ":" + issue})
-	if err != nil {
-		t.Fatal(err)
-	}
+	job := newJob(t, e, jobstore.NewJob{Source: source, Origin: source, SourceKey: source + ":" + issue})
 	return job
 }
 
@@ -284,7 +281,7 @@ func TestAJobThatDidNotComeFromATrackerIsNeverToldToOne(t *testing.T) {
 	e := newEngine(t)
 	linear := &recordingTracker{name: "linear"}
 	withTrackers(e, linear)
-	job := newJob(t, e, "api")
+	job := newJob(t, e, jobstore.NewJob{})
 	apply(t, e, job, jobs.RunEnded{Status: runs.Failed, Reason: "exit 1"})
 	deliver(t, e)
 	if got := linear.made(); len(got) != 0 {

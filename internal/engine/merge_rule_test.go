@@ -37,7 +37,7 @@ func approved(head string) *runnerv1.Ship {
 func toMergeGateRun(t *testing.T, e *Engine) (*forgetest.Pull, jobstore.Job, *runnerv1.RunRequest) {
 	t.Helper()
 	pull := judgedPull(e)
-	job := newJob(t, e, "api")
+	job := newJob(t, e, jobstore.NewJob{})
 	opened(t, e, assignRun(t, e))
 	gate := assignRun(t, e)
 	if gate.HeadSHA != "sha1" {
@@ -102,7 +102,7 @@ type runKind struct {
 var (
 	firstRun = runKind{"the run that opened the pull request", func(t *testing.T, e *Engine) (*forgetest.Pull, jobstore.Job, *runnerv1.RunRequest) {
 		pull := judgedPull(e)
-		job := newJob(t, e, "api")
+		job := newJob(t, e, jobstore.NewJob{})
 		return pull, job, assignRun(t, e)
 	}}
 	mergeGateRun = runKind{"the merge gate run", toMergeGateRun}

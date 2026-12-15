@@ -24,24 +24,12 @@ func overlaid(projectRules string) map[string]string {
 	return files
 }
 
-func newJobOn(t *testing.T, e *Engine, repo string) jobstore.Job {
-	t.Helper()
-	job, _, err := e.Store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: repo, Title: "Title", Body: "THE REQUEST", Agent: "default", CreatedBy: "alice", SourceKey: "key:" + t.Name() + repo})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return job
-}
-
-// assignEach assigns every queued run and returns the requests by job.
+// assignEach gives a runner count runs and returns them by job.
 func assignEach(t *testing.T, e *Engine, count int) map[string]*runnerv1.RunRequest {
 	t.Helper()
 	requests := map[string]*runnerv1.RunRequest{}
 	for range count {
-		request, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}})
-		if err != nil || request == nil {
-			t.Fatalf("request = %+v, err = %v", request, err)
-		}
+		request := assignRun(t, e)
 		requests[request.JobID] = request
 	}
 	return requests
@@ -49,9 +37,8 @@ func assignEach(t *testing.T, e *Engine, count int) map[string]*runnerv1.RunRequ
 
 func TestARunCarriesTheOverlayOfItsProjectAlone(t *testing.T) {
 	e := newSnapshotEngine(t, loadSources(t, overlaid("Project rules.\n")))
-	onA := newJob(t, e, "api")
-	onB := newJobOn(t, e, "owner/other")
-	queueRuns(t, e)
+	onA := newJob(t, e, jobstore.NewJob{})
+	onB := newJob(t, e, jobstore.NewJob{Repo: "owner/other"})
 	requests := assignEach(t, e, 2)
 
 	a := requests[onA.ID].Files
@@ -81,13 +68,11 @@ func TestARunCarriesTheOverlayOfItsProjectAlone(t *testing.T) {
 
 func TestARunKeepsTheOverlayItWasQueuedWith(t *testing.T) {
 	e := newSnapshotEngine(t, loadSources(t, overlaid("Project rules one.\n")))
-	before := newJob(t, e, "before")
+	before := newJob(t, e, jobstore.NewJob{Source: "before"})
 	queueRuns(t, e)
 
 	e.Reload(loadSources(t, overlaid("Project rules two.\n")), 5*time.Minute, 0, "bot-two", false, 0, e.Forges)
-	after := newJob(t, e, "after")
-	queueRuns(t, e)
-
+	after := newJob(t, e, jobstore.NewJob{Source: "after"})
 	requests := assignEach(t, e, 2)
 	for job, want := range map[string]string{
 		before.ID: "Shared rules.\n\nProject rules one.\n",

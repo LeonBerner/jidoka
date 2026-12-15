@@ -20,7 +20,7 @@ func TestLostLeaseInterruptsRunAndQueuesANewOne(t *testing.T) {
 	e := newEngine(t)
 	now := time.Now()
 	e.now = func() time.Time { return now.Add(-LeaseDuration - time.Minute) }
-	job := newJob(t, e, "api")
+	job := newJob(t, e, jobstore.NewJob{})
 	lost := assignRun(t, e)
 	e.now = time.Now
 
@@ -46,7 +46,7 @@ func TestLostLeaseInterruptsRunAndQueuesANewOne(t *testing.T) {
 
 func TestHeartbeatKeepsLease(t *testing.T) {
 	e := newEngine(t)
-	newJob(t, e, "api")
+	newJob(t, e, jobstore.NewJob{})
 	now := time.Now()
 	e.now = func() time.Time { return now.Add(-LeaseDuration + time.Minute) }
 	request := assignRun(t, e)

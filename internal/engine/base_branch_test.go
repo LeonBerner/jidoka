@@ -4,9 +4,10 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"github.com/LeonBerner/jidoka/internal/jobs"
 	"strings"
 	"testing"
+
+	"github.com/LeonBerner/jidoka/internal/jobs"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
@@ -54,19 +55,13 @@ func TestPRStewardTargetsCustomBaseBranch(t *testing.T) {
 			log := &bytes.Buffer{}
 			e.Log = log
 
-			job, created, err := e.Store.CreateJob(t.Context(), jobstore.NewJob{
+			job := newJob(t, e, jobstore.NewJob{
 				Source:     "run",
-				Repo:       "owner/repo",
 				BaseBranch: "release/1.2",
 				Title:      "Ship fix",
 				Body:       "Ship fix",
-				Agent:      "default",
-				CreatedBy:  "alice",
 				SourceKey:  "run:steward-custom-" + tc.name,
 			})
-			if err != nil || !created {
-				t.Fatalf("CreateJob: created=%v err=%v", created, err)
-			}
 			firstRun := assignRun(t, e)
 			if firstRun.BaseBranch != "release/1.2" {
 				t.Fatalf("firstRun.BaseBranch = %q, want release/1.2", firstRun.BaseBranch)

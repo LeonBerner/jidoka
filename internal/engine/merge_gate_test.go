@@ -50,10 +50,7 @@ func TestAPullRequestIsJudgedByAMergeGateRunAtItsHead(t *testing.T) {
 		Agents:    map[string]harness.Agent{"implement": {Name: "implement", Harness: "claude"}, "judge": {Name: "judge", Harness: "claude", Model: "haiku"}},
 	}
 	judgedPull(e)
-	job, _, err := e.Store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "owner/repo", Title: "T", Body: "B", Agent: "default", Harness: "codex", CreatedBy: "alice", SourceKey: "api:judged"})
-	if err != nil {
-		t.Fatal(err)
-	}
+	job := newJob(t, e, jobstore.NewJob{Title: "T", Body: "B", Harness: "codex", SourceKey: "api:judged"})
 	first := assignRun(t, e)
 	if got := stepList(first); got != "checkout work" || first.HeadSHA != "" || first.Steps[1].Harness != "codex" {
 		t.Fatalf("the first run carries out %s at head %q with %+v", got, first.HeadSHA, first.Steps)
@@ -85,7 +82,7 @@ func TestOnlyTheMergeGateRunHandsAPullRequestOver(t *testing.T) {
 	e := newMergingEngine(t)
 	e.AutoMerge = true
 	pull := judgedPull(e)
-	job := newJob(t, e, "api")
+	job := newJob(t, e, jobstore.NewJob{})
 	first := assignRun(t, e)
 	reported := succeed(runnerv1.OutcomeNoChange, "Opened a pull request.")
 	reported.Ship = &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"}
@@ -107,7 +104,7 @@ func TestAHandOverOfAnotherHeadIsHeld(t *testing.T) {
 	e := newMergingEngine(t)
 	e.AutoMerge = true
 	pull := judgedPull(e)
-	job := newJob(t, e, "api")
+	job := newJob(t, e, jobstore.NewJob{})
 	opened(t, e, assignRun(t, e))
 	gate := assignRun(t, e)
 	pull.PR.HeadSHA = "sha2"
@@ -132,7 +129,7 @@ func TestAHandOverOfAnotherHeadIsHeld(t *testing.T) {
 func TestAFailedMergeGateRunKeepsNoCheckpoint(t *testing.T) {
 	e := newMergingEngine(t)
 	judgedPull(e)
-	job := newJob(t, e, "api")
+	job := newJob(t, e, jobstore.NewJob{})
 	opened(t, e, assignRun(t, e))
 	gate := assignRun(t, e)
 	failed := runnerv1.Completion{State: string(runs.Failed), Error: "step merge: exit 1", FailedStep: "merge", Checkpoint: &runnerv1.Checkpoint{FailedStep: "merge", ControlFiles: map[string]string{"merge-gate.json": "{}"}}}
@@ -150,7 +147,7 @@ func TestAFailedMergeGateRunKeepsNoCheckpoint(t *testing.T) {
 func TestAReplyToAJobThatWaitsForItsMergeGateRunIsWorkedOnAfterIt(t *testing.T) {
 	e := newMergingEngine(t)
 	judgedPull(e)
-	job := newJob(t, e, "api")
+	job := newJob(t, e, jobstore.NewJob{})
 	opened(t, e, assignRun(t, e))
 	if _, err := e.Store.Reply(t.Context(), job.ID, "alice", []jobs.Comment{{Body: "Also this"}}); err != nil {
 		t.Fatal(err)
@@ -182,7 +179,7 @@ func TestARunStartsOnlyTheTriggersOfItsOwnSteps(t *testing.T) {
 		return jobstore.Job{}, true, nil
 	}
 	judgedPull(e)
-	newJob(t, e, "api")
+	newJob(t, e, jobstore.NewJob{})
 	both := []runnerv1.TriggerRequest{{Step: "fan-out", Pipeline: "child"}, {Step: "announce", Pipeline: "child"}}
 
 	first := assignRun(t, e)
@@ -212,7 +209,7 @@ func TestARunStartsOnlyTheTriggersOfItsOwnSteps(t *testing.T) {
 func TestAMergeGateRunWhosePipelineLostItIsRefused(t *testing.T) {
 	e := newMergingEngine(t)
 	judgedPull(e)
-	job := newJob(t, e, "api")
+	job := newJob(t, e, jobstore.NewJob{})
 	opened(t, e, assignRun(t, e))
 	queueRuns(t, e)
 	e.Factory = &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": testPipeline()}}

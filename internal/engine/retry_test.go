@@ -9,6 +9,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
@@ -55,7 +56,7 @@ func noRunQueued(t *testing.T, e *Engine, why string) {
 func TestAFailedRunIsRetriedAfterItsBackoffThenTheJobFails(t *testing.T) {
 	e := newEngine(t)
 	e.Factory.Pipelines["default"] = retryingPipeline("default", factory.Retry{RunFailed: every(1, time.Minute)})
-	job := newJob(t, e, "api")
+	job := newJob(t, e, jobstore.NewJob{})
 	failRun(t, e, assignRun(t, e))
 	if got := jobOf(t, e, job.ID); got.State != jobs.Working || got.Retried[jobs.RunFailed] != 1 || got.RetryAt == nil {
 		t.Fatalf("job after the failed run = %+v, want working and waiting to retry", got)
@@ -83,7 +84,7 @@ func TestAFailedRunIsRetriedAfterItsBackoffThenTheJobFails(t *testing.T) {
 // three times in all, and never retries a failed run.
 func TestALostRunnerIsRetriedAtMostThreeTimesInAll(t *testing.T) {
 	e := newEngine(t)
-	job := newJob(t, e, "api")
+	job := newJob(t, e, jobstore.NewJob{})
 	loseRunner(t, e, assignRun(t, e))
 	noRunQueued(t, e, "the backoff after a lost runner has not passed")
 	for range 2 {
@@ -97,7 +98,7 @@ func TestALostRunnerIsRetriedAtMostThreeTimesInAll(t *testing.T) {
 		t.Fatalf("message = %q", message)
 	}
 
-	failed := newJob(t, e, "api:failed")
+	failed := newJob(t, e, jobstore.NewJob{Source: "api:failed"})
 	failRun(t, e, assignRun(t, e))
 	if got := state(t, e, failed.ID); got != jobs.Failed {
 		t.Fatalf("a failed run with no retry: state = %s", got)
@@ -108,7 +109,7 @@ func TestALostRunnerIsRetriedAtMostThreeTimesInAll(t *testing.T) {
 func TestARunRetriesAsTheFactoryItWasQueuedWithSays(t *testing.T) {
 	const retrying = "description: Retry once.\nretry:\n  run_failed: { retries: 1 }\nsteps:\n  - name: only\n    run: echo\n"
 	e := newSnapshotEngine(t, loadSources(t, sourcesWith(retrying, "rules")))
-	job := newJob(t, e, "api")
+	job := newJob(t, e, jobstore.NewJob{})
 	run := assignRun(t, e)
 	e.Reload(loadSources(t, sourcesWith(quickPipeline, "rules")), e.RunTimeout, 0, e.Handle, e.AutoMerge, e.StewardRetries, e.Forges)
 	failRun(t, e, run)

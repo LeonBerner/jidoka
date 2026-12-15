@@ -37,13 +37,14 @@ var evalBase = strings.Repeat("d", 40)
 // newEvalJob makes an eval job of e's store that keeps snapshot.
 func newEvalJob(t *testing.T, e *Engine, snapshot jobstore.Snapshot) jobstore.Job {
 	t.Helper()
-	job, _, err := e.Store.CreateJob(t.Context(), jobstore.NewJob{
-		Source: jobstore.OriginEval, Repo: "owner/repo", Title: "Title", Body: "THE REQUEST", Agent: "default",
-		CreatedBy: "alice", SourceKey: "eval:" + snapshot.Hash() + ":" + t.Name(), Snapshot: snapshot, BaseSHA: evalBase, ReplayOf: "j_replayed", Trial: 1,
+	job := newJob(t, e, jobstore.NewJob{
+		Source:    jobstore.OriginEval,
+		SourceKey: "eval:" + snapshot.Hash() + ":" + t.Name(),
+		Snapshot:  snapshot,
+		BaseSHA:   evalBase,
+		ReplayOf:  "j_replayed",
+		Trial:     1,
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
 	return job
 }
 
@@ -141,7 +142,7 @@ func TestAnEvalJobsBranchIsDeletedWhenAPersonClosedItsPullRequest(t *testing.T) 
 
 func TestOnlyAnEvalJobsPullRequestIsClosed(t *testing.T) {
 	e := newEngine(t)
-	job := newJob(t, e, "api")
+	job := newJob(t, e, jobstore.NewJob{})
 	fakeForge(e).SetPR("owner/repo", job.Branch(), &forge.PR{Number: 42})
 	prReady(t, e, job)
 	checkPRs(t, e)
@@ -169,7 +170,7 @@ func TestOnlyAnEvalJobsMergeGateRunGetsThePullRequestItReplays(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			e := newSnapshotEngine(t, loadSources(t, sourcesWith(candidatePipeline, "rules")))
-			original := newJob(t, e, "api")
+			original := newJob(t, e, jobstore.NewJob{})
 			fakeForge(e).SetPR("owner/repo", original.Branch(), &forge.PR{Number: 7, Merged: test.merged, Closed: !test.merged})
 			complete(t, e, assignRun(t, e).RunID, succeed(runnerv1.OutcomeNoChange, "Done."))
 			if got := jobOf(t, e, original.ID); got.State != jobs.Done || got.PRNumber != 7 {
@@ -179,13 +180,14 @@ func TestOnlyAnEvalJobsMergeGateRunGetsThePullRequestItReplays(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			replay, _, err := e.Store.CreateJob(t.Context(), jobstore.NewJob{
-				Source: jobstore.OriginEval, Repo: "owner/repo", Title: "Title", Body: "THE REQUEST", Agent: "default",
-				CreatedBy: "alice", SourceKey: "eval:replay", Snapshot: candidate.Snapshot, BaseSHA: evalBase, ReplayOf: original.ID, Trial: 1,
+			replay := newJob(t, e, jobstore.NewJob{
+				Source:    jobstore.OriginEval,
+				SourceKey: "eval:replay",
+				Snapshot:  candidate.Snapshot,
+				BaseSHA:   evalBase,
+				ReplayOf:  original.ID,
+				Trial:     1,
 			})
-			if err != nil {
-				t.Fatal(err)
-			}
 			fakeForge(e).SetPR("owner/repo", replay.Branch(), &forge.PR{Number: 42})
 			fakeForge(e).SetPull("owner/repo", &forgetest.Pull{PR: forge.PullRequest{Number: 42, State: forge.PROpen, MergeState: forge.MergeReady, HeadSHA: "sha1"}})
 

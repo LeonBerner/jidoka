@@ -4,11 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/runs"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
@@ -39,7 +40,7 @@ func jobWithOpenPR(t *testing.T) (*Engine, *githubPRs, jobstore.Job) {
 	e := newEngine(t)
 	github := &githubPRs{pr: forge.PR{Number: 42}}
 	fakeForge(e).FindPRFunc = github.find
-	job := newJob(t, e, "api")
+	job := newJob(t, e, jobstore.NewJob{})
 	prReady(t, e, job)
 	github.calls = 0
 	return e, github, job
@@ -157,7 +158,7 @@ func TestAPRMergedByTheRunRecordsItsReviews(t *testing.T) {
 		return &forge.PR{Number: 42, Merged: true, ChangedAt: time.Now().UTC(), OpenedAt: opened}, nil
 	}
 	fakeForge(e).SetReviews("owner/repo", 42, reviewsAt(opened)...)
-	newJob(t, e, "api")
+	newJob(t, e, jobstore.NewJob{})
 	request := assignRun(t, e)
 	complete(t, e, request.RunID, succeed("no_change", "Merged"))
 	stats, err := insights.New(e.Store, e.Runs).Stats(t.Context(), 7, "")

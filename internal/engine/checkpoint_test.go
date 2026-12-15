@@ -2,9 +2,10 @@ package engine
 
 import (
 	"errors"
-	"github.com/LeonBerner/jidoka/internal/runs"
 	"testing"
 	"time"
+
+	"github.com/LeonBerner/jidoka/internal/runs"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
@@ -12,23 +13,8 @@ import (
 
 func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 	e := newEngine(t)
-	job, _, err := e.Store.CreateJob(t.Context(), jobstore.NewJob{
-		Source:    "api",
-		Repo:      "owner/repo",
-		Title:     "Fix it",
-		Body:      "Do the work",
-		Agent:     "default",
-		CreatedBy: "alice",
-		SourceKey: "api:cp-1",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	queueRuns(t, e)
-	req1, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
-	if err != nil || req1 == nil {
-		t.Fatalf("req1 = %+v, err = %v", req1, err)
-	}
+	job := newJob(t, e, jobstore.NewJob{Title: "Fix it", Body: "Do the work", SourceKey: "api:cp-1"})
+	req1 := assignRun(t, e)
 	if req1.ResumeFromStep != "" || req1.Checkpoint != nil {
 		t.Fatalf("first run should not resume: %+v", req1)
 	}
@@ -70,11 +56,7 @@ func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 	if _, err := e.Store.RerunFromStep(t.Context(), job.ID, "alice", "review"); err != nil {
 		t.Fatal(err)
 	}
-	queueRuns(t, e)
-	req2, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
-	if err != nil || req2 == nil {
-		t.Fatalf("req2 = %+v, err = %v", req2, err)
-	}
+	req2 := assignRun(t, e)
 	if req2.ResumeFromStep != "review" || req2.Checkpoint == nil {
 		t.Fatalf("expected resumed request, got %+v", req2)
 	}

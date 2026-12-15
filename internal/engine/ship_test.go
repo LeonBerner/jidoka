@@ -49,7 +49,7 @@ func handedOverOn(t *testing.T, e *Engine, autoMerge bool, request *runnerv1.Shi
 		Checks: []forge.Check{{Name: "test", State: forge.CheckPending}},
 	}
 	fakeForge(e).SetPull("owner/repo", pull)
-	job := newJob(t, e, "api")
+	job := newJob(t, e, jobstore.NewJob{})
 	run := assignRun(t, e)
 	completion := succeed(runnerv1.OutcomeNoChange, "Merges once its checks pass: https://github.com/owner/repo/pull/42")
 	completion.Ship = request
@@ -766,7 +766,7 @@ func TestPRStewardPreservesRetryCapAcrossControlPlaneRestart(t *testing.T) {
 	runs1 := runstore.New(store1DB)
 	store1 := jobstore.New(store1DB, runs1)
 	e1 := makeEngine(store1, runs1)
-	job := newJob(t, e1, "api")
+	job := newJob(t, e1, jobstore.NewJob{})
 	github.SetPR("owner/repo", job.Branch(), &forge.PR{Number: 42})
 	run1 := assignRun(t, e1)
 	c1 := succeed(runnerv1.OutcomeNoChange, "Opened PR")
@@ -868,36 +868,26 @@ func TestPRStewardDefersWhenSameScheduleJobIsWorking(t *testing.T) {
 	}
 	fakeForge(e).SetPull("owner/repo", pull)
 
-	first, created, err := e.Store.CreateJob(t.Context(), jobstore.NewJob{
+	first := newJob(t, e, jobstore.NewJob{
 		Source:    "schedule:nightly",
-		Repo:      "owner/repo",
 		Title:     "Nightly 1",
 		Body:      "Do nightly work",
-		Agent:     "default",
 		CreatedBy: "schedule",
 		SourceKey: "sched:nightly:1",
 	})
-	if err != nil || !created {
-		t.Fatalf("create first schedule job: created=%v err=%v", created, err)
-	}
 	run := assignRun(t, e)
 	completion := succeed(runnerv1.OutcomeNoChange, "Merges once its checks pass: https://github.com/owner/repo/pull/42")
 	completion.Ship = &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"}
 	handOver(t, e, run, completion)
 
 	// Start a newer working job on the same schedule.
-	second, created, err := e.Store.CreateJob(t.Context(), jobstore.NewJob{
+	second := newJob(t, e, jobstore.NewJob{
 		Source:    "schedule:nightly",
-		Repo:      "owner/repo",
 		Title:     "Nightly 2",
 		Body:      "Do nightly work again",
-		Agent:     "default",
 		CreatedBy: "schedule",
 		SourceKey: "sched:nightly:2",
 	})
-	if err != nil || !created {
-		t.Fatalf("create second schedule job: created=%v err=%v", created, err)
-	}
 
 	// A look at the PR defers cleanly without error or failing the job.
 	checkPRs(t, e)

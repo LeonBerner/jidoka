@@ -29,9 +29,9 @@ func TestAGateTimesOutOnlyPastItsDeadline(t *testing.T) {
 	e.now = func() time.Time { return now }
 	e.Store.SetClock(func() time.Time { return now })
 
-	expired := newJob(t, e, "api-expired")
-	future := newJob(t, e, "api-future")
-	noTimeout := newJob(t, e, "api-no-timeout")
+	expired := newJob(t, e, jobstore.NewJob{Source: "api-expired"})
+	future := newJob(t, e, jobstore.NewJob{Source: "api-future"})
+	noTimeout := newJob(t, e, jobstore.NewJob{Source: "api-no-timeout"})
 
 	waitAtGates(t, e, map[string]jobs.Pause{
 		expired.ID:   {Step: "approve", Message: "Go?", Timeout: time.Hour},
@@ -83,7 +83,7 @@ func TestCompleteRunWaitingAndAssignUsesRemainingTimeoutBudget(t *testing.T) {
 	e.now = func() time.Time { return now }
 	e.Store.SetClock(func() time.Time { return now })
 
-	job := newJob(t, e, "api")
+	job := newJob(t, e, jobstore.NewJob{})
 	req1 := assignRun(t, e)
 	if req1.TimeoutMillis != (60 * time.Minute).Milliseconds() {
 		t.Fatalf("req1.TimeoutMillis = %d, want %d", req1.TimeoutMillis, (60 * time.Minute).Milliseconds())
@@ -166,7 +166,7 @@ func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 		e.now = func() time.Time { return now }
 		e.Store.SetClock(func() time.Time { return now })
 
-		job := newJob(t, e, "api")
+		job := newJob(t, e, jobstore.NewJob{})
 
 		// Run 1 runs for 45 minutes and pauses at approve-spec -> 15m remaining.
 		req1 := assignRun(t, e)
@@ -261,7 +261,7 @@ func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 		e.now = func() time.Time { return now }
 		e.Store.SetClock(func() time.Time { return now })
 
-		job := newJob(t, e, "api")
+		job := newJob(t, e, jobstore.NewJob{})
 		req1 := assignRun(t, e)
 		now = now.Add(30 * time.Minute)
 		complete(t, e, req1.RunID, runnerv1.Completion{
@@ -308,7 +308,7 @@ func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 		e.now = func() time.Time { return now }
 		e.Store.SetClock(func() time.Time { return now })
 
-		job := newJob(t, e, "api")
+		job := newJob(t, e, jobstore.NewJob{})
 		req1 := assignRun(t, e)
 		now = now.Add(45 * time.Minute)
 		complete(t, e, req1.RunID, runnerv1.Completion{
@@ -351,7 +351,7 @@ func TestAssignFailsRunWhenRemainingTimeoutBudgetExhausted(t *testing.T) {
 	e.now = func() time.Time { return now }
 	e.Store.SetClock(func() time.Time { return now })
 
-	job := newJob(t, e, "api")
+	job := newJob(t, e, jobstore.NewJob{})
 	req1 := assignRun(t, e)
 
 	// Run consumes entire 1h budget before pausing at gate.
@@ -410,7 +410,7 @@ func TestCompleteGatePopulatesMetadataAndFreesRunner(t *testing.T) {
 	e.now = func() time.Time { return now }
 	e.Store.SetClock(func() time.Time { return now })
 
-	job := newJob(t, e, "api")
+	job := newJob(t, e, jobstore.NewJob{})
 	req := assignRun(t, e)
 
 	now = now.Add(10 * time.Minute)
@@ -482,18 +482,14 @@ func TestAutomationGateRequiresTimeout(t *testing.T) {
 		e.now = func() time.Time { return now }
 		e.Store.SetClock(func() time.Time { return now })
 
-		tk, _, err := e.Store.CreateJob(t.Context(), jobstore.NewJob{
+		tk := newJob(t, e, jobstore.NewJob{
 			Source:    "schedule:nightly-deploy",
-			Repo:      "owner/repo",
 			Title:     "Nightly deploy",
 			Body:      "Deploy nightly",
 			Agent:     "deploy",
 			CreatedBy: "automation",
 			SourceKey: "sched:nightly:1",
 		})
-		if err != nil {
-			t.Fatal(err)
-		}
 		req := assignRun(t, e)
 		complete(t, e, req.RunID, runnerv1.Completion{
 			State:      string(runs.Waiting),
@@ -542,18 +538,14 @@ func TestAutomationGateRequiresTimeout(t *testing.T) {
 		e.now = func() time.Time { return now }
 		e.Store.SetClock(func() time.Time { return now })
 
-		tk, _, err := e.Store.CreateJob(t.Context(), jobstore.NewJob{
+		tk := newJob(t, e, jobstore.NewJob{
 			Source:    "schedule:nightly-deploy",
-			Repo:      "owner/repo",
 			Title:     "Nightly deploy",
 			Body:      "Deploy nightly",
 			Agent:     "deploy",
 			CreatedBy: "automation",
 			SourceKey: "sched:nightly:2",
 		})
-		if err != nil {
-			t.Fatal(err)
-		}
 		req := assignRun(t, e)
 		complete(t, e, req.RunID, runnerv1.Completion{
 			State:       string(runs.Waiting),
@@ -652,18 +644,12 @@ printf 'Finished on runner-b.\n' > "$JIDOKA_DIR/result.md"
 	e1 := New(Options{Store: store1, Runs: runs1, Factory: fac, RunTimeout: time.Hour, Handle: "bot"})
 	e1.now = func() time.Time { return now }
 
-	tk, _, err := store1.CreateJob(t.Context(), jobstore.NewJob{
-		Source:    "api",
-		Repo:      "owner/repo",
+	tk := newJob(t, e1, jobstore.NewJob{
 		Title:     "Add feature",
 		Body:      "Build it",
 		Agent:     "feature",
-		CreatedBy: "alice",
 		SourceKey: "api:reopen:1",
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
 	queueRuns(t, e1)
 
 	// Runner A claims and executes up to the gate.
@@ -823,23 +809,19 @@ func TestCompleteWaitingReturnsStoreErrors(t *testing.T) {
 				},
 			},
 		}}
-		tk, _, err := e.Store.CreateJob(t.Context(), jobstore.NewJob{
+		tk := newJob(t, e, jobstore.NewJob{
 			Source:    "schedule:nightly-deploy",
-			Repo:      "owner/repo",
 			Title:     "Nightly deploy",
 			Body:      "Deploy nightly",
 			Agent:     "deploy",
 			CreatedBy: "automation",
 			SourceKey: "sched:nightly:transient",
 		})
-		if err != nil {
-			t.Fatal(err)
-		}
 		req := assignRun(t, e)
 
 		transientErr := context.DeadlineExceeded
 		ctx := &failFirstContext{Context: t.Context(), err: transientErr}
-		err = e.Complete(ctx, req.RunID, runnerv1.Completion{
+		err := e.Complete(ctx, req.RunID, runnerv1.Completion{
 			State:      string(runs.Waiting),
 			GateStep:   "approve-prod",
 			Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-prod", HeadSHA: "abc123"},

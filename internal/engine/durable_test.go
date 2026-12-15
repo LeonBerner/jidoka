@@ -142,11 +142,7 @@ func claim(t *testing.T, e *Engine) *runnerv1.RunRequest {
 	t.Helper()
 	var request *runnerv1.RunRequest
 	within(t, "a queued run", func() bool {
-		var err error
-		request, err = e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
-		if err != nil {
-			t.Fatal(err)
-		}
+		request = assign(t, e)
 		return request != nil
 	})
 	return request
@@ -450,7 +446,7 @@ func TestADurableLeaderAdoptsAJobMadeWhileItWasDown(t *testing.T) {
 	db := newDurableDatabase(t)
 	e := db.engine(t)
 	d := db.durable(t, e)
-	job := newJob(t, e, "api")
+	job := newJob(t, e, jobstore.NewJob{})
 	lead(t, d)
 	if run := claim(t, e); run.JobID != job.ID {
 		t.Fatalf("run = %+v", run)

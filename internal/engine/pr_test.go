@@ -3,21 +3,19 @@ package engine
 import (
 	"context"
 	"errors"
-	"github.com/LeonBerner/jidoka/internal/jobs"
 	"strings"
 	"testing"
+
+	"github.com/LeonBerner/jidoka/internal/jobs"
 
 	"github.com/LeonBerner/jidoka/internal/forge"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
+// newIssueJob is a job a comment on issue 3 started.
 func newIssueJob(t *testing.T, e *Engine) jobstore.Job {
 	t.Helper()
-	job, _, err := e.Store.CreateJob(t.Context(), jobstore.NewJob{Source: "github", Repo: "owner/repo", IssueNumber: 3, Title: "Title", Body: "THE REQUEST", Agent: "default", CreatedBy: "alice", SourceKey: "github:comment:1"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return job
+	return newJob(t, e, jobstore.NewJob{Source: "github", IssueNumber: 3, SourceKey: "github:comment:1"})
 }
 
 func withPR(e *Engine) {
@@ -67,7 +65,7 @@ func TestFirstPRPostsTheLinkOnce(t *testing.T) {
 func TestFirstPRWithNoIssuePostsNoLink(t *testing.T) {
 	e := newEngine(t)
 	withPR(e)
-	job := newJob(t, e, "api")
+	job := newJob(t, e, jobstore.NewJob{})
 	prReady(t, e, job)
 	if all := messages(t, e, job.ID); len(all) != 0 {
 		t.Fatalf("messages = %q", all)
@@ -77,7 +75,7 @@ func TestFirstPRWithNoIssuePostsNoLink(t *testing.T) {
 func TestAReplyDuringARunStartsTheNextRunOnceItEnds(t *testing.T) {
 	e := newEngine(t)
 	withPR(e)
-	job := newJob(t, e, "api")
+	job := newJob(t, e, jobstore.NewJob{})
 	request := assignRun(t, e)
 	if _, err := e.Store.Reply(t.Context(), job.ID, "alice", []jobs.Comment{{Body: "Also this"}}); err != nil {
 		t.Fatal(err)
@@ -102,7 +100,7 @@ func TestCancelFromEveryActiveStateStopsWorkAndKeepsThePR(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			e := newEngine(t)
 			withPR(e)
-			job := newJob(t, e, "api")
+			job := newJob(t, e, jobstore.NewJob{})
 			running := setup(t, e, job)
 			if _, err := e.Store.Cancel(t.Context(), job.ID, "alice"); err != nil {
 				t.Fatal(err)
