@@ -492,6 +492,40 @@ func TestConnectorTailsEventsWhileJobRuns(t *testing.T) {
 	}
 }
 
+// A step can write into its own event log. Only the event that follows the
+// last one kept reaches the spool, since the control plane refuses a gap for
+// good and the runner SDK stops at a line that is not JSON.
+func TestOnlyTheNextEventReachesTheSpool(t *testing.T) {
+	first := "{\"sequence\":1,\"type\":\"step.started\",\"message\":\"name=build\"}\n"
+	second := "{\"sequence\":2,\"type\":\"step.started\",\"message\":\"name=test\"}\n"
+	remote := first + "written by a step\n" + "{\"sequence\":9,\"type\":\"step.started\"}\n" + second
+	dataDir := t.TempDir()
+	deleted := false
+	c := Connector{Config: configuration()}
+	fakeCluster(&c, &deleted, true, func(context.Context) error { return nil })
+	base := c.run
+	c.run = func(ctx context.Context, input io.Reader, limit int, args ...string) ([]byte, error) {
+		if strings.Contains(strings.Join(args, " "), "-- tail -c +") {
+			var start int
+			if _, err := fmt.Sscanf(args[len(args)-2], "+%d", &start); err != nil || start < 1 {
+				return nil, fmt.Errorf("bad offset %q", args[len(args)-2])
+			}
+			return []byte(remote[min(start-1, len(remote)):]), nil
+		}
+		return base(ctx, input, limit, args...)
+	}
+	if result := c.Execute(t.Context(), fixtureRequest(), dataDir); result.State != runner.StateSucceeded {
+		t.Fatalf("result = %+v", result)
+	}
+	body, err := os.ReadFile(filepath.Join(dataDir, "runs", fixtureRun, "events.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(body) != first+second {
+		t.Fatalf("spool = %q, want %q", body, first+second)
+	}
+}
+
 func TestEventTailerIgnoresTransientErrorsAndRespectsMaxLog(t *testing.T) {
 	line1 := "{\"sequence\":1,\"type\":\"step.started\",\"message\":\"name=first\"}\n"
 	line2 := "{\"sequence\":2,\"type\":\"step.started\",\"message\":\"name=second\"}\n"
