@@ -14,10 +14,3 @@ steps:
     timeout: 15m
     agent: plan
 
-  # Uncomment this gate to sign off on the plan before any code is written.
-  # - name: approve-plan
-  #   before: implement
-  #   gate:
-  #     message: Build this plan?
-  #     details: plan.md
-  #     timeout: 72h

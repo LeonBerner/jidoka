@@ -224,19 +224,19 @@ To insert new steps at a specific point in an inherited pipeline, add `before: <
 
 ```yaml
 # pipelines/feature.yaml
-description: Write a plan, wait for approval, then run the default steps.
+description: Plan the job, run the default steps, and review the change before publishing it.
 extends: default
 
 steps:
   - name: plan
     before: implement
     agent: plan
-  - name: approve-plan
-    before: implement
-    gate:
-      message: Build this plan?
-      details: plan.md
-      timeout: 72h
+  - name: review
+    after: implement
+    run: review.sh
+  - name: revise
+    after: implement
+    run: revise.sh
 ```
 
 Step placement rules in `extends`:
@@ -244,9 +244,9 @@ Step placement rules in `extends`:
 - `before:` and `after:` are mutually exclusive and only allowed on pipelines that use `extends`.
 - They can only be used on **new** steps (not when overriding an existing step by name) and must
   name a step that exists in the base pipeline.
-- Multiple new steps targeting the same anchor are inserted in declaration order, so `plan` and
-  `approve-plan` above land in order directly before `implement` (and consecutive `after: checkout`
-  steps land in order directly after `checkout`).
+- Multiple new steps targeting the same anchor are inserted in declaration order, so `review` and
+  `revise` above land in order directly after `implement` (and consecutive `before: implement`
+  steps land in order directly before `implement`).
 
 Override precedence is **step > pipeline > `agents/<name>.md` front matter**:
 
@@ -459,7 +459,7 @@ How triggers work:
 ### Worked example: Issue to production
 
 `jidoka init` continues to install only the `default` pipeline. To build an end-to-end
-issue-to-production workflow with plan approval, PR auto-merge, and staged deploys on dedicated
+issue-to-production workflow with a plan step, PR auto-merge, and staged deploys on dedicated
 deploy runners, add two pipelines to `factory/pipelines/` (plus `factory/agents/plan.md`, copied
 from [`examples/pipelines/agents/plan.md`](../examples/pipelines/agents/plan.md), and deploy
 scripts in `factory/scripts/`):
@@ -467,7 +467,7 @@ scripts in `factory/scripts/`):
 #### `factory/pipelines/feature.yaml`
 
 ```yaml
-description: Plan the job and wait for approval, then build it one commit per piece and deploy once it merges.
+description: Plan the job, build it one commit per piece, and deploy once it merges.
 extends: default
 on_merge:
   pipeline: deploy
@@ -476,12 +476,6 @@ steps:
   - name: plan
     before: implement
     agent: plan            # factory/agents/plan.md writes $JIDOKA_DIR/plan.md
-  - name: approve-plan
-    before: implement
-    gate:
-      message: Build this plan?
-      details: plan.md
-      timeout: 72h
 ```
 
 #### `factory/pipelines/deploy.yaml`
@@ -518,12 +512,10 @@ How a job flows through these two pipelines:
 
 1. Start a `feature` job from [GitHub Issues](github-issues.md), [Linear](linear.md), the web
    app, Run API, or MCP. It checks out the repo, runs
-   `plan` to write `$JIDOKA_DIR/plan.md`, saves a checkpoint, frees its runner slot, and pauses
-   at `approve-plan`.
-2. A reviewer reads `plan.md` in the job's Gate panel and clicks **Approve**. Jidoka resumes on
-   any matching runner at `implement`, which builds one commit per piece of the plan, runs
-   `publish`, `merge-gate`, and `merge`, and opens (or auto-merges) the pull request. The pull
-   request lists the pieces, so a person can review it commit by commit. See
+   `plan` to write `$JIDOKA_DIR/plan.md`, then `implement`, which builds one commit per piece of
+   the plan.
+2. `publish`, `merge-gate` and `merge` open (or auto-merge) the pull request. The pull request
+   lists the pieces, so a person can review it commit by commit. See
    [Plan and build](pipelines.md#plan-and-build).
 3. Once the pull request merges, `on_merge` starts a linked `deploy` child job with
    `JIDOKA_PARENT_JOB_ID` and `JIDOKA_MERGE_SHA` set. Only a runner advertising the `deploy`

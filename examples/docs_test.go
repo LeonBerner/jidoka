@@ -193,7 +193,7 @@ func TestWorkedExamplePipelinesLoad(t *testing.T) {
 	if !ok {
 		t.Fatal("feature pipeline missing")
 	}
-	wantFeatureSteps := []string{"checkout", "plan", "approve-plan", "implement", "publish", "merge-gate", "merge"}
+	wantFeatureSteps := []string{"checkout", "plan", "implement", "publish", "merge-gate", "merge"}
 	gotFeatureSteps := make([]string, 0, len(feature.Steps))
 	for _, s := range feature.Steps {
 		gotFeatureSteps = append(gotFeatureSteps, s.Name)
@@ -203,9 +203,6 @@ func TestWorkedExamplePipelinesLoad(t *testing.T) {
 	}
 	if len(feature.OnMerge) != 1 || feature.OnMerge[0].Pipeline != "deploy" {
 		t.Fatalf("feature.OnMerge = %+v, want [{Pipeline:deploy}]", feature.OnMerge)
-	}
-	if feature.Steps[2].Gate == nil || feature.Steps[2].Gate.Details != "plan.md" {
-		t.Fatalf("approve-plan gate = %+v, want details=plan.md", feature.Steps[2].Gate)
 	}
 
 	deploy, ok := loaded.Pipeline("deploy")

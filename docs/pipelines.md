@@ -15,7 +15,7 @@ Pick the closest match and copy it into `factory/pipelines/`:
 | Recipe | Best for | Features used | Extra files needed |
 | --- | --- | --- | --- |
 | [`cross-model-review.yaml`](../examples/pipelines/cross-model-review.yaml) | Catching blind spots with a second model family | `extends: default`, `after:`, step `harness` / `model` and `run:` override | None (requires `codex` or `agy` on runners) |
-| [`plan-and-build.yaml`](../examples/pipelines/plan-and-build.yaml) | Larger features a person reviews commit by commit | `extends: default`, `before:`, agent `model:`, optional `gate:` | Copy [`agents/plan.md`](../examples/pipelines/agents/plan.md) to `factory/agents/plan.md` |
+| [`plan-and-build.yaml`](../examples/pipelines/plan-and-build.yaml) | Larger features a person reviews commit by commit | `extends: default`, `before:`, agent `model:` | Copy [`agents/plan.md`](../examples/pipelines/agents/plan.md) to `factory/agents/plan.md` |
 | [`ship-and-deploy.yaml`](../examples/pipelines/ship-and-deploy.yaml) | Automatically deploying once a PR merges | `extends: default`, `on_merge:` with `vars` | Copy [`staged-deploy.yaml`](../examples/pipelines/staged-deploy.yaml) too |
 | [`staged-deploy.yaml`](../examples/pipelines/staged-deploy.yaml) | Staged rollouts with isolated deploy credentials | `runs_on: [deploy]`, `inputs:`, `JIDOKA_MERGE_SHA`, `gate:` | Your `deploy.sh` and `smoke-test.sh` in `factory/scripts/` |
 | [`release-cut.yaml`](../examples/pipelines/release-cut.yaml) | Parameterized release cuts with downstream handoff | Required & optional `inputs:`, `gate:`, `trigger:` step | Copy [`staged-deploy.yaml`](../examples/pipelines/staged-deploy.yaml) too |
@@ -50,8 +50,7 @@ To review with Google Antigravity instead of Codex, change the `review` step to
 Uses `extends: default` and `before: implement` to plan the job before any code is written:
 
 1. `plan` runs `factory/agents/plan.md`. It reads the prompt and the repository, changes no
-   file, and writes `$JIDOKA_DIR/plan.md`: the goal, the non-goals, the risks and the pieces,
-   `## T1: …`, `## T2: …`, in build order. Each piece says what it changes, the files and the
+   file, and writes `$JIDOKA_DIR/plan.md`: the pieces, `## T1: …`, `## T2: …`, in build order. Each piece says what it changes, the files and the
    check that proves it.
 2. `implement` builds the pieces in order, one commit per piece, and runs the checks before each
    commit. Each commit ends with a `Piece: T<n>` trailer. When the work shows the plan is wrong,
@@ -67,11 +66,8 @@ The plan can run on a stronger model than the build. `factory/agents/plan.md` se
 `model: fable`, and `implement` keeps its own model. The plan decides how the work is cut, so a
 stronger model pays off there.
 
-To sign off on the plan before any code is written, uncomment the `approve-plan` gate. The job
-then waits at the gate (under **Needs a person** on Jobs, as **Needs approval**) and frees its
-runner slot. A reviewer reads `plan.md` in the job's **Gate** panel and clicks **Approve** to
-resume at `implement`, or **Deny** to cancel. Time spent waiting never counts against the
-pipeline's `timeout`. See [Approval gates](factory.md#approval-gates).
+The plan is for the agent, not for a person to approve. The job's request is its spec, so the plan
+only decides how to cut the work, and the pull request is where a person reviews it.
 
 ## `on_merge` staged deploy with `runs_on`
 
