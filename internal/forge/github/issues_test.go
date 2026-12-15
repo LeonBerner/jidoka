@@ -45,6 +45,7 @@ func TestGitHubIssuesReadWhoLabelledAnIssue(t *testing.T) {
 		map[string]any{"number": 6, "state": "open", "title": "A pull request", "labels": jidoka, "pull_request": map[string]any{"url": "x"}, "updated_at": since.Add(time.Minute)},
 		map[string]any{"number": 7, "state": "closed", "title": "Closed", "labels": jidoka, "updated_at": since.Add(time.Minute)},
 		map[string]any{"number": 8, "state": "open", "title": "Busy", "labels": jidoka, "updated_at": since.Add(time.Minute)},
+		map[string]any{"number": 9, "state": "open", "title": "Came off last", "labels": jidoka, "updated_at": since.Add(time.Minute)},
 	)
 	github.SetPage("timeline-5", 1,
 		labelled("labeled", 7, "jidoka", 1), labelled("unlabeled", 7, "jidoka", 2), labelled("labeled", 11, "jidoka", 3),
@@ -55,12 +56,13 @@ func TestGitHubIssuesReadWhoLabelledAnIssue(t *testing.T) {
 		busy[i] = labelled("labeled", 11, "bug", 1)
 	}
 	github.SetPage("timeline-8", 0, busy...)
+	github.SetPage("timeline-9", 1, labelled("labeled", 7, "jidoka", 1), labelled("unlabeled", 7, "jidoka", 2))
 
 	assignments, err := issues.Assignments(t.Context(), since)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(assignments) != 2 {
+	if len(assignments) != 3 {
 		t.Fatalf("assignments = %+v", assignments)
 	}
 	got := assignments[0]
@@ -68,8 +70,8 @@ func TestGitHubIssuesReadWhoLabelledAnIssue(t *testing.T) {
 		got.Actor != "11" || !got.GivenAt.Equal(since.Add(3*time.Second)) || !slices.Equal(got.Labels, []tracker.Label{{Name: "Jidoka", By: "11"}, {Name: "pipeline:fast", By: "12"}}) {
 		t.Fatalf("assignment = %+v", got)
 	}
-	if busy := assignments[1]; busy.Issue != "owner/repo#8" || busy.Actor != "" {
-		t.Fatalf("a timeline too long to read gave %+v", busy)
+	if busy, off := assignments[1], assignments[2]; busy.Issue != "owner/repo#8" || busy.Actor != "" || off.Issue != "owner/repo#9" || off.Actor != "" {
+		t.Fatalf("a timeline too long to read gave %+v, one whose label came off last %+v", busy, off)
 	}
 	calls := strings.Join(github.Calls(), "\n")
 	for _, want := range []string{"repos/owner/repo/issues?direction=asc&labels=jidoka&page=1&per_page=100&since=2026-12-01T09%3A00%3A00Z&sort=updated&state=open", "issues/8/timeline?page=20&per_page=100"} {
