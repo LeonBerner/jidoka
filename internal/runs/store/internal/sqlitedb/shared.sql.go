@@ -1254,7 +1254,7 @@ func (q *Queries) ListSnapshotsInUse(ctx context.Context, arg ListSnapshotsInUse
 
 const listStepEvents = `-- name: ListStepEvents :many
 SELECT body FROM run_activity_events
-WHERE run = ?1 AND (body LIKE '%"step.started"%' OR body LIKE '%"stage.started"%')
+WHERE run = ?1 AND body LIKE '%"step.started"%'
 ORDER BY sequence
 `
 
@@ -1283,7 +1283,7 @@ func (q *Queries) ListStepEvents(ctx context.Context, run string) ([]string, err
 
 const listStepEventsUpTo = `-- name: ListStepEventsUpTo :many
 SELECT body FROM run_activity_events
-WHERE run = ?1 AND sequence <= ?2 AND (body LIKE '%"step.started"%' OR body LIKE '%"stage.started"%')
+WHERE run = ?1 AND sequence <= ?2 AND body LIKE '%"step.started"%'
 ORDER BY sequence DESC
 `
 

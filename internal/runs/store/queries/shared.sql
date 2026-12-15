@@ -175,12 +175,12 @@ UPDATE runs SET output_compacted = 1 WHERE id = sqlc.arg(id);
 
 -- name: ListStepEvents :many
 SELECT body FROM run_activity_events
-WHERE run = sqlc.arg(run) AND (body LIKE '%"step.started"%' OR body LIKE '%"stage.started"%')
+WHERE run = sqlc.arg(run) AND body LIKE '%"step.started"%'
 ORDER BY sequence;
 
 -- name: ListStepEventsUpTo :many
 SELECT body FROM run_activity_events
-WHERE run = sqlc.arg(run) AND sequence <= sqlc.arg(up_to) AND (body LIKE '%"step.started"%' OR body LIKE '%"stage.started"%')
+WHERE run = sqlc.arg(run) AND sequence <= sqlc.arg(up_to) AND body LIKE '%"step.started"%'
 ORDER BY sequence DESC;
 
 -- name: ListUsage :many

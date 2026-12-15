@@ -121,30 +121,15 @@ func (s *Store) Progress(ctx context.Context, runID string) (Progress, error) {
 	return Progress{Step: row.Step, StepStartedAt: database.ParseTime(row.StepStartedAt), Action: row.Action}, err
 }
 
-// EventStepName extracts the step name from a step.started or legacy
-// stage.started run event.
+// EventStepName extracts the step name from a step.started run event.
 func EventStepName(event runnerv1.RunEvent) (string, bool) {
-	switch event.Type {
-	case "step.started":
-		if name, ok := strings.CutPrefix(event.Message, "name="); ok && name != "" {
-			return name, true
-		}
-		return "step", true
-	case "stage.started":
-		rest, ok := strings.CutPrefix(event.Message, "name=")
-		if !ok {
-			return "stage", true
-		}
-		if idx := strings.LastIndex(rest, " kind="); idx >= 0 {
-			rest = rest[:idx]
-		}
-		if rest == "" {
-			return "stage", true
-		}
-		return rest, true
-	default:
+	if event.Type != "step.started" {
 		return "", false
 	}
+	if name, ok := strings.CutPrefix(event.Message, "name="); ok && name != "" {
+		return name, true
+	}
+	return "step", true
 }
 
 // StartedSteps returns the names of the steps that have started in a run,

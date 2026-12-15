@@ -345,7 +345,7 @@ func TestStartedStepsAndTheStepAtASequence(t *testing.T) {
 		event(1, "process.output", ""),
 		event(2, "step.started", "name=checkout"),
 		event(3, "process.output", ""),
-		event(4, "stage.started", "name=review kind=agent"),
+		event(4, "step.started", "name=review"),
 		event(5, "process.output", ""),
 	}); err != nil {
 		t.Fatal(err)
@@ -744,7 +744,7 @@ func TestUsageCountsRunsByTheDayTheyEnded(t *testing.T) {
 	}
 }
 
-func TestEventStepNameReadsStepAndLegacyStageEvents(t *testing.T) {
+func TestEventStepNameReadsStepEvents(t *testing.T) {
 	for _, test := range []struct {
 		event runnerv1.RunEvent
 		name  string
@@ -752,9 +752,6 @@ func TestEventStepNameReadsStepAndLegacyStageEvents(t *testing.T) {
 	}{
 		{runnerv1.RunEvent{Type: "step.started", Message: "name=checkout"}, "checkout", true},
 		{runnerv1.RunEvent{Type: "step.started"}, "step", true},
-		{runnerv1.RunEvent{Type: "stage.started", Message: "name=review kind=agent"}, "review", true},
-		{runnerv1.RunEvent{Type: "stage.started", Message: "name= kind=agent"}, "stage", true},
-		{runnerv1.RunEvent{Type: "stage.started"}, "stage", true},
 		{runnerv1.RunEvent{Type: "process.output"}, "", false},
 	} {
 		if name, ok := runstore.EventStepName(test.event); name != test.name || ok != test.ok {
