@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"embed"
+	"fmt"
 	"io/fs"
 	"time"
 
@@ -42,6 +43,17 @@ func migrate(ctx context.Context, db *sql.DB, engine Engine) error {
 	if err != nil {
 		return err
 	}
-	_, err = provider.Up(ctx)
-	return err
+	if _, err := provider.Up(ctx); err != nil {
+		return err
+	}
+	// goose leaves a database ahead of this build as it is. A newer Jidoka made it, this
+	// build does not know its schema, and Jidoka never migrates down (ADR 0004).
+	current, target, err := provider.GetVersions(ctx)
+	if err != nil {
+		return err
+	}
+	if current > target {
+		return fmt.Errorf("the database is at schema version %d, past this build's %d: a newer Jidoka made it, so run that Jidoka or a newer one (ADR 0004)", current, target)
+	}
+	return nil
 }

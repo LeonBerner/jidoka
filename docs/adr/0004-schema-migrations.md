@@ -37,6 +37,9 @@ history for both engines.
   versions built opens unchanged and a fresh one gets the same schema in one step. The
   next change is `00033`. A database at an older version has no upgrade path: delete
   it and start fresh ([ADR 0002](0002-no-backward-compatibility.md)).
+  `Open` refuses a database whose version is past the newest migration it has. A newer
+  Jidoka made that database, this build does not know its schema, and Jidoka never
+  migrates down.
 - **Adding a change.** Add `NNNNN_name.sql` to both folders, with `-- +goose Up`.
   Write no `Down` section: Jidoka never migrates down.
 
