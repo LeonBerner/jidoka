@@ -88,7 +88,8 @@ curl -sS -X POST http://127.0.0.1:7331/api/jidoka.v1.JobService/CreateJob \
 ### 5. Take work from issues (optional)
 
 Add an `issues` block to the server's entry, and a person you allow can hand Jidoka an issue
-by putting a label on it, as with [GitHub Issues](github-issues.md):
+by putting a label on it, as with [GitHub Issues](github-issues.md). [Issue trackers](trackers.md)
+describes what the trackers share.
 
 ```yaml
 forges:
@@ -126,9 +127,8 @@ forges:
   take its current name does not count under that name, as the trigger or as a `pipeline:<name>`
   label. Someone in `allowed_users` puts it on again. A label created, put on and renamed
   between two polls, before Jidoka has seen it, still counts.
-- **Replies.** A comment from an account whose ID is in `allowed_users` runs the job again with
-  the comment added.
-  Jidoka's own comments end with `<!-- jidoka -->` and never count as replies.
+- **Replies.** Jidoka's own comments end with `<!-- jidoka -->`, which is how it tells them
+  from [replies](trackers.md#what-jidoka-writes-back).
 - **Claiming it.** When a job starts, Jidoka adds the bot's `handle` to the issue's assignees,
   next to any it has, and leaves it there when the job ends. Forgejo assigns only an account
   with write access to the repository, which the bot needs anyway, and Jidoka logs once when it

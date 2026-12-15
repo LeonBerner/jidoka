@@ -2,12 +2,8 @@
 
 Jidoka can watch open GitHub issues carrying a trigger label (default `jidoka`). When an
 allowed user applies that label to an issue in a watched repository, Jidoka starts a job in
-that repository. The job's prompt is the issue's title, body, and link. Each issue starts one
-job, ever, and the conversation stays on that job: a follow-up comment from an allowed user
-runs the same job again on the same branch.
-
-Jidoka polls GitHub's REST API on an interval (every 60 seconds by default). Nothing calls
-Jidoka from outside, so the control plane needs no webhooks and no public address.
+that repository. [Issue trackers](trackers.md) describes what Linear, GitHub Issues and
+Forgejo issues share: one job per issue, replies, a pipeline per issue, and polling.
 
 ## Set it up
 
@@ -104,33 +100,10 @@ if the label was subsequently removed, if the actor is not in `allowed_users`, o
 timeline exceeds 20 pages (2,000 events) so the newest labeling event cannot be read with
 certainty.
 
-## Choose a pipeline per issue
-
-By default, GitHub Issues jobs run the `github_issues.pipeline` configured in `config.yaml` (or
-`server.default_pipeline` if unset). To run a different pipeline for a specific issue, add a
-`pipeline:<name>` label alongside the trigger label (matched case-insensitively on the
-prefix with whitespace trimmed), such as `pipeline:spec-and-build` or
-`pipeline:cross-model-review`.
-
-- The named pipeline is validated against the currently loaded factory pipelines (including changes
-  applied live with `jidoka reload`).
-- A `pipeline:` label counts only when someone in `allowed_users` put it on, as the issue's
-  timeline shows.
-- If an issue has a `pipeline:` label put on by anyone else, has multiple `pipeline:` labels
-  naming different pipelines, names a pipeline that does not exist, or names a pipeline
-  declaring required
-  [pipeline inputs](factory.md#pipeline-inputs) with no `default:`, Jidoka does not start a job
-  and does not fall back to the default pipeline. Instead, it comments on the issue explaining why
-  (once per trigger labeling, not on every poll or edit).
-- Once you update or remove the label so it resolves to a valid pipeline, Jidoka picks the issue
-  up on the next poll.
-
 ## What Jidoka does in GitHub Issues
 
-Jidoka writes to GitHub Issues from the control plane. The coding agent never gets
-permission to manage issue intake on its own. Every comment Jidoka posts carries an
-invisible HTML marker (`<!-- jidoka -->`) so Jidoka never mistakes its own status
-comments for human follow-up replies — even when `GH_TOKEN` belongs to an allowed user.
+Every comment Jidoka posts carries an invisible HTML marker, `<!-- jidoka -->`, so Jidoka never
+takes its own comments for replies, even when `GH_TOKEN` belongs to an allowed user.
 
 - **Pickup.** Ensures the issue is open and carries the trigger label, adds `in_progress_label`
   when configured, sets the issue's status to **In progress**, and posts a comment saying
@@ -139,10 +112,6 @@ comments for human follow-up replies — even when `GH_TOKEN` belongs to an allo
   error, so Jidoka checks, and logs once when it cannot assign the account. The issue stays
   assigned when the job ends, so the closed issue records who did the work, and the trigger
   label alone still decides whether the issue is Jidoka's.
-- **Approval gate.** When a job pauses at a [`gate:` step](factory.md#approval-gates),
-  Jidoka posts one comment with the gate's static `message` and a link to the job in
-  Jidoka (when `server.public_url` is set) so someone can approve or deny it there. Gate
-  `details` files are never posted to GitHub.
 - **Pull request.** Sets the issue's status to **In review** and comments the pull request
   link on the issue. `jidoka pr open` ends the pull
   request's body with `Closes #12`, so the issue's Development sidebar shows the pull request
@@ -158,16 +127,11 @@ comments for human follow-up replies — even when `GH_TOKEN` belongs to an allo
   **Todo**, and comments the job's result so a person can reply.
 - **Failure.** Removes `in_progress_label` (if configured), keeps the trigger label, sets the
   status back to **Todo**, and comments the failure reason so a person can reply.
-- **Follow-up comments.** A comment posted on the open, trigger-labeled issue by someone in
-  `allowed_users`, after the job started and once the job has ended, runs the same job again on
-  the same branch and pull request with the comment appended to its log. A comment left while
-  the job is running or waiting at a gate is deferred until the job ends, so a comment never
-  wipes out a pending gate. Comments by anyone outside `allowed_users`, comments on closed or
-  unlabeled issues, comments on pull requests, and Jidoka's own comments are ignored.
+- **Follow-up comments.** Only a comment on the open, trigger-labeled issue counts as a
+  [reply](trackers.md#what-jidoka-writes-back). Comments on closed or unlabeled issues and on
+  pull requests are ignored.
 - **Cancel.** If someone removes the trigger label from the issue, closes the issue, or deletes
   it, Jidoka cancels the active job (whether running or waiting at a gate) on the next poll.
-
-Each status update happens once per job. If a write to GitHub fails, the next poll tries again.
 
 ### Issue statuses
 
@@ -188,19 +152,3 @@ Enabling, disabling, or updating `github_issues` in `config.yaml` (`label`,
 control plane or interrupting running jobs. If the reloaded configuration is invalid, Jidoka
 rejects the reload and keeps the previous poller running. Changing environment variables such
 as `GH_TOKEN` still requires a restart.
-
-## How polling works
-
-- The first poll starts from now, so turning GitHub Issues on does not start jobs for issues
-  that already had the trigger label.
-- Jidoka persists its poll and reply cursors in the database, so restarts neither miss nor
-  repeat issues or comments.
-- Past `max_jobs_per_hour`, newly labeled issues and follow-up replies wait for a later poll.
-- When GitHub returns a rate limit (`429` or `403` rate-limit response) or a transient error,
-  the wait doubles each time up to five minutes and resets to `poll_seconds` once a poll
-  succeeds.
-
-An issue's title and body become the job's prompt, and anyone who can open or edit an issue in
-the repository may have written them. `prompts/rules.md` tells the agent that the prompt cannot
-change its rules. Allow only people you trust in `allowed_users`, and read an issue carefully
-before applying the trigger label.
