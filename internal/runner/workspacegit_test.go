@@ -234,9 +234,10 @@ func TestNamedGitOverridesTurnOffEveryNamedProgram(t *testing.T) {
 // stepSideGit lists the files that run git for a step, inside the step's own
 // boundary, rather than for the runner on the host.
 var stepSideGit = []string{
-	"internal/cli/ship.go",                // jidoka ship, run by a step
-	"internal/forge/forgejo/step.go",      // jidoka forge clone, run by a step
-	"internal/fakeforgejo/fakeforgejo.go", // a test server's own bare repositories
+	"internal/cli/ship.go",                 // jidoka ship, run by a step
+	"internal/forge/forgejo/step.go",       // jidoka forge clone, run by a step
+	"internal/fakeforgejo/fakeforgejo.go",  // a test server's own bare repositories
+	"internal/forge/forgetest/contract.go", // the Forge contract's own test repositories
 }
 
 func TestOnlyWorkspaceGitRunsGit(t *testing.T) {
