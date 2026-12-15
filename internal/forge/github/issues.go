@@ -50,18 +50,18 @@ type issues struct {
 
 // The parts of GitHub's issues, timelines and comments the tracker reads.
 type (
-	user struct {
+	issueUser struct {
 		ID    int64  `json:"id"`
 		Login string `json:"login"`
 	}
 
 	issue struct {
-		Number    int    `json:"number"`
-		State     string `json:"state"`
-		Title     string `json:"title"`
-		Body      string `json:"body"`
-		HTMLURL   string `json:"html_url"`
-		Assignees []user `json:"assignees"`
+		Number    int         `json:"number"`
+		State     string      `json:"state"`
+		Title     string      `json:"title"`
+		Body      string      `json:"body"`
+		HTMLURL   string      `json:"html_url"`
+		Assignees []issueUser `json:"assignees"`
 		Labels    []struct {
 			Name string `json:"name"`
 		} `json:"labels"`
@@ -74,26 +74,26 @@ type (
 	}
 
 	timelineEvent struct {
-		Event     string    `json:"event"`
-		CreatedAt time.Time `json:"created_at"`
-		Actor     *user     `json:"actor"`
+		Event     string     `json:"event"`
+		CreatedAt time.Time  `json:"created_at"`
+		Actor     *issueUser `json:"actor"`
 		Label     *struct {
 			Name string `json:"name"`
 		} `json:"label"`
 	}
 
 	issueComment struct {
-		ID        int64     `json:"id"`
-		Body      string    `json:"body"`
-		CreatedAt time.Time `json:"created_at"`
-		IssueURL  string    `json:"issue_url"`
-		User      *user     `json:"user"`
+		ID        int64      `json:"id"`
+		Body      string     `json:"body"`
+		CreatedAt time.Time  `json:"created_at"`
+		IssueURL  string     `json:"issue_url"`
+		User      *issueUser `json:"user"`
 	}
 )
 
 // id is the user's numeric ID, which is who they are: a login can be renamed
 // and then taken by someone else. It is empty for no user.
-func (u *user) id() string {
+func (u *issueUser) id() string {
 	if u == nil || u.ID <= 0 {
 		return ""
 	}

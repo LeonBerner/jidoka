@@ -1,10 +1,8 @@
 package forgejo
 
 import (
-	"errors"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -111,19 +109,6 @@ func TestPullRequestMapsMergeability(t *testing.T) {
 				t.Fatalf("PullRequest = %+v, want %+v", found, want)
 			}
 		})
-	}
-}
-
-func TestPullRequestReadsMergedAndClosedStates(t *testing.T) {
-	server, app := newServer(t)
-	merged := server.AddPull(app, "a", "main")
-	closed := server.AddPull(app, "b", "main")
-	server.Update(func() { merged.Merged, merged.MergedHead = true, "head"; closed.Closed = true })
-	host := newForge(server)
-	for pull, want := range map[*fakeforgejo.Pull]forge.PRState{merged: forge.PRMerged, closed: forge.PRClosed} {
-		if found, err := host.PullRequest(t.Context(), repo, pull.Number); err != nil || found.State != want {
-			t.Errorf("PullRequest(#%d) = %+v, %v; want %s", pull.Number, found, err, want)
-		}
 	}
 }
 
@@ -240,47 +225,6 @@ func TestMergeStandsWhenTheBranchCannotBeDeleted(t *testing.T) {
 	}
 }
 
-// Close closes the pull request and deletes its branch, and closing it again
-// finds both done. A merged pull request and a fork's branch are left alone.
-func TestCloseClosesThePullRequestAndDeletesItsBranchOnce(t *testing.T) {
-	server, app := newServer(t)
-	open := server.AddPull(app, "jidoka/j_1", "main")
-	fork := server.AddPull(app, "feature", "main")
-	merged := server.AddPull(app, "jidoka/j_2", "main")
-	server.Update(func() { fork.Fork, merged.Merged = true, true })
-	host := newForge(server)
-	for range 2 {
-		if err := host.Close(t.Context(), repo, open.Number); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if found, err := host.FindPR(t.Context(), repo, "jidoka/j_1"); err != nil || found == nil || !found.Closed || found.Merged {
-		t.Fatalf("closed: %+v, %v", found, err)
-	}
-	for _, number := range []int{fork.Number, merged.Number} {
-		if err := host.Close(t.Context(), repo, number); err != nil {
-			t.Fatalf("Close(%d) = %v", number, err)
-		}
-	}
-	server.Read(func() {
-		if !fork.Closed || merged.Closed || !slices.Equal(app.DeletedBranches, []string{"jidoka/j_1"}) {
-			t.Fatalf("fork closed = %t, merged closed = %t, deleted %q; want the fork closed and only jidoka/j_1 deleted", fork.Closed, merged.Closed, app.DeletedBranches)
-		}
-	})
-	if closes := slices.DeleteFunc(server.Calls(), func(call string) bool { return call != "PATCH /repos/owner/app/pulls/1" }); len(closes) != 1 {
-		t.Fatalf("closed pull request 1 %d times, want once", len(closes))
-	}
-}
-
-func TestCloseFailsWhenTheBranchCannotBeDeleted(t *testing.T) {
-	server, app := newServer(t)
-	pull := server.AddPull(app, "jidoka/j_1", "main")
-	server.Fail("DELETE", "/repos/owner/app/branches/", http.StatusForbidden, "branch jidoka/j_1 is protected", 1)
-	if err := newForge(server).Close(t.Context(), repo, pull.Number); !forge.IsPermanent(err) || err.Error() != "branch jidoka/j_1 is protected" {
-		t.Fatalf("err = %v (%s), want Forgejo's refusal", err, forge.KindOf(err))
-	}
-}
-
 // A branch update merges the base in, whatever style the repository updates
 // branches with by default, so its head merges the old head with the base.
 func TestUpdateBranchMergesTheBase(t *testing.T) {
@@ -296,39 +240,6 @@ func TestUpdateBranchMergesTheBase(t *testing.T) {
 	server.Update(func() { pull.Conflicts = true })
 	if err := host.UpdateBranch(t.Context(), repo, pull.Number); !forge.IsConflict(err) || err.Error() != "merge failed because of conflict" {
 		t.Fatalf("err = %v (%s)", err, forge.KindOf(err))
-	}
-}
-
-// Parents and OnBase read the repository's commits: a merge of the base into
-// the branch has the old head and the base's head as its parents, and only
-// the base's commits are on the base.
-func TestParentsAndOnBaseReadTheRepositorysCommits(t *testing.T) {
-	server, app := newServer(t)
-	remote := newRemote(t)
-	work := t.TempDir()
-	git(t, work, "clone", "--quiet", remote, ".")
-	git(t, work, "commit", "--quiet", "--allow-empty", "-m", "the base moves")
-	git(t, work, "push", "--quiet", "origin", "main")
-	base := git(t, work, "rev-parse", "HEAD")
-	git(t, work, "switch", "--quiet", "jidoka/j_1")
-	old := git(t, work, "rev-parse", "HEAD")
-	git(t, work, "merge", "--quiet", "--no-edit", "main")
-	git(t, work, "push", "--quiet", "origin", "jidoka/j_1")
-	merged := git(t, work, "rev-parse", "HEAD")
-	server.Update(func() { app.Remote = remote })
-	pull := server.AddPull(app, "jidoka/j_1", "main")
-	host := newForge(server)
-
-	if parents, err := host.Parents(t.Context(), repo, merged); err != nil || !slices.Equal(parents, []string{old, base}) {
-		t.Fatalf("Parents = %q, %v; want %q", parents, err, []string{old, base})
-	}
-	if _, err := host.Parents(t.Context(), repo, strings.Repeat("0", 40)); !forge.IsNotFound(err) {
-		t.Fatalf("Parents of a missing commit: err = %v", err)
-	}
-	for sha, want := range map[string]bool{base: true, old: false, merged: false} {
-		if on, err := host.OnBase(t.Context(), repo, pull.Number, sha); err != nil || on != want {
-			t.Fatalf("OnBase(%s) = %t, %v; want %t", sha, on, err, want)
-		}
 	}
 }
 
@@ -354,36 +265,7 @@ func TestReviewsListSubmittedReviewsAndMarkTheBots(t *testing.T) {
 	}
 }
 
-func TestCommentsAndLabels(t *testing.T) {
-	server, app := newServer(t)
-	pull := server.AddPull(app, "jidoka/j_1", "main")
-	server.Update(func() { app.Labels = []fakeforgejo.Label{{ID: 1, Name: "jidoka: merge-gate", Color: "0e8a16"}} })
-	host := newForge(server)
-	if err := host.Comment(t.Context(), repo, pull.Number, "Merged."); err != nil {
-		t.Fatal(err)
-	}
-	if err := host.AddLabel(t.Context(), repo, pull.Number, "jidoka: merge-gate"); err != nil {
-		t.Fatal(err)
-	}
-	server.Read(func() {
-		if !slices.Equal(pull.Comments, []string{"Merged."}) || !slices.Equal(pull.Labels, []string{"jidoka: merge-gate"}) {
-			t.Fatalf("pull = %+v", pull)
-		}
-	})
-	if err := host.RemoveLabel(t.Context(), repo, pull.Number, "jidoka: merge-gate"); err != nil {
-		t.Fatal(err)
-	}
-	server.Read(func() {
-		if len(pull.Labels) != 0 {
-			t.Fatalf("labels = %q", pull.Labels)
-		}
-	})
-	if err := host.Comment(t.Context(), repo, 99, "Lost."); !forge.IsNotFound(err) {
-		t.Fatalf("comment on a missing pull request = %v", err)
-	}
-}
-
-func TestIssueTellsPullRequestsApart(t *testing.T) {
+func TestIssueTellsPullRequestsApartAndAMissingOneIsNotFound(t *testing.T) {
 	server, app := newServer(t)
 	server.Update(func() { app.Issues[5] = &fakeforgejo.Issue{Title: "Add a thing", Body: "Please."} })
 	pull := server.AddPull(app, "jidoka/j_1", "main")
@@ -396,6 +278,9 @@ func TestIssueTellsPullRequestsApart(t *testing.T) {
 	}
 	if _, err := host.Issue(t.Context(), repo, 99); !forge.IsNotFound(err) || !forge.IsPermanent(err) {
 		t.Fatalf("missing issue = %v", err)
+	}
+	if err := host.Comment(t.Context(), repo, 99, "Lost."); !forge.IsNotFound(err) {
+		t.Fatalf("comment on a missing pull request = %v", err)
 	}
 }
 
@@ -428,47 +313,6 @@ func TestStepTokenIdentityAndEndpoint(t *testing.T) {
 	}
 	if url := host.IssueURL(repo, 4); url != "https://forgejo.test/owner/app/issues/4" {
 		t.Fatalf("IssueURL = %q", url)
-	}
-}
-
-// Account finds a person by their login in any case. Once they rename their
-// account, the old login finds nothing and AccountByID finds them under the
-// new one.
-func TestAccountByIDFollowsARename(t *testing.T) {
-	server, _ := newServer(t)
-	host := newForge(server)
-	id := server.AddAccount("ana")
-	want := forge.Account{ID: strconv.FormatInt(id, 10), Login: "ana"}
-	if found, err := host.Account(t.Context(), "ANA"); err != nil || found != want {
-		t.Fatalf("Account = %+v, %v; want %+v", found, err, want)
-	}
-	server.RenameAccount(id, "ana-b")
-	if _, err := host.Account(t.Context(), "ana"); !errors.Is(err, forge.ErrNoAccount) {
-		t.Fatalf("Account of the old login = %v, want ErrNoAccount", err)
-	}
-	want.Login = "ana-b"
-	if found, err := host.AccountByID(t.Context(), want.ID); err != nil || found != want {
-		t.Fatalf("AccountByID = %+v, %v; want %+v", found, err, want)
-	}
-	if _, err := host.AccountByID(t.Context(), "12345"); !errors.Is(err, forge.ErrNoAccount) {
-		t.Fatalf("AccountByID of no account = %v, want ErrNoAccount", err)
-	}
-	asked := len(server.Calls())
-	if _, err := host.Account(t.Context(), "../repos/owner/app"); !errors.Is(err, forge.ErrNoAccount) || len(server.Calls()) != asked {
-		t.Fatalf("Account of a path = %v, want ErrNoAccount without asking Forgejo", err)
-	}
-	if !slices.Contains(server.Calls(), "GET /users/search?uid="+want.ID) {
-		t.Fatalf("calls = %q, want a search by ID", server.Calls())
-	}
-
-	// A failure that is not Forgejo's answer keeps its kind, so a caller never
-	// takes an outage for an account that is gone.
-	server.Fail("GET", "/users/", http.StatusBadGateway, "", 2)
-	if _, err := host.Account(t.Context(), "ana-b"); errors.Is(err, forge.ErrNoAccount) || !forge.IsTransient(err) {
-		t.Fatalf("Account while Forgejo fails = %v (%s), want a transient failure", err, forge.KindOf(err))
-	}
-	if _, err := host.AccountByID(t.Context(), want.ID); errors.Is(err, forge.ErrNoAccount) || !forge.IsTransient(err) {
-		t.Fatalf("AccountByID while Forgejo fails = %v (%s), want a transient failure", err, forge.KindOf(err))
 	}
 }
 

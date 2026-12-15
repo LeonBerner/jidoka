@@ -2,11 +2,6 @@ package github
 
 import (
 	"errors"
-	"os"
-	"os/exec"
-	"path/filepath"
-	"slices"
-	"strings"
 	"testing"
 
 	"github.com/LeonBerner/jidoka/internal/fakegh"
@@ -143,36 +138,6 @@ func TestFindPRReadsMergedAndClosedPullRequests(t *testing.T) {
 	}
 }
 
-// Close closes the pull request and deletes its branch, and closing it again
-// finds both done. A merged pull request and a fork's branch are left alone.
-func TestCloseClosesThePullRequestAndDeletesItsBranchOnce(t *testing.T) {
-	github := fakegh.Install(t, "bot")
-	github.SetBranchPR("jidoka/j_1", 7, "OPEN", false)
-	github.SetBranchPR("feature", 8, "OPEN", true)
-	github.SetBranchPR("jidoka/j_2", 9, "MERGED", false)
-	f := New(nil)
-	for _, number := range []int{7, 7, 8, 9} {
-		if err := f.Close(t.Context(), repo, number); err != nil {
-			t.Fatalf("Close(%d) = %v", number, err)
-		}
-	}
-	if found, err := f.FindPR(t.Context(), repo, "jidoka/j_1"); err != nil || found == nil || !found.Closed || found.Merged {
-		t.Fatalf("closed: %+v, %v", found, err)
-	}
-	if closed, deleted := github.Closed(), github.DeletedBranches(); !slices.Equal(closed, []string{"7", "8"}) || !slices.Equal(deleted, []string{"jidoka/j_1"}) {
-		t.Fatalf("closed %q and deleted %q, want 7 and the fork's 8 closed once and only jidoka/j_1 deleted", closed, deleted)
-	}
-}
-
-func TestCloseFailsWhenTheBranchCannotBeDeleted(t *testing.T) {
-	github := fakegh.Install(t, "bot")
-	github.SetBranchPR("jidoka/j_1", 7, "OPEN", false)
-	github.FailOn("git/refs/heads", "gh: Resource not accessible by integration (HTTP 403)")
-	if err := New(nil).Close(t.Context(), repo, 7); !forge.IsPermanent(err) {
-		t.Fatalf("err = %v (%s), want a permanent failure", err, forge.KindOf(err))
-	}
-}
-
 func TestPullRequestAndChecksAreNeutral(t *testing.T) {
 	github := fakegh.Install(t, "bot")
 	github.SetBranchPR("jidoka/j_1", 7, "OPEN", false)
@@ -191,78 +156,28 @@ func TestPullRequestAndChecksAreNeutral(t *testing.T) {
 	}
 }
 
-func TestIssueCommentAndLabels(t *testing.T) {
+func TestIssueReadsAnIssueAndAMissingOneIsNotFound(t *testing.T) {
 	github := fakegh.Install(t, "bot")
 	github.SetIssue(3, "Fix it", "Please")
+	github.RemoveIssue(4)
 	f := New(nil)
-	issue, err := f.Issue(t.Context(), repo, 3)
-	if err != nil || issue != (forge.Issue{Title: "Fix it", Body: "Please"}) {
+	if issue, err := f.Issue(t.Context(), repo, 3); err != nil || issue != (forge.Issue{Title: "Fix it", Body: "Please"}) {
 		t.Fatalf("issue = %+v, %v", issue, err)
 	}
-	github.RemoveIssue(4)
 	if _, err := f.Issue(t.Context(), repo, 4); !forge.IsNotFound(err) {
 		t.Fatalf("missing issue: %v, want not found", err)
 	}
-	if err := f.Comment(t.Context(), repo, 3, "hello"); err != nil {
-		t.Fatal(err)
-	}
-	if posted := github.Posted(); len(posted) != 1 || posted[0] != (fakegh.Post{Number: 3, Body: "hello"}) {
-		t.Fatalf("posted = %+v", posted)
-	}
-	if err := f.AddLabel(t.Context(), repo, 3, "jidoka: in progress"); err != nil {
-		t.Fatal(err)
-	}
-	if err := f.RemoveLabel(t.Context(), repo, 3, "jidoka: in progress"); err != nil {
-		t.Fatal(err)
-	}
-	calls := strings.Join(github.Calls(), "\n")
-	for _, want := range []string{"--method POST repos/owner/repo/issues/3/labels", "--method DELETE repos/owner/repo/issues/3/labels/jidoka:%20in%20progress"} {
-		if !strings.Contains(calls, want) {
-			t.Errorf("calls missing %q:\n%s", want, calls)
-		}
-	}
 }
 
-// Account finds an account by its login in any case. Once its owner renames
-// it, the old login finds nothing and AccountByID finds it under the new one.
-func TestAccountByIDFollowsARename(t *testing.T) {
+func TestReviewCommentsAndCommitsClassifyFailures(t *testing.T) {
 	github := fakegh.Install(t, "bot")
-	github.SetAccount(583231, "octocat")
-	f := New(nil)
-	found, err := f.Account(t.Context(), "OctoCat")
-	if err != nil || found != (forge.Account{ID: "583231", Login: "octocat"}) {
-		t.Fatalf("Account = %+v, %v", found, err)
+	github.FailOn("pulls/7/comments", "gh: Not Found (HTTP 404)")
+	if _, err := New(nil).ReviewComments(t.Context(), repo, 7); !forge.IsNotFound(err) {
+		t.Fatalf("ReviewComments: %v, want not found", err)
 	}
-	github.SetAccount(583231, "octo-renamed")
-	if _, err := f.Account(t.Context(), "octocat"); !errors.Is(err, forge.ErrNoAccount) {
-		t.Fatalf("Account of the old login = %v, want ErrNoAccount", err)
-	}
-	found, err = f.AccountByID(t.Context(), "583231")
-	if err != nil || found != (forge.Account{ID: "583231", Login: "octo-renamed"}) {
-		t.Fatalf("AccountByID = %+v, %v", found, err)
-	}
-	if _, err := f.AccountByID(t.Context(), "999"); !errors.Is(err, forge.ErrNoAccount) {
-		t.Fatalf("AccountByID of no account = %v, want ErrNoAccount", err)
-	}
-	asked := len(github.Calls())
-	if _, err := f.Account(t.Context(), "../repos/owner/repo"); !errors.Is(err, forge.ErrNoAccount) || len(github.Calls()) != asked {
-		t.Fatalf("Account of a path = %v after %d calls, want ErrNoAccount without asking GitHub", err, len(github.Calls())-asked)
-	}
-	if _, err := f.AccountByID(t.Context(), "octocat"); !errors.Is(err, forge.ErrNoAccount) || len(github.Calls()) != asked {
-		t.Fatalf("AccountByID of a login = %v, want ErrNoAccount without asking GitHub", err)
-	}
-	calls := strings.Join(github.Calls(), "\n")
-	for _, want := range []string{"api --method GET users/OctoCat", "api --method GET user/583231"} {
-		if !strings.Contains(calls, want) {
-			t.Errorf("calls missing %q:\n%s", want, calls)
-		}
-	}
-
-	// A failure that is not GitHub's answer keeps its kind, so a caller never
-	// takes an outage for an account that is gone.
-	github.Fail("gh: Bad Gateway (HTTP 502)")
-	if _, err := f.AccountByID(t.Context(), "583231"); errors.Is(err, forge.ErrNoAccount) || !forge.IsTransient(err) {
-		t.Fatalf("AccountByID while GitHub fails = %v (%s), want a transient failure", err, forge.KindOf(err))
+	github.FailOn("pulls/7/commits", "gh: Server Error (HTTP 502)")
+	if _, err := New(nil).PullCommits(t.Context(), repo, 7); !forge.IsTransient(err) {
+		t.Fatalf("PullCommits: %v, want transient", err)
 	}
 }
 
@@ -283,54 +198,5 @@ func TestURLs(t *testing.T) {
 	}
 	if got := f.IssueURL(repo, 7); got != "https://github.com/owner/repo/issues/7" {
 		t.Fatalf("issue URL = %q", got)
-	}
-}
-
-// Parents and OnBase read the repository's commits: a merge of the base into
-// the branch has the old head and the base's head as its parents, and only
-// the base's commits are on the base.
-func TestParentsAndOnBaseReadTheRepositorysCommits(t *testing.T) {
-	github := fakegh.Install(t, "jidoka-bot")
-	root := t.TempDir()
-	git := func(dir string, args ...string) string {
-		t.Helper()
-		command := exec.Command("git", args...)
-		command.Dir = dir
-		command.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_AUTHOR_NAME=F", "GIT_AUTHOR_EMAIL=f@example.test", "GIT_COMMITTER_NAME=F", "GIT_COMMITTER_EMAIL=f@example.test")
-		output, err := command.CombinedOutput()
-		if err != nil {
-			t.Fatalf("git %v: %v\n%s", args, err, output)
-		}
-		return strings.TrimSpace(string(output))
-	}
-	remote := filepath.Join(root, "origin.git")
-	work := filepath.Join(root, "work")
-	git(root, "init", "--quiet", "--bare", "--initial-branch=main", remote)
-	git(root, "init", "--quiet", "--initial-branch=main", work)
-	git(work, "commit", "--quiet", "--allow-empty", "-m", "init")
-	git(work, "switch", "--quiet", "-c", "jidoka/j_1")
-	git(work, "commit", "--quiet", "--allow-empty", "-m", "change")
-	old := git(work, "rev-parse", "HEAD")
-	git(work, "switch", "--quiet", "main")
-	git(work, "commit", "--quiet", "--allow-empty", "-m", "the base moves")
-	base := git(work, "rev-parse", "HEAD")
-	git(work, "switch", "--quiet", "jidoka/j_1")
-	git(work, "merge", "--quiet", "--no-edit", "main")
-	merged := git(work, "rev-parse", "HEAD")
-	git(work, "push", "--quiet", remote, "main", "jidoka/j_1")
-	github.SetRemote(remote)
-	github.SetBranchPR("jidoka/j_1", 7, "OPEN", false)
-	host := New(nil)
-
-	if parents, err := host.Parents(t.Context(), repo, merged); err != nil || !slices.Equal(parents, []string{old, base}) {
-		t.Fatalf("Parents = %q, %v; want %q", parents, err, []string{old, base})
-	}
-	if _, err := host.Parents(t.Context(), repo, strings.Repeat("0", 40)); !forge.IsNotFound(err) {
-		t.Fatalf("Parents of a missing commit: err = %v", err)
-	}
-	for sha, want := range map[string]bool{base: true, old: false, merged: false} {
-		if on, err := host.OnBase(t.Context(), repo, 7, sha); err != nil || on != want {
-			t.Fatalf("OnBase(%s) = %t, %v; want %t", sha, on, err, want)
-		}
 	}
 }

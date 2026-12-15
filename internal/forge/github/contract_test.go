@@ -1,0 +1,141 @@
+package github
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
+)
+
+func TestContract(t *testing.T) {
+	forgetest.Contract(t, func(t *testing.T) forgetest.Host {
+		return &host{github: fakegh.Install(t, "jidoka")}
+	})
+}
+
+// host is GitHub on fakegh, which serves owner/repo.
+type host struct {
+	github   *fakegh.GitHub
+	pulls    int
+	accounts int64
+}
+
+func (h *host) Forge() forge.Forge    { return New(nil) }
+func (h *host) Step() forge.Step      { return NewStep("token") }
+func (h *host) Repo() forge.RepoRef   { return repo }
+func (h *host) SetRemote(path string) { h.github.SetRemote(path) }
+
+func (h *host) AddPull(head string, state forge.PRState, fork bool) int {
+	h.pulls++
+	h.github.SetBranchPR(head, h.pulls, strings.ToUpper(string(state)), fork)
+	return h.pulls
+}
+
+func (h *host) Discuss(number int, reviews []forgetest.Review, comments []forge.ReviewComment) {
+	link := func(anchor string, index int) string {
+		return fmt.Sprintf("https://github.com/owner/repo/pull/%d#%s%d", number, anchor, index)
+	}
+	var submitted, onDiff, onPR []map[string]any
+	for index, review := range reviews {
+		found := map[string]any{"user": user(review.Login, review.Bot), "state": "PENDING", "body": review.Body, "html_url": link("pullrequestreview-", index)}
+		// GitHub shows a draft and its comments to its author alone.
+		if !review.Pending {
+			found["state"], found["submitted_at"] = "COMMENTED", review.At
+			for _, line := range review.Lines {
+				onDiff = append(onDiff, map[string]any{"user": user(review.Login, review.Bot), "body": line.Body, "path": line.Path, "html_url": link("discussion_r", len(onDiff)), "created_at": line.At})
+			}
+		}
+		submitted = append(submitted, found)
+	}
+	for index, comment := range comments {
+		onPR = append(onPR, map[string]any{"user": user(comment.Login, comment.Bot), "body": comment.Body, "html_url": link("issuecomment-", index), "created_at": comment.At})
+	}
+	h.github.SetReviews(number, submitted...)
+	h.github.SetReviewComments(number, onDiff...)
+	h.github.SetIssueComments(number, onPR...)
+}
+
+func (h *host) SetCommits(number int, commits ...forge.Commit) {
+	var found []map[string]any
+	for _, commit := range commits {
+		found = append(found, map[string]any{
+			"sha":      commit.SHA,
+			"html_url": "https://github.com/owner/repo/commit/" + commit.SHA,
+			"author":   user(commit.Login, commit.Bot),
+			"commit":   map[string]any{"message": commit.Message, "committer": map[string]any{"date": commit.At}},
+		})
+	}
+	h.github.SetCommits(number, found...)
+}
+
+// user is none for an account that is gone or an author no account matches.
+func user(login string, bot bool) any {
+	if login == "" {
+		return nil
+	}
+	kind := "User"
+	if bot {
+		kind = "Bot"
+	}
+	return map[string]any{"login": login, "type": kind}
+}
+
+func (h *host) AddAccount(login string) string {
+	h.accounts++
+	id := 583230 + h.accounts
+	h.github.SetAccount(id, login)
+	return strconv.FormatInt(id, 10)
+}
+
+func (h *host) RenameAccount(id, login string) {
+	parsed, _ := strconv.ParseInt(id, 10, 64)
+	h.github.SetAccount(parsed, login)
+}
+
+func (h *host) RefuseBranchDeletion(refusal string) {
+	h.github.FailOn("git/refs/heads", "gh: "+refusal+" (HTTP 403)")
+}
+
+func (h *host) FailLookups() { h.github.Fail("gh: Bad Gateway (HTTP 502)") }
+
+func (h *host) Closed() (closed []int) {
+	for _, number := range h.github.Closed() {
+		parsed, _ := strconv.Atoi(number)
+		closed = append(closed, parsed)
+	}
+	return closed
+}
+
+func (h *host) DeletedBranches() []string { return h.github.DeletedBranches() }
+
+// Pull reads what a step last gave the pull request. AddPull opened it into
+// main.
+func (h *host) Pull(number int) forge.PRChange {
+	base := h.github.PRBase(number)
+	if base == "" {
+		base = "main"
+	}
+	return forge.PRChange{Base: base, Title: h.github.PRTitle(number), Body: h.github.PRBody(number)}
+}
+
+func (h *host) Comments(number int) (bodies []string) {
+	for _, post := range h.github.Posted() {
+		if post.Number == number {
+			bodies = append(bodies, post.Body)
+		}
+	}
+	return bodies
+}
+
+func (h *host) Labels(number int) []string { return h.github.Labels(number) }
+
+func (h *host) RepoLabels() (labels []forge.Label) {
+	for _, label := range h.github.RepoLabels() {
+		labels = append(labels, forge.Label(label))
+	}
+	return labels
+}

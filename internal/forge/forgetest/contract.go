@@ -1,0 +1,415 @@
+package forgetest
+
+import (
+	"context"
+	"errors"
+	"maps"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/LeonBerner/jidoka/internal/forge"
+)
+
+// Host is a forge adapter under test, working on Repo as the account jidoka,
+// and the fake that stands in for its server. Its other methods seed the fake
+// and read it back, and fail the test rather than return an error.
+type Host interface {
+	Forge() forge.Forge
+	Step() forge.Step
+	Repo() forge.RepoRef
+
+	// SetRemote backs Repo with a Git repository: its commits, files and clone.
+	SetRemote(path string)
+	// AddPull opens a pull request from head into main in state, and returns
+	// its number. A fork's head is in another repository.
+	AddPull(head string, state forge.PRState, fork bool) int
+	Discuss(number int, reviews []Review, comments []forge.ReviewComment)
+	// SetCommits sets a pull request's commits, which the forge links.
+	SetCommits(number int, commits ...forge.Commit)
+	// AddAccount returns the new account's ID.
+	AddAccount(login string) string
+	RenameAccount(id, login string)
+	RefuseBranchDeletion(refusal string)
+	// FailLookups makes every lookup fail from now on, as a forge's gateway does.
+	FailLookups()
+
+	// Closed lists the pull requests closed, once for each request that closed one.
+	Closed() []int
+	DeletedBranches() []string
+	// Pull reads a pull request's base, title and body.
+	Pull(number int) forge.PRChange
+	Comments(number int) []string
+	Labels(number int) []string
+	RepoLabels() []forge.Label
+}
+
+// Review is a review on a pull request with its comments on lines of the diff.
+// A pending one is a draft only its author sees.
+type Review struct {
+	Login   string
+	Bot     bool
+	Body    string
+	At      time.Time
+	Pending bool
+	Lines   []forge.ReviewComment
+}
+
+// bot is the account the adapter works as. A forge with bot accounts makes it one.
+const bot = "jidoka"
+
+// Contract checks a forge adapter against what every forge does, each case a
+// subtest of t on a fresh Host.
+func Contract(t *testing.T, newHost func(t *testing.T) Host) {
+	t.Helper()
+	for _, each := range cases {
+		t.Run(each.name, func(t *testing.T) { each.check(t, newHost(t)) })
+	}
+}
+
+var cases = []struct {
+	name  string
+	check func(t *testing.T, h Host)
+}{
+	{"CloseClosesThePullRequestAndDeletesItsBranchOnce", closeOnce},
+	{"CloseFailsWhenTheBranchCannotBeDeleted", closeRefused},
+	{"ParentsAndOnBaseReadTheRepositorysCommits", parentsAndOnBase},
+	{"BlobsAndFileReadTheRepositorysCommits", blobsAndFile},
+	{"ReviewCommentsReadReviewsTheDiffAndTheConversationOldestFirst", reviewComments},
+	{"PullCommitsNameTheirAuthors", pullCommits},
+	{"AccountByIDFollowsARename", accountRename},
+	{"CommentsAndLabelsGoOnThePullRequest", commentsAndLabels},
+	{"PRURLLinksToThePullRequest", prURL},
+	{"StepEditsAPullRequest", stepEdits},
+	{"StepClonesTheRepository", stepClones},
+}
+
+// Closing again finds both done, and a merged pull request and a fork's
+// branch are left alone.
+func closeOnce(t *testing.T, h Host) {
+	ctx, repo := t.Context(), h.Repo()
+	open := h.AddPull("jidoka/j_1", forge.PROpen, false)
+	fork := h.AddPull("feature", forge.PROpen, true)
+	merged := h.AddPull("jidoka/j_2", forge.PRMerged, false)
+	for _, number := range []int{open, open, fork, merged} {
+		if err := h.Forge().Close(ctx, repo, number); err != nil {
+			t.Fatalf("Close(%d) = %v", number, err)
+		}
+	}
+	if found, err := h.Forge().FindPR(ctx, repo, "jidoka/j_1"); err != nil || found == nil || found.Number != open || !found.Closed || found.Merged {
+		t.Fatalf("FindPR after Close = %+v, %v", found, err)
+	}
+	for number, want := range map[int]forge.PRState{fork: forge.PRClosed, merged: forge.PRMerged} {
+		if found, err := h.Forge().PullRequest(ctx, repo, number); err != nil || found.State != want {
+			t.Errorf("PullRequest(%d) = %+v, %v; want %s", number, found, err, want)
+		}
+	}
+	if closed, deleted := h.Closed(), h.DeletedBranches(); !slices.Equal(closed, []int{open, fork}) || !slices.Equal(deleted, []string{"jidoka/j_1"}) {
+		t.Fatalf("closed %v and deleted %q; want %d and the fork's %d closed once and only jidoka/j_1 deleted", closed, deleted, open, fork)
+	}
+}
+
+func closeRefused(t *testing.T, h Host) {
+	number := h.AddPull("jidoka/j_1", forge.PROpen, false)
+	const refusal = "branch jidoka/j_1 is protected"
+	h.RefuseBranchDeletion(refusal)
+	if err := h.Forge().Close(t.Context(), h.Repo(), number); !forge.IsPermanent(err) || !strings.Contains(err.Error(), refusal) {
+		t.Fatalf("Close = %v (%s), want a permanent failure that says %q", err, forge.KindOf(err), refusal)
+	}
+}
+
+// A merge of the base into the branch has the old head and the base's head
+// as its parents, and only the base's commits are on the base.
+func parentsAndOnBase(t *testing.T, h Host) {
+	remote, work := newRemote(t)
+	Git(t, work, "commit", "--quiet", "--allow-empty", "-m", "init")
+	Git(t, work, "switch", "--quiet", "-c", "jidoka/j_1")
+	Git(t, work, "commit", "--quiet", "--allow-empty", "-m", "change")
+	old := Git(t, work, "rev-parse", "HEAD")
+	Git(t, work, "switch", "--quiet", "main")
+	Git(t, work, "commit", "--quiet", "--allow-empty", "-m", "the base moves")
+	base := Git(t, work, "rev-parse", "HEAD")
+	Git(t, work, "switch", "--quiet", "jidoka/j_1")
+	Git(t, work, "merge", "--quiet", "--no-edit", "main")
+	merged := Git(t, work, "rev-parse", "HEAD")
+	Git(t, work, "push", "--quiet", remote, "main", "jidoka/j_1")
+	h.SetRemote(remote)
+	number := h.AddPull("jidoka/j_1", forge.PROpen, false)
+	ctx, repo := t.Context(), h.Repo()
+
+	if parents, err := h.Forge().Parents(ctx, repo, merged); err != nil || !slices.Equal(parents, []string{old, base}) {
+		t.Fatalf("Parents = %q, %v; want %q", parents, err, []string{old, base})
+	}
+	if _, err := h.Forge().Parents(ctx, repo, strings.Repeat("0", 40)); !forge.IsNotFound(err) {
+		t.Fatalf("Parents of a missing commit: err = %v", err)
+	}
+	for sha, want := range map[string]bool{base: true, old: false, merged: false} {
+		if on, err := h.Forge().OnBase(ctx, repo, number, sha); err != nil || on != want {
+			t.Fatalf("OnBase(%s) = %t, %v; want %t", sha, on, err, want)
+		}
+	}
+}
+
+// A path with no file is left out of Blobs or is ErrNoFile, and a ref that
+// names no commit is not found.
+func blobsAndFile(t *testing.T, h Host) {
+	remote, work := newRemote(t)
+	commit := func(files map[string]string) string {
+		t.Helper()
+		for path, content := range files {
+			if err := os.MkdirAll(filepath.Dir(filepath.Join(work, path)), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(work, path), []byte(content), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		Git(t, work, "add", "--all")
+		Git(t, work, "commit", "--quiet", "-m", "change")
+		Git(t, work, "push", "--quiet", remote, "main")
+		return Git(t, work, "rev-parse", "HEAD")
+	}
+	const setup, setupBefore = ".jidoka/setup.yaml", "run: npm ci\n"
+	setupAfter := "run: |\n  echo \"warm\" \\\n    && npm ci\n"
+	old := commit(map[string]string{setup: setupBefore, "go.sum": "v1\n", "tools/x": "x\n"})
+	tip := commit(map[string]string{setup: setupAfter, "package-lock.json": "{}"})
+	h.SetRemote(remote)
+	ctx, repo := t.Context(), h.Repo()
+
+	paths := []string{setup, "go.sum", "package-lock.json", "missing.lock", "tools"}
+	for ref, want := range map[string]struct {
+		commit string
+		files  []string
+	}{
+		"main": {tip, []string{setup, "go.sum", "package-lock.json"}},
+		old:    {old, []string{setup, "go.sum"}},
+	} {
+		commit, blobs, err := h.Forge().Blobs(ctx, repo, ref, paths)
+		wantBlobs := map[string]string{}
+		for _, path := range want.files {
+			wantBlobs[path] = Git(t, remote, "rev-parse", want.commit+":"+path)
+		}
+		if err != nil || commit != want.commit || !maps.Equal(blobs, wantBlobs) {
+			t.Errorf("Blobs at %s = %s, %v, %v; want %s, %v", ref, commit, blobs, err, want.commit, wantBlobs)
+		}
+	}
+	if _, _, err := h.Forge().Blobs(ctx, repo, "no-such-branch", paths); !forge.IsNotFound(err) {
+		t.Errorf("Blobs at a branch the repository lacks: err = %v, want not found", err)
+	}
+
+	for _, read := range []struct{ commit, path, want string }{
+		{old, setup, setupBefore},
+		{tip, setup, setupAfter},
+		{tip, "package-lock.json", "{}"},
+	} {
+		if got, err := h.Forge().File(ctx, repo, read.commit, read.path); err != nil || string(got) != read.want {
+			t.Errorf("File(%s at %s) = %q, %v; want %q", read.path, read.commit, got, err, read.want)
+		}
+	}
+	for _, path := range []string{"missing.lock", "tools"} {
+		if _, err := h.Forge().File(ctx, repo, tip, path); !errors.Is(err, forge.ErrNoFile) {
+			t.Errorf("File(%s) err = %v, want ErrNoFile", path, err)
+		}
+	}
+}
+
+// Each text has its author, whether a bot wrote it, and a link of its own. A
+// draft and a review with no text are left out.
+func reviewComments(t *testing.T, h Host) {
+	number := h.AddPull("jidoka/j_1", forge.PROpen, false)
+	at := func(minute int) time.Time { return time.Date(2026, 11, 20, 10, minute, 0, 0, time.UTC) }
+	h.Discuss(number, []Review{
+		{Login: "alice", Body: "Wrap the error.", At: at(3), Lines: []forge.ReviewComment{{Path: "main.go", Body: "Use errors.Is here.", At: at(1)}}},
+		{Login: "alice", At: at(5)},
+		{Login: "bob", Body: "A draft only its author sees.", Pending: true, Lines: []forge.ReviewComment{{Path: "main.go", Body: "Draft line."}}},
+	}, []forge.ReviewComment{
+		{Login: bot, Bot: true, Body: "Merge gate: low risk.", At: at(2)},
+		{Body: "From an account that is gone.", At: at(4)},
+		{Login: "carol", Body: "Please keep the old flag.", At: at(6)},
+	})
+	comments, err := h.Forge().ReviewComments(t.Context(), h.Repo(), number)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []forge.ReviewComment{
+		{Login: "alice", Body: "Use errors.Is here.", Path: "main.go", At: at(1)},
+		{Login: bot, Bot: true, Body: "Merge gate: low risk.", At: at(2)},
+		{Login: "alice", Body: "Wrap the error.", At: at(3)},
+		{Body: "From an account that is gone.", At: at(4)},
+		{Login: "carol", Body: "Please keep the old flag.", At: at(6)},
+	}
+	links := map[string]bool{}
+	for _, comment := range comments {
+		links[comment.URL] = true
+	}
+	if !slices.EqualFunc(comments, want, func(a, b forge.ReviewComment) bool {
+		return a.At.Equal(b.At) && a.Login == b.Login && a.Bot == b.Bot && a.Body == b.Body && a.Path == b.Path
+	}) || links[""] || len(links) != len(want) {
+		t.Fatalf("comments = %+v\nwant %+v, each with a link of its own", comments, want)
+	}
+}
+
+// A commit's author is none when the forge matched no account to it.
+func pullCommits(t *testing.T, h Host) {
+	number := h.AddPull("jidoka/j_1", forge.PROpen, false)
+	at := time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)
+	want := []forge.Commit{
+		{SHA: "aaa", Login: bot, Bot: true, At: at, Message: "Add the feature"},
+		{SHA: "bbb", Login: "alice", At: at.Add(time.Hour), Message: "Wrap the error"},
+		{SHA: "ccc", At: at.Add(2 * time.Hour), Message: "From an email no account has"},
+	}
+	h.SetCommits(number, want...)
+	commits, err := h.Forge().PullCommits(t.Context(), h.Repo(), number)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.EqualFunc(commits, want, func(a, b forge.Commit) bool {
+		return a.At.Equal(b.At) && a.SHA == b.SHA && a.Login == b.Login && a.Bot == b.Bot && a.Message == b.Message && strings.Contains(a.URL, b.SHA)
+	}) {
+		t.Fatalf("commits = %+v\nwant %+v, each linked", commits, want)
+	}
+}
+
+// Account finds a login in any case. After a rename the old login finds
+// nothing and AccountByID finds the new one.
+func accountRename(t *testing.T, h Host) {
+	ctx, f := t.Context(), h.Forge()
+	id := h.AddAccount("octocat")
+	if found, err := f.Account(ctx, "OctoCat"); err != nil || found != (forge.Account{ID: id, Login: "octocat"}) {
+		t.Fatalf("Account = %+v, %v", found, err)
+	}
+	h.RenameAccount(id, "octo-renamed")
+	if _, err := f.Account(ctx, "octocat"); !errors.Is(err, forge.ErrNoAccount) {
+		t.Fatalf("Account of the old login = %v, want ErrNoAccount", err)
+	}
+	if found, err := f.AccountByID(ctx, id); err != nil || found != (forge.Account{ID: id, Login: "octo-renamed"}) {
+		t.Fatalf("AccountByID = %+v, %v", found, err)
+	}
+	if _, err := f.AccountByID(ctx, "999999999"); !errors.Is(err, forge.ErrNoAccount) {
+		t.Fatalf("AccountByID of no account = %v, want ErrNoAccount", err)
+	}
+
+	// An outage is never taken for an account that is gone.
+	h.FailLookups()
+	if _, err := f.Account(ctx, "octo-renamed"); errors.Is(err, forge.ErrNoAccount) || !forge.IsTransient(err) {
+		t.Fatalf("Account while the forge fails = %v (%s), want a transient failure", err, forge.KindOf(err))
+	}
+	if _, err := f.AccountByID(ctx, id); errors.Is(err, forge.ErrNoAccount) || !forge.IsTransient(err) {
+		t.Fatalf("AccountByID while the forge fails = %v (%s), want a transient failure", err, forge.KindOf(err))
+	}
+	// A login or ID that would change the path asked for names no account,
+	// without asking the forge, which now fails.
+	if _, err := f.Account(ctx, "../repos/owner/repo"); !errors.Is(err, forge.ErrNoAccount) {
+		t.Fatalf("Account of a path = %v, want ErrNoAccount without asking the forge", err)
+	}
+	if _, err := f.AccountByID(ctx, "octocat"); !errors.Is(err, forge.ErrNoAccount) {
+		t.Fatalf("AccountByID of a login = %v, want ErrNoAccount without asking the forge", err)
+	}
+}
+
+// A step creates a label once, and a label the forge refuses is an error.
+func commentsAndLabels(t *testing.T, h Host) {
+	ctx, repo, f, step := t.Context(), h.Repo(), h.Forge(), h.Step()
+	number := h.AddPull("jidoka/j_1", forge.PROpen, false)
+	gate := forge.Label{Name: "jidoka: merge gate", Color: "0e8a16", Description: "Jidoka's merge gate"}
+	for range 2 {
+		if err := step.EnsureLabel(ctx, repo, gate); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if labels := h.RepoLabels(); !slices.Equal(labels, []forge.Label{gate}) {
+		t.Fatalf("repository labels = %+v, want %+v once", labels, gate)
+	}
+	if err := step.EnsureLabel(ctx, repo, forge.Label{Name: "x", Color: "bad"}); err == nil {
+		t.Fatal("EnsureLabel accepted a color the forge refuses")
+	}
+	if err := f.Comment(ctx, repo, number, "Merged."); err != nil {
+		t.Fatal(err)
+	}
+	if err := step.Comment(ctx, repo, number, "Approved."); err != nil {
+		t.Fatal(err)
+	}
+	if comments := h.Comments(number); !slices.Equal(comments, []string{"Merged.", "Approved."}) {
+		t.Fatalf("comments = %q", comments)
+	}
+	for _, label := range []struct {
+		by          string
+		add, remove func(context.Context, forge.RepoRef, int, string) error
+	}{{"forge", f.AddLabel, f.RemoveLabel}, {"step", step.AddLabel, step.RemoveLabel}} {
+		if err := label.add(ctx, repo, number, gate.Name); err != nil || !slices.Equal(h.Labels(number), []string{gate.Name}) {
+			t.Fatalf("labels after the %s added one = %q, %v", label.by, h.Labels(number), err)
+		}
+		if err := label.remove(ctx, repo, number, gate.Name); err != nil || len(h.Labels(number)) != 0 {
+			t.Fatalf("labels after the %s removed it = %q, %v", label.by, h.Labels(number), err)
+		}
+	}
+}
+
+func prURL(t *testing.T, h Host) {
+	number := h.AddPull("jidoka/j_1", forge.PROpen, false)
+	found, err := h.Forge().PullRequest(t.Context(), h.Repo(), number)
+	if err != nil || found.URL == "" || h.Forge().PRURL(h.Repo(), number) != found.URL || h.Step().PRURL(h.Repo(), number) != found.URL {
+		t.Fatalf("PRURL = %q and a step's %q, want the forge's link %q (%v)", h.Forge().PRURL(h.Repo(), number), h.Step().PRURL(h.Repo(), number), found.URL, err)
+	}
+}
+
+// EditPR keeps the base when it is given none.
+func stepEdits(t *testing.T, h Host) {
+	number := h.AddPull("jidoka/j_1", forge.PROpen, false)
+	for _, edit := range []struct{ change, want forge.PRChange }{
+		{forge.PRChange{Title: "New title", Body: "New body"}, forge.PRChange{Base: "main", Title: "New title", Body: "New body"}},
+		{forge.PRChange{Base: "release", Title: "Newer title", Body: "Newer body"}, forge.PRChange{Base: "release", Title: "Newer title", Body: "Newer body"}},
+	} {
+		if err := h.Step().EditPR(t.Context(), h.Repo(), number, edit.change); err != nil {
+			t.Fatal(err)
+		}
+		if got := h.Pull(number); got != edit.want {
+			t.Fatalf("after EditPR(%+v) the pull request is %+v, want %+v", edit.change, got, edit.want)
+		}
+	}
+}
+
+func stepClones(t *testing.T, h Host) {
+	remote, work := newRemote(t)
+	Git(t, work, "commit", "--quiet", "--allow-empty", "-m", "init")
+	Git(t, work, "push", "--quiet", remote, "main")
+	h.SetRemote(remote)
+	directory := t.TempDir()
+	if err := h.Step().Clone(t.Context(), h.Repo(), directory); err != nil {
+		t.Fatal(err)
+	}
+	if head := Git(t, directory, "rev-parse", "HEAD"); head != Git(t, remote, "rev-parse", "main") {
+		t.Fatalf("cloned HEAD = %s", head)
+	}
+	if _, err := os.Stat(filepath.Join(directory, ".git")); err != nil {
+		t.Fatalf("the clone is not in the directory itself: %v", err)
+	}
+}
+
+// newRemote makes an empty bare repository and a work tree on main.
+func newRemote(t *testing.T) (remote, work string) {
+	t.Helper()
+	root := t.TempDir()
+	remote, work = filepath.Join(root, "origin.git"), filepath.Join(root, "work")
+	Git(t, root, "init", "--quiet", "--bare", "--initial-branch=main", remote)
+	Git(t, root, "init", "--quiet", "--initial-branch=main", work)
+	return remote, work
+}
+
+// Git runs git in directory without the user's config, and returns what it
+// printed.
+func Git(t *testing.T, directory string, args ...string) string {
+	t.Helper()
+	command := exec.Command("git", args...)
+	command.Dir = directory
+	command.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_AUTHOR_NAME=F", "GIT_AUTHOR_EMAIL=f@example.test", "GIT_COMMITTER_NAME=F", "GIT_COMMITTER_EMAIL=f@example.test")
+	output, err := command.CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, output)
+	}
+	return strings.TrimSpace(string(output))
+}

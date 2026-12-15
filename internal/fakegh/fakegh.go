@@ -587,22 +587,14 @@ func (g *GitHub) Labels(number int) []string {
 	g.t.Helper()
 	var labels []string
 	for _, line := range lines(g.read("labels-" + strconv.Itoa(number))) {
-		if escaped, removed := strings.CutPrefix(line, "-"); removed {
-			name, err := url.PathUnescape(escaped)
-			if err != nil {
-				g.t.Fatalf("removed label %q: %v", escaped, err)
-			}
-			labels = slices.DeleteFunc(labels, func(on string) bool { return on == name })
-			continue
-		}
 		var added struct{ Labels []string }
-		if err := json.Unmarshal([]byte(strings.TrimPrefix(line, "+")), &added); err != nil {
+		if escaped, removed := strings.CutPrefix(line, "-"); removed {
+			name, _ := url.PathUnescape(escaped)
+			labels = slices.DeleteFunc(labels, func(on string) bool { return on == name })
+		} else if err := json.Unmarshal([]byte(line[1:]), &added); err != nil {
 			g.t.Fatalf("added labels %q: %v", line, err)
-		}
-		for _, name := range added.Labels {
-			if !slices.Contains(labels, name) {
-				labels = append(labels, name)
-			}
+		} else {
+			labels = append(labels, slices.DeleteFunc(added.Labels, func(name string) bool { return slices.Contains(labels, name) })...)
 		}
 	}
 	return labels
