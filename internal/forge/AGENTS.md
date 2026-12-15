@@ -40,7 +40,8 @@ The port to the code hosts Jidoka works on, and its GitHub and Forgejo adapters.
   branch, so a second call finds both done and is no error. It never touches a merged pull
   request or a fork's branch (contract case `CloseClosesThePullRequestAndDeletesItsBranchOnce`).
 - `UpdateBranch` merges the base into the branch and never rebases it, so the new head's
-  parents are the old head and a commit on the base, which `Parents` and `OnBase` read back.
+  parents are the old head and a commit on the base, which `Parents` and `OnBase` read back
+  (contract case `ParentsAndOnBaseReadTheRepositorysCommits`).
 - `ReviewComments` returns what was written on a pull request, oldest first: review texts,
   comments on its diff and comments on the pull request, each with its author, a link, and
   `Bot` set for a bot's account (GitHub's `Bot` type or `[bot]` login, Forgejo's handle).
