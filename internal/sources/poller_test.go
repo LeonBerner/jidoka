@@ -715,3 +715,63 @@ func TestRepliesWaitWhileAnotherJobHoldsTheIssue(t *testing.T) {
 		})
 	}
 }
+
+func TestMovingOrUnassigningAnIssueCancelsItsJob(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		change func(map[string]tracker.IssueState)
+		cancel bool
+	}{
+		{"unassigned", func(states map[string]tracker.IssueState) { states["a1"] = tracker.IssueState{Active: true} }, true},
+		{"moved out of In Progress", func(states map[string]tracker.IssueState) { states["a1"] = tracker.IssueState{Assigned: true} }, true},
+		{"gone", func(states map[string]tracker.IssueState) { delete(states, "a1") }, true},
+		{"still in progress", func(map[string]tracker.IssueState) {}, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			p := newFakePolling(t)
+			job := p.startedBy(t, p.tracker.assign)
+			p.poll(t)
+			if got := p.state(t, job.ID); got != jobs.Working {
+				t.Fatalf("state before the change = %q", got)
+			}
+			test.change(p.tracker.states)
+			p.poll(t)
+			want := jobs.Working
+			if test.cancel {
+				want = jobs.Cancelled
+			}
+			if got := p.state(t, job.ID); got != want {
+				t.Fatalf("state = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+func TestAJobIsNotCancelledBeforeItsIssueReachedInProgress(t *testing.T) {
+	p := newFakePolling(t)
+	p.tracker.failStarts = 1
+	p.poll(t)
+	p.now = p.now.Add(time.Minute)
+	p.tracker.assign("a1", "ENG", "octo", p.now)
+	// The start fails when it is delivered, and is tried again later.
+	p.poll(t)
+	job := p.jobs(t)[0]
+	if told := p.tracker.told["a1"]; len(told) != 0 {
+		t.Fatalf("told = %q, want the failed start to leave the issue", told)
+	}
+	// The issue is not in progress, because the start failed. That is not a person moving
+	// it, so the job keeps going.
+	p.poll(t)
+	if got := p.state(t, job.ID); got != jobs.Working {
+		t.Fatalf("state = %q", got)
+	}
+	p.now = p.now.Add(time.Hour)
+	p.poll(t)
+	if told := p.tracker.told["a1"]; !slices.Equal(told, []string{"start"}) {
+		t.Fatalf("told = %q", told)
+	}
+	p.poll(t)
+	if got := p.state(t, job.ID); got != jobs.Working {
+		t.Fatalf("state = %q", got)
+	}
+}

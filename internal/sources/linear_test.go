@@ -60,11 +60,9 @@ type fakeLinear struct {
 	issues   []fakeIssue
 	comments map[string][]string
 	limited  int
-	// brokenMoves is how many issueUpdate calls fail before one works.
-	brokenMoves int
-	moves       int
-	queries     []string
-	auth        string
+	moves    int
+	queries  []string
+	auth     string
 	// revoked are Authorization headers Linear answers with a 401.
 	revoked map[string]bool
 	// replies are comments people left, as Linear would list them.
@@ -129,11 +127,6 @@ func (f *fakeLinear) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	answer := func(data any) { _ = json.NewEncoder(w).Encode(map[string]any{"data": data}) }
 	switch {
 	case strings.Contains(request.Query, "issueUpdate"):
-		if f.brokenMoves > 0 {
-			f.brokenMoves--
-			_, _ = w.Write([]byte(`{"errors":[{"message":"something broke"}]}`))
-			return
-		}
 		f.moves++
 		issue := f.issue(request.Variables["issue"].(string))
 		issue.state = request.Variables["state"].(string)
@@ -702,39 +695,9 @@ func TestAFailedJobMovesItsIssueBackWithTheReason(t *testing.T) {
 	}
 }
 
-func TestMovingOrUnassigningAnIssueCancelsItsJob(t *testing.T) {
-	for _, test := range []struct {
-		name   string
-		change func(*fakeIssue)
-		cancel bool
-	}{
-		{"unassigned", func(issue *fakeIssue) { issue.assignee = "" }, true},
-		{"assigned to someone else", func(issue *fakeIssue) { issue.assignee = "octo" }, true},
-		{"moved to Todo", func(issue *fakeIssue) { issue.state = "s-todo" }, true},
-		{"moved to Done", func(issue *fakeIssue) { issue.state = "s-done" }, true},
-		{"moved to In Review", func(issue *fakeIssue) { issue.state = "s-review" }, false},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			p := newPolling(t)
-			job := p.started(t)
-			p.poll(t)
-			if got := p.state(t, job.ID); got != jobs.Working {
-				t.Fatalf("state before the change = %q", got)
-			}
-			p.linear.set("a1", test.change)
-			p.poll(t)
-			want := jobs.Working
-			if test.cancel {
-				want = jobs.Cancelled
-			}
-			if got := p.state(t, job.ID); got != want {
-				t.Fatalf("state = %q, want %q", got, want)
-			}
-		})
-	}
-}
-
-func TestRemovingTheDelegateCancelsItsJob(t *testing.T) {
+// A Linear issue stays the app's while the app is its delegate or its assignee, and in progress
+// while its state is of the started type, In Review included.
+func TestMovingALinearIssueAwayCancelsItsJob(t *testing.T) {
 	for _, test := range []struct {
 		name   string
 		change func(*fakeIssue)
@@ -744,6 +707,8 @@ func TestRemovingTheDelegateCancelsItsJob(t *testing.T) {
 		{"delegated to another agent", func(issue *fakeIssue) { issue.delegate = "other-agent" }, true},
 		{"assigned to another person", func(issue *fakeIssue) { issue.assignee = "someone-else" }, false},
 		{"unassigned, still delegated", func(issue *fakeIssue) { issue.assignee = "" }, false},
+		{"assigned to the app instead", func(issue *fakeIssue) { issue.delegate, issue.assignee = "", appUser }, false},
+		{"moved to In Review", func(issue *fakeIssue) { issue.state = "s-review" }, false},
 		{"moved to Done", func(issue *fakeIssue) { issue.state = "s-done" }, true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -763,34 +728,6 @@ func TestRemovingTheDelegateCancelsItsJob(t *testing.T) {
 				t.Fatalf("state = %q, want %q", got, want)
 			}
 		})
-	}
-}
-
-func TestAJobIsNotCancelledBeforeItsIssueReachedInProgress(t *testing.T) {
-	p := newPolling(t)
-	p.linear.brokenMoves = 1
-	p.poll(t)
-	p.now = p.now.Add(time.Minute)
-	p.linear.assign("a1", "ENG", "octo", p.now)
-	// The move to In Progress fails when the start is delivered, and is tried again later.
-	p.poll(t)
-	job := p.jobs(t)[0]
-	if got := p.linear.stateOf("a1"); got == "s-progress" {
-		t.Fatalf("issue state = %q, want the failed move to leave it", got)
-	}
-	// The issue is still in Todo, because the move failed. That is not a
-	// person moving it, so the job keeps going and the move is tried again.
-	p.poll(t)
-	if got := p.state(t, job.ID); got != jobs.Working {
-		t.Fatalf("state = %q", got)
-	}
-	p.now = p.now.Add(time.Hour)
-	p.poll(t)
-	if got := p.linear.stateOf("a1"); got != "s-progress" {
-		t.Fatalf("issue state = %q", got)
-	}
-	if got := p.state(t, job.ID); got != jobs.Working {
-		t.Fatalf("state = %q", got)
 	}
 }
 
