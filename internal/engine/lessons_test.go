@@ -166,6 +166,34 @@ func TestThreeJobsWithOneCorrectionAcrossTwoPassesProposeOneLesson(t *testing.T)
 	}
 }
 
+// A comment PR Steward acted on is in the job's log too, and is read from the
+// forge as it is, so the log's copy is no second correction.
+func TestAPullRequestCommentInTheJobsLogIsNoReply(t *testing.T) {
+	e, _, job := jobWithOpenPR(t)
+	at := time.Now().UTC()
+	note := jobs.Note{By: "alice", Comment: jobs.Comment{Body: "Wrap errors.", Key: jobs.PRCommentKey("github.com", "diff-1")}}
+	if _, ok, err := e.Store.ActOnPRComments(t.Context(), jobOf(t, e, job.ID), jobs.PRComments{Through: at, Act: jobs.PRFix, By: "alice", Notes: []jobs.Note{note}}); err != nil || !ok {
+		t.Fatalf("ActOnPRComments = %v, %v", ok, err)
+	}
+	merged := at.Add(2 * time.Hour)
+	corrections := func() int {
+		found, err := e.correctionsFrom(t.Context(), jobstore.Facts{ID: job.ID, MergedAt: &merged}, "", nil, []forge.Commit{{SHA: "c", Bot: true, At: at.Add(time.Hour)}}, func(string) bool { return true })
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(found)
+	}
+	if got := corrections(); got != 0 {
+		t.Fatalf("%d corrections from the log's copy of a comment, want none", got)
+	}
+	if _, err := e.Store.Reply(t.Context(), job.ID, "alice", []jobs.Comment{{Body: "And log them."}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := corrections(); got != 1 {
+		t.Fatalf("%d corrections from a reply, want 1", got)
+	}
+}
+
 func TestALessonTheFactoryStatesIsNotProposed(t *testing.T) {
 	w := newLessonsWorld(t)
 	for range 3 {

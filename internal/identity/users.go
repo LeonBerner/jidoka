@@ -154,7 +154,13 @@ var ErrSeveralUsers = errors.New("more than one member has this email")
 
 // UserByGitHubID returns the member with that GitHub user ID.
 func (s *Store) UserByGitHubID(ctx context.Context, id string) (User, error) {
-	holder, err := s.pool.GetAccountHolder(ctx, sqlitedb.GetAccountHolderParams{Host: GitHubHost, AccountID: id})
+	return s.UserByAccount(ctx, GitHubHost, id)
+}
+
+// UserByAccount returns the member whose account on the forge at host has that
+// ID. It returns ErrNotFound when no one is linked to it.
+func (s *Store) UserByAccount(ctx context.Context, host, id string) (User, error) {
+	holder, err := s.pool.GetAccountHolder(ctx, sqlitedb.GetAccountHolderParams{Host: host, AccountID: id})
 	if err != nil {
 		return User{}, found(err)
 	}

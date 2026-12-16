@@ -44,6 +44,8 @@ var legal = map[string]map[jobs.State][]jobs.State{
 	"pull request seen": {prReady: {prReady, done}, failed: {failed, done}, cancelled: {cancelled}},
 	"checks seen":       {prReady: {prReady, done, failed}},
 	"steward requeue":   {prReady: {working}},
+	// A bot's comment past its rounds and a stop of a job that ended leave the job where it is.
+	"pull request comments": {prReady: {prReady, working, cancelled}, failed: {failed, working}, cancelled: {cancelled, working}},
 	// The forge merged the pull request already, so a job that has it takes the merge in any
 	// state, and only Jidoka seeing it moves the job.
 	"merged by a person": {working: {working}, waiting: {waiting}, prReady: {prReady}, done: {done}, failed: {failed}, cancelled: {cancelled}},
@@ -57,6 +59,7 @@ var (
 		jobs.RunFailed:  {Retries: 1, Backoff: time.Minute},
 	}
 	steward = jobs.RetryPolicy{Retries: 1, Backoff: 5 * time.Minute}
+	rounds  = jobs.RetryPolicy{Retries: 1}
 	budget  = int64(300_000)
 	openPR  = &jobs.PR{Number: 7, OpenedAt: start}
 )
@@ -225,9 +228,35 @@ var moves = []move{
 	{"a stale look has PR Steward run the job again", always(func(job jobs.Job) jobs.Event {
 		return jobs.StewardRequeue{Listed: stale(job), Retry: steward, Prompt: "Fix the failing check."}
 	})},
+	{"a person asks for changes on the pull request", commented(jobs.PRFix, false, nil)},
+	{"a person stops the job on the pull request", commented(jobs.PRStop, false, nil)},
+	{"a person retries the job on the pull request", commented(jobs.PRRetry, false, nil)},
+	{"a person asks for changes while a run is going", commented(jobs.PRFix, false, func(_ jobs.Job, e *jobs.PRComments) { e.Busy = true })},
+	{"a review bot asks for changes", commented(jobs.PRFix, true, nil)},
+	{"a review bot stops the job", commented(jobs.PRStop, true, nil)},
+	{"a stale look reads a person's comment", commented(jobs.PRFix, false, func(job jobs.Job, e *jobs.PRComments) { e.Listed = stale(job) })},
+	{"a comment is read again", commented(jobs.PRFix, false, func(job jobs.Job, e *jobs.PRComments) {
+		if job.PRReadThrough != nil {
+			e.Through = *job.PRReadThrough
+		}
+	})},
 	{"a person merges the pull request from Jidoka", always(func(jobs.Job) jobs.Event {
 		return jobs.Merged{By: "ana", User: "u-ana", Number: 7, Head: "head"}
 	})},
+}
+
+// commented is comments on the pull request posted just now, which change may alter.
+func commented(act jobs.PRAct, bot bool, change func(jobs.Job, *jobs.PRComments)) func(jobs.Job, time.Time) (jobs.Event, time.Time) {
+	return func(job jobs.Job, now time.Time) (jobs.Event, time.Time) {
+		e := jobs.PRComments{Listed: job.Generation(), Through: now, Act: act, By: "ana", Retry: rounds}
+		if bot {
+			e.By, e.Bot = "lint[bot]", true
+		}
+		if change != nil {
+			change(job, &e)
+		}
+		return e, now
+	}
 }
 
 // A node is a job the search reached, with the gate approval whose resumed run is still to
@@ -268,6 +297,7 @@ var properties = []property{
 	{"a rerun ends active work", endsActiveWork, rerunsShipping, "a rerun of a job whose pull request waits to merge on the merge gate's verdict"},
 	{"a reply reaches a run", reachesRun, wouldEndUnread, "a run that ends while a reply waits and would end the job"},
 	{"a held push waits for a person", waitsForAPerson, allowsPush, "a person allowing a held push"},
+	{"a comment acts once, and a bot within its rounds", actsOnce, pastItsRounds, "a review bot asking for changes past its rounds"},
 }
 
 // maxStates bounds the search. It reaches a fixed point far below it.
@@ -432,6 +462,19 @@ func mustRefuse(job jobs.Job, event jobs.Event, now time.Time) string {
 		if job.PRNumber != e.Number {
 			return "for a pull request that is not its own"
 		}
+	case jobs.PRComments:
+		switch {
+		case !sameGeneration(e.Listed, job.Generation()):
+			return "from a look listed before the job changed"
+		case !following:
+			return "on a pull request it no longer follows"
+		case e.Busy && e.Act != jobs.PRStop:
+			return "while a run is going"
+		case e.Bot && (e.Act != jobs.PRFix || job.State != prReady):
+			return "from a bot that may only ask for changes to a job in review"
+		case job.PRReadThrough != nil && !e.Through.After(*job.PRReadThrough):
+			return "that it read before"
+		}
 	case jobs.StewardRequeue:
 		switch {
 		case !sameGeneration(e.Listed, job.Generation()):
@@ -572,7 +615,11 @@ func endsActiveWork(s step) string {
 		left = append(left, "the retries the turn before counted")
 	}
 	// PR Steward's run waits on PR Steward's own backoff, which is no work of the turn before.
-	if _, steward := s.event.(jobs.StewardRequeue); job.RetryAt != nil && !steward {
+	_, steward := s.event.(jobs.StewardRequeue)
+	if e, ok := s.event.(jobs.PRComments); ok && e.Bot {
+		steward = true
+	}
+	if job.RetryAt != nil && !steward {
 		left = append(left, "a retry waiting on its backoff")
 	}
 	var step, checkpoint string
@@ -592,9 +639,11 @@ func endsActiveWork(s step) string {
 // running it again or replying to it, PR Steward, or a run that ends while a reply waits that
 // would end the job. A gate approval is no rerun: it resumes the turn the gate paused.
 func isRerun(s step) bool {
-	switch s.event.(type) {
+	switch e := s.event.(type) {
 	case jobs.RunAgain, jobs.StewardRequeue:
 		return true
+	case jobs.PRComments:
+		return e.Act != jobs.PRStop && s.next.State == working
 	case jobs.Reply:
 		return !inTurn(s.from.job)
 	case jobs.RunEnded:
@@ -674,6 +723,37 @@ func waitsForAPerson(s step) string {
 		return fmt.Sprintf("%q let a push through that nobody allowed", s.event)
 	}
 	return ""
+}
+
+// actsOnce checks that comments move the job's place among them forward to the last one read, that
+// no other event moves it, and that a bot runs the job again only while its rounds last, after
+// which the pull request waits for a person.
+func actsOnce(s step) string {
+	if s.err != nil {
+		return ""
+	}
+	before, after := s.from.job.PRReadThrough, s.next.PRReadThrough
+	e, ok := s.event.(jobs.PRComments)
+	if !ok {
+		if before != after {
+			return fmt.Sprintf("%q moved what was read of the comments", s.event)
+		}
+		return ""
+	}
+	switch used := s.from.job.Retried[jobs.ReviewRequested]; {
+	case after == nil || !after.Equal(e.Through):
+		return fmt.Sprintf("comments read through %s left the job at %v, so they act again", e.Through, after)
+	case e.Bot && s.next.State == working && used >= e.Retry.Retries:
+		return fmt.Sprintf("a bot ran the job again after %d of %d rounds", used, e.Retry.Retries)
+	case e.Bot && s.next.State != working && s.next.Shipping != "":
+		return "a pull request left for a person still waits to merge by itself"
+	}
+	return ""
+}
+
+func pastItsRounds(s step) bool {
+	e, ok := s.event.(jobs.PRComments)
+	return ok && s.err == nil && e.Bot && s.next.State == prReady
 }
 
 func allowsPush(s step) bool {

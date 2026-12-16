@@ -159,7 +159,8 @@ func (e *Engine) correctionsFrom(ctx context.Context, facts jobstore.Facts, prUR
 	}
 	job := lessons.JobFacts{JobID: facts.ID, Repo: facts.Repo, PRURL: prURL, MergedAt: *facts.MergedAt, StewardRuns: facts.StewardRetries}
 	for _, entry := range entries {
-		if entry.Kind == jobstore.EntryComment {
+		// A comment on the pull request is among comments already.
+		if entry.Kind == jobstore.EntryComment && !jobs.IsPRComment(entry.SourceKey) {
 			job.Replies = append(job.Replies, lessons.Note{Author: entry.Author, Body: entry.Body, At: entry.CreatedAt})
 		}
 	}

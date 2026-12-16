@@ -212,6 +212,22 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 	}
 	track(steward)
 
+	// A review bot asks for changes on a pull request, then a person does.
+	reviewed := start("project:reviewed")
+	apply(reviewed, jobstest.RunEnd{State: jobs.PRReady, PRNumber: 43, Shipping: `{}`}.Ended())
+	if _, ok, err := store.ActOnPRComments(ctx, listed(reviewed), jobs.PRComments{Through: clock, Act: jobs.PRFix, By: "lint[bot]", Bot: true, Findings: "Unused.", Retry: jobs.RetryPolicy{Retries: 1, Backoff: time.Minute}}); err != nil || !ok {
+		t.Fatalf("ActOnPRComments of a bot = %v, %v", ok, err)
+	}
+	track(reviewed)
+	apply(reviewed, jobstest.RunEnd{State: jobs.PRReady, PRNumber: 43, Shipping: `{}`}.Ended())
+	if got := reload(t, store, reviewed.ID); got.Retried[jobs.ReviewRequested] != 1 || got.PRReadThrough == nil {
+		t.Fatalf("after a bot's round: %+v", got.Job)
+	}
+	if _, ok, err := store.ActOnPRComments(ctx, listed(reviewed), jobs.PRComments{Through: clock, Act: jobs.PRFix, By: "alice", Notes: []jobs.Note{{By: "alice", Comment: jobs.Comment{Body: "Rename it.", Key: jobs.PRCommentKey("github.com", "diff-1")}}}}); err != nil || !ok {
+		t.Fatalf("ActOnPRComments of a person = %v, %v", ok, err)
+	}
+	track(reviewed)
+
 	// A run that fails and retries after a wait, and the retry, whose runner's lease runs out.
 	retried := start("project:retried")
 	failed := claimRun(t, store, retried).Run
@@ -265,7 +281,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 	for _, kind := range []eventsv1.Type{
 		eventsv1.JobCreated, eventsv1.RunStarted, eventsv1.RunEnded, eventsv1.JobCannotRun, eventsv1.QueueTimedOut, eventsv1.InputAdded,
 		eventsv1.GateApproved, eventsv1.GateDenied, eventsv1.GateTimedOut, eventsv1.JobCancelled, eventsv1.JobRunAgain,
-		eventsv1.PRSeen, eventsv1.PRMerged, eventsv1.ChecksSeen, eventsv1.StewardRequeued,
+		eventsv1.PRSeen, eventsv1.PRMerged, eventsv1.ChecksSeen, eventsv1.StewardRequeued, eventsv1.PRCommented,
 	} {
 		if !seen[kind] {
 			t.Errorf("no job in the walk logged a %s event", kind)

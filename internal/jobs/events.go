@@ -1,6 +1,7 @@
 package jobs
 
 import (
+	"strings"
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
@@ -189,6 +190,49 @@ type ChecksSeen struct {
 	MergeTriggers bool
 }
 
+// PRAct is what comments on a pull request ask of its job.
+type PRAct string
+
+const (
+	// PRFix runs the job again to make the changes the comments ask for.
+	PRFix PRAct = "fix"
+	// PRStop cancels the job.
+	PRStop PRAct = "stop"
+	// PRRetry runs the job again.
+	PRRetry PRAct = "retry"
+)
+
+// PRComments is comments on the pull request of a job listed in Listed, posted
+// up to Through, that ask for Act.
+type PRComments struct {
+	Listed  Generation
+	Through time.Time
+	Act     PRAct
+	// By is the person who asked, or the review bot when Bot is set. Only a
+	// PRFix may come from a bot.
+	By  string
+	Bot bool
+	// Notes are people's comments and Findings what review bots wrote, for the
+	// job's log.
+	Notes    []Note
+	Findings string
+	// Answer is posted on the pull request when the job does what was asked.
+	Answer string
+	// Retry is how often, and after how long, a bot may run the job again.
+	Retry RetryPolicy
+	// Busy says a run of the job, or another job of its automation, is going.
+	Busy bool
+}
+
+// PRCommentKey is the Comment.Key of a comment on a pull request, by its ID on
+// the forge at host.
+func PRCommentKey(host, id string) string { return prCommentPrefix + host + ":" + id }
+
+// IsPRComment reports whether key is a PRCommentKey.
+func IsPRComment(key string) bool { return strings.HasPrefix(key, prCommentPrefix) }
+
+const prCommentPrefix = "pr-comment:"
+
 // Merged is a person merging the job's pull request, Number, from Jidoka, at
 // Head, the commit the merge gate judged. The forge has merged it already, so
 // a job that has that pull request takes it whatever it is doing, and moves
@@ -225,5 +269,6 @@ func (Cancel) String() string         { return "cancel" }
 func (RunAgain) String() string       { return "run again" }
 func (PRSeen) String() string         { return "pull request seen" }
 func (ChecksSeen) String() string     { return "checks seen" }
+func (PRComments) String() string     { return "pull request comments" }
 func (Merged) String() string         { return "merged by a person" }
 func (StewardRequeue) String() string { return "steward requeue" }

@@ -59,6 +59,11 @@ pull request they open, and what runners and forges report.
   pull request and PR Steward never runs it. Once the job ends, `checkPR` closes the pull request
   and deletes its branch, and a look that fails part way tries again, so no eval leaves a pull
   request open or a workflow watching one (`eval_test.go`).
+- `actOnComments` runs before `lookAt` in the same look, and an error or a comment that still
+  waits ends the look, so checks that pass never merge past a request for changes
+  (`comments_test.go`). `Options.Writer` says whom a comment counts as, and the engine asks it
+  about every account and decides nothing itself. Which pull requests were read is kept only in
+  memory, so a new leader reads each once more.
 - The engine trusts no step about merging. `ship.NewWatch` asks `ship.Blocker` again with the
   control plane's own `github.auto_merge`, and the merge goes through `guardedPull`, which checks
   the job is still shipping and names the head commit whose checks passed.

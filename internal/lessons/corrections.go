@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
@@ -79,7 +78,7 @@ func Corrections(job JobFacts, comments []forge.ReviewComment, commits []forge.C
 			Author: author,
 			At:     at,
 			Kind:   kind,
-			Quote:  quote(text),
+			Quote:  runnerv1.Quote(text, maxQuote),
 		})
 	}
 	for _, comment := range comments {
@@ -126,18 +125,4 @@ func struggled(job JobFacts) string {
 func evidenceID(job string, kind Kind, source string) string {
 	sum := sha256.Sum256([]byte(job + "\x00" + string(kind) + "\x00" + source))
 	return "ev_" + hex.EncodeToString(sum[:12])
-}
-
-// quote masks secrets in text and caps it at maxQuote bytes, on a character's
-// edge.
-func quote(text string) string {
-	text = strings.TrimSpace(runnerv1.MaskSecrets(text))
-	if len(text) <= maxQuote {
-		return text
-	}
-	cut := maxQuote
-	for cut > 0 && !utf8.RuneStart(text[cut]) {
-		cut--
-	}
-	return text[:cut] + "…"
 }

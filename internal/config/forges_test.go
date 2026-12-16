@@ -114,6 +114,8 @@ func TestForgesRejectInvalidEntries(t *testing.T) {
 		{"no kind", entry(without("kind")...), `forges[0].kind must be "forgejo"`},
 		{"unknown kind", entry(with("kind", "gitlab")...), `forges[0].kind must be "forgejo", not "gitlab"`},
 		{"no handle", entry(without("handle")...), "forges[0].handle is required: the bot account's login"},
+		{"a wildcard for review bots", entry(with("review_bots", `["*"]`)...), `forges[0].review_bots: "*" is not a login`},
+		{"its own bot as a review bot", entry(with("review_bots", "[Jidoka]")...), "forges[0].review_bots: Jidoka is Jidoka's own account"},
 		{"bad repository", entry(with("repositories", "[app]")...), `forges[0].repositories: "app" is not a repository like owner/name`},
 		{"repository on another host", entry(with("repositories", "[other.example.com/team/app]")...), `forges[0].repositories: "other.example.com/team/app" is not on git.example.com`},
 		{"duplicate repository", entry(with("repositories", "[team/app, Team/App]")...), "forges[0].repositories lists git.example.com/Team/App twice"},

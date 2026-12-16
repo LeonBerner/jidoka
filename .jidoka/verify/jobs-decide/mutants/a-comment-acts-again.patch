@@ -1,0 +1,14 @@
+Breaks: the job forgets which comments on its pull request it acted on, so each look at the pull request acts on them again.
+Expect: a comment acts once, and a bot within its rounds: comments read through
+
+diff --git a/internal/jobs/decide.go b/internal/jobs/decide.go
+--- a/internal/jobs/decide.go
++++ b/internal/jobs/decide.go
+@@ -290,7 +290,6 @@
+ 			return illegal(ErrStillWorking)
+ 		}
+ 		next, effects := prComments(job, event, now)
+-		next.PRReadThrough = &event.Through
+ 		return next, effects, nil
+ 	}
+ 	return illegal(ErrNoChange)

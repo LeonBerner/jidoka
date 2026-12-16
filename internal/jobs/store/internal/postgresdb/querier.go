@@ -80,7 +80,7 @@ type Querier interface {
 	// One page of the jobs of a JSON array of pipelines that finished their work, done, pr_ready or
 	// failed, newest first. Eval jobs are left out.
 	ListFinishedJobsOf(ctx context.Context, arg ListFinishedJobsOfParams) ([]string, error)
-	ListJobEntries(ctx context.Context, jobID string) ([]ListJobEntriesRow, error)
+	ListJobEntries(ctx context.Context, jobID string) ([]JobEntry, error)
 	ListJobEvents(ctx context.Context, jobID string) ([]JobEvent, error)
 	// One page of a job's log after a seq, oldest first, for a stream that follows the log.
 	ListJobEventsAfter(ctx context.Context, arg ListJobEventsAfterParams) ([]JobEvent, error)

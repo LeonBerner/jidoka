@@ -105,7 +105,8 @@ func triggerSpecsEqual(a, b TriggerSpec) bool {
 }
 
 func retryEqual(a, b Retry) bool {
-	return retryPolicyEqual(a.RunnerLost, b.RunnerLost) && retryPolicyEqual(a.RunFailed, b.RunFailed) && retryPolicyEqual(a.ChecksFailed, b.ChecksFailed)
+	return retryPolicyEqual(a.RunnerLost, b.RunnerLost) && retryPolicyEqual(a.RunFailed, b.RunFailed) && retryPolicyEqual(a.ChecksFailed, b.ChecksFailed) &&
+		retryPolicyEqual(a.ReviewRequested, b.ReviewRequested)
 }
 
 func retryPolicyEqual(a, b RetryPolicy) bool {

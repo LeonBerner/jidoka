@@ -221,6 +221,24 @@ var events = []struct {
 	{"steward requeue, retries used up", func(j Job) Event {
 		return StewardRequeue{Listed: j.Generation(), Retry: RetryPolicy{Retries: 1}, Prompt: "Fix the failing check."}
 	}},
+	{"pull request comments, a person's fix", func(j Job) Event {
+		return PRComments{Listed: j.Generation(), Through: now, Act: PRFix, By: "ana", Notes: []Note{{By: "ana", Comment: Comment{Body: "Rename it.", Key: "pr-comment:c1"}}}, Findings: "A bot found this.", Answer: "Working on it."}
+	}},
+	{"pull request comments, a person's stop", func(j Job) Event {
+		return PRComments{Listed: j.Generation(), Through: now, Act: PRStop, By: "ana", Notes: []Note{{By: "ana", Comment: Comment{Body: "/jidoka stop"}}}, Answer: "Stopped."}
+	}},
+	{"pull request comments, a person's retry", func(j Job) Event {
+		return PRComments{Listed: j.Generation(), Through: now, Act: PRRetry, By: "ana", Answer: "Running again."}
+	}},
+	{"pull request comments, a person's retry while a run is going", func(j Job) Event {
+		return PRComments{Listed: j.Generation(), Through: now, Act: PRRetry, By: "ana", Busy: true}
+	}},
+	{"pull request comments, a bot's fix", func(j Job) Event {
+		return PRComments{Listed: j.Generation(), Through: now, Act: PRFix, By: "lint[bot]", Bot: true, Findings: "A bot found this.", Answer: "Working on it.", Retry: RetryPolicy{Retries: 2, Backoff: time.Minute}}
+	}},
+	{"pull request comments, a bot's fix with its retries used up", func(j Job) Event {
+		return PRComments{Listed: j.Generation(), Through: now, Act: PRFix, By: "lint[bot]", Bot: true, Findings: "A bot found this.", Answer: "Working on it."}
+	}},
 	{"merged by a person", func(Job) Event { return Merged{By: "ana", User: "u-ana", Number: 7, Head: "abc123"} }},
 	{"merged by a person, another pull request", func(Job) Event { return Merged{By: "ana", User: "u-ana", Number: 8, Head: "abc123"} }},
 }

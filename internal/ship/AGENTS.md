@@ -10,6 +10,8 @@ tripwire, and the rules for when a pull request may merge.
   `ParsePushHeld`), `OpenPR`, the `Merge` hand-off, `Blocker`, and `Watch`/`LookOnce`, which look at a
   handed-over pull request's checks. The `jidoka push`, `pr`, `merge`, `verdict` and `gate`
   commands run this code inside a step.
+- What comments on a job's pull request ask for (`comments.go`): `ReadComments`, the `/jidoka`
+  commands, and `Batch.Quote`, the comments as a job's log keeps them.
 - Formal checks: `ParseFormalCheck`, which reads the front matter of
   `.jidoka/verify/<name>/SKILL.md`, `Verify`, which runs the checks a change touches and writes
   `verify.json`, and its strict reader. `jidoka verify` runs this code inside a step.
@@ -60,6 +62,10 @@ tripwire, and the rules for when a pull request may merge.
   as a Rust file. It removes any `holdout.json` first, and fails, writing none, only when it
   cannot fetch the pull request or write the file; tests that fail are a result
   (`holdout_test.go`).
+- `ReadComments` decides what comments on a pull request ask for, and reads no clock and no forge.
+  A command is only the first line of a counted person's comment. A bot's is a finding, and so is
+  anything else it writes, and a text with `forge.Marker` is never read. `Batch.Wait` means the
+  pull request must not merge yet (`comments_test.go`).
 - `LookOnce` never waits. A running check returns `Waiting` and the engine looks again.
 - `ship` is part of the shared kernel and imports only the kernel
   (`internal/archtest/imports_test.go`).

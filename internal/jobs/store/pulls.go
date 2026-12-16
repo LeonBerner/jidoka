@@ -207,6 +207,37 @@ func (s *Store) StewardRequeue(ctx context.Context, listed Job, request StewardR
 	return current, requeued, nil
 }
 
+// ActOnPRComments records comments on listed's pull request and does what they
+// ask. It fills in whether the job is busy. It returns false, with the job
+// unchanged and the comments still to be read, when the job has changed since
+// listed, and jobs.ErrStillWorking or jobs.ErrIssueTaken when it cannot run
+// again yet.
+func (s *Store) ActOnPRComments(ctx context.Context, listed Job, event jobs.PRComments) (Job, bool, error) {
+	event.Listed = listed.Generation()
+	job, err := s.applyLocked(ctx, listed.ID, s.now(), func(tx transaction, job Job) (jobs.Event, error) {
+		if event.Act == jobs.PRStop {
+			return event, nil
+		}
+		if err := checkIssueFree(ctx, tx, job); err != nil {
+			return nil, err
+		}
+		var err error
+		event.Busy, err = s.busy(ctx, tx, job)
+		return event, err
+	})
+	switch {
+	case err == nil:
+		return job, true, nil
+	case errors.Is(err, jobs.ErrStale) || errors.Is(err, jobs.ErrNoChange):
+		return listed, false, nil
+	case isScheduleActiveUniqueViolation(err):
+		return listed, false, jobs.ErrStillWorking
+	case isIssueActiveUniqueViolation(err):
+		return listed, false, s.issueTaken(ctx, listed.ID)
+	}
+	return listed, false, err
+}
+
 // StillShipping reports whether listed is still waiting to ship on the same
 // pull request generation. It lets the control plane re-check right before a
 // GitHub merge or branch update, so a job cancelled or rerun while checks were

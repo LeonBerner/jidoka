@@ -156,13 +156,20 @@ func (e *Engine) checkPR(ctx context.Context, listed jobstore.Job) error {
 		return nil
 	}
 	if state != jobs.PROpen {
+		e.comments.forget(job.ID)
 		fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d %s\n", job.ID, pr.Number, state)
 		return nil
 	}
 	// The job as it now stands, so a cancel or rerun is seen and a look
 	// is recorded against its newest pull request result. Terminal jobs
-	// (failed or cancelled) only reconcile PR state and never run shipping
-	// checks, auto-merge, or PR Steward.
+	// (failed or cancelled) only reconcile PR state and take commands from
+	// the pull request, and never run shipping checks, auto-merge, or PR Steward.
+	if over, err := e.actOnComments(ctx, job, *pr); over || err != nil {
+		if err != nil {
+			return fmt.Errorf("job %s (%s): pull request #%d: %w", job.ID, listed.Repo, pr.Number, err)
+		}
+		return nil
+	}
 	if job.State == jobs.PRReady && job.Shipping != "" {
 		if err := e.lookAt(ctx, job, pr.Number); err != nil {
 			return fmt.Errorf("job %s (%s): pull request #%d: %w", job.ID, listed.Repo, pr.Number, err)

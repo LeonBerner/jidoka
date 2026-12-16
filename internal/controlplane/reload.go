@@ -269,6 +269,9 @@ func diffReload(prevCfg config.Config, prevKeyHash [32]byte, prevFac *factory.Fa
 	if nextCfg.GitHub.StewardRetryLimit() != prevCfg.GitHub.StewardRetryLimit() {
 		changed = append(changed, fmt.Sprintf("github.steward_retries: %d -> %d", prevCfg.GitHub.StewardRetryLimit(), nextCfg.GitHub.StewardRetryLimit()))
 	}
+	if !slices.Equal(nextCfg.GitHub.ReviewBots, prevCfg.GitHub.ReviewBots) {
+		changed = append(changed, fmt.Sprintf("github.review_bots: %s -> %s", listed(prevCfg.GitHub.ReviewBots), listed(nextCfg.GitHub.ReviewBots)))
+	}
 	if repoDiff := diffRepositories("github.repositories", prevCfg.GitHub.Repositories, nextCfg.GitHub.Repositories); repoDiff != "" {
 		changed = append(changed, repoDiff)
 	}
@@ -285,6 +288,14 @@ func diffReload(prevCfg config.Config, prevKeyHash [32]byte, prevFac *factory.Fa
 	}
 	changed = append(changed, diffFactory(prevFac, nextFac)...)
 	return changed
+}
+
+// listed is a list of names as a reload's message shows it.
+func listed(names []string) string {
+	if len(names) == 0 {
+		return "none"
+	}
+	return strings.Join(names, ", ")
 }
 
 // diffForges says which forges were added, removed or changed, naming the
@@ -319,6 +330,7 @@ func diffForges(prev, next []config.Forge) []string {
 			{"api_url", old.APIURL != current.APIURL},
 			{"token_env", old.TokenEnv != current.TokenEnv},
 			{"token", old.Token != current.Token},
+			{"review_bots", !slices.Equal(old.ReviewBots, current.ReviewBots)},
 			{"issues", !reflect.DeepEqual(old.Issues, current.Issues)},
 		} {
 			if setting.differs {

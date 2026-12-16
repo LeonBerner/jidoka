@@ -34,6 +34,7 @@ import (
 	lessonstore "github.com/LeonBerner/jidoka/internal/lessons/store"
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
+	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tracker"
 )
@@ -327,8 +328,11 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		ProjectCaps:  func(ctx context.Context) (jobstore.ProjectCaps, error) { return server.projectCaps(ctx) },
 		Lessons:      stores.Lessons,
 		MayStartJobs: mayStartJobs(stores.Identity),
-		PublicURL:    jidokaConfig.Server.PublicURL,
-		Log:          log,
+		Writer: func(ctx context.Context, repo forge.RepoRef, account forge.Account) (ship.Writer, error) {
+			return server.commentWriter(ctx, repo, account)
+		},
+		PublicURL: jidokaConfig.Server.PublicURL,
+		Log:       log,
 	})
 	linear, err := linearPoller(context.Background(), jidokaConfig, loaded, intake, store, log)
 	if err != nil {
