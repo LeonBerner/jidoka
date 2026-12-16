@@ -66,6 +66,7 @@ forges:
 | `kind` | `forgejo` |
 | `handle` | The bot account's login. The token must belong to it |
 | `repositories` | Repositories on this server, as `owner/name`. Jidoka stores them as `host/owner/name`. You can also add them on Settings → Projects |
+| `review_bots` | Logins of the review bots on this server whose findings on a job's pull request start a fix run. None by default. See [Review comments and commands](factory.md#review-comments-and-commands) |
 | `api_url` | The API root. Defaults to `https://<host>/api/v1` |
 | `token_env` | The environment variable that holds the bot's access token. Required, and must not be empty |
 

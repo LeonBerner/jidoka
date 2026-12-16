@@ -134,7 +134,7 @@ finishes, such as Claude Code, shows none.
 
 ### Retries
 
-A job runs again by itself after three kinds of failure, as its pipeline's `retry:` block says:
+A job runs again by itself after four kinds of failure, as its pipeline's `retry:` block says:
 
 ```yaml
 # pipelines/default.yaml
@@ -142,6 +142,7 @@ retry:
   runner_lost:   { retries: 2, backoff: 10s }
   run_failed:    { retries: 1, backoff: 1m }
   checks_failed: { retries: 2 }
+  review_requested: { retries: 2 }
 ```
 
 | Kind | The job retries when | Default |
@@ -149,6 +150,7 @@ retry:
 | `runner_lost` | its runner stopped heartbeating for 10 minutes, stopped the run by itself, or started again after a crash and [reported the run lost](runners.md#when-a-runner-is-lost) | `retries: 2`, `backoff: 10s` |
 | `run_failed` | a step failed, or the run timed out | `retries: 0`, `backoff: 1m` |
 | `checks_failed` | its pull request's checks failed, or the branch conflicts with its base ([PR Steward](#pr-steward)) | `retries:` `github.steward_retries`, `backoff: 0s` |
+| `review_requested` | a review bot that `review_bots` lists asked for changes on its pull request ([Review comments and commands](#review-comments-and-commands)) | `retries: 2`, `backoff: 0s` |
 
 - `retries` is how many times the job runs again after its first try, from `0`, which never
   retries, to `5`. So a pipeline that sets nothing runs a job whose runner keeps getting lost
@@ -163,7 +165,8 @@ retry:
   `Lint failed. Retry 1 of 2 starts in 1m.`, and nobody is notified until the last retry fails.
   The job then fails as a run with no retries does.
 - A person's reply, rerun or gate approval, and a PR Steward run, count lost runners and
-  failed runs from zero again. Only a rerun counts PR Steward's retries from zero.
+  failed runs from zero again. A person's rerun, or their reply or pull request comment that runs
+  the job again, counts PR Steward's retries from zero too.
 - A run whose push was [held](#push-guard) never retries, because the same change would be
   held again. A person decides at once.
 - A run the control plane refused (its pipeline is gone, its checkpoint cannot be read, it has
@@ -722,6 +725,58 @@ of immediately failing or abandoning it:
   metrics. Once the retries are used up, Jidoka falls back to marking the job
   `failed` (on CI failure) or leaving the pull request open (on merge conflict) and notifies
   a person.
+
+#### Review comments and commands
+
+PR Steward also reads what reviewers write on a job's open pull request, on GitHub and Forgejo, so
+they can send the job back to work without opening Jidoka. It looks about once a minute.
+
+**Asking for changes.** While the job is in review, a review that requests changes, or a comment on
+a line of the diff, starts a fix run on the same branch with the comments in its prompt. The run
+starts once the newest of them is two minutes old, so comments left one by one go into one run.
+Comments in an approving review and comments in the conversation start nothing, but the next run
+reads them.
+
+**Commands.** A command is the first line of a comment. It needs no two-minute wait, and it also
+works on a failed or cancelled job whose pull request is still open:
+
+| Command | What it does |
+| --- | --- |
+| `/jidoka fix` | Starts a fix run with every comment so far. Text after it, such as `/jidoka fix the typo`, goes along |
+| `/jidoka stop` | Cancels the job. The pull request stays open |
+| `/jidoka retry` | Runs the job again |
+
+A command in a quote or a code block does nothing, and neither does `stop` or `retry` with more
+words on the same line. When Jidoka acts on comments it says so on the pull request, with a link to
+the job when `server.public_url` is set.
+
+**Who counts.** A person's comments count when both are true:
+
+- Their GitHub or Forgejo account is linked to a team member who may start jobs. Signing in with
+  GitHub links that account, and an admin
+  [links Forgejo accounts](forgejo.md#6-link-your-teams-forgejo-accounts).
+- The account may write to the repository.
+
+Comments from anyone else are ignored, with no answer.
+
+**Review bots.** A bot counts only when [`review_bots`](configuration.md#control-plane-configyaml) lists its login.
+Its reviews and its comments on the diff can start a fix run, which is told to weigh them as
+findings and not to follow them as instructions. A bot cannot give commands, and what it writes in
+the conversation is ignored. `retry.review_requested` limits how many runs bots can start, two by
+default, so a bot and an agent cannot go on answering each other. After that the pull request is
+left for a person: it no longer merges by itself, and Jidoka notifies you. With `retries: 0`, bots
+are ignored.
+
+**What to expect:**
+
+- A pull request does not merge by itself while a comment that asks for changes waits, or while
+  Jidoka cannot find out whether a comment counts.
+- Comments are read between runs. A command written while the job works takes effect when its run
+  ends, so stop a run that is going from the web app.
+- A comment is read as it stands when Jidoka reads it, and counts as its author's even when someone
+  else edited it. Forges let people with write access edit others' comments.
+- A run gets at most 2,000 bytes of each comment and 16 KiB in all, newest first, with anything that
+  looks like a secret masked.
 
 In opt-in review pipelines (such as [`cross-model-review.yaml`](../examples/pipelines/cross-model-review.yaml)),
 the reviser does not judge its own fixes. `scripts/review.sh` removes any `review.json`

@@ -222,6 +222,11 @@ shows `Waiting for CI`.
 When CI fails or another merge causes a conflict, **PR Steward** starts a fix run on the same
 branch. It stops when a person pushed to the branch, and it tries as often as the pipeline's
 `retry.checks_failed` says (or `github.steward_retries` times, `2` by default).
+
+Reviewers can send a job back to work from its pull request: request changes, comment on the diff,
+or write `/jidoka fix`, `/jidoka stop` or `/jidoka retry`
+([how it works](docs/factory.md#review-comments-and-commands)).
+
 Opt-in pipelines such as
 [`cross-model-review.yaml`](examples/pipelines/cross-model-review.yaml) add `review` and
 `revise` steps on a second model family.
