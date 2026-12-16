@@ -36,6 +36,36 @@ test("the inbox holds every gate, then every pull request held for a person, lon
   ]);
 });
 
+test("a held push waits on everyone who may run jobs, and stays its starter's failure for a viewer", () => {
+  const push = (id: string, by: string, at: string) => job({ id, state: JobState.FAILED, createdBy: by, updatedAt: at, heldPush: { step: "publish", findings: ["changes protected path go.mod"] } });
+  const jobs = [
+    failed("j_mine", "maya", "2026-06-01T10:00:00Z"),
+    push("j_push_new", "maya", "2026-06-01T11:00:00Z"),
+    push("j_push_old", "nightly", "2026-06-01T09:00:00Z"),
+    push("j_push_stale", "nightly", "2026-05-01T09:00:00Z"),
+    held("j_held", "2026-06-01T11:30:00Z"),
+  ];
+  const kinds = (role: UserRole) => inboxItems(jobs, { me, role, now }).map(item => [item.kind, item.job.id]);
+  expect(kinds(UserRole.MEMBER)).toStrictEqual([["hold", "j_held"], ["push", "j_push_old"], ["push", "j_push_new"], ["failed", "j_mine"]]);
+  expect(kinds(UserRole.VIEWER)).toStrictEqual([["failed", "j_push_new"], ["failed", "j_mine"]]);
+});
+
+test("a held push on Home shows what was found and is allowed after a look at it", async () => {
+  const api = mockApi().on(JobService.method.rerunJob, () => ({})).on(JobService.method.listJobs, () => listJobs());
+  const pushed = job({ id: "j_1", title: "Bump Go", state: JobState.FAILED, updatedAt: "2026-06-01T11:00:00Z", heldPush: { step: "publish", findings: ["changes protected path go.mod", "changes 140 files, over the limit of 100"] } });
+  const fleet = { runners: [], loaded: true, error: "" };
+  await render(React.createElement(HomePage, { inbox: { items: inboxItems([pushed], { me, role: UserRole.ADMIN, now }), loaded: true, error: "", retrying: false }, fleet }));
+  const row = query('[data-inbox-push="j_1"]');
+  expect(row.textContent).toMatch(/Push held/);
+  expect(row.textContent).toMatch(/changes protected path go\.mod/);
+  await click(buttonNamed("Allow this push", row));
+  expect(api.calls(JobService.method.rerunJob), "nothing is allowed before the person confirms").toHaveLength(0);
+  const dialog = query("[data-allow-push-dialog]", document.body);
+  expect(dialog.textContent).toMatch(/changes 140 files, over the limit of 100/);
+  await click(buttonNamed("Allow and run again", dialog));
+  expect(api.calls(JobService.method.rerunJob).map(call => [call.http, call.wire])).toStrictEqual([["POST", { jobId: "j_1", fromStep: "publish", allowHeldPush: true }]]);
+});
+
 test("a failure leaves the inbox a week after it happened", () => {
   const edge = new Date(now - failedWindowMillis).toISOString();
   const older = new Date(now - failedWindowMillis - 1000).toISOString();

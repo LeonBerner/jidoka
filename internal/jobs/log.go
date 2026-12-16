@@ -37,6 +37,9 @@ func logged(job, next Job, event Event, effects []Effect) Append {
 		if next.MergeGateDecision != "" || next.MergeGateRisk != "" || next.MergeGateReason != "" {
 			ended.MergeGate = &eventsv1.MergeGate{Decision: next.MergeGateDecision, Risk: next.MergeGateRisk, Reason: next.MergeGateReason}
 		}
+		if held := e.PushHeld; held != nil {
+			ended.PushHeld = &eventsv1.PushHeld{Step: held.Step, Findings: held.Findings}
+		}
 		for failure := range failures {
 			if next.Retried[failure] > job.Retried[failure] {
 				ended.Retry, ended.RetryAt = next.Retried[failure], next.RetryAt
@@ -62,7 +65,9 @@ func logged(job, next Job, event Event, effects []Effect) Append {
 	case Cancel:
 		actor, body = e.By, eventsv1.Cancelled{Move: move}
 	case RunAgain:
-		actor, body = e.By, ranAgain(job, move, e.Touch, e.FromStep)
+		again := ranAgain(job, move, e.Touch, e.FromStep)
+		again.AllowedPush = e.AllowHeldPush
+		actor, body = e.By, again
 	case PRSeen:
 		body = eventsv1.PullRequest{Move: move, Number: e.Number, State: string(e.State)}
 	case Merged:

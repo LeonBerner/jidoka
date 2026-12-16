@@ -60,6 +60,9 @@ type Completion struct {
 	// It is nil when the run left none, or none that is valid. The control
 	// plane keeps it only from an eval job's merge gate run.
 	Holdout *Holdout `json:"holdout,omitempty"`
+	// PushHeld is the push-held.json the failed step left, so the job waits for
+	// a person instead of retrying. It is nil for any other end.
+	PushHeld *PushHeld `json:"push_held,omitempty"`
 }
 
 // Change is the committed difference between a job's branch and the commit it

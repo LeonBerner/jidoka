@@ -45,6 +45,18 @@ Run observe mode for a week:
 2. Tighten `.jidoka/merge-policy.md` on `main` to encode those edge cases.
 3. Flip `github.auto_merge: true` once the gate matches your judgment.
 
+## What runs before the push, and what before the merge
+
+| When | What checks the change | What it does |
+| --- | --- | --- |
+| Before the push | The [push guard](factory.md#push-guard): protected paths, size, secrets and the pipeline's scanner | Pushes nothing until a person allows it |
+| After the push | The repository's CI | A failed check stops the merge |
+| Before the merge | The merge gate, the tripwire and the [formal checks](factory.md#formal-checks) | Leaves the pull request open for a person |
+
+A push a person allowed is not an approved merge: the tripwire still holds a workflow change. The
+two have lists of their own, because they guard different things. The push guard holds what acts
+as soon as it is pushed, and the tripwire holds what no merge gate may wave through.
+
 ## Why the gate is safe
 
 - **Default-branch policy:** Always loaded from `origin/HEAD`, never from the PR working tree or a custom target `base_branch` (even when the diff itself is computed against `$JIDOKA_BASE_REF...HEAD`).

@@ -27,6 +27,10 @@ func Decide(job Job, event Event, now time.Time) (Job, []Effect, error) {
 	// A reply waits for a run only while the job's turn lasts. A job a person
 	// cancels, or that cannot run, drops it.
 	next.Replied = next.Replied && next.State.InTurn()
+	// What was held matters only while the job waits for a person to look at it.
+	if next.State != Failed {
+		next.PushHeld = nil
+	}
 	effects = append(effects, tells(job, next, event, effects)...)
 	effects = append(effects, traces(job, next, event)...)
 	if job.Eval {
@@ -234,6 +238,9 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 		if event.FromStep != "" && event.CheckpointRun == "" {
 			return illegal(ErrNoCheckpoint)
 		}
+		if event.AllowHeldPush && (job.PushHeld == nil || event.FromStep == "" || event.FromStep != job.PushHeld.Step) {
+			return illegal(ErrNoHeldPush)
+		}
 		return runAgain(job, event, now), runAgainEffects(job, event), nil
 
 	case PRSeen:
@@ -399,6 +406,7 @@ func move(job Job, c change, now time.Time, clearResume bool) (Job, []Effect) {
 // retries when the runner was lost or the run failed.
 func runEnded(job Job, e RunEnded, now time.Time) (Job, []Effect) {
 	status := e.Status
+	held := false
 	var c change
 	var effects []Effect
 	switch {
@@ -415,7 +423,9 @@ func runEnded(job Job, e RunEnded, now time.Time) (Job, []Effect) {
 		effects = append(effects, FailRun{Step: step})
 	default:
 		c = outcome(job, e, now)
-		if failure, ok := failed(status, c.state); ok {
+		// The same change would be held again, so a person decides at once.
+		held = c.state == Failed && e.PushHeld != nil
+		if failure, ok := failed(status, c.state); ok && !held {
 			if next, effects, retried := retryRun(job, c, failure, e.Retry[failure], now); retried {
 				return next, effects
 			}
@@ -435,6 +445,9 @@ func runEnded(job Job, e RunEnded, now time.Time) (Job, []Effect) {
 	next, moved := move(job, c, now, settled)
 	if judged {
 		next = next.judge(e.MergeGateHead)
+	}
+	if held {
+		next.PushHeld = e.PushHeld
 	}
 	effects = append(effects, moved...)
 	if c.state != Done && c.state != Cancelled {
@@ -550,6 +563,9 @@ func outcome(job Job, e RunEnded, now time.Time) change {
 			c.prLink = "Opened a PR: " + e.PRLink
 		}
 	}
+	if c.state == Failed && e.PushHeld != nil {
+		c.message = e.PushHeld.message()
+	}
 	if c.state == Failed && e.PatchSaved {
 		c.message = sentence(c.message) + " " + PatchSaved
 	}
@@ -579,6 +595,9 @@ func outcome(job Job, e RunEnded, now time.Time) change {
 
 func runAgain(job Job, e RunAgain, now time.Time) Job {
 	next := job.newTurn().mergeGate(nil).resume(e.FromStep, e.CheckpointRun)
+	if e.AllowHeldPush {
+		next.PushAllowedBy = e.By
+	}
 	next.State = Working
 	next.PRState, next.PRStateAt, next.Shipping = "", nil, ""
 	next.Retried[ChecksFailed] = 0
@@ -725,6 +744,19 @@ func checksSeen(job Job, e ChecksSeen, now time.Time) (Job, []Effect, error) {
 		effects = append(effects, Post{Body: e.Message})
 	}
 	return next, effects, nil
+}
+
+// maxMessageFindings is how many findings a job's message names. The job page
+// and the step log have the rest.
+const maxMessageFindings = 5
+
+func (h PushHeld) message() string {
+	named := h.Findings[:min(len(h.Findings), maxMessageFindings)]
+	message := "Push held: " + strings.Join(named, "; ")
+	if more := len(h.Findings) - len(named); more > 0 {
+		message += fmt.Sprintf("; and %d more", more)
+	}
+	return sentence(message)
 }
 
 func approval(gate *Gate, reason string) string {

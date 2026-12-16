@@ -32,6 +32,10 @@ export const screens = [
   // The route the done run's agent left, on its agent step.
   { name: "job-done-route", hash: "#/jobs/j_done", click: "implement", tab: "Route", shows: "[data-route]", themes },
   { name: "job-failed", hash: "#/jobs/j_failed", themes },
+  // A push the push guard held, on Home, on its job, and as a person allows it.
+  { name: "push-held-home", hash: "#/home", scenario: "push-held", themes },
+  { name: "push-held-job", hash: "#/jobs/j_held", scenario: "push-held", themes },
+  { name: "push-held-allow", hash: "#/jobs/j_held", scenario: "push-held", click: "Allow this push", shows: "[data-allow-push-dialog]", themes },
   { name: "job-retried", hash: "#/jobs/j_retried", themes },
   // The same three runs, with the run that could not push open on the patch it kept.
   { name: "job-retried-changes", hash: "#/jobs/j_retried", tab: "Changes", click: "Run 2", shows: "[data-patch]", themes },

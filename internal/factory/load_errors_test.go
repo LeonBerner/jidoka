@@ -56,6 +56,14 @@ func withRetry(block string) map[string]string {
 	return files
 }
 
+// withPushGuard returns the valid factory with block as its default pipeline's
+// push_guard: block.
+func withPushGuard(block string) map[string]string {
+	files := validFactory()
+	files["pipelines/default.yaml"] = defaultPipeline + "push_guard:\n  " + block + "\n"
+	return files
+}
+
 // TestABrokenFactoryFailsTheLoad holds the problems a factory's YAML can have,
 // as `TestLoadRejectsInvalidFactories` holds the problems its directory can.
 // Load reports each one, and FromSources reports the same problem, since both
@@ -413,6 +421,13 @@ func TestABrokenFactoryFailsTheLoad(t *testing.T) {
 		{name: "retry: negative backoff", files: withRetry("run_failed: { backoff: -1s }"), want: []string{`retry.run_failed.backoff must be a duration from 0s to 1h, such as 30s, not "-1s"`}},
 		{name: "retry: backoff that is not a duration", files: withRetry("run_failed: { backoff: soon }"), want: []string{`retry.run_failed.backoff must be a duration from 0s to 1h, such as 30s, not "soon"`}},
 		{name: "retry: unknown policy key", files: withRetry("run_failed: { attempts: 2 }"), want: []string{"attempts"}},
+		{name: "push_guard: negative file limit", files: withPushGuard("max_files: -1"), want: []string{"push_guard.max_files must be at least 1, not -1"}},
+		{name: "push_guard: no bytes at all", files: withPushGuard("max_bytes: 0"), want: []string{"push_guard.max_bytes must be at least 1, not 0"}},
+		{name: "push_guard: pattern git cannot read", files: withPushGuard("protect: ['deploy/[a-']"), want: []string{"push_guard.protect:", "is not a pattern git can read"}},
+		{name: "push_guard: allowed path outside the repository", files: withPushGuard("allow: ['../x']"), want: []string{"push_guard.allow:", "must be a path inside the repository"}},
+		{name: "push_guard: pattern from the file system's root", files: withPushGuard("protect: [/etc/**]"), want: []string{"must be a path inside the repository"}},
+		{name: "push_guard: empty pattern", files: withPushGuard("protect: ['']"), want: []string{"is not a path pattern"}},
+		{name: "push_guard: unknown key", files: withPushGuard("secrets: false"), want: []string{"secrets"}},
 		{name: "retry: unknown reason", files: withRetry("timed_out: { retries: 1 }"), want: []string{"timed_out"}},
 		{
 			name: "runs_on: bad pipeline label",

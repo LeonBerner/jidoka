@@ -43,6 +43,8 @@ stores what the web app adds to them.
   field after `extends`: a field it leaves out is nil, and the engine fills in the default
   (`retry_test.go`). `retries` is from 0 to `MaxRetries` and `backoff` from 0s to an hour
   (`load_errors_test.go`).
+- A pipeline's `push_guard:` block (`push_guard.go`) is kept the same way, and `PushGuard.Policy`
+  fills in `ship.DefaultPushGuard`. No field turns off the search for secrets.
 - Every run carries `agents/`, `prompts/`, `scripts/` and `skills/` with one project overlay
   applied, so together with every overlay they stay under 4 MiB.
 - Each folder in `skills/` is a skill, with files at any depth. A factory loads only when each

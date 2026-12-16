@@ -104,7 +104,7 @@ export type Failure = { step: string; reason: string };
 // has answered; loading says it has not yet.
 export type NeedsYouRow =
   | { kind: "setup"; check: SetupCheck }
-  | { kind: "gate" | "hold"; job: Job; since?: Timestamp }
+  | { kind: "gate" | "hold" | "push"; job: Job; since?: Timestamp }
   | { kind: "failed"; job: Job; since?: Timestamp; failure?: Failure; loading: boolean };
 
 // Lamp is one step of a job's pipeline, lit in the state of its latest run.

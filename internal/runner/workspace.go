@@ -299,6 +299,15 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 		}
 		environment = append(environment, "JIDOKA_INPUT_"+strings.ToUpper(name)+"="+value)
 	}
+	// After every variable a runner or a job names, so neither stands in for them.
+	environment = append(environment, runnerv1.SecretNamesEnv+"="+strings.Join(options.SecretNames, ","))
+	if request.PushGuard != nil {
+		policy, err := json.Marshal(request.PushGuard)
+		if err != nil {
+			return nil, err
+		}
+		environment = append(environment, runnerv1.PushGuardEnv+"="+string(policy))
+	}
 	if request.Repository != "" {
 		repo, err := forge.ParseRepo(request.Repository)
 		if err != nil {
@@ -470,6 +479,8 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 		workspace.Environment = freshToken(ctx, workspace.RefreshToken, workspace.Environment)
 		secrets = append(secrets, secretValues(workspace.Environment, workspace.SecretNames)...)
 		beforeResult, _ := readControlFile(workspace.Control, "result.md")
+		// Only the step that fails says whether its push was held.
+		removeControlFile(workspace.Control, runnerv1.PushHeldFile)
 		startedAt := time.Now().UTC()
 		stderr := &lastLine{}
 		_, merges := runnerv1.ParseMergeStep(step.Run)
@@ -491,6 +502,9 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 			// A failed step's own last word on stderr is usually why it failed.
 			if said := stderr.String(); said != "" && result.State == StateFailed {
 				entry.Error = strings.TrimPrefix(entry.Error+": "+said, ": ")
+			}
+			if result.State == StateFailed {
+				output.PushHeld = heldPush(workspace.Control)
 			}
 			// Keep an explanation the failing step left in result.md.
 			if result.State == StateFailed || result.State == StateTimedOut {
@@ -560,7 +574,8 @@ func secretValues(environment, names []string) []string {
 
 // maskResult masks secrets in what a run reports to people: its error, each
 // step's error, its summary, its gate details, a lessons pass's groups, what
-// its agent wrote in its route and its held-out tests' command and output.
+// its agent wrote in its route, its held-out tests' command and output and why
+// its push was held.
 func maskResult(result *RunResult, secrets []string) {
 	result.Error = runnerv1.MaskSecrets(result.Error, secrets...)
 	result.GateDetails = runnerv1.MaskSecrets(result.GateDetails, secrets...)
@@ -576,6 +591,11 @@ func maskResult(result *RunResult, secrets []string) {
 		holdout.Output = runnerv1.MaskSecrets(holdout.Output, secrets...)
 		for index := range holdout.Command {
 			holdout.Command[index] = runnerv1.MaskSecrets(holdout.Command[index], secrets...)
+		}
+	}
+	if held := result.PushHeld; held != nil {
+		for index := range held.Findings {
+			held.Findings[index] = runnerv1.MaskSecrets(held.Findings[index], secrets...)
 		}
 	}
 	if result.Report != nil {
@@ -613,6 +633,21 @@ func runHoldout(control string) *runnerv1.Holdout {
 		return nil
 	}
 	return &holdout
+}
+
+// heldPush is the push-held.json jidoka push left when it held the step's
+// push, read the way every control file is and checked by ship.ParsePushHeld,
+// or nil when the step left none or none that is valid.
+func heldPush(control string) *runnerv1.PushHeld {
+	body, err := readControlBytes(control, runnerv1.PushHeldFile, runnerv1.MaxControlFileBytes)
+	if err != nil || body == nil {
+		return nil
+	}
+	held, err := ship.ParsePushHeld(body)
+	if err != nil {
+		return nil
+	}
+	return &held
 }
 
 // savedPatch is the change a step saved in the control directory because it
@@ -767,6 +802,11 @@ func runStep(ctx context.Context, request runnerv1.RunRequest, step runnerv1.Ste
 			name, _, _ := strings.Cut(entry, "=")
 			return slices.Contains(forgeauth.TokenVariables, name)
 		})
+	}
+	// What a person allowed is the change the run resumes with, which this step
+	// pushes. A later step's push may hold another, so it is checked again.
+	if request.PushAllowedBy != "" && step.Name == request.ResumeFromStep {
+		environment = append(environment, runnerv1.PushAllowedByEnv+"="+request.PushAllowedBy)
 	}
 	var handover *handoff
 	var extraFiles []*os.File

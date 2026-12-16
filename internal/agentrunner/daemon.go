@@ -162,6 +162,7 @@ func completion(result runner.RunResult) runnerv1.Completion {
 		LessonGroups: result.LessonGroups,
 		Route:        result.Route,
 		Holdout:      result.Holdout,
+		PushHeld:     result.PushHeld,
 		Warm:         result.Warm,
 	}
 	completion.Tokens, completion.Cost = runnerv1.Totals(result.Stages)

@@ -276,6 +276,12 @@ The step that rates a pull request's risk against the merge policy and decides w
 Jidoka may merge it without a person. It is not a gate: no person approves it.
 _Avoid_: risk check, auto-merge check
 
+**Push guard**:
+The checks `jidoka push` makes on a change before it leaves the workspace: protected paths, size,
+secrets and the pipeline's own scanner. It holds a push, and the merge gate and the tripwire hold
+a merge. A **held push** waits for a person to allow it.
+_Avoid_: push gate, patch policy, push check
+
 **Merge gate run**:
 The run that judges a job's pull request and hands it to the control plane: the pipeline's
 steps from `merge_gate_run:` on, after `checkout`, in a fresh workspace at the head of the pull

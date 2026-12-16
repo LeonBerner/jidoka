@@ -2,7 +2,7 @@ package jobs_test
 
 // The jobs-decide check, .jidoka/verify/jobs-decide/SKILL.md. It searches every sequence of
 // events a job can take, breadth first to a fixed point, calls the real Decide at each step and
-// checks three properties of every step. A property must also reach the states it constrains,
+// checks the properties below on every step. A property must also reach the states it constrains,
 // so a search that never gets there fails instead of passing for free.
 
 import (
@@ -65,6 +65,8 @@ const (
 	// gateRun is the run that stops at a gate, whose checkpoint an approved job resumes from.
 	gateRun   = "run_gate"
 	afterGate = "implement"
+	// heldStep is the step whose push the push guard holds.
+	heldStep = "publish"
 )
 
 // starts are the jobs the search begins from: new jobs as CreateJob makes them.
@@ -114,6 +116,9 @@ var moves = []move{
 	{"a runner takes the run", always(func(jobs.Job) jobs.Event { return jobs.RunStarted{Run: "run"} })},
 	{"the runner is lost", ended(runs.Interrupted, nil)},
 	{"a step fails", ended(runs.Failed, func(e *jobs.RunEnded) { e.Report = reported(runnerv1.OutcomeFailed) })},
+	{"the push guard holds the run's push", ended(runs.Failed, func(e *jobs.RunEnded) {
+		e.PushHeld = &jobs.PushHeld{Step: heldStep, Findings: []string{"changes protected path go.mod"}}
+	})},
 	{"the run times out", ended(runs.TimedOut, nil)},
 	{"the run reports nothing", ended(runs.Succeeded, func(e *jobs.RunEnded) { e.Reason = "result.json is missing" })},
 	{"the control plane refuses the run", ended(runs.Failed, func(e *jobs.RunEnded) { e.Refused = "The checkpoint cannot be loaded." })},
@@ -177,6 +182,12 @@ var moves = []move{
 	})},
 	{"a person runs the job again from a step with no checkpoint", always(func(jobs.Job) jobs.Event {
 		return jobs.RunAgain{By: "ana", Touch: jobs.TouchRerun, FromStep: "test"}
+	})},
+	{"a person allows the held push", always(func(jobs.Job) jobs.Event {
+		return jobs.RunAgain{By: "ana", Touch: jobs.TouchRerun, FromStep: heldStep, CheckpointRun: "run_held", AllowHeldPush: true}
+	})},
+	{"a person allows the held push from another step", always(func(jobs.Job) jobs.Event {
+		return jobs.RunAgain{By: "ana", Touch: jobs.TouchRerun, FromStep: "test", CheckpointRun: "run_held", AllowHeldPush: true}
 	})},
 	{"a person runs the job again while a run is going", always(func(jobs.Job) jobs.Event {
 		return jobs.RunAgain{By: "ana", Touch: jobs.TouchRerun, Busy: true}
@@ -256,6 +267,7 @@ var properties = []property{
 	{"a resumed gate keeps its checkpoint", keepsCheckpoint, retriesResumption, "a retry of a run that resumes from an approved gate"},
 	{"a rerun ends active work", endsActiveWork, rerunsShipping, "a rerun of a job whose pull request waits to merge on the merge gate's verdict"},
 	{"a reply reaches a run", reachesRun, wouldEndUnread, "a run that ends while a reply waits and would end the job"},
+	{"a held push waits for a person", waitsForAPerson, allowsPush, "a person allowing a held push"},
 }
 
 // maxStates bounds the search. It reaches a fixed point far below it.
@@ -397,6 +409,8 @@ func mustRefuse(job jobs.Job, event jobs.Event, now time.Time) string {
 			return "while a run is going"
 		case e.FromStep != "" && e.CheckpointRun == "":
 			return "from a step with no checkpoint"
+		case e.AllowHeldPush && (job.PushHeld == nil || job.PushHeld.Step != e.FromStep):
+			return "allowing a push that was not held at its step"
 		}
 	case jobs.PRSeen:
 		switch {
@@ -455,6 +469,10 @@ func wellFormed(job jobs.Job) string {
 		return fmt.Sprintf("a %s job waits to retry", job.State)
 	case job.Shipping != "" && job.State != prReady:
 		return fmt.Sprintf("a %s job waits to merge", job.State)
+	case job.PushHeld != nil && job.State != failed:
+		return fmt.Sprintf("a %s job has a held push", job.State)
+	case job.PushAllowedBy != "" && (job.State != working || job.ResumeFromStep == ""):
+		return fmt.Sprintf("a %s job that resumes from %q has its push allowed", job.State, job.ResumeFromStep)
 	case job.Replied && !inTurn(job):
 		return fmt.Sprintf("a reply waits on a %s job", job.State)
 	}
@@ -634,6 +652,33 @@ func reachesRun(s step) string {
 		}
 	}
 	return ""
+}
+
+// waitsForAPerson checks that a run whose push was held fails its job at once, with what was
+// held, unless a waiting reply runs the job again, and that only a person allowing a held push
+// lets one through: no other event does, and the run they allowed it for is the only one that
+// has it, with its retries.
+func waitsForAPerson(s step) string {
+	if s.err != nil {
+		return ""
+	}
+	if e, ok := s.event.(jobs.RunEnded); ok && e.PushHeld != nil && !s.from.job.Replied {
+		if s.next.State != failed || s.next.PushHeld == nil {
+			return fmt.Sprintf("a held push left a %s job with held push %v", s.next.State, s.next.PushHeld)
+		}
+	}
+	if s.next.PushAllowedBy == "" || allowsPush(s) {
+		return ""
+	}
+	if s.from.job.PushAllowedBy == "" || s.next.ResumeFromStep != s.from.job.ResumeFromStep || s.next.ResumeCheckpointRun != s.from.job.ResumeCheckpointRun {
+		return fmt.Sprintf("%q let a push through that nobody allowed", s.event)
+	}
+	return ""
+}
+
+func allowsPush(s step) bool {
+	e, ok := s.event.(jobs.RunAgain)
+	return ok && s.err == nil && e.AllowHeldPush
 }
 
 // wouldEndUnread reports a run that ends while a reply waits and, with none waiting, would leave

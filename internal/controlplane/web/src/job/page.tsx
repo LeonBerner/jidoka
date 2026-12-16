@@ -12,6 +12,7 @@ import { Deliveries } from "./deliveries";
 import { JobFacts } from "./facts";
 import { GatePanel } from "./gate-panel";
 import { JobHeader } from "./header";
+import { HeldPushPanel } from "./held-push";
 import { History } from "./history";
 import { LinkedJobs } from "./linked-jobs";
 import { HeldMerge, MergeGateVerdict } from "./merge-gate";
@@ -70,6 +71,7 @@ export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, re
   const result = [...runs].reverse().map(run => run.report?.summary ?? "").find(Boolean) ?? "";
   const failure = state === "failed" ? failureReason(history) : "";
   const resumable = resumableSteps(state, latest, planned);
+  const heldPush = state === "failed" ? job.heldPush : undefined;
   const queued = waitLine(wait);
   const replies = repliesByRun(history);
   // A reply that a running or paused job has not read waits for its next run.
@@ -95,7 +97,8 @@ export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, re
   const decisions = [
     state === "waiting" && <GatePanel key={`gate:${job.gate?.step ?? ""}`} job={job} canRun={canRun} />,
     state === "needs_you" && <HeldMerge key="held" job={job} canRun={canRun} />,
-    failure && <FailurePanel key="failure" reason={failure} />,
+    heldPush && <HeldPushPanel key="push" job={job} push={heldPush} canAllow={canRun && resumable.includes(heldPush.step)} />,
+    failure && !heldPush && <FailurePanel key="failure" reason={failure} />,
     state === "queued" && <WhyItWaits key="wait" wait={wait} />,
   ].filter(Boolean);
 
@@ -133,7 +136,7 @@ export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, re
           error={eventsError}
           onRetry={retryEvents}
           jobId={job.id}
-          rerunFrom={canRun && selected.run.id === latest?.id && resumable.includes(step?.name ?? "")}
+          rerunFrom={canRun && selected.run.id === latest?.id && resumable.includes(step?.name ?? "") && (heldPush ? "secondary" : "primary")}
           pullRequest={job.pullRequest}
         />}
         {canRun && job.source !== "eval" && <ReplyBox jobId={job.id} state={state} />}

@@ -104,6 +104,10 @@ its exit code, whether it passed, and the end of its output, at most 16 KiB. A r
 none, or none that is valid, sends no `holdout`. The control plane refuses a completion whose
 holdout is not one `jidoka holdout` could write, and keeps it only from an eval job's merge gate
 run.
+`push_held` is what `jidoka push` left in `$JIDOKA_DIR/push-held.json` when the push guard held the
+failed step's push: 1 to 20 `findings`, each of at most 400 bytes. A step that did not fail, or
+left none that is valid, sends no `push_held`. The control plane refuses a completion whose
+`push_held` breaks these limits, and never retries a failed run that has one.
 `warm` says how a run whose request had `warm` started, as [Warm workspaces](#warm-workspaces)
 says.
 
@@ -125,7 +129,11 @@ runner. A runner never takes a run whose ID is not one. `head_sha` is set only o
 the pull request head the run judges. The runner gives it to steps as `JIDOKA_HEAD_SHA`,
 refuses a value that is not a full SHA, and saves no checkpoint for the run. `replay_pr` is set
 only on an eval job's merge gate run: the number of the pull request that merged the work of the
-job the eval job replays. The runner gives it to steps as `JIDOKA_REPLAY_PR`. `issue` names the
+job the eval job replays. The runner gives it to steps as `JIDOKA_REPLAY_PR`. `push_guard` is the
+pipeline's push guard, with its defaults filled in. The runner gives it to every step as JSON in
+`JIDOKA_PUSH_GUARD`, over any value of its own, and the names of the secrets it passes to steps in
+`JIDOKA_SECRET_NAMES`. `push_allowed_by` is who allowed the push that was held, and goes only to
+the step in `resume_from_step`, as `JIDOKA_PUSH_ALLOWED_BY`. `issue` names the
 issue the job works on, as its pull request links it (`#12`, `owner/repo#12` or a tracker's
 identifier such as `ENG-123`), and is absent when it works on none. The runner gives it to
 steps as `JIDOKA_ISSUE`. `warm` asks the runner to start the run from a

@@ -91,6 +91,7 @@ func (p Pipeline) Equal(other Pipeline) bool {
 		maps.EqualFunc(p.Inputs, other.Inputs, inputsEqual) &&
 		slices.EqualFunc(p.OnMerge, other.OnMerge, triggerSpecsEqual) &&
 		retryEqual(p.Retry, other.Retry) &&
+		pushGuardsEqual(p.PushGuard, other.PushGuard) &&
 		p.MergeGateRun == other.MergeGateRun &&
 		slices.EqualFunc(p.Steps, other.Steps, stepsEqual)
 }
@@ -109,6 +110,14 @@ func retryEqual(a, b Retry) bool {
 
 func retryPolicyEqual(a, b RetryPolicy) bool {
 	return sameValue(a.Retries, b.Retries) && sameValue(a.Backoff, b.Backoff)
+}
+
+// pushGuardsEqual tells a list that is left out, which takes the default, from
+// an empty one, which protects nothing.
+func pushGuardsEqual(a, b PushGuard) bool {
+	return (a.Protect == nil) == (b.Protect == nil) && slices.Equal(a.Protect, b.Protect) &&
+		slices.Equal(a.Allow, b.Allow) &&
+		sameValue(a.MaxFiles, b.MaxFiles) && sameValue(a.MaxBytes, b.MaxBytes) && sameValue(a.Scanner, b.Scanner)
 }
 
 func stepsEqual(a, b runnerv1.Step) bool {
