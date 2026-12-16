@@ -32,6 +32,12 @@ there is nothing to push, so never push here.
    Otherwise write:
    - **Summary:** what changed and why, in plain words a reviewer can check
      against the diff. Name the files that matter.
+   - **Pieces:** include this section only if `plan.md` exists in the
+     control directory. List each piece in order with its commit's short SHA
+     (`git log --format='%h %(trailers:key=Piece,valueonly)'
+     "${JIDOKA_BASE_REF:-origin/HEAD}..HEAD"` lists them) and
+     one line on what to look at in it. End with a line asking the reviewer
+     to review the pull request commit by commit.
    - **Testing:** the commands you ran and what they showed.
    - **Not checked:** anything you did not run or verify (or "None" if everything was checked), so nobody assumes it was tested.
    - **Review:** include this section only if `review.json` exists in the

@@ -12,7 +12,7 @@ the issue runs the same job again on the same branch.
 
 A tracker's jobs run the `pipeline` set in its config section, or `server.default_pipeline` when
 that is unset. To run another pipeline for one issue, add a `pipeline:<name>` label to the
-issue, such as `pipeline:spec-and-build`. The `pipeline:` prefix matches in any case, and
+issue, such as `pipeline:plan-and-build`. The `pipeline:` prefix matches in any case, and
 whitespace around the name is trimmed.
 
 - Jidoka checks the name against the pipelines loaded now, including changes applied with

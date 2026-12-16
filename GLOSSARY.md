@@ -154,6 +154,13 @@ the principles that changed a decision, the checks it ran, and the screens it ch
 request shows it, and the job page shows it on the run, beside each of the run's agent steps.
 _Avoid_: trace, plan
 
+**Plan**:
+`plan.md` in the control directory: a job's change cut into numbered pieces, `T1`, `T2` and on,
+in build order, each small enough to review in a few minutes. A plan step writes it before
+`implement`, which builds one commit per piece, so a person can review the pull request commit
+by commit. It says what to build, where a route says how the work was done.
+_Avoid_: spec, task list
+
 **Transcript**:
 An agent step's log read as what the agent did: what it said, each tool call with what it acted
 on and why it failed, and how it ended. The job page reads it from the log, which is all Jidoka

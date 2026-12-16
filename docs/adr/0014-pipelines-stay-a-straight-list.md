@@ -48,14 +48,14 @@ Jidoka ships seven pipelines: `default`, which `jidoka init` installs, and six r
 | --- | --- | --- |
 | [`default`](../../examples/factory/pipelines/default.yaml) | checkout, implement, publish, merge-gate, merge | No. Publish and the merge gate skip in their scripts. |
 | [`cross-model-review`](../../examples/pipelines/cross-model-review.yaml) | `default` with review and revise after implement | No. Revise reads the review's verdict, so the two cannot run at once. |
-| [`spec-and-build`](../../examples/pipelines/spec-and-build.yaml) | `default` with spec and a gate before implement | No. Implement needs the approved `spec.md`. |
+| [`plan-and-build`](../../examples/pipelines/plan-and-build.yaml) | `default` with plan before implement | No. Implement builds the pieces `plan.md` lists. |
 | [`pr-only-observe`](../../examples/pipelines/pr-only-observe.yaml) | `default` with merge in observe mode | No |
 | [`release-cut`](../../examples/pipelines/release-cut.yaml) | checkout, prepare, gate, `trigger: staged-deploy` | No. The deploy is a linked job. |
 | [`ship-and-deploy`](../../examples/pipelines/ship-and-deploy.yaml) | `default` with `on_merge: staged-deploy` | No. The merge starts the deploy. |
 | [`staged-deploy`](../../examples/pipelines/staged-deploy.yaml) | checkout, deploy and smoke-test staging, gate, deploy and smoke-test production | No. Production waits for staging on purpose. |
 
 Every step reads what the step before it left in the workspace or in `$JIDOKA_DIR`: the clone,
-the commits, `spec.md`, `review.json`, `merge-gate.json`, `release-notes.md` or `smoke.md`. No
+the commits, `plan.md`, `review.json`, `merge-gate.json`, `release-notes.md` or `smoke.md`. No
 two steps in any pipeline are independent, so none could run in parallel. Every condition is
 one line at the top of a script, and it reads a file an earlier step wrote.
 
