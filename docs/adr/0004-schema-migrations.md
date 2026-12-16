@@ -31,9 +31,15 @@ history for both engines.
   foreign key. The CI PostgreSQL job runs it.
 - **When migrations run.** `database.Open` migrates before it returns. On PostgreSQL,
   goose holds a session advisory lock, so one replica migrates at a time.
-- **The baseline.** Version 1 is the whole schema as it stood, squashed. There is no
-  upgrade path from a database created before it: delete it and start fresh
-  ([ADR 0002](0002-no-backward-compatibility.md)).
+- **The baseline.** Version 32, `00032_schema.sql`, is the whole schema. On 2026-12-15 it
+  replaced versions 1 to 32, and a dump of each engine's schema matched before and
+  after. It keeps the number of the last version it replaced, so a database those
+  versions built opens unchanged and a fresh one gets the same schema in one step. The
+  next change is `00033`. A database at an older version has no upgrade path: delete
+  it and start fresh ([ADR 0002](0002-no-backward-compatibility.md)).
+  `Open` refuses a database whose version is past the newest migration it has. A newer
+  Jidoka made that database, this build does not know its schema, and Jidoka never
+  migrates down.
 - **Adding a change.** Add `NNNNN_name.sql` to both folders, with `-- +goose Up`.
   Write no `Down` section: Jidoka never migrates down.
 

@@ -17,11 +17,13 @@ Opens SQLite or PostgreSQL, migrates the schema, and hands every module a pool a
 - It knows no module. It imports only itself and the shared kernel
   ([`internal/archtest`](../archtest/imports_test.go)). Each module owns its tables and runs
   its own generated queries on the pool or a transaction.
-- A schema change is a new `NNNNN_name.sql` in both migration folders, with the same name and
-  only a `-- +goose Up` section ([ADR 0004](../../docs/adr/0004-schema-migrations.md)).
+- `00032_schema.sql` is the whole schema. A schema change is a new `NNNNN_name.sql` after it
+  in both migration folders, with the same name and only a `-- +goose Up` section
+  ([ADR 0004](../../docs/adr/0004-schema-migrations.md)).
   `TestEnginesShareOneMigrationHistory` and `TestEnginesShareOneSchema` check it.
 - `Open` migrates before it returns. On PostgreSQL one replica migrates at a time, under an
-  advisory lock.
+  advisory lock. It refuses a database at a version past its newest migration, which a newer
+  Jidoka made (`TestOpenRefusesADatabaseAheadOfItsMigrations`).
 - A SQLite database and its `-wal` and `-shm` files are readable only by their owner (mode
   0600), whether `Open` makes them or finds them
   (`TestSQLiteFilesAreReadableOnlyByTheirOwner`).

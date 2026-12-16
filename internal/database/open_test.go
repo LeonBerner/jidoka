@@ -3,6 +3,7 @@ package database_test
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/LeonBerner/jidoka/internal/database"
@@ -32,6 +33,25 @@ func TestPostgresMigrationsIdempotent(t *testing.T) {
 	defer second.Close()
 	if after := applied(); after != before {
 		t.Fatalf("second Open applied migrations again: %d rows, then %d", before, after)
+	}
+}
+
+func TestOpenRefusesADatabaseAheadOfItsMigrations(t *testing.T) {
+	path := databasetest.SQLitePath(t)
+	db, err := database.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = databasetest.SQL(db).ExecContext(t.Context(), `INSERT INTO goose_db_version (version_id, is_applied) VALUES (99999, 1)`)
+	db.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if db, err := database.Open(path); err == nil {
+		db.Close()
+		t.Fatal("opened a database at a schema version past this build's migrations")
+	} else if !strings.Contains(err.Error(), "schema version 99999") {
+		t.Fatalf("error does not name the database's version: %v", err)
 	}
 }
 
