@@ -348,7 +348,7 @@ type GetProgressRow struct {
 	Step          string
 	StepStartedAt sql.NullString
 	Action        string
-	Partial       string
+	Partial       []byte
 }
 
 func (q *Queries) GetProgress(ctx context.Context, run string) (GetProgressRow, error) {
@@ -1408,7 +1408,7 @@ type UpsertProgressParams struct {
 	Step          string
 	StepStartedAt sql.NullString
 	Action        string
-	Partial       string
+	Partial       []byte
 }
 
 func (q *Queries) UpsertProgress(ctx context.Context, arg UpsertProgressParams) error {
