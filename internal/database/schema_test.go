@@ -190,7 +190,7 @@ func sqliteShape(t *testing.T, db *database.DB) schemaShape {
 			if err := rows.Scan(&name, &spelled, &notNull, &fallback, &pk); err != nil {
 				t.Fatal(err)
 			}
-			column := schemaColumn{Type: columnType(t, table, name, spelled), NotNull: notNull || pk > 0, Default: fallback}
+			column := schemaColumn{Type: columnType(t, table, name, spelled), NotNull: notNull || pk > 0, Default: columnDefault(fallback)}
 			if numbered[table+"_"+name] {
 				column.Numbered, column.Default = true, ""
 			}
@@ -275,6 +275,18 @@ func sqliteShape(t *testing.T, db *database.DB) schemaShape {
 // postgresDefault drops the cast Postgres adds to a literal default: ”::text.
 var postgresDefault = regexp.MustCompile(`::[a-z ]+$`)
 
+// emptyBytes is how each engine spells a default of no bytes.
+var emptyBytes = map[string]bool{`X''`: true, `'\x'`: true}
+
+// columnDefault is how a column's default reads on either engine.
+func columnDefault(spelled string) string {
+	spelled = postgresDefault.ReplaceAllString(spelled, "")
+	if emptyBytes[spelled] {
+		return "no bytes"
+	}
+	return spelled
+}
+
 func postgresShape(t *testing.T, db *database.DB) schemaShape {
 	t.Helper()
 	shape := newShape()
@@ -293,7 +305,7 @@ func postgresShape(t *testing.T, db *database.DB) schemaShape {
 		shape.Columns[table+"."+name] = schemaColumn{
 			Type:     columnType(t, table, name, spelled),
 			NotNull:  notNull,
-			Default:  postgresDefault.ReplaceAllString(fallback, ""),
+			Default:  columnDefault(fallback),
 			Numbered: identity,
 		}
 	}

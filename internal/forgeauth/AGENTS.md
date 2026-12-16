@@ -22,8 +22,6 @@ A step's forge credentials, scoped to the job's repository.
   refused.
 - `TokenVariables` lists every variable that holds the token. A new one goes there too, so a new
   token replaces each and a script can strip them all.
-- It is on the runner side: it imports only runner packages and the shared kernel.
-  `TestImportsFollowTheDependencyRule` in [archtest](../archtest/AGENTS.md) enforces it.
 
 ## Tests
 

@@ -43,7 +43,6 @@ only its own run: Seatbelt on macOS, bubblewrap on Linux.
   can make namespaces where another user cannot. A run then reads no path that user cannot
   reach, because bwrap cannot mount one (`TestReadableLeavesOutWhatTheStepUserCannotReach`).
   A `Sandbox` serves one user, so a local runner with `step_users` makes one for each.
-- Imports only runner-side modules and the shared kernel (`TestImportsFollowTheDependencyRule`).
 
 ## Tests
 

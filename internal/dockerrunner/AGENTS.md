@@ -33,7 +33,6 @@ Runs each run in its own hardened, ephemeral Docker container. See [Runners](../
   ID label (`TestSweepOrphansRemovesOnlyScopedManagedContainers`).
 - Reads from the exchange directory reject links and FIFOs and are bounded, since a step can
   write there (`TestExchangeReadsRejectSymlinksAndFIFOs`).
-- Imports only runner-side modules and the shared kernel (`TestImportsFollowTheDependencyRule`).
 
 ## Tests
 

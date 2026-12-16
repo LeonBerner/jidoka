@@ -39,7 +39,8 @@ Start with the [quick start](../README.md#quick-start).
 
 | Guide | Use it to |
 | --- | --- |
-| [Development](development.md) | Build, test, and contribute |
+| [Development](development.md) | Build and test Jidoka, and open a pull request |
+| [Releasing](releasing.md) | Title commits, cut a release, and replace the signing key |
 | [Vision](../VISION.md) | See what Jidoka is for, where it is, and what comes next |
 | [Architecture decisions](adr/README.md) | Read why Jidoka is structured the way it is |
 | [Runner protocol](runner-protocol.md) | Write a runner with the Go runner SDK, check it with the conformance suite, or debug how a runner talks to the control plane |

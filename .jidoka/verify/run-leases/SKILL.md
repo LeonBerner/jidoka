@@ -139,33 +139,3 @@ explores 140,702 distinct states in about 7 seconds with two workers.
   `Retries = 2`, the default, so the model checks three runs as the code ships. Four runs: the
   three a turn can lose, and one more for a run that settles first, a person's next turn, or a
   broken retry to lose. Runners are symmetric, which halves the states.
-
-## Done when
-
-- [x] CI runs it: the Formal checks job runs `just verify-mutants`, which runs the command above
-  and then each mutant.
-- [x] It fails on a deliberately broken model. Each patch in `mutants/` breaks the model as a bug
-  in the code would, and `just verify-mutants run-leases` applies it to a copy of the tree and
-  expects TLC to report the invariant named in its `Expect:` line:
-  - `mutants/retry-does-not-count.patch`: a retry after a lost runner is not counted in
-    `Retried[RunnerLost]`. Caught by "a lost run is retried at most three times"
-    (`FailsWhenRetriesRunOut`).
-  - `mutants/sweep-leaves-the-run-running.patch`: `ExpireLease` tells the job but leaves the run
-    running, so the next sweep counts the same lost run again. Caught by "a lost run is retried at
-    most three times" (`FailsWhenRetriesRunOut`).
-  - `mutants/rerun-keeps-the-count.patch`: a person's turn keeps the count of lost runners, so the
-    first lost runner after a rerun fails the job. Caught by "a lost run is retried at most three
-    times" (`FailsWhenRetriesRunOut`).
-  - `mutants/claim-a-taken-run.patch`: a claim takes a run that is no longer queued. Caught by "two
-    runners never hold the same run" (`OneRunnerPerRun`).
-  - `mutants/completion-from-another-runner.patch`: a completion is recorded without
-    `Server.ownedRun`. Caught by "two runners never hold the same run" (`OnlyTheHolderIsHeard`).
-  - `mutants/completion-of-an-ended-run.patch`: a completion is recorded for a run that no longer
-    runs. Caught by "two runners never hold the same run" (`OnlyTheHolderIsHeard`).
-  - `mutants/heartbeat-into-an-ended-run.patch`: a heartbeat renews a run that no longer runs.
-    Caught by "two runners never hold the same run" (`OnlyTheHolderIsHeard`).
-  - `mutants/sweep-ends-a-renewed-run.patch`: the sweep ends a run whose runner renewed the lease
-    after the listing. Caught by "two runners never hold the same run"
-    (`SweepEndsOnlyRunOutLeases`).
-  - `mutants/queue-beside-a-running-run.patch`: the workflow queues the next run while the last one
-    still runs. Caught by "two runners never hold the same run" (`OneLiveRunPerJob`).

@@ -19,8 +19,6 @@ Short-lived GitHub tokens for one repository, and the bot identity, from a GitHu
   refused before any request.
 - A 404 or 422 to a token request forgets the cached installation, so a removed app is noticed.
   `Installed` always asks GitHub.
-- It is in the shared kernel, so it imports only the kernel. `TestImportsFollowTheDependencyRule`
-  in [archtest](../archtest/AGENTS.md) enforces it.
 
 ## Tests
 

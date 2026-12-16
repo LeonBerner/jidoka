@@ -1,6 +1,7 @@
 package runstore
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/base64"
@@ -8,7 +9,6 @@ import (
 	"errors"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
@@ -27,10 +27,12 @@ const (
 // liveProgress is where a running run has got to: the step it is on, when that
 // step started, and the last action the step's agent named. partial is the
 // step's stdout after its last newline, because an output event ends wherever
-// a pipe read ended, not at the end of a line.
+// a pipe read ended, not at the end of a line. It is bytes and not text, since
+// that can be inside a character, and an agent can print anything.
 type liveProgress struct {
-	step, stepStartedAt, action, partial string
-	changed                              bool
+	step, stepStartedAt, action string
+	partial                     []byte
+	changed                     bool
 }
 
 // note moves progress on by one stored event. Only a step's start and its
@@ -38,31 +40,39 @@ type liveProgress struct {
 func (p *liveProgress) note(event runnerv1.RunEvent) {
 	switch {
 	case event.Type == "step.started":
-		p.step, _ = strings.CutPrefix(event.Message, "name=")
-		p.stepStartedAt, p.action, p.partial, p.changed = event.Time, "", "", true
+		name, _ := strings.CutPrefix(event.Message, "name=")
+		p.step = storableText(name)
+		p.stepStartedAt, p.action, p.partial, p.changed = event.Time, "", nil, true
 	case event.Type == "process.output" && event.Encoding == "base64" && (event.Stream == "" || event.Stream == "stdout"):
 		data, err := base64.StdEncoding.DecodeString(event.Data)
 		if err != nil {
 			return
 		}
-		text := p.partial + string(data)
-		end := strings.LastIndexByte(text, '\n')
-		if action := lastAction(text[:end+1]); action != "" {
+		output := append(p.partial, data...)
+		end := bytes.LastIndexByte(output, '\n')
+		if action := lastAction(string(output[:end+1])); action != "" {
 			p.action = action
 		}
-		p.partial = text[end+1:]
+		p.partial = output[end+1:]
 		if len(p.partial) > maxPartial {
-			p.partial = ""
+			p.partial = nil
 		}
 		p.changed = true
 	}
 }
 
-// lastAction is the last line in text that names an action.
+// storableText is text without what PostgreSQL refuses in a TEXT column: NULs
+// and bytes that are not UTF-8.
+func storableText(text string) string {
+	return strings.ReplaceAll(strings.ToValidUTF8(text, "\uFFFD"), "\x00", "")
+}
+
+// lastAction is the last line in text that names an action. It skips a line
+// that a TEXT column cannot hold as it is.
 func lastAction(text string) string {
 	found := ""
 	for _, line := range strings.Split(text, "\n") {
-		if text, ok := strings.CutPrefix(strings.TrimRight(line, "\r"), harness.ActionPrefix); ok && utf8.ValidString(text) {
+		if text, ok := strings.CutPrefix(strings.TrimRight(line, "\r"), harness.ActionPrefix); ok && storableText(text) == text {
 			found = strings.TrimSpace(text)
 		}
 	}
@@ -84,12 +94,16 @@ func saveProgress(ctx context.Context, q queries, runID string, p liveProgress) 
 	if !p.changed {
 		return nil
 	}
+	partial := p.partial
+	if partial == nil {
+		partial = []byte{} // nil would be stored as NULL
+	}
 	return q.UpsertProgress(ctx, sqlitedb.UpsertProgressParams{
 		Run:           runID,
 		Step:          p.step,
 		StepStartedAt: sql.NullString{String: p.stepStartedAt, Valid: p.stepStartedAt != ""},
 		Action:        p.action,
-		Partial:       p.partial,
+		Partial:       partial,
 	})
 }
 

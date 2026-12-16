@@ -108,7 +108,6 @@ uses it.
 - Remove what a run wrote with `RemoveAll`, never `os.RemoveAll`: a step can leave directories no
   one can write, as Go's module cache does (`TestARunLeavesNothingItMadeReadOnly` in
   `internal/agentrunner`).
-- Imports only runner-side modules and the shared kernel (`TestImportsFollowTheDependencyRule`).
 
 ## Tests
 

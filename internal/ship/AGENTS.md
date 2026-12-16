@@ -67,8 +67,6 @@ tripwire, and the rules for when a pull request may merge.
   anything else it writes, and a text with `forge.Marker` is never read. `Batch.Wait` means the
   pull request must not merge yet (`comments_test.go`).
 - `LookOnce` never waits. A running check returns `Waiting` and the engine looks again.
-- `ship` is part of the shared kernel and imports only the kernel
-  (`internal/archtest/imports_test.go`).
 
 ## Tests
 

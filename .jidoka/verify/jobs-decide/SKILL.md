@@ -79,25 +79,3 @@ while a reply waits and would end the job.
 What the search does not cover: the store applying the effects, events that arrive at once (the
 store takes the job's row for each, so they never do), and inputs outside the 51 events, such as
 other gate timeouts or retry policies.
-
-## Done when
-
-- [x] CI runs it: `go test ./...` runs the test, and the Formal checks job runs
-  `just verify-mutants`, which runs `just verify-jobs-decide` and then each mutant.
-- [x] It fails on a deliberately broken `Decide`. Each patch in `mutants/` breaks one property, and
-  `just verify-mutants jobs-decide` applies it to a copy of the tree and expects the check to fail
-  with that property's name:
-  - `mutants/cancel-an-ended-job.patch`: a job that has ended takes a cancel. Caught by "no illegal
-    transition is accepted: a failed job took "cancel"".
-  - `mutants/retry-forgets-the-checkpoint.patch`: a retry after a lost runner starts afresh instead
-    of resuming. Caught by "a resumed gate keeps its checkpoint".
-  - `mutants/rerun-keeps-the-merge-gate-verdict.patch`: running a job again, or replying to it,
-    keeps the merge gate's verdict on the pull request. Caught by "a rerun ends active work".
-  - `mutants/a-run-that-ends-the-job-drops-the-reply.patch`: a run that ends the job while a reply
-    waits drops the reply. Caught by "a reply reaches a run".
-  - `mutants/a-held-push-is-retried.patch`: a held push retries as any failed run does. Caught by "a
-    held push waits for a person".
-  - `mutants/a-comment-acts-again.patch`: acting on comments does not move the job past them. Caught
-    by "a comment acts once, and a bot within its rounds".
-  - `mutants/a-bot-has-endless-rounds.patch`: a review bot's fix ignores its retry policy. Caught by
-    "a comment acts once, and a bot within its rounds".
