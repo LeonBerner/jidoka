@@ -123,29 +123,3 @@ that row 2 waits for the next claim.
 - **What the model leaves out.** Payloads, keys and `ON CONFLICT` on insert, `attempts` and
   `last_error`, a kind with no sender (its rows wait untouched), deleting a job (which deletes its
   rows), and what a target does with a repeat.
-
-## Done when
-
-- [x] CI runs it. The Formal checks job runs `just verify-mutants`, which runs the command above
-  and then each mutant.
-- [x] It fails on a deliberately broken model. Each patch in `mutants/` breaks one property the
-  way a code bug would. `just verify-mutants outbox-delivery` applies each one to a copy of the
-  tree and expects TLC to fail on that property:
-  - `mutants/mark-before-send.patch`: `deliverRows` marks a row delivered before it sends it.
-    Caught by "Invariant DeliveredMeansSent is violated" (a committed row is sent at least once).
-  - `mutants/row-outlives-its-rollback.patch`: the row is written in a transaction of its own,
-    before the event's. Caught by "Invariant RowIffCommitted is violated" (a committed row is
-    sent at least once).
-  - `mutants/dropped-row-blocks-its-job.patch`: the order condition waits for an earlier row to
-    be delivered without an error, so a dropped row holds back its job. Caught by "Temporal
-    properties were violated", which is `EveryCommittedRowEnds`, the one temporal property (a
-    committed row is sent at least once).
-  - `mutants/claim-ignores-order.patch`: `ClaimOutbox` drops its order condition. Caught by
-    "Invariant TrackerRowsInOrder is violated" (each job's tracker rows go out in order).
-  - `mutants/claim-without-hold.patch`: `ClaimOutbox` does not move `next_attempt_at` out. Caught
-    by "Invariant OneClaimStands is violated" (only one worker holds a row at a time).
-  - `mutants/send-without-margin.patch`: `deliverRows` sends a row while its claim has just
-    `deliveryTimeout` left, so the claim can run out before the write after the send. Caught by
-    "Invariant OneHolder is violated" (only one worker holds a row at a time).
-- [x] The code meets the issue's third property (#248). `deliverRows` sends a row only while its
-  claim outlasts the send, and `OutboxDelivery.cfg` checks `OneHolder` and `NoLateTrackerRow`.

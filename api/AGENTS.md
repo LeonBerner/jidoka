@@ -23,8 +23,6 @@ The contracts: the public API that the web app, the CLI and MCP call, and the ru
 
 ## Invariants
 
-- `api` imports nothing else in Jidoka (`TestImportsFollowTheDependencyRule` in
-  [`internal/archtest`](../internal/archtest/imports_test.go)).
 - A change to the public API starts in a `.proto` file. Run `just generate` and commit the
   output. Never edit `*.pb.go`, `jidokav1connect`, `jidokav1mcp` or the web client by hand.
   CI fails when the generated files differ.

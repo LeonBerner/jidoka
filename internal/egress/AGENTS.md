@@ -37,7 +37,6 @@ steps never hold them. See [What a step holds](../../SECURITY.md#what-a-step-hol
 - `jidoka`'s own commands inside a step use `StepTransport`: Go reads `SSL_CERT_FILE` on macOS
   only in a program at Go 1.27 or later, and never uses a proxy for a loopback address.
 - It knows neither the runner's configuration nor the forge. `runner.Credentials` joins them.
-- Imports only runner-side modules and the shared kernel (`TestImportsFollowTheDependencyRule`).
 
 ## Tests
 

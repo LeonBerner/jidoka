@@ -50,8 +50,6 @@ Loading and checking `config.yaml` for the control plane and `runner.yaml` for r
   from a key of its own, so a runner cannot claim more than it gives
   (`TestARunnersIsolationFollowsFromWhereItRunsSteps`).
 - `examples/config.yaml` must load (`TestExampleConfigurationLoads`). Change it with the types.
-- `config` is part of the shared kernel and imports only the kernel
-  (`internal/archtest/imports_test.go`).
 
 ## Tests
 

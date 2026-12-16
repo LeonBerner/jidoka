@@ -43,8 +43,6 @@ The intake: every way a job starts.
 - `Poller` moves its cursor past a timestamp only once every assignment at it is handled, so a
   cap, an error or a restart neither misses nor repeats one. An assignment starts a job only
   when its actor's user ID is in `allowed_users`.
-- This module does not import `internal/controlplane` or the runner side
-  (`internal/archtest/imports_test.go`).
 
 ## Tests
 

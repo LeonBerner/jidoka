@@ -42,7 +42,6 @@ Runs each run in its own gVisor Kubernetes Job, behind an egress proxy. See [Run
   to public addresses
   (`TestProxyDeniesUnapprovedAndInternalDestinations`). A new forge adds its hosts to `forgeHosts`.
 - A failed Kubernetes call does not end a run; only a gone or stopped Pod does.
-- Imports only runner-side modules and the shared kernel (`TestImportsFollowTheDependencyRule`).
 
 ## Tests
 

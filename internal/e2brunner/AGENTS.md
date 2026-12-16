@@ -52,7 +52,6 @@ Runs each run in its own E2B sandbox, a Firecracker microVM that E2B hosts. See
   (`TestSweepOrphansDeletesOnlyThisRunnersUnusedSnapshots`).
 - `inside` removes the `result.json` an earlier process left before it does anything, since a
   snapshot and the two halves of a build carry one.
-- Imports only runner-side modules and the shared kernel (`TestImportsFollowTheDependencyRule`).
 
 ## Tests
 
