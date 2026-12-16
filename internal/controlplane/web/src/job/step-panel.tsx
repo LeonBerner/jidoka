@@ -29,10 +29,14 @@ const quietNotes: Partial<Record<StepView["state"], string>> = {
   skipped: "This step did not run.",
 };
 
+// RerunFrom says whether the job can run again from the step, and whether that
+// is its next move.
+type RerunFrom = false | "primary" | "secondary";
+
 // StepSummary is where the step stands: its state and time, what it spent,
 // why it failed or who decided its gate, and running again from it when the
 // job can.
-function StepSummary({ step, now, jobId, rerunFrom }: { step: StepView; now: number; jobId: string; rerunFrom: boolean }) {
+function StepSummary({ step, now, jobId, rerunFrom }: { step: StepView; now: number; jobId: string; rerunFrom: RerunFrom }) {
   const { state, icon } = stepAndon(step.state);
   const spent = spend(step);
   const time = stepTime(step, now);
@@ -45,7 +49,7 @@ function StepSummary({ step, now, jobId, rerunFrom }: { step: StepView; now: num
         {time && <span className="text-text-secondary tabular-nums">{time}</span>}
       </p>
       {spent && <p data-step-spend title={spendTitle(step.costUnknown)} className="text-text-secondary tabular-nums">{spent}</p>}
-      {rerunFrom && <div className="flex flex-wrap items-center gap-2 sm:ml-auto"><RunAgain jobId={jobId} fromStep={step.name} /></div>}
+      {rerunFrom && <div className="flex flex-wrap items-center gap-2 sm:ml-auto"><RunAgain jobId={jobId} fromStep={step.name} primary={rerunFrom === "primary"} /></div>}
     </div>
     {note && <p data-step-note className={cn("max-w-(--size-prose) text-sm text-pretty break-words whitespace-pre-wrap", step.error || step.state === "denied" ? "text-(--status-stopped-fg)" : "text-text-secondary")}>{note}</p>}
   </div>;
@@ -81,7 +85,7 @@ export function StepPanel({ view, step, tab, onTab, now, loaded, error, onRetry,
   error: string;
   onRetry: () => void;
   jobId: string;
-  rerunFrom: boolean;
+  rerunFrom: RerunFrom;
   pullRequest?: PullRequest;
 }) {
   const label = runLabel(view);

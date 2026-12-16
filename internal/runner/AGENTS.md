@@ -42,9 +42,13 @@ uses it.
 - A new forge token goes to the proxy, never into a step's environment, so a step's placeholder
   stays the same for the whole run (`TestEachStepStartsWithAFreshForgeToken`).
 - No secret leaves a run in its output or report. Each stream of a step goes through a
-  `runnerv1.Masker`, and `maskResult` masks the error, summary, gate details, route and held-out
-  tests' command and output with every value a step got or the proxy sent for it (`TestRunOutputAndTheReportHideSecrets`,
+  `runnerv1.Masker`, and `maskResult` masks the error, summary, gate details, route, push guard
+  findings and held-out tests' command and output with every value a step got or the proxy sent
+  for it (`TestRunOutputAndTheReportHideSecrets`,
   `TestARouteThatIsNotValidSaysWhyAndHidesSecrets`, `TestHeldOutTestOutputHidesSecrets`).
+- Only the step that fails says its push was held: `push-held.json` is removed before each step and
+  read through `readControlBytes` after a failure. `JIDOKA_PUSH_ALLOWED_BY` goes only to the step a
+  run resumes from (`push_guard_test.go`).
 - Only a step whose whole command is `jidoka merge` (`runnerv1.ParseMergeStep`) gets the hand-off
   pipe on fd 3, and it accepts exactly one `Ship` with no unknown fields. The runner opens the
   pipe for that step alone and closes it when the step ends, so nothing an earlier step left
@@ -68,6 +72,9 @@ uses it.
   holds no output, which could echo the key.
 - A timeout or cancel stops the step's whole process tree: SIGTERM, then a kill after
   `stopGrace`.
+- A step and everything it starts run at niceness 10 (`stepNiceness`), so steps cannot starve the
+  control plane of CPU. A failure to lower it is a `process.priority_unchanged` event, never a
+  failed run (`TestAStepAndWhatItStartsRunAtALowerPriority`).
 - A step that fails or times out after `checkout` saves a checkpoint, except in a merge gate run
   (`canCheckpointStep`). A checkpoint over `runnerv1.MaxPatchBytes` fails closed. It is never cut
   short.

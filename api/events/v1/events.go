@@ -124,11 +124,20 @@ type Ended struct {
 	// MergeGateHead is the pull request head that the job's next run, its
 	// merge gate run, judges. It is empty when the next run is any other.
 	MergeGateHead string `json:"merge_gate_head,omitempty"`
+	// PushHeld is what the push guard held the run's push for, when it did.
+	PushHeld *PushHeld `json:"push_held,omitempty"`
 	// Retry is the retry the job runs next because the run's runner was lost or
 	// the run failed, counted from 1, and RetryAt the time it may start. Both are
 	// empty when the job does not retry, and RetryAt when the retry starts at once.
 	Retry   int        `json:"retry,omitempty"`
 	RetryAt *time.Time `json:"retry_at,omitempty"`
+}
+
+// PushHeld is a push the push guard held: the step that pushed and what the
+// guard found in the change.
+type PushHeld struct {
+	Step     string   `json:"step"`
+	Findings []string `json:"findings"`
 }
 
 // CannotRun is the control plane finding it cannot run a working job.
@@ -183,6 +192,8 @@ type RunAgain struct {
 	Move
 	Touch    string `json:"touch"`
 	FromStep string `json:"from_step,omitempty"`
+	// AllowedPush says the person let the push through that was held at FromStep.
+	AllowedPush bool `json:"allowed_push,omitempty"`
 	// ReleasedPR is the number of the finished pull request the job lets go.
 	ReleasedPR int `json:"released_pr,omitempty"`
 }

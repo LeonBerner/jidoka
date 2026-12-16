@@ -50,6 +50,7 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 			onMerge:      cloneTriggerSpecs(base.onMerge),
 			hasOnMerge:   base.hasOnMerge,
 			retry:        current.retry.over(base.retry),
+			pushGuard:    current.pushGuard.over(base.pushGuard),
 			mergeGateRun: base.mergeGateRun,
 			steps:        append([]rawStep(nil), base.steps...),
 		}
@@ -355,6 +356,7 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 			Inputs:       cloneInputs(done.inputs),
 			OnMerge:      cloneTriggerSpecs(done.onMerge),
 			Retry:        done.retry,
+			PushGuard:    done.pushGuard,
 			MergeGateRun: done.mergeGateRun,
 			Steps:        steps,
 		}

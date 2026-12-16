@@ -187,10 +187,14 @@ var Tools = []Tool{
 	{
 		Name:        "rerun_job",
 		Procedure:   "/jidoka.v1.JobService/RerunJob",
-		Description: "RerunJob runs a job that ended again, from its first step or from the step that failed. It fails with NOT_FOUND when no job has that ID, with FAILED_PRECONDITION while the job is still running or waiting, and with INVALID_ARGUMENT when from_step cannot be resumed from.",
+		Description: "RerunJob runs a job that ended again, from its first step or from the step that failed. allow_held_push lets a push through that the push guard held. It fails with NOT_FOUND when no job has that ID, with FAILED_PRECONDITION while the job is still running or waiting, and with INVALID_ARGUMENT when from_step cannot be resumed from, or no push was held there to allow.",
 		InputSchema: json.RawMessage(`{
 	"additionalProperties": false,
 	"properties": {
+		"allow_held_push": {
+			"description": "allow_held_push lets the run push what the push guard held, and the job records that the caller allowed it. from_step must be the step in the job's held_push.",
+			"type": "boolean"
+		},
 		"from_step": {
 			"description": "from_step is the step to carry on from, in a workspace saved at that step. It is empty to run the whole pipeline again. The latest run must have a checkpoint, and the step must come after checkout and not after the step that failed.",
 			"type": "string"

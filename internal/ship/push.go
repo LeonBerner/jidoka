@@ -18,11 +18,19 @@ type PushOptions struct {
 	Git Git
 	// Log gets git's own output, so the step log shows all of it.
 	Log io.Writer
-	// Patch is where a rejected push saves the change, so it is not lost
-	// with the workspace. Empty saves nothing.
+	// Patch is where a push that is rejected or held saves the change, so it is
+	// not lost with the workspace. Empty saves nothing.
 	Patch string
 	// Base is what the patch is made against: the base branch.
 	Base string
+	// Guard checks the change first. Nil checks nothing, which only a test of
+	// the push itself does.
+	Guard *Guard
+	// Held is where a push the guard held leaves its findings, for the runner.
+	Held string
+	// AllowedBy is who let the held push through. The guard still runs and
+	// logs what it finds, and then the change is pushed.
+	AllowedBy string
 }
 
 // maxReason caps how much of git's answer a rejection carries.
@@ -36,14 +44,19 @@ func (err *PushRejectedError) Error() string {
 	return "GitHub rejected the push: " + err.Reason
 }
 
-// Push pushes the job's branch to origin. A push that fails is an error that
-// says what GitHub answered, so the step and the job fail with it. It first
-// saves the change as a patch against the base branch, so the work survives
-// the workspace.
+// Push pushes the job's branch to origin, once its guard found nothing or a
+// person allowed what it found. A push that is held or fails is an error that
+// says why, so the step and the job fail with it. It first saves the change as
+// a patch against the base branch, so the work survives the workspace.
 func Push(ctx context.Context, options PushOptions) error {
 	log := options.Log
 	if log == nil {
 		log = io.Discard
+	}
+	if options.Guard != nil {
+		if err := guard(ctx, options, log); err != nil {
+			return err
+		}
 	}
 	fmt.Fprintln(log, "▸ Push the branch")
 	stderr, err := options.Git(ctx, io.Discard, "push", "-u", "origin", "HEAD")
@@ -52,15 +65,46 @@ func Push(ctx context.Context, options PushOptions) error {
 	}
 	if err != nil {
 		rejected := &PushRejectedError{Reason: pushReason(stderr, err)}
-		if options.Patch != "" {
-			fmt.Fprintln(log, "▸ Save the change as a patch")
-			if err := savePatch(ctx, options, log); err != nil {
-				fmt.Fprintf(log, "jidoka: the change was not saved as a patch: %v\n", err)
-			}
-		}
+		keepPatch(ctx, options, log)
 		return rejected
 	}
 	return nil
+}
+
+// guard checks the change and holds the push when it finds something nobody
+// allowed. A change it cannot check is not pushed either.
+func guard(ctx context.Context, options PushOptions, log io.Writer) error {
+	fmt.Fprintln(log, "▸ Check the change before the push")
+	findings, err := options.Guard.Findings(ctx)
+	if err != nil {
+		return fmt.Errorf("pushed nothing, because the change could not be checked: %w", err)
+	}
+	for _, finding := range findings {
+		fmt.Fprintln(log, "Push guard: "+finding)
+	}
+	if len(findings) == 0 {
+		return nil
+	}
+	if options.AllowedBy != "" {
+		fmt.Fprintln(log, "Allowed by "+options.AllowedBy)
+		return nil
+	}
+	keepPatch(ctx, options, log)
+	held := heldFindings(findings)
+	if err := writePushHeld(options.Held, held); err != nil {
+		fmt.Fprintf(log, "jidoka: the findings were not saved: %v\n", err)
+	}
+	return &PushHeldError{Findings: held}
+}
+
+func keepPatch(ctx context.Context, options PushOptions, log io.Writer) {
+	if options.Patch == "" {
+		return
+	}
+	fmt.Fprintln(log, "▸ Save the change as a patch")
+	if err := savePatch(ctx, options, log); err != nil {
+		fmt.Fprintf(log, "jidoka: the change was not saved as a patch: %v\n", err)
+	}
 }
 
 // savePatch writes the commits beyond the base branch to options.Patch, as

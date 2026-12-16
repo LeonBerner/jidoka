@@ -22,6 +22,9 @@ func (e *Engine) Signal(ctx context.Context, jobID string, signal orchestrator.S
 	case orchestrator.DenyGate:
 		return e.Store.DenyGate(ctx, jobID, s.By, s.Reason)
 	case orchestrator.Rerun:
+		if s.AllowHeldPush {
+			return e.Store.AllowHeldPush(ctx, jobID, s.By, s.FromStep)
+		}
 		if s.FromStep == "" {
 			return e.Store.Rerun(ctx, jobID, s.By)
 		}

@@ -6,7 +6,8 @@ tripwire, and the rules for when a pull request may merge.
 ## Owns
 
 - `internal/ship`: `review.json` and `merge-gate.json` and their strict readers, the tripwire,
-  `Push`, `OpenPR`, the `Merge` hand-off, `Blocker`, and `Watch`/`LookOnce`, which look at a
+  `Push` and its push guard (`Guard` in `guard.go`, with `DefaultPushGuard` and the strict reader
+  `ParsePushHeld`), `OpenPR`, the `Merge` hand-off, `Blocker`, and `Watch`/`LookOnce`, which look at a
   handed-over pull request's checks. The `jidoka push`, `pr`, `merge`, `verdict` and `gate`
   commands run this code inside a step.
 - Formal checks: `ParseFormalCheck`, which reads the front matter of
@@ -47,6 +48,12 @@ tripwire, and the rules for when a pull request may merge.
 - The tripwire is code, not judgment: changes to CI workflows, agent settings (`.claude/`,
   `.mcp.json`, `.codex/`), the merge policy, formal checks (`.jidoka/verify/`) or migrations, or
   newly skipped tests, force `human_review` at high risk whatever the gate said.
+- `Push` pushes nothing the push guard finds something in, or cannot check, unless a person allowed
+  it. The guard reads the change past what a step can set in `.git/config` and `.gitattributes`
+  (`TestTheRepositorysGitConfigurationHidesNothingFromTheGuard`), and every commit the push sends,
+  not only the net change. A finding names a place and never a secret's value.
+- The push guard's protected paths and the tripwire's are two lists on purpose: one holds what acts
+  once pushed, the other what no merge gate may approve.
 - `Holdout` holds out only the files the replayed job's own commits changed: the first-parent
   line of its pull request's head since the eval job's base commit, without merges, so tests its
   base branch brought in stay out. It never copies a file that holds code its tests check, such

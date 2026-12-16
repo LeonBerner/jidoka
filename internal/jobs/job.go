@@ -100,6 +100,14 @@ type Reviews struct {
 	First *time.Time
 }
 
+// PushHeld is a push that the push guard held, so nothing reached the forge.
+type PushHeld struct {
+	// Step is the step that pushed.
+	Step string `json:"step"`
+	// Findings are what the guard found, such as "changes protected path go.mod".
+	Findings []string `json:"findings"`
+}
+
 // Job is everything Decide reads and changes: a job's lifecycle, apart from
 // what it is (its repository, pipeline and log).
 type Job struct {
@@ -163,6 +171,12 @@ type Job struct {
 	// at that step, from the checkpoint that run saved. Empty starts afresh.
 	ResumeFromStep      string `json:"-"`
 	ResumeCheckpointRun string `json:"-"`
+	// PushHeld is what held the push of the job's last run, while the job is
+	// failed by it. Nil otherwise.
+	PushHeld *PushHeld `json:"push_held,omitempty"`
+	// PushAllowedBy is who let that push through, for the run that resumes from
+	// the step that held it and each retry of that run. Empty otherwise.
+	PushAllowedBy string `json:"-"`
 	// MergeGateHead, when set, makes the next run the merge gate run, which
 	// starts in a fresh workspace at this head of the job's pull request.
 	// It is never set together with the two fields above.
@@ -192,9 +206,9 @@ func (j Job) mergeGate(gate *MergeGate) Job {
 }
 
 // resume makes the next run start at step from the checkpoint checkpointRun
-// saved, or afresh when both are empty.
+// saved, or afresh when both are empty. No push of that run is allowed yet.
 func (j Job) resume(step, checkpointRun string) Job {
-	j.ResumeFromStep, j.ResumeCheckpointRun, j.MergeGateHead = step, checkpointRun, ""
+	j.ResumeFromStep, j.ResumeCheckpointRun, j.MergeGateHead, j.PushAllowedBy = step, checkpointRun, "", ""
 	return j
 }
 
@@ -253,6 +267,9 @@ var (
 	ErrIssueTaken = errors.New("another job is working on the issue")
 	// ErrNoCheckpoint means no saved checkpoint is there to resume from.
 	ErrNoCheckpoint = errors.New("no saved checkpoint is available to resume from")
+	// ErrNoHeldPush means the push guard did not hold the job's last push at the
+	// step to run again from, so there is no push to allow.
+	ErrNoHeldPush = errors.New("no push was held at that step, so there is none to allow")
 	// ErrStale means the job changed since the caller listed it.
 	ErrStale = errors.New("the job changed since it was listed")
 	// ErrNoChange means the event changes nothing about the job.

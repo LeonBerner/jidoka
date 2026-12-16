@@ -105,6 +105,10 @@ func toJob(row jobRow, err error) (Job, error) {
 	if err != nil {
 		return Job{}, err
 	}
+	held, err := decodePushHeld(row.PushHeld)
+	if err != nil {
+		return Job{}, err
+	}
 	job := Job{
 		ID:              row.ID,
 		Source:          row.Source,
@@ -153,6 +157,8 @@ func toJob(row jobRow, err error) (Job, error) {
 			ResumeFromStep:      row.ResumeFromStep,
 			ResumeCheckpointRun: row.ResumeCheckpointRun,
 			MergeGateHead:       row.MergeGateHead,
+			PushHeld:            held,
+			PushAllowedBy:       row.PushAllowedBy,
 			HoldsPlace:          row.HoldsPlace != 0,
 			Replied:             row.Replied != 0,
 			UpdatedAt:           *database.ParseTime(some(row.UpdatedAt)),
@@ -202,8 +208,32 @@ func toJobs(rows []jobRow, err error) ([]Job, error) {
 	return found, nil
 }
 
+// encodePushHeld is a held push as its column keeps it: JSON, or empty for none.
+func encodePushHeld(held *jobs.PushHeld) (string, error) {
+	if held == nil {
+		return "", nil
+	}
+	body, err := json.Marshal(held)
+	return string(body), err
+}
+
+func decodePushHeld(body string) (*jobs.PushHeld, error) {
+	if body == "" {
+		return nil, nil
+	}
+	var held jobs.PushHeld
+	if err := json.Unmarshal([]byte(body), &held); err != nil {
+		return nil, fmt.Errorf("decode the held push: %w", err)
+	}
+	return &held, nil
+}
+
 // saveJob writes a job's lifecycle as jobs.Decide returned it.
 func saveJob(ctx context.Context, q queries, id string, job jobs.Job) error {
+	held, err := encodePushHeld(job.PushHeld)
+	if err != nil {
+		return err
+	}
 	var gate jobs.Gate
 	if job.Gate != nil {
 		gate = *job.Gate
@@ -250,6 +280,8 @@ func saveJob(ctx context.Context, q queries, id string, job jobs.Job) error {
 		ResumeFromStep:      job.ResumeFromStep,
 		ResumeCheckpointRun: job.ResumeCheckpointRun,
 		MergeGateHead:       job.MergeGateHead,
+		PushHeld:            held,
+		PushAllowedBy:       job.PushAllowedBy,
 		HoldsPlace:          flag(job.HoldsPlace),
 		Replied:             flag(job.Replied),
 		UpdatedAt:           database.Stamp(job.UpdatedAt),

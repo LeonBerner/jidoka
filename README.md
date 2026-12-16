@@ -83,7 +83,8 @@ To keep agents away from your home folder and logins, run both in one container 
 see [Docker](docs/docker.md).
 You need Git, the GitHub CLI signed in with `gh auth login`, and a supported coding agent CLI on
 your `PATH` (`claude`, `codex`, `pi`, or `agy`). Give the GitHub CLI the `workflow` scope too, so
-jobs can push changes to `.github/workflows/`:
+jobs can push changes to `.github/workflows/`, each of which Jidoka holds until a person
+[allows it](docs/factory.md#push-guard):
 
 ```sh
 gh auth refresh -s workflow
