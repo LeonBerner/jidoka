@@ -33,15 +33,18 @@ type Options struct {
 // Forge is one Forgejo server. Runs' steps get the bot's own token, which
 // does not expire, and commit as the bot.
 type Forge struct {
-	options Options
-	client  *client
+	options     Options
+	client      *client
+	permissions *forge.Permissions
 }
 
 var _ forge.Forge = (*Forge)(nil)
 
 // New returns the Forgejo server options describes.
 func New(options Options) *Forge {
-	return &Forge{options: options, client: newClient(options.APIURL, options.Token)}
+	f := &Forge{options: options, client: newClient(options.APIURL, options.Token)}
+	f.permissions = &forge.Permissions{Ask: f.askPermission, Fresh: permissionFresh}
+	return f
 }
 
 func (f *Forge) FindPR(ctx context.Context, repo forge.RepoRef, branch string) (*forge.PR, error) {

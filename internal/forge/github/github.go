@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/github/internal/ghclient"
@@ -17,8 +18,9 @@ import (
 // uses an installation token for its repository, runs get their own tokens
 // and commit as the app's bot account.
 type Forge struct {
-	client *ghclient.Client
-	app    *githubapp.App
+	client      *ghclient.Client
+	app         *githubapp.App
+	permissions *forge.Permissions
 }
 
 var _ forge.Forge = (*Forge)(nil)
@@ -27,6 +29,7 @@ var _ forge.Forge = (*Forge)(nil)
 // process's GH_TOKEN and runs use the runner's own.
 func New(app *githubapp.App) *Forge {
 	f := &Forge{client: ghclient.New(), app: app}
+	f.permissions = &forge.Permissions{Ask: f.askPermission, Fresh: permissionFresh}
 	if app != nil {
 		f.client.WithToken(app.CachedToken)
 	}
@@ -165,7 +168,66 @@ func (f *Forge) Access(ctx context.Context, repo forge.RepoRef) (forge.Access, e
 	if err != nil {
 		return forge.Access{}, classify(err)
 	}
-	return forge.Access(found), nil
+	return forge.Access{DefaultBranch: found.DefaultBranch, Protected: found.Protected, Admin: found.Admin}, nil
+}
+
+// permissionFresh is how long a permission stands before GitHub is asked
+// whether it changed. GitHub does not count a question whose answer is no
+// against the rate limit.
+const permissionFresh = time.Minute
+
+func (f *Forge) Permission(ctx context.Context, repo forge.RepoRef, account forge.Account) (forge.Permission, error) {
+	return f.permissions.Of(ctx, repo, account)
+}
+
+// askPermission asks GitHub, which knows accounts only by login here, and
+// follows a rename. An answer about another account, which has the login now,
+// is never used.
+func (f *Forge) askPermission(ctx context.Context, repo forge.RepoRef, account forge.Account, etag string) (forge.PermissionAnswer, error) {
+	answer, found, err := f.permissionOf(ctx, repo, account, etag)
+	if found || err != nil {
+		return answer, err
+	}
+	none := forge.PermissionAnswer{Permission: forge.PermissionNone}
+	current, err := f.accountByID(ctx, repo, account.ID)
+	if errors.Is(err, forge.ErrNoAccount) {
+		return none, nil
+	}
+	if err != nil || strings.EqualFold(current.Login, account.Login) {
+		// GitHub has the account, and says not found for the repository.
+		return none, err
+	}
+	answer, found, err = f.permissionOf(ctx, repo, current, "")
+	if err == nil && !found {
+		return none, nil
+	}
+	return answer, err
+}
+
+// permissionOf is the answer for the account that has account's login now,
+// and not found when that is another account or none.
+func (f *Forge) permissionOf(ctx context.Context, repo forge.RepoRef, account forge.Account, etag string) (forge.PermissionAnswer, bool, error) {
+	if !forge.ValidLogin(account.Login) {
+		return forge.PermissionAnswer{}, false, nil
+	}
+	found, err := f.client.Permission(ctx, repo.Path(), account.Login, etag)
+	if ghclient.IsNotFound(err) {
+		return forge.PermissionAnswer{}, false, nil
+	}
+	if err != nil {
+		return forge.PermissionAnswer{}, false, classify(err)
+	}
+	if found.Unchanged {
+		return forge.PermissionAnswer{Unchanged: true}, true, nil
+	}
+	if found.Account.ID != account.ID {
+		return forge.PermissionAnswer{}, false, nil
+	}
+	answer := forge.PermissionAnswer{Permission: forge.Permission(found.Permission), Login: found.Account.Login, ETag: found.ETag}
+	if found.Permission == "admin" {
+		answer.Permission = forge.PermissionWrite
+	}
+	return answer, true, nil
 }
 
 func (f *Forge) Blobs(ctx context.Context, repo forge.RepoRef, ref string, paths []string) (string, map[string]string, error) {
@@ -214,10 +276,20 @@ func (f *Forge) Account(ctx context.Context, login string) (forge.Account, error
 }
 
 func (f *Forge) AccountByID(ctx context.Context, id string) (forge.Account, error) {
+	return f.accountByID(ctx, forge.RepoRef{}, id)
+}
+
+// accountByID looks the account up with the credentials for repo, or with the
+// process's own when repo is empty.
+func (f *Forge) accountByID(ctx context.Context, repo forge.RepoRef, id string) (forge.Account, error) {
 	if !forge.ValidAccountID(id) {
 		return forge.Account{}, fmt.Errorf("%w: %q is not a GitHub account ID", forge.ErrNoAccount, id)
 	}
-	found, err := f.client.UserByID(ctx, id)
+	var path string
+	if repo != (forge.RepoRef{}) {
+		path = repo.Path()
+	}
+	found, err := f.client.UserByID(ctx, path, id)
 	return account(found, err, "GitHub has no account with ID "+id)
 }
 

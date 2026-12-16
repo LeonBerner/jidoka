@@ -63,6 +63,15 @@ func TestSetupChecksEachForgejoAndItsRepositories(t *testing.T) {
 	if _, err := f.addProject(t, "forgejo.test/owner/missing"); codeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("adding a repository Forgejo does not have: err = %v", err)
 	}
+	// A team that hides who may write code stops a project from being added.
+	team := fakeforgejo.Team{ID: 1, Name: "readers", Units: map[string]string{"repo.code": "read", "repo.pulls": "read"}}
+	hidden := forgejo.AddRepo("owner", "hidden")
+	forgejo.Update(func() {
+		hidden.Collaborators, hidden.Teams = map[int64]string{fakeforgejo.UserID("jidoka"): "write"}, []fakeforgejo.Team{team}
+	})
+	if _, err := f.addProject(t, "forgejo.test/owner/hidden"); codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "add jidoka to that team on forgejo.test") {
+		t.Fatalf("adding a repository with a hidden team: err = %v", err)
+	}
 	removed, err := f.removeProject(t, "forgejo.test/owner/other")
 	if err != nil || len(removed.Projects) != 1 {
 		t.Fatalf("setup = %v, err = %v", removed, err)
@@ -83,12 +92,22 @@ func TestSetupChecksEachForgejoAndItsRepositories(t *testing.T) {
 }
 
 func TestSettingsShowForgejoRepositoryAccess(t *testing.T) {
-	f, _ := newForgejoFixture(t)
-	settings := f.githubSettings(t, false)
+	f, forgejo := newForgejoFixture(t)
+	app := forgejo.AddRepo("owner", "app")
+	forgejo.Update(func() {
+		app.Collaborators = map[int64]string{fakeforgejo.UserID("jidoka"): "write"}
+		app.Teams = []fakeforgejo.Team{{ID: 1, Name: "readers", Units: map[string]string{"repo.pulls": "read"}}}
+	})
+	access := f.githubSettings(t, true).Repositories[0]
+	if len(access.Warnings) != 2 || !strings.Contains(access.Warnings[1], "Jidoka cannot tell who may write code to owner/app") {
+		t.Fatalf("access with a hidden team = %v", access)
+	}
+	forgejo.AddRepo("owner", "app").Admin = true
+	settings := f.githubSettings(t, true)
 	if len(settings.Repositories) != 1 {
 		t.Fatalf("repositories = %v", settings.Repositories)
 	}
-	access := settings.Repositories[0]
+	access = settings.Repositories[0]
 	if access.Repository != "forgejo.test/owner/app" || access.DefaultBranch != "main" || access.Problem != "" || len(access.Warnings) != 2 || !strings.Contains(access.Warnings[0], "no branch protection") {
 		t.Fatalf("access = %v", access)
 	}

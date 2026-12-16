@@ -102,6 +102,11 @@ func (h *host) RenameAccount(id, login string) {
 	h.github.SetAccount(parsed, login)
 }
 
+func (h *host) SetPermission(id string, permission forge.Permission) {
+	parsed, _ := strconv.ParseInt(id, 10, 64)
+	h.github.SetPermission(parsed, string(permission))
+}
+
 func (h *host) RefuseBranchDeletion(refusal string) {
 	h.github.FailOn("git/refs/heads", "gh: "+refusal+" (HTTP 403)")
 }

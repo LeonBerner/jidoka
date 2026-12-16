@@ -29,6 +29,7 @@ scopes:
 | `repository` (read and write) | Clone and push, open, update and merge pull requests, read reviews and commit statuses |
 | `issue` (read and write) | Read issues, post comments, create and set labels |
 | `user` (read) | Look up the bot account runs commit as |
+| `organization` (read) | See who is in a team. Needed only when [step 7](#7-let-jidoka-see-who-may-write) says so |
 
 Under **Repository and Organization Access**, choose **All**, or **Public only** if every
 repository is public. Forgejo cannot limit a token to a list of repositories, so the bot
@@ -153,6 +154,23 @@ keeps the account's numeric ID, which never changes, so the link survives a rena
 one account on each server, and an account belongs to one member. The bot must be able to see
 the account: a private user it cannot see cannot be linked. **Settings → My account** shows each
 person the accounts linked to them.
+
+### 7. Let Jidoka see who may write
+
+Jidoka asks Forgejo whether a person may write code to a repository. The bot needs no admin rights
+for that. For a person's own repository there is nothing to do.
+
+For an organization's repository, look at its teams. Add the bot to each team that has access to
+the repository without **write** access to code, but with **read** access to pull requests or
+**write** access to anything. Forgejo lists that team's members next to the people who write code,
+and only someone in a team can see who is in it. The bot gets what that team may do, which is never
+admin.
+
+Settings → Projects refuses a repository with such a team the bot is not in, and names the team.
+**Integrations → GitHub** warns about one listed in `config.yaml`.
+
+Someone in such a team counts as a reader, unless they are also in a team that writes code and that
+the bot is in.
 
 ## How it works on Forgejo
 

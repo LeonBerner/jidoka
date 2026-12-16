@@ -64,6 +64,13 @@ type Repo struct {
 	Remote    string
 	Protected bool
 	Admin     bool
+	Private   bool
+	// Collaborators are what accounts were given here, by ID: read, write or
+	// admin.
+	Collaborators map[int64]string
+	// Teams are the teams of the organization that owns the repository. A nil
+	// one means a person owns it.
+	Teams []Team
 	// MergeStyles are the merge styles the repository allows, such as
 	// "merge" and "squash".
 	MergeStyles []string
@@ -172,7 +179,7 @@ type failure struct {
 // New starts a fake Forgejo that the test closes when it ends.
 func New(t testing.TB, token string, user User) *Server {
 	t.Helper()
-	s := &Server{Token: token, user: user, repos: map[string]*Repo{}, accounts: map[int64]string{}}
+	s := &Server{Token: token, user: user, repos: map[string]*Repo{}, accounts: map[int64]string{UserID(user.Login): user.Login}}
 	s.Server = httptest.NewServer(s.routes())
 	t.Cleanup(s.Close)
 	return s
@@ -244,6 +251,10 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/users/{username}", s.getAccount)
 	mux.HandleFunc("GET /api/v1/users/search", s.searchAccounts)
 	handle("GET /api/v1/repos/{owner}/{repo}", s.getRepo)
+	mux.HandleFunc("GET /api/v1/teams/{id}/members", s.listTeamMembers)
+	handle("GET /api/v1/repos/{owner}/{repo}/assignees", s.listAssignees)
+	handle("GET /api/v1/repos/{owner}/{repo}/reviewers", s.listReviewers)
+	handle("GET /api/v1/repos/{owner}/{repo}/teams", s.listTeams)
 	handle("GET /api/v1/repos/{owner}/{repo}/branches/{branch...}", s.getBranch)
 	handle("DELETE /api/v1/repos/{owner}/{repo}/branches/{branch...}", s.deleteBranch)
 	handle("GET /api/v1/repos/{owner}/{repo}/pulls", s.listPulls)
@@ -348,6 +359,7 @@ func (s *Server) getRepo(w http.ResponseWriter, _ *http.Request, repo *Repo) {
 		"full_name":                     repo.Owner + "/" + repo.Name,
 		"default_branch":                repo.DefaultBranch,
 		"clone_url":                     cloneURL,
+		"private":                       repo.Private,
 		"permissions":                   map[string]bool{"admin": repo.Admin, "push": true, "pull": true},
 		"allow_merge_commits":           allows("merge"),
 		"allow_rebase":                  allows("rebase"),

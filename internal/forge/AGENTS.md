@@ -57,6 +57,18 @@ The port to the code hosts Jidoka works on, and its GitHub and Forgejo adapters.
   and only the forge's answer that it has no such account is `ErrNoAccount` (contract case
   `AccountByIDFollowsARename`). GitHub's lookups name no repository, so they run on the
   process's own `gh` credentials, not an installation token.
+- `Permission` is the account's, by its ID: an answer about another account, which has the login
+  now, is never used (contract case `PermissionIsTheAccountsAndNotTheLogins`). It is remembered
+  for at most five minutes, none for seconds, and a failure never, so a forge that fails leaves
+  an error and not the last answer (`TestAFailingForgeGivesNoPermission`). Each replica remembers
+  its own.
+- GitHub's `read` is what anyone has on a public repository. Decide on `permission`, never on
+  `role_name`, which may be a custom role's.
+- Forgejo's bot is no admin, so its adapter never asks for `/collaborators/{login}/permission`,
+  which only an admin may. Whoever issues can be assigned to may write code, less the members of
+  teams that explain it otherwise (`TestPermissionToWriteIsToWriteCode`). A team it needs and
+  cannot see into is an error that names it
+  (`TestPermissionFailsWhileATeamThatMattersIsHidden`).
 - `ghclient` runs `gh` with no shell and redacts tokens from its errors
   (`TestErrorsAreClassifiedAndRedacted`).
 - The label tracker decides; a `Host` only reads and writes its forge's issues. Who put

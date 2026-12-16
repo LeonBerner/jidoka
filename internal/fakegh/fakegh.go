@@ -139,6 +139,7 @@ case "$1 $2" in
   exit 0;;
 esac
 include=
+header=
 method=GET
 endpoint=
 fields=
@@ -146,6 +147,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
   --include) include=true;;
   --method) method=$2; shift;;
+  -H) header=$2; shift;;
   -f) fields="$fields$2
 "; shift;;
   --input) input=$2; shift;;
@@ -258,7 +260,16 @@ case "$method $endpoint" in
   printf '%%s\n' "$branch" >> "$dir/deleted-branches";;
 "GET repos/"*"/permission")
   login=$(printf %%s "$endpoint" | sed -n 's/.*collaborators\/\(.*\)\/permission/\1/p')
-  if [ -f "$dir/permission-$login" ]; then cat "$dir/permission-$login"; else echo 'gh: Not Found (HTTP 404)' >&2; exit 1; fi;;
+  file=$(grep -liF "\"login\":\"$login\"" "$dir"/account-* 2>/dev/null | head -n 1)
+  if [ -z "$file" ]; then echo "gh: $login is not a user (HTTP 404)" >&2; exit 1; fi
+  level=$(cat "$dir/permission-${file##*/account-}" 2>/dev/null || echo none)
+  answer="{\"permission\":\"$level\",\"role_name\":\"a custom role\",\"user\":$(cat "$file")}"
+  etag="W/\"$(printf %%s "$answer" | cksum | cut -d ' ' -f 1)\""
+  if [ "$header" = "If-None-Match: $etag" ]; then
+    printf 'HTTP/2.0 304 Not Modified\r\nEtag: %%s\r\n\r\n' "$etag"; echo 'gh: HTTP 304' >&2; exit 1
+  fi
+  if [ "$include" = true ]; then printf 'HTTP/2.0 200 OK\r\nEtag: %%s\r\n\r\n' "$etag"; fi
+  printf '%%s\n' "$answer";;
 "GET repos/"*"/pulls/"*"/commits"*)
   number=$(printf %%s "$endpoint" | sed -n 's/.*pulls\/\([0-9]*\)\/commits.*/\1/p')
   show "$dir/commits-$number" '[[]]';;
@@ -366,6 +377,13 @@ func (g *GitHub) read(name string) string {
 func (g *GitHub) SetAccount(id int64, login string) {
 	g.t.Helper()
 	g.write("account-"+strconv.FormatInt(id, 10), map[string]any{"id": id, "login": login, "type": "User"})
+}
+
+// SetPermission sets what the account with an ID may do on every repository:
+// none, read, write or admin. An account has none until it is set.
+func (g *GitHub) SetPermission(id int64, permission string) {
+	g.t.Helper()
+	g.writeText("permission-"+strconv.FormatInt(id, 10), permission)
 }
 
 // SetIssue sets an issue's title and text.

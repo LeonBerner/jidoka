@@ -45,6 +45,9 @@ func (a setupAPI) AddProject(ctx context.Context, request *connect.Request[jidok
 	if err := s.projectReachable(ctx, app, repository, true); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
+	if err := s.permissionsReadable(ctx, ref); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
 	caller, _ := principalFromContext(ctx)
 	if err := s.factoryStore.AddProject(ctx, repository, caller.Name); err != nil {
 		return nil, apiError(err)
@@ -186,7 +189,35 @@ func (a setupAPI) GetGitHubSettings(ctx context.Context, request *connect.Reques
 	return connect.NewResponse(response), nil
 }
 
-// repositoryAccess asks GitHub about one repository and says what to watch for.
+// permissionsReadable says why Jidoka cannot tell what people may do on a
+// repository outside GitHub, where the bot needs to see some teams first. It
+// asks about the bot itself, who may write there, as the people it will ask
+// about may.
+func (s *Server) permissionsReadable(ctx context.Context, ref forge.RepoRef) error {
+	if ref.Host == forge.GitHubHost {
+		return nil
+	}
+	st := s.state()
+	host, err := st.forges.For(ref)
+	if err != nil {
+		return err
+	}
+	for _, entry := range st.config.Forges {
+		if entry.Host != ref.Host {
+			continue
+		}
+		account, err := host.Account(ctx, entry.Handle)
+		if err != nil {
+			return err
+		}
+		_, err = host.Permission(ctx, ref, account)
+		return err
+	}
+	return nil
+}
+
+// repositoryAccess asks a repository's forge about it and says what to watch
+// for.
 func (s *Server) repositoryAccess(ctx context.Context, repository string, autoMerge, refresh bool) *jidokav1.RepositoryAccess {
 	view := &jidokav1.RepositoryAccess{Repository: repository}
 	access, err := s.repoAccess(ctx, repository, refresh)
@@ -205,6 +236,11 @@ func (s *Server) repositoryAccess(ctx context.Context, repository string, autoMe
 			warning = access.DefaultBranch + " has no branch protection, and auto-merge is on, so a job can merge its own pull request with no checks."
 		}
 		view.Warnings = append(view.Warnings, warning)
+	}
+	if ref, err := forge.ParseRepo(repository); err == nil {
+		if err := s.permissionsReadable(ctx, ref); err != nil {
+			view.Warnings = append(view.Warnings, "Jidoka "+err.Error()+".")
+		}
 	}
 	if access.Admin {
 		view.Warnings = append(view.Warnings, "The login is an admin here, so it can get around branch protection. Use a login with write access only.")
