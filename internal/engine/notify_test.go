@@ -5,8 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/runs"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +13,9 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/runs"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
@@ -118,21 +119,10 @@ func notices(t *testing.T, e *Engine, jobID string) []jobstore.Notice {
 	return notices
 }
 
+// newPrivateJob is a job whose request no notification may carry.
 func newPrivateJob(t *testing.T, e *Engine, title string) jobstore.Job {
 	t.Helper()
-	job, _, err := e.Store.CreateJob(t.Context(), jobstore.NewJob{
-		Source:    "api",
-		Repo:      "owner/repo",
-		Title:     title,
-		Body:      "SECRET_PROMPT_QUESTION_TEXT private_code_snippet()",
-		Agent:     "default",
-		CreatedBy: "alice",
-		SourceKey: "key:" + t.Name() + ":" + title,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return job
+	return newJob(t, e, jobstore.NewJob{Title: title, Body: "SECRET_PROMPT_QUESTION_TEXT private_code_snippet()"})
 }
 
 func TestWebhookNotifiesOnPRReadyAndFailedWithoutPrivateOutput(t *testing.T) {
@@ -175,9 +165,7 @@ func TestWebhookNotifiesOnPRReadyAndFailedWithoutPrivateOutput(t *testing.T) {
 
 			job := newPrivateJob(t, e, "Fix flaky test")
 			run := assignRun(t, e)
-			if err := e.Complete(t.Context(), run.RunID, tc.completion); err != nil {
-				t.Fatal(err)
-			}
+			complete(t, e, run.RunID, tc.completion)
 			deliver(t, e)
 
 			posts := spy.snapshot()
@@ -216,9 +204,7 @@ func TestWebhookTextEscapesSlackControlCharacters(t *testing.T) {
 	title := "<!channel> fix <https://example.com|docs> & ship"
 	newPrivateJob(t, e, title)
 	run := assignRun(t, e)
-	if err := e.Complete(t.Context(), run.RunID, runnerv1.Completion{State: string(runs.Failed), Report: &runnerv1.Report{Outcome: runnerv1.OutcomeFailed}}); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, run.RunID, runnerv1.Completion{State: string(runs.Failed), Report: &runnerv1.Report{Outcome: runnerv1.OutcomeFailed}})
 	deliver(t, e)
 
 	posts := spy.snapshot()
@@ -245,9 +231,7 @@ func TestWebhookOmitsLinkWithoutPublicURL(t *testing.T) {
 
 	job := newPrivateJob(t, e, "Add webhook")
 	run := assignRun(t, e)
-	if err := e.Complete(t.Context(), run.RunID, succeed(runnerv1.OutcomePRReady, "Opened")); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, run.RunID, succeed(runnerv1.OutcomePRReady, "Opened"))
 	deliver(t, e)
 
 	posts := spy.snapshot()
@@ -272,9 +256,7 @@ func TestWebhookDoesNotNotifyForNonWaitingStates(t *testing.T) {
 		e.NotifyWebhook, e.PublicURL = spy.server.URL, "https://jidoka.example.com"
 		newPrivateJob(t, e, "Nothing to change")
 		run := assignRun(t, e)
-		if err := e.Complete(t.Context(), run.RunID, succeed(runnerv1.OutcomeNoChange, "Nothing to do")); err != nil {
-			t.Fatal(err)
-		}
+		complete(t, e, run.RunID, succeed(runnerv1.OutcomeNoChange, "Nothing to do"))
 		deliver(t, e)
 		if posts := spy.snapshot(); len(posts) != 0 {
 			t.Fatalf("expected no notification for done job, got %+v", posts)
@@ -290,9 +272,7 @@ func TestWebhookDoesNotNotifyForNonWaitingStates(t *testing.T) {
 		}
 		newPrivateJob(t, e, "Merged directly")
 		run := assignRun(t, e)
-		if err := e.Complete(t.Context(), run.RunID, succeed(runnerv1.OutcomeNoChange, "Merged")); err != nil {
-			t.Fatal(err)
-		}
+		complete(t, e, run.RunID, succeed(runnerv1.OutcomeNoChange, "Merged"))
 		deliver(t, e)
 		if posts := spy.snapshot(); len(posts) != 0 {
 			t.Fatalf("expected no notification for merged job, got %+v", posts)
@@ -305,9 +285,7 @@ func TestWebhookDoesNotNotifyForNonWaitingStates(t *testing.T) {
 		e.NotifyWebhook, e.PublicURL = spy.server.URL, "https://jidoka.example.com"
 		newPrivateJob(t, e, "Interrupted")
 		run := assignRun(t, e)
-		if err := e.Complete(t.Context(), run.RunID, runnerv1.Completion{State: string(runs.Cancelled)}); err != nil {
-			t.Fatal(err)
-		}
+		complete(t, e, run.RunID, runnerv1.Completion{State: string(runs.Cancelled)})
 		deliver(t, e)
 		if posts := spy.snapshot(); len(posts) != 0 {
 			t.Fatalf("expected no notification for interrupted run, got %+v", posts)
@@ -323,9 +301,7 @@ func TestWebhookDoesNotNotifyForNonWaitingStates(t *testing.T) {
 		if _, err := e.Store.Cancel(t.Context(), job.ID, "alice"); err != nil {
 			t.Fatal(err)
 		}
-		if err := e.Complete(t.Context(), run.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "stopped"}); err != nil {
-			t.Fatal(err)
-		}
+		complete(t, e, run.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "stopped"})
 		deliver(t, e)
 		if posts := spy.snapshot(); len(posts) != 0 {
 			t.Fatalf("expected no notification for cancelled job, got %+v", posts)
@@ -342,9 +318,7 @@ func TestWebhookDoesNotNotifyForNonWaitingStates(t *testing.T) {
 		if _, err := e.Store.Reply(t.Context(), job.ID, "alice", []jobs.Comment{{Body: "One more thing"}}); err != nil {
 			t.Fatal(err)
 		}
-		if err := e.Complete(t.Context(), run.RunID, succeed(runnerv1.OutcomePRReady, "Opened")); err != nil {
-			t.Fatal(err)
-		}
+		complete(t, e, run.RunID, succeed(runnerv1.OutcomePRReady, "Opened"))
 		deliver(t, e)
 		if posts := spy.snapshot(); len(posts) != 0 {
 			t.Fatalf("expected no notification when a reply returned job to working, got %+v", posts)
@@ -495,9 +469,7 @@ func TestAFailingWebhookIsLoggedAndRetriedAndNeverFailsTheJob(t *testing.T) {
 		e.now = func() time.Time { return clock }
 		job := newPrivateJob(t, e, "Failing webhook")
 		run := assignRun(t, e)
-		if err := e.Complete(t.Context(), run.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "exit 1"}); err != nil {
-			t.Fatalf("Complete failed because of webhook: %v", err)
-		}
+		complete(t, e, run.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "exit 1"})
 		deliver(t, e)
 		if got := state(t, e, job.ID); got != jobs.Failed {
 			t.Fatalf("state = %s, want failed", got)
@@ -540,9 +512,7 @@ func TestAFailingWebhookIsLoggedAndRetriedAndNeverFailsTheJob(t *testing.T) {
 		fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) { return &forge.PR{Number: 9}, nil }
 		job := newPrivateJob(t, e, "Unreachable webhook")
 		run := assignRun(t, e)
-		if err := e.Complete(t.Context(), run.RunID, succeed(runnerv1.OutcomePRReady, "Opened")); err != nil {
-			t.Fatalf("Complete failed because of unreachable webhook: %v", err)
-		}
+		complete(t, e, run.RunID, succeed(runnerv1.OutcomePRReady, "Opened"))
 		deliver(t, e)
 		if got := state(t, e, job.ID); got != jobs.PRReady {
 			t.Fatalf("state = %s, want pr_ready", got)
@@ -627,18 +597,14 @@ func TestWithoutAWebhookTheRowIsDeliveredAsANoOp(t *testing.T) {
 
 	prJob := newPrivateJob(t, e, "PR without webhook")
 	run := assignRun(t, e)
-	if err := e.Complete(t.Context(), run.RunID, succeed(runnerv1.OutcomePRReady, "Opened")); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, run.RunID, succeed(runnerv1.OutcomePRReady, "Opened"))
 	if got := state(t, e, prJob.ID); got != jobs.PRReady {
 		t.Fatalf("state = %s, want pr_ready", got)
 	}
 
 	failJob := newPrivateJob(t, e, "Fail without webhook")
 	run = assignRun(t, e)
-	if err := e.Complete(t.Context(), run.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "exit 1"}); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, run.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "exit 1"})
 	if got := state(t, e, failJob.ID); got != jobs.Failed {
 		t.Fatalf("state = %s, want failed", got)
 	}
@@ -713,9 +679,7 @@ func TestWebhookNotifiesOnWaitingGateWithoutDetails(t *testing.T) {
 			t.Fatal(err)
 		}
 		run2 := assignRun(t, e)
-		if err := e.Complete(t.Context(), run2.RunID, succeed(runnerv1.OutcomeNoChange, "Deployed")); err != nil {
-			t.Fatal(err)
-		}
+		complete(t, e, run2.RunID, succeed(runnerv1.OutcomeNoChange, "Deployed"))
 		deliver(t, e)
 		if len(spy.snapshot()) != 1 {
 			t.Fatalf("expected still 1 notification after approve+done, got %d", len(spy.snapshot()))

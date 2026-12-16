@@ -95,9 +95,7 @@ func TestACrashAfterPostingTheWebhookPostsItTwiceWithOneKey(t *testing.T) {
 	e.now = func() time.Time { return now }
 	job := newPrivateJob(t, e, "Crash")
 	run := assignRun(t, e)
-	if err := e.Complete(t.Context(), run.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "exit 1"}); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, run.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "exit 1"})
 
 	// The pass is cut off after the server took the message, as when the process dies.
 	crashed, die := context.WithCancel(t.Context())

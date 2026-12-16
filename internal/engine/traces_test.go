@@ -77,7 +77,7 @@ func traceRows(t *testing.T, e *Engine, jobID string) []jobstore.Delivery {
 
 func TestEachStepOfATracedRunCarriesItsSpansTraceparent(t *testing.T) {
 	e, _ := tracingEngine(t)
-	job := newJob(t, e, "api")
+	job := newJob(t, e, jobstore.NewJob{})
 	request := assignRun(t, e)
 
 	trace, err := traces.ParseTraceID(job.TraceID)
@@ -97,7 +97,7 @@ func TestEachStepOfATracedRunCarriesItsSpansTraceparent(t *testing.T) {
 
 func TestAnUntracedRunsStepsCarryNoTraceparent(t *testing.T) {
 	e := newEngine(t)
-	newJob(t, e, "api")
+	newJob(t, e, jobstore.NewJob{})
 	for _, step := range assignRun(t, e).Steps {
 		if step.TraceParent != "" {
 			t.Errorf("step %s has traceparent %q", step.Name, step.TraceParent)
@@ -107,7 +107,7 @@ func TestAnUntracedRunsStepsCarryNoTraceparent(t *testing.T) {
 
 func TestDeliverExportsTheRunAndThenTheJobAsOneTrace(t *testing.T) {
 	e, exporter := tracingEngine(t)
-	job := newJob(t, e, "api")
+	job := newJob(t, e, jobstore.NewJob{})
 	// The run lasts from started to started+10s, and its steps happen inside it.
 	started := time.Now().Add(-time.Minute).UTC().Truncate(time.Millisecond)
 	clock := started
@@ -121,9 +121,7 @@ func TestDeliverExportsTheRunAndThenTheJobAsOneTrace(t *testing.T) {
 			Agents: []runnerv1.Agent{{Name: "default", Harness: "claude", Model: "sonnet", StartedAt: started.Add(time.Second), EndedAt: started.Add(6 * time.Second), InputTokens: &tokens}}},
 		{Name: "merge", Kind: "run", State: runnerv1.StageSkipped},
 	}}
-	if err := e.Complete(t.Context(), request.RunID, completion); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, request.RunID, completion)
 
 	deliver(t, e)
 
@@ -177,7 +175,7 @@ func TestDeliverExportsTheRunAndThenTheJobAsOneTrace(t *testing.T) {
 // trace: the run its runner stops and reports, with the steps it ran.
 func TestARunCancelledWhileItRunsIsExportedWithItsSteps(t *testing.T) {
 	e, exporter := tracingEngine(t)
-	job := newJob(t, e, "api")
+	job := newJob(t, e, jobstore.NewJob{})
 	started := time.Now().Add(-time.Minute).UTC().Truncate(time.Millisecond)
 	clock := started
 	e.Store.SetClock(func() time.Time { return clock })
@@ -191,9 +189,7 @@ func TestARunCancelledWhileItRunsIsExportedWithItsSteps(t *testing.T) {
 		{Name: "work", Kind: "agent", State: string(runs.Cancelled), StartedAt: started.Add(time.Second), DurationMillis: 5000},
 		{Name: "merge", Kind: "run", State: runnerv1.StageSkipped},
 	}}
-	if err := e.Complete(t.Context(), request.RunID, completion); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, request.RunID, completion)
 
 	deliver(t, e)
 
@@ -222,7 +218,7 @@ func TestARunCancelledWhileItRunsIsExportedWithItsSteps(t *testing.T) {
 func TestAFailedExportIsRetriedWithTheSameSpans(t *testing.T) {
 	e, exporter := tracingEngine(t)
 	exporter.fail = []error{errors.New("collector is down")}
-	job := newJob(t, e, "api")
+	job := newJob(t, e, jobstore.NewJob{})
 	if _, err := e.Store.Cancel(t.Context(), job.ID, "ana"); err != nil {
 		t.Fatal(err)
 	}
@@ -252,7 +248,7 @@ func TestAFailedExportIsRetriedWithTheSameSpans(t *testing.T) {
 func TestASpanExportThatIsPermanentEndsTheRow(t *testing.T) {
 	e, exporter := tracingEngine(t)
 	exporter.fail = []error{fmt.Errorf("%w: the collector answered 400 Bad Request", traces.ErrPermanent)}
-	job := newJob(t, e, "api")
+	job := newJob(t, e, jobstore.NewJob{})
 	if _, err := e.Store.Cancel(t.Context(), job.ID, "ana"); err != nil {
 		t.Fatal(err)
 	}
@@ -273,7 +269,7 @@ func TestASpanExportThatIsPermanentEndsTheRow(t *testing.T) {
 func TestTraceRowsWaitWhileNoCollectorIsConfigured(t *testing.T) {
 	e, exporter := tracingEngine(t)
 	e.Traces = nil
-	job := newJob(t, e, "api")
+	job := newJob(t, e, jobstore.NewJob{})
 	if _, err := e.Store.Cancel(t.Context(), job.ID, "ana"); err != nil {
 		t.Fatal(err)
 	}
@@ -293,7 +289,7 @@ func TestAJobMadeWithoutTracingSendsNothing(t *testing.T) {
 	e := newEngine(t)
 	exporter := &recordingExporter{}
 	e.Traces = exporter
-	job := newJob(t, e, "api")
+	job := newJob(t, e, jobstore.NewJob{})
 	if _, err := e.Store.Cancel(t.Context(), job.ID, "ana"); err != nil {
 		t.Fatal(err)
 	}
@@ -314,11 +310,9 @@ func TestATraceRowForARunThatIsGoneIsDropped(t *testing.T) {
 		RunTimeout: time.Hour, Handle: "jidoka-bot",
 	})
 	e.Store.SetTracing(true)
-	job := newJob(t, e, "api")
+	job := newJob(t, e, jobstore.NewJob{})
 	request := assignRun(t, e)
-	if err := e.Complete(t.Context(), request.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "x"}); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, request.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "x"})
 	if _, err := databasetest.SQL(db).ExecContext(t.Context(), `DELETE FROM runs WHERE id=?`, request.RunID); err != nil {
 		t.Fatal(err)
 	}

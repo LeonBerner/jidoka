@@ -133,10 +133,6 @@ case "$1 $2" in
   done
   exit 0;;
 "pr comment")
-  number=$3
-  body=
-  while [ $# -gt 0 ]; do if [ "$1" = --body ]; then body=$2; fi; shift; done
-  printf '%%s\t%%s\n' "$number" "$body" >> "$dir/pr-comments"
   exit 0;;
 esac
 include=
@@ -486,9 +482,6 @@ func (g *GitHub) Closed() []string { return lines(g.read("closed")) }
 
 // DeletedBranches returns the branches that were deleted, oldest first.
 func (g *GitHub) DeletedBranches() []string { return lines(g.read("deleted-branches")) }
-
-// PRComments returns the comments agents posted with gh pr comment.
-func (g *GitHub) PRComments() []string { return lines(g.read("pr-comments")) }
 
 // PRBody is the body a step last gave pr create or pr edit for a pull
 // request.

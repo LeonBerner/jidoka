@@ -7,6 +7,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
@@ -37,7 +38,7 @@ func TestDeleteJobRemovesAllRelatedRows(t *testing.T) {
 				ControlFiles: map[string]string{"note.txt": "hi"},
 			},
 		}
-		if _, _, err := store.CompleteRun(ctx, completion, endedAs(jobs.Failed), nil, nil); err != nil {
+		if _, _, err := store.CompleteRun(ctx, completion, jobstest.EndedAs(jobs.Failed), nil, nil); err != nil {
 			t.Fatalf("CompleteRun: %v", err)
 		}
 		// Rerun once to record a human touch, then settle into finalState.
@@ -63,7 +64,7 @@ func TestDeleteJobRemovesAllRelatedRows(t *testing.T) {
 						BaseRef:    "main",
 						Patch:      []byte("patch2"),
 					},
-				}, endedAs(jobs.Failed), nil, nil); err != nil {
+				}, jobstest.EndedAs(jobs.Failed), nil, nil); err != nil {
 					t.Fatalf("CompleteRun(failed): %v", err)
 				}
 			} else {
@@ -188,7 +189,7 @@ func TestDeleteJobRejectsWorkingActiveRunsAndMissing(t *testing.T) {
 		}
 
 		// Once the running run finishes, the cancelled job can be deleted.
-		if _, _, err := store.CompleteRun(ctx, runstore.Completion{RunID: claim.Run.ID, Status: runs.Cancelled}, endedAs(jobs.Done), nil, nil); err != nil {
+		if _, _, err := store.CompleteRun(ctx, runstore.Completion{RunID: claim.Run.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Done), nil, nil); err != nil {
 			t.Fatal(err)
 		}
 		if err := store.DeleteJob(ctx, running.ID); err != nil {

@@ -30,10 +30,7 @@ func onMain(fake *forgetest.Forge, repo, commit string, files map[string]string)
 // as the runner whose hello is hello.
 func assignOn(t *testing.T, e *Engine, repo, name string, hello runnerv1.Hello) *runnerv1.RunRequest {
 	t.Helper()
-	job, _, err := e.Store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: repo, Title: "Title", Body: "THE REQUEST", Agent: "default", CreatedBy: "alice", SourceKey: "warm:" + t.Name() + ":" + name})
-	if err != nil {
-		t.Fatal(err)
-	}
+	job := newJob(t, e, jobstore.NewJob{Repo: repo, SourceKey: "warm:" + t.Name() + ":" + name})
 	queueRuns(t, e)
 	request, err := e.Assign(t.Context(), "runner-1", hello)
 	if err != nil || request == nil || request.JobID != job.ID {

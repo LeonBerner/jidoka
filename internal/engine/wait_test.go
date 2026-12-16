@@ -31,7 +31,7 @@ func sayHello(t *testing.T, e *Engine, runner string, hello runnerv1.Hello) {
 func occupy(t *testing.T, e *Engine, runner string, hello runnerv1.Hello) {
 	t.Helper()
 	sayHello(t, e, runner, hello)
-	held := newJob(t, e, "held by "+runner)
+	held := newJob(t, e, jobstore.NewJob{Source: "held by " + runner})
 	advance(t, e, held.ID)
 	if request, err := e.Assign(t.Context(), runner, hello); err != nil || request == nil || request.JobID != held.ID {
 		t.Fatalf("%s took %+v (err %v), want the run of %s", runner, request, err, held.ID)
@@ -41,7 +41,7 @@ func occupy(t *testing.T, e *Engine, runner string, hello runnerv1.Hello) {
 // waitingJob is a job of e whose workflow has queued its run.
 func waitingJob(t *testing.T, e *Engine) string {
 	t.Helper()
-	job := newJob(t, e, "waiting")
+	job := newJob(t, e, jobstore.NewJob{Source: "waiting"})
 	advance(t, e, job.ID)
 	return job.ID
 }
@@ -130,7 +130,7 @@ func TestWaitSaysWhatHoldsAQueuedJobBack(t *testing.T) {
 			pipeline.Steps[1].Run = "jidoka agent implement"
 			e.Factory.Pipelines["default"] = pipeline
 			judgedPull(e)
-			job := newJob(t, e, "judged")
+			job := newJob(t, e, jobstore.NewJob{Source: "judged"})
 			opened(t, e, assignRun(t, e))
 			advance(t, e, job.ID)
 			if run := queuedRun(t, e, job.ID); run.Head != "sha1" {
@@ -168,7 +168,7 @@ func TestWaitSaysWhatHoldsAQueuedJobBack(t *testing.T) {
 		}, []WaitReason{ProjectCap{jobstore.PlaceWait{Repo: "owner/repo", Cap: 1, Held: 1}}, RunnersBusy{Runners: []string{"runner-1"}}}},
 		{"it waits out the backoff of its retry", func(t *testing.T, e *Engine) string {
 			e.Factory.Pipelines["default"] = retryingPipeline("default", factory.Retry{RunFailed: every(1, time.Minute)})
-			job := newJob(t, e, "retried")
+			job := newJob(t, e, jobstore.NewJob{Source: "retried"})
 			failRun(t, e, assignRun(t, e))
 			sayHello(t, e, "runner-1", stepsRunner())
 			return job.ID

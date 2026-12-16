@@ -18,37 +18,27 @@ func capAt(e *Engine, limit int) {
 	}
 }
 
-// assignNext is the run e gives a runner of the steps harness now, or nil.
-func assignNext(t *testing.T, e *Engine) *runnerv1.RunRequest {
-	t.Helper()
-	request, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return request
-}
-
 // A job at its project's cap still has its merge gate run claimed, before an
 // older run of another job of the project, which waits for the place.
 func TestAMergeGateRunOfAJobAtItsProjectsCapIsClaimed(t *testing.T) {
 	e := newMergingEngine(t)
 	capAt(e, 1)
 	judgedPull(e)
-	holder := newJob(t, e, "api:holder")
+	holder := newJob(t, e, jobstore.NewJob{Source: "api:holder"})
 	first := assignRun(t, e)
 	if first.JobID != holder.ID {
 		t.Fatalf("the first run is of %s, want %s", first.JobID, holder.ID)
 	}
-	waiting := newJob(t, e, "api:waiting")
+	waiting := newJob(t, e, jobstore.NewJob{Source: "api:waiting"})
 	queueRuns(t, e)
 	opened(t, e, first)
 	queueRuns(t, e)
 
-	gate := assignNext(t, e)
+	gate := assign(t, e)
 	if gate == nil || gate.JobID != holder.ID || gate.HeadSHA != "sha1" {
 		t.Fatalf("assigned %+v, want the merge gate run of %s at sha1", gate, holder.ID)
 	}
-	if next := assignNext(t, e); next != nil {
+	if next := assign(t, e); next != nil {
 		t.Fatalf("assigned a run of %s, which waits for its project's place", next.JobID)
 	}
 	if run := queuedRun(t, e, waiting.ID); run.Status != runs.Queued {
@@ -64,13 +54,13 @@ func TestARunThatWaitsForItsProjectsCapFailsNamingIt(t *testing.T) {
 	capAt(e, 1)
 	now := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
 	clockAt(e, &now)
-	holder := newJob(t, e, "api:holder")
+	holder := newJob(t, e, jobstore.NewJob{Source: "api:holder"})
 	if run := assignRun(t, e); run.JobID != holder.ID {
 		t.Fatalf("the first run is of %s, want %s", run.JobID, holder.ID)
 	}
-	waiting := newJob(t, e, "api:waiting")
+	waiting := newJob(t, e, jobstore.NewJob{Source: "api:waiting"})
 	advance(t, e, waiting.ID)
-	if next := assignNext(t, e); next != nil {
+	if next := assign(t, e); next != nil {
 		t.Fatalf("assigned a run of %s past its project's cap", next.JobID)
 	}
 

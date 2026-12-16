@@ -37,7 +37,7 @@ func approved(head string) *runnerv1.Ship {
 func toMergeGateRun(t *testing.T, e *Engine) (*forgetest.Pull, jobstore.Job, *runnerv1.RunRequest) {
 	t.Helper()
 	pull := judgedPull(e)
-	job := newJob(t, e, "api")
+	job := newJob(t, e, jobstore.NewJob{})
 	opened(t, e, assignRun(t, e))
 	gate := assignRun(t, e)
 	if gate.HeadSHA != "sha1" {
@@ -51,9 +51,7 @@ func end(t *testing.T, e *Engine, run *runnerv1.RunRequest, report *runnerv1.Shi
 	t.Helper()
 	completion := succeed(runnerv1.OutcomeNoChange, "Left a pull request.")
 	completion.Ship = report
-	if err := e.Complete(t.Context(), run.RunID, completion); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, run.RunID, completion)
 }
 
 // watchOf is the watch a job keeps while it waits to merge, if it waits.
@@ -104,7 +102,7 @@ type runKind struct {
 var (
 	firstRun = runKind{"the run that opened the pull request", func(t *testing.T, e *Engine) (*forgetest.Pull, jobstore.Job, *runnerv1.RunRequest) {
 		pull := judgedPull(e)
-		job := newJob(t, e, "api")
+		job := newJob(t, e, jobstore.NewJob{})
 		return pull, job, assignRun(t, e)
 	}}
 	mergeGateRun = runKind{"the merge gate run", toMergeGateRun}
@@ -165,8 +163,13 @@ func TestMergeRuleOnlyAMergeGateRunHandsAPullRequestOver(t *testing.T) {
 					found.see("a merge gate run's hand-off that started a wait to merge", started && watch.Hold == "")
 					found.see("a hand-off from a run that is not the merge gate run", notMergeGateRun)
 					found.see("such a hand-off whose job then waited for a person", notMergeGateRun && jobOf(t, e, job.ID).State == jobs.PRReady)
-					found.see("a hand-off of another head, held", started && report.Head == "sha2" && watch.Hold != "")
-					found.see("a hand-off of no head, held", started && report.Head == "" && watch.Hold != "")
+					found.see("a hand-off of another head, held", started && report.Head == "sha2" && watch.Hold == ship.ErrHeadMoved.Error())
+					found.see("a hand-off of no head, held", started && report.Head == "" && watch.Hold == ship.ErrNoHead.Error())
+					if started && watch.Hold != "" {
+						if checkPRs(t, e); len(pull.Merged) != 0 {
+							t.Fatalf("%s: broken: %s merged %v, though its hand-off was held", mergeGateRule, name, pull.Merged)
+						}
+					}
 				}
 			}
 		}

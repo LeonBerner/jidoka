@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/forge"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/traces"
 )
 
@@ -38,7 +39,7 @@ func TestAStuckCollectorDoesNotDelayAMessage(t *testing.T) {
 		return nil
 	}
 
-	traced := newJob(t, e, "api")
+	traced := newJob(t, e, jobstore.NewJob{})
 	if _, err := e.Store.Cancel(t.Context(), traced.ID, "ana"); err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +80,7 @@ func TestAKindStopsClaimingAfterATransientFailure(t *testing.T) {
 	collector := &failingCollector{}
 	e.Traces = collector
 	for n := range deliveryPage + 10 {
-		job := newJob(t, e, fmt.Sprintf("api-%d", n))
+		job := newJob(t, e, jobstore.NewJob{Source: fmt.Sprintf("api-%d", n)})
 		if _, err := e.Store.Cancel(t.Context(), job.ID, "ana"); err != nil {
 			t.Fatal(err)
 		}

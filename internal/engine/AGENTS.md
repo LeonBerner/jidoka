@@ -100,7 +100,8 @@ pull request they open, and what runners and forges report.
   run its part of the pipeline (`runPart`), the head as `RunRequest.HeadSHA`, no checkpoint and
   none of the job's overrides, and refuses it when the pipeline no longer has one. `Complete`
   ignores a hand-off from any other run, holds one whose head is not the run's or that names
-  none, and drops a checkpoint a merge gate run sends (`merge_gate_test.go`). The watch a
+  none (`merge_rule_test.go`), and drops a checkpoint a merge gate run sends
+  (`merge_gate_test.go`). The watch a
   hand-off starts names the run's head whatever head the run reported, so a commit a person
   pushed while the run ran gets neither a merge nor a PR Steward run (`merge_rule_test.go`).
   `Complete` starts the linked jobs of only the trigger steps in the run's own part, so neither

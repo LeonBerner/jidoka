@@ -89,7 +89,6 @@ type daemon struct {
 	retryInterval     time.Duration
 	retryMaxBackoff   time.Duration
 	retryTimeout      time.Duration
-	retryMaxAttempts  int
 	// callTimeout bounds a heartbeat or a batch of events, and
 	// completeTimeout a completion, which can take the control plane longer.
 	callTimeout     time.Duration
@@ -286,14 +285,14 @@ func (d *daemon) report(ctx context.Context, events *spool, completion runnerv1.
 }
 
 // retry repeats work while the control plane is unreachable, using exponential
-// backoff with jitter within totalBudget (and optional retryMaxAttempts). Once
+// backoff with jitter within totalBudget. Once
 // ctx has ended it makes at most one attempt and gives up so the lease can
 // expire and the runner slot is freed.
 func (d *daemon) retry(ctx context.Context, attemptTimeout, totalBudget time.Duration, work func(context.Context) error) error {
 	deadline := time.Now().Add(totalBudget)
 	backoff := d.retryInterval
 	maxBackoff := max(d.retryMaxBackoff, backoff)
-	for attempt := 1; ; attempt++ {
+	for {
 		timeout := attemptTimeout
 		if remaining := time.Until(deadline); remaining > 0 && remaining < timeout {
 			timeout = remaining
@@ -302,9 +301,6 @@ func (d *daemon) retry(ctx context.Context, attemptTimeout, totalBudget time.Dur
 		err := work(call)
 		cancel()
 		if err == nil || !retryable(err) || ctx.Err() != nil {
-			return err
-		}
-		if d.retryMaxAttempts > 0 && attempt >= d.retryMaxAttempts {
 			return err
 		}
 		remaining := time.Until(deadline)

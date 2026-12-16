@@ -40,8 +40,9 @@ stores what the web app adds to them.
   what every other run carries out and `MergeGate` what the merge gate run carries out.
   `WithOverride` leaves the merge gate run's steps as the factory says (`merge_test.go`).
 - A pipeline's `retry:` block (`Pipeline.Retry`, `retry.go`) holds what its YAML says, field by
-  field after `extends`: a field it leaves out is nil, and the engine fills in the default.
-  `retries` is from 0 to `MaxRetries` and `backoff` from 0s to an hour (`retry_test.go`).
+  field after `extends`: a field it leaves out is nil, and the engine fills in the default
+  (`retry_test.go`). `retries` is from 0 to `MaxRetries` and `backoff` from 0s to an hour
+  (`load_errors_test.go`).
 - Every run carries `agents/`, `prompts/`, `scripts/` and `skills/` with one project overlay
   applied, so together with every overlay they stay under 4 MiB.
 - Each folder in `skills/` is a skill, with files at any depth. A factory loads only when each

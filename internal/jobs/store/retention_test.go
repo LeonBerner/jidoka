@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 	"github.com/LeonBerner/jidoka/internal/runs"
 
@@ -62,7 +63,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 					Status:     runs.Failed,
 					FailedStep: "review",
 					Checkpoint: testCheckpoint("review"),
-				}, endedAs(jobs.Failed), nil, nil); err != nil {
+				}, jobstest.EndedAs(jobs.Failed), nil, nil); err != nil {
 					t.Fatal(err)
 				}
 
@@ -76,7 +77,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 					RunID:  run2.ID,
 					Status: runs.Succeeded,
 					Report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: "Done"},
-				}, runEnd{State: tc.finalState, PRNumber: 12}.ended(), nil, nil); err != nil {
+				}, jobstest.RunEnd{State: tc.finalState, PRNumber: 12}.Ended(), nil, nil); err != nil {
 					t.Fatal(err)
 				}
 				assertCheckpointExists(t, store, run1.ID, false)
@@ -111,7 +112,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 		if _, _, err := store.CompleteRun(ctx, runstore.Completion{
 			RunID:  resumed.ID,
 			Status: runs.Cancelled,
-		}, endedAs(jobs.Working), nil, nil); err != nil {
+		}, jobstest.EndedAs(jobs.Working), nil, nil); err != nil {
 			t.Fatal(err)
 		}
 		assertCheckpointExists(t, store, gateRun.ID, true)
@@ -130,7 +131,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 		if _, _, err := store.CompleteRun(ctx, runstore.Completion{
 			RunID:  retryRun.ID,
 			Status: runs.Succeeded,
-		}, endedAs(jobs.Done), nil, nil); err != nil {
+		}, jobstest.EndedAs(jobs.Done), nil, nil); err != nil {
 			t.Fatal(err)
 		}
 		assertCheckpointExists(t, store, gateRun.ID, false)
@@ -164,7 +165,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 			Status:     runs.Failed,
 			FailedStep: "deploy",
 			Checkpoint: testCheckpoint("deploy"),
-		}, endedAs(jobs.Failed), nil, nil); err != nil {
+		}, jobstest.EndedAs(jobs.Failed), nil, nil); err != nil {
 			t.Fatal(err)
 		}
 		assertCheckpointExists(t, store, gate2Run.ID, false)
@@ -219,7 +220,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 				Status:     runs.Failed,
 				FailedStep: "review",
 				Checkpoint: testCheckpoint("review"),
-			}, endedAs(jobs.Failed), nil, nil); err != nil {
+			}, jobstest.EndedAs(jobs.Failed), nil, nil); err != nil {
 				t.Fatal(err)
 			}
 			assertCheckpointExists(t, store, claim.Run.ID, true)
@@ -240,7 +241,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 				Status:     runs.Failed,
 				FailedStep: "merge-gate",
 				Checkpoint: testCheckpoint("merge-gate"),
-			}, endedAsPR(jobs.Failed, 77), nil, nil); err != nil {
+			}, jobstest.EndedAsPR(jobs.Failed, 77), nil, nil); err != nil {
 				t.Fatal(err)
 			}
 			assertCheckpointExists(t, store, claim.Run.ID, true)
@@ -290,20 +291,20 @@ func TestRetentionPrunesBlobsAndKeepsActiveJobs(t *testing.T) {
 		tokens := int64(500)
 		cost := 0.25
 		// A runner cannot report a lost runner: it stops, and the job decides it was lost.
-		reportStatus, ended := runStatus, endedAs(jobs.Failed)
+		reportStatus, ended := runStatus, jobstest.EndedAs(jobs.Failed)
 		if runStatus == runs.Interrupted {
 			reportStatus = runs.Cancelled
 		}
 		switch jobState {
 		case jobs.Done, jobs.Failed, jobs.Working:
-			ended = endedAs(jobState)
+			ended = jobstest.EndedAs(jobState)
 		case jobs.PRReady:
-			ended = endedAsPR(jobState, 10)
+			ended = jobstest.EndedAsPR(jobState, 10)
 		case jobs.Waiting:
-			ended = endedAs(jobs.Waiting)
+			ended = jobstest.EndedAs(jobs.Waiting)
 			ended.Gate = &jobs.Pause{Step: gate.Step, Message: gate.Message}
 		case jobs.Cancelled:
-			ended = endedAs(jobs.Failed)
+			ended = jobstest.EndedAs(jobs.Failed)
 			// Cancelling the job stops its running run, which then ends cancelled.
 			if _, err := store.Cancel(ctx, job.ID, "alice"); err != nil {
 				t.Fatalf("Cancel(%s): %v", key, err)
@@ -520,10 +521,10 @@ func TestRetentionEmptiesOldSnapshotsButEachJobsNewest(t *testing.T) {
 		}
 		return job
 	}
-	finished := ended("finished", endedAs(jobs.Done))
-	inReview := ended("in-review", endedAsPR(jobs.PRReady, 7))
+	finished := ended("finished", jobstest.EndedAs(jobs.Done))
+	inReview := ended("in-review", jobstest.EndedAsPR(jobs.PRReady, 7))
 	now = base.Add(20 * 24 * time.Hour)
-	recent := ended("recent", endedAs(jobs.Done))
+	recent := ended("recent", jobstest.EndedAs(jobs.Done))
 	logs := map[string][]sqlitedb.JobEvent{}
 	for _, job := range []Job{finished, inReview, recent} {
 		events, err := store.pool.ListJobEvents(ctx, job.ID)

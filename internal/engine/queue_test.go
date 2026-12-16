@@ -97,7 +97,7 @@ func TestAJobFailsWhenNoRunnerTakesItsRunInTime(t *testing.T) {
 			if test.busy {
 				occupy(t, e, "runner-1", *test.runner)
 			}
-			job := newJob(t, e, "api")
+			job := newJob(t, e, jobstore.NewJob{})
 			advance(t, e, job.ID)
 			deadline := queuedRun(t, e, job.ID).QueueTimeoutAt
 			if want := now.Add(30 * time.Minute); deadline == nil || !deadline.Equal(want) {
@@ -143,7 +143,7 @@ func TestARunClaimedJustBeforeItsQueueTimeoutRunsOn(t *testing.T) {
 	e.Factory.Pipelines["default"] = withQueueTimeout(testPipeline(), 30*time.Minute)
 	now := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
 	clockAt(e, &now)
-	job := newJob(t, e, "api")
+	job := newJob(t, e, jobstore.NewJob{})
 	advance(t, e, job.ID)
 	run := queuedRun(t, e, job.ID)
 
@@ -160,9 +160,7 @@ func TestARunClaimedJustBeforeItsQueueTimeoutRunsOn(t *testing.T) {
 	if got := state(t, e, job.ID); got != jobs.Working {
 		t.Fatalf("job = %s, want working", got)
 	}
-	if err := e.Complete(t.Context(), request.RunID, succeed(runnerv1.OutcomeNoChange, "Done.")); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, request.RunID, succeed(runnerv1.OutcomeNoChange, "Done."))
 	if got := state(t, e, job.ID); got != jobs.Done {
 		t.Fatalf("job = %s, want done", got)
 	}
@@ -178,7 +176,7 @@ func TestAClaimAndAQueueTimeoutAtOnceHaveOneWinner(t *testing.T) {
 	clockAt(e, &now)
 	outcomes := map[string]int{}
 	for i := range 20 {
-		job := newJob(t, e, fmt.Sprint("api-", i))
+		job := newJob(t, e, jobstore.NewJob{Source: fmt.Sprint("api-", i)})
 		advance(t, e, job.ID)
 		now = queuedRun(t, e, job.ID).QueueTimeoutAt.Add(time.Second)
 		var request *runnerv1.RunRequest
@@ -196,9 +194,7 @@ func TestAClaimAndAQueueTimeoutAtOnceHaveOneWinner(t *testing.T) {
 		switch {
 		case request != nil && request.RunID == run.ID && run.Status == runs.Running && got == jobs.Working:
 			outcomes["claimed"]++
-			if err := e.Complete(t.Context(), request.RunID, succeed(runnerv1.OutcomeNoChange, "Done.")); err != nil {
-				t.Fatal(err)
-			}
+			complete(t, e, request.RunID, succeed(runnerv1.OutcomeNoChange, "Done."))
 		case request == nil && run.Status == runs.Cancelled && got == jobs.Failed:
 			outcomes["timed out"]++
 		default:
@@ -218,22 +214,20 @@ func TestEveryKindOfRunHasAQueueTimeout(t *testing.T) {
 		queue func(t *testing.T, e *Engine, now *time.Time) string
 	}{
 		{"a first run", func(t *testing.T, e *Engine, _ *time.Time) string {
-			job := newJob(t, e, "api")
+			job := newJob(t, e, jobstore.NewJob{})
 			advance(t, e, job.ID)
 			return job.ID
 		}},
 		{"a retry after a lost runner", func(t *testing.T, e *Engine, now *time.Time) string {
-			job := newJob(t, e, "api")
+			job := newJob(t, e, jobstore.NewJob{})
 			loseRunner(t, e, assignRun(t, e))
 			*now = jobOf(t, e, job.ID).RetryAt.Add(time.Second)
 			advance(t, e, job.ID)
 			return job.ID
 		}},
 		{"a rerun", func(t *testing.T, e *Engine, _ *time.Time) string {
-			job := newJob(t, e, "api")
-			if err := e.Complete(t.Context(), assignRun(t, e).RunID, succeed(runnerv1.OutcomeNoChange, "Done.")); err != nil {
-				t.Fatal(err)
-			}
+			job := newJob(t, e, jobstore.NewJob{})
+			complete(t, e, assignRun(t, e).RunID, succeed(runnerv1.OutcomeNoChange, "Done."))
 			if _, err := e.Store.Rerun(t.Context(), job.ID, "alice"); err != nil {
 				t.Fatal(err)
 			}
@@ -241,11 +235,9 @@ func TestEveryKindOfRunHasAQueueTimeout(t *testing.T) {
 			return job.ID
 		}},
 		{"a resumed run", func(t *testing.T, e *Engine, _ *time.Time) string {
-			job := newJob(t, e, "api")
+			job := newJob(t, e, jobstore.NewJob{})
 			failed := runnerv1.Completion{State: string(runs.Failed), Error: "exit 1", FailedStep: "work", Checkpoint: &runnerv1.Checkpoint{FailedStep: "work", HeadSHA: "abc123", BaseRef: "origin/main"}}
-			if err := e.Complete(t.Context(), assignRun(t, e).RunID, failed); err != nil {
-				t.Fatal(err)
-			}
+			complete(t, e, assignRun(t, e).RunID, failed)
 			if _, err := e.Store.RerunFromStep(t.Context(), job.ID, "alice", "work"); err != nil {
 				t.Fatal(err)
 			}
@@ -258,7 +250,7 @@ func TestEveryKindOfRunHasAQueueTimeout(t *testing.T) {
 		{"a merge gate run", func(t *testing.T, e *Engine, _ *time.Time) string {
 			e.Factory.Pipelines["default"] = withQueueTimeout(mergingPipeline(), 30*time.Minute)
 			judgedPull(e)
-			job := newJob(t, e, "api")
+			job := newJob(t, e, jobstore.NewJob{})
 			opened(t, e, assignRun(t, e))
 			advance(t, e, job.ID)
 			if run := queuedRun(t, e, job.ID); run.Head != "sha1" {
@@ -297,10 +289,7 @@ func TestAQueueTimeoutComesFromThePipelineOrTheInstall(t *testing.T) {
 	clockAt(e, &now)
 	waitsFor := func(pipeline, key string) time.Duration {
 		t.Helper()
-		job, _, err := e.Store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "owner/repo", Title: "Title", Body: "THE REQUEST", Agent: pipeline, CreatedBy: "alice", SourceKey: "api:" + key})
-		if err != nil {
-			t.Fatal(err)
-		}
+		job := newJob(t, e, jobstore.NewJob{Agent: pipeline, SourceKey: "api:" + key})
 		advance(t, e, job.ID)
 		run := queuedRun(t, e, job.ID)
 		if run.QueueTimeoutAt == nil {
@@ -314,7 +303,7 @@ func TestAQueueTimeoutComesFromThePipelineOrTheInstall(t *testing.T) {
 	if got := waitsFor("quick", "pipeline"); got != 10*time.Minute {
 		t.Errorf("a run of a pipeline with queue_timeout: 10m waits %s", got)
 	}
-	queued := newJob(t, e, "before-reload")
+	queued := newJob(t, e, jobstore.NewJob{Source: "before-reload"})
 	advance(t, e, queued.ID)
 	e.Reload(e.Factory, e.RunTimeout, 0, e.Handle, e.AutoMerge, e.StewardRetries, e.Forges)
 	if got := waitsFor("default", "unlimited"); got != 0 {
@@ -330,7 +319,7 @@ func TestARunWithNoQueueTimeoutWaitsAsLongAsItTakes(t *testing.T) {
 	e := newEngine(t)
 	now := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
 	clockAt(e, &now)
-	job := newJob(t, e, "api")
+	job := newJob(t, e, jobstore.NewJob{})
 	advance(t, e, job.ID)
 	now = now.AddDate(1, 0, 0)
 	advance(t, e, job.ID)

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
 	"github.com/LeonBerner/jidoka/internal/runs"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
@@ -242,12 +243,12 @@ func TestResumedRunCheckpointRetentionByCompletionStatus(t *testing.T) {
 
 			// A run that succeeded leaves its job working when a person replied
 			// during the run: the job would be pr_ready, and goes back to work.
-			ended := endedAs(jobs.Working)
+			ended := jobstest.EndedAs(jobs.Working)
 			if tc.status == runs.Succeeded {
 				if _, err := store.Reply(t.Context(), job.ID, "bob", []jobs.Comment{{Body: "Follow up"}}); err != nil {
 					t.Fatalf("Reply: %v", err)
 				}
-				ended = endedAs(jobs.PRReady)
+				ended = jobstest.EndedAs(jobs.PRReady)
 			}
 			updated, transitioned, err := store.CompleteRun(t.Context(), runstore.Completion{
 				RunID:  run2.ID,
@@ -298,7 +299,7 @@ func TestResumedRunCheckpointRetentionByCompletionStatus(t *testing.T) {
 		if err != nil || len(expired) != 1 || expired[0].JobID != job.ID {
 			t.Fatalf("Expired = (%v, %v), want the run of %s", expired, err, job.ID)
 		}
-		if _, _, err := store.ExpireLease(t.Context(), expired[0].ID, jobs.RunEnded{Retry: retrying}); err != nil {
+		if _, _, err := store.ExpireLease(t.Context(), expired[0].ID, jobs.RunEnded{Retry: jobstest.Retrying}); err != nil {
 			t.Fatal(err)
 		}
 

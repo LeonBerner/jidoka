@@ -49,14 +49,14 @@ func handedOverOn(t *testing.T, e *Engine, autoMerge bool, request *runnerv1.Shi
 		Checks: []forge.Check{{Name: "test", State: forge.CheckPending}},
 	}
 	fakeForge(e).SetPull("owner/repo", pull)
-	job := newJob(t, e, "api")
+	job := newJob(t, e, jobstore.NewJob{})
 	run := assignRun(t, e)
 	completion := succeed(runnerv1.OutcomeNoChange, "Merges once its checks pass: https://github.com/owner/repo/pull/42")
 	completion.Ship = request
 	if e.Factory.Pipelines["default"].MergeGateRun != "" {
 		handOver(t, e, run, completion)
-	} else if err := e.Complete(t.Context(), run.RunID, completion); err != nil {
-		t.Fatal(err)
+	} else {
+		complete(t, e, run.RunID, completion)
 	}
 	// Reading the head the merge gate run judges is not a look at the pull
 	// request's checks, so the test counts looks from here.
@@ -68,16 +68,12 @@ func handedOverOn(t *testing.T, e *Engine, autoMerge bool, request *runnerv1.Shi
 // merge gate run to a runner and ends it with completion.
 func handOver(t *testing.T, e *Engine, run *runnerv1.RunRequest, completion runnerv1.Completion) *runnerv1.RunRequest {
 	t.Helper()
-	if err := e.Complete(t.Context(), run.RunID, succeed(runnerv1.OutcomeNoChange, "Opened a pull request.")); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, run.RunID, succeed(runnerv1.OutcomeNoChange, "Opened a pull request."))
 	gate := assignRun(t, e)
 	if gate.HeadSHA == "" {
 		t.Fatalf("run %s is not a merge gate run: %+v", gate.RunID, gate)
 	}
-	if err := e.Complete(t.Context(), gate.RunID, completion); err != nil {
-		t.Fatal(err)
-	}
+	complete(t, e, gate.RunID, completion)
 	return gate
 }
 
@@ -770,7 +766,7 @@ func TestPRStewardPreservesRetryCapAcrossControlPlaneRestart(t *testing.T) {
 	runs1 := runstore.New(store1DB)
 	store1 := jobstore.New(store1DB, runs1)
 	e1 := makeEngine(store1, runs1)
-	job := newJob(t, e1, "api")
+	job := newJob(t, e1, jobstore.NewJob{})
 	github.SetPR("owner/repo", job.Branch(), &forge.PR{Number: 42})
 	run1 := assignRun(t, e1)
 	c1 := succeed(runnerv1.OutcomeNoChange, "Opened PR")
@@ -872,36 +868,26 @@ func TestPRStewardDefersWhenSameScheduleJobIsWorking(t *testing.T) {
 	}
 	fakeForge(e).SetPull("owner/repo", pull)
 
-	first, created, err := e.Store.CreateJob(t.Context(), jobstore.NewJob{
+	first := newJob(t, e, jobstore.NewJob{
 		Source:    "schedule:nightly",
-		Repo:      "owner/repo",
 		Title:     "Nightly 1",
 		Body:      "Do nightly work",
-		Agent:     "default",
 		CreatedBy: "schedule",
 		SourceKey: "sched:nightly:1",
 	})
-	if err != nil || !created {
-		t.Fatalf("create first schedule job: created=%v err=%v", created, err)
-	}
 	run := assignRun(t, e)
 	completion := succeed(runnerv1.OutcomeNoChange, "Merges once its checks pass: https://github.com/owner/repo/pull/42")
 	completion.Ship = &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"}
 	handOver(t, e, run, completion)
 
 	// Start a newer working job on the same schedule.
-	second, created, err := e.Store.CreateJob(t.Context(), jobstore.NewJob{
+	second := newJob(t, e, jobstore.NewJob{
 		Source:    "schedule:nightly",
-		Repo:      "owner/repo",
 		Title:     "Nightly 2",
 		Body:      "Do nightly work again",
-		Agent:     "default",
 		CreatedBy: "schedule",
 		SourceKey: "sched:nightly:2",
 	})
-	if err != nil || !created {
-		t.Fatalf("create second schedule job: created=%v err=%v", created, err)
-	}
 
 	// A look at the PR defers cleanly without error or failing the job.
 	checkPRs(t, e)

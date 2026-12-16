@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
 	"github.com/LeonBerner/jidoka/internal/runs"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
@@ -133,7 +134,7 @@ func TestApproveGateResumesWithCheckpointAndResetsRetries(t *testing.T) {
 
 	// A lost runner before the gate counts a retry.
 	claim0 := claimRun(t, store, job)
-	if _, _, err := store.CompleteRun(ctx, runstore.Completion{RunID: claim0.Run.ID, Status: runs.Cancelled}, endedAs(jobs.Working), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(ctx, runstore.Completion{RunID: claim0.Run.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Working), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -366,7 +367,7 @@ func TestWaitingIncludedInActiveUniqueIndexes(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := store.Apply(ctx, prJob.ID, endedAsPR(jobs.PRReady, 9)); err != nil {
+		if _, _, err := store.Apply(ctx, prJob.ID, jobstest.EndedAsPR(jobs.PRReady, 9)); err != nil {
 			t.Fatal(err)
 		}
 		waitingReq := request("sched:waiting")
@@ -470,7 +471,7 @@ func TestConcurrentApproveAndExpireSingleWinner(t *testing.T) {
 func finishJob(t *testing.T, store *Store, job Job, status runs.State, state jobs.State) {
 	t.Helper()
 	claim := claimRun(t, store, job)
-	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: status}, endedAs(state), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: status}, jobstest.EndedAs(state), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -555,7 +556,7 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 		updated, transitioned, err := store.CompleteRun(ctx, runstore.Completion{
 			RunID:  resumedRun.ID,
 			Status: runs.Succeeded,
-		}, endedAsPR(jobs.PRReady, 42), nil, nil)
+		}, jobstest.EndedAsPR(jobs.PRReady, 42), nil, nil)
 		if err != nil || !transitioned {
 			t.Fatalf("CompleteRun = (%+v, %v, %v)", updated, transitioned, err)
 		}
@@ -648,7 +649,7 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 			updated, transitioned, err := store.CompleteRun(ctx, runstore.Completion{
 				RunID:  run.ID,
 				Status: reportStatus,
-			}, endedAs(jobs.Working), nil, nil)
+			}, jobstest.EndedAs(jobs.Working), nil, nil)
 			if err != nil || !transitioned {
 				t.Fatalf("attempt %d CompleteRun(%s) = (%+v, %v, %v)", i, reportStatus, updated, transitioned, err)
 			}

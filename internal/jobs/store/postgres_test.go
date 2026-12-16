@@ -12,6 +12,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
@@ -261,7 +262,7 @@ func TestConcurrentScheduleContentionInReplyAndStewardRequeue(t *testing.T) {
 			if err != nil || !created {
 				t.Fatalf("iter %d: create first: created=%v err=%v", i, created, err)
 			}
-			if _, _, err := store.Apply(ctx, first.ID, endedAsPR(jobs.PRReady, 100+i)); err != nil {
+			if _, _, err := store.Apply(ctx, first.ID, jobstest.EndedAsPR(jobs.PRReady, 100+i)); err != nil {
 				t.Fatal(err)
 			}
 
@@ -315,11 +316,11 @@ func TestConcurrentScheduleContentionInReplyAndStewardRequeue(t *testing.T) {
 			if err != nil || !created {
 				t.Fatalf("iter %d: create first: created=%v err=%v", i, created, err)
 			}
-			if _, _, err := store.Apply(ctx, first.ID, runEnd{
+			if _, _, err := store.Apply(ctx, first.ID, jobstest.RunEnd{
 				State:    jobs.PRReady,
 				PRNumber: 200 + i,
 				Shipping: `{"head":"sha1"}`,
-			}.ended()); err != nil {
+			}.Ended()); err != nil {
 				t.Fatal(err)
 			}
 			listed, err := store.Job(ctx, first.ID)
