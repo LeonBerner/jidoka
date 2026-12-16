@@ -41,13 +41,11 @@ const (
 type WarmSnapshots struct {
 	path     string
 	template string
+	builds   runner.WarmBuilds
 
 	mu sync.Mutex
 	// kept is the warm workspace of each project, by repository.
 	kept map[string]warmSnapshot
-	// building holds a project's only place to build, so two runs build a
-	// key once.
-	building map[string]chan struct{}
 	// runs counts the runs going from each snapshot, by ID.
 	runs map[string]int
 	// retired are the snapshots to delete once no run goes from them.
@@ -73,7 +71,7 @@ func OpenWarmSnapshots(dataDirectory, template string) (*WarmSnapshots, error) {
 	}
 	warm := &WarmSnapshots{
 		path: filepath.Join(dataDirectory, warmIndexFile), template: template,
-		building: map[string]chan struct{}{}, runs: map[string]int{}, retired: map[string]bool{},
+		runs: map[string]int{}, retired: map[string]bool{},
 	}
 	body, err := os.ReadFile(warm.path)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -166,23 +164,6 @@ func (w *WarmSnapshots) holds(snapshot string) bool {
 	return w.runs[snapshot] > 0
 }
 
-// lock waits for the project's only place to build, while ctx lasts.
-func (w *WarmSnapshots) lock(ctx context.Context, project string) (unlock func(), err error) {
-	w.mu.Lock()
-	place := w.building[project]
-	if place == nil {
-		place = make(chan struct{}, 1)
-		w.building[project] = place
-	}
-	w.mu.Unlock()
-	select {
-	case place <- struct{}{}:
-		return func() { <-place }, nil
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	}
-}
-
 // warmStart is how a run starts: what it says of its warm workspace, and the
 // snapshot its sandbox is created from, or "" for the template.
 type warmStart struct {
@@ -191,58 +172,35 @@ type warmStart struct {
 	secrets  []string
 }
 
-// cold makes the run start from the template, and says why.
-func (s *warmStart) cold(reason string) {
-	s.WarmStart = runner.WarmStart{Key: s.Key, Outcome: runnerv1.WarmCold, Reason: runnerv1.MaskSecrets(reason, s.secrets...)}
-	s.snapshot = ""
-}
-
 // startWarm finds the snapshot a run with Warm starts from, and builds it
 // first when the runner keeps none for the key. It never fails the run: one
 // whose warm workspace cannot be built starts from the template, cold. The
 // caller releases the snapshot once the run ends.
 func (c Connector) startWarm(ctx context.Context, request runnerv1.RunRequest, token string, timeout time.Duration) warmStart {
-	if request.Warm == nil {
-		return warmStart{}
+	start := warmStart{secrets: []string{token}}
+	var builds *runner.WarmBuilds
+	if c.Warm != nil {
+		builds = &c.Warm.builds
 	}
-	start := warmStart{WarmStart: runner.WarmStart{Key: request.Warm.Key}, secrets: []string{token}}
-	switch {
-	case c.Warm == nil:
-		start.cold("this runner keeps no warm workspaces")
-		return start
-	case !runnerv1.ValidWarmKey(request.Warm.Key):
-		start.cold("its key is not a SHA-256")
-		return start
+	find := func(context.Context) (string, runner.WarmMeta, bool, error) {
+		kept, ok := c.Warm.take(request.Repository, request.Warm.Key)
+		return kept.Snapshot, kept.WarmMeta, ok, nil
 	}
-	use := func(kept warmSnapshot, outcome runnerv1.WarmOutcome) warmStart {
-		start.Outcome, start.Branch, start.Commit, start.snapshot = outcome, kept.Branch, kept.Commit, kept.Snapshot
-		return start
-	}
-	if kept, ok := c.Warm.take(request.Repository, request.Warm.Key); ok {
-		return use(kept, runnerv1.WarmHit)
-	}
-	began := time.Now()
-	unlock, err := c.Warm.lock(ctx, request.Repository)
-	if err != nil {
-		start.cold(err.Error())
-		return start
-	}
-	defer unlock()
-	// Another run may have built the key while this one waited.
-	if kept, ok := c.Warm.take(request.Repository, request.Warm.Key); ok {
-		return use(kept, runnerv1.WarmHit)
-	}
-	built, err := c.buildWarm(ctx, request, token, timeout)
-	if err != nil {
-		start.cold(err.Error())
-		return start
-	}
-	if replaced := c.Warm.keep(request.Repository, built); replaced != "" {
-		c.deleteSnapshot(replaced)
-	}
-	kept, _ := c.Warm.take(request.Repository, request.Warm.Key)
-	start.Took = time.Since(began)
-	return use(kept, runnerv1.WarmBuilt)
+	start.WarmStart, start.snapshot = runner.StartKept(ctx, builds, request, start.secrets, runner.KeptWarm[string]{
+		Find: find,
+		Build: func(ctx context.Context) (string, runner.WarmMeta, error) {
+			built, err := c.buildWarm(ctx, request, token, timeout)
+			if err != nil {
+				return "", runner.WarmMeta{}, err
+			}
+			if replaced := c.Warm.keep(request.Repository, built); replaced != "" {
+				c.deleteSnapshot(replaced)
+			}
+			snapshot, meta, _, err := find(ctx)
+			return snapshot, meta, err
+		},
+	})
+	return start
 }
 
 // buildWarm runs the setup in a sandbox of its own, created and networked as

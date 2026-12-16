@@ -56,12 +56,13 @@ The runner daemon, and the local, Docker, Kubernetes and E2B ways it runs a run.
   too when it is free.
 - A completion carries everything the run reported, with the tokens and cost of its stages
   added up (`TestACompletionCarriesEverythingTheRunReported`).
-- With `warm_workspaces`, a local or Docker runner holds a `runner.WarmStore` and an E2B runner
-  `e2brunner.WarmSnapshots`, and the hello says so
+- With `warm_workspaces`, a local or Docker runner holds a `runner.WarmStore`, a Kubernetes runner
+  `kuberunner.WarmImages` and an E2B runner `e2brunner.WarmSnapshots`, and the hello says so
   (`TestTheHelloSaysWhetherTheRunnerKeepsWarmWorkspaces`). A setup runs in the run's own
   isolation with none of its secrets: a local one in the run's seat, its sandbox and user, with
   only `environmentAllowlist`, and a Docker one in a container of the run's image with no forge
-  token and nothing of `env`. An E2B one is in [internal/e2brunner](../e2brunner/AGENTS.md). Two runs of a new key build it once (`TestConformance`).
+  token and nothing of `env`. The others are in
+  [internal/kuberunner](../kuberunner/AGENTS.md) and [internal/e2brunner](../e2brunner/AGENTS.md). Two runs of a new key build it once (`TestConformance`).
   `jidoka runner check` reports the store's size.
 
 ## Tests

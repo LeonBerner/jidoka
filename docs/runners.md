@@ -532,20 +532,20 @@ a hop limit of 1 also keeps containers on a bridge from reading the metadata ser
 
 ## Warm workspaces
 
-A local, Docker or E2B runner can keep each project's warm workspace: the workspace and home that
-the project's setup left at the default branch. Each later run of the project starts from a copy of
-it, with the clone and the installed dependencies in place. `jidoka checkout` then fetches instead
-of cloning, and the agent's first install finds everything there. Turn it on in `runner.yaml`:
+A runner can keep each project's warm workspace: the workspace and home that the project's setup
+left at the default branch. Each later run of the project starts from a copy of it, with the clone
+and the installed dependencies in place. `jidoka checkout` then fetches instead of cloning, and
+the agent's first install finds everything there. Turn it on in `runner.yaml`:
 
 ```yaml
 warm_workspaces: true
 ```
 
 It is off by default, because a warm workspace takes as much disk as the project's clone and
-dependencies. The runner keeps one for each project in `data_directory/warm/`, and
-`jidoka runner check` prints how much they take. An E2B runner keeps them
-[as snapshots on E2B](#warm-workspaces-on-e2b). A Kubernetes runner keeps none yet, and refuses
-`warm_workspaces`.
+dependencies. A local or Docker runner keeps one for each project in `data_directory/warm/`, and
+`jidoka runner check` prints how much they take. A Kubernetes runner keeps them
+[as images](#warm-workspaces-on-kubernetes), and an E2B runner
+[as snapshots](#warm-workspaces-on-e2b).
 
 A project declares its setup in `.jidoka/setup.yaml` on its default branch:
 
@@ -602,6 +602,48 @@ A Docker runner keeps the warm workspaces of each image apart, by the image's na
 you change the image, the runner builds again, and removes the old image's warm workspaces when it
 next starts. A local runner keeps one set. After you upgrade a tool the setup uses, such as
 Node.js, remove `data_directory/warm/` so that the next runs build again.
+
+### Warm workspaces on Kubernetes
+
+A Kubernetes runner keeps a warm workspace as an image, since its Jobs share no disk and every
+cluster can pull one. Name a repository for them:
+
+```yaml
+warm_workspaces: true
+kubernetes:
+  warm_repository: registry.example.com/jidoka-warm
+  volume_size: 4Gi
+```
+
+1. The runner creates a Job for the setup, under gVisor and behind the egress proxy as a run's is.
+   One container clones the repository with the run's token, or with `GH_TOKEN` from the Secret.
+   The setup runs in the next container, which gets neither the token nor anything of `env` or
+   `credentials`.
+2. The runner reads what the setup left out of the Pod and pushes it as it reads: the runner image
+   with one more layer. It stores none of it on its own disk.
+3. A run's Pod first runs that image in a container that copies the workspace and home into the
+   run's own volumes, before any credential enters the Pod. The other containers run the runner
+   image as always.
+
+The runner needs to pull and push in `warm_repository` and to pull the runner image. It signs in as
+`docker` does, from `config.json` in `DOCKER_CONFIG` or `~/.docker`. For a runner in the cluster,
+mount a Secret that holds one and set `DOCKER_CONFIG` to its directory. The nodes need to pull from
+the repository, as they pull the runner image. Use a repository in the same registry as the runner
+image if you can: the registry then shares the runner image's layers, and the runner does not copy
+them.
+
+`volume_size` limits the workspace and the home each, to 2 GiB unless you set it. Raise it when a
+project's dependencies need more. A setup that outgrows it leaves the run cold.
+
+The image's tag is a hash of the runner image and the key, so a new runner image or a new key
+builds again. Runners that share a repository and a runner image share what they built. The runner
+deletes no image, so set a retention rule on the repository. A run whose image is gone, or that its
+node cannot pull, starts cold. Runs go to nodes of the architecture the setup ran on.
+
+Keep `warm_repository` private and let only the runner push to it. An image holds the project's
+source, and a run starts from whatever the tag holds.
+
+Jidoka has not yet built or pulled a warm workspace's image on a real cluster.
 
 ### Warm workspaces on E2B
 

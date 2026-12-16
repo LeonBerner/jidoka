@@ -216,8 +216,13 @@ run starts from. The setup runs with no forge token and nothing of `runner.yaml`
 Whoever can push to the default branch chooses what the setup runs, as they choose the code each
 run builds. An E2B runner clones in the sandbox the setup then runs in. The process that holds
 the clone's token ends before the setup starts, no file holds the token, and the snapshot the
-runner keeps leaves out the sandbox's memory. A dependency that the setup installs is in every
-later run of the project until the key changes, so protect the default branch.
+runner keeps leaves out the sandbox's memory. A Kubernetes runner clones in a container of its
+own, pushes the result as an image and starts runs from it, so whoever can push to
+`kubernetes.warm_repository` also chooses what they start from. Its setup goes through the
+cluster's egress proxy, which cannot tell it from a run: a setup that sends a credential's
+placeholder to that credential's hosts can use it, but never sees its value. A dependency that
+the setup installs is in every later run of the project until the key changes, so protect the
+default branch.
 
 #### The local sandbox
 

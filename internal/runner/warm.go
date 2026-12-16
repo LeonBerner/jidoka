@@ -128,6 +128,12 @@ type WarmStart struct {
 	Reason string
 }
 
+// Cold is how the run starts when it gets no warm workspace after all: empty,
+// for reason, which shows none of secrets.
+func (w WarmStart) Cold(reason string, secrets ...string) WarmStart {
+	return WarmStart{Key: w.Key, Outcome: runnerv1.WarmCold, Reason: runnerv1.MaskSecrets(reason, secrets...)}
+}
+
 // Line is what a run shows of how it started, first in its first step's
 // output, such as "Warm workspace 3f2a91c from main@1a2b3c4 (built in 2m10s)".
 // It is empty for a run without Warm.
@@ -161,10 +167,7 @@ func (s *WarmStore) Start(ctx context.Context, request runnerv1.RunRequest, root
 		return WarmStart{}
 	}
 	start := WarmStart{Key: warm.Key}
-	cold := func(reason string) WarmStart {
-		start.Outcome, start.Reason = runnerv1.WarmCold, runnerv1.MaskSecrets(reason, build.Secrets...)
-		return start
-	}
+	cold := func(reason string) WarmStart { return start.Cold(reason, build.Secrets...) }
 	targets := []string{filepath.Join(root, "workspace"), filepath.Join(root, "home")}
 	for _, target := range targets {
 		if err := os.MkdirAll(target, 0o700); err != nil {
@@ -198,7 +201,7 @@ func (s *WarmStore) Start(ctx context.Context, request runnerv1.RunRequest, root
 	if outcome == runnerv1.WarmCold {
 		// The run starts empty, whatever a copy left.
 		for _, target := range targets {
-			_ = emptyDirectory(target)
+			_ = EmptyDirectory(target)
 		}
 		return cold(reason)
 	}
@@ -455,8 +458,10 @@ func stillNamed(held *os.File, path string) bool {
 // copyTree copies what from holds into to, keeping links as links and each
 // file's mode and times. Each file is a clone where the file system can make
 // one: cp -c on macOS and cp --reflink=auto on Linux.
-func copyTree(ctx context.Context, from, to string) error {
-	args := []string{"-pPR", from + "/.", to}
+func copyTree(ctx context.Context, from, to string) error { return copyPath(ctx, from+"/.", to) }
+
+func copyPath(ctx context.Context, from, to string) error {
+	args := []string{"-pPR", from, to}
 	switch runtime.GOOS {
 	case "darwin":
 		args = append([]string{"-c"}, args...)
@@ -476,8 +481,23 @@ func copyTree(ctx context.Context, from, to string) error {
 	return nil
 }
 
-// emptyDirectory removes everything in directory, and keeps it.
-func emptyDirectory(directory string) error {
+// CopyEntries copies what from holds into the directory to, as copyTree does,
+// and changes nothing of to itself, which may be a volume another user owns.
+func CopyEntries(ctx context.Context, from, to string) error {
+	entries, err := os.ReadDir(from)
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		if err := copyPath(ctx, filepath.Join(from, entry.Name()), to); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// EmptyDirectory removes everything in directory, and keeps it.
+func EmptyDirectory(directory string) error {
 	entries, err := os.ReadDir(directory)
 	if err != nil {
 		return err

@@ -119,11 +119,9 @@ func RunInside(ctx context.Context, request runnerv1.RunRequest, root, home, run
 			return failure(err)
 		}
 	}
-	var access *egress.Access
-	if encoded := os.Getenv(AccessEnv); encoded != "" {
-		if err := json.Unmarshal([]byte(encoded), &access); err != nil {
-			return failure(fmt.Errorf("read %s: %w", AccessEnv, err))
-		}
+	access, err := insideAccess()
+	if err != nil {
+		return failure(err)
 	}
 	workspace, err := PrepareWorkspace(WorkspaceOptions{
 		Access:      access,
@@ -138,6 +136,19 @@ func RunInside(ctx context.Context, request runnerv1.RunRequest, root, home, run
 	}
 	workspace.Warm = os.Getenv(WarmEnv)
 	return RunSteps(ctx, request, workspace, runtime)
+}
+
+// insideAccess is the run's egress.Access from AccessEnv, or nil without one.
+func insideAccess() (*egress.Access, error) {
+	encoded := os.Getenv(AccessEnv)
+	if encoded == "" {
+		return nil, nil
+	}
+	var access egress.Access
+	if err := json.Unmarshal([]byte(encoded), &access); err != nil {
+		return nil, fmt.Errorf("read %s: %w", AccessEnv, err)
+	}
+	return &access, nil
 }
 
 // insideEnvironment is the container's environment, less what PrepareWorkspace sets itself, the

@@ -133,7 +133,7 @@ func (c Connector) createWarm(ctx context.Context, request runnerv1.RunRequest, 
 		if unusableSnapshot(err) {
 			c.Warm.forget(request.Repository, warm.snapshot)
 		}
-		warm.cold(fmt.Sprintf("create an E2B sandbox from its snapshot: %v", err))
+		warm.WarmStart = warm.Cold(fmt.Sprintf("create an E2B sandbox from its snapshot: %v", err), warm.secrets...)
 		// A create whose answer was lost can still have made the sandbox. One
 		// this cannot kill ends at its own E2B timeout.
 		_ = c.killRun(request.RunID)

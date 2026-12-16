@@ -15,7 +15,8 @@ uses it.
 - `WarmStore` (`warm.go`): the warm workspaces a local or Docker runner keeps under
   `<data_directory>/warm/`, and the copy each run starts from. The parts of a build are in
   `warmbuild.go`. A runner whose sandboxes share no disk with it runs two of them in a sandbox:
-  `WarmCloner.CloneInside` with the token, then `SetUpInside` in a process without it.
+  `WarmCloner.CloneInside` with the token, then `SetUpInside` in a process without it. `StartKept`
+  (`warmkept.go`) finds or builds what such a runner keeps, once for each key.
 - The host half of the exchange, which the Docker, Kubernetes and E2B connectors share: `Spool`
   (`spool.go`), `TailLines` (`tail.go`), `EndedState`, `MaxResultBytes`, `LimitedWriter` and
   `CheckTokenLasts`. Each connector keeps its own start, wait and stop, which share no shape. A

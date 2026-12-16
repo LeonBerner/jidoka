@@ -21,6 +21,9 @@ const MaxLog = 10 << 20
 // root-owned, so the non-root init container creates this child.
 const SourceDirectory = "/source/repository"
 
+// HomeDirectory is the steps' home, a volume of its own.
+const HomeDirectory = "/home/agent"
+
 // Receive stores the run request sent on stdin. The connector sends it to the
 // init container without the run's GitHub token.
 func Receive(input io.Reader, directory string) error {
@@ -110,8 +113,9 @@ func Prepare(ctx context.Context, exchange, source string) error {
 	return os.MkdirAll(source, 0o700)
 }
 
-// useProxy has the run's steps use the egress proxy at address and trust its
-// certificate.
+// useProxy has what this container runs, a run's steps or a build's clone and
+// setup, use the egress proxy at address and trust its certificate. The proxy
+// signs for every host a credential is bound to, whoever asks.
 func useProxy(ctx context.Context, address string) error {
 	access, err := egress.SharedAccess(ctx, address)
 	if err != nil {
@@ -126,26 +130,36 @@ func useProxy(ctx context.Context, address string) error {
 }
 
 // Inside runs in the agent container, whose steps reach HTTPS hosts through
-// proxy. It writes the result and then stays
-// alive until the connector has read it and deletes the Job.
+// proxy. It writes the result and then stays alive until the connector has read it and deletes the Job.
 func Inside(ctx context.Context, proxy, exchange, root, home string) error {
-	request, err := runner.ReadRequest(filepath.Join(exchange, "request.json"))
+	request, err := readPodRequest(exchange)
 	if err != nil {
 		return err
 	}
 	if request.ForgeToken, err = readToken(ctx, exchange); err != nil {
 		return err
 	}
+	opening, outcome := howStarted(exchange, request)
+	if err = os.Setenv(runner.WarmEnv, opening); err != nil {
+		return err
+	}
 	result := runner.RunResult{State: runner.StateFailed}
 	if err := useProxy(ctx, proxy); err != nil {
 		result.Error = err.Error()
 	} else {
-		result = runner.RunInside(ctx, request, root, home, filepath.Join(exchange, "runtime"))
+		result = runner.RunInside(ctx, request.RunRequest, root, home, filepath.Join(exchange, "runtime"))
 	}
+	result.Warm = outcome
 	if err = runner.WriteResult(filepath.Join(exchange, "result.json"), result); err != nil {
 		return err
 	}
-	if err = os.WriteFile(filepath.Join(exchange, "done"), []byte("done"), 0o600); err != nil {
+	return stayDone(ctx, exchange)
+}
+
+// stayDone says the container's work is done, and keeps it alive until the
+// connector deletes the Job.
+func stayDone(ctx context.Context, exchange string) error {
+	if err := os.WriteFile(filepath.Join(exchange, "done"), []byte("done"), 0o600); err != nil {
 		return err
 	}
 	<-ctx.Done()
