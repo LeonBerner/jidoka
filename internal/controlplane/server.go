@@ -26,6 +26,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgejo"
 	githubforge "github.com/LeonBerner/jidoka/internal/forge/github"
+	"github.com/LeonBerner/jidoka/internal/forge/labeltracker"
 	"github.com/LeonBerner/jidoka/internal/githubapp"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/insights"
@@ -552,19 +553,20 @@ func githubIssuesPoller(jidokaConfig config.Config, loaded *factory.Factory, app
 			watched = append(watched, canonical)
 		}
 	}
-	tracker := &sources.GitHubIssues{
-		Token:           token,
+	// The token's account claims issues. GitHub assigns no GitHub App.
+	assignee := jidokaConfig.GitHub.Handle
+	if app != nil {
+		assignee = ""
+	}
+	tracker, err := githubforge.NewIssues(app, labeltracker.Options{
 		Repositories:    watched,
 		Label:           ghIssues.EffectiveLabel(),
 		InProgressLabel: ghIssues.InProgressLabel,
-		// The token's account claims issues. GitHub assigns no GitHub App.
-		Assignee: jidokaConfig.GitHub.Handle,
-		Log:      log,
-	}
-	if app != nil {
-		tracker.TokenFor = app.CachedToken
-		tracker.Token = ""
-		tracker.Assignee = ""
+		Assignee:        assignee,
+		Log:             log,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("github_issues: %w", err)
 	}
 	return &sources.Poller{
 		Tracker: tracker,
@@ -598,10 +600,14 @@ func forgejoIssuesPollers(jidokaConfig config.Config, loaded *factory.Factory, i
 		if required := loadedPipeline.RequiredInputs(); len(required) > 0 {
 			return nil, fmt.Errorf("forges[%d].issues.pipeline %q declares required inputs (%s) and cannot be used with issues", index, pipeline, strings.Join(required, ", "))
 		}
-		tracker := forgejo.NewIssues(
+		tracker, err := forgejo.NewIssues(
 			forgejo.Options{Host: entry.Host, APIURL: entry.APIURL, Token: entry.Token, Handle: entry.Handle},
-			forgejo.IssueOptions{Repositories: slices.Clone(issues.Repositories), Label: issues.Label, InProgressLabel: issues.InProgressLabel, Labels: store, Log: log},
+			store,
+			labeltracker.Options{Repositories: slices.Clone(issues.Repositories), Label: issues.Label, InProgressLabel: issues.InProgressLabel, Log: log},
 		)
+		if err != nil {
+			return nil, fmt.Errorf("forges[%d].issues: %w", index, err)
+		}
 		pollers = append(pollers, &sources.Poller{
 			Tracker: tracker,
 			Rules: sources.TrackerRules{

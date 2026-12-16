@@ -5,9 +5,9 @@ The intake: every way a job starts.
 ## Owns
 
 - `internal/sources`: `Intake` (the web app, the run API, MCP, linked triggers and evals), `Schedule`
-  (automations on cron), `Poller` and `TrackerRules` (trackers), and the Linear and GitHub
-  Issues trackers. It owns no table: jobs and source cursors live in the
-  [jobs store](../jobs/AGENTS.md).
+  (automations on cron), `Poller` and `TrackerRules` (trackers), and the Linear tracker. GitHub's
+  and Forgejo's issues are trackers of the [forge adapters](../forge/AGENTS.md). It owns no
+  table: jobs and source cursors live in the [jobs store](../jobs/AGENTS.md).
 
 ## Invariants
 
@@ -53,3 +53,6 @@ The intake: every way a job starts.
 ## Tests
 
 - `go test ./internal/sources` (contract, on SQLite; set `TEST_POSTGRES_URL` for PostgreSQL)
+- `poller_test.go` tests what the `Poller` does against `fakeTracker`, a tracker held in memory.
+  An adapter's tests, such as `linear_test.go`, check only what it sends to its tracker and
+  reads back.

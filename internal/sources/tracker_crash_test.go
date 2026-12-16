@@ -2,7 +2,7 @@ package sources
 
 import (
 	"context"
-	"strings"
+	"slices"
 	"testing"
 	"time"
 
@@ -101,13 +101,29 @@ func TestACrashAfterLinearCreatedACommentLeavesOneComment(t *testing.T) {
 	}
 }
 
-// GitHub Issues comments take no key, so a crash between the comment and its mark posts it twice,
-// and no more.
-func TestACrashAfterGitHubPostedACommentPostsItAtMostTwice(t *testing.T) {
-	p := newGHPolling(t, "owner/repo")
+// dying is the in-memory tracker, which takes no key as GitHub's and Forgejo's issues do, so each
+// start comments again. died is called after a start, before the tracker answers.
+type dying struct {
+	*fakeTracker
+	died func()
+}
+
+func (d *dying) Start(ctx context.Context, issue, key string) error {
+	err := d.fakeTracker.Start(ctx, issue, key)
+	if d.died != nil {
+		d.died()
+	}
+	return err
+}
+
+// A tracker that takes no key comments again when a crash lands between its comment and the mark,
+// so the start is said twice, and no more.
+func TestACrashAfterAKeylessTrackerCommentedSaysItAtMostTwice(t *testing.T) {
+	issues := &dying{fakeTracker: newFakeTracker("")}
+	p := pollingWith(t, issues)
 	p.poll(t)
 	p.now = p.now.Add(time.Minute)
-	p.fake.addIssue("owner/repo", 10, "Ship feature", "Implement it", "jidoka", "alice", p.now)
+	issues.assign("a1", "ENG", "octo", p.now)
 	if err := p.poller.Poll(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -115,31 +131,18 @@ func TestACrashAfterGitHubPostedACommentPostsItAtMostTwice(t *testing.T) {
 
 	crashed, die := context.WithCancel(t.Context())
 	defer die()
-	p.fake.mu.Lock()
-	p.fake.commented = die
-	p.fake.mu.Unlock()
+	issues.died = die
 	_ = p.engine.Deliver(crashed)
-	p.fake.mu.Lock()
-	p.fake.commented = nil
-	p.fake.mu.Unlock()
-
-	if row := trackerRows(t, p.store, job.ID)[0]; row.DeliveredAt != nil {
-		t.Fatalf("the row of the pass that died is delivered: %+v", row)
-	}
-	if got := p.fake.issueComments("owner/repo", 10); len(got) != 1 || !strings.Contains(got[0], "Jidoka") {
-		t.Fatalf("comments = %q, want the one the dead worker made", got)
+	issues.died = nil
+	if row := trackerRows(t, p.store, job.ID)[0]; row.DeliveredAt != nil || !slices.Equal(issues.told["a1"], []string{"start"}) {
+		t.Fatalf("the row of the pass that died is %+v after %q", row, issues.told["a1"])
 	}
 
 	for range 3 {
 		p.now = p.now.Add(afterTheClaim)
-		if err := p.engine.Deliver(t.Context()); err != nil {
-			t.Fatal(err)
-		}
+		p.deliver(t)
 	}
-	if got := p.fake.issueComments("owner/repo", 10); len(got) != 2 {
-		t.Fatalf("comments = %q, want exactly two", got)
-	}
-	if row := trackerRows(t, p.store, job.ID)[0]; row.DeliveredAt == nil {
-		t.Fatalf("row = %+v", row)
+	if row := trackerRows(t, p.store, job.ID)[0]; row.DeliveredAt == nil || !slices.Equal(issues.told["a1"], []string{"start", "start"}) {
+		t.Fatalf("row = %+v after %q, want delivered after exactly two starts", row, issues.told["a1"])
 	}
 }

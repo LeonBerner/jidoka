@@ -5,8 +5,10 @@ package fakegh
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -95,6 +97,7 @@ case "$1 $2" in
     case "$1" in
     --title) printf '%%s\n' "$2" > "$dir/pr-title-$number";;
     --body-file) if [ "$2" = - ]; then cat > "$dir/pr-body-$number"; else cp "$2" "$dir/pr-body-$number"; fi;;
+    --base) printf '%%s' "$2" > "$dir/pr-base-$number";;
     esac
     shift
   done
@@ -145,12 +148,22 @@ while [ $# -gt 0 ]; do
   --method) method=$2; shift;;
   -f) fields="$fields$2
 "; shift;;
+  --input) input=$2; shift;;
   repos/*|user|user/*|users/*|graphql) endpoint=$1;;
   esac
   shift
 done
 # field prints the value of a -f key=value field.
 field() { printf '%%s' "$fields" | sed -n "s/^$1=//p" | head -n 1; }
+payload=
+if [ "$input" = - ]; then payload=$(cat); fi
+if [ "$method" != GET ]; then printf '%%s %%s %%s\n' "$method" "$endpoint" "$payload" >> "$dir/writes"; fi
+# page prints the page a list request asks for: the list's own, else its
+# every page, else an empty one.
+page() {
+  number=$(printf %%s "$endpoint" | sed -n 's/.*[?&]page=\([0-9]*\).*/\1/p')
+  if [ -f "$dir/$1-page-$number" ]; then cat "$dir/$1-page-$number"; else show "$dir/$1-every-page" '[]'; fi
+}
 case "$method $endpoint" in
 "GET user")
   if [ "$include" = true ]; then
@@ -168,7 +181,7 @@ case "$method $endpoint" in
   file="$dir/account-${endpoint#user/}"
   if [ ! -f "$file" ]; then echo 'gh: Not Found (HTTP 404)' >&2; exit 1; fi
   cat "$file";;
-"GET repos/"*"/issues/comments?"*) show "$dir/comments" '[[]]';;
+"GET repos/"*"/issues/comments?"*) page comments;;
 "POST graphql")
   # Commits and files come from the test's remote, as on GitHub. A query
   # with $expression reads a file's text, and one with $ref reads a commit
@@ -203,11 +216,37 @@ case "$method $endpoint" in
   printf '{"data":{"repository":{"object":{%%s}}}}\n' "$object";;
 "POST repos/"*"/comments")
   number=$(printf %%s "$endpoint" | sed -n 's/.*issues\/\([0-9]*\)\/comments/\1/p')
-  payload=$(cat)
   printf '%%s\t%%s\n' "$number" "$payload" >> "$dir/posted"
   echo '{}';;
-"POST repos/"*"/labels") cat > /dev/null; echo '[]';;
-"DELETE repos/"*"/labels/"*) echo '[]';;
+"POST repos/"*"/issues/"*"/labels")
+  # An issue keeps each label put on it and taken off, in order.
+  number=$(printf %%s "$endpoint" | sed -n 's/.*issues\/\([0-9]*\)\/labels/\1/p')
+  printf '+%%s\n' "$payload" >> "$dir/labels-$number"
+  echo '[]';;
+"DELETE repos/"*"/labels/"*)
+  number=$(printf %%s "$endpoint" | sed -n 's/.*issues\/\([0-9]*\)\/labels\/.*/\1/p')
+  printf -- '-%%s\n' "${endpoint##*/labels/}" >> "$dir/labels-$number"
+  echo '[]';;
+"POST repos/"*"/labels")
+  # GitHub refuses a color that is not six hex digits, and a second label
+  # with a name.
+  label=$payload
+  name=$(printf %%s "$label" | sed -n 's/.*"name":"\([^"]*\)".*/\1/p')
+  code=
+  case "$(printf %%s "$label" | sed -n 's/.*"color":"\([^"]*\)".*/\1/p')" in
+  [0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]) ;;
+  *) code=invalid;;
+  esac
+  if grep -qF "\"name\":\"$name\"" "$dir/repo-labels" 2>/dev/null; then code=already_exists; fi
+  if [ -n "$code" ]; then
+    printf '{"message":"Validation Failed","errors":[{"resource":"Label","code":"%%s"}]}\ngh: Validation Failed (HTTP 422)\n' "$code" >&2; exit 1
+  fi
+  printf '%%s\n' "$label" >> "$dir/repo-labels"
+  echo '{}';;
+"PATCH repos/"*"/issues/"*|"POST repos/"*"/assignees")
+  # GitHub answers an edit with the issue as the test set it.
+  number=$(printf %%s "$endpoint" | sed -n 's/.*issues\/\([0-9]*\).*/\1/p')
+  show "$dir/issue-$number" '{}';;
 "DELETE repos/"*"/git/refs/heads/"*)
   # A branch is gone once deleted, or when the test's remote lacks it.
   branch=${endpoint#*/git/refs/heads/}
@@ -255,6 +294,8 @@ case "$method $endpoint" in
   esac
   if [ -z "$answer" ]; then echo 'gh: Not Found (HTTP 404)' >&2; exit 1; fi
   printf '%%s\n' "$answer";;
+"GET repos/"*"/issues?"*) page issues;;
+"GET repos/"*"/issues/"*"/timeline?"*) page "timeline-$(printf %%s "$endpoint" | sed -n 's/.*issues\/\([0-9]*\)\/timeline.*/\1/p')";;
 "GET repos/"*"/issues/"*)
   number=${endpoint##*/}
   if [ "$(cat "$dir/issue-$number" 2>/dev/null)" = missing ]; then echo 'gh: Not Found (HTTP 404)' >&2; exit 1; fi
@@ -332,6 +373,30 @@ func (g *GitHub) SetIssue(number int, title, body string) {
 	g.t.Helper()
 	g.write("issue-"+strconv.Itoa(number), map[string]string{"title": title, "body": body})
 }
+
+// SetIssueFields sets all GitHub answers for an issue, such as its state,
+// labels, assignees and status. An edit of the issue answers with it too.
+func (g *GitHub) SetIssueFields(number int, fields map[string]any) {
+	g.t.Helper()
+	g.write("issue-"+strconv.Itoa(number), fields)
+}
+
+// SetPage sets one page of a REST list: "issues" for a repository's issues,
+// "timeline-<number>" for an issue's timeline, and "comments" for the
+// comments on a repository's issues. Page 0 sets every page, for a list
+// longer than any reader reads.
+func (g *GitHub) SetPage(list string, page int, items ...map[string]any) {
+	g.t.Helper()
+	name := list + "-page-" + strconv.Itoa(page)
+	if page == 0 {
+		name = list + "-every-page"
+	}
+	g.write(name, append([]map[string]any{}, items...))
+}
+
+// Writes returns each API call that was not a read, oldest first, as its
+// method, endpoint and JSON body.
+func (g *GitHub) Writes() []string { return lines(g.read("writes")) }
 
 // SetIssuePR makes an issue number belong to a PR.
 func (g *GitHub) SetIssuePR(number int) {
@@ -491,6 +556,48 @@ func (g *GitHub) PRBody(number int) string { return g.read("pr-body-" + strconv.
 // request.
 func (g *GitHub) PRTitle(number int) string {
 	return strings.TrimSuffix(g.read("pr-title-"+strconv.Itoa(number)), "\n")
+}
+
+// PRBase is the base a step last gave pr edit for a pull request, or empty.
+func (g *GitHub) PRBase(number int) string { return g.read("pr-base-" + strconv.Itoa(number)) }
+
+// Label is a repository label the code under test created.
+type Label struct {
+	Name        string `json:"name"`
+	Color       string `json:"color"`
+	Description string `json:"description"`
+}
+
+// RepoLabels returns the labels created on the repository, oldest first.
+func (g *GitHub) RepoLabels() []Label {
+	g.t.Helper()
+	var labels []Label
+	for _, line := range lines(g.read("repo-labels")) {
+		var label Label
+		if err := json.Unmarshal([]byte(line), &label); err != nil {
+			g.t.Fatalf("label %q: %v", line, err)
+		}
+		labels = append(labels, label)
+	}
+	return labels
+}
+
+// Labels returns the labels on an issue or PR, in the order they went on.
+func (g *GitHub) Labels(number int) []string {
+	g.t.Helper()
+	var labels []string
+	for _, line := range lines(g.read("labels-" + strconv.Itoa(number))) {
+		var added struct{ Labels []string }
+		if escaped, removed := strings.CutPrefix(line, "-"); removed {
+			name, _ := url.PathUnescape(escaped)
+			labels = slices.DeleteFunc(labels, func(on string) bool { return on == name })
+		} else if err := json.Unmarshal([]byte(line[1:]), &added); err != nil {
+			g.t.Fatalf("added labels %q: %v", line, err)
+		} else {
+			labels = append(labels, slices.DeleteFunc(added.Labels, func(name string) bool { return slices.Contains(labels, name) })...)
+		}
+	}
+	return labels
 }
 
 func lines(text string) []string {

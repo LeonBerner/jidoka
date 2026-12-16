@@ -4,16 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
-	"strings"
-	"sync"
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/forge/labeltracker"
 	"github.com/LeonBerner/jidoka/internal/tracker"
 )
 
@@ -29,60 +27,25 @@ const (
 	// maxReplyPages bounds the comments read from one repository in one
 	// poll. More fail with tracker.ErrTooManyReplies.
 	maxReplyPages = 40
-
-	// commentMarker ends every comment Jidoka posts on an issue, so its own
-	// comments never read as a person's reply, even when the bot's token
-	// belongs to an allowed user.
-	commentMarker = "<!-- jidoka -->"
-	startComment  = "Jidoka started a job for this issue. It will comment here with the pull request, or with what it found if no change is needed."
-	finishComment = "Jidoka's pull request was merged. Closing this issue."
 )
 
-// IssueOptions configure a Forgejo's issues as a place work comes from.
-type IssueOptions struct {
-	// Repositories are the host/owner/name repositories to watch.
-	Repositories []string
-	// Label is the trigger label: putting it on an issue hands the issue to
-	// Jidoka.
-	Label string
-	// InProgressLabel, when set, is put on while a job runs.
-	InProgressLabel string
-	// Labels remembers each label's name, since Forgejo's timeline shows a
-	// label by its current name, even for an event from before a rename.
-	Labels tracker.LabelNames
-	// Log hears of a claim Forgejo did not take.
-	Log io.Writer
+// NewIssues returns the issues of the Forgejo server describes as a tracker,
+// which assigns each issue it starts to the server's handle. names remembers
+// each label's name, since Forgejo's timeline shows a label by its current
+// name, even for an event from before a rename. It sets the options' Name,
+// Server, Assignee and Connect.
+func NewIssues(server Options, names tracker.LabelNames, options labeltracker.Options) (*labeltracker.Tracker, error) {
+	options.Name, options.Server, options.Assignee = TrackerName, server.Host, server.Handle
+	options.Connect = "List the repository in the `issues.repositories` of the forge for " + server.Host + " in Jidoka's config, then hand the issue to Jidoka again."
+	return labeltracker.New(issues{host: server.Host, client: newClient(server.APIURL, server.Token), names: names}, options)
 }
 
-// Issues is one Forgejo's issues as a tracker. An issue is Jidoka's while it
-// is open and carries the trigger label, and the person who put the label on
-// is read from the issue's timeline.
-type Issues struct {
-	host string
-	// handle is the bot's login, which Start assigns each issue to.
-	handle  string
-	options IssueOptions
-	client  *client
-	// cannotAssign logs once that Forgejo does not assign the bot.
-	cannotAssign sync.Once
-}
-
-var _ tracker.Tracker = (*Issues)(nil)
-
-// NewIssues returns the issues of the Forgejo server describes.
-func NewIssues(server Options, options IssueOptions) *Issues {
-	return &Issues{host: server.Host, handle: server.Handle, options: options, client: newClient(server.APIURL, server.Token)}
-}
-
-func (t *Issues) Name() string { return TrackerName }
-
-// Scope is the host, so each Forgejo keeps its own cursors and jobs.
-func (t *Issues) Scope() string { return t.host }
-
-// Unrouted says to list the repository on its forge.
-func (t *Issues) Unrouted(reason string) string {
-	return "Jidoka cannot start a job for this issue: " + reason + ".\n\n" +
-		"List the repository in the `issues.repositories` of the forge for " + t.host + " in Jidoka's config, then hand the issue to Jidoka again."
+// issues is one Forgejo's issues as a labeltracker.Host. A label's key is
+// its ID.
+type issues struct {
+	host   string
+	client *client
+	names  tracker.LabelNames
 }
 
 // The parts of Forgejo's timeline and comments the tracker reads.
@@ -113,96 +76,41 @@ func (u *user) id() string {
 	return strconv.FormatInt(u.ID, 10)
 }
 
-// Assignments lists the open issues carrying the trigger label and updated
-// after since, oldest first, with the person who last put the label on.
-func (t *Issues) Assignments(ctx context.Context, since time.Time) ([]tracker.Assignment, error) {
-	var assignments []tracker.Assignment
-	for _, name := range t.options.Repositories {
-		repo, err := t.repo(name)
-		if err != nil {
-			return nil, err
-		}
-		namedAt, err := t.seeLabels(ctx, repo)
-		if err != nil {
-			return nil, err
-		}
-		query := url.Values{"since": {since.UTC().Format(time.RFC3339)}}
-		issues, err := t.labelled(ctx, repo, query)
-		if err != nil {
-			return nil, err
-		}
-		for _, found := range issues {
-			if !found.UpdatedAt.After(since) {
-				continue
-			}
-			changes, err := t.labelChanges(ctx, repo, found.Number)
-			if err != nil {
-				return nil, err
-			}
-			reference := issueRef(repo, found.Number)
-			link := found.URL
-			if link == "" {
-				link = issueURL(repo, found.Number)
-			}
-			var given labelChange
-			labels := make([]tracker.Label, 0, len(found.Labels))
-			for _, on := range found.Labels {
-				change := changes[on.ID]
-				// Who put the label on before it took its name did not put
-				// on a label of that name.
-				if change.at.Before(namedAt[strconv.FormatInt(on.ID, 10)]) {
-					change.by = ""
-				}
-				labels = append(labels, tracker.Label{Name: on.Name, By: change.by})
-				if strings.EqualFold(on.Name, t.options.Label) {
-					given = change
-				}
-			}
-			assignments = append(assignments, tracker.Assignment{
-				Key:        TrackerName + ":" + reference,
-				Issue:      reference,
-				Identifier: reference,
-				Title:      found.Title,
-				Body:       found.Body,
-				URL:        link,
-				Repo:       repo.String(),
-				Labels:     labels,
-				Actor:      given.by,
-				GivenAt:    given.at,
-				UpdatedAt:  found.UpdatedAt,
-			})
-		}
+func (found issue) neutral() labeltracker.Issue {
+	labels := make([]labeltracker.Label, len(found.Labels))
+	for i, on := range found.Labels {
+		labels[i] = labeltracker.Label{Name: on.Name, Key: strconv.FormatInt(on.ID, 10)}
 	}
-	slices.SortStableFunc(assignments, func(a, b tracker.Assignment) int { return a.UpdatedAt.Compare(b.UpdatedAt) })
-	return assignments, nil
+	assignees := make([]string, len(found.Assignees))
+	for i, assignee := range found.Assignees {
+		assignees[i] = assignee.Login
+	}
+	return labeltracker.Issue{
+		Number: found.Number, Title: found.Title, Body: found.Body, URL: found.URL, Open: found.State == "open",
+		PR: found.PullRequest != nil, Labels: labels, Assignees: assignees, UpdatedAt: found.UpdatedAt,
+	}
 }
 
-// labelled lists a repository's open issues that carry the trigger label.
-func (t *Issues) labelled(ctx context.Context, repo forge.RepoRef, query url.Values) ([]issue, error) {
-	query = cloneQuery(query)
-	query.Set("state", "open")
-	query.Set("type", "issues")
-	query.Set("labels", t.options.Label)
-	found, err := list[issue](ctx, t.client, repoPath(repo)+"/issues", query, maxIssuePages, nil)
+func (h issues) Labelled(ctx context.Context, repo forge.RepoRef, name string, since time.Time) ([]labeltracker.Issue, error) {
+	query := url.Values{"state": {"open"}, "type": {"issues"}, "labels": {name}}
+	if !since.IsZero() {
+		query.Set("since", since.UTC().Format(time.RFC3339))
+	}
+	found, err := list[issue](ctx, h.client, repoPath(repo)+"/issues", query, maxIssuePages, nil)
 	if err != nil && !errors.Is(err, errLongList) {
 		return nil, err
 	}
-	return slices.DeleteFunc(found, func(candidate issue) bool {
-		return candidate.PullRequest != nil || candidate.State != "open" || !hasLabel(candidate.Labels, t.options.Label)
-	}), nil
+	labelled := make([]labeltracker.Issue, len(found))
+	for i, each := range found {
+		labelled[i] = each.neutral()
+	}
+	return labelled, nil
 }
 
-// labelChange is the last time a label went on or came off an issue: by is
-// the ID of who put it on, and empty when it came off or the account is gone.
-type labelChange struct {
-	by string
-	at time.Time
-}
-
-// seeLabels records the names repo's labels have now and returns when each
+// NamedAt records the names repo's labels have now and returns when each
 // took its name, by label ID.
-func (t *Issues) seeLabels(ctx context.Context, repo forge.RepoRef) (map[string]time.Time, error) {
-	found, err := list[label](ctx, t.client, repoPath(repo)+"/labels", nil, 0, nil)
+func (h issues) NamedAt(ctx context.Context, repo forge.RepoRef) (map[string]time.Time, error) {
+	found, err := list[label](ctx, h.client, repoPath(repo)+"/labels", nil, 0, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -210,292 +118,89 @@ func (t *Issues) seeLabels(ctx context.Context, repo forge.RepoRef) (map[string]
 	for _, each := range found {
 		names[strconv.FormatInt(each.ID, 10)] = each.Name
 	}
-	return t.options.Labels.SeeLabels(ctx, TrackerName+":"+t.host, names, time.Now())
+	return h.names.SeeLabels(ctx, TrackerName+":"+h.host, names, time.Now())
 }
 
-// labelChanges reads the issue's timeline for the last change to each label,
-// by label ID. It fails closed, with no changes, when the timeline is longer
-// than Jidoka reads.
-func (t *Issues) labelChanges(ctx context.Context, repo forge.RepoRef, number int) (map[int64]labelChange, error) {
+// LabelEvents reads the issue's timeline. A label event's body is 1 when the
+// label went on.
+func (h issues) LabelEvents(ctx context.Context, repo forge.RepoRef, number int) ([]labeltracker.LabelEvent, error) {
 	path := fmt.Sprintf("%s/issues/%d/timeline", repoPath(repo), number)
-	events, err := list[timelineEvent](ctx, t.client, path, nil, maxTimelinePages, nil)
+	timeline, err := list[timelineEvent](ctx, h.client, path, nil, maxTimelinePages, nil)
 	if errors.Is(err, errLongList) {
-		return nil, nil
+		return nil, labeltracker.ErrLongTimeline
 	}
 	if err != nil {
 		return nil, err
 	}
-	changes := map[int64]labelChange{}
-	for _, event := range events {
-		if event.Type != "label" || event.Label == nil {
-			continue
+	var events []labeltracker.LabelEvent
+	for _, event := range timeline {
+		if event.Type == "label" && event.Label != nil {
+			events = append(events, labeltracker.LabelEvent{Key: strconv.FormatInt(event.Label.ID, 10), On: event.Body == "1", By: event.User.id(), At: event.CreatedAt})
 		}
-		id := event.Label.ID
-		if event.CreatedAt.Before(changes[id].at) {
-			continue
-		}
-		change := labelChange{at: event.CreatedAt}
-		if event.Body == "1" {
-			change.by = event.User.id()
-		}
-		changes[id] = change
 	}
-	return changes, nil
+	return events, nil
 }
 
-// Start opens the issue, puts the trigger and in-progress labels on, assigns
-// the bot and says Jidoka is on it.
-func (t *Issues) Start(ctx context.Context, reference, _ string) error {
-	repo, number, err := t.parse(reference)
+// Comments reads the repository's comments, which Forgejo lists oldest
+// first, so the first past until ends the read.
+func (h issues) Comments(ctx context.Context, repo forge.RepoRef, since, until time.Time) ([]labeltracker.Comment, error) {
+	pastUntil := func(comment issueComment) bool { return !until.IsZero() && comment.CreatedAt.After(until) }
+	query := url.Values{"since": {since.UTC().Format(time.RFC3339)}}
+	found, err := list(ctx, h.client, repoPath(repo)+"/issues/comments", query, maxReplyPages, pastUntil)
+	if errors.Is(err, errLongList) {
+		return nil, fmt.Errorf("forgejo: more than %d pages of replies on %s since %s: %w", maxReplyPages, repo, since.Format(time.RFC3339), tracker.ErrTooManyReplies)
+	}
 	if err != nil {
-		return err
+		return nil, err
 	}
-	opened, err := t.setState(ctx, repo, number, "open")
-	if err != nil {
-		return err
+	comments := make([]labeltracker.Comment, len(found))
+	for i, each := range found {
+		comments[i] = labeltracker.Comment{ID: strconv.FormatInt(each.ID, 10), IssueURL: each.IssueURL, Author: each.User.id(), Body: each.Body, CreatedAt: each.CreatedAt}
 	}
-	labels := []string{t.options.Label}
-	if t.options.InProgressLabel != "" {
-		labels = append(labels, t.options.InProgressLabel)
-	}
-	path := fmt.Sprintf("%s/issues/%d/labels", repoPath(repo), number)
-	if err := t.client.do(ctx, http.MethodPost, path, nil, map[string][]string{"labels": labels}, nil); err != nil {
-		return err
-	}
-	t.claim(ctx, repo, number, opened.Assignees)
-	return t.Comment(ctx, reference, startComment, "")
+	return comments, nil
 }
 
-// claim adds the bot to the issue's assignees, unless it is one already.
-// Forgejo's edit replaces the assignees, so the ones the issue has are sent
-// with it. Forgejo ignores assignees from an account that may not change
-// them, so the answer is checked. A claim that does not land is logged, never
-// an error: the trigger label is what makes the issue Jidoka's.
-func (t *Issues) claim(ctx context.Context, repo forge.RepoRef, number int, assignees []user) {
-	logins := make([]string, 0, len(assignees)+1)
-	for _, assignee := range assignees {
-		if strings.EqualFold(assignee.Login, t.handle) {
-			return
-		}
-		logins = append(logins, assignee.Login)
+func (h issues) Issue(ctx context.Context, repo forge.RepoRef, number int) (labeltracker.Issue, error) {
+	found, err := h.client.issue(ctx, repo, number)
+	return found.neutral(), err
+}
+
+func (h issues) SetOpen(ctx context.Context, repo forge.RepoRef, number int, open bool) (labeltracker.Issue, error) {
+	state := "closed"
+	if open {
+		state = "open"
 	}
-	if t.handle == "" {
-		return
-	}
+	return h.edit(ctx, repo, number, map[string]any{"state": state})
+}
+
+// SetStatus does nothing: Forgejo's issues have no status, and it has no API
+// for a board's columns.
+func (h issues) SetStatus(context.Context, forge.RepoRef, int, labeltracker.Status) (labeltracker.Issue, error) {
+	return labeltracker.Issue{}, nil
+}
+
+func (h issues) AddLabels(ctx context.Context, repo forge.RepoRef, number int, labels []string) error {
+	return h.client.do(ctx, http.MethodPost, fmt.Sprintf("%s/issues/%d/labels", repoPath(repo), number), nil, map[string][]string{"labels": labels}, nil)
+}
+
+func (h issues) RemoveLabel(ctx context.Context, repo forge.RepoRef, number int, name string) error {
+	return h.client.removeLabel(ctx, repo, number, name)
+}
+
+func (h issues) Comment(ctx context.Context, repo forge.RepoRef, number int, body string) error {
+	return h.client.comment(ctx, repo, number, body)
+}
+
+// Assign sends the assignees with login, since Forgejo's edit replaces them.
+// Forgejo ignores assignees from an account that may not change them.
+func (h issues) Assign(ctx context.Context, repo forge.RepoRef, number int, assignees []string, login string) ([]string, error) {
+	answer, err := h.edit(ctx, repo, number, map[string]any{"assignees": append(slices.Clone(assignees), login)})
+	return answer.Assignees, err
+}
+
+// edit changes the issue and returns it as it is then.
+func (h issues) edit(ctx context.Context, repo forge.RepoRef, number int, change map[string]any) (labeltracker.Issue, error) {
 	var answer issue
-	path := fmt.Sprintf("%s/issues/%d", repoPath(repo), number)
-	if err := t.client.do(ctx, http.MethodPatch, path, nil, map[string][]string{"assignees": append(logins, t.handle)}, &answer); err != nil {
-		fmt.Fprintf(t.log(), "jidoka: forgejo: assign %s on %s#%d: %v\n", t.handle, repo, number, err)
-		return
-	}
-	if !slices.ContainsFunc(answer.Assignees, func(assignee user) bool { return strings.EqualFold(assignee.Login, t.handle) }) {
-		t.cannotAssign.Do(func() {
-			fmt.Fprintf(t.log(), "jidoka: forgejo: %s cannot assign %s on %s#%d, so issues do not show they are Jidoka's; give the account write access to the repository\n", t.host, t.handle, repo, number)
-		})
-	}
-}
-
-func (t *Issues) log() io.Writer {
-	if t.options.Log == nil {
-		return io.Discard
-	}
-	return t.options.Log
-}
-
-// Replies lists the comments people left on open issues carrying the trigger
-// label, created after since and, unless until is zero, no later than until,
-// oldest first. Jidoka's own comments carry its marker and are left out.
-func (t *Issues) Replies(ctx context.Context, since, until time.Time) ([]tracker.Reply, error) {
-	var replies []tracker.Reply
-	for _, name := range t.options.Repositories {
-		repo, err := t.repo(name)
-		if err != nil {
-			return nil, err
-		}
-		issues, err := t.labelled(ctx, repo, nil)
-		if err != nil {
-			return nil, err
-		}
-		if len(issues) == 0 {
-			continue
-		}
-		assigned := map[int]bool{}
-		for _, found := range issues {
-			assigned[found.Number] = true
-		}
-		// Forgejo lists a repository's comments oldest first, so the first
-		// past until ends the read.
-		pastUntil := func(comment issueComment) bool { return !until.IsZero() && comment.CreatedAt.After(until) }
-		query := url.Values{"since": {since.UTC().Format(time.RFC3339)}}
-		comments, err := list(ctx, t.client, repoPath(repo)+"/issues/comments", query, maxReplyPages, pastUntil)
-		if errors.Is(err, errLongList) {
-			return nil, fmt.Errorf("forgejo: more than %d pages of replies on %s since %s: %w", maxReplyPages, repo, since.Format(time.RFC3339), tracker.ErrTooManyReplies)
-		}
-		if err != nil {
-			return nil, err
-		}
-		for _, comment := range comments {
-			if pastUntil(comment) || !comment.CreatedAt.After(since) {
-				continue
-			}
-			if comment.User.id() == "" || strings.TrimSpace(comment.Body) == "" || strings.Contains(comment.Body, commentMarker) {
-				continue
-			}
-			number, ok := issueNumber(comment.IssueURL)
-			if !ok || !assigned[number] {
-				continue
-			}
-			reference := issueRef(repo, number)
-			replies = append(replies, tracker.Reply{
-				Key: TrackerName + ":" + reference,
-				// Comment IDs are only unique on one Forgejo.
-				ID:        t.host + "/" + strconv.FormatInt(comment.ID, 10),
-				Issue:     reference,
-				Author:    comment.User.id(),
-				Body:      comment.Body,
-				CreatedAt: comment.CreatedAt,
-			})
-		}
-	}
-	slices.SortStableFunc(replies, func(a, b tracker.Reply) int { return a.CreatedAt.Compare(b.CreatedAt) })
-	return replies, nil
-}
-
-// Comment posts body on the issue with Jidoka's marker.
-func (t *Issues) Comment(ctx context.Context, reference, body, _ string) error {
-	repo, number, err := t.parse(reference)
-	if err != nil {
-		return err
-	}
-	if !strings.Contains(body, commentMarker) {
-		body = strings.TrimRight(body, "\n") + "\n\n" + commentMarker
-	}
-	return t.client.comment(ctx, repo, number, body)
-}
-
-// Review comments that Jidoka opened a pull request for the issue. Forgejo
-// has no API for a board's columns, so the issue stays as it is.
-func (t *Issues) Review(ctx context.Context, reference, comment, key string) error {
-	return t.Comment(ctx, reference, comment, key)
-}
-
-// Return takes the in-progress label off and comments, because the job
-// ended with no pull request.
-func (t *Issues) Return(ctx context.Context, reference, comment, _ string) error {
-	if err := t.stopProgress(ctx, reference); err != nil {
-		return err
-	}
-	return t.Comment(ctx, reference, comment, "")
-}
-
-// Fail takes the in-progress label off and says why the job failed. The
-// trigger label stays, so a reply runs the job again.
-func (t *Issues) Fail(ctx context.Context, reference, reason, _ string) error {
-	if err := t.stopProgress(ctx, reference); err != nil {
-		return err
-	}
-	return t.Comment(ctx, reference, "Jidoka's job failed: "+reason+"\n\nReply here to tell it what to change, and it will run again.", "")
-}
-
-// Finish takes Jidoka's labels off, closes the issue and says why.
-func (t *Issues) Finish(ctx context.Context, reference, _ string) error {
-	repo, number, err := t.parse(reference)
-	if err != nil {
-		return err
-	}
-	if err := t.client.removeLabel(ctx, repo, number, t.options.Label); err != nil {
-		return err
-	}
-	if err := t.stopProgress(ctx, reference); err != nil {
-		return err
-	}
-	if _, err := t.setState(ctx, repo, number, "closed"); err != nil {
-		return err
-	}
-	return t.Comment(ctx, reference, finishComment, "")
-}
-
-// States reads whether each issue still carries the trigger label and is
-// still open. An issue Forgejo no longer has is left out.
-func (t *Issues) States(ctx context.Context, references []string) (map[string]tracker.IssueState, error) {
-	states := make(map[string]tracker.IssueState, len(references))
-	for _, reference := range references {
-		repo, number, err := t.parse(reference)
-		if err != nil {
-			return nil, err
-		}
-		found, err := t.client.issue(ctx, repo, number)
-		if forge.IsNotFound(err) {
-			continue
-		}
-		if err != nil {
-			return nil, err
-		}
-		states[reference] = tracker.IssueState{Assigned: hasLabel(found.Labels, t.options.Label), Active: found.State == "open"}
-	}
-	return states, nil
-}
-
-func (t *Issues) stopProgress(ctx context.Context, reference string) error {
-	if t.options.InProgressLabel == "" {
-		return nil
-	}
-	repo, number, err := t.parse(reference)
-	if err != nil {
-		return err
-	}
-	return t.client.removeLabel(ctx, repo, number, t.options.InProgressLabel)
-}
-
-// setState opens or closes the issue, and returns it as it is then.
-func (t *Issues) setState(ctx context.Context, repo forge.RepoRef, number int, state string) (issue, error) {
-	var answer issue
-	err := t.client.do(ctx, http.MethodPatch, fmt.Sprintf("%s/issues/%d", repoPath(repo), number), nil, map[string]string{"state": state}, &answer)
-	return answer, err
-}
-
-// repo parses a watched repository, which must be on this Forgejo.
-func (t *Issues) repo(name string) (forge.RepoRef, error) {
-	repo, err := forge.ParseRepo(name)
-	if err != nil {
-		return forge.RepoRef{}, fmt.Errorf("forgejo: %w", err)
-	}
-	if repo.Host != t.host {
-		return forge.RepoRef{}, fmt.Errorf("forgejo: %s is not on %s", name, t.host)
-	}
-	return repo, nil
-}
-
-// parse reads an issue reference, host/owner/name#number.
-func (t *Issues) parse(reference string) (forge.RepoRef, int, error) {
-	name, text, ok := strings.Cut(reference, "#")
-	number, err := strconv.Atoi(text)
-	if !ok || err != nil || number <= 0 {
-		return forge.RepoRef{}, 0, fmt.Errorf("forgejo: %q is not an issue", reference)
-	}
-	repo, err := t.repo(name)
-	return repo, number, err
-}
-
-func issueRef(repo forge.RepoRef, number int) string {
-	return repo.String() + "#" + strconv.Itoa(number)
-}
-
-// issueNumber reads the number from an issue's web link, which ends in
-// /issues/<number>.
-func issueNumber(link string) (int, bool) {
-	parsed, err := url.Parse(link)
-	if err != nil {
-		return 0, false
-	}
-	parts := strings.Split(strings.Trim(parsed.Path, "/"), "/")
-	if len(parts) < 2 || parts[len(parts)-2] != "issues" {
-		return 0, false
-	}
-	number, err := strconv.Atoi(parts[len(parts)-1])
-	return number, err == nil && number > 0
-}
-
-func hasLabel(labels []label, name string) bool {
-	return slices.ContainsFunc(labels, func(on label) bool { return strings.EqualFold(on.Name, name) })
+	err := h.client.do(ctx, http.MethodPatch, fmt.Sprintf("%s/issues/%d", repoPath(repo), number), nil, change, &answer)
+	return answer.neutral(), err
 }

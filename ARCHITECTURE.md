@@ -145,10 +145,11 @@ internal/fleet         owns the runners: what each machine or cluster that asks 
 internal/engine        the durable orchestrator (a DBOS workflow per job), run queue, leases, PR Steward, eval candidates, the lessons a lessons pass reads and records, and the worker that delivers the outbox (child jobs, messages on issues, the webhook, tracker updates, trace spans); turns what runners and forges report into events
 
 internal/ship          merge-gate evaluation, check watcher, branch updates and merge handoff
-internal/sources       schedules, Linear poller and the single intake path
+internal/sources       schedules, the Linear tracker, the poller of every tracker and the single intake path
 internal/forge         the Forge interface, RepoRef, neutral pull request, check, merge and error states
-internal/forge/github  the GitHub forge, through the gh CLI with no shell (its internal/ghclient)
+internal/forge/github  the GitHub forge, and GitHub's issues as a tracker, through the gh CLI with no shell (its internal/ghclient)
 internal/forge/forgejo the Forgejo forge, and a Forgejo's issues as a tracker, through its REST API with the bot's token
+internal/forge/labeltracker the Tracker of a forge's issues handed to Jidoka by a label, written once over a small port each adapter fills
 internal/orchestrator  the Orchestrator interface: start, signal and cancel a job; the engine holds the built-in and the durable adapters
 internal/tracker       the Tracker interface: what the intake needs from an issue tracker, and nothing else
 internal/githubapp     short-lived, one-repository tokens and bot identity from a GitHub App

@@ -16,6 +16,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/forge/labeltracker"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tracker"
@@ -113,9 +114,8 @@ func TestGitHubIssuesPollerWiringAndValidation(t *testing.T) {
 	if srv.githubIssues == nil {
 		t.Fatal("expected githubIssues poller to be enabled")
 	}
-	tracker, ok := srv.githubIssues.Tracker.(*sources.GitHubIssues)
-	if !ok || tracker.TokenFor == nil || tracker.Token != "" {
-		t.Fatalf("expected App-backed TokenFor, got %+v", tracker)
+	if tracker, ok := srv.githubIssues.Tracker.(*labeltracker.Tracker); !ok || tracker.Name() != "github" || tracker.Scope() != "" {
+		t.Fatalf("expected GitHub's issues, got %+v", srv.githubIssues.Tracker)
 	}
 }
 

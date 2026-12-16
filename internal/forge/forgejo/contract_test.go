@@ -1,0 +1,136 @@
+package forgejo
+
+import (
+	"math"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/LeonBerner/jidoka/internal/fakeforgejo"
+	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
+)
+
+// The fake holds at most two items to a page, so every list a case reads
+// takes more than one.
+func TestContract(t *testing.T) {
+	forgetest.Contract(t, func(t *testing.T) forgetest.Host {
+		server, app := newServer(t)
+		server.MaxResponseItems = 2
+		return &host{server: server, app: app}
+	})
+}
+
+// host is Forgejo on fakeforgejo, which serves owner/app.
+type host struct {
+	server *fakeforgejo.Server
+	app    *fakeforgejo.Repo
+}
+
+func (h *host) Forge() forge.Forge    { return newForge(h.server) }
+func (h *host) Step() forge.Step      { return NewStep(h.server.APIURL(), token) }
+func (h *host) Repo() forge.RepoRef   { return repo }
+func (h *host) SetRemote(path string) { h.server.Update(func() { h.app.Remote = path }) }
+
+func (h *host) AddPull(head string, state forge.PRState, fork bool) int {
+	pull := h.server.AddPull(h.app, head, "main")
+	h.server.Update(func() { pull.Fork, pull.Closed, pull.Merged = fork, state == forge.PRClosed, state == forge.PRMerged })
+	return pull.Number
+}
+
+// pull finds a pull request. Call it inside Update or Read.
+func (h *host) pull(number int) *fakeforgejo.Pull {
+	return h.app.Pulls[slices.IndexFunc(h.app.Pulls, func(pull *fakeforgejo.Pull) bool { return pull.Number == number })]
+}
+
+func (h *host) Discuss(number int, reviews []forgetest.Review, comments []forge.ReviewComment) {
+	h.server.Update(func() {
+		pull := h.pull(number)
+		for _, review := range reviews {
+			state := "COMMENT"
+			if review.Pending {
+				state = "PENDING"
+			}
+			var lines []fakeforgejo.LineComment
+			for _, line := range review.Lines {
+				lines = append(lines, fakeforgejo.LineComment{Path: line.Path, Body: line.Body, CreatedAt: line.At})
+			}
+			pull.Reviews = append(pull.Reviews, fakeforgejo.Review{Login: review.Login, State: state, Body: review.Body, Comments: lines, SubmittedAt: review.At})
+		}
+		for index, comment := range comments {
+			pull.Discussion = append(pull.Discussion, fakeforgejo.Comment{ID: int64(index + 1), Login: comment.Login, Body: comment.Body, CreatedAt: comment.At})
+		}
+	})
+}
+
+func (h *host) SetCommits(number int, commits ...forge.Commit) {
+	h.server.Update(func() {
+		pull := h.pull(number)
+		for _, commit := range commits {
+			pull.Commits = append(pull.Commits, fakeforgejo.Commit{SHA: commit.SHA, Login: commit.Login, Message: commit.Message, Committed: commit.At})
+		}
+	})
+}
+
+func (h *host) AddAccount(login string) string {
+	return strconv.FormatInt(h.server.AddAccount(login), 10)
+}
+
+func (h *host) RenameAccount(id, login string) {
+	parsed, _ := strconv.ParseInt(id, 10, 64)
+	h.server.RenameAccount(parsed, login)
+}
+
+func (h *host) RefuseBranchDeletion(refusal string) {
+	h.server.Fail(http.MethodDelete, "/repos/owner/app/branches/", http.StatusForbidden, refusal, 1)
+}
+
+func (h *host) FailLookups() {
+	h.server.Fail(http.MethodGet, "/", http.StatusBadGateway, "", math.MaxInt)
+}
+
+// Closed reads the requests that edit a pull request, as closing one does.
+// The cases that read it edit nothing else.
+func (h *host) Closed() (closed []int) {
+	for _, call := range h.server.Calls() {
+		if number, ok := strings.CutPrefix(call, "PATCH /repos/owner/app/pulls/"); ok {
+			parsed, _ := strconv.Atoi(number)
+			closed = append(closed, parsed)
+		}
+	}
+	return closed
+}
+
+func (h *host) DeletedBranches() (deleted []string) {
+	h.server.Read(func() { deleted = append(deleted, h.app.DeletedBranches...) })
+	return deleted
+}
+
+func (h *host) Pull(number int) (change forge.PRChange) {
+	h.server.Read(func() {
+		pull := h.pull(number)
+		change = forge.PRChange{Base: pull.Base, Title: pull.Title, Body: pull.Body}
+	})
+	return change
+}
+
+func (h *host) Comments(number int) (comments []string) {
+	h.server.Read(func() { comments = append(comments, h.pull(number).Comments...) })
+	return comments
+}
+
+func (h *host) Labels(number int) (labels []string) {
+	h.server.Read(func() { labels = append(labels, h.pull(number).Labels...) })
+	return labels
+}
+
+func (h *host) RepoLabels() (labels []forge.Label) {
+	h.server.Read(func() {
+		for _, label := range h.app.Labels {
+			labels = append(labels, forge.Label{Name: label.Name, Color: label.Color, Description: label.Description})
+		}
+	})
+	return labels
+}

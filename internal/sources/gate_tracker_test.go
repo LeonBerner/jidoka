@@ -10,9 +10,10 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
+	"github.com/LeonBerner/jidoka/internal/tracker"
 )
 
-func pauseLinearJobAtGate(t *testing.T, p *polling, job jobstore.Job, message, details string) {
+func pauseJobAtGate(t *testing.T, p *polling, job jobstore.Job, message, details string) {
 	t.Helper()
 	run, err := p.store.QueueRun(t.Context(), job.ID, runnerv1.StepsHarness, nil, 0)
 	if err != nil {
@@ -31,27 +32,17 @@ func pauseLinearJobAtGate(t *testing.T, p *polling, job jobstore.Job, message, d
 	}
 }
 
-func TestLinearDefersRepliesWhileWaitingAtGate(t *testing.T) {
-	p := newPolling(t)
-	p.poll(t) // initialise cursors
+func TestRepliesWaitWhileTheJobWaitsAtAGate(t *testing.T) {
+	p := newFakePolling(t)
+	job := p.startedBy(t, p.tracker.assign)
+	pauseJobAtGate(t, p, job, "Build this spec?", "SECRET AGENT SPEC OUTPUT")
 
+	// A person comments on the issue while the job is waiting at a gate.
 	p.now = p.now.Add(time.Minute)
-	p.linear.assign("1", "ENG", "octo", p.now)
+	p.tracker.reply("a1", "octo", "Also add metrics", p.now)
 	p.poll(t)
 
-	listed := p.jobs(t)
-	if len(listed) != 1 {
-		t.Fatalf("jobs = %+v", listed)
-	}
-	job := listed[0]
-	pauseLinearJobAtGate(t, p, job, "Build this spec?", "SECRET AGENT SPEC OUTPUT")
-
-	// Person comments on Linear while the job is waiting at a gate.
-	p.now = p.now.Add(time.Minute)
-	p.linear.reply("1", "octo", "Also add metrics", p.now)
-	p.poll(t)
-
-	// Reply must be deferred: job stays waiting and gate is untouched.
+	// The reply waits: the job stays at its gate.
 	got, err := p.store.Job(t.Context(), job.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -60,7 +51,7 @@ func TestLinearDefersRepliesWhileWaitingAtGate(t *testing.T) {
 		t.Fatalf("job after reply while waiting = %+v", got)
 	}
 
-	// Approve and finish the job; next poll delivers the deferred reply.
+	// Approve and finish the job; the next poll runs it with the reply.
 	p.now = p.now.Add(time.Minute)
 	if _, err := p.store.ApproveGate(t.Context(), job.ID, "octo", "ok", "implement"); err != nil {
 		t.Fatal(err)
@@ -72,12 +63,8 @@ func TestLinearDefersRepliesWhileWaitingAtGate(t *testing.T) {
 	p.now = p.now.Add(time.Minute)
 	p.poll(t)
 
-	got, err = p.store.Job(t.Context(), job.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.State != jobs.Working {
-		t.Fatalf("state after deferred reply = %q, want working", got.State)
+	if got := p.state(t, job.ID); got != jobs.Working {
+		t.Fatalf("state after the reply waited = %q, want working", got)
 	}
 	entries, err := p.store.Entries(t.Context(), job.ID)
 	if err != nil {
@@ -90,67 +77,49 @@ func TestLinearDefersRepliesWhileWaitingAtGate(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Fatalf("deferred reply not added to entries: %+v", entries)
+		t.Fatalf("the reply that waited is not in the entries: %+v", entries)
 	}
 }
 
-func TestLinearCancelsWaitingJobWhenUnassignedOrMovedOutOfInProgress(t *testing.T) {
-	for _, tc := range []struct {
-		name   string
-		change func(*fakeIssue)
-	}{
-		{name: "unassigned", change: func(i *fakeIssue) { i.assignee = "" }},
-		{name: "moved to backlog", change: func(i *fakeIssue) { i.state = "s-backlog" }},
+func TestAJobWaitingAtAGateIsCancelledWhenItsIssueMovesAway(t *testing.T) {
+	for name, moved := range map[string]tracker.IssueState{
+		"unassigned":               {Active: true},
+		"moved out of In Progress": {Assigned: true},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
-			p := newPolling(t)
-			p.poll(t)
+		t.Run(name, func(t *testing.T) {
+			p := newFakePolling(t)
+			job := p.startedBy(t, p.tracker.assign)
+			pauseJobAtGate(t, p, job, "Promote to prod?", "internal details")
 
-			p.now = p.now.Add(time.Minute)
-			p.linear.assign("1", "ENG", "octo", p.now)
-			p.poll(t) // starts job, moves issue to In Progress (ReportStarted)
-
-			job := p.jobs(t)[0]
-			pauseLinearJobAtGate(t, p, job, "Promote to prod?", "internal details")
-
-			// Poll once while still assigned & In Progress: job stays waiting.
+			// While the issue stays in progress, the job keeps waiting.
 			p.now = p.now.Add(time.Minute)
 			p.poll(t)
-			got, err := p.store.Job(t.Context(), job.ID)
-			if err != nil || got.State != jobs.Waiting {
-				t.Fatalf("job before move = (%+v, %v), want waiting", got, err)
+			if got := p.state(t, job.ID); got != jobs.Waiting {
+				t.Fatalf("state before the move = %q, want waiting", got)
 			}
 
-			// Unassign or move out of In Progress -> waiting job is cancelled.
-			p.linear.set("1", tc.change)
+			p.tracker.states["a1"] = moved
 			p.now = p.now.Add(time.Minute)
 			p.poll(t)
-			got, err = p.store.Job(t.Context(), job.ID)
-			if err != nil || got.State != jobs.Cancelled {
-				t.Fatalf("job after %s = (%+v, %v), want cancelled", tc.name, got, err)
+			if got := p.state(t, job.ID); got != jobs.Cancelled {
+				t.Fatalf("state after the issue was %s = %q, want cancelled", name, got)
 			}
 		})
 	}
 }
 
-func TestLinearReportsGateOnceWithMessageAndLinkNeverDetails(t *testing.T) {
-	p := newPolling(t)
+func TestAGateIsToldOnceWithItsMessageAndLinkNeverItsDetails(t *testing.T) {
+	p := newFakePolling(t)
 	p.engine.PublicURL = "https://jidoka.example.com"
-	p.poll(t)
-
-	p.now = p.now.Add(time.Minute)
-	p.linear.assign("1", "ENG", "octo", p.now)
-	p.poll(t)
-
-	job := p.jobs(t)[0]
+	job := p.startedBy(t, p.tracker.assign)
 	secretDetails := "CONFIDENTIAL_AGENT_OUTPUT_DO_NOT_LEAK"
-	pauseLinearJobAtGate(t, p, job, "Build this spec?", secretDetails)
+	pauseJobAtGate(t, p, job, "Build this spec?", secretDetails)
 
-	// First poll while waiting posts the gate comment once.
+	// The first poll while waiting tells the issue of the gate once.
 	p.now = p.now.Add(time.Minute)
 	p.poll(t)
 
-	comments := p.linear.news("1")
+	comments := p.tracker.comments("a1")
 	if len(comments) != 1 {
 		t.Fatalf("comments after first waiting poll = %q, want 1", comments)
 	}
@@ -162,23 +131,23 @@ func TestLinearReportsGateOnceWithMessageAndLinkNeverDetails(t *testing.T) {
 		t.Fatalf("gate comment leaked gate.details: %q", comments[0])
 	}
 
-	// Subsequent poll while still waiting must NOT duplicate the gate comment.
+	// Another poll while still waiting does not repeat it.
 	p.now = p.now.Add(time.Minute)
 	p.poll(t)
-	if got := p.linear.news("1"); len(got) != 1 {
+	if got := p.tracker.comments("a1"); len(got) != 1 {
 		t.Fatalf("comments after second waiting poll = %q, want still 1", got)
 	}
 
-	// Approving gate 1 and pausing at gate 2 posts a new comment for gate 2.
+	// Approving gate 1 and pausing at gate 2 tells the issue of gate 2.
 	p.now = p.now.Add(time.Minute)
 	if _, err := p.store.ApproveGate(t.Context(), job.ID, "octo", "ok", "implement"); err != nil {
 		t.Fatal(err)
 	}
-	pauseLinearJobAtGate(t, p, job, "Promote to production?", "MORE_SECRET_DETAILS")
+	pauseJobAtGate(t, p, job, "Promote to production?", "MORE_SECRET_DETAILS")
 	p.now = p.now.Add(time.Minute)
 	p.poll(t)
 
-	comments = p.linear.news("1")
+	comments = p.tracker.comments("a1")
 	if len(comments) != 2 || !strings.Contains(comments[1], "Promote to production?") || strings.Contains(comments[1], "MORE_SECRET_DETAILS") {
 		t.Fatalf("comments after second gate = %q", comments)
 	}
