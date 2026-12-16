@@ -11,11 +11,13 @@ import (
 	"io"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/egress"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
@@ -29,7 +31,13 @@ const (
 // Connector runs one agent per gVisor Job through kubectl.
 type Connector struct {
 	Config config.Kubernetes
-	run    func(context.Context, io.Reader, int, ...string) ([]byte, error)
+	// Env names the Secret's keys that steps get as they are.
+	Env []string
+	// Credentials name the Secret's keys that only the egress proxy gets, and
+	// the hosts it fills them in for.
+	Credentials []config.Credential
+
+	run func(context.Context, io.Reader, int, ...string) ([]byte, error)
 }
 
 func (c Connector) command(ctx context.Context, input io.Reader, limit int, args ...string) ([]byte, error) {
@@ -254,7 +262,7 @@ func (c Connector) ready(ctx context.Context) error {
 	// Ask only for the name, so the runner process never holds the Secret's values.
 	if _, err := c.command(ctx, nil, 1<<10, "get", "secret", c.Config.Secret, "-o", "name"); err != nil {
 		if resourceMissing(err) {
-			return fmt.Errorf("the agent Secret %s is missing; create it with GH_TOKEN and the harness credentials: %w", c.Config.Secret, err)
+			return fmt.Errorf("the agent Secret %s is missing; create it with GH_TOKEN and a key for each name in credentials and env: %w", c.Config.Secret, err)
 		}
 		return fmt.Errorf("could not verify the agent Secret: %w", err)
 	}
@@ -268,9 +276,9 @@ func (c Connector) ready(ctx context.Context) error {
 	status, _ := proxy["status"].(map[string]any)
 	available, _ := status["availableReplicas"].(float64)
 	if available < 1 {
-		return fmt.Errorf("the sandbox egress proxy is not ready")
+		return fmt.Errorf("the sandbox egress proxy is not ready; it waits until the Secret %s holds a key for each name in credentials", c.Config.Secret)
 	}
-	return nil
+	return c.checkProxy(proxy)
 }
 
 func wait(ctx context.Context) error {
@@ -370,12 +378,23 @@ func (c Connector) podStopped(ctx context.Context, pod string) error {
 		if phase, _ := status["phase"].(string); phase == "Failed" || phase == "Succeeded" {
 			return fmt.Errorf("sandbox stopped before it reported a result")
 		}
+		containers, _ := status["containerStatuses"].([]any)
+		for _, each := range containers {
+			container, _ := each.(map[string]any)
+			state, _ := container["state"].(map[string]any)
+			waiting, _ := state["waiting"].(map[string]any)
+			if waiting["reason"] == "CreateContainerConfigError" {
+				return fmt.Errorf("the sandbox cannot start: the Secret %s needs a key for each name in env: %v", c.Config.Secret, waiting["message"])
+			}
+		}
 	}
 	return nil
 }
 
-// manifest gives the credential Secret to the agent container only. The init
-// container checks the network before anything secret enters the Pod.
+// manifest gives the agent container GH_TOKEN and the keys in env from the
+// Secret, and a placeholder for each credential, whose value only the egress
+// proxy has. The init container checks the network before anything secret
+// enters the Pod.
 func (c Connector) manifest(name string, deadline int64) map[string]any {
 	security := map[string]any{"runAsNonRoot": true, "runAsUser": 1000, "runAsGroup": 1000, "allowPrivilegeEscalation": false, "readOnlyRootFilesystem": true, "capabilities": map[string]any{"drop": []string{"ALL"}}, "seccompProfile": map[string]string{"type": "RuntimeDefault"}}
 	resources := map[string]any{"requests": map[string]string{"cpu": "1", "memory": "4Gi", "ephemeral-storage": "8Gi"}, "limits": map[string]string{"cpu": "2", "memory": "4Gi", "ephemeral-storage": "8Gi"}}
@@ -389,7 +408,20 @@ func (c Connector) manifest(name string, deadline int64) map[string]any {
 	prepare := container("prepare", "prepare")
 	agent := container("agent", "run")
 	agent["workingDir"] = filepath.Dir(SourceDirectory)
-	agent["envFrom"] = []any{map[string]any{"secretRef": map[string]string{"name": c.Config.Secret}}}
+	fromSecret := func(name string, optional bool) map[string]any {
+		return map[string]any{"name": name, "valueFrom": map[string]any{"secretKeyRef": map[string]any{"name": c.Config.Secret, "key": name, "optional": optional}}}
+	}
+	// With a GitHub App the Secret needs no token.
+	agentEnv := append(slices.Clone(env), fromSecret(config.GitHubTokenEnv, true))
+	for _, name := range c.Env {
+		if name != config.GitHubTokenEnv {
+			agentEnv = append(agentEnv, fromSecret(name, false))
+		}
+	}
+	for _, credential := range c.Credentials {
+		agentEnv = append(agentEnv, map[string]string{"name": credential.Name, "value": egress.SharedPlaceholder(credential.Name)})
+	}
+	agent["env"] = agentEnv
 	volumes := []any{}
 	for _, volume := range []string{"exchange", "source", "home", "tmp"} {
 		volumes = append(volumes, map[string]any{"name": volume, "emptyDir": map[string]string{"sizeLimit": "2Gi"}})

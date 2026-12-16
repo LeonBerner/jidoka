@@ -615,6 +615,14 @@ kubernetes:
   secret: jidoka-agent
   proxy_url: http://jidoka-egress:3128
   # allowed_hosts: [registry.example.com]
+
+# Keys of the Secret that steps never get. The egress proxy fills them in.
+credentials:
+  - name: ANTHROPIC_API_KEY
+    hosts: [api.anthropic.com]
+
+# Keys of the Secret that steps get as they are.
+env: []
 ```
 
 The cluster needs a `gvisor` RuntimeClass and a CNI that enforces NetworkPolicy.
@@ -625,10 +633,13 @@ The cluster needs a `gvisor` RuntimeClass and a CNI that enforces NetworkPolicy.
     jidoka kubernetes install --config runner.yaml
     ```
 
-2.  Create the one Secret that each Job reads. It must hold `GH_TOKEN`, and every other
-    variable in it reaches the steps. `env` is not used. Before each run the runner checks
+2.  Create the one Secret. It holds `GH_TOKEN`, unless the control plane uses a
+    [GitHub App](github-app.md), and a key for each name in `credentials` and `env`. The egress
+    proxy waits until it holds every key in `credentials`. Steps get `GH_TOKEN`, the keys in `env`
+    and a [placeholder](credentials.md#keep-keys-out-of-steps) for each credential. A key that
+    `runner.yaml` does not name reaches nothing. Before each run the runner checks
     that the Secret exists and asks only for its name. Kubernetes cannot grant a name-only
-    read, so the runner's role may `get` the Secret, and the Jobs it creates mount it anyway:
+    read, so the runner's role may `get` the Secret, and a Job it creates could mount it anyway:
     treat the runner's service account as able to read it.
 
     ```sh
@@ -641,6 +652,11 @@ The cluster needs a `gvisor` RuntimeClass and a CNI that enforces NetworkPolicy.
     ```sh
     jidoka runner check --repo owner/name --config runner.yaml
     ```
+
+After you change `credentials`, run `jidoka kubernetes install` again. Until then the runner starts
+no run. A new value in the Secret needs neither: Kubernetes updates the proxy's copy within a minute
+or so. The proxy makes a new certificate when it restarts, which an install can cause, and a run
+that is going then can no longer reach the hosts of `credentials`. Install while no run is going.
 
 Kubernetes runners have no `login` option. The egress proxy allows the model providers, the
 common package registries and GitHub's hosts (`github.com`, `api.github.com`,
@@ -664,7 +680,7 @@ the control plane image. Before first use, apply the overlay and create these Se
 | --- | --- | --- |
 | `jidoka-github` | `jidoka-system` | `GH_TOKEN` for the control plane |
 | `jidoka-runner-token` | `jidoka-system` | `token`, from `jidoka token create <name> --runner` |
-| `jidoka-agent` | `jidoka-runners` | `GH_TOKEN` and the variables steps need |
+| `jidoka-agent` | `jidoka-runners` | `GH_TOKEN` and a key for each name in `credentials` and `env` |
 
 ## E2B runner
 

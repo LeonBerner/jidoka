@@ -18,7 +18,8 @@ type Credential struct {
 	Name string `yaml:"name"`
 	// Hosts are the HTTPS hosts the value goes to, each with an optional port.
 	Hosts []string `yaml:"hosts"`
-	// File holds the value. It is read at each use, so a new value applies
+	// File holds the value. On Kubernetes the value is the key Name of the
+	// Secret instead. It is read at each use, so a new value applies
 	// without a restart.
 	File string `yaml:"file"`
 }
@@ -46,10 +47,11 @@ func (c Credential) Value() (string, error) {
 }
 
 // checkCredentials checks each credential's name and hosts, and resolves its
-// file. It reads no value: NewLocal and NewDocker do, when the runner starts.
+// file. It reads no value: NewLocal and NewDocker do, when the runner starts, and
+// a Kubernetes runner never does.
 func (r *Runner) checkCredentials() error {
-	if len(r.Credentials) > 0 && (r.Kubernetes != nil || r.E2B != nil) {
-		return fmt.Errorf("credentials: only local and Docker runners keep credentials from their steps, and this runner is %s; use env on E2B, or the Secret on Kubernetes", r.Kind())
+	if len(r.Credentials) > 0 && r.E2B != nil {
+		return errors.New("credentials: an E2B runner cannot keep credentials from its steps; use env")
 	}
 	seen := map[string]bool{}
 	for index := range r.Credentials {
@@ -64,6 +66,8 @@ func (r *Runner) checkCredentials() error {
 			return fmt.Errorf("credentials: %s is in env too, which gives every step its value; remove it from env", name)
 		case name == GitHubTokenEnv || name == "GITHUB_TOKEN" || strings.HasPrefix(name, "JIDOKA_"):
 			return fmt.Errorf("credentials: Jidoka sets %s itself; the forge token already stays with the runner, so remove it", name)
+		case r.Kubernetes != nil && credential.File != "":
+			return fmt.Errorf("credentials: %s: a Kubernetes runner reads it from the key %s of the Secret %s; remove file", name, name, r.Kubernetes.Secret)
 		case len(credential.Hosts) == 0:
 			return fmt.Errorf("credentials: %s needs hosts, the hosts that may receive it, such as [api.anthropic.com]", name)
 		}
@@ -72,6 +76,9 @@ func (r *Runner) checkCredentials() error {
 			host = strings.ToLower(strings.TrimSpace(host))
 			if !forge.ValidHost(host) {
 				return fmt.Errorf("credentials: %s: %q is not a host name; a wildcard or a URL does not work here", name, host)
+			}
+			if r.Kubernetes != nil && strings.Contains(host, ":") {
+				return fmt.Errorf("credentials: %s: %q: the cluster's egress proxy reaches only port 443; remove the port", name, host)
 			}
 			credential.Hosts[position] = host
 		}

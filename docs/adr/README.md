@@ -27,6 +27,6 @@ mark the old one superseded; do not edit or delete it.
 | [0019](0019-the-merge-gate-runs-as-a-run-of-its-own.md) | The merge gate runs as a run of its own, in a fresh workspace at the pull request's head, and only that run hands a pull request over |
 | [0020](0020-skills-one-router-and-formal-checks.md) | Nine principles behind one `core` router with implement and review modes, `jobs.Decide` checked in Go by bounded search and concurrent parts in TLA+, and the verify step opt-in until it moves into `default` |
 | [0021](0021-one-label-tracker-for-forge-issues.md) | GitHub's and Forgejo's issues are one `labeltracker.Tracker` over a small `Host` port each forge fills, and GitHub's goes through `gh` |
-| [0022](0022-credentials-stay-in-the-runners-proxy.md) | A local or Docker runner keeps model keys and the forge token in its own egress proxy, and steps hold placeholders it fills in for the hosts each credential is bound to |
+| [0022](0022-credentials-stay-in-the-runners-proxy.md) | Model keys stay in an egress proxy, the runner's own or the cluster's, as does the forge token on local and Docker runners, and steps hold placeholders it fills in for the hosts each credential is bound to |
 
 Name a new record `NNNN-short-title.md` with the next number.

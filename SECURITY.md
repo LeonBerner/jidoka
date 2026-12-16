@@ -78,7 +78,8 @@ work for one run. See [Keep keys out of steps](docs/credentials.md#keep-keys-out
 | Local with the sandbox or `step_users`, and [one container](docs/docker.md) | Kept from steps | Kept, when in `credentials`. A step can read what is in `env` |
 | Docker | Kept from steps | The same |
 | Local with neither | A placeholder, but a step runs as the runner's own user, so it can read the runner's files and process. The runner warns at start | The same |
-| Kubernetes, E2B | Steps can read it | Steps can read them |
+| Kubernetes | Steps can read it | Kept, when in `credentials`. A step can read what is in `env` |
+| E2B | Steps can read it | Steps can read them |
 
 **A step can still use what it cannot read.** While its run lasts, a step can spend on the model key
 and do whatever its forge token allows, whatever the factory and Jidoka's merge rules say. What it
@@ -262,7 +263,11 @@ not protect against a kernel exploit.
 #### Kubernetes runners
 
 Each run is a gVisor Job with no service account token. An init container with no credentials
-proves the network is locked down before the Secret or the run's forge token enters the Pod.
+proves the network is locked down before the run's forge token or any key of the Secret enters the
+Pod. The keys in `credentials` never do: the egress proxy holds them, and a step gets placeholders.
+That proxy asks for no password and fills them in for any Pod that can reach it, so it relies on the
+`proxy-isolation` network policy to let only runs in. It hands its certificate to a run over the
+cluster's network, so whoever can rewrite that traffic can read what a run sends to those hosts.
 The token goes only to the agent container, once it starts, and is removed from the shared
 volume as soon as the run reads it. The egress proxy blocks all but listed hosts. It does not
 stop data leaving through an allowed service, such as a push to another repository on

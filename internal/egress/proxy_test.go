@@ -99,7 +99,10 @@ func newWorld(t *testing.T, options Options, answer http.HandlerFunc) world {
 // client is a step's HTTP client: it uses the run's proxy and trusts only the
 // proxy's authority.
 func (w world) client(run *Run) *http.Client {
-	access := run.Access(w.address)
+	return clientOf(run.Access(w.address))
+}
+
+func clientOf(access Access) *http.Client {
 	proxy, _ := url.Parse(access.Proxy)
 	roots := x509.NewCertPool()
 	roots.AppendCertsFromPEM([]byte(access.Authority))
@@ -445,7 +448,11 @@ func TestEnvironmentKeepsTheRootsAStepTrusted(t *testing.T) {
 }
 
 func TestProxyDeniesUnapprovedAndInternalDestinations(t *testing.T) {
-	handler := SharedHandler([]string{"chatgpt.com"})
+	handler, err := NewShared([]string{"chatgpt.com"}, nil, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(handler.Close)
 	for _, target := range []string{"169.254.169.254:443", "10.0.0.1:443", "evil.example:443", "chatgpt.com:80", "chatgpt.com.evil.test:443"} {
 		request := httptest.NewRequest(http.MethodConnect, "http://"+target, nil)
 		request.Host = target

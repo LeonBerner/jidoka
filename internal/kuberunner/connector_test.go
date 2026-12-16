@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -15,6 +16,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/egress"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
@@ -103,8 +105,67 @@ func TestReceiveAllowsLargeCheckpointAndRejectsOversize(t *testing.T) {
 	})
 }
 
+// keeping is a runner that passes its steps one key of the Secret and keeps
+// another from them.
+func keeping() Connector {
+	return Connector{Config: configuration(), Env: []string{"NPM_TOKEN"}, Credentials: []config.Credential{{Name: "ANTHROPIC_API_KEY", Hosts: []string{"api.anthropic.com", "gateway.example.com"}}}}
+}
+
+func TestOnlyTheEgressProxyGetsACredential(t *testing.T) {
+	for _, object := range keeping().InstallObjects() {
+		if object["kind"] != "Deployment" {
+			continue
+		}
+		text := string(mustJSON(object))
+		for _, want := range []string{
+			`"--credential=ANTHROPIC_API_KEY=api.anthropic.com,gateway.example.com"`,
+			`"volumes":[{"name":"credentials","secret":{"items":[{"key":"ANTHROPIC_API_KEY","path":"ANTHROPIC_API_KEY"}],"secretName":"jidoka-agent"}}]`,
+			`"mountPath":"/credentials"`,
+			`"strategy":{"type":"Recreate"}`,
+		} {
+			if !strings.Contains(text, want) {
+				t.Errorf("the proxy's Deployment misses %s:\n%s", want, text)
+			}
+		}
+		if strings.Contains(text, "NPM_TOKEN") || strings.Contains(text, "GH_TOKEN") {
+			t.Errorf("the proxy gets a key it does not fill in:\n%s", text)
+		}
+	}
+	job := keeping().manifest("test-job", 300)
+	if text := string(mustJSON(job)); strings.Contains(text, `"key":"ANTHROPIC_API_KEY"`) || !strings.Contains(text, `{"name":"ANTHROPIC_API_KEY","value":"`+egress.SharedPlaceholder("ANTHROPIC_API_KEY")+`"}`) {
+		t.Errorf("the Job does not hold just a placeholder:\n%s", text)
+	}
+}
+
+// A proxy installed before runner.yaml changed would send a new credential's
+// placeholder as it is, and still fill in a removed one, so no run starts.
+func TestAProxyWithOtherCredentialsStopsTheRun(t *testing.T) {
+	installed := func(c Connector) map[string]any {
+		var deployment map[string]any
+		for _, object := range c.InstallObjects() {
+			if object["kind"] == "Deployment" {
+				if err := json.Unmarshal(mustJSON(object), &deployment); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		return deployment
+	}
+	if err := keeping().checkProxy(installed(keeping())); err != nil {
+		t.Fatal(err)
+	}
+	for name, old := range map[string]map[string]any{"without it": installed(Connector{Config: configuration()}), "nothing": {}} {
+		if err := keeping().checkProxy(old); err == nil || !strings.Contains(err.Error(), "run jidoka kubernetes install again") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if err := (Connector{Config: configuration()}).checkProxy(installed(keeping())); err == nil {
+		t.Error("a removed credential is still filled in")
+	}
+}
+
 func TestJobGivesTheSecretOnlyToTheAgentContainer(t *testing.T) {
-	object := (Connector{Config: configuration()}).manifest("test-job", 300)
+	object := keeping().manifest("test-job", 300)
 	text := string(mustJSON(object))
 	for _, forbidden := range []string{"hostPath", "privileged", "hostNetwork", "control_plane", "codex-auth", "/credentials", "readOnly\":true,\"name\":\"source"} {
 		if strings.Contains(text, forbidden) {
@@ -117,10 +178,17 @@ func TestJobGivesTheSecretOnlyToTheAgentContainer(t *testing.T) {
 		t.Fatal("unsafe lifecycle")
 	}
 	agent := pod["containers"].([]any)[0].(map[string]any)
-	if got := string(mustJSON(agent["envFrom"])); got != `[{"secretRef":{"name":"jidoka-agent"}}]` {
-		t.Fatalf("envFrom = %s", got)
+	fromSecret := map[string]bool{}
+	for _, each := range agent["env"].([]any) {
+		if variable, ok := each.(map[string]any); ok {
+			source := variable["valueFrom"].(map[string]any)["secretKeyRef"].(map[string]any)
+			fromSecret[source["key"].(string)] = source["optional"].(bool)
+		}
 	}
-	if init := string(mustJSON(pod["initContainers"])); strings.Contains(init, "envFrom") || strings.Contains(init, "jidoka-agent") {
+	if agent["envFrom"] != nil || !maps.Equal(fromSecret, map[string]bool{"GH_TOKEN": true, "NPM_TOKEN": false}) {
+		t.Fatalf("the agent gets %v from the Secret", fromSecret)
+	}
+	if init := string(mustJSON(pod["initContainers"])); strings.Contains(init, "secretKeyRef") || strings.Contains(init, "jidoka-agent") {
 		t.Fatal("the init container received credentials")
 	}
 	if !strings.Contains(string(mustJSON(agent["env"])), "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC") {
@@ -595,4 +663,24 @@ func TestEventTailerStopsWhenRemoteExceedsLimit(t *testing.T) {
 			})
 		}
 	})
+}
+
+// A Secret without a key that env names leaves the container waiting for good,
+// so the run says so instead of running into its timeout.
+func TestAMissingKeyInTheSecretEndsTheRun(t *testing.T) {
+	c := keeping()
+	c.run = func(context.Context, io.Reader, int, ...string) ([]byte, error) {
+		return []byte(`{"status":{"phase":"Pending","containerStatuses":[{"state":{"waiting":{"reason":"CreateContainerConfigError","message":"couldn't find key NPM_TOKEN"}}}]}}`), nil
+	}
+	if err := c.podStopped(t.Context(), "pod"); err == nil || !strings.Contains(err.Error(), "couldn't find key NPM_TOKEN") {
+		t.Fatalf("error = %v", err)
+	}
+}
+
+func TestServeProxyRefusesACredentialItCannotRead(t *testing.T) {
+	for _, bad := range []string{"NAME", "=host", "NAME=", "../NAME=host"} {
+		if err := ServeProxy(t.Context(), nil, []string{bad}, io.Discard); err == nil || !strings.Contains(err.Error(), "--credential") {
+			t.Errorf("%q: %v", bad, err)
+		}
+	}
 }

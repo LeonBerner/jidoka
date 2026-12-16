@@ -469,8 +469,8 @@ See [Runners](runners.md) for each type.
 | `token_file` | A file holding this runner's token |
 | `data_directory` | Workspaces and activity, removed after each run |
 | `slots` | How many runs at once |
-| `credentials` | Keys the runner keeps from its steps, each with a `name`, the `hosts` that may receive it and an optional `file`. Steps see a placeholder. Local and Docker runners only. See [Keep keys out of steps](credentials.md#keep-keys-out-of-steps) |
-| `env` | Variables passed from the runner's environment to every step, which can read them. See [Runners](runners.md#what-steps-can-use) |
+| `credentials` | Keys the runner keeps from its steps, each with a `name`, the `hosts` that may receive it and an optional `file`. Steps see a placeholder. Not for E2B runners. On Kubernetes each names a key of the Secret and has no `file`. See [Keep keys out of steps](credentials.md#keep-keys-out-of-steps) |
+| `env` | Variables passed from the runner's environment to every step, which can read them. On Kubernetes each names a key of the Secret. See [Runners](runners.md#what-steps-can-use) |
 | `acp` | The programs that speak the Agent Client Protocol this runner offers, such as `[opencode, gemini]`, each a plain name it finds on `PATH` or, for a Docker runner, in its image. Defaults to none. Rejected with `kubernetes`, `e2b` or `docker.harnesses`. See [Which jobs a runner takes](runners.md#which-jobs-a-runner-takes) |
 | `login` | `true` lets steps use the logins on this machine. Local runners only. Without `sandbox.enabled`, steps get the real `HOME`, `USER` and `LOGNAME`. With it, steps keep a private home and the runner copies the Codex and Pi login files into it, and never copies anything back. See [Login mode](credentials.md#login-mode) |
 | `login.copy` | A block form, `login: {copy: [.claude/skills]}`, that also copies these paths below the user's home into a sandboxed run's private home. Defaults to none. Contents only, never a symbolic link. An error without `sandbox.enabled` |

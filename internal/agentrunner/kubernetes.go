@@ -11,7 +11,8 @@ import (
 )
 
 // Kubernetes runs each agent in its own gVisor Job. Credentials live in one
-// Secret that only the Job reads, so this process never holds them.
+// Secret that the cluster's egress proxy and the Jobs read, so this process
+// never holds them.
 type Kubernetes struct {
 	connector     kuberunner.Connector
 	dataDirectory string
@@ -24,7 +25,7 @@ func NewKubernetes(runnerConfig config.Runner) (*Kubernetes, error) {
 	if err := runnerConfig.Kubernetes.Validate(); err != nil {
 		return nil, err
 	}
-	return &Kubernetes{connector: kuberunner.Connector{Config: *runnerConfig.Kubernetes}, dataDirectory: runnerConfig.DataDirectory}, nil
+	return &Kubernetes{connector: kuberunner.Connector{Config: *runnerConfig.Kubernetes, Env: runnerConfig.Env, Credentials: runnerConfig.Credentials}, dataDirectory: runnerConfig.DataDirectory}, nil
 }
 
 func (k *Kubernetes) Execute(ctx context.Context, request runnerv1.RunRequest) runner.RunResult {

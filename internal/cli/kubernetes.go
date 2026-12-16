@@ -1,10 +1,11 @@
 package cli
 
 import (
+	"os"
+
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/dockerrunner"
 	"github.com/LeonBerner/jidoka/internal/e2brunner"
-	"github.com/LeonBerner/jidoka/internal/egress"
 	"github.com/LeonBerner/jidoka/internal/kuberunner"
 	"github.com/spf13/cobra"
 )
@@ -19,13 +20,14 @@ func newKubernetesCommand(options *commandOptions) *cobra.Command {
 		if cfg.Kubernetes == nil {
 			return cmd.Help()
 		}
-		return (kuberunner.Connector{Config: *cfg.Kubernetes}).Install(cmd.Context())
+		return (kuberunner.Connector{Config: *cfg.Kubernetes, Env: cfg.Env, Credentials: cfg.Credentials}).Install(cmd.Context())
 	}})
-	var allowed []string
+	var allowed, credentials []string
 	proxy := &cobra.Command{Use: "proxy", Hidden: true, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
-		return egress.ServeShared(cmd.Context(), ":3128", allowed)
+		return kuberunner.ServeProxy(cmd.Context(), allowed, credentials, options.stderr)
 	}}
 	proxy.Flags().StringSliceVar(&allowed, "allow", nil, "Exact HTTPS destinations allowed by the operator")
+	proxy.Flags().StringArrayVar(&credentials, "credential", nil, "A credential the proxy fills in, as <name>=<host>,<host>")
 	root.AddCommand(proxy)
 	return root
 }
@@ -38,7 +40,7 @@ func newInsideCommand(options *commandOptions) *cobra.Command {
 		return kuberunner.Prepare(cmd.Context(), "/exchange", kuberunner.SourceDirectory)
 	}})
 	root.AddCommand(&cobra.Command{Use: "run", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
-		return kuberunner.Inside(cmd.Context(), "/exchange", kuberunner.SourceDirectory, "/home/agent")
+		return kuberunner.Inside(cmd.Context(), os.Getenv("HTTPS_PROXY"), "/exchange", kuberunner.SourceDirectory, "/home/agent")
 	}})
 	root.AddCommand(&cobra.Command{Use: "docker", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		return dockerrunner.Inside(cmd.Context(), dockerrunner.ExchangeDirectory, dockerrunner.WorkDirectory, dockerrunner.HomeDirectory)
