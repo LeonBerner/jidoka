@@ -36,6 +36,13 @@ type Connector struct {
 	// Credentials name the Secret's keys that only the egress proxy gets, and
 	// the hosts it fills them in for.
 	Credentials []config.Credential
+	// Warm keeps the warm workspaces runs start from. Nil keeps none.
+	Warm *WarmImages
+	// RefreshToken asks the control plane for a new forge token for a run.
+	// A run whose warm workspace was built for it gets one, since the build
+	// took part of the hour a GitHub App token lasts. Nil keeps the token the
+	// run came with.
+	RefreshToken func(ctx context.Context, runID string) (string, error)
 
 	run func(context.Context, io.Reader, int, ...string) ([]byte, error)
 }
@@ -44,11 +51,7 @@ func (c Connector) command(ctx context.Context, input io.Reader, limit int, args
 	if c.run != nil {
 		return c.run(ctx, input, limit, args...)
 	}
-	flags := []string{"--context", c.Config.Context, "--namespace", c.Config.Namespace, "--request-timeout=30s"}
-	if c.Config.Kubeconfig != "" {
-		flags = append(flags, "--kubeconfig", c.Config.Kubeconfig)
-	}
-	cmd := exec.CommandContext(ctx, "kubectl", append(flags, args...)...)
+	cmd := c.kubectl(ctx, "30s", args...)
 	cmd.Stdin = input
 	var out bytes.Buffer
 	limited := &runner.LimitedWriter{Writer: &out, Remaining: limit}
@@ -65,6 +68,16 @@ func (c Connector) command(ctx context.Context, input io.Reader, limit int, args
 		return nil, diagnostics.failure(err)
 	}
 	return out.Bytes(), nil
+}
+
+// kubectl is a kubectl command on the runner's cluster and namespace. No
+// request to the cluster takes longer than timeout, or "0" for no limit.
+func (c Connector) kubectl(ctx context.Context, timeout string, args ...string) *exec.Cmd {
+	flags := []string{"--context", c.Config.Context, "--namespace", c.Config.Namespace, "--request-timeout=" + timeout}
+	if c.Config.Kubeconfig != "" {
+		flags = append(flags, "--kubeconfig", c.Config.Kubeconfig)
+	}
+	return exec.CommandContext(ctx, "kubectl", append(flags, args...)...)
 }
 
 func (c Connector) json(ctx context.Context, verb string, object any) error {
@@ -92,7 +105,8 @@ func objectName(prefix, value string) string {
 }
 
 // Execute runs one request in its own Job and removes the Job afterwards.
-// Cancelling ctx stops the run.
+// Cancelling ctx stops the run. The Job of a run with Warm starts from the
+// image of its warm workspace.
 func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dataDirectory string) runner.RunResult {
 	failure := func(err error) runner.RunResult {
 		return runner.RunResult{State: runner.EndedState(ctx), Error: err.Error()}
@@ -110,12 +124,31 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 	if err := runner.CheckTokenLasts(request, timeout, "a Kubernetes run"); err != nil {
 		return failure(err)
 	}
+	start, image := c.startWarm(ctx, request, timeout)
+	if ctx.Err() != nil {
+		return failure(ctx.Err())
+	}
+	if start.Outcome == runnerv1.WarmBuilt && request.ForgeToken != "" && c.RefreshToken != nil {
+		if fresh, err := c.RefreshToken(ctx, request.RunID); err == nil && fresh != "" {
+			request.ForgeToken = fresh
+		}
+	}
 	runContext, cancel := context.WithTimeout(ctx, timeout+setupAllowance)
 	defer cancel()
 	name := objectName("run-", request.RunID)
-	result, err := c.runJob(runContext, name, request, timeout, dataDirectory)
+	result, err := c.runJob(runContext, name, request, timeout, dataDirectory, start, image)
+	if errors.Is(err, errWarmImage) {
+		// No container of the Pod has started, so the run has not either.
+		start = start.Cold(err.Error())
+		if err = c.deleteJob(name); err == nil {
+			result, err = c.runJob(runContext, name, request, timeout, dataDirectory, start, warmImage{})
+		}
+	}
 	if err != nil {
 		result = runner.RunResult{State: runner.EndedState(runContext), Error: err.Error()}
+	}
+	if result.Warm == "" {
+		result.Warm = start.Outcome
 	}
 	if err := c.deleteJob(name); err != nil {
 		result.Error = strings.TrimSpace(result.Error + " " + err.Error())
@@ -123,45 +156,61 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 	return result
 }
 
-func (c Connector) runJob(ctx context.Context, name string, request runnerv1.RunRequest, timeout time.Duration, dataDirectory string) (runner.RunResult, error) {
-	var result runner.RunResult
-	deadline := int64((timeout + setupAllowance).Seconds())
-	if err := c.json(ctx, "create", c.manifest(name, deadline)); err != nil {
+// deadline is how many seconds a Job whose work may take timeout gets.
+func deadline(timeout time.Duration) int64 { return int64((timeout + setupAllowance).Seconds()) }
+
+// startJob creates the Job and hands its init container the request, without
+// the run's GitHub token. It returns the Job's Pod.
+func (c Connector) startJob(ctx context.Context, name string, manifest map[string]any, request podRequest) (string, error) {
+	if err := c.json(ctx, "create", manifest); err != nil {
 		// A lost response can still have created the Job.
 		if _, getErr := c.get(ctx, "job", name); getErr != nil {
-			return result, err
+			return "", err
 		}
 	}
 	pod, err := c.awaitPod(ctx, name)
 	if err != nil {
-		return result, err
+		return "", err
 	}
-	// The init container gets the request without the run's GitHub token. The
-	// token goes to the agent container, which starts only once the init
-	// container has proved the network is locked down.
-	token := request.ForgeToken
 	request.ForgeToken = ""
 	body, err := json.Marshal(request)
 	if err != nil {
+		return "", err
+	}
+	_, err = c.command(ctx, bytes.NewReader(body), 1<<20, "exec", "-i", pod, "-c", "prepare", "--", "jidoka", "inside", "receive")
+	return pod, err
+}
+
+// readExchange decodes a JSON file of the Pod's exchange volume into value.
+func (c Connector) readExchange(ctx context.Context, pod, container, file string, value any) error {
+	body, err := c.command(ctx, nil, runner.MaxResultBytes, "exec", pod, "-c", container, "--", "cat", "/exchange/"+file)
+	if err != nil {
+		return err
+	}
+	if err := json.Unmarshal(body, value); err != nil {
+		return fmt.Errorf("read sandbox result: %w", err)
+	}
+	return nil
+}
+
+func (c Connector) runJob(ctx context.Context, name string, request runnerv1.RunRequest, timeout time.Duration, dataDirectory string, start runner.WarmStart, image warmImage) (runner.RunResult, error) {
+	var result runner.RunResult
+	pod, err := c.startJob(ctx, name, c.manifest(name, deadline(timeout), image), podRequest{RunRequest: request, Opening: start.Line()})
+	if err != nil {
 		return result, err
 	}
-	if _, err = c.command(ctx, bytes.NewReader(body), 1<<20, "exec", "-i", pod, "-c", "prepare", "--", "jidoka", "inside", "receive"); err != nil {
-		return result, err
-	}
-	if err = c.sendToken(ctx, pod, token); err != nil {
+	// The token goes to the agent container, which starts only once the init
+	// container has proved the network is locked down.
+	if err = c.sendToken(ctx, pod, "agent", request.ForgeToken); err != nil {
 		return result, fmt.Errorf("%w%s", err, c.prepareLog(ctx, pod))
 	}
 	events := c.newEventTailer(pod, request.RunID, dataDirectory)
 	defer events.close()
-	if err = c.awaitResult(ctx, pod, events); err != nil {
+	if err = c.awaitResult(ctx, pod, "agent", events); err != nil {
 		return result, fmt.Errorf("%w%s", err, c.prepareLog(ctx, pod))
 	}
-	body, err = c.command(ctx, nil, runner.MaxResultBytes, "exec", pod, "-c", "agent", "--", "cat", "/exchange/result.json")
-	if err != nil {
+	if err = c.readExchange(ctx, pod, "agent", "result.json", &result); err != nil {
 		return result, err
-	}
-	if err = json.Unmarshal(body, &result); err != nil {
-		return result, fmt.Errorf("read sandbox result: %w", err)
 	}
 	events.sync(ctx)
 	return result, nil
@@ -290,6 +339,8 @@ func wait(ctx context.Context) error {
 	}
 }
 
+// awaitPod returns the Job's Pod once its prepare container runs. It gives up
+// when the node cannot pull a warm workspace's image.
 func (c Connector) awaitPod(ctx context.Context, name string) (string, error) {
 	for {
 		body, err := c.command(ctx, nil, 1<<20, "get", "pods", "-l", "job-name="+name, "-o", "json")
@@ -302,8 +353,13 @@ func (c Connector) awaitPod(ctx context.Context, name string) (string, error) {
 					Status struct {
 						Phase string `json:"phase"`
 						Init  []struct {
+							Name  string `json:"name"`
 							State struct {
 								Running *struct{} `json:"running"`
+								Waiting struct {
+									Reason  string `json:"reason"`
+									Message string `json:"message"`
+								} `json:"waiting"`
 							} `json:"state"`
 						} `json:"initContainerStatuses"`
 					} `json:"status"`
@@ -320,8 +376,14 @@ func (c Connector) awaitPod(ctx context.Context, name string) (string, error) {
 				if pod.Status.Phase == "Failed" {
 					return "", fmt.Errorf("sandbox preparation failed")
 				}
-				if len(pod.Status.Init) > 0 && pod.Status.Init[0].State.Running != nil {
-					return pod.Metadata.Name, nil
+				for _, container := range pod.Status.Init {
+					waiting := container.State.Waiting
+					switch {
+					case container.Name == "prepare" && container.State.Running != nil:
+						return pod.Metadata.Name, nil
+					case container.Name == "warm" && pullFailed(waiting.Reason):
+						return "", fmt.Errorf("%w: %s", errWarmImage, strings.TrimSpace(waiting.Reason+" "+waiting.Message))
+					}
 				}
 			}
 		}
@@ -331,13 +393,12 @@ func (c Connector) awaitPod(ctx context.Context, name string) (string, error) {
 	}
 }
 
-// sendToken gives the agent container the run's GitHub token, or an empty
-// one when the run has none and the Secret's GH_TOKEN applies. The agent
-// container starts after the init container, so this retries until it can
-// reach it. Writing the token twice is harmless.
-func (c Connector) sendToken(ctx context.Context, pod, token string) error {
+// sendToken gives container the run's GitHub token, or an empty one when the
+// run has none and the Secret's GH_TOKEN applies. The container starts after
+// prepare, so this retries until it can reach it. Writing the token twice is harmless.
+func (c Connector) sendToken(ctx context.Context, pod, container, token string) error {
 	for {
-		if _, err := c.command(ctx, strings.NewReader(token), 128, "exec", "-i", pod, "-c", "agent", "--", "jidoka", "inside", "token"); err == nil {
+		if _, err := c.command(ctx, strings.NewReader(token), 128, "exec", "-i", pod, "-c", container, "--", "jidoka", "inside", "token"); err == nil {
 			return nil
 		}
 		if err := c.podStopped(ctx, pod); err != nil {
@@ -349,12 +410,12 @@ func (c Connector) sendToken(ctx context.Context, pod, token string) error {
 	}
 }
 
-// awaitResult waits for the sandbox to finish, copying new event lines while
+// awaitResult waits for the sandbox's container to finish, copying new event lines while
 // it runs. A failed Kubernetes call says nothing about the agent, so only a
 // gone or stopped Pod ends the wait.
-func (c Connector) awaitResult(ctx context.Context, pod string, events *eventTailer) error {
+func (c Connector) awaitResult(ctx context.Context, pod, container string, events *eventTailer) error {
 	for {
-		if _, err := c.command(ctx, nil, 128, "exec", pod, "-c", "agent", "--", "test", "-f", "/exchange/done"); err == nil {
+		if _, err := c.command(ctx, nil, 128, "exec", pod, "-c", container, "--", "test", "-f", "/exchange/done"); err == nil {
 			return nil
 		}
 		if err := c.podStopped(ctx, pod); err != nil {
@@ -391,40 +452,86 @@ func (c Connector) podStopped(ctx context.Context, pod string) error {
 	return nil
 }
 
-// manifest gives the agent container GH_TOKEN and the keys in env from the
-// Secret, and a placeholder for each credential, whose value only the egress
-// proxy has. The init container checks the network before anything secret
-// enters the Pod.
-func (c Connector) manifest(name string, deadline int64) map[string]any {
-	security := map[string]any{"runAsNonRoot": true, "runAsUser": 1000, "runAsGroup": 1000, "allowPrivilegeEscalation": false, "readOnlyRootFilesystem": true, "capabilities": map[string]any{"drop": []string{"ALL"}}, "seccompProfile": map[string]string{"type": "RuntimeDefault"}}
-	resources := map[string]any{"requests": map[string]string{"cpu": "1", "memory": "4Gi", "ephemeral-storage": "8Gi"}, "limits": map[string]string{"cpu": "2", "memory": "4Gi", "ephemeral-storage": "8Gi"}}
-	env := []any{map[string]string{"name": "HTTPS_PROXY", "value": c.Config.ProxyURL}, map[string]string{"name": "HTTP_PROXY", "value": c.Config.ProxyURL}, map[string]string{"name": "HOME", "value": "/home/agent"}, map[string]string{"name": "CODEX_HOME", "value": "/home/agent/.codex"}, map[string]string{"name": "GIT_CONFIG_GLOBAL", "value": "/dev/null"}, map[string]string{"name": "GIT_CONFIG_NOSYSTEM", "value": "1"},
-		// Only allowed hosts are reachable. Keep Claude Code from trying telemetry
-		// and auto-update hosts.
-		map[string]string{"name": "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "value": "1"}, map[string]string{"name": "DISABLE_AUTOUPDATER", "value": "1"}}
-	container := func(containerName, subcommand string) map[string]any {
-		return map[string]any{"name": containerName, "image": c.Config.Image, "command": []string{"jidoka", "inside", subcommand}, "securityContext": security, "resources": resources, "env": env, "volumeMounts": []any{map[string]any{"name": "exchange", "mountPath": "/exchange"}, map[string]any{"name": "source", "mountPath": "/source"}, map[string]any{"name": "home", "mountPath": "/home/agent"}, map[string]any{"name": "tmp", "mountPath": "/tmp"}}}
-	}
-	prepare := container("prepare", "prepare")
-	agent := container("agent", "run")
+// manifest is the Job of a run. It gives the agent container GH_TOKEN and the
+// keys in env from the Secret, and a placeholder for each credential, whose
+// value only the egress proxy has. The init container checks the network before anything secret
+// enters the Pod. With a warm workspace's image, one more init container runs
+// that image and copies the warm workspace into the run's volumes. Nothing
+// secret is in the Pod yet, and every other container runs the runner image.
+func (c Connector) manifest(name string, deadline int64, warm warmImage) map[string]any {
+	first := []any{c.container("prepare", "prepare")}
+	agent := c.container("agent", "run")
 	agent["workingDir"] = filepath.Dir(SourceDirectory)
-	fromSecret := func(name string, optional bool) map[string]any {
-		return map[string]any{"name": name, "valueFrom": map[string]any{"secretKeyRef": map[string]any{"name": c.Config.Secret, "key": name, "optional": optional}}}
-	}
 	// With a GitHub App the Secret needs no token.
-	agentEnv := append(slices.Clone(env), fromSecret(config.GitHubTokenEnv, true))
+	environment := append(c.environment(), c.fromSecret(config.GitHubTokenEnv, true))
 	for _, name := range c.Env {
 		if name != config.GitHubTokenEnv {
-			agentEnv = append(agentEnv, fromSecret(name, false))
+			environment = append(environment, c.fromSecret(name, false))
 		}
 	}
 	for _, credential := range c.Credentials {
-		agentEnv = append(agentEnv, map[string]string{"name": credential.Name, "value": egress.SharedPlaceholder(credential.Name)})
+		environment = append(environment, map[string]string{"name": credential.Name, "value": egress.SharedPlaceholder(credential.Name)})
 	}
-	agent["env"] = agentEnv
+	agent["env"] = environment
+	var selector map[string]string
+	if warm.reference != "" {
+		// The copy needs no request, so it goes first: a node that cannot pull
+		// the image shows before the run has begun.
+		unpack := c.container("warm", "warm")
+		unpack["image"] = warm.reference
+		first = slices.Insert(first, 0, any(unpack))
+		// What a setup built for one architecture runs on no other.
+		selector = map[string]string{"kubernetes.io/arch": warm.architecture}
+	}
+	return c.job(name, deadline, selector, first, agent)
+}
+
+// buildManifest is the Job that builds a warm workspace. Its containers run one
+// after another: prepare checks the network, clone gets the Secret's GH_TOKEN
+// and nothing else of it, and setup gets no credential. clone is left out when
+// there is no repository.
+func (c Connector) buildManifest(name string, deadline int64, clones bool) map[string]any {
+	first := []any{c.container("prepare", "prepare")}
+	if clones {
+		clone := c.container("clone", "clone")
+		clone["env"] = append(c.environment(), c.fromSecret(config.GitHubTokenEnv, true))
+		first = append(first, clone)
+	}
+	return c.job(name, deadline, nil, first, c.container("setup", "setup"))
+}
+
+// fromSecret is the variable name, whose value is the Secret's key name.
+func (c Connector) fromSecret(name string, optional bool) map[string]any {
+	return map[string]any{"name": name, "valueFrom": map[string]any{"secretKeyRef": map[string]any{"name": c.Config.Secret, "key": name, "optional": optional}}}
+}
+
+// environment is what every container of a Job gets.
+func (c Connector) environment() []any {
+	return []any{map[string]string{"name": "HTTPS_PROXY", "value": c.Config.ProxyURL}, map[string]string{"name": "HTTP_PROXY", "value": c.Config.ProxyURL}, map[string]string{"name": "HOME", "value": HomeDirectory}, map[string]string{"name": "CODEX_HOME", "value": HomeDirectory + "/.codex"}, map[string]string{"name": "GIT_CONFIG_GLOBAL", "value": "/dev/null"}, map[string]string{"name": "GIT_CONFIG_NOSYSTEM", "value": "1"},
+		// Only allowed hosts are reachable. Keep Claude Code from trying telemetry
+		// and auto-update hosts.
+		map[string]string{"name": "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "value": "1"}, map[string]string{"name": "DISABLE_AUTOUPDATER", "value": "1"}}
+}
+
+// container is a locked-down container that runs jidoka inside subcommand.
+func (c Connector) container(name, subcommand string) map[string]any {
+	security := map[string]any{"runAsNonRoot": true, "runAsUser": 1000, "runAsGroup": 1000, "allowPrivilegeEscalation": false, "readOnlyRootFilesystem": true, "capabilities": map[string]any{"drop": []string{"ALL"}}, "seccompProfile": map[string]string{"type": "RuntimeDefault"}}
+	// Room for a full workspace and a full home, and for the rest.
+	storage := fmt.Sprintf("%dMi", 2*c.Config.VolumeMebibytes()+4096)
+	resources := map[string]any{"requests": map[string]string{"cpu": "1", "memory": "4Gi", "ephemeral-storage": storage}, "limits": map[string]string{"cpu": "2", "memory": "4Gi", "ephemeral-storage": storage}}
+	return map[string]any{"name": name, "image": c.Config.Image, "command": []string{"jidoka", "inside", subcommand}, "securityContext": security, "resources": resources, "env": c.environment(), "volumeMounts": []any{map[string]any{"name": "exchange", "mountPath": "/exchange"}, map[string]any{"name": "source", "mountPath": filepath.Dir(SourceDirectory)}, map[string]any{"name": "home", "mountPath": HomeDirectory}, map[string]any{"name": "tmp", "mountPath": "/tmp"}}}
+}
+
+// job is a gVisor Job whose Pod runs the init containers in order and then
+// container, on a node selector matches. Nothing of the Pod outlives it.
+func (c Connector) job(name string, deadline int64, selector map[string]string, init []any, container map[string]any) map[string]any {
 	volumes := []any{}
 	for _, volume := range []string{"exchange", "source", "home", "tmp"} {
-		volumes = append(volumes, map[string]any{"name": volume, "emptyDir": map[string]string{"sizeLimit": "2Gi"}})
+		volumes = append(volumes, map[string]any{"name": volume, "emptyDir": map[string]string{"sizeLimit": fmt.Sprintf("%dMi", c.Config.VolumeMebibytes())}})
 	}
-	return map[string]any{"apiVersion": "batch/v1", "kind": "Job", "metadata": map[string]any{"name": name, "labels": map[string]string{"app.kubernetes.io/managed-by": "jidoka"}}, "spec": map[string]any{"backoffLimit": 0, "podReplacementPolicy": "Failed", "activeDeadlineSeconds": deadline, "ttlSecondsAfterFinished": 86400, "template": map[string]any{"metadata": map[string]any{"labels": map[string]string{"app": "jidoka-agent"}}, "spec": map[string]any{"runtimeClassName": "gvisor", "automountServiceAccountToken": false, "restartPolicy": "Never", "securityContext": map[string]any{"fsGroup": 1000}, "initContainers": []any{prepare}, "containers": []any{agent}, "volumes": volumes}}}}
+	pod := map[string]any{"runtimeClassName": "gvisor", "automountServiceAccountToken": false, "restartPolicy": "Never", "securityContext": map[string]any{"fsGroup": 1000}, "initContainers": init, "containers": []any{container}, "volumes": volumes}
+	if selector != nil {
+		pod["nodeSelector"] = selector
+	}
+	return map[string]any{"apiVersion": "batch/v1", "kind": "Job", "metadata": map[string]any{"name": name, "labels": map[string]string{"app.kubernetes.io/managed-by": "jidoka"}}, "spec": map[string]any{"backoffLimit": 0, "podReplacementPolicy": "Failed", "activeDeadlineSeconds": deadline, "ttlSecondsAfterFinished": 86400, "template": map[string]any{"metadata": map[string]any{"labels": map[string]string{"app": "jidoka-agent"}}, "spec": pod}}}
 }

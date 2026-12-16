@@ -40,8 +40,20 @@ func newInsideCommand(options *commandOptions) *cobra.Command {
 	root.AddCommand(&cobra.Command{Use: "prepare", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		return kuberunner.Prepare(cmd.Context(), "/exchange", kuberunner.SourceDirectory)
 	}})
+	root.AddCommand(&cobra.Command{Use: "warm", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		return kuberunner.CopyWarm(cmd.Context(), "/exchange", kuberunner.SourceDirectory, kuberunner.HomeDirectory, kuberunner.WarmDirectory)
+	}})
 	root.AddCommand(&cobra.Command{Use: "run", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
-		return kuberunner.Inside(cmd.Context(), os.Getenv("HTTPS_PROXY"), "/exchange", kuberunner.SourceDirectory, "/home/agent")
+		return kuberunner.Inside(cmd.Context(), os.Getenv("HTTPS_PROXY"), "/exchange", kuberunner.SourceDirectory, kuberunner.HomeDirectory)
+	}})
+	root.AddCommand(&cobra.Command{Use: "clone", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		return kuberunner.Clone(cmd.Context(), os.Getenv("HTTPS_PROXY"), "/exchange", kuberunner.SourceDirectory, runner.WarmCloner{})
+	}})
+	root.AddCommand(&cobra.Command{Use: "setup", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		return kuberunner.SetUp(cmd.Context(), os.Getenv("HTTPS_PROXY"), "/exchange", kuberunner.SourceDirectory, kuberunner.HomeDirectory)
+	}})
+	root.AddCommand(&cobra.Command{Use: "export", Args: cobra.NoArgs, RunE: func(*cobra.Command, []string) error {
+		return kuberunner.Export(options.stdout, kuberunner.SourceDirectory, kuberunner.HomeDirectory)
 	}})
 	root.AddCommand(&cobra.Command{Use: "docker", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		return dockerrunner.Inside(cmd.Context(), dockerrunner.ExchangeDirectory, dockerrunner.WorkDirectory, dockerrunner.HomeDirectory)

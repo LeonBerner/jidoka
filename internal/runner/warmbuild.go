@@ -111,6 +111,9 @@ func (c WarmCloner) CloneInside(ctx context.Context, request runnerv1.RunRequest
 	if err != nil {
 		return WarmMeta{}, err
 	}
+	if c.Access, err = insideAccess(); err != nil {
+		return WarmMeta{}, err
+	}
 	c.Environment = insideEnvironment(os.Environ())
 	workspace := filepath.Join(root, "workspace")
 	if err := os.MkdirAll(workspace, 0o700); err != nil {

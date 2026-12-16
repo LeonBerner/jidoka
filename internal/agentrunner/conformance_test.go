@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"net"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -25,9 +24,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/dockerrunner"
 	"github.com/LeonBerner/jidoka/internal/e2brunner"
-	"github.com/LeonBerner/jidoka/internal/egress"
 	"github.com/LeonBerner/jidoka/internal/fakee2b"
-	"github.com/LeonBerner/jidoka/internal/kuberunner"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
@@ -38,8 +35,10 @@ func TestMain(m *testing.M) {
 	switch os.Getenv("JIDOKA_TEST_ROLE") {
 	case "kubectl":
 		os.Exit(fakeKubectl(os.Args[1:]))
-	case "sandbox":
-		os.Exit(fakeSandbox())
+	case "pod":
+		os.Exit(fakePod())
+	case "container":
+		os.Exit(fakeContainer())
 	case "docker":
 		os.Exit(fakeDocker(os.Args[1:]))
 	case "docker-sandbox":
@@ -107,202 +106,6 @@ func setUpFixtures() (string, error) {
 // fakeBin is the directory on PATH that holds the fake kubectl and docker.
 var fakeBin string
 
-func clusterPath(state, name string) string { return filepath.Join(state, name) }
-
-// exchangePath maps a path inside the Pod to the directory that stands for it.
-func exchangePath(state, path string) string {
-	return filepath.Join(clusterPath(state, "exchange"), strings.TrimPrefix(path, "/exchange/"))
-}
-
-// fakeKubectl answers kubectl as a cluster would. The cluster is the
-// directory that --context names, so each test has one of its own.
-func fakeKubectl(args []string) int {
-	var state string
-	for len(args) > 0 && strings.HasPrefix(args[0], "--") {
-		if strings.Contains(args[0], "=") {
-			args = args[1:]
-			continue
-		}
-		if args[0] == "--context" {
-			state = args[1]
-		}
-		args = args[2:]
-	}
-	line := strings.Join(args, " ")
-	fail := func(message string) int { fmt.Fprintln(os.Stderr, message); return 1 }
-	_, gone := os.Stat(clusterPath(state, "deleted"))
-	deleted := gone == nil
-	switch {
-	case strings.HasPrefix(line, "get runtimeclass"), strings.HasPrefix(line, "get networkpolicy"), strings.HasPrefix(line, "get job"):
-		fmt.Print(`{}`)
-	case strings.HasPrefix(line, "get secret"):
-		fmt.Print("secret/agent")
-	case strings.HasPrefix(line, "get deployment"):
-		fmt.Print(`{"status":{"availableReplicas":1}}`)
-	case args[0] == "create":
-		if err := startFakeJob(state); err != nil {
-			return fail(err.Error())
-		}
-		fmt.Print("job/created")
-	case strings.HasPrefix(line, "get pods"):
-		if deleted {
-			fmt.Print(`{"items":[]}`)
-		} else {
-			fmt.Print(`{"items":[{"metadata":{"name":"pod"},"status":{"phase":"Pending","initContainerStatuses":[{"state":{"running":{}}}]}}]}`)
-		}
-	case strings.HasPrefix(line, "get pod"):
-		fmt.Print(`{"status":{"phase":"Running"}}`)
-	case args[0] == "logs":
-	case strings.Contains(line, "inside receive"):
-		if err := kuberunner.Receive(os.Stdin, clusterPath(state, "exchange")); err != nil {
-			return fail(err.Error())
-		}
-	case strings.Contains(line, "-c agent -- jidoka inside token"):
-		if err := kuberunner.ReceiveToken(os.Stdin, clusterPath(state, "exchange")); err != nil {
-			return fail(err.Error())
-		}
-	case strings.Contains(line, "-- test -f "):
-		if _, err := os.Stat(exchangePath(state, args[len(args)-1])); err != nil {
-			return fail("not yet")
-		}
-	case strings.Contains(line, "-- cat "):
-		body, err := os.ReadFile(exchangePath(state, args[len(args)-1]))
-		if err != nil {
-			return fail(err.Error())
-		}
-		_, _ = os.Stdout.Write(body)
-	case strings.Contains(line, "-- tail -c +"):
-		start, err := strconv.ParseInt(strings.TrimPrefix(args[len(args)-2], "+"), 10, 64)
-		if err != nil || start < 1 {
-			return fail("bad tail offset")
-		}
-		body, err := os.ReadFile(exchangePath(state, args[len(args)-1]))
-		if err != nil {
-			return fail(err.Error())
-		}
-		if offset := start - 1; offset < int64(len(body)) {
-			_, _ = os.Stdout.Write(body[offset:])
-		}
-	case strings.HasPrefix(line, "delete job"):
-		stopFakeJob(state)
-		_ = os.WriteFile(clusterPath(state, "deleted"), nil, 0o600)
-	default:
-		return fail("fake kubectl: unknown call: " + line)
-	}
-	return 0
-}
-
-// startFakeJob reads the manifest and starts the sandbox with what Kubernetes
-// would give it. The Secret reaches it only through the manifest's env.
-func startFakeJob(state string) error {
-	var job struct {
-		Spec struct {
-			Template struct {
-				Spec struct {
-					Containers []struct {
-						Env []struct {
-							Name      string `json:"name"`
-							ValueFrom struct {
-								SecretKeyRef struct {
-									Name string `json:"name"`
-									Key  string `json:"key"`
-								} `json:"secretKeyRef"`
-							} `json:"valueFrom"`
-						} `json:"env"`
-					} `json:"containers"`
-				} `json:"spec"`
-			} `json:"template"`
-		} `json:"spec"`
-	}
-	if err := json.NewDecoder(os.Stdin).Decode(&job); err != nil {
-		return err
-	}
-	environment := []string{"JIDOKA_TEST_ROLE=sandbox", "FAKE_KUBE_STATE=" + state, "PATH=" + os.Getenv("PATH")}
-	for _, variable := range job.Spec.Template.Spec.Containers[0].Env {
-		source := variable.ValueFrom.SecretKeyRef
-		if source.Name == "" {
-			continue
-		}
-		body, err := os.ReadFile(clusterPath(state, "secret-"+source.Name))
-		if err != nil {
-			return err
-		}
-		for line := range strings.Lines(string(body)) {
-			if key, value, _ := strings.Cut(strings.TrimSpace(line), "="); key == source.Key {
-				environment = append(environment, variable.Name+"="+value)
-			}
-		}
-	}
-	binary, err := os.Executable()
-	if err != nil {
-		return err
-	}
-	log, err := os.Create(clusterPath(state, "sandbox.log"))
-	if err != nil {
-		return err
-	}
-	sandbox := exec.Command(binary)
-	sandbox.Env = environment
-	sandbox.Stdout, sandbox.Stderr = log, log
-	sandbox.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-	if err := sandbox.Start(); err != nil {
-		return err
-	}
-	return os.WriteFile(clusterPath(state, "pid"), []byte(strconv.Itoa(sandbox.Process.Pid)), 0o600)
-}
-
-func stopFakeJob(state string) {
-	body, err := os.ReadFile(clusterPath(state, "pid"))
-	if err != nil {
-		return
-	}
-	pid, _ := strconv.Atoi(string(body))
-	_ = syscall.Kill(pid, syscall.SIGTERM)
-	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
-		if syscall.Kill(pid, 0) != nil {
-			return
-		}
-	}
-	_ = syscall.Kill(-pid, syscall.SIGKILL)
-}
-
-func fakeSandbox() int {
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM)
-	defer stop()
-	state := os.Getenv("FAKE_KUBE_STATE")
-	exchange := clusterPath(state, "exchange")
-	for {
-		if _, err := os.Stat(filepath.Join(exchange, "ready")); err == nil {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	// The init container leaves this empty directory for the workspace.
-	if err := os.MkdirAll(clusterPath(state, "source/repository"), 0o700); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
-	// The cluster's egress proxy.
-	proxy, err := egress.NewShared(nil, nil, os.Stderr)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
-	defer proxy.Close()
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
-	proxy.Serve(listener)
-	err = kuberunner.Inside(ctx, "http://"+listener.Addr().String(), exchange, clusterPath(state, "source/repository"), clusterPath(state, "home"))
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
-	return 0
-}
-
 // runnerType builds a runner's executor on data, and returns it with the
 // runner.yaml it was built from.
 type runnerType struct {
@@ -326,16 +129,17 @@ func buildLocal(t *testing.T, data string) (Executor, config.Runner) {
 func buildKubernetes(t *testing.T, data string) (Executor, config.Runner) {
 	t.Helper()
 	state := t.TempDir()
-	for _, directory := range []string{"exchange", "source", "home"} {
-		if err := os.MkdirAll(filepath.Join(state, directory), 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
 	if err := os.WriteFile(filepath.Join(state, "secret-jidoka-agent"), []byte(secretValues), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { stopFakeJob(state) })
-	runnerConfig := config.Runner{DataDirectory: data, Slots: 1, Env: []string{"ANTHROPIC_API_KEY"}, Kubernetes: &config.Kubernetes{Context: state, Namespace: "runners", Image: "example.test/runner@sha256:" + strings.Repeat("a", 64), Secret: "jidoka-agent", ProxyURL: "http://egress:3128"}}
+	t.Cleanup(func() {
+		jobs, _ := filepath.Glob(jobPath(state, "*"))
+		for _, job := range jobs {
+			stopFakeJob(job)
+		}
+	})
+	images, base := fakeRegistry(t)
+	runnerConfig := config.Runner{DataDirectory: data, Slots: 1, Env: []string{"ANTHROPIC_API_KEY"}, WarmWorkspaces: true, Kubernetes: &config.Kubernetes{Context: state, Namespace: "runners", Image: base, Secret: "jidoka-agent", ProxyURL: "http://egress:3128", WarmRepository: images + "/jidoka-warm"}}
 	executor, err := NewKubernetes(runnerConfig)
 	if err != nil {
 		t.Fatal(err)
@@ -923,9 +727,6 @@ func TestConformance(t *testing.T) {
 		// Two runs at once with a new key build its warm workspace once. The
 		// second waits for the first's build and starts from a copy of it.
 		conformanceCase{"two runs with a new warm key build it once", func(t *testing.T, executor Executor, _, _, output string) {
-			if !keepsWarmWorkspaces(executor) {
-				t.Skip("this runner keeps no warm workspaces")
-			}
 			results := make(chan runner.RunResult, 2)
 			for index := range 2 {
 				request := conformanceRequest(runnerv1.Step{Name: "use", Run: "test -f ready"})

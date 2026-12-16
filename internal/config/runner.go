@@ -80,8 +80,8 @@ type Runner struct {
 	// Login lets steps use the logins on this machine. See Login.
 	Login Login `yaml:"login"`
 	// WarmWorkspaces keeps each project's warm workspace, in the data
-	// directory or as an E2B snapshot, so its runs start from a copy. It is off
-	// by default for the storage it takes.
+	// directory, as an image for a cluster or as an E2B snapshot, so its runs
+	// start from a copy. It is off by default for the storage it takes.
 	WarmWorkspaces bool `yaml:"warm_workspaces"`
 	// StepUsers are the OS users a local runner starts steps as, one for each
 	// run going at once, with the git it runs on a run's workspace. Empty is
@@ -306,8 +306,8 @@ func applyRunnerDefaults(runner Runner) (Runner, error) {
 			return Runner{}, errors.New("step_users: a step that runs as another user cannot use this user's logins; remove login or step_users")
 		}
 	}
-	if runner.WarmWorkspaces && runner.Kubernetes != nil {
-		return Runner{}, errors.New("warm_workspaces: a Kubernetes runner keeps no warm workspaces; remove warm_workspaces")
+	if runner.Kubernetes != nil && runner.WarmWorkspaces != (runner.Kubernetes.WarmRepository != "") {
+		return Runner{}, errors.New("warm_workspaces: a Kubernetes runner keeps warm workspaces as images; set both warm_workspaces: true and kubernetes.warm_repository, or neither")
 	}
 	if runner.E2B != nil && slices.Contains(runner.Env, E2BAPIKeyEnv) {
 		return Runner{}, fmt.Errorf("env: %s stays with the runner and never reaches a step; remove it from env", E2BAPIKeyEnv)

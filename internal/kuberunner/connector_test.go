@@ -131,7 +131,7 @@ func TestOnlyTheEgressProxyGetsACredential(t *testing.T) {
 			t.Errorf("the proxy gets a key it does not fill in:\n%s", text)
 		}
 	}
-	job := keeping().manifest("test-job", 300)
+	job := keeping().manifest("test-job", 300, warmImage{})
 	if text := string(mustJSON(job)); strings.Contains(text, `"key":"ANTHROPIC_API_KEY"`) || !strings.Contains(text, `{"name":"ANTHROPIC_API_KEY","value":"`+egress.SharedPlaceholder("ANTHROPIC_API_KEY")+`"}`) {
 		t.Errorf("the Job does not hold just a placeholder:\n%s", text)
 	}
@@ -165,7 +165,7 @@ func TestAProxyWithOtherCredentialsStopsTheRun(t *testing.T) {
 }
 
 func TestJobGivesTheSecretOnlyToTheAgentContainer(t *testing.T) {
-	object := keeping().manifest("test-job", 300)
+	object := keeping().manifest("test-job", 300, warmImage{})
 	text := string(mustJSON(object))
 	for _, forbidden := range []string{"hostPath", "privileged", "hostNetwork", "control_plane", "codex-auth", "/credentials", "readOnly\":true,\"name\":\"source"} {
 		if strings.Contains(text, forbidden) {
@@ -257,7 +257,7 @@ func fakeCluster(c *Connector, deleted *bool, podGone bool, onWait func(context.
 				}
 				return []byte(`{"items":[{}]}`), nil
 			}
-			return []byte(`{"items":[{"metadata":{"name":"test-pod"},"status":{"initContainerStatuses":[{"state":{"running":{}}}]}}]}`), nil
+			return []byte(`{"items":[{"metadata":{"name":"test-pod"},"status":{"initContainerStatuses":[{"name":"prepare","state":{"running":{}}}]}}]}`), nil
 		case strings.Contains(line, "test -f /exchange/done"):
 			return nil, onWait(ctx)
 		case strings.HasPrefix(line, "get pod "):
