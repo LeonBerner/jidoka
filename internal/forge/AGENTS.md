@@ -40,6 +40,15 @@ The port to the code hosts Jidoka works on, and its GitHub and Forgejo adapters.
 - `Blobs` reads every path's blob ID at the one commit it names, and leaves out a path with no
   file there; `File` answers `ErrNoFile` for one (contract case
   `BlobsAndFileReadTheRepositorysCommits`).
+- Every comment Jidoka posts, through a `Forge`, a `Step` or a tracker, ends with `forge.Marker`,
+  so its own comments never read as a person's, whichever account posted them
+  (`CommentsAndLabelsGoOnThePullRequest`).
+- A `ReviewComment` has an `ID` of its own across the forge's kinds of text. Compare `PostedAt`,
+  not `At`, to tell what is new: a comment in a draft review is written up to days before its
+  review is submitted and anyone can read it. Forgejo's `submitted_at` is when the review was
+  started, so its adapter reads `updated_at`, and it keeps other people's replies in the review
+  they answer (`TestReviewCommentsReadForgejosReviewsAsTheyWerePosted`).
+- `PR.UpdatedAt` moves with every text `ReviewComments` reads, on GitHub and on Forgejo.
 - `ReviewComments` and `PullCommits` read every page, oldest first, and set `Bot` for a bot's
   account (contract cases `ReviewCommentsReadReviewsTheDiffAndTheConversationOldestFirst` and
   `PullCommitsNameTheirAuthors`).
@@ -50,8 +59,7 @@ The port to the code hosts Jidoka works on, and its GitHub and Forgejo adapters.
   process's own `gh` credentials, not an installation token.
 - `ghclient` runs `gh` with no shell and redacts tokens from its errors
   (`TestErrorsAreClassifiedAndRedacted`).
-- The label tracker decides; a `Host` only reads and writes its forge's issues. Every comment it
-  posts ends with `<!-- jidoka -->`, so its own comments never read as a person's reply. Who put
+- The label tracker decides; a `Host` only reads and writes its forge's issues. Who put
   a label on is the last label event by account ID, and is empty whenever that is not certain
   (`TestAssignmentsSayWhoLastPutEachLabelOn`). A claim or a status the host does not take is
   logged once, never an error (`TestStartLogsOnceWhatTheHostDoesNotTake`).

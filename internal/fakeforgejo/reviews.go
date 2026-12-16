@@ -9,16 +9,24 @@ import (
 // Review is one review of a pull request, with its comments on the diff.
 // Its ID is its place in the pull request's reviews, from 1.
 type Review struct {
-	Login       string
-	State       string
-	Body        string
-	Comments    []LineComment
-	SubmittedAt time.Time
+	Login    string
+	State    string
+	Body     string
+	Comments []LineComment
+	// SubmittedAt is when the review was started, as on Forgejo, and UpdatedAt
+	// when it was submitted. They are one time unless UpdatedAt is set.
+	SubmittedAt, UpdatedAt time.Time
+	Dismissed              bool
 }
 
-// LineComment is a review's comment on a line of the diff.
+// LineComment is a review's comment on a line of the diff, or on one that was
+// removed when OldLine is set. Login is who wrote it, the review's author
+// unless set: Forgejo keeps replies in the review they answer.
 type LineComment struct {
+	Login     string
 	Path      string
+	Line      int
+	OldLine   int
 	Body      string
 	CreatedAt time.Time
 }
@@ -35,6 +43,10 @@ type Commit struct {
 func (s *Server) listReviews(w http.ResponseWriter, r *http.Request, repo *Repo, pull *Pull) {
 	reviews := []map[string]any{}
 	for index, review := range pull.Reviews {
+		updated := review.UpdatedAt
+		if updated.IsZero() {
+			updated = review.SubmittedAt
+		}
 		reviews = append(reviews, map[string]any{
 			"id":             index + 1,
 			"user":           account(review.Login),
@@ -43,6 +55,8 @@ func (s *Server) listReviews(w http.ResponseWriter, r *http.Request, repo *Repo,
 			"html_url":       repo.htmlURL("pulls", pull.Number) + "#issuecomment-r" + strconv.Itoa(index+1),
 			"comments_count": len(review.Comments),
 			"submitted_at":   review.SubmittedAt,
+			"updated_at":     updated,
+			"dismissed":      review.Dismissed,
 		})
 	}
 	writePage(w, r, s.pageSize(), reviews)
@@ -59,13 +73,19 @@ func (s *Server) listReviewComments(w http.ResponseWriter, r *http.Request, repo
 	review := pull.Reviews[id-1]
 	comments := []map[string]any{}
 	for index, comment := range review.Comments {
+		login := comment.Login
+		if login == "" {
+			login = review.Login
+		}
 		comments = append(comments, map[string]any{
-			"id":         id*1000 + index,
-			"user":       account(review.Login),
-			"body":       comment.Body,
-			"path":       comment.Path,
-			"html_url":   repo.htmlURL("pulls", pull.Number) + "/files#issuecomment-" + strconv.Itoa(id*1000+index),
-			"created_at": comment.CreatedAt,
+			"id":                id*1000 + index,
+			"user":              account(login),
+			"body":              comment.Body,
+			"path":              comment.Path,
+			"position":          comment.Line,
+			"original_position": comment.OldLine,
+			"html_url":          repo.htmlURL("pulls", pull.Number) + "/files#issuecomment-" + strconv.Itoa(id*1000+index),
+			"created_at":        comment.CreatedAt,
 		})
 	}
 	writeJSON(w, http.StatusOK, comments)

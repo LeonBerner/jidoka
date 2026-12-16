@@ -86,7 +86,7 @@ func (s *Step) Comment(_ context.Context, _ forge.RepoRef, number int, body stri
 		return err
 	}
 	if s.PR != nil && s.PR.Number == number {
-		s.PR.Comments = append(s.PR.Comments, forge.PRComment{Body: body})
+		s.PR.Comments = append(s.PR.Comments, forge.PRComment{Body: forge.Mark(body)})
 	}
 	return nil
 }

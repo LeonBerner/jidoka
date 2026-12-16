@@ -74,7 +74,7 @@ func (w *lessonsWorld) merged(t *testing.T, repo, comment string, followed bool)
 	number := w.jobs
 	at := time.Now().UTC().Truncate(time.Second).Add(-time.Hour)
 	w.fake.SetPR(repo, job.Branch(), &forge.PR{Number: number, Merged: true, MergeSHA: "m", OpenedAt: at.Add(-2 * time.Hour), ChangedAt: at})
-	w.fake.SetReviewComments(repo, number, forge.ReviewComment{Login: "alice", Body: comment, URL: fmt.Sprintf("https://github.com/%s/pull/%d#discussion_r1", repo, number), At: at.Add(-30 * time.Minute)})
+	w.fake.SetReviewComments(repo, number, forge.ReviewComment{Account: forge.Account{Login: "alice"}, Body: comment, URL: fmt.Sprintf("https://github.com/%s/pull/%d#discussion_r1", repo, number), At: at.Add(-30 * time.Minute)})
 	commit := at.Add(-40 * time.Minute)
 	if followed {
 		commit = at.Add(-20 * time.Minute)

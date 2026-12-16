@@ -2,6 +2,7 @@ package github
 
 import (
 	"fmt"
+	"hash/crc32"
 	"strconv"
 	"strings"
 	"testing"
@@ -41,18 +42,23 @@ func (h *host) Discuss(number int, reviews []forgetest.Review, comments []forge.
 	}
 	var submitted, onDiff, onPR []map[string]any
 	for index, review := range reviews {
-		found := map[string]any{"user": user(review.Login, review.Bot), "state": "PENDING", "body": review.Body, "html_url": link("pullrequestreview-", index)}
+		found := map[string]any{"id": index + 1, "user": user(review.Login, review.Bot), "state": "PENDING", "body": review.Body, "html_url": link("pullrequestreview-", index)}
 		// GitHub shows a draft and its comments to its author alone.
 		if !review.Pending {
-			found["state"], found["submitted_at"] = "COMMENTED", review.At
+			found["state"], found["submitted_at"] = strings.ToUpper(string(review.State)), review.At
 			for _, line := range review.Lines {
-				onDiff = append(onDiff, map[string]any{"user": user(review.Login, review.Bot), "body": line.Body, "path": line.Path, "html_url": link("discussion_r", len(onDiff)), "created_at": line.At})
+				// GitHub says null for a comment whose line left the diff.
+				var on any
+				if line.Line > 0 {
+					on = line.Line
+				}
+				onDiff = append(onDiff, map[string]any{"id": len(onDiff) + 1, "pull_request_review_id": index + 1, "user": user(review.Login, review.Bot), "body": line.Body, "path": line.Path, "line": on, "html_url": link("discussion_r", len(onDiff)), "created_at": line.At})
 			}
 		}
 		submitted = append(submitted, found)
 	}
 	for index, comment := range comments {
-		onPR = append(onPR, map[string]any{"user": user(comment.Login, comment.Bot), "body": comment.Body, "html_url": link("issuecomment-", index), "created_at": comment.At})
+		onPR = append(onPR, map[string]any{"id": index + 1, "user": user(comment.Account.Login, comment.Account.Bot), "body": comment.Body, "html_url": link("issuecomment-", index), "created_at": comment.At})
 	}
 	h.github.SetReviews(number, submitted...)
 	h.github.SetReviewComments(number, onDiff...)
@@ -81,7 +87,7 @@ func user(login string, bot bool) any {
 	if bot {
 		kind = "Bot"
 	}
-	return map[string]any{"login": login, "type": kind}
+	return map[string]any{"id": crc32.ChecksumIEEE([]byte(login)), "login": login, "type": kind}
 }
 
 func (h *host) AddAccount(login string) string {

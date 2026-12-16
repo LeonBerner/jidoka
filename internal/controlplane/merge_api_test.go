@@ -13,6 +13,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
@@ -123,7 +124,7 @@ func TestAPersonMergesAPullRequestTheMergeGateHeld(t *testing.T) {
 	if err := f.server.engine.Deliver(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if posted := f.github.Posted(); !slices.Contains(posted, fakegh.Post{Number: 7, Body: "Merged from Jidoka by runner-1."}) {
+	if posted := f.github.Posted(); !slices.Contains(posted, fakegh.Post{Number: 7, Body: forge.Mark("Merged from Jidoka by runner-1.")}) {
 		t.Fatalf("posted = %+v, want who merged it on the pull request", posted)
 	}
 

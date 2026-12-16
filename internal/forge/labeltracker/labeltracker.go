@@ -21,10 +21,6 @@ import (
 )
 
 const (
-	// marker ends every comment Jidoka posts on an issue, so its own comments
-	// never read as a person's reply, even when its account belongs to an
-	// allowed person.
-	marker        = "<!-- jidoka -->"
 	startComment  = "Jidoka started a job for this issue. It will comment here with the pull request, or with what it found if no change is needed."
 	finishComment = "Jidoka's pull request was merged. Closing this issue."
 )
@@ -400,7 +396,7 @@ func (t *Tracker) Replies(ctx context.Context, since, until time.Time) ([]tracke
 			if (!until.IsZero() && comment.CreatedAt.After(until)) || !comment.CreatedAt.After(since) {
 				continue
 			}
-			if comment.Author == "" || strings.TrimSpace(comment.Body) == "" || strings.Contains(comment.Body, marker) {
+			if comment.Author == "" || strings.TrimSpace(comment.Body) == "" || forge.Marked(comment.Body) {
 				continue
 			}
 			number, ok := issueNumber(comment.IssueURL)
@@ -438,10 +434,7 @@ func (t *Tracker) Comment(ctx context.Context, reference, body, _ string) error 
 }
 
 func (t *Tracker) comment(ctx context.Context, repo forge.RepoRef, number int, body string) error {
-	if !strings.Contains(body, marker) {
-		body = strings.TrimRight(body, "\n") + "\n\n" + marker
-	}
-	return t.host.Comment(ctx, repo, number, body)
+	return t.host.Comment(ctx, repo, number, forge.Mark(body))
 }
 
 // Review sets the status to In review and comments, because Jidoka opened a

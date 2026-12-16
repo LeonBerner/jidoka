@@ -48,11 +48,12 @@ type Host interface {
 	RepoLabels() []forge.Label
 }
 
-// Review is a review on a pull request with its comments on lines of the diff.
-// A pending one is a draft only its author sees.
+// Review is a review on a pull request with its comments on lines of the diff,
+// submitted at At. A pending one is a draft only its author sees.
 type Review struct {
 	Login   string
 	Bot     bool
+	State   forge.ReviewState
 	Body    string
 	At      time.Time
 	Pending bool
@@ -217,39 +218,60 @@ func blobsAndFile(t *testing.T, h Host) {
 	}
 }
 
-// Each text has its author, whether a bot wrote it, and a link of its own. A
-// draft and a review with no text are left out.
+// Each text has its author and whether a bot wrote it, its place, the state of
+// its review, and an ID and a link of its own. A comment on the diff written
+// in a draft is posted with its review. A draft and a review with no text are
+// left out.
 func reviewComments(t *testing.T, h Host) {
 	number := h.AddPull("jidoka/j_1", forge.PROpen, false)
 	at := func(minute int) time.Time { return time.Date(2026, 11, 20, 10, minute, 0, 0, time.UTC) }
+	alice, jidoka, carol := forge.Account{Login: "alice"}, forge.Account{Login: bot, Bot: true}, forge.Account{Login: "carol"}
 	h.Discuss(number, []Review{
-		{Login: "alice", Body: "Wrap the error.", At: at(3), Lines: []forge.ReviewComment{{Path: "main.go", Body: "Use errors.Is here.", At: at(1)}}},
-		{Login: "alice", At: at(5)},
+		{Login: "alice", State: forge.ReviewChangesRequested, Body: "Wrap the error.", At: at(3), Lines: []forge.ReviewComment{{Path: "main.go", Line: 12, Body: "Use errors.Is here.", At: at(1)}}},
+		{Login: "alice", State: forge.ReviewCommented, At: at(5)},
 		{Login: "bob", Body: "A draft only its author sees.", Pending: true, Lines: []forge.ReviewComment{{Path: "main.go", Body: "Draft line."}}},
+		{Login: "carol", State: forge.ReviewApproved, Body: "Ship it.", At: at(7), Lines: []forge.ReviewComment{{Path: "go.mod", Body: "Nice.", At: at(7)}}},
+		{Login: "carol", State: forge.ReviewCommented, Body: "One question.", At: at(8)},
 	}, []forge.ReviewComment{
-		{Login: bot, Bot: true, Body: "Merge gate: low risk.", At: at(2)},
+		{Account: jidoka, Body: "Merge gate: low risk.", At: at(2)},
 		{Body: "From an account that is gone.", At: at(4)},
-		{Login: "carol", Body: "Please keep the old flag.", At: at(6)},
+		{Account: carol, Body: "Please keep the old flag.", At: at(6)},
 	})
 	comments, err := h.Forge().ReviewComments(t.Context(), h.Repo(), number)
 	if err != nil {
 		t.Fatal(err)
 	}
+	const review, diff, conversation = forge.CommentReview, forge.CommentDiff, forge.CommentConversation
 	want := []forge.ReviewComment{
-		{Login: "alice", Body: "Use errors.Is here.", Path: "main.go", At: at(1)},
-		{Login: bot, Bot: true, Body: "Merge gate: low risk.", At: at(2)},
-		{Login: "alice", Body: "Wrap the error.", At: at(3)},
-		{Body: "From an account that is gone.", At: at(4)},
-		{Login: "carol", Body: "Please keep the old flag.", At: at(6)},
+		{Account: alice, Kind: diff, Review: forge.ReviewChangesRequested, Body: "Use errors.Is here.", Path: "main.go", Line: 12, At: at(1), PostedAt: at(3)},
+		{Account: jidoka, Kind: conversation, Body: "Merge gate: low risk.", At: at(2), PostedAt: at(2)},
+		{Account: alice, Kind: review, Review: forge.ReviewChangesRequested, Body: "Wrap the error.", At: at(3), PostedAt: at(3)},
+		{Kind: conversation, Body: "From an account that is gone.", At: at(4), PostedAt: at(4)},
+		{Account: carol, Kind: conversation, Body: "Please keep the old flag.", At: at(6), PostedAt: at(6)},
+		{Account: carol, Kind: review, Review: forge.ReviewApproved, Body: "Ship it.", At: at(7), PostedAt: at(7)},
+		{Account: carol, Kind: diff, Review: forge.ReviewApproved, Body: "Nice.", Path: "go.mod", At: at(7), PostedAt: at(7)},
+		{Account: carol, Kind: review, Review: forge.ReviewCommented, Body: "One question.", At: at(8), PostedAt: at(8)},
 	}
-	links := map[string]bool{}
-	for _, comment := range comments {
-		links[comment.URL] = true
+	ids, links, accounts := map[string]bool{}, map[string]bool{}, map[string]string{}
+	for index, comment := range comments {
+		ids[comment.ID], links[comment.URL] = true, true
+		login, id := comment.Account.Login, comment.Account.ID
+		if known, ok := accounts[login]; ok && known != id || (login == "") != (id == "") {
+			t.Errorf("account %q has the ID %q and %q", login, known, id)
+		}
+		accounts[login] = id
+		// Each forge has its own IDs and links, and times in its own zone.
+		comments[index].ID, comments[index].URL, comments[index].Account.ID = "", "", ""
+		comments[index].At, comments[index].PostedAt = comment.At.UTC(), comment.PostedAt.UTC()
 	}
-	if !slices.EqualFunc(comments, want, func(a, b forge.ReviewComment) bool {
-		return a.At.Equal(b.At) && a.Login == b.Login && a.Bot == b.Bot && a.Body == b.Body && a.Path == b.Path
-	}) || links[""] || len(links) != len(want) {
-		t.Fatalf("comments = %+v\nwant %+v, each with a link of its own", comments, want)
+	if !slices.Equal(comments, want) {
+		t.Fatalf("comments = %+v\nwant %+v", comments, want)
+	}
+	if ids[""] || len(ids) != len(want) || links[""] || len(links) != len(want) {
+		t.Fatalf("IDs %v and links %v, want one of its own for each comment", ids, links)
+	}
+	if accounts["alice"] == accounts["carol"] {
+		t.Fatalf("accounts = %v, want an ID of its own for each", accounts)
 	}
 }
 
@@ -333,7 +355,7 @@ func commentsAndLabels(t *testing.T, h Host) {
 	if err := step.Comment(ctx, repo, number, "Approved."); err != nil {
 		t.Fatal(err)
 	}
-	if comments := h.Comments(number); !slices.Equal(comments, []string{"Merged.", "Approved."}) {
+	if comments := h.Comments(number); !slices.Equal(comments, []string{"Merged.\n\n" + forge.Marker, "Approved.\n\n" + forge.Marker}) {
 		t.Fatalf("comments = %q", comments)
 	}
 	for _, label := range []struct {

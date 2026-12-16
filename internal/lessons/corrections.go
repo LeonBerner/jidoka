@@ -83,14 +83,14 @@ func Corrections(job JobFacts, comments []forge.ReviewComment, commits []forge.C
 		})
 	}
 	for _, comment := range comments {
-		if !person(comment.Login, comment.Bot) || comment.At.After(job.MergedAt) || !followed(comment.At) {
+		if !person(comment.Account.Login, comment.Account.Bot) || comment.At.After(job.MergedAt) || !followed(comment.At) {
 			continue
 		}
 		text := comment.Body
 		if comment.Path != "" {
 			text = comment.Path + ": " + text
 		}
-		add(Comment, comment.URL, comment.Login, comment.URL, text, comment.At)
+		add(Comment, comment.URL, comment.Account.Login, comment.URL, text, comment.At)
 	}
 	for _, reply := range job.Replies {
 		if followed(reply.At) {

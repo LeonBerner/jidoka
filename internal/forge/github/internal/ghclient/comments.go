@@ -4,23 +4,31 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
+
+	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
-// account is the user GitHub names on a review, comment or commit. It is nil
-// when the account is gone, or when no account has a commit's email.
+// account is an account as GitHub's REST API shows it. It is nil on a review,
+// comment or commit when the account is gone, or when no account has a
+// commit's email.
 type account struct {
+	ID    int64  `json:"id"`
 	Login string `json:"login"`
 	Type  string `json:"type"`
 }
 
-// identity is the account's login and whether it is a bot's.
-func (a *account) identity() (string, bool) {
+func (a *account) neutral() forge.Account {
 	if a == nil {
-		return "", false
+		return forge.Account{}
 	}
-	return a.Login, a.Type == "Bot" || strings.HasSuffix(a.Login, "[bot]")
+	found := forge.Account{Login: a.Login, Bot: a.Type == "Bot" || strings.HasSuffix(a.Login, "[bot]")}
+	if a.ID > 0 {
+		found.ID = strconv.FormatInt(a.ID, 10)
+	}
+	return found
 }
 
 // pages reads every page of a REST list into target, a slice of pages.
@@ -35,65 +43,91 @@ func (c *Client) pages(ctx context.Context, repository, operation, endpoint stri
 	return decode(operation, output, target)
 }
 
-// ReviewComment is one text written on a PR: a review's, a comment on a line
-// of its diff, or a comment on the PR itself.
-type ReviewComment struct {
-	Login string
-	Bot   bool
-	Body  string
-	URL   string
-	Path  string
-	At    time.Time
+// reviewState maps a submitted review's state. GitHub says DISMISSED in place
+// of what a dismissed review said.
+func reviewState(state string) forge.ReviewState {
+	switch state {
+	case "APPROVED":
+		return forge.ReviewApproved
+	case "CHANGES_REQUESTED":
+		return forge.ReviewChangesRequested
+	default:
+		return forge.ReviewCommented
+	}
 }
 
 // ReviewComments lists the texts written on a PR, oldest first: submitted
 // reviews with a body, comments on its diff and comments on the PR. Pending
 // reviews, which only their author can see, are left out.
-func (c *Client) ReviewComments(ctx context.Context, repository string, number int) ([]ReviewComment, error) {
-	var reviews [][]struct {
+func (c *Client) ReviewComments(ctx context.Context, repository string, number int) ([]forge.ReviewComment, error) {
+	type review struct {
+		ID          int64      `json:"id"`
 		User        *account   `json:"user"`
 		Body        string     `json:"body"`
 		URL         string     `json:"html_url"`
 		State       string     `json:"state"`
 		SubmittedAt *time.Time `json:"submitted_at"`
 	}
-	if err := c.pages(ctx, repository, "list reviews", fmt.Sprintf("repos/%s/pulls/%d/reviews", repository, number), &reviews); err != nil {
-		return nil, err
-	}
 	type comment struct {
+		ID        int64     `json:"id"`
 		User      *account  `json:"user"`
 		Body      string    `json:"body"`
 		URL       string    `json:"html_url"`
 		Path      string    `json:"path"`
+		Line      int       `json:"line"`
+		ReviewID  int64     `json:"pull_request_review_id"`
 		CreatedAt time.Time `json:"created_at"`
 	}
+	// The reviews are read after the comments on the diff, so the review of
+	// each comment read is among them.
 	var onDiff, onPR [][]comment
+	var reviews [][]review
 	if err := c.pages(ctx, repository, "list review comments", fmt.Sprintf("repos/%s/pulls/%d/comments", repository, number), &onDiff); err != nil {
+		return nil, err
+	}
+	if err := c.pages(ctx, repository, "list reviews", fmt.Sprintf("repos/%s/pulls/%d/reviews", repository, number), &reviews); err != nil {
 		return nil, err
 	}
 	if err := c.pages(ctx, repository, "list comments", fmt.Sprintf("repos/%s/issues/%d/comments", repository, number), &onPR); err != nil {
 		return nil, err
 	}
-	found := []ReviewComment{}
-	for _, page := range reviews {
-		for _, review := range page {
-			if review.State == "PENDING" || review.SubmittedAt == nil || strings.TrimSpace(review.Body) == "" {
-				continue
-			}
-			login, bot := review.User.identity()
-			found = append(found, ReviewComment{Login: login, Bot: bot, Body: review.Body, URL: review.URL, At: *review.SubmittedAt})
+	found := []forge.ReviewComment{}
+	add := func(text forge.ReviewComment) {
+		if strings.TrimSpace(text.Body) != "" {
+			found = append(found, text)
 		}
 	}
-	for _, page := range slices.Concat(onDiff, onPR) {
-		for _, each := range page {
-			if strings.TrimSpace(each.Body) == "" {
-				continue
-			}
-			login, bot := each.User.identity()
-			found = append(found, ReviewComment{Login: login, Bot: bot, Body: each.Body, URL: each.URL, Path: each.Path, At: each.CreatedAt})
+	submitted := map[int64]review{}
+	for _, each := range slices.Concat(reviews...) {
+		if each.State == "PENDING" || each.SubmittedAt == nil {
+			continue
 		}
+		submitted[each.ID] = each
+		add(forge.ReviewComment{
+			ID: forge.CommentID(forge.CommentReview, each.ID), Account: each.User.neutral(), Kind: forge.CommentReview, Review: reviewState(each.State),
+			Body: each.Body, URL: each.URL, At: *each.SubmittedAt, PostedAt: *each.SubmittedAt,
+		})
 	}
-	slices.SortStableFunc(found, func(a, b ReviewComment) int { return a.At.Compare(b.At) })
+	for _, each := range slices.Concat(onDiff...) {
+		posted, state := each.CreatedAt, forge.ReviewCommented
+		if review, ok := submitted[each.ReviewID]; ok {
+			state = reviewState(review.State)
+			if review.SubmittedAt.After(posted) {
+				posted = *review.SubmittedAt
+			}
+		}
+		add(forge.ReviewComment{
+			ID: forge.CommentID(forge.CommentDiff, each.ID), Account: each.User.neutral(), Kind: forge.CommentDiff, Review: state,
+			Path: each.Path, Line: each.Line, Body: each.Body, URL: each.URL, At: each.CreatedAt, PostedAt: posted,
+		})
+	}
+	for _, each := range slices.Concat(onPR...) {
+		add(forge.ReviewComment{
+			ID: forge.CommentID(forge.CommentConversation, each.ID), Account: each.User.neutral(), Kind: forge.CommentConversation,
+			Body: each.Body, URL: each.URL, At: each.CreatedAt, PostedAt: each.CreatedAt,
+		})
+	}
+	slices.SortStableFunc(found, func(a, b forge.ReviewComment) int { return a.At.Compare(b.At) })
 	return found, nil
 }
 
@@ -126,8 +160,8 @@ func (c *Client) PullCommits(ctx context.Context, repository string, number int)
 	commits := []Commit{}
 	for _, page := range pages {
 		for _, each := range page {
-			login, bot := each.Author.identity()
-			commits = append(commits, Commit{SHA: each.SHA, Login: login, Bot: bot, At: each.Commit.Committer.Date, Message: each.Commit.Message, URL: each.URL})
+			author := each.Author.neutral()
+			commits = append(commits, Commit{SHA: each.SHA, Login: author.Login, Bot: author.Bot, At: each.Commit.Committer.Date, Message: each.Commit.Message, URL: each.URL})
 		}
 	}
 	return commits, nil

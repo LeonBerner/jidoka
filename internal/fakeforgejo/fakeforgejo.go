@@ -112,6 +112,7 @@ type Pull struct {
 	Reviews    []Review
 	Commits    []Commit
 	CreatedAt  time.Time
+	UpdatedAt  time.Time
 	ChangedAt  time.Time
 }
 
@@ -739,8 +740,15 @@ func UserID(login string) int64 {
 	return int64(crc32.ChecksumIEEE([]byte(strings.ToLower(login)))) + 1
 }
 
-// account is the user Forgejo shows for login.
+// account is the user Forgejo shows for login. An empty one stands for an
+// account that is gone, and forgejo-actions is Forgejo's own.
 func account(login string) map[string]any {
+	switch login {
+	case "":
+		return map[string]any{"login": "Ghost", "id": -1}
+	case "forgejo-actions":
+		return map[string]any{"login": login, "id": -2}
+	}
 	return map[string]any{"login": login, "id": UserID(login)}
 }
 
@@ -852,6 +860,7 @@ func (repo *Repo) pullJSON(pull *Pull) map[string]any {
 		"base":       map[string]any{"ref": pull.Base, "sha": repo.baseSHA(pull), "repo_id": repo.ID},
 		"labels":     repo.labelsJSON(pull.Labels),
 		"created_at": pull.CreatedAt,
+		"updated_at": pull.UpdatedAt,
 	}
 	if pull.Merged {
 		body["merge_commit_sha"], body["merged_at"], body["closed_at"] = pull.MergeSHA, pull.ChangedAt, pull.ChangedAt

@@ -12,6 +12,7 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
@@ -65,7 +66,7 @@ func TestAPersonMergesAPullRequestTheMergeGateHeldFromJidoka(t *testing.T) {
 		t.Fatalf("job = %+v, merged = %v; want its pull request merged once", done, s.github.Merged())
 	}
 	eventually(t, "a comment on the pull request that says who merged it", func() bool {
-		return slices.Contains(s.github.Posted(), fakegh.Post{Number: held.PRNumber, Body: "Merged from Jidoka by runner-1."})
+		return slices.Contains(s.github.Posted(), fakegh.Post{Number: held.PRNumber, Body: forge.Mark("Merged from Jidoka by runner-1.")})
 	})
 	entries, err := s.store.Entries(t.Context(), held.ID)
 	if err != nil || !slices.ContainsFunc(entries, func(entry jobstore.Entry) bool {

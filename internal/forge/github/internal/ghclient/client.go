@@ -382,6 +382,7 @@ type PRRef struct {
 	MergedAt  time.Time
 	ClosedAt  time.Time
 	CreatedAt time.Time
+	UpdatedAt time.Time
 	// MergeSHA is the commit SHA landed on the base branch when State is StateMerged.
 	MergeSHA string
 }
@@ -392,7 +393,7 @@ func (c *Client) FindPR(ctx context.Context, repository, branch string) (*PRRef,
 	if err := validRepository(repository); err != nil {
 		return nil, err
 	}
-	output, err := c.run(ctx, repository, "find PR", nil, "pr", "list", "--repo", repository, "--head", branch, "--state", "all", "--limit", "100", "--json", "number,state,isCrossRepository,mergedAt,closedAt,createdAt,mergeCommit")
+	output, err := c.run(ctx, repository, "find PR", nil, "pr", "list", "--repo", repository, "--head", branch, "--state", "all", "--limit", "100", "--json", "number,state,isCrossRepository,mergedAt,closedAt,createdAt,updatedAt,mergeCommit")
 	if err != nil {
 		return nil, err
 	}
@@ -403,6 +404,7 @@ func (c *Client) FindPR(ctx context.Context, repository, branch string) (*PRRef,
 		MergedAt          *time.Time `json:"mergedAt"`
 		ClosedAt          *time.Time `json:"closedAt"`
 		CreatedAt         *time.Time `json:"createdAt"`
+		UpdatedAt         time.Time  `json:"updatedAt"`
 		MergeCommit       *struct {
 			OID string `json:"oid"`
 		} `json:"mergeCommit"`
@@ -415,7 +417,7 @@ func (c *Client) FindPR(ctx context.Context, repository, branch string) (*PRRef,
 		if candidate.IsCrossRepository {
 			continue
 		}
-		reference := &PRRef{Number: candidate.Number, State: candidate.State}
+		reference := &PRRef{Number: candidate.Number, State: candidate.State, UpdatedAt: candidate.UpdatedAt}
 		if candidate.MergedAt != nil {
 			reference.MergedAt = *candidate.MergedAt
 		}
@@ -699,8 +701,8 @@ func (c *Client) Reviews(ctx context.Context, repository string, number int) ([]
 			if review.State == "PENDING" || review.SubmittedAt == nil {
 				continue
 			}
-			login, bot := review.User.identity()
-			reviews = append(reviews, Review{Login: login, Bot: bot, SubmittedAt: *review.SubmittedAt})
+			author := review.User.neutral()
+			reviews = append(reviews, Review{Login: author.Login, Bot: author.Bot, SubmittedAt: *review.SubmittedAt})
 		}
 	}
 	slices.SortStableFunc(reviews, func(a, b Review) int { return a.SubmittedAt.Compare(b.SubmittedAt) })
@@ -730,40 +732,31 @@ func (c *Client) TokenScopes(ctx context.Context) ([]string, error) {
 	return scopes, nil
 }
 
-// Account is a GitHub account: its numeric ID and the login it has now.
-type Account struct {
-	ID    string
-	Login string
-}
-
 // User reads the account that has login now. The caller checks the login.
-func (c *Client) User(ctx context.Context, login string) (Account, error) {
+func (c *Client) User(ctx context.Context, login string) (forge.Account, error) {
 	return c.account(ctx, "users/"+url.PathEscape(login))
 }
 
 // UserByID reads the account with a numeric ID, under the login it has now.
 // The caller checks the ID.
-func (c *Client) UserByID(ctx context.Context, id string) (Account, error) {
+func (c *Client) UserByID(ctx context.Context, id string) (forge.Account, error) {
 	return c.account(ctx, "user/"+url.PathEscape(id))
 }
 
-func (c *Client) account(ctx context.Context, endpoint string) (Account, error) {
+func (c *Client) account(ctx context.Context, endpoint string) (forge.Account, error) {
 	const operation = "read account"
 	output, err := c.run(ctx, "", operation, nil, "api", "--method", "GET", endpoint)
 	if err != nil {
-		return Account{}, err
+		return forge.Account{}, err
 	}
-	var found struct {
-		ID    int64  `json:"id"`
-		Login string `json:"login"`
-	}
+	var found account
 	if err := decode(operation, output, &found); err != nil {
-		return Account{}, err
+		return forge.Account{}, err
 	}
 	if found.ID <= 0 || found.Login == "" {
-		return Account{}, &Error{Kind: ErrorMalformed, Operation: operation, Detail: "the answer names no account"}
+		return forge.Account{}, &Error{Kind: ErrorMalformed, Operation: operation, Detail: "the answer names no account"}
 	}
-	return Account{ID: strconv.FormatInt(found.ID, 10), Login: found.Login}, nil
+	return found.neutral(), nil
 }
 
 // Access is what a login may do on a repository and whether its default

@@ -184,7 +184,7 @@ func shouldCommentGate(comments []forge.PRComment, nextComment, head string) boo
 		}
 		heading := gateCommentHeading(comments[i].Body)
 		if strings.HasPrefix(heading, gateHeadingPrefix) {
-			latestBody = strings.ReplaceAll(strings.TrimSpace(comments[i].Body), "\r\n", "\n")
+			latestBody = postedBody(comments[i].Body)
 			latestHeading = heading
 			break
 		}
@@ -202,7 +202,13 @@ func shouldCommentGate(comments []forge.PRComment, nextComment, head string) boo
 	if short := shortSHA(head); short != "" {
 		return !strings.Contains(latestBody, fmt.Sprintf("- **Commit:** `%s`", short))
 	}
-	return latestBody != strings.ReplaceAll(strings.TrimSpace(nextComment), "\r\n", "\n")
+	return latestBody != postedBody(nextComment)
+}
+
+// postedBody is body as a forge keeps it once Jidoka posted it, whatever line
+// endings the forge answers with.
+func postedBody(body string) string {
+	return strings.TrimSpace(forge.Mark(strings.ReplaceAll(strings.TrimSpace(body), "\r\n", "\n")))
 }
 
 // GateLabel returns the label name, hex color (without #), and short

@@ -49,18 +49,18 @@ func (h *host) Discuss(number int, reviews []forgetest.Review, comments []forge.
 	h.server.Update(func() {
 		pull := h.pull(number)
 		for _, review := range reviews {
-			state := "COMMENT"
+			state := map[forge.ReviewState]string{forge.ReviewApproved: "APPROVED", forge.ReviewChangesRequested: "REQUEST_CHANGES", forge.ReviewCommented: "COMMENT"}[review.State]
 			if review.Pending {
 				state = "PENDING"
 			}
 			var lines []fakeforgejo.LineComment
 			for _, line := range review.Lines {
-				lines = append(lines, fakeforgejo.LineComment{Path: line.Path, Body: line.Body, CreatedAt: line.At})
+				lines = append(lines, fakeforgejo.LineComment{Path: line.Path, Line: line.Line, Body: line.Body, CreatedAt: line.At})
 			}
 			pull.Reviews = append(pull.Reviews, fakeforgejo.Review{Login: review.Login, State: state, Body: review.Body, Comments: lines, SubmittedAt: review.At})
 		}
 		for index, comment := range comments {
-			pull.Discussion = append(pull.Discussion, fakeforgejo.Comment{ID: int64(index + 1), Login: comment.Login, Body: comment.Body, CreatedAt: comment.At})
+			pull.Discussion = append(pull.Discussion, fakeforgejo.Comment{ID: int64(index + 1), Login: comment.Account.Login, Body: comment.Body, CreatedAt: comment.At})
 		}
 	})
 }

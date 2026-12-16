@@ -3,6 +3,7 @@ package github
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/forge"
@@ -123,10 +124,10 @@ func TestFindPRReadsMergedAndClosedPullRequests(t *testing.T) {
 		t.Fatalf("no PR: %+v, %v", found, err)
 	}
 	github.SetBranchPRs("jidoka/j_1", []map[string]any{
-		{"number": 4, "state": "MERGED", "isCrossRepository": false, "mergedAt": "2026-11-20T10:30:00Z", "createdAt": "2026-11-20T09:00:00Z", "mergeCommit": map[string]any{"oid": "deadbeef"}},
+		{"number": 4, "state": "MERGED", "isCrossRepository": false, "mergedAt": "2026-11-20T10:30:00Z", "createdAt": "2026-11-20T09:00:00Z", "updatedAt": "2026-11-20T10:31:00Z", "mergeCommit": map[string]any{"oid": "deadbeef"}},
 	})
 	found, err := f.FindPR(t.Context(), repo, "jidoka/j_1")
-	if err != nil || found == nil || !found.Merged || found.Closed || found.MergeSHA != "deadbeef" || found.ChangedAt.IsZero() || found.OpenedAt.IsZero() {
+	if err != nil || found == nil || !found.Merged || found.Closed || found.MergeSHA != "deadbeef" || found.ChangedAt.IsZero() || found.OpenedAt.IsZero() || !found.UpdatedAt.Equal(time.Date(2026, 11, 20, 10, 31, 0, 0, time.UTC)) {
 		t.Fatalf("merged: %+v, %v", found, err)
 	}
 	github.SetBranchPRs("jidoka/j_1", []map[string]any{
@@ -166,6 +167,27 @@ func TestIssueReadsAnIssueAndAMissingOneIsNotFound(t *testing.T) {
 	}
 	if _, err := f.Issue(t.Context(), repo, 4); !forge.IsNotFound(err) {
 		t.Fatalf("missing issue: %v, want not found", err)
+	}
+}
+
+// GitHub forgets what a dismissed review said, and may name no review for a
+// comment on the diff.
+func TestReviewCommentsOfADismissedOrUnknownReviewTakeNoSide(t *testing.T) {
+	github := fakegh.Install(t, "bot")
+	alice := map[string]any{"id": 5, "login": "alice", "type": "User"}
+	github.SetReviews(7, map[string]any{"id": 1, "user": alice, "state": "DISMISSED", "body": "No.", "submitted_at": "2026-11-20T10:00:00Z"})
+	github.SetReviewComments(7,
+		map[string]any{"id": 2, "pull_request_review_id": 1, "user": alice, "body": "Rename it.", "path": "main.go", "created_at": "2026-11-20T10:00:00Z"},
+		map[string]any{"id": 3, "pull_request_review_id": nil, "user": alice, "body": "An old one.", "path": "main.go", "created_at": "2026-11-20T10:01:00Z"},
+	)
+	comments, err := New(nil).ReviewComments(t.Context(), repo, 7)
+	if err != nil || len(comments) != 3 {
+		t.Fatalf("comments = %+v, %v", comments, err)
+	}
+	for _, comment := range comments {
+		if comment.Review != forge.ReviewCommented || !comment.PostedAt.Equal(comment.At) {
+			t.Errorf("comment %s is in a review that %s, posted %s; want commented, posted %s", comment.ID, comment.Review, comment.PostedAt, comment.At)
+		}
 	}
 }
 
