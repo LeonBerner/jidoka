@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -81,6 +82,12 @@ func (f *fixture) running(job, runner string) string {
 
 func event(sequence int, kind, message string) json.RawMessage {
 	body, _ := json.Marshal(runnerv1.RunEvent{Sequence: int64(sequence), Time: "2026-11-10T09:01:00Z", Type: kind, Message: message})
+	return body
+}
+
+// output is a chunk of the step's stdout, which can hold any bytes.
+func output(sequence int, text string) json.RawMessage {
+	body, _ := json.Marshal(runnerv1.RunEvent{Sequence: int64(sequence), Type: "process.output", Stream: "stdout", Encoding: "base64", Data: base64.StdEncoding.EncodeToString([]byte(text))})
 	return body
 }
 
@@ -305,10 +312,6 @@ func TestProgressFollowsTheStepAndTheActionItsAgentNamed(t *testing.T) {
 	f := open(t)
 	runID := f.running("job-1", "runner-1")
 	ctx := t.Context()
-	output := func(sequence int, text string) json.RawMessage {
-		body, _ := json.Marshal(runnerv1.RunEvent{Sequence: int64(sequence), Type: "process.output", Stream: "stdout", Encoding: "base64", Data: base64.StdEncoding.EncodeToString([]byte(text))})
-		return body
-	}
 	if _, err := f.store.IngestEvents(ctx, runID, []json.RawMessage{
 		event(1, "step.started", "name=work"),
 		output(2, "Claude Code started\n▸ Read go.mod\nThinking\n▸ Run go te"),
@@ -333,6 +336,52 @@ func TestProgressFollowsTheStepAndTheActionItsAgentNamed(t *testing.T) {
 	}
 	if none, err := f.store.Progress(ctx, "run_missing"); err != nil || none != (runstore.Progress{}) {
 		t.Fatalf("progress of a run that has none = %+v, err = %v", none, err)
+	}
+}
+
+// PostgreSQL refuses text that holds a NUL or is not UTF-8, and a refused
+// batch is sent again for the rest of the run. So whatever bytes an agent
+// prints, and wherever a chunk of them ends, every batch must be stored.
+func TestEveryBatchOfOutputIsStoredWhateverItsBytes(t *testing.T) {
+	const earlier = "▸ Read go.mod\n"
+	for _, test := range []struct {
+		name   string
+		chunks []string // each is a batch of its own
+		action string
+	}{
+		{"a character split across two batches", []string{"\xe2\x96", "\xb8 Read go.mod\n"}, "Read go.mod"},
+		{"a NUL in the unfinished line", []string{earlier + "a\x00b", "c\n▸ Run ls\n"}, "Run ls"},
+		{"an unfinished line that is not UTF-8", []string{earlier + "a\xffb", "c\n▸ Run ls\n"}, "Run ls"},
+		{"an action with a NUL", []string{earlier, "▸ Run \x00ls\n"}, "Read go.mod"},
+		{"an action that is not UTF-8", []string{earlier, "▸ Run \xffls\n"}, "Read go.mod"},
+		{"an empty chunk", []string{"", earlier}, "Read go.mod"},
+		{"an unfinished line too long to keep", []string{earlier + "▸ Run " + strings.Repeat("x", 4<<10), "y\n"}, "Read go.mod"},
+		{"an action too long to show", []string{"▸ " + strings.Repeat("é", 201) + "\n"}, strings.Repeat("é", 199) + "…"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			f := open(t)
+			runID := f.running("job-1", "runner-1")
+			for i, chunk := range test.chunks {
+				cursor, err := f.store.IngestEvents(t.Context(), runID, []json.RawMessage{output(i+1, chunk)})
+				if err != nil || cursor != int64(i+1) {
+					t.Fatalf("batch %d: cursor = %d, err = %v", i+1, cursor, err)
+				}
+			}
+			if progress, err := f.store.Progress(t.Context(), runID); err != nil || progress.Action != test.action {
+				t.Fatalf("action = %q, err = %v, want %q", progress.Action, err, test.action)
+			}
+		})
+	}
+}
+
+func TestAStepNamedWithANULIsStoredWithoutIt(t *testing.T) {
+	f := open(t)
+	runID := f.running("job-1", "runner-1")
+	if cursor, err := f.store.IngestEvents(t.Context(), runID, []json.RawMessage{event(1, "step.started", "name=wo\x00rk")}); err != nil || cursor != 1 {
+		t.Fatalf("cursor = %d, err = %v", cursor, err)
+	}
+	if step, err := f.store.CurrentStep(t.Context(), "job-1"); err != nil || step != "work" {
+		t.Fatalf("current step = %q, err = %v", step, err)
 	}
 }
 

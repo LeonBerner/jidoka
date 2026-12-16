@@ -37,6 +37,10 @@ A run's lifecycle, and the store that records each run and what it leaves behind
   jobs store calls with the jobs it protects. `CompactOutput` deletes output events, never a
   lifecycle event, and marks the run, so compacting again changes nothing. A run's sequences can
   have gaps afterwards.
+- A batch is stored whatever bytes the agent printed. `run_progress.partial` is bytes, since a
+  chunk of output can end inside a character, and the step and action go into TEXT columns only
+  without NULs and as valid UTF-8, because PostgreSQL refuses anything else
+  (`TestEveryBatchOfOutputIsStoredWhateverItsBytes`).
 - `Store.OnOutput` is called after `IngestEvents` commits at least one new event, never for a
   repeat or a rollback. The hook says only that the run has output to read.
 - `internal/runs` imports only `api/runner/v1` and the other lifecycles. The store imports no
