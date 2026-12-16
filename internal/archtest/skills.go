@@ -7,9 +7,9 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 )
 
-// skillsRoot is the folder that holds our own skills. People install it on its
-// own, as a plugin for their harness, and every factory gets it, so nothing in
-// it may lean on Jidoka or on a file outside it.
+// skillsRoot is the folder that holds our own skills. Every factory gets a copy,
+// so nothing in it may lean on a file outside it. Jidoka's own rules go in the
+// factory overlay.
 const skillsRoot = "skills"
 
 // jidokaOnly are the strings that tie a skill to Jidoka: its environment
@@ -18,19 +18,15 @@ var jidokaOnly = []string{"JIDOKA_", "factory/"}
 
 // checkSkills reports what stops a skill under skills/ from working on its own
 // in any harness: a mention of Jidoka, and what factory.CheckSkills finds,
-// which a factory checks too when it loads. The plugin manifests in the dot
-// folders are no skills.
+// which a factory checks too when it loads.
 func checkSkills(files map[string][]byte) []string {
 	var problems []string
 	skills := map[string]string{}
 	for _, name := range sortedKeys(files) {
-		relative, ok := strings.CutPrefix(name, skillsRoot+"/")
-		if !ok || skipped(name) {
+		if !strings.HasPrefix(name, skillsRoot+"/") || skipped(name) {
 			continue
 		}
-		if !strings.HasPrefix(relative, ".") {
-			skills[name] = string(files[name])
-		}
+		skills[name] = string(files[name])
 		if !isBinary(files[name]) {
 			problems = append(problems, checkPortable(name, string(files[name]))...)
 		}

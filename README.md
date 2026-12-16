@@ -287,6 +287,6 @@ through [SECURITY.md](SECURITY.md), not a public issue.
 | [Docker](docs/docker.md) | Running the control plane and a runner in one container with one `docker run` |
 | [VM deployment](docs/vm-deployment.md) | Running and upgrading on a Linux VM |
 | [Runner protocol](docs/runner-protocol.md) | Writing your own runner with the Go SDK and the conformance suite |
-| [Skills](skills/README.md) | The router skill, playbooks and principles. Every factory ships them, and you can install them as a Claude Code or Cursor plugin |
+| [Skills](skills/README.md) | The router skill, playbooks and principles. Every factory ships them |
 
 Jidoka uses the [MIT License](LICENSE).

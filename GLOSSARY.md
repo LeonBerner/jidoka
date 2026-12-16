@@ -133,8 +133,7 @@ _Avoid_: project factory, override, repo config
 ## Skills
 
 **Skill**:
-A folder under `skills/` with a `SKILL.md` that tells an agent how to work, usable in any
-harness, with or without Jidoka.
+A folder under `skills/` with a `SKILL.md` that tells an agent how to work, in any harness.
 _Avoid_: prompt, rule
 
 **Router**:
