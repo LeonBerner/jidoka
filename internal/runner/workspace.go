@@ -19,6 +19,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/egress"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forgeauth"
 	"github.com/LeonBerner/jidoka/internal/harness"
@@ -37,13 +38,21 @@ var varName = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
 const defaultPath = "/usr/local/bin:/usr/bin:/bin"
 
+// certificates is the directory in the control directory that holds the
+// certificates steps trust.
+const certificates = "certificates"
+
 // WorkspaceOptions describes the private directory and credentials of one run.
 type WorkspaceOptions struct {
 	Request     runnerv1.RunRequest
 	Root        string
 	GitHubToken string
-	// Environment is the base environment: the allowlist and the runner's env.
+	// Environment is the base environment: the allowlist, the runner's env and
+	// the placeholders of its credentials.
 	Environment []string
+	// Access, when set, is how the steps reach HTTPS hosts through the runner's
+	// egress proxy, which puts the credentials in.
+	Access *egress.Access
 	// SecretNames are the variables of Environment whose values run output
 	// and reports never show, besides the forge token.
 	SecretNames []string
@@ -82,10 +91,13 @@ type Workspace struct {
 	// User, when set, is the OS user every step and the git on the workspace
 	// run as. It must own the run's directory: see Chown.
 	User *syscall.Credential
-	// RefreshToken, when set, asks the control plane for a new token for the
-	// run's repository. Each step starts with a fresh one, so no step outlives
-	// the hour a GitHub App token lasts.
-	RefreshToken func(ctx context.Context) (string, error)
+	// RefreshToken, when set, gets the run a new token for its repository,
+	// which the egress proxy then sends. It runs before each step, so no step
+	// outlives the hour a GitHub App token lasts.
+	RefreshToken func(ctx context.Context)
+	// Secrets, when set, are the values the egress proxy has sent for the run,
+	// which run output and reports never show.
+	Secrets func() []string
 	// Warm says how the run's workspace started, in the line its first step
 	// shows first (WarmStart.Line), or is empty.
 	Warm string
@@ -125,7 +137,14 @@ func PrepareWorkspace(options WorkspaceOptions) (Workspace, error) {
 	if err := linkJidoka(workspace.Control, options.Jidoka); err != nil {
 		return Workspace{}, err
 	}
-	for _, name := range []string{"bin", "agents", "prompts", "scripts", "skills"} {
+	if options.Access != nil {
+		environment, err := options.Access.Environment(options.Environment, filepath.Join(workspace.Control, certificates))
+		if err != nil {
+			return Workspace{}, err
+		}
+		options.Environment = environment
+	}
+	for _, name := range []string{"bin", "agents", "prompts", "scripts", "skills", certificates} {
 		workspace.ReadOnly = append(workspace.ReadOnly, filepath.Join(workspace.Control, name))
 	}
 	environment, err := stepEnvironment(options, workspace.Control)
@@ -337,9 +356,9 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 	log.opening = workspace.Warm
 
 	output := RunResult{State: StateSucceeded}
-	// secrets are every value of a secret variable a step got, the forge
-	// tokens included, which the run's report never shows.
-	secrets := secretValues(workspace.Environment, workspace.SecretNames)
+	// secrets are every secret a step got or the egress proxy sent for it, the
+	// forge tokens included, which the run's report never shows.
+	secrets := workspace.secretValues()
 	results := make([]runnerv1.StageResult, len(request.Steps))
 	for index, step := range request.Steps {
 		kind := "step"
@@ -467,8 +486,9 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 			entry.State = string(StateSucceeded)
 			continue
 		}
-		workspace.Environment = freshToken(ctx, workspace.RefreshToken, workspace.Environment)
-		secrets = append(secrets, secretValues(workspace.Environment, workspace.SecretNames)...)
+		if workspace.RefreshToken != nil {
+			workspace.RefreshToken(ctx)
+		}
 		beforeResult, _ := readControlFile(workspace.Control, "result.md")
 		startedAt := time.Now().UTC()
 		stderr := &lastLine{}
@@ -542,16 +562,20 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 		output.Ship = handedOver
 		output.LessonGroups, _ = readControlFile(workspace.Control, runnerv1.LessonGroupsFile)
 	}
-	maskResult(&output, secrets)
+	maskResult(&output, append(secrets, workspace.secretValues()...))
 	return output
 }
 
-// secretValues are the values environment gives the variables names.
-func secretValues(environment, names []string) []string {
+// secretValues are the values of the steps' secret variables, and those the
+// egress proxy has sent for them.
+func (w Workspace) secretValues() []string {
 	var values []string
-	for _, entry := range environment {
+	if w.Secrets != nil {
+		values = w.Secrets()
+	}
+	for _, entry := range w.Environment {
 		name, value, _ := strings.Cut(entry, "=")
-		if value != "" && slices.Contains(names, name) {
+		if value != "" && slices.Contains(w.SecretNames, name) {
 			values = append(values, value)
 		}
 	}
@@ -685,28 +709,6 @@ func readControlFile(directory, name string) (string, error) {
 	return strings.TrimSpace(string(body)), nil
 }
 
-// freshToken swaps a new forge token into the step environment, when the
-// run's token came from the control plane and refresh can make another. If
-// it cannot, the step keeps the token it had, which may still be valid.
-func freshToken(ctx context.Context, refresh func(context.Context) (string, error), environment []string) []string {
-	if refresh == nil {
-		return environment
-	}
-	token, err := refresh(ctx)
-	if err != nil || token == "" || strings.ContainsAny(token, "\r\n\x00") {
-		return environment
-	}
-	fresh := make([]string, len(environment))
-	for index, entry := range environment {
-		name, _, _ := strings.Cut(entry, "=")
-		if slices.Contains(forgeauth.TokenVariables, name) {
-			entry = name + "=" + token
-		}
-		fresh[index] = entry
-	}
-	return fresh
-}
-
 // stepOverrideEnvironment builds a step's environment from the workspace base,
 // replacing any inherited JIDOKA_HARNESS, JIDOKA_MODEL or TRACEPARENT with the
 // step's own (or omitting them when unset). TRACEPARENT is the step's span in
@@ -790,7 +792,7 @@ func runStep(ctx context.Context, request runnerv1.RunRequest, step runnerv1.Ste
 		Sandbox:       workspace.Sandbox,
 		User:          workspace.User,
 		ExtraFiles:    extraFiles,
-		Secrets:       secretValues(workspace.Environment, workspace.SecretNames),
+		Secrets:       workspace.secretValues(),
 		log:           log,
 	})
 	var shipped *runnerv1.Ship

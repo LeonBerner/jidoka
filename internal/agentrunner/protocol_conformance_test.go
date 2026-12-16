@@ -37,19 +37,28 @@ func TestProtocolConformance(t *testing.T) {
 // The Docker runner speaks the runner protocol on the real docker too, in
 // the image realDockerImageEnv names, and keeps warm workspaces there.
 func TestProtocolConformanceOnRealDocker(t *testing.T) {
-	image := os.Getenv(realDockerImageEnv)
-	if image == "" {
-		t.Skipf("set %s to a runner image built from this tree to run the suite on the real docker", realDockerImageEnv)
-	}
-	t.Setenv("PATH", strings.Join(slices.DeleteFunc(filepath.SplitList(os.Getenv("PATH")), func(directory string) bool { return directory == fakeBin }), string(os.PathListSeparator)))
+	image := useRealDocker(t)
 	protocolConformance(t, func(t *testing.T, data string) (Executor, config.Runner) {
 		runnerConfig := config.Runner{DataDirectory: data, Slots: 1, WarmWorkspaces: true, Docker: &config.Docker{Image: image, Env: []string{"ANTHROPIC_API_KEY"}}}
 		executor, err := NewDocker(t.Context(), runnerConfig, io.Discard)
 		if err != nil {
 			t.Fatal(err)
 		}
+		t.Cleanup(executor.Close)
 		return executor, runnerConfig
 	})
+}
+
+// useRealDocker takes the fake docker off PATH and returns the image to run,
+// or skips the test when realDockerImageEnv names none.
+func useRealDocker(t *testing.T) string {
+	t.Helper()
+	image := os.Getenv(realDockerImageEnv)
+	if image == "" {
+		t.Skipf("set %s to a runner image built from this tree to run this on the real docker", realDockerImageEnv)
+	}
+	t.Setenv("PATH", strings.Join(slices.DeleteFunc(filepath.SplitList(os.Getenv("PATH")), func(directory string) bool { return directory == fakeBin }), string(os.PathListSeparator)))
+	return image
 }
 
 // protocolConformance runs the runner conformance suite on a daemon whose

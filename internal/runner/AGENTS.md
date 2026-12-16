@@ -10,6 +10,8 @@ uses it.
   hand-off pipe, and `RunInside`, the run a Docker or Kubernetes container or an E2B sandbox
   makes from its `request.json`, with `WriteResult`, which writes its `result.json` whole or not
   at all.
+- `Credentials` and `RunCredentials` (`credentials.go`): what a run holds in place of the runner's
+  credentials and its forge token, over the [egress proxy](../egress/AGENTS.md).
 - `WarmStore` (`warm.go`): the warm workspaces a local or Docker runner keeps under
   `<data_directory>/warm/`, and the copy each run starts from.
 - The host half of the exchange, which the Docker, Kubernetes and E2B connectors share: `Spool`
@@ -34,15 +36,20 @@ uses it.
   `MaxEventLineBytes` and `MaxEventLogBytes`. A step can write into its own event log, so a
   connector writes a run's events only through `Spool` (`spool_test.go`,
   `TestOnlyTheNextEventReachesTheSpool` in `internal/kuberunner`).
+- `PrepareWorkspace` writes the certificates steps trust into the control directory's
+  `certificates/` and sets the variables tools read them and the proxy from. `RunInside` takes the
+  run's `egress.Access` from `JIDOKA_EGRESS`, which no step gets.
+- A new forge token goes to the proxy, never into a step's environment, so a step's placeholder
+  stays the same for the whole run (`TestEachStepStartsWithAFreshForgeToken`).
 - No secret leaves a run in its output or report. Each stream of a step goes through a
   `runnerv1.Masker`, and `maskResult` masks the error, summary, gate details, route and held-out
-  tests' command and output with every value a step got (`TestRunOutputAndTheReportHideSecrets`,
+  tests' command and output with every value a step got or the proxy sent for it (`TestRunOutputAndTheReportHideSecrets`,
   `TestARouteThatIsNotValidSaysWhyAndHidesSecrets`, `TestHeldOutTestOutputHidesSecrets`).
 - Only a step whose whole command is `jidoka merge` (`runnerv1.ParseMergeStep`) gets the hand-off
   pipe on fd 3, and it accepts exactly one `Ship` with no unknown fields. The runner opens the
   pipe for that step alone and closes it when the step ends, so nothing an earlier step left
   running can hand a pull request over (`handoff.go`). `$JIDOKA_DIR/bin` comes first on `PATH`,
-  and the local sandbox keeps `bin/`, `agents/`, `prompts/`, `scripts/` and `skills/` read-only
+  and the local sandbox keeps `bin/`, `agents/`, `prompts/`, `scripts/`, `skills/` and `certificates/` read-only
   (`workspace.go`).
 - With `Workspace.User` set, every step runs as that user, and so do the git `workspaceGit` runs
   and the `ps` scan for a step's detached processes. The user owns what the runner writes for

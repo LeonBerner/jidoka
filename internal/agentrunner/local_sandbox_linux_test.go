@@ -1,6 +1,7 @@
 package agentrunner
 
 import (
+	"io"
 	"regexp"
 	"strings"
 	"testing"
@@ -25,7 +26,7 @@ func requireSandbox(t *testing.T) {
 
 func TestSandboxRefusesToStartWithoutBubblewrap(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
-	_, err := NewLocal(config.Runner{DataDirectory: t.TempDir(), Sandbox: config.Sandbox{Enabled: true}})
+	_, err := NewLocal(config.Runner{DataDirectory: t.TempDir(), Sandbox: config.Sandbox{Enabled: true}}, io.Discard)
 	if err == nil {
 		t.Fatal("the runner started without bwrap")
 	}

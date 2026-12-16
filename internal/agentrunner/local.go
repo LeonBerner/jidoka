@@ -3,6 +3,8 @@ package agentrunner
 import (
 	"context"
 	"fmt"
+	"io"
+	"net"
 	"os"
 	"os/exec"
 	"os/user"
@@ -15,6 +17,7 @@ import (
 	"github.com/LeonBerner/jidoka/api/runner/sdk"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/egress"
 	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/sandbox"
 )
@@ -40,6 +43,8 @@ type Local struct {
 	seats chan seat
 	// warm keeps the warm workspaces, when runner.yaml asks for them.
 	warm *runner.WarmStore
+	// credentials keeps the runner's credentials out of its steps.
+	credentials *runner.Credentials
 }
 
 // A seat is what a run's steps run with: the OS user they start as and the
@@ -58,18 +63,23 @@ func (s seat) clear() error {
 	return killProcessesOf(s.user)
 }
 
-// NewLocal checks that every variable this runner passes to steps is set.
+// NewLocal checks that every variable this runner passes to steps is set, and
+// that it can read every credential it keeps from them.
 // GH_TOKEN is optional: a control plane with a GitHub App sends each run a
 // token of its own. With the sandbox enabled, it refuses to start a runner
 // that cannot sandbox its steps; it never runs them unsandboxed instead.
 // With step_users, it refuses to start unless it can start steps as each of
-// them, and each slot has a user of its own.
-func NewLocal(runnerConfig config.Runner) (*Local, error) {
+// them, and each slot has a user of its own. log is where its egress proxy
+// says what it refused. Close stops the proxy.
+func NewLocal(runnerConfig config.Runner, log io.Writer) (*Local, error) {
 	local := &Local{config: runnerConfig, getenv: os.Getenv}
 	for _, name := range runnerConfig.Env {
 		if local.getenv(name) == "" {
 			return nil, fmt.Errorf("env: %s is not set; export %s, remove it from env in runner.yaml, or set env: [] and login: true in runner.yaml to use the logins on this machine", name, name)
 		}
+	}
+	if err := runnerConfig.CheckCredentials(); err != nil {
+		return nil, err
 	}
 	users, err := lookupStepUsers(runnerConfig.StepUsers, runnerConfig.Slots)
 	if err != nil {
@@ -84,7 +94,7 @@ func NewLocal(runnerConfig config.Runner) (*Local, error) {
 		if local.shared.sandbox, err = local.newSandbox(nil); err != nil {
 			return nil, err
 		}
-		return local, nil
+		return local, local.serveCredentials(log)
 	}
 	// A step user can pass through to its own run, but cannot list the
 	// others.
@@ -114,8 +124,26 @@ func NewLocal(runnerConfig config.Runner) (*Local, error) {
 		}
 		local.seats <- seat{user: user, sandbox: confine}
 	}
-	return local, nil
+	return local, local.serveCredentials(log)
 }
+
+// serveCredentials serves the egress proxy to this machine alone. A step here
+// reaches whatever the proxy does, so the proxy refuses no address, and
+// loopback hosts need no way around it.
+func (l *Local) serveCredentials(log io.Writer) error {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return fmt.Errorf("serve the egress proxy: %w", err)
+	}
+	l.credentials, err = runner.ServeCredentials(l.config.Credentials, egress.Options{Log: log}, listener, listener.Addr().String(), "")
+	if err != nil {
+		_ = listener.Close()
+	}
+	return err
+}
+
+// Close stops the egress proxy. No run may be going.
+func (l *Local) Close() { l.credentials.Close() }
 
 // newSandbox makes the sandbox for steps that run as user, or nil when
 // runner.yaml leaves the sandbox off.
@@ -127,11 +155,17 @@ func (l *Local) newSandbox(user *syscall.Credential) (*sandbox.Sandbox, error) {
 	if err != nil {
 		return nil, fmt.Errorf("sandbox: find user home directory: %w", err)
 	}
+	protect := []string{l.config.TokenFile, l.config.DataDirectory}
+	for _, credential := range l.config.Credentials {
+		if credential.File != "" {
+			protect = append(protect, credential.File)
+		}
+	}
 	return sandbox.New(sandbox.Options{
 		Read:    l.config.Sandbox.Read,
 		Write:   l.config.Sandbox.Write,
 		Home:    home,
-		Protect: []string{l.config.TokenFile, l.config.DataDirectory},
+		Protect: protect,
 		User:    user,
 	})
 }
@@ -195,13 +229,19 @@ func environmentOf(getenv func(string) string, names []string) []string {
 	return environment
 }
 
-func (l *Local) workspaceOptions(request runnerv1.RunRequest, root string) (runner.WorkspaceOptions, error) {
+// openCredentials gives a run placeholders for its forge token and for the
+// credentials in runner.yaml.
+func (l *Local) openCredentials(request runnerv1.RunRequest) (*runner.RunCredentials, error) {
 	token, err := runner.RunToken(request, l.getenv("GH_TOKEN"))
 	if err != nil {
-		return runner.WorkspaceOptions{}, err
+		return nil, err
 	}
-	options := runner.WorkspaceOptions{Request: request, Root: root, GitHubToken: token, Home: filepath.Join(root, "home"), Jidoka: l.Jidoka}
-	options.Environment = append(l.environment(environmentAllowlist), l.environment(l.config.Env)...)
+	return l.credentials.Open(request, token)
+}
+
+func (l *Local) workspaceOptions(request runnerv1.RunRequest, root string, credentials *runner.RunCredentials) (runner.WorkspaceOptions, error) {
+	options := runner.WorkspaceOptions{Request: request, Root: root, GitHubToken: credentials.Token, Access: &credentials.Access, Home: filepath.Join(root, "home"), Jidoka: l.Jidoka}
+	options.Environment = slices.Concat(l.environment(environmentAllowlist), l.environment(l.config.Env), credentials.Environment)
 	// The variables runner.yaml passes on hold the steps' credentials.
 	options.SecretNames = l.config.Env
 	if !l.config.Login.Enabled {
@@ -261,13 +301,19 @@ func (l *Local) Execute(ctx context.Context, request runnerv1.RunRequest) runner
 		_ = held.clear()
 		_ = runner.RemoveAll(root)
 	}()
-	options, err := l.workspaceOptions(request, root)
+	credentials, err := l.openCredentials(request)
+	if err != nil {
+		return failure(err)
+	}
+	defer credentials.Close()
+	options, err := l.workspaceOptions(request, root, credentials)
 	if err != nil {
 		return failure(err)
 	}
 	warm := l.warm.Start(ctx, request, root, runner.WarmBuild{
-		Token:   options.GitHubToken,
-		Secrets: append(values(l.environment(l.config.Env)), options.GitHubToken),
+		Token:   credentials.Token,
+		Access:  &credentials.Access,
+		Secrets: append(values(l.environment(l.config.Env)), credentials.Secrets()...),
 		User:    held.user,
 		Setup: func(ctx context.Context, root string, setup runnerv1.RunRequest) runner.RunResult {
 			return l.setup(ctx, held, root, setup)
@@ -286,8 +332,11 @@ func (l *Local) Execute(ctx context.Context, request runnerv1.RunRequest) runner
 	}
 	if request.ForgeToken != "" {
 		refresh := refreshToken(l.config)
-		workspace.RefreshToken = func(ctx context.Context) (string, error) { return refresh(ctx, request.RunID) }
+		workspace.RefreshToken = func(ctx context.Context) {
+			credentials.Refresh(ctx, func(ctx context.Context) (string, error) { return refresh(ctx, request.RunID) })
+		}
 	}
+	workspace.Secrets = credentials.Secrets
 	workspace.Warm = warm.Line()
 	result := runner.RunSteps(ctx, request, workspace, l.config.DataDirectory)
 	result.Warm = warm.Outcome
@@ -302,8 +351,11 @@ func (l *Local) setup(ctx context.Context, held seat, root string, setup runnerv
 	failure := func(err error) runner.RunResult {
 		return runner.RunResult{State: runner.StateFailed, Error: err.Error()}
 	}
+	credentials := l.credentials.OpenWithout()
+	defer credentials.Close()
 	workspace, err := runner.PrepareWorkspace(runner.WorkspaceOptions{
 		Request:     setup,
+		Access:      &credentials.Access,
 		Root:        root,
 		Environment: l.environment(environmentAllowlist),
 		Home:        filepath.Join(root, "home"),

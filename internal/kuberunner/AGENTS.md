@@ -5,7 +5,7 @@ Runs each run in its own gVisor Kubernetes Job, behind an egress proxy. See [Run
 ## Owns
 
 - `internal/kuberunner`: the `Connector` that drives `kubectl`, the Job manifest, the in-Job
-  `jidoka inside prepare` and `run` commands, the egress proxy, and the objects
+  `jidoka inside prepare` and `run` commands, and the objects
   `jidoka kubernetes install` applies.
 
 ## Invariants
@@ -20,8 +20,9 @@ Runs each run in its own gVisor Kubernetes Job, behind an egress proxy. See [Run
   exchange volume once read. A run longer than its app token starts nothing.
 - The Job runs under `runtimeClassName: gvisor`, non-root, read-only root, all capabilities
   dropped, no service account token.
-- The proxy allows only CONNECT to port 443 on allowed hosts that resolve to public addresses
-  (`TestProxyDeniesUnapprovedAndInternalDestinations`). A new forge adds its hosts to `forgeHosts`.
+- The egress proxy is `egress.ServeShared` in [`internal/egress`](../egress/AGENTS.md). It allows
+  only CONNECT to port 443 on allowed hosts that resolve to public addresses
+  (`TestProxyDeniesUnapprovedAndInternalDestinations`), and fills in no credential. A new forge adds its hosts to `forgeHosts`.
 - A failed Kubernetes call does not end a run; only a gone or stopped Pod does.
 - Imports only runner-side modules and the shared kernel (`TestImportsFollowTheDependencyRule`).
 

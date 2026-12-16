@@ -77,7 +77,7 @@ func TestLoadRunnerNamesOldKeys(t *testing.T) {
 		{runnerBase + "repositories:\n  app:\n    path: /srv/app\n", "repositories"},
 		{runnerBase + "name: worker\n", "name on line 3"},
 		{runnerBase + "kubernetes:\n  auth_secret: old\n", "auth_secret on line 4"},
-		{runnerBase + "credentials:\n  claude:\n    login: true\n", "credentials"},
+		{runnerBase + "docker:\n  image: img:latest\n  proxy_url: http://egress:3128\n", "proxy_url"},
 		{runnerBase + "step_user: nobody\n", "step_user on line 3"},
 	} {
 		if _, _, err := loadRunnerBody(t, test.body); err == nil || !strings.Contains(err.Error(), "unknown key "+test.key) {
@@ -109,7 +109,16 @@ func TestLoadRunnerRejectsInvalidConfiguration(t *testing.T) {
 		{runnerBase + "docker:\n  image: --evil\n", "invalid image"},
 		{runnerBase + "docker:\n  image: img:latest\n  runtime: --bad\n", "invalid runtime"},
 		{runnerBase + "docker:\n  image: img:latest\n  network: \"bad net\"\n", "invalid network"},
-		{runnerBase + "docker:\n  image: img:latest\n  proxy_url: ftp://proxy:3128\n", "proxy_url"},
+		{runnerBase + "docker:\n  image: img:latest\n  allowed_hosts: [\"https://github.com\"]\n", "allowed_hosts entry"},
+		{runnerBase + "env: [A_KEY]\ncredentials:\n  - {name: A_KEY, hosts: [api.example.com]}\n", "A_KEY is in env too"},
+		{runnerBase + "docker:\n  image: img:latest\n  env: [A_KEY]\ncredentials:\n  - {name: A_KEY, hosts: [api.example.com]}\n", "A_KEY is in env too"},
+		{runnerBase + "credentials:\n  - {name: A_KEY, hosts: [a.example.com]}\n  - {name: A_KEY, hosts: [b.example.com]}\n", "A_KEY is listed twice"},
+		{runnerBase + "credentials:\n  - {name: A_KEY}\n", "A_KEY needs hosts"},
+		{runnerBase + "credentials:\n  - {name: A_KEY, hosts: [\"*.example.com\"]}\n", "is not a host name"},
+		{runnerBase + "credentials:\n  - {name: A-KEY, hosts: [api.example.com]}\n", "invalid environment variable"},
+		{runnerBase + "credentials:\n  - {name: GH_TOKEN, hosts: [github.com]}\n", "the forge token already stays with the runner"},
+		{runnerBase + "credentials:\n  - {name: A_KEY, hosts: [api.example.com]}\nkubernetes:\n  secret: s\n", "only local and Docker runners keep credentials"},
+		{runnerBase + "credentials:\n  - {name: A_KEY, hosts: [api.example.com]}\ne2b:\n  template: t\n", "only local and Docker runners keep credentials"},
 		{runnerBase + "docker:\n  image: img:latest\n  memory: 4tb\n", "invalid memory limit"},
 		{runnerBase + "docker:\n  image: img:latest\n  cpus: -1\n", "cpus must be positive"},
 		{runnerBase + "docker:\n  image: img:latest\n  pids_limit: -5\n", "pids_limit must be positive"},
@@ -152,7 +161,7 @@ docker:
   image: ghcr.io/leonberner/jidoka-runner:latest
   runtime: runsc
   network: jidoka-egress
-  proxy_url: http://egress:3128
+  allowed_hosts: [registry.example.com]
   memory: 8g
   cpus: 4.5
   pids_limit: 1024
@@ -165,7 +174,7 @@ docker:
 	if gvisor.Kind() != "docker (runsc)" {
 		t.Fatalf("kind = %q, want docker (runsc)", gvisor.Kind())
 	}
-	if gvisor.Docker.Memory != "8g" || gvisor.Docker.CPUs != 4.5 || gvisor.Docker.PIDsLimit != 1024 || gvisor.Docker.Network != "jidoka-egress" || gvisor.Docker.ProxyURL != "http://egress:3128" {
+	if gvisor.Docker.Memory != "8g" || gvisor.Docker.CPUs != 4.5 || gvisor.Docker.PIDsLimit != 1024 || gvisor.Docker.Network != "jidoka-egress" || !slices.Equal(gvisor.Docker.AllowedHosts, []string{"registry.example.com"}) {
 		t.Fatalf("docker = %+v", gvisor.Docker)
 	}
 	if got := strings.Join(gvisor.EffectiveEnv(), ","); got != "ANTHROPIC_API_KEY,OPENAI_API_KEY" {

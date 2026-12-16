@@ -25,6 +25,12 @@ The runner daemon, and the local, Docker, Kubernetes and E2B ways it runs a run.
 - A local step inherits only `environmentAllowlist` and the variables in `env`. `NewLocal`
   refuses to start when one in `env` is unset, or when the sandbox is on and cannot confine steps.
   It never runs steps unsandboxed instead.
+- A local or Docker runner's steps hold placeholders for the forge token and for each entry in
+  `credentials`. `NewLocal` and `NewDocker` refuse to start when one cannot be read, serve the
+  [egress proxy](../egress/AGENTS.md), and stop it in `Close`
+  (`TestStepsUseCredentialsTheyCannotRead`, `TestTheProxySendsTheFreshForgeToken`). A local
+  runner with neither the sandbox nor `step_users` warns that steps can read what it holds
+  (`TestALocalRunnerWarnsWhenStepsCanReadItsCredentials`).
 - `login` with the sandbox never gives a step the real home. `Local` hands the runner package a
   `HomeSeed`, and the run's own `home/` is filled from it (`local_login_test.go`,
   `local_login_sandbox_test.go`). `login` without the sandbox gives the step the real `HOME`,
@@ -61,7 +67,8 @@ The runner daemon, and the local, Docker, Kubernetes and E2B ways it runs a run.
   kill. CI builds the test binary as its own user and runs them with sudo:
   `sudo ./agentrunner.test -test.run StepUser` from this directory.
 - `JIDOKA_TEST_DOCKER_IMAGE=<image> go test -run '^TestProtocolConformanceOnRealDocker$' ./internal/agentrunner`
-  (contract, on the real `docker`; skipped without the variable). It runs the runner
+  (contract, on the real `docker`; skipped without the variable;
+  `-run 'TestStepsUseCredentialsTheyCannotRead/real'` checks the egress proxy the same way). It runs the runner
   conformance suite, the warm workspace cases included, on the Docker runner in a runner image
   built from this tree: `docker build --target runner -f deploy/docker/Dockerfile -t <image> .`.
   Each run's directories are bind-mounted, so `TMPDIR` must be a directory Docker shares. On

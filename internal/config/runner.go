@@ -64,6 +64,9 @@ type Runner struct {
 	// Env names the variables passed from the runner's own environment to
 	// every step, such as ANTHROPIC_API_KEY or LINEAR_API_KEY.
 	Env []string `yaml:"env"`
+	// Credentials are the secrets the runner keeps from its steps. A step gets
+	// a placeholder for each, and the runner's egress proxy puts in the value.
+	Credentials []Credential `yaml:"credentials"`
 	// Labels are optional host tags this runner advertises (e.g. macos, gpu, vpc)
 	// so pipelines and jobs can target specific hosts with runs_on.
 	Labels []string `yaml:"labels"`
@@ -254,6 +257,9 @@ func applyRunnerDefaults(runner Runner) (Runner, error) {
 		if !environmentName.MatchString(name) {
 			return Runner{}, fmt.Errorf("env: invalid environment variable name %q", name)
 		}
+	}
+	if err := runner.checkCredentials(); err != nil {
+		return Runner{}, err
 	}
 	runner.Labels, err = NormalizeLabels(runner.Labels)
 	if err != nil {

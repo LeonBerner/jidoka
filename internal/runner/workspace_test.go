@@ -379,26 +379,29 @@ func TestStepsCanCallTheRunningJidoka(t *testing.T) {
 }
 
 // A run whose token came from the control plane starts each step with a new
-// one, so a late step cannot outlive the hour the first token lasts. When the
-// control plane cannot make one, the step keeps the token it had.
+// one, so a late step cannot outlive the hour the first token lasts. The step
+// holds the same placeholder throughout, and no output shows any of the
+// tokens.
 func TestEachStepStartsWithAFreshForgeToken(t *testing.T) {
-	const record = `printf '%s %s %s\n' "$JIDOKA_FORGE_TOKEN" "$GH_TOKEN" "$GITHUB_TOKEN" >> "$JIDOKA_DIR/../tokens"`
+	const record = `cat "$JIDOKA_DIR/../current" >> "$JIDOKA_DIR/../tokens"; cat "$JIDOKA_DIR/../current"`
 	request := stepsRequest(
 		runnerv1.Step{Name: "one", Run: record},
 		runnerv1.Step{Name: "two", Run: record},
 		runnerv1.Step{Name: "three", Run: record},
 	)
 	request.ForgeToken = "first"
-	calls := 0
+	var tokens []string
 	workspace := prepare(t, request)
-	workspace.RefreshToken = func(context.Context) (string, error) {
-		calls++
-		if calls == 3 {
-			return "", errors.New("control plane unreachable")
+	// current stands in for what the egress proxy would send.
+	workspace.RefreshToken = func(context.Context) {
+		tokens = append(tokens, fmt.Sprintf("%d-fresh-forge-token", len(tokens)+1))
+		if err := os.WriteFile(filepath.Join(workspace.Control, "..", "current"), []byte(tokens[len(tokens)-1]+"\n"), 0o600); err != nil {
+			t.Error(err)
 		}
-		return fmt.Sprintf("fresh-%d", calls), nil
 	}
-	result := RunSteps(t.Context(), request, workspace, t.TempDir())
+	workspace.Secrets = func() []string { return tokens }
+	data := t.TempDir()
+	result := RunSteps(t.Context(), request, workspace, data)
 	if result.State != StateSucceeded {
 		t.Fatalf("result = %+v", result)
 	}
@@ -406,8 +409,17 @@ func TestEachStepStartsWithAFreshForgeToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := string(body); got != "fresh-1 fresh-1 fresh-1\nfresh-2 fresh-2 fresh-2\nfresh-2 fresh-2 fresh-2\n" {
-		t.Fatalf("tokens seen by steps:\n%s", got)
+	if got := string(body); got != "1-fresh-forge-token\n2-fresh-forge-token\n3-fresh-forge-token\n" {
+		t.Fatalf("tokens as the steps ran:\n%s", got)
+	}
+	log, err := os.ReadFile(filepath.Join(data, "runs", request.RunID, "events.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, token := range tokens {
+		if encoded := base64.StdEncoding.EncodeToString([]byte(token)); strings.Contains(string(log), token) || strings.Contains(string(log), encoded[:8]) {
+			t.Fatalf("the event log shows %s", token)
+		}
 	}
 }
 

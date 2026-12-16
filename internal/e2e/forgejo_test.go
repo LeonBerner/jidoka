@@ -87,10 +87,13 @@ func TestRunOnForgejoMergesItsPullRequest(t *testing.T) {
 		t.Fatalf("pushed commit author = %s", author)
 	}
 	environment := s.read(t, "env")
-	for _, want := range []string{"JIDOKA_REPO=forgejo.test/owner/app", "JIDOKA_FORGE_KIND=forgejo", "JIDOKA_FORGE_HOST=forgejo.test", "JIDOKA_FORGE_API_URL=" + server.APIURL(), "JIDOKA_FORGE_TOKEN=" + forgejoToken} {
+	for _, want := range []string{"JIDOKA_REPO=forgejo.test/owner/app", "JIDOKA_FORGE_KIND=forgejo", "JIDOKA_FORGE_HOST=forgejo.test", "JIDOKA_FORGE_API_URL=" + server.APIURL(), "JIDOKA_FORGE_TOKEN=jidoka-placeholder-"} {
 		if !strings.Contains(environment, want) {
 			t.Fatalf("missing %s in:\n%s", want, environment)
 		}
+	}
+	if strings.Contains(environment, forgejoToken) {
+		t.Fatalf("a step holds the forge token:\n%s", environment)
 	}
 	if strings.Contains(environment, "GH_TOKEN=") {
 		t.Fatalf("a Forgejo step got gh's token:\n%s", environment)

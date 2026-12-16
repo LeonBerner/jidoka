@@ -16,7 +16,7 @@ const (
 
 var (
 	e2bTemplatePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/:-]*$`)
-	e2bHostPattern     = regexp.MustCompile(`^(\*\.)?[a-z0-9]([-a-z0-9.]*[a-z0-9])?$`)
+	allowedHostPattern = regexp.MustCompile(`^(\*\.)?[a-z0-9]([-a-z0-9.]*[a-z0-9])?$`)
 )
 
 // E2B is operator-owned configuration for running each run in its own E2B
@@ -62,7 +62,7 @@ func (e E2B) Validate() error {
 		}
 	}
 	for _, host := range e.AllowedHosts {
-		if !e2bHostPattern.MatchString(host) {
+		if !allowedHostPattern.MatchString(host) {
 			return fmt.Errorf("e2b: allowed_hosts entry %q is not a host name", host)
 		}
 	}

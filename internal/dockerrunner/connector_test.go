@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"net"
 	"os"
 	"os/exec"
 	"path"
@@ -19,6 +21,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/egress"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
@@ -28,6 +31,21 @@ func fixtureConfig() config.Docker {
 	return config.Docker{
 		Image: "ghcr.io/leonberner/jidoka-runner:latest",
 	}.WithDefaults()
+}
+
+// fixtureCredentials keeps no credential but a run's forge token.
+func fixtureCredentials(t *testing.T) *runner.Credentials {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	credentials, err := runner.ServeCredentials(nil, egress.Options{}, listener, listener.Addr().String(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(credentials.Close)
+	return credentials
 }
 
 func fixtureRequest() runnerv1.RunRequest {
@@ -63,7 +81,8 @@ func TestBuildRunArgsHardenedDefaults(t *testing.T) {
 		Tmp:       "/data/work/" + fixtureRun + "/tmp",
 		Exchange:  "/data/work/" + fixtureRun + "/exchange",
 	}
-	args, env := c.BuildRunArgs(ContainerName(fixtureRun), dirs, "ghs_run_secret", "1001:1001", "")
+	credentials := &runner.RunCredentials{Access: egress.Access{Proxy: "http://run:proxysecret@172.17.0.1:3128"}, Token: "run-placeholder", Environment: []string{"LINEAR_API_KEY=linear-placeholder"}}
+	args, env := c.BuildRunArgs(ContainerName(fixtureRun), dirs, credentials, "1001:1001", "")
 	joined := strings.Join(args, " ")
 
 	for _, want := range []string{
@@ -83,7 +102,11 @@ func TestBuildRunArgsHardenedDefaults(t *testing.T) {
 		"-v /data/work/" + fixtureRun + "/exchange:/exchange:rw",
 		"-w /work/workspace",
 		"-e HOME=/home/agent",
+		"-e JIDOKA_EGRESS",
 		"-e GH_TOKEN",
+		"-e LINEAR_API_KEY",
+		"-e CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
+		"-e DISABLE_AUTOUPDATER=1",
 		"-e ANTHROPIC_API_KEY",
 		"-e OPENAI_API_KEY",
 		"--entrypoint jidoka ghcr.io/leonberner/jidoka-runner:latest inside docker",
@@ -97,9 +120,8 @@ func TestBuildRunArgsHardenedDefaults(t *testing.T) {
 	for _, forbidden := range []string{
 		"--runtime",
 		"--network",
-		"HTTP_PROXY",
-		"HTTPS_PROXY",
-		"ghs_run_secret",
+		"proxysecret",
+		"-placeholder",
 		"sk-secret-anth",
 		"sk-secret-oai",
 		"/home/jidoka",
@@ -110,23 +132,22 @@ func TestBuildRunArgsHardenedDefaults(t *testing.T) {
 		}
 	}
 
-	// Secret values must be present in cmdEnv, with run token overriding host GH_TOKEN.
+	// Secret values must be present in cmdEnv, with the run's placeholder overriding host GH_TOKEN.
 	envMap := map[string]string{}
 	for _, entry := range env {
 		k, v, _ := strings.Cut(entry, "=")
 		envMap[k] = v
 	}
-	if envMap["GH_TOKEN"] != "ghs_run_secret" || envMap["ANTHROPIC_API_KEY"] != "sk-secret-anth" || envMap["OPENAI_API_KEY"] != "sk-secret-oai" || envMap["DOCKER_HOST"] != "unix:///var/run/docker.sock" {
+	if envMap["GH_TOKEN"] != "run-placeholder" || envMap["LINEAR_API_KEY"] != "linear-placeholder" || !strings.Contains(envMap["JIDOKA_EGRESS"], "proxysecret") || envMap["ANTHROPIC_API_KEY"] != "sk-secret-anth" || envMap["OPENAI_API_KEY"] != "sk-secret-oai" || envMap["DOCKER_HOST"] != "unix:///var/run/docker.sock" {
 		t.Fatalf("env = %+v", envMap)
 	}
 }
 
-func TestBuildRunArgsWithGVisorLimitsNetworkAndProxy(t *testing.T) {
+func TestBuildRunArgsWithGVisorLimitsAndNetwork(t *testing.T) {
 	cfg := config.Docker{
 		Image:     "ghcr.io/leonberner/jidoka-runner:v1",
 		Runtime:   "runsc",
 		Network:   "jidoka-internal",
-		ProxyURL:  "http://egress:3128",
 		Memory:    "8g",
 		CPUs:      3.5,
 		PIDsLimit: 1024,
@@ -136,7 +157,7 @@ func TestBuildRunArgsWithGVisorLimitsNetworkAndProxy(t *testing.T) {
 		hostEnv: func() []string { return nil },
 	}
 	dirs := RunDirs{Workspace: "/w", Control: "/c", Home: "/h", Tmp: "/t", Exchange: "/e"}
-	args, _ := c.BuildRunArgs("jidoka-test", dirs, "", "1000:1000", "")
+	args, _ := c.BuildRunArgs("jidoka-test", dirs, &runner.RunCredentials{}, "1000:1000", "")
 	joined := strings.Join(args, " ")
 
 	for _, want := range []string{
@@ -145,26 +166,10 @@ func TestBuildRunArgsWithGVisorLimitsNetworkAndProxy(t *testing.T) {
 		"--memory=8g",
 		"--cpus=3.5",
 		"--pids-limit=1024",
-		"-e HTTP_PROXY=http://egress:3128",
-		"-e HTTPS_PROXY=http://egress:3128",
-		"-e http_proxy=http://egress:3128",
-		"-e https_proxy=http://egress:3128",
-		"-e CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
-		"-e DISABLE_AUTOUPDATER=1",
 	} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("missing %q in args:\n%s", want, joined)
 		}
-	}
-
-	// Proxy URLs containing credentials must keep credentials out of argv.
-	c.Config.ProxyURL = "http://user:proxysecret@egress:3128"
-	args, env := c.BuildRunArgs("jidoka-test", dirs, "", "1000:1000", "")
-	if strings.Contains(strings.Join(args, " "), "proxysecret") {
-		t.Fatalf("proxy credentials leaked into argv: %v", args)
-	}
-	if !slices.Contains(env, "HTTPS_PROXY=http://user:proxysecret@egress:3128") {
-		t.Fatalf("proxy URL missing from env: %v", env)
 	}
 }
 
@@ -335,8 +340,9 @@ func TestExecuteCancellationCallsDockerRmForce(t *testing.T) {
 			var rmArgs []string
 
 			c := Connector{
-				Config: fixtureConfig(),
-				getenv: func(k string) string { return map[string]string{"GH_TOKEN": "tok"}[k] },
+				Config:      fixtureConfig(),
+				Credentials: fixtureCredentials(t),
+				getenv:      func(k string) string { return map[string]string{"GH_TOKEN": "tok"}[k] },
 				runCmd: func(_ context.Context, _ []string, _ int, args ...string) ([]byte, error) {
 					rmArgs = append([]string(nil), args...)
 					close(stopped)
@@ -380,8 +386,9 @@ func TestExecuteCancellationCallsDockerRmForce(t *testing.T) {
 func TestExecuteRejectsLongGitHubAppRunAndInvalidRunID(t *testing.T) {
 	started := false
 	c := Connector{
-		Config: fixtureConfig(),
-		getenv: func(string) string { return "" },
+		Config:      fixtureConfig(),
+		Credentials: fixtureCredentials(t),
+		getenv:      func(string) string { return "" },
 		startContainer: func(_ []string, _ ...string) (containerProcess, error) {
 			started = true
 			return nil, errors.New("should not start")
@@ -695,6 +702,7 @@ func TestExecuteCancellationBeforeContainerCreationRemovesOrphan(t *testing.T) {
 
 			c := Connector{
 				Config:      fixtureConfig(),
+				Credentials: fixtureCredentials(t),
 				cancelGrace: 20 * time.Millisecond,
 				getenv:      func(k string) string { return map[string]string{"GH_TOKEN": "tok"}[k] },
 				runCmd: func(_ context.Context, _ []string, _ int, args ...string) ([]byte, error) {
@@ -808,7 +816,7 @@ func TestBuildRunArgsAndExecuteEmitRunnerIDLabel(t *testing.T) {
 			hostEnv:  func() []string { return nil },
 		}
 		dirs := RunDirs{Workspace: "/w", Control: "/c", Home: "/h", Tmp: "/t", Exchange: "/e"}
-		args, _ := c.BuildRunArgs(ContainerName(fixtureRun), dirs, "", "1000:1000", "")
+		args, _ := c.BuildRunArgs(ContainerName(fixtureRun), dirs, &runner.RunCredentials{}, "1000:1000", "")
 		joined := strings.Join(args, " ")
 		for _, want := range []string{
 			"--label jidoka.managed-by=jidoka",
@@ -825,8 +833,9 @@ func TestBuildRunArgsAndExecuteEmitRunnerIDLabel(t *testing.T) {
 		dataDir := t.TempDir()
 		var gotArgs []string
 		c := Connector{
-			Config: fixtureConfig(),
-			getenv: func(k string) string { return map[string]string{"GH_TOKEN": "tok"}[k] },
+			Config:      fixtureConfig(),
+			Credentials: fixtureCredentials(t),
+			getenv:      func(k string) string { return map[string]string{"GH_TOKEN": "tok"}[k] },
 			startContainer: func(_ []string, args ...string) (containerProcess, error) {
 				gotArgs = append([]string(nil), args...)
 				var exchangeDir string
@@ -983,4 +992,68 @@ func TestSweepOrphansRemovesOnlyScopedManagedContainers(t *testing.T) {
 			t.Fatalf("error = %v", err)
 		}
 	})
+}
+
+func TestListenForStepsFindsTheAddressContainersReach(t *testing.T) {
+	inspected := func(os, network, answer string) (net.Listener, string, error) {
+		config := fixtureConfig()
+		config.Network = network
+		return Connector{Config: config, goos: os, runCmd: func(_ context.Context, _ []string, _ int, args ...string) ([]byte, error) {
+			want := network
+			if want == "" {
+				want = "bridge"
+			}
+			if got := strings.Join(args, " "); got != "network inspect --format {{json .}} "+want {
+				t.Errorf("docker %s", got)
+			}
+			return []byte(answer), nil
+		}}.ListenForSteps(t.Context(), io.Discard)
+	}
+	for name, test := range map[string]struct{ os, network, answer, host string }{
+		"the default bridge":        {"linux", "", `{"Driver":"bridge","IPAM":{"Config":[{"Subnet":"127.0.0.0/8","Gateway":"127.0.0.1"}]}}`, "127.0.0.1"},
+		"an internal network":       {"linux", "closed", `{"Driver":"bridge","Internal":true,"IPAM":{"Config":[{"Subnet":"fd00::/64","Gateway":"fd00::1"},{"Subnet":"127.0.0.0/8","Gateway":"127.0.0.1"}]}}`, "127.0.0.1"},
+		"a network with no gateway": {"linux", "plain", `{"Driver":"bridge","IPAM":{"Config":[{"Subnet":"127.0.0.0/8"}]}}`, "127.0.0.1"},
+		"the host's network":        {"linux", "host", `{"Driver":"host","IPAM":{"Config":null}}`, "127.0.0.1"},
+		"macOS":                     {"darwin", "", `{"Driver":"bridge","IPAM":{"Config":[{"Gateway":"172.17.0.1"}]}}`, "host.docker.internal"},
+	} {
+		listener, address, err := inspected(test.os, test.network, test.answer)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		_ = listener.Close()
+		if host, _, _ := net.SplitHostPort(address); host != test.host {
+			t.Errorf("%s: containers are sent to %s, want %s", name, address, test.host)
+		}
+	}
+	for name, test := range map[string]struct{ os, network, answer, want string }{
+		"no network":               {"linux", "none", `{"Driver":"null"}`, "reaches nothing"},
+		"IPv6 only":                {"linux", "six", `{"Driver":"bridge","IPAM":{"Config":[{"Subnet":"fd00::/64","Gateway":"fd00::1"}]}}`, "no IPv4 gateway"},
+		"another machine's Docker": {"linux", "far", `{"Driver":"bridge","IPAM":{"Config":[{"Gateway":"192.0.2.1"}]}}`, "outside a container"},
+		"internal on macOS":        {"darwin", "closed", `{"Driver":"bridge","Internal":true}`, "on macOS"},
+	} {
+		if _, _, err := inspected(test.os, test.network, test.answer); err == nil || !strings.Contains(err.Error(), test.want) {
+			t.Errorf("%s: error = %v, want %q", name, err, test.want)
+		}
+	}
+}
+
+// A container on a network with a way out of its own can go around the proxy,
+// so allowed_hosts alone would promise more than it does.
+func TestAllowedHostsWarnOnANetworkThatIsNotInternal(t *testing.T) {
+	for internal, warns := range map[bool]bool{true: false, false: true} {
+		config := fixtureConfig()
+		config.Network, config.AllowedHosts = "steps", []string{"registry.npmjs.org"}
+		var log strings.Builder
+		listener, _, err := Connector{Config: config, goos: "linux", runCmd: func(context.Context, []string, int, ...string) ([]byte, error) {
+			return fmt.Appendf(nil, `{"Driver":"bridge","Internal":%t,"IPAM":{"Config":[{"Gateway":"127.0.0.1"}]}}`, internal), nil
+		}}.ListenForSteps(t.Context(), &log)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = listener.Close()
+		if got := strings.Contains(log.String(), "docker.allowed_hosts limits only"); got != warns {
+			t.Errorf("internal %v: warned = %v, want %v", internal, got, warns)
+		}
+	}
 }

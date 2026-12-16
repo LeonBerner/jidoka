@@ -4,6 +4,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/dockerrunner"
 	"github.com/LeonBerner/jidoka/internal/e2brunner"
+	"github.com/LeonBerner/jidoka/internal/egress"
 	"github.com/LeonBerner/jidoka/internal/kuberunner"
 	"github.com/spf13/cobra"
 )
@@ -22,7 +23,7 @@ func newKubernetesCommand(options *commandOptions) *cobra.Command {
 	}})
 	var allowed []string
 	proxy := &cobra.Command{Use: "proxy", Hidden: true, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
-		return kuberunner.ServeProxy(cmd.Context(), ":3128", allowed)
+		return egress.ServeShared(cmd.Context(), ":3128", allowed)
 	}}
 	proxy.Flags().StringSliceVar(&allowed, "allow", nil, "Exact HTTPS destinations allowed by the operator")
 	root.AddCommand(proxy)

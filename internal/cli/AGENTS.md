@@ -33,6 +33,9 @@ The `jidoka` commands, and the one place that wires the control plane and the ru
   failure, or one on the first look, ends the command
   (`TestAWaitAsksAgainWhenTheControlPlaneDoesNotAnswer`, `TestAWaitEndsOnAFailureItCannotWaitOut`).
   `jidoka eval compare` only formats what the control plane returns.
+- `HideEnvironment` (`environment.go`) keeps the environment of `jidoka start` and `jidoka runner`
+  from the other processes of their user. It runs in `main`, before `Execute`, since it replaces
+  the process (`TestNoOtherProcessReadsARunnersEnvironment` in `cmd/jidoka`).
 - A step command reaches the forge through `forge.Step` with the step's own token from
   `forgeauth.TokenEnv`, never the control plane's credentials.
 - `jidoka pr open` adds no screenshots and no route to an eval job's pull request, so a review or

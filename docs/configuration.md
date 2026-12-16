@@ -223,10 +223,10 @@ that push, open the pull request or merge keep the token. These ways to later hi
   read the original's pull request, over whatever network its runner allows.
 - An agent that a `run:` step starts keeps the token: the publish agent in `publish.sh`, which
   opens the pull request with it, and the review and revise agents in `review.sh` and `revise.sh`.
-- Another process of the same OS user may hold the token in its environment, which a step can
-  read where the system allows it, as Linux does through `/proc/<pid>/environ`: the process that
-  runs a Docker, Kubernetes or E2B run's steps, a local runner started with `GH_TOKEN`, or a step
-  of another run on the same runner.
+- Another process of the same OS user may hold the token in its environment, or the placeholder
+  that a local or Docker runner's proxy turns into it. A step can read that where the system
+  allows it, as Linux does through `/proc/<pid>/environ`: the process that runs a Docker,
+  Kubernetes or E2B run's steps, or a step of another run on the same runner.
 - A local runner without the [sandbox](runners.md#sandboxing-local-runs) lets a step read the
   user's own home, with its `gh` login and SSH keys, and `login.copy` can copy them into a
   sandboxed run's home.
@@ -469,7 +469,8 @@ See [Runners](runners.md) for each type.
 | `token_file` | A file holding this runner's token |
 | `data_directory` | Workspaces and activity, removed after each run |
 | `slots` | How many runs at once |
-| `env` | Variables passed from the runner's environment to every step. See [Runners](runners.md#what-steps-can-use) |
+| `credentials` | Keys the runner keeps from its steps, each with a `name`, the `hosts` that may receive it and an optional `file`. Steps see a placeholder. Local and Docker runners only. See [Keep keys out of steps](credentials.md#keep-keys-out-of-steps) |
+| `env` | Variables passed from the runner's environment to every step, which can read them. See [Runners](runners.md#what-steps-can-use) |
 | `acp` | The programs that speak the Agent Client Protocol this runner offers, such as `[opencode, gemini]`, each a plain name it finds on `PATH` or, for a Docker runner, in its image. Defaults to none. Rejected with `kubernetes`, `e2b` or `docker.harnesses`. See [Which jobs a runner takes](runners.md#which-jobs-a-runner-takes) |
 | `login` | `true` lets steps use the logins on this machine. Local runners only. Without `sandbox.enabled`, steps get the real `HOME`, `USER` and `LOGNAME`. With it, steps keep a private home and the runner copies the Codex and Pi login files into it, and never copies anything back. See [Login mode](credentials.md#login-mode) |
 | `login.copy` | A block form, `login: {copy: [.claude/skills]}`, that also copies these paths below the user's home into a sandboxed run's private home. Defaults to none. Contents only, never a symbolic link. An error without `sandbox.enabled` |
@@ -478,7 +479,7 @@ See [Runners](runners.md) for each type.
 | `sandbox.write` | Extra paths sandboxed steps may read and write. Defaults to none. Every run shares them |
 | `step_users` | The OS users a local runner starts steps as, such as `[jidoka-step-1, jidoka-step-2]`. Each run that goes at the same time gets one of them, and its steps and the git the runner runs on its workspace run as that user. Needs at least as many users as `slots`, each with a UID of its own. The runner kills every process of a run's user before the run starts and after it ends. Defaults to none, which runs steps as the runner's own user. Linux only, and the runner must run as root. Rejected with `login`, `docker`, `kubernetes` or `e2b`. See [Running steps as another user](runners.md#running-steps-as-another-user) |
 | `warm_workspaces` | `true` keeps each project's [warm workspace](runners.md#warm-workspaces) in `data_directory/warm/`, so the project's runs start from a copy of what its setup left. Defaults to `false`, for the disk it takes. Rejected with `kubernetes` or `e2b` |
-| `docker.*` | Makes this a hardened Docker container runner (with optional `runtime: runsc` for gVisor) |
+| `docker.*` | Makes this a hardened Docker container runner (with optional `runtime: runsc` for gVisor). `docker.allowed_hosts` limits what steps reach through the runner's proxy. See [Network](runners.md#network) |
 | `kubernetes.*` | Makes this a Kubernetes runner |
 | `e2b.*` | Makes this an E2B runner, which runs each run in its own E2B sandbox: `template` (required), `allowed_hosts`, and `api_url` and `sandbox_url` for another E2B. Needs `E2B_API_KEY` in the runner's environment, never in `env`. See [E2B runner](runners.md#e2b-runner) |
 

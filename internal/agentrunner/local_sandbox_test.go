@@ -5,6 +5,7 @@ package agentrunner
 import (
 	"context"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
@@ -69,7 +70,7 @@ func newSandboxedLoginRunner(t *testing.T, extra config.Sandbox, login config.Lo
 	extra.Enabled = true
 	extra.Write = append(extra.Write, output)
 	t.Setenv("GH_TOKEN", "fixture-github")
-	local, err := NewLocal(config.Runner{DataDirectory: setup.data, Slots: 1, Sandbox: extra, Login: login})
+	local, err := NewLocal(config.Runner{DataDirectory: setup.data, Slots: 1, Sandbox: extra, Login: login}, io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -30,7 +30,7 @@ type host struct {
 }
 
 func (h *host) Forge() forge.Forge    { return newForge(h.server) }
-func (h *host) Step() forge.Step      { return NewStep(h.server.APIURL(), token) }
+func (h *host) Step() forge.Step      { return NewStep(h.server.APIURL(), token, http.DefaultTransport) }
 func (h *host) Repo() forge.RepoRef   { return repo }
 func (h *host) SetRemote(path string) { h.server.Update(func() { h.app.Remote = path }) }
 

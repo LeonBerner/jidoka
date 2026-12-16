@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/egress"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgejo"
 	githubforge "github.com/LeonBerner/jidoka/internal/forge/github"
@@ -42,7 +43,11 @@ func stepForge(command string) (forge.Step, forge.RepoRef, error) {
 		if api == "" {
 			return nil, forge.RepoRef{}, fmt.Errorf("jidoka %s on %s needs the forge's API root in %s", command, repo.Host, forgeauth.APIURLEnv)
 		}
-		return forgejo.NewStep(api, token), repo, nil
+		transport, err := egress.StepTransport()
+		if err != nil {
+			return nil, forge.RepoRef{}, err
+		}
+		return forgejo.NewStep(api, token, transport), repo, nil
 	default:
 		return nil, forge.RepoRef{}, fmt.Errorf("%s: Jidoka cannot reach a forge of kind %q from a step", repo, kind)
 	}

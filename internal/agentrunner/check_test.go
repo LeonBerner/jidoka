@@ -25,7 +25,7 @@ func TestCheckRunsOneStepThatReachesTheRepository(t *testing.T) {
 	if err := Check(t.Context(), executor, cfg, "owner/repo", &output); err != nil {
 		t.Fatal(err)
 	}
-	if got := output.String(); got != "ok: a step reached owner/repo, with 1 variables from env\n" {
+	if got := output.String(); got != "ok: a step reached owner/repo, with 1 variables from env and 0 credentials\n" {
 		t.Fatalf("output = %q", got)
 	}
 	if len(requests) != 1 {

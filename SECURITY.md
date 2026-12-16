@@ -66,12 +66,25 @@ with `jidoka token create` belongs to no one, so revoke it by hand when its hold
 
 ### What a step holds
 
-**Steps can read their credentials.** Jidoka does not yet keep credentials out of steps.
-Every step can read its forge token (`JIDOKA_FORGE_TOKEN`, and `GH_TOKEN` on GitHub) and every
-variable in the runner's `env`, such as a model API key. Issue text, comments and repository
-files can be written by outsiders, and that text can steer the agent in a step. So a step can
-do whatever its forge token allows, whatever the factory and Jidoka's merge rules say. Limit
-what the token allows:
+**On a local or Docker runner, steps hold placeholders.** Issue text, comments and repository files
+can be written by outsiders, and that text can steer the agent in a step. So the runner keeps the
+forge token and every key in its `credentials` to itself. A step sees a random placeholder in each
+variable (`JIDOKA_FORGE_TOKEN`, `GH_TOKEN`, `ANTHROPIC_API_KEY`), and the runner's egress proxy puts
+the value in a request only when it goes to a host that credential is bound to. The placeholders
+work for one run. See [Keep keys out of steps](docs/credentials.md#keep-keys-out-of-steps).
+
+| Runner | The forge token | Model keys and other secrets |
+| --- | --- | --- |
+| Local with the sandbox or `step_users`, and [one container](docs/docker.md) | Kept from steps | Kept, when in `credentials`. A step can read what is in `env` |
+| Docker | Kept from steps | The same |
+| Local with neither | A placeholder, but a step runs as the runner's own user, so it can read the runner's files and process. The runner warns at start | The same |
+| Kubernetes, E2B | Steps can read it | Steps can read them |
+
+**A step can still use what it cannot read.** While its run lasts, a step can spend on the model key
+and do whatever its forge token allows, whatever the factory and Jidoka's merge rules say. What it
+cannot do is take the credential away and use it later or elsewhere. The proxy hides a value that a
+host sends back, but only where it appears as it is, not where the host encodes it. So limit what
+each credential allows:
 
 - Use a dedicated bot account. Give it write access, not admin, so it cannot get around branch
   protection.
@@ -85,7 +98,7 @@ alone, cannot change workflows or settings, and expires after an hour. The app's
 stays on the control plane.
 
 **Output is masked, not sealed.** Run output, a run's result and error, gate details and
-tracker comments show `***` in place of the forge token, the values of a local runner's `env`,
+tracker comments show `***` in place of the forge token, the values in `credentials` and a local runner's `env`,
 and tokens of a known shape: GitHub, Anthropic and OpenAI keys, Jidoka tokens, AWS key IDs and
 private key blocks. A Docker, Kubernetes or E2B runner masks the forge token and those shapes,
 but cannot tell which of its container's variables hold secrets. Masking hides an accident, not
@@ -183,6 +196,12 @@ Each kind of runner keeps a run from its host differently:
 For repositories you do not trust, use the Docker runner with `runtime: runsc`, the Kubernetes
 runner or the E2B runner, and set the pipeline's `isolation:` so its jobs never run on less.
 
+**The egress proxy is not a firewall by itself.** It listens on `127.0.0.1` for a local runner and on
+the Docker network's gateway for a Docker runner, and serves only a run that has its password. On a
+Docker runner it refuses internal addresses, a cloud metadata address included, and with
+`docker.allowed_hosts` every host not listed. A container on a network that is not internal can go
+around it. See [Network](docs/runners.md#network).
+
 **Local runners.** Use a dedicated OS account. If a runner shares an OS user with the control
 plane, an agent can read and change its database. The [VM setup](docs/vm-deployment.md) runs
 the runner as `jidoka-runner`, apart from the control plane's `jidoka`, and turns the sandbox on.
@@ -191,8 +210,8 @@ the runner as `jidoka-runner`, apart from the control plane's `jidoka`, and turn
 workspaces runs a repository's [`.jidoka/setup.yaml`](docs/factory.md#warm-workspaces) and keeps
 what it leaves for the project's later runs. The control plane reads the setup only at the tip of
 the default branch, so neither a pull request nor a job's branch can change the setup that a run
-starts from. The setup runs with no forge token and none of the variables in `runner.yaml`'s
-`env`. Each run starts from its own copy, and two projects never share a warm workspace. Whoever
+starts from. The setup runs with no forge token and nothing of `runner.yaml`'s `env` and
+`credentials`. Each run starts from its own copy, and two projects never share a warm workspace. Whoever
 can push to the default branch chooses what the setup runs, as they choose the code each run
 builds. A dependency that the setup installs is in every later run of the project until the key
 changes, so protect the default branch.
@@ -214,6 +233,11 @@ what a step can read and write. The sandbox has these gaps:
   read the metadata of any path, such as its size and dates, even where it cannot read the
   contents. On Linux, a step sees only its own processes, and a path outside the sandbox is
   missing.
+- On macOS, a step can read the environment that any process of the same user started with, and no
+  Seatbelt rule stops it. `jidoka start` and `jidoka runner` hide their own: they take it through a
+  pipe and start over without it. The shell, service manager or other program that started them
+  with a secret in its environment still shows it. So on macOS, name a file with `file:` in
+  `credentials` instead of exporting the key, and run the control plane as another user.
 - On Linux, a step can reach a Unix socket at any path it can see, the paths in `sandbox.read`
   included. It shares the host's network, so it can also reach an abstract Unix socket, which
   has no path, such as an X server's.

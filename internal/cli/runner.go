@@ -169,7 +169,7 @@ func loadRunner(ctx context.Context, options *commandOptions) (config.Runner, ag
 	case runnerConfig.E2B != nil:
 		executor, err = agentrunner.NewE2B(runnerConfig)
 	default:
-		executor, err = agentrunner.NewLocal(runnerConfig)
+		executor, err = agentrunner.NewLocal(runnerConfig, options.stderr)
 	}
 	if err == nil {
 		// A failed scope lookup must not prevent the runner from taking work.

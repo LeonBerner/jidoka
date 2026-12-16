@@ -71,9 +71,9 @@ As the `jidoka` user (`su - jidoka`), in `/home/jidoka`:
 3.  As the `jidoka-runner` user (`su - jidoka-runner`), in `/home/jidoka-runner`, choose
     how the agent signs in. Each step runs in the [sandbox](#sandbox-the-runners-steps) with
     a private home, where a Claude login saved in `~/.claude` does not reach. Keep
-    `env: [ANTHROPIC_API_KEY]` and put the key in `/etc/jidoka/runner.env`, or, for a Claude
-    subscription, run `/opt/jidoka-agents/.local/bin/claude setup-token` and list
-    `CLAUDE_CODE_OAUTH_TOKEN` in `env` instead. See [Credentials](credentials.md).
+    `ANTHROPIC_API_KEY` in `credentials` and put the key in `/etc/jidoka/runner.env`, or, for a
+    Claude subscription, run `/opt/jidoka-agents/.local/bin/claude setup-token` and name
+    `CLAUDE_CODE_OAUTH_TOKEN` there instead. The runner keeps it from the steps. See [Credentials](credentials.md).
 
 Then, as root, start the runner and check both services:
 
@@ -104,7 +104,7 @@ Neither needs a GitHub token when a GitHub App is set.
 | File | Holds |
 | --- | --- |
 | `/etc/jidoka/control-plane.env` | `GH_TOKEN` for the bot (and [GitHub Issues](github-issues.md)), only without a GitHub App. `LINEAR_CLIENT_ID` and `LINEAR_CLIENT_SECRET`, to [start jobs from Linear](linear.md#set-it-up) |
-| `/etc/jidoka/runner.env` | The variables listed in `env` in `runner.yaml`, such as `ANTHROPIC_API_KEY`. `GH_TOKEN` only without a GitHub App |
+| `/etc/jidoka/runner.env` | The variables named in `credentials` and `env` in `runner.yaml`, such as `ANTHROPIC_API_KEY`. `GH_TOKEN` only without a GitHub App |
 
 See [Credentials](credentials.md).
 
