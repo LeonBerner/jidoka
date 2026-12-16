@@ -36,6 +36,7 @@ var runnerSide = []string{
 	"internal/e2brunner/...",
 	"internal/sandbox/...",
 	"internal/forgeauth/...",
+	"internal/egress/...",
 }
 
 // cores are the lifecycles as pure state machines: decide(state, event) →

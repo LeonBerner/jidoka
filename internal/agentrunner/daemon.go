@@ -60,6 +60,9 @@ func NewDaemon(runnerConfig config.Runner, executor Executor, log io.Writer) (*D
 	if log == nil {
 		log = io.Discard
 	}
+	if runnerConfig.Local() && !runnerConfig.Sandbox.Enabled && len(runnerConfig.StepUsers) == 0 {
+		fmt.Fprintln(log, "jidoka: warning: steps run as this runner's own user without a sandbox, so a step can read the runner's credentials from its files and its process; turn on sandbox.enabled, or set step_users (SECURITY.md, \"What a step holds\")")
+	}
 	daemon := &Daemon{config: runnerConfig, token: token, executor: executor, log: log}
 	// Steps on a local runner run the harnesses found on this PATH, and the
 	// programs in acp found there. A Docker runner uses configured

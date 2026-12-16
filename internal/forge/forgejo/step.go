@@ -21,9 +21,11 @@ type Step struct {
 var _ forge.Step = (*Step)(nil)
 
 // NewStep returns the Forgejo server at apiURL for a step. Every request uses
-// token.
-func NewStep(apiURL, token string) *Step {
-	return &Step{client: newClient(apiURL, token)}
+// token and goes through transport.
+func NewStep(apiURL, token string, transport http.RoundTripper) *Step {
+	client := newClient(apiURL, token)
+	client.http.Transport = transport
+	return &Step{client: client}
 }
 
 // Clone clones from the clone_url Forgejo gives. The step's git credential

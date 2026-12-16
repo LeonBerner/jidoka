@@ -19,6 +19,10 @@ func main() {
 }
 
 func run() int {
+	if err := cli.HideEnvironment(os.Args[1:]); err != nil {
+		fmt.Fprintf(os.Stderr, "jidoka: %s\n", err)
+		return 1
+	}
 	sigpipe := make(chan os.Signal, 1)
 	signal.Notify(sigpipe, syscall.SIGPIPE)
 	defer signal.Stop(sigpipe)

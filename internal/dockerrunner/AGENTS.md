@@ -14,8 +14,13 @@ Runs each run in its own hardened, ephemeral Docker container. See [Runners](../
 - Every container is `--rm`, non-root, `--read-only`, `--cap-drop=ALL`, `no-new-privileges`, with
   PID, memory and CPU limits, and never mounts the host user's home
   (`TestBuildRunArgsHardenedDefaults`, `TestProbeHarnessesUsesHardenedContainer`).
-- Secret values (`GH_TOKEN`, `env` variables, a proxy URL with credentials) reach the container as
-  a bare `-e NAME` from the process environment, never in argv or `request.json`.
+- The container gets placeholders for the forge token and `credentials`, and `JIDOKA_EGRESS`, its
+  run's use of the egress proxy. They and the values of `env` reach it as a bare `-e NAME` from
+  the process environment, never in argv or `request.json`.
+- `ListenForSteps` (`network.go`) picks where containers reach the proxy: the network's own gateway
+  on Linux, and the loopback address behind `host.docker.internal` on macOS, where Docker runs in a
+  virtual machine. It refuses a network whose containers could not reach it
+  (`TestListenForStepsFindsTheAddressContainersReach`).
 - `CheckRuntime` warns at startup when `docker.network` is unset, since a container on Docker's
   default bridge reaches what the host reaches, a cloud metadata address included.
 - A run with `Warm` gets its copy of the warm workspace in its workspace and home before

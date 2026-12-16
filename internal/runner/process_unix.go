@@ -116,7 +116,10 @@ func terminatedExitCode() int {
 func processDescendants(root int) ([]int, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	raw, err := exec.CommandContext(ctx, "ps", "-axo", "pid=,ppid=").Output()
+	list := exec.CommandContext(ctx, "ps", "-axo", "pid=,ppid=")
+	// A step of another run could read this process's environment.
+	list.Env = []string{}
+	raw, err := list.Output()
 	if err != nil {
 		return nil, fmt.Errorf("enumerate command descendants: %w", err)
 	}

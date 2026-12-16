@@ -11,28 +11,37 @@ jidoka=/usr/local/bin/jidoka
 data=/data
 runner_config=/etc/jidoka/runner.yaml
 
-# The agent credentials a step gets when they are set.
+# The agents' credentials, each with the hosts that may receive it. The runner
+# keeps each one that is set, and a step sees a placeholder. Codex sends its
+# key to chatgpt.com as well as to the API.
 credentials=(CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY OPENAI_API_KEY)
+declare -A credential_hosts=(
+	[CLAUDE_CODE_OAUTH_TOKEN]=api.anthropic.com
+	[ANTHROPIC_API_KEY]=api.anthropic.com
+	[OPENAI_API_KEY]=api.openai.com,chatgpt.com
+)
 
 fail() {
 	echo "jidoka: $*" >&2
 	exit 1
 }
 
-# step_variables sets variables to the names a step gets: each credential that
-# is set, then each name in JIDOKA_RUNNER_ENV, which must be set.
+# step_variables sets variables to the names in JIDOKA_RUNNER_ENV, which must be
+# set and whose values a step gets, and kept to each agent credential that is
+# set and is not one of them.
 step_variables() {
 	local name names
 	variables=()
-	for name in "${credentials[@]}"; do
-		[[ -z ${!name-} ]] || variables+=("$name")
-	done
+	kept=()
 	IFS=$', \t\n' read -ra names <<<"${JIDOKA_RUNNER_ENV-}"
 	for name in "${names[@]}"; do
 		[[ -n $name ]] || continue
 		[[ $name =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || fail "JIDOKA_RUNNER_ENV: $name is not a variable name"
 		[[ -n ${!name-} ]] || fail "JIDOKA_RUNNER_ENV names $name, which is not set. Pass it with docker run -e $name."
 		[[ " ${variables[*]} " == *" $name "* ]] || variables+=("$name")
+	done
+	for name in "${credentials[@]}"; do
+		[[ -z ${!name-} || " ${variables[*]} " == *" $name "* ]] || kept+=("$name")
 	done
 }
 
@@ -83,6 +92,13 @@ runner_yaml() {
 	local IFS=,
 	echo "step_users: [${users[*]}]"
 	echo "env: [${variables[*]}]"
+	if ((${#kept[@]} > 0)); then
+		echo "credentials:"
+		local name
+		for name in "${kept[@]}"; do
+			printf '  - name: %s\n    hosts: [%s]\n' "$name" "${credential_hosts[$name]}"
+		done
+	fi
 	((${#programs[@]} == 0)) || echo "acp: [${programs[*]}]"
 	case ${JIDOKA_SANDBOX:-false} in
 	true) printf 'sandbox:\n  enabled: true\n' ;;
@@ -92,12 +108,12 @@ runner_yaml() {
 }
 
 # control_plane_command sets as_jidoka to the command that runs jidoka as the
-# control plane's user, without the variables only steps get. It is one
+# control plane's user, without the variables only the runner gets. It is one
 # command, so started in the background its PID is the control plane's.
 control_plane_command() {
 	local name
 	as_jidoka=(env)
-	for name in "${variables[@]}"; do
+	for name in "${variables[@]}" "${kept[@]}"; do
 		as_jidoka+=(-u "$name")
 	done
 	as_jidoka+=(/usr/local/sbin/jidoka)

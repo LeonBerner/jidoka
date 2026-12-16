@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/egress"
 )
 
 // MaxRequestBytes bounds the request.json a connector hands into a sandbox: 4 MiB of factory
@@ -91,6 +92,10 @@ func WriteResult(path string, result RunResult) error {
 	return nil
 }
 
+// AccessEnv carries a run's egress.Access, as JSON, from the runner into its container. No step
+// gets it: PrepareWorkspace turns it into the variables tools read.
+const AccessEnv = "JIDOKA_EGRESS"
+
 // WarmEnv carries a run's WarmStart.Line from the runner into its container or sandbox, where
 // RunInside shows it. No step gets it.
 const WarmEnv = "JIDOKA_WARM"
@@ -114,7 +119,14 @@ func RunInside(ctx context.Context, request runnerv1.RunRequest, root, home, run
 			return failure(err)
 		}
 	}
+	var access *egress.Access
+	if encoded := os.Getenv(AccessEnv); encoded != "" {
+		if err := json.Unmarshal([]byte(encoded), &access); err != nil {
+			return failure(fmt.Errorf("read %s: %w", AccessEnv, err))
+		}
+	}
 	workspace, err := PrepareWorkspace(WorkspaceOptions{
+		Access:      access,
 		Request:     request,
 		Root:        root,
 		GitHubToken: token,
@@ -129,13 +141,13 @@ func RunInside(ctx context.Context, request runnerv1.RunRequest, root, home, run
 }
 
 // insideEnvironment is the container's environment, less what PrepareWorkspace sets itself, the
-// Kubernetes service addresses and WarmEnv. Every variable of a Kubernetes Secret reaches the
+// Kubernetes service addresses, WarmEnv and AccessEnv. Every variable of a Kubernetes Secret reaches the
 // steps.
 func insideEnvironment(environ []string) []string {
 	kept := []string{}
 	for _, entry := range sanitizedEnvironment(environ) {
 		name, _, _ := strings.Cut(entry, "=")
-		if strings.HasPrefix(name, "KUBERNETES_") || slices.Contains([]string{"HOME", "GH_TOKEN", "GITHUB_TOKEN", WarmEnv}, name) {
+		if strings.HasPrefix(name, "KUBERNETES_") || slices.Contains([]string{"HOME", "GH_TOKEN", "GITHUB_TOKEN", WarmEnv, AccessEnv}, name) {
 			continue
 		}
 		kept = append(kept, entry)

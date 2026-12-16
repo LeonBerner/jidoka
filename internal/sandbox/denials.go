@@ -16,7 +16,10 @@ import (
 
 // streamLog starts the unified log stream that a watch reads. Tests replace it.
 var streamLog = func(predicate string) *exec.Cmd {
-	return exec.Command("/usr/bin/log", "stream", "--style", "ndjson", "--predicate", predicate)
+	stream := exec.Command("/usr/bin/log", "stream", "--style", "ndjson", "--predicate", predicate)
+	// It runs beside the step, which could read its environment.
+	stream.Env = []string{}
+	return stream
 }
 
 var (

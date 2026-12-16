@@ -158,7 +158,8 @@ internal/factory       loads pipelines, agents, prompts, scripts, skills, projec
 internal/controlplane  HTTP routes, GitHub OAuth, 3-role RBAC, leader leases, MCP endpoint, live reload and embedded UI
 internal/agentrunner   the runner daemon on api/runner/sdk, and the local, Docker, Kubernetes and E2B executors
 internal/dockerrunner  hardened Docker / gVisor container execution and live event streaming
-internal/kuberunner    gVisor Jobs, egress proxy, live event streaming and in-Job sandbox
+internal/egress        the proxy that keeps credentials out of steps and fills them in for the hosts each is bound to, and the Kubernetes install's egress proxy
+internal/kuberunner    gVisor Jobs, live event streaming and in-Job sandbox
 internal/e2brunner     an E2B sandbox per run over E2B's HTTP API, live event streaming and the in-sandbox run
 internal/runner        workspaces, steps, process supervision and the event log
 internal/sandbox       the Seatbelt and bubblewrap sandboxes a local runner can confine its steps with

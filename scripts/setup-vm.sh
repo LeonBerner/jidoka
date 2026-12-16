@@ -162,13 +162,13 @@ Next steps:
   1. Run `su - jidoka`, then edit ~/config.yaml and set github.handle
      and github.repositories. Set up a GitHub App and add github.app, as in
      docs/github-app.md.
-  2. Run `su - jidoka-runner`, then edit ~/runner.yaml and list in env the
-     variable each harness reads. Each step runs in a sandbox with a private
+  2. Run `su - jidoka-runner`, then edit ~/runner.yaml and name in credentials
+     the variable each harness reads. Each step runs in a sandbox with a private
      home, where a Claude login saved in ~/.claude does not reach. Use
      ANTHROPIC_API_KEY, or run `/opt/jidoka-agents/.local/bin/claude setup-token`
      and use CLAUDE_CODE_OAUTH_TOKEN.
-  3. Exit back to root. Put the variables listed in runner.yaml's env in
-     /etc/jidoka/runner.env. Without a GitHub App, also put GH_TOKEN, for the
+  3. Exit back to root. Put the variables named in runner.yaml's credentials
+     and env in /etc/jidoka/runner.env. Without a GitHub App, also put GH_TOKEN, for the
      bot account, in both /etc/jidoka/runner.env and
      /etc/jidoka/control-plane.env. Make both files readable only by root.
   4. Run `systemctl restart jidoka-control-plane`.

@@ -53,9 +53,9 @@ Every start writes the runner's `runner.yaml` from the container's environment. 
 
 | Variable | Who gets it | What it does |
 | --- | --- | --- |
-| `GH_TOKEN` | The control plane and the runner | The bot's GitHub token. Steps get it scoped to the job's repository. Not needed with a [GitHub App](github-app.md) |
-| `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` | Steps, each one that is set | The agents' credentials |
-| `JIDOKA_RUNNER_ENV` | Steps | More variables for steps, named and separated by commas, such as `LINEAR_API_KEY,NPM_TOKEN`. Each must be set, or the container stops at start and names the one that is not |
+| `GH_TOKEN` | The control plane and the runner | The bot's GitHub token. Steps hold a placeholder for it, scoped to the job's repository. Not needed with a [GitHub App](github-app.md) |
+| `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` | The runner, each one that is set | The agents' credentials. Steps hold a placeholder, and the runner [fills in the value](credentials.md#keep-keys-out-of-steps) only for `api.anthropic.com`, or `api.openai.com` and `chatgpt.com`. To send one somewhere else, such as a gateway, name it in `JIDOKA_RUNNER_ENV` too, and steps get the value |
+| `JIDOKA_RUNNER_ENV` | Steps, which can read them | More variables for steps, named and separated by commas, such as `LINEAR_API_KEY,NPM_TOKEN`. Each must be set, or the container stops at start and names the one that is not |
 | `JIDOKA_RUNNER_ACP` | The runner | The programs that speak the Agent Client Protocol it offers, separated by commas, such as `opencode,gemini`. This image has none, so build one on it that installs them. See [Any agent that speaks ACP](factory.md#any-agent-that-speaks-acp) |
 | `JIDOKA_SLOTS` | The runner | How many runs at once. 2 unless set. See [Slots](#slots) |
 | `JIDOKA_SANDBOX` | The runner | `true` runs each step under bubblewrap as well. It needs three more Docker options. See [The sandbox](#the-sandbox) |

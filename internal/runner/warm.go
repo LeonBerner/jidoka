@@ -20,6 +20,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/egress"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forgeauth"
 )
@@ -110,8 +111,10 @@ func (s *WarmStore) Size() (int64, error) {
 
 // WarmBuild is what a runner kind gives a build of a warm workspace.
 type WarmBuild struct {
-	// Token clones the run's repository.
-	Token string
+	// Token clones the run's repository: the placeholder that Access has the
+	// egress proxy fill in.
+	Token  string
+	Access *egress.Access
 	// Secrets are the values no file of a warm workspace may hold: the run's
 	// token and those of the variables runner.yaml passes to steps.
 	Secrets []string
@@ -303,7 +306,7 @@ func (s *WarmStore) build(ctx context.Context, request runnerv1.RunRequest, proj
 	}
 	var meta warmMeta
 	if request.Repository != "" {
-		if meta, err = s.clone(ctx, request, workspace, build.Token); err != nil {
+		if meta, err = s.clone(ctx, request, workspace, build); err != nil {
 			return fmt.Sprintf("clone %s at %s: %v", request.Repository, request.Warm.Commit, err)
 		}
 	}
@@ -381,7 +384,7 @@ func (s *WarmStore) build(ctx context.Context, request runnerv1.RunRequest, proj
 // jidoka checkout does, and moves the default branch to Warm.Commit. It
 // returns the branch and commit. origin stays the repository's own URL, so
 // jidoka checkout knows the clone.
-func (s *WarmStore) clone(ctx context.Context, request runnerv1.RunRequest, workspace, token string) (warmMeta, error) {
+func (s *WarmStore) clone(ctx context.Context, request runnerv1.RunRequest, workspace string, build WarmBuild) (warmMeta, error) {
 	commit := request.Warm.Commit
 	if commit == "" || runnerv1.ValidateBaseSHA(commit) != nil {
 		return warmMeta{}, fmt.Errorf("%q is not a commit SHA", commit)
@@ -390,15 +393,26 @@ func (s *WarmStore) clone(ctx context.Context, request runnerv1.RunRequest, work
 	if err != nil {
 		return warmMeta{}, err
 	}
-	credentials, err := forgeauth.StepEnvironment(token, repo, ForgeEndpoint(request, repo))
+	credentials, err := forgeauth.StepEnvironment(build.Token, repo, ForgeEndpoint(request, repo))
 	if err != nil {
 		return warmMeta{}, err
+	}
+	environment := s.environment
+	if build.Access != nil {
+		trusted, err := os.MkdirTemp("", "jidoka-certificates-")
+		if err != nil {
+			return warmMeta{}, err
+		}
+		defer os.RemoveAll(trusted)
+		if environment, err = build.Access.Environment(environment, trusted); err != nil {
+			return warmMeta{}, err
+		}
 	}
 	// The forge's credential helper, which reads the token from the
 	// environment, follows the settings that turn every other program off.
 	git := workspaceGit{
 		dir:    workspace,
-		env:    workspaceGitEnv(append(slices.Clone(s.environment), credentials...)),
+		env:    workspaceGitEnv(append(slices.Clone(environment), credentials...)),
 		config: slices.Concat(staticGitOverrides, forgeauth.GitSettings(repo), s.cloneConfig),
 	}
 	if err := git.run(ctx, nil, "clone", "--quiet", "--no-checkout", "--", repo.CloneURL(), "."); err != nil {
@@ -620,7 +634,10 @@ func copyTree(ctx context.Context, from, to string) error {
 	case "linux":
 		args = append([]string{"--reflink=auto"}, args...)
 	}
-	output, err := exec.CommandContext(ctx, "cp", args...).CombinedOutput()
+	copying := exec.CommandContext(ctx, "cp", args...)
+	// A step of another run could read this process's environment.
+	copying.Env = []string{}
+	output, err := copying.CombinedOutput()
 	if err != nil {
 		if detail := strings.TrimSpace(string(output)); detail != "" {
 			return errors.New(detail)

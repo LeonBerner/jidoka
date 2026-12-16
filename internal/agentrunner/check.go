@@ -54,7 +54,7 @@ func Check(ctx context.Context, executor Executor, runnerConfig config.Runner, r
 		fmt.Fprintf(output, "failed: %s\n", result.Error)
 		return errors.New("runner check failed")
 	}
-	fmt.Fprintf(output, "ok: a step reached %s, with %d variables from env\n", repo, len(runnerConfig.EffectiveEnv()))
+	fmt.Fprintf(output, "ok: a step reached %s, with %d variables from env and %d credentials\n", repo, len(runnerConfig.EffectiveEnv()), len(runnerConfig.Credentials))
 	if store := warmStore(executor); store != nil {
 		size, err := store.Size()
 		if err != nil {

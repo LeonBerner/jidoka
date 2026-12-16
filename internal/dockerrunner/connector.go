@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/url"
 	"os"
 	"os/exec"
 	"path"
@@ -78,6 +77,8 @@ type Connector struct {
 	Config config.Docker
 	// Env names the host environment variables forwarded to each container.
 	Env []string
+	// Credentials keeps the runner's credentials out of the containers.
+	Credentials *runner.Credentials
 	// RunnerID scopes container labels and startup orphan sweeps to this runner
 	// instance so co-located Docker runners never affect each other's containers.
 	RunnerID string
@@ -313,11 +314,11 @@ func ContainerName(runID string) string {
 }
 
 // BuildRunArgs assembles the hardened docker run argument list and the process
-// environment for the docker CLI. Secret values (GH_TOKEN, configured env vars,
-// and proxy URLs with embedded credentials) are passed via process environment
-// with bare "-e NAME" flags so they never appear in argv. warm is the line
-// that says how the run's workspace started, or empty.
-func (c Connector) BuildRunArgs(containerName string, dirs RunDirs, token, user, warm string) ([]string, []string) {
+// environment for the docker CLI. The values of configured env vars, the run's
+// placeholders and its password for the egress proxy are passed via process
+// environment with bare "-e NAME" flags so they never appear in argv. warm is
+// the line that says how the run's workspace started, or empty.
+func (c Connector) BuildRunArgs(containerName string, dirs RunDirs, credentials *runner.RunCredentials, user, warm string) ([]string, []string) {
 	cfg := c.Config.WithDefaults()
 	args := []string{
 		"run",
@@ -359,35 +360,34 @@ func (c Connector) BuildRunArgs(containerName string, dirs RunDirs, token, user,
 		"-e", "GIT_TERMINAL_PROMPT=0",
 	)
 
-	overrides := map[string]string{}
-	if cfg.ProxyURL != "" {
-		parsed, err := url.Parse(cfg.ProxyURL)
-		if err == nil && parsed.User != nil {
-			for _, key := range []string{"HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"} {
-				args = append(args, "-e", key)
-				overrides[key] = cfg.ProxyURL
-			}
-		} else {
-			args = append(args,
-				"-e", "HTTP_PROXY="+cfg.ProxyURL,
-				"-e", "HTTPS_PROXY="+cfg.ProxyURL,
-				"-e", "http_proxy="+cfg.ProxyURL,
-				"-e", "https_proxy="+cfg.ProxyURL,
-			)
-		}
-		args = append(args,
-			"-e", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
-			"-e", "DISABLE_AUTOUPDATER=1",
-		)
+	if c.osName() == "darwin" {
+		// Where a container finds the egress proxy: see ListenForSteps.
+		args = append(args, "--add-host="+hostName+":host-gateway")
 	}
+	// A container lives for one run, so nothing in it needs to update itself
+	// or report in.
+	args = append(args,
+		"-e", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
+		"-e", "DISABLE_AUTOUPDATER=1",
+	)
 
-	if warm != "" {
-		args = append(args, "-e", runner.WarmEnv)
-		overrides[runner.WarmEnv] = warm
+	overrides := map[string]string{}
+	pass := func(name, value string) {
+		args = append(args, "-e", name)
+		overrides[name] = value
 	}
-	if token != "" {
-		args = append(args, "-e", "GH_TOKEN")
-		overrides["GH_TOKEN"] = token
+	// A struct of strings always encodes.
+	access, _ := json.Marshal(credentials.Access)
+	pass(runner.AccessEnv, string(access))
+	if warm != "" {
+		pass(runner.WarmEnv, warm)
+	}
+	if credentials.Token != "" {
+		pass("GH_TOKEN", credentials.Token)
+	}
+	for _, entry := range credentials.Environment {
+		name, placeholder, _ := strings.Cut(entry, "=")
+		pass(name, placeholder)
 	}
 	seenEnv := map[string]struct{}{"GH_TOKEN": {}, "GITHUB_TOKEN": {}}
 	for _, name := range c.Env {
@@ -396,8 +396,7 @@ func (c Connector) BuildRunArgs(containerName string, dirs RunDirs, token, user,
 		}
 		seenEnv[name] = struct{}{}
 		if value := c.getEnv(name); value != "" {
-			args = append(args, "-e", name)
-			overrides[name] = value
+			pass(name, value)
 		}
 	}
 
@@ -460,31 +459,34 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 		return failure(ctx.Err())
 	}
 
+	credentials, err := c.Credentials.Open(request, token)
+	if err != nil {
+		return failure(err)
+	}
+	defer credentials.Close()
 	root := filepath.Join(dataDirectory, "work", request.RunID)
 	dirs, user, err := c.prepareRunDirs(root)
 	if err != nil {
 		return failure(err)
 	}
 	defer runner.RemoveAll(root)
-	warm := c.startWarm(ctx, request, token, root)
+	warm := c.startWarm(ctx, request, credentials, root)
 	if warm.Outcome == runnerv1.WarmBuilt && request.ForgeToken != "" && c.RefreshToken != nil {
-		if fresh, err := c.RefreshToken(ctx, request.RunID); err == nil && fresh != "" {
-			token = fresh
-		}
+		credentials.Refresh(ctx, func(ctx context.Context) (string, error) { return c.RefreshToken(ctx, request.RunID) })
 	}
-	result := c.run(ctx, request, dirs, user, token, warm.Line(), dataDirectory)
+	result := c.run(ctx, request, dirs, user, credentials, warm.Line(), dataDirectory)
 	result.Warm = warm.Outcome
 	return result
 }
 
 // startWarm gives a run with Warm its warm workspace in root. A build runs
 // the setup in a container of its own first.
-func (c Connector) startWarm(ctx context.Context, request runnerv1.RunRequest, token, root string) runner.WarmStart {
-	secrets := []string{token}
+func (c Connector) startWarm(ctx context.Context, request runnerv1.RunRequest, credentials *runner.RunCredentials, root string) runner.WarmStart {
+	secrets := credentials.Secrets()
 	for _, name := range c.Env {
 		secrets = append(secrets, c.getEnv(name))
 	}
-	return c.Warm.Start(ctx, request, root, runner.WarmBuild{Token: token, Secrets: secrets, User: c.owner(), Setup: c.runSetup})
+	return c.Warm.Start(ctx, request, root, runner.WarmBuild{Token: credentials.Token, Access: &credentials.Access, Secrets: secrets, User: c.owner(), Setup: c.runSetup})
 }
 
 // runSetup runs a warm workspace's setup in root as the one step of a run in
@@ -497,7 +499,9 @@ func (c Connector) runSetup(ctx context.Context, root string, setup runnerv1.Run
 	}
 	bare := c
 	bare.Env = nil
-	return bare.run(ctx, setup, dirs, user, "", "", root)
+	credentials := c.Credentials.OpenWithout()
+	defer credentials.Close()
+	return bare.run(ctx, setup, dirs, user, credentials, "", root)
 }
 
 // owner is who a container's files on the host belong to: the container's
@@ -510,9 +514,9 @@ func (c Connector) owner() *syscall.Credential {
 	return &syscall.Credential{Uid: uint32(uid), Gid: uint32(gid)}
 }
 
-// run runs request in a container on dirs, with token and the warm line in
-// its environment, and streams its events to dataDirectory/runs/<id>.
-func (c Connector) run(ctx context.Context, request runnerv1.RunRequest, dirs RunDirs, user, token, warm, dataDirectory string) runner.RunResult {
+// run runs request in a container on dirs, with its credentials' placeholders
+// and the warm line in its environment, and streams its events to dataDirectory/runs/<id>.
+func (c Connector) run(ctx context.Context, request runnerv1.RunRequest, dirs RunDirs, user string, credentials *runner.RunCredentials, warm, dataDirectory string) runner.RunResult {
 	failure := func(err error) runner.RunResult {
 		return runner.RunResult{State: runner.EndedState(ctx), Error: err.Error()}
 	}
@@ -554,7 +558,7 @@ func (c Connector) run(ctx context.Context, request runnerv1.RunRequest, dirs Ru
 	if strings.TrimSpace(runConnector.RunnerID) == "" && dataDirectory != "" {
 		runConnector.RunnerID = RunnerID(dataDirectory)
 	}
-	args, cmdEnv := runConnector.BuildRunArgs(containerName, dirs, token, user, warm)
+	args, cmdEnv := runConnector.BuildRunArgs(containerName, dirs, credentials, user, warm)
 
 	// Activity is a display aid, so a spool that cannot open never fails the run.
 	stopTail := func() {}

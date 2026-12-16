@@ -6,8 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http/httptest"
-	"net/netip"
 	"os"
 	"path/filepath"
 	"slices"
@@ -131,27 +129,6 @@ func TestJobGivesTheSecretOnlyToTheAgentContainer(t *testing.T) {
 }
 
 func mustJSON(v any) []byte { b, _ := json.Marshal(v); return b }
-
-func TestProxyDeniesUnapprovedAndInternalDestinations(t *testing.T) {
-	h := ProxyHandler([]string{"chatgpt.com"})
-	for _, host := range []string{"example.com:443", "169.254.169.254:443", "chatgpt.com:80", "chatgpt.com.evil.test:443"} {
-		r := httptest.NewRequest("CONNECT", "http://"+host, nil)
-		r.Host = host
-		w := httptest.NewRecorder()
-		h.ServeHTTP(w, r)
-		if w.Code != 403 {
-			t.Fatalf("allowed %s", host)
-		}
-	}
-	for _, ip := range []string{"127.0.0.1", "10.0.0.1", "169.254.169.254", "100.64.0.1", "::1", "fc00::1", "::ffff:192.168.1.1"} {
-		if PublicAddress(netip.MustParseAddr(ip)) {
-			t.Fatal("accepted internal address", ip)
-		}
-	}
-	if !PublicAddress(netip.MustParseAddr("8.8.8.8")) {
-		t.Fatal("denied public address")
-	}
-}
 
 func TestInstallAllowsModelsGitHubAndConfiguredHosts(t *testing.T) {
 	cfg := configuration()

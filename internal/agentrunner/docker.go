@@ -11,6 +11,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/dockerrunner"
+	"github.com/LeonBerner/jidoka/internal/egress"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
@@ -37,6 +38,9 @@ func NewDocker(ctx context.Context, runnerConfig config.Runner, log io.Writer) (
 			return nil, fmt.Errorf("env: %s is not set", name)
 		}
 	}
+	if err := runnerConfig.CheckCredentials(); err != nil {
+		return nil, err
+	}
 	connector := dockerrunner.Connector{
 		Config:   cfg,
 		Env:      effectiveEnv,
@@ -56,11 +60,24 @@ func NewDocker(ctx context.Context, runnerConfig config.Runner, log io.Writer) (
 		}
 		connector.Warm, connector.RefreshToken = warm, refreshToken(runnerConfig)
 	}
+	listener, address, err := connector.ListenForSteps(ctx, log)
+	if err != nil {
+		return nil, err
+	}
+	// localhost is the container itself, which the proxy cannot reach.
+	options := egress.Options{Log: log, PublicOnly: true, Allowed: cfg.AllowedHosts}
+	if connector.Credentials, err = runner.ServeCredentials(runnerConfig.Credentials, options, listener, address, "localhost,127.0.0.1,::1"); err != nil {
+		_ = listener.Close()
+		return nil, err
+	}
 	return &Docker{
 		connector:     connector,
 		dataDirectory: runnerConfig.DataDirectory,
 	}, nil
 }
+
+// Close stops the egress proxy. No run may be going.
+func (d *Docker) Close() { d.connector.Credentials.Close() }
 
 func (d *Docker) Execute(ctx context.Context, request runnerv1.RunRequest) runner.RunResult {
 	return d.connector.Execute(ctx, request, d.dataDirectory)

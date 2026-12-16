@@ -3,9 +3,7 @@ package agentrunner
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"net/http"
-	"net/http/httptest"
+	"io"
 	"os"
 	"os/exec"
 	"os/user"
@@ -13,8 +11,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"connectrpc.com/connect"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
@@ -28,10 +24,11 @@ func newLocal(t *testing.T, runnerConfig config.Runner) (*Local, string) {
 	runnerConfig.DataDirectory = t.TempDir()
 	runnerConfig.Slots = 1
 	t.Setenv("GH_TOKEN", "fixture-github")
-	local, err := NewLocal(runnerConfig)
+	local, err := NewLocal(runnerConfig, io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(local.Close)
 	return local, runnerConfig.DataDirectory
 }
 
@@ -54,7 +51,7 @@ func localRequest(steps ...runnerv1.Step) runnerv1.RunRequest {
 func TestNewLocalRequiresEveryVariableItPasses(t *testing.T) {
 	t.Setenv("GH_TOKEN", "")
 	cfg := config.Runner{Env: []string{"JIDOKA_TEST_KEY"}}
-	_, err := NewLocal(cfg)
+	_, err := NewLocal(cfg, io.Discard)
 	if err == nil {
 		t.Fatal("expected error for unset env variable")
 	}
@@ -64,7 +61,7 @@ func TestNewLocalRequiresEveryVariableItPasses(t *testing.T) {
 		}
 	}
 	t.Setenv("JIDOKA_TEST_KEY", "y")
-	if _, err := NewLocal(cfg); err != nil {
+	if _, err := NewLocal(cfg, io.Discard); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -82,7 +79,7 @@ func TestNewLocalRefusesStepUsersItCannotGiveEachSlot(t *testing.T) {
 		{2, []string{"daemon"}, "step_users: each of the 2 slots needs a user of its own, and step_users names 1"},
 		{2, []string{"daemon", "daemon"}, "step_users: daemon and daemon are both UID"},
 	} {
-		if _, err := NewLocal(config.Runner{DataDirectory: t.TempDir(), Slots: test.slots, StepUsers: test.users}); err == nil || !strings.Contains(err.Error(), test.want) {
+		if _, err := NewLocal(config.Runner{DataDirectory: t.TempDir(), Slots: test.slots, StepUsers: test.users}, io.Discard); err == nil || !strings.Contains(err.Error(), test.want) {
 			t.Errorf("%d slots, step_users %q: error = %v, want %q", test.slots, test.users, err, test.want)
 		}
 	}
@@ -97,7 +94,7 @@ func TestNewLocalNeedsRootToStartStepsAsAnotherUser(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = NewLocal(config.Runner{DataDirectory: t.TempDir(), StepUsers: []string{current.Username}})
+	_, err = NewLocal(config.Runner{DataDirectory: t.TempDir(), StepUsers: []string{current.Username}}, io.Discard)
 	if want := "step_users: the runner must run as root to start steps as " + current.Username; err == nil || err.Error() != want {
 		t.Fatalf("error = %v, want %q", err, want)
 	}
@@ -118,7 +115,7 @@ func TestLocalStepsGetAPrivateHomeAndOnlyAllowedEnvironment(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := filepath.Join(data, "work", localRun)
-	for _, want := range []string{"ANTHROPIC_API_KEY=fixture-anthropic", "GH_TOKEN=fixture-github", "HOME=" + filepath.Join(root, "home"), "JIDOKA_REPO=owner/repo", "JIDOKA_BRANCH=jidoka/j_0123456789abcdef", "JIDOKA_JOB_ID=j_0123456789abcdef", "GIT_AUTHOR_NAME=bot", "PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright"} {
+	for _, want := range []string{"ANTHROPIC_API_KEY=fixture-anthropic", "GH_TOKEN=jidoka-placeholder-", "HOME=" + filepath.Join(root, "home"), "JIDOKA_REPO=owner/repo", "JIDOKA_BRANCH=jidoka/j_0123456789abcdef", "JIDOKA_JOB_ID=j_0123456789abcdef", "GIT_AUTHOR_NAME=bot", "PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright"} {
 		if !strings.Contains(string(environment), want) {
 			t.Fatalf("missing %s in:\n%s", want, environment)
 		}
@@ -136,42 +133,6 @@ func TestLocalStepsGetAPrivateHomeAndOnlyAllowedEnvironment(t *testing.T) {
 	}
 	if _, err := os.Stat(root); !os.IsNotExist(err) {
 		t.Fatalf("workspace and private home were not removed: %v", err)
-	}
-}
-
-func TestLocalStepsUseTheRunsOwnGitHubToken(t *testing.T) {
-	output := t.TempDir()
-	local, _ := newLocal(t, config.Runner{})
-	request := localRequest(runnerv1.Step{Name: "look", Run: "printf %s \"$GH_TOKEN\" > " + output + "/token"})
-	request.ForgeToken = "ghs_for_this_run"
-	if result := local.Execute(t.Context(), request); result.State != runner.StateSucceeded {
-		t.Fatalf("result = %+v", result)
-	}
-	if token, _ := os.ReadFile(filepath.Join(output, "token")); string(token) != "ghs_for_this_run" {
-		t.Fatalf("token = %q", token)
-	}
-}
-
-// A run that came with a forge token starts each step with a new one from
-// the control plane.
-func TestLocalStepsGetAFreshForgeTokenFromTheControlPlane(t *testing.T) {
-	refresh := connect.NewUnaryHandler(runnerv1.RefreshTokenProcedure, func(_ context.Context, request *connect.Request[runnerv1.RefreshTokenRequest]) (*connect.Response[runnerv1.RefreshedToken], error) {
-		if request.Header().Get("Authorization") != "Bearer runner-token" {
-			return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("not the runner's token"))
-		}
-		return connect.NewResponse(&runnerv1.RefreshedToken{Token: "fresh-for-" + request.Msg.RunID}), nil
-	}, connect.WithCodec(runnerv1.Codec{}))
-	server := httptest.NewServer(http.StripPrefix("/api", refresh))
-	t.Cleanup(server.Close)
-	output := t.TempDir()
-	local, _ := newLocal(t, config.Runner{ControlPlane: server.URL, TokenFile: tokenFile(t)})
-	request := localRequest(runnerv1.Step{Name: "look", Run: "printf %s \"$GH_TOKEN\" > " + output + "/token"})
-	request.ForgeToken = "first"
-	if result := local.Execute(t.Context(), request); result.State != runner.StateSucceeded {
-		t.Fatalf("result = %+v", result)
-	}
-	if token, _ := os.ReadFile(filepath.Join(output, "token")); string(token) != "fresh-for-"+localRun {
-		t.Fatalf("token = %q", token)
 	}
 }
 

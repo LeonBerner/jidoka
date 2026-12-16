@@ -4,7 +4,8 @@ The `jidoka` binary: control plane, runner and step commands in one executable.
 
 ## Owns
 
-- `cmd/jidoka`: `main`, which sets up signals and stdout and stderr, then calls
+- `cmd/jidoka`: `main`, which hides the environment of a control plane or a runner
+  (`cli.HideEnvironment`), sets up signals and stdout and stderr, then calls
   [`cli.Execute`](../../internal/cli/AGENTS.md). It builds on macOS and Linux only.
 
 ## Invariants
@@ -17,5 +18,6 @@ The `jidoka` binary: control plane, runner and step commands in one executable.
 
 ## Tests
 
-- `go test ./cmd/jidoka` (e2e: builds the binary and runs `version` and `init`)
+- `go test ./cmd/jidoka` (e2e: builds the binary and runs `version` and `init`, and a runner
+  whose environment no other process may read)
 - The commands themselves are covered by `go test ./internal/cli` and `go test ./internal/e2e`.

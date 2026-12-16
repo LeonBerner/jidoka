@@ -15,6 +15,10 @@ Loading and checking `config.yaml` for the control plane and `runner.yaml` for r
   aliases for renamed keys ([ADR 0002](../../docs/adr/0002-no-backward-compatibility.md)).
 - Secrets come from the environment or from secret files, never from the YAML. Their fields are
   `yaml:"-"`, so a secret in the file is an unknown key (`TestForgesNeverReadATokenFromTheFile`).
+- `credentials` names each secret a local or Docker runner keeps from its steps, with the hosts
+  that may receive it. A name cannot be in `env` too, which would give steps the value, and the
+  other runner kinds refuse the setting. `LoadRunner` reads no value; the runner does when it
+  starts (`TestACredentialsValueComesFromItsVariableOrItsFile`).
 - An E2B runner's `E2B_API_KEY` stays with the runner. `LoadRunner` refuses it in `env`, which
   every step gets, and `JIDOKA_PROXY_SECRET` in `env` or `docker.env` on any runner
   (`TestLoadRunnerRejectsInvalidConfiguration`).

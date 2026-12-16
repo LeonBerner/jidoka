@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -283,10 +284,11 @@ const secretValues = "GH_TOKEN=fixture-github\nANTHROPIC_API_KEY=fixture-anthrop
 func buildLocal(t *testing.T, data string) (Executor, config.Runner) {
 	t.Helper()
 	runnerConfig := config.Runner{DataDirectory: data, Slots: 1, Env: []string{"ANTHROPIC_API_KEY"}, WarmWorkspaces: true}
-	local, err := NewLocal(runnerConfig)
+	local, err := NewLocal(runnerConfig, io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(local.Close)
 	return local, runnerConfig
 }
 
@@ -334,6 +336,9 @@ func fakeDocker(args []string) int {
 	case "rm":
 		name := args[len(args)-1]
 		stopFakeDockerContainer(state, name)
+		return 0
+	case "network":
+		fmt.Print(`{"Driver":"bridge","IPAM":{"Config":[{"Subnet":"127.0.0.0/8","Gateway":"127.0.0.1"}]}}`)
 		return 0
 	case "run":
 		return runFakeDocker(state, args[1:])
@@ -427,7 +432,8 @@ func runFakeDocker(state string, args []string) int {
 			if strings.Contains(spec, "=") {
 				env = append(env, spec)
 			} else if val, ok := os.LookupEnv(spec); ok {
-				env = append(env, spec+"="+val)
+				// This machine is the container's host too.
+				env = append(env, spec+"="+strings.ReplaceAll(val, "host.docker.internal", "127.0.0.1"))
 			}
 			i += 2
 		case "--label":
@@ -576,6 +582,7 @@ func buildDocker(t *testing.T, data string) (Executor, config.Runner) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(executor.Close)
 	return executor, runnerConfig
 }
 
@@ -658,6 +665,19 @@ func eachRunner(t *testing.T, cases ...conformanceCase) {
 	}
 }
 
+// placeholder is all a step sees of a credential its runner keeps.
+var placeholder = regexp.MustCompile(`^jidoka-placeholder-[0-9a-f]{32}$`)
+
+// keepsTheToken reports whether executor keeps the forge token from its
+// steps.
+func keepsTheToken(executor Executor) bool {
+	switch executor.(type) {
+	case *Local, *Docker:
+		return true
+	}
+	return false
+}
+
 func readOutput(t *testing.T, output, name string) string {
 	t.Helper()
 	body, err := os.ReadFile(filepath.Join(output, name))
@@ -700,7 +720,11 @@ func TestConformance(t *testing.T) {
 				t.Fatalf("prompt = %q", prompt)
 			}
 			environment := readOutput(t, output, "env")
-			for _, want := range []string{"ANTHROPIC_API_KEY=fixture-anthropic", "GH_TOKEN=fixture-github", "JIDOKA_REPO=owner/repo"} {
+			token := "GH_TOKEN=fixture-github"
+			if keepsTheToken(executor) {
+				token = "GH_TOKEN=jidoka-placeholder-"
+			}
+			for _, want := range []string{"ANTHROPIC_API_KEY=fixture-anthropic", token, "JIDOKA_REPO=owner/repo"} {
 				if !strings.Contains(environment, want) {
 					t.Fatalf("missing %s in:\n%s", want, environment)
 				}
@@ -715,17 +739,22 @@ func TestConformance(t *testing.T) {
 			}
 		}},
 
-		// A run's own token reaches its steps, and no file in the runner's data
+		// A run's own token reaches its steps, or a placeholder for it on a
+		// runner that keeps the token, and no file in the runner's data
 		// directory holds it while the run goes on, request.json included. The
 		// run leaves no work directory behind.
 		conformanceCase{"a run's own token reaches its steps and no file", func(t *testing.T, executor Executor, _, data, output string) {
 			const token = "run-token-6b1d0c9e"
+			holds := func(got string) bool { return got == token }
+			if keepsTheToken(executor) {
+				holds = func(got string) bool { return placeholder.MatchString(got) }
+			}
 			started, release := filepath.Join(output, "started"), filepath.Join(output, "release")
 			request := conformanceRequest(runnerv1.Step{Name: "use", Run: fmt.Sprintf(`printf %%s "$GH_TOKEN" > %q && while [ ! -f %q ]; do sleep 0.05; done`, started, release)})
 			request.ForgeToken = token
 			finished := make(chan runner.RunResult, 1)
 			go func() { finished <- executor.Execute(t.Context(), request) }()
-			for deadline := time.Now().Add(30 * time.Second); readFileOrEmpty(started) != token; time.Sleep(20 * time.Millisecond) {
+			for deadline := time.Now().Add(30 * time.Second); !holds(readFileOrEmpty(started)); time.Sleep(20 * time.Millisecond) {
 				select {
 				case result := <-finished:
 					t.Fatalf("the run ended before its step got the token: %+v", result)

@@ -23,6 +23,9 @@ const pageSize = 50
 // maxResponseBytes bounds what Jidoka reads from one answer.
 const maxResponseBytes = 8 << 20
 
+// requestTimeout bounds one request.
+const requestTimeout = time.Minute
+
 // client calls one Forgejo's REST API with one token.
 type client struct {
 	api   string
@@ -31,7 +34,7 @@ type client struct {
 }
 
 func newClient(api, token string) *client {
-	return &client{api: strings.TrimRight(api, "/"), token: token, http: &http.Client{Timeout: time.Minute}}
+	return &client{api: strings.TrimRight(api, "/"), token: token, http: &http.Client{Timeout: requestTimeout}}
 }
 
 // apiError is an answer Forgejo gave with a failing status.

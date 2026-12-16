@@ -109,15 +109,16 @@ factory/scripts/     the shell those steps run
 It also creates `.jidoka/`, which holds the database and a token for the local runner, and adds
 it to `.gitignore`.
 
-- **Local login or API keys.** `--login` sets `env: []` and `login: true` in `runner.yaml`, so
+- **Local login or API keys.** `--login` sets `credentials: []` and `login: true` in `runner.yaml`, so
   steps reuse the CLI logins in your real home directory. With the sandbox, steps get a
   private home that holds a copy of your Codex and Pi logins, and Claude Code needs
-  `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) in `env`. See
+  `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) in `credentials`. See
   [Login mode](docs/credentials.md#login-mode). To use API keys such as `ANTHROPIC_API_KEY` or
-  `OPENAI_API_KEY` instead, omit `--login`, list the variable names in `env:` in `runner.yaml`
-  (for example `env: [ANTHROPIC_API_KEY]`), and export them where the runner starts. With no
+  `OPENAI_API_KEY` instead, omit `--login`, list each one with its hosts under `credentials:` in
+  `runner.yaml`, which starts with `ANTHROPIC_API_KEY`, and export them where the runner starts.
+  Steps never hold the keys: the runner fills them in on the way to those hosts. With no
   flags, `jidoka init` writes starter templates where you set `github.handle`,
-  `github.repositories`, and `env` by hand. See [Credentials](docs/credentials.md).
+  `github.repositories`, and `credentials` by hand. See [Credentials](docs/credentials.md).
 - **Sandbox.** `--sandbox` sets `sandbox.enabled: true` in `runner.yaml`, so each step runs
   in Seatbelt on macOS or bubblewrap on Linux and can write only its own run. See
   [Sandboxing local runs](docs/runners.md#sandboxing-local-runs).

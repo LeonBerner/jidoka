@@ -38,16 +38,26 @@ class RunnerConfigTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return re.search(r"(?m)^env: \[(.*)\]$", result.stdout).group(1)
 
-    def test_steps_get_each_agent_credential_that_is_set(self):
+    def test_the_runner_keeps_each_agent_credential_that_is_set(self):
         result = self.runner_yaml(CLAUDE_CODE_OAUTH_TOKEN="a", OPENAI_API_KEY="b", ANTHROPIC_API_KEY="")
-        self.assertEqual(self.env_line(result), "CLAUDE_CODE_OAUTH_TOKEN,OPENAI_API_KEY")
+        self.assertEqual(self.env_line(result), "")
+        self.assertIn(
+            "credentials:\n"
+            "  - name: CLAUDE_CODE_OAUTH_TOKEN\n    hosts: [api.anthropic.com]\n"
+            "  - name: OPENAI_API_KEY\n    hosts: [api.openai.com,chatgpt.com]\n",
+            result.stdout,
+        )
+        self.assertNotIn("ANTHROPIC_API_KEY", result.stdout)
 
     def test_steps_get_no_variables_without_credentials(self):
-        self.assertEqual(self.env_line(self.runner_yaml()), "")
+        result = self.runner_yaml()
+        self.assertEqual(self.env_line(result), "")
+        self.assertNotIn("credentials", result.stdout)
 
     def test_jidoka_runner_env_adds_names_once(self):
         result = self.runner_yaml(ANTHROPIC_API_KEY="a", LINEAR_API_KEY="b", NPM_TOKEN="c", JIDOKA_RUNNER_ENV="LINEAR_API_KEY, NPM_TOKEN,,ANTHROPIC_API_KEY")
-        self.assertEqual(self.env_line(result), "ANTHROPIC_API_KEY,LINEAR_API_KEY,NPM_TOKEN")
+        self.assertEqual(self.env_line(result), "LINEAR_API_KEY,NPM_TOKEN,ANTHROPIC_API_KEY")
+        self.assertNotIn("credentials", result.stdout)
 
     def test_a_name_in_jidoka_runner_env_that_is_not_set_stops_the_start(self):
         result = self.runner_yaml(LINEAR_API_KEY="b", JIDOKA_RUNNER_ENV="LINEAR_API_KEY,NPM_TOKEN")

@@ -31,7 +31,9 @@ token_file: .jidoka/runner.token
 data_directory: .jidoka/runner
 slots: 2
 labels: [macos, arm64]   # optional; target this host with runs_on
-env: [ANTHROPIC_API_KEY]
+credentials:
+  - name: ANTHROPIC_API_KEY
+    hosts: [api.anthropic.com]
 ```
 
 `slots` is how many jobs it runs at once. Set `GH_TOKEN` to a token for the bot, then:
@@ -49,11 +51,17 @@ use `deploy/systemd/jidoka-runner.service` so that a crashed runner's steps stop
 
 ### What steps can use
 
-A step gets `PATH`, `LANG`, `TMPDIR`, the proxy and CA variables, `PLAYWRIGHT_BROWSERS_PATH`
-(see [Runners with a browser](#runners-with-a-browser)), its forge token, the variables
-Jidoka sets (see [Factory files](factory.md#what-a-step-gets)) and the variables named in
-`env`. Nothing else from the runner's environment reaches a step. The runner refuses to
-start when a variable in `env` is unset.
+A step gets `PATH`, `LANG`, `TMPDIR`, `PLAYWRIGHT_BROWSERS_PATH`
+(see [Runners with a browser](#runners-with-a-browser)), the variables
+Jidoka sets (see [Factory files](factory.md#what-a-step-gets)), the variables named in
+`env`, and a placeholder for its forge token and for each entry in
+[`credentials`](credentials.md#keep-keys-out-of-steps). Nothing else from the runner's environment
+reaches a step. The runner refuses to start when a variable in `env` or `credentials` is unset.
+
+The runner serves a proxy on `127.0.0.1` that puts the real values in. It sets `HTTPS_PROXY`, an
+empty `NO_PROXY`, and the variables tools read certificates from: `SSL_CERT_FILE`,
+`GIT_SSL_CAINFO`, `REQUESTS_CA_BUNDLE` and `NODE_EXTRA_CA_CERTS`. When the runner itself needs a
+proxy or extra certificates, set those variables for the runner, and its own proxy uses them.
 
 `HOME` is a private directory that is removed after the job. With `login: true` and no
 sandbox, steps get the OS user's own `HOME`, `USER` and `LOGNAME` instead, so a tool such as
@@ -62,7 +70,7 @@ home anyway. With `login: true` and the sandbox, the step keeps its private `HOM
 runner first copies the Codex and Pi login files, and any paths you list under `login.copy`,
 from the user's home into it. It copies contents only, refuses symbolic links and never copies
 anything back. Claude Code and Antigravity keep their logins in the keychain, so give them a
-token in `env`. See [Login mode](credentials.md#login-mode) for the files, the Claude token
+token in `credentials`. See [Login mode](credentials.md#login-mode) for the files, the Claude token
 and what a token refresh inside a run costs.
 
 ### Sandboxing local runs
@@ -76,7 +84,9 @@ control_plane: http://10.0.0.5:7331
 token_file: .jidoka/runner.token
 data_directory: .jidoka/runner
 slots: 2
-env: [ANTHROPIC_API_KEY]
+credentials:
+  - name: ANTHROPIC_API_KEY
+    hosts: [api.anthropic.com]
 
 sandbox:
   enabled: true
@@ -105,7 +115,7 @@ A sandboxed step can read and write:
   `TMPDIR`
 - the paths in `sandbox.write`
 
-The step cannot change `bin/`, `agents/`, `prompts/`, `scripts/` and `skills/` in the control
+The step cannot change `bin/`, `agents/`, `prompts/`, `scripts/`, `skills/` and `certificates/` in the control
 directory. A step that could change them could stand in for `jidoka merge`, or tell a later agent
 what to do.
 
@@ -114,7 +124,7 @@ A sandboxed step cannot read:
 - your home directory, other than its directories on `PATH` and the paths in `sandbox.read`
   and `sandbox.write`
 - other runs, and the rest of the runner's `data_directory`
-- the runner's token file
+- the runner's token file, and each `file` in `credentials`
 - the sockets and state of Docker Desktop, OrbStack, Colima, Lima, Rancher Desktop and Podman,
   and on Linux of Docker, containerd and Podman under `/run`, even when `sandbox.read` or
   `sandbox.write` covers them. A step that reached one could start a container outside the
@@ -180,7 +190,7 @@ run's private `HOME` before the first step, outside the sandbox, so a step reads
 and still cannot read or write anything in your real home: not `~/.claude/settings.json`,
 `~/.claude.json`, `~/.ssh`, `~/.aws` or `~/Library/Keychains`. What is copied, and what a
 token refresh inside a run costs, is in [Login mode](credentials.md#login-mode). Claude Code
-needs `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY` in `env`, because a step with a
+needs `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY` in `credentials`, because a step with a
 private `HOME` does not find your keychain login.
 
 #### What the sandbox cannot be combined with
@@ -255,7 +265,7 @@ Each run has a private `HOME`, so every run downloads its Go modules and npm pac
 To share a cache, add its directory to `sandbox.write` and point the tool at it through `env`:
 
 ```yaml
-env: [ANTHROPIC_API_KEY, GOMODCACHE, npm_config_cache, XDG_CACHE_HOME]
+env: [GOMODCACHE, npm_config_cache, XDG_CACHE_HOME]
 
 sandbox:
   enabled: true
@@ -400,16 +410,19 @@ control_plane: http://10.0.0.5:7331
 token_file: .jidoka/runner.token
 data_directory: .jidoka/runner
 slots: 2
+credentials:
+  - name: ANTHROPIC_API_KEY
+    hosts: [api.anthropic.com]
 
 docker:
   image: ghcr.io/leonberner/jidoka-runner:latest
   runtime: ""            # default vanilla Docker (runc); set "runsc" for gVisor
   network: ""            # Docker network; unset reaches what the host reaches (see Network)
-  proxy_url: ""          # optional HTTP egress proxy URL
+  allowed_hosts: []      # the only hosts steps may reach, such as [registry.npmjs.org]; see Network
   memory: "4g"           # default container memory limit
   cpus: 2                # default CPU limit
   pids_limit: 512        # prevent fork bombs
-  env: [ANTHROPIC_API_KEY]
+  env: []                # more variables for steps, which can read them
   # harnesses: [claude, codex, "acp:opencode"]  # optional; probed from the image when omitted
 ```
 
@@ -424,8 +437,10 @@ Every Docker run starts a fresh container with:
 - `--pids-limit` (default `512`), `--memory` (default `4g`), and `--cpus` (default `2`)
 - isolated per-run mounts for workspace, control directory, home, `/tmp`, and exchange (never
   mounting the host user's home directory)
-- secret values (`GH_TOKEN` and `env` variables) passed through process environment (`-e NAME`),
-  never on the command line or in `request.json`
+- placeholders for the forge token and [`credentials`](credentials.md#keep-keys-out-of-steps), whose
+  values never enter the container
+- the values of `env` passed through process environment (`-e NAME`), never on the command line or
+  in `request.json`
 
 Step output and progress stream live to the control plane as `events.jsonl` is written inside
 the run's mounted exchange directory, just like the local runner. Cancelling a job or hitting
@@ -456,8 +471,8 @@ the Runners page (or `docker` with the default runtime).
 
 ### Checking and starting
 
-Set `GH_TOKEN` (unless the control plane uses a GitHub App) and any variables listed in `env`,
-then run:
+Set `GH_TOKEN` (unless the control plane uses a GitHub App) and any variables listed in
+`credentials` and `env`, then run:
 
 ```sh
 jidoka runner check --repo owner/name --config runner.yaml
@@ -474,13 +489,31 @@ reaches: the internet, the host's local network and, on a cloud VM, the metadata
 `169.254.169.254`, which can hand out the VM's own credentials. The runner warns at startup when
 `network` is unset.
 
-To restrict outbound traffic, attach the container to an internal Docker bridge with `network:`
-and point `proxy_url:` at an HTTP CONNECT egress proxy. An internal bridge has no route out, so
-the containers reach only the proxy:
+The runner serves a proxy that steps reach HTTPS hosts through, and that fills in their
+[credentials](credentials.md#keep-keys-out-of-steps). On Linux it listens on the gateway of the
+container's network, so the runner has to run on the machine Docker runs on, outside a container,
+and the host's firewall must let the network reach it. On macOS, containers reach it through
+`host.docker.internal`. The proxy refuses internal addresses, the metadata address included, apart
+from a credential's hosts, the forge and what `allowed_hosts` names.
+
+A container on a bridge with a way out can go around the proxy. To restrict outbound traffic, use an
+internal network, where the proxy is the only way out, and list what steps may reach:
 
 ```sh
 docker network create --internal jidoka-egress
 ```
+
+```yaml
+docker:
+  image: ghcr.io/leonberner/jidoka-runner:latest
+  network: jidoka-egress
+  allowed_hosts: [registry.npmjs.org, "*.golang.org"]
+```
+
+The forge and the hosts of `credentials` are always allowed. With no `allowed_hosts`, steps reach any
+public HTTPS host. Without an internal network, `allowed_hosts` binds only tools that use the proxy,
+and the runner warns. An internal network needs a Linux host: on macOS its containers cannot reach
+the runner, and it refuses to start.
 
 To keep the default bridge but block the metadata address, drop it in Docker's `DOCKER-USER`
 chain, which Docker leaves to you and checks before its own rules:

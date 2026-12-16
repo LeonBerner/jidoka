@@ -5,11 +5,21 @@ data_directory: .jidoka/runner
 slots: 2
 
 # Without a GitHub App on the control plane, the runner needs GH_TOKEN, for a
-# GitHub login that belongs to the bot. Steps get it as GH_TOKEN, scoped to the
-# job's repository. With an app, each run brings its own token instead.
+# GitHub login that belongs to the bot. With an app, each run brings its own
+# token instead. Either way the token stays with the runner: a step's GH_TOKEN
+# holds a placeholder, which the runner's proxy replaces on the way to GitHub.
 
-# Variables passed from the runner's environment to every step.
-env: [ANTHROPIC_API_KEY]
+# Keys the runner keeps from its steps. A step sees a placeholder in the
+# variable, and the runner puts the key in a request only when it goes to one
+# of the hosts. Export the variable for the runner, or name a file that holds
+# the key with file: it is read at each use, so a new key needs no restart.
+credentials:
+  - name: ANTHROPIC_API_KEY
+    hosts: [api.anthropic.com]
+
+# Variables passed from the runner's environment to every step, which can read
+# them. Keep keys in credentials instead.
+env: []
 
 # Let steps use the logins on this machine, for your own machine only. Without
 # the sandbox below, a step gets your real home, USER and LOGNAME, so a tool
@@ -20,9 +30,10 @@ env: [ANTHROPIC_API_KEY]
 # ~/.codex/auth.json and ~/.pi/agent/auth.json into it, never copies anything
 # back, and refuses symbolic links. Claude Code and Antigravity keep their
 # logins in the keychain, so give Claude a long-lived token: run
-# `claude setup-token`, export CLAUDE_CODE_OAUTH_TOKEN and list it in env above.
+# `claude setup-token`, export CLAUDE_CODE_OAUTH_TOKEN and list it in
+# credentials above, with the host api.anthropic.com.
 # A Codex or Pi login that refreshes inside a run can invalidate your own, so
-# prefer OPENAI_API_KEY or the provider's key in env; see docs/credentials.md.
+# prefer OPENAI_API_KEY or the provider's key; see docs/credentials.md.
 # To copy more paths below your home (sandbox only, contents only):
 # login:
 #   copy: [.claude/skills, .claude/CLAUDE.md]
@@ -47,11 +58,11 @@ env: [ANTHROPIC_API_KEY]
 #   image: ghcr.io/leonberner/jidoka-runner:latest
 #   runtime: ""
 #   network: ""
-#   proxy_url: ""
+#   allowed_hosts: []   # the only hosts steps may reach; empty allows any public host
 #   memory: "4g"
 #   cpus: 2
 #   pids_limit: 512
-#   env: [ANTHROPIC_API_KEY]
+#   env: []
 
 # Add this block to make this a Kubernetes runner. Every variable in the
 # Secret reaches the steps.

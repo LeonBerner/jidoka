@@ -73,7 +73,7 @@ func newInitCommand(options *commandOptions) *cobra.Command {
 	command.Flags().StringVar(&initOpts.handle, "handle", "", "GitHub login that commits and comments are made under")
 	command.Flags().StringVar(&initOpts.listen, "listen", "", "address the control plane listens on, as host:port (default 127.0.0.1:7331)")
 	command.Flags().StringVar(&initOpts.publicURL, "public-url", "", "URL people and runners reach the control plane at, such as https://jidoka.example.com")
-	command.Flags().BoolVar(&initOpts.login, "login", false, "configure runner.yaml with env: [] and login: true to use this machine's CLI logins (with the sandbox, copied into each run's private home)")
+	command.Flags().BoolVar(&initOpts.login, "login", false, "configure runner.yaml with credentials: [] and login: true to use this machine's CLI logins (with the sandbox, copied into each run's private home)")
 	command.Flags().BoolVar(&initOpts.sandbox, "sandbox", false, "configure runner.yaml to run every step in the sandbox: Seatbelt on macOS, bubblewrap on Linux")
 	return command
 }
@@ -218,11 +218,11 @@ func customizeInitRunner(body []byte, opts initOptions) ([]byte, error) {
 	if !opts.login {
 		return body, nil
 	}
-	envTarget := []byte("\nenv: [ANTHROPIC_API_KEY]\n")
-	if !bytes.Contains(body, envTarget) {
-		return nil, errors.New("customize runner.yaml: default env placeholder not found")
+	credentials := []byte("\ncredentials:\n  - name: ANTHROPIC_API_KEY\n    hosts: [api.anthropic.com]\n")
+	if !bytes.Contains(body, credentials) {
+		return nil, errors.New("customize runner.yaml: default credentials not found")
 	}
-	body = bytes.Replace(body, envTarget, []byte("\nenv: []\n"), 1)
+	body = bytes.Replace(body, credentials, []byte("\ncredentials: []\n"), 1)
 	loginTarget := []byte("\n# login: true\n")
 	if !bytes.Contains(body, loginTarget) {
 		return nil, errors.New("customize runner.yaml: default login placeholder not found")
@@ -269,11 +269,11 @@ func initConfigStepNote(opts initOptions) string {
 	}
 	switch {
 	case configPart != "" && needRunner:
-		return configPart + ", and configure env (or set env: [] and login: true) in runner.yaml."
+		return configPart + ", and configure credentials (or set credentials: [] and login: true) in runner.yaml."
 	case configPart != "":
 		return configPart + "."
 	case needRunner:
-		return "Export ANTHROPIC_API_KEY for the runner, or set env: [] and login: true in runner.yaml to use this machine's CLI logins."
+		return "Export ANTHROPIC_API_KEY for the runner, or set credentials: [] and login: true in runner.yaml to use this machine's CLI logins."
 	default:
 		return ""
 	}

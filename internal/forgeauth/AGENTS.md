@@ -11,8 +11,8 @@ A step's forge credentials, scoped to the job's repository.
 ## Invariants
 
 - No credential goes into git configuration files, command arguments or remote URLs. The token
-  is only in the environment, and the helper reads it from `JIDOKA_FORGE_TOKEN`, so a fresh
-  token between steps reaches it.
+  is only in the environment, and the helper reads it from `JIDOKA_FORGE_TOKEN`. On a local or
+  Docker runner it is a placeholder, which the [egress proxy](../egress/AGENTS.md) fills in.
 - The helper answers only for https on the repository's own host and path. It first resets
   every broader helper and extra header from the user's git config.
   `TestCredentialHelperShellSnippetScoping` and

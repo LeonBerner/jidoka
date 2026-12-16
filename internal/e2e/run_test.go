@@ -93,6 +93,8 @@ type options struct {
 	slots int
 	// warm has the runner keep warm workspaces.
 	warm bool
+	// runner, when set, replaces the env line of runner.yaml.
+	runner string
 }
 
 func git(t *testing.T, directory string, args ...string) string {
@@ -241,11 +243,12 @@ type outside struct {
 	github               *fakegh.GitHub
 	slots                int
 	warm                 bool
+	runner               string
 }
 
 func prepare(t *testing.T, chosen options) outside {
 	t.Helper()
-	found := outside{root: t.TempDir(), output: t.TempDir(), remote: newRemote(t), github: fakegh.Install(t, "jidoka-bot"), slots: max(chosen.slots, 1), warm: chosen.warm}
+	found := outside{root: t.TempDir(), output: t.TempDir(), remote: newRemote(t), github: fakegh.Install(t, "jidoka-bot"), slots: max(chosen.slots, 1), warm: chosen.warm, runner: cmp.Or(chosen.runner, "env: [ANTHROPIC_API_KEY]\n")}
 	found.github.SetRemote(found.remote)
 	bin := filepath.Join(found.root, "bin")
 	if chosen.claude != nil {
@@ -287,12 +290,12 @@ func (o outside) runRunner(t *testing.T, ctx context.Context, address, token str
 	t.Helper()
 	writeFile(t, filepath.Join(o.root, "runner.token"), token+"\n", 0o600)
 	runnerPath := filepath.Join(o.root, "runner.yaml")
-	writeFile(t, runnerPath, fmt.Sprintf("control_plane: http://%s\ntoken_file: runner.token\ndata_directory: runner-data\nslots: %d\nenv: [ANTHROPIC_API_KEY]\nwarm_workspaces: %t\n", address, o.slots, o.warm), 0o600)
+	writeFile(t, runnerPath, fmt.Sprintf("control_plane: http://%s\ntoken_file: runner.token\ndata_directory: runner-data\nslots: %d\n%swarm_workspaces: %t\n", address, o.slots, o.runner, o.warm), 0o600)
 	runnerConfig, err := config.LoadRunner(runnerPath)
 	if err != nil {
 		t.Fatal(err)
 	}
-	local, err := agentrunner.NewLocal(runnerConfig)
+	local, err := agentrunner.NewLocal(runnerConfig, io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -308,7 +311,10 @@ func (o outside) runRunner(t *testing.T, ctx context.Context, address, token str
 		t.Fatal(err)
 	}
 	done := make(chan error, 1)
-	go func() { done <- daemon.Run(ctx) }()
+	go func() {
+		defer local.Close()
+		done <- daemon.Run(ctx)
+	}()
 	return runnerConfig.DataDirectory, log, done
 }
 
@@ -516,12 +522,12 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 		t.Fatalf("the workspace was not a clean clone: %q", status)
 	}
 	environment := s.read(t, "env")
-	for _, want := range []string{"ANTHROPIC_API_KEY=fixture-anthropic", "GH_TOKEN=fixture-github", "JIDOKA_REPO=owner/repo", "JIDOKA_BRANCH=" + finished.Branch()} {
+	for _, want := range []string{"ANTHROPIC_API_KEY=fixture-anthropic", "GH_TOKEN=jidoka-placeholder-", "JIDOKA_REPO=owner/repo", "JIDOKA_BRANCH=" + finished.Branch()} {
 		if !strings.Contains(environment, want) {
 			t.Fatalf("missing %s in:\n%s", want, environment)
 		}
 	}
-	for _, unwanted := range []string{"must-not-leak", "fixture-openai"} {
+	for _, unwanted := range []string{"must-not-leak", "fixture-openai", "fixture-github"} {
 		if strings.Contains(environment, unwanted) {
 			t.Fatalf("%s reached a step:\n%s", unwanted, environment)
 		}
@@ -568,7 +574,7 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 	if view := strings.TrimSpace(s.read(t, "gh-pr-view")); view != "https://github.com/owner/repo/pull/7" {
 		t.Fatalf("a step's own gh pr view printed %q", view)
 	}
-	for _, want := range []string{"JIDOKA_FORGE_HOST=github.com", "JIDOKA_FORGE_KIND=github", "JIDOKA_FORGE_TOKEN=fixture-github", "GH_HOST=github.com"} {
+	for _, want := range []string{"JIDOKA_FORGE_HOST=github.com", "JIDOKA_FORGE_KIND=github", "JIDOKA_FORGE_TOKEN=jidoka-placeholder-", "GH_HOST=github.com"} {
 		if !strings.Contains(environment, want) {
 			t.Fatalf("missing %s in:\n%s", want, environment)
 		}

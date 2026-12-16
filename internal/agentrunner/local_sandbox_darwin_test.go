@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/base64"
 	"encoding/json"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -76,7 +77,7 @@ func TestSandboxCheckHelper(t *testing.T) {
 	if os.Getenv("JIDOKA_SANDBOX_CHECK_HELPER") == "" {
 		t.Skip("helper process")
 	}
-	_, err := NewLocal(config.Runner{DataDirectory: t.TempDir(), Sandbox: config.Sandbox{Enabled: true}})
+	_, err := NewLocal(config.Runner{DataDirectory: t.TempDir(), Sandbox: config.Sandbox{Enabled: true}}, io.Discard)
 	if err == nil {
 		os.Stdout.WriteString("started")
 		os.Exit(0)

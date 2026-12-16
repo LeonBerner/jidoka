@@ -231,6 +231,10 @@ case "$1" in
     printf '%s' '` + runtimes + `'
     exit 0
     ;;
+  network)
+    printf '{"Driver":"bridge","IPAM":{"Config":[{"Subnet":"127.0.0.0/8","Gateway":"127.0.0.1"}]}}'
+    exit 0
+    ;;
   run)
     if echo "$*" | grep -q -- "--entrypoint sh"; then
       printf 'claude\n'
@@ -348,6 +352,10 @@ printf '%s\n' "$*" >> "` + logFile + `"
 case "$1" in
   info)
     printf '%s' '{"runc":{"path":"runc"}}'
+    exit 0
+    ;;
+  network)
+    printf '{"Driver":"bridge","IPAM":{"Config":[{"Subnet":"127.0.0.0/8","Gateway":"127.0.0.1"}]}}'
     exit 0
     ;;
   ps)
@@ -485,6 +493,7 @@ func (w *cancelOnConnect) Write(body []byte) (int, error) {
 
 func TestRunnerTokenScopeWarning(t *testing.T) {
 	const noWorkflowWarning = "jidoka: warning: the GitHub token has no workflow scope, so jobs cannot push changes to .github/workflows/; run gh auth refresh -s workflow\n"
+	const noSandboxWarning = "steps run as this runner's own user without a sandbox"
 	for _, command := range []string{"check", "start"} {
 		for _, test := range []struct{ name, scopes, want string }{
 			{"wide", "repo, workflow, delete_repo, admin:public_key", "jidoka: warning: the GitHub token has extra scopes: delete_repo, admin:public_key; use a token limited to the repositories the bot works on\n"},
@@ -534,7 +543,7 @@ func TestRunnerTokenScopeWarning(t *testing.T) {
 				}
 				var warnings string
 				for _, line := range strings.Split(stderr.String(), "\n") {
-					if strings.Contains(line, "warning:") {
+					if strings.Contains(line, "warning:") && !strings.Contains(line, noSandboxWarning) {
 						warnings += line + "\n"
 					}
 				}

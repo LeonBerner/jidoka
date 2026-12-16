@@ -5,6 +5,7 @@ package agentrunner
 import (
 	"bytes"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"os/user"
@@ -100,7 +101,7 @@ func newStepUserRunner(t *testing.T, sandbox config.Sandbox, names ...string) st
 	if sandbox.Enabled {
 		sandbox.Write = append(sandbox.Write, s.output)
 	}
-	s.local, err = NewLocal(config.Runner{DataDirectory: s.data, TokenFile: s.token, Slots: len(names), StepUsers: names, Sandbox: sandbox})
+	s.local, err = NewLocal(config.Runner{DataDirectory: s.data, TokenFile: s.token, Slots: len(names), StepUsers: names, Sandbox: sandbox}, io.Discard)
 	if err != nil && sandbox.Enabled && strings.Contains(err.Error(), "cannot sandbox steps") {
 		t.Skipf("bubblewrap cannot sandbox the step users' steps here: %v", err)
 	}
@@ -140,7 +141,7 @@ func TestNewLocalRefusesAStepUserThatCannotReachItsRuns(t *testing.T) {
 	}
 	// t.TempDir's parent is private to root.
 	data := filepath.Join(t.TempDir(), "runner")
-	_, err := NewLocal(config.Runner{DataDirectory: data, Slots: 1, StepUsers: []string{"nobody"}})
+	_, err := NewLocal(config.Runner{DataDirectory: data, Slots: 1, StepUsers: []string{"nobody"}}, io.Discard)
 	if want := "step_users: nobody cannot reach " + filepath.Join(data, "work"); err == nil || !strings.Contains(err.Error(), want) {
 		t.Fatalf("error = %v, want %q", err, want)
 	}

@@ -1,6 +1,7 @@
 package forgejo
 
 import (
+	"net/http"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -31,7 +32,7 @@ func newRemote(t *testing.T) string {
 func TestStepCloneFailsWithGitsAnswer(t *testing.T) {
 	server, app := newServer(t)
 	server.Update(func() { app.Remote = filepath.Join(t.TempDir(), "missing.git") })
-	err := NewStep(server.APIURL(), token).Clone(t.Context(), repo, t.TempDir())
+	err := NewStep(server.APIURL(), token, http.DefaultTransport).Clone(t.Context(), repo, t.TempDir())
 	if err == nil || !strings.Contains(err.Error(), "missing.git") {
 		t.Fatalf("err = %v", err)
 	}
@@ -40,7 +41,7 @@ func TestStepCloneFailsWithGitsAnswer(t *testing.T) {
 func TestStepOpensAndFindsAPullRequest(t *testing.T) {
 	server, app := newServer(t)
 	server.Update(func() { app.Remote, app.DefaultBranch = newRemote(t), "main" })
-	step := NewStep(server.APIURL(), token)
+	step := NewStep(server.APIURL(), token, http.DefaultTransport)
 	if found, err := step.BranchPR(t.Context(), repo, "jidoka/j_1"); err != nil || found != nil {
 		t.Fatalf("BranchPR before opening = %+v, %v", found, err)
 	}
@@ -68,7 +69,7 @@ func TestStepOpensAndFindsAPullRequest(t *testing.T) {
 
 func TestStepCreatePROnAnotherBaseAndRefusal(t *testing.T) {
 	server, app := newServer(t)
-	step := NewStep(server.APIURL(), token)
+	step := NewStep(server.APIURL(), token, http.DefaultTransport)
 	if _, err := step.CreatePR(t.Context(), repo, forge.PRChange{Head: "jidoka/j_1", Base: "release", Title: "T", Body: "B"}); err != nil {
 		t.Fatal(err)
 	}

@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -27,15 +26,17 @@ var (
 // Docker is operator-owned configuration for running each job in an ephemeral,
 // hardened Docker container.
 type Docker struct {
-	Image     string   `yaml:"image"`
-	Runtime   string   `yaml:"runtime"`
-	Network   string   `yaml:"network"`
-	ProxyURL  string   `yaml:"proxy_url"`
-	Memory    string   `yaml:"memory"`
-	CPUs      float64  `yaml:"cpus"`
-	PIDsLimit int      `yaml:"pids_limit"`
-	Env       []string `yaml:"env"`
-	Harnesses []string `yaml:"harnesses"`
+	Image   string `yaml:"image"`
+	Runtime string `yaml:"runtime"`
+	Network string `yaml:"network"`
+	// AllowedHosts, when set, are the only hosts the runner's egress proxy lets
+	// a container reach, besides its forge's and its credentials'.
+	AllowedHosts []string `yaml:"allowed_hosts"`
+	Memory       string   `yaml:"memory"`
+	CPUs         float64  `yaml:"cpus"`
+	PIDsLimit    int      `yaml:"pids_limit"`
+	Env          []string `yaml:"env"`
+	Harnesses    []string `yaml:"harnesses"`
 }
 
 // WithDefaults returns a copy of d with hardened resource defaults applied.
@@ -49,7 +50,6 @@ func (d *Docker) applyDefaults() {
 	d.Image = strings.TrimSpace(d.Image)
 	d.Runtime = strings.TrimSpace(d.Runtime)
 	d.Network = strings.TrimSpace(d.Network)
-	d.ProxyURL = strings.TrimSpace(d.ProxyURL)
 	d.Memory = strings.TrimSpace(d.Memory)
 	if d.Memory == "" {
 		d.Memory = defaultDockerMemory
@@ -91,10 +91,9 @@ func (d Docker) Validate() error {
 	if d.Network != "" && !dockerNamePattern.MatchString(d.Network) {
 		return fmt.Errorf("docker: invalid network %q", d.Network)
 	}
-	if d.ProxyURL != "" {
-		parsed, err := url.Parse(d.ProxyURL)
-		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-			return fmt.Errorf("docker: proxy_url %q must be an http or https URL", d.ProxyURL)
+	for _, host := range d.AllowedHosts {
+		if !allowedHostPattern.MatchString(host) {
+			return fmt.Errorf("docker: allowed_hosts entry %q is not a host name", host)
 		}
 	}
 	if d.Memory == "" || !dockerMemoryPattern.MatchString(d.Memory) {

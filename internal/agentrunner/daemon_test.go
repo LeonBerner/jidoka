@@ -93,7 +93,7 @@ func TestTheHelloSaysWhatTheRunnerIs(t *testing.T) {
 func TestTheHelloSaysWhetherTheRunnerKeepsWarmWorkspaces(t *testing.T) {
 	for _, warm := range []bool{false, true} {
 		runnerConfig := config.Runner{ControlPlane: "http://127.0.0.1:1", TokenFile: tokenFile(t), DataDirectory: t.TempDir(), Slots: 1, WarmWorkspaces: warm}
-		local, err := NewLocal(runnerConfig)
+		local, err := NewLocal(runnerConfig, io.Discard)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -125,8 +125,32 @@ func TestALocalRunnerOffersTheACPProgramsOnItsPath(t *testing.T) {
 	if hello := daemon.hello(); strings.Join(hello.Harnesses, ",") != "steps,claude,acp:opencode" || !hello.Probed {
 		t.Fatalf("hello = %+v", hello)
 	}
-	if want := "jidoka: warning: acp: gemini is not on PATH, so this runner takes no agent that runs it\n"; log.String() != want {
+	if want := "jidoka: warning: acp: gemini is not on PATH, so this runner takes no agent that runs it\n"; !strings.HasSuffix(log.String(), want) || strings.Contains(log.String(), "opencode") {
 		t.Fatalf("log = %q, want %q", log.String(), want)
+	}
+}
+
+// A step that runs as the runner's own user can read what the runner holds,
+// so a local runner with neither a sandbox nor step users says so.
+func TestALocalRunnerWarnsWhenStepsCanReadItsCredentials(t *testing.T) {
+	for name, test := range map[string]struct {
+		change func(*config.Runner)
+		warns  bool
+	}{
+		"neither":    {func(*config.Runner) {}, true},
+		"sandbox":    {func(c *config.Runner) { c.Sandbox.Enabled = true }, false},
+		"step users": {func(c *config.Runner) { c.StepUsers = []string{"one"} }, false},
+		"docker":     {func(c *config.Runner) { c.Docker = &config.Docker{} }, false},
+	} {
+		runnerConfig := config.Runner{ControlPlane: "http://127.0.0.1:1", TokenFile: tokenFile(t)}
+		test.change(&runnerConfig)
+		var log strings.Builder
+		if _, err := NewDaemon(runnerConfig, nil, &log); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(log.String(), "can read the runner's credentials"); got != test.warns {
+			t.Errorf("%s: warned = %v, want %v:\n%s", name, got, test.warns, log.String())
+		}
 	}
 }
 
