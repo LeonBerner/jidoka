@@ -293,6 +293,19 @@ run and does not fail it. Both folders are uploaded as the `web-e2e-results` art
 fails. Download it and open `report/index.html`. If the change is intended, update the baselines;
 if not, the red pixels show where to look.
 
+## Pull requests
+
+Changes reach `main` only through a pull request, titled as a Conventional Commit
+([Releasing](releasing.md#commit-titles)). Include tests for changed behavior, update
+`ARCHITECTURE.md` when a boundary or contract changes, and say what you verified, including browser
+checks for UI work.
+
+Dependabot checks Go and npm dependencies each week and GitHub Actions each month. Read the upstream
+release notes, and keep each manifest and lockfile in sync. Workflow actions use a full commit SHA
+followed by a version comment, such as
+`owner/action@0123456789abcdef0123456789abcdef01234567 # v1.2.3`. Never replace a pinned SHA with a
+mutable tag.
+
 ## Project layout
 
 See [Architecture](../ARCHITECTURE.md#packages).

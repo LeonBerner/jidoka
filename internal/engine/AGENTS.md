@@ -99,8 +99,6 @@ pull request they open, and what runners and forges report.
   a lessons pass's own jobs. `Complete` records only a succeeded run's report and plans again
   from the store, so the run's word counts only for grouping. An eval of a lessons pass collects
   and records nothing (`lessons_test.go`).
-- The engine does not import `internal/controlplane` or the runner side
-  (`internal/archtest/imports_test.go`).
 
 ### The durable orchestrator
 

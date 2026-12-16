@@ -20,8 +20,6 @@ The Orchestrator port: how every module starts, signals and cancels a job.
   `Engine`'s jobs store call and then wakes the job's workflow. What the adapter learns for itself
   does not pass through the port: a run's result, a pull request's checks and merge, and a gate's
   timeout.
-- It imports only the jobs lifecycle and the jobs store, for the types it passes
-  ([`internal/archtest`](../archtest/imports_test.go)).
 
 ## Tests
 

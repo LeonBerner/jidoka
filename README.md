@@ -264,11 +264,14 @@ live updates can run as separate processes from one binary with `jidoka start --
 
 ```sh
 just test-unit   # seconds
-just check       # what CI runs
+just check       # most of what CI runs
 ```
 
 The Go tests run whole jobs end to end with fake `claude` and `gh` commands and a local Git
-remote. See [Development](docs/development.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
+remote. See [Development](docs/development.md).
+
+Jidoka is not accepting outside contributions yet. Bug reports are welcome. Report a vulnerability
+through [SECURITY.md](SECURITY.md), not a public issue.
 
 ## Go deeper
 

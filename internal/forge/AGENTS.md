@@ -24,9 +24,6 @@ The port to the code hosts Jidoka works on, and its GitHub and Forgejo adapters.
 - Only an adapter reads a host's states and error text. It maps states to the `forge` ones and
   wraps each failure with `forge.Classify`. Callers ask `forge.IsTransient`, `IsNotFound` and
   the like, never the message.
-- The port imports nothing else in Jidoka. An adapter imports only `internal/forge/...`,
-  `internal/tracker` and the shared kernel, and the label tracker only `internal/forge` and
-  `internal/tracker` (`TestImportsFollowTheDependencyRule` in [archtest](../archtest/AGENTS.md)).
 - `RepoRef.String` parses back to the same `RepoRef`: `owner/name` on github.com,
   `host/owner/name` elsewhere. Jobs, config and source keys store that form.
 - `Merge` merges only while the pull request's head is the head it was given. `PullDiff` returns

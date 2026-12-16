@@ -64,8 +64,6 @@ agent that speaks ACP.
 - Switching harness without naming a model clears the model and custom command, an `acp` agent's
   arguments included, and no override switches an agent to `acp`
   (`TestAgentOverrideAndMergeOverride`).
-- It is in the shared kernel, used by the control plane and runners alike, and imports only the
-  shared kernel (`TestImportsFollowTheDependencyRule`).
 
 ## Tests
 
