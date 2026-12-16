@@ -760,13 +760,22 @@ func (c *Client) account(ctx context.Context, repository, endpoint string) (forg
 	return found.neutral(), nil
 }
 
+// Permission is GitHub's answer about the account that has a login now.
+// Permission is none, read, write or admin. With Unchanged, the rest is empty.
+type Permission struct {
+	Permission string
+	Account    forge.Account
+	ETag       string
+	Unchanged  bool
+}
+
 // Permission reads what the account that has login now may do on a
 // repository. With an etag, it asks only whether the answer changed. GitHub
 // answers 404 for a login no one has. The caller checks the login.
-func (c *Client) Permission(ctx context.Context, repository, login, etag string) (forge.PermissionAnswer, error) {
+func (c *Client) Permission(ctx context.Context, repository, login, etag string) (Permission, error) {
 	const operation = "read permission"
 	if err := validRepository(repository); err != nil {
-		return forge.PermissionAnswer{}, err
+		return Permission{}, err
 	}
 	args := []string{"api", "--method", "GET", "--include", "repos/" + repository + "/collaborators/" + url.PathEscape(login) + "/permission"}
 	if etag != "" {
@@ -775,15 +784,15 @@ func (c *Client) Permission(ctx context.Context, repository, login, etag string)
 	output, err := c.run(ctx, repository, operation, nil, args...)
 	// gh fails on any answer but a 2xx.
 	if etag != "" && HTTPStatus(err) == http.StatusNotModified {
-		return forge.PermissionAnswer{Unchanged: true}, nil
+		return Permission{Unchanged: true}, nil
 	}
 	if err != nil {
-		return forge.PermissionAnswer{}, err
+		return Permission{}, err
 	}
 	headers, body, _ := bytes.Cut(output, []byte("\r\n\r\n"))
 	response, err := http.ReadResponse(bufio.NewReader(bytes.NewReader(append(headers, "\r\n\r\n"...))), nil)
 	if err != nil {
-		return forge.PermissionAnswer{}, &Error{Kind: ErrorMalformed, Operation: operation, Detail: "invalid response headers"}
+		return Permission{}, &Error{Kind: ErrorMalformed, Operation: operation, Detail: "invalid response headers"}
 	}
 	defer response.Body.Close()
 	// role_name may be a custom role's, which says nothing of what it allows.
@@ -793,9 +802,9 @@ func (c *Client) Permission(ctx context.Context, repository, login, etag string)
 		User       *account `json:"user"`
 	}
 	if err := decode(operation, body, &found); err != nil {
-		return forge.PermissionAnswer{}, err
+		return Permission{}, err
 	}
-	return forge.PermissionAnswer{Permission: forge.Permission(found.Permission), AccountID: found.User.neutral().ID, ETag: response.Header.Get("ETag")}, nil
+	return Permission{Permission: found.Permission, Account: found.User.neutral(), ETag: response.Header.Get("ETag")}, nil
 }
 
 // Access is what a login may do on a repository and whether its default

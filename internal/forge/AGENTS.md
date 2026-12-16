@@ -64,11 +64,11 @@ The port to the code hosts Jidoka works on, and its GitHub and Forgejo adapters.
   its own.
 - GitHub's `read` is what anyone has on a public repository. Decide on `permission`, never on
   `role_name`, which may be a custom role's.
-- Forgejo answers about other people only when the bot is an admin of the repository, which
-  `Access.PermissionNeedsAdmin` says. It sums a team up as the least of its permissions that is
-  not none, so a team that writes issues and sees no code reads as write. The adapter refuses
-  every write on a repository with such a team
-  (`TestPermissionRefusesWriteATeamHasWithoutTheCode`).
+- Forgejo's bot is no admin, so its adapter never asks for `/collaborators/{login}/permission`,
+  which only an admin may. Whoever issues can be assigned to may write code, less the members of
+  teams that explain it otherwise (`TestPermissionToWriteIsToWriteCode`). A team it needs and
+  cannot see into is an error that names it
+  (`TestPermissionFailsWhileATeamThatMattersIsHidden`).
 - `ghclient` runs `gh` with no shell and redacts tokens from its errors
   (`TestErrorsAreClassifiedAndRedacted`).
 - The label tracker decides; a `Host` only reads and writes its forge's issues. Who put

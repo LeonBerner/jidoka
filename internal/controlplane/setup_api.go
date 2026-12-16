@@ -45,15 +45,8 @@ func (a setupAPI) AddProject(ctx context.Context, request *connect.Request[jidok
 	if err := s.projectReachable(ctx, app, repository, true); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	if ref.Host != forge.GitHubHost {
-		// projectReachable just read this access.
-		access, err := s.repoAccess(ctx, repository, false)
-		if err != nil {
-			return nil, connect.NewError(connect.CodeInvalidArgument, err)
-		}
-		if problem := permissionProblem(ref, access, s.handleOn(ref)); problem != "" {
-			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New(problem))
-		}
+	if err := s.permissionsReadable(ctx, ref); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	caller, _ := principalFromContext(ctx)
 	if err := s.factoryStore.AddProject(ctx, repository, caller.Name); err != nil {
@@ -196,24 +189,31 @@ func (a setupAPI) GetGitHubSettings(ctx context.Context, request *connect.Reques
 	return connect.NewResponse(response), nil
 }
 
-// permissionProblem says what to do when Jidoka's login cannot ask ref's forge
-// what people may do there, and is empty when it can.
-func permissionProblem(ref forge.RepoRef, access forge.Access, handle string) string {
-	if !access.PermissionNeedsAdmin || access.Admin {
-		return ""
+// permissionsReadable says why Jidoka cannot tell what people may do on a
+// repository outside GitHub, where the bot needs to see some teams first. It
+// asks about the bot itself, who may write there, as the people it will ask
+// about may.
+func (s *Server) permissionsReadable(ctx context.Context, ref forge.RepoRef) error {
+	if ref.Host == forge.GitHubHost {
+		return nil
 	}
-	return fmt.Sprintf("%s is not an admin of %s, and %s tells only an admin what people may do there. Make %s an admin of %s on %s.", handle, ref.Path(), ref.Host, handle, ref.Path(), ref.Host)
-}
-
-// handleOn is the login Jidoka works as on ref's forge.
-func (s *Server) handleOn(ref forge.RepoRef) string {
-	config := s.state().config
-	for _, entry := range config.Forges {
-		if entry.Host == ref.Host {
-			return entry.Handle
+	st := s.state()
+	host, err := st.forges.For(ref)
+	if err != nil {
+		return err
+	}
+	for _, entry := range st.config.Forges {
+		if entry.Host != ref.Host {
+			continue
 		}
+		account, err := host.Account(ctx, entry.Handle)
+		if err != nil {
+			return err
+		}
+		_, err = host.Permission(ctx, ref, account)
+		return err
 	}
-	return config.GitHub.Handle
+	return nil
 }
 
 // repositoryAccess asks a repository's forge about it and says what to watch
@@ -221,10 +221,9 @@ func (s *Server) handleOn(ref forge.RepoRef) string {
 func (s *Server) repositoryAccess(ctx context.Context, repository string, autoMerge, refresh bool) *jidokav1.RepositoryAccess {
 	view := &jidokav1.RepositoryAccess{Repository: repository}
 	access, err := s.repoAccess(ctx, repository, refresh)
-	ref, parseErr := forge.ParseRepo(repository)
 	if err != nil {
 		name := "its forge"
-		if parseErr == nil {
+		if ref, parseErr := forge.ParseRepo(repository); parseErr == nil {
 			name = ref.ForgeName()
 		}
 		view.Problem = "Jidoka could not read this repository from " + name + ": " + err.Error()
@@ -238,10 +237,12 @@ func (s *Server) repositoryAccess(ctx context.Context, repository string, autoMe
 		}
 		view.Warnings = append(view.Warnings, warning)
 	}
-	if problem := permissionProblem(ref, access, s.handleOn(ref)); problem != "" {
-		view.Warnings = append(view.Warnings, problem)
+	if ref, err := forge.ParseRepo(repository); err == nil {
+		if err := s.permissionsReadable(ctx, ref); err != nil {
+			view.Warnings = append(view.Warnings, "Jidoka "+err.Error()+".")
+		}
 	}
-	if access.Admin && !access.PermissionNeedsAdmin {
+	if access.Admin {
 		view.Warnings = append(view.Warnings, "The login is an admin here, so it can get around branch protection. Use a login with write access only.")
 	}
 	return view

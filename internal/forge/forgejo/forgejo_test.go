@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -332,7 +331,7 @@ func TestAccessReadsTheDefaultBranchProtectionAndAdmin(t *testing.T) {
 	server, app := newServer(t)
 	server.Update(func() { app.DefaultBranch, app.Protected, app.Admin = "trunk", true, true })
 	access, err := newForge(server).Access(t.Context(), repo)
-	if err != nil || access != (forge.Access{DefaultBranch: "trunk", Protected: true, Admin: true, PermissionNeedsAdmin: true}) {
+	if err != nil || access != (forge.Access{DefaultBranch: "trunk", Protected: true, Admin: true}) {
 		t.Fatalf("Access = %+v, %v", access, err)
 	}
 	if _, err := newForge(server).Access(t.Context(), forge.RepoRef{Host: "forgejo.test", Owner: "owner", Name: "gone"}); !forge.IsNotFound(err) {
@@ -433,50 +432,5 @@ func TestPullDiffReadsThePullRequestsDiffWhole(t *testing.T) {
 	server.Update(func() { pull.Diff = strings.Repeat("+x\n", maxResponseBytes/3+1) })
 	if got, err := host.PullDiff(t.Context(), repo, pull.Number); err == nil {
 		t.Fatalf("PullDiff of an oversized diff = %d bytes, nil error", len(got))
-	}
-}
-
-// Forgejo calls the owner's permission owner, and gives an answer about
-// others only to an admin of the repository.
-func TestPermissionNeedsAnAdminOfTheRepository(t *testing.T) {
-	server, app := newServer(t)
-	id := server.AddAccount("alice")
-	account := forge.Account{ID: strconv.FormatInt(id, 10), Login: "alice"}
-	server.Update(func() { app.Permissions = map[int64]string{id: "owner"} })
-	_, err := newForge(server).Permission(t.Context(), repo, account)
-	if !forge.IsPermanent(err) || !strings.Contains(err.Error(), "make jidoka an admin of it on forgejo.test") {
-		t.Fatalf("Permission without admin: %v, want a permanent failure that says how to fix it", err)
-	}
-	server.Update(func() { app.Admin = true })
-	if got, err := newForge(server).Permission(t.Context(), repo, account); err != nil || got != forge.PermissionAdmin {
-		t.Fatalf("Permission of the owner = %q, %v; want admin", got, err)
-	}
-}
-
-// A team that may write issues and not see the code makes its members read
-// as write, so write then says nothing of the code.
-func TestPermissionRefusesWriteATeamHasWithoutTheCode(t *testing.T) {
-	server, app := newServer(t)
-	writer, reader := server.AddAccount("alice"), server.AddAccount("bob")
-	triage := fakeforgejo.Team{Name: "triage", Permission: "write", Units: map[string]string{"repo.code": "none", "repo.issues": "write"}}
-	server.Update(func() {
-		app.Admin, app.Permissions = true, map[int64]string{writer: "write", reader: "read"}
-		app.Teams = []fakeforgejo.Team{{Name: "Owners", Permission: "owner"}, {Name: "devs", Permission: "write", Units: map[string]string{"repo.code": "write"}}, triage}
-	})
-	permission := func(id int64, login string) (forge.Permission, error) {
-		return newForge(server).Permission(t.Context(), repo, forge.Account{ID: strconv.FormatInt(id, 10), Login: login})
-	}
-	if got, err := permission(writer, "alice"); !forge.IsPermanent(err) || !strings.Contains(err.Error(), "the team triage") {
-		t.Fatalf("Permission = %q, %v; want a permanent failure that names the team", got, err)
-	}
-	if got, err := permission(reader, "bob"); err != nil || got != forge.PermissionRead {
-		t.Fatalf("Permission of a reader = %q, %v; want read", got, err)
-	}
-	// With code: read, Forgejo sums the team up as read.
-	server.Update(func() {
-		app.Teams[2].Permission, app.Teams[2].Units["repo.code"] = "read", "read"
-	})
-	if got, err := permission(writer, "alice"); err != nil || got != forge.PermissionWrite {
-		t.Fatalf("Permission once the team reads the code = %q, %v; want write", got, err)
 	}
 }

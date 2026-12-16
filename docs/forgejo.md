@@ -12,19 +12,9 @@ Jidoka targets Forgejo v11 and later. Any server that speaks Forgejo's API, such
 
 ### 1. Make a bot account
 
-Create a Forgejo account just for Jidoka, such as `jidoka`. Make it an admin of each repository
-Jidoka works on, for example through a team of the organization, and of nothing else. Never make it
-an admin of the server.
-
-It must be an admin because Forgejo tells what other people may do on a repository only to that
-repository's admins, and Jidoka asks before it acts for a person. Settings → Projects refuses a
-repository the bot is no admin of, and **Integrations → GitHub** warns about one listed in
-`config.yaml`.
-
-An admin can do more than Jidoka needs, such as change branch protection, and every job's steps
-work as this account. Jidoka never asks Forgejo to merge past branch protection. In each protected
-branch's rule, turn on the setting that applies it to repository admins too, so nothing else that
-works as the bot can either.
+Create a Forgejo account just for Jidoka, such as `jidoka`. Give it write access to the
+repositories Jidoka works on, and nothing else. Do not make it an admin of a repository: an
+admin can merge past branch protection, and Settings warns when it is one.
 
 Runs commit as this account, with its email address (or `<login>@noreply.<host>` when it has
 none).
@@ -39,6 +29,7 @@ scopes:
 | `repository` (read and write) | Clone and push, open, update and merge pull requests, read reviews and commit statuses |
 | `issue` (read and write) | Read issues, post comments, create and set labels |
 | `user` (read) | Look up the bot account runs commit as |
+| `organization` (read) | See who is in a team. Needed only when [step 7](#7-let-jidoka-see-who-may-write) says so |
 
 Under **Repository and Organization Access**, choose **All**, or **Public only** if every
 repository is public. Forgejo cannot limit a token to a list of repositories, so the bot
@@ -164,6 +155,23 @@ one account on each server, and an account belongs to one member. The bot must b
 the account: a private user it cannot see cannot be linked. **Settings → My account** shows each
 person the accounts linked to them.
 
+### 7. Let Jidoka see who may write
+
+Jidoka asks Forgejo whether a person may write code to a repository. The bot needs no admin rights
+for that. For a person's own repository there is nothing to do.
+
+For an organization's repository, look at its teams. Add the bot to each team that has access to
+the repository without **write** access to code, but with **read** access to pull requests or
+**write** access to anything. Forgejo lists that team's members next to the people who write code,
+and only someone in a team can see who is in it. The bot gets what that team may do, which is never
+admin.
+
+Settings → Projects refuses a repository with such a team the bot is not in, and names the team.
+**Integrations → GitHub** warns about one listed in `config.yaml`.
+
+Someone in such a team counts as a reader, unless they are also in a team that writes code and that
+the bot is in.
+
 ## How it works on Forgejo
 
 Steps see `JIDOKA_FORGE_KIND=forgejo` and the API root in `JIDOKA_FORGE_API_URL`, and
@@ -199,8 +207,4 @@ Forgejo job, so factory scripts that call `gh` work only on GitHub repositories.
   and git credentials are given only for `https://<host>/owner/name`.
 - **Forgejo has no bot accounts**, so only the bot's own reviews are left out when Jidoka counts
   people's reviews.
-- **A team that can write but not see the code** hides who can write code: Forgejo reports its
-  members as having write permission. While a repository has such a team, Jidoka refuses everyone
-  with write permission there who is not an admin, and names the team. Give the team read access
-  to code.
 - **Not yet supported:** signing in to the dashboard with Forgejo, and webhooks. Jidoka polls.

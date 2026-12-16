@@ -29,7 +29,7 @@ var _ forge.Forge = (*Forge)(nil)
 // process's GH_TOKEN and runs use the runner's own.
 func New(app *githubapp.App) *Forge {
 	f := &Forge{client: ghclient.New(), app: app}
-	f.permissions = &forge.Permissions{Ask: f.askPermission, AccountByID: f.accountByID, Fresh: permissionFresh}
+	f.permissions = &forge.Permissions{Ask: f.askPermission, Fresh: permissionFresh}
 	if app != nil {
 		f.client.WithToken(app.CachedToken)
 	}
@@ -180,9 +180,54 @@ func (f *Forge) Permission(ctx context.Context, repo forge.RepoRef, account forg
 	return f.permissions.Of(ctx, repo, account)
 }
 
-func (f *Forge) askPermission(ctx context.Context, repo forge.RepoRef, login, etag string) (forge.PermissionAnswer, error) {
-	found, err := f.client.Permission(ctx, repo.Path(), login, etag)
-	return found, classify(err)
+// askPermission asks GitHub, which knows accounts only by login here, and
+// follows a rename. An answer about another account, which has the login now,
+// is never used.
+func (f *Forge) askPermission(ctx context.Context, repo forge.RepoRef, account forge.Account, etag string) (forge.PermissionAnswer, error) {
+	answer, found, err := f.permissionOf(ctx, repo, account, etag)
+	if found || err != nil {
+		return answer, err
+	}
+	none := forge.PermissionAnswer{Permission: forge.PermissionNone}
+	current, err := f.accountByID(ctx, repo, account.ID)
+	if errors.Is(err, forge.ErrNoAccount) {
+		return none, nil
+	}
+	if err != nil || strings.EqualFold(current.Login, account.Login) {
+		// GitHub has the account, and says not found for the repository.
+		return none, err
+	}
+	answer, found, err = f.permissionOf(ctx, repo, current, "")
+	if err == nil && !found {
+		return none, nil
+	}
+	return answer, err
+}
+
+// permissionOf is the answer for the account that has account's login now,
+// and not found when that is another account or none.
+func (f *Forge) permissionOf(ctx context.Context, repo forge.RepoRef, account forge.Account, etag string) (forge.PermissionAnswer, bool, error) {
+	if !forge.ValidLogin(account.Login) {
+		return forge.PermissionAnswer{}, false, nil
+	}
+	found, err := f.client.Permission(ctx, repo.Path(), account.Login, etag)
+	if ghclient.IsNotFound(err) {
+		return forge.PermissionAnswer{}, false, nil
+	}
+	if err != nil {
+		return forge.PermissionAnswer{}, false, classify(err)
+	}
+	if found.Unchanged {
+		return forge.PermissionAnswer{Unchanged: true}, true, nil
+	}
+	if found.Account.ID != account.ID {
+		return forge.PermissionAnswer{}, false, nil
+	}
+	answer := forge.PermissionAnswer{Permission: forge.Permission(found.Permission), Login: found.Account.Login, ETag: found.ETag}
+	if found.Permission == "admin" {
+		answer.Permission = forge.PermissionWrite
+	}
+	return answer, true, nil
 }
 
 func (f *Forge) Blobs(ctx context.Context, repo forge.RepoRef, ref string, paths []string) (string, map[string]string, error) {

@@ -197,8 +197,11 @@ type (
 
 	repository struct {
 		DefaultBranch string `json:"default_branch"`
-		CloneURL      string `json:"clone_url"`
-		Permissions   struct {
+		Private       bool   `json:"private"`
+		// Internal means the repository is public within a private owner.
+		Internal    bool   `json:"internal"`
+		CloneURL    string `json:"clone_url"`
+		Permissions struct {
 			Admin bool `json:"admin"`
 		} `json:"permissions"`
 		AllowMerge       bool `json:"allow_merge_commits"`

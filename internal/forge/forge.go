@@ -249,9 +249,6 @@ type Access struct {
 	// Admin means the login can change settings, and so get around branch
 	// protection.
 	Admin bool
-	// PermissionNeedsAdmin means the forge tells what other people may do only
-	// to an admin, so Permission fails unless Admin is true.
-	PermissionNeedsAdmin bool
 }
 
 // Identity is the name and email runs commit as.

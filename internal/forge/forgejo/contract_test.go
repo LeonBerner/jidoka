@@ -19,7 +19,7 @@ func TestContract(t *testing.T) {
 	forgetest.Contract(t, func(t *testing.T) forgetest.Host {
 		server, app := newServer(t)
 		server.MaxResponseItems = 2
-		app.Admin, app.Permissions = true, map[int64]string{}
+		app.Private, app.Collaborators = true, map[int64]string{}
 		return &host{server: server, app: app}
 	})
 }
@@ -86,7 +86,7 @@ func (h *host) RenameAccount(id, login string) {
 
 func (h *host) SetPermission(id string, permission forge.Permission) {
 	parsed, _ := strconv.ParseInt(id, 10, 64)
-	h.server.Update(func() { h.app.Permissions[parsed] = string(permission) })
+	h.server.Update(func() { h.app.Collaborators[parsed] = string(permission) })
 }
 
 func (h *host) RefuseBranchDeletion(refusal string) {

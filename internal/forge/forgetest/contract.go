@@ -346,7 +346,7 @@ func permissions(t *testing.T, h Host) {
 			t.Errorf("Permission of %s = %q, %v; want %q", login, got, err, want)
 		}
 	}
-	for login, level := range map[string]forge.Permission{"ann": forge.PermissionRead, "ben": forge.PermissionWrite, "cat": forge.PermissionAdmin} {
+	for login, level := range map[string]forge.Permission{"ann": forge.PermissionRead, "ben": forge.PermissionWrite} {
 		id := h.AddAccount(login)
 		h.SetPermission(id, level)
 		want(id, login, level)
@@ -361,7 +361,7 @@ func permissions(t *testing.T, h Host) {
 
 	replaced, taker := h.AddAccount("fay"), h.AddAccount("gus")
 	h.SetPermission(replaced, forge.PermissionRead)
-	h.SetPermission(taker, forge.PermissionAdmin)
+	h.SetPermission(taker, forge.PermissionWrite)
 	h.RenameAccount(replaced, "fay-renamed")
 	h.RenameAccount(taker, "fay")
 	want(replaced, "fay", forge.PermissionRead)
