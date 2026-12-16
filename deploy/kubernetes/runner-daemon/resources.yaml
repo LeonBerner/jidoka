@@ -25,7 +25,7 @@ rules:
     verbs: [get]
   # The runner checks that the agent Secret exists before each run and asks only for its
   # name. Kubernetes has no name-only grant, so this rule lets the runner read the Secret,
-  # which the Jobs it creates mount anyway.
+  # which a Job it creates could mount anyway.
   - apiGroups: [""]
     resources: [secrets]
     resourceNames: [jidoka-agent]
@@ -109,7 +109,9 @@ metadata:
   namespace: jidoka-system
 data:
   # deploy.py replaces image with the release's runner digest. The Secret
-  # jidoka-agent in jidoka-runners must hold GH_TOKEN and these variables.
+  # jidoka-agent in jidoka-runners must hold GH_TOKEN and a key for each name in
+  # credentials. Steps never get those: the egress proxy fills them in. Run
+  # jidoka kubernetes install with the same credentials.
   runner.yaml: |
     control_plane: http://jidoka-control-plane.jidoka-system.svc:7341
     token_file: /etc/jidoka/token/token
@@ -123,6 +125,10 @@ data:
       image: "jidoka-runner@sha256:0000000000000000000000000000000000000000000000000000000000000000"
       secret: jidoka-agent
       proxy_url: http://jidoka-egress:3128
+
+    credentials:
+      - name: ANTHROPIC_API_KEY
+        hosts: [api.anthropic.com]
 ---
 apiVersion: apps/v1
 kind: Deployment

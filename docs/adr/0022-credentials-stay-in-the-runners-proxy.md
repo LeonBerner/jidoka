@@ -36,6 +36,11 @@ was tried.
   process. A local runner listens on `127.0.0.1`. A Docker runner listens on the gateway of its
   network on Linux, and on `127.0.0.1` behind `host.docker.internal` on macOS. `docker.proxy_url`
   is gone, and `docker.allowed_hosts` does what an operator's own proxy was for.
+- **A Kubernetes runner's credentials stay in the cluster's egress proxy**, `jidoka-egress`, which
+  mounts their keys of the Secret. One proxy serves every run, so it cannot hold a run's forge token,
+  and a key's placeholder is the same in every run. The network policy says who may use it. Its
+  certificate authority lives in memory, so a restart cuts off the runs that are going. Keeping the
+  authority's key in a Secret would avoid that, and leave a key to steal.
 - **It reads only the hosts a credential is bound to.** Every other connection is a tunnel it
   cannot see into.
 - **The runner hides its own environment.** On macOS any process of the same user, a sandboxed
@@ -51,6 +56,7 @@ was tried.
   process, so there the proxy protects against accidents only. The runner says so at start.
 - A tool that pins certificates, or ignores the proxy variables, sends the placeholder and fails
   to sign in. Such a key has to go in `env`.
-- Kubernetes and E2B runners still give steps their credentials. On Kubernetes the Secret can move
-  to the egress proxy's Deployment in the same way. On E2B the sandbox runs outside the runner's
-  network, so it has no way to the runner's proxy.
+- Steps on Kubernetes still hold their forge token, until the runner can hand the egress proxy a
+  run's token.
+- Steps on E2B still hold every credential. The sandbox runs outside the runner's network, so it has
+  no way to the runner's proxy.

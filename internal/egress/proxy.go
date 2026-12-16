@@ -51,6 +51,9 @@ type Proxy struct {
 	inner *http.Server
 	read  *queue
 
+	// shared, when set, is the run of every request: see NewShared.
+	shared *Run
+
 	mu   sync.Mutex
 	runs map[string]*Run
 }
@@ -72,8 +75,9 @@ func New(options Options) (*Proxy, error) {
 	proxy.upstream = &http.Transport{
 		DialContext: func(ctx context.Context, _, address string) (net.Conn, error) {
 			// Only a credential's host is reached this way, and the operator
-			// or the control plane named it.
-			return proxy.dial(ctx, address, false)
+			// or the control plane named it. A shared proxy reaches only
+			// public hosts all the same.
+			return proxy.dial(ctx, address, proxy.shared != nil)
 		},
 		TLSClientConfig:     &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12},
 		ForceAttemptHTTP2:   true,
@@ -183,8 +187,12 @@ func (p *Proxy) authenticate(r *http.Request) *Run {
 // ServeHTTP answers a CONNECT for an HTTPS host, and a request for an http://
 // address.
 func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	run := p.authenticate(r)
-	if run == nil {
+	var run *Run
+	if p.shared != nil {
+		if run = p.admitShared(w, r); run == nil {
+			return
+		}
+	} else if run = p.authenticate(r); run == nil {
 		// git sends the password only once it is asked for it.
 		w.Header().Set("Proxy-Authenticate", `Basic realm="jidoka"`)
 		http.Error(w, "this proxy serves only the runs of its runner", http.StatusProxyAuthRequired)
@@ -212,7 +220,9 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			refuseDial(w, err)
 			return
 		}
-		splice(run.ctx, w, upstream)
+		ctx, end := p.tunnelContext(run)
+		defer end()
+		splice(ctx, w, upstream)
 		return
 	}
 	client, buffered, err := accept(w)
@@ -253,7 +263,7 @@ func (p *Proxy) permit(host string) (public bool, err error) {
 	if len(p.options.Allowed) > 0 && !named {
 		return false, errors.New("allowed_hosts does not name this host")
 	}
-	return p.options.PublicOnly && !named, nil
+	return p.options.PublicOnly && (!named || p.shared != nil), nil
 }
 
 // dial connects to address, through the runner's own proxy when it needs one.

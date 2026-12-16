@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LeonBerner/jidoka/internal/egress"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
@@ -109,9 +110,25 @@ func Prepare(ctx context.Context, exchange, source string) error {
 	return os.MkdirAll(source, 0o700)
 }
 
-// Inside runs in the agent container. It writes the result and then stays
+// useProxy has the run's steps use the egress proxy at address and trust its
+// certificate.
+func useProxy(ctx context.Context, address string) error {
+	access, err := egress.SharedAccess(ctx, address)
+	if err != nil {
+		return err
+	}
+	access.Direct = "localhost,127.0.0.1,::1"
+	encoded, err := json.Marshal(access)
+	if err != nil {
+		return err
+	}
+	return os.Setenv(runner.AccessEnv, string(encoded))
+}
+
+// Inside runs in the agent container, whose steps reach HTTPS hosts through
+// proxy. It writes the result and then stays
 // alive until the connector has read it and deletes the Job.
-func Inside(ctx context.Context, exchange, root, home string) error {
+func Inside(ctx context.Context, proxy, exchange, root, home string) error {
 	request, err := runner.ReadRequest(filepath.Join(exchange, "request.json"))
 	if err != nil {
 		return err
@@ -119,7 +136,13 @@ func Inside(ctx context.Context, exchange, root, home string) error {
 	if request.ForgeToken, err = readToken(ctx, exchange); err != nil {
 		return err
 	}
-	if err = runner.WriteResult(filepath.Join(exchange, "result.json"), runner.RunInside(ctx, request, root, home, filepath.Join(exchange, "runtime"))); err != nil {
+	result := runner.RunResult{State: runner.StateFailed}
+	if err := useProxy(ctx, proxy); err != nil {
+		result.Error = err.Error()
+	} else {
+		result = runner.RunInside(ctx, request, root, home, filepath.Join(exchange, "runtime"))
+	}
+	if err = runner.WriteResult(filepath.Join(exchange, "result.json"), result); err != nil {
 		return err
 	}
 	if err = os.WriteFile(filepath.Join(exchange, "done"), []byte("done"), 0o600); err != nil {

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -24,6 +25,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/dockerrunner"
 	"github.com/LeonBerner/jidoka/internal/e2brunner"
+	"github.com/LeonBerner/jidoka/internal/egress"
 	"github.com/LeonBerner/jidoka/internal/fakee2b"
 	"github.com/LeonBerner/jidoka/internal/kuberunner"
 	"github.com/LeonBerner/jidoka/internal/runner"
@@ -187,18 +189,22 @@ func fakeKubectl(args []string) int {
 }
 
 // startFakeJob reads the manifest and starts the sandbox with what Kubernetes
-// would give it. The Secret reaches it only through the manifest's envFrom.
+// would give it. The Secret reaches it only through the manifest's env.
 func startFakeJob(state string) error {
 	var job struct {
 		Spec struct {
 			Template struct {
 				Spec struct {
 					Containers []struct {
-						EnvFrom []struct {
-							SecretRef struct {
-								Name string `json:"name"`
-							} `json:"secretRef"`
-						} `json:"envFrom"`
+						Env []struct {
+							Name      string `json:"name"`
+							ValueFrom struct {
+								SecretKeyRef struct {
+									Name string `json:"name"`
+									Key  string `json:"key"`
+								} `json:"secretKeyRef"`
+							} `json:"valueFrom"`
+						} `json:"env"`
 					} `json:"containers"`
 				} `json:"spec"`
 			} `json:"template"`
@@ -208,12 +214,20 @@ func startFakeJob(state string) error {
 		return err
 	}
 	environment := []string{"JIDOKA_TEST_ROLE=sandbox", "FAKE_KUBE_STATE=" + state, "PATH=" + os.Getenv("PATH")}
-	for _, source := range job.Spec.Template.Spec.Containers[0].EnvFrom {
-		body, err := os.ReadFile(clusterPath(state, "secret-"+source.SecretRef.Name))
+	for _, variable := range job.Spec.Template.Spec.Containers[0].Env {
+		source := variable.ValueFrom.SecretKeyRef
+		if source.Name == "" {
+			continue
+		}
+		body, err := os.ReadFile(clusterPath(state, "secret-"+source.Name))
 		if err != nil {
 			return err
 		}
-		environment = append(environment, strings.Split(strings.TrimSpace(string(body)), "\n")...)
+		for line := range strings.Lines(string(body)) {
+			if key, value, _ := strings.Cut(strings.TrimSpace(line), "="); key == source.Key {
+				environment = append(environment, variable.Name+"="+value)
+			}
+		}
 	}
 	binary, err := os.Executable()
 	if err != nil {
@@ -264,7 +278,20 @@ func fakeSandbox() int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	err := kuberunner.Inside(ctx, exchange, clusterPath(state, "source/repository"), clusterPath(state, "home"))
+	// The cluster's egress proxy.
+	proxy, err := egress.NewShared(nil, nil, os.Stderr)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	defer proxy.Close()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	proxy.Serve(listener)
+	err = kuberunner.Inside(ctx, "http://"+listener.Addr().String(), exchange, clusterPath(state, "source/repository"), clusterPath(state, "home"))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
@@ -304,7 +331,7 @@ func buildKubernetes(t *testing.T, data string) (Executor, config.Runner) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { stopFakeJob(state) })
-	runnerConfig := config.Runner{DataDirectory: data, Slots: 1, Kubernetes: &config.Kubernetes{Context: state, Namespace: "runners", Image: "example.test/runner@sha256:" + strings.Repeat("a", 64), Secret: "jidoka-agent", ProxyURL: "http://egress:3128"}}
+	runnerConfig := config.Runner{DataDirectory: data, Slots: 1, Env: []string{"ANTHROPIC_API_KEY"}, Kubernetes: &config.Kubernetes{Context: state, Namespace: "runners", Image: "example.test/runner@sha256:" + strings.Repeat("a", 64), Secret: "jidoka-agent", ProxyURL: "http://egress:3128"}}
 	executor, err := NewKubernetes(runnerConfig)
 	if err != nil {
 		t.Fatal(err)

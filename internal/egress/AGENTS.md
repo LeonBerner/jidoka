@@ -9,8 +9,8 @@ steps never hold them. See [What a step holds](../../SECURITY.md#what-a-step-hol
 - `internal/egress`: the `Proxy` a local or Docker runner serves to its runs, its in-memory
   certificate authority, the `Credential` with its placeholder, and `Access`, which turns a run's
   use of the proxy into the variables tools read.
-- `ServeShared`, the proxy of a Kubernetes install. It serves every Pod, tunnels to the hosts it
-  allows and knows no credentials.
+- `NewShared` (`shared.go`), the proxy of a Kubernetes install. It serves every run with no password,
+  so the network must let only runs reach it, and shows its certificate at `/authority.pem`.
 
 ## Invariants
 
@@ -23,6 +23,9 @@ steps never hold them. See [What a step holds](../../SECURITY.md#what-a-step-hol
   403 and logged.
 - Each run has a password of its own for the proxy, which picks its credentials. `Run.Close` ends
   it and every connection the run has open.
+- A shared proxy reaches only public hosts on port 443, the credentials' own included
+  (`TestASharedProxyReachesOnlyPublicHosts`), and its placeholders follow from the credential's name,
+  since the install and the runs work them out apart.
 - A value is read at each use, so a new one applies to the next request. One that is empty or has
   more than one line is refused.
 - Hiding values in answers is best effort. It covers headers and uncompressed bodies, and not what

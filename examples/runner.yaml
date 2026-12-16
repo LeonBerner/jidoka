@@ -64,8 +64,9 @@ env: []
 #   pids_limit: 512
 #   env: []
 
-# Add this block to make this a Kubernetes runner. Every variable in the
-# Secret reaches the steps.
+# Add this block to make this a Kubernetes runner. credentials and env above
+# then name keys of the Secret: the cluster's egress proxy gets the first, and
+# steps get the second. Run jidoka kubernetes install after you change them.
 # kubernetes:
 #   context: my-cluster
 #   namespace: jidoka

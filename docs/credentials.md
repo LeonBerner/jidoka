@@ -6,13 +6,12 @@ A credential is an environment variable that a tool already reads, such as `ANTH
 `runner.yaml` gives it to steps in one of two ways:
 
 - `credentials` keeps the value with the runner. Steps hold a placeholder. Use it for a key that a
-  tool sends over HTTPS to hosts you can name. Local and Docker runners have it.
+  tool sends over HTTPS to hosts you can name. Local, Docker and Kubernetes runners have it.
 - `env` passes the variable through unchanged, and every step can read it. Use it for everything
   else: settings, a key a tool signs requests with, such as AWS credentials, and a service account
   file's path.
 
-On a Kubernetes runner the variables live in one Secret, and an E2B runner has only `env`. Steps can
-read them on both. See [Runners](runners.md#what-steps-can-use).
+On a Kubernetes runner both name keys of one Secret. An E2B runner has only `env`. See [Runners](runners.md#what-steps-can-use).
 
 Every step of every pipeline on a runner gets its credentials. Run pipelines that need
 different credentials on different runners.
@@ -32,13 +31,17 @@ credentials:
 | --- | --- |
 | `name` | The variable a step sees, with a placeholder in it. It cannot be in `env` too |
 | `hosts` | The HTTPS hosts that may receive the value, each with an optional port. No wildcards |
-| `file` | A file that holds the value, which is one line. The runner reads it at each use, so a new key applies to the next request. Without it, the value is the runner's own variable `name` |
+| `file` | A file that holds the value, which is one line. The runner reads it at each use, so a new key applies to the next request. Without it, the value is the runner's own variable `name`. A Kubernetes runner has no `file`: the value is the Secret's key `name` |
 
 The runner serves a proxy to its steps and sets the variables tools find it by. It ends TLS for the
 hosts a credential is bound to, with a certificate authority of its own that only steps trust, puts
 the value in place of the placeholder and sends the request on. It tunnels every other connection
 without reading it. The forge token works the same way on its own, bound to the forge's hosts, so
 it needs no entry.
+
+On a Kubernetes runner the cluster's egress proxy does this instead. One proxy serves every run and
+cannot tell them apart, so each key's placeholder is the same in every run, and steps still get the
+forge token itself.
 
 - A request that carries a placeholder to a bound host of another credential gets a 403, and the
   runner's log names the host.
@@ -88,7 +91,7 @@ With a [GitHub App](github-app.md), each run gets its own token for its reposito
 lasts an hour, and the rest of this section does not apply.
 
 Without one, steps use the runner's `GH_TOKEN`, so `gh` and `git` can clone, push and open
-pull requests. On a local or Docker runner they hold a placeholder for it.
+pull requests. On a local or Docker runner they hold a placeholder for it. On Kubernetes and E2B they hold the token.
 `jidoka runner check` and `jidoka runner start` print one warning if a classic token
 reports scopes beyond `repo` (private repositories), `public_repo` (public repositories)
 and `workflow` (changes to `.github/workflows/`). The warning names the extra scopes, such

@@ -12,16 +12,11 @@ import (
 	"net/netip"
 	"net/url"
 	"slices"
-	"strings"
 	"time"
 )
 
 // dialTimeout bounds how long the proxy takes to reach a host.
 const dialTimeout = 10 * time.Second
-
-// sharedTunnelLifetime bounds a tunnel through the shared proxy, which does
-// not know when a run ends.
-const sharedTunnelLifetime = 40 * time.Minute
 
 var (
 	errInternal    = errors.New("internal destination denied")
@@ -43,43 +38,6 @@ func PublicAddress(ip netip.Addr) bool {
 		return false
 	}
 	return !slices.ContainsFunc(reservedNetworks, func(network netip.Prefix) bool { return network.Contains(ip) })
-}
-
-// SharedHandler is a proxy for every run of a cluster at once. It tunnels
-// HTTPS to the allowed hosts where they are public, reads nothing and holds
-// no credential.
-func SharedHandler(allowed []string) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		host, port, err := net.SplitHostPort(r.Host)
-		if r.Method != http.MethodConnect || err != nil || port != "443" {
-			http.Error(w, "CONNECT to approved HTTPS destinations only", http.StatusForbidden)
-			return
-		}
-		host = strings.ToLower(host)
-		if !slices.Contains(allowed, host) {
-			http.Error(w, "destination is not approved", http.StatusForbidden)
-			return
-		}
-		upstream, err := dialPublic(r.Context(), net.JoinHostPort(host, port))
-		if err != nil {
-			refuseDial(w, err)
-			return
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), sharedTunnelLifetime)
-		defer cancel()
-		splice(ctx, w, upstream)
-	})
-}
-
-// ServeShared serves SharedHandler at address until ctx ends.
-func ServeShared(ctx context.Context, address string, allowed []string) error {
-	server := &http.Server{Addr: address, Handler: SharedHandler(allowed), ReadHeaderTimeout: 10 * time.Second, MaxHeaderBytes: 8192}
-	go func() { <-ctx.Done(); _ = server.Close() }()
-	err := server.ListenAndServe()
-	if errors.Is(err, http.ErrServerClosed) {
-		return nil
-	}
-	return err
 }
 
 // refuseDial answers a CONNECT whose destination could not be dialled.
