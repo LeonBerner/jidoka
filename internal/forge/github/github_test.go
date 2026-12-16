@@ -2,6 +2,7 @@ package github
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -221,4 +222,31 @@ func TestURLs(t *testing.T) {
 	if got := f.IssueURL(repo, 7); got != "https://github.com/owner/repo/issues/7" {
 		t.Fatalf("issue URL = %q", got)
 	}
+}
+
+// GitHub is asked whether a permission changed, which it does not count
+// against the rate limit, once the answer is a minute old.
+func TestPermissionAsksGitHubWhetherItChanged(t *testing.T) {
+	github := fakegh.Install(t, "bot")
+	github.SetAccount(5, "alice")
+	github.SetPermission(5, "write")
+	f, now := New(nil), time.Now()
+	f.permissions.Now = func() time.Time { return now }
+	want := func(want forge.Permission, calls int) {
+		t.Helper()
+		got, err := f.Permission(t.Context(), repo, forge.Account{ID: "5", Login: "alice"})
+		if err != nil || got != want || len(github.Calls()) != calls {
+			t.Fatalf("Permission = %q, %v after %q; want %q after %d calls", got, err, github.Calls(), want, calls)
+		}
+	}
+	want(forge.PermissionWrite, 1)
+	want(forge.PermissionWrite, 1)
+	now = now.Add(time.Minute)
+	want(forge.PermissionWrite, 2)
+	if last := github.Calls()[1]; !strings.Contains(last, "If-None-Match: W/") {
+		t.Fatalf("the second question has no ETag: %s", last)
+	}
+	github.SetPermission(5, "none")
+	now = now.Add(time.Minute)
+	want(forge.PermissionNone, 3)
 }

@@ -53,7 +53,9 @@ type Forge struct {
 	CommentFunc   func(ctx context.Context, repo forge.RepoRef, number int, body string) error
 	StepTokenFunc func(ctx context.Context, repo forge.RepoRef) (string, error)
 	IdentityFunc  func(ctx context.Context) (forge.Identity, error)
-	BlobsFunc     func(ctx context.Context, repo forge.RepoRef, ref string, paths []string) (string, map[string]string, error)
+	// PermissionFunc answers in place of what SetPermission set.
+	PermissionFunc func(ctx context.Context, repo forge.RepoRef, account forge.Account) (forge.Permission, error)
+	BlobsFunc      func(ctx context.Context, repo forge.RepoRef, ref string, paths []string) (string, map[string]string, error)
 	// Steps is what Endpoint returns. Its Kind defaults to GitHub's.
 	Steps forge.Endpoint
 
@@ -68,7 +70,9 @@ type Forge struct {
 	labels  map[string][]string
 	// accounts are the logins of the forge's accounts, by ID.
 	accounts map[string]string
-	comments []Comment
+	// permissions are by "repo accountID".
+	permissions map[string]forge.Permission
+	comments    []Comment
 	// deleted lists the branches Close deleted, as "repo branch".
 	deleted []string
 	// trees are the files of each commit, by "repo commit", and heads the
@@ -82,17 +86,18 @@ var _ forge.Forge = (*Forge)(nil)
 // New returns an empty fake forge.
 func New() *Forge {
 	return &Forge{
-		trees:    map[string]map[string]string{},
-		heads:    map[string]string{},
-		prs:      map[string]forge.PR{},
-		pulls:    map[string]*Pull{},
-		reviews:  map[string][]forge.Review{},
-		remarks:  map[string][]forge.ReviewComment{},
-		commits:  map[string][]forge.Commit{},
-		issues:   map[string]forge.Issue{},
-		access:   map[string]forge.Access{},
-		labels:   map[string][]string{},
-		accounts: map[string]string{},
+		trees:       map[string]map[string]string{},
+		heads:       map[string]string{},
+		prs:         map[string]forge.PR{},
+		pulls:       map[string]*Pull{},
+		reviews:     map[string][]forge.Review{},
+		remarks:     map[string][]forge.ReviewComment{},
+		commits:     map[string][]forge.Commit{},
+		issues:      map[string]forge.Issue{},
+		access:      map[string]forge.Access{},
+		labels:      map[string][]string{},
+		accounts:    map[string]string{},
+		permissions: map[string]forge.Permission{},
 	}
 }
 
@@ -456,6 +461,26 @@ func (f *Forge) AccountByID(_ context.Context, id string) (forge.Account, error)
 		return forge.Account{}, fmt.Errorf("%w: ID %s", forge.ErrNoAccount, id)
 	}
 	return forge.Account{ID: id, Login: login}, nil
+}
+
+// SetPermission sets what the account with an ID may do on a repository. An
+// account has none until it is set.
+func (f *Forge) SetPermission(repo, accountID string, permission forge.Permission) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.permissions[ref(repo).String()+" "+accountID] = permission
+}
+
+func (f *Forge) Permission(ctx context.Context, repo forge.RepoRef, account forge.Account) (forge.Permission, error) {
+	if f.PermissionFunc != nil {
+		return f.PermissionFunc(ctx, repo, account)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if permission, ok := f.permissions[repo.String()+" "+account.ID]; ok {
+		return permission, nil
+	}
+	return forge.PermissionNone, nil
 }
 
 func (f *Forge) Endpoint() forge.Endpoint {

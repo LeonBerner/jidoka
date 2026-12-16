@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
@@ -33,15 +34,24 @@ type Options struct {
 // Forge is one Forgejo server. Runs' steps get the bot's own token, which
 // does not expire, and commit as the bot.
 type Forge struct {
-	options Options
-	client  *client
+	options     Options
+	client      *client
+	permissions *forge.Permissions
 }
 
 var _ forge.Forge = (*Forge)(nil)
 
 // New returns the Forgejo server options describes.
 func New(options Options) *Forge {
-	return &Forge{options: options, client: newClient(options.APIURL, options.Token)}
+	f := &Forge{options: options, client: newClient(options.APIURL, options.Token)}
+	f.permissions = &forge.Permissions{
+		Ask: f.askPermission,
+		AccountByID: func(ctx context.Context, _ forge.RepoRef, id string) (forge.Account, error) {
+			return f.AccountByID(ctx, id)
+		},
+		Fresh: permissionFresh,
+	}
+	return f
 }
 
 func (f *Forge) FindPR(ctx context.Context, repo forge.RepoRef, branch string) (*forge.PR, error) {
@@ -409,7 +419,74 @@ func (f *Forge) Access(ctx context.Context, repo forge.RepoRef) (forge.Access, e
 	if err := f.client.do(ctx, http.MethodGet, repoPath(repo)+"/branches/"+escapePath(settings.DefaultBranch), nil, nil, &protection); err != nil {
 		return forge.Access{}, err
 	}
-	return forge.Access{DefaultBranch: settings.DefaultBranch, Protected: protection.Protected, Admin: settings.Permissions.Admin}, nil
+	return forge.Access{DefaultBranch: settings.DefaultBranch, Protected: protection.Protected, Admin: settings.Permissions.Admin, PermissionNeedsAdmin: true}, nil
+}
+
+// permissionFresh is how long a permission stands. Forgejo cannot say that an
+// answer is unchanged.
+const permissionFresh = 5 * time.Minute
+
+func (f *Forge) Permission(ctx context.Context, repo forge.RepoRef, account forge.Account) (forge.Permission, error) {
+	return f.permissions.Of(ctx, repo, account)
+}
+
+// askPermission reads the one permission Forgejo gives an account on the whole
+// repository. Forgejo answers only an admin of the repository.
+func (f *Forge) askPermission(ctx context.Context, repo forge.RepoRef, login, _ string) (forge.PermissionAnswer, error) {
+	var found struct {
+		Permission string `json:"permission"`
+		User       user   `json:"user"`
+	}
+	err := f.client.do(ctx, http.MethodGet, repoPath(repo)+"/collaborators/"+url.PathEscape(login)+"/permission", nil, nil, &found)
+	if status(err) == http.StatusForbidden {
+		return forge.PermissionAnswer{}, forge.Classify(forge.Permanent, fmt.Errorf("only an admin of %s may ask what people may do there: make %s an admin of it on %s (%w)", repo.Path(), f.options.Handle, f.options.Host, err))
+	}
+	if err != nil {
+		return forge.PermissionAnswer{}, err
+	}
+	answer := forge.PermissionAnswer{Permission: forge.Permission(found.Permission), AccountID: found.User.id()}
+	switch answer.Permission {
+	case "owner":
+		answer.Permission = forge.PermissionAdmin
+	case forge.PermissionWrite:
+		return answer, f.writesMeanCode(ctx, repo)
+	}
+	return answer, nil
+}
+
+// writesMeanCode is an error when an account Forgejo says may write to repo
+// may have no access to its code. Forgejo gives a team the least of its
+// permissions that is not none, so a team that may write issues and not see
+// the code reads as write.
+func (f *Forge) writesMeanCode(ctx context.Context, repo forge.RepoRef) error {
+	var teams []struct {
+		Name       string            `json:"name"`
+		Permission string            `json:"permission"`
+		Units      map[string]string `json:"units_map"`
+	}
+	err := f.client.do(ctx, http.MethodGet, repoPath(repo)+"/teams", nil, nil, &teams)
+	// Only an organization's repository has teams.
+	if status(err) == http.StatusMethodNotAllowed {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, team := range teams {
+		if code := team.Units["repo.code"]; team.Permission == "write" && (code == "" || code == "none") {
+			return forge.Classify(forge.Permanent, fmt.Errorf("cannot tell who may write code to %s, because the team %s may write there without access to the code: give that team read access to code on %s", repo.Path(), team.Name, f.options.Host))
+		}
+	}
+	return nil
+}
+
+// status is the HTTP status Forgejo failed a request with, or 0.
+func status(err error) int {
+	var failure *apiError
+	if errors.As(err, &failure) {
+		return failure.Status
+	}
+	return 0
 }
 
 // Blobs reads the commit ref names, then each path's entry at that commit, so

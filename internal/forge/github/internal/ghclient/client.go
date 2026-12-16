@@ -734,18 +734,19 @@ func (c *Client) TokenScopes(ctx context.Context) ([]string, error) {
 
 // User reads the account that has login now. The caller checks the login.
 func (c *Client) User(ctx context.Context, login string) (forge.Account, error) {
-	return c.account(ctx, "users/"+url.PathEscape(login))
+	return c.account(ctx, "", "users/"+url.PathEscape(login))
 }
 
 // UserByID reads the account with a numeric ID, under the login it has now.
+// It uses the token for repository, or the process's own when that is empty.
 // The caller checks the ID.
-func (c *Client) UserByID(ctx context.Context, id string) (forge.Account, error) {
-	return c.account(ctx, "user/"+url.PathEscape(id))
+func (c *Client) UserByID(ctx context.Context, repository, id string) (forge.Account, error) {
+	return c.account(ctx, repository, "user/"+url.PathEscape(id))
 }
 
-func (c *Client) account(ctx context.Context, endpoint string) (forge.Account, error) {
+func (c *Client) account(ctx context.Context, repository, endpoint string) (forge.Account, error) {
 	const operation = "read account"
-	output, err := c.run(ctx, "", operation, nil, "api", "--method", "GET", endpoint)
+	output, err := c.run(ctx, repository, operation, nil, "api", "--method", "GET", endpoint)
 	if err != nil {
 		return forge.Account{}, err
 	}
@@ -757,6 +758,44 @@ func (c *Client) account(ctx context.Context, endpoint string) (forge.Account, e
 		return forge.Account{}, &Error{Kind: ErrorMalformed, Operation: operation, Detail: "the answer names no account"}
 	}
 	return found.neutral(), nil
+}
+
+// Permission reads what the account that has login now may do on a
+// repository. With an etag, it asks only whether the answer changed. GitHub
+// answers 404 for a login no one has. The caller checks the login.
+func (c *Client) Permission(ctx context.Context, repository, login, etag string) (forge.PermissionAnswer, error) {
+	const operation = "read permission"
+	if err := validRepository(repository); err != nil {
+		return forge.PermissionAnswer{}, err
+	}
+	args := []string{"api", "--method", "GET", "--include", "repos/" + repository + "/collaborators/" + url.PathEscape(login) + "/permission"}
+	if etag != "" {
+		args = append(args, "-H", "If-None-Match: "+etag)
+	}
+	output, err := c.run(ctx, repository, operation, nil, args...)
+	// gh fails on any answer but a 2xx.
+	if etag != "" && HTTPStatus(err) == http.StatusNotModified {
+		return forge.PermissionAnswer{Unchanged: true}, nil
+	}
+	if err != nil {
+		return forge.PermissionAnswer{}, err
+	}
+	headers, body, _ := bytes.Cut(output, []byte("\r\n\r\n"))
+	response, err := http.ReadResponse(bufio.NewReader(bytes.NewReader(append(headers, "\r\n\r\n"...))), nil)
+	if err != nil {
+		return forge.PermissionAnswer{}, &Error{Kind: ErrorMalformed, Operation: operation, Detail: "invalid response headers"}
+	}
+	defer response.Body.Close()
+	// role_name may be a custom role's, which says nothing of what it allows.
+	// permission is always one of GitHub's own four.
+	var found struct {
+		Permission string   `json:"permission"`
+		User       *account `json:"user"`
+	}
+	if err := decode(operation, body, &found); err != nil {
+		return forge.PermissionAnswer{}, err
+	}
+	return forge.PermissionAnswer{Permission: forge.Permission(found.Permission), AccountID: found.User.neutral().ID, ETag: response.Header.Get("ETag")}, nil
 }
 
 // Access is what a login may do on a repository and whether its default

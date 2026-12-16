@@ -59,6 +59,11 @@ type Forge interface {
 	// Access reads the repository's default branch, whether it is protected,
 	// and whether Jidoka's login administers it.
 	Access(ctx context.Context, repo RepoRef) (Access, error)
+	// Permission reads what an account may do to repo. The account is the one
+	// with account.ID; its Login may be an old one. An error means the forge
+	// gave no answer, never that the account may do nothing. An answer may be
+	// a few minutes old.
+	Permission(ctx context.Context, repo RepoRef, account Account) (Permission, error)
 	// Blobs reads the commit ref names, a branch or a commit, and the blob ID
 	// of each of paths that is a file there. A path with no file, such as a
 	// missing one or a directory, is left out of blobs.
@@ -244,6 +249,9 @@ type Access struct {
 	// Admin means the login can change settings, and so get around branch
 	// protection.
 	Admin bool
+	// PermissionNeedsAdmin means the forge tells what other people may do only
+	// to an admin, so Permission fails unless Admin is true.
+	PermissionNeedsAdmin bool
 }
 
 // Identity is the name and email runs commit as.

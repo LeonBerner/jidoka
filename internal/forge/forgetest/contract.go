@@ -34,6 +34,8 @@ type Host interface {
 	// AddAccount returns the new account's ID.
 	AddAccount(login string) string
 	RenameAccount(id, login string)
+	// SetPermission sets what the account with an ID may do on Repo.
+	SetPermission(id string, permission forge.Permission)
 	RefuseBranchDeletion(refusal string)
 	// FailLookups makes every lookup fail from now on, as a forge's gateway does.
 	FailLookups()
@@ -83,6 +85,7 @@ var cases = []struct {
 	{"ReviewCommentsReadReviewsTheDiffAndTheConversationOldestFirst", reviewComments},
 	{"PullCommitsNameTheirAuthors", pullCommits},
 	{"AccountByIDFollowsARename", accountRename},
+	{"PermissionIsTheAccountsAndNotTheLogins", permissions},
 	{"CommentsAndLabelsGoOnThePullRequest", commentsAndLabels},
 	{"PRURLLinksToThePullRequest", prURL},
 	{"StepEditsAPullRequest", stepEdits},
@@ -330,6 +333,43 @@ func accountRename(t *testing.T, h Host) {
 	}
 	if _, err := f.AccountByID(ctx, "octocat"); !errors.Is(err, forge.ErrNoAccount) {
 		t.Fatalf("AccountByID of a login = %v, want ErrNoAccount without asking the forge", err)
+	}
+}
+
+// Permission reads each level, follows a rename, and never gives an account
+// what the next owner of its login has. An outage is an error, not none.
+func permissions(t *testing.T, h Host) {
+	ctx, f := t.Context(), h.Forge()
+	want := func(id, login string, want forge.Permission) {
+		t.Helper()
+		if got, err := f.Permission(ctx, h.Repo(), forge.Account{ID: id, Login: login}); err != nil || got != want {
+			t.Errorf("Permission of %s = %q, %v; want %q", login, got, err, want)
+		}
+	}
+	for login, level := range map[string]forge.Permission{"ann": forge.PermissionRead, "ben": forge.PermissionWrite, "cat": forge.PermissionAdmin} {
+		id := h.AddAccount(login)
+		h.SetPermission(id, level)
+		want(id, login, level)
+	}
+	want(h.AddAccount("dan"), "dan", forge.PermissionNone)
+	want("999999999", "nobody", forge.PermissionNone)
+
+	renamed := h.AddAccount("eve")
+	h.SetPermission(renamed, forge.PermissionWrite)
+	h.RenameAccount(renamed, "eve-renamed")
+	want(renamed, "eve", forge.PermissionWrite)
+
+	replaced, taker := h.AddAccount("fay"), h.AddAccount("gus")
+	h.SetPermission(replaced, forge.PermissionRead)
+	h.SetPermission(taker, forge.PermissionAdmin)
+	h.RenameAccount(replaced, "fay-renamed")
+	h.RenameAccount(taker, "fay")
+	want(replaced, "fay", forge.PermissionRead)
+
+	late := h.AddAccount("hal")
+	h.FailLookups()
+	if got, err := f.Permission(ctx, h.Repo(), forge.Account{ID: late, Login: "hal"}); !forge.IsTransient(err) || got != "" {
+		t.Errorf("Permission while the forge fails = %q, %v; want a transient failure", got, err)
 	}
 }
 

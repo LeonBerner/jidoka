@@ -25,7 +25,8 @@ func newForgejoFixture(t *testing.T) (*fixture, *fakeforgejo.Server) {
 	github := fakegh.Install(t, testConfig().GitHub.Handle)
 	forgejo := fakeforgejo.New(t, "forgejo-token", fakeforgejo.User{Login: "jidoka", Email: "jidoka@forgejo.test"})
 	forgejo.AddRepo("owner", "app").Admin = true
-	forgejo.AddRepo("owner", "other")
+	forgejo.AddRepo("owner", "other").Admin = true
+	forgejo.AddRepo("owner", "writes")
 	cfg := testConfig()
 	cfg.Forges = []config.Forge{{Host: "forgejo.test", Kind: config.ForgeKindForgejo, Handle: "jidoka", Repositories: []string{"forgejo.test/owner/app"}, APIURL: forgejo.APIURL(), Token: "forgejo-token"}}
 	stores := openTestStores(t)
@@ -63,6 +64,10 @@ func TestSetupChecksEachForgejoAndItsRepositories(t *testing.T) {
 	if _, err := f.addProject(t, "forgejo.test/owner/missing"); codeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("adding a repository Forgejo does not have: err = %v", err)
 	}
+	// Forgejo tells what people may do only to an admin of the repository.
+	if _, err := f.addProject(t, "forgejo.test/owner/writes"); codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "Make jidoka an admin of owner/writes on forgejo.test.") {
+		t.Fatalf("adding a repository jidoka is no admin of: err = %v", err)
+	}
 	removed, err := f.removeProject(t, "forgejo.test/owner/other")
 	if err != nil || len(removed.Projects) != 1 {
 		t.Fatalf("setup = %v, err = %v", removed, err)
@@ -83,14 +88,20 @@ func TestSetupChecksEachForgejoAndItsRepositories(t *testing.T) {
 }
 
 func TestSettingsShowForgejoRepositoryAccess(t *testing.T) {
-	f, _ := newForgejoFixture(t)
+	f, forgejo := newForgejoFixture(t)
 	settings := f.githubSettings(t, false)
 	if len(settings.Repositories) != 1 {
 		t.Fatalf("repositories = %v", settings.Repositories)
 	}
 	access := settings.Repositories[0]
-	if access.Repository != "forgejo.test/owner/app" || access.DefaultBranch != "main" || access.Problem != "" || len(access.Warnings) != 2 || !strings.Contains(access.Warnings[0], "no branch protection") {
+	if access.Repository != "forgejo.test/owner/app" || access.DefaultBranch != "main" || access.Problem != "" || len(access.Warnings) != 1 || !strings.Contains(access.Warnings[0], "no branch protection") {
 		t.Fatalf("access = %v", access)
+	}
+	// The same repository with jidoka no admin of it.
+	forgejo.AddRepo("owner", "app")
+	access = f.githubSettings(t, true).Repositories[0]
+	if len(access.Warnings) != 2 || !strings.Contains(access.Warnings[1], "Make jidoka an admin of owner/app on forgejo.test.") {
+		t.Fatalf("access without admin = %v", access)
 	}
 }
 

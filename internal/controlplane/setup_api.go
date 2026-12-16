@@ -45,6 +45,16 @@ func (a setupAPI) AddProject(ctx context.Context, request *connect.Request[jidok
 	if err := s.projectReachable(ctx, app, repository, true); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
+	if ref.Host != forge.GitHubHost {
+		// projectReachable just read this access.
+		access, err := s.repoAccess(ctx, repository, false)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		}
+		if problem := permissionProblem(ref, access, s.handleOn(ref)); problem != "" {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New(problem))
+		}
+	}
 	caller, _ := principalFromContext(ctx)
 	if err := s.factoryStore.AddProject(ctx, repository, caller.Name); err != nil {
 		return nil, apiError(err)
@@ -186,13 +196,35 @@ func (a setupAPI) GetGitHubSettings(ctx context.Context, request *connect.Reques
 	return connect.NewResponse(response), nil
 }
 
-// repositoryAccess asks GitHub about one repository and says what to watch for.
+// permissionProblem says what to do when Jidoka's login cannot ask ref's forge
+// what people may do there, and is empty when it can.
+func permissionProblem(ref forge.RepoRef, access forge.Access, handle string) string {
+	if !access.PermissionNeedsAdmin || access.Admin {
+		return ""
+	}
+	return fmt.Sprintf("%s is not an admin of %s, and %s tells only an admin what people may do there. Make %s an admin of %s on %s.", handle, ref.Path(), ref.Host, handle, ref.Path(), ref.Host)
+}
+
+// handleOn is the login Jidoka works as on ref's forge.
+func (s *Server) handleOn(ref forge.RepoRef) string {
+	config := s.state().config
+	for _, entry := range config.Forges {
+		if entry.Host == ref.Host {
+			return entry.Handle
+		}
+	}
+	return config.GitHub.Handle
+}
+
+// repositoryAccess asks a repository's forge about it and says what to watch
+// for.
 func (s *Server) repositoryAccess(ctx context.Context, repository string, autoMerge, refresh bool) *jidokav1.RepositoryAccess {
 	view := &jidokav1.RepositoryAccess{Repository: repository}
 	access, err := s.repoAccess(ctx, repository, refresh)
+	ref, parseErr := forge.ParseRepo(repository)
 	if err != nil {
 		name := "its forge"
-		if ref, parseErr := forge.ParseRepo(repository); parseErr == nil {
+		if parseErr == nil {
 			name = ref.ForgeName()
 		}
 		view.Problem = "Jidoka could not read this repository from " + name + ": " + err.Error()
@@ -206,7 +238,10 @@ func (s *Server) repositoryAccess(ctx context.Context, repository string, autoMe
 		}
 		view.Warnings = append(view.Warnings, warning)
 	}
-	if access.Admin {
+	if problem := permissionProblem(ref, access, s.handleOn(ref)); problem != "" {
+		view.Warnings = append(view.Warnings, problem)
+	}
+	if access.Admin && !access.PermissionNeedsAdmin {
 		view.Warnings = append(view.Warnings, "The login is an admin here, so it can get around branch protection. Use a login with write access only.")
 	}
 	return view

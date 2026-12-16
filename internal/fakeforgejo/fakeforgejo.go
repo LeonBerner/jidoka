@@ -63,7 +63,14 @@ type Repo struct {
 	// pull requests read their commits from it.
 	Remote    string
 	Protected bool
-	Admin     bool
+	// Admin means the token's account is an admin of the repository.
+	Admin bool
+	// Permissions are what accounts may do here, by ID: read, write, admin or
+	// owner. An account has none until it is set.
+	Permissions map[int64]string
+	// Teams are the teams of the organization that owns the repository. A nil
+	// one means a person owns it.
+	Teams []Team
 	// MergeStyles are the merge styles the repository allows, such as
 	// "merge" and "squash".
 	MergeStyles []string
@@ -244,6 +251,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/users/{username}", s.getAccount)
 	mux.HandleFunc("GET /api/v1/users/search", s.searchAccounts)
 	handle("GET /api/v1/repos/{owner}/{repo}", s.getRepo)
+	handle("GET /api/v1/repos/{owner}/{repo}/collaborators/{username}/permission", s.getPermission)
+	handle("GET /api/v1/repos/{owner}/{repo}/teams", s.listTeams)
 	handle("GET /api/v1/repos/{owner}/{repo}/branches/{branch...}", s.getBranch)
 	handle("DELETE /api/v1/repos/{owner}/{repo}/branches/{branch...}", s.deleteBranch)
 	handle("GET /api/v1/repos/{owner}/{repo}/pulls", s.listPulls)
