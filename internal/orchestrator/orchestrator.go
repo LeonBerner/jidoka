@@ -34,8 +34,12 @@ type ApproveGate struct{ By, Reason, NextStep string }
 type DenyGate struct{ By, Reason string }
 
 // Rerun runs a job again on its branch: from the first step, or from FromStep
-// with the checkpoint its last failed run saved.
-type Rerun struct{ By, FromStep string }
+// with the checkpoint its last failed run saved. AllowHeldPush lets the push
+// through that the push guard held at FromStep.
+type Rerun struct {
+	By, FromStep  string
+	AllowHeldPush bool
+}
 
 // Reply adds a person's comments to a job for its next run, which sees them. A
 // job with no run going runs again at once. A run that is going goes on, and

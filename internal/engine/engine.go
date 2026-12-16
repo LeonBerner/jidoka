@@ -391,6 +391,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 	if hello.WarmWorkspaces && claim.Job.BaseSHA == "" {
 		warm = e.warmFor(ctx, claim.Run.ID, claim.Job.Repo)
 	}
+	guard := pipeline.PushGuard.Policy()
 	return &runnerv1.RunRequest{
 		RunID:          claim.Run.ID,
 		JobID:          claim.Job.ID,
@@ -417,6 +418,8 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 		ForgeToken:     access.token,
 		ResumeFromStep: claim.Run.ResumeFromStep,
 		Checkpoint:     checkpoint,
+		PushGuard:      &guard,
+		PushAllowedBy:  claim.Job.PushAllowedBy,
 		Warm:           warm,
 	}, nil
 }
@@ -528,6 +531,11 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 			return fmt.Errorf("%w: %v", ErrInvalidCompletion, err)
 		}
 	}
+	if completion.PushHeld != nil {
+		if err := completion.PushHeld.Validate(); err != nil {
+			return fmt.Errorf("%w: %v", ErrInvalidCompletion, err)
+		}
+	}
 	for _, trig := range completion.Triggers {
 		if strings.TrimSpace(trig.Step) == "" || strings.TrimSpace(trig.Pipeline) == "" {
 			return fmt.Errorf("%w: trigger step and pipeline are required", ErrInvalidCompletion)
@@ -629,6 +637,9 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 		}
 	}
 	ended := jobs.RunEnded{Report: report, Reason: reason, PatchSaved: len(completion.Patch) > 0, Reviews: reviews, Retry: e.retryPolicies(runFac, loadedJob.Agent)}
+	if runStatus == runs.Failed && completion.PushHeld != nil {
+		ended.PushHeld = &jobs.PushHeld{Step: failedStep, Findings: completion.PushHeld.Findings}
+	}
 	if runStatus == runs.Waiting {
 		ended.Gate = &jobs.Pause{Step: gateStepName, Details: completion.GateDetails}
 		if gate != nil {

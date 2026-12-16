@@ -1,0 +1,134 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/ship"
+)
+
+// pushWorkspace is a step's environment on a job's branch that adds body at
+// path, and returns the control directory and the remote.
+func pushWorkspace(t *testing.T, path, body string) (control, remote string) {
+	t.Helper()
+	root := t.TempDir()
+	remote = filepath.Join(root, "origin.git")
+	runGitCLI(t, root, "init", "--quiet", "--bare", "--initial-branch=main", remote)
+	work := filepath.Join(root, "work")
+	runGitCLI(t, root, "init", "--quiet", "--initial-branch=main", work)
+	runGitCLI(t, work, "commit", "--quiet", "--allow-empty", "-m", "Start")
+	runGitCLI(t, work, "remote", "add", "origin", remote)
+	runGitCLI(t, work, "push", "--quiet", "origin", "main")
+	runGitCLI(t, work, "switch", "--quiet", "-c", "jidoka/j_1")
+	if err := os.MkdirAll(filepath.Dir(filepath.Join(work, path)), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(work, path), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	runGitCLI(t, work, "add", ".")
+	runGitCLI(t, work, "commit", "--quiet", "-m", "Work")
+	t.Chdir(work)
+	control = t.TempDir()
+	for name, value := range map[string]string{
+		"JIDOKA_DIR": control, "JIDOKA_BASE_REF": "origin/main", "GH_TOKEN": "forge-token-0123456789", "MY_API_KEY": "not-a-known-shape-0123456789",
+		runnerv1.SecretNamesEnv: "MY_API_KEY", runnerv1.PushGuardEnv: "", runnerv1.PushAllowedByEnv: "",
+	} {
+		t.Setenv(name, value)
+	}
+	return control, remote
+}
+
+func push(t *testing.T) (code int, stdout, stderr string) {
+	t.Helper()
+	var out, errs bytes.Buffer
+	code = Execute(t.Context(), []string{"push"}, strings.NewReader(""), &out, &errs, "test")
+	return code, out.String(), errs.String()
+}
+
+func setPolicy(t *testing.T, change func(*runnerv1.PushGuard)) {
+	t.Helper()
+	policy := ship.DefaultPushGuard()
+	change(&policy)
+	body, err := json.Marshal(policy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(runnerv1.PushGuardEnv, string(body))
+}
+
+func TestPushHoldsAStepsOwnSecretAndEndsOnTheFindings(t *testing.T) {
+	control, remote := pushWorkspace(t, "dev.env", "A=1\nKEY=not-a-known-shape-0123456789\n")
+	code, stdout, stderr := push(t)
+	lines := strings.Split(strings.TrimSpace(stderr), "\n")
+	if last := lines[len(lines)-1]; code == 0 || !strings.HasSuffix(last, "Push held: adds what looks like the value of MY_API_KEY at dev.env:2") {
+		t.Fatalf("code = %d, stderr = %q", code, stderr)
+	}
+	if strings.Contains(stdout+stderr, "not-a-known-shape") {
+		t.Errorf("the output shows the secret:\n%s%s", stdout, stderr)
+	}
+	for _, name := range []string{runnerv1.PatchFile, runnerv1.PushHeldFile} {
+		if _, err := os.Stat(filepath.Join(control, name)); err != nil {
+			t.Error(err)
+		}
+	}
+	if heads, err := os.ReadDir(filepath.Join(remote, "refs", "heads")); err != nil || len(heads) != 1 {
+		t.Errorf("the remote's branches = %v, %v", heads, err)
+	}
+}
+
+func TestPushAllowedByAPersonGoesThrough(t *testing.T) {
+	control, remote := pushWorkspace(t, ".github/workflows/ci.yml", "on: push\n")
+	t.Setenv(runnerv1.PushAllowedByEnv, "ana")
+	code, stdout, stderr := push(t)
+	if code != 0 || !strings.Contains(stdout, "changes protected path .github/workflows/ci.yml\nAllowed by ana\n") {
+		t.Fatalf("code = %d, stdout = %s, stderr = %s", code, stdout, stderr)
+	}
+	if _, err := os.Stat(filepath.Join(remote, "refs", "heads", "jidoka", "j_1")); err != nil {
+		t.Error(err)
+	}
+	if _, err := os.Stat(filepath.Join(control, runnerv1.PushHeldFile)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("push-held.json: %v", err)
+	}
+}
+
+func TestPushRunsThePipelinesScannerWithoutTheForgeToken(t *testing.T) {
+	for _, test := range []struct {
+		name, scanner, finding string
+	}{
+		{"passes", `grep -q '^+hello' && test -z "$GH_TOKEN" && test "$JIDOKA_BASE_REF" = origin/main`, ""},
+		{"passes without reading the patch", "true", ""},
+		{"finds something", `echo "found $MY_API_KEY"; exit 1`, "exit status 1"},
+		{"is not installed", "no-such-scanner --stdin", "exit status 127"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			pushWorkspace(t, "notes.txt", "hello\n"+strings.Repeat("line\n", 50_000))
+			setPolicy(t, func(policy *runnerv1.PushGuard) { policy.Scanner = test.scanner })
+			code, stdout, stderr := push(t)
+			if held := strings.Contains(stderr, "Push held: does not pass the scanner ("+test.finding); (code != 0) != (test.finding != "") || held != (test.finding != "") {
+				t.Fatalf("code = %d, stdout = %s, stderr = %s", code, stdout, stderr)
+			}
+			if test.name == "finds something" && !strings.Contains(stdout, "found ***") {
+				t.Errorf("stdout = %q, want the scanner's output, masked", stdout)
+			}
+		})
+	}
+}
+
+// A policy that cannot be read must not turn into no policy.
+func TestPushFailsOnAPolicyItCannotRead(t *testing.T) {
+	_, remote := pushWorkspace(t, "notes.txt", "hello\n")
+	t.Setenv(runnerv1.PushGuardEnv, "{")
+	if code, _, stderr := push(t); code == 0 || !strings.Contains(stderr, runnerv1.PushGuardEnv) {
+		t.Fatalf("code = %d, stderr = %s", code, stderr)
+	}
+	if _, err := os.Stat(filepath.Join(remote, "refs", "heads", "jidoka")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the branch was pushed: %v", err)
+	}
+}

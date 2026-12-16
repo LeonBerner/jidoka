@@ -116,6 +116,14 @@ working | run ended: step failed | -> working
     do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","outcome":"failed","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
     do  report "failed: Lint failed."
     do  post "Lint failed. Retry 1 of 2 starts in 1m."
+working | run ended: push held, patch saved | -> failed
+    set PushHeld = "{publish [changes protected path go.mod]}"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","push_held":{"step":"publish","findings":["changes protected path go.mod"]}}
+    do  post "Push held: changes protected path go.mod. The change is saved as a patch: download it from the job page and apply it with git am."
+    do  drop checkpoints but this run's
+    do  notify failed
+    do  tell failed "Push held: changes protected path go.mod. The change is saved as a patch: download it from the job page and apply it with git am."
 working | run ended: timed out | -> working
     set Retried = {run_failed:1}
     set RetryAt = 2026-01-02T12:01:00Z
@@ -166,6 +174,8 @@ working | cancel | -> cancelled
 working | run again | illegal: the job is still running
 working | run again from a step | illegal: the job is still running
 working | run again from a step, no checkpoint | illegal: the job is still running
+working | run again from a step, allowing the held push | illegal: the job is still running
+working | run again from another step, allowing the held push | illegal: the job is still running
 working | run again, still busy | illegal: the job is still running
 working | pull request seen open | illegal: the job changed since it was listed
 working | pull request seen merged | illegal: the job changed since it was listed
@@ -296,6 +306,14 @@ working (automation) | run ended: step failed | -> working
     do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","outcome":"failed","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
     do  report "failed: Lint failed."
     do  post "Lint failed. Retry 1 of 2 starts in 1m."
+working (automation) | run ended: push held, patch saved | -> failed
+    set PushHeld = "{publish [changes protected path go.mod]}"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","push_held":{"step":"publish","findings":["changes protected path go.mod"]}}
+    do  post "Push held: changes protected path go.mod. The change is saved as a patch: download it from the job page and apply it with git am."
+    do  drop checkpoints but this run's
+    do  notify failed
+    do  tell failed "Push held: changes protected path go.mod. The change is saved as a patch: download it from the job page and apply it with git am."
 working (automation) | run ended: timed out | -> working
     set Retried = {run_failed:1}
     set RetryAt = 2026-01-02T12:01:00Z
@@ -346,6 +364,8 @@ working (automation) | cancel | -> cancelled
 working (automation) | run again | illegal: the job is still running
 working (automation) | run again from a step | illegal: the job is still running
 working (automation) | run again from a step, no checkpoint | illegal: the job is still running
+working (automation) | run again from a step, allowing the held push | illegal: the job is still running
+working (automation) | run again from another step, allowing the held push | illegal: the job is still running
 working (automation) | run again, still busy | illegal: the job is still running
 working (automation) | pull request seen open | illegal: the job changed since it was listed
 working (automation) | pull request seen merged | illegal: the job changed since it was listed
@@ -498,6 +518,16 @@ working (retries used up) | run ended: step failed | -> failed
     do  drop checkpoints but this run's
     do  notify failed
     do  tell failed "Lint failed."
+working (retries used up) | run ended: push held, patch saved | -> failed
+    set RetryAt = nil
+    set PushHeld = "{publish [changes protected path go.mod]}"
+    set HoldsPlace = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","push_held":{"step":"publish","findings":["changes protected path go.mod"]}}
+    do  post "Push held: changes protected path go.mod. The change is saved as a patch: download it from the job page and apply it with git am."
+    do  drop checkpoints but this run's
+    do  notify failed
+    do  tell failed "Push held: changes protected path go.mod. The change is saved as a patch: download it from the job page and apply it with git am."
 working (retries used up) | run ended: timed out | -> failed
     set RetryAt = nil
     set HoldsPlace = "false"
@@ -563,6 +593,8 @@ working (retries used up) | cancel | -> cancelled
 working (retries used up) | run again | illegal: the job is still running
 working (retries used up) | run again from a step | illegal: the job is still running
 working (retries used up) | run again from a step, no checkpoint | illegal: the job is still running
+working (retries used up) | run again from a step, allowing the held push | illegal: the job is still running
+working (retries used up) | run again from another step, allowing the held push | illegal: the job is still running
 working (retries used up) | run again, still busy | illegal: the job is still running
 working (retries used up) | pull request seen open | illegal: the job changed since it was listed
 working (retries used up) | pull request seen merged | illegal: the job changed since it was listed
@@ -688,6 +720,13 @@ working (replied) | run ended: step failed | -> working
     do  report "failed: Lint failed."
     do  post "Lint failed."
     do  drop checkpoints but this run's
+working (replied) | run ended: push held, patch saved | -> working
+    set Retried = {}
+    set Replied = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","push_held":{"step":"publish","findings":["changes protected path go.mod"]}}
+    do  post "Push held: changes protected path go.mod. The change is saved as a patch: download it from the job page and apply it with git am."
+    do  drop checkpoints but this run's
 working (replied) | run ended: timed out | -> working
     set Retried = {}
     set Replied = "false"
@@ -745,6 +784,8 @@ working (replied) | cancel | -> cancelled
 working (replied) | run again | illegal: the job is still running
 working (replied) | run again from a step | illegal: the job is still running
 working (replied) | run again from a step, no checkpoint | illegal: the job is still running
+working (replied) | run again from a step, allowing the held push | illegal: the job is still running
+working (replied) | run again from another step, allowing the held push | illegal: the job is still running
 working (replied) | run again, still busy | illegal: the job is still running
 working (replied) | pull request seen open | illegal: the job changed since it was listed
 working (replied) | pull request seen merged | illegal: the job changed since it was listed
@@ -859,6 +900,13 @@ working (replied, merge gate run next) | run ended: step failed | -> working
     do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","outcome":"failed","pr_number":7}
     do  report "failed: Lint failed."
     do  post "Lint failed. Retry 1 of 2 starts in 1m."
+working (replied, merge gate run next) | run ended: push held, patch saved | -> working
+    set MergeGateHead = ""
+    set Replied = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","pr_number":7,"push_held":{"step":"publish","findings":["changes protected path go.mod"]}}
+    do  post "Push held: changes protected path go.mod. The change is saved as a patch: download it from the job page and apply it with git am."
+    do  drop checkpoints but this run's
 working (replied, merge gate run next) | run ended: timed out | -> working
     set MergeGateHead = ""
     set Replied = "false"
@@ -916,6 +964,8 @@ working (replied, merge gate run next) | cancel | -> cancelled
 working (replied, merge gate run next) | run again | illegal: the job is still running
 working (replied, merge gate run next) | run again from a step | illegal: the job is still running
 working (replied, merge gate run next) | run again from a step, no checkpoint | illegal: the job is still running
+working (replied, merge gate run next) | run again from a step, allowing the held push | illegal: the job is still running
+working (replied, merge gate run next) | run again from another step, allowing the held push | illegal: the job is still running
 working (replied, merge gate run next) | run again, still busy | illegal: the job is still running
 working (replied, merge gate run next) | pull request seen open | illegal: the job changed since it was listed
 working (replied, merge gate run next) | pull request seen merged | illegal: the job changed since it was listed
@@ -950,6 +1000,7 @@ waiting | run ended: no change, pull request merged | illegal: the job is not wo
 waiting | run ended: reported failed, patch saved | illegal: the job is not working
 waiting | run ended: no report | illegal: the job is not working
 waiting | run ended: step failed | illegal: the job is not working
+waiting | run ended: push held, patch saved | illegal: the job is not working
 waiting | run ended: timed out | illegal: the job is not working
 waiting | run ended: refused | illegal: the job is not working
 waiting | cannot run | illegal: the job is not working
@@ -1004,6 +1055,8 @@ waiting | cancel | -> cancelled
 waiting | run again | illegal: the job is still running
 waiting | run again from a step | illegal: the job is still running
 waiting | run again from a step, no checkpoint | illegal: the job is still running
+waiting | run again from a step, allowing the held push | illegal: the job is still running
+waiting | run again from another step, allowing the held push | illegal: the job is still running
 waiting | run again, still busy | illegal: the job is still running
 waiting | pull request seen open | illegal: the job changed since it was listed
 waiting | pull request seen merged | illegal: the job changed since it was listed
@@ -1032,6 +1085,7 @@ pr_ready | run ended: no change, pull request merged | illegal: the job is not w
 pr_ready | run ended: reported failed, patch saved | illegal: the job is not working
 pr_ready | run ended: no report | illegal: the job is not working
 pr_ready | run ended: step failed | illegal: the job is not working
+pr_ready | run ended: push held, patch saved | illegal: the job is not working
 pr_ready | run ended: timed out | illegal: the job is not working
 pr_ready | run ended: refused | illegal: the job is not working
 pr_ready | cannot run | illegal: the job is not working
@@ -1090,6 +1144,8 @@ pr_ready | run again from a step | -> working
     do  record rerun by ana
     do  tell started
 pr_ready | run again from a step, no checkpoint | illegal: no saved checkpoint is available to resume from
+pr_ready | run again from a step, allowing the held push | illegal: no push was held at that step, so there is none to allow
+pr_ready | run again from another step, allowing the held push | illegal: no push was held at that step, so there is none to allow
 pr_ready | run again, still busy | illegal: the job is still running
 pr_ready | pull request seen open | -> pr_ready
     set PRNumber = "8"
@@ -1177,6 +1233,7 @@ done | run ended: no change, pull request merged | illegal: the job is not worki
 done | run ended: reported failed, patch saved | illegal: the job is not working
 done | run ended: no report | illegal: the job is not working
 done | run ended: step failed | illegal: the job is not working
+done | run ended: push held, patch saved | illegal: the job is not working
 done | run ended: timed out | illegal: the job is not working
 done | run ended: refused | illegal: the job is not working
 done | cannot run | illegal: the job is not working
@@ -1229,6 +1286,8 @@ done | run again from a step | -> working
     do  record rerun by ana
     do  tell started
 done | run again from a step, no checkpoint | illegal: no saved checkpoint is available to resume from
+done | run again from a step, allowing the held push | illegal: no push was held at that step, so there is none to allow
+done | run again from another step, allowing the held push | illegal: no push was held at that step, so there is none to allow
 done | run again, still busy | illegal: the job is still running
 done | pull request seen open | illegal: the job changed since it was listed
 done | pull request seen merged | illegal: the job changed since it was listed
@@ -1263,6 +1322,7 @@ failed | run ended: no change, pull request merged | illegal: the job is not wor
 failed | run ended: reported failed, patch saved | illegal: the job is not working
 failed | run ended: no report | illegal: the job is not working
 failed | run ended: step failed | illegal: the job is not working
+failed | run ended: push held, patch saved | illegal: the job is not working
 failed | run ended: timed out | illegal: the job is not working
 failed | run ended: refused | illegal: the job is not working
 failed | cannot run | illegal: the job is not working
@@ -1300,6 +1360,8 @@ failed | run again from a step | -> working
     do  record rerun by ana
     do  tell started
 failed | run again from a step, no checkpoint | illegal: no saved checkpoint is available to resume from
+failed | run again from a step, allowing the held push | illegal: no push was held at that step, so there is none to allow
+failed | run again from another step, allowing the held push | illegal: no push was held at that step, so there is none to allow
 failed | run again, still busy | illegal: the job is still running
 failed | pull request seen open | -> failed
     set PRNumber = "8"
@@ -1339,6 +1401,339 @@ failed | merged by a person | -> failed
     do  comment on the pull request "Merged from Jidoka by ana."
 failed | merged by a person, another pull request | illegal: the pull request is not the job's
 
+## failed (push held)
+failed (push held) | run started | illegal: the job is not working
+failed (push held) | run ended: runner lost | illegal: the job is not working
+failed (push held) | run ended: waiting at a gate with a timeout | illegal: the job is not working
+failed (push held) | run ended: waiting at a gate without a timeout | illegal: the job is not working
+failed (push held) | run ended: pull request ready and open | illegal: the job is not working
+failed (push held) | run ended: pull request for the merge gate run | illegal: the job is not working
+failed (push held) | run ended: pull request ready but none open | illegal: the job is not working
+failed (push held) | run ended: no change | illegal: the job is not working
+failed (push held) | run ended: no change, pull request left open | illegal: the job is not working
+failed (push held) | run ended: no change, pull request merged | illegal: the job is not working
+failed (push held) | run ended: reported failed, patch saved | illegal: the job is not working
+failed (push held) | run ended: no report | illegal: the job is not working
+failed (push held) | run ended: step failed | illegal: the job is not working
+failed (push held) | run ended: push held, patch saved | illegal: the job is not working
+failed (push held) | run ended: timed out | illegal: the job is not working
+failed (push held) | run ended: refused | illegal: the job is not working
+failed (push held) | cannot run | illegal: the job is not working
+failed (push held) | queue timed out | illegal: the job is not working
+failed (push held) | reply | -> working
+    set PushHeld = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.run_again by ana {"from":"failed","to":"working","touch":"reply"}
+    do  note from ana "Also fix the docs."
+    do  record reply by ana
+    do  tell started
+failed (push held) | reply, still busy | illegal: the job is still running
+failed (push held) | gate approved | illegal: the job is not waiting at a gate
+failed (push held) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
+failed (push held) | gate denied | illegal: the job is not waiting at a gate
+failed (push held) | gate timed out | illegal: the job is not waiting at a gate
+failed (push held) | cancel | illegal: the job has ended
+failed (push held) | run again | -> working
+    set PushHeld = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.run_again by ana {"from":"failed","to":"working","touch":"rerun"}
+    do  note from ana "Run the job again."
+    do  record rerun by ana
+    do  tell started
+failed (push held) | run again from a step | -> working
+    set ResumeFromStep = "test"
+    set ResumeCheckpointRun = "run_1"
+    set PushHeld = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.run_again by ana {"from":"failed","to":"working","touch":"rerun","from_step":"test"}
+    do  note from ana "Retry from step test."
+    do  record rerun by ana
+    do  tell started
+failed (push held) | run again from a step, no checkpoint | illegal: no saved checkpoint is available to resume from
+failed (push held) | run again from a step, allowing the held push | -> working
+    set ResumeFromStep = "publish"
+    set ResumeCheckpointRun = "run_1"
+    set PushHeld = nil
+    set PushAllowedBy = "ana"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.run_again by ana {"from":"failed","to":"working","touch":"rerun","from_step":"publish","allowed_push":true}
+    do  record rerun by ana
+    do  tell started
+failed (push held) | run again from another step, allowing the held push | illegal: no push was held at that step, so there is none to allow
+failed (push held) | run again, still busy | illegal: the job is still running
+failed (push held) | pull request seen open | -> failed
+    set PRNumber = "8"
+    set PRState = "open"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set PROpenedAt = 2026-01-02T10:01:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"failed","to":"failed","number":8,"state":"open"}
+    do  tell pr
+failed (push held) | pull request seen merged | -> done
+    set PRNumber = "7"
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set MergedAt = 2026-01-02T12:00:00Z
+    set Reviews = {Count:2 First:nil}
+    set PushHeld = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"failed","to":"done","number":7,"state":"merged"}
+    do  drop checkpoints
+    do  start on_merge jobs
+    do  tell pr
+    do  tell merged
+failed (push held) | pull request seen closed | -> failed
+    set PRNumber = "7"
+    set PRState = "closed"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"failed","to":"failed","number":7,"state":"closed"}
+    do  tell pr
+    do  tell closed
+failed (push held) | pull request seen, job changed since listed | illegal: the job changed since it was listed
+failed (push held) | checks seen merged | illegal: the job changed since it was listed
+failed (push held) | checks seen failed | illegal: the job changed since it was listed
+failed (push held) | checks seen still running | illegal: the job changed since it was listed
+failed (push held) | checks seen unchanged | illegal: the job changed since it was listed
+failed (push held) | steward requeue | illegal: the job changed since it was listed
+failed (push held) | steward requeue, retries used up | illegal: the job changed since it was listed
+failed (push held) | merged by a person | illegal: the pull request is not the job's
+failed (push held) | merged by a person, another pull request | illegal: the pull request is not the job's
+
+## working (push allowed)
+working (push allowed) | run started | -> working
+    set HoldsPlace = "true"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.started by jidoka {"from":"working","to":"working","run":"run_1"}
+working (push allowed) | run ended: runner lost | -> working
+    set Retried = {runner_lost:1}
+    set RetryAt = 2026-01-02T12:00:10Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"interrupted","retry":1,"retry_at":"2026-01-02T12:00:10Z"}
+working (push allowed) | run ended: waiting at a gate with a timeout | -> waiting
+    set Gate = {Step:"approve" Message:"Check the plan." Details:"plan.md" WaitingSince:2026-01-02T12:00:00Z TimeoutAt:2026-01-02T13:00:00Z}
+    set RemainingTimeoutMillis = "300000"
+    set ResumeFromStep = ""
+    set ResumeCheckpointRun = ""
+    set PushAllowedBy = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve","message":"Check the plan.","timeout_at":"2026-01-02T13:00:00Z"}}
+    do  drop checkpoints but this run's
+    do  notify gate
+    do  tell gate "Check the plan."
+working (push allowed) | run ended: waiting at a gate without a timeout | -> waiting
+    set Gate = {Step:"approve" WaitingSince:2026-01-02T12:00:00Z}
+    set ResumeFromStep = ""
+    set ResumeCheckpointRun = ""
+    set PushAllowedBy = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve"}}
+    do  drop checkpoints but this run's
+    do  notify gate
+    do  tell gate
+working (push allowed) | run ended: pull request ready and open | -> pr_ready
+    set PRNumber = "7"
+    set PRState = "open"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set PROpenedAt = 2026-01-02T10:00:00Z
+    set Shipping = "watch-2"
+    set MergeGateDecision = "approve"
+    set MergeGateRisk = "low"
+    set MergeGateReason = "small"
+    set ResumeFromStep = ""
+    set ResumeCheckpointRun = ""
+    set PushAllowedBy = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"pr_ready","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate":{"decision":"approve","risk":"low","reason":"small"}}
+    do  report "pr_ready: Opened a fix."
+    do  post "Opened a PR: https://forge.test/pr/7"
+    do  drop checkpoints
+    do  tell pr
+working (push allowed) | run ended: pull request for the merge gate run | -> working
+    set PRNumber = "7"
+    set PROpenedAt = 2026-01-02T10:00:00Z
+    set ResumeFromStep = ""
+    set ResumeCheckpointRun = ""
+    set PushAllowedBy = ""
+    set MergeGateHead = "abc123"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate_head":"abc123"}
+    do  report "pr_ready: Opened a fix."
+    do  post "Opened a PR: https://forge.test/pr/7"
+    do  drop checkpoints
+    do  tell pr
+working (push allowed) | run ended: pull request ready but none open | -> failed
+    set ResumeFromStep = ""
+    set ResumeCheckpointRun = ""
+    set PushAllowedBy = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"succeeded","outcome":"pr_ready"}
+    do  report "pr_ready: Opened a fix."
+    do  post "Reported a PR but none is open for this branch."
+    do  drop checkpoints
+    do  notify failed
+    do  tell failed "Reported a PR but none is open for this branch."
+working (push allowed) | run ended: no change | -> done
+    set ResumeFromStep = ""
+    set ResumeCheckpointRun = ""
+    set PushAllowedBy = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change"}
+    do  report "no_change: Nothing to do."
+    do  post "Nothing to do."
+    do  drop checkpoints
+    do  tell finished "Nothing to do."
+working (push allowed) | run ended: no change, pull request left open | -> pr_ready
+    set PRNumber = "7"
+    set PRState = "open"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set PROpenedAt = 2026-01-02T10:00:00Z
+    set ResumeFromStep = ""
+    set ResumeCheckpointRun = ""
+    set PushAllowedBy = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"pr_ready","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
+    do  report "pr_ready: Left it for review."
+    do  post "Left it for review."
+    do  drop checkpoints
+    do  notify pr_ready
+    do  tell pr
+working (push allowed) | run ended: no change, pull request merged | -> done
+    set PRNumber = "7"
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set PROpenedAt = 2026-01-02T10:00:00Z
+    set MergedAt = 2026-01-02T11:00:00Z
+    set Reviews = {Count:1 First:2026-01-02T10:30:00Z}
+    set ResumeFromStep = ""
+    set ResumeCheckpointRun = ""
+    set PushAllowedBy = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
+    do  report "merged: Merged it."
+    do  post "Merged it."
+    do  drop checkpoints
+    do  start triggered jobs
+    do  start on_merge jobs
+    do  tell pr
+    do  tell merged
+working (push allowed) | run ended: reported failed, patch saved | -> failed
+    set ResumeFromStep = ""
+    set ResumeCheckpointRun = ""
+    set PushAllowedBy = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"succeeded","outcome":"failed"}
+    do  report "failed: Tests fail"
+    do  post "Tests fail. The change is saved as a patch: download it from the job page and apply it with git am."
+    do  drop checkpoints
+    do  notify failed
+    do  tell failed "Tests fail. The change is saved as a patch: download it from the job page and apply it with git am."
+working (push allowed) | run ended: no report | -> failed
+    set ResumeFromStep = ""
+    set ResumeCheckpointRun = ""
+    set PushAllowedBy = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"succeeded"}
+    do  post "The run ended without a report: result.json is missing"
+    do  drop checkpoints
+    do  notify failed
+    do  tell failed "The run ended without a report: result.json is missing"
+working (push allowed) | run ended: step failed | -> working
+    set Retried = {run_failed:1}
+    set RetryAt = 2026-01-02T12:01:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","outcome":"failed","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
+    do  report "failed: Lint failed."
+    do  post "Lint failed. Retry 1 of 2 starts in 1m."
+working (push allowed) | run ended: push held, patch saved | -> failed
+    set ResumeFromStep = ""
+    set ResumeCheckpointRun = ""
+    set PushHeld = "{publish [changes protected path go.mod]}"
+    set PushAllowedBy = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","push_held":{"step":"publish","findings":["changes protected path go.mod"]}}
+    do  post "Push held: changes protected path go.mod. The change is saved as a patch: download it from the job page and apply it with git am."
+    do  drop checkpoints but this run's
+    do  notify failed
+    do  tell failed "Push held: changes protected path go.mod. The change is saved as a patch: download it from the job page and apply it with git am."
+working (push allowed) | run ended: timed out | -> working
+    set Retried = {run_failed:1}
+    set RetryAt = 2026-01-02T12:01:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"timed_out","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
+    do  post "The run ended without a report: timed_out. Retry 1 of 2 starts in 1m."
+working (push allowed) | run ended: refused | -> failed
+    set ResumeFromStep = ""
+    set ResumeCheckpointRun = ""
+    set PushAllowedBy = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","refused":"Jidoka could not load the saved checkpoint for this run."}
+    do  post "Jidoka could not load the saved checkpoint for this run."
+    do  drop checkpoints but this run's
+    do  notify failed
+    do  tell failed "Jidoka could not load the saved checkpoint for this run."
+working (push allowed) | cannot run | -> failed
+    set ResumeFromStep = ""
+    set ResumeCheckpointRun = ""
+    set PushAllowedBy = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.cannot_run by jidoka {"from":"working","to":"failed","reason":"Pipeline \"fix\" is not in the factory."}
+    do  post "Pipeline \"fix\" is not in the factory."
+    do  notify failed
+    do  tell failed "Pipeline \"fix\" is not in the factory."
+working (push allowed) | queue timed out | -> failed
+    set ResumeFromStep = ""
+    set ResumeCheckpointRun = ""
+    set PushAllowedBy = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append queue.timed_out by jidoka {"from":"working","to":"failed","run":"run_2","reason":"no online runner has label gpu"}
+    do  post "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
+    do  notify failed
+    do  tell failed "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
+working (push allowed) | reply | -> working
+    set Replied = "true"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append input.added by ana {"from":"working","to":"working","kind":"reply"}
+    do  note from ana "Also fix the docs."
+    do  record reply by ana
+working (push allowed) | reply, still busy | -> working
+    set Replied = "true"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append input.added by ana {"from":"working","to":"working","kind":"reply"}
+    do  note from ana "Also fix the docs."
+    do  record reply by ana
+working (push allowed) | gate approved | illegal: the job is not waiting at a gate
+working (push allowed) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
+working (push allowed) | gate denied | illegal: the job is not waiting at a gate
+working (push allowed) | gate timed out | illegal: the job is not waiting at a gate
+working (push allowed) | cancel | -> cancelled
+    set ResumeFromStep = ""
+    set ResumeCheckpointRun = ""
+    set PushAllowedBy = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.cancelled by ana {"from":"working","to":"cancelled"}
+    do  stop runs
+    do  post "Cancelled by ana"
+    do  drop checkpoints
+working (push allowed) | run again | illegal: the job is still running
+working (push allowed) | run again from a step | illegal: the job is still running
+working (push allowed) | run again from a step, no checkpoint | illegal: the job is still running
+working (push allowed) | run again from a step, allowing the held push | illegal: the job is still running
+working (push allowed) | run again from another step, allowing the held push | illegal: the job is still running
+working (push allowed) | run again, still busy | illegal: the job is still running
+working (push allowed) | pull request seen open | illegal: the job changed since it was listed
+working (push allowed) | pull request seen merged | illegal: the job changed since it was listed
+working (push allowed) | pull request seen closed | illegal: the job changed since it was listed
+working (push allowed) | pull request seen, job changed since listed | illegal: the job changed since it was listed
+working (push allowed) | checks seen merged | illegal: the job changed since it was listed
+working (push allowed) | checks seen failed | illegal: the job changed since it was listed
+working (push allowed) | checks seen still running | illegal: the job changed since it was listed
+working (push allowed) | checks seen unchanged | illegal: the job changed since it was listed
+working (push allowed) | steward requeue | illegal: the job changed since it was listed
+working (push allowed) | steward requeue, retries used up | illegal: the job changed since it was listed
+working (push allowed) | merged by a person | illegal: the pull request is not the job's
+working (push allowed) | merged by a person, another pull request | illegal: the pull request is not the job's
+
 ## cancelled
 cancelled | run started | illegal: the job is not working
 cancelled | run ended: runner lost | illegal: the job is not working
@@ -1353,6 +1748,7 @@ cancelled | run ended: no change, pull request merged | illegal: the job is not 
 cancelled | run ended: reported failed, patch saved | illegal: the job is not working
 cancelled | run ended: no report | illegal: the job is not working
 cancelled | run ended: step failed | illegal: the job is not working
+cancelled | run ended: push held, patch saved | illegal: the job is not working
 cancelled | run ended: timed out | illegal: the job is not working
 cancelled | run ended: refused | illegal: the job is not working
 cancelled | cannot run | illegal: the job is not working
@@ -1390,6 +1786,8 @@ cancelled | run again from a step | -> working
     do  record rerun by ana
     do  tell started
 cancelled | run again from a step, no checkpoint | illegal: no saved checkpoint is available to resume from
+cancelled | run again from a step, allowing the held push | illegal: no push was held at that step, so there is none to allow
+cancelled | run again from another step, allowing the held push | illegal: no push was held at that step, so there is none to allow
 cancelled | run again, still busy | illegal: the job is still running
 cancelled | pull request seen open | -> cancelled
     set PRNumber = "8"
@@ -1559,6 +1957,16 @@ working (traced) | run ended: step failed | -> working
     do  report "failed: Lint failed."
     do  post "Lint failed. Retry 1 of 2 starts in 1m."
     do  trace run run_2
+working (traced) | run ended: push held, patch saved | -> failed
+    set PushHeld = "{publish [changes protected path go.mod]}"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","push_held":{"step":"publish","findings":["changes protected path go.mod"]}}
+    do  post "Push held: changes protected path go.mod. The change is saved as a patch: download it from the job page and apply it with git am."
+    do  drop checkpoints but this run's
+    do  notify failed
+    do  tell failed "Push held: changes protected path go.mod. The change is saved as a patch: download it from the job page and apply it with git am."
+    do  trace run run_2
+    do  trace the job
 working (traced) | run ended: timed out | -> working
     set Retried = {run_failed:1}
     set RetryAt = 2026-01-02T12:01:00Z
@@ -1615,6 +2023,8 @@ working (traced) | cancel | -> cancelled
 working (traced) | run again | illegal: the job is still running
 working (traced) | run again from a step | illegal: the job is still running
 working (traced) | run again from a step, no checkpoint | illegal: the job is still running
+working (traced) | run again from a step, allowing the held push | illegal: the job is still running
+working (traced) | run again from another step, allowing the held push | illegal: the job is still running
 working (traced) | run again, still busy | illegal: the job is still running
 working (traced) | pull request seen open | illegal: the job changed since it was listed
 working (traced) | pull request seen merged | illegal: the job changed since it was listed
@@ -1643,6 +2053,7 @@ pr_ready (traced) | run ended: no change, pull request merged | illegal: the job
 pr_ready (traced) | run ended: reported failed, patch saved | illegal: the job is not working
 pr_ready (traced) | run ended: no report | illegal: the job is not working
 pr_ready (traced) | run ended: step failed | illegal: the job is not working
+pr_ready (traced) | run ended: push held, patch saved | illegal: the job is not working
 pr_ready (traced) | run ended: timed out | illegal: the job is not working
 pr_ready (traced) | run ended: refused | illegal: the job is not working
 pr_ready (traced) | cannot run | illegal: the job is not working
@@ -1690,6 +2101,8 @@ pr_ready (traced) | run again from a step | -> working
     do  record rerun by ana
     do  tell started
 pr_ready (traced) | run again from a step, no checkpoint | illegal: no saved checkpoint is available to resume from
+pr_ready (traced) | run again from a step, allowing the held push | illegal: no push was held at that step, so there is none to allow
+pr_ready (traced) | run again from another step, allowing the held push | illegal: no push was held at that step, so there is none to allow
 pr_ready (traced) | run again, still busy | illegal: the job is still running
 pr_ready (traced) | pull request seen open | -> pr_ready
     set PRNumber = "8"
@@ -1785,6 +2198,7 @@ failed (traced) | run ended: no change, pull request merged | illegal: the job i
 failed (traced) | run ended: reported failed, patch saved | illegal: the job is not working
 failed (traced) | run ended: no report | illegal: the job is not working
 failed (traced) | run ended: step failed | illegal: the job is not working
+failed (traced) | run ended: push held, patch saved | illegal: the job is not working
 failed (traced) | run ended: timed out | illegal: the job is not working
 failed (traced) | run ended: refused | illegal: the job is not working
 failed (traced) | cannot run | illegal: the job is not working
@@ -1822,6 +2236,8 @@ failed (traced) | run again from a step | -> working
     do  record rerun by ana
     do  tell started
 failed (traced) | run again from a step, no checkpoint | illegal: no saved checkpoint is available to resume from
+failed (traced) | run again from a step, allowing the held push | illegal: no push was held at that step, so there is none to allow
+failed (traced) | run again from another step, allowing the held push | illegal: no push was held at that step, so there is none to allow
 failed (traced) | run again, still busy | illegal: the job is still running
 failed (traced) | pull request seen open | -> failed
     set PRNumber = "8"

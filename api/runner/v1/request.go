@@ -102,6 +102,13 @@ type RunRequest struct {
 	// Checkpoint, skips earlier steps, and executes from this step onward.
 	ResumeFromStep string      `json:"resume_from_step,omitempty"`
 	Checkpoint     *Checkpoint `json:"checkpoint,omitempty"`
+	// PushGuard is what jidoka push checks the change against. Steps get it as
+	// JIDOKA_PUSH_GUARD. Without it, jidoka push uses its own defaults.
+	PushGuard *PushGuard `json:"push_guard,omitempty"`
+	// PushAllowedBy is the person who let through the push that held the run
+	// this one resumes. Only the step ResumeFromStep gets it, as
+	// JIDOKA_PUSH_ALLOWED_BY, so a later step's push is checked again.
+	PushAllowedBy string `json:"push_allowed_by,omitempty"`
 	// Warm, when set, starts the run from a copy of its project's warm
 	// workspace. See Warm.
 	Warm *Warm `json:"warm,omitempty"`

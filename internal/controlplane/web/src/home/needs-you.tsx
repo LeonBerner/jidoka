@@ -14,6 +14,7 @@ import type { SetupCheck } from "@/gen/jidoka/v1/setup_pb";
 import { timestampISO } from "@/lib/timestamp";
 import { canDecideGates } from "../inbox";
 import { formatCountdown } from "../job/gate-panel";
+import { AllowPushButton, Findings } from "../job/held-push";
 import { MergeButton } from "../job/merge-gate";
 import { useGateDecision } from "../job/use-gate-decision";
 import { mergeGateRisk, mergesFromJidoka } from "../jobs";
@@ -114,6 +115,24 @@ function HoldRow({ job, now }: { job: Job; now: number }) {
   </div>;
 }
 
+// PushRow is a push the push guard held: what it found, and Allow this push, as
+// on the job page.
+function PushRow({ job, now }: { job: Job; now: number }) {
+  const push = job.heldPush;
+  if (!push) return null;
+  return <div role="listitem" data-inbox-push={job.id} className="flex gap-3 px-4 py-3">
+    <StatusIcon state="attention" className="mt-0.5" />
+    <div className="flex min-w-0 flex-1 flex-col gap-2">
+      <div className="flex min-w-0 flex-col gap-1">
+        <JobTitle job={job} at={job.updatedAt} now={now} />
+        <Meta>{[<StateWord key="state" state="attention">Push held</StateWord>, job.repository, job.pipeline, job.createdBy && `by ${job.createdBy}`]}</Meta>
+      </div>
+      <Findings push={push} className="text-sm" />
+      <div className="flex flex-wrap items-center gap-2"><AllowPushButton job={job} push={push} /></div>
+    </div>
+  </div>;
+}
+
 // FailedRow is a job the person started that failed: the step it stopped at,
 // and why, once its runs are read.
 function FailedRow({ row, now }: { row: Extract<NeedsYouRow, { kind: "failed" }>; now: number }) {
@@ -160,6 +179,7 @@ function Row({ row, now }: { row: NeedsYouRow; now: number }) {
   if (row.kind === "setup") return <SetupRow check={row.check} />;
   if (row.kind === "failed") return <FailedRow row={row} now={now} />;
   if (row.kind === "gate") return <GateRow job={row.job} now={now} />;
+  if (row.kind === "push") return <PushRow job={row.job} now={now} />;
   return <HoldRow job={row.job} now={now} />;
 }
 
@@ -171,12 +191,13 @@ function Empty({ role }: { role?: UserRole }) {
     </EmptyState>;
   }
   return <EmptyState title="Nothing waits on you" figure="needs-you" action={action}>
-    Jobs paused at a gate you can approve, pull requests held for a person to merge, and jobs you started that failed this week show up here.
+    Jobs paused at a gate you can approve, pull requests held for a person to merge, held pushes, and jobs you started that failed this week show up here.
   </EmptyState>;
 }
 
 // NeedsYou is what waits on the person signed in: setup problems to fix,
-// gates to decide in place, pull requests to merge, then their failed jobs.
+// gates to decide in place, pull requests to merge, held pushes to allow, then
+// their failed jobs.
 export function NeedsYou({ rows, loaded, role, now }: { rows: NeedsYouRow[]; loaded: boolean; role?: UserRole; now: number }) {
   return <HomeSection id="home-needs-you" title="Needs you" count={loaded ? rows.length : undefined}>
     {!loaded && <RowsSkeleton label="Loading what needs you" />}

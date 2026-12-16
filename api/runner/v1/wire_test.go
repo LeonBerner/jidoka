@@ -83,6 +83,14 @@ var runRequest = RunRequest{
 	ForgeToken:     "ghs_token",
 	ResumeFromStep: "review",
 	Checkpoint:     checkpoint,
+	PushGuard: &PushGuard{
+		Protect:  []string{"**/package.json"},
+		Allow:    []string{"docs/package.json"},
+		MaxFiles: 100,
+		MaxBytes: 1 << 20,
+		Scanner:  "gitleaks stdin --redact",
+	},
+	PushAllowedBy: "ana",
 	Warm: &Warm{
 		Key:    "3f2a91c0d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f",
 		Commit: "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
@@ -160,6 +168,7 @@ var completion = Completion{
 		Passed:      true,
 		Output:      "--- FAIL: TestAdd",
 	},
+	PushHeld: &PushHeld{Findings: []string{"changes protected path .github/workflows/ci.yml"}},
 }
 
 var runnerMessage = RunnerMessage{

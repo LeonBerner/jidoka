@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	eventsv1 "github.com/LeonBerner/jidoka/api/events/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
@@ -201,5 +202,52 @@ func TestARetryWaitsLongerEachTimeUpToAnHour(t *testing.T) {
 		if got := test.policy.Delay(test.retry); got != test.want {
 			t.Errorf("%s backoff, retry %d: delay = %s, want %s", test.policy.Backoff, test.retry, got, test.want)
 		}
+	}
+}
+
+// The same change would be held again, so a held push goes to a person at once
+// even where failed runs retry, and the person who lets it through is recorded.
+func TestAHeldPushIsNeverRetriedAndAPersonAllowsIt(t *testing.T) {
+	policy := RetryPolicies{RunFailed: {Retries: 2, Backoff: time.Minute}}
+	held := &PushHeld{Step: "publish", Findings: []string{"a", "b", "c", "d", "e", "f", "g"}}
+	job, effects := decide(t, Job{State: Working, UpdatedAt: t0}, RunEnded{Run: "run_1", Status: runs.Failed, PushHeld: held, PatchSaved: true, Retry: policy}, now)
+	if job.State != Failed || job.PushHeld != held || job.Retried[RunFailed] != 0 || job.RetryAt != nil {
+		t.Fatalf("job = %+v, want failed with the held push and no retry", job)
+	}
+	if got := posts(effects); !slices.Equal(got, []string{"Push held: a; b; c; d; e; and 2 more. " + PatchSaved}) {
+		t.Fatalf("posts = %q", got)
+	}
+
+	allow := RunAgain{By: "ana", Touch: TouchRerun, FromStep: "publish", CheckpointRun: "run_1", AllowHeldPush: true}
+	for name, refuse := range map[string]struct {
+		job  Job
+		step string
+	}{
+		"a job whose push was not held": {Job{State: Failed}, "publish"},
+		"another step":                  {job, "review"},
+		"the first step":                {job, ""},
+	} {
+		event := allow
+		event.FromStep = refuse.step
+		if _, _, err := Decide(refuse.job, event, now); !errors.Is(err, ErrNoHeldPush) {
+			t.Errorf("allowing the push of %s: err = %v", name, err)
+		}
+	}
+
+	allowed, effects, err := Decide(job, allow, now)
+	if err != nil || allowed.State != Working || allowed.PushAllowedBy != "ana" || allowed.PushHeld != nil {
+		t.Fatalf("job = %+v, %v", allowed, err)
+	}
+	if body, ok := effects[0].(Append).Body.(eventsv1.RunAgain); !ok || !body.AllowedPush || effects[0].(Append).Actor != "ana" {
+		t.Fatalf("log = %+v", effects[0])
+	}
+	// The forge can still refuse the push. The retry makes the same one.
+	retried, _ := decide(t, allowed, RunEnded{Run: "run_2", Status: runs.Failed, Retry: policy}, now)
+	if retried.State != Working || retried.PushAllowedBy != "ana" {
+		t.Fatalf("after a retry: job = %+v", retried)
+	}
+	// A run again without a word about the push has it checked again.
+	if fresh, _ := decide(t, job, RunAgain{By: "ana", Touch: TouchRerun, FromStep: "publish", CheckpointRun: "run_1"}, now); fresh.PushAllowedBy != "" {
+		t.Fatalf("job = %+v", fresh)
 	}
 }

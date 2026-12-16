@@ -435,6 +435,21 @@ test("a failed job runs again from the picked step, after checkout and up to the
   expect(older, "only the latest run's workspace is kept").not.toMatch(/Rerun from/);
 });
 
+test("a held push says what was found before anything else, and only someone who may run jobs can allow it", () => {
+  const steps = pipelineOf("checkout", "implement", "publish");
+  const heldRun = (hasCheckpoint: boolean) => run({ id: "run_1", state: RunState.FAILED, failedStep: "publish", hasCheckpoint, startedAt: now, endedAt: now, steps: [ok(StepState.SUCCEEDED, "checkout"), ok(StepState.SUCCEEDED, "implement"), ok(StepState.FAILED, "publish", undefined, { error: "Push held: changes protected path go.mod" })] });
+  const page = (role: UserRole, hasCheckpoint = true) => staticView(detail({ state: JobState.FAILED, heldPush: { step: "publish", findings: ["changes protected path go.mod"] } }, { steps, runs: [heldRun(hasCheckpoint)], history: [entry(1, HistoryKind.MESSAGE, "Push held: changes protected path go.mod.")] }), role);
+  const html = page(UserRole.MEMBER);
+  expect(html).toMatch(/data-push-held/);
+  expect(html, "the panel stands in for Why it failed").not.toMatch(/data-job-failure/);
+  expect(html.indexOf("data-push-held") < html.indexOf("data-runs"), "the decision comes before the runs").toBe(true);
+  expect(html).toMatch(/<li>changes protected path go\.mod<\/li>/);
+  expect(html).toMatch(/Allow this push/);
+  expect(html.match(/<button[^>]*bg-accent/g), "allowing it is the one next move").toHaveLength(1);
+  expect(page(UserRole.VIEWER)).not.toMatch(/Allow this push/);
+  expect(page(UserRole.MEMBER, false), "with no saved workspace there is nothing to push").not.toMatch(/Allow this push/);
+});
+
 test("JobView displays non-empty job inputs under job facts and omits empty ones", async () => {
   const page = (inputs?: Record<string, string>) => staticView(
     detail({ state: JobState.DONE, inputs }, { runs: [run({ id: "run_1", state: RunState.SUCCEEDED, startedAt: now, endedAt: now })] }),

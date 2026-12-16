@@ -40,6 +40,8 @@ type RunEnded struct {
 	Budget *int64
 	// PatchSaved says the run saved its change as a patch it could not push.
 	PatchSaved bool
+	// PushHeld is set when the run failed because the push guard held its push.
+	PushHeld *PushHeld
 	// Handover is set when the run handed its pull request to the control
 	// plane to wait for checks and merge.
 	Handover *Handover
@@ -135,6 +137,8 @@ type RunAgain struct {
 	FromStep string
 	// CheckpointRun is the run whose checkpoint a resumed run starts from.
 	CheckpointRun string
+	// AllowHeldPush lets the push through that the guard held at FromStep.
+	AllowHeldPush bool
 	// Busy says a run of the job, or another job of its automation, is going.
 	Busy bool
 }

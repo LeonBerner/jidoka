@@ -26,6 +26,7 @@ type rawPipeline struct {
 	onMerge      []TriggerSpec
 	hasOnMerge   bool
 	retry        Retry
+	pushGuard    PushGuard
 	mergeGateRun string
 	steps        []rawStep
 }

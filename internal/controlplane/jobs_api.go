@@ -283,11 +283,14 @@ func (a jobAPI) CancelJob(ctx context.Context, request *connect.Request[jidokav1
 func (a jobAPI) RerunJob(ctx context.Context, request *connect.Request[jidokav1.RerunJobRequest]) (*connect.Response[jidokav1.RerunJobResponse], error) {
 	s := a.server
 	caller, _ := principalFromContext(ctx)
-	record, err := s.rerunJob(ctx, request.Msg.GetJobId(), caller.Name, strings.TrimSpace(request.Msg.GetFromStep()))
+	record, err := s.rerunJob(ctx, request.Msg.GetJobId(), caller.Name, strings.TrimSpace(request.Msg.GetFromStep()), request.Msg.GetAllowHeldPush())
 	if err != nil {
 		return nil, lookupError("job", request.Msg.GetJobId(), err)
 	}
 	s.auditAPI(ctx, request, "job.rerun", record.ID)
+	if request.Msg.GetAllowHeldPush() {
+		s.auditAPI(ctx, request, "job.push_allowed", record.ID, slog.String("step", strings.TrimSpace(request.Msg.GetFromStep())))
+	}
 	job, err := s.jobFor(ctx, record)
 	if err != nil {
 		return nil, apiError(err)
@@ -374,7 +377,10 @@ func callRequest(ctx context.Context, request connect.AnyRequest) *http.Request 
 
 // rerunJob runs a job that ended again, from its first step, or from fromStep
 // when the latest run saved a checkpoint to resume from.
-func (s *Server) rerunJob(ctx context.Context, id, by, fromStep string) (jobstore.Job, error) {
+func (s *Server) rerunJob(ctx context.Context, id, by, fromStep string, allowHeldPush bool) (jobstore.Job, error) {
+	if fromStep == "" && allowHeldPush {
+		return jobstore.Job{}, connect.NewError(connect.CodeInvalidArgument, errors.New("allow_held_push needs from_step, the step that held the push"))
+	}
 	if fromStep == "" {
 		return s.orchestrator.Signal(ctx, id, orchestrator.Rerun{By: by})
 	}
@@ -406,7 +412,7 @@ func (s *Server) rerunJob(ctx context.Context, id, by, fromStep string) (jobstor
 			}
 		}
 	}
-	return s.orchestrator.Signal(ctx, id, orchestrator.Rerun{By: by, FromStep: fromStep})
+	return s.orchestrator.Signal(ctx, id, orchestrator.Rerun{By: by, FromStep: fromStep, AllowHeldPush: allowHeldPush})
 }
 
 // maxReplyBytes is the longest note a reply may carry: a few paragraphs, a
@@ -505,6 +511,9 @@ func (s *Server) jobMessage(record jobstore.Job, state jidokav1.JobState, runsOn
 			Risk:     mergeRisks.value(strings.ToLower(strings.TrimSpace(record.MergeGateRisk)), jidokav1.MergeRisk_MERGE_RISK_UNSPECIFIED),
 			Reason:   record.MergeGateReason,
 		}
+	}
+	if held := record.PushHeld; held != nil {
+		job.HeldPush = &jidokav1.HeldPush{Step: held.Step, Findings: held.Findings}
 	}
 	return job
 }

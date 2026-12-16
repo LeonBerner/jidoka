@@ -80,9 +80,10 @@ type JobServiceClient interface {
 	// that ID, and with FAILED_PRECONDITION when the job ended already.
 	CancelJob(context.Context, *connect.Request[v1.CancelJobRequest]) (*connect.Response[v1.CancelJobResponse], error)
 	// RerunJob runs a job that ended again, from its first step or from the step
-	// that failed. It fails with NOT_FOUND when no job has that ID, with
-	// FAILED_PRECONDITION while the job is still running or waiting, and with
-	// INVALID_ARGUMENT when from_step cannot be resumed from.
+	// that failed. allow_held_push lets a push through that the push guard held.
+	// It fails with NOT_FOUND when no job has that ID, with FAILED_PRECONDITION
+	// while the job is still running or waiting, and with INVALID_ARGUMENT when
+	// from_step cannot be resumed from, or no push was held there to allow.
 	RerunJob(context.Context, *connect.Request[v1.RerunJobRequest]) (*connect.Response[v1.RerunJobResponse], error)
 	// ReplyJob adds a note from the caller to a job, which the job's next run
 	// reads. It never stops a run. A job with no run going runs again at once, on
@@ -317,9 +318,10 @@ type JobServiceHandler interface {
 	// that ID, and with FAILED_PRECONDITION when the job ended already.
 	CancelJob(context.Context, *connect.Request[v1.CancelJobRequest]) (*connect.Response[v1.CancelJobResponse], error)
 	// RerunJob runs a job that ended again, from its first step or from the step
-	// that failed. It fails with NOT_FOUND when no job has that ID, with
-	// FAILED_PRECONDITION while the job is still running or waiting, and with
-	// INVALID_ARGUMENT when from_step cannot be resumed from.
+	// that failed. allow_held_push lets a push through that the push guard held.
+	// It fails with NOT_FOUND when no job has that ID, with FAILED_PRECONDITION
+	// while the job is still running or waiting, and with INVALID_ARGUMENT when
+	// from_step cannot be resumed from, or no push was held there to allow.
 	RerunJob(context.Context, *connect.Request[v1.RerunJobRequest]) (*connect.Response[v1.RerunJobResponse], error)
 	// ReplyJob adds a note from the caller to a job, which the job's next run
 	// reads. It never stops a run. A job with no run going runs again at once, on

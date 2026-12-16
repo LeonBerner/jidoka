@@ -1,0 +1,206 @@
+{
+  "description": "A job whose push the push guard held: Home and the job page say what it found and offer Allow this push.",
+  "extends": "factory",
+  "responses": {
+    "GET /api/jidoka.v1.JobService/ListJobs": {
+      "from": "factory"
+    },
+    "GET /api/jidoka.v1.JobService/GetJob": {
+      "from": "factory"
+    },
+    "GET /api/jidoka.v1.RunService/ListRunEvents": {
+      "from": "factory"
+    },
+    "GET /api/jidoka.v1.JobService/ListJobs {\"states\":[\"JOB_STATE_WAITING\",\"JOB_STATE_PR_READY\",\"JOB_STATE_FAILED\"],\"sort\":\"JOB_SORT_UPDATED\",\"limit\":100}": {
+      "body": {
+        "jobs": [
+          {
+            "id": "j_held",
+            "title": "Run the web checks on every pull request",
+            "state": "JOB_STATE_FAILED",
+            "repository": "acme/api",
+            "pipeline": "default",
+            "source": "web",
+            "createdBy": "mlindqvist",
+            "createdAt": "2026-06-01T10:12:41Z",
+            "updatedAt": "2026-06-01T10:31:08Z",
+            "heldPush": {
+              "step": "publish",
+              "findings": [
+                "changes protected path .github/workflows/ci.yml",
+                "changes protected path web/package-lock.json",
+                "changes 112 files, over the limit of 100"
+              ]
+            }
+          }
+        ],
+        "total": 5,
+        "limit": 100
+      }
+    },
+    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"j_held\"}": {
+      "body": {
+        "job": {
+          "id": "j_held",
+          "title": "Run the web checks on every pull request",
+          "state": "JOB_STATE_FAILED",
+          "repository": "acme/api",
+          "pipeline": "default",
+          "source": "web",
+          "createdBy": "mlindqvist",
+          "createdAt": "2026-06-01T10:12:41Z",
+          "updatedAt": "2026-06-01T10:31:08Z",
+          "heldPush": {
+            "step": "publish",
+            "findings": [
+              "changes protected path .github/workflows/ci.yml",
+              "changes protected path web/package-lock.json",
+              "changes 112 files, over the limit of 100"
+            ]
+          }
+        },
+        "history": [
+          {
+            "id": "112",
+            "kind": "HISTORY_KIND_REQUEST",
+            "author": "mlindqvist",
+            "body": "Run the web checks on every pull request, not only on main.",
+            "createdAt": "2026-06-01T10:12:41Z",
+            "consumedByRun": "run_held_1"
+          },
+          {
+            "id": "113",
+            "kind": "HISTORY_KIND_MESSAGE",
+            "author": "jidoka",
+            "body": "Push held: changes protected path .github/workflows/ci.yml; changes protected path web/package-lock.json; changes 112 files, over the limit of 100. The change is saved as a patch: download it from the job page and apply it with git am.",
+            "createdAt": "2026-06-01T10:31:08Z"
+          }
+        ],
+        "runs": [
+          {
+            "id": "run_held_1",
+            "state": "RUN_STATE_FAILED",
+            "harness": "steps",
+            "runner": "build-02",
+            "steps": [
+              {
+                "name": "checkout",
+                "kind": "STEP_KIND_COMMAND",
+                "state": "STEP_STATE_SUCCEEDED",
+                "duration": "4.300s"
+              },
+              {
+                "name": "implement",
+                "kind": "STEP_KIND_COMMAND",
+                "state": "STEP_STATE_SUCCEEDED",
+                "duration": "1093.200s"
+              },
+              {
+                "name": "publish",
+                "kind": "STEP_KIND_COMMAND",
+                "state": "STEP_STATE_FAILED",
+                "duration": "1.900s",
+                "error": "command exited with status 2: jidoka: Push held: changes protected path .github/workflows/ci.yml; changes protected path web/package-lock.json; changes 112 files, over the limit of 100"
+              },
+              {
+                "name": "merge-gate",
+                "kind": "STEP_KIND_COMMAND",
+                "state": "STEP_STATE_SKIPPED"
+              },
+              {
+                "name": "merge",
+                "kind": "STEP_KIND_COMMAND",
+                "state": "STEP_STATE_SKIPPED"
+              }
+            ],
+            "failedStep": "publish",
+            "startedAt": "2026-06-01T10:12:44Z",
+            "endedAt": "2026-06-01T10:31:08Z",
+            "hasCheckpoint": true,
+            "hasPatch": true
+          }
+        ],
+        "figures": {
+          "elapsed": "1104.000s"
+        },
+        "steps": [
+          {
+            "name": "checkout"
+          },
+          {
+            "name": "implement",
+            "agents": [
+              {
+                "name": "implement",
+                "harness": "claude",
+                "model": "opus"
+              }
+            ]
+          },
+          {
+            "name": "publish",
+            "agents": [
+              {
+                "name": "publish",
+                "harness": "claude",
+                "model": "sonnet"
+              }
+            ]
+          },
+          {
+            "name": "merge-gate",
+            "agents": [
+              {
+                "name": "merge-gate",
+                "harness": "claude",
+                "model": "haiku"
+              }
+            ]
+          },
+          {
+            "name": "merge"
+          }
+        ]
+      }
+    },
+    "GET /api/jidoka.v1.RunService/ListRunEvents {\"runId\":\"run_held_1\"}": {
+      "body": {
+        "events": [
+          {
+            "sequence": "1",
+            "time": "2026-06-01T10:31:06.100Z",
+            "type": "step.started",
+            "message": "name=publish"
+          },
+          {
+            "sequence": "2",
+            "time": "2026-06-01T10:31:06.110Z",
+            "type": "run.started",
+            "message": "command=publish"
+          },
+          {
+            "sequence": "3",
+            "time": "2026-06-01T10:31:07.200Z",
+            "type": "process.output",
+            "stream": "stdout",
+            "data": "4pa4IENoZWNrIHRoZSBjaGFuZ2UgYmVmb3JlIHRoZSBwdXNoClB1c2ggZ3VhcmQ6IGNoYW5nZXMgcHJvdGVjdGVkIHBhdGggLmdpdGh1Yi93b3JrZmxvd3MvY2kueW1sClB1c2ggZ3VhcmQ6IGNoYW5nZXMgcHJvdGVjdGVkIHBhdGggd2ViL3BhY2thZ2UtbG9jay5qc29uClB1c2ggZ3VhcmQ6IGNoYW5nZXMgMTEyIGZpbGVzLCBvdmVyIHRoZSBsaW1pdCBvZiAxMDAK4pa4IFNhdmUgdGhlIGNoYW5nZSBhcyBhIHBhdGNoCg=="
+          },
+          {
+            "sequence": "4",
+            "time": "2026-06-01T10:31:07.900Z",
+            "type": "process.output",
+            "stream": "stderr",
+            "data": "amlkb2thOiBQdXNoIGhlbGQ6IGNoYW5nZXMgcHJvdGVjdGVkIHBhdGggLmdpdGh1Yi93b3JrZmxvd3MvY2kueW1sOyBjaGFuZ2VzIHByb3RlY3RlZCBwYXRoIHdlYi9wYWNrYWdlLWxvY2suanNvbjsgY2hhbmdlcyAxMTIgZmlsZXMsIG92ZXIgdGhlIGxpbWl0IG9mIDEwMAo="
+          },
+          {
+            "sequence": "5",
+            "time": "2026-06-01T10:31:08.000Z",
+            "type": "run.completed",
+            "message": "state=failed exit_code=2 message=exit status 2"
+          }
+        ],
+        "nextCursor": "5"
+      }
+    }
+  }
+}
