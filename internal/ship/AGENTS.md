@@ -46,8 +46,9 @@ tripwire, and the rules for when a pull request may merge.
   pull request from opening, and the body never quotes git, whose errors can name the remote
   (`TestScreenshotsThatCannotBeShownSayWhy`).
 - The tripwire is code, not judgment: changes to CI workflows, agent settings (`.claude/`,
-  `.mcp.json`, `.codex/`), the merge policy, formal checks (`.jidoka/verify/`) or migrations, or
-  newly skipped tests, force `human_review` at high risk whatever the gate said.
+  `.mcp.json`, `.codex/`), the merge policy, the warm workspace setup (`.jidoka/setup.yaml`),
+  formal checks (`.jidoka/verify/`) or migrations, or newly skipped tests, force `human_review`
+  at high risk whatever the gate said.
 - `Push` pushes nothing the push guard finds something in, or cannot check, unless a person allowed
   it. The guard reads the change past what a step can set in `.git/config` and `.gitattributes`
   (`TestTheRepositorysGitConfigurationHidesNothingFromTheGuard`), and every commit the push sends,
