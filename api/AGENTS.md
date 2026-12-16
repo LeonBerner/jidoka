@@ -42,8 +42,8 @@ The contracts: the public API that the web app, the CLI and MCP call, and the ru
   is one the spec states.
 - A case of what a runner may leave out, such as warm workspaces, runs only for a runner whose
   hello says it offers it, and skips for the rest.
-- Every runner passes the suite: the example (`example_test.go`) and the local, Docker and
-  Kubernetes runners (`TestProtocolConformance` in `internal/agentrunner`). A behavior of the
+- Every runner passes the suite: the example (`example_test.go`) and the local, Docker, Kubernetes
+  and E2B runners (`TestProtocolConformance` in `internal/agentrunner`). A behavior of the
   protocol is tested there, not in one runner's own tests
   ([ADR 0017](../docs/adr/0017-runner-sdk-and-conformance-suite.md)).
 - The SDK's report outlives a stopping `Run`. A Cancel from the control plane, in a heartbeat

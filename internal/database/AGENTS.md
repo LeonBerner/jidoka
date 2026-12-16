@@ -17,8 +17,9 @@ Opens SQLite or PostgreSQL, migrates the schema, and hands every module a pool a
 - It knows no module. It imports only itself and the shared kernel
   ([`internal/archtest`](../archtest/imports_test.go)). Each module owns its tables and runs
   its own generated queries on the pool or a transaction.
-- `00032_schema.sql` is the whole schema. A schema change is a new `NNNNN_name.sql` after it
-  in both migration folders, with the same name and only a `-- +goose Up` section
+- `00032_schema.sql` is the baseline, and the migrations after it complete the schema. A schema
+  change is a new `NNNNN_name.sql` in both migration folders, with the same name and only a
+  `-- +goose Up` section
   ([ADR 0004](../../docs/adr/0004-schema-migrations.md)).
   `TestEnginesShareOneMigrationHistory` and `TestEnginesShareOneSchema` check it.
 - `Open` migrates before it returns. On PostgreSQL one replica migrates at a time, under an
