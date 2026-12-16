@@ -80,3 +80,59 @@ func TestMaskerLetsOutAllButWhatCouldStartASecret(t *testing.T) {
 		}
 	}
 }
+
+// The push guard finds what the masker masks, so the two never drift apart.
+func TestMaskAndFindAgree(t *testing.T) {
+	const value = "very-secret-value"
+	long := strings.Repeat("A1b2", 20)
+	for _, test := range []struct {
+		name, text, want string
+	}{
+		{"a GitHub token", "ghp_" + long, "a GitHub token"},
+		{"an OAuth token", "gho_" + long, "a GitHub token"},
+		{"an App token", githubToken, "a GitHub token"},
+		{"a user token", "ghu_" + long, "a GitHub token"},
+		{"a refresh token", "ghr_" + long, "a GitHub token"},
+		{"a fine-grained token", "github_pat_" + long, "a GitHub token"},
+		{"a model provider's key", anthropicKey, "an Anthropic or OpenAI key"},
+		{"a Jidoka token", jidokaToken, "a Jidoka token"},
+		{"an AWS key ID", "AKIAABCDEFGHIJKLMNOP", "an AWS access key ID"},
+		{"a private key", "-----BEGIN EC PRIVATE KEY-----\nMIIE\n-----END EC PRIVATE KEY-----", "a private key"},
+		{"a value", value, ""},
+		{"a token cut short", "ghp_abc", "nothing"},
+		{"an ordinary word", "a risk-based-approach-to-everything", "nothing"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			text := "one line\nkey=" + test.text + "\nlast"
+			found := FindSecrets(text, "short", value)
+			masked := MaskSecrets(text, "short", value)
+			if test.want == "nothing" {
+				if len(found) != 0 || masked != text {
+					t.Fatalf("found %+v, masked %q", found, masked)
+				}
+				return
+			}
+			if masked != "one line\nkey=***\nlast" {
+				t.Errorf("masked = %q", masked)
+			}
+			want := SecretFinding{Name: test.want, Offset: len("one line\nkey=")}
+			if test.want == "" {
+				want.Value = 1
+			}
+			if len(found) != 1 || found[0] != want {
+				t.Fatalf("found %+v, want %+v", found, want)
+			}
+		})
+	}
+	if covered := len(secretShapes); covered != 9 {
+		t.Errorf("secretShapes has %d shapes; give each a case above", covered)
+	}
+}
+
+func TestFindSecretsReportsOneSecretOnceAndAPrivateKeyWithoutItsEnd(t *testing.T) {
+	text := githubToken + " then -----BEGIN PRIVATE KEY-----"
+	found := FindSecrets(text, githubToken)
+	if len(found) != 2 || found[0].Name != "" || found[0].Offset != 0 || found[1].Name != "a private key" {
+		t.Fatalf("found %+v", found)
+	}
+}

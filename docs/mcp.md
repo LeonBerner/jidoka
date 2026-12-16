@@ -51,7 +51,7 @@ starts have the source `mcp`. `tools/list` has the argument schema and descripti
 | `create_job` | `run` | Start a job on a `repository` with a `prompt` or an `issue_number`. A repeated `key` returns the same job |
 | `run_automation` | `run` | Start a job from an automation by `name`, changing any of its fields for this job |
 | `cancel_job` | `run` | Cancel a job that has not ended. Its pull request stays open |
-| `rerun_job` | `run` | Run a job that ended again, from its first step or from `from_step` |
+| `rerun_job` | `run` | Run a job that ended again, from its first step or from `from_step`. `allow_held_push` lets the push through that the [push guard](factory.md#push-guard) held at that step |
 | `reply_job` | `run` | Add a note for a job's next run. A job with no run going runs again at once; a run that is going goes on, and the job runs again when it ends |
 | `approve_gate` | `run` | Approve a job waiting at an approval gate, so it resumes from the next step |
 | `deny_gate` | `run` | Deny a job waiting at an approval gate, which cancels it |

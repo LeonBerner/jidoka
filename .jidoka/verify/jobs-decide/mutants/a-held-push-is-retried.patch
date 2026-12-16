@@ -1,0 +1,15 @@
+Breaks: a run whose push was held retries as any failed run does, so the job pushes the same change again and no person hears of it.
+Expect: a held push waits for a person: a held push left a working job
+
+diff --git a/internal/jobs/decide.go b/internal/jobs/decide.go
+--- a/internal/jobs/decide.go
++++ b/internal/jobs/decide.go
+@@ -425,7 +425,7 @@
+ 		c = outcome(job, e, now)
+ 		// The same change would be held again, so a person decides at once.
+ 		held = c.state == Failed && e.PushHeld != nil
+-		if failure, ok := failed(status, c.state); ok && !held {
++		if failure, ok := failed(status, c.state); ok {
+ 			if next, effects, retried := retryRun(job, c, failure, e.Retry[failure], now); retried {
+ 				return next, effects
+ 			}

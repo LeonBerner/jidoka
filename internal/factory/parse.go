@@ -39,9 +39,10 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 			Description string  `yaml:"description"`
 			Default     *string `yaml:"default"`
 		} `yaml:"inputs"`
-		OnMerge      yaml.Node `yaml:"on_merge"`
-		Retry        retryYAML `yaml:"retry"`
-		MergeGateRun string    `yaml:"merge_gate_run"`
+		OnMerge      yaml.Node     `yaml:"on_merge"`
+		Retry        retryYAML     `yaml:"retry"`
+		PushGuard    pushGuardYAML `yaml:"push_guard"`
+		MergeGateRun string        `yaml:"merge_gate_run"`
 		Steps        []struct {
 			Name        string         `yaml:"name"`
 			Before      string         `yaml:"before"`
@@ -119,6 +120,10 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 	if err != nil {
 		return rawPipeline{}, err
 	}
+	pushGuard, err := parsePushGuard(settings.PushGuard)
+	if err != nil {
+		return rawPipeline{}, err
+	}
 	pipeline := rawPipeline{
 		name:         name,
 		extends:      settings.Extends,
@@ -135,6 +140,7 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 		onMerge:      onMerge,
 		hasOnMerge:   hasOnMerge,
 		retry:        retry,
+		pushGuard:    pushGuard,
 		mergeGateRun: strings.TrimSpace(settings.MergeGateRun),
 	}
 	if pipeline.extends == "" && len(settings.Steps) == 0 {

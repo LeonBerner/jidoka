@@ -146,6 +146,11 @@
       "exit_code": 1,
       "passed": true,
       "output": "--- FAIL: TestAdd"
+    },
+    "push_held": {
+      "findings": [
+        "changes protected path .github/workflows/ci.yml"
+      ]
     }
   }
 }

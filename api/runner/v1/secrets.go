@@ -2,7 +2,9 @@ package runnerv1
 
 import (
 	"bytes"
+	"cmp"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -21,20 +23,22 @@ const maxHeld = 4 << 10
 
 // secretShape is a token that looks the same wherever it comes from, so it is
 // masked even when the runner does not know its value: a fixed start, then
-// the characters the rest is made of.
+// the characters the rest is made of. name says what it is to a person.
 type secretShape struct {
-	start, rest string
+	name, start, rest string
 	// least is the fewest characters of rest that make a whole token.
 	least int
 }
 
+const gitHubToken = "a GitHub token"
+
 var secretShapes = []secretShape{
-	{"ghp_", "[A-Za-z0-9]", 36}, {"gho_", "[A-Za-z0-9]", 36}, {"ghs_", "[A-Za-z0-9]", 36}, // GitHub tokens
-	{"ghu_", "[A-Za-z0-9]", 36}, {"ghr_", "[A-Za-z0-9]", 36},
-	{"github_pat_", "[A-Za-z0-9_]", 60}, // GitHub fine-grained tokens
-	{"sk-", "[A-Za-z0-9_-]", 20},        // Anthropic and OpenAI keys
-	{"mch_", "[0-9a-f]", 32},            // Jidoka tokens
-	{"AKIA", "[0-9A-Z]", 16},            // AWS access key IDs
+	{gitHubToken, "ghp_", "[A-Za-z0-9]", 36}, {gitHubToken, "gho_", "[A-Za-z0-9]", 36}, {gitHubToken, "ghs_", "[A-Za-z0-9]", 36},
+	{gitHubToken, "ghu_", "[A-Za-z0-9]", 36}, {gitHubToken, "ghr_", "[A-Za-z0-9]", 36},
+	{gitHubToken, "github_pat_", "[A-Za-z0-9_]", 60}, // fine-grained
+	{"an Anthropic or OpenAI key", "sk-", "[A-Za-z0-9_-]", 20},
+	{"a Jidoka token", "mch_", "[0-9a-f]", 32},
+	{"an AWS access key ID", "AKIA", "[0-9A-Z]", 16},
 }
 
 var (
@@ -74,6 +78,60 @@ func shapePattern(each func(secretShape) string) string {
 func MaskSecrets(text string, values ...string) string {
 	text = privateKeyBlock.ReplaceAllString(text, SecretMask)
 	return string(maskText([]byte(text), secretValues(values)))
+}
+
+// SecretFinding is where a text holds a secret. It never holds the secret.
+type SecretFinding struct {
+	// Name says what the secret looks like, such as "a GitHub token". It is
+	// empty for one of the values the caller gave, values[Value].
+	Name  string
+	Value int
+	// Offset is the byte of the text the secret starts at.
+	Offset int
+}
+
+// FindSecrets finds in text what MaskSecrets masks, in order: each of values
+// that is 8 characters or longer and every token of a known shape. It also
+// finds the first line of every private key, whether or not its last line is
+// there.
+func FindSecrets(text string, values ...string) []SecretFinding {
+	type span struct {
+		SecretFinding
+		end int
+	}
+	var spans []span
+	for index, value := range values {
+		if len(value) < minSecretLength {
+			continue
+		}
+		for from := 0; ; {
+			at := strings.Index(text[from:], value)
+			if at < 0 {
+				break
+			}
+			spans = append(spans, span{SecretFinding{Value: index, Offset: from + at}, from + at + len(value)})
+			from += at + len(value)
+		}
+	}
+	for _, at := range wholeSecret.FindAllStringIndex(text, -1) {
+		shape := secretShapes[slices.IndexFunc(secretShapes, func(shape secretShape) bool {
+			return strings.HasPrefix(text[at[0]:], shape.start)
+		})]
+		spans = append(spans, span{SecretFinding{Name: shape.name, Offset: at[0]}, at[1]})
+	}
+	for _, at := range privateKeyBegin.FindAllStringIndex(text, -1) {
+		spans = append(spans, span{SecretFinding{Name: "a private key", Offset: at[0]}, at[1]})
+	}
+	slices.SortStableFunc(spans, func(a, b span) int { return cmp.Compare(a.Offset, b.Offset) })
+	// One secret can be found both as a value and by its shape.
+	var found []SecretFinding
+	end := 0
+	for _, each := range spans {
+		if each.Offset >= end {
+			found, end = append(found, each.SecretFinding), each.end
+		}
+	}
+	return found
 }
 
 func secretValues(values []string) [][]byte {

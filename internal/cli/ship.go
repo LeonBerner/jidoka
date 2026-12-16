@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -74,14 +75,18 @@ func handoff() io.Writer {
 	return os.NewFile(uintptr(fd), "handoff")
 }
 
-// newPushCommand pushes the job's branch. A push the forge rejects fails the step
-// with GitHub's answer, so a job whose work never reached GitHub fails.
+// newPushCommand checks the change and pushes the job's branch. A push that is
+// held or that the forge rejects fails the step with the reason, so a job whose
+// work never reached the forge fails.
 func newPushCommand(options *commandOptions) *cobra.Command {
 	return &cobra.Command{
 		Use:   "push",
-		Short: "Push the job's branch to origin, inside a step",
-		Long: "Push HEAD to origin and track it. When the push fails, the step fails and says what GitHub answered, " +
-			"and the commits beyond $JIDOKA_BASE_REF (or origin/HEAD) are saved as " + runnerv1.PatchFile + " in the control directory, " +
+		Short: "Check the change and push the job's branch to origin, inside a step",
+		Long: "Check what the branch changes beyond $JIDOKA_BASE_REF (or origin/HEAD) against the pipeline's push guard, then push HEAD " +
+			"to origin and track it. A change that touches a protected path, is over a limit, adds what looks like a secret or " +
+			"does not pass the pipeline's scanner is held: nothing is pushed, the step fails with the findings, and a person can " +
+			"run the job again from the step and allow the push. When the push fails, the step fails and says what GitHub answered. " +
+			"Either way the commits beyond $JIDOKA_BASE_REF (or origin/HEAD) are saved as " + runnerv1.PatchFile + " in the control directory, " +
 			"which the job page links to, for git am. A branch with merge commits is saved as one commit of " +
 			"everything it changed, so a merge's conflict resolution is kept.",
 		Args: cobra.NoArgs,
@@ -94,15 +99,63 @@ func newPushCommand(options *commandOptions) *cobra.Command {
 			if base == "" {
 				base = runnerv1.DefaultBaseRef
 			}
+			guard, err := pushGuard(base, options)
+			if err != nil {
+				return err
+			}
 			return ship.Push(command.Context(), ship.PushOptions{
-				Git:   runGit,
-				Log:   options.stdout,
-				Patch: filepath.Join(control, runnerv1.PatchFile),
-				Base:  base,
+				Git:       runGit,
+				Log:       options.stdout,
+				Patch:     filepath.Join(control, runnerv1.PatchFile),
+				Base:      base,
+				Guard:     guard,
+				Held:      filepath.Join(control, runnerv1.PushHeldFile),
+				AllowedBy: os.Getenv(runnerv1.PushAllowedByEnv),
 			})
 		},
 	}
 }
+
+// pushGuard is the guard the step's environment asks for: the pipeline's
+// policy, or the defaults when the runner gave none, and the step's secrets.
+func pushGuard(base string, options *commandOptions) (*ship.Guard, error) {
+	guard := &ship.Guard{Git: runGit, Base: base, Policy: ship.DefaultPushGuard()}
+	if written := os.Getenv(runnerv1.PushGuardEnv); written != "" {
+		guard.Policy = runnerv1.PushGuard{}
+		if err := json.Unmarshal([]byte(written), &guard.Policy); err != nil {
+			return nil, fmt.Errorf("read $%s: %w", runnerv1.PushGuardEnv, err)
+		}
+	}
+	var values []string
+	for _, name := range slices.Concat(forgeauth.TokenVariables, strings.Split(os.Getenv(runnerv1.SecretNamesEnv), ",")) {
+		if value := os.Getenv(name); value != "" {
+			guard.Secrets = append(guard.Secrets, ship.Secret{Name: name, Value: value})
+			values = append(values, value)
+		}
+	}
+	guard.Scan = func(ctx context.Context, command string, patch io.Reader) error {
+		fmt.Fprintln(options.stdout, "▸ Run the scanner")
+		var output bytes.Buffer
+		shell := tokenlessShell(ctx, command)
+		shell.Env = append(shell.Env, "JIDOKA_BASE_REF="+base)
+		shell.Stdin, shell.Stdout, shell.Stderr = patch, &output, &output
+		err := shell.Run()
+		// Masked whole before it is cut, so no secret is cut into an unknown one.
+		said := runnerv1.MaskSecrets(output.String(), values...)
+		if extra := len(said) - maxScannerOutput; extra > 0 {
+			said = "…" + strings.ToValidUTF8(said[extra:], "")
+		}
+		if said = strings.TrimSpace(said); said != "" {
+			fmt.Fprintln(options.stdout, said)
+		}
+		return err
+	}
+	return guard, nil
+}
+
+// maxScannerOutput is how much of the end of a scanner's output the step log
+// shows.
+const maxScannerOutput = 16 << 10
 
 // newVerdictCommand prints the review's verdict, so a script step can act on
 // it. It fails when review.json is missing or not valid.
@@ -220,16 +273,23 @@ func newVerifyCommand(options *commandOptions) *cobra.Command {
 	return command
 }
 
-// checkShell runs a formal check's command with sh in directory. A check runs
-// the change's own code and needs no forge, so it gets no forge token.
+// checkShell runs a formal check's command with sh in directory.
 func checkShell(directory string, options *commandOptions) ship.Shell {
 	return func(ctx context.Context, command string) error {
-		shell := exec.CommandContext(ctx, "sh", "-c", command)
+		shell := tokenlessShell(ctx, command)
 		shell.Dir = directory
 		shell.Stdout, shell.Stderr = options.stdout, options.stderr
-		shell.Env = withoutForgeToken(os.Environ())
 		return shell.Run()
 	}
+}
+
+// tokenlessShell is command, to run with sh. A formal check runs the change's
+// own code, and a scanner reads it. Neither needs the forge, so neither gets the
+// step's token.
+func tokenlessShell(ctx context.Context, command string) *exec.Cmd {
+	shell := exec.CommandContext(ctx, "sh", "-c", command)
+	shell.Env = withoutForgeToken(os.Environ())
+	return shell
 }
 
 // withoutForgeToken is environment without the variables that hold the

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	eventsv1 "github.com/LeonBerner/jidoka/api/events/v1"
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
@@ -232,6 +233,25 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 	}
 	if got := track(reload(t, store, retried.ID)); got.Retried != (jobs.Retries{jobs.RunnerLost: 1, jobs.RunFailed: 1}) {
 		t.Fatalf("retries = %v, want one after a failed run and one after a lost runner", got.Retried)
+	}
+
+	// A push the push guard holds, which a person allows, so the next run makes it.
+	held := start("project:held-push")
+	pushed := claimRun(t, store, held).Run
+	push := &jobs.PushHeld{Step: "publish", Findings: []string{"changes protected path go.mod"}}
+	if _, _, err := store.CompleteRun(ctx, runstore.Completion{RunID: pushed.ID, Status: runs.Failed, FailedStep: "publish", Checkpoint: &runnerv1.Checkpoint{FailedStep: "publish", HeadSHA: "abc123"}}, jobs.RunEnded{PushHeld: push}, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	track(held)
+	if got := reload(t, store, held.ID); !reflect.DeepEqual(got.PushHeld, push) {
+		t.Fatalf("held push = %+v, want %+v", got.PushHeld, push)
+	}
+	if _, err := store.AllowHeldPush(ctx, held.ID, "alice", "publish"); err != nil {
+		t.Fatal(err)
+	}
+	track(held)
+	if got := reload(t, store, held.ID); got.PushHeld != nil || got.PushAllowedBy != "alice" {
+		t.Fatalf("allowed push = %+v", got.Job)
 	}
 
 	// A run that ends a working job.

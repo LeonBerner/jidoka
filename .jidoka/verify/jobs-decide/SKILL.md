@@ -16,7 +16,7 @@ sync_commit: 6e14c5cbb000ced8a8b2528af6a4cf7f2324d3b7
 
 `TestDecideHoldsOnEveryBoundedSequence` in `internal/jobs/search_test.go` searches every
 sequence of events a job can take, breadth first from a new job, and calls the real
-`jobs.Decide` at each step. It checks four properties on every step. Because it calls the code
+`jobs.Decide` at each step. It checks five properties on every step. Because it calls the code
 it checks, a change to `Decide` that breaks a property fails here.
 
 ## Properties
@@ -50,13 +50,18 @@ it checks, a change to `Decide` that breaks a property fails here.
   or a run from the first step. Only a runner taking a run that reads the log, any but the merge
   gate run, reads the reply, and only the job's turn ending drops it. Harm if broken: a person's
   note sits in the log unread, or a reply cancels the work it was meant to steer.
+- **A held push waits for a person.** A run whose push the push guard held fails its job at once,
+  with what was held and no retry, unless a waiting reply runs the job again. Only a person running
+  the job again from the step that held it lets the push through (`Job.PushAllowedBy`), and only for
+  that run and its retries. Harm if broken: a change a person never saw reaches the forge, or the
+  job burns its retries on a push that is held each time.
 
 ## Bounds
 
-The search starts from a new job, an automation's and an eval job, and tries 40 events at every
+The search starts from a new job, an automation's and an eval job, and tries 43 events at every
 step: each way a run can end, each person's action, and each look at the pull request and its
-checks, with stale and busy variants. It runs to a fixed point, about 8,300 states and 323,000
-steps in under a second. States are compared with their times reduced to set or not set,
+checks, with stale and busy variants. It runs to a fixed point, about 17,000 states and 706,000
+steps in about two seconds. States are compared with their times reduced to set or not set,
 because `Decide` reads the clock only to time out a gate, and the gate's event picks its own time.
 The retry policies are small (two retries after a lost runner, one after a failed run, one for PR
 Steward), which reaches every retry path without a larger state space. The search fails if it
@@ -65,7 +70,7 @@ constrains, such as a retry of a run that resumes from an approved gate, or a ru
 while a reply waits and would end the job.
 
 What the search does not cover: the store applying the effects, events that arrive at once (the
-store takes the job's row for each, so they never do), and inputs outside the 40 events, such as
+store takes the job's row for each, so they never do), and inputs outside the 43 events, such as
 other gate timeouts or retry policies.
 
 ## Done when
@@ -83,3 +88,5 @@ other gate timeouts or retry policies.
     keeps the merge gate's verdict on the pull request. Caught by "a rerun ends active work".
   - `mutants/a-run-that-ends-the-job-drops-the-reply.patch`: a run that ends the job while a reply
     waits drops the reply. Caught by "a reply reaches a run".
+  - `mutants/a-held-push-is-retried.patch`: a held push retries as any failed run does. Caught by "a
+    held push waits for a person".

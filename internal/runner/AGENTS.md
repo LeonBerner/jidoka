@@ -35,9 +35,12 @@ uses it.
   connector writes a run's events only through `Spool` (`spool_test.go`,
   `TestOnlyTheNextEventReachesTheSpool` in `internal/kuberunner`).
 - No secret leaves a run in its output or report. Each stream of a step goes through a
-  `runnerv1.Masker`, and `maskResult` masks the error, summary, gate details, route and held-out
-  tests' command and output with every value a step got (`TestRunOutputAndTheReportHideSecrets`,
+  `runnerv1.Masker`, and `maskResult` masks the error, summary, gate details, route, push guard
+  findings and held-out tests' command and output with every value a step got (`TestRunOutputAndTheReportHideSecrets`,
   `TestARouteThatIsNotValidSaysWhyAndHidesSecrets`, `TestHeldOutTestOutputHidesSecrets`).
+- Only the step that fails says its push was held: `push-held.json` is removed before each step and
+  read through `readControlBytes` after a failure. `JIDOKA_PUSH_ALLOWED_BY` goes only to the step a
+  run resumes from (`push_guard_test.go`).
 - Only a step whose whole command is `jidoka merge` (`runnerv1.ParseMergeStep`) gets the hand-off
   pipe on fd 3, and it accepts exactly one `Ship` with no unknown fields. The runner opens the
   pipe for that step alone and closes it when the step ends, so nothing an earlier step left

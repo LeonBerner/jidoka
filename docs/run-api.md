@@ -414,7 +414,10 @@ It fails with `failed_precondition` for a job that ended.
 
 `jidoka.v1.JobService/RerunJob` runs a job that ended again, on the same branch. With `fromStep` it carries on from
 that step of the latest run, in the workspace the run saved when it failed (the failed run has `hasCheckpoint`, and the step
-must come after `checkout` and not after the step that failed). It fails with `failed_precondition` while the job is
+must come after `checkout` and not after the step that failed). A job whose push the
+[push guard](factory.md#push-guard) held has a `heldPush` with the `step` and its `findings`. With that step as
+`fromStep` and `allowHeldPush` set, the run pushes the change, and the job records who allowed it. Where no push was
+held, `allowHeldPush` fails with `invalid_argument`. The call fails with `failed_precondition` while the job is
 `JOB_STATE_QUEUED`, `JOB_STATE_RUNNING` or `JOB_STATE_WAITING`.
 
 <!-- jidoka.v1.JobService/RerunJob request -->

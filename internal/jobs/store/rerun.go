@@ -28,6 +28,13 @@ func (s *Store) RerunFromStep(ctx context.Context, jobID, by, fromStep string) (
 	return s.runAgain(ctx, jobID, jobs.RunAgain{By: by, Touch: jobs.TouchRerun, Comments: []jobs.Comment{{Body: fmt.Sprintf("Retry from step %s.", fromStep)}}, FromStep: fromStep})
 }
 
+// AllowHeldPush is RerunFromStep for a job whose push was held at fromStep. The
+// run pushes what the push guard holds there, and the job records that by let
+// it. It returns jobs.ErrNoHeldPush when no push was held at that step.
+func (s *Store) AllowHeldPush(ctx context.Context, jobID, by, fromStep string) (Job, error) {
+	return s.runAgain(ctx, jobID, jobs.RunAgain{By: by, Touch: jobs.TouchRerun, Comments: []jobs.Comment{{Body: fmt.Sprintf("Retry from step %s and allow the held push.", fromStep)}}, FromStep: fromStep, AllowHeldPush: true})
+}
+
 // Reply adds a person's comments to a job's log for its next run, whose prompt
 // is the whole log. A job with no run going runs again on the same branch at
 // once. One whose run is queued, running or paused at a gate keeps them for

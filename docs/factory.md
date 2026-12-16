@@ -162,6 +162,8 @@ retry:
   The job then fails as a run with no retries does.
 - A person's reply, rerun or gate approval, and a PR Steward run, count lost runners and
   failed runs from zero again. Only a rerun counts PR Steward's retries from zero.
+- A run whose push was [held](#push-guard) never retries, because the same change would be
+  held again. A person decides at once.
 - A run the control plane refused (its pipeline is gone, its checkpoint cannot be read, it has
   no token), a run whose agent reported `failed`, and an automated job that reached a gate with
   no timeout never retry.
@@ -183,7 +185,7 @@ model: gemini-4-neon-high
 ```
 
 `extends` inherits the base pipeline's steps, `timeout`, `queue_timeout`, `harness`, `model`, `runs_on`, `isolation`, `inputs`,
-`on_merge`, `retry`, `merge_gate_run` and (when omitted) `description`. Set `runs_on:` on the child pipeline to replace the
+`on_merge`, `retry`, `push_guard`, `merge_gate_run` and (when omitted) `description`. Set `runs_on:` on the child pipeline to replace the
 inherited host labels (or `runs_on: []` to clear them and match any runner). Set `isolation:` on the
 child to replace the inherited level, even with a weaker one (`isolation: none` matches any runner). Set `on_merge:` on
 the child pipeline to replace the inherited merge triggers (or `on_merge: []` to clear them).
@@ -739,12 +741,12 @@ The default pipeline runs a read-only `merge-gate` step (`scripts/merge-gate.sh`
 - **PR comments, outcome labels & observe mode:** `jidoka merge` posts the Merge Gate judgment as a comment on the pull request through the job's forge and applies an outcome label (`merge-gate:auto-merge`, `merge-gate:human-review`, `merge-gate:tripwire`, or `merge-gate:observe`). Setting `github.auto_merge: false` acts as **observe mode**: the gate still evaluates every pull request and comments its judgment without merging anything.
 - **Opting out:** In a custom pipeline without a `merge-gate` step, use `jidoka merge --without-review` (or `jidoka merge` if you include a `review` step), without `--require-gate`.
 
-`jidoka push` pushes the job's branch. When the forge rejects the push, for example because
+`jidoka push` checks the change against the [push guard](#push-guard), then pushes the job's branch. When the forge rejects the push, for example because
 the token cannot change workflow files, the step fails with the forge's answer. The job fails,
 says why, and the merge step never runs. A job whose branch has no commits pushes nothing
 and is done without a pull request.
 
-The runner removes the workspace when the run ends, so a rejected push first saves the
+The runner removes the workspace when the run ends, so a rejected or held push first saves the
 change: `git format-patch` of the commits beyond `$JIDOKA_BASE_REF` (defaulting to `origin/HEAD`), written to `change.patch` in
 the control directory. `format-patch` skips merge commits, so when the branch has one, for
 example where the job merged the base branch in to resolve a conflict, the patch is one commit
@@ -754,6 +756,65 @@ it with `git am`, then push it yourself, without running the agent again. Any st
 
 When any step fails, the job's result is the step's error and the last line the step wrote
 to stderr.
+
+### Push guard
+
+A pushed branch acts before anyone reviews it: CI runs its workflows, and a secret in it is in
+the forge's history. So `jidoka push` first reads what the branch changes beyond
+`$JIDOKA_BASE_REF`, in plain code, and holds the push when the change:
+
+- touches a protected path. A file moved out of a protected folder counts.
+- changes more files or bytes than the limits allow.
+- adds what looks like a secret, in a line, in a commit message, or in a commit that a later one
+  undoes: a token of GitHub, Anthropic, OpenAI, AWS or Jidoka, a private key, or the value of the
+  step's forge token or of a variable in the runner's `env` list. No setting turns this off.
+- does not pass the pipeline's own scanner, when it names one.
+
+A held push sends nothing. The step fails with `Push held:` and what was found, the change is
+saved as `change.patch`, and the job shows as **Push held** under Needs you on Home for everyone
+who may run jobs. Reply with what to change, or choose **Allow this push**. The job then runs
+again from that step, in the workspace it saved. The guard still runs and logs what it finds and
+who allowed it, and the push goes through. The job's log and the audit log (`job.push_allowed`)
+keep who it was. It allows that run's push only: a later run, such as one of
+[PR Steward](#pr-steward)'s, is checked against the whole change again.
+
+A pipeline changes the rules in its `push_guard:` block:
+
+```yaml
+# pipelines/default.yaml
+push_guard:
+  allow: ["**/package-lock.json", "**/go.sum"]
+  max_files: 200
+  scanner: gitleaks stdin --no-banner --redact
+```
+
+| Field | What it sets | Default |
+| --- | --- | --- |
+| `protect` | The protected paths. A list here replaces the default one, and `[]` protects none | See below |
+| `allow` | Paths to take off the protected ones | None |
+| `max_files` | The most files a change may touch | `100` |
+| `max_bytes` | The largest diff, in bytes, binary files included | `1048576` (1 MiB) |
+| `scanner` | A shell command that checks the change too | None |
+
+A field the block leaves out keeps its default, or what the pipeline it `extends` says. Paths are
+Git glob patterns from the repository's root, matched in any case: `*` stays in one folder, and
+`**/` is any folder or none. The default protects:
+
+- every folder at the root whose name starts with a dot, such as `.github/`, `.claude/` and
+  `.jidoka/` (`.*/**`), and the root's `.mcp.json`, `.npmrc`, `.yarnrc.yml` and `.gitlab-ci.yml`
+- `AGENTS.md` and `CLAUDE.md` in any folder
+- the dependency manifests and lockfiles of npm, Yarn, pnpm, Go, Cargo, Python, Bundler and
+  Composer in any folder, such as `package.json`, `go.mod` and `requirements*.txt`
+
+The scanner runs with `sh -c` in the workspace, with the change as a patch on stdin,
+`$JIDOKA_BASE_REF` set and no forge token. Exit status 0 passes the change. Any other, or a
+command that is not there, holds the push, so install the scanner on every runner that takes the
+pipeline's jobs. The end of what it prints goes to the step's log, with the secrets Jidoka knows
+masked.
+
+The guard is in `jidoka push`. An agent that runs `git push` itself goes around it, so keep
+pushing out of your agents' prompts, as the shipped ones do, and let the
+[tripwire](#merge-gate-and-policy) and the forge's branch rules hold the merge.
 
 ### Formal checks
 
@@ -1020,7 +1081,7 @@ Steps reach the job's forge through `jidoka`, with the step's own token:
 | Command | What it does |
 | --- | --- |
 | `jidoka checkout` | Clone `$JIDOKA_REPO` from its forge into the current directory, which must be empty, or fetch and switch when it already holds a clone of `$JIDOKA_REPO`, as a warm workspace does. An [eval job](configuration.md#trying-a-factory-change-on-past-jobs)'s clone then ends at `$JIDOKA_BASE_SHA`: the default branch, `origin/HEAD` and `$JIDOKA_BASE_BRANCH` point at it, the job's own branch stays, and no other branch, tag, reflog or object is left |
-| `jidoka push` | Push the current branch to `origin`, and save `change.patch` when the forge rejects it |
+| `jidoka push` | Check the change against the [push guard](#push-guard) and push the current branch to `origin`. Save `change.patch` when the guard holds the push or the forge rejects it |
 | `jidoka pr open --title T --body-file F` | Open a ready pull request from the current branch into `$JIDOKA_BASE_BRANCH` (or the default branch when it is empty) and print its URL. When the branch already has an open pull request, update its title, body and base instead. `--body-file -` reads the body from stdin. When `$JIDOKA_ISSUE` is set and the body does not close that issue yet, a `Closes #12` line (`Fixes ENG-123` for Linear) links it, so the issue shows the pull request and closes when it merges. Into a `$JIDOKA_BASE_BRANCH` that is not the default branch, where GitHub ignores closing keywords, an issue on the forge gets `Part of #12` instead. The body ends with the route from `route.json`, when there is one, after the screenshots it lists (see [Control files](#control-files)). A refusal fails the step with the forge's answer |
 | `jidoka merge` | Comment the merge gate's judgment and label the pull request, then hand it to the control plane |
 
@@ -1078,6 +1139,9 @@ Step names are letters, digits, hyphens and underscores, and are unique in a pip
 | `JIDOKA_MERGE_SHA` | The merge commit SHA landed on the base branch, when the job was started by `on_merge` |
 | `JIDOKA_HARNESS` | Effective harness override for the step, when set by the pipeline or step; read by `jidoka agent` |
 | `JIDOKA_MODEL` | Effective model override for the step, when set by the pipeline or step; read by `jidoka agent` |
+| `JIDOKA_PUSH_GUARD` | The pipeline's [push guard](#push-guard) as JSON, for `jidoka push` |
+| `JIDOKA_SECRET_NAMES` | The names in the runner's `env` list, separated by commas. `jidoka push` holds a change that carries one's value |
+| `JIDOKA_PUSH_ALLOWED_BY` | Who allowed the held push, set only on the step the job resumes from |
 | `JIDOKA_AUTO_MERGE` | `"true"` or `"false"`, from `github.auto_merge` in `config.yaml`, and always `"false"` on an eval job |
 | `GH_TOKEN`, `GITHUB_TOKEN`, `GH_HOST` | On GitHub only: the same token and host, for `gh` |
 | `GIT_AUTHOR_*`, `GIT_COMMITTER_*` | The bot's name and email |
@@ -1100,6 +1164,7 @@ so a commit never picks them up. Each file must be a regular file of at most 64 
 | `screenshots/` | The PNG screenshots `route.json` lists, at most 10 screens and 5 MiB a file, named like `jobs-board-light.png`. `jidoka pr open` force-pushes them, and nothing else, as one commit to the ref `refs/jidoka/screenshots/<job id>`, then shows them in a **Screenshots** section before the route, by their URL on the forge. A reader who can read the repository sees them. The commit message has `[skip ci]`. Screenshots that cannot be pushed show their reason in the section instead, and the pull request still opens. The ref is not a branch, so it stays out of the branch list and default clones, and nothing deletes it, so the images still show after the pull request merges |
 | `lessons-groups.json` | A [lessons pass](#lessons-from-corrections)'s groups: a JSON array, each entry the `lesson` it adds to or none, a one-line `statement`, its `change` (`rule`, `skill`, `check`, `sharpen` or `remove`), the IDs of its `evidence` and whether the factory has it `stated`. A run that succeeds reports it to the control plane |
 | `lessons-plan.md` | What `jidoka lessons plan` asks the lessons-write agent to change: each lesson, its kind, its folder and its evidence. It is there only when a lesson qualified |
+| `push-held.json` | What the [push guard](#push-guard) found, from `jidoka push`, when it held the push. When the step fails, the job shows as **Push held** |
 | `verify.json` | What `jidoka verify` found: `head`, the commit it ran on, and `checks`, one for each [formal check](#formal-checks) the change touches, with its `name`, its `result` (`pass`, `fail` or `drift`) and a `detail` that says why it failed or drifted. `jidoka merge` leaves the pull request open unless every check passed at its head |
 | `holdout.json` | What `jidoka holdout` found in an eval job's merge gate run: the `pull_request` its [held-out tests](configuration.md#held-out-tests) came from, the `files`, the `command`, its `exit_code`, whether it `passed` and the end of its `output`. The run reports it, and the eval report and comparison read it |
 

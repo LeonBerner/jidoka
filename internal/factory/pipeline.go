@@ -75,6 +75,8 @@ type Pipeline struct {
 	// Retry is how the pipeline's jobs retry after a lost runner, a failed run
 	// and a pull request whose checks failed.
 	Retry Retry
+	// PushGuard is what jidoka push checks the pipeline's changes against.
+	PushGuard PushGuard
 	// MergeGateRun names the step the merge gate run starts at, or is empty
 	// when the pipeline has no merge gate run. See MergeGate.
 	MergeGateRun string
