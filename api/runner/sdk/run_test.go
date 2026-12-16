@@ -563,3 +563,83 @@ func TestRetryBoundsAndNonRetryableErrors(t *testing.T) {
 		}
 	})
 }
+
+// A run an earlier process took is reported as any other is, before the first
+// ask for a run: what is left of its spool, then its completion, sent again
+// while the control plane says it may succeed.
+func TestALostRunIsReportedBeforeTheFirstAskForARun(t *testing.T) {
+	eachTransport(t, func(t *testing.T, serve func(http.Handler) *httptest.Server) {
+		plane := newFakeControlPlane()
+		var tries, readies atomic.Int64
+		plane.complete = func(_ context.Context, completion runnerv1.Completion) runnerv1.Ack {
+			readies.Add(int64(plane.readyCount()))
+			if tries.Add(1) == 1 {
+				return runnerv1.Ack{RunID: completion.RunID, Of: runnerv1.AckCompletion, Error: "database is locked", Retry: true}
+			}
+			return plane.record(completion)
+		}
+		server := serve(plane.Handler())
+		t.Cleanup(server.Close)
+		daemon := testDaemon(t, server.URL, 2, executorFunc(succeed))
+		events, err := OpenEventLog(daemon.dataDirectory, fixtureRun)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := errors.Join(events.Append(runnerv1.RunEvent{Type: "step.started"}), events.Close()); err != nil {
+			t.Fatal(err)
+		}
+		reported := make(chan error, 1)
+		daemon.recover = func(ctx context.Context, report func(context.Context, runnerv1.Completion) error) {
+			reported <- report(ctx, runnerv1.Completion{RunID: fixtureRun, State: "cancelled", Error: "lost"})
+		}
+		run(t, daemon)
+		waitDone(t, plane)
+		if err := <-reported; err != nil {
+			t.Fatal(err)
+		}
+		if got := plane.completion(fixtureRun); got.State != "cancelled" || got.Error != "lost" || tries.Load() != 2 {
+			t.Fatalf("completion = %+v after %d tries", got, tries.Load())
+		}
+		if readies.Load() != 0 {
+			t.Fatal("a slot asked for a run before the lost one was reported")
+		}
+		if ack, err := os.ReadFile(spoolPath(daemon.dataDirectory, fixtureRun) + ".ack"); err != nil || !strings.Contains(string(ack), `"cursor":1`) {
+			t.Fatalf("the spool's cursor = %q, err = %v; want its event sent", ack, err)
+		}
+		waitFor(t, func() bool { return plane.readyCount() >= 2 })
+	})
+}
+
+// A control plane that says the run is not active has nothing more to learn
+// of it. One that could not be told is told on the next start.
+func TestALostRunCountsAsReportedOnlyWhenTheControlPlaneAnswered(t *testing.T) {
+	for name, test := range map[string]struct {
+		prepare func(*fakeControlPlane)
+		failed  bool
+	}{
+		"not active": {func(plane *fakeControlPlane) {
+			plane.complete = func(_ context.Context, completion runnerv1.Completion) runnerv1.Ack {
+				return runnerv1.Ack{RunID: completion.RunID, Of: runnerv1.AckCompletion, Error: "run is not active"}
+			}
+		}, false},
+		"out of reach":   {func(plane *fakeControlPlane) { plane.goDown() }, true},
+		"token rejected": {func(plane *fakeControlPlane) { plane.reject(true) }, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			plane := newFakeControlPlane()
+			test.prepare(plane)
+			server := h2cServer(plane.Handler())
+			t.Cleanup(server.Close)
+			daemon := testDaemon(t, server.URL, 1, executorFunc(succeed))
+			daemon.retryTimeout = 50 * time.Millisecond
+			reported := make(chan error, 1)
+			daemon.recover = func(ctx context.Context, report func(context.Context, runnerv1.Completion) error) {
+				reported <- report(ctx, runnerv1.Completion{RunID: fixtureRun, State: "cancelled"})
+			}
+			run(t, daemon)
+			if err := <-reported; (err != nil) != test.failed {
+				t.Fatalf("report returned %v, want an error: %t", err, test.failed)
+			}
+		})
+	}
+}

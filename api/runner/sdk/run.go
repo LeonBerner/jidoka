@@ -41,6 +41,16 @@ type Config struct {
 	// seconds and 1 second.
 	HeartbeatInterval time.Duration
 	EventInterval     time.Duration
+	// Recover, when set, runs once before the first ask for a run. A runner
+	// that finds runs an earlier process took and never reported calls report
+	// for each, so their jobs retry now rather than when the leases run out.
+	// It may report several at once. report sends what is left of the run's
+	// spool, then the completion, which names the run in its RunID. It returns
+	// nil once the control plane has recorded the completion, or has said it
+	// never will, such as for a run that is no longer active. The run's files
+	// are then the caller's to remove. After an error, the run is still
+	// unreported and its files should stay for the next start.
+	Recover func(ctx context.Context, report func(ctx context.Context, completion runnerv1.Completion) error)
 }
 
 // Executor carries out runs.
@@ -82,6 +92,7 @@ type daemon struct {
 	dataDirectory     string
 	link              link
 	executor          Executor
+	recover           func(context.Context, func(context.Context, runnerv1.Completion) error)
 	log               io.Writer
 	pollInterval      time.Duration
 	heartbeatInterval time.Duration
@@ -111,6 +122,7 @@ func newDaemon(config Config, executor Executor) *daemon {
 		hello:             config.Hello,
 		dataDirectory:     config.DataDirectory,
 		executor:          executor,
+		recover:           config.Recover,
 		log:               config.Log,
 		pollInterval:      2 * time.Second,
 		heartbeatInterval: config.HeartbeatInterval,
@@ -143,6 +155,9 @@ func (d *daemon) run(ctx context.Context) {
 	}
 	defer reach.stream.shutdown()
 	d.link = reach
+	if d.recover != nil && ctx.Err() == nil {
+		d.recover(ctx, d.reportLost)
+	}
 	var slots sync.WaitGroup
 	for range d.hello.Slots {
 		slots.Go(func() { d.serveSlot(ctx) })
@@ -243,7 +258,9 @@ func (d *daemon) handle(ctx context.Context, request runnerv1.RunRequest) {
 	completion.RunID = request.RunID
 
 	stopEvents()
-	d.report(ctx, events, completion)
+	if err := d.report(ctx, events, completion); err != nil {
+		fmt.Fprintf(d.log, "jidoka: report run %s: %v\n", completion.RunID, err)
+	}
 	stopLease()
 	<-heartbeats
 	if err := os.RemoveAll(runDirectory(d.dataDirectory, request.RunID)); err != nil {
@@ -272,16 +289,29 @@ func (d *daemon) keepLease(ctx context.Context, runID string) {
 	}
 }
 
-// report sends the run's last events, then its completion.
-func (d *daemon) report(ctx context.Context, events *spool, completion runnerv1.Completion) {
-	if err := d.retry(ctx, d.callTimeout, min(d.retryTimeout, eventRetryTimeout), events.flush); err != nil {
-		fmt.Fprintf(d.log, "jidoka: send events for run %s: %v\n", completion.RunID, err)
-	}
-	if err := d.retry(ctx, d.completeTimeout, d.retryTimeout, func(call context.Context) error {
+// report sends the run's last events, then its completion. Events that cannot
+// be sent do not hold the completion back.
+func (d *daemon) report(ctx context.Context, events *spool, completion runnerv1.Completion) error {
+	eventsErr := d.retry(ctx, d.callTimeout, min(d.retryTimeout, eventRetryTimeout), events.flush)
+	err := d.retry(ctx, d.completeTimeout, d.retryTimeout, func(call context.Context) error {
 		return d.link.complete(call, completion)
-	}); err != nil {
-		fmt.Fprintf(d.log, "jidoka: report run %s: %v\n", completion.RunID, err)
+	})
+	// A run the control plane no longer knows refuses both for one reason.
+	if eventsErr != nil && !(refusedForGood(eventsErr) && refusedForGood(err)) {
+		fmt.Fprintf(d.log, "jidoka: send events for run %s: %v\n", completion.RunID, eventsErr)
 	}
+	return err
+}
+
+// reportLost reports a run an earlier process took, for Config.Recover.
+func (d *daemon) reportLost(ctx context.Context, completion runnerv1.Completion) error {
+	if !runnerv1.ValidRunID(completion.RunID) {
+		return fmt.Errorf("invalid run ID %q", completion.RunID)
+	}
+	if err := d.report(ctx, d.spool(completion.RunID), completion); err != nil && !refusedForGood(err) {
+		return err
+	}
+	return nil
 }
 
 // retry repeats work while the control plane is unreachable, using exponential

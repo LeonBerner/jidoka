@@ -72,6 +72,11 @@ uses it.
   holds no output, which could echo the key.
 - A timeout or cancel stops the step's whole process tree: SIGTERM, then a kill after
   `stopGrace`.
+- With `Workspace.Owners` set, a step's owner marker is on disk before the step starts, and a step
+  whose marker cannot be recorded never starts. `OwnerRecord.Stop` finds what a crashed runner left
+  by those markers alone, never by a run ID or a command line. It stops their process groups and
+  descendants too, because `ps` on macOS hides the environment of a step's shell
+  (`local_recover_test.go` in `internal/agentrunner`).
 - A step and everything it starts run at niceness 10 (`stepNiceness`), so steps cannot starve the
   control plane of CPU. A failure to lower it is a `process.priority_unchanged` event, never a
   failed run (`TestAStepAndWhatItStartsRunAtALowerPriority`).

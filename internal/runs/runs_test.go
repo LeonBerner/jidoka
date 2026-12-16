@@ -63,6 +63,19 @@ func TestDecideMatchesTheGoldenTable(t *testing.T) {
 	}
 }
 
+// A local runner that starts again reports the runs it lost as cancelled, and
+// so does one that is stopped. Nobody cancelled the job, so it retries as one
+// whose runner was lost.
+func TestARunItsRunnerCancelledByItselfIsInterrupted(t *testing.T) {
+	ended := Ended{Reported: Cancelled, Turn: true}
+	if next, err := Decide(Run{State: Running}, ended); err != nil || next.State != Interrupted {
+		t.Errorf("nobody cancelled the job: state = %s, err = %v, want %s", next.State, err, Interrupted)
+	}
+	if next, err := Decide(Run{State: Running, CancelRequested: true}, ended); err != nil || next.State != Cancelled {
+		t.Errorf("someone cancelled the run: state = %s, err = %v, want %s", next.State, err, Cancelled)
+	}
+}
+
 func TestShouldStop(t *testing.T) {
 	cases := []struct {
 		run        Run

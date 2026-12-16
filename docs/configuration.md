@@ -467,7 +467,7 @@ See [Runners](runners.md) for each type.
 | --- | --- |
 | `control_plane` | The control plane's address |
 | `token_file` | A file holding this runner's token |
-| `data_directory` | Workspaces and activity, removed after each run |
+| `data_directory` | Workspaces and activity, removed after each run. Each local runner needs one of its own, and refuses to start on one another runner uses |
 | `slots` | How many runs at once |
 | `credentials` | Keys the runner keeps from its steps, each with a `name`, the `hosts` that may receive it and an optional `file`. Steps see a placeholder. Not for E2B runners. On Kubernetes each names a key of the Secret and has no `file`. See [Keep keys out of steps](credentials.md#keep-keys-out-of-steps) |
 | `env` | Variables passed from the runner's environment to every step, which can read them. On Kubernetes each names a key of the Secret. See [Runners](runners.md#what-steps-can-use) |

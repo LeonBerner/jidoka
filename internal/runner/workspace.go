@@ -98,6 +98,8 @@ type Workspace struct {
 	// Secrets, when set, are the values the egress proxy has sent for the run,
 	// which run output and reports never show.
 	Secrets func() []string
+	// Owners, when set, records each step's owner marker (Options.Owners).
+	Owners *OwnerRecord
 	// Warm says how the run's workspace started, in the line its first step
 	// shows first (WarmStart.Line), or is empty.
 	Warm string
@@ -827,6 +829,7 @@ func runStep(ctx context.Context, request runnerv1.RunRequest, step runnerv1.Ste
 		Command:       Command{Name: step.Name, Args: []string{"sh", "-e", "-c", step.Run}, Timeout: timeout, IdleTimeout: idle},
 		Directory:     workspace.Directory,
 		DataDirectory: dataDirectory,
+		Owners:        workspace.Owners,
 		Stdout:        io.Discard,
 		Stderr:        stderr,
 		Sandbox:       workspace.Sandbox,
