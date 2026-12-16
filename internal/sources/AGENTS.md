@@ -17,17 +17,13 @@ The intake: every way a job starts.
   `Intake`.
 - `Intake.StartEval` makes eval jobs: it checks every job it is asked to replay before it creates
   any, and an eval's source keys (`eval:<hash>:<job>:<trial>`) make starting it again start only
-  the trials it lacks (`TestStartEvalReplaysEachJobOncePerTrial`). It makes 1 to 5 trials of each
-  job, and at most 100 eval jobs in all. The candidate's pipeline asks for at least the isolation and every
-  `runs_on` label of the current factory's pipeline of that name, so an eval job runs only where
-  that pipeline may (`TestStartEvalRefusesACandidateThatWouldRunWhereThePipelineMayNot`). An eval
-  that names no job replays the newest jobs of the pipelines the candidate changes
-  (`factory.Touched`) that are done, have a pull request ready or failed, 20 unless it asks for 1
-  to 100, and leaves out eval jobs and jobs with no commit they started from. It fails with
-  `ErrNothingToReplay` when it finds none
-  (`TestStartEvalPicksTheNewestFinishedJobsOfThePipelinesTheCandidateChanges`). No eval job's
-  pull request stays open. The [engine](../engine/AGENTS.md) closes it and deletes its branch
-  once the job ends.
+  the trials it lacks (`TestStartEvalReplaysEachJobOncePerTrial`). The candidate's pipeline asks
+  for at least the isolation and every `runs_on` label of the current factory's pipeline of that
+  name, so an eval job runs only where that pipeline may
+  (`TestStartEvalRefusesACandidateThatWouldRunWhereThePipelineMayNot`). An eval that names no job
+  replays the newest finished jobs of the pipelines the candidate changes (`factory.Touched`),
+  never an eval job or a job with no commit it started from
+  (`TestStartEvalPicksTheNewestFinishedJobsOfThePipelinesTheCandidateChanges`).
 - Every request has a source key, and a repeated key returns the job it first made, so a
   retry starts nothing new. `intake_test.go` checks it.
 - An automation saved in the web app acts for the user in its `created_by`. `Schedule` asks

@@ -24,17 +24,15 @@ The `jidoka` commands, and the one place that wires the control plane and the ru
 - `jidoka factory check` loads a factory with `factory.LoadFor`, as `jidoka start` does, and opens
   no database, network or forge. It exits 1 with every problem when the factory does not load
   (`factory_test.go`).
-- `jidoka reload` and `jidoka eval` call `PipelineService/Reload` and `EvalService` through the
-  generated Connect clients, not hand-written requests, and find the control plane and a token
-  the same way (`dialControlPlane`). A token the command makes for itself goes only to a
-  loopback address and expires after `ownTokenLifetime`, so `jidoka eval report --wait` and
-  `compare --wait` dial again for each look (`TestATokenACommandMakesGoesOnlyToThisMachineAndExpires`).
-  Once a wait's first look has answered, a look that times out or cannot reach the control plane
-  (`connect.CodeDeadlineExceeded` or `CodeUnavailable`) says so on stderr and asks again; any
-  other failure, or one on the first look, ends the command
+- `jidoka reload` and `jidoka eval` reach the control plane through the generated Connect
+  clients, not hand-written requests, and find it and a token the same way (`dialControlPlane`).
+  A token the command makes for itself goes only to a loopback address and expires after
+  `ownTokenLifetime`, so a `--wait` dials again for each look
+  (`TestATokenACommandMakesGoesOnlyToThisMachineAndExpires`). Once a wait's first look has
+  answered, a look that times out or cannot reach the control plane asks again; any other
+  failure, or one on the first look, ends the command
   (`TestAWaitAsksAgainWhenTheControlPlaneDoesNotAnswer`, `TestAWaitEndsOnAFailureItCannotWaitOut`).
-  `jidoka eval compare` prints what `EvalService/CompareEvals` returns: its figures and verdicts
-  are the control plane's (`internal/insights`), and the command only formats them.
+  `jidoka eval compare` only formats what the control plane returns.
 - A step command reaches the forge through `forge.Step` with the step's own token from
   `forgeauth.TokenEnv`, never the control plane's credentials.
 - `jidoka pr open` adds no screenshots and no route to an eval job's pull request, so a review or

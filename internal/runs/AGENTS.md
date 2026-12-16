@@ -12,49 +12,35 @@ A run's lifecycle, and the store that records each run and what it leaves behind
 
 ## Invariants
 
-- `internal/runs` imports only `api/runner/v1` and the other lifecycles. The store imports no
-  job package ([`internal/archtest`](../archtest/imports_test.go)).
 - `Decide` decides a run's end. The store records the status its caller passes to `Finish`.
-- A cancelled run stays cancelled whatever its runner reports, so its result never lands on a
-  later run of the same job (`Run.CancelRequested`).
-- A run whose lease ran out ends through `Expire`, which the jobs store calls in the transaction
-  that applies the lost runner to its job. It ends no run whose runner renewed the lease since
-  `Expired` listed it.
 - `testdata/decide.golden` lists every state and event. Rewrite it with
   `go test ./internal/runs -update`, then read the diff.
-- No other module writes these tables. The jobs store opens the transactions that change a job
-  and its run, and calls the methods here that take a `tx`. It locks the job's row before the
-  run's (`JobOf`, then `LockRunning`).
-- `run_stages` keeps one row per step of the run's pipeline, at the step's position (`Store.Stages`
-  returns them in that order), with when the step started and its agents as JSON, including the
-  times, tokens and tool calls the runner reported. The job's trace builds its spans from them
+- A cancelled run stays cancelled whatever its runner reports, so its result never lands on a
+  later run of the same job (`Run.CancelRequested`).
+- No other module writes these tables, and the store knows no job. The jobs store opens the
+  transactions that change a job and its run, and calls the methods here that take a `tx`. It
+  locks the job's row before the run's (`JobOf`, then `LockRunning`).
+- `Expire` ends no run whose runner renewed the lease since `Expired` listed it, and `TimeOut`
+  cancels a run only while it is queued and its timeout has passed. The jobs store calls each in
+  a transaction that holds the job's row, as a claim does, so of a timeout and a claim only the
+  first commits.
+- A run is queued with its `queue_timeout_at` and its `head_sha` once, and neither ever changes.
+  Only a merge gate run has a `head_sha`.
+- `run_stages` keeps one row per step of the run's pipeline, at the step's position. The job's
+  trace builds its spans from them
   ([ADR 0011](../../docs/adr/0011-job-traces-from-the-outbox.md)), so a step's position is also
   the number in its span's ID.
-- A run's `queue_timeout_at` is when it fails its job if no runner has claimed it, NULL for a
-  run that waits without limit. A run is queued with it once and it never changes. `TimeOut`
-  cancels a run only while it is queued and its timeout has passed; the jobs store calls it in the
-  transaction that holds the job's row, as a claim does, so of the two only the first commits.
-- A merge gate run has `head_sha`, the pull request head it judges, and every other run has
-  none. A run is queued with it once and it never changes.
-- A run keeps the change its runner measured when it ended (`base_sha`, `files_changed`,
-  `additions`, `deletions`), all NULL counts when it measured none. `ChangesByJob` gives each job
-  the base of its oldest measured run, where its work began, and the change of its newest.
-- A run keeps the route its runner reported when it ended (`route`, JSON of `runnerv1.Route`),
-  NULL when the run left no `route.json`. The route is the run's, not a step's.
-- A run keeps the held-out tests it ran (`holdout`, JSON of `runnerv1.Holdout`), which the engine
-  passes on only from an eval job's merge gate run, and NULL for any other run. `RanByJob` gives
-  each started run's.
+- The change, the route and the held-out tests a run reported are the run's, not a step's, and
+  NULL when it reported none. `ChangesByJob` gives each job the base of its oldest measured run,
+  where its work began, and the change of its newest.
 - Retention changes a finished run's data only through the methods in `retention.go`, which the
-  jobs store calls with the jobs it protects. `PruneBlobs` deletes a run's activity, patch and
-  progress. `CompactOutput` makes each step's `process.output` one event of at most
-  `CompactedOutputBytes`, in the row of the step's first: all of it, or a line that says how
-  much was dropped and the end, cut on a rune's edge. It deletes the step's other output events,
-  never a lifecycle event, and marks the run (`runs.output_compacted`) so it reads each run once.
-  A compacted step is left as it is, so compacting again changes nothing. A run's sequences can
+  jobs store calls with the jobs it protects. `CompactOutput` deletes output events, never a
+  lifecycle event, and marks the run, so compacting again changes nothing. A run's sequences can
   have gaps afterwards.
-- `Store.OnOutput` is called with the job's ID and the run's after `IngestEvents` commits at least
-  one new event, never for a repeat or a rollback. The store still knows no job: it reads the ID
-  from the run's row, and the hook says only that the run has output to read.
+- `Store.OnOutput` is called after `IngestEvents` commits at least one new event, never for a
+  repeat or a rollback. The hook says only that the run has output to read.
+- `internal/runs` imports only `api/runner/v1` and the other lifecycles. The store imports no
+  job package ([`internal/archtest`](../archtest/imports_test.go)).
 - Queries are written in `store/queries/*.sql` and generated by sqlc
   ([ADR 0005](../../docs/adr/0005-typed-queries-with-sqlc.md)). Run `just generate` after
   editing one.
