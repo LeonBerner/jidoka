@@ -11,6 +11,7 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/access"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
 )
@@ -19,11 +20,11 @@ func (a jobAPI) MergePullRequest(ctx context.Context, request *connect.Request[j
 	s := a.server
 	caller, _ := principalFromContext(ctx)
 	id := request.Msg.GetJobId()
-	user, err := s.identity.ActsFor(ctx, caller.maker())
+	actsFor, err := s.actsFor(ctx)
 	if err != nil {
 		return nil, apiError(err)
 	}
-	record, err := s.mergePullRequest(ctx, id, caller.Name, user)
+	record, err := s.mergePullRequest(ctx, id, caller.Name, actsFor)
 	if err != nil {
 		return nil, lookupError("job", id, err)
 	}
@@ -37,13 +38,18 @@ func (a jobAPI) MergePullRequest(ctx context.Context, request *connect.Request[j
 
 // mergePullRequest merges the pull request of a job that waits for a person,
 // with Jidoka's token, at the head the merge gate judged, and records that by,
-// acting for the team member user, merged it. It decides nothing about the
+// who is actsFor, merged it. The forge must let them write to the repository, and
+// say that the pull request meets the base branch's rules: Jidoka's own account
+// may be let past them, and the person merging is not. It decides nothing about the
 // job: the job's workflow sees the merge and ends the job, as after a merge on
 // the forge, so reviews, on_merge triggers and lessons work as they do then. It
 // keeps nothing between calls, so any api replica answers it (ADR 0018).
-func (s *Server) mergePullRequest(ctx context.Context, id, by, user string) (jobstore.Job, error) {
+func (s *Server) mergePullRequest(ctx context.Context, id, by string, actsFor jobs.ActsFor) (jobstore.Job, error) {
 	job, err := s.store.Job(ctx, id)
 	if err != nil {
+		return jobstore.Job{}, err
+	}
+	if err := s.access.Check(ctx, access.Request{ActsFor: actsFor, Repo: job.Repo, Action: "merge a pull request", Target: job.ID}); err != nil {
 		return jobstore.Job{}, err
 	}
 	head, err := s.judgedHead(ctx, job)
@@ -65,10 +71,43 @@ func (s *Server) mergePullRequest(ctx context.Context, id, by, user string) (job
 	case pr.HeadSHA != head:
 		return jobstore.Job{}, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("commits were pushed to pull request #%d after the merge gate judged it, so reply to the job or run it again to have them judged", job.PRNumber))
 	}
+	if err := rulesMet(ctx, pull, pr); err != nil {
+		return jobstore.Job{}, err
+	}
+	user, _ := actsFor.User()
 	if _, err := pull.Merge(ctx, head); err != nil {
 		return jobstore.Job{}, forgeRefusal(pull, fmt.Sprintf("to merge pull request #%d", job.PRNumber), err)
 	}
 	return s.orchestrator.Signal(ctx, id, orchestrator.Merged{By: by, User: user, Number: job.PRNumber, Head: head})
+}
+
+// rulesMet refuses a pull request the base branch's rules hold back, such as for
+// a required review or check. The forge is asked twice, by its merge state and by
+// the rules it says are not met, because a forge need not say whether its merge
+// state leaves out a rule the account that asks may bypass.
+func rulesMet(ctx context.Context, pull forge.Pull, pr forge.PullRequest) error {
+	refuse := func(why string) error {
+		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("pull request #%d cannot merge yet: %s", pr.Number, why))
+	}
+	switch pr.MergeState {
+	case forge.MergeReady:
+	case forge.MergeUnknown:
+		return connect.NewError(connect.CodeUnavailable, fmt.Errorf("%s has not worked out yet whether pull request #%d can merge, so try again", pull.Name(), pr.Number))
+	case forge.MergeBehind:
+		return refuse("its branch is behind the base branch")
+	case forge.MergeConflicting:
+		return refuse("it conflicts with the base branch")
+	default:
+		return refuse("the base branch's rules are not met, such as a required review or check")
+	}
+	unmet, err := pull.UnmetRules(ctx)
+	if err != nil {
+		return forgeRefusal(pull, fmt.Sprintf("to say whether pull request #%d meets the base branch's rules", pr.Number), err)
+	}
+	if len(unmet) > 0 {
+		return refuse(strings.Join(unmet, ", "))
+	}
+	return nil
 }
 
 // judgedHead is the commit a person may merge a job's pull request at: the head

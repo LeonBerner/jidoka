@@ -307,8 +307,8 @@ func (q *Queries) TouchSnapshot(ctx context.Context, arg TouchSnapshotParams) (i
 }
 
 const updateAutomation = `-- name: UpdateAutomation :execrows
-UPDATE automations SET repo = ?1, base_branch = ?2, pipeline = ?3, prompt = ?4, schedule = ?5, timezone = ?6, harness = ?7, model = ?8, runs_on = ?9, vars = ?10, updated_at = ?11
-WHERE name = ?12
+UPDATE automations SET repo = ?1, base_branch = ?2, pipeline = ?3, prompt = ?4, schedule = ?5, timezone = ?6, harness = ?7, model = ?8, runs_on = ?9, vars = ?10, created_by = ?11, updated_at = ?12
+WHERE name = ?13
 `
 
 type UpdateAutomationParams struct {
@@ -322,6 +322,7 @@ type UpdateAutomationParams struct {
 	Model      string
 	RunsOn     string
 	Vars       string
+	CreatedBy  string
 	UpdatedAt  string
 	Name       string
 }
@@ -338,6 +339,7 @@ func (q *Queries) UpdateAutomation(ctx context.Context, arg UpdateAutomationPara
 		arg.Model,
 		arg.RunsOn,
 		arg.Vars,
+		arg.CreatedBy,
 		arg.UpdatedAt,
 		arg.Name,
 	)

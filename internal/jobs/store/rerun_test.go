@@ -15,13 +15,13 @@ import (
 func TestRerunReopensAnEndedJob(t *testing.T) {
 	store := openStore(t)
 	job := createJob(t, store, "api:rerun")
-	if _, err := store.Rerun(t.Context(), job.ID, "alice"); !errors.Is(err, jobs.ErrStillWorking) {
+	if _, err := store.Rerun(t.Context(), job.ID, "alice", ""); !errors.Is(err, jobs.ErrStillWorking) {
 		t.Fatalf("working: err = %v", err)
 	}
 	if _, _, err := store.Apply(t.Context(), job.ID, moveTo(jobs.Failed)); err != nil {
 		t.Fatal(err)
 	}
-	again, err := store.Rerun(t.Context(), job.ID, "alice")
+	again, err := store.Rerun(t.Context(), job.ID, "alice", "")
 	if err != nil || again.State != jobs.Working {
 		t.Fatalf("job = %+v, err = %v", again, err)
 	}
@@ -30,7 +30,7 @@ func TestRerunReopensAnEndedJob(t *testing.T) {
 	if last.Kind != EntryComment || last.Author != "alice" {
 		t.Fatalf("entry = %+v", last)
 	}
-	if _, err := store.Rerun(t.Context(), "j_missing", "alice"); err != ErrNotFound {
+	if _, err := store.Rerun(t.Context(), "j_missing", "alice", ""); err != ErrNotFound {
 		t.Fatalf("missing: err = %v", err)
 	}
 }
@@ -44,7 +44,7 @@ func TestACancelledRunNeverLandsOnTheRerun(t *testing.T) {
 	if _, err := store.Cancel(t.Context(), job.ID, "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Rerun(t.Context(), job.ID, "alice"); !errors.Is(err, jobs.ErrStillWorking) {
+	if _, err := store.Rerun(t.Context(), job.ID, "alice", ""); !errors.Is(err, jobs.ErrStillWorking) {
 		t.Fatalf("rerun while the cancelled run is still going: err = %v", err)
 	}
 	if stop, err := store.RenewLease(t.Context(), old.ID, time.Now().Add(time.Minute)); err != nil || !stop {
@@ -79,7 +79,7 @@ func TestRerunWaitsForTheCancelledRunToEnd(t *testing.T) {
 	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: old.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Failed), nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	again, err := store.Rerun(t.Context(), job.ID, "alice")
+	again, err := store.Rerun(t.Context(), job.ID, "alice", "")
 	if err != nil || again.State != jobs.Working {
 		t.Fatalf("job = %+v, err = %v", again, err)
 	}
@@ -104,7 +104,7 @@ func TestReplyAfterAMergeForgetsTheMergedPullRequest(t *testing.T) {
 	}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	again, err := store.Rerun(t.Context(), job.ID, "alice")
+	again, err := store.Rerun(t.Context(), job.ID, "alice", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestReplyAfterAMergeForgetsTheMergedPullRequest(t *testing.T) {
 	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: second.ID, Status: runs.Failed}, failedWith("boom"), nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	third, err := store.Rerun(t.Context(), job.ID, "alice")
+	third, err := store.Rerun(t.Context(), job.ID, "alice", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +132,7 @@ func TestReplyToAnOpenPullRequestKeepsIt(t *testing.T) {
 	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: run.ID, Status: runs.Succeeded}, jobstest.EndedAsPR(jobs.PRReady, 7), nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	again, err := store.Reply(t.Context(), job.ID, "alice", []jobs.Comment{{Body: "Rename it."}})
+	again, err := store.Reply(t.Context(), job.ID, "alice", "", []jobs.Comment{{Body: "Rename it."}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,10 +171,10 @@ func issueJobs(t *testing.T, store *Store, held jobs.State, other bool) (a, b Jo
 
 func TestRunAgainRefusesWhenAnotherJobHoldsTheIssue(t *testing.T) {
 	again := map[string]func(*Store, string) (Job, error){
-		"rerun":     func(s *Store, id string) (Job, error) { return s.Rerun(t.Context(), id, "alice") },
-		"from step": func(s *Store, id string) (Job, error) { return s.RerunFromStep(t.Context(), id, "alice", "build") },
+		"rerun":     func(s *Store, id string) (Job, error) { return s.Rerun(t.Context(), id, "alice", "") },
+		"from step": func(s *Store, id string) (Job, error) { return s.RerunFromStep(t.Context(), id, "alice", "", "build") },
 		"reply": func(s *Store, id string) (Job, error) {
-			return s.Reply(t.Context(), id, "alice", []jobs.Comment{{Body: "again"}})
+			return s.Reply(t.Context(), id, "alice", "", []jobs.Comment{{Body: "again"}})
 		},
 	}
 	for name, run := range again {
@@ -207,7 +207,7 @@ func TestRunAgainGoesAheadWhenNoOtherJobHoldsTheIssue(t *testing.T) {
 				state = jobs.Cancelled
 			}
 			a, _ := issueJobs(t, store, state, !endedB)
-			got, err := store.Reply(t.Context(), a.ID, "alice", []jobs.Comment{{Body: "again"}})
+			got, err := store.Reply(t.Context(), a.ID, "alice", "", []jobs.Comment{{Body: "again"}})
 			if err != nil || got.State != jobs.Working {
 				t.Fatalf("job = %+v, err = %v", got, err)
 			}

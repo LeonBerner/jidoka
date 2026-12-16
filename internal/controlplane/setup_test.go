@@ -314,7 +314,7 @@ func TestSetupIncludesLinearProjectsHintAndGitHubIssuesCheck(t *testing.T) {
 
 	// On with inherited github.repositories (single repo).
 	f.server.config.GitHub.Repositories = []string{"owner/repo"}
-	f.server.config.GitHubIssues = config.GitHubIssues{AllowedUsers: []string{"alice"}}
+	f.server.config.GitHubIssues = &config.GitHubIssues{}
 	f.server.githubIssues = &sources.Poller{}
 	setup = f.getSetup(t, false)
 	ghIssues = check(setup, "GitHub Issues")
@@ -324,9 +324,8 @@ func TestSetupIncludesLinearProjectsHintAndGitHubIssuesCheck(t *testing.T) {
 
 	// On with custom label and multiple watched repos.
 	f.server.config.GitHub.Repositories = []string{"owner/repo", "owner/docs"}
-	f.server.config.GitHubIssues = config.GitHubIssues{
+	f.server.config.GitHubIssues = &config.GitHubIssues{
 		Label:        "agent-work",
-		AllowedUsers: []string{"alice"},
 		Repositories: []string{"owner/repo", "owner/docs"},
 	}
 	setup = f.getSetup(t, false)

@@ -12,7 +12,8 @@ import (
 func TestGetJobShowsWhatItCouldNotSendAndLeavesOutWhatArrived(t *testing.T) {
 	f := newFixture(t)
 	job, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{
-		Source: "github", Repo: "owner/repo", Title: "T", Body: "Do it", Agent: "default",
+		ActsFor: jobs.ActsForOperator,
+		Source:  "github", Repo: "owner/repo", Title: "T", Body: "Do it", Agent: "default",
 		CreatedBy: "alice", SourceKey: "github:issue:9", IssueNumber: 9,
 	})
 	if err != nil {

@@ -20,6 +20,11 @@ type Forge interface {
 	PullRequest(ctx context.Context, repo RepoRef, number int) (PullRequest, error)
 	// Checks lists the checks on a pull request's head commit.
 	Checks(ctx context.Context, repo RepoRef, number int) ([]Check, error)
+	// UnmetRules says, in words, which reviews and checks the base branch's rules
+	// still want of a pull request. It is asked apart from the merge state, which
+	// may leave out what Jidoka's own account could bypass. A forge that never
+	// merges past its rules, whoever asks, returns none.
+	UnmetRules(ctx context.Context, repo RepoRef, number int) ([]string, error)
 	// Merge merges a pull request only if its head is still head, deletes
 	// its branch, and returns the commit landed on the base branch when the
 	// host reports it.

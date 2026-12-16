@@ -87,7 +87,7 @@ func TestAFailedMergeGateRunKeepsNoCheckpoint(t *testing.T) {
 	if got := jobOf(t, e, job.ID); got.State != jobs.Failed || got.MergeGateHead != "" {
 		t.Fatalf("job = %+v, want failed", got)
 	}
-	if _, err := e.Store.RerunFromStep(t.Context(), job.ID, "alice", "merge"); !errors.Is(err, jobs.ErrNoCheckpoint) {
+	if _, err := e.Store.RerunFromStep(t.Context(), job.ID, "alice", "", "merge"); !errors.Is(err, jobs.ErrNoCheckpoint) {
 		t.Fatalf("RerunFromStep = %v, want %v", err, jobs.ErrNoCheckpoint)
 	}
 }
@@ -99,7 +99,7 @@ func TestAReplyToAJobThatWaitsForItsMergeGateRunIsWorkedOnAfterIt(t *testing.T) 
 	judgedPull(e)
 	job := newJob(t, e, jobstore.NewJob{})
 	opened(t, e, assignRun(t, e))
-	if _, err := e.Store.Reply(t.Context(), job.ID, "alice", []jobs.Comment{{Body: "Also this"}}); err != nil {
+	if _, err := e.Store.Reply(t.Context(), job.ID, "alice", "", []jobs.Comment{{Body: "Also this"}}); err != nil {
 		t.Fatal(err)
 	}
 	gate := assignRun(t, e)

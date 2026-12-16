@@ -30,7 +30,7 @@ steps:
 `, test)
 		writeFile(t, filepath.Join(directory, "pipelines/ship.yaml"), pipeline, 0o600)
 	}})
-	job, created, err := s.store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "owner/repo", Title: "Add a thing", Body: "THE REQUEST", Agent: "ship", CreatedBy: "alice", SourceKey: "api:1"})
+	job, created, err := s.store.CreateJob(t.Context(), jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "owner/repo", Title: "Add a thing", Body: "THE REQUEST", Agent: "ship", CreatedBy: "alice", SourceKey: "api:1"})
 	if err != nil || !created {
 		t.Fatalf("created = %v, err = %v", created, err)
 	}

@@ -315,7 +315,7 @@ func TestWebhookDoesNotNotifyForNonWaitingStates(t *testing.T) {
 		fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) { return &forge.PR{Number: 42}, nil }
 		job := newPrivateJob(t, e, "Follow-up arrived")
 		run := assignRun(t, e)
-		if _, err := e.Store.Reply(t.Context(), job.ID, "alice", []jobs.Comment{{Body: "One more thing"}}); err != nil {
+		if _, err := e.Store.Reply(t.Context(), job.ID, "alice", "", []jobs.Comment{{Body: "One more thing"}}); err != nil {
 			t.Fatal(err)
 		}
 		complete(t, e, run.RunID, succeed(runnerv1.OutcomePRReady, "Opened"))
@@ -675,7 +675,7 @@ func TestWebhookNotifiesOnWaitingGateWithoutDetails(t *testing.T) {
 		}
 
 		// Approving and finishing done does not send another webhook notification.
-		if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "ship it", "deploy"); err != nil {
+		if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "ship it", "deploy", ""); err != nil {
 			t.Fatal(err)
 		}
 		run2 := assignRun(t, e)

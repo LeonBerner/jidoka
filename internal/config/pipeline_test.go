@@ -26,7 +26,6 @@ github:
     - owner/repo
 
 github_issues:
-  allowed_users: [583231]
   pipeline: issues-fast
 
 linear:

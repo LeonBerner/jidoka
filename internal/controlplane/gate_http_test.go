@@ -333,6 +333,9 @@ func TestAGateDecisionIsAuditedAsWhoeverMadeIt(t *testing.T) {
 		return created.Job.ID
 	}
 
+	// The member, with GitHub ID 2, may write on GitHub.
+	of.github.SetAccount(2, "dev")
+	of.github.SetPermission(2, "write")
 	cases := []struct {
 		name       string
 		procedure  string

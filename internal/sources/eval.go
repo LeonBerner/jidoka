@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
@@ -49,6 +50,8 @@ type EvalRequest struct {
 	Trials int
 	// By is the person who asked.
 	By string
+	// ActsFor is who they are, whom the eval jobs act for.
+	ActsFor jobs.ActsFor
 }
 
 // EvalPair is a job and an eval job that replays it, and which of the job's
@@ -133,6 +136,7 @@ func (i *Intake) StartEval(ctx context.Context, request EvalRequest) ([]EvalPair
 				Vars:       original.Vars,
 				MergeSHA:   original.MergeSHA,
 				CreatedBy:  request.By,
+				ActsFor:    request.ActsFor,
 				SourceKey:  fmt.Sprintf("eval:%s:%s:%d", request.Hash, original.ID, trial),
 				Snapshot:   request.Snapshot,
 				BaseSHA:    base,

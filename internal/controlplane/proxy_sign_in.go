@@ -163,7 +163,7 @@ func (s *Server) findProxyMember(ctx context.Context, auth config.Auth, claim pr
 	case config.MatchEmail:
 		user, err = s.identity.UserByEmail(ctx, value)
 	default:
-		user, err = s.identity.UserByGitHubID(ctx, value)
+		user, err = s.identity.UserByAccount(ctx, identity.GitHubHost, value)
 	}
 	switch {
 	case errors.Is(err, identity.ErrNotFound):

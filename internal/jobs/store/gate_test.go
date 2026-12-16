@@ -128,7 +128,7 @@ func TestApproveGateResumesWithCheckpointAndResetsRetries(t *testing.T) {
 	job := createJob(t, store, "api:approve")
 
 	// Approving before waiting returns jobs.ErrNotWaiting.
-	if _, err := store.ApproveGate(ctx, job.ID, "alice", "ok", "implement"); !errors.Is(err, jobs.ErrNotWaiting) {
+	if _, err := store.ApproveGate(ctx, job.ID, "alice", "ok", "implement", ""); !errors.Is(err, jobs.ErrNotWaiting) {
 		t.Fatalf("ApproveGate while working = %v, want jobs.ErrNotWaiting", err)
 	}
 
@@ -152,12 +152,12 @@ func TestApproveGateResumesWithCheckpointAndResetsRetries(t *testing.T) {
 	}
 
 	// Empty nextStep returns ErrInvalidResumeStep.
-	if _, err := store.ApproveGate(ctx, job.ID, "alice", "ship it", "   "); !errors.Is(err, ErrInvalidResumeStep) {
+	if _, err := store.ApproveGate(ctx, job.ID, "alice", "ship it", "   ", ""); !errors.Is(err, ErrInvalidResumeStep) {
 		t.Fatalf("ApproveGate empty nextStep = %v, want ErrInvalidResumeStep", err)
 	}
 
 	now = now.Add(5 * time.Minute)
-	approved, err := store.ApproveGate(ctx, job.ID, "alice", "ship it", "implement")
+	approved, err := store.ApproveGate(ctx, job.ID, "alice", "ship it", "implement", "")
 	if err != nil {
 		t.Fatalf("ApproveGate: %v", err)
 	}
@@ -207,7 +207,7 @@ func TestApproveGateRequiresCheckpoint(t *testing.T) {
 	job := createJob(t, store, "api:approve-no-cp")
 	pauseAtGate(t, store, job, jobs.Gate{Step: "approve-spec", Message: "Build?"}, nil, false)
 
-	if _, err := store.ApproveGate(ctx, job.ID, "alice", "", "implement"); !errors.Is(err, jobs.ErrNoCheckpoint) {
+	if _, err := store.ApproveGate(ctx, job.ID, "alice", "", "implement", ""); !errors.Is(err, jobs.ErrNoCheckpoint) {
 		t.Fatalf("ApproveGate without checkpoint = %v, want jobs.ErrNoCheckpoint", err)
 	}
 	got := reload(t, store, job.ID)
@@ -283,14 +283,14 @@ func TestCancelAndGuardsWhileWaiting(t *testing.T) {
 	pauseAtGate(t, store, job, jobs.Gate{Step: "approve-spec", Message: "Build?", TimeoutAt: &timeoutAt}, &remaining, true)
 
 	// Rerun, RerunFromStep and DeleteJob all return jobs.ErrStillWorking while waiting.
-	if _, err := store.Rerun(ctx, job.ID, "alice"); !errors.Is(err, jobs.ErrStillWorking) {
+	if _, err := store.Rerun(ctx, job.ID, "alice", ""); !errors.Is(err, jobs.ErrStillWorking) {
 		t.Fatalf("Rerun while waiting = %v, want jobs.ErrStillWorking", err)
 	}
-	if _, err := store.RerunFromStep(ctx, job.ID, "alice", "implement"); !errors.Is(err, jobs.ErrStillWorking) {
+	if _, err := store.RerunFromStep(ctx, job.ID, "alice", "", "implement"); !errors.Is(err, jobs.ErrStillWorking) {
 		t.Fatalf("RerunFromStep while waiting = %v, want jobs.ErrStillWorking", err)
 	}
 	// A reply waits for the run after the gate.
-	if replied, err := store.Reply(ctx, job.ID, "alice", []jobs.Comment{{Body: "hello"}}); err != nil || replied.State != jobs.Waiting || !replied.Replied {
+	if replied, err := store.Reply(ctx, job.ID, "alice", "", []jobs.Comment{{Body: "hello"}}); err != nil || replied.State != jobs.Waiting || !replied.Replied {
 		t.Fatalf("Reply while waiting = (%+v, %v), want waiting with the reply waiting", replied.Job, err)
 	}
 	if err := store.DeleteJob(ctx, job.ID); !errors.Is(err, jobs.ErrStillWorking) {
@@ -378,7 +378,7 @@ func TestWaitingIncludedInActiveUniqueIndexes(t *testing.T) {
 		}
 		pauseAtGate(t, store, waitingJob, jobs.Gate{Step: "approve", Message: "Deploy?", TimeoutAt: &timeoutAt}, nil, true)
 
-		if _, err := store.Reply(ctx, prJob.ID, "alice", []jobs.Comment{{Body: "Follow up", Key: "sched:pr:comment"}}); !errors.Is(err, jobs.ErrStillWorking) {
+		if _, err := store.Reply(ctx, prJob.ID, "alice", "", []jobs.Comment{{Body: "Follow up", Key: "sched:pr:comment"}}); !errors.Is(err, jobs.ErrStillWorking) {
 			t.Fatalf("Reply while another schedule job is waiting = %v, want jobs.ErrStillWorking", err)
 		}
 	})
@@ -439,7 +439,7 @@ func TestConcurrentApproveAndExpireSingleWinner(t *testing.T) {
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
-		_, err := store.ApproveGate(ctx, job.ID, "alice", "go", "implement")
+		_, err := store.ApproveGate(ctx, job.ID, "alice", "go", "implement", "")
 		if err == nil {
 			approvedCount.Add(1)
 		} else if !errors.Is(err, jobs.ErrNotWaiting) {
@@ -530,7 +530,7 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 		_, gateRun := pauseAtGate(t, store, job, jobs.Gate{Step: "approve-spec", Message: "Build?"}, &remaining, true)
 
 		now = now.Add(5 * time.Minute)
-		if _, err := store.ApproveGate(ctx, job.ID, "alice", "looks good", "implement"); err != nil {
+		if _, err := store.ApproveGate(ctx, job.ID, "alice", "looks good", "implement", ""); err != nil {
 			t.Fatalf("ApproveGate: %v", err)
 		}
 
@@ -549,7 +549,7 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 		}
 
 		// A person replies while the resumed run is executing.
-		if _, err := store.Reply(ctx, job.ID, "bob", []jobs.Comment{{Body: "Please rename this helper"}}); err != nil {
+		if _, err := store.Reply(ctx, job.ID, "bob", "", []jobs.Comment{{Body: "Please rename this helper"}}); err != nil {
 			t.Fatalf("Reply: %v", err)
 		}
 
@@ -589,7 +589,7 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 			remaining := (15 * time.Minute).Milliseconds()
 			pauseAtGate(t, store, job, jobs.Gate{Step: "approve-spec", Message: "Build?"}, &remaining, true)
 
-			if _, err := store.ApproveGate(ctx, job.ID, "alice", "ok", "implement"); err != nil {
+			if _, err := store.ApproveGate(ctx, job.ID, "alice", "ok", "implement", ""); err != nil {
 				t.Fatalf("ApproveGate: %v", err)
 			}
 			run, err := store.QueueRun(ctx, job.ID, runnerv1.StepsHarness, nil, 0)
@@ -630,7 +630,7 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 		remaining := (15 * time.Minute).Milliseconds()
 		_, gateRun := pauseAtGate(t, store, job, jobs.Gate{Step: "approve-spec", Message: "Build?"}, &remaining, true)
 
-		if _, err := store.ApproveGate(ctx, job.ID, "alice", "ok", "implement"); err != nil {
+		if _, err := store.ApproveGate(ctx, job.ID, "alice", "ok", "implement", ""); err != nil {
 			t.Fatalf("ApproveGate: %v", err)
 		}
 		for i, reportStatus := range []runs.State{runs.Cancelled, runs.Cancelled} {
@@ -678,7 +678,7 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 		remaining1 := (15 * time.Minute).Milliseconds()
 		pauseAtGate(t, store, job, jobs.Gate{Step: "approve-spec", Message: "Spec?"}, &remaining1, true)
 
-		if _, err := store.ApproveGate(ctx, job.ID, "alice", "ok", "implement"); err != nil {
+		if _, err := store.ApproveGate(ctx, job.ID, "alice", "ok", "implement", ""); err != nil {
 			t.Fatalf("ApproveGate: %v", err)
 		}
 		remaining2 := (5 * time.Minute).Milliseconds()

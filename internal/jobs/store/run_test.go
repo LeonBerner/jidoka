@@ -137,7 +137,7 @@ func TestAReplyDuringARunWaitsForTheNextRun(t *testing.T) {
 			store := openStore(t)
 			job := createJob(t, store, "api:1")
 			first := claimRun(t, store, job)
-			replied, err := store.Reply(t.Context(), job.ID, "bob", []jobs.Comment{{Body: "Also this"}})
+			replied, err := store.Reply(t.Context(), job.ID, "bob", "", []jobs.Comment{{Body: "Also this"}})
 			if err != nil || replied.State != jobs.Working || !replied.Replied {
 				t.Fatalf("Reply = (%+v, %v), want working with the reply waiting", replied, err)
 			}
@@ -174,7 +174,7 @@ func TestEndedJobIgnoresTheCompletionOfItsCancelledRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Its run has not stopped yet, so a reply cannot run the job again.
-	if _, err := store.Reply(t.Context(), job.ID, "bob", []jobs.Comment{{Body: "early"}}); !errors.Is(err, jobs.ErrStillWorking) {
+	if _, err := store.Reply(t.Context(), job.ID, "bob", "", []jobs.Comment{{Body: "early"}}); !errors.Is(err, jobs.ErrStillWorking) {
 		t.Fatalf("Reply before the run stopped: err = %v, want %v", err, jobs.ErrStillWorking)
 	}
 	_, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Done), nil, nil)
@@ -187,7 +187,7 @@ func TestEndedJobIgnoresTheCompletionOfItsCancelledRun(t *testing.T) {
 	if run, _ := store.runs.Get(t.Context(), claim.Run.ID); run.Status != runs.Cancelled {
 		t.Fatalf("status = %s", run.Status)
 	}
-	if again, err := store.Reply(t.Context(), job.ID, "bob", []jobs.Comment{{Body: "late"}}); err != nil || again.State != jobs.Working {
+	if again, err := store.Reply(t.Context(), job.ID, "bob", "", []jobs.Comment{{Body: "late"}}); err != nil || again.State != jobs.Working {
 		t.Fatalf("Reply after the run stopped = (%+v, %v), want the job running again", again, err)
 	}
 }

@@ -171,11 +171,12 @@ type oauthFixture struct {
 	h        http.Handler
 	gh       *fakeGitHubOAuth
 	logs     *bytes.Buffer
+	github   *fakegh.GitHub
 }
 
 func newOAuthFixture(t *testing.T, bootstrapAdmin string) *oauthFixture {
 	t.Helper()
-	fakegh.Install(t, testConfig().GitHub.Handle)
+	github := fakegh.Install(t, testConfig().GitHub.Handle)
 	stores := openTestStores(t)
 	store := stores.Jobs
 
@@ -197,7 +198,7 @@ func newOAuthFixture(t *testing.T, bootstrapAdmin string) *oauthFixture {
 	srv.oauthHTTPClient = gh.server.Client()
 	stores.Identity.SetSignInAttempts(1000)
 
-	return &oauthFixture{server: srv, store: store, identity: stores.Identity, h: srv.Handler(), gh: gh, logs: logs}
+	return &oauthFixture{server: srv, store: store, identity: stores.Identity, h: srv.Handler(), gh: gh, logs: logs, github: github}
 }
 
 func (of *oauthFixture) doOAuthLogin(t *testing.T, returnTo string, preCookie *http.Cookie) (*http.Response, *http.Cookie) {

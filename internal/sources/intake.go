@@ -13,6 +13,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
@@ -36,6 +37,8 @@ type AssignRequest struct {
 	Harness string
 	Model   string
 	RunsOn  []string
+	// ActsFor is who the job acts for.
+	ActsFor jobs.ActsFor
 }
 
 // Intake is the one way the Assign box, the run API and schedules create jobs.
@@ -218,6 +221,7 @@ func (i *Intake) Assign(ctx context.Context, request AssignRequest, by string) (
 		RunsOn:      runsOn,
 		Vars:        resolvedVars,
 		CreatedBy:   by,
+		ActsFor:     request.ActsFor,
 		SourceKey:   key,
 	})
 }

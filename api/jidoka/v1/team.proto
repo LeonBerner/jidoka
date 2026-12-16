@@ -16,6 +16,7 @@ service TeamService {
   rpc ListMembers(ListMembersRequest) returns (ListMembersResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (jidoka.v1.access) = ACCESS_ADMIN;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
   }
 
   // UpdateMember changes a member's role, disables them or enables them again.
@@ -24,6 +25,7 @@ service TeamService {
   // an unknown member.
   rpc UpdateMember(UpdateMemberRequest) returns (UpdateMemberResponse) {
     option (jidoka.v1.access) = ACCESS_ADMIN;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
   }
 
   // ListInvites returns the invites no one has accepted or revoked yet. The
@@ -31,6 +33,7 @@ service TeamService {
   rpc ListInvites(ListInvitesRequest) returns (ListInvitesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (jidoka.v1.access) = ACCESS_ADMIN;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
   }
 
   // CreateInvite invites a person by GitHub login or by email and returns the
@@ -39,6 +42,7 @@ service TeamService {
   // matches the target.
   rpc CreateInvite(CreateInviteRequest) returns (CreateInviteResponse) {
     option (jidoka.v1.access) = ACCESS_ADMIN;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
   }
 
   // RegenerateInvite makes a new link for a pending invite, which stops the old
@@ -46,12 +50,14 @@ service TeamService {
   // invite that is not pending.
   rpc RegenerateInvite(RegenerateInviteRequest) returns (RegenerateInviteResponse) {
     option (jidoka.v1.access) = ACCESS_ADMIN;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
   }
 
   // RevokeInvite withdraws a pending invite, so its link stops working. It fails
   // with NOT_FOUND for an invite that is not pending.
   rpc RevokeInvite(RevokeInviteRequest) returns (RevokeInviteResponse) {
     option (jidoka.v1.access) = ACCESS_ADMIN;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
   }
 
   // LinkForgeAccount links a member to the account that has a login on a forge
@@ -61,6 +67,7 @@ service TeamService {
   // have, and with ALREADY_EXISTS when another member has the account.
   rpc LinkForgeAccount(LinkForgeAccountRequest) returns (LinkForgeAccountResponse) {
     option (jidoka.v1.access) = ACCESS_ADMIN;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
   }
 
   // UnlinkForgeAccount removes a member's account on a forge other than GitHub,
@@ -69,6 +76,7 @@ service TeamService {
   // the member has no account there.
   rpc UnlinkForgeAccount(UnlinkForgeAccountRequest) returns (UnlinkForgeAccountResponse) {
     option (jidoka.v1.access) = ACCESS_ADMIN;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
   }
 }
 

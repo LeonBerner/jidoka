@@ -11,7 +11,7 @@ import { file_google_protobuf_descriptor } from "@bufbuild/protobuf/wkt";
  * Describes the file jidoka/v1/access.proto.
  */
 export const file_jidoka_v1_access: GenFile = /*@__PURE__*/
-  fileDesc("ChZqaWRva2EvdjEvYWNjZXNzLnByb3RvEglqaWRva2EudjEqZgoGQWNjZXNzEhYKEkFDQ0VTU19VTlNQRUNJRklFRBAAEhEKDUFDQ0VTU19QVUJMSUMQARIPCgtBQ0NFU1NfUkVBRBACEg4KCkFDQ0VTU19SVU4QAxIQCgxBQ0NFU1NfQURNSU4QBDpLCgZhY2Nlc3MSHi5nb29nbGUucHJvdG9idWYuTWV0aG9kT3B0aW9ucxjRhgMgASgOMhEuamlkb2thLnYxLkFjY2Vzc1IGYWNjZXNzQjVaM2dpdGh1Yi5jb20vTGVvbkJlcm5lci9qaWRva2EvYXBpL2ppZG9rYS92MTtqaWRva2F2MWIGcHJvdG8z", [file_google_protobuf_descriptor]);
+  fileDesc("ChZqaWRva2EvdjEvYWNjZXNzLnByb3RvEglqaWRva2EudjEqZgoGQWNjZXNzEhYKEkFDQ0VTU19VTlNQRUNJRklFRBAAEhEKDUFDQ0VTU19QVUJMSUMQARIPCgtBQ0NFU1NfUkVBRBACEg4KCkFDQ0VTU19SVU4QAxIQCgxBQ0NFU1NfQURNSU4QBCpwCg9Gb3JnZVBlcm1pc3Npb24SIAocRk9SR0VfUEVSTUlTU0lPTl9VTlNQRUNJRklFRBAAEh8KG0ZPUkdFX1BFUk1JU1NJT05fTk9UX05FRURFRBABEhoKFkZPUkdFX1BFUk1JU1NJT05fV1JJVEUQAjpLCgZhY2Nlc3MSHi5nb29nbGUucHJvdG9idWYuTWV0aG9kT3B0aW9ucxjRhgMgASgOMhEuamlkb2thLnYxLkFjY2Vzc1IGYWNjZXNzOmcKEGZvcmdlX3Blcm1pc3Npb24SHi5nb29nbGUucHJvdG9idWYuTWV0aG9kT3B0aW9ucxjThgMgASgOMhouamlkb2thLnYxLkZvcmdlUGVybWlzc2lvblIPZm9yZ2VQZXJtaXNzaW9uQjVaM2dpdGh1Yi5jb20vTGVvbkJlcm5lci9qaWRva2EvYXBpL2ppZG9rYS92MTtqaWRva2F2MWIGcHJvdG8z", [file_google_protobuf_descriptor]);
 
 /**
  * Access is the least access a caller needs to call a method. Every method in
@@ -65,6 +65,46 @@ export const AccessSchema: GenEnum<Access> = /*@__PURE__*/
   enumDesc(file_jidoka_v1_access, 0);
 
 /**
+ * ForgePermission is what a method needs its caller to have on the forge, beside
+ * Access, for the repository it makes Jidoka act in. Every method in the API
+ * states one. Jidoka's admins and a token made on the host are not checked.
+ *
+ * @generated from enum jidoka.v1.ForgePermission
+ */
+export enum ForgePermission {
+  /**
+   * FORGE_PERMISSION_UNSPECIFIED is the zero value. A method that carries it is a
+   * bug, and a test fails for it.
+   *
+   * @generated from enum value: FORGE_PERMISSION_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * FORGE_PERMISSION_NOT_NEEDED is for a method that makes Jidoka do nothing on a
+   * forge.
+   *
+   * @generated from enum value: FORGE_PERMISSION_NOT_NEEDED = 1;
+   */
+  NOT_NEEDED = 1,
+
+  /**
+   * FORGE_PERMISSION_WRITE needs an account with write access to the repository,
+   * linked to the caller. It fails with PERMISSION_DENIED without one, and with
+   * UNAVAILABLE when the forge does not answer.
+   *
+   * @generated from enum value: FORGE_PERMISSION_WRITE = 2;
+   */
+  WRITE = 2,
+}
+
+/**
+ * Describes the enum jidoka.v1.ForgePermission.
+ */
+export const ForgePermissionSchema: GenEnum<ForgePermission> = /*@__PURE__*/
+  enumDesc(file_jidoka_v1_access, 1);
+
+/**
  * access is the Access a caller needs to call the method. Number 50001 is in
  * the range protobuf leaves to a project's own options.
  *
@@ -72,4 +112,13 @@ export const AccessSchema: GenEnum<Access> = /*@__PURE__*/
  */
 export const access: GenExtension<MethodOptions, Access> = /*@__PURE__*/
   extDesc(file_jidoka_v1_access, 0);
+
+/**
+ * forge_permission is the ForgePermission a caller needs to call the method.
+ * Number 50003 is in the range protobuf leaves to a project's own options.
+ *
+ * @generated from extension: jidoka.v1.ForgePermission forge_permission = 50003;
+ */
+export const forge_permission: GenExtension<MethodOptions, ForgePermission> = /*@__PURE__*/
+  extDesc(file_jidoka_v1_access, 1);
 

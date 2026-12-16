@@ -432,7 +432,7 @@ func TestADurableJobMovesWhenItsWakeIsLost(t *testing.T) {
 	job := startDurableJob(t, d, "gated")
 	pauseAtTheGate(t, e, claim(t, e))
 
-	if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "", "work"); err != nil {
+	if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "", "work", ""); err != nil {
 		t.Fatal(err)
 	}
 	if resumed := claim(t, e); resumed.JobID != job.ID || resumed.ResumeFromStep != "work" {

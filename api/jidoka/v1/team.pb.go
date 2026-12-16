@@ -1153,16 +1153,16 @@ const file_jidoka_v1_team_proto_rawDesc = "" +
 	"\tmember_id\x18\x01 \x01(\tR\bmemberId\x12\x12\n" +
 	"\x04host\x18\x02 \x01(\tR\x04host\"G\n" +
 	"\x1aUnlinkForgeAccountResponse\x12)\n" +
-	"\x06member\x18\x01 \x01(\v2\x11.jidoka.v1.MemberR\x06member2\xef\x05\n" +
-	"\vTeamService\x12U\n" +
-	"\vListMembers\x12\x1d.jidoka.v1.ListMembersRequest\x1a\x1e.jidoka.v1.ListMembersResponse\"\a\x88\xb5\x18\x04\x90\x02\x01\x12U\n" +
-	"\fUpdateMember\x12\x1e.jidoka.v1.UpdateMemberRequest\x1a\x1f.jidoka.v1.UpdateMemberResponse\"\x04\x88\xb5\x18\x04\x12U\n" +
-	"\vListInvites\x12\x1d.jidoka.v1.ListInvitesRequest\x1a\x1e.jidoka.v1.ListInvitesResponse\"\a\x88\xb5\x18\x04\x90\x02\x01\x12U\n" +
-	"\fCreateInvite\x12\x1e.jidoka.v1.CreateInviteRequest\x1a\x1f.jidoka.v1.CreateInviteResponse\"\x04\x88\xb5\x18\x04\x12a\n" +
-	"\x10RegenerateInvite\x12\".jidoka.v1.RegenerateInviteRequest\x1a#.jidoka.v1.RegenerateInviteResponse\"\x04\x88\xb5\x18\x04\x12U\n" +
-	"\fRevokeInvite\x12\x1e.jidoka.v1.RevokeInviteRequest\x1a\x1f.jidoka.v1.RevokeInviteResponse\"\x04\x88\xb5\x18\x04\x12a\n" +
-	"\x10LinkForgeAccount\x12\".jidoka.v1.LinkForgeAccountRequest\x1a#.jidoka.v1.LinkForgeAccountResponse\"\x04\x88\xb5\x18\x04\x12g\n" +
-	"\x12UnlinkForgeAccount\x12$.jidoka.v1.UnlinkForgeAccountRequest\x1a%.jidoka.v1.UnlinkForgeAccountResponse\"\x04\x88\xb5\x18\x04B5Z3github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1b\x06proto3"
+	"\x06member\x18\x01 \x01(\v2\x11.jidoka.v1.MemberR\x06member2\x8f\x06\n" +
+	"\vTeamService\x12Y\n" +
+	"\vListMembers\x12\x1d.jidoka.v1.ListMembersRequest\x1a\x1e.jidoka.v1.ListMembersResponse\"\v\x88\xb5\x18\x04\x98\xb5\x18\x01\x90\x02\x01\x12Y\n" +
+	"\fUpdateMember\x12\x1e.jidoka.v1.UpdateMemberRequest\x1a\x1f.jidoka.v1.UpdateMemberResponse\"\b\x88\xb5\x18\x04\x98\xb5\x18\x01\x12Y\n" +
+	"\vListInvites\x12\x1d.jidoka.v1.ListInvitesRequest\x1a\x1e.jidoka.v1.ListInvitesResponse\"\v\x88\xb5\x18\x04\x98\xb5\x18\x01\x90\x02\x01\x12Y\n" +
+	"\fCreateInvite\x12\x1e.jidoka.v1.CreateInviteRequest\x1a\x1f.jidoka.v1.CreateInviteResponse\"\b\x88\xb5\x18\x04\x98\xb5\x18\x01\x12e\n" +
+	"\x10RegenerateInvite\x12\".jidoka.v1.RegenerateInviteRequest\x1a#.jidoka.v1.RegenerateInviteResponse\"\b\x88\xb5\x18\x04\x98\xb5\x18\x01\x12Y\n" +
+	"\fRevokeInvite\x12\x1e.jidoka.v1.RevokeInviteRequest\x1a\x1f.jidoka.v1.RevokeInviteResponse\"\b\x88\xb5\x18\x04\x98\xb5\x18\x01\x12e\n" +
+	"\x10LinkForgeAccount\x12\".jidoka.v1.LinkForgeAccountRequest\x1a#.jidoka.v1.LinkForgeAccountResponse\"\b\x88\xb5\x18\x04\x98\xb5\x18\x01\x12k\n" +
+	"\x12UnlinkForgeAccount\x12$.jidoka.v1.UnlinkForgeAccountRequest\x1a%.jidoka.v1.UnlinkForgeAccountResponse\"\b\x88\xb5\x18\x04\x98\xb5\x18\x01B5Z3github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1b\x06proto3"
 
 var (
 	file_jidoka_v1_team_proto_rawDescOnce sync.Once

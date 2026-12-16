@@ -19,6 +19,7 @@ service SetupService {
   rpc GetSetup(GetSetupRequest) returns (GetSetupResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (jidoka.v1.access) = ACCESS_ADMIN;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
   }
 
   // AddProject connects a repository, after checking the GitHub App is installed
@@ -27,6 +28,7 @@ service SetupService {
   // Jidoka cannot reach.
   rpc AddProject(AddProjectRequest) returns (AddProjectResponse) {
     option (jidoka.v1.access) = ACCESS_ADMIN;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
   }
 
   // SetProjectCap sets how many of a project's jobs may run at once, or lets
@@ -36,6 +38,7 @@ service SetupService {
   // INVALID_ARGUMENT for a cap under 1.
   rpc SetProjectCap(SetProjectCapRequest) returns (SetProjectCapResponse) {
     option (jidoka.v1.access) = ACCESS_ADMIN;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
   }
 
   // RemoveProject disconnects a repository that was added in the web app. It
@@ -43,6 +46,7 @@ service SetupService {
   // config.yaml can remove, and with NOT_FOUND for one that is not connected.
   rpc RemoveProject(RemoveProjectRequest) returns (RemoveProjectResponse) {
     option (jidoka.v1.access) = ACCESS_ADMIN;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
   }
 
   // ListRepositories returns the names of the repositories a job can work on,
@@ -50,6 +54,7 @@ service SetupService {
   rpc ListRepositories(ListRepositoriesRequest) returns (ListRepositoriesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (jidoka.v1.access) = ACCESS_READ;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
   }
 
   // GetGitHubSettings returns how Jidoka acts on GitHub: its login, the GitHub
@@ -58,6 +63,7 @@ service SetupService {
   rpc GetGitHubSettings(GetGitHubSettingsRequest) returns (GetGitHubSettingsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (jidoka.v1.access) = ACCESS_ADMIN;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
   }
 
   // GetLinearSettings returns how Jidoka takes work from Linear. It never
@@ -65,6 +71,7 @@ service SetupService {
   rpc GetLinearSettings(GetLinearSettingsRequest) returns (GetLinearSettingsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (jidoka.v1.access) = ACCESS_ADMIN;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
   }
 }
 
@@ -243,9 +250,9 @@ message GitHubIssuesSettings {
   // in_progress_label is the label Jidoka puts on an issue it started a job for.
   // It is empty when it puts none.
   string in_progress_label = 3;
-  // allowed_users are the GitHub user IDs of the people whose labeled issues
-  // start jobs.
-  repeated string allowed_users = 4;
+  // allowed_apps are the GitHub account IDs of the apps whose labels start jobs.
+  // A person's label starts one when they may write to the repository.
+  repeated string allowed_apps = 4;
   // repositories are the repositories Jidoka polls.
   repeated string repositories = 5;
   // pipeline is the pipeline the jobs run. It is empty while polling is off.

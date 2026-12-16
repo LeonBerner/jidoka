@@ -53,6 +53,7 @@ type TriggerRequest struct {
 	MergeSHA    string
 	SourceURL   string
 	By          string
+	ActsFor     jobs.ActsFor
 }
 
 // TriggerStarter creates a linked child job idempotently via Intake.
@@ -112,9 +113,13 @@ type Options struct {
 	// jobs, so their corrections count. Without it, none count.
 	MayStartJobs func(ctx context.Context, login string) (bool, error)
 	// Writer says whom a comment on a pull request of repo counts as, by the
-	// account that wrote it. An error means it cannot tell now, so nothing is
+	// account that wrote it. When commands is set the comment gives jobID's job a
+	// command, so a refusal goes in the audit log. An error means it cannot tell now, so nothing is
 	// done about any comment until a later look. Without it, no comment counts.
-	Writer func(ctx context.Context, repo forge.RepoRef, account forge.Account) (ship.Writer, error)
+	Writer func(ctx context.Context, repo forge.RepoRef, account forge.Account, jobID string, commands bool) (ship.Writer, error)
+	// Access says whether the forge lets whoever a job acts for write to its
+	// repository. Without it, nobody is refused, as in tests of other things.
+	Access Access
 	// PublicURL, when set, links triggered child jobs back to their parent job.
 	PublicURL string
 	// PRInterval is the time between checks of open pull requests.
@@ -316,6 +321,9 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 	}
 	claimed := resolve(claim.Run)
 	cfg := claimed.cfg
+	if reason := e.startRefusal(ctx, claim.Job); reason != "" {
+		return nil, e.refuse(ctx, claim.Run.ID, reason)
+	}
 	if claimed.fallback != nil && claim.Job.Eval {
 		// An eval run with any factory but its candidate would compare nothing.
 		return nil, e.refuse(ctx, claim.Run.ID, candidateLost(claimed.fallback))
@@ -429,83 +437,6 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 		PushAllowedBy:  claim.Job.PushAllowedBy,
 		Warm:           warm,
 	}, nil
-}
-
-// runAccess is how a run reaches its repository's forge: the token, the git
-// identity it commits as, and the forge's endpoint.
-type runAccess struct {
-	token    string
-	identity forge.Identity
-	endpoint forge.Endpoint
-}
-
-// runCredentials is how a run of repo reaches its forge, or why the run must
-// fail. Without a forge token, the runner uses its own; without a forge
-// identity, the run commits as the handle.
-func runCredentials(ctx context.Context, cfg *runConfig, forges forge.Forges, repo string) (runAccess, string) {
-	access := runAccess{identity: forge.Identity{Name: cfg.handle, Email: BotEmail(cfg.handle)}}
-	if forges == nil {
-		return access, ""
-	}
-	host, ref, err := forges.Resolve(repo)
-	if err != nil {
-		return runAccess{}, sentence(fmt.Sprintf("Jidoka cannot reach the repository: %v", err))
-	}
-	access.endpoint = host.Endpoint()
-	token, err := host.StepToken(ctx, ref)
-	switch {
-	case errors.Is(err, forge.ErrNoStepToken):
-	case err != nil:
-		return runAccess{}, sentence(fmt.Sprintf("Jidoka could not get a token for %s: %v", ref.Host, err))
-	default:
-		access.token = token
-	}
-	found, err := host.Identity(ctx)
-	switch {
-	case errors.Is(err, forge.ErrNoIdentity):
-	case err != nil:
-		return runAccess{}, sentence(fmt.Sprintf("Jidoka could not look up its bot account on %s: %v", ref.Host, err))
-	default:
-		access.identity = found
-	}
-	return access, ""
-}
-
-// ErrNoGitHubApp means the control plane has no GitHub App to make tokens with.
-var ErrNoGitHubApp = errors.New("the control plane has no GitHub App, so runs use the runner's GH_TOKEN")
-
-// RunToken makes a new token for an active run's repository, and nothing
-// else, so a run can last longer than one token.
-func (e *Engine) RunToken(ctx context.Context, runID string) (string, error) {
-	forges := e.forges()
-	if forges == nil {
-		return "", ErrNoGitHubApp
-	}
-	run, err := e.Runs.Get(ctx, runID)
-	if err != nil {
-		return "", err
-	}
-	if run.Status != runs.Running {
-		return "", runstore.ErrNotActive
-	}
-	job, err := e.Store.Job(ctx, run.JobID)
-	if err != nil {
-		return "", err
-	}
-	host, ref, err := forges.Resolve(job.Repo)
-	if err != nil {
-		return "", err
-	}
-	token, err := host.StepToken(ctx, ref)
-	if errors.Is(err, forge.ErrNoStepToken) {
-		return "", ErrNoGitHubApp
-	}
-	return token, err
-}
-
-// Heartbeat renews a run's lease and reports whether the runner should stop it.
-func (e *Engine) Heartbeat(ctx context.Context, runID string) (bool, error) {
-	return e.Store.RenewLease(ctx, runID, e.now().Add(LeaseDuration))
 }
 
 // Complete records the end of a run and applies its row of the state table.
@@ -788,6 +719,7 @@ func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, pare
 			Vars:        childVars,
 			SourceURL:   parentURL,
 			CreatedBy:   jobstore.OriginTrigger,
+			ActsFor:     parent.ActsFor,
 		})
 	}
 	return pending
@@ -831,6 +763,7 @@ func (e *Engine) resolveOnMerge(ctx context.Context, fac *factory.Factory, paren
 			MergeSHA:    sha,
 			SourceURL:   parentURL,
 			CreatedBy:   jobstore.OriginTrigger,
+			ActsFor:     parent.ActsFor,
 		})
 	}
 	return pending

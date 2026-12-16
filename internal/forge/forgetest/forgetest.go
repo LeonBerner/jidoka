@@ -16,8 +16,10 @@ import (
 // Pull is one pull request as the fake keeps it. Tests change its fields
 // between looks; Merge and UpdateBranch record what they were asked.
 type Pull struct {
-	PR        forge.PullRequest
-	Checks    []forge.Check
+	PR     forge.PullRequest
+	Checks []forge.Check
+	// Unmet is what UnmetRules answers.
+	Unmet     []string
 	MergeSHA  string
 	MergeErr  error
 	UpdateErr error
@@ -234,6 +236,16 @@ func (f *Forge) Checks(_ context.Context, repo forge.RepoRef, number int) ([]for
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]forge.Check(nil), pull.Checks...), nil
+}
+
+func (f *Forge) UnmetRules(_ context.Context, repo forge.RepoRef, number int) ([]string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	pull, err := f.pull(repo, number)
+	if err != nil {
+		return nil, err
+	}
+	return append([]string(nil), pull.Unmet...), nil
 }
 
 func (f *Forge) Merge(_ context.Context, repo forge.RepoRef, number int, head string) (string, error) {

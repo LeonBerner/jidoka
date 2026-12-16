@@ -292,10 +292,10 @@ const file_jidoka_v1_agents_proto_rawDesc = "" +
 	"\bpipeline\x18\x01 \x01(\tR\bpipeline\x12\x12\n" +
 	"\x04step\x18\x02 \x01(\tR\x04step\x12\x18\n" +
 	"\aharness\x18\x03 \x01(\tR\aharness\x12\x14\n" +
-	"\x05model\x18\x04 \x01(\tR\x05model2b\n" +
-	"\fAgentService\x12R\n" +
+	"\x05model\x18\x04 \x01(\tR\x05model2f\n" +
+	"\fAgentService\x12V\n" +
 	"\n" +
-	"ListAgents\x12\x1c.jidoka.v1.ListAgentsRequest\x1a\x1d.jidoka.v1.ListAgentsResponse\"\a\x88\xb5\x18\x02\x90\x02\x01B5Z3github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1b\x06proto3"
+	"ListAgents\x12\x1c.jidoka.v1.ListAgentsRequest\x1a\x1d.jidoka.v1.ListAgentsResponse\"\v\x88\xb5\x18\x02\x98\xb5\x18\x01\x90\x02\x01B5Z3github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1b\x06proto3"
 
 var (
 	file_jidoka_v1_agents_proto_rawDescOnce sync.Once

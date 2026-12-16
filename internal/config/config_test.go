@@ -545,9 +545,9 @@ func TestGitHubIssuesDefaultsAndValidation(t *testing.T) {
 		t.Fatalf("disabled github_issues = %+v, err = %v", loaded.GitHubIssues, err)
 	}
 
-	// Minimal github_issues with allowed_users applies all defaults.
+	// An empty github_issues turns it on with all defaults.
 	t.Setenv(GitHubTokenEnv, " ghp_test_token ")
-	writeTestFile(t, path, "github:\n  handle: jidoka-bot\n  repositories: [owner/one, owner/two]\ngithub_issues:\n  allowed_users: [583231, \" 1024 \"]\n")
+	writeTestFile(t, path, "github:\n  handle: jidoka-bot\n  repositories: [owner/one, owner/two]\ngithub_issues: {}\n")
 	loaded, err = LoadConfig(path)
 	if err != nil {
 		t.Fatalf("minimal github_issues: %v", err)
@@ -556,8 +556,8 @@ func TestGitHubIssuesDefaultsAndValidation(t *testing.T) {
 	if !gi.Enabled() || gi.Label != "jidoka" || gi.PollSeconds != 60 || gi.PollInterval() != 60*time.Second || gi.MaxJobsPerHour != 10 || gi.Token != "ghp_test_token" {
 		t.Fatalf("github_issues defaults = %+v", gi)
 	}
-	if strings.Join(gi.AllowedUsers, ",") != "583231,1024" || len(gi.Repositories) != 0 {
-		t.Fatalf("allowed=%v repos=%v", gi.AllowedUsers, gi.Repositories)
+	if len(gi.AllowedApps) != 0 || len(gi.Repositories) != 0 {
+		t.Fatalf("apps=%v repos=%v", gi.AllowedApps, gi.Repositories)
 	}
 	if err := gi.CheckCredentials(false); err != nil {
 		t.Fatalf("CheckCredentials with GH_TOKEN: %v", err)
@@ -570,7 +570,7 @@ func TestGitHubIssuesDefaultsAndValidation(t *testing.T) {
 github_issues:
   label: auto-fix
   in_progress_label: working
-  allowed_users: [583231]
+  allowed_apps: [41898282, " 1024 "]
   repositories: [Owner/Two, owner/two]
   pipeline: fast
   poll_seconds: 30
@@ -583,6 +583,9 @@ github_issues:
 	gi = loaded.GitHubIssues
 	if gi.Label != "auto-fix" || gi.InProgressLabel != "working" || gi.Pipeline != "fast" || gi.PollSeconds != 30 || gi.MaxJobsPerHour != 5 {
 		t.Fatalf("explicit github_issues = %+v", gi)
+	}
+	if strings.Join(gi.AllowedApps, ",") != "41898282,1024" {
+		t.Fatalf("allowed_apps = %v", gi.AllowedApps)
 	}
 	if strings.Join(gi.Repositories, ",") != "owner/two" {
 		t.Fatalf("repositories = %v, want [owner/two]", gi.Repositories)
@@ -604,18 +607,18 @@ github_issues:
 
 	// Validation errors.
 	for _, tc := range []struct{ body, want string }{
-		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  label: jidoka\n", "allowed_users"},
-		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: []\n", "allowed_users"},
-		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: [octocat]\n", "not a GitHub user ID"},
-		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: [\"0\"]\n", "not a GitHub user ID"},
-		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: [583231]\n  poll_seconds: 5\n", "poll_seconds"},
-		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: [583231]\n  poll_seconds: -1\n", "poll_seconds"},
-		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: [583231]\n  max_jobs_per_hour: -1\n", "max_jobs_per_hour"},
-		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: [583231]\n  repositories: [owner/other]\n", "must also be listed in github.repositories"},
-		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: [583231]\n  repositories: [not-a-repo]\n", "invalid repository"},
-		{"github:\n  handle: bot\ngithub_issues:\n  allowed_users: [583231]\n", "github.repositories"},
-		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: [583231]\n  label: jidoka\n  in_progress_label: Jidoka\n", "in_progress_label"},
-		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: [583231]\n  token: secret\n", "unknown key token"},
+		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: [583231]\n", "unknown key allowed_users"},
+		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_apps: [dependabot]\n", "not the account ID of one app"},
+		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_apps: [\"*\"]\n", "not the account ID of one app"},
+		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_apps: [\"\"]\n", "not the account ID of one app"},
+		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  poll_seconds: 5\n", "poll_seconds"},
+		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  poll_seconds: -1\n", "poll_seconds"},
+		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  max_jobs_per_hour: -1\n", "max_jobs_per_hour"},
+		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  repositories: [owner/other]\n", "must also be listed in github.repositories"},
+		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  repositories: [not-a-repo]\n", "invalid repository"},
+		{"github:\n  handle: bot\ngithub_issues: {}\n", "github.repositories"},
+		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  label: jidoka\n  in_progress_label: Jidoka\n", "in_progress_label"},
+		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  token: secret\n", "unknown key token"},
 	} {
 		writeTestFile(t, path, tc.body)
 		if _, err := LoadConfig(path); err == nil || !strings.Contains(err.Error(), tc.want) {

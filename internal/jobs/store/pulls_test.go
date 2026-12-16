@@ -28,7 +28,7 @@ func TestAPRResultFromBeforeARerunIsIgnored(t *testing.T) {
 	}
 	// While GitHub is asked about #7, the job runs again and opens #8.
 	now = now.Add(time.Minute)
-	if _, err := store.Rerun(ctx, job.ID, "alice"); err != nil {
+	if _, err := store.Rerun(ctx, job.ID, "alice", ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := store.Apply(ctx, job.ID, jobstest.EndedAsPR(jobs.PRReady, 8)); err != nil {
@@ -59,7 +59,7 @@ func TestALookAtChecksFromBeforeARerunIsIgnored(t *testing.T) {
 	// While the checks are read, the job runs again and opens #8, with
 	// nothing handed over.
 	now = now.Add(time.Minute)
-	if _, err := store.Rerun(ctx, job.ID, "alice"); err != nil {
+	if _, err := store.Rerun(ctx, job.ID, "alice", ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := store.Apply(ctx, job.ID, jobstest.EndedAsPR(jobs.PRReady, 8)); err != nil {
@@ -194,7 +194,7 @@ func TestMergeGateVerdictsPersistAcrossLevelsAndClearOnRerun(t *testing.T) {
 			}
 
 			// Rerunning clears the stale merge-gate verdict.
-			rerun, err := store.Rerun(ctx, job.ID, "alice")
+			rerun, err := store.Rerun(ctx, job.ID, "alice", "")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -328,7 +328,7 @@ func TestStewardRequeuePersistsCountAcrossRestartsAndSkipsHumanTouches(t *testin
 	}
 
 	// A human rerun resets steward_retries to 0.
-	rerun, err := store.Rerun(ctx, job.ID, "alice")
+	rerun, err := store.Rerun(ctx, job.ID, "alice", "")
 	if err != nil || rerun.Retried[jobs.ChecksFailed] != 0 {
 		t.Fatalf("human rerun = %+v, err = %v", rerun, err)
 	}
@@ -351,7 +351,7 @@ func TestStewardRequeueIgnoresStaleGeneration(t *testing.T) {
 
 	// Human reruns and opens a new generation before steward writes.
 	now = now.Add(time.Minute)
-	if _, err := store.Rerun(ctx, job.ID, "alice"); err != nil {
+	if _, err := store.Rerun(ctx, job.ID, "alice", ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := store.Apply(ctx, job.ID, jobstest.RunEnd{State: jobs.PRReady, PRNumber: 7, Shipping: `{}`}.Ended()); err != nil {
@@ -501,7 +501,7 @@ func TestJobsWithOpenPRsIncludesFailedAndCancelledOpenPRs(t *testing.T) {
 	if _, _, err := store.Apply(ctx, workingWithPR.ID, jobstest.EndedAsPR(jobs.PRReady, 14)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Rerun(ctx, workingWithPR.ID, "alice"); err != nil {
+	if _, err := store.Rerun(ctx, workingWithPR.ID, "alice", ""); err != nil {
 		t.Fatal(err)
 	}
 

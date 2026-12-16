@@ -13,6 +13,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/identity"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
@@ -22,7 +23,7 @@ func TestRunnersListShowsSlotsJobsAndQueue(t *testing.T) {
 	if again := f.nextRun(t, f.token, runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}, Kind: "kubernetes", Slots: 4}); again != nil {
 		t.Fatalf("a second run = %+v", again)
 	}
-	waiting, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "owner/repo", Title: "Waiting", Body: "Wait", Agent: "default", CreatedBy: "alice", SourceKey: "api:waiting"})
+	waiting, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "owner/repo", Title: "Waiting", Body: "Wait", Agent: "default", CreatedBy: "alice", SourceKey: "api:waiting"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +95,7 @@ func TestQueuedRunsSayWhichHarnessTheyWaitFor(t *testing.T) {
 	f.server.engine.Factory = f.server.factory
 	queue := func(key, pipeline string) jobstore.Job {
 		t.Helper()
-		job, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "owner/repo", Title: key, Body: "Do it", Agent: pipeline, CreatedBy: "alice", SourceKey: key})
+		job, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "owner/repo", Title: key, Body: "Do it", Agent: pipeline, CreatedBy: "alice", SourceKey: key})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -151,7 +152,8 @@ func TestBlockedQueueAccountsForJobHarnessOverrides(t *testing.T) {
 
 	// Claude pipeline overridden to codex -> blocked when only claude runner is online.
 	toCodex, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{
-		Source: "schedule:override-to-codex", Origin: jobstore.OriginSchedule, Repo: "owner/repo",
+		ActsFor: jobs.ActsForOperator,
+		Source:  "schedule:override-to-codex", Origin: jobstore.OriginSchedule, Repo: "owner/repo",
 		Title: "override-to-codex", Body: "Run with codex", Agent: "claude-pipeline", Harness: "codex",
 		CreatedBy: "alice", SourceKey: "override-to-codex",
 	})
@@ -160,7 +162,8 @@ func TestBlockedQueueAccountsForJobHarnessOverrides(t *testing.T) {
 	}
 	// Codex pipeline overridden to claude -> NOT blocked when claude runner is online.
 	toClaude, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{
-		Source: "schedule:override-to-claude", Origin: jobstore.OriginSchedule, Repo: "owner/repo",
+		ActsFor: jobs.ActsForOperator,
+		Source:  "schedule:override-to-claude", Origin: jobstore.OriginSchedule, Repo: "owner/repo",
 		Title: "override-to-claude", Body: "Run with claude", Agent: "codex-pipeline", Harness: "claude",
 		CreatedBy: "alice", SourceKey: "override-to-claude",
 	})
@@ -187,7 +190,7 @@ func TestQueuedRunsSayWhichIsolationTheyWaitFor(t *testing.T) {
 		"untrusted": {Name: "untrusted", Isolation: runnerv1.IsolationGVisor, Steps: []runnerv1.Step{{Name: "work", Run: "echo hi"}}},
 	}}
 	f.server.engine.Factory = f.server.factory
-	job, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "owner/repo", Title: "Untrusted", Body: "Read the issue", Agent: "untrusted", CreatedBy: "alice", SourceKey: "untrusted"})
+	job, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "owner/repo", Title: "Untrusted", Body: "Read the issue", Agent: "untrusted", CreatedBy: "alice", SourceKey: "untrusted"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -248,7 +251,8 @@ func TestAHelloRecordsLabelsAndTheQueueSaysWhichLabelsARunWaitsFor(t *testing.T)
 	}
 
 	iosJob, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{
-		Source: "api", Repo: "owner/repo", Title: "iOS build", Body: "Build", Agent: "ios", CreatedBy: "alice", SourceKey: "ios-blocked",
+		ActsFor: jobs.ActsForOperator,
+		Source:  "api", Repo: "owner/repo", Title: "iOS build", Body: "Build", Agent: "ios", CreatedBy: "alice", SourceKey: "ios-blocked",
 	})
 	if err != nil {
 		t.Fatal(err)

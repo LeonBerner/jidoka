@@ -136,6 +136,7 @@ func toJob(row jobRow, err error) (Job, error) {
 			Automation:        strings.HasPrefix(row.Source, sourceSchedulePrefix),
 			Eval:              row.Source == OriginEval,
 			TraceID:           row.TraceID,
+			ActsFor:           jobs.ActsFor(row.ActsFor),
 			PRNumber:          int(row.PrNumber.Int64),
 			PreviousPRNumber:  int(row.PreviousPrNumber),
 			PRState:           jobs.PRState(row.PrState.String),
@@ -183,6 +184,7 @@ func toJob(row jobRow, err error) (Job, error) {
 		DecidedAt:    database.ParseTime(row.GateDecidedAt),
 		Decision:     jobs.GateDecision(row.GateDecision),
 		Reason:       row.GateReason,
+		Head:         row.GateHead,
 	}
 	if gate != (jobs.Gate{}) {
 		job.Gate = &gate
@@ -280,6 +282,7 @@ func saveJob(ctx context.Context, q queries, id string, job jobs.Job) error {
 		GateDecidedAt:       nullStamp(gate.DecidedAt),
 		GateDecision:        string(gate.Decision),
 		GateReason:          gate.Reason,
+		GateHead:            gate.Head,
 		RemainingTimeoutMs:  remaining,
 		ResumeFromStep:      job.ResumeFromStep,
 		ResumeCheckpointRun: job.ResumeCheckpointRun,
@@ -288,6 +291,7 @@ func saveJob(ctx context.Context, q queries, id string, job jobs.Job) error {
 		PushAllowedBy:       job.PushAllowedBy,
 		HoldsPlace:          flag(job.HoldsPlace),
 		Replied:             flag(job.Replied),
+		ActsFor:             string(job.ActsFor),
 		UpdatedAt:           database.Stamp(job.UpdatedAt),
 		ID:                  id,
 	})

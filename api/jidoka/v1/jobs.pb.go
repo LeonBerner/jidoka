@@ -5088,21 +5088,21 @@ const file_jidoka_v1_jobs_proto_rawDesc = "" +
 	"\vJobListView\x12\x1d\n" +
 	"\x19JOB_LIST_VIEW_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12JOB_LIST_VIEW_LIST\x10\x01\x12\x17\n" +
-	"\x13JOB_LIST_VIEW_BOARD\x10\x022\xe5\a\n" +
+	"\x13JOB_LIST_VIEW_BOARD\x10\x022\x95\b\n" +
 	"\n" +
-	"JobService\x12P\n" +
-	"\tCreateJob\x12\x1b.jidoka.v1.CreateJobRequest\x1a\x1c.jidoka.v1.CreateJobResponse\"\b\x88\xb5\x18\x03\x90\xb5\x18\x01\x12P\n" +
-	"\bListJobs\x12\x1a.jidoka.v1.ListJobsRequest\x1a\x1b.jidoka.v1.ListJobsResponse\"\v\x88\xb5\x18\x02\x90\xb5\x18\x01\x90\x02\x01\x12J\n" +
-	"\x06GetJob\x12\x18.jidoka.v1.GetJobRequest\x1a\x19.jidoka.v1.GetJobResponse\"\v\x88\xb5\x18\x02\x90\xb5\x18\x01\x90\x02\x01\x12P\n" +
-	"\tCancelJob\x12\x1b.jidoka.v1.CancelJobRequest\x1a\x1c.jidoka.v1.CancelJobResponse\"\b\x88\xb5\x18\x03\x90\xb5\x18\x01\x12M\n" +
-	"\bRerunJob\x12\x1a.jidoka.v1.RerunJobRequest\x1a\x1b.jidoka.v1.RerunJobResponse\"\b\x88\xb5\x18\x03\x90\xb5\x18\x01\x12M\n" +
-	"\bReplyJob\x12\x1a.jidoka.v1.ReplyJobRequest\x1a\x1b.jidoka.v1.ReplyJobResponse\"\b\x88\xb5\x18\x03\x90\xb5\x18\x01\x12V\n" +
-	"\vApproveGate\x12\x1d.jidoka.v1.ApproveGateRequest\x1a\x1e.jidoka.v1.ApproveGateResponse\"\b\x88\xb5\x18\x03\x90\xb5\x18\x01\x12M\n" +
-	"\bDenyGate\x12\x1a.jidoka.v1.DenyGateRequest\x1a\x1b.jidoka.v1.DenyGateResponse\"\b\x88\xb5\x18\x03\x90\xb5\x18\x01\x12e\n" +
-	"\x10MergePullRequest\x12\".jidoka.v1.MergePullRequestRequest\x1a#.jidoka.v1.MergePullRequestResponse\"\b\x88\xb5\x18\x03\x90\xb5\x18\x01\x12L\n" +
-	"\tDeleteJob\x12\x1b.jidoka.v1.DeleteJobRequest\x1a\x1c.jidoka.v1.DeleteJobResponse\"\x04\x88\xb5\x18\x04\x12N\n" +
-	"\tWatchJobs\x12\x1b.jidoka.v1.WatchJobsRequest\x1a\x1c.jidoka.v1.WatchJobsResponse\"\x04\x88\xb5\x18\x020\x01\x12K\n" +
-	"\bWatchJob\x12\x1a.jidoka.v1.WatchJobRequest\x1a\x1b.jidoka.v1.WatchJobResponse\"\x04\x88\xb5\x18\x020\x01B5Z3github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1b\x06proto3"
+	"JobService\x12T\n" +
+	"\tCreateJob\x12\x1b.jidoka.v1.CreateJobRequest\x1a\x1c.jidoka.v1.CreateJobResponse\"\f\x88\xb5\x18\x03\x90\xb5\x18\x01\x98\xb5\x18\x02\x12T\n" +
+	"\bListJobs\x12\x1a.jidoka.v1.ListJobsRequest\x1a\x1b.jidoka.v1.ListJobsResponse\"\x0f\x88\xb5\x18\x02\x90\xb5\x18\x01\x98\xb5\x18\x01\x90\x02\x01\x12N\n" +
+	"\x06GetJob\x12\x18.jidoka.v1.GetJobRequest\x1a\x19.jidoka.v1.GetJobResponse\"\x0f\x88\xb5\x18\x02\x90\xb5\x18\x01\x98\xb5\x18\x01\x90\x02\x01\x12T\n" +
+	"\tCancelJob\x12\x1b.jidoka.v1.CancelJobRequest\x1a\x1c.jidoka.v1.CancelJobResponse\"\f\x88\xb5\x18\x03\x90\xb5\x18\x01\x98\xb5\x18\x01\x12Q\n" +
+	"\bRerunJob\x12\x1a.jidoka.v1.RerunJobRequest\x1a\x1b.jidoka.v1.RerunJobResponse\"\f\x88\xb5\x18\x03\x90\xb5\x18\x01\x98\xb5\x18\x02\x12Q\n" +
+	"\bReplyJob\x12\x1a.jidoka.v1.ReplyJobRequest\x1a\x1b.jidoka.v1.ReplyJobResponse\"\f\x88\xb5\x18\x03\x90\xb5\x18\x01\x98\xb5\x18\x02\x12Z\n" +
+	"\vApproveGate\x12\x1d.jidoka.v1.ApproveGateRequest\x1a\x1e.jidoka.v1.ApproveGateResponse\"\f\x88\xb5\x18\x03\x90\xb5\x18\x01\x98\xb5\x18\x02\x12Q\n" +
+	"\bDenyGate\x12\x1a.jidoka.v1.DenyGateRequest\x1a\x1b.jidoka.v1.DenyGateResponse\"\f\x88\xb5\x18\x03\x90\xb5\x18\x01\x98\xb5\x18\x02\x12i\n" +
+	"\x10MergePullRequest\x12\".jidoka.v1.MergePullRequestRequest\x1a#.jidoka.v1.MergePullRequestResponse\"\f\x88\xb5\x18\x03\x90\xb5\x18\x01\x98\xb5\x18\x02\x12P\n" +
+	"\tDeleteJob\x12\x1b.jidoka.v1.DeleteJobRequest\x1a\x1c.jidoka.v1.DeleteJobResponse\"\b\x88\xb5\x18\x04\x98\xb5\x18\x01\x12R\n" +
+	"\tWatchJobs\x12\x1b.jidoka.v1.WatchJobsRequest\x1a\x1c.jidoka.v1.WatchJobsResponse\"\b\x88\xb5\x18\x02\x98\xb5\x18\x010\x01\x12O\n" +
+	"\bWatchJob\x12\x1a.jidoka.v1.WatchJobRequest\x1a\x1b.jidoka.v1.WatchJobResponse\"\b\x88\xb5\x18\x02\x98\xb5\x18\x010\x01B5Z3github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1b\x06proto3"
 
 var (
 	file_jidoka_v1_jobs_proto_rawDescOnce sync.Once

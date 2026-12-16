@@ -135,13 +135,13 @@ func (f *fakeTracker) assign(id, team, actor string, at time.Time) {
 	f.states[id] = tracker.IssueState{Assigned: true}
 	for index := range f.assignments {
 		if issue := &f.assignments[index]; issue.Issue == id {
-			issue.Actor, issue.GivenAt, issue.UpdatedAt = actor, at, at
+			issue.Actor, issue.GivenAt, issue.UpdatedAt = tracker.User{ID: actor}, at, at
 			return
 		}
 	}
 	f.assignments = append(f.assignments, tracker.Assignment{
 		Key: "fake:" + id, Issue: id, Identifier: strings.ToUpper(team) + "-" + id, Title: "Fix " + id,
-		Team: team, Actor: actor, GivenAt: at, UpdatedAt: at,
+		Team: team, Actor: tracker.User{ID: actor}, GivenAt: at, UpdatedAt: at,
 	})
 }
 
@@ -156,7 +156,7 @@ func (f *fakeTracker) edit(id string, change func(*tracker.Assignment)) {
 
 // reply adds a comment that author left on an issue.
 func (f *fakeTracker) reply(id, author, body string, at time.Time) {
-	f.replies = append(f.replies, tracker.Reply{Key: "fake:" + id, ID: fmt.Sprintf("c%d", len(f.replies)), Issue: id, Author: author, Body: body, CreatedAt: at})
+	f.replies = append(f.replies, tracker.Reply{Key: "fake:" + id, ID: fmt.Sprintf("c%d", len(f.replies)), Issue: id, Author: tracker.User{ID: author}, Body: body, CreatedAt: at})
 }
 
 // comments are the comments an issue was told.
@@ -196,7 +196,8 @@ func pollingWith(t *testing.T, tr tracker.Tracker) *polling {
 	p := &polling{store: intake.Store, now: time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC), log: &bytes.Buffer{}}
 	p.poller = &Poller{
 		Tracker:        tr,
-		Rules:          TrackerRules{AllowedUsers: []string{"octo"}, DefaultPipeline: "default", Teams: map[string]string{"ENG": "owner/repo"}},
+		Rules:          TrackerRules{DefaultPipeline: "default", Teams: map[string]string{"ENG": "owner/repo"}},
+		Senders:        AllowedUsers{Tracker: tr.Name(), IDs: []string{"octo"}},
 		Intake:         intake,
 		Store:          intake.Store,
 		Interval:       time.Minute,
@@ -308,7 +309,7 @@ func TestAnIssueStartsOneJobEver(t *testing.T) {
 	p.now = p.now.Add(time.Minute)
 	p.tracker.edit("a1", func(issue *tracker.Assignment) { issue.UpdatedAt = p.now })
 	p.poll(t)
-	restarted := &Poller{Tracker: p.poller.Tracker, Rules: p.poller.Rules, Intake: p.poller.Intake, Store: p.store, now: p.poller.now}
+	restarted := &Poller{Tracker: p.poller.Tracker, Rules: p.poller.Rules, Senders: p.poller.Senders, Intake: p.poller.Intake, Store: p.store, now: p.poller.now}
 	if err := restarted.Poll(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -515,7 +516,7 @@ func TestAPollerWatchesOnlyTheJobsOfItsScope(t *testing.T) {
 	p := newFakePolling(t)
 	p.tracker.scope = "a.test"
 	other := newFakeTracker("b.test")
-	otherPoller := &Poller{Tracker: other, Rules: p.poller.Rules, Intake: p.poller.Intake, Store: p.store, now: p.poller.now}
+	otherPoller := &Poller{Tracker: other, Rules: p.poller.Rules, Senders: p.poller.Senders, Intake: p.poller.Intake, Store: p.store, now: p.poller.now}
 	p.engine = newDeliverer(p.store, func() time.Time { return p.now }, p.tracker, other)
 	pollBoth := func() {
 		t.Helper()

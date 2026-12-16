@@ -44,7 +44,7 @@ func TestMovedSinceListsTheJobsThatMovedInTheWindow(t *testing.T) {
 
 	// A job changing counts as moving, whenever it was created.
 	at = at.AddDate(0, 0, 1)
-	if _, err := store.Reply(ctx, old.ID, "alice", []jobs.Comment{{Body: "again"}}); err != nil {
+	if _, err := store.Reply(ctx, old.ID, "alice", "", []jobs.Comment{{Body: "again"}}); err != nil {
 		t.Fatal(err)
 	}
 	moved, err = store.MovedSince(ctx, since.Add(time.Nanosecond), "")
@@ -135,18 +135,18 @@ func TestTouchesOfAndFeedbackRoundsReadThePeopleAJobNeeded(t *testing.T) {
 	// Two replies taken in by one run are one round of feedback, and two touches.
 	start := at
 	for _, body := range []string{"first", "second"} {
-		if _, err := store.Reply(ctx, needy.ID, "alice", []jobs.Comment{{Body: body}}); err != nil {
+		if _, err := store.Reply(ctx, needy.ID, "alice", "", []jobs.Comment{{Body: body}}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	finishJob(t, store, needy, runs.Succeeded, jobs.Failed)
 	at = at.Add(time.Hour)
-	if _, err := store.Rerun(ctx, needy.ID, "alice"); err != nil {
+	if _, err := store.Rerun(ctx, needy.ID, "alice", ""); err != nil {
 		t.Fatal(err)
 	}
 	finishJob(t, store, needy, runs.Succeeded, jobs.Failed)
 	at = at.Add(time.Hour)
-	if _, err := store.Reply(ctx, needy.ID, "alice", []jobs.Comment{{Body: "Try again."}}); err != nil {
+	if _, err := store.Reply(ctx, needy.ID, "alice", "", []jobs.Comment{{Body: "Try again."}}); err != nil {
 		t.Fatal(err)
 	}
 	finishJob(t, store, needy, runs.Succeeded, jobs.Failed)

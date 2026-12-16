@@ -31,7 +31,12 @@ pull request they open, and what runners and forges report.
 - A run that cannot go out as it was queued is refused, which fails its job: its pipeline or
   merge gate run is gone, its timeout budget is spent, no forge token would outlast a step, or
   its checkpoint, lessons input, issue or replayed pull request cannot be read.
-- `Warm` is the exception: no run is refused for it. `Assign` gives it only when the runner's
+- Nothing writes for someone who may not. `Start` and `Signal` ask `Options.Access` before they record
+  anything. `Assign`, `RunToken`, `Heartbeat` and `guardedPull` ask again about whoever the job acts
+  for, and `Assign` refuses a run whose branch moved after the gate's approval that starts it. No
+  answer starts and merges nothing, but never ends a run that is going (`access.go`,
+  `access_test.go`, [ADR 0024](../../docs/adr/0024-the-forge-decides-who-may-have-jidoka-write.md)).
+- `Warm` is the exception to a refusal: no run is refused for it. `Assign` gives it only when the runner's
   hello says `warm_workspaces` and the repository has `.jidoka/setup.yaml` at the tip of its
   default branch, never at a job's branch, and never to an eval job's run, since that tip may
   hold what came after the job's base commit (`TestAnEvalJobsRunGoesOutWithoutWarm`). A setup
@@ -61,8 +66,9 @@ pull request they open, and what runners and forges report.
   request open or a workflow watching one (`eval_test.go`).
 - `actOnComments` runs before `lookAt` in the same look, and an error or a comment that still
   waits ends the look, so checks that pass never merge past a request for changes
-  (`comments_test.go`). `Options.Writer` says whom a comment counts as, and the engine asks it
-  about every account and decides nothing itself. Which pull requests were read is kept only in
+  (`comments_test.go`). `Options.Writer` says whom a comment counts as, by the rule every
+  write goes by, and the engine asks it about every account and decides nothing itself. A person
+  who has the job run again is who it acts for from then on. Which pull requests were read is kept only in
   memory, so a new leader reads each once more.
 - The engine trusts no step about merging. `ship.NewWatch` asks `ship.Blocker` again with the
   control plane's own `github.auto_merge`, and the merge goes through `guardedPull`, which checks

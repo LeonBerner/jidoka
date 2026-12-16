@@ -10,6 +10,7 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
@@ -41,7 +42,7 @@ func telemetryConfig(t *testing.T, endpoint string) (config.Config, string) {
 
 func newJob(t *testing.T, store *jobstore.Store, key string) jobstore.Job {
 	t.Helper()
-	job, _, err := store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "owner/repo", Title: "T", Body: "B", Agent: "default", CreatedBy: "ana", SourceKey: key})
+	job, _, err := store.CreateJob(t.Context(), jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "owner/repo", Title: "T", Body: "B", Agent: "default", CreatedBy: "ana", SourceKey: key})
 	if err != nil {
 		t.Fatal(err)
 	}

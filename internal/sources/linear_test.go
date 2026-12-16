@@ -436,7 +436,7 @@ func TestOnlyAllowedUsersInConnectedTeamsStartJobs(t *testing.T) {
 	if listed := p.jobs(t); len(listed) != 0 {
 		t.Fatalf("jobs = %+v", listed)
 	}
-	for _, want := range []string{`user "mallory" may not start jobs`, "who assigned it is not known", `team "OPS" is not connected`} {
+	for _, want := range []string{`user "mallory" may not start jobs`, "who asked is not known", `team "OPS" is not connected`} {
 		if !strings.Contains(p.log.String(), want) {
 			t.Fatalf("log lacks %q:\n%s", want, p.log)
 		}
@@ -478,7 +478,7 @@ func TestADelegationWithNoActorIsNotCreditedToTheCreator(t *testing.T) {
 	if listed := p.jobs(t); len(listed) != 0 {
 		t.Fatalf("jobs = %+v", listed)
 	}
-	if want := "who assigned it is not known"; !strings.Contains(p.log.String(), want) {
+	if want := "who asked is not known"; !strings.Contains(p.log.String(), want) {
 		t.Fatalf("log lacks %q:\n%s", want, p.log)
 	}
 }
@@ -537,7 +537,7 @@ func TestAnIssueWithTruncatedHistoryIsNotGivenByItsCreator(t *testing.T) {
 	if listed := p.jobs(t); len(listed) != 0 {
 		t.Fatalf("jobs = %v", listed)
 	}
-	if want := "who assigned it is not known"; !strings.Contains(p.log.String(), want) {
+	if want := "who asked is not known"; !strings.Contains(p.log.String(), want) {
 		t.Fatalf("log lacks %q:\n%s", want, p.log)
 	}
 }
@@ -567,7 +567,7 @@ func TestTheActorIsWhoMadeTheLatestAssignment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(assignments) != 1 || assignments[0].Actor != "octo" || !assignments[0].GivenAt.Equal(p.now) {
+	if len(assignments) != 1 || assignments[0].Actor.ID != "octo" || !assignments[0].GivenAt.Equal(p.now) {
 		t.Fatalf("assignments = %+v", assignments)
 	}
 }
@@ -796,7 +796,7 @@ func TestRunningAMergedJobAgainMovesItsIssueBackToInProgress(t *testing.T) {
 	if got := p.linear.stateOf("a1"); got != "s-done" {
 		t.Fatalf("state = %q", got)
 	}
-	if _, err := p.store.Rerun(t.Context(), job.ID, "octo"); err != nil {
+	if _, err := p.store.Rerun(t.Context(), job.ID, "octo", ""); err != nil {
 		t.Fatal(err)
 	}
 	p.poll(t)
@@ -822,7 +822,7 @@ func TestRunningAJobAgainAfterItsPullRequestEndedCommentsTheNewOne(t *testing.T)
 			}
 			p.poll(t)
 			before := len(p.linear.news("a1"))
-			if _, err := p.store.Rerun(t.Context(), job.ID, "octo"); err != nil {
+			if _, err := p.store.Rerun(t.Context(), job.ID, "octo", ""); err != nil {
 				t.Fatal(err)
 			}
 			if _, _, err := p.store.Apply(t.Context(), job.ID, prOpened(8)); err != nil {
@@ -851,7 +851,7 @@ func TestNoChangeRerunAfterEndedPRReturnsIssueWithoutRelinkingOldPR(t *testing.T
 			}
 			p.poll(t)
 			before := len(p.linear.news("a1"))
-			if _, err := p.store.Reply(t.Context(), job.ID, "octo", []jobs.Comment{{Body: "No change needed?"}}); err != nil {
+			if _, err := p.store.Reply(t.Context(), job.ID, "octo", "", []jobs.Comment{{Body: "No change needed?"}}); err != nil {
 				t.Fatal(err)
 			}
 			p.poll(t)
@@ -879,7 +879,7 @@ func TestRunningAJobAgainOnItsOpenPullRequestDoesNotCommentItAgain(t *testing.T)
 		t.Fatal(err)
 	}
 	p.poll(t)
-	if _, err := p.store.Rerun(t.Context(), job.ID, "octo"); err != nil {
+	if _, err := p.store.Rerun(t.Context(), job.ID, "octo", ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := p.store.Apply(t.Context(), job.ID, prOpened(7)); err != nil {
@@ -906,7 +906,7 @@ func TestLinearReadsAHugeReplyBacklogOnlyInShorterSpans(t *testing.T) {
 		t.Fatalf("err = %v, want ErrTooManyReplies", err)
 	}
 	replies, err := p.poller.Tracker.Replies(t.Context(), since, p.now)
-	if err != nil || len(replies) != 1 || replies[0].Author != "octo" || replies[0].Body != "The checkout page." {
+	if err != nil || len(replies) != 1 || replies[0].Author.ID != "octo" || replies[0].Body != "The checkout page." {
 		t.Fatalf("replies = %+v, err = %v", replies, err)
 	}
 }

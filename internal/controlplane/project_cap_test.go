@@ -11,6 +11,7 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
@@ -124,7 +125,7 @@ func TestAJobSaysItWaitsForItsProjectsCap(t *testing.T) {
 	f := newFixture(t)
 	f.listing([]string{"owner/repo"}, map[string]config.Project{"owner/repo": capOf(1)})
 	first := f.queueRun(t)
-	second, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "owner/repo", Title: "T", Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: "second"})
+	second, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "owner/repo", Title: "T", Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: "second"})
 	if err != nil {
 		t.Fatal(err)
 	}

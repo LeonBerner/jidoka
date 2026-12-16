@@ -203,6 +203,11 @@ func (f *Forge) Close(ctx context.Context, repo forge.RepoRef, number int) error
 // UpdateBranch merges the base into the branch, whatever update style the
 // repository defaults to, so the new head's parents are the old head and the
 // base's head. Forgejo allows a merge wherever it allows a rebase.
+// UnmetRules is always none: Forgejo refuses a merge its branch protection holds
+// back, even an admin's, unless the request asks to force it, which Merge never
+// does.
+func (f *Forge) UnmetRules(context.Context, forge.RepoRef, int) ([]string, error) { return nil, nil }
+
 func (f *Forge) UpdateBranch(ctx context.Context, repo forge.RepoRef, number int) error {
 	return f.client.do(ctx, http.MethodPost, fmt.Sprintf("%s/pulls/%d/update", repoPath(repo), number), url.Values{"style": {"merge"}}, nil, nil)
 }

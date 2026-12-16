@@ -51,7 +51,7 @@
               "ok": false,
               "required": false,
               "detail": "Off. This is optional.",
-              "fix": "Add a github_issues section to config.yaml with allowed_users to start jobs from labeled GitHub issues.",
+              "fix": "Add a github_issues section to config.yaml to start jobs from labeled GitHub issues.",
               "link": "https://github.com/LeonBerner/jidoka/blob/main/docs/github-issues.md#set-it-up"
             },
             {
@@ -95,9 +95,8 @@
           "enabled": true,
           "label": "jidoka",
           "inProgressLabel": "in-progress",
-          "allowedUsers": [
-            "mlindqvist",
-            "priya-acme"
+          "allowedApps": [
+            "41898282"
           ],
           "repositories": [
             "acme/api",

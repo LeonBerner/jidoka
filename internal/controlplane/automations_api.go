@@ -14,6 +14,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/jobs/access"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/triggers"
@@ -39,8 +40,7 @@ func (a automationAPI) CreateAutomation(ctx context.Context, request *connect.Re
 	if s.schedule.HasFileAutomation(automation.Name) {
 		return nil, connect.NewError(connect.CodeAlreadyExists, fmt.Errorf("an automation named %q already exists in factory/automations/", automation.Name))
 	}
-	caller, _ := principalFromContext(ctx)
-	if automation.CreatedBy, err = s.identity.ActsFor(ctx, caller.maker()); err != nil {
+	if err := s.maySaveAutomation(ctx, &automation); err != nil {
 		return nil, apiError(err)
 	}
 	created, err := s.factoryStore.CreateAutomation(ctx, automation)
@@ -58,6 +58,18 @@ func (a automationAPI) CreateAutomation(ctx context.Context, request *connect.Re
 	return connect.NewResponse(&jidokav1.CreateAutomationResponse{Automation: saved}), nil
 }
 
+// maySaveAutomation checks that the caller may have the automation write to its
+// repository, and makes it act for them from now on. Each scheduled start checks
+// them again.
+func (s *Server) maySaveAutomation(ctx context.Context, automation *factory.SavedAutomation) error {
+	actsFor, err := s.actsFor(ctx)
+	if err != nil {
+		return err
+	}
+	automation.CreatedBy, _ = actsFor.User()
+	return s.access.Check(ctx, access.Request{ActsFor: actsFor, Repo: automation.Repo, Action: "save an automation that works", Target: automation.Name})
+}
+
 func (a automationAPI) UpdateAutomation(ctx context.Context, request *connect.Request[jidokav1.UpdateAutomationRequest]) (*connect.Response[jidokav1.UpdateAutomationResponse], error) {
 	s, msg := a.server, request.Msg
 	if s.schedule.HasFileAutomation(msg.Name) {
@@ -66,6 +78,9 @@ func (a automationAPI) UpdateAutomation(ctx context.Context, request *connect.Re
 	automation, err := s.automationFromSpec(ctx, msg.Name, msg.Spec)
 	if err != nil {
 		return nil, err
+	}
+	if err := s.maySaveAutomation(ctx, &automation); err != nil {
+		return nil, apiError(err)
 	}
 	updated, err := s.factoryStore.UpdateAutomation(ctx, automation)
 	if err != nil {
@@ -102,7 +117,11 @@ func (a automationAPI) RunAutomation(ctx context.Context, request *connect.Reque
 		return nil, err
 	}
 	caller, _ := principalFromContext(ctx)
-	record, created, err := s.schedule.RunNow(ctx, msg.Name, caller.Name, overrides)
+	actsFor, err := s.actsFor(ctx)
+	if err != nil {
+		return nil, apiError(err)
+	}
+	record, created, err := s.schedule.RunNow(ctx, msg.Name, caller.Name, actsFor, overrides)
 	if err != nil {
 		return nil, automationError(err, msg.Name)
 	}

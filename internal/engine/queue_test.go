@@ -228,7 +228,7 @@ func TestEveryKindOfRunHasAQueueTimeout(t *testing.T) {
 		{"a rerun", func(t *testing.T, e *Engine, _ *time.Time) string {
 			job := newJob(t, e, jobstore.NewJob{})
 			complete(t, e, assignRun(t, e).RunID, succeed(runnerv1.OutcomeNoChange, "Done."))
-			if _, err := e.Store.Rerun(t.Context(), job.ID, "alice"); err != nil {
+			if _, err := e.Store.Rerun(t.Context(), job.ID, "alice", ""); err != nil {
 				t.Fatal(err)
 			}
 			advance(t, e, job.ID)
@@ -238,7 +238,7 @@ func TestEveryKindOfRunHasAQueueTimeout(t *testing.T) {
 			job := newJob(t, e, jobstore.NewJob{})
 			failed := runnerv1.Completion{State: string(runs.Failed), Error: "exit 1", FailedStep: "work", Checkpoint: &runnerv1.Checkpoint{FailedStep: "work", HeadSHA: "abc123", BaseRef: "origin/main"}}
 			complete(t, e, assignRun(t, e).RunID, failed)
-			if _, err := e.Store.RerunFromStep(t.Context(), job.ID, "alice", "work"); err != nil {
+			if _, err := e.Store.RerunFromStep(t.Context(), job.ID, "alice", "", "work"); err != nil {
 				t.Fatal(err)
 			}
 			advance(t, e, job.ID)

@@ -30,6 +30,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/githubapp"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/insights"
+	"github.com/LeonBerner/jidoka/internal/jobs/access"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	lessonstore "github.com/LeonBerner/jidoka/internal/lessons/store"
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
@@ -77,6 +78,8 @@ type Server struct {
 	durable  *engine.Durable
 	intake   *sources.Intake
 	schedule *sources.Schedule
+	// access says whether the forge lets a person have Jidoka write.
+	access *access.Checker
 	// feed tells the streams that watch jobs what the stores committed.
 	feed *feed
 	// changes and outgoing share changes with the other processes (changes.go).
@@ -293,7 +296,9 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	// The engine tells the trackers that are on when it delivers, and caps each project's
 	// running jobs at each claim, so it reads both through the server, which reload changes.
 	var server *Server
+	checker := newAccess(stores.Identity, func() *Server { return server })
 	jobEngine := engine.New(engine.Options{
+		Access:         checker,
 		Store:          store,
 		Runs:           stores.Runs,
 		Snapshots:      stores.Factory,
@@ -318,6 +323,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 				MergeSHA:    req.MergeSHA,
 				SourceURL:   req.SourceURL,
 				By:          req.By,
+				ActsFor:     req.ActsFor,
 			})
 			if errors.Is(err, sources.ErrInvalidRequest) {
 				return tk, created, fmt.Errorf("%w: %w", engine.ErrPermanentTrigger, err)
@@ -328,8 +334,8 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		ProjectCaps:  func(ctx context.Context) (jobstore.ProjectCaps, error) { return server.projectCaps(ctx) },
 		Lessons:      stores.Lessons,
 		MayStartJobs: mayStartJobs(stores.Identity),
-		Writer: func(ctx context.Context, repo forge.RepoRef, account forge.Account) (ship.Writer, error) {
-			return server.commentWriter(ctx, repo, account)
+		Writer: func(ctx context.Context, repo forge.RepoRef, account forge.Account, jobID string, commands bool) (ship.Writer, error) {
+			return server.commentWriter(ctx, repo, account, jobID, commands)
 		},
 		PublicURL: jidokaConfig.Server.PublicURL,
 		Log:       log,
@@ -338,11 +344,11 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	if err != nil {
 		return nil, err
 	}
-	ghIssues, err := githubIssuesPoller(jidokaConfig, loaded, app, intake, store, log)
+	ghIssues, err := githubIssuesPoller(jidokaConfig, loaded, app, checker, intake, store, log)
 	if err != nil {
 		return nil, err
 	}
-	forgejoIssues, err := forgejoIssuesPollers(jidokaConfig, loaded, intake, store, log)
+	forgejoIssues, err := forgejoIssuesPollers(jidokaConfig, loaded, checker, intake, store, log)
 	if err != nil {
 		return nil, err
 	}
@@ -354,6 +360,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	schedule := sources.NewSchedule(store, stores.Factory, stores.Identity.MayStartJobs, loaded.Automations, log)
 	schedule.Intake = intake
 	server = &Server{
+		access:               checker,
 		linear:               linear,
 		linearChanged:        make(chan struct{}, 1),
 		githubIssues:         ghIssues,
@@ -499,7 +506,8 @@ func linearPoller(ctx context.Context, jidokaConfig config.Config, loaded *facto
 	}
 	return &sources.Poller{
 		Tracker:        tracker,
-		Rules:          sources.TrackerRules{AllowedUsers: linear.AllowedUsers, DefaultPipeline: pipeline, Projects: linear.Projects, Teams: linear.Teams},
+		Rules:          sources.TrackerRules{DefaultPipeline: pipeline, Projects: linear.Projects, Teams: linear.Teams},
+		Senders:        sources.AllowedUsers{Tracker: tracker.Name(), IDs: linear.AllowedUsers},
 		Intake:         intake,
 		Store:          store,
 		Interval:       linear.Poll,
@@ -511,7 +519,7 @@ func linearPoller(ctx context.Context, jidokaConfig config.Config, loaded *facto
 // githubIssuesPoller validates the github_issues section against the factory
 // and github.repositories, and builds a sources.Poller backed by either the
 // GitHub App installation token or GH_TOKEN.
-func githubIssuesPoller(jidokaConfig config.Config, loaded *factory.Factory, app *githubapp.App, intake *sources.Intake, store *jobstore.Store, log io.Writer) (*sources.Poller, error) {
+func githubIssuesPoller(jidokaConfig config.Config, loaded *factory.Factory, app *githubapp.App, access *access.Checker, intake *sources.Intake, store *jobstore.Store, log io.Writer) (*sources.Poller, error) {
 	ghIssues := jidokaConfig.GitHubIssues
 	if !ghIssues.Enabled() {
 		return nil, nil
@@ -575,10 +583,10 @@ func githubIssuesPoller(jidokaConfig config.Config, loaded *factory.Factory, app
 	return &sources.Poller{
 		Tracker: tracker,
 		Rules: sources.TrackerRules{
-			AllowedUsers:    slices.Clone(ghIssues.AllowedUsers),
 			DefaultPipeline: pipeline,
 			Repositories:    watched,
 		},
+		Senders:        sources.ForgeSenders{Access: access, Host: forge.GitHubHost},
 		Intake:         intake,
 		Store:          store,
 		Interval:       ghIssues.PollInterval(),
@@ -589,7 +597,7 @@ func githubIssuesPoller(jidokaConfig config.Config, loaded *factory.Factory, app
 
 // forgejoIssuesPollers checks the issues block of each Forgejo against the
 // factory, and builds a poller for each Forgejo whose issues are on.
-func forgejoIssuesPollers(jidokaConfig config.Config, loaded *factory.Factory, intake *sources.Intake, store *jobstore.Store, log io.Writer) ([]*sources.Poller, error) {
+func forgejoIssuesPollers(jidokaConfig config.Config, loaded *factory.Factory, access *access.Checker, intake *sources.Intake, store *jobstore.Store, log io.Writer) ([]*sources.Poller, error) {
 	var pollers []*sources.Poller
 	for index, entry := range jidokaConfig.Forges {
 		issues := entry.Issues
@@ -615,10 +623,10 @@ func forgejoIssuesPollers(jidokaConfig config.Config, loaded *factory.Factory, i
 		pollers = append(pollers, &sources.Poller{
 			Tracker: tracker,
 			Rules: sources.TrackerRules{
-				AllowedUsers:    slices.Clone(issues.AllowedUsers),
 				DefaultPipeline: pipeline,
 				Repositories:    slices.Clone(issues.Repositories),
 			},
+			Senders:        sources.ForgeSenders{Access: access, Host: entry.Host},
 			Intake:         intake,
 			Store:          store,
 			Interval:       issues.PollInterval(),

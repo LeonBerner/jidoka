@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
 func TestTitleIsTheFirstLineCutToFit(t *testing.T) {
@@ -217,7 +218,7 @@ steps:
 		Prompt:   "Run nightly",
 	}}, nil)
 	schedule.Intake = intake
-	if _, _, err := schedule.RunNow(t.Context(), "nightly", "alice", RunOverrides{
+	if _, _, err := schedule.RunNow(t.Context(), "nightly", "alice", jobs.ActsForUser("alice"), RunOverrides{
 		Vars:         map[string]string{"environment": ""},
 		OverrideVars: true,
 	}); !errors.Is(err, ErrInvalidRequest) || !strings.Contains(err.Error(), "must not be empty") {

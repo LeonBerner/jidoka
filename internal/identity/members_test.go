@@ -16,12 +16,12 @@ func TestAMemberIsFoundByGitHubIDOrByAnEmailNoOneElseHolds(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	byID, err := store.UserByGitHubID(ctx, "101")
+	byID, err := store.UserByAccount(ctx, GitHubHost, "101")
 	if err != nil || byID.ID != admin.User.ID {
-		t.Fatalf("UserByGitHubID(101) = %+v, %v, want %s", byID, err, admin.User.ID)
+		t.Fatalf("UserByAccount(101) = %+v, %v, want %s", byID, err, admin.User.ID)
 	}
-	if _, err := store.UserByGitHubID(ctx, "102"); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("UserByGitHubID(102) = %v, want ErrNotFound", err)
+	if _, err := store.UserByAccount(ctx, GitHubHost, "102"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("UserByAccount(102) = %v, want ErrNotFound", err)
 	}
 	byEmail, err := store.UserByEmail(ctx, "OCTO@example.com")
 	if err != nil || byEmail.ID != admin.User.ID {

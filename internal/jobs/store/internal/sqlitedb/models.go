@@ -79,6 +79,8 @@ type Job struct {
 	PushAllowedBy       string
 	PrReadThrough       sql.NullString
 	ReviewRetries       int64
+	ActsFor             string
+	GateHead            string
 }
 
 type JobEntry struct {

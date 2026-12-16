@@ -186,7 +186,7 @@ func TestAPullRequestCommentInTheJobsLogIsNoReply(t *testing.T) {
 	if got := corrections(); got != 0 {
 		t.Fatalf("%d corrections from the log's copy of a comment, want none", got)
 	}
-	if _, err := e.Store.Reply(t.Context(), job.ID, "alice", []jobs.Comment{{Body: "And log them."}}); err != nil {
+	if _, err := e.Store.Reply(t.Context(), job.ID, "alice", "", []jobs.Comment{{Body: "And log them."}}); err != nil {
 		t.Fatal(err)
 	}
 	if got := corrections(); got != 1 {

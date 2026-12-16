@@ -8,7 +8,7 @@ covers:
   - internal/engine/advance.go#queueRun
   - internal/engine/engine.go#advance
   - internal/engine/engine.go#Assign
-  - internal/engine/engine.go#Heartbeat
+  - internal/engine/credentials.go#Heartbeat
   - internal/engine/engine.go#Complete
   - internal/engine/retry.go#defaultRetry
   - internal/controlplane/runner_protocol.go#ownedRun

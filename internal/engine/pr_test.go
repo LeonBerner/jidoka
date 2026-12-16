@@ -52,7 +52,7 @@ func TestFirstPRPostsTheLinkOnce(t *testing.T) {
 	withPR(e)
 	job := newIssueJob(t, e)
 	prReady(t, e, job)
-	if _, err := e.Store.Reply(t.Context(), job.ID, "alice", []jobs.Comment{{Body: "Change it"}}); err != nil {
+	if _, err := e.Store.Reply(t.Context(), job.ID, "alice", "", []jobs.Comment{{Body: "Change it"}}); err != nil {
 		t.Fatal(err)
 	}
 	prReady(t, e, job)
@@ -77,7 +77,7 @@ func TestAReplyDuringARunStartsTheNextRunOnceItEnds(t *testing.T) {
 	withPR(e)
 	job := newJob(t, e, jobstore.NewJob{})
 	request := assignRun(t, e)
-	if _, err := e.Store.Reply(t.Context(), job.ID, "alice", []jobs.Comment{{Body: "Also this"}}); err != nil {
+	if _, err := e.Store.Reply(t.Context(), job.ID, "alice", "", []jobs.Comment{{Body: "Also this"}}); err != nil {
 		t.Fatal(err)
 	}
 	complete(t, e, request.RunID, succeed("pr_ready", "Opened"))

@@ -10,6 +10,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
@@ -34,6 +35,8 @@ type RunRequest struct {
 	// Origin is where the request came from: jobstore.OriginWeb for the web
 	// app, and jobstore.OriginAPI otherwise. The caller sets it, not the body.
 	Origin string `json:"-"`
+	// ActsFor is who the job acts for, which the caller sets too.
+	ActsFor jobs.ActsFor `json:"-"`
 }
 
 // Run returns the job for a request. A repeated key returns the first job, so
@@ -76,6 +79,7 @@ func (i *Intake) Run(ctx context.Context, request RunRequest, by string) (jobsto
 		model:      model,
 		runsOn:     runsOn,
 		by:         by,
+		actsFor:    request.ActsFor,
 	})
 }
 
@@ -91,6 +95,8 @@ type TriggerRequest struct {
 	MergeSHA    string
 	SourceURL   string
 	By          string
+	// ActsFor is whom the parent job acts for.
+	ActsFor jobs.ActsFor
 }
 
 // Trigger creates a linked child job idempotently with Source "trigger" and
@@ -118,6 +124,7 @@ func (i *Intake) Trigger(ctx context.Context, request TriggerRequest) (jobstore.
 		parentJobID: request.ParentJobID,
 		mergeSHA:    request.MergeSHA,
 		by:          by,
+		actsFor:     request.ActsFor,
 	})
 }
 
@@ -129,6 +136,7 @@ type start struct {
 	parentJobID, mergeSHA                                                                    string
 	vars                                                                                     map[string]string
 	runsOn                                                                                   []string
+	actsFor                                                                                  jobs.ActsFor
 	// preResolved skips re-looking up the pipeline and resolving its vars when
 	// the caller (such as Poller) has already validated against Intake.
 	preResolved  bool
@@ -205,6 +213,7 @@ func (i *Intake) start(ctx context.Context, job start) (jobstore.Job, bool, erro
 		ParentJobID: job.parentJobID,
 		MergeSHA:    job.mergeSHA,
 		CreatedBy:   job.by,
+		ActsFor:     job.actsFor,
 		SourceKey:   job.key,
 	})
 }

@@ -41,16 +41,14 @@ type Forge struct {
 }
 
 // ForgeIssues starts jobs from a forge's open issues carrying a trigger
-// label, like github_issues does on GitHub.
+// label put on by someone the forge lets write to the repository, like
+// github_issues does on GitHub.
 type ForgeIssues struct {
 	// Label is the label whose application hands an issue to Jidoka.
 	// Defaults to "jidoka".
 	Label string `yaml:"label"`
 	// InProgressLabel is an optional label on an issue while its job runs.
 	InProgressLabel string `yaml:"in_progress_label"`
-	// AllowedUsers are the user IDs of the people whose labels start jobs and
-	// whose replies run them again. Required.
-	AllowedUsers []string `yaml:"allowed_users"`
 	// Repositories is a subset of the forge's repositories to watch, stored
 	// as host/owner/name. When omitted, all of them are watched.
 	Repositories []string `yaml:"repositories"`
@@ -195,20 +193,6 @@ func checkReviewBots(bots []string, handle string) error {
 // applyForgeIssuesDefaults checks a forge's issues block. Its errors start
 // with the key they are about.
 func applyForgeIssuesDefaults(issues ForgeIssues, entry Forge) (ForgeIssues, error) {
-	allowed := make([]string, 0, len(issues.AllowedUsers))
-	for _, id := range issues.AllowedUsers {
-		if id = strings.TrimSpace(id); id == "" {
-			continue
-		}
-		if !isUserID(id) {
-			return ForgeIssues{}, fmt.Errorf(".allowed_users: %q is not a user ID; the \"id\" of <api_url>/users/<login> is one", id)
-		}
-		allowed = append(allowed, id)
-	}
-	if len(allowed) == 0 {
-		return ForgeIssues{}, errors.New(".allowed_users: list the user IDs of the people allowed to label issues")
-	}
-	issues.AllowedUsers = allowed
 	if issues.Label = strings.TrimSpace(issues.Label); issues.Label == "" {
 		issues.Label = defaultGitHubIssuesLabel
 	}

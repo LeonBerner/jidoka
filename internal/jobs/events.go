@@ -107,7 +107,9 @@ type QueueTimedOut struct {
 // run going runs again at once. A job whose run is queued, running or paused at
 // a gate keeps the reply for the run that reads it, and that run goes on.
 type Reply struct {
-	By       string
+	By string
+	// ActsFor is who By is. The job acts for them when the reply runs it again.
+	ActsFor  ActsFor
 	Comments []Comment
 	// Busy says a run of the job, or another job of its automation, is going.
 	Busy bool
@@ -118,6 +120,9 @@ type Reply struct {
 type GateApproved struct {
 	By, Reason              string
 	NextStep, CheckpointRun string
+	// Head is the commit the job's branch has on the forge, or empty when the
+	// branch is not there. A push after it cancels the approval.
+	Head string
 }
 
 // GateDenied is a person denying the gate a job waits at.
@@ -132,7 +137,10 @@ type Cancel struct{ By string }
 // RunAgain is a person running the job again, with comments for its log.
 // With FromStep set, the run resumes there from the checkpoint CheckpointRun saved.
 type RunAgain struct {
-	By       string
+	By string
+	// ActsFor is who By is, whom the job acts for from now on. Empty leaves who
+	// it acts for as it is.
+	ActsFor  ActsFor
 	Touch    Touch
 	Comments []Comment
 	FromStep string
@@ -212,6 +220,9 @@ type PRComments struct {
 	// PRFix may come from a bot.
 	By  string
 	Bot bool
+	// ActsFor is who By is, whom the job acts for from now on when they run it
+	// again. A bot leaves who it acts for.
+	ActsFor ActsFor
 	// Notes are people's comments and Findings what review bots wrote, for the
 	// job's log.
 	Notes    []Note

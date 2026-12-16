@@ -143,7 +143,7 @@ func (a setupAPI) GetGitHubSettings(ctx context.Context, request *connect.Reques
 	if issues.Enabled {
 		issues.Label = ghIssues.EffectiveLabel()
 		issues.InProgressLabel = ghIssues.InProgressLabel
-		issues.AllowedUsers = slices.Clone(ghIssues.AllowedUsers)
+		issues.AllowedApps = slices.Clone(ghIssues.AllowedApps)
 		issues.Repositories = watchedGitHubIssueRepos(st.config)
 		issues.Pipeline = ghIssues.EffectivePipeline()
 		if issues.Pipeline == "" {

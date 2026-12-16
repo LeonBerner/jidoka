@@ -90,7 +90,7 @@ func TestAClosedPRIsRecordedWithoutAMerge(t *testing.T) {
 
 func TestARerunJobIsNotMovedByAnOldPRCheck(t *testing.T) {
 	e, github, job := jobWithOpenPR(t)
-	if _, err := e.Store.Rerun(t.Context(), job.ID, "alice"); err != nil {
+	if _, err := e.Store.Rerun(t.Context(), job.ID, "alice", ""); err != nil {
 		t.Fatal(err)
 	}
 	github.pr = forge.PR{Number: 42, Merged: true}
@@ -416,7 +416,7 @@ func TestFailedRerunAfterMergedPRDoesNotReattachHistoricalPR(t *testing.T) {
 
 	// Rerun the job after PR #42 merged; the rerun fails without opening a new PR.
 	// FindPR still falls back to historical merged PR #42 on the reused branch.
-	if _, err := e.Store.Rerun(t.Context(), job.ID, "alice"); err != nil {
+	if _, err := e.Store.Rerun(t.Context(), job.ID, "alice", ""); err != nil {
 		t.Fatal(err)
 	}
 	var reviewCalls int
@@ -479,7 +479,7 @@ func TestNoChangeReplyAfterClosedOrMergedPRDoesNotReattachHistoricalPR(t *testin
 			}
 
 			// Reply to the job; the rerun finishes no_change without opening a new PR.
-			if _, err := e.Store.Reply(t.Context(), job.ID, "alice", []jobs.Comment{{Body: "Please double-check this."}}); err != nil {
+			if _, err := e.Store.Reply(t.Context(), job.ID, "alice", "", []jobs.Comment{{Body: "Please double-check this."}}); err != nil {
 				t.Fatal(err)
 			}
 			var reviewCalls int
@@ -532,7 +532,7 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 		github.pr = forge.PR{Number: 42, Merged: true, ChangedAt: time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)}
 		checkPRs(t, e)
 
-		if _, err := e.Store.Rerun(t.Context(), job.ID, "alice"); err != nil {
+		if _, err := e.Store.Rerun(t.Context(), job.ID, "alice", ""); err != nil {
 			t.Fatal(err)
 		}
 		github.pr = forge.PR{Number: 43}
@@ -554,7 +554,7 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 		github.pr = forge.PR{Number: 42, Merged: true, ChangedAt: firstMerged}
 		checkPRs(t, e)
 
-		if _, err := e.Store.Rerun(t.Context(), job.ID, "alice"); err != nil {
+		if _, err := e.Store.Rerun(t.Context(), job.ID, "alice", ""); err != nil {
 			t.Fatal(err)
 		}
 		secondMerged := time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC)
@@ -580,7 +580,7 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 		github.pr = forge.PR{Number: 42, Merged: true, ChangedAt: time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)}
 		checkPRs(t, e)
 
-		if _, err := e.Store.Rerun(t.Context(), job.ID, "alice"); err != nil {
+		if _, err := e.Store.Rerun(t.Context(), job.ID, "alice", ""); err != nil {
 			t.Fatal(err)
 		}
 		github.pr = forge.PR{Number: 43}
@@ -605,7 +605,7 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 		checkPRs(t, e)
 
 		// First rerun fails without opening a PR.
-		if _, err := e.Store.Rerun(t.Context(), job.ID, "alice"); err != nil {
+		if _, err := e.Store.Rerun(t.Context(), job.ID, "alice", ""); err != nil {
 			t.Fatal(err)
 		}
 		req := assignRun(t, e)
@@ -615,7 +615,7 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 		}
 
 		// Second rerun finishes no_change without opening a PR.
-		if _, err := e.Store.Rerun(t.Context(), job.ID, "alice"); err != nil {
+		if _, err := e.Store.Rerun(t.Context(), job.ID, "alice", ""); err != nil {
 			t.Fatal(err)
 		}
 		req = assignRun(t, e)
@@ -631,7 +631,7 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 		github.pr = forge.PR{Number: 42, Closed: true, ChangedAt: time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)}
 		checkPRs(t, e)
 
-		if _, err := e.Store.Rerun(t.Context(), job.ID, "alice"); err != nil {
+		if _, err := e.Store.Rerun(t.Context(), job.ID, "alice", ""); err != nil {
 			t.Fatal(err)
 		}
 		// Someone reopens PR #42 on GitHub before the rerun completes.
@@ -642,7 +642,7 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 		}
 
 		// Replying while #42 is open keeps it attached; merging during the run records it.
-		if _, err := e.Store.Reply(t.Context(), job.ID, "alice", []jobs.Comment{{Body: "Merge it"}}); err != nil {
+		if _, err := e.Store.Reply(t.Context(), job.ID, "alice", "", []jobs.Comment{{Body: "Merge it"}}); err != nil {
 			t.Fatal(err)
 		}
 		merged := time.Date(2026, 11, 21, 14, 0, 0, 0, time.UTC)

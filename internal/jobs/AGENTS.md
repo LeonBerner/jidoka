@@ -9,6 +9,9 @@ A job's lifecycle, and the store that records it.
 - `internal/jobs/store`: the tables `jobs`, `job_entries`, `job_events`, `outbox`,
   `human_touches`, `source_cursors` and `tracker_label_names`, and the transactions that
   change a job and its runs together.
+- `internal/jobs/access`: `Checker`, the one answer to whether the forge lets whoever a job acts for
+  (`jobs.ActsFor`) have Jidoka write to a repository
+  ([ADR 0024](../../docs/adr/0024-the-forge-decides-who-may-have-jidoka-write.md)).
 - `internal/jobs/jobstest`: the run ends tests of the jobs store and of insights feed a job
   (`EndedAs`, `RunEnd`).
 
@@ -26,6 +29,11 @@ A job's lifecycle, and the store that records it.
   run that ended did, from the same checkpoint. A person's turn (`Reply`, `GateApproved`,
   `RunAgain`) and a PR Steward requeue count lost runners and failed runs from zero
   (`retry_test.go`).
+- `access.Checker` fails closed: nobody known, no linked account and no answer from the forge are each
+  a `*Refusal`, which the audit log gets. `Refusal.Transient` says asking again may help, and only
+  `Permanent` refusals end something already going (`access_test.go`).
+- A gate's approval keeps the head it covered (`Gate.Head`), and `ApprovedHead` gives it to the engine
+  for the next run only.
 - A reply never stops a run. A job with no run going runs again at once. Otherwise the reply
   sets `Job.Replied`, which only `Decide` sets and clears, and a run that ends while it is set
   runs the job again from its first step instead of ending it, sending it to review or leaving
@@ -106,6 +114,7 @@ A job's lifecycle, and the store that records it.
   the formal check [`.jidoka/verify/jobs-decide`](../../.jidoka/verify/jobs-decide/SKILL.md).
   Change its properties in the check's `SKILL.md` too, and show each still fails on its mutants
   with `just verify-mutants jobs-decide`.
+- `go test ./internal/jobs/access` (unit).
 - `go test ./internal/jobs/store` (contract, on SQLite; set `TEST_POSTGRES_URL` for PostgreSQL).
   `TestEveryJobProjectsFromItsEventsAlone` drives jobs through every event type and compares the
   projection of each log with the live tables. A new event type belongs in its walk.

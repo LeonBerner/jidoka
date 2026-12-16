@@ -472,7 +472,8 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 	defer runner.RemoveAll(root)
 	warm := c.startWarm(ctx, request, credentials, root)
 	if warm.Outcome == runnerv1.WarmBuilt && request.ForgeToken != "" && c.RefreshToken != nil {
-		credentials.Refresh(ctx, func(ctx context.Context) (string, error) { return c.RefreshToken(ctx, request.RunID) })
+		// The token the run was given still stands, so it goes on without a new one.
+		_ = credentials.Refresh(ctx, func(ctx context.Context) (string, error) { return c.RefreshToken(ctx, request.RunID) })
 	}
 	result := c.run(ctx, request, dirs, user, credentials, warm.Line(), dataDirectory)
 	result.Warm = warm.Outcome

@@ -13,6 +13,9 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
+
+	"connectrpc.com/connect"
 
 	"github.com/LeonBerner/jidoka/api/runner/sdk"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
@@ -345,10 +348,14 @@ func (l *Local) Execute(ctx context.Context, request runnerv1.RunRequest) runner
 	if err := runner.Chown(root, held.user); err != nil {
 		return failure(err)
 	}
-	if request.ForgeToken != "" {
+	// The control plane knows nothing of the run of a check, and a test may have
+	// no control plane.
+	if l.config.ControlPlane != "" && request.JobID != checkJob {
 		refresh := refreshToken(l.config)
-		workspace.RefreshToken = func(ctx context.Context) {
-			credentials.Refresh(ctx, func(ctx context.Context) (string, error) { return refresh(ctx, request.RunID) })
+		workspace.RefreshToken = func(ctx context.Context) error {
+			return mayStartStep(ctx, refreshRetries, func(ctx context.Context) error {
+				return credentials.Refresh(ctx, func(ctx context.Context) (string, error) { return refresh(ctx, request.RunID) })
+			})
 		}
 	}
 	workspace.Secrets = credentials.Secrets
@@ -452,6 +459,38 @@ func (l *Local) take(ctx context.Context) (seat, error) {
 func (l *Local) giveBack(held seat) {
 	if l.seats != nil {
 		l.seats <- held
+	}
+}
+
+// refreshRetries are the waits before asking again for a step's token, two
+// minutes in all, which a restart of the control plane is well within.
+var refreshRetries = []time.Duration{time.Second, 2 * time.Second, 5 * time.Second, 10 * time.Second, 20 * time.Second, 40 * time.Second, 42 * time.Second}
+
+// mayStartStep asks for a step's token, and with it whether the step may start.
+// The control plane refuses for good when whoever the job acts for may no longer
+// write to the repository or the run has ended. Any step may push, so one it gives
+// no answer for does not start either. A control plane with no token to give has
+// let the step start.
+func mayStartStep(ctx context.Context, waits []time.Duration, ask func(context.Context) error) error {
+	for attempt := 0; ; attempt++ {
+		err := ask(ctx)
+		switch connect.CodeOf(err) {
+		case connect.CodeNotFound:
+			return nil
+		case connect.CodePermissionDenied, connect.CodeFailedPrecondition, connect.CodeUnauthenticated:
+			return fmt.Errorf("the control plane did not let this step start: %w", err)
+		}
+		if err == nil {
+			return nil
+		}
+		if attempt == len(waits) {
+			return fmt.Errorf("the control plane did not say whether this step may start: %w", err)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(waits[attempt]):
+		}
 	}
 }
 

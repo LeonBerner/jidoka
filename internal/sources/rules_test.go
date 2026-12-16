@@ -16,11 +16,12 @@ import (
 // trimmed. Labels that disagree, name nothing, or were put on by anyone else
 // choose none, and say why. With no such label the source's default runs.
 func TestAPipelineLabelChoosesThePipeline(t *testing.T) {
-	rules := TrackerRules{AllowedUsers: []string{"alice"}, DefaultPipeline: "default"}
+	rules := TrackerRules{DefaultPipeline: "default"}
+	may := func(user tracker.User) (bool, error) { return user.ID == "alice", nil }
 	by := func(who string, names ...string) []tracker.Label {
 		labels := make([]tracker.Label, len(names))
 		for i, name := range names {
-			labels[i] = tracker.Label{Name: name, By: who}
+			labels[i] = tracker.Label{Name: name, By: tracker.User{ID: who}}
 		}
 		return labels
 	}
@@ -44,8 +45,8 @@ func TestAPipelineLabelChoosesThePipeline(t *testing.T) {
 		{"put on by no one known", by("", "pipeline:deploy"), "", true, `label "pipeline:deploy" was not put on by someone who may start jobs`},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			pipeline, fromLabel, reason := rules.Pipeline(tracker.Assignment{Labels: test.labels})
-			if pipeline != test.pipeline || fromLabel != test.fromLabel || reason != test.reason {
+			pipeline, fromLabel, reason, err := rules.Pipeline(tracker.Assignment{Labels: test.labels}, may)
+			if err != nil || pipeline != test.pipeline || fromLabel != test.fromLabel || reason != test.reason {
 				t.Fatalf("Pipeline = (%q, %v, %q), want (%q, %v, %q)", pipeline, fromLabel, reason, test.pipeline, test.fromLabel, test.reason)
 			}
 		})
@@ -78,7 +79,7 @@ func TestThePollerRunsTheLabelledPipelineOrSaysOnceWhyNot(t *testing.T) {
 		p.tracker.edit(id, func(issue *tracker.Assignment) {
 			issue.Labels = nil
 			for _, name := range names {
-				issue.Labels = append(issue.Labels, tracker.Label{Name: name, By: actor})
+				issue.Labels = append(issue.Labels, tracker.Label{Name: name, By: tracker.User{ID: actor}})
 			}
 			issue.UpdatedAt = p.now
 		})
@@ -123,7 +124,7 @@ func TestThePollerRunsTheLabelledPipelineOrSaysOnceWhyNot(t *testing.T) {
 		p.tracker.edit(id, func(issue *tracker.Assignment) { issue.UpdatedAt = p.now })
 	}
 	p.tracker.edit("spec", func(issue *tracker.Assignment) {
-		issue.Labels = append(issue.Labels, tracker.Label{Name: "pipeline:deploy", By: "octo"})
+		issue.Labels = append(issue.Labels, tracker.Label{Name: "pipeline:deploy", By: tracker.User{ID: "octo"}})
 	})
 	p.poll(t)
 	check("an edit")

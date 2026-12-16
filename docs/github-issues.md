@@ -1,8 +1,8 @@
 # Start jobs from GitHub Issues
 
-Jidoka can watch open GitHub issues carrying a trigger label (default `jidoka`). When an
-allowed user applies that label to an issue in a watched repository, Jidoka starts a job in
-that repository. [Issue trackers](trackers.md) describes what Linear, GitHub Issues and
+Jidoka can watch open GitHub issues carrying a trigger label (default `jidoka`). When a team
+member who may write to a watched repository applies that label to an issue in it, Jidoka starts
+a job there. [Issue trackers](trackers.md) describes what Linear, GitHub Issues and
 Forgejo issues share: one job per issue, replies, a pipeline per issue, and polling.
 
 ## Set it up
@@ -40,19 +40,20 @@ github:
 
 github_issues:
   label: jidoka
-  allowed_users:
-    - 583231   # your GitHub user ID: gh api users/<login> --jq .id
   # repositories: [owner/app]     # optional subset of github.repositories
   # pipeline: default             # optional; defaults to server.default_pipeline
   # in_progress_label: in-progress
   # poll_seconds: 60
   # max_jobs_per_hour: 10
+  # allowed_apps: [41898282]      # apps whose labels start jobs, by account ID
 ```
+
+Every key has a default, so `github_issues: {}` is enough to turn it on.
 
 | Key | Meaning |
 | --- | --- |
 | `label` | Trigger label on open issues that starts a job. Matched case-insensitively. Defaults to `jidoka` |
-| `allowed_users` | Required non-empty list of the GitHub user IDs of the people allowed to trigger jobs by applying `label` and to restart jobs with follow-up comments. A login can be renamed and then taken by someone else, and an ID never changes hands. `gh api users/<login> --jq .id` prints one |
+| `allowed_apps` | Optional account IDs of the apps whose label starts a job, such as a triage bot. No other app's label does, and there is no wildcard. Anyone who can make a listed app put the label on can start a job, so list only an app that acts for people you trust. `gh api 'users/<app>[bot]' --jq .id` prints one |
 | `repositories` | Optional subset of `github.repositories` to watch. Defaults to every repository in `github.repositories` |
 | `pipeline` | Default pipeline for GitHub Issues jobs. Defaults to `server.default_pipeline`. Cannot declare required [pipeline inputs](factory.md#pipeline-inputs) (inputs with no `default:`). Can be overridden per issue with a `pipeline:<name>` label |
 | `in_progress_label` | Optional label added while Jidoka is actively working on an issue and removed when the job returns without a pull request, fails, or finishes. Must differ from `label` |
@@ -60,7 +61,7 @@ github_issues:
 | `max_jobs_per_hour` | Maximum number of jobs GitHub Issues can start in any rolling hour. Defaults to `10` |
 
 Startup (and `jidoka reload`) rejects the configuration if `github_issues` is configured with
-an empty `allowed_users`, if no `github.app` or `GH_TOKEN` is available, if `in_progress_label`
+an `allowed_apps` entry that is not an account ID, if no `github.app` or `GH_TOKEN` is available, if `in_progress_label`
 matches `label`, if `poll_seconds` is under `10`, if `max_jobs_per_hour` is not positive, if
 `github.repositories` is empty, if `github_issues.repositories` names a repository outside
 `github.repositories`, if `pipeline` does not exist in the factory, or if `pipeline` declares
@@ -78,32 +79,37 @@ required inputs with no `default:`.
    If you also added or changed `GH_TOKEN` in the process environment, restart the control
    plane instead.
 2. In a watched repository on GitHub, create a small test issue (such as "Add a sentence to the
-   README saying hello") and apply the `jidoka` label from an account listed in
-   `allowed_users`.
+   README saying hello") and apply the `jidoka` label as a team member with write access to the
+   repository.
 3. Within a minute, Jidoka comments on the issue that it started a job (and applies
    `in_progress_label` if configured). The job appears on the web app's **Jobs** page with
    source **GitHub** (`source: "github"` in the [run API](run-api.md)).
 
-If nothing happens, read the control plane's log. Issues labeled by someone outside
-`allowed_users` (or whose labeling actor cannot be verified) are logged and ignored.
+If nothing happens, read the control plane's log, which says why an issue was ignored. The audit
+log has each refusal as `forge.write.refused`.
 
 ## Trigger label and actor verification
 
 Pull requests are excluded from issue polling. For every open non-PR issue carrying `label`,
 Jidoka inspects the issue's timeline (`/repos/{owner}/{repo}/issues/{number}/timeline`) to
 find the most recent `labeled` or `unlabeled` event for that label and checks the ID of the
-event's actor against `allowed_users`. A follow-up comment counts only from an author whose ID
-is listed.
+event's actor. That account must be
+[linked to a team member who may write to the repository](trackers.md#who-can-hand-jidoka-an-issue),
+or be an app in `allowed_apps`. A follow-up comment counts only from such an account too.
 
 Verification **fails closed**: Jidoka ignores the issue and logs why if the actor is missing,
-if the label was subsequently removed, if the actor is not in `allowed_users`, or if the issue's
-timeline exceeds 20 pages (2,000 events) so the newest labeling event cannot be read with
-certainty.
+if the label was subsequently removed, if the actor may not write to the repository, or if the
+issue's timeline exceeds 20 pages (2,000 events) so the newest labeling event cannot be read with
+certainty. When GitHub does not say what the actor may do, the issue waits for the next poll.
+
+The label covers the title and body that were there when it went on. If either changed since and
+the issue's author may not write to the repository, Jidoka starts nothing and comments to say so.
+Read the issue again, then take the label off and put it back on.
 
 ## What Jidoka does in GitHub Issues
 
 Every comment Jidoka posts carries an invisible HTML marker, `<!-- jidoka -->`, so Jidoka never
-takes its own comments for replies, even when `GH_TOKEN` belongs to an allowed user.
+takes its own comments for replies, even when `GH_TOKEN` belongs to a team member.
 
 - **Pickup.** Ensures the issue is open and carries the trigger label, adds `in_progress_label`
   when configured, sets the issue's status to **In progress**, and posts a comment saying
@@ -147,7 +153,7 @@ setting the status an issue already has changes nothing.
 ## Live reload
 
 Enabling, disabling, or updating `github_issues` in `config.yaml` (`label`,
-`in_progress_label`, `allowed_users`, `repositories`, `pipeline`, `poll_seconds`,
+`in_progress_label`, `allowed_apps`, `repositories`, `pipeline`, `poll_seconds`,
 `max_jobs_per_hour`) takes effect immediately with `jidoka reload` without restarting the
 control plane or interrupting running jobs. If the reloaded configuration is invalid, Jidoka
 rejects the reload and keeps the previous poller running. Changing environment variables such

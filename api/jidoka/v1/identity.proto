@@ -18,6 +18,7 @@ service IdentityService {
   rpc GetAuthStatus(GetAuthStatusRequest) returns (GetAuthStatusResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (jidoka.v1.access) = ACCESS_PUBLIC;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
   }
 
   // SignIn trades a token for a browser session. The control plane answers with
@@ -28,6 +29,7 @@ service IdentityService {
   // header, after too many attempts from one address.
   rpc SignIn(SignInRequest) returns (SignInResponse) {
     option (jidoka.v1.access) = ACCESS_PUBLIC;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
   }
 
   // SignOut ends the caller's browser session and clears its cookie. A call that
@@ -35,6 +37,7 @@ service IdentityService {
   // clears.
   rpc SignOut(SignOutRequest) returns (SignOutResponse) {
     option (jidoka.v1.access) = ACCESS_READ;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
   }
 
   // GetMe says who the control plane takes the caller for. The answer is never
@@ -42,6 +45,7 @@ service IdentityService {
   rpc GetMe(GetMeRequest) returns (GetMeResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (jidoka.v1.access) = ACCESS_READ;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
   }
 
   // ListMySessions returns the browser sessions open for the person or token the
@@ -51,6 +55,7 @@ service IdentityService {
   rpc ListMySessions(ListMySessionsRequest) returns (ListMySessionsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (jidoka.v1.access) = ACCESS_READ;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
   }
 
   // RevokeMySession ends one of the caller's own browser sessions, which signs
@@ -58,6 +63,7 @@ service IdentityService {
   // cookie. It fails with NOT_FOUND for a session that is not the caller's.
   rpc RevokeMySession(RevokeMySessionRequest) returns (RevokeMySessionResponse) {
     option (jidoka.v1.access) = ACCESS_READ;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
   }
 
   // PrepareInvite checks an invite link's secret and, when it is good, stages
@@ -68,6 +74,7 @@ service IdentityService {
   // from one address.
   rpc PrepareInvite(PrepareInviteRequest) returns (PrepareInviteResponse) {
     option (jidoka.v1.access) = ACCESS_PUBLIC;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
   }
 }
 

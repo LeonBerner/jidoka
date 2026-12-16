@@ -11,6 +11,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/access"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
@@ -18,13 +19,17 @@ import (
 var errShippingStopped = errors.New("job is no longer shipping")
 
 // guardedPull wraps a forge.Pull so Merge and UpdateBranch re-verify that the
-// job is still waiting to ship on the same generation before mutating the
-// forge.
+// job is still waiting to ship on the same generation, for someone who may
+// still write to the repository, before mutating the forge.
 type guardedPull struct {
 	inner   forge.Pull
 	store   *jobstore.Store
 	job     jobstore.Job
 	stopped bool
+	// mayShip checks that whoever the job acts for may still write, and refused
+	// is why they may not.
+	mayShip func(context.Context, jobstore.Job) error
+	refused error
 }
 
 func (g *guardedPull) Read(ctx context.Context) (forge.PullRequest, error) {
@@ -41,6 +46,30 @@ func (g *guardedPull) Checks(ctx context.Context) ([]forge.Check, error) {
 	return g.inner.Checks(ctx)
 }
 
+func (g *guardedPull) UnmetRules(ctx context.Context) ([]string, error) {
+	if g.stopped {
+		return nil, errShippingStopped
+	}
+	return g.inner.UnmetRules(ctx)
+}
+
+// checkMayWrite comes right before each write. No answer from the forge is
+// transient, so the next look asks again.
+func (g *guardedPull) checkMayWrite(ctx context.Context) error {
+	if err := g.checkStillShipping(ctx); err != nil {
+		return err
+	}
+	err := g.mayShip(ctx, g.job)
+	if err == nil {
+		return nil
+	}
+	if !access.Permanent(err) {
+		return forge.Classify(forge.Transient, err)
+	}
+	g.refused = err
+	return forge.Classify(forge.Permanent, err)
+}
+
 func (g *guardedPull) checkStillShipping(ctx context.Context) error {
 	ok, err := g.store.StillShipping(ctx, g.job)
 	if err != nil {
@@ -54,7 +83,7 @@ func (g *guardedPull) checkStillShipping(ctx context.Context) error {
 }
 
 func (g *guardedPull) Merge(ctx context.Context, head string) (string, error) {
-	if err := g.checkStillShipping(ctx); err != nil {
+	if err := g.checkMayWrite(ctx); err != nil {
 		return "", err
 	}
 	return g.inner.Merge(ctx, head)
@@ -63,7 +92,7 @@ func (g *guardedPull) Merge(ctx context.Context, head string) (string, error) {
 func (g *guardedPull) Name() string { return g.inner.Name() }
 
 func (g *guardedPull) UpdateBranch(ctx context.Context) error {
-	if err := g.checkStillShipping(ctx); err != nil {
+	if err := g.checkMayWrite(ctx); err != nil {
 		return err
 	}
 	return g.inner.UpdateBranch(ctx)
@@ -218,7 +247,7 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 		// merging, while still failing the job if a check fails.
 		watchForLook.Hold = "auto-merge is off"
 	}
-	guarded := &guardedPull{inner: forge.PullOn(host, repo, number), store: e.Store, job: job}
+	guarded := &guardedPull{inner: forge.PullOn(host, repo, number), store: e.Store, job: job, mayShip: e.mayShip}
 	look, err := ship.LookOnce(ctx, guarded, watchForLook, e.now())
 	if guarded.stopped || errors.Is(err, errShippingStopped) {
 		return nil
@@ -291,6 +320,10 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 		}
 		shipped.Shipping = string(body)
 	case ship.LeftOpen:
+		if guarded.refused != nil {
+			// Jidoka refused this one, not the forge.
+			shipped.Message = "Left open: " + sentence(guarded.refused.Error()) + " " + host.PRURL(repo, number)
+		}
 		if autoMergeTurnedOff && shipped.Message == "" {
 			shipped.Message = "Left open: auto-merge is off. " + host.PRURL(repo, number)
 		}

@@ -158,7 +158,7 @@ func TestAReplyMovesAJobAsItsStateSays(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		got, err := store.Reply(t.Context(), job.ID, "bob", []jobs.Comment{{Body: "text", Key: "k"}})
+		got, err := store.Reply(t.Context(), job.ID, "bob", "", []jobs.Comment{{Body: "text", Key: "k"}})
 		if err != nil || got.State != jobs.Working || got.Replied != (from == jobs.Working) {
 			t.Fatalf("a reply to a %s job = (%+v, %v), want working, with the reply waiting only for a run going", from, got, err)
 		}
@@ -194,7 +194,7 @@ func TestAReplyDuringScheduleContentionReturnsErrStillWorking(t *testing.T) {
 
 	// A reply to the pr_ready job cannot run it again while the other works,
 	// and leaves nothing behind.
-	if _, err := store.Reply(ctx, first.ID, "bob", []jobs.Comment{{Body: "Please update the tests"}}); !errors.Is(err, jobs.ErrStillWorking) {
+	if _, err := store.Reply(ctx, first.ID, "bob", "", []jobs.Comment{{Body: "Please update the tests"}}); !errors.Is(err, jobs.ErrStillWorking) {
 		t.Fatalf("Reply during schedule contention: err=%v, want jobs.ErrStillWorking", err)
 	}
 	if got := reload(t, store, first.ID); got.State != jobs.PRReady || got.Replied {
@@ -217,7 +217,7 @@ func TestAReplyDuringScheduleContentionReturnsErrStillWorking(t *testing.T) {
 	if _, _, err := store.Apply(ctx, second.ID, moveTo(jobs.Done)); err != nil {
 		t.Fatal(err)
 	}
-	updated, err := store.Reply(ctx, first.ID, "bob", []jobs.Comment{{Body: "Please update the tests"}})
+	updated, err := store.Reply(ctx, first.ID, "bob", "", []jobs.Comment{{Body: "Please update the tests"}})
 	if err != nil || updated.State != jobs.Working {
 		t.Fatalf("Reply after contention cleared: updated=%+v err=%v", updated, err)
 	}
@@ -239,7 +239,7 @@ func TestAJobKeepsItsRetriesUntilAPersonReplies(t *testing.T) {
 	if retryAt := now.Add(10 * time.Second); err != nil || retrying.Retried != (jobs.Retries{jobs.RunnerLost: 1}) || retrying.RetryAt == nil || !retrying.RetryAt.Equal(retryAt) {
 		t.Fatalf("job = %+v, err = %v; want one retry after a lost runner, at %s", retrying, err, retryAt)
 	}
-	answered, err := store.Reply(t.Context(), job.ID, "alice", []jobs.Comment{{Body: "Answer"}})
+	answered, err := store.Reply(t.Context(), job.ID, "alice", "", []jobs.Comment{{Body: "Answer"}})
 	if err != nil || answered.Retried != (jobs.Retries{}) || answered.RetryAt != nil {
 		t.Fatalf("job = %+v, err = %v; want no retries and no wait", answered, err)
 	}

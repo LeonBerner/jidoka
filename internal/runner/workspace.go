@@ -93,8 +93,10 @@ type Workspace struct {
 	User *syscall.Credential
 	// RefreshToken, when set, gets the run a new token for its repository,
 	// which the egress proxy then sends. It runs before each step, so no step
-	// outlives the hour a GitHub App token lasts.
-	RefreshToken func(ctx context.Context)
+	// outlives the hour a GitHub App token lasts. The control plane first checks
+	// that whoever the job acts for may still write to the repository, so a step
+	// it returns an error for does not run.
+	RefreshToken func(ctx context.Context) error
 	// Secrets, when set, are the values the egress proxy has sent for the run,
 	// which run output and reports never show.
 	Secrets func() []string
@@ -497,16 +499,23 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 			entry.State = string(StateSucceeded)
 			continue
 		}
-		if workspace.RefreshToken != nil {
-			workspace.RefreshToken(ctx)
-		}
 		beforeResult, _ := readControlFile(workspace.Control, "result.md")
 		// Only the step that fails says whether its push was held.
 		removeControlFile(workspace.Control, runnerv1.PushHeldFile)
 		startedAt := time.Now().UTC()
 		stderr := &lastLine{}
 		_, merges := runnerv1.ParseMergeStep(step.Run)
-		result, shipped, err := runStep(ctx, request, step, merges, workspace, dataDirectory, log, time.Until(deadline), stderr)
+		var refused error
+		if workspace.RefreshToken != nil {
+			refused = workspace.RefreshToken(ctx)
+		}
+		var result Result
+		var shipped *runnerv1.Ship
+		err := refused
+		// A run that ended while it asked ends as runStep says.
+		if refused == nil || ctx.Err() != nil {
+			result, shipped, err = runStep(ctx, request, step, merges, workspace, dataDirectory, log, time.Until(deadline), stderr)
+		}
 		if result.State == "" {
 			result.State = StateFailed
 		}

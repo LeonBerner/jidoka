@@ -317,18 +317,19 @@ const (
 )
 
 // GitHubIssues starts jobs from open GitHub issues carrying a trigger label,
-// by polling the GitHub REST API on an interval. It is off until allowed_users
-// is configured.
+// by polling the GitHub REST API on an interval. A label starts a job when
+// GitHub lets whoever put it on write to the repository. It is off until the
+// section is there, and "github_issues: {}" turns it on as it is.
 type GitHubIssues struct {
 	// Label is the GitHub label whose application queues a job. Defaults to "jidoka".
 	Label string `yaml:"label"`
 	// InProgressLabel is an optional label added when a job starts and removed
 	// when the job returns, fails, or finishes.
 	InProgressLabel string `yaml:"in_progress_label"`
-	// AllowedUsers are the GitHub user IDs of the people whose label
-	// applications start jobs and whose comments trigger follow-up runs.
-	// Required when enabled.
-	AllowedUsers []string `yaml:"allowed_users"`
+	// AllowedApps are the GitHub account IDs of the apps whose label
+	// applications start jobs, such as a triage bot's. No other app's do, since
+	// an app labels issues for people GitHub would not let.
+	AllowedApps []string `yaml:"allowed_apps"`
 	// Repositories is an optional subset of github.repositories to watch.
 	// When omitted, all repositories in github.repositories are watched.
 	Repositories []string `yaml:"repositories"`
@@ -343,7 +344,7 @@ type GitHubIssues struct {
 }
 
 // Enabled reports whether Jidoka takes work from GitHub Issues.
-func (g GitHubIssues) Enabled() bool { return len(g.AllowedUsers) > 0 }
+func (g *GitHubIssues) Enabled() bool { return g != nil }
 
 // EffectivePipeline returns the configured GitHub Issues pipeline name. Empty
 // means fall back to server.default_pipeline.
@@ -375,7 +376,7 @@ func (g GitHubIssues) EffectiveMaxJobsPerHour() int {
 
 // CheckCredentials reports whether GitHub Issues, when enabled, has a GitHub App
 // or environment token to authenticate against the GitHub REST API.
-func (g GitHubIssues) CheckCredentials(hasApp bool) error {
+func (g *GitHubIssues) CheckCredentials(hasApp bool) error {
 	if !g.Enabled() || hasApp {
 		return nil
 	}
@@ -450,13 +451,13 @@ type Telemetry struct {
 }
 
 type Config struct {
-	Server       Server       `yaml:"server"`
-	Auth         Auth         `yaml:"auth"`
-	GitHub       GitHub       `yaml:"github"`
-	GitHubIssues GitHubIssues `yaml:"github_issues"`
-	Linear       Linear       `yaml:"linear"`
-	Notify       Notify       `yaml:"notify"`
-	Telemetry    Telemetry    `yaml:"telemetry"`
+	Server       Server        `yaml:"server"`
+	Auth         Auth          `yaml:"auth"`
+	GitHub       GitHub        `yaml:"github"`
+	GitHubIssues *GitHubIssues `yaml:"github_issues"`
+	Linear       Linear        `yaml:"linear"`
+	Notify       Notify        `yaml:"notify"`
+	Telemetry    Telemetry     `yaml:"telemetry"`
 	// Forges are the code hosts besides github.com, which the github
 	// section configures.
 	Forges []Forge `yaml:"forges"`
@@ -502,7 +503,9 @@ func LoadConfig(path string) (Config, error) {
 	if jidokaConfig.Projects, err = checkProjects(jidokaConfig.Projects, jidokaConfig.Repositories()); err != nil {
 		return Config{}, err
 	}
-	jidokaConfig.GitHubIssues, err = applyGitHubIssuesDefaults(jidokaConfig.GitHubIssues, jidokaConfig.GitHub, os.Getenv)
+	if jidokaConfig.GitHubIssues.Enabled() {
+		*jidokaConfig.GitHubIssues, err = applyGitHubIssuesDefaults(*jidokaConfig.GitHubIssues, jidokaConfig.GitHub, os.Getenv)
+	}
 	if err != nil {
 		return Config{}, err
 	}
@@ -686,32 +689,15 @@ func isUserID(id string) bool {
 }
 
 func applyGitHubIssuesDefaults(ghIssues GitHubIssues, github GitHub, getenv func(string) string) (GitHubIssues, error) {
-	configured := ghIssues.Label != "" ||
-		ghIssues.InProgressLabel != "" ||
-		ghIssues.AllowedUsers != nil ||
-		ghIssues.Repositories != nil ||
-		ghIssues.Pipeline != "" ||
-		ghIssues.PollSeconds != 0 ||
-		ghIssues.MaxJobsPerHour != 0
-	if !configured {
-		return GitHubIssues{}, nil
-	}
-
-	allowed := make([]string, 0, len(ghIssues.AllowedUsers))
-	for _, user := range ghIssues.AllowedUsers {
-		user = strings.TrimSpace(user)
-		if user == "" {
-			continue
+	apps := make([]string, 0, len(ghIssues.AllowedApps))
+	for _, app := range ghIssues.AllowedApps {
+		app = strings.TrimSpace(app)
+		if !isUserID(app) {
+			return GitHubIssues{}, fmt.Errorf("github_issues: allowed_apps lists %q, which is not the account ID of one app; \"gh api 'users/<app>[bot]' --jq .id\" prints one", app)
 		}
-		if !isUserID(user) {
-			return GitHubIssues{}, fmt.Errorf("github_issues: allowed_users lists %q, which is not a GitHub user ID; \"gh api users/<login> --jq .id\" prints one", user)
-		}
-		allowed = append(allowed, user)
+		apps = append(apps, app)
 	}
-	if len(allowed) == 0 {
-		return GitHubIssues{}, errors.New("github_issues: list the GitHub user IDs of the people allowed to label issues in allowed_users")
-	}
-	ghIssues.AllowedUsers = allowed
+	ghIssues.AllowedApps = apps
 
 	ghIssues.Label = strings.TrimSpace(ghIssues.Label)
 	if ghIssues.Label == "" {

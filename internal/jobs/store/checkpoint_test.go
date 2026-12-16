@@ -83,7 +83,7 @@ func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
 	}
 
 	// Resume from review.
-	resumedJob, err := store.RerunFromStep(t.Context(), job.ID, "alice", "review")
+	resumedJob, err := store.RerunFromStep(t.Context(), job.ID, "alice", "", "review")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
 		t.Fatalf("resumedJob.State = %q", resumedJob.State)
 	}
 	// Cannot rerun while working.
-	if _, err := store.RerunFromStep(t.Context(), job.ID, "alice", "review"); !errors.Is(err, jobs.ErrStillWorking) {
+	if _, err := store.RerunFromStep(t.Context(), job.ID, "alice", "", "review"); !errors.Is(err, jobs.ErrStillWorking) {
 		t.Fatalf("expected jobs.ErrStillWorking, got %v", err)
 	}
 
@@ -118,12 +118,12 @@ func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
 	if _, _, err := store.LatestCheckpoint(t.Context(), job.ID); !errors.Is(err, jobs.ErrNoCheckpoint) {
 		t.Fatalf("expected jobs.ErrNoCheckpoint after succeeded run, got %v", err)
 	}
-	if _, err := store.RerunFromStep(t.Context(), job.ID, "alice", "review"); !errors.Is(err, jobs.ErrNoCheckpoint) {
+	if _, err := store.RerunFromStep(t.Context(), job.ID, "alice", "", "review"); !errors.Is(err, jobs.ErrNoCheckpoint) {
 		t.Fatalf("expected jobs.ErrNoCheckpoint on RerunFromStep after succeeded run, got %v", err)
 	}
 
 	// Full Rerun clears resume state and queues a fresh run.
-	if _, err := store.Rerun(t.Context(), job.ID, "alice"); err != nil {
+	if _, err := store.Rerun(t.Context(), job.ID, "alice", ""); err != nil {
 		t.Fatal(err)
 	}
 	run3, err := store.QueueRun(t.Context(), job.ID, runnerv1.StepsHarness, nil, 0)
@@ -170,7 +170,7 @@ func setupResumedRun(t *testing.T, store *Store, sourceKey string) (Job, runstor
 	}, failedWith("step review failed"), nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.RerunFromStep(t.Context(), job.ID, "alice", "review"); err != nil {
+	if _, err := store.RerunFromStep(t.Context(), job.ID, "alice", "", "review"); err != nil {
 		t.Fatal(err)
 	}
 	run2, err := store.QueueRun(t.Context(), job.ID, runnerv1.StepsHarness, nil, 0)
@@ -192,7 +192,7 @@ func TestResumedRunWithAReplyMidRunClearsCheckpointFields(t *testing.T) {
 	job, _, run2 := setupResumedRun(t, store, "api:resume-mid-input")
 
 	// A person replies while the resumed run is in progress.
-	if _, err := store.Reply(t.Context(), job.ID, "bob", []jobs.Comment{{Body: "Please also update docs."}}); err != nil {
+	if _, err := store.Reply(t.Context(), job.ID, "bob", "", []jobs.Comment{{Body: "Please also update docs."}}); err != nil {
 		t.Fatalf("Reply: %v", err)
 	}
 
@@ -245,7 +245,7 @@ func TestResumedRunCheckpointRetentionByCompletionStatus(t *testing.T) {
 			// during the run: the job would be pr_ready, and goes back to work.
 			ended := jobstest.EndedAs(jobs.Working)
 			if tc.status == runs.Succeeded {
-				if _, err := store.Reply(t.Context(), job.ID, "bob", []jobs.Comment{{Body: "Follow up"}}); err != nil {
+				if _, err := store.Reply(t.Context(), job.ID, "bob", "", []jobs.Comment{{Body: "Follow up"}}); err != nil {
 					t.Fatalf("Reply: %v", err)
 				}
 				ended = jobstest.EndedAs(jobs.PRReady)

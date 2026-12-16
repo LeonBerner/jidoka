@@ -29,6 +29,9 @@ const (
 // so the newest change to a label may be among those left unread.
 var ErrLongTimeline = errors.New("the timeline is longer than Jidoka reads")
 
+// ErrNoTextHistory means a host does not say when an issue's text last changed.
+var ErrNoTextHistory = errors.New("the host does not say when an issue's text changed")
+
 // Status is where an issue stands on a host whose issues have a status, as
 // GitHub's do.
 type Status string
@@ -53,6 +56,11 @@ type Host interface {
 	// that name even from before a rename, as Forgejo's do. A host whose
 	// events keep the name a label had then returns none.
 	NamedAt(ctx context.Context, repo forge.RepoRef) (map[string]time.Time, error)
+	// TextChangedAt returns when an issue's title or body last changed, zero when
+	// neither did since it was opened, and ErrNoTextHistory on a host that does
+	// not keep it. The tracker asks after it read the text, so it learns of a
+	// change made since.
+	TextChangedAt(ctx context.Context, repo forge.RepoRef, number int) (time.Time, error)
 	// LabelEvents lists the labels put on and taken off an issue, oldest
 	// first. It fails with ErrLongTimeline when there are more than it reads.
 	LabelEvents(ctx context.Context, repo forge.RepoRef, number int) ([]LabelEvent, error)
@@ -92,6 +100,8 @@ type Issue struct {
 	// PR is set for a pull request, which a host may list among its issues.
 	PR     bool
 	Labels []Label
+	// Author is who opened the issue.
+	Author tracker.User
 	// Assignees are the logins the issue is assigned to.
 	Assignees []string
 	// Status is the issue's status, or empty on a host with none.
@@ -112,8 +122,8 @@ type LabelEvent struct {
 	Key string
 	// On is whether the label went on.
 	On bool
-	// By is the host's ID for who did it. It is empty when the account is gone.
-	By string
+	// By is who did it. It is nobody when the account is gone.
+	By tracker.User
 	At time.Time
 }
 
@@ -124,9 +134,8 @@ type Comment struct {
 	// IssueURL links to the issue the comment is on. It ends in
 	// /issues/<number>.
 	IssueURL string
-	// Author is the host's ID for who wrote it. It is empty when the account
-	// is gone.
-	Author    string
+	// Author is who wrote it. It is nobody when the account is gone.
+	Author    tracker.User
 	Body      string
 	CreatedAt time.Time
 }
@@ -199,8 +208,9 @@ func (t *Tracker) Unrouted(reason string) string {
 }
 
 // Assignments lists the open issues carrying the trigger label and updated
-// after since, oldest first, with who last put each label on. Who put a label
-// on is empty whenever it is not certain.
+// after since, oldest first, with who last put each label on and whether the
+// issue's text changed since the trigger label went on. Who put a label on is
+// nobody whenever it is not certain.
 func (t *Tracker) Assignments(ctx context.Context, since time.Time) ([]tracker.Assignment, error) {
 	var assignments []tracker.Assignment
 	for _, repo := range t.repos {
@@ -227,7 +237,7 @@ func (t *Tracker) Assignments(ctx context.Context, since time.Time) ([]tracker.A
 				// Who put the label on before it took its name did not put
 				// on a label of that name.
 				if change.at.Before(namedAt[on.Key]) {
-					change.by = ""
+					change.by = tracker.User{}
 				}
 				labels = append(labels, tracker.Label{Name: on.Name, By: change.by})
 				if strings.EqualFold(on.Name, t.options.Label) {
@@ -239,6 +249,10 @@ func (t *Tracker) Assignments(ctx context.Context, since time.Time) ([]tracker.A
 			if link == "" {
 				link = "https://" + repo.Host + "/" + repo.Path() + "/issues/" + strconv.Itoa(issue.Number)
 			}
+			text, err := t.textSince(ctx, repo, issue, given)
+			if err != nil {
+				return nil, err
+			}
 			assignments = append(assignments, tracker.Assignment{
 				Key:        t.options.Name + ":" + reference,
 				Issue:      reference,
@@ -249,13 +263,39 @@ func (t *Tracker) Assignments(ctx context.Context, since time.Time) ([]tracker.A
 				Repo:       repo.String(),
 				Labels:     labels,
 				Actor:      given.by,
+				Author:     issue.Author,
 				GivenAt:    given.at,
 				UpdatedAt:  issue.UpdatedAt,
+				Text:       text,
 			})
 		}
 	}
 	slices.SortStableFunc(assignments, func(a, b tracker.Assignment) int { return a.UpdatedAt.Compare(b.UpdatedAt) })
 	return assignments, nil
+}
+
+// textSince says whether the text of an issue, as it was read, is what it was
+// when the trigger label went on.
+func (t *Tracker) textSince(ctx context.Context, repo forge.RepoRef, issue Issue, given labelChange) (tracker.Text, error) {
+	if given.by.ID == "" {
+		// Nobody known handed it over, so it starts nothing.
+		return tracker.TextUnknown, nil
+	}
+	changed, err := t.host.TextChangedAt(ctx, repo, issue.Number)
+	switch {
+	case errors.Is(err, ErrNoTextHistory):
+		return tracker.TextUnknown, nil
+	case err != nil:
+		return tracker.TextUnknown, err
+	case changed.IsZero():
+		return tracker.TextSame, nil
+	// Times are whole seconds, so a change in the second the label went on may
+	// have come after it. One newer than the issue as it was read means the text
+	// in hand is an older one.
+	case !changed.Before(given.at) || changed.After(issue.UpdatedAt):
+		return tracker.TextChanged, nil
+	}
+	return tracker.TextSame, nil
 }
 
 // labelled lists a repository's open issues that carry the trigger label.
@@ -270,9 +310,9 @@ func (t *Tracker) labelled(ctx context.Context, repo forge.RepoRef, since time.T
 }
 
 // labelChange is the last time a label went on or came off an issue: by is
-// the ID of who put it on, and empty when it came off or the account is gone.
+// who put it on, and nobody when it came off or the account is gone.
 type labelChange struct {
-	by string
+	by tracker.User
 	at time.Time
 }
 
@@ -396,7 +436,7 @@ func (t *Tracker) Replies(ctx context.Context, since, until time.Time) ([]tracke
 			if (!until.IsZero() && comment.CreatedAt.After(until)) || !comment.CreatedAt.After(since) {
 				continue
 			}
-			if comment.Author == "" || strings.TrimSpace(comment.Body) == "" || forge.Marked(comment.Body) {
+			if comment.Author.ID == "" || strings.TrimSpace(comment.Body) == "" || forge.Marked(comment.Body) {
 				continue
 			}
 			number, ok := issueNumber(comment.IssueURL)

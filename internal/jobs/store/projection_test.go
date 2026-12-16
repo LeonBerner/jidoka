@@ -97,7 +97,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 	gated := start("project:gates")
 	pauseAtGate(t, store, gated, jobs.Gate{Step: "approve-spec", Message: "Build this?"}, nil, true)
 	track(gated)
-	if _, err := store.ApproveGate(ctx, gated.ID, "alice", "looks right", "implement"); err != nil {
+	if _, err := store.ApproveGate(ctx, gated.ID, "alice", "looks right", "implement", ""); err != nil {
 		t.Fatal(err)
 	}
 	track(gated)
@@ -145,7 +145,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 	// ends runs the job again.
 	replied := start("project:reply")
 	running := claimRun(t, store, replied).Run
-	if _, err := store.Reply(ctx, replied.ID, "bob", []jobs.Comment{{Body: "Rename it."}}); err != nil {
+	if _, err := store.Reply(ctx, replied.ID, "bob", "", []jobs.Comment{{Body: "Rename it."}}); err != nil {
 		t.Fatalf("Reply: %v", err)
 	}
 	track(replied)
@@ -166,7 +166,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 		t.Fatalf("SetShipping = %v, %v", ok, err)
 	}
 	track(shipped)
-	if _, err := store.Reply(ctx, shipped.ID, "alice", []jobs.Comment{{Body: "Rename it."}}); err != nil {
+	if _, err := store.Reply(ctx, shipped.ID, "alice", "", []jobs.Comment{{Body: "Rename it."}}); err != nil {
 		t.Fatal(err)
 	}
 	track(shipped)
@@ -177,7 +177,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 		t.Fatalf("SetShipping merged = %v, %v", ok, err)
 	}
 	track(shipped)
-	if _, err := store.Rerun(ctx, shipped.ID, "bob"); err != nil {
+	if _, err := store.Rerun(ctx, shipped.ID, "bob", ""); err != nil {
 		t.Fatal(err)
 	}
 	track(shipped)
@@ -262,7 +262,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 	if got := reload(t, store, held.ID); !reflect.DeepEqual(got.PushHeld, push) {
 		t.Fatalf("held push = %+v, want %+v", got.PushHeld, push)
 	}
-	if _, err := store.AllowHeldPush(ctx, held.ID, "alice", "publish"); err != nil {
+	if _, err := store.AllowHeldPush(ctx, held.ID, "alice", "", "publish"); err != nil {
 		t.Fatal(err)
 	}
 	track(held)

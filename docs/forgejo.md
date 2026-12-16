@@ -89,8 +89,8 @@ curl -sS -X POST http://127.0.0.1:7331/api/jidoka.v1.JobService/CreateJob \
 
 ### 5. Take work from issues (optional)
 
-Add an `issues` block to the server's entry, and a person you allow can hand Jidoka an issue
-by putting a label on it, as with [GitHub Issues](github-issues.md). [Issue trackers](trackers.md)
+Add an `issues` block to the server's entry, and a team member who may write to the repository
+can hand Jidoka an issue by putting a label on it, as with [GitHub Issues](github-issues.md). [Issue trackers](trackers.md)
 describes what the trackers share.
 
 ```yaml
@@ -100,34 +100,40 @@ forges:
     handle: jidoka
     repositories: [team/app, team/site]
     token_env: FORGEJO_TOKEN
-    issues:
-      allowed_users: [4, 17]   # user IDs: the "id" of <api_url>/users/<login>
-      # label: jidoka
-      # in_progress_label: in-progress
-      # repositories: [team/app]
-      # pipeline: default
-      # poll_seconds: 60
-      # max_jobs_per_hour: 10
+    issues: {}
+    # issues:
+    #   label: jidoka
+    #   in_progress_label: in-progress
+    #   repositories: [team/app]
+    #   pipeline: default
+    #   poll_seconds: 60
+    #   max_jobs_per_hour: 10
 ```
+
+An admin links each person's Forgejo account in **Settings → Team**. Jidoka asks Forgejo what that
+account may do ([who can hand Jidoka an issue](trackers.md#who-can-hand-jidoka-an-issue)).
 
 | Key | Meaning |
 | --- | --- |
-| `allowed_users` | Required. The Forgejo user IDs of the people whose label starts a job and whose replies run it again. A login can be renamed and then taken by someone else, and an ID never changes hands. `curl <api_url>/users/<login>` shows the `id` |
 | `label` | The trigger label. Defaults to `jidoka`. Create it in each repository |
 | `in_progress_label` | Optional label on the issue while its job runs. Create it too |
 | `repositories` | A subset of this server's `repositories` to watch. Defaults to all of them |
-| `pipeline` | The pipeline the jobs run. Defaults to `server.default_pipeline`. A `pipeline:<name>` label on the issue overrides it when someone in `allowed_users` put it on |
+| `pipeline` | The pipeline the jobs run. Defaults to `server.default_pipeline`. A `pipeline:<name>` label on the issue overrides it when someone who may write to the repository put it on |
 | `poll_seconds` | How often Jidoka reads the issues. Minimum `10`, defaults to `60` |
 | `max_jobs_per_hour` | The most jobs the issues may start in an hour. Defaults to `10` |
 
 - **Who labelled it.** Jidoka reads the issue's timeline for the last time the label went on.
-  Only an account whose ID is in `allowed_users` starts a job. If the label last came off, the
-  account is gone, or the timeline is too long to read, no job starts.
+  Only the account of a team member who may write to the repository starts a job. If the label
+  last came off, the account is gone, or the timeline is too long to read, no job starts.
+- **Who wrote it.** Forgejo does not say when an issue's title or description changed, so an
+  outsider could edit it after the label went on. Jidoka starts a job by label only when the
+  issue's author may write to the repository too, and otherwise comments to say so. Start such a
+  job in the web app, with the text you have read.
 - **Renamed labels.** Forgejo's timeline shows a label by its current name, even for an event
   from before a rename, and anyone who can edit a repository's labels can rename them. So
   Jidoka keeps the name each label has every time it polls. A label put on before Jidoka saw it
   take its current name does not count under that name, as the trigger or as a `pipeline:<name>`
-  label. Someone in `allowed_users` puts it on again. A label created, put on and renamed
+  label. Someone who may write to the repository puts it on again. A label created, put on and renamed
   between two polls, before Jidoka has seen it, still counts.
 - **Replies.** Jidoka's own comments end with `<!-- jidoka -->`, which is how it tells them
   from [replies](trackers.md#what-jidoka-writes-back).

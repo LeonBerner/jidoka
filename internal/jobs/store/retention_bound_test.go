@@ -100,7 +100,7 @@ func busyJob(t *testing.T, store *Store, key string, perStep int) Job {
 	}, jobs.RunEnded{Status: runs.Waiting, Gate: &jobs.Pause{Step: "approve", Message: "Ship the spec?", Details: strings.Repeat("a detail of the spec\n", 60<<10/21)}}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.ApproveGate(ctx, job.ID, "alice", "ship it", "implement"); err != nil {
+	if _, err := store.ApproveGate(ctx, job.ID, "alice", "ship it", "implement", ""); err != nil {
 		t.Fatal(err)
 	}
 	done := run("implement", "test", "review")

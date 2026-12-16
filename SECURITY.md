@@ -27,20 +27,42 @@ protect something, it says so.
 | Who | Can | Cannot |
 | --- | --- | --- |
 | Admin | Everything a member can, plus settings, projects, tokens, the team, runners, evals and deleting jobs | Take runs |
-| Member | Everything a viewer can, plus start, cancel and rerun jobs, decide gates and manage automations | Change settings, tokens or the team |
+| Member | Everything a viewer can, plus cancel jobs. In a repository their own forge account may write to: start, rerun and reply to jobs, decide gates, merge held pull requests and save automations | Change settings, tokens or the team. Have Jidoka write where they may not |
 | Viewer | Read every job of every project: its prompt, its runs' output and events, and the patch each run saved. Also insights, runners, pipelines and automations | Start, stop or decide anything. Read settings, tokens or the team |
 | Runner token | Take runs it matches and report on the runs it holds | Anything a person can do |
-| Anyone who can write on a tracker or forge | Write issue text, comments and files that a step's agent reads | Start a job, unless they are in the tracker's `allowed_users` |
+| Anyone who can write on a tracker or forge | Write issue text, comments and files that a step's agent reads | Start a job or reply to one, unless they are a team member who may write to the repository or, on Linear, in `linear.allowed_users` |
 
-There is no access per project. Every signed-in person sees every project's jobs. A viewer
+Reading has no access per project. Every signed-in person sees every project's jobs. A viewer
 reads everything a step printed, with the secrets in [What a step holds](#what-a-step-holds)
 masked, and every line of code a run wrote. Make someone a viewer only if they may read every
 repository the deployment works on.
 
+**Nobody gets more from Jidoka than from the forge.** Jidoka writes with its own account, which may
+do more than the person who asks. So before it acts, it asks the forge whether that person's own
+linked account may write to the repository
+([ADR 0024](docs/adr/0024-the-forge-decides-who-may-have-jidoka-write.md)):
+
+- It asks when someone starts, reruns or replies to a job, decides a gate, merges a held pull
+  request, or saves or runs an automation, and at each scheduled start and linked job. A team
+  member's API token counts as that member.
+- It asks again as each run starts, before each step of a local runner, at each heartbeat of a
+  running run, and before Jidoka merges. A run stops when its person loses write access.
+- No linked account is a refusal, and so is no answer from the forge. A run that is already going
+  is not stopped for lack of an answer, but a local runner starts no further step without one. A
+  forge's answer is kept for a short time, so a change can take that long to count.
+- An admin of Jidoka is not asked about, nor is a token made on the host with `jidoka token`, nor
+  a Linear user in `linear.allowed_users`. Give those only to people who may write everywhere.
+- The audit log has each refusal as `forge.write.refused`, with who, where and why. One that
+  repeats, such as a schedule's, is there once an hour.
+
+**An approval covers what was there.** A gate's approval keeps the commit the job's branch had, and
+a push before the next run starts cancels it. A label covers the issue's title and description as
+they were when it went on.
+
 **People are known by their account ID.** A login can be renamed and then taken by someone
 else, so Jidoka never decides who someone is by it. A GitHub sign-in, an invite,
-`auth.bootstrap_admin` and the `allowed_users` of GitHub and Forgejo issues name each person by
-the numeric user ID their forge gives them, and Linear's `allowed_users` by Linear's user ID. An
+`auth.bootstrap_admin` and a label on a GitHub or Forgejo issue name each person by the numeric
+user ID their forge gives them, and Linear's `allowed_users` by Linear's user ID. An
 invite is redeemed only through its link.
 
 **A proxy's word counts only with its secret.** With `auth.proxy.header`, the proxy in front
@@ -126,6 +148,13 @@ plane takes a hand-off only from that run, and then:
 The merge gate's approval and the review's verdict are what the run asks for. They come from
 agents that read the change they judge, so treat them as judgment, not proof. The deterministic
 checks above, and the forge's branch protection, are what hold whatever the agents say.
+
+**A person who merges from Jidoka gets no way around the base branch's rules.** Jidoka's account
+makes the merge, so first GitHub must say that the pull request can merge, that no required review
+is missing and that every required check passed. Jidoka asks for the last two by themselves:
+GitHub does not document whether its merge state leaves out rules the asking app may bypass.
+Forgejo checks its own rules when it merges. Never put Jidoka's app or login on
+[a ruleset's bypass list](docs/github-app.md#keep-the-app-off-every-bypass-list).
 
 **Auto-merge is off unless you turn it on.** With it off, a person merges every pull request.
 Jidoka does not read whether branch protection requires a review. The setup checks on the

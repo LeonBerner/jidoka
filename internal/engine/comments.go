@@ -117,22 +117,28 @@ func (e *Engine) actOnComments(ctx context.Context, job jobstore.Job, pr forge.P
 }
 
 // unread is the comments posted since the job last acted on any, with whom
-// each counts as. It asks once for each account, and leaves review bots out
-// when bots is false.
+// each counts as. It asks once for each account, and once more for one that
+// gives commands, and leaves review bots out when bots is false.
 func (e *Engine) unread(ctx context.Context, job jobstore.Job, repo forge.RepoRef, written []forge.ReviewComment, bots bool) ([]ship.Comment, error) {
-	writers := map[forge.Account]ship.Writer{}
+	type asker struct {
+		forge.Account
+		commands bool
+	}
+	writers := map[asker]ship.Writer{}
 	var comments []ship.Comment
 	for _, each := range written {
 		if job.PRReadThrough != nil && !each.PostedAt.After(*job.PRReadThrough) || forge.Marked(each.Body) {
 			continue
 		}
-		writer, known := writers[each.Account]
+		_, commands := ship.Command(each.Body)
+		from := asker{each.Account, commands}
+		writer, known := writers[from]
 		if !known {
 			var err error
-			if writer, err = e.Writer(ctx, repo, each.Account); err != nil {
+			if writer, err = e.Writer(ctx, repo, each.Account, job.ID, commands); err != nil {
 				return nil, fmt.Errorf("may %s give Jidoka work: %w", each.Account.Login, err)
 			}
-			writers[each.Account] = writer
+			writers[from] = writer
 		}
 		if writer.Bot && !bots {
 			continue
@@ -146,6 +152,9 @@ func (e *Engine) unread(ctx context.Context, job jobstore.Job, repo forge.RepoRe
 func (e *Engine) commentsEvent(job jobstore.Job, host string, batch ship.Batch) jobs.PRComments {
 	quoted := batch.Quote()
 	event := jobs.PRComments{Through: batch.Through, Act: jobs.PRAct(batch.Act), By: batch.By, Bot: batch.Bot, Findings: quoted.Findings}
+	if batch.User != "" {
+		event.ActsFor = jobs.ActsForUser(batch.User)
+	}
 	for i, each := range quoted.People {
 		if i == 0 && quoted.Omitted > 0 {
 			each.Body = fmt.Sprintf("%d older comments are left out here. Read them on the pull request.\n\n%s", quoted.Omitted, each.Body)

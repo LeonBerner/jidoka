@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/jobs/access"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/traces"
 )
@@ -222,7 +223,11 @@ func (e *Engine) sendTrigger(ctx context.Context, row jobstore.Delivery) error {
 		MergeSHA:    trigger.MergeSHA,
 		SourceURL:   trigger.SourceURL,
 		By:          trigger.CreatedBy,
+		ActsFor:     trigger.ActsFor,
 	})
+	if access.Permanent(err) {
+		return fmt.Errorf("%w: %w", ErrPermanentTrigger, err)
+	}
 	if err != nil {
 		return err
 	}

@@ -1179,15 +1179,15 @@ const file_jidoka_v1_identity_proto_rawDesc = "" +
 	"\x15USER_ROLE_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fUSER_ROLE_ADMIN\x10\x01\x12\x14\n" +
 	"\x10USER_ROLE_MEMBER\x10\x02\x12\x14\n" +
-	"\x10USER_ROLE_VIEWER\x10\x032\xda\x04\n" +
-	"\x0fIdentityService\x12[\n" +
-	"\rGetAuthStatus\x12\x1f.jidoka.v1.GetAuthStatusRequest\x1a .jidoka.v1.GetAuthStatusResponse\"\a\x88\xb5\x18\x01\x90\x02\x01\x12C\n" +
-	"\x06SignIn\x12\x18.jidoka.v1.SignInRequest\x1a\x19.jidoka.v1.SignInResponse\"\x04\x88\xb5\x18\x01\x12F\n" +
-	"\aSignOut\x12\x19.jidoka.v1.SignOutRequest\x1a\x1a.jidoka.v1.SignOutResponse\"\x04\x88\xb5\x18\x02\x12C\n" +
-	"\x05GetMe\x12\x17.jidoka.v1.GetMeRequest\x1a\x18.jidoka.v1.GetMeResponse\"\a\x88\xb5\x18\x02\x90\x02\x01\x12^\n" +
-	"\x0eListMySessions\x12 .jidoka.v1.ListMySessionsRequest\x1a!.jidoka.v1.ListMySessionsResponse\"\a\x88\xb5\x18\x02\x90\x02\x01\x12^\n" +
-	"\x0fRevokeMySession\x12!.jidoka.v1.RevokeMySessionRequest\x1a\".jidoka.v1.RevokeMySessionResponse\"\x04\x88\xb5\x18\x02\x12X\n" +
-	"\rPrepareInvite\x12\x1f.jidoka.v1.PrepareInviteRequest\x1a .jidoka.v1.PrepareInviteResponse\"\x04\x88\xb5\x18\x01B5Z3github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1b\x06proto3"
+	"\x10USER_ROLE_VIEWER\x10\x032\xf6\x04\n" +
+	"\x0fIdentityService\x12_\n" +
+	"\rGetAuthStatus\x12\x1f.jidoka.v1.GetAuthStatusRequest\x1a .jidoka.v1.GetAuthStatusResponse\"\v\x88\xb5\x18\x01\x98\xb5\x18\x01\x90\x02\x01\x12G\n" +
+	"\x06SignIn\x12\x18.jidoka.v1.SignInRequest\x1a\x19.jidoka.v1.SignInResponse\"\b\x88\xb5\x18\x01\x98\xb5\x18\x01\x12J\n" +
+	"\aSignOut\x12\x19.jidoka.v1.SignOutRequest\x1a\x1a.jidoka.v1.SignOutResponse\"\b\x88\xb5\x18\x02\x98\xb5\x18\x01\x12G\n" +
+	"\x05GetMe\x12\x17.jidoka.v1.GetMeRequest\x1a\x18.jidoka.v1.GetMeResponse\"\v\x88\xb5\x18\x02\x98\xb5\x18\x01\x90\x02\x01\x12b\n" +
+	"\x0eListMySessions\x12 .jidoka.v1.ListMySessionsRequest\x1a!.jidoka.v1.ListMySessionsResponse\"\v\x88\xb5\x18\x02\x98\xb5\x18\x01\x90\x02\x01\x12b\n" +
+	"\x0fRevokeMySession\x12!.jidoka.v1.RevokeMySessionRequest\x1a\".jidoka.v1.RevokeMySessionResponse\"\b\x88\xb5\x18\x02\x98\xb5\x18\x01\x12\\\n" +
+	"\rPrepareInvite\x12\x1f.jidoka.v1.PrepareInviteRequest\x1a .jidoka.v1.PrepareInviteResponse\"\b\x88\xb5\x18\x01\x98\xb5\x18\x01B5Z3github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1b\x06proto3"
 
 var (
 	file_jidoka_v1_identity_proto_rawDescOnce sync.Once

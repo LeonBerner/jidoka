@@ -84,6 +84,35 @@ func (f *Forge) Checks(ctx context.Context, repo forge.RepoRef, number int) ([]f
 	return checks, nil
 }
 
+// UnmetRules reads the review decision and the required checks. GitHub does not
+// say whether mergeStateStatus, which PullRequest reads, counts a rule that the
+// account asking may bypass.
+func (f *Forge) UnmetRules(ctx context.Context, repo forge.RepoRef, number int) ([]string, error) {
+	var unmet []string
+	decision, err := f.client.ReviewDecision(ctx, repo.Path(), number)
+	if err != nil {
+		return nil, classify(err)
+	}
+	switch decision {
+	case "", "APPROVED":
+		// An empty decision means no review is required.
+	case "CHANGES_REQUESTED":
+		unmet = append(unmet, "a reviewer requested changes")
+	default:
+		unmet = append(unmet, "it lacks a required review")
+	}
+	checks, err := f.client.RequiredChecks(ctx, repo.Path(), number)
+	if err != nil {
+		return nil, classify(err)
+	}
+	for _, check := range checks {
+		if state := checkState(check.Bucket); state != forge.CheckPass && state != forge.CheckSkipped {
+			unmet = append(unmet, fmt.Sprintf("the required check %q has not passed", check.Name))
+		}
+	}
+	return unmet, nil
+}
+
 func (f *Forge) Merge(ctx context.Context, repo forge.RepoRef, number int, head string) (string, error) {
 	sha, err := f.client.MergePR(ctx, repo.Path(), number, head)
 	return sha, refusal(err)

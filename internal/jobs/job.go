@@ -77,6 +77,10 @@ type Gate struct {
 	DecidedAt    *time.Time   `json:"decided_at,omitempty"`
 	Decision     GateDecision `json:"decision,omitempty"`
 	Reason       string       `json:"reason,omitempty"`
+	// Head is the commit the job's branch had on the forge when the gate was
+	// approved, which is what the approval covers. It is empty when the branch
+	// was not there.
+	Head string `json:"head,omitempty"`
 }
 
 // orNil is the gate, or nil when it holds nothing.
@@ -122,6 +126,10 @@ type Job struct {
 	// TraceID is the 32 hex digits of the job's trace, set when the job was created while
 	// tracing was on. A job with none is never traced (ADR 0011).
 	TraceID string `json:"-"`
+	// ActsFor is who the job acts for: who started it, or who last ran it
+	// again. The forge says what they may do, when a run starts and again
+	// before Jidoka pushes or merges.
+	ActsFor ActsFor `json:"-"`
 
 	PRNumber int `json:"pr_number,omitempty"`
 	// PreviousPRNumber is the highest pull request number that merged or closed
@@ -228,7 +236,7 @@ func (j Job) leaveGate() Job {
 	if j.Gate == nil {
 		return j
 	}
-	j.Gate = Gate{DecidedBy: j.Gate.DecidedBy, DecidedAt: j.Gate.DecidedAt, Decision: j.Gate.Decision, Reason: j.Gate.Reason}.orNil()
+	j.Gate = Gate{DecidedBy: j.Gate.DecidedBy, DecidedAt: j.Gate.DecidedAt, Decision: j.Gate.Decision, Reason: j.Gate.Reason, Head: j.Gate.Head}.orNil()
 	return j
 }
 
@@ -237,6 +245,16 @@ func (j Job) decideGate(by string, at time.Time, decision GateDecision, reason s
 	j = j.leaveGate()
 	j.Gate = &Gate{DecidedBy: by, DecidedAt: &at, Decision: decision, Reason: reason}
 	return j
+}
+
+// ApprovedHead is the commit the branch must still have for the run about to
+// start, and true when a person's approval of a gate is what starts it. A retry
+// of that run is not asked again: the run before it may have pushed itself.
+func (j Job) ApprovedHead() (string, bool) {
+	if j.ResumeFromStep == "" || j.Gate == nil || j.Gate.Decision != Approved || j.Retried[RunnerLost]+j.Retried[RunFailed] > 0 {
+		return "", false
+	}
+	return j.Gate.Head, true
 }
 
 // Generation is a job as a caller listed it, before it looked at the job's

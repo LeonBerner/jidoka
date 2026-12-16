@@ -34,15 +34,16 @@ github:
   #   id: 123456
   #   private_key_file: .jidoka/github-app.pem
 
-# Start jobs from GitHub Issues by applying a label. Off until allowed_users is
-# set. Uses github.app installation tokens when configured, or GH_TOKEN. See
+# Start jobs from GitHub Issues by applying a label. Off until this
+# section is there. The label counts from a team member whose GitHub account may
+# write to the repository. Uses github.app installation tokens when configured, or GH_TOKEN. See
 # docs/github-issues.md.
 # github_issues:
 #   label: jidoka
-#   allowed_users: [<your GitHub login>]
 #   # repositories: [owner/name]   # optional subset of github.repositories
 #   # pipeline: default            # optional; defaults to server.default_pipeline
 #   # in_progress_label: in-progress
+#   # allowed_apps: [41898282]     # apps whose labels start jobs, by account ID
 #   poll_seconds: 60
 #   max_jobs_per_hour: 10
 

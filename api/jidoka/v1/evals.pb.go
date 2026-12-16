@@ -1479,12 +1479,12 @@ const file_jidoka_v1_evals_proto_rawDesc = "" +
 	"\vEvalHoldout\x12\x1c\n" +
 	"\x18EVAL_HOLDOUT_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13EVAL_HOLDOUT_PASSED\x10\x01\x12\x17\n" +
-	"\x13EVAL_HOLDOUT_FAILED\x10\x022\xd1\x02\n" +
-	"\vEvalService\x12L\n" +
-	"\tStartEval\x12\x1b.jidoka.v1.StartEvalRequest\x1a\x1c.jidoka.v1.StartEvalResponse\"\x04\x88\xb5\x18\x04\x12I\n" +
-	"\aGetEval\x12\x19.jidoka.v1.GetEvalRequest\x1a\x1a.jidoka.v1.GetEvalResponse\"\a\x88\xb5\x18\x02\x90\x02\x01\x12O\n" +
-	"\tListEvals\x12\x1b.jidoka.v1.ListEvalsRequest\x1a\x1c.jidoka.v1.ListEvalsResponse\"\a\x88\xb5\x18\x02\x90\x02\x01\x12X\n" +
-	"\fCompareEvals\x12\x1e.jidoka.v1.CompareEvalsRequest\x1a\x1f.jidoka.v1.CompareEvalsResponse\"\a\x88\xb5\x18\x02\x90\x02\x01B5Z3github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1b\x06proto3"
+	"\x13EVAL_HOLDOUT_FAILED\x10\x022\xe1\x02\n" +
+	"\vEvalService\x12P\n" +
+	"\tStartEval\x12\x1b.jidoka.v1.StartEvalRequest\x1a\x1c.jidoka.v1.StartEvalResponse\"\b\x88\xb5\x18\x04\x98\xb5\x18\x02\x12M\n" +
+	"\aGetEval\x12\x19.jidoka.v1.GetEvalRequest\x1a\x1a.jidoka.v1.GetEvalResponse\"\v\x88\xb5\x18\x02\x98\xb5\x18\x01\x90\x02\x01\x12S\n" +
+	"\tListEvals\x12\x1b.jidoka.v1.ListEvalsRequest\x1a\x1c.jidoka.v1.ListEvalsResponse\"\v\x88\xb5\x18\x02\x98\xb5\x18\x01\x90\x02\x01\x12\\\n" +
+	"\fCompareEvals\x12\x1e.jidoka.v1.CompareEvalsRequest\x1a\x1f.jidoka.v1.CompareEvalsResponse\"\v\x88\xb5\x18\x02\x98\xb5\x18\x01\x90\x02\x01B5Z3github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1b\x06proto3"
 
 var (
 	file_jidoka_v1_evals_proto_rawDescOnce sync.Once

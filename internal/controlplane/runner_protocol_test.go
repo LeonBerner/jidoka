@@ -204,7 +204,7 @@ func TestARunnerThatDoesNotSayItsIsolationGetsOnlyJobsThatNeedNone(t *testing.T)
 	f.server.engine.Factory = f.server.factory
 	var ids []string
 	for _, pipeline := range []string{"sealed", "default"} {
-		job, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "owner/repo", Title: pipeline, Body: "Do it", Agent: pipeline, CreatedBy: "alice", SourceKey: pipeline})
+		job, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "owner/repo", Title: pipeline, Body: "Do it", Agent: pipeline, CreatedBy: "alice", SourceKey: pipeline})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -325,7 +325,7 @@ func TestAnExchangeWaitsForARunAndAnswersOnceOneIsQueued(t *testing.T) {
 		t.Fatalf("answered before a run was queued: %+v", response)
 	case <-time.After(200 * time.Millisecond):
 	}
-	job, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "owner/repo", Title: "T", Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: "k"})
+	job, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "owner/repo", Title: "T", Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: "k"})
 	if err != nil {
 		t.Fatal(err)
 	}
