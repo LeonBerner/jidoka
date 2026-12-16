@@ -532,8 +532,8 @@ a hop limit of 1 also keeps containers on a bridge from reading the metadata ser
 
 ## Warm workspaces
 
-A local or Docker runner can keep each project's warm workspace: the workspace and home that the
-project's setup left at the default branch. Each later run of the project starts from a copy of
+A local, Docker or E2B runner can keep each project's warm workspace: the workspace and home that
+the project's setup left at the default branch. Each later run of the project starts from a copy of
 it, with the clone and the installed dependencies in place. `jidoka checkout` then fetches instead
 of cloning, and the agent's first install finds everything there. Turn it on in `runner.yaml`:
 
@@ -543,8 +543,9 @@ warm_workspaces: true
 
 It is off by default, because a warm workspace takes as much disk as the project's clone and
 dependencies. The runner keeps one for each project in `data_directory/warm/`, and
-`jidoka runner check` prints how much they take. Kubernetes and E2B runners keep none yet, and
-refuse `warm_workspaces`.
+`jidoka runner check` prints how much they take. An E2B runner keeps them
+[as snapshots on E2B](#warm-workspaces-on-e2b). A Kubernetes runner keeps none yet, and refuses
+`warm_workspaces`.
 
 A project declares its setup in `.jidoka/setup.yaml` on its default branch:
 
@@ -601,6 +602,35 @@ A Docker runner keeps the warm workspaces of each image apart, by the image's na
 you change the image, the runner builds again, and removes the old image's warm workspaces when it
 next starts. A local runner keeps one set. After you upgrade a tool the setup uses, such as
 Node.js, remove `data_directory/warm/` so that the next runs build again.
+
+### Warm workspaces on E2B
+
+An E2B runner keeps a warm workspace as an E2B
+[snapshot](https://docs.e2b.dev/sandbox/snapshots), since its runs share no disk with it:
+
+1. The runner creates a sandbox for the setup from `template`, with the same `allowed_hosts` as a
+   run's. One process clones the repository with the run's token and ends. The next runs the
+   setup without the token. Nothing in `env` enters this sandbox.
+2. It checks that the clone holds no token and that `git status` shows nothing after the setup.
+3. It takes a snapshot of the sandbox's disk and kills the sandbox. The snapshot never holds the
+   sandbox's memory, where the token was. If E2B cannot take a snapshot of the disk alone for
+   your team, runs start cold and say so.
+4. Each run gets a new sandbox created from the snapshot. The snapshot holds the whole disk, so
+   what the setup wrote outside the workspace and home, such as in `/tmp`, is there too.
+
+The template needs envd 0.5.0 or later and a `jidoka` of the runner's version.
+`data_directory/e2b-warm.json` names the snapshot of each project. A new key or a new `template`
+builds again, and the runner deletes the old snapshot once no run goes from it. After you rebuild a template under the same
+name, stop the runner, remove that file and start it again.
+
+E2B keeps a snapshot until someone deletes it. When the runner starts, it deletes each of its own
+snapshots that the file does not name, or all of them without `warm_workspaces`. Before you
+retire a runner or move it to another host or `data_directory`, start it once without
+`warm_workspaces`. If someone deletes a snapshot the runner uses, the next run starts cold and the
+one after it builds again.
+
+Jidoka has not yet taken a snapshot on real E2B. The calls follow E2B's API description and its
+SDK.
 
 ## Kubernetes runner
 

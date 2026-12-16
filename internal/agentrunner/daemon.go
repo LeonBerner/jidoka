@@ -48,16 +48,13 @@ type lostRunRecoverer interface {
 
 // warmKeeper is an executor that can keep warm workspaces.
 type warmKeeper interface {
-	WarmStore() *runner.WarmStore
+	KeepsWarmWorkspaces() bool
 }
 
-// warmStore is where executor keeps its warm workspaces, or nil when it
-// keeps none.
-func warmStore(executor Executor) *runner.WarmStore {
-	if keeper, ok := executor.(warmKeeper); ok {
-		return keeper.WarmStore()
-	}
-	return nil
+// keepsWarmWorkspaces reports whether executor keeps warm workspaces.
+func keepsWarmWorkspaces(executor Executor) bool {
+	keeper, ok := executor.(warmKeeper)
+	return ok && keeper.KeepsWarmWorkspaces()
 }
 
 func NewDaemon(runnerConfig config.Runner, executor Executor, log io.Writer) (*Daemon, error) {
@@ -155,7 +152,7 @@ func (d *Daemon) hello() runnerv1.Hello {
 		Slots:     d.config.Slots,
 		// The control plane sends a setup only to a runner that keeps the
 		// warm workspace it builds.
-		WarmWorkspaces: warmStore(d.executor) != nil,
+		WarmWorkspaces: keepsWarmWorkspaces(d.executor),
 	}
 }
 

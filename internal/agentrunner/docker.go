@@ -87,6 +87,10 @@ func (d *Docker) Execute(ctx context.Context, request runnerv1.RunRequest) runne
 // keeps none.
 func (d *Docker) WarmStore() *runner.WarmStore { return d.connector.Warm }
 
+// KeepsWarmWorkspaces reports whether the runner starts runs from warm
+// workspaces.
+func (d *Docker) KeepsWarmWorkspaces() bool { return d.connector.Warm != nil }
+
 func (d *Docker) ProbeHarnesses(ctx context.Context) ([]string, error) {
 	return d.connector.ProbeHarnesses(ctx)
 }

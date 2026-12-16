@@ -91,19 +91,26 @@ func TestTheHelloSaysWhatTheRunnerIs(t *testing.T) {
 // A runner says it keeps warm workspaces when, and only when, runner.yaml
 // gives it a store for them.
 func TestTheHelloSaysWhetherTheRunnerKeepsWarmWorkspaces(t *testing.T) {
-	for _, warm := range []bool{false, true} {
-		runnerConfig := config.Runner{ControlPlane: "http://127.0.0.1:1", TokenFile: tokenFile(t), DataDirectory: t.TempDir(), Slots: 1, WarmWorkspaces: warm}
-		local, err := NewLocal(runnerConfig, io.Discard)
+	says := func(name string, executor Executor, runnerConfig config.Runner, want bool) {
+		t.Helper()
+		runnerConfig.ControlPlane, runnerConfig.TokenFile = "http://127.0.0.1:1", tokenFile(t)
+		daemon, err := NewDaemon(runnerConfig, executor, io.Discard)
 		if err != nil {
 			t.Fatal(err)
 		}
-		daemon, err := NewDaemon(runnerConfig, local, io.Discard)
-		if err != nil {
-			t.Fatal(err)
+		if got := daemon.hello().WarmWorkspaces; got != want {
+			t.Errorf("the hello of a %s runner says warm_workspaces %v, want %v", name, got, want)
 		}
-		if got := daemon.hello().WarmWorkspaces; got != warm {
-			t.Fatalf("with warm_workspaces %v, the hello says warm_workspaces %v", warm, got)
-		}
+	}
+	off := config.Runner{DataDirectory: t.TempDir(), Slots: 1}
+	local, err := NewLocal(off, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	says("local, not warm,", local, off, false)
+	for _, kind := range runnerTypes {
+		executor, runnerConfig := kind.build(t, t.TempDir())
+		says(kind.name, executor, runnerConfig, runnerConfig.WarmWorkspaces)
 	}
 }
 

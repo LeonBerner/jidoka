@@ -19,8 +19,10 @@ A fake E2B for tests.
   process group. Killing the sandbox stops that group and breaks off its streams.
 - Output that no stream follows is lost, as with envd. `Connect` streams events from the moment it
   subscribes, starting with the process's start.
-- Change its behavior with `SetPageSize`, `SetChunkSize`, `LoseNextCreate` and `DropStreams`, and
-  read what it recorded with `Sandboxes`, while requests may be running.
+- A snapshot is a copy of its sandbox's files, and a sandbox created from one gets a copy of that.
+  It refuses a snapshot that would hold the memory.
+- Change its behavior with `SetPageSize`, `SetChunkSize`, `LoseNextCreate`, `RefuseSnapshots` and
+  `DropStreams`, and read what it recorded with `Sandboxes` and `Snapshots`, while requests may be running.
 
 ## Tests
 

@@ -40,23 +40,33 @@ func NewE2B(runnerConfig config.Runner) (*E2B, error) {
 			return nil, fmt.Errorf("env: %s is not set", name)
 		}
 	}
-	return &E2B{
-		connector: e2brunner.Connector{
-			Config:   cfg,
-			Env:      runnerConfig.Env,
-			APIKey:   key,
-			RunnerID: e2brunner.RunnerID(runnerConfig.DataDirectory),
-		},
-		dataDirectory: runnerConfig.DataDirectory,
-	}, nil
+	connector := e2brunner.Connector{
+		Config:   cfg,
+		Env:      runnerConfig.Env,
+		APIKey:   key,
+		RunnerID: e2brunner.RunnerID(runnerConfig.DataDirectory),
+	}
+	if runnerConfig.WarmWorkspaces {
+		warm, err := e2brunner.OpenWarmSnapshots(runnerConfig.DataDirectory, cfg.Template)
+		if err != nil {
+			return nil, err
+		}
+		connector.Warm, connector.RefreshToken = warm, refreshToken(runnerConfig)
+	}
+	return &E2B{connector: connector, dataDirectory: runnerConfig.DataDirectory}, nil
 }
+
+// KeepsWarmWorkspaces reports whether the runner starts runs from warm
+// workspaces.
+func (e *E2B) KeepsWarmWorkspaces() bool { return e.connector.Warm != nil }
 
 func (e *E2B) Execute(ctx context.Context, request runnerv1.RunRequest) runner.RunResult {
 	return e.connector.Execute(ctx, request, e.dataDirectory)
 }
 
 // SweepOrphans kills the sandboxes a crashed daemon with this runner's data
-// directory on this host left running.
+// directory on this host left running, and deletes the snapshots it no longer
+// needs.
 func (e *E2B) SweepOrphans(ctx context.Context, log io.Writer) error {
 	_, err := e.connector.SweepOrphans(ctx, log)
 	return err

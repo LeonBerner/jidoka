@@ -22,8 +22,8 @@ const realDockerImageEnv = "JIDOKA_TEST_DOCKER_IMAGE"
 
 // Every runner kind speaks the runner protocol as the spec says. The daemon
 // runs as jidoka runner start runs it, with its real executor; only docker,
-// kubectl and the E2B API are fake. The kinds run side by side. The local
-// and Docker runners keep warm workspaces, and every kind passes
+// kubectl and the E2B API are fake. The kinds run side by side. Every
+// kind but Kubernetes keeps warm workspaces, and every kind passes
 // ANTHROPIC_API_KEY to its steps.
 func TestProtocolConformance(t *testing.T) {
 	for _, kind := range runnerTypes {
