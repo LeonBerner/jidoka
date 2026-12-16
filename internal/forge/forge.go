@@ -45,11 +45,12 @@ type Forge interface {
 	Reviews(ctx context.Context, repo RepoRef, number int) ([]Review, error)
 	// ReviewComments lists what was written on a pull request, oldest first:
 	// the text of each submitted review, each comment on a line of its diff
-	// and each comment on the pull request itself. Empty texts are left out.
+	// and each comment on the pull request itself. Empty texts and drafts
+	// only their author sees are left out.
 	ReviewComments(ctx context.Context, repo RepoRef, number int) ([]ReviewComment, error)
 	// PullCommits lists a pull request's commits, oldest first.
 	PullCommits(ctx context.Context, repo RepoRef, number int) ([]Commit, error)
-	// Comment adds a comment to an issue or pull request.
+	// Comment adds a comment to an issue or pull request, ending with Marker.
 	Comment(ctx context.Context, repo RepoRef, number int, body string) error
 	AddLabel(ctx context.Context, repo RepoRef, number int, label string) error
 	RemoveLabel(ctx context.Context, repo RepoRef, number int, label string) error
@@ -157,6 +158,9 @@ type PR struct {
 	ChangedAt time.Time
 	// OpenedAt is when it was opened, if the host said.
 	OpenedAt time.Time
+	// UpdatedAt is when anything on it last changed, if the host said. Every
+	// text ReviewComments reads moves it.
+	UpdatedAt time.Time
 }
 
 // MergeState is what the host says about merging a pull request's branch.
@@ -209,19 +213,6 @@ type Review struct {
 	Login       string
 	Bot         bool
 	SubmittedAt time.Time
-}
-
-// ReviewComment is one text written on a pull request: a review's, a
-// comment on a line of its diff, or a comment on the pull request itself.
-type ReviewComment struct {
-	Login string
-	Bot   bool
-	Body  string
-	// URL links to the text on the forge.
-	URL string
-	// Path is the file a comment on the diff is on, and empty otherwise.
-	Path string
-	At   time.Time
 }
 
 // Commit is one commit of a pull request.

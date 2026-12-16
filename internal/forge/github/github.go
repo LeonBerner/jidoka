@@ -45,7 +45,7 @@ func (f *Forge) FindPR(ctx context.Context, repo forge.RepoRef, branch string) (
 	if err != nil || found == nil {
 		return nil, classify(err)
 	}
-	pr := &forge.PR{Number: found.Number, Closed: found.State == ghclient.StateClosed, Merged: found.State == ghclient.StateMerged, OpenedAt: found.CreatedAt}
+	pr := &forge.PR{Number: found.Number, Closed: found.State == ghclient.StateClosed, Merged: found.State == ghclient.StateMerged, OpenedAt: found.CreatedAt, UpdatedAt: found.UpdatedAt}
 	if pr.Merged {
 		pr.ChangedAt = found.MergedAt
 		pr.MergeSHA = found.MergeSHA
@@ -125,14 +125,7 @@ func (f *Forge) Reviews(ctx context.Context, repo forge.RepoRef, number int) ([]
 
 func (f *Forge) ReviewComments(ctx context.Context, repo forge.RepoRef, number int) ([]forge.ReviewComment, error) {
 	found, err := f.client.ReviewComments(ctx, repo.Path(), number)
-	if err != nil {
-		return nil, classify(err)
-	}
-	comments := make([]forge.ReviewComment, len(found))
-	for i, comment := range found {
-		comments[i] = forge.ReviewComment(comment)
-	}
-	return comments, nil
+	return found, classify(err)
 }
 
 func (f *Forge) PullCommits(ctx context.Context, repo forge.RepoRef, number int) ([]forge.Commit, error) {
@@ -148,7 +141,7 @@ func (f *Forge) PullCommits(ctx context.Context, repo forge.RepoRef, number int)
 }
 
 func (f *Forge) Comment(ctx context.Context, repo forge.RepoRef, number int, body string) error {
-	return classify(f.client.PostComment(ctx, repo.Path(), number, body))
+	return classify(f.client.PostComment(ctx, repo.Path(), number, forge.Mark(body)))
 }
 
 func (f *Forge) AddLabel(ctx context.Context, repo forge.RepoRef, number int, label string) error {
@@ -230,14 +223,14 @@ func (f *Forge) AccountByID(ctx context.Context, id string) (forge.Account, erro
 
 // account reads gh's answer to a lookup of an account. GitHub answers 404
 // when it has none.
-func account(found ghclient.Account, err error, missing string) (forge.Account, error) {
+func account(found forge.Account, err error, missing string) (forge.Account, error) {
 	if ghclient.IsNotFound(err) {
 		return forge.Account{}, fmt.Errorf("%w: %s", forge.ErrNoAccount, missing)
 	}
 	if err != nil {
 		return forge.Account{}, classify(err)
 	}
-	return forge.Account(found), nil
+	return found, nil
 }
 
 // Endpoint is GitHub's. A GitHub App's step tokens expire; the runner's own

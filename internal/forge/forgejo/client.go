@@ -230,6 +230,7 @@ type (
 		Base           branchInfo `json:"base"`
 		Labels         []label    `json:"labels"`
 		CreatedAt      time.Time  `json:"created_at"`
+		UpdatedAt      time.Time  `json:"updated_at"`
 		MergedAt       *time.Time `json:"merged_at"`
 		ClosedAt       *time.Time `json:"closed_at"`
 	}
@@ -252,23 +253,29 @@ type (
 	}
 
 	review struct {
-		ID   int64 `json:"id"`
-		User struct {
-			Login string `json:"login"`
-		} `json:"user"`
-		State         string    `json:"state"`
-		Body          string    `json:"body"`
-		URL           string    `json:"html_url"`
-		CommentsCount int       `json:"comments_count"`
-		SubmittedAt   time.Time `json:"submitted_at"`
+		ID            int64  `json:"id"`
+		User          user   `json:"user"`
+		State         string `json:"state"`
+		Dismissed     bool   `json:"dismissed"`
+		Body          string `json:"body"`
+		URL           string `json:"html_url"`
+		CommentsCount int    `json:"comments_count"`
+		// SubmittedAt is when the review was started, whatever its name says.
+		// Submitting it moves UpdatedAt.
+		SubmittedAt time.Time `json:"submitted_at"`
+		UpdatedAt   time.Time `json:"updated_at"`
 	}
 
-	// note is a comment on a pull request or on a line of its diff.
+	// note is a comment on a pull request or on a line of its diff. A line of
+	// the diff has its number in Line, or in OldLine when it was removed.
 	note struct {
+		ID        int64     `json:"id"`
 		User      user      `json:"user"`
 		Body      string    `json:"body"`
 		URL       string    `json:"html_url"`
 		Path      string    `json:"path"`
+		Line      int       `json:"position"`
+		OldLine   int       `json:"original_position"`
 		CreatedAt time.Time `json:"created_at"`
 	}
 

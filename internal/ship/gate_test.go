@@ -295,3 +295,16 @@ func TestMergeCommentsWhenOutcomeChangesOrHeldPRUpdates(t *testing.T) {
 		}
 	})
 }
+
+// A forge may answer with other line endings than it was sent.
+func TestAHeldCommentIsRecognizedAsTheForgeKeepsIt(t *testing.T) {
+	held := FormatGateComment(Gate{Decision: GateHumanReview, Risk: RiskHigh, Reason: "Touches auth."}, "", false, "")
+	kept := []forge.PRComment{{Body: strings.ReplaceAll(forge.Mark(held), "\n", "\r\n")}}
+	if shouldCommentGate(kept, held, "") {
+		t.Fatal("the same held comment is posted twice")
+	}
+	changed := FormatGateComment(Gate{Decision: GateHumanReview, Risk: RiskHigh, Reason: "Touches billing."}, "", false, "")
+	if !shouldCommentGate(kept, changed, "") {
+		t.Fatal("a held comment with another reason is not posted")
+	}
+}

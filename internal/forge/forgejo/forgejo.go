@@ -49,7 +49,7 @@ func (f *Forge) FindPR(ctx context.Context, repo forge.RepoRef, branch string) (
 	if err != nil || found == nil {
 		return nil, err
 	}
-	pr := &forge.PR{Number: found.Number, Merged: found.Merged, Closed: found.state() == forge.PRClosed, OpenedAt: found.CreatedAt}
+	pr := &forge.PR{Number: found.Number, Merged: found.Merged, Closed: found.state() == forge.PRClosed, OpenedAt: found.CreatedAt, UpdatedAt: found.UpdatedAt}
 	if pr.Merged {
 		pr.MergeSHA = found.MergeCommitSHA
 		if found.MergedAt != nil {
@@ -269,21 +269,48 @@ func (f *Forge) Reviews(ctx context.Context, repo forge.RepoRef, number int) ([]
 	return reviews, nil
 }
 
+// reviewState maps a submitted review's state.
+func (r review) reviewState() forge.ReviewState {
+	switch {
+	case r.Dismissed:
+		return forge.ReviewCommented
+	case r.State == "APPROVED":
+		return forge.ReviewApproved
+	case r.State == "REQUEST_CHANGES":
+		return forge.ReviewChangesRequested
+	default:
+		return forge.ReviewCommented
+	}
+}
+
 // ReviewComments reads submitted reviews with their comments on the diff, and
 // the comments on the pull request. Forgejo lists a review's comments only
-// review by review, and an issue's comments without pages.
+// review by review, and an issue's comments without pages. Anyone's reply to
+// a comment on the diff is among the comments of that comment's review.
 func (f *Forge) ReviewComments(ctx context.Context, repo forge.RepoRef, number int) ([]forge.ReviewComment, error) {
 	path := fmt.Sprintf("%s/pulls/%d/reviews", repoPath(repo), number)
 	reviews, err := list[review](ctx, f.client, path, nil, 0, nil)
 	if err != nil {
 		return nil, err
 	}
-	var notes []note
+	comments := []forge.ReviewComment{}
+	add := func(text forge.ReviewComment) {
+		if strings.TrimSpace(text.Body) != "" {
+			comments = append(comments, text)
+		}
+	}
 	for _, review := range reviews {
 		if review.State == "PENDING" || review.State == "REQUEST_REVIEW" {
 			continue
 		}
-		notes = append(notes, note{User: user{Login: review.User.Login}, Body: review.Body, URL: review.URL, CreatedAt: review.SubmittedAt})
+		state, posted := review.reviewState(), review.SubmittedAt
+		if review.UpdatedAt.After(posted) {
+			posted = review.UpdatedAt
+		}
+		add(forge.ReviewComment{
+			ID: forge.CommentID(forge.CommentReview, review.ID), Account: f.author(review.User), Kind: forge.CommentReview, Review: state,
+			Body: review.Body, URL: review.URL, At: review.SubmittedAt, PostedAt: posted,
+		})
 		if review.CommentsCount == 0 {
 			continue
 		}
@@ -291,21 +318,45 @@ func (f *Forge) ReviewComments(ctx context.Context, repo forge.RepoRef, number i
 		if err := f.client.do(ctx, http.MethodGet, fmt.Sprintf("%s/%d/comments", path, review.ID), nil, nil, &onDiff); err != nil {
 			return nil, err
 		}
-		notes = append(notes, onDiff...)
+		for _, each := range onDiff {
+			text := forge.ReviewComment{
+				ID: forge.CommentID(forge.CommentDiff, each.ID), Account: f.author(each.User), Kind: forge.CommentDiff, Review: state,
+				Path: each.Path, Line: each.Line, Body: each.Body, URL: each.URL, At: each.CreatedAt, PostedAt: posted,
+			}
+			if text.Line == 0 {
+				text.Line = each.OldLine
+			}
+			if text.At.After(posted) {
+				text.PostedAt = text.At
+			}
+			add(text)
+		}
 	}
 	var onPR []note
 	if err := f.client.do(ctx, http.MethodGet, fmt.Sprintf("%s/issues/%d/comments", repoPath(repo), number), nil, nil, &onPR); err != nil {
 		return nil, err
 	}
-	comments := []forge.ReviewComment{}
-	for _, each := range append(notes, onPR...) {
-		if strings.TrimSpace(each.Body) == "" {
-			continue
-		}
-		comments = append(comments, forge.ReviewComment{Login: each.User.Login, Bot: f.isBot(each.User.Login), Body: each.Body, URL: each.URL, Path: each.Path, At: each.CreatedAt})
+	for _, each := range onPR {
+		add(forge.ReviewComment{
+			ID: forge.CommentID(forge.CommentConversation, each.ID), Account: f.author(each.User), Kind: forge.CommentConversation,
+			Body: each.Body, URL: each.URL, At: each.CreatedAt, PostedAt: each.CreatedAt,
+		})
 	}
 	slices.SortStableFunc(comments, func(a, b forge.ReviewComment) int { return a.At.Compare(b.At) })
 	return comments, nil
+}
+
+// ghostID is the ID Forgejo shows for an account that is gone.
+const ghostID = -1
+
+// author is the account that wrote a text. Forgejo's own accounts, such as
+// forgejo-actions, have a negative ID, which is no account's to look up, and
+// are programs.
+func (f *Forge) author(u user) forge.Account {
+	if u.ID == ghostID {
+		return forge.Account{}
+	}
+	return forge.Account{ID: u.id(), Login: u.Login, Bot: u.ID < 0 || f.isBot(u.Login)}
 }
 
 // PullCommits reads the pull request's commits, oldest first, without the
@@ -330,7 +381,7 @@ func (f *Forge) PullCommits(ctx context.Context, repo forge.RepoRef, number int)
 func (f *Forge) isBot(login string) bool { return strings.EqualFold(login, f.options.Handle) }
 
 func (f *Forge) Comment(ctx context.Context, repo forge.RepoRef, number int, body string) error {
-	return f.client.comment(ctx, repo, number, body)
+	return f.client.comment(ctx, repo, number, forge.Mark(body))
 }
 
 func (f *Forge) AddLabel(ctx context.Context, repo forge.RepoRef, number int, label string) error {

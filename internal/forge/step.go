@@ -62,6 +62,7 @@ type Step interface {
 	CreatePR(ctx context.Context, repo RepoRef, change PRChange) (string, error)
 	// EditPR replaces an open pull request's title, body and, when set, base.
 	EditPR(ctx context.Context, repo RepoRef, number int, change PRChange) error
+	// Comment adds a comment to a pull request, ending with Marker.
 	Comment(ctx context.Context, repo RepoRef, number int, body string) error
 	// EnsureLabel creates a label on the repository, or does nothing when it
 	// already exists.

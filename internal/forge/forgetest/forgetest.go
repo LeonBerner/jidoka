@@ -354,6 +354,7 @@ func (f *Forge) PullCommits(_ context.Context, repo forge.RepoRef, number int) (
 }
 
 func (f *Forge) Comment(ctx context.Context, repo forge.RepoRef, number int, body string) error {
+	body = forge.Mark(body)
 	if f.CommentFunc != nil {
 		if err := f.CommentFunc(ctx, repo, number, body); err != nil {
 			return err

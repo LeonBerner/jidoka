@@ -336,7 +336,7 @@ func TestStartTakesTheIssue(t *testing.T) {
 		t.Fatalf("assigned %d times: %q", got, host.calls)
 	}
 	bodies := comments(issue)
-	if len(bodies) != 2 || !strings.HasPrefix(bodies[0], startComment) || !strings.HasSuffix(bodies[0], "\n\n"+marker) {
+	if len(bodies) != 2 || !strings.HasPrefix(bodies[0], startComment) || !strings.HasSuffix(bodies[0], "\n\n"+forge.Marker) {
 		t.Fatalf("comments = %q", bodies)
 	}
 }
@@ -423,7 +423,7 @@ func TestMilestonesMoveTheIssue(t *testing.T) {
 	if err := tracker.Comment(ctx, reference, "Hello.\n", ""); err != nil {
 		t.Fatal(err)
 	}
-	if bodies := comments(issue); bodies[len(bodies)-1] != "Hello.\n\n"+marker {
+	if bodies := comments(issue); bodies[len(bodies)-1] != "Hello.\n\n"+forge.Marker {
 		t.Fatalf("comment = %q", bodies[len(bodies)-1])
 	}
 }
@@ -438,7 +438,7 @@ func TestRepliesComeOnlyFromIssuesJidokaHas(t *testing.T) {
 	host.label(mine, "alice", trigger, true, at(1))
 	host.comment(mine, "alice", "Before the span.", at(1))
 	host.comment(mine, "alice", "Use the mock clock.", at(3))
-	host.comment(mine, "bot", "Jidoka started a job.\n\n"+marker, at(3))
+	host.comment(mine, "bot", "Jidoka started a job.\n\n"+forge.Marker, at(3))
 	host.comment(mine, "alice", "  ", at(3))
 	host.comment(mine, "", "From an account that is gone.", at(3))
 	host.comment(mine, "mallory", "After the span.", at(9))

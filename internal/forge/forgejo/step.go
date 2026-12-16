@@ -97,7 +97,7 @@ func (s *Step) EditPR(ctx context.Context, repo forge.RepoRef, number int, chang
 }
 
 func (s *Step) Comment(ctx context.Context, repo forge.RepoRef, number int, body string) error {
-	return s.client.comment(ctx, repo, number, body)
+	return s.client.comment(ctx, repo, number, forge.Mark(body))
 }
 
 // EnsureLabel creates the label unless the repository has one by its name.

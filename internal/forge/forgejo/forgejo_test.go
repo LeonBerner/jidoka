@@ -1,6 +1,7 @@
 package forgejo
 
 import (
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -63,6 +64,7 @@ func TestFindPRPagesThroughPullRequestsOfOtherBranches(t *testing.T) {
 	mine := server.AddPull(app, "jidoka/j_1", "main")
 	server.Update(func() {
 		mine.Merged, mine.MergeSHA, mine.MergedHead, mine.ChangedAt = true, "landed", "head", time.Now()
+		mine.UpdatedAt = mine.ChangedAt.Add(time.Minute)
 	})
 	for range 120 {
 		server.AddPull(app, "other", "main")
@@ -74,7 +76,7 @@ func TestFindPRPagesThroughPullRequestsOfOtherBranches(t *testing.T) {
 	})
 	server.IgnoresHead = true
 	found, err := newForge(server).FindPR(t.Context(), repo, "jidoka/j_1")
-	if err != nil || found == nil || found.Number != mine.Number || !found.Merged || found.MergeSHA != "landed" || found.ChangedAt.IsZero() {
+	if err != nil || found == nil || found.Number != mine.Number || !found.Merged || found.MergeSHA != "landed" || found.ChangedAt.IsZero() || !found.UpdatedAt.Equal(mine.UpdatedAt) {
 		t.Fatalf("FindPR = %+v, %v", found, err)
 	}
 }
@@ -262,6 +264,47 @@ func TestReviewsListSubmittedReviewsAndMarkTheBots(t *testing.T) {
 	want := []forge.Review{{Login: "alice", SubmittedAt: at}, {Login: "jidoka", Bot: true, SubmittedAt: at.Add(time.Minute)}}
 	if !slices.Equal(reviews, want) {
 		t.Fatalf("reviews = %+v, want %+v", reviews, want)
+	}
+}
+
+// Forgejo says when a review was started, keeps a reply in the review it
+// answers, and keeps what a dismissed review said.
+func TestReviewCommentsReadForgejosReviewsAsTheyWerePosted(t *testing.T) {
+	server, app := newServer(t)
+	pull := server.AddPull(app, "jidoka/j_1", "main")
+	at := func(minute int) time.Time { return time.Date(2026, 11, 20, 10, minute, 0, 0, time.UTC) }
+	server.Update(func() {
+		pull.Reviews = []fakeforgejo.Review{
+			{Login: "alice", State: "REQUEST_CHANGES", Body: "Two things.", SubmittedAt: at(0), UpdatedAt: at(9), Comments: []fakeforgejo.LineComment{
+				{Path: "main.go", Line: 4, Body: "Rename it.", CreatedAt: at(1)},
+				{Path: "main.go", OldLine: 7, Body: "Keep this.", CreatedAt: at(2)},
+				{Path: "main.go", Line: 4, Login: "bob", Body: "Agreed.", CreatedAt: at(12)},
+			}},
+			{Login: "carol", State: "REQUEST_CHANGES", Dismissed: true, Body: "No longer.", SubmittedAt: at(20)},
+		}
+		pull.Discussion = []fakeforgejo.Comment{{ID: 1, Login: "forgejo-actions", Body: "Backport?", CreatedAt: at(30)}}
+	})
+	comments, err := newForge(server).ReviewComments(t.Context(), repo, pull.Number)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, each := range comments {
+		got = append(got, fmt.Sprintf("%s %s %s line %d posted :%02d: %s", each.Account.Login, each.Kind, each.Review, each.Line, each.PostedAt.UTC().Minute(), each.Body))
+	}
+	want := []string{
+		"alice review changes_requested line 0 posted :09: Two things.",
+		"alice diff changes_requested line 4 posted :09: Rename it.",
+		"alice diff changes_requested line 7 posted :09: Keep this.",
+		"bob diff changes_requested line 4 posted :12: Agreed.",
+		"carol review commented line 0 posted :20: No longer.",
+		"forgejo-actions conversation  line 0 posted :30: Backport?",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("comments = %q\nwant %q", got, want)
+	}
+	if own := comments[len(comments)-1].Account; own != (forge.Account{Login: "forgejo-actions", Bot: true}) {
+		t.Fatalf("Forgejo's own account = %+v, want a bot with no ID", own)
 	}
 }
 

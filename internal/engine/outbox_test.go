@@ -42,7 +42,7 @@ func TestDeliverPostsOnceOnTheIssue(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if len(*posts) != 1 || (*posts)[0] != (post{"owner/repo", 3, "Working on this as job " + job.ID + "."}) {
+	if len(*posts) != 1 || (*posts)[0] != (post{"owner/repo", 3, forge.Mark("Working on this as job " + job.ID + ".")}) {
 		t.Fatalf("posts = %+v", *posts)
 	}
 	if rows := messageRows(t, e, job.ID); len(rows) != 1 || rows[0].DeliveredAt == nil || rows[0].Attempts != 0 {
@@ -234,7 +234,7 @@ func TestDeliverTruncatesLongMessages(t *testing.T) {
 		t.Fatal(err)
 	}
 	body := (*posts)[1].body
-	if len(body) > maxPostBytes+20 || !strings.HasSuffix(body, "[truncated]") || !strings.HasPrefix(body, "é") {
+	if len(body) > maxPostBytes+40 || !strings.HasSuffix(body, "[truncated]\n\n"+forge.Marker) || !strings.HasPrefix(body, "é") {
 		t.Fatalf("length = %d", len(body))
 	}
 }

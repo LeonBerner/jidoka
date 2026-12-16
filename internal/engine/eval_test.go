@@ -113,7 +113,7 @@ func TestAnEvalJobsPullRequestIsClosedWithItsBranchAndNeverMerged(t *testing.T) 
 	}
 	note := "Eval job `" + job.ID + "` replayed `j_replayed` for eval `" + job.FactorySnapshot +
 		"`. Jidoka closes eval pull requests; the change is on [the job page](https://jidoka.example.test/#/jobs/" + job.ID + ")."
-	if comments := fakeForge(e).Comments(); !slices.Equal(comments, []forgetest.Comment{{Repo: "owner/repo", Number: 42, Body: note}}) {
+	if comments := fakeForge(e).Comments(); !slices.Equal(comments, []forgetest.Comment{{Repo: "owner/repo", Number: 42, Body: forge.Mark(note)}}) {
 		t.Fatalf("comments = %+v, want one that says why it closed", comments)
 	}
 	if live, err := e.Store.LiveJobs(t.Context()); err != nil || slices.Contains(live, job.ID) {

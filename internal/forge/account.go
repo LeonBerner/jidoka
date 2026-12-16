@@ -9,12 +9,15 @@ import (
 // ErrNoAccount means the forge has no such account.
 var ErrNoAccount = errors.New("the forge has no such account")
 
-// Account is a person's account on a forge. ID never changes; Login is the
+// Account is an account on a forge. ID never changes; Login is the
 // name the account has now, which its owner may change and someone else may
 // take later.
 type Account struct {
+	// ID is empty for an account of the forge's own, which no one can look up.
 	ID    string
 	Login string
+	// Bot means a program works as the account, as the forge tells it.
+	Bot bool
 }
 
 // ValidLogin reports whether login can name an account: it is not empty and

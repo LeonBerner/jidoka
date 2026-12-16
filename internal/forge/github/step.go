@@ -51,7 +51,7 @@ func (s *Step) EditPR(ctx context.Context, repo forge.RepoRef, number int, chang
 }
 
 func (s *Step) Comment(ctx context.Context, repo forge.RepoRef, number int, body string) error {
-	return stepFailure(s.client.PostComment(ctx, repo.Path(), number, body))
+	return stepFailure(s.client.PostComment(ctx, repo.Path(), number, forge.Mark(body)))
 }
 
 func (s *Step) EnsureLabel(ctx context.Context, repo forge.RepoRef, label forge.Label) error {
