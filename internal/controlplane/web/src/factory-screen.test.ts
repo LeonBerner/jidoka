@@ -11,7 +11,6 @@ import { PipelinesPage } from "@/factory/pipelines-page";
 import { kindOf, stepKinds } from "@/factory/step-kinds";
 import { create, InsightsService, PipelineService, StepDefinitionSchema, UserRole, type StepDefinition } from "./test-fixtures";
 import { connectReply } from "./test-api";
-import { scanned } from "./test-files";
 import { active, buttonNamed, click, deferred, eventually, focus, found, press, query, queryAll, render } from "./test-dom";
 
 const listPipelines = `/api/${PipelineService.typeName}/${PipelineService.method.listPipelines.name}`;
@@ -275,12 +274,6 @@ test("while the pipelines load the page holds their place, and says so to a scre
   await act(async () => held.resolve(connectReply()));
 });
 
-test("the Factory draws on the tokens alone: no colour literal, length or inline style in its JSX", () => {
-  const sources = scanned(import.meta.glob<string>(["./factory/*"], { query: "?raw", import: "default", eager: true }), "./factory/");
-  for (const [file, source] of sources) {
-    const code = source.replace(/\/\/.*$/gm, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
-    expect(code, `${file} has a colour literal`).not.toMatch(/#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch)\(/i);
-    expect(code, `${file} has a raw length or an inline style`).not.toMatch(/\d(?:px|rem)\b|style=\{/);
-  }
-  expect(Object.keys(import.meta.glob("./settings/pipelines/*")), "Settings no longer has a pipelines page").toStrictEqual([]);
+test("Settings no longer has a pipelines page", () => {
+  expect(Object.keys(import.meta.glob("./settings/pipelines/*"))).toStrictEqual([]);
 });

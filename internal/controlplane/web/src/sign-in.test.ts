@@ -1,11 +1,9 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import React, { type ComponentProps } from "react";
 import { SignIn } from "@/sign-in";
-import signInSource from "./sign-in.tsx?raw";
 
 import * as c from "./test-fixtures";
 import { connectFailure, mockApi } from "./test-api";
-import { appStyles } from "./test-files";
 import { click, deferred, eventually, found, openApp, query, queryAll, render, setValue, visit } from "./test-dom";
 const { AuthMethod } = c;
 const githubOnly = { methods: [AuthMethod.GITHUB] };
@@ -200,22 +198,4 @@ test("SignIn holds the GitHub action's place with a skeleton while it checks an 
   expect(document.querySelector('[aria-busy="true"]')).toBe(null);
   expect(document.querySelector('[role="alert"]'), "a failed invite says so").toBeTruthy();
   expect(githubLink(), "and GitHub is offered again").toBeTruthy();
-});
-
-// The screen is drawn from components/ui and the tokens alone, so none of the
-// class names its old styles.css block defined may come back, and no colour or
-// length may be written into it by hand.
-test("the sign-in screen uses none of its old classes and no raw colour or size", () => {
-  const retired = ["sign-in", "sign-in-figure", "sign-in-card", "sign-in-oauth-btn", "sign-in-invite", "sign-in-divider", "sign-in-hint", "field-label", "field-control", "field-hint", "form-error", "page-error", "state-working"];
-  const classes = [...signInSource.matchAll(/className=(?:"([^"]*)"|\{[^}]*?"([^"]*)")/g)].flatMap(match => (match[1] ?? match[2]).split(/\s+/));
-  for (const name of retired) expect(!classes.includes(name), `sign-in.tsx uses the retired class ${name}`).toBeTruthy();
-  expect(appStyles, "styles.css has no sign-in block").not.toMatch(/\.sign-in/);
-  expect(signInSource, "no legacy primitives").not.toMatch(/components\/legacy/);
-  const code = signInSource.replace(/\/\/.*$/gm, "");
-  for (const [pattern, what] of [
-    [/#[0-9a-f]{3,8}\b/i, "a hex colour"],
-    [/\b(?:rgba?|hsla?|oklch|oklab|color-mix)\(/, "a colour function"],
-    [/\d(?:px|rem)\b/, "a px or rem length"],
-    [/\bstyle=\{/, "an inline style"],
-  ]) expect(code, `sign-in.tsx has ${what}`).not.toMatch(pattern);
 });

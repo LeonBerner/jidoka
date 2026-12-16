@@ -254,7 +254,8 @@ Fixtures live in `internal/controlplane/web/e2e/fixtures/`, one scenario per fil
 
 A scenario maps `"<METHOD> <path>[?<query>]"` to `{ "status": 200, "body": ... }`. A key with a
 query matches only requests with those parameter values, and the most specific key wins.
-`"extends": "factory"` starts from another scenario and replaces the responses you list. Write
+`"extends": "factory"` starts from another scenario and replaces the responses you list, and a
+response of `{ "from": "empty" }` takes every response that scenario has for its path. Write
 bodies in the shape the Go handler returns (for an API procedure such as
 `GET /api/jidoka.v1.RunnerService/ListRunners`, its response as protobuf JSON: camelCase names and
 RFC 3339 timestamps, and `{"code": "...", "message": "..."}` for a failure), and timestamps before `2026-06-01T12:00:00Z`: the

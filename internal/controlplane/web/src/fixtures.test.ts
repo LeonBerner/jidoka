@@ -26,7 +26,8 @@ for (const file of scenarios) {
   for (const [key, response] of Object.entries(responses)) {
     const { pathname, message } = parseKey(key);
     const procedure = procedureOf(pathname);
-    if (!procedure) continue;
+    // A borrowed answer is checked in the scenario it comes from.
+    if (!procedure || response.from) continue;
 
     test(`${file}: ${key}`, () => {
       const request = schemaNamed(`${procedure}RequestSchema`);
@@ -70,4 +71,10 @@ test("a scenario that answers a procedure replaces everything its base answers f
   const { responses } = loadScenario("error");
   const listJobs = Object.keys(responses).filter(key => key.includes("JobService/ListJobs"));
   expect(listJobs).toStrictEqual(["GET /api/jidoka.v1.JobService/ListJobs"]);
+});
+
+test("a key answered from another scenario takes every key that scenario answers its path with", () => {
+  const stats = (name: string) => Object.entries(loadScenario(name).responses).filter(([key]) => key.includes("InsightsService/GetStats"));
+  expect(stats("no-jobs")).toStrictEqual(stats("empty"));
+  expect(stats("no-jobs").length).toBeGreaterThan(1);
 });
