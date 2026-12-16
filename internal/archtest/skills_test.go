@@ -39,7 +39,6 @@ Code is text: ` + "`[x](nowhere.md)`" + `
 		"internal/factory/AGENTS.md":    []byte("JIDOKA_DIR and factory/ and [x](nowhere.md)\n"),
 		"skills/good/references/b.yaml": []byte("[x](nowhere.md)\n"),
 		"skills/notes/todo.md":          []byte("# A folder with no SKILL.md\n"),
-		"skills/.claude-plugin/a.json":  []byte(`{"name": "jidoka"}`),
 	}
 	problems := checkSkills(files)
 	want := []string{

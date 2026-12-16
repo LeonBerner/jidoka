@@ -15,7 +15,6 @@ The repository's guardrails, as tests.
   that changes only docs.
 - The skills rule in `skills.go`: nothing under `skills/` mentions `JIDOKA_` or `factory/`. The
   rest of what a skill needs, `factory.CheckSkills` checks, as every factory does when it loads.
-  The plugin manifests in the dot folders of `skills/` are no skills.
 - The formal checks rule in `verify.go`: every folder under `.jidoka/verify/` is a check whose
   `SKILL.md` parses with `ship.ParseFormalCheck`, as `jidoka verify` reads it, every path it
   covers is tracked, and every `#symbol` is a top-level declaration of its Go file. A cover that

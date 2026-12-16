@@ -965,10 +965,9 @@ its name, its description and the full path of its `SKILL.md` in the control dir
 agent opens a `SKILL.md` when its description fits the task. The list is the same in every
 harness, since Codex, Pi and agy load no skills of their own.
 
-A skill holds no rule of Jidoka's own, so it works without Jidoka too. Those rules go in
-`prompts/rules.md` and the agent files. Where a skill says to record a choice, for example, the
-rules say that means `assumptions.md`, and where it says to report, `implement.md` says that
-means `route.json`.
+A skill holds no rule of Jidoka's own. Those rules go in `prompts/rules.md` and the agent
+files. Where a skill says to record a choice, for example, the rules say that means
+`assumptions.md`, and where it says to report, `implement.md` says that means `route.json`.
 
 The factory does not load when a skill is broken: a folder without a `SKILL.md`, front matter
 without a `description` or with a `name` that is not the folder's, or a relative link to a file

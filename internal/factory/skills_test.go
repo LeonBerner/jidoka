@@ -160,7 +160,7 @@ func TestShippedHoldsEachSkillFolderAndNothingBesideIt(t *testing.T) {
 			t.Errorf("Shipped() has no %s: %v", path, err)
 		}
 	}
-	for _, path := range []string{"skills/README.md", "skills/embed.go", "skills/.claude-plugin/plugin.json"} {
+	for _, path := range []string{"skills/README.md", "skills/embed.go"} {
 		if _, err := fs.Stat(Shipped(), path); !errors.Is(err, fs.ErrNotExist) {
 			t.Errorf("Shipped() has %s, which is in no skill: %v", path, err)
 		}

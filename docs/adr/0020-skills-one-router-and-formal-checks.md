@@ -20,7 +20,8 @@ What shipped:
   (#226). `skills/embed.go` puts it in the `jidoka` binary, and every factory carries it as
   factory files (#231). The runner keeps `skills/` read-only in the sandbox.
   `internal/archtest/skills.go` rejects `JIDOKA_` and `factory/` anywhere under `skills/`, so the
-  skills work in any harness.
+  skills work in any harness. The plugin packaging was removed on 2026-12-17, because nothing in
+  Jidoka used it.
 - **The router.** The `core` skill, with seven playbooks and nine principles (#226, #227, #239).
   The implement agent writes its route to `route.json`, and `jidoka pr open` adds it to the pull
   request.

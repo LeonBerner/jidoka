@@ -1,7 +1,6 @@
 # Jidoka skills
 
-Skills that make a coding agent work like a careful engineer. Jidoka's agents use them, and you
-can install them in your own harness without Jidoka.
+Skills that make a coding agent work like a careful engineer. Jidoka's agents use them.
 
 ## What's inside
 
@@ -25,23 +24,6 @@ environment says what recording means: an interactive session asks you, and a he
 the choice down. At the end, the agent reports the playbook it followed and why, the principles
 that changed a decision, and the checks it ran. Your environment says where that report goes.
 
-## Install
-
-**Claude Code:**
-
-```text
-/plugin marketplace add LeonBerner/jidoka
-/plugin install jidoka@jidoka
-```
-
-Then start a task with `/jidoka:core`, or let the agent pick it up from its description.
-
-**Cursor:** add `https://github.com/LeonBerner/jidoka` as a plugin marketplace and install
-`jidoka`.
-
-**Any other harness:** copy the folders here into the harness's skills folder, or tell the agent
-to read `core/SKILL.md` first.
-
 ## Layout
 
 ```text
@@ -50,8 +32,8 @@ to read `core/SKILL.md` first.
 <skill>/references/**/*.md  files the skill opens only when it needs them
 ```
 
-Every link between files is relative and stays inside this folder, so the folder works wherever
-it is installed. The Jidoka repository's tests check that, and that no skill depends on Jidoka.
+Every link between files is relative and stays inside this folder, so the links still work in a
+factory. `go test ./internal/archtest` checks that.
 
 `embed.go` puts the skill folders inside the `jidoka` binary, which installs them in every
 factory it sets up and checks them each time the factory loads.
