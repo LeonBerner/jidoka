@@ -1,7 +1,6 @@
 package dockerrunner
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"crypto/sha256"
@@ -25,7 +24,6 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/githubapp"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
@@ -36,9 +34,6 @@ const (
 	cleanupTimeout        = 30 * time.Second
 	runtimeCheckTimeout   = 30 * time.Second
 	probeTimeout          = 30 * time.Second
-	defaultTailInterval   = 100 * time.Millisecond
-	maxResultBytes        = 1<<20 + 3*runnerv1.MaxPatchBytes
-	maxEventLineBytes     = 1 << 20
 	maxDiagnosticBytes    = 4096
 	defaultNonRootUID     = 1000
 	defaultNonRootGID     = 1000
@@ -104,7 +99,6 @@ type Connector struct {
 	hostEnv        func() []string
 	goos           string
 	user           func() (string, int, int)
-	tailInterval   time.Duration
 	setupAllowance time.Duration
 	cancelGrace    time.Duration
 }
@@ -154,7 +148,7 @@ func (c Connector) command(ctx context.Context, env []string, limit int, args ..
 		cmd.Env = env
 	}
 	var out bytes.Buffer
-	cmd.Stdout = &limitedWriter{writer: &out, remaining: limit}
+	cmd.Stdout = &runner.LimitedWriter{Writer: &out, Remaining: limit}
 	var stderr cappedBuffer
 	stderr.limit = maxDiagnosticBytes
 	cmd.Stderr = &stderr
@@ -431,16 +425,6 @@ func mergeEnv(base []string, overrides map[string]string) []string {
 	return env
 }
 
-func stateFor(ctx context.Context) runner.State {
-	switch {
-	case errors.Is(ctx.Err(), context.Canceled):
-		return runner.StateCancelled
-	case errors.Is(ctx.Err(), context.DeadlineExceeded):
-		return runner.StateTimedOut
-	}
-	return runner.StateFailed
-}
-
 // runTimeout is how long a run's steps may take together.
 func runTimeout(request runnerv1.RunRequest) time.Duration {
 	if timeout := time.Duration(request.TimeoutMillis) * time.Millisecond; timeout > 0 {
@@ -455,7 +439,7 @@ func runTimeout(request runnerv1.RunRequest) time.Duration {
 // run with Warm starts from a copy of its warm workspace.
 func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dataDirectory string) runner.RunResult {
 	failure := func(err error) runner.RunResult {
-		return runner.RunResult{State: stateFor(ctx), Error: err.Error()}
+		return runner.RunResult{State: runner.EndedState(ctx), Error: err.Error()}
 	}
 	if !runnerv1.ValidRunID(request.RunID) {
 		return failure(fmt.Errorf("invalid run ID %q", request.RunID))
@@ -465,10 +449,8 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 		return failure(err)
 	}
 	timeout := runTimeout(request)
-	// A container cannot ask the control plane for a new GitHub App token
-	// between steps, so the token it starts with must last the whole run.
-	if runner.ExpiringToken(request) && timeout > githubapp.TokenLifetime {
-		return failure(fmt.Errorf("the run timeout of %s is longer than the one GitHub App token a Docker run keeps, which lasts %s; set the pipeline's timeout or run_timeout to %s or less", timeout, githubapp.TokenLifetime, githubapp.TokenLifetime))
+	if err := runner.CheckTokenLasts(request, timeout, "a Docker run"); err != nil {
+		return failure(err)
 	}
 	token, err := runner.RunToken(request, c.getEnv("GH_TOKEN"))
 	if err != nil {
@@ -511,7 +493,7 @@ func (c Connector) startWarm(ctx context.Context, request runnerv1.RunRequest, t
 func (c Connector) runSetup(ctx context.Context, root string, setup runnerv1.RunRequest) runner.RunResult {
 	dirs, user, err := c.prepareRunDirs(root)
 	if err != nil {
-		return runner.RunResult{State: stateFor(ctx), Error: err.Error()}
+		return runner.RunResult{State: runner.EndedState(ctx), Error: err.Error()}
 	}
 	bare := c
 	bare.Env = nil
@@ -532,7 +514,7 @@ func (c Connector) owner() *syscall.Credential {
 // its environment, and streams its events to dataDirectory/runs/<id>.
 func (c Connector) run(ctx context.Context, request runnerv1.RunRequest, dirs RunDirs, user, token, warm, dataDirectory string) runner.RunResult {
 	failure := func(err error) runner.RunResult {
-		return runner.RunResult{State: stateFor(ctx), Error: err.Error()}
+		return runner.RunResult{State: runner.EndedState(ctx), Error: err.Error()}
 	}
 	timeout := runTimeout(request)
 	exchangeRoot, err := os.OpenRoot(dirs.Exchange)
@@ -574,9 +556,16 @@ func (c Connector) run(ctx context.Context, request runnerv1.RunRequest, dirs Ru
 	}
 	args, cmdEnv := runConnector.BuildRunArgs(containerName, dirs, token, user, warm)
 
-	relEvents := path.Join("runtime", "runs", request.RunID, "events.jsonl")
-	dstEvents := filepath.Join(dataDirectory, "runs", request.RunID, "events.jsonl")
-	stopTail := c.startEventTailer(exchangeRoot, relEvents, dstEvents)
+	// Activity is a display aid, so a spool that cannot open never fails the run.
+	stopTail := func() {}
+	if spool, err := runner.OpenSpool(filepath.Join(dataDirectory, "runs", request.RunID, "events.jsonl")); err == nil {
+		defer spool.Close()
+		events := path.Join("runtime", "runs", request.RunID, "events.jsonl")
+		stopTail = runner.TailLines(func() (*os.File, error) {
+			file, _, err := openRegularFileInRoot(exchangeRoot, events)
+			return file, err
+		}, spool)
+	}
 
 	proc, err := c.startRun(cmdEnv, args...)
 	if err != nil {
@@ -619,7 +608,7 @@ func (c Connector) run(ctx context.Context, request runnerv1.RunRequest, dirs Ru
 		if rmErr != nil {
 			errText = strings.TrimSpace(errText + " " + rmErr.Error())
 		}
-		return runner.RunResult{State: stateFor(runCtx), Error: errText}
+		return runner.RunResult{State: runner.EndedState(runCtx), Error: errText}
 	}
 
 	stopTail()
@@ -643,7 +632,7 @@ func (c Connector) run(ctx context.Context, request runnerv1.RunRequest, dirs Ru
 	if rmErr != nil {
 		parts = append(parts, rmErr.Error())
 	}
-	return runner.RunResult{State: stateFor(runCtx), Error: strings.Join(parts, ": ")}
+	return runner.RunResult{State: runner.EndedState(runCtx), Error: strings.Join(parts, ": ")}
 }
 
 func (c Connector) prepareRunDirs(root string) (RunDirs, string, error) {
@@ -797,11 +786,11 @@ func readResultFile(exchangeRoot *os.Root, relPath string) (runner.RunResult, er
 		return runner.RunResult{}, err
 	}
 	defer file.Close()
-	body, err := io.ReadAll(io.LimitReader(file, maxResultBytes+1))
+	body, err := io.ReadAll(io.LimitReader(file, runner.MaxResultBytes+1))
 	if err != nil {
 		return runner.RunResult{}, err
 	}
-	if len(body) > maxResultBytes {
+	if len(body) > runner.MaxResultBytes {
 		return runner.RunResult{}, errors.New("sandbox result exceeds size limit")
 	}
 	var result runner.RunResult
@@ -809,162 +798,6 @@ func readResultFile(exchangeRoot *os.Root, relPath string) (runner.RunResult, er
 		return runner.RunResult{}, err
 	}
 	return result, nil
-}
-
-// startEventTailer tails complete JSONL lines from relSrc inside exchangeRoot
-// and appends them to dst while the container runs. Calling the returned stop
-// function stops the background ticker and performs one final drain before
-// returning.
-func (c Connector) startEventTailer(exchangeRoot *os.Root, relSrc, dst string) func() {
-	interval := c.tailInterval
-	if interval <= 0 {
-		interval = defaultTailInterval
-	}
-	stopCh := make(chan struct{})
-	doneCh := make(chan struct{})
-	var offset, written int64
-	drain := func() {
-		forwardEvents(exchangeRoot, relSrc, dst, &offset, &written)
-	}
-	go func() {
-		defer close(doneCh)
-		ticker := time.NewTicker(interval)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-stopCh:
-				drain()
-				return
-			case <-ticker.C:
-				drain()
-			}
-		}
-	}()
-	var once sync.Once
-	return func() {
-		once.Do(func() {
-			close(stopCh)
-			<-doneCh
-		})
-	}
-}
-
-func forwardEvents(exchangeRoot *os.Root, relSrc, dst string, offset, written *int64) {
-	forwardEventsWithLimit(exchangeRoot, relSrc, dst, offset, written, runner.MaxEventLogBytes, maxEventLineBytes)
-}
-
-func forwardEventsWithLimit(exchangeRoot *os.Root, relSrc, dst string, offset, written *int64, maxBytes, maxLine int64) {
-	if *written >= maxBytes {
-		return
-	}
-	file, info, err := openRegularFileInRoot(exchangeRoot, relSrc)
-	if err != nil {
-		return
-	}
-	defer file.Close()
-	if info.Size() <= *offset {
-		return
-	}
-	if _, err := file.Seek(*offset, io.SeekStart); err != nil {
-		return
-	}
-	remaining := maxBytes - *written
-	limited := io.LimitReader(file, remaining+1)
-	reader := bufio.NewReaderSize(limited, 64<<10)
-	var batch bytes.Buffer
-	nextOffset := *offset
-	nextWritten := *written
-	capped := false
-	for {
-		lineBudget := maxBytes - nextWritten
-		if lineBudget <= 0 {
-			capped = true
-			break
-		}
-		if maxLine > 0 && lineBudget > maxLine {
-			lineBudget = maxLine
-		}
-		line, complete, exceeded := readBoundedLine(reader, lineBudget)
-		if exceeded {
-			capped = true
-			break
-		}
-		if !complete {
-			// Incomplete trailing line or EOF: retry on the next tick.
-			break
-		}
-		if !json.Valid(line) {
-			nextOffset += int64(len(line))
-			continue
-		}
-		if nextWritten+int64(len(line)) > maxBytes {
-			capped = true
-			break
-		}
-		batch.Write(line)
-		nextOffset += int64(len(line))
-		nextWritten += int64(len(line))
-		if nextWritten >= maxBytes {
-			capped = true
-			break
-		}
-	}
-	if batch.Len() == 0 {
-		*offset = nextOffset
-		if capped {
-			*written = maxBytes
-		}
-		return
-	}
-	if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
-		return
-	}
-	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
-	if err != nil {
-		return
-	}
-	n, writeErr := out.Write(batch.Bytes())
-	closeErr := out.Close()
-	if writeErr == nil && closeErr == nil && n == batch.Len() {
-		*offset = nextOffset
-		if capped {
-			*written = maxBytes
-		} else {
-			*written = nextWritten
-		}
-	}
-}
-
-func readBoundedLine(r *bufio.Reader, maxLen int64) (line []byte, complete bool, exceeded bool) {
-	for {
-		frag, err := r.ReadSlice('\n')
-		if int64(len(line))+int64(len(frag)) > maxLen {
-			return nil, false, true
-		}
-		line = append(line, frag...)
-		switch {
-		case err == nil:
-			return line, true, false
-		case errors.Is(err, bufio.ErrBufferFull):
-			continue
-		default:
-			return line, false, false
-		}
-	}
-}
-
-type limitedWriter struct {
-	writer    io.Writer
-	remaining int
-}
-
-func (w *limitedWriter) Write(p []byte) (int, error) {
-	if len(p) > w.remaining {
-		return 0, errors.New("docker output limit exceeded")
-	}
-	n, err := w.writer.Write(p)
-	w.remaining -= n
-	return n, err
 }
 
 type cappedBuffer struct {

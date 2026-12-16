@@ -16,7 +16,6 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/githubapp"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
@@ -29,12 +28,11 @@ const (
 	killAttempts   = 3
 	// reattachLimit is how long a broken process stream is retried before the
 	// run fails.
-	reattachLimit  = 2 * time.Minute
-	maxResultBytes = 1<<20 + 3*runnerv1.MaxPatchBytes
-	maxStderrTail  = 4 << 10
-	managedByKey   = "jidoka.managed-by"
-	runnerIDKey    = "jidoka.runner-id"
-	runIDKey       = "jidoka.run-id"
+	reattachLimit = 2 * time.Minute
+	maxStderrTail = 4 << 10
+	managedByKey  = "jidoka.managed-by"
+	runnerIDKey   = "jidoka.runner-id"
+	runIDKey      = "jidoka.run-id"
 )
 
 // Connector runs each run in its own E2B sandbox and kills the sandbox
@@ -68,7 +66,7 @@ func (c Connector) api() api { return api{url: c.Config.APIURL, key: c.APIKey} }
 // dataDirectory/runs/<id>/events.jsonl as they happen.
 func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dataDirectory string) runner.RunResult {
 	failure := func(err error) runner.RunResult {
-		return runner.RunResult{State: stateFor(ctx), Error: err.Error()}
+		return runner.RunResult{State: runner.EndedState(ctx), Error: err.Error()}
 	}
 	if !runnerv1.ValidRunID(request.RunID) {
 		return failure(fmt.Errorf("invalid run ID %q", request.RunID))
@@ -77,10 +75,8 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 	if timeout <= 0 {
 		timeout = time.Hour
 	}
-	// A sandbox cannot ask the control plane for a new GitHub App token
-	// between steps, so the token it starts with must last the whole run.
-	if runner.ExpiringToken(request) && timeout > githubapp.TokenLifetime {
-		return failure(fmt.Errorf("the run timeout of %s is longer than the one GitHub App token an E2B run keeps, which lasts %s; set the pipeline's timeout or run_timeout to %s or less", timeout, githubapp.TokenLifetime, githubapp.TokenLifetime))
+	if err := runner.CheckTokenLasts(request, timeout, "an E2B run"); err != nil {
+		return failure(err)
 	}
 	token, err := runner.RunToken(request, os.Getenv(config.GitHubTokenEnv))
 	if err != nil {
@@ -205,7 +201,7 @@ type sandboxRun struct {
 	envd
 	request  runnerv1.RunRequest
 	lifetime time.Duration
-	spool    *spool
+	spool    *runner.Spool
 	stderr   []byte
 }
 
@@ -221,10 +217,10 @@ func (r *sandboxRun) execute(ctx context.Context, environment map[string]string,
 	if err := r.upload(ctx, Directory+"/request.json", body); err != nil {
 		return interrupted(ctx, r.lifetime, fmt.Errorf("copy the run request into the sandbox: %w", err))
 	}
-	if r.spool, err = openSpool(filepath.Join(dataDirectory, "runs", r.request.RunID, "events.jsonl")); err != nil {
+	if r.spool, err = runner.OpenSpool(filepath.Join(dataDirectory, "runs", r.request.RunID, "events.jsonl")); err != nil {
 		return interrupted(ctx, r.lifetime, err)
 	}
-	defer r.spool.close()
+	defer r.spool.Close()
 	stream, err := r.start(ctx, processConfig{Cmd: "jidoka", Args: []string{"inside", "e2b"}, Envs: environment, Cwd: Directory}, r.request.RunID)
 	if err != nil {
 		return interrupted(ctx, r.lifetime, fmt.Errorf("start jidoka inside e2b: %w", err))
@@ -233,11 +229,11 @@ func (r *sandboxRun) execute(ctx context.Context, environment map[string]string,
 	if err != nil {
 		return interrupted(ctx, r.lifetime, err)
 	}
-	if r.spool.behind {
+	if r.spool.Behind() {
 		r.catchUp(ctx)
 	}
 	var result runner.RunResult
-	if body, err = r.download(ctx, Directory+"/result.json", maxResultBytes); err == nil {
+	if body, err = r.download(ctx, Directory+"/result.json", runner.MaxResultBytes); err == nil {
 		err = json.Unmarshal(body, &result)
 	}
 	if err != nil {
@@ -265,7 +261,7 @@ func (r *sandboxRun) follow(ctx context.Context, stream *processStream) (*proces
 		case errors.As(err, &failed):
 			return nil, fmt.Errorf("jidoka inside e2b: %w", err)
 		}
-		r.spool.restart()
+		r.spool.Restart()
 		if stream, err = r.reattach(ctx); err != nil {
 			return nil, err
 		}
@@ -282,7 +278,7 @@ func (r *sandboxRun) read(stream *processStream) (*processEnd, error) {
 		case err != nil:
 			return nil, err
 		case event.Data != nil:
-			r.spool.write(event.Data.Stdout)
+			_, _ = r.spool.Write(event.Data.Stdout)
 			r.stderr = append(r.stderr, event.Data.Stderr...)
 			if len(r.stderr) > maxStderrTail {
 				r.stderr = r.stderr[len(r.stderr)-maxStderrTail:]
@@ -316,8 +312,8 @@ func (r *sandboxRun) reattach(ctx context.Context) (*processStream, error) {
 // catchUp spools the events the stream lost from the event log in the
 // sandbox. A failed read leaves the spool behind for the next one.
 func (r *sandboxRun) catchUp(ctx context.Context) {
-	if log, err := r.download(ctx, Directory+"/runtime/runs/"+r.request.RunID+"/events.jsonl", runner.MaxEventLogBytes+maxEventLineBytes); err == nil {
-		r.spool.catchUp(log)
+	if log, err := r.download(ctx, Directory+"/runtime/runs/"+r.request.RunID+"/events.jsonl", runner.MaxEventLogBytes+runner.MaxEventLineBytes); err == nil {
+		r.spool.CatchUp(log)
 	}
 }
 
@@ -337,23 +333,13 @@ func (r *sandboxRun) noResult(err error, end *processEnd) error {
 // interrupted is the result of a run that stopped with err, or that ctx
 // cancelled or timed out.
 func interrupted(ctx context.Context, lifetime time.Duration, err error) runner.RunResult {
-	switch state := stateFor(ctx); state {
+	switch state := runner.EndedState(ctx); state {
 	case runner.StateCancelled:
 		return runner.RunResult{State: state, Error: "run cancelled"}
 	case runner.StateTimedOut:
 		return runner.RunResult{State: state, Error: fmt.Sprintf("the E2B run exceeded its timeout of %s", lifetime)}
 	}
 	return runner.RunResult{State: runner.StateFailed, Error: err.Error()}
-}
-
-func stateFor(ctx context.Context) runner.State {
-	switch {
-	case errors.Is(ctx.Err(), context.Canceled):
-		return runner.StateCancelled
-	case errors.Is(ctx.Err(), context.DeadlineExceeded):
-		return runner.StateTimedOut
-	}
-	return runner.StateFailed
 }
 
 // withCleanup adds a failed cleanup to the result's error.

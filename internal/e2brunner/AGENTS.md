@@ -29,10 +29,9 @@ Runs each run in its own E2B sandbox, a Firecracker microVM that E2B hosts. See
   The ID covers the host name, since every machine on an E2B team sees the same sandboxes.
 - `allowed_hosts` becomes the sandbox's network rule: deny `0.0.0.0/0`, allow the hosts
   (`TestAllowedHostsAreASandboxsOnlyWayOut`).
-- The spool holds only whole JSON lines whose sequence follows the last one, within
-  `maxEventLineBytes` and `runner.MaxEventLogBytes`, because the control plane refuses a gap for
-  good (`spool_test.go`). A stream that breaks off is connected again by the process's tag, and
-  the events it lost are read from the event log in the sandbox
+- The process's stdout reaches the spool through `runner.Spool`
+  ([internal/runner](../runner/AGENTS.md)). A stream that breaks off is connected again by the
+  process's tag, and the events it lost are read from the event log in the sandbox
   (`TestABrokenStreamIsConnectedAgain`).
 - An error that ends the process stream fails the run with its code and message
   (`TestAnErrorThatEndsTheProcessStreamFailsTheRun`).

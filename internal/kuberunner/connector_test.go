@@ -408,87 +408,37 @@ func TestARunLongerThanItsAppTokenStartsNothing(t *testing.T) {
 	}
 }
 
-func TestConnectorTailsEventsWhileJobRuns(t *testing.T) {
-	line1 := "{\"sequence\":1,\"type\":\"step.started\",\"message\":\"name=build\"}\n"
-	line2Part1 := "{\"sequence\":2,\"type\":\"process.output\""
-	line2Part2 := ",\"stream\":\"stdout\",\"encoding\":\"base64\",\"data\":\"aGkK\"}\n"
-	line3 := "{\"sequence\":3,\"type\":\"step.started\",\"message\":\"name=test\"}\n"
-	line4 := "{\"sequence\":4,\"type\":\"run.completed\"}\n"
-
+// A step can write into its own event log. Only the event that follows the
+// last one kept reaches the spool, since the control plane refuses a gap for
+// good and the runner SDK stops at a line that is not JSON.
+func TestOnlyTheNextEventReachesTheSpool(t *testing.T) {
+	first := "{\"sequence\":1,\"type\":\"step.started\",\"message\":\"name=build\"}\n"
+	second := "{\"sequence\":2,\"type\":\"step.started\",\"message\":\"name=test\"}\n"
+	remote := first + "written by a step\n" + "{\"sequence\":9,\"type\":\"step.started\"}\n" + second
 	dataDir := t.TempDir()
-	localEvents := filepath.Join(dataDir, "runs", fixtureRun, "events.jsonl")
-	remoteContent := line1 + line2Part1
 	deleted := false
-	waits := 0
-	var seenLive1, seenLive2 string
-
 	c := Connector{Config: configuration()}
-	fakeCluster(&c, &deleted, true, func(context.Context) error {
-		waits++
-		switch waits {
-		case 1:
-			return errors.New("still running")
-		case 2:
-			body, _ := os.ReadFile(localEvents)
-			seenLive1 = string(body)
-			remoteContent += line2Part2 + line3
-			return errors.New("still running")
-		default:
-			body, _ := os.ReadFile(localEvents)
-			seenLive2 = string(body)
-			remoteContent += line4
-			return nil
-		}
-	})
+	fakeCluster(&c, &deleted, true, func(context.Context) error { return nil })
 	base := c.run
-	var tailOffsets []string
 	c.run = func(ctx context.Context, input io.Reader, limit int, args ...string) ([]byte, error) {
-		line := strings.Join(args, " ")
-		if strings.Contains(line, "-- tail -c +") {
-			offsetArg := args[len(args)-2]
-			tailOffsets = append(tailOffsets, offsetArg)
+		if strings.Contains(strings.Join(args, " "), "-- tail -c +") {
 			var start int
-			if _, err := fmt.Sscanf(offsetArg, "+%d", &start); err != nil || start < 1 {
-				return nil, fmt.Errorf("bad offset %q", offsetArg)
+			if _, err := fmt.Sscanf(args[len(args)-2], "+%d", &start); err != nil || start < 1 {
+				return nil, fmt.Errorf("bad offset %q", args[len(args)-2])
 			}
-			if start-1 >= len(remoteContent) {
-				return nil, nil
-			}
-			out := []byte(remoteContent[start-1:])
-			if len(out) > limit {
-				return nil, errOutputLimit
-			}
-			return out, nil
+			return []byte(remote[min(start-1, len(remote)):]), nil
 		}
 		return base(ctx, input, limit, args...)
 	}
-
-	result := c.Execute(t.Context(), fixtureRequest(), dataDir)
-	if result.State != runner.StateSucceeded || !deleted {
-		t.Fatalf("result = %+v, deleted = %v", result, deleted)
+	if result := c.Execute(t.Context(), fixtureRequest(), dataDir); result.State != runner.StateSucceeded {
+		t.Fatalf("result = %+v", result)
 	}
-	if seenLive1 != line1 {
-		t.Fatalf("live events after poll 1 = %q, want %q", seenLive1, line1)
-	}
-	wantLive2 := line1 + line2Part1 + line2Part2 + line3
-	if seenLive2 != wantLive2 {
-		t.Fatalf("live events after poll 2 = %q, want %q", seenLive2, wantLive2)
-	}
-	finalBody, err := os.ReadFile(localEvents)
+	body, err := os.ReadFile(filepath.Join(dataDir, "runs", fixtureRun, "events.jsonl"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantFinal := wantLive2 + line4
-	if string(finalBody) != wantFinal {
-		t.Fatalf("final events = %q, want %q", string(finalBody), wantFinal)
-	}
-	wantOffsets := []string{
-		"+1",
-		fmt.Sprintf("+%d", len(line1)+1),
-		fmt.Sprintf("+%d", len(wantLive2)+1),
-	}
-	if strings.Join(tailOffsets, ",") != strings.Join(wantOffsets, ",") {
-		t.Fatalf("tail offsets = %v, want %v", tailOffsets, wantOffsets)
+	if string(body) != first+second {
+		t.Fatalf("spool = %q, want %q", body, first+second)
 	}
 }
 
@@ -558,7 +508,7 @@ func TestEventTailerIgnoresTransientErrorsAndRespectsMaxLog(t *testing.T) {
 	limited := Connector{Config: configuration(), run: func(_ context.Context, _ io.Reader, limit int, _ ...string) ([]byte, error) {
 		calls++
 		if limit < len(line1) {
-			return nil, errOutputLimit
+			return nil, runner.ErrOutputLimit
 		}
 		return []byte(line1), nil
 	}}
@@ -591,7 +541,7 @@ func TestEventTailerStopsWhenRemoteExceedsLimit(t *testing.T) {
 			}
 			out := []byte(remoteContent[start-1:])
 			if len(out) > limit {
-				return nil, errOutputLimit
+				return nil, runner.ErrOutputLimit
 			}
 			return out, nil
 		}}
@@ -645,8 +595,8 @@ func TestEventTailerStopsWhenRemoteExceedsLimit(t *testing.T) {
 
 				c := Connector{Config: configuration()}
 				_, err := c.command(t.Context(), nil, 16, "exec", "test-pod", "-c", "agent", "--", "tail", "-c", "+1", "/exchange/runtime/runs/x/events.jsonl")
-				if !errors.Is(err, errOutputLimit) {
-					t.Fatalf("command error = %v, want errOutputLimit", err)
+				if !errors.Is(err, runner.ErrOutputLimit) {
+					t.Fatalf("command error = %v, want runner.ErrOutputLimit", err)
 				}
 
 				// Reset call log and verify eventTailer stops after one overflow.
@@ -668,92 +618,4 @@ func TestEventTailerStopsWhenRemoteExceedsLimit(t *testing.T) {
 			})
 		}
 	})
-}
-
-func TestExecutePassesGateStepAndReturnsWaitingResultUnchanged(t *testing.T) {
-	wantGate := &runnerv1.Gate{
-		Message:       "Promote to production?",
-		TimeoutMillis: (24 * time.Hour).Milliseconds(),
-		Details:       "smoke.md",
-	}
-	wantCP := &runnerv1.Checkpoint{
-		FailedStep:   "approve-prod",
-		HeadSHA:      "1111111111111111111111111111111111111111",
-		BaseRef:      "origin/HEAD",
-		BaseSHA:      "0000000000000000000000000000000000000000",
-		Patch:        []byte("patch-bytes"),
-		Worktree:     []byte("worktree-bytes"),
-		ControlFiles: map[string]string{"smoke.md": "all smoke tests passed\n"},
-	}
-	wantResult := runner.RunResult{
-		State:       runner.StateWaiting,
-		GateStep:    "approve-prod",
-		GateDetails: "all smoke tests passed",
-		Checkpoint:  wantCP,
-		Triggers: []runnerv1.TriggerRequest{
-			{Step: "notify", Pipeline: "audit", Vars: map[string]string{"env": "staging"}},
-		},
-		Stages: []runnerv1.StageResult{
-			{Name: "staging", Kind: "step", State: string(runner.StateSucceeded)},
-			{Name: "notify", Kind: "trigger", State: string(runner.StateSucceeded)},
-			{Name: "approve-prod", Kind: "gate", State: runnerv1.StageWaiting},
-			{Name: "prod", Kind: "step", State: runnerv1.StageSkipped},
-		},
-	}
-
-	c := Connector{Config: configuration()}
-	deleted := false
-	fakeCluster(&c, &deleted, true, func(context.Context) error { return nil })
-	base := c.run
-	var gotRequest runnerv1.RunRequest
-	c.run = func(ctx context.Context, input io.Reader, limit int, args ...string) ([]byte, error) {
-		line := strings.Join(args, " ")
-		switch {
-		case strings.Contains(line, "inside receive"):
-			body, err := io.ReadAll(input)
-			if err != nil {
-				return nil, err
-			}
-			if err := json.Unmarshal(body, &gotRequest); err != nil {
-				return nil, err
-			}
-			return nil, nil
-		case strings.Contains(line, "cat /exchange/result.json"):
-			return json.Marshal(wantResult)
-		default:
-			return base(ctx, input, limit, args...)
-		}
-	}
-
-	req := fixtureRequest()
-	req.ParentJobID = "j_parent_kube"
-	req.Steps = []runnerv1.Step{
-		{Name: "staging", Run: "deploy.sh staging"},
-		{Name: "notify", Trigger: &runnerv1.Trigger{Pipeline: "audit", Vars: map[string]string{"env": "staging"}}},
-		{Name: "approve-prod", Gate: wantGate},
-		{Name: "prod", Run: "deploy.sh prod"},
-	}
-
-	result := c.Execute(t.Context(), req, t.TempDir())
-	if !deleted {
-		t.Fatal("expected Kubernetes Job to be deleted")
-	}
-	if gotRequest.ParentJobID != "j_parent_kube" {
-		t.Fatalf("sandbox received ParentJobID = %q, want j_parent_kube", gotRequest.ParentJobID)
-	}
-	if len(gotRequest.Steps) != 4 || gotRequest.Steps[1].Trigger == nil || gotRequest.Steps[1].Trigger.Pipeline != "audit" || gotRequest.Steps[1].Trigger.Vars["env"] != "staging" {
-		t.Fatalf("sandbox received trigger step = %+v", gotRequest.Steps)
-	}
-	if gotRequest.Steps[2].Gate == nil || *gotRequest.Steps[2].Gate != *wantGate {
-		t.Fatalf("sandbox received steps = %+v, want gate %+v", gotRequest.Steps, wantGate)
-	}
-	if result.State != runner.StateWaiting || result.GateStep != "approve-prod" || result.GateDetails != "all smoke tests passed" {
-		t.Fatalf("result = %+v", result)
-	}
-	if len(result.Triggers) != 1 || result.Triggers[0].Step != "notify" || result.Triggers[0].Pipeline != "audit" || result.Triggers[0].Vars["env"] != "staging" {
-		t.Fatalf("result.Triggers = %+v", result.Triggers)
-	}
-	if result.Checkpoint == nil || result.Checkpoint.BaseSHA != wantCP.BaseSHA || result.Checkpoint.ControlFiles["smoke.md"] != "all smoke tests passed\n" {
-		t.Fatalf("result.Checkpoint = %+v", result.Checkpoint)
-	}
 }

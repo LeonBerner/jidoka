@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -17,7 +16,6 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/githubapp"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
@@ -45,7 +43,7 @@ func (c Connector) command(ctx context.Context, input io.Reader, limit int, args
 	cmd := exec.CommandContext(ctx, "kubectl", append(flags, args...)...)
 	cmd.Stdin = input
 	var out bytes.Buffer
-	limited := &limitedWriter{writer: &out, remaining: limit}
+	limited := &runner.LimitedWriter{Writer: &out, Remaining: limit}
 	cmd.Stdout = limited
 	var diagnostics commandDiagnostics
 	cmd.Stderr = &diagnostics
@@ -53,8 +51,8 @@ func (c Connector) command(ctx context.Context, input io.Reader, limit int, args
 		if ctx.Err() != nil {
 			return nil, fmt.Errorf("kubernetes command interrupted: %w", ctx.Err())
 		}
-		if limited.exceeded {
-			return nil, errOutputLimit
+		if limited.Exceeded {
+			return nil, runner.ErrOutputLimit
 		}
 		return nil, diagnostics.failure(err)
 	}
@@ -85,21 +83,11 @@ func objectName(prefix, value string) string {
 	return prefix + hex.EncodeToString(sum[:12])
 }
 
-func stateFor(ctx context.Context) runner.State {
-	switch {
-	case errors.Is(ctx.Err(), context.Canceled):
-		return runner.StateCancelled
-	case errors.Is(ctx.Err(), context.DeadlineExceeded):
-		return runner.StateTimedOut
-	}
-	return runner.StateFailed
-}
-
 // Execute runs one request in its own Job and removes the Job afterwards.
 // Cancelling ctx stops the run.
 func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dataDirectory string) runner.RunResult {
 	failure := func(err error) runner.RunResult {
-		return runner.RunResult{State: stateFor(ctx), Error: err.Error()}
+		return runner.RunResult{State: runner.EndedState(ctx), Error: err.Error()}
 	}
 	if !runnerv1.ValidRunID(request.RunID) {
 		return failure(fmt.Errorf("invalid run ID %q", request.RunID))
@@ -111,17 +99,15 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 		return failure(err)
 	}
 	timeout := time.Duration(request.TimeoutMillis) * time.Millisecond
-	// The pod cannot ask for a new GitHub token, unlike a local runner between
-	// steps, so the token it starts with must last the whole run.
-	if runner.ExpiringToken(request) && timeout > githubapp.TokenLifetime {
-		return failure(fmt.Errorf("the run timeout of %s is longer than the one GitHub App token a Kubernetes run keeps, which lasts %s; set the pipeline's timeout or run_timeout to %s or less", timeout, githubapp.TokenLifetime, githubapp.TokenLifetime))
+	if err := runner.CheckTokenLasts(request, timeout, "a Kubernetes run"); err != nil {
+		return failure(err)
 	}
 	runContext, cancel := context.WithTimeout(ctx, timeout+setupAllowance)
 	defer cancel()
 	name := objectName("run-", request.RunID)
 	result, err := c.runJob(runContext, name, request, timeout, dataDirectory)
 	if err != nil {
-		result = runner.RunResult{State: stateFor(runContext), Error: err.Error()}
+		result = runner.RunResult{State: runner.EndedState(runContext), Error: err.Error()}
 	}
 	if err := c.deleteJob(name); err != nil {
 		result.Error = strings.TrimSpace(result.Error + " " + err.Error())
@@ -158,11 +144,11 @@ func (c Connector) runJob(ctx context.Context, name string, request runnerv1.Run
 		return result, fmt.Errorf("%w%s", err, c.prepareLog(ctx, pod))
 	}
 	events := c.newEventTailer(pod, request.RunID, dataDirectory)
+	defer events.close()
 	if err = c.awaitResult(ctx, pod, events); err != nil {
 		return result, fmt.Errorf("%w%s", err, c.prepareLog(ctx, pod))
 	}
-	// The result carries a saved patch and optional failure checkpoint, base64 in JSON, besides the rest.
-	body, err = c.command(ctx, nil, 1<<20+3*runnerv1.MaxPatchBytes, "exec", pod, "-c", "agent", "--", "cat", "/exchange/result.json")
+	body, err = c.command(ctx, nil, runner.MaxResultBytes, "exec", pod, "-c", "agent", "--", "cat", "/exchange/result.json")
 	if err != nil {
 		return result, err
 	}
@@ -173,14 +159,14 @@ func (c Connector) runJob(ctx context.Context, name string, request runnerv1.Run
 	return result, nil
 }
 
-// eventTailer copies new complete lines from the sandbox's event log into the
-// runner's spool, where the daemon forwards them to the control plane.
-// Activity is a display aid, so a copy failure never stops or fails the run.
+// eventTailer copies what the sandbox's event log gains into the runner's
+// spool, where the daemon forwards it to the control plane. Activity is a
+// display aid, so a copy failure never stops or fails the run.
 type eventTailer struct {
 	connector Connector
 	pod       string
 	remote    string
-	local     string
+	spool     *runner.Spool
 	offset    int64
 	limit     int64
 }
@@ -189,11 +175,15 @@ func (c Connector) newEventTailer(pod, runID, dataDirectory string) *eventTailer
 	if dataDirectory == "" {
 		return nil
 	}
+	spool, err := runner.OpenSpool(filepath.Join(dataDirectory, "runs", runID, "events.jsonl"))
+	if err != nil {
+		return nil
+	}
 	return &eventTailer{
 		connector: c,
 		pod:       pod,
 		remote:    "/exchange/runtime/runs/" + runID + "/events.jsonl",
-		local:     filepath.Join(dataDirectory, "runs", runID, "events.jsonl"),
+		spool:     spool,
 		limit:     MaxLog,
 	}
 }
@@ -206,32 +196,18 @@ func (t *eventTailer) sync(ctx context.Context) {
 	// tail -c +N is 1-indexed: byte offset 0 is +1.
 	chunk, err := t.connector.command(ctx, nil, remaining, "exec", t.pod, "-c", "agent", "--", "tail", "-c", fmt.Sprintf("+%d", t.offset+1), t.remote)
 	if err != nil {
-		if errors.Is(err, errOutputLimit) {
+		if errors.Is(err, runner.ErrOutputLimit) {
 			t.offset = t.limit
 		}
 		return
 	}
-	if len(chunk) == 0 {
-		return
-	}
-	// Append only complete lines so the daemon's spool never holds a torn write,
-	// and retry any trailing fragment on the next poll.
-	end := bytes.LastIndexByte(chunk, '\n')
-	if end < 0 {
-		return
-	}
-	complete := chunk[:end+1]
-	if err := os.MkdirAll(filepath.Dir(t.local), 0o700); err != nil {
-		return
-	}
-	file, err := os.OpenFile(t.local, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
-	if err != nil {
-		return
-	}
-	n, _ := file.Write(complete)
-	_ = file.Close()
-	if n > 0 {
-		t.offset += int64(n)
+	_, _ = t.spool.Write(chunk)
+	t.offset += int64(len(chunk))
+}
+
+func (t *eventTailer) close() {
+	if t != nil {
+		t.spool.Close()
 	}
 }
 

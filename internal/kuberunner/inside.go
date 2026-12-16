@@ -128,21 +128,3 @@ func Inside(ctx context.Context, exchange, root, home string) error {
 	<-ctx.Done()
 	return nil
 }
-
-var errOutputLimit = errors.New("sandbox output limit exceeded")
-
-type limitedWriter struct {
-	writer    io.Writer
-	remaining int
-	exceeded  bool
-}
-
-func (w *limitedWriter) Write(p []byte) (int, error) {
-	if w.exceeded || len(p) > w.remaining {
-		w.exceeded = true
-		return 0, errOutputLimit
-	}
-	n, e := w.writer.Write(p)
-	w.remaining -= n
-	return n, e
-}

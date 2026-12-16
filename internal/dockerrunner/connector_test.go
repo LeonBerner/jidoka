@@ -326,97 +326,6 @@ func (f *fakeProc) Kill() error {
 }
 func (f *fakeProc) Stderr() string { return f.stderr }
 
-func TestExecuteStreamsEventsLiveWhileContainerRuns(t *testing.T) {
-	dataDir := t.TempDir()
-	release := make(chan struct{})
-	eventWritten := make(chan struct{})
-
-	c := Connector{
-		Config:       fixtureConfig(),
-		getenv:       func(k string) string { return map[string]string{"GH_TOKEN": "tok"}[k] },
-		tailInterval: 10 * time.Millisecond,
-		startContainer: func(_ []string, args ...string) (containerProcess, error) {
-			// Locate host exchange dir from -v <host>:/exchange:rw
-			var exchangeDir string
-			for i := 0; i < len(args)-1; i++ {
-				if args[i] == "-v" && strings.HasSuffix(args[i+1], ":/exchange:rw") {
-					exchangeDir = strings.TrimSuffix(args[i+1], ":/exchange:rw")
-				}
-			}
-			if exchangeDir == "" {
-				return nil, errors.New("missing exchange mount")
-			}
-			return &fakeProc{
-				waitFn: func() error {
-					// Ensure request.json never contains the GitHub token.
-					reqBody, err := os.ReadFile(filepath.Join(exchangeDir, "request.json"))
-					if err != nil {
-						return err
-					}
-					if strings.Contains(string(reqBody), "tok") {
-						return errors.New("token leaked into request.json")
-					}
-					// Write live event while container is still running.
-					evDir := filepath.Join(exchangeDir, "runtime", "runs", fixtureRun)
-					if err := os.MkdirAll(evDir, 0o700); err != nil {
-						return err
-					}
-					evPath := filepath.Join(evDir, "events.jsonl")
-					line1 := `{"sequence":1,"time":"2026-01-01T00:00:00Z","type":"step.started","message":"name=work"}` + "\n"
-					if err := os.WriteFile(evPath, []byte(line1), 0o600); err != nil {
-						return err
-					}
-					close(eventWritten)
-					<-release
-					// Append final event and write result.json before exit.
-					line2 := `{"sequence":2,"time":"2026-01-01T00:00:01Z","type":"run.completed","message":"state=succeeded"}` + "\n"
-					f, err := os.OpenFile(evPath, os.O_WRONLY|os.O_APPEND, 0o600)
-					if err != nil {
-						return err
-					}
-					_, _ = f.WriteString(line2)
-					_ = f.Close()
-					res, _ := json.Marshal(runner.RunResult{State: runner.StateSucceeded})
-					return os.WriteFile(filepath.Join(exchangeDir, "result.json"), res, 0o600)
-				},
-			}, nil
-		},
-	}
-
-	done := make(chan runner.RunResult, 1)
-	go func() {
-		done <- c.Execute(t.Context(), fixtureRequest(), dataDir)
-	}()
-
-	<-eventWritten
-	// Verify event is forwarded to dataDirectory/runs/<runID>/events.jsonl BEFORE container exits!
-	dstEvents := filepath.Join(dataDir, "runs", fixtureRun, "events.jsonl")
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		body, err := os.ReadFile(dstEvents)
-		if err == nil && strings.Contains(string(body), `"step.started"`) {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("live event was not streamed while container ran (err=%v, body=%q)", err, string(body))
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-
-	close(release)
-	result := <-done
-	if result.State != runner.StateSucceeded {
-		t.Fatalf("result = %+v", result)
-	}
-	finalEvents, err := os.ReadFile(dstEvents)
-	if err != nil || !strings.Contains(string(finalEvents), `"run.completed"`) {
-		t.Fatalf("final events = %q, err = %v", string(finalEvents), err)
-	}
-	if _, err := os.Stat(filepath.Join(dataDir, "work", fixtureRun)); !os.IsNotExist(err) {
-		t.Fatalf("per-run work directory was not cleaned up: %v", err)
-	}
-}
-
 func TestExecuteCancellationCallsDockerRmForce(t *testing.T) {
 	for _, rmFails := range []bool{false, true} {
 		t.Run(fmt.Sprintf("rmFails=%v", rmFails), func(t *testing.T) {
@@ -660,7 +569,7 @@ func TestExchangeReadsRejectSymlinksAndFIFOs(t *testing.T) {
 		}
 	})
 
-	t.Run("forwardEvents rejects escaping directory symlink", func(t *testing.T) {
+	t.Run("an event log read rejects an escaping directory symlink", func(t *testing.T) {
 		exchange := t.TempDir()
 		if err := os.Symlink(outside, filepath.Join(exchange, "runtime")); err != nil {
 			t.Fatal(err)
@@ -670,15 +579,12 @@ func TestExchangeReadsRejectSymlinksAndFIFOs(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer root.Close()
-		dst := filepath.Join(t.TempDir(), "events.jsonl")
-		var offset, written int64
-		forwardEvents(root, path.Join("runtime", "runs", fixtureRun, "events.jsonl"), dst, &offset, &written)
-		if _, err := os.Stat(dst); !os.IsNotExist(err) {
-			t.Fatalf("expected no forwarded events for escaping dir symlink, stat err=%v", err)
+		if _, _, err := openRegularFileInRoot(root, path.Join("runtime", "runs", fixtureRun, "events.jsonl")); err == nil {
+			t.Fatal("expected error for escaping dir symlink")
 		}
 	})
 
-	t.Run("forwardEvents rejects escaping file symlink and intra-root symlink", func(t *testing.T) {
+	t.Run("an event log read rejects escaping file symlink and intra-root symlink", func(t *testing.T) {
 		for _, tc := range []struct {
 			name   string
 			target string
@@ -717,17 +623,14 @@ func TestExchangeReadsRejectSymlinksAndFIFOs(t *testing.T) {
 					t.Fatal(err)
 				}
 				defer root.Close()
-				dst := filepath.Join(t.TempDir(), "events.jsonl")
-				var offset, written int64
-				forwardEvents(root, path.Join("runtime", "runs", fixtureRun, "events.jsonl"), dst, &offset, &written)
-				if _, err := os.Stat(dst); !os.IsNotExist(err) {
-					t.Fatalf("expected no forwarded events for %s, stat err=%v", tc.name, err)
+				if _, _, err := openRegularFileInRoot(root, path.Join("runtime", "runs", fixtureRun, "events.jsonl")); err == nil {
+					t.Fatalf("expected error for %s", tc.name)
 				}
 			})
 		}
 	})
 
-	t.Run("forwardEvents rejects FIFO without blocking", func(t *testing.T) {
+	t.Run("an event log read rejects FIFO without blocking", func(t *testing.T) {
 		exchange := t.TempDir()
 		evDir := filepath.Join(exchange, "runtime", "runs", fixtureRun)
 		if err := os.MkdirAll(evDir, 0o700); err != nil {
@@ -741,128 +644,18 @@ func TestExchangeReadsRejectSymlinksAndFIFOs(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer root.Close()
-		dst := filepath.Join(t.TempDir(), "events.jsonl")
-		done := make(chan struct{})
+		done := make(chan error, 1)
 		go func() {
-			var offset, written int64
-			forwardEvents(root, path.Join("runtime", "runs", fixtureRun, "events.jsonl"), dst, &offset, &written)
-			close(done)
+			_, _, err := openRegularFileInRoot(root, path.Join("runtime", "runs", fixtureRun, "events.jsonl"))
+			done <- err
 		}()
 		select {
-		case <-done:
+		case err := <-done:
+			if err == nil {
+				t.Fatal("expected error for FIFO event log")
+			}
 		case <-time.After(2 * time.Second):
-			t.Fatal("forwardEvents blocked on FIFO")
-		}
-		if _, err := os.Stat(dst); !os.IsNotExist(err) {
-			t.Fatalf("expected no forwarded events for FIFO, stat err=%v", err)
-		}
-	})
-}
-
-func TestForwardEventsBoundsOversizedAndNewlineFreeFiles(t *testing.T) {
-	t.Run("newline-free oversized file stops forwarding and saturates cap", func(t *testing.T) {
-		exchange := t.TempDir()
-		evDir := filepath.Join(exchange, "runtime", "runs", fixtureRun)
-		if err := os.MkdirAll(evDir, 0o700); err != nil {
-			t.Fatal(err)
-		}
-		evPath := filepath.Join(evDir, "events.jsonl")
-		// 2 MiB with no newline exceeds maxEventLineBytes (1 MiB).
-		if err := os.WriteFile(evPath, bytes.Repeat([]byte("a"), 2<<20), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		root, err := os.OpenRoot(exchange)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer root.Close()
-
-		dst := filepath.Join(t.TempDir(), "events.jsonl")
-		var offset, written int64
-		rel := path.Join("runtime", "runs", fixtureRun, "events.jsonl")
-		forwardEvents(root, rel, dst, &offset, &written)
-
-		if written != runner.MaxEventLogBytes {
-			t.Fatalf("written = %d, want saturated %d", written, runner.MaxEventLogBytes)
-		}
-		if _, err := os.Stat(dst); !os.IsNotExist(err) {
-			t.Fatalf("expected no output file for newline-free garbage, stat err=%v", err)
-		}
-	})
-
-	t.Run("oversized line saturates cap so later smaller lines cannot bypass it", func(t *testing.T) {
-		exchange := t.TempDir()
-		evDir := filepath.Join(exchange, "runtime", "runs", fixtureRun)
-		if err := os.MkdirAll(evDir, 0o700); err != nil {
-			t.Fatal(err)
-		}
-		evPath := filepath.Join(evDir, "events.jsonl")
-		line1 := `{"sequence":1,"type":"step.started","message":"ok"}` + "\n"                             // 52 bytes
-		line2 := `{"sequence":2,"type":"step.output","message":"` + strings.Repeat("x", 80) + `"}` + "\n" // > 100 bytes
-		line3 := `{"sequence":3,"type":"small"}` + "\n"                                                   // 31 bytes (would fit in 100-52=48)
-		if err := os.WriteFile(evPath, []byte(line1+line2+line3), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		root, err := os.OpenRoot(exchange)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer root.Close()
-
-		dst := filepath.Join(t.TempDir(), "events.jsonl")
-		const maxBytes = int64(100)
-		var offset, written int64
-		rel := path.Join("runtime", "runs", fixtureRun, "events.jsonl")
-		forwardEventsWithLimit(root, rel, dst, &offset, &written, maxBytes, maxEventLineBytes)
-		// Run a second tick to prove line3 does not bypass the saturated cap.
-		forwardEventsWithLimit(root, rel, dst, &offset, &written, maxBytes, maxEventLineBytes)
-
-		if written != maxBytes {
-			t.Fatalf("written = %d, want %d", written, maxBytes)
-		}
-		got, err := os.ReadFile(dst)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if string(got) != line1 {
-			t.Fatalf("forwarded = %q, want only %q", string(got), line1)
-		}
-	})
-
-	t.Run("incomplete trailing line within budget is forwarded once completed", func(t *testing.T) {
-		exchange := t.TempDir()
-		evDir := filepath.Join(exchange, "runtime", "runs", fixtureRun)
-		if err := os.MkdirAll(evDir, 0o700); err != nil {
-			t.Fatal(err)
-		}
-		evPath := filepath.Join(evDir, "events.jsonl")
-		full := `{"sequence":1,"type":"step.started"}` + "\n"
-		if err := os.WriteFile(evPath, []byte(full[:15]), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		root, err := os.OpenRoot(exchange)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer root.Close()
-
-		dst := filepath.Join(t.TempDir(), "events.jsonl")
-		var offset, written int64
-		rel := path.Join("runtime", "runs", fixtureRun, "events.jsonl")
-		forwardEventsWithLimit(root, rel, dst, &offset, &written, 200, maxEventLineBytes)
-		if offset != 0 || written != 0 {
-			t.Fatalf("partial line advanced offset=%d written=%d", offset, written)
-		}
-		if err := os.WriteFile(evPath, []byte(full), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		forwardEventsWithLimit(root, rel, dst, &offset, &written, 200, maxEventLineBytes)
-		got, err := os.ReadFile(dst)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if string(got) != full || offset != int64(len(full)) || written != int64(len(full)) {
-			t.Fatalf("got=%q offset=%d written=%d", string(got), offset, written)
+			t.Fatal("an event log read blocked on FIFO")
 		}
 	})
 }
@@ -978,97 +771,6 @@ func (k *killNotifyProc) Kill() error {
 		}
 	})
 	return err
-}
-
-func TestExecutePassesGateStepAndReturnsWaitingResultUnchanged(t *testing.T) {
-	dataDir := t.TempDir()
-	wantGate := &runnerv1.Gate{
-		Message:       "Promote to production?",
-		TimeoutMillis: (24 * time.Hour).Milliseconds(),
-		Details:       "smoke.md",
-	}
-	wantCP := &runnerv1.Checkpoint{
-		FailedStep:   "approve-prod",
-		HeadSHA:      "1111111111111111111111111111111111111111",
-		BaseRef:      "origin/HEAD",
-		BaseSHA:      "0000000000000000000000000000000000000000",
-		Patch:        []byte("patch-bytes"),
-		Worktree:     []byte("worktree-bytes"),
-		ControlFiles: map[string]string{"smoke.md": "all smoke tests passed\n"},
-	}
-	var gotRequest runnerv1.RunRequest
-
-	c := Connector{
-		Config: fixtureConfig(),
-		getenv: func(k string) string { return map[string]string{"GH_TOKEN": "tok"}[k] },
-		startContainer: func(_ []string, args ...string) (containerProcess, error) {
-			var exchangeDir string
-			for i := 0; i < len(args)-1; i++ {
-				if args[i] == "-v" && strings.HasSuffix(args[i+1], ":/exchange:rw") {
-					exchangeDir = strings.TrimSuffix(args[i+1], ":/exchange:rw")
-				}
-			}
-			return &fakeProc{
-				waitFn: func() error {
-					body, err := os.ReadFile(filepath.Join(exchangeDir, "request.json"))
-					if err != nil {
-						return err
-					}
-					if err := json.Unmarshal(body, &gotRequest); err != nil {
-						return err
-					}
-					res, err := json.Marshal(runner.RunResult{
-						State:       runner.StateWaiting,
-						GateStep:    "approve-prod",
-						GateDetails: "all smoke tests passed",
-						Checkpoint:  wantCP,
-						Triggers: []runnerv1.TriggerRequest{
-							{Step: "notify", Pipeline: "audit", Vars: map[string]string{"env": "staging"}},
-						},
-						Stages: []runnerv1.StageResult{
-							{Name: "staging", Kind: "step", State: string(runner.StateSucceeded)},
-							{Name: "notify", Kind: "trigger", State: string(runner.StateSucceeded)},
-							{Name: "approve-prod", Kind: "gate", State: runnerv1.StageWaiting},
-							{Name: "prod", Kind: "step", State: runnerv1.StageSkipped},
-						},
-					})
-					if err != nil {
-						return err
-					}
-					return os.WriteFile(filepath.Join(exchangeDir, "result.json"), res, 0o600)
-				},
-			}, nil
-		},
-	}
-
-	req := fixtureRequest()
-	req.ParentJobID = "j_parent_docker"
-	req.Steps = []runnerv1.Step{
-		{Name: "staging", Run: "deploy.sh staging"},
-		{Name: "notify", Trigger: &runnerv1.Trigger{Pipeline: "audit", Vars: map[string]string{"env": "staging"}}},
-		{Name: "approve-prod", Gate: wantGate},
-		{Name: "prod", Run: "deploy.sh prod"},
-	}
-
-	result := c.Execute(t.Context(), req, dataDir)
-	if gotRequest.ParentJobID != "j_parent_docker" {
-		t.Fatalf("sandbox received ParentJobID = %q, want j_parent_docker", gotRequest.ParentJobID)
-	}
-	if len(gotRequest.Steps) != 4 || gotRequest.Steps[1].Trigger == nil || gotRequest.Steps[1].Trigger.Pipeline != "audit" || gotRequest.Steps[1].Trigger.Vars["env"] != "staging" {
-		t.Fatalf("sandbox received trigger step = %+v", gotRequest.Steps)
-	}
-	if gotRequest.Steps[2].Gate == nil || *gotRequest.Steps[2].Gate != *wantGate {
-		t.Fatalf("sandbox received steps = %+v, want gate %+v", gotRequest.Steps, wantGate)
-	}
-	if result.State != runner.StateWaiting || result.GateStep != "approve-prod" || result.GateDetails != "all smoke tests passed" {
-		t.Fatalf("result = %+v", result)
-	}
-	if len(result.Triggers) != 1 || result.Triggers[0].Step != "notify" || result.Triggers[0].Pipeline != "audit" || result.Triggers[0].Vars["env"] != "staging" {
-		t.Fatalf("result.Triggers = %+v", result.Triggers)
-	}
-	if result.Checkpoint == nil || result.Checkpoint.BaseSHA != wantCP.BaseSHA || result.Checkpoint.ControlFiles["smoke.md"] != "all smoke tests passed\n" {
-		t.Fatalf("result.Checkpoint = %+v", result.Checkpoint)
-	}
 }
 
 func TestRunnerIDIsDeterministicAndDistinctPerDataDirectory(t *testing.T) {
