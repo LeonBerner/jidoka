@@ -301,6 +301,6 @@ not update the check.
 _Avoid_: stale check, out of sync
 
 **PR Steward**:
-The part of Jidoka that queues a fix run when a job's pull request fails its checks or
-conflicts with its base branch.
+The part of Jidoka that queues a fix run when a job's pull request fails its checks, conflicts
+with its base branch, or gets a review that asks for changes.
 _Avoid_: retry bot, fixer

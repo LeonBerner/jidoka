@@ -159,12 +159,13 @@ retry:
   run_failed: { retries: 2, backoff: 1m }   # a step failed or the run timed out
   runner_lost: { retries: 3, backoff: 30s } # the runner disappeared
   checks_failed: { retries: 1 }             # PR Steward fixes a failed check once
+  review_requested: { retries: 1 }          # a review bot gets one round of fixes
 ```
 
 The first retry after a failed run waits a minute and the second two, and the job stays
 `working` meanwhile. A kind the block leaves out keeps its default: two retries after a lost
-runner, none after a failed run, and `github.steward_retries` for checks. A pipeline that
-`extends: default` inherits the block. See [Retries](factory.md#retries) for every rule.
+runner, none after a failed run, `github.steward_retries` for checks and two for review bots. A
+pipeline that `extends: default` inherits the block. See [Retries](factory.md#retries) for every rule.
 
 ## Installing and reloading recipes
 

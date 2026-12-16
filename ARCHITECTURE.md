@@ -83,8 +83,8 @@ flowchart LR
    workspace ([ADR 0019](docs/adr/0019-the-merge-gate-runs-as-a-run-of-its-own.md)). The job's
    workflow then watches the pull request. It merges only when `github.auto_merge` is `true`, the
    merge gate approved the change as `low` risk and every check passes. **PR Steward** queues a
-   fix run when a check fails or the branch conflicts
-   ([Factory files](docs/factory.md#pipelines)).
+   fix run when a check fails, the branch conflicts or a reviewer asks for changes on the pull
+   request ([Factory files](docs/factory.md#pr-steward)).
 6. **Tell.** What Jidoka sends outside itself (a tracker update, an issue comment, the
    `notify.webhook` post, trace spans, a child job) is an `outbox` row written with the event
    that causes it, and the engine delivers it

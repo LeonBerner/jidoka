@@ -104,6 +104,8 @@ Built and merged:
   **PR Steward** automatically requeues bounded fix/rebase runs when CI checks fail or
   parallel merges introduce a branch conflict, as often as the pipeline's `retry.checks_failed`
   says, or `github.steward_retries` when it does not.
+- Review where reviewers already are: a request for changes, a comment on the diff or a `/jidoka`
+  command on the pull request sends the job back to work, on GitHub and Forgejo.
 - Linear. Delegating an issue to the Jidoka app starts a job in the repository its project
   or team maps to. Jidoka moves the issue as the job goes, and stops the job when the
   issue is unassigned or leaves In Progress.
