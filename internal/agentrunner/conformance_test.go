@@ -620,7 +620,19 @@ func buildDocker(t *testing.T, data string) (Executor, config.Runner) {
 func fakeE2BInside() int {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM)
 	defer stop()
-	if err := e2brunner.Inside(ctx, os.Getenv("FAKE_E2B_DIRECTORY"), os.Stdout); err != nil {
+	directory := os.Getenv("FAKE_E2B_DIRECTORY")
+	var err error
+	switch command := os.Getenv("FAKE_E2B_COMMAND"); command {
+	case "inside e2b":
+		err = e2brunner.Inside(ctx, directory, os.Stdout)
+	case "inside e2b-clone":
+		err = e2brunner.Clone(ctx, directory, runner.WarmCloner{})
+	case "inside e2b-setup":
+		err = e2brunner.SetUp(ctx, directory)
+	default:
+		err = fmt.Errorf("unknown command %q", command)
+	}
+	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
@@ -636,18 +648,19 @@ func buildE2B(t *testing.T, data string) (Executor, config.Runner) {
 		t.Fatal(err)
 	}
 	server := fakee2b.New(t, "fixture-e2b", func(root, cmd string, args []string, _ map[string]string) *exec.Cmd {
-		if cmd != "jidoka" || strings.Join(args, " ") != "inside e2b" {
+		if cmd != "jidoka" {
 			return nil
 		}
 		command := exec.Command(binary)
-		command.Env = []string{"JIDOKA_TEST_ROLE=e2b-inside", "FAKE_E2B_DIRECTORY=" + filepath.Join(root, e2brunner.Directory), "PATH=" + os.Getenv("PATH")}
+		command.Env = []string{"JIDOKA_TEST_ROLE=e2b-inside", "FAKE_E2B_COMMAND=" + strings.Join(args, " "), "FAKE_E2B_DIRECTORY=" + filepath.Join(root, e2brunner.Directory), "PATH=" + os.Getenv("PATH")}
 		return command
 	})
 	runnerConfig := config.Runner{
-		DataDirectory: data,
-		Slots:         1,
-		Env:           []string{"ANTHROPIC_API_KEY"},
-		E2B:           &config.E2B{Template: "jidoka-runner", APIURL: server.APIURL, SandboxURL: server.SandboxURL},
+		DataDirectory:  data,
+		Slots:          1,
+		WarmWorkspaces: true,
+		Env:            []string{"ANTHROPIC_API_KEY"},
+		E2B:            &config.E2B{Template: "jidoka-runner", APIURL: server.APIURL, SandboxURL: server.SandboxURL},
 	}
 	executor, err := NewE2B(runnerConfig)
 	if err != nil {
@@ -910,7 +923,7 @@ func TestConformance(t *testing.T) {
 		// Two runs at once with a new key build its warm workspace once. The
 		// second waits for the first's build and starts from a copy of it.
 		conformanceCase{"two runs with a new warm key build it once", func(t *testing.T, executor Executor, _, _, output string) {
-			if warmStore(executor) == nil {
+			if !keepsWarmWorkspaces(executor) {
 				t.Skip("this runner keeps no warm workspaces")
 			}
 			results := make(chan runner.RunResult, 2)

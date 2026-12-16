@@ -77,6 +77,15 @@ func Check(ctx context.Context, executor Executor, runnerConfig config.Runner, r
 	return nil
 }
 
+// warmStore is where executor keeps its warm workspaces on this machine's
+// disk, or nil when it keeps none there.
+func warmStore(executor Executor) *runner.WarmStore {
+	if keeper, ok := executor.(interface{ WarmStore() *runner.WarmStore }); ok {
+		return keeper.WarmStore()
+	}
+	return nil
+}
+
 // byteSize is a size as a person reads it, such as 1.4 GiB.
 func byteSize(size int64) string {
 	value, unit := float64(size), 0

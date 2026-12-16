@@ -134,8 +134,7 @@ func TestLoadRunnerRejectsInvalidConfiguration(t *testing.T) {
 		{runnerBase + "acp: [opencode]\nkubernetes:\n  secret: s\n", "acp: a runner on kubernetes cannot see what its steps run on"},
 		{runnerBase + "acp: [opencode]\ne2b:\n  template: jidoka-runner\n", "acp: a runner on e2b cannot see what its steps run on"},
 		{runnerBase + "acp: [opencode]\ndocker:\n  image: img:latest\n  harnesses: [claude]\n", "acp: a Docker runner with docker.harnesses offers only those"},
-		{runnerBase + "warm_workspaces: true\nkubernetes:\n  secret: s\n", "warm_workspaces: only local and Docker runners keep warm workspaces, and this runner is kubernetes"},
-		{runnerBase + "warm_workspaces: true\ne2b:\n  template: jidoka-runner\n", "warm_workspaces: only local and Docker runners keep warm workspaces, and this runner is e2b"},
+		{runnerBase + "warm_workspaces: true\nkubernetes:\n  secret: s\n", "warm_workspaces: a Kubernetes runner keeps no warm workspaces"},
 	} {
 		if _, _, err := loadRunnerBody(t, test.body); err == nil || !strings.Contains(err.Error(), test.want) {
 			t.Fatalf("%q: error = %v, want %q", test.body, err, test.want)
@@ -410,7 +409,6 @@ func TestLoadRunnerRejectsStepUsersItCannotApply(t *testing.T) {
 	for _, test := range []struct{ host, body, want string }{
 		{"linux", stepUsers + "docker:\n  image: img:latest\n", "step_users: only a local runner starts steps as another user, and this runner is docker"},
 		{"linux", stepUsers + "kubernetes:\n  secret: s\n", "step_users: only a local runner starts steps as another user, and this runner is kubernetes"},
-		{"linux", stepUsers + "e2b:\n  template: jidoka-runner\n", "step_users: only a local runner starts steps as another user, and this runner is e2b"},
 		{"darwin", stepUsers, "step_users: steps run as another user only on Linux, and this host runs darwin"},
 		{"linux", stepUsers + "login: true\n", "step_users: a step that runs as another user cannot use this user's logins"},
 		{"linux", stepUsers + "login:\n  copy: [.claude/skills]\nsandbox:\n  enabled: true\n", "step_users: a step that runs as another user cannot use this user's logins"},

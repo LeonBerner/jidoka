@@ -221,6 +221,10 @@ func lookupStepUsers(names []string, slots int) ([]*syscall.Credential, error) {
 // keeps none.
 func (l *Local) WarmStore() *runner.WarmStore { return l.warm }
 
+// KeepsWarmWorkspaces reports whether the runner starts runs from warm
+// workspaces.
+func (l *Local) KeepsWarmWorkspaces() bool { return l.warm != nil }
+
 func (l *Local) environment(names []string) []string { return environmentOf(l.getenv, names) }
 
 // environmentOf is the variables names that getenv has set.

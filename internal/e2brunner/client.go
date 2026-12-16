@@ -75,7 +75,8 @@ type sandbox struct {
 	AccessToken string `json:"envdAccessToken"`
 }
 
-// newSandbox is what POST /v2/sandboxes takes. Timeout is in seconds.
+// newSandbox is what POST /v2/sandboxes takes. TemplateID is a template's or a
+// snapshot's. Timeout is in seconds.
 type newSandbox struct {
 	TemplateID string            `json:"templateID"`
 	Timeout    int               `json:"timeout"`
@@ -90,7 +91,7 @@ type network struct {
 	DenyOut  []string `json:"denyOut,omitempty"`
 }
 
-func (a api) call(ctx context.Context, method, path string, body any) (*http.Response, error) {
+func (a api) request(ctx context.Context, method, path string, body any) (*http.Request, error) {
 	var reader io.Reader
 	if body != nil {
 		encoded, err := json.Marshal(body)
@@ -106,6 +107,14 @@ func (a api) call(ctx context.Context, method, path string, body any) (*http.Res
 	request.Header.Set("X-API-Key", a.key)
 	if body != nil {
 		request.Header.Set("Content-Type", "application/json")
+	}
+	return request, nil
+}
+
+func (a api) call(ctx context.Context, method, path string, body any) (*http.Response, error) {
+	request, err := a.request(ctx, method, path, body)
+	if err != nil {
+		return nil, err
 	}
 	return httpClient.Do(request)
 }
@@ -131,7 +140,12 @@ func (a api) create(ctx context.Context, body newSandbox) (sandbox, error) {
 
 // kill kills the sandbox. One E2B no longer knows counts as killed.
 func (a api) kill(ctx context.Context, id string) error {
-	response, err := a.call(ctx, http.MethodDelete, "/sandboxes/"+url.PathEscape(id), nil)
+	return a.remove(ctx, "/sandboxes/"+url.PathEscape(id))
+}
+
+// remove deletes what path names. What E2B no longer knows counts as deleted.
+func (a api) remove(ctx context.Context, path string) error {
+	response, err := a.call(ctx, http.MethodDelete, path, nil)
 	if err != nil {
 		return err
 	}
@@ -149,26 +163,84 @@ func (a api) list(ctx context.Context, metadata map[string]string) ([]string, er
 	for key, value := range metadata {
 		filter.Set(key, value)
 	}
-	var ids []string
-	next := ""
+	listed, err := pages[sandbox](ctx, a, "/v2/sandboxes", url.Values{"metadata": {filter.Encode()}, "state": {"running,paused"}})
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(listed))
+	for _, box := range listed {
+		ids = append(ids, box.ID)
+	}
+	return ids, nil
+}
+
+// snapshot is the disk of a sandbox, which a new sandbox can start from. Its ID
+// takes the place of a template's.
+type snapshot struct {
+	ID string `json:"snapshotID"`
+	// Names are the full names, such as team/name:default.
+	Names []string `json:"names"`
+}
+
+// snapshot takes a snapshot of the running sandbox's disk, without its
+// memory, and returns the snapshot's ID. A sandbox created from it boots
+// afresh. It drops the sandbox's open connections.
+func (a api) snapshot(ctx context.Context, id, name string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, snapshotTimeout)
+	defer cancel()
+	request, err := a.request(ctx, http.MethodPost, "/sandboxes/"+url.PathEscape(id)+"/snapshots", map[string]any{"name": name, "memory": false})
+	if err != nil {
+		return "", err
+	}
+	// It can take longer than callTimeout.
+	response, err := streamClient.Do(request)
+	if err != nil {
+		return "", err
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusCreated {
+		return "", readStatusError(response)
+	}
+	var taken snapshot
+	if err := json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&taken); err != nil {
+		return "", fmt.Errorf("decode the new snapshot: %w", err)
+	}
+	if taken.ID == "" {
+		return "", errors.New("the new snapshot has no ID")
+	}
+	return taken.ID, nil
+}
+
+// deleteSnapshot deletes the snapshot, as E2B's own SDK does: as a template.
+// One E2B no longer knows counts as deleted.
+func (a api) deleteSnapshot(ctx context.Context, id string) error {
+	return a.remove(ctx, "/templates/"+url.PathEscape(id))
+}
+
+// snapshots returns every snapshot of the key's team, from every page.
+func (a api) snapshots(ctx context.Context) ([]snapshot, error) {
+	return pages[snapshot](ctx, a, "/snapshots", url.Values{})
+}
+
+// pages returns the items of every page of the list at path.
+func pages[T any](ctx context.Context, a api, path string, query url.Values) ([]T, error) {
+	query.Set("limit", "100")
+	var items []T
 	for {
-		query := url.Values{"metadata": {filter.Encode()}, "state": {"running,paused"}, "limit": {"100"}}
-		if next != "" {
-			query.Set("nextToken", next)
-		}
-		page, token, err := a.page(ctx, query)
+		page, next, err := onePage[T](ctx, a, path+"?"+query.Encode())
 		if err != nil {
 			return nil, err
 		}
-		ids = append(ids, page...)
-		if next = token; next == "" {
-			return ids, nil
+		items = append(items, page...)
+		if next == "" {
+			return items, nil
 		}
+		query.Set("nextToken", next)
 	}
 }
 
-func (a api) page(ctx context.Context, query url.Values) ([]string, string, error) {
-	response, err := a.call(ctx, http.MethodGet, "/v2/sandboxes?"+query.Encode(), nil)
+func onePage[T any](ctx context.Context, a api, path string) ([]T, string, error) {
+	response, err := a.call(ctx, http.MethodGet, path, nil)
 	if err != nil {
 		return nil, "", err
 	}
@@ -176,15 +248,11 @@ func (a api) page(ctx context.Context, query url.Values) ([]string, string, erro
 	if response.StatusCode != http.StatusOK {
 		return nil, "", readStatusError(response)
 	}
-	var listed []sandbox
-	if err := json.NewDecoder(io.LimitReader(response.Body, 16<<20)).Decode(&listed); err != nil {
-		return nil, "", fmt.Errorf("decode the sandbox list: %w", err)
+	var page []T
+	if err := json.NewDecoder(io.LimitReader(response.Body, 16<<20)).Decode(&page); err != nil {
+		return nil, "", fmt.Errorf("decode the list at %s: %w", response.Request.URL.Path, err)
 	}
-	ids := make([]string, 0, len(listed))
-	for _, box := range listed {
-		ids = append(ids, box.ID)
-	}
-	return ids, response.Header.Get("X-Next-Token"), nil
+	return page, response.Header.Get("X-Next-Token"), nil
 }
 
 // envd is the agent in one sandbox, reached through E2B's sandbox proxy with

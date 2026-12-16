@@ -51,6 +51,15 @@ type Sandbox struct {
 	Killed   bool
 }
 
+// Snapshot is what the server recorded about one snapshot.
+type Snapshot struct {
+	ID   string
+	Name string
+	// Sandbox is the ID of the sandbox it was taken of.
+	Sandbox string
+	Deleted bool
+}
+
 // Server answers as E2B does for the calls internal/e2brunner makes: APIURL is
 // the control API and SandboxURL the proxy in front of each sandbox's envd.
 type Server struct {
@@ -64,11 +73,14 @@ type Server struct {
 
 	mu         sync.Mutex
 	sandboxes  []*sandbox
+	snapshots  []*Snapshot
 	pageSize   int
 	chunkSize  int
 	loseCreate bool
-	drop       chan struct{}
-	outageEnds time.Time
+	// refuseSnapshots is the status every snapshot call is refused with.
+	refuseSnapshots int
+	drop            chan struct{}
+	outageEnds      time.Time
 }
 
 type sandbox struct {
@@ -86,6 +98,9 @@ func New(t testing.TB, key string, start StartFunc) *Server {
 	control.HandleFunc("POST /v2/sandboxes", s.create)
 	control.HandleFunc("GET /v2/sandboxes", s.list)
 	control.HandleFunc("DELETE /sandboxes/{id}", s.kill)
+	control.HandleFunc("POST /sandboxes/{id}/snapshots", s.takeSnapshot)
+	control.HandleFunc("GET /snapshots", s.listSnapshots)
+	control.HandleFunc("DELETE /templates/{id}", s.deleteTemplate)
 	envd := http.NewServeMux()
 	envd.HandleFunc("POST /files", s.upload)
 	envd.HandleFunc("GET /files", s.download)
@@ -124,13 +139,47 @@ func (s *Server) Sandboxes() []Sandbox {
 	return recorded
 }
 
+// Snapshots returns what the server recorded about each snapshot, oldest first.
+func (s *Server) Snapshots() []Snapshot {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var recorded []Snapshot
+	for _, each := range s.snapshots {
+		recorded = append(recorded, *each)
+	}
+	return recorded
+}
+
+// AddSnapshot makes a snapshot with name, as if another sandbox's was taken.
+func (s *Server) AddSnapshot(name string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.newSnapshot(name, "").ID
+}
+
+// DeleteSnapshot deletes the snapshot, as someone else on the team could.
+func (s *Server) DeleteSnapshot(id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if found := s.findSnapshot(id); found != nil {
+		found.Deleted = true
+	}
+}
+
+// RefuseSnapshots makes every later call to take a snapshot fail with status.
+func (s *Server) RefuseSnapshots(status int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.refuseSnapshots = status
+}
+
 // Add makes a running sandbox with metadata, as if another create made it.
 func (s *Server) Add(metadata map[string]string) string {
 	box := s.newSandbox(Sandbox{Template: "base", Timeout: 300, Metadata: metadata})
 	return box.ID
 }
 
-// SetPageSize makes a list page hold at most size sandboxes.
+// SetPageSize makes a list page hold at most size items.
 func (s *Server) SetPageSize(size int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -191,7 +240,22 @@ func (s *Server) create(w http.ResponseWriter, r *http.Request) {
 	if body.Network != nil {
 		record.AllowOut, record.DenyOut = body.Network.AllowOut, body.Network.DenyOut
 	}
+	s.mu.Lock()
+	from := s.findSnapshot(record.Template)
+	missing := from != nil && from.Deleted
+	s.mu.Unlock()
+	if missing {
+		fail(w, http.StatusNotFound, fmt.Sprintf("template '%s' not found", record.Template))
+		return
+	}
 	box := s.newSandbox(record)
+	if from != nil {
+		// The new sandbox boots from a copy of the snapshot's disk.
+		if err := copyDisk(filepath.Join(s.Root, from.ID), filepath.Join(s.Root, box.ID)); err != nil {
+			fail(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+	}
 	s.mu.Lock()
 	lose := s.loseCreate
 	s.loseCreate = false
@@ -201,35 +265,144 @@ func (s *Server) create(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	_ = json.NewEncoder(w).Encode(map[string]any{"sandboxID": box.ID, "templateID": box.Template, "clientID": "fake", "envdVersion": "0.4.0", "envdAccessToken": box.token})
+	_ = json.NewEncoder(w).Encode(map[string]any{"sandboxID": box.ID, "templateID": box.Template, "clientID": "fake", "envdVersion": "0.5.0", "envdAccessToken": box.token})
+}
+
+// takeSnapshot keeps a copy of the sandbox's disk. It refuses a snapshot of
+// the memory, which would hold what the sandbox's processes got.
+func (s *Server) takeSnapshot(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Name   string `json:"name"`
+		Memory *bool  `json:"memory"`
+	}
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil || body.Name == "" || body.Memory == nil || *body.Memory {
+		fail(w, http.StatusBadRequest, fmt.Sprintf("expected a named snapshot without memory: %v", err))
+		return
+	}
+	s.mu.Lock()
+	box, refused := s.find(r.PathValue("id")), s.refuseSnapshots
+	running := box != nil && !box.Killed
+	s.mu.Unlock()
+	switch {
+	case refused != 0:
+		fail(w, refused, "snapshots are not enabled for this team")
+		return
+	case !running:
+		fail(w, http.StatusNotFound, "sandbox not found")
+		return
+	}
+	s.mu.Lock()
+	taken := *s.newSnapshot(body.Name, box.ID)
+	s.mu.Unlock()
+	if err := copyDisk(filepath.Join(s.Root, box.ID), filepath.Join(s.Root, taken.ID)); err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	_ = json.NewEncoder(w).Encode(taken.wire())
+}
+
+// newSnapshot records a snapshot, whose ID is its full name. s.mu is held.
+func (s *Server) newSnapshot(name, sandbox string) *Snapshot {
+	taken := &Snapshot{ID: "fake-team/" + name + ":default", Name: name, Sandbox: sandbox}
+	s.snapshots = append(s.snapshots, taken)
+	return taken
+}
+
+// findSnapshot finds the snapshot with id, deleted or not. s.mu is held.
+func (s *Server) findSnapshot(id string) *Snapshot {
+	for _, each := range s.snapshots {
+		if each.ID == id {
+			return each
+		}
+	}
+	return nil
+}
+
+func (s Snapshot) wire() map[string]any {
+	return map[string]any{"snapshotID": s.ID, "names": []string{s.ID}}
+}
+
+// copyDisk copies a sandbox's files, which may hold links and directories no
+// one can write.
+func copyDisk(from, to string) error {
+	if err := os.MkdirAll(to, 0o700); err != nil {
+		return err
+	}
+	if output, err := exec.Command("cp", "-pPR", from+"/.", to).CombinedOutput(); err != nil {
+		return fmt.Errorf("copy a sandbox's disk: %w: %s", err, output)
+	}
+	return nil
+}
+
+func (s *Server) listSnapshots(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	var kept []map[string]any
+	for _, each := range s.snapshots {
+		if !each.Deleted {
+			kept = append(kept, each.wire())
+		}
+	}
+	s.mu.Unlock()
+	s.page(w, r, kept)
+}
+
+// deleteTemplate deletes a snapshot, which E2B keeps as a template.
+func (s *Server) deleteTemplate(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	found := s.findSnapshot(r.PathValue("id"))
+	known := found != nil && !found.Deleted
+	if known {
+		found.Deleted = true
+	}
+	s.mu.Unlock()
+	if !known {
+		fail(w, http.StatusNotFound, "template not found")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Server) list(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	filter, err := url.ParseQuery(query.Get("metadata"))
-	limit, limitErr := strconv.Atoi(query.Get("limit"))
-	if err != nil || limitErr != nil || limit < 1 || limit > 100 || query.Get("state") != "running,paused" {
+	if err != nil || query.Get("state") != "running,paused" {
 		fail(w, http.StatusBadRequest, "invalid list query")
 		return
 	}
-	offset, _ := strconv.Atoi(query.Get("nextToken"))
+	s.mu.Lock()
+	var matching []map[string]any
+	for _, box := range s.sandboxes {
+		if !box.Killed && matches(box.Metadata, filter) {
+			matching = append(matching, map[string]any{"sandboxID": box.ID, "templateID": box.Template, "clientID": "fake", "metadata": box.Metadata, "state": "running", "envdVersion": "0.5.0"})
+		}
+	}
+	s.mu.Unlock()
+	s.page(w, r, matching)
+}
+
+// page answers with the page of items that r asks for.
+func (s *Server) page(w http.ResponseWriter, r *http.Request, items []map[string]any) {
+	limit, err := strconv.Atoi(r.URL.Query().Get("limit"))
+	if err != nil || limit < 1 || limit > 100 {
+		fail(w, http.StatusBadRequest, "invalid list query")
+		return
+	}
+	offset, _ := strconv.Atoi(r.URL.Query().Get("nextToken"))
 	s.mu.Lock()
 	if s.pageSize > 0 {
 		limit = min(limit, s.pageSize)
 	}
-	var matching []map[string]any
-	for _, box := range s.sandboxes {
-		if !box.Killed && matches(box.Metadata, filter) {
-			matching = append(matching, map[string]any{"sandboxID": box.ID, "templateID": box.Template, "clientID": "fake", "metadata": box.Metadata, "state": "running", "envdVersion": "0.4.0"})
-		}
-	}
 	s.mu.Unlock()
-	end := min(offset+limit, len(matching))
-	if end < len(matching) {
+	end := min(offset+limit, len(items))
+	if end < len(items) {
 		w.Header().Set("X-Next-Token", strconv.Itoa(end))
 	}
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(append([]map[string]any{}, matching[min(offset, end):end]...))
+	_ = json.NewEncoder(w).Encode(append([]map[string]any{}, items[min(offset, end):end]...))
 }
 
 func matches(metadata map[string]string, filter url.Values) bool {

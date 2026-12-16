@@ -6,12 +6,16 @@ Runs each run in its own E2B sandbox, a Firecracker microVM that E2B hosts. See
 ## Owns
 
 - `internal/e2brunner`: the host side, `Connector`, which calls E2B's control API and each
-  sandbox's envd over HTTP, and the sandbox side, `Inside`, which `jidoka inside e2b` runs.
+  sandbox's envd over HTTP, and the sandbox side: `Inside`, `Clone` and `SetUp`, which
+  `jidoka inside e2b`, `e2b-clone` and `e2b-setup` run.
+- `WarmSnapshots` (`warm.go`): which snapshot holds each project's warm workspace, in
+  `<data_directory>/e2b-warm.json`.
 - The sandbox layout below `Directory` (`/home/user/jidoka`): `request.json`, `result.json`, the
   event log under `runtime/`, the workspace under `work/` and the steps' home under `home/`.
 - The `jidoka.managed-by`, `jidoka.runner-id` and `jidoka.run-id` metadata on each sandbox.
 - The client for the parts of E2B it uses: `POST /v2/sandboxes`, `GET /v2/sandboxes`,
-  `DELETE /sandboxes/{id}`, envd's `/files`, and `process.Process/Start` and `Connect` over the
+  `DELETE /sandboxes/{id}`, `POST /sandboxes/{id}/snapshots`, `GET /snapshots`,
+  `DELETE /templates/{id}`, which deletes a snapshot, envd's `/files`, and `process.Process/Start` and `Connect` over the
   Connect protocol with its JSON codec. [`internal/fakee2b`](../fakee2b/AGENTS.md) answers the same.
 
 ## Invariants
@@ -35,6 +39,19 @@ Runs each run in its own E2B sandbox, a Firecracker microVM that E2B hosts. See
   (`TestABrokenStreamIsConnectedAgain`).
 - An error that ends the process stream fails the run with its code and message
   (`TestAnErrorThatEndsTheProcessStreamFailsTheRun`).
+- A warm workspace is built in a sandbox of its own. The run's token reaches only the process that
+  clones, which ends before the setup starts, and nothing of `env` enters the sandbox
+  (`TestTheSetupsSandboxGetsTheTokenOnlyToClone`). Its snapshot leaves the memory out, since the
+  memory could hold the token: never fall back to a full snapshot.
+- A run never fails because of its warm workspace. It starts cold from the template when the build
+  fails or E2B makes no sandbox from the snapshot (`TestABuildThatFailsLeavesTheRunCold`,
+  `TestARunWhoseSnapshotIsGoneStartsCold`).
+- E2B never deletes a snapshot itself. One that a new key replaced is deleted once no run goes
+  from it (`TestAReplacedSnapshotStaysWhileARunGoesFromIt`), and `SweepOrphans` deletes those
+  named for this runner that its index does not name
+  (`TestSweepOrphansDeletesOnlyThisRunnersUnusedSnapshots`).
+- `inside` removes the `result.json` an earlier process left before it does anything, since a
+  snapshot and the two halves of a build carry one.
 - Imports only runner-side modules and the shared kernel (`TestImportsFollowTheDependencyRule`).
 
 ## Tests

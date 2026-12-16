@@ -45,6 +45,13 @@ type Connector struct {
 	APIKey string
 	// RunnerID marks this runner's sandboxes, so a sweep removes only its own.
 	RunnerID string
+	// Warm keeps the warm workspaces runs start from. Nil keeps none.
+	Warm *WarmSnapshots
+	// RefreshToken asks the control plane for a new forge token for a run.
+	// A run whose warm workspace was built for it gets one, since the build
+	// took part of the hour a GitHub App token lasts. Nil keeps the token the
+	// run came with.
+	RefreshToken func(ctx context.Context, runID string) (string, error)
 }
 
 // RunnerID names the sandboxes of the runner whose data directory is
@@ -63,7 +70,8 @@ func RunnerID(dataDirectory string) string {
 func (c Connector) api() api { return api{url: c.Config.APIURL, key: c.APIKey} }
 
 // Execute runs request in a new sandbox and spools its events to
-// dataDirectory/runs/<id>/events.jsonl as they happen.
+// dataDirectory/runs/<id>/events.jsonl as they happen. The sandbox of a run
+// with Warm starts from a snapshot of its warm workspace.
 func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dataDirectory string) runner.RunResult {
 	failure := func(err error) runner.RunResult {
 		return runner.RunResult{State: runner.EndedState(ctx), Error: err.Error()}
@@ -85,23 +93,58 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 	if ctx.Err() != nil {
 		return failure(ctx.Err())
 	}
+	warm := c.startWarm(ctx, request, token, timeout)
+	if snapshot := warm.snapshot; snapshot != "" {
+		defer c.releaseWarm(snapshot)
+	}
+	if ctx.Err() != nil {
+		return failure(ctx.Err())
+	}
+	if warm.Outcome == runnerv1.WarmBuilt && request.ForgeToken != "" && c.RefreshToken != nil {
+		if fresh, err := c.RefreshToken(ctx, request.RunID); err == nil && fresh != "" {
+			token = fresh
+		}
+	}
 	lifetime := timeout + setupAllowance
 	runContext, cancel := context.WithTimeout(ctx, lifetime)
 	defer cancel()
-	created, err := c.create(runContext, request.RunID, lifetime)
+	created, err := c.createWarm(runContext, request, &warm, lifetime)
 	if err != nil {
 		result := interrupted(runContext, lifetime, fmt.Errorf("create an E2B sandbox: %w", err))
 		// A create whose answer was lost can still have made the sandbox.
 		return withCleanup(result, c.killRun(request.RunID))
 	}
-	run := &sandboxRun{envd: envd{url: c.Config.SandboxURL, sandbox: created}, request: request, lifetime: lifetime}
-	result := run.execute(runContext, c.environment(token), dataDirectory)
+	run := &sandboxRun{envd: envd{url: c.Config.SandboxURL, sandbox: created}, process: runProcess, request: request, lifetime: lifetime}
+	result := run.execute(runContext, c.environment(token, warm.Line()), dataDirectory)
+	result.Warm = warm.Outcome
 	return withCleanup(result, c.kill(created.ID))
 }
 
-func (c Connector) create(ctx context.Context, runID string, lifetime time.Duration) (sandbox, error) {
+// createWarm creates the run's sandbox from its warm workspace's snapshot, or
+// from the template when it has none. A snapshot E2B makes no sandbox from
+// leaves the run cold. One it cannot make any from is forgotten, so the next
+// run builds again.
+func (c Connector) createWarm(ctx context.Context, request runnerv1.RunRequest, warm *warmStart, lifetime time.Duration) (sandbox, error) {
+	if warm.snapshot != "" {
+		created, err := c.create(ctx, warm.snapshot, request.RunID, lifetime)
+		if err == nil || ctx.Err() != nil {
+			return created, err
+		}
+		if unusableSnapshot(err) {
+			c.Warm.forget(request.Repository, warm.snapshot)
+		}
+		warm.cold(fmt.Sprintf("create an E2B sandbox from its snapshot: %v", err))
+		// A create whose answer was lost can still have made the sandbox. One
+		// this cannot kill ends at its own E2B timeout.
+		_ = c.killRun(request.RunID)
+	}
+	return c.create(ctx, c.Config.Template, request.RunID, lifetime)
+}
+
+// create makes a sandbox from template, a template's or a snapshot's ID.
+func (c Connector) create(ctx context.Context, template, runID string, lifetime time.Duration) (sandbox, error) {
 	body := newSandbox{
-		TemplateID: c.Config.Template,
+		TemplateID: template,
 		Timeout:    int(math.Ceil(lifetime.Seconds())),
 		Metadata:   map[string]string{managedByKey: "jidoka", runnerIDKey: c.RunnerID, runIDKey: runID},
 	}
@@ -111,15 +154,24 @@ func (c Connector) create(ctx context.Context, runID string, lifetime time.Durat
 	return c.api().create(ctx, body)
 }
 
-// environment is what the process gets beyond the sandbox's own variables: a
-// git that reads no config of the template's and never prompts, the run's
-// token, and the runner's env. None of it is written to a file.
-func (c Connector) environment(token string) map[string]string {
-	environment := map[string]string{
+// gitEnvironment is what every process gets beyond the sandbox's own
+// variables: a git that reads no config of the template's and never prompts.
+func gitEnvironment() map[string]string {
+	return map[string]string{
 		"GIT_CONFIG_GLOBAL":   "/dev/null",
 		"GIT_CONFIG_NOSYSTEM": "1",
 		"GIT_TERMINAL_PROMPT": "0",
-		"GH_TOKEN":            token,
+	}
+}
+
+// environment is what a run's process gets: gitEnvironment, the run's token,
+// the line that says how its workspace started, and the runner's env. None
+// of it is written to a file.
+func (c Connector) environment(token, warm string) map[string]string {
+	environment := gitEnvironment()
+	environment["GH_TOKEN"] = token
+	if warm != "" {
+		environment[runner.WarmEnv] = warm
 	}
 	for _, name := range c.Env {
 		if name == "GH_TOKEN" || name == "GITHUB_TOKEN" {
@@ -172,7 +224,8 @@ func (c Connector) killRun(runID string) error {
 }
 
 // SweepOrphans kills the sandboxes this runner left when it stopped without
-// killing them, and only those.
+// killing them, and only those, and then its snapshots that no project's
+// warm workspace needs.
 func (c Connector) SweepOrphans(ctx context.Context, log io.Writer) ([]string, error) {
 	if c.RunnerID == "" {
 		return nil, nil
@@ -193,19 +246,24 @@ func (c Connector) SweepOrphans(ctx context.Context, log io.Writer) ([]string, e
 		killed = append(killed, id)
 		fmt.Fprintf(log, "jidoka: removed orphaned E2B sandbox %s\n", id)
 	}
-	return killed, errors.Join(errs...)
+	sweepContext, cancel := context.WithTimeout(ctx, cleanupTimeout)
+	defer cancel()
+	return killed, errors.Join(append(errs, c.sweepSnapshots(sweepContext, log))...)
 }
 
-// sandboxRun is one run in its sandbox.
+// sandboxRun is one run in its sandbox, or one half of a warm workspace's
+// build.
 type sandboxRun struct {
 	envd
+	// process is the jidoka inside command that does the work.
+	process  string
 	request  runnerv1.RunRequest
 	lifetime time.Duration
 	spool    *runner.Spool
 	stderr   []byte
 }
 
-// execute copies the request in, runs jidoka inside e2b, follows it to its
+// execute copies the request in, runs jidoka inside, follows it to its
 // end and reads its result.
 func (r *sandboxRun) execute(ctx context.Context, environment map[string]string, dataDirectory string) runner.RunResult {
 	stored := r.request
@@ -221,9 +279,9 @@ func (r *sandboxRun) execute(ctx context.Context, environment map[string]string,
 		return interrupted(ctx, r.lifetime, err)
 	}
 	defer r.spool.Close()
-	stream, err := r.start(ctx, processConfig{Cmd: "jidoka", Args: []string{"inside", "e2b"}, Envs: environment, Cwd: Directory}, r.request.RunID)
+	stream, err := r.start(ctx, processConfig{Cmd: "jidoka", Args: []string{"inside", r.process}, Envs: environment, Cwd: Directory}, r.tag())
 	if err != nil {
-		return interrupted(ctx, r.lifetime, fmt.Errorf("start jidoka inside e2b: %w", err))
+		return interrupted(ctx, r.lifetime, fmt.Errorf("start jidoka inside %s: %w", r.process, err))
 	}
 	end, err := r.follow(ctx, stream)
 	if err != nil {
@@ -242,6 +300,9 @@ func (r *sandboxRun) execute(ctx context.Context, environment map[string]string,
 	return result
 }
 
+// tag names the process in its sandbox, for reattach.
+func (r *sandboxRun) tag() string { return r.process + "-" + r.request.RunID }
+
 // follow reads the process's events into the spool until the process ends,
 // and connects again when the stream breaks. It returns the process's end, or
 // nil when the process ended while no stream was open.
@@ -259,7 +320,7 @@ func (r *sandboxRun) follow(ctx context.Context, stream *processStream) (*proces
 		case errors.As(err, &failed) && failed.Code == "not_found" && reattached:
 			return nil, nil
 		case errors.As(err, &failed):
-			return nil, fmt.Errorf("jidoka inside e2b: %w", err)
+			return nil, fmt.Errorf("jidoka inside %s: %w", r.process, err)
 		}
 		r.spool.Restart()
 		if stream, err = r.reattach(ctx); err != nil {
@@ -295,7 +356,7 @@ func (r *sandboxRun) reattach(ctx context.Context) (*processStream, error) {
 	giveUp := time.Now().Add(reattachLimit)
 	delay := 100 * time.Millisecond
 	for {
-		stream, err := r.connect(ctx, r.request.RunID)
+		stream, err := r.connect(ctx, r.tag())
 		if err == nil {
 			return stream, nil
 		}
@@ -322,7 +383,7 @@ func (r *sandboxRun) catchUp(ctx context.Context) {
 func (r *sandboxRun) noResult(err error, end *processEnd) error {
 	parts := []string{"read the run's result: " + err.Error()}
 	if end != nil {
-		parts = append(parts, strings.TrimSpace("jidoka inside e2b ended with "+end.Status+" "+end.Error))
+		parts = append(parts, strings.TrimSpace("jidoka inside "+r.process+" ended with "+end.Status+" "+end.Error))
 	}
 	if tail := strings.TrimSpace(string(r.stderr)); tail != "" {
 		parts = append(parts, tail)

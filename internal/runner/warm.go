@@ -1,14 +1,12 @@
 package runner
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -21,8 +19,6 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/egress"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forgeauth"
 )
 
 const (
@@ -32,10 +28,6 @@ const (
 	// workspace being removed. Neither is ever copied into a run.
 	warmBuildPrefix = ".build-"
 	warmTrashPrefix = ".trash-"
-	// minWarmSecret is the shortest secret value a build is checked for, the
-	// shortest runnerv1 masks: a shorter one is too likely to be an ordinary
-	// word in some file.
-	minWarmSecret = 8
 	// warmLockPoll is how often a wait for a lock looks again.
 	warmLockPoll = 50 * time.Millisecond
 )
@@ -52,10 +44,7 @@ const (
 type WarmStore struct {
 	root      string
 	directory string
-	// environment is what the git that clones gets: proxies and certificates.
-	environment []string
-	// cloneConfig is more git configuration for a clone (CloneFrom).
-	cloneConfig [][2]string
+	cloner    WarmCloner
 }
 
 // OpenWarmStore opens the warm workspaces of scope under dataDirectory, and
@@ -64,7 +53,7 @@ type WarmStore struct {
 // build it runs, and a ready warm workspace is the runner's alone.
 func OpenWarmStore(dataDirectory, scope string, environment []string) (*WarmStore, error) {
 	root := filepath.Join(dataDirectory, "warm")
-	store := &WarmStore{root: root, directory: filepath.Join(root, digest(scope)), environment: slices.Clone(environment)}
+	store := &WarmStore{root: root, directory: filepath.Join(root, digest(scope)), cloner: WarmCloner{Environment: slices.Clone(environment)}}
 	if err := os.MkdirAll(dataDirectory, 0o700); err != nil {
 		return nil, fmt.Errorf("warm workspaces: %w", err)
 	}
@@ -82,9 +71,7 @@ func OpenWarmStore(dataDirectory, scope string, environment []string) (*WarmStor
 
 // CloneFrom makes the store's builds clone remote wherever they would clone
 // url. Tests stand a local Git remote in for a forge with it.
-func (s *WarmStore) CloneFrom(url, remote string) {
-	s.cloneConfig = append(s.cloneConfig, [2]string{"url." + remote + ".insteadOf", url})
-}
+func (s *WarmStore) CloneFrom(url, remote string) { s.cloner.CloneFrom(url, remote) }
 
 // Directory is where the store keeps its warm workspaces.
 func (s *WarmStore) Directory() string { return s.root }
@@ -162,13 +149,6 @@ func (w WarmStart) Line() string {
 	return line + " (kept from an earlier run)"
 }
 
-// warmMeta is what a warm workspace records of its build, for the runs that
-// start from it.
-type warmMeta struct {
-	Branch string `json:"branch,omitempty"`
-	Commit string `json:"commit,omitempty"`
-}
-
 // Start gives a run whose request has Warm the workspace and home its warm
 // workspace left, in root's workspace/ and home/, which it makes and gives
 // to build.User. It builds
@@ -228,20 +208,20 @@ func (s *WarmStore) Start(ctx context.Context, request runnerv1.RunRequest, root
 
 // copyReady copies the ready warm workspace at entry into targets. It
 // returns no outcome when there is none.
-func (s *WarmStore) copyReady(ctx context.Context, entry string, targets []string) (runnerv1.WarmOutcome, warmMeta, string) {
+func (s *WarmStore) copyReady(ctx context.Context, entry string, targets []string) (runnerv1.WarmOutcome, WarmMeta, string) {
 	held, err := lockDirectory(ctx, entry, syscall.LOCK_SH)
 	if errors.Is(err, fs.ErrNotExist) {
-		return "", warmMeta{}, ""
+		return "", WarmMeta{}, ""
 	}
 	if err != nil {
-		return runnerv1.WarmCold, warmMeta{}, err.Error()
+		return runnerv1.WarmCold, WarmMeta{}, err.Error()
 	}
 	defer held.Close()
 	// A removal may have moved it aside while this run waited.
 	if !stillNamed(held, entry) {
-		return "", warmMeta{}, ""
+		return "", WarmMeta{}, ""
 	}
-	var meta warmMeta
+	var meta WarmMeta
 	body, err := os.ReadFile(filepath.Join(entry, warmMetaFile))
 	if err == nil {
 		err = json.Unmarshal(body, &meta)
@@ -260,17 +240,17 @@ func (s *WarmStore) copyReady(ctx context.Context, entry string, targets []strin
 // buildOnce builds the warm workspace at entry under its project's lock and
 // copies it into targets. A run that waited while another built the same key
 // copies what that one built.
-func (s *WarmStore) buildOnce(ctx context.Context, request runnerv1.RunRequest, project, entry string, targets []string, build WarmBuild) (runnerv1.WarmOutcome, warmMeta, string) {
+func (s *WarmStore) buildOnce(ctx context.Context, request runnerv1.RunRequest, project, entry string, targets []string, build WarmBuild) (runnerv1.WarmOutcome, WarmMeta, string) {
 	held, err := lockDirectory(ctx, project, syscall.LOCK_EX)
 	if err != nil {
-		return runnerv1.WarmCold, warmMeta{}, err.Error()
+		return runnerv1.WarmCold, WarmMeta{}, err.Error()
 	}
 	defer held.Close()
 	if outcome, meta, reason := s.copyReady(ctx, entry, targets); outcome != "" {
 		return outcome, meta, reason
 	}
 	if reason := s.build(ctx, request, project, entry, build); reason != "" {
-		return runnerv1.WarmCold, warmMeta{}, reason
+		return runnerv1.WarmCold, WarmMeta{}, reason
 	}
 	// One warm workspace per project: the key just built replaces the rest.
 	others, _ := os.ReadDir(project)
@@ -304,9 +284,11 @@ func (s *WarmStore) build(ctx context.Context, request runnerv1.RunRequest, proj
 			return err.Error()
 		}
 	}
-	var meta warmMeta
+	var meta WarmMeta
 	if request.Repository != "" {
-		if meta, err = s.clone(ctx, request, workspace, build); err != nil {
+		cloner := s.cloner
+		cloner.Access = build.Access
+		if meta, err = cloner.Clone(ctx, request, workspace, build.Token); err != nil {
 			return fmt.Sprintf("clone %s at %s: %v", request.Repository, request.Warm.Commit, err)
 		}
 	}
@@ -315,25 +297,12 @@ func (s *WarmStore) build(ctx context.Context, request runnerv1.RunRequest, proj
 			return err.Error()
 		}
 	}
-	setupID, err := randomID("run", 12)
+	setup, err := WarmSetup(request)
 	if err != nil {
 		return err.Error()
 	}
-	result := build.Setup(ctx, temporary, runnerv1.RunRequest{
-		RunID:         setupID,
-		JobID:         request.JobID,
-		Pipeline:      request.Pipeline,
-		Prompt:        "Set up the warm workspace.",
-		Steps:         []runnerv1.Step{{Name: "setup", Run: request.Warm.Run}},
-		TimeoutMillis: request.TimeoutMillis,
-		GitName:       request.GitName,
-		GitEmail:      request.GitEmail,
-	})
-	if result.State != StateSucceeded {
-		if failure, ok := strings.CutPrefix(result.Error, "step setup: "); ok {
-			return "the setup " + failure
-		}
-		return "the setup could not run: " + result.Error
+	if reason := setupFailure(build.Setup(ctx, temporary, setup)); reason != "" {
+		return reason
 	}
 	// The setup is over, so what it left is the runner's again, and the
 	// runner's own git reads it.
@@ -345,10 +314,10 @@ func (s *WarmStore) build(ctx context.Context, request runnerv1.RunRequest, proj
 			}
 		}
 	}
-	if reason := s.check(ctx, workspace, request.Repository != "", build.Secrets); reason != "" {
+	if reason := checkWarm(ctx, workspace, request.Repository != "", s.cloner.Environment, build.Secrets); reason != "" {
 		return reason
 	}
-	if reason := s.check(ctx, home, false, build.Secrets); reason != "" {
+	if reason := checkWarm(ctx, home, false, nil, build.Secrets); reason != "" {
 		return reason
 	}
 	// Only workspace/ and home/ are kept: the rest is what the setup's run
@@ -378,146 +347,6 @@ func (s *WarmStore) build(ctx context.Context, request runnerv1.RunRequest, proj
 		return err.Error()
 	}
 	return ""
-}
-
-// clone clones the run's repository into workspace with the run's token, as
-// jidoka checkout does, and moves the default branch to Warm.Commit. It
-// returns the branch and commit. origin stays the repository's own URL, so
-// jidoka checkout knows the clone.
-func (s *WarmStore) clone(ctx context.Context, request runnerv1.RunRequest, workspace string, build WarmBuild) (warmMeta, error) {
-	commit := request.Warm.Commit
-	if commit == "" || runnerv1.ValidateBaseSHA(commit) != nil {
-		return warmMeta{}, fmt.Errorf("%q is not a commit SHA", commit)
-	}
-	repo, err := forge.ParseRepo(request.Repository)
-	if err != nil {
-		return warmMeta{}, err
-	}
-	credentials, err := forgeauth.StepEnvironment(build.Token, repo, ForgeEndpoint(request, repo))
-	if err != nil {
-		return warmMeta{}, err
-	}
-	environment := s.environment
-	if build.Access != nil {
-		trusted, err := os.MkdirTemp("", "jidoka-certificates-")
-		if err != nil {
-			return warmMeta{}, err
-		}
-		defer os.RemoveAll(trusted)
-		if environment, err = build.Access.Environment(environment, trusted); err != nil {
-			return warmMeta{}, err
-		}
-	}
-	// The forge's credential helper, which reads the token from the
-	// environment, follows the settings that turn every other program off.
-	git := workspaceGit{
-		dir:    workspace,
-		env:    workspaceGitEnv(append(slices.Clone(environment), credentials...)),
-		config: slices.Concat(staticGitOverrides, forgeauth.GitSettings(repo), s.cloneConfig),
-	}
-	if err := git.run(ctx, nil, "clone", "--quiet", "--no-checkout", "--", repo.CloneURL(), "."); err != nil {
-		return warmMeta{}, err
-	}
-	if err := git.run(ctx, nil, "reset", "--quiet", "--hard", commit); err != nil {
-		return warmMeta{}, err
-	}
-	branch, err := git.output(ctx, "symbolic-ref", "--quiet", "--short", "HEAD")
-	if err != nil {
-		return warmMeta{}, err
-	}
-	return warmMeta{Branch: branch, Commit: commit}, nil
-}
-
-// check says why the runner will not keep what the setup left in directory,
-// or "". In a clone, git must see nothing to commit, so the setup's output
-// never lands in a commit. No file may hold a secret.
-func (s *WarmStore) check(ctx context.Context, directory string, cloned bool, secrets []string) string {
-	if cloned {
-		git := openWorkspaceGit(ctx, Workspace{Directory: directory, Environment: s.environment})
-		// The flags win over any setting the setup left in .git.
-		status, err := git.output(ctx, "status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none")
-		if err != nil {
-			return fmt.Sprintf("git status after the setup: %v", err)
-		}
-		if status != "" {
-			lines := strings.Split(status, "\n")
-			return fmt.Sprintf("the setup left changes git does not ignore, such as %s. Add what it makes to .gitignore", strings.TrimSpace(lines[0][min(2, len(lines[0])):]))
-		}
-	}
-	holder, err := holdsSecret(directory, secrets)
-	if err != nil {
-		return fmt.Sprintf("look for secrets after the setup: %v", err)
-	}
-	if holder != "" {
-		return fmt.Sprintf("the setup left a secret of the run in %s", holder)
-	}
-	return ""
-}
-
-// holdsSecret returns the first regular file under directory that holds one
-// of secrets, as a path from directory, or "".
-func holdsSecret(directory string, secrets []string) (string, error) {
-	var values [][]byte
-	longest := 0
-	for _, secret := range secrets {
-		if len(secret) >= minWarmSecret {
-			values = append(values, []byte(secret))
-			longest = max(longest, len(secret))
-		}
-	}
-	if len(values) == 0 {
-		return "", nil
-	}
-	var found string
-	buffer := make([]byte, 1<<20+longest)
-	err := filepath.WalkDir(directory, func(path string, entry fs.DirEntry, err error) error {
-		if err != nil || !entry.Type().IsRegular() {
-			return err
-		}
-		holds, err := fileHolds(path, values, buffer, longest)
-		if err != nil {
-			return err
-		}
-		if holds {
-			found, _ = filepath.Rel(directory, path)
-			return fs.SkipAll
-		}
-		return nil
-	})
-	return found, err
-}
-
-// fileHolds reports whether the regular file at path holds one of values,
-// reading it through buffer, which holds longest bytes more than one read.
-func fileHolds(path string, values [][]byte, buffer []byte, longest int) (bool, error) {
-	// A FIFO left in place of the file never blocks the open.
-	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK|syscall.O_NOFOLLOW, 0)
-	if err != nil {
-		return false, err
-	}
-	defer file.Close()
-	if info, err := file.Stat(); err != nil || !info.Mode().IsRegular() {
-		return false, err
-	}
-	kept := 0
-	for {
-		read, err := file.Read(buffer[kept : len(buffer)-longest+kept])
-		window := buffer[:kept+read]
-		for _, value := range values {
-			if bytes.Contains(window, value) {
-				return true, nil
-			}
-		}
-		if errors.Is(err, io.EOF) {
-			return false, nil
-		}
-		if err != nil {
-			return false, err
-		}
-		// A value split across two reads is whole in the next window.
-		kept = min(longest-1, len(window))
-		copy(buffer, window[len(window)-kept:])
-	}
 }
 
 // sweep removes what no run can use: in this scope, the builds and removals

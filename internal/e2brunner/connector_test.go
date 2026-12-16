@@ -29,7 +29,7 @@ import (
 func TestMain(m *testing.M) {
 	if os.Getenv("JIDOKA_TEST_ROLE") == "inside" {
 		ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM)
-		err := Inside(ctx, os.Getenv("FAKE_E2B_DIRECTORY"), os.Stdout)
+		err := runInside(ctx, os.Getenv("FAKE_E2B_COMMAND"), os.Getenv("FAKE_E2B_DIRECTORY"))
 		stop()
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -38,6 +38,22 @@ func TestMain(m *testing.M) {
 		os.Exit(0)
 	}
 	os.Exit(m.Run())
+}
+
+// runInside runs command as jidoka inside would. Clones of owner/repo come
+// from the Git remote FAKE_E2B_REMOTE names.
+func runInside(ctx context.Context, command, directory string) error {
+	switch command {
+	case runProcess:
+		return Inside(ctx, directory, os.Stdout)
+	case cloneProcess:
+		var cloner runner.WarmCloner
+		cloner.CloneFrom("https://github.com/owner/repo.git", os.Getenv("FAKE_E2B_REMOTE"))
+		return Clone(ctx, directory, cloner)
+	case setupProcess:
+		return SetUp(ctx, directory)
+	}
+	return fmt.Errorf("unknown command %q", command)
 }
 
 const (
@@ -54,8 +70,11 @@ type fixture struct {
 	// refuse makes the fake fail every Start.
 	refuse atomic.Bool
 	mu     sync.Mutex
-	// started holds the environment of each Start.
-	started []map[string]string
+	// started holds the environment of each Start, and commands what it ran.
+	started  []map[string]string
+	commands []string
+	// remote is the Git remote clones of owner/repo come from.
+	remote string
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -70,12 +89,13 @@ func newFixture(t *testing.T) *fixture {
 	f.server = fakee2b.New(t, apiKey, func(root, cmd string, args []string, envs map[string]string) *exec.Cmd {
 		f.mu.Lock()
 		f.started = append(f.started, envs)
+		f.commands = append(f.commands, args[len(args)-1])
 		f.mu.Unlock()
-		if f.refuse.Load() || cmd != "jidoka" || !slices.Equal(args, []string{"inside", "e2b"}) {
+		if f.refuse.Load() || cmd != "jidoka" || len(args) != 2 || args[0] != "inside" {
 			return exec.Command(filepath.Join(root, "no-such-jidoka"))
 		}
 		command := exec.Command(binary)
-		command.Env = []string{"JIDOKA_TEST_ROLE=inside", "FAKE_E2B_DIRECTORY=" + filepath.Join(root, Directory), "PATH=" + os.Getenv("PATH")}
+		command.Env = []string{"JIDOKA_TEST_ROLE=inside", "FAKE_E2B_COMMAND=" + args[1], "FAKE_E2B_REMOTE=" + f.remote, "FAKE_E2B_DIRECTORY=" + filepath.Join(root, Directory), "PATH=" + os.Getenv("PATH")}
 		return command
 	})
 	f.connector = Connector{

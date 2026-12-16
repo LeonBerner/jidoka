@@ -273,7 +273,7 @@ its setup left. A runner that keeps none for `key` builds one first. It clones `
 isolation. The setup runs with none of the run's secrets: no forge token and none of the
 variables the runner passes to steps. A run's changes never reach the warm workspace. A setup
 that fails leaves the run to start empty and report `cold`, never to fail. So does a warm
-workspace the runner will not keep, such as one that holds a secret of the run.
+workspace the runner will not keep, such as one that holds a secret of the run, or cannot copy.
 
 A completion's `warm` is `built` for a run that started from a warm workspace built for it, `hit`
 for one that started from a warm workspace the runner kept, and `cold` for one that started
