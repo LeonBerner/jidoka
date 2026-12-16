@@ -21,12 +21,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
-	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
-	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/identity"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 func TestProxyAwareHostCookieAndSecurityHeaders(t *testing.T) {
@@ -212,25 +208,24 @@ func TestCSRFProtectionBlocksCrossOriginAndAllowsBearer(t *testing.T) {
 	}
 }
 
-func TestRunnerRoutesIgnoreSessionCookies(t *testing.T) {
+// The runner protocol answers only a token in the Authorization header: no
+// token, a wrong one or a browser's session is not a runner.
+func TestRunnerRoutesNeedATokenAndIgnoreSessionCookies(t *testing.T) {
 	f := newFixture(t)
 	cookie := f.signInCookie(t, f.token)
-
 	for _, path := range []string{
 		"/api" + runnerv1.ConnectProcedure,
 		"/api" + runnerv1.ExchangeProcedure,
 		"/api" + runnerv1.RefreshTokenProcedure,
 	} {
-		req, _ := http.NewRequest(http.MethodPost, f.http.URL+path, bytes.NewBufferString(`{}`))
-		req.Header.Set("Content-Type", "application/json")
-		req.AddCookie(cookie)
-		resp, err := f.http.Client().Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		resp.Body.Close()
-		if resp.StatusCode != http.StatusUnauthorized {
-			t.Fatalf("cookie-only POST %s = %d, want 401", path, resp.StatusCode)
+		for name, response := range map[string]*httptest.ResponseRecorder{
+			"no token":      f.call(t, http.MethodPost, path, "", map[string]any{}),
+			"a wrong token": f.call(t, http.MethodPost, path, "wrong", map[string]any{}),
+			"only a cookie": f.call(t, http.MethodPost, path, "", map[string]any{}, cookie),
+		} {
+			if response.Code != http.StatusUnauthorized {
+				t.Errorf("%s with %s = %d, want 401: %s", path, name, response.Code, response.Body)
+			}
 		}
 	}
 }
@@ -265,16 +260,8 @@ func TestRoleAllRejectedOnPublicDeploymentsWithWarning(t *testing.T) {
 	}
 
 	h := srv.Handler()
-	call := func(method, path, bearer string, body string) int {
-		req := httptest.NewRequest(method, path, bytes.NewBufferString(body))
-		req.Host = "jidoka.example.com"
-		if bearer != "" {
-			req.Header.Set("Authorization", "Bearer "+bearer)
-		}
-		req.Header.Set("Content-Type", "application/json")
-		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, req)
-		return rec.Code
+	call := func(method, path, bearer, body string) int {
+		return curl(t, h, method, "http://jidoka.example.com"+path, bearer, []byte(body)).Code
 	}
 
 	if code := call(http.MethodGet, listJobsPath, legacyToken, ""); code != http.StatusForbidden {
@@ -385,10 +372,8 @@ func TestReloadTreatsPublicURLTrustedProxiesAndAuthAsRestartOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	runs := runstore.New(db)
-	store := jobstore.New(db, runs)
-	runners := fleet.New(db, runs)
-	stores := Stores{Workflows: filepath.Join(dir, "jobs.db"), Jobs: store, Runs: runs, Leases: database.NewLeases(db), Identity: identity.New(db, runners), Fleet: runners, Factory: factory.NewStore(db, store)}
+	stores := storesOn(t, db)
+	stores.Workflows = filepath.Join(dir, "jobs.db")
 	t.Cleanup(func() { _ = db.Close() })
 	srv, err := New(loadedCfg, stores, testFactory(), "v1.2.3", io.Discard)
 	if err != nil {
@@ -413,15 +398,6 @@ func TestReloadTreatsPublicURLTrustedProxiesAndAuthAsRestartOnly(t *testing.T) {
 	effective := srv.state().config
 	if effective.Server.PublicURL != "http://127.0.0.1:7331" || len(effective.Server.TrustedProxies) != 0 || effective.Auth.GitHub.Enabled || !effective.Auth.TokenSigninEnabled() {
 		t.Fatalf("restart-only auth/proxy settings leaked into effective config: %+v", effective)
-	}
-}
-
-func TestATypedRunnerTokenReachesTheRunnerProtocol(t *testing.T) {
-	f := newFixture(t)
-	runnerTok := f.newToken(t, "vm-2", identity.RoleRunner)
-	resp, _ := f.call(t, http.MethodPost, exchangePath, runnerTok, runnerv1.ExchangeRequest{})
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("runner exchange = %d, want 200", resp.StatusCode)
 	}
 }
 

@@ -283,8 +283,8 @@ func TestARunnerMessageThatCannotSucceedIsRefusedForGood(t *testing.T) {
 	if ack := f.sendEvents(t, f.token, run.RunID, huge); ack.Error == "" || ack.Retry {
 		t.Fatalf("events larger than a batch may be = %+v", ack)
 	}
-	if response, body := f.call(t, http.MethodPost, exchangePath, f.token, map[string]any{"messages": []any{map[string]any{"completion": "not an object"}}}); response.StatusCode != http.StatusBadRequest {
-		t.Fatalf("a malformed message = %d: %s", response.StatusCode, body)
+	if response := f.call(t, http.MethodPost, exchangePath, f.token, map[string]any{"messages": []any{map[string]any{"completion": "not an object"}}}); response.Code != http.StatusBadRequest {
+		t.Fatalf("a malformed message = %d: %s", response.Code, response.Body)
 	}
 	for _, message := range []runnerv1.RunnerMessage{{}, {Hello: &stepsHello}, {Ready: &runnerv1.Ready{}, Heartbeat: &runnerv1.Heartbeat{RunID: run.RunID}}} {
 		if _, err := f.exchange(t, f.token, stepsHello, message); codeOf(err) != connect.CodeInvalidArgument {

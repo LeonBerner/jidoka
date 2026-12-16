@@ -21,19 +21,19 @@ func TestDisablingAMemberStopsTheTokensTheyMade(t *testing.T) {
 	_, bossCookie := of.doOAuthLogin(t, "/", nil)
 	dev, devCookie := of.createUserWithSession(t, 2, "dev", "dev@team.example", identity.UserRoleAdmin)
 
-	made := of.doReq(http.MethodPost, "/api/jidoka.v1.TokenService/CreateToken", devCookie, "", map[string]any{"name": "dev-laptop", "role": "TOKEN_ROLE_OPERATOR", "scope": "TOKEN_SCOPE_FULL"})
+	made := of.call(t, http.MethodPost, "/api/jidoka.v1.TokenService/CreateToken", "", map[string]any{"name": "dev-laptop", "role": "TOKEN_ROLE_OPERATOR", "scope": "TOKEN_SCOPE_FULL"}, devCookie)
 	var created jidokav1.CreateTokenResponse
 	if made.Code != http.StatusOK || protojson.Unmarshal(made.Body.Bytes(), &created) != nil {
 		t.Fatalf("create token: %d %s", made.Code, made.Body)
 	}
 	const getMe = "/api/jidoka.v1.IdentityService/GetMe"
-	if got := of.doReq(http.MethodPost, getMe, nil, created.Secret, map[string]any{}); got.Code != http.StatusOK {
+	if got := of.call(t, http.MethodPost, getMe, created.Secret, map[string]any{}); got.Code != http.StatusOK {
 		t.Fatalf("the new token: %d %s", got.Code, got.Body)
 	}
-	if got := of.doReq(http.MethodPost, "/api/jidoka.v1.TeamService/UpdateMember", bossCookie, "", map[string]any{"id": dev.ID, "disabled": true}); got.Code != http.StatusOK {
+	if got := of.call(t, http.MethodPost, "/api/jidoka.v1.TeamService/UpdateMember", "", map[string]any{"id": dev.ID, "disabled": true}, bossCookie); got.Code != http.StatusOK {
 		t.Fatalf("disable dev: %d %s", got.Code, got.Body)
 	}
-	if got := of.doReq(http.MethodPost, getMe, nil, created.Secret, map[string]any{}); got.Code != http.StatusUnauthorized {
+	if got := of.call(t, http.MethodPost, getMe, created.Secret, map[string]any{}); got.Code != http.StatusUnauthorized {
 		t.Fatalf("the token after its maker was disabled: %d %s", got.Code, got.Body)
 	}
 }
@@ -80,21 +80,6 @@ func TestTokensListWithoutSecretsAndRevokeFromTheWebApp(t *testing.T) {
 		t.Fatalf("a token leaked: %s", body)
 	}
 
-	// A runner's token cannot list, create, regenerate or revoke tokens.
-	if _, err := f.listTokens(runnerToken); codeOf(err) != connect.CodePermissionDenied {
-		t.Fatalf("a runner listed tokens: %v", err)
-	}
-	_, err = f.tokenClient().CreateToken(t.Context(), withToken(connect.NewRequest(&jidokav1.CreateTokenRequest{Name: "rogue", Role: jidokav1.TokenRole_TOKEN_ROLE_OPERATOR, Scope: jidokav1.TokenScope_TOKEN_SCOPE_FULL}), runnerToken))
-	if codeOf(err) != connect.CodePermissionDenied {
-		t.Fatalf("a runner created a token: %v", err)
-	}
-	if _, err := f.regenerateToken("alice", runnerToken); codeOf(err) != connect.CodePermissionDenied {
-		t.Fatalf("a runner regenerated a token: %v", err)
-	}
-	if _, err := f.revokeToken("alice", runnerToken); codeOf(err) != connect.CodePermissionDenied {
-		t.Fatalf("a runner revoked a token: %v", err)
-	}
-
 	revoked, err := f.revokeToken("vm-runner", f.token)
 	if err != nil {
 		t.Fatal(err)
@@ -139,8 +124,8 @@ func TestRevokingTheSignedInTokenClearsTheBrowsersCookie(t *testing.T) {
 	if cleared := sessionCookieIn(revoked.Header()); cleared == nil || cleared.Value != "" || cleared.MaxAge >= 0 || !cleared.HttpOnly || cleared.Path != "/" {
 		t.Fatalf("cookie = %+v, want a cleared session cookie", cleared)
 	}
-	if got := f.withCookie(t, http.MethodGet, listJobsPath, cookie.Value); got.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("the revoked token's session still worked: %d", got.StatusCode)
+	if got := f.call(t, http.MethodGet, listJobsPath, "", nil, cookie); got.Code != http.StatusUnauthorized {
+		t.Fatalf("the revoked token's session still worked: %d", got.Code)
 	}
 
 	// Revoking another token from a cookie leaves the cookie alone.
@@ -227,11 +212,11 @@ func TestCreateAndRegenerateTokensFromTheWebApp(t *testing.T) {
 	if sessionCookieIn(regenerated.Header()) != nil {
 		t.Fatal("regenerating another token touched the cookie")
 	}
-	if oldResp, _ := f.call(t, http.MethodPost, exchangePath, runnerCreated.Secret, struct{}{}); oldResp.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("old runner token still works: %d", oldResp.StatusCode)
+	if oldResp := f.call(t, http.MethodPost, exchangePath, runnerCreated.Secret, struct{}{}); oldResp.Code != http.StatusUnauthorized {
+		t.Fatalf("old runner token still works: %d", oldResp.Code)
 	}
-	if newResp, _ := f.call(t, http.MethodPost, exchangePath, again.Secret, struct{}{}); newResp.StatusCode != http.StatusOK {
-		t.Fatalf("new runner token failed: %d", newResp.StatusCode)
+	if newResp := f.call(t, http.MethodPost, exchangePath, again.Secret, struct{}{}); newResp.Code != http.StatusOK {
+		t.Fatalf("new runner token failed: %d", newResp.Code)
 	}
 	if _, err := f.regenerateToken("missing", f.token); codeOf(err) != connect.CodeNotFound {
 		t.Fatalf("missing regenerate: %v", err)
@@ -259,11 +244,11 @@ func TestRegeneratingTheSignedInTokenMovesTheBrowserToANewSession(t *testing.T) 
 	if !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode || cookie.Path != "/" || cookie.MaxAge != int(sessionMaxAge.Seconds()) {
 		t.Fatalf("rotated cookie attributes = %+v", cookie)
 	}
-	if got := f.withCookie(t, http.MethodGet, listJobsPath, cookie.Value); got.StatusCode != http.StatusOK {
-		t.Fatalf("rotated cookie did not work: %d", got.StatusCode)
+	if got := f.call(t, http.MethodGet, listJobsPath, "", nil, cookie); got.Code != http.StatusOK {
+		t.Fatalf("rotated cookie did not work: %d", got.Code)
 	}
-	if got := f.withCookie(t, http.MethodGet, listJobsPath, initialCookie.Value); got.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("old session cookie still worked: %d", got.StatusCode)
+	if got := f.call(t, http.MethodGet, listJobsPath, "", nil, initialCookie); got.Code != http.StatusUnauthorized {
+		t.Fatalf("old session cookie still worked: %d", got.Code)
 	}
 }
 
@@ -290,12 +275,7 @@ func TestCreateAndRegenerateScopedBotTokensFromTheWebApp(t *testing.T) {
 		t.Fatalf("tokens = %v", list)
 	}
 
-	// Scoped tokens cannot manage tokens, and their MCP scopes are enforced.
-	for name, secret := range map[string]string{"run": runCreated.Secret, "read": readCreated.Secret} {
-		if _, err := f.listTokens(secret); codeOf(err) != connect.CodePermissionDenied {
-			t.Fatalf("%s token on ListTokens: %v, want permission_denied", name, err)
-		}
-	}
+	// Their MCP scopes are enforced.
 	if res := f.mcpTool(t, readCreated.Secret, "get_stats", nil); res.IsError {
 		t.Fatalf("read token get_stats failed: %s", res.Content[0].Text)
 	}

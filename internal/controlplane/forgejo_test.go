@@ -100,18 +100,7 @@ func TestReloadAppliesForgejoIssueSettingsLive(t *testing.T) {
 	t.Setenv("FORGEJO_TOKEN", "forgejo-token")
 	rf := newReloadFixture(t)
 	write := func(issues string) {
-		writeFile(t, rf.configPath, `server:
-  listen: 127.0.0.1:0
-  database: .jidoka/jobs.db
-  factory: factory
-  default_pipeline: default
-  run_timeout: 30m
-
-github:
-  handle: jidoka-bot
-  repositories: [owner/alpha]
-
-forges:
+		rf.writeConfig(t, `forges:
   - host: forgejo.test
     kind: forgejo
     handle: jidoka

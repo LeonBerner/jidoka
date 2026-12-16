@@ -57,73 +57,56 @@ func (f *fixture) removeRunner(t *testing.T, name, token string) (*jidokav1.Remo
 // A method with no access in the contract is closed, never open. This fails the
 // build of the contract, so the closed method is found before anyone calls it.
 func TestEveryMethodInTheContractStatesItsAccess(t *testing.T) {
-	methods := 0
-	protoregistry.GlobalFiles.RangeFilesByPackage("jidoka.v1", func(file protoreflect.FileDescriptor) bool {
-		for i := range file.Services().Len() {
-			service := file.Services().Get(i)
-			for j := range service.Methods().Len() {
-				method := service.Methods().Get(j)
-				methods++
-				if methodAccess(method) == jidokav1.Access_ACCESS_UNSPECIFIED {
-					t.Errorf("%s has no (jidoka.v1.access) option", method.FullName())
-				}
-			}
-		}
-		return true
-	})
-	if methods == 0 {
+	methods := contractMethods()
+	if len(methods) == 0 {
 		t.Fatal("the contract has no methods")
+	}
+	for _, method := range methods {
+		if methodAccess(method) == jidokav1.Access_ACCESS_UNSPECIFIED {
+			t.Errorf("%s has no (jidoka.v1.access) option", method.FullName())
+		}
 	}
 }
 
-func TestRunnerServiceFollowsTheAccessInTheContract(t *testing.T) {
-	f := newFixture(t)
-	reader, err := f.identity.CreateScopedToken(t.Context(), "ci-read", identity.RoleOperator, identity.ScopeRead, identity.Maker{})
+// teamSessions signs in an admin, a member and a viewer, and returns the
+// session cookie of each.
+func (f *fixture) teamSessions(t *testing.T) (admin, member, viewer *http.Cookie) {
+	t.Helper()
+	ctx := t.Context()
+	session := func(user identity.User) *http.Cookie {
+		t.Helper()
+		secret, _, err := f.identity.CreateUserSession(ctx, user.ID, "test", "127.0.0.1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &http.Cookie{Name: sessionCookie, Value: secret}
+	}
+	boss, err := f.identity.ResolveGitHubLogin(ctx, identity.GitHubProfile{ID: "1", Login: "boss"}, "github-id:1", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	runner := f.newToken(t, "vm", identity.RoleRunner)
-	list := func(token string) connect.Code {
-		_, err := f.runnerClient().ListRunners(t.Context(), withToken(connect.NewRequest(&jidokav1.ListRunnersRequest{}), token))
-		return codeOf(err)
-	}
-	for _, test := range []struct {
-		name  string
-		token string
-		want  connect.Code
-	}{
-		{"no token", "", connect.CodeUnauthenticated},
-		{"a wrong token", "wrong", connect.CodeUnauthenticated},
-		{"a runner token", runner, connect.CodePermissionDenied},
-		{"a read token", reader, 0},
-		{"a full token", f.token, 0},
-	} {
-		if got := list(test.token); got != test.want {
-			t.Errorf("ListRunners with %s = %v, want %v", test.name, got, test.want)
+	invited := func(id, login, role string) *http.Cookie {
+		t.Helper()
+		invite, _, err := f.identity.CreateInvite(ctx, role, identity.GitHubAccount{ID: id, Login: login}, "", boss.User.ID)
+		if err != nil {
+			t.Fatal(err)
 		}
+		joined, err := f.identity.ResolveGitHubLogin(ctx, identity.GitHubProfile{ID: id, Login: login}, "", invite.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return session(joined.User)
 	}
-	// ACCESS_ADMIN is a full-scope token: a read token is not enough.
-	if _, err := f.removeRunner(t, "nobody", reader); connect.CodeOf(err) != connect.CodePermissionDenied {
-		t.Errorf("RemoveRunner with a read token = %v", err)
-	}
-	if _, err := f.removeRunner(t, "nobody", f.token); connect.CodeOf(err) != connect.CodeNotFound {
-		t.Errorf("RemoveRunner of an unknown runner = %v", err)
-	}
+	return session(boss.User), invited("2", "dev", identity.UserRoleMember), invited("3", "obs", identity.UserRoleViewer)
 }
 
-// identityServices are the services for who is calling and what they may
-// change. Their methods are in the access table and the RBAC matrix.
-var identityServices = []string{"IdentityService", "TeamService", "TokenService", "SetupService", "InsightsService"}
-
-// contractMethods are the methods of the named jidoka.v1 services.
-func contractMethods(services ...string) []protoreflect.MethodDescriptor {
+// contractMethods are the methods of every jidoka.v1 service, with SignOut
+// last, since it ends the session that calls it.
+func contractMethods() []protoreflect.MethodDescriptor {
 	var methods []protoreflect.MethodDescriptor
 	protoregistry.GlobalFiles.RangeFilesByPackage("jidoka.v1", func(file protoreflect.FileDescriptor) bool {
 		for i := range file.Services().Len() {
 			service := file.Services().Get(i)
-			if !slices.Contains(services, string(service.Name())) {
-				continue
-			}
 			for j := range service.Methods().Len() {
 				methods = append(methods, service.Methods().Get(j))
 			}
@@ -133,7 +116,9 @@ func contractMethods(services ...string) []protoreflect.MethodDescriptor {
 	slices.SortFunc(methods, func(a, b protoreflect.MethodDescriptor) int {
 		return strings.Compare(string(a.FullName()), string(b.FullName()))
 	})
-	return methods
+	i := slices.IndexFunc(methods, func(m protoreflect.MethodDescriptor) bool { return m.FullName() == "jidoka.v1.IdentityService.SignOut" })
+	signOut := methods[i]
+	return append(slices.Delete(methods, i, i+1), signOut)
 }
 
 // procedureOf is the path of a method, as a plain JSON call sends it.
@@ -150,70 +135,64 @@ var publicAnswers = map[string]connect.Code{
 	"jidoka.v1.IdentityService.PrepareInvite": connect.CodeNotFound,
 }
 
-// The access each method declares in the contract decides who may call it, for
-// every service that says who is calling and what they may change. Each method
-// is called with an empty request, so a caller that is let in meets the
-// method's own validation, and one that is not meets the refusal first. The
-// cookie roles are in TestRBACMatrixAcrossAllRolesAndPlanes.
-func TestIdentityServicesFollowTheAccessInTheContract(t *testing.T) {
+// The access each method declares in the contract decides who may call it:
+// every method, by every kind of token and every role a person signs in with.
+// Each method is called with an empty request, so a caller that is let in meets
+// the method's own validation, and one that is not meets the refusal first.
+func TestEveryMethodFollowsTheAccessInTheContract(t *testing.T) {
 	f := newFixture(t)
 	// The public methods are limited by address, which a table of callers passes.
 	f.server.identity.SetSignInAttempts(1000)
-	reader := f.newScopedToken(t, "ci-read", identity.ScopeRead)
-	runner := f.newScopedToken(t, "ci-run", identity.ScopeRun)
-	operator := f.newScopedToken(t, "ci-full", identity.ScopeAll)
-	vm := f.newToken(t, "vm", identity.RoleRunner)
+	admin, member, viewer := f.teamSessions(t)
 
 	type caller struct {
 		name, token string
-		// reads and changes are whether it may call a method that needs read
-		// access, and one that needs the full scope.
-		reads, changes bool
-		// refused is the code it is refused with when it may not.
+		cookie      *http.Cookie
+		// holds is the most access the caller has, and refused the code it is
+		// refused with for a method that needs more.
+		holds   jidokav1.Access
 		refused connect.Code
 	}
 	callers := []caller{
-		{"no token", "", false, false, connect.CodeUnauthenticated},
-		{"a wrong token", "wrong", false, false, connect.CodeUnauthenticated},
-		{"a read token", reader, true, false, connect.CodePermissionDenied},
-		{"a run token", runner, true, false, connect.CodePermissionDenied},
-		{"a full operator token", operator, true, true, connect.CodePermissionDenied},
-		{"a runner token", vm, false, false, connect.CodePermissionDenied},
-		{"a token from before roles", f.token, true, true, connect.CodePermissionDenied},
+		{name: "no token", refused: connect.CodeUnauthenticated},
+		{name: "a wrong token", token: "wrong", refused: connect.CodeUnauthenticated},
+		{name: "a runner token", token: f.newToken(t, "vm", identity.RoleRunner), refused: connect.CodePermissionDenied},
+		{name: "a read token", token: f.newScopedToken(t, "ci-read", identity.ScopeRead), holds: jidokav1.Access_ACCESS_READ, refused: connect.CodePermissionDenied},
+		{name: "a run token", token: f.newScopedToken(t, "ci-run", identity.ScopeRun), holds: jidokav1.Access_ACCESS_RUN, refused: connect.CodePermissionDenied},
+		{name: "a full operator token", token: f.newScopedToken(t, "ci-full", identity.ScopeAll), holds: jidokav1.Access_ACCESS_ADMIN},
+		{name: "a token from before roles", token: f.token, holds: jidokav1.Access_ACCESS_ADMIN},
+		{name: "a viewer's session", cookie: viewer, holds: jidokav1.Access_ACCESS_READ, refused: connect.CodePermissionDenied},
+		{name: "a member's session", cookie: member, holds: jidokav1.Access_ACCESS_RUN, refused: connect.CodePermissionDenied},
+		{name: "an admin's session", cookie: admin, holds: jidokav1.Access_ACCESS_ADMIN},
 	}
 
 	levels := map[jidokav1.Access]int{}
-	for _, method := range contractMethods(identityServices...) {
+	methods := contractMethods()
+	for _, method := range methods {
 		access := methodAccess(method)
 		levels[access]++
 		for _, c := range callers {
-			response, body := f.call(t, http.MethodPost, procedureOf(method), c.token, map[string]any{})
+			response := curl(t, f.http.Config.Handler, http.MethodPost, f.http.URL+procedureOf(method), c.token, map[string]any{}, c.cookie)
 			var reply struct {
 				Code    string `json:"code"`
 				Message string `json:"message"`
 			}
-			if len(body) > 0 {
-				_ = json.Unmarshal(body, &reply)
-			}
-			var got connect.Code
+			_ = json.Unmarshal(response.Body.Bytes(), &reply)
+			got := connectCode(response.Code)
 			if reply.Code != "" {
 				if err := got.UnmarshalText([]byte(reply.Code)); err != nil {
-					t.Fatalf("%s as %s: %v: %s", method.FullName(), c.name, err, body)
+					t.Fatalf("%s as %s: %v: %s", method.FullName(), c.name, err, response.Body)
 				}
-			}
-			if response.StatusCode == http.StatusOK && got != 0 {
-				t.Fatalf("%s as %s: status 200 with code %v", method.FullName(), c.name, got)
+			} else if response.Code < http.StatusBadRequest {
+				got = 0
 			}
 			switch access {
 			case jidokav1.Access_ACCESS_PUBLIC:
 				if want := publicAnswers[string(method.FullName())]; got != want {
 					t.Errorf("%s as %s = %v, want %v, which every caller gets", method.FullName(), c.name, got, want)
 				}
-			case jidokav1.Access_ACCESS_READ, jidokav1.Access_ACCESS_ADMIN:
-				allowed := c.reads
-				if access == jidokav1.Access_ACCESS_ADMIN {
-					allowed = c.changes
-				}
+			case jidokav1.Access_ACCESS_READ, jidokav1.Access_ACCESS_RUN, jidokav1.Access_ACCESS_ADMIN:
+				allowed := c.holds >= access
 				// A call about browser sessions is let in by a token and then told
 				// to come as a browser.
 				letIn := got != connect.CodeUnauthenticated && (got != connect.CodePermissionDenied || strings.Contains(reply.Message, "browser sessions"))
@@ -225,15 +204,19 @@ func TestIdentityServicesFollowTheAccessInTheContract(t *testing.T) {
 			}
 		}
 	}
-	for _, access := range []jidokav1.Access{jidokav1.Access_ACCESS_PUBLIC, jidokav1.Access_ACCESS_READ, jidokav1.Access_ACCESS_ADMIN} {
+	for _, access := range []jidokav1.Access{jidokav1.Access_ACCESS_PUBLIC, jidokav1.Access_ACCESS_READ, jidokav1.Access_ACCESS_RUN, jidokav1.Access_ACCESS_ADMIN} {
 		if levels[access] == 0 {
 			t.Errorf("no method has %v, so the table did not test it", access)
 		}
 	}
 	for name := range publicAnswers {
-		if !slices.ContainsFunc(contractMethods(identityServices...), func(m protoreflect.MethodDescriptor) bool { return string(m.FullName()) == name }) {
+		if !slices.ContainsFunc(methods, func(m protoreflect.MethodDescriptor) bool { return string(m.FullName()) == name }) {
 			t.Errorf("%s is in publicAnswers and not in the contract", name)
 		}
+	}
+	// SignOut, called last, ended each session.
+	if _, err := f.me("", viewer); codeOf(err) != connect.CodeUnauthenticated {
+		t.Errorf("GetMe after a viewer signed out: %v", err)
 	}
 }
 
@@ -241,21 +224,25 @@ func TestIdentityServicesFollowTheAccessInTheContract(t *testing.T) {
 func TestProceduresAnswerPlainJSON(t *testing.T) {
 	f := newFixture(t)
 	f.queueRun(t)
-	response, body := f.callRaw(t, http.MethodGet, "/api/jidoka.v1.RunnerService/ListRunners?encoding=json&message=%7B%7D", f.token, "", nil)
-	if response.StatusCode != http.StatusOK || !strings.Contains(string(body), `"name":"runner-1"`) || !strings.Contains(string(body), `"lastContact"`) {
-		t.Fatalf("GET = %d: %s", response.StatusCode, body)
+	response := f.call(t, http.MethodGet, "/api/jidoka.v1.RunnerService/ListRunners?encoding=json&message=%7B%7D", f.token, nil)
+	body := response.Body.String()
+	if response.Code != http.StatusOK || !strings.Contains(body, `"name":"runner-1"`) || !strings.Contains(body, `"lastContact"`) {
+		t.Fatalf("GET = %d: %s", response.Code, body)
 	}
-	response, body = f.call(t, http.MethodPost, "/api/jidoka.v1.RunnerService/ListRunners", f.token, struct{}{})
-	if response.StatusCode != http.StatusOK || !strings.Contains(string(body), `"name":"runner-1"`) {
-		t.Fatalf("POST = %d: %s", response.StatusCode, body)
+	response = f.call(t, http.MethodPost, "/api/jidoka.v1.RunnerService/ListRunners", f.token, struct{}{})
+	body = response.Body.String()
+	if response.Code != http.StatusOK || !strings.Contains(body, `"name":"runner-1"`) {
+		t.Fatalf("POST = %d: %s", response.Code, body)
 	}
-	response, body = f.call(t, http.MethodPost, "/api/jidoka.v1.RunnerService/RemoveRunner", f.token, map[string]string{"name": "runner-1"})
-	if response.StatusCode != http.StatusBadRequest || !strings.Contains(string(body), `"failed_precondition"`) {
-		t.Fatalf("removing an online runner = %d: %s", response.StatusCode, body)
+	response = f.call(t, http.MethodPost, "/api/jidoka.v1.RunnerService/RemoveRunner", f.token, map[string]string{"name": "runner-1"})
+	body = response.Body.String()
+	if response.Code != http.StatusBadRequest || !strings.Contains(body, `"failed_precondition"`) {
+		t.Fatalf("removing an online runner = %d: %s", response.Code, body)
 	}
-	response, body = f.call(t, http.MethodPost, "/api/jidoka.v1.RunnerService/RemoveRunner", "", map[string]string{"name": "runner-1"})
-	if response.StatusCode != http.StatusUnauthorized || !strings.Contains(string(body), `"unauthenticated"`) {
-		t.Fatalf("unauthenticated = %d: %s", response.StatusCode, body)
+	response = f.call(t, http.MethodPost, "/api/jidoka.v1.RunnerService/RemoveRunner", "", map[string]string{"name": "runner-1"})
+	body = response.Body.String()
+	if response.Code != http.StatusUnauthorized || !strings.Contains(body, `"unauthenticated"`) {
+		t.Fatalf("unauthenticated = %d: %s", response.Code, body)
 	}
 }
 
@@ -268,13 +255,15 @@ func TestAPIRefusesWhatItDoesNotServe(t *testing.T) {
 		{"an unknown procedure", http.MethodPost, "/api/jidoka.v1.RunnerService/Nope", http.StatusNotFound},
 		{"an unknown service", http.MethodPost, "/api/jidoka.v1.NoService/ListRunners", http.StatusNotFound},
 		{"a descriptor that is no method", http.MethodPost, "/api/jidoka.v1.Runner/ListRunners", http.StatusNotFound},
+		// Jobs never wait for a person's answer, so nothing takes one.
+		{"the route a job took an answer on", http.MethodPost, "/jidoka/jobs/j_1/input", http.StatusNotFound},
 		// Connect serves a GET only for a method with no side effects, so a
 		// cookie cannot change anything from a link or an image.
 		{"a GET of a method with side effects", http.MethodGet, "/api/jidoka.v1.RunnerService/RemoveRunner?encoding=json&message=%7B%22name%22%3A%22x%22%7D", http.StatusMethodNotAllowed},
 	} {
-		response, body := f.call(t, test.method, test.path, f.token, nil)
-		if response.StatusCode != test.want {
-			t.Errorf("%s = %d: %s", test.name, response.StatusCode, body)
+		response := f.call(t, test.method, test.path, f.token, nil)
+		if response.Code != test.want {
+			t.Errorf("%s = %d: %s", test.name, response.Code, response.Body)
 		}
 	}
 }
@@ -327,8 +316,8 @@ func TestAPICallsWithACookieMustBeSameOrigin(t *testing.T) {
 	if projects, err := f.server.factoryStore.Projects(t.Context()); err != nil || len(projects) != 0 {
 		t.Fatalf("projects = %v, err = %v", projects, err)
 	}
-	if got := f.withCookie(t, http.MethodGet, listJobsPath, cookie.Value); got.StatusCode != http.StatusOK {
-		t.Fatalf("the cookie no longer works: %d", got.StatusCode)
+	if got := f.call(t, http.MethodGet, listJobsPath, "", nil, cookie); got.Code != http.StatusOK {
+		t.Fatalf("the cookie no longer works: %d", got.Code)
 	}
 	if got := post("/api/jidoka.v1.RunnerService/RemoveRunner", `{"name":"nobody"}`, ""); got != http.StatusNotFound {
 		t.Errorf("a same-origin POST with the cookie = %d, want 404 (no such runner)", got)
@@ -339,8 +328,8 @@ func TestAPICallsWithACookieMustBeSameOrigin(t *testing.T) {
 func TestAPIRefusesABodyOverTheLimit(t *testing.T) {
 	f := newFixture(t)
 	body := `{"name":"` + strings.Repeat("x", maxRequestBytes) + `"}`
-	response, data := f.callRaw(t, http.MethodPost, "/api/jidoka.v1.RunnerService/RemoveRunner", f.token, "application/json", []byte(body))
-	if response.StatusCode != http.StatusTooManyRequests || !strings.Contains(string(data), "resource_exhausted") {
-		t.Fatalf("an oversized body = %d: %s", response.StatusCode, data)
+	response := f.call(t, http.MethodPost, "/api/jidoka.v1.RunnerService/RemoveRunner", f.token, []byte(body))
+	if response.Code != http.StatusTooManyRequests || !strings.Contains(response.Body.String(), "resource_exhausted") {
+		t.Fatalf("an oversized body = %d: %s", response.Code, response.Body)
 	}
 }

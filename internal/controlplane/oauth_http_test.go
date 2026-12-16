@@ -119,7 +119,7 @@ func (fg *fakeGitHubOAuth) setIdentity(id int64, login, name, avatar string, ema
 // GitHub sign-in in the cookie it returns.
 func (of *oauthFixture) prepareInvite(t *testing.T, secret string) *http.Cookie {
 	t.Helper()
-	recorder := of.doReq(http.MethodPost, identityProcedure("PrepareInvite"), nil, "", map[string]string{"token": secret})
+	recorder := of.call(t, http.MethodPost, identityProcedure("PrepareInvite"), "", map[string]string{"token": secret})
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("PrepareInvite = %d: %s", recorder.Code, recorder.Body)
 	}
@@ -142,7 +142,7 @@ func TestAnInviteNeedsItsLinkAndTheAccountItNamed(t *testing.T) {
 	}
 	of.gh.account(42, "alice")
 	var created jidokav1.CreateInviteResponse
-	decodeCall(t, of.doReq(http.MethodPost, "/api/jidoka.v1.TeamService/CreateInvite", nil, token, map[string]string{"role": "USER_ROLE_MEMBER", "githubLogin": "alice"}), &created)
+	decodeCall(t, of.call(t, http.MethodPost, "/api/jidoka.v1.TeamService/CreateInvite", token, map[string]string{"role": "USER_ROLE_MEMBER", "githubLogin": "alice"}), &created)
 	_, secret, _ := strings.Cut(created.InviteUrl, "#/invite#")
 	signIn := func(id int64, login string, cookie *http.Cookie) string {
 		t.Helper()
@@ -291,7 +291,7 @@ func TestGitHubOAuthBootstrapInvitesRenameAndSecurity(t *testing.T) {
 
 	// Unauthenticated GetAuthStatus leaks nothing and shows GitHub only.
 	var status jidokav1.GetAuthStatusResponse
-	statusRec := of.doReq(http.MethodPost, identityProcedure("GetAuthStatus"), nil, "", map[string]any{})
+	statusRec := of.call(t, http.MethodPost, identityProcedure("GetAuthStatus"), "", map[string]any{})
 	decodeCall(t, statusRec, &status)
 	if status.Authenticated || !slices.Equal(status.Methods, []jidokav1.AuthMethod{jidokav1.AuthMethod_AUTH_METHOD_GITHUB}) || statusRec.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("GetAuthStatus = %v, Cache-Control = %q", &status, statusRec.Header().Get("Cache-Control"))
@@ -315,7 +315,7 @@ func TestGitHubOAuthBootstrapInvitesRenameAndSecurity(t *testing.T) {
 
 	// GetMe returns the user's profile and role.
 	var me jidokav1.GetMeResponse
-	decodeCall(t, of.doReq(http.MethodPost, identityProcedure("GetMe"), adminCookie, "", map[string]any{}), &me)
+	decodeCall(t, of.call(t, http.MethodPost, identityProcedure("GetMe"), "", map[string]any{}, adminCookie), &me)
 	if me.AuthMethod != jidokav1.AuthMethod_AUTH_METHOD_GITHUB || me.Role != jidokav1.UserRole_USER_ROLE_ADMIN || me.Version != "v1.2.3" ||
 		me.GetUser().GetGithubLogin() != "OctoCat" || me.GetUser().GetEmail() != "octo@example.com" || me.GetTokenName() != "" {
 		t.Fatalf("GetMe = %v", &me)
@@ -329,11 +329,11 @@ func TestGitHubOAuthBootstrapInvitesRenameAndSecurity(t *testing.T) {
 	if _, err := of.identity.CreateToken(t.Context(), "OctoCat", identity.RoleOperator); err != nil {
 		t.Fatal(err)
 	}
-	regenRec := of.doReq(http.MethodPost, "/api/jidoka.v1.TokenService/RegenerateToken", adminCookie, "", map[string]string{"name": "OctoCat"})
+	regenRec := of.call(t, http.MethodPost, "/api/jidoka.v1.TokenService/RegenerateToken", "", map[string]string{"name": "OctoCat"}, adminCookie)
 	if regenRec.Code != http.StatusOK || findCookie(regenRec.Result()) != nil {
 		t.Fatalf("OAuth admin RegenerateToken touched cookie: status=%d cookies=%v", regenRec.Code, regenRec.Result().Cookies())
 	}
-	revRec := of.doReq(http.MethodPost, "/api/jidoka.v1.TokenService/RevokeToken", adminCookie, "", map[string]string{"name": "OctoCat"})
+	revRec := of.call(t, http.MethodPost, "/api/jidoka.v1.TokenService/RevokeToken", "", map[string]string{"name": "OctoCat"}, adminCookie)
 	if revRec.Code != http.StatusOK || findCookie(revRec.Result()) != nil {
 		t.Fatalf("OAuth admin RevokeToken touched cookie: status=%d cookies=%v", revRec.Code, revRec.Result().Cookies())
 	}
@@ -366,7 +366,7 @@ func TestGitHubOAuthBootstrapInvitesRenameAndSecurity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	prepRec := of.doReq(http.MethodPost, identityProcedure("PrepareInvite"), nil, "", map[string]string{"token": secret})
+	prepRec := of.call(t, http.MethodPost, identityProcedure("PrepareInvite"), "", map[string]string{"token": secret})
 	var prepared jidokav1.PrepareInviteResponse
 	decodeCall(t, prepRec, &prepared)
 	if prepared.Role != jidokav1.UserRole_USER_ROLE_MEMBER || prepared.TargetHint != "alice@team.example" || prepared.StartUrl != "/auth/github/start" {
@@ -402,7 +402,7 @@ func TestGitHubOAuthBootstrapInvitesRenameAndSecurity(t *testing.T) {
 
 	// 5. ListMySessions: admin lists 2 active sessions, revokes 1, cannot revoke alice's session.
 	var sessList jidokav1.ListMySessionsResponse
-	decodeCall(t, of.doReq(http.MethodPost, identityProcedure("ListMySessions"), adminCookie2, "", map[string]any{}), &sessList)
+	decodeCall(t, of.call(t, http.MethodPost, identityProcedure("ListMySessions"), "", map[string]any{}, adminCookie2), &sessList)
 	if len(sessList.Sessions) != 2 {
 		t.Fatalf("ListMySessions = %v", &sessList)
 	}
@@ -421,24 +421,24 @@ func TestGitHubOAuthBootstrapInvitesRenameAndSecurity(t *testing.T) {
 		t.Fatalf("want one current and one other session: %v", &sessList)
 	}
 	// Alice cannot revoke admin's session (not found).
-	if rec := of.doReq(http.MethodPost, identityProcedure("RevokeMySession"), aliceCookie, "", map[string]string{"id": otherID}); rec.Code != http.StatusNotFound {
+	if rec := of.call(t, http.MethodPost, identityProcedure("RevokeMySession"), "", map[string]string{"id": otherID}, aliceCookie); rec.Code != http.StatusNotFound {
 		t.Fatalf("cross-user session revoke = %d, want 404", rec.Code)
 	}
 	// Admin revokes their other session. It is not the one in use, so the cookie stays.
-	revoked := of.doReq(http.MethodPost, identityProcedure("RevokeMySession"), adminCookie2, "", map[string]string{"id": otherID})
+	revoked := of.call(t, http.MethodPost, identityProcedure("RevokeMySession"), "", map[string]string{"id": otherID}, adminCookie2)
 	if revoked.Code != http.StatusOK || findCookie(revoked.Result()) != nil {
 		t.Fatalf("own session revoke = %d, cookies = %v, want 200 and no cookie", revoked.Code, revoked.Result().Cookies())
 	}
 	// Revoked adminCookie no longer authenticates.
-	if rec := of.doReq(http.MethodPost, identityProcedure("GetMe"), adminCookie, "", map[string]any{}); rec.Code != http.StatusUnauthorized {
+	if rec := of.call(t, http.MethodPost, identityProcedure("GetMe"), "", map[string]any{}, adminCookie); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("revoked session still worked = %d, want 401", rec.Code)
 	}
 	// Revoking the session in use signs this browser out and clears its cookie.
-	revoked = of.doReq(http.MethodPost, identityProcedure("RevokeMySession"), adminCookie2, "", map[string]string{"id": currentID})
+	revoked = of.call(t, http.MethodPost, identityProcedure("RevokeMySession"), "", map[string]string{"id": currentID}, adminCookie2)
 	if cleared := findCookie(revoked.Result()); revoked.Code != http.StatusOK || cleared == nil || cleared.Name != secureSessionCookie || cleared.Value != "" || cleared.MaxAge >= 0 {
 		t.Fatalf("revoking the current session = %d, cookie = %+v, want 200 and a cleared cookie", revoked.Code, cleared)
 	}
-	if rec := of.doReq(http.MethodPost, identityProcedure("GetMe"), adminCookie2, "", map[string]any{}); rec.Code != http.StatusUnauthorized {
+	if rec := of.call(t, http.MethodPost, identityProcedure("GetMe"), "", map[string]any{}, adminCookie2); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("the revoked current session still worked = %d, want 401", rec.Code)
 	}
 }

@@ -107,7 +107,7 @@ func TestCreateJobTakesEveryOptionForBothKindsOfWork(t *testing.T) {
 			Inputs:     map[string]string{"environment": "staging"},
 			Harness:    " codex ",
 			Model:      " gpt-5-codex ",
-			RunsOn:     []string{" GPU ", "linux"},
+			RunsOn:     []string{" GPU ", "linux", "gpu"},
 		}
 		work(request)
 		created, err := f.createJob(t, f.token, request)
@@ -125,21 +125,15 @@ func TestCreateJobTakesEveryOptionForBothKindsOfWork(t *testing.T) {
 		if _, hasRepo := job.Inputs["repo"]; hasRepo {
 			t.Fatalf("%s: inputs carry the repository: %v", name, job.Inputs)
 		}
-	}
-}
-
-func TestCreateJobRefusesRepoAsAnInput(t *testing.T) {
-	f := newFixture(t)
-	f.connect(t)
-	for name, work := range map[string]func(*jidokav1.CreateJobRequest){
-		"prompt": func(*jidokav1.CreateJobRequest) {},
-		"issue":  func(r *jidokav1.CreateJobRequest) { r.Work = &jidokav1.CreateJobRequest_IssueNumber{IssueNumber: 5} },
-	} {
-		request := promptJob("repo-input-" + name)
-		work(request)
-		request.Inputs = map[string]string{"repo": "owner/other"}
-		if _, err := f.createJob(t, f.token, request); codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), `"repo"`) {
-			t.Fatalf("%s: err = %v", name, err)
+		if fetched := f.getJob(t, job.Id); !proto.Equal(fetched, job) {
+			t.Fatalf("%s: GetJob = %v, want %v", name, fetched, job)
+		}
+		listed := f.jobList(t, &jidokav1.ListJobsRequest{}).Jobs
+		if i := slices.IndexFunc(listed, func(l *jidokav1.Job) bool { return l.Id == job.Id }); i < 0 || !proto.Equal(listed[i], job) {
+			t.Fatalf("%s: ListJobs = %v, want %v", name, listed, job)
+		}
+		if stored, err := f.store.Job(t.Context(), job.Id); err != nil || stored.Harness != "codex" || stored.Model != "gpt-5-codex" {
+			t.Fatalf("%s: stored job = %+v, err = %v", name, stored, err)
 		}
 	}
 }
@@ -198,20 +192,23 @@ func TestListJobsFiltersByStateAndSorts(t *testing.T) {
 		return list
 	}
 	for name, test := range map[string]struct {
-		states []jidokav1.JobState
-		want   []string
+		states     []jidokav1.JobState
+		repository string
+		want       []string
 	}{
-		"queued":                {[]jidokav1.JobState{jidokav1.JobState_JOB_STATE_QUEUED}, []string{queued.Id}},
-		"running":               {[]jidokav1.JobState{jidokav1.JobState_JOB_STATE_RUNNING}, []string{running.Id}},
-		"queued and running":    {[]jidokav1.JobState{jidokav1.JobState_JOB_STATE_QUEUED, jidokav1.JobState_JOB_STATE_RUNNING}, sorted(queued.Id, running.Id)},
-		"waiting":               {[]jidokav1.JobState{jidokav1.JobState_JOB_STATE_WAITING}, []string{waiting.Id}},
-		"waiting and failed":    {[]jidokav1.JobState{jidokav1.JobState_JOB_STATE_WAITING, jidokav1.JobState_JOB_STATE_FAILED}, sorted(waiting.Id, failed.Id)},
-		"pr ready":              {[]jidokav1.JobState{jidokav1.JobState_JOB_STATE_PR_READY}, []string{prReady.Id}},
-		"done":                  {[]jidokav1.JobState{jidokav1.JobState_JOB_STATE_DONE}, []string{done.Id}},
-		"cancelled":             {[]jidokav1.JobState{jidokav1.JobState_JOB_STATE_CANCELLED}, []string{cancelled.Id}},
-		"no filter lists every": {nil, sorted(queued.Id, running.Id, failed.Id, waiting.Id, prReady.Id, done.Id, cancelled.Id)},
+		"queued":                {[]jidokav1.JobState{jidokav1.JobState_JOB_STATE_QUEUED}, "", []string{queued.Id}},
+		"running":               {[]jidokav1.JobState{jidokav1.JobState_JOB_STATE_RUNNING}, "", []string{running.Id}},
+		"queued and running":    {[]jidokav1.JobState{jidokav1.JobState_JOB_STATE_QUEUED, jidokav1.JobState_JOB_STATE_RUNNING}, "", sorted(queued.Id, running.Id)},
+		"waiting":               {[]jidokav1.JobState{jidokav1.JobState_JOB_STATE_WAITING}, "", []string{waiting.Id}},
+		"waiting and failed":    {[]jidokav1.JobState{jidokav1.JobState_JOB_STATE_WAITING, jidokav1.JobState_JOB_STATE_FAILED}, "", sorted(waiting.Id, failed.Id)},
+		"pr ready":              {[]jidokav1.JobState{jidokav1.JobState_JOB_STATE_PR_READY}, "", []string{prReady.Id}},
+		"done":                  {[]jidokav1.JobState{jidokav1.JobState_JOB_STATE_DONE}, "", []string{done.Id}},
+		"cancelled":             {[]jidokav1.JobState{jidokav1.JobState_JOB_STATE_CANCELLED}, "", []string{cancelled.Id}},
+		"no filter lists every": {nil, "", sorted(queued.Id, running.Id, failed.Id, waiting.Id, prReady.Id, done.Id, cancelled.Id)},
+		"failed in owner/repo":  {[]jidokav1.JobState{jidokav1.JobState_JOB_STATE_FAILED}, "owner/repo", []string{failed.Id}},
+		"another repository":    {nil, "other/repo", nil},
 	} {
-		if got := ids(&jidokav1.ListJobsRequest{States: test.states}); !slices.Equal(got, test.want) {
+		if got := ids(&jidokav1.ListJobsRequest{States: test.states, Repository: test.repository}); !slices.Equal(got, test.want) {
 			t.Errorf("%s = %v, want %v", name, got, test.want)
 		}
 	}
@@ -273,10 +270,6 @@ func TestListJobsBoardShowsActiveJobsAndTheLatestFinishedOnes(t *testing.T) {
 	if all := f.jobList(t, &jidokav1.ListJobsRequest{View: jidokav1.JobListView_JOB_LIST_VIEW_BOARD, DoneLimit: 5}); len(all.Jobs) != 6 || all.HasMore {
 		t.Fatalf("board = %v", all)
 	}
-	// A limit of 0 is the default, 20.
-	if def := f.jobList(t, &jidokav1.ListJobsRequest{View: jidokav1.JobListView_JOB_LIST_VIEW_BOARD}); def.GetDoneLimit() != 20 || len(def.Jobs) != 6 {
-		t.Fatalf("default board = %v", def)
-	}
 }
 
 // GetJob is everything the job page shows, in one answer.
@@ -327,7 +320,7 @@ func TestGetJobReturnsTheWholeJobPage(t *testing.T) {
 	if detail.Job.State != jidokav1.JobState_JOB_STATE_FAILED {
 		t.Fatalf("job = %v", detail.Job)
 	}
-	if len(detail.History) == 0 || detail.History[0].Kind != jidokav1.HistoryKind_HISTORY_KIND_REQUEST || !slices.ContainsFunc(detail.History, func(e *jidokav1.HistoryEntry) bool {
+	if len(detail.History) == 0 || detail.History[0].Kind != jidokav1.HistoryKind_HISTORY_KIND_REQUEST || !strings.Contains(detail.History[0].Body, "See ENG-142.") || !slices.ContainsFunc(detail.History, func(e *jidokav1.HistoryEntry) bool {
 		return e.Kind == jidokav1.HistoryKind_HISTORY_KIND_MESSAGE || e.Kind == jidokav1.HistoryKind_HISTORY_KIND_REPORT
 	}) {
 		t.Fatalf("history = %v", detail.History)
@@ -370,6 +363,9 @@ func TestGetJobReturnsTheWholeJobPage(t *testing.T) {
 	advance(t, f.server.engine, created.Id)
 	if again := f.jobDetail(t, created.Id); len(again.Runs) != 2 || again.Runs[1].State != jidokav1.RunState_RUN_STATE_QUEUED {
 		t.Fatalf("runs = %v", again.Runs)
+	}
+	if _, err := f.getJobAs(t, "j_missing", f.token); codeOf(err) != connect.CodeNotFound {
+		t.Fatalf("a missing job: err = %v", err)
 	}
 }
 
@@ -427,5 +423,11 @@ func TestListRunEventsPagesWithTheCursorAndDecodesData(t *testing.T) {
 	last, err := f.listRunEvents(t, run.RunID, second.NextCursor, f.token)
 	if err != nil || len(last.Events) != 0 || last.NextCursor != 130 {
 		t.Fatalf("last page = %v, err = %v", last, err)
+	}
+	if _, err := f.listRunEvents(t, run.RunID, -1, f.token); codeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("negative cursor: err = %v", err)
+	}
+	if _, err := f.listRunEvents(t, "run_missing", 0, f.token); codeOf(err) != connect.CodeNotFound {
+		t.Fatalf("missing run: err = %v", err)
 	}
 }

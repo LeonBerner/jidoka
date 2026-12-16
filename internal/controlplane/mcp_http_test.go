@@ -25,7 +25,8 @@ import (
 
 func (f *fixture) mcpCall(t *testing.T, token string, payload any) (*http.Response, []byte) {
 	t.Helper()
-	return f.call(t, http.MethodPost, "/mcp", token, payload)
+	response := f.call(t, http.MethodPost, "/mcp", token, payload)
+	return response.Result(), response.Body.Bytes()
 }
 
 // mcpTool calls a tool over /mcp and returns its result. A tool that fails is a
@@ -151,8 +152,8 @@ func TestMCPHandshakeAndProtocol(t *testing.T) {
 	}
 
 	// GET /mcp returns 405 Method Not Allowed when authenticated.
-	if resp, _ = f.call(t, http.MethodGet, "/mcp", runToken, nil); resp.StatusCode != http.StatusMethodNotAllowed {
-		t.Fatalf("GET /mcp status = %d, want 405", resp.StatusCode)
+	if got := f.call(t, http.MethodGet, "/mcp", runToken, nil); got.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("GET /mcp status = %d, want 405", got.Code)
 	}
 }
 
@@ -180,18 +181,8 @@ func TestMCPRefusesCallersWithoutAUsableBearerToken(t *testing.T) {
 	}
 
 	// A session cookie alone does not authenticate /mcp.
-	request, err := http.NewRequest(http.MethodPost, f.http.URL+"/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"ping"}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	request.AddCookie(&http.Cookie{Name: sessionCookie, Value: f.token})
-	response, err := f.http.Client().Do(request)
-	if err != nil {
-		t.Fatal(err)
-	}
-	response.Body.Close()
-	if response.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("cookie auth on /mcp = %d, want 401", response.StatusCode)
+	if response := f.call(t, http.MethodPost, "/mcp", "", []byte(`{"jsonrpc":"2.0","id":1,"method":"ping"}`), f.signInCookie(t, f.token)); response.Code != http.StatusUnauthorized {
+		t.Fatalf("cookie auth on /mcp = %d, want 401", response.Code)
 	}
 }
 

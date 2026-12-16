@@ -7,11 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 func TestLeaderSupervisorMutualExclusionAndCleanHandoff(t *testing.T) {
@@ -196,7 +193,7 @@ func TestLeaderSupervisorStepsDownAtSafetyMarginOnDBError(t *testing.T) {
 	fakegh.Install(t, testConfig().GitHub.Handle)
 	db := databasetest.Open(t)
 
-	s, err := New(testConfig(), Stores{Workflows: databasetest.SQLitePath(t), Jobs: jobstore.New(db, runstore.New(db)), Leases: database.NewLeases(db)}, testFactory(), "v1", io.Discard)
+	s, err := New(testConfig(), storesOn(t, db), testFactory(), "v1", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}

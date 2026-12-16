@@ -2,7 +2,6 @@ package controlplane
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -29,54 +28,6 @@ import (
 func (f *fixture) connect(t *testing.T) {
 	t.Helper()
 	f.server.intake.Repositories = []string{"owner/repo"}
-}
-
-func TestCreateJobReportsWhetherItCreatedTheJob(t *testing.T) {
-	f := newFixture(t)
-	first := f.assign(t, "r1")
-	if first.CreatedBy != "runner-1" || first.State != jobs.Working || first.Title != "T" {
-		t.Fatalf("job = %+v", first)
-	}
-	request := promptJob("r1")
-	request.Title = "T"
-	again, err := f.createJob(t, f.token, request)
-	if err != nil || again.Created || again.Job.Id != first.ID {
-		t.Fatalf("repeat = %v, err = %v", again, err)
-	}
-}
-
-func TestCreateJobWithARepositoryThatIsNotConnected(t *testing.T) {
-	f := newFixture(t)
-	f.connect(t)
-	request := promptJob("r1")
-	request.Repository = "elsewhere/repo"
-	_, err := f.createJob(t, f.token, request)
-	if codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "not connected") {
-		t.Fatalf("err = %v", err)
-	}
-}
-
-func TestListJobsFiltersNewestFirst(t *testing.T) {
-	f := newFixture(t)
-	first := f.assign(t, "r1")
-	time.Sleep(2 * time.Millisecond)
-	second := f.assign(t, "r2")
-	if _, _, err := f.store.Apply(t.Context(), second.ID, jobs.CannotRun{}); err != nil {
-		t.Fatal(err)
-	}
-	list := func(request *jidokav1.ListJobsRequest) []*jidokav1.Job {
-		t.Helper()
-		return f.jobList(t, request).Jobs
-	}
-	if all := list(&jidokav1.ListJobsRequest{}); len(all) != 2 || all[0].Id != second.ID || all[1].Id != first.ID {
-		t.Fatalf("all = %v", all)
-	}
-	if failed := list(&jidokav1.ListJobsRequest{States: []jidokav1.JobState{jidokav1.JobState_JOB_STATE_FAILED}, Repository: "owner/repo"}); len(failed) != 1 || failed[0].Id != second.ID {
-		t.Fatalf("failed = %v", failed)
-	}
-	if none := list(&jidokav1.ListJobsRequest{Repository: "other/repo"}); len(none) != 0 {
-		t.Fatalf("none = %v", none)
-	}
 }
 
 func TestListJobsPaginationAndBoardView(t *testing.T) {
@@ -179,25 +130,6 @@ func TestListJobsPaginationAndBoardView(t *testing.T) {
 	}
 }
 
-func TestGetJobReturnsHistoryRunsAndFigures(t *testing.T) {
-	f := newFixture(t)
-	f.queueRun(t)
-	listed, err := f.store.ListJobs(t.Context(), jobstore.JobFilter{})
-	if err != nil || len(listed) != 1 {
-		t.Fatalf("listed = %+v, err = %v", listed, err)
-	}
-	detail := f.jobDetail(t, listed[0].ID)
-	if detail.Job.Id != listed[0].ID || len(detail.History) != 1 || len(detail.Runs) != 1 || detail.Runs[0].Runner != "runner-1" || detail.Figures == nil {
-		t.Fatalf("detail = %v", detail)
-	}
-	if detail.History[0].Kind != jidokav1.HistoryKind_HISTORY_KIND_REQUEST || detail.History[0].Body != "Do it" || detail.Runs[0].State != jidokav1.RunState_RUN_STATE_RUNNING {
-		t.Fatalf("detail = %v", detail)
-	}
-	if _, err := f.getJobAs(t, "j_missing", f.token); codeOf(err) != connect.CodeNotFound {
-		t.Fatalf("err = %v", err)
-	}
-}
-
 func TestCancelConflictsOnceEnded(t *testing.T) {
 	f := newFixture(t)
 	job := f.assign(t, "r1")
@@ -210,22 +142,6 @@ func TestCancelConflictsOnceEnded(t *testing.T) {
 	}
 	if _, err := f.cancelJob(t, "j_missing", f.token); codeOf(err) != connect.CodeNotFound {
 		t.Fatalf("missing: err = %v", err)
-	}
-}
-
-func TestListRunEventsPage(t *testing.T) {
-	f := newFixture(t)
-	run := f.queueRun(t)
-	f.ingest(t, run.RunID, json.RawMessage(`{"sequence":1,"type":"assistant"}`), json.RawMessage(`{"sequence":2,"type":"assistant"}`))
-	page, err := f.listRunEvents(t, run.RunID, 1, f.token)
-	if err != nil || page.NextCursor != 2 || len(page.Events) != 1 || page.Events[0].Sequence != 2 || page.Events[0].Type != "assistant" {
-		t.Fatalf("page = %v, err = %v", page, err)
-	}
-	if _, err := f.listRunEvents(t, run.RunID, -1, f.token); codeOf(err) != connect.CodeInvalidArgument {
-		t.Fatalf("negative cursor: err = %v", err)
-	}
-	if _, err := f.listRunEvents(t, "run_missing", 0, f.token); codeOf(err) != connect.CodeNotFound {
-		t.Fatalf("missing run: err = %v", err)
 	}
 }
 
@@ -270,9 +186,6 @@ func TestGetLedger(t *testing.T) {
 	}
 	if ledger := f.getLedger(t, f.token, &jidokav1.GetLedgerRequest{}); ledger.MergedPullRequests != 0 {
 		t.Fatalf("a ledger for all time and every repository = %v", ledger)
-	}
-	if _, err := f.insightsClient().GetLedger(t.Context(), connect.NewRequest(&jidokav1.GetLedgerRequest{})); codeOf(err) != connect.CodeUnauthenticated {
-		t.Fatalf("signed out: err = %v", err)
 	}
 }
 
@@ -443,6 +356,25 @@ func TestAutomationCRUDAndRunOverrides(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// A run takes the labels the automation saved, normalized, or the ones it
+	// is given instead.
+	gpu := automationSpec("Run GPU benchmark.")
+	gpu.RunsOn = []string{"GPU", "vpc"}
+	if _, err := f.createAutomation(t, "gpu-nightly", gpu); err != nil {
+		t.Fatalf("create automation: %v", err)
+	}
+	inherited, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "gpu-nightly"})
+	if err != nil || !slices.Equal(inherited.Job.RunsOn, []string{"gpu", "vpc"}) {
+		t.Fatalf("a run with the saved labels = %v, err = %v", inherited, err)
+	}
+	if _, err := f.store.Cancel(t.Context(), inherited.Job.Id, "test"); err != nil {
+		t.Fatal(err)
+	}
+	overridden, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "gpu-nightly", RunsOn: &jidokav1.HostLabels{Labels: []string{"MacOS"}}})
+	if err != nil || !slices.Equal(overridden.Job.RunsOn, []string{"macos"}) {
+		t.Fatalf("a run with other labels = %v, err = %v", overridden, err)
+	}
+
 	// Disconnecting the automation's saved project blocks running it until updated or reconnected.
 	if removed, err := f.server.factoryStore.RemoveProject(t.Context(), "owner/other"); err != nil || !removed {
 		t.Fatalf("remove project = %v, %v", removed, err)
@@ -477,9 +409,6 @@ func TestRerunJobAndPipelineSteps(t *testing.T) {
 	if err != nil || rerun.State != jidokav1.JobState_JOB_STATE_QUEUED {
 		t.Fatalf("rerun = %v, err = %v", rerun, err)
 	}
-	if _, err := f.rerunJob(t, job.ID, "", ""); codeOf(err) != connect.CodeUnauthenticated {
-		t.Fatalf("no token: err = %v", err)
-	}
 	if _, err := f.rerunJob(t, "j_missing", "", f.token); codeOf(err) != connect.CodeNotFound {
 		t.Fatalf("missing: err = %v", err)
 	}
@@ -508,9 +437,6 @@ func TestGetStats(t *testing.T) {
 		if codeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("days = %d: err = %v, want invalid_argument", days, err)
 		}
-	}
-	if _, err := f.insightsClient().GetStats(t.Context(), connect.NewRequest(&jidokav1.GetStatsRequest{})); codeOf(err) != connect.CodeUnauthenticated {
-		t.Fatalf("signed out: err = %v", err)
 	}
 }
 
@@ -598,96 +524,6 @@ func TestGetStatsFiltersByRepositoryAndReportsModelsAndSpend(t *testing.T) {
 	if want := (&jidokav1.MergeGateTotals{Evaluated: 1, HeldTripwire: 1, HighRisk: 1}); !proto.Equal(api.MergeGate, want) {
 		t.Fatalf("api merge_gate = %v", api.MergeGate)
 	}
-}
-
-func TestListPipelinesListsEachPipelinesSteps(t *testing.T) {
-	f := newFixture(t)
-	f.server.factory = &factory.Factory{
-		Pipelines: map[string]factory.Pipeline{
-			"spec":    {Name: "spec", Description: "Write a spec.", Steps: []runnerv1.Step{{Name: "checkout", Run: "checkout.sh"}, {Name: "write", Run: "jidoka agent writer"}}},
-			"default": {Name: "default", Description: "Do the work.", Steps: []runnerv1.Step{{Name: "work", Run: "review.sh"}}},
-		},
-		Agents: map[string]harness.Agent{
-			"writer": {Name: "writer", Harness: "claude"},
-			"review": {Name: "review", Harness: "agy", Model: "gemini-4-neon-high"},
-			"revise": {Name: "revise", Harness: "codex"},
-		},
-		Files: map[string]string{"scripts/review.sh": "#!/bin/sh\njidoka agent review\njidoka   agent revise\njidoka agent ghost\n"},
-	}
-	// Each step names its command, referenced scripts, and the agents it runs.
-	want := []*jidokav1.Pipeline{
-		{Name: "default", Description: "Do the work.", Steps: []*jidokav1.StepDefinition{{
-			Name:    "work",
-			Run:     "review.sh",
-			Scripts: []*jidokav1.StepScript{{Path: "scripts/review.sh", Content: "#!/bin/sh\njidoka agent review\njidoka   agent revise\njidoka agent ghost\n"}},
-			Agents:  []*jidokav1.AgentRef{{Name: "review", Harness: "agy", Model: "gemini-4-neon-high"}, {Name: "revise", Harness: "codex"}},
-		}}},
-		{Name: "spec", Description: "Write a spec.", Steps: []*jidokav1.StepDefinition{
-			{Name: "checkout", Run: "checkout.sh", Agents: []*jidokav1.AgentRef{}},
-			{Name: "write", Run: "jidoka agent writer", Agents: []*jidokav1.AgentRef{{Name: "writer", Harness: "claude"}}},
-		}},
-	}
-	listed := f.pipelines(t)
-	if listed.DefaultPipeline != "default" {
-		t.Fatalf("default pipeline = %q", listed.DefaultPipeline)
-	}
-	requireProtos(t, want, listed.Pipelines)
-	if _, err := f.pipelineClient().ListPipelines(t.Context(), connect.NewRequest(&jidokav1.ListPipelinesRequest{})); codeOf(err) != connect.CodeUnauthenticated {
-		t.Fatalf("signed out: err = %v", err)
-	}
-}
-
-func TestListPipelinesResolvesExtendsAndHarnessModelOverrides(t *testing.T) {
-	f := newFixture(t)
-	f.server.factory = &factory.Factory{
-		Pipelines: map[string]factory.Pipeline{
-			"default": {
-				Name:        "default",
-				Description: "Default pipeline.",
-				Timeout:     60 * time.Minute,
-				Steps: []runnerv1.Step{
-					{Name: "checkout", Run: "checkout.sh", TimeoutMillis: (5 * time.Minute).Milliseconds()},
-					{Name: "implement", Run: "jidoka agent implement"},
-					{Name: "review", Run: "review.sh"},
-				},
-			},
-			"neon": {
-				Name:        "neon",
-				Description: "Default pipeline on Antigravity (Gemini 4 Neon).",
-				Extends:     "default",
-				Timeout:     60 * time.Minute,
-				Harness:     "agy",
-				Model:       "gemini-4-neon-high",
-				Steps: []runnerv1.Step{
-					{Name: "checkout", Run: "checkout.sh", TimeoutMillis: (5 * time.Minute).Milliseconds(), Harness: "agy", Model: "gemini-4-neon-high"},
-					{Name: "implement", Run: "jidoka agent implement", Harness: "agy", Model: "gemini-4-neon-high"},
-					{Name: "review", Run: "review.sh", Harness: "claude", Model: "opus"},
-				},
-			},
-		},
-		Agents: map[string]harness.Agent{
-			"implement": {Name: "implement", Harness: "claude"},
-			"review":    {Name: "review", Harness: "claude", Model: "sonnet"},
-		},
-		Files: map[string]string{
-			"scripts/review.sh": "#!/bin/sh\njidoka agent review\n",
-		},
-	}
-	script := []*jidokav1.StepScript{{Path: "scripts/review.sh", Content: "#!/bin/sh\njidoka agent review\n"}}
-	hour, checkout := durationpb.New(time.Hour), durationpb.New(5*time.Minute)
-	want := []*jidokav1.Pipeline{
-		{Name: "default", Description: "Default pipeline.", Timeout: hour, Steps: []*jidokav1.StepDefinition{
-			{Name: "checkout", Run: "checkout.sh", Timeout: checkout, Agents: []*jidokav1.AgentRef{}},
-			{Name: "implement", Run: "jidoka agent implement", Agents: []*jidokav1.AgentRef{{Name: "implement", Harness: "claude"}}},
-			{Name: "review", Run: "review.sh", Scripts: script, Agents: []*jidokav1.AgentRef{{Name: "review", Harness: "claude", Model: "sonnet"}}},
-		}},
-		{Name: "neon", Description: "Default pipeline on Antigravity (Gemini 4 Neon).", Extends: "default", Harness: "agy", Model: "gemini-4-neon-high", Timeout: hour, Steps: []*jidokav1.StepDefinition{
-			{Name: "checkout", Run: "checkout.sh", Timeout: checkout, Agents: []*jidokav1.AgentRef{}},
-			{Name: "implement", Run: "jidoka agent implement", Agents: []*jidokav1.AgentRef{{Name: "implement", Harness: "agy", Model: "gemini-4-neon-high"}}},
-			{Name: "review", Run: "review.sh", Scripts: script, Agents: []*jidokav1.AgentRef{{Name: "review", Harness: "claude", Model: "opus"}}},
-		}},
-	}
-	requireProtos(t, want, f.pipelines(t).Pipelines)
 }
 
 // ENG-132: Run again straight after Cancel must not revive the cancelled run.
@@ -788,8 +624,8 @@ func TestJobMergeGateIsOnTheListAndTheBoard(t *testing.T) {
 		"board": {View: jidokav1.JobListView_JOB_LIST_VIEW_BOARD},
 	}
 
-	// Before any merge gate runs, jobs carry none.
-	if got := f.getJob(t, job.ID); got.MergeGate != nil {
+	// Before any merge gate runs, jobs carry none, and no pull request.
+	if got := f.getJob(t, job.ID); got.MergeGate != nil || got.PullRequest != nil {
 		t.Fatalf("job = %v", got)
 	}
 	for name, request := range views {
@@ -806,17 +642,19 @@ func TestJobMergeGateIsOnTheListAndTheBoard(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := &jidokav1.MergeGate{Decision: jidokav1.MergeDecision_MERGE_DECISION_HUMAN_REVIEW, Risk: jidokav1.MergeRisk_MERGE_RISK_HIGH, Reason: "Alters authentication token handling."}
-	if got := f.getJob(t, job.ID).MergeGate; got.GetDecision() != want.Decision || got.GetRisk() != want.Risk || got.GetReason() != want.Reason {
-		t.Fatalf("job merge gate = %v", got)
+	check := func(where string, got *jidokav1.Job) {
+		t.Helper()
+		if !proto.Equal(got.MergeGate, want) || got.State != jidokav1.JobState_JOB_STATE_PR_READY || got.PullRequest.GetNumber() != 42 {
+			t.Fatalf("%s: job = %v", where, got)
+		}
 	}
+	check("job", f.getJob(t, job.ID))
 	for name, request := range views {
 		list := f.jobList(t, request)
 		if len(list.Jobs) != 1 {
 			t.Fatalf("%s = %v", name, list)
 		}
-		if got := list.Jobs[0].MergeGate; got.GetDecision() != want.Decision || got.GetRisk() != want.Risk || got.GetReason() != want.Reason {
-			t.Fatalf("%s merge gate = %v", name, got)
-		}
+		check(name, list.Jobs[0])
 	}
 }
 
@@ -865,47 +703,6 @@ func TestJobPullRequestSaysWhetherItWaitsForChecks(t *testing.T) {
 	}
 }
 
-func TestListPipelinesIncludesDeclaredInputs(t *testing.T) {
-	f := newFixture(t)
-	staging := "staging"
-	empty := ""
-	f.server.factory = &factory.Factory{
-		Pipelines: map[string]factory.Pipeline{
-			"default": {
-				Name:        "default",
-				Description: "Default.",
-				Steps:       []runnerv1.Step{{Name: "work", Run: "true"}},
-			},
-			"deploy": {
-				Name:        "deploy",
-				Description: "Deploy service.",
-				Inputs: map[string]factory.Input{
-					"environment": {Description: "Target environment", Default: &staging},
-					"notes":       {Description: "Optional notes", Default: &empty},
-					"ref":         {Description: "Git ref to deploy"},
-				},
-				Steps: []runnerv1.Step{{Name: "deploy", Run: "true"}},
-			},
-		},
-	}
-
-	listed := f.pipelines(t).Pipelines
-	if len(listed) != 2 || len(listed[0].Inputs) != 0 {
-		t.Fatalf("pipelines = %v", listed)
-	}
-	// An input with no default is required, so its default is unset. An optional
-	// one that defaults to nothing has an empty default.
-	want := []*jidokav1.PipelineInput{
-		{Name: "environment", Description: "Target environment", DefaultValue: &staging},
-		{Name: "notes", Description: "Optional notes", DefaultValue: &empty},
-		{Name: "ref", Description: "Git ref to deploy"},
-	}
-	requireProtos(t, want, listed[1].Inputs)
-	if listed[1].Inputs[2].DefaultValue != nil || listed[1].Inputs[1].DefaultValue == nil {
-		t.Fatalf("defaults = %v", listed[1].Inputs)
-	}
-}
-
 func TestDeleteJob(t *testing.T) {
 	f := newFixture(t)
 	f.connect(t)
@@ -913,9 +710,6 @@ func TestDeleteJob(t *testing.T) {
 	f.server.auditLog = newAuditLogger(&logs)
 
 	adminTok := f.newToken(t, "admin-op", identity.RoleOperator)
-	runTok := f.newScopedToken(t, "run-op", identity.ScopeRun)
-	readTok := f.newScopedToken(t, "read-op", identity.ScopeRead)
-	runnerTok := f.newToken(t, "runner-op", identity.RoleRunner)
 
 	// A job that has not ended cannot be deleted.
 	active := f.assign(t, "del-active")
@@ -923,15 +717,7 @@ func TestDeleteJob(t *testing.T) {
 		t.Fatalf("delete of an active job: err = %v", err)
 	}
 
-	// A missing job is NOT_FOUND for an admin, PERMISSION_DENIED for any other token, UNAUTHENTICATED without one.
-	if err := f.deleteJob(t, "j_missing", ""); codeOf(err) != connect.CodeUnauthenticated {
-		t.Fatalf("unauthenticated delete: err = %v", err)
-	}
-	for name, tok := range map[string]string{"run": runTok, "read": readTok, "runner": runnerTok} {
-		if err := f.deleteJob(t, "j_missing", tok); codeOf(err) != connect.CodePermissionDenied {
-			t.Fatalf("%s delete: err = %v, want PERMISSION_DENIED", name, err)
-		}
-	}
+	// A missing job is NOT_FOUND.
 	if err := f.deleteJob(t, "j_missing", adminTok); codeOf(err) != connect.CodeNotFound {
 		t.Fatalf("admin delete of a missing job: err = %v", err)
 	}
@@ -939,13 +725,6 @@ func TestDeleteJob(t *testing.T) {
 	// Cancel the active job, so it can be deleted.
 	if _, err := f.store.Cancel(t.Context(), active.ID, "admin-op"); err != nil {
 		t.Fatal(err)
-	}
-
-	// Non-admin tokens are still refused on a job that can be deleted.
-	for name, tok := range map[string]string{"run": runTok, "read": readTok, "runner": runnerTok} {
-		if err := f.deleteJob(t, active.ID, tok); codeOf(err) != connect.CodePermissionDenied {
-			t.Fatalf("%s delete of a deletable job: err = %v, want PERMISSION_DENIED", name, err)
-		}
 	}
 
 	// An admin deletes it, and it is gone.
@@ -1024,4 +803,93 @@ func TestRerunAndReplyRefuseWhenAnotherJobHoldsTheIssue(t *testing.T) {
 	check("rerun", err)
 	_, err = f.replyJob(t, a.ID, "again", f.token)
 	check("reply", err)
+}
+
+// ListPipelines describes each pipeline as it runs: each step's command, the
+// scripts it runs and the agents they name, with what a pipeline it extends
+// and its own harness and model make of them, its timeouts and its inputs.
+func TestListPipelinesDescribesEachPipeline(t *testing.T) {
+	f := newFixture(t)
+	staging, empty := "staging", ""
+	f.server.factory = &factory.Factory{
+		Pipelines: map[string]factory.Pipeline{
+			"default": {
+				Name:        "default",
+				Description: "Default pipeline.",
+				Timeout:     60 * time.Minute,
+				Steps: []runnerv1.Step{
+					{Name: "checkout", Run: "checkout.sh", TimeoutMillis: (5 * time.Minute).Milliseconds()},
+					{Name: "implement", Run: "jidoka agent implement"},
+					{Name: "review", Run: "review.sh"},
+				},
+			},
+			"neon": {
+				Name:        "neon",
+				Description: "Default pipeline on Antigravity (Gemini 4 Neon).",
+				Extends:     "default",
+				Timeout:     60 * time.Minute,
+				Harness:     "agy",
+				Model:       "gemini-4-neon-high",
+				Steps: []runnerv1.Step{
+					{Name: "checkout", Run: "checkout.sh", TimeoutMillis: (5 * time.Minute).Milliseconds(), Harness: "agy", Model: "gemini-4-neon-high"},
+					{Name: "implement", Run: "jidoka agent implement", Harness: "agy", Model: "gemini-4-neon-high"},
+					{Name: "review", Run: "review.sh", Harness: "claude", Model: "opus"},
+				},
+			},
+			"audit": {Name: "audit", Description: "Audit the work.", Steps: []runnerv1.Step{{Name: "work", Run: "audit.sh"}}},
+			"deploy": {
+				Name:        "deploy",
+				Description: "Deploy service.",
+				Inputs: map[string]factory.Input{
+					"environment": {Description: "Target environment", Default: &staging},
+					"notes":       {Description: "Optional notes", Default: &empty},
+					"ref":         {Description: "Git ref to deploy"},
+				},
+				Steps: []runnerv1.Step{{Name: "deploy", Run: "true"}},
+			},
+		},
+		Agents: map[string]harness.Agent{
+			"implement": {Name: "implement", Harness: "claude"},
+			"review":    {Name: "review", Harness: "claude", Model: "sonnet"},
+			"audit":     {Name: "audit", Harness: "agy", Model: "gemini-4-neon-high"},
+			"revise":    {Name: "revise", Harness: "codex"},
+		},
+		Files: map[string]string{
+			"scripts/review.sh": "#!/bin/sh\njidoka agent review\n",
+			// An agent the factory does not have is no agent of the step.
+			"scripts/audit.sh": "#!/bin/sh\njidoka agent audit\njidoka   agent revise\njidoka agent ghost\n",
+		},
+	}
+	script := []*jidokav1.StepScript{{Path: "scripts/review.sh", Content: "#!/bin/sh\njidoka agent review\n"}}
+	hour, checkout := durationpb.New(time.Hour), durationpb.New(5*time.Minute)
+	want := []*jidokav1.Pipeline{
+		{Name: "audit", Description: "Audit the work.", Steps: []*jidokav1.StepDefinition{{
+			Name:    "work",
+			Run:     "audit.sh",
+			Scripts: []*jidokav1.StepScript{{Path: "scripts/audit.sh", Content: "#!/bin/sh\njidoka agent audit\njidoka   agent revise\njidoka agent ghost\n"}},
+			Agents:  []*jidokav1.AgentRef{{Name: "audit", Harness: "agy", Model: "gemini-4-neon-high"}, {Name: "revise", Harness: "codex"}},
+		}}},
+		{Name: "default", Description: "Default pipeline.", Timeout: hour, Steps: []*jidokav1.StepDefinition{
+			{Name: "checkout", Run: "checkout.sh", Timeout: checkout, Agents: []*jidokav1.AgentRef{}},
+			{Name: "implement", Run: "jidoka agent implement", Agents: []*jidokav1.AgentRef{{Name: "implement", Harness: "claude"}}},
+			{Name: "review", Run: "review.sh", Scripts: script, Agents: []*jidokav1.AgentRef{{Name: "review", Harness: "claude", Model: "sonnet"}}},
+		}},
+		// An input with no default is required, so its default is unset. An
+		// optional one that defaults to nothing has an empty default.
+		{Name: "deploy", Description: "Deploy service.", Inputs: []*jidokav1.PipelineInput{
+			{Name: "environment", Description: "Target environment", DefaultValue: &staging},
+			{Name: "notes", Description: "Optional notes", DefaultValue: &empty},
+			{Name: "ref", Description: "Git ref to deploy"},
+		}, Steps: []*jidokav1.StepDefinition{{Name: "deploy", Run: "true", Agents: []*jidokav1.AgentRef{}}}},
+		{Name: "neon", Description: "Default pipeline on Antigravity (Gemini 4 Neon).", Extends: "default", Harness: "agy", Model: "gemini-4-neon-high", Timeout: hour, Steps: []*jidokav1.StepDefinition{
+			{Name: "checkout", Run: "checkout.sh", Timeout: checkout, Agents: []*jidokav1.AgentRef{}},
+			{Name: "implement", Run: "jidoka agent implement", Agents: []*jidokav1.AgentRef{{Name: "implement", Harness: "agy", Model: "gemini-4-neon-high"}}},
+			{Name: "review", Run: "review.sh", Scripts: script, Agents: []*jidokav1.AgentRef{{Name: "review", Harness: "claude", Model: "opus"}}},
+		}},
+	}
+	listed := f.pipelines(t)
+	if listed.DefaultPipeline != "default" {
+		t.Fatalf("default pipeline = %q", listed.DefaultPipeline)
+	}
+	requireProtos(t, want, listed.Pipelines)
 }
