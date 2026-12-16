@@ -233,17 +233,6 @@ func TestExampleConfigurationLoads(t *testing.T) {
 	}
 }
 
-func TestLoadConfigExplainsAnOldTOMLFile(t *testing.T) {
-	directory := t.TempDir()
-	t.Chdir(directory)
-	writeTestFile(t, filepath.Join(directory, "config.toml"), "[github]\nhandle = \"bot\"\n")
-	for _, path := range []string{"", filepath.Join(directory, "config.toml")} {
-		if _, err := LoadConfig(path); err == nil || !strings.Contains(err.Error(), "is TOML, and Jidoka now reads YAML. Rewrite it as "+filepath.Join(directory, "config.yaml")) {
-			t.Fatalf("%q: error = %v", path, err)
-		}
-	}
-}
-
 func TestLinearIsOffUntilTeamsAreSet(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	writeTestFile(t, path, "github:\n  handle: jidoka-bot\n")

@@ -2,7 +2,6 @@ package factory
 
 import (
 	"io/fs"
-	"strings"
 	"testing"
 )
 
@@ -28,16 +27,6 @@ func TestLoadPipelinesDirectory(t *testing.T) {
 		}
 		if err := loaded.Validate("default", []string{"owner/repo"}); err != nil {
 			t.Fatalf("Validate() error = %v", err)
-		}
-	})
-
-	t.Run("rejects TOML file in pipelines directory", func(t *testing.T) {
-		dir := writeFiles(t, map[string]string{
-			"pipelines/old.toml": "[[steps]]\nname = \"b\"\nrun = \"true\"\n",
-		})
-		_, err := Load(dir)
-		if err == nil || !strings.Contains(err.Error(), "is TOML, and Jidoka now reads YAML") {
-			t.Fatalf("Load() err = %v, want TOML error", err)
 		}
 	})
 }

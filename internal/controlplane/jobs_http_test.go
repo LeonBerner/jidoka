@@ -276,21 +276,6 @@ func TestGetLedger(t *testing.T) {
 	}
 }
 
-func TestGetUsageCoversTheLastTwoWeeks(t *testing.T) {
-	f := newFixture(t)
-	response, err := f.insightsClient().GetUsage(t.Context(), withToken(connect.NewRequest(&jidokav1.GetUsageRequest{}), f.token))
-	if err != nil {
-		t.Fatal(err)
-	}
-	days := response.Msg.Days
-	if len(days) != 14 || days[13].Day != time.Now().UTC().Format(time.DateOnly) {
-		t.Fatalf("usage = %v", days)
-	}
-	if _, err := f.insightsClient().GetUsage(t.Context(), connect.NewRequest(&jidokav1.GetUsageRequest{})); codeOf(err) != connect.CodeUnauthenticated {
-		t.Fatalf("signed out: err = %v", err)
-	}
-}
-
 func TestAutomationRoutes(t *testing.T) {
 	f := newFixture(t)
 	if err := f.server.factoryStore.AddProject(t.Context(), "owner/repo", "alice"); err != nil {

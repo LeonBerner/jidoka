@@ -91,10 +91,9 @@ func newUpdateCommand(options *commandOptions) *cobra.Command {
 	var requestedVersion string
 	var allowDowngrade bool
 	update := &cobra.Command{
-		Use:     "update",
-		Aliases: []string{"upgrade"},
-		Short:   "Update Jidoka to the latest or a specific released version",
-		Args:    cobra.NoArgs,
+		Use:   "update",
+		Short: "Update Jidoka to the latest or a specific released version",
+		Args:  cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
 			result, err := updater.Update(command.Context(), updater.Options{
 				Version:        requestedVersion,

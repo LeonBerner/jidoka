@@ -83,9 +83,6 @@ type Querier interface {
 	ListStartedRuns(ctx context.Context, jobIds string) ([]ListStartedRunsRow, error)
 	ListStepEvents(ctx context.Context, run string) ([]string, error)
 	ListStepEventsUpTo(ctx context.Context, arg ListStepEventsUpToParams) ([]string, error)
-	// One row per UTC day that has a run that ended since. A run that timed out or
-	// lost its runner counts as failed.
-	ListUsage(ctx context.Context, since sql.NullString) ([]ListUsageRow, error)
 	// SQLite locks the whole database for a writing transaction, so it has no row locks.
 	LockRun(ctx context.Context, id string) (LockRunRow, error)
 	MarkOutputCompacted(ctx context.Context, id string) error

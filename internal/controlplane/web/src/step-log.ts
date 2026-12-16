@@ -102,12 +102,10 @@ export function blankStep(name: string, state: StepStateName, init: Partial<Step
   return { name, kind: StepKind.UNSPECIFIED, state, resumed: false, output: "", trimmed: false, error: "", costUnknown: false, ...init };
 }
 
-// A step begins at step.started. Runs from before the steps runner marked
-// their stages with stage.started and "name=<name> kind=<kind>".
+// A step begins at step.started.
 function stepName(event: RunEvent): string | null {
-  if (event.type === "step.started") return /^name=(.*)$/.exec(event.message)?.[1] || "step";
-  if (event.type === "stage.started") return /^name=(.*) kind=\w+$/.exec(event.message)?.[1] || "stage";
-  return null;
+  if (event.type !== "step.started") return null;
+  return /^name=(.*)$/.exec(event.message)?.[1] || "step";
 }
 
 function finiteMillis(at: Timestamp | undefined): number | undefined {

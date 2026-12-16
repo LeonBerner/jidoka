@@ -36,9 +36,6 @@ const (
 	// InsightsServiceGetStatsProcedure is the fully-qualified name of the InsightsService's GetStats
 	// RPC.
 	InsightsServiceGetStatsProcedure = "/jidoka.v1.InsightsService/GetStats"
-	// InsightsServiceGetUsageProcedure is the fully-qualified name of the InsightsService's GetUsage
-	// RPC.
-	InsightsServiceGetUsageProcedure = "/jidoka.v1.InsightsService/GetUsage"
 	// InsightsServiceGetLedgerProcedure is the fully-qualified name of the InsightsService's GetLedger
 	// RPC.
 	InsightsServiceGetLedgerProcedure = "/jidoka.v1.InsightsService/GetLedger"
@@ -49,9 +46,6 @@ type InsightsServiceClient interface {
 	// GetStats summarises the jobs created and the runs that ended in the last
 	// days days, today included, over every repository or one.
 	GetStats(context.Context, *connect.Request[v1.GetStatsRequest]) (*connect.Response[v1.GetStatsResponse], error)
-	// GetUsage counts the runs that ended on each of the last 14 UTC days and what
-	// they used. A day with no runs is listed with zeros.
-	GetUsage(context.Context, *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error)
 	// GetLedger averages what the pull requests merged since a time cost and how
 	// much help they needed. Jobs an automation started are left out.
 	GetLedger(context.Context, *connect.Request[v1.GetLedgerRequest]) (*connect.Response[v1.GetLedgerResponse], error)
@@ -75,13 +69,6 @@ func NewInsightsServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
-		getUsage: connect.NewClient[v1.GetUsageRequest, v1.GetUsageResponse](
-			httpClient,
-			baseURL+InsightsServiceGetUsageProcedure,
-			connect.WithSchema(insightsServiceMethods.ByName("GetUsage")),
-			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
-			connect.WithClientOptions(opts...),
-		),
 		getLedger: connect.NewClient[v1.GetLedgerRequest, v1.GetLedgerResponse](
 			httpClient,
 			baseURL+InsightsServiceGetLedgerProcedure,
@@ -95,18 +82,12 @@ func NewInsightsServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 // insightsServiceClient implements InsightsServiceClient.
 type insightsServiceClient struct {
 	getStats  *connect.Client[v1.GetStatsRequest, v1.GetStatsResponse]
-	getUsage  *connect.Client[v1.GetUsageRequest, v1.GetUsageResponse]
 	getLedger *connect.Client[v1.GetLedgerRequest, v1.GetLedgerResponse]
 }
 
 // GetStats calls jidoka.v1.InsightsService.GetStats.
 func (c *insightsServiceClient) GetStats(ctx context.Context, req *connect.Request[v1.GetStatsRequest]) (*connect.Response[v1.GetStatsResponse], error) {
 	return c.getStats.CallUnary(ctx, req)
-}
-
-// GetUsage calls jidoka.v1.InsightsService.GetUsage.
-func (c *insightsServiceClient) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error) {
-	return c.getUsage.CallUnary(ctx, req)
 }
 
 // GetLedger calls jidoka.v1.InsightsService.GetLedger.
@@ -119,9 +100,6 @@ type InsightsServiceHandler interface {
 	// GetStats summarises the jobs created and the runs that ended in the last
 	// days days, today included, over every repository or one.
 	GetStats(context.Context, *connect.Request[v1.GetStatsRequest]) (*connect.Response[v1.GetStatsResponse], error)
-	// GetUsage counts the runs that ended on each of the last 14 UTC days and what
-	// they used. A day with no runs is listed with zeros.
-	GetUsage(context.Context, *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error)
 	// GetLedger averages what the pull requests merged since a time cost and how
 	// much help they needed. Jobs an automation started are left out.
 	GetLedger(context.Context, *connect.Request[v1.GetLedgerRequest]) (*connect.Response[v1.GetLedgerResponse], error)
@@ -141,13 +119,6 @@ func NewInsightsServiceHandler(svc InsightsServiceHandler, opts ...connect.Handl
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
-	insightsServiceGetUsageHandler := connect.NewUnaryHandler(
-		InsightsServiceGetUsageProcedure,
-		svc.GetUsage,
-		connect.WithSchema(insightsServiceMethods.ByName("GetUsage")),
-		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
-		connect.WithHandlerOptions(opts...),
-	)
 	insightsServiceGetLedgerHandler := connect.NewUnaryHandler(
 		InsightsServiceGetLedgerProcedure,
 		svc.GetLedger,
@@ -159,8 +130,6 @@ func NewInsightsServiceHandler(svc InsightsServiceHandler, opts ...connect.Handl
 		switch r.URL.Path {
 		case InsightsServiceGetStatsProcedure:
 			insightsServiceGetStatsHandler.ServeHTTP(w, r)
-		case InsightsServiceGetUsageProcedure:
-			insightsServiceGetUsageHandler.ServeHTTP(w, r)
 		case InsightsServiceGetLedgerProcedure:
 			insightsServiceGetLedgerHandler.ServeHTTP(w, r)
 		default:
@@ -174,10 +143,6 @@ type UnimplementedInsightsServiceHandler struct{}
 
 func (UnimplementedInsightsServiceHandler) GetStats(context.Context, *connect.Request[v1.GetStatsRequest]) (*connect.Response[v1.GetStatsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("jidoka.v1.InsightsService.GetStats is not implemented"))
-}
-
-func (UnimplementedInsightsServiceHandler) GetUsage(context.Context, *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("jidoka.v1.InsightsService.GetUsage is not implemented"))
 }
 
 func (UnimplementedInsightsServiceHandler) GetLedger(context.Context, *connect.Request[v1.GetLedgerRequest]) (*connect.Response[v1.GetLedgerResponse], error) {

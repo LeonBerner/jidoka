@@ -119,9 +119,6 @@ func kindOf(path string) (sourceKind, bool) {
 
 // Load reads and validates a factory directory.
 func Load(directory string) (*Factory, error) {
-	if old, _ := filepath.Glob(filepath.Join(directory, "pipelines", "*.toml")); len(old) > 0 {
-		return nil, fmt.Errorf("pipeline: %s is TOML, and Jidoka now reads YAML. Rewrite it as %s", old[0], strings.TrimSuffix(old[0], ".toml")+".yaml")
-	}
 	sources, err := ReadSources(directory)
 	if err != nil {
 		return nil, err

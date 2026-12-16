@@ -178,18 +178,6 @@ old `/usr/local/bin/claude` and `codex` links, and installs the hardened service
 it, give the runner a credential as in [Configure it](#configure-it), and restart the runner. Remove `/home/jidoka/.claude` and `/home/jidoka/.codex` once nothing
 uses them.
 
-## Move an old install
-
-An install from before this layout keeps TOML config in `~/.jidoka`. To move it:
-
-1.  Run `jidoka init` in `/home/jidoka` for the new files.
-2.  Copy your settings from `~/.jidoka/config.toml` and `runner.toml` into
-    `config.yaml` and `runner.yaml`, and your pipelines into `factory/pipelines/*.yaml`.
-3.  Stop both services. Move the SQLite file in `~/.jidoka/server/` to `.jidoka/jobs.db`
-    and `~/.jidoka/runner.token` to `.jidoka/runner.token`, replacing the new ones,
-    so job history and tokens carry over.
-4.  Start both services.
-
 ## A runner on another machine
 
 Set `listen` to a private address on the control plane, and create a token for the runner.

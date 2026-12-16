@@ -43,12 +43,6 @@ test("a step state of the API reads as one word, in a single table", () => {
   expect(Object.values(RunState).filter(value => typeof value === "number").map(runStatus)).toStrictEqual(["unknown", "queued", "running", "waiting", "succeeded", "failed", "cancelled", "timed_out", "interrupted"]);
 });
 
-test("a run from before the steps runner keeps its stage output", () => {
-  const events = [runEvent({ type: "stage.started", message: "name=unit tests kind=script" }), output("ok\n"), runEvent({ type: "stage.started", message: "name=agent kind=agent" }), output("{}")];
-  const results = [result("unit tests", StepState.SUCCEEDED), result("agent", StepState.SUCCEEDED)];
-  expect(steps(events, results, RunState.SUCCEEDED).map(step => [step.name, step.output])).toStrictEqual([["unit tests", "ok\n"], ["agent", "{}"]]);
-});
-
 test("while a run is going its last step is the one running", () => {
   const going = steps([started("checkout"), started("plan"), output("thinking")], [], RunState.RUNNING);
   expect(going.map(step => [step.name, step.state])).toStrictEqual([["checkout", "succeeded"], ["plan", "running"]]);
@@ -124,7 +118,7 @@ test("a run's steps name their agents, from the run once it ran and the pipeline
   const withModel = { ...implement, model: "opus" };
 
   const going = run({ id: "run_1", state: RunState.RUNNING });
-  const events = { run_1: [runEvent({ type: "stage.started", message: "name=implement kind=agent" })] };
+  const events = { run_1: [started("implement")] };
   expect(agents(runViews([going], events, { planned })), "while it goes, the pipeline's").toStrictEqual([[], [{ ...implement, model: "" }], [{ ...review }]]);
 
   const ran = run({ id: "run_1", state: RunState.SUCCEEDED, steps: [result("checkout", StepState.SUCCEEDED), result("implement", StepState.SUCCEEDED, { agents: [withModel] }), result("review", StepState.SKIPPED)] });
