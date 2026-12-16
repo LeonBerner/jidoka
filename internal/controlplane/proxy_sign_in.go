@@ -131,15 +131,11 @@ func (s *Server) proxyMember(r *http.Request, claim proxyClaim) (Principal, int,
 		s.audit(r, "auth.login.denied", user.ID, user.GitHubLogin(), "proxy:"+claimText(claim), "denied", slog.String("method", authMethodProxy), slog.String("reason", refusal.reason))
 		return Principal{}, http.StatusForbidden, refusal
 	}
-	name := user.GitHubLogin()
-	if name == "" {
-		name = user.Name
-	}
 	return Principal{
 		Kind:        "user",
 		AuthMethod:  authMethodProxy,
 		UserID:      user.ID,
-		Name:        name,
+		Name:        memberName(user),
 		Role:        user.Role,
 		TokenRole:   identity.RoleOperator,
 		TokenScope:  identity.RoleToScope(user.Role),

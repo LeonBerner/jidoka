@@ -1,0 +1,15 @@
+Breaks: a review bot runs the job again however often it already did, so a bot and an agent answer each other forever.
+Expect: a comment acts once, and a bot within its rounds: a bot ran the job again after
+
+diff --git a/internal/jobs/decide.go b/internal/jobs/decide.go
+--- a/internal/jobs/decide.go
++++ b/internal/jobs/decide.go
+@@ -757,7 +757,7 @@
+ 		}
+ 		return runAgain(job, again, now), slices.Concat(read, runAgainEffects(job, again), []Effect{answer})
+ 	}
+-	if next, ok := job.newTurn().retry(ReviewRequested, e.Retry, now); ok {
++	if next, ok := job.newTurn().retry(ReviewRequested, e.Retry, now); ok || e.Bot {
+ 		return next.fixes(now), append(read, answer)
+ 	}
+ 	next := job

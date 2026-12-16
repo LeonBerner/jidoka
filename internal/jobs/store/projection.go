@@ -180,7 +180,7 @@ func restore(ctx context.Context, q queries, snap snapshot) error {
 		HumanCommits: j.HumanCommits, MergedAt: j.MergedAt, MergedBy: j.MergedBy, MergedByUser: j.MergedByUser, CreatedAt: j.CreatedAt, UpdatedAt: j.UpdatedAt, PrState: j.PrState,
 		PrStateAt: j.PrStateAt, Shipping: j.Shipping, PrOpenedAt: j.PrOpenedAt, FirstReviewAt: j.FirstReviewAt,
 		HumanReviews: j.HumanReviews, MergeGateDecision: j.MergeGateDecision, MergeGateRisk: j.MergeGateRisk,
-		MergeGateReason: j.MergeGateReason, StewardRetries: j.StewardRetries, RunnerLostRetries: j.RunnerLostRetries,
+		MergeGateReason: j.MergeGateReason, StewardRetries: j.StewardRetries, ReviewRetries: j.ReviewRetries, PrReadThrough: j.PrReadThrough, RunnerLostRetries: j.RunnerLostRetries,
 		RunFailedRetries: j.RunFailedRetries, RetryAt: j.RetryAt, ResumeFromStep: j.ResumeFromStep,
 		ResumeCheckpointRun: j.ResumeCheckpointRun, MergeGateHead: j.MergeGateHead, PushHeld: j.PushHeld, PushAllowedBy: j.PushAllowedBy, HoldsPlace: j.HoldsPlace, Replied: j.Replied, GateStep: j.GateStep, GateMessage: j.GateMessage, GateDetails: j.GateDetails,
 		GateWaitingSince: j.GateWaitingSince, GateTimeoutAt: j.GateTimeoutAt, GateDecidedBy: j.GateDecidedBy,

@@ -16,7 +16,7 @@ sync_commit: 6e14c5cbb000ced8a8b2528af6a4cf7f2324d3b7
 
 `TestDecideHoldsOnEveryBoundedSequence` in `internal/jobs/search_test.go` searches every
 sequence of events a job can take, breadth first from a new job, and calls the real
-`jobs.Decide` at each step. It checks five properties on every step. Because it calls the code
+`jobs.Decide` at each step. It checks six properties on every step. Because it calls the code
 it checks, a change to `Decide` that breaks a property fails here.
 
 ## Properties
@@ -55,20 +55,27 @@ it checks, a change to `Decide` that breaks a property fails here.
   the job again from the step that held it lets the push through (`Job.PushAllowedBy`), and only for
   that run and its retries. Harm if broken: a change a person never saw reaches the forge, or the
   job burns its retries on a push that is held each time.
+- **A comment acts once, and a bot within its rounds.** Comments on the pull request that a job acts
+  on move its place among them (`Job.PRReadThrough`) to the last one read, and no other event moves
+  it. Comments read before, from a stale look, or on a pull request the job no longer follows are
+  refused. A review bot runs the job again only as often as its retry policy allows, only from
+  review, and may not stop it. After that its findings leave the pull request for a person, so
+  nothing waits to merge it. Harm if broken: one comment starts a run at every look, or a review
+  bot and an agent answer each other forever.
 
 ## Bounds
 
-The search starts from a new job, an automation's and an eval job, and tries 43 events at every
+The search starts from a new job, an automation's and an eval job, and tries 51 events at every
 step: each way a run can end, each person's action, and each look at the pull request and its
-checks, with stale and busy variants. It runs to a fixed point, about 17,000 states and 706,000
-steps in about two seconds. States are compared with their times reduced to set or not set,
+checks, with stale and busy variants. It runs to a fixed point, about 47,000 states and 2,355,000
+steps in about six seconds. States are compared with their times reduced to set or not set,
 because `Decide` reads the clock only to time out a gate, and the gate's event picks its own time.
 The retry policies are small (two retries after a lost runner, one after a failed run, one for PR
-Steward), which reaches every retry path without a larger state space. The search fails if it
+Steward, one for a review bot), which reaches every retry path without a larger state space. The search fails if it
 never takes a move the table in the test allows, or never reaches the states a property
 constrains, such as a retry of a run that resumes from an approved gate, or a run that ends
 while a reply waits and would end the job.
 
 What the search does not cover: the store applying the effects, events that arrive at once (the
-store takes the job's row for each, so they never do), and inputs outside the 43 events, such as
+store takes the job's row for each, so they never do), and inputs outside the 51 events, such as
 other gate timeouts or retry policies.

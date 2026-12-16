@@ -81,6 +81,18 @@ func logged(job, next Job, event Event, effects []Effect) Append {
 			result = "failed"
 		}
 		body = eventsv1.Checks{Move: move, Result: result}
+	case PRComments:
+		if !e.Bot {
+			actor = e.By
+		}
+		commented := eventsv1.Commented{Move: move, Act: string(e.Act), Through: e.Through, Comments: len(e.Notes)}
+		if e.Bot {
+			commented.Bot = e.By
+			if next.State == Working {
+				commented.Retry, commented.RetryAt = next.Retried[ReviewRequested], next.RetryAt
+			}
+		}
+		body = commented
 	case StewardRequeue:
 		body = eventsv1.Requeued{Move: move, Retry: next.Retried[ChecksFailed], RetryAt: next.RetryAt}
 	}

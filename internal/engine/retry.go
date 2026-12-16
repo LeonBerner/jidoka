@@ -10,11 +10,13 @@ import (
 
 // defaultRetry is how a job retries after each kind of failure its pipeline's
 // retry: block leaves out: twice after a lost runner, so it runs three times
-// in all, 10 s and then 20 s apart, and never after a failed run. PR Steward's
-// retries come from github.steward_retries, which is live, so they are not here.
+// in all, 10 s and then 20 s apart, never after a failed run, and twice for a
+// review bot. PR Steward's retries after a failed check come from
+// github.steward_retries, which is live, so they are not here.
 var defaultRetry = jobs.RetryPolicies{
-	jobs.RunnerLost: {Retries: 2, Backoff: 10 * time.Second},
-	jobs.RunFailed:  {Retries: 0, Backoff: time.Minute},
+	jobs.RunnerLost:      {Retries: 2, Backoff: 10 * time.Second},
+	jobs.RunFailed:       {Retries: 0, Backoff: time.Minute},
+	jobs.ReviewRequested: {Retries: 2},
 }
 
 // retryPolicies is how a job of pipeline retries in fac: as the pipeline's
@@ -31,9 +33,10 @@ func retryPolicies(fac *factory.Factory, pipeline string, stewardRetries int) jo
 		return policies
 	}
 	for failure, set := range map[jobs.Failure]factory.RetryPolicy{
-		jobs.RunnerLost:   found.Retry.RunnerLost,
-		jobs.RunFailed:    found.Retry.RunFailed,
-		jobs.ChecksFailed: found.Retry.ChecksFailed,
+		jobs.RunnerLost:      found.Retry.RunnerLost,
+		jobs.RunFailed:       found.Retry.RunFailed,
+		jobs.ChecksFailed:    found.Retry.ChecksFailed,
+		jobs.ReviewRequested: found.Retry.ReviewRequested,
 	} {
 		if set.Retries != nil {
 			policies[failure].Retries = *set.Retries

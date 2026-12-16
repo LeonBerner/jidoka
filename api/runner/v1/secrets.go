@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // SecretMask stands in for a secret in run output and reports.
@@ -78,6 +79,20 @@ func shapePattern(each func(secretShape) string) string {
 func MaskSecrets(text string, values ...string) string {
 	text = privateKeyBlock.ReplaceAllString(text, SecretMask)
 	return string(maskText([]byte(text), secretValues(values)))
+}
+
+// Quote is text as Jidoka quotes it: with its secrets masked, and cut to at
+// most limit bytes on a character's edge.
+func Quote(text string, limit int) string {
+	text = strings.TrimSpace(MaskSecrets(text))
+	if len(text) <= limit {
+		return text
+	}
+	cut := limit
+	for cut > 0 && !utf8.RuneStart(text[cut]) {
+		cut--
+	}
+	return text[:cut] + "…"
 }
 
 // SecretFinding is where a text holds a secret. It never holds the secret.

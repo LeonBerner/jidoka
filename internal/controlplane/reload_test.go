@@ -167,6 +167,7 @@ func TestReloadAppliesConfigAndFactoryChanges(t *testing.T) {
   handle: new-bot
   auto_merge: false
   steward_retries: 4
+  review_bots: ["lint[bot]"]
   repositories:
     - owner/beta
 `, `linear:
@@ -200,6 +201,7 @@ func TestReloadAppliesConfigAndFactoryChanges(t *testing.T) {
 		"github.handle: jidoka-bot -> new-bot",
 		"github.auto_merge: true -> false",
 		"github.steward_retries: 2 -> 4",
+		"github.review_bots: none -> lint[bot]",
 		"github.repositories: added owner/beta; removed owner/alpha",
 		"linear: enabled",
 		"pipeline added: fast",

@@ -43,6 +43,7 @@ const (
 	PRMerged        Type = "pr.merged"
 	ChecksSeen      Type = "checks.seen"
 	StewardRequeued Type = "steward.requeued"
+	PRCommented     Type = "pr.commented"
 )
 
 // Body is what one event type records. Version is the body's current version,
@@ -229,6 +230,28 @@ type Requeued struct {
 	// RetryAt is when the retry may start. Empty starts it at once.
 	RetryAt *time.Time `json:"retry_at,omitempty"`
 }
+
+// Commented is comments on the job's pull request that asked for something. The
+// actor is the person who asked, or Jidoka when a review bot did. Their text is
+// in the job's log.
+type Commented struct {
+	Move
+	// Act is fix, stop or retry.
+	Act string `json:"act"`
+	// Through is when the last comment read was posted.
+	Through time.Time `json:"through"`
+	// Comments is how many people's comments went in the job's log.
+	Comments int `json:"comments,omitempty"`
+	// Bot is the login of the review bot that asked, when no person did.
+	Bot string `json:"bot,omitempty"`
+	// Retry is the bot's retry that the job runs next, counted from 1, and
+	// RetryAt when it may start. Retry is 0 when the bot's retries are used up.
+	Retry   int        `json:"retry,omitempty"`
+	RetryAt *time.Time `json:"retry_at,omitempty"`
+}
+
+func (Commented) Type() Type   { return PRCommented }
+func (Commented) Version() int { return 1 }
 
 func (Created) Type() Type     { return JobCreated }
 func (Started) Type() Type     { return RunStarted }

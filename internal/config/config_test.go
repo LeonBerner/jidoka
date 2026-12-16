@@ -166,6 +166,8 @@ func TestLoadConfigRejectsInvalidValues(t *testing.T) {
 		{"notify:\n  email: ops@example.com\n", "unknown key email"},
 		{"github:\n  steward_retries: -1\n", "github.steward_retries"},
 		{"github:\n  steward_retries: 6\n", "github.steward_retries"},
+		{"github:\n  review_bots: [\"*\"]\n", "github.review_bots"},
+		{"github:\n  handle: jidoka-bot\n  review_bots: [lint, Jidoka-Bot]\n", "github.review_bots: Jidoka-Bot is Jidoka's own account"},
 		{"server: [", "parse config"},
 		{"server:\n  run_timeout: [1]\n", "parse config"},
 		{"github:\n  handle: one\n---\ngithub:\n  handle: two\n", "only one YAML document"},

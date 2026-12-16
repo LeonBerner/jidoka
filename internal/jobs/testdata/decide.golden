@@ -187,6 +187,12 @@ working | checks seen still running | illegal: the job changed since it was list
 working | checks seen unchanged | illegal: the job changed since it was listed
 working | steward requeue | illegal: the job changed since it was listed
 working | steward requeue, retries used up | illegal: the job changed since it was listed
+working | pull request comments, a person's fix | illegal: the job changed since it was listed
+working | pull request comments, a person's stop | illegal: the job changed since it was listed
+working | pull request comments, a person's retry | illegal: the job changed since it was listed
+working | pull request comments, a person's retry while a run is going | illegal: the job changed since it was listed
+working | pull request comments, a bot's fix | illegal: the job changed since it was listed
+working | pull request comments, a bot's fix with its retries used up | illegal: the job changed since it was listed
 working | merged by a person | illegal: the pull request is not the job's
 working | merged by a person, another pull request | illegal: the pull request is not the job's
 
@@ -377,6 +383,12 @@ working (automation) | checks seen still running | illegal: the job changed sinc
 working (automation) | checks seen unchanged | illegal: the job changed since it was listed
 working (automation) | steward requeue | illegal: the job changed since it was listed
 working (automation) | steward requeue, retries used up | illegal: the job changed since it was listed
+working (automation) | pull request comments, a person's fix | illegal: the job changed since it was listed
+working (automation) | pull request comments, a person's stop | illegal: the job changed since it was listed
+working (automation) | pull request comments, a person's retry | illegal: the job changed since it was listed
+working (automation) | pull request comments, a person's retry while a run is going | illegal: the job changed since it was listed
+working (automation) | pull request comments, a bot's fix | illegal: the job changed since it was listed
+working (automation) | pull request comments, a bot's fix with its retries used up | illegal: the job changed since it was listed
 working (automation) | merged by a person | illegal: the pull request is not the job's
 working (automation) | merged by a person, another pull request | illegal: the pull request is not the job's
 
@@ -606,6 +618,12 @@ working (retries used up) | checks seen still running | illegal: the job changed
 working (retries used up) | checks seen unchanged | illegal: the job changed since it was listed
 working (retries used up) | steward requeue | illegal: the job changed since it was listed
 working (retries used up) | steward requeue, retries used up | illegal: the job changed since it was listed
+working (retries used up) | pull request comments, a person's fix | illegal: the job changed since it was listed
+working (retries used up) | pull request comments, a person's stop | illegal: the job changed since it was listed
+working (retries used up) | pull request comments, a person's retry | illegal: the job changed since it was listed
+working (retries used up) | pull request comments, a person's retry while a run is going | illegal: the job changed since it was listed
+working (retries used up) | pull request comments, a bot's fix | illegal: the job changed since it was listed
+working (retries used up) | pull request comments, a bot's fix with its retries used up | illegal: the job changed since it was listed
 working (retries used up) | merged by a person | illegal: the pull request is not the job's
 working (retries used up) | merged by a person, another pull request | illegal: the pull request is not the job's
 
@@ -797,6 +815,12 @@ working (replied) | checks seen still running | illegal: the job changed since i
 working (replied) | checks seen unchanged | illegal: the job changed since it was listed
 working (replied) | steward requeue | illegal: the job changed since it was listed
 working (replied) | steward requeue, retries used up | illegal: the job changed since it was listed
+working (replied) | pull request comments, a person's fix | illegal: the job changed since it was listed
+working (replied) | pull request comments, a person's stop | illegal: the job changed since it was listed
+working (replied) | pull request comments, a person's retry | illegal: the job changed since it was listed
+working (replied) | pull request comments, a person's retry while a run is going | illegal: the job changed since it was listed
+working (replied) | pull request comments, a bot's fix | illegal: the job changed since it was listed
+working (replied) | pull request comments, a bot's fix with its retries used up | illegal: the job changed since it was listed
 working (replied) | merged by a person | illegal: the pull request is not the job's
 working (replied) | merged by a person, another pull request | illegal: the pull request is not the job's
 
@@ -977,6 +1001,12 @@ working (replied, merge gate run next) | checks seen still running | illegal: th
 working (replied, merge gate run next) | checks seen unchanged | illegal: the job changed since it was listed
 working (replied, merge gate run next) | steward requeue | illegal: the job changed since it was listed
 working (replied, merge gate run next) | steward requeue, retries used up | illegal: the job changed since it was listed
+working (replied, merge gate run next) | pull request comments, a person's fix | illegal: the job changed since it was listed
+working (replied, merge gate run next) | pull request comments, a person's stop | illegal: the job changed since it was listed
+working (replied, merge gate run next) | pull request comments, a person's retry | illegal: the job changed since it was listed
+working (replied, merge gate run next) | pull request comments, a person's retry while a run is going | illegal: the job changed since it was listed
+working (replied, merge gate run next) | pull request comments, a bot's fix | illegal: the job changed since it was listed
+working (replied, merge gate run next) | pull request comments, a bot's fix with its retries used up | illegal: the job changed since it was listed
 working (replied, merge gate run next) | merged by a person | -> working
     set MergedBy = "person"
     set MergedByUser = "u-ana"
@@ -1068,6 +1098,12 @@ waiting | checks seen still running | illegal: the job changed since it was list
 waiting | checks seen unchanged | illegal: the job changed since it was listed
 waiting | steward requeue | illegal: the job changed since it was listed
 waiting | steward requeue, retries used up | illegal: the job changed since it was listed
+waiting | pull request comments, a person's fix | illegal: the job changed since it was listed
+waiting | pull request comments, a person's stop | illegal: the job changed since it was listed
+waiting | pull request comments, a person's retry | illegal: the job changed since it was listed
+waiting | pull request comments, a person's retry while a run is going | illegal: the job changed since it was listed
+waiting | pull request comments, a bot's fix | illegal: the job changed since it was listed
+waiting | pull request comments, a bot's fix with its retries used up | illegal: the job changed since it was listed
 waiting | merged by a person | illegal: the pull request is not the job's
 waiting | merged by a person, another pull request | illegal: the pull request is not the job's
 
@@ -1210,6 +1246,70 @@ pr_ready | steward requeue | -> working
     do  append steward.requeued by jidoka {"from":"pr_ready","to":"working","retry":2,"retry_at":"2026-01-02T12:10:00Z"}
     do  prompt "Fix the failing check."
 pr_ready | steward requeue, retries used up | illegal: nothing changes
+pr_ready | pull request comments, a person's fix | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set Shipping = ""
+    set MergeGateDecision = ""
+    set MergeGateRisk = ""
+    set MergeGateReason = ""
+    set Retried = {}
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by ana {"from":"pr_ready","to":"working","act":"fix","through":"2026-01-02T12:00:00Z","comments":1}
+    do  note from ana "Rename it."
+    do  prompt "A bot found this."
+    do  record reply by ana
+    do  comment on the pull request "Working on it."
+    do  tell started
+pr_ready | pull request comments, a person's stop | -> cancelled
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set Shipping = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by ana {"from":"pr_ready","to":"cancelled","act":"stop","through":"2026-01-02T12:00:00Z","comments":1}
+    do  stop runs
+    do  note from ana "/jidoka stop"
+    do  post "Cancelled by ana"
+    do  drop checkpoints
+    do  comment on the pull request "Stopped."
+pr_ready | pull request comments, a person's retry | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set Shipping = ""
+    set MergeGateDecision = ""
+    set MergeGateRisk = ""
+    set MergeGateReason = ""
+    set Retried = {}
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by ana {"from":"pr_ready","to":"working","act":"retry","through":"2026-01-02T12:00:00Z"}
+    do  record rerun by ana
+    do  comment on the pull request "Running again."
+    do  tell started
+pr_ready | pull request comments, a person's retry while a run is going | illegal: the job is still running
+pr_ready | pull request comments, a bot's fix | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set Shipping = ""
+    set MergeGateDecision = ""
+    set MergeGateRisk = ""
+    set MergeGateReason = ""
+    set Retried = {checks_failed:1 :1}
+    set RetryAt = 2026-01-02T12:01:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by jidoka {"from":"pr_ready","to":"working","act":"fix","through":"2026-01-02T12:00:00Z","bot":"lint[bot]","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
+    do  prompt "A bot found this."
+    do  comment on the pull request "Working on it."
+pr_ready | pull request comments, a bot's fix with its retries used up | -> pr_ready
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set Shipping = ""
+    set Retried = {checks_failed:1 :1}
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by jidoka {"from":"pr_ready","to":"pr_ready","act":"fix","through":"2026-01-02T12:00:00Z","bot":"lint[bot]"}
+    do  prompt "A bot found this."
+    do  post "Review rounds used up (0 of 0). Left for a person."
+    do  notify pr_ready
 pr_ready | merged by a person | -> pr_ready
     set MergedBy = "person"
     set MergedByUser = "u-ana"
@@ -1299,6 +1399,12 @@ done | checks seen still running | illegal: the job changed since it was listed
 done | checks seen unchanged | illegal: the job changed since it was listed
 done | steward requeue | illegal: the job changed since it was listed
 done | steward requeue, retries used up | illegal: the job changed since it was listed
+done | pull request comments, a person's fix | illegal: the job changed since it was listed
+done | pull request comments, a person's stop | illegal: the job changed since it was listed
+done | pull request comments, a person's retry | illegal: the job changed since it was listed
+done | pull request comments, a person's retry while a run is going | illegal: the job changed since it was listed
+done | pull request comments, a bot's fix | illegal: the job changed since it was listed
+done | pull request comments, a bot's fix with its retries used up | illegal: the job changed since it was listed
 done | merged by a person | -> done
     set MergedBy = "person"
     set MergedByUser = "u-ana"
@@ -1392,6 +1498,34 @@ failed | checks seen still running | illegal: the job changed since it was liste
 failed | checks seen unchanged | illegal: the job changed since it was listed
 failed | steward requeue | illegal: the job changed since it was listed
 failed | steward requeue, retries used up | illegal: the job changed since it was listed
+failed | pull request comments, a person's fix | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by ana {"from":"failed","to":"working","act":"fix","through":"2026-01-02T12:00:00Z","comments":1}
+    do  note from ana "Rename it."
+    do  prompt "A bot found this."
+    do  record reply by ana
+    do  comment on the pull request "Working on it."
+    do  tell started
+failed | pull request comments, a person's stop | -> failed
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by ana {"from":"failed","to":"failed","act":"stop","through":"2026-01-02T12:00:00Z","comments":1}
+    do  note from ana "/jidoka stop"
+failed | pull request comments, a person's retry | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by ana {"from":"failed","to":"working","act":"retry","through":"2026-01-02T12:00:00Z"}
+    do  record rerun by ana
+    do  comment on the pull request "Running again."
+    do  tell started
+failed | pull request comments, a person's retry while a run is going | illegal: the job is still running
+failed | pull request comments, a bot's fix | illegal: the job changed since it was listed
+failed | pull request comments, a bot's fix with its retries used up | illegal: the job changed since it was listed
 failed | merged by a person | -> failed
     set MergedBy = "person"
     set MergedByUser = "u-ana"
@@ -1497,6 +1631,32 @@ failed (push held) | checks seen still running | illegal: the job changed since 
 failed (push held) | checks seen unchanged | illegal: the job changed since it was listed
 failed (push held) | steward requeue | illegal: the job changed since it was listed
 failed (push held) | steward requeue, retries used up | illegal: the job changed since it was listed
+failed (push held) | pull request comments, a person's fix | -> working
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set PushHeld = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by ana {"from":"failed","to":"working","act":"fix","through":"2026-01-02T12:00:00Z","comments":1}
+    do  note from ana "Rename it."
+    do  prompt "A bot found this."
+    do  record reply by ana
+    do  comment on the pull request "Working on it."
+    do  tell started
+failed (push held) | pull request comments, a person's stop | -> failed
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by ana {"from":"failed","to":"failed","act":"stop","through":"2026-01-02T12:00:00Z","comments":1}
+    do  note from ana "/jidoka stop"
+failed (push held) | pull request comments, a person's retry | -> working
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set PushHeld = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by ana {"from":"failed","to":"working","act":"retry","through":"2026-01-02T12:00:00Z"}
+    do  record rerun by ana
+    do  comment on the pull request "Running again."
+    do  tell started
+failed (push held) | pull request comments, a person's retry while a run is going | illegal: the job is still running
+failed (push held) | pull request comments, a bot's fix | illegal: the job changed since it was listed
+failed (push held) | pull request comments, a bot's fix with its retries used up | illegal: the job changed since it was listed
 failed (push held) | merged by a person | illegal: the pull request is not the job's
 failed (push held) | merged by a person, another pull request | illegal: the pull request is not the job's
 
@@ -1731,6 +1891,12 @@ working (push allowed) | checks seen still running | illegal: the job changed si
 working (push allowed) | checks seen unchanged | illegal: the job changed since it was listed
 working (push allowed) | steward requeue | illegal: the job changed since it was listed
 working (push allowed) | steward requeue, retries used up | illegal: the job changed since it was listed
+working (push allowed) | pull request comments, a person's fix | illegal: the job changed since it was listed
+working (push allowed) | pull request comments, a person's stop | illegal: the job changed since it was listed
+working (push allowed) | pull request comments, a person's retry | illegal: the job changed since it was listed
+working (push allowed) | pull request comments, a person's retry while a run is going | illegal: the job changed since it was listed
+working (push allowed) | pull request comments, a bot's fix | illegal: the job changed since it was listed
+working (push allowed) | pull request comments, a bot's fix with its retries used up | illegal: the job changed since it was listed
 working (push allowed) | merged by a person | illegal: the pull request is not the job's
 working (push allowed) | merged by a person, another pull request | illegal: the pull request is not the job's
 
@@ -1816,6 +1982,34 @@ cancelled | checks seen still running | illegal: the job changed since it was li
 cancelled | checks seen unchanged | illegal: the job changed since it was listed
 cancelled | steward requeue | illegal: the job changed since it was listed
 cancelled | steward requeue, retries used up | illegal: the job changed since it was listed
+cancelled | pull request comments, a person's fix | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by ana {"from":"cancelled","to":"working","act":"fix","through":"2026-01-02T12:00:00Z","comments":1}
+    do  note from ana "Rename it."
+    do  prompt "A bot found this."
+    do  record reply by ana
+    do  comment on the pull request "Working on it."
+    do  tell started
+cancelled | pull request comments, a person's stop | -> cancelled
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by ana {"from":"cancelled","to":"cancelled","act":"stop","through":"2026-01-02T12:00:00Z","comments":1}
+    do  note from ana "/jidoka stop"
+cancelled | pull request comments, a person's retry | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by ana {"from":"cancelled","to":"working","act":"retry","through":"2026-01-02T12:00:00Z"}
+    do  record rerun by ana
+    do  comment on the pull request "Running again."
+    do  tell started
+cancelled | pull request comments, a person's retry while a run is going | illegal: the job is still running
+cancelled | pull request comments, a bot's fix | illegal: the job changed since it was listed
+cancelled | pull request comments, a bot's fix with its retries used up | illegal: the job changed since it was listed
 cancelled | merged by a person | -> cancelled
     set MergedBy = "person"
     set MergedByUser = "u-ana"
@@ -2036,6 +2230,12 @@ working (traced) | checks seen still running | illegal: the job changed since it
 working (traced) | checks seen unchanged | illegal: the job changed since it was listed
 working (traced) | steward requeue | illegal: the job changed since it was listed
 working (traced) | steward requeue, retries used up | illegal: the job changed since it was listed
+working (traced) | pull request comments, a person's fix | illegal: the job changed since it was listed
+working (traced) | pull request comments, a person's stop | illegal: the job changed since it was listed
+working (traced) | pull request comments, a person's retry | illegal: the job changed since it was listed
+working (traced) | pull request comments, a person's retry while a run is going | illegal: the job changed since it was listed
+working (traced) | pull request comments, a bot's fix | illegal: the job changed since it was listed
+working (traced) | pull request comments, a bot's fix with its retries used up | illegal: the job changed since it was listed
 working (traced) | merged by a person | illegal: the pull request is not the job's
 working (traced) | merged by a person, another pull request | illegal: the pull request is not the job's
 
@@ -2175,6 +2375,60 @@ pr_ready (traced) | steward requeue, retries used up | -> working
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append steward.requeued by jidoka {"from":"pr_ready","to":"working","retry":1}
     do  prompt "Fix the failing check."
+pr_ready (traced) | pull request comments, a person's fix | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set Shipping = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by ana {"from":"pr_ready","to":"working","act":"fix","through":"2026-01-02T12:00:00Z","comments":1}
+    do  note from ana "Rename it."
+    do  prompt "A bot found this."
+    do  record reply by ana
+    do  comment on the pull request "Working on it."
+    do  tell started
+pr_ready (traced) | pull request comments, a person's stop | -> cancelled
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set Shipping = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by ana {"from":"pr_ready","to":"cancelled","act":"stop","through":"2026-01-02T12:00:00Z","comments":1}
+    do  stop runs
+    do  note from ana "/jidoka stop"
+    do  post "Cancelled by ana"
+    do  drop checkpoints
+    do  comment on the pull request "Stopped."
+    do  trace the job
+pr_ready (traced) | pull request comments, a person's retry | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set Shipping = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by ana {"from":"pr_ready","to":"working","act":"retry","through":"2026-01-02T12:00:00Z"}
+    do  record rerun by ana
+    do  comment on the pull request "Running again."
+    do  tell started
+pr_ready (traced) | pull request comments, a person's retry while a run is going | illegal: the job is still running
+pr_ready (traced) | pull request comments, a bot's fix | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set Shipping = ""
+    set Retried = {:1}
+    set RetryAt = 2026-01-02T12:01:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by jidoka {"from":"pr_ready","to":"working","act":"fix","through":"2026-01-02T12:00:00Z","bot":"lint[bot]","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
+    do  prompt "A bot found this."
+    do  comment on the pull request "Working on it."
+pr_ready (traced) | pull request comments, a bot's fix with its retries used up | -> pr_ready
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set Shipping = ""
+    set Retried = {:1}
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by jidoka {"from":"pr_ready","to":"pr_ready","act":"fix","through":"2026-01-02T12:00:00Z","bot":"lint[bot]"}
+    do  prompt "A bot found this."
+    do  post "Review rounds used up (0 of 0). Left for a person."
+    do  notify pr_ready
 pr_ready (traced) | merged by a person | -> pr_ready
     set MergedBy = "person"
     set MergedByUser = "u-ana"
@@ -2269,6 +2523,34 @@ failed (traced) | checks seen still running | illegal: the job changed since it 
 failed (traced) | checks seen unchanged | illegal: the job changed since it was listed
 failed (traced) | steward requeue | illegal: the job changed since it was listed
 failed (traced) | steward requeue, retries used up | illegal: the job changed since it was listed
+failed (traced) | pull request comments, a person's fix | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by ana {"from":"failed","to":"working","act":"fix","through":"2026-01-02T12:00:00Z","comments":1}
+    do  note from ana "Rename it."
+    do  prompt "A bot found this."
+    do  record reply by ana
+    do  comment on the pull request "Working on it."
+    do  tell started
+failed (traced) | pull request comments, a person's stop | -> failed
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by ana {"from":"failed","to":"failed","act":"stop","through":"2026-01-02T12:00:00Z","comments":1}
+    do  note from ana "/jidoka stop"
+failed (traced) | pull request comments, a person's retry | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by ana {"from":"failed","to":"working","act":"retry","through":"2026-01-02T12:00:00Z"}
+    do  record rerun by ana
+    do  comment on the pull request "Running again."
+    do  tell started
+failed (traced) | pull request comments, a person's retry while a run is going | illegal: the job is still running
+failed (traced) | pull request comments, a bot's fix | illegal: the job changed since it was listed
+failed (traced) | pull request comments, a bot's fix with its retries used up | illegal: the job changed since it was listed
 failed (traced) | merged by a person | -> failed
     set MergedBy = "person"
     set MergedByUser = "u-ana"

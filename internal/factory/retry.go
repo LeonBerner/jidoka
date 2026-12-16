@@ -26,6 +26,9 @@ type Retry struct {
 	// its base branch, which PR Steward runs the job again to fix. Its retries
 	// default to github.steward_retries.
 	ChecksFailed RetryPolicy
+	// ReviewRequested is an allowed review bot asking for changes on the pull
+	// request, which PR Steward runs the job again to make.
+	ReviewRequested RetryPolicy
 }
 
 // RetryPolicy is how often, and after how long, a job retries after one kind
@@ -42,9 +45,10 @@ type RetryPolicy struct {
 // extends base inherits it.
 func (r Retry) over(base Retry) Retry {
 	return Retry{
-		RunnerLost:   r.RunnerLost.over(base.RunnerLost),
-		RunFailed:    r.RunFailed.over(base.RunFailed),
-		ChecksFailed: r.ChecksFailed.over(base.ChecksFailed),
+		RunnerLost:      r.RunnerLost.over(base.RunnerLost),
+		RunFailed:       r.RunFailed.over(base.RunFailed),
+		ChecksFailed:    r.ChecksFailed.over(base.ChecksFailed),
+		ReviewRequested: r.ReviewRequested.over(base.ReviewRequested),
 	}
 }
 
@@ -60,9 +64,10 @@ func (p RetryPolicy) over(base RetryPolicy) RetryPolicy {
 
 // retryYAML is a pipeline's retry: block as it is written.
 type retryYAML struct {
-	RunnerLost   retryPolicyYAML `yaml:"runner_lost"`
-	RunFailed    retryPolicyYAML `yaml:"run_failed"`
-	ChecksFailed retryPolicyYAML `yaml:"checks_failed"`
+	RunnerLost      retryPolicyYAML `yaml:"runner_lost"`
+	RunFailed       retryPolicyYAML `yaml:"run_failed"`
+	ChecksFailed    retryPolicyYAML `yaml:"checks_failed"`
+	ReviewRequested retryPolicyYAML `yaml:"review_requested"`
 }
 
 type retryPolicyYAML struct {
@@ -80,6 +85,7 @@ func parseRetry(written retryYAML) (Retry, error) {
 		{"runner_lost", written.RunnerLost, &retry.RunnerLost},
 		{"run_failed", written.RunFailed, &retry.RunFailed},
 		{"checks_failed", written.ChecksFailed, &retry.ChecksFailed},
+		{"review_requested", written.ReviewRequested, &retry.ReviewRequested},
 	} {
 		field := "retry." + kind.name
 		if retries := kind.written.Retries; retries != nil {

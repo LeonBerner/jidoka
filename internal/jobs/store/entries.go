@@ -19,6 +19,8 @@ type Entry struct {
 	Body          string    `json:"body"`
 	CreatedAt     time.Time `json:"created_at"`
 	ConsumedByRun string    `json:"consumed_by_run,omitempty"`
+	// SourceKey names where the entry came from, if it came from outside.
+	SourceKey string `json:"-"`
 }
 
 func loadEntries(ctx context.Context, q queries, jobID string) ([]Entry, error) {
@@ -36,6 +38,7 @@ func loadEntries(ctx context.Context, q queries, jobID string) ([]Entry, error) 
 			Body:          row.Body,
 			CreatedAt:     *database.ParseTime(some(row.CreatedAt)),
 			ConsumedByRun: row.ConsumedByRun.String,
+			SourceKey:     row.SourceKey.String,
 		})
 	}
 	return entries, nil

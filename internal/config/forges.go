@@ -33,6 +33,9 @@ type Forge struct {
 	TokenEnv string `yaml:"token_env"`
 	// Token is the bot's token, read from TokenEnv.
 	Token string `yaml:"-"`
+	// ReviewBots are the logins of the review bots whose findings on a job's
+	// pull request may start a fix run. Without any, no bot's do.
+	ReviewBots []string `yaml:"review_bots"`
 	// Issues, when set, takes work from the forge's issues.
 	Issues *ForgeIssues `yaml:"issues"`
 }
@@ -72,6 +75,20 @@ func (c Config) Repositories() []string {
 		repositories = append(repositories, listed.Repositories...)
 	}
 	return repositories
+}
+
+// CommentAccounts are the accounts that matter to the comments on a pull
+// request on host: Jidoka's own login there, and the review bots' logins.
+func (c Config) CommentAccounts(host string) (handle string, reviewBots []string) {
+	if host == forge.GitHubHost {
+		return c.GitHub.Handle, c.GitHub.ReviewBots
+	}
+	for _, listed := range c.Forges {
+		if listed.Host == host {
+			return listed.Handle, listed.ReviewBots
+		}
+	}
+	return "", nil
 }
 
 func applyForgeDefaults(forges []Forge, getenv func(string) string) ([]Forge, error) {
@@ -146,6 +163,9 @@ func applyForgeEntryDefaults(entry Forge, getenv func(string) string) (Forge, er
 	if entry.Token = strings.TrimSpace(getenv(entry.TokenEnv)); entry.Token == "" {
 		return Forge{}, fmt.Errorf(": set %s to the bot's access token for %s", entry.TokenEnv, entry.Host)
 	}
+	if err := checkReviewBots(entry.ReviewBots, entry.Handle); err != nil {
+		return Forge{}, fmt.Errorf(".review_bots: %w", err)
+	}
 	if entry.Issues != nil {
 		issues, err := applyForgeIssuesDefaults(*entry.Issues, entry)
 		if err != nil {
@@ -154,6 +174,22 @@ func applyForgeEntryDefaults(entry Forge, getenv func(string) string) (Forge, er
 		entry.Issues = &issues
 	}
 	return entry, nil
+}
+
+// checkReviewBots trims the logins in bots, and refuses one that names no
+// single account, such as a wildcard, or Jidoka's own.
+func checkReviewBots(bots []string, handle string) error {
+	for index, login := range bots {
+		login = strings.TrimSpace(login)
+		switch {
+		case !forge.ValidLogin(login) || strings.Contains(login, "*"):
+			return fmt.Errorf("%q is not a login; list each bot by its own", login)
+		case strings.EqualFold(login, strings.TrimSpace(handle)):
+			return fmt.Errorf("%s is Jidoka's own account, whose comments never count", login)
+		}
+		bots[index] = login
+	}
+	return nil
 }
 
 // applyForgeIssuesDefaults checks a forge's issues block. Its errors start

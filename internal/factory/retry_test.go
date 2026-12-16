@@ -42,6 +42,7 @@ func checkRetry(t *testing.T, name string, got, want Retry) {
 		{"runner_lost", got.RunnerLost, want.RunnerLost},
 		{"run_failed", got.RunFailed, want.RunFailed},
 		{"checks_failed", got.ChecksFailed, want.ChecksFailed},
+		{"review_requested", got.ReviewRequested, want.ReviewRequested},
 	} {
 		if !samePolicy(kind.got, kind.want) {
 			t.Errorf("%s: retry.%s = %s, want %s", name, kind.name, show(kind.got), show(kind.want))
@@ -55,15 +56,17 @@ func TestAPipelineSaysHowItsJobsRetry(t *testing.T) {
   runner_lost: { retries: 1, backoff: 30s }
   run_failed: { retries: 2, backoff: 1m }
   checks_failed: { retries: 0, backoff: 0s }
+  review_requested: { retries: 4, backoff: 5m }
 `
 	loaded, err := Load(writeFiles(t, files))
 	if err != nil {
 		t.Fatal(err)
 	}
 	checkRetry(t, "default", loaded.Pipelines["default"].Retry, Retry{
-		RunnerLost:   policy(retries(1), backoff(30*time.Second)),
-		RunFailed:    policy(retries(2), backoff(time.Minute)),
-		ChecksFailed: policy(retries(0), backoff(0)),
+		RunnerLost:      policy(retries(1), backoff(30*time.Second)),
+		RunFailed:       policy(retries(2), backoff(time.Minute)),
+		ChecksFailed:    policy(retries(0), backoff(0)),
+		ReviewRequested: policy(retries(4), backoff(5*time.Minute)),
 	})
 }
 

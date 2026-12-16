@@ -17,6 +17,10 @@ const (
 	// ChecksFailed is a pull request whose checks failed or that conflicts with
 	// its base branch, which PR Steward runs the job again to fix.
 	ChecksFailed
+	// ReviewRequested is a review bot asking for changes, which PR Steward runs
+	// the job again to make. It counts one past the policy's retries once the job
+	// has said that they are used up.
+	ReviewRequested
 	failures
 )
 

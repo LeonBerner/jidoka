@@ -24,6 +24,7 @@ import (
 	lessonstore "github.com/LeonBerner/jidoka/internal/lessons/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
+	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/tracker"
 )
 
@@ -110,6 +111,10 @@ type Options struct {
 	// MayStartJobs reports whether the person with a forge login may start
 	// jobs, so their corrections count. Without it, none count.
 	MayStartJobs func(ctx context.Context, login string) (bool, error)
+	// Writer says whom a comment on a pull request of repo counts as, by the
+	// account that wrote it. An error means it cannot tell now, so nothing is
+	// done about any comment until a later look. Without it, no comment counts.
+	Writer func(ctx context.Context, repo forge.RepoRef, account forge.Account) (ship.Writer, error)
 	// PublicURL, when set, links triggered child jobs back to their parent job.
 	PublicURL string
 	// PRInterval is the time between checks of open pull requests.
@@ -137,6 +142,8 @@ type Engine struct {
 	// jobChanged, when set, hears of each job the engine changed outside the
 	// job's workflow, so the durable orchestrator wakes the workflow.
 	jobChanged func(jobID string)
+	// comments remembers the pull requests whose comments were read.
+	comments commentReads
 	// warm remembers each repository's setup, and warmTimeout bounds reading
 	// it for a run.
 	warm        warmReads

@@ -204,6 +204,9 @@ type GitHub struct {
 	// conflict, for a pipeline whose retry.checks_failed does not say. It
 	// defaults to DefaultStewardRetries; 0 disables PR Steward for those pipelines.
 	StewardRetries *int `yaml:"steward_retries"`
+	// ReviewBots are the logins of the review bots whose findings on a job's
+	// pull request may start a fix run. Without any, no bot's do.
+	ReviewBots []string `yaml:"review_bots"`
 }
 
 // AutoMerges reports whether jobs may merge their own pull requests.
@@ -860,6 +863,9 @@ func applyGitHubDefaults(github GitHub, base string) error {
 		if *github.StewardRetries < 0 || *github.StewardRetries > MaxStewardRetries {
 			return fmt.Errorf("github.steward_retries must be between 0 and %d", MaxStewardRetries)
 		}
+	}
+	if err := checkReviewBots(github.ReviewBots, github.Handle); err != nil {
+		return fmt.Errorf("github.review_bots: %w", err)
 	}
 	return applyAppDefaults(github.App, base)
 }

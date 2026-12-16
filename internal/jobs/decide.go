@@ -277,11 +277,21 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 		if !retried || event.Busy {
 			return illegal(ErrNoChange)
 		}
-		next = next.mergeGate(nil).resume("", "")
-		next.State = Working
-		next.PRState, next.PRStateAt, next.Shipping = "", nil, ""
-		next.UpdatedAt = now
-		return next, []Effect{Prompt{Body: event.Prompt}}, nil
+		return next.fixes(now), []Effect{Prompt{Body: event.Prompt}}, nil
+
+	case PRComments:
+		if !watchesPR(job) || !job.in(event.Listed) || event.Bot && (job.State != PRReady || event.Act != PRFix) {
+			return illegal(ErrStale)
+		}
+		if job.PRReadThrough != nil && !event.Through.After(*job.PRReadThrough) {
+			return illegal(ErrNoChange)
+		}
+		if event.Busy && event.Act != PRStop {
+			return illegal(ErrStillWorking)
+		}
+		next, effects := prComments(job, event, now)
+		next.PRReadThrough = &event.Through
+		return next, effects, nil
 	}
 	return illegal(ErrNoChange)
 }
@@ -600,7 +610,7 @@ func runAgain(job Job, e RunAgain, now time.Time) Job {
 	}
 	next.State = Working
 	next.PRState, next.PRStateAt, next.Shipping = "", nil, ""
-	next.Retried[ChecksFailed] = 0
+	next.Retried[ChecksFailed], next.Retried[ReviewRequested] = 0, 0
 	next.Gate, next.RemainingTimeoutMillis = nil, nil
 	next.UpdatedAt = now
 	// A pull request that merged or closed is finished with, so the new run
@@ -632,11 +642,13 @@ func notes(e RunAgain) []Effect {
 // runsAgain reports an event that runs a job with no run going again: a person
 // running it again, or replying to it.
 func runsAgain(job Job, event Event) bool {
-	switch event.(type) {
+	switch e := event.(type) {
 	case RunAgain:
 		return true
 	case Reply:
 		return !job.State.InTurn()
+	case PRComments:
+		return !e.Bot && e.Act != PRStop
 	}
 	return false
 }
@@ -708,6 +720,53 @@ func prSeen(job Job, e PRSeen, now time.Time) (Job, []Effect) {
 		effects = append(effects, StartLinked{OnMerge: true})
 	}
 	return next, effects
+}
+
+// fixes is the job working again for PR Steward, on its open pull request.
+func (j Job) fixes(now time.Time) Job {
+	j = j.mergeGate(nil).resume("", "")
+	j.State = Working
+	j.PRState, j.PRStateAt, j.Shipping = "", nil, ""
+	j.UpdatedAt = now
+	return j
+}
+
+// prComments does what comments on a job's pull request ask. A person's fix or
+// retry is their turn, as a reply or a rerun is. A bot's fix is a retry, and
+// once those are used up its findings leave the pull request for a person.
+func prComments(job Job, e PRComments, now time.Time) (Job, []Effect) {
+	var read []Effect
+	for _, note := range e.Notes {
+		read = append(read, note)
+	}
+	if e.Findings != "" {
+		read = append(read, Prompt{Body: e.Findings})
+	}
+	answer := PRComment{Body: e.Answer}
+	switch {
+	case e.Act == PRStop && job.State.Active():
+		next, effects := move(job, change{state: Cancelled, message: "Cancelled by " + e.By}, now, true)
+		return next, slices.Concat([]Effect{StopRuns{}}, read, effects, []Effect{answer})
+	case e.Act == PRStop:
+		job.UpdatedAt = now
+		return job, read
+	case !e.Bot:
+		again := RunAgain{By: e.By, Touch: TouchReply}
+		if e.Act == PRRetry {
+			again.Touch = TouchRerun
+		}
+		return runAgain(job, again, now), slices.Concat(read, runAgainEffects(job, again), []Effect{answer})
+	}
+	if next, ok := job.newTurn().retry(ReviewRequested, e.Retry, now); ok {
+		return next.fixes(now), append(read, answer)
+	}
+	next := job
+	next.UpdatedAt, next.Shipping = now, ""
+	if used := job.Retried[ReviewRequested]; used == e.Retry.Retries {
+		next.Retried[ReviewRequested]++
+		read = withNotice(next, append(read, Post{Body: fmt.Sprintf("Review rounds used up (%d of %d). Left for a person.", used, e.Retry.Retries)}))
+	}
+	return next, read
 }
 
 // checksSeen records one look at a shipping pull request's checks.

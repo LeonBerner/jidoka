@@ -12,6 +12,8 @@ type HumanTouch = sqlitedb.HumanTouch
 
 type Job = sqlitedb.Job
 
+type JobEntry = sqlitedb.JobEntry
+
 type JobEvent = sqlitedb.JobEvent
 
 type Outbox = sqlitedb.Outbox

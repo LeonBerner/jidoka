@@ -77,6 +77,19 @@ type Job struct {
 	Trial               int64
 	PushHeld            string
 	PushAllowedBy       string
+	PrReadThrough       sql.NullString
+	ReviewRetries       int64
+}
+
+type JobEntry struct {
+	ID            int64
+	JobID         string
+	Kind          string
+	Author        string
+	Body          string
+	SourceKey     sql.NullString
+	CreatedAt     string
+	ConsumedByRun sql.NullString
 }
 
 type JobEvent struct {

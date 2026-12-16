@@ -31,6 +31,11 @@ A job's lifecycle, and the store that records it.
   runs the job again from its first step instead of ending it, sending it to review or leaving
   it to the merge gate run (`replyRuns`), so the replies sent during one run lead to one more
   run, which reads them (`reply_test.go`).
+- `PRComments` acts on the comments of a pull request and moves `Job.PRReadThrough` past them in
+  one event, and no other event moves it, so a crash never acts on a comment twice. A person's
+  fix or retry is their turn, as `Reply` and `RunAgain` are. A review bot's fix is a
+  `ReviewRequested` retry, and once those are used up its findings go in the log, the merge no
+  longer waits on checks, and the pull request is left for a person.
 - A run that ends with an open pull request and a `RunEnded.MergeGateHead` leaves the job
   `working` with `Job.MergeGateHead` set, so its next run is the merge gate run at that head
   ([ADR 0019](../../docs/adr/0019-the-merge-gate-runs-as-a-run-of-its-own.md)). A job's next run

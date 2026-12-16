@@ -25,6 +25,10 @@ The control plane's HTTP server, and the web app it embeds.
   the log (`hideInternalErrors`, `Server.internal`), on the API, MCP, the runner protocol and
   GitHub sign-in (`TestAFailureOnTheControlPlanesSideIsLoggedNotAnswered`). Every answer under
   `/api/`, `/mcp` and `/auth/` carries `Cache-Control: no-store` (`TestAPIAnswersAreNeverStored`).
+- `commentWriter` is the one place that says whose comments on a pull request count: a member who
+  may start jobs, by the ID of their linked account, whom the forge lets write to the repository,
+  or a bot that `review_bots` names. Any failure is an error and never a guess
+  (`TestWhoseCommentsCount`).
 - Request handling keeps no state that changes an answer, so any `api` replica answers a
   request the same ([ADR 0018](../../docs/adr/0018-a-stateless-api-tier.md)). The sign-in limit
   is identity's, in the database. The GitHub lookup cache is per process and lives

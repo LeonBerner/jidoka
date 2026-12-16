@@ -133,6 +133,9 @@ type Job struct {
 	PRStateAt  *time.Time `json:"pr_state_at,omitempty"`
 	PROpenedAt *time.Time `json:"-"`
 	MergedAt   *time.Time `json:"merged_at,omitempty"`
+	// PRReadThrough is when the last comment on a pull request that the job
+	// acted on was posted. Nil means it acted on none.
+	PRReadThrough *time.Time `json:"-"`
 	// MergedBy is who merged the pull request: MergedByJidoka for Jidoka's own
 	// merge after the merge gate and the checks passed, MergedByPerson for a
 	// person merging from the web app, and empty for any other merge, such as
@@ -156,7 +159,8 @@ type Job struct {
 	MergeGateReason   string `json:"merge_gate_reason,omitempty"`
 	// Retried counts the times the job ran again after each kind of failure.
 	// A person's turn, or PR Steward's, counts lost runners and failed runs
-	// from zero again. Only running the job again counts PR Steward's from zero.
+	// from zero again. Only a person running the job again counts PR Steward's
+	// from zero.
 	Retried Retries `json:"-"`
 	// RetryAt is when the next run of a job that waits to retry may start. Nil
 	// starts it at once.
