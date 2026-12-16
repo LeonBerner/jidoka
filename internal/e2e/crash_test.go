@@ -37,9 +37,26 @@ type crashable struct {
 	exited chan struct{}
 }
 
+// startProcess starts a crashable control plane and a runner in this process.
 func startProcess(t *testing.T, chosen options) *crashable {
 	t.Helper()
 	found := prepare(t, chosen)
+	c := found.startPlaneProcess(t, chosen)
+	ctx, cancel := context.WithCancel(context.Background())
+	data, runnerLog, runnerDone := found.runRunner(t, ctx, c.address, c.token)
+	c.data, c.runnerLog = data, runnerLog
+	t.Cleanup(func() {
+		cancel()
+		if err := <-runnerDone; err != nil {
+			t.Error(err)
+		}
+	})
+	return c
+}
+
+// startPlaneProcess starts a crashable control plane without a runner.
+func (found outside) startPlaneProcess(t *testing.T, chosen options) *crashable {
+	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -57,16 +74,9 @@ func startProcess(t *testing.T, chosen options) *crashable {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.system = &system{db: db, store: jobstore.New(db, runStore), runs: runStore, remote: found.remote, output: found.output, github: found.github, log: &lockedBuffer{}, address: address, token: token}
+	c.system = &system{db: db, store: jobstore.New(db, runStore), runs: runStore, remote: found.remote, output: found.output, github: found.github, log: &lockedBuffer{}, runnerLog: &lockedBuffer{}, address: address, token: token}
 	c.start(t)
-	ctx, cancel := context.WithCancel(context.Background())
-	data, runnerLog, runnerDone := found.runRunner(t, ctx, address, token)
-	c.data, c.runnerLog = data, runnerLog
 	t.Cleanup(func() {
-		cancel()
-		if err := <-runnerDone; err != nil {
-			t.Error(err)
-		}
 		c.stop()
 		_ = db.Close()
 		if t.Failed() {

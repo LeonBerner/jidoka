@@ -50,6 +50,9 @@ The contracts: the public API that the web app, the CLI and MCP call, and the ru
   ([ADR 0017](../docs/adr/0017-runner-sdk-and-conformance-suite.md)).
 - The SDK's report outlives a stopping `Run`. A Cancel from the control plane, in a heartbeat
   answer or pushed on the stream, stops the run; an unreachable control plane does not.
+- `Config.Recover` runs before the first ask for a run, and its report goes the way every other
+  completion does. A run the control plane refuses for good counts as reported
+  (`TestALostRunCountsAsReportedOnlyWhenTheControlPlaneAnswered`).
 - Once a stream has worked, the SDK never falls back to the long poll. It redials, and each
   waiting slot sends `ready` again.
 - A runner's slots share one wait before they try an unreachable control plane again

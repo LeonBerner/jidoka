@@ -284,14 +284,21 @@ func (o outside) writeConfig(t *testing.T, chosen options, listen string) string
 	return configPath
 }
 
-// runRunner runs a real local runner for the control plane at address until
-// ctx ends. It returns the runner's data directory, its log and its result.
-func (o outside) runRunner(t *testing.T, ctx context.Context, address, token string) (string, *lockedBuffer, <-chan error) {
+// writeRunnerConfig writes a local runner's runner.yaml for the control plane
+// at address, and returns its path.
+func (o outside) writeRunnerConfig(t *testing.T, address, token string) string {
 	t.Helper()
 	writeFile(t, filepath.Join(o.root, "runner.token"), token+"\n", 0o600)
 	runnerPath := filepath.Join(o.root, "runner.yaml")
 	writeFile(t, runnerPath, fmt.Sprintf("control_plane: http://%s\ntoken_file: runner.token\ndata_directory: runner-data\nslots: %d\n%swarm_workspaces: %t\n", address, o.slots, o.runner, o.warm), 0o600)
-	runnerConfig, err := config.LoadRunner(runnerPath)
+	return runnerPath
+}
+
+// runRunner runs a real local runner for the control plane at address until
+// ctx ends. It returns the runner's data directory, its log and its result.
+func (o outside) runRunner(t *testing.T, ctx context.Context, address, token string) (string, *lockedBuffer, <-chan error) {
+	t.Helper()
+	runnerConfig, err := config.LoadRunner(o.writeRunnerConfig(t, address, token))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -46,6 +46,10 @@ func TestMain(m *testing.M) {
 		os.Exit(fakeDockerSandbox())
 	case "e2b-inside":
 		os.Exit(fakeE2BInside())
+	case "linger":
+		fmt.Println("lingering")
+		time.Sleep(10 * time.Minute)
+		os.Exit(0)
 	}
 	fixtures, err := setUpFixtures()
 	if err != nil {

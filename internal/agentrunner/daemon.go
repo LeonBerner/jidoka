@@ -38,6 +38,14 @@ type orphanSweeper interface {
 	SweepOrphans(ctx context.Context, log io.Writer) error
 }
 
+// lostRunRecoverer is an executor whose runs can outlive the runner. Lock
+// keeps every other runner off its data directory, and RecoverLost reports and
+// cleans up the runs an earlier runner left there.
+type lostRunRecoverer interface {
+	Lock() (io.Closer, error)
+	RecoverLost(ctx context.Context, report func(context.Context, runnerv1.Completion) error, log io.Writer)
+}
+
 // warmKeeper is an executor that can keep warm workspaces.
 type warmKeeper interface {
 	WarmStore() *runner.WarmStore
@@ -103,9 +111,20 @@ func (d *Daemon) InstalledHarnesses() ([]string, bool) {
 	return append([]string(nil), d.installed...), true
 }
 
-// Run removes what a crashed daemon left behind, then serves every slot until
-// ctx ends.
+// Run deals with what a crashed daemon left behind, then serves every slot
+// until ctx ends.
 func (d *Daemon) Run(ctx context.Context) error {
+	var recoverLost func(context.Context, func(context.Context, runnerv1.Completion) error)
+	if recoverer, ok := d.executor.(lostRunRecoverer); ok {
+		lock, err := recoverer.Lock()
+		if err != nil {
+			return err
+		}
+		defer lock.Close()
+		recoverLost = func(ctx context.Context, report func(context.Context, runnerv1.Completion) error) {
+			recoverer.RecoverLost(ctx, report, d.log)
+		}
+	}
 	if ctx.Err() == nil {
 		if sweeper, ok := d.executor.(orphanSweeper); ok {
 			if err := sweeper.SweepOrphans(ctx, d.log); err != nil && ctx.Err() == nil {
@@ -121,6 +140,7 @@ func (d *Daemon) Run(ctx context.Context) error {
 		Log:               d.log,
 		HeartbeatInterval: d.heartbeatInterval,
 		EventInterval:     d.eventInterval,
+		Recover:           recoverLost,
 	}, reporter{d.executor})
 }
 

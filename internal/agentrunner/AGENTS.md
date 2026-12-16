@@ -9,7 +9,8 @@ The runner daemon, and the local, Docker, Kubernetes and E2B ways it runs a run.
   [`api/runner/sdk`](../../api/runner/sdk), which speaks the
   [runner protocol](../../docs/runner-protocol.md); the `Executor` interface and its `Local`,
   `Docker`, `Kubernetes` and `E2B` implementations, each of which writes a run's events to its spool
-  at `<data_directory>/runs/<id>/events.jsonl`; and `jidoka runner check`.
+  at `<data_directory>/runs/<id>/events.jsonl`; the recovery of the runs a local runner lost
+  (`local_recover.go`); and `jidoka runner check`.
 
 ## Invariants
 
@@ -45,6 +46,14 @@ The runner daemon, and the local, Docker, Kubernetes and E2B ways it runs a run.
   process fails instead of starting beside it (`local_step_user_linux_test.go`). `step_users` is
   a mode of the local runner, not a kind, so it has its own tests rather than a place in the
   conformance suites.
+- A local runner that starts stops, reports and removes the runs it finds in `runs/` before it asks
+  for one (`local_recover_test.go`). It stops the processes of every lost run before it reports any,
+  since a reported job can run again at once. It removes `runs/<id>` last, and keeps it when a
+  process may still be running or the report failed, so the next start finds the run.
+  `Local.Execute` makes `runs/<id>` before `work/<id>`, so a `work/<id>` without one is a stray.
+- A local runner holds `<data_directory>/runner.lock` while it runs, because it takes every run it
+  finds there for a lost one (`TestASecondRunnerOnADataDirectoryRefusesToStart`). `Check` holds it
+  too when it is free.
 - A completion carries everything the run reported, with the tokens and cost of its stages
   added up (`TestACompletionCarriesEverythingTheRunReported`).
 - With `warm_workspaces`, a local or Docker runner holds a `runner.WarmStore` and its hello says

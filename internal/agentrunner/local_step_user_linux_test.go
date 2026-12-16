@@ -275,6 +275,33 @@ func TestAStepUsersLeftoverIsGoneBeforeTheNextRunStarts(t *testing.T) {
 	}
 }
 
+// A runner that starts again finds a lost run's process by its recorded owner
+// although it runs as another user, whose environment only that user can read.
+func TestARestartedRunnerStopsALostRunOfAStepUser(t *testing.T) {
+	s := newStepUserRunner(t, config.Sandbox{}, "nobody")
+	loseRun(t, s.data, localRun, marker(1)+"\n")
+	leftover := exec.Command("setsid", "sh", "-c", "sleep 600 </dev/null >/dev/null 2>&1 & echo $!")
+	leftover.Env = append(os.Environ(), "JIDOKA_PROCESS_OWNER="+marker(1))
+	leftover.SysProcAttr = &syscall.SysProcAttr{Credential: s.users[0]}
+	out, err := leftover.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(string(out)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer syscall.Kill(pid, syscall.SIGKILL)
+	reported := &reports{}
+	s.local.RecoverLost(t.Context(), reported.report, io.Discard)
+	if running(pid) || len(reported.got) != 1 {
+		t.Fatalf("process %d running = %t, reported %+v", pid, running(pid), reported.got)
+	}
+	if found := left(t, s.data); len(found) != 0 {
+		t.Fatalf("recovery left %v", found)
+	}
+}
+
 // waitForPID waits for a step to write its PID to path, and returns it.
 func waitForPID(t *testing.T, path string) int {
 	t.Helper()

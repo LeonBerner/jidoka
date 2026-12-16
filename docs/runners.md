@@ -49,6 +49,11 @@ jidoka runner start
 `runner check` runs one step that reaches the repository with the runner's token. On Linux,
 use `deploy/systemd/jidoka-runner.service` so that a crashed runner's steps stop with it.
 
+Give each local runner a `data_directory` of its own. A runner takes every run it finds there
+when it starts for one that was [lost](#when-a-runner-is-lost), so it locks the directory while it
+runs, and a second runner on the same one refuses to start. `runner check` can run beside a
+runner, but a runner does not start while a check is running.
+
 ### What steps can use
 
 A step gets `PATH`, `LANG`, `TMPDIR`, `PLAYWRIGHT_BROWSERS_PATH`
@@ -921,7 +926,26 @@ and the queue.
 
 ## When a runner is lost
 
-A run has a 10-minute lease, renewed every 30 seconds. If a runner dies, the lease expires,
-the run is marked interrupted, and the job starts again from the first step on any runner.
-Until then the old steps can overlap with the new run. Git then rejects the push from
+A run has a 10-minute lease, renewed every 30 seconds. If a runner dies and does not come back,
+the lease expires, the run is marked interrupted, and the job starts again from the first step on
+any runner. The old steps can then overlap with the new run. Git rejects the push from
 whichever falls behind. Unpushed work is lost.
+
+A local runner that starts again does not wait for the lease. Before it takes a run, it looks in
+its `data_directory` for the runs it lost, and for each one:
+
+1. It stops the processes the run left. Each step's processes carry a random marker, which the
+   runner writes to `runs/<run id>/process-owners` before the step starts. The runner stops the
+   processes with a recorded marker, the rest of their process groups and everything they started.
+2. It tells the control plane that the run is lost. The run is marked interrupted at once, and the
+   job starts again as the `runner_lost` [retry policy](factory.md#retries) says.
+3. It removes the run's files.
+
+The runner logs one line for each lost run. When it cannot confirm that the processes stopped, or
+cannot reach the control plane, it keeps the run's files and tries again the next time it starts.
+The lease then decides when the job runs again.
+
+A process that removes the marker from its environment can escape this. On macOS the runner also
+misses a step in which only programs that come with the system are running, such as `/bin/sleep`,
+because macOS hides their environment. Use [`step_users`](#running-steps-as-another-user) or the systemd unit on Linux
+to stop everything.

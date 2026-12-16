@@ -174,6 +174,13 @@ answered.
 Each run has a 10-minute lease. A `heartbeat` renews it. When a lease expires, the control
 plane treats the runner as lost and the job's retry policy decides what happens next.
 
+A runner that starts again after a crash may know the runs it lost. It can report each at once,
+before its first `ready`: the `events` it had not sent, then a `completion` whose `state` is
+`cancelled`. When nobody cancelled the run, the control plane treats that as a lost runner too, so
+the job does not wait for the lease. Before the report, the runner stops whatever the run left
+running, since the job's next run can start as soon as the control plane has it. Jidoka's local
+runner does this. The lease is the fallback for a runner that cannot report, or does not come back.
+
 The control plane sends `cancel` when someone cancels the run, or when the run is not active
 or not this runner's. On the stream, the control plane sends `cancel` as soon as the run's job
 changes. It also answers a `heartbeat` for such a run with `cancel`. A runner that gets

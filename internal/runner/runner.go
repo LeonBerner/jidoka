@@ -80,6 +80,10 @@ type Options struct {
 	// or in Stdout and Stderr. Tokens of a known shape are masked as well.
 	Secrets []string
 
+	// Owners, when set, records the process's owner marker before it starts,
+	// so a runner that starts after this one crashed can stop what it left.
+	Owners *OwnerRecord
+
 	// log is the open event log of a run with steps. Execute appends to it
 	// and leaves it open, so every step writes to one file.
 	log *eventLog
@@ -211,7 +215,10 @@ func Execute(ctx context.Context, options Options) (result Result, returnErr err
 		return completeFailure(&result, log, runDirectory, err)
 	}
 	owner := processOwner{marker: marker, user: options.User}
-	command.Env = append(command.Env, "JIDOKA_PROCESS_OWNER="+owner.marker)
+	if err := options.Owners.add(owner.marker); err != nil {
+		return completeFailure(&result, log, runDirectory, err)
+	}
+	command.Env = append(command.Env, ownerVariable+"="+owner.marker)
 	configureProcess(command, owner.user)
 
 	stdinReader, stdinWriter, err := os.Pipe()

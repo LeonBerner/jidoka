@@ -31,6 +31,18 @@ func Check(ctx context.Context, executor Executor, runnerConfig config.Runner, r
 	if err != nil {
 		return err
 	}
+	// A runner that starts now would take the check for a lost run, so it must
+	// wait for the check. One that already runs looked for lost runs when it
+	// started, and the check can go beside it.
+	if recoverer, ok := executor.(lostRunRecoverer); ok {
+		lock, err := recoverer.Lock()
+		switch {
+		case err == nil:
+			defer lock.Close()
+		case !errors.Is(err, errDataDirectoryInUse):
+			return err
+		}
+	}
 	random := make([]byte, 12)
 	if _, err := rand.Read(random); err != nil {
 		return err

@@ -33,6 +33,9 @@ End-to-end tests of the whole run path. It holds only tests.
   another waits for its checks. The restarted process becomes leader only once the killed one's
   45 s lease runs out, and the wait for checks lasts the default PR interval, a minute, so the
   test takes about that. Both jobs share the one kill so the suite pays that wait once.
+- `lost_runner_test.go` runs `jidoka runner start` as a process of its own and kills it with SIGKILL
+  in the middle of a run. The step it leaves runs this test binary, since `ps` on macOS hides the
+  environment of system programs.
 - `TestLoad` (`load_test.go`) runs only with `JIDOKA_LOAD` set. It puts fake runners built on the
   runner SDK on a scheduler and API replicas on PostgreSQL, and fails when a run misses an
   objective in [docs/slo.md](../../docs/slo.md). Change an objective there and in its constant

@@ -41,6 +41,9 @@ type Local struct {
 	// seats holds a seat for each step user, when runner.yaml names them. A
 	// run takes one and gives it back when it ends.
 	seats chan seat
+	// users are the OS users a step can have run as: the runner's own, which
+	// is nil, and each step user.
+	users []*syscall.Credential
 	// warm keeps the warm workspaces, when runner.yaml asks for them.
 	warm *runner.WarmStore
 	// credentials keeps the runner's credentials out of its steps.
@@ -85,6 +88,8 @@ func NewLocal(runnerConfig config.Runner, log io.Writer) (*Local, error) {
 	if err != nil {
 		return nil, err
 	}
+	local.users = append(local.users, nil)
+	local.users = append(local.users, users...)
 	if runnerConfig.WarmWorkspaces {
 		if local.warm, err = runner.OpenWarmStore(runnerConfig.DataDirectory, "local", local.environment(environmentAllowlist)); err != nil {
 			return nil, err
@@ -290,7 +295,13 @@ func (l *Local) Execute(ctx context.Context, request runnerv1.RunRequest) runner
 	if err := held.clear(); err != nil {
 		return failure(fmt.Errorf("step_users: %w", err))
 	}
-	root := filepath.Join(l.config.DataDirectory, "work", request.RunID)
+	// The run's directory in runs/ comes first, so a runner that dies from
+	// here on finds the run when it starts again (RecoverLost).
+	owners, err := runner.NewOwnerRecord(l.config.DataDirectory, request.RunID)
+	if err != nil {
+		return failure(err)
+	}
+	root := l.workDirectory(request.RunID)
 	if err := os.MkdirAll(root, 0o700); err != nil {
 		return failure(err)
 	}
@@ -316,7 +327,7 @@ func (l *Local) Execute(ctx context.Context, request runnerv1.RunRequest) runner
 		Secrets: append(values(l.environment(l.config.Env)), credentials.Secrets()...),
 		User:    held.user,
 		Setup: func(ctx context.Context, root string, setup runnerv1.RunRequest) runner.RunResult {
-			return l.setup(ctx, held, root, setup)
+			return l.setup(ctx, held, owners, root, setup)
 		},
 	})
 	workspace, err := runner.PrepareWorkspace(options)
@@ -337,6 +348,7 @@ func (l *Local) Execute(ctx context.Context, request runnerv1.RunRequest) runner
 		}
 	}
 	workspace.Secrets = credentials.Secrets
+	workspace.Owners = owners
 	workspace.Warm = warm.Line()
 	result := runner.RunSteps(ctx, request, workspace, l.config.DataDirectory)
 	result.Warm = warm.Outcome
@@ -345,8 +357,9 @@ func (l *Local) Execute(ctx context.Context, request runnerv1.RunRequest) runner
 
 // setup runs a warm workspace's setup in root as held runs a run's steps: in
 // its sandbox and as its user, with none of the run's secrets, nothing of
-// env and no login. No process of the seat's user outlives it.
-func (l *Local) setup(ctx context.Context, held seat, root string, setup runnerv1.RunRequest) runner.RunResult {
+// env and no login. No process of the seat's user outlives it. Its processes
+// are the run's, so owners records them with the run's own.
+func (l *Local) setup(ctx context.Context, held seat, owners *runner.OwnerRecord, root string, setup runnerv1.RunRequest) runner.RunResult {
 	defer func() { _ = held.clear() }()
 	failure := func(err error) runner.RunResult {
 		return runner.RunResult{State: runner.StateFailed, Error: err.Error()}
@@ -377,6 +390,7 @@ func (l *Local) setup(ctx context.Context, held seat, root string, setup runnerv
 			return failure(err)
 		}
 	}
+	workspace.Owners = owners
 	return runner.RunSteps(ctx, setup, workspace, root)
 }
 

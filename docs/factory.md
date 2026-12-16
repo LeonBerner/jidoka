@@ -146,7 +146,7 @@ retry:
 
 | Kind | The job retries when | Default |
 | --- | --- | --- |
-| `runner_lost` | its runner stopped heartbeating for 10 minutes, or stopped the run by itself | `retries: 2`, `backoff: 10s` |
+| `runner_lost` | its runner stopped heartbeating for 10 minutes, stopped the run by itself, or started again after a crash and [reported the run lost](runners.md#when-a-runner-is-lost) | `retries: 2`, `backoff: 10s` |
 | `run_failed` | a step failed, or the run timed out | `retries: 0`, `backoff: 1m` |
 | `checks_failed` | its pull request's checks failed, or the branch conflicts with its base ([PR Steward](#pr-steward)) | `retries:` `github.steward_retries`, `backoff: 0s` |
 
