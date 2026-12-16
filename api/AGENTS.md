@@ -16,14 +16,10 @@ The contracts: the public API that the web app, the CLI and MCP call, and the ru
   [docs/runner-protocol.md](../docs/runner-protocol.md) is its spec. Change the spec with the types.
 - `api/runner/sdk`: a runner's side of the protocol in Go. `Run` holds one stream
   (`stream.go`), or a long poll (`longpoll.go`) when the control plane answers but a stream
-  cannot reach it (`transport.pick` in `client.go`), and serves each slot: it takes a run,
-  renews its lease, sends its events from the spool (`spool.go`) and reports its completion
-  (`run.go`). An `Executor` runs the run and appends its events to the spool, with `EventLog`
-  or its own writer. Jidoka's runners in `internal/agentrunner` run on it. `sdk/example` is a
-  runner of under 150 lines on it, the start for a runner of your own.
+  cannot reach it, and an `Executor` runs each run. Jidoka's runners in `internal/agentrunner`
+  run on it, and `sdk/example` is a small runner on it.
 - `api/runner/conformance`: the suite every runner passes. `Run` plays a control plane for
-  each case (`plane.go`), starts the runner against it, and checks what the runner sends
-  against the spec (`conformance.go`).
+  each case (`plane.go`) and checks what the runner sends against the spec (`conformance.go`).
 
 ## Invariants
 
@@ -44,9 +40,8 @@ The contracts: the public API that the web app, the CLI and MCP call, and the ru
   The SDK's exported names are few: `Run`, `Config`, `Executor`, `EventLog`, `OpenEventLog`
   and `RefreshToken`. Keep the rest unexported.
 - The spec, the types and the suite change together. Each case of the suite quotes the sentence
-  of [docs/runner-protocol.md](../docs/runner-protocol.md) it checks, and so does each check
-  the control plane of a case makes on every message. A rule the suite checks is one the spec
-  states.
+  of [docs/runner-protocol.md](../docs/runner-protocol.md) it checks, so a rule the suite checks
+  is one the spec states.
 - A case of what a runner may leave out, such as warm workspaces, runs only for a runner whose
   hello says it offers it, and skips for the rest.
 - Every runner passes the suite: the example (`example_test.go`) and the local, Docker and
@@ -59,8 +54,7 @@ The contracts: the public API that the web app, the CLI and MCP call, and the ru
   waiting slot sends `ready` again.
 - A runner's slots share one wait before they try an unreachable control plane again
   (`reconnect` in `client.go`), so the runner tries once per step, not once per slot. Only an
-  ask for a run waits for it. Heartbeats keep their ticker, and events and completions their
-  `retry`.
+  ask for a run waits for it.
 - Cancelling a stream's context does not end an open bidi stream. Close both its sides
   (`CloseRequest`, `CloseResponse`).
 
