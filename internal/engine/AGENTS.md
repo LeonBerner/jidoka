@@ -198,6 +198,11 @@ pull request they open, and what runners and forges report.
   (`TestALinkedJobStartsWhenItsTriggerIsSentAgain`, `TestAMergeStartsOneLinkedJobUnderTheNextLeader`).
 - A workflow ends after `maxSteps` steps, so its history and a recovery's replay stay short; the
   supervisor starts the job's next one within a PR interval.
+- `Assign` refuses a run it claimed, and so fails its job, when the run cannot go out as queued:
+  its pipeline or merge gate run is gone, its timeout budget is spent, no forge token can be made
+  for its repository or the token would not outlast a step, or its checkpoint, lessons input,
+  issue or replayed pull request cannot be read. `advance` fails a job with `jobs.CannotRun`
+  before it queues a run when its pipeline, or an eval job's candidate, is gone.
 
 ## Tests
 

@@ -110,7 +110,7 @@ sandbox:
   enabled: true
 ```
 
-Claude Code sends it as `Authorization: Bearer` from a private `HOME` (see the spike results).
+Claude Code sends it as `Authorization: Bearer` from a private `HOME`.
 It needs a Pro, Max, Ultra, Team or Enterprise plan. Create a new one before the year ends.
 
 ### Copy more files
@@ -148,8 +148,8 @@ a step refreshes is deleted with the run, and relying on a login file that rotat
   refresh token as single use (inference). The run's refresh then spends the refresh token
   in your real `~/.codex/auth.json`, and your own `codex` and every later run probably need
   `codex login` again. OpenAI calls an API key the right way to authenticate automation. Use
-  `OPENAI_API_KEY` in `env`, and the runner logs Codex in with it, as [Spike results](#spike-results)
-  shows `codex exec` reads no key from its environment. If you
+  `OPENAI_API_KEY` in `env`, and the runner logs Codex in with it, since `codex exec` reads no
+  key from its environment. If you
   keep the ChatGPT login, use `slots: 1`, so two runs never refresh one login together, and use
   `codex` on that machine often enough that `last_refresh` stays recent.
 - **Pi.** It saves refreshed OAuth credentials with `AuthStorage.modify` in `auth.json`. Whether
@@ -159,35 +159,3 @@ a step refreshes is deleted with the run, and relying on a login file that rotat
 
 No Codex or Pi refresh has been run on a logged-in Mac for this page, so how often one
 happens in practice is not measured.
-
-## Spike results
-
-Run on 2026-11-09 on macOS with Claude Code 2.1.319 and Codex 0.157.1. Credential tests
-used fake values against a local server that recorded the headers and returned 401, so
-they show what each tool sends, not a completed model turn.
-
-| Test | Result |
-| --- | --- |
-| `codex app-server` with `OPENAI_API_KEY`, private home | No credentials sent, `account` is null |
-| `codex login --with-api-key` into a private home, then `codex app-server` | `Authorization: Bearer` with the key, account type `apiKey` |
-| Claude with `ANTHROPIC_API_KEY`, private home | Sent as `x-api-key` |
-| Claude with `CLAUDE_CODE_OAUTH_TOKEN`, private home | Sent as `Authorization: Bearer`. Repeated on 2026-12-07 with Claude Code 2.1.332 |
-| `claude auth status` with a private `HOME` on a logged-in Mac | Not logged in |
-| `codex login status` with a private `CODEX_HOME` on a logged-in Mac | Not logged in. The directory must exist first |
-
-Repeated on 2026-12-13 on Linux with Codex 0.177.4, for `codex exec --json
---skip-git-repo-check --dangerously-bypass-approvals-and-sandbox`, the command a Codex step
-runs. Each run had an empty private `HOME` and `CODEX_HOME`, a fake key, and
-`openai_base_url` pointed at the recording server in `config.toml`.
-
-| Test | Result |
-| --- | --- |
-| `codex exec` with `OPENAI_API_KEY`, private home | No credentials sent. Without the server in `config.toml` it stops with `Not logged in. Run codex login or set CODEX_API_KEY.` |
-| `codex exec` with `CODEX_API_KEY`, private home | `Authorization: Bearer` with the key |
-| `codex login --with-api-key` with the key on stdin, then `codex exec` | `Authorization: Bearer` with the key. `auth.json` holds `"auth_mode": "apikey"` and the key |
-| `codex login --with-api-key`, then `codex exec` with a different `OPENAI_API_KEY` | `Authorization: Bearer` with the login's key: the variable is ignored |
-| The runner's workspace setup with `OPENAI_API_KEY`, then `codex exec` in the step's environment | `Authorization: Bearer` with the key |
-
-So the runner logs Codex in: before the first step, when `OPENAI_API_KEY` is set and `codex` is
-on the runner's `PATH`, it pipes the key to `codex login --with-api-key` with the steps' `HOME`
-and `CODEX_HOME`. The key is never on a command line. A failed login fails the run.

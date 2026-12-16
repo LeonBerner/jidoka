@@ -37,7 +37,11 @@ uses it.
   outgrow the 64 KiB of a control file. Agents that cannot be decoded do not cost the step its
   tokens and cost (`TestAStepWithManyToolCallsKeepsItsUsage`).
 - Only a step whose whole command is `jidoka merge` (`runnerv1.ParseMergeStep`) gets the hand-off
-  pipe on fd 3, and it accepts exactly one `Ship` with no unknown fields ([ARCHITECTURE.md](../../ARCHITECTURE.md)).
+  pipe on fd 3, and it accepts exactly one `Ship` with no unknown fields. The runner opens the
+  pipe for that step alone and closes it when the step ends, so no other step, and nothing an
+  earlier step left running, can hand a pull request over (`handoff.go`). `$JIDOKA_DIR/bin` comes
+  first on `PATH`, and the local sandbox keeps `bin/`, `agents/`, `prompts/`, `scripts/` and
+  `skills/` read-only (`workspace.go`).
 - A step's home is private to its run, unless the runner is unsandboxed and in login mode, where
   it is the user's own and `PrepareWorkspace` seeds nothing. For a sandboxed login run `seedHome`
   copies the logins into the private home before the first step: only `loginFiles` and the paths the runner lists, contents only. It
@@ -96,6 +100,9 @@ uses it.
   changes nothing outside it, never with `os.RemoveAll` (`TestARunLeavesNothingItMadeReadOnly` in
   `internal/agentrunner`).
 - Imports only runner-side modules and the shared kernel (`TestImportsFollowTheDependencyRule`).
+- A step that fails or times out after `checkout` saves a checkpoint, except in a merge gate run
+  (`canCheckpointStep`). When the checkpoint cannot be saved, the failed step's error says the
+  run cannot resume, and the run fails as it would anyway.
 
 ## Tests
 

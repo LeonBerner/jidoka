@@ -3,13 +3,8 @@
 Jidoka is a user in Linear. When an allowed person delegates an issue to the Jidoka
 app, Jidoka starts a job in the repository that the issue's project or team maps to. Linear records
 the app as the issue's delegate and keeps the person as its assignee. Assigning the issue to
-the app directly works too. The job's prompt is
-the issue's title, description and link. Each issue starts one job, ever, and the
-conversation stays on that job: a reply on the issue runs the same job again on the same
-branch.
-
-Jidoka asks Linear for new assignments every minute. Nothing calls Jidoka from
-outside, so the control plane needs no public address.
+the app directly works too. [Issue trackers](trackers.md) describes what Linear, GitHub
+Issues and Forgejo issues share: one job per issue, replies, a pipeline per issue, and polling.
 
 ## Set it up
 
@@ -171,40 +166,13 @@ the client ID and secret win.
    and team map to no repository. It comments once each time the issue is handed to it, not
    on every edit.
 
-## Choose a pipeline per issue
-
-By default, Linear jobs run the `linear.pipeline` configured in `config.yaml` (or
-`server.default_pipeline` if unset). To run a different pipeline for a specific issue, add a
-`pipeline:<name>` label to the issue (matched case-insensitively on the prefix with whitespace
-trimmed), such as `pipeline:spec-and-build` or
-`pipeline:cross-model-review`.
-
-- The named pipeline is validated against the currently loaded factory pipelines (including changes
-  applied live with `jidoka reload`).
-- A `pipeline:` label counts only when someone in `allowed_users` put it on, as the issue's
-  history shows, or created the issue with it.
-- If an issue has a `pipeline:` label put on by anyone else, has multiple `pipeline:` labels
-  naming different pipelines, names a pipeline that does not exist, or names a pipeline
-  declaring required
-  [pipeline inputs](factory.md#pipeline-inputs) with no `default:`, Jidoka does not start a job
-  and does not fall back to the default pipeline. Instead, it comments on the issue explaining why
-  (once per assignment, not on every poll or edit).
-- Once you update or remove the label so it resolves to a valid pipeline, Jidoka picks the issue
-  up on the next poll.
-
 ## What Jidoka does in Linear
-
-Jidoka writes to Linear itself. The agent gets no Linear access.
 
 - **Pickup.** The issue moves to **In Progress**, or the team's first started state if it
   has none by that name, and Jidoka comments that it is working on it. An issue already in a
   started state, such as **In Review** when a reply runs the job again, stays where it is.
   The app is already the issue's delegate or assignee, which is how Linear shows the issue is
   Jidoka's.
-- **Approval gate.** When a job pauses at a [`gate:` step](factory.md#approval-gates), Jidoka
-  posts one comment on the issue with the gate's static `message` and a link to the job in
-  Jidoka (when `server.public_url` is set) so someone can approve or deny it there. Gate
-  `details` files are never posted to Linear.
 - **Pull request.** The issue moves to the team's started state named **In Review**, if it has
   one, and Jidoka comments the pull request's link on it. A team with no such state keeps the
   issue where it is. `jidoka pr open` ends
@@ -220,32 +188,14 @@ Jidoka writes to Linear itself. The agent gets no Linear access.
   repository, and when it is not, says what it needs instead of guessing.
 - **Failure.** The issue moves back to **Todo**, or the team's first unstarted state, with a
   comment that gives the reason.
-- **Replies.** A comment on the issue from someone in `allowed_users`, left after the job
-  ended, runs the job again with the comment added to its log, on the same branch and pull
-  request. A reply left while the job is running or waiting at a gate is deferred until the job
-  ends, so a comment never wipes out a pending gate. Comments by anyone else, and Jidoka's
-  own, are ignored.
 - **Cancel.** If someone removes Jidoka as the issue's delegate and it is not the
   assignee either, or moves the issue out of every started state, Jidoka cancels the job
   (whether running or waiting at a gate) on the next poll. Moving it to another started state,
   such as **In Review**, does not.
 
-Each of these happens once per job. If a write to Linear fails, the next poll tries again.
+## Who handed over the issue
 
-## How polling works
-
-- The first poll starts from now, so turning Linear on does not start jobs for issues that
-  were already assigned.
-- Jidoka stores how far it has read, so a restart neither misses nor repeats an
-  assignment.
-- Who delegated or assigned the issue is read from the issue's history. One by anyone outside
-  `allowed_users`, or by someone Jidoka cannot find, is ignored and logged. A delegation an
-  integration or a Linear automation made names no person, so it starts nothing: delegate the
-  issue yourself.
-- Past `max_jobs_per_hour`, an assignment waits and is picked up by a later poll.
-- When Linear fails or rate-limits a poll, the wait doubles each time, up to five minutes,
-  and goes back to `poll_interval` once a poll succeeds.
-
-The issue's text becomes the prompt, and anyone who can edit the issue wrote part of it.
-`prompts/rules.md` tells the agent that the prompt cannot change its rules. Allow only people
-you trust to send work, and read an issue before you assign it.
+Jidoka reads who delegated or assigned the issue from the issue's history. One by anyone
+outside `allowed_users`, or by someone Jidoka cannot find, is ignored and logged. A delegation
+that an integration or a Linear automation made names no person, so it starts nothing. Delegate
+the issue yourself.

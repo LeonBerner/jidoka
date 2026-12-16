@@ -1,0 +1,62 @@
+# Issue trackers
+
+Jidoka starts jobs from issues in [Linear](linear.md), [GitHub Issues](github-issues.md) and
+[Forgejo](forgejo.md#5-take-work-from-issues-optional). Each of those pages says how to set the
+tracker up and what Jidoka writes there. This page describes what the three share.
+
+Only people whose user ID is in the tracker's `allowed_users` can hand Jidoka an issue. Each
+issue starts one job, ever. The job's prompt is the issue's title, body and link, and a reply on
+the issue runs the same job again on the same branch.
+
+## Choose a pipeline per issue
+
+A tracker's jobs run the `pipeline` set in its config section, or `server.default_pipeline` when
+that is unset. To run another pipeline for one issue, add a `pipeline:<name>` label to the
+issue, such as `pipeline:spec-and-build`. The `pipeline:` prefix matches in any case, and
+whitespace around the name is trimmed.
+
+- Jidoka checks the name against the pipelines loaded now, including changes applied with
+  `jidoka reload`.
+- The label counts only when someone in `allowed_users` put it on, as the issue's history
+  shows. In Linear, creating the issue with the label also counts.
+- Jidoka starts no job, and does not fall back to the default pipeline, when someone else put
+  the label on, when two `pipeline:` labels name different pipelines, or when the pipeline does
+  not exist or declares [pipeline inputs](factory.md#pipeline-inputs) with no `default:`. It
+  comments on the issue to say why, once each time the issue is handed to it.
+- Once the labels name one valid pipeline, the next poll picks the issue up.
+
+## What Jidoka writes back
+
+Jidoka writes to the tracker from the control plane. The agent gets no access to the tracker.
+
+- **Approval gate.** When a job pauses at a [`gate:` step](factory.md#approval-gates), Jidoka
+  posts one comment with the gate's static `message` and, when `server.public_url` is set, a
+  link to the job, so someone can approve or deny it there. It never posts the gate's `details`.
+- **Replies.** A reply from someone in `allowed_users` after the job ended runs the job again
+  with the reply added to its log, on the same branch and pull request. A reply left while the
+  job runs or waits at a gate waits until the job ends, so a reply never wipes out a pending
+  gate. Jidoka's own comments never count as replies.
+
+Each milestone is written once per job. If a write fails, Jidoka sends it again later. Linear
+comments carry an ID, so a repeat is refused. GitHub and Forgejo comments take none, so a
+control plane crash between posting a comment and recording it can post that comment twice.
+
+## How polling works
+
+Jidoka asks each tracker for new work every `poll_seconds` (Linear: `poll_interval`), 60 seconds
+by default. Nothing calls Jidoka from outside, so the control plane needs no webhook and no
+public address.
+
+- The first poll starts from now, so turning a tracker on starts no job for issues handed over
+  before.
+- Jidoka stores how far it has read, so a restart neither misses nor repeats an issue or a
+  reply.
+- Past `max_jobs_per_hour`, a new issue or reply waits for a later poll.
+- When a poll fails or the tracker rate-limits it, the wait doubles each time, up to five
+  minutes, and goes back to the poll interval once a poll succeeds.
+
+## Who writes the prompt
+
+The issue's text becomes the prompt, and anyone who can edit the issue wrote part of it.
+`prompts/rules.md` tells the agent that the prompt cannot change its rules. Allow only people
+you trust in `allowed_users`, and read an issue before you hand it to Jidoka.

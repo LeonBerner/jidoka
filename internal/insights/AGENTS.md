@@ -26,6 +26,9 @@ of an eval and the comparison of evals.
 - An eval job's held-out tests are what its first turn's merge gate run kept. A job has held-out
   tests when any eval job of it ran them, and then every eval job of it that ended counts, so one
   that never got to run them did not pass them (`TestHeldOutTestsCountEveryEvalJobOfAJobThatHasThem`).
+- `Eval` counts tokens, cost, run time and the merge gate over each job's first turn only
+  (`FirstTurns` of the jobs store). Its totals count each eval job that ended and, once, each job it
+  replays.
 
 ## Tests
 

@@ -100,6 +100,15 @@ The control plane's HTTP server, and the web app it embeds.
   state is an icon and a word. `src/design-tokens.test.ts` holds the colours to WCAG AA.
 - `web/dist` is committed. After a web change run `npm run build` and commit it; CI fails when it
   is stale.
+- The leader holds the `control-plane` row of `leader_leases` for 45 s and renews it every 15 s
+  (`leader.go`). Only it runs `runBackgroundWorkers`: the job workflows with their supervisor,
+  the lease sweep and the outbox worker, the automation schedules, the tracker pollers, sign-in
+  pruning and retention.
+- `MergePullRequest` decides nothing about a job. It merges an open pull request with Jidoka's
+  token, only at the head the job's last merge gate run judged (`judgedHead`). It refuses an eval
+  job, a pull request still waiting for checks, and one with commits pushed since. It audits
+  `job.merged` and signals `orchestrator.Merged`, and the job's workflow ends the job when it
+  sees the merge.
 
 ## Tests
 
