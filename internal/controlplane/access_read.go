@@ -7,6 +7,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/access"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
@@ -59,6 +60,39 @@ func (s *Server) readableJob(ctx context.Context, id string) (jobstore.Job, erro
 	}
 	if !may {
 		return jobstore.Job{}, lookupError("job", id, jobstore.ErrNotFound)
+	}
+	return job, nil
+}
+
+// checkExisting is access.Check for what already exists in a repository, such as
+// a job. A caller who may not read the repository gets ErrNotFound, as for one
+// that does not exist, and the audit log still has the refusal. Only one who may
+// read it is told why.
+func (s *Server) checkExisting(ctx context.Context, request access.Request) error {
+	refusal := s.access.Check(ctx, request)
+	if refusal == nil {
+		return nil
+	}
+	may, err := s.mayRead(ctx, request.Repo)
+	if err != nil {
+		return err
+	}
+	if !may {
+		return jobstore.ErrNotFound
+	}
+	return refusal
+}
+
+// writableJob is the job with that ID, when the forge lets the caller have Jidoka
+// do action to it. It comes before anything that depends on the job's state,
+// which would tell that the job exists.
+func (s *Server) writableJob(ctx context.Context, id string, actsFor jobs.ActsFor, action string) (jobstore.Job, error) {
+	job, err := s.store.Job(ctx, id)
+	if err != nil {
+		return jobstore.Job{}, err
+	}
+	if err := s.checkExisting(ctx, access.Request{ActsFor: actsFor, Repo: job.Repo, Action: action, Target: job.ID}); err != nil {
+		return jobstore.Job{}, err
 	}
 	return job, nil
 }

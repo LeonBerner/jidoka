@@ -21,9 +21,9 @@ A call that fails answers with an HTTP status and `{"code": "...", "message": ".
 | Code | HTTP status | Meaning |
 | --- | --- | --- |
 | `unauthenticated` | 401 | No valid token or session |
-| `permission_denied` | 403 | The token's scope or role cannot do this. Starting, stopping and deciding jobs needs `run` scope, deleting needs a full-scope token. `read` tokens and `viewer` users can only read |
+| `permission_denied` | 403 | The token's scope or role cannot do this. Starting, stopping and deciding jobs needs `run` scope, deleting needs a full-scope token. `read` tokens and `viewer` users can only read. Or the forge account linked to the token's owner may not write to the repository |
 | `invalid_argument` | 400 | The request is not valid: a missing key, a repository that is not connected, an unknown pipeline, a missing or undeclared pipeline input |
-| `not_found` | 404 | No job or run has that ID, or it is of a repository that the forge account linked to the token's owner may not read |
+| `not_found` | 404 | No job, run or automation has that ID or name, or it is of a repository that the forge account linked to the token's owner may not read |
 | `failed_precondition` | 400 | The job is not in a state that allows this, such as cancelling a job that ended |
 
 ## Start a job

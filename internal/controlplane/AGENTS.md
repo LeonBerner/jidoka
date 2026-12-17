@@ -18,7 +18,9 @@ The control plane's HTTP server, and the web app it embeds.
   `web/src/gen` by hand; CI fails when they differ from what the script writes.
 - Every method sets `(jidoka.v1.forge_permission)`. One that needs `WRITE` refuses a caller whom the forge
   does not let write to the repository, with `PERMISSION_DENIED`, or `UNAVAILABLE` when the forge gives no
-  answer, and the audit log gets `forge.write.refused`. A new one needs a call in `writeCalls`
+  answer, and the audit log gets `forge.write.refused`. One that acts on a job or an automation that
+  exists goes through `access_read.go`'s `writableJob` or `checkExisting` before it looks at any state,
+  so a caller who may not read it gets `NOT_FOUND`. A new one needs a call in `writeCalls`
   (`TestAWriteNeedsWriteAccessOnTheForge`). `access.go` builds the one `access.Checker` from the team and
   the live config. `MergePullRequest` also asks the forge whether the base branch's rules are met
   (`rulesMet`).

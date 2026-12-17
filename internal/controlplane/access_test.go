@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"strings"
 	"testing"
@@ -44,17 +45,22 @@ var forgeSays = []struct {
 	// code and reason are how a method that needs write access refuses them. The
 	// empty code lets them through.
 	code, reason string
+	// hidden is the code when it acts on a job or an automation that is there
+	// already, which they may not read. It is empty when they may, and are told the
+	// reason.
+	hidden string
 }{
-	{"who may write", func(f *fixture) { f.github.SetPermission(2, "write") }, "", ""},
-	{"who may only read", func(f *fixture) { f.github.SetPermission(2, "read") }, "permission_denied", "dev may only read it on GitHub, and this needs write access"},
+	{"who may write", func(f *fixture) { f.github.SetPermission(2, "write") }, "", "", ""},
+	{"who may only read", func(f *fixture) { f.github.SetPermission(2, "read") }, "permission_denied", "dev may only read it on GitHub, and this needs write access", ""},
+	{"who may not read", func(f *fixture) { f.github.SetPermission(2, "none") }, "permission_denied", "dev has no access to it on GitHub", "not_found"},
 	{"who has no account there", func(f *fixture) {
 		f.github.SetPermission(2, "write")
 		f.server.access.People = unlinkedPeople{f.server.access.People}
-	}, "permission_denied", "dev has no linked account on github.com"},
+	}, "permission_denied", "dev has no linked account on github.com", "not_found"},
 	{"the forge does not answer about", func(f *fixture) {
 		f.github.SetPermission(2, "write")
 		f.github.FailOn("permission", "gh: Server Error (HTTP 502)")
-	}, "unavailable", "GitHub did not say what dev may do there"},
+	}, "unavailable", "GitHub did not say what dev may do there", "unavailable"},
 }
 
 // writeCalls set up what each method that writes needs, and return a call of it
@@ -125,8 +131,9 @@ func (f *fixture) endRun(t *testing.T, completion runnerv1.Completion) string {
 }
 
 // A method that writes does so only for someone the forge lets write to the
-// repository. Every refusal says why, and is in the audit log, and changes
-// nothing.
+// repository. Every refusal is in the audit log with its reason, and changes
+// nothing. The answer says why, unless it would tell of something that they may
+// not read.
 func TestAWriteNeedsWriteAccessOnTheForge(t *testing.T) {
 	for _, method := range contractMethods() {
 		name := string(method.FullName())
@@ -153,6 +160,10 @@ func TestAWriteNeedsWriteAccessOnTheForge(t *testing.T) {
 				var audit bytes.Buffer
 				f.server.auditLog = newAuditLogger(&audit)
 				says.set(f)
+				if says.hidden != "" && !strings.HasPrefix(string(method.Name()), "Create") {
+					f.checkHiddenWrite(t, procedureOf(method), member, body, says.hidden, says.reason, &audit)
+					return
+				}
 				f.checkWrite(t, procedureOf(method), "", member, body, says.code, says.reason, &audit)
 			})
 		}
@@ -223,6 +234,39 @@ func (f *fixture) checkWrite(t *testing.T, procedure, token string, cookie *http
 	}
 	if got := len(f.jobList(t, &jidokav1.ListJobsRequest{}).Jobs); got != jobs {
 		t.Fatalf("a refused call started a job")
+	}
+}
+
+// checkHiddenWrite makes a call that acts on a job or an automation the caller may
+// not read, and checks that the answer does not tell that it is there, and that
+// the audit log has why.
+func (f *fixture) checkHiddenWrite(t *testing.T, procedure string, cookie *http.Cookie, body map[string]any, code, reason string, audit *bytes.Buffer) {
+	t.Helper()
+	merged, jobs := len(f.github.Merged()), len(f.jobList(t, &jidokav1.ListJobsRequest{}).Jobs)
+	response := curl(t, f.http.Config.Handler, http.MethodPost, f.http.URL+procedure, "", body, cookie)
+	answer := response.Body.String()
+	if got := decodeField(t, response.Body.Bytes(), "code"); got != code || strings.Contains(answer, "owner/repo") || strings.Contains(answer, "GitHub") {
+		t.Fatalf("%s = %d: %s, want %s and nothing of the repository", procedure, response.Code, answer, code)
+	}
+	if got := strings.Count(audit.String(), `"action":"forge.write.refused"`); got != 1 || !strings.Contains(audit.String(), `"repository":"owner/repo"`) || !strings.Contains(audit.String(), reason) {
+		t.Fatalf("audit = %s, want one refusal with the repository and %q", audit, reason)
+	}
+	if len(f.github.Merged()) != merged || len(f.jobList(t, &jidokav1.ListJobsRequest{}).Jobs) != jobs {
+		t.Fatal("a refused call merged a pull request or started a job")
+	}
+	if code != "not_found" {
+		return
+	}
+	key := "name"
+	if body["jobId"] != nil {
+		key = "jobId"
+	}
+	id := body[key].(string)
+	missing := maps.Clone(body)
+	missing[key] = "missing"
+	nothing := curl(t, f.http.Config.Handler, http.MethodPost, f.http.URL+procedure, "", missing, cookie)
+	if want := strings.ReplaceAll(nothing.Body.String(), "missing", id); response.Code != nothing.Code || answer != want {
+		t.Fatalf("%s = %d: %s, want what one that does not exist gets, %d: %s", procedure, response.Code, answer, nothing.Code, want)
 	}
 }
 

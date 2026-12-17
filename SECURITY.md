@@ -69,6 +69,7 @@ linked account may write to the repository
   forge's answer is kept for a short time, so a change can take that long to count.
 - An admin of Jidoka is not asked about, nor is a token made on the host with `jidoka token`, nor
   a Linear user in `linear.allowed_users`. Give those only to people who may write everywhere.
+- Someone who may not read the repository is told that the job or automation does not exist.
 - The audit log has each refusal as `forge.write.refused`, with who, where and why. One that
   repeats, such as a schedule's, is there once an hour.
 

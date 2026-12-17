@@ -1,8 +1,10 @@
 package controlplane
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 	"testing"
@@ -346,5 +348,142 @@ func TestStreamsShowOnlyTheJobsAPersonMayRead(t *testing.T) {
 	}
 	if err := one.ends(); codeOf(err) != connect.CodeNotFound {
 		t.Fatalf("the stream ended with %v, want not found once access is lost", err)
+	}
+}
+
+// What a job's state allows does not tell that the job is there.
+func TestAWriteToAHiddenJobDoesNotTellItsState(t *testing.T) {
+	f := newFixture(t)
+	dev, _, secret := f.twoRepos(t)
+	for method, body := range map[string]map[string]any{
+		"RerunJob": {}, "ReplyJob": {"message": "Hello"}, "ApproveGate": {}, "DenyGate": {}, "MergePullRequest": {}, "CancelJob": {},
+	} {
+		body["jobId"] = secret.Id
+		response := curl(t, f.http.Config.Handler, http.MethodPost, f.http.URL+"/api/jidoka.v1.JobService/"+method, dev, body)
+		if code := decodeField(t, response.Body.Bytes(), "code"); code != "not_found" {
+			t.Errorf("%s = %s, want not_found", method, response.Body)
+		}
+	}
+}
+
+// Someone who could read a job a moment ago is told why they cannot write while
+// the forge is down.
+func TestARefusedWriteSaysWhyWhileTheLastAnswerLetsThePersonRead(t *testing.T) {
+	f := newFixture(t)
+	_, member, _ := f.teamSessions(t)
+	f.github.SetAccount(2, "dev")
+	id := f.failedJob(t)
+	call := func(method string) string {
+		return curl(t, f.http.Config.Handler, http.MethodPost, f.http.URL+"/api/jidoka.v1.JobService/"+method, "", map[string]any{"jobId": id}, member).Body.String()
+	}
+	f.github.SetPermission(2, "read")
+	if answer := call("GetJob"); !strings.Contains(answer, "owner/repo") {
+		t.Fatalf("GetJob = %s, want the job", answer)
+	}
+	f.server.access.Forges = func() forge.Forges { return forge.Forges{forge.GitHubHost: readsButNoAnswer{forgetest.New()}} }
+	if answer := call("RerunJob"); !strings.Contains(answer, "unavailable") || !strings.Contains(answer, "Jidoka will not run a job again in owner/repo") {
+		t.Fatalf("RerunJob = %s, want why", answer)
+	}
+}
+
+// readsButNoAnswer is a forge that is down, whose last answer still lets everyone
+// read.
+type readsButNoAnswer struct{ *forgetest.Forge }
+
+func (readsButNoAnswer) Permission(context.Context, forge.RepoRef, forge.Account) (forge.Permission, error) {
+	return "", forge.Classify(forge.Transient, errors.New("bad gateway"))
+}
+
+func (readsButNoAnswer) Reads(context.Context, forge.RepoRef, forge.Account) (bool, error) {
+	return true, nil
+}
+
+// An automation of a repository the caller may not read is not found, also when
+// the call names another that they may write to. Reading the one it leaves is
+// enough to move it.
+func TestAnAutomationIsActedOnOnlyByWhoMayReadItsRepository(t *testing.T) {
+	for _, says := range []struct {
+		name       string
+		permission forge.Permission
+		err        error
+		code       connect.Code
+	}{
+		{"who may read it", forge.PermissionRead, nil, 0},
+		{"who may not", forge.PermissionNone, nil, connect.CodeNotFound},
+		{"the forge does not answer about", "", forge.Classify(forge.Transient, errors.New("bad gateway")), connect.CodeUnavailable},
+	} {
+		for _, action := range []string{"change an automation", "run an automation"} {
+			t.Run(action+" by someone "+says.name, func(t *testing.T) {
+				f := newFixture(t)
+				dev, _, _ := f.twoRepos(t)
+				spec := automationSpec("The secret prompt")
+				spec.Repository = "owner/secret"
+				if _, err := f.createAutomation(t, "nightly", spec); err != nil {
+					t.Fatal(err)
+				}
+				fake := forgetest.New()
+				fake.PermissionFunc = func(_ context.Context, repo forge.RepoRef, _ forge.Account) (forge.Permission, error) {
+					if repo.Name == "secret" {
+						return says.permission, says.err
+					}
+					return forge.PermissionWrite, nil
+				}
+				f.server.forges = fake.Forges()
+				var audit bytes.Buffer
+				f.server.auditLog = newAuditLogger(&audit)
+
+				var err error
+				if action == "run an automation" {
+					_, err = f.automationClient().RunAutomation(t.Context(), withToken(connect.NewRequest(&jidokav1.RunAutomationRequest{Name: "nightly", Repository: new("owner/repo")}), dev))
+				} else {
+					_, err = f.automationClient().UpdateAutomation(t.Context(), withToken(connect.NewRequest(&jidokav1.UpdateAutomationRequest{Name: "nightly", Spec: automationSpec("Mine now")}), dev))
+				}
+				if codeOf(err) != says.code || err != nil && strings.Contains(err.Error(), "secret") {
+					t.Fatalf("err = %v, want %v and nothing of owner/secret", err, says.code)
+				}
+				refused := strings.Contains(audit.String(), `"attempted":"`+action+`","repository":"owner/secret"`)
+				if refused != (says.code != 0) {
+					t.Fatalf("audit = %s, want the refusal %v", audit.String(), says.code != 0)
+				}
+				saved, err := f.server.schedule.Automation(t.Context(), "nightly")
+				if err != nil {
+					t.Fatal(err)
+				}
+				if moved := saved.Repo == "owner/repo"; moved != (says.code == 0 && action == "change an automation") {
+					t.Fatalf("the automation is of %s now", saved.Repo)
+				}
+				if started := f.jobList(t, &jidokav1.ListJobsRequest{}).Total == 3; started != (says.code == 0 && action == "run an automation") {
+					t.Fatalf("a job was started: %v", started)
+				}
+			})
+		}
+	}
+}
+
+// Running an automation returns the job it still has, which may be of the
+// repository it was in before.
+func TestRunningAnAutomationDoesNotShowAHiddenJob(t *testing.T) {
+	f := newFixture(t)
+	dev, _, _ := f.twoRepos(t)
+	spec := automationSpec("The secret prompt")
+	spec.Repository = "owner/secret"
+	if _, err := f.createAutomation(t, "nightly", spec); err != nil {
+		t.Fatal(err)
+	}
+	run := func(token string) error {
+		_, err := f.automationClient().RunAutomation(t.Context(), withToken(connect.NewRequest(&jidokav1.RunAutomationRequest{Name: "nightly"}), token))
+		return err
+	}
+	if err := run(f.token); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.updateAutomation(t, "nightly", automationSpec("Look")); err != nil {
+		t.Fatal(err)
+	}
+	fake := forgetest.New()
+	fake.SetPermission("owner/repo", "2", forge.PermissionWrite)
+	f.server.forges = fake.Forges()
+	if err := run(dev); codeOf(err) != connect.CodeNotFound || strings.Contains(err.Error(), "secret") {
+		t.Fatalf("err = %v, want not found", err)
 	}
 }
