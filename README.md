@@ -201,15 +201,18 @@ Slack-compatible webhook when a job needs a person or fails, set `notify.webhook
 ### How a pull request merges
 
 Every job uses the `default` pipeline unless it names another. Its steps are `checkout`,
-`implement`, `publish`, `merge-gate`, and `merge`:
+`implement`, `check`, `publish`, `merge-gate`, and `merge`:
 
 1. `implement` plans briefly, writes tests, runs the repository's checks, and reviews its own
    diff.
-2. `publish` opens one pull request. `factory/agents/publish.md` says how to write it.
-3. `merge-gate` runs without GitHub credentials. It rates the risk of the change against
+2. `check` runs the checks the repository declares in `.jidoka/checks.yaml`, if any. When one
+   fails, an agent gets one round to fix it, and a change that still fails is never pushed
+   ([repository checks](docs/factory.md#repository-checks)).
+3. `publish` opens one pull request. `factory/agents/publish.md` says how to write it.
+4. `merge-gate` runs without GitHub credentials. It rates the risk of the change against
    `.jidoka/merge-policy.md` on the default branch, or `factory/prompts/merge-policy.md` when
    the repository has none.
-4. `merge` posts the merge-gate comment and hands the pull request to the control plane, so the
+5. `merge` posts the merge-gate comment and hands the pull request to the control plane, so the
    runner does not wait on CI.
 
 By default Jidoka is in observe mode: the merge gate comments on every pull request, and a

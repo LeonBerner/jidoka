@@ -37,7 +37,7 @@ func TestInitInstallsDefaultConfiguration(t *testing.T) {
 	installed := regularFiles(t, directory)
 	for _, name := range []string{
 		"config.yaml", "runner.yaml", ".jidoka/runner.token", ".gitignore",
-		"factory/pipelines/default.yaml", "factory/prompts/rules.md", "factory/prompts/merge-policy.md", "factory/agents/implement.md", "factory/agents/review.md", "factory/agents/revise.md", "factory/agents/publish.md", "factory/agents/merge-gate.md", "factory/scripts/checkout.sh", "factory/scripts/review.sh", "factory/scripts/revise.sh", "factory/scripts/publish.sh", "factory/scripts/merge-gate.sh",
+		"factory/pipelines/default.yaml", "factory/prompts/rules.md", "factory/prompts/merge-policy.md", "factory/agents/implement.md", "factory/agents/review.md", "factory/agents/revise.md", "factory/agents/publish.md", "factory/agents/merge-gate.md", "factory/scripts/checkout.sh", "factory/scripts/review.sh", "factory/scripts/revise.sh", "factory/agents/fix-checks.md", "factory/scripts/check.sh", "factory/scripts/publish.sh", "factory/scripts/merge-gate.sh",
 	} {
 		if !slices.Contains(installed, name) {
 			t.Fatalf("%s is missing from %q", name, installed)
@@ -326,7 +326,7 @@ func assertStarterFactoryAndTokenWork(t *testing.T, directory string) {
 	if err := loaded.Validate("default", nil); err != nil {
 		t.Fatal(err)
 	}
-	if len(loaded.Pipelines["default"].Steps) != 5 || len(loaded.Pipelines["formal-verify"].Steps) != 6 || len(loaded.Pipelines["lessons"].Steps) != 5 || len(loaded.Pipelines) != 3 || len(loaded.Automations) != 0 {
+	if len(loaded.Pipelines["default"].Steps) != 6 || len(loaded.Pipelines["formal-verify"].Steps) != 7 || len(loaded.Pipelines["lessons"].Steps) != 5 || len(loaded.Pipelines) != 3 || len(loaded.Automations) != 0 {
 		t.Fatalf("factory = %+v", loaded)
 	}
 	// A GitHub App token lasts an hour, and the control plane refuses a pipeline

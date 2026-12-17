@@ -82,7 +82,7 @@ func TestExampleConfigsAndFactoryLoad(t *testing.T) {
 		if !ok {
 			t.Fatalf("default pipeline missing from examples/factory")
 		}
-		wantSteps := []string{"checkout", "implement", "publish", "merge-gate", "merge"}
+		wantSteps := []string{"checkout", "implement", "check", "publish", "merge-gate", "merge"}
 		gotSteps := make([]string, 0, len(pipeline.Steps))
 		for _, step := range pipeline.Steps {
 			gotSteps = append(gotSteps, step.Name)
@@ -118,12 +118,12 @@ func TestExampleConfigsAndFactoryLoad(t *testing.T) {
 		if !slices.Equal(gotJudged, wantJudged) || judged.Steps[2].Run != "jidoka verify" || judged.Steps[3].Run != mergeStep.Run {
 			t.Fatalf("formal-verify's merge gate run = %v, want %v, with jidoka verify last before the default merge", judged.Steps, wantJudged)
 		}
-		for _, agent := range []string{"implement", "review", "revise", "publish", "merge-gate", "lessons-group", "lessons-write"} {
+		for _, agent := range []string{"implement", "fix-checks", "review", "revise", "publish", "merge-gate", "lessons-group", "lessons-write"} {
 			if _, ok := loaded.Agents[agent]; !ok {
 				t.Fatalf("agent %q missing from examples/factory/agents", agent)
 			}
 		}
-		for _, script := range []string{"checkout.sh", "review.sh", "revise.sh", "publish.sh", "merge-gate.sh", "lessons-write.sh"} {
+		for _, script := range []string{"checkout.sh", "check.sh", "review.sh", "revise.sh", "publish.sh", "merge-gate.sh", "lessons-write.sh"} {
 			if _, err := os.Stat(filepath.Join(root, "examples", "factory", "scripts", script)); err != nil {
 				t.Fatalf("script %q missing from examples/factory/scripts: %v", script, err)
 			}
@@ -189,7 +189,7 @@ func TestWorkedExamplePipelinesLoad(t *testing.T) {
 	if !ok {
 		t.Fatal("feature pipeline missing")
 	}
-	wantFeatureSteps := []string{"checkout", "plan", "implement", "publish", "merge-gate", "merge"}
+	wantFeatureSteps := []string{"checkout", "plan", "implement", "check", "publish", "merge-gate", "merge"}
 	gotFeatureSteps := make([]string, 0, len(feature.Steps))
 	for _, s := range feature.Steps {
 		gotFeatureSteps = append(gotFeatureSteps, s.Name)
@@ -277,7 +277,7 @@ func TestPipelineGalleryLoads(t *testing.T) {
 	if crossModel.Extends != "default" {
 		t.Fatalf("cross-model-review.Extends = %q, want default", crossModel.Extends)
 	}
-	wantCrossModelSteps := []string{"checkout", "implement", "review", "revise", "publish", "final-review", "merge-gate", "merge"}
+	wantCrossModelSteps := []string{"checkout", "implement", "review", "revise", "check", "publish", "final-review", "merge-gate", "merge"}
 	if crossModel.MergeGateRun != "final-review" {
 		t.Fatalf("cross-model-review merge gate run starts at %q, want final-review, so the review its merge reads is its own", crossModel.MergeGateRun)
 	}
@@ -309,7 +309,7 @@ func TestPipelineGalleryLoads(t *testing.T) {
 	if !ok {
 		t.Fatal("plan-and-build pipeline missing")
 	}
-	wantPlanSteps := []string{"checkout", "plan", "implement", "publish", "merge-gate", "merge"}
+	wantPlanSteps := []string{"checkout", "plan", "implement", "check", "publish", "merge-gate", "merge"}
 	gotPlanSteps := make([]string, 0, len(planBuild.Steps))
 	for _, s := range planBuild.Steps {
 		gotPlanSteps = append(gotPlanSteps, s.Name)

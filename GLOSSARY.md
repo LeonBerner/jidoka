@@ -294,6 +294,13 @@ steps from `merge_gate_run:` on, after `checkout`, in a fresh workspace at the h
 request that the job's earlier run opened. Only a merge gate run hands a pull request over.
 _Avoid_: gate run, ship run, review run
 
+**Repository check**:
+A command a repository declares in `.jidoka/checks.yaml`, such as its linter or its unit tests.
+`jidoka check` runs all of them on every change before the push, read from the base branch, and one
+that still fails after a round of fixes fails the job. A formal check is about one property and the
+code it covers, and holds the merge instead.
+_Avoid_: local CI, pre-push hook, test step
+
 **Formal check**:
 A check of one property of a repository's code, in `.jidoka/verify/<name>/SKILL.md`, that covers
 every case in a stated scope. Its front matter names the code it covers and the commit at which it

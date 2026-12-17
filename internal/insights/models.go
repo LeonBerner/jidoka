@@ -251,9 +251,11 @@ func stepOrder(name string) int {
 		return 1
 	case "revise":
 		return 2
-	case "publish":
+	case "check":
 		return 3
-	default:
+	case "publish":
 		return 4
+	default:
+		return 5
 	}
 }
