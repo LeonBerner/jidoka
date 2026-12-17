@@ -1050,10 +1050,10 @@ const file_jidoka_v1_automations_proto_rawDesc = "" +
 	"\x03job\x18\x01 \x01(\v2\x0e.jidoka.v1.JobR\x03job\x12\x18\n" +
 	"\acreated\x18\x02 \x01(\bR\acreated2\x95\x04\n" +
 	"\x11AutomationService\x12i\n" +
-	"\x0fListAutomations\x12!.jidoka.v1.ListAutomationsRequest\x1a\".jidoka.v1.ListAutomationsResponse\"\x0f\x88\xb5\x18\x02\x90\xb5\x18\x01\x98\xb5\x18\x01\x90\x02\x01\x12e\n" +
+	"\x0fListAutomations\x12!.jidoka.v1.ListAutomationsRequest\x1a\".jidoka.v1.ListAutomationsResponse\"\x0f\x88\xb5\x18\x02\x90\xb5\x18\x01\x98\xb5\x18\x03\x90\x02\x01\x12e\n" +
 	"\x10CreateAutomation\x12\".jidoka.v1.CreateAutomationRequest\x1a#.jidoka.v1.CreateAutomationResponse\"\b\x88\xb5\x18\x03\x98\xb5\x18\x02\x12e\n" +
 	"\x10UpdateAutomation\x12\".jidoka.v1.UpdateAutomationRequest\x1a#.jidoka.v1.UpdateAutomationResponse\"\b\x88\xb5\x18\x03\x98\xb5\x18\x02\x12e\n" +
-	"\x10DeleteAutomation\x12\".jidoka.v1.DeleteAutomationRequest\x1a#.jidoka.v1.DeleteAutomationResponse\"\b\x88\xb5\x18\x03\x98\xb5\x18\x01\x12`\n" +
+	"\x10DeleteAutomation\x12\".jidoka.v1.DeleteAutomationRequest\x1a#.jidoka.v1.DeleteAutomationResponse\"\b\x88\xb5\x18\x03\x98\xb5\x18\x03\x12`\n" +
 	"\rRunAutomation\x12\x1f.jidoka.v1.RunAutomationRequest\x1a .jidoka.v1.RunAutomationResponse\"\f\x88\xb5\x18\x03\x90\xb5\x18\x01\x98\xb5\x18\x02B5Z3github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1b\x06proto3"
 
 var (

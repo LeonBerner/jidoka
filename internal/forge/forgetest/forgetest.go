@@ -498,6 +498,12 @@ func (f *Forge) Permission(ctx context.Context, repo forge.RepoRef, account forg
 	return forge.PermissionNone, nil
 }
 
+// Reads goes by Permission.
+func (f *Forge) Reads(ctx context.Context, repo forge.RepoRef, account forge.Account) (bool, error) {
+	permission, err := f.Permission(ctx, repo, account)
+	return err == nil && permission != forge.PermissionNone, err
+}
+
 func (f *Forge) Endpoint() forge.Endpoint {
 	endpoint := f.Steps
 	if endpoint.Kind == "" {

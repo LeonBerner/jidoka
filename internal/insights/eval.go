@@ -8,6 +8,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
@@ -90,30 +91,33 @@ type EvalReport struct {
 	Rows      []EvalRow  `json:"rows"`
 }
 
-// An eval with no jobs has no rows.
-func (in *Insights) Eval(ctx context.Context, hash string) (EvalReport, error) {
-	reports, err := in.evals(ctx, []string{hash})
+// An eval with no jobs in a readable repository has no rows.
+func (in *Insights) Eval(ctx context.Context, hash string, readable jobs.Repos) (EvalReport, error) {
+	reports, err := in.evals(ctx, []string{hash}, readable)
 	if err != nil {
 		return EvalReport{}, err
 	}
 	return reports[0], nil
 }
 
-// Evals come newest first.
-func (in *Insights) Evals(ctx context.Context) ([]EvalReport, error) {
+// Evals come newest first. One with no job in a readable repository is left out.
+func (in *Insights) Evals(ctx context.Context, readable jobs.Repos) ([]EvalReport, error) {
 	hashes, err := in.jobs.Evals(ctx, listedEvals)
 	if err != nil {
 		return nil, err
 	}
-	return in.evals(ctx, hashes)
+	reports, err := in.evals(ctx, hashes, readable)
+	return slices.DeleteFunc(reports, func(report EvalReport) bool { return len(report.Rows) == 0 }), err
 }
 
-// evals keeps the order of hashes, and reads the jobs of all of them at once.
-func (in *Insights) evals(ctx context.Context, hashes []string) ([]EvalReport, error) {
+// evals keeps the order of hashes, and reads the jobs of all of them at once. Its
+// rows and figures are of the jobs in readable repositories alone.
+func (in *Insights) evals(ctx context.Context, hashes []string, readable jobs.Repos) ([]EvalReport, error) {
 	replays, err := in.jobs.EvalJobs(ctx, hashes...)
 	if err != nil {
 		return nil, err
 	}
+	replays = slices.DeleteFunc(replays, func(replay jobstore.Job) bool { return !readable.Has(replay.Repo) })
 	ids := make([]string, 0, 2*len(replays))
 	for _, replay := range replays {
 		ids = append(ids, replay.ReplayOf, replay.ID)
@@ -156,7 +160,7 @@ func (r *EvalReport) groupByJob() {
 
 // A deleted job has no state and did nothing.
 func (in *Insights) evalJobs(ctx context.Context, ids []string) (map[string]EvalJob, error) {
-	facts, err := in.jobs.FactsOf(ctx, ids, "")
+	facts, err := in.jobs.FactsOf(ctx, ids, jobs.EveryRepo())
 	if err != nil {
 		return nil, err
 	}

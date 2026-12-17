@@ -79,7 +79,7 @@ func TestEvalsCompareOverTheJobsEveryOneReplayed(t *testing.T) {
 	c.run(t, c.trial(t, "baseline", shared, 1).ID, 6*time.Minute, 10, dollars(2), nil, jobstest.EndedAs(jobs.Done))
 	c.start(t, c.trial(t, "baseline", shared, 2).ID)
 
-	compared, err := c.store.insights.CompareEvals(t.Context(), []string{"router", "baseline"})
+	compared, err := c.store.insights.CompareEvals(t.Context(), []string{"router", "baseline"}, jobs.EveryRepo())
 	if err != nil || !slices.Equal(compared.JobIDs, []string{shared.ID}) || len(compared.Evals) != 2 {
 		t.Fatalf("compared = %+v, err = %v, want the one job both replayed", compared, err)
 	}
@@ -98,7 +98,7 @@ func TestEvalsCompareOverTheJobsEveryOneReplayed(t *testing.T) {
 		t.Fatalf("verdicts = %+v, want a tie: router's trials spread over 0%% to 100%%", compared.Verdicts)
 	}
 
-	if _, err := c.store.insights.CompareEvals(t.Context(), []string{"router", "missing"}); !errors.Is(err, ErrNoEval) {
+	if _, err := c.store.insights.CompareEvals(t.Context(), []string{"router", "missing"}, jobs.EveryRepo()); !errors.Is(err, ErrNoEval) {
 		t.Fatalf("an eval with no jobs: err = %v, want ErrNoEval", err)
 	}
 }

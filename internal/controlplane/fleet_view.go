@@ -2,6 +2,7 @@ package controlplane
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"strings"
 
@@ -17,8 +18,10 @@ type fleetView struct {
 	Runners []fleet.Runner
 	// Jobs are the running jobs by runner name, oldest first. Only the names in
 	// Runners are read, so the jobs of a runner removed meanwhile drop out.
-	Jobs  map[string][]jobstore.RunnerJob
-	Queue runstore.Queue
+	Jobs map[string][]jobstore.RunnerJob
+	// Hidden counts, by runner name, the running jobs the caller may not read.
+	Hidden map[string]int
+	Queue  runstore.Queue
 }
 
 func (s *Server) fleetView(ctx context.Context) (fleetView, error) {
@@ -30,8 +33,22 @@ func (s *Server) fleetView(ctx context.Context) (fleetView, error) {
 	if err != nil {
 		return fleetView{}, err
 	}
-	jobs := map[string][]jobstore.RunnerJob{}
+	repos := make([]string, 0, len(running))
 	for _, job := range running {
+		if !slices.Contains(repos, job.Repo) {
+			repos = append(repos, job.Repo)
+		}
+	}
+	readable, err := s.readable(ctx, repos)
+	if err != nil {
+		return fleetView{}, err
+	}
+	jobs, hidden := map[string][]jobstore.RunnerJob{}, map[string]int{}
+	for _, job := range running {
+		if !readable.Has(job.Repo) {
+			hidden[job.Runner]++
+			continue
+		}
 		job.Agents = s.currentAgents(job.Pipeline, job.Step, job.Harness, job.Model)
 		jobs[job.Runner] = append(jobs[job.Runner], job)
 	}
@@ -46,7 +63,7 @@ func (s *Server) fleetView(ctx context.Context) (fleetView, error) {
 		}
 		queue.Blocked = blocked(lacking)
 	}
-	return fleetView{Runners: runners, Jobs: jobs, Queue: queue}, nil
+	return fleetView{Runners: runners, Jobs: jobs, Hidden: hidden, Queue: queue}, nil
 }
 
 // lacking is what the closest online runner lacks of each queued run.

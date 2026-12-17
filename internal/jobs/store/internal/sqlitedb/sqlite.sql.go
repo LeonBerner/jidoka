@@ -40,22 +40,24 @@ WHERE state NOT IN ('working', 'waiting', 'pr_ready')
     OR state IN (SELECT value FROM json_each(CAST(?1 AS TEXT)))
     OR (state = 'working' AND 'running' IN (SELECT value FROM json_each(CAST(?1 AS TEXT))) AND id IN (SELECT value FROM json_each(CAST(?2 AS TEXT))))
     OR (state = 'working' AND 'queued' IN (SELECT value FROM json_each(CAST(?1 AS TEXT))) AND id NOT IN (SELECT value FROM json_each(CAST(?2 AS TEXT)))))
-  AND (CAST(?3 AS TEXT) = '' OR repo = ?3)
-  AND (CAST(?4 AS TEXT) = '' OR origin = ?4)
+  AND (CAST(?3 AS BIGINT) = 1 OR repo IN (SELECT value FROM json_each(CAST(?4 AS TEXT))))
+  AND (CAST(?5 AS TEXT) = '' OR origin = ?5)
 `
 
 type CountFinishedJobsParams struct {
-	States  string
-	Running string
-	Repo    string
-	Origin  string
+	States    string
+	Running   string
+	EveryRepo int64
+	Repos     string
+	Origin    string
 }
 
 func (q *Queries) CountFinishedJobs(ctx context.Context, arg CountFinishedJobsParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, countFinishedJobs,
 		arg.States,
 		arg.Running,
-		arg.Repo,
+		arg.EveryRepo,
+		arg.Repos,
 		arg.Origin,
 	)
 	var column_1 int64
@@ -69,26 +71,29 @@ WHERE (json_array_length(CAST(?1 AS TEXT)) = 0
     OR state IN (SELECT value FROM json_each(CAST(?1 AS TEXT)))
     OR (state = 'working' AND 'running' IN (SELECT value FROM json_each(CAST(?1 AS TEXT))) AND id IN (SELECT value FROM json_each(CAST(?2 AS TEXT))))
     OR (state = 'working' AND 'queued' IN (SELECT value FROM json_each(CAST(?1 AS TEXT))) AND id NOT IN (SELECT value FROM json_each(CAST(?2 AS TEXT)))))
-  AND (CAST(?3 AS TEXT) = '' OR repo = ?3)
-  AND (CAST(?4 AS TEXT) = '' OR origin = ?4)
+  AND (CAST(?3 AS BIGINT) = 1 OR repo IN (SELECT value FROM json_each(CAST(?4 AS TEXT))))
+  AND (CAST(?5 AS TEXT) = '' OR origin = ?5)
 `
 
 type CountJobsParams struct {
-	States  string
-	Running string
-	Repo    string
-	Origin  string
+	States    string
+	Running   string
+	EveryRepo int64
+	Repos     string
+	Origin    string
 }
 
 // The jobs a filter matches. The states are a JSON array of names, which may include running
 // and queued, the working jobs that do and do not have a run running. An empty array matches
-// every state. The running jobs are a JSON array of IDs. An empty repo or origin matches all.
+// every state. The running jobs are a JSON array of IDs. The repos are a JSON array, which
+// counts unless every_repo is 1. An empty origin matches all.
 // The next four statements filter the same way.
 func (q *Queries) CountJobs(ctx context.Context, arg CountJobsParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, countJobs,
 		arg.States,
 		arg.Running,
-		arg.Repo,
+		arg.EveryRepo,
+		arg.Repos,
 		arg.Origin,
 	)
 	var column_1 int64
@@ -100,14 +105,15 @@ const countJobsByState = `-- name: CountJobsByState :many
 SELECT state, CAST(COUNT(*) AS BIGINT) AS total,
   CAST(COUNT(CASE WHEN id IN (SELECT value FROM json_each(CAST(?1 AS TEXT))) THEN 1 END) AS BIGINT) AS running
 FROM jobs
-WHERE (CAST(?2 AS TEXT) = '' OR repo = ?2) AND (CAST(?3 AS TEXT) = '' OR origin = ?3)
+WHERE (CAST(?2 AS BIGINT) = 1 OR repo IN (SELECT value FROM json_each(CAST(?3 AS TEXT)))) AND (CAST(?4 AS TEXT) = '' OR origin = ?4)
 GROUP BY state
 `
 
 type CountJobsByStateParams struct {
-	Running string
-	Repo    string
-	Origin  string
+	Running   string
+	EveryRepo int64
+	Repos     string
+	Origin    string
 }
 
 type CountJobsByStateRow struct {
@@ -116,9 +122,15 @@ type CountJobsByStateRow struct {
 	Running int64
 }
 
-// The running jobs are a JSON array of IDs. An empty repo or origin matches all.
+// The running jobs are a JSON array of IDs. The repos are a JSON array, which
+// counts unless every_repo is 1. An empty origin matches all.
 func (q *Queries) CountJobsByState(ctx context.Context, arg CountJobsByStateParams) ([]CountJobsByStateRow, error) {
-	rows, err := q.db.QueryContext(ctx, countJobsByState, arg.Running, arg.Repo, arg.Origin)
+	rows, err := q.db.QueryContext(ctx, countJobsByState,
+		arg.Running,
+		arg.EveryRepo,
+		arg.Repos,
+		arg.Origin,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -147,23 +159,25 @@ WHERE state IN ('working', 'waiting', 'pr_ready')
     OR state IN (SELECT value FROM json_each(CAST(?1 AS TEXT)))
     OR (state = 'working' AND 'running' IN (SELECT value FROM json_each(CAST(?1 AS TEXT))) AND id IN (SELECT value FROM json_each(CAST(?2 AS TEXT))))
     OR (state = 'working' AND 'queued' IN (SELECT value FROM json_each(CAST(?1 AS TEXT))) AND id NOT IN (SELECT value FROM json_each(CAST(?2 AS TEXT)))))
-  AND (CAST(?3 AS TEXT) = '' OR repo = ?3)
-  AND (CAST(?4 AS TEXT) = '' OR origin = ?4)
+  AND (CAST(?3 AS BIGINT) = 1 OR repo IN (SELECT value FROM json_each(CAST(?4 AS TEXT))))
+  AND (CAST(?5 AS TEXT) = '' OR origin = ?5)
 ORDER BY created_at ASC, id ASC
 `
 
 type ListActiveJobsParams struct {
-	States  string
-	Running string
-	Repo    string
-	Origin  string
+	States    string
+	Running   string
+	EveryRepo int64
+	Repos     string
+	Origin    string
 }
 
 func (q *Queries) ListActiveJobs(ctx context.Context, arg ListActiveJobsParams) ([]Job, error) {
 	rows, err := q.db.QueryContext(ctx, listActiveJobs,
 		arg.States,
 		arg.Running,
-		arg.Repo,
+		arg.EveryRepo,
+		arg.Repos,
 		arg.Origin,
 	)
 	if err != nil {
@@ -390,15 +404,16 @@ WHERE state NOT IN ('working', 'waiting', 'pr_ready')
     OR state IN (SELECT value FROM json_each(CAST(?1 AS TEXT)))
     OR (state = 'working' AND 'running' IN (SELECT value FROM json_each(CAST(?1 AS TEXT))) AND id IN (SELECT value FROM json_each(CAST(?2 AS TEXT))))
     OR (state = 'working' AND 'queued' IN (SELECT value FROM json_each(CAST(?1 AS TEXT))) AND id NOT IN (SELECT value FROM json_each(CAST(?2 AS TEXT)))))
-  AND (CAST(?3 AS TEXT) = '' OR repo = ?3)
-  AND (CAST(?4 AS TEXT) = '' OR origin = ?4)
-ORDER BY updated_at DESC, id DESC LIMIT CAST(?5 AS BIGINT)
+  AND (CAST(?3 AS BIGINT) = 1 OR repo IN (SELECT value FROM json_each(CAST(?4 AS TEXT))))
+  AND (CAST(?5 AS TEXT) = '' OR origin = ?5)
+ORDER BY updated_at DESC, id DESC LIMIT CAST(?6 AS BIGINT)
 `
 
 type ListFinishedJobsParams struct {
 	States    string
 	Running   string
-	Repo      string
+	EveryRepo int64
+	Repos     string
 	Origin    string
 	PageLimit int64
 }
@@ -407,7 +422,8 @@ func (q *Queries) ListFinishedJobs(ctx context.Context, arg ListFinishedJobsPara
 	rows, err := q.db.QueryContext(ctx, listFinishedJobs,
 		arg.States,
 		arg.Running,
-		arg.Repo,
+		arg.EveryRepo,
+		arg.Repos,
 		arg.Origin,
 		arg.PageLimit,
 	)
@@ -537,13 +553,14 @@ func (q *Queries) ListFinishedJobsOf(ctx context.Context, arg ListFinishedJobsOf
 const listJobFactsByID = `-- name: ListJobFactsByID :many
 SELECT id, source, origin, repo, agent, state, created_at, updated_at, pr_opened_at, merged_at, merged_by, first_review_at, pr_state, human_reviews, human_commits, steward_retries, merge_gate_decision, merge_gate_risk, merge_gate_reason
 FROM jobs
-WHERE id IN (SELECT value FROM json_each(CAST(?1 AS TEXT))) AND (CAST(?2 AS TEXT) = '' OR repo = ?2)
+WHERE id IN (SELECT value FROM json_each(CAST(?1 AS TEXT))) AND (CAST(?2 AS BIGINT) = 1 OR repo IN (SELECT value FROM json_each(CAST(?3 AS TEXT))))
 ORDER BY seq
 `
 
 type ListJobFactsByIDParams struct {
-	Ids  string
-	Repo string
+	Ids       string
+	EveryRepo int64
+	Repos     string
 }
 
 type ListJobFactsByIDRow struct {
@@ -568,9 +585,9 @@ type ListJobFactsByIDRow struct {
 	MergeGateReason   string
 }
 
-// The IDs are a JSON array. An empty repo matches all.
+// The IDs are a JSON array. The repos count unless every_repo is 1.
 func (q *Queries) ListJobFactsByID(ctx context.Context, arg ListJobFactsByIDParams) ([]ListJobFactsByIDRow, error) {
-	rows, err := q.db.QueryContext(ctx, listJobFactsByID, arg.Ids, arg.Repo)
+	rows, err := q.db.QueryContext(ctx, listJobFactsByID, arg.Ids, arg.EveryRepo, arg.Repos)
 	if err != nil {
 		return nil, err
 	}
@@ -636,6 +653,38 @@ func (q *Queries) ListJobMoves(ctx context.Context, jobIds string) ([]ListJobMov
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listJobOrigins = `-- name: ListJobOrigins :many
+SELECT DISTINCT origin FROM jobs WHERE origin <> '' AND (CAST(?1 AS BIGINT) = 1 OR repo IN (SELECT value FROM json_each(CAST(?2 AS TEXT)))) ORDER BY origin
+`
+
+type ListJobOriginsParams struct {
+	EveryRepo int64
+	Repos     string
+}
+
+func (q *Queries) ListJobOrigins(ctx context.Context, arg ListJobOriginsParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listJobOrigins, arg.EveryRepo, arg.Repos)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var origin string
+		if err := rows.Scan(&origin); err != nil {
+			return nil, err
+		}
+		items = append(items, origin)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -746,15 +795,16 @@ WHERE (json_array_length(CAST(?1 AS TEXT)) = 0
     OR state IN (SELECT value FROM json_each(CAST(?1 AS TEXT)))
     OR (state = 'working' AND 'running' IN (SELECT value FROM json_each(CAST(?1 AS TEXT))) AND id IN (SELECT value FROM json_each(CAST(?2 AS TEXT))))
     OR (state = 'working' AND 'queued' IN (SELECT value FROM json_each(CAST(?1 AS TEXT))) AND id NOT IN (SELECT value FROM json_each(CAST(?2 AS TEXT)))))
-  AND (CAST(?3 AS TEXT) = '' OR repo = ?3)
-  AND (CAST(?4 AS TEXT) = '' OR origin = ?4)
-ORDER BY updated_at DESC, id DESC LIMIT CAST(?6 AS BIGINT) OFFSET CAST(?5 AS BIGINT)
+  AND (CAST(?3 AS BIGINT) = 1 OR repo IN (SELECT value FROM json_each(CAST(?4 AS TEXT))))
+  AND (CAST(?5 AS TEXT) = '' OR origin = ?5)
+ORDER BY updated_at DESC, id DESC LIMIT CAST(?7 AS BIGINT) OFFSET CAST(?6 AS BIGINT)
 `
 
 type ListJobsLastUpdatedParams struct {
 	States     string
 	Running    string
-	Repo       string
+	EveryRepo  int64
+	Repos      string
 	Origin     string
 	PageOffset int64
 	PageLimit  int64
@@ -764,7 +814,8 @@ func (q *Queries) ListJobsLastUpdated(ctx context.Context, arg ListJobsLastUpdat
 	rows, err := q.db.QueryContext(ctx, listJobsLastUpdated,
 		arg.States,
 		arg.Running,
-		arg.Repo,
+		arg.EveryRepo,
+		arg.Repos,
 		arg.Origin,
 		arg.PageOffset,
 		arg.PageLimit,
@@ -856,21 +907,103 @@ func (q *Queries) ListJobsLastUpdated(ctx context.Context, arg ListJobsLastUpdat
 	return items, nil
 }
 
+const listJobsMovedSince = `-- name: ListJobsMovedSince :many
+SELECT id, source, origin, repo, agent, state, created_at, updated_at, pr_opened_at, merged_at, merged_by, first_review_at, pr_state, human_reviews, human_commits, steward_retries, merge_gate_decision, merge_gate_risk, merge_gate_reason
+FROM jobs
+WHERE (created_at >= CAST(?1 AS TEXT) OR updated_at >= CAST(?1 AS TEXT)
+    OR pr_opened_at >= CAST(?1 AS TEXT) OR merged_at >= CAST(?1 AS TEXT))
+  AND (CAST(?2 AS BIGINT) = 1 OR repo IN (SELECT value FROM json_each(CAST(?3 AS TEXT))))
+ORDER BY seq
+`
+
+type ListJobsMovedSinceParams struct {
+	Since     string
+	EveryRepo int64
+	Repos     string
+}
+
+type ListJobsMovedSinceRow struct {
+	ID                string
+	Source            string
+	Origin            string
+	Repo              string
+	Agent             string
+	State             string
+	CreatedAt         string
+	UpdatedAt         string
+	PrOpenedAt        sql.NullString
+	MergedAt          sql.NullString
+	MergedBy          string
+	FirstReviewAt     sql.NullString
+	PrState           sql.NullString
+	HumanReviews      sql.NullInt64
+	HumanCommits      sql.NullInt64
+	StewardRetries    int64
+	MergeGateDecision string
+	MergeGateRisk     string
+	MergeGateReason   string
+}
+
+// The repos are a JSON array, which counts unless every_repo is 1.
+func (q *Queries) ListJobsMovedSince(ctx context.Context, arg ListJobsMovedSinceParams) ([]ListJobsMovedSinceRow, error) {
+	rows, err := q.db.QueryContext(ctx, listJobsMovedSince, arg.Since, arg.EveryRepo, arg.Repos)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListJobsMovedSinceRow
+	for rows.Next() {
+		var i ListJobsMovedSinceRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Source,
+			&i.Origin,
+			&i.Repo,
+			&i.Agent,
+			&i.State,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.PrOpenedAt,
+			&i.MergedAt,
+			&i.MergedBy,
+			&i.FirstReviewAt,
+			&i.PrState,
+			&i.HumanReviews,
+			&i.HumanCommits,
+			&i.StewardRetries,
+			&i.MergeGateDecision,
+			&i.MergeGateRisk,
+			&i.MergeGateReason,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listJobsNewestCreated = `-- name: ListJobsNewestCreated :many
 SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha, trace_id, factory_snapshot, base_sha, replay_of, runner_lost_retries, run_failed_retries, retry_at, merge_gate_head, holds_place, replied, merged_by, merged_by_user, trial, push_held, push_allowed_by, pr_read_through, review_retries, acts_for, gate_head FROM jobs
 WHERE (json_array_length(CAST(?1 AS TEXT)) = 0
     OR state IN (SELECT value FROM json_each(CAST(?1 AS TEXT)))
     OR (state = 'working' AND 'running' IN (SELECT value FROM json_each(CAST(?1 AS TEXT))) AND id IN (SELECT value FROM json_each(CAST(?2 AS TEXT))))
     OR (state = 'working' AND 'queued' IN (SELECT value FROM json_each(CAST(?1 AS TEXT))) AND id NOT IN (SELECT value FROM json_each(CAST(?2 AS TEXT)))))
-  AND (CAST(?3 AS TEXT) = '' OR repo = ?3)
-  AND (CAST(?4 AS TEXT) = '' OR origin = ?4)
-ORDER BY created_at DESC, id DESC LIMIT CAST(?6 AS BIGINT) OFFSET CAST(?5 AS BIGINT)
+  AND (CAST(?3 AS BIGINT) = 1 OR repo IN (SELECT value FROM json_each(CAST(?4 AS TEXT))))
+  AND (CAST(?5 AS TEXT) = '' OR origin = ?5)
+ORDER BY created_at DESC, id DESC LIMIT CAST(?7 AS BIGINT) OFFSET CAST(?6 AS BIGINT)
 `
 
 type ListJobsNewestCreatedParams struct {
 	States     string
 	Running    string
-	Repo       string
+	EveryRepo  int64
+	Repos      string
 	Origin     string
 	PageOffset int64
 	PageLimit  int64
@@ -880,7 +1013,8 @@ func (q *Queries) ListJobsNewestCreated(ctx context.Context, arg ListJobsNewestC
 	rows, err := q.db.QueryContext(ctx, listJobsNewestCreated,
 		arg.States,
 		arg.Running,
-		arg.Repo,
+		arg.EveryRepo,
+		arg.Repos,
 		arg.Origin,
 		arg.PageOffset,
 		arg.PageLimit,
@@ -958,6 +1092,86 @@ func (q *Queries) ListJobsNewestCreated(ctx context.Context, arg ListJobsNewestC
 			&i.ReviewRetries,
 			&i.ActsFor,
 			&i.GateHead,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMergedJobs = `-- name: ListMergedJobs :many
+SELECT id, source, origin, repo, agent, state, created_at, updated_at, pr_opened_at, merged_at, merged_by, first_review_at, pr_state, human_reviews, human_commits, steward_retries, merge_gate_decision, merge_gate_risk, merge_gate_reason
+FROM jobs
+WHERE merged_at >= CAST(?1 AS TEXT)
+  AND (CAST(?2 AS BIGINT) = 1 OR repo IN (SELECT value FROM json_each(CAST(?3 AS TEXT))))
+ORDER BY seq
+`
+
+type ListMergedJobsParams struct {
+	Since     string
+	EveryRepo int64
+	Repos     string
+}
+
+type ListMergedJobsRow struct {
+	ID                string
+	Source            string
+	Origin            string
+	Repo              string
+	Agent             string
+	State             string
+	CreatedAt         string
+	UpdatedAt         string
+	PrOpenedAt        sql.NullString
+	MergedAt          sql.NullString
+	MergedBy          string
+	FirstReviewAt     sql.NullString
+	PrState           sql.NullString
+	HumanReviews      sql.NullInt64
+	HumanCommits      sql.NullInt64
+	StewardRetries    int64
+	MergeGateDecision string
+	MergeGateRisk     string
+	MergeGateReason   string
+}
+
+// The repos are a JSON array, which counts unless every_repo is 1.
+func (q *Queries) ListMergedJobs(ctx context.Context, arg ListMergedJobsParams) ([]ListMergedJobsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listMergedJobs, arg.Since, arg.EveryRepo, arg.Repos)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListMergedJobsRow
+	for rows.Next() {
+		var i ListMergedJobsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Source,
+			&i.Origin,
+			&i.Repo,
+			&i.Agent,
+			&i.State,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.PrOpenedAt,
+			&i.MergedAt,
+			&i.MergedBy,
+			&i.FirstReviewAt,
+			&i.PrState,
+			&i.HumanReviews,
+			&i.HumanCommits,
+			&i.StewardRetries,
+			&i.MergeGateDecision,
+			&i.MergeGateRisk,
+			&i.MergeGateReason,
 		); err != nil {
 			return nil, err
 		}

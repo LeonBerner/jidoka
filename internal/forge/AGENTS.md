@@ -68,6 +68,10 @@ The port to the code hosts Jidoka works on, and its GitHub and Forgejo adapters.
   for at most five minutes, none for seconds, and a failure never, so a forge that fails leaves
   an error and not the last answer (`TestAFailingForgeGivesNoPermission`). Each replica remembers
   its own.
+- `Reads` is for showing and never for writing: its answer stands for an hour, a no too, and for two
+  while the forge fails with something that may pass (`TestReadsKeepsItsAnswerThroughAShortOutage`). On a
+  public repository it asks only whether the account exists. Callers at once share one question
+  (`TestReadsAtOnceAskOnce`).
 - `Credit` names an account by its login now and the forge's no-reply address, never the person's own.
   Forgejo shows a signed-in caller the real address, so its adapter asks for the profile without the
   token (contract case `CreditIsTheLoginNowAndNeverTheirOwnAddress`).

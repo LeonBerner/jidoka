@@ -105,7 +105,11 @@ func (a evalAPI) candidateOnDisk(request *jidokav1.StartEvalRequest) (map[string
 func (a evalAPI) GetEval(ctx context.Context, request *connect.Request[jidokav1.GetEvalRequest]) (*connect.Response[jidokav1.GetEvalResponse], error) {
 	s := a.server
 	name := strings.TrimSpace(request.Msg.Eval)
-	report, err := s.insights.Eval(ctx, name)
+	readable, err := s.readableJobRepos(ctx, "")
+	if err != nil {
+		return nil, apiError(err)
+	}
+	report, err := s.insights.Eval(ctx, name, readable)
 	if err != nil {
 		return nil, apiError(err)
 	}
@@ -137,7 +141,11 @@ func (a evalAPI) GetEval(ctx context.Context, request *connect.Request[jidokav1.
 }
 
 func (a evalAPI) ListEvals(ctx context.Context, _ *connect.Request[jidokav1.ListEvalsRequest]) (*connect.Response[jidokav1.ListEvalsResponse], error) {
-	reports, err := a.server.insights.Evals(ctx)
+	readable, err := a.server.readableJobRepos(ctx, "")
+	if err != nil {
+		return nil, apiError(err)
+	}
+	reports, err := a.server.insights.Evals(ctx, readable)
 	if err != nil {
 		return nil, apiError(err)
 	}
@@ -162,7 +170,11 @@ func (a evalAPI) CompareEvals(ctx context.Context, request *connect.Request[jido
 	if len(names) < 2 || len(names) > maxComparedEvals {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("name 2 to %d evals to compare", maxComparedEvals))
 	}
-	compared, err := a.server.insights.CompareEvals(ctx, names)
+	readable, err := a.server.readableJobRepos(ctx, "")
+	if err != nil {
+		return nil, apiError(err)
+	}
+	compared, err := a.server.insights.CompareEvals(ctx, names, readable)
 	if errors.Is(err, insights.ErrNoEval) {
 		return nil, connect.NewError(connect.CodeNotFound, err)
 	}

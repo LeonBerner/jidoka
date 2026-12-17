@@ -572,7 +572,7 @@ func TestSetPRStateReconcilesFailedAndCancelledJobs(t *testing.T) {
 		if updated.State != jobs.Done || updated.PRState != jobs.PRMerged || updated.PRStateAt == nil || !updated.PRStateAt.Equal(merged) || updated.MergedAt == nil || !updated.MergedAt.Equal(merged) || updated.Shipping != "" {
 			t.Fatalf("updated = %+v", updated)
 		}
-		landed, err := store.MergedSince(ctx, time.Time{}, "")
+		landed, err := store.MergedSince(ctx, time.Time{}, jobs.EveryRepo())
 		if err != nil || len(landed) != 1 || landed[0].HumanReviews != 2 || landed[0].FirstReviewAt == nil || !landed[0].FirstReviewAt.Equal(reviewed) {
 			t.Fatalf("merged = %+v, err = %v", landed, err)
 		}

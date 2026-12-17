@@ -22,6 +22,12 @@ The control plane's HTTP server, and the web app it embeds.
   (`TestAWriteNeedsWriteAccessOnTheForge`). `access.go` builds the one `access.Checker` from the team and
   the live config. `MergePullRequest` also asks the forge whether the base branch's rules are met
   (`rulesMet`).
+- A method that shows anything of a repository needs `READ`. It goes through `access_read.go`'s
+  helpers: `readable` and `readableJobRepos` for a list, whose set goes into the store's query, and
+  `readableJob` and `readableRun` for one, which is `NOT_FOUND` when the caller may not read it. A new
+  one needs a call in `readCalls` (`TestAReadNeedsReadAccessOnTheForge`), and a stream a case in
+  `TestStreamsShowOnlyTheJobsAPersonMayRead`
+  ([ADR 0027](../../docs/adr/0027-the-forge-decides-who-may-read-a-repositorys-jobs.md)).
 - Every method sets `(jidoka.v1.access)`, which `requireAccess` applies. A method without it is
   refused (`TestEveryMethodInTheContractStatesItsAccess`).
 - MCP has no actions of its own: a method with `(jidoka.v1.mcp_tool) = true` is a tool that runs

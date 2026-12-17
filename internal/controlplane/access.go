@@ -3,6 +3,7 @@ package controlplane
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"slices"
@@ -31,6 +32,9 @@ func newAccess(people *identity.Store, server func() *Server) *access.Checker {
 			return slices.Clone(issues.AllowedApps)
 		},
 		Refused: func(ctx context.Context, refusal *access.Refusal) { server().auditRefusal(ctx, refusal) },
+		Unread: func(repo string, err error) {
+			fmt.Fprintf(server().log, "jidoka: %s is hidden from people who are not admins, because its forge did not say who may read it: %v\n", repo, err)
+		},
 	}
 }
 

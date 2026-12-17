@@ -1772,7 +1772,7 @@ const file_jidoka_v1_setup_proto_rawDesc = "" +
 	"\rSetProjectCap\x12\x1f.jidoka.v1.SetProjectCapRequest\x1a .jidoka.v1.SetProjectCapResponse\"\b\x88\xb5\x18\x04\x98\xb5\x18\x01\x12_\n" +
 	"\x0eSetProjectHome\x12 .jidoka.v1.SetProjectHomeRequest\x1a!.jidoka.v1.SetProjectHomeResponse\"\b\x88\xb5\x18\x04\x98\xb5\x18\x01\x12\\\n" +
 	"\rRemoveProject\x12\x1f.jidoka.v1.RemoveProjectRequest\x1a .jidoka.v1.RemoveProjectResponse\"\b\x88\xb5\x18\x04\x98\xb5\x18\x01\x12h\n" +
-	"\x10ListRepositories\x12\".jidoka.v1.ListRepositoriesRequest\x1a#.jidoka.v1.ListRepositoriesResponse\"\v\x88\xb5\x18\x02\x98\xb5\x18\x01\x90\x02\x01\x12k\n" +
+	"\x10ListRepositories\x12\".jidoka.v1.ListRepositoriesRequest\x1a#.jidoka.v1.ListRepositoriesResponse\"\v\x88\xb5\x18\x02\x98\xb5\x18\x03\x90\x02\x01\x12k\n" +
 	"\x11GetGitHubSettings\x12#.jidoka.v1.GetGitHubSettingsRequest\x1a$.jidoka.v1.GetGitHubSettingsResponse\"\v\x88\xb5\x18\x04\x98\xb5\x18\x01\x90\x02\x01\x12k\n" +
 	"\x11GetLinearSettings\x12#.jidoka.v1.GetLinearSettingsRequest\x1a$.jidoka.v1.GetLinearSettingsResponse\"\v\x88\xb5\x18\x04\x98\xb5\x18\x01\x90\x02\x01B5Z3github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1b\x06proto3"
 

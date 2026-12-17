@@ -40,7 +40,7 @@ var _ forge.Forge = (*Forge)(nil)
 
 func New(options Options) *Forge {
 	f := &Forge{options: options, client: newClient(options.APIURL, options.Token)}
-	f.permissions = &forge.Permissions{Ask: f.askPermission, Fresh: permissionFresh}
+	f.permissions = &forge.Permissions{Ask: f.askPermission, Public: f.public, Exists: f.exists, ReadsPrivate: f.readsPrivate, Fresh: permissionFresh}
 	return f
 }
 

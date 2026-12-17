@@ -1,7 +1,7 @@
 // Package access decides whether the forge lets whoever a job acts for have
-// Jidoka write to a repository. Every path that makes Jidoka act asks it, and it
-// fails closed: nobody known, no linked account and no answer from the forge are
-// all refusals.
+// Jidoka write to a repository, and which repositories a person may read. Every
+// path that makes Jidoka act, or shows what it did, asks it, and it fails closed:
+// nobody known, no linked account and no answer from the forge are all a no.
 package access
 
 import (
@@ -109,6 +109,9 @@ type Checker struct {
 	Apps func(host string) []string
 	// Refused hears of each refusal, for the audit log.
 	Refused func(ctx context.Context, refusal *Refusal)
+	// Unread hears, at most once an hour for each repository, that the forge did
+	// not say who may read it, so it was hidden.
+	Unread func(repo string, err error)
 	// Now is the clock, time.Now when nil.
 	Now func() time.Time
 
@@ -288,11 +291,15 @@ func (c *Checker) refuse(ctx context.Context, request Request, refusal *Refusal)
 // first reports whether a repeated refusal has not been said for a while. A
 // forge that fails twice rarely words it alike, so the reason is left out.
 func (c *Checker) first(refusal *Refusal) bool {
+	return c.firstOf(refusal.Action, refusal.Target, refusal.Repo, refusal.Who, fmt.Sprint(refusal.Transient))
+}
+
+func (c *Checker) firstOf(what ...string) bool {
 	now := time.Now()
 	if c.Now != nil {
 		now = c.Now()
 	}
-	key := strings.Join([]string{refusal.Action, refusal.Target, refusal.Repo, refusal.Who, fmt.Sprint(refusal.Transient)}, "\x00")
+	key := strings.Join(what, "\x00")
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	for each, at := range c.said {

@@ -14,7 +14,8 @@ const slotsShownOneByOne = 4;
 
 export type RunnerState = "busy" | "online" | "offline";
 
-export type Slot = { job: RunnerJob } | { idle: number };
+// hidden is how many slots hold jobs of repositories the reader may not read.
+export type Slot = { job: RunnerJob } | { idle: number } | { hidden: number };
 
 // Each kind of fact is named for a screen reader, as runner.yaml spells it.
 export type Fact = [name: "kind" | "isolation" | "labels", value: string];
@@ -54,13 +55,19 @@ export function runnerOnline(runner: Runner, now = Date.now()) {
 // nothing to do, and offline once it stops answering.
 export function runnerState(runner: Runner, now = Date.now()): RunnerState {
   if (!runnerOnline(runner, now)) return "offline";
-  return runner.jobs.length ? "busy" : "online";
+  return heldBy(runner) ? "busy" : "online";
+}
+
+// heldBy counts the jobs the reader may not read too.
+function heldBy(runner: Runner) {
+  return runner.jobs.length + runner.hiddenJobs;
 }
 
 function slotsOf(runner: Runner): Slot[] {
-  const slots = Math.max(runner.slots || 1, runner.jobs.length);
-  const idle = slots - runner.jobs.length;
-  const held = runner.jobs.map(job => ({ job }));
+  const slots = Math.max(runner.slots || 1, heldBy(runner));
+  const idle = slots - heldBy(runner);
+  const held: Slot[] = runner.jobs.map(job => ({ job }));
+  if (runner.hiddenJobs) held.push({ hidden: runner.hiddenJobs });
   if (!idle) return held;
   if (slots > slotsShownOneByOne) return [...held, { idle }];
   return [...held, ...Array.from({ length: idle }, () => ({ idle: 1 }))];
@@ -142,7 +149,7 @@ export function blockedLine(queue: RunQueue | undefined) {
 // A runner can be removed while it is out of contact and holds no job. One
 // that asks for work again comes back.
 export function removable(runner: Runner, now = Date.now()) {
-  return !runnerOnline(runner, now) && !runner.jobs.length;
+  return !runnerOnline(runner, now) && !heldBy(runner);
 }
 
 // Waiting runs cannot start while no runner is making contact.
@@ -160,7 +167,7 @@ export function fleet(runners: Runner[], now = Date.now()) {
   return {
     online: online.length,
     slots: online.reduce((total, runner) => total + (runner.slots || 1), 0),
-    busy: online.reduce((total, runner) => total + runner.jobs.length, 0),
+    busy: online.reduce((total, runner) => total + heldBy(runner), 0),
   };
 }
 

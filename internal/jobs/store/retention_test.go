@@ -449,7 +449,7 @@ func TestRetentionPrunesBlobsAndKeepsActiveJobs(t *testing.T) {
 
 	// Dashboard metrics remain intact over the pruned period.
 	since := now.AddDate(0, 0, -60)
-	created, err := store.MovedSince(ctx, since, "")
+	created, err := store.MovedSince(ctx, since, jobs.EveryRepo())
 	if err != nil {
 		t.Fatalf("MovedSince: %v", err)
 	}

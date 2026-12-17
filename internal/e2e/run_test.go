@@ -693,7 +693,7 @@ func TestPRStewardRetriesAFailedCheckAndMerges(t *testing.T) {
 	if err != nil || got.Retried[jobs.ChecksFailed] != 1 {
 		t.Fatalf("job = %+v, err = %v", got, err)
 	}
-	stats, err := insights.New(s.store, s.runs).Stats(t.Context(), 7, "")
+	stats, err := insights.New(s.store, s.runs).Stats(t.Context(), 7, "", jobs.EveryRepo())
 	if err != nil || stats.Touches.Reruns != 0 {
 		t.Fatalf("stats.Touches = %+v, err = %v", stats.Touches, err)
 	}

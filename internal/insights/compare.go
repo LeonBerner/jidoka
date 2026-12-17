@@ -7,6 +7,8 @@ import (
 	"maps"
 	"slices"
 	"time"
+
+	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
 var ErrNoEval = errors.New("there is no eval")
@@ -70,8 +72,8 @@ type EvalsCompared struct {
 
 // CompareEvals compares the evals whose candidate snapshots are hashes, in
 // that order. It fails with ErrNoEval when one has no eval jobs.
-func (in *Insights) CompareEvals(ctx context.Context, hashes []string) (EvalsCompared, error) {
-	reports, err := in.evals(ctx, hashes)
+func (in *Insights) CompareEvals(ctx context.Context, hashes []string, readable jobs.Repos) (EvalsCompared, error) {
+	reports, err := in.evals(ctx, hashes, readable)
 	if err != nil {
 		return EvalsCompared{}, err
 	}

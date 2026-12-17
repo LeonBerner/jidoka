@@ -18,6 +18,9 @@ function SlotBox({ slot, now }: { slot: Slot; now?: number }) {
   if ("idle" in slot) return <li data-runner-slot="idle" className={cn(slotBox, "border border-border-subtle text-xs text-text-tertiary")}>
     {slot.idle === 1 ? "idle" : `${slot.idle} idle`}
   </li>;
+  if ("hidden" in slot) return <li data-runner-slot="hidden" className={cn(slotBox, "bg-(--status-running-tint) text-xs text-(--status-running-fg)")}>
+    {slot.hidden === 1 ? "1 job you cannot read" : `${slot.hidden} jobs you cannot read`}
+  </li>;
   const { job } = slot;
   return <li data-runner-slot={job.jobId} className={cn(slotBox, "bg-(--status-running-tint) text-sm text-(--status-running-fg)")}>
     <a href={jobHref(job.jobId)} className={cn("min-w-0 flex-1 truncate rounded-inner underline-offset-2 hover:underline", focusRing)}>{job.title || job.jobId}</a>
@@ -50,7 +53,7 @@ export function RunnerCard({ runner, canRemove, now }: { runner: Runner; canRemo
       <RunnerStatus state={card.state} className="ml-auto" />
     </div>
     <ul aria-label={`Slots on ${card.name}`} className="flex flex-col gap-1">
-      {card.slots.map((slot, index) => <SlotBox key={"job" in slot ? slot.job.runId : `idle-${index}`} slot={slot} now={now} />)}
+      {card.slots.map((slot, index) => <SlotBox key={"job" in slot ? slot.job.runId : `slot-${index}`} slot={slot} now={now} />)}
     </ul>
     {card.facts.length > 0 && <Facts facts={card.facts} />}
     <div className="flex min-h-(--size-element-sm) min-w-0 items-center gap-3 text-xs text-text-tertiary">

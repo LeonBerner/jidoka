@@ -122,7 +122,7 @@ func TestAnEvalComparesWhatEachJobDidInItsFirstTurn(t *testing.T) {
 	startedAt := c.at
 	c.run(t, replay.ID, 4*time.Minute, 300, dollars(0.5), &runnerv1.Change{BaseSHA: evalBase, Files: 1, Additions: 10}, jobstest.EndedAs(jobs.Failed))
 
-	report, err := c.store.insights.Eval(t.Context(), "hash-1")
+	report, err := c.store.insights.Eval(t.Context(), "hash-1", jobs.EveryRepo())
 	if err != nil || report.Hash != "hash-1" || len(report.Rows) != 1 || report.Ended != 1 || report.StartedBy != "bob" || !report.StartedAt.Equal(startedAt) {
 		t.Fatalf("report = %+v, err = %v", report, err)
 	}
@@ -138,7 +138,7 @@ func TestAnEvalComparesWhatEachJobDidInItsFirstTurn(t *testing.T) {
 		t.Fatalf("eval = %+v", got)
 	}
 
-	if empty, err := c.store.insights.Eval(t.Context(), "hash-none"); err != nil || len(empty.Rows) != 0 || empty.Hash != "hash-none" {
+	if empty, err := c.store.insights.Eval(t.Context(), "hash-none", jobs.EveryRepo()); err != nil || len(empty.Rows) != 0 || empty.Hash != "hash-none" {
 		t.Fatalf("an eval with no jobs = %+v, %v", empty, err)
 	}
 }
@@ -157,7 +157,7 @@ func TestAnEvalAddsUpOnlyThePairsWhoseEvalJobEnded(t *testing.T) {
 		jobstest.RunEnd{State: jobs.PRReady, PRNumber: 8, Shipping: `{"head":"sha"}`, MergeGate: &allowed}.Ended())
 	c.start(t, c.replay(t, "hash-1", slow).ID)
 
-	report, err := c.store.insights.Eval(t.Context(), "hash-1")
+	report, err := c.store.insights.Eval(t.Context(), "hash-1", jobs.EveryRepo())
 	if err != nil || len(report.Rows) != 3 || report.Ended != 2 {
 		t.Fatalf("report = %+v, err = %v, want 3 pairs, 2 ended", report, err)
 	}
@@ -189,7 +189,7 @@ func TestAnEvalCountsEachJobOnceAndEachTrialThatEnded(t *testing.T) {
 	thirdOfDone := c.trial(t, "hash-1", done, 3)
 	c.start(t, thirdOfDone.ID)
 
-	report, err := c.store.insights.Eval(t.Context(), "hash-1")
+	report, err := c.store.insights.Eval(t.Context(), "hash-1", jobs.EveryRepo())
 	if err != nil || report.Ended != 3 {
 		t.Fatalf("report = %+v, err = %v, want 3 eval jobs ended", report, err)
 	}
@@ -219,7 +219,7 @@ func TestEvalsListTheNewestFirstWithTheirTotals(t *testing.T) {
 	c.run(t, c.replay(t, "hash-old", original).ID, 3*time.Minute, 50, nil, nil, jobstest.EndedAs(jobs.Done))
 	c.replay(t, "hash-new", original)
 
-	evals, err := c.store.insights.Evals(t.Context())
+	evals, err := c.store.insights.Evals(t.Context(), jobs.EveryRepo())
 	if err != nil || len(evals) != 2 {
 		t.Fatalf("evals = %+v, err = %v", evals, err)
 	}
@@ -234,7 +234,7 @@ func TestEvalsListTheNewestFirstWithTheirTotals(t *testing.T) {
 
 func TestNoEvalsListNone(t *testing.T) {
 	store := openStore(t)
-	if evals, err := store.insights.Evals(t.Context()); err != nil || len(evals) != 0 {
+	if evals, err := store.insights.Evals(t.Context(), jobs.EveryRepo()); err != nil || len(evals) != 0 {
 		t.Fatalf("evals = %+v, err = %v", evals, err)
 	}
 }
@@ -264,7 +264,7 @@ func TestHeldOutTestsCountEveryEvalJobOfAJobThatHasThem(t *testing.T) {
 	c.judged(t, c.trial(t, "b", untested, 1).ID, nil, ready)
 	c.judged(t, c.trial(t, "b", untested, 2).ID, nil, ready)
 
-	report, err := c.store.insights.Eval(t.Context(), "a")
+	report, err := c.store.insights.Eval(t.Context(), "a", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -279,7 +279,7 @@ func TestHeldOutTestsCountEveryEvalJobOfAJobThatHasThem(t *testing.T) {
 		t.Fatalf("candidate = %+v, live = %+v; want 1 of the 2 eval jobs of %s passed", report.Candidate, report.Live, tested.ID)
 	}
 
-	compared, err := c.store.insights.CompareEvals(t.Context(), []string{"a", "b"})
+	compared, err := c.store.insights.CompareEvals(t.Context(), []string{"a", "b"}, jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}

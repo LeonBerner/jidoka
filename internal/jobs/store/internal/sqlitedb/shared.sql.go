@@ -1096,33 +1096,6 @@ func (q *Queries) ListJobEventsAfter(ctx context.Context, arg ListJobEventsAfter
 	return items, nil
 }
 
-const listJobOrigins = `-- name: ListJobOrigins :many
-SELECT DISTINCT origin FROM jobs WHERE origin <> '' AND (CAST(?1 AS TEXT) = '' OR repo = ?1) ORDER BY origin
-`
-
-func (q *Queries) ListJobOrigins(ctx context.Context, repo string) ([]string, error) {
-	rows, err := q.db.QueryContext(ctx, listJobOrigins, repo)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []string
-	for rows.Next() {
-		var origin string
-		if err := rows.Scan(&origin); err != nil {
-			return nil, err
-		}
-		items = append(items, origin)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listJobOutbox = `-- name: ListJobOutbox :many
 SELECT id, job_id, kind, "key", payload, created_at, next_attempt_at, attempts, last_error, delivered_at FROM outbox WHERE job_id = ?1 ORDER BY id
 `
@@ -1287,86 +1260,6 @@ func (q *Queries) ListJobsInState(ctx context.Context, state string) ([]Job, err
 	return items, nil
 }
 
-const listJobsMovedSince = `-- name: ListJobsMovedSince :many
-SELECT id, source, origin, repo, agent, state, created_at, updated_at, pr_opened_at, merged_at, merged_by, first_review_at, pr_state, human_reviews, human_commits, steward_retries, merge_gate_decision, merge_gate_risk, merge_gate_reason
-FROM jobs
-WHERE (created_at >= CAST(?1 AS TEXT) OR updated_at >= CAST(?1 AS TEXT)
-    OR pr_opened_at >= CAST(?1 AS TEXT) OR merged_at >= CAST(?1 AS TEXT))
-  AND (CAST(?2 AS TEXT) = '' OR repo = ?2)
-ORDER BY seq
-`
-
-type ListJobsMovedSinceParams struct {
-	Since string
-	Repo  string
-}
-
-type ListJobsMovedSinceRow struct {
-	ID                string
-	Source            string
-	Origin            string
-	Repo              string
-	Agent             string
-	State             string
-	CreatedAt         string
-	UpdatedAt         string
-	PrOpenedAt        sql.NullString
-	MergedAt          sql.NullString
-	MergedBy          string
-	FirstReviewAt     sql.NullString
-	PrState           sql.NullString
-	HumanReviews      sql.NullInt64
-	HumanCommits      sql.NullInt64
-	StewardRetries    int64
-	MergeGateDecision string
-	MergeGateRisk     string
-	MergeGateReason   string
-}
-
-// An empty repo matches all.
-func (q *Queries) ListJobsMovedSince(ctx context.Context, arg ListJobsMovedSinceParams) ([]ListJobsMovedSinceRow, error) {
-	rows, err := q.db.QueryContext(ctx, listJobsMovedSince, arg.Since, arg.Repo)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListJobsMovedSinceRow
-	for rows.Next() {
-		var i ListJobsMovedSinceRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Source,
-			&i.Origin,
-			&i.Repo,
-			&i.Agent,
-			&i.State,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.PrOpenedAt,
-			&i.MergedAt,
-			&i.MergedBy,
-			&i.FirstReviewAt,
-			&i.PrState,
-			&i.HumanReviews,
-			&i.HumanCommits,
-			&i.StewardRetries,
-			&i.MergeGateDecision,
-			&i.MergeGateRisk,
-			&i.MergeGateReason,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listJobsWithEvents = `-- name: ListJobsWithEvents :many
 SELECT DISTINCT job_id FROM job_events ORDER BY job_id
 `
@@ -1412,85 +1305,6 @@ func (q *Queries) ListKeptSnapshots(ctx context.Context) ([]string, error) {
 			return nil, err
 		}
 		items = append(items, factory_snapshot)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listMergedJobs = `-- name: ListMergedJobs :many
-SELECT id, source, origin, repo, agent, state, created_at, updated_at, pr_opened_at, merged_at, merged_by, first_review_at, pr_state, human_reviews, human_commits, steward_retries, merge_gate_decision, merge_gate_risk, merge_gate_reason
-FROM jobs
-WHERE merged_at >= CAST(?1 AS TEXT)
-  AND (CAST(?2 AS TEXT) = '' OR repo = ?2)
-ORDER BY seq
-`
-
-type ListMergedJobsParams struct {
-	Since string
-	Repo  string
-}
-
-type ListMergedJobsRow struct {
-	ID                string
-	Source            string
-	Origin            string
-	Repo              string
-	Agent             string
-	State             string
-	CreatedAt         string
-	UpdatedAt         string
-	PrOpenedAt        sql.NullString
-	MergedAt          sql.NullString
-	MergedBy          string
-	FirstReviewAt     sql.NullString
-	PrState           sql.NullString
-	HumanReviews      sql.NullInt64
-	HumanCommits      sql.NullInt64
-	StewardRetries    int64
-	MergeGateDecision string
-	MergeGateRisk     string
-	MergeGateReason   string
-}
-
-// An empty repo matches all.
-func (q *Queries) ListMergedJobs(ctx context.Context, arg ListMergedJobsParams) ([]ListMergedJobsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listMergedJobs, arg.Since, arg.Repo)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListMergedJobsRow
-	for rows.Next() {
-		var i ListMergedJobsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Source,
-			&i.Origin,
-			&i.Repo,
-			&i.Agent,
-			&i.State,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.PrOpenedAt,
-			&i.MergedAt,
-			&i.MergedBy,
-			&i.FirstReviewAt,
-			&i.PrState,
-			&i.HumanReviews,
-			&i.HumanCommits,
-			&i.StewardRetries,
-			&i.MergeGateDecision,
-			&i.MergeGateRisk,
-			&i.MergeGateReason,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

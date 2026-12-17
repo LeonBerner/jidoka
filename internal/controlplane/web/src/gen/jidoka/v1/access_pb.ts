@@ -11,7 +11,7 @@ import { file_google_protobuf_descriptor } from "@bufbuild/protobuf/wkt";
  * Describes the file jidoka/v1/access.proto.
  */
 export const file_jidoka_v1_access: GenFile = /*@__PURE__*/
-  fileDesc("ChZqaWRva2EvdjEvYWNjZXNzLnByb3RvEglqaWRva2EudjEqZgoGQWNjZXNzEhYKEkFDQ0VTU19VTlNQRUNJRklFRBAAEhEKDUFDQ0VTU19QVUJMSUMQARIPCgtBQ0NFU1NfUkVBRBACEg4KCkFDQ0VTU19SVU4QAxIQCgxBQ0NFU1NfQURNSU4QBCpwCg9Gb3JnZVBlcm1pc3Npb24SIAocRk9SR0VfUEVSTUlTU0lPTl9VTlNQRUNJRklFRBAAEh8KG0ZPUkdFX1BFUk1JU1NJT05fTk9UX05FRURFRBABEhoKFkZPUkdFX1BFUk1JU1NJT05fV1JJVEUQAjpLCgZhY2Nlc3MSHi5nb29nbGUucHJvdG9idWYuTWV0aG9kT3B0aW9ucxjRhgMgASgOMhEuamlkb2thLnYxLkFjY2Vzc1IGYWNjZXNzOmcKEGZvcmdlX3Blcm1pc3Npb24SHi5nb29nbGUucHJvdG9idWYuTWV0aG9kT3B0aW9ucxjThgMgASgOMhouamlkb2thLnYxLkZvcmdlUGVybWlzc2lvblIPZm9yZ2VQZXJtaXNzaW9uQjVaM2dpdGh1Yi5jb20vTGVvbkJlcm5lci9qaWRva2EvYXBpL2ppZG9rYS92MTtqaWRva2F2MWIGcHJvdG8z", [file_google_protobuf_descriptor]);
+  fileDesc("ChZqaWRva2EvdjEvYWNjZXNzLnByb3RvEglqaWRva2EudjEqZgoGQWNjZXNzEhYKEkFDQ0VTU19VTlNQRUNJRklFRBAAEhEKDUFDQ0VTU19QVUJMSUMQARIPCgtBQ0NFU1NfUkVBRBACEg4KCkFDQ0VTU19SVU4QAxIQCgxBQ0NFU1NfQURNSU4QBCqLAQoPRm9yZ2VQZXJtaXNzaW9uEiAKHEZPUkdFX1BFUk1JU1NJT05fVU5TUEVDSUZJRUQQABIfChtGT1JHRV9QRVJNSVNTSU9OX05PVF9ORUVERUQQARIaChZGT1JHRV9QRVJNSVNTSU9OX1dSSVRFEAISGQoVRk9SR0VfUEVSTUlTU0lPTl9SRUFEEAM6SwoGYWNjZXNzEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMY0YYDIAEoDjIRLmppZG9rYS52MS5BY2Nlc3NSBmFjY2VzczpnChBmb3JnZV9wZXJtaXNzaW9uEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMY04YDIAEoDjIaLmppZG9rYS52MS5Gb3JnZVBlcm1pc3Npb25SD2ZvcmdlUGVybWlzc2lvbkI1WjNnaXRodWIuY29tL0xlb25CZXJuZXIvamlkb2thL2FwaS9qaWRva2EvdjE7amlkb2thdjFiBnByb3RvMw", [file_google_protobuf_descriptor]);
 
 /**
  * Access is the least access a caller needs to call a method. Every method in
@@ -66,7 +66,7 @@ export const AccessSchema: GenEnum<Access> = /*@__PURE__*/
 
 /**
  * ForgePermission is what a method needs its caller to have on the forge, beside
- * Access, for the repository it makes Jidoka act in. Every method in the API
+ * Access, for the repository it makes Jidoka act in or tells them about. Every method in the API
  * states one. Jidoka's admins and a token made on the host are not checked.
  *
  * @generated from enum jidoka.v1.ForgePermission
@@ -82,7 +82,7 @@ export enum ForgePermission {
 
   /**
    * FORGE_PERMISSION_NOT_NEEDED is for a method that makes Jidoka do nothing on a
-   * forge.
+   * forge and tells nothing of a repository, or that only an admin may call.
    *
    * @generated from enum value: FORGE_PERMISSION_NOT_NEEDED = 1;
    */
@@ -96,6 +96,16 @@ export enum ForgePermission {
    * @generated from enum value: FORGE_PERMISSION_WRITE = 2;
    */
   WRITE = 2,
+
+  /**
+   * FORGE_PERMISSION_READ needs an account that may read the repository, linked
+   * to the caller. What is of another repository is left out of lists, counts
+   * and figures, and asking for it by ID or name fails with NOT_FOUND. Asking
+   * for it fails with UNAVAILABLE when the forge has not answered.
+   *
+   * @generated from enum value: FORGE_PERMISSION_READ = 3;
+   */
+  READ = 3,
 }
 
 /**

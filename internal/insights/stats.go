@@ -233,28 +233,34 @@ func countJob(counts *JobCounts, state jobs.State) {
 }
 
 // Stats covers the last days days, today included. A non-empty repo restricts every figure (except
-// Repositories) to that repository.
-func (in *Insights) Stats(ctx context.Context, days int, repo string) (Stats, error) {
+// Repositories) to that repository. No figure counts, and nothing names, a repository
+// that is not readable.
+func (in *Insights) Stats(ctx context.Context, days int, repo string, readable jobs.Repos) (Stats, error) {
 	now := in.now().UTC()
 	b := newBuilder(now, days, repo)
 	repositories, err := in.jobs.Repos(ctx)
 	if err != nil {
 		return Stats{}, err
 	}
-	b.stats.Repositories = append(b.stats.Repositories, repositories...)
+	for _, name := range repositories {
+		if readable.Has(name) {
+			b.stats.Repositories = append(b.stats.Repositories, name)
+		}
+	}
+	repos := readable.In(repo)
 
 	// The month so far may start before the days the dashboard shows, or after.
 	since := b.first
 	if b.monthStart.Before(since) {
 		since = b.monthStart
 	}
-	if b.moved, err = in.jobs.MovedSince(ctx, since, repo); err != nil {
+	if b.moved, err = in.jobs.MovedSince(ctx, since, repos); err != nil {
 		return Stats{}, err
 	}
 	if b.ended, err = in.runs.Ended(ctx, since); err != nil {
 		return Stats{}, err
 	}
-	if b.owners, err = in.ownersOf(ctx, b.ended, repo); err != nil {
+	if b.owners, err = in.ownersOf(ctx, b.ended, repos); err != nil {
 		return Stats{}, err
 	}
 	if b.touches, err = in.touchesOf(ctx, b.touchedJobs()); err != nil {
@@ -280,8 +286,8 @@ func (in *Insights) Stats(ctx context.Context, days int, repo string) (Stats, er
 }
 
 // ownersOf returns the facts of the job of each ended run, by job ID. A job
-// that is not in repo, or no longer exists, is left out, and so are its runs.
-func (in *Insights) ownersOf(ctx context.Context, ended []runstore.EndedRun, repo string) (map[string]jobstore.Facts, error) {
+// that is not in repos, or no longer exists, is left out, and so are its runs.
+func (in *Insights) ownersOf(ctx context.Context, ended []runstore.EndedRun, repos jobs.Repos) (map[string]jobstore.Facts, error) {
 	seen := map[string]bool{}
 	ids := []string{}
 	for _, run := range ended {
@@ -290,7 +296,7 @@ func (in *Insights) ownersOf(ctx context.Context, ended []runstore.EndedRun, rep
 			ids = append(ids, run.JobID)
 		}
 	}
-	facts, err := in.jobs.FactsOf(ctx, ids, repo)
+	facts, err := in.jobs.FactsOf(ctx, ids, repos)
 	if err != nil {
 		return nil, err
 	}

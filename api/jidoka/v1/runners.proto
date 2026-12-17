@@ -15,7 +15,7 @@ service RunnerService {
   rpc ListRunners(ListRunnersRequest) returns (ListRunnersResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (jidoka.v1.access) = ACCESS_READ;
-    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_READ;
   }
 
   // RemoveRunner forgets a runner that is offline and holds no running job, so a
@@ -64,11 +64,14 @@ message Runner {
   // last_contact is when the runner last asked for work or sent a heartbeat. A
   // runner that has not made contact for 90 seconds is offline.
   google.protobuf.Timestamp last_contact = 7;
-  // jobs are the runs the runner holds now.
+  // jobs are the runs the runner holds now, but for those in hidden_jobs.
   repeated RunnerJob jobs = 8;
   // isolation is how strongly the runner keeps a run from its host. It takes
   // only runs whose pipeline needs no stronger isolation.
   Isolation isolation = 9;
+  // hidden_jobs is how many more runs the runner holds, of jobs in repositories
+  // the caller may not read.
+  int32 hidden_jobs = 10;
 }
 
 // Isolation is how strongly a runner keeps a run from the machine it runs on,

@@ -127,7 +127,7 @@ func TestAControlPlaneAutoMergeRecordsHumanReviews(t *testing.T) {
 	fakeForge(e).SetReviews("owner/repo", 42, reviewsAt(reviewed)...)
 	pull.Checks = []forge.Check{{Name: "test", State: forge.CheckPass}}
 	checkPRs(t, e)
-	stats, err := insights.New(e.Store, e.Runs).Stats(t.Context(), 7, "")
+	stats, err := insights.New(e.Store, e.Runs).Stats(t.Context(), 7, "", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -543,7 +543,7 @@ func TestPRStewardRequeuesFailedCheckAndMergesWithoutCountingHumanReruns(t *test
 	if final.State != jobs.Done || final.PRState != jobs.PRMerged || len(pull.Merged) != 1 || pull.Merged[0] != "sha2" {
 		t.Fatalf("final = %+v, merged = %v", final, pull.Merged)
 	}
-	stats, err := insights.New(e.Store, e.Runs).Stats(t.Context(), 7, "")
+	stats, err := insights.New(e.Store, e.Runs).Stats(t.Context(), 7, "", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}

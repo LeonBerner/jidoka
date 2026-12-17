@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -97,6 +98,9 @@ func (a automationAPI) DeleteAutomation(ctx context.Context, request *connect.Re
 	s, name := a.server, request.Msg.GetName()
 	if s.schedule.HasFileAutomation(name) {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("automations defined in factory/automations/ cannot be deleted here"))
+	}
+	if _, err := s.automationMessage(ctx, name); err != nil {
+		return nil, automationError(err, name)
 	}
 	removed, err := s.factoryStore.DeleteAutomation(ctx, name)
 	if err != nil {
@@ -311,8 +315,22 @@ func (s *Server) runOverrides(ctx context.Context, msg *jidokav1.RunAutomationRe
 	return overrides, nil
 }
 
+// automationMessages leaves out the automations of repositories the caller may not
+// read.
 func (s *Server) automationMessages(ctx context.Context) ([]*jidokav1.Automation, error) {
 	statuses, err := s.schedule.Status(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var repos []string
+	for _, status := range statuses {
+		repos = append(repos, status.Repo)
+		if status.LastJob != nil {
+			repos = append(repos, status.LastJob.Job.Repo)
+		}
+	}
+	slices.Sort(repos)
+	readable, err := s.readable(ctx, slices.Compact(repos))
 	if err != nil {
 		return nil, err
 	}
@@ -332,6 +350,9 @@ func (s *Server) automationMessages(ctx context.Context) ([]*jidokav1.Automation
 	loaded := s.state().factory
 	automations := make([]*jidokav1.Automation, 0, len(statuses))
 	for _, status := range statuses {
+		if !readable.Has(status.Repo) {
+			continue
+		}
 		automation := &jidokav1.Automation{
 			Name: status.Name,
 			Spec: &jidokav1.AutomationSpec{
@@ -351,7 +372,8 @@ func (s *Server) automationMessages(ctx context.Context) ([]*jidokav1.Automation
 			CreatedBy: logins[status.CreatedBy],
 			Paused:    status.Paused,
 		}
-		if last := status.LastJob; last != nil {
+		// The automation may have moved here from a repository they may not read.
+		if last := status.LastJob; last != nil && readable.Has(last.Job.Repo) {
 			job := s.jobMessage(last.Job, jobStateOf(last.Job.State, running[last.ID]), effectiveRunsOnFrom(loaded, last.Job), members)
 			automation.LastJob = &jidokav1.LastJob{Job: job, Outcome: last.Outcome}
 		}

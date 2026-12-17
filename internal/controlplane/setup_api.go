@@ -145,6 +145,11 @@ func (a setupAPI) ListRepositories(ctx context.Context, _ *connect.Request[jidok
 	if err != nil {
 		return nil, apiError(err)
 	}
+	readable, err := a.server.readable(ctx, repositories)
+	if err != nil {
+		return nil, apiError(err)
+	}
+	repositories = slices.DeleteFunc(repositories, func(repo string) bool { return !readable.Has(repo) })
 	return connect.NewResponse(&jidokav1.ListRepositoriesResponse{Repositories: repositories}), nil
 }
 

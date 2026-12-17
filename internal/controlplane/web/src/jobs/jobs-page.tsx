@@ -124,7 +124,7 @@ export function JobsPage({ runners = [], role = UserRole.ADMIN, me }: JobsPagePr
   if (reply.total === 0 && jobs.length === 0) return <div data-page="jobs" className="flex min-w-0 flex-col gap-6 px-4 pt-6 pb-12 md:px-8">
     <h1 className="text-lg font-medium text-balance">Jobs</h1>
     {error && <ErrorBanner message={error} onRetry={retry} retrying={retrying} />}
-    <JobsEmpty canRun={canRun} />
+    <JobsEmpty canRun={canRun} seesAll={role === UserRole.ADMIN} />
   </div>;
 
   const ended = Math.min(reply.doneLimit ?? kept.ended, reply.doneTotal ?? 0);

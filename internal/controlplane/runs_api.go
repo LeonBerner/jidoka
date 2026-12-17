@@ -31,8 +31,8 @@ func (a runAPI) ListRunEvents(ctx context.Context, request *connect.Request[jido
 	if after < 0 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("after_cursor must not be negative"))
 	}
-	if _, err := s.runs.Get(ctx, id); err != nil {
-		return nil, lookupError("run", id, err)
+	if _, err := s.readableRun(ctx, id); err != nil {
+		return nil, err
 	}
 	page, err := s.runs.Events(ctx, id, after)
 	if err != nil {
@@ -62,9 +62,9 @@ func (a runAPI) GetRunOutput(ctx context.Context, request *connect.Request[jidok
 	if budget < 1 || budget > maxOutputBytes {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("max_bytes must be from 1 to %d, or 0 for the default", maxOutputBytes))
 	}
-	run, err := s.runs.Get(ctx, msg.GetRunId())
+	run, err := s.readableRun(ctx, msg.GetRunId())
 	if err != nil {
-		return nil, lookupError("run", msg.GetRunId(), err)
+		return nil, err
 	}
 	step, err := s.runs.StepAt(ctx, run.ID, after)
 	if err != nil {
@@ -175,9 +175,9 @@ func outputText(event runnerv1.RunEvent) string {
 
 func (a runAPI) GetRunPatch(ctx context.Context, request *connect.Request[jidokav1.GetRunPatchRequest]) (*connect.Response[jidokav1.GetRunPatchResponse], error) {
 	s := a.server
-	run, err := s.runs.Get(ctx, request.Msg.GetRunId())
+	run, err := s.readableRun(ctx, request.Msg.GetRunId())
 	if err != nil {
-		return nil, lookupError("run", request.Msg.GetRunId(), err)
+		return nil, err
 	}
 	patch, err := s.runs.Patch(ctx, run.ID)
 	if err != nil {

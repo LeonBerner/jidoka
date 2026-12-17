@@ -45,14 +45,14 @@ service EvalService {
   rpc GetEval(GetEvalRequest) returns (GetEvalResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (jidoka.v1.access) = ACCESS_READ;
-    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_READ;
   }
 
   // ListEvals lists the newest 20 evals, newest first, with no paging.
   rpc ListEvals(ListEvalsRequest) returns (ListEvalsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (jidoka.v1.access) = ACCESS_READ;
-    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_READ;
   }
 
   // CompareEvals sets evals side by side over the jobs every one of them
@@ -68,7 +68,7 @@ service EvalService {
   rpc CompareEvals(CompareEvalsRequest) returns (CompareEvalsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (jidoka.v1.access) = ACCESS_READ;
-    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_READ;
   }
 }
 

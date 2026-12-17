@@ -256,6 +256,7 @@ test("before the first job, the list draws its conveyor, says where jobs come fr
     await eventually(() => query('[data-slot="empty-state"] [data-hairline="line"] svg'));
     expect(query('[data-slot="empty-state"]').textContent).toMatch(/POST \/jidoka\/run/);
     expect(Boolean(document.querySelector('[data-slot="empty-state"] a[href="#/new"]')), `${role} may start a job`).toBe(role !== UserRole.VIEWER);
+    expect(query('[data-slot="empty-state"]').textContent.includes("your own forge account may read"), `${role} may have jobs hidden`).toBe(role !== UserRole.ADMIN);
     await unmount();
   }
 });

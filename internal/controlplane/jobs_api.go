@@ -84,6 +84,9 @@ func (a jobAPI) CreateJob(ctx context.Context, request *connect.Request[jidokav1
 	}
 	if created {
 		s.auditAPI(ctx, request, "job.started", record.ID)
+	} else if _, err := s.readableJob(ctx, record.ID); err != nil {
+		// The key is another job's, which may be in another repository.
+		return nil, err
 	}
 	job, err := s.jobFor(ctx, record)
 	if err != nil {
@@ -126,17 +129,20 @@ func (a jobAPI) ListJobs(ctx context.Context, request *connect.Request[jidokav1.
 	if msg.Offset < 0 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("offset must not be negative"))
 	}
+	readable, err := s.readableJobRepos(ctx, msg.Repository)
+	if err != nil {
+		return nil, apiError(err)
+	}
 	var page jobstore.JobPage
-	var err error
 	if msg.View == jidokav1.JobListView_JOB_LIST_VIEW_BOARD {
 		doneLimit := int(msg.DoneLimit)
 		if doneLimit == 0 {
 			doneLimit = jobstore.DefaultBoardDoneLimit
 		}
-		page, err = s.store.ListBoardJobs(ctx, filter, doneLimit)
+		page, err = s.store.ListBoardJobs(ctx, filter, readable, doneLimit)
 	} else {
 		filter.Limit, filter.Offset = int(msg.Limit), int(msg.Offset)
-		page, err = s.store.ListJobsPage(ctx, filter)
+		page, err = s.store.ListJobsPage(ctx, filter, readable)
 	}
 	if err != nil {
 		return nil, apiError(err)
@@ -181,9 +187,9 @@ func (a jobAPI) ListJobs(ctx context.Context, request *connect.Request[jidokav1.
 func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.GetJobRequest]) (*connect.Response[jidokav1.GetJobResponse], error) {
 	s := a.server
 	id := request.Msg.GetJobId()
-	record, err := s.store.Job(ctx, id)
+	record, err := s.readableJob(ctx, id)
 	if err != nil {
-		return nil, lookupError("job", id, err)
+		return nil, err
 	}
 	entries, err := s.store.Entries(ctx, id)
 	if err != nil {
@@ -271,6 +277,9 @@ func queueWait(wait engine.Wait) *jidokav1.QueueWait {
 func (a jobAPI) CancelJob(ctx context.Context, request *connect.Request[jidokav1.CancelJobRequest]) (*connect.Response[jidokav1.CancelJobResponse], error) {
 	s := a.server
 	caller, _ := principalFromContext(ctx)
+	if _, err := s.readableJob(ctx, request.Msg.GetJobId()); err != nil {
+		return nil, err
+	}
 	record, err := s.orchestrator.Cancel(ctx, request.Msg.GetJobId(), caller.Name)
 	if err != nil {
 		return nil, lookupError("job", request.Msg.GetJobId(), err)

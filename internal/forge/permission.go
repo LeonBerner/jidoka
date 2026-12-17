@@ -26,6 +26,17 @@ const (
 	// maxNoneAge is how long PermissionNone stands, so someone who was just
 	// given access is not kept out.
 	maxNoneAge = 5 * time.Second
+	// readFresh is how long Reads goes by an answer, a no too, which bounds
+	// what reading costs: one question an hour for each account and private
+	// repository.
+	readFresh = time.Hour
+	// maxReadAge is how long Reads goes by an answer while the forge gives no
+	// new one.
+	maxReadAge = 2 * time.Hour
+	// readRetry is how long Reads waits before it asks a failing forge again.
+	readRetry = time.Minute
+	// readTimeout is how long Reads waits for one answer.
+	readTimeout = 10 * time.Second
 )
 
 type PermissionAnswer struct {
@@ -45,6 +56,14 @@ type Permissions struct {
 	// Ask reads the permission of the account with account.ID, whatever its
 	// login is now. etag is empty, or one Ask gave.
 	Ask func(ctx context.Context, repo RepoRef, account Account, etag string) (PermissionAnswer, error)
+	// Public reports whether anyone may read repo.
+	Public func(ctx context.Context, repo RepoRef) (bool, error)
+	// Exists reports whether the forge has the account with that ID, asked with
+	// the credentials for repo.
+	Exists func(ctx context.Context, repo RepoRef, id string) (bool, error)
+	// ReadsPrivate reports whether account may read repo, which is not public.
+	// Nil asks Ask, with the ETag of its last answer.
+	ReadsPrivate func(ctx context.Context, repo RepoRef, account Account) (bool, error)
 	// Fresh is how long an answer stands before the forge is asked again, at
 	// most maxPermissionAge.
 	Fresh time.Duration
@@ -53,6 +72,8 @@ type Permissions struct {
 
 	mu    sync.Mutex
 	known map[string]knownPermission
+
+	public, exists, reads readAnswers
 }
 
 type knownPermission struct {
@@ -68,11 +89,7 @@ func (p *Permissions) Of(ctx context.Context, repo RepoRef, account Account) (Pe
 	if !ValidAccountID(account.ID) {
 		return PermissionNone, nil
 	}
-	now := time.Now
-	if p.Now != nil {
-		now = p.Now
-	}
-	key, asked := repo.String()+" "+account.ID, now()
+	key, asked := repo.String()+" "+account.ID, p.now()
 	p.mu.Lock()
 	known := p.known[key]
 	p.mu.Unlock()
@@ -87,6 +104,17 @@ func (p *Permissions) Of(ctx context.Context, repo RepoRef, account Account) (Pe
 	if asked.Sub(known.read) < maxPermissionAge && known.answer.ETag != "" {
 		etag, account.Login = known.answer.ETag, known.answer.Login
 	}
+	may, err := p.ask(ctx, repo, account, key, known, etag, asked)
+	if err == nil {
+		// Whoever was just found to write a repository must see what they do there.
+		p.reads.learn(key, may != PermissionNone, asked)
+	}
+	return may, err
+}
+
+// ask asks the forge, with known's ETag when etag is set, and remembers the
+// answer.
+func (p *Permissions) ask(ctx context.Context, repo RepoRef, account Account, key string, known knownPermission, etag string, asked time.Time) (Permission, error) {
 	answer, err := p.Ask(ctx, repo, account, etag)
 	if err != nil {
 		return "", err
@@ -105,6 +133,46 @@ func (p *Permissions) Of(ctx context.Context, repo RepoRef, account Account) (Pe
 	return known.answer.Permission, nil
 }
 
+func (p *Permissions) now() time.Time {
+	if p.Now != nil {
+		return p.Now()
+	}
+	return time.Now()
+}
+
+// Reads reports whether account may read repo, by an answer at most readFresh
+// old. While the forge cannot answer, the last one stands until it is
+// maxReadAge old. An error means there is none to go by.
+//
+// Anyone the forge has may read a public repository, so it asks about each
+// account only on a private one.
+func (p *Permissions) Reads(ctx context.Context, repo RepoRef, account Account) (bool, error) {
+	if !ValidAccountID(account.ID) {
+		return false, nil
+	}
+	public, err := p.public.get(ctx, repo.String(), p.now, func(ctx context.Context) (bool, error) { return p.Public(ctx, repo) })
+	if err != nil {
+		return false, err
+	}
+	if public {
+		return p.exists.get(ctx, account.ID, p.now, func(ctx context.Context) (bool, error) { return p.Exists(ctx, repo, account.ID) })
+	}
+	key := repo.String() + " " + account.ID
+	return p.reads.get(ctx, key, p.now, func(ctx context.Context) (bool, error) {
+		if p.ReadsPrivate != nil {
+			return p.ReadsPrivate(ctx, repo, account)
+		}
+		p.mu.Lock()
+		known := p.known[key]
+		p.mu.Unlock()
+		if known.answer.ETag != "" {
+			account.Login = known.answer.Login
+		}
+		may, err := p.ask(ctx, repo, account, key, known, known.answer.ETag, p.now())
+		return err == nil && may != PermissionNone, err
+	})
+}
+
 func (p *Permissions) remember(key string, found knownPermission) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -112,7 +180,8 @@ func (p *Permissions) remember(key string, found knownPermission) {
 		p.known = map[string]knownPermission{}
 	}
 	for each, held := range p.known {
-		if found.checked.Sub(held.checked) >= maxPermissionAge {
+		// Reads sends an older answer's ETag.
+		if found.checked.Sub(held.checked) >= maxReadAge {
 			delete(p.known, each)
 		}
 	}

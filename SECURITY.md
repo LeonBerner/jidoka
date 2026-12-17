@@ -28,14 +28,28 @@ protect something, it says so.
 | --- | --- | --- |
 | Admin | Everything a member can, plus settings, projects, tokens, the team, runners, evals and deleting jobs | Take runs |
 | Member | Everything a viewer can, plus cancel jobs. In a repository their own forge account may write to: start, rerun and reply to jobs, decide gates, merge held pull requests and save automations | Change settings, tokens or the team. Have Jidoka write where they may not |
-| Viewer | Read every job of every project: its prompt, its runs' output and events, and the patch each run saved. Also insights, runners, pipelines and automations | Start, stop or decide anything. Read settings, tokens or the team |
+| Viewer | In a repository their own forge account may read: read its jobs, with their prompts, output, events and saved patches, and its insights and automations. Also runners and pipelines | Start, stop or decide anything. Read settings, tokens or the team. Read what is of another repository |
 | Runner token | Take runs it matches and report on the runs it holds | Anything a person can do |
 | Anyone who can write on a tracker or forge | Write issue text, comments and files that a step's agent reads | Start a job or reply to one, unless they are a team member who may write to the repository or, on Linear, in `linear.allowed_users` |
 
-Reading has no access per project. Every signed-in person sees every project's jobs. A viewer
-reads everything a step printed, with the secrets in [What a step holds](#what-a-step-holds)
-masked, and every line of code a run wrote. Make someone a viewer only if they may read every
-repository the deployment works on.
+**Nobody reads more in Jidoka than on the forge.** A person sees only what is of the repositories
+their own linked account may read
+([ADR 0027](docs/adr/0027-the-forge-decides-who-may-read-a-repositorys-jobs.md)):
+
+- The rest is left out of lists, counts and insights, and asking for one of its jobs or runs answers
+  that there is none. The web app, the API, MCP and live updates all go by this. A team member's API
+  token reads what that member may.
+- Someone with no linked account, or whose account is gone, sees no repository.
+- An answer stands for an hour, so someone who loses or gets access on the forge can wait that long
+  for it to count. While the forge is down the last answer stands for up to two hours. After that, or
+  when there is none, the repository is hidden.
+- An admin of Jidoka, and a token made on the host with `jidoka token`, read every repository.
+- A pipeline's definition and the factory's changes are not of a repository, so everyone signed in
+  reads them.
+
+Whoever may read a repository reads everything its steps printed, with the secrets in
+[What a step holds](#what-a-step-holds) masked. On a public repository that is every member and viewer
+with a linked account there, so do not make someone a viewer who should not see such output.
 
 **Nobody gets more from Jidoka than from the forge.** Jidoka writes with its own account, which may
 do more than the person who asks. So before it acts, it asks the forge whether that person's own

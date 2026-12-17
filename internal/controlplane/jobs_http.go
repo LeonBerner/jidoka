@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -207,13 +208,27 @@ func buildChildSteps(pipeline []stepView, child jobstore.Job, history []runstore
 	return steps
 }
 
+// childJobs leaves out those the caller may not read.
 func (s *Server) childJobs(ctx context.Context, parentID string) ([]*jidokav1.ChildJob, error) {
 	children, err := s.store.ChildJobs(ctx, parentID)
 	if err != nil {
 		return nil, err
 	}
+	repos := make([]string, 0, len(children))
+	for _, child := range children {
+		if !slices.Contains(repos, child.Repo) {
+			repos = append(repos, child.Repo)
+		}
+	}
+	readable, err := s.readable(ctx, repos)
+	if err != nil {
+		return nil, err
+	}
 	var views []*jidokav1.ChildJob
 	for _, child := range children {
+		if !readable.Has(child.Repo) {
+			continue
+		}
 		history, err := s.runs.ForJob(ctx, child.ID)
 		if err != nil {
 			return nil, err

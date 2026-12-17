@@ -65,27 +65,33 @@ type match struct {
 	states string
 	// running is a JSON array of the IDs of the jobs that have a run running.
 	running string
-	// repo and origin match all when empty.
-	repo, origin string
+	// everyRepo is 1 to match every repository, and 0 to match those in repos, a
+	// JSON array.
+	everyRepo int64
+	repos     string
+	// origin matches all when empty.
+	origin string
 }
 
-func newMatch(filter JobFilter, running map[string]bool) match {
+func newMatch(filter JobFilter, readable jobs.Repos, running map[string]bool) match {
+	repos := readable.In(filter.Repo)
 	states := make([]string, 0, len(filter.States)+1)
 	if filter.State != "" {
 		states = append(states, filter.State)
 	}
 	states = append(states, filter.States...)
 	return match{
-		states:  names(states),
-		running: names(slices.Sorted(maps.Keys(running))),
-		repo:    filter.Repo,
-		origin:  filter.Source,
+		states:    names(states),
+		running:   names(slices.Sorted(maps.Keys(running))),
+		everyRepo: flag(repos.Every()),
+		repos:     names(repos.Names()),
+		origin:    filter.Source,
 	}
 }
 
 func jobSummary(ctx context.Context, q queries, m match) (FilterCounts, []string, error) {
 	var counts FilterCounts
-	states, err := q.CountJobsByState(ctx, sqlitedb.CountJobsByStateParams{Running: m.running, Repo: m.repo, Origin: m.origin})
+	states, err := q.CountJobsByState(ctx, sqlitedb.CountJobsByStateParams{Running: m.running, EveryRepo: m.everyRepo, Repos: m.repos, Origin: m.origin})
 	if err != nil {
 		return counts, nil, err
 	}
@@ -110,7 +116,7 @@ func jobSummary(ctx context.Context, q queries, m match) (FilterCounts, []string
 		}
 	}
 
-	sources, err := q.ListJobOrigins(ctx, m.repo)
+	sources, err := q.ListJobOrigins(ctx, sqlitedb.ListJobOriginsParams{EveryRepo: m.everyRepo, Repos: m.repos})
 	if err != nil {
 		return counts, nil, err
 	}
@@ -120,7 +126,8 @@ func jobSummary(ctx context.Context, q queries, m match) (FilterCounts, []string
 	return counts, sources, nil
 }
 
-func (s *Store) ListJobsPage(ctx context.Context, filter JobFilter) (JobPage, error) {
+// ListJobsPage lists and counts only jobs in the readable repositories.
+func (s *Store) ListJobsPage(ctx context.Context, filter JobFilter, readable jobs.Repos) (JobPage, error) {
 	limit := filter.Limit
 	if limit <= 0 {
 		limit = DefaultJobLimit
@@ -141,8 +148,8 @@ func (s *Store) ListJobsPage(ctx context.Context, filter JobFilter) (JobPage, er
 		if err != nil {
 			return err
 		}
-		m := newMatch(filter, running)
-		total, err := tx.CountJobs(ctx, sqlitedb.CountJobsParams{States: m.states, Running: m.running, Repo: m.repo, Origin: m.origin})
+		m := newMatch(filter, readable, running)
+		total, err := tx.CountJobs(ctx, sqlitedb.CountJobsParams{States: m.states, Running: m.running, EveryRepo: m.everyRepo, Repos: m.repos, Origin: m.origin})
 		if err != nil {
 			return err
 		}
@@ -150,11 +157,11 @@ func (s *Store) ListJobsPage(ctx context.Context, filter JobFilter) (JobPage, er
 		var rows []jobRow
 		if filter.Sort == "updated" {
 			rows, err = tx.ListJobsLastUpdated(ctx, sqlitedb.ListJobsLastUpdatedParams{
-				States: m.states, Running: m.running, Repo: m.repo, Origin: m.origin, PageLimit: int64(limit), PageOffset: int64(offset),
+				States: m.states, Running: m.running, EveryRepo: m.everyRepo, Repos: m.repos, Origin: m.origin, PageLimit: int64(limit), PageOffset: int64(offset),
 			})
 		} else {
 			rows, err = tx.ListJobsNewestCreated(ctx, sqlitedb.ListJobsNewestCreatedParams{
-				States: m.states, Running: m.running, Repo: m.repo, Origin: m.origin, PageLimit: int64(limit), PageOffset: int64(offset),
+				States: m.states, Running: m.running, EveryRepo: m.everyRepo, Repos: m.repos, Origin: m.origin, PageLimit: int64(limit), PageOffset: int64(offset),
 			})
 		}
 		found, err := toJobs(rows, err)
@@ -185,8 +192,9 @@ func (s *Store) ListJobsPage(ctx context.Context, filter JobFilter) (JobPage, er
 
 // ListBoardJobs returns every matching active (queued, running, waiting, or
 // in-review) job uncapped, plus at most doneLimit of the most recently
-// updated finished jobs.
-func (s *Store) ListBoardJobs(ctx context.Context, filter JobFilter, doneLimit int) (JobPage, error) {
+// updated finished jobs. All of them, and every count, are in the readable
+// repositories.
+func (s *Store) ListBoardJobs(ctx context.Context, filter JobFilter, readable jobs.Repos, doneLimit int) (JobPage, error) {
 	if doneLimit <= 0 {
 		doneLimit = DefaultBoardDoneLimit
 	}
@@ -200,18 +208,18 @@ func (s *Store) ListBoardJobs(ctx context.Context, filter JobFilter, doneLimit i
 		if err != nil {
 			return err
 		}
-		m := newMatch(filter, running)
-		active, err := toJobs(tx.ListActiveJobs(ctx, sqlitedb.ListActiveJobsParams{States: m.states, Running: m.running, Repo: m.repo, Origin: m.origin}))
+		m := newMatch(filter, readable, running)
+		active, err := toJobs(tx.ListActiveJobs(ctx, sqlitedb.ListActiveJobsParams{States: m.states, Running: m.running, EveryRepo: m.everyRepo, Repos: m.repos, Origin: m.origin}))
 		if err != nil {
 			return err
 		}
 
-		doneTotal, err := tx.CountFinishedJobs(ctx, sqlitedb.CountFinishedJobsParams{States: m.states, Running: m.running, Repo: m.repo, Origin: m.origin})
+		doneTotal, err := tx.CountFinishedJobs(ctx, sqlitedb.CountFinishedJobsParams{States: m.states, Running: m.running, EveryRepo: m.everyRepo, Repos: m.repos, Origin: m.origin})
 		if err != nil {
 			return err
 		}
 		done, err := toJobs(tx.ListFinishedJobs(ctx, sqlitedb.ListFinishedJobsParams{
-			States: m.states, Running: m.running, Repo: m.repo, Origin: m.origin, PageLimit: int64(doneLimit),
+			States: m.states, Running: m.running, EveryRepo: m.everyRepo, Repos: m.repos, Origin: m.origin, PageLimit: int64(doneLimit),
 		}))
 		if err != nil {
 			return err
@@ -245,8 +253,9 @@ func (s *Store) ListBoardJobs(ctx context.Context, filter JobFilter, doneLimit i
 	return page, nil
 }
 
+// ListJobs lists jobs of every repository, whoever may read them.
 func (s *Store) ListJobs(ctx context.Context, filter JobFilter) ([]Job, error) {
-	page, err := s.ListJobsPage(ctx, filter)
+	page, err := s.ListJobsPage(ctx, filter, jobs.EveryRepo())
 	if err != nil {
 		return nil, err
 	}

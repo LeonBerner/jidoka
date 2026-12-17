@@ -61,17 +61,17 @@ func TestLedgerAveragesMergedHumanJobs(t *testing.T) {
 	}
 	createJob(t, store, "api:unmerged")
 
-	ledger, err := store.insights.Ledger(ctx, "", time.Time{})
+	ledger, err := store.insights.Ledger(ctx, jobs.EveryRepo(), time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if ledger.MergedPRs != 2 || ledger.FeedbackRounds != 0.5 || ledger.HumanCommits != 2 || ledger.Tokens != 300 || ledger.Cost == nil || *ledger.Cost != 2 {
 		t.Fatalf("ledger = %+v", ledger)
 	}
-	if later, _ := store.insights.Ledger(ctx, "owner/repo", merged.Add(time.Minute)); later.MergedPRs != 1 || later.HumanCommits != 1 || later.Cost != nil {
+	if later, _ := store.insights.Ledger(ctx, jobs.OnlyRepos("owner/repo"), merged.Add(time.Minute)); later.MergedPRs != 1 || later.HumanCommits != 1 || later.Cost != nil {
 		t.Fatalf("later = %+v", later)
 	}
-	if other, _ := store.insights.Ledger(ctx, "other/repo", time.Time{}); other.MergedPRs != 0 {
+	if other, _ := store.insights.Ledger(ctx, jobs.OnlyRepos("other/repo"), time.Time{}); other.MergedPRs != 0 {
 		t.Fatalf("other = %+v", other)
 	}
 
