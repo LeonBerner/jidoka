@@ -39,7 +39,7 @@ func (s *system) mergeFromJidoka(t *testing.T, id string) error {
 // A person merges a pull request the merge gate held, from Jidoka, after the
 // forge refused it once. The refusal leaves the pull request held with the
 // forge's reason. The merge ends the job once its workflow sees it, and the
-// pull request and the job's history say who merged it.
+// job's history says who merged it.
 func TestAPersonMergesAPullRequestTheMergeGateHeldFromJidoka(t *testing.T) {
 	s := startWith(t, options{claude: claudeScript})
 	held := s.holdForAPerson(t)
@@ -61,8 +61,8 @@ func TestAPersonMergesAPullRequestTheMergeGateHeldFromJidoka(t *testing.T) {
 	if done.PRState != jobs.PRMerged || !slices.Equal(s.github.Merged(), []string{strconv.Itoa(held.PRNumber)}) {
 		t.Fatalf("job = %+v, merged = %v; want its pull request merged once", done, s.github.Merged())
 	}
-	eventually(t, "a comment on the pull request that says who merged it", func() bool {
-		return slices.Contains(s.github.Posted(), fakegh.Post{Number: held.PRNumber, Body: forge.Mark("Merged from Jidoka by runner-1.")})
+	eventually(t, "a comment on the pull request that says it was merged from Jidoka", func() bool {
+		return slices.Contains(s.github.Posted(), fakegh.Post{Number: held.PRNumber, Body: forge.Mark("Merged from Jidoka.")})
 	})
 	entries, err := s.store.Entries(t.Context(), held.ID)
 	if err != nil || !slices.ContainsFunc(entries, func(entry jobstore.Entry) bool {

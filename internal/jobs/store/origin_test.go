@@ -2,6 +2,8 @@ package jobstore
 
 import (
 	"testing"
+
+	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
 func TestCreateJobRecordsItsSourceAndLink(t *testing.T) {
@@ -52,5 +54,30 @@ func TestListJobsFiltersBySource(t *testing.T) {
 	}
 	if listed, _ := store.ListJobs(t.Context(), JobFilter{}); len(listed) != 2 {
 		t.Fatalf("listed = %+v", listed)
+	}
+}
+
+func TestAJobKeepsWhoStartedItAndHow(t *testing.T) {
+	for origin, want := range map[string]string{
+		OriginWeb: "from the web app", OriginAPI: "through the API", OriginMCP: "through MCP", OriginSchedule: "with an automation",
+		OriginTrigger: "through job j_parent", "github": "from an issue", "linear": "from an issue",
+	} {
+		job := Job{Origin: origin, ParentJobID: "j_parent"}
+		if got := job.StartedFrom(); got != want {
+			t.Errorf("a job from %s was started %q, want %q", origin, got, want)
+		}
+	}
+
+	store := openStore(t)
+	for _, starter := range []jobs.ActsFor{jobs.ActsForUser("u-ana"), jobs.ActsForOperator, ""} {
+		wanted := request("started:" + string(starter))
+		wanted.ActsFor = starter
+		job, _, err := store.CreateJob(t.Context(), wanted)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := store.StartedBy(t.Context(), job.ID); err != nil || got != starter {
+			t.Errorf("started by = %q, %v; want %q", got, err, starter)
+		}
 	}
 }

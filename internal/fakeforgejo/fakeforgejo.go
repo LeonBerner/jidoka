@@ -22,7 +22,8 @@ import (
 	"time"
 )
 
-// Server is a fake Forgejo. Every request must carry Token.
+// Server is a fake Forgejo. Every request must carry Token, except one for a
+// person's profile, which Forgejo shows to anyone unless SignInRequired is set.
 type Server struct {
 	*httptest.Server
 	Token string
@@ -36,6 +37,7 @@ type Server struct {
 	// Forgejo's MAX_RESPONSE_ITEMS setting is. A page holds 50 otherwise.
 	// Set it through Update while requests may be running.
 	MaxResponseItems int
+	SignInRequired   bool
 
 	mu    sync.Mutex
 	user  User
@@ -65,8 +67,10 @@ type Repo struct {
 	// pull requests read their commits from it.
 	Remote    string
 	Protected bool
-	Admin     bool
-	Private   bool
+	// RequiredApprovals is how many approvals the default branch's rules want.
+	RequiredApprovals int
+	Admin             bool
+	Private           bool
 	// Collaborators are what accounts were given here, by ID: read, write or
 	// admin.
 	Collaborators map[int64]string
@@ -115,6 +119,7 @@ type Pull struct {
 	Comments   []string
 	Discussion []Comment
 	Labels     []string
+	Assignees  []string
 	Reviews    []Review
 	Commits    []Commit
 	CreatedAt  time.Time
@@ -290,7 +295,8 @@ func (s *Server) routes() http.Handler {
 			call += "?" + r.URL.RawQuery
 		}
 		s.calls = append(s.calls, call)
-		if r.Header.Get("Authorization") != "token "+s.Token {
+		profile := r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/v1/users/") && r.Header.Get("Authorization") == "" && !s.SignInRequired
+		if !profile && r.Header.Get("Authorization") != "token "+s.Token {
 			writeError(w, http.StatusUnauthorized, "token is required")
 			return
 		}
@@ -532,7 +538,7 @@ func (s *Server) getIssue(w http.ResponseWriter, r *http.Request, repo *Repo) {
 	}
 	for _, pull := range repo.Pulls {
 		if pull.Number == number {
-			writeJSON(w, http.StatusOK, map[string]any{"number": number, "title": pull.Title, "body": pull.Body, "labels": repo.labelsJSON(pull.Labels), "pull_request": map[string]any{"merged": pull.Merged}})
+			writeJSON(w, http.StatusOK, map[string]any{"number": number, "title": pull.Title, "body": pull.Body, "labels": repo.labelsJSON(pull.Labels), "assignees": accounts(pull.Assignees), "pull_request": map[string]any{"merged": pull.Merged}})
 			return
 		}
 	}
@@ -591,6 +597,13 @@ func (s *Server) editIssue(w http.ResponseWriter, r *http.Request, repo *Repo) {
 	}
 	number, _ := strconv.Atoi(r.PathValue("index"))
 	issue, ok := repo.Issues[number]
+	if pull := repo.pull(r.PathValue("index")); !ok && pull != nil {
+		if request.Assignees != nil && !repo.CannotAssign {
+			pull.Assignees = slices.Clone(*request.Assignees)
+		}
+		writeJSON(w, http.StatusCreated, map[string]any{"number": number, "assignees": accounts(pull.Assignees)})
+		return
+	}
 	if !ok {
 		writeError(w, http.StatusNotFound, "The target couldn't be found.")
 		return
@@ -759,6 +772,14 @@ func account(login string) map[string]any {
 	return map[string]any{"login": login, "id": UserID(login)}
 }
 
+func accounts(logins []string) []map[string]any {
+	found := []map[string]any{}
+	for _, login := range logins {
+		found = append(found, account(login))
+	}
+	return found
+}
+
 func (s *Server) Comment(issue *Issue, login, body string, at time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -811,10 +832,6 @@ func (repo *Repo) htmlURL(kind string, number int) string {
 }
 
 func (repo *Repo) issueJSON(number int, issue *Issue) map[string]any {
-	assignees := []map[string]any{}
-	for _, login := range issue.Assignees {
-		assignees = append(assignees, account(login))
-	}
 	state := "open"
 	if issue.Closed {
 		state = "closed"
@@ -828,7 +845,7 @@ func (repo *Repo) issueJSON(number int, issue *Issue) map[string]any {
 		"labels":     repo.labelsJSON(issue.Labels),
 		"updated_at": issue.UpdatedAt,
 		"user":       account(issue.Author),
-		"assignees":  assignees,
+		"assignees":  accounts(issue.Assignees),
 	}
 }
 

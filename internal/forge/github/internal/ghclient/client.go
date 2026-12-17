@@ -366,6 +366,17 @@ func (c *Client) RemoveLabel(ctx context.Context, repository string, number int,
 	return c.REST(ctx, repository, "remove label", http.MethodDelete, fmt.Sprintf("repos/%s/issues/%d/labels/%s", repository, number, url.PathEscape(label)), nil, nil)
 }
 
+// Assign adds login to those an issue or pull request is assigned to, and
+// reports whether GitHub did. GitHub leaves out an account it cannot assign
+// without an error.
+func (c *Client) Assign(ctx context.Context, repository string, number int, login string) (bool, error) {
+	var issue struct {
+		Assignees []account `json:"assignees"`
+	}
+	err := c.REST(ctx, repository, "assign", http.MethodPost, fmt.Sprintf("repos/%s/issues/%d/assignees", repository, number), map[string][]string{"assignees": {login}}, &issue)
+	return slices.ContainsFunc(issue.Assignees, func(on account) bool { return strings.EqualFold(on.Login, login) }), err
+}
+
 type PRRef struct {
 	Number int
 	State  string

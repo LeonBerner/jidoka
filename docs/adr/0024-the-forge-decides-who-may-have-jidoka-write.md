@@ -37,6 +37,10 @@ lost access on the forge.
   and about whom the forge does not answer.
 - **A label covers what its sender read.** An issue whose text may have changed since starts nothing,
   unless its author may write too.
+- **The starter is kept apart from who a job acts for.** The job's first event records them, for its
+  commits and pull request to name, and for a merge from the web app to leave out their own approval
+  where reviews are required. Someone who replies later must not become the one whose approval does not
+  count.
 - **Admins and the operator are not asked about.** They can change the config and the factory, which
   reach every repository anyway.
 

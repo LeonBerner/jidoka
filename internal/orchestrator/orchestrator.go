@@ -70,7 +70,10 @@ type Merged struct {
 	By string
 	// User is the ID of the team member By acts for, or empty for a token that
 	// acts for no one.
-	User   string
+	User string
+	// Login is that member's login on the pull request's forge, or empty when
+	// they have no linked account there.
+	Login  string
 	Number int
 	Head   string
 }

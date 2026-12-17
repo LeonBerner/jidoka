@@ -91,15 +91,26 @@ func (f *Forge) CheckOutput(ctx context.Context, repo forge.RepoRef, number int,
 // UnmetRules reads the review decision and the required checks. GitHub does not
 // say whether mergeStateStatus, which PullRequest reads, counts a rule that the
 // account asking may bypass.
-func (f *Forge) UnmetRules(ctx context.Context, repo forge.RepoRef, number int) ([]string, error) {
+func (f *Forge) UnmetRules(ctx context.Context, repo forge.RepoRef, number int, starter forge.Account) ([]string, error) {
 	var unmet []string
 	decision, err := f.client.ReviewDecision(ctx, repo.Path(), number)
 	if err != nil {
 		return nil, classify(err)
 	}
 	switch decision {
-	case "", "APPROVED":
-		// An empty decision means no review is required.
+	case "":
+		// No review is required.
+	case "APPROVED":
+		if starter.ID == "" {
+			break
+		}
+		approvals, err := f.client.Approvals(ctx, repo.Path(), number)
+		if err != nil {
+			return nil, classify(err)
+		}
+		if forge.NeedsOtherApproval(approvals.By, approvals.Required, starter) {
+			unmet = append(unmet, forge.OwnApproval)
+		}
 	case "CHANGES_REQUESTED":
 		unmet = append(unmet, "a reviewer requested changes")
 	default:
@@ -322,6 +333,14 @@ func (f *Forge) accountByID(ctx context.Context, repo forge.RepoRef, id string) 
 	}
 	found, err := f.client.UserByID(ctx, path, id)
 	return account(found, err, "GitHub has no account with ID "+id)
+}
+
+func (f *Forge) Credit(ctx context.Context, repo forge.RepoRef, account forge.Account) (forge.Identity, error) {
+	found, err := f.accountByID(ctx, repo, account.ID)
+	if err != nil {
+		return forge.Identity{}, err
+	}
+	return forge.Identity{Name: found.Login, Email: found.ID + "+" + found.Login + "@users.noreply.github.com"}, nil
 }
 
 // account reads gh's answer to a lookup. GitHub answers 404 when it has no such

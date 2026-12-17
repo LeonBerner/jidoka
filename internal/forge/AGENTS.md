@@ -66,6 +66,12 @@ The port to the code hosts Jidoka works on, and its GitHub and Forgejo adapters.
   for at most five minutes, none for seconds, and a failure never, so a forge that fails leaves
   an error and not the last answer (`TestAFailingForgeGivesNoPermission`). Each replica remembers
   its own.
+- `Credit` names an account by its login now and the forge's no-reply address, never the person's own.
+  Forgejo shows a signed-in caller the real address, so its adapter asks for the profile without the
+  token (contract case `CreditIsTheLoginNowAndNeverTheirOwnAddress`).
+- `UnmetRules` never counts an approval by the starter it is given, and wants at least one by someone
+  else wherever reviews are required (`NeedsOtherApproval`). It cannot tell whether a code owner rule
+  was met by the starter alone.
 - GitHub's `read` is what anyone has on a public repository. Decide on `permission`, never on
   `role_name`, which may be a custom role's.
 - Forgejo's bot is no admin, so its adapter never asks for `/collaborators/{login}/permission`,

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/access"
@@ -14,10 +15,43 @@ import (
 // heartbeatCheck bounds asking the forge while a heartbeat waits for its answer.
 const heartbeatCheck = 10 * time.Second
 
+// creditCheck bounds asking the forge what it calls someone, while a runner waits
+// for its run.
+const creditCheck = 10 * time.Second
+
 // Access says whether the forge lets whoever a job acts for write to its
 // repository. Its one implementation outside tests is access.Checker.
 type Access interface {
 	Check(ctx context.Context, request access.Request) error
+	// Credit is how the forge names the person actsFor is, or empty when it is
+	// no person or they have no linked account there.
+	Credit(ctx context.Context, actsFor jobs.ActsFor, repo string) (forge.Identity, error)
+}
+
+// startedBy is the person a job's commits and pull request name, or nil when no
+// person started it, they have no linked account on its forge, or nobody can say
+// now: a run never waits for that. An eval job names nobody, since a review must
+// not tell it from another.
+func (e *Engine) startedBy(ctx context.Context, job jobstore.Job) *runnerv1.StartedBy {
+	if e.Access == nil || job.Eval {
+		return nil
+	}
+	starter, err := e.Store.StartedBy(ctx, job.ID)
+	if err != nil {
+		fmt.Fprintf(e.Log, "jidoka: job %s: read who started it: %v\n", job.ID, err)
+		return nil
+	}
+	asking, done := context.WithTimeout(ctx, creditCheck)
+	defer done()
+	credit, err := e.Access.Credit(asking, starter, job.Repo)
+	if err != nil {
+		fmt.Fprintf(e.Log, "jidoka: job %s: its pull request will not name who started it: %v\n", job.ID, err)
+		return nil
+	}
+	if credit == (forge.Identity{}) {
+		return nil
+	}
+	return &runnerv1.StartedBy{Login: credit.Name, Email: credit.Email, From: job.StartedFrom()}
 }
 
 func (e *Engine) mayAct(ctx context.Context, request access.Request) error {

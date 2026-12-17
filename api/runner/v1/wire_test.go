@@ -48,6 +48,7 @@ var hello = Hello{
 }
 
 var runRequest = RunRequest{
+	StartedBy:   &StartedBy{Login: "ana", Email: "5+ana@users.noreply.github.com", From: "from the web app"},
 	RunID:       "run_0123456789abcdef01234567",
 	JobID:       "j_0123456789abcdef",
 	ParentJobID: "j_fedcba9876543210",

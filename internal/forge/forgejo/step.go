@@ -120,6 +120,10 @@ func (s *Step) RemoveLabel(ctx context.Context, repo forge.RepoRef, number int, 
 	return s.client.removeLabel(ctx, repo, number, label)
 }
 
+func (s *Step) Assign(ctx context.Context, repo forge.RepoRef, number int, login string) error {
+	return s.client.assign(ctx, repo, number, login)
+}
+
 func (s *Step) PRURL(repo forge.RepoRef, number int) string { return prURL(repo, number) }
 
 func (s *Step) RawURL(repo forge.RepoRef, commit, path string) string {

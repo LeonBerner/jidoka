@@ -12,7 +12,9 @@ A fake Forgejo server for tests.
 
 - It answers as Forgejo does, for the endpoints `internal/forge/forgejo` calls. A new call there
   needs an answer here that matches Forgejo's, or the adapter's tests prove nothing.
-- Every request must carry the server's `Token`. One without it is refused.
+- Every request must carry the server's `Token`, and one without it is refused. The one exception is
+  `/users/{username}`, which anyone may read unless `SignInRequired` is set, and which shows only a
+  no-reply address to a request with no token.
 - A repository may be backed by a local Git remote, which its `clone_url` names. Its pull
   requests then read their head and base commits from what steps really pushed, and its
   `contents` and `raw` routes read its files.

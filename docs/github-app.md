@@ -144,7 +144,8 @@ asked for the merge.
 
 Check each repository under **Settings > Rules > Rulesets** and **Settings > Branches**, and the
 organization's rulesets too. Before a person merges from the web app, Jidoka also asks GitHub itself
-whether the required review and checks are there, but a rule of another kind has only GitHub's merge
+whether the required review and checks are there, leaving out an approval by whoever
+[started the job](factory.md#who-started-the-job), but a rule of another kind has only GitHub's merge
 state, and GitHub does not document whether that counts a rule the app may bypass.
 
 ## Change the app's permissions

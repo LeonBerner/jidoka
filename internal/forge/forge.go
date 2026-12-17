@@ -24,8 +24,10 @@ type Forge interface {
 	// UnmetRules says, in words, which reviews and checks the base branch's rules
 	// still want of a pull request. It is asked apart from the merge state, which
 	// may leave out what Jidoka's own account could bypass. A forge that never
-	// merges past its rules, whoever asks, returns none.
-	UnmetRules(ctx context.Context, repo RepoRef, number int) ([]string, error)
+	// merges past its rules, whoever asks, names only what it would let pass.
+	// Where the rules want approvals, one by starter, who had the change made,
+	// does not count, though the forge counts it. An empty starter is nobody.
+	UnmetRules(ctx context.Context, repo RepoRef, number int, starter Account) ([]string, error)
 	// Merge merges a pull request only if its head is still head, deletes
 	// its branch, and returns the commit landed on the base branch when the
 	// host reports it.
@@ -86,6 +88,11 @@ type Forge interface {
 	// AccountByID finds the account with that ID under the login it has now,
 	// to follow a rename. It returns ErrNoAccount when the forge has none.
 	AccountByID(ctx context.Context, id string) (Account, error)
+	// Credit is how commits and pull requests on repo name the account with
+	// account.ID: the login it has now, and the no-reply address by which the
+	// forge links a commit to it, never the person's own address. It returns
+	// ErrNoAccount when the forge has none.
+	Credit(ctx context.Context, repo RepoRef, account Account) (Identity, error)
 	Endpoint() Endpoint
 	PRURL(repo RepoRef, number int) string
 	IssueURL(repo RepoRef, number int) string
@@ -233,4 +240,25 @@ type Access struct {
 type Identity struct {
 	Name  string
 	Email string
+}
+
+// OwnApproval is the unmet rule of a pull request whose required approvals are
+// met only with one by the person who started its job.
+const OwnApproval = "it needs an approval by someone other than the person who started the job"
+
+// NeedsOtherApproval reports whether a pull request that meets its rules does so
+// only because starter approved it. by are the IDs of the accounts whose
+// approvals count, and required how many the rules want. At least one is wanted
+// whatever required says, since a forge may not tell.
+func NeedsOtherApproval(by []string, required int, starter Account) bool {
+	others := map[string]bool{}
+	own := false
+	for _, id := range by {
+		if id == starter.ID {
+			own = true
+		} else if id != "" {
+			others[id] = true
+		}
+	}
+	return own && len(others) < max(required, 1)
 }

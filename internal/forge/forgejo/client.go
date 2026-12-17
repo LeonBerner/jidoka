@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -89,7 +90,9 @@ func (c *client) sendWith(ctx context.Context, method, path string, query url.Va
 		return nil, err
 	}
 	request.Header = header
-	request.Header.Set("Authorization", "token "+c.token)
+	if c.token != "" {
+		request.Header.Set("Authorization", "token "+c.token)
+	}
 	if body != nil {
 		request.Header.Set("Content-Type", "application/json")
 	}
@@ -208,7 +211,8 @@ type (
 	}
 
 	branch struct {
-		Protected bool `json:"protected"`
+		Protected         bool `json:"protected"`
+		RequiredApprovals int  `json:"required_approvals"`
 	}
 
 	branchInfo struct {
@@ -251,10 +255,14 @@ type (
 	}
 
 	review struct {
-		ID            int64  `json:"id"`
-		User          user   `json:"user"`
-		State         string `json:"state"`
-		Dismissed     bool   `json:"dismissed"`
+		ID        int64  `json:"id"`
+		User      user   `json:"user"`
+		State     string `json:"state"`
+		Dismissed bool   `json:"dismissed"`
+		// Official means the review counts towards the base branch's rules, and
+		// Stale that commits were pushed after it.
+		Official      bool   `json:"official"`
+		Stale         bool   `json:"stale"`
 		Body          string `json:"body"`
 		URL           string `json:"html_url"`
 		CommentsCount int    `json:"comments_count"`
@@ -387,6 +395,33 @@ func (c *client) issue(ctx context.Context, repo forge.RepoRef, number int) (iss
 	var found issue
 	err := c.do(ctx, http.MethodGet, fmt.Sprintf("%s/issues/%d", repoPath(repo), number), nil, nil, &found)
 	return found, err
+}
+
+// assign keeps the people an issue or pull request is assigned to and adds
+// login. Forgejo ignores assignees an account may not set, without an error.
+func (c *client) assign(ctx context.Context, repo forge.RepoRef, number int, login string) error {
+	found, err := c.issue(ctx, repo, number)
+	if err != nil {
+		return err
+	}
+	assigned := func(people []user) bool {
+		return slices.ContainsFunc(people, func(on user) bool { return strings.EqualFold(on.Login, login) })
+	}
+	if assigned(found.Assignees) {
+		return nil
+	}
+	logins := []string{login}
+	for _, on := range found.Assignees {
+		logins = append(logins, on.Login)
+	}
+	var answer issue
+	if err := c.do(ctx, http.MethodPatch, fmt.Sprintf("%s/issues/%d", repoPath(repo), number), nil, map[string]any{"assignees": logins}, &answer); err != nil {
+		return err
+	}
+	if !assigned(answer.Assignees) {
+		return forge.Classify(forge.Permanent, fmt.Errorf("%s does not let %s be assigned in %s", repo.Host, login, repo.Path()))
+	}
+	return nil
 }
 
 // removeLabel takes a label off an issue or pull request by its ID, since a

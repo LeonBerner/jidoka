@@ -46,11 +46,11 @@ func (g *guardedPull) Checks(ctx context.Context) ([]forge.Check, error) {
 	return g.inner.Checks(ctx)
 }
 
-func (g *guardedPull) UnmetRules(ctx context.Context) ([]string, error) {
+func (g *guardedPull) UnmetRules(ctx context.Context, starter forge.Account) ([]string, error) {
 	if g.stopped {
 		return nil, errShippingStopped
 	}
-	return g.inner.UnmetRules(ctx)
+	return g.inner.UnmetRules(ctx, starter)
 }
 
 // checkMayWrite comes right before each write. No answer from the forge is

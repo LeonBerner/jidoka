@@ -189,14 +189,46 @@ func (f *Forge) Close(ctx context.Context, repo forge.RepoRef, number int) error
 	return err
 }
 
+// UnmetRules looks only at starter's own approval. Forgejo refuses a merge its
+// branch protection holds back, even an admin's, unless the request asks to
+// force it, which Merge never does. An approval older than the newest commit
+// does not count as another person's: Forgejo may or may not count it, and does
+// not say.
+func (f *Forge) UnmetRules(ctx context.Context, repo forge.RepoRef, number int, starter forge.Account) ([]string, error) {
+	if starter.ID == "" {
+		return nil, nil
+	}
+	found, err := f.client.pull(ctx, repo, number)
+	if err != nil {
+		return nil, err
+	}
+	var base branch
+	if err := f.client.do(ctx, http.MethodGet, repoPath(repo)+"/branches/"+escapePath(found.Base.Ref), nil, nil, &base); err != nil {
+		return nil, err
+	}
+	if base.RequiredApprovals == 0 {
+		return nil, nil
+	}
+	reviews, err := list[review](ctx, f.client, fmt.Sprintf("%s/pulls/%d/reviews", repoPath(repo), number), nil, 0, nil)
+	if err != nil {
+		return nil, err
+	}
+	var by []string
+	for _, review := range reviews {
+		id := strconv.FormatInt(review.User.ID, 10)
+		if review.Official && review.reviewState() == forge.ReviewApproved && (!review.Stale || id == starter.ID) {
+			by = append(by, id)
+		}
+	}
+	if forge.NeedsOtherApproval(by, base.RequiredApprovals, starter) {
+		return []string{forge.OwnApproval}, nil
+	}
+	return nil, nil
+}
+
 // UpdateBranch merges the base into the branch, whatever update style the
 // repository defaults to, so the new head's parents are the old head and the
 // base's head. Forgejo allows a merge wherever it allows a rebase.
-// UnmetRules is always none: Forgejo refuses a merge its branch protection holds
-// back, even an admin's, unless the request asks to force it, which Merge never
-// does.
-func (f *Forge) UnmetRules(context.Context, forge.RepoRef, int) ([]string, error) { return nil, nil }
-
 func (f *Forge) UpdateBranch(ctx context.Context, repo forge.RepoRef, number int) error {
 	return f.client.do(ctx, http.MethodPost, fmt.Sprintf("%s/pulls/%d/update", repoPath(repo), number), url.Values{"style": {"merge"}}, nil, nil)
 }
@@ -507,6 +539,34 @@ func (f *Forge) AccountByID(ctx context.Context, id string) (forge.Account, erro
 		}
 	}
 	return forge.Account{}, fmt.Errorf("%w: %s has no account with ID %s", forge.ErrNoAccount, f.options.Host, id)
+}
+
+// Credit asks for the no-reply address without the bot's token: Forgejo shows
+// the person's own address to anyone signed in, and the no-reply one to anyone
+// else. A server that answers only people signed in, or hides the person, has
+// its default address.
+func (f *Forge) Credit(ctx context.Context, _ forge.RepoRef, account forge.Account) (forge.Identity, error) {
+	found, err := f.AccountByID(ctx, account.ID)
+	if err != nil {
+		return forge.Identity{}, err
+	}
+	credit := forge.Identity{Name: found.Login, Email: strings.ToLower(found.Login) + "@noreply." + hostname(f.options.Host)}
+	anyone := &client{api: f.client.api, http: f.client.http}
+	var shown user
+	err = anyone.do(ctx, http.MethodGet, "/users/"+url.PathEscape(found.Login), nil, nil, &shown)
+	if err != nil && !forge.IsPermanent(err) {
+		return forge.Identity{}, err
+	}
+	if err == nil && strconv.FormatInt(shown.ID, 10) == found.ID && shown.Email != "" {
+		credit.Email = shown.Email
+	}
+	return credit, nil
+}
+
+// hostname is host without its port.
+func hostname(host string) string {
+	name, _, _ := strings.Cut(host, ":")
+	return name
 }
 
 func (u user) account() (forge.Account, error) {

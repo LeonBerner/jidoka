@@ -9,7 +9,7 @@ type Pull interface {
 	Name() string
 	Read(ctx context.Context) (PullRequest, error)
 	Checks(ctx context.Context) ([]Check, error)
-	UnmetRules(ctx context.Context) ([]string, error)
+	UnmetRules(ctx context.Context, starter Account) ([]string, error)
 	Merge(ctx context.Context, head string) (string, error)
 	UpdateBranch(ctx context.Context) error
 	Diff(ctx context.Context) (string, error)
@@ -37,8 +37,8 @@ func (p boundPull) Checks(ctx context.Context) ([]Check, error) {
 	return p.forge.Checks(ctx, p.repo, p.number)
 }
 
-func (p boundPull) UnmetRules(ctx context.Context) ([]string, error) {
-	return p.forge.UnmetRules(ctx, p.repo, p.number)
+func (p boundPull) UnmetRules(ctx context.Context, starter Account) ([]string, error) {
+	return p.forge.UnmetRules(ctx, p.repo, p.number, starter)
 }
 
 func (p boundPull) Merge(ctx context.Context, head string) (string, error) {

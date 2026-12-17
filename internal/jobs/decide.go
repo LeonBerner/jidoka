@@ -263,9 +263,13 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 		next := job
 		next.UpdatedAt = now
 		next.MergedBy, next.MergedByUser = MergedByPerson, event.User
+		merged := "Merged from Jidoka."
+		if event.Login != "" {
+			merged = fmt.Sprintf("Merged from Jidoka by @%s.", event.Login)
+		}
 		return next, []Effect{
 			Note{By: event.By, Comment: Comment{Body: fmt.Sprintf("Merged pull request #%d.", event.Number)}},
-			PRComment{Body: fmt.Sprintf("Merged from Jidoka by %s.", event.By)},
+			PRComment{Body: merged},
 		}, nil
 
 	case StewardRequeue:

@@ -215,7 +215,7 @@ func (f *fakePull) Read(context.Context) (forge.PullRequest, error) {
 
 func (f *fakePull) Checks(context.Context) ([]forge.Check, error) { return f.checks.list(), nil }
 
-func (*fakePull) UnmetRules(context.Context) ([]string, error) { return nil, nil }
+func (*fakePull) UnmetRules(context.Context, forge.Account) ([]string, error) { return nil, nil }
 
 func (f *fakePull) Parents(_ context.Context, sha string) ([]string, error) {
 	if sha != f.head {

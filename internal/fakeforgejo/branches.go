@@ -11,7 +11,11 @@ func (s *Server) getBranch(w http.ResponseWriter, r *http.Request, repo *Repo) {
 		writeError(w, http.StatusNotFound, "The target couldn't be found.")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"name": branch, "protected": repo.Protected && branch == repo.DefaultBranch, "commit": map[string]string{"id": repo.revParse(branch)}})
+	required := 0
+	if branch == repo.DefaultBranch {
+		required = repo.RequiredApprovals
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"name": branch, "protected": repo.Protected && branch == repo.DefaultBranch, "required_approvals": required, "commit": map[string]string{"id": repo.revParse(branch)}})
 }
 
 // As Forgejo's DeleteBranch does, deleteBranch refuses the default branch and a

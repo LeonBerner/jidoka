@@ -23,6 +23,8 @@ formal checks, the tripwire, and the rules for when a pull request may merge.
 - `route.json`, where an agent says which playbook of the core skill it followed, its strict
   reader (`ReadRoute`, `ParseRoute`), `AddRoute`, which ends a pull request's body with the
   route, and `ReportRoute`, the route a run reports when it ends.
+- Who started the job (`starter.go`): `AddStarter`, which ends a pull request's body with them, and the
+  co-author trailer `Push` puts on the job's commits. `OpenPR` assigns the pull request to them.
 - An eval's held-out tests: `Holdout`, which copies the test files the replayed job's merged pull
   request changed onto an eval job's work, runs a command and writes `holdout.json`, and its
   strict reader (`ReadHoldout`, `ParseHoldout`). `jidoka holdout` runs this code inside a step.
@@ -64,6 +66,9 @@ formal checks, the tripwire, and the rules for when a pull request may merge.
   it. The guard reads the change past what a step can set in `.git/config` and `.gitattributes`
   (`TestTheRepositorysGitConfigurationHidesNothingFromTheGuard`), and every commit the push sends,
   not only the net change. A finding names a place and never a secret's value.
+- `Push` changes only commits that are on no branch of `origin`, and in them only the message and the
+  parents, before the guard reads them. It leaves a merge, a commit someone else made and a signed one
+  as they are, and no failure to name the starter stops a push or a pull request (`starter_test.go`).
 - The push guard's protected paths and the tripwire's are two lists on purpose: one holds what acts
   once pushed, the other what no merge gate may approve.
 - `Holdout` holds out only the files the replayed job's own commits changed: the first-parent

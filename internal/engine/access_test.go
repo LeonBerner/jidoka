@@ -25,6 +25,13 @@ import (
 type fakeAccess struct {
 	answer error
 	asked  []access.Request
+	// credits are how the forge names people, and creditErr why it does not say.
+	credits   map[jobs.ActsFor]forge.Identity
+	creditErr error
+}
+
+func (f *fakeAccess) Credit(_ context.Context, actsFor jobs.ActsFor, _ string) (forge.Identity, error) {
+	return f.credits[actsFor], f.creditErr
 }
 
 func (f *fakeAccess) Check(_ context.Context, request access.Request) error {
@@ -324,6 +331,43 @@ func TestAChildJobStartsAsItsParentsStarter(t *testing.T) {
 			}
 			if !slices.ContainsFunc(may.asked, func(r access.Request) bool { return r.ActsFor == alice && r.Action == "start a job" && r.Repeats }) {
 				t.Fatalf("asked %+v, want about alice", may.asked)
+			}
+		})
+	}
+}
+
+// The run names who started the job, not the reviewer it acts for since, and
+// nobody when the forge names nobody or does not answer.
+func TestARunNamesWhoStartedItsJob(t *testing.T) {
+	bob := jobs.ActsForUser("u-bob")
+	credits := map[jobs.ActsFor]forge.Identity{
+		alice: {Name: "alice", Email: "1+alice@users.noreply.github.com"},
+		bob:   {Name: "bob", Email: "2+bob@users.noreply.github.com"},
+	}
+	for _, test := range []struct {
+		name    string
+		credits map[jobs.ActsFor]forge.Identity
+		err     error
+		want    *runnerv1.StartedBy
+	}{
+		{"a linked member", credits, nil, &runnerv1.StartedBy{Login: "alice", Email: "1+alice@users.noreply.github.com", From: "from the web app"}},
+		{"no linked account", nil, nil, nil},
+		{"no answer", credits, errors.New("bad gateway"), nil},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			e := newEngine(t)
+			e.Access = &fakeAccess{credits: test.credits, creditErr: test.err}
+			job := newJob(t, e, jobstore.NewJob{ActsFor: alice, Origin: jobstore.OriginWeb})
+			first := assignRun(t, e)
+			if got := first.StartedBy; (got == nil) != (test.want == nil) || got != nil && *got != *test.want {
+				t.Fatalf("started by = %+v, want %+v", got, test.want)
+			}
+			complete(t, e, first.RunID, succeed(runnerv1.OutcomeNoChange, "Done."))
+			if _, err := e.Signal(t.Context(), job.ID, orchestrator.Reply{By: "bob", ActsFor: bob, Comments: []jobs.Comment{{Body: "again"}}}); err != nil {
+				t.Fatal(err)
+			}
+			if got := assignRun(t, e).StartedBy; (got == nil) != (test.want == nil) || got != nil && *got != *test.want {
+				t.Fatalf("after bob's reply, started by = %+v, want %+v", got, test.want)
 			}
 		})
 	}

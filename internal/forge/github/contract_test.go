@@ -148,6 +148,14 @@ func (h *host) Comments(number int) (bodies []string) {
 
 func (h *host) Labels(number int) []string { return h.github.Labels(number) }
 
+func (h *host) Assignees(number int) []string { return h.github.Assignees(number) }
+
+func (h *host) RefuseAssignees() { h.github.RefuseAssignees() }
+
+func (h *host) NoReply(id, login string) string {
+	return id + "+" + login + "@users.noreply.github.com"
+}
+
 func (h *host) RepoLabels() (labels []forge.Label) {
 	for _, label := range h.github.RepoLabels() {
 		labels = append(labels, forge.Label(label))

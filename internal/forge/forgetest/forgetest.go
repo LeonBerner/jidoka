@@ -19,7 +19,9 @@ type Pull struct {
 	PR     forge.PullRequest
 	Checks []forge.Check
 	// Unmet is what UnmetRules answers.
-	Unmet     []string
+	Unmet []string
+	// Starter is whose approval UnmetRules was last asked to leave out.
+	Starter   forge.Account
 	MergeSHA  string
 	MergeErr  error
 	UpdateErr error
@@ -234,13 +236,14 @@ func (f *Forge) CheckOutput(ctx context.Context, repo forge.RepoRef, number int,
 	return forge.CheckOutput{}, forge.ErrNoCheckOutput
 }
 
-func (f *Forge) UnmetRules(_ context.Context, repo forge.RepoRef, number int) ([]string, error) {
+func (f *Forge) UnmetRules(_ context.Context, repo forge.RepoRef, number int, starter forge.Account) ([]string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	pull, err := f.pull(repo, number)
 	if err != nil {
 		return nil, err
 	}
+	pull.Starter = starter
 	return append([]string(nil), pull.Unmet...), nil
 }
 
@@ -465,6 +468,15 @@ func (f *Forge) AccountByID(_ context.Context, id string) (forge.Account, error)
 		return forge.Account{}, fmt.Errorf("%w: ID %s", forge.ErrNoAccount, id)
 	}
 	return forge.Account{ID: id, Login: login}, nil
+}
+
+// Credit names the account as GitHub does.
+func (f *Forge) Credit(ctx context.Context, _ forge.RepoRef, account forge.Account) (forge.Identity, error) {
+	found, err := f.AccountByID(ctx, account.ID)
+	if err != nil {
+		return forge.Identity{}, err
+	}
+	return forge.Identity{Name: found.Login, Email: found.ID + "+" + found.Login + "@users.noreply.github.com"}, nil
 }
 
 // An account has no permission until it is set.

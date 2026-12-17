@@ -57,9 +57,10 @@ actors to model. A search that calls the real functions cannot drift from them.
   gate run judged, or one Jidoka's branch update made from it. A commit a person pushed, during
   the merge gate run or after it, leaves the pull request for them with no fix run, whether its
   checks failed or it conflicts. The watch a hand-off starts names the merge gate run's head,
-  whatever head the run reported. The fix run pushes with `jidoka push`, which never forces, so a
-  commit pushed after its checkout makes its push fail. Harm if broken: an agent rewrites or
-  builds on a person's work, and the result merges as Jidoka's.
+  whatever head the run reported. The fix run pushes with `jidoka push`, which never forces. To
+  name who started the job it rewrites only commits that are on no branch of `origin`. So a commit
+  pushed after its checkout makes its push fail. Harm if broken: an agent rewrites or builds on a
+  person's work, and the result merges as Jidoka's.
 
 ## Bounds
 

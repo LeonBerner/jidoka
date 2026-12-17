@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -115,6 +116,26 @@ func TestAStepGetsThePullRequestItsEvalJobReplaysOnlyWhenItsRunHasOne(t *testing
 		}
 		if got != want {
 			t.Fatalf("pull request %d gives %q, want %q", number, got, want)
+		}
+	}
+}
+
+func TestAStepGetsWhoStartedItsJobOnlyWhenTheRunSays(t *testing.T) {
+	for _, test := range []struct {
+		by   *runnerv1.StartedBy
+		want []string
+	}{
+		{nil, nil},
+		{&runnerv1.StartedBy{Login: "ana", Email: "5+ana@users.noreply.github.com", From: "from the web app"},
+			[]string{"JIDOKA_STARTED_BY=ana", "JIDOKA_STARTED_BY_EMAIL=5+ana@users.noreply.github.com", "JIDOKA_STARTED_FROM=from the web app"}},
+	} {
+		environment, err := stepEnvironment(WorkspaceOptions{Request: runnerv1.RunRequest{JobID: "j_1", StartedBy: test.by}, Home: t.TempDir()}, t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := slices.DeleteFunc(environment, func(entry string) bool { return !strings.HasPrefix(entry, "JIDOKA_STARTED_") })
+		if !slices.Equal(got, test.want) {
+			t.Fatalf("environment = %q, want %q", got, test.want)
 		}
 	}
 }

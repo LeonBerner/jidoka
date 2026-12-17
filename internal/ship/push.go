@@ -29,6 +29,10 @@ type PushOptions struct {
 	// AllowedBy is who let the held push through. The guard still runs and
 	// logs what it finds, and then the change is pushed.
 	AllowedBy string
+	// Starter is who the pushed commits name as co-author, and Committer the
+	// email the job's own commits have.
+	Starter   Starter
+	Committer string
 }
 
 // maxReason caps how much of git's answer a rejection carries.
@@ -49,6 +53,12 @@ func Push(ctx context.Context, options PushOptions) error {
 	log := options.Log
 	if log == nil {
 		log = io.Discard
+	}
+	if options.Starter.Known() {
+		// Work is never held back for want of a credit.
+		if err := creditStarter(ctx, options, log); err != nil {
+			fmt.Fprintf(log, "jidoka: the commits do not name who started the job: %v\n", err)
+		}
 	}
 	if options.Guard != nil {
 		if err := guard(ctx, options, log); err != nil {

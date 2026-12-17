@@ -188,7 +188,7 @@ func (s *Store) CreateJob(ctx context.Context, request NewJob) (Job, bool, error
 		if err = appendEvent(ctx, tx, id, createdActor(request.CreatedBy), eventsv1.Created{
 			Move:   eventsv1.Move{To: string(jobs.Working)},
 			Source: request.Source, Origin: origin, Repo: request.Repo, BaseBranch: request.BaseBranch,
-			IssueNumber: request.IssueNumber, ParentJobID: request.ParentJobID,
+			IssueNumber: request.IssueNumber, ParentJobID: request.ParentJobID, ActsFor: string(request.ActsFor),
 			FactorySnapshot: snapshot, BaseSHA: request.BaseSHA, ReplayOf: request.ReplayOf, Trial: request.Trial,
 		}, now); err != nil {
 			return err

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -431,5 +432,51 @@ func TestPullDiffReadsThePullRequestsDiffWhole(t *testing.T) {
 	server.Update(func() { pull.Diff = strings.Repeat("+x\n", maxResponseBytes/3+1) })
 	if got, err := host.PullDiff(t.Context(), repo, pull.Number); err == nil {
 		t.Fatalf("PullDiff of an oversized diff = %d bytes, nil error", len(got))
+	}
+}
+
+// Only the starter's own approval is looked at, since Forgejo refuses a merge
+// its other rules hold back.
+func TestUnmetRulesLeaveOutTheStartersOwnApproval(t *testing.T) {
+	starter := forge.Account{ID: strconv.FormatInt(fakeforgejo.UserID("ana"), 10), Login: "ana"}
+	approved := func(login string) fakeforgejo.Review { return fakeforgejo.Review{Login: login, State: "APPROVED"} }
+	stale, dismissed, unofficial := approved("ben"), approved("ben"), approved("ben")
+	stale.Stale, dismissed.Dismissed, unofficial.Unofficial = true, true, true
+	own := []string{forge.OwnApproval}
+	for _, test := range []struct {
+		name     string
+		starter  forge.Account
+		required int
+		reviews  []fakeforgejo.Review
+		want     []string
+	}{
+		{"only the starter", starter, 1, []fakeforgejo.Review{approved("ana")}, own},
+		{"another too", starter, 1, []fakeforgejo.Review{approved("ana"), approved("ben")}, nil},
+		{"another twice", starter, 2, []fakeforgejo.Review{approved("ana"), approved("ben"), approved("ben")}, own},
+		{"a stale one", starter, 1, []fakeforgejo.Review{approved("ana"), stale}, own},
+		{"a dismissed one", starter, 1, []fakeforgejo.Review{approved("ana"), dismissed}, own},
+		{"one that does not count", starter, 1, []fakeforgejo.Review{approved("ana"), unofficial}, own},
+		{"none by the starter", starter, 1, []fakeforgejo.Review{stale}, nil},
+		{"none required", starter, 0, []fakeforgejo.Review{approved("ana")}, nil},
+		{"no starter", forge.Account{}, 1, []fakeforgejo.Review{approved("ana")}, nil},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			server, app := newServer(t)
+			pull := server.AddPull(app, "jidoka/j_1", "main")
+			app.RequiredApprovals, pull.Reviews = test.required, test.reviews
+			if got, err := newForge(server).UnmetRules(t.Context(), repo, pull.Number, test.starter); err != nil || !slices.Equal(got, test.want) {
+				t.Fatalf("unmet = %q, %v; want %q", got, err, test.want)
+			}
+		})
+	}
+}
+
+func TestCreditOnAServerThatAsksEveryoneToSignIn(t *testing.T) {
+	server, _ := newServer(t)
+	id := server.AddAccount("Ana")
+	server.SignInRequired = true
+	got, err := newForge(server).Credit(t.Context(), repo, forge.Account{ID: strconv.FormatInt(id, 10)})
+	if want := (forge.Identity{Name: "Ana", Email: "ana@noreply." + repo.Host}); err != nil || got != want {
+		t.Fatalf("Credit = %+v, %v; want %+v", got, err, want)
 	}
 }

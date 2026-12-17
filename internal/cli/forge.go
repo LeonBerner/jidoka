@@ -202,7 +202,8 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 			" first, and a Screenshots section before the route shows each screen in light and dark. When $JIDOKA_ISSUE names " +
 			"the job's issue and the body does not close it yet, a line before them links it: Closes #12, or Fixes ENG-123 for " +
 			"a tracker's issue, so the issue closes when the pull request merges. Into a base that is not the default branch, " +
-			"where the forge ignores a closing keyword, an issue on the forge gets Part of #12 instead. An eval job, the only " +
+			"where the forge ignores a closing keyword, an issue on the forge gets Part of #12 instead. When $JIDOKA_STARTED_BY " +
+			"names who started the job, the body's last line says so, and a pull request this opens is assigned to them. An eval job, the only " +
 			"job that starts from a fixed commit ($JIDOKA_BASE_SHA), gets neither screenshots nor a route, so a review or a " +
 			"merge gate that reads its pull request cannot tell which factory made the change.",
 		Args: cobra.NoArgs,
@@ -230,6 +231,8 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 				})
 				body = ship.AddRoute(body, control)
 			}
+			starter := jobStarter()
+			body = ship.AddStarter(body, starter, os.Getenv("JIDOKA_JOB_ID"))
 			branch, err := currentBranch(command)
 			if err != nil {
 				return err
@@ -239,7 +242,7 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 				Base:  base,
 				Title: strings.TrimSpace(title),
 				Body:  body,
-			})
+			}, starter, options.stderr)
 			if err != nil {
 				return fmt.Errorf("open the pull request: %w", err)
 			}
@@ -253,6 +256,12 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 	_ = open.MarkFlagRequired("body-file")
 	pr.AddCommand(open)
 	return pr
+}
+
+// jobStarter is who started the job, which the runner tells only when they have
+// an account on the job's forge.
+func jobStarter() ship.Starter {
+	return ship.Starter{Login: os.Getenv(runnerv1.StartedByEnv), Email: os.Getenv(runnerv1.StartedByEmailEnv), From: os.Getenv(runnerv1.StartedFromEnv)}
 }
 
 func readBody(path string, options *commandOptions) (string, error) {

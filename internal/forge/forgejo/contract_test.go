@@ -141,6 +141,17 @@ func (h *host) Labels(number int) (labels []string) {
 	return labels
 }
 
+func (h *host) Assignees(number int) (logins []string) {
+	h.server.Read(func() { logins = append(logins, h.pull(number).Assignees...) })
+	return logins
+}
+
+func (h *host) RefuseAssignees() { h.server.Update(func() { h.app.CannotAssign = true }) }
+
+func (h *host) NoReply(_, login string) string {
+	return strings.ToLower(login) + "@" + fakeforgejo.NoReplyDomain
+}
+
 func (h *host) RepoLabels() (labels []forge.Label) {
 	h.server.Read(func() {
 		for _, label := range h.app.Labels {

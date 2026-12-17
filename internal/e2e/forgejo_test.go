@@ -201,7 +201,7 @@ forges:
 
 // linkForgejoMember makes a member of Jidoka's team of the person with a login on
 // the fake Forgejo.
-func (s *system) linkForgejoMember(t *testing.T, login string) {
+func (s *system) linkForgejoMember(t *testing.T, login string) identity.User {
 	t.Helper()
 	ctx := t.Context()
 	boss, err := s.people.ResolveGitHubLogin(ctx, identity.GitHubProfile{ID: "1", Login: "boss"}, "github-id:1", "")
@@ -217,7 +217,9 @@ func (s *system) linkForgejoMember(t *testing.T, login string) {
 		t.Fatal(err)
 	}
 	account := identity.ForgeAccount{Host: "forgejo.test", ID: strconv.FormatInt(fakeforgejo.UserID(login), 10), Login: login}
-	if _, err := s.people.LinkForgeAccount(ctx, member.User.ID, account); err != nil {
+	linked, err := s.people.LinkForgeAccount(ctx, member.User.ID, account)
+	if err != nil {
 		t.Fatal(err)
 	}
+	return linked
 }
