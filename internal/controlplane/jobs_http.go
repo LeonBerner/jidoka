@@ -341,7 +341,7 @@ func normalizeGateReason(reason string) string {
 	return strings.TrimSpace(truncateUTF8(reason, maxGateReasonBytes))
 }
 
-func (s *Server) approveGate(ctx context.Context, id, by, reason string) (jobstore.Job, error) {
+func (s *Server) approveGate(ctx context.Context, id, by string, actsFor jobs.ActsFor, reason string) (jobstore.Job, error) {
 	existing, err := s.store.Job(ctx, id)
 	if err != nil {
 		return jobstore.Job{}, err
@@ -375,15 +375,15 @@ func (s *Server) approveGate(ctx context.Context, id, by, reason string) (jobsto
 		return jobstore.Job{}, fmt.Errorf("%w: gate step %q has no following step in pipeline %q; cancel this job instead", errGateUnresumable, gateStep, existing.Agent)
 	}
 	nextStep := pipeline.Steps[gateIdx+1].Name
-	job, err := s.orchestrator.Signal(ctx, id, orchestrator.ApproveGate{By: by, Reason: reason, NextStep: nextStep})
+	job, err := s.orchestrator.Signal(ctx, id, orchestrator.ApproveGate{By: by, ActsFor: actsFor, Reason: reason, NextStep: nextStep})
 	if err != nil {
 		return jobstore.Job{}, err
 	}
 	return job, nil
 }
 
-func (s *Server) denyGate(ctx context.Context, id, by, reason string) (jobstore.Job, error) {
-	job, err := s.orchestrator.Signal(ctx, id, orchestrator.DenyGate{By: by, Reason: reason})
+func (s *Server) denyGate(ctx context.Context, id, by string, actsFor jobs.ActsFor, reason string) (jobstore.Job, error) {
+	job, err := s.orchestrator.Signal(ctx, id, orchestrator.DenyGate{By: by, ActsFor: actsFor, Reason: reason})
 	if err != nil {
 		return jobstore.Job{}, err
 	}

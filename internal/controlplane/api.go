@@ -16,10 +16,12 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/access"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
@@ -66,12 +68,12 @@ func (s *Server) requireAccess(role Role, next http.Handler) http.Handler {
 		if method.IsStreamingServer() {
 			next = s.outliveTimeouts(next)
 		}
-		access := methodAccess(method)
-		if access == jidokav1.Access_ACCESS_PUBLIC {
+		needed := methodAccess(method)
+		if needed == jidokav1.Access_ACCESS_PUBLIC {
 			next.ServeHTTP(w, r)
 			return
 		}
-		scope, ok := accessScope(access)
+		scope, ok := accessScope(needed)
 		if !ok {
 			writeConnectError(w, http.StatusInternalServerError, s.internal(r.URL.Path, fmt.Errorf("%s has no access in the API contract", r.URL.Path)))
 			return
@@ -91,7 +93,7 @@ func (s *Server) requireAccess(role Role, next http.Handler) http.Handler {
 			writeConnectError(w, status, err)
 			return
 		}
-		ctx := withPrincipal(r.Context(), p)
+		ctx := context.WithValue(withPrincipal(r.Context(), p), requestKey{}, r)
 		if method.IsStreamingServer() {
 			// A stream outlives the check that opened it, so it checks again
 			// before each message: a revoked token, a session that ended or a
@@ -159,6 +161,18 @@ func methodAccess(m protoreflect.MethodDescriptor) jidokav1.Access {
 	return proto.GetExtension(options, jidokav1.E_Access).(jidokav1.Access)
 }
 
+// methodForgePermission reads the (jidoka.v1.forge_permission) option of a
+// method. A method that has none is FORGE_PERMISSION_UNSPECIFIED. The handler of
+// one that needs write access checks it, since only the handler knows which
+// repository it is for (access.go).
+func methodForgePermission(m protoreflect.MethodDescriptor) jidokav1.ForgePermission {
+	options, _ := m.Options().(*descriptorpb.MethodOptions)
+	if options == nil {
+		return jidokav1.ForgePermission_FORGE_PERMISSION_UNSPECIFIED
+	}
+	return proto.GetExtension(options, jidokav1.E_ForgePermission).(jidokav1.ForgePermission)
+}
+
 // accessScope is the token scope an access level needs. It is false for
 // ACCESS_PUBLIC, which needs none, and for ACCESS_UNSPECIFIED.
 func accessScope(access jidokav1.Access) (string, bool) {
@@ -191,6 +205,10 @@ func apiError(err error) error {
 	switch {
 	case errors.As(err, &coded):
 		return err
+	case access.Permanent(err):
+		return connect.NewError(connect.CodePermissionDenied, err)
+	case access.Refused(err) != nil, errors.As(err, new(*engine.BranchUnreadError)):
+		return connect.NewError(connect.CodeUnavailable, err)
 	case errors.Is(err, jobstore.ErrNotFound), errors.Is(err, runstore.ErrNotFound), errors.Is(err, identity.ErrNotFound), errors.Is(err, fleet.ErrNotFound), errors.Is(err, factory.ErrNotFound):
 		return connect.NewError(connect.CodeNotFound, err)
 	case errors.Is(err, identity.ErrLastAdmin):

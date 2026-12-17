@@ -131,7 +131,7 @@ func (s *Server) setup(ctx context.Context, refresh bool) (*jidokav1.Setup, erro
 		ghIssues.Detail = fmt.Sprintf("On. Open issues labeled %q in %d watched %s start jobs.", label, len(watched), repoWord)
 	} else {
 		ghIssues.Detail = "Off. This is optional."
-		ghIssues.Fix = "Add a github_issues section to config.yaml with allowed_users to start jobs from labeled GitHub issues."
+		ghIssues.Fix = "Add a github_issues section to config.yaml to start jobs from labeled GitHub issues."
 		ghIssues.Link = docs + "github-issues.md#set-it-up"
 	}
 	setup.Checks = append(setup.Checks, ghIssues)

@@ -53,7 +53,7 @@ func TestRepliesWaitWhileTheJobWaitsAtAGate(t *testing.T) {
 
 	// Approve and finish the job; the next poll runs it with the reply.
 	p.now = p.now.Add(time.Minute)
-	if _, err := p.store.ApproveGate(t.Context(), job.ID, "octo", "ok", "implement"); err != nil {
+	if _, err := p.store.ApproveGate(t.Context(), job.ID, "octo", "ok", "implement", ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := p.store.Apply(t.Context(), job.ID, noChange("Finished.")); err != nil {
@@ -140,7 +140,7 @@ func TestAGateIsToldOnceWithItsMessageAndLinkNeverItsDetails(t *testing.T) {
 
 	// Approving gate 1 and pausing at gate 2 tells the issue of gate 2.
 	p.now = p.now.Add(time.Minute)
-	if _, err := p.store.ApproveGate(t.Context(), job.ID, "octo", "ok", "implement"); err != nil {
+	if _, err := p.store.ApproveGate(t.Context(), job.ID, "octo", "ok", "implement", ""); err != nil {
 		t.Fatal(err)
 	}
 	pauseJobAtGate(t, p, job, "Promote to production?", "MORE_SECRET_DETAILS")

@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
@@ -209,7 +210,8 @@ func printedBySteps(t *testing.T, data, runID string) map[string]string {
 }
 
 // A run that came with a forge token starts each step with a new one from the
-// control plane, and keeps the one it has when it can get none.
+// control plane, and keeps the one it has when the control plane has none to
+// give.
 func TestTheProxySendsTheFreshForgeToken(t *testing.T) {
 	hosts := newFakeHosts(t)
 	asked := 0
@@ -218,7 +220,7 @@ func TestTheProxySendsTheFreshForgeToken(t *testing.T) {
 			return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("not the runner's token"))
 		}
 		if asked++; asked > 1 {
-			return nil, connect.NewError(connect.CodeUnavailable, errors.New("no token now"))
+			return nil, connect.NewError(connect.CodeNotFound, errors.New("no GitHub App is configured"))
 		}
 		return connect.NewResponse(&runnerv1.RefreshedToken{Token: "fresh-for-" + request.Msg.RunID}), nil
 	}, connect.WithCodec(runnerv1.Codec{}))
@@ -240,6 +242,78 @@ func TestTheProxySendsTheFreshForgeToken(t *testing.T) {
 	}
 	if asked != 2 {
 		t.Fatalf("asked for %d tokens", asked)
+	}
+}
+
+// A step starts only when the control plane says the job may go on, so one it
+// refuses never runs, with or without a token of its own.
+func TestAStepTheControlPlaneRefusesDoesNotRun(t *testing.T) {
+	asked := 0
+	refresh := connect.NewUnaryHandler(runnerv1.RefreshTokenProcedure, func(context.Context, *connect.Request[runnerv1.RefreshTokenRequest]) (*connect.Response[runnerv1.RefreshedToken], error) {
+		if asked++; asked > 1 {
+			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("alice may only read it"))
+		}
+		return nil, connect.NewError(connect.CodeNotFound, errors.New("no GitHub App is configured"))
+	}, connect.WithCodec(runnerv1.Codec{}))
+	server := httptest.NewServer(http.StripPrefix("/api", refresh))
+	t.Cleanup(server.Close)
+	local, _ := newLocal(t, config.Runner{ControlPlane: server.URL, TokenFile: tokenFile(t)})
+	ran := filepath.Join(t.TempDir(), "pushed")
+	result := local.Execute(t.Context(), localRequest(runnerv1.Step{Name: "build", Run: "true"}, runnerv1.Step{Name: "push", Run: "touch " + ran}))
+	if result.State != runner.StateFailed || result.FailedStep != "push" || !strings.Contains(result.Error, "alice may only read it") {
+		t.Fatalf("result = %+v, want the push step refused", result)
+	}
+	if _, err := os.Stat(ran); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the refused step ran: %v", err)
+	}
+}
+
+// The setup check runs without the control plane, so it asks for no leave.
+func TestTheCheckAsksTheControlPlaneNothing(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, request *http.Request) {
+		t.Errorf("the check called %s", request.URL.Path)
+	}))
+	t.Cleanup(server.Close)
+	runnerConfig := config.Runner{ControlPlane: server.URL, TokenFile: tokenFile(t)}
+	local, _ := newLocal(t, runnerConfig)
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	var output strings.Builder
+	if err := Check(t.Context(), local, runnerConfig, "owner/repo", &output); err != nil {
+		t.Fatalf("%v: %s", err, output.String())
+	}
+}
+
+// No answer is asked for again, and then is a refusal too.
+func TestAStepWaitsForAnAnswerAndThenDoesNotStart(t *testing.T) {
+	unavailable := connect.NewError(connect.CodeUnavailable, errors.New("the forge is down"))
+	waits := []time.Duration{time.Millisecond, time.Millisecond}
+	for _, test := range []struct {
+		name    string
+		answers []error
+		asked   int
+		reason  string
+	}{
+		{"let through", []error{nil}, 1, ""},
+		{"no token to give", []error{connect.NewError(connect.CodeNotFound, errors.New("no app"))}, 1, ""},
+		{"let through after a while", []error{unavailable, unavailable, nil}, 3, ""},
+		{"never answered", []error{unavailable, unavailable, unavailable}, 3, "did not say whether this step may start"},
+		{"refused", []error{connect.NewError(connect.CodePermissionDenied, errors.New("no write access"))}, 1, "no write access"},
+		{"refused after a while", []error{unavailable, connect.NewError(connect.CodeFailedPrecondition, errors.New("the run ended"))}, 2, "the run ended"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			asked := 0
+			err := mayStartStep(t.Context(), waits, func(context.Context) error {
+				asked++
+				return test.answers[asked-1]
+			})
+			if asked != test.asked || (err == nil) != (test.reason == "") || err != nil && !strings.Contains(err.Error(), test.reason) {
+				t.Fatalf("err = %v after %d asks, want %q after %d", err, asked, test.reason, test.asked)
+			}
+		})
 	}
 }
 

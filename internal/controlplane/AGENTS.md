@@ -16,6 +16,12 @@ The control plane's HTTP server, and the web app it embeds.
 - The API is the contract in `api/jidoka/v1` ([ADR 0003](../../docs/adr/0003-api-contract.md)).
   A change starts in a `.proto` file, then `just generate`. Never edit the generated Go or
   `web/src/gen` by hand; CI fails when they differ from what the script writes.
+- Every method sets `(jidoka.v1.forge_permission)`. One that needs `WRITE` refuses a caller whom the forge
+  does not let write to the repository, with `PERMISSION_DENIED`, or `UNAVAILABLE` when the forge gives no
+  answer, and the audit log gets `forge.write.refused`. A new one needs a call in `writeCalls`
+  (`TestAWriteNeedsWriteAccessOnTheForge`). `access.go` builds the one `access.Checker` from the team and
+  the live config. `MergePullRequest` also asks the forge whether the base branch's rules are met
+  (`rulesMet`).
 - Every method sets `(jidoka.v1.access)`, which `requireAccess` applies. A method without it is
   refused (`TestEveryMethodInTheContractStatesItsAccess`).
 - MCP has no actions of its own: a method with `(jidoka.v1.mcp_tool) = true` is a tool that runs

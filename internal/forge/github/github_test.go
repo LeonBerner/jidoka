@@ -2,6 +2,7 @@ package github
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -249,4 +250,44 @@ func TestPermissionAsksGitHubWhetherItChanged(t *testing.T) {
 	github.SetPermission(5, "none")
 	now = now.Add(time.Minute)
 	want(forge.PermissionNone, 3)
+}
+
+// The rules a pull request does not meet are read apart from its merge state,
+// and a failure to read either is an error, never "none".
+func TestUnmetRulesAreARequiredReviewAndRequiredChecks(t *testing.T) {
+	check := func(name, bucket string) map[string]string { return map[string]string{"name": name, "bucket": bucket} }
+	for _, test := range []struct {
+		name string
+		set  func(*fakegh.GitHub)
+		want []string
+	}{
+		{"nothing required", func(*fakegh.GitHub) {}, nil},
+		{"all met", func(g *fakegh.GitHub) {
+			g.SetReviewDecision("APPROVED")
+			g.SetRequiredChecks([]map[string]string{check("ci", "pass"), check("docs", "skipping")})
+		}, nil},
+		{"no review yet", func(g *fakegh.GitHub) { g.SetReviewDecision("REVIEW_REQUIRED") }, []string{"it lacks a required review"}},
+		{"a decision GitHub adds later", func(g *fakegh.GitHub) { g.SetReviewDecision("SOMETHING_NEW") }, []string{"it lacks a required review"}},
+		{"changes requested and checks", func(g *fakegh.GitHub) {
+			g.SetReviewDecision("CHANGES_REQUESTED")
+			g.SetRequiredChecks([]map[string]string{check("ci", "fail"), check("lint", "pending"), check("docs", "pass")})
+		}, []string{"a reviewer requested changes", `the required check "ci" has not passed`, `the required check "lint" has not passed`}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			github := fakegh.Install(t, "jidoka-bot")
+			github.SetBranchPR("jidoka/one", 7, "OPEN", false)
+			test.set(github)
+			if got, err := New(nil).UnmetRules(t.Context(), repo, 7); err != nil || !slices.Equal(got, test.want) {
+				t.Fatalf("unmet = %q, %v; want %q", got, err, test.want)
+			}
+		})
+	}
+	for _, call := range []string{"pr view", "pr checks"} {
+		github := fakegh.Install(t, "jidoka-bot")
+		github.SetBranchPR("jidoka/one", 7, "OPEN", false)
+		github.FailOn(call, "gh: Server Error (HTTP 502)")
+		if unmet, err := New(nil).UnmetRules(t.Context(), repo, 7); !forge.IsTransient(err) {
+			t.Errorf("with %s failing, unmet = %q, err = %v; want a transient error", call, unmet, err)
+		}
+	}
 }

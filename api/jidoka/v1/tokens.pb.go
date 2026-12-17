@@ -711,13 +711,13 @@ const file_jidoka_v1_tokens_proto_rawDesc = "" +
 	"\x17TOKEN_SCOPE_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10TOKEN_SCOPE_READ\x10\x01\x12\x13\n" +
 	"\x0fTOKEN_SCOPE_RUN\x10\x02\x12\x14\n" +
-	"\x10TOKEN_SCOPE_FULL\x10\x032\xea\x02\n" +
-	"\fTokenService\x12R\n" +
+	"\x10TOKEN_SCOPE_FULL\x10\x032\xfa\x02\n" +
+	"\fTokenService\x12V\n" +
 	"\n" +
-	"ListTokens\x12\x1c.jidoka.v1.ListTokensRequest\x1a\x1d.jidoka.v1.ListTokensResponse\"\a\x88\xb5\x18\x04\x90\x02\x01\x12R\n" +
-	"\vCreateToken\x12\x1d.jidoka.v1.CreateTokenRequest\x1a\x1e.jidoka.v1.CreateTokenResponse\"\x04\x88\xb5\x18\x04\x12^\n" +
-	"\x0fRegenerateToken\x12!.jidoka.v1.RegenerateTokenRequest\x1a\".jidoka.v1.RegenerateTokenResponse\"\x04\x88\xb5\x18\x04\x12R\n" +
-	"\vRevokeToken\x12\x1d.jidoka.v1.RevokeTokenRequest\x1a\x1e.jidoka.v1.RevokeTokenResponse\"\x04\x88\xb5\x18\x04B5Z3github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1b\x06proto3"
+	"ListTokens\x12\x1c.jidoka.v1.ListTokensRequest\x1a\x1d.jidoka.v1.ListTokensResponse\"\v\x88\xb5\x18\x04\x98\xb5\x18\x01\x90\x02\x01\x12V\n" +
+	"\vCreateToken\x12\x1d.jidoka.v1.CreateTokenRequest\x1a\x1e.jidoka.v1.CreateTokenResponse\"\b\x88\xb5\x18\x04\x98\xb5\x18\x01\x12b\n" +
+	"\x0fRegenerateToken\x12!.jidoka.v1.RegenerateTokenRequest\x1a\".jidoka.v1.RegenerateTokenResponse\"\b\x88\xb5\x18\x04\x98\xb5\x18\x01\x12V\n" +
+	"\vRevokeToken\x12\x1d.jidoka.v1.RevokeTokenRequest\x1a\x1e.jidoka.v1.RevokeTokenResponse\"\b\x88\xb5\x18\x04\x98\xb5\x18\x01B5Z3github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1b\x06proto3"
 
 var (
 	file_jidoka_v1_tokens_proto_rawDescOnce sync.Once

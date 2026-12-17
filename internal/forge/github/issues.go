@@ -53,6 +53,7 @@ type (
 	issueUser struct {
 		ID    int64  `json:"id"`
 		Login string `json:"login"`
+		Type  string `json:"type"`
 	}
 
 	issue struct {
@@ -61,6 +62,7 @@ type (
 		Title     string      `json:"title"`
 		Body      string      `json:"body"`
 		HTMLURL   string      `json:"html_url"`
+		User      *issueUser  `json:"user"`
 		Assignees []issueUser `json:"assignees"`
 		Labels    []struct {
 			Name string `json:"name"`
@@ -91,13 +93,13 @@ type (
 	}
 )
 
-// id is the user's numeric ID, which is who they are: a login can be renamed
-// and then taken by someone else. It is empty for no user.
-func (u *issueUser) id() string {
+// neutral is the user by their numeric ID, which is who they are: a login can
+// be renamed and then taken by someone else. It is nobody for no user.
+func (u *issueUser) neutral() tracker.User {
 	if u == nil || u.ID <= 0 {
-		return ""
+		return tracker.User{}
 	}
-	return strconv.FormatInt(u.ID, 10)
+	return tracker.User{ID: strconv.FormatInt(u.ID, 10), App: u.Type == "Bot"}
 }
 
 func (found issue) neutral() labeltracker.Issue {
@@ -111,7 +113,7 @@ func (found issue) neutral() labeltracker.Issue {
 	}
 	neutral := labeltracker.Issue{
 		Number: found.Number, Title: found.Title, Body: found.Body, URL: found.HTMLURL, Open: strings.EqualFold(found.State, "open"),
-		PR: len(found.PullRequest) > 0 && string(found.PullRequest) != "null", Labels: labels, Assignees: assignees, UpdatedAt: found.UpdatedAt,
+		PR: len(found.PullRequest) > 0 && string(found.PullRequest) != "null", Labels: labels, Author: found.User.neutral(), Assignees: assignees, UpdatedAt: found.UpdatedAt,
 	}
 	if found.Status != nil {
 		neutral.Status = labeltracker.Status(found.Status.Name)
@@ -166,6 +168,13 @@ func (h issues) NamedAt(context.Context, forge.RepoRef) (map[string]time.Time, e
 	return nil, nil
 }
 
+// TextChangedAt reads when the body was last edited and when the title was last
+// changed. Only GitHub's GraphQL API says the first.
+func (h issues) TextChangedAt(ctx context.Context, repo forge.RepoRef, number int) (time.Time, error) {
+	changed, err := h.client.IssueTextChangedAt(ctx, repo.Path(), number)
+	return changed, classify(err)
+}
+
 func (h issues) LabelEvents(ctx context.Context, repo forge.RepoRef, number int) ([]labeltracker.LabelEvent, error) {
 	timeline, more, err := pages[timelineEvent](ctx, h.client, repo, "read timeline", fmt.Sprintf("/issues/%d/timeline", number), nil, maxTimelinePages, nil)
 	if err != nil {
@@ -177,7 +186,7 @@ func (h issues) LabelEvents(ctx context.Context, repo forge.RepoRef, number int)
 	var events []labeltracker.LabelEvent
 	for _, event := range timeline {
 		if event.Label != nil && (event.Event == "labeled" || event.Event == "unlabeled") {
-			events = append(events, labeltracker.LabelEvent{Key: strings.ToLower(event.Label.Name), On: event.Event == "labeled", By: event.Actor.id(), At: event.CreatedAt})
+			events = append(events, labeltracker.LabelEvent{Key: strings.ToLower(event.Label.Name), On: event.Event == "labeled", By: event.Actor.neutral(), At: event.CreatedAt})
 		}
 	}
 	return events, nil
@@ -197,7 +206,7 @@ func (h issues) Comments(ctx context.Context, repo forge.RepoRef, since, until t
 	}
 	comments := make([]labeltracker.Comment, len(found))
 	for i, each := range found {
-		comments[i] = labeltracker.Comment{ID: strconv.FormatInt(each.ID, 10), IssueURL: each.IssueURL, Author: each.User.id(), Body: each.Body, CreatedAt: each.CreatedAt}
+		comments[i] = labeltracker.Comment{ID: strconv.FormatInt(each.ID, 10), IssueURL: each.IssueURL, Author: each.User.neutral(), Body: each.Body, CreatedAt: each.CreatedAt}
 	}
 	return comments, nil
 }

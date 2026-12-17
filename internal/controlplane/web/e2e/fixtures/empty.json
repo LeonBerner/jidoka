@@ -72,7 +72,7 @@
               "ok": false,
               "required": false,
               "detail": "Off. This is optional.",
-              "fix": "Add a github_issues section to config.yaml with allowed_users to start jobs from labeled GitHub issues.",
+              "fix": "Add a github_issues section to config.yaml to start jobs from labeled GitHub issues.",
               "link": "https://github.com/LeonBerner/jidoka/blob/main/docs/github-issues.md#set-it-up"
             },
             {
@@ -1274,7 +1274,7 @@
         "autoMerge": false,
         "issues": {
           "enabled": false,
-          "allowedUsers": [],
+          "allowedApps": [],
           "repositories": [],
           "docs": "https://github.com/LeonBerner/jidoka/blob/main/docs/github-issues.md#set-it-up"
         },

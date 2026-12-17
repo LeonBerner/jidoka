@@ -275,7 +275,7 @@ func TestConcurrentScheduleContentionInReplyAndStewardRequeue(t *testing.T) {
 			wg.Add(2)
 			go func() {
 				defer wg.Done()
-				_, inputErr = store.Reply(ctx, first.ID, "alice", []jobs.Comment{{Body: "Fix lint", Key: freshKey}})
+				_, inputErr = store.Reply(ctx, first.ID, "alice", "", []jobs.Comment{{Body: "Fix lint", Key: freshKey}})
 			}()
 			go func() {
 				defer wg.Done()

@@ -178,7 +178,7 @@ func TestStatsMeasureTheWayToMergeAndThePeopleItNeeded(t *testing.T) {
 		runnerv1.StageResult{Name: "revise", State: string(runs.Succeeded)},
 		runnerv1.StageResult{Name: "publish", State: runnerv1.StageSkipped, Agents: agent})
 	at = clock(10, 0)
-	if _, err := store.Reply(ctx, merged.ID, "linear", []jobs.Comment{{Body: "Use the other name."}}); err != nil {
+	if _, err := store.Reply(ctx, merged.ID, "linear", "", []jobs.Comment{{Body: "Use the other name."}}); err != nil {
 		t.Fatal(err)
 	}
 	at = clock(10, 20)
@@ -198,7 +198,7 @@ func TestStatsMeasureTheWayToMergeAndThePeopleItNeeded(t *testing.T) {
 	at = clock(13, 0)
 	open := createJob(t, store, "api:open")
 	runTo(t, store, open, jobstest.RunEnd{State: jobs.Failed})
-	if _, err := store.Rerun(ctx, open.ID, "alice"); err != nil {
+	if _, err := store.Rerun(ctx, open.ID, "alice", ""); err != nil {
 		t.Fatal(err)
 	}
 	at = clock(14, 0)
@@ -236,7 +236,7 @@ func TestStatsMeasureTheWayToMergeAndThePeopleItNeeded(t *testing.T) {
 	// Running the merged job again starts a new pull request, so the old one's
 	// times and touches no longer count.
 	at = clock(15, 0)
-	if _, err := store.Rerun(ctx, merged.ID, "alice"); err != nil {
+	if _, err := store.Rerun(ctx, merged.ID, "alice", ""); err != nil {
 		t.Fatal(err)
 	}
 	if stats, err = store.insights.Stats(ctx, 7, ""); err != nil || stats.PRs.Opened != 1 || stats.Cycle.Merged != 0 || stats.Touches.PerPR != nil || stats.Cycle.ToMerge.Median != nil {
@@ -409,7 +409,7 @@ func TestStatsComparesModelsAndStepsAndFiltersByRepo(t *testing.T) {
 		runnerv1.StageResult{Name: "review", State: string(runs.Succeeded), DurationMillis: 30_000, Tokens: int64Ptr(12_000), CostUnknown: true, Agents: gemini},
 		runnerv1.StageResult{Name: "publish", State: runnerv1.StageSkipped, Agents: claude})
 	at = at.Add(20 * time.Minute)
-	if _, err := store.Reply(ctx, tA1.ID, "alice", []jobs.Comment{{Body: "Rename helper"}}); err != nil {
+	if _, err := store.Reply(ctx, tA1.ID, "alice", "", []jobs.Comment{{Body: "Rename helper"}}); err != nil {
 		t.Fatal(err)
 	}
 	at = at.Add(10 * time.Minute)
@@ -435,7 +435,7 @@ func TestStatsComparesModelsAndStepsAndFiltersByRepo(t *testing.T) {
 	at = at.Add(10 * time.Minute)
 	runWithStatus(t, store, tA2, runs.Failed, jobstest.RunEnd{State: jobs.Failed},
 		runnerv1.StageResult{Name: "implement", State: string(runs.Failed), DurationMillis: 90_000, Tokens: int64Ptr(10_000), Cost: float64Ptr(0.20), Agents: claude})
-	if _, err := store.Rerun(ctx, tA2.ID, "bob"); err != nil {
+	if _, err := store.Rerun(ctx, tA2.ID, "bob", ""); err != nil {
 		t.Fatal(err)
 	}
 	at = at.Add(10 * time.Minute)

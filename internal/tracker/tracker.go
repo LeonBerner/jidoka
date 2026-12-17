@@ -34,25 +34,49 @@ type Assignment struct {
 	// Repo names the repository directly (owner/name) for trackers that live
 	// inside a repository, such as GitHub Issues.
 	Repo string
-	// Labels are the issue's labels. A pipeline:<name> label put on by an
-	// allowed user overrides the source's configured default pipeline.
+	// Labels are the issue's labels. A pipeline:<name> label put on by someone
+	// who may start jobs overrides the source's configured default pipeline.
 	Labels []Label
-	// Actor is the tracker's ID for the user who made the assignment, never a
-	// login or name, which can change hands. Empty means it could not be found,
-	// and the assignment is ignored.
-	Actor string
+	// Actor is who made the assignment. An assignment by nobody known is ignored.
+	Actor User
+	// Author is who wrote the issue, when the tracker says.
+	Author User
+	// Text says whether Title and Body are what they were at GivenAt.
+	Text Text
 	// GivenAt is when the issue was last handed to Jidoka. It is zero when
 	// that could not be found.
 	GivenAt   time.Time
 	UpdatedAt time.Time
 }
 
+// User is who did something in a tracker. The zero value is nobody known.
+type User struct {
+	// ID is the tracker's ID for the user, never a login or name, which can
+	// change hands.
+	ID string
+	// App says it is an app or a bot, not a person.
+	App bool
+}
+
+// Text is what a tracker knows of an issue's title and body since the issue was
+// handed over.
+type Text int
+
+const (
+	// TextUnknown means the tracker cannot say whether they changed.
+	TextUnknown Text = iota
+	// TextSame means they are what they were.
+	TextSame
+	// TextChanged means they changed, or that they changed so close to the
+	// handover that which came first is not certain.
+	TextChanged
+)
+
 // Label is a label on an issue, and who put it there.
 type Label struct {
 	Name string
-	// By is the tracker's ID for the user who last put the label on. Empty
-	// means it could not be found.
-	By string
+	// By is who last put the label on.
+	By User
 }
 
 // Reply is a comment a person left on an issue that Jidoka has a job for.
@@ -62,8 +86,8 @@ type Reply struct {
 	// ID is the tracker's ID for the comment. One comment is added once.
 	ID    string
 	Issue string
-	// Author is the tracker's ID for the user who wrote the comment.
-	Author    string
+	// Author is who wrote the comment.
+	Author    User
 	Body      string
 	CreatedAt time.Time
 }

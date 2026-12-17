@@ -135,6 +135,18 @@ any step runs, its page says why:
 | `the GitHub App is not installed on owner/name` | Install the app on that repository, as in step 3 |
 | `GitHub replied 422: The permissions requested are not granted to this installation` | The app or its installation is missing a permission. See below |
 
+## Keep the app off every bypass list
+
+Never add Jidoka's app to the **Bypass list** of a ruleset, or to the people and apps a branch
+protection rule lets past its requirements. Jidoka merges with the app's token. An app that may
+bypass a rule could merge a pull request without the review or check the rule asks for, whoever
+asked for the merge.
+
+Check each repository under **Settings > Rules > Rulesets** and **Settings > Branches**, and the
+organization's rulesets too. Before a person merges from the web app, Jidoka also asks GitHub itself
+whether the required review and checks are there, but a rule of another kind has only GitHub's merge
+state, and GitHub does not document whether that counts a rule the app may bypass.
+
 ## Change the app's permissions
 
 Changing a permission on the app does not change existing installations. GitHub asks the

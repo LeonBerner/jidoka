@@ -156,6 +156,7 @@ func (s *Store) UpdateAutomation(ctx context.Context, a SavedAutomation) (SavedA
 		Model:      a.Model,
 		RunsOn:     runsOn,
 		Vars:       vars,
+		CreatedBy:  a.CreatedBy,
 		UpdatedAt:  database.Stamp(s.now()),
 		Name:       a.Name,
 	})

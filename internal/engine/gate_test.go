@@ -115,7 +115,7 @@ func TestCompleteRunWaitingAndAssignUsesRemainingTimeoutBudget(t *testing.T) {
 
 	// Wait 5 hours at the gate — wait time does NOT consume run budget.
 	now = now.Add(5 * time.Hour)
-	if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "looks good", "implement"); err != nil {
+	if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "looks good", "implement", ""); err != nil {
 		t.Fatalf("ApproveGate: %v", err)
 	}
 
@@ -134,7 +134,7 @@ func TestCompleteRunWaitingAndAssignUsesRemainingTimeoutBudget(t *testing.T) {
 		State:      string(runs.Waiting),
 		Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-prod", HeadSHA: "def456", BaseRef: "origin/main"},
 	})
-	if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "ship", "implement"); err != nil {
+	if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "ship", "implement", ""); err != nil {
 		t.Fatalf("second ApproveGate: %v", err)
 	}
 	req3 := assignRun(t, e)
@@ -181,7 +181,7 @@ func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 		})
 
 		// Approve gate -> Run 2 resumes at implement with 15m remaining budget.
-		if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "ship it", "implement"); err != nil {
+		if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "ship it", "implement", ""); err != nil {
 			t.Fatalf("ApproveGate: %v", err)
 		}
 		req2 := assignRun(t, e)
@@ -194,7 +194,7 @@ func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 		}
 
 		// A person replies while Run 2 is executing, and Run 2 succeeds with an open PR.
-		if _, err := e.Store.Reply(t.Context(), job.ID, "bob", []jobs.Comment{{Body: "Please add a regression test"}}); err != nil {
+		if _, err := e.Store.Reply(t.Context(), job.ID, "bob", "", []jobs.Comment{{Body: "Please add a regression test"}}); err != nil {
 			t.Fatalf("Reply: %v", err)
 		}
 		now = now.Add(5 * time.Minute)
@@ -269,14 +269,14 @@ func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 			GateStep:   "approve-spec",
 			Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: "abc123"},
 		})
-		if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "", "implement"); err != nil {
+		if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "", "implement", ""); err != nil {
 			t.Fatalf("ApproveGate: %v", err)
 		}
 		req2 := assignRun(t, e)
 		if req2.TimeoutMillis != (10 * time.Minute).Milliseconds() {
 			t.Fatalf("req2.TimeoutMillis = %d, want %d", req2.TimeoutMillis, (10 * time.Minute).Milliseconds())
 		}
-		if _, err := e.Store.Reply(t.Context(), job.ID, "bob", []jobs.Comment{{Body: "Follow up"}}); err != nil {
+		if _, err := e.Store.Reply(t.Context(), job.ID, "bob", "", []jobs.Comment{{Body: "Follow up"}}); err != nil {
 			t.Fatalf("Reply: %v", err)
 		}
 		complete(t, e, req2.RunID, succeed(runnerv1.OutcomePRReady, "Opened PR #9."))
@@ -316,7 +316,7 @@ func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 			GateStep:   "approve-spec",
 			Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: "abc123"},
 		})
-		if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "", "implement"); err != nil {
+		if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "", "implement", ""); err != nil {
 			t.Fatalf("ApproveGate: %v", err)
 		}
 
@@ -368,7 +368,7 @@ func TestAssignFailsRunWhenRemainingTimeoutBudgetExhausted(t *testing.T) {
 		t.Fatalf("RemainingTimeoutMillis = %v, want 0", paused.RemainingTimeoutMillis)
 	}
 
-	if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "", "work"); err != nil {
+	if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "", "work", ""); err != nil {
 		t.Fatalf("ApproveGate: %v", err)
 	}
 	queueRuns(t, e)
@@ -707,7 +707,7 @@ printf 'Finished on runner-b.\n' > "$JIDOKA_DIR/result.md"
 	}
 
 	// Approve the gate and let Runner B (a different runner with a fresh workspace) resume.
-	if _, err := store2.ApproveGate(t.Context(), tk.ID, "alice", "looks great", "implement"); err != nil {
+	if _, err := store2.ApproveGate(t.Context(), tk.ID, "alice", "looks great", "implement", ""); err != nil {
 		t.Fatalf("ApproveGate: %v", err)
 	}
 	queueRuns(t, e2)

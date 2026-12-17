@@ -41,7 +41,7 @@ func TestGitHubIssuesReadWhoLabelledAnIssue(t *testing.T) {
 	github, issues, _ := newIssues(t)
 	jidoka := []map[string]any{{"name": "Jidoka"}, {"name": "pipeline:fast"}}
 	github.SetPage("issues", 1,
-		map[string]any{"number": 5, "state": "open", "title": "Fix the toasts", "body": "Details", "html_url": "https://github.com/owner/repo/issues/5", "labels": jidoka, "updated_at": since.Add(time.Minute)},
+		map[string]any{"number": 5, "state": "open", "title": "Fix the toasts", "body": "Details", "user": person(3, "opener"), "html_url": "https://github.com/owner/repo/issues/5", "labels": jidoka, "updated_at": since.Add(time.Minute)},
 		map[string]any{"number": 6, "state": "open", "title": "A pull request", "labels": jidoka, "pull_request": map[string]any{"url": "x"}, "updated_at": since.Add(time.Minute)},
 		map[string]any{"number": 7, "state": "closed", "title": "Closed", "labels": jidoka, "updated_at": since.Add(time.Minute)},
 		map[string]any{"number": 8, "state": "open", "title": "Busy", "labels": jidoka, "updated_at": since.Add(time.Minute)},
@@ -67,10 +67,10 @@ func TestGitHubIssuesReadWhoLabelledAnIssue(t *testing.T) {
 	}
 	got := assignments[0]
 	if got.Key != "github:owner/repo#5" || got.Issue != "owner/repo#5" || got.Repo != "owner/repo" || got.URL != "https://github.com/owner/repo/issues/5" || got.Title != "Fix the toasts" ||
-		got.Actor != "11" || !got.GivenAt.Equal(since.Add(3*time.Second)) || !slices.Equal(got.Labels, []tracker.Label{{Name: "Jidoka", By: "11"}, {Name: "pipeline:fast", By: "12"}}) {
+		got.Actor != (tracker.User{ID: "11"}) || got.Author != (tracker.User{ID: "3"}) || got.Text != tracker.TextSame || !got.GivenAt.Equal(since.Add(3*time.Second)) || !slices.Equal(got.Labels, []tracker.Label{{Name: "Jidoka", By: tracker.User{ID: "11"}}, {Name: "pipeline:fast", By: tracker.User{ID: "12"}}}) {
 		t.Fatalf("assignment = %+v", got)
 	}
-	if busy, off := assignments[1], assignments[2]; busy.Issue != "owner/repo#8" || busy.Actor != "" || off.Issue != "owner/repo#9" || off.Actor != "" {
+	if busy, off := assignments[1], assignments[2]; busy.Issue != "owner/repo#8" || busy.Actor.ID != "" || off.Issue != "owner/repo#9" || off.Actor.ID != "" {
 		t.Fatalf("a timeline too long to read gave %+v, one whose label came off last %+v", busy, off)
 	}
 	calls := strings.Join(github.Calls(), "\n")
@@ -98,7 +98,7 @@ func TestGitHubIssuesReadRepliesFromTheRepositorysComments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []tracker.Reply{{Key: "github:owner/repo#5", ID: "1001", Issue: "owner/repo#5", Author: "7", Body: "Use the mock clock.", CreatedAt: since.Add(time.Second)}}
+	want := []tracker.Reply{{Key: "github:owner/repo#5", ID: "1001", Issue: "owner/repo#5", Author: tracker.User{ID: "7"}, Body: "Use the mock clock.", CreatedAt: since.Add(time.Second)}}
 	if !slices.Equal(replies, want) {
 		t.Fatalf("replies = %+v", replies)
 	}
@@ -189,5 +189,36 @@ func TestGitHubIssuesAnAssigneeGitHubDropsIsLoggedOnce(t *testing.T) {
 	}
 	if got := strings.Count(log.String(), "cannot assign jidoka-bot"); got != 1 || len(github.Posted()) != 2 {
 		t.Fatalf("logged %d times, posted %+v:\n%s", got, github.Posted(), log)
+	}
+}
+
+// An issue's text is the same only when neither its title nor its body changed
+// since the label went on.
+func TestGitHubIssuesSayWhetherTheTextChangedSinceTheLabel(t *testing.T) {
+	label := time.Date(2026, 11, 20, 9, 0, 10, 0, time.UTC)
+	before, after := label.Add(-time.Minute), label.Add(time.Minute)
+	for _, test := range []struct {
+		name        string
+		body, title time.Time
+		want        time.Time
+	}{
+		{"never edited", time.Time{}, time.Time{}, time.Time{}},
+		{"body edited before", before, time.Time{}, before},
+		{"body edited after", after, before, after},
+		{"title changed after", before, after, after},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			github := fakegh.Install(t, "jidoka-bot")
+			github.SetIssueChanged(5, test.body, test.title)
+			got, err := issues{client: New(nil).client}.TextChangedAt(t.Context(), repo, 5)
+			if err != nil || !got.Equal(test.want) {
+				t.Fatalf("changed at %v, %v; want %v", got, err, test.want)
+			}
+		})
+	}
+	github := fakegh.Install(t, "jidoka-bot")
+	github.FailOn("graphql", "gh: Server Error (HTTP 502)")
+	if at, err := (issues{client: New(nil).client}).TextChangedAt(t.Context(), repo, 5); err == nil {
+		t.Fatalf("changed at %v with no answer from GitHub, want an error", at)
 	}
 }

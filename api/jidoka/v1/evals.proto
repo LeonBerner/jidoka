@@ -36,6 +36,7 @@ service EvalService {
   // each repository's token, as a reload would let them.
   rpc StartEval(StartEvalRequest) returns (StartEvalResponse) {
     option (jidoka.v1.access) = ACCESS_ADMIN;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_WRITE;
   }
 
   // GetEval compares each job an eval replayed with its eval job: where each
@@ -44,12 +45,14 @@ service EvalService {
   rpc GetEval(GetEvalRequest) returns (GetEvalResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (jidoka.v1.access) = ACCESS_READ;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
   }
 
   // ListEvals lists the newest 20 evals, newest first, with no paging.
   rpc ListEvals(ListEvalsRequest) returns (ListEvalsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (jidoka.v1.access) = ACCESS_READ;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
   }
 
   // CompareEvals sets evals side by side over the jobs every one of them
@@ -65,6 +68,7 @@ service EvalService {
   rpc CompareEvals(CompareEvalsRequest) returns (CompareEvalsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (jidoka.v1.access) = ACCESS_READ;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
   }
 }
 

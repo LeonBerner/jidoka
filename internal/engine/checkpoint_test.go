@@ -53,7 +53,7 @@ func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 	})
 
 	// Resume from review -> Assign returns ResumeFromStep and saved Checkpoint.
-	if _, err := e.Store.RerunFromStep(t.Context(), job.ID, "alice", "review"); err != nil {
+	if _, err := e.Store.RerunFromStep(t.Context(), job.ID, "alice", "", "review"); err != nil {
 		t.Fatal(err)
 	}
 	req2 := assignRun(t, e)
@@ -78,7 +78,7 @@ func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 
 	// Fail req3 without checkpoint -> full Rerun starts from scratch without checkpoint.
 	complete(t, e, req3.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "boom"})
-	if _, err := e.Store.Rerun(t.Context(), job.ID, "alice"); err != nil {
+	if _, err := e.Store.Rerun(t.Context(), job.ID, "alice", ""); err != nil {
 		t.Fatal(err)
 	}
 	queueRuns(t, e)

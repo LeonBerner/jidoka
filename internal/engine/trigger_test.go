@@ -233,7 +233,7 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 	}
 
 	// Approve gate on parent -> resumed run executes only finish (no triggers) -> still 1 child.
-	if _, err := store.ApproveGate(ctx, parent.ID, "alice", "lgtm", "finish"); err != nil {
+	if _, err := store.ApproveGate(ctx, parent.ID, "alice", "lgtm", "finish", ""); err != nil {
 		t.Fatalf("ApproveGate: %v", err)
 	}
 	engine.AdvanceJobs(t, eng, parent.ID)
@@ -254,7 +254,7 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 	}
 
 	// Full rerun from scratch produces a new runID and creates a second child.
-	if _, err := store.Rerun(ctx, parent.ID, "alice"); err != nil {
+	if _, err := store.Rerun(ctx, parent.ID, "alice", ""); err != nil {
 		t.Fatalf("Rerun: %v", err)
 	}
 	engine.AdvanceJobs(t, eng, parent.ID)
@@ -570,7 +570,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 
 		// Approve gate -> resume at post-trigger. Sending both pre-trigger and post-trigger
 		// must reject pre-trigger (< ResumeFromStep) and allow post-trigger (>= ResumeFromStep).
-		if _, err := store.ApproveGate(ctx, parent.ID, "alice", "approved", "post-trigger"); err != nil {
+		if _, err := store.ApproveGate(ctx, parent.ID, "alice", "approved", "post-trigger", ""); err != nil {
 			t.Fatalf("ApproveGate: %v", err)
 		}
 		engine.AdvanceJobs(t, eng, parent.ID)

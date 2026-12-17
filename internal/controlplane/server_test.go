@@ -138,7 +138,7 @@ func advance(t *testing.T, e *engine.Engine, jobIDs ...string) {
 
 func (f *fixture) queueRun(t *testing.T) runnerv1.RunRequest {
 	t.Helper()
-	job, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "owner/repo", Title: "T", Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: "k"})
+	job, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "owner/repo", Title: "T", Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: "k"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -428,7 +428,8 @@ func TestServeStopsWithAWebhookInFlightAndKeepsItInTheOutbox(t *testing.T) {
 	addr := <-listening
 
 	job, _, err := store.CreateJob(t.Context(), jobstore.NewJob{
-		Source: "api", Repo: "owner/repo", Title: "Hung webhook test", Body: "Body", Agent: "default", CreatedBy: "alice", SourceKey: "hung-webhook",
+		ActsFor: jobs.ActsForOperator,
+		Source:  "api", Repo: "owner/repo", Title: "Hung webhook test", Body: "Body", Agent: "default", CreatedBy: "alice", SourceKey: "hung-webhook",
 	})
 	if err != nil {
 		t.Fatal(err)

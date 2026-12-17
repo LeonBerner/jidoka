@@ -62,12 +62,12 @@ github:
 
 # github_issues:
 #   label: jidoka
-#   allowed_users: [your-github-user-id]   # gh api users/<login> --jq .id
 #   # repositories: [owner/name]
 #   # pipeline: default
 #   # in_progress_label: in-progress
 #   # poll_seconds: 60
 #   # max_jobs_per_hour: 10
+#   # allowed_apps: [41898282]   # apps whose labels start jobs
 
 # forges:
 #   - host: git.example.com
@@ -75,8 +75,7 @@ github:
 #     handle: jidoka
 #     repositories: [team/app]
 #     token_env: FORGEJO_TOKEN
-#     # issues:
-#     #   allowed_users: [your-forgejo-user-id]
+#     # issues: {}
 
 # projects:
 #   owner/name:

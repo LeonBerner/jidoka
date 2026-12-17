@@ -408,7 +408,7 @@ func (s *system) createJobRecord(t *testing.T) jobstore.Job {
 
 func (s *system) createJobRecordWithPipeline(t *testing.T, pipeline string) jobstore.Job {
 	t.Helper()
-	job, created, err := s.store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "owner/repo", Title: "Add a thing", Body: "THE REQUEST", Agent: pipeline, CreatedBy: "alice", SourceKey: "api:1"})
+	job, created, err := s.store.CreateJob(t.Context(), jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "owner/repo", Title: "Add a thing", Body: "THE REQUEST", Agent: pipeline, CreatedBy: "alice", SourceKey: "api:1"})
 	if err != nil || !created {
 		t.Fatalf("created = %v, err = %v", created, err)
 	}

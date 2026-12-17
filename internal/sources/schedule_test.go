@@ -137,22 +137,22 @@ func TestRepeatedPollCreatesOneJob(t *testing.T) {
 
 func TestRunNowReturnsTheActiveJob(t *testing.T) {
 	c := newSchedule(t, "0 9 * * *")
-	first, created, err := c.schedule.RunNow(t.Context(), "nightly", "alice", RunOverrides{})
+	first, created, err := c.schedule.RunNow(t.Context(), "nightly", "alice", jobs.ActsForUser("alice"), RunOverrides{})
 	if err != nil || !created || first.CreatedBy != "alice" {
 		t.Fatalf("job = %+v, created = %v, err = %v", first, created, err)
 	}
-	again, created, err := c.schedule.RunNow(t.Context(), "nightly", "bob", RunOverrides{})
+	again, created, err := c.schedule.RunNow(t.Context(), "nightly", "bob", jobs.ActsForUser("bob"), RunOverrides{})
 	if err != nil || created || again.ID != first.ID {
 		t.Fatalf("job = %+v, created = %v, err = %v", again, created, err)
 	}
-	if _, _, err := c.schedule.RunNow(t.Context(), "missing", "alice", RunOverrides{}); !errors.Is(err, jobstore.ErrNotFound) {
+	if _, _, err := c.schedule.RunNow(t.Context(), "missing", "alice", jobs.ActsForUser("alice"), RunOverrides{}); !errors.Is(err, jobstore.ErrNotFound) {
 		t.Fatalf("error = %v", err)
 	}
 }
 
 func TestRunNowPromptOverrideAppliesOnlyToThatRun(t *testing.T) {
 	c := newSchedule(t, "0 9 * * *")
-	custom, created, err := c.schedule.RunNow(t.Context(), "nightly", "alice", RunOverrides{Prompt: "ONE-OFF PROMPT"})
+	custom, created, err := c.schedule.RunNow(t.Context(), "nightly", "alice", jobs.ActsForUser("alice"), RunOverrides{Prompt: "ONE-OFF PROMPT"})
 	if err != nil || !created {
 		t.Fatalf("job = %+v, created = %v, err = %v", custom, created, err)
 	}
@@ -167,7 +167,7 @@ func TestRunNowPromptOverrideAppliesOnlyToThatRun(t *testing.T) {
 	if err != nil || len(statuses) != 1 || statuses[0].Prompt != "THE PROMPT" {
 		t.Fatalf("statuses = %+v, err = %v", statuses, err)
 	}
-	saved, created, err := c.schedule.RunNow(t.Context(), "nightly", "alice", RunOverrides{})
+	saved, created, err := c.schedule.RunNow(t.Context(), "nightly", "alice", jobs.ActsForUser("alice"), RunOverrides{})
 	if err != nil || !created {
 		t.Fatalf("job = %+v, created = %v, err = %v", saved, created, err)
 	}
@@ -186,7 +186,7 @@ func TestStatusShowsNextDueAndLastJob(t *testing.T) {
 	if want := time.Date(2026, 3, 1, 9, 0, 0, 0, time.UTC); statuses[0].NextDue == nil || !statuses[0].NextDue.Equal(want) {
 		t.Fatalf("next = %v", statuses[0].NextDue)
 	}
-	job, _, err := c.schedule.RunNow(t.Context(), "nightly", "alice", RunOverrides{})
+	job, _, err := c.schedule.RunNow(t.Context(), "nightly", "alice", jobs.ActsForUser("alice"), RunOverrides{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -233,7 +233,7 @@ func TestStoredManualAutomationAndRunOverrides(t *testing.T) {
 
 	// Running without a runs_on override inherits the automation's saved runs_on labels.
 	// Switching harness without specifying model drops the saved model for the old harness.
-	job, created, err := c.schedule.RunNow(t.Context(), "adhoc-audit", "alice", RunOverrides{
+	job, created, err := c.schedule.RunNow(t.Context(), "adhoc-audit", "alice", jobs.ActsForUser("alice"), RunOverrides{
 		Repo:     "owner/other",
 		Pipeline: "neon",
 		Harness:  "codex",
@@ -280,7 +280,7 @@ func TestDisconnectedProjectStopsScheduledAndManualRuns(t *testing.T) {
 	if got := c.jobs(t); len(got) != 0 {
 		t.Fatalf("disconnected scheduled poll created jobs: %+v", got)
 	}
-	if _, _, err := c.schedule.RunNow(t.Context(), "nightly-dynamic", "alice", RunOverrides{}); !errors.Is(err, ErrInvalidRequest) {
+	if _, _, err := c.schedule.RunNow(t.Context(), "nightly-dynamic", "alice", jobs.ActsForUser("alice"), RunOverrides{}); !errors.Is(err, ErrInvalidRequest) {
 		t.Fatalf("RunNow err = %v, want ErrInvalidRequest", err)
 	}
 	if got := c.jobs(t); len(got) != 0 {

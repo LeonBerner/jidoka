@@ -56,7 +56,7 @@ func logged(job, next Job, event Event, effects []Effect) Append {
 			body = ranAgain(job, move, TouchReply, "")
 		}
 	case GateApproved:
-		actor, body = e.By, eventsv1.Approved{Move: move, Step: gateOf(job).Step, Reason: e.Reason, NextStep: e.NextStep}
+		actor, body = e.By, eventsv1.Approved{Move: move, Step: gateOf(job).Step, Reason: e.Reason, NextStep: e.NextStep, Head: e.Head}
 	case GateDenied:
 		actor, body = e.By, eventsv1.Denied{Move: move, Step: gateOf(job).Step, Reason: e.Reason}
 	case GateTimedOut:

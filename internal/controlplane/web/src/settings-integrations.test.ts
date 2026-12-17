@@ -175,8 +175,8 @@ test("GitHub set up wrong: each problem says what is wrong and links its fix", (
 
   const issues = markup(React.createElement(Issues, { issues: settings.issues }));
   expect(query("header [data-slot=status-badge]", issues).dataset.andon).toBe("done");
-  expect(queryAll("dt", issues).map(term => term.textContent)).toStrictEqual(["Trigger label", "In-progress label", "Watched repositories", "Allowed users", "Pipeline", "Poll interval", "Limit"]);
-  expect(queryAll('ul[aria-label="Allowed users"] li', issues).map(user => user.textContent)).toStrictEqual(["mlindqvist", "priya-acme"]);
+  expect(queryAll("dt", issues).map(term => term.textContent)).toStrictEqual(["Trigger label", "In-progress label", "Watched repositories", "Who may start jobs", "Allowed apps", "Pipeline", "Poll interval", "Limit"]);
+  expect(queryAll('ul[aria-label="Allowed apps"] li', issues).map(app => app.textContent)).toStrictEqual(["41898282"]);
   expect(issues.textContent).toMatch(/Every 1m.*10 jobs an hour/);
 
   const branches = markup(React.createElement(Branches, { repositories: settings.repositories, app: true }));

@@ -44,7 +44,7 @@ and GitHub sign-in.
   `TestTheGitHubAccountComesOnlyFromSigningIn`).
 - A change to a user's role or status keeps at least one active admin (`ErrLastAdmin`,
   `TestConcurrentUpdateUserLastAdminPreserved`).
-- Only a GitHub sign-in adds a user. `UserByGitHubID` and `UserByEmail` find one for the proxy
+- Only a GitHub sign-in adds a user. `UserByAccount` and `UserByEmail` find one for the proxy
   in front, and an email two active users hold names neither (`ErrSeveralUsers`,
   `TestAMemberIsFoundByGitHubIDOrByAnEmailNoOneElseHolds`).
 - An email is stored and compared with only `A` to `Z` lowered (`lowerEmail`), never by

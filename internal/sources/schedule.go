@@ -15,6 +15,8 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/access"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/triggers"
 )
@@ -92,8 +94,8 @@ func (s *Schedule) HasFileAutomation(name string) bool {
 type resolvedAutomation struct {
 	factory.Automation
 	editable bool
-	// createdBy is the ID of the user a saved automation acts for, and empty
-	// for one that acts for no one.
+	// createdBy is the ID of the user a saved automation acts for, who saved it
+	// last, and empty for one that acts for no one.
 	createdBy string
 }
 
@@ -203,7 +205,7 @@ func (s *Schedule) Poll(ctx context.Context) error {
 		}
 		paused, err := s.paused(ctx, automation)
 		if err == nil && !paused {
-			err = s.poll(ctx, automation.Automation)
+			err = s.poll(ctx, automation)
 		}
 		if err != nil {
 			failures = append(failures, fmt.Errorf("%s: %w", automation.Name, err))
@@ -222,8 +224,8 @@ func (s *Schedule) paused(ctx context.Context, automation resolvedAutomation) (b
 	return !may, err
 }
 
-func (s *Schedule) poll(ctx context.Context, automation factory.Automation) error {
-	base, found, err := s.base(ctx, automation)
+func (s *Schedule) poll(ctx context.Context, automation resolvedAutomation) error {
+	base, found, err := s.base(ctx, automation.Automation)
 	if err != nil {
 		return err
 	}
@@ -234,11 +236,26 @@ func (s *Schedule) poll(ctx context.Context, automation factory.Automation) erro
 	if occurrence.After(s.now()) {
 		return nil
 	}
-	_, _, err = s.create(ctx, automation, schedulerName, occurrence.UTC().Format(time.RFC3339), RunOverrides{})
+	_, _, err = s.create(ctx, automation.Automation, schedulerName, automation.actsFor(), occurrence.UTC().Format(time.RFC3339), RunOverrides{})
+	if access.Permanent(err) {
+		// The audit log has it. The automation stays due, so it starts once
+		// whoever it acts for has access again.
+		return nil
+	}
 	return err
 }
 
-func (s *Schedule) create(ctx context.Context, automation factory.Automation, by, occurrence string, overrides RunOverrides) (jobstore.Job, bool, error) {
+// actsFor is who the automation's scheduled jobs act for: whoever saved it last,
+// or the operator for one in the factory's files or saved with a token made on
+// the host.
+func (a resolvedAutomation) actsFor() jobs.ActsFor {
+	if a.createdBy == "" {
+		return jobs.ActsForOperator
+	}
+	return jobs.ActsForUser(a.createdBy)
+}
+
+func (s *Schedule) create(ctx context.Context, automation factory.Automation, by string, actsFor jobs.ActsFor, occurrence string, overrides RunOverrides) (jobstore.Job, bool, error) {
 	prompt := overrides.Prompt
 	if prompt == "" {
 		prompt = automation.Prompt
@@ -311,21 +328,23 @@ func (s *Schedule) create(ctx context.Context, automation factory.Automation, by
 		RunsOn:     runsOn,
 		Vars:       vars,
 		CreatedBy:  by,
+		ActsFor:    actsFor,
 		SourceKey:  "schedule:" + automation.Name + ":" + occurrence,
 	})
 }
 
 // RunNow starts an automation by hand. Non-empty fields in overrides apply to
-// this run only. If its last job is still active, it returns that job.
+// this run only, which acts for actsFor, who by is. If its last job is still
+// active, it returns that job.
 // The bool reports whether this call created one.
-func (s *Schedule) RunNow(ctx context.Context, name, by string, overrides RunOverrides) (jobstore.Job, bool, error) {
+func (s *Schedule) RunNow(ctx context.Context, name, by string, actsFor jobs.ActsFor, overrides RunOverrides) (jobstore.Job, bool, error) {
 	all, err := s.allAutomations(ctx)
 	if err != nil {
 		return jobstore.Job{}, false, err
 	}
 	for _, automation := range all {
 		if automation.Name == name {
-			return s.create(ctx, automation.Automation, by, fmt.Sprintf("manual:%d", s.now().UnixNano()), overrides)
+			return s.create(ctx, automation.Automation, by, actsFor, fmt.Sprintf("manual:%d", s.now().UnixNano()), overrides)
 		}
 	}
 	return jobstore.Job{}, false, jobstore.ErrNotFound

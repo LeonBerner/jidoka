@@ -53,9 +53,13 @@ func (a evalAPI) StartEval(ctx context.Context, request *connect.Request[jidokav
 	if err != nil {
 		return nil, connect.NewError(invalid, fmt.Errorf("the candidate factory is not valid: %w", err))
 	}
+	actsFor, err := s.actsFor(ctx)
+	if err != nil {
+		return nil, apiError(err)
+	}
 	eval := sources.EvalRequest{
 		Hash: candidate.Hash, Snapshot: candidate.Snapshot, Factory: candidate.Factory, JobIDs: ids,
-		Count: int(request.Msg.Count), Trials: int(request.Msg.Trials), By: caller.Name,
+		Count: int(request.Msg.Count), Trials: int(request.Msg.Trials), By: caller.Name, ActsFor: actsFor,
 	}
 	if len(ids) == 0 {
 		eval.Touched = factory.Touched(s.state().factory, candidate.Factory)

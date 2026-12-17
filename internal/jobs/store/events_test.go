@@ -27,14 +27,14 @@ func TestAJobsEventsRecordItsLifeInOrderAndKeepEveryGate(t *testing.T) {
 
 	job := createJob(t, store, "api:life")
 	pauseAtGate(t, store, job, jobs.Gate{Step: "approve-spec", Message: "Build this spec?"}, nil, true)
-	if _, err := store.ApproveGate(ctx, job.ID, "alice", "looks right", "implement"); err != nil {
+	if _, err := store.ApproveGate(ctx, job.ID, "alice", "looks right", "implement", ""); err != nil {
 		t.Fatal(err)
 	}
 	pauseAtGate(t, store, job, jobs.Gate{Step: "review", Message: "Ship it?"}, nil, true)
 	if _, err := store.Cancel(ctx, job.ID, "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Rerun(ctx, job.ID, "bob"); err != nil {
+	if _, err := store.Rerun(ctx, job.ID, "bob", ""); err != nil {
 		t.Fatal(err)
 	}
 
@@ -90,7 +90,7 @@ func TestEventsAppendedAtTheSameTimeNeverLeaveAGapOrADuplicate(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, err := store.Reply(ctx, job.ID, "alice", []jobs.Comment{{Body: "more", Key: fmt.Sprintf("comment:%d", i)}})
+			_, err := store.Reply(ctx, job.ID, "alice", "", []jobs.Comment{{Body: "more", Key: fmt.Sprintf("comment:%d", i)}})
 			errs <- err
 		}()
 	}

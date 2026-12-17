@@ -30,6 +30,8 @@ type reviewed struct {
 	// about who wrote one.
 	reads  int
 	unsure error
+	// commanded are who gave which job a command, each time it was asked.
+	commanded []string
 }
 
 func newReviewed(t *testing.T) *reviewed {
@@ -38,11 +40,14 @@ func newReviewed(t *testing.T) *reviewed {
 	r := &reviewed{T: t, e: e, pull: pull, job: job, now: time.Now().UTC().Truncate(time.Second)}
 	clockAt(e, &r.now)
 	e.PublicURL = "https://jidoka.example.test"
-	e.Writer = func(_ context.Context, _ forge.RepoRef, account forge.Account) (ship.Writer, error) {
+	e.Writer = func(_ context.Context, _ forge.RepoRef, account forge.Account, jobID string, commands bool) (ship.Writer, error) {
 		r.reads++
+		if commands {
+			r.commanded = append(r.commanded, account.Login+" "+jobID)
+		}
 		switch account.Login {
 		case "ana":
-			return ship.Writer{By: "ana"}, r.unsure
+			return ship.Writer{By: "ana", User: "u_ana"}, r.unsure
 		case "lint[bot]":
 			return ship.Writer{By: "lint[bot]", Bot: true}, r.unsure
 		}
@@ -106,6 +111,9 @@ func TestAReviewersCommentStartsOneFixRun(t *testing.T) {
 	}
 	r.passes(2 * time.Minute)
 	r.looks(jobs.Working)
+	if job := jobOf(t, r.e, r.job.ID); job.ActsFor != jobs.ActsForUser("u_ana") {
+		t.Fatalf("the job acts for %q, want the reviewer", job.ActsFor)
+	}
 	if told := r.fixes(); !strings.Contains(told, "Comment on main.go, line 3") || strings.Count(told, "Rename this.") != 1 {
 		t.Fatalf("the fix run was told:\n%s", told)
 	}
@@ -190,6 +198,9 @@ func TestCommentsThatDoNotCountLeaveThePullRequestToMerge(t *testing.T) {
 	r.passes(time.Hour)
 	r.checksPass()
 	r.looks(jobs.Done)
+	if len(r.commanded) != 1 || r.commanded[0] != "eve "+r.job.ID {
+		t.Fatalf("asked about the commands of %q, want only eve's", r.commanded)
+	}
 }
 
 // While Jidoka cannot tell whether a comment counts, nothing moves, and a
@@ -233,7 +244,7 @@ func TestCommentsAreReadAgainOnlyOnceThePullRequestChanged(t *testing.T) {
 
 func TestAnEvalJobReadsNoComments(t *testing.T) {
 	e := newSnapshotEngine(t, loadSources(t, sourcesWith(candidatePipeline, "rules")))
-	e.Writer = func(context.Context, forge.RepoRef, forge.Account) (ship.Writer, error) {
+	e.Writer = func(context.Context, forge.RepoRef, forge.Account, string, bool) (ship.Writer, error) {
 		t.Error("asked who wrote a comment on an eval job's pull request")
 		return ship.Writer{}, nil
 	}

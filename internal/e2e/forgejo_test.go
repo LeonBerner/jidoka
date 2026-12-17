@@ -9,6 +9,7 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/internal/fakeforgejo"
+	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
@@ -133,7 +134,7 @@ func TestEachRepositoryReachesItsOwnForge(t *testing.T) {
 	})
 }
 
-// A labelled Forgejo issue goes the whole way: an allowed person's label
+// A labelled Forgejo issue goes the whole way: the label of someone who may write
 // starts the job, its pull request merges, and the issue links the pull
 // request and closes.
 func TestLabelledForgejoIssueEndsClosedWithItsPullRequestLinked(t *testing.T) {
@@ -151,15 +152,17 @@ forges:
     repositories: [owner/app]
     api_url: ` + server.APIURL() + `
     token_env: FORGEJO_TOKEN
-    issues:
-      allowed_users: [` + strconv.FormatInt(fakeforgejo.UserID("alice"), 10) + `]
+    issues: {}
 `})
 	listed := func() bool {
 		return slices.ContainsFunc(server.Calls(), func(call string) bool { return strings.HasPrefix(call, "GET /repos/owner/app/issues?") })
 	}
 	eventually(t, "the first poll of the issues", listed)
+	s.linkForgejoMember(t, "alice")
+	writer := server.AddAccount("alice")
+	server.Update(func() { app.Collaborators = map[int64]string{writer: "write"} })
 
-	issue := &fakeforgejo.Issue{Title: "Add a thing", Body: "THE REQUEST"}
+	issue := &fakeforgejo.Issue{Title: "Add a thing", Body: "THE REQUEST", Author: "alice"}
 	number := server.AddIssue(app, issue)
 	server.Label(issue, "alice", "jidoka", false, time.Now().UTC())
 	key := "forgejo:forgejo.test/owner/app#" + strconv.Itoa(number)
@@ -201,5 +204,28 @@ forges:
 	}
 	if calls := s.github.Calls(); len(calls) != 0 {
 		t.Fatalf("a Forgejo issue reached GitHub: %q", calls)
+	}
+}
+
+// linkForgejoMember makes a member of Jidoka's team of the person with a login on
+// the fake Forgejo.
+func (s *system) linkForgejoMember(t *testing.T, login string) {
+	t.Helper()
+	ctx := t.Context()
+	boss, err := s.people.ResolveGitHubLogin(ctx, identity.GitHubProfile{ID: "1", Login: "boss"}, "github-id:1", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	invite, _, err := s.people.CreateInvite(ctx, identity.UserRoleMember, identity.GitHubAccount{ID: "2", Login: login}, "", boss.User.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	member, err := s.people.ResolveGitHubLogin(ctx, identity.GitHubProfile{ID: "2", Login: login}, "", invite.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	account := identity.ForgeAccount{Host: "forgejo.test", ID: strconv.FormatInt(fakeforgejo.UserID(login), 10), Login: login}
+	if _, err := s.people.LinkForgeAccount(ctx, member.User.ID, account); err != nil {
+		t.Fatal(err)
 	}
 }

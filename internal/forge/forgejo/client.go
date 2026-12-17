@@ -300,6 +300,7 @@ type (
 		Body        string    `json:"body"`
 		State       string    `json:"state"`
 		URL         string    `json:"html_url"`
+		User        *user     `json:"user"`
 		Labels      []label   `json:"labels"`
 		Assignees   []user    `json:"assignees"`
 		UpdatedAt   time.Time `json:"updated_at"`

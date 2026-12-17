@@ -130,11 +130,13 @@ func (c *RunCredentials) SetToken(token string) {
 }
 
 // Refresh asks for a new forge token. The run keeps the one it has when there
-// is none to get, which may still be valid.
-func (c *RunCredentials) Refresh(ctx context.Context, ask func(context.Context) (string, error)) {
-	if token, err := ask(ctx); err == nil && token != "" && !strings.ContainsAny(token, "\r\n\x00") {
+// is none to get, which may still be valid, and the error says why.
+func (c *RunCredentials) Refresh(ctx context.Context, ask func(context.Context) (string, error)) error {
+	token, err := ask(ctx)
+	if err == nil && token != "" && !strings.ContainsAny(token, "\r\n\x00") {
 		c.SetToken(token)
 	}
+	return err
 }
 
 func (c *RunCredentials) currentToken() (string, error) {

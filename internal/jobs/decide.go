@@ -173,7 +173,7 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 		return next, withNotice(next, effects), nil
 
 	case Reply:
-		again := RunAgain{By: event.By, Touch: TouchReply, Comments: event.Comments}
+		again := RunAgain{By: event.By, ActsFor: event.ActsFor, Touch: TouchReply, Comments: event.Comments}
 		if job.State.InTurn() {
 			// The run goes on, and the job's next run reads the reply.
 			next := job.newTurn()
@@ -194,6 +194,7 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 			return illegal(ErrNoCheckpoint)
 		}
 		next := job.newTurn().decideGate(event.By, now, Approved, event.Reason).resume(event.NextStep, event.CheckpointRun)
+		next.Gate.Head = event.Head
 		next.State = Working
 		next.UpdatedAt = now
 		effects := []Effect{Note{By: event.By, Comment: Comment{Body: approval(job.Gate, event.Reason)}}}
@@ -608,6 +609,9 @@ func runAgain(job Job, e RunAgain, now time.Time) Job {
 	if e.AllowHeldPush {
 		next.PushAllowedBy = e.By
 	}
+	if e.ActsFor != "" {
+		next.ActsFor = e.ActsFor
+	}
 	next.State = Working
 	next.PRState, next.PRStateAt, next.Shipping = "", nil, ""
 	next.Retried[ChecksFailed], next.Retried[ReviewRequested] = 0, 0
@@ -751,7 +755,7 @@ func prComments(job Job, e PRComments, now time.Time) (Job, []Effect) {
 		job.UpdatedAt = now
 		return job, read
 	case !e.Bot:
-		again := RunAgain{By: e.By, Touch: TouchReply}
+		again := RunAgain{By: e.By, ActsFor: e.ActsFor, Touch: TouchReply}
 		if e.Act == PRRetry {
 			again.Touch = TouchRerun
 		}

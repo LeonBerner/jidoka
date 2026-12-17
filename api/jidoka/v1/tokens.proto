@@ -16,6 +16,7 @@ service TokenService {
   rpc ListTokens(ListTokensRequest) returns (ListTokensResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (jidoka.v1.access) = ACCESS_ADMIN;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
   }
 
   // CreateToken makes a token and returns its plaintext once. It fails with
@@ -24,6 +25,7 @@ service TokenService {
   // and for a runner token with one.
   rpc CreateToken(CreateTokenRequest) returns (CreateTokenResponse) {
     option (jidoka.v1.access) = ACCESS_ADMIN;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
   }
 
   // RegenerateToken replaces a token's secret and returns the new plaintext
@@ -32,6 +34,7 @@ service TokenService {
   // fails with NOT_FOUND when no active token has the name.
   rpc RegenerateToken(RegenerateTokenRequest) returns (RegenerateTokenResponse) {
     option (jidoka.v1.access) = ACCESS_ADMIN;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
   }
 
   // RevokeToken ends a token for good. When the caller is signed in as that
@@ -39,6 +42,7 @@ service TokenService {
   // NOT_FOUND when no active token has the name.
   rpc RevokeToken(RevokeTokenRequest) returns (RevokeTokenResponse) {
     option (jidoka.v1.access) = ACCESS_ADMIN;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
   }
 }
 

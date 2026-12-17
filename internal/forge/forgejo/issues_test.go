@@ -76,9 +76,9 @@ func (p *tracking) actors(t *testing.T) map[string]string {
 	}
 	actors := map[string]string{}
 	for _, assignment := range assignments {
-		actors[assignment.Title] = assignment.Actor
+		actors[assignment.Title] = assignment.Actor.ID
 		for _, label := range assignment.Labels {
-			actors[assignment.Title+" "+label.Name] = label.By
+			actors[assignment.Title+" "+label.Name] = label.By.ID
 		}
 	}
 	return actors
@@ -214,7 +214,7 @@ func TestForgejoIssuesFollowAJob(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(replies) != 1 || replies[0].Author != userID("alice") || replies[0].ID != "forgejo.test/"+strconv.FormatInt(comments[0].ID+1, 10) || replies[0].Body != "Use the mock clock." {
+	if len(replies) != 1 || replies[0].Author.ID != userID("alice") || replies[0].ID != "forgejo.test/"+strconv.FormatInt(comments[0].ID+1, 10) || replies[0].Body != "Use the mock clock." {
 		t.Fatalf("replies = %+v", replies)
 	}
 

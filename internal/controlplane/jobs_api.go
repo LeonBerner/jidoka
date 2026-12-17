@@ -37,9 +37,12 @@ func (a jobAPI) CreateJob(ctx context.Context, request *connect.Request[jidokav1
 	if _, reserved := msg.Inputs["repo"]; reserved {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf(`%w: inputs must not include "repo"; use repository`, sources.ErrInvalidRequest))
 	}
+	actsFor, err := s.actsFor(ctx)
+	if err != nil {
+		return nil, apiError(err)
+	}
 	var record jobstore.Job
 	var created bool
-	var err error
 	switch work := msg.Work.(type) {
 	case *jidokav1.CreateJobRequest_IssueNumber:
 		record, created, err = s.intake.Assign(ctx, sources.AssignRequest{
@@ -53,6 +56,7 @@ func (a jobAPI) CreateJob(ctx context.Context, request *connect.Request[jidokav1
 			Harness:     msg.Harness,
 			Model:       msg.Model,
 			RunsOn:      msg.RunsOn,
+			ActsFor:     actsFor,
 		}, caller.Name)
 	case *jidokav1.CreateJobRequest_Prompt:
 		vars := make(map[string]string, len(msg.Inputs)+1)
@@ -71,6 +75,7 @@ func (a jobAPI) CreateJob(ctx context.Context, request *connect.Request[jidokav1
 			Model:      msg.Model,
 			RunsOn:     msg.RunsOn,
 			Origin:     requestOrigin(ctx, request.Header()),
+			ActsFor:    actsFor,
 		}, caller.Name)
 	default:
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("%w: send either prompt or issue_number", sources.ErrInvalidRequest))
@@ -283,7 +288,11 @@ func (a jobAPI) CancelJob(ctx context.Context, request *connect.Request[jidokav1
 func (a jobAPI) RerunJob(ctx context.Context, request *connect.Request[jidokav1.RerunJobRequest]) (*connect.Response[jidokav1.RerunJobResponse], error) {
 	s := a.server
 	caller, _ := principalFromContext(ctx)
-	record, err := s.rerunJob(ctx, request.Msg.GetJobId(), caller.Name, strings.TrimSpace(request.Msg.GetFromStep()), request.Msg.GetAllowHeldPush())
+	actsFor, err := s.actsFor(ctx)
+	if err != nil {
+		return nil, apiError(err)
+	}
+	record, err := s.rerunJob(ctx, request.Msg.GetJobId(), caller.Name, actsFor, strings.TrimSpace(request.Msg.GetFromStep()), request.Msg.GetAllowHeldPush())
 	if err != nil {
 		return nil, lookupError("job", request.Msg.GetJobId(), err)
 	}
@@ -301,7 +310,11 @@ func (a jobAPI) RerunJob(ctx context.Context, request *connect.Request[jidokav1.
 func (a jobAPI) ReplyJob(ctx context.Context, request *connect.Request[jidokav1.ReplyJobRequest]) (*connect.Response[jidokav1.ReplyJobResponse], error) {
 	s := a.server
 	caller, _ := principalFromContext(ctx)
-	record, err := s.replyJob(ctx, request.Msg.GetJobId(), caller.Name, request.Msg.GetMessage())
+	actsFor, err := s.actsFor(ctx)
+	if err != nil {
+		return nil, apiError(err)
+	}
+	record, err := s.replyJob(ctx, request.Msg.GetJobId(), caller.Name, actsFor, request.Msg.GetMessage())
 	if err != nil {
 		return nil, lookupError("job", request.Msg.GetJobId(), err)
 	}
@@ -316,7 +329,11 @@ func (a jobAPI) ReplyJob(ctx context.Context, request *connect.Request[jidokav1.
 func (a jobAPI) ApproveGate(ctx context.Context, request *connect.Request[jidokav1.ApproveGateRequest]) (*connect.Response[jidokav1.ApproveGateResponse], error) {
 	s := a.server
 	caller, _ := principalFromContext(ctx)
-	record, err := s.approveGate(ctx, request.Msg.GetJobId(), caller.Name, normalizeGateReason(request.Msg.GetReason()))
+	actsFor, err := s.actsFor(ctx)
+	if err != nil {
+		return nil, apiError(err)
+	}
+	record, err := s.approveGate(ctx, request.Msg.GetJobId(), caller.Name, actsFor, normalizeGateReason(request.Msg.GetReason()))
 	if err != nil {
 		return nil, lookupError("job", request.Msg.GetJobId(), err)
 	}
@@ -331,7 +348,11 @@ func (a jobAPI) ApproveGate(ctx context.Context, request *connect.Request[jidoka
 func (a jobAPI) DenyGate(ctx context.Context, request *connect.Request[jidokav1.DenyGateRequest]) (*connect.Response[jidokav1.DenyGateResponse], error) {
 	s := a.server
 	caller, _ := principalFromContext(ctx)
-	record, err := s.denyGate(ctx, request.Msg.GetJobId(), caller.Name, normalizeGateReason(request.Msg.GetReason()))
+	actsFor, err := s.actsFor(ctx)
+	if err != nil {
+		return nil, apiError(err)
+	}
+	record, err := s.denyGate(ctx, request.Msg.GetJobId(), caller.Name, actsFor, normalizeGateReason(request.Msg.GetReason()))
 	if err != nil {
 		return nil, lookupError("job", request.Msg.GetJobId(), err)
 	}
@@ -377,12 +398,12 @@ func callRequest(ctx context.Context, request connect.AnyRequest) *http.Request 
 
 // rerunJob runs a job that ended again, from its first step, or from fromStep
 // when the latest run saved a checkpoint to resume from.
-func (s *Server) rerunJob(ctx context.Context, id, by, fromStep string, allowHeldPush bool) (jobstore.Job, error) {
+func (s *Server) rerunJob(ctx context.Context, id, by string, actsFor jobs.ActsFor, fromStep string, allowHeldPush bool) (jobstore.Job, error) {
 	if fromStep == "" && allowHeldPush {
 		return jobstore.Job{}, connect.NewError(connect.CodeInvalidArgument, errors.New("allow_held_push needs from_step, the step that held the push"))
 	}
 	if fromStep == "" {
-		return s.orchestrator.Signal(ctx, id, orchestrator.Rerun{By: by})
+		return s.orchestrator.Signal(ctx, id, orchestrator.Rerun{By: by, ActsFor: actsFor})
 	}
 	existing, err := s.store.Job(ctx, id)
 	if err != nil {
@@ -412,7 +433,7 @@ func (s *Server) rerunJob(ctx context.Context, id, by, fromStep string, allowHel
 			}
 		}
 	}
-	return s.orchestrator.Signal(ctx, id, orchestrator.Rerun{By: by, FromStep: fromStep, AllowHeldPush: allowHeldPush})
+	return s.orchestrator.Signal(ctx, id, orchestrator.Rerun{By: by, ActsFor: actsFor, FromStep: fromStep, AllowHeldPush: allowHeldPush})
 }
 
 // maxReplyBytes is the longest note a reply may carry: a few paragraphs, a
@@ -421,7 +442,7 @@ const maxReplyBytes = 4 << 10
 
 // replyJob adds by's note to a job for its next run. An eval job replays
 // another, so a note from a person would spoil the comparison.
-func (s *Server) replyJob(ctx context.Context, id, by, message string) (jobstore.Job, error) {
+func (s *Server) replyJob(ctx context.Context, id, by string, actsFor jobs.ActsFor, message string) (jobstore.Job, error) {
 	message = strings.TrimSpace(message)
 	switch {
 	case message == "":
@@ -436,7 +457,7 @@ func (s *Server) replyJob(ctx context.Context, id, by, message string) (jobstore
 	if existing.Eval {
 		return jobstore.Job{}, connect.NewError(connect.CodeFailedPrecondition, errors.New("an eval job replays another job, so it takes no reply"))
 	}
-	return s.orchestrator.Signal(ctx, id, orchestrator.Reply{By: by, Comments: []jobs.Comment{{Body: message}}})
+	return s.orchestrator.Signal(ctx, id, orchestrator.Reply{By: by, ActsFor: actsFor, Comments: []jobs.Comment{{Body: message}}})
 }
 
 // jobFor is the API's job for a job the caller just changed.

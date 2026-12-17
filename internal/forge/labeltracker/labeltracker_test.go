@@ -31,6 +31,8 @@ type memIssue struct {
 	Issue
 	events   []LabelEvent
 	comments []Comment
+	// textChangedAt is when its title or body last changed.
+	textChangedAt time.Time
 	// long makes the issue's timeline longer than the host reads.
 	long bool
 }
@@ -48,7 +50,9 @@ type memHost struct {
 	assignable []string
 	// tooManyComments fails a read of comments with ErrTooManyReplies.
 	tooManyComments bool
-	calls           []string
+	// noTextHistory fails a read of when an issue's text changed.
+	noTextHistory bool
+	calls         []string
 }
 
 func newMemHost() *memHost {
@@ -71,7 +75,7 @@ func (h *memHost) add(name string, number int, title string, updated time.Time) 
 	if err != nil {
 		panic(err)
 	}
-	issue := &memIssue{Issue: Issue{Number: number, Title: title, Body: "About " + title, Open: true, UpdatedAt: updated,
+	issue := &memIssue{Issue: Issue{Author: trackerport.User{ID: "opener"}, Number: number, Title: title, Body: "About " + title, Open: true, UpdatedAt: updated,
 		URL: "https://" + ref.Host + "/" + ref.Path() + "/issues/" + strconv.Itoa(number)}}
 	h.issues[h.key(ref, number)] = issue
 	return issue
@@ -84,12 +88,12 @@ func (h *memHost) label(issue *memIssue, by, name string, on bool, when time.Tim
 	if on {
 		issue.Labels = append(issue.Labels, Label{Name: name, Key: key})
 	}
-	issue.events = append(issue.events, LabelEvent{Key: key, On: on, By: by, At: when})
+	issue.events = append(issue.events, LabelEvent{Key: key, On: on, By: trackerport.User{ID: by}, At: when})
 }
 
 // comment has author comment on the issue.
 func (h *memHost) comment(issue *memIssue, author, body string, when time.Time) {
-	issue.comments = append(issue.comments, Comment{ID: strconv.Itoa(100 + len(issue.comments)), IssueURL: issue.URL, Author: author, Body: body, CreatedAt: when})
+	issue.comments = append(issue.comments, Comment{ID: strconv.Itoa(100 + len(issue.comments)), IssueURL: issue.URL, Author: trackerport.User{ID: author}, Body: body, CreatedAt: when})
 }
 
 func (h *memHost) Labelled(_ context.Context, repo forge.RepoRef, label string, since time.Time) ([]Issue, error) {
@@ -105,6 +109,17 @@ func (h *memHost) Labelled(_ context.Context, repo forge.RepoRef, label string, 
 
 func (h *memHost) NamedAt(context.Context, forge.RepoRef) (map[string]time.Time, error) {
 	return h.namedAt, nil
+}
+
+func (h *memHost) TextChangedAt(_ context.Context, repo forge.RepoRef, number int) (time.Time, error) {
+	if h.noTextHistory {
+		return time.Time{}, ErrNoTextHistory
+	}
+	issue, err := h.find(repo, number)
+	if err != nil {
+		return time.Time{}, err
+	}
+	return issue.textChangedAt, nil
 }
 
 func (h *memHost) LabelEvents(_ context.Context, repo forge.RepoRef, number int) ([]LabelEvent, error) {
@@ -260,7 +275,7 @@ func TestAssignmentsSayWhoLastPutEachLabelOn(t *testing.T) {
 	host.label(relabelled, "eve", trigger, true, at(2))
 	stale := host.add(repo, 3, "Came off last", at(7))
 	host.label(stale, "alice", trigger, true, at(1))
-	stale.events = append(stale.events, LabelEvent{Key: trigger, By: "alice", At: at(2)})
+	stale.events = append(stale.events, LabelEvent{Key: trigger, By: trackerport.User{ID: "alice"}, At: at(2)})
 	unknown := host.add(repo, 4, "No event", at(8))
 	unknown.Labels = []Label{{Name: trigger, Key: trigger}}
 	gone := host.add(repo, 5, "Account gone", at(9))
@@ -293,7 +308,7 @@ func TestAssignmentsSayWhoLastPutEachLabelOn(t *testing.T) {
 	}
 	var got []string
 	for _, assignment := range assignments {
-		got = append(got, assignment.Identifier+" by "+assignment.Actor)
+		got = append(got, assignment.Identifier+" by "+assignment.Actor.ID)
 	}
 	want := []string{
 		"code.test/owner/lib#1 by alice", "code.test/owner/app#1 by alice", "code.test/owner/app#2 by eve",
@@ -307,8 +322,8 @@ func TestAssignmentsSayWhoLastPutEachLabelOn(t *testing.T) {
 	wantFirst := trackerport.Assignment{
 		Key: "code:code.test/owner/app#1", Issue: "code.test/owner/app#1", Identifier: "code.test/owner/app#1",
 		Title: "Fix the toasts", Body: "About Fix the toasts", URL: "https://code.test/owner/app/issues/1", Repo: repo,
-		Labels: []trackerport.Label{{Name: "Jidoka", By: "alice"}, {Name: "pipeline:fast", By: "bob"}, {Name: "bug", By: "eve"}},
-		Actor:  "alice", GivenAt: at(1), UpdatedAt: at(5),
+		Labels: []trackerport.Label{{Name: "Jidoka", By: trackerport.User{ID: "alice"}}, {Name: "pipeline:fast", By: trackerport.User{ID: "bob"}}, {Name: "bug", By: trackerport.User{ID: "eve"}}},
+		Actor:  trackerport.User{ID: "alice"}, Author: trackerport.User{ID: "opener"}, Text: trackerport.TextSame, GivenAt: at(1), UpdatedAt: at(5),
 	}
 	if fmt.Sprint(first) != fmt.Sprint(wantFirst) {
 		t.Fatalf("assignment = %+v\nwant %+v", first, wantFirst)
@@ -455,7 +470,7 @@ func TestRepliesComeOnlyFromIssuesJidokaHas(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []trackerport.Reply{{Key: "code:code.test/owner/app#1", ID: "code.test/101", Issue: "code.test/owner/app#1", Author: "alice", Body: "Use the mock clock.", CreatedAt: at(3)}}
+	want := []trackerport.Reply{{Key: "code:code.test/owner/app#1", ID: "code.test/101", Issue: "code.test/owner/app#1", Author: trackerport.User{ID: "alice"}, Body: "Use the mock clock.", CreatedAt: at(3)}}
 	if !slices.Equal(replies, want) {
 		t.Fatalf("replies = %+v\nwant %+v", replies, want)
 	}
@@ -509,5 +524,39 @@ func TestTheServerScopesTheTracker(t *testing.T) {
 	tracker, _ := newTracker(t, newMemHost(), nil)
 	if tracker.Scope() != "code.test" || tracker.Unrouted(`repository "x" is not connected`) != "Jidoka cannot start a job for this issue: repository \"x\" is not connected.\n\nConnect it." {
 		t.Fatalf("scope = %q, unrouted = %q", tracker.Scope(), tracker.Unrouted("x"))
+	}
+}
+
+// A label covers the text it was put on. A change after it, or in the same
+// second, or since the issue was read, is not covered, and a host that keeps no
+// history says nothing.
+func TestAssignmentsSayWhetherTheTextChangedSinceTheLabel(t *testing.T) {
+	for _, test := range []struct {
+		name      string
+		changed   time.Time
+		noHistory bool
+		by        string
+		want      trackerport.Text
+	}{
+		{name: "never changed", by: "alice", want: trackerport.TextSame},
+		{name: "changed before the label", changed: at(9), by: "alice", want: trackerport.TextSame},
+		{name: "changed in the label's second", changed: at(10), by: "alice", want: trackerport.TextChanged},
+		{name: "changed after the label", changed: at(11), by: "alice", want: trackerport.TextChanged},
+		{name: "changed after the read", changed: at(30), by: "alice", want: trackerport.TextChanged},
+		{name: "no history", noHistory: true, by: "alice", want: trackerport.TextUnknown},
+		{name: "nobody known labelled it", by: "", want: trackerport.TextUnknown},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			host := newMemHost()
+			host.noTextHistory = test.noHistory
+			issue := host.add(repo, 1, "Fix it", at(20))
+			issue.textChangedAt = test.changed
+			host.label(issue, test.by, trigger, true, at(10))
+			tracker, _ := newTracker(t, host, nil)
+			assignments, err := tracker.Assignments(t.Context(), start)
+			if err != nil || len(assignments) != 1 || assignments[0].Text != test.want {
+				t.Fatalf("assignments = %+v, %v; want text %d", assignments, err, test.want)
+			}
+		})
 	}
 }

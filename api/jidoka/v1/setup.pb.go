@@ -1029,9 +1029,9 @@ type GitHubIssuesSettings struct {
 	// in_progress_label is the label Jidoka puts on an issue it started a job for.
 	// It is empty when it puts none.
 	InProgressLabel string `protobuf:"bytes,3,opt,name=in_progress_label,json=inProgressLabel,proto3" json:"in_progress_label,omitempty"`
-	// allowed_users are the GitHub user IDs of the people whose labeled issues
-	// start jobs.
-	AllowedUsers []string `protobuf:"bytes,4,rep,name=allowed_users,json=allowedUsers,proto3" json:"allowed_users,omitempty"`
+	// allowed_apps are the GitHub account IDs of the apps whose labels start jobs.
+	// A person's label starts one when they may write to the repository.
+	AllowedApps []string `protobuf:"bytes,4,rep,name=allowed_apps,json=allowedApps,proto3" json:"allowed_apps,omitempty"`
 	// repositories are the repositories Jidoka polls.
 	Repositories []string `protobuf:"bytes,5,rep,name=repositories,proto3" json:"repositories,omitempty"`
 	// pipeline is the pipeline the jobs run. It is empty while polling is off.
@@ -1099,9 +1099,9 @@ func (x *GitHubIssuesSettings) GetInProgressLabel() string {
 	return ""
 }
 
-func (x *GitHubIssuesSettings) GetAllowedUsers() []string {
+func (x *GitHubIssuesSettings) GetAllowedApps() []string {
 	if x != nil {
-		return x.AllowedUsers
+		return x.AllowedApps
 	}
 	return nil
 }
@@ -1596,12 +1596,12 @@ const file_jidoka_v1_setup_proto_rawDesc = "" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1f\n" +
 	"\vinstall_url\x18\x03 \x01(\tR\n" +
 	"installUrl\x12\x14\n" +
-	"\x05error\x18\x04 \x01(\tR\x05error\"\xd6\x02\n" +
+	"\x05error\x18\x04 \x01(\tR\x05error\"\xd4\x02\n" +
 	"\x14GitHubIssuesSettings\x12\x18\n" +
 	"\aenabled\x18\x01 \x01(\bR\aenabled\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12*\n" +
-	"\x11in_progress_label\x18\x03 \x01(\tR\x0finProgressLabel\x12#\n" +
-	"\rallowed_users\x18\x04 \x03(\tR\fallowedUsers\x12\"\n" +
+	"\x11in_progress_label\x18\x03 \x01(\tR\x0finProgressLabel\x12!\n" +
+	"\fallowed_apps\x18\x04 \x03(\tR\vallowedApps\x12\"\n" +
 	"\frepositories\x18\x05 \x03(\tR\frepositories\x12\x1a\n" +
 	"\bpipeline\x18\x06 \x01(\tR\bpipeline\x12>\n" +
 	"\rpoll_interval\x18\a \x01(\v2\x19.google.protobuf.DurationR\fpollInterval\x12)\n" +
@@ -1643,16 +1643,16 @@ const file_jidoka_v1_setup_proto_rawDesc = "" +
 	"\rProjectSource\x12\x1e\n" +
 	"\x1aPROJECT_SOURCE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15PROJECT_SOURCE_CONFIG\x10\x01\x12\x16\n" +
-	"\x12PROJECT_SOURCE_APP\x10\x022\x99\x05\n" +
-	"\fSetupService\x12L\n" +
-	"\bGetSetup\x12\x1a.jidoka.v1.GetSetupRequest\x1a\x1b.jidoka.v1.GetSetupResponse\"\a\x88\xb5\x18\x04\x90\x02\x01\x12O\n" +
+	"\x12PROJECT_SOURCE_APP\x10\x022\xb5\x05\n" +
+	"\fSetupService\x12P\n" +
+	"\bGetSetup\x12\x1a.jidoka.v1.GetSetupRequest\x1a\x1b.jidoka.v1.GetSetupResponse\"\v\x88\xb5\x18\x04\x98\xb5\x18\x01\x90\x02\x01\x12S\n" +
 	"\n" +
-	"AddProject\x12\x1c.jidoka.v1.AddProjectRequest\x1a\x1d.jidoka.v1.AddProjectResponse\"\x04\x88\xb5\x18\x04\x12X\n" +
-	"\rSetProjectCap\x12\x1f.jidoka.v1.SetProjectCapRequest\x1a .jidoka.v1.SetProjectCapResponse\"\x04\x88\xb5\x18\x04\x12X\n" +
-	"\rRemoveProject\x12\x1f.jidoka.v1.RemoveProjectRequest\x1a .jidoka.v1.RemoveProjectResponse\"\x04\x88\xb5\x18\x04\x12d\n" +
-	"\x10ListRepositories\x12\".jidoka.v1.ListRepositoriesRequest\x1a#.jidoka.v1.ListRepositoriesResponse\"\a\x88\xb5\x18\x02\x90\x02\x01\x12g\n" +
-	"\x11GetGitHubSettings\x12#.jidoka.v1.GetGitHubSettingsRequest\x1a$.jidoka.v1.GetGitHubSettingsResponse\"\a\x88\xb5\x18\x04\x90\x02\x01\x12g\n" +
-	"\x11GetLinearSettings\x12#.jidoka.v1.GetLinearSettingsRequest\x1a$.jidoka.v1.GetLinearSettingsResponse\"\a\x88\xb5\x18\x04\x90\x02\x01B5Z3github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1b\x06proto3"
+	"AddProject\x12\x1c.jidoka.v1.AddProjectRequest\x1a\x1d.jidoka.v1.AddProjectResponse\"\b\x88\xb5\x18\x04\x98\xb5\x18\x01\x12\\\n" +
+	"\rSetProjectCap\x12\x1f.jidoka.v1.SetProjectCapRequest\x1a .jidoka.v1.SetProjectCapResponse\"\b\x88\xb5\x18\x04\x98\xb5\x18\x01\x12\\\n" +
+	"\rRemoveProject\x12\x1f.jidoka.v1.RemoveProjectRequest\x1a .jidoka.v1.RemoveProjectResponse\"\b\x88\xb5\x18\x04\x98\xb5\x18\x01\x12h\n" +
+	"\x10ListRepositories\x12\".jidoka.v1.ListRepositoriesRequest\x1a#.jidoka.v1.ListRepositoriesResponse\"\v\x88\xb5\x18\x02\x98\xb5\x18\x01\x90\x02\x01\x12k\n" +
+	"\x11GetGitHubSettings\x12#.jidoka.v1.GetGitHubSettingsRequest\x1a$.jidoka.v1.GetGitHubSettingsResponse\"\v\x88\xb5\x18\x04\x98\xb5\x18\x01\x90\x02\x01\x12k\n" +
+	"\x11GetLinearSettings\x12#.jidoka.v1.GetLinearSettingsRequest\x1a$.jidoka.v1.GetLinearSettingsResponse\"\v\x88\xb5\x18\x04\x98\xb5\x18\x01\x90\x02\x01B5Z3github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1b\x06proto3"
 
 var (
 	file_jidoka_v1_setup_proto_rawDescOnce sync.Once

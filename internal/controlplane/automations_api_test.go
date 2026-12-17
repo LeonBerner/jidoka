@@ -35,6 +35,8 @@ func TestASavedAutomationPausesWhileItsCreatorCannotStartJobs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	f.github.SetAccount(2, "alice")
+	f.github.SetPermission(2, "write")
 	spec := automationSpec("Review the open pull requests.")
 	spec.Schedule = "0 9 * * *"
 	if _, err := f.automationClient().CreateAutomation(ctx, withToken(connect.NewRequest(&jidokav1.CreateAutomationRequest{Name: "nightly", Spec: spec}), token)); err != nil {

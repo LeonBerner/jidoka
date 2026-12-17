@@ -755,9 +755,10 @@ the job when `server.public_url` is set.
 - Their GitHub or Forgejo account is linked to a team member who may start jobs. Signing in with
   GitHub links that account, and an admin
   [links Forgejo accounts](forgejo.md#6-link-your-teams-forgejo-accounts).
-- The account may write to the repository.
+- The account may write to the repository. Admins of Jidoka need no such access.
 
-Comments from anyone else are ignored, with no answer.
+Comments from anyone else are ignored, with no answer. A command from them is recorded in the audit
+log. A job that runs again for someone's comments acts for them from then on.
 
 **Review bots.** A bot counts only when [`review_bots`](configuration.md#control-plane-configyaml) lists its login.
 Its reviews and its comments on the diff can start a fix run, which is told to weigh them as

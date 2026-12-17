@@ -29,6 +29,8 @@ const (
 type Writer struct {
 	// By is the team member, or the review bot's login.
 	By string
+	// User is the team member's ID, and empty for a bot.
+	User string
 	// Bot means an allowed review bot wrote the comment. A bot's findings may
 	// start a fix run, but it gives no commands.
 	Bot bool
@@ -49,10 +51,10 @@ const (
 	ActRetry Act = "retry"
 )
 
-// command is the command a comment gives: its first line is /jidoka fix, with
+// Command is the command a comment with that body gives: its first line is /jidoka fix, with
 // or without a note, /jidoka stop or /jidoka retry. A quoted line or one in a
 // code fence is not the first line, so it gives none.
-func command(body string) (Act, bool) {
+func Command(body string) (Act, bool) {
 	line, _, _ := strings.Cut(strings.TrimLeft(body, "\r\n"), "\n")
 	words := strings.Fields(line)
 	if !strings.HasPrefix(line, "/jidoka") || len(words) < 2 || words[0] != "/jidoka" {
@@ -73,7 +75,7 @@ func (c Comment) Command() (Act, bool) {
 	if c.Writer.Bot {
 		return "", false
 	}
-	return command(c.Body)
+	return Command(c.Body)
 }
 
 // counts reports whether a comment is read at all. Jidoka's own never is,
@@ -104,6 +106,8 @@ type Batch struct {
 	// By is who asked, and Bot says that only review bots did.
 	By  string
 	Bot bool
+	// User is the ID of the team member who asked, and empty for a bot.
+	User string
 	// Through is when the last of the comments was posted. Every later comment
 	// is still to be read.
 	Through time.Time
@@ -136,7 +140,7 @@ func ReadComments(comments []Comment, inReview bool, now time.Time) Batch {
 		if now.Sub(each.PostedAt) < commentSettle {
 			return Batch{Wait: true}
 		}
-		return Batch{Act: act, By: each.Writer.By, Through: each.PostedAt, Comments: through(each.PostedAt)}
+		return Batch{Act: act, By: each.Writer.By, User: each.Writer.User, Through: each.PostedAt, Comments: through(each.PostedAt)}
 	}
 	if !inReview {
 		return Batch{}
@@ -158,7 +162,7 @@ func ReadComments(comments []Comment, inReview bool, now time.Time) Batch {
 		return Batch{}
 	}
 	found := through(now.Add(-commentSettle))
-	return Batch{Act: ActFix, By: asked.Writer.By, Bot: asked.Writer.Bot, Through: found[len(found)-1].PostedAt, Comments: found}
+	return Batch{Act: ActFix, By: asked.Writer.By, User: asked.Writer.User, Bot: asked.Writer.Bot, Through: found[len(found)-1].PostedAt, Comments: found}
 }
 
 // Quoted is a batch as a job's log keeps it.

@@ -134,7 +134,7 @@ func TestEvalsCompareOverTheJobsBothReplayed(t *testing.T) {
 // measured its change from base.
 func finishedJob(t *testing.T, store *jobstore.Store, key, pipeline, base string) jobstore.Job {
 	t.Helper()
-	job, _, err := store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "owner/alpha", Title: "T", Body: "Do it", Agent: pipeline, CreatedBy: "alice", SourceKey: key})
+	job, _, err := store.CreateJob(t.Context(), jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "owner/alpha", Title: "T", Body: "Do it", Agent: pipeline, CreatedBy: "alice", SourceKey: key})
 	if err != nil {
 		t.Fatal(err)
 	}

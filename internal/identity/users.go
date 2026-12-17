@@ -92,7 +92,13 @@ func (s *Store) MayStartJobs(ctx context.Context, id string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return !row.DisabledAt.Valid && AllowsScope(RoleOperator, RoleToScope(row.Role), ScopeRun), nil
+	return userFrom(row).MayStartJobs(), nil
+}
+
+// MayStartJobs reports whether the person is not disabled and has a role that
+// may start jobs.
+func (u User) MayStartJobs() bool {
+	return u.DisabledAt == nil && AllowsScope(RoleOperator, RoleToScope(u.Role), ScopeRun)
 }
 
 // userFrom reads a user's row, without their accounts.
@@ -152,11 +158,6 @@ func (s *Store) FindUserByIDOrLogin(ctx context.Context, idOrLogin string) (User
 // so it names nobody.
 var ErrSeveralUsers = errors.New("more than one member has this email")
 
-// UserByGitHubID returns the member with that GitHub user ID.
-func (s *Store) UserByGitHubID(ctx context.Context, id string) (User, error) {
-	return s.UserByAccount(ctx, GitHubHost, id)
-}
-
 // UserByAccount returns the member whose account on the forge at host has that
 // ID. It returns ErrNotFound when no one is linked to it.
 func (s *Store) UserByAccount(ctx context.Context, host, id string) (User, error) {
@@ -164,7 +165,12 @@ func (s *Store) UserByAccount(ctx context.Context, host, id string) (User, error
 	if err != nil {
 		return User{}, found(err)
 	}
-	row, err := s.pool.GetUser(ctx, holder)
+	return s.UserByID(ctx, holder)
+}
+
+// UserByID returns the member with that ID in Jidoka.
+func (s *Store) UserByID(ctx context.Context, id string) (User, error) {
+	row, err := s.pool.GetUser(ctx, id)
 	if err != nil {
 		return User{}, found(err)
 	}

@@ -126,9 +126,12 @@ type Pull struct {
 // Issue is one issue. Its number is its key in Repo.Issues.
 type Issue struct {
 	Title, Body string
-	Closed      bool
-	Labels      []string
-	Comments    []Comment
+	// Author is the login of who opened it. Empty stands for an account Forgejo
+	// no longer has.
+	Author   string
+	Closed   bool
+	Labels   []string
+	Comments []Comment
 	// Events are the issue's label changes, oldest first, as its timeline
 	// shows them.
 	Events    []LabelEvent
@@ -834,6 +837,7 @@ func (repo *Repo) issueJSON(number int, issue *Issue) map[string]any {
 		"html_url":   repo.htmlURL("issues", number),
 		"labels":     repo.labelsJSON(issue.Labels),
 		"updated_at": issue.UpdatedAt,
+		"user":       account(issue.Author),
 		"assignees":  assignees,
 	}
 }

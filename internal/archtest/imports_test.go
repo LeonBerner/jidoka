@@ -57,6 +57,7 @@ var controlPlane = []string{
 	"internal/identity/...",
 	"internal/fleet/...",
 	"internal/jobs/store/...",
+	"internal/jobs/access",
 	"internal/insights/...",
 	"internal/orchestrator",
 	"internal/sources/...",
@@ -149,6 +150,11 @@ var rules = []rule{
 		from:    []string{"internal/jobs/store/..."},
 		mayOnly: append(append([]string{"api/events/v1", "internal/database/...", "internal/jobs/store/...", "internal/runs/store/..."}, shared...), cores...),
 		why:     "the jobs store records what the lifecycles decide and never decides itself, and reaches runs through the runs store",
+	},
+	{
+		from:    []string{"internal/jobs/access"},
+		mayOnly: []string{"internal/forge", "internal/jobs"},
+		why:     "the permission check asks the forge through its port and the team through an interface of its own, so every path that makes Jidoka act can use it",
 	},
 	{
 		from:    []string{"internal/orchestrator"},

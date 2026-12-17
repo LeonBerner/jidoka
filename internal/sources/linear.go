@@ -200,7 +200,7 @@ func (l *Linear) assignment(issue linearIssue) tracker.Assignment {
 		Body:       issue.Description,
 		URL:        issue.URL,
 		Team:       issue.Team.Key,
-		Actor:      actor,
+		Actor:      tracker.User{ID: actor},
 		GivenAt:    at,
 		UpdatedAt:  issue.UpdatedAt,
 	}
@@ -209,7 +209,7 @@ func (l *Linear) assignment(issue linearIssue) tracker.Assignment {
 	}
 	for _, label := range issue.Labels.Nodes {
 		if label.Name != "" {
-			assignment.Labels = append(assignment.Labels, tracker.Label{Name: label.Name, By: issue.labelledBy(label.ID)})
+			assignment.Labels = append(assignment.Labels, tracker.Label{Name: label.Name, By: tracker.User{ID: issue.labelledBy(label.ID)}})
 		}
 	}
 	return assignment
@@ -417,7 +417,7 @@ func (l *Linear) Replies(ctx context.Context, since, until time.Time) ([]tracker
 			if comment.User == nil || comment.User.ID == l.AppUserID || strings.TrimSpace(comment.Body) == "" {
 				continue
 			}
-			replies = append(replies, tracker.Reply{Key: "linear:" + comment.Issue.ID, ID: comment.ID, Issue: comment.Issue.ID, Author: comment.User.ID, Body: comment.Body, CreatedAt: comment.CreatedAt})
+			replies = append(replies, tracker.Reply{Key: "linear:" + comment.Issue.ID, ID: comment.ID, Issue: comment.Issue.ID, Author: tracker.User{ID: comment.User.ID}, Body: comment.Body, CreatedAt: comment.CreatedAt})
 		}
 		if !answer.Comments.PageInfo.HasNextPage {
 			break

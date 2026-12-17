@@ -17,6 +17,8 @@ import (
 type Orchestrator interface {
 	// Start creates the job and starts it, once per source key. It returns false
 	// and the existing job when the key already has one.
+	// Like Signal, it refuses with an *access.Refusal when the forge does not let
+	// whoever the job acts for write to its repository.
 	Start(ctx context.Context, job jobstore.NewJob) (jobstore.Job, bool, error)
 	// Signal tells a job what a person or a tracker decided.
 	Signal(ctx context.Context, jobID string, signal Signal) (jobstore.Job, error)
@@ -28,16 +30,26 @@ type Orchestrator interface {
 type Signal interface{ signal() }
 
 // ApproveGate lets a job waiting at a gate go on, from NextStep.
-type ApproveGate struct{ By, Reason, NextStep string }
+type ApproveGate struct {
+	By, Reason, NextStep string
+	// ActsFor is who By is, whom the forge must let write to the repository.
+	ActsFor jobs.ActsFor
+}
 
 // DenyGate cancels a job waiting at a gate.
-type DenyGate struct{ By, Reason string }
+type DenyGate struct {
+	By, Reason string
+	// ActsFor is as in ApproveGate.
+	ActsFor jobs.ActsFor
+}
 
 // Rerun runs a job again on its branch: from the first step, or from FromStep
 // with the checkpoint its last failed run saved. AllowHeldPush lets the push
 // through that the push guard held at FromStep.
 type Rerun struct {
-	By, FromStep  string
+	By, FromStep string
+	// ActsFor is as in ApproveGate. The job acts for them from then on.
+	ActsFor       jobs.ActsFor
 	AllowHeldPush bool
 }
 
@@ -45,13 +57,17 @@ type Rerun struct {
 // job with no run going runs again at once. A run that is going goes on, and
 // when it ends the job runs again instead of ending.
 type Reply struct {
-	By       string
+	By string
+	// ActsFor is as in ApproveGate. The job acts for them when the reply runs it
+	// again.
+	ActsFor  jobs.ActsFor
 	Comments []jobs.Comment
 }
 
 // Merged tells a job that a person merged its pull request, Number, from
 // Jidoka, at Head. The job's workflow then sees the merge and ends the job, as
-// it would after a merge on the forge.
+// it would after a merge on the forge. The merge has happened, so nothing about
+// who merged it is checked: the caller does that before it merges.
 type Merged struct {
 	By string
 	// User is the ID of the team member By acts for, or empty for a token that

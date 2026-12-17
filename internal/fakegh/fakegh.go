@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 const script = `#!/bin/sh
@@ -57,6 +58,8 @@ case "$1 $2" in
   if [ -z "$head" ]; then head=fakehead; fi
   fork=false; if [ -f "$dir/pr-fork-$number" ]; then fork=true; fi
   case "$*" in
+  *"--json reviewDecision"*)
+    printf '{"reviewDecision":"%%s"}\n' "$(cat "$dir/review-decision" 2>/dev/null)";;
   *--json*)
     state=$(sed -n 's/.*"number":'"$number"',"state":"\([A-Z]*\)".*/\1/p' "$file")
     merge_sha=$(sed -n 's/.*"mergeCommit":{"oid":"\([^"]*\)"}.*/\1/p' "$file")
@@ -103,6 +106,11 @@ case "$1 $2" in
   done
   exit 0;;
 "pr checks")
+  case "$*" in *--required*)
+    if [ ! -f "$dir/required-checks" ]; then echo "no required checks reported on the 'jidoka/j_1' branch" >&2; exit 1; fi
+    cat "$dir/required-checks"
+    exit 0;;
+  esac
   if [ "$(cat "$dir/checks" 2>/dev/null)" = none ]; then echo "no checks reported on the 'jidoka/j_1' branch" >&2; exit 1; fi
   show "$dir/checks" '[{"name":"test","bucket":"pass","link":"https://ci.example.test/1"}]'
   # gh exits 8 while checks are pending.
@@ -185,6 +193,11 @@ case "$method $endpoint" in
   cat "$file";;
 "GET repos/"*"/issues/comments?"*) page comments;;
 "POST graphql")
+  case "$fields" in *lastEditedAt*)
+    number=$(printf %%s "$fields" | sed -n 's/.*issue(number: \([0-9]*\)).*/\1/p')
+    show "$dir/issue-changed-$number" '{"data":{"repository":{"issue":{"lastEditedAt":null,"timelineItems":{"nodes":[]}}}}}'
+    exit 0;;
+  esac
   # Commits and files come from the test's remote, as on GitHub. A query
   # with $expression reads a file's text, and one with $ref reads a commit
   # and the entry at each $pN.
@@ -392,6 +405,22 @@ func (g *GitHub) SetIssue(number int, title, body string) {
 	g.write("issue-"+strconv.Itoa(number), map[string]string{"title": title, "body": body})
 }
 
+// SetIssueChanged sets when an issue's body was last edited and when its title
+// last changed. A zero time is never.
+func (g *GitHub) SetIssueChanged(number int, body, title time.Time) {
+	g.t.Helper()
+	var edited *time.Time
+	if !body.IsZero() {
+		edited = &body
+	}
+	renames := []map[string]any{}
+	if !title.IsZero() {
+		renames = append(renames, map[string]any{"createdAt": title})
+	}
+	issue := map[string]any{"lastEditedAt": edited, "timelineItems": map[string]any{"nodes": renames}}
+	g.write("issue-changed-"+strconv.Itoa(number), map[string]any{"data": map[string]any{"repository": map[string]any{"issue": issue}}})
+}
+
 // SetIssueFields sets all GitHub answers for an issue, such as its state,
 // labels, assignees and status. An edit of the issue answers with it too.
 func (g *GitHub) SetIssueFields(number int, fields map[string]any) {
@@ -549,6 +578,20 @@ func (g *GitHub) Posted() []Post {
 func (g *GitHub) SetChecks(checks []map[string]string) {
 	g.t.Helper()
 	g.write("checks", checks)
+}
+
+// SetRequiredChecks sets the checks the base branch's rules require. There are
+// none until it is called.
+func (g *GitHub) SetRequiredChecks(checks []map[string]string) {
+	g.t.Helper()
+	g.write("required-checks", checks)
+}
+
+// SetReviewDecision sets GitHub's reviewDecision for every pull request, such as
+// REVIEW_REQUIRED. It is empty until it is called, as when no review is required.
+func (g *GitHub) SetReviewDecision(decision string) {
+	g.t.Helper()
+	g.writeText("review-decision", decision)
 }
 
 // SetNoChecks makes gh pr checks say no checks were reported.

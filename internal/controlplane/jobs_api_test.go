@@ -234,7 +234,7 @@ func TestListJobsFiltersByStateAndSorts(t *testing.T) {
 	if first := list.Jobs[0].Id; first != cancelled.Id {
 		t.Errorf("newest first = %s, want %s", first, cancelled.Id)
 	}
-	if _, err := f.store.Reply(t.Context(), done.Id, "alice", []jobs.Comment{{Body: "One more thing."}}); err != nil {
+	if _, err := f.store.Reply(t.Context(), done.Id, "alice", "", []jobs.Comment{{Body: "One more thing."}}); err != nil {
 		t.Fatal(err)
 	}
 	byCreated := f.jobList(t, &jidokav1.ListJobsRequest{Sort: jidokav1.JobSort_JOB_SORT_CREATED}).Jobs

@@ -202,14 +202,14 @@ func TestGitHubSettingsIncludeGitHubIssuesStatusWithoutLeakingToken(t *testing.T
 
 	// Enabled with inherited github.repositories and default label/pipeline/poll/limit.
 	f.server.config.GitHub.Repositories = []string{"owner/repo", "owner/docs"}
-	f.server.config.GitHubIssues = config.GitHubIssues{
-		AllowedUsers: []string{"alice", "bob"},
-		Token:        "ghp_super_secret_token",
+	f.server.config.GitHubIssues = &config.GitHubIssues{
+		AllowedApps: []string{"77", "78"},
+		Token:       "ghp_super_secret_token",
 	}
 	f.server.githubIssues = &sources.Poller{}
 	settings := f.githubSettings(t, false)
 	got := settings.Issues
-	if !got.Enabled || got.Label != "jidoka" || got.InProgressLabel != "" || !slices.Equal(got.AllowedUsers, []string{"alice", "bob"}) || !slices.Equal(got.Repositories, []string{"owner/repo", "owner/docs"}) || got.Pipeline != "default" || got.PollInterval.AsDuration() != time.Minute || got.MaxJobsPerHour != 10 {
+	if !got.Enabled || got.Label != "jidoka" || got.InProgressLabel != "" || !slices.Equal(got.AllowedApps, []string{"77", "78"}) || !slices.Equal(got.Repositories, []string{"owner/repo", "owner/docs"}) || got.Pipeline != "default" || got.PollInterval.AsDuration() != time.Minute || got.MaxJobsPerHour != 10 {
 		t.Fatalf("issues on (defaults) = %v", got)
 	}
 	if body := protojson.Format(settings); strings.Contains(body, "ghp_super_secret_token") {
@@ -217,10 +217,10 @@ func TestGitHubSettingsIncludeGitHubIssuesStatusWithoutLeakingToken(t *testing.T
 	}
 
 	// Enabled with explicit repository subset and custom settings.
-	f.server.config.GitHubIssues = config.GitHubIssues{
+	f.server.config.GitHubIssues = &config.GitHubIssues{
 		Label:           "agent-work",
 		InProgressLabel: "in-progress",
-		AllowedUsers:    []string{"alice"},
+		AllowedApps:     []string{"77"},
 		Repositories:    []string{"owner/repo"},
 		Pipeline:        "quick",
 		PollSeconds:     30,
@@ -229,7 +229,7 @@ func TestGitHubSettingsIncludeGitHubIssuesStatusWithoutLeakingToken(t *testing.T
 	}
 	settings = f.githubSettings(t, false)
 	custom := settings.Issues
-	if !custom.Enabled || custom.Label != "agent-work" || custom.InProgressLabel != "in-progress" || !slices.Equal(custom.AllowedUsers, []string{"alice"}) || !slices.Equal(custom.Repositories, []string{"owner/repo"}) || custom.Pipeline != "quick" || custom.PollInterval.AsDuration() != 30*time.Second || custom.MaxJobsPerHour != 5 {
+	if !custom.Enabled || custom.Label != "agent-work" || custom.InProgressLabel != "in-progress" || !slices.Equal(custom.AllowedApps, []string{"77"}) || !slices.Equal(custom.Repositories, []string{"owner/repo"}) || custom.Pipeline != "quick" || custom.PollInterval.AsDuration() != 30*time.Second || custom.MaxJobsPerHour != 5 {
 		t.Fatalf("issues on (custom) = %v", custom)
 	}
 	if body := protojson.Format(settings); strings.Contains(body, "ghp_another_secret") {

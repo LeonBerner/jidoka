@@ -1,0 +1,139 @@
+package engine
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/access"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+)
+
+// heartbeatCheck bounds asking the forge while a heartbeat waits for its answer.
+const heartbeatCheck = 10 * time.Second
+
+// Access says whether the forge lets whoever a job acts for write to its
+// repository. Its one implementation outside tests is access.Checker.
+type Access interface {
+	Check(ctx context.Context, request access.Request) error
+}
+
+func (e *Engine) mayAct(ctx context.Context, request access.Request) error {
+	if e.Access == nil {
+		return nil
+	}
+	return e.Access.Check(ctx, request)
+}
+
+// mayStart reports whether whoever a new job acts for may start it. A schedule
+// and a child job are asked for until they start, so their refusal is said once
+// an hour.
+func (e *Engine) mayStart(ctx context.Context, job jobstore.NewJob) error {
+	repeats := job.Origin == jobstore.OriginSchedule || job.Origin == jobstore.OriginTrigger
+	return e.mayAct(ctx, access.Request{ActsFor: job.ActsFor, Repo: job.Repo, Action: "start a job", Target: job.SourceKey, Repeats: repeats})
+}
+
+func (e *Engine) maySignal(ctx context.Context, jobID string, actsFor jobs.ActsFor, action string) error {
+	if e.Access == nil {
+		return nil
+	}
+	job, err := e.Store.Job(ctx, jobID)
+	if err != nil {
+		return err
+	}
+	return e.mayAct(ctx, access.Request{ActsFor: actsFor, Repo: job.Repo, Action: action, Target: jobID})
+}
+
+// mayShip reports whether whoever a job acts for may still have Jidoka push to
+// its branch, open its pull request and merge it. It is asked again as a run
+// starts, before each step of a runner that asks for a token then, at each
+// heartbeat and before Jidoka merges, since a job can outlive the access it
+// started with.
+func (e *Engine) mayShip(ctx context.Context, job jobstore.Job) error {
+	return e.mayAct(ctx, access.Request{ActsFor: job.ActsFor, Repo: job.Repo, Action: "go on with a job", Target: job.ID, Repeats: true})
+}
+
+// headOnForge is the commit the job's branch has on the forge, or empty when the
+// branch is not there.
+func (e *Engine) headOnForge(ctx context.Context, jobID string) (string, error) {
+	forges := e.forges()
+	if forges == nil {
+		return "", nil
+	}
+	job, err := e.Store.Job(ctx, jobID)
+	if err != nil {
+		return "", err
+	}
+	host, repo, err := forges.Resolve(job.Repo)
+	if err != nil {
+		return "", err
+	}
+	head, _, err := host.Blobs(ctx, repo, job.Branch(), nil)
+	if forge.IsNotFound(err) {
+		return "", nil
+	}
+	if err != nil {
+		return "", &BranchUnreadError{Branch: job.Branch(), Err: err}
+	}
+	return head, nil
+}
+
+// BranchUnreadError means the forge did not say which commit a job's branch has,
+// so nobody can say what an approval of its gate would cover.
+type BranchUnreadError struct {
+	Branch string
+	Err    error
+}
+
+func (e *BranchUnreadError) Error() string {
+	return fmt.Sprintf("the forge did not say which commit %s has, so try again: %v", e.Branch, e.Err)
+}
+
+func (e *BranchUnreadError) Unwrap() error { return e.Err }
+
+// startRefusal is why a run a runner just claimed must not start, or empty: the
+// forge no longer lets whoever its job acts for write, or commits were pushed
+// after the gate's approval that starts it.
+func (e *Engine) startRefusal(ctx context.Context, job jobstore.Job) string {
+	if err := e.mayShip(ctx, job); err != nil {
+		return sentence(err.Error())
+	}
+	approved, ok := job.ApprovedHead()
+	if !ok {
+		return ""
+	}
+	head, err := e.headOnForge(ctx, job.ID)
+	if err != nil {
+		return sentence("Jidoka could not check the approval of the gate: " + err.Error())
+	}
+	if head != approved {
+		return fmt.Sprintf("Commits were pushed to %s after its gate was approved, so the approval no longer counts. Run the job again to have the new commits approved.", job.Branch())
+	}
+	return ""
+}
+
+// stopIfRefused ends a running run whose job acts for someone who may no longer
+// write, and reports whether it did. No answer from the forge stops nothing: the
+// next heartbeat asks again.
+func (e *Engine) stopIfRefused(ctx context.Context, runID string) (bool, error) {
+	if e.Access == nil {
+		return false, nil
+	}
+	run, err := e.Runs.Get(ctx, runID)
+	if err != nil {
+		return false, err
+	}
+	job, err := e.Store.Job(ctx, run.JobID)
+	if err != nil {
+		return false, err
+	}
+	asking, done := context.WithTimeout(ctx, heartbeatCheck)
+	defer done()
+	refusal := e.mayShip(asking, job)
+	if !access.Permanent(refusal) {
+		return false, nil
+	}
+	return true, e.refuse(ctx, runID, sentence(refusal.Error()))
+}

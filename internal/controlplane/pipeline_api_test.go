@@ -188,10 +188,9 @@ func TestSettingsReportThePipelineGitHubIssuesAndLinearUse(t *testing.T) {
 	f := newFixture(t)
 	f.connect(t)
 	f.server.config.Server.DefaultPipeline = "fast"
-	f.server.config.GitHubIssues = config.GitHubIssues{
-		AllowedUsers: []string{"alice"},
-		Pipeline:     "issues-pipe",
-		Token:        "ghp_test",
+	f.server.config.GitHubIssues = &config.GitHubIssues{
+		Pipeline: "issues-pipe",
+		Token:    "ghp_test",
 	}
 	f.server.githubIssues = &sources.Poller{}
 	f.server.config.Linear = config.Linear{

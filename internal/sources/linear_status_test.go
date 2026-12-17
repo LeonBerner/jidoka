@@ -46,7 +46,7 @@ func TestARerunLeavesAnIssueInReviewWhereItIs(t *testing.T) {
 	}
 	p.poll(t)
 	moves := p.linear.moves
-	if _, err := p.store.Rerun(t.Context(), job.ID, "octo"); err != nil {
+	if _, err := p.store.Rerun(t.Context(), job.ID, "octo", ""); err != nil {
 		t.Fatal(err)
 	}
 	p.poll(t)

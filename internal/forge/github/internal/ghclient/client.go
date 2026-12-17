@@ -474,17 +474,50 @@ type Check struct {
 // Checks lists the checks on a pull request's head commit. A pull request
 // with none has an empty list.
 func (c *Client) Checks(ctx context.Context, repository string, number int) ([]Check, error) {
+	return c.checks(ctx, repository, number)
+}
+
+// RequiredChecks lists the checks on a pull request's head commit that the base
+// branch's rules require.
+func (c *Client) RequiredChecks(ctx context.Context, repository string, number int) ([]Check, error) {
+	return c.checks(ctx, repository, number, "--required")
+}
+
+// ReviewDecision is GitHub's reviewDecision for a pull request: APPROVED,
+// CHANGES_REQUESTED, REVIEW_REQUIRED, or empty when no review is required.
+func (c *Client) ReviewDecision(ctx context.Context, repository string, number int) (string, error) {
+	if err := validRepository(repository); err != nil {
+		return "", err
+	}
+	output, err := c.run(ctx, repository, "read review decision", nil, "pr", "view", strconv.Itoa(number), "--repo", repository, "--json", "reviewDecision")
+	if err != nil {
+		return "", err
+	}
+	var pr struct {
+		ReviewDecision *string `json:"reviewDecision"`
+	}
+	if err := decode("read review decision", output, &pr); err != nil {
+		return "", err
+	}
+	if pr.ReviewDecision == nil {
+		return "", &Error{Kind: ErrorMalformed, Operation: "read review decision", Detail: "gh printed no reviewDecision"}
+	}
+	return *pr.ReviewDecision, nil
+}
+
+func (c *Client) checks(ctx context.Context, repository string, number int, flags ...string) ([]Check, error) {
 	if err := validRepository(repository); err != nil {
 		return nil, err
 	}
-	output, err := c.run(ctx, repository, "read checks", nil, "pr", "checks", strconv.Itoa(number), "--repo", repository, "--json", "name,bucket,link")
+	arguments := append([]string{"pr", "checks", strconv.Itoa(number), "--repo", repository, "--json", "name,bucket,link"}, flags...)
+	output, err := c.run(ctx, repository, "read checks", nil, arguments...)
 	var checks []Check
 	if json.Unmarshal(output, &checks) == nil {
 		// gh exits 8 while checks are pending, with the list on stdout.
 		return checks, nil
 	}
 	var failure *Error
-	if errors.As(err, &failure) && strings.Contains(failure.Detail, "no checks reported") {
+	if errors.As(err, &failure) && (strings.Contains(failure.Detail, "no checks reported") || strings.Contains(failure.Detail, "no required checks reported")) {
 		return nil, nil
 	}
 	if err == nil {

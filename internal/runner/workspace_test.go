@@ -393,11 +393,12 @@ func TestEachStepStartsWithAFreshForgeToken(t *testing.T) {
 	var tokens []string
 	workspace := prepare(t, request)
 	// current stands in for what the egress proxy would send.
-	workspace.RefreshToken = func(context.Context) {
+	workspace.RefreshToken = func(context.Context) error {
 		tokens = append(tokens, fmt.Sprintf("%d-fresh-forge-token", len(tokens)+1))
 		if err := os.WriteFile(filepath.Join(workspace.Control, "..", "current"), []byte(tokens[len(tokens)-1]+"\n"), 0o600); err != nil {
 			t.Error(err)
 		}
+		return nil
 	}
 	workspace.Secrets = func() []string { return tokens }
 	data := t.TempDir()

@@ -781,7 +781,7 @@ test("Settings surfaces linear.projects, github_issues and reload copy", async (
         { name: "Linear", ok: true, required: false, detail: "On. Issues assigned to the Jidoka app start jobs." },
         githubIssuesEnabled
           ? { name: "GitHub Issues", ok: true, required: false, detail: 'On. Open issues labeled "jidoka" in 2 watched repositories start jobs.' }
-          : { name: "GitHub Issues", ok: false, required: false, detail: "Off. This is optional.", fix: "Add a github_issues section to config.yaml with allowed_users to start jobs from labeled GitHub issues.", link: "https://example.com/github-issues.md#set-it-up" },
+          : { name: "GitHub Issues", ok: false, required: false, detail: "Off. This is optional.", fix: "Add a github_issues section to config.yaml to start jobs from labeled GitHub issues.", link: "https://example.com/github-issues.md#set-it-up" },
       ],
       projects: [{ repository: "owner/app", source: c.ProjectSource.CONFIG }],
     }))
@@ -793,7 +793,7 @@ test("Settings surfaces linear.projects, github_issues and reload copy", async (
             enabled: true,
             label: "jidoka",
             inProgressLabel: "in-progress",
-            allowedUsers: ["alice", "bob"],
+            allowedApps: ["41898282"],
             repositories: ["owner/app", "owner/docs"],
             pipeline: "default",
             pollInterval: 60000,
@@ -856,7 +856,8 @@ test("Settings surfaces linear.projects, github_issues and reload copy", async (
   expect(issuesSection()).toMatch(/Trigger label.*jidoka/);
   expect(issuesSection()).toMatch(/In-progress label.*in-progress/);
   expect(issuesSection()).toMatch(/Watched repositories.*owner\/app.*owner\/docs/);
-  expect(issuesSection()).toMatch(/Allowed users.*alice.*bob/);
+  expect(issuesSection()).toMatch(/Who may start jobs.*write access/);
+  expect(issuesSection()).toMatch(/Allowed apps.*41898282/);
   expect(issuesSection()).toMatch(/Pipeline.*default/);
   expect(issuesSection()).toMatch(/Poll interval.*Every 1m/);
   expect(issuesSection()).toMatch(/Limit.*10 jobs an hour/);
@@ -866,7 +867,7 @@ test("Settings surfaces linear.projects, github_issues and reload copy", async (
   await eventually(() => expect(heading()).toBe("Integrations"));
   await navigate("#/settings/integrations/github");
   await eventually(() => expect(issuesSection()).toMatch(/GitHub Issues.*Off/));
-  expect(issuesSection()).toMatch(/github_issues.*allowed_users.*jidoka reload/);
+  expect(issuesSection()).toMatch(/github_issues.*jidoka reload/);
 
   // Settings → Linear shows linear.projects without a misleading "No teams are mapped" message.
   await navigate("#/settings/integrations/linear");

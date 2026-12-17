@@ -18,6 +18,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/forge/labeltracker"
+	"github.com/LeonBerner/jidoka/internal/identity"
+	"github.com/LeonBerner/jidoka/internal/jobs/access"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tracker"
@@ -68,16 +70,13 @@ func (r *fakeTracker) States(context.Context, []string) (map[string]tracker.Issu
 func TestGitHubIssuesPollerWiringAndValidation(t *testing.T) {
 	intake := linearIntake(t, "owner/alpha", "owner/beta")
 	base := config.Config{
-		Server: config.Server{DefaultPipeline: "default"},
-		GitHub: config.GitHub{Handle: "jidoka-bot", Repositories: []string{"owner/alpha", "owner/beta"}},
-		GitHubIssues: config.GitHubIssues{
-			AllowedUsers: []string{"alice"},
-			Token:        "ghp_test",
-		},
+		Server:       config.Server{DefaultPipeline: "default"},
+		GitHub:       config.GitHub{Handle: "jidoka-bot", Repositories: []string{"owner/alpha", "owner/beta"}},
+		GitHubIssues: &config.GitHubIssues{Token: "ghp_test"},
 	}
 
 	// Default repositories inherit all github.repositories.
-	poller, err := githubIssuesPoller(base, testFactory(), nil, intake, intake.Store, io.Discard)
+	poller, err := githubIssuesPoller(base, testFactory(), nil, &access.Checker{}, intake, intake.Store, io.Discard)
 	if err != nil || poller == nil {
 		t.Fatalf("poller = %v, err = %v", poller, err)
 	}
@@ -89,9 +88,13 @@ func TestGitHubIssuesPollerWiringAndValidation(t *testing.T) {
 	}
 
 	// Explicit subset of github.repositories.
-	subset := base
-	subset.GitHubIssues.Repositories = []string{"Owner/Beta"}
-	poller, err = githubIssuesPoller(subset, testFactory(), nil, intake, intake.Store, io.Discard)
+	with := func(issues config.GitHubIssues) config.Config {
+		changed := base
+		changed.GitHubIssues = &issues
+		return changed
+	}
+	subset := with(config.GitHubIssues{Token: "ghp_test", Repositories: []string{"Owner/Beta"}})
+	poller, err = githubIssuesPoller(subset, testFactory(), nil, &access.Checker{}, intake, intake.Store, io.Discard)
 	if err != nil || poller == nil {
 		t.Fatalf("subset poller = %v, err = %v", poller, err)
 	}
@@ -100,32 +103,29 @@ func TestGitHubIssuesPollerWiringAndValidation(t *testing.T) {
 	}
 
 	// Repository outside github.repositories is rejected.
-	outside := base
-	outside.GitHubIssues.Repositories = []string{"owner/unknown"}
-	if _, err := githubIssuesPoller(outside, testFactory(), nil, intake, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), "must also be listed in github.repositories") {
+	outside := with(config.GitHubIssues{Token: "ghp_test", Repositories: []string{"owner/unknown"}})
+	if _, err := githubIssuesPoller(outside, testFactory(), nil, &access.Checker{}, intake, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), "must also be listed in github.repositories") {
 		t.Fatalf("outside repo err = %v", err)
 	}
 
 	// Unknown pipeline is rejected.
-	badPipeline := base
-	badPipeline.GitHubIssues.Pipeline = "nonexistent"
-	if _, err := githubIssuesPoller(badPipeline, testFactory(), nil, intake, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), "not in the factory") {
+	badPipeline := with(config.GitHubIssues{Token: "ghp_test", Pipeline: "nonexistent"})
+	if _, err := githubIssuesPoller(badPipeline, testFactory(), nil, &access.Checker{}, intake, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), "not in the factory") {
 		t.Fatalf("bad pipeline err = %v", err)
 	}
 
 	// Missing credentials without app or GH_TOKEN is rejected.
 	t.Setenv(config.GitHubTokenEnv, "")
 	t.Setenv("GITHUB_TOKEN", "")
-	noCreds := base
-	noCreds.GitHubIssues.Token = ""
-	if _, err := githubIssuesPoller(noCreds, testFactory(), nil, intake, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), config.GitHubTokenEnv) {
+	noCreds := with(config.GitHubIssues{})
+	if _, err := githubIssuesPoller(noCreds, testFactory(), nil, &access.Checker{}, intake, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), config.GitHubTokenEnv) {
 		t.Fatalf("missing creds err = %v", err)
 	}
 
 	// GitHub App provides TokenFor without needing GH_TOKEN.
 	appCfg := appConfig(t, "")
 	appCfg.GitHub.Repositories = []string{"owner/alpha"}
-	appCfg.GitHubIssues = config.GitHubIssues{AllowedUsers: []string{"alice"}}
+	appCfg.GitHubIssues = &config.GitHubIssues{}
 	srv, err := New(appCfg, Stores{Workflows: databasetest.SQLitePath(t), Jobs: intake.Store}, testFactory(), "v", io.Discard)
 	if err != nil {
 		t.Fatalf("New with GitHub App + github_issues: %v", err)
@@ -150,7 +150,8 @@ func TestLeaderSupervisorRunsGitHubIssuesPoller(t *testing.T) {
 	stub := &fakeTracker{}
 	srv.githubIssues = &sources.Poller{
 		Tracker:        stub,
-		Rules:          sources.TrackerRules{AllowedUsers: []string{"583231"}, DefaultPipeline: "default", Repositories: cfg.GitHub.Repositories},
+		Rules:          sources.TrackerRules{DefaultPipeline: "default", Repositories: cfg.GitHub.Repositories},
+		Senders:        sources.AllowedUsers{Tracker: "fake", IDs: []string{"583231"}},
 		Intake:         srv.intake,
 		Store:          store,
 		Interval:       20 * time.Millisecond,
@@ -200,7 +201,6 @@ func TestReloadGitHubIssuesEnableUpdateDisableAndRejectInvalid(t *testing.T) {
     - owner/alpha
     - owner/beta
 `, `github_issues:
-  allowed_users: [583231]
   poll_seconds: 30
   max_jobs_per_hour: 8
 `)
@@ -224,7 +224,7 @@ func TestReloadGitHubIssuesEnableUpdateDisableAndRejectInvalid(t *testing.T) {
     - owner/beta
 `, `github_issues:
   label: bot-work
-  allowed_users: [583231, 1024]
+  allowed_apps: [583231]
   repositories: [owner/beta]
   poll_seconds: 45
   max_jobs_per_hour: 12
@@ -233,7 +233,7 @@ func TestReloadGitHubIssuesEnableUpdateDisableAndRejectInvalid(t *testing.T) {
 	if status != http.StatusOK {
 		t.Fatalf("update reload failed: %d %q", status, errMsg)
 	}
-	if !slices.Contains(res.Changed, "github_issues: updated (label, allowed_users, repositories, poll_seconds, max_jobs_per_hour)") {
+	if !slices.Contains(res.Changed, "github_issues: updated (label, allowed_apps, repositories, poll_seconds, max_jobs_per_hour)") {
 		t.Fatalf("changed = %v", res.Changed)
 	}
 	poller = rf.server.state().githubIssues
@@ -243,7 +243,6 @@ func TestReloadGitHubIssuesEnableUpdateDisableAndRejectInvalid(t *testing.T) {
 
 	// 3. Invalid github_issues config rejects reload and preserves previous poller.
 	rf.writeConfig(t, `github_issues:
-  allowed_users: [583231]
   pipeline: missing-pipeline
 `)
 	status, _, errMsg = rf.postReload(t, rf.token)
@@ -307,9 +306,9 @@ func TestGitHubIssuesRejectsPipelineWithRequiredInputs(t *testing.T) {
 		cfg := config.Config{
 			Server:       config.Server{Listen: "127.0.0.1:0", DefaultPipeline: test.defaultPipeline},
 			GitHub:       config.GitHub{Handle: "jidoka-bot", Repositories: []string{"owner/alpha"}},
-			GitHubIssues: config.GitHubIssues{AllowedUsers: []string{"alice"}, Token: "ghp_test", Pipeline: test.pipeline},
+			GitHubIssues: &config.GitHubIssues{Token: "ghp_test", Pipeline: test.pipeline},
 		}
-		poller, pollerErr := githubIssuesPoller(cfg, loaded, nil, intake, intake.Store, io.Discard)
+		poller, pollerErr := githubIssuesPoller(cfg, loaded, nil, &access.Checker{}, intake, intake.Store, io.Discard)
 		srv, newErr := New(cfg, Stores{Workflows: databasetest.SQLitePath(t), Jobs: intake.Store}, loaded, "v1", io.Discard)
 		if test.refused == "" {
 			starts := cmp.Or(test.pipeline, test.defaultPipeline)
@@ -352,7 +351,7 @@ func TestReloadGitHubIssuesRejectsPipelineWithRequiredInputs(t *testing.T) {
 	var loaded *factory.Factory
 	for _, test := range requiredInputCases {
 		rf.writeConfig(t, "server:\n  listen: 127.0.0.1:0\n  database: .jidoka/jobs.db\n  factory: factory\n  default_pipeline: "+test.defaultPipeline+"\n  run_timeout: 30m\n",
-			"github_issues:\n  allowed_users: [583231]\n  pipeline: \""+test.pipeline+"\"\n")
+			"github_issues:\n  pipeline: \""+test.pipeline+"\"\n")
 		status, _, message := rf.postReload(t, rf.token)
 		st := rf.server.state()
 		if test.refused == "" {
@@ -371,7 +370,7 @@ func TestReloadGitHubIssuesRejectsPipelineWithRequiredInputs(t *testing.T) {
 	}
 
 	// The default pipeline, which is on, gains a required input.
-	rf.writeConfig(t, "github_issues:\n  allowed_users: [583231]\n")
+	rf.writeConfig(t, "github_issues: {}\n")
 	writePipeline("default", map[string]*string{"env": nil})
 	if status, _, message := rf.postReload(t, rf.token); status != http.StatusBadRequest || !strings.Contains(message, `"default" declares required inputs (env)`) {
 		t.Fatalf("a required input on the pipeline that is on = %d %q", status, message)
@@ -389,8 +388,7 @@ func TestReloadFactoryPipelinesUpdatesTrackerLabelRoutingLive(t *testing.T) {
 	rf := newReloadFixture(t)
 
 	// Enable github_issues in config.yaml (with only default pipeline in factory).
-	rf.writeConfig(t, `github_issues:
-  allowed_users: [583231]
+	rf.writeConfig(t, `github_issues: {}
 `)
 	if status, _, errMsg := rf.postReload(t, rf.token); status != http.StatusOK {
 		t.Fatalf("enable reload failed: %d %q", status, errMsg)
@@ -411,6 +409,11 @@ func TestReloadFactoryPipelinesUpdatesTrackerLabelRoutingLive(t *testing.T) {
 		t.Fatalf("initial poll: %v", err)
 	}
 
+	// An admin, whom GitHub is not asked about, labels the issues.
+	if _, err := rf.server.identity.ResolveGitHubLogin(t.Context(), identity.GitHubProfile{ID: "583231", Login: "octocat"}, "github-id:583231", ""); err != nil {
+		t.Fatal(err)
+	}
+
 	// 1. Before adding spec-and-build to factory, an issue carrying pipeline:spec-and-build is rejected.
 	t1 := time.Now().UTC().Add(time.Minute)
 	recorder.assignments = []tracker.Assignment{{
@@ -420,8 +423,9 @@ func TestReloadFactoryPipelinesUpdatesTrackerLabelRoutingLive(t *testing.T) {
 		Title:      "Build feature",
 		URL:        "https://github.com/owner/alpha/issues/1",
 		Repo:       "owner/alpha",
-		Labels:     []tracker.Label{{Name: "jidoka", By: "583231"}, {Name: "pipeline:spec-and-build", By: "583231"}},
-		Actor:      "583231",
+		Labels:     []tracker.Label{{Name: "jidoka", By: tracker.User{ID: "583231"}}, {Name: "pipeline:spec-and-build", By: tracker.User{ID: "583231"}}},
+		Actor:      tracker.User{ID: "583231"},
+		Text:       tracker.TextSame,
 		GivenAt:    t1,
 		UpdatedAt:  t1,
 	}}
@@ -482,8 +486,9 @@ steps:
 		Title:      "Second feature",
 		URL:        "https://github.com/owner/alpha/issues/2",
 		Repo:       "owner/alpha",
-		Labels:     []tracker.Label{{Name: "jidoka", By: "583231"}, {Name: "pipeline:spec-and-build", By: "583231"}},
-		Actor:      "583231",
+		Labels:     []tracker.Label{{Name: "jidoka", By: tracker.User{ID: "583231"}}, {Name: "pipeline:spec-and-build", By: tracker.User{ID: "583231"}}},
+		Actor:      tracker.User{ID: "583231"},
+		Text:       tracker.TextSame,
 		GivenAt:    t3,
 		UpdatedAt:  t3,
 	})

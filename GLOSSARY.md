@@ -60,6 +60,13 @@ The one path every request takes to become a job. A request it has seen before d
 make a second job.
 _Avoid_: ingestion, import
 
+**Acts for**:
+Who a job writes to the forge on behalf of: a team member, an allowed app, a tracker's allowed
+users, or the operator of the host. The forge must let a team member write to the job's repository.
+A rerun or a reply makes the job act for whoever asked for it, and a linked job acts for whoever its
+parent does.
+_Avoid_: owner, on behalf of, impersonates
+
 **Linked job**:
 A job another job started through a trigger. The job that started it is its parent.
 _Avoid_: sub-job, downstream build

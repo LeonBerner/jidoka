@@ -47,6 +47,7 @@ func seedPrunableAndActiveJobs(t *testing.T, store *jobstore.Store, runStore *ru
 
 	// Create an old failed job with events, patch, progress, and checkpoint.
 	oldJob, _, err := store.CreateJob(ctx, jobstore.NewJob{
+		ActsFor:   jobs.ActsForOperator,
 		Source:    "api",
 		Repo:      "owner/repo",
 		Title:     "Old failed job",
@@ -82,6 +83,7 @@ func seedPrunableAndActiveJobs(t *testing.T, store *jobstore.Store, runStore *ru
 
 	// Create an old waiting gate job that must never be pruned.
 	waitJob, _, err := store.CreateJob(ctx, jobstore.NewJob{
+		ActsFor:   jobs.ActsForOperator,
 		Source:    "api",
 		Repo:      "owner/repo",
 		Title:     "Old waiting gate",
@@ -252,7 +254,7 @@ func TestRetentionPruneDeletesFactorySnapshotsNoRunNeeds(t *testing.T) {
 	store.SetClock(func() time.Time { return base })
 	stores.Factory.SetClock(func() time.Time { return base })
 	for _, hash := range []string{"unused", "queued"} {
-		job, _, err := store.CreateJob(ctx, jobstore.NewJob{Source: "api", Repo: "owner/repo", Title: hash, Body: "Work", Agent: "default", CreatedBy: "alice", SourceKey: "api:snapshot-prune-" + hash})
+		job, _, err := store.CreateJob(ctx, jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "owner/repo", Title: hash, Body: "Work", Agent: "default", CreatedBy: "alice", SourceKey: "api:snapshot-prune-" + hash})
 		if err != nil {
 			t.Fatal(err)
 		}

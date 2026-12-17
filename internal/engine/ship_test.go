@@ -263,7 +263,7 @@ func TestAPullRequestNotHandedOverIsOnlyWatched(t *testing.T) {
 // A job asked to run again while its checks run stops waiting for them.
 func TestRunningAJobAgainEndsTheWaitForItsChecks(t *testing.T) {
 	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted})
-	if _, err := e.Store.Rerun(t.Context(), job.ID, "alice"); err != nil {
+	if _, err := e.Store.Rerun(t.Context(), job.ID, "alice", ""); err != nil {
 		t.Fatal(err)
 	}
 	pull.Checks = []forge.Check{{Name: "test", State: forge.CheckPass}}
@@ -282,7 +282,7 @@ func TestAJobStoppedWhileItsPullRequestIsFoundIsNotMerged(t *testing.T) {
 			return err
 		},
 		"run again": func(e *Engine, id string) error {
-			_, err := e.Store.Rerun(context.Background(), id, "alice")
+			_, err := e.Store.Rerun(context.Background(), id, "alice", "")
 			return err
 		},
 	} {
@@ -340,7 +340,7 @@ func TestAJobStoppedWhileChecksAreFetchedIsNotMergedOrUpdated(t *testing.T) {
 			name:      "rerun before merge",
 			mergeStat: forge.MergeReady,
 			stop: func(e *Engine, id string) error {
-				_, err := e.Store.Rerun(context.Background(), id, "alice")
+				_, err := e.Store.Rerun(context.Background(), id, "alice", "")
 				return err
 			},
 			wantState: jobs.Working,
@@ -833,7 +833,7 @@ func TestPRStewardIgnoresStaleGenerationDuringLookOnce(t *testing.T) {
 		}
 		raced = true
 		e.Store.SetClock(func() time.Time { return newer })
-		if _, err := e.Store.Rerun(t.Context(), job.ID, "alice"); err != nil {
+		if _, err := e.Store.Rerun(t.Context(), job.ID, "alice", ""); err != nil {
 			t.Fatal(err)
 		}
 		run := assignRun(t, e)

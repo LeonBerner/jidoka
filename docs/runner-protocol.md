@@ -244,15 +244,23 @@ may open the next stream first.
 
 ## Token refresh
 
-A local runner gives a step a forge token that expires. Before a step, the runner calls
-`RefreshToken` with `{"run_id"}` and gets `{"token"}`.
+Before each step, a local runner calls `RefreshToken` with `{"run_id"}` and gets `{"token"}`. It
+does so for every run, with or without a `forge_token`: the control plane first asks the forge
+whether whoever the job acts for may still write to the repository.
 
 | Case | Code |
 | --- | --- |
 | The control plane has no GitHub App | `not_found` |
 | The run does not exist | `not_found` |
 | The run is another runner's | `permission_denied` |
+| Whoever the job acts for may no longer write to the repository. The run has ended | `permission_denied` |
 | The run is not running | `failed_precondition` |
+| The forge did not answer | `unavailable` |
+
+`not_found` lets the step start with the credentials the run has. After `permission_denied`,
+`failed_precondition` or `unauthenticated` the step does not start, and the run fails. After any
+other error the runner asks again for two minutes, and then the step does not start either. A runner
+that does not ask learns of a refusal from the `cancel` that answers its next `heartbeat`.
 
 ## Warm workspaces
 

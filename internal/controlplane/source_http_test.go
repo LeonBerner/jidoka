@@ -6,6 +6,7 @@ import (
 	"connectrpc.com/connect"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
@@ -44,7 +45,7 @@ func TestAJobStartedInTheWebAppIsFromTheWeb(t *testing.T) {
 
 func TestAJobFromLinearLinksToItsIssue(t *testing.T) {
 	f := newFixture(t)
-	created, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{Source: "linear", Origin: "linear", SourceURL: "https://linear.app/x/issue/ENG-1", Repo: "owner/repo", Title: "Fix", Body: "Fix it", Agent: "default", CreatedBy: "linear", SourceKey: "linear:1"})
+	created, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "linear", Origin: "linear", SourceURL: "https://linear.app/x/issue/ENG-1", Repo: "owner/repo", Title: "Fix", Body: "Fix it", Agent: "default", CreatedBy: "linear", SourceKey: "linear:1"})
 	if err != nil {
 		t.Fatal(err)
 	}

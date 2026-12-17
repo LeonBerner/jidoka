@@ -124,7 +124,7 @@ func (f *fixture) welcomed(t *testing.T, token string, hello runnerv1.Hello) *te
 // queueJob creates a job and queues its run, as the leader does.
 func (f *fixture) queueJob(t *testing.T, key string) jobstore.Job {
 	t.Helper()
-	job, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "owner/repo", Title: "T", Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: key})
+	job, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "owner/repo", Title: "T", Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: key})
 	if err != nil {
 		t.Fatal(err)
 	}

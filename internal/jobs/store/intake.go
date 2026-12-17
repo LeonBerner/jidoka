@@ -37,7 +37,9 @@ type NewJob struct {
 	ParentJobID string
 	MergeSHA    string
 	CreatedBy   string
-	SourceKey   string
+	// ActsFor is who the job acts for. CreatedBy only names them.
+	ActsFor   jobs.ActsFor
+	SourceKey string
 	// Snapshot, when set, is the factory snapshot every run of the job is
 	// queued with, and BaseSHA the commit every run starts from. An eval job
 	// has both, and no other job has either.
@@ -168,6 +170,7 @@ func (s *Store) CreateJob(ctx context.Context, request NewJob) (Job, bool, error
 			ReplayOf:        request.ReplayOf,
 			Trial:           int64(request.Trial),
 			CreatedBy:       request.CreatedBy,
+			ActsFor:         string(request.ActsFor),
 			CreatedAt:       database.Stamp(now),
 		}); err != nil {
 			return err

@@ -9,17 +9,18 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/identity"
+	"github.com/LeonBerner/jidoka/internal/jobs/access"
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
 // commentWriter says whom a comment on a pull request of repo counts as. A
-// person counts when their account is linked to a team member who may start
-// jobs and the forge says the account may write to repo. A bot counts when
-// review_bots lists its login. Jidoka's own account never counts, and nor does
-// anyone else.
+// person counts when they could start a job there, as access.Checker says. A bot
+// counts when review_bots lists its login. Jidoka's own account never counts,
+// and nor does anyone else.
 //
-// The team is asked first, so a stranger's comment costs no call to the forge.
-func (s *Server) commentWriter(ctx context.Context, repo forge.RepoRef, account forge.Account) (ship.Writer, error) {
+// Most comments ask Jidoka for nothing, so only one that gives jobID's job a
+// command is refused in the audit log.
+func (s *Server) commentWriter(ctx context.Context, repo forge.RepoRef, account forge.Account, jobID string, commands bool) (ship.Writer, error) {
 	st := s.state()
 	handle, bots := st.config.CommentAccounts(repo.Host)
 	if account.Login == "" || strings.EqualFold(account.Login, handle) {
@@ -43,20 +44,24 @@ func (s *Server) commentWriter(ctx context.Context, repo forge.RepoRef, account 
 	if account.Bot || account.ID == "" || s.identity == nil {
 		return ship.Writer{}, nil
 	}
-	user, err := s.identity.UserByAccount(ctx, repo.Host, account.ID)
-	if errors.Is(err, identity.ErrNotFound) {
+	request := access.Request{Repo: repo.String(), Action: "take a comment on a pull request", Target: jobID, Repeats: true, Quiet: !commands}
+	actsFor, err := s.access.Sender(ctx, repo.Host, account.ID, false, request)
+	if err == nil {
+		request.ActsFor = actsFor
+		err = s.access.Check(ctx, request)
+	}
+	if refusal := access.Refused(err); refusal != nil && !refusal.Unanswered() {
 		return ship.Writer{}, nil
 	}
 	if err != nil {
 		return ship.Writer{}, err
 	}
-	if may, err := s.identity.MayStartJobs(ctx, user.ID); err != nil || !may {
+	id, _ := actsFor.User()
+	user, err := s.identity.UserByID(ctx, id)
+	if err != nil {
 		return ship.Writer{}, err
 	}
-	if may, err := host.Permission(ctx, repo, account); err != nil || may != forge.PermissionWrite {
-		return ship.Writer{}, err
-	}
-	return ship.Writer{By: cmp.Or(memberName(user), user.ID)}, nil
+	return ship.Writer{By: cmp.Or(memberName(user), user.ID), User: user.ID}, nil
 }
 
 // memberName is what a job's log calls a team member.

@@ -1191,11 +1191,11 @@ const file_jidoka_v1_pipelines_proto_rawDesc = "" +
 	"$FACTORY_FILE_CHANGE_KIND_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eFACTORY_FILE_CHANGE_KIND_ADDED\x10\x01\x12$\n" +
 	" FACTORY_FILE_CHANGE_KIND_REMOVED\x10\x02\x12$\n" +
-	" FACTORY_FILE_CHANGE_KIND_CHANGED\x10\x032\x9c\x02\n" +
-	"\x0fPipelineService\x12[\n" +
-	"\rListPipelines\x12\x1f.jidoka.v1.ListPipelinesRequest\x1a .jidoka.v1.ListPipelinesResponse\"\a\x88\xb5\x18\x02\x90\x02\x01\x12C\n" +
-	"\x06Reload\x12\x18.jidoka.v1.ReloadRequest\x1a\x19.jidoka.v1.ReloadResponse\"\x04\x88\xb5\x18\x04\x12g\n" +
-	"\x11GetFactoryChanges\x12#.jidoka.v1.GetFactoryChangesRequest\x1a$.jidoka.v1.GetFactoryChangesResponse\"\a\x88\xb5\x18\x02\x90\x02\x01B5Z3github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1b\x06proto3"
+	" FACTORY_FILE_CHANGE_KIND_CHANGED\x10\x032\xa8\x02\n" +
+	"\x0fPipelineService\x12_\n" +
+	"\rListPipelines\x12\x1f.jidoka.v1.ListPipelinesRequest\x1a .jidoka.v1.ListPipelinesResponse\"\v\x88\xb5\x18\x02\x98\xb5\x18\x01\x90\x02\x01\x12G\n" +
+	"\x06Reload\x12\x18.jidoka.v1.ReloadRequest\x1a\x19.jidoka.v1.ReloadResponse\"\b\x88\xb5\x18\x04\x98\xb5\x18\x01\x12k\n" +
+	"\x11GetFactoryChanges\x12#.jidoka.v1.GetFactoryChangesRequest\x1a$.jidoka.v1.GetFactoryChangesResponse\"\v\x88\xb5\x18\x02\x98\xb5\x18\x01\x90\x02\x01B5Z3github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1b\x06proto3"
 
 var (
 	file_jidoka_v1_pipelines_proto_rawDescOnce sync.Once

@@ -76,6 +76,10 @@ func (u *user) id() string {
 	return strconv.FormatInt(u.ID, 10)
 }
 
+// neutral is the user by that ID, and nobody for no user. Forgejo has no apps
+// that label or comment as themselves.
+func (u *user) neutral() tracker.User { return tracker.User{ID: u.id()} }
+
 func (found issue) neutral() labeltracker.Issue {
 	labels := make([]labeltracker.Label, len(found.Labels))
 	for i, on := range found.Labels {
@@ -87,7 +91,7 @@ func (found issue) neutral() labeltracker.Issue {
 	}
 	return labeltracker.Issue{
 		Number: found.Number, Title: found.Title, Body: found.Body, URL: found.URL, Open: found.State == "open",
-		PR: found.PullRequest != nil, Labels: labels, Assignees: assignees, UpdatedAt: found.UpdatedAt,
+		PR: found.PullRequest != nil, Labels: labels, Author: found.User.neutral(), Assignees: assignees, UpdatedAt: found.UpdatedAt,
 	}
 }
 
@@ -121,6 +125,12 @@ func (h issues) NamedAt(ctx context.Context, repo forge.RepoRef) (map[string]tim
 	return h.names.SeeLabels(ctx, TrackerName+":"+h.host, names, time.Now())
 }
 
+// TextChangedAt has no answer: Forgejo's API says when an issue was last
+// updated, which a label or a comment changes too, and not when its text was.
+func (issues) TextChangedAt(context.Context, forge.RepoRef, int) (time.Time, error) {
+	return time.Time{}, labeltracker.ErrNoTextHistory
+}
+
 // LabelEvents reads the issue's timeline. A label event's body is 1 when the
 // label went on.
 func (h issues) LabelEvents(ctx context.Context, repo forge.RepoRef, number int) ([]labeltracker.LabelEvent, error) {
@@ -135,7 +145,7 @@ func (h issues) LabelEvents(ctx context.Context, repo forge.RepoRef, number int)
 	var events []labeltracker.LabelEvent
 	for _, event := range timeline {
 		if event.Type == "label" && event.Label != nil {
-			events = append(events, labeltracker.LabelEvent{Key: strconv.FormatInt(event.Label.ID, 10), On: event.Body == "1", By: event.User.id(), At: event.CreatedAt})
+			events = append(events, labeltracker.LabelEvent{Key: strconv.FormatInt(event.Label.ID, 10), On: event.Body == "1", By: event.User.neutral(), At: event.CreatedAt})
 		}
 	}
 	return events, nil
@@ -155,7 +165,7 @@ func (h issues) Comments(ctx context.Context, repo forge.RepoRef, since, until t
 	}
 	comments := make([]labeltracker.Comment, len(found))
 	for i, each := range found {
-		comments[i] = labeltracker.Comment{ID: strconv.FormatInt(each.ID, 10), IssueURL: each.IssueURL, Author: each.User.id(), Body: each.Body, CreatedAt: each.CreatedAt}
+		comments[i] = labeltracker.Comment{ID: strconv.FormatInt(each.ID, 10), IssueURL: each.IssueURL, Author: each.User.neutral(), Body: each.Body, CreatedAt: each.CreatedAt}
 	}
 	return comments, nil
 }

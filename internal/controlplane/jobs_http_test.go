@@ -45,7 +45,8 @@ func TestListJobsPaginationAndBoardView(t *testing.T) {
 	activeIDs := map[string]bool{}
 	for i := range 3 {
 		created, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{
-			Source: "api", Origin: "api", Repo: "owner/repo", Title: fmt.Sprintf("Active %d", i), Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: fmt.Sprintf("api:a:%d", i),
+			ActsFor: jobs.ActsForOperator,
+			Source:  "api", Origin: "api", Repo: "owner/repo", Title: fmt.Sprintf("Active %d", i), Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: fmt.Sprintf("api:a:%d", i),
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -54,7 +55,8 @@ func TestListJobsPaginationAndBoardView(t *testing.T) {
 	}
 	for i := range 207 {
 		created, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{
-			Source: "api", Origin: "api", Repo: "owner/repo", Title: fmt.Sprintf("Done %d", i), Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: fmt.Sprintf("api:d:%d", i),
+			ActsFor: jobs.ActsForOperator,
+			Source:  "api", Origin: "api", Repo: "owner/repo", Title: fmt.Sprintf("Done %d", i), Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: fmt.Sprintf("api:d:%d", i),
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -777,7 +779,7 @@ func TestJobsCarryTheirPullRequestLink(t *testing.T) {
 func TestRerunAndReplyRefuseWhenAnotherJobHoldsTheIssue(t *testing.T) {
 	f := newFixture(t)
 	issueJob := func(key string) jobstore.Job {
-		job, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "owner/repo", Title: "T", Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: key, IssueNumber: 42})
+		job, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "owner/repo", Title: "T", Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: key, IssueNumber: 42})
 		if err != nil {
 			t.Fatal(err)
 		}

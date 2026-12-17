@@ -17,6 +17,7 @@ import (
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/identity"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
@@ -141,7 +142,7 @@ func (f *fixture) watchJobs(t *testing.T) *messages[jidokav1.WatchJobsResponse] 
 // newJob stores a working job.
 func (f *fixture) newJob(t *testing.T, key string) jobstore.Job {
 	t.Helper()
-	job, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "owner/repo", Title: "T", Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: key})
+	job, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "owner/repo", Title: "T", Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: key})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +160,7 @@ func (f *fixture) flip(t *testing.T, job jobstore.Job) {
 	if current.State == "working" {
 		_, err = f.store.Cancel(t.Context(), job.ID, "alice")
 	} else {
-		_, err = f.store.Rerun(t.Context(), job.ID, "alice")
+		_, err = f.store.Rerun(t.Context(), job.ID, "alice", "")
 	}
 	if err != nil {
 		t.Fatal(err)
@@ -477,7 +478,7 @@ func TestAQuietStreamOutlivesTheServersTimeoutsAndItsLastMessage(t *testing.T) {
 			})
 			stream.next()
 			time.Sleep(time.Second) // well past the timeouts and the first message's deadline
-			job, _, err := stores.Jobs.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "owner/repo", Title: "T", Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: "late " + name})
+			job, _, err := stores.Jobs.CreateJob(t.Context(), jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "owner/repo", Title: "T", Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: "late " + name})
 			if err != nil {
 				t.Fatal(err)
 			}

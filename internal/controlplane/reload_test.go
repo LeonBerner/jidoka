@@ -432,7 +432,8 @@ func TestReloadKeepsAlreadyQueuedAndRunningJobsOnTheirOriginalJobDefinition(t *t
 
 	// Job 1: running before reload.
 	t1, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
-		Key: "job-1", Pipeline: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Running job",
+		ActsFor: jobs.ActsForOperator,
+		Key:     "job-1", Pipeline: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Running job",
 	}, "alice")
 	if err != nil {
 		t.Fatal(err)
@@ -445,7 +446,8 @@ func TestReloadKeepsAlreadyQueuedAndRunningJobsOnTheirOriginalJobDefinition(t *t
 
 	// Job 2: queued before reload using the "legacy" pipeline (which will be deleted in reload).
 	t2, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
-		Key: "job-2", Pipeline: "legacy", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Queued legacy job",
+		ActsFor: jobs.ActsForOperator,
+		Key:     "job-2", Pipeline: "legacy", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Queued legacy job",
 	}, "alice")
 	if err != nil {
 		t.Fatal(err)
@@ -454,7 +456,8 @@ func TestReloadKeepsAlreadyQueuedAndRunningJobsOnTheirOriginalJobDefinition(t *t
 
 	// Job 3: created before reload but not yet queued, using the "default" pipeline (which will be edited in reload).
 	t3, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
-		Key: "job-3", Pipeline: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Awaiting job",
+		ActsFor: jobs.ActsForOperator,
+		Key:     "job-3", Pipeline: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Awaiting job",
 	}, "alice")
 	if err != nil {
 		t.Fatal(err)
@@ -512,7 +515,8 @@ func TestReloadKeepsAlreadyQueuedAndRunningJobsOnTheirOriginalJobDefinition(t *t
 
 	// A new job created AFTER reload gets the new definition.
 	t4, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
-		Key: "job-4", Pipeline: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "New job",
+		ActsFor: jobs.ActsForOperator,
+		Key:     "job-4", Pipeline: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "New job",
 	}, "alice")
 	if err != nil {
 		t.Fatal(err)
@@ -525,7 +529,8 @@ func TestReloadKeepsAlreadyQueuedAndRunningJobsOnTheirOriginalJobDefinition(t *t
 
 	// A new job requesting the removed "legacy" pipeline is rejected.
 	if _, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
-		Key: "job-5", Pipeline: "legacy", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Should fail",
+		ActsFor: jobs.ActsForOperator,
+		Key:     "job-5", Pipeline: "legacy", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Should fail",
 	}, "alice"); err == nil || !strings.Contains(err.Error(), `pipeline "legacy" does not exist`) {
 		t.Fatalf("expected missing pipeline error, got %v", err)
 	}
@@ -670,7 +675,8 @@ func TestReloadCancelledAndRerunQueuedJobUsesReloadedConfig(t *testing.T) {
 		runnerToken := rf.newToken(t, "runner-1", identity.RoleRunner)
 
 		tk, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
-			Key: "rerun-http", Pipeline: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Queued job",
+			ActsFor: jobs.ActsForOperator,
+			Key:     "rerun-http", Pipeline: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Queued job",
 		}, "alice")
 		if err != nil {
 			t.Fatal(err)
@@ -709,7 +715,8 @@ func TestReloadCancelledAndRerunQueuedJobUsesReloadedConfig(t *testing.T) {
 		runnerToken := rf.newToken(t, "runner-1", identity.RoleRunner)
 
 		tk, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
-			Key: "rerun-store", Pipeline: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Queued job",
+			ActsFor: jobs.ActsForOperator,
+			Key:     "rerun-store", Pipeline: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Queued job",
 		}, "alice")
 		if err != nil {
 			t.Fatal(err)
@@ -725,7 +732,7 @@ func TestReloadCancelledAndRerunQueuedJobUsesReloadedConfig(t *testing.T) {
 		if _, err := rf.store.Cancel(t.Context(), tk.ID, "linear"); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := rf.store.Rerun(t.Context(), tk.ID, "linear"); err != nil {
+		if _, err := rf.store.Rerun(t.Context(), tk.ID, "linear", ""); err != nil {
 			t.Fatal(err)
 		}
 
@@ -743,7 +750,8 @@ func TestReloadCancelledAndRerunQueuedJobUsesReloadedConfig(t *testing.T) {
 		runnerToken := rf.newToken(t, "runner-1", identity.RoleRunner)
 
 		tk, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
-			Key: "race-reply", Pipeline: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Queued job",
+			ActsFor: jobs.ActsForOperator,
+			Key:     "race-reply", Pipeline: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Queued job",
 		}, "alice")
 		if err != nil {
 			t.Fatal(err)
@@ -763,7 +771,7 @@ func TestReloadCancelledAndRerunQueuedJobUsesReloadedConfig(t *testing.T) {
 		}
 
 		// Reply on the finished job to start a new post-reload run.
-		if _, err := rf.store.Reply(t.Context(), tk.ID, "alice", []jobs.Comment{{Body: "Try again."}}); err != nil {
+		if _, err := rf.store.Reply(t.Context(), tk.ID, "alice", "", []jobs.Comment{{Body: "Try again."}}); err != nil {
 			t.Fatal(err)
 		}
 		if names := rf.pipelineStepNames(t, tk.ID); !slices.Equal(names, []string{"work-v2"}) {
@@ -805,19 +813,22 @@ func TestReloadGetJobWaitingForHonorsTheFactoryTheRunWasQueuedWith(t *testing.T)
 
 	// Queue three jobs before reload.
 	tReview, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
-		Key: "wf-review", Pipeline: "review", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Review",
+		ActsFor: jobs.ActsForOperator,
+		Key:     "wf-review", Pipeline: "review", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Review",
 	}, "alice")
 	if err != nil {
 		t.Fatal(err)
 	}
 	tLegacy, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
-		Key: "wf-legacy", Pipeline: "legacy", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Legacy",
+		ActsFor: jobs.ActsForOperator,
+		Key:     "wf-legacy", Pipeline: "legacy", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Legacy",
 	}, "alice")
 	if err != nil {
 		t.Fatal(err)
 	}
 	tDefault, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
-		Key: "wf-default", Pipeline: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Default",
+		ActsFor: jobs.ActsForOperator,
+		Key:     "wf-default", Pipeline: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Default",
 	}, "alice")
 	if err != nil {
 		t.Fatal(err)
@@ -855,7 +866,8 @@ func TestReloadGetJobWaitingForHonorsTheFactoryTheRunWasQueuedWith(t *testing.T)
 
 	// A new post-reload default job uses the reloaded factory (needs codex).
 	tNewDefault, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
-		Key: "wf-new-default", Pipeline: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "New default",
+		ActsFor: jobs.ActsForOperator,
+		Key:     "wf-new-default", Pipeline: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "New default",
 	}, "alice")
 	if err != nil {
 		t.Fatal(err)

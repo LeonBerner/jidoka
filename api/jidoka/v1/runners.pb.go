@@ -796,10 +796,10 @@ const file_jidoka_v1_runners_proto_rawDesc = "" +
 	"\x11ISOLATION_PROCESS\x10\x02\x12\x17\n" +
 	"\x13ISOLATION_CONTAINER\x10\x03\x12\x14\n" +
 	"\x10ISOLATION_GVISOR\x10\x04\x12\x15\n" +
-	"\x11ISOLATION_MICROVM\x10\x052\xbd\x01\n" +
-	"\rRunnerService\x12U\n" +
-	"\vListRunners\x12\x1d.jidoka.v1.ListRunnersRequest\x1a\x1e.jidoka.v1.ListRunnersResponse\"\a\x88\xb5\x18\x02\x90\x02\x01\x12U\n" +
-	"\fRemoveRunner\x12\x1e.jidoka.v1.RemoveRunnerRequest\x1a\x1f.jidoka.v1.RemoveRunnerResponse\"\x04\x88\xb5\x18\x04B5Z3github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1b\x06proto3"
+	"\x11ISOLATION_MICROVM\x10\x052\xc5\x01\n" +
+	"\rRunnerService\x12Y\n" +
+	"\vListRunners\x12\x1d.jidoka.v1.ListRunnersRequest\x1a\x1e.jidoka.v1.ListRunnersResponse\"\v\x88\xb5\x18\x02\x98\xb5\x18\x01\x90\x02\x01\x12Y\n" +
+	"\fRemoveRunner\x12\x1e.jidoka.v1.RemoveRunnerRequest\x1a\x1f.jidoka.v1.RemoveRunnerResponse\"\b\x88\xb5\x18\x04\x98\xb5\x18\x01B5Z3github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1b\x06proto3"
 
 var (
 	file_jidoka_v1_runners_proto_rawDescOnce sync.Once

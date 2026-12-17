@@ -87,14 +87,14 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 	if nextLinear != nil {
 		nextLinear.Intake = s.intake
 	}
-	nextGitHubIssues, err := githubIssuesPoller(effectiveConfig, nextFactory, nextApp, candidateIntake, s.store, s.log)
+	nextGitHubIssues, err := githubIssuesPoller(effectiveConfig, nextFactory, nextApp, s.access, candidateIntake, s.store, s.log)
 	if err != nil {
 		return ReloadResult{}, invalidReload(err)
 	}
 	if nextGitHubIssues != nil {
 		nextGitHubIssues.Intake = s.intake
 	}
-	nextForgejoIssues, err := forgejoIssuesPollers(effectiveConfig, nextFactory, candidateIntake, s.store, s.log)
+	nextForgejoIssues, err := forgejoIssuesPollers(effectiveConfig, nextFactory, s.access, candidateIntake, s.store, s.log)
 	if err != nil {
 		return ReloadResult{}, invalidReload(err)
 	}
@@ -517,7 +517,7 @@ func githubIssuesPollerChanged(prevCfg config.Config, prevAppHash [32]byte, prev
 	prev, next := prevCfg.GitHubIssues, nextCfg.GitHubIssues
 	return prev.EffectiveLabel() != next.EffectiveLabel() ||
 		prev.InProgressLabel != next.InProgressLabel ||
-		!slices.Equal(prev.AllowedUsers, next.AllowedUsers) ||
+		!slices.Equal(prev.AllowedApps, next.AllowedApps) ||
 		effectiveGitHubIssuesPipeline(prevCfg) != effectiveGitHubIssuesPipeline(nextCfg) ||
 		!slices.Equal(effectiveGitHubIssuesRepositories(prevCfg), effectiveGitHubIssuesRepositories(nextCfg)) ||
 		prev.PollInterval() != next.PollInterval() ||
@@ -544,8 +544,8 @@ func diffGitHubIssues(prevCfg, nextCfg config.Config) string {
 	if prev.InProgressLabel != next.InProgressLabel {
 		fields = append(fields, "in_progress_label")
 	}
-	if !slices.Equal(prev.AllowedUsers, next.AllowedUsers) {
-		fields = append(fields, "allowed_users")
+	if !slices.Equal(prev.AllowedApps, next.AllowedApps) {
+		fields = append(fields, "allowed_apps")
 	}
 	if !slices.Equal(prev.Repositories, next.Repositories) {
 		fields = append(fields, "repositories")

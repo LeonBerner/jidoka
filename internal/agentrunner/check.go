@@ -25,6 +25,10 @@ func checkStep(repo forge.RepoRef) string {
 	return "git ls-remote '" + repo.CloneURL() + "' HEAD > /dev/null"
 }
 
+// checkJob is the job of the run Check makes up. The control plane knows no such
+// job, and its own IDs never look like this.
+const checkJob = "check"
+
 // Check runs one real step on this runner and prints whether it worked.
 func Check(ctx context.Context, executor Executor, runnerConfig config.Runner, repository string, output io.Writer) error {
 	repo, err := forge.ParseRepo(repository)
@@ -50,7 +54,7 @@ func Check(ctx context.Context, executor Executor, runnerConfig config.Runner, r
 	runID := "run_" + hex.EncodeToString(random)
 	result := executor.Execute(ctx, runnerv1.RunRequest{
 		RunID:         runID,
-		JobID:         "check",
+		JobID:         checkJob,
 		Pipeline:      "check",
 		Repository:    repo.String(),
 		Branch:        "jidoka/check-" + hex.EncodeToString(random[:4]),
