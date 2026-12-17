@@ -3,15 +3,16 @@
 With a GitHub App, no long-lived GitHub token sits on the control plane or the runners.
 The control plane holds the app's private key. For each run it makes a new token that
 reaches the job's repository and nothing else, and that GitHub stops accepting after one
-hour. The runner hands that token to the steps in place of its own `GH_TOKEN`.
+hour. A run whose project has a [home repository](configuration.md#home-repositories) gets a second
+one, which only reads that repository's code. The runner hands that token to the steps in place of its own `GH_TOKEN`.
 
-A prompt injection in one repository can then reach only that repository, and only for the
+A prompt injection in one repository can then write only to that repository, and only for the
 rest of that run.
 
 ## What a run's token can do
 
-Jidoka asks GitHub for exactly these permissions on every token
-(`internal/githubapp/app.go`). The app must have all of them, or GitHub refuses the token
+Jidoka asks GitHub for exactly these permissions on the token for the job's repository
+(`internal/githubapp/app.go`), and for **Contents: Read** alone on the one for a home repository. The app must have all of them, or GitHub refuses the token
 and the job fails.
 
 | Permission | Access | Used for |
@@ -102,7 +103,7 @@ github:
     private_key_file: .jidoka/github-app.pem
 ```
 
-Every repository in `repositories` must be one the app is installed on.
+Every repository in `repositories` must be one the app is installed on, home repositories included.
 
 Restart the control plane. It reads the key at startup and stops with an error if it
 cannot use it. On a VM:

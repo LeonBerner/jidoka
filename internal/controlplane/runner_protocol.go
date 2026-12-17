@@ -391,8 +391,8 @@ func changedJobs(changes []change) map[string]bool {
 	return jobs
 }
 
-// refreshToken gives a runner a new forge token for one of its own running
-// runs, for that run's repository only.
+// refreshToken gives a runner new forge tokens for one of its own running runs:
+// for that run's repository and for those it may read.
 func (s *Server) refreshToken(ctx context.Context, request *connect.Request[runnerv1.RefreshTokenRequest]) (*connect.Response[runnerv1.RefreshedToken], error) {
 	runID := request.Msg.RunID
 	if _, err := s.ownedRun(ctx, runnerFrom(ctx).name, runID); errors.Is(err, errNotYours) {
@@ -407,5 +407,5 @@ func (s *Server) refreshToken(ctx context.Context, request *connect.Request[runn
 	if err != nil {
 		return nil, apiError(err)
 	}
-	return connect.NewResponse(&runnerv1.RefreshedToken{Token: token}), nil
+	return connect.NewResponse(&token), nil
 }

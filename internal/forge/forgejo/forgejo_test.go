@@ -342,7 +342,7 @@ func TestAccessReadsTheDefaultBranchProtectionAndAdmin(t *testing.T) {
 func TestStepTokenIdentityAndEndpoint(t *testing.T) {
 	server, _ := newServer(t)
 	host := newForge(server)
-	if got, err := host.StepToken(t.Context(), repo); err != nil || got != token {
+	if got, err := host.StepToken(t.Context(), repo, forge.ScopeJob); err != nil || got != token {
 		t.Fatalf("StepToken = %q, %v", got, err)
 	}
 	if identity, err := host.Identity(t.Context()); err != nil || identity != (forge.Identity{Name: "jidoka", Email: "jidoka@forgejo.test"}) {

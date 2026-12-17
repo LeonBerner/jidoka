@@ -5,7 +5,10 @@ package runnerv1
 
 import (
 	"encoding/hex"
+	"errors"
+	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -48,7 +51,8 @@ type Step struct {
 const DefaultIdleTimeout = 15 * time.Minute
 
 // RunRequest is everything a runner needs to start one run. It carries no
-// secrets beyond ForgeToken. The steps run in order in one empty workspace.
+// secrets beyond ForgeToken and the tokens in Read. The steps run in order in
+// one empty workspace.
 type RunRequest struct {
 	RunID       string `json:"run_id"`
 	JobID       string `json:"job_id"`
@@ -102,6 +106,8 @@ type RunRequest struct {
 	// for Repository alone when the control plane has a GitHub App, and on
 	// Forgejo, the bot's token. Without it, the runner uses GH_TOKEN.
 	ForgeToken string `json:"forge_token,omitempty"`
+	// Read are the other repositories the run may read, and never write to.
+	Read []ReadRepository `json:"read,omitempty"`
 	// ResumeFromStep, when set, runs checkout (if present), restores
 	// Checkpoint, skips earlier steps, and executes from this step onward.
 	ResumeFromStep string      `json:"resume_from_step,omitempty"`
@@ -116,6 +122,75 @@ type RunRequest struct {
 	// Warm, when set, starts the run from a copy of its project's warm
 	// workspace. See Warm.
 	Warm *Warm `json:"warm,omitempty"`
+}
+
+// ReadRepository is a repository other than the job's own that a run may read.
+// jidoka checkout clones it to ReadDirectory.
+type ReadRepository struct {
+	Repository string `json:"repository"`
+	// Commit is the one commit the run gets, with no history.
+	Commit string `json:"commit"`
+	// Home says this is the project's home repository.
+	Home bool `json:"home,omitempty"`
+	// ForgeKind and ForgeAPIURL say how to reach its forge, which may be another
+	// than the job's, as RunRequest's do for Repository.
+	ForgeKind   string `json:"forge_kind,omitempty"`
+	ForgeAPIURL string `json:"forge_api_url,omitempty"`
+	// Token reads Repository: on GitHub, a short-lived one that can do nothing
+	// else, when the control plane has a GitHub App, and on Forgejo, the bot's
+	// token, which can write too. Without it, the runner uses GH_TOKEN.
+	Token string `json:"token,omitempty"`
+}
+
+// ReadDirectory is where a run keeps its clone of a repository it may only
+// read: in its control directory, outside the workspace, so no commit and no
+// checkpoint picks it up.
+func ReadDirectory(control, repository string) string {
+	return filepath.Join(control, "repositories", filepath.FromSlash(repository))
+}
+
+// ValidateReadCommit checks the commit of a ReadRepository, which git gets as an
+// argument: it must be a full commit SHA.
+func ValidateReadCommit(commit string) error {
+	if commit == "" {
+		return errors.New("no commit to read")
+	}
+	return ValidateBaseSHA(commit)
+}
+
+// The variables that tell a step of the project's home repository: its name,
+// where its clone is and the commit the clone is at. A run without one has none
+// of them.
+const (
+	HomeRepoEnv       = "JIDOKA_HOME_REPO"
+	HomeRepoDirEnv    = "JIDOKA_HOME_REPO_DIR"
+	HomeRepoCommitEnv = "JIDOKA_HOME_REPO_SHA"
+)
+
+// WithoutTokens is the request with no token in it, for a runner to write to a
+// file.
+func (r RunRequest) WithoutTokens() RunRequest {
+	r.ForgeToken = ""
+	r.Read = slices.Clone(r.Read)
+	for index := range r.Read {
+		r.Read[index].Token = ""
+	}
+	return r
+}
+
+// WithTokens is the request with the tokens of fresh in place of its own. A
+// repository fresh has no token for keeps the one it has.
+func (r RunRequest) WithTokens(fresh RefreshedToken) RunRequest {
+	if fresh.Token != "" {
+		r.ForgeToken = fresh.Token
+	}
+	r.Read = slices.Clone(r.Read)
+	for index, each := range r.Read {
+		if token := fresh.Read[each.Repository]; token != "" {
+			r.Read[index].Token = token
+		}
+	}
+	return r
 }
 
 // StartedBy is a person's account on the forge of a job they started.

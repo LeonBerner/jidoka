@@ -67,6 +67,7 @@ func (a pipelineAPI) Reload(ctx context.Context, _ *connect.Request[jidokav1.Rel
 		Changed:        result.Changed,
 		RestartNeeded:  result.RestartNeeded,
 		FactoryWarning: result.FactoryWarning,
+		Warnings:       s.homeWarnings(ctx),
 	}), nil
 }
 

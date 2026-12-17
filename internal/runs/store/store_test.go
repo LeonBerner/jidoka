@@ -778,3 +778,30 @@ func TestEventStepNameReadsStepEvents(t *testing.T) {
 		}
 	}
 }
+
+// An eval job reads its original's home repository as the first run that had one
+// did.
+func TestFirstHomeIsTheOldestRunsThatHadOne(t *testing.T) {
+	f := open(t)
+	if home, err := f.store.FirstHome(t.Context(), "job-1"); err != nil || home != (runstore.Home{}) {
+		t.Fatalf("home = %+v, err = %v; want none", home, err)
+	}
+	for _, commit := range []string{"", "first", "second"} {
+		id := f.running("job-1", "runner-1")
+		if commit != "" {
+			if err := f.store.SetHome(t.Context(), id, runstore.Home{Repo: "owner/home", SHA: commit}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if run, err := f.store.Get(t.Context(), id); err != nil || run.Home.SHA != commit {
+			t.Fatalf("run = %+v, err = %v", run, err)
+		}
+		if err := f.finish(runstore.Completion{RunID: id, Status: runs.Failed}); err != nil {
+			t.Fatal(err)
+		}
+		f.now = f.now.Add(time.Minute)
+	}
+	if home, err := f.store.FirstHome(t.Context(), "job-1"); err != nil || home != (runstore.Home{Repo: "owner/home", SHA: "first"}) {
+		t.Fatalf("home = %+v, err = %v; want the first", home, err)
+	}
+}

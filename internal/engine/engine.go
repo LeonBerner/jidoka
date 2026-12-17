@@ -95,6 +95,10 @@ type Options struct {
 	// at each claim so a change applies to the next one. Without it, no project
 	// has a cap.
 	ProjectCaps func(context.Context) (jobstore.ProjectCaps, error)
+	// Home is the home repository of repo's project, or empty when it has none,
+	// read as each run starts so a change applies to the next one. Without it, no
+	// project has one.
+	Home func(ctx context.Context, repo string) (string, error)
 	// Traces, when set, receives the spans of traced jobs, which the outbox hands it. Without
 	// one, a traced job's trace rows wait (ADR 0011).
 	Traces SpanExporter
@@ -350,6 +354,14 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 	if failure != "" {
 		return nil, e.refuse(ctx, claim.Run.ID, failure)
 	}
+	home, failure := e.homeForRun(ctx, claim.Job, claim.Run)
+	if failure != "" {
+		return nil, e.refuse(ctx, claim.Run.ID, failure)
+	}
+	var read []runnerv1.ReadRepository
+	if home != nil {
+		read = append(read, *home)
+	}
 	steps := make([]runnerv1.Step, len(part.Steps))
 	for index, step := range part.Steps {
 		steps[index] = part.EffectiveStep(step)
@@ -423,6 +435,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 		ForgeKind:      access.endpoint.Kind,
 		ForgeAPIURL:    access.endpoint.APIURL,
 		ForgeToken:     access.token,
+		Read:           read,
 		ResumeFromStep: claim.Run.ResumeFromStep,
 		Checkpoint:     checkpoint,
 		PushGuard:      &guard,

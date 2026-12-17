@@ -37,7 +37,7 @@ function ChangedPaths({ files }: { files: FactoryFileChange[] }) {
 
 // A reload applies config.yaml as well, so not every line is a file.
 function ReloadOutcome({ outcome }: { outcome: ReloadResponse }) {
-  const waits = outcome.restartNeeded.length > 0 || outcome.factoryWarning !== "";
+  const waits = outcome.restartNeeded.length > 0 || outcome.factoryWarning !== "" || outcome.warnings.length > 0;
   return <Notice state={waits ? "attention" : "done"} data-reload-outcome className="[&_code]:bg-transparent [&_code]:px-0 [&_code]:text-current">
     <p className="font-medium">{outcome.changed.length ? "Reloaded. Runs queued from now on use these changes:" : "Reloaded. Nothing had changed."}</p>
     {outcome.changed.length > 0 && <ul className="m-0 mt-1 flex list-none flex-col gap-1 p-0 text-sm">
@@ -47,6 +47,7 @@ function ReloadOutcome({ outcome }: { outcome: ReloadResponse }) {
       Restart the control plane to apply {outcome.restartNeeded.map((setting, index) => <span key={setting}>{index > 0 && ", "}<Code>{setting}</Code></span>)}.
     </p>}
     {outcome.factoryWarning && <p className="mt-1 text-sm">{sentence(outcome.factoryWarning)}</p>}
+    {outcome.warnings.map(warning => <p key={warning} className="mt-1 text-sm">{sentence(warning)}</p>)}
   </Notice>;
 }
 

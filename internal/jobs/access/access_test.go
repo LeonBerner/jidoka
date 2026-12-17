@@ -219,3 +219,21 @@ func TestCreditNamesOnlyALinkedMember(t *testing.T) {
 		t.Error("a team that cannot be read is taken for nobody")
 	}
 }
+
+// A job whose project has a home repository asks to read it, which needs no
+// write access.
+func TestReadingNeedsOnlyReadAccess(t *testing.T) {
+	f := newFixture()
+	for actsFor, want := range map[jobs.ActsFor]string{
+		jobs.ActsForUser("writer"):   "",
+		jobs.ActsForUser("reader"):   "",
+		jobs.ActsForUser("boss"):     "",
+		jobs.ActsForUser("stranger"): "that reads owner/repo: ",
+		jobs.ActsForUser("unlinked"): "no linked account",
+	} {
+		err := f.Check(t.Context(), Request{ActsFor: actsFor, Repo: "owner/repo", Action: "start a job", Reads: true})
+		if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
+			t.Errorf("Check for %s = %v, want %q", actsFor, err, want)
+		}
+	}
+}

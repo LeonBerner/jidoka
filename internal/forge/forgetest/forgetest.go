@@ -52,7 +52,7 @@ type Forge struct {
 	FindPRFunc    func(ctx context.Context, repo forge.RepoRef, branch string) (*forge.PR, error)
 	ReviewsFunc   func(ctx context.Context, repo forge.RepoRef, number int) ([]forge.Review, error)
 	CommentFunc   func(ctx context.Context, repo forge.RepoRef, number int, body string) error
-	StepTokenFunc func(ctx context.Context, repo forge.RepoRef) (string, error)
+	StepTokenFunc func(ctx context.Context, repo forge.RepoRef, scope forge.TokenScope) (string, error)
 	IdentityFunc  func(ctx context.Context) (forge.Identity, error)
 	// PermissionFunc answers in place of what SetPermission set.
 	PermissionFunc func(ctx context.Context, repo forge.RepoRef, account forge.Account) (forge.Permission, error)
@@ -427,9 +427,9 @@ func (f *Forge) Access(_ context.Context, repo forge.RepoRef) (forge.Access, err
 	return access, nil
 }
 
-func (f *Forge) StepToken(ctx context.Context, repo forge.RepoRef) (string, error) {
+func (f *Forge) StepToken(ctx context.Context, repo forge.RepoRef, scope forge.TokenScope) (string, error) {
 	if f.StepTokenFunc != nil {
-		return f.StepTokenFunc(ctx, repo)
+		return f.StepTokenFunc(ctx, repo, scope)
 	}
 	return "", forge.ErrNoStepToken
 }

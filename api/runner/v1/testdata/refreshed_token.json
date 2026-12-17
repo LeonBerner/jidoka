@@ -1,3 +1,6 @@
 {
-  "token": "ghs_fresh"
+  "token": "ghs_fresh",
+  "read": {
+    "acme/home": "ghs_fresh_read"
+  }
 }

@@ -210,7 +210,7 @@ func (f *Forge) Access(ctx context.Context, repo forge.RepoRef) (forge.Access, e
 	if err != nil {
 		return forge.Access{}, classify(err)
 	}
-	return forge.Access{DefaultBranch: found.DefaultBranch, Protected: found.Protected, Admin: found.Admin}, nil
+	return forge.Access{DefaultBranch: found.DefaultBranch, Private: found.Private, Protected: found.Protected, Admin: found.Admin}, nil
 }
 
 // permissionFresh is how long a permission stands before GitHub is asked
@@ -311,11 +311,15 @@ func (f *Forge) File(ctx context.Context, repo forge.RepoRef, commit, path strin
 	return text, nil
 }
 
-func (f *Forge) StepToken(ctx context.Context, repo forge.RepoRef) (string, error) {
+func (f *Forge) StepToken(ctx context.Context, repo forge.RepoRef, scope forge.TokenScope) (string, error) {
 	if f.app == nil {
 		return "", forge.ErrNoStepToken
 	}
-	return f.app.Token(ctx, repo.Path())
+	permissions := githubapp.Permissions
+	if scope == forge.ScopeReadCode {
+		permissions = githubapp.ReadCode
+	}
+	return f.app.Token(ctx, repo.Path(), permissions)
 }
 
 func (f *Forge) Identity(ctx context.Context) (forge.Identity, error) {

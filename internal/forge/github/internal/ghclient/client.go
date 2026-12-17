@@ -864,7 +864,9 @@ func (c *Client) Public(ctx context.Context, repository string) (bool, error) {
 
 type Access struct {
 	DefaultBranch string
-	Protected     bool
+	// Private is set for an internal repository too.
+	Private   bool
+	Protected bool
 	// An admin can change settings, and so get around branch protection.
 	Admin bool
 }
@@ -880,6 +882,7 @@ func (c *Client) RepositoryAccess(ctx context.Context, repository string) (Acces
 	}
 	var found struct {
 		DefaultBranch string `json:"default_branch"`
+		Private       bool   `json:"private"`
 		Permissions   struct {
 			Admin bool `json:"admin"`
 		} `json:"permissions"`
@@ -887,7 +890,7 @@ func (c *Client) RepositoryAccess(ctx context.Context, repository string) (Acces
 	if err := decode("read repository", output, &found); err != nil {
 		return access, err
 	}
-	access.DefaultBranch, access.Admin = found.DefaultBranch, found.Permissions.Admin
+	access.DefaultBranch, access.Private, access.Admin = found.DefaultBranch, found.Private, found.Permissions.Admin
 	if access.DefaultBranch == "" {
 		return access, &Error{Kind: ErrorMalformed, Operation: "read repository", Detail: "no default branch"}
 	}

@@ -248,6 +248,20 @@ func (q *Queries) GetEventBody(ctx context.Context, arg GetEventBodyParams) (str
 	return body, err
 }
 
+const getFirstRunHome = `-- name: GetFirstRunHome :one
+SELECT home_repo, home_sha FROM runs WHERE job_id = $1 AND home_repo <> '' ORDER BY seq, id LIMIT 1
+`
+
+type GetFirstRunHomeRow = sqlitedb.GetFirstRunHomeRow
+
+// What the oldest of a job's runs that read a home repository got.
+func (q *Queries) GetFirstRunHome(ctx context.Context, jobID string) (GetFirstRunHomeRow, error) {
+	row := q.db.QueryRowContext(ctx, getFirstRunHome, jobID)
+	var i GetFirstRunHomeRow
+	err := row.Scan(&i.HomeRepo, &i.HomeSha)
+	return i, err
+}
+
 const getLastEventSequence = `-- name: GetLastEventSequence :one
 SELECT CAST(COALESCE(MAX(sequence), 0) AS BIGINT) AS sequence FROM run_activity_events WHERE run = $1
 `
@@ -318,7 +332,7 @@ const getQueuedRun = `-- name: GetQueuedRun :one
 SELECT id, job_id, kind, reviewer, harness, runner, status, tokens, cost, report, started_at, ended_at,
   CAST(CASE WHEN EXISTS(SELECT 1 FROM run_patches WHERE run_patches.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_patch,
   CAST(CASE WHEN EXISTS(SELECT 1 FROM run_checkpoints WHERE run_checkpoints.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_checkpoint,
-  failed_step, resume_from_step, checkpoint_run_id, cancel_requested_at, factory_snapshot, head_sha, queued_at, queue_timeout_at, route
+  failed_step, resume_from_step, checkpoint_run_id, cancel_requested_at, factory_snapshot, head_sha, queued_at, queue_timeout_at, route, home_repo, home_sha
 FROM runs WHERE job_id = $1 AND status = $2 ORDER BY seq DESC, id DESC LIMIT 1
 `
 
@@ -354,6 +368,8 @@ func (q *Queries) GetQueuedRun(ctx context.Context, arg GetQueuedRunParams) (Get
 		&i.QueuedAt,
 		&i.QueueTimeoutAt,
 		&i.Route,
+		&i.HomeRepo,
+		&i.HomeSha,
 	)
 	return i, err
 }
@@ -362,7 +378,7 @@ const getRun = `-- name: GetRun :one
 SELECT id, job_id, kind, reviewer, harness, runner, status, tokens, cost, report, started_at, ended_at,
   CAST(CASE WHEN EXISTS(SELECT 1 FROM run_patches WHERE run_patches.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_patch,
   CAST(CASE WHEN EXISTS(SELECT 1 FROM run_checkpoints WHERE run_checkpoints.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_checkpoint,
-  failed_step, resume_from_step, checkpoint_run_id, cancel_requested_at, factory_snapshot, head_sha, queued_at, queue_timeout_at, route
+  failed_step, resume_from_step, checkpoint_run_id, cancel_requested_at, factory_snapshot, head_sha, queued_at, queue_timeout_at, route, home_repo, home_sha
 FROM runs WHERE id = $1
 `
 
@@ -395,6 +411,8 @@ func (q *Queries) GetRun(ctx context.Context, id string) (GetRunRow, error) {
 		&i.QueuedAt,
 		&i.QueueTimeoutAt,
 		&i.Route,
+		&i.HomeRepo,
+		&i.HomeSha,
 	)
 	return i, err
 }
@@ -666,7 +684,7 @@ const listExpiredRuns = `-- name: ListExpiredRuns :many
 SELECT id, job_id, kind, reviewer, harness, runner, status, tokens, cost, report, started_at, ended_at,
   CAST(CASE WHEN EXISTS(SELECT 1 FROM run_patches WHERE run_patches.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_patch,
   CAST(CASE WHEN EXISTS(SELECT 1 FROM run_checkpoints WHERE run_checkpoints.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_checkpoint,
-  failed_step, resume_from_step, checkpoint_run_id, cancel_requested_at, factory_snapshot, head_sha, queued_at, queue_timeout_at, route
+  failed_step, resume_from_step, checkpoint_run_id, cancel_requested_at, factory_snapshot, head_sha, queued_at, queue_timeout_at, route, home_repo, home_sha
 FROM runs WHERE status = $1 AND lease_expires_at <= $2 ORDER BY seq, id
 `
 
@@ -708,6 +726,8 @@ func (q *Queries) ListExpiredRuns(ctx context.Context, arg ListExpiredRunsParams
 			&i.QueuedAt,
 			&i.QueueTimeoutAt,
 			&i.Route,
+			&i.HomeRepo,
+			&i.HomeSha,
 		); err != nil {
 			return nil, err
 		}
@@ -798,7 +818,7 @@ const listJobRuns = `-- name: ListJobRuns :many
 SELECT id, job_id, kind, reviewer, harness, runner, status, tokens, cost, report, started_at, ended_at,
   CAST(CASE WHEN EXISTS(SELECT 1 FROM run_patches WHERE run_patches.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_patch,
   CAST(CASE WHEN EXISTS(SELECT 1 FROM run_checkpoints WHERE run_checkpoints.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_checkpoint,
-  failed_step, resume_from_step, checkpoint_run_id, cancel_requested_at, factory_snapshot, head_sha, queued_at, queue_timeout_at, route
+  failed_step, resume_from_step, checkpoint_run_id, cancel_requested_at, factory_snapshot, head_sha, queued_at, queue_timeout_at, route, home_repo, home_sha
 FROM runs WHERE job_id = $1 ORDER BY seq, id
 `
 
@@ -837,6 +857,8 @@ func (q *Queries) ListJobRuns(ctx context.Context, jobID string) ([]ListJobRunsR
 			&i.QueuedAt,
 			&i.QueueTimeoutAt,
 			&i.Route,
+			&i.HomeRepo,
+			&i.HomeSha,
 		); err != nil {
 			return nil, err
 		}
@@ -1094,6 +1116,17 @@ type RequestRunStopParams = sqlitedb.RequestRunStopParams
 
 func (q *Queries) RequestRunStop(ctx context.Context, arg RequestRunStopParams) error {
 	_, err := q.db.ExecContext(ctx, requestRunStop, arg.CancelRequestedAt, arg.JobID, arg.Status)
+	return err
+}
+
+const setRunHome = `-- name: SetRunHome :exec
+UPDATE runs SET home_repo = $1, home_sha = $2 WHERE id = $3
+`
+
+type SetRunHomeParams = sqlitedb.SetRunHomeParams
+
+func (q *Queries) SetRunHome(ctx context.Context, arg SetRunHomeParams) error {
+	_, err := q.db.ExecContext(ctx, setRunHome, arg.HomeRepo, arg.HomeSha, arg.ID)
 	return err
 }
 

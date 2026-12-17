@@ -81,9 +81,10 @@ type Forge interface {
 	// no file at path.
 	File(ctx context.Context, repo RepoRef, commit, path string) ([]byte, error)
 	// StepToken mints a short-lived token for one repository, for a run's
-	// steps. It returns ErrNoStepToken when runs use the runner's own
-	// credentials instead.
-	StepToken(ctx context.Context, repo RepoRef) (string, error)
+	// steps, which can do what scope says. A forge that cannot narrow its token
+	// gives the one it has, whatever the scope. It returns ErrNoStepToken when
+	// runs use the runner's own credentials instead.
+	StepToken(ctx context.Context, repo RepoRef, scope TokenScope) (string, error)
 	// Identity is the bot account runs commit as. It returns ErrNoIdentity
 	// when runs commit as the configured handle instead.
 	Identity(ctx context.Context) (Identity, error)
@@ -234,9 +235,23 @@ type Issue struct {
 	IsPR  bool
 }
 
+// TokenScope is what a step token may do.
+type TokenScope string
+
+const (
+	// ScopeJob is what a job needs in its own repository: push, open pull
+	// requests, comment and read checks.
+	ScopeJob TokenScope = "job"
+	// ScopeReadCode only reads the repository's code.
+	ScopeReadCode TokenScope = "read_code"
+)
+
 type Access struct {
 	DefaultBranch string
-	Protected     bool
+	// Private means not everyone can read the repository. One open to a whole
+	// company or owner alone is private too.
+	Private   bool
+	Protected bool
 	// Admin means the login can change settings, and so get around branch
 	// protection.
 	Admin bool

@@ -190,4 +190,7 @@ func printReloadResult(out io.Writer, result *jidokav1.ReloadResponse) {
 	if result.FactoryWarning != "" {
 		fmt.Fprintf(out, "Warning: %s\n", result.FactoryWarning)
 	}
+	for _, warning := range result.Warnings {
+		fmt.Fprintf(out, "Warning: %s\n", warning)
+	}
 }

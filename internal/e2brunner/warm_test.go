@@ -259,7 +259,9 @@ func TestSweepOrphansDeletesOnlyThisRunnersUnusedSnapshots(t *testing.T) {
 
 func TestARunWhoseWarmWorkspaceWasBuiltGetsAFreshToken(t *testing.T) {
 	f, commit := warmFixture(t)
-	f.connector.RefreshToken = func(_ context.Context, runID string) (string, error) { return "fresh-token-of-" + runID, nil }
+	f.connector.RefreshToken = func(_ context.Context, runID string) (runnerv1.RefreshedToken, error) {
+		return runnerv1.RefreshedToken{Token: "fresh-token-of-" + runID}, nil
+	}
 	f.expect(t, warmRequest("a", commit, installs, step("true")), runnerv1.WarmBuilt)
 	f.expect(t, warmRequest("a", commit, installs, step("true")), runnerv1.WarmHit)
 	if built, hit := f.started[2]["GH_TOKEN"], f.started[3]["GH_TOKEN"]; built != "fresh-token-of-"+fixtureRun || hit != runToken {

@@ -45,6 +45,11 @@ uses it.
 - `PrepareWorkspace` writes the certificates steps trust into the control directory's
   `certificates/` and sets the variables tools read them and the proxy from. `RunInside` takes the
   run's `egress.Access` from `JIDOKA_EGRESS`, which no step gets.
+- Each repository in the request's `Read` has a token and a placeholder of its own, in the same order
+  everywhere. The runner's `GH_TOKEN` stands in for a missing one on GitHub alone
+  (`TestTheRunnersTokenReadsOnlyGitHubRepositories`). `JIDOKA_READ_TOKENS` carries them into a container, and no step gets that variable. A
+  clone of one belongs at `runnerv1.ReadDirectory`, and `RunSteps` has the local sandbox keep it from
+  changing after the step that made it.
 - A new forge token goes to the proxy, never into a step's environment, so a step's placeholder
   stays the same for the whole run (`TestEachStepStartsWithAFreshForgeToken`).
 - No secret leaves a run in its output or report. Each stream of a step goes through a

@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -54,6 +56,61 @@ func checkAddedHomes(ctx context.Context, cfg config.Config, store *factory.Stor
 		return fmt.Errorf("config.yaml does not fit the home repositories set in Settings: %w", err)
 	}
 	return nil
+}
+
+// projectHome is the home repository of repository's project now, or empty when
+// it has none.
+func (s *Server) projectHome(ctx context.Context, repository string) (string, error) {
+	added, err := s.factoryStore.Projects(ctx)
+	if err != nil {
+		return "", err
+	}
+	homes, _ := projectHomes(s.state().config, added)
+	for project, home := range homes {
+		if strings.EqualFold(project, repository) {
+			return home, nil
+		}
+	}
+	return "", nil
+}
+
+// homeWarningTimeout bounds asking the forges which repositories are private.
+const homeWarningTimeout = 20 * time.Second
+
+// homeWarnings says which public projects have a private home repository, since
+// an agent that reads one may quote it in a pull request everyone can read. A
+// forge that gives no answer leaves a warning too, so silence means the pairs
+// are fine.
+func (s *Server) homeWarnings(ctx context.Context) []string {
+	if s.factoryStore == nil {
+		return nil
+	}
+	ctx, done := context.WithTimeout(ctx, homeWarningTimeout)
+	defer done()
+	added, err := s.factoryStore.Projects(ctx)
+	if err != nil {
+		return []string{"Jidoka could not look up the projects' home repositories: " + err.Error()}
+	}
+	homes, _ := projectHomes(s.state().config, added)
+	var warnings []string
+	for _, project := range slices.Sorted(maps.Keys(homes)) {
+		home := homes[project]
+		source, err := s.repoAccess(ctx, home, false)
+		if err == nil && !source.Private {
+			continue
+		}
+		var target forge.Access
+		if err == nil {
+			target, err = s.repoAccess(ctx, project, false)
+		}
+		switch {
+		case err != nil:
+			warnings = append(warnings, fmt.Sprintf("Jidoka could not tell whether %s is public and its home repository %s private: %v", project, home, err))
+		case !target.Private:
+			warnings = append(warnings, fmt.Sprintf("the project %s is public and its home repository %s is private, so an agent may quote %s in a pull request everyone can read", project, home, home))
+		}
+	}
+	return warnings
 }
 
 // homeUsers lists the projects whose home repository is repository, in order.

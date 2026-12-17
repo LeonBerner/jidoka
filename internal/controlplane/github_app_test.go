@@ -66,7 +66,7 @@ func TestNewLoadsTheGitHubApp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := host.StepToken(ctx, repo); errors.Is(err, forge.ErrNoStepToken) {
+	if _, err := host.StepToken(ctx, repo, forge.ScopeJob); errors.Is(err, forge.ErrNoStepToken) {
 		t.Fatal("runs get no token from the app")
 	}
 }

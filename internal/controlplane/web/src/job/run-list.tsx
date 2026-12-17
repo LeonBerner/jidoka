@@ -107,6 +107,7 @@ function OpenRun({ view, replies = [], selection, now, queued, loaded, onPick, o
         {run.runner && <span>On {run.runner}</span>}
         {run.resumeFromStep && <span>Resumed from <Code>{run.resumeFromStep}</Code></span>}
         {view.mergeGate && run.headSha && <span>Judged <Code title={run.headSha}>{shortSha(run.headSha)}</Code></span>}
+        {run.homeRepository && <span data-run-home>Read <Code title={run.homeSha}>{`${run.homeRepository}@${shortSha(run.homeSha)}`}</Code></span>}
         {spent && <span className="tabular-nums" title={spendTitle(results.some(result => result.costUnknown))}>{spent}</span>}
         {context && <span data-run-context className="tabular-nums" title={contextTitle}>{context}</span>}
       </p>

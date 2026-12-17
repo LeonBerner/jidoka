@@ -848,8 +848,11 @@ type ReloadResponse struct {
 	// factory_warning says, when the factory is usable but has a problem worth
 	// fixing, what it is. It is empty otherwise.
 	FactoryWarning string `protobuf:"bytes,3,opt,name=factory_warning,json=factoryWarning,proto3" json:"factory_warning,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// warnings name what works and may still surprise someone, such as a public
+	// project whose home repository is private.
+	Warnings      []string `protobuf:"bytes,4,rep,name=warnings,proto3" json:"warnings,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ReloadResponse) Reset() {
@@ -901,6 +904,13 @@ func (x *ReloadResponse) GetFactoryWarning() string {
 		return x.FactoryWarning
 	}
 	return ""
+}
+
+func (x *ReloadResponse) GetWarnings() []string {
+	if x != nil {
+		return x.Warnings
+	}
+	return nil
 }
 
 // GetFactoryChangesRequest has no fields.
@@ -1163,11 +1173,12 @@ const file_jidoka_v1_pipelines_proto_rawDesc = "" +
 	"\rFactoryUpdate\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x124\n" +
 	"\x06status\x18\x02 \x01(\x0e2\x1c.jidoka.v1.FactoryFileStatusR\x06status\"\x0f\n" +
-	"\rReloadRequest\"z\n" +
+	"\rReloadRequest\"\x96\x01\n" +
 	"\x0eReloadResponse\x12\x18\n" +
 	"\achanged\x18\x01 \x03(\tR\achanged\x12%\n" +
 	"\x0erestart_needed\x18\x02 \x03(\tR\rrestartNeeded\x12'\n" +
-	"\x0ffactory_warning\x18\x03 \x01(\tR\x0efactoryWarning\"\x1a\n" +
+	"\x0ffactory_warning\x18\x03 \x01(\tR\x0efactoryWarning\x12\x1a\n" +
+	"\bwarnings\x18\x04 \x03(\tR\bwarnings\"\x1a\n" +
 	"\x18GetFactoryChangesRequest\"\xcf\x01\n" +
 	"\x19GetFactoryChangesResponse\x122\n" +
 	"\x05files\x18\x01 \x03(\v2\x1c.jidoka.v1.FactoryFileChangeR\x05files\x12\x18\n" +

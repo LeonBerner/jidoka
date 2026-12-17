@@ -1,7 +1,8 @@
 // Package access decides whether the forge lets whoever a job acts for have
-// Jidoka write to a repository, and which repositories a person may read. Every
-// path that makes Jidoka act, or shows what it did, asks it, and it fails closed:
-// nobody known, no linked account and no answer from the forge are all a no.
+// Jidoka write to a repository, or read one for them, and which repositories a
+// person may read. Every path that makes Jidoka act, or shows what it did, asks
+// it, and it fails closed: nobody known, no linked account and no answer from the
+// forge are all a no.
 package access
 
 import (
@@ -45,6 +46,9 @@ type People interface {
 type Request struct {
 	ActsFor jobs.ActsFor
 	Repo    string
+	// Reads asks only whether they may read Repo, for a job in another repository
+	// that reads it.
+	Reads bool
 	// Action is what Jidoka would do, as it reads after "Jidoka will not", such
 	// as "start a job".
 	Action string
@@ -71,6 +75,9 @@ type Refusal struct {
 }
 
 func (r *Refusal) Error() string {
+	if r.Reads {
+		return fmt.Sprintf("Jidoka will not %s that reads %s: %s", r.Action, r.Repo, r.Reason)
+	}
 	return fmt.Sprintf("Jidoka will not %s in %s: %s", r.Action, r.Repo, r.Reason)
 }
 
@@ -244,12 +251,16 @@ func (c *Checker) judge(ctx context.Context, request Request) *Refusal {
 	if person.Admin {
 		return nil
 	}
-	return c.judgeAccount(ctx, person, request.Repo)
+	return c.judgeAccount(ctx, person, request.Repo, request.Reads)
 }
 
 // judgeAccount refuses a person whose own account on repo's forge may not write
-// to it, or has none.
-func (c *Checker) judgeAccount(ctx context.Context, person Person, repo string) *Refusal {
+// to it, or not even read it when reads is set, or who has no account there.
+func (c *Checker) judgeAccount(ctx context.Context, person Person, repo string, reads bool) *Refusal {
+	needs := "write"
+	if reads {
+		needs = "read"
+	}
 	host, ref, err := c.Forges().Resolve(repo)
 	if err != nil {
 		return &Refusal{Who: person.Name, Reason: "Jidoka cannot ask the forge: " + err.Error(), err: err}
@@ -262,12 +273,12 @@ func (c *Checker) judgeAccount(ctx context.Context, person Person, repo string) 
 	switch {
 	case err != nil:
 		return unanswered(person.Name, fmt.Sprintf("%s did not say what %s may do there", ref.ForgeName(), account.Login), err)
-	case permission == forge.PermissionWrite:
+	case permission == forge.PermissionWrite, reads && permission == forge.PermissionRead:
 		return nil
 	case permission == forge.PermissionRead:
 		return &Refusal{Who: person.Name, Reason: fmt.Sprintf("%s may only read it on %s, and this needs write access", account.Login, ref.ForgeName())}
 	default:
-		return &Refusal{Who: person.Name, Reason: fmt.Sprintf("%s has no access to it on %s, and this needs write access", account.Login, ref.ForgeName())}
+		return &Refusal{Who: person.Name, Reason: fmt.Sprintf("%s has no access to it on %s, and this needs %s access", account.Login, ref.ForgeName(), needs)}
 	}
 }
 

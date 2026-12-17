@@ -43,22 +43,47 @@ type RunCredentials struct {
 	// Token stands in for the run's forge token. It is empty for a run that
 	// names no repository.
 	Token string
+	// Read stands in for the token of each repository in the request's Read, in
+	// its order.
+	Read []string
 	// Environment holds each configured credential's variable, with its
 	// placeholder.
 	Environment []string
 
 	run *egress.Run
 	mu  sync.Mutex
-	// token is the forge token as it is now, and seen every value the run has
-	// had.
+	// token is the forge token as it is now, read the token of each repository
+	// the run may read, by its name, and seen every value the run has had.
 	token string
+	read  map[string]string
 	seen  []string
 }
 
-// Open gives a run placeholders for the configured credentials and for token,
-// its forge token. Close ends their use.
-func (c *Credentials) Open(request runnerv1.RunRequest, token string) (*RunCredentials, error) {
-	opened := &RunCredentials{}
+// forgeHosts are the hosts a token for repo is bound to, and whether its forge is
+// reached over plain HTTP.
+func forgeHosts(repo forge.RepoRef, endpoint forge.Endpoint) (hosts []string, plain bool, err error) {
+	hosts = forge.StepHosts(repo.Host)
+	if endpoint.APIURL == "" {
+		return hosts, false, nil
+	}
+	parsed, err := url.Parse(endpoint.APIURL)
+	if err != nil || parsed.Host == "" {
+		return nil, false, fmt.Errorf("the forge's API root %q is not a URL", endpoint.APIURL)
+	}
+	plain = parsed.Scheme == "http"
+	port := parsed.Port()
+	if port == "" {
+		port = map[bool]string{true: "80", false: "443"}[plain]
+	}
+	return append(hosts, net.JoinHostPort(strings.ToLower(parsed.Hostname()), port)), plain, nil
+}
+
+// Open gives a run placeholders for the configured credentials and for its
+// tokens: token, its forge token, and read, one for each repository in
+// request.Read, as RunTokens gives them. Each has a placeholder of its own, even
+// when they go to the same host. Close ends their use.
+func (c *Credentials) Open(request runnerv1.RunRequest, token string, read []string) (*RunCredentials, error) {
+	opened := &RunCredentials{read: map[string]string{}}
 	var credentials []egress.Credential
 	for _, each := range c.configured {
 		placeholder := egress.NewPlaceholder()
@@ -81,22 +106,33 @@ func (c *Credentials) Open(request runnerv1.RunRequest, token string) (*RunCrede
 		if err != nil {
 			return nil, err
 		}
-		hosts := forge.StepHosts(repo.Host)
-		if api := ForgeEndpoint(request, repo).APIURL; api != "" {
-			parsed, err := url.Parse(api)
-			if err != nil || parsed.Host == "" {
-				return nil, fmt.Errorf("the forge's API root %q is not a URL", api)
-			}
-			plain = parsed.Scheme == "http"
-			port := parsed.Port()
-			if port == "" {
-				port = map[bool]string{true: "80", false: "443"}[plain]
-			}
-			hosts = append(hosts, net.JoinHostPort(strings.ToLower(parsed.Hostname()), port))
+		hosts, overHTTP, err := forgeHosts(repo, ForgeEndpoint(request, repo))
+		if err != nil {
+			return nil, err
 		}
+		plain = overHTTP
 		opened.Token = egress.NewPlaceholder()
 		opened.SetToken(token)
 		credentials = append(credentials, egress.Credential{Name: "the forge token", Placeholder: opened.Token, Hosts: hosts, Value: opened.currentToken})
+	}
+	for index, each := range request.Read {
+		repo, err := forge.ParseRepo(each.Repository)
+		if err != nil {
+			return nil, err
+		}
+		hosts, overHTTP, err := forgeHosts(repo, readEndpoint(each, repo))
+		if err != nil {
+			return nil, err
+		}
+		plain = plain || overHTTP
+		placeholder := egress.NewPlaceholder()
+		opened.Read = append(opened.Read, placeholder)
+		opened.setRead(each.Repository, read[index])
+		credentials = append(credentials, egress.Credential{Name: "the token to read " + each.Repository, Placeholder: placeholder, Hosts: hosts, Value: func() (string, error) {
+			opened.mu.Lock()
+			defer opened.mu.Unlock()
+			return opened.read[each.Repository], nil
+		}})
 	}
 	opened.run = c.proxy.Open(credentials)
 	opened.Access = opened.run.Access(c.address)
@@ -123,14 +159,30 @@ func (c *RunCredentials) SetToken(token string) {
 	c.token = token
 }
 
-// Refresh asks for a new forge token. The run keeps the one it has when there
-// is none to get, which may still be valid, and the error says why.
-func (c *RunCredentials) Refresh(ctx context.Context, ask func(context.Context) (string, error)) error {
-	token, err := ask(ctx)
-	if err == nil && token != "" && !strings.ContainsAny(token, "\r\n\x00") {
-		c.SetToken(token)
+func (c *RunCredentials) setRead(repository, token string) {
+	c.see(token)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.read[repository] = token
+}
+
+// Refresh asks for new forge tokens. The run keeps each it has when there is
+// no new one to get, which may still be valid, and the error says why.
+func (c *RunCredentials) Refresh(ctx context.Context, ask func(context.Context) (runnerv1.RefreshedToken, error)) error {
+	fresh, err := ask(ctx)
+	if err != nil {
+		return err
 	}
-	return err
+	valid := func(token string) bool { return token != "" && !strings.ContainsAny(token, "\r\n\x00") }
+	if valid(fresh.Token) {
+		c.SetToken(fresh.Token)
+	}
+	for repository, token := range fresh.Read {
+		if valid(token) {
+			c.setRead(repository, token)
+		}
+	}
+	return nil
 }
 
 func (c *RunCredentials) currentToken() (string, error) {

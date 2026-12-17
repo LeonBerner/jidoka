@@ -155,7 +155,7 @@ func pushGuard(base string, options *commandOptions) (*ship.Guard, error) {
 // token's, and the ones in the runner's env list.
 func stepSecrets() []ship.Secret {
 	var secrets []ship.Secret
-	for _, name := range slices.Concat(forgeauth.TokenVariables, strings.Split(os.Getenv(runnerv1.SecretNamesEnv), ",")) {
+	for _, name := range slices.Concat(tokenVariables(), strings.Split(os.Getenv(runnerv1.SecretNamesEnv), ",")) {
 		if value := os.Getenv(name); value != "" {
 			secrets = append(secrets, ship.Secret{Name: name, Value: value})
 		}
@@ -381,13 +381,25 @@ func tokenlessShell(ctx context.Context, command string) *exec.Cmd {
 	return shell
 }
 
-// withoutForgeToken is environment without the variables that hold the
-// step's forge token, for a command that runs the change's own code.
+// tokenVariables are the step's variables that hold a forge token: the job's own
+// or one that reads another repository.
+func tokenVariables() []string {
+	var names []string
+	for _, variable := range os.Environ() {
+		if name, _, _ := strings.Cut(variable, "="); forgeauth.HoldsToken(name) {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
+// withoutForgeToken is environment without the variables that hold one of the
+// step's forge tokens, for a command that runs the change's own code.
 func withoutForgeToken(environment []string) []string {
 	kept := []string{}
 	for _, variable := range environment {
 		name, _, _ := strings.Cut(variable, "=")
-		if !slices.Contains(forgeauth.TokenVariables, name) {
+		if !forgeauth.HoldsToken(name) {
 			kept = append(kept, variable)
 		}
 	}

@@ -153,8 +153,8 @@ internal/forge/forgejo the Forgejo forge, and a Forgejo's issues as a tracker, t
 internal/forge/labeltracker the Tracker of a forge's issues handed to Jidoka by a label, written once over a small port each adapter fills
 internal/orchestrator  the Orchestrator interface: start, signal and cancel a job; the engine holds the built-in and the durable adapters
 internal/tracker       the Tracker interface: what the intake needs from an issue tracker, and nothing else
-internal/githubapp     short-lived, one-repository tokens and bot identity from a GitHub App
-internal/forgeauth     a step's forge variables and credential helper, scoped to the job's repository
+internal/githubapp     short-lived tokens for one repository each, to work in it or only read it, and bot identity from a GitHub App
+internal/forgeauth     a step's forge variables and credential helper, with one token for each repository the run may reach
 internal/factory       loads pipelines, agents, prompts, scripts, skills, project overlays, automations and manifests; owns the saved automations, the projects added in the web app and the factory snapshots
 internal/controlplane  HTTP routes, GitHub OAuth, 3-role RBAC, leader leases, MCP endpoint, live reload and embedded UI
 internal/agentrunner   the runner daemon on api/runner/sdk, and the local, Docker, Kubernetes and E2B executors

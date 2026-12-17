@@ -29,7 +29,9 @@ The runner daemon, and the local, Docker, Kubernetes and E2B ways it runs a run.
 - A local or Docker runner's steps hold placeholders for the forge token and for each entry in
   `credentials`. `NewLocal` and `NewDocker` refuse to start when one cannot be read, serve the
   [egress proxy](../egress/AGENTS.md), and stop it in `Close`
-  (`TestStepsUseCredentialsTheyCannotRead`, `TestTheProxySendsTheFreshForgeToken`). A local
+  (`TestStepsUseCredentialsTheyCannotRead`, `TestTheProxySendsTheFreshForgeToken`). On every kind of
+  runner a run clones its home repository and cannot push to it
+  (`TestARunReadsItsHomeRepositoryAndCannotWriteToIt`). A local
   runner with neither the sandbox nor `step_users` warns that steps can read what it holds
   (`TestALocalRunnerWarnsWhenStepsCanReadItsCredentials`).
 - `login` with the sandbox never gives a step the real home. `Local` hands the runner package a

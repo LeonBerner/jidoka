@@ -49,7 +49,7 @@ type Connector struct {
 	// A run whose warm workspace was built for it gets one, since the build
 	// took part of the hour a GitHub App token lasts. Nil keeps the token the
 	// run came with.
-	RefreshToken func(ctx context.Context, runID string) (string, error)
+	RefreshToken func(ctx context.Context, runID string) (runnerv1.RefreshedToken, error)
 }
 
 // RunnerID names the sandboxes of the runner whose data directory is
@@ -83,7 +83,7 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 	if err := runner.CheckTokenLasts(request, timeout, "an E2B run"); err != nil {
 		return failure(err)
 	}
-	token, err := runner.RunToken(request, os.Getenv(config.GitHubTokenEnv))
+	token, read, err := runner.RunTokens(request, os.Getenv(config.GitHubTokenEnv))
 	if err != nil {
 		return failure(err)
 	}
@@ -98,8 +98,10 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 		return failure(ctx.Err())
 	}
 	if warm.Outcome == runnerv1.WarmBuilt && request.ForgeToken != "" && c.RefreshToken != nil {
-		if fresh, err := c.RefreshToken(ctx, request.RunID); err == nil && fresh != "" {
-			token = fresh
+		if fresh, err := c.RefreshToken(ctx, request.RunID); err == nil {
+			if token, read, err = runner.RunTokens(request.WithTokens(fresh), os.Getenv(config.GitHubTokenEnv)); err != nil {
+				return failure(err)
+			}
 		}
 	}
 	lifetime := timeout + setupAllowance
@@ -112,7 +114,7 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 		return withCleanup(result, c.killRun(request.RunID))
 	}
 	run := &sandboxRun{envd: envd{url: c.Config.SandboxURL, sandbox: created}, process: runProcess, request: request, lifetime: lifetime}
-	result := run.execute(runContext, c.environment(token, warm.Line()), dataDirectory)
+	result := run.execute(runContext, c.environment(token, read, warm.Line()), dataDirectory)
 	result.Warm = warm.Outcome
 	return withCleanup(result, c.kill(created.ID))
 }
@@ -161,12 +163,15 @@ func gitEnvironment() map[string]string {
 	}
 }
 
-// environment is what a run's process gets: gitEnvironment, the run's token,
+// environment is what a run's process gets: gitEnvironment, the run's tokens,
 // the line that says how its workspace started, and the runner's env. None
 // of it is written to a file.
-func (c Connector) environment(token, warm string) map[string]string {
+func (c Connector) environment(token string, read []string, warm string) map[string]string {
 	environment := gitEnvironment()
 	environment["GH_TOKEN"] = token
+	if len(read) > 0 {
+		environment[runner.ReadTokensEnv] = strings.Join(read, "\n")
+	}
 	if warm != "" {
 		environment[runner.WarmEnv] = warm
 	}
@@ -259,9 +264,7 @@ type sandboxRun struct {
 }
 
 func (r *sandboxRun) execute(ctx context.Context, environment map[string]string, dataDirectory string) runner.RunResult {
-	stored := r.request
-	stored.ForgeToken = ""
-	body, err := json.Marshal(stored)
+	body, err := json.Marshal(r.request.WithoutTokens())
 	if err != nil {
 		return interrupted(ctx, r.lifetime, fmt.Errorf("encode the run request: %w", err))
 	}

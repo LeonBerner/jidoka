@@ -57,6 +57,14 @@ func ForgeEndpoint(request runnerv1.RunRequest, repo forge.RepoRef) forge.Endpoi
 	return forge.Endpoint{Kind: kind, APIURL: request.ForgeAPIURL}
 }
 
+func readEndpoint(read runnerv1.ReadRepository, repo forge.RepoRef) forge.Endpoint {
+	kind := read.ForgeKind
+	if kind == "" {
+		kind = forge.HostKind(repo.Host)
+	}
+	return forge.Endpoint{Kind: kind, APIURL: read.ForgeAPIURL}
+}
+
 // ExpiringToken reports whether the run's token is a GitHub App token, which
 // lasts githubapp.TokenLifetime. A Forgejo token does not expire.
 func ExpiringToken(request runnerv1.RunRequest) bool {
@@ -91,6 +99,32 @@ func EndedState(ctx context.Context) State {
 }
 
 var ErrNoForgeToken = errors.New("no forge token: give the control plane a GitHub App (github.app), or set GH_TOKEN on the runner")
+
+// RunTokens are a run's forge token, as RunToken finds it, and the token for each
+// repository in request.Read, in its order. A GitHub repository that came without
+// one is read with fallback, the runner's own GH_TOKEN, which goes to no other
+// forge.
+func RunTokens(request runnerv1.RunRequest, fallback string) (string, []string, error) {
+	token, err := RunToken(request, fallback)
+	if err != nil {
+		return "", nil, err
+	}
+	read := make([]string, len(request.Read))
+	for index, each := range request.Read {
+		repo, err := forge.ParseRepo(each.Repository)
+		if err != nil {
+			return "", nil, err
+		}
+		read[index] = each.Token
+		if read[index] == "" && readEndpoint(each, repo).Kind == forge.KindGitHub {
+			read[index] = fallback
+		}
+		if read[index] == "" {
+			return "", nil, fmt.Errorf("no token to read %s: %w", each.Repository, ErrNoForgeToken)
+		}
+	}
+	return token, read, nil
+}
 
 func RunToken(request runnerv1.RunRequest, fallback string) (string, error) {
 	if request.ForgeToken != "" {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs/access"
 	"github.com/LeonBerner/jidoka/internal/runs"
@@ -32,7 +33,7 @@ func runCredentials(ctx context.Context, cfg *runConfig, forges forge.Forges, re
 		return runAccess{}, sentence(fmt.Sprintf("Jidoka cannot reach the repository: %v", err))
 	}
 	access.endpoint = host.Endpoint()
-	token, err := host.StepToken(ctx, ref)
+	token, err := host.StepToken(ctx, ref, forge.ScopeJob)
 	switch {
 	case errors.Is(err, forge.ErrNoStepToken):
 	case err != nil:
@@ -54,41 +55,45 @@ func runCredentials(ctx context.Context, cfg *runConfig, forges forge.Forges, re
 // ErrNoGitHubApp means the control plane has no GitHub App to make tokens with.
 var ErrNoGitHubApp = errors.New("the control plane has no GitHub App, so runs use the runner's GH_TOKEN")
 
-// RunToken makes a new token for an active run's repository, and nothing
-// else, so a run can last longer than one token. It first checks that whoever
-// the job acts for may still write, and ends the run when they may not: the
-// runner asks before each step, so before each that pushes or merges.
-func (e *Engine) RunToken(ctx context.Context, runID string) (string, error) {
+// RunToken makes new tokens for an active run: one for its repository, and one
+// for each repository it may read, so a run can last longer than one token. It
+// first checks that whoever the job acts for may still write, and read what the
+// run reads, and ends the run when they may not: the runner asks before each
+// step, so before each that pushes or merges.
+func (e *Engine) RunToken(ctx context.Context, runID string) (runnerv1.RefreshedToken, error) {
 	run, err := e.Runs.Get(ctx, runID)
 	if err != nil {
-		return "", err
+		return runnerv1.RefreshedToken{}, err
 	}
 	if run.Status != runs.Running {
-		return "", runstore.ErrNotActive
+		return runnerv1.RefreshedToken{}, runstore.ErrNotActive
 	}
 	job, err := e.Store.Job(ctx, run.JobID)
 	if err != nil {
-		return "", err
+		return runnerv1.RefreshedToken{}, err
 	}
-	if err := e.mayShip(ctx, job); err != nil {
+	if err := e.mayGoOn(ctx, job, run); err != nil {
 		if access.Permanent(err) {
-			return "", errors.Join(err, e.refuse(ctx, runID, sentence(err.Error())))
+			return runnerv1.RefreshedToken{}, errors.Join(err, e.refuse(ctx, runID, sentence(err.Error())))
 		}
-		return "", err
+		return runnerv1.RefreshedToken{}, err
 	}
 	forges := e.forges()
 	if forges == nil {
-		return "", ErrNoGitHubApp
+		return runnerv1.RefreshedToken{}, ErrNoGitHubApp
 	}
 	host, ref, err := forges.Resolve(job.Repo)
 	if err != nil {
-		return "", err
+		return runnerv1.RefreshedToken{}, err
 	}
-	token, err := host.StepToken(ctx, ref)
+	token, err := host.StepToken(ctx, ref, forge.ScopeJob)
 	if errors.Is(err, forge.ErrNoStepToken) {
-		return "", ErrNoGitHubApp
+		return runnerv1.RefreshedToken{}, ErrNoGitHubApp
 	}
-	return token, err
+	if err != nil {
+		return runnerv1.RefreshedToken{}, err
+	}
+	return runnerv1.RefreshedToken{Token: token, Read: e.freshHomeTokens(ctx, forges, job, run)}, nil
 }
 
 // Heartbeat renews a run's lease and reports whether the runner should stop it.

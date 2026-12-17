@@ -29,6 +29,8 @@ A job's lifecycle, and the store that records it.
   run that ended did, from the same checkpoint. A person's turn (`Reply`, `GateApproved`,
   `RunAgain`) and a PR Steward requeue count lost runners and failed runs from zero
   (`retry_test.go`).
+- `access.Request.Reads` asks for read access, for the home repository of a job's project. Every other
+  request asks for write access (`TestReadingNeedsOnlyReadAccess`).
 - `access.Checker` fails closed: nobody known, no linked account and no answer from the forge are each
   a `*Refusal`, which the audit log gets. `Refusal.Transient` says asking again may help, and only
   `Permanent` refusals end something already going (`access_test.go`).

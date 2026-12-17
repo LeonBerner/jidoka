@@ -44,6 +44,9 @@ type WorkspaceOptions struct {
 	Request     runnerv1.RunRequest
 	Root        string
 	GitHubToken string
+	// ReadTokens is what steps read each repository in Request.Read with, in its
+	// order.
+	ReadTokens []string
 	// Environment is the base environment: the allowlist, the runner's env and
 	// the placeholders of its credentials.
 	Environment []string
@@ -77,7 +80,7 @@ type Workspace struct {
 	Control     string
 	Environment []string
 	// SecretNames are the variables whose values run output and reports
-	// never show: the forge token's and WorkspaceOptions.SecretNames.
+	// never show: the forge tokens' and WorkspaceOptions.SecretNames.
 	SecretNames []string
 	// ReadOnly are the paths in the control directory a sandbox must keep
 	// steps from changing: the factory's files and bin/. A step that could
@@ -94,6 +97,10 @@ type Workspace struct {
 	// that whoever the job acts for may still write to the repository, so a step
 	// it returns an error for does not run.
 	RefreshToken func(ctx context.Context) error
+	// Protect, when set, is the sandbox with more paths in the control directory
+	// that steps cannot change. The clones of the repositories the run may read
+	// are such paths once a step has made them.
+	Protect func(paths []string) Sandbox
 	// Secrets, when set, are the values the egress proxy has sent for the run,
 	// which run output and reports never show.
 	Secrets func() []string
@@ -127,6 +134,9 @@ func PrepareWorkspace(options WorkspaceOptions) (Workspace, error) {
 		paths[index] = canonical
 	}
 	workspace := Workspace{Directory: paths[0], Control: paths[1], SecretNames: slices.Concat(forgeauth.TokenVariables, options.SecretNames)}
+	for index := range request.Read {
+		workspace.SecretNames = append(workspace.SecretNames, forgeauth.ReadTokenVariable(index))
+	}
 	if err := os.WriteFile(filepath.Join(workspace.Control, "prompt.md"), []byte(request.Prompt), 0o600); err != nil {
 		return Workspace{}, err
 	}
@@ -332,13 +342,62 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 		if err != nil {
 			return nil, err
 		}
-		credentials, err := forgeauth.StepEnvironment(options.GitHubToken, repo, ForgeEndpoint(request, repo))
+		read, home, err := readEnvironment(request, options.ReadTokens, control)
 		if err != nil {
 			return nil, err
 		}
-		environment = append(environment, credentials...)
+		credentials, err := forgeauth.StepEnvironment(options.GitHubToken, repo, ForgeEndpoint(request, repo), read...)
+		if err != nil {
+			return nil, err
+		}
+		environment = slices.Concat(environment, credentials, home)
 	}
 	return environment, nil
+}
+
+// readEnvironment is what the credential helper needs to read each repository in
+// request.Read, with tokens in the same order, and the variables that tell steps
+// where the home repository is.
+func readEnvironment(request runnerv1.RunRequest, tokens []string, control string) ([]forgeauth.Readable, []string, error) {
+	if len(tokens) != len(request.Read) {
+		return nil, nil, fmt.Errorf("%d tokens for the %d repositories the run may read", len(tokens), len(request.Read))
+	}
+	var read []forgeauth.Readable
+	var home []string
+	for index, each := range request.Read {
+		repo, err := forge.ParseRepo(each.Repository)
+		if err != nil {
+			return nil, nil, err
+		}
+		if err := runnerv1.ValidateReadCommit(each.Commit); err != nil {
+			return nil, nil, fmt.Errorf("%s: %w", repo, err)
+		}
+		read = append(read, forgeauth.Readable{Repo: repo, Token: tokens[index]})
+		if each.Home {
+			home = []string{runnerv1.HomeRepoEnv + "=" + repo.String(), runnerv1.HomeRepoDirEnv + "=" + runnerv1.ReadDirectory(control, repo.String()), runnerv1.HomeRepoCommitEnv + "=" + each.Commit}
+		}
+	}
+	return read, home, nil
+}
+
+// protectClones has the sandbox keep later steps from changing each clone of a
+// repository the run may read that a step has made. jidoka checkout renames a
+// clone into place whole, so one that is there is finished.
+func (w *Workspace) protectClones(read []runnerv1.ReadRepository) {
+	if w.Protect == nil {
+		return
+	}
+	var made []string
+	for _, each := range read {
+		clone := runnerv1.ReadDirectory(w.Control, each.Repository)
+		// Through a link, the sandbox would protect another path.
+		if resolved, err := filepath.EvalSymlinks(clone); err == nil && resolved == clone {
+			made = append(made, clone)
+		}
+	}
+	if len(made) > 0 {
+		w.Sandbox = w.Protect(made)
+	}
 }
 
 // RunSteps runs the steps of a request in order in a prepared workspace. Each
@@ -516,6 +575,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 		if result.State == "" {
 			result.State = StateFailed
 		}
+		workspace.protectClones(request.Read)
 		entry := &results[index]
 		entry.State = string(result.State)
 		entry.StartedAt = startedAt
@@ -812,7 +872,7 @@ func runStep(ctx context.Context, request runnerv1.RunRequest, step runnerv1.Ste
 		// base commit, such as the change the job it replays made.
 		environment = slices.DeleteFunc(environment, func(entry string) bool {
 			name, _, _ := strings.Cut(entry, "=")
-			return slices.Contains(forgeauth.TokenVariables, name)
+			return forgeauth.HoldsToken(name)
 		})
 	}
 	// What a person allowed is the change the run resumes with, which this step

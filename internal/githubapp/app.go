@@ -81,6 +81,10 @@ type token struct {
 	expires time.Time
 }
 
+// ReadCode are what the token of a repository a run may only read may do.
+// Installing the app gives every token metadata: read besides.
+var ReadCode = map[string]string{"contents": "read"}
+
 // cacheMargin is how long a cached token must still have left to be reused.
 const cacheMargin = 10 * time.Minute
 
@@ -155,9 +159,11 @@ func (a *App) jwt() (string, error) {
 }
 
 // Token returns a new token on each call, so a run has the whole hour. It can
-// reach repository, as owner/name, alone, with Permissions.
-func (a *App) Token(ctx context.Context, repository string) (string, error) {
-	minted, err := a.mint(ctx, repository)
+// reach repository, as owner/name, alone, with permissions: Permissions or
+// ReadCode. One token has the same permissions on every repository it reaches,
+// so a run that writes to one and reads another needs two.
+func (a *App) Token(ctx context.Context, repository string, permissions map[string]string) (string, error) {
+	minted, err := a.mint(ctx, repository, permissions)
 	return minted.value, err
 }
 
@@ -169,7 +175,7 @@ func (a *App) CachedToken(ctx context.Context, repository string) (string, error
 	if ok && cached.expires.Sub(a.now()) > cacheMargin {
 		return cached.value, nil
 	}
-	minted, err := a.mint(ctx, repository)
+	minted, err := a.mint(ctx, repository, Permissions)
 	if err != nil {
 		return "", err
 	}
@@ -179,7 +185,7 @@ func (a *App) CachedToken(ctx context.Context, repository string) (string, error
 	return minted.value, nil
 }
 
-func (a *App) mint(ctx context.Context, repository string) (token, error) {
+func (a *App) mint(ctx context.Context, repository string, permissions map[string]string) (token, error) {
 	if _, err := forge.ParseGitHubRepo(repository); err != nil {
 		return token{}, fmt.Errorf("invalid repository %q", repository)
 	}
@@ -188,7 +194,7 @@ func (a *App) mint(ctx context.Context, repository string) (token, error) {
 	if err != nil {
 		return token{}, err
 	}
-	request := map[string]any{"repositories": []string{name}, "permissions": Permissions}
+	request := map[string]any{"repositories": []string{name}, "permissions": permissions}
 	var reply struct {
 		Token     string    `json:"token"`
 		ExpiresAt time.Time `json:"expires_at"`

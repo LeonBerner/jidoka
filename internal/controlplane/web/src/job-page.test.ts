@@ -71,7 +71,7 @@ test("a job with three runs shows all three, and the picked step's log and its r
     runs: [
       run({ id: "run_1", state: RunState.FAILED, runner: "vm-1", failedStep: "test", hasCheckpoint: true, startedAt: now, endedAt: now, steps: [ok(StepState.SUCCEEDED, "checkout", 4000), ok(StepState.FAILED, "test", 9000, { error: "exit status 1" }), ok(StepState.SKIPPED, "publish")] }),
       run({ id: "run_2", state: RunState.FAILED, runner: "vm-2", resumeFromStep: "test", failedStep: "publish", hasCheckpoint: true, hasPatch: true, startedAt: now, endedAt: now, steps: [ok(StepState.SUCCEEDED, "checkout", 3000), ok(StepState.SUCCEEDED, "test", 8000), ok(StepState.FAILED, "publish", 2000, { error: "git push: permission denied" })] }),
-      run({ id: "run_3", state: RunState.SUCCEEDED, runner: "vm-1", resumeFromStep: "publish", startedAt: now, endedAt: now, steps: [ok(StepState.SUCCEEDED, "checkout", 3000), ok(StepState.SKIPPED, "test", undefined, { resumed: true }), ok(StepState.SUCCEEDED, "publish", 5000)] }),
+      run({ id: "run_3", state: RunState.SUCCEEDED, runner: "vm-1", resumeFromStep: "publish", homeRepository: "acme/home", homeSha: "0123456789abcdef0123456789abcdef01234567", startedAt: now, endedAt: now, steps: [ok(StepState.SUCCEEDED, "checkout", 3000), ok(StepState.SKIPPED, "test", undefined, { resumed: true }), ok(StepState.SUCCEEDED, "publish", 5000)] }),
     ],
   });
   await render(React.createElement(JobView, { detail: view }));
@@ -80,6 +80,7 @@ test("a job with three runs shows all three, and the picked step's log and its r
   expect(runsShown(), "every run, newest first, the latest open").toStrictEqual(["Run 3", "Run 2Failed at publish (closed)", "Run 1Failed at test (closed)"]);
   expect(queryAll("[data-run='3'] li[data-step]").map(item => item.dataset.step), "a resumed run shows the steps it ran").toStrictEqual(["checkout", "publish"]);
   expect(query("[data-run='3'] [data-run-meta]").textContent).toMatch(/Resumed from publish/);
+  expect(query("[data-run='3'] [data-run-home]").textContent, "which commit of the home repository it read").toBe("Read acme/home@0123456");
   expect(panel().textContent, "the latest run's last step shows first").toMatch(/Opened #12/);
   expect(api.calls(RunService.method.listRunEvents).map(call => call.request.runId), "only the open run's events are read").toStrictEqual(["run_3"]);
 

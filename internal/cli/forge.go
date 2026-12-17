@@ -62,7 +62,9 @@ func newCheckoutCommand() *cobra.Command {
 			"leaves it. Switching to the job's branch is up to the step. An eval job, the only job that starts from a " +
 			"fixed commit ($JIDOKA_BASE_SHA), gets a clone that ends at that commit: the branch it is on, origin's, " +
 			"origin/HEAD and $JIDOKA_BASE_BRANCH on origin point at it, the job's own branch on origin stays, and no " +
-			"other branch, tag, reflog or object is left, so its agent cannot find what the job it replays changed.",
+			"other branch, tag, reflog or object is left, so its agent cannot find what the job it replays changed.\n\n" +
+			"When the project has a home repository, $JIDOKA_HOME_REPO, it is cloned too, to $JIDOKA_HOME_REPO_DIR, outside " +
+			"the workspace: the one commit $JIDOKA_HOME_REPO_SHA, without its history. Where the forge can narrow a token, the one for it only reads.",
 		Args: cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
 			host, repo, err := stepForge("checkout")
@@ -84,15 +86,72 @@ func newCheckoutCommand() *cobra.Command {
 			} else if err := host.Clone(command.Context(), repo, directory); err != nil {
 				return fmt.Errorf("clone %s: %w", repo, err)
 			}
-			if base == "" {
-				return nil
+			if base != "" {
+				if err := endAt(command.Context(), base, os.Getenv("JIDOKA_BASE_BRANCH"), os.Getenv("JIDOKA_BRANCH")); err != nil {
+					return fmt.Errorf("end the clone of %s at %s: %w", repo, base, err)
+				}
 			}
-			if err := endAt(command.Context(), base, os.Getenv("JIDOKA_BASE_BRANCH"), os.Getenv("JIDOKA_BRANCH")); err != nil {
-				return fmt.Errorf("end the clone of %s at %s: %w", repo, base, err)
-			}
-			return nil
+			return checkoutHome(command.Context())
 		},
 	}
+}
+
+// checkoutHome clones the project's home repository, when the run has one, so
+// steps can read what several projects share. A run never goes on without it: an
+// agent that misses the shared rules looks like one that ignored them.
+func checkoutHome(ctx context.Context) error {
+	name := os.Getenv(runnerv1.HomeRepoEnv)
+	if name == "" {
+		return nil
+	}
+	repo, err := forge.ParseRepo(name)
+	if err != nil {
+		return err
+	}
+	if err := cloneAt(ctx, repo, os.Getenv(runnerv1.HomeRepoCommitEnv), os.Getenv(runnerv1.HomeRepoDirEnv)); err != nil {
+		return fmt.Errorf("clone %s, the project's home repository: %w", repo, err)
+	}
+	return nil
+}
+
+// cloneAt leaves commit of repo in directory, without its history and on no
+// branch. git gets the token for repo from the step's credential helper. The
+// clone is renamed into place whole, so one that is there already, such as when
+// a step checks out again, is complete.
+func cloneAt(ctx context.Context, repo forge.RepoRef, commit, directory string) error {
+	if err := runnerv1.ValidateReadCommit(commit); err != nil {
+		return err
+	}
+	if !filepath.IsAbs(directory) {
+		return fmt.Errorf("%q is not a directory to clone to", directory)
+	}
+	var head strings.Builder
+	if _, err := runGit(ctx, &head, "-C", directory, "rev-parse", "HEAD"); err == nil && strings.TrimSpace(head.String()) == commit {
+		return nil
+	}
+	parent := filepath.Dir(directory)
+	if err := os.MkdirAll(parent, 0o700); err != nil {
+		return err
+	}
+	partial, err := os.MkdirTemp(parent, ".partial-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(partial)
+	for _, args := range [][]string{
+		{"init", "--quiet"},
+		{"remote", "add", "origin", repo.CloneURL()},
+		{"fetch", "--quiet", "--depth=1", "--no-tags", "origin", commit},
+		{"checkout", "--quiet", "--detach", commit},
+	} {
+		if stderr, err := runGit(ctx, io.Discard, append([]string{"-C", partial}, args...)...); err != nil {
+			return fmt.Errorf("git %s: %s", args[0], strings.TrimSpace(stderr+" "+err.Error()))
+		}
+	}
+	if err := os.RemoveAll(directory); err != nil {
+		return err
+	}
+	return os.Rename(partial, directory)
 }
 
 // endAt leaves the clone with base and the history before it, as the

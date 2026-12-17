@@ -96,7 +96,7 @@ func TestARunnerGetsAFreshGitHubTokenForItsOwnRun(t *testing.T) {
 		t.Fatalf("without an app: err = %v", err)
 	}
 	app := forgetest.New()
-	app.StepTokenFunc = func(_ context.Context, repository forge.RepoRef) (string, error) {
+	app.StepTokenFunc = func(_ context.Context, repository forge.RepoRef, _ forge.TokenScope) (string, error) {
 		return "fresh-for-" + repository.String(), nil
 	}
 	f.server.engine.Forges = app.Forges()
