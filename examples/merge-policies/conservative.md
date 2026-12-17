@@ -1,6 +1,6 @@
 # Conservative Merge Policy (Tests & Docs Only)
 
-Code quality has already been checked by the review step, and CI runs before merge.
+Do not assume a review step checked the code: only some pipelines have one. CI runs before merge.
 This policy is for teams starting out with auto-merge or operating in higher-risk codebases.
 When in doubt, always choose `human_review`.
 

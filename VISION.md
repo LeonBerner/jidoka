@@ -41,9 +41,9 @@ file in your repository. It runs Codex on your VM every weekday at 9, and anyone
   that fails ends the run. There are no loops, branches or parallel steps inside a pipeline; a
   `gate` step can pause between steps for human approval, and a `trigger` step or `on_merge`
   rule can start a downstream pipeline as a linked child job.
-- **Jobs ship themselves.** The default pipeline has a second agent review the change, opens
-  a pull request, waits for its checks and merges it when the review is clean. Auto-merge is
-  off until a team sets `github.auto_merge: true`, so a person merges at first. How it ships is a prompt in the factory that a team edits. Branch
+- **Jobs ship themselves.** The default pipeline opens a pull request, has a merge gate rate its
+  risk, waits for its checks and merges it when the risk is low. A team can add a review by a second
+  agent. Auto-merge is off until a team sets `github.auto_merge: true`, so a person merges at first. How it ships is a prompt in the factory that a team edits. Branch
   protection and the GitHub token's permissions are the real limits on a step.
 - **Simple over clever.** Fewer settings, fewer pipelines, short docs.
 
@@ -98,12 +98,12 @@ Built and merged:
   (Claude Code, Codex, Pi or Antigravity), its model and its prompt.
 - Harness matching. Runners report which harnesses they have, and a job goes only to a
   runner that has the agents it needs.
-- Jobs that ship themselves: a second agent reviews the change, a read-only `merge-gate`
+- Jobs that ship themselves: a read-only `merge-gate`
   triages blast radius against `factory/prompts/merge-policy.md` or a repository's
   `.jidoka/merge-policy.md` (with observe mode when `github.auto_merge: false`), and
   **PR Steward** automatically requeues bounded fix/rebase runs when CI checks fail or
   parallel merges introduce a branch conflict, as often as the pipeline's `retry.checks_failed`
-  says, or `github.steward_retries` when it does not.
+  says, or `github.steward_retries` when it does not. A pipeline can add a review by a second agent.
 - Review where reviewers already are: a request for changes, a comment on the diff or a `/jidoka`
   command on the pull request sends the job back to work, on GitHub and Forgejo.
 - Linear. Delegating an issue to the Jidoka app starts a job in the repository its project

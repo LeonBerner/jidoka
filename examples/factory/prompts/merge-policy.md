@@ -1,7 +1,7 @@
 # Default Merge Policy
 
-Code quality has already been checked by the review step, and CI checks run
-before merge. Judge **blast radius and reversibility**.
+Do not assume a review step checked the code: only some pipelines have one. CI
+checks run before merge. Judge **blast radius and reversibility**.
 
 Auto-merge (`decision: "approve"`, `risk: "low"`) normal, reversible engineering work:
 - Features, UI updates, bug fixes, refactors, additive security headers/checks, and internal improvements with appropriate tests
