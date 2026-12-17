@@ -13,13 +13,10 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
-// stepsRunner is the hello of a runner of the steps harness with one slot and
-// these labels.
 func stepsRunner(labels ...string) runnerv1.Hello {
 	return runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}, Labels: labels, Kind: "local", Slots: 1}
 }
 
-// sayHello records that runner said hello now.
 func sayHello(t *testing.T, e *Engine, runner string, hello runnerv1.Hello) {
 	t.Helper()
 	if err := e.Fleet.RecordRunner(t.Context(), runner, hello); err != nil {
@@ -27,7 +24,6 @@ func sayHello(t *testing.T, e *Engine, runner string, hello runnerv1.Hello) {
 	}
 }
 
-// occupy has runner say hello and take the run of a job of its own.
 func occupy(t *testing.T, e *Engine, runner string, hello runnerv1.Hello) {
 	t.Helper()
 	sayHello(t, e, runner, hello)
@@ -38,7 +34,6 @@ func occupy(t *testing.T, e *Engine, runner string, hello runnerv1.Hello) {
 	}
 }
 
-// waitingJob is a job of e whose workflow has queued its run.
 func waitingJob(t *testing.T, e *Engine) string {
 	t.Helper()
 	job := newJob(t, e, jobstore.NewJob{Source: "waiting"})
@@ -82,8 +77,6 @@ func askFree(t *testing.T, e *Engine, jobID string) bool {
 	return queued && !still
 }
 
-// Wait says what holds a queued job back, and names nothing exactly when a
-// runner that is online and free takes the job's run as soon as it asks.
 func TestWaitSaysWhatHoldsAQueuedJobBack(t *testing.T) {
 	start := time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC)
 	for _, test := range []struct {

@@ -9,10 +9,8 @@ import (
 	"time"
 )
 
-// ErrNoEval means an eval named for a comparison has no eval jobs.
 var ErrNoEval = errors.New("there is no eval")
 
-// EvalTrial adds up one trial of an eval, over the jobs compared.
 type EvalTrial struct {
 	Trial int `json:"trial"`
 	// Jobs counts the trial's eval jobs, and Ended those that are no longer
@@ -27,9 +25,7 @@ type EvalTrial struct {
 	HoldoutCounted int `json:"holdout_counted"`
 }
 
-// EvalSummary is one eval in a comparison, over the jobs compared: each
-// trial, so the noise between trials shows, and what its eval jobs that ended
-// spent and ran.
+// EvalSummary keeps each trial apart, so the noise between trials shows.
 type EvalSummary struct {
 	Hash string `json:"hash"`
 	// Trials holds each trial that has an eval job, by trial number.
@@ -46,7 +42,6 @@ type EvalSummary struct {
 	HoldoutJobs []string `json:"holdout_jobs,omitempty"`
 }
 
-// Judged names what a verdict judged two evals by.
 type Judged string
 
 const (
@@ -57,8 +52,7 @@ const (
 	JudgedByHoldout Judged = "holdout"
 )
 
-// EvalVerdict judges two evals by their held-out tests or their merge gate, as
-// By says. Better is A or B, or empty when they tie.
+// Better is A or B, or empty when they tie.
 type EvalVerdict struct {
 	A      string `json:"a"`
 	B      string `json:"b"`
@@ -104,7 +98,6 @@ func (in *Insights) CompareEvals(ctx context.Context, hashes []string) (EvalsCom
 	return compared, nil
 }
 
-// replayedByAll says every report has a row that replays the job id.
 func replayedByAll(reports []EvalReport, id string) bool {
 	for _, report := range reports {
 		if !slices.ContainsFunc(report.Rows, func(row EvalRow) bool { return row.Original.JobID == id }) {
@@ -114,7 +107,6 @@ func replayedByAll(reports []EvalReport, id string) bool {
 	return true
 }
 
-// summarize adds up the eval jobs of report that replay one of ids.
 func summarize(report EvalReport, ids []string) EvalSummary {
 	summary := EvalSummary{Hash: report.Hash}
 	byTrial := map[int][]EvalJob{}
@@ -187,7 +179,6 @@ func judge(a, b EvalSummary) EvalVerdict {
 	return verdict
 }
 
-// evalRate is a share of a trial's eval jobs: Count of Of.
 type evalRate struct{ Count, Of int }
 
 // below compares two rates exactly, by cross-multiplying.
@@ -195,8 +186,7 @@ func (r evalRate) below(other evalRate) bool {
 	return r.Count*other.Of < other.Count*r.Of
 }
 
-// rateRange is the lowest and highest rate of the trials that have eval jobs
-// to rate. ok is false when none has.
+// ok is false when no trial has eval jobs to rate.
 func rateRange(trials []EvalTrial, rate func(EvalTrial) evalRate) (low, high evalRate, ok bool) {
 	for _, trial := range trials {
 		current := rate(trial)

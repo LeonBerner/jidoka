@@ -32,9 +32,7 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// received is what the fake ACP agent was sent.
 type received struct {
-	// Args are the arguments it was started with.
 	Args                string
 	Cwd, System, Prompt string
 	// Model is the config option set and its value, "model=<value>".
@@ -43,15 +41,11 @@ type received struct {
 	// "cancelled".
 	Permission string
 	// Refused is the error code of its request for a file.
-	Refused int
-	// Executable is the harness program it was pointed at.
-	Executable string
-	// SettingSources are the settings Claude Code was told to load.
+	Refused        int
+	Executable     string
 	SettingSources string
-	// Disallowed are the tools Claude Code was told to refuse.
-	Disallowed string
-	// Cancelled says it was asked to cancel its turn.
-	Cancelled bool
+	Disallowed     string
+	Cancelled      bool
 	// BackgroundWait is the ceiling Claude Code was given on its wait for
 	// background work, and AsyncTasks whether the client asked to hear of
 	// that work.
@@ -80,8 +74,6 @@ func playACPAgent(turn, logPath string) int {
 	update := func(update string, args ...any) {
 		send(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":`+update+`}}`, args...)
 	}
-	// ask asks the client to allow a tool call, offering options, and returns
-	// what it chose.
 	ask := func(options string) string {
 		send(`{"jsonrpc":"2.0","id":0,"method":"session/request_permission","params":{"sessionId":"s1","toolCall":{"toolCallId":"t1"},"options":%s}}`, options)
 		var permission struct {
@@ -243,8 +235,6 @@ func playACPAgent(turn, logPath string) int {
 	}
 }
 
-// acpResult is what a run through the fake ACP agent showed: the exit code,
-// the output, the step's usage file and what the agent was sent.
 type acpResult struct {
 	code           int
 	stdout, stderr string
@@ -252,8 +242,7 @@ type acpResult struct {
 	got            received
 }
 
-// acpRun runs agent through a fake ACP agent playing turn, with a clock that
-// stands still.
+// The run's clock stands still.
 func acpRun(t *testing.T, agent Agent, turn string) (acpResult, error) {
 	t.Helper()
 	dir := t.TempDir()

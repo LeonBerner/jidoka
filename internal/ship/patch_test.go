@@ -12,8 +12,7 @@ import (
 	"testing"
 )
 
-// repoGit runs real git in dir, like jidoka push does in the workspace,
-// and rejects every push, so Push saves the patch.
+// repoGit rejects every push, so Push saves the patch.
 func repoGit(dir string) Git {
 	return func(ctx context.Context, stdout io.Writer, args ...string) (string, error) {
 		if args[0] == "push" {
@@ -44,8 +43,6 @@ func write(t *testing.T, path, body string) {
 	}
 }
 
-// savedPatch makes a repository whose main branch has notes.txt, lets branch
-// shape the job branch, rejects the push and returns the saved patch.
 func savedPatch(t *testing.T, branch func(repo string)) (repo, patch, log string) {
 	t.Helper()
 	repo = t.TempDir()
@@ -69,8 +66,8 @@ func savedPatch(t *testing.T, branch func(repo string)) (repo, patch, log string
 	return repo, string(body), output.String()
 }
 
-// applyToMain applies the patch to main with git am, as the job page advises,
-// and returns notes.txt after it.
+// applyToMain uses git am, as the job page advises, and returns notes.txt after
+// it.
 func applyToMain(t *testing.T, repo, patch string) string {
 	t.Helper()
 	clone := t.TempDir()
@@ -84,9 +81,8 @@ func applyToMain(t *testing.T, repo, patch string) string {
 	return string(body)
 }
 
-// A job that merged the base branch in to resolve a conflict keeps the
-// resolution: format-patch alone skips merge commits, so its patch left the
-// resolution out and did not apply to the base branch.
+// format-patch alone skips merge commits, so its patch would leave the
+// resolution out and not apply to the base branch.
 func TestThePatchKeepsAMergeCommitsResolution(t *testing.T) {
 	repo, patch, log := savedPatch(t, func(repo string) {
 		write(t, filepath.Join(repo, "notes.txt"), "job\n")
@@ -113,7 +109,6 @@ func TestThePatchKeepsAMergeCommitsResolution(t *testing.T) {
 	}
 }
 
-// A branch with no merge commits keeps one patch per commit.
 func TestThePatchKeepsEachCommitOfALinearBranch(t *testing.T) {
 	repo, patch, _ := savedPatch(t, func(repo string) {
 		write(t, filepath.Join(repo, "notes.txt"), "two\n")

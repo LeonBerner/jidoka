@@ -5,8 +5,6 @@ import type { Runner } from "@/gen/jidoka/v1/runners_pb";
 import { harnessLabel } from "./agents";
 import { automationHarnesses, runnerOnline } from "./automations";
 
-// DeclaredInput is one input a pipeline asks for, with its default. One with a
-// default is optional.
 export type DeclaredInput = { name: string; description: string; default: string | undefined; required: boolean };
 
 export const supportedHarnesses = automationHarnesses;
@@ -64,14 +62,10 @@ export function keyFor(last: { key: string; fields: string } | null | undefined,
   return { key: make(), fields };
 }
 
-// pipelineInputs is the inputs a pipeline declares, in the order the API lists
-// them, which is by name.
 export function pipelineInputs(pipeline: Pick<Pipeline, "inputs"> | undefined): DeclaredInput[] {
   return (pipeline?.inputs ?? []).map(({ name, description, defaultValue }) => ({ name, description, default: defaultValue, required: defaultValue === undefined }));
 }
 
-// initialInputValues builds the initial input map for a pipeline, applying saved
-// overrides when present and falling back to each declared default.
 export function initialInputValues(pipeline: Pick<Pipeline, "inputs"> | undefined, saved: Record<string, string> | null = null): Record<string, string> {
   const values: Record<string, string> = {};
   for (const item of pipelineInputs(pipeline)) {
@@ -80,8 +74,7 @@ export function initialInputValues(pipeline: Pick<Pipeline, "inputs"> | undefine
   return values;
 }
 
-// createJobRequest is the CreateJob request for what the form holds. The
-// repository is its own field, so no input is called repo.
+// The repository is its own field, so no input is called repo.
 export function createJobRequest({ key, pipeline, repo, baseBranch = "", prompt, inputs, pipelineInputs: declared, harness = "", model = "" }: {
   key: string;
   pipeline: string;
@@ -117,16 +110,13 @@ export function createJobRequest({ key, pipeline, repo, baseBranch = "", prompt,
   };
 }
 
-// The form can start a job once it has a pipeline, a repository, a prompt, and
-// every required pipeline input.
 export function canStart({ pipeline, repo, prompt, inputs = {}, pipelineInputs: declared = [] }: { pipeline: string; repo: string; prompt: string; inputs?: Record<string, unknown>; pipelineInputs?: DeclaredInput[] }): boolean {
   if (!pipeline || !repo) return false;
   return Object.keys(fieldErrors({ prompt, inputs, pipelineInputs: declared })).length === 0;
 }
 
-// fieldErrors says, for each field the form cannot start a job without, what
-// to put there. Keys are the prompt and each required input as input:<name>.
-// The order is the form's, so the first key is the first field to fix.
+// Keys are the prompt and each required input as input:<name>. The order is the
+// form's, so the first key is the first field to fix.
 export function fieldErrors({ prompt = "", inputs = {}, pipelineInputs: declared = [] }: { prompt?: string; inputs?: Record<string, unknown>; pipelineInputs?: DeclaredInput[] }): Record<string, string> {
   const errors: Record<string, string> = {};
   for (const item of declared) {
@@ -136,17 +126,13 @@ export function fieldErrors({ prompt = "", inputs = {}, pipelineInputs: declared
   return errors;
 }
 
-// The pipeline to show first: the configured default, or else the first.
 export function initialPipeline(pipelines: Pick<Pipeline, "name">[], preferred: string | undefined): string {
   return pipelines.find(pipeline => pipeline.name === preferred)?.name ?? pipelines[0]?.name ?? "";
 }
 
-// DraftFields is what a job about to start says: a repository, a base branch,
-// a pipeline and its inputs, a harness and model, and the prompt.
 export type DraftFields = { repo: string; baseBranch: string; pipeline: string; inputs: Record<string, string>; harness: string; model: string; prompt: string };
 
-// draftFrom is the fields of a job, for Start one like this: what the job was
-// started with and the prompt it was asked.
+// draftFrom fills the form for Start one like this.
 export function draftFrom({ job, history }: Pick<GetJobResponse, "job" | "history">): DraftFields {
   return {
     repo: job?.repository ?? "",
@@ -159,14 +145,13 @@ export function draftFrom({ job, history }: Pick<GetJobResponse, "job" | "histor
   };
 }
 
-// draftOn is a draft with nothing in it but a pipeline, for Start a job with
-// it on that pipeline's page.
+// draftOn fills the form for Start a job with it, on a pipeline's page.
 export function draftOn(pipeline: string): DraftFields {
   return { repo: "", baseBranch: "", pipeline, inputs: {}, harness: "", model: "", prompt: "" };
 }
 
-// formStart is what a form opens with: the fields given, where the choices
-// still offer what they name, and the form's defaults everywhere else.
+// A field of the draft is kept where the choices still offer what it names, and is
+// the form's default everywhere else.
 export function formStart(options: { pipelines: Pick<Pipeline, "name" | "inputs">[]; defaultPipeline?: string; repositories: string[] }, draft?: DraftFields): DraftFields {
   const pipeline = options.pipelines.find(item => item.name === draft?.pipeline)?.name ?? initialPipeline(options.pipelines, options.defaultPipeline);
   return {
@@ -180,8 +165,6 @@ export function formStart(options: { pipelines: Pick<Pipeline, "name" | "inputs"
   };
 }
 
-// hasOnlineRunner reports whether at least one runner has contacted the
-// control plane within the 90-second online window.
 export function hasOnlineRunner(runners: Runner[] = [], now = Date.now()): boolean {
   return runners.some(runner => runnerOnline(runner, now));
 }

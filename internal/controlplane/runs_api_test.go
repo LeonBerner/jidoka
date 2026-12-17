@@ -50,8 +50,6 @@ func (f *fixture) getRunOutput(t *testing.T, request *jidokav1.GetRunOutputReque
 	return response.Msg, nil
 }
 
-// A run's output comes back as text, whole or one step's, and a reader follows a
-// run that is still printing by passing back the cursor it was given.
 func TestGetRunOutputDecodesOutputByStepAndFollowsTheCursor(t *testing.T) {
 	f := newFixture(t)
 	run := f.queueRun(t)

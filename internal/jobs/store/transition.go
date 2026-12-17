@@ -20,8 +20,6 @@ type linked struct {
 	onMerge []Trigger
 }
 
-// decide asks jobs.Decide what event makes of job, records the answer,
-// and returns the job as it now stands.
 func (s *Store) decide(ctx context.Context, tx transaction, job Job, event jobs.Event, with linked, now time.Time) (Job, error) {
 	next, effects, err := jobs.Decide(job.Job, event, now)
 	if err != nil {
@@ -133,8 +131,7 @@ func (s *Store) Cancel(ctx context.Context, jobID, by string) (Job, error) {
 	return s.applyLocked(ctx, jobID, s.now(), func(transaction, Job) (jobs.Event, error) { return jobs.Cancel{By: by}, nil })
 }
 
-// applyLocked loads a job for update, builds the event it takes from it,
-// and records what jobs.Decide makes of it.
+// eventFor builds the event from the job while the transaction holds its row.
 func (s *Store) applyLocked(ctx context.Context, jobID string, now time.Time, eventFor func(transaction, Job) (jobs.Event, error)) (Job, error) {
 	var job Job
 	err := s.inTx(ctx, func(tx transaction) error {
@@ -155,9 +152,8 @@ func (s *Store) applyLocked(ctx context.Context, jobID string, now time.Time, ev
 	return job, nil
 }
 
-// Apply records what jobs.Decide makes of event on a job. It returns the
-// job as it now stands, and false when the job could not take the event
-// in its state, so nothing changed.
+// Apply returns the job as it now stands, and false when the job could not
+// take the event in its state, so nothing changed.
 func (s *Store) Apply(ctx context.Context, jobID string, event jobs.Event) (Job, bool, error) {
 	return s.applyAt(ctx, jobID, event, s.now())
 }

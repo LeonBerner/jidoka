@@ -53,10 +53,9 @@ type JobsPageProps = {
   me?: Pick<GetMeResponse, "identity">;
 };
 
-// JobsPage is every job that has not ended, and the latest that have, in a
-// list beside a preview of the one selected. Views and filters narrow the list
-// in the browser, so changing them asks the control plane for nothing. The
-// list reads its jobs once, and again whenever WatchJobs says one changed.
+// Views and filters narrow the list in the browser, so changing them asks the
+// control plane for nothing. The list reads its jobs once, and again whenever
+// WatchJobs says one changed.
 export function JobsPage({ runners = [], role = UserRole.ADMIN, me }: JobsPageProps) {
   const [kept, setKept] = useKeptList();
   const [saved, setSaved] = useSavedViews();

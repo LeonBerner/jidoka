@@ -27,12 +27,10 @@ var taskEnds = map[string]taskEnd{
 	"stopped":   taskStopped, "killed": taskStopped, "cancelled": taskStopped,
 }
 
-// taskKinds names a task by its task_type in the lines Jidoka writes.
 var taskKinds = map[string]string{
 	"local_agent": "subagent", "local_bash": "command", "local_workflow": "workflow", "local_monitor": "monitor",
 }
 
-// claudeTask is one task Claude Code started.
 type claudeTask struct {
 	kind, description string
 	// background is whether the task ran on after the call that started it,
@@ -54,15 +52,13 @@ type claudeTasks struct {
 	// backgroundCalls are the tool calls that asked for the background, by
 	// id: a task they start runs there.
 	backgroundCalls map[string]bool
-	// agentStops are the ids of the tasks the agent stopped.
-	agentStops map[string]bool
+	agentStops      map[string]bool
 }
 
 func newClaudeTasks() *claudeTasks {
 	return &claudeTasks{byID: map[string]*claudeTask{}, backgroundCalls: map[string]bool{}, agentStops: map[string]bool{}}
 }
 
-// taskEvent is what a task's events say about it.
 type taskEvent struct {
 	TaskID         string `json:"task_id"`
 	ToolUseID      string `json:"tool_use_id"`
@@ -91,7 +87,6 @@ func (t *claudeTasks) call(b block) {
 	}
 }
 
-// event follows a system event of the stream, when it is about a task.
 func (t *claudeTasks) event(subtype string, e taskEvent) {
 	if e.TaskID == "" {
 		return

@@ -25,11 +25,9 @@ const (
 	attrToolName     = "gen_ai.tool.name"
 )
 
-// JobFacts is what the job span is built from.
 type JobFacts struct {
 	ID string
-	// Repo is the repository's name and Pipeline the pipeline's. Origin is where the job
-	// came from, such as web or linear.
+	// Origin is where the job came from, such as web or linear.
 	Repo     string
 	Pipeline string
 	Origin   string
@@ -39,7 +37,6 @@ type JobFacts struct {
 	Ended   time.Time
 }
 
-// RunFacts is what a run's subtree is built from.
 type RunFacts struct {
 	ID      string
 	State   string
@@ -50,7 +47,6 @@ type RunFacts struct {
 	Stages []runnerv1.StageResult
 }
 
-// failedStates are the states whose span ends in error.
 var failedStates = map[string]bool{"failed": true, "timed_out": true}
 
 func statusOf(state string) Status {
@@ -60,7 +56,6 @@ func statusOf(state string) Status {
 	return Status{}
 }
 
-// JobSpan is the root span of a job's trace, from its creation to the move that ended it.
 func JobSpan(trace TraceID, job JobFacts) Span {
 	return Span{
 		Trace: trace, ID: trace.SpanID("job"), Name: "job",
@@ -76,8 +71,7 @@ func JobSpan(trace TraceID, job JobFacts) Span {
 	}
 }
 
-// RunSpans is a run's span and everything under it: its steps, their agents and their
-// agents' tool calls, parented to the job's span. A step that did not run has no span.
+// A step that did not run has no span.
 func RunSpans(trace TraceID, run RunFacts) []Span {
 	started := run.Started
 	if started.IsZero() {
@@ -154,7 +148,7 @@ func stepSpans(trace TraceID, run string, position int, stage runnerv1.StageResu
 // tool's: the runner's evidence is untrusted, so a name can be huge or hold a secret.
 const maxNameBytes = 128
 
-// clip cuts text to maxNameBytes, on a character boundary.
+// clip cuts on a character boundary.
 func clip(text string) string {
 	if len(text) <= maxNameBytes {
 		return text
@@ -166,8 +160,6 @@ func clip(text string) string {
 // carries it only when it is a name.
 var toolNameForm = regexp.MustCompile(`^[A-Za-z0-9_.:/-]{1,128}$`)
 
-// toolName is the name a tool call's span carries, or other when what the runner reported is
-// not a name.
 func toolName(name string) string {
 	if toolNameForm.MatchString(name) {
 		return name
@@ -186,7 +178,6 @@ func later(a, b time.Time) time.Time {
 // Pi, which can run any provider's model, has none.
 var providers = map[string]string{"claude": "anthropic", "codex": "openai", "agy": "gcp.gemini"}
 
-// agentSpans is the span of one agent a step ran, and a span for each tool call it made.
 // An agent whose runner reported no times takes its step's.
 func agentSpans(trace TraceID, step SpanID, stepPath []string, n int, agent runnerv1.Agent, stepStart, stepEnd time.Time) []Span {
 	start, end := agent.StartedAt, agent.EndedAt

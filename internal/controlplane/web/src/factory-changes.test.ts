@@ -1,6 +1,3 @@
-// The factory directory's changes not yet reloaded (#288): on every page of
-// the Factory, which files changed, each one's diff, and for an admin Run eval,
-// which tries them on past jobs, and Reload, which says what it applied.
 import { expect, test } from "vitest";
 import React, { type ReactElement } from "react";
 import type { MessageInitShape } from "@bufbuild/protobuf";
@@ -26,8 +23,6 @@ const edited: Changes = {
   candidate: "9b20e41c",
 };
 
-// serve answers the reads of every Factory page, with the factory directory's
-// changes as changes() says at the time of the call.
 function serve(changes: () => Changes | Response) {
   return mockApi()
     .on(PipelineService.method.listPipelines, () => ({ pipelines: [pipelineSpec({ name: "default" }), pipelineSpec({ name: "web" })], defaultPipeline: "default" }))

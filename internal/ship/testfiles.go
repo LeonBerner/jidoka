@@ -51,8 +51,6 @@ func (p testFilePattern) matches(clean string) bool {
 	return !p.script || isJSFile(base)
 }
 
-// testFileOf is the first pattern a file's path matches that use says to
-// take, and whether there is one.
 func testFileOf(file string, use func(testFilePattern) bool) bool {
 	clean := strings.ToLower(filepath.ToSlash(strings.TrimPrefix(file, "./")))
 	for _, pattern := range testFilePatterns {
@@ -63,14 +61,12 @@ func testFileOf(file string, use func(testFilePattern) bool) bool {
 	return false
 }
 
-// isTestFile says the tripwire looks for newly skipped tests in a file.
 func isTestFile(file string) bool {
 	return testFileOf(file, func(pattern testFilePattern) bool { return pattern.tripwire })
 }
 
-// isHeldOutFile says an eval copies a file from the pull request it replays
-// onto an eval job's work. A path with a line break is never held out, since
-// JIDOKA_HOLDOUT_FILES puts one path on each line.
+// A path with a line break is never held out, since JIDOKA_HOLDOUT_FILES puts
+// one path on each line.
 func isHeldOutFile(file string) bool {
 	return !strings.ContainsAny(file, "\n\r\x00") &&
 		testFileOf(file, func(pattern testFilePattern) bool { return pattern.heldOut })

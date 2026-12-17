@@ -47,8 +47,6 @@ func TestOpenPRUpdatesTheOpenPullRequestInsteadOfOpeningAnother(t *testing.T) {
 	}
 }
 
-// A branch whose pull request was closed or merged gets a new one: there is
-// nothing open to update.
 func TestOpenPROpensANewPullRequestWhenTheOldOneIsSettled(t *testing.T) {
 	for _, state := range []forge.PRState{forge.PRClosed, forge.PRMerged} {
 		t.Run(string(state), func(t *testing.T) {

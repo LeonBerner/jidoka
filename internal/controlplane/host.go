@@ -15,10 +15,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/config"
 )
 
-// loopbackHosts are the only Host names a loopback control plane answers to.
 var loopbackHosts = []string{"localhost", "127.0.0.1", "[::1]"}
 
-// isLoopbackListen reports whether listen binds only the loopback interface.
 func isLoopbackListen(listen string) bool {
 	host, _, err := net.SplitHostPort(listen)
 	if err != nil {
@@ -31,8 +29,7 @@ func isLoopbackListen(listen string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-// isLoopbackHost reports whether a Host header names this machine's loopback
-// interface: localhost, 127.0.0.1 or [::1], with or without a port.
+// host may have a port.
 func isLoopbackHost(host string) bool {
 	name := host
 	if i := strings.LastIndexByte(host, ':'); i >= 0 && !strings.HasSuffix(host, "]") {
@@ -61,8 +58,6 @@ func publicURLHost(publicURL string) string {
 	return parsed.Host
 }
 
-// isPublicNonLoopback reports whether server.public_url is configured to a
-// non-loopback host.
 func isPublicNonLoopback(publicURL string) bool {
 	host := publicURLHost(publicURL)
 	return host != "" && !isLoopbackHost(host)
@@ -86,7 +81,6 @@ var privateRanges = []netip.Prefix{
 // lookupTimeout bounds how long start waits for server.public_url's name.
 const lookupTimeout = 2 * time.Second
 
-// Resolver looks up the addresses a name resolves to. *net.Resolver is one.
 type Resolver interface {
 	LookupNetIP(ctx context.Context, network, host string) ([]netip.Addr, error)
 }
@@ -117,7 +111,6 @@ func PublicTokenSignInWarning(ctx context.Context, cfg config.Config, resolver R
 	return ""
 }
 
-// isPort reports whether value is a decimal TCP port number.
 func isPort(value string) bool {
 	if value == "" || strings.Trim(value, "0123456789") != "" {
 		return false
@@ -126,9 +119,8 @@ func isPort(value string) bool {
 	return err == nil && port <= 65535
 }
 
-// loopbackHostOnly refuses requests whose Host header is not a loopback name
-// (or the configured server.public_url host, so a local reverse proxy such as
-// Caddy or nginx can forward traffic to a loopback listener).
+// The configured server.public_url host passes as well, so a local reverse
+// proxy such as Caddy or nginx can forward traffic to a loopback listener.
 func loopbackHostOnly(allowedPublicHost string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !isLoopbackHost(r.Host) && (allowedPublicHost == "" || !strings.EqualFold(r.Host, allowedPublicHost)) {

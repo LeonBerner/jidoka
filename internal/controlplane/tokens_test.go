@@ -13,8 +13,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
-// A token made in the web app belongs to the member who made it, so disabling
-// them stops it working.
 func TestDisablingAMemberStopsTheTokensTheyMade(t *testing.T) {
 	of := newOAuthFixture(t, "github-id:1")
 	of.gh.setIdentity(1, "boss", "Boss", "https://avatars.githubusercontent.com/u/1", []map[string]any{{"email": "boss@team.example", "primary": true, "verified": true}})
@@ -38,12 +36,10 @@ func TestDisablingAMemberStopsTheTokensTheyMade(t *testing.T) {
 	}
 }
 
-// revokeToken revokes a token by name as a token, and returns the response.
 func (f *fixture) revokeToken(name, token string) (*connect.Response[jidokav1.RevokeTokenResponse], error) {
 	return f.tokenClient().RevokeToken(context.Background(), withToken(connect.NewRequest(&jidokav1.RevokeTokenRequest{Name: name}), token))
 }
 
-// regenerateToken regenerates a token by name as a token.
 func (f *fixture) regenerateToken(name, token string) (*connect.Response[jidokav1.RegenerateTokenResponse], error) {
 	return f.tokenClient().RegenerateToken(context.Background(), withToken(connect.NewRequest(&jidokav1.RegenerateTokenRequest{Name: name}), token))
 }
@@ -97,7 +93,6 @@ func TestTokensListWithoutSecretsAndRevokeFromTheWebApp(t *testing.T) {
 		t.Fatalf("revoking twice: %v", err)
 	}
 
-	// Revoking your own token ends your sign-in.
 	own, err := f.revokeToken("runner-1", f.token)
 	if err != nil {
 		t.Fatal(err)
@@ -110,8 +105,6 @@ func TestTokensListWithoutSecretsAndRevokeFromTheWebApp(t *testing.T) {
 	}
 }
 
-// A browser signed in as a token that is revoked from that browser is signed
-// out, and cannot use its cookie again.
 func TestRevokingTheSignedInTokenClearsTheBrowsersCookie(t *testing.T) {
 	f := newFixture(t)
 	bob := f.mustCreateToken(t, "bob", jidokav1.TokenRole_TOKEN_ROLE_OPERATOR, jidokav1.TokenScope_TOKEN_SCOPE_FULL)
@@ -141,8 +134,7 @@ func TestRevokingTheSignedInTokenClearsTheBrowsersCookie(t *testing.T) {
 func TestCreateAndRegenerateTokensFromTheWebApp(t *testing.T) {
 	f := newFixture(t)
 
-	// Invalid requests are refused. An operator token needs a scope, and a
-	// runner token has none.
+	// An operator token needs a scope, and a runner token has none.
 	for name, request := range map[string]*jidokav1.CreateTokenRequest{
 		"a blank name":          {Name: "   ", Role: jidokav1.TokenRole_TOKEN_ROLE_OPERATOR, Scope: jidokav1.TokenScope_TOKEN_SCOPE_FULL},
 		"a slash in the name":   {Name: "bad/name", Role: jidokav1.TokenRole_TOKEN_ROLE_OPERATOR, Scope: jidokav1.TokenScope_TOKEN_SCOPE_FULL},
@@ -157,7 +149,6 @@ func TestCreateAndRegenerateTokensFromTheWebApp(t *testing.T) {
 		}
 	}
 
-	// Creating a person token returns it once, with a prefix, and it works immediately.
 	response, err := f.createToken(t, &jidokav1.CreateTokenRequest{Name: "bob", Role: jidokav1.TokenRole_TOKEN_ROLE_OPERATOR, Scope: jidokav1.TokenScope_TOKEN_SCOPE_FULL})
 	if err != nil {
 		t.Fatal(err)
@@ -175,12 +166,10 @@ func TestCreateAndRegenerateTokensFromTheWebApp(t *testing.T) {
 	if _, err := f.listTokens(created.Secret); err != nil {
 		t.Fatalf("created token did not authenticate: %v", err)
 	}
-	// A duplicate active name is already_exists.
 	if _, err := f.createToken(t, &jidokav1.CreateTokenRequest{Name: "bob", Role: jidokav1.TokenRole_TOKEN_ROLE_RUNNER}); codeOf(err) != connect.CodeAlreadyExists {
 		t.Fatalf("duplicate: err = %v", err)
 	}
 
-	// Listing never returns the plaintext token again.
 	listed, err := f.listTokens(f.token)
 	if err != nil || tokenByName(listed, "bob").Prefix != created.Token.Prefix {
 		t.Fatalf("list = %v, err = %v", listed, err)
@@ -191,13 +180,11 @@ func TestCreateAndRegenerateTokensFromTheWebApp(t *testing.T) {
 		}
 	}
 
-	// Creating a runner token gives it the runner role and no scope.
 	runnerCreated := f.mustCreateToken(t, "mac-mini", jidokav1.TokenRole_TOKEN_ROLE_RUNNER, jidokav1.TokenScope_TOKEN_SCOPE_UNSPECIFIED)
 	if runnerCreated.Token.Role != jidokav1.TokenRole_TOKEN_ROLE_RUNNER || runnerCreated.Token.Scope != jidokav1.TokenScope_TOKEN_SCOPE_UNSPECIFIED || !strings.HasPrefix(runnerCreated.Secret, identity.TokenPrefix) {
 		t.Fatalf("runnerCreated = %v", runnerCreated)
 	}
 
-	// Regenerating revokes the old token and returns a new one with the same name and role.
 	regenerated, err := f.regenerateToken("mac-mini", f.token)
 	if err != nil {
 		t.Fatal(err)
@@ -223,8 +210,6 @@ func TestCreateAndRegenerateTokensFromTheWebApp(t *testing.T) {
 	}
 }
 
-// Regenerating the token a browser signed in with moves that browser to a
-// session for the new secret, so it stays signed in and the old session ends.
 func TestRegeneratingTheSignedInTokenMovesTheBrowserToANewSession(t *testing.T) {
 	f := newFixture(t)
 	created := f.mustCreateToken(t, "bob", jidokav1.TokenRole_TOKEN_ROLE_OPERATOR, jidokav1.TokenScope_TOKEN_SCOPE_FULL)
@@ -256,7 +241,6 @@ func TestCreateAndRegenerateScopedBotTokensFromTheWebApp(t *testing.T) {
 	f := newFixture(t)
 	f.connect(t)
 
-	// Create a run-scoped and a read-scoped bot token.
 	runCreated := f.mustCreateToken(t, "grokbot", jidokav1.TokenRole_TOKEN_ROLE_OPERATOR, jidokav1.TokenScope_TOKEN_SCOPE_RUN)
 	if runCreated.Token.Name != "grokbot" || runCreated.Token.Role != jidokav1.TokenRole_TOKEN_ROLE_OPERATOR || runCreated.Token.Scope != jidokav1.TokenScope_TOKEN_SCOPE_RUN || !strings.HasPrefix(runCreated.Secret, identity.TokenPrefix) {
 		t.Fatalf("runCreated = %v", runCreated)
@@ -266,7 +250,6 @@ func TestCreateAndRegenerateScopedBotTokensFromTheWebApp(t *testing.T) {
 		t.Fatalf("readCreated = %v", readCreated)
 	}
 
-	// ListTokens says what each token may do.
 	list, err := f.listTokens(f.token)
 	if err != nil {
 		t.Fatal(err)
@@ -275,7 +258,6 @@ func TestCreateAndRegenerateScopedBotTokensFromTheWebApp(t *testing.T) {
 		t.Fatalf("tokens = %v", list)
 	}
 
-	// Their MCP scopes are enforced.
 	if res := f.mcpTool(t, readCreated.Secret, "get_stats", nil); res.IsError {
 		t.Fatalf("read token get_stats failed: %s", res.Content[0].Text)
 	}
@@ -286,7 +268,6 @@ func TestCreateAndRegenerateScopedBotTokensFromTheWebApp(t *testing.T) {
 		t.Fatalf("run token create_job failed: %s", res.Content[0].Text)
 	}
 
-	// Regenerating preserves scope.
 	regenerated, err := f.regenerateToken("grokbot", f.token)
 	if err != nil {
 		t.Fatal(err)

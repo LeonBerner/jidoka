@@ -12,15 +12,12 @@ import (
 // to know about it, so Decide reads nothing else.
 type Event interface{ String() string }
 
-// RunStarted is a runner taking one of a working job's queued runs.
 type RunStarted struct {
-	// Run is the run that started, for the job's event log.
 	Run string
 }
 
 // RunEnded is the end of a run that was its job's turn.
 type RunEnded struct {
-	// Run is the run that ended, for the job's event log.
 	Run string
 	// Status is the run's state as runs.Decide recorded it.
 	Status runs.State
@@ -35,11 +32,9 @@ type RunEnded struct {
 	// PRLink is the pull request's address, posted the first time the job has
 	// one. It is empty when the job has no issue to post it on.
 	PRLink string
-	// Gate is the gate a waiting run stopped at.
-	Gate *Pause
+	Gate   *Pause
 	// Budget is the run timeout left for the run that resumes after the gate.
-	Budget *int64
-	// PatchSaved says the run saved its change as a patch it could not push.
+	Budget     *int64
 	PatchSaved bool
 	// PushHeld is set when the run failed because the push guard held its push.
 	PushHeld *PushHeld
@@ -71,7 +66,6 @@ type PR struct {
 	ChangedAt time.Time
 }
 
-// Pause is the gate a run stopped at, as the pipeline declares it.
 type Pause struct {
 	Step    string
 	Message string
@@ -80,23 +74,19 @@ type Pause struct {
 	Timeout time.Duration
 }
 
-// Handover is a pull request handed to the control plane to ship.
 type Handover struct {
 	// Watch is what the control plane keeps while it waits for checks.
 	Watch     string
 	MergeGate *MergeGate
 }
 
-// CannotRun is the control plane finding it cannot run a working job at all.
 type CannotRun struct{ Reason string }
 
 // QueueTimedOut is the queue timeout of a working job's queued run passing
 // before any runner claimed it. The job fails, and does not retry: a run that no
 // runner could take would only wait again.
 type QueueTimedOut struct {
-	// Run is the run that waited, for the job's event log.
-	Run string
-	// Timeout is how long the run waited.
+	Run     string
 	Timeout time.Duration
 	// Reason says what kept every online runner from taking the run, such as a
 	// label none has.
@@ -115,8 +105,7 @@ type Reply struct {
 	Busy bool
 }
 
-// GateApproved is a person approving the gate a job waits at. The next run
-// resumes at NextStep from the checkpoint CheckpointRun saved.
+// The next run resumes at NextStep from the checkpoint CheckpointRun saved.
 type GateApproved struct {
 	By, Reason              string
 	NextStep, CheckpointRun string
@@ -125,26 +114,21 @@ type GateApproved struct {
 	Head string
 }
 
-// GateDenied is a person denying the gate a job waits at.
 type GateDenied struct{ By, Reason string }
 
-// GateTimedOut is the clock passing a waiting gate's timeout.
 type GateTimedOut struct{}
 
-// Cancel is a person cancelling the job.
 type Cancel struct{ By string }
 
-// RunAgain is a person running the job again, with comments for its log.
 // With FromStep set, the run resumes there from the checkpoint CheckpointRun saved.
 type RunAgain struct {
 	By string
 	// ActsFor is who By is, whom the job acts for from now on. Empty leaves who
 	// it acts for as it is.
-	ActsFor  ActsFor
-	Touch    Touch
-	Comments []Comment
-	FromStep string
-	// CheckpointRun is the run whose checkpoint a resumed run starts from.
+	ActsFor       ActsFor
+	Touch         Touch
+	Comments      []Comment
+	FromStep      string
 	CheckpointRun string
 	// AllowHeldPush lets the push through that the guard held at FromStep.
 	AllowHeldPush bool
@@ -152,8 +136,7 @@ type RunAgain struct {
 	Busy bool
 }
 
-// Comment is one comment for a job's log. Key, when set, keeps it from being
-// added twice.
+// Key, when set, keeps a comment from being added twice.
 type Comment struct {
 	Body string
 	Key  string
@@ -198,15 +181,12 @@ type ChecksSeen struct {
 	MergeTriggers bool
 }
 
-// PRAct is what comments on a pull request ask of its job.
 type PRAct string
 
 const (
 	// PRFix runs the job again to make the changes the comments ask for.
-	PRFix PRAct = "fix"
-	// PRStop cancels the job.
-	PRStop PRAct = "stop"
-	// PRRetry runs the job again.
+	PRFix   PRAct = "fix"
+	PRStop  PRAct = "stop"
 	PRRetry PRAct = "retry"
 )
 
@@ -239,7 +219,6 @@ type PRComments struct {
 // the forge at host.
 func PRCommentKey(host, id string) string { return prCommentPrefix + host + ":" + id }
 
-// IsPRComment reports whether key is a PRCommentKey.
 func IsPRComment(key string) bool { return strings.HasPrefix(key, prCommentPrefix) }
 
 const prCommentPrefix = "pr-comment:"
@@ -261,7 +240,6 @@ type Merged struct {
 // check or a merge conflict, with Prompt saying what to fix.
 type StewardRequeue struct {
 	Listed Generation
-	// Retry is how often, and after how long, PR Steward runs the job again.
 	Retry  RetryPolicy
 	Prompt string
 	// Busy says a run of the job, or another job of its automation, is going.

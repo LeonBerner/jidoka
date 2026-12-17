@@ -1,11 +1,3 @@
-// The Settings shell, Projects, Integrations, Tokens, Team and My account in a
-// browser, against the fixtures: the keyboard reaches every topic in order
-// with a visible ring, removing a repository, revoking a token, changing a
-// role and signing out this browser each ask in place and Escape backs out,
-// and a repository, a token and an invite are added from the keyboard. On
-// Integrations, Manage opens GitHub from the keyboard. On GitHub and Linear,
-// Tab walks each fix link in reading order with a visible ring, and Retry is
-// reachable when a load fails.
 import { expect, test } from "@playwright/test";
 import { open, viewports } from "./app.js";
 

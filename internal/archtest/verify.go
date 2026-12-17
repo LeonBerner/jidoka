@@ -46,8 +46,7 @@ func checkFormalChecks(files map[string][]byte) []string {
 	return problems
 }
 
-// checkCovered says what is wrong with one cover, or "": a file or folder git does not track, a
-// symbol outside a Go file, or a symbol that is no top-level declaration of its Go file.
+// checkCovered returns "" for a cover with nothing wrong.
 func checkCovered(files map[string][]byte, cover ship.Cover) string {
 	content, tracked := files[cover.Path]
 	for name := range files {
@@ -71,8 +70,7 @@ func checkCovered(files map[string][]byte, cover ship.Cover) string {
 	return ""
 }
 
-// declares reports whether a Go file declares symbol at its top level: a function, a method as
-// Type.Method or Method, a type, a constant or a variable.
+// declares takes a method as Type.Method or Method.
 func declares(file *ast.File, symbol string) bool {
 	for _, declaration := range file.Decls {
 		switch declaration := declaration.(type) {

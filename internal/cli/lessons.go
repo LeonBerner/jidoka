@@ -94,8 +94,7 @@ func newLessonsCommand(options *commandOptions) *cobra.Command {
 	return command
 }
 
-// planPass plans the pass from its input and the agent's groups. Groups the
-// agent did not write are none.
+// Groups the agent did not write are none.
 func planPass(control string) (lessons.PassPlan, error) {
 	var input lessons.Input
 	body, err := os.ReadFile(filepath.Join(control, runnerv1.LessonsInputFile))

@@ -28,7 +28,6 @@ func TestRunValidatesAndStoresHarnessAndModel(t *testing.T) {
 		return factory.Pipeline{Name: name}, name == "default"
 	}
 
-	// Valid harness and model are trimmed and stored on the job.
 	job, created, err := intake.Run(t.Context(), RunRequest{
 		Key:      "k-override",
 		Pipeline: "default",
@@ -44,7 +43,6 @@ func TestRunValidatesAndStoresHarnessAndModel(t *testing.T) {
 		t.Fatalf("job harness/model = (%q, %q), want (codex, gpt-5-codex)", job.Harness, job.Model)
 	}
 
-	// Empty harness and model use pipeline defaults.
 	plain, created, err := intake.Run(t.Context(), RunRequest{
 		Key:      "k-default",
 		Pipeline: "default",
@@ -58,7 +56,6 @@ func TestRunValidatesAndStoresHarnessAndModel(t *testing.T) {
 		t.Fatalf("plain job harness/model = (%q, %q), want empty", plain.Harness, plain.Model)
 	}
 
-	// Model-only override without harness is accepted.
 	modelOnly, created, err := intake.Run(t.Context(), RunRequest{
 		Key:      "k-model-only",
 		Pipeline: "default",
@@ -70,7 +67,6 @@ func TestRunValidatesAndStoresHarnessAndModel(t *testing.T) {
 		t.Fatalf("modelOnly = %+v, created = %v, err = %v", modelOnly, created, err)
 	}
 
-	// A model that is not a plain model name, such as a flag, is rejected.
 	for _, model := range []string{"--config=/tmp/x", "-p", "opus extra", "a;b"} {
 		_, _, err = intake.Run(t.Context(), RunRequest{
 			Key:      "k-bad-model",
@@ -83,7 +79,6 @@ func TestRunValidatesAndStoresHarnessAndModel(t *testing.T) {
 			t.Fatalf("model %q: err = %v, want ErrInvalidRequest", model, err)
 		}
 	}
-	// Model names with versions, providers and dates pass.
 	for index, model := range []string{"claude-opus-4.5", "openai/gpt-5:latest", "gemini_4_neon"} {
 		if _, _, err = intake.Run(t.Context(), RunRequest{
 			Key:      "k-good-model-" + model,
@@ -96,7 +91,6 @@ func TestRunValidatesAndStoresHarnessAndModel(t *testing.T) {
 		}
 	}
 
-	// Invalid harness is rejected as ErrInvalidRequest.
 	_, _, err = intake.Run(t.Context(), RunRequest{
 		Key:      "k-bad-harness",
 		Pipeline: "default",
@@ -210,7 +204,6 @@ steps:
 		t.Fatalf("Run(notes=\"\") = (%+v, %v, %v)", tk, created, err)
 	}
 
-	// Schedule.RunNow rejects empty override for inherited required input.
 	schedule := NewSchedule(intake.Store, intake.FactoryStore, everyoneMayStart, []factory.Automation{{
 		Name:     "nightly",
 		Repo:     "owner/repo",

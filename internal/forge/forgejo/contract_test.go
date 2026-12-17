@@ -24,7 +24,6 @@ func TestContract(t *testing.T) {
 	})
 }
 
-// host is Forgejo on fakeforgejo, which serves owner/app.
 type host struct {
 	server *fakeforgejo.Server
 	app    *fakeforgejo.Repo
@@ -41,7 +40,7 @@ func (h *host) AddPull(head string, state forge.PRState, fork bool) int {
 	return pull.Number
 }
 
-// pull finds a pull request. Call it inside Update or Read.
+// Call pull inside Update or Read.
 func (h *host) pull(number int) *fakeforgejo.Pull {
 	return h.app.Pulls[slices.IndexFunc(h.app.Pulls, func(pull *fakeforgejo.Pull) bool { return pull.Number == number })]
 }
@@ -97,8 +96,8 @@ func (h *host) FailLookups() {
 	h.server.Fail(http.MethodGet, "/", http.StatusBadGateway, "", math.MaxInt)
 }
 
-// Closed reads the requests that edit a pull request, as closing one does.
-// The cases that read it edit nothing else.
+// Closed counts every request that edits a pull request, as closing one does. The
+// cases that read it edit nothing else.
 func (h *host) Closed() (closed []int) {
 	for _, call := range h.server.Calls() {
 		if number, ok := strings.CutPrefix(call, "PATCH /repos/owner/app/pulls/"); ok {

@@ -17,8 +17,6 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
-// holdForAPerson runs a job of the shipped default pipeline whose merge gate
-// asks for a person, and waits until its pull request waits for one.
 func (s *system) holdForAPerson(t *testing.T) jobstore.Job {
 	t.Helper()
 	if err := os.WriteFile(filepath.Join(s.output, "gate"), []byte(`{"decision":"human_review","risk":"high","reason":"Adds a destructive SQL database migration."}`), 0o600); err != nil {
@@ -32,8 +30,6 @@ func (s *system) holdForAPerson(t *testing.T) jobstore.Job {
 	return held
 }
 
-// mergeFromJidoka asks the control plane to merge a job's pull request, as the
-// web app's Merge does.
 func (s *system) mergeFromJidoka(t *testing.T, id string) error {
 	t.Helper()
 	_, err := s.jobClient().MergePullRequest(t.Context(), withToken(connect.NewRequest(&jidokav1.MergePullRequestRequest{JobId: id}), s.token))
@@ -76,8 +72,7 @@ func TestAPersonMergesAPullRequestTheMergeGateHeldFromJidoka(t *testing.T) {
 	}
 }
 
-// Commits pushed to a held pull request after the merge gate judged it are not
-// merged from Jidoka: the merge gate has to judge them first.
+// The merge gate has to judge the new commits first.
 func TestCommitsPushedAfterTheMergeGateKeepAPullRequestFromMergingFromJidoka(t *testing.T) {
 	s := startWith(t, options{claude: claudeScript})
 	held := s.holdForAPerson(t)

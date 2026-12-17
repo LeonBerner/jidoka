@@ -40,8 +40,7 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// runInside runs command as jidoka inside would. Clones of owner/repo come
-// from the Git remote FAKE_E2B_REMOTE names.
+// Clones of owner/repo come from the Git remote FAKE_E2B_REMOTE names.
 func runInside(ctx context.Context, command, directory string) error {
 	switch command {
 	case runProcess:
@@ -61,8 +60,6 @@ const (
 	apiKey     = "fixture-e2b-key"
 )
 
-// fixture is a fake E2B whose processes run this test binary's inside half,
-// and a connector for it.
 type fixture struct {
 	server    *fakee2b.Server
 	connector Connector
@@ -120,7 +117,6 @@ func fixtureRequest(steps ...runnerv1.Step) runnerv1.RunRequest {
 	}
 }
 
-// onlySandbox is the one sandbox the fake made.
 func onlySandbox(t *testing.T, server *fakee2b.Server) fakee2b.Sandbox {
 	t.Helper()
 	boxes := server.Sandboxes()
@@ -130,9 +126,7 @@ func onlySandbox(t *testing.T, server *fakee2b.Server) fakee2b.Sandbox {
 	return boxes[0]
 }
 
-// The run's token and env values reach only the process in its sandbox. The
-// request copied in holds no token, and the API key reaches neither: the fake
-// refuses an envd call that carries it.
+// The fake refuses an envd call that carries the API key.
 func TestARunsSecretsReachOnlyItsProcess(t *testing.T) {
 	f := newFixture(t)
 	request := fixtureRequest(runnerv1.Step{Name: "report", Run: `echo Finished > "$JIDOKA_DIR/result.md"`})
@@ -312,8 +306,8 @@ func readFile(path string) string {
 	return string(body)
 }
 
-// outputs joins the output of every process.output event in the spool at
-// path, after checking that its events are numbered from one without a gap.
+// outputs also checks that the spool's events are numbered from one without a
+// gap.
 func outputs(t *testing.T, path string) string {
 	t.Helper()
 	var joined strings.Builder

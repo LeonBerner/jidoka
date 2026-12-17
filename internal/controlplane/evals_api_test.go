@@ -82,8 +82,7 @@ func TestAnEvalStartsReplaysAndReportsThem(t *testing.T) {
 	}
 }
 
-// Two evals of the same job compare trial by trial, and a reader may compare
-// them. With no eval job ended, neither is better.
+// No eval job has ended, so neither eval is better.
 func TestEvalsCompareOverTheJobsBothReplayed(t *testing.T) {
 	f := newFixture(t)
 	original := f.assign(t, "eval-original")
@@ -153,8 +152,6 @@ func finishedJob(t *testing.T, store *jobstore.Store, key, pipeline, base string
 	return job
 }
 
-// With no job named, an eval of the factory directory replays the newest
-// finished jobs of the pipelines its changes touch.
 func TestAnEvalOfTheFactoryDirectoryReplaysTheJobsOfThePipelinesItChanges(t *testing.T) {
 	f := newReloadFixture(t)
 	base := strings.Repeat("a", 40)
@@ -222,9 +219,8 @@ func TestAnEvalOfTheFactoryDirectoryNeedsAChangeItCanTry(t *testing.T) {
 	}
 }
 
-// An eval of a job Jidoka does not have is invalid, and an eval that is not
-// there is not found. Only an admin starts one
-// (TestEveryMethodFollowsTheAccessInTheContract).
+// TestEveryMethodFollowsTheAccessInTheContract covers that only an admin
+// starts an eval.
 func TestAnEvalNeedsJobsThatAreThere(t *testing.T) {
 	f := newFixture(t)
 	reader, err := f.identity.CreateScopedToken(t.Context(), "ci-read", identity.RoleOperator, identity.ScopeRead, identity.Maker{})

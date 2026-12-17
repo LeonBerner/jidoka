@@ -121,8 +121,6 @@ func TestAHandedOverPullRequestMergesOnceItsChecksPass(t *testing.T) {
 	}
 }
 
-// When the control plane auto-merges a PR, any human reviews submitted before
-// the merge are recorded for the dashboard.
 func TestAControlPlaneAutoMergeRecordsHumanReviews(t *testing.T) {
 	e, pull, _ := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted})
 	reviewed := time.Now().UTC().Add(-10 * time.Minute)
@@ -160,7 +158,6 @@ func TestAFailedCheckOnAHandedOverPullRequestFailsTheJob(t *testing.T) {
 	}
 }
 
-// github.auto_merge on the control plane decides, whatever the step said.
 func TestAHandedOverPullRequestStaysOpenWhenAutoMergeIsOff(t *testing.T) {
 	e, pull, job := handedOver(t, false, &runnerv1.Ship{Verdict: ship.Accepted})
 	pull.Checks = []forge.Check{{Name: "test", State: forge.CheckPass}}
@@ -169,7 +166,6 @@ func TestAHandedOverPullRequestStaysOpenWhenAutoMergeIsOff(t *testing.T) {
 	if got.State != jobs.PRReady || got.Shipping != "" || len(pull.Merged) != 0 {
 		t.Fatalf("job = %+v, merged %v", got, pull.Merged)
 	}
-	// The wait is over, so the pull request is no longer looked at.
 	looks := pull.Looks
 	checkPRs(t, e)
 	if pull.Looks != looks {
@@ -177,8 +173,6 @@ func TestAHandedOverPullRequestStaysOpenWhenAutoMergeIsOff(t *testing.T) {
 	}
 }
 
-// Turning github.auto_merge off and restarting stops an in-flight pull request
-// from merging once its checks pass.
 func TestTurningAutoMergeOffStopsAnInFlightPullRequestFromMerging(t *testing.T) {
 	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted})
 	e.AutoMerge = false
@@ -193,7 +187,6 @@ func TestTurningAutoMergeOffStopsAnInFlightPullRequestFromMerging(t *testing.T) 
 	}
 }
 
-// enginePipelineSteps is an engine whose default pipeline runs these steps.
 func enginePipelineSteps(t *testing.T, steps ...runnerv1.Step) *Engine {
 	t.Helper()
 	e := newEngine(t)
@@ -260,7 +253,6 @@ func TestAPullRequestNotHandedOverIsOnlyWatched(t *testing.T) {
 	}
 }
 
-// A job asked to run again while its checks run stops waiting for them.
 func TestRunningAJobAgainEndsTheWaitForItsChecks(t *testing.T) {
 	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted})
 	if _, err := e.Store.Rerun(t.Context(), job.ID, "alice", ""); err != nil {
@@ -273,8 +265,6 @@ func TestRunningAJobAgainEndsTheWaitForItsChecks(t *testing.T) {
 	}
 }
 
-// A job cancelled or run again while GitHub is asked about its pull request
-// is not looked at, so nothing merges on GitHub that the job no longer wants.
 func TestAJobStoppedWhileItsPullRequestIsFoundIsNotMerged(t *testing.T) {
 	for name, stop := range map[string]func(*Engine, string) error{
 		"cancelled": func(e *Engine, id string) error {
@@ -318,8 +308,6 @@ func TestALookAfterANewPullRequestResultIsKept(t *testing.T) {
 	}
 }
 
-// A job cancelled or run again while LookOnce is fetching its checks must not
-// merge or update the branch on GitHub.
 func TestAJobStoppedWhileChecksAreFetchedIsNotMergedOrUpdated(t *testing.T) {
 	cases := []struct {
 		name      string
@@ -374,8 +362,6 @@ func TestAJobStoppedWhileChecksAreFetchedIsNotMergedOrUpdated(t *testing.T) {
 	}
 }
 
-// A transient merge error (like a gh timeout) keeps the job shipping so the
-// next poll merges it once GitHub responds.
 func TestATransientMergeFailureKeepsShippingAndRetries(t *testing.T) {
 	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"})
 	pull.Checks = []forge.Check{{Name: "test", State: forge.CheckPass}}
@@ -536,7 +522,6 @@ func TestPRStewardRequeuesFailedCheckAndMergesWithoutCountingHumanReruns(t *test
 		t.Fatalf("log = %q", log.String())
 	}
 
-	// Next agent run runs on the same branch and sees actionable steward instructions.
 	run := assignRun(t, e)
 	if run.Branch != job.Branch() {
 		t.Fatalf("branch = %q, want %q", run.Branch, job.Branch())
@@ -547,7 +532,6 @@ func TestPRStewardRequeuesFailedCheckAndMergesWithoutCountingHumanReruns(t *test
 		t.Fatalf("prompt = %q", run.Prompt)
 	}
 
-	// Steward run fixes the failure and hands off new head sha2.
 	pull.PR.HeadSHA = "sha2"
 	pull.Checks = []forge.Check{{Name: "Linux checks", State: forge.CheckPass}}
 	completion := succeed(runnerv1.OutcomeNoChange, "Fixed failing check")
@@ -610,7 +594,6 @@ func TestPRStewardRequeuesMergeConflicts(t *testing.T) {
 				t.Fatalf("run = %+v", run)
 			}
 
-			// Resolve conflict and merge cleanly.
 			pull.PR.HeadSHA = "sha2"
 			pull.PR.MergeState = forge.MergeReady
 			pull.UpdateErr = nil
@@ -648,7 +631,6 @@ func TestPRStewardExhaustionFallsBackToFailedOrLeftOpen(t *testing.T) {
 			handOver(t, e, run, completion)
 		}
 
-		// Third failure exhausts the 2/2 cap and marks the job failed.
 		checkPRs(t, e)
 		got := jobOf(t, e, job.ID)
 		if got.State != jobs.Failed || got.Shipping != "" || got.Retried[jobs.ChecksFailed] != 2 {
@@ -674,7 +656,6 @@ func TestPRStewardExhaustionFallsBackToFailedOrLeftOpen(t *testing.T) {
 		completion.Ship = &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha2"}
 		handOver(t, e, run, completion)
 
-		// Second conflict exhausts 1/1 and leaves PR open for a person.
 		checkPRs(t, e)
 		got := jobOf(t, e, job.ID)
 		if got.State != jobs.PRReady || got.Shipping != "" || got.Retried[jobs.ChecksFailed] != 1 {
@@ -722,7 +703,6 @@ func TestPRStewardDisabledWhenZero(t *testing.T) {
 func TestPRStewardNeverTriggersOnHumanCommits(t *testing.T) {
 	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"})
 	e.StewardRetries = 2
-	// A person pushed commit sha9 on top of the reviewed head, and the branch is DIRTY with failing checks.
 	pull.PR.HeadSHA = "sha9"
 	pull.PR.MergeState = forge.MergeConflicting
 	pull.Checks = []forge.Check{{Name: "test", State: forge.CheckFail}}
@@ -773,7 +753,6 @@ func TestPRStewardPreservesRetryCapAcrossControlPlaneRestart(t *testing.T) {
 	c1.Ship = &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"}
 	handOver(t, e1, run1, c1)
 
-	// Steward attempt 1/2 before restart.
 	checkPRs(t, e1)
 	run2 := assignRun(t, e1)
 	pull.PR.HeadSHA = "sha2"
@@ -784,7 +763,6 @@ func TestPRStewardPreservesRetryCapAcrossControlPlaneRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Control plane restarts with a fresh Store and Engine on the same SQLite DB.
 	store2DB, err := database.Open(dbPath)
 	if err != nil {
 		t.Fatal(err)
@@ -794,7 +772,6 @@ func TestPRStewardPreservesRetryCapAcrossControlPlaneRestart(t *testing.T) {
 	defer store2DB.Close()
 	e2 := makeEngine(store2, runs2)
 
-	// Steward attempt 2/2 after restart.
 	checkPRs(t, e2)
 	got := jobOf(t, e2, job.ID)
 	if got.State != jobs.Working || got.Retried[jobs.ChecksFailed] != 2 {
@@ -806,7 +783,6 @@ func TestPRStewardPreservesRetryCapAcrossControlPlaneRestart(t *testing.T) {
 	c3.Ship = &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha3"}
 	handOver(t, e2, run3, c3)
 
-	// Next failure hits the persisted 2/2 cap and fails instead of looping.
 	checkPRs(t, e2)
 	got = jobOf(t, e2, job.ID)
 	if got.State != jobs.Failed || got.Retried[jobs.ChecksFailed] != 2 {
@@ -880,7 +856,6 @@ func TestPRStewardDefersWhenSameScheduleJobIsWorking(t *testing.T) {
 	completion.Ship = &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"}
 	handOver(t, e, run, completion)
 
-	// Start a newer working job on the same schedule.
 	second := newJob(t, e, jobstore.NewJob{
 		Source:    "schedule:nightly",
 		Title:     "Nightly 2",
@@ -889,14 +864,12 @@ func TestPRStewardDefersWhenSameScheduleJobIsWorking(t *testing.T) {
 		SourceKey: "sched:nightly:2",
 	})
 
-	// A look at the PR defers cleanly without error or failing the job.
 	checkPRs(t, e)
 	got := jobOf(t, e, first.ID)
 	if got.State != jobs.PRReady || got.Retried[jobs.ChecksFailed] != 0 || got.Shipping == "" {
 		t.Fatalf("first job while schedule active = %+v, want pr_ready with watch intact", got)
 	}
 
-	// Once the newer scheduled job finishes, PR Steward requeues the first job.
 	secondRun := assignRun(t, e)
 	if secondRun.JobID != second.ID {
 		t.Fatalf("claimed job %s, want the newer schedule job %s", secondRun.JobID, second.ID)

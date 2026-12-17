@@ -4,8 +4,8 @@ import { timestampISO } from "@/lib/timestamp";
 import { relativeTime } from "../display";
 import { Section } from "./section";
 
-// History is what was said about the job after it was asked: replies,
-// decisions and what Jidoka reported, oldest first.
+// History is what was said about the job after it was asked: replies, decisions
+// and what Jidoka reported, oldest first.
 export function History({ entries }: { entries: HistoryEntry[] }) {
   const shown = entries.filter(entry => entry.kind !== HistoryKind.REQUEST);
   if (!shown.length) return null;

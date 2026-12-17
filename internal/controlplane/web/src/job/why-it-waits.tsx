@@ -7,9 +7,8 @@ import type { QueueWait } from "@/gen/jidoka/v1/jobs_pb";
 import { cn } from "@/lib/utils";
 import { clockTime, waitRows } from "./wait";
 
-// Reasons lists what holds a queued job back, each with its fix. A reason a
-// person has to clear carries the attention lamp, and one that clears by
-// itself the queued one.
+// A reason a person has to clear carries the attention lamp, and one that
+// clears by itself the queued one.
 function Reasons({ wait, compact }: { wait?: QueueWait; compact: boolean }) {
   const rows = waitRows(wait);
   if (!rows.length) return <p data-wait-clear className={cn("text-pretty text-text-primary", compact ? "text-sm" : "text-base")}>Nothing holds it back. A runner takes it within seconds.</p>;
@@ -24,16 +23,12 @@ function Reasons({ wait, compact }: { wait?: QueueWait; compact: boolean }) {
   </ul>;
 }
 
-// failsAtLine says when a job no runner has taken fails, when its run has a
-// queue timeout.
+// Only a run with a queue timeout has a time it fails at.
 function failsAtLine(wait?: QueueWait): string {
   const at = clockTime(wait?.failsAt);
   return at ? `If no runner takes it by ${at}, the job fails` : "";
 }
 
-// WhyItWaits is what a queued job waits for, in the job page's decisions: one
-// row for each thing that holds it back, then the way to the runners and when
-// the job fails if none takes it.
 export function WhyItWaits({ wait }: { wait?: QueueWait }) {
   const headingId = useId();
   const failsAt = failsAtLine(wait);
@@ -52,8 +47,6 @@ export function WhyItWaits({ wait }: { wait?: QueueWait }) {
   </section>;
 }
 
-// WhyItWaitsCompact is WhyItWaits beside the jobs list: the same reasons under
-// a smaller heading, with no panel of its own.
 export function WhyItWaitsCompact({ wait }: { wait?: QueueWait }) {
   const headingId = useId();
   const failsAt = failsAtLine(wait);

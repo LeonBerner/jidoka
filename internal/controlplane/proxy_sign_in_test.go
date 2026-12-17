@@ -15,7 +15,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
-// proxySecret is the secret the proxy in these tests proves itself with.
 var proxySecret = strings.Repeat("p", config.MinProxySecretLength)
 
 // behindProxy is a control plane that signs members in from the header the
@@ -49,8 +48,6 @@ func newBehindProxy(t *testing.T, header string, match config.ProxyMatch) behind
 	return behindProxy{server: server, handler: server.Handler(), people: stores.Identity, alice: alice.User, audit: &audit}
 }
 
-// call sends a Connect call to an IdentityService method from remote, with
-// header, and returns the status and the JSON answer.
 func (b behindProxy) call(t *testing.T, remote, method string, header http.Header) (int, map[string]any) {
 	t.Helper()
 	r := httptest.NewRequest(http.MethodPost, "/api/jidoka.v1.IdentityService/"+method, strings.NewReader("{}"))
@@ -102,9 +99,6 @@ func named(header, value string, secrets ...string) http.Header {
 	return h
 }
 
-// A request from the trusted proxy, with its secret, signs in the member its
-// header names, by email or by GitHub user ID. The sign-in is audited as the
-// member's, with the method proxy.
 func TestATrustedProxySignsInTheMemberItNames(t *testing.T) {
 	for _, tc := range []struct {
 		match         config.ProxyMatch
@@ -352,7 +346,6 @@ func TestAWriteFromAnotherSiteIsRefusedThroughTheProxy(t *testing.T) {
 	}
 }
 
-// The control plane does not start with proxy sign-in but no secret.
 func TestProxySignInNeedsASecretToStart(t *testing.T) {
 	fakegh.Install(t, testConfig().GitHub.Handle)
 	for _, tc := range []struct {
@@ -406,9 +399,6 @@ func TestTheSecretAloneProvesTheProxyWhenNoAddressIsTrusted(t *testing.T) {
 	}
 }
 
-// With server.trusted_proxies empty the secret alone proves the proxy, which
-// is right for a proxy on this machine. Listening beyond loopback, start warns
-// that a proxy on another machine should be named too.
 func TestStartWarnsWhenTheProxysSecretCountsFromAnyAddress(t *testing.T) {
 	signIn := config.ProxySignIn{Header: "X-Forwarded-Email", Match: config.MatchEmail, Secret: proxySecret}
 	for _, tc := range []struct {

@@ -6,8 +6,8 @@ import (
 	"testing"
 )
 
-// signIn bootstraps boss as the first admin and brings dev in through an
-// invite, as GitHub sign-in does.
+// signIn bootstraps boss as the first admin and brings dev in through an invite,
+// as GitHub sign-in does.
 func signIn(t *testing.T, store *Store) (boss, dev User) {
 	t.Helper()
 	ctx := t.Context()
@@ -39,9 +39,8 @@ func accountsOfEveryone(t *testing.T, store *Store) map[string][]ForgeAccount {
 	return accounts
 }
 
-// Signing in, whether as the first admin or through an invite, gives a person
-// their github.com account by its ID. Signing in again keeps its login
-// current, so a rename on GitHub shows and the old login finds no one.
+// Signing in again keeps the login current, so a rename on GitHub shows and the
+// old login finds no one.
 func TestSignInKeepsEachPersonsGitHubAccount(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()
@@ -74,15 +73,11 @@ func TestSignInKeepsEachPersonsGitHubAccount(t *testing.T) {
 		t.Fatalf("session = %+v, %v", session, err)
 	}
 
-	// An invite for an account someone already signs in with is refused.
 	if _, _, err := store.CreateInvite(ctx, UserRoleViewer, GitHubAccount{ID: "2", Login: "dev-renamed"}, "", boss.ID); !errors.Is(err, ErrInviteConflict) {
 		t.Fatalf("an invite for a member's account = %v, want ErrInviteConflict", err)
 	}
 }
 
-// An admin links a person to one account on each other forge, by its ID. A
-// new link on a forge replaces the old one, and the person's accounts list
-// github.com first, then the others by host.
 func TestAnAdminLinksAndUnlinksAForgeAccount(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()
@@ -106,7 +101,6 @@ func TestAnAdminLinksAndUnlinksAForgeAccount(t *testing.T) {
 	if everyone := accountsOfEveryone(t, store); !slices.Equal(everyone[dev.ID], want) {
 		t.Fatalf("ListUsers accounts = %+v, want %+v", everyone[dev.ID], want)
 	}
-	// Linking the same account again changes nothing.
 	if again, err := store.LinkForgeAccount(ctx, dev.ID, ForgeAccount{Host: "forgejo.test", ID: "78", Login: "dev2"}); err != nil || !slices.Equal(again.Accounts, want) {
 		t.Fatalf("linking again = %+v, %v", again.Accounts, err)
 	}

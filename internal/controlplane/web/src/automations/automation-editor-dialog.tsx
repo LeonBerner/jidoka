@@ -17,10 +17,8 @@ type AutomationEditorDialogProps = {
   onClose: () => void;
 };
 
-// AutomationEditorDialog creates an automation, or edits one saved in Jidoka.
-// The dialog traps focus, Escape closes it, and focus goes back to the button
-// that opened it. While the request is out it cannot be closed, so the save
-// is not abandoned half seen.
+// While the request is out the dialog cannot be closed, so the save is not
+// abandoned half seen.
 export function AutomationEditorDialog({ automation, onlineHarnesses, onClose }: AutomationEditorDialogProps) {
   const flow = useAutomationForm(automation);
   const { pending, error, submit } = useSubmit();

@@ -161,7 +161,6 @@ func TestTokenCreateWithScopeAndRevokeIndividually(t *testing.T) {
 		t.Fatalf("list output = %q", stdout)
 	}
 
-	// Revoking grokbot leaves watcher active.
 	if code, stdout, stderr := runToken(t, path, "revoke", "grokbot"); code != 0 || !strings.Contains(stdout, "revoked grokbot") {
 		t.Fatalf("revoke: code = %d, stdout = %q, stderr = %q", code, stdout, stderr)
 	}

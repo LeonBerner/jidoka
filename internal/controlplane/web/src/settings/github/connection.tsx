@@ -8,9 +8,6 @@ import { sentence } from "../../settings";
 import { OnOff } from "../facts";
 import { fixes } from "../integrations";
 
-// Connection is how Jidoka reaches GitHub: the login it acts as, the GitHub
-// App that hands each run its token, and whether pull requests merge on
-// their own.
 export function Connection({ settings }: { settings: GetGitHubSettingsResponse }) {
   return <Panel title="Connection" data-github-connection>
     <DescriptionList label="GitHub settings" layout="rows" className="px-4">

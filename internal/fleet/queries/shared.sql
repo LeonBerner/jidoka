@@ -9,7 +9,6 @@ ON CONFLICT(name) DO NOTHING;
 SELECT allowed_labels, allowed_isolation FROM runners WHERE name = sqlc.arg(name);
 
 -- name: UpdateRunner :exec
--- Stores what a runner said about itself, and replaces what it said before.
 UPDATE runners SET
     kind = sqlc.arg(kind),
     harnesses = sqlc.arg(harnesses),

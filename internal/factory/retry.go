@@ -7,18 +7,14 @@ import (
 	"github.com/LeonBerner/jidoka/internal/config"
 )
 
-// MaxRetries is the most retries a pipeline allows after one kind of failure,
-// the most github.steward_retries allows.
 const MaxRetries = config.MaxStewardRetries
 
-// MaxBackoff is the longest wait a pipeline allows before a retry.
 const MaxBackoff = time.Hour
 
 // Retry is how a pipeline's jobs retry after each kind of failure, as its
 // retry: block says after extends. What the block leaves out is nil, and the
 // engine fills it with its default.
 type Retry struct {
-	// RunnerLost is a run whose runner was lost.
 	RunnerLost RetryPolicy
 	// RunFailed is a run that failed or timed out.
 	RunFailed RetryPolicy
@@ -31,8 +27,6 @@ type Retry struct {
 	ReviewRequested RetryPolicy
 }
 
-// RetryPolicy is how often, and after how long, a job retries after one kind
-// of failure.
 type RetryPolicy struct {
 	// Retries is how many times a job runs again after its first try.
 	Retries *int
@@ -62,7 +56,6 @@ func (p RetryPolicy) over(base RetryPolicy) RetryPolicy {
 	return p
 }
 
-// retryYAML is a pipeline's retry: block as it is written.
 type retryYAML struct {
 	RunnerLost      retryPolicyYAML `yaml:"runner_lost"`
 	RunFailed       retryPolicyYAML `yaml:"run_failed"`

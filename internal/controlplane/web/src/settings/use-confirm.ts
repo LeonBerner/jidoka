@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { UserRole } from "../gen/jidoka/v1/identity_pb";
 
-// A Question is the one thing a page is asking in place: the key of the
-// control that asked it, and what the answer would change, such as the role a
-// member would take or the forge an account is on.
+// key is the control that asked, and the rest is what the answer would change:
+// the role a member would take, or the forge an account is on.
 export type Question = { key: string; role?: UserRole; host?: string };
 
-// useConfirm holds the one question a page is asking in place, with
-// ConfirmInline, and the control that asked it. Keep, or Escape, puts the
-// focus back on that control; an answered question lets the page decide.
+// useConfirm holds the one question a page is asking in place. Keep, or Escape,
+// puts the focus back on the control that asked it; an answered question lets
+// the page decide.
 export function useConfirm() {
   const [asking, setAsking] = useState<Question | null>(null);
   const triggers = useRef(new Map<string, HTMLElement>());
@@ -34,5 +33,4 @@ export function useConfirm() {
   return { asking, ask, keep, close, trigger };
 }
 
-// Confirm is what a page holds to ask in place, and what each table row takes.
 export type Confirm = ReturnType<typeof useConfirm>;

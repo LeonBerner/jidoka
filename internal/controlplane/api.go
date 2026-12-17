@@ -27,12 +27,10 @@ import (
 	"github.com/LeonBerner/jidoka/internal/sources"
 )
 
-// mountAPI serves the public API, defined in api/jidoka/v1, under /api/. A
-// procedure is at /api/jidoka.v1.<Service>/<Method>. Every service goes through
-// requireAccess, so a method the contract gives no access is never served, and
-// every request body is capped at maxRequestBytes, except a StartEval's, which
-// carries a whole factory. A failure on the control plane's side is answered
-// as errInternal and logged (hideInternalErrors).
+// mountAPI serves a procedure at /api/jidoka.v1.<Service>/<Method>. Every
+// service goes through requireAccess, so a method the contract gives no access
+// is never served, and every request body is capped at maxRequestBytes, except
+// a StartEval's, which carries a whole factory.
 func (s *Server) mountAPI(mux *http.ServeMux, role Role) {
 	mount := func(path string, handler http.Handler) {
 		mux.Handle("/api"+path, http.StripPrefix("/api", s.requireAccess(role, handler)))
@@ -110,8 +108,6 @@ func (s *Server) requireAccess(role Role, next http.Handler) http.Handler {
 	})
 }
 
-// recheckKey holds how a stream checks again that its caller may still
-// watch.
 type recheckKey struct{}
 
 // recheck is nil while the caller who opened a stream may still watch it,
@@ -123,7 +119,6 @@ func recheck(ctx context.Context) error {
 	return nil
 }
 
-// connectCode is the Connect code for an HTTP status the access check gives.
 func connectCode(status int) connect.Code {
 	switch status {
 	case http.StatusUnauthorized:
@@ -135,9 +130,7 @@ func connectCode(status int) connect.Code {
 	}
 }
 
-// contractMethod is the method of the contract a path such as
-// /jidoka.v1.RunnerService/ListRunners names. It is false for a path that names
-// no method.
+// contractMethod takes a path such as /jidoka.v1.RunnerService/ListRunners.
 func contractMethod(path string) (protoreflect.MethodDescriptor, bool) {
 	service, method, ok := strings.Cut(strings.TrimPrefix(path, "/"), "/")
 	if !ok || strings.Contains(method, "/") {
@@ -151,8 +144,7 @@ func contractMethod(path string) (protoreflect.MethodDescriptor, bool) {
 	return m, ok
 }
 
-// methodAccess reads the (jidoka.v1.access) option of a method. A method that
-// has none is ACCESS_UNSPECIFIED.
+// A method that has no access option is ACCESS_UNSPECIFIED.
 func methodAccess(m protoreflect.MethodDescriptor) jidokav1.Access {
 	options, _ := m.Options().(*descriptorpb.MethodOptions)
 	if options == nil {
@@ -173,8 +165,8 @@ func methodForgePermission(m protoreflect.MethodDescriptor) jidokav1.ForgePermis
 	return proto.GetExtension(options, jidokav1.E_ForgePermission).(jidokav1.ForgePermission)
 }
 
-// accessScope is the token scope an access level needs. It is false for
-// ACCESS_PUBLIC, which needs none, and for ACCESS_UNSPECIFIED.
+// accessScope is false for ACCESS_PUBLIC, which needs no scope, and for
+// ACCESS_UNSPECIFIED.
 func accessScope(access jidokav1.Access) (string, bool) {
 	switch access {
 	case jidokav1.Access_ACCESS_READ:
@@ -188,8 +180,7 @@ func accessScope(access jidokav1.Access) (string, bool) {
 }
 
 // writeConnectError refuses a Connect unary call the way Connect does, for a
-// refusal that comes before any handler history. The Connect code follows from the
-// HTTP status.
+// refusal that comes before any handler runs.
 func writeConnectError(w http.ResponseWriter, status int, err error) {
 	code := connectCode(status)
 	w.Header().Set("Content-Type", "application/json")
@@ -197,9 +188,7 @@ func writeConnectError(w http.ResponseWriter, status int, err error) {
 	_ = json.NewEncoder(w).Encode(map[string]string{"code": code.String(), "message": err.Error()})
 }
 
-// apiError turns an error from the store or the engine into the Connect error
-// that tells the caller what to do about it. Anything it does not know is
-// internal.
+// An error apiError does not know is internal.
 func apiError(err error) error {
 	var coded *connect.Error
 	switch {
@@ -222,9 +211,8 @@ func apiError(err error) error {
 	return connect.NewError(connect.CodeInternal, err)
 }
 
-// lookupError is apiError for the lookup of the job or run a request names. The
-// stores' ErrNotFound does not say what was missing, so a NOT_FOUND error names
-// the kind and the ID.
+// The stores' ErrNotFound does not say what was missing, so a NOT_FOUND error
+// names the kind and the ID.
 func lookupError(kind, id string, err error) error {
 	if errors.Is(err, jobstore.ErrNotFound) || errors.Is(err, runstore.ErrNotFound) {
 		return connect.NewError(connect.CodeNotFound, fmt.Errorf("%s %q not found", kind, id))
@@ -232,6 +220,6 @@ func lookupError(kind, id string, err error) error {
 	return apiError(err)
 }
 
-// viaTLSKey holds whether a call arrived over a TLS connection. A Connect
-// handler is not given the connection, and the cookies it sets depend on it.
+// A Connect handler is not given the connection, and the cookies it sets
+// depend on whether the call arrived over TLS.
 type viaTLSKey struct{}

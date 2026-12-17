@@ -15,7 +15,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
-// Docker runs each job in its own hardened, ephemeral Docker container.
 type Docker struct {
 	connector     dockerrunner.Connector
 	dataDirectory string
@@ -76,19 +75,16 @@ func NewDocker(ctx context.Context, runnerConfig config.Runner, log io.Writer) (
 	}, nil
 }
 
-// Close stops the egress proxy. No run may be going.
+// No run may be going when Close is called.
 func (d *Docker) Close() { d.connector.Credentials.Close() }
 
 func (d *Docker) Execute(ctx context.Context, request runnerv1.RunRequest) runner.RunResult {
 	return d.connector.Execute(ctx, request, d.dataDirectory)
 }
 
-// WarmStore is where the runner keeps its warm workspaces, or nil when it
-// keeps none.
+// WarmStore returns nil when the runner keeps no warm workspaces.
 func (d *Docker) WarmStore() *runner.WarmStore { return d.connector.Warm }
 
-// KeepsWarmWorkspaces reports whether the runner starts runs from warm
-// workspaces.
 func (d *Docker) KeepsWarmWorkspaces() bool { return d.connector.Warm != nil }
 
 func (d *Docker) ProbeHarnesses(ctx context.Context) ([]string, error) {

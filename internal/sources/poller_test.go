@@ -25,18 +25,14 @@ type fakeTracker struct {
 	scope       string
 	assignments []tracker.Assignment
 	replies     []tracker.Reply
-	// states are the issues the tracker still has. A start moves one into progress.
+	// A start moves an issue into progress.
 	states map[string]tracker.IssueState
 	// told is what each issue was told, in order: "start", "finish", or a write's name and text.
-	told map[string][]string
-	// sinces are the times the reads of assignments asked from.
-	sinces []time.Time
-	// failReads is how many reads of assignments fail before one works.
-	failReads int
-	// failStarts is how many starts fail before one works.
+	told       map[string][]string
+	sinces     []time.Time
+	failReads  int
 	failStarts int
-	// refused are issues whose comments the tracker refuses.
-	refused map[string]bool
+	refused    map[string]bool
 	// maxReplies fails a read of replies with ErrTooManyReplies when more fall in its window.
 	// Zero has no limit.
 	maxReplies int
@@ -129,8 +125,7 @@ func (f *fakeTracker) tell(issue, what string) error {
 	return nil
 }
 
-// assign has actor give an issue in team to Jidoka at the given time. An issue given again
-// keeps the rest of what it has.
+// An issue given again keeps the rest of what it has.
 func (f *fakeTracker) assign(id, team, actor string, at time.Time) {
 	f.states[id] = tracker.IssueState{Assigned: true}
 	for index := range f.assignments {
@@ -145,7 +140,6 @@ func (f *fakeTracker) assign(id, team, actor string, at time.Time) {
 	})
 }
 
-// edit changes an issue as a person in the tracker would.
 func (f *fakeTracker) edit(id string, change func(*tracker.Assignment)) {
 	for index := range f.assignments {
 		if f.assignments[index].Issue == id {
@@ -154,12 +148,10 @@ func (f *fakeTracker) edit(id string, change func(*tracker.Assignment)) {
 	}
 }
 
-// reply adds a comment that author left on an issue.
 func (f *fakeTracker) reply(id, author, body string, at time.Time) {
 	f.replies = append(f.replies, tracker.Reply{Key: "fake:" + id, ID: fmt.Sprintf("c%d", len(f.replies)), Issue: id, Author: tracker.User{ID: author}, Body: body, CreatedAt: at})
 }
 
-// comments are the comments an issue was told.
 func (f *fakeTracker) comments(id string) []string {
 	var found []string
 	for _, what := range f.told[id] {
@@ -170,20 +162,18 @@ func (f *fakeTracker) comments(id string) []string {
 	return found
 }
 
-// polling drives a Poller over a tracker, on a real jobs store, with the clock at now.
 type polling struct {
 	poller *Poller
 	store  *jobstore.Store
 	now    time.Time
 	log    *bytes.Buffer
-	// engine delivers what the jobs store owes the tracker, as it does in the control plane.
 	engine *engine.Engine
-	// tracker is the fake tracker the poller reads, or linear the fake Linear behind it.
+	// A test sets tracker or linear, whichever the poller reads.
 	tracker *fakeTracker
 	linear  *fakeLinear
 }
 
-// pollingWith polls tr for octo, who may start jobs, with team ENG working in owner/repo.
+// pollingWith lets octo start jobs, and team ENG work in owner/repo.
 func pollingWith(t *testing.T, tr tracker.Tracker) *polling {
 	t.Helper()
 	intake, _ := newIntake(t)
@@ -217,7 +207,6 @@ func newFakePolling(t *testing.T) *polling {
 	return p
 }
 
-// poll reads the tracker once, then delivers what the jobs owe it.
 func (p *polling) poll(t *testing.T) {
 	t.Helper()
 	if err := p.poller.Poll(t.Context()); err != nil {
@@ -226,7 +215,6 @@ func (p *polling) poll(t *testing.T) {
 	p.deliver(t)
 }
 
-// deliver sends the tracker what the jobs owe it, without reading it.
 func (p *polling) deliver(t *testing.T) {
 	t.Helper()
 	if err := p.engine.Deliver(t.Context()); err != nil {
@@ -243,8 +231,7 @@ func (p *polling) jobs(t *testing.T) []jobstore.Job {
 	return listed
 }
 
-// startedBy polls until one job is going on issue a1, which octo gave Jidoka with give, and
-// returns it.
+// startedBy polls until one job is going on issue a1, which octo gave Jidoka with give.
 func (p *polling) startedBy(t *testing.T, give func(id, team, actor string, at time.Time)) jobstore.Job {
 	t.Helper()
 	p.poll(t)
@@ -267,8 +254,8 @@ func (p *polling) state(t *testing.T, id string) jobs.State {
 	return job.State
 }
 
-// startedOnce checks that the jobs are those of issues, each told once that it started, and
-// that the fake tracker's cursor is at at.
+// startedOnce checks that the jobs are those of issues, each told once that it started, and that
+// the fake tracker's cursor is at at.
 func (p *polling) startedOnce(t *testing.T, at time.Time, issues ...string) {
 	t.Helper()
 	var titles, want []string
@@ -304,7 +291,6 @@ func TestTheFirstPollStartsNothingAlreadyAssigned(t *testing.T) {
 func TestAnIssueStartsOneJobEver(t *testing.T) {
 	p := newFakePolling(t)
 	p.startedBy(t, p.tracker.assign)
-	// The same issue again, a later edit to it, and a restart all start nothing.
 	p.poll(t)
 	p.now = p.now.Add(time.Minute)
 	p.tracker.edit("a1", func(issue *tracker.Assignment) { issue.UpdatedAt = p.now })
@@ -353,7 +339,6 @@ func TestSameTimestampAssignmentsWaitPastTheHourlyCap(t *testing.T) {
 	}
 	p.now = p.now.Add(time.Hour)
 	p.poll(t)
-	// Once both same-timestamp assignments are handled, the cursor moves to their timestamp.
 	p.startedOnce(t, shared, "first", "second")
 	p.poll(t)
 	if listed := p.jobs(t); len(listed) != 2 {
@@ -392,7 +377,6 @@ func TestATransientErrorDoesNotSkipSameTimestampAssignments(t *testing.T) {
 		t.Fatalf("poll 1 jobs = %+v, want 1", listed)
 	}
 
-	// The next poll, within the same hour, starts the second without repeating the first.
 	p.poller.Intake.Pipelines = basePipelines
 	p.poll(t)
 	p.startedOnce(t, shared, "first", "second")
@@ -406,8 +390,7 @@ func TestSameTimestampUnroutedAssignmentDoesNotDuplicateCommentOnRetry(t *testin
 	p.tracker.assign("busy", "ENG", "octo", p.now)
 	p.poll(t)
 
-	// An unrouted issue and a routable one at the same timestamp. The tracker lists "lost"
-	// first, and the hourly cap holds "ready".
+	// The tracker lists "lost" first, and the hourly cap holds "ready".
 	p.now = p.now.Add(time.Minute)
 	shared := p.now
 	p.tracker.assign("lost", "OPS", "octo", shared)
@@ -447,7 +430,6 @@ func TestAnIssueThatMapsToNoRepositoryIsToldOnce(t *testing.T) {
 		t.Fatalf("comments = %q", comments)
 	}
 
-	// An edit to the issue does not repeat the comment.
 	p.now = p.now.Add(time.Minute)
 	p.tracker.edit("lost", func(issue *tracker.Assignment) { issue.UpdatedAt = p.now })
 	p.poll(t)
@@ -455,7 +437,6 @@ func TestAnIssueThatMapsToNoRepositoryIsToldOnce(t *testing.T) {
 		t.Fatalf("comments = %q", comments)
 	}
 
-	// Handing it to Jidoka again tells it again.
 	p.now = p.now.Add(time.Minute)
 	p.tracker.assign("lost", "OPS", "octo", p.now)
 	p.poll(t)
@@ -478,7 +459,6 @@ func TestARejectedNoRepositoryCommentDoesNotStopThePoll(t *testing.T) {
 	if want := "issue OPS-archived: comment failed"; !strings.Contains(p.log.String(), want) {
 		t.Fatalf("log lacks %q:\n%s", want, p.log)
 	}
-	// Once the tracker takes comments again, the next handover is told why.
 	p.now = p.now.Add(time.Minute)
 	p.tracker.refused = nil
 	p.tracker.assign("archived", "OPS", "octo", p.now)
@@ -510,8 +490,6 @@ func TestAFailingTrackerBacksOffUpToFiveMinutes(t *testing.T) {
 	}
 }
 
-// Trackers that share a name, such as one per Forgejo host, keep their own jobs: a poller
-// watches only the issues of its scope.
 func TestAPollerWatchesOnlyTheJobsOfItsScope(t *testing.T) {
 	p := newFakePolling(t)
 	p.tracker.scope = "a.test"
@@ -543,7 +521,6 @@ func TestAPollerWatchesOnlyTheJobsOfItsScope(t *testing.T) {
 	}
 }
 
-// jobLog is a job's log as the job page shows it.
 func (p *polling) jobLog(t *testing.T, id string) string {
 	t.Helper()
 	entries, err := p.store.Entries(t.Context(), id)
@@ -570,11 +547,9 @@ func TestAReplyRunsTheJobAgainWithTheComment(t *testing.T) {
 	if log := p.jobLog(t, job.ID); !strings.Contains(log, "The checkout page.") || strings.Contains(log, "Delete everything") {
 		t.Fatalf("log:\n%s", log)
 	}
-	// The run starts the issue again.
 	if told := p.tracker.told["a1"]; len(told) != 3 || told[2] != "start" {
 		t.Fatalf("told = %q", told)
 	}
-	// Reading the same replies again starts nothing more.
 	if _, _, err := p.store.Apply(t.Context(), job.ID, noChange("Fixed.")); err != nil {
 		t.Fatal(err)
 	}
@@ -653,7 +628,6 @@ func TestAHugeReplyBacklogIsReadInShorterSpans(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.poll(t)
-	// More replies came than one read returns, so a poll asks for shorter spans until one fits.
 	p.tracker.maxReplies = 1
 	p.now = p.now.Add(time.Minute)
 	p.tracker.reply("a1", "octo", "The checkout page.", p.now.Add(-30*time.Second))
@@ -669,7 +643,6 @@ func TestAHugeReplyBacklogIsReadInShorterSpans(t *testing.T) {
 	}
 }
 
-// refusingReplies is an orchestrator that refuses a reply with err while err is set.
 type refusingReplies struct {
 	orchestrator.Orchestrator
 	err error

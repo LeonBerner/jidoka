@@ -122,7 +122,6 @@ func TestAReviewersCommentStartsOneFixRun(t *testing.T) {
 	if posted := fakeForge(r.e).Comments(); len(posted) != 1 || posted[0].Number != 42 || posted[0].Body != want {
 		t.Fatalf("posted %+v, want %q", posted, want)
 	}
-	// The comment was acted on, so the pull request now merges.
 	r.looks(jobs.Done)
 }
 
@@ -203,8 +202,6 @@ func TestCommentsThatDoNotCountLeaveThePullRequestToMerge(t *testing.T) {
 	}
 }
 
-// While Jidoka cannot tell whether a comment counts, nothing moves, and a
-// later look acts on it.
 func TestNothingMovesWhileTheForgeCannotSayWhoMayWrite(t *testing.T) {
 	r := newReviewed(t)
 	r.unsure = forge.Classify(forge.Transient, errors.New("bad gateway"))

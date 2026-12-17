@@ -100,7 +100,6 @@ func proxySignInWarning(cfg config.Config) string {
 	return fmt.Sprintf("auth.proxy.header takes the proxy's secret from any address, since server.trusted_proxies is empty and Jidoka listens on %s; if the proxy runs on another machine, add its address to server.trusted_proxies", cfg.Server.Listen)
 }
 
-// proxyClaimIn is the proxy's claim on r, when the proxy made one.
 func proxyClaimIn(r *http.Request) (proxyClaim, bool) {
 	claim, ok := r.Context().Value(proxyClaimKey{}).(proxyClaim)
 	return claim, ok

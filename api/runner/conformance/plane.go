@@ -20,7 +20,6 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// patience is how long a case waits for something a runner must do.
 const patience = 30 * time.Second
 
 // exchangeStream is the stream number of a message that came in an Exchange.
@@ -35,28 +34,24 @@ type plane struct {
 	streams bool
 	server  *httptest.Server
 
-	mu    sync.Mutex
-	queue []runnerv1.RunRequest
-	// calls holds when each call of the runner protocol came.
-	calls   []time.Time
-	got     []received
-	sent    []answered
-	hellos  []runnerv1.Hello
-	live    map[int]*stream
-	opened  int
-	dropped int
-	waiting int
-	given   map[string]bool
-	// warm holds the runs given with warm.
+	mu       sync.Mutex
+	queue    []runnerv1.RunRequest
+	calls    []time.Time
+	got      []received
+	sent     []answered
+	hellos   []runnerv1.Hello
+	live     map[int]*stream
+	opened   int
+	dropped  int
+	waiting  int
+	given    map[string]bool
 	warm     map[string]bool
 	held     map[string]bool
 	invalid  map[string]bool
 	runs     map[string]*runState
 	problems []string
 
-	// rejecting answers every call unauthenticated.
-	rejecting bool
-	// welcomeDelay holds a stream's welcome back for a while.
+	rejecting    bool
 	welcomeDelay time.Duration
 	// onEvents, onCompletion and onHeartbeat script the answers. Each is
 	// called with the plane locked and must not call it. onCompletion's
@@ -66,7 +61,6 @@ type plane struct {
 	onHeartbeat  func(runID string) (cancel bool)
 }
 
-// received is one message from the runner, on a stream or in an Exchange.
 type received struct {
 	at     time.Time
 	stream int
@@ -79,7 +73,6 @@ type answered struct {
 	runnerv1.ControlMessage
 }
 
-// runState is what the plane knows of a run it gave out.
 type runState struct {
 	// stored is the sequence of the last event the plane stored, or claimed
 	// to have stored.
@@ -228,7 +221,6 @@ func (p *plane) slots() int {
 	return p.hellos[len(p.hellos)-1].Slots
 }
 
-// receive records a message from the runner and checks it against the spec.
 func (p *plane) receive(stream int, message runnerv1.RunnerMessage) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -333,7 +325,6 @@ func (p *plane) checkEvents(message runnerv1.Events) {
 	}
 }
 
-// decode reads a batch of events and checks each and their order.
 func decode(batch []json.RawMessage) ([]runnerv1.RunEvent, error) {
 	events := make([]runnerv1.RunEvent, len(batch))
 	for i, raw := range batch {
@@ -357,7 +348,6 @@ func decode(batch []json.RawMessage) ([]runnerv1.RunEvent, error) {
 // states are the ends a completion may report.
 var states = []string{"succeeded", "failed", "cancelled", "timed_out", "waiting"}
 
-// warmOutcomes are how a run with warm may start.
 var warmOutcomes = []runnerv1.WarmOutcome{runnerv1.WarmHit, runnerv1.WarmBuilt, runnerv1.WarmCold}
 
 func (p *plane) checkCompletion(completion runnerv1.Completion) {
@@ -370,8 +360,6 @@ func (p *plane) checkCompletion(completion runnerv1.Completion) {
 	p.run(completion.RunID).completed = true
 }
 
-// answerEvents acks an events message as the case scripts it, and stores
-// what the ack says was stored.
 func (p *plane) answerEvents(message runnerv1.Events) runnerv1.Ack {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -396,8 +384,7 @@ func (p *plane) answerEvents(message runnerv1.Events) runnerv1.Ack {
 	return ack
 }
 
-// answerCompletion acks a completion as the case scripts it, or says to end
-// the stream instead.
+// The bool says to end the stream instead of answering.
 func (p *plane) answerCompletion(completion runnerv1.Completion) (runnerv1.Ack, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -418,7 +405,6 @@ func (p *plane) answerHeartbeat(runID string) bool {
 	return p.onHeartbeat != nil && p.onHeartbeat(runID)
 }
 
-// stream is one stream the plane holds open.
 type stream struct {
 	number int
 	bidi   *connect.BidiStream[runnerv1.RunnerMessage, runnerv1.ControlMessage]
@@ -606,7 +592,6 @@ func (p *plane) exchange(ctx context.Context, request *connect.Request[runnerv1.
 	return connect.NewResponse(&runnerv1.ExchangeResponse{Messages: answers}), nil
 }
 
-// cancel tells the runner on every open stream to stop a run.
 func (p *plane) cancel(runID string) {
 	p.mu.Lock()
 	streams := make([]*stream, 0, len(p.live))
@@ -619,13 +604,11 @@ func (p *plane) cancel(runID string) {
 	}
 }
 
-// await waits up to patience for done.
 func (p *plane) await(what string, done func() bool) {
 	p.t.Helper()
 	p.awaitBy(time.Now().Add(patience), what, done)
 }
 
-// awaitBy waits until deadline for done.
 func (p *plane) awaitBy(deadline time.Time, what string, done func() bool) {
 	p.t.Helper()
 	for !done() {
@@ -636,7 +619,6 @@ func (p *plane) awaitBy(deadline time.Time, what string, done func() bool) {
 	}
 }
 
-// messages returns what the runner sent that match.
 func (p *plane) messages(match func(received) bool) []received {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -649,7 +631,6 @@ func (p *plane) messages(match func(received) bool) []received {
 	return found
 }
 
-// answers returns what the plane sent that match.
 func (p *plane) answers(match func(answered) bool) []answered {
 	p.mu.Lock()
 	defer p.mu.Unlock()

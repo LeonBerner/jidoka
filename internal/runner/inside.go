@@ -23,7 +23,6 @@ const MaxRequestBytes = 16 << 20
 // saved patch and a failure checkpoint, base64 in JSON, besides the rest.
 const MaxResultBytes = 1<<20 + 3*runnerv1.MaxPatchBytes
 
-// ErrOutputLimit says a command a connector ran printed more than the connector reads.
 var ErrOutputLimit = errors.New("sandbox output limit exceeded")
 
 // LimitedWriter takes the first Remaining bytes written to it and refuses every later write, so
@@ -45,7 +44,6 @@ func (w *LimitedWriter) Write(p []byte) (int, error) {
 	return n, err
 }
 
-// ReadRequest decodes the request.json at path, refusing one over MaxRequestBytes.
 func ReadRequest(path string) (runnerv1.RunRequest, error) {
 	file, err := os.Open(path)
 	if err != nil {
@@ -138,7 +136,7 @@ func RunInside(ctx context.Context, request runnerv1.RunRequest, root, home, run
 	return RunSteps(ctx, request, workspace, runtime)
 }
 
-// insideAccess is the run's egress.Access from AccessEnv, or nil without one.
+// insideAccess returns nil when AccessEnv is not set.
 func insideAccess() (*egress.Access, error) {
 	encoded := os.Getenv(AccessEnv)
 	if encoded == "" {

@@ -13,8 +13,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
-// A run records an estimate of what Jidoka put into each agent's context, and
-// Insights adds up the runs: the job's steps and the stats give one number.
 // The implement agent's context holds the shipped router skill at least.
 func TestARunsContextTokensReachInsights(t *testing.T) {
 	s := start(t)

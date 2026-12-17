@@ -25,8 +25,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/tracker"
 )
 
-// fakeTracker is GitHub issues as a poller sees them: the assignments it is
-// given, and the comments it was asked to post. It counts its polls.
 type fakeTracker struct {
 	polls       atomic.Int32
 	assignments []tracker.Assignment
@@ -75,7 +73,6 @@ func TestGitHubIssuesPollerWiringAndValidation(t *testing.T) {
 		GitHubIssues: &config.GitHubIssues{Token: "ghp_test"},
 	}
 
-	// Default repositories inherit all github.repositories.
 	poller, err := githubIssuesPoller(base, testFactory(), nil, &access.Checker{}, intake, intake.Store, io.Discard)
 	if err != nil || poller == nil {
 		t.Fatalf("poller = %v, err = %v", poller, err)
@@ -87,7 +84,6 @@ func TestGitHubIssuesPollerWiringAndValidation(t *testing.T) {
 		t.Fatalf("interval=%s cap=%d", poller.Interval, poller.MaxJobsPerHour)
 	}
 
-	// Explicit subset of github.repositories.
 	with := func(issues config.GitHubIssues) config.Config {
 		changed := base
 		changed.GitHubIssues = &issues
@@ -102,19 +98,16 @@ func TestGitHubIssuesPollerWiringAndValidation(t *testing.T) {
 		t.Fatalf("subset repos = %v", poller.Rules.Repositories)
 	}
 
-	// Repository outside github.repositories is rejected.
 	outside := with(config.GitHubIssues{Token: "ghp_test", Repositories: []string{"owner/unknown"}})
 	if _, err := githubIssuesPoller(outside, testFactory(), nil, &access.Checker{}, intake, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), "must also be listed in github.repositories") {
 		t.Fatalf("outside repo err = %v", err)
 	}
 
-	// Unknown pipeline is rejected.
 	badPipeline := with(config.GitHubIssues{Token: "ghp_test", Pipeline: "nonexistent"})
 	if _, err := githubIssuesPoller(badPipeline, testFactory(), nil, &access.Checker{}, intake, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), "not in the factory") {
 		t.Fatalf("bad pipeline err = %v", err)
 	}
 
-	// Missing credentials without app or GH_TOKEN is rejected.
 	t.Setenv(config.GitHubTokenEnv, "")
 	t.Setenv("GITHUB_TOKEN", "")
 	noCreds := with(config.GitHubIssues{})
@@ -122,7 +115,6 @@ func TestGitHubIssuesPollerWiringAndValidation(t *testing.T) {
 		t.Fatalf("missing creds err = %v", err)
 	}
 
-	// GitHub App provides TokenFor without needing GH_TOKEN.
 	appCfg := appConfig(t, "")
 	appCfg.GitHub.Repositories = []string{"owner/alpha"}
 	appCfg.GitHubIssues = &config.GitHubIssues{}
@@ -194,7 +186,6 @@ func TestReloadGitHubIssuesEnableUpdateDisableAndRejectInvalid(t *testing.T) {
 	t.Setenv(config.GitHubTokenEnv, "ghp_reload_token")
 	rf := newReloadFixture(t)
 
-	// 1. Enable github_issues via reload.
 	rf.writeConfig(t, `github:
   handle: jidoka-bot
   repositories:
@@ -216,7 +207,6 @@ func TestReloadGitHubIssuesEnableUpdateDisableAndRejectInvalid(t *testing.T) {
 		t.Fatalf("reloaded githubIssues poller = %+v", poller)
 	}
 
-	// 2. Update github_issues settings via reload.
 	rf.writeConfig(t, `github:
   handle: jidoka-bot
   repositories:
@@ -241,7 +231,6 @@ func TestReloadGitHubIssuesEnableUpdateDisableAndRejectInvalid(t *testing.T) {
 		t.Fatalf("updated githubIssues poller = %+v", poller)
 	}
 
-	// 3. Invalid github_issues config rejects reload and preserves previous poller.
 	rf.writeConfig(t, `github_issues:
   pipeline: missing-pipeline
 `)
@@ -253,7 +242,6 @@ func TestReloadGitHubIssuesEnableUpdateDisableAndRejectInvalid(t *testing.T) {
 		t.Fatal("failed reload altered active githubIssues poller")
 	}
 
-	// 4. Disable github_issues via reload.
 	rf.writeConfig(t)
 	status, res, errMsg = rf.postReload(t, rf.token)
 	if status != http.StatusOK {
@@ -387,7 +375,6 @@ func TestReloadFactoryPipelinesUpdatesTrackerLabelRoutingLive(t *testing.T) {
 	t.Setenv(config.GitHubTokenEnv, "ghp_reload_token")
 	rf := newReloadFixture(t)
 
-	// Enable github_issues in config.yaml (with only default pipeline in factory).
 	rf.writeConfig(t, `github_issues: {}
 `)
 	if status, _, errMsg := rf.postReload(t, rf.token); status != http.StatusOK {
@@ -414,7 +401,6 @@ func TestReloadFactoryPipelinesUpdatesTrackerLabelRoutingLive(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// 1. Before adding spec-and-build to factory, an issue carrying pipeline:spec-and-build is rejected.
 	t1 := time.Now().UTC().Add(time.Minute)
 	recorder.assignments = []tracker.Assignment{{
 		Key:        "github:owner/alpha#1",
@@ -440,7 +426,6 @@ func TestReloadFactoryPipelinesUpdatesTrackerLabelRoutingLive(t *testing.T) {
 		t.Fatalf("comments before reload = %q", comments)
 	}
 
-	// 2. Add spec-and-build.yaml to the factory and run live reload (without changing config.yaml).
 	writeFile(t, filepath.Join(rf.factoryDir, "pipelines", "spec-and-build.yaml"), `description: Spec and build pipeline.
 steps:
   - name: work
@@ -465,7 +450,6 @@ steps:
 		t.Fatalf("jobs after adding pipeline = (%+v, %v), want 1 with spec-and-build", listed, err)
 	}
 
-	// 3. Reload spec-and-build to declare a required input -> new issue carrying pipeline:spec-and-build is rejected.
 	writeFile(t, filepath.Join(rf.factoryDir, "pipelines", "spec-and-build.yaml"), `description: Spec and build requiring input.
 inputs:
   environment:

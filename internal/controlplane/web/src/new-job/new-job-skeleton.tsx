@@ -8,9 +8,6 @@ function FieldSkeleton({ label, children }: { label: string; children?: ReactNod
   </div>;
 }
 
-// NewJobSkeleton holds the form's place while its choices load, in the form's
-// own shape: repository and branch, pipeline and what it runs, the prompt,
-// the overrides, then Start job.
 export function NewJobSkeleton() {
   return <div data-new-job-skeleton role="status" aria-busy="true" className="flex w-full max-w-(--size-form) flex-col gap-6">
     <span className="sr-only">Loading pipelines</span>

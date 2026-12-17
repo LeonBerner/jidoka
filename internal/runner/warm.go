@@ -22,14 +22,12 @@ import (
 )
 
 const (
-	// warmMetaFile is what a warm workspace records of its build.
 	warmMetaFile = "warm.json"
 	// warmBuildPrefix and warmTrashPrefix name a build under way and a warm
 	// workspace being removed. Neither is ever copied into a run.
 	warmBuildPrefix = ".build-"
 	warmTrashPrefix = ".trash-"
-	// warmLockPoll is how often a wait for a lock looks again.
-	warmLockPoll = 50 * time.Millisecond
+	warmLockPoll    = 50 * time.Millisecond
 )
 
 // WarmStore keeps a runner's warm workspaces in
@@ -73,7 +71,6 @@ func OpenWarmStore(dataDirectory, scope string, environment []string) (*WarmStor
 // url. Tests stand a local Git remote in for a forge with it.
 func (s *WarmStore) CloneFrom(url, remote string) { s.cloner.CloneFrom(url, remote) }
 
-// Directory is where the store keeps its warm workspaces.
 func (s *WarmStore) Directory() string { return s.root }
 
 // Size is how many bytes the files of the store take, before the file
@@ -96,7 +93,6 @@ func (s *WarmStore) Size() (int64, error) {
 	return size, err
 }
 
-// WarmBuild is what a runner kind gives a build of a warm workspace.
 type WarmBuild struct {
 	// Token clones the run's repository: the placeholder that Access has the
 	// egress proxy fill in.
@@ -115,11 +111,9 @@ type WarmBuild struct {
 	Setup func(ctx context.Context, root string, setup runnerv1.RunRequest) RunResult
 }
 
-// WarmStart is how a run whose request had Warm started.
 type WarmStart struct {
 	Outcome runnerv1.WarmOutcome
-	// Key names the warm workspace.
-	Key string
+	Key     string
 	// Branch and Commit are what its clone was built at, when it has one.
 	Branch, Commit string
 	// Took is how long a build for this run took.
@@ -423,7 +417,6 @@ func lockDirectory(ctx context.Context, directory string, how int) (*os.File, er
 	}
 }
 
-// tryLockDirectory flocks directory if no one holds a lock that excludes it.
 func tryLockDirectory(directory string, how int) (*os.File, bool) {
 	held, ok, _ := lockNow(directory, how)
 	return held, ok

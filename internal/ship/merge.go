@@ -15,52 +15,40 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
-// ErrHeadMoved holds a pull request whose head is not the commit the review
-// and merge gate judged, such as one pushed while they ran.
 var ErrHeadMoved = errors.New("the pull request's head is not the commit the merge gate judged")
 
-// ErrNoHandoff is jidoka merge run where the runner gave it no way to hand
-// the pull request over: in a step whose command is more than jidoka merge.
 var ErrNoHandoff = errors.New("jidoka merge can hand a pull request over only as a step's whole command")
 
-// MergeOptions configures the merge step.
 type MergeOptions struct {
-	// Control is the control directory, where review.json, merge-gate.json,
-	// verify.json and result.md live.
+	// Control is the control directory.
 	Control string
 	// Handoff is where the step hands the pull request to the runner, which
 	// passes it to the control plane: the descriptor runnerv1.HandoffFDEnv
 	// names.
 	Handoff io.Writer
-	// Branch is the job's branch, whose pull request is merged.
-	Branch string
-	// AutoMerge is JIDOKA_AUTO_MERGE: false leaves every pull request open.
+	Branch  string
+	// AutoMerge is JIDOKA_AUTO_MERGE.
 	AutoMerge bool
 	// WithoutReview merges with no review.json, for pipelines with no review
 	// step. Otherwise a missing review leaves the pull request open.
 	WithoutReview bool
 	// RequireGate requires a valid merge-gate.json before auto-merging. When
-	// false, a missing merge-gate.json is ignored for pipelines without a gate,
-	// while a present merge-gate.json is always validated and enforced.
+	// false, a missing one is ignored, while a present one is still enforced.
 	RequireGate bool
 	// Head is the commit the workspace has checked out, which the review
 	// and merge gate judged. A pull request whose head is another commit
 	// stays open. Empty skips the check.
-	Head string
-	// Forge and Repo are the job's repository and the forge it lives on.
+	Head  string
 	Forge forge.Step
 	Repo  forge.RepoRef
 	Log   io.Writer
 }
 
 // Merge hands the job's pull request to the control plane, which waits for its
-// checks and merges it when auto-merge is on, the review accepted the change
-// and every check passed. The step hands what it found to the runner and ends
-// at once, so the runner's slot is free while CI runs. result.md says whether
-// the pull request will merge or stays open, and why.
-//
-// A pull request that a person already merged or closed is recorded and not
-// handed over. With no pull request, the step does nothing.
+// checks and merges it. The step ends at once, so the runner's slot is free
+// while CI runs. result.md says whether the pull request will merge or stays
+// open, and why. One that a person already merged or closed is recorded and not
+// handed over.
 func Merge(ctx context.Context, options MergeOptions) error {
 	if options.Log == nil {
 		options.Log = io.Discard
@@ -117,10 +105,8 @@ func Merge(ctx context.Context, options MergeOptions) error {
 	return writeResult(options.Control, "Merges once its checks pass: "+pr.URL)
 }
 
-// shipRequest is what the step found: the review's verdict, the merge gate's
-// judgment when present, or why the pull request must stay open. When the
-// pipeline ran jidoka verify, every formal check must have passed at the
-// workspace's head.
+// When the pipeline ran jidoka verify, every formal check must have passed at
+// the workspace's head.
 func shipRequest(options MergeOptions) (runnerv1.Ship, Gate, bool) {
 	request := runnerv1.Ship{WithoutReview: options.WithoutReview}
 	if !options.AutoMerge {
@@ -171,10 +157,9 @@ func shipRequest(options MergeOptions) (runnerv1.Ship, Gate, bool) {
 	}
 }
 
-// Blocker says why a pull request must stay open, or "" when it may merge
-// once its checks pass. It needs auto-merge on and an accepted review, or no
-// review at all in a pipeline without one. The control plane asks it again with
-// its own github.auto_merge, so no step can merge what the settings forbid.
+// Blocker says why a pull request must stay open, or "" when it may merge once
+// its checks pass. The control plane asks it again with its own
+// github.auto_merge, so no step can merge what the settings forbid.
 func Blocker(autoMerge bool, request runnerv1.Ship) string {
 	if !autoMerge {
 		return "auto-merge is off"
@@ -207,9 +192,8 @@ func writeResult(control, text string) error {
 	return os.WriteFile(filepath.Join(control, "result.md"), []byte(text+"\n"), 0o600)
 }
 
-// applyGateLabel attaches the current merge-gate outcome label to the pull
-// request on a best-effort basis, creating the label if it does not yet exist
-// and removing any stale merge-gate outcome labels from earlier runs.
+// applyGateLabel is best effort. It removes stale merge-gate labels from
+// earlier runs.
 func applyGateLabel(ctx context.Context, options MergeOptions, pr *forge.BranchPR, gate Gate, willAutoMerge bool) {
 	name, color, description := GateLabel(gate, willAutoMerge, options.AutoMerge)
 	if !slices.Contains(pr.Labels, name) {

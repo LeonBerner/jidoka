@@ -13,7 +13,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/tracker"
 )
 
-// maxReason bounds the failure reason or result Jidoka writes on an issue.
 const maxReason = 500
 
 // sendTracker tells a job's issue tracker one milestone. The row's key goes to the tracker
@@ -67,8 +66,6 @@ func (e *Engine) trackerFor(message jobstore.TrackerMessage) (tracker.Tracker, e
 	return nil, fmt.Errorf("no %s tracker is configured for issue %s", message.Source, message.Issue)
 }
 
-// clip bounds text Jidoka writes on an issue, with its secrets masked, or
-// gives fallback if empty.
 func clip(text, fallback string) string {
 	// The runner masks what it knows. A token of a known shape that reached
 	// the text some other way is masked here, since the issue may be public.
@@ -82,9 +79,8 @@ func clip(text, fallback string) string {
 	return text
 }
 
-// gateComment builds the comment posted to a tracker when a job pauses at an
-// approval gate. Only the static gate message and job link are included; gate
-// details are never posted to external trackers.
+// Only the static gate message and job link go in the comment; gate details are never posted to
+// external trackers.
 func gateComment(jobID, message, publicURL string) string {
 	msg := clip(message, "Approval required.")
 	if base := strings.TrimRight(strings.TrimSpace(publicURL), "/"); base != "" {

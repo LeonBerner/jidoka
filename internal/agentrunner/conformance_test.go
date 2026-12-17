@@ -103,7 +103,6 @@ func setUpFixtures() (string, error) {
 	return directory, nil
 }
 
-// fakeBin is the directory on PATH that holds the fake kubectl and docker.
 var fakeBin string
 
 // runnerType builds a runner's executor on data, and returns it with the
@@ -285,7 +284,6 @@ func runFakeDocker(state string, args []string) int {
 			}
 		}
 	}
-	// Remaining args: <image> [cmd...]
 	if i >= len(args) {
 		return fail("fake docker: missing image")
 	}
@@ -483,7 +481,6 @@ func conformanceRequest(steps ...runnerv1.Step) runnerv1.RunRequest {
 	}
 }
 
-// cloneStep clones the fixture remote. Real pipelines clone from GitHub.
 func cloneStep(remote string) runnerv1.Step {
 	return runnerv1.Step{Name: "checkout", Run: fmt.Sprintf("git clone --quiet %q . && git switch --quiet -c \"$JIDOKA_BRANCH\"", remote)}
 }
@@ -516,8 +513,6 @@ func eachRunner(t *testing.T, cases ...conformanceCase) {
 // placeholder is all a step sees of a credential its runner keeps.
 var placeholder = regexp.MustCompile(`^jidoka-placeholder-[0-9a-f]{32}$`)
 
-// keepsTheToken reports whether executor keeps the forge token from its
-// steps.
 func keepsTheToken(executor Executor) bool {
 	switch executor.(type) {
 	case *Local, *Docker:
@@ -813,7 +808,6 @@ func TestConformance(t *testing.T) {
 	)
 }
 
-// readFileOrEmpty is the file at path, or empty when it cannot be read.
 func readFileOrEmpty(path string) string {
 	body, _ := os.ReadFile(path)
 	return string(body)
@@ -843,7 +837,6 @@ func spooled(t *testing.T, path string) []runnerv1.RunEvent {
 	return events
 }
 
-// output64 is the output a process.output event carries, or empty.
 func output64(event runnerv1.RunEvent) string {
 	if event.Type != "process.output" || event.Encoding != "base64" {
 		return ""

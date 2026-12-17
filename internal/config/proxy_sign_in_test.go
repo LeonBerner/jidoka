@@ -6,10 +6,6 @@ import (
 	"testing"
 )
 
-// auth.proxy names the header the proxy puts the person in and what it names
-// them by, from the file or the environment. Both are needed, and github-id
-// is refused with a header that holds a login. The secret comes only from the
-// environment, and the control plane needs it and a trusted proxy to start.
 func TestProxySignInIsSetFromTheFileOrTheEnvironment(t *testing.T) {
 	secret := strings.Repeat("s", MinProxySecretLength)
 	t.Setenv(ProxySecretEnv, secret)
@@ -80,8 +76,6 @@ func TestProxySignInIsSetFromTheFileOrTheEnvironment(t *testing.T) {
 	}
 }
 
-// A value of the proxy's header names a member only in the form its match
-// takes: a GitHub user ID as its number, an email as one address.
 func TestAProxyHeaderValueNamesAMemberOnlyInItsForm(t *testing.T) {
 	for _, tc := range []struct {
 		match ProxyMatch

@@ -11,7 +11,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
-// listedEvals is how many evals Evals lists.
 const listedEvals = 20
 
 // Holdout is what an eval job's held-out tests did: the tests the job it
@@ -40,32 +39,25 @@ type EvalJob struct {
 	Cost *float64 `json:"cost,omitempty"`
 	// RunTime is how long its runs ran, up to now for one still running. It is
 	// nil when none started.
-	RunTime *time.Duration `json:"run_time,omitempty"`
-	// MergeGateAllows says the merge gate would let Jidoka merge the job's pull
-	// request on its own.
-	MergeGateAllows bool `json:"merge_gate_allows"`
+	RunTime         *time.Duration `json:"run_time,omitempty"`
+	MergeGateAllows bool           `json:"merge_gate_allows"`
 	// Change is what its branch held beyond the commit it started from, as its
 	// newest run that measured it found. It is nil when no run measured one.
-	Change *runnerv1.Change `json:"change,omitempty"`
-	// Holdout is what its held-out tests did.
-	Holdout Holdout `json:"holdout,omitempty"`
+	Change  *runnerv1.Change `json:"change,omitempty"`
+	Holdout Holdout          `json:"holdout,omitempty"`
 }
 
-// EvalRow is a past job beside an eval job that replayed it, and Trial which
-// of the job's replays in the eval it is, from 1.
+// Trial is which of the job's replays in the eval this is, from 1.
 type EvalRow struct {
 	Original EvalJob `json:"original"`
 	Eval     EvalJob `json:"eval"`
 	Trial    int     `json:"trial"`
 }
 
-// EvalTotals adds up one side of an eval.
 type EvalTotals struct {
-	// Jobs counts the jobs it adds up.
 	Jobs int `json:"jobs"`
 	// Succeeded counts the jobs that are done or have a pull request ready.
-	Succeeded int `json:"succeeded"`
-	// MergeGateAllows counts the jobs the merge gate would let Jidoka merge.
+	Succeeded       int `json:"succeeded"`
 	MergeGateAllows int `json:"merge_gate_allows"`
 	// MedianRunTime is nil when no job ran.
 	MedianRunTime *time.Duration `json:"median_run_time,omitempty"`
@@ -98,8 +90,7 @@ type EvalReport struct {
 	Rows      []EvalRow  `json:"rows"`
 }
 
-// Eval reports on the eval whose candidate snapshot is hash. An eval with no
-// jobs has no rows.
+// An eval with no jobs has no rows.
 func (in *Insights) Eval(ctx context.Context, hash string) (EvalReport, error) {
 	reports, err := in.evals(ctx, []string{hash})
 	if err != nil {
@@ -108,7 +99,7 @@ func (in *Insights) Eval(ctx context.Context, hash string) (EvalReport, error) {
 	return reports[0], nil
 }
 
-// Evals reports on the newest evals, newest first.
+// Evals come newest first.
 func (in *Insights) Evals(ctx context.Context) ([]EvalReport, error) {
 	hashes, err := in.jobs.Evals(ctx, listedEvals)
 	if err != nil {
@@ -117,8 +108,7 @@ func (in *Insights) Evals(ctx context.Context) ([]EvalReport, error) {
 	return in.evals(ctx, hashes)
 }
 
-// evals reports on the eval of each of hashes, in their order, reading the
-// jobs of all of them at once.
+// evals keeps the order of hashes, and reads the jobs of all of them at once.
 func (in *Insights) evals(ctx context.Context, hashes []string) ([]EvalReport, error) {
 	replays, err := in.jobs.EvalJobs(ctx, hashes...)
 	if err != nil {
@@ -164,8 +154,7 @@ func (r *EvalReport) groupByJob() {
 	})
 }
 
-// evalJobs says what each of ids did in its first turn. A deleted job has no
-// state and did nothing.
+// A deleted job has no state and did nothing.
 func (in *Insights) evalJobs(ctx context.Context, ids []string) (map[string]EvalJob, error) {
 	facts, err := in.jobs.FactsOf(ctx, ids, "")
 	if err != nil {

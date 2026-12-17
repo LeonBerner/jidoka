@@ -8,7 +8,6 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 )
 
-// protoEnum is what every generated enum type offers.
 type protoEnum interface {
 	~int32
 	Descriptor() protoreflect.EnumDescriptor

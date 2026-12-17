@@ -54,7 +54,6 @@ func newDurableDatabase(t *testing.T) durableDatabase {
 	return found
 }
 
-// engine opens an engine on the database, as a control plane process would.
 func (d durableDatabase) engine(t *testing.T) *Engine {
 	t.Helper()
 	db, err := database.Open(d.path)
@@ -86,7 +85,6 @@ func (d durableDatabase) engine(t *testing.T) *Engine {
 	})
 }
 
-// durable opens the durable orchestrator of e on the database.
 func (d durableDatabase) durable(t *testing.T, e *Engine) *Durable {
 	t.Helper()
 	durable, err := newDurable(e, d.path, d.schema)
@@ -105,7 +103,6 @@ func gatedPipeline(name string, timeout time.Duration) factory.Pipeline {
 	}}
 }
 
-// lead runs d as the leader until the returned stop is called or the test ends.
 func lead(t *testing.T, d *Durable) (stop func()) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
@@ -125,7 +122,6 @@ func startDurableJob(t *testing.T, d *Durable, pipeline string) jobstore.Job {
 	return job
 }
 
-// within waits until condition holds, for at most a minute.
 func within(t *testing.T, what string, condition func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(time.Minute)
@@ -137,7 +133,6 @@ func within(t *testing.T, what string, condition func() bool) {
 	}
 }
 
-// claim waits until a runner is given the run the orchestrator queued.
 func claim(t *testing.T, e *Engine) *runnerv1.RunRequest {
 	t.Helper()
 	var request *runnerv1.RunRequest
@@ -148,8 +143,6 @@ func claim(t *testing.T, e *Engine) *runnerv1.RunRequest {
 	return request
 }
 
-// handsOver ends the job's run that opens its pull request, then the merge
-// gate run its workflow queues next, with completion.
 func handsOver(t *testing.T, e *Engine, completion runnerv1.Completion) {
 	t.Helper()
 	complete(t, e, claim(t, e).RunID, succeed(runnerv1.OutcomeNoChange, "Opened a pull request."))
@@ -202,7 +195,7 @@ func waitsAtTheGate(t *testing.T, d *Durable, jobID string) {
 	})
 }
 
-// workflowsOf lists the workflows a job had, which share its ID as a prefix.
+// A job's workflows share its ID as a prefix.
 func workflowsOf(t *testing.T, d *Durable, jobID string) []dbos.WorkflowStatus {
 	t.Helper()
 	listed, err := dbos.ListWorkflows(d.client, dbos.WithFilterWorkflowIDPrefix(jobID+"-"))
@@ -212,7 +205,6 @@ func workflowsOf(t *testing.T, d *Durable, jobID string) []dbos.WorkflowStatus {
 	return listed
 }
 
-// ends waits until the job's workflows have all ended.
 func ends(t *testing.T, d *Durable, jobID string) {
 	t.Helper()
 	within(t, "the job's workflow to end", func() bool {
@@ -225,7 +217,6 @@ func ends(t *testing.T, d *Durable, jobID string) {
 	})
 }
 
-// eventsOf counts the job's events of each type.
 func eventsOf(t *testing.T, e *Engine, jobID string) map[eventsv1.Type]int {
 	t.Helper()
 	records, err := e.Store.Events(t.Context(), jobID)
@@ -375,8 +366,6 @@ func waitsForARunner(t *testing.T, d *Durable, jobID string) {
 	})
 }
 
-// A pull request handed over to the control plane merges once its checks pass,
-// while the job's workflow waits between looks.
 func TestADurableJobWaitsForItsChecksAndMerges(t *testing.T) {
 	db := newDurableDatabase(t)
 	e := db.engine(t)
@@ -484,8 +473,6 @@ func TestANewLeaderRecoversTheWorkflowsOfTheLast(t *testing.T) {
 	}
 }
 
-// A failed run is retried once its backoff has passed, and not before, and
-// the job fails when its retry fails too.
 func TestADurableJobRetriesAFailedRunAfterItsBackoff(t *testing.T) {
 	db := newDurableDatabase(t)
 	e := db.engine(t)
@@ -509,7 +496,6 @@ func TestADurableJobRetriesAFailedRunAfterItsBackoff(t *testing.T) {
 	}
 }
 
-// A job whose runner is lost runs three times in all, as its pipeline says.
 func TestADurableJobStopsWhenItsRunnerIsLostOnceTooOften(t *testing.T) {
 	db := newDurableDatabase(t)
 	e := db.engine(t)

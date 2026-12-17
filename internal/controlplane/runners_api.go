@@ -16,7 +16,6 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// runnerAPI serves jidoka.v1.RunnerService.
 type runnerAPI struct{ server *Server }
 
 func (a runnerAPI) ListRunners(ctx context.Context, _ *connect.Request[jidokav1.ListRunnersRequest]) (*connect.Response[jidokav1.ListRunnersResponse], error) {
@@ -102,7 +101,7 @@ func queueMessage(queue runstore.Queue) *jidokav1.RunQueue {
 	return message
 }
 
-// timestamp is a time as the contract sends it. A zero time is unset.
+// A zero time is unset.
 func timestamp(at time.Time) *timestamppb.Timestamp {
 	if at.IsZero() {
 		return nil

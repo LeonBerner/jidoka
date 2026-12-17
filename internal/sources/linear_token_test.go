@@ -43,8 +43,6 @@ func (f *fakeTokens) count() int {
 	return f.grants
 }
 
-// credentialPolling is a poll against fake Linear, with its token from the
-// client credentials.
 func credentialPolling(t *testing.T) (*polling, *fakeTokens, *LinearCredentials, *time.Time) {
 	t.Helper()
 	p := newPolling(t)
@@ -112,7 +110,6 @@ func TestARejectedTokenIsRenewedOnceAndTheCallRetried(t *testing.T) {
 	if tokens.count() != 2 || p.linear.auth != "Bearer lin_oauth_2" {
 		t.Fatalf("grants = %d, authorization = %q", tokens.count(), p.linear.auth)
 	}
-	// The rejected query was sent again with the new token.
 	if p.linear.queries[asked] != p.linear.queries[asked+1] {
 		t.Fatalf("the rejected query was not retried: %q", p.linear.queries[asked:])
 	}

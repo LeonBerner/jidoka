@@ -19,9 +19,6 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// stepForge is the forge of the job's repository, $JIDOKA_REPO, chosen by
-// $JIDOKA_FORGE_KIND and reached with the step's token: on Forgejo, at the
-// API root in $JIDOKA_FORGE_API_URL.
 func stepForge(command string) (forge.Step, forge.RepoRef, error) {
 	text := os.Getenv("JIDOKA_REPO")
 	if text == "" {
@@ -157,8 +154,6 @@ func endAt(ctx context.Context, base, baseBranch, jobBranch string) error {
 	return nil
 }
 
-// holdsCloneOf reports whether directory is the top of a clone whose origin
-// is repo.
 func holdsCloneOf(command *cobra.Command, directory string, repo forge.RepoRef) bool {
 	var top, origin strings.Builder
 	if _, err := runGit(command.Context(), &top, "rev-parse", "--show-toplevel"); err != nil {
@@ -175,8 +170,6 @@ func holdsCloneOf(command *cobra.Command, directory string, repo forge.RepoRef) 
 	return err == nil && cloned == repo
 }
 
-// fetchAndSwitch fetches every branch from origin and moves the branch the
-// clone is on to origin's.
 func fetchAndSwitch(command *cobra.Command) error {
 	var branch strings.Builder
 	if _, err := runGit(command.Context(), &branch, "symbolic-ref", "--quiet", "--short", "HEAD"); err != nil {
@@ -191,8 +184,6 @@ func fetchAndSwitch(command *cobra.Command) error {
 	return nil
 }
 
-// newPRCommand holds jidoka pr open, which opens the pull request for the
-// current branch, or updates the one already open, and prints its URL.
 func newPRCommand(options *commandOptions) *cobra.Command {
 	pr := &cobra.Command{
 		Use:   "pr",
@@ -274,9 +265,8 @@ func readBody(path string, options *commandOptions) (string, error) {
 	return string(body), err
 }
 
-// originDefaultBranch is the default branch of the repository the workspace
-// was cloned from, which a clone records as origin/HEAD, or empty when it is
-// not known.
+// A clone records the repository's default branch as origin/HEAD.
+// originDefaultBranch is empty when it is not known.
 func originDefaultBranch(command *cobra.Command) string {
 	var stdout strings.Builder
 	if _, err := runGit(command.Context(), &stdout, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"); err != nil {

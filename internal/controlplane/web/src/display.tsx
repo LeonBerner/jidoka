@@ -2,8 +2,6 @@ import { useEffect, useState } from "react";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { timestampMillis } from "@/lib/timestamp";
 
-// useNow is the time, updated every second while active, so an elapsed time
-// counts up on screen.
 export function useNow(active: boolean): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -15,8 +13,7 @@ export function useNow(active: boolean): number {
   return now;
 }
 
-// relativeTime is how long ago a time was: an API timestamp, a Date or an
-// RFC 3339 string. A time that is missing or unreadable reads "Never".
+// A string is RFC 3339. A time that is missing or unreadable reads "Never".
 export function relativeTime(value: Timestamp | Date | string | undefined, now = Date.now()): string {
   const time = value === undefined ? Number.NaN
     : typeof value === "string" ? Date.parse(value)

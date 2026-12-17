@@ -7,8 +7,6 @@ import (
 	"testing"
 )
 
-// server.trusted_proxies takes addresses and CIDRs, IPv4 and IPv6, and an
-// empty list, which trusts no sender.
 func TestTrustedProxiesAreAddressesAndCIDRs(t *testing.T) {
 	loaded, err := LoadConfig(writeTempConfig(t, `server:
   trusted_proxies: [127.0.0.1, 10.0.0.0/8, "::1", "fd00::/8", "::ffff:192.0.2.1", 172.17.0.1/16]
@@ -48,10 +46,7 @@ func TestTrustedProxiesAreAddressesAndCIDRs(t *testing.T) {
 	}
 }
 
-// A public range wider than a /16 of IPv4 or a /32 of IPv6 is refused: no
-// proxy needs one, and everyone in it could name any address. Two halves that
-// together trust every sender are refused like the whole. A private, shared,
-// loopback or link-local range may be as wide as it is.
+// Two halves that together trust every sender are refused like the whole.
 func TestTrustedProxiesRefuseAWidePublicRange(t *testing.T) {
 	for _, tc := range []struct{ list, refused string }{
 		{"[0.0.0.0/0]", "0.0.0.0/0"},
@@ -79,9 +74,7 @@ func TestTrustedProxiesRefuseAWidePublicRange(t *testing.T) {
 	}
 }
 
-// An IPv4 range written as IPv6 is read as IPv4, so it matches the IPv4
-// senders it names. One wider than the IPv4 addresses written as IPv6 is
-// refused.
+// A range wider than the IPv4 addresses written as IPv6 is refused.
 func TestTrustedProxiesReadAnIPv4RangeWrittenAsIPv6AsIPv4(t *testing.T) {
 	loaded, err := LoadConfig(writeTempConfig(t, "server:\n  trusted_proxies: [\"::ffff:10.0.0.0/104\", \"::ffff:192.0.2.0/120\"]\n"))
 	if err != nil {
@@ -108,8 +101,7 @@ func TestTrustedProxiesReadAnIPv4RangeWrittenAsIPv6AsIPv4(t *testing.T) {
 }
 
 // Behind NAT64 or SIIT every IPv4 client appears inside 64:ff9b::/96 or
-// 64:ff9b:1::/48, so a range there is read as the IPv4 range it carries, and
-// is held to the IPv4 limit. A sender there is the IPv4 address it carries.
+// 64:ff9b:1::/48, so a range there is held to the IPv4 limit.
 func TestTrustedProxiesReadANAT64RangeAsTheIPv4RangeItCarries(t *testing.T) {
 	loaded, err := LoadConfig(writeTempConfig(t, "server:\n  trusted_proxies: [\"64:ff9b::c000:200/120\", \"64:ff9b:1::a00:0/104\", \"64:ff9b::c633:6407\"]\n"))
 	if err != nil {
@@ -141,8 +133,6 @@ func TestTrustedProxiesReadANAT64RangeAsTheIPv4RangeItCarries(t *testing.T) {
 	}
 }
 
-// JIDOKA_TRUSTED_PROXIES is a comma-separated list in place of
-// server.trusted_proxies, checked the same way.
 func TestTheEnvironmentNamesTheTrustedProxies(t *testing.T) {
 	path := writeTempConfig(t, "server:\n  trusted_proxies: [10.0.0.1]\n")
 	t.Setenv(TrustedProxiesEnv, "172.17.0.1, fd00::/8")

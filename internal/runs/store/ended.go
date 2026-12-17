@@ -11,12 +11,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs/store/internal/sqlitedb"
 )
 
-// The reads in this file serve the insights module, which counts what runs
-// used and how they ended across every job. Each answers about the run tables
-// alone and leaves the jobs to the module that owns them.
-
-// EndedRun is a run that ended, with what it used and the stages in it that
-// ran an agent.
 type EndedRun struct {
 	ID      string
 	JobID   string
@@ -37,7 +31,6 @@ type EndedRun struct {
 	AgentStages []AgentStage
 }
 
-// AgentStage is a stage of an ended run that ran an agent.
 type AgentStage struct {
 	Name           string
 	State          runs.State
@@ -50,8 +43,7 @@ type AgentStage struct {
 	Agents []runnerv1.Agent
 }
 
-// Ended returns the runs that ended at or after since, oldest first. A run
-// that has not ended is not in it.
+// Ended returns the runs that ended at or after since, oldest first.
 func (s *Store) Ended(ctx context.Context, since time.Time) ([]EndedRun, error) {
 	rows, err := s.pool.ListEndedRuns(ctx, stamp(since))
 	if err != nil {
@@ -108,15 +100,13 @@ func (s *Store) Ended(ctx context.Context, since time.Time) ([]EndedRun, error) 
 	return ended, nil
 }
 
-// Totals is what the runs of one job used, added up.
 type Totals struct {
 	Tokens int64
 	// Cost is nil when no run reported one.
 	Cost *float64
 }
 
-// TotalsByJob adds up the tokens and cost of every run of each of jobIDs, as
-// the runs reported them. A job with no run is left out.
+// TotalsByJob counts what the runs reported. A job with no run is left out.
 func (s *Store) TotalsByJob(ctx context.Context, jobIDs []string) (map[string]Totals, error) {
 	wanted, err := names(jobIDs)
 	if err != nil {
@@ -137,7 +127,6 @@ func (s *Store) TotalsByJob(ctx context.Context, jobIDs []string) (map[string]To
 	return totals, nil
 }
 
-// JobChange is what the runs of one job measured of its branch.
 type JobChange struct {
 	// FirstBaseSHA is the base the job's oldest measured run found: the merge
 	// base of its branch and the base branch, or the job's own base commit,
@@ -147,8 +136,7 @@ type JobChange struct {
 	Latest runnerv1.Change
 }
 
-// ChangesByJob returns what the runs of each of jobIDs measured. A job none of
-// whose runs measured a change is left out.
+// A job none of whose runs measured a change is left out.
 func (s *Store) ChangesByJob(ctx context.Context, jobIDs []string) (map[string]JobChange, error) {
 	wanted, err := names(jobIDs)
 	if err != nil {
@@ -170,8 +158,6 @@ func (s *Store) ChangesByJob(ctx context.Context, jobIDs []string) (map[string]J
 	return changes, nil
 }
 
-// StartedRun is a run of a job that started: how long it ran, and what it
-// reported it used.
 type StartedRun struct {
 	ID string
 	// Ran is how long it ran: from its start to its end, or to now while it

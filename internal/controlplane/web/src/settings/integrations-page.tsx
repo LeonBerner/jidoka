@@ -14,17 +14,14 @@ import { useSetup } from "./use-setup";
 
 const card = "flex min-w-0 flex-col gap-3 rounded-container border border-border-subtle bg-background-surface p-4";
 
-// Standing is how an integration stands, as a badge: connected and a problem
-// are states, and one that is not set up is neutral, since nothing is wrong.
+// Connected and a problem are states, and an integration that is not set up is
+// neutral, since nothing is wrong.
 function Standing({ state }: { state: IntegrationState }) {
   if (state === "connected") return <StatusBadge state="done">Connected</StatusBadge>;
   if (state === "problem") return <StatusBadge state="attention">Needs you</StatusBadge>;
   return <Badge>Not set up</Badge>;
 }
 
-// IntegrationCard is one integration: its initial, name and kind, how it
-// stands, what it does and what Jidoka found, then Manage, or Turn on when it
-// is not set up. A guide opens in a new tab.
 function IntegrationCard({ integration }: { integration: Integration }) {
   const { name, kind, does, state, detail, href } = integration;
   const external = href.startsWith("https://");
@@ -70,9 +67,6 @@ function IntegrationsSkeleton() {
   </div>;
 }
 
-// IntegrationsPage is a card per integration: where jobs come from, where
-// pull requests go, and what else Jidoka talks to. It reads the setup checks
-// and the tokens, which say how each stands.
 export function IntegrationsPage() {
   const { setup, loadError, refreshing, retrying, retry } = useSetup();
   const tokens = useQuery(TokenService.method.listTokens, {}, { select: reply => reply.tokens });

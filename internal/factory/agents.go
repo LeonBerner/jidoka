@@ -33,7 +33,6 @@ func (f *Factory) Needs(pipeline Pipeline) []string {
 
 var agentCall = regexp.MustCompile(`jidoka\s+agent\s+([A-Za-z0-9][A-Za-z0-9_-]*)`)
 
-// StepScript is one file from factory/scripts/ referenced by a step's command.
 type StepScript struct {
 	Path    string `json:"path"`
 	Content string `json:"content"`

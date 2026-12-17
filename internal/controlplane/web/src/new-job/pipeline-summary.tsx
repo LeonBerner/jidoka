@@ -6,9 +6,8 @@ import { pipelineAgents } from "../agents";
 import { HarnessMark } from "../harness-mark";
 import type { Pipeline } from "@/gen/jidoka/v1/pipelines_pb";
 
-// PipelineSummary is what the chosen pipeline will do: its description, the
-// steps the job runs down in order, and the agents that do the work. The
-// Pipeline select points at it, so a screen reader hears it on choosing.
+// The Pipeline select points at the summary, so a screen reader hears it on
+// choosing.
 export function PipelineSummary({ id, pipeline, className }: { id: string; pipeline: Pipeline; className?: string }) {
   const agents = pipelineAgents(pipeline);
   return <div id={id} data-pipeline-summary className={cn("flex min-w-0 flex-col gap-3 rounded-container border border-border-subtle bg-background-surface px-4 py-3 shadow-(--shadow-low)", className)}>

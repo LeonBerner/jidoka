@@ -35,7 +35,6 @@ import (
 // engine's connection and carries that engine's query methods.
 const engineSpecific = "Queries"
 
-// sharedFile is the file sqlcshare writes into the PostgreSQL package.
 const sharedFile = "shared.go"
 
 func main() {
@@ -112,8 +111,6 @@ var _ %s.Querier = (*Queries)(nil)
 	return os.WriteFile(filepath.Join(postgresDir, sharedFile), []byte(shared), 0o644)
 }
 
-// importPath is the import path of the package in dir, read from the go.mod
-// above it.
 func importPath(dir string) (string, error) {
 	absolute, err := filepath.Abs(dir)
 	if err != nil {
@@ -142,7 +139,6 @@ func importPath(dir string) (string, error) {
 	}
 }
 
-// goPackage is the Go files in one directory.
 type goPackage struct {
 	name  string
 	files []*goFile
@@ -154,7 +150,7 @@ type goFile struct {
 	tree *ast.File
 }
 
-// load parses the Go files in dir, except tests and sqlcshare's own output.
+// load leaves out tests and sqlcshare's own output.
 func load(fset *token.FileSet, dir string) (*goPackage, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -184,7 +180,7 @@ func load(fset *token.FileSet, dir string) (*goPackage, error) {
 	return pkg, nil
 }
 
-// structs lists the struct types the package shares between engines.
+// structs leaves out the struct that stays per engine.
 func (p *goPackage) structs() []*ast.TypeSpec {
 	var specs []*ast.TypeSpec
 	for _, file := range p.files {
@@ -221,7 +217,6 @@ func render(fset *token.FileSet, node ast.Node) string {
 	return out.String()
 }
 
-// edit replaces the bytes from..to of a file.
 type edit struct {
 	from, to int
 	replace  string

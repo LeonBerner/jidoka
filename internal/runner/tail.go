@@ -9,7 +9,6 @@ import (
 	"time"
 )
 
-// tailInterval is how often TailLines looks for new lines.
 const tailInterval = 100 * time.Millisecond
 
 // TailLines copies each whole line of a growing event log to out as it

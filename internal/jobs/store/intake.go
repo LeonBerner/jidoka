@@ -15,7 +15,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 )
 
-// NewJob is one piece of intake. SourceKey makes it idempotent.
+// SourceKey makes a NewJob idempotent.
 type NewJob struct {
 	Source string
 	// Origin is where the job came from, such as web or linear. Empty works
@@ -74,8 +74,8 @@ func findExistingJob(ctx context.Context, q queries, request NewJob) (Job, error
 		}
 	}
 	if strings.HasPrefix(request.Source, sourceSchedulePrefix) {
-		// An automation runs one job at a time. Jidoka no longer
-		// follows pull requests, so an open one does not hold the schedule.
+		// An automation runs one job at a time. An open pull request does not hold
+		// the schedule.
 		existing, err = toJob(q.FindActiveScheduleJob(ctx, sqlitedb.FindActiveScheduleJobParams{Source: request.Source, Working: string(jobs.Working), Waiting: string(jobs.Waiting)}))
 		if err == nil || !errors.Is(err, ErrNotFound) {
 			return existing, err
@@ -272,17 +272,15 @@ func (s *Store) issueTaken(ctx context.Context, jobID string) error {
 	return jobs.ErrIssueTaken
 }
 
-// JobBySourceKey finds the job that a piece of intake went to.
 func (s *Store) JobBySourceKey(ctx context.Context, key string) (Job, error) {
 	return jobForSourceKey(ctx, s.pool, key)
 }
 
-// LatestJobBySource returns the newest job from a source.
 func (s *Store) LatestJobBySource(ctx context.Context, source string) (Job, error) {
 	return toJob(s.pool.GetLatestSourceJob(ctx, source))
 }
 
-// ActiveJobFor finds the active job on an issue or PR number.
+// The number is an issue's or a pull request's.
 func (s *Store) ActiveJobFor(ctx context.Context, repo string, number int) (Job, error) {
 	return toJob(s.pool.GetActiveNumberJob(ctx, sqlitedb.GetActiveNumberJobParams{
 		Repo: repo, Number: int64(number), Working: string(jobs.Working), Waiting: string(jobs.Waiting), PrReady: string(jobs.PRReady),

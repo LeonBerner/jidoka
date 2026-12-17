@@ -11,8 +11,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-// decide is Decide for a test: the job the event leaves and its effects
-// without the log's append, or a failed test.
+// decide returns the effects without the log's append.
 func decide(t *testing.T, job Job, event Event, at time.Time) (Job, []Effect) {
 	t.Helper()
 	next, effects, err := Decide(job, event, at)
@@ -22,7 +21,6 @@ func decide(t *testing.T, job Job, event Event, at time.Time) (Job, []Effect) {
 	return next, slices.DeleteFunc(effects, func(effect Effect) bool { _, ok := effect.(Append); return ok })
 }
 
-// posts are the messages effects post on the job.
 func posts(effects []Effect) []string {
 	var bodies []string
 	for _, effect := range effects {

@@ -25,8 +25,7 @@ const (
 	clockSkew = time.Hour
 )
 
-// authority signs the certificates the proxy shows for the hosts it reads.
-// Its key exists only in this process's memory.
+// The key exists only in this process's memory.
 type authority struct {
 	certificate *x509.Certificate
 	key         *ecdsa.PrivateKey
@@ -70,7 +69,6 @@ func (a *authority) pem() []byte {
 	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: a.certificate.Raw})
 }
 
-// leaf is a certificate for host.
 func (a *authority) leaf(host string) (*tls.Certificate, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()

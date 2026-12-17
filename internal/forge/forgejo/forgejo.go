@@ -18,14 +18,12 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
-// Options configure one Forgejo server.
 type Options struct {
-	// Host is the server's host name, which repositories are named by.
+	// Host is the host name that repositories are named by.
 	Host string
 	// APIURL is the API root, such as https://git.example.com/api/v1.
 	APIURL string
-	// Token is the bot account's access token.
-	Token string
+	Token  string
 	// Handle is the bot account's login, which the token must belong to.
 	Handle string
 }
@@ -40,7 +38,6 @@ type Forge struct {
 
 var _ forge.Forge = (*Forge)(nil)
 
-// New returns the Forgejo server options describes.
 func New(options Options) *Forge {
 	f := &Forge{options: options, client: newClient(options.APIURL, options.Token)}
 	f.permissions = &forge.Permissions{Ask: f.askPermission, Fresh: permissionFresh}
@@ -95,8 +92,7 @@ func mergeState(found pull) forge.MergeState {
 	}
 }
 
-// Checks reads the commit statuses on the head commit, which is where
-// Forgejo Actions and other CI report.
+// Forgejo Actions and other CI report as commit statuses on the head commit.
 func (f *Forge) Checks(ctx context.Context, repo forge.RepoRef, number int) ([]forge.Check, error) {
 	found, err := f.client.pull(ctx, repo, number)
 	if err != nil {
@@ -130,7 +126,7 @@ func checkState(status string) forge.CheckState {
 	}
 }
 
-// mergeStyles are Forgejo's merge styles in the order Jidoka prefers them.
+// mergeStyles are in the order Jidoka prefers them.
 var mergeStyles = []struct {
 	name    string
 	allowed func(repository) bool
@@ -142,10 +138,9 @@ var mergeStyles = []struct {
 	{"fast-forward-only", func(r repository) bool { return r.AllowFastForward }},
 }
 
-// Merge merges with the first style the repository allows, only if head is
-// still the head, and deletes the branch. Forgejo merges before it deletes
-// the branch and refuses the request when the deletion fails, so a refusal
-// of a pull request that did merge still reads as merged.
+// Forgejo merges before it deletes the branch and refuses the request when the
+// deletion fails, so a refusal of a pull request that did merge still reads as
+// merged.
 func (f *Forge) Merge(ctx context.Context, repo forge.RepoRef, number int, head string) (string, error) {
 	settings, err := f.client.repository(ctx, repo)
 	if err != nil {
@@ -177,8 +172,7 @@ func (f *Forge) Merge(ctx context.Context, repo forge.RepoRef, number int, head 
 	}
 }
 
-// Close closes the pull request while it is open and then deletes its
-// branch, which Forgejo answers with not found once it is gone.
+// Forgejo answers not found for a branch that is gone.
 func (f *Forge) Close(ctx context.Context, repo forge.RepoRef, number int) error {
 	found, err := f.client.pull(ctx, repo, number)
 	if err != nil || found.Merged {
@@ -212,8 +206,7 @@ func (f *Forge) UpdateBranch(ctx context.Context, repo forge.RepoRef, number int
 	return f.client.do(ctx, http.MethodPost, fmt.Sprintf("%s/pulls/%d/update", repoPath(repo), number), url.Values{"style": {"merge"}}, nil, nil)
 }
 
-// Parents reads a commit's parents, without the stats, signature check and
-// files Forgejo adds unless asked not to.
+// Forgejo adds the stats, signature check and files unless asked not to.
 func (f *Forge) Parents(ctx context.Context, repo forge.RepoRef, sha string) ([]string, error) {
 	var commit struct {
 		Parents []struct {
@@ -231,8 +224,7 @@ func (f *Forge) Parents(ctx context.Context, repo forge.RepoRef, sha string) ([]
 	return parents, nil
 }
 
-// OnBase compares the pull request's base branch with the commit. The base
-// holds the commit when the commit has nothing the base lacks.
+// The base holds the commit when the commit has nothing the base lacks.
 func (f *Forge) OnBase(ctx context.Context, repo forge.RepoRef, number int, sha string) (bool, error) {
 	found, err := f.client.pull(ctx, repo, number)
 	if err != nil {
@@ -258,8 +250,7 @@ func (f *Forge) PullDiff(ctx context.Context, repo forge.RepoRef, number int) (s
 	return string(diff), err
 }
 
-// Reviews lists submitted reviews. Forgejo has no bot accounts, so only
-// Jidoka's own reviews count as a bot's.
+// Forgejo has no bot accounts, so only Jidoka's own reviews count as a bot's.
 func (f *Forge) Reviews(ctx context.Context, repo forge.RepoRef, number int) ([]forge.Review, error) {
 	found, err := list[review](ctx, f.client, fmt.Sprintf("%s/pulls/%d/reviews", repoPath(repo), number), nil, 0, nil)
 	if err != nil {
@@ -277,7 +268,6 @@ func (f *Forge) Reviews(ctx context.Context, repo forge.RepoRef, number int) ([]
 	return reviews, nil
 }
 
-// reviewState maps a submitted review's state.
 func (r review) reviewState() forge.ReviewState {
 	switch {
 	case r.Dismissed:
@@ -291,10 +281,9 @@ func (r review) reviewState() forge.ReviewState {
 	}
 }
 
-// ReviewComments reads submitted reviews with their comments on the diff, and
-// the comments on the pull request. Forgejo lists a review's comments only
-// review by review, and an issue's comments without pages. Anyone's reply to
-// a comment on the diff is among the comments of that comment's review.
+// Forgejo lists a review's comments only review by review, and an issue's
+// comments without pages. Anyone's reply to a comment on the diff is among the
+// comments of that comment's review.
 func (f *Forge) ReviewComments(ctx context.Context, repo forge.RepoRef, number int) ([]forge.ReviewComment, error) {
 	path := fmt.Sprintf("%s/pulls/%d/reviews", repoPath(repo), number)
 	reviews, err := list[review](ctx, f.client, path, nil, 0, nil)
@@ -357,9 +346,8 @@ func (f *Forge) ReviewComments(ctx context.Context, repo forge.RepoRef, number i
 // ghostID is the ID Forgejo shows for an account that is gone.
 const ghostID = -1
 
-// author is the account that wrote a text. Forgejo's own accounts, such as
-// forgejo-actions, have a negative ID, which is no account's to look up, and
-// are programs.
+// Forgejo's own accounts, such as forgejo-actions, have a negative ID, which is
+// no account's to look up, and are programs.
 func (f *Forge) author(u user) forge.Account {
 	if u.ID == ghostID {
 		return forge.Account{}
@@ -367,8 +355,8 @@ func (f *Forge) author(u user) forge.Account {
 	return forge.Account{ID: u.id(), Login: u.Login, Bot: u.ID < 0 || f.isBot(u.Login)}
 }
 
-// PullCommits reads the pull request's commits, oldest first, without the
-// files and signature checks Forgejo adds unless asked not to.
+// PullCommits are oldest first. Forgejo adds files and signature checks unless
+// asked not to.
 func (f *Forge) PullCommits(ctx context.Context, repo forge.RepoRef, number int) ([]forge.Commit, error) {
 	query := url.Values{"verification": {"false"}, "files": {"false"}}
 	found, err := list[commit](ctx, f.client, fmt.Sprintf("%s/pulls/%d/commits", repoPath(repo), number), query, 0, nil)
@@ -385,7 +373,7 @@ func (f *Forge) PullCommits(ctx context.Context, repo forge.RepoRef, number int)
 	return commits, nil
 }
 
-// isBot reports whether login is Jidoka's own. Forgejo has no bot accounts.
+// Forgejo has no bot accounts, so only Jidoka's own login is one.
 func (f *Forge) isBot(login string) bool { return strings.EqualFold(login, f.options.Handle) }
 
 func (f *Forge) Comment(ctx context.Context, repo forge.RepoRef, number int, body string) error {
@@ -488,8 +476,8 @@ func (f *Forge) Identity(ctx context.Context) (forge.Identity, error) {
 	return identity, nil
 }
 
-// Account reads the account that has login now. Forgejo answers 404 when it
-// has none, or when the bot may not see it.
+// Forgejo answers 404 when it has no such account, or when the bot may not see
+// it.
 func (f *Forge) Account(ctx context.Context, login string) (forge.Account, error) {
 	if !forge.ValidLogin(login) {
 		return forge.Account{}, fmt.Errorf("%w: %q is not a login on %s", forge.ErrNoAccount, login, f.options.Host)
@@ -549,8 +537,8 @@ func issueURL(repo forge.RepoRef, number int) string {
 	return fmt.Sprintf("https://%s/%s/issues/%d", repo.Host, repo.Path(), number)
 }
 
-// escapePath escapes each part of a branch name or a file's path for a
-// route, keeping its slashes, as Forgejo's branch and file routes expect.
+// escapePath keeps the slashes of a branch name or a file's path, as Forgejo's
+// branch and file routes expect.
 func escapePath(name string) string {
 	parts := strings.Split(name, "/")
 	for i, part := range parts {

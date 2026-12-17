@@ -73,7 +73,6 @@ func (f *fixture) mergePullRequest(t *testing.T, id string) (*jidokav1.Job, erro
 	return f.mergePullRequestAs(t, f.token, id)
 }
 
-// mergePullRequestAs merges the job's pull request from Jidoka with token.
 func (f *fixture) mergePullRequestAs(t *testing.T, token, id string) (*jidokav1.Job, error) {
 	t.Helper()
 	response, err := f.jobClient().MergePullRequest(t.Context(), withToken(connect.NewRequest(&jidokav1.MergePullRequestRequest{JobId: id}), token))
@@ -83,10 +82,7 @@ func (f *fixture) mergePullRequestAs(t *testing.T, token, id string) (*jidokav1.
 	return response.Msg.Job, nil
 }
 
-// A person merges a pull request the merge gate held, from Jidoka: the forge
-// merges it with Jidoka's token at the head the merge gate judged, the job's
-// log, its events, the audit log and a comment on the pull request say who
-// did, and the job ends only when its workflow sees the merge.
+// The job ends only when its workflow sees the merge.
 func TestAPersonMergesAPullRequestTheMergeGateHeld(t *testing.T) {
 	f := newFixture(t)
 	var audit bytes.Buffer
@@ -143,8 +139,6 @@ func TestAPersonMergesAPullRequestTheMergeGateHeld(t *testing.T) {
 	}
 }
 
-// What the forge refuses, the call refuses with the forge's reason, and the
-// pull request stays held. A forge that cannot be reached is UNAVAILABLE.
 func TestAMergeTheForgeRefusesLeavesThePullRequestHeld(t *testing.T) {
 	for _, test := range []struct {
 		name, failure string
@@ -173,8 +167,6 @@ func TestAMergeTheForgeRefusesLeavesThePullRequestHeld(t *testing.T) {
 	}
 }
 
-// Only a pull request that waits for a person, and that the merge gate judged,
-// merges from Jidoka. Nothing reaches the forge's merge otherwise.
 func TestOnlyAPullRequestTheMergeGateHeldMergesFromJidoka(t *testing.T) {
 	refused := func(t *testing.T, f *fixture, id, message string) {
 		t.Helper()
@@ -219,9 +211,6 @@ func TestOnlyAPullRequestTheMergeGateHeldMergesFromJidoka(t *testing.T) {
 	})
 }
 
-// A job's hold is the last thing Jidoka said on it while its pull request waits
-// for a person: a look's message, or the report of the run that handed it
-// over, without the report's outcome.
 func TestTheHoldIsWhatJidokaSaidLast(t *testing.T) {
 	held := jobstore.Job{Job: jobs.Job{State: jobs.PRReady, PRNumber: 7}}
 	entries := []jobstore.Entry{
@@ -280,9 +269,6 @@ func TestAPullRequestNamesTheTeamMemberWhoMergedIt(t *testing.T) {
 	}
 }
 
-// A job's pull request says who merged it: Jidoka, the team member who merged
-// it from Jidoka, by their login or else their email, or no one for a merge on
-// the forge or by a token that acts for no team member.
 func TestAPullRequestSaysWhoMergedIt(t *testing.T) {
 	members := memberNames([]identity.User{
 		{ID: "u-ana", Accounts: []identity.ForgeAccount{{Host: identity.GitHubHost, ID: "1", Login: "ana"}}, Email: "ana@example.com"},

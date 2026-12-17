@@ -32,15 +32,13 @@ const windowMillis = 100;
 const firstRetryMillis = 1000;
 const lastRetryMillis = 30_000;
 
-// What a read of a job says about the jobs it mentions: itself, its parent and
-// its children. A change to any of them can change what it shows.
+// A job's answer also shows its parent and its children, so a change to any of them
+// can change it.
 function mentions(answer: GetJobResponse | undefined, changed: ReadonlySet<string>): boolean {
   if (!answer?.job) return false;
   return changed.has(answer.job.id) || changed.has(answer.job.parentId) || answer.children.some(child => changed.has(child.id));
 }
 
-// A Scheduler turns what the streams hear into reads of the cache. Each answer
-// is read again once per window, however many times it was named.
 class Scheduler {
   private jobs = new Set<string>();
   private runs = new Set<string>();
@@ -49,13 +47,11 @@ class Scheduler {
 
   constructor(private client: QueryClient, private transport: Transport) {}
 
-  // job says one job changed.
   job(jobId: string) {
     this.jobs.add(jobId);
     this.arm();
   }
 
-  // run says one run's events changed.
   run(runId: string) {
     this.runs.add(runId);
     this.arm();
@@ -178,8 +174,7 @@ function keepOpen<T extends { heartbeat: boolean }>(open: (signal: AbortSignal) 
   };
 }
 
-// useLiveJobs keeps every read of jobs current while the app is open. Mount it
-// once, where the person is signed in.
+// Mount useLiveJobs once, where the person is signed in.
 export function useLiveJobs() {
   const client = useQueryClient();
   const transport = useTransport();
@@ -196,10 +191,8 @@ export function useLiveJobs() {
   }, [client, transport, signedOut]);
 }
 
-// useLiveJob keeps one job's page current: each event in its log reads the job
-// again, and each run it names reads that run's events again. A stream that
-// opens again says where the last one stopped, so no event is missed or seen
-// twice.
+// A stream that opens again says where the last one stopped, so no event is missed
+// or seen twice.
 export function useLiveJob(jobId: string) {
   const client = useQueryClient();
   const transport = useTransport();

@@ -37,7 +37,6 @@ func checkSkills(files map[string][]byte) []string {
 	return problems
 }
 
-// checkPortable reports each line of a skill file that mentions Jidoka.
 func checkPortable(name, content string) []string {
 	var problems []string
 	for i, line := range strings.Split(content, "\n") {

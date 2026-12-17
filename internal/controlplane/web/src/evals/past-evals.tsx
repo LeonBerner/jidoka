@@ -13,9 +13,6 @@ const num = "text-right";
 // An eval's name links to it, and the link covers its row.
 const nameLink = cn("rounded-inner font-mono font-medium text-text-primary underline-offset-2 after:absolute after:inset-0 after:content-[''] hover:underline", focusRing);
 
-// PastEvals lists the evals the page does not show, newest first: whether each
-// runs, how far it got and how many jobs succeeded on each side. Each opens
-// in the page's place.
 export function PastEvals({ title, evals }: { title: string; evals: Eval[] }) {
   return <Section title={title}>
     <Table label={title} data-past-evals>

@@ -3,7 +3,7 @@
 SELECT status, cancel_requested_at FROM runs WHERE id = sqlc.arg(id);
 
 -- name: ListQueuedRuns :many
--- A page of the queued agent runs that need one of the harnesses, a JSON array of names.
+-- The harnesses are a JSON array of names.
 SELECT id, job_id, kind, reviewer, harness, runner, status, tokens, cost, report, started_at, ended_at,
   CAST(CASE WHEN EXISTS(SELECT 1 FROM run_patches WHERE run_patches.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_patch,
   CAST(CASE WHEN EXISTS(SELECT 1 FROM run_checkpoints WHERE run_checkpoints.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_checkpoint,
@@ -25,7 +25,6 @@ DELETE FROM run_activity_events WHERE run IN (
     AND NOT EXISTS (SELECT 1 FROM runs ar WHERE ar.job_id = r.job_id AND ar.status IN (sqlc.arg(queued), sqlc.arg(running))));
 
 -- name: PrunePatches :execrows
--- Deletes the patches of the runs PruneEvents would prune the events of.
 DELETE FROM run_patches WHERE run IN (
   SELECT r.id FROM runs r
   WHERE r.status NOT IN (sqlc.arg(queued), sqlc.arg(running))
@@ -35,7 +34,6 @@ DELETE FROM run_patches WHERE run IN (
     AND NOT EXISTS (SELECT 1 FROM runs ar WHERE ar.job_id = r.job_id AND ar.status IN (sqlc.arg(queued), sqlc.arg(running))));
 
 -- name: PruneProgress :execrows
--- Deletes the progress of the runs PruneEvents would prune the events of.
 DELETE FROM run_progress WHERE run IN (
   SELECT r.id FROM runs r
   WHERE r.status NOT IN (sqlc.arg(queued), sqlc.arg(running))
@@ -58,32 +56,28 @@ ORDER BY r.ended_at, r.id
 LIMIT CAST(sqlc.arg(page_limit) AS BIGINT);
 
 -- name: DeleteEvents :exec
--- Deletes the events of a run at a JSON array of sequences.
+-- The sequences are a JSON array.
 DELETE FROM run_activity_events
 WHERE run = sqlc.arg(run) AND sequence IN (SELECT CAST(value AS BIGINT) FROM json_each(CAST(sqlc.arg(sequences) AS TEXT)));
 
 -- name: DeleteCheckpoints :execrows
--- Deletes the checkpoints of a JSON array of run IDs.
+-- The run IDs are a JSON array.
 DELETE FROM run_checkpoints WHERE run IN (SELECT value FROM json_each(CAST(sqlc.arg(run_ids) AS TEXT)));
 
 -- name: ListJobChanges :many
--- The change each run of a JSON array of jobs measured, each job's oldest run first. A run
--- that measured none is left out.
+-- The job IDs are a JSON array. A run that measured no change is left out.
 SELECT job_id, base_sha, CAST(files_changed AS BIGINT) AS files_changed, CAST(additions AS BIGINT) AS additions, CAST(deletions AS BIGINT) AS deletions
 FROM runs WHERE job_id IN (SELECT value FROM json_each(CAST(sqlc.arg(job_ids) AS TEXT))) AND files_changed IS NOT NULL
 ORDER BY job_id, seq, id;
 
 -- name: ListStartedRuns :many
--- Each started run of a JSON array of jobs, each job's oldest first: when it started and ended,
--- the tokens and cost it reported, and the held-out tests it ran. A run that is still going has
--- no end.
+-- The job IDs are a JSON array. A run that is still going has no end.
 SELECT id, job_id, started_at, ended_at, tokens, cost, holdout
 FROM runs WHERE job_id IN (SELECT value FROM json_each(CAST(sqlc.arg(job_ids) AS TEXT))) AND started_at IS NOT NULL
 ORDER BY job_id, seq, id;
 
 -- name: ListJobTotals :many
--- The tokens and cost of all the runs of each of a JSON array of jobs, added up, and how many
--- of the runs reported a cost. The cost means nothing when none did.
+-- The job IDs are a JSON array. The cost means nothing when no run reported one.
 SELECT job_id, CAST(COALESCE(SUM(tokens), 0) AS BIGINT) AS tokens, CAST(COALESCE(SUM(cost), 0) AS DOUBLE PRECISION) AS cost, CAST(COUNT(cost) AS BIGINT) AS costed
 FROM runs WHERE job_id IN (SELECT value FROM json_each(CAST(sqlc.arg(job_ids) AS TEXT)))
 GROUP BY job_id;

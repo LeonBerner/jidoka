@@ -24,14 +24,12 @@ func (c *check) startWarm() {
 	}
 }
 
-// complete gives the runner run and waits for its completion.
 func (c *check) complete(run runnerv1.RunRequest) runnerv1.Completion {
 	c.Helper()
 	c.plane.give(run)
 	return *c.completion(run.RunID).Completion
 }
 
-// expect checks that a run succeeded and started as want says.
 func (c *check) expect(what string, completion runnerv1.Completion, want runnerv1.WarmOutcome) {
 	c.Helper()
 	if completion.State != "succeeded" || completion.Warm != want {

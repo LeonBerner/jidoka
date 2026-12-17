@@ -19,8 +19,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/traces"
 )
 
-// recordingExporter is a collector that remembers what it was sent. fail makes the next
-// exports fail.
 type recordingExporter struct {
 	mu    sync.Mutex
 	sent  [][]traces.Span
@@ -171,8 +169,6 @@ func TestDeliverExportsTheRunAndThenTheJobAsOneTrace(t *testing.T) {
 	}
 }
 
-// A person who cancels a traced job while its run runs still finds that run in the job's
-// trace: the run its runner stops and reports, with the steps it ran.
 func TestARunCancelledWhileItRunsIsExportedWithItsSteps(t *testing.T) {
 	e, exporter := tracingEngine(t)
 	job := newJob(t, e, jobstore.NewJob{})
@@ -243,8 +239,6 @@ func TestAFailedExportIsRetriedWithTheSameSpans(t *testing.T) {
 	}
 }
 
-// A collector that refuses a trace's spans for good ends the row with the reason kept, and
-// is not asked again.
 func TestASpanExportThatIsPermanentEndsTheRow(t *testing.T) {
 	e, exporter := tracingEngine(t)
 	exporter.fail = []error{fmt.Errorf("%w: the collector answered 400 Bad Request", traces.ErrPermanent)}

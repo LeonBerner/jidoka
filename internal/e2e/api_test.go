@@ -23,7 +23,6 @@ func (s *system) runClient() jidokav1connect.RunServiceClient {
 	return jidokav1connect.NewRunServiceClient(http.DefaultClient, "http://"+s.address+"/api")
 }
 
-// createJob starts a job through JobService.CreateJob, as the runner's token.
 func (s *system) createJob(t *testing.T, request *jidokav1.CreateJobRequest) *jidokav1.Job {
 	t.Helper()
 	response, err := s.jobClient().CreateJob(t.Context(), withToken(connect.NewRequest(request), s.token))
@@ -33,13 +32,11 @@ func (s *system) createJob(t *testing.T, request *jidokav1.CreateJobRequest) *ji
 	return response.Msg.Job
 }
 
-// createPromptJob starts a job on owner/repo from a prompt.
 func (s *system) createPromptJob(t *testing.T, key, pipeline, prompt string) *jidokav1.Job {
 	t.Helper()
 	return s.createJobOn(t, "owner/repo", key, pipeline, prompt)
 }
 
-// createJobOn starts a job on a repository from a prompt.
 func (s *system) createJobOn(t *testing.T, repository, key, pipeline, prompt string) *jidokav1.Job {
 	t.Helper()
 	return s.createJob(t, &jidokav1.CreateJobRequest{
@@ -48,13 +45,11 @@ func (s *system) createJobOn(t *testing.T, repository, key, pipeline, prompt str
 	})
 }
 
-// job reads a job through JobService.GetJob.
 func (s *system) job(t *testing.T, id string) *jidokav1.Job {
 	t.Helper()
 	return s.jobDetail(t, id).Job
 }
 
-// jobDetail is everything GetJob says about a job.
 func (s *system) jobDetail(t *testing.T, id string) *jidokav1.GetJobResponse {
 	t.Helper()
 	response, err := s.jobClient().GetJob(t.Context(), withToken(connect.NewRequest(&jidokav1.GetJobRequest{JobId: id}), s.token))

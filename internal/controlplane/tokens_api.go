@@ -13,11 +13,10 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
-// tokenAPI serves jidoka.v1.TokenService.
 type tokenAPI struct{ server *Server }
 
-// tokenMessage is a token as the API shows it. current is the name of the token
-// that made the call, or empty when a person did.
+// current is the name of the token that made the call, or empty when a person
+// did.
 func tokenMessage(token identity.TokenInfo, current string) *jidokav1.Token {
 	message := &jidokav1.Token{
 		Name:       token.Name,
@@ -34,7 +33,7 @@ func tokenMessage(token identity.TokenInfo, current string) *jidokav1.Token {
 	return message
 }
 
-// tokenMessages is every token, and the active one with name among them.
+// named is the active token with name, if there is one.
 func (s *Server) tokenMessages(ctx context.Context, name string) (all []*jidokav1.Token, named *jidokav1.Token, err error) {
 	tokens, err := s.identity.ListTokens(ctx)
 	if err != nil {

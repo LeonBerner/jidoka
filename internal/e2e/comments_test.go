@@ -9,9 +9,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
-// CUJ: a reviewer works with a job from its pull request and never opens the
-// web app. A review that requests changes runs the job again with the review in
-// its prompt, /jidoka stop cancels the job, and /jidoka retry runs it again.
+// CUJ: a reviewer works with a job from its pull request and never opens the web
+// app.
 func TestAReviewerSendsAJobBackToWorkFromItsPullRequest(t *testing.T) {
 	s := startWith(t, options{claude: claudeScript})
 	if _, err := s.people.ResolveGitHubLogin(t.Context(), identity.GitHubProfile{ID: "11", Login: "alice"}, "github-id:11", ""); err != nil {

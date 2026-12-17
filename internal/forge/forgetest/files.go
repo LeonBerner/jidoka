@@ -9,21 +9,19 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
-// SetCommit puts a commit on the fake, with the files it holds by path.
 func (f *Forge) SetCommit(repo, commit string, files map[string]string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.trees[ref(repo).String()+" "+commit] = maps.Clone(files)
 }
 
-// SetBranch points a branch at a commit.
 func (f *Forge) SetBranch(repo, branch, commit string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.heads[ref(repo).String()+" "+branch] = commit
 }
 
-// tree is the commit that at, a branch or a commit, names, and its files.
+// at is a branch or a commit.
 func (f *Forge) tree(repo forge.RepoRef, at string) (string, map[string]string, error) {
 	commit, ok := f.heads[repo.String()+" "+at]
 	if !ok {

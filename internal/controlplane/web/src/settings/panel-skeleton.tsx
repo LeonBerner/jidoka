@@ -1,7 +1,5 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
-// PanelSkeleton is a panel's frame while it loads: its title bar and its
-// badge, a caption, then rows in the shape of its facts or of a table.
 export function PanelSkeleton({ title, rows = [], badge = false, caption = false, table = false }: { title: string; rows?: string[][]; badge?: boolean; caption?: boolean; table?: boolean }) {
   return <div className="overflow-hidden rounded-container border border-border-subtle bg-background-surface">
     <div className="flex h-(--size-row-default) items-center justify-between gap-3 border-b border-border-subtle px-4">

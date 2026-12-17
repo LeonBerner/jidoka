@@ -15,9 +15,9 @@ type Querier interface {
 	ClaimRun(ctx context.Context, arg ClaimRunParams) (int64, error)
 	CountActiveRuns(ctx context.Context, arg CountActiveRunsParams) (int64, error)
 	CountRunningOn(ctx context.Context, arg CountRunningOnParams) (int64, error)
-	// Deletes the checkpoints of a JSON array of run IDs.
+	// The run IDs are a JSON array.
 	DeleteCheckpoints(ctx context.Context, runIds string) (int64, error)
-	// Deletes the events of a run at a JSON array of sequences.
+	// The sequences are a JSON array.
 	DeleteEvents(ctx context.Context, arg DeleteEventsParams) error
 	DeleteJobCheckpoints(ctx context.Context, jobID string) error
 	DeleteJobCheckpointsExcept(ctx context.Context, arg DeleteJobCheckpointsExceptParams) error
@@ -38,7 +38,7 @@ type Querier interface {
 	GetPatch(ctx context.Context, run string) ([]byte, error)
 	GetProgress(ctx context.Context, run string) (GetProgressRow, error)
 	GetQueueStats(ctx context.Context, status string) (GetQueueStatsRow, error)
-	// A job's queued run, with the columns of GetRun. A job has at most one.
+	// Has the columns of GetRun. A job has at most one queued run.
 	GetQueuedRun(ctx context.Context, arg GetQueuedRunParams) (GetQueuedRunRow, error)
 	GetRun(ctx context.Context, id string) (GetRunRow, error)
 	GetRunJob(ctx context.Context, id string) (string, error)
@@ -47,27 +47,23 @@ type Querier interface {
 	InsertPatch(ctx context.Context, arg InsertPatchParams) error
 	InsertRun(ctx context.Context, arg InsertRunParams) error
 	InsertStage(ctx context.Context, arg InsertStageParams) error
-	// The stages that ran an agent and were not skipped, of the runs ListEndedRuns lists, in
-	// the same order.
+	// The stages of the runs ListEndedRuns lists, in the same order.
 	ListEndedAgentStages(ctx context.Context, arg ListEndedAgentStagesParams) ([]ListEndedAgentStagesRow, error)
-	// The runs that ended since a time, oldest first, with what each used. A run that
-	// reported no tokens or cost takes the sum of its stages'.
+	// A run that reported no tokens or cost takes the sum of its stages'.
 	ListEndedRuns(ctx context.Context, since sql.NullString) ([]ListEndedRunsRow, error)
 	ListEvents(ctx context.Context, arg ListEventsParams) ([]ListEventsRow, error)
 	// The checkpoints of the runs that ended before a time, whose job has no active
 	// run, with their jobs. A job's owner says which of them are still free.
 	ListExpiredCheckpoints(ctx context.Context, arg ListExpiredCheckpointsParams) ([]ListExpiredCheckpointsRow, error)
-	// The running runs whose lease ran out, oldest first, with the columns of GetRun.
+	// Has the columns of GetRun.
 	ListExpiredRuns(ctx context.Context, arg ListExpiredRunsParams) ([]ListExpiredRunsRow, error)
-	// The change each run of a JSON array of jobs measured, each job's oldest run first. A run
-	// that measured none is left out.
+	// The job IDs are a JSON array. A run that measured no change is left out.
 	ListJobChanges(ctx context.Context, jobIds string) ([]ListJobChangesRow, error)
 	ListJobRunStages(ctx context.Context, jobID string) ([]ListJobRunStagesRow, error)
 	ListJobRuns(ctx context.Context, jobID string) ([]ListJobRunsRow, error)
-	// The tokens and cost of all the runs of each of a JSON array of jobs, added up, and how many
-	// of the runs reported a cost. The cost means nothing when none did.
+	// The job IDs are a JSON array. The cost means nothing when no run reported one.
 	ListJobTotals(ctx context.Context, jobIds string) ([]ListJobTotalsRow, error)
-	// A page of the queued agent runs that need one of the harnesses, a JSON array of names.
+	// The harnesses are a JSON array of names.
 	ListQueuedRuns(ctx context.Context, arg ListQueuedRunsParams) ([]ListQueuedRunsRow, error)
 	// Has the columns of ListJobRunStages, so a row of either reads the same way.
 	ListRunStages(ctx context.Context, run string) ([]ListRunStagesRow, error)
@@ -77,9 +73,7 @@ type Querier interface {
 	// time, whose output is not compacted yet: oldest first, up to a limit.
 	ListRunsToCompact(ctx context.Context, arg ListRunsToCompactParams) ([]string, error)
 	ListSnapshotsInUse(ctx context.Context, arg ListSnapshotsInUseParams) ([]string, error)
-	// Each started run of a JSON array of jobs, each job's oldest first: when it started and ended,
-	// the tokens and cost it reported, and the held-out tests it ran. A run that is still going has
-	// no end.
+	// The job IDs are a JSON array. A run that is still going has no end.
 	ListStartedRuns(ctx context.Context, jobIds string) ([]ListStartedRunsRow, error)
 	ListStepEvents(ctx context.Context, run string) ([]string, error)
 	ListStepEventsUpTo(ctx context.Context, arg ListStepEventsUpToParams) ([]string, error)
@@ -91,9 +85,7 @@ type Querier interface {
 	// run is of a protected job or of a job that has an active run. The protected
 	// jobs are a JSON array of IDs. The next three statements prune the same way.
 	PruneEvents(ctx context.Context, arg PruneEventsParams) (int64, error)
-	// Deletes the patches of the runs PruneEvents would prune the events of.
 	PrunePatches(ctx context.Context, arg PrunePatchesParams) (int64, error)
-	// Deletes the progress of the runs PruneEvents would prune the events of.
 	PruneProgress(ctx context.Context, arg PruneProgressParams) (int64, error)
 	RenewLease(ctx context.Context, arg RenewLeaseParams) error
 	ReplaceEventBody(ctx context.Context, arg ReplaceEventBodyParams) error

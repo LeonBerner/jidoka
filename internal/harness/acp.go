@@ -27,8 +27,7 @@ type acpAdapter struct {
 	// program is the adapter's program, and args what makes it speak ACP.
 	program string
 	args    []string
-	// title names the harness in the first line of its log.
-	title string
+	title   string
 	// signIn is the program a person signs in to on the runner, as Jidoka
 	// never signs an agent in.
 	signIn string
@@ -68,7 +67,6 @@ var acpAdapters = map[string]acpAdapter{
 }
 
 const (
-	// acpVersion is the version of ACP that Jidoka speaks.
 	acpVersion = 1
 	// acpStderrTail bounds how much of the adapter's stderr a failed turn
 	// shows. The adapter logs every phase of a session there.
@@ -179,14 +177,13 @@ type acpSession struct {
 	refused []string
 }
 
-// send writes one message to the agent.
 func (s *acpSession) send(message rpcRequest) error {
 	s.sending.Lock()
 	defer s.sending.Unlock()
 	return s.encoder.Encode(message)
 }
 
-// cancel asks the agent to stop its turn, and says whether one was going.
+// cancel says whether a turn was going.
 func (s *acpSession) cancel() bool {
 	s.sending.Lock()
 	defer s.sending.Unlock()
@@ -208,7 +205,6 @@ type acpText struct {
 	Text string `json:"text"`
 }
 
-// acpTokens is the usage a prompt's answer reports.
 type acpTokens struct {
 	Input       int64 `json:"inputTokens"`
 	Output      int64 `json:"outputTokens"`
@@ -217,8 +213,7 @@ type acpTokens struct {
 	Total       int64 `json:"totalTokens"`
 }
 
-// run starts a session, sets its model and sends the task. It returns why the
-// agent stopped.
+// run returns why the agent stopped.
 func (s *acpSession) run(turn Request) (string, error) {
 	var initialized struct {
 		ProtocolVersion int `json:"protocolVersion"`
@@ -481,8 +476,7 @@ type acpTask struct {
 
 type acpToolCall struct {
 	name, title, kind string
-	// shown is whether the call's action line is written.
-	shown bool
+	shown             bool
 }
 
 func (l *acpLog) update(u acpUpdate) error {
@@ -640,7 +634,6 @@ func (l *acpLog) write(lines ...string) error {
 	return nil
 }
 
-// flush shows the message so far.
 func (l *acpLog) flush() error {
 	text := strings.TrimSpace(l.message.String())
 	l.message.Reset()
@@ -670,7 +663,6 @@ func (l *acpLog) usage(sent bool) *Usage {
 	return l.calls.into(usage)
 }
 
-// tail keeps the last limit bytes written to it.
 type tail struct {
 	limit int
 	data  []byte

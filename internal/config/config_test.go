@@ -436,7 +436,6 @@ func TestNotifyWebhookEnv(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	writeTestFile(t, path, "github:\n  handle: bot\n")
 
-	// NOTIFY_WEBHOOK_URL overrides notify.webhook and validates URL.
 	t.Setenv(NotifyWebhookEnv, "https://hooks.example.com/secret-token")
 	loaded, err := LoadConfig(path)
 	if err != nil {
@@ -538,7 +537,6 @@ github:
 func TestGitHubIssuesDefaultsAndValidation(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
 
-	// Omitted github_issues is disabled cleanly.
 	writeTestFile(t, path, "github:\n  handle: jidoka-bot\n  repositories: [owner/one, owner/two]\n")
 	loaded, err := LoadConfig(path)
 	if err != nil || loaded.GitHubIssues.Enabled() {
@@ -563,7 +561,6 @@ func TestGitHubIssuesDefaultsAndValidation(t *testing.T) {
 		t.Fatalf("CheckCredentials with GH_TOKEN: %v", err)
 	}
 
-	// Explicit fields and case-insensitive repository subset.
 	writeTestFile(t, path, `github:
   handle: jidoka-bot
   repositories: [owner/one, owner/two]
@@ -591,7 +588,6 @@ github_issues:
 		t.Fatalf("repositories = %v, want [owner/two]", gi.Repositories)
 	}
 
-	// Missing GH_TOKEN passes LoadConfig, fails CheckCredentials(false), passes CheckCredentials(true).
 	t.Setenv(GitHubTokenEnv, "")
 	t.Setenv("GITHUB_TOKEN", "")
 	loaded, err = LoadConfig(path)
@@ -605,7 +601,6 @@ github_issues:
 		t.Fatalf("CheckCredentials(true) = %v", err)
 	}
 
-	// Validation errors.
 	for _, tc := range []struct{ body, want string }{
 		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_users: [583231]\n", "unknown key allowed_users"},
 		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  allowed_apps: [dependabot]\n", "not the account ID of one app"},

@@ -5,9 +5,9 @@ import { PanelSection } from "@/components/ui/panel";
 import { inviteTarget } from "../people";
 import type { InviteLink as InviteLinkValue } from "./use-team";
 
-// InviteLink shows the one-time link an invite made. Jidoka keeps only its
-// hash, so this is the one chance to copy it. The link sits in a read-only
-// field, so it can be selected and copied by hand when the clipboard refuses.
+// Jidoka keeps only the link's hash, so this is the one chance to copy it. It
+// sits in a read-only field, so it can be selected and copied by hand when the
+// clipboard refuses.
 export function InviteLink({ link }: { link: InviteLinkValue }) {
   const who = link.invite ? inviteTarget(link.invite).name : "";
   return <PanelSection data-invite-link role="status" className="gap-2">

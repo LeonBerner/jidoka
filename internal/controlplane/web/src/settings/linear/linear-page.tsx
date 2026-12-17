@@ -11,8 +11,6 @@ import { Intake } from "./intake";
 import { Routing } from "./routing";
 import { TurnOn } from "./turn-on";
 
-// LinearSkeleton holds the intake facts and the first mapping while the
-// control plane answers.
 function LinearSkeleton() {
   return <div data-settings-skeleton role="status" aria-busy="true" className="flex flex-col gap-6">
     <span className="sr-only">Loading Linear</span>
@@ -23,8 +21,7 @@ function LinearSkeleton() {
   </div>;
 }
 
-// LinearPage shows whether Linear issues start jobs, and how: read only, as
-// config.yaml and the environment set it.
+// The page is read only: config.yaml and the environment set it.
 export function LinearPage() {
   const query = useQuery(SetupService.method.getLinearSettings);
   const { retry, retrying } = useRetry(query.refetch);

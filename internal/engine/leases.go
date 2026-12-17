@@ -14,8 +14,8 @@ import (
 // the database, so runs outlive a control plane restart.
 const LeaseDuration = 10 * time.Minute
 
-// expireLeases ends each run whose lease ran out as one whose runner was lost,
-// and its job retries as the factory the run was queued with says.
+// A lease that ran out counts as a lost runner, and the job retries as the factory the run was
+// queued with says.
 func (e *Engine) expireLeases(ctx context.Context) error {
 	expired, err := e.Runs.Expired(ctx)
 	if err != nil {

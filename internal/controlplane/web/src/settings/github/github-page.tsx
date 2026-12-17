@@ -11,9 +11,7 @@ import { Connection } from "./connection";
 import { GitHubSkeleton } from "./github-skeleton";
 import { Issues } from "./issues";
 
-// GitHubPage shows how Jidoka reaches GitHub, whether GitHub Issues start
-// jobs, and whether each project's default branch is protected. It is read
-// only: config.yaml and GitHub itself change these.
+// The page is read only: config.yaml and GitHub itself change these.
 export function GitHubPage() {
   const query = useQuery(SetupService.method.getGitHubSettings);
   const { retry, retrying } = useRetry(query.refetch);

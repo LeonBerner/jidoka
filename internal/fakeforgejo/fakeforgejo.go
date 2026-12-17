@@ -37,7 +37,7 @@ type Server struct {
 	mu    sync.Mutex
 	user  User
 	repos map[string]*Repo
-	// accounts are the logins of the people AddAccount gave the server, by ID.
+	// accounts are logins by ID.
 	accounts map[int64]string
 	failures []failure
 	calls    []string
@@ -46,15 +46,14 @@ type Server struct {
 	comments int64
 }
 
-// User is the account the token belongs to.
 type User struct {
 	Login    string `json:"login"`
 	Email    string `json:"email"`
 	FullName string `json:"full_name"`
 }
 
-// Repo is one repository. Set its fields before requests reach it, or
-// through Server.Update while they may.
+// Set a Repo's fields before requests reach it, or through Server.Update while
+// they may.
 type Repo struct {
 	ID            int64
 	Owner, Name   string
@@ -71,8 +70,8 @@ type Repo struct {
 	// Teams are the teams of the organization that owns the repository. A nil
 	// one means a person owns it.
 	Teams []Team
-	// MergeStyles are the merge styles the repository allows, such as
-	// "merge" and "squash".
+	// MergeStyles are the merge styles the repository allows, such as "merge" and
+	// "squash".
 	MergeStyles []string
 	Pulls       []*Pull
 	Issues      map[int]*Issue
@@ -89,28 +88,23 @@ type Repo struct {
 	next         int
 }
 
-// Pull is one pull request.
 type Pull struct {
 	Number      int
 	Title, Body string
 	Head, Base  string
 	// Fork means the head branch is in another repository.
-	Fork   bool
-	Closed bool
-	Merged bool
-	// MergeStyle and MergedHead are what the merge asked for.
+	Fork                             bool
+	Closed                           bool
+	Merged                           bool
 	MergeStyle, MergedHead, MergeSHA string
 	// HeadSHA, BaseSHA and MergeBase stand in for a repository with no
 	// Remote.
 	HeadSHA, BaseSHA, MergeBase string
-	// Unmergeable is Forgejo's mergeable: false.
-	Unmergeable bool
+	Unmergeable                 bool
 	// Conflicts makes a merge or a branch update fail with a conflict.
 	Conflicts bool
-	// Updates counts branch updates.
-	Updates int
-	// Diff is what /pulls/{index}.diff answers.
-	Diff string
+	Updates   int
+	Diff      string
 	// Comments are what Jidoka posted on the pull request, and Discussion
 	// what people wrote on it.
 	Comments   []string
@@ -123,7 +117,7 @@ type Pull struct {
 	ChangedAt  time.Time
 }
 
-// Issue is one issue. Its number is its key in Repo.Issues.
+// An Issue's number is its key in Repo.Issues.
 type Issue struct {
 	Title, Body string
 	// Author is the login of who opened it. Empty stands for an account Forgejo
@@ -132,15 +126,13 @@ type Issue struct {
 	Closed   bool
 	Labels   []string
 	Comments []Comment
-	// Events are the issue's label changes, oldest first, as its timeline
-	// shows them.
+	// Events are oldest first, as the issue's timeline shows them.
 	Events    []LabelEvent
 	UpdatedAt time.Time
-	// Assignees are the logins the issue is assigned to.
+	// Assignees are logins.
 	Assignees []string
 }
 
-// Comment is one comment on an issue.
 type Comment struct {
 	ID        int64
 	Login     string
@@ -148,8 +140,7 @@ type Comment struct {
 	CreatedAt time.Time
 }
 
-// LabelEvent is one label put on an issue or taken off it. An empty Login
-// stands for an account Forgejo no longer has.
+// An empty Login stands for an account Forgejo no longer has.
 type LabelEvent struct {
 	Login   string
 	Label   string
@@ -157,7 +148,6 @@ type LabelEvent struct {
 	At      time.Time
 }
 
-// Label is one repository label.
 type Label struct {
 	ID          int64  `json:"id"`
 	Name        string `json:"name"`
@@ -165,7 +155,6 @@ type Label struct {
 	Description string `json:"description"`
 }
 
-// Status is one commit status, as Forgejo Actions or another CI reports it.
 type Status struct {
 	Context   string `json:"context"`
 	State     string `json:"status"`
@@ -188,11 +177,9 @@ func New(t testing.TB, token string, user User) *Server {
 	return s
 }
 
-// APIURL is the server's API root.
 func (s *Server) APIURL() string { return s.URL + "/api/v1" }
 
-// AddRepo adds a repository with a main default branch that allows merge
-// commits, and returns it.
+// AddRepo adds a repository with a main default branch that allows merge commits.
 func (s *Server) AddRepo(owner, name string) *Repo {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -336,8 +323,6 @@ func withPull(s *Server, handler func(http.ResponseWriter, *http.Request, *Repo,
 	}
 }
 
-// getPullOrDiff answers /pulls/{index}, or /pulls/{index}.diff with the
-// pull request's Diff.
 func (s *Server) getPullOrDiff(w http.ResponseWriter, r *http.Request, repo *Repo) {
 	index, isDiff := strings.CutSuffix(r.PathValue("index"), ".diff")
 	if !isDiff {
@@ -448,7 +433,6 @@ func (s *Server) editPull(w http.ResponseWriter, r *http.Request, repo *Repo, pu
 	writeJSON(w, http.StatusCreated, repo.pullJSON(pull))
 }
 
-// mergePull answers as Forgejo's MergePullRequest does.
 func (s *Server) mergePull(w http.ResponseWriter, r *http.Request, repo *Repo, pull *Pull) {
 	var request struct {
 		Do                     string
@@ -483,7 +467,6 @@ func (s *Server) mergePull(w http.ResponseWriter, r *http.Request, repo *Repo, p
 	}
 }
 
-// getCommit answers a commit of the repository's Remote with its parents.
 func (s *Server) getCommit(w http.ResponseWriter, r *http.Request, repo *Repo) {
 	commits := strings.Fields(repo.git("rev-list", "--parents", "-n", "1", "--end-of-options", r.PathValue("sha")))
 	if len(commits) == 0 {
@@ -617,8 +600,8 @@ func (s *Server) editIssue(w http.ResponseWriter, r *http.Request, repo *Repo) {
 	writeJSON(w, http.StatusCreated, repo.issueJSON(number, issue))
 }
 
-// timeline lists an issue's label changes as Forgejo's timeline does: a
-// "label" entry whose body is "1" when the label went on and empty when it
+// As in Forgejo's timeline, a "label" entry's body is "1" when the label went on
+// and empty when it came off.
 // came off.
 func (s *Server) timeline(w http.ResponseWriter, r *http.Request, repo *Repo) {
 	number, _ := strconv.Atoi(r.PathValue("index"))
@@ -673,8 +656,7 @@ func (s *Server) listComments(w http.ResponseWriter, r *http.Request, repo *Repo
 	writeJSON(w, http.StatusOK, found)
 }
 
-// listRepoComments lists the comments on every issue of a repository updated
-// since a time, oldest first, as Forgejo does.
+// As Forgejo does, listRepoComments gives comments oldest first.
 func (s *Server) listRepoComments(w http.ResponseWriter, r *http.Request, repo *Repo) {
 	var since time.Time
 	if text := r.URL.Query().Get("since"); text != "" {
@@ -733,8 +715,8 @@ func (s *Server) createComment(w http.ResponseWriter, r *http.Request, repo *Rep
 	writeJSON(w, http.StatusCreated, map[string]any{"id": len(pull.Comments), "body": request.Body})
 }
 
-// AddIssue opens an issue numbered after every pull request and issue so far,
-// and returns its number.
+// AddIssue numbers the issue after every pull request and issue so far, and
+// returns its number.
 func (s *Server) AddIssue(repo *Repo, issue *Issue) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -767,7 +749,6 @@ func account(login string) map[string]any {
 	return map[string]any{"login": login, "id": UserID(login)}
 }
 
-// Comment has login comment on an issue at a time.
 func (s *Server) Comment(issue *Issue, login, body string, at time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -776,7 +757,6 @@ func (s *Server) Comment(issue *Issue, login, body string, at time.Time) {
 	issue.UpdatedAt = at
 }
 
-// AddPull opens a pull request from head into base and returns it.
 func (s *Server) AddPull(repo *Repo, head, base string) *Pull {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -938,8 +918,7 @@ func (repo *Repo) git(args ...string) string {
 	return strings.TrimSpace(string(output))
 }
 
-// gitBytes is what git prints for args on the repository's Remote, byte for
-// byte, such as a file's contents.
+// gitBytes keeps what git prints byte for byte, such as a file's contents.
 func (repo *Repo) gitBytes(args ...string) ([]byte, error) {
 	return exec.Command("git", append([]string{"--git-dir", repo.Remote}, args...)...).Output()
 }
@@ -951,7 +930,6 @@ func nonNil[T any](items []T) []T {
 	return items
 }
 
-// pageSize is the most items one page holds.
 func (s *Server) pageSize() int {
 	if s.MaxResponseItems > 0 {
 		return s.MaxResponseItems
@@ -959,8 +937,6 @@ func (s *Server) pageSize() int {
 	return 50
 }
 
-// writePage answers with one page of items, by page and limit, at most size
-// to a page.
 func writePage[T any](w http.ResponseWriter, r *http.Request, size int, items []T) {
 	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))

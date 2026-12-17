@@ -13,13 +13,10 @@ import (
 	"github.com/LeonBerner/jidoka/internal/insights"
 )
 
-// defaultStatsDays is how far the dashboard looks when it asks for no range.
 const defaultStatsDays = 14
 
-// maxStatsDays is the longest window the dashboard can ask for.
 const maxStatsDays = 90
 
-// insightsAPI serves jidoka.v1.InsightsService.
 type insightsAPI struct{ server *Server }
 
 func (a insightsAPI) GetStats(ctx context.Context, request *connect.Request[jidokav1.GetStatsRequest]) (*connect.Response[jidokav1.GetStatsResponse], error) {
@@ -55,8 +52,7 @@ func (a insightsAPI) GetLedger(ctx context.Context, request *connect.Request[jid
 	}), nil
 }
 
-// measured is a duration measured in milliseconds, unset when nothing was
-// measured.
+// nil means nothing was measured.
 func measured(milliseconds *int64) *durationpb.Duration {
 	if milliseconds == nil {
 		return nil

@@ -15,14 +15,11 @@ func seedCustomBaseBranch(t *testing.T, remote string) {
 	t.Helper()
 	seed := t.TempDir()
 	git(t, seed, "clone", "--quiet", remote, ".")
-	// Commit a strict merge policy on the default branch (main / origin/HEAD).
 	writeFile(t, filepath.Join(seed, ".jidoka", "merge-policy.md"), "STRICT_DEFAULT_BRANCH_POLICY\n", 0o644)
 	git(t, seed, "add", ".jidoka/merge-policy.md")
 	git(t, seed, "commit", "--quiet", "-m", "Add default branch merge policy")
 	git(t, seed, "push", "--quiet", "origin", "main")
 
-	// Create custom target branch feature/batch with a weakened policy, a workflow
-	// file already on the target branch, and a marker file.
 	git(t, seed, "switch", "--quiet", "-c", "feature/batch")
 	writeFile(t, filepath.Join(seed, ".jidoka", "merge-policy.md"), "WEAK_FEATURE_BRANCH_POLICY\n", 0o644)
 	writeFile(t, filepath.Join(seed, ".github", "workflows", "batch.yml"), "name: batch\n", 0o644)
@@ -88,7 +85,6 @@ func TestEndToEndCustomBaseBranchCheckoutPublishMergeGateAndRerun(t *testing.T) 
 		t.Fatalf("done job = %+v", done)
 	}
 
-	// Verify step environment variables.
 	baseEnv, err := os.ReadFile(filepath.Join(s.output, "base-env"))
 	if err != nil {
 		t.Fatal(err)
@@ -130,7 +126,6 @@ func TestEndToEndCustomBaseBranchCheckoutPublishMergeGateAndRerun(t *testing.T) 
 		t.Fatalf("merge-gate prompt missing expected policy/diff instructions:\n%s", mergeGateArgs)
 	}
 
-	// Verify gh pr create passed --base feature/batch.
 	calls := s.github.Calls()
 	if !slices.ContainsFunc(calls, func(line string) bool {
 		return strings.Contains(line, "pr create") && strings.Contains(line, "--base feature/batch")
@@ -138,7 +133,6 @@ func TestEndToEndCustomBaseBranchCheckoutPublishMergeGateAndRerun(t *testing.T) 
 		t.Fatalf("gh calls missing --base feature/batch:\n%s", strings.Join(calls, "\n"))
 	}
 
-	// Verify the pushed branch forked from feature/batch (has batch.txt + work.txt, 1 commit ahead of feature/batch).
 	branch := "jidoka/" + started.Id
 	ahead := git(t, s.remote, "rev-list", "--count", "refs/heads/feature/batch..refs/heads/"+branch)
 	if ahead != "1" {

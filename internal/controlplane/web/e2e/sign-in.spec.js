@@ -1,5 +1,3 @@
-// The sign-in screen by keyboard alone: the way in comes first, every control
-// shows its focus, and a token signs in from the keys.
 import { expect, test } from "@playwright/test";
 import { open, viewports } from "./app.js";
 

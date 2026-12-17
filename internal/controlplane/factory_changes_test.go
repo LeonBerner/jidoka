@@ -16,8 +16,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 )
 
-// factoryChanges asks the control plane how its factory directory differs from
-// the factory it runs.
 func (rf *reloadFixture) factoryChanges(t *testing.T) *jidokav1.GetFactoryChangesResponse {
 	t.Helper()
 	response, err := rf.pipelineClient().GetFactoryChanges(t.Context(), withToken(connect.NewRequest(&jidokav1.GetFactoryChangesRequest{}), rf.token))

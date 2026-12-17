@@ -8,9 +8,8 @@ const notes: Partial<Record<FactoryFileStatus, string>> = {
   [FactoryFileStatus.MISSING]: "missing",
 };
 
-// FactoryNotice names the shipped factory files that are out of date and what
-// brings them up to date. Jobs run meanwhile, so it is news a person acts on
-// when they choose, not a stop.
+// Jobs run while shipped factory files are out of date, so it is news a person
+// acts on when they choose, not a stop.
 export function FactoryNotice({ updates }: { updates: FactoryUpdate[] }) {
   return <Notice state="attention" data-factory-warning className="[&_code]:bg-transparent [&_code]:px-0 [&_code]:text-current">
     <p>{factoryUpdateLine(updates)} Run <Code>jidoka factory upgrade</Code>, then <Code>jidoka reload</Code>.</p>

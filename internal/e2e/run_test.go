@@ -37,19 +37,17 @@ import (
 )
 
 type system struct {
-	db     *database.DB
-	store  *jobstore.Store
-	runs   *runstore.Store
-	people *identity.Store
-	remote string
-	output string
-	data   string
-	github *fakegh.GitHub
-	log    *lockedBuffer
-	// runnerLog is what the local runner logged.
+	db        *database.DB
+	store     *jobstore.Store
+	runs      *runstore.Store
+	people    *identity.Store
+	remote    string
+	output    string
+	data      string
+	github    *fakegh.GitHub
+	log       *lockedBuffer
 	runnerLog *lockedBuffer
-	// address is where the control plane listens.
-	address string
+	address   string
 	// replicas are the API processes behind address, when apiReplicasEnv runs
 	// more than one process.
 	replicas []string
@@ -58,8 +56,6 @@ type system struct {
 	token   string
 }
 
-// lockedBuffer collects a log while the control plane or the runner writes
-// it.
 type lockedBuffer struct {
 	mu     sync.Mutex
 	buffer bytes.Buffer
@@ -77,7 +73,6 @@ func (b *lockedBuffer) String() string {
 	return b.buffer.String()
 }
 
-// options changes what start builds.
 type options struct {
 	// claude is the fake claude command that the shipped pipelines run.
 	claude func(output string) string
@@ -91,8 +86,7 @@ type options struct {
 	repositories string
 	// slots is how many runs the runner takes at once, one when unset.
 	slots int
-	// warm has the runner keep warm workspaces.
-	warm bool
+	warm  bool
 	// runner, when set, replaces the env line of runner.yaml.
 	runner string
 }
@@ -208,8 +202,6 @@ func pathWithoutACP() string {
 	return strings.Join(kept, string(os.PathListSeparator))
 }
 
-// shippedFactory copies the factory files this binary ships: the starter
-// factory and the skills.
 func shippedFactory(t *testing.T, directory string) {
 	t.Helper()
 	files := factory.Shipped()
@@ -229,8 +221,6 @@ func shippedFactory(t *testing.T, directory string) {
 	}
 }
 
-// start runs a real control plane and a real local runner. The shipped default
-// pipeline runs against a fake claude, a fake gh and a local Git remote.
 func start(t *testing.T) *system {
 	t.Helper()
 	return startWith(t, options{claude: claudeScript})
@@ -268,13 +258,10 @@ func prepare(t *testing.T, chosen options) outside {
 	return found
 }
 
-// writeConfig writes the control plane's config.yaml, listening on listen,
-// and returns its path.
 func (o outside) writeConfig(t *testing.T, chosen options, listen string) string {
 	t.Helper()
 	configPath := filepath.Join(o.root, "config.yaml")
 	serverSection := "server:\n  listen: " + listen + "\n  database: jobs.db\n  factory: factory\n"
-	// The runs merge their pull requests unless a test turns auto-merge off.
 	github := chosen.github
 	if !strings.Contains(github, "auto_merge:") {
 		github = "  auto_merge: true\n" + github
@@ -284,8 +271,6 @@ func (o outside) writeConfig(t *testing.T, chosen options, listen string) string
 	return configPath
 }
 
-// writeRunnerConfig writes a local runner's runner.yaml for the control plane
-// at address, and returns its path.
 func (o outside) writeRunnerConfig(t *testing.T, address, token string) string {
 	t.Helper()
 	writeFile(t, filepath.Join(o.root, "runner.token"), token+"\n", 0o600)
@@ -294,8 +279,7 @@ func (o outside) writeRunnerConfig(t *testing.T, address, token string) string {
 	return runnerPath
 }
 
-// runRunner runs a real local runner for the control plane at address until
-// ctx ends. It returns the runner's data directory, its log and its result.
+// runRunner returns the runner's data directory, its log and its result.
 func (o outside) runRunner(t *testing.T, ctx context.Context, address, token string) (string, *lockedBuffer, <-chan error) {
 	t.Helper()
 	runnerConfig, err := config.LoadRunner(o.writeRunnerConfig(t, address, token))
@@ -377,7 +361,6 @@ func startWith(t *testing.T, chosen options) *system {
 	return s
 }
 
-// call sends a request to the control plane with the runner's token.
 func (s *system) call(t *testing.T, method, path string, body any) (int, []byte) {
 	t.Helper()
 	encoded, err := json.Marshal(body)
@@ -473,8 +456,6 @@ func (s *system) read(t *testing.T, name string) string {
 	return string(body)
 }
 
-// The whole path: a run request, the shipped default pipeline and a pull request,
-// in one run that never waits for a person.
 func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 	s := start(t)
 	created := s.createPromptJob(t, "linear:ENG-1", "default", "Add a thing\n\nTHE REQUEST")
@@ -500,7 +481,6 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(s.output, "reviews")); !os.IsNotExist(err) {
 		t.Fatalf("default pipeline ran a separate review agent (reviews file err = %v)", err)
 	}
-	// Each agent step records the agent, harness and model that ran it.
 	if agents := run.Stages[1].Agents; len(agents) != 1 || agents[0].Name != "implement" || agents[0].Harness != "claude" || agents[0].Model != "" {
 		t.Fatalf("implement step agents = %+v", agents)
 	}
@@ -519,8 +499,6 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 	if args := s.read(t, "args"); !strings.Contains(args, "running headless") || !strings.Contains(args, "Your step is the whole change") || !strings.Contains(args, "skills/core/SKILL.md in the control directory") || !strings.Contains(args, "Never push") || !strings.Contains(args, "--output-format stream-json") {
 		t.Fatalf("system prompt:\n%s", args)
 	}
-	// The implement agent read the router and wrote its route, which the
-	// pull request shows.
 	route, err := ship.ReadRoute(s.output)
 	if err != nil || route.Playbook != "feature" {
 		t.Fatalf("route = %+v, err = %v", route, err)
@@ -603,9 +581,6 @@ func stepStates(run runstore.Run) string {
 	return strings.Join(states, " ")
 }
 
-// A job merges its own pull request only when auto-merge is on and (for
-// review-enabled pipelines) the review is clean. Otherwise the pull request
-// stays open for a person.
 func TestPullRequestStaysOpenWithoutAutoMergeOrACleanReview(t *testing.T) {
 	for _, test := range []struct {
 		name, github, verdict, pipeline string
@@ -675,8 +650,6 @@ func TestARevisedChangeMergesOnlyAfterAFreshReview(t *testing.T) {
 	}
 }
 
-// A failed check fails the job without merging when PR Steward is disabled.
-// The control plane sees the failure after the run ended.
 func TestAFailedCheckFailsTheJob(t *testing.T) {
 	s := startWith(t, options{claude: claudeScript, github: "  steward_retries: 0\n"})
 	s.github.SetChecks([]map[string]string{{"name": "test", "bucket": "fail", "link": "https://ci.example.test/2"}})
@@ -694,8 +667,6 @@ func TestAFailedCheckFailsTheJob(t *testing.T) {
 	}
 }
 
-// When a PR fails CI and PR Steward is enabled, Jidoka automatically
-// requeues a follow-up run on the same branch and merges once checks turn green.
 func TestPRStewardRetriesAFailedCheckAndMerges(t *testing.T) {
 	s := startWith(t, options{claude: claudeScript})
 	s.github.SetChecks([]map[string]string{{"name": "test", "bucket": "fail", "link": "https://ci.example.test/2"}})
@@ -728,9 +699,6 @@ func TestPRStewardRetriesAFailedCheckAndMerges(t *testing.T) {
 	}
 }
 
-// The run ends as soon as the pull request is open and reviewed, so its
-// runner slot is free while CI runs. The control plane merges the pull
-// request once its checks pass.
 func TestTheRunnerIsFreeWhileChecksRun(t *testing.T) {
 	s := startWith(t, options{claude: claudeScript})
 	s.github.SetChecks([]map[string]string{{"name": "test", "bucket": "pending", "link": "https://ci.example.test/1"}})
@@ -740,7 +708,6 @@ func TestTheRunnerIsFreeWhileChecksRun(t *testing.T) {
 	if err != nil || len(history) != 2 || history[1].Status != runs.Succeeded || history[1].Report.Summary != "Merges once its checks pass: https://github.com/owner/repo/pull/7" {
 		t.Fatalf("runs = %+v, err = %v", history, err)
 	}
-	// The runner takes the next job while the first one's checks run.
 	next := s.startJob(t, "api:2", "default")
 	eventually(t, "the next job to start", func() bool {
 		history, err := s.runs.ForJob(t.Context(), next.ID)
@@ -762,10 +729,8 @@ func TestTheRunnerIsFreeWhileChecksRun(t *testing.T) {
 	}
 }
 
-// A push GitHub rejects fails the job and says why, and the merge step never
-// runs. Before, the publish agent said so in result.md and exited 0, so the
-// job was done. The change is saved as a patch the job page links to, because
-// the workspace is removed, so the work is not lost.
+// The change is saved as a patch the job page links to, because the workspace is
+// removed, so the work is not lost.
 func TestARejectedPushFailsTheJob(t *testing.T) {
 	s := startWith(t, options{claude: func(output string) string {
 		return "#!/bin/sh\n" + fakeLaterSteps(output) + "cat > /dev/null\necho postgres > database.txt\ngit add database.txt\ngit commit --quiet -m 'Use Postgres'\n"
@@ -818,8 +783,6 @@ func TestARejectedPushFailsTheJob(t *testing.T) {
 	}
 }
 
-// A job whose work needed no change pushes nothing and is done without a
-// pull request.
 func TestAJobThatNeedsNoChangeIsDoneWithoutAPullRequest(t *testing.T) {
 	s := startWith(t, options{claude: func(output string) string {
 		return "#!/bin/sh\n" + fakeLaterSteps(output) + "cat > /dev/null\n"
@@ -841,8 +804,6 @@ func TestAJobThatNeedsNoChangeIsDoneWithoutAPullRequest(t *testing.T) {
 	}
 }
 
-// A pull request rejected by the merge gate gets a judgment comment on GitHub
-// and stays open for human review even when auto-merge is on and code review accepted.
 func TestMergeGateCommentsAndHoldsHighRiskPullRequest(t *testing.T) {
 	s := startWith(t, options{claude: claudeScript})
 	if err := os.WriteFile(filepath.Join(s.output, "gate"), []byte(`{"decision":"human_review","risk":"high","reason":"Adds a destructive SQL database migration."}`), 0o600); err != nil {
@@ -872,7 +833,6 @@ func TestMergeGateCommentsAndHoldsHighRiskPullRequest(t *testing.T) {
 	}
 }
 
-// waitForCleanup waits until a run's workspace and data directory are removed.
 func (s *system) waitForCleanup(t *testing.T, runID string) {
 	t.Helper()
 	deadline := time.Now().Add(10 * time.Second)

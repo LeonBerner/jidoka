@@ -13,7 +13,6 @@ import * as schemas from "./test-fixtures";
 const fixtureDir = join(import.meta.dirname, "../e2e/fixtures");
 const scenarios = readdirSync(fixtureDir).filter(name => name.endsWith(".json"));
 
-// schemaNamed is the generated schema called name, if the contract has one.
 function schemaNamed(name: string): DescMessage | undefined {
   const found = Object.entries(schemas).find(([key]) => key === name)?.[1];
   return typeof found === "object" && "kind" in found && found.kind === "message" ? found : undefined;

@@ -170,7 +170,6 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 		}
 		assertCheckpointExists(t, store, gate2Run.ID, false)
 		assertCheckpointExists(t, store, run3.ID, true)
-		// LatestCheckpoint still returns run3 for step rerun.
 		cpRunID, cp, err := store.LatestCheckpoint(ctx, job.ID)
 		if err != nil || cpRunID != run3.ID || cp.FailedStep != "deploy" {
 			t.Fatalf("LatestCheckpoint = (%q, %+v, %v)", cpRunID, cp, err)
@@ -327,22 +326,19 @@ func TestRetentionPrunesBlobsAndKeepsActiveJobs(t *testing.T) {
 		return job, claim.Run.ID
 	}
 
-	// Day 0: create aged jobs in every state.
-	// 1. Old done job (>30d at day 31). Also insert a legacy pre-existing checkpoint row
-	// directly to simulate checkpoints left over before immediate cleanup shipped.
+	// Day 0: jobs that are past every default window at day 31. The done job gets a
+	// checkpoint directly, as one left over from before a finished job dropped its own
+	// at once.
 	oldDone, oldDoneRun := populateRunBlobs(t, "old-done", runs.Succeeded, jobs.Done, false, nil)
 	if _, err := store.q().ExecContext(ctx, `INSERT INTO run_checkpoints(run,failed_step,head_sha,base_ref,base_sha,patch,worktree,control_files) VALUES(?,?,?,?,?,?,?,?)`,
 		oldDoneRun, "work", "abc", "main", "base", []byte("legacy-cp"), []byte(nil), ""); err != nil {
 		t.Fatalf("insert legacy checkpoint: %v", err)
 	}
 
-	// 2. Old cancelled job (>30d at day 31).
 	oldCancelled, oldCancelledRun := populateRunBlobs(t, "old-cancelled", runs.Failed, jobs.Cancelled, false, nil)
 
-	// 3. Old failed job with checkpoint (>30d at day 31; checkpoint >7d at day 10).
 	oldFailed, oldFailedRun := populateRunBlobs(t, "old-failed", runs.Failed, jobs.Failed, true, nil)
 
-	// 4. Active waiting gate job (>30d at day 31) - MUST NEVER BE PRUNED.
 	waitingSince := now
 	_, oldWaitingRun := populateRunBlobs(t, "old-waiting", runs.Waiting, jobs.Waiting, true, &jobs.Gate{
 		Step:         "approve-spec",
@@ -350,35 +346,31 @@ func TestRetentionPrunesBlobsAndKeepsActiveJobs(t *testing.T) {
 		WaitingSince: &waitingSince,
 	})
 
-	// 5. Active pr_ready job (>30d at day 31) - MUST NEVER BE PRUNED.
 	_, oldPRReadyRun := populateRunBlobs(t, "old-pr-ready", runs.Succeeded, jobs.PRReady, false, nil)
 
-	// 6. Active working job with an old finished run + active queued run (>30d) - MUST NEVER BE PRUNED.
 	oldWorking, oldWorkingRun := populateRunBlobs(t, "old-working", runs.Interrupted, jobs.Working, true, nil)
 	if _, err := store.QueueRun(ctx, oldWorking.ID, "claude", nil, 0); err != nil {
 		t.Fatalf("QueueRun active working: %v", err)
 	}
 
-	// Day 20: create a mid-age failed job (11 days old at day 31 -> checkpoint >7d, blobs <30d).
+	// Day 20: 11 days old at day 31, so past the checkpoint window (7 days) and
+	// not the blobs' (30).
 	now = base.Add(20 * 24 * time.Hour)
 	_, midFailedRun := populateRunBlobs(t, "mid-failed", runs.Failed, jobs.Failed, true, nil)
 
-	// Day 28: create a recent failed job (3 days old at day 31 -> checkpoint <7d, blobs <30d).
+	// Day 28: 3 days old at day 31, inside both windows.
 	now = base.Add(28 * 24 * time.Hour)
 	_, recentFailedRun := populateRunBlobs(t, "recent-failed", runs.Failed, jobs.Failed, true, nil)
 
-	// Advance to Day 31 and run ApplyRetention with default policy (30d blobs, 7d checkpoints).
+	// Day 31.
 	now = base.Add(31 * 24 * time.Hour)
 	res, err := store.ApplyRetention(ctx, Retention{})
 	if err != nil {
 		t.Fatalf("ApplyRetention: %v", err)
 	}
 
-	// Expect:
-	// - Events pruned for oldDoneRun (2), oldCancelledRun (2), oldFailedRun (2) = 6
-	// - Patches pruned for oldDoneRun (1), oldCancelledRun (1), oldFailedRun (1) = 3
-	// - Progress pruned for oldDoneRun (1), oldCancelledRun (1), oldFailedRun (1) = 3
-	// - Checkpoints pruned for oldDoneRun (1 legacy), oldFailedRun (1), midFailedRun (1) = 3
+	// Events, patches and progress go for the old done, cancelled and failed runs, and
+	// checkpoints for the old done, old failed and mid-age failed ones.
 	if res.ActivityEvents != 6 || res.Patches != 3 || res.Progress != 3 || res.Checkpoints != 3 {
 		t.Fatalf("Expired = %+v, want {ActivityEvents:6 Patches:3 Progress:3 Checkpoints:3}", res)
 	}
@@ -392,7 +384,6 @@ func TestRetentionPrunesBlobsAndKeepsActiveJobs(t *testing.T) {
 		return n
 	}
 
-	// Pruned aged terminal runs have 0 blobs, while jobs, runs, and run_stages remain intact.
 	for _, runID := range []string{oldDoneRun, oldCancelledRun, oldFailedRun} {
 		for _, table := range []string{"run_activity_events", "run_patches", "run_progress", "run_checkpoints"} {
 			if n := countRow(table, runID); n != 0 {
@@ -413,7 +404,6 @@ func TestRetentionPrunesBlobsAndKeepsActiveJobs(t *testing.T) {
 		}
 	}
 
-	// Mid-age failed run (11d): checkpoint pruned (>7d), events/patch/progress preserved (<30d).
 	if n := countRow("run_checkpoints", midFailedRun); n != 0 {
 		t.Fatalf("midFailedRun checkpoint = %d, want 0", n)
 	}
@@ -427,7 +417,6 @@ func TestRetentionPrunesBlobsAndKeepsActiveJobs(t *testing.T) {
 		t.Fatalf("midFailedRun progress = %d, want 1", n)
 	}
 
-	// Recent failed run (3d): everything preserved.
 	if n := countRow("run_checkpoints", recentFailedRun); n != 1 {
 		t.Fatalf("recentFailedRun checkpoint = %d, want 1", n)
 	}
@@ -435,7 +424,6 @@ func TestRetentionPrunesBlobsAndKeepsActiveJobs(t *testing.T) {
 		t.Fatalf("recentFailedRun events = %d, want 2", n)
 	}
 
-	// Active jobs (waiting, pr_ready, working) >30d: EVERYTHING preserved.
 	for _, tc := range []struct {
 		name           string
 		runID          string
@@ -480,13 +468,13 @@ func TestRetentionPrunesBlobsAndKeepsActiveJobs(t *testing.T) {
 		t.Fatalf("tokens after prune = %d, expected historical totals intact", totalTokens)
 	}
 
-	// Running prune again immediately is a no-op.
 	res2, err := store.ApplyRetention(ctx, Retention{})
 	if err != nil || res2.Total() != 0 {
 		t.Fatalf("second ApplyRetention = (%+v, %v), want zero", res2, err)
 	}
 
-	// Custom shorter TTL prunes recentFailedRun too.
+	// These windows also reach what the mid-age and recent failed runs still
+	// held.
 	res3, err := store.ApplyRetention(ctx, Retention{
 		Blobs:       2 * 24 * time.Hour,
 		Checkpoints: 24 * time.Hour,
@@ -497,7 +485,6 @@ func TestRetentionPrunesBlobsAndKeepsActiveJobs(t *testing.T) {
 	if res3.ActivityEvents != 4 || res3.Patches != 2 || res3.Progress != 2 || res3.Checkpoints != 1 {
 		t.Fatalf("custom Expired = %+v, want {ActivityEvents:4 Patches:2 Progress:2 Checkpoints:1}", res3)
 	}
-	// Even with aggressive TTL, active waiting/pr_ready/working runs remain untouched.
 	if n := countRow("run_checkpoints", oldWaitingRun); n != 1 {
 		t.Fatalf("active waiting checkpoint pruned under custom TTL")
 	}

@@ -12,7 +12,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs/store/internal/sqlitedb"
 )
 
-// Patch is the change a run saved as a patch. ErrNotFound means it saved none.
+// ErrNotFound means the run saved no patch.
 func (s *Store) Patch(ctx context.Context, runID string) ([]byte, error) {
 	body, err := s.pool.GetPatch(ctx, runID)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -45,13 +45,11 @@ func checkpointOf(ctx context.Context, q queries, runID string) (*runnerv1.Check
 	return &cp, nil
 }
 
-// Checkpoint returns the workspace checkpoint saved by a failed run, or
-// ErrNotFound when the run saved none.
+// ErrNotFound means the run saved no checkpoint.
 func (s *Store) Checkpoint(ctx context.Context, runID string) (*runnerv1.Checkpoint, error) {
 	return checkpointOf(ctx, s.pool, runID)
 }
 
-// Resumable is the latest run of a job and the checkpoint it saved.
 type Resumable struct {
 	RunID      string
 	Checkpoint *runnerv1.Checkpoint
@@ -92,8 +90,7 @@ func (s *Store) LatestCheckpointTx(ctx context.Context, tx *sql.Tx, jobID string
 	return latestCheckpoint(ctx, s.bind(tx), jobID)
 }
 
-// DropCheckpoints deletes the checkpoints of a job's runs, inside the
-// caller's transaction tx, except the one of keepRun when it is not empty. The
+// DropCheckpoints keeps the checkpoint of keepRun when it is not empty. The
 // caller holds the job's row.
 func (s *Store) DropCheckpoints(ctx context.Context, tx *sql.Tx, jobID, keepRun string) error {
 	queries := s.bind(tx)

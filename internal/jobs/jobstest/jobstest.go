@@ -14,13 +14,11 @@ import (
 // a run that ends a job working keeps it working, and never after a failed run.
 var Retrying = jobs.RetryPolicies{jobs.RunnerLost: {Retries: 5}}
 
-// EndedAs is the end of a run that takes its job to state. A job cannot end a
-// run cancelled: use jobs.Cancel.
+// A job cannot end a run cancelled: use jobs.Cancel.
 func EndedAs(state jobs.State) jobs.RunEnded {
 	return EndedAsPR(state, 0)
 }
 
-// EndedAsPR is EndedAs for a job whose run opened pull request number.
 func EndedAsPR(state jobs.State, number int) jobs.RunEnded {
 	report := func(outcome string) *runnerv1.Report { return &runnerv1.Report{Outcome: outcome, Summary: "ended"} }
 	switch state {
@@ -45,8 +43,6 @@ func prFor(number int) *jobs.PR {
 	return &jobs.PR{Number: number}
 }
 
-// RunEnd is a run's end described by what it leaves its job: the state, and
-// the pull request it opened, merged and had judged.
 type RunEnd struct {
 	State                jobs.State
 	PRNumber             int
@@ -54,11 +50,9 @@ type RunEnd struct {
 	Reviews              *jobs.Reviews
 	MergeGate            *jobs.MergeGate
 	Shipping             string
-	// Message is what a failed run says.
-	Message string
+	Message              string
 }
 
-// Ended is the run's end as the jobs store records it.
 func (e RunEnd) Ended() jobs.RunEnded {
 	ended := EndedAsPR(e.State, e.PRNumber)
 	if pr := ended.PR; pr != nil {

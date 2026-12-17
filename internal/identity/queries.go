@@ -36,7 +36,6 @@ type transaction struct {
 	raw *sql.Tx
 }
 
-// found maps the driver's no-rows error to ErrNotFound.
 func found(err error) error {
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound
@@ -44,10 +43,9 @@ func found(err error) error {
 	return err
 }
 
-// orNull is value for a nullable column, and NULL when value is empty.
 func orNull(value string) sql.NullString { return sql.NullString{String: value, Valid: value != ""} }
 
-// parseStamp reads a time stored by database.Stamp in a column that is never NULL.
+// parseStamp is for a column that is never NULL.
 func parseStamp(value string) time.Time {
 	return *database.ParseTime(sql.NullString{String: value, Valid: true})
 }

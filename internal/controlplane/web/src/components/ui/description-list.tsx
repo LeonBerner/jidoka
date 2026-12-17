@@ -5,12 +5,10 @@ type Layout = "columns" | "inline" | "rows";
 
 const LayoutContext = createContext<Layout>("columns");
 
-// DescriptionList is facts about one thing, each a term beside its value: a
-// runner's harnesses, a setting and what it is. The inline layout sets each
-// term over its value and lets the facts wrap in a row, for the facts under a
-// job's title, which an operator scans across instead of down. The rows
-// layout rules each fact off from the next, a term beside its value and over
-// it on a phone, for a page of settings whose values carry a hint each.
+// The inline layout sets each term over its value and lets the facts wrap in a
+// row, for the facts under a job's title, which an operator scans across
+// instead of down. The rows layout rules each fact off from the next, for a
+// page of settings whose values carry a hint each.
 export function DescriptionList({ label, layout = "columns", className, ...props }: Omit<ComponentProps<"dl">, "aria-label"> & { label: string; layout?: Layout }) {
   return <LayoutContext.Provider value={layout}>
     <dl

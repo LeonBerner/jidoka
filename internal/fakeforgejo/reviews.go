@@ -6,8 +6,7 @@ import (
 	"time"
 )
 
-// Review is one review of a pull request, with its comments on the diff.
-// Its ID is its place in the pull request's reviews, from 1.
+// A Review's ID is its place in the pull request's reviews, from 1.
 type Review struct {
 	Login    string
 	State    string
@@ -31,8 +30,7 @@ type LineComment struct {
 	CreatedAt time.Time
 }
 
-// Commit is one commit of a pull request. An empty Login stands for an
-// author no Forgejo account matches.
+// An empty Login stands for an author no Forgejo account matches.
 type Commit struct {
 	SHA       string
 	Login     string
@@ -62,8 +60,7 @@ func (s *Server) listReviews(w http.ResponseWriter, r *http.Request, repo *Repo,
 	writePage(w, r, s.pageSize(), reviews)
 }
 
-// listReviewComments lists a review's comments on the diff, all at once, as
-// Forgejo does.
+// Forgejo lists a review's comments all at once, without pages.
 func (s *Server) listReviewComments(w http.ResponseWriter, r *http.Request, repo *Repo, pull *Pull) {
 	id, _ := strconv.Atoi(r.PathValue("id"))
 	if id < 1 || id > len(pull.Reviews) {

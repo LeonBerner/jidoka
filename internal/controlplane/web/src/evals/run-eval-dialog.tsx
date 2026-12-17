@@ -19,7 +19,6 @@ const formId = "run-eval-form";
 const defaultReplays = 20;
 const maxReplays = 100;
 
-// Pipelines names the pipelines an eval replays, as a list in a sentence.
 function Pipelines({ names }: { names: string[] }) {
   return names.map((name, index) => <Fragment key={name}>
     {index > 0 && (index === names.length - 1 ? " and " : ", ")}
@@ -27,9 +26,8 @@ function Pipelines({ names }: { names: string[] }) {
   </Fragment>);
 }
 
-// RunEvalDialog starts an eval of the factory directory's changes. The
-// control plane picks the newest jobs that finished on the pipelines the
-// changes touch, as many as asked, and the page then opens on the eval.
+// The control plane picks the newest jobs that finished on the pipelines the
+// changes touch, as many as asked.
 export function RunEvalDialog({ pipelines, onStarted }: { pipelines: string[]; onStarted: () => void }) {
   const [count, setCount] = useState(String(defaultReplays));
   const start = useWrite(EvalService.method.startEval);

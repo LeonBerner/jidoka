@@ -29,12 +29,11 @@ type fakeGitHub struct {
 	diffs      map[string]string
 	readErr    error
 	readErrs   []error
-	merged     []string // the head commits merges named
+	merged     []string
 	updates    int
 	viewCount  int
 	checkCount int
-	// parents are each commit's parents, and base the commits on the base
-	// branch.
+	// base holds the commits on the base branch.
 	parents map[string][]string
 	base    []string
 }
@@ -135,9 +134,8 @@ func TestLookMergesTheCheckedHeadOnceEveryCheckPassed(t *testing.T) {
 	}
 }
 
-// The tripwire runs on the forge's own diff of the pull request just before
-// it merges, so a step that hides a change from the diff it ran in the
-// workspace still cannot merge it.
+// A step can hide a change from the diff it ran in the workspace, but not from
+// the forge's.
 func TestLookRunsTheTripwireOnTheForgesDiffBeforeMerging(t *testing.T) {
 	workflow := "diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml\n--- a/.github/workflows/ci.yml\n+++ b/.github/workflows/ci.yml\n@@ -1 +1 @@\n-on: push\n+on: pull_request\n"
 	github := &fakeGitHub{views: []forge.PullRequest{open("sha1", forge.MergeReady)}, checks: [][]forge.Check{passed}, diff: workflow}
@@ -147,8 +145,6 @@ func TestLookRunsTheTripwireOnTheForgesDiffBeforeMerging(t *testing.T) {
 	}
 }
 
-// A diff the forge cannot give whole leaves the pull request for a person,
-// and one that fails for a moment is read again on the next look.
 func TestLookLeavesAPullRequestOpenWhenItsDiffCannotBeRead(t *testing.T) {
 	github := &fakeGitHub{views: []forge.PullRequest{open("sha1", forge.MergeReady)}, checks: [][]forge.Check{passed}, diffErr: errors.New("diff too large")}
 	got := look(t, github, Watch{Since: start, Head: "sha1"}, start)
@@ -228,9 +224,6 @@ func TestLookUpdatesABranchThatFellBehindAndMergesItsNewHead(t *testing.T) {
 	}
 }
 
-// Only a merge of the old head with the base reads as Jidoka's own branch
-// update. A commit pushed on top of the update, or a merge of anything else,
-// leaves the pull request for a person, whatever its checks say.
 func TestLookAdoptsOnlyTheMergeABranchUpdateMade(t *testing.T) {
 	for name, parents := range map[string][]string{
 		"a commit on top of the update":                  {"sha2"},
@@ -250,8 +243,6 @@ func TestLookAdoptsOnlyTheMergeABranchUpdateMade(t *testing.T) {
 	}
 }
 
-// updatedTo is a pull request at sha1 that fell behind its base, and whose
-// head then moves to head, a commit with parents, with every check passed.
 func updatedTo(head string, parents []string) *fakeGitHub {
 	return &fakeGitHub{
 		views:   []forge.PullRequest{open("sha1", forge.MergeBehind), open(head, forge.MergeReady)},
@@ -261,8 +252,6 @@ func updatedTo(head string, parents []string) *fakeGitHub {
 	}
 }
 
-// updated takes the look that brings github's branch up to date, and returns
-// the watch it keeps.
 func updated(t *testing.T, github *fakeGitHub) Watch {
 	t.Helper()
 	got := look(t, github, Watch{Since: start, Head: "sha1"}, start)
@@ -410,9 +399,6 @@ func TestLookAdoptsABranchUpdateOnlyWhenThePullRequestsDiffIsUnchanged(t *testin
 	}
 }
 
-// A diff that cannot be read after a branch update leaves the pull request
-// for a person, and one that fails for a moment is read again on the next
-// look, from the same watch.
 func TestLookDoesNotAdoptABranchUpdateWhoseDiffCannotBeRead(t *testing.T) {
 	github := updatedTo("sha2", []string{"sha1", "base1"})
 	watch := updated(t, github)
@@ -480,14 +466,13 @@ func TestLookWaitsForDependentAggregatorCheckWhileUpstreamChecksRunPastStartGrac
 		t.Fatalf("look at 4m = %+v, want Waiting with Since=%v", got, t2)
 	}
 
-	// At 5m, Linux checks just passed and "check" has not appeared yet (1m since t2 < StartGrace): keep waiting.
+	// At 5m, "check" has not appeared yet, within StartGrace of t2.
 	t3 := start.Add(5 * time.Minute)
 	got = look(t, github, got.Watch, t3)
 	if got.Outcome != Waiting || len(github.merged) != 0 {
 		t.Fatalf("look at 5m = %+v, want Waiting", got)
 	}
 
-	// At 5m10s, "check" starts and passes: merge!
 	t4 := start.Add(5*time.Minute + 10*time.Second)
 	got = look(t, github, got.Watch, t4)
 	if got.Outcome != Merged || !slices.Equal(github.merged, []string{"sha2"}) {
@@ -578,7 +563,6 @@ func TestLookReturnsAReadErrorSoTheWatcherBacksOff(t *testing.T) {
 	}
 }
 
-// A commit pushed after the review never merges, even once its checks pass.
 func TestLookLeavesItOpenWhenACommitIsPushedAfterTheReview(t *testing.T) {
 	github := &fakeGitHub{views: []forge.PullRequest{open("sha1", forge.MergeReady), open("sha9", forge.MergeReady)}, checks: [][]forge.Check{running, passed}}
 	first := look(t, github, Watch{Since: start, Head: "sha1"}, start)
@@ -591,8 +575,6 @@ func TestLookLeavesItOpenWhenACommitIsPushedAfterTheReview(t *testing.T) {
 	}
 }
 
-// A commit pushed while GitHub refuses the merge is not brought up to date
-// and merged later.
 func TestLookDoesNotUpdateABranchWithACommitPushedAfterTheReview(t *testing.T) {
 	github := &fakeGitHub{views: []forge.PullRequest{open("sha1", forge.MergeReady), open("sha9", forge.MergeBehind)}, checks: [][]forge.Check{passed}, refuse: []string{"Head branch was modified"}}
 	got := look(t, github, Watch{Since: start, Head: "sha1"}, start)

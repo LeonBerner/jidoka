@@ -76,7 +76,6 @@ func (s *Store) IngestEvents(ctx context.Context, runID string, events []json.Ra
 	return cursor, err
 }
 
-// Events returns one page of a run's activity after a cursor.
 func (s *Store) Events(ctx context.Context, runID string, after int64) (runnerv1.RunEventPage, error) {
 	page := runnerv1.RunEventPage{Cursor: after, Events: []json.RawMessage{}}
 	rows, err := s.pool.ListEvents(ctx, sqlitedb.ListEventsParams{Run: runID, After: after})

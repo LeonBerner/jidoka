@@ -149,7 +149,6 @@ test("Start one like this opens the form filled from the job, and starts a job o
   expect([sent.repository, sent.baseBranch, sent.pipeline, sent.inputs, sent.harness, sent.model, sent.work.value]).toStrictEqual(["owner/api", "release/2", "deploy", { environment: "staging", region: "eu-west-1" }, "codex", "gpt-5-codex", "Deploy the release\n\nRoll it out to staging first."]);
   expect(sent.key, "a request of its own, not the old job's").toMatch(/^ui-/);
 
-  // A job that cannot be read leaves the form empty, and says so.
   fails = true;
   await render(React.createElement(NewJobPage, { key: "gone", from: "j_gone" }));
   await eventually(() => expect(query("[data-slot=error-banner]").textContent).toMatch(/Couldn’t fill the form from j_gone: job not found/));
@@ -189,13 +188,10 @@ test("NewJobPage renders declared pipeline inputs, enforces required fields, and
   await render(React.createElement(NewJobPage));
   await eventually(() => expect(document.querySelector("#new-job-pipeline")).toBeTruthy());
 
-  // The pipeline select announces what the chosen pipeline runs.
   expect(query("#new-job-pipeline").getAttribute("aria-describedby")).toMatch(/new-job-pipeline-about/);
 
-  // Default pipeline declares no inputs.
   expect(document.querySelector("[data-pipeline-inputs]")).toBe(null);
 
-  // Switch to deploy pipeline: inputs render with default pre-filled and required marked.
   await setValue(query("#new-job-pipeline"), "deploy");
   expect(document.querySelector("[data-pipeline-inputs]")).toBeTruthy();
   expect(query("[data-pipeline-inputs] legend").textContent).toBe("Pipeline inputs");
@@ -208,7 +204,6 @@ test("NewJobPage renders declared pipeline inputs, enforces required fields, and
   const environment = () => query<HTMLInputElement>("#new-job-input-environment");
   expect(environment().hasAttribute("aria-invalid"), "no error shows before Start job is pressed").toBe(false);
 
-  // Start job with the required input empty: the error is on that field, focus goes to it, nothing is posted.
   await click(submitBtn());
   expect(posted().length, "required input environment is still empty").toBe(0);
   expect(environment().getAttribute("aria-invalid")).toBe("true");
@@ -263,7 +258,6 @@ test("NewJobPage lets you pick an optional harness and model and clears model wh
   await setValue(query("#new-job-model"), "opus");
   expect(modelInput().value).toBe("opus");
 
-  // Switching harness clears model and updates placeholder.
   await setValue(query("#new-job-harness"), "codex");
   expect(modelInput().value).toBe("");
   expect(modelInput().placeholder).toMatch(/gpt-5-codex/);
@@ -298,7 +292,6 @@ test("NewJobPage replaces form with role-aware empty state when 0 repos exist, a
     .on(SetupService.method.listRepositories, () => ({ repositories }))
     .on(RunnerService.method.listRunners, () => ({ runners, queue: { waiting: 0 } }));
 
-  // 1. 0 repositories + admin: replaces form with empty state linking to #/settings/projects.
   await render(React.createElement(NewJobPage, { key: "empty-admin", role: UserRole.ADMIN }));
   await eventually(() => expect(document.querySelector('[data-slot="empty-state"]')).toBeTruthy());
   expect(document.querySelector("form[data-new-job]"), "broken disabled form is replaced when 0 repos exist").toBe(null);
@@ -306,13 +299,11 @@ test("NewJobPage replaces form with role-aware empty state when 0 repos exist, a
   expect(document.querySelectorAll('[data-slot="empty-state"] a').length, "the empty state has one action: Projects").toBe(1);
   expect(document.querySelector('[data-slot="notice"]')).toBe(null);
 
-  // 2. 0 repositories + member: replaces form with member guidance and NO #/settings/projects dead-end link.
   await render(React.createElement(NewJobPage, { key: "empty-member", role: UserRole.MEMBER }));
   await eventually(() => expect(document.querySelector('[data-slot="empty-state"]')?.textContent || "").toMatch(/Ask an admin/));
   expect(document.querySelector("form[data-new-job]")).toBe(null);
   expect(document.querySelector('a[href="#/settings/projects"]'), "member must not see admin-only Projects link").toBe(null);
 
-  // 3. >=1 repository + 0 online runners (offline runner only): shows non-blocking warning linking to #/runners while keeping form usable.
   repositories = ["owner/app"];
   runners = [runner({ name: "stale-box", lastContact: "2026-01-01T00:00:00Z", harnesses: ["steps", "claude"] })];
   await render(React.createElement(NewJobPage, { key: "zero-runners", role: UserRole.MEMBER }));
@@ -326,7 +317,6 @@ test("NewJobPage replaces form with role-aware empty state when 0 repos exist, a
   await setValue(query("#new-job-prompt"), "Queue even while offline");
   expect(query<HTMLButtonElement>('form[data-new-job] button[type="submit"]').disabled, "0-runner warning is non-blocking").toBe(false);
 
-  // 4. >=1 repository + online runner: hides 0-runner warning.
   runners = [runner({ name: "live-box", lastContact: new Date().toISOString(), harnesses: ["steps", "claude"] })];
   await render(React.createElement(NewJobPage, { key: "online-runner", role: UserRole.MEMBER }));
   await eventually(() => expect(document.querySelector("form[data-new-job]")).toBeTruthy());

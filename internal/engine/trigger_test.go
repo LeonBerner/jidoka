@@ -22,8 +22,6 @@ import (
 
 func strPtr(s string) *string { return &s }
 
-// deliverOutbox runs one pass of the outbox worker, which starts the linked jobs
-// that triggers asked for.
 func deliverOutbox(t *testing.T, eng *engine.Engine) {
 	t.Helper()
 	if err := eng.Deliver(t.Context()); err != nil {
@@ -31,8 +29,6 @@ func deliverOutbox(t *testing.T, eng *engine.Engine) {
 	}
 }
 
-// triggerFactorySources is a parent pipeline that triggers a deploy pipeline
-// and then waits at a gate.
 func triggerFactorySources() map[string]string {
 	return map[string]string{
 		"pipelines/parent.yaml": `description: Parent pipeline.
@@ -143,14 +139,12 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 		t.Fatalf("intake.Run parent: created=%v err=%v", created, err)
 	}
 
-	// Queue and claim run 1.
 	engine.AdvanceJobs(t, eng, parent.ID)
 	req1, err := eng.Assign(ctx, "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || req1 == nil || req1.JobID != parent.ID {
 		t.Fatalf("Assign run 1 = %+v, err = %v", req1, err)
 	}
 
-	// Complete run 1 at the gate after executing start-deploy trigger.
 	waitCompletion := runnerv1.Completion{
 		State:    string(runs.Waiting),
 		GateStep: "approve",
@@ -174,7 +168,6 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 		t.Fatalf("Complete waiting: %v", err)
 	}
 
-	// Verify child job was created with parent's repo, initial prompt, matching parent inputs overlaid with trigger vars.
 	deliverOutbox(t, eng)
 	children, err := store.ChildJobs(ctx, parent.ID)
 	if err != nil {
@@ -205,11 +198,9 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 		t.Fatalf("child1 initial prompt entries = %+v, err = %v", entries, err)
 	}
 
-	// Duplicate completion retry returns ErrRunNotActive and does not duplicate child.
 	if err := eng.Complete(ctx, req1.RunID, waitCompletion); !errors.Is(err, runstore.ErrNotActive) {
 		t.Fatalf("duplicate Complete err = %v, want ErrRunNotActive", err)
 	}
-	// Direct Intake.Trigger retry with same SourceKey is also idempotent.
 	dupChild, dupCreated, err := intake.Trigger(ctx, sources.TriggerRequest{
 		Key:         "trigger:" + req1.RunID + ":start-deploy",
 		Pipeline:    "deploy",
@@ -222,7 +213,6 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 		t.Fatalf("idempotent Trigger = (%s, %v, %v), want (%s, false, nil)", dupChild.ID, dupCreated, err, child1.ID)
 	}
 
-	// Child run assigned to a runner carries ParentJobID (for JIDOKA_PARENT_JOB_ID).
 	engine.AdvanceJobs(t, eng, child1.ID)
 	childReq, err := eng.Assign(ctx, "runner-child", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || childReq == nil || childReq.JobID != child1.ID {
@@ -232,7 +222,7 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 		t.Fatalf("childReq.ParentJobID = %q, want %q", childReq.ParentJobID, parent.ID)
 	}
 
-	// Approve gate on parent -> resumed run executes only finish (no triggers) -> still 1 child.
+	// The resumed run has only finish and no trigger, so the parent keeps its one child.
 	if _, err := store.ApproveGate(ctx, parent.ID, "alice", "lgtm", "finish", ""); err != nil {
 		t.Fatalf("ApproveGate: %v", err)
 	}
@@ -253,7 +243,6 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 		t.Fatalf("children after gate resume = %d, want 1 (err=%v)", len(children), err)
 	}
 
-	// Full rerun from scratch produces a new runID and creates a second child.
 	if _, err := store.Rerun(ctx, parent.ID, "alice", ""); err != nil {
 		t.Fatalf("Rerun: %v", err)
 	}
@@ -283,7 +272,6 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 		t.Fatalf("children after full rerun = %d, want 2 (err=%v)", len(children), err)
 	}
 
-	// Cancelling the parent leaves existing children untouched (running/working).
 	if _, err := store.Cancel(ctx, parent.ID, "alice"); err != nil {
 		t.Fatalf("Cancel parent: %v", err)
 	}
@@ -568,8 +556,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 			t.Fatalf("child environment = %q, want staging", children[0].Vars["environment"])
 		}
 
-		// Approve gate -> resume at post-trigger. Sending both pre-trigger and post-trigger
-		// must reject pre-trigger (< ResumeFromStep) and allow post-trigger (>= ResumeFromStep).
+		// The run resumes at post-trigger, so it must not report the trigger before it.
 		if _, err := store.ApproveGate(ctx, parent.ID, "alice", "approved", "post-trigger", ""); err != nil {
 			t.Fatalf("ApproveGate: %v", err)
 		}
@@ -764,8 +751,6 @@ func TestTriggerTransientFailureAndRestartRecovery(t *testing.T) {
 	store, intake, eng := newTriggerTestSetup(t)
 	ctx := t.Context()
 
-	// Wrap Trigger so the first two attempts fail transiently (DB hiccup / request cancel),
-	// then succeed on the third attempt.
 	var attempts int
 	baseTrigger := eng.Trigger
 	eng.Trigger = func(ctx context.Context, req engine.TriggerRequest) (jobstore.Job, bool, error) {
@@ -791,7 +776,6 @@ func TestTriggerTransientFailureAndRestartRecovery(t *testing.T) {
 		t.Fatalf("Assign = %+v, err = %v", req, err)
 	}
 
-	// Complete succeeds, and delivery fails transiently afterwards.
 	if err := eng.Complete(ctx, req.RunID, runnerv1.Completion{
 		State:    string(runs.Waiting),
 		GateStep: "approve",
@@ -810,7 +794,6 @@ func TestTriggerTransientFailureAndRestartRecovery(t *testing.T) {
 		t.Fatalf("Complete delivered the trigger itself: %d attempts", attempts)
 	}
 
-	// No child yet after the first failure, and no second attempt before its backoff has passed.
 	deliverOutbox(t, eng)
 	deliverOutbox(t, eng)
 	children, err := store.ChildJobs(ctx, parent.ID)
@@ -818,7 +801,6 @@ func TestTriggerTransientFailureAndRestartRecovery(t *testing.T) {
 		t.Fatalf("after the first failure: children = %+v (err=%v), attempts = %d, want 0 children and 1 attempt", children, err, attempts)
 	}
 
-	// The next attempt fails again.
 	later := time.Now().Add(time.Minute)
 	eng.SetClock(func() time.Time { return later })
 	deliverOutbox(t, eng)
@@ -827,7 +809,6 @@ func TestTriggerTransientFailureAndRestartRecovery(t *testing.T) {
 		t.Fatalf("after the second failure: children = %+v (err=%v), attempts = %d, want 0 children and 2 attempts", children, err, attempts)
 	}
 
-	// Simulate a control-plane restart: brand-new Engine on the same Store.
 	restarted := engine.New(engine.Options{
 		Store:      store,
 		Runs:       eng.Runs,
@@ -849,7 +830,6 @@ func TestTriggerTransientFailureAndRestartRecovery(t *testing.T) {
 		t.Fatalf("recovered child = %+v", children[0])
 	}
 
-	// Later passes must not create duplicates or invoke Trigger again.
 	deliverOutbox(t, restarted)
 	if attempts != 3 {
 		t.Fatalf("Trigger was invoked %d times, want 3", attempts)
@@ -879,8 +859,6 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithAcrossMidRunReload(t *testing.T
 		t.Fatalf("Assign = %+v, err = %v", req, err)
 	}
 
-	// Reload factory mid-run: remove the start-deploy trigger step from "parent"
-	// (leaving the target "deploy" pipeline intact).
 	reloadedFactory := &factory.Factory{
 		Pipelines: map[string]factory.Pipeline{
 			"parent": {
@@ -940,7 +918,6 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithWhenReloadedWhileQueuedOrParent
 			t.Fatal(err)
 		}
 		engine.AdvanceJobs(t, eng, parent.ID)
-		// Reload removes "parent" completely while job is still queued.
 		reloadedFactory := &factory.Factory{
 			Pipelines: map[string]factory.Pipeline{
 				"deploy": eng.Factory.Pipelines["deploy"],
@@ -1079,7 +1056,6 @@ func TestDeliverTriggersDropsPermanentErrorAndPreservesIdempotency(t *testing.T)
 	if calls != 1 {
 		t.Fatalf("calls = %d, want 1", calls)
 	}
-	// A permanent failure ends the row, so later passes must not retry it.
 	deliverOutbox(t, eng)
 	if calls != 1 {
 		t.Fatalf("calls after another pass = %d, want 1 (must not retry permanent failure)", calls)

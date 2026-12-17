@@ -8,12 +8,11 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
-// ApproveGate approves a job waiting at a human approval gate. The job
-// works again, resuming at nextStep from the checkpoint its last run saved.
-// It returns jobs.ErrNotWaiting when the job is not waiting,
-// ErrInvalidResumeStep when nextStep is empty, or jobs.ErrNoCheckpoint when no
-// resumable checkpoint exists. head is the commit the job's branch has on the
-// forge, which the approval covers.
+// After ApproveGate the job works again, resuming at nextStep from the
+// checkpoint its last run saved. It returns jobs.ErrNotWaiting when the job is
+// not waiting, ErrInvalidResumeStep when nextStep is empty, or
+// jobs.ErrNoCheckpoint when no resumable checkpoint exists. head is the commit
+// the job's branch has on the forge, which the approval covers.
 func (s *Store) ApproveGate(ctx context.Context, jobID, by, reason, nextStep, head string) (Job, error) {
 	nextStep = strings.TrimSpace(nextStep)
 	if nextStep == "" {
@@ -27,7 +26,6 @@ func (s *Store) ApproveGate(ctx context.Context, jobID, by, reason, nextStep, he
 	})
 }
 
-// DenyGate denies a job waiting at a human approval gate, which cancels it.
 func (s *Store) DenyGate(ctx context.Context, jobID, by, reason string) (Job, error) {
 	event := jobs.GateDenied{By: strings.TrimSpace(by), Reason: strings.TrimSpace(reason)}
 	return s.applyLocked(ctx, jobID, s.now(), func(transaction, Job) (jobs.Event, error) { return event, nil })

@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// A project's cap is keyed by the name config.yaml lists the repository under,
-// however the key spells it, on GitHub and on a forge alike.
 func TestProjectsKeyEachCapByTheListedRepository(t *testing.T) {
 	t.Setenv("FORGEJO_TOKEN", "token")
 	loaded, err := loadForges(t, `github:

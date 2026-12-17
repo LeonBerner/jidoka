@@ -6,7 +6,6 @@ import { RunnerService, type Runner } from "@/gen/jidoka/v1/runners_pb";
 import { SetupService } from "@/gen/jidoka/v1/setup_pb";
 import { errorText, useRetry } from "../query";
 
-// RunOptions is what the New job form chooses from.
 export type RunOptions = {
   pipelines: Pipeline[];
   defaultPipeline?: string;
@@ -15,11 +14,10 @@ export type RunOptions = {
   runnersLoaded: boolean;
 };
 
-// useRunOptions loads what the New job form chooses from: the pipelines, the
-// connected repositories, and the runners, which say which harnesses are
-// online. Runners are a nicety: when they fail to load, the form still opens
-// and only the "no runners online" notice is left out. The form opens once all
-// three have answered, so it does not change shape under the person.
+// Runners are a nicety: when they fail to load, the form still opens and only
+// the "no runners online" notice is left out. The form opens once the
+// pipelines, repositories and runners have all answered, so it does not change
+// shape under the person.
 export function useRunOptions() {
   const pipelines = useQuery(PipelineService.method.listPipelines);
   const repositories = useQuery(SetupService.method.listRepositories);

@@ -21,8 +21,7 @@ type Job struct {
 	Source string `json:"intake"`
 	// Origin is where the job came from: web, api, schedule, or a tracker's
 	// name such as linear.
-	Origin string `json:"source"`
-	// SourceURL links to the issue or message the job came from, if any.
+	Origin      string            `json:"source"`
 	SourceURL   string            `json:"source_url,omitempty"`
 	Repo        string            `json:"repo"`
 	BaseBranch  string            `json:"base_branch,omitempty"`
@@ -39,8 +38,7 @@ type Job struct {
 	CreatedBy    string    `json:"created_by"`
 	HumanCommits *int      `json:"human_commits,omitempty"`
 	CreatedAt    time.Time `json:"created_at"`
-	// ParentJobID is the parent job that triggered this child job, if any.
-	ParentJobID string `json:"parent_job_id,omitempty"`
+	ParentJobID  string    `json:"parent_job_id,omitempty"`
 	// MergeSHA is the merge commit SHA passed to a child job triggered on_merge.
 	MergeSHA string `json:"merge_sha,omitempty"`
 	// FactorySnapshot is the hash of the factory snapshot every run of the job
@@ -196,7 +194,6 @@ func toJob(row jobRow, err error) (Job, error) {
 	return job, nil
 }
 
-// toJobs reads the jobs from the rows a statement returned, in order.
 func toJobs(rows []jobRow, err error) ([]Job, error) {
 	if err != nil {
 		return nil, err
@@ -212,7 +209,6 @@ func toJobs(rows []jobRow, err error) ([]Job, error) {
 	return found, nil
 }
 
-// encodePushHeld is a held push as its column keeps it: JSON, or empty for none.
 func encodePushHeld(held *jobs.PushHeld) (string, error) {
 	if held == nil {
 		return "", nil
@@ -232,7 +228,6 @@ func decodePushHeld(body string) (*jobs.PushHeld, error) {
 	return &held, nil
 }
 
-// saveJob writes a job's lifecycle as jobs.Decide returned it.
 func saveJob(ctx context.Context, q queries, id string, job jobs.Job) error {
 	held, err := encodePushHeld(job.PushHeld)
 	if err != nil {
@@ -301,8 +296,7 @@ func loadJob(ctx context.Context, q queries, id string) (Job, error) {
 	return toJob(q.GetJob(ctx, id))
 }
 
-// loadJobForUpdate loads a job and, on PostgreSQL, locks it until the
-// transaction ends.
+// On PostgreSQL, loadJobForUpdate locks the job until the transaction ends.
 func loadJobForUpdate(ctx context.Context, q queries, id string) (Job, error) {
 	return toJob(q.LockJob(ctx, id))
 }
@@ -311,7 +305,6 @@ func (s *Store) Job(ctx context.Context, id string) (Job, error) {
 	return loadJob(ctx, s.pool, id)
 }
 
-// ChildJobs lists direct child jobs triggered by parentID, oldest first.
 func (s *Store) ChildJobs(ctx context.Context, parentID string) ([]Job, error) {
 	if parentID == "" {
 		return []Job{}, nil

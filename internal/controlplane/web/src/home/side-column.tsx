@@ -13,8 +13,6 @@ import { fleetFigures, statsRequest, upNext, weekFigures } from "./home";
 // the automations are asked again once a minute rather than every second.
 const automationsPollMillis = 60_000;
 
-// Glance is one block of the side column: a heading, the page it sums up,
-// and numbers. While they load it holds their place; when they fail it says so.
 function Glance({ id, title, href, link, loading, error, children }: { id: string; title: string; href: string; link: string; loading: boolean; error: string; children?: ReactNode }) {
   return <section aria-labelledby={id} aria-busy={loading || undefined} className="flex min-w-0 flex-col gap-3 rounded-container border border-border-subtle bg-background-surface p-4">
     <div className="flex items-baseline gap-3">
@@ -27,11 +25,9 @@ function Glance({ id, title, href, link, loading, error, children }: { id: strin
   </section>;
 }
 
-// FigureRow is one number: what it is, its value, and optionally a fuller
-// form of it for a tooltip.
+// title is a fuller form of the value, for a tooltip.
 type FigureRow = [term: ReactNode, value: ReactNode, title?: string];
 
-// Figures is a block's numbers, each named on the left and set on the right.
 function Figures({ label, rows }: { label: string; rows: FigureRow[] }) {
   return <dl aria-label={label} className="m-0 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 text-sm">
     {rows.map(([term, value, title], index) => <div key={index} className="col-span-2 grid grid-cols-subgrid items-baseline">
@@ -41,8 +37,6 @@ function Figures({ label, rows }: { label: string; rows: FigureRow[] }) {
   </dl>;
 }
 
-// SideColumn sums up what Home's lists leave out: the fleet, the last seven
-// days, and the automations a schedule starts next. Numbers only.
 export function SideColumn({ fleet, now }: { fleet: { runners: Runner[]; loaded: boolean; error: string }; now: number }) {
   const stats = useQuery(InsightsService.method.getStats, statsRequest);
   const automations = useQuery(AutomationService.method.listAutomations, {}, { refetchInterval: pollEvery(automationsPollMillis) });

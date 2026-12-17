@@ -20,8 +20,6 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
-// An agent in a sandboxed run reaches its model API with a key that neither
-// it nor anything it prints ever holds.
 func TestAnAgentUsesAModelKeyItNeverHolds(t *testing.T) {
 	const key = "model-key-71d0c2"
 	keys := make(chan string, 8)

@@ -21,10 +21,9 @@ const snapshotVersion = 1
 // database holds the rest.
 const maxCachedConfigs = 32
 
-// runConfig is an immutable snapshot of what shapes a run: the factory and the
-// run settings. A run keeps the one that was current when it was queued, so a
-// reload, a restart or another replica never changes it. Forges are not part
-// of it. They are credentials and clients, and every run uses the live ones.
+// A run keeps the runConfig that was current when it was queued, so a reload, a restart or another
+// replica never changes it. Forges are not part of it. They are credentials and clients, and every
+// run uses the live ones.
 type runConfig struct {
 	factory    *factory.Factory
 	runTimeout time.Duration
@@ -33,7 +32,6 @@ type runConfig struct {
 	// hash is the content address of body, empty for a config with no factory
 	// sources to snapshot.
 	hash string
-	// body is the encoded snapshot that hash names.
 	body []byte
 }
 
@@ -41,9 +39,6 @@ func (c *runConfig) builtFrom(o Options) bool {
 	return c.factory == o.Factory && c.runTimeout == o.RunTimeout && c.handle == o.Handle && c.autoMerge == o.AutoMerge
 }
 
-// snapshot is the stored form of a runConfig. Its Files are the factory's
-// sources: agents, prompts, scripts, skills, project overlays, pipelines and
-// automations.
 type snapshot struct {
 	Version    int               `json:"version"`
 	Files      map[string]string `json:"files"`
@@ -72,8 +67,7 @@ func newRunConfig(loaded *factory.Factory, runTimeout time.Duration, handle stri
 	return cfg
 }
 
-// decodeSnapshot rebuilds the config a stored body encodes, after checking
-// that it is the one hash names.
+// decodeSnapshot refuses a body that is not the one hash names.
 func decodeSnapshot(hash string, body []byte) (*runConfig, error) {
 	if sum := sha256.Sum256(body); hex.EncodeToString(sum[:]) != hash {
 		return nil, errors.New("does not match its hash")
@@ -169,8 +163,6 @@ func candidateLost(err error) string {
 	return sentence(fmt.Sprintf("This eval job cannot run its candidate factory: %v", err))
 }
 
-// configByHash is the config a stored snapshot encodes, from the cache when it
-// is there.
 func (e *Engine) configByHash(ctx context.Context, hash string) (*runConfig, error) {
 	if current := e.currentConfig(); current.hash == hash {
 		return current, nil
@@ -198,12 +190,11 @@ func (e *Engine) configByHash(ctx context.Context, hash string) (*runConfig, err
 // Candidate is a factory that eval jobs replay past jobs with, stored as a
 // snapshot that every run of those jobs keeps.
 type Candidate struct {
-	// Hash names the candidate's snapshot. The jobs of one eval share it.
+	// The jobs of one eval share Hash.
 	Hash string
 	// Snapshot stores the candidate in the transaction that creates an eval job.
 	Snapshot factory.RunSnapshot
-	// Factory is the candidate, loaded, so a caller can check its pipelines.
-	Factory *factory.Factory
+	Factory  *factory.Factory
 }
 
 // Candidate validates a factory's source files, as Load would, and makes the
@@ -224,7 +215,6 @@ func (e *Engine) Candidate(files map[string]string) (Candidate, error) {
 	return Candidate{Hash: cfg.hash, Snapshot: e.Snapshots.ForRun(cfg.hash, cfg.body), Factory: loaded}, nil
 }
 
-// configForRun is resolveConfig, logging when it had to use the current config.
 func (e *Engine) configForRun(ctx context.Context, run runstore.Run) *runConfig {
 	cfg, err := e.resolveConfig(ctx, run)
 	if err != nil {

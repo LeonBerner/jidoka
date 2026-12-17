@@ -1,5 +1,3 @@
-// Shared setup for the browser tests: viewports, themes, and opening a screen
-// against a fixture scenario.
 import { expect } from "@playwright/test";
 import { isStream, loadScenario, now, respond } from "./fixtures.js";
 
@@ -21,10 +19,9 @@ function scenario(name) {
   return scenarios.get(name);
 }
 
-// open loads hash under a fixture scenario, with the clock held at the
-// fixtures' now, and waits until no skeleton or busy region is left.
-// held, when given, is a promise: answers past sign-in wait for it, so the test
-// can see the page's loading state.
+// open holds the clock at the fixtures' now, and waits until no skeleton or
+// busy region is left. held, when given, is a promise: answers past sign-in
+// wait for it, so the test can see the page's loading state.
 export async function open(page, hash, { scenario: name = "factory", storage = {}, held } = {}) {
   const fixtures = scenario(name);
   await page.clock.setFixedTime(new Date(now));

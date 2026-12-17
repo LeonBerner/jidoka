@@ -37,7 +37,6 @@ extends: default
 harness: agy
 model: gemini-4-neon-high
 `,
-		// Multi-level extends with cross-model review step override and a new step.
 		"pipelines/cross-model.yaml": `extends: aaa-neon
 queue_timeout: 30m
 steps:
@@ -97,7 +96,6 @@ model: gemini-4-neon-high
 	if !ok {
 		t.Fatal("missing cross-model pipeline")
 	}
-	// Omitting description inherits the parent's description; Extends records the direct parent.
 	if cross.Extends != "aaa-neon" || cross.Description != neon.Description || cross.Timeout != 60*time.Minute || cross.QueueTimeout != 30*time.Minute || len(cross.Steps) != 5 {
 		t.Fatalf("cross = %+v", cross)
 	}
@@ -107,7 +105,6 @@ model: gemini-4-neon-high
 	if s := cross.Steps[2]; s.Name != "review" || s.Run != "review.sh" || s.TimeoutMillis != (15*time.Minute).Milliseconds() || s.Harness != "claude" || s.Model != "opus" {
 		t.Fatalf("review step = %+v", s)
 	}
-	// Switching harness on a step without naming a model drops the pipeline's model.
 	if s := cross.Steps[3]; s.Name != "publish" || s.Run != "publish.sh" || s.Harness != "codex" || s.Model != "" {
 		t.Fatalf("publish step = %+v", s)
 	}
@@ -288,8 +285,8 @@ Run nightly checks.
 	}
 }
 
-// A pipeline's isolation is inherited through extends the way runs_on is: a
-// pipeline that sets its own replaces its base's, even with a weaker one.
+// A pipeline that sets its own isolation replaces its base's, even with a
+// weaker one.
 func TestPipelineIsolationInheritanceAndOverride(t *testing.T) {
 	loaded, err := Load(writeFiles(t, map[string]string{
 		"pipelines/base.yaml": `description: Untrusted input.

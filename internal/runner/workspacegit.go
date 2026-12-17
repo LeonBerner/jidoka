@@ -166,7 +166,6 @@ func (g workspaceGit) tempDir() string {
 	return os.TempDir()
 }
 
-// withEnv returns git with extra environment entries, such as GIT_INDEX_FILE.
 func (g workspaceGit) withEnv(extra ...string) workspaceGit {
 	g.env = append(slices.Clone(g.env), extra...)
 	return g
@@ -194,7 +193,7 @@ func (g workspaceGit) command(ctx context.Context, args ...string) *exec.Cmd {
 	return cmd
 }
 
-// output runs git and returns its trimmed stdout, or its stderr as the error.
+// output returns git's trimmed stdout, or its stderr as the error.
 func (g workspaceGit) output(ctx context.Context, args ...string) (string, error) {
 	var stdout bytes.Buffer
 	if err := g.runCommand(ctx, nil, &stdout, args...); err != nil {
@@ -218,8 +217,7 @@ func (b *boundedBuffer) Write(p []byte) (int, error) {
 	return b.buf.Write(p)
 }
 
-// outputLimited runs git and returns its stdout, or errCheckpointTooLarge once
-// stdout passes limit bytes.
+// outputLimited returns errCheckpointTooLarge once stdout passes limit bytes.
 func (g workspaceGit) outputLimited(ctx context.Context, limit int, args ...string) ([]byte, error) {
 	stdout := &boundedBuffer{limit: limit}
 	err := g.runCommand(ctx, nil, stdout, args...)
@@ -232,13 +230,11 @@ func (g workspaceGit) outputLimited(ctx context.Context, limit int, args ...stri
 	return stdout.buf.Bytes(), nil
 }
 
-// run runs git with input on stdin.
 func (g workspaceGit) run(ctx context.Context, input []byte, args ...string) error {
 	return g.runCommand(ctx, input, nil, args...)
 }
 
-// exitCode runs git and returns its exit status. Only a failure to run git at
-// all is an error.
+// Only a failure to run git at all is an error.
 func (g workspaceGit) exitCode(ctx context.Context, args ...string) (int, string, error) {
 	var stdout, stderr bytes.Buffer
 	cmd := g.command(ctx, args...)

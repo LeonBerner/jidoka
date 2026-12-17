@@ -14,7 +14,7 @@ const deleteCheckpoints = `-- name: DeleteCheckpoints :execrows
 DELETE FROM run_checkpoints WHERE run IN (SELECT value FROM json_each(CAST(?1 AS TEXT)))
 `
 
-// Deletes the checkpoints of a JSON array of run IDs.
+// The run IDs are a JSON array.
 func (q *Queries) DeleteCheckpoints(ctx context.Context, runIds string) (int64, error) {
 	result, err := q.db.ExecContext(ctx, deleteCheckpoints, runIds)
 	if err != nil {
@@ -33,7 +33,7 @@ type DeleteEventsParams struct {
 	Sequences string
 }
 
-// Deletes the events of a run at a JSON array of sequences.
+// The sequences are a JSON array.
 func (q *Queries) DeleteEvents(ctx context.Context, arg DeleteEventsParams) error {
 	_, err := q.db.ExecContext(ctx, deleteEvents, arg.Run, arg.Sequences)
 	return err
@@ -53,8 +53,7 @@ type ListJobChangesRow struct {
 	Deletions    int64
 }
 
-// The change each run of a JSON array of jobs measured, each job's oldest run first. A run
-// that measured none is left out.
+// The job IDs are a JSON array. A run that measured no change is left out.
 func (q *Queries) ListJobChanges(ctx context.Context, jobIds string) ([]ListJobChangesRow, error) {
 	rows, err := q.db.QueryContext(ctx, listJobChanges, jobIds)
 	if err != nil {
@@ -97,8 +96,7 @@ type ListJobTotalsRow struct {
 	Costed int64
 }
 
-// The tokens and cost of all the runs of each of a JSON array of jobs, added up, and how many
-// of the runs reported a cost. The cost means nothing when none did.
+// The job IDs are a JSON array. The cost means nothing when no run reported one.
 func (q *Queries) ListJobTotals(ctx context.Context, jobIds string) ([]ListJobTotalsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listJobTotals, jobIds)
 	if err != nil {
@@ -170,7 +168,7 @@ type ListQueuedRunsRow struct {
 	Route             sql.NullString
 }
 
-// A page of the queued agent runs that need one of the harnesses, a JSON array of names.
+// The harnesses are a JSON array of names.
 func (q *Queries) ListQueuedRuns(ctx context.Context, arg ListQueuedRunsParams) ([]ListQueuedRunsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listQueuedRuns,
 		arg.Status,
@@ -290,9 +288,7 @@ type ListStartedRunsRow struct {
 	Holdout   sql.NullString
 }
 
-// Each started run of a JSON array of jobs, each job's oldest first: when it started and ended,
-// the tokens and cost it reported, and the held-out tests it ran. A run that is still going has
-// no end.
+// The job IDs are a JSON array. A run that is still going has no end.
 func (q *Queries) ListStartedRuns(ctx context.Context, jobIds string) ([]ListStartedRunsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listStartedRuns, jobIds)
 	if err != nil {
@@ -391,7 +387,6 @@ type PrunePatchesParams struct {
 	ProtectedJobs string
 }
 
-// Deletes the patches of the runs PruneEvents would prune the events of.
 func (q *Queries) PrunePatches(ctx context.Context, arg PrunePatchesParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, prunePatches,
 		arg.Queued,
@@ -422,7 +417,6 @@ type PruneProgressParams struct {
 	ProtectedJobs string
 }
 
-// Deletes the progress of the runs PruneEvents would prune the events of.
 func (q *Queries) PruneProgress(ctx context.Context, arg PruneProgressParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, pruneProgress,
 		arg.Queued,

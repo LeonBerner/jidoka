@@ -1,6 +1,3 @@
-// The Runners screen on the design system: a card per runner that leads with
-// what it is doing as an andon badge, the warning when no runner can start
-// queued runs, and removal by keyboard alone.
 import { expect, test } from "vitest";
 import React, { type ComponentProps } from "react";
 import { RunnersPage } from "@/runners/runners-page";

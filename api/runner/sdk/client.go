@@ -28,17 +28,13 @@ type link interface {
 	// next asks for a run for one free slot and waits for it. It returns nil
 	// when none came while it waited, and the slot asks again.
 	next(ctx context.Context) (*runnerv1.RunRequest, error)
-	// heartbeat renews the lease of a run.
 	heartbeat(ctx context.Context, runID string) error
 	// sendEvents sends a run's next events and returns the sequence of the last
 	// event the control plane has stored.
 	sendEvents(ctx context.Context, runID string, events []json.RawMessage) (int64, error)
-	// complete reports the end of a run.
 	complete(ctx context.Context, completion runnerv1.Completion) error
 }
 
-// client reaches the runner protocol of one control plane with a runner's
-// token.
 type client struct {
 	base     string
 	stream   *connect.Client[runnerv1.RunnerMessage, runnerv1.ControlMessage]
@@ -166,7 +162,7 @@ func (t *transport) complete(ctx context.Context, completion runnerv1.Completion
 // first answer ends the wait.
 type reconnect struct {
 	first, limit time.Duration
-	// sleep waits out a step. Tests replace it.
+	// Tests replace sleep.
 	sleep func(context.Context, time.Duration)
 	// turn holds one token, which the slot that waits and tries takes.
 	turn chan struct{}
@@ -240,7 +236,6 @@ func RefreshToken(ctx context.Context, controlPlane, token, runID string) (strin
 	return response.Msg.Token, nil
 }
 
-// bearer sends the runner's token with every request.
 type bearer struct {
 	token string
 	next  http.RoundTripper
@@ -260,7 +255,6 @@ func (r *refusal) Error() string {
 	return fmt.Sprintf("the control plane refused the %s of run %s: %s", r.ack.Of, r.ack.RunID, r.ack.Error)
 }
 
-// acknowledged returns an Ack, or its refusal.
 func acknowledged(ack runnerv1.Ack) (runnerv1.Ack, error) {
 	if ack.Error != "" {
 		return ack, &refusal{ack}
@@ -298,7 +292,6 @@ func retryable(err error) bool {
 	return false
 }
 
-// rejectedToken reports whether the control plane refused the runner's token.
 func rejectedToken(err error) bool {
 	return connect.CodeOf(err) == connect.CodeUnauthenticated
 }

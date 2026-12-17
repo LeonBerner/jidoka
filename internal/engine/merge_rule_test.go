@@ -27,7 +27,6 @@ const (
 	stewardRule   = "PR Steward never overwrites a commit a person pushed"
 )
 
-// approved hands over head with an accepted review and a low-risk merge gate.
 func approved(head string) *runnerv1.Ship {
 	return &runnerv1.Ship{Verdict: ship.Accepted, Head: head, MergeGateDecision: ship.GateApprove, MergeGateRisk: ship.RiskLow, MergeGateReason: "judged the diff"}
 }
@@ -46,7 +45,6 @@ func toMergeGateRun(t *testing.T, e *Engine) (*forgetest.Pull, jobstore.Job, *ru
 	return pull, job, gate
 }
 
-// end ends run as a run that reports handing its pull request over as report.
 func end(t *testing.T, e *Engine, run *runnerv1.RunRequest, report *runnerv1.Ship) {
 	t.Helper()
 	completion := succeed(runnerv1.OutcomeNoChange, "Left a pull request.")
@@ -54,7 +52,6 @@ func end(t *testing.T, e *Engine, run *runnerv1.RunRequest, report *runnerv1.Shi
 	complete(t, e, run.RunID, completion)
 }
 
-// watchOf is the watch a job keeps while it waits to merge, if it waits.
 func watchOf(t *testing.T, e *Engine, id string) (ship.Watch, bool) {
 	t.Helper()
 	var watch ship.Watch
@@ -92,8 +89,6 @@ func (w witnesses) require(t *testing.T, property string) {
 	}
 }
 
-// runKind starts the run a case ends: it returns the job's pull request, the
-// job and the run.
 type runKind struct {
 	name  string
 	start func(*testing.T, *Engine) (*forgetest.Pull, jobstore.Job, *runnerv1.RunRequest)

@@ -24,7 +24,6 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// fakeForge is the in-memory forge behind e, installed on first use.
 func fakeForge(e *Engine) *forgetest.Forge {
 	if fake, ok := e.Forges[forge.GitHubHost].(*forgetest.Forge); ok {
 		return fake
@@ -34,7 +33,6 @@ func fakeForge(e *Engine) *forgetest.Forge {
 	return fake
 }
 
-// reviewsAt is one person's review submitted at each time.
 func reviewsAt(times ...time.Time) []forge.Review {
 	reviews := make([]forge.Review, len(times))
 	for i, at := range times {
@@ -59,9 +57,8 @@ func newEngine(t *testing.T) *Engine {
 	})
 }
 
-// newJob creates job on e. A field it leaves empty takes alice's request on
-// owner/repo through the API, and a source key the test's other jobs of the
-// same source, repository and title share.
+// A field that job leaves empty takes alice's request on owner/repo through the API, and a source
+// key the test's other jobs of the same source, repository and title share.
 func newJob(t *testing.T, e *Engine, job jobstore.NewJob) jobstore.Job {
 	t.Helper()
 	job.Source = cmp.Or(job.Source, "api")
@@ -95,7 +92,6 @@ func advance(t *testing.T, e *Engine, jobIDs ...string) {
 	}
 }
 
-// expireLeases ends each run whose lease ran out.
 func expireLeases(t *testing.T, e *Engine) {
 	t.Helper()
 	if err := e.expireLeases(t.Context()); err != nil {
@@ -103,7 +99,6 @@ func expireLeases(t *testing.T, e *Engine) {
 	}
 }
 
-// queueRuns advances every working job, so each that awaits a run has one queued.
 func queueRuns(t *testing.T, e *Engine) {
 	t.Helper()
 	live, err := e.Store.LiveJobs(t.Context())
@@ -117,7 +112,7 @@ func queueRuns(t *testing.T, e *Engine) {
 	}
 }
 
-// assign is the run e gives a runner of the steps harness now, or nil.
+// assign returns nil when no run is due.
 func assign(t *testing.T, e *Engine) *runnerv1.RunRequest {
 	t.Helper()
 	request, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
@@ -127,8 +122,6 @@ func assign(t *testing.T, e *Engine) *runnerv1.RunRequest {
 	return request
 }
 
-// assignRun queues a run for each job that awaits one, and is the run a
-// runner of the steps harness is given then.
 func assignRun(t *testing.T, e *Engine) *runnerv1.RunRequest {
 	t.Helper()
 	queueRuns(t, e)
@@ -139,7 +132,6 @@ func assignRun(t *testing.T, e *Engine) *runnerv1.RunRequest {
 	return request
 }
 
-// complete ends a run with completion, which the engine must accept.
 func complete(t *testing.T, e *Engine, runID string, completion runnerv1.Completion) {
 	t.Helper()
 	if err := e.Complete(t.Context(), runID, completion); err != nil {
@@ -152,7 +144,6 @@ func testPipeline() factory.Pipeline {
 	return factory.Pipeline{Name: "default", Steps: []runnerv1.Step{{Name: "checkout", Run: "gh repo clone", TimeoutMillis: 1000}, {Name: "work", Run: "claude -p"}}}
 }
 
-// mergingPipeline is testPipeline with a merge step in its merge gate run.
 func mergingPipeline() factory.Pipeline {
 	pipeline := testPipeline()
 	pipeline.MergeGateRun = "merge"
@@ -160,7 +151,6 @@ func mergingPipeline() factory.Pipeline {
 	return pipeline
 }
 
-// newMergingEngine is an engine whose default pipeline merges.
 func newMergingEngine(t *testing.T) *Engine {
 	t.Helper()
 	e := newEngine(t)
@@ -470,7 +460,6 @@ func TestReportRows(t *testing.T) {
 			if test.pr != nil && got.PRNumber != 42 {
 				t.Fatalf("PR = %d", got.PRNumber)
 			}
-			// A job that merged its own pull request counts as merged.
 			merged := test.pr != nil && test.pr.Merged
 			figures, err := insights.New(e.Store, e.Runs).JobFigures(t.Context(), job.ID)
 			if err != nil || figures.Merged != merged || (got.PRState == jobs.PRMerged) != merged {
@@ -492,8 +481,6 @@ func TestAutomationNeverWaitsForAPerson(t *testing.T) {
 	}
 }
 
-// A failed job whose change was saved says how to get it back, and the
-// patch is kept with the run.
 func TestAFailedRunWithAPatchSaysHowToRecoverTheChange(t *testing.T) {
 	e := newEngine(t)
 	job := newJob(t, e, jobstore.NewJob{})
@@ -668,8 +655,7 @@ func TestServingStopsAtContextEnd(t *testing.T) {
 	}
 }
 
-// A runner that said which harnesses it has gets a job only when it has every
-// harness the pipeline's agents need. A runner that did not say gets any job.
+// A runner that did not say which harnesses it has gets any job.
 func TestAJobGoesOnlyToARunnerWithItsHarnesses(t *testing.T) {
 	e := newEngine(t)
 	e.Factory = &factory.Factory{
@@ -740,15 +726,12 @@ func TestAJobGoesOnlyToARunnerWithAllRunsOnLabels(t *testing.T) {
 	anyJob := newJob(t, e, jobstore.NewJob{Title: "Any host", Body: "Run anywhere", SourceKey: "any-1"})
 	queueRuns(t, e)
 
-	// Unprobed (e.g. Kubernetes) runner with only linux skips ios and claims any-host.
 	if req, err := e.Assign(t.Context(), "k8s-linux", runnerv1.Hello{Harnesses: []string{"steps"}, Labels: []string{"linux"}}); err != nil || req == nil || req.JobID != anyJob.ID {
 		t.Fatalf("k8s-linux got %+v, err %v, want %s", req, err, anyJob.ID)
 	}
-	// Runner with only one of the two required labels cannot claim ios.
 	if req, err := e.Assign(t.Context(), "macos-intel", runnerv1.Hello{Harnesses: []string{"steps"}, Labels: []string{"macos"}, Probed: true}); err != nil || req != nil {
 		t.Fatalf("macos-intel got %+v, err %v, want nil", req, err)
 	}
-	// Runner advertising every required label (plus extras) claims ios.
 	if req, err := e.Assign(t.Context(), "mac-mini", runnerv1.Hello{Harnesses: []string{"steps"}, Labels: []string{"arm64", "macos", "xcode-16"}, Probed: true}); err != nil || req == nil || req.JobID != iosJob.ID {
 		t.Fatalf("mac-mini got %+v, err %v, want %s", req, err, iosJob.ID)
 	}
@@ -775,8 +758,6 @@ func TestAJobGoesOnlyToARunnerWithAllRunsOnLabels(t *testing.T) {
 	}
 }
 
-// A job whose pipeline needs gVisor waits for a runner that gives it, while a
-// container runner takes the jobs that need less.
 func TestAJobGoesOnlyToARunnerThatIsolatesItEnough(t *testing.T) {
 	e := newEngine(t)
 	e.Factory = &factory.Factory{
@@ -807,7 +788,6 @@ func TestAJobGoesOnlyToARunnerThatIsolatesItEnough(t *testing.T) {
 	}
 }
 
-// An error that already ends a sentence is not given a second full stop.
 func TestAssignFailureMessagesEndWithOneFullStop(t *testing.T) {
 	// Some errors, such as GitHub's, are whole sentences.
 	notInstalled, unauthorized := "the GitHub App is not installed on owner/repo.", "GitHub replied 401."

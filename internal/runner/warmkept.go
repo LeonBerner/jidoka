@@ -13,8 +13,7 @@ import (
 type KeptWarm[T any] struct {
 	// Find returns the warm workspace for the run's key, and false when the
 	// runner keeps none.
-	Find func(ctx context.Context) (T, WarmMeta, bool, error)
-	// Build builds it and keeps it.
+	Find  func(ctx context.Context) (T, WarmMeta, bool, error)
 	Build func(ctx context.Context) (T, WarmMeta, error)
 }
 

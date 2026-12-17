@@ -55,7 +55,6 @@ func TestCreateJobOnAnIssue(t *testing.T) {
 		}
 	}
 
-	// A title in the request names the job in place of the issue's.
 	f.github.SetIssue(6, "Slow search", "Search takes 9s")
 	request := issueJob("issue-6", 6)
 	request.Title = "Speed up search"
@@ -64,7 +63,6 @@ func TestCreateJobOnAnIssue(t *testing.T) {
 		t.Fatalf("titled = %v, err = %v", titled, err)
 	}
 
-	// An issue that does not exist, and a pull request, are INVALID_ARGUMENT.
 	f.github.RemoveIssue(404)
 	if _, err := f.createJob(t, f.token, issueJob("issue-404", 404)); codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "no issue 404") {
 		t.Fatalf("missing issue: err = %v", err)
@@ -75,8 +73,6 @@ func TestCreateJobOnAnIssue(t *testing.T) {
 	}
 }
 
-// What the two handlers CreateJob replaces accepted is all there: both kinds of
-// work take a pipeline, a base branch, inputs, a harness, a model and runs_on.
 func TestCreateJobTakesEveryOptionForBothKindsOfWork(t *testing.T) {
 	f := newFixture(t)
 	f.connect(t)
@@ -138,8 +134,8 @@ func TestCreateJobTakesEveryOptionForBothKindsOfWork(t *testing.T) {
 	}
 }
 
-// ListJobs filters by the states a job is shown in. A job a runner has not taken
-// is QUEUED and one it is running is RUNNING, though the store calls both working.
+// A job a runner has not taken is QUEUED and one it is running is RUNNING,
+// though the store calls both working.
 func TestListJobsFiltersByStateAndSorts(t *testing.T) {
 	f := newFixture(t)
 	f.connect(t)
@@ -157,7 +153,6 @@ func TestListJobsFiltersByStateAndSorts(t *testing.T) {
 	prReady := f.run(t, "pr-ready")
 	done := f.run(t, "done")
 	cancelled := f.run(t, "cancelled")
-	// A run for the "running" job only.
 	if _, err := f.store.QueueRun(t.Context(), running.Id, runnerv1.StepsHarness, nil, 0); err != nil {
 		t.Fatal(err)
 	}
@@ -213,7 +208,6 @@ func TestListJobsFiltersByStateAndSorts(t *testing.T) {
 		}
 	}
 
-	// The states of the jobs listed are the states they are filtered by, and the counts cover them all.
 	list := f.jobList(t, &jidokav1.ListJobsRequest{})
 	want := map[string]jidokav1.JobState{
 		queued.Id: jidokav1.JobState_JOB_STATE_QUEUED, running.Id: jidokav1.JobState_JOB_STATE_RUNNING, failed.Id: jidokav1.JobState_JOB_STATE_FAILED,
@@ -230,7 +224,6 @@ func TestListJobsFiltersByStateAndSorts(t *testing.T) {
 		t.Errorf("counts = %v", counts)
 	}
 
-	// By default the job created last comes first. Sorting by update puts the job that changed last first.
 	if first := list.Jobs[0].Id; first != cancelled.Id {
 		t.Errorf("newest first = %s, want %s", first, cancelled.Id)
 	}
@@ -244,7 +237,6 @@ func TestListJobsFiltersByStateAndSorts(t *testing.T) {
 	}
 }
 
-// The board keeps every job that has not ended, and only done_limit of the rest.
 func TestListJobsBoardShowsActiveJobsAndTheLatestFinishedOnes(t *testing.T) {
 	f := newFixture(t)
 	f.connect(t)
@@ -266,13 +258,11 @@ func TestListJobsBoardShowsActiveJobsAndTheLatestFinishedOnes(t *testing.T) {
 			t.Fatalf("board job = %v", job)
 		}
 	}
-	// With room for every finished job, nothing more follows.
 	if all := f.jobList(t, &jidokav1.ListJobsRequest{View: jidokav1.JobListView_JOB_LIST_VIEW_BOARD, DoneLimit: 5}); len(all.Jobs) != 6 || all.HasMore {
 		t.Fatalf("board = %v", all)
 	}
 }
 
-// GetJob is everything the job page shows, in one answer.
 func TestGetJobReturnsTheWholeJobPage(t *testing.T) {
 	f := newFixture(t)
 	f.connect(t)
@@ -287,7 +277,6 @@ func TestGetJobReturnsTheWholeJobPage(t *testing.T) {
 	created := f.run(t, "page")
 	advance(t, f.server.engine, created.Id)
 
-	// Waiting for a run: the pipeline's steps and nothing keeping the job from a runner yet.
 	queued := f.jobDetail(t, created.Id)
 	if len(queued.Steps) != 3 || queued.Steps[1].Name != "work" || len(queued.Runs) != 1 || queued.Runs[0].State != jidokav1.RunState_RUN_STATE_QUEUED || queued.Runs[0].Runner != "" {
 		t.Fatalf("queued = %v", queued)
@@ -355,7 +344,6 @@ func TestGetJobReturnsTheWholeJobPage(t *testing.T) {
 		t.Fatalf("detail = %v", detail)
 	}
 
-	// A rerun queues the job again, and the next run it gets is queued after the first.
 	rerun, err := f.rerunJob(t, created.Id, "", f.token)
 	if err != nil || rerun.State != jidokav1.JobState_JOB_STATE_QUEUED {
 		t.Fatalf("rerun = %v, err = %v", rerun, err)
@@ -369,7 +357,6 @@ func TestGetJobReturnsTheWholeJobPage(t *testing.T) {
 	}
 }
 
-// The events of a run are read a page at a time with the cursor each page gives.
 // The bytes a process printed come back as bytes, not as the text a runner
 // sent them as.
 func TestListRunEventsPagesWithTheCursorAndDecodesData(t *testing.T) {
@@ -419,7 +406,6 @@ func TestListRunEventsPagesWithTheCursorAndDecodesData(t *testing.T) {
 	if err != nil || len(second.Events) != 2 || second.Events[0].Sequence != 129 || second.NextCursor != 130 {
 		t.Fatalf("second page = %v, err = %v", second, err)
 	}
-	// A page past the last event is empty and keeps the cursor.
 	last, err := f.listRunEvents(t, run.RunID, second.NextCursor, f.token)
 	if err != nil || len(last.Events) != 0 || last.NextCursor != 130 {
 		t.Fatalf("last page = %v, err = %v", last, err)

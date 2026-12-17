@@ -48,7 +48,6 @@ func serveGitOverHTTPS(t *testing.T, bare, token string) (repository, caFile str
 	return strings.TrimPrefix(server.URL, "https://") + "/owner/repo", caFile
 }
 
-// forgeRequest is a run on repository, a Forgejo repository the test serves.
 func forgeRequest(repository string, steps ...runnerv1.Step) runnerv1.RunRequest {
 	request := stepsRequest(steps...)
 	request.Repository = repository
@@ -57,8 +56,6 @@ func forgeRequest(repository string, steps ...runnerv1.Step) runnerv1.RunRequest
 	return request
 }
 
-// runWithForgeToken runs request with token as the forge token, trusting the
-// test server's certificate. It returns the run's result and its event log.
 func runWithForgeToken(t *testing.T, request runnerv1.RunRequest, token, caFile string) (RunResult, string) {
 	t.Helper()
 	root := t.TempDir()

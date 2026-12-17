@@ -35,8 +35,6 @@ const (
 	runIDKey      = "jidoka.run-id"
 )
 
-// Connector runs each run in its own E2B sandbox and kills the sandbox
-// however the run ends.
 type Connector struct {
 	Config config.E2B
 	// Env names the runner's environment variables that reach each run.
@@ -45,7 +43,7 @@ type Connector struct {
 	APIKey string
 	// RunnerID marks this runner's sandboxes, so a sweep removes only its own.
 	RunnerID string
-	// Warm keeps the warm workspaces runs start from. Nil keeps none.
+	// Nil keeps no warm workspaces.
 	Warm *WarmSnapshots
 	// RefreshToken asks the control plane for a new forge token for a run.
 	// A run whose warm workspace was built for it gets one, since the build
@@ -69,9 +67,8 @@ func RunnerID(dataDirectory string) string {
 
 func (c Connector) api() api { return api{url: c.Config.APIURL, key: c.APIKey} }
 
-// Execute runs request in a new sandbox and spools its events to
-// dataDirectory/runs/<id>/events.jsonl as they happen. The sandbox of a run
-// with Warm starts from a snapshot of its warm workspace.
+// Execute spools the run's events to dataDirectory/runs/<id>/events.jsonl as
+// they happen.
 func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dataDirectory string) runner.RunResult {
 	failure := func(err error) runner.RunResult {
 		return runner.RunResult{State: runner.EndedState(ctx), Error: err.Error()}
@@ -141,7 +138,7 @@ func (c Connector) createWarm(ctx context.Context, request runnerv1.RunRequest, 
 	return c.create(ctx, c.Config.Template, request.RunID, lifetime)
 }
 
-// create makes a sandbox from template, a template's or a snapshot's ID.
+// template is a template's or a snapshot's ID.
 func (c Connector) create(ctx context.Context, template, runID string, lifetime time.Duration) (sandbox, error) {
 	body := newSandbox{
 		TemplateID: template,
@@ -184,7 +181,6 @@ func (c Connector) environment(token, warm string) map[string]string {
 	return environment
 }
 
-// kill kills the sandbox, retrying a call that fails.
 func (c Connector) kill(id string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), cleanupTimeout)
 	defer cancel()
@@ -198,7 +194,7 @@ func (c Connector) kill(id string) error {
 	return nil
 }
 
-// sleep waits for wait, and reports false when ctx ends first.
+// sleep reports false when ctx ends first.
 func sleep(ctx context.Context, wait time.Duration) bool {
 	select {
 	case <-ctx.Done():
@@ -208,7 +204,6 @@ func sleep(ctx context.Context, wait time.Duration) bool {
 	}
 }
 
-// killRun kills every sandbox made for the run.
 func (c Connector) killRun(runID string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), cleanupTimeout)
 	defer cancel()
@@ -263,8 +258,6 @@ type sandboxRun struct {
 	stderr   []byte
 }
 
-// execute copies the request in, runs jidoka inside, follows it to its
-// end and reads its result.
 func (r *sandboxRun) execute(ctx context.Context, environment map[string]string, dataDirectory string) runner.RunResult {
 	stored := r.request
 	stored.ForgeToken = ""
@@ -300,7 +293,6 @@ func (r *sandboxRun) execute(ctx context.Context, environment map[string]string,
 	return result
 }
 
-// tag names the process in its sandbox, for reattach.
 func (r *sandboxRun) tag() string { return r.process + "-" + r.request.RunID }
 
 // follow reads the process's events into the spool until the process ends,
@@ -331,7 +323,6 @@ func (r *sandboxRun) follow(ctx context.Context, stream *processStream) (*proces
 	}
 }
 
-// read copies the stream's events until the process ends or the stream does.
 func (r *sandboxRun) read(stream *processStream) (*processEnd, error) {
 	for {
 		event, err := stream.next()
@@ -350,8 +341,6 @@ func (r *sandboxRun) read(stream *processStream) (*processEnd, error) {
 	}
 }
 
-// reattach connects to the process again by its tag, with backoff, until
-// reattachLimit passes.
 func (r *sandboxRun) reattach(ctx context.Context) (*processStream, error) {
 	giveUp := time.Now().Add(reattachLimit)
 	delay := 100 * time.Millisecond
@@ -378,8 +367,6 @@ func (r *sandboxRun) catchUp(ctx context.Context) {
 	}
 }
 
-// noResult explains a run that left no result: why, how the process ended,
-// and the end of what it printed to stderr.
 func (r *sandboxRun) noResult(err error, end *processEnd) error {
 	parts := []string{"read the run's result: " + err.Error()}
 	if end != nil {
@@ -391,8 +378,6 @@ func (r *sandboxRun) noResult(err error, end *processEnd) error {
 	return errors.New(strings.Join(parts, ": "))
 }
 
-// interrupted is the result of a run that stopped with err, or that ctx
-// cancelled or timed out.
 func interrupted(ctx context.Context, lifetime time.Duration, err error) runner.RunResult {
 	switch state := runner.EndedState(ctx); state {
 	case runner.StateCancelled:
@@ -403,7 +388,6 @@ func interrupted(ctx context.Context, lifetime time.Duration, err error) runner.
 	return runner.RunResult{State: runner.StateFailed, Error: err.Error()}
 }
 
-// withCleanup adds a failed cleanup to the result's error.
 func withCleanup(result runner.RunResult, err error) runner.RunResult {
 	if err != nil {
 		result.Error = strings.TrimSpace(result.Error + " " + err.Error())

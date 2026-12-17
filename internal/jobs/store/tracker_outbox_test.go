@@ -24,7 +24,6 @@ func trackerJob(t *testing.T, store *Store, issue string) Job {
 	return job
 }
 
-// told lists what a job owes its tracker, oldest first.
 func told(t *testing.T, store *Store, jobID string) []TrackerMessage {
 	t.Helper()
 	var messages []TrackerMessage
@@ -85,7 +84,7 @@ func TestAJobThatDidNotComeFromATrackerOwesNoTracker(t *testing.T) {
 }
 
 // Each move that reaches a milestone writes one row for it, and a job that reaches it again,
-// after it runs again, writes it again. This is every milestone the poller used to reconcile.
+// after it runs again, writes it again.
 func TestATrackerJobOwesEachMilestoneItReaches(t *testing.T) {
 	store := openStore(t)
 	apply := func(job Job, event jobs.Event) {

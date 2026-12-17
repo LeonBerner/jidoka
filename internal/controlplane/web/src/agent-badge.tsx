@@ -4,10 +4,8 @@ import { cn } from "@/lib/utils";
 import { HarnessMark } from "./harness-mark";
 import { agentSummary, agentTitle } from "./agents";
 
-// AgentBadge names an agent and what runs it: the harness's mark, the agent's
-// name and its model. Inside a step of the same name, the name is left out.
-// A compact badge, inside a pipeline node, says "default" where the mark
-// already names the harness.
+// Inside a step of the same name, the agent's name is left out. A compact badge,
+// inside a pipeline node, says "default" where the mark already names the harness.
 export function AgentBadge({ agent, step = "", compact = false }: {
   agent: Pick<AgentRef, "name" | "harness" | "model">;
   step?: string;
@@ -21,7 +19,6 @@ export function AgentBadge({ agent, step = "", compact = false }: {
   </Badge>;
 }
 
-// AgentBadges lists the agents a step runs. A step that runs none shows nothing.
 export function AgentBadges({ agents = [], step = "", compact = false, className }: {
   agents?: readonly Pick<AgentRef, "name" | "harness" | "model">[];
   step?: string;

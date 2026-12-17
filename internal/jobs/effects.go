@@ -11,8 +11,7 @@ import (
 // in the same transaction.
 type Effect interface{ String() string }
 
-// Append writes an event to the job's event log. Decide returns one first for
-// every event it takes.
+// Decide returns an Append first for every event it takes.
 type Append struct {
 	Actor string
 	Body  eventsv1.Body
@@ -21,7 +20,6 @@ type Append struct {
 // Post is a message from Jidoka on the job, posted to its issue if it has one.
 type Post struct{ Body string }
 
-// PRComment is a comment from Jidoka on the job's pull request.
 type PRComment struct{ Body string }
 
 // Report is the agent's report, added to the job's log.
@@ -50,7 +48,6 @@ type FailRun struct{ Step string }
 // with OnMerge, the ones on_merge rules start.
 type StartLinked struct{ OnMerge bool }
 
-// RecordTouch records a time a person stepped in.
 type RecordTouch struct {
 	Touch Touch
 	By    string
@@ -59,9 +56,8 @@ type RecordTouch struct {
 // ForgetTouches drops the touches counted against a finished pull request.
 type ForgetTouches struct{}
 
-// Tell asks for a message to the job's issue tracker about a milestone the job reached.
-// PR is the job's pull request, and Text what the milestone says: the gate's message, the
-// result of a job that finished without a pull request, or the reason a job failed.
+// Text is what the milestone says: the gate's message, the result of a job that finished
+// without a pull request, or the reason a job failed.
 type Tell struct {
 	Milestone Milestone
 	PR        int
@@ -73,11 +69,8 @@ type Tell struct {
 // this move into done, failed or cancelled. Decide returns it only for a job with a trace ID.
 type Trace struct{ Run string }
 
-// Notify asks for a webhook message: the job started waiting at a gate, needs a
-// person for its pull request, or failed.
 type Notify struct{ Reason NotifyReason }
 
-// NotifyReason is why a job needs a person.
 type NotifyReason string
 
 const (
@@ -86,7 +79,6 @@ const (
 	NotifyFailed NotifyReason = "failed"
 )
 
-// Milestone is one thing an issue tracker is told about a job.
 type Milestone string
 
 const (

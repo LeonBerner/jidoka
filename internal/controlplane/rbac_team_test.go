@@ -35,13 +35,11 @@ func (of *oauthFixture) createUserWithSession(t *testing.T, ghID int64, login, e
 	return user, cookie
 }
 
-// call sends one call to the control plane.
 func (of *oauthFixture) call(t *testing.T, method, path, token string, body any, cookies ...*http.Cookie) *httptest.ResponseRecorder {
 	t.Helper()
 	return curl(t, of.h, method, "http://jidoka.example.com"+path, token, body, cookies...)
 }
 
-// decodeCall reads a Connect JSON response into a message.
 func decodeCall(t *testing.T, rec *httptest.ResponseRecorder, message proto.Message) {
 	t.Helper()
 	if rec.Code != http.StatusOK {
@@ -83,7 +81,6 @@ func TestTeamManagementOffboardingCascadeAndAudit(t *testing.T) {
 	_, bossCookie := of.doOAuthLogin(t, "/", nil)
 	boss, _ := of.identity.FindUserByIDOrLogin(t.Context(), "boss")
 
-	// 2. Team invite create / regenerate / revoke + conflict on existing user.
 	of.gh.account(2, "dev")
 	createRec := of.call(t, http.MethodPost, createInvite, "", map[string]any{"role": "USER_ROLE_MEMBER", "githubLogin": "dev"}, bossCookie)
 	if createRec.Header().Get("Cache-Control") != "no-store" {
@@ -96,7 +93,6 @@ func TestTeamManagementOffboardingCascadeAndAudit(t *testing.T) {
 		t.Fatalf("unexpected invite = %v", &created)
 	}
 
-	// Regenerating rotates secret (old secret fails PrepareInvite, new secret succeeds).
 	regenRec := of.call(t, http.MethodPost, regenerateInvite, "", map[string]any{"id": created.Invite.Id}, bossCookie)
 	var regened jidokav1.RegenerateInviteResponse
 	decodeCall(t, regenRec, &regened)
@@ -113,7 +109,6 @@ func TestTeamManagementOffboardingCascadeAndAudit(t *testing.T) {
 		t.Fatalf("prepared = %v", &prepared)
 	}
 
-	// List invites never leaks secret or hash.
 	listInvRec := of.call(t, http.MethodPost, "/api/jidoka.v1.TeamService/ListInvites", "", map[string]any{}, bossCookie)
 	var invites jidokav1.ListInvitesResponse
 	decodeCall(t, listInvRec, &invites)
@@ -121,17 +116,15 @@ func TestTeamManagementOffboardingCascadeAndAudit(t *testing.T) {
 		t.Fatalf("list invites leaked a secret or lost the invite: %s", listInvRec.Body.String())
 	}
 
-	// Dev accepts invite; immediate role downgrade takes effect on existing session.
 	of.gh.setIdentity(2, "dev", "Dev", "https://avatars.githubusercontent.com/u/2", []map[string]any{{"email": "dev@team.example", "primary": true, "verified": true}})
 	_, devCookie := of.doOAuthLogin(t, "/", of.prepareInvite(t, newSecret))
 	dev, _ := of.identity.FindUserByIDOrLogin(t.Context(), "dev")
 
-	// Creating invite for existing user is already_exists.
 	if rec := of.call(t, http.MethodPost, createInvite, "", map[string]any{"role": "USER_ROLE_MEMBER", "githubLogin": "dev"}, bossCookie); rec.Code != http.StatusConflict {
 		t.Fatalf("duplicate invite for existing user = %d, want 409", rec.Code)
 	}
 
-	// Demote dev to viewer. Dev's existing cookie immediately loses CreateJob.
+	// The demotion counts at once, in the session dev already has.
 	var demoted jidokav1.UpdateMemberResponse
 	decodeCall(t, of.call(t, http.MethodPost, updateMember, "", map[string]any{"id": dev.ID, "role": "USER_ROLE_VIEWER"}, bossCookie), &demoted)
 	if demoted.Member.Role != jidokav1.UserRole_USER_ROLE_VIEWER || demoted.Member.GithubLogin != "dev" {
@@ -141,7 +134,6 @@ func TestTeamManagementOffboardingCascadeAndAudit(t *testing.T) {
 		t.Fatalf("demoted member still ran job = %d, want 403", rec.Code)
 	}
 
-	// 3. Disabling dev (even with only 1 active admin) succeeds, revokes all active sessions, and blocks re-login.
 	var disabled jidokav1.UpdateMemberResponse
 	decodeCall(t, of.call(t, http.MethodPost, updateMember, "", map[string]any{"id": dev.ID, "disabled": true}, bossCookie), &disabled)
 	if disabled.Member.DisabledAt == nil {
@@ -155,7 +147,6 @@ func TestTeamManagementOffboardingCascadeAndAudit(t *testing.T) {
 		t.Fatalf("disabled user re-login = %d loc=%q cookie=%+v", resp.StatusCode, resp.Header.Get("Location"), disabledCookie)
 	}
 
-	// Re-enabling dev allows them to sign in again.
 	var enabled jidokav1.UpdateMemberResponse
 	decodeCall(t, of.call(t, http.MethodPost, updateMember, "", map[string]any{"id": dev.ID, "disabled": false}, bossCookie), &enabled)
 	if enabled.Member.DisabledAt != nil {
@@ -166,7 +157,7 @@ func TestTeamManagementOffboardingCascadeAndAudit(t *testing.T) {
 		t.Fatalf("re-enabled user login failed: %d loc=%q", resp.StatusCode, resp.Header.Get("Location"))
 	}
 
-	// 4. Concurrent last-admin guard: promote dev to admin, then concurrently try to disable BOTH boss and dev.
+	// Disabling both admins at the same time must not leave the team without one.
 	if rec := of.call(t, http.MethodPost, updateMember, "", map[string]any{"id": dev.ID, "role": "USER_ROLE_ADMIN"}, bossCookie); rec.Code != http.StatusOK {
 		t.Fatalf("promote dev = %d", rec.Code)
 	}
@@ -196,7 +187,6 @@ func TestTeamManagementOffboardingCascadeAndAudit(t *testing.T) {
 		t.Fatalf("concurrent disables left %d active admins (codes=%v)", activeAdmins, codes)
 	}
 
-	// 5. Verify structured slog JSON audit events were emitted.
 	logs := of.logs.String()
 	for _, action := range []string{"invite.created", "invite.regenerated", "member.role_changed", "member.disabled", "member.enabled"} {
 		if !strings.Contains(logs, `"action":"`+action+`"`) {
@@ -205,7 +195,6 @@ func TestTeamManagementOffboardingCascadeAndAudit(t *testing.T) {
 	}
 }
 
-// Revoking an invite takes it out of the list and its link stops working.
 func TestRevokingAnInviteEndsItsLink(t *testing.T) {
 	of := newOAuthFixture(t, "github-id:1")
 	of.gh.setIdentity(1, "boss", "Boss", "https://avatars.githubusercontent.com/u/1", []map[string]any{{"email": "boss@team.example", "primary": true, "verified": true}})

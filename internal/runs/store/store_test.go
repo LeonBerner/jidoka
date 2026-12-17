@@ -72,7 +72,6 @@ func (f *fixture) finish(c runstore.Completion) error {
 	})
 }
 
-// running queues and claims a run of job, and returns its ID.
 func (f *fixture) running(job, runner string) string {
 	f.t.Helper()
 	run := f.enqueue(job, "claude")
@@ -85,7 +84,6 @@ func event(sequence int, kind, message string) json.RawMessage {
 	return body
 }
 
-// output is a chunk of the step's stdout, which can hold any bytes.
 func output(sequence int, text string) json.RawMessage {
 	body, _ := json.Marshal(runnerv1.RunEvent{Sequence: int64(sequence), Type: "process.output", Stream: "stdout", Encoding: "base64", Data: base64.StdEncoding.EncodeToString([]byte(text))})
 	return body

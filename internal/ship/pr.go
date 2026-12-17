@@ -7,10 +7,9 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
-// OpenPR opens the pull request for change.Head and returns its URL. When the
-// branch already has an open pull request, OpenPR rewrites its title, body and
-// base instead, so running it again never opens a second one. A refusal reads
-// as the forge's own answer.
+// When the branch already has an open pull request, OpenPR rewrites its title,
+// body and base instead, so running it again never opens a second one. A
+// refusal reads as the forge's own answer.
 func OpenPR(ctx context.Context, host forge.Step, repo forge.RepoRef, change forge.PRChange) (string, error) {
 	if change.Head == "" {
 		return "", errors.New("no branch to open a pull request for")

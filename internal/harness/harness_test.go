@@ -226,7 +226,6 @@ a warning line
 	}
 }
 
-// A step that runs two agents lists both, in order, and adds their usage.
 func TestRecordAgentListsEveryAgentInAStep(t *testing.T) {
 	path := filepath.Join(t.TempDir(), UsageFile)
 	clock := steppingClock()

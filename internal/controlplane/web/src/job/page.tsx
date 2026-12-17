@@ -29,7 +29,6 @@ import { WhyItWaits } from "./why-it-waits";
 
 export { formatCountdown } from "./gate-panel";
 
-// Frame is the page's column while the job loads, or when it cannot be shown.
 function Frame({ children }: { children: ReactNode }) {
   return <div data-job-page className="flex min-w-0 flex-col gap-6 px-4 pt-6 pb-12 md:px-8">{children}</div>;
 }
@@ -42,12 +41,9 @@ type JobViewProps = {
   retrying?: boolean;
 };
 
-// JobView is one job. Under its title and facts, it reads as runs, then
-// steps, then what the picked step did: the runs column on the left, newest
-// first, and the step panel on the right. A decision waiting on a person, or
-// why the job stopped, comes before the step panel, and on a phone before the
-// runs. What it does to the job, such as cancelling it, is read back by the
-// page that loaded it, through the cache.
+// A decision waiting on a person, or why the job stopped, comes before the step
+// panel, and on a phone before the runs. What the page does to the job, such as
+// cancelling it, is read back by the page that loaded it, through the cache.
 export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, retrying = false }: JobViewProps) {
   const { job, history, runs, figures, steps: planned, wait, children, deliveries } = detail;
   const [choice, setChoice] = useState(firstChoice);
@@ -150,11 +146,9 @@ export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, re
   </div>;
 }
 
-// JobPage loads one job and keeps it current from the job's stream, and while
-// it is queued, by asking again for why it waits (useJob). The job is
-// cached under its ID, so a reply for a job someone has left never shows under
-// another, going back to one shows what it last said at once, and anything
-// that changes the job, here or on another screen, asks for it again.
+// The job is cached under its ID, so a reply for a job someone has left never
+// shows under another, going back to one shows what it last said at once, and
+// anything that changes the job, here or on another screen, asks for it again.
 export function JobPage({ jobID, role = UserRole.ADMIN }: { jobID: string; role?: UserRole }) {
   useLiveJob(jobID);
   const answer = useJob(jobID);

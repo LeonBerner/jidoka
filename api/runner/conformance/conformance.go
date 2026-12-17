@@ -52,7 +52,6 @@ func Run(t *testing.T, options Options, start func(t *testing.T, target Target))
 	}
 }
 
-// check is one case under way.
 type check struct {
 	*testing.T
 	plane     *plane
@@ -87,7 +86,6 @@ var cases = []struct {
 	{"a setup runs with none of the run's secrets", true, setupWithoutSecrets},
 }
 
-// newRun is a run of steps, each a shell command, with a fresh valid ID.
 func newRun(steps ...runnerv1.Step) runnerv1.RunRequest {
 	random := make([]byte, 12)
 	_, _ = rand.Read(random)
@@ -107,7 +105,6 @@ func newRun(steps ...runnerv1.Step) runnerv1.RunRequest {
 
 func step(name, run string) runnerv1.Step { return runnerv1.Step{Name: name, Run: run} }
 
-// tick prints a line every tenth of a second until it is stopped.
 var tick = step("tick", "i=0; while :; do i=$((i+1)); echo tick $i; sleep 0.1; done")
 
 func (c *check) completions(runID string) []received {
@@ -118,7 +115,6 @@ func (c *check) events(runID string) []received {
 	return c.plane.messages(func(m received) bool { return m.Events != nil && m.Events.RunID == runID })
 }
 
-// completion waits for a run's first completion.
 func (c *check) completion(runID string) received {
 	c.Helper()
 	c.plane.await("complete run "+runID, func() bool { return len(c.completions(runID)) > 0 })

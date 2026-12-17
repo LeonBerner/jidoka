@@ -1,20 +1,16 @@
-// Every screen, at every viewport and theme, against fixture data. Each
-// screenshot is compared with the committed baseline in e2e/screenshots/.
 import { expect, test } from "@playwright/test";
 import { open, settled, themes, viewports } from "./app.js";
 
 // screens names every route and the fixture state it is shown in. The name is
 // the baseline's file name. themes lists the themes a screen is shot in, dark
 // alone unless given. A standalone screen has no app shell around it. figure
-// marks the screens that show a Hairline figure: empty states and sign-in.
-// click names a button to press first, or several, pressed in turn; tab names
-// the tab to pick after them; shows is a selector the page must then show
-// before it is shot. open names an
-// element to click, such as the summary of a disclosure.
-// Every other screen has data, and must show none.
+// marks the screens that show a Hairline figure, empty states and sign-in;
+// every other screen has data, and must show none. click names a button to
+// press first, or several, pressed in turn; tab names the tab to pick after
+// them; shows is a selector the page must then show before it is shot. open
+// names an element to click, such as the summary of a disclosure.
 export const screens = [
-  // The shell is in every shot. Insights opens on 30 days and is shot at
-  // each of its ranges.
+  // The shell is in every shot.
   { name: "home", hash: "#/home", themes },
   { name: "home-palette", hash: "#/home", themes, palette: true },
   { name: "insights", hash: "#/insights", themes },
@@ -23,32 +19,22 @@ export const screens = [
   { name: "jobs", hash: "#/jobs", themes },
   // Job detail is on the tokens, so every state of it is shot in both themes.
   { name: "job-running", hash: "#/jobs/j_running", themes },
-  // The running agent step read as its transcript.
   { name: "job-running-transcript", hash: "#/jobs/j_running", tab: "Transcript", shows: "[data-transcript]", themes },
   { name: "job-queued", hash: "#/jobs/j_queued", themes },
   { name: "job-gate", hash: "#/jobs/j_gate", themes },
   { name: "job-review", hash: "#/jobs/j_review", themes },
   { name: "job-done", hash: "#/jobs/j_done", themes },
-  // The route the done run's agent left, on its agent step.
   { name: "job-done-route", hash: "#/jobs/j_done", click: "implement", tab: "Route", shows: "[data-route]", themes },
   { name: "job-failed", hash: "#/jobs/j_failed", themes },
-  // A push the push guard held, on Home, on its job, and as a person allows it.
   { name: "push-held-home", hash: "#/home", scenario: "push-held", themes },
   { name: "push-held-job", hash: "#/jobs/j_held", scenario: "push-held", themes },
   { name: "push-held-allow", hash: "#/jobs/j_held", scenario: "push-held", click: "Allow this push", shows: "[data-allow-push-dialog]", themes },
   { name: "job-retried", hash: "#/jobs/j_retried", themes },
-  // The same three runs, with the run that could not push open on the patch it kept.
   { name: "job-retried-changes", hash: "#/jobs/j_retried", tab: "Changes", click: "Run 2", shows: "[data-patch]", themes },
   { name: "job-cancelled", hash: "#/jobs/j_cancelled", themes },
   { name: "job-long-output", hash: "#/jobs/j_long_output", themes },
   // A job no runner has taken yet: its empty state, without a figure.
   { name: "job-empty", hash: "#/jobs/j_fresh", themes },
-  // The Factory: every pipeline with its steps and figures, then with a
-  // pipeline no job has run and factory files out of date; one pipeline's
-  // page, a step of it open in its dialog; and every agent. Changes in the
-  // factory directory not yet reloaded head each page, View diff shows them
-  // and Run eval tries them. Evals opens on the eval that runs, an address
-  // opens a finished one, and with none it says what an eval is.
   { name: "pipelines", hash: "#/pipelines", themes },
   { name: "pipelines-detail", hash: "#/pipelines", scenario: "pipelines-detail", themes },
   { name: "pipelines-changes", hash: "#/pipelines", scenario: "factory-changes", themes },
@@ -62,8 +48,6 @@ export const screens = [
   { name: "evals-empty", hash: "#/evals", scenario: "empty", figure: true, themes },
   { name: "evals-run", hash: "#/evals", scenario: "factory-changes", click: "Run eval", shows: "[data-run-eval]", themes },
   { name: "automations", hash: "#/automations", themes },
-  // Run starts one run with any field changed for it alone; Edit changes a
-  // saved automation; New starts an empty one; Delete asks in place.
   { name: "automations-run", hash: "#/automations", click: "Run nightly-e2e", shows: "#automation-run-pipeline", themes },
   { name: "automations-edit", hash: "#/automations", click: "Edit docs-sync", shows: "#automation-edit-pipeline", themes },
   { name: "automations-new", hash: "#/automations", click: "New automation", shows: "#automation-edit-pipeline", themes },
@@ -72,34 +56,25 @@ export const screens = [
   // Start job on an empty form: the error sits on the prompt, which has focus.
   { name: "new-job-invalid", hash: "#/new", click: "Start job", themes },
   { name: "runners", hash: "#/runners", themes },
-  // Runs wait and no runner answers: the warning leads the screen.
   { name: "stalled-runners", hash: "#/runners", scenario: "runners-stalled", themes },
   { name: "settings-projects", hash: "#/settings/projects", themes },
-  // A card per integration, then the GitHub and Linear pages its Manage opens.
   { name: "settings-integrations", hash: "#/settings/integrations", themes },
   { name: "settings-github", hash: "#/settings/integrations/github", themes },
   { name: "settings-linear", hash: "#/settings/integrations/linear", themes },
-  // Integrations set up wrong: each card and each problem says what is wrong
-  // and links its fix.
   { name: "misconfigured-settings-integrations", hash: "#/settings/integrations", scenario: "integrations-misconfigured", themes },
   { name: "misconfigured-settings-github", hash: "#/settings/integrations/github", scenario: "integrations-misconfigured", themes },
   { name: "misconfigured-settings-linear", hash: "#/settings/integrations/linear", scenario: "integrations-misconfigured", themes },
   { name: "settings-tokens", hash: "#/settings/tokens", themes },
-  // Revoking a token asked in place, under its row, with what stops.
   { name: "settings-tokens-confirm", hash: "#/settings/tokens", click: "Revoke build-02", themes },
-  // A regenerated token's one-time secret, leading the page.
   { name: "settings-tokens-secret", hash: "#/settings/tokens", click: ["Regenerate build-02", "Regenerate token"], shows: "[data-token-secret]", themes },
   { name: "settings-team", hash: "#/settings/team", themes },
-  // A role change asked in place, under its member's row.
   { name: "settings-team-confirm", hash: "#/settings/team", select: ["Role for jchen", "Admin"], themes },
   { name: "settings-account", hash: "#/settings/account", themes },
   { name: "viewer-home", hash: "#/home", scenario: "viewer", figure: true, themes },
   { name: "viewer-jobs", hash: "#/jobs", scenario: "viewer", themes },
   { name: "viewer-job-gate", hash: "#/jobs/j_gate", scenario: "viewer", themes },
   { name: "viewer-settings", hash: "#/settings/account", scenario: "viewer", themes },
-  // A new install: Needs you lists what setup is missing.
   { name: "empty-home", hash: "#/home", scenario: "empty", themes },
-  // A set-up install before its first job: Insights' own empty state.
   { name: "no-jobs-insights", hash: "#/insights", scenario: "no-jobs", figure: true, themes },
   { name: "empty-jobs", hash: "#/jobs", scenario: "empty", figure: true, themes },
   { name: "empty-automations", hash: "#/automations", scenario: "empty", figure: true, themes },
@@ -133,8 +108,6 @@ export const screens = [
   // Every way in turned off: the sign-in screen's empty state.
   { name: "empty-sign-in", hash: "#/sign-in", scenario: "signed-out-closed", signedOut: true, figure: true, themes },
   { name: "error-sign-in", hash: "#/sign-in?error=not_invited", scenario: "signed-out", signedOut: true, figure: true, themes },
-  // The primitives gallery, then its dialog open, then a control under
-  // keyboard focus with its tooltip.
   { name: "gallery", hash: "#/gallery", standalone: true, themes },
   { name: "gallery-dialog", hash: "#/gallery", standalone: true, themes, click: "Remove runner" },
   { name: "gallery-focus", hash: "#/gallery", standalone: true, themes, focus: "Pipeline settings" },

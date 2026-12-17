@@ -9,10 +9,9 @@ import (
 	"github.com/LeonBerner/jidoka/internal/traces/otlp"
 )
 
-// startTraces turns traces on when telemetry.otlp_endpoint is set (ADR 0011): the store gives
-// each job it creates from now on a trace ID, and the returned exporter is the engine's. It
-// returns no exporter when traces are off. The endpoint is read at startup, so a change to it
-// needs a restart, not a reload.
+// The store gives each job it creates from now on a trace ID, and the returned
+// exporter is the engine's, nil when traces are off (ADR 0011). The endpoint
+// is read at startup, so a change to it needs a restart, not a reload.
 func startTraces(telemetry config.Telemetry, store *jobstore.Store, version string) (engine.SpanExporter, error) {
 	if telemetry.OTLPEndpoint == "" {
 		return nil, nil

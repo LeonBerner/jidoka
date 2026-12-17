@@ -19,8 +19,6 @@ import { FactoryPage, FigureCell, useFigures } from "./page";
 
 const num = "text-right";
 
-// UsedBy is the steps that run an agent, each with the pipelines it is in,
-// which link to their pages.
 function UsedBy({ steps }: { steps: AgentSteps[] }) {
   if (!steps.length) return <span className="text-text-tertiary">No step</span>;
   return <ul className="flex flex-col gap-1">
@@ -76,8 +74,6 @@ function NoAgents() {
   </EmptyState>;
 }
 
-// AgentsPage is every agent in the factory: the harness and model it runs
-// on, the steps that run it, and how those steps went.
 export function AgentsPage({ role = UserRole.ADMIN }: { role?: UserRole }) {
   const listed = useQuery(AgentService.method.listAgents);
   const figures = useFigures();

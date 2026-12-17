@@ -51,9 +51,7 @@ func (r Retention) withDefaults() Retention {
 	return r
 }
 
-// Expired is what ApplyRetention did to each kind of data.
 type Expired struct {
-	// CompactedRuns is how many runs had their output compacted.
 	CompactedRuns  int64
 	ActivityEvents int64
 	Patches        int64
@@ -63,7 +61,6 @@ type Expired struct {
 	Snapshots int64
 }
 
-// Total is how many runs and rows ApplyRetention changed.
 func (e Expired) Total() int64 {
 	return e.CompactedRuns + e.ActivityEvents + e.Patches + e.Progress + e.Checkpoints + e.Snapshots
 }

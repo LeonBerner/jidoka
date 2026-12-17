@@ -32,15 +32,13 @@ function LastSeen({ value }: { value: Timestamp | undefined }) {
   return <Stamp at={value}>{relativeTime(value)}</Stamp>;
 }
 
-// The keys of the controls that link and unlink a member's account on a
-// forge, which a question about them names.
+// A question about a control names it by its key.
 const linkKey = (member: Member, host: string) => `link:${member.id}:${host}`;
 const unlinkKey = (member: Member, host: string) => `unlink:${member.id}:${host}`;
 
-// Accounts lists a member's forge accounts, one forge to a line, the forges
-// and the logins each in a column of their own. GitHub's comes from signing
-// in, so only the others can be unlinked; a forge an admin may link with no
-// account on it offers Link where the login would be.
+// GitHub's account comes from signing in, so only the others can be unlinked; a
+// forge an admin may link with no account on it offers Link where the login
+// would be.
 function Accounts({ member, login, linkable, team, confirm }: { member: Member; login: string; linkable: string[]; team: Team; confirm: Confirm }) {
   const locked = Boolean(team.busy || confirm.asking);
   return <ul className="grid grid-cols-[repeat(3,max-content)] items-center gap-x-2 gap-y-1 py-2">
@@ -58,9 +56,8 @@ function Accounts({ member, login, linkable, team, confirm }: { member: Member; 
   </ul>;
 }
 
-// LinkRow asks in place, under the member's row, for their login on a forge.
-// The forge looks the login up, and a refusal shows under it. Escape or
-// Cancel takes the focus back to Link.
+// The forge looks the login up, and a refusal shows under it. Escape or Cancel
+// takes the focus back to Link.
 function LinkRow({ columns, member, login, host, team, confirm }: { columns: number; member: Member; login: string; host: string; team: Team; confirm: Confirm }) {
   const [value, setValue] = useState("");
   const [error, setError] = useState("");
@@ -200,11 +197,8 @@ function MemberRow({ member, you, soleAdmin, accounts, team, confirm }: { member
   </>;
 }
 
-// MembersTable lists everyone on the team: who they are, their accounts on
-// each forge when there is more than GitHub, their role, when they were last
-// seen, and turning their access off and on. The last active admin can be
-// neither demoted nor disabled. A phone shows the accounts and leaves linking
-// them to a wider screen.
+// The last active admin can be neither demoted nor disabled. A phone shows the
+// accounts and leaves linking them to a wider screen.
 export function MembersTable({ members, linkable, me, team, confirm }: { members: Member[]; linkable: string[]; me?: GetMeResponse; team: Team; confirm: Confirm }) {
   const signedIn = signedInProfile(me);
   const activeAdmins = members.filter(member => member.role === UserRole.ADMIN && !member.disabledAt).length;

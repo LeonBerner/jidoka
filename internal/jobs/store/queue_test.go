@@ -12,7 +12,6 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// runningJobs lists the running runs, and fails the test when it cannot.
 func runningJobs(t *testing.T, store *Store) []RunnerJob {
 	t.Helper()
 	jobs, err := store.RunningJobs(t.Context())

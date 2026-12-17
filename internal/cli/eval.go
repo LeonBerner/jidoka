@@ -21,12 +21,9 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 )
 
-// evalPollInterval is how often jidoka eval report --wait and compare --wait
-// ask again.
 var evalPollInterval = 10 * time.Second
 
-// maxComparedEvals is how many evals jidoka eval compare takes, as many as
-// EvalService/CompareEvals does.
+// maxComparedEvals is as many as EvalService/CompareEvals takes.
 const maxComparedEvals = 20
 
 func newEvalCommand(options *commandOptions) *cobra.Command {
@@ -195,9 +192,8 @@ func lookAtEvals(ctx context.Context, options *commandOptions, serverURL, token 
 	}
 }
 
-// loadCandidate loads the candidate factory from directory, or from the
-// factory directory of config.yaml, with the check the control plane makes
-// again. It returns the directory it read.
+// loadCandidate falls back to the factory directory of config.yaml. The control
+// plane checks the candidate again. The string returned is the directory it read.
 func loadCandidate(options *commandOptions, directory string) (string, *factory.Factory, error) {
 	if directory == "" {
 		cfg, err := config.LoadConfig(options.configPath)
@@ -213,7 +209,6 @@ func loadCandidate(options *commandOptions, directory string) (string, *factory.
 	return directory, loaded, nil
 }
 
-// printCandidate says that a candidate loads and what it holds.
 func printCandidate(out io.Writer, directory string, candidate *factory.Factory) {
 	skills := 0
 	for path := range candidate.Sources {
@@ -243,7 +238,6 @@ func printEvalStarted(out io.Writer, started *jidokav1.StartEvalResponse) {
 	fmt.Fprintf(out, "Compare them with: jidoka eval report --wait %s\n", started.Eval)
 }
 
-// evalGoing reports whether an eval job is still queued or running.
 func evalGoing(report *jidokav1.GetEvalResponse) bool {
 	for _, row := range report.Rows {
 		switch row.Eval.GetState() {
@@ -254,10 +248,8 @@ func evalGoing(report *jidokav1.GetEvalResponse) bool {
 	return false
 }
 
-// printEvalReport prints one row for each eval job, each figure as the job's,
-// an arrow, and its eval job's, then the control plane's totals. Each total is
-// a fraction of its side's jobs, since the live side counts each job once and
-// the candidate side each trial.
+// Each total is a fraction of its side's jobs, since the live side counts each
+// job once and the candidate side each trial.
 func printEvalReport(out io.Writer, report *jidokav1.GetEvalResponse) {
 	eval := report.GetEval()
 	fmt.Fprintf(out, "Eval %s: %s, %d ended\n\n", eval.GetName(), evalCount(int(eval.GetJobs()), "eval job", "eval jobs"), eval.GetEnded())
@@ -298,7 +290,6 @@ func evalHoldout(outcome *jidokav1.EvalOutcome) string {
 
 func evalCompared(before, after string) string { return before + " → " + after }
 
-// evalOutOf is a count of a side's jobs as a fraction of them, such as 3/5.
 func evalOutOf(count, jobs int32) string { return fmt.Sprintf("%d/%d", count, jobs) }
 
 // evalState is a job's state as the job page names it, or deleted.
@@ -309,7 +300,6 @@ func evalState(outcome *jidokav1.EvalOutcome) string {
 	return strings.ToLower(strings.TrimPrefix(outcome.GetState().String(), "JOB_STATE_"))
 }
 
-// dollars is a cost, or "-" when none was reported.
 func evalDollars(cost *float64) string {
 	if cost == nil {
 		return "-"
@@ -317,7 +307,6 @@ func evalDollars(cost *float64) string {
 	return fmt.Sprintf("$%.2f", *cost)
 }
 
-// evalDuration is a length to the second, or "-" when nothing was measured.
 func evalDuration(length *durationpb.Duration) string {
 	if length == nil {
 		return "-"

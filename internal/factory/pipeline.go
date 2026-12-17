@@ -12,14 +12,13 @@ import (
 	"github.com/LeonBerner/jidoka/internal/harness"
 )
 
-// Input is one declared variable on a pipeline. A nil Default means the input is
-// required; a non-nil Default (including empty string) makes it optional.
+// A nil Default means the input is required; a non-nil Default (including empty
+// string) makes it optional.
 type Input struct {
 	Description string  `json:"description,omitempty"`
 	Default     *string `json:"default,omitempty"`
 }
 
-// Required reports whether this input must be supplied by the caller.
 func (in Input) Required() bool { return in.Default == nil }
 
 func cloneInput(in Input) Input {
@@ -42,14 +41,14 @@ func cloneInputs(inputs map[string]Input) map[string]Input {
 	return copied
 }
 
-// Pipeline is a straight list of steps. Every job of a pipeline runs the same
-// steps, in order, in one empty workspace.
+// Every job of a pipeline runs the same steps, in order, in one empty
+// workspace.
 type Pipeline struct {
 	Name string
 	// Description says in a sentence what a job on this pipeline does. The New
 	// job form shows it under the pipeline picker.
 	Description string
-	// Extends is the base pipeline this pipeline inherited from, if any.
+	// Extends is the pipeline's direct base, if any.
 	Extends string
 	// Timeout covers all steps together. Zero means the server's run deadline.
 	Timeout time.Duration
@@ -71,11 +70,8 @@ type Pipeline struct {
 	Inputs map[string]Input
 	// OnMerge lists downstream pipelines started automatically once a job's pull
 	// request merges.
-	OnMerge []TriggerSpec
-	// Retry is how the pipeline's jobs retry after a lost runner, a failed run
-	// and a pull request whose checks failed.
-	Retry Retry
-	// PushGuard is what jidoka push checks the pipeline's changes against.
+	OnMerge   []TriggerSpec
+	Retry     Retry
 	PushGuard PushGuard
 	// MergeGateRun names the step the merge gate run starts at, or is empty
 	// when the pipeline has no merge gate run. See MergeGate.
@@ -91,7 +87,6 @@ type Pipeline struct {
 	nonEmptyComputed  bool
 }
 
-// RequiredInputs returns the sorted names of inputs that have no default.
 func (p Pipeline) RequiredInputs() []string {
 	var required []string
 	for name, in := range p.Inputs {
@@ -108,11 +103,10 @@ type emptyInheritedVar struct {
 	target string
 }
 
-// ResolveVars validates provided pipeline input vars (excluding built-in repo)
-// against p.Inputs, checks value limits, rejects unknown or missing required
-// inputs (as well as empty values for optional inputs inherited to satisfy a
-// downstream trigger or on_merge required input), and applies defaults. It
-// returns nil when the pipeline declares no inputs.
+// ResolveVars validates provided, which leaves out the built-in repo, and
+// applies defaults. Besides a missing required input it rejects an empty value
+// for an optional input that satisfies a downstream trigger or on_merge
+// required input. It returns nil when the pipeline declares no inputs.
 func (p Pipeline) ResolveVars(provided map[string]string) (map[string]string, error) {
 	var unknown []string
 	for name := range provided {
@@ -208,10 +202,10 @@ func cloneTrigger(trigger *runnerv1.Trigger) *runnerv1.Trigger {
 	return &copied
 }
 
-// FitsInAToken reports the first step of the pipeline name that could run
-// longer than a step token lasts. A step runs for its own timeout or, without
-// one, for the rest of the run: the pipeline's timeout, else runDeadline. Gate
-// and trigger steps run nothing.
+// FitsInAToken reports the first step of the pipeline that could run longer
+// than a step token lasts. A step runs for its own timeout or, without one, for
+// the rest of the run: the pipeline's timeout, else runDeadline. Gate and
+// trigger steps run nothing.
 func (p Pipeline) FitsInAToken(name string, runDeadline, lifetime time.Duration) error {
 	run, source, fix := p.Timeout, "the pipeline's timeout", "set the pipeline's timeout"
 	if run == 0 {
@@ -232,8 +226,6 @@ func (p Pipeline) FitsInAToken(name string, runDeadline, lifetime time.Duration)
 	return nil
 }
 
-// EffectiveStep returns step with pipeline-level harness and model overrides
-// applied when the step does not override them itself.
 func (p Pipeline) EffectiveStep(step runnerv1.Step) runnerv1.Step {
 	step.Gate = cloneGate(step.Gate)
 	step.Trigger = cloneTrigger(step.Trigger)
@@ -244,9 +236,7 @@ func (p Pipeline) EffectiveStep(step runnerv1.Step) runnerv1.Step {
 	return step
 }
 
-// WithOverride returns a copy of p with a job's harness and model overrides
-// applied on top of the effective override of every step before the merge gate
-// run. The merge gate run's steps keep what the factory says.
+// The merge gate run's steps keep what the factory says.
 func (p Pipeline) WithOverride(harnessName, model string) Pipeline {
 	if harnessName == "" && model == "" {
 		return p

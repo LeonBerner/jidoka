@@ -8,8 +8,6 @@ import { cn, focusRing } from "@/lib/utils";
 import { relativeTime } from "../display";
 import { jobHref } from "../routes";
 
-// HomeSection is one of Home's lists: its heading with how many belong in
-// it, a link at the far end, and its rows in one hairline frame.
 export function HomeSection({ id, title, count, action, children }: { id: string; title: string; count?: number; action?: ReactNode; children: ReactNode }) {
   return <section aria-labelledby={id} className="flex min-w-0 flex-col gap-3">
     <div className="flex items-baseline gap-3">
@@ -23,18 +21,16 @@ export function HomeSection({ id, title, count, action, children }: { id: string
   </section>;
 }
 
-// Rows frames a section's rows, each ruled off from the next.
 export function Rows({ label, children }: { label: string; children: ReactNode }) {
   return <div role="list" aria-label={label} className="min-w-0 divide-y divide-border-subtle rounded-container border border-border-subtle bg-background-surface">{children}</div>;
 }
 
-// titleLink is a job's title as a link to it. stretched spreads the link over
-// its row, for a row with nothing else to press.
+// stretched spreads the link over its row, for a row with nothing else to
+// press.
 export function titleLink(stretched = false) {
   return cn("min-w-0 truncate rounded-inner font-medium text-text-primary underline-offset-2 hover:underline", stretched && "after:absolute after:inset-0", focusRing);
 }
 
-// JobTitle is a row's first line: the job's title, and how long ago its time was.
 export function JobTitle({ job, id, at, now, stretched = false }: { job: Job; id?: string; at: Timestamp | undefined; now: number; stretched?: boolean }) {
   const when = timestampISO(at);
   return <div className="flex min-w-0 items-baseline gap-3">
@@ -43,7 +39,6 @@ export function JobTitle({ job, id, at, now, stretched = false }: { job: Job; id
   </div>;
 }
 
-// Meta is a row's line of facts, each set off from the next by a dot.
 export function Meta({ children }: { children: ReactNode[] }) {
   const parts = children.filter(Boolean);
   return <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-secondary">
@@ -63,13 +58,11 @@ const stateWords: Record<AndonState, string> = {
   cancelled: "text-(--status-cancelled-fg)",
 };
 
-// StateWord is a row's state in a word, in its state's text colour, to go
-// with the state's icon at the start of the row.
+// StateWord goes with the state's icon at the start of the row.
 export function StateWord({ state, children }: { state: AndonState; children: ReactNode }) {
   return <span className={stateWords[state]}>{children}</span>;
 }
 
-// RowsSkeleton holds a section's place while its jobs load.
 export function RowsSkeleton({ label, rows = 2 }: { label: string; rows?: number }) {
   return <div aria-busy="true" className="flex flex-col gap-2">
     <span className="sr-only">{label}</span>

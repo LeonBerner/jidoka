@@ -16,31 +16,29 @@ import (
 
 const (
 	maxTitleRunes = 80
-	// repoVar is the built-in repository variable required on every run request.
-	repoVar = "repo"
+	repoVar       = "repo"
 )
 
-// RunRequest starts a job. Any system can send one: a tracker, a schedule or curl.
 type RunRequest struct {
 	Key        string            `json:"key"`
 	Pipeline   string            `json:"pipeline,omitempty"`
 	BaseBranch string            `json:"base_branch,omitempty"`
 	Vars       map[string]string `json:"vars"`
 	Prompt     string            `json:"prompt"`
-	// Title names the job. It is the prompt's first line when empty.
+	// Title is the prompt's first line when empty.
 	Title   string   `json:"title,omitempty"`
 	Harness string   `json:"harness,omitempty"`
 	Model   string   `json:"model,omitempty"`
 	RunsOn  []string `json:"runs_on,omitempty"`
-	// Origin is where the request came from: jobstore.OriginWeb for the web
-	// app, and jobstore.OriginAPI otherwise. The caller sets it, not the body.
+	// Origin is jobstore.OriginWeb for the web app, and jobstore.OriginAPI
+	// otherwise. The caller sets it, not the body.
 	Origin string `json:"-"`
 	// ActsFor is who the job acts for, which the caller sets too.
 	ActsFor jobs.ActsFor `json:"-"`
 }
 
-// Run returns the job for a request. A repeated key returns the first job, so
-// a caller can retry safely. The bool reports whether this call created it.
+// A repeated key returns the first job, so a caller can retry safely. The bool
+// reports whether this call created it.
 func (i *Intake) Run(ctx context.Context, request RunRequest, by string) (jobstore.Job, bool, error) {
 	if request.Key == "" || len(request.Key) > maxRequestIDBytes {
 		return jobstore.Job{}, false, invalid("key is required and at most %d bytes", maxRequestIDBytes)
@@ -83,8 +81,8 @@ func (i *Intake) Run(ctx context.Context, request RunRequest, by string) (jobsto
 	})
 }
 
-// TriggerRequest starts a linked child job from a parent job's trigger step or
-// on_merge rule. Key makes it idempotent across retries.
+// TriggerRequest starts a child job from a parent job's trigger step or on_merge
+// rule. A repeated Key starts no second job.
 type TriggerRequest struct {
 	Key         string
 	Pipeline    string
@@ -99,8 +97,7 @@ type TriggerRequest struct {
 	ActsFor jobs.ActsFor
 }
 
-// Trigger creates a linked child job idempotently with Source "trigger" and
-// Origin jobstore.OriginTrigger. The bool reports whether this call created it.
+// The bool reports whether this call created the job.
 func (i *Intake) Trigger(ctx context.Context, request TriggerRequest) (jobstore.Job, bool, error) {
 	if request.Key == "" {
 		return jobstore.Job{}, false, invalid("key is required")
@@ -128,8 +125,7 @@ func (i *Intake) Trigger(ctx context.Context, request TriggerRequest) (jobstore.
 	})
 }
 
-// start is a job from any source that names its pipeline, repository and prompt.
-// origin is where it came from, such as web or linear, and link is the URL
+// origin is where the job came from, such as web or linear, and link is the URL
 // of the original issue or message, if there is one.
 type start struct {
 	source, origin, link, key, pipeline, repo, baseBranch, prompt, title, harness, model, by string
@@ -137,8 +133,8 @@ type start struct {
 	vars                                                                                     map[string]string
 	runsOn                                                                                   []string
 	actsFor                                                                                  jobs.ActsFor
-	// preResolved skips re-looking up the pipeline and resolving its vars when
-	// the caller (such as Poller) has already validated against Intake.
+	// preResolved means the caller, such as Poller, already validated the
+	// pipeline and resolved its vars.
 	preResolved  bool
 	resolvedVars map[string]string
 }
@@ -151,7 +147,6 @@ func (i *Intake) start(ctx context.Context, job start) (jobstore.Job, bool, erro
 	}
 	var pipeline factory.Pipeline
 	if !job.preResolved {
-		// A one-off job names no pipeline and gets the default one.
 		defaultPipeline, pipelines := i.pipelineConfig()
 		if job.pipeline == "" {
 			job.pipeline = defaultPipeline
@@ -218,7 +213,6 @@ func (i *Intake) start(ctx context.Context, job start) (jobstore.Job, bool, erro
 	})
 }
 
-// title is the text's first line, cut to a length a list can show.
 func title(text string) string {
 	line, _, _ := strings.Cut(text, "\n")
 	line = strings.TrimSpace(line)

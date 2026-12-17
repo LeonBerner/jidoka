@@ -14,8 +14,7 @@ import (
 	"unicode/utf8"
 )
 
-// ScreenshotsDir is the folder in the control directory that holds the
-// screenshots route.json lists.
+// ScreenshotsDir is a folder in the control directory.
 const ScreenshotsDir = "screenshots"
 
 const (
@@ -26,15 +25,13 @@ const (
 )
 
 var (
-	// screenshotFile is the name a screenshot may have: a PNG right in
-	// ScreenshotsDir. The name goes into a branch's tree and a URL as it is.
+	// A screenshot's name goes into a branch's tree and a URL as it is.
 	screenshotFile = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,95}\.png$`)
 	pngSignature   = []byte("\x89PNG\r\n\x1a\n")
 )
 
-// Screen is one screen a change touched, as the agent saw it: its name, and
-// the file names in ScreenshotsDir of its screenshot in a light and in a dark
-// color scheme.
+// Screen is one screen a change touched. Light and Dark are file names in
+// ScreenshotsDir.
 type Screen struct {
 	Name  string `json:"name"`
 	Light string `json:"light"`
@@ -50,26 +47,19 @@ func ScreenshotsRef(jobID string) string {
 	return "refs/jidoka/screenshots/" + jobID
 }
 
-// ScreenshotOptions says where AddScreenshots finds a run's screenshots and
-// where it pushes them.
 type ScreenshotOptions struct {
 	// Git runs git in the workspace, whose origin is the job's repository.
 	Git Git
 	// Log gets what git said when it failed. It can name the remote, so only
 	// the step log gets it, never the pull request.
-	Log io.Writer
-	// Control is the control directory, which holds route.json and
-	// ScreenshotsDir.
+	Log     io.Writer
 	Control string
-	// JobID names the branch the screenshots go to.
-	JobID string
+	JobID   string
 	// URL is where a reader of the repository sees a file in a commit.
 	URL func(commit, file string) string
 }
 
-// AddScreenshots pushes the screenshots route.json lists to the job's
-// screenshots branch, replacing what it held, and ends body with a
-// Screenshots section that shows each screen in light and dark. With no
+// AddScreenshots replaces what the job's screenshots ref held. With no
 // route.json, one that is not valid or one that lists no screens, the body
 // stays as it is, and AddRoute says what is wrong with the route. Screenshots
 // never stop a pull request from opening: when they cannot be pushed, the
@@ -92,8 +82,6 @@ func AddScreenshots(ctx context.Context, body string, options ScreenshotOptions)
 	return appendSection(body, section)
 }
 
-// checkScreens reports the first screen in route.json that a pull request
-// cannot show.
 func checkScreens(screens []Screen) error {
 	if len(screens) > maxScreens {
 		return fmt.Errorf("route.json lists more than %d screens", maxScreens)
@@ -119,11 +107,10 @@ func checkScreens(screens []Screen) error {
 	return nil
 }
 
-// pushScreenshots makes one commit, with no parent, of the screenshots and
-// nothing else, force-pushes it to the job's screenshots ref and returns
-// it. It builds the commit in a repository of its own, so the workspace's
-// index and worktree stay as they are, and fetches it into the workspace to
-// push it with the workspace's own credentials.
+// pushScreenshots force-pushes one commit with no parent. It builds the commit
+// in a repository of its own, so the workspace's index and worktree stay as
+// they are, and fetches it into the workspace to push it with the workspace's
+// own credentials.
 func pushScreenshots(ctx context.Context, options ScreenshotOptions, screens []Screen) (string, error) {
 	if options.JobID == "" {
 		return "", errors.New("the step has no job ID to name their ref after")
@@ -155,8 +142,7 @@ func pushScreenshots(ctx context.Context, options ScreenshotOptions, screens []S
 }
 
 // screenshotsCommit commits files in stage, a folder that holds only them, as
-// HEAD's author, and fetches the commit into the workspace. Its message skips
-// CI, since the commit holds no code to check.
+// HEAD's author. Its message skips CI, since the commit holds no code to check.
 func screenshotsCommit(ctx context.Context, git Git, stage string, files []string, jobID string) (string, error) {
 	if _, err := gitOutput(ctx, git, "init", "--quiet", stage); err != nil {
 		return "", err
@@ -187,8 +173,6 @@ func screenshotsCommit(ctx context.Context, git Git, stage string, files []strin
 	return commit, nil
 }
 
-// loggedGit is options.Git, writing what git said when it failed to
-// options.Log.
 func loggedGit(options ScreenshotOptions) Git {
 	return func(ctx context.Context, stdout io.Writer, args ...string) (string, error) {
 		stderr, err := options.Git(ctx, stdout, args...)
@@ -199,9 +183,7 @@ func loggedGit(options ScreenshotOptions) Git {
 	}
 }
 
-// stageScreenshot copies the screenshot at from to to once it has checked
-// that from is a regular file, no larger than maxScreenshotBytes, that holds
-// a PNG. It copies the bytes it checked.
+// stageScreenshot copies the bytes it checked.
 func stageScreenshot(from, to string) error {
 	info, err := os.Lstat(from)
 	switch {
@@ -227,8 +209,6 @@ func stageScreenshot(from, to string) error {
 	return nil
 }
 
-// screenshotTable is a Markdown table with a row for each screen: its name,
-// then its light and dark screenshots.
 func screenshotTable(screens []Screen, url func(file string) string) string {
 	var table strings.Builder
 	table.WriteString("| Screen | Light | Dark |\n| --- | --- | --- |\n")
@@ -240,8 +220,8 @@ func screenshotTable(screens []Screen, url func(file string) string) string {
 	return table.String()
 }
 
-// escapeMarkdown is text with a backslash before each ASCII punctuation
-// character, so Markdown reads all of it as text, in a table cell too.
+// escapeMarkdown escapes all ASCII punctuation, so Markdown reads all of text
+// as text, in a table cell too.
 func escapeMarkdown(text string) string {
 	var escaped strings.Builder
 	for _, r := range text {

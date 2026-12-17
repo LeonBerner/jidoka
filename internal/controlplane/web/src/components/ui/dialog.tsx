@@ -3,11 +3,10 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { cn, focusRing } from "@/lib/utils";
 
-// Dialog is the last answer, after editing in place: it takes the whole
-// screen's attention. Radix traps focus inside it and closes on Escape. Focus
-// goes back to whatever had it when the dialog opened: the trigger, or for a
-// dialog a screen opens by state, the button that was pressed. Radix itself
-// only knows a trigger.
+// A dialog is the last answer, after editing in place. Focus goes back to
+// whatever had it when the dialog opened: the trigger, or for a dialog a screen
+// opens by state, the button that was pressed. Radix itself only knows a
+// trigger.
 export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;

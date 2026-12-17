@@ -418,7 +418,7 @@ type GetQueuedRunRow struct {
 	Route             sql.NullString
 }
 
-// A job's queued run, with the columns of GetRun. A job has at most one.
+// Has the columns of GetRun. A job has at most one queued run.
 func (q *Queries) GetQueuedRun(ctx context.Context, arg GetQueuedRunParams) (GetQueuedRunRow, error) {
 	row := q.db.QueryRowContext(ctx, getQueuedRun, arg.JobID, arg.Status)
 	var i GetQueuedRunRow
@@ -684,8 +684,7 @@ type ListEndedAgentStagesRow struct {
 	Agents         string
 }
 
-// The stages that ran an agent and were not skipped, of the runs ListEndedRuns lists, in
-// the same order.
+// The stages of the runs ListEndedRuns lists, in the same order.
 func (q *Queries) ListEndedAgentStages(ctx context.Context, arg ListEndedAgentStagesParams) ([]ListEndedAgentStagesRow, error) {
 	rows, err := q.db.QueryContext(ctx, listEndedAgentStages, arg.Since, arg.Skipped)
 	if err != nil {
@@ -740,8 +739,7 @@ type ListEndedRunsRow struct {
 	CostUnknown bool
 }
 
-// The runs that ended since a time, oldest first, with what each used. A run that
-// reported no tokens or cost takes the sum of its stages'.
+// A run that reported no tokens or cost takes the sum of its stages'.
 func (q *Queries) ListEndedRuns(ctx context.Context, since sql.NullString) ([]ListEndedRunsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listEndedRuns, since)
 	if err != nil {
@@ -896,7 +894,7 @@ type ListExpiredRunsRow struct {
 	Route             sql.NullString
 }
 
-// The running runs whose lease ran out, oldest first, with the columns of GetRun.
+// Has the columns of GetRun.
 func (q *Queries) ListExpiredRuns(ctx context.Context, arg ListExpiredRunsParams) ([]ListExpiredRunsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listExpiredRuns, arg.Status, arg.Now)
 	if err != nil {

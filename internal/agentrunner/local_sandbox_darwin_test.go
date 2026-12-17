@@ -24,7 +24,6 @@ var sandboxDenial = regexp.MustCompile(`Operation not permitted`)
 // as inside another sandbox, since every Mac has Seatbelt.
 func requireSandbox(*testing.T) {}
 
-// recordedStderr is what a run's event log recorded on stderr.
 func (s sandboxedRunner) recordedStderr(t *testing.T, runID string) string {
 	t.Helper()
 	file, err := os.Open(filepath.Join(s.data, "runs", runID, "events.jsonl"))

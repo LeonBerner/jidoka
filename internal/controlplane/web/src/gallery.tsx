@@ -43,9 +43,7 @@ import { PRChip } from "./pr-chip";
 import { RiskBadge } from "./risk-badge";
 import { Source } from "./source-mark";
 
-// The primitives gallery, at #/gallery: every primitive in every variant, on
-// the tokens alone, in whichever theme the system asks for. Nothing links
-// here. The screenshot gate shoots it in dark and light.
+// Nothing links to the gallery. The screenshot gate shoots it in dark and light.
 
 const variants = ["primary", "secondary", "ghost", "destructive"] as const;
 const sizes = ["sm", "md", "lg"] as const;
@@ -302,9 +300,6 @@ function Navigation() {
 
 const ranges = [7, 14, 30].map(days => ({ value: days, label: `${days} days` }));
 
-// Figures is how a screen shows numbers: a row of figures in one frame, a
-// share as a meter, a control that picks the range they cover, and detail
-// folded away.
 function Figures() {
   const [days, setDays] = useState(14);
   return <Section title="Figures">
@@ -363,9 +358,7 @@ function States() {
   </Section>;
 }
 
-// Drawings shows each Hairline figure once, named by the moment it belongs to,
-// then the sign-in figure on the page's own ground. A product screen shows one
-// at most.
+// A product screen shows one Hairline figure at most.
 function Drawings() {
   return <Section title="Hairline figures">
     <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
@@ -381,7 +374,6 @@ function Drawings() {
   </Section>;
 }
 
-// lampSteps names a step for each state, as a run's lamps show them.
 const lampSteps: Record<AndonState, string> = { done: "checkout", running: "implement", attention: "approve", stopped: "test", cancelled: "notify", queued: "ship" };
 
 function Lamps() {

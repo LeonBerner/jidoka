@@ -38,8 +38,6 @@ func TestCreateJobStartsAQueuedJobAndAKeyRepeatsIt(t *testing.T) {
 		t.Fatalf("repeat = %v, err = %v", again, err)
 	}
 
-	// With no pipeline the job takes the default, and a title in the request
-	// names it, trimmed.
 	request := promptJob("titled")
 	request.Pipeline, request.Title = "", "  Retry uploads  "
 	titled, err := f.createJob(t, f.token, request)
@@ -101,9 +99,8 @@ func TestJobStateFollowsTheJob(t *testing.T) {
 	}
 }
 
-// A job shows what its runs used, and starting to run counts as an update. Its
-// cost is the cost in its job's figures, across runs that did and did not
-// report one. The self-test saw it null while the figures had one.
+// A job's cost is the cost in its figures, across runs that did and did not
+// report one.
 func TestJobShowsWhatItsRunsUsed(t *testing.T) {
 	f := newFixture(t)
 	start := time.Date(2026, 1, 2, 3, 0, 0, 0, time.UTC)
@@ -136,7 +133,6 @@ func TestJobShowsWhatItsRunsUsed(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// stored is what the job's figures say, read from the store.
 	stored := func() insights.Figures {
 		t.Helper()
 		figures, err := f.server.insights.JobFigures(t.Context(), created.Id)
@@ -193,7 +189,6 @@ func TestCreateJobValidatesPipelineInputsAndAppliesDefaults(t *testing.T) {
 		return request
 	}
 
-	// Missing required input, empty required input, unknown input, oversize value, and NUL byte are all invalid.
 	for name, inputs := range map[string]map[string]string{
 		"missing required": nil,
 		"empty required":   {"environment": ""},
@@ -206,7 +201,6 @@ func TestCreateJobValidatesPipelineInputsAndAppliesDefaults(t *testing.T) {
 		}
 	}
 
-	// A valid request applies defaults and returns the resolved inputs on the created job, the fetched job and the list.
 	created, err := f.createJob(t, f.token, deploy("deploy-1", map[string]string{"environment": "staging"}))
 	if err != nil {
 		t.Fatal(err)
@@ -226,7 +220,6 @@ func TestCreateJobValidatesPipelineInputsAndAppliesDefaults(t *testing.T) {
 		t.Fatalf("stored vars = %+v, err = %v", stored.Vars, err)
 	}
 
-	// A runner receives declared inputs on RunRequest.Inputs and built-ins on RunRequest.Vars.
 	advance(t, f.server.engine, created.Job.Id)
 	runReq := f.mustNextRun(t, f.token, stepsHello)
 	if !maps.Equal(runReq.Inputs, wantInputs) {
@@ -236,7 +229,6 @@ func TestCreateJobValidatesPipelineInputsAndAppliesDefaults(t *testing.T) {
 		t.Fatalf("RunRequest.Vars = %+v", runReq.Vars)
 	}
 
-	// An optional input can be explicitly overridden to the empty string.
 	overridden, err := f.createJob(t, f.token, deploy("deploy-2", map[string]string{"environment": "prod", "region": ""}))
 	if err != nil {
 		t.Fatal(err)
@@ -265,7 +257,6 @@ func TestAutomationsAPIAndRunOverridesSupportInputs(t *testing.T) {
 		return spec
 	}
 
-	// Missing required input and unknown input rejected on create.
 	for name, inputs := range map[string]map[string]string{
 		"missing required": nil,
 		"unknown input":    {"environment": "staging", "bogus": "x"},
@@ -275,13 +266,11 @@ func TestAutomationsAPIAndRunOverridesSupportInputs(t *testing.T) {
 		}
 	}
 
-	// Create automation with valid inputs.
 	created, err := f.createAutomation(t, "deploy-staging", deploy("Deploy staging.", map[string]string{"environment": "staging"}))
 	if err != nil || !maps.Equal(created.Spec.Inputs, map[string]string{"environment": "staging"}) {
 		t.Fatalf("created = %v, err = %v", created, err)
 	}
 
-	// Update automation inputs (invalid rejected, valid persisted).
 	if _, err := f.updateAutomation(t, "deploy-staging", deploy("Deploy staging.", map[string]string{"unknown": "x"})); codeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("bad update: err = %v", err)
 	}
@@ -290,12 +279,10 @@ func TestAutomationsAPIAndRunOverridesSupportInputs(t *testing.T) {
 		t.Fatalf("update: %v", err)
 	}
 
-	// ListAutomations returns saved inputs.
 	if listed := f.automations(t); len(listed) != 1 || !maps.Equal(listed[0].Spec.Inputs, saved) {
 		t.Fatalf("automations = %v", listed)
 	}
 
-	// Run without override inherits saved inputs.
 	inherited, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "deploy-staging"})
 	if err != nil || !maps.Equal(inherited.Job.Inputs, saved) {
 		t.Fatalf("inherited run job = %v, err = %v", inherited, err)
@@ -304,12 +291,10 @@ func TestAutomationsAPIAndRunOverridesSupportInputs(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Run with invalid inputs override is INVALID_ARGUMENT.
 	if _, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "deploy-staging", Inputs: &jidokav1.PipelineInputValues{Values: map[string]string{"bogus": "nope"}}}); codeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("bad run override: err = %v", err)
 	}
 
-	// Run with valid inputs override applies override + pipeline defaults without modifying saved automation.
 	overridden, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "deploy-staging", Inputs: &jidokav1.PipelineInputValues{Values: map[string]string{"environment": "prod"}}})
 	if err != nil || !maps.Equal(overridden.Job.Inputs, map[string]string{"environment": "prod", "region": "us-east-1"}) {
 		t.Fatalf("overridden run job = %v, err = %v", overridden, err)

@@ -36,7 +36,7 @@ func (l *toolLog) begin(id, name string) {
 	l.calls = append(l.calls, runnerv1.ToolCall{Name: name, StartedAt: l.now().UTC()})
 }
 
-// end records the result of the call id. It reports whether it knew the call.
+// end reports whether it knew the call.
 func (l *toolLog) end(id string, failed bool) bool {
 	at, ok := l.open[id]
 	if !ok {
@@ -61,7 +61,7 @@ func (l *toolLog) instant(name string, failed bool) {
 	l.calls = append(l.calls, runnerv1.ToolCall{Name: name, StartedAt: at, EndedAt: at, Failed: failed})
 }
 
-// into puts the calls on usage, making the usage when the agent reported none.
+// usage is nil when the agent reported none, and into then makes one.
 func (l *toolLog) into(usage *Usage) *Usage {
 	if len(l.calls) == 0 && l.dropped == 0 {
 		return usage

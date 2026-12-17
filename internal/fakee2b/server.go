@@ -39,7 +39,6 @@ const (
 // the Start, as envd does for a process it cannot start.
 type StartFunc func(root, cmd string, args []string, envs map[string]string) *exec.Cmd
 
-// Sandbox is what the server recorded about one sandbox.
 type Sandbox struct {
 	ID       string
 	Template string
@@ -51,7 +50,6 @@ type Sandbox struct {
 	Killed   bool
 }
 
-// Snapshot is what the server recorded about one snapshot.
 type Snapshot struct {
 	ID   string
 	Name string
@@ -90,8 +88,6 @@ type sandbox struct {
 	gone      chan struct{}
 }
 
-// New starts a fake E2B that takes key as its API key and runs each process
-// start makes. It stops when the test ends.
 func New(t testing.TB, key string, start StartFunc) *Server {
 	s := &Server{Root: t.TempDir(), key: key, start: start, drop: make(chan struct{})}
 	control := http.NewServeMux()
@@ -125,7 +121,7 @@ func New(t testing.TB, key string, start StartFunc) *Server {
 	return s
 }
 
-// Sandboxes returns what the server recorded about each sandbox, oldest first.
+// Sandboxes returns the oldest first.
 func (s *Server) Sandboxes() []Sandbox {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -139,7 +135,7 @@ func (s *Server) Sandboxes() []Sandbox {
 	return recorded
 }
 
-// Snapshots returns what the server recorded about each snapshot, oldest first.
+// Snapshots returns the oldest first.
 func (s *Server) Snapshots() []Snapshot {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -179,7 +175,6 @@ func (s *Server) Add(metadata map[string]string) string {
 	return box.ID
 }
 
-// SetPageSize makes a list page hold at most size items.
 func (s *Server) SetPageSize(size int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -250,7 +245,6 @@ func (s *Server) create(w http.ResponseWriter, r *http.Request) {
 	}
 	box := s.newSandbox(record)
 	if from != nil {
-		// The new sandbox boots from a copy of the snapshot's disk.
 		if err := copyDisk(filepath.Join(s.Root, from.ID), filepath.Join(s.Root, box.ID)); err != nil {
 			fail(w, http.StatusInternalServerError, err.Error())
 			return
@@ -384,7 +378,6 @@ func (s *Server) list(w http.ResponseWriter, r *http.Request) {
 	s.page(w, r, matching)
 }
 
-// page answers with the page of items that r asks for.
 func (s *Server) page(w http.ResponseWriter, r *http.Request, items []map[string]any) {
 	limit, err := strconv.Atoi(r.URL.Query().Get("limit"))
 	if err != nil || limit < 1 || limit > 100 {
@@ -476,7 +469,6 @@ func (s *Server) sandboxFor(w http.ResponseWriter, r *http.Request) (*sandbox, b
 	return box, true
 }
 
-// file maps the path a files call names to where it lives below Root.
 func (s *Server) file(w http.ResponseWriter, r *http.Request, box *sandbox) (string, bool) {
 	query := r.URL.Query()
 	if query.Get("username") != defaultUser {
@@ -537,8 +529,6 @@ func (s *Server) download(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(body)
 }
 
-// processCall checks a call to the process service and decodes its one
-// request envelope into message.
 func (s *Server) processCall(w http.ResponseWriter, r *http.Request, message any) (*sandbox, bool) {
 	box, ok := s.sandboxFor(w, r)
 	if !ok {
@@ -675,7 +665,6 @@ func (s *Server) follow(r *http.Request, stream *stream, box *sandbox, p *proces
 	}
 }
 
-// process is one process a Start ran, and whoever follows its events.
 type process struct {
 	command     *exec.Cmd
 	mu          sync.Mutex
@@ -776,7 +765,6 @@ func openStream(w http.ResponseWriter) *stream {
 
 func (s *stream) send(event map[string]any) { s.write(0, map[string]any{"event": event}) }
 
-// end ends the stream, with err when it failed.
 func (s *stream) end(err *rpcError) {
 	message := map[string]any{}
 	if err != nil {
@@ -794,7 +782,6 @@ func (s *stream) write(flags byte, message any) {
 	_ = http.NewResponseController(s.w).Flush()
 }
 
-// fail answers with E2B's error body.
 func fail(w http.ResponseWriter, status int, message string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)

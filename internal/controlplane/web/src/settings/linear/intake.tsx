@@ -5,8 +5,6 @@ import type { GetLinearSettingsResponse } from "../../gen/jidoka/v1/setup_pb";
 import { pollLabel } from "../../settings";
 import { CodeAnd, CodeList } from "../facts";
 
-// Intake is how Linear starts jobs: the app user an issue is assigned to, who
-// may assign it, the pipeline and the pace, and where the credentials live.
 export function Intake({ linear }: { linear: GetLinearSettingsResponse }) {
   return <Panel title="Intake" data-linear-intake>
     <DescriptionList label="Linear settings" layout="rows" className="px-4">

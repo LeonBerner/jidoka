@@ -9,10 +9,8 @@ import (
 // the project's name in lower case. A project it leaves out has no cap.
 type ProjectCaps map[string]int
 
-// Set gives repo, named in any case, a cap of limit.
 func (c ProjectCaps) Set(repo string, limit int) { c[strings.ToLower(repo)] = limit }
 
-// Of is the cap of repo, named in any case, and whether it has one.
 func (c ProjectCaps) Of(repo string) (int, bool) {
 	limit, ok := c[strings.ToLower(repo)]
 	return limit, ok
@@ -49,8 +47,6 @@ func waitsForPlace(job Job, caps ProjectCaps, held func() (int64, error)) (*Plac
 	return &PlaceWait{Repo: job.Repo, Cap: limit, Held: int(count)}, nil
 }
 
-// projectFull is a job whose project's jobs hold every place its cap allows,
-// so a run of the job is not claimed.
 type projectFull struct{ job, repo string }
 
 func (p projectFull) Error() string { return "every place of " + p.repo + " is held" }

@@ -3,10 +3,9 @@ import { cn } from "@/lib/utils";
 import { andon, type AndonState } from "@/components/ui/status";
 import { TextLink } from "@/components/ui/text-link";
 
-// Problem is one thing set up wrong, said where it shows: what is wrong, in
-// the colours and icon of the state it puts the line in, then a link to the
-// page that fixes it. A branch no check guards needs someone (attention); a
-// repository Jidoka cannot read has stopped (stopped).
+// Problem says one thing set up wrong where it shows, in the state it puts the
+// line in: a branch no check guards needs someone (attention); a repository
+// Jidoka cannot read has stopped (stopped).
 export function Problem({ state = "attention", href, fix = "Read how", className = "", children }: {
   state?: AndonState;
   href?: string;

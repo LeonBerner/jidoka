@@ -1,6 +1,3 @@
-// The Automations screen by keyboard alone: Run opens a dialog that holds
-// focus, Escape closes it and gives focus back to Run, an automation from a
-// file shows where it lives, and Delete asks in place.
 import { expect, test } from "@playwright/test";
 import { open, viewports } from "./app.js";
 

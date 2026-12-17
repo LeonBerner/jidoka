@@ -29,9 +29,8 @@ var containerEngines = []string{
 // its backend. Every path is canonical: Seatbelt sees /private/tmp, never
 // /tmp.
 type Policy struct {
-	// Read lists paths whose contents can be read.
 	Read []string
-	// Write lists paths that can be read and written.
+	// Write lists paths that can also be read.
 	Write []string
 	// ReadOnly lists paths that can be read but not written, even under
 	// Write.
@@ -52,7 +51,6 @@ type Policy struct {
 	launcher string
 }
 
-// Wrap returns the command that runs command inside the policy.
 func (p Policy) Wrap(command []string) []string {
 	return p.backend.wrap(p.launcher, p, command)
 }
@@ -65,13 +63,11 @@ func (p Policy) Watch() (stop func(explain bool) string) {
 	return p.backend.watch(p)
 }
 
-// backend enforces a Policy with one operating system's sandbox.
 type backend struct {
 	// launcher finds the program that applies a policy, by absolute path,
 	// and fails when it cannot sandbox this process's children that run as
 	// user, or as this process's user when user is nil.
-	launcher func(user *syscall.Credential) (string, error)
-	// systemPaths are the system locations every step may read.
+	launcher    func(user *syscall.Credential) (string, error)
 	systemPaths func() []string
 	// hostEngines are the container-engine sockets outside the home.
 	hostEngines []string
@@ -84,10 +80,8 @@ type backend struct {
 	watch       func(policy Policy) (stop func(explain bool) string)
 }
 
-// backends are the sandboxes of the operating systems that have one.
 var backends = map[string]backend{"darwin": seatbelt, "linux": bubblewrap}
 
-// Options configure a Sandbox.
 type Options struct {
 	// Read and Write are the extra canonical paths from runner.yaml.
 	Read  []string
@@ -103,7 +97,6 @@ type Options struct {
 	User *syscall.Credential
 }
 
-// Sandbox runs a local runner's steps under its operating system's sandbox.
 type Sandbox struct {
 	backend  *backend
 	launcher string
@@ -332,7 +325,6 @@ func installRoot(program string) string {
 	return directory
 }
 
-// within reports whether path is directory or inside it.
 func within(path, directory string) bool {
 	if directory == "/" {
 		return true
@@ -340,7 +332,6 @@ func within(path, directory string) bool {
 	return path == directory || strings.HasPrefix(path, directory+"/")
 }
 
-// covering drops every path another path in the list already covers.
 func covering(paths []string) []string {
 	sorted := slices.Clone(paths)
 	slices.SortFunc(sorted, func(a, b string) int { return len(a) - len(b) })
@@ -364,7 +355,6 @@ func lookupEnv(environment []string, name string) string {
 	return value
 }
 
-// setEnv replaces every entry for each name with the given value.
 func setEnv(environment []string, values map[string]string) []string {
 	result := slices.DeleteFunc(slices.Clone(environment), func(entry string) bool {
 		name, _, _ := strings.Cut(entry, "=")

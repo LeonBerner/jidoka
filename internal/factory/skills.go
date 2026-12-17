@@ -19,9 +19,8 @@ type Skill struct {
 	Description string
 }
 
-// ParseSkill reads the front matter of a SKILL.md. It needs a name and a
-// description, which it returns on one line, and leaves any other key to the
-// harness.
+// ParseSkill returns the description on one line, and leaves any key but name
+// and description to the harness.
 func ParseSkill(body string) (Skill, error) {
 	lines := strings.Split(strings.ReplaceAll(body, "\r\n", "\n"), "\n")
 	end := -1
@@ -105,9 +104,7 @@ func CheckSkills(files map[string]string) []error {
 	return problems
 }
 
-// checkLinks reports each relative link in a Markdown file, at relative in
-// skills/, that leads to nothing inside, or out of skills/. Links in code are
-// only text, so they are left alone.
+// Links in code are only text, so they are left alone.
 func checkLinks(relative, body string, inside map[string]bool) []error {
 	var problems []error
 	fenced := false
@@ -136,8 +133,6 @@ func checkLinks(relative, body string, inside map[string]bool) []error {
 	return problems
 }
 
-// where names a file in skills/ by its skill and its path in the skill's
-// folder, or by its own path when it is in no skill.
 func where(relative string) string {
 	if folder, file, nested := strings.Cut(relative, "/"); nested {
 		return "skill " + folder + ": " + file

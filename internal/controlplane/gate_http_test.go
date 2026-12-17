@@ -43,8 +43,6 @@ func gatedFactory() *factory.Factory {
 	}
 }
 
-// pauseJobAtGate creates a job, runs it, and completes the run at the gate step
-// with a saved checkpoint and gate details so the job enters StateWaiting.
 func pauseJobAtGate(t *testing.T, f *fixture, key, details string) jobstore.Job {
 	t.Helper()
 	created := f.run(t, key)
@@ -128,7 +126,6 @@ func TestGateApproveAndDeny(t *testing.T) {
 	f.server.factory = loaded
 	f.server.engine.Factory = loaded
 
-	// A job that does not wait has no gate, and approve and deny are FAILED_PRECONDITION on it.
 	plain := f.run(t, "plain-job")
 	if got := f.getJob(t, plain.Id); got.Gate != nil {
 		t.Fatalf("expected non-gated job to have no gate, got %v", got.Gate)
@@ -146,10 +143,8 @@ func TestGateApproveAndDeny(t *testing.T) {
 		t.Fatalf("deny of a missing job: err = %v, want NOT_FOUND", err)
 	}
 
-	// Pause job1 at the gate and read it back.
 	waiting1 := pauseJobAtGate(t, f, "gate-job-1", "# Spec\nBuild feature X")
 
-	// GetJob exposes state WAITING and the gate.
 	gotJob := f.getJob(t, waiting1.ID)
 	if gotJob.State != jidokav1.JobState_JOB_STATE_WAITING || gotJob.Gate == nil {
 		t.Fatalf("waiting job = %v", gotJob)
@@ -158,7 +153,6 @@ func TestGateApproveAndDeny(t *testing.T) {
 		t.Fatalf("waiting job gate = %v", gotJob.Gate)
 	}
 
-	// ListJobs includes the state and the gate for the waiting job, and no gate for the other.
 	foundWaiting := false
 	for _, item := range f.jobList(t, &jidokav1.ListJobsRequest{}).Jobs {
 		if item.Id == waiting1.ID {
@@ -178,13 +172,12 @@ func TestGateApproveAndDeny(t *testing.T) {
 		t.Fatalf("waiting list = %v", list)
 	}
 
-	// Malformed JSON is INVALID_ARGUMENT.
 	resp := f.call(t, http.MethodPost, "/api/jidoka.v1.JobService/ApproveGate", f.token, []byte("{bad"))
 	if resp.Code != http.StatusBadRequest {
 		t.Fatalf("malformed json = %d: %s, want 400", resp.Code, resp.Body)
 	}
 
-	// Approve waiting1 with a reason that is trimmed and cut to 1 KiB on a character boundary.
+	// The reason is trimmed and cut to 1 KiB on a character boundary.
 	longReason := "  " + strings.Repeat("a", 1023) + "é overflow  "
 	approved, err := f.approveGate(t, waiting1.ID, longReason, f.token)
 	if err != nil {
@@ -200,13 +193,11 @@ func TestGateApproveAndDeny(t *testing.T) {
 		t.Fatalf("expected active wait fields cleared after approve: %v", approved.Gate)
 	}
 
-	// The decision is visible on GetJob.
 	approvedJob := f.getJob(t, waiting1.ID)
 	if approvedJob.State != jidokav1.JobState_JOB_STATE_QUEUED || approvedJob.Gate.GetDecision() != jidokav1.GateDecision_GATE_DECISION_APPROVED || approvedJob.Gate.GetDecidedBy() != "runner-1" || approvedJob.Gate.GetDecidedAt() == nil {
 		t.Fatalf("approved job view = %v", approvedJob)
 	}
 
-	// The resumed run picks up from "implement" with the saved checkpoint.
 	if _, err := f.store.QueueRun(t.Context(), waiting1.ID, runnerv1.StepsHarness, nil, 0); err != nil {
 		t.Fatal(err)
 	}
@@ -218,12 +209,10 @@ func TestGateApproveAndDeny(t *testing.T) {
 		t.Fatalf("resumed run = %+v", resumed)
 	}
 
-	// A second approve of the approved job is FAILED_PRECONDITION.
 	if _, err := f.approveGate(t, waiting1.ID, "", f.token); codeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("double approve: err = %v, want FAILED_PRECONDITION", err)
 	}
 
-	// Approve waiting2 with no reason.
 	waiting2 := pauseJobAtGate(t, f, "gate-job-2", "spec 2")
 	approved2, err := f.approveGate(t, waiting2.ID, "", f.token)
 	if err != nil {
@@ -233,7 +222,6 @@ func TestGateApproveAndDeny(t *testing.T) {
 		t.Fatalf("approved job2 = %v", approved2)
 	}
 
-	// Deny waiting3 with a reason.
 	waiting3 := pauseJobAtGate(t, f, "gate-job-3", "spec 3")
 	denied, err := f.denyGate(t, waiting3.ID, "  needs rework  ", f.token)
 	if err != nil {
@@ -243,7 +231,6 @@ func TestGateApproveAndDeny(t *testing.T) {
 		t.Fatalf("denied job = %v", denied)
 	}
 
-	// Deny waiting4 with no reason.
 	waiting4 := pauseJobAtGate(t, f, "gate-job-4", "spec 4")
 	denied4, err := f.denyGate(t, waiting4.ID, "", f.token)
 	if err != nil {
@@ -253,12 +240,10 @@ func TestGateApproveAndDeny(t *testing.T) {
 		t.Fatalf("denied job4 = %v", denied4)
 	}
 
-	// GetJob keeps the denied decision.
 	if got := f.getJob(t, waiting3.ID); got.Gate.GetDecision() != jidokav1.GateDecision_GATE_DECISION_DENIED || got.Gate.GetReason() != "needs rework" {
 		t.Fatalf("denied detail = %v", got)
 	}
 
-	// Verify audit log entries for all four decisions.
 	records := parseAuditRecords(t, auditBuf.String())
 	for _, want := range []struct {
 		action string
@@ -275,8 +260,7 @@ func TestGateApproveAndDeny(t *testing.T) {
 	}
 }
 
-// A member, an admin and a run token each decide a gate, and the audit log names
-// whoever did. Who may decide one at all is in
+// Who may decide a gate at all is in
 // TestEveryMethodFollowsTheAccessInTheContract.
 func TestAGateDecisionIsAuditedAsWhoeverMadeIt(t *testing.T) {
 	of := newOAuthFixture(t, "github-id:1")
@@ -450,12 +434,11 @@ steps:
 		return tk
 	}
 
-	// Start three waiting jobs on pipeline "feature".
 	tUpdated := pauseFeature("reload-updated")
 	tDeletedStep := pauseFeature("reload-deleted-step")
 	tDeletedPipeline := pauseFeature("reload-deleted-pipeline")
 
-	// Reload 1: keep gate step "approve-spec", rename following step to "build".
+	// Keep the gate step, and rename the step after it.
 	writePipeline("feature", `description: Feature with updated next step
 steps:
   - name: checkout
@@ -484,7 +467,6 @@ steps:
 		t.Fatalf("ResumeFromStep = %q, want build", resumed.ResumeFromStep)
 	}
 
-	// Reload 2: remove the gate step "approve-spec" from pipeline "feature".
 	writePipeline("feature", `description: Feature without gate
 steps:
   - name: checkout
@@ -505,12 +487,10 @@ steps:
 	if hasAudit(parseAuditRecords(t, auditBuf.String()), "gate.approved", tDeletedStep.ID, "") {
 		t.Fatalf("failed approve should not emit gate.approved audit record")
 	}
-	// Deny still works even after gate step was removed.
 	if _, err := f.denyGate(t, tDeletedStep.ID, "", f.token); err != nil {
 		t.Fatalf("deny after gate step removed: %v", err)
 	}
 
-	// Reload 3: delete pipeline "feature" entirely.
 	if err := os.Remove(filepath.Join(pipelinesDir, "feature.yaml")); err != nil {
 		t.Fatal(err)
 	}

@@ -3,8 +3,6 @@ import { LoaderCircle, OctagonX, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-// ErrorBanner says what broke and what to do, in the stopped colours, with a
-// Retry button when the thing that broke was a load.
 export function ErrorBanner({ message, onRetry, retrying = false, className, children }: {
   message?: string;
   onRetry?: () => void;

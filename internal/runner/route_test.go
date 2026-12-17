@@ -10,7 +10,6 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// writeRoute is a step that leaves body in route.json.
 func writeRoute(body string) runnerv1.Step {
 	return runnerv1.Step{Name: "implement", Run: `cat > "$JIDOKA_DIR/route.json" <<'EOF'` + "\n" + body + "\nEOF"}
 }

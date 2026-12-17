@@ -29,7 +29,6 @@ const (
 	testModel    = "claude-trace-model"
 )
 
-// collector is an OTLP/HTTP receiver that keeps every span it is sent.
 type collector struct {
 	*httptest.Server
 	mu        sync.Mutex
@@ -84,7 +83,6 @@ func named(spans []*tracepb.Span, name string) []*tracepb.Span {
 	return found
 }
 
-// attrs reads a span's attributes as strings and numbers.
 func attrs(span *tracepb.Span) map[string]any {
 	found := map[string]any{}
 	for _, kv := range span.Attributes {

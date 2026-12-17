@@ -101,8 +101,8 @@ func TestHeldOutTestsThatRunTooLongFail(t *testing.T) {
 	}
 }
 
-// Outside an eval job there is nothing to hold out, and jidoka holdout writes
-// nothing, so a pipeline can keep the step for every job.
+// jidoka holdout outside an eval job is no error, so a pipeline can keep the step
+// for every job.
 func TestHoldoutDoesNothingOutsideAnEvalJob(t *testing.T) {
 	control := t.TempDir()
 	t.Setenv("JIDOKA_DIR", control)

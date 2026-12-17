@@ -81,7 +81,6 @@ func TestSetupChecksEachForgejoAndItsRepositories(t *testing.T) {
 		t.Fatalf("removing a config repository: err = %v", err)
 	}
 
-	// A token Forgejo refuses fails the check and flags its repositories.
 	forgejo.Update(func() { forgejo.Token = "rotated" })
 	setup = f.getSetup(t, true)
 	if host := check(setup, "forgejo.test"); host.Ok || !strings.Contains(host.Detail, "token is required") || !strings.Contains(host.Fix, "token_env") {
@@ -114,8 +113,6 @@ func TestSettingsShowForgejoRepositoryAccess(t *testing.T) {
 	}
 }
 
-// A Forgejo's issues block turns its poller on, off and over on a live
-// reload, and a mistake in it changes nothing.
 func TestReloadAppliesForgejoIssueSettingsLive(t *testing.T) {
 	t.Setenv("FORGEJO_TOKEN", "forgejo-token")
 	rf := newReloadFixture(t)

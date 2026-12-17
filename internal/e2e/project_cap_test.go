@@ -18,9 +18,6 @@ func heldFactory(signals string) func(t *testing.T, directory string) {
 	}
 }
 
-// With a cap of 1, a project's second job stays queued while its first runs,
-// and says it waits for the project's cap, though the runner has a free slot,
-// which a job of another project takes. The second job runs once the first ends.
 func TestAProjectAtItsCapLeavesItsNextJobQueuedWhileAnotherProjectsJobRuns(t *testing.T) {
 	signals := t.TempDir()
 	s := startWith(t, options{

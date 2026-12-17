@@ -16,7 +16,6 @@ import (
 	"time"
 )
 
-// LinearEndpoint is Linear's GraphQL API.
 const LinearEndpoint = "https://api.linear.app/graphql"
 
 const (
@@ -32,16 +31,12 @@ const (
 	maxReplyPages = 40
 )
 
-// Linear reads issues given to the Jidoka app from Linear's API, moves them
-// between states and comments on them. It is a Tracker.
-//
-// An issue is given to the app when the app is its delegate, which is how
+// An issue is given to the Jidoka app when the app is its delegate, which is how
 // Linear hands work to an agent while a person stays the assignee, or when the
 // app is its assignee, which older workspaces still do.
 type Linear struct {
-	// Token is a fixed Linear access token, such as LINEAR_API_TOKEN.
 	Token string
-	// Credentials, when set, get and renew the token instead.
+	// Credentials, when set, replace Token.
 	Credentials *LinearCredentials
 	// AppUserID is the app's Linear user. Issues delegated or assigned to it
 	// are work, in any team. TrackerRules decide where each one runs.
@@ -57,8 +52,6 @@ func (l *Linear) Name() string { return "linear" }
 // Scope is empty: Jidoka takes work from one Linear workspace.
 func (l *Linear) Scope() string { return "" }
 
-// Unrouted names the linear section's projects and teams, which map issues to
-// repositories.
 func (l *Linear) Unrouted(reason string) string {
 	return "Jidoka cannot start a job for this issue: its " + reason + " to a repository.\n\n" +
 		"Map the project in `linear.projects` or the team in `linear.teams` in Jidoka's config, then hand the issue to Jidoka again."
@@ -90,15 +83,14 @@ type linearIssue struct {
 	} `json:"labels"`
 	History struct {
 		Nodes []linearChange `json:"nodes"`
-		// PageInfo says whether Linear left out older history: the
-		// query reads at most linearHistory entries.
+		// HasNextPage is whether Linear left out older history: the query reads
+		// at most linearHistory entries.
 		PageInfo struct {
 			HasNextPage bool `json:"hasNextPage"`
 		} `json:"pageInfo"`
 	} `json:"history"`
 }
 
-// linearChange is one entry in an issue's history.
 type linearChange struct {
 	CreatedAt       time.Time   `json:"createdAt"`
 	ActorID         string      `json:"actorId"`
@@ -108,11 +100,10 @@ type linearChange struct {
 	RemovedLabelIDs []string    `json:"removedLabelIds"`
 }
 
-// history is the issue's history as read, and whether Linear cut it short.
-// Linear lists history newest first and leaves out what is past
-// linearHistory, so the entries left out are older than every entry read only
-// when the page read is newest first. A cut page in any other order is not
-// trusted at all, and ok is false.
+// history also reports whether Linear cut it short. Linear lists history newest
+// first and leaves out what is past linearHistory, so the entries left out are
+// older than every entry read only when the page read is newest first. A cut page
+// in any other order is not trusted at all, and ok is false.
 func (issue linearIssue) history() (history []linearChange, cut, ok bool) {
 	history, cut = issue.History.Nodes, issue.History.PageInfo.HasNextPage
 	newestFirst := slices.IsSortedFunc(history, func(a, b linearChange) int { return b.CreatedAt.Compare(a.CreatedAt) })
@@ -145,14 +136,11 @@ func (issue linearIssue) labelledBy(label string) string {
 	return ""
 }
 
-// givenToApp is the part of an issue filter that matches issues delegated or
-// assigned to the app.
 func (l *Linear) givenToApp() string {
 	return fmt.Sprintf(`or: [{delegate: {id: {eq: %[1]s}}}, {assignee: {id: {eq: %[1]s}}}]`, quote(l.AppUserID))
 }
 
-// Assignments returns the issues delegated or assigned to the app and updated
-// after since, oldest first. Issues in every team are read, so one that maps
+// Assignments are oldest first. Issues in every team are read, so one that maps
 // to no repository can be told why it starts no job.
 func (l *Linear) Assignments(ctx context.Context, since time.Time) ([]tracker.Assignment, error) {
 	query := fmt.Sprintf(`query Assigned($after: String) {
@@ -315,11 +303,9 @@ func (l *Linear) Start(ctx context.Context, issue, key string) error {
 	return l.Comment(ctx, issue, acknowledgement, key)
 }
 
-// acknowledgement is Jidoka's comment when it starts a job on an issue.
 const acknowledgement = "Jidoka is working on this. It will comment here with the pull request, or with what it found if no change is needed."
 
-// Review moves an issue to its team's started state named In Review, if the
-// team has one, and comments. A team with none keeps the issue where it is.
+// A team with no started state named In Review keeps the issue where it is.
 func (l *Linear) Review(ctx context.Context, issue, comment, key string) error {
 	_, states, err := l.teamStates(ctx, issue)
 	if err != nil {
@@ -336,8 +322,6 @@ func (l *Linear) Review(ctx context.Context, issue, comment, key string) error {
 	return l.Comment(ctx, issue, comment, key)
 }
 
-// Fail moves an issue back to its team's first unstarted state, such as Todo,
-// and comments why.
 func (l *Linear) Fail(ctx context.Context, issue, reason, key string) error {
 	_, states, err := l.teamStates(ctx, issue)
 	if err != nil {
@@ -353,8 +337,6 @@ func (l *Linear) Fail(ctx context.Context, issue, reason, key string) error {
 	return l.Comment(ctx, issue, "Jidoka's job failed: "+reason+"\n\nReply here to tell it what to change, and it will run again.", key)
 }
 
-// Return moves an issue back to its team's first unstarted state, such as
-// Todo, and comments.
 func (l *Linear) Return(ctx context.Context, issue, comment, key string) error {
 	_, states, err := l.teamStates(ctx, issue)
 	if err != nil {
@@ -370,9 +352,7 @@ func (l *Linear) Return(ctx context.Context, issue, comment, key string) error {
 	return l.Comment(ctx, issue, comment, key)
 }
 
-// Replies returns comments by anyone but the app on issues delegated or
-// assigned to the app, created after since, oldest first. Only those on an
-// issue with a job are used.
+// Replies are oldest first. Only those on an issue with a job are used.
 func (l *Linear) Replies(ctx context.Context, since, until time.Time) ([]tracker.Reply, error) {
 	window := fmt.Sprintf("gt: %s", quote(since.UTC().Format(time.RFC3339Nano)))
 	if !until.IsZero() {
@@ -429,8 +409,6 @@ func (l *Linear) Replies(ctx context.Context, since, until time.Time) ([]tracker
 	return replies, nil
 }
 
-// Finish moves an issue to its team's Done state, or the first completed state
-// if the team has none by that name.
 func (l *Linear) Finish(ctx context.Context, issue, _ string) error {
 	_, states, err := l.teamStates(ctx, issue)
 	if err != nil {
@@ -443,8 +421,7 @@ func (l *Linear) Finish(ctx context.Context, issue, _ string) error {
 	return l.move(ctx, issue, state)
 }
 
-// States reads whether each issue is still delegated or assigned to the app,
-// and started. Removing the app as delegate counts as unassigning it.
+// Removing the app as delegate counts as unassigning it.
 func (l *Linear) States(ctx context.Context, issues []string) (map[string]tracker.IssueState, error) {
 	states := map[string]tracker.IssueState{}
 	for len(issues) > 0 {
@@ -489,8 +466,6 @@ type linearState struct {
 	Position float64 `json:"position"`
 }
 
-// teamStates reads the type of the issue's state, such as started, and every
-// state on its team's board.
 func (l *Linear) teamStates(ctx context.Context, issue string) (string, []linearState, error) {
 	var answer struct {
 		Issue *struct {
@@ -514,8 +489,7 @@ func (l *Linear) teamStates(ctx context.Context, issue string) (string, []linear
 	return answer.Issue.State.Type, answer.Issue.Team.States.Nodes, nil
 }
 
-// pickState chooses the state of a type with the given name, or else the
-// first state of that type on the team's board.
+// pickState falls back to the first state of that type on the team's board.
 func pickState(states []linearState, kind, name string) (string, bool) {
 	var first *linearState
 	for i, state := range states {
@@ -568,8 +542,7 @@ func (l *Linear) do(ctx context.Context, query string, variables map[string]any,
 		}
 	}
 	err = l.send(ctx, body, token, into)
-	// A token from the client credentials can be revoked or expire early. Get
-	// a new one once and try again.
+	// A token from the client credentials can be revoked or expire early.
 	if errors.Is(err, errLinearUnauthorized) && l.Credentials != nil {
 		if token, err = l.Credentials.Renew(ctx, token); err != nil {
 			return err
@@ -579,7 +552,6 @@ func (l *Linear) do(ctx context.Context, query string, variables map[string]any,
 	return err
 }
 
-// errLinearUnauthorized is Linear turning the access token down.
 var errLinearUnauthorized = errors.New("linear turned down the access token")
 
 func (l *Linear) send(ctx context.Context, body []byte, token string, into any) error {

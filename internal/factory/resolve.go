@@ -12,8 +12,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/harness"
 )
 
-// resolvePipelines expands extends chains and applies pipeline-level harness/model
-// defaults to every step that does not set its own override.
 func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 	resolvedRaw := map[string]rawPipeline{}
 	var resolve func(name string, chain []string) (rawPipeline, error)

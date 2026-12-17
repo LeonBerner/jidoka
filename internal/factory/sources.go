@@ -39,8 +39,6 @@ type sourceKind struct {
 
 func (k sourceKind) named() bool { return k.label != "" }
 
-// holds reports whether file, a path in the kind's directory, is one of its
-// files.
 func (k sourceKind) holds(file string) bool {
 	if k.nested {
 		return strings.Contains(file, "/")
@@ -49,7 +47,6 @@ func (k sourceKind) holds(file string) bool {
 	return match
 }
 
-// find lists the kind's files in a factory directory, by their paths in it.
 func (k sourceKind) find(directory string) ([]string, error) {
 	var paths []string
 	if !k.nested {
@@ -78,7 +75,6 @@ func (k sourceKind) find(directory string) ([]string, error) {
 	return paths, err
 }
 
-// problem words an error under the kind's label, or under the file's path.
 func (k sourceKind) problem(relative string, err error) error {
 	if k.named() {
 		return fmt.Errorf("%s: %w", k.label, err)
@@ -92,8 +88,7 @@ var (
 	pipelinesKind   = sourceKind{directory: "pipelines", pattern: "*.yaml", label: "pipeline"}
 	promptsKind     = sourceKind{directory: "prompts", pattern: "*.md", carried: true}
 	skillsKind      = sourceKind{directory: "skills", nested: true, carried: true}
-	// projectsKind holds each project's overlay, at projects/<repo>/.
-	projectsKind = sourceKind{directory: "projects", nested: true, carried: true}
+	projectsKind    = sourceKind{directory: "projects", nested: true, carried: true}
 	// sourceKinds is read in this order, so agents are known before pipelines.
 	sourceKinds = []sourceKind{
 		agentsKind,
@@ -106,7 +101,6 @@ var (
 	}
 )
 
-// kindOf finds the kind of a factory file by its path.
 func kindOf(path string) (sourceKind, bool) {
 	directory, file, _ := strings.Cut(path, "/")
 	for _, kind := range sourceKinds {
@@ -117,7 +111,6 @@ func kindOf(path string) (sourceKind, bool) {
 	return sourceKind{}, false
 }
 
-// Load reads and validates a factory directory.
 func Load(directory string) (*Factory, error) {
 	sources, err := ReadSources(directory)
 	if err != nil {
@@ -179,7 +172,6 @@ func ReadSources(directory string) (map[string]string, error) {
 	return sources, nil
 }
 
-// checkName holds a file to the name rules of its kind.
 func checkName(kind sourceKind, relative string) error {
 	base := filepath.Base(relative)
 	if kind.named() && !validName.MatchString(strings.TrimSuffix(base, filepath.Ext(base))) {
@@ -209,7 +201,7 @@ func readFile(path string) (string, error) {
 	return string(body), err
 }
 
-// parse validates a factory's files and builds it. It touches no disk.
+// parse touches no disk.
 func parse(sources map[string]string) (*Factory, error) {
 	if err := checkSources(sources); err != nil {
 		return nil, err

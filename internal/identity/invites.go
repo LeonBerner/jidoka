@@ -14,15 +14,12 @@ import (
 )
 
 const (
-	// InvitePrefix prefixes opaque one-time invite URL fragment secrets.
 	InvitePrefix = "minv_"
 
-	// InviteTTL is how long an invite link remains valid.
 	InviteTTL = 7 * 24 * time.Hour
 )
 
-// ErrInviteConflict is returned when creating an invite for a target that
-// already belongs to an active or disabled user.
+// ErrInviteConflict also covers a target that belongs to a disabled user.
 var ErrInviteConflict = errors.New("a user matching this target already exists")
 
 // Invite is a pending or completed targeted team invitation. An invite for a
@@ -42,8 +39,8 @@ type Invite struct {
 	CreatedAt   time.Time  `json:"created_at"`
 }
 
-// inviteFrom reads an invite the queries return with its dates. Queries that
-// select the same columns return structs of their own, which convert to this one.
+// Queries that select the same columns return structs of their own, which convert
+// to sqlitedb.ListPendingInvitesRow.
 func inviteFrom(row sqlitedb.ListPendingInvitesRow) Invite {
 	return Invite{
 		ID:          row.ID,
@@ -57,11 +54,10 @@ func inviteFrom(row sqlitedb.ListPendingInvitesRow) Invite {
 	}
 }
 
-// CreateInvite creates a targeted invite for either a GitHub account OR an
-// email address (never both, never neither). FindGitHubAccount finds the
-// account for a login. If an active or disabled user already matches the
-// target, ErrInviteConflict is returned. Any prior pending invite for the same
-// target is atomically revoked.
+// CreateInvite takes either a GitHub account, which FindGitHubAccount finds for a
+// login, or an email address: never both, never neither. If an active or disabled
+// user already matches the target, it returns ErrInviteConflict. Any prior
+// pending invite for the same target is revoked in the same transaction.
 func (s *Store) CreateInvite(ctx context.Context, role string, github GitHubAccount, email, createdBy string) (Invite, string, error) {
 	if !ValidUserRole(role) {
 		return Invite{}, "", fmt.Errorf("invalid role %q; must be admin, member, or viewer", role)
@@ -141,8 +137,6 @@ func (s *Store) CreateInvite(ctx context.Context, role string, github GitHubAcco
 	}, secret, nil
 }
 
-// inviteTargetTaken reports whether a person already has the GitHub account
-// with githubID, or, for an invite by email, the email.
 func inviteTargetTaken(ctx context.Context, tx transaction, githubID, email string) (bool, error) {
 	if githubID == "" {
 		existing, err := tx.CountUsersByEmail(ctx, email)
@@ -155,7 +149,7 @@ func inviteTargetTaken(ctx context.Context, tx transaction, githubID, email stri
 	return err == nil, err
 }
 
-// ListPendingInvites returns unexpired, unaccepted, unrevoked invites, newest first.
+// ListPendingInvites returns the newest first.
 func (s *Store) ListPendingInvites(ctx context.Context) ([]Invite, error) {
 	rows, err := s.pool.ListPendingInvites(ctx, database.Stamp(s.now().UTC()))
 	if err != nil {
@@ -168,7 +162,6 @@ func (s *Store) ListPendingInvites(ctx context.Context) ([]Invite, error) {
 	return invites, nil
 }
 
-// RevokeInvite revokes a pending invite by ID.
 func (s *Store) RevokeInvite(ctx context.Context, id string) error {
 	return s.inTx(ctx, func(tx transaction) error {
 		if err := tx.LockAuthState(ctx); err != nil {
@@ -185,8 +178,8 @@ func (s *Store) RevokeInvite(ctx context.Context, id string) error {
 	})
 }
 
-// RegenerateInvite rotates an unexpired pending invite's secret and extends
-// its expiry by InviteTTL, returning the updated Invite and new one-time secret.
+// RegenerateInvite extends the invite's expiry by InviteTTL and returns its new
+// one-time secret.
 func (s *Store) RegenerateInvite(ctx context.Context, id string) (Invite, string, error) {
 	secretHex, err := randomHex(32)
 	if err != nil {
@@ -225,7 +218,7 @@ func (s *Store) RegenerateInvite(ctx context.Context, id string) (Invite, string
 	return inv, secret, nil
 }
 
-// ValidateInviteSecret checks a one-time invite secret from /#/invite#<secret>.
+// ValidateInviteSecret takes the secret of an invite link, /#/invite#<secret>.
 func (s *Store) ValidateInviteSecret(ctx context.Context, secret string) (Invite, error) {
 	secret = strings.TrimSpace(secret)
 	if secret == "" {
@@ -238,9 +231,8 @@ func (s *Store) ValidateInviteSecret(ctx context.Context, secret string) (Invite
 	return inviteFrom(sqlitedb.ListPendingInvitesRow(row)), nil
 }
 
-// inviteMatchesProfile reports whether the account signing in is the one the
-// invite is for: the same GitHub account, by ID, or one with the invited email
-// verified.
+// An invite is for the same GitHub account, by ID, or for an account with the
+// invited email verified.
 func inviteMatchesProfile(inv Invite, githubID string, verifiedEmails []string) bool {
 	switch {
 	case inv.GitHubID != "":

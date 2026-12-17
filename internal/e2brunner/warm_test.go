@@ -46,7 +46,6 @@ func warmFixture(t *testing.T) (*fixture, string) {
 	return f, git("rev-parse", "HEAD")
 }
 
-// openWarm opens the runner's warm workspaces, as its start does.
 func (f *fixture) openWarm(t *testing.T) {
 	t.Helper()
 	warm, err := OpenWarmSnapshots(f.data, f.connector.Config.Template)
@@ -63,7 +62,6 @@ func warmRequest(key, commit, setup string, steps ...runnerv1.Step) runnerv1.Run
 	return request
 }
 
-// expect runs request and checks that it succeeded and started as want says.
 func (f *fixture) expect(t *testing.T, request runnerv1.RunRequest, want runnerv1.WarmOutcome) {
 	t.Helper()
 	if result := f.execute(t.Context(), request); result.State != runner.StateSucceeded || result.Warm != want {
@@ -71,7 +69,6 @@ func (f *fixture) expect(t *testing.T, request runnerv1.RunRequest, want runnerv
 	}
 }
 
-// snapshots splits the fake's snapshots into those E2B keeps and the rest.
 func (f *fixture) snapshots() (kept, deleted []string) {
 	for _, each := range f.server.Snapshots() {
 		if each.Deleted {
@@ -87,8 +84,7 @@ func step(script string) runnerv1.Step { return runnerv1.Step{Name: "use", Run: 
 
 const installs = `mkdir node_modules; echo x > node_modules/x; echo 1 >> "$HOME/count"`
 
-// The setup runs in a sandbox of its own, and each run in a new one created
-// from the snapshot of it. What a run changes never reaches the next.
+// What a run changes never reaches the next.
 func TestARunStartsFromASnapshotOfItsProjectsSetup(t *testing.T) {
 	f, commit := warmFixture(t)
 	sees := `test "$(cat node_modules/x)" = x && test "$(cat "$HOME/count")" = 1 && test "$(git rev-parse HEAD)" = ` + commit
@@ -144,13 +140,10 @@ func TestTheSetupsSandboxGetsTheTokenOnlyToClone(t *testing.T) {
 	}
 }
 
-// A run whose warm workspace cannot be built starts from the template, with
-// an empty workspace, and says why. Nothing is kept.
 func TestABuildThatFailsLeavesTheRunCold(t *testing.T) {
 	empty := step(`test -z "$(ls -A)"`)
 	for name, test := range map[string]struct {
-		setup string
-		// prepare changes the fixture or the request before the run.
+		setup   string
 		prepare func(*fixture, *runnerv1.RunRequest)
 		want    string
 	}{
@@ -183,7 +176,6 @@ func TestABuildThatFailsLeavesTheRunCold(t *testing.T) {
 	}
 }
 
-// A snapshot that someone deleted leaves one run cold. The next builds again.
 func TestARunWhoseSnapshotIsGoneStartsCold(t *testing.T) {
 	f, commit := warmFixture(t)
 	f.expect(t, warmRequest("a", commit, installs, step("true")), runnerv1.WarmBuilt)
@@ -192,8 +184,6 @@ func TestARunWhoseSnapshotIsGoneStartsCold(t *testing.T) {
 	f.expect(t, warmRequest("a", commit, installs, step("test -f node_modules/x")), runnerv1.WarmBuilt)
 }
 
-// A new key's snapshot replaces the project's old one, and another template
-// builds again.
 func TestANewKeyOrTemplateReplacesTheProjectsSnapshot(t *testing.T) {
 	f, commit := warmFixture(t)
 	f.expect(t, warmRequest("a", commit, installs, step("true")), runnerv1.WarmBuilt)
@@ -267,8 +257,6 @@ func TestSweepOrphansDeletesOnlyThisRunnersUnusedSnapshots(t *testing.T) {
 	}
 }
 
-// A run whose warm workspace was built for it gets a fresh token, since the
-// build took part of the hour a GitHub App token lasts.
 func TestARunWhoseWarmWorkspaceWasBuiltGetsAFreshToken(t *testing.T) {
 	f, commit := warmFixture(t)
 	f.connector.RefreshToken = func(_ context.Context, runID string) (string, error) { return "fresh-token-of-" + runID, nil }
@@ -279,7 +267,6 @@ func TestARunWhoseWarmWorkspaceWasBuiltGetsAFreshToken(t *testing.T) {
 	}
 }
 
-// spooledText is everything the steps of the spool's runs printed.
 func spooledText(t *testing.T, path string) string {
 	t.Helper()
 	var text strings.Builder

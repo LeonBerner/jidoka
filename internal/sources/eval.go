@@ -17,30 +17,23 @@ import (
 // replayed with its candidate factory.
 var ErrInvalidEval = errors.New("invalid eval")
 
-// ErrNothingToReplay means an eval that names no job found none to replay.
 var ErrNothingToReplay = errors.New("there is no job to replay")
 
 const (
 	// maxEvalJobs caps the eval jobs one eval makes, since each one is a full run.
-	maxEvalJobs = 100
-	// defaultEvalJobs is how many jobs an eval that names none replays.
+	maxEvalJobs     = 100
 	defaultEvalJobs = 20
-	// maxEvalTrials caps how many times an eval replays each job.
-	maxEvalTrials = 5
+	maxEvalTrials   = 5
 )
 
-// EvalRequest asks to replay past jobs with a candidate factory.
 type EvalRequest struct {
 	// Hash names the candidate's snapshot, and so the eval.
-	Hash string
-	// Snapshot stores the candidate with each eval job, which keeps it for every run.
+	Hash     string
 	Snapshot jobstore.Snapshot
-	// Factory is the candidate, loaded, whose pipelines the jobs must run.
-	Factory *factory.Factory
+	Factory  *factory.Factory
 	// JobIDs are the jobs to replay, each once. When it is empty, the eval
 	// replays the Count newest finished jobs of the Touched pipelines.
-	JobIDs []string
-	// Touched names the pipelines the candidate changes (factory.Touched).
+	JobIDs  []string
 	Touched []string
 	// Count is how many jobs an eval that names none replays: 1 to 100, and
 	// 20 when 0.
@@ -48,14 +41,13 @@ type EvalRequest struct {
 	// Trials is how many times the eval replays each job: 1 to 5, and 1 when
 	// 0. The jobs times the trials is at most 100.
 	Trials int
-	// By is the person who asked.
-	By string
+	By     string
 	// ActsFor is who they are, whom the eval jobs act for.
 	ActsFor jobs.ActsFor
 }
 
-// EvalPair is a job and an eval job that replays it, and which of the job's
-// replays in the eval it is, from 1.
+// EvalPair is a job and an eval job that replays it. Trial says which of the
+// job's replays in the eval it is, from 1.
 type EvalPair struct {
 	Original string
 	Eval     string

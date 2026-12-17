@@ -8,21 +8,17 @@ const edges: Partial<Record<AndonState, string>> = {
   running: "border-(--status-running)",
 };
 
-// PipelineStrip draws a pipeline's steps left to right, in the order they run,
-// in a labelled region that scrolls sideways before it ever widens the page.
-// Its children are PipelineNodes.
+// The strip scrolls sideways before it ever widens the page.
 export function PipelineStrip({ label, className, children, ...props }: Omit<ComponentProps<"section">, "aria-label"> & { label: string }) {
   return <section data-pipeline aria-label={label} className={cn("relative min-w-0 overflow-x-auto", className)} {...props}>
     <ol className="flex w-max min-w-full items-stretch gap-2 p-px">{children}</ol>
   </section>;
 }
 
-// PipelineNode is one step: a glyph and a name, a line of meta under them,
-// and a footer such as the agents the step runs. It is a button when it
-// opens something and a plain tile when it does not (disabled). edge colours
-// the border for a step that stopped, waits or runs; selected is the step
-// whose dialog is open; dashed is a step that has not run. The rest of the
-// props go to the list item, such as the step's data-state.
+// A node is a button when it opens something and a plain tile when it does not
+// (disabled). edge colours the border for a step that stopped, waits or runs;
+// selected is the step whose dialog is open; dashed is a step that has not run.
+// The rest of the props go to the list item, such as the step's data-state.
 export function PipelineNode({ glyph, name, nameClassName, meta, metaClassName, footer, label, edge, dashed = false, selected = false, popup, disabled = false, onClick, ...props }: Omit<ComponentProps<"li">, "className" | "onClick" | "children"> & {
   glyph: ReactNode;
   name: ReactNode;

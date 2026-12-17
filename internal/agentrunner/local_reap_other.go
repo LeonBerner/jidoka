@@ -7,7 +7,6 @@ import (
 	"syscall"
 )
 
-// killProcessesOf fails: steps run as other users only on Linux.
 func killProcessesOf(*syscall.Credential) error {
 	return errors.New("steps run as other users only on Linux")
 }

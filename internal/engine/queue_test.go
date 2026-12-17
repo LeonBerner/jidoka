@@ -18,15 +18,12 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// waitsForAGPU is testPipeline on runners labelled gpu, which waits for one at
-// most timeout.
 func waitsForAGPU(timeout time.Duration) factory.Pipeline {
 	pipeline := testPipeline()
 	pipeline.RunsOn, pipeline.QueueTimeout = []string{"gpu"}, timeout
 	return pipeline
 }
 
-// withQueueTimeout is pipeline, waiting at most timeout for a runner.
 func withQueueTimeout(pipeline factory.Pipeline, timeout time.Duration) factory.Pipeline {
 	pipeline.QueueTimeout = timeout
 	return pipeline
@@ -41,7 +38,6 @@ func clockAt(e *Engine, now *time.Time) {
 	e.Fleet.SetClock(clock)
 }
 
-// queuedRun is the run the job waits for a runner with.
 func queuedRun(t *testing.T, e *Engine, jobID string) runstore.Run {
 	t.Helper()
 	run, queued, err := e.Runs.QueuedFor(t.Context(), jobID)
@@ -51,7 +47,6 @@ func queuedRun(t *testing.T, e *Engine, jobID string) runstore.Run {
 	return run
 }
 
-// onlyRun is the job's one run.
 func onlyRun(t *testing.T, e *Engine, jobID string) runstore.Run {
 	t.Helper()
 	history, err := e.Runs.ForJob(t.Context(), jobID)
@@ -61,8 +56,6 @@ func onlyRun(t *testing.T, e *Engine, jobID string) runstore.Run {
 	return history[0]
 }
 
-// A run no runner takes fails its job once its queue timeout passes, and not
-// before, and the job says what no online runner offered.
 func TestAJobFailsWhenNoRunnerTakesItsRunInTime(t *testing.T) {
 	steps := runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}, Kind: "local", Slots: 1}
 	for _, test := range []struct {
@@ -136,8 +129,6 @@ func TestAJobFailsWhenNoRunnerTakesItsRunInTime(t *testing.T) {
 	}
 }
 
-// A runner that claims a run a moment before its queue timeout passes keeps
-// it, and the run ends as any other.
 func TestARunClaimedJustBeforeItsQueueTimeoutRunsOn(t *testing.T) {
 	e := newEngine(t)
 	e.Factory.Pipelines["default"] = withQueueTimeout(testPipeline(), 30*time.Minute)
@@ -166,9 +157,6 @@ func TestARunClaimedJustBeforeItsQueueTimeoutRunsOn(t *testing.T) {
 	}
 }
 
-// A claim and a queue timeout of the same run at the same moment leave one of
-// them done: the run runs and its job works, or the run is cancelled and its
-// job failed. Never both, and never neither.
 func TestAClaimAndAQueueTimeoutAtOnceHaveOneWinner(t *testing.T) {
 	e := newEngine(t)
 	e.Factory.Pipelines["default"] = withQueueTimeout(testPipeline(), time.Minute)
@@ -204,8 +192,6 @@ func TestAClaimAndAQueueTimeoutAtOnceHaveOneWinner(t *testing.T) {
 	t.Logf("outcomes: %v", outcomes)
 }
 
-// Every run a job queues waits for a runner no longer than the queue timeout:
-// its first, a retry, a rerun, a resumed run and a merge gate run.
 func TestEveryKindOfRunHasAQueueTimeout(t *testing.T) {
 	for _, test := range []struct {
 		name string
@@ -314,7 +300,6 @@ func TestAQueueTimeoutComesFromThePipelineOrTheInstall(t *testing.T) {
 	}
 }
 
-// A run with no queue timeout waits for a runner as long as it takes.
 func TestARunWithNoQueueTimeoutWaitsAsLongAsItTakes(t *testing.T) {
 	e := newEngine(t)
 	now := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)

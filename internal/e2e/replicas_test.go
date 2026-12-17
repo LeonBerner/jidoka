@@ -80,8 +80,6 @@ func TestEveryAPIProcessStreamsEveryEventOfAJob(t *testing.T) {
 	}
 }
 
-// The limit on attempts to sign in from one address holds however many API
-// processes the attempts are spread across.
 func TestTheSignInLimitHoldsAcrossTheAPIProcesses(t *testing.T) {
 	s := startWith(t, options{claude: claudeScript})
 	client := jidokav1connect.NewIdentityServiceClient(http.DefaultClient, "http://"+s.address+"/api")

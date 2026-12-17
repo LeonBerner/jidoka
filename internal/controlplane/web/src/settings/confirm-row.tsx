@@ -2,7 +2,7 @@ import type { ComponentProps } from "react";
 import { ConfirmInline } from "@/components/ui/confirm-inline";
 import { TableCell, TableRow } from "@/components/ui/table";
 
-// ConfirmRow asks about a table row in a row of its own under it, across every
+// ConfirmRow asks in a row of its own under the one it is about, across every
 // column, so the question has room on a phone and the row keeps its shape.
 export function ConfirmRow({ columns, ...props }: { columns: number } & ComponentProps<typeof ConfirmInline>) {
   return <TableRow data-confirm-row className="bg-background-hover">

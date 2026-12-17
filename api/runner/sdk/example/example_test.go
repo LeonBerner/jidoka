@@ -34,7 +34,6 @@ func TestTheExampleRunnerPassesTheConformanceSuite(t *testing.T) {
 	})
 }
 
-// lockedBuilder is a log that slots can write to at once.
 type lockedBuilder struct {
 	mu      sync.Mutex
 	builder strings.Builder

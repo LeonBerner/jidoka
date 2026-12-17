@@ -1,6 +1,5 @@
-// What a run's events show as the run goes on, against a control plane that
-// pages them the way the real one does: 128 to a page, and an empty page that
-// answers with the cursor it was asked from.
+// The control plane here pages events the way the real one does: 128 to a page, and
+// an empty page that answers with the cursor it was asked from.
 import { expect, onTestFinished, test, vi } from "vitest";
 import React, { act } from "react";
 import { useRunsEvents } from "@/job/use-runs-events";
@@ -15,13 +14,10 @@ const started = new Date().toISOString();
 const live = run({ id: "run_1", state: RunState.RUNNING, startedAt: started });
 const ended = run({ id: "run_1", state: RunState.SUCCEEDED, startedAt: started, endedAt: started });
 
-// A run's log on the control plane, which a test grows as the run goes on.
 function log() {
   const sent: RunEvent[] = [];
   return {
     send: (count: number) => { for (let index = 0; index < count; index++) sent.push(processOutput(`line ${sent.length + 1}\n`)); },
-    // The page after a cursor: up to 128 events, and the cursor of the last
-    // one, or the cursor asked from when there are none.
     after: (cursor: bigint) => {
       const events = sent.slice(Number(cursor), Number(cursor) + pageSize);
       return runEvents({ events, nextCursor: cursor + BigInt(events.length) });
@@ -37,8 +33,8 @@ function Probe({ runs }: { runs: Run[] }) {
 
 const shown = () => Number(query("[data-count]").textContent);
 
-// A live run with its first events shown, and the job's stream open. The run
-// says it sent more through that stream, and nothing else makes the page ask.
+// The run says it sent more through the job's stream, and nothing else makes the
+// page ask.
 async function watch(first: number) {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   onTestFinished(() => { vi.useRealTimers(); });
@@ -52,7 +48,6 @@ async function watch(first: number) {
   return {
     server,
     asked,
-    // notice has the stream say the run sent output, and waits for the page to ask again.
     notice: async () => {
       const before = asked().length;
       api.streams(JobService.method.watchJob)[0].push({ seq: 1n, runId: "run_1" });

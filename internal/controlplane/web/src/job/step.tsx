@@ -8,9 +8,9 @@ const followSlack = 24;
 
 const well = "flex min-w-0 flex-col gap-1 rounded-container border border-border-subtle bg-background-sunken px-4 py-3";
 
-// StepLog is a step's output in the mono well. It follows new lines while the
-// reader is at its end, so a live step streams and a failed one opens on its
-// last lines; scrolling up stops the following until they scroll back down.
+// StepLog follows new lines while the reader is at its end, so a live step
+// streams and a failed one opens on its last lines; scrolling up stops the
+// following until they scroll back down.
 export function StepLog({ text, trimmed = false, label }: { text: string; trimmed?: boolean; label: string }) {
   const pane = useRef<HTMLPreElement>(null);
   const lines = useRef<HTMLSpanElement>(null);
@@ -60,7 +60,6 @@ export function StepLog({ text, trimmed = false, label }: { text: string; trimme
   </div>;
 }
 
-// LogSkeleton holds the log's place while it loads.
 export function LogSkeleton({ label = "Loading step output" }: { label?: string }) {
   return <div data-log-skeleton role="status" aria-busy="true" className={cn(well, "gap-2")}>
     <span className="sr-only">{label}</span>

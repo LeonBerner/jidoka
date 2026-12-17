@@ -14,9 +14,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/lessons"
 )
 
-// lessonsControl is a lessons pass's control directory: an input with one
-// person's correction on each of jobs jobs, and groups that put them all in
-// one lesson.
+// lessonsControl is a lessons pass's control directory, with one person's
+// correction on each of jobs jobs, all grouped into one lesson.
 func lessonsControl(t *testing.T, jobs int) string {
 	t.Helper()
 	control := t.TempDir()

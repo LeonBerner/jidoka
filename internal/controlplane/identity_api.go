@@ -13,10 +13,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
-// identityAPI serves jidoka.v1.IdentityService.
 type identityAPI struct{ server *Server }
 
-// refuseSignIn is the error of a call that allowSignIn refused.
 func refuseSignIn(err error) error {
 	if !errors.Is(err, errTooManyAttempts) {
 		return apiError(err)
@@ -136,8 +134,6 @@ func (a identityAPI) GetMe(ctx context.Context, _ *connect.Request[jidokav1.GetM
 	return reply, nil
 }
 
-// errNoSession refuses a call that sends a token in the Authorization header to
-// one that is about browser sessions.
 var errNoSession = connect.NewError(connect.CodePermissionDenied, errors.New("sessions are only available to browser sessions"))
 
 func (a identityAPI) ListMySessions(ctx context.Context, _ *connect.Request[jidokav1.ListMySessionsRequest]) (*connect.Response[jidokav1.ListMySessionsResponse], error) {

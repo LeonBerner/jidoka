@@ -7,7 +7,6 @@ import (
 	"testing"
 )
 
-// module lays out a Go module with the two packages sqlc would generate.
 func module(t *testing.T, sqlite, postgres map[string]string) (sqliteDir, postgresDir string) {
 	t.Helper()
 	root := t.TempDir()

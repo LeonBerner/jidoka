@@ -19,8 +19,6 @@ import { FactoryPage, FigureCell, useFigures } from "./page";
 
 const num = "text-right";
 
-// StepLamps are a pipeline's steps in the order they run, each an unlit lamp
-// named beside it, a gate's outlined in the attention solid.
 function StepLamps({ pipeline }: { pipeline: Pipeline }) {
   return <ol aria-label={`Steps of ${pipeline.name}`} className="flex flex-wrap gap-x-4 gap-y-1">
     {pipeline.steps.map((step, index) => <li key={`${step.name}-${index}`} className="flex"><UnlitLamp label={step.name} gate={Boolean(step.gate)} /></li>)}
@@ -74,10 +72,6 @@ function NoPipelines() {
   </EmptyState>;
 }
 
-// PipelinesPage is every pipeline in the factory: its steps as unlit lamps,
-// and how its jobs went, each row opening the pipeline's own page. Shipped
-// factory files that are out of date show above them, after the factory
-// directory's changes not yet reloaded.
 export function PipelinesPage({ role = UserRole.ADMIN }: { role?: UserRole }) {
   const listed = useQuery(PipelineService.method.listPipelines);
   const figures = useFigures();

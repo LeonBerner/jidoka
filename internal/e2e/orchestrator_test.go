@@ -15,7 +15,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-// startJob starts a job on owner/repo through JobService.CreateJob, as a person does.
 func (s *system) startJob(t *testing.T, key, pipeline string) jobstore.Job {
 	t.Helper()
 	created := s.createPromptJob(t, key, pipeline, "Add a thing\n\nTHE REQUEST")
@@ -97,7 +96,6 @@ func TestAGateThatNobodyAnswersTimesOut(t *testing.T) {
 	}
 }
 
-// A cancelled job ends at once, its run ends cancelled, and no run follows it.
 func TestCancellingAJobEndsItAndItsRun(t *testing.T) {
 	output := t.TempDir()
 	s := startWith(t, options{factory: func(t *testing.T, directory string) {
@@ -125,8 +123,6 @@ steps:
 	})
 }
 
-// A run whose step fails is retried after its pipeline's backoff, and the job
-// ends as its retry does.
 func TestAFailedRunIsRetriedAfterItsBackoff(t *testing.T) {
 	output := t.TempDir()
 	s := startWith(t, options{factory: func(t *testing.T, directory string) {

@@ -51,7 +51,6 @@ func TestInviteCLICreateListRevoke(t *testing.T) {
 		t.Fatalf("invite list code=%d out=%q err=%q", code, out, errOut)
 	}
 
-	// Extract invite ID from the second line of tabwriter output.
 	lines := strings.Split(strings.TrimSpace(out), "\n")
 	if len(lines) < 2 {
 		t.Fatalf("unexpected list output: %q", out)

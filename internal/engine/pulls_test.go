@@ -19,7 +19,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
-// githubPRs answers FindPR from a map of PR states, and counts the calls.
 type githubPRs struct {
 	pr    forge.PR
 	calls int
@@ -189,14 +188,12 @@ func TestFailedJobWithOpenPRMergedByHumanTransitionsToDone(t *testing.T) {
 	github := &githubPRs{pr: forge.PR{Number: 42}}
 	fakeForge(e).FindPRFunc = github.find
 
-	// CI fails, so the job transitions to failed with an open PR.
 	pull.Checks = []forge.Check{{Name: "test", State: forge.CheckFail, Link: "https://ci.example.test/fail"}}
 	checkPRs(t, e)
 	if got := jobOf(t, e, job.ID); got.State != jobs.Failed || got.PRState != jobs.PROpen || got.Shipping != "" {
 		t.Fatalf("after check failure: %+v", got)
 	}
 
-	// Human fixes the branch and merges the PR manually on GitHub.
 	now := time.Now().UTC()
 	opened, reviewed, merged := now.Add(-3*time.Hour), now.Add(-2*time.Hour), now.Add(-time.Hour)
 	var reviewCalls int
@@ -226,7 +223,6 @@ func TestFailedJobWithOpenPRMergedByHumanTransitionsToDone(t *testing.T) {
 		t.Fatalf("stats: cycle = %+v, touches = %+v", stats.Cycle, stats.Touches)
 	}
 
-	// Polling stops once the PR is merged.
 	calls := github.calls
 	checkPRs(t, e)
 	if github.calls != calls {
@@ -259,7 +255,6 @@ func TestFailedJobWithOpenPRClosedByHumanStaysFailed(t *testing.T) {
 		t.Fatalf("after manual close: %+v", got)
 	}
 
-	// Polling stops once the PR is closed.
 	calls := github.calls
 	checkPRs(t, e)
 	if github.calls != calls {
@@ -298,7 +293,6 @@ func TestCancelledJobWithOpenPRReconcilesMergedAndClosedWithoutAutoMerge(t *test
 				t.Fatal(err)
 			}
 
-			// While still open, a look at it does not auto-merge or call PullRequests.
 			checkPRs(t, e)
 			if pull.Looks != 0 || len(pull.Merged) != 0 || pull.Updated != 0 {
 				t.Fatalf("cancelled job touched ship client: looks=%d merged=%v updated=%d", pull.Looks, pull.Merged, pull.Updated)
@@ -319,7 +313,6 @@ func TestCancelledJobWithOpenPRReconcilesMergedAndClosedWithoutAutoMerge(t *test
 				t.Fatalf("cancelled job touched ship client after settle: looks=%d merged=%v updated=%d", pull.Looks, pull.Merged, pull.Updated)
 			}
 
-			// Polling stops once settled.
 			calls := github.calls
 			advance(t, e, job.ID)
 			if github.calls != calls {
@@ -385,7 +378,7 @@ func TestFailedAndCancelledJobsWithOpenPRNeverRunShipOrSteward(t *testing.T) {
 				t.Fatalf("after a look on %s job: %+v", tc.name, got)
 			}
 
-			// Also verify with passing/clean checks (would auto-merge on pr_ready).
+			// These checks would auto-merge a pr_ready job.
 			pull.PR.MergeState = forge.MergeReady
 			pull.Checks = []forge.Check{{Name: "test", State: forge.CheckPass}}
 			checkPRs(t, e)
@@ -406,7 +399,6 @@ func TestFailedAndCancelledJobsWithOpenPRNeverRunShipOrSteward(t *testing.T) {
 func TestFailedRerunAfterMergedPRDoesNotReattachHistoricalPR(t *testing.T) {
 	e, github, job := jobWithOpenPR(t)
 
-	// The first run's PR #42 merges.
 	merged := time.Date(2026, 11, 20, 10, 30, 0, 0, time.UTC)
 	github.pr = forge.PR{Number: 42, Merged: true, ChangedAt: merged, OpenedAt: merged.Add(-time.Hour)}
 	checkPRs(t, e)
@@ -414,8 +406,7 @@ func TestFailedRerunAfterMergedPRDoesNotReattachHistoricalPR(t *testing.T) {
 		t.Fatalf("after merge: %+v", got)
 	}
 
-	// Rerun the job after PR #42 merged; the rerun fails without opening a new PR.
-	// FindPR still falls back to historical merged PR #42 on the reused branch.
+	// FindPR still falls back to the merged PR #42 on the reused branch.
 	if _, err := e.Store.Rerun(t.Context(), job.ID, "alice", ""); err != nil {
 		t.Fatal(err)
 	}
@@ -435,7 +426,6 @@ func TestFailedRerunAfterMergedPRDoesNotReattachHistoricalPR(t *testing.T) {
 		t.Fatalf("reviewCalls = %d, want 0", reviewCalls)
 	}
 
-	// A later step of the job keeps it failed with pr_number == 0.
 	github.calls = 0
 	advance(t, e, job.ID)
 	got = jobOf(t, e, job.ID)
@@ -466,11 +456,10 @@ func TestNoChangeReplyAfterClosedOrMergedPRDoesNotReattachHistoricalPR(t *testin
 			github := &githubPRs{pr: forge.PR{Number: 42}}
 			fakeForge(e).FindPRFunc = github.find
 
-			// Use an issue job so FirstPR would post a GitHub comment if triggered.
+			// An issue job would get a GitHub comment for its first pull request.
 			job := newIssueJob(t, e)
 			prReady(t, e, job)
 
-			// First PR closes or merges.
 			github.pr = tc.pr
 			checkPRs(t, e)
 			beforeMsgs := messages(t, e, job.ID)
@@ -478,7 +467,6 @@ func TestNoChangeReplyAfterClosedOrMergedPRDoesNotReattachHistoricalPR(t *testin
 				t.Fatalf("initial messages = %q", beforeMsgs)
 			}
 
-			// Reply to the job; the rerun finishes no_change without opening a new PR.
 			if _, err := e.Store.Reply(t.Context(), job.ID, "alice", "", []jobs.Comment{{Body: "Please double-check this."}}); err != nil {
 				t.Fatal(err)
 			}
@@ -498,19 +486,16 @@ func TestNoChangeReplyAfterClosedOrMergedPRDoesNotReattachHistoricalPR(t *testin
 				t.Fatalf("reviewCalls = %d, want 0", reviewCalls)
 			}
 
-			// No duplicate FirstPR message should be emitted; only the no_change summary.
 			afterMsgs := messages(t, e, job.ID)
 			if len(afterMsgs) != len(beforeMsgs)+1 || afterMsgs[len(afterMsgs)-1] != "Nothing to change" {
 				t.Fatalf("messages = %q, want one new summary message after %q", afterMsgs, beforeMsgs)
 			}
 
-			// The rerun's stored report must remain no_change (not relabelled to merged).
 			runList, err := e.Runs.ForJob(t.Context(), job.ID)
 			if err != nil || len(runList) != 2 || runList[1].Report == nil || runList[1].Report.Outcome != runnerv1.OutcomeNoChange {
 				t.Fatalf("runs = %+v, err = %v", runList, err)
 			}
 
-			// A step of the finished job leaves it untouched.
 			github.calls = 0
 			advance(t, e, job.ID)
 			got = jobOf(t, e, job.ID)
@@ -604,7 +589,6 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 		github.pr = forge.PR{Number: 42, Merged: true, ChangedAt: time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)}
 		checkPRs(t, e)
 
-		// First rerun fails without opening a PR.
 		if _, err := e.Store.Rerun(t.Context(), job.ID, "alice", ""); err != nil {
 			t.Fatal(err)
 		}
@@ -614,7 +598,6 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 			t.Fatalf("after first rerun: %+v", got)
 		}
 
-		// Second rerun finishes no_change without opening a PR.
 		if _, err := e.Store.Rerun(t.Context(), job.ID, "alice", ""); err != nil {
 			t.Fatal(err)
 		}
@@ -634,7 +617,6 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 		if _, err := e.Store.Rerun(t.Context(), job.ID, "alice", ""); err != nil {
 			t.Fatal(err)
 		}
-		// Someone reopens PR #42 on GitHub before the rerun completes.
 		github.pr = forge.PR{Number: 42}
 		prReady(t, e, job)
 		if got := jobOf(t, e, job.ID); got.State != jobs.PRReady || got.PRNumber != 42 || got.PRState != jobs.PROpen {

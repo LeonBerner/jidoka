@@ -110,7 +110,6 @@ func TestAClaimPassesOverAJobAnotherTransactionHolds(t *testing.T) {
 	}
 }
 
-// claimableJob creates a job with one queued run and returns its ID.
 func claimableJob(t *testing.T, store *Store, key string) string {
 	t.Helper()
 	job := createJob(t, store, key)

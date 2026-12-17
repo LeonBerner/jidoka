@@ -3,16 +3,12 @@ import { TokenScope, type Token } from "../gen/jidoka/v1/tokens_pb";
 import { sentence } from "../settings";
 import { isForgeCheck, isProblem } from "../setup";
 
-// What Integrations says of each integration, what the GitHub and Linear
-// pages under it say is wrong, and the guide that fixes each. The control
-// plane reports facts and warnings; this decides how each integration stands
-// and which guide each problem points at, so every misconfiguration on screen
-// links to its fix.
+// The control plane reports facts and warnings; this decides how each
+// integration stands and which guide each problem points at, so every
+// misconfiguration on screen links to its fix.
 
-// docs is where the guides live.
 export const docs = "https://github.com/LeonBerner/jidoka/blob/main/docs/";
 
-// fixes are the guides a problem on the GitHub or Linear page points at.
 export const fixes = {
   handle: `${docs}configuration.md#control-plane-configyaml`,
   app: `${docs}github-app.md#set-it-up`,
@@ -28,38 +24,33 @@ export const fixes = {
   forgejoProtection: "https://forgejo.org/docs/latest/user/protection/",
 };
 
-// IntegrationState is how an integration stands: connected, set up but
-// failing, or not set up. Only one that is not set up is turned on.
+// A problem is an integration that is set up but failing. Only one that is off
+// offers Turn on.
 export type IntegrationState = "connected" | "problem" | "off";
 
-// Integration is one card on Integrations: what it is, what it does, how it
-// stands, what Jidoka found, and the page or guide its Manage or Turn on opens.
+// href is the page or guide its Manage or Turn on opens.
 export type Integration = { name: string; kind: string; does: string; state: IntegrationState; detail: string; href: string };
 
-// standing is how one integration's checks stand: a problem when one found
-// something, connected when there are some and every one passed, and off
-// otherwise, as an optional check that fails is a feature that is off.
+// standing is off when a check that is not a problem did not pass, as an
+// optional check that fails is a feature that is off.
 function standing(checks: SetupCheck[]): IntegrationState {
   if (checks.some(isProblem)) return "problem";
   return checks.length && checks.every(check => check.ok) ? "connected" : "off";
 }
 
-// found is what an integration's card says Jidoka found: what is wrong when
-// something is, or what it found when connected.
 function found(checks: SetupCheck[], connected: string): string {
   const state = standing(checks);
   if (state === "problem") return checks.find(isProblem)?.detail ?? "";
   return state === "connected" ? connected : "";
 }
 
-// isBot is an active token scoped to run or read jobs over MCP and the API.
+// A bot's token is scoped to run or read jobs over MCP and the API.
 const isBot = (token: Token) => !token.revokedAt && (token.scope === TokenScope.RUN || token.scope === TokenScope.READ);
 
-// integrations are the cards on Integrations, in order, from the setup checks
-// and the tokens. GitHub and Linear open their pages under Integrations.
-// Forgejo and OpenTelemetry are set in config.yaml, so theirs open the guide.
-// MCP is always served; a bot connects with a token of its own, so it is
-// connected once one has one, and its card opens Tokens.
+// GitHub and Linear open their pages under Integrations. Forgejo and
+// OpenTelemetry are set in config.yaml, so theirs open the guide. MCP is always
+// served; a bot connects with a token of its own, so it is connected once one
+// has one, and its card opens Tokens.
 export function integrations({ checks = [], tokens = [] }: { checks?: SetupCheck[]; tokens?: Token[] }): Integration[] {
   const named = (name: string) => checks.filter(check => check.name === name);
   const github = named("GitHub");
@@ -111,8 +102,6 @@ export function integrations({ checks = [], tokens = [] }: { checks?: SetupCheck
   ];
 }
 
-// integrationsLine says how many integrations are connected, and how many
-// need a person.
 export function integrationsLine(cards: Pick<Integration, "state">[]): string {
   const connected = cards.filter(card => card.state === "connected").length;
   const problems = cards.filter(card => card.state === "problem").length;
@@ -127,15 +116,12 @@ export function onGitHub(repository: string): boolean {
   return parts.length < 3 || parts[0] === "github.com";
 }
 
-// A BranchProblem is one thing wrong with a default branch, and the guide that
-// fixes it.
 export type BranchProblem = { state: "stopped" | "attention"; message: string; href: string; fix: string };
 
-// branchProblems lists what is wrong with one project's default branch, each
-// with the guide that fixes it. A repository Jidoka could not read has only
-// that. The control plane writes the unprotected-branch warning before the
-// admin one; any warning it adds later points at the token guide. Warnings
-// are shown as written, since one may start with a branch's name.
+// A repository Jidoka could not read has only that problem. The control plane
+// writes the unprotected-branch warning before the admin one; any warning it
+// adds later points at the token guide. Warnings are shown as written, since
+// one may start with a branch's name.
 export function branchProblems(repo: Pick<RepositoryAccess, "repository" | "problem" | "warnings" | "protected" | "admin">, { app = false } = {}): BranchProblem[] {
   const github = onGitHub(repo.repository);
   if (repo.problem) {
@@ -154,20 +140,16 @@ export function branchProblems(repo: Pick<RepositoryAccess, "repository" | "prob
   return problems;
 }
 
-// protection is the badge a project's default branch shows: protected,
-// not protected, or not known because Jidoka could not read the repository.
 export function protection(repo: Pick<RepositoryAccess, "problem" | "protected">): { state: "stopped" | "done" | "attention"; label: string } {
   if (repo.problem) return { state: "stopped", label: "Can’t check" };
   return repo.protected ? { state: "done", label: "Protected" } : { state: "attention", label: "Not protected" };
 }
 
-// githubWarnings counts the repositories with a warning or a problem.
 export function githubWarnings(settings: Pick<GetGitHubSettingsResponse, "repositories"> | undefined): number {
   return (settings?.repositories ?? []).filter(repo => repo.problem || repo.warnings.length).length;
 }
 
-// githubLine says how runs reach GitHub, and how many repositories need a
-// look. One sentence ends without a stop; two keep theirs.
+// One sentence ends without a stop; two keep theirs.
 export function githubLine(settings: Pick<GetGitHubSettingsResponse, "app" | "repositories">): string {
   const how = settings.app ? "Runs use short-lived tokens from the GitHub App" : "Runs use each runner’s own GH_TOKEN";
   const count = githubWarnings(settings);
@@ -175,12 +157,10 @@ export function githubLine(settings: Pick<GetGitHubSettingsResponse, "app" | "re
   return `${how}. ${count} ${count === 1 ? "repository needs" : "repositories need"} a look.`;
 }
 
-// linearLine says where Linear jobs come from, or that they don't.
 export function linearLine(linear: Pick<GetLinearSettingsResponse, "enabled">): string {
   return linear.enabled ? "Issues assigned to the Jidoka app start jobs" : "Off. Jobs start from the web app, the API and schedules.";
 }
 
-// routingNote says how an issue finds its repository, given what is mapped.
 export function routingNote(kind: "projects" | "teams", { projects, teams }: { projects: LinearProjectRoute[]; teams: LinearTeamRoute[] }): string {
   if (kind === "projects") {
     return teams.length ? "An issue works in its project’s repository. Project mappings take precedence over team mappings." : "An issue works in its project’s repository. Issues from other projects are ignored.";

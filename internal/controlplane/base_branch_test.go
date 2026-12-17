@@ -13,13 +13,11 @@ func TestCreateJobBaseBranchValidationAndPersistence(t *testing.T) {
 	f := newFixture(t)
 	f.connect(t)
 
-	// An omitted base_branch keeps the default behavior: the job has none.
 	defaultJob := f.run(t, "default-base")
 	if defaultJob.BaseBranch != "" {
 		t.Fatalf("defaultJob.BaseBranch = %q, want empty", defaultJob.BaseBranch)
 	}
 
-	// A custom base_branch is persisted, returned in job APIs, and delivered to runners.
 	customReq := promptJob("custom-base")
 	customReq.BaseBranch = "release/1.2"
 	created, err := f.createJob(t, f.token, customReq)
@@ -41,7 +39,6 @@ func TestCreateJobBaseBranchValidationAndPersistence(t *testing.T) {
 		t.Fatalf("stored job = %+v, err = %v", stored, err)
 	}
 
-	// Runner poll receives BaseBranch on RunRequest.
 	advance(t, f.server.engine, defaultJob.Id, customJob.Id)
 	// Cancel defaultJob so customJob is claimed first.
 	if _, err := f.cancelJob(t, defaultJob.Id, f.token); err != nil {
@@ -52,7 +49,6 @@ func TestCreateJobBaseBranchValidationAndPersistence(t *testing.T) {
 		t.Fatalf("assigned = {JobID:%q BaseBranch:%q}, want {%q %q}", assigned.JobID, assigned.BaseBranch, customJob.Id, "release/1.2")
 	}
 
-	// Invalid base_branch values are INVALID_ARGUMENT.
 	for _, bad := range []string{"-bad", "a..b", "has space", " leading", "ctrl\nchar", "foo.lock", "HEAD", "@"} {
 		req := promptJob("bad-" + bad)
 		req.BaseBranch = bad
@@ -66,14 +62,12 @@ func TestAutomationsAPIBaseBranch(t *testing.T) {
 	f := newFixture(t)
 	f.connect(t)
 
-	// Invalid base_branch rejected on create.
 	invalid := automationSpec("Run check")
 	invalid.BaseBranch = "-invalid"
 	if _, err := f.createAutomation(t, "bad-auto", invalid); codeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("create invalid base_branch: err = %v, want INVALID_ARGUMENT", err)
 	}
 
-	// Create DB-backed automation with base_branch.
 	staging := automationSpec("Audit staging")
 	staging.BaseBranch = "staging"
 	created, err := f.createAutomation(t, "staging-audit", staging)
@@ -81,7 +75,6 @@ func TestAutomationsAPIBaseBranch(t *testing.T) {
 		t.Fatalf("create automation = %v, err = %v", created, err)
 	}
 
-	// Update automation base_branch.
 	release := automationSpec("Audit release")
 	release.BaseBranch = "release/2.0"
 	updated, err := f.updateAutomation(t, "staging-audit", release)
@@ -89,12 +82,10 @@ func TestAutomationsAPIBaseBranch(t *testing.T) {
 		t.Fatalf("update automation = %v, err = %v", updated, err)
 	}
 
-	// List automations includes base_branch.
 	if listed := f.automations(t); len(listed) != 1 || listed[0].Spec.BaseBranch != "release/2.0" {
 		t.Fatalf("list automations = %v", listed)
 	}
 
-	// Running automation inherits its saved base_branch.
 	first, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "staging-audit"})
 	if err != nil || !first.Created || first.Job.BaseBranch != "release/2.0" {
 		t.Fatalf("run automation = %v, err = %v", first, err)
@@ -105,13 +96,11 @@ func TestAutomationsAPIBaseBranch(t *testing.T) {
 		t.Fatalf("cancel: %v", err)
 	}
 
-	// Invalid override is INVALID_ARGUMENT.
 	bad := "a..b"
 	if _, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "staging-audit", BaseBranch: &bad}); codeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("invalid override: err = %v, want INVALID_ARGUMENT", err)
 	}
 
-	// Valid override replaces base_branch for this run only.
 	develop := "develop"
 	override, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "staging-audit", BaseBranch: &develop})
 	if err != nil || !override.Created || override.Job.BaseBranch != "develop" {

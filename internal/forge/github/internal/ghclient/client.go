@@ -92,8 +92,6 @@ func (c *Client) WithToken(token func(ctx context.Context, repository string) (s
 	return c
 }
 
-// environment is the process's own, with GH_TOKEN replaced by a token for
-// repository when the client has a token source.
 func (c *Client) environment(ctx context.Context, repository string) ([]string, error) {
 	c.mu.RLock()
 	tokenFn := c.token
@@ -123,14 +121,12 @@ func (b *limitedBuffer) Write(p []byte) (int, error) {
 	return b.Buffer.Write(p)
 }
 
-// run runs gh with the client's timeout, which suits an API call.
 func (c *Client) run(ctx context.Context, repository, operation string, input []byte, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 	return c.runUntil(ctx, repository, operation, input, args...)
 }
 
-// runUntil runs gh until it exits or ctx ends.
 func (c *Client) runUntil(ctx context.Context, repository, operation string, input []byte, args ...string) ([]byte, error) {
 	sem := c.sem
 	if sem == nil {
@@ -212,14 +208,12 @@ func validRepository(repository string) error {
 	return nil
 }
 
-// IsNotFound reports whether GitHub said the thing does not exist.
 func IsNotFound(err error) bool {
 	var failure *Error
 	return errors.As(err, &failure) && failure.Kind == ErrorCommand && strings.Contains(strings.ToLower(failure.Detail), "http 404")
 }
 
-// HTTPStatus extracts an HTTP status code reported by gh (such as "HTTP 404"),
-// or 0 when the error does not carry one.
+// HTTPStatus is 0 when err carries no HTTP status, which gh prints as "HTTP 404".
 func HTTPStatus(err error) int {
 	if err == nil {
 		return 0
@@ -240,7 +234,6 @@ func HTTPStatus(err error) int {
 	return code
 }
 
-// IsRateLimit reports whether err indicates a GitHub rate limit.
 func IsRateLimit(err error) bool {
 	if err == nil {
 		return false
@@ -252,9 +245,8 @@ func IsRateLimit(err error) bool {
 	return hasRateLimitMessage(strings.ToLower(err.Error()))
 }
 
-// IsPermanentClientError reports whether err is a permanent GitHub 4xx client
-// error that will not succeed on retry. Rate limits (429 and 403 rate limits),
-// timeouts (408) and authentication failures (401) are treated as retryable.
+// Rate limits, timeouts (408) and authentication failures (401) may succeed on
+// retry, so none of them is permanent.
 func IsPermanentClientError(err error) bool {
 	if err == nil || IsRateLimit(err) {
 		return false
@@ -270,9 +262,7 @@ func IsPermanentClientError(err error) bool {
 		status != http.StatusTooManyRequests
 }
 
-// IsTransient reports whether err is a temporary failure (timeout, rate limit,
-// authentication error, GitHub 5xx, or network failure) that may succeed on
-// retry rather than a refusal from GitHub.
+// An authentication failure counts as transient.
 func IsTransient(err error) bool {
 	if err == nil {
 		return false
@@ -326,12 +316,12 @@ type Issue struct {
 	PullRequest json.RawMessage `json:"pull_request"`
 }
 
-// IsPR reports whether the number belongs to a PR. GitHub lists PRs as issues.
+// GitHub lists PRs as issues.
 func (i Issue) IsPR() bool { return len(i.PullRequest) > 0 && string(i.PullRequest) != "null" }
 
-// REST sends one request to the REST API about repository: endpoint is below
-// the API root, body goes on stdin as JSON when it is not nil, and the answer
-// is decoded into out when out is not nil.
+// REST sends one request about repository: endpoint is below the API root, body
+// goes on stdin as JSON when it is not nil, and the answer is decoded into out
+// when out is not nil.
 func (c *Client) REST(ctx context.Context, repository, operation, method, endpoint string, body, out any) error {
 	if err := validRepository(repository); err != nil {
 		return err
@@ -352,29 +342,24 @@ func (c *Client) REST(ctx context.Context, repository, operation, method, endpoi
 	return decode(operation, output, out)
 }
 
-// Issue reads the title and text of an issue.
 func (c *Client) Issue(ctx context.Context, repository string, number int) (Issue, error) {
 	var issue Issue
 	err := c.REST(ctx, repository, "read issue", http.MethodGet, fmt.Sprintf("repos/%s/issues/%d", repository, number), nil, &issue)
 	return issue, err
 }
 
-// PostComment adds a comment to an issue or PR.
 func (c *Client) PostComment(ctx context.Context, repository string, number int, body string) error {
 	return c.REST(ctx, repository, "post comment", http.MethodPost, fmt.Sprintf("repos/%s/issues/%d/comments", repository, number), map[string]string{"body": body}, nil)
 }
 
-// AddLabel adds a label to an issue or PR.
 func (c *Client) AddLabel(ctx context.Context, repository string, number int, label string) error {
 	return c.REST(ctx, repository, "add label", http.MethodPost, fmt.Sprintf("repos/%s/issues/%d/labels", repository, number), map[string][]string{"labels": {label}}, nil)
 }
 
-// RemoveLabel removes a label from an issue or PR.
 func (c *Client) RemoveLabel(ctx context.Context, repository string, number int, label string) error {
 	return c.REST(ctx, repository, "remove label", http.MethodDelete, fmt.Sprintf("repos/%s/issues/%d/labels/%s", repository, number, url.PathEscape(label)), nil, nil)
 }
 
-// PRRef is the PR found for a branch.
 type PRRef struct {
 	Number int
 	State  string
@@ -383,7 +368,7 @@ type PRRef struct {
 	ClosedAt  time.Time
 	CreatedAt time.Time
 	UpdatedAt time.Time
-	// MergeSHA is the commit SHA landed on the base branch when State is StateMerged.
+	// MergeSHA is set only when State is StateMerged.
 	MergeSHA string
 }
 
@@ -440,7 +425,6 @@ func (c *Client) FindPR(ctx context.Context, repository, branch string) (*PRRef,
 	return found, nil
 }
 
-// PullRequest is one pull request as gh pr view reports it.
 type PullRequest struct {
 	Number           int    `json:"number"`
 	URL              string `json:"url"`
@@ -449,8 +433,6 @@ type PullRequest struct {
 	HeadRefOid       string `json:"headRefOid"`
 }
 
-// PullRequest reads a pull request's state, whether its branch is behind and
-// its head commit.
 func (c *Client) PullRequest(ctx context.Context, repository string, number int) (PullRequest, error) {
 	var pr PullRequest
 	if err := validRepository(repository); err != nil {
@@ -463,16 +445,13 @@ func (c *Client) PullRequest(ctx context.Context, repository string, number int)
 	return pr, decode("read pull request", output, &pr)
 }
 
-// Check is one check on a pull request's head commit. Bucket is pass, fail,
-// pending, skipping or cancel.
+// Bucket is pass, fail, pending, skipping or cancel.
 type Check struct {
 	Name   string `json:"name"`
 	Bucket string `json:"bucket"`
 	Link   string `json:"link"`
 }
 
-// Checks lists the checks on a pull request's head commit. A pull request
-// with none has an empty list.
 func (c *Client) Checks(ctx context.Context, repository string, number int) ([]Check, error) {
 	return c.checks(ctx, repository, number)
 }
@@ -579,8 +558,7 @@ func (c *Client) ClosePR(ctx context.Context, repository string, number int) err
 	return err
 }
 
-// escapeBranch escapes each part of a branch name for a path, keeping its
-// slashes.
+// escapeBranch keeps the slashes of a branch name.
 func escapeBranch(name string) string {
 	parts := strings.Split(name, "/")
 	for i, part := range parts {
@@ -634,7 +612,6 @@ func (c *Client) mergeMethod(ctx context.Context, repository string) string {
 	return fallback
 }
 
-// UpdateBranch brings a pull request's branch up to date with its base.
 func (c *Client) UpdateBranch(ctx context.Context, repository string, number int) error {
 	if err := validRepository(repository); err != nil {
 		return err
@@ -643,7 +620,6 @@ func (c *Client) UpdateBranch(ctx context.Context, repository string, number int
 	return err
 }
 
-// Parents lists a commit's parents.
 func (c *Client) Parents(ctx context.Context, repository, sha string) ([]string, error) {
 	if err := validRepository(repository); err != nil {
 		return nil, err
@@ -667,8 +643,7 @@ func (c *Client) Parents(ctx context.Context, repository, sha string) ([]string,
 	return parents, nil
 }
 
-// OnBase reports whether a PR's base branch holds a commit: whether the
-// commit is the branch's head or one of its ancestors.
+// OnBase is also true when sha is the base branch's head.
 func (c *Client) OnBase(ctx context.Context, repository string, number int, sha string) (bool, error) {
 	if err := validRepository(repository); err != nil {
 		return false, err
@@ -700,8 +675,7 @@ func (c *Client) OnBase(ctx context.Context, repository string, number int, sha 
 	return *comparison.AheadBy == 0, nil
 }
 
-// PullDiff is a pull request's change against its base as a unified diff.
-// GitHub refuses a diff too large to send, so it is never truncated.
+// GitHub refuses a diff too large to send, so PullDiff never truncates one.
 func (c *Client) PullDiff(ctx context.Context, repository string, number int) (string, error) {
 	if err := validRepository(repository); err != nil {
 		return "", err
@@ -710,15 +684,14 @@ func (c *Client) PullDiff(ctx context.Context, repository string, number int) (s
 	return string(output), err
 }
 
-// Review is one submitted review of a PR.
 type Review struct {
 	Login       string
 	Bot         bool
 	SubmittedAt time.Time
 }
 
-// Reviews lists a PR's submitted reviews, oldest first. Pending reviews,
-// which only their author can see, are left out.
+// Reviews are oldest first. Pending reviews, which only their author can see, are
+// left out.
 func (c *Client) Reviews(ctx context.Context, repository string, number int) ([]Review, error) {
 	var pages [][]struct {
 		User        *account   `json:"user"`
@@ -742,8 +715,7 @@ func (c *Client) Reviews(ctx context.Context, repository string, number int) ([]
 	return reviews, nil
 }
 
-// TokenScopes returns the classic token scopes reported by GitHub. Fine-grained
-// tokens do not report scopes.
+// Fine-grained tokens do not report scopes.
 func (c *Client) TokenScopes(ctx context.Context) ([]string, error) {
 	output, err := c.run(ctx, "", "read token scopes", nil, "api", "--method", "GET", "--include", "user")
 	if err != nil {
@@ -765,14 +737,13 @@ func (c *Client) TokenScopes(ctx context.Context) ([]string, error) {
 	return scopes, nil
 }
 
-// User reads the account that has login now. The caller checks the login.
+// The caller checks the login.
 func (c *Client) User(ctx context.Context, login string) (forge.Account, error) {
 	return c.account(ctx, "", "users/"+url.PathEscape(login))
 }
 
-// UserByID reads the account with a numeric ID, under the login it has now.
-// It uses the token for repository, or the process's own when that is empty.
-// The caller checks the ID.
+// UserByID uses the token for repository, or the process's own when that is
+// empty. The caller checks the ID.
 func (c *Client) UserByID(ctx context.Context, repository, id string) (forge.Account, error) {
 	return c.account(ctx, repository, "user/"+url.PathEscape(id))
 }
@@ -840,18 +811,13 @@ func (c *Client) Permission(ctx context.Context, repository, login, etag string)
 	return Permission{Permission: found.Permission, Account: found.User.neutral(), ETag: response.Header.Get("ETag")}, nil
 }
 
-// Access is what a login may do on a repository and whether its default
-// branch is protected.
 type Access struct {
 	DefaultBranch string
 	Protected     bool
-	// Admin is true when the login can change settings, and so get around
-	// branch protection.
+	// An admin can change settings, and so get around branch protection.
 	Admin bool
 }
 
-// RepositoryAccess reads a repository's default branch, whether that branch
-// is protected and whether the login is an admin there.
 func (c *Client) RepositoryAccess(ctx context.Context, repository string) (Access, error) {
 	var access Access
 	if err := validRepository(repository); err != nil {
@@ -888,9 +854,8 @@ func (c *Client) RepositoryAccess(ctx context.Context, repository string) (Acces
 	return access, nil
 }
 
-// Clone clones a repository into directory, quietly. A clone may take far
-// longer than an API call, so only ctx, such as the step's own timeout, ends
-// it.
+// A clone may take far longer than an API call, so only ctx, such as the step's
+// own timeout, ends it.
 func (c *Client) Clone(ctx context.Context, repository, directory string) error {
 	if err := validRepository(repository); err != nil {
 		return err
@@ -899,8 +864,6 @@ func (c *Client) Clone(ctx context.Context, repository, directory string) error 
 	return err
 }
 
-// BranchPR is the pull request on a branch with what the merge step reads:
-// its comments, whether each is minimized, and its labels.
 type BranchPR struct {
 	Number     int    `json:"number"`
 	URL        string `json:"url"`
@@ -915,8 +878,8 @@ type BranchPR struct {
 	} `json:"labels"`
 }
 
-// BranchPR reads the pull request gh picks for a branch. It is nil when the
-// branch has none.
+// BranchPR leaves the choice between several pull requests to gh. It is nil when
+// the branch has none.
 func (c *Client) BranchPR(ctx context.Context, repository, branch string) (*BranchPR, error) {
 	if err := validRepository(repository); err != nil {
 		return nil, err
@@ -936,9 +899,8 @@ func (c *Client) BranchPR(ctx context.Context, repository, branch string) (*Bran
 	return &pr, nil
 }
 
-// CreatePR opens a ready-for-review pull request and returns its URL. An
-// empty base targets the repository's default branch. The body goes on
-// stdin, so it never appears in a process list.
+// An empty base targets the repository's default branch. The body goes on stdin,
+// so it never appears in a process list.
 func (c *Client) CreatePR(ctx context.Context, repository, head, base, title, body string) (string, error) {
 	if err := validRepository(repository); err != nil {
 		return "", err
@@ -954,8 +916,7 @@ func (c *Client) CreatePR(ctx context.Context, repository, head, base, title, bo
 	return lastLine(output), nil
 }
 
-// EditPR replaces a pull request's title and body, and its base when base is
-// set.
+// EditPR leaves the base as it is when base is empty.
 func (c *Client) EditPR(ctx context.Context, repository string, number int, base, title, body string) error {
 	if err := validRepository(repository); err != nil {
 		return err
@@ -968,8 +929,8 @@ func (c *Client) EditPR(ctx context.Context, repository string, number int, base
 	return err
 }
 
-// CreateLabel creates a repository label. GitHub answers 422 with the code
-// already_exists in the body gh prints when it exists, which is done.
+// GitHub answers 422 with the code already_exists, in the body gh prints, when
+// the label exists. CreateLabel takes that as done.
 func (c *Client) CreateLabel(ctx context.Context, repository, name, color, description string) error {
 	if err := validRepository(repository); err != nil {
 		return err

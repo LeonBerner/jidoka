@@ -16,13 +16,11 @@ import (
 // names below come from sqlitedb only because it is the package the others
 // alias.
 type (
-	// queries is every statement the store runs, on one engine's database.
 	queries = sqlitedb.Querier
-	// conn is what the generated queries run on: a pool or a transaction.
+	// conn is a pool or a transaction.
 	conn = sqlitedb.DBTX
 )
 
-// bind returns the constructor of the generated queries for engine.
 func bind(engine database.Engine) func(conn) queries {
 	if engine == database.Postgres {
 		return func(c conn) queries { return postgresdb.New(c) }
@@ -30,7 +28,6 @@ func bind(engine database.Engine) func(conn) queries {
 	return func(c conn) queries { return sqlitedb.New(c) }
 }
 
-// stamp is a time as every nullable timestamp column stores it.
 func stamp(at time.Time) sql.NullString {
 	return sql.NullString{String: database.Stamp(at), Valid: true}
 }

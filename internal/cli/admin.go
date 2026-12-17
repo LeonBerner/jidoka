@@ -112,8 +112,7 @@ func newAdminCommand(options *commandOptions) *cobra.Command {
 	return root
 }
 
-// readExportedEvents reads the JSON lines export-events writes. A field it does not know is an
-// error, so nothing in the file is dropped unseen.
+// A field readExportedEvents does not know is an error, so nothing in the file is dropped unseen.
 func readExportedEvents(input io.Reader) ([]jobstore.ExportedEvent, error) {
 	decoder := json.NewDecoder(input)
 	decoder.DisallowUnknownFields()

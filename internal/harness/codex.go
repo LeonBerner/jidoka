@@ -52,8 +52,7 @@ type codexEvent struct {
 
 var codexEvents = map[string]bool{"thread.started": true, "turn.started": true, "turn.completed": true, "turn.failed": true, "item.started": true, "item.updated": true, "item.completed": true, "error": true}
 
-// Format copies Codex's JSON events from r to w as readable lines. Codex
-// reports tokens but not cost, so the usage has no cost.
+// Codex reports tokens but not cost, so the usage has no cost.
 func (Codex) Format(r io.Reader, w io.Writer, cwd string) (*Usage, error) {
 	return formatCodex(r, w, cwd, time.Now)
 }

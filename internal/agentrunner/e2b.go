@@ -56,8 +56,6 @@ func NewE2B(runnerConfig config.Runner) (*E2B, error) {
 	return &E2B{connector: connector, dataDirectory: runnerConfig.DataDirectory}, nil
 }
 
-// KeepsWarmWorkspaces reports whether the runner starts runs from warm
-// workspaces.
 func (e *E2B) KeepsWarmWorkspaces() bool { return e.connector.Warm != nil }
 
 func (e *E2B) Execute(ctx context.Context, request runnerv1.RunRequest) runner.RunResult {

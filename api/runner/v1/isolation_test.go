@@ -48,8 +48,6 @@ func TestALevelCoversItselfAndEveryWeakerLevel(t *testing.T) {
 	}
 }
 
-// A runner that says nothing about its isolation, or names a level this
-// version does not know, is taken to isolate nothing.
 func TestAnUnsaidOrUnknownLevelOnTheWireIsNone(t *testing.T) {
 	type said struct {
 		Isolation Isolation `json:"isolation"`

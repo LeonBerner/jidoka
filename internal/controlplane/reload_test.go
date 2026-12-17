@@ -47,8 +47,7 @@ func writeFile(t *testing.T, path, content string) {
 	}
 }
 
-// reloadConfig is the config.yaml a reloadFixture starts with, one top-level
-// section each.
+// Each entry is one top-level section.
 var reloadConfig = []string{
 	"server:\n  listen: 127.0.0.1:0\n  database: .jidoka/jobs.db\n  factory: factory\n  default_pipeline: default\n  run_timeout: 30m\n",
 	"github:\n  handle: jidoka-bot\n  auto_merge: true\n  repositories:\n    - owner/alpha\n",
@@ -69,7 +68,6 @@ func configYAML(sections ...string) string {
 	return strings.Join(all, "\n")
 }
 
-// writeConfig writes configYAML(sections...) as the fixture's config.yaml.
 func (rf *reloadFixture) writeConfig(t *testing.T, sections ...string) {
 	t.Helper()
 	writeFile(t, rf.configPath, configYAML(sections...))
@@ -149,13 +147,11 @@ func TestReloadAppliesConfigAndFactoryChanges(t *testing.T) {
 	t.Setenv(config.LinearTokenEnv, "lin_test_token")
 	rf := newReloadFixture(t)
 
-	// No-op reload reports no changes and no restart-needed settings.
 	status, res, errMsg := rf.postReload(t, rf.token)
 	if status != http.StatusOK || len(res.Changed) != 0 || len(res.RestartNeeded) != 0 {
 		t.Fatalf("no-op reload = %d %+v err=%q", status, res, errMsg)
 	}
 
-	// Update config.yaml and every part of the factory.
 	rf.writeConfig(t, `server:
   listen: 127.0.0.1:0
   database: .jidoka/jobs.db
@@ -219,7 +215,6 @@ func TestReloadAppliesConfigAndFactoryChanges(t *testing.T) {
 		}
 	}
 
-	// Verify live endpoints serve the reloaded state.
 	if repositories, err := rf.repositories(rf.token); err != nil || !slices.Contains(repositories, "owner/beta") || slices.Contains(repositories, "owner/alpha") {
 		t.Fatalf("repositories = %v, err = %v", repositories, err)
 	}
@@ -242,7 +237,6 @@ func TestReloadAppliesConfigAndFactoryChanges(t *testing.T) {
 		t.Fatalf("linear settings = %v", linear)
 	}
 
-	// Disable Linear and remove the automation & legacy pipeline, then reload again.
 	rf.writeConfig(t, `server:
   listen: 127.0.0.1:0
   database: .jidoka/jobs.db
@@ -408,13 +402,11 @@ func TestReloadNamesRestartRequiredSettingsAndDoesNotApplyThem(t *testing.T) {
 		t.Fatalf("changed = %v, expected reloadable repo addition to still apply", res.Changed)
 	}
 
-	// Restart-only fields kept their startup values on the live server.
 	cur := rf.server.state().config.Server
 	if cur.Listen != origState.Listen || cur.Database != origState.Database || cur.TLSCert != origState.TLSCert || cur.TLSKey != origState.TLSKey {
 		t.Fatalf("restart-only settings were mutated: got %+v, want %+v", cur, origState)
 	}
 
-	// Reloadable repository change took effect.
 	if repositories, err := rf.repositories(rf.token); err != nil || !slices.Contains(repositories, "owner/gamma") {
 		t.Fatalf("repositories = %v, err = %v", repositories, err)
 	}
@@ -463,7 +455,6 @@ func TestReloadKeepsAlreadyQueuedAndRunningJobsOnTheirOriginalJobDefinition(t *t
 		t.Fatal(err)
 	}
 
-	// Now edit config & factory and reload: edit default pipeline + rules.md, delete legacy pipeline, change auto_merge & run_timeout.
 	rf.writeConfig(t, `server:
   listen: 127.0.0.1:0
   database: .jidoka/jobs.db
@@ -487,7 +478,6 @@ func TestReloadKeepsAlreadyQueuedAndRunningJobsOnTheirOriginalJobDefinition(t *t
 		t.Fatalf("reload failed: %d %q", status, errMsg)
 	}
 
-	// Running Job 1 continues heartbeating and completes cleanly.
 	if rf.heartbeat(t, runnerToken, runningReq.RunID) {
 		t.Fatal("the heartbeat of job-1 was answered with a cancel")
 	}
@@ -496,7 +486,6 @@ func TestReloadKeepsAlreadyQueuedAndRunningJobsOnTheirOriginalJobDefinition(t *t
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done."},
 	})
 
-	// Queued Job 2 (whose pipeline "legacy" was deleted) still shows its original steps and claims with its original definition.
 	if names := rf.pipelineStepNames(t, t2.ID); !slices.Equal(names, []string{"legacy-step"}) {
 		t.Fatalf("job-2 steps = %v, want [legacy-step]", names)
 	}
@@ -513,7 +502,6 @@ func TestReloadKeepsAlreadyQueuedAndRunningJobsOnTheirOriginalJobDefinition(t *t
 		t.Fatalf("job-3 did not get the reloaded definition: %+v", req3)
 	}
 
-	// A new job created AFTER reload gets the new definition.
 	t4, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
 		ActsFor: jobs.ActsForOperator,
 		Key:     "job-4", Pipeline: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "New job",
@@ -527,7 +515,6 @@ func TestReloadKeepsAlreadyQueuedAndRunningJobsOnTheirOriginalJobDefinition(t *t
 		t.Fatalf("job-4 did not get reloaded definition: %+v", req4)
 	}
 
-	// A new job requesting the removed "legacy" pipeline is rejected.
 	if _, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
 		ActsFor: jobs.ActsForOperator,
 		Key:     "job-5", Pipeline: "legacy", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Should fail",
@@ -583,7 +570,6 @@ func TestReloadConcurrentReadsAndServeLinearLifecycle(t *testing.T) {
 		}(path)
 	}
 
-	// Toggle Linear on and off while Serve and concurrent readers run.
 	for i := range 3 {
 		if i%2 == 0 {
 			rf.writeConfig(t, `linear:
@@ -700,7 +686,6 @@ func TestReloadCancelledAndRerunQueuedJobUsesReloadedConfig(t *testing.T) {
 			t.Fatalf("rerun: %v", err)
 		}
 
-		// After cancel + rerun, GetJob must reflect the reloaded pipeline steps.
 		if names := rf.pipelineStepNames(t, tk.ID); !slices.Equal(names, []string{"work-v2"}) {
 			t.Fatalf("post-rerun steps = %v, want [work-v2]", names)
 		}
@@ -758,7 +743,6 @@ func TestReloadCancelledAndRerunQueuedJobUsesReloadedConfig(t *testing.T) {
 		}
 		advance(t, rf.server.engine, tk.ID)
 
-		// Runner claims and completes the pre-reload run.
 		firstReq := rf.mustNextRun(t, runnerToken, stepsHello)
 		rf.mustComplete(t, runnerToken, firstReq.RunID, runnerv1.Completion{
 			State:  string(runs.Succeeded),
@@ -770,7 +754,6 @@ func TestReloadCancelledAndRerunQueuedJobUsesReloadedConfig(t *testing.T) {
 			t.Fatalf("reload failed: %d %q", status, errMsg)
 		}
 
-		// Reply on the finished job to start a new post-reload run.
 		if _, err := rf.store.Reply(t.Context(), tk.ID, "alice", "", []jobs.Comment{{Body: "Try again."}}); err != nil {
 			t.Fatal(err)
 		}
@@ -800,7 +783,6 @@ func TestReloadGetJobWaitingForHonorsTheFactoryTheRunWasQueuedWith(t *testing.T)
 		t.Fatalf("initial reload failed: %d %q", status, errMsg)
 	}
 
-	// Register an online probed runner that only has claude (no codex).
 	claudeOnly := runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness, "claude"}, Probed: true}
 	if run := rf.nextRun(t, runnerToken, claudeOnly); run != nil {
 		t.Fatalf("run = %+v, want none", run)
@@ -811,7 +793,6 @@ func TestReloadGetJobWaitingForHonorsTheFactoryTheRunWasQueuedWith(t *testing.T)
 		return lacking(rf.jobDetail(t, id)).GetHarnesses()
 	}
 
-	// Queue three jobs before reload.
 	tReview, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
 		ActsFor: jobs.ActsForOperator,
 		Key:     "wf-review", Pipeline: "review", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Review",
@@ -856,7 +837,6 @@ func TestReloadGetJobWaitingForHonorsTheFactoryTheRunWasQueuedWith(t *testing.T)
 		t.Fatalf("queued default waiting_for = %v, want empty", got)
 	}
 
-	// The claude-only runner is given the default job queued before the reload (and not review or legacy).
 	if given := rf.mustNextRun(t, runnerToken, claudeOnly); given.JobID != tDefault.ID {
 		t.Fatalf("given %s, want %s", given.JobID, tDefault.ID)
 	}
@@ -864,7 +844,6 @@ func TestReloadGetJobWaitingForHonorsTheFactoryTheRunWasQueuedWith(t *testing.T)
 		t.Fatalf("given %+v while only jobs queued for codex remain", run)
 	}
 
-	// A new post-reload default job uses the reloaded factory (needs codex).
 	tNewDefault, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
 		ActsFor: jobs.ActsForOperator,
 		Key:     "wf-new-default", Pipeline: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "New default",
@@ -904,7 +883,6 @@ func TestReloadDetectsRunsOnChanges(t *testing.T) {
 		t.Fatalf("initial reload = %d %+v err=%q", status, res, errMsg)
 	}
 
-	// Change only runs_on on both the pipeline and the file automation.
 	writeFile(t, pipelinePath, "description: Default v1.\nruns_on:\n  - macos\nsteps:\n  - name: work\n    run: echo old-step\n")
 	writeFile(t, autoPath, "---\nschedule: \"0 9 * * *\"\ntimezone: UTC\nrepo: owner/alpha\npipeline: default\nruns_on:\n  - gpu\n  - vpc\n---\nRun nightly checks.\n")
 
@@ -925,7 +903,6 @@ func TestReloadDetectsRunsOnChanges(t *testing.T) {
 		t.Fatalf("automations = %v", automations)
 	}
 
-	// Reloading again with identical runs_on reports no changes.
 	status, res, errMsg = rf.postReload(t, rf.token)
 	if status != http.StatusOK || len(res.Changed) != 0 {
 		t.Fatalf("no-op reload after runs_on update = %d %+v err=%q", status, res, errMsg)
@@ -944,13 +921,11 @@ func TestReloadDetectsPipelineInputsAndAutomationVarsChanges(t *testing.T) {
 		t.Fatalf("initial reload = %d %+v err=%q", status, res, errMsg)
 	}
 
-	// No-op reload with identical inputs/vars reports no changes.
 	status, res, errMsg = rf.postReload(t, rf.token)
 	if status != http.StatusOK || len(res.Changed) != 0 {
 		t.Fatalf("no-op reload = %d %+v err=%q", status, res, errMsg)
 	}
 
-	// Updating only pipeline input default and automation vars triggers pipeline & automation updated diffs.
 	writeFile(t, deployPath, "description: Deploy.\ninputs:\n  env:\n    description: Target env\n    default: prod\nsteps:\n  - name: deploy\n    run: echo deploy\n")
 	writeFile(t, autoPath, "---\nschedule: \"0 9 * * *\"\ntimezone: UTC\nrepo: owner/alpha\npipeline: deploy\nvars:\n  env: prod\n---\nDeploy nightly.\n")
 	status, res, errMsg = rf.postReload(t, rf.token)
@@ -958,7 +933,6 @@ func TestReloadDetectsPipelineInputsAndAutomationVarsChanges(t *testing.T) {
 		t.Fatalf("updated reload = %d %+v err=%q", status, res, errMsg)
 	}
 
-	// Making default_pipeline declare a required input rejects reload cleanly.
 	defaultPath := filepath.Join(rf.factoryDir, "pipelines", "default.yaml")
 	origDefault, err := os.ReadFile(defaultPath)
 	if err != nil {
@@ -972,9 +946,7 @@ func TestReloadDetectsPipelineInputsAndAutomationVarsChanges(t *testing.T) {
 	}
 }
 
-// Forges reload live: a new Forgejo's repositories become projects and its
-// host gets a forge, and changing its settings or token is reported without
-// showing the token.
+// A changed token is reported without showing it.
 func TestReloadAppliesForges(t *testing.T) {
 	rf := newReloadFixture(t)
 	t.Setenv("FORGEJO_TOKEN", "first-token")

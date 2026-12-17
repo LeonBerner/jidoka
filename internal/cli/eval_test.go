@@ -162,7 +162,6 @@ func TestAWaitEndsOnAFailureItCannotWaitOut(t *testing.T) {
 	}
 }
 
-// evalLook is what the control plane answers to one GetEval.
 type evalLook func(context.Context) (*jidokav1.GetEvalResponse, error)
 
 func evalWith(state jidokav1.JobState) *jidokav1.GetEvalResponse {

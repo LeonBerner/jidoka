@@ -5,9 +5,7 @@ import { jobHref, navHref, navigation, settingsHref } from "./routes";
 import { openSettingsPages } from "./settings";
 import { shortcutKeys } from "./shortcuts";
 
-// The command palette's commands, as data. Every command goes somewhere
-// (href); none of them decides a gate. group names the heading it sits under;
-// keys is its keyboard shortcut, if it has one.
+// Every command goes somewhere (href); none of them decides a gate.
 
 export type PaletteCommand = {
   id: string;
@@ -20,13 +18,11 @@ export type PaletteCommand = {
   job?: boolean;
 };
 
-// jobResultLimit caps the jobs a search lists, so pages and gates stay in view.
+// Capped, so pages and gates stay in view.
 export const jobResultLimit = 8;
 
 const jobIDPattern = /^j_[\w-]+$/;
 
-// paletteCommands is every command the palette can run for this person, before
-// any search. inbox is the inbox's items; jobs, the jobs to search.
 export function paletteCommands({ role = UserRole.ADMIN, inbox = [], jobs = [], apple }: { role?: UserRole; inbox?: InboxItem[]; jobs?: Job[]; apple?: boolean } = {}): PaletteCommand[] {
   // A gate opens its job, where the gate panel shows the question, the details
   // and the reason before anyone approves or denies it.
@@ -45,10 +41,8 @@ export function paletteCommands({ role = UserRole.ADMIN, inbox = [], jobs = [], 
   return [...gates, ...actions, ...pages, ...settings, ...found];
 }
 
-// filterCommands is what a search shows: every command whose words hold each
-// word of the query, in group order, the best match first in each group. With
-// no query it lists all but the jobs. A query shaped like a job ID that no
-// listed job has still offers to open that job.
+// The best match comes first in each group. With no query it lists all but the jobs.
+// A query shaped like a job ID that no listed job has still offers to open that job.
 export function filterCommands(commands: PaletteCommand[], query = ""): PaletteCommand[] {
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!terms.length) return commands.filter(command => !command.job);

@@ -12,8 +12,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 )
 
-// newRemote is a bare repository with one commit on main and one on
-// jidoka/j_1.
 func newRemote(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()

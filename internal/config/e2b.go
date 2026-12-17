@@ -33,7 +33,6 @@ type E2B struct {
 	AllowedHosts []string `yaml:"allowed_hosts"`
 }
 
-// WithDefaults returns a copy of e with E2B's own URLs where none are set.
 func (e E2B) WithDefaults() E2B {
 	e.Template = strings.TrimSpace(e.Template)
 	e.APIURL = strings.TrimSuffix(strings.TrimSpace(e.APIURL), "/")
@@ -47,8 +46,6 @@ func (e E2B) WithDefaults() E2B {
 	return e
 }
 
-// Validate checks the template, that both URLs are https, or http only on
-// this machine, and that every allowed host is a host name.
 func (e E2B) Validate() error {
 	if e.Template == "" {
 		return errors.New("e2b: template is required")

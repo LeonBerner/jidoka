@@ -2,9 +2,7 @@ import { useId, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Figure, type FigureName } from "@/components/ui/figure";
 
-// EmptyState fills a list with nothing in it yet: what belongs here, then the
-// one action that fills it. figure names a Hairline figure from figure.tsx;
-// it heads the state, centred over the words, with its read-out under it.
+// title says what belongs here, and action is the one thing that fills it.
 // children may hold several blocks, such as a sentence and a snippet to copy.
 export function EmptyState({ title, figure, action, className, children }: {
   title: string;

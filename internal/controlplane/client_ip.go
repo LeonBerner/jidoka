@@ -113,7 +113,7 @@ func (s *Server) origin(r *http.Request) (client, peer string) {
 	return addrText(clientAddr), addrText(peerAddr)
 }
 
-// clientIP is the address of the person who sent r, "" when it is unknown.
+// clientIP is "" when the address is unknown.
 func (s *Server) clientIP(r *http.Request) string {
 	client, _ := s.origin(r)
 	return client
@@ -156,7 +156,6 @@ func TrustedProxyWarnings(proxies config.Proxies, own []net.Addr, gateways []net
 	return warnings
 }
 
-// ownAddressIn returns an address of this machine that proxy holds.
 func gatewayIn(proxy netip.Prefix, gateways []netip.Addr) (netip.Addr, bool) {
 	for _, gateway := range gateways {
 		if proxy.Contains(gateway) {
@@ -198,16 +197,14 @@ func ownAddressIn(proxy netip.Prefix, own []net.Addr) (netip.Addr, bool) {
 	return proxy.Addr(), proxy.Addr().IsLoopback()
 }
 
-// retryAfter is the Retry-After of a refused attempt to sign in: by then the
-// client has earned back an attempt.
+// By retryAfter the client has earned back an attempt.
 var retryAfter = strconv.Itoa(int(identity.SignInInterval.Seconds()))
 
-// errTooManyAttempts refuses an attempt to sign in over the limit of its address.
 var errTooManyAttempts = errors.New("too many attempts; try again shortly")
 
-// allowSignIn counts an attempt to sign in from the caller of r and returns
-// errTooManyAttempts when the caller's address has made too many. Identity
-// counts in the database, so the limit holds across every process.
+// allowSignIn returns errTooManyAttempts when the caller's address has made
+// too many. Identity counts in the database, so the limit holds across every
+// process.
 func (s *Server) allowSignIn(ctx context.Context, r *http.Request) error {
 	allowed, err := s.identity.AllowSignIn(ctx, s.clientIP(r))
 	if err != nil {
@@ -219,7 +216,6 @@ func (s *Server) allowSignIn(ctx context.Context, r *http.Request) error {
 	return nil
 }
 
-// writeSignInRefusal writes the response to a request that allowSignIn refused.
 func (s *Server) writeSignInRefusal(w http.ResponseWriter, r *http.Request, err error) {
 	if !errors.Is(err, errTooManyAttempts) {
 		writeError(w, http.StatusInternalServerError, s.internal(r.URL.Path, err))

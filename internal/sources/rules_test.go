@@ -53,10 +53,8 @@ func TestAPipelineLabelChoosesThePipeline(t *testing.T) {
 	}
 }
 
-// The Poller runs the pipeline a label chooses, with its inputs' defaults. An issue whose label
-// chooses one it cannot run starts nothing and is told why once each time it is handed over;
-// an issue someone not allowed handed over, or whose job started, is told nothing. A fixed
-// label, or a reload that adds the pipeline, starts the job on a later poll.
+// The Poller tells an issue why its label starts nothing once each time it is handed over, and
+// tells nothing to one someone not allowed handed over.
 func TestThePollerRunsTheLabelledPipelineOrSaysOnceWhyNot(t *testing.T) {
 	p := newFakePolling(t)
 	region := "us-east-1"

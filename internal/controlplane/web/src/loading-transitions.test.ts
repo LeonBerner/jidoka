@@ -26,7 +26,6 @@ test("App boot renders a layout-matched shell skeleton instead of a blank screen
 
   await openApp("#/jobs");
 
-  // Before the sign-in check resolves, boot shell skeleton renders instead of null.
   const booting = () => document.querySelector('[role="status"][aria-busy="true"]');
   await eventually(() => expect(booting()?.textContent || "").toMatch(/Loading Jidoka/));
   expect(document.querySelector('[data-slot="brand"]'), "the shell's mark shows while booting").toBeTruthy();
@@ -113,7 +112,6 @@ test("Jobs holds the list's shape on a cold load, and keeps its rows while it as
 
   await render(React.createElement(JobsPage, { runners: [] }));
 
-  // A cold load holds the views, the filters and rows in their places.
   expect(document.querySelector("[data-jobs-skeleton][role='status'][aria-busy='true']")).toBeTruthy();
   expect(document.querySelectorAll("[data-jobs-skeleton] [data-skeleton-row]").length).toBe(6);
 
@@ -122,7 +120,6 @@ test("Jobs holds the list's shape on a cold load, and keeps its rows while it as
   await eventually(() => expect(document.querySelectorAll("[data-job-row]").length).toBe(2));
   expect(document.querySelector("[data-jobs-skeleton]")).toBe(null);
 
-  // Asking for older jobs keeps the rows on screen until they come.
   await click(buttonNamed("Show older jobs"));
   await eventually(() => expect(pending.map(({ asked }) => asked.doneLimit)).toStrictEqual([100]));
   expect(document.querySelectorAll("[data-job-row]").length, "the rows stay while older jobs load").toBe(2);
@@ -141,12 +138,12 @@ test("Job detail and step log render layout-matched skeletons during cold loads"
 
   await render(React.createElement(JobPage, { jobID: "j_99" }));
 
-  // Cold load of job detail shows skeleton instead of bare Loading job.
   expect(document.querySelector("[data-job-skeleton][role='status'][aria-busy='true']")).toBeTruthy();
   expect(query("[data-job-skeleton] [data-slot=skeleton]").getAttribute("aria-hidden")).toBe("true");
   expect(document.querySelectorAll("[data-job-skeleton] [data-skeleton-step]").length).toBe(4);
 
-  // Resolve job detail with a running run that has no stages yet -> its planned steps show, and the log holds its place while events load.
+  // The run has no steps yet, so its planned ones show, and the log holds its place
+  // while the events load.
   await act(async () => detail.resolve(c.getJob({
     job: c.job({ id: "j_99", title: "Build skeletons", repository: "owner/repo", pipeline: "default", state: c.JobState.RUNNING, createdBy: "alice", createdAt: now, updatedAt: now }),
     steps: [c.pipelineStep({ name: "checkout" }), c.pipelineStep({ name: "implement" }), c.pipelineStep({ name: "publish" })],
@@ -156,7 +153,6 @@ test("Job detail and step log render layout-matched skeletons during cold loads"
   expect(document.querySelector("[data-job-skeleton]")).toBe(null);
   expect(queryAll("[data-runs] li[data-step]").map(step => [step.dataset.step, step.dataset.state])).toStrictEqual([["checkout", "pending"], ["implement", "pending"], ["publish", "pending"]]);
 
-  // Resolve events -> the running step and its log replace the pending ones.
   await act(async () => events.resolve(c.runEvents({
     events: [c.stepStarted("checkout", now), c.processOutput("cloned\n")],
   })));
@@ -188,8 +184,6 @@ test("Runners and NewJob render layout-matched skeletons and Runners reserves su
   expect(document.querySelector("[data-new-job-skeleton]")).toBe(null);
 });
 
-// automationsApi is the control plane for the Automations screen, where the choices a dialog offers answer when
-// the test lets them, and fail while failOptions is set.
 function automationsApi() {
   const options = { held: deferred<void>(), failing: true };
   const nightlyAudit = c.automation({
@@ -250,7 +244,6 @@ test("Automations renders list skeleton and shows option loading + retryable err
 
   await render(React.createElement(AutomationsPage, { runners: [] }));
 
-  // Cold load renders layout-matched automations skeleton.
   expect(document.querySelector("[data-automations-skeleton][role='status'][aria-busy='true']")).toBeTruthy();
   expect(document.querySelectorAll("[data-automations-skeleton] table [data-skeleton-row]").length).toBe(4);
   expect(document.querySelector("p.page-note[role='status']")).toBe(null);
@@ -259,17 +252,14 @@ test("Automations renders list skeleton and shows option loading + retryable err
   await eventually(() => expect(document.querySelectorAll("tr[data-automation]").length).toBe(1));
   expect(document.querySelector("[data-automations-skeleton]")).toBe(null);
 
-  // Open New automation dialog while options are pending -> shows skeletons + loading status.
   await click(buttonNamed("New automation", query("header")));
   expect(document.querySelector('[role="dialog"] [role="status"]')).toBeTruthy();
   expect(document.querySelectorAll('[role="dialog"] [data-slot="skeleton"]').length).toBe(2);
 
-  // Reject options -> ErrorBanner with Retry renders inside AutomationEditorDialog.
   await act(async () => editorOptions.resolve());
   await eventually(() => expect(document.querySelector('[role="dialog"] [data-slot="error-banner"][role="alert"]')?.textContent || "").toMatch(/repositories unavailable|pipelines unavailable/));
   expect(document.querySelector('[role="dialog"] [role="status"]')).toBe(null);
 
-  // Retry succeeds and populates selects.
   failOptions = false;
   editorOptions = deferred<void>();
   await click(query('[role="dialog"] [data-slot="error-banner"] button'));
@@ -278,8 +268,8 @@ test("Automations renders list skeleton and shows option loading + retryable err
   expect(document.querySelector('[role="dialog"] [data-slot="error-banner"]')).toBe(null);
   await click(query('[role="dialog"] button[aria-label="Close"]'));
 
-  // Open RunAutomationDialog while the choices are asked for again and fail: it starts from the cached
-  // choices, with no loading status, and surfaces loadError (not dropped), and retries cleanly.
+  // The choices are asked for again and fail: the dialog starts from the cached
+  // ones, with no loading status, and still shows the error.
   failOptions = true;
   editorOptions = deferred<void>();
   await click(query('button[aria-label="Run nightly-audit"]'));
@@ -307,7 +297,6 @@ test("Settings Account and Team show skeletons on cold load, preserve cached dat
     .on(IdentityService.method.getAuthStatus, () => c.authStatus({ authenticated: signedIn }))
     .on(IdentityService.method.signIn, () => { signedIn = true; return { tokenName: "boss" }; })
     .on(IdentityService.method.signOut, () => { signedIn = false; return {}; });
-  // Everything else needs someone signed in.
   const whenSignedIn = <I extends DescMessage, O extends DescMessage>(method: DescMethodUnary<I, O>, handler: Handler<I, O>) =>
     api.on(method, (request, call) => (signedIn ? handler(request, call) : connectFailure("unauthenticated", "unauthorized")));
   // The three lists answer only when released, one request at a time.
@@ -330,7 +319,6 @@ test("Settings Account and Team show skeletons on cold load, preserve cached dat
 
   await openApp("#/settings/account");
 
-  // Cold load on My account shows SettingsHead + SessionsSkeleton (no bare Loading sessions).
   await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("My account"));
   expect(document.querySelector("[data-settings-sub]")).toBeTruthy();
   expect(document.querySelector("[data-settings-skeleton][role='status'][aria-busy='true']")).toBeTruthy();
@@ -342,7 +330,6 @@ test("Settings Account and Team show skeletons on cold load, preserve cached dat
   await eventually(() => expect(document.querySelector('table[aria-label="Sessions"]')?.textContent || "").toMatch(/Chrome v1/));
   expect(document.querySelector("[data-settings-skeleton]")).toBe(null);
 
-  // Cold load on Team shows SettingsHead + TeamMembersSkeleton + TeamInvitesSkeleton.
   await navigate("#/settings/team");
   await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("Team"));
   expect(document.querySelector("[data-settings-sub]")).toBeTruthy();
@@ -355,7 +342,7 @@ test("Settings Account and Team show skeletons on cold load, preserve cached dat
   await eventually(() => expect(document.querySelector('tr[data-member="boss"]')?.textContent || "").toMatch(/Boss v1/));
   expect(document.querySelector('tr[data-invite="inv_1"]')).toBeTruthy();
 
-  // Switch back to My account while requests are held: cached sessions render immediately with refresh spinner.
+  // Requests are held, so what shows is what the cache holds.
   sessionAgent = "Chrome v2";
   await navigate("#/settings/account");
   expect(document.querySelector("h1")?.textContent).toBe("My account");
@@ -366,7 +353,6 @@ test("Settings Account and Team show skeletons on cold load, preserve cached dat
   await eventually(() => expect(document.querySelector('table[aria-label="Sessions"]')?.textContent || "").toMatch(/Chrome v2/));
   await eventually(() => expect(document.querySelector("[data-settings-refresh]")).toBe(null));
 
-  // Switch back to Team while requests are held: cached members & invites render immediately with refresh spinner.
   memberName = "Boss v2";
   await navigate("#/settings/team");
   expect(document.querySelector("h1")?.textContent).toBe("Team");
@@ -378,7 +364,7 @@ test("Settings Account and Team show skeletons on cold load, preserve cached dat
   await eventually(() => expect(document.querySelector('tr[data-member="boss"]')?.textContent || "").toMatch(/Boss v2/));
   await eventually(() => expect(document.querySelector("[data-settings-refresh]")).toBe(null));
 
-  // Sign out clears the query cache so Team cold-loads with skeletons on next sign-in.
+  // Signing out clears the query cache, so Team loads cold on the next sign-in.
   await click(query('button[aria-label="Sign out"]'));
   await eventually(() => expect(document.querySelector("#token")).toBeTruthy());
   await setValue(query<HTMLInputElement>("#token"), "good");

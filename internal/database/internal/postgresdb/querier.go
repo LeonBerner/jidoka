@@ -14,8 +14,7 @@ type Querier interface {
 	// argument in the WHERE of an ON CONFLICT clause on SQLite.
 	CreateLease(ctx context.Context, arg CreateLeaseParams) (int64, error)
 	ReleaseLease(ctx context.Context, arg ReleaseLeaseParams) error
-	// Renews a lease for its holder, or gives it to a new holder when it expired by a time. It
-	// changes nothing when another holder has an unexpired lease, or when there is no lease.
+	// Changes nothing when another holder has an unexpired lease, or when there is no lease.
 	TakeLease(ctx context.Context, arg TakeLeaseParams) (int64, error)
 }
 

@@ -4,9 +4,8 @@ export type AndonState = "stopped" | "attention" | "running" | "queued" | "done"
 
 type Andon = { label: string; icon: LucideIcon; spins?: boolean };
 
-// andon is the design system's palette of job states: each a word, an icon
-// that no other state uses, and a token family (--status-<state>, -tint, -fg).
-// running is the one state whose icon moves.
+// Each state has an icon that no other state uses, and a token family
+// (--status-<state>, -tint, -fg).
 export const andon: Record<AndonState, Andon> = {
   stopped: { label: "Failed", icon: OctagonX },
   attention: { label: "Needs you", icon: Hand },

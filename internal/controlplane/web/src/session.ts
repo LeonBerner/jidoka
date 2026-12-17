@@ -14,10 +14,9 @@ const defaultMethods: Pick<GetAuthStatusResponse, "methods"> = { methods: [AuthM
 
 const authStatusKey = createConnectQueryKey({ schema: IdentityService.method.getAuthStatus, cardinality: "finite" });
 
-// endSession is what a sign-out does to the cache: the session read now says
-// nobody is signed in, and everything else it held is forgotten, so the next
-// person never sees what the last one loaded. It is safe to repeat, since
-// several calls can be refused at once.
+// Everything the cache held but the session is forgotten, so the next person never
+// sees what the last one loaded. It is safe to repeat, since several calls can be
+// refused at once.
 export function endSession(client: QueryClient) {
   client.setQueriesData<GetAuthStatusResponse>({ queryKey: authStatusKey }, status => status && { ...status, authenticated: false });
   client.removeQueries({ predicate: query => !matchQuery({ queryKey: authStatusKey }, query) });
@@ -43,7 +42,6 @@ export function useSession() {
     checking: firstAsk(status) || (authenticated && firstAsk(who)),
     me: authenticated ? who.data : undefined,
     methods: status.data?.methods ?? defaultMethods.methods,
-    // Why the control plane refuses the person the proxy in front named, if it does.
     proxyRefusal: status.data?.proxyRefusal ?? "",
     error: errorText(status.error) || errorText(who.error),
     retry,

@@ -19,7 +19,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
-// operatorCallTimeout bounds one call an operator command makes to the control plane.
 var operatorCallTimeout = 30 * time.Second
 
 // ownTokenLifetime is how long a token an operator command makes for itself
@@ -27,15 +26,13 @@ var operatorCallTimeout = 30 * time.Second
 // delete its token leaves nothing that works for long.
 const ownTokenLifetime = 5 * time.Minute
 
-// controlPlane is a running control plane an operator command calls: its URL,
-// the token it calls with, and close, which deletes a token the command made
-// for itself.
+// controlPlane is a running control plane an operator command calls. close
+// deletes a token the command made for itself.
 type controlPlane struct {
 	url, token string
 	close      func()
 }
 
-// authorize sets the token on a request to the control plane.
 func (p controlPlane) authorize(request connect.AnyRequest) {
 	request.Header().Set("Authorization", "Bearer "+p.token)
 }

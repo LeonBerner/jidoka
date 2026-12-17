@@ -19,16 +19,14 @@ import { automationName } from "./home";
 
 const promptId = "home-prompt";
 
-// fieldID is the control an error is about, so a start that cannot go ahead
-// takes focus to the first one to fix.
+// A start that cannot go ahead focuses the first control with an error.
 const fieldID = (key: string) => key === "prompt" ? promptId : `new-job-input-${key.slice("input:".length)}`;
 
 const isSubmitShortcut = (event: KeyboardEvent) => event.key === "Enter" && (event.metaKey || event.ctrlKey);
 
-// ComposerForm starts a job from a prompt, with the repository, pipeline,
-// harness and model beside it, as New job does through the same draft. Save
-// as automation keeps the same fields as an automation, to run again by hand
-// or on a schedule set later.
+// ComposerForm starts a job through the same draft as New job. Save as
+// automation keeps the same fields, to run again by hand or on a schedule set
+// later.
 function ComposerForm({ options }: { options: RunOptions }) {
   const draft = useJobDraft(options);
   const { repo, pipeline, harness, model, prompt, inputs, declaredInputs, onlineHarnesses, errors, pending } = draft;
@@ -139,9 +137,6 @@ function ComposerForm({ options }: { options: RunOptions }) {
   </div>;
 }
 
-// Composer is Home's way to start a job. It holds its shape while the
-// repositories and pipelines load, says so when they fail, and says where a
-// repository is connected when there is none.
 export function Composer({ isAdmin }: { isAdmin: boolean }) {
   const { options, loadError, retrying, retry } = useRunOptions();
   if (!options && loadError) return <ErrorBanner message={loadError} onRetry={retry} retrying={retrying} />;

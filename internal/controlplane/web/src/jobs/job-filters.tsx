@@ -8,9 +8,8 @@ import { facetOptions, facets, hasFilters, type FacetId, type Filters, type Opti
 // The chip draws the select's focus ring, since the select itself is not seen.
 const chipRing = "has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-solid has-focus-visible:outline-(color:--focus-outline-color)";
 
-// FilterChip is one filter: the facet's name, and the value it keeps once one
-// is chosen. It is the browser's own select laid over the chip, so it keeps
-// the platform's keyboard, menu and screen reader behaviour.
+// FilterChip is the browser's own select laid over the chip, so it keeps the
+// platform's keyboard, menu and screen reader behaviour.
 function FilterChip({ id, label, any, options, value, onChange }: { id: FacetId; label: string; any: string; options: Option[]; value: string; onChange: (value: string) => void }) {
   const chosen = options.find(option => option.value === value);
   return <label data-filter={id} data-chosen={value ? "true" : undefined} className={cn(
@@ -29,9 +28,7 @@ function FilterChip({ id, label, any, options, value, onChange }: { id: FacetId;
   </label>;
 }
 
-// JobFilters is the row of filters under the views, one chip for each facet,
-// offering the values the jobs have. A facet no job has a value for cannot be
-// chosen.
+// A facet no job has a value for cannot be chosen.
 export function JobFilters({ jobs, filters, onChange }: { jobs: Job[]; filters: Filters; onChange: (filters: Filters) => void }) {
   return <div data-job-filters role="group" aria-label="Filters" className="flex min-w-0 flex-wrap items-center gap-2 border-b border-border-subtle px-4 py-2">
     {facets.map(({ id, label, any }) => <FilterChip

@@ -290,8 +290,6 @@ func zeroFields(value reflect.Value, path string) []string {
 	return nil
 }
 
-// Every type in this package with a JSON tag goes on the wire, so each must
-// be reachable from a pinned payload.
 func TestEveryWireTypeIsPinned(t *testing.T) {
 	pinned := map[string]bool{}
 	for _, payload := range payloads {

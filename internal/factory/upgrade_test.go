@@ -22,7 +22,6 @@ func TestUnifiedDiff(t *testing.T) {
 		}
 	}
 
-	// Multiple separated hunks.
 	oldText := "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n"
 	newText := "1\nTWO\n3\n4\n5\n6\n7\n8\n9\n10\nELEVEN\n12\n"
 	multi := UnifiedDiff("a", "b", oldText, newText)
@@ -30,13 +29,11 @@ func TestUnifiedDiff(t *testing.T) {
 		t.Fatalf("expected 2 hunks, got %d:\n%s", count, multi)
 	}
 
-	// Trailing newline change only.
 	nlDiff := UnifiedDiff("a", "b", "hello", "hello\n")
 	if !strings.Contains(nlDiff, `\ No newline at end of file`) {
 		t.Fatalf("expected no-newline marker:\n%s", nlDiff)
 	}
 
-	// Empty old text to non-empty new text.
 	added := UnifiedDiff("a", "b", "", "one\ntwo\n")
 	if !strings.Contains(added, "+one\n+two\n") {
 		t.Fatalf("expected added lines:\n%s", added)
@@ -172,7 +169,6 @@ func TestUpgradeUpdatesUneditedCreatesMissingAndSkipsEditedUntilForce(t *testing
 		t.Fatal(err)
 	}
 
-	// Safe upgrade (force == false).
 	result, err := UpgradeAgainst(dir, shippedV2, false)
 	if err != nil {
 		t.Fatal(err)
@@ -200,7 +196,6 @@ func TestUpgradeUpdatesUneditedCreatesMissingAndSkipsEditedUntilForce(t *testing
 		t.Fatalf("agents/publish.md = %+v", e)
 	}
 
-	// Verify file contents and permissions on disk.
 	assertContent := func(rel, want string, wantPerm os.FileMode) {
 		t.Helper()
 		full := filepath.Join(dir, filepath.FromSlash(rel))
@@ -249,7 +244,6 @@ func TestUpgradeUpdatesUneditedCreatesMissingAndSkipsEditedUntilForce(t *testing
 	assertContent("agents/publish.md", "line 1\nv2 publish\nline 3\n", 0o600)
 	assertContent("agents/review.md", "team review\n", 0)
 
-	// Factory is now completely up to date.
 	remaining, err := CheckAgainst(dir, shippedV2)
 	if err != nil || len(remaining) != 0 {
 		t.Fatalf("remaining = %+v, err = %v", remaining, err)
@@ -280,7 +274,6 @@ func TestInitManifestPreservesExistingEntries(t *testing.T) {
 		t.Fatal("InitManifest should not record a file that does not match shipped")
 	}
 
-	// Re-running InitManifest keeps an older recorded hash intact.
 	manifest.Files["a.txt"] = "sha256:older"
 	if err := WriteManifest(dir, manifest); err != nil {
 		t.Fatal(err)

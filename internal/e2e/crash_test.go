@@ -33,11 +33,10 @@ type crashable struct {
 	// role is the --role the process runs, or "" for the default.
 	role    string
 	process *exec.Cmd
-	// exited closes when the process has exited.
-	exited chan struct{}
+	exited  chan struct{}
 }
 
-// startProcess starts a crashable control plane and a runner in this process.
+// startProcess also starts a runner, in this process.
 func startProcess(t *testing.T, chosen options) *crashable {
 	t.Helper()
 	found := prepare(t, chosen)
@@ -54,7 +53,6 @@ func startProcess(t *testing.T, chosen options) *crashable {
 	return c
 }
 
-// startPlaneProcess starts a crashable control plane without a runner.
 func (found outside) startPlaneProcess(t *testing.T, chosen options) *crashable {
 	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
@@ -87,7 +85,6 @@ func (found outside) startPlaneProcess(t *testing.T, chosen options) *crashable 
 	return c
 }
 
-// start starts `jidoka start` and waits until it answers.
 func (c *crashable) start(t *testing.T) {
 	t.Helper()
 	args := []string{"--config", c.configPath, "start"}
@@ -118,7 +115,6 @@ func (c *crashable) start(t *testing.T) {
 	})
 }
 
-// kill kills the control plane with SIGKILL, so it stops wherever it was.
 func (c *crashable) kill(t *testing.T) {
 	t.Helper()
 	if err := c.process.Process.Signal(syscall.SIGKILL); err != nil {
@@ -127,7 +123,6 @@ func (c *crashable) kill(t *testing.T) {
 	<-c.exited
 }
 
-// stop stops the control plane as an operator does, and kills it if it does not.
 func (c *crashable) stop() {
 	select {
 	case <-c.exited:
@@ -143,14 +138,12 @@ func (c *crashable) stop() {
 	}
 }
 
-// restart kills the control plane and starts it again on the same database.
 func (c *crashable) restart(t *testing.T) {
 	t.Helper()
 	c.kill(t)
 	c.start(t)
 }
 
-// events counts a job's events of each type.
 func (c *crashable) events(t *testing.T, jobID string) map[eventsv1.Type]int {
 	t.Helper()
 	records, err := c.store.Events(t.Context(), jobID)

@@ -72,8 +72,8 @@ func newHolderID() string {
 	return "cp_" + hex.EncodeToString(buf)
 }
 
-// runBackgroundWorkers runs all periodic background worker groups until
-// ctx is cancelled and waits for every worker goroutine to return.
+// runBackgroundWorkers returns once ctx is cancelled and every worker
+// goroutine has returned.
 func (s *Server) runBackgroundWorkers(ctx context.Context) {
 	if s.bgWorkers != nil {
 		s.bgWorkers(ctx)
@@ -112,9 +112,8 @@ func (s *Server) runBackgroundWorkers(ctx context.Context) {
 	wg.Wait()
 }
 
-// runLeaderSupervisorWithDrain coordinates the periodic background worker
-// groups behind a database-backed leader lease so overlapping control-plane
-// revisions never run duplicate background loops.
+// A database-backed leader lease keeps overlapping control-plane revisions
+// from running duplicate background loops.
 func (s *Server) runLeaderSupervisorWithDrain(ctx context.Context, drainCtx context.Context) {
 	if s.leases == nil {
 		s.runBackgroundWorkers(ctx)

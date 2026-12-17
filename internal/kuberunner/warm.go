@@ -26,7 +26,6 @@ const (
 	coldFile = "cold"
 )
 
-// podRequest is the request.json of a Pod: the run's, and how it starts.
 type podRequest struct {
 	runnerv1.RunRequest
 	// Opening is the line that says how the run's workspace started.
@@ -120,8 +119,6 @@ func (c Connector) buildWarm(ctx context.Context, request runnerv1.RunRequest, t
 	return c.Warm.push(ctx, c.Config.Image, request.Warm.Key, about, layer)
 }
 
-// export streams the layer that jidoka inside export prints in the setup's
-// container.
 func (c Connector) export(ctx context.Context, pod string) (io.ReadCloser, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	cmd := c.kubectl(ctx, "0", "exec", pod, "-c", "setup", "--", "jidoka", "inside", "export")
@@ -273,7 +270,6 @@ func howStarted(exchange string, request podRequest) (string, runnerv1.WarmOutco
 	return cold.Line(), cold.Outcome
 }
 
-// errWarmImage is a Pod whose node cannot pull the warm workspace's image.
 var errWarmImage = errors.New("the cluster cannot pull its image")
 
 // pullFailed reports whether a container that waits for reason will not get

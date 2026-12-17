@@ -11,7 +11,6 @@ import (
 
 const secondRun = "run_0123456789abcdef01234568"
 
-// logged runs a daemon with a log against a control plane served by server.
 func logged(t *testing.T, server *httptest.Server, slots int, executor Executor) *lockedBuffer {
 	t.Helper()
 	log := &lockedBuffer{}
@@ -35,9 +34,6 @@ func TestDaemonConnectsOverAStream(t *testing.T) {
 	}
 }
 
-// A control plane that answers, but not over a stream, as one behind a proxy
-// that speaks only HTTP/1.1, is reached by long poll, and the daemon says so
-// once.
 func TestDaemonFallsBackToTheLongPollWhereAStreamCannotReach(t *testing.T) {
 	plane := newFakeControlPlane(fixtureRun, secondRun)
 	server := httptest.NewServer(plane.Handler())
@@ -53,8 +49,6 @@ func TestDaemonFallsBackToTheLongPollWhereAStreamCannotReach(t *testing.T) {
 	}
 }
 
-// Once a stream has worked, the control plane holds streams, so a daemon whose
-// stream breaks keeps trying a stream and never falls back.
 func TestDaemonThatStreamedKeepsTryingAStream(t *testing.T) {
 	plane := newFakeControlPlane()
 	server := h2cServer(plane.Handler())

@@ -20,7 +20,6 @@ func (e executorFunc) Execute(ctx context.Context, request runnerv1.RunRequest) 
 	return e(ctx, request)
 }
 
-// tokenFile is a runner token file for a runner config.
 func tokenFile(t *testing.T) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "token")
@@ -88,8 +87,6 @@ func TestTheHelloSaysWhatTheRunnerIs(t *testing.T) {
 	}
 }
 
-// A runner says it keeps warm workspaces when, and only when, runner.yaml
-// gives it a store for them.
 func TestTheHelloSaysWhetherTheRunnerKeepsWarmWorkspaces(t *testing.T) {
 	says := func(name string, executor Executor, runnerConfig config.Runner, want bool) {
 		t.Helper()
@@ -161,8 +158,7 @@ func TestALocalRunnerWarnsWhenStepsCanReadItsCredentials(t *testing.T) {
 	}
 }
 
-// Everything a run reports reaches the control plane, with the tokens and
-// cost of its stages added up.
+// The tokens and cost of the run's stages are added up.
 func TestACompletionCarriesEverythingTheRunReported(t *testing.T) {
 	tokens, cost := int64(7), 0.25
 	result := runner.RunResult{

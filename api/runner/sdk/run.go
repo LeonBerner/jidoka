@@ -53,7 +53,6 @@ type Config struct {
 	Recover func(ctx context.Context, report func(ctx context.Context, completion runnerv1.Completion) error)
 }
 
-// Executor carries out runs.
 type Executor interface {
 	// Execute runs one run and returns how it ended. Cancelling ctx stops it.
 	// While it runs, it appends the run's events to the spool as JSON lines
@@ -85,7 +84,6 @@ const (
 	eventRetryTimeout        = 30 * time.Second
 )
 
-// daemon is one Run: its slots, the link they share and the runs they hold.
 type daemon struct {
 	client            *client
 	hello             runnerv1.Hello
@@ -104,8 +102,7 @@ type daemon struct {
 	// completeTimeout a completion, which can take the control plane longer.
 	callTimeout     time.Duration
 	completeTimeout time.Duration
-	// reconnect is the wait the slots share after an ask for a run failed.
-	reconnect *reconnect
+	reconnect       *reconnect
 	// rejected is set while the control plane rejects the runner's token, so
 	// the slots explain it once rather than on every request.
 	rejected atomic.Bool
@@ -203,7 +200,6 @@ func (d *daemon) serveSlot(ctx context.Context) {
 	}
 }
 
-// stop stops a run the daemon executes, for a Cancel from the control plane.
 // A run that already ended is left alone.
 func (d *daemon) stop(runID string) {
 	d.mu.Lock()
@@ -213,7 +209,6 @@ func (d *daemon) stop(runID string) {
 	}
 }
 
-// track lets stop reach a run until untrack.
 func (d *daemon) track(runID string, stopRun context.CancelFunc) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -239,8 +234,8 @@ func sleep(ctx context.Context, duration time.Duration) {
 	}
 }
 
-// handle runs one request. Reporting outlives ctx, so a stopping runner still
-// tells the control plane what happened.
+// Reporting outlives ctx, so a stopping runner still tells the control plane
+// what happened.
 func (d *daemon) handle(ctx context.Context, request runnerv1.RunRequest) {
 	runContext, stopRun := context.WithCancel(ctx)
 	defer stopRun()

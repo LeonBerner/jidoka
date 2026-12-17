@@ -16,9 +16,8 @@ const (
 	// sharedTunnelLifetime bounds a tunnel through a shared proxy, which does
 	// not know when a run ends.
 	sharedTunnelLifetime = 40 * time.Minute
-	// authorityPath is where a shared proxy shows its certificate.
-	authorityPath = "/authority.pem"
-	maxAuthority  = 64 << 10
+	authorityPath        = "/authority.pem"
+	maxAuthority         = 64 << 10
 )
 
 // NewShared makes a proxy for every run of a cluster at once. It asks for no

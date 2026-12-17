@@ -6,8 +6,6 @@ import (
 	"net/http"
 )
 
-// auditLogger emits single-line structured JSON audit records to the server's
-// log writer (stdout in a container / journald on VMs) using Go stdlib log/slog.
 type auditLogger struct {
 	logger *slog.Logger
 }

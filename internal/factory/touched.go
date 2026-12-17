@@ -29,8 +29,6 @@ func Touched(live, candidate *Factory) []string {
 	return touched
 }
 
-// sharedFilesDiffer reports whether a file every agent may read differs: a
-// prompt, a skill's file or a project overlay's.
 func sharedFilesDiffer(live, candidate *Factory) bool {
 	for _, sources := range []map[string]string{live.Sources, candidate.Sources} {
 		for path := range sources {
@@ -43,10 +41,8 @@ func sharedFilesDiffer(live, candidate *Factory) bool {
 	return false
 }
 
-// stepsTouched reports whether a step of pipeline runs an agent or names a
-// script that differs between live and candidate. Each side is asked which
-// agents and scripts a step uses, since a script either side has can name an
-// agent.
+// Each side is asked which agents and scripts a step uses, since a script
+// either side has can name an agent.
 func stepsTouched(live, candidate *Factory, pipeline Pipeline, shared bool) bool {
 	for _, step := range pipeline.Steps {
 		if shared && len(candidate.stepResolvedAgents(step)) > 0 {
@@ -68,16 +64,12 @@ func stepsTouched(live, candidate *Factory, pipeline Pipeline, shared bool) bool
 	return false
 }
 
-// fileDiffers reports whether a factory file is in only one of live and
-// candidate, or differs between them.
 func fileDiffers(live, candidate *Factory, path string) bool {
 	before, had := live.Sources[path]
 	after, has := candidate.Sources[path]
 	return had != has || before != after
 }
 
-// Equal reports whether two pipelines resolve to the same definition: every
-// field their files set, after extends, and every step.
 func (p Pipeline) Equal(other Pipeline) bool {
 	return p.Name == other.Name &&
 		p.Description == other.Description &&
@@ -139,7 +131,6 @@ func triggersEqual(a, b *runnerv1.Trigger) bool {
 	return a.Pipeline == b.Pipeline && maps.Equal(a.Vars, b.Vars)
 }
 
-// sameValue reports whether two pointers are both nil or point at equal values.
 func sameValue[T comparable](a, b *T) bool {
 	if a == nil || b == nil {
 		return a == b

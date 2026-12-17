@@ -39,7 +39,6 @@ func guardRepo(t *testing.T) string {
 	return repo
 }
 
-// put writes files into repo and stages everything.
 func put(t *testing.T, repo string, files map[string]string) {
 	t.Helper()
 	for path, body := range files {
@@ -57,7 +56,6 @@ func commitFiles(t *testing.T, repo string, files map[string]string) {
 	run(t, repo, "commit", "--quiet", "-m", "Work")
 }
 
-// guardOf is the default guard on repo, with real git.
 func guardOf(repo string, change func(*runnerv1.PushGuard)) *Guard {
 	policy := DefaultPushGuard()
 	if change != nil {
@@ -234,8 +232,6 @@ func TestTheGuardHoldsWhatTheScannerDoesNotPass(t *testing.T) {
 	wantFindings(t, findings(t, guard), "does not pass the scanner (exit status 1), whose output is in the step log")
 }
 
-// pushRepo pushes repo's branch to its origin for real and reports whether it
-// got there.
 func pushRepo(t *testing.T, repo string, change func(*PushOptions)) (pushed bool, control, log string, err error) {
 	t.Helper()
 	control = t.TempDir()

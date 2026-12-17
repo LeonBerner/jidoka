@@ -1,13 +1,9 @@
 import type { LucideIcon } from "lucide-react";
 import { cn, focusRing, pressable } from "@/lib/utils";
 
-// SegmentedControl picks one of a few views or filters, each a pressed or
-// unpressed button in one 32px track. The chosen one is lifted onto the
-// surface in ink and medium weight, so it never rests on colour alone. An
-// option may carry a count, in tabular figures. On a narrow screen the track
-// wraps rather than cut an option off, and each button's hit area reaches
-// the 44px a finger needs. An option marked mono, such as a step name, is
-// set in the code face.
+// The chosen option is lifted onto the surface in medium weight, so it never
+// rests on colour alone. Each button's hit area reaches the 44px a finger
+// needs. An option marked mono, such as a step name, is set in the code face.
 export function SegmentedControl<V extends string | number>({ label, options, value, onChange, className }: {
   label: string;
   options: readonly { value: V; label: string; count?: number; icon?: LucideIcon; mono?: boolean }[];

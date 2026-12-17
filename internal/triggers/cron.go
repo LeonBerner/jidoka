@@ -49,8 +49,8 @@ func names(words []string, start int) map[string]int {
 	return result
 }
 
-// ParseCron parses exactly five cron fields: minute, hour, day of month,
-// month, and day of week. The timezone must be loadable from the IANA database.
+// ParseCron takes exactly five fields: minute, hour, day of month, month, and day of week. The
+// timezone must be loadable from the IANA database.
 func ParseCron(expression, timezone string) (*Cron, error) {
 	if strings.ContainsAny(expression, "\r\n") {
 		return nil, fmt.Errorf("cron schedule must be on one line")

@@ -21,7 +21,6 @@ WHERE id = sqlc.arg(id);
 SELECT * FROM jobs WHERE id = sqlc.arg(id);
 
 -- name: CountPlaces :one
--- How many jobs of a project, named in any case, hold one of its places.
 SELECT COUNT(*) FROM jobs WHERE holds_place = 1 AND LOWER(repo) = LOWER(sqlc.arg(repo));
 
 -- name: ListChildJobs :many
@@ -35,7 +34,6 @@ WHERE repo = sqlc.arg(repo) AND issue_number = CAST(sqlc.arg(issue_number) AS BI
 SELECT * FROM jobs WHERE source = sqlc.arg(source) AND state IN (sqlc.arg(working), sqlc.arg(waiting)) LIMIT 1;
 
 -- name: CountOtherScheduleJobs :one
--- The jobs of a schedule other than one job that are working or waiting.
 SELECT CAST(COUNT(*) AS BIGINT) FROM jobs
 WHERE source = sqlc.arg(source) AND state IN (sqlc.arg(working), sqlc.arg(waiting)) AND id <> sqlc.arg(id);
 
@@ -43,7 +41,6 @@ WHERE source = sqlc.arg(source) AND state IN (sqlc.arg(working), sqlc.arg(waitin
 SELECT * FROM jobs WHERE source = sqlc.arg(source) ORDER BY seq DESC, id DESC LIMIT 1;
 
 -- name: GetActiveNumberJob :one
--- The newest active job whose issue or pull request has a number.
 SELECT * FROM jobs
 WHERE repo = sqlc.arg(repo) AND (issue_number = CAST(sqlc.arg(number) AS BIGINT) OR pr_number = CAST(sqlc.arg(number) AS BIGINT))
   AND state IN (sqlc.arg(working), sqlc.arg(waiting), sqlc.arg(pr_ready))
@@ -110,11 +107,9 @@ VALUES(sqlc.arg(job_id), sqlc.arg(seq), sqlc.arg(type), sqlc.arg(version), sqlc.
 SELECT * FROM job_events WHERE job_id = sqlc.arg(job_id) ORDER BY seq;
 
 -- name: ListJobEventsAfter :many
--- One page of a job's log after a seq, oldest first, for a stream that follows the log.
 SELECT * FROM job_events WHERE job_id = sqlc.arg(job_id) AND seq > sqlc.arg(after) ORDER BY seq LIMIT CAST(sqlc.arg(page) AS BIGINT);
 
 -- name: LastJobEventSeq :one
--- The seq of a job's newest event, or 0 when it has none.
 SELECT CAST(COALESCE(MAX(seq), 0) AS BIGINT) FROM job_events WHERE job_id = sqlc.arg(job_id);
 
 -- name: DeleteJobEvents :exec
@@ -127,14 +122,12 @@ INSERT INTO human_touches(job_id, kind, author, at) VALUES(sqlc.arg(job_id), sql
 DELETE FROM human_touches WHERE job_id = sqlc.arg(job_id);
 
 -- name: ListTrackerJobs :many
--- The jobs of a source that are working or waiting, with the request that made each.
 SELECT j.id, e.source_key
 FROM jobs j JOIN job_entries e ON e.job_id = j.id AND e.kind = sqlc.arg(request) AND e.source_key IS NOT NULL
 WHERE j.source = sqlc.arg(source) AND j.state IN (sqlc.arg(working), sqlc.arg(waiting))
 ORDER BY j.created_at;
 
 -- name: ListSourceOutbox :many
--- The outbox rows of a kind for a source's jobs that are working or waiting, oldest first.
 SELECT o.* FROM outbox o JOIN jobs j ON j.id = o.job_id
 WHERE j.source = sqlc.arg(source) AND o.kind = sqlc.arg(kind) AND j.state IN (sqlc.arg(working), sqlc.arg(waiting))
 ORDER BY o.id;
@@ -154,12 +147,10 @@ INSERT INTO tracker_label_names(scope, label_id, name, named_at) VALUES(sqlc.arg
 ON CONFLICT(scope, label_id) DO UPDATE SET name = excluded.name, named_at = excluded.named_at;
 
 -- name: ListRepos :many
--- Every repository a job was made for, which the dashboard offers as a filter.
 SELECT DISTINCT repo FROM jobs WHERE repo <> '' ORDER BY repo;
 
 -- name: ListJobsMovedSince :many
--- The facts of the jobs that were created, changed, opened a pull request or merged at or
--- after a time, in the order they were made. An empty repo matches all.
+-- An empty repo matches all.
 SELECT id, source, origin, repo, agent, state, created_at, updated_at, pr_opened_at, merged_at, merged_by, first_review_at, pr_state, human_reviews, human_commits, steward_retries, merge_gate_decision, merge_gate_risk, merge_gate_reason
 FROM jobs
 WHERE (created_at >= CAST(sqlc.arg(since) AS TEXT) OR updated_at >= CAST(sqlc.arg(since) AS TEXT)
@@ -168,8 +159,7 @@ WHERE (created_at >= CAST(sqlc.arg(since) AS TEXT) OR updated_at >= CAST(sqlc.ar
 ORDER BY seq;
 
 -- name: ListMergedJobs :many
--- The facts of the jobs whose pull request merged at or after a time, in the order they were
--- made. An empty repo matches all.
+-- An empty repo matches all.
 SELECT id, source, origin, repo, agent, state, created_at, updated_at, pr_opened_at, merged_at, merged_by, first_review_at, pr_state, human_reviews, human_commits, steward_retries, merge_gate_decision, merge_gate_risk, merge_gate_reason
 FROM jobs
 WHERE merged_at >= CAST(sqlc.arg(since) AS TEXT)
@@ -215,8 +205,7 @@ RETURNING *;
 UPDATE outbox SET delivered_at = sqlc.arg(delivered_at), last_error = '' WHERE id = sqlc.arg(id) AND delivered_at IS NULL;
 
 -- name: DropOutbox :exec
--- Ends a row that can never be delivered. It keeps the error that says why. It matches only
--- while the row is still under the worker's claim, as RetryOutbox does.
+-- Matches only while the row is still under the worker's claim, as RetryOutbox does.
 UPDATE outbox SET delivered_at = sqlc.arg(dropped_at), attempts = attempts + 1, last_error = sqlc.arg(last_error)
 WHERE id = sqlc.arg(id) AND delivered_at IS NULL AND next_attempt_at = sqlc.arg(claimed_until);
 
@@ -237,7 +226,6 @@ DELETE FROM outbox WHERE job_id = sqlc.arg(job_id);
 SELECT DISTINCT factory_snapshot FROM jobs WHERE factory_snapshot <> '';
 
 -- name: ListEvals :many
--- The factory snapshots of the newest evals, newest first. An eval is the eval jobs that keep
--- one snapshot, and it is as new as the first of them.
+-- An eval is the eval jobs that keep one snapshot, and it is as new as the first of them.
 SELECT factory_snapshot FROM jobs WHERE factory_snapshot <> ''
 GROUP BY factory_snapshot ORDER BY MIN(created_at) DESC, factory_snapshot DESC LIMIT CAST(sqlc.arg(page) AS BIGINT);

@@ -23,7 +23,6 @@ const (
 	maxOutputPages = 64
 )
 
-// runAPI serves jidoka.v1.RunService.
 type runAPI struct{ server *Server }
 
 func (a runAPI) ListRunEvents(ctx context.Context, request *connect.Request[jidokav1.ListRunEventsRequest]) (*connect.Response[jidokav1.ListRunEventsResponse], error) {
@@ -111,8 +110,8 @@ type outputReader struct {
 	truncated bool
 }
 
-// read takes the text of one page of events. It reports true when the budget is
-// spent and the caller should stop reading.
+// read reports true when the budget is spent and the caller should stop
+// reading.
 func (r *outputReader) read(raw []json.RawMessage) bool {
 	for index, line := range raw {
 		var event runnerv1.RunEvent
@@ -158,7 +157,6 @@ func (r *outputReader) add(text string) {
 	r.steps[len(r.steps)-1].Output += text
 }
 
-// outputText is the text an event printed, or "" for an event that printed none.
 func outputText(event runnerv1.RunEvent) string {
 	switch event.Type {
 	case "process.output":
@@ -188,8 +186,8 @@ func (a runAPI) GetRunPatch(ctx context.Context, request *connect.Request[jidoka
 	return connect.NewResponse(&jidokav1.GetRunPatchResponse{Patch: patch, FileName: patchName(run.JobID)}), nil
 }
 
-// runEventMessage is an event as the contract sends it. The runner sends the
-// bytes of process output as base64 text and says so in the event's encoding.
+// The runner sends the bytes of process output as base64 text and says so in
+// the event's encoding.
 func runEventMessage(event runnerv1.RunEvent) *jidokav1.RunEvent {
 	message := &jidokav1.RunEvent{
 		Sequence: event.Sequence,

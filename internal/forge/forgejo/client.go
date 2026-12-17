@@ -20,13 +20,10 @@ import (
 // MAX_RESPONSE_ITEMS, the most one page holds unless a server sets it lower.
 const pageSize = 50
 
-// maxResponseBytes bounds what Jidoka reads from one answer.
 const maxResponseBytes = 8 << 20
 
-// requestTimeout bounds one request.
 const requestTimeout = time.Minute
 
-// client calls one Forgejo's REST API with one token.
 type client struct {
 	api   string
 	token string
@@ -37,10 +34,8 @@ func newClient(api, token string) *client {
 	return &client{api: strings.TrimRight(api, "/"), token: token, http: &http.Client{Timeout: requestTimeout}}
 }
 
-// apiError is an answer Forgejo gave with a failing status.
 type apiError struct {
-	Status int
-	// Message is Forgejo's own message, when it sent one.
+	Status  int
 	Message string
 }
 
@@ -55,8 +50,8 @@ func (e *apiError) Error() string {
 // itself, which has no message.
 var errConflict = errors.New("the branch conflicts with its base")
 
-// do sends one request below the API root and decodes the answer into out,
-// when out is not nil. Its error has a neutral kind.
+// do decodes the answer into out, when out is not nil. Its error has a neutral
+// kind.
 func (c *client) do(ctx context.Context, method, path string, query url.Values, body, out any) error {
 	answer, err := c.send(ctx, method, path, query, body, "application/json")
 	if err != nil {
@@ -70,8 +65,8 @@ func (c *client) do(ctx context.Context, method, path string, query url.Values, 
 	return nil
 }
 
-// send sends one request below the API root and returns the answer whole. An
-// answer over maxResponseBytes is an error, so no caller reads half of one.
+// An answer over maxResponseBytes is an error, so no caller of send reads half of
+// one.
 func (c *client) send(ctx context.Context, method, path string, query url.Values, body any, accept string) ([]byte, error) {
 	address := c.api + path
 	if len(query) > 0 {
@@ -115,7 +110,6 @@ func (c *client) send(ctx context.Context, method, path string, query url.Values
 	return answer, nil
 }
 
-// classify gives a failing answer its neutral kind.
 func classify(status int, answer []byte) error {
 	var body struct {
 		Message string `json:"message"`
@@ -183,11 +177,9 @@ func cloneQuery(query url.Values) url.Values {
 	return clone
 }
 
-// repoPath is a repository's path below the API root. ParseRepo allows only
-// characters that need no escaping in an owner or name.
+// ParseRepo allows only characters that need no escaping in an owner or name.
 func repoPath(repo forge.RepoRef) string { return "/repos/" + repo.Owner + "/" + repo.Name }
 
-// The parts of Forgejo's answers Jidoka reads.
 type (
 	user struct {
 		ID    int64  `json:"id"`
@@ -321,8 +313,6 @@ func (p pull) state() forge.PRState {
 	}
 }
 
-// fromFork reports whether the pull request's head branch is in another
-// repository.
 func (p pull) fromFork() bool { return p.Head.RepoID != p.Base.RepoID }
 
 // branchPull finds the pull request from branch in the repository itself:

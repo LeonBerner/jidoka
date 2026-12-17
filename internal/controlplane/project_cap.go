@@ -12,9 +12,8 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
-// projectCaps is how many of each project's jobs may run at once: what
-// config.yaml's projects say for the repositories it lists, and what Settings
-// says for those added in the web app.
+// config.yaml's projects decide for the repositories it lists, and Settings
+// for those added in the web app.
 func (s *Server) projectCaps(ctx context.Context) (jobstore.ProjectCaps, error) {
 	cfg := s.state().config
 	caps := jobstore.ProjectCaps{}
@@ -37,8 +36,7 @@ func (s *Server) projectCaps(ctx context.Context) (jobstore.ProjectCaps, error) 
 	return caps, nil
 }
 
-// diffProjectCaps names each project whose cap in config.yaml a reload changes.
-// The next claim reads the new cap.
+// A changed cap counts from the next claim.
 func diffProjectCaps(prev, next map[string]config.Project) []string {
 	capOf := func(projects map[string]config.Project, repository string) string {
 		if limit := projects[repository].MaxRunningJobs; limit != nil {
@@ -57,7 +55,6 @@ func diffProjectCaps(prev, next map[string]config.Project) []string {
 	return changed
 }
 
-// projectCap is a project's cap as the API sends it: unset for none.
 func projectCap(limit *int) *int32 {
 	if limit == nil {
 		return nil

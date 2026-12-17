@@ -13,21 +13,17 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 )
 
-// The reads in this file serve the insights module, which counts what jobs
-// went through across every repository. Each answers about the tables of this
-// store alone and leaves the runs to the store that owns them. A read that
-// takes a time returns what happened at or after it, so a dashboard request
-// reads the days it shows. Repos and a ledger with no start read all of
-// history, as they always did.
+// These reads serve the insights module, and answer about the tables of this
+// store alone. A read that takes a time returns what happened at or after it,
+// so a dashboard request reads only the days it shows.
 
-// Facts is what the insights module counts about a job: where it came from,
-// how far it got and how much help it needed. It leaves out the job's text.
+// Facts is what the insights module counts about a job. It leaves out the
+// job's text.
 type Facts struct {
 	ID string
 	// Origin is where the job came from, such as web or linear.
-	Origin string
-	Repo   string
-	// Pipeline is the name of the job's pipeline.
+	Origin   string
+	Repo     string
 	Pipeline string
 	State    jobs.State
 	// Automation says a schedule started the job.
@@ -40,9 +36,8 @@ type Facts struct {
 	MergedAt      *time.Time
 	// MergedBy says who merged the pull request. It is empty for a merge Jidoka
 	// did not see made by itself or from its web app, such as one on the forge.
-	MergedBy jobs.MergedBy
-	PRState  jobs.PRState
-	// HumanReviews counts the reviews people left on the pull request.
+	MergedBy     jobs.MergedBy
+	PRState      jobs.PRState
 	HumanReviews int
 	// HumanCommits counts the commits people added to the job's branch. It is
 	// nil when nobody counted.
@@ -51,8 +46,7 @@ type Facts struct {
 	MergeGate      jobs.MergeGate
 }
 
-// factsRow is a row of any statement that reads Facts, which all return the
-// same columns.
+// Every statement that reads Facts returns the same columns.
 type factsRow = sqlitedb.ListJobsMovedSinceRow
 
 func newFacts(row factsRow) Facts {
@@ -85,7 +79,6 @@ func newFacts(row factsRow) Facts {
 	return facts
 }
 
-// Repos lists every repository a job was made for, sorted.
 func (s *Store) Repos(ctx context.Context) ([]string, error) {
 	return s.pool.ListRepos(ctx)
 }
@@ -134,14 +127,12 @@ func (s *Store) FactsOf(ctx context.Context, ids []string, repo string) ([]Facts
 	return found, nil
 }
 
-// HumanTouch is one time a person stepped in on a job.
 type HumanTouch struct {
 	JobID string
 	Kind  jobs.Touch
 	At    time.Time
 }
 
-// TouchesOf returns the times people stepped in on each of ids.
 func (s *Store) TouchesOf(ctx context.Context, ids []string) ([]HumanTouch, error) {
 	rows, err := s.pool.ListTouches(ctx, names(ids))
 	if err != nil {
@@ -184,8 +175,7 @@ type FirstTurn struct {
 	MergeGate jobs.MergeGate
 }
 
-// FirstTurns reads the first turn of each of ids from its log. A job with no
-// log is left out.
+// A job with no log is left out.
 func (s *Store) FirstTurns(ctx context.Context, ids []string) (map[string]FirstTurn, error) {
 	rows, err := s.pool.ListJobMoves(ctx, names(ids))
 	if err != nil {

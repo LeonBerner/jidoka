@@ -21,7 +21,6 @@ import (
 // --experimental-acp". TestACPAgents runs each.
 const acpAgentsEnv = "JIDOKA_ACP_AGENTS"
 
-// acpAgentTask is the small task each agent is given.
 const acpAgentTask = "Create a file named hello.txt in the current directory that holds the one word hello. Change nothing else, then stop."
 
 // TestACPAgents runs each real agent JIDOKA_ACP_AGENTS lists through jidoka

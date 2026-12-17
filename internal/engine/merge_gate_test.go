@@ -17,8 +17,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-// judgedPull is the open pull request #42 of owner/repo, at head sha1, whose
-// checks pass, on e's forge.
 func judgedPull(e *Engine) *forgetest.Pull {
 	withPR(e)
 	pull := &forgetest.Pull{
@@ -29,7 +27,6 @@ func judgedPull(e *Engine) *forgetest.Pull {
 	return pull
 }
 
-// opened ends run as a run that opened the job's pull request.
 func opened(t *testing.T, e *Engine, run *runnerv1.RunRequest) {
 	t.Helper()
 	complete(t, e, run.RunID, succeed(runnerv1.OutcomeNoChange, "Opened a pull request."))
@@ -154,8 +151,6 @@ func TestARunStartsOnlyTheTriggersOfItsOwnSteps(t *testing.T) {
 	}
 }
 
-// A reload that drops a pipeline's merge gate run leaves a queued one with
-// nothing to carry out, so it is refused and the job fails saying why.
 func TestAMergeGateRunWhosePipelineLostItIsRefused(t *testing.T) {
 	e := newMergingEngine(t)
 	judgedPull(e)

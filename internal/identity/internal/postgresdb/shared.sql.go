@@ -175,7 +175,6 @@ SELECT user_id FROM forge_accounts WHERE host = $1 AND account_id = $2
 
 type GetAccountHolderParams = sqlitedb.GetAccountHolderParams
 
-// The user whose account on host has the ID.
 func (q *Queries) GetAccountHolder(ctx context.Context, arg GetAccountHolderParams) (string, error) {
 	row := q.db.QueryRowContext(ctx, getAccountHolder, arg.Host, arg.AccountID)
 	var user_id string
@@ -388,7 +387,6 @@ LIMIT 1
 
 type GetUserByIDOrLoginParams = sqlitedb.GetUserByIDOrLoginParams
 
-// The user with the ID, or the one whose account on host has the login now.
 func (q *Queries) GetUserByIDOrLogin(ctx context.Context, arg GetUserByIDOrLoginParams) (User, error) {
 	row := q.db.QueryRowContext(ctx, getUserByIDOrLogin, arg.Key, arg.Host)
 	var i User
@@ -904,7 +902,6 @@ ON CONFLICT (user_id, host) DO UPDATE SET account_id = excluded.account_id, logi
 
 type PutForgeAccountParams = sqlitedb.PutForgeAccountParams
 
-// Sets the user's account on host, in place of any they had there.
 func (q *Queries) PutForgeAccount(ctx context.Context, arg PutForgeAccountParams) error {
 	_, err := q.db.ExecContext(ctx, putForgeAccount,
 		arg.UserID,

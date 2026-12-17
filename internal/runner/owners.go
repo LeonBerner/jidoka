@@ -37,12 +37,11 @@ func NewOwnerRecord(dataDirectory, runID string) (*OwnerRecord, error) {
 	return OwnerRecordIn(directory), nil
 }
 
-// OwnerRecordIn is the record of the run whose directory is runDirectory.
 func OwnerRecordIn(runDirectory string) *OwnerRecord {
 	return &OwnerRecord{path: filepath.Join(runDirectory, ownerRecordFile)}
 }
 
-// add writes marker to disk. A nil record keeps none.
+// A nil record keeps none.
 func (r *OwnerRecord) add(marker string) error {
 	if r == nil {
 		return nil
@@ -58,7 +57,7 @@ func (r *OwnerRecord) add(marker string) error {
 	return syncDirectory(filepath.Dir(r.path))
 }
 
-// markers are the recorded markers, or none when the run started no process.
+// markers is empty when the run started no process.
 func (r *OwnerRecord) markers() (map[string]bool, error) {
 	body, err := os.ReadFile(r.path)
 	if errors.Is(err, fs.ErrNotExist) {

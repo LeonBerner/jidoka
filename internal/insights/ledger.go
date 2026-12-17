@@ -8,7 +8,6 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
-// Figures is what one job cost and how much help it needed.
 type Figures struct {
 	JobID          string   `json:"job_id"`
 	FeedbackRounds int      `json:"feedback_rounds"`
@@ -30,7 +29,7 @@ type Ledger struct {
 	Cost           *float64 `json:"cost,omitempty"`
 }
 
-// figures is the figures of each of jobs, apart from Elapsed.
+// figures leaves Elapsed unset.
 func (in *Insights) figures(ctx context.Context, jobs []jobstore.Facts) ([]Figures, error) {
 	ids := make([]string, 0, len(jobs))
 	for _, job := range jobs {
@@ -58,8 +57,7 @@ func (in *Insights) figures(ctx context.Context, jobs []jobstore.Facts) ([]Figur
 	return result, nil
 }
 
-// JobFigures returns the figures for one job, or jobstore.ErrNotFound when
-// there is no such job.
+// JobFigures returns jobstore.ErrNotFound when there is no such job.
 func (in *Insights) JobFigures(ctx context.Context, jobID string) (Figures, error) {
 	found, err := in.jobs.FactsOf(ctx, []string{jobID}, "")
 	if err != nil {
@@ -82,8 +80,7 @@ func (in *Insights) JobFigures(ctx context.Context, jobID string) (Figures, erro
 	return figures[0], nil
 }
 
-// Ledger averages the figures of PRs merged since a time. An empty repo means
-// every repository, and a zero time means all history.
+// An empty repo means every repository, and a zero time means all history.
 func (in *Insights) Ledger(ctx context.Context, repo string, since time.Time) (Ledger, error) {
 	merged, err := in.jobs.MergedSince(ctx, since, repo)
 	if err != nil {

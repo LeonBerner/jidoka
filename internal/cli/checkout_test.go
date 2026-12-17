@@ -106,8 +106,6 @@ func laterRemote(t *testing.T) (remote, base, own, later string) {
 	return remote, base, own, later
 }
 
-// checkoutWith runs jidoka checkout in a new empty directory, with
-// environment set, and returns the directory.
 func checkoutWith(t *testing.T, remote string, environment ...string) string {
 	t.Helper()
 	github := fakegh.Install(t, "jidoka-bot")
@@ -125,7 +123,6 @@ func checkoutWith(t *testing.T, remote string, environment ...string) string {
 	return directory
 }
 
-// sortedLines is the lines of text, sorted.
 func sortedLines(text string) []string {
 	lines := strings.Split(strings.TrimSpace(text), "\n")
 	slices.Sort(lines)
@@ -164,7 +161,6 @@ func TestCheckoutEndsAnEvalJobsCloneAtItsBase(t *testing.T) {
 	}
 }
 
-// A job that starts from no fixed commit gets the whole clone.
 func TestCheckoutKeepsTheWholeCloneForAJobWithNoBase(t *testing.T) {
 	remote, _, own, later := laterRemote(t)
 	clone := checkoutWith(t, remote)
@@ -175,7 +171,6 @@ func TestCheckoutKeepsTheWholeCloneForAJobWithNoBase(t *testing.T) {
 	}
 }
 
-// An eval job whose base no branch reaches any more fetches it.
 func TestCheckoutFetchesAnEvalJobsBaseThatNoBranchReaches(t *testing.T) {
 	remote, base, _, _ := laterRemote(t)
 	runGitCLI(t, remote, "update-ref", "refs/keep/base", base)

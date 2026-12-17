@@ -127,9 +127,8 @@ func TestTheControlPlaneRunsAsSeparateProcessesOnPostgres(t *testing.T) {
 	t.Fatalf("the stream ended before run.ended: %v", stream.Err())
 }
 
-// freshPostgresDatabase creates a database of its own on the server at pgURL,
-// drops it when the test ends, and returns its URL. The processes keep the
-// durable orchestrator's tables in it too, so no other test sees them.
+// The processes keep the durable orchestrator's tables in the new database too,
+// so no other test sees them.
 func freshPostgresDatabase(t *testing.T, pgURL string) string {
 	t.Helper()
 	suffix := make([]byte, 8)

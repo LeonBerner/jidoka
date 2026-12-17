@@ -10,10 +10,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 )
 
-// JobsWithOpenPRs lists the jobs whose pull request was open when
-// Jidoka last looked, including failed and cancelled jobs whose pull
-// request has not yet merged or closed. Once it merges or closes, the job
-// leaves this list.
+// JobsWithOpenPRs lists the jobs whose pull request was open when Jidoka last
+// looked, including failed and cancelled jobs.
 func (s *Store) JobsWithOpenPRs(ctx context.Context) ([]Job, error) {
 	return toJobs(s.pool.ListOpenPRJobs(ctx, sqlitedb.ListOpenPRJobsParams{
 		PrReady: string(jobs.PRReady), Failed: string(jobs.Failed), Cancelled: string(jobs.Cancelled), PrOpen: string(jobs.PROpen),
@@ -52,7 +50,6 @@ func (s *Store) LiveJobs(ctx context.Context) ([]string, error) {
 	return ids, nil
 }
 
-// PRUpdate is what GitHub says about a job's pull request.
 type PRUpdate struct {
 	Number int
 	State  jobs.PRState
@@ -68,15 +65,10 @@ type PRUpdate struct {
 	Triggers []Trigger
 }
 
-// SetPRState records what GitHub says about a job's pull request. listed is
-// the job as JobsWithOpenPRs returned it. For a pr_ready job, a merged or
-// closed pull request ends the job as done. For a failed job, a merged pull
-// request transitions the job to done, while a closed pull request keeps it
-// failed and marks pr_state closed. For a cancelled job, a merged or closed
-// pull request updates pr_state (and merged_at/reviews if merged) while
-// keeping the job cancelled. A job that has changed since it was listed, such
-// as one cancelled or run again meanwhile, is left alone: every new pull
-// request result sets pr_state_at, so it marks the generation.
+// SetPRState records what the forge says about a job's pull request. listed
+// is the job as JobsWithOpenPRs returned it. A job that has changed since it
+// was listed, such as one cancelled or run again meanwhile, is left alone:
+// every new pull request result sets pr_state_at, so it marks the generation.
 //
 // It returns the job as it now stands, and false when the job had changed,
 // so the caller acts on nothing it listed. The job returned carries any new
@@ -116,7 +108,6 @@ func (s *Store) watch(ctx context.Context, jobID string, event jobs.Event, with 
 	return current, taken, nil
 }
 
-// Shipped is what one look at a job's waiting pull request changed.
 type Shipped struct {
 	// Shipping is what to keep for the next look, or empty when the wait is
 	// over.
@@ -156,23 +147,18 @@ func (s *Store) RecordMerge(ctx context.Context, jobID, by, user string, number 
 	return s.applyLocked(ctx, jobID, s.now(), func(transaction, Job) (jobs.Event, error) { return event, nil })
 }
 
-// StewardRequeueRequest describes an automatic PR Steward requeue after a
-// failing CI check or merge conflict.
 type StewardRequeueRequest struct {
-	// Retry is how often, and after how long, PR Steward runs the job again.
 	Retry jobs.RetryPolicy
 	// Prompt is the system timeline and follow-up instructions entry added as
 	// EntryCI so the next run sees what failed and how to fix it.
 	Prompt string
 }
 
-// StewardRequeue clears a waiting pull request's shipping watch, increments
-// its persisted steward_retries count, appends the steward timeline/prompt
-// entry, and returns the job to working on the same branch, to run once
-// request.Retry's backoff has passed, without recording a human touch
-// (jobs.TouchRerun). It returns false without modifying the job when the job
-// has changed since listed, already has an active run, has retried as often as
-// request.Retry allows, or another job for the same schedule is currently working.
+// StewardRequeue returns the job to working on the same branch, without recording
+// a human touch (jobs.TouchRerun). It returns false without modifying the job when
+// the job has changed since listed, already has an active run, has retried as
+// often as request.Retry allows, or another job for the same schedule is currently
+// working.
 func (s *Store) StewardRequeue(ctx context.Context, listed Job, request StewardRequeueRequest) (Job, bool, error) {
 	var current Job
 	var requeued bool

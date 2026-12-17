@@ -34,8 +34,6 @@ var defaultAllowedHosts = []string{"chatgpt.com", "auth.openai.com", "api.openai
 // forge Jidoka configures today.
 var forgeHosts = []string{forge.GitHubHost}
 
-// allowedHosts is everything the egress proxy lets a run reach: the defaults,
-// every host each forge's steps use, and the operator's own.
 func allowedHosts(extra []string) []string {
 	hosts := slices.Clone(defaultAllowedHosts)
 	for _, host := range forgeHosts {

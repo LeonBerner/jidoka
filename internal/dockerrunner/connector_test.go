@@ -33,7 +33,6 @@ func fixtureConfig() config.Docker {
 	}.WithDefaults()
 }
 
-// fixtureCredentials keeps no credential but a run's forge token.
 func fixtureCredentials(t *testing.T) *runner.Credentials {
 	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
@@ -116,7 +115,7 @@ func TestBuildRunArgsHardenedDefaults(t *testing.T) {
 		}
 	}
 
-	// Optional flags must not be emitted when unset, and secret values must never appear in argv.
+	// Secret values must never appear in argv.
 	for _, forbidden := range []string{
 		"--runtime",
 		"--network",
@@ -874,7 +873,6 @@ func TestSweepOrphansRemovesOnlyScopedManagedContainers(t *testing.T) {
 			runCmd: func(_ context.Context, _ []string, _ int, args ...string) ([]byte, error) {
 				calls = append(calls, append([]string(nil), args...))
 				if len(args) > 0 && args[0] == "ps" {
-					// Include a leading slash, duplicates, a non-jidoka name, and two orphans.
 					return []byte("/jidoka-run_111111111111111111111111\nunrelated-db\njidoka-run_222222222222222222222222\njidoka-run_111111111111111111111111\n"), nil
 				}
 				if len(args) == 3 && args[0] == "rm" && args[1] == "-f" {

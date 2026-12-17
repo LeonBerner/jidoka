@@ -26,8 +26,6 @@ func (f *fixture) listing(repositories []string, projects map[string]config.Proj
 	f.server.intake.Update(f.server.config.Server.EffectiveDefaultPipeline(), repositories, f.server.factory.Pipeline)
 }
 
-// A project's cap comes from config.yaml for a repository it lists, even one
-// also added in the web app, and from Settings for one only the web app added.
 func TestAProjectsCapComesFromTheFileThatListsItOrFromSettings(t *testing.T) {
 	f := newFixture(t)
 	f.listing([]string{"owner/repo", "owner/listed"}, map[string]config.Project{"owner/repo": capOf(2), "owner/listed": {}})
@@ -62,8 +60,7 @@ func TestAReloadNamesEachProjectCapItChanges(t *testing.T) {
 	}
 }
 
-// setProjectCap sets a project's cap as the fixture's token, and returns the
-// setup after it, or the call's error. A nil limit clears it.
+// A nil limit clears the cap.
 func (f *fixture) setProjectCap(t *testing.T, repository string, limit *int32) (*jidokav1.Setup, error) {
 	t.Helper()
 	request := &jidokav1.SetProjectCapRequest{Repository: repository, MaxRunningJobs: limit}
@@ -83,8 +80,6 @@ func capsIn(setup *jidokav1.Setup) map[string]int32 {
 	return caps
 }
 
-// Settings sets and clears the cap of a project added in the web app, and
-// shows the cap config.yaml gives a project it lists, which only the file sets.
 func TestSettingsSetsTheCapOfAProjectAddedInTheApp(t *testing.T) {
 	f := newFixture(t)
 	f.listing([]string{"owner/repo"}, map[string]config.Project{"owner/repo": capOf(3)})
@@ -119,8 +114,6 @@ func TestSettingsSetsTheCapOfAProjectAddedInTheApp(t *testing.T) {
 	}
 }
 
-// A queued job says it waits for its project's cap while the project's other
-// job holds its one place, and stops saying so once that job stops working.
 func TestAJobSaysItWaitsForItsProjectsCap(t *testing.T) {
 	f := newFixture(t)
 	f.listing([]string{"owner/repo"}, map[string]config.Project{"owner/repo": capOf(1)})

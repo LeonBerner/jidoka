@@ -1,7 +1,3 @@
-// The inbox on Home and the command palette in a browser, against the
-// fixtures: deciding a gate sends the job page's request, the palette works
-// from the keyboard alone and only ever goes to a gate, and every address
-// lands somewhere.
 import { expect, test } from "@playwright/test";
 import { open, viewports } from "./app.js";
 

@@ -15,11 +15,10 @@ import (
 	"github.com/LeonBerner/jidoka/internal/fleet/internal/sqlitedb"
 )
 
-// RecordRunner stores what a runner said about itself in its hello when it
-// asked for work. A runner names its own labels and isolation, so its first
-// hello is the most it may claim: a later one that claims a label or stronger
-// isolation the first did not is ErrBeyondFirstHello, until the runner is
-// removed or its token revoked or regenerated.
+// A runner names its own labels and isolation, so its first hello is the most
+// it may claim: a later one that claims a label or stronger isolation the
+// first did not is ErrBeyondFirstHello, until the runner is removed or its
+// token revoked or regenerated.
 func (s *Store) RecordRunner(ctx context.Context, name string, hello runnerv1.Hello) error {
 	normalizedLabels, err := config.NormalizeLabels(hello.Labels)
 	if err != nil {
@@ -66,8 +65,8 @@ func (s *Store) RecordRunner(ctx context.Context, name string, hello runnerv1.He
 	})
 }
 
-// TouchRunner notes that a runner made contact. A runner with every slot busy
-// stops asking for work, so its heartbeats are what keep it online.
+// A runner with every slot busy stops asking for work, so its heartbeats are
+// what keep it online.
 func (s *Store) TouchRunner(ctx context.Context, name string) error {
 	return s.pool.TouchRunner(ctx, sqlitedb.TouchRunnerParams{LastContact: database.Stamp(s.now()), Name: name})
 }
@@ -105,7 +104,6 @@ func (s *Store) RemoveRunner(ctx context.Context, name string, onlineSince time.
 	})
 }
 
-// Runners returns every runner, by name.
 func (s *Store) Runners(ctx context.Context) ([]Runner, error) {
 	rows, err := s.pool.ListRunners(ctx)
 	if err != nil {
@@ -132,7 +130,7 @@ func (s *Store) Runners(ctx context.Context) ([]Runner, error) {
 	return runners, nil
 }
 
-// split is a comma-separated list as a slice, which is empty, not nil, for no items.
+// split is empty, not nil, for no items.
 func split(list string) []string {
 	if list == "" {
 		return []string{}

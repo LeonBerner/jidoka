@@ -11,14 +11,12 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity/internal/sqlitedb"
 )
 
-// GitHubHost is github.com, where people sign in.
 const GitHubHost = "github.com"
 
 var (
-	// ErrAccountTaken means another person is linked to that account.
 	ErrAccountTaken = errors.New("another member is linked to that account")
-	// ErrSignInAccount means a link or unlink named github.com, whose account
-	// only signing in sets.
+	// ErrSignInAccount is for a link or unlink of github.com, whose account only
+	// signing in sets.
 	ErrSignInAccount = errors.New("the github.com account is the one a person signs in with")
 )
 
@@ -30,7 +28,6 @@ type ForgeAccount struct {
 	Login string `json:"login"`
 }
 
-// Account is the person's account on host.
 func (u User) Account(host string) (ForgeAccount, bool) {
 	for _, account := range u.Accounts {
 		if account.Host == host {
@@ -40,14 +37,12 @@ func (u User) Account(host string) (ForgeAccount, bool) {
 	return ForgeAccount{}, false
 }
 
-// GitHubLogin is the login of the person's github.com account, which they sign
-// in with.
 func (u User) GitHubLogin() string {
 	account, _ := u.Account(GitHubHost)
 	return account.Login
 }
 
-// ForgeAccounts lists a person's accounts, github.com first, then by host.
+// ForgeAccounts lists github.com first, then the others by host.
 func (s *Store) ForgeAccounts(ctx context.Context, userID string) ([]ForgeAccount, error) {
 	return accountsOf(ctx, s.pool, userID)
 }
@@ -118,7 +113,6 @@ func putAccount(ctx context.Context, tx transaction, userID string, account Forg
 	return tx.PutForgeAccount(ctx, sqlitedb.PutForgeAccountParams{UserID: userID, Host: account.Host, AccountID: account.ID, Login: account.Login})
 }
 
-// withAccounts is user with their accounts read on q.
 func withAccounts(ctx context.Context, q queries, user User) (User, error) {
 	accounts, err := accountsOf(ctx, q, user.ID)
 	user.Accounts = accounts

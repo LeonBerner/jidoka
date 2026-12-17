@@ -25,8 +25,6 @@ const (
 	OriginEval = "eval"
 )
 
-// fromTracker reports whether a job with this origin came from an issue tracker, which has
-// the tracker's name for its origin.
 func fromTracker(origin string) bool {
 	switch origin {
 	case OriginWeb, OriginAPI, OriginMCP, OriginSchedule, OriginTrigger, OriginEval, "":
@@ -53,7 +51,6 @@ func originOf(intake, requestKey string) string {
 	}
 }
 
-// GitHubIssueURL links to an issue on GitHub.
 func GitHubIssueURL(repo string, issue int) string {
 	return fmt.Sprintf("https://github.com/%s/issues/%d", repo, issue)
 }

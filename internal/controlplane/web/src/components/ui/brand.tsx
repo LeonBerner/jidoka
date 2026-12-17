@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-// The Jidoka mark: an andon cord hanging from its rail, drawn as a J in the text colour.
+// An andon cord hanging from its rail, drawn as a J.
 export function BrandMark({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 32 32" fill="currentColor" aria-hidden="true" focusable="false">
@@ -11,8 +11,6 @@ export function BrandMark({ className }: { className?: string }) {
   );
 }
 
-// Brand is the lockup: the mark at 20px beside the word, 8px apart. It takes
-// the colour of the text around it, so it is ink on every ground.
 export function Brand({ className }: { className?: string }) {
   return (
     <div data-slot="brand" className={cn("flex items-center gap-2 font-sans text-base font-semibold", className)}>

@@ -11,7 +11,6 @@ import (
 	"time"
 )
 
-// syncBuffer is a buffer TailLines writes to while the test reads it.
 type syncBuffer struct {
 	mu  sync.Mutex
 	buf bytes.Buffer

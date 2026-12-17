@@ -24,8 +24,7 @@ const (
 	maxBatchQuote   = 16 << 10
 )
 
-// Writer is whom a comment on a pull request counts as. The zero Writer is
-// someone whose comments count for nothing.
+// The zero Writer is someone whose comments count for nothing.
 type Writer struct {
 	// By is the team member, or the review bot's login.
 	By string
@@ -36,13 +35,11 @@ type Writer struct {
 	Bot bool
 }
 
-// Comment is a text on a pull request, with whom it counts as.
 type Comment struct {
 	forge.ReviewComment
 	Writer Writer
 }
 
-// Act is what comments on a pull request ask of its job.
 type Act string
 
 const (
@@ -70,7 +67,6 @@ func Command(body string) (Act, bool) {
 	return "", false
 }
 
-// Command is the command a comment gives, if it gives one.
 func (c Comment) Command() (Act, bool) {
 	if c.Writer.Bot {
 		return "", false
@@ -96,7 +92,6 @@ func (c Comment) asks() bool {
 	return false
 }
 
-// Batch is the comments a job acts on at once.
 type Batch struct {
 	// Wait says comments ask for something, but more may be on their way. The
 	// pull request must not merge meanwhile. The other fields are empty.
@@ -165,7 +160,6 @@ func ReadComments(comments []Comment, inReview bool, now time.Time) Batch {
 	return Batch{Act: ActFix, By: asked.Writer.By, User: asked.Writer.User, Bot: asked.Writer.Bot, Through: found[len(found)-1].PostedAt, Comments: found}
 }
 
-// Quoted is a batch as a job's log keeps it.
 type Quoted struct {
 	// People are what people wrote, oldest first.
 	People []QuotedComment
@@ -175,13 +169,12 @@ type Quoted struct {
 	Omitted int
 }
 
-// QuotedComment is one person's comment, with where it was written.
 type QuotedComment struct {
 	ID, By, Body string
 }
 
-// Quote is the batch for the job's log, with secrets masked and long texts
-// cut. The newest comments are kept when there are too many.
+// Quote masks secrets and cuts long texts. The newest comments are kept when
+// there are too many.
 func (b Batch) Quote() Quoted {
 	var quoted Quoted
 	var findings []string
@@ -212,7 +205,6 @@ func (b Batch) Quote() Quoted {
 	return quoted
 }
 
-// place says where a comment was written, with its link.
 func (c Comment) place() string {
 	where := "Comment on the pull request"
 	switch {

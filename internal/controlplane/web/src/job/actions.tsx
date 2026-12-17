@@ -9,9 +9,8 @@ import { errorText, keyOf, useWrite } from "../query";
 import { newJobHref } from "../routes";
 import { LinkedMessage } from "./linked-message";
 
-// useAction runs one request at a time for a header action: it names what is
-// busy and keeps the error to show. A sign-out shows no error, since the app
-// is already on its way to the sign-in screen.
+// A sign-out shows no error, since the app is already on its way to the sign-in
+// screen.
 function useAction() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -36,9 +35,8 @@ function ActionError({ message }: { message: string }) {
   return <p role="alert" className="basis-full text-sm text-pretty text-(--status-stopped-fg) sm:text-right"><LinkedMessage text={message} /></p>;
 }
 
-// Confirmable is a destructive action's button, which asks in place before it
-// acts. Escape, Keep, or the action finishing puts the button back with focus
-// on it, so the keyboard never drops to the page.
+// Escape, Keep, or the action finishing puts the button back with focus on it,
+// so the keyboard never drops to the page.
 function Confirmable({ icon: Icon, label, question, message, confirmLabel, busyLabel, busy, onConfirm }: {
   icon: ComponentType<{ "aria-hidden": "true" }>;
   label: string;
@@ -80,8 +78,7 @@ function Confirmable({ icon: Icon, label, question, message, confirmLabel, busyL
 }
 
 // RunAgain starts the pipeline again from its first step, or, given a step,
-// carries on from that step in the workspace the failed run saved. Every
-// screen that shows the job reads it again once it has started.
+// carries on from that step in the workspace the failed run saved.
 export function RunAgain({ jobId, fromStep = "", primary = true }: { jobId: string; fromStep?: string; primary?: boolean }) {
   const { busy, error, run } = useAction();
   const rerunJob = useWrite(JobService.method.rerunJob);
@@ -95,15 +92,12 @@ export function RunAgain({ jobId, fromStep = "", primary = true }: { jobId: stri
   </>;
 }
 
-// StartLikeThis opens the new job form filled from this job.
 export function StartLikeThis({ jobId }: { jobId: string }) {
   return <Button asChild variant="secondary" size="sm">
     <a href={newJobHref(jobId)}><CopyPlus aria-hidden="true" />Start one like this</a>
   </Button>;
 }
 
-// CancelJob stops a job that is running, queued, at a gate or holding its
-// pull request for review.
 export function CancelJob({ jobId }: { jobId: string }) {
   const { busy, error, run } = useAction();
   const cancelJob = useWrite(JobService.method.cancelJob);
@@ -116,7 +110,6 @@ export function CancelJob({ jobId }: { jobId: string }) {
   </>;
 }
 
-// DeleteJob removes an ended job for good, then goes back to the jobs list.
 // The job is forgotten, not read again, since there is nothing left to read,
 // and the lists that held it are asked again as the list opens.
 export function DeleteJob({ jobId }: { jobId: string }) {

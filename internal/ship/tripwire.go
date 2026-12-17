@@ -13,9 +13,6 @@ import (
 	"strings"
 )
 
-// skippedTestMarker pairs a substring found in an added test line with the
-// short label shown in the tripwire reason. A jsOnly marker counts only in
-// JavaScript and TypeScript test files.
 type skippedTestMarker struct {
 	needle string
 	label  string
@@ -113,8 +110,8 @@ func CheckTripwire(ctx context.Context, git Git, base string) ([]string, error) 
 	return findings, nil
 }
 
-// ApplyTripwire forces human_review with high risk when findings is non-empty,
-// and rewrites merge-gate.json in control so downstream merge checks enforce it.
+// ApplyTripwire also rewrites merge-gate.json in control, so downstream merge
+// checks enforce the findings.
 func ApplyTripwire(control string, gate Gate, findings []string) (Gate, error) {
 	if len(findings) == 0 {
 		return gate, nil
@@ -172,7 +169,6 @@ func isMigrationPath(lower string) bool {
 	return false
 }
 
-// isJSTestFile reports whether path is a JavaScript or TypeScript test file.
 func isJSTestFile(path string) bool {
 	return isJSFile(path) && isTestFile(path)
 }
@@ -207,7 +203,6 @@ func TripwireFindings(diff string) []string {
 	return findings
 }
 
-// addFinding adds finding to findings unless it is empty or already there.
 func addFinding(findings []string, finding string) []string {
 	if finding == "" || slices.Contains(findings, finding) {
 		return findings
@@ -215,8 +210,8 @@ func addFinding(findings []string, finding string) []string {
 	return append(findings, finding)
 }
 
-// diffFile is one file in a unified diff: every path its header names, the
-// paths it has before and after the change, and the lines it adds.
+// paths holds every path the file's header names, and added the lines the
+// change adds.
 type diffFile struct {
 	paths   []string
 	oldPath string
@@ -224,7 +219,6 @@ type diffFile struct {
 	added   []string
 }
 
-// lineKind is what a line of a unified diff is.
 type lineKind int
 
 const (
@@ -239,10 +233,9 @@ const (
 	noNewlineLine
 )
 
-// diffLines reads a unified diff line by line, each line with its kind and its
-// line ending. It counts each hunk's lines as its @@ header gives them, as
-// patch tools do, so a removed line that reads like a header is never taken
-// for one.
+// diffLines yields each line with its line ending. It counts each hunk's lines
+// as its @@ header gives them, as patch tools do, so a removed line that reads
+// like a header is never taken for one.
 func diffLines(diff string) iter.Seq2[lineKind, string] {
 	return func(yield func(lineKind, string) bool) {
 		oldLeft, newLeft := 0, 0
@@ -277,7 +270,6 @@ func diffLines(diff string) iter.Seq2[lineKind, string] {
 	}
 }
 
-// parseDiff splits a unified diff into its files.
 func parseDiff(diff string) []diffFile {
 	var files []diffFile
 	gitHeader := false
@@ -338,8 +330,7 @@ func parseDiff(diff string) []diffFile {
 	return files
 }
 
-// hunkLengths reads how many old and new lines a "@@ -a,b +c,d @@" header
-// says its hunk has. A missing count is one line.
+// A count missing from a "@@ -a,b +c,d @@" header is one line.
 func hunkLengths(header string) (int, int) {
 	fields := strings.Fields(header)
 	if len(fields) < 3 {
@@ -408,7 +399,6 @@ func quotedPrefix(s string) (string, string) {
 	return s, ""
 }
 
-// findSkippedTests reports skip markers on lines a patch adds to test files.
 func findSkippedTests(patch string) []string {
 	var findings []string
 	for _, file := range parseDiff(patch) {

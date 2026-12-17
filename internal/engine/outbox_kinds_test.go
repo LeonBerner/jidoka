@@ -14,7 +14,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/traces"
 )
 
-// stuckCollector is a collector that takes every request and never answers it.
 type stuckCollector struct {
 	entered chan struct{}
 	once    sync.Once
@@ -26,8 +25,6 @@ func (c *stuckCollector) Export(ctx context.Context, _ []traces.Span) error {
 	return ctx.Err()
 }
 
-// A collector that never answers holds up its own rows and no other kind's: a message
-// that becomes due while a trace row is being sent is sent by the next tick.
 func TestAStuckCollectorDoesNotDelayAMessage(t *testing.T) {
 	e := newEngine(t)
 	e.Store.SetTracing(true)
@@ -64,7 +61,6 @@ func TestAStuckCollectorDoesNotDelayAMessage(t *testing.T) {
 	}
 }
 
-// failingCollector refuses every request and counts them.
 type failingCollector struct{ calls atomic.Int32 }
 
 func (c *failingCollector) Export(context.Context, []traces.Span) error {
@@ -72,8 +68,6 @@ func (c *failingCollector) Export(context.Context, []traces.Span) error {
 	return errors.New("collector is down")
 }
 
-// A kind whose page had a failure does not claim another page in the same pass: an
-// unreachable target is asked once for each row it was handed, not once for each row due.
 func TestAKindStopsClaimingAfterATransientFailure(t *testing.T) {
 	e := newEngine(t)
 	e.Store.SetTracing(true)

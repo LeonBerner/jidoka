@@ -421,7 +421,6 @@ exit 1
 	writeConfigFile(t, dir, "runner.token", "token\n")
 	cfgPath := writeConfigFile(t, dir, "runner.yaml", "control_plane: "+server.URL+"\ntoken_file: runner.token\ndocker:\n  image: ghcr.io/leonberner/jidoka-runner:latest\n  env: [ANTHROPIC_API_KEY]\n")
 
-	// 1. `jidoka runner check` must NOT sweep or remove existing containers.
 	var checkOut, checkErr bytes.Buffer
 	if exitCode := Execute(t.Context(), []string{"runner", "check", "--repo=owner/repo", "--config=" + cfgPath}, strings.NewReader(""), &checkOut, &checkErr, "test"); exitCode != 0 {
 		t.Fatalf("check exit=%d stdout=%q stderr=%q", exitCode, checkOut.String(), checkErr.String())
@@ -437,7 +436,6 @@ exit 1
 		t.Fatalf("runner check invoked orphan sweep:\n%s", callsAfterCheck)
 	}
 
-	// 2. `jidoka runner start` sweeps this runner's orphaned containers before it asks for a run.
 	var startErr bytes.Buffer
 	if exitCode := Execute(ctx, []string{"runner", "start", "--config=" + cfgPath}, strings.NewReader(""), &bytes.Buffer{}, &startErr, "test"); exitCode != 0 {
 		t.Fatalf("start exit=%d stderr=%q", exitCode, startErr.String())

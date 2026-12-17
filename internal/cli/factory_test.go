@@ -55,7 +55,6 @@ func TestStartWarnsAboutOutdatedFactoryFilesAndNamesUpgradeCommand(t *testing.T)
 	}
 	writeConfigFile(t, directory, "config.yaml", "server:\n  listen: 127.0.0.1:0\n  database: .jidoka/jobs.db\n  factory: factory\n\ngithub:\n  handle: jidoka-bot\n")
 
-	// Freshly initialized factory emits no factory warning.
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
 	freshStderr := &cancelOnListen{cancel: cancel}
@@ -66,7 +65,6 @@ func TestStartWarnsAboutOutdatedFactoryFilesAndNamesUpgradeCommand(t *testing.T)
 		t.Fatalf("unexpected factory warning on fresh install: %q", freshStderr.body.String())
 	}
 
-	// Simulate an older shipped version: unedited publish.sh, edited publish.md, missing revise.sh.
 	factoryDir := filepath.Join(directory, "factory")
 	manifest, _, err := factory.LoadManifest(factoryDir)
 	if err != nil {
@@ -121,27 +119,26 @@ func TestFactoryUpgradeCLIHandlesUneditedEditedMissingAndForce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 1. Unedited older shipped file.
+	// An unedited file of an older shipped version.
 	oldScript := []byte("#!/bin/sh\necho old publish\n")
 	if err := os.WriteFile(filepath.Join(factoryDir, "scripts", "publish.sh"), oldScript, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	manifest.Files["scripts/publish.sh"] = factory.HashBytes(oldScript)
 
-	// 2. Edited file based on an older shipped version.
+	// An edited file of an older shipped version.
 	editedPublish := "---\nharness: claude\n---\nTeam custom publish prompt.\n"
 	if err := os.WriteFile(filepath.Join(factoryDir, "agents", "publish.md"), []byte(editedPublish), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	manifest.Files["agents/publish.md"] = factory.HashBytes([]byte("---\nharness: claude\n---\nOlder shipped publish.\n"))
 
-	// 3. Customized file based on the current shipped version (must stay untouched even with --force).
+	// A file customized from the current shipped version must stay untouched even with --force.
 	customizedReview := "---\nharness: codex\n---\nTeam custom review prompt.\n"
 	if err := os.WriteFile(filepath.Join(factoryDir, "agents", "review.md"), []byte(customizedReview), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
-	// 4. Missing shipped file.
 	if err := os.Remove(filepath.Join(factoryDir, "scripts", "revise.sh")); err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +146,6 @@ func TestFactoryUpgradeCLIHandlesUneditedEditedMissingAndForce(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Run upgrade without --force.
 	var stdout, stderr bytes.Buffer
 	if exitCode := Execute(t.Context(), []string{"factory", "upgrade"}, strings.NewReader(""), &stdout, &stderr, "test"); exitCode != 0 {
 		t.Fatalf("upgrade exit = %d, stderr = %q", exitCode, stderr.String())
@@ -172,7 +168,6 @@ func TestFactoryUpgradeCLIHandlesUneditedEditedMissingAndForce(t *testing.T) {
 		t.Fatalf("upgrade should not touch customized current file:\n%s", out)
 	}
 
-	// Verify unedited and missing files match shipped, and edited file was NOT overwritten.
 	wantPublishScript, _ := fs.ReadFile(factory.Shipped(), "scripts/publish.sh")
 	wantReviseScript, _ := fs.ReadFile(factory.Shipped(), "scripts/revise.sh")
 	wantPublishAgent, _ := fs.ReadFile(factory.Shipped(), "agents/publish.md")
@@ -193,7 +188,6 @@ func TestFactoryUpgradeCLIHandlesUneditedEditedMissingAndForce(t *testing.T) {
 		t.Fatalf("agents/publish.md was overwritten without --force: %q", got)
 	}
 
-	// Run upgrade with --force.
 	stdout.Reset()
 	stderr.Reset()
 	if exitCode := Execute(t.Context(), []string{"factory", "upgrade", "--force"}, strings.NewReader(""), &stdout, &stderr, "test"); exitCode != 0 {
@@ -209,7 +203,6 @@ func TestFactoryUpgradeCLIHandlesUneditedEditedMissingAndForce(t *testing.T) {
 		t.Fatalf("customized agents/review.md was overwritten by --force: %q", got)
 	}
 
-	// Third run reports up to date.
 	stdout.Reset()
 	stderr.Reset()
 	if exitCode := Execute(t.Context(), []string{"factory", "upgrade"}, strings.NewReader(""), &stdout, &stderr, "test"); exitCode != 0 {
@@ -230,8 +223,6 @@ func initFactory(t *testing.T) string {
 	return directory
 }
 
-// factoryCheck runs jidoka factory check with args, and gives its exit code,
-// stdout and stderr.
 func factoryCheck(t *testing.T, args ...string) (int, string, string) {
 	t.Helper()
 	var stdout, stderr bytes.Buffer

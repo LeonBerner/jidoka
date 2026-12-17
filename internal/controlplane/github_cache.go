@@ -10,8 +10,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/githubapp"
 )
 
-// githubCacheTTL is how long GitHub lookups for GetSetup and GetGitHubSettings
-// are reused before asking GitHub again.
 const (
 	githubCacheTTL             = 30 * time.Second
 	maxConcurrentGitHubLookups = 4
@@ -27,9 +25,8 @@ type cachedAccess struct {
 	expires time.Time
 }
 
-// githubLookupCache holds short-lived GitHub lookup results for the setup and
-// GitHub settings endpoints. Only successful answers are cached so installing
-// the GitHub App or recovering from a transient error shows up immediately.
+// githubLookupCache keeps only successful answers, so installing the GitHub
+// App or recovering from a transient error shows up immediately.
 //
 // Each process keeps its own. That is safe with many replicas: an answer is
 // at most githubCacheTTL old on any of them, as it is for a change made on

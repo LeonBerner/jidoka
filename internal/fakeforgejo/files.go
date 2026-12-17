@@ -42,8 +42,7 @@ func contentType(mode, kind string) string {
 	}
 }
 
-// getRaw answers a file's bytes at a ref of the repository's Remote, as
-// Forgejo's raw route does. A directory, like a missing path, is not found.
+// As in Forgejo's raw route, a directory, like a missing path, is not found.
 func (s *Server) getRaw(w http.ResponseWriter, r *http.Request, repo *Repo) {
 	ref, path := repo.at(r)
 	blob := repo.git("rev-parse", "--verify", "--quiet", "--end-of-options", ref+":"+path)
@@ -60,7 +59,6 @@ func (s *Server) getRaw(w http.ResponseWriter, r *http.Request, repo *Repo) {
 	_, _ = w.Write(body)
 }
 
-// at is the ref and the file's path a file route names.
 func (repo *Repo) at(r *http.Request) (ref, path string) {
 	ref = r.URL.Query().Get("ref")
 	if ref == "" {

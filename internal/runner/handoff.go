@@ -40,7 +40,6 @@ func openHandoff() (*handoff, error) {
 	return h, nil
 }
 
-// environment tells jidoka merge where to write.
 func (h *handoff) environment() string {
 	return runnerv1.HandoffFDEnv + "=" + strconv.Itoa(handoffFD)
 }

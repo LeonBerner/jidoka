@@ -13,8 +13,6 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 )
 
-// A change to a real job reaches a client that watches it in under a second:
-// the end of its run, which a real runner reports.
 func TestAJobsChangeReachesAWatchingClientInUnderASecond(t *testing.T) {
 	release := filepath.Join(t.TempDir(), "release")
 	s := startWith(t, options{factory: func(t *testing.T, directory string) {

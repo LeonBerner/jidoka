@@ -5,7 +5,6 @@ import (
 	"time"
 )
 
-// Failure is a kind of failure a job can retry after.
 type Failure int
 
 const (
@@ -24,11 +23,8 @@ const (
 	failures
 )
 
-// MaxBackoff is the longest a job waits before a retry.
 const MaxBackoff = time.Hour
 
-// RetryPolicy is how often, and after how long, a job retries after one kind
-// of failure.
 type RetryPolicy struct {
 	// Retries is how many times the job runs again after its first try. Zero
 	// never retries.
@@ -38,7 +34,7 @@ type RetryPolicy struct {
 	Backoff time.Duration
 }
 
-// Delay is the wait before retry number retry, counted from 1.
+// The first retry is number 1.
 func (p RetryPolicy) Delay(retry int) time.Duration {
 	delay := p.Backoff
 	for i := 1; i < retry && delay < MaxBackoff; i++ {
@@ -47,14 +43,11 @@ func (p RetryPolicy) Delay(retry int) time.Duration {
 	return min(delay, MaxBackoff)
 }
 
-// RetryPolicies is a pipeline's retry policy for each kind of failure.
 type RetryPolicies [failures]RetryPolicy
 
-// Retries counts a job's retries after each kind of failure.
 type Retries [failures]int
 
-// retry is the job running again after failure, as policy allows, from now. It
-// returns false when the job has retried as often as policy allows.
+// retry returns false when the job has retried as often as policy allows.
 func (j Job) retry(failure Failure, policy RetryPolicy, now time.Time) (Job, bool) {
 	if j.Retried[failure] >= policy.Retries {
 		return j, false
@@ -77,7 +70,6 @@ func (j Job) newTurn() Job {
 	return j
 }
 
-// retrying says when a job's retry starts, for a person reading its log.
 func retrying(job Job, failure Failure, policy RetryPolicy, now time.Time) string {
 	starts := "now"
 	if job.RetryAt != nil {
@@ -86,7 +78,6 @@ func retrying(job Job, failure Failure, policy RetryPolicy, now time.Time) strin
 	return fmt.Sprintf("Retry %d of %d starts %s.", job.Retried[failure], policy.Retries, starts)
 }
 
-// runnerLost is why a job whose runner was lost on each of its runs stopped.
 func runnerLost(runs int) string {
 	if runs == 1 {
 		return "Stopped, because the runner was lost."

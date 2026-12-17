@@ -37,7 +37,6 @@ type SavedAutomation struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
-// savedAutomation reads an automation as the database keeps it.
 func savedAutomation(row sqlitedb.Automation) (SavedAutomation, error) {
 	a := SavedAutomation{
 		Name:       row.Name,
@@ -81,7 +80,6 @@ func (a SavedAutomation) stored() (runsOn, vars string, err error) {
 	return strings.Join(labels, ","), vars, nil
 }
 
-// Automations lists the UI-managed automations, ordered by name.
 func (s *Store) Automations(ctx context.Context) ([]SavedAutomation, error) {
 	rows, err := s.pool.ListAutomations(ctx)
 	if err != nil {
@@ -98,7 +96,6 @@ func (s *Store) Automations(ctx context.Context) ([]SavedAutomation, error) {
 	return list, nil
 }
 
-// Automation returns one UI-managed automation by name.
 func (s *Store) Automation(ctx context.Context, name string) (SavedAutomation, error) {
 	row, err := s.pool.GetAutomation(ctx, name)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -109,8 +106,7 @@ func (s *Store) Automation(ctx context.Context, name string) (SavedAutomation, e
 	return savedAutomation(row)
 }
 
-// CreateAutomation saves a new UI-managed automation. It returns
-// ErrAutomationExists when an automation with the same name already exists.
+// CreateAutomation returns ErrAutomationExists when the name is taken.
 func (s *Store) CreateAutomation(ctx context.Context, a SavedAutomation) (SavedAutomation, error) {
 	runsOn, vars, err := a.stored()
 	if err != nil {
@@ -139,7 +135,6 @@ func (s *Store) CreateAutomation(ctx context.Context, a SavedAutomation) (SavedA
 	return s.Automation(ctx, a.Name)
 }
 
-// UpdateAutomation updates an existing UI-managed automation by name.
 func (s *Store) UpdateAutomation(ctx context.Context, a SavedAutomation) (SavedAutomation, error) {
 	runsOn, vars, err := a.stored()
 	if err != nil {
@@ -169,8 +164,7 @@ func (s *Store) UpdateAutomation(ctx context.Context, a SavedAutomation) (SavedA
 	return s.Automation(ctx, a.Name)
 }
 
-// DeleteAutomation deletes a UI-managed automation by name. It reports whether
-// a row was removed.
+// DeleteAutomation reports whether there was one to delete.
 func (s *Store) DeleteAutomation(ctx context.Context, name string) (bool, error) {
 	removed, err := s.pool.DeleteAutomation(ctx, name)
 	return removed > 0, err

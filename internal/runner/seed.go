@@ -14,7 +14,6 @@ import (
 // copies from the user's real home once, before the first step and outside
 // any sandbox. Nothing is ever copied back, and no step gets the real home.
 type HomeSeed struct {
-	// From is the user's real home.
 	From string
 	// Copy lists paths below From that are copied in as well as the login
 	// files every harness needs. Each is a regular file or a directory of

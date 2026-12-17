@@ -20,7 +20,6 @@ type Orchestrator interface {
 	// Like Signal, it refuses with an *access.Refusal when the forge does not let
 	// whoever the job acts for write to its repository.
 	Start(ctx context.Context, job jobstore.NewJob) (jobstore.Job, bool, error)
-	// Signal tells a job what a person or a tracker decided.
 	Signal(ctx context.Context, jobID string, signal Signal) (jobstore.Job, error)
 	// Cancel ends a job and stops its run.
 	Cancel(ctx context.Context, jobID, by string) (jobstore.Job, error)
@@ -36,7 +35,6 @@ type ApproveGate struct {
 	ActsFor jobs.ActsFor
 }
 
-// DenyGate cancels a job waiting at a gate.
 type DenyGate struct {
 	By, Reason string
 	// ActsFor is as in ApproveGate.

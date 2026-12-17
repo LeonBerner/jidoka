@@ -1,8 +1,3 @@
-// What the screens share through the query client: an answer one screen loaded
-// is shown by the next at once and asked again behind it, a write refreshes
-// every screen that shows what it changed, and an answer that was true before a
-// newer one never replaces it. Each is tried in the whole app, against the
-// control plane mockApi stands in for.
 import { expect, test, vi } from "vitest";
 import React, { act } from "react";
 import { JobPage } from "@/job/page";
@@ -13,8 +8,6 @@ import * as c from "./test-fixtures";
 const { IdentityService, JobService, RunnerService, RunService, SetupService, JobState, JobListView } = c;
 const now = new Date().toISOString();
 
-// The install the app opens on: someone signed in, an empty fleet, and the
-// runs that jobs have, which never have events.
 function install() {
   return mockApi()
     .on(IdentityService.method.getAuthStatus, () => c.authStatus())
@@ -42,22 +35,19 @@ test("Jobs, a job and back shows the Jobs from the cache at once, and asks for t
   expect(rows()[0]).toContain("Center the toasts");
   expect(listed(api), "the list is asked for once").toHaveLength(1);
 
-  // Open the job. Jobs leaves the screen, but not the cache.
+  // Jobs leaves the screen, but not the cache.
   await click(query('a[href="#/jobs/j_1"]'));
   await eventually(() => expect(query("h1").textContent).toBe("Center the toasts"));
 
-  // The title changes while Jobs is not on screen, and Jobs is asked for again slowly.
   title = "Center the toasts, and the banners";
   hold = true;
   await navigate("#/jobs");
 
-  // The last answer is there at once, and nothing blank came between.
   expect(rows(), "the cached list shows before the new one has arrived").toHaveLength(1);
   expect(rows()[0], "with the title it had").not.toContain("and the banners");
   expect(document.querySelector("[data-jobs-skeleton]"), "no skeleton for what is already known").toBe(null);
   await eventually(() => expect(listed(api), "and the list is asked for again").toHaveLength(2));
 
-  // The new answer replaces it when it comes.
   await act(async () => reopened.resolve());
   await eventually(() => expect(rows()[0]).toMatch(/and the banners/));
 });
@@ -73,13 +63,11 @@ test("approving a gate updates the job page, the inbox count and the inbox, and 
   const inboxCount = () => document.querySelector('nav[aria-label="Primary"] [data-inbox-count]')?.textContent ?? "";
   const group = (name: string) => queryAll(`[data-job-group="${name}"] [data-job-row]`).length;
 
-  // The Jobs list sees the gate waiting, and the inbox counts it.
   await openApp("#/jobs");
   await eventually(() => expect(rows()).toHaveLength(1));
   await eventually(() => expect(inboxCount()).toBe("1"));
   expect(group("on_the_line"), "the job is not running yet").toBe(0);
 
-  // Open the job, and decide its gate there.
   await click(query('a[href="#/jobs/j_gate"]'));
   await eventually(() => expect(query("[data-gate]")));
   const reads = (method: Parameters<typeof api.calls>[0]) => api.calls(method).length;
@@ -87,7 +75,7 @@ test("approving a gate updates the job page, the inbox count and the inbox, and 
   const listReads = reads(JobService.method.listJobs);
   await click(buttonNamed("Approve", query("[data-gate]")));
 
-  // Nothing waited for a poll: the job page, and the inbox the shell keeps, read the job again.
+  // Nothing waited for a poll.
   await eventually(() => expect(document.querySelector("[data-gate]"), "the job page no longer asks").toBe(null));
   expect(query("[data-job-head] [data-slot=status-badge]").textContent).toMatch(/Running/);
   await eventually(() => expect(inboxCount(), "the nav counts nothing waiting").toBe(""));
@@ -95,7 +83,6 @@ test("approving a gate updates the job page, the inbox count and the inbox, and 
   expect(reads(JobService.method.listJobs), "and the inbox list with it").toBeGreaterThan(listReads);
   expect(api.writes()).toStrictEqual([["JobService/ApproveGate", { jobId: "j_gate" }]]);
 
-  // The inbox shows the answer the shell already holds, and the list it was on reads it as running.
   await navigate("#/home");
   expect(document.body.textContent).toMatch(/Nothing waits on you/);
   await eventually(() => expect(query("h1").textContent).toBe("1 job on the line, none need you"));
@@ -132,7 +119,7 @@ test("an older answer cannot replace a newer one", async () => {
   await render(React.createElement(JobPage, { jobID: "j_1" }));
   await eventually(() => query("[data-gate]"));
 
-  // The job's stream says it changed, the page asks again, and the control plane is slow to answer: it still says waiting.
+  // The control plane is slow to answer this read: it still says waiting.
   await changed(api);
   expect(reads).toBe(2);
 
@@ -140,7 +127,6 @@ test("an older answer cannot replace a newer one", async () => {
   await click(buttonNamed("Approve", query("[data-gate]")));
   await eventually(() => expect(query("[data-job-head] [data-slot=status-badge]").textContent).toMatch(/Running/));
 
-  // The slow answer arrives last and is true no longer. It does not put the gate back.
   await act(async () => slow.resolve(waiting));
   expect(document.querySelector("[data-gate]"), "the old answer does not bring the gate back").toBe(null);
   expect(query("[data-job-head] [data-slot=status-badge]").textContent).toMatch(/Running/);

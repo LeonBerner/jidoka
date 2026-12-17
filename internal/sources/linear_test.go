@@ -53,7 +53,6 @@ func stateType(id string) string {
 	return ""
 }
 
-// fakeLinear answers the calls Jidoka makes to Linear's GraphQL API.
 type fakeLinear struct {
 	mu       sync.Mutex
 	issues   []fakeIssue
@@ -81,8 +80,7 @@ type fakeLinear struct {
 	// oldestFirst lists each issue's history oldest first, an order Linear
 	// does not promise against.
 	oldestFirst bool
-	// noReview leaves In Review off every team's board.
-	noReview bool
+	noReview    bool
 }
 
 type fakeReply struct {
@@ -93,7 +91,6 @@ type fakeReply struct {
 var createdInQuery = regexp.MustCompile(`createdAt: \{gt: "([^"]+)"`)
 var untilInQuery = regexp.MustCompile(`lte: "([^"]+)"`)
 
-// reply adds a comment that user left on an issue.
 func (f *fakeLinear) reply(issue, user, body string, at time.Time) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -256,14 +253,13 @@ func (f *fakeLinear) issue(id string) *fakeIssue {
 	return nil
 }
 
-// set changes an issue as a person in Linear would.
 func (f *fakeLinear) set(id string, change func(*fakeIssue)) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	change(f.issue(id))
 }
 
-// news is Jidoka's comments on an issue after it said it was on it.
+// news is Jidoka's comments on an issue after the one that said it was on it.
 func (f *fakeLinear) news(id string) []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -282,8 +278,8 @@ func (f *fakeLinear) stateOf(id string) string {
 	return f.issue(id).state
 }
 
-// assign adds an issue that actor assigned to the app at the given time, as
-// workspaces that assign apps directly do.
+// assign assigns the issue to the app itself, as workspaces that assign apps
+// directly do.
 func (f *fakeLinear) assign(id, team, actor string, at time.Time) {
 	f.add(id, team, actor, at, func(issue *fakeIssue, change *linearChange) {
 		issue.assignee = appUser
@@ -291,8 +287,7 @@ func (f *fakeLinear) assign(id, team, actor string, at time.Time) {
 	})
 }
 
-// delegate adds an issue that actor delegated to the app at the given time.
-// The actor stays its assignee, as in Linear.
+// The actor stays the assignee of an issue delegated to the app, as in Linear.
 func (f *fakeLinear) delegate(id, team, actor string, at time.Time) {
 	f.add(id, team, actor, at, func(issue *fakeIssue, change *linearChange) {
 		issue.assignee = actor
@@ -318,8 +313,8 @@ func (f *fakeLinear) delegateAtCreation(id, team, creator string, at time.Time, 
 	})
 }
 
-// add adds an issue that actor gave to the app at the given time. Someone
-// earlier gave it to the app first. give sets how it was given.
+// The issue was given to the app once before, by someone else. give sets how
+// actor gave it.
 func (f *fakeLinear) add(id, team, actor string, at time.Time, give func(*fakeIssue, *linearChange)) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -336,7 +331,6 @@ func (f *fakeLinear) add(id, team, actor string, at time.Time, give func(*fakeIs
 	f.issues = append(f.issues, issue)
 }
 
-// newPolling polls Linear, faked by fakeLinear.
 func newPolling(t *testing.T) *polling {
 	t.Helper()
 	fake := &fakeLinear{comments: map[string][]string{}}
@@ -441,7 +435,6 @@ func TestOnlyAllowedUsersInConnectedTeamsStartJobs(t *testing.T) {
 			t.Fatalf("log lacks %q:\n%s", want, p.log)
 		}
 	}
-	// Only the issue that maps to no repository is told why.
 	if comments := p.linear.comments["elsewhere"]; len(comments) != 1 || !strings.Contains(comments[0], `its team "OPS" is not connected to a repository`) || !strings.Contains(comments[0], "linear.projects") {
 		t.Fatalf("comments = %q", comments)
 	}
@@ -558,7 +551,6 @@ func TestADelegationInHistoryOutranksTheCreator(t *testing.T) {
 	}
 }
 
-// The actor is who made the latest assignment, and it was given then.
 func TestTheActorIsWhoMadeTheLatestAssignment(t *testing.T) {
 	p := newPolling(t)
 	// someone-earlier assigned it first; octo assigned it again last.
@@ -609,15 +601,15 @@ func TestAPersonalAPIKeyIsSentAsItIs(t *testing.T) {
 	}
 }
 
-// started polls until one job is going on issue a1, which octo assigned to
-// the app, and returns it.
+// started polls until one job is going on issue a1, which octo assigned to the
+// app.
 func (p *polling) started(t *testing.T) jobstore.Job {
 	t.Helper()
 	return p.startedBy(t, p.linear.assign)
 }
 
-// delegated polls until one job is going on issue a1, which octo delegated
-// to the app, and returns it.
+// delegated polls until one job is going on issue a1, which octo delegated to the
+// app.
 func (p *polling) delegated(t *testing.T) jobstore.Job {
 	t.Helper()
 	return p.startedBy(t, p.linear.delegate)
@@ -772,7 +764,6 @@ func TestAClosedPullRequestIsCommentedOnItsIssue(t *testing.T) {
 	}
 }
 
-// setPR records what GitHub says about the job's pull request #7.
 func (p *polling) setPR(t *testing.T, id string, state jobs.PRState) error {
 	t.Helper()
 	listed, err := p.store.Job(t.Context(), id)
@@ -892,9 +883,8 @@ func TestRunningAJobAgainOnItsOpenPullRequestDoesNotCommentItAgain(t *testing.T)
 	}
 }
 
-// A read of replies that Linear pages on for ever, as a huge backlog would, fails with
-// ErrTooManyReplies rather than return part of them. A read with an upper bound sends it, and
-// leaves out the app's own comments.
+// A read with an upper bound is how the poller gets through a backlog that fails with
+// ErrTooManyReplies.
 func TestLinearReadsAHugeReplyBacklogOnlyInShorterSpans(t *testing.T) {
 	p := newPolling(t)
 	p.linear.assign("a1", "ENG", "octo", p.now)
@@ -911,7 +901,6 @@ func TestLinearReadsAHugeReplyBacklogOnlyInShorterSpans(t *testing.T) {
 	}
 }
 
-// inProject puts an issue in a Linear project.
 func (f *fakeLinear) inProject(id, projectID, name string) {
 	f.set(id, func(issue *fakeIssue) {
 		issue.Project = &struct {
@@ -987,8 +976,6 @@ func (f *fakeLinear) label(id, by string, names ...string) {
 	})
 }
 
-// A pipeline:<name> label chooses the pipeline only when someone who may start
-// jobs put it on, or created the issue with it.
 func TestLinearPipelineLabelCountsOnlyFromAnAllowedUser(t *testing.T) {
 	p := newPolling(t)
 	p.poller.Intake.Update("default", []string{"owner/repo"}, func(name string) (factory.Pipeline, bool) {

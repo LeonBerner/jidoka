@@ -2,7 +2,6 @@ import { expect, test } from "vitest";
 
 import { describeCron } from "@/automations/schedule";
 
-// Each row is an expression and the sentence it must say.
 const said = [
   ["* * * * *", "Every minute"],
   ["*/1 * * * *", "Every minute"],

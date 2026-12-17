@@ -9,14 +9,12 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge/github/internal/ghclient"
 )
 
-// Step is GitHub as a run's steps see it: gh with the step's own token.
 type Step struct {
 	client *ghclient.Client
 }
 
 var _ forge.Step = (*Step)(nil)
 
-// NewStep returns GitHub for a step. Every gh command uses token.
 func NewStep(token string) *Step {
 	client := ghclient.New().WithToken(func(context.Context, string) (string, error) { return token, nil })
 	return &Step{client: client}

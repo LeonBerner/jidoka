@@ -39,7 +39,6 @@ import (
 // runner's default poll interval, two seconds, once.
 const latencyIdle = 2 * time.Second
 
-// executed is when the runner handed a run to its executor.
 type executed struct {
 	run runnerv1.RunRequest
 	at  time.Time
@@ -111,7 +110,6 @@ func BenchmarkAssignLatency(b *testing.B) {
 	b.ReportMetric(createSummary.p90.Seconds()*1000, "create-p90-ms")
 }
 
-// runQueuedAt reads when the control plane queued a run.
 func runQueuedAt(b *testing.B, pool *sql.DB, runID string) time.Time {
 	b.Helper()
 	var stamp string
@@ -167,7 +165,6 @@ func summarize(samples []time.Duration) latencySummary {
 	return summary
 }
 
-// milliseconds lists samples sorted, in whole milliseconds.
 func milliseconds(samples []time.Duration) []int64 {
 	sorted := slices.Sorted(slices.Values(samples))
 	listed := make([]int64, len(sorted))
@@ -185,9 +182,8 @@ func (s latencySummary) String() string {
 	return fmt.Sprintf("count=%d min=%s p50=%s p90=%s p95=%s p99=%s max=%s mean=%s", s.count, ms(s.min), ms(s.p50), ms(s.p90), ms(s.p95), ms(s.p99), ms(s.max), ms(s.sum/time.Duration(s.count)))
 }
 
-// startLatencySystem runs a real control plane on SQLite and a real runner
-// daemon with default settings around executor. It returns the control
-// plane's address, a token for both, and the database's pool.
+// startLatencySystem returns the control plane's address, a token for it and the
+// runner, and the database's pool.
 func startLatencySystem(b *testing.B, executor agentrunner.Executor) (string, string, *sql.DB) {
 	b.Helper()
 	root := b.TempDir()

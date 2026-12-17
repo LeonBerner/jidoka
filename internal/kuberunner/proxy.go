@@ -81,7 +81,6 @@ func (c Connector) checkProxy(deployment map[string]any) error {
 	return nil
 }
 
-// firstContainer is the first container of a Deployment's Pods.
 func firstContainer(deployment map[string]any) map[string]any {
 	object := deployment
 	for _, name := range []string{"spec", "template", "spec"} {

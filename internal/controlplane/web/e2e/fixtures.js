@@ -37,7 +37,6 @@ export function loadScenario(name, seen = []) {
   return { name, description: scenario.description || "", responses: { ...inherited, ...Object.fromEntries(own) } };
 }
 
-// borrow is every key another scenario answers the route of key with.
 function borrow(key, from) {
   const keys = Object.entries(from.responses).filter(([theirs]) => routeOf(theirs) === routeOf(key));
   if (!keys.length) throw new Error(`fixture scenario ${from.name} does not answer ${routeOf(key)}`);
@@ -50,21 +49,18 @@ function borrow(key, from) {
 // framed body is not JSON, so it is never read as a fixture's message.
 export const isStream = pathname => /\/jidoka\.v1\.JobService\/Watch(Jobs|Job)$/.test(pathname);
 
-// parseKey splits a fixture key into what a request must match.
 export function parseKey(key) {
   const [method, target, ...message] = key.split(" ");
   const url = new URL(target, "http://fixture");
   return { method, pathname: url.pathname, params: [...url.searchParams], message: message.length ? JSON.parse(message.join(" ")) : {} };
 }
 
-// routeOf is the method and path a key answers.
 function routeOf(key) {
   const { method, pathname } = parseKey(key);
   return `${method} ${pathname}`;
 }
 
-// requestMessage is the Connect message a request carries: the JSON body of a
-// POST, the "message" parameter of a GET. A request without one has no fields.
+// A request without a message has no fields.
 function requestMessage(url, body) {
   const text = body || url.searchParams.get("message");
   return text ? JSON.parse(text) : {};
@@ -72,9 +68,8 @@ function requestMessage(url, body) {
 
 const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-// respond answers one request from a loaded scenario. A request with no
-// fixture gets a 404 whose error names the missing key, so a new API call
-// shows up in the screenshot and in the failing test's output.
+// A request with no fixture gets a 404 whose error names the missing key, so a
+// new API call shows up in the screenshot and in the failing test's output.
 export function respond(scenario, method, href, body) {
   const url = new URL(href, "http://fixture");
   const message = requestMessage(url, body);

@@ -28,8 +28,8 @@ func at(t time.Time) *time.Time { return &t }
 
 func millis(n int64) *int64 { return &n }
 
-// jobIn is the job each row starts from: one per state, plus an automation's
-// working job, since automations never wait for a person.
+// jobIn has a job per state, plus an automation's working job, since
+// automations never wait for a person.
 var jobIn = []struct {
 	name string
 	job  Job
@@ -78,9 +78,6 @@ var jobIn = []struct {
 
 const traceID = "0102030405060708090a0b0c0d0e0f10"
 
-// policies are the retry policies every run in the table ends with: two retries
-// after a lost runner and two after a failed run. A run that succeeded or was
-// refused never retries.
 var policies = RetryPolicies{
 	RunnerLost: {Retries: 2, Backoff: 10 * time.Second},
 	RunFailed:  {Retries: 2, Backoff: time.Minute},
@@ -97,9 +94,8 @@ func with(e RunEnded, change func(*RunEnded)) RunEnded {
 
 var openPR = &PR{Number: 7, OpenedAt: t0}
 
-// events lists every event Decide takes, with the variants that lead to
-// different rows. Each builds its event for the job it is given, so events
-// that name the job's generation name the one it is in.
+// Each event is built for the job it is given, so events that name the job's
+// generation name the one it is in.
 var events = []struct {
 	name  string
 	event func(Job) Event
@@ -263,9 +259,6 @@ func TestDecideMatchesTheGoldenTable(t *testing.T) {
 	}
 }
 
-// TestEveryAcceptedEventAppendsExactlyOneLogEntryFirst checks that the job's event
-// log misses no change: an event a job takes returns one Append, ahead of the other
-// effects, and an event it cannot take returns none.
 func TestEveryAcceptedEventAppendsExactlyOneLogEntryFirst(t *testing.T) {
 	for _, in := range jobIn {
 		for _, e := range events {
@@ -289,8 +282,8 @@ func TestEveryAcceptedEventAppendsExactlyOneLogEntryFirst(t *testing.T) {
 	}
 }
 
-// TestOnlyATracedJobOwesSpans checks the two moments ADR 0011 sends spans: a run's subtree
-// when it ends, and the job's own span when the job moves into a state it ended in.
+// ADR 0011 sends spans at two moments: a run's subtree when it ends, and the job's own
+// span when the job moves into a state it ended in.
 func TestOnlyATracedJobOwesSpans(t *testing.T) {
 	for _, in := range jobIn {
 		for _, e := range events {
@@ -321,9 +314,6 @@ func TestOnlyATracedJobOwesSpans(t *testing.T) {
 	}
 }
 
-// TestAnEvalJobMovesAlikeAndReachesNothingOutside checks that an eval job makes every move a
-// job makes, with every effect but those that act outside Jidoka: linked jobs, webhook
-// messages, tracker updates and comments on its pull request.
 func TestAnEvalJobMovesAlikeAndReachesNothingOutside(t *testing.T) {
 	// outsideEffect names the effects an eval job must never get, apart from the code it tests.
 	outsideEffect := func(effect Effect) bool {
@@ -377,8 +367,7 @@ func TestAnEvalJobMovesAlikeAndReachesNothingOutside(t *testing.T) {
 	}
 }
 
-// TestARunOutOfTurnOwesOnlyItsSubtree checks the end of a run its job does not take, in every
-// state: a traced job is sent the run's subtree and never its own span, an untraced one nothing.
+// A traced job is sent the run's subtree and never its own span, an untraced one nothing.
 func TestARunOutOfTurnOwesOnlyItsSubtree(t *testing.T) {
 	for _, in := range jobIn {
 		var want []Effect
@@ -398,8 +387,7 @@ func btoi(b bool) int {
 	return 0
 }
 
-// TestTheRunSubtreeIsSentBeforeTheJobSpan checks the order of a move that does both, so the job
-// span's row follows its children's.
+// The job span's row follows its children's.
 func TestTheRunSubtreeIsSentBeforeTheJobSpan(t *testing.T) {
 	_, effects, err := Decide(Job{State: Working, TraceID: traceID, UpdatedAt: t0}, RunEnded{Run: "run_9", Status: runs.Failed}, now)
 	if err != nil {
@@ -416,8 +404,6 @@ func TestTheRunSubtreeIsSentBeforeTheJobSpan(t *testing.T) {
 	}
 }
 
-// table renders one row per job and event: the state it moves to, what
-// changes on the job, and the effects, or why the job cannot take the event.
 func table() []byte {
 	var out bytes.Buffer
 	fmt.Fprintf(&out, "# Every job state against every event, from Decide. Rewrite with -update.\n")
@@ -444,7 +430,6 @@ func table() []byte {
 	return out.Bytes()
 }
 
-// diff lists the fields of a job that change, other than its state.
 func diff(before, after Job) []string {
 	var lines []string
 	b, a := reflect.ValueOf(before), reflect.ValueOf(after)

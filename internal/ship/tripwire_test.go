@@ -149,7 +149,6 @@ func TestGateLabelAndAutoCreateFallback(t *testing.T) {
 		}
 	}
 
-	// Merge creates the label, with its color, before it labels the pull request.
 	dir := control(t, accepted)
 	writeGate(t, dir, `{"decision":"human_review","risk":"high","reason":"Tripwire: modifies workflow file .github/workflows/ci.yml","tripwire":true}`)
 	gh := stepForge(forge.PROpen, "")
@@ -173,19 +172,14 @@ func TestMergeRemovesStaleOutcomeLabelsOnRerun(t *testing.T) {
 	if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "jidoka/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
 		t.Fatal(err)
 	}
-	// The unrelated bug label stays.
 	want := []string{"find jidoka/j_1", "comment 7", "ensure-label merge-gate:tripwire b60205", "add-label 7 merge-gate:tripwire", "remove-label 7 merge-gate:auto-merge"}
 	if !slices.Equal(gh.Calls, want) {
 		t.Fatalf("calls = %q, want %q", gh.Calls, want)
 	}
 }
 
-// skippedTestFile is Go test code with a test that is already skipped.
 const skippedTestFile = "package old\n\nimport \"testing\"\n\nfunc TestNeedsGit(t *testing.T) {\n\tt.Skip(\"git not available\")\n}\n\nfunc TestOne(t *testing.T) {}\n\nfunc TestTwo(t *testing.T) {}\n\nfunc TestThree(t *testing.T) {}\n"
 
-// tripwireRepo makes a repository whose main branch has skippedTestFile at
-// path, lets branch shape the job branch and runs the tripwire on it against
-// main.
 func tripwireRepo(t *testing.T, path string, branch func(repo string)) []string {
 	t.Helper()
 	repo := t.TempDir()
@@ -207,7 +201,6 @@ func tripwireRepo(t *testing.T, path string, branch func(repo string)) []string 
 	return findings
 }
 
-// Moving a test file keeps the skips it already had, so it trips nothing.
 func TestCheckTripwireIgnoresSkipsAMovedTestFileAlreadyHad(t *testing.T) {
 	findings := tripwireRepo(t, "old/old_test.go", func(repo string) {
 		run(t, repo, "mv", "old", "new")
@@ -218,7 +211,6 @@ func TestCheckTripwireIgnoresSkipsAMovedTestFileAlreadyHad(t *testing.T) {
 	}
 }
 
-// A skip added while moving a test file still trips.
 func TestCheckTripwireCatchesASkipAddedToAMovedTestFile(t *testing.T) {
 	findings := tripwireRepo(t, "old/old_test.go", func(repo string) {
 		run(t, repo, "mv", "old/old_test.go", "old/new_test.go")
@@ -235,8 +227,6 @@ func TestCheckTripwireCatchesASkipAddedToAMovedTestFile(t *testing.T) {
 	}
 }
 
-// A file that only becomes a test file when moved is new test code, so its
-// skips trip.
 func TestCheckTripwireCatchesSkipsInAFileMovedIntoATestName(t *testing.T) {
 	findings := tripwireRepo(t, "old/helpers.go", func(repo string) {
 		run(t, repo, "mv", "old/helpers.go", "old/helpers_test.go")
@@ -247,9 +237,6 @@ func TestCheckTripwireCatchesSkipsInAFileMovedIntoATestName(t *testing.T) {
 	}
 }
 
-// TripwireFindings reads every path a forge's unified diff names: edits,
-// additions, deletions, renames in either direction, binary and mode-only
-// changes, and paths git quotes.
 func TestTripwireFindingsReadsEveryPathAForgesDiffNames(t *testing.T) {
 	cases := map[string]struct {
 		diff string
@@ -313,13 +300,10 @@ func TestTripwireFindingsReadsEveryPathAForgesDiffNames(t *testing.T) {
 	}
 }
 
-// addedLineDiff is a forge's diff that adds line to path.
 func addedLineDiff(path, line string) string {
 	return "diff --git a/" + path + " b/" + path + "\n--- a/" + path + "\n+++ b/" + path + "\n@@ -1 +1,2 @@\n x\n+" + line + "\n"
 }
 
-// Playwright, Vitest and node:test each turn a test off in more ways than
-// .skip(, and every one of them trips.
 func TestTripwireFindingsCatchesEveryWayJSTestsSkip(t *testing.T) {
 	cases := []struct {
 		path  string
@@ -358,8 +342,7 @@ func TestTripwireFindingsCatchesEveryWayJSTestsSkip(t *testing.T) {
 	}
 }
 
-// A skip or todo that runs the test, or a property that only looks like one,
-// does not trip, and node:test's options count only in JS and TS test files.
+// node:test's options count only in JS and TS test files.
 func TestTripwireFindingsLeavesLookalikesOfJSSkips(t *testing.T) {
 	cases := []struct {
 		path string
@@ -385,7 +368,6 @@ func TestTripwireFindingsLeavesLookalikesOfJSSkips(t *testing.T) {
 	}
 }
 
-// The step's check and the control plane's check find the same JS skips.
 func TestCheckTripwireCatchesJSSkipsLikeTripwireFindings(t *testing.T) {
 	path := "e2e/jobs.spec.js"
 	lines := []string{`test.fixme("x", async () => {`, `test("y", { skip: "flaky" }, () => {})`}

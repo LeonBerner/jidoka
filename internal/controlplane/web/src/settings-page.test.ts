@@ -6,7 +6,6 @@ import { active, buttonNamed, click, deferred, eventually, found, navigate, open
 
 const { AgentService, IdentityService, JobService, PipelineService, RunnerService, SetupService, TokenService } = c;
 
-// The factory's files as the API names their state, for the ones a test marks.
 const fileStatuses = { edited: c.FactoryFileStatus.EDITED, outdated: c.FactoryFileStatus.OUTDATED, missing: c.FactoryFileStatus.MISSING };
 type FactoryFile = { path: string; status: keyof typeof fileStatuses };
 const updatesOf = (files: FactoryFile[]) => files.map(file => ({ path: file.path, status: fileStatuses[file.status] }));
@@ -16,9 +15,7 @@ type Token = c.Friendly<typeof c.TokenSchema>;
 
 const check = (name: string, ok: boolean, required = true) => ({ name, ok, required, detail: `${name} detail`, fix: ok ? "" : `Fix ${name}` });
 
-// appApi answers what the app asks outside Settings: who is signed in, and the
-// pages the shell polls. A session that is not signed in is refused every
-// other call.
+// A session that is not signed in is refused every other call.
 function appApi(session: Session) {
   const api = mockApi();
   const answer = api.on;
@@ -56,7 +53,6 @@ function hold(closed = false) {
   };
 }
 
-// Nothing in the clipboard API of the document, so a test that copies keeps what was copied.
 function clipboard() {
   const copied = { text: "" };
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (value: string) => { copied.text = value; } } });
@@ -68,7 +64,6 @@ const heading = () => query("h1").textContent;
 const returnToWindow = () => act(async () => window.dispatchEvent(new Event("focus")));
 const settle = () => act(() => new Promise(resolve => setTimeout(resolve, 40)));
 
-// confirmIn presses a button inside the confirm-in-place group named label.
 async function confirmIn(label: string, button: string) {
   const group = `[role="group"][aria-label="${label}"]`;
   await eventually(() => expect(document.querySelector(group), `expected to be asked "${label}"`).toBeTruthy());
@@ -155,8 +150,6 @@ test("Settings: a new install opens on Home with its setup problems, Settings ha
 
   const marked = () => document.querySelector('[data-settings-nav] a[aria-current="page"]')?.textContent;
 
-  // A new install opens on Home, whose Needs you lists what setup is missing,
-  // each with the page that fixes it.
   await eventually(() => expect(queryAll("[data-inbox-setup]").map(row => row.dataset.inboxSetup)).toStrictEqual(["Runner", "Projects"]));
   expect(window.location.hash).toBe("#/");
   expect(query('[data-inbox-setup="Runner"] a[href="#/runners"]').textContent).toBe("Open Runners");
@@ -167,7 +160,6 @@ test("Settings: a new install opens on Home with its setup problems, Settings ha
   await returnToWindow();
   await eventually(() => expect(queryAll("[data-inbox-setup]").map(row => row.dataset.inboxSetup)).toStrictEqual(["Projects"]));
 
-  // Settings opens on Projects, and lists its five pages.
   await navigate("#/settings");
   await eventually(() => expect(heading()).toBe("Projects"));
   expect(window.location.hash).toBe("#/settings/projects");
@@ -180,7 +172,6 @@ test("Settings: a new install opens on Home with its setup problems, Settings ha
     ["My account", "#/settings/account"],
   ]);
 
-  // Projects: add and remove.
   await navigate("#/settings/projects");
   await eventually(() => expect(heading()).toBe("Projects"));
   expect(marked()).toBe("Projects");
@@ -198,8 +189,6 @@ test("Settings: a new install opens on Home with its setup problems, Settings ha
   await confirmIn("Remove owner/web?", "Remove repository");
   await eventually(() => expect(query('[data-slot="empty-state"]').textContent).toMatch(/No projects yet/));
 
-  // Integrations: a card per integration, each saying how it stands and what
-  // it does, with Manage, or Turn on when it is not set up.
   await navigate("#/settings/integrations");
   await eventually(() => expect(heading()).toBe("Integrations"));
   expect(marked()).toBe("Integrations");
@@ -216,9 +205,6 @@ test("Settings: a new install opens on Home with its setup problems, Settings ha
   expect(query('[data-integration="Forgejo"] a').getAttribute("href"), "config.yaml sets a Forgejo, so its guide opens").toMatch(/forgejo\.md#set-it-up$/);
   expect(query('[data-integration="Forgejo"] a').getAttribute("target")).toBe("_blank");
 
-  // GitHub: Manage opens its page under Integrations, which shows the tokens,
-  // the app, auto-merge, and each misconfigured branch saying what is wrong
-  // with a link to the guide that fixes it.
   await click(query('[data-integration="GitHub"] a'));
   await eventually(() => expect(heading()).toBe("GitHub"));
   expect(window.location.hash).toBe("#/settings/integrations/github");
@@ -237,7 +223,6 @@ test("Settings: a new install opens on Home with its setup problems, Settings ha
   expect(query("a", problems[1]).getAttribute("href")).toMatch(/credentials\.md#github-token-scopes/);
   expect(document.querySelector('[data-branch="owner/web"] [data-slot=problem]'), "a protected branch says nothing is wrong").toBe(null);
 
-  // Linear: off, and how to turn it on.
   await navigate("#/settings/integrations/linear");
   await eventually(() => expect(heading()).toBe("Linear"));
   expect(marked()).toBe("Integrations");
@@ -248,7 +233,6 @@ test("Settings: a new install opens on Home with its setup problems, Settings ha
   expect(guide.getAttribute("href")).toBe("https://example.com/linear.md#set-it-up");
   expect(guide.textContent).toMatch(/setup guide/);
 
-  // Linear on, with no projects or teams mapped, says so, and links the guide that maps them.
   linear = true;
   await navigate("#/settings/integrations/github");
   await eventually(() => expect(heading()).toBe("GitHub"));
@@ -259,8 +243,6 @@ test("Settings: a new install opens on Home with its setup problems, Settings ha
   expect(unmapped.textContent).toMatch(/No projects or teams are mapped/);
   expect(query("a", unmapped).getAttribute("href")).toMatch(/linear\.md#which-repository-a-job-runs-in/);
 
-  // Outdated factory files wait on Home, and link to Pipelines, where the
-  // factory lives.
   factoryUpdates = [
     { path: "agents/publish.md", status: "edited" },
     { path: "scripts/publish.sh", status: "outdated" },
@@ -272,7 +254,6 @@ test("Settings: a new install opens on Home with its setup problems, Settings ha
   expect(query('[data-inbox-setup="Factory"] a[href="#/pipelines"]').textContent).toBe("Open Pipelines");
   factoryUpdates = [];
 
-  // Tokens: active tokens are a table, revoked ones fold away, prefixes and "No prefix" show on rows, and tokens can be created, regenerated and revoked.
   const activeRows = () => queryAll('table[aria-label="Tokens"] tbody tr[data-token]');
   const revokedFold = () => found(queryAll<HTMLDetailsElement>("details").find(details => query("summary", details).textContent?.includes("Revoked tokens")), "the fold of revoked tokens");
   await navigate("#/settings/tokens");
@@ -284,7 +265,6 @@ test("Settings: a new install opens on Home with its setup problems, Settings ha
   expect(activeRows()[0].textContent).toMatch(/alice.*You.*Person.*mch_1a2b…/);
   expect(activeRows()[1].textContent).toMatch(/vm-runner.*Runner.*No prefix/);
 
-  // Opening the fold shows revoked tokens without actions; closing it folds them away again.
   expect(query("summary", revokedFold()).textContent).toMatch(/Revoked tokens1 token/);
   await click(query("summary", revokedFold()));
   expect(revokedFold().open).toBe(true);
@@ -294,7 +274,6 @@ test("Settings: a new install opens on Home with its setup problems, Settings ha
   await click(query("summary", revokedFold()));
   expect(revokedFold().open).toBe(false);
 
-  // Creating a new token offers Person, two bots and Runner, shows the full value once in a read-only field with a CopyButton, and adds its row with a prefix.
   const newToken = () => queryAll("button").find(button => button.textContent === "New token");
   const pressNewToken = () => click(found(newToken(), "a New token button"));
   await pressNewToken();
@@ -333,13 +312,11 @@ test("Settings: a new install opens on Home with its setup problems, Settings ha
   expect(document.querySelector('[aria-label="New token value"]')).toBe(null);
   expect(active(), "putting the secret away gives the focus to New token").toBe(newToken());
 
-  // Cancel, or Escape in the form, closes it and gives the focus back to New token.
   await pressNewToken();
   await press(query("#token-name"), "Escape");
   expect(document.querySelector("[data-token-form]")).toBe(null);
   expect(active()).toBe(newToken());
 
-  // Creating scoped bot tokens sends the operator role with the run or read scope and shows scope badges on each row.
   await pressNewToken();
   await setValue(query<HTMLInputElement>("#token-name"), "grokbot");
   await setValue(query<HTMLSelectElement>("#token-role"), "operator:run");
@@ -358,7 +335,6 @@ test("Settings: a new install opens on Home with its setup problems, Settings ha
   expect(activeRows()[4].textContent).toMatch(/watcher.*Bot.*Read only.*mch_abcd…/);
   await click(done());
 
-  // A failed create says why in an ErrorBanner and keeps the form open with what was typed.
   await pressNewToken();
   await setValue(query<HTMLInputElement>("#token-name"), "alice");
   await click(query("[data-token-form] button[type=submit]"));
@@ -367,7 +343,6 @@ test("Settings: a new install opens on Home with its setup problems, Settings ha
   await click(buttonNamed("Cancel", query("[data-token-form]")));
   expect(document.querySelector('[data-slot="error-banner"]'), "cancelling the form takes its error with it").toBe(null);
 
-  // Regenerating asks first in a row under the token, says what stops working, reveals the new token once, and updates its prefix.
   const regenerated = () => api.calls(TokenService.method.regenerateToken).map(call => call.request.name);
   await click(query('[aria-label="Regenerate vm-runner"]'));
   expect(regenerated(), "regenerating asks first").toStrictEqual([]);
@@ -394,7 +369,6 @@ test("Settings: a new install opens on Home with its setup problems, Settings ha
   await eventually(() => expect(activeRows().length).toBe(5));
   expect(document.querySelector('[aria-label="New token value"]')).toBe(null);
 
-  // Revoking asks first and says what stops; Keep puts the focus back on Revoke.
   const revoked = () => api.calls(TokenService.method.revokeToken).map(call => call.request.name);
   const revokeRunner = () => query('[aria-label="Revoke vm-runner"]');
   await click(revokeRunner());
@@ -409,7 +383,6 @@ test("Settings: a new install opens on Home with its setup problems, Settings ha
   expect(query("summary", revokedFold()).textContent).toMatch(/3 tokens/);
   expect(revoked()).toStrictEqual(["vm-runner"]);
 
-  // Revoking your own token warns that it signs you out, then does.
   await click(query('[aria-label="Revoke alice"]'));
   expect(query('[aria-label="Revoke alice?"]').textContent).toMatch(/This signs you out/);
   await click(buttonNamed("Revoke token", query('[aria-label="Revoke alice?"]')));
@@ -459,7 +432,6 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
     });
   await openApp("#/settings/integrations");
 
-  // Cold load on Integrations: a card skeleton for each integration, the subtitle's place held, and role="status".
   await eventually(() => expect(heading()).toBe("Integrations"));
   expect(document.querySelector('[data-settings-sub] [data-slot="skeleton"]'), "subtitle geometry reserved while loading").toBeTruthy();
   expect(query("[data-settings-skeleton]").getAttribute("role")).toBe("status");
@@ -467,14 +439,12 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   expect(queryAll("[data-settings-skeleton] [data-skeleton-card]").length).toBe(5);
   expect(document.querySelector("[data-settings-refresh]"), "no refresh indicator during cold load").toBe(null);
 
-  // Cold load on Projects (while setup is still held): shows layout-matched projects skeleton.
   await navigate("#/settings/projects");
   await eventually(() => expect(heading()).toBe("Projects"));
   expect(document.querySelector('[data-settings-sub] [data-slot="skeleton"]')).toBeTruthy();
   expect(query("[data-settings-skeleton]").textContent).toMatch(/Loading projects/);
   expect(queryAll("[data-settings-skeleton] [data-skeleton-row]").length).toBe(2);
 
-  // Cold load on GitHub, Linear and Tokens: each shows layout-matched skeletons and header action placeholders.
   await navigate("#/settings/integrations/github");
   await eventually(() => expect(heading()).toBe("GitHub"));
   expect(document.querySelector('[data-settings-sub] [data-slot="skeleton"]')).toBeTruthy();
@@ -496,7 +466,6 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   expect(query("[data-settings-skeleton]").textContent).toMatch(/Loading tokens/);
   expect(queryAll("[data-settings-skeleton] [data-skeleton-row]").length, "three rows of the tokens table").toBe(3);
 
-  // Cold error state replaces the skeleton with role="alert" without leaving a loading status behind.
   githubFailure = "github rate limit exceeded";
   holds.github.pass();
   await navigate("#/settings/integrations/github");
@@ -505,7 +474,7 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   expect(document.querySelector("[data-settings-sub]"), "header keeps subtitle row height on error").toBeTruthy();
   githubFailure = "";
 
-  // Populate caches for all tabs by releasing requests cleanly.
+  // Every tab's answer is in the cache from here on.
   for (const route of Object.values(holds)) await route.open();
   await navigate("#/settings/integrations");
   await eventually(() => expect(query("[data-settings-sub]").textContent).toBe("1 of 5 connected"));
@@ -517,7 +486,7 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   await navigate("#/settings/tokens");
   await eventually(() => expect(queryAll('table[aria-label="Tokens"] tr[data-token]').length).toBe(1));
 
-  // Now hold requests again and switch between cached tabs: cached data renders immediately with no skeleton flash.
+  // Requests are held again, so what shows is what the cache holds.
   for (const route of Object.values(holds)) route.close();
   setupVersion = 2;
   await navigate("#/settings/projects");
@@ -540,7 +509,6 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   await eventually(() => expect(query("[data-github-connection]").textContent).toMatch(/jidoka-bot-v2/));
   await eventually(() => expect(document.querySelector("[data-settings-refresh]")).toBe(null));
 
-  // Background revalidation error on a cached tab shows an alert while keeping cached content visible.
   linearFailure = "linear api unavailable";
   await navigate("#/settings/integrations/linear");
   expect(document.querySelector("[data-settings-skeleton]")).toBe(null);
@@ -550,7 +518,6 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   expect(query("[data-linear-howto]").textContent, "cached Linear view stays visible on refresh failure").toMatch(/LINEAR_CLIENT_ID/);
   linearFailure = "";
 
-  // Tokens also renders immediately from SWR cache while background refresh is pending.
   await navigate("#/settings/tokens");
   expect(document.querySelector("[data-settings-skeleton]")).toBe(null);
   expect(queryAll('table[aria-label="Tokens"] tr[data-token]').length).toBe(1);
@@ -558,7 +525,6 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   await holds.tokens.release();
   await eventually(() => expect(document.querySelector("[data-settings-refresh]")).toBe(null));
 
-  // Signing out clears both the SWR resource cache and setup state so the next session cold-loads with skeletons.
   await click(query('button[aria-label="Sign out"]'));
   await eventually(() => expect(document.querySelector("#token")).toBeTruthy());
   await setValue(query<HTMLInputElement>("#token"), "good");
@@ -622,7 +588,7 @@ test("Settings: mutations on cached Projects and Tokens tabs are not overwritten
   await navigate("#/settings/integrations/github");
   await eventually(() => expect(heading()).toBe("GitHub"));
 
-  // Tokens: return to cached tab with mount-time GET held, create a token before the GET resolves.
+  // The read made on mount is held, and a token is created before it answers.
   holds.tokens.close();
   holds.setup.close();
   await navigate("#/settings/tokens");
@@ -636,7 +602,7 @@ test("Settings: mutations on cached Projects and Tokens tabs are not overwritten
   await eventually(() => expect(queryAll('table[aria-label="Tokens"] tr[data-token]').length).toBe(2));
   expect(query('[aria-label="Tokens"]').textContent).toMatch(/mac-mini/);
 
-  // Resolving the stale pre-mutation GET must not clobber the page or the cache.
+  // The stale read must not replace the page's list or the cache.
   await holds.tokens.release();
   await settle();
   expect(queryAll('table[aria-label="Tokens"] tr[data-token]').length).toBe(2);
@@ -650,7 +616,7 @@ test("Settings: mutations on cached Projects and Tokens tabs are not overwritten
   expect(query('[aria-label="Tokens"]').textContent).toMatch(/mac-mini/);
   await holds.tokens.release();
 
-  // Projects: mount with cached setup while mount-time GET is held, add a project before the GET resolves.
+  // The read made on mount is held, and a project is added before it answers.
   await navigate("#/settings/projects");
   expect(heading()).toBe("Projects");
   expect(queryAll("[data-project]").length).toBe(1);
@@ -661,7 +627,7 @@ test("Settings: mutations on cached Projects and Tokens tabs are not overwritten
   await eventually(() => expect(queryAll("[data-project]").length).toBe(2));
   expect(query("section[aria-label='Projects']").textContent).toMatch(/owner\/api/);
 
-  // Resolving the stale mount-time GET must not clobber local or App setup state.
+  // The stale read must not replace the page's list or App's setup.
   await holds.setup.release();
   await settle();
   expect(queryAll("[data-project]").length).toBe(2);
@@ -676,7 +642,7 @@ test("Settings: mutations on cached Projects and Tokens tabs are not overwritten
   expect(query("section[aria-label='Projects']").textContent).toMatch(/owner\/api/);
   await holds.setup.release();
 
-  // Projects: trigger a focus refresh() GET, remove a project before it resolves, then resolve the stale refresh().
+  // The read made on focus is held, and a project is removed before it answers.
   await returnToWindow();
   await eventually(() => expect(holds.setup.waiting).toBe(1));
 
@@ -736,7 +702,6 @@ test("Settings: Projects shows each project's cap, an admin sets and clears the 
   expect(field().getAttribute("aria-invalid")).toBe("true");
   expect(save().disabled, "a cap starts at 1").toBe(true);
 
-  // Saving says so in its own button, and every control waits. A refusal says why and keeps what was typed.
   saving.close();
   await setValue(field(), "2");
   await click(save());
@@ -842,12 +807,10 @@ test("Settings surfaces linear.projects, github_issues and reload copy", async (
     .on(TokenService.method.listTokens, () => ({ tokens: [] }));
   await openApp("#/settings/integrations");
 
-  // Integrations shows GitHub and Linear connected, each opening its page.
   await eventually(() => expect(query('[data-integration="Linear"]').dataset.state).toBe("connected"));
   expect(query('[data-integration="GitHub"]').dataset.state).toBe("connected");
   expect(query('[data-integration="Linear"] a').getAttribute("href")).toBe("#/settings/integrations/linear");
 
-  // Settings → GitHub shows github_issues configuration when enabled and setup instructions when disabled.
   await navigate("#/settings/integrations/github");
   await eventually(() => expect(heading()).toBe("GitHub"));
   await eventually(() => expect(document.querySelector('[aria-labelledby="github-issues-title"]')).toBeTruthy());
@@ -869,7 +832,6 @@ test("Settings surfaces linear.projects, github_issues and reload copy", async (
   await eventually(() => expect(issuesSection()).toMatch(/GitHub Issues.*Off/));
   expect(issuesSection()).toMatch(/github_issues.*jidoka reload/);
 
-  // Settings → Linear shows linear.projects without a misleading "No teams are mapped" message.
   await navigate("#/settings/integrations/linear");
   await eventually(() => expect(heading()).toBe("Linear"));
   await eventually(() => expect(document.querySelector('[aria-labelledby="linear-projects-title"]')).toBeTruthy());
@@ -877,7 +839,6 @@ test("Settings surfaces linear.projects, github_issues and reload copy", async (
   expect(document.querySelector('[aria-labelledby="teams-title"]'), "project-only config hides empty teams section").toBe(null);
   expect(query('[data-settings-page="integrations/linear"]').textContent).not.toMatch(/No teams are mapped/);
 
-  // When both projects and teams are mapped, both sections render with precedence copy.
   linearMode = "both";
   await navigate("#/settings/integrations/github");
   await eventually(() => expect(heading()).toBe("GitHub"));

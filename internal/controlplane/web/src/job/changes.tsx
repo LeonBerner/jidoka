@@ -11,7 +11,6 @@ import { cn, focusRing } from "@/lib/utils";
 import { errorText, useRetry } from "../query";
 import { LogSkeleton } from "./step";
 
-// savePatch hands the browser the patch as a file to save.
 function savePatch(patch: Uint8Array, fileName: string) {
   const url = URL.createObjectURL(new Blob([patch.slice()], { type: "text/x-patch" }));
   const link = document.createElement("a");
@@ -23,9 +22,7 @@ function savePatch(patch: Uint8Array, fileName: string) {
   URL.revokeObjectURL(url);
 }
 
-// patchStat counts what a patch changes: the files, and the lines its hunks
-// add and remove. The signature git format-patch ends with is not a line of
-// the change.
+// The signature git format-patch ends with is not a line of the change.
 export function patchStat(patch: string): { files: number; added: number; removed: number } {
   const stat = { files: 0, added: 0, removed: 0 };
   let inHunk = false;
@@ -41,9 +38,8 @@ export function patchStat(patch: string): { files: number; added: number; remove
   return stat;
 }
 
-// Patch is the change a run kept because it could not push it: what it
-// changes, the patch itself, and a way to save it for git am. It is read when
-// the tab first shows it, and kept, since a run's patch never changes.
+// A run keeps a patch when it could not push its change. It is read when the
+// tab first shows it, and kept, since a run's patch never changes.
 function Patch({ runId }: { runId: string }) {
   const answer = useQuery(RunService.method.getRunPatch, { runId }, { staleTime: Infinity });
   const { retry, retrying } = useRetry(answer.refetch);
@@ -70,8 +66,8 @@ function Patch({ runId }: { runId: string }) {
   </div>;
 }
 
-// Changes is what a run changed, as far as Jidoka keeps it: the patch of a
-// run that could not push, or else where its pushed work is.
+// Changes shows the patch of a run that could not push, or else where its
+// pushed work is.
 export function Changes({ run, pullRequest }: { run: Run; pullRequest?: PullRequest }) {
   if (run.hasPatch) return <Patch runId={run.id} />;
   return <p data-changes-none className="max-w-(--size-prose) text-sm text-pretty text-text-secondary">

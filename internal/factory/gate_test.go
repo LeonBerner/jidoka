@@ -72,31 +72,26 @@ steps:
 	if fullGate.Gate == nil || fullGate.Gate.Message != "Promote to production?" || fullGate.Gate.TimeoutMillis != (24*time.Hour).Milliseconds() || fullGate.Gate.Details != "smoke-test.md" {
 		t.Fatalf("fullGate = %+v", fullGate)
 	}
-	// WithOverride must preserve gate steps without attaching harness/model.
 	overridden := deploy.WithOverride("codex", "gpt-5")
 	if overridden.Steps[4].Gate == nil || overridden.Steps[4].Harness != "" || overridden.Steps[4].Model != "" {
 		t.Fatalf("overridden gate step = %+v", overridden.Steps[4])
 	}
 
-	// Override only timeout preserves message and details.
 	fastGate := loaded.Pipelines["deploy-fast"].Steps[4].Gate
 	if fastGate == nil || fastGate.Message != "Promote to production?" || fastGate.TimeoutMillis != (2*time.Hour).Milliseconds() || fastGate.Details != "smoke-test.md" {
 		t.Fatalf("fastGate = %+v", fastGate)
 	}
 
-	// Short-form override updates message while preserving timeout and details.
 	customGate := loaded.Pipelines["deploy-custom"].Steps[4].Gate
 	if customGate == nil || customGate.Message != "Ship production release?" || customGate.TimeoutMillis != (24*time.Hour).Milliseconds() || customGate.Details != "smoke-test.md" {
 		t.Fatalf("customGate = %+v", customGate)
 	}
 
-	// Null timeout and empty details clear inherited fields.
 	clearGate := loaded.Pipelines["deploy-clear"].Steps[4].Gate
 	if clearGate == nil || clearGate.Message != "Promote to production?" || clearGate.TimeoutMillis != 0 || clearGate.Details != "" {
 		t.Fatalf("clearGate = %+v", clearGate)
 	}
 
-	// Gate without checkout is valid when not first or last.
 	if g := loaded.Pipelines["no-checkout"].Steps[1].Gate; g == nil || g.Message != "Continue?" {
 		t.Fatalf("no-checkout gate = %+v", g)
 	}

@@ -57,7 +57,6 @@ const (
 	watchEvery = 10
 )
 
-// loadScenario is how much load one run of the harness puts on the plane.
 type loadScenario struct {
 	// Runs is how many jobs it starts at once, each with one run.
 	Runs int `json:"runs"`
@@ -97,7 +96,6 @@ func scenarioFromEnv(t *testing.T) loadScenario {
 	return loadScenario{Runs: number(loadRunsEnv, 1000), Runners: number(loadRunnersEnv, 50), Hold: hold, Replicas: apiReplicas(t)}
 }
 
-// claimed is when a runner started a run.
 type claimed struct {
 	runID string
 	at    time.Time
@@ -138,7 +136,7 @@ func (e holdingExecutor) Execute(ctx context.Context, run runnerv1.RunRequest) r
 	return runnerv1.Completion{State: "succeeded", Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Nothing to do."}}
 }
 
-// sleepFor waits for duration and says whether ctx was still live after it.
+// sleepFor reports whether ctx was still live after the wait.
 func sleepFor(ctx context.Context, duration time.Duration) bool {
 	timer := time.NewTimer(duration)
 	defer timer.Stop()
@@ -150,7 +148,6 @@ func sleepFor(ctx context.Context, duration time.Duration) bool {
 	}
 }
 
-// loadReport is what one run of the harness measured, as JSON.
 type loadReport struct {
 	Scenario      loadScenario  `json:"scenario"`
 	Claim         latencyReport `json:"claim"`
@@ -403,8 +400,7 @@ func watchRun(ctx context.Context, jobs jidokav1connect.JobServiceClient, runs j
 	return lag, seen, fmt.Errorf("the stream ended before the run did: %v", stream.Err())
 }
 
-// waitForDoneJobs waits until want jobs are done, and fails at once when one
-// ends another way.
+// waitForDoneJobs fails at once when a job ends another way.
 func waitForDoneJobs(t *testing.T, leader *process, want int) {
 	t.Helper()
 	deadline := waitDeadline(t)

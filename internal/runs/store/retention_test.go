@@ -16,7 +16,6 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// printingStep is a step of a run and what it prints, in the order it prints it.
 type printingStep struct {
 	name   string
 	chunks []string
@@ -40,7 +39,6 @@ func interleaved(name, line string, size int) printingStep {
 
 func (s printingStep) printed() string { return strings.Join(s.chunks, "") }
 
-// ranAndEnded makes a run of job that prints steps and ends, and returns its ID.
 func (f *fixture) ranAndEnded(job string, steps ...printingStep) string {
 	f.t.Helper()
 	id := f.running(job, "runner-1")
@@ -73,7 +71,6 @@ func (f *fixture) ranAndEnded(job string, steps ...printingStep) string {
 	return id
 }
 
-// events reads every event of a run, in order.
 func (f *fixture) events(runID string) []runnerv1.RunEvent {
 	f.t.Helper()
 	var all []runnerv1.RunEvent
@@ -196,7 +193,6 @@ func TestCompactingARunKeepsTheEndOfEachStepsOutput(t *testing.T) {
 		t.Fatalf("lint's output = %+v, want it untouched: %+v", got, want)
 	}
 
-	// The run is not taken again, and compacting it again would change nothing.
 	if took, changed := f.compact(10); took != 0 || changed != 0 {
 		t.Fatalf("second compaction = (%d, %d), want nothing", took, changed)
 	}

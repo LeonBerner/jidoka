@@ -15,13 +15,11 @@ import { RunnerCard } from "./runner-card";
 import { ConnectRunner, RunnersEmpty } from "./runners-empty";
 import { RunnersSkeleton } from "./runners-skeleton";
 
-// The queued jobs, which say the labels each needs, so a label no online
-// runner has can link the jobs that wait for it.
+// The queued jobs say the labels each needs, so a label no online runner has
+// can link the jobs that wait for it.
 const queuedRequest: MessageInitShape<typeof ListJobsRequestSchema> = { states: [JobState.QUEUED], limit: 100 };
 
-// Summary is the fleet in one line: how many runners answer, how many of
-// their slots hold work, and how long runs have waited for one. When no runner
-// answers, the wait is the warning's to say.
+// When no runner answers, the wait is the warning's to say.
 function Summary({ runners, queue, loading, now }: { runners: Runner[]; queue?: RunQueue; loading: boolean; now?: number }) {
   const waiting = stalled(runners, queue, now) ? "" : queueLine(queue, now);
   return <p data-runners-sub className="min-h-(--text-sm--line-height) text-sm text-text-secondary tabular-nums">
@@ -40,9 +38,7 @@ type RunnersPageProps = {
   onRetry?: () => Promise<unknown> | void;
 };
 
-// RunnersPage is every runner the control plane has heard from as a card,
-// why queued runs are waiting when they are, and how to add a runner. The
-// shell loads the runners; onRetry asks again after a failure.
+// The shell loads the runners; onRetry asks again after a failure.
 export function RunnersPage({ runners = [], queue, loaded, error, role = UserRole.ADMIN, now, onRetry }: RunnersPageProps) {
   const [retrying, setRetrying] = useState(false);
   const [adding, setAdding] = useState(false);

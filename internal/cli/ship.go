@@ -157,8 +157,6 @@ func pushGuard(base string, options *commandOptions) (*ship.Guard, error) {
 // shows.
 const maxScannerOutput = 16 << 10
 
-// newVerdictCommand prints the review's verdict, so a script step can act on
-// it. It fails when review.json is missing or not valid.
 func newVerdictCommand(options *commandOptions) *cobra.Command {
 	return &cobra.Command{
 		Use:   "verdict",
@@ -179,10 +177,8 @@ func newVerdictCommand(options *commandOptions) *cobra.Command {
 	}
 }
 
-// newGateCommand validates merge-gate.json and prints its decision, so a
-// script step fails immediately when the merge-gate agent wrote no valid verdict.
-// When --tripwire is set, deterministic code checks on the git diff can force
-// human_review (high risk) regardless of what the LLM judge returned.
+// The --tripwire checks are code on the git diff, so they can force human_review
+// (high risk) regardless of what the LLM judge returned.
 func newGateCommand(options *commandOptions) *cobra.Command {
 	var tripwire bool
 	var base string
@@ -273,7 +269,6 @@ func newVerifyCommand(options *commandOptions) *cobra.Command {
 	return command
 }
 
-// checkShell runs a formal check's command with sh in directory.
 func checkShell(directory string, options *commandOptions) ship.Shell {
 	return func(ctx context.Context, command string) error {
 		shell := tokenlessShell(ctx, command)
@@ -313,8 +308,7 @@ func controlDirectory(command string) (string, error) {
 	return control, nil
 }
 
-// workspaceHead is the commit the step's workspace has checked out, or empty
-// outside a repository.
+// workspaceHead is empty outside a repository.
 func workspaceHead(ctx context.Context) string {
 	var head bytes.Buffer
 	if _, err := runGit(ctx, &head, "rev-parse", "--verify", "HEAD"); err != nil {
@@ -327,8 +321,7 @@ func runGit(ctx context.Context, stdout io.Writer, args ...string) (string, erro
 	return runGitWith(ctx, nil, stdout, args...)
 }
 
-// runGitWith runs git with stdin as its input and returns what it wrote to
-// stderr.
+// runGitWith returns what git wrote to stderr.
 func runGitWith(ctx context.Context, stdin io.Reader, stdout io.Writer, args ...string) (string, error) {
 	var stderr bytes.Buffer
 	command := exec.CommandContext(ctx, "git", args...)

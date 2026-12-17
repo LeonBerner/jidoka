@@ -16,13 +16,11 @@ func (s *Store) ActiveCount(ctx context.Context, tx *sql.Tx, jobID string) (int,
 	return int(active), err
 }
 
-// RunningJobIDs returns the jobs that have a run running.
 func (s *Store) RunningJobIDs(ctx context.Context) (map[string]bool, error) {
 	ids, err := s.pool.ListRunningJobs(ctx, string(runs.Running))
 	return set(ids), err
 }
 
-// RunningJobIDsTx is RunningJobIDs inside the caller's transaction tx.
 func (s *Store) RunningJobIDsTx(ctx context.Context, tx *sql.Tx) (map[string]bool, error) {
 	ids, err := s.bind(tx).ListRunningJobs(ctx, string(runs.Running))
 	return set(ids), err
@@ -36,9 +34,8 @@ func set(ids []string) map[string]bool {
 	return found
 }
 
-// DeleteForJob removes every run of a job and everything they saved, inside
-// the caller's transaction tx. The caller holds the job's row and has checked
-// that no run of it is active.
+// The caller of DeleteForJob holds the job's row and has checked that no run
+// of it is active.
 func (s *Store) DeleteForJob(ctx context.Context, tx *sql.Tx, jobID string) error {
 	queries := s.bind(tx)
 	for _, remove := range []func(context.Context, string) error{

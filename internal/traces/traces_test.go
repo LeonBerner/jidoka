@@ -369,7 +369,6 @@ func TestAtMostMaxStagesAndMaxAgentsGetSpans(t *testing.T) {
 	}
 }
 
-// A tool name is text a model wrote: it is kept only when it looks like a name.
 func TestAToolNameThatIsNotANameIsReportedAsOther(t *testing.T) {
 	names := map[string]string{
 		"Bash": "Bash", "mcp__server__tool": "mcp__server__tool", "ns:tool/v1.2-x": "ns:tool/v1.2-x",
@@ -389,8 +388,6 @@ func TestAToolNameThatIsNotANameIsReportedAsOther(t *testing.T) {
 	}
 }
 
-// Times a runner reports are clamped to the run, so a child never starts before or ends
-// after its run and no time is far enough out to wrap when it is encoded.
 func TestSpansStayInsideTheRun(t *testing.T) {
 	start, end := t0, t0.Add(time.Hour)
 	facts := RunFacts{ID: "r", Started: start, Ended: end, Stages: []runnerv1.StageResult{{

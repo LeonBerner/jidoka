@@ -14,8 +14,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
-// Invites go through the generated client as an admin token sends them, and a
-// token's audit trail names the token. The OAuth tests cover a person's.
+// The OAuth tests cover the invites a person sends.
 func TestTeamServiceManagesInvitesForAnAdminToken(t *testing.T) {
 	f := newFixture(t)
 	var logs bytes.Buffer
@@ -108,10 +107,8 @@ func TestTeamServiceRefusesWhatItCannotDo(t *testing.T) {
 	}
 }
 
-// An admin links a member to the account that has a login on a Forgejo, by
-// that account's ID, and unlinks it again. The members list says which forges
-// an admin may link: every configured one but GitHub, whose account comes only
-// from signing in.
+// The members list says which forges an admin may link: every configured one
+// but GitHub, whose account comes only from signing in.
 func TestAnAdminLinksAndUnlinksAMembersForgejoAccount(t *testing.T) {
 	f, forgejo := newForgejoFixture(t)
 	var logs bytes.Buffer

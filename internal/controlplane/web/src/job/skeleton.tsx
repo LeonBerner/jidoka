@@ -4,9 +4,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 const facts = [["w-12", "w-20"], ["w-16", "w-28"], ["w-12", "w-16"], ["w-16", "w-24"], ["w-14", "w-16"], ["w-12", "w-20"]];
 const steps = ["w-20", "w-24", "w-16", "w-24"];
 
-// JobSkeleton holds the page's place while the job loads, in the shape it
-// loads into: state and ID, title, facts, then the runs column beside the
-// step panel.
 export function JobSkeleton() {
   return <div data-job-skeleton role="status" aria-busy="true" className="flex min-w-0 flex-col gap-6">
     <span className="sr-only">Loading job</span>

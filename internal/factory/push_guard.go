@@ -44,7 +44,6 @@ func (g PushGuard) over(base PushGuard) PushGuard {
 	return g
 }
 
-// Policy is the whole push guard a run of the pipeline gets.
 func (g PushGuard) Policy() runnerv1.PushGuard {
 	policy := ship.DefaultPushGuard()
 	if g.Protect != nil {
@@ -63,7 +62,6 @@ func (g PushGuard) Policy() runnerv1.PushGuard {
 	return policy
 }
 
-// pushGuardYAML is a pipeline's push_guard: block as it is written.
 type pushGuardYAML struct {
 	Protect  []string `yaml:"protect"`
 	Allow    []string `yaml:"allow"`

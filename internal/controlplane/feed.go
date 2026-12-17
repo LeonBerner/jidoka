@@ -7,17 +7,16 @@ import (
 	"sync"
 )
 
-// change says a job changed. It is what the stores report once a transaction
-// commits, and all a stream needs to know to read the database again.
+// change is what the stores report once a transaction commits, and all a
+// stream needs to know to read the database again.
 type change struct {
-	job string // the job that changed
+	job string
 	run string // the run of it that changed, or "" for a change to the job itself
 	// output means the run only sent output, which a job-level stream does not report.
 	output bool
 }
 
-// feed fans the changes the stores report out to the streams that watch them.
-// It is in memory: the changes of other processes reach it through hear. A
+// feed is in memory: the changes of other processes reach it through hear. A
 // watcher is only woken: the database is the truth, so a stream that merges or
 // misses a wake loses nothing.
 type feed struct {
@@ -31,8 +30,8 @@ func newFeed() *feed {
 	return &feed{watchers: map[*watcher]struct{}{}, closed: make(chan struct{})}
 }
 
-// publish hands a change to every watcher of its job. It never blocks, and it
-// drops nothing: a watcher keeps the distinct changes it has not taken yet.
+// publish never blocks, and it drops nothing: a watcher keeps the distinct
+// changes it has not taken yet.
 func (f *feed) publish(c change) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -44,7 +43,7 @@ func (f *feed) publish(c change) {
 }
 
 // watch subscribes to the changes of one job, or of every job when job is "".
-// cancel unsubscribes, and the caller must call it.
+// The caller must call cancel.
 func (f *feed) watch(job string) (w *watcher, cancel func()) {
 	w = newWatcher(job)
 	f.mu.Lock()
@@ -61,7 +60,6 @@ func (f *feed) watch(job string) (w *watcher, cancel func()) {
 // them. It is safe to call twice.
 func (f *feed) close() { f.once.Do(func() { close(f.closed) }) }
 
-// watcher is one stream's place in the feed.
 type watcher struct {
 	job string
 

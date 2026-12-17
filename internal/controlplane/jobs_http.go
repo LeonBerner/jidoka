@@ -22,7 +22,6 @@ const maxGateReasonBytes = 1024
 
 var errGateUnresumable = errors.New("gate cannot be resumed")
 
-// childStepView is one step in a triggered child job's current/latest pipeline.
 type childStepView struct {
 	Name           string
 	State          string
@@ -42,8 +41,8 @@ func childTriggerOrigin(child jobstore.Job, requestKey string) string {
 	return ""
 }
 
-// buildChildSteps is the steps of a child job. held says its pull request waits
-// for a person, so a merge step that succeeded was held, not done.
+// held says the child's pull request waits for a person, so a merge step that
+// succeeded was held, not done.
 func buildChildSteps(pipeline []stepView, child jobstore.Job, history []runstore.Run, started []string, held bool) []childStepView {
 	if len(history) == 0 {
 		if len(pipeline) == 0 {
@@ -56,7 +55,7 @@ func buildChildSteps(pipeline []stepView, child jobstore.Job, history []runstore
 		return steps
 	}
 
-	// Stitch gate-resumed history into the latest logical execution.
+	// The runs before and after a gate are one logical execution.
 	start := len(history) - 1
 	for start > 0 && history[start].ResumeFromStep != "" && history[start-1].Status == runs.Waiting {
 		start--
@@ -208,7 +207,6 @@ func buildChildSteps(pipeline []stepView, child jobstore.Job, history []runstore
 	return steps
 }
 
-// childJobs are the jobs a job started, as the API sends them.
 func (s *Server) childJobs(ctx context.Context, parentID string) ([]*jidokav1.ChildJob, error) {
 	children, err := s.store.ChildJobs(ctx, parentID)
 	if err != nil {
@@ -280,10 +278,8 @@ func effectiveRunsOnFrom(loaded *factory.Factory, job jobstore.Job) []string {
 	return engine.EffectiveRunsOn(pipeline, job.RunsOn)
 }
 
-// factoryForJob returns the factory that governs a job. While one of its history
-// is queued or running, that is the factory the run was queued with, so a
-// reload does not change the pipeline drawn for it. Otherwise it is the
-// server's current factory.
+// While the job's latest run is queued or running, its factory is the one the
+// run was queued with, so a reload does not change the pipeline drawn for it.
 func (s *Server) factoryForJob(ctx context.Context, job jobstore.Job, history []runstore.Run) *factory.Factory {
 	if s.engine != nil && job.State == jobs.Working && len(history) > 0 {
 		if last := history[len(history)-1]; last.Status == runs.Queued || last.Status == runs.Running {
@@ -293,8 +289,7 @@ func (s *Server) factoryForJob(ctx context.Context, job jobstore.Job, history []
 	return s.state().factory
 }
 
-// pipelineStepsForJob lists the steps of a pipeline, in order, with the agents
-// each history, so the UI can draw a job's pipeline before its first run starts.
+// The UI draws a job's pipeline from these steps before its first run starts.
 // A pipeline that is gone has none.
 func (s *Server) pipelineStepsForJob(ctx context.Context, job jobstore.Job, history []runstore.Run) []stepView {
 	return pipelineStepsFrom(s.factoryForJob(ctx, job, history), job.Agent, job.Harness, job.Model)
@@ -390,8 +385,6 @@ func (s *Server) denyGate(ctx context.Context, id, by string, actsFor jobs.ActsF
 	return job, nil
 }
 
-// stepView is one step of a pipeline and the agents that run it, with their
-// harness and model.
 type stepView struct {
 	Name   string
 	Agents []runnerv1.Agent

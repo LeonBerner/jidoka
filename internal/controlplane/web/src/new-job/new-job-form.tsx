@@ -13,19 +13,15 @@ import { PipelineSummary } from "./pipeline-summary";
 import { useJobDraft } from "./use-job-draft";
 import type { RunOptions } from "./use-run-options";
 
-// fieldID is the control an error is about, so a failed start can focus the
-// first one to fix.
+// A failed start focuses the first control with an error.
 const fieldID = (key: string) => key === "prompt" ? "new-job-prompt" : `new-job-input-${key.slice("input:".length)}`;
 
-// promptHint is the line under the prompt: the title the job will get, or how
-// it gets one.
 function promptHint(prompt: string) {
   const title = titleOf(prompt);
   if (!title) return "The first line becomes the job’s title";
   return <span data-job-title>Title: <span className="font-medium text-text-secondary">{title}</span></span>;
 }
 
-// NewJobForm starts a job through CreateJob, as a script or a tracker would.
 // Start job checks the form first: each field it cannot start without says so
 // under itself, and focus goes to the first.
 export function NewJobForm({ options, fields }: { options: RunOptions; fields?: DraftFields }) {

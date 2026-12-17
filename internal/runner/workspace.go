@@ -38,11 +38,8 @@ var varName = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
 const defaultPath = "/usr/local/bin:/usr/bin:/bin"
 
-// certificates is the directory in the control directory that holds the
-// certificates steps trust.
 const certificates = "certificates"
 
-// WorkspaceOptions describes the private directory and credentials of one run.
 type WorkspaceOptions struct {
 	Request     runnerv1.RunRequest
 	Root        string
@@ -100,14 +97,12 @@ type Workspace struct {
 	// Secrets, when set, are the values the egress proxy has sent for the run,
 	// which run output and reports never show.
 	Secrets func() []string
-	// Owners, when set, records each step's owner marker (Options.Owners).
-	Owners *OwnerRecord
+	Owners  *OwnerRecord
 	// Warm says how the run's workspace started, in the line its first step
 	// shows first (WarmStart.Line), or is empty.
 	Warm string
 }
 
-// PrepareWorkspace makes an empty workspace and writes the prompt beside it.
 // Nothing is cloned: checking out a repository is a step like any other.
 func PrepareWorkspace(options WorkspaceOptions) (Workspace, error) {
 	request := options.Request
@@ -207,8 +202,6 @@ func RemoveAll(path string) error {
 	return os.RemoveAll(path)
 }
 
-// writeFiles writes the factory's agents, prompts, scripts and skills.
-// Scripts are executable.
 func writeFiles(control string, files map[string]string) error {
 	for path, body := range files {
 		if !runnerv1.FilePath.MatchString(path) || strings.Contains(path, "..") {
@@ -394,7 +387,6 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 		checkoutIdx = stepIndex(request.Steps, "checkout")
 	}
 	restored := false
-	// handedOver is what the last merge step handed to the control plane.
 	var handedOver *runnerv1.Ship
 	deadline := time.Now().Add(time.Duration(request.TimeoutMillis) * time.Millisecond)
 	for index, step := range request.Steps {
@@ -591,8 +583,6 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 	return output
 }
 
-// secretValues are the values of the steps' secret variables, and those the
-// egress proxy has sent for them.
 func (w Workspace) secretValues() []string {
 	var values []string
 	if w.Secrets != nil {
@@ -734,7 +724,6 @@ func stepUsage(control string, entry *runnerv1.StageResult) {
 	}
 }
 
-// finalReport is the run's result: result.md, or a plain summary.
 func finalReport(directory string) (*runnerv1.Report, error) {
 	summary, err := readControlFile(directory, "result.md")
 	if err != nil {
@@ -746,7 +735,7 @@ func finalReport(directory string) (*runnerv1.Report, error) {
 	return &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: summary}, nil
 }
 
-// readControlFile reads a file a step left for Jidoka. A missing file is empty.
+// A missing file is empty.
 func readControlFile(directory, name string) (string, error) {
 	body, err := readControlBytes(directory, name, maxControlFile)
 	if err != nil {
@@ -855,9 +844,7 @@ func runStep(ctx context.Context, request runnerv1.RunRequest, step runnerv1.Ste
 }
 
 const (
-	// lastLineKept is how much of a step's stderr is kept to find its last line.
-	lastLineKept = 4096
-	// lastLineShown caps the last line a failed step's error carries.
+	lastLineKept  = 4096
 	lastLineShown = 300
 )
 

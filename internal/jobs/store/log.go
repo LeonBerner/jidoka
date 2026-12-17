@@ -26,8 +26,7 @@ func truncate(value string, limit int) string {
 	return strings.ToValidUTF8(value[:limit], "") + truncatedNote
 }
 
-// fitEntry renders an entry with its body cut to fit a size. It returns "" when
-// even the entry's frame does not fit.
+// fitEntry returns "" when even the entry's frame does not fit.
 func fitEntry(entry Entry, limit int) string {
 	room := limit - len(renderEntry(entry, "")) - len(truncatedNote)
 	for room > 0 {

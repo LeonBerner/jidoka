@@ -29,8 +29,7 @@ func (f *fixture) mcpCall(t *testing.T, token string, payload any) (*http.Respon
 	return response.Result(), response.Body.Bytes()
 }
 
-// mcpTool calls a tool over /mcp and returns its result. A tool that fails is a
-// result with IsError set, not a failure of the test.
+// A tool that fails is a result with IsError set, not a failure of the test.
 func (f *fixture) mcpTool(t *testing.T, token, name string, args map[string]any) mcpCallResult {
 	t.Helper()
 	resp, body := f.mcpCall(t, token, map[string]any{
@@ -58,7 +57,6 @@ func (f *fixture) mcpTool(t *testing.T, token, name string, args map[string]any)
 	return *rpc.Result
 }
 
-// mcpOutput reads the response message out of a tool's result.
 func mcpOutput[M proto.Message](t *testing.T, result mcpCallResult, message M) M {
 	t.Helper()
 	if result.IsError {
@@ -70,8 +68,6 @@ func mcpOutput[M proto.Message](t *testing.T, result mcpCallResult, message M) M
 	return message
 }
 
-// mcpFailure is the text of a tool error, and fails the test when the call
-// succeeded.
 func mcpFailure(t *testing.T, result mcpCallResult) string {
 	t.Helper()
 	if !result.IsError {
@@ -84,7 +80,6 @@ func TestMCPHandshakeAndProtocol(t *testing.T) {
 	f := newFixture(t)
 	runToken := f.newScopedToken(t, "grokbot", identity.ScopeRun)
 
-	// initialize negotiates protocol version and exposes tools capability.
 	resp, body := f.mcpCall(t, runToken, map[string]any{
 		"jsonrpc": "2.0",
 		"id":      "init-1",
@@ -118,19 +113,16 @@ func TestMCPHandshakeAndProtocol(t *testing.T) {
 		t.Fatalf("init = %+v", initResp)
 	}
 
-	// notifications/initialized returns 202 Accepted with no body.
 	resp, body = f.mcpCall(t, runToken, map[string]any{"jsonrpc": "2.0", "method": "notifications/initialized"})
 	if resp.StatusCode != http.StatusAccepted || len(bytes.TrimSpace(body)) != 0 {
 		t.Fatalf("notification status = %d, body = %q", resp.StatusCode, body)
 	}
 
-	// ping succeeds.
 	resp, body = f.mcpCall(t, runToken, map[string]any{"jsonrpc": "2.0", "id": 2, "method": "ping"})
 	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), `"result":{}`) {
 		t.Fatalf("ping = %d: %s", resp.StatusCode, body)
 	}
 
-	// Unknown method returns -32601; unknown tool returns -32602.
 	resp, body = f.mcpCall(t, runToken, map[string]any{"jsonrpc": "2.0", "id": 4, "method": "nope/method"})
 	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), fmt.Sprintf(`"code":%d`, jsonRPCMethodNotFound)) {
 		t.Fatalf("unknown method = %d: %s", resp.StatusCode, body)
@@ -140,7 +132,6 @@ func TestMCPHandshakeAndProtocol(t *testing.T) {
 		t.Fatalf("unknown tool = %d: %s", resp.StatusCode, body)
 	}
 
-	// A batch answers every request and stays silent for a notification.
 	resp, body = f.mcpCall(t, runToken, []map[string]any{
 		{"jsonrpc": "2.0", "id": 10, "method": "ping"},
 		{"jsonrpc": "2.0", "method": "notifications/initialized"},
@@ -151,7 +142,6 @@ func TestMCPHandshakeAndProtocol(t *testing.T) {
 		t.Fatalf("batch = %d: %s, err = %v", resp.StatusCode, body, err)
 	}
 
-	// GET /mcp returns 405 Method Not Allowed when authenticated.
 	if got := f.call(t, http.MethodGet, "/mcp", runToken, nil); got.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("GET /mcp status = %d, want 405", got.Code)
 	}
@@ -180,14 +170,11 @@ func TestMCPRefusesCallersWithoutAUsableBearerToken(t *testing.T) {
 		}
 	}
 
-	// A session cookie alone does not authenticate /mcp.
 	if response := f.call(t, http.MethodPost, "/mcp", "", []byte(`{"jsonrpc":"2.0","id":1,"method":"ping"}`), f.signInCookie(t, f.token)); response.Code != http.StatusUnauthorized {
 		t.Fatalf("cookie auth on /mcp = %d, want 401", response.Code)
 	}
 }
 
-// The tool list is the contract: one tool for each method that opts in, named
-// after the method, taking the fields of its request.
 func TestMCPToolListIsTheContract(t *testing.T) {
 	type contractTool struct {
 		procedure string
@@ -284,7 +271,6 @@ func TestMCPToolListIsTheContract(t *testing.T) {
 	}
 }
 
-// docs/mcp.md lists the tools by name, and no tool is missing from it.
 func TestMCPDocListsEveryTool(t *testing.T) {
 	page, err := os.ReadFile("../../docs/mcp.md")
 	if err != nil {
@@ -305,8 +291,6 @@ func TestMCPDocListsEveryTool(t *testing.T) {
 	}
 }
 
-// Every tool runs the Connect procedure it is generated from, as the token that
-// called it, so a call means what the same call to /api means.
 func TestMCPToolsRunTheConnectProcedures(t *testing.T) {
 	f := newFixture(t)
 	f.connect(t)
@@ -315,8 +299,6 @@ func TestMCPToolsRunTheConnectProcedures(t *testing.T) {
 	run := f.newScopedToken(t, "grokbot", identity.ScopeRun)
 	read := f.newScopedToken(t, "watcher", identity.ScopeRead)
 
-	// create_job starts a job that records MCP as its source, and a repeated key
-	// finds it.
 	arguments := map[string]any{"key": "slack:C1:100", "repository": "owner/repo", "prompt": "Add MCP support\n\nInclude scope checks."}
 	created := mcpOutput(t, f.mcpTool(t, run, "create_job", arguments), &jidokav1.CreateJobResponse{})
 	if !created.Created || created.Job.Source != jobstore.OriginMCP || created.Job.CreatedBy != "grokbot" || created.Job.State != jidokav1.JobState_JOB_STATE_QUEUED {
@@ -334,7 +316,6 @@ func TestMCPToolsRunTheConnectProcedures(t *testing.T) {
 		t.Fatalf("direct = %v, err = %v", direct, err)
 	}
 
-	// get_job and list_jobs answer as their procedures do.
 	got := mcpOutput(t, f.mcpTool(t, read, "get_job", map[string]any{"job_id": jobID}), &jidokav1.GetJobResponse{})
 	if got.Job.Id != jobID || got.Job.Repository != "owner/repo" {
 		t.Fatalf("get_job = %v", got)
@@ -348,7 +329,6 @@ func TestMCPToolsRunTheConnectProcedures(t *testing.T) {
 		t.Fatalf("list_jobs = %v", listed)
 	}
 
-	// get_run_output reads what the job's run printed, as text.
 	advance(t, f.server.engine, jobID)
 	runRequest := f.mustNextRun(t, f.token, stepsHello)
 	if runRequest.JobID != jobID {
@@ -364,7 +344,6 @@ func TestMCPToolsRunTheConnectProcedures(t *testing.T) {
 		t.Fatalf("get_run_output = %v", output)
 	}
 
-	// A call that does not parse is refused before it reaches the procedure.
 	if text := mcpFailure(t, f.mcpTool(t, run, "cancel_job", map[string]any{"job_id": jobID, "reason": "because"})); !strings.Contains(text, "invalid arguments") {
 		t.Fatalf("unknown argument: %s", text)
 	}
@@ -372,12 +351,10 @@ func TestMCPToolsRunTheConnectProcedures(t *testing.T) {
 		t.Fatalf("wrong type: %s", text)
 	}
 
-	// An error of the procedure comes back as its Connect code and message.
 	if text := mcpFailure(t, f.mcpTool(t, read, "get_job", map[string]any{"job_id": "j_missing"})); text != `not_found: job "j_missing" not found` {
 		t.Fatalf("missing job: %s", text)
 	}
 
-	// The access of the procedure holds: a read token cannot change a job.
 	if text := mcpFailure(t, f.mcpTool(t, read, "cancel_job", map[string]any{"job_id": jobID})); !strings.HasPrefix(text, "permission_denied: ") {
 		t.Fatalf("read token cancel_job: %s", text)
 	}
@@ -385,7 +362,6 @@ func TestMCPToolsRunTheConnectProcedures(t *testing.T) {
 		t.Fatalf("job after a refused cancel = %+v, err = %v", still, err)
 	}
 
-	// cancel_job ends a job, a second cancel is refused, and rerun_job starts it again.
 	cancelled := mcpOutput(t, f.mcpTool(t, run, "cancel_job", map[string]any{"job_id": jobID}), &jidokav1.CancelJobResponse{})
 	if cancelled.Job.State != jidokav1.JobState_JOB_STATE_CANCELLED {
 		t.Fatalf("cancelled = %v", cancelled)
@@ -404,7 +380,6 @@ func TestMCPToolsRunTheConnectProcedures(t *testing.T) {
 		t.Fatalf("reply = %v", replied)
 	}
 
-	// Automations and stats.
 	if _, err := f.createAutomation(t, "nightly", automationSpec("Update dependencies")); err != nil {
 		t.Fatal(err)
 	}
@@ -419,7 +394,6 @@ func TestMCPToolsRunTheConnectProcedures(t *testing.T) {
 		t.Fatalf("get_stats = %v", stats)
 	}
 
-	// What the tools changed is in the audit log, under the token that did it.
 	records := parseAuditRecords(t, audit.String())
 	for action, target := range map[string]string{"job.started": jobID, "job.cancelled": jobID, "job.rerun": ended.Job.Id} {
 		if !hasAudit(records, action, target, "grokbot") {
@@ -428,8 +402,6 @@ func TestMCPToolsRunTheConnectProcedures(t *testing.T) {
 	}
 }
 
-// approve_gate and deny_gate decide a job waiting at a gate, as the token that
-// called them.
 func TestMCPToolsDecideGates(t *testing.T) {
 	f := newFixture(t)
 	loaded := gatedFactory()

@@ -8,11 +8,11 @@ import { errorText, useWrite } from "../query";
 import { isApplePlatform } from "../shortcuts";
 import { LinkedMessage } from "./linked-message";
 
-// maxReplyBytes is the longest note ReplyJob takes.
+// The longest note ReplyJob takes.
 export const maxReplyBytes = 4096;
 
-// replyHints say what becomes of a reply to a job in each state: the run that is
-// going goes on and the reply waits for the next, or the job runs again at once.
+// What becomes of a reply to a job in each state: the run that is going goes on
+// and the reply waits for the next, or the job runs again at once.
 export const replyHints: Record<JobStateName, string> = {
   queued: "The queued run reads your reply when it starts",
   running: "Your reply waits for this run to end, and the next run reads it",
@@ -28,10 +28,9 @@ const replyId = "job-reply";
 const isSubmitShortcut = (event: KeyboardEvent) => event.key === "Enter" && (event.metaKey || event.ctrlKey);
 const bytesOf = (text: string) => new TextEncoder().encode(text.trim()).length;
 
-// ReplyBox sends a note to the job's next run. It never stops a run, and says
-// under the box what becomes of the note. Every screen that shows the job reads
-// it again once the note is sent, so the note shows in the runs column at once;
-// a screen reader is told it was sent.
+// ReplyBox never stops a run. Every screen that shows the job reads it again
+// once the note is sent, so the note shows in the runs column at once; a screen
+// reader is told it was sent.
 export function ReplyBox({ jobId, state }: { jobId: string; state: JobStateName }) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");

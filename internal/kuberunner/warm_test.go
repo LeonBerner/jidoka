@@ -84,8 +84,6 @@ func layerOf(t *testing.T) io.ReadCloser {
 	return io.NopCloser(&layer)
 }
 
-// A pushed warm workspace is the runner image and one more layer. It is found
-// by its key and runner image, and by no other.
 func TestAPushedWarmWorkspaceIsFoundByItsKeyAndRunnerImage(t *testing.T) {
 	warm, base, _ := imageRegistry(t)
 	if _, _, ok, err := warm.find(t.Context(), base, warmKey); ok || err != nil {
@@ -121,7 +119,6 @@ func TestAPushedWarmWorkspaceIsFoundByItsKeyAndRunnerImage(t *testing.T) {
 	}
 }
 
-// An export that breaks off never becomes an image.
 func TestABrokenExportIsNotPushed(t *testing.T) {
 	warm, base, _ := imageRegistry(t)
 	whole, err := io.ReadAll(layerOf(t))
@@ -187,8 +184,6 @@ func TestExportKeepsLinksAndModes(t *testing.T) {
 	}
 }
 
-// Only the container that clones gets a credential, the Secret's GH_TOKEN,
-// and the setup's gets none.
 func TestTheSetupsContainerGetsNoCredential(t *testing.T) {
 	c := keeping()
 	pod := func(clones bool) (init []any, setup string) {
@@ -211,9 +206,6 @@ func TestTheSetupsContainerGetsNoCredential(t *testing.T) {
 	}
 }
 
-// Only the container that copies the warm workspace runs its image, before
-// anything secret is in the Pod, on a node of the architecture the setup ran
-// on. prepare, which proves the network is locked down, runs the pinned image.
 func TestOnlyTheCopyRunsTheWarmImage(t *testing.T) {
 	c := Connector{Config: configuration()}
 	spec := c.manifest("run", 300, warmImage{reference: "registry.test/warm@sha256:1", architecture: "arm64"})["spec"].(map[string]any)["template"].(map[string]any)["spec"].(map[string]any)
@@ -271,8 +263,6 @@ func warmRun(t *testing.T, c *Connector, decide func(line string) ([]byte, bool)
 	return c.Execute(t.Context(), request, t.TempDir()), requests
 }
 
-// A node that cannot pull the warm workspace's image leaves the run cold: it
-// starts over from the runner image.
 func TestARunWhoseWarmImageCannotBePulledStartsCold(t *testing.T) {
 	warm, base, _ := imageRegistry(t)
 	if err := warm.push(t.Context(), base, warmKey, warmLayer{Architecture: "arm64"}, layerOf(t)); err != nil {
@@ -297,7 +287,6 @@ func TestARunWhoseWarmImageCannotBePulledStartsCold(t *testing.T) {
 	}
 }
 
-// A registry the runner cannot push to starts no build, and the run is cold.
 func TestNoSetupRunsWhenTheRunnerCannotPush(t *testing.T) {
 	warm, base, deny := imageRegistry(t)
 	c := Connector{Config: configuration(), Warm: warm}
@@ -311,7 +300,6 @@ func TestNoSetupRunsWhenTheRunnerCannotPush(t *testing.T) {
 	}
 }
 
-// A run whose copy fails starts with both volumes empty, and says why.
 func TestACopyThatFailsLeavesTheRunCold(t *testing.T) {
 	exchange, source, home, warm := t.TempDir(), t.TempDir(), t.TempDir(), t.TempDir()
 	if err := os.MkdirAll(filepath.Join(warm, "workspace", "src"), 0o700); err != nil {

@@ -13,7 +13,6 @@ import { JobService, RunService, JobState, RunState, StepState, StepKind, GateDe
 const now = new Date().toISOString();
 const baseJob = { id: "j_1", title: "Fix the toasts", repository: "owner/repo", pipeline: "default", createdAt: now, updatedAt: now };
 
-// detail is a GetJob reply: the job, and what the call sends about it.
 const detail = (jobInit: Parameters<typeof job>[0] = {}, rest: Parameters<typeof getJob>[0] = {}) => getJob({ job: job({ ...baseJob, ...jobInit }), ...rest });
 const pipelineOf = (...names: string[]) => names.map(name => pipelineStep({ name }));
 const entry = (id: number, kind: HistoryKind, body: string, author = "jidoka", createdAt = now) => historyEntry({ id: BigInt(id), kind, author, body, createdAt });
@@ -22,11 +21,8 @@ const pullRequest = (number: number, init: Friendly<typeof PullRequestSchema> = 
 
 const staticView = (view: GetJobResponse, role?: UserRole) => staticHtml(React.createElement(JobView, { detail: view, role }));
 
-// jobApi is the control plane for the job page, where a run's events are empty
-// unless the test gives them, by run ID.
 const jobApi = (events: Record<string, RunEvent[]> = {}) => mockApi().on(RunService.method.listRunEvents, ({ runId }) => runEvents({ events: events[runId] ?? [] }));
 
-// What a person sees of the runs column and the step panel.
 const runsShown = () => queryAll("[data-runs] > li").map(item => item.querySelector("[data-run-line]") ? `${query("[data-run-line]", item).textContent} (closed)` : query("h2", item).textContent);
 const stepRow = (name: string, scope: ParentNode = query("[data-runs]")) => query(`li[data-step="${name}"] > button`, scope);
 const picked = () => query('[data-runs] li[data-step] > button[aria-current="true"]').closest("li")?.dataset.step;
@@ -87,7 +83,6 @@ test("a job with three runs shows all three, and the picked step's log and its r
   expect(panel().textContent, "the latest run's last step shows first").toMatch(/Opened #12/);
   expect(api.calls(RunService.method.listRunEvents).map(call => call.request.runId), "only the open run's events are read").toStrictEqual(["run_3"]);
 
-  // A closed run opens on the step that stopped it, and its log shows.
   await click(query('[data-run-line="2"]'));
   await eventually(() => expect(query("[data-step-panel] [data-log]").textContent).toMatch(/remote: Permission denied/));
   expect(runsShown()).toStrictEqual(["Run 3", "Run 2", "Run 1Failed at test (closed)"]);
@@ -97,7 +92,7 @@ test("a job with three runs shows all three, and the picked step's log and its r
   await click(stepRow("test", query("[data-run='2']")));
   expect(query("[data-step-panel] [data-log]").textContent).toBe("ok\n");
 
-  // Its Changes are the patch it kept, read only now.
+  // The patch is read only once Changes opens.
   expect(api.calls(RunService.method.getRunPatch)).toHaveLength(0);
   await selectTab("Changes");
   await eventually(() => query("[data-patch]"));
@@ -105,7 +100,7 @@ test("a job with three runs shows all three, and the picked step's log and its r
   expect(query("[data-patch]").textContent).toBe(patch);
   expect(query("[data-patch-stat]").textContent, "the files and lines it changes, not git's signature").toBe("1 file+2−1");
 
-  // The tab stays as the person picks another run, whose pushed work is in the pull request.
+  // The tab stays as the person picks another run.
   await click(stepRow("publish", query("[data-run='3']")));
   expect(query("[data-changes-none]").textContent).toBe("A run’s change shows here when it couldn’t push it. What this job pushed is in pull request #12 (opens in a new tab).");
   await click(query('[data-run-line="1"]'));
@@ -231,7 +226,7 @@ test("Cancel job asks in place, Escape backs out, and confirming cancels the job
     .on(JobService.method.cancelJob, () => failCancel ? connectFailure("failed_precondition", "job has already ended") : {});
   await render(React.createElement(JobPage, { jobID: "j_1" }));
   await eventually(() => query("[data-job-actions]"));
-  // The page reads the job again after a change: the number of reads since it first loaded.
+  // The first read is the page's own load.
   const refreshes = () => api.calls(JobService.method.getJob).length - 1;
 
   const questionSelector = '[data-job-actions] [role="group"][aria-label="Cancel this job?"]';
@@ -288,16 +283,13 @@ test("JobPage reads the job when its stream names a change, and a job that is no
   expect(api.calls(JobService.method.getJob)[0].http, "reading a job is a GET").toBe("GET");
   expect(api.calls(JobService.method.watchJob).map(call => call.wire), "and watches it, from now, by its ID").toStrictEqual([{ jobId: "j_1" }]);
 
-  // A running job is not asked for on a timer, however long it takes.
   await act(async () => { await vi.advanceTimersByTimeAsync(10 * 60_000); });
   expect(loads().length, "nothing asks for a running job on a timer").toBe(1);
 
-  // Its stream says an event was written, and the page shows what the job says now.
   api.streams(JobService.method.watchJob)[0].push({ seq: 2n, event: { seq: 2n, type: "job.completed" } });
   await eventually(() => expect(badge()).toMatch(/Merged/));
   expect(loads().length).toBe(2);
 
-  // Clicking Run again reads the job at once, and the new run opens at the top.
   await click(buttonNamed("Run again", query("[data-job-actions]")));
   expect(api.calls(JobService.method.rerunJob).map(call => call.wire)).toStrictEqual([{ jobId: "j_1" }]);
   expect(loads().length).toBe(3);
@@ -571,16 +563,13 @@ test("a waiting gate comes before the runs and the step panel, with its escaped 
   const order = ["data-job-head", "data-job-facts", "data-gate=", "data-runs", "data-step-panel"].map(mark => asAdmin.indexOf(mark));
   expect(order, "the decision comes before the runs and the step panel, so it leads on a phone too").toStrictEqual([...order].sort((a, b) => a - b));
 
-  // The gate waits as a step of its run, the steps after it are to come, and it is the step shown first.
   expect(asAdmin).toMatch(/<li data-step="approve-spec" data-state="waiting"[^>]*>.*?data-step-time="true"[^>]*>Waiting<\/span>/);
   expect(asAdmin).toMatch(/<li data-step="implement" data-state="pending"/);
   expect(asAdmin).toMatch(/<li data-step="approve-spec"[^>]*><button type="button" aria-current="true"/);
   expect(asAdmin).toMatch(/data-run-status="true" class="text-\(--status-attention-fg\)">Waiting at <code[^>]*>approve-spec<\/code>/);
 
-  // Combined elapsed time and spend from the job's figures appear in job facts.
   expect(asAdmin).toMatch(/<dt[^>]*>Run time<\/dt><dd[^>]*><span[^>]*>2m 5s<\/span><\/dd>/);
   expect(asAdmin).toMatch(/<dt[^>]*>Spend<\/dt><dd[^>]*><span>42k tokens · \$0\.35<\/span><\/dd>/);
-  // The run says what Jidoka put into its agents' context, as an estimate.
   expect(asAdmin).toMatch(/<span data-run-context="true"[^>]*title="What Jidoka gives each agent before its task:[^"]*Estimated at 4 bytes a token\."[^>]*>~6\.1k context tokens<\/span>/);
 
   const asMember = staticView(view, UserRole.MEMBER);

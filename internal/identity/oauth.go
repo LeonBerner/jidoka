@@ -10,14 +10,11 @@ import (
 )
 
 const (
-	// OAuthCookiePrefix prefixes opaque random OAuth transaction cookie values.
 	OAuthCookiePrefix = "moauth_"
 
-	// OAuthTransactionTTL is how long an OAuth login handshake remains valid.
 	OAuthTransactionTTL = 10 * time.Minute
 )
 
-// OAuthTransaction stores server-side state for an in-flight OAuth handshake.
 type OAuthTransaction struct {
 	Provider     string
 	State        string
@@ -28,8 +25,7 @@ type OAuthTransaction struct {
 	CreatedAt    time.Time
 }
 
-// CreateOAuthTransaction persists a short-lived server-side OAuth handshake
-// state and returns the opaque cookie secret (moauth_<64 hex>).
+// CreateOAuthTransaction returns the cookie secret (moauth_<64 hex>).
 func (s *Store) CreateOAuthTransaction(ctx context.Context, provider, state, pkceVerifier, returnTo, inviteID string) (string, error) {
 	secretHex, err := randomHex(32)
 	if err != nil {
@@ -57,8 +53,8 @@ func (s *Store) CreateOAuthTransaction(ctx context.Context, provider, state, pkc
 	return secret, nil
 }
 
-// ConsumeOAuthTransaction atomically reads and deletes an unexpired OAuth
-// transaction by its cookie secret, preventing callback replay.
+// Reading and deleting the transaction is atomic, which prevents callback replay.
+// An expired one is ErrNotFound.
 func (s *Store) ConsumeOAuthTransaction(ctx context.Context, secret string) (OAuthTransaction, error) {
 	if !strings.HasPrefix(secret, OAuthCookiePrefix) {
 		return OAuthTransaction{}, ErrNotFound

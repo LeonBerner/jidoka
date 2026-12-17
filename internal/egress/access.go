@@ -10,8 +10,7 @@ import (
 	"strings"
 )
 
-// Access is what a run's steps need to use the proxy. It holds no credential,
-// only the run's own password for the proxy.
+// Access holds no credential, only the run's own password for the proxy.
 type Access struct {
 	// Proxy is the proxy's URL, with the run's password.
 	Proxy string `json:"proxy"`
@@ -19,12 +18,10 @@ type Access struct {
 	Authority string `json:"authority"`
 	// Direct lists the hosts a step reaches without the proxy, as NO_PROXY
 	// does.
-	Direct string `json:"direct,omitempty"`
-	// PlainHTTP sends http:// requests through the proxy too.
-	PlainHTTP bool `json:"plain_http,omitempty"`
+	Direct    string `json:"direct,omitempty"`
+	PlainHTTP bool   `json:"plain_http,omitempty"`
 }
 
-// systemRoots are where Linux distributions and macOS keep their roots.
 var systemRoots = []string{
 	"/etc/ssl/certs/ca-certificates.crt",
 	"/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem",

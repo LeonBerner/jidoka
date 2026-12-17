@@ -67,7 +67,6 @@ func TestParentJobIDMergeSHAAndChildJobs(t *testing.T) {
 		t.Fatalf("child2 = %+v", child2)
 	}
 
-	// Unrelated job should not appear in parent's children.
 	if _, _, err := store.CreateJob(ctx, NewJob{
 		Source:    "run",
 		Origin:    OriginAPI,
@@ -98,7 +97,6 @@ func TestParentJobIDMergeSHAAndChildJobs(t *testing.T) {
 	}
 }
 
-// triggersOf is the child jobs a job's outbox holds, delivered or not, oldest first.
 func triggersOf(t *testing.T, store *Store, jobID string) []Trigger {
 	t.Helper()
 	var triggers []Trigger
@@ -166,7 +164,6 @@ func TestTriggersAreWrittenWithCompleteRunSetPRStateAndSetShipping(t *testing.T)
 			t.Fatalf("pending[1] = %+v", pending[1])
 		}
 
-		// DeleteJob removes the parent's triggers.
 		if err := store.DeleteJob(ctx, parent.ID); err != nil {
 			t.Fatalf("DeleteJob: %v", err)
 		}
@@ -179,7 +176,6 @@ func TestTriggersAreWrittenWithCompleteRunSetPRStateAndSetShipping(t *testing.T)
 		store := openStore(t)
 		now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
 
-		// Active jobs.PRMerged persists trigger.
 		tk1 := createJob(t, store, "pt-pr-merged")
 		if _, _, err := store.Apply(ctx, tk1.ID, jobstest.EndedAsPR(jobs.PRReady, 10)); err != nil {
 			t.Fatal(err)
@@ -206,7 +202,6 @@ func TestTriggersAreWrittenWithCompleteRunSetPRStateAndSetShipping(t *testing.T)
 			t.Fatalf("SetPRState merged: same=%v err=%v", same, err)
 		}
 
-		// Cancelled job whose PR merges must NOT persist triggers.
 		tk2 := createJob(t, store, "pt-pr-cancelled")
 		if _, _, err := store.Apply(ctx, tk2.ID, jobstest.EndedAsPR(jobs.PRReady, 11)); err != nil {
 			t.Fatal(err)
@@ -235,7 +230,6 @@ func TestTriggersAreWrittenWithCompleteRunSetPRStateAndSetShipping(t *testing.T)
 			t.Fatalf("SetPRState cancelled: same=%v err=%v", same, err)
 		}
 
-		// Closed PR must NOT persist triggers.
 		tk3 := createJob(t, store, "pt-pr-closed")
 		if _, _, err := store.Apply(ctx, tk3.ID, jobstest.EndedAsPR(jobs.PRReady, 12)); err != nil {
 			t.Fatal(err)

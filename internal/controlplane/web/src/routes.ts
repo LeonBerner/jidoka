@@ -17,31 +17,24 @@ export const navigation = [
   { page: "settings", label: "Settings", group: "settings" },
 ] as const;
 
-// NavPage is a page of the primary nav.
 export type NavPage = (typeof navigation)[number]["page"];
 
-// NavGroup is a group of the primary nav.
 export type NavGroup = (typeof navigation)[number]["group"];
 
-// groupHeadings are the headings over the groups that have one. The work
-// leads the nav without one, and Settings sits apart.
+// The work leads the nav without a heading, and Settings sits apart.
 export const groupHeadings: Partial<Record<NavGroup, string>> = { factory: "Factory", operate: "Operate" };
 
-// phoneBarPages are the five pages along the bottom of a phone. Search and
-// Settings are in the top bar instead, so the bar keeps five.
+// Search and Settings are in the top bar instead, so the bar keeps five.
 export const phoneBarPages: NavPage[] = ["home", "jobs", "pipelines", "runners", "insights"];
 
-// View is what a route shows: a page of the nav, one job, one pipeline, one
-// eval, or the new job form.
 export type View = NavPage | "job" | "pipeline" | "eval" | "new";
 
-// Route is where an address points: the view to show, the job it opens, for
-// Settings the page, the pipeline it opens or starts a job on, the eval it
-// opens, and for the new job form the job it starts from.
+// page is the Settings page. pipeline is the one to open, or the one the new job
+// form starts on. from is the job that form starts from.
 export type Route = { view: View; jobID: string; page?: string; pipeline?: string; eval?: string; from?: string };
 
-// views are the views an address names by itself: every page of the nav, and
-// the new job form. A job and a Settings page are named under theirs.
+// The views an address names by itself. A job and a Settings page are named under
+// theirs.
 const views = new Set<string>([...navigation.map(item => item.page), "new"]);
 
 // #/<page> opens a page of the nav, #/jobs/<id> opens one job,
@@ -96,35 +89,30 @@ export function redirectFor(hash: string, role: UserRole = UserRole.ADMIN): stri
   return "";
 }
 
-// galleryHash is the primitives gallery. Nothing links to it.
+// Nothing links to the gallery.
 export const galleryHash = "#/gallery";
 
 export function jobHref(id: string): string {
   return `#/jobs/${encodeURIComponent(id)}`;
 }
 
-// newJobHref opens the new job form, filled from the job from when one is given.
 export function newJobHref(from = ""): string {
   return from ? `#/new?from=${encodeURIComponent(from)}` : "#/new";
 }
 
-// startOnPipelineHref opens the new job form on a pipeline.
 export function startOnPipelineHref(name: string): string {
   return `#/new?pipeline=${encodeURIComponent(name)}`;
 }
 
-// pipelineHref opens one pipeline's page.
 export function pipelineHref(name: string): string {
   return `#/pipelines/${encodeURIComponent(name)}`;
 }
 
-// evalHref opens Evals on one eval.
 export function evalHref(name: string): string {
   return `#/evals/${encodeURIComponent(name)}`;
 }
 
-// shortEvalName is an eval's name as the app shows it: the first seven
-// characters of its candidate's hash, as git shortens a commit.
+// The first seven characters of the candidate's hash, as git shortens a commit.
 export function shortEvalName(name: string): string {
   return name.slice(0, 7);
 }
@@ -133,27 +121,21 @@ export function settingsHref(page: string): string {
   return `#/settings/${page}`;
 }
 
-// navHref is where a nav item goes. Settings opens the first page the role may see.
 export function navHref(page: NavPage, role: UserRole = UserRole.ADMIN): string {
   return page === "settings" ? settingsHref(defaultSettingsPage(role)) : `#/${page}`;
 }
 
-// navPage is the nav item a route lights up: a job and the new job form are
-// part of Jobs, a pipeline of Pipelines and an eval of Evals.
 export function navPage(route: Route): NavPage {
   if (route.view === "pipeline") return "pipelines";
   if (route.view === "eval") return "evals";
   return route.view === "job" || route.view === "new" ? "jobs" : route.view;
 }
 
-// Crumb is one step of the trail to a page: its label, and where it goes. The
-// page itself and a group's heading go nowhere.
+// The page itself and a group's heading have no href.
 export type Crumb = { label: string; href?: string };
 
 const settingsLabels = new Map(openSettingsPages().map(entry => [entry.page, entry.label]));
 
-// settingsTrail is the trail inside Settings: a page of the side nav, or a
-// page under one, after the page it sits under.
 function settingsTrail(page = ""): Crumb[] {
   const label = settingsLabels.get(page);
   if (!label) return [];
@@ -161,8 +143,6 @@ function settingsTrail(page = ""): Crumb[] {
   return topic === page ? [{ label }] : [{ label: settingsLabels.get(topic) ?? topic, href: settingsHref(topic) }, { label }];
 }
 
-// subpages are the pages a route shows under its nav item, for the views that
-// have them.
 const subpages: Partial<Record<View, (route: Route) => Crumb[]>> = {
   job: route => route.jobID ? [{ label: route.jobID }] : [],
   pipeline: route => route.pipeline ? [{ label: route.pipeline }] : [],
@@ -171,8 +151,6 @@ const subpages: Partial<Record<View, (route: Route) => Crumb[]>> = {
   settings: route => settingsTrail(route.page),
 };
 
-// breadcrumbs is the trail to a route: its group's heading, if the group has
-// one, then its nav item, then the pages under that item, if there are any.
 export function breadcrumbs(route: Route, role: UserRole = UserRole.ADMIN): Crumb[] {
   const page = navPage(route);
   const item = navigation.find(entry => entry.page === page) ?? navigation[0];

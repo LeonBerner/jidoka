@@ -12,8 +12,6 @@ import (
 // side, such as in its database. What went wrong goes to the log.
 var errInternal = errors.New("internal error")
 
-// internal logs why a call to path failed on the control plane's side and
-// returns errInternal to answer it with.
 func (s *Server) internal(path string, err error) error {
 	fmt.Fprintf(s.log, "jidoka: %s failed: %v\n", path, err)
 	return errInternal
@@ -49,8 +47,6 @@ func (s *Server) hideInternalErrors() connect.Option {
 	})
 }
 
-// internalErrors is the interceptor hideInternalErrors makes. It wraps only
-// the handler side.
 type internalErrors struct {
 	unary  func(connect.UnaryFunc) connect.UnaryFunc
 	stream func(connect.StreamingHandlerFunc) connect.StreamingHandlerFunc

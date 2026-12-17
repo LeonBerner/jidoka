@@ -14,7 +14,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database"
 )
 
-// ErrNotFound means no user, session, invite, token or sign-in matches.
 var ErrNotFound = errors.New("not found")
 
 // Runners is the part of the fleet that identity tells when a token ends: a
@@ -35,16 +34,14 @@ type Store struct {
 	signInAttempts int
 }
 
-// New returns the store of identity in db. The caller opened db and closes it.
+// The caller opened db and closes it.
 func New(db *database.DB, runners Runners) *Store {
 	bind := bind(db.Engine())
 	return &Store{db: db, bind: bind, pool: bind(db.Pool()), runners: runners, now: time.Now, signInAttempts: DefaultSignInAttempts}
 }
 
-// SetClock replaces the store's clock. Tests use it.
 func (s *Store) SetClock(now func() time.Time) { s.now = now }
 
-// inTx runs work in a transaction and commits it unless work returns an error.
 func (s *Store) inTx(ctx context.Context, work func(transaction) error) error {
 	return s.db.InTx(ctx, func(tx *sql.Tx) error {
 		return work(transaction{queries: s.bind(tx), raw: tx})

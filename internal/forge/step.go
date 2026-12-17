@@ -6,16 +6,13 @@ import (
 	"time"
 )
 
-// The kinds of forge Jidoka can work on.
 const (
-	// KindGitHub is the kind of forge that serves github.com.
-	KindGitHub = "github"
-	// KindForgejo is a Forgejo server, reached through its REST API.
+	KindGitHub  = "github"
 	KindForgejo = "forgejo"
 )
 
-// HostKind is the kind of forge a host has with no configuration: GitHub for
-// github.com, and "" for any other, whose kind only config.yaml says.
+// HostKind is the kind of forge a host has with no configuration. It is "" for
+// any host but github.com, whose kind only config.yaml says.
 func HostKind(host string) string {
 	if host == GitHubHost {
 		return KindGitHub
@@ -25,7 +22,6 @@ func HostKind(host string) string {
 
 // Endpoint is how a run's steps reach a forge.
 type Endpoint struct {
-	// Kind is the kind of forge, such as KindGitHub.
 	Kind string
 	// APIURL is the forge's API root, for a kind that has no fixed one.
 	APIURL string
@@ -43,14 +39,12 @@ func StepHosts(host string) []string {
 	return []string{host}
 }
 
-// CloneURL is the https address git clones the repository from.
 func (r RepoRef) CloneURL() string {
 	return fmt.Sprintf("https://%s/%s.git", r.Host, r.Path())
 }
 
-// Step is the part of a forge a run's steps use, with the step's own token
-// for the job's repository: cloning it, and opening and annotating the
-// pull request on the job's branch.
+// Step is the part of a forge a run's steps use, with the step's own token for
+// the job's repository.
 type Step interface {
 	// Clone clones the repository into directory, which must be empty.
 	Clone(ctx context.Context, repo RepoRef, directory string) error
@@ -62,10 +56,9 @@ type Step interface {
 	CreatePR(ctx context.Context, repo RepoRef, change PRChange) (string, error)
 	// EditPR replaces an open pull request's title, body and, when set, base.
 	EditPR(ctx context.Context, repo RepoRef, number int, change PRChange) error
-	// Comment adds a comment to a pull request, ending with Marker.
+	// Comment ends the comment with Marker.
 	Comment(ctx context.Context, repo RepoRef, number int, body string) error
-	// EnsureLabel creates a label on the repository, or does nothing when it
-	// already exists.
+	// EnsureLabel does nothing when the repository already has the label.
 	EnsureLabel(ctx context.Context, repo RepoRef, label Label) error
 	AddLabel(ctx context.Context, repo RepoRef, number int, label string) error
 	RemoveLabel(ctx context.Context, repo RepoRef, number int, label string) error
@@ -76,9 +69,8 @@ type Step interface {
 	RawURL(repo RepoRef, commit, path string) string
 }
 
-// PRChange is what a step opens or rewrites a pull request with.
 type PRChange struct {
-	// Head is the branch the pull request merges. EditPR ignores it.
+	// EditPR ignores Head.
 	Head string
 	// Base is the branch it merges into. Empty means the repository's default
 	// branch on create, and no change on edit.
@@ -87,7 +79,6 @@ type PRChange struct {
 	Body  string
 }
 
-// BranchPR is the pull request a step finds on its branch.
 type BranchPR struct {
 	Number   int
 	URL      string
@@ -97,14 +88,13 @@ type BranchPR struct {
 	Labels   []string
 }
 
-// PRComment is one comment on a pull request.
 type PRComment struct {
 	Body string
 	// Hidden means a person hid it, such as GitHub's minimized comments.
 	Hidden bool
 }
 
-// Label is a repository label. Color is six hex digits without '#'.
+// Color is six hex digits without '#'.
 type Label struct {
 	Name        string
 	Color       string

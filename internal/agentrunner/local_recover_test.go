@@ -23,7 +23,6 @@ import (
 
 const otherRun = "run_0123456789abcdef01234568"
 
-// marker is the owner marker of a step, numbered n.
 func marker(n int) string { return fmt.Sprintf("owner_%032x", n) }
 
 // linger starts command as a step would, in a process group of its own, with
@@ -109,8 +108,6 @@ func left(t *testing.T, data string) []string {
 	return found
 }
 
-// reports records the completions a recovery reports, and answers each with
-// answer.
 type reports struct {
 	mu     sync.Mutex
 	got    []runnerv1.Completion

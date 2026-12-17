@@ -2,9 +2,8 @@ import { Badge, StatusBadge } from "@/components/ui/badge";
 import type { Job } from "@/gen/jidoka/v1/jobs_pb";
 import { mergeGateRisk } from "./jobs";
 
-// RiskBadge is the merge gate's risk level. Low and medium need no one, so
-// they are neutral; high holds the merge for a person, so it is attention.
-// Jobs without a merge-gate risk show nothing.
+// Low and medium need no one, so they are neutral; high holds the merge for a
+// person, so it is attention.
 export function RiskBadge({ job }: { job: Job | undefined }) {
   const risk = mergeGateRisk(job);
   if (!risk) return null;

@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 )
 
-// MaxEventLineBytes bounds one line of a run's event log.
 const MaxEventLineBytes = 1 << 20
 
 // Spool appends the events a run's sandbox writes to the run's events.jsonl,
@@ -35,7 +34,6 @@ type Spool struct {
 	full bool
 }
 
-// OpenSpool opens the spool at path, a run's events.jsonl, for appending.
 func OpenSpool(path string) (*Spool, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err
@@ -47,8 +45,7 @@ func OpenSpool(path string) (*Spool, error) {
 	return &Spool{file: file, lineLimit: MaxEventLineBytes, fileLimit: MaxEventLogBytes}, nil
 }
 
-// Write takes the next bytes of the stream and appends the events they end.
-// It takes every byte, so it never fails.
+// Write takes every byte, so it never fails.
 func (s *Spool) Write(p []byte) (int, error) {
 	taken := len(p)
 	batch := make([]byte, 0, len(p))
@@ -84,7 +81,6 @@ func (s *Spool) Restart() {
 	s.partial, s.skip, s.behind = nil, true, true
 }
 
-// Behind says an event was lost, so CatchUp may bring more.
 func (s *Spool) Behind() bool { return s.behind }
 
 // CatchUp appends the events of log, the whole event log in the sandbox, that
@@ -101,7 +97,6 @@ func (s *Spool) CatchUp(log []byte) {
 	s.append(batch)
 }
 
-// keep adds line to batch when it is the next event and fits.
 func (s *Spool) keep(batch, line []byte) []byte {
 	if s.full {
 		return batch
@@ -135,5 +130,4 @@ func (s *Spool) append(batch []byte) {
 	}
 }
 
-// Close closes the spool's file.
 func (s *Spool) Close() { _ = s.file.Close() }

@@ -12,7 +12,6 @@ const now = new Date().toISOString();
 const fromLinear = job({ id: "j_lin", title: "Fix the toasts", repository: "owner/repo", pipeline: "default", state: JobState.PR_READY, source: "linear", sourceUrl: "https://linear.app/team/issue/ENG-158/fix", pullRequest: { number: 12, url: "https://github.com/owner/repo/pull/12", state: PullRequestState.OPEN }, createdAt: now, updatedAt: now });
 const fromCurl = job({ id: "j_api", title: "Bump the deps", repository: "owner/repo", pipeline: "default", state: JobState.DONE, source: "api", pullRequest: { number: 9, url: "https://github.com/owner/repo/pull/9", state: PullRequestState.MERGED }, createdAt: now, updatedAt: now });
 
-// showJobs puts the jobs list on screen with the jobs given, as the control plane sends them.
 async function showJobs(jobs: Job[]) {
   mockApi()
     .on(JobService.method.listJobs, listJobsFrom(jobs))

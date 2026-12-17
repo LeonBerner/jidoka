@@ -10,7 +10,6 @@ import (
 	"time"
 )
 
-// Kind is what a piece of evidence is.
 type Kind string
 
 const (
@@ -28,13 +27,11 @@ const (
 	Struggle Kind = "run"
 )
 
-// Evidence is one correction, or one struggle, on one merged job.
 type Evidence struct {
 	// ID is the same each time the same correction is read, so reading a
 	// job twice never counts it twice.
 	ID    string `json:"id"`
 	JobID string `json:"job_id"`
-	// Repo is the job's repository, as jobs store it.
 	Repo  string `json:"repo"`
 	PRURL string `json:"pr_url"`
 	// URL links to the comment or commit, when it has a link of its own.
@@ -48,7 +45,6 @@ type Evidence struct {
 	Quote string `json:"quote"`
 }
 
-// State is where a lesson stands.
 type State string
 
 const (
@@ -57,8 +53,7 @@ const (
 	// Proposed is in an open pull request of the lessons pass that planned
 	// it.
 	Proposed State = "proposed"
-	// Merged landed in the factory.
-	Merged State = "merged"
+	Merged   State = "merged"
 	// Rejected was in a pull request a person closed unmerged. It is proposed
 	// again only once its evidence has doubled.
 	Rejected State = "rejected"
@@ -66,7 +61,6 @@ const (
 	Expired State = "expired"
 )
 
-// Change is what a lesson asks of the factory.
 type Change string
 
 const (
@@ -79,8 +73,6 @@ const (
 
 var changes = []Change{Rule, Skill, Check, Sharpen, Remove}
 
-// Lesson is one thing people keep correcting, with every piece of evidence
-// for it.
 type Lesson struct {
 	ID        string `json:"id"`
 	Statement string `json:"statement"`
@@ -99,7 +91,6 @@ type Lesson struct {
 	LastEvidenceAt time.Time `json:"last_evidence_at"`
 }
 
-// Jobs counts the distinct jobs the lesson's evidence comes from.
 func (l Lesson) Jobs() int {
 	jobs := map[string]bool{}
 	for _, evidence := range l.Evidence {
@@ -108,8 +99,6 @@ func (l Lesson) Jobs() int {
 	return len(jobs)
 }
 
-// corrected reports whether a person corrected the agent at least once, as
-// against the runs only struggling.
 func (l Lesson) corrected() bool {
 	return slices.ContainsFunc(l.Evidence, func(e Evidence) bool { return e.Kind != Struggle })
 }
@@ -129,9 +118,7 @@ func ScopeOf(evidence []Evidence) string {
 	return scope
 }
 
-// Root is the folder of the factory repository the lesson's change goes in:
-// factory/ for a shared lesson, and the project's overlay,
-// factory/projects/<repo>/, for a project's.
+// Root is the folder of the factory repository the lesson's change goes in.
 func (l Lesson) Root() string {
 	if l.Scope == "" {
 		return "factory/"

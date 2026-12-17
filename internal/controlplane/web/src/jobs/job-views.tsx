@@ -17,9 +17,6 @@ type JobViewsProps = {
   children?: ReactNode;
 };
 
-// JobViews is the row of views across the top of the list, each counting the
-// jobs it would show, and the way to keep the filters set as a view of their
-// own or to remove the saved view on show.
 export function JobViews({ tabs, current, onChoose, suggested, onSave, onRemove, children }: JobViewsProps) {
   const [naming, setNaming] = useState<string | null>(null);
   const name = naming?.trim() ?? "";

@@ -47,8 +47,7 @@ type Options struct {
 	ReleaseBase string
 	// ReleaseKey is the Ed25519 key a release's checksums.txt must be signed
 	// with. Without one it is Jidoka's release key, release-key.pem.
-	ReleaseKey ed25519.PublicKey
-	// AllowDowngrade installs a release older than Current.
+	ReleaseKey     ed25519.PublicKey
 	AllowDowngrade bool
 }
 

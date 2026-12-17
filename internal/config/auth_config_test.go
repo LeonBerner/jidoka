@@ -21,7 +21,6 @@ func TestAuthAndProxyConfigDefaultsAndValidation(t *testing.T) {
 	t.Setenv(GitHubOAuthClientSecretEnv, "")
 	t.Setenv(BootstrapAdminEnv, "")
 
-	// Quickstart config: token sign-in enabled by default, no trusted proxies.
 	path := writeTempConfig(t, `
 server:
   listen: 127.0.0.1:7331
@@ -36,8 +35,7 @@ github:
 		t.Fatalf("quickstart cfg = %+v", cfg)
 	}
 
-	// GitHub OAuth enabled: LoadConfig succeeds without env vars (so CLI works),
-	// TokenSigninEnabled defaults to false, and CheckCredentials catches missing env.
+	// LoadConfig succeeds without the OAuth secrets, so the CLI works.
 	path = writeTempConfig(t, `
 server:
   listen: 0.0.0.0:8080
@@ -64,7 +62,6 @@ github:
 		t.Fatalf("CheckCredentials without env = %v", err)
 	}
 
-	// Env vars populate credentials and override bootstrap_admin.
 	t.Setenv(GitHubOAuthClientIDEnv, "cid")
 	t.Setenv(GitHubOAuthClientSecretEnv, "csec")
 	t.Setenv(BootstrapAdminEnv, "github-id:42")
@@ -79,7 +76,6 @@ github:
 		t.Fatalf("cfg.Auth = %+v", cfg.Auth)
 	}
 
-	// Explicit disable_token_signin: false overrides the GitHub OAuth default.
 	path = writeTempConfig(t, `
 auth:
   disable_token_signin: false
@@ -94,7 +90,6 @@ auth:
 		t.Fatal("explicit disable_token_signin: false should enable token sign-in")
 	}
 
-	// Invalid bootstrap_admin values are rejected.
 	for _, bad := range []struct {
 		name string
 		yaml string

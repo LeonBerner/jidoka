@@ -11,9 +11,6 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// fixture is a database with the jobs store over it, and the insights that
-// measure it. A test makes jobs and runs through the store and reads the
-// figures from insights.
 type fixture struct {
 	*jobstore.Store
 	insights *Insights
@@ -30,13 +27,11 @@ func openStore(t *testing.T) fixture {
 	return fixture{Store: store, insights: New(store, runs), db: db}
 }
 
-// SetClock sets the clock of the jobs, their runs and the insights alike.
 func (f fixture) SetClock(now func() time.Time) {
 	f.Store.SetClock(now)
 	f.insights.SetClock(now)
 }
 
-// q runs the SQL a test uses to set up or check a table directly.
 func (f fixture) q() databasetest.Querier { return databasetest.SQL(f.db) }
 
 func request(key string) jobstore.NewJob {
@@ -77,7 +72,6 @@ func mergeBy(t *testing.T, store fixture, job jobstore.Job, who jobs.MergedBy, a
 	}
 }
 
-// openJob is a job as the pull request watcher lists it.
 func openJob(t *testing.T, store fixture, id string) jobstore.Job {
 	t.Helper()
 	listed, err := store.JobsWithOpenPRs(t.Context())

@@ -36,8 +36,7 @@ func New(app *githubapp.App) *Forge {
 	return f
 }
 
-// TokenScopes returns the classic scopes of the gh token in the environment.
-// Fine-grained tokens report none.
+// Fine-grained tokens report no scopes, so TokenScopes returns none.
 func TokenScopes(ctx context.Context) ([]string, error) {
 	scopes, err := ghclient.New().TokenScopes(ctx)
 	return scopes, classify(err)
@@ -122,8 +121,6 @@ func (f *Forge) Close(ctx context.Context, repo forge.RepoRef, number int) error
 	return classify(f.client.ClosePR(ctx, repo.Path(), number))
 }
 
-// UpdateBranch merges the base into the branch, as gh pr update-branch does
-// without --rebase.
 func (f *Forge) UpdateBranch(ctx context.Context, repo forge.RepoRef, number int) error {
 	return refusal(f.client.UpdateBranch(ctx, repo.Path(), number))
 }
@@ -308,8 +305,8 @@ func (f *Forge) AccountByID(ctx context.Context, id string) (forge.Account, erro
 	return f.accountByID(ctx, forge.RepoRef{}, id)
 }
 
-// accountByID looks the account up with the credentials for repo, or with the
-// process's own when repo is empty.
+// accountByID uses the credentials for repo, or the process's own when repo is
+// empty.
 func (f *Forge) accountByID(ctx context.Context, repo forge.RepoRef, id string) (forge.Account, error) {
 	if !forge.ValidAccountID(id) {
 		return forge.Account{}, fmt.Errorf("%w: %q is not a GitHub account ID", forge.ErrNoAccount, id)
@@ -322,8 +319,8 @@ func (f *Forge) accountByID(ctx context.Context, repo forge.RepoRef, id string) 
 	return account(found, err, "GitHub has no account with ID "+id)
 }
 
-// account reads gh's answer to a lookup of an account. GitHub answers 404
-// when it has none.
+// account reads gh's answer to a lookup. GitHub answers 404 when it has no such
+// account.
 func account(found forge.Account, err error, missing string) (forge.Account, error) {
 	if ghclient.IsNotFound(err) {
 		return forge.Account{}, fmt.Errorf("%w: %s", forge.ErrNoAccount, missing)
@@ -399,8 +396,7 @@ func checkState(bucket string) forge.CheckState {
 	}
 }
 
-// classify gives a gh failure its neutral kind. A failure that fits none is
-// returned as it is.
+// A failure that fits no kind is returned as it is.
 func classify(err error) error {
 	switch {
 	case err == nil:

@@ -44,8 +44,6 @@ func TestAPipelineWithoutAMergeStepHasNoMergePolicy(t *testing.T) {
 	}
 }
 
-// mergeGateFactory is a factory whose pipeline base is body, with any extra
-// pipelines by name.
 func mergeGateFactory(body string, extra map[string]string) map[string]string {
 	files := map[string]string{
 		"agents/implement.md":  "---\nharness: claude\n---\nImplement.\n",

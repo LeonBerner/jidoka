@@ -212,7 +212,6 @@ func gitCommand(t *testing.T, directory string, args ...string) {
 	}
 }
 
-// bareRemote is a repository a step can clone and push to.
 func bareRemote(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()

@@ -37,12 +37,10 @@ func TestRepliesWaitWhileTheJobWaitsAtAGate(t *testing.T) {
 	job := p.startedBy(t, p.tracker.assign)
 	pauseJobAtGate(t, p, job, "Build this spec?", "SECRET AGENT SPEC OUTPUT")
 
-	// A person comments on the issue while the job is waiting at a gate.
 	p.now = p.now.Add(time.Minute)
 	p.tracker.reply("a1", "octo", "Also add metrics", p.now)
 	p.poll(t)
 
-	// The reply waits: the job stays at its gate.
 	got, err := p.store.Job(t.Context(), job.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -51,7 +49,6 @@ func TestRepliesWaitWhileTheJobWaitsAtAGate(t *testing.T) {
 		t.Fatalf("job after reply while waiting = %+v", got)
 	}
 
-	// Approve and finish the job; the next poll runs it with the reply.
 	p.now = p.now.Add(time.Minute)
 	if _, err := p.store.ApproveGate(t.Context(), job.ID, "octo", "ok", "implement", ""); err != nil {
 		t.Fatal(err)
@@ -91,7 +88,6 @@ func TestAJobWaitingAtAGateIsCancelledWhenItsIssueMovesAway(t *testing.T) {
 			job := p.startedBy(t, p.tracker.assign)
 			pauseJobAtGate(t, p, job, "Promote to prod?", "internal details")
 
-			// While the issue stays in progress, the job keeps waiting.
 			p.now = p.now.Add(time.Minute)
 			p.poll(t)
 			if got := p.state(t, job.ID); got != jobs.Waiting {
@@ -115,7 +111,6 @@ func TestAGateIsToldOnceWithItsMessageAndLinkNeverItsDetails(t *testing.T) {
 	secretDetails := "CONFIDENTIAL_AGENT_OUTPUT_DO_NOT_LEAK"
 	pauseJobAtGate(t, p, job, "Build this spec?", secretDetails)
 
-	// The first poll while waiting tells the issue of the gate once.
 	p.now = p.now.Add(time.Minute)
 	p.poll(t)
 
@@ -131,14 +126,12 @@ func TestAGateIsToldOnceWithItsMessageAndLinkNeverItsDetails(t *testing.T) {
 		t.Fatalf("gate comment leaked gate.details: %q", comments[0])
 	}
 
-	// Another poll while still waiting does not repeat it.
 	p.now = p.now.Add(time.Minute)
 	p.poll(t)
 	if got := p.tracker.comments("a1"); len(got) != 1 {
 		t.Fatalf("comments after second waiting poll = %q, want still 1", got)
 	}
 
-	// Approving gate 1 and pausing at gate 2 tells the issue of gate 2.
 	p.now = p.now.Add(time.Minute)
 	if _, err := p.store.ApproveGate(t.Context(), job.ID, "octo", "ok", "implement", ""); err != nil {
 		t.Fatal(err)

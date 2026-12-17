@@ -30,8 +30,7 @@ func isLessonsPass(pipeline factory.Pipeline) bool {
 	return slices.ContainsFunc(pipeline.Steps, func(step runnerv1.Step) bool { return runnerv1.IsLessonsPlanStep(step.Run) })
 }
 
-// lessonsConfig is the pass's config: the defaults, with the job's threshold
-// and min_merged_jobs inputs over them.
+// The job's threshold and min_merged_jobs inputs go over the defaults.
 func lessonsConfig(vars map[string]string) lessons.Config {
 	config := lessons.Defaults
 	for name, field := range map[string]*int{"threshold": &config.Threshold, "min_merged_jobs": &config.MinMergedJobs} {
@@ -203,8 +202,6 @@ func (e *Engine) mayStartMemo(ctx context.Context) func(string) bool {
 	}
 }
 
-// lessonsInput is what a lessons pass starts from, read from the lessons
-// store.
 func (e *Engine) lessonsInput(ctx context.Context, job jobstore.Job) (lessons.Input, error) {
 	config := lessonsConfig(job.Vars)
 	since := e.now().Add(-config.Quiet())

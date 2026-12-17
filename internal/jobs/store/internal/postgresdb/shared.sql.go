@@ -101,7 +101,6 @@ WHERE source = $1 AND state IN ($2, $3) AND id <> $4
 
 type CountOtherScheduleJobsParams = sqlitedb.CountOtherScheduleJobsParams
 
-// The jobs of a schedule other than one job that are working or waiting.
 func (q *Queries) CountOtherScheduleJobs(ctx context.Context, arg CountOtherScheduleJobsParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, countOtherScheduleJobs,
 		arg.Source,
@@ -118,7 +117,6 @@ const countPlaces = `-- name: CountPlaces :one
 SELECT COUNT(*) FROM jobs WHERE holds_place = 1 AND LOWER(repo) = LOWER($1)
 `
 
-// How many jobs of a project, named in any case, hold one of its places.
 func (q *Queries) CountPlaces(ctx context.Context, repo string) (int64, error) {
 	row := q.db.QueryRowContext(ctx, countPlaces, repo)
 	var count int64
@@ -178,8 +176,7 @@ WHERE id = $3 AND delivered_at IS NULL AND next_attempt_at = $4
 
 type DropOutboxParams = sqlitedb.DropOutboxParams
 
-// Ends a row that can never be delivered. It keeps the error that says why. It matches only
-// while the row is still under the worker's claim, as RetryOutbox does.
+// Matches only while the row is still under the worker's claim, as RetryOutbox does.
 func (q *Queries) DropOutbox(ctx context.Context, arg DropOutboxParams) error {
 	_, err := q.db.ExecContext(ctx, dropOutbox,
 		arg.DroppedAt,
@@ -358,7 +355,6 @@ ORDER BY created_at DESC LIMIT 1
 
 type GetActiveNumberJobParams = sqlitedb.GetActiveNumberJobParams
 
-// The newest active job whose issue or pull request has a number.
 func (q *Queries) GetActiveNumberJob(ctx context.Context, arg GetActiveNumberJobParams) (Job, error) {
 	row := q.db.QueryRowContext(ctx, getActiveNumberJob,
 		arg.Repo,
@@ -761,7 +757,6 @@ const lastJobEventSeq = `-- name: LastJobEventSeq :one
 SELECT CAST(COALESCE(MAX(seq), 0) AS BIGINT) FROM job_events WHERE job_id = $1
 `
 
-// The seq of a job's newest event, or 0 when it has none.
 func (q *Queries) LastJobEventSeq(ctx context.Context, jobID string) (int64, error) {
 	row := q.db.QueryRowContext(ctx, lastJobEventSeq, jobID)
 	var column_1 int64
@@ -867,8 +862,7 @@ SELECT factory_snapshot FROM jobs WHERE factory_snapshot <> ''
 GROUP BY factory_snapshot ORDER BY MIN(created_at) DESC, factory_snapshot DESC LIMIT CAST($1 AS BIGINT)
 `
 
-// The factory snapshots of the newest evals, newest first. An eval is the eval jobs that keep
-// one snapshot, and it is as new as the first of them.
+// An eval is the eval jobs that keep one snapshot, and it is as new as the first of them.
 func (q *Queries) ListEvals(ctx context.Context, page int64) ([]string, error) {
 	rows, err := q.db.QueryContext(ctx, listEvals, page)
 	if err != nil {
@@ -970,7 +964,6 @@ SELECT job_id, seq, type, version, body, actor, at, job FROM job_events WHERE jo
 
 type ListJobEventsAfterParams = sqlitedb.ListJobEventsAfterParams
 
-// One page of a job's log after a seq, oldest first, for a stream that follows the log.
 func (q *Queries) ListJobEventsAfter(ctx context.Context, arg ListJobEventsAfterParams) ([]JobEvent, error) {
 	rows, err := q.db.QueryContext(ctx, listJobEventsAfter, arg.JobID, arg.After, arg.Page)
 	if err != nil {
@@ -1207,8 +1200,7 @@ type ListJobsMovedSinceParams = sqlitedb.ListJobsMovedSinceParams
 
 type ListJobsMovedSinceRow = sqlitedb.ListJobsMovedSinceRow
 
-// The facts of the jobs that were created, changed, opened a pull request or merged at or
-// after a time, in the order they were made. An empty repo matches all.
+// An empty repo matches all.
 func (q *Queries) ListJobsMovedSince(ctx context.Context, arg ListJobsMovedSinceParams) ([]ListJobsMovedSinceRow, error) {
 	rows, err := q.db.QueryContext(ctx, listJobsMovedSince, arg.Since, arg.Repo)
 	if err != nil {
@@ -1319,8 +1311,7 @@ type ListMergedJobsParams = sqlitedb.ListMergedJobsParams
 
 type ListMergedJobsRow = sqlitedb.ListMergedJobsRow
 
-// The facts of the jobs whose pull request merged at or after a time, in the order they were
-// made. An empty repo matches all.
+// An empty repo matches all.
 func (q *Queries) ListMergedJobs(ctx context.Context, arg ListMergedJobsParams) ([]ListMergedJobsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listMergedJobs, arg.Since, arg.Repo)
 	if err != nil {
@@ -1502,7 +1493,6 @@ const listRepos = `-- name: ListRepos :many
 SELECT DISTINCT repo FROM jobs WHERE repo <> '' ORDER BY repo
 `
 
-// Every repository a job was made for, which the dashboard offers as a filter.
 func (q *Queries) ListRepos(ctx context.Context) ([]string, error) {
 	rows, err := q.db.QueryContext(ctx, listRepos)
 	if err != nil {
@@ -1534,7 +1524,6 @@ ORDER BY o.id
 
 type ListSourceOutboxParams = sqlitedb.ListSourceOutboxParams
 
-// The outbox rows of a kind for a source's jobs that are working or waiting, oldest first.
 func (q *Queries) ListSourceOutbox(ctx context.Context, arg ListSourceOutboxParams) ([]Outbox, error) {
 	rows, err := q.db.QueryContext(ctx, listSourceOutbox,
 		arg.Source,
@@ -1585,7 +1574,6 @@ type ListTrackerJobsParams = sqlitedb.ListTrackerJobsParams
 
 type ListTrackerJobsRow = sqlitedb.ListTrackerJobsRow
 
-// The jobs of a source that are working or waiting, with the request that made each.
 func (q *Queries) ListTrackerJobs(ctx context.Context, arg ListTrackerJobsParams) ([]ListTrackerJobsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listTrackerJobs,
 		arg.Request,

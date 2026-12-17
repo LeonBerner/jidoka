@@ -18,7 +18,6 @@ const ForgeKindForgejo = forge.KindForgejo
 // signs in with the access token in the environment variable TokenEnv, never
 // with anything in this file.
 type Forge struct {
-	// Host is the forge's host name, such as git.example.com.
 	Host string `yaml:"host"`
 	// Kind is the software the forge runs: forgejo.
 	Kind string `yaml:"kind"`
@@ -28,8 +27,7 @@ type Forge struct {
 	// host/owner/name, the form jobs and projects use.
 	Repositories []string `yaml:"repositories"`
 	// APIURL is the forge's API root. It defaults to https://<host>/api/v1.
-	APIURL string `yaml:"api_url"`
-	// TokenEnv names the environment variable that holds the bot's token.
+	APIURL   string `yaml:"api_url"`
 	TokenEnv string `yaml:"token_env"`
 	// Token is the bot's token, read from TokenEnv.
 	Token string `yaml:"-"`
@@ -62,7 +60,6 @@ type ForgeIssues struct {
 	MaxJobsPerHour int `yaml:"max_jobs_per_hour"`
 }
 
-// PollInterval is how often Jidoka reads the issues.
 func (i ForgeIssues) PollInterval() time.Duration { return time.Duration(i.PollSeconds) * time.Second }
 
 // Repositories are every repository listed in config.yaml: github.repositories,
@@ -105,8 +102,8 @@ func applyForgeDefaults(forges []Forge, getenv func(string) string) ([]Forge, er
 	return forges, nil
 }
 
-// applyForgeEntryDefaults checks one entry. Its errors start with the key
-// they are about, so the caller puts the entry's index before them.
+// Errors from applyForgeEntryDefaults start with the key they are about, so the
+// caller puts the entry's index before them.
 func applyForgeEntryDefaults(entry Forge, getenv func(string) string) (Forge, error) {
 	entry.Host = strings.ToLower(strings.TrimSpace(entry.Host))
 	switch {
@@ -190,8 +187,7 @@ func checkReviewBots(bots []string, handle string) error {
 	return nil
 }
 
-// applyForgeIssuesDefaults checks a forge's issues block. Its errors start
-// with the key they are about.
+// Errors from applyForgeIssuesDefaults start with the key they are about.
 func applyForgeIssuesDefaults(issues ForgeIssues, entry Forge) (ForgeIssues, error) {
 	if issues.Label = strings.TrimSpace(issues.Label); issues.Label == "" {
 		issues.Label = defaultGitHubIssuesLabel

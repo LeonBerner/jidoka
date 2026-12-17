@@ -48,14 +48,10 @@ func retryPolicies(fac *factory.Factory, pipeline string, stewardRetries int) jo
 	return policies
 }
 
-// retryPolicies is how a job of pipeline retries in fac, with the live
-// github.steward_retries.
 func (e *Engine) retryPolicies(fac *factory.Factory, pipeline string) jobs.RetryPolicies {
 	return retryPolicies(fac, pipeline, e.stewardRetries())
 }
 
-// waitsToRetry reports whether job waits for its retry's backoff to pass, and
-// for how long.
 func (e *Engine) waitsToRetry(job jobstore.Job) (time.Duration, bool) {
 	if job.RetryAt == nil {
 		return 0, false

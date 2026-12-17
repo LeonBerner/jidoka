@@ -35,7 +35,6 @@ func appendEvent(ctx context.Context, tx transaction, jobID, actor string, body 
 	return nil
 }
 
-// createdActor is who created a job: the person, or Jidoka when intake names none.
 func createdActor(by string) string {
 	if by == "" {
 		return authorJidoka
@@ -43,7 +42,6 @@ func createdActor(by string) string {
 	return by
 }
 
-// Events lists a job's event log, oldest first.
 func (s *Store) Events(ctx context.Context, jobID string) ([]eventsv1.Record, error) {
 	rows, err := s.pool.ListJobEvents(ctx, jobID)
 	if err != nil {
@@ -52,8 +50,7 @@ func (s *Store) Events(ctx context.Context, jobID string) ([]eventsv1.Record, er
 	return records(rows)
 }
 
-// EventsAfter lists up to limit events of a job's log after seq, oldest first.
-// A job that has no such event, or does not exist, has none.
+// A job that has no event after seq, or does not exist, has none.
 func (s *Store) EventsAfter(ctx context.Context, jobID string, seq int64, limit int) ([]eventsv1.Record, error) {
 	rows, err := s.pool.ListJobEventsAfter(ctx, sqlitedb.ListJobEventsAfterParams{JobID: jobID, After: seq, Page: int64(limit)})
 	if err != nil {
@@ -62,7 +59,7 @@ func (s *Store) EventsAfter(ctx context.Context, jobID string, seq int64, limit 
 	return records(rows)
 }
 
-// LastEventSeq is the seq of a job's newest event, or 0 when it has none.
+// LastEventSeq is 0 for a job with no event.
 func (s *Store) LastEventSeq(ctx context.Context, jobID string) (int64, error) {
 	return s.pool.LastJobEventSeq(ctx, jobID)
 }

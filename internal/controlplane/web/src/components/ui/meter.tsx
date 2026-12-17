@@ -1,9 +1,7 @@
 import { cn } from "@/lib/utils";
 
-// Meter shows a share, 0 to 1, as a short neutral bar beside its percentage.
-// A share is not a state, so the bar is ink, never a status hue; the words
-// carry the number and the bar only lets a column be scanned. On a phone the
-// bar steps aside and the number stays.
+// value is a share, 0 to 1. A share is not a state, so the bar is ink, never a
+// status hue.
 export function Meter({ value, label, title, className }: { value: number; label: string; title?: string; className?: string }) {
   const share = Math.min(Math.max(value, 0), 1);
   return <span data-slot="meter" title={title} className={cn("inline-flex items-center justify-end gap-2 tabular-nums", className)}>

@@ -24,17 +24,14 @@ type Aged struct {
 	ProtectedJobs []string
 }
 
-// Pruned reports how many rows PruneBlobs deleted from each table.
 type Pruned struct {
 	ActivityEvents int64
 	Patches        int64
 	Progress       int64
 }
 
-// PruneBlobs deletes the activity events, patches and progress of the aged
-// runs, inside the caller's transaction tx, keeping the runs and their stages.
-// The caller names the jobs that keep theirs. No run resumes from these blobs,
-// so the caller need not hold the jobs' rows.
+// PruneBlobs keeps the runs and their stages. No run resumes from the blobs it
+// deletes, so the caller need not hold the jobs' rows.
 func (s *Store) PruneBlobs(ctx context.Context, tx *sql.Tx, aged Aged) (Pruned, error) {
 	protected, err := names(aged.ProtectedJobs)
 	if err != nil {
@@ -102,8 +99,7 @@ func (s *Store) CompactOutput(ctx context.Context, tx *sql.Tx, aged Aged, limit 
 	return len(ids), changed, nil
 }
 
-// compactRun compacts the output of each step of a run, and reports whether
-// it changed any. Output printed before the first step starts counts as a step.
+// Output printed before the first step starts counts as a step.
 func compactRun(ctx context.Context, q queries, runID string, age time.Duration) (bool, error) {
 	steps := []*stepOutput{{}}
 	for after := int64(0); ; {
@@ -151,7 +147,6 @@ func compactRun(ctx context.Context, q queries, runID string, age time.Duration)
 	return changed, nil
 }
 
-// printed is the bytes an output event holds, and false for any other event.
 func printed(event runnerv1.RunEvent) ([]byte, bool) {
 	if event.Type != "process.output" || event.Encoding != "base64" {
 		return nil, false
@@ -160,7 +155,6 @@ func printed(event runnerv1.RunEvent) ([]byte, bool) {
 	return data, err == nil
 }
 
-// stepOutput is the output of one step of a run, as compaction reads it.
 type stepOutput struct {
 	// events are the sequences of its output events, in order.
 	events []int64
@@ -183,12 +177,10 @@ func (o *stepOutput) add(sequence int64, at string, data []byte) {
 	}
 }
 
-// compacted reports whether the step's output is at most one event that fits.
 func (o *stepOutput) compacted() bool {
 	return len(o.events) == 0 || len(o.events) == 1 && o.size <= CompactedOutputBytes
 }
 
-// compact is the one event the step's output becomes.
 func (o *stepOutput) compact(age time.Duration) runnerv1.RunEvent {
 	data := o.tail
 	if o.size > CompactedOutputBytes {
@@ -205,7 +197,6 @@ func (o *stepOutput) compact(age time.Duration) runnerv1.RunEvent {
 	}
 }
 
-// sizeText is a number of bytes as a person reads it, such as "3.2 MiB".
 func sizeText(bytes int64) string {
 	switch {
 	case bytes >= 1<<20:
@@ -216,7 +207,6 @@ func sizeText(bytes int64) string {
 	return strconv.FormatInt(bytes, 10) + " bytes"
 }
 
-// daysText is an age in whole days, as the retention settings give it.
 func daysText(age time.Duration) string {
 	days := int64(age.Round(24*time.Hour) / (24 * time.Hour))
 	if days == 1 {
@@ -225,8 +215,6 @@ func daysText(age time.Duration) string {
 	return strconv.FormatInt(days, 10) + " days"
 }
 
-// ExpiredCheckpoint is a saved checkpoint old enough to prune, and the job
-// whose run saved it.
 type ExpiredCheckpoint struct {
 	RunID string
 	JobID string
@@ -249,10 +237,9 @@ func (s *Store) ExpiredCheckpoints(ctx context.Context, tx *sql.Tx, age time.Dur
 	return expired, nil
 }
 
-// DeleteCheckpoints deletes the checkpoints of the given runs, inside the
-// caller's transaction tx, and returns how many it deleted. The caller holds the
-// row of the job of every run it names, as LatestCheckpointTx requires, and has
-// seen that no job will resume from them.
+// The caller of DeleteCheckpoints holds the row of the job of every run it
+// names, as LatestCheckpointTx requires, and has seen that no job will resume
+// from them.
 func (s *Store) DeleteCheckpoints(ctx context.Context, tx *sql.Tx, runIDs []string) (int64, error) {
 	list, err := names(runIDs)
 	if err != nil {

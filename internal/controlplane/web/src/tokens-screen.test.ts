@@ -1,7 +1,3 @@
-// Settings: Tokens as redesigned on the design system (#30): tokens in a
-// Table, the one-time secret on the attention tint with a CopyButton,
-// regenerating and revoking asked in place with what stops working, loading,
-// empty and error states, and nothing drawn outside the tokens.
 import { expect, test } from "vitest";
 import React from "react";
 import { TokensPage } from "@/settings/tokens/tokens-page";

@@ -130,8 +130,8 @@ func (log *eventLog) append(eventType, stream, message string) error {
 	return nil
 }
 
-// stepStarted records that a step started. The first to start shows the
-// log's opening line first, so the job page shows it with that step.
+// The first step to start shows the log's opening line first, so the job page
+// shows it with that step.
 func (log *eventLog) stepStarted(name string) error {
 	if err := log.append("step.started", "", "name="+name); err != nil {
 		return err

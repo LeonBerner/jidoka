@@ -10,16 +10,14 @@ import type { Automation } from "@/gen/jidoka/v1/automations_pb";
 const touchButton = "max-md:h-(--size-hit-target)";
 const touchIcon = "max-md:size-(--size-hit-target)";
 
-// useDelete asks before an automation is deleted, in place of its buttons.
-// Keep, or Escape, puts focus back on Delete; a delete that fails does too,
-// and the page says why.
-// AutomationActionHandlers are what the actions do to the automation they are on.
 export type AutomationActionHandlers = {
   onRun: (automation: Automation) => void;
   onEdit: (automation: Automation) => void;
   onDelete: (automation: Automation) => Promise<void> | void;
 };
 
+// Keep, or Escape, puts focus back on Delete; a delete that fails does too, and
+// the page says why.
 function useDelete(automation: Automation, onDelete: AutomationActionHandlers["onDelete"]) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -48,9 +46,8 @@ function useDelete(automation: Automation, onDelete: AutomationActionHandlers["o
   return { confirming, busy, trigger, ask: () => setConfirming(true), keep, confirm };
 }
 
-// AutomationActions is what a person may do with one automation: run it, and
-// for one saved in Jidoka edit or delete it. An automation from a file has no
-// Edit or Delete, because its file is where it changes.
+// An automation from a file has no Edit or Delete, because its file is where it
+// changes.
 export function AutomationActions({ automation, onRun, onEdit, onDelete }: AutomationActionHandlers & { automation: Automation }) {
   const removal = useDelete(automation, onDelete);
   if (removal.confirming) {

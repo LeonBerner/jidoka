@@ -15,8 +15,8 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// openDatabase opens the database directly. That is how the first token is
-// made, because every API route needs one.
+// The first token is made by opening the database directly, because every API
+// route needs one.
 func openDatabase(options *commandOptions) (*database.DB, error) {
 	jidokaConfig, err := config.LoadConfig(options.configPath)
 	if err != nil {
@@ -117,7 +117,7 @@ func newTokenCommand(options *commandOptions) *cobra.Command {
 	return root
 }
 
-// displayRole names a token's role. A token from before roles can do both.
+// A token from before roles can act as both.
 func displayRole(role string) string {
 	if role == identity.RoleAll {
 		return "any"
@@ -125,8 +125,7 @@ func displayRole(role string) string {
 	return role
 }
 
-// displayScope names a token's scope. Runner tokens have no scope; operator
-// tokens without a scope have full access.
+// Runner tokens have no scope. Operator tokens without a scope have full access.
 func displayScope(role, scope string) string {
 	if role == identity.RoleRunner {
 		return "-"
@@ -137,8 +136,7 @@ func displayScope(role, scope string) string {
 	return scope
 }
 
-// displayPrefix shows a token's recognisable prefix, or "No prefix" for
-// tokens made before prefixes were added.
+// Tokens made before prefixes were added have none.
 func displayPrefix(prefix string) string {
 	if prefix == "" {
 		return "No prefix"

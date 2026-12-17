@@ -22,10 +22,9 @@ import { RunsChart } from "./runs-chart";
 const rangeOptions = ranges.map(days => ({ value: days, label: `${days} days` }));
 const longestRange = ranges[ranges.length - 1];
 
-// useInsights reads GetStats for the range, and for twice the range to know
-// the days before it. Each range and project is a read of its own, and both
-// are read again when a job changes (live.ts). A change of range or project
-// keeps the last numbers on screen, marked as updating, until the new ones arrive.
+// useInsights also reads twice the range, to know the days before it. Both are
+// read again when a job changes (live.ts). A change of range or project keeps
+// the last numbers on screen, marked as updating, until the new ones arrive.
 function useInsights(days: Range, project: string) {
   const wide = widerDays(days);
   const options = { placeholderData: keepPreviousData, select: statsView };
@@ -46,9 +45,6 @@ function useInsights(days: Range, project: string) {
   };
 }
 
-// InsightsPage is how the line has run: jobs finished, success rate, merges
-// without a person and spend against the days before, the runs of each day,
-// and each harness and model, over 7, 30 or 90 days, for every project or one.
 export function InsightsPage({ role = UserRole.ADMIN }: { role?: UserRole }) {
   const [days, setDays] = useState<Range>(firstRange);
   const [project, setProject] = useState("");
@@ -94,9 +90,8 @@ export function InsightsPage({ role = UserRole.ADMIN }: { role?: UserRole }) {
   </div>;
 }
 
-// Figures are the four numbers the page leads with. Each says how it moved on
-// the days before the range, then what it is made of. While they load, each
-// keeps its label and holds its place, so the row does not move when they arrive.
+// While they load, each figure keeps its label and holds its place, so the row
+// does not move when they arrive.
 function Figures({ view }: { view?: InsightsView }) {
   const line = "h-(--text-xs--line-height)";
   return <StatGrid label="Figures">
@@ -110,9 +105,9 @@ function Figures({ view }: { view?: InsightsView }) {
   </StatGrid>;
 }
 
-// InsightsEmpty is the page with nothing to count. A workspace with no jobs yet
-// gets the action that starts one. A range or project that matched nothing
-// gets the way back to every project over the longest range.
+// A workspace with no jobs yet gets the action that starts one. A range or
+// project that matched nothing gets the way back to every project over the
+// longest range.
 function InsightsEmpty({ kind, project, days, canRun, onReset }: { kind: Empty; project: string; days: Range; canRun: boolean; onReset: () => void }) {
   if (kind === "workspace") {
     return <EmptyState title="No jobs yet" figure="jobs"

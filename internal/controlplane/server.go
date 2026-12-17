@@ -54,14 +54,13 @@ const (
 	defaultRetentionInterval  = time.Hour
 )
 
-// Server is the one control plane of a deployment. It never starts an agent.
+// Server never starts an agent.
 type Server struct {
 	mu       sync.RWMutex
 	reloadMu sync.Mutex
 	config   config.Config
 	store    *jobstore.Store
 	runs     *runstore.Store
-	// insights measures what the jobs and runs in store and runs did.
 	insights *insights.Insights
 	// leases elect the leader that runs the background workers.
 	leases   *database.Leases
@@ -71,7 +70,6 @@ type Server struct {
 	// factory field is the factory loaded from disk.
 	factoryStore *factory.Store
 	engine       *engine.Engine
-	// orchestrator starts, signals and cancels jobs.
 	orchestrator orchestrator.Orchestrator
 	// durable is the orchestrator: it runs each job as a DBOS workflow on the
 	// leader (ADR 0013).
@@ -80,8 +78,7 @@ type Server struct {
 	schedule *sources.Schedule
 	// access says whether the forge lets a person have Jidoka write.
 	access *access.Checker
-	// feed tells the streams that watch jobs what the stores committed.
-	feed *feed
+	feed   *feed
 	// changes and outgoing share changes with the other processes (changes.go).
 	changes  *database.Channel
 	outgoing *watcher
@@ -89,18 +86,16 @@ type Server struct {
 	process string
 	version string
 	log     io.Writer
-	// linear takes work from Linear, when it is on.
-	linear        *sources.Poller
-	linearChanged chan struct{}
-	// githubIssues takes work from GitHub Issues, when it is on.
-	githubIssues        *sources.Poller
-	githubIssuesChanged chan struct{}
-	// forgejoIssues take work from each Forgejo whose issues are on.
+	// linear and githubIssues are nil when they are off.
+	linear               *sources.Poller
+	linearChanged        chan struct{}
+	githubIssues         *sources.Poller
+	githubIssuesChanged  chan struct{}
 	forgejoIssues        []*sources.Poller
 	forgejoIssuesChanged chan struct{}
 	now                  func() time.Time
 	factory              *factory.Factory
-	// app is the GitHub App, or nil when there is none.
+	// app is nil when there is no GitHub App.
 	app               githubApp
 	appKeyHash        [32]byte
 	forges            forge.Forges
@@ -193,8 +188,7 @@ func (s *Server) runPollers(ctx context.Context, current func() []*sources.Polle
 	}
 }
 
-// trackers are the issue trackers that are on now, which the engine tells what happened to
-// the jobs they started.
+// The engine tells these trackers what happened to the jobs they started.
 func (s *Server) trackers() []tracker.Tracker {
 	state := s.state()
 	var trackers []tracker.Tracker
@@ -206,8 +200,7 @@ func (s *Server) trackers() []tracker.Tracker {
 	return trackers
 }
 
-// one is a poller that may be nil as a list of pollers.
-func one(poller *sources.Poller) []*sources.Poller {
+func pollerList(poller *sources.Poller) []*sources.Poller {
 	if poller == nil {
 		return nil
 	}
@@ -215,19 +208,19 @@ func one(poller *sources.Poller) []*sources.Poller {
 }
 
 func (s *Server) runLinear(ctx context.Context) {
-	s.runPollers(ctx, func() []*sources.Poller { return one(s.state().linear) }, s.linearChanged)
+	s.runPollers(ctx, func() []*sources.Poller { return pollerList(s.state().linear) }, s.linearChanged)
 }
 
 func (s *Server) runGitHubIssues(ctx context.Context) {
-	s.runPollers(ctx, func() []*sources.Poller { return one(s.state().githubIssues) }, s.githubIssuesChanged)
+	s.runPollers(ctx, func() []*sources.Poller { return pollerList(s.state().githubIssues) }, s.githubIssuesChanged)
 }
 
 func (s *Server) runForgejoIssues(ctx context.Context) {
 	s.runPollers(ctx, func() []*sources.Poller { return s.state().forgejoIssues }, s.forgejoIssuesChanged)
 }
 
-// Stores are the modules the control plane serves, all opened on one database.
-// A test that serves none of a module leaves it nil.
+// Stores are all opened on one database. A test that serves none of a module
+// leaves it nil.
 type Stores struct {
 	// Workflows is the database DBOS keeps the jobs' workflows in: Jidoka's
 	// own, as server.database names it, a SQLite file or a PostgreSQL URL.
@@ -242,8 +235,7 @@ type Stores struct {
 	Identity *identity.Store
 	Fleet    *fleet.Store
 	Factory  *factory.Store
-	// Lessons keeps what lessons passes read and decide.
-	Lessons *lessonstore.Store
+	Lessons  *lessonstore.Store
 }
 
 // mayStartJobs reports whether the team member with a GitHub login may
@@ -402,7 +394,6 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	if app != nil {
 		server.app = app
 	}
-	// The stores say what they committed, and every process of the control plane hears it.
 	if store != nil {
 		store.OnChange(func(job, run string) { server.announce(change{job: job, run: run}) })
 	}
@@ -438,7 +429,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 //   - A listener beyond loopback without server.public_url gets no Host check,
 //     so it requires auth.allow_token_only_public: true as well.
 //   - auth.github.enabled: true requires server.public_url and OAuth env secrets.
-//   - auth.proxy.header requires JIDOKA_PROXY_SECRET and server.trusted_proxies.
+//   - auth.proxy.header requires JIDOKA_PROXY_SECRET.
 func validateAuthStartup(cfg config.Config) error {
 	if !isLoopbackListen(cfg.Server.Listen) && cfg.Server.PublicURL == "" && !cfg.Auth.AllowTokenOnlyPublic {
 		return fmt.Errorf("refusing to start listening on %q, beyond this machine, without server.public_url: set it to the address people use, or set auth.allow_token_only_public: true if token sign-in at any address is intended", cfg.Server.Listen)
@@ -516,9 +507,7 @@ func linearPoller(ctx context.Context, jidokaConfig config.Config, loaded *facto
 	}, nil
 }
 
-// githubIssuesPoller validates the github_issues section against the factory
-// and github.repositories, and builds a sources.Poller backed by either the
-// GitHub App installation token or GH_TOKEN.
+// The poller is backed by the GitHub App's installation token or by GH_TOKEN.
 func githubIssuesPoller(jidokaConfig config.Config, loaded *factory.Factory, app *githubapp.App, access *access.Checker, intake *sources.Intake, store *jobstore.Store, log io.Writer) (*sources.Poller, error) {
 	ghIssues := jidokaConfig.GitHubIssues
 	if !ghIssues.Enabled() {
@@ -595,8 +584,6 @@ func githubIssuesPoller(jidokaConfig config.Config, loaded *factory.Factory, app
 	}, nil
 }
 
-// forgejoIssuesPollers checks the issues block of each Forgejo against the
-// factory, and builds a poller for each Forgejo whose issues are on.
 func forgejoIssuesPollers(jidokaConfig config.Config, loaded *factory.Factory, access *access.Checker, intake *sources.Intake, store *jobstore.Store, log io.Writer) ([]*sources.Poller, error) {
 	var pollers []*sources.Poller
 	for index, entry := range jidokaConfig.Forges {
@@ -637,8 +624,6 @@ func forgejoIssuesPollers(jidokaConfig config.Config, loaded *factory.Factory, a
 	return pollers, nil
 }
 
-// forgeIssuesPipeline is the pipeline a forge's issues run: their own, or
-// the server's default.
 func forgeIssuesPipeline(jidokaConfig config.Config, issues config.ForgeIssues) string {
 	if issues.Pipeline != "" {
 		return issues.Pipeline
@@ -646,12 +631,12 @@ func forgeIssuesPipeline(jidokaConfig config.Config, issues config.ForgeIssues) 
 	return jidokaConfig.Server.EffectiveDefaultPipeline()
 }
 
-// loadApp loads the GitHub App, when one is configured. Its tokens last an
-// hour. A local runner asks for a new one before each step, so no step may be
-// allowed longer than that; the run as a whole may be. A Kubernetes run keeps
-// the token it started with, and its connector refuses a run longer than one
-// token. A pipeline may run on any forge, so with other forges configured a
-// long step is only refused when a GitHub run reaches it.
+// The GitHub App's tokens last an hour. A local runner asks for a new one
+// before each step, so no step may be allowed longer than that; the run as a
+// whole may be. A Kubernetes run keeps the token it started with, and its
+// connector refuses a run longer than one token. A pipeline may run on any
+// forge, so with other forges configured a long step is only refused when a
+// GitHub run reaches it.
 func loadApp(jidokaConfig config.Config, loaded *factory.Factory) (*githubapp.App, error) {
 	settings := jidokaConfig.GitHub.App
 	if settings == nil {
@@ -668,14 +653,10 @@ func loadApp(jidokaConfig config.Config, loaded *factory.Factory) (*githubapp.Ap
 	return githubapp.Load(settings.ID, settings.PrivateKeyFile)
 }
 
-// stepsFitInAToken reports the first step of a pipeline that could run longer
-// than a GitHub App token lasts.
 func stepsFitInAToken(name string, pipeline factory.Pipeline, runDeadline time.Duration) error {
 	return pipeline.FitsInAToken(name, runDeadline, githubapp.TokenLifetime)
 }
 
-// newForges is the code hosts Jidoka works on: GitHub, through the GitHub App
-// when one is configured, and each configured Forgejo.
 func newForges(app *githubapp.App, configured []config.Forge) forge.Forges {
 	forges := forge.Forges{forge.GitHubHost: githubforge.New(app)}
 	for _, entry := range configured {
@@ -695,15 +676,13 @@ func (s *Server) SetPollInterval(interval time.Duration) {
 	s.schedule.Interval = interval
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for _, poller := range append(append(one(s.linear), one(s.githubIssues)...), s.forgejoIssues...) {
+	for _, poller := range append(append(pollerList(s.linear), pollerList(s.githubIssues)...), s.forgejoIssues...) {
 		poller.Interval = interval
 	}
 }
 
-// Handler returns the routes of the control plane.
 func (s *Server) Handler() http.Handler { return s.handler(RoleAll) }
 
-// handler returns the routes a process of the role serves.
 func (s *Server) handler(role Role) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.healthz)
@@ -768,7 +747,6 @@ func (s *Server) healthz(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"version": s.version})
 }
 
-// Serve runs the part of the control plane that role names until ctx ends.
 func (s *Server) Serve(ctx context.Context, role Role, onListening func(net.Addr)) error {
 	defer s.durable.Close()
 	if role != RoleAll && s.changes == nil {
@@ -823,8 +801,7 @@ func (s *Server) Serve(ctx context.Context, role Role, onListening func(net.Addr
 	select {
 	case err = <-served:
 	case <-ctx.Done():
-		// Parallel SIGTERM shutdown: cancel background
-		// loops immediately while draining active HTTP requests (6s max).
+		// The background loops stop at once, while active HTTP requests drain.
 		stopBG()
 		shutdown, cancel := context.WithTimeout(context.WithoutCancel(ctx), httpShutdownTimeout)
 		defer cancel()
@@ -844,9 +821,8 @@ func (s *Server) Serve(ctx context.Context, role Role, onListening func(net.Addr
 	return err
 }
 
-// serverProtocols are HTTP/1.1 and HTTP/2, over TLS and, for a listener without
-// TLS, in the clear. A runner's stream needs HTTP/2, and a control plane behind
-// a proxy that ends TLS is reached in the clear.
+// A runner's stream needs HTTP/2, and a control plane behind a proxy that ends
+// TLS is reached in the clear.
 func serverProtocols() *http.Protocols {
 	var protocols http.Protocols
 	protocols.SetHTTP1(true)

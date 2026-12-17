@@ -52,7 +52,6 @@ func TestListJobsPagePaginatesBeyondDefaultLimit(t *testing.T) {
 		createdIDs = append(createdIDs, job.ID)
 	}
 
-	// Default call stays backward compatible at 200 jobs while reporting total and has_more.
 	firstDefault, err := store.ListJobsPage(t.Context(), JobFilter{})
 	if err != nil {
 		t.Fatal(err)
@@ -61,7 +60,6 @@ func TestListJobsPagePaginatesBeyondDefaultLimit(t *testing.T) {
 		t.Fatalf("default page = len=%d total=%d limit=%d offset=%d has_more=%v", len(firstDefault.Jobs), firstDefault.Total, firstDefault.Limit, firstDefault.Offset, firstDefault.HasMore)
 	}
 
-	// Walk every job 50 at a time and verify we reach past the 200-job mark cleanly.
 	seen := make([]string, 0, totalJobs)
 	for offset := 0; offset < totalJobs; offset += 50 {
 		page, err := store.ListJobsPage(t.Context(), JobFilter{Limit: 50, Offset: offset})
@@ -79,7 +77,6 @@ func TestListJobsPagePaginatesBeyondDefaultLimit(t *testing.T) {
 	if len(seen) != totalJobs {
 		t.Fatalf("seen = %d, want %d", len(seen), totalJobs)
 	}
-	// Newest created first.
 	for i := range totalJobs {
 		want := createdIDs[totalJobs-1-i]
 		if seen[i] != want {
@@ -150,7 +147,6 @@ func TestListJobsPageFiltersStatesCountsAndSources(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Synthetic "running" and "queued" state filters distinguish active working jobs.
 	runningPage, err := store.ListJobsPage(t.Context(), JobFilter{States: []string{"running"}})
 	if err != nil || len(runningPage.Jobs) != 1 || runningPage.Jobs[0].ID != runningJob.ID || runningPage.Total != 1 {
 		t.Fatalf("runningPage = %+v, err = %v", runningPage, err)
@@ -160,7 +156,6 @@ func TestListJobsPageFiltersStatesCountsAndSources(t *testing.T) {
 		t.Fatalf("queuedPage = %+v, err = %v", queuedPage, err)
 	}
 
-	// Multi-state filter done + pr_ready matches both done jobs and still reports full counts and sources.
 	donePage, err := store.ListJobsPage(t.Context(), JobFilter{States: []string{string(jobs.Done), string(jobs.PRReady)}, Limit: 1, Offset: 0})
 	if err != nil {
 		t.Fatal(err)
@@ -197,9 +192,8 @@ func TestListBoardJobsCapsDoneTo20AndKeepsActiveUncapped(t *testing.T) {
 	}
 	store.SetClock(advance)
 
-	// Create 22 active jobs FIRST (older than all finished jobs) plus 2 in-review
-	// (pr_ready) jobs to prove neither queued/running nor in-review jobs are dropped
-	// when finished jobs exceed 20.
+	// The active and in-review jobs are older than every finished job, and must all
+	// be listed when the finished jobs exceed 20.
 	activeIDs := map[string]bool{}
 	for i := range 22 {
 		job := createJob(t, store, fmt.Sprintf("api:active:%d", i))
@@ -214,7 +208,6 @@ func TestListBoardJobsCapsDoneTo20AndKeepsActiveUncapped(t *testing.T) {
 		reviewIDs[job.ID] = true
 	}
 
-	// Create 25 finished jobs afterward.
 	finished := make([]Job, 0, 25)
 	for i := range 25 {
 		job := createJob(t, store, fmt.Sprintf("api:done:%d", i))
@@ -265,7 +258,6 @@ func TestListBoardJobsCapsDoneTo20AndKeepsActiveUncapped(t *testing.T) {
 	if len(gotDone) != 20 {
 		t.Fatalf("done count = %d, want 20", len(gotDone))
 	}
-	// The 20 done jobs are the most recently updated ones, newest first.
 	for i := range 20 {
 		want := finished[24-i].ID
 		if gotDone[i] != want {

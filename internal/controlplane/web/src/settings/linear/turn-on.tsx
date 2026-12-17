@@ -5,8 +5,6 @@ import type { GetLinearSettingsResponse } from "../../gen/jidoka/v1/setup_pb";
 import { CodeAnd } from "../facts";
 import { fixes } from "../integrations";
 
-// TurnOn is the Linear page while Linear is off: the four steps that turn it
-// on, then the guide that walks through them.
 export function TurnOn({ linear }: { linear: GetLinearSettingsResponse }) {
   return <Panel title="Turn on Linear" titleId="linear-howto" data-linear-howto>
     <PanelSection>

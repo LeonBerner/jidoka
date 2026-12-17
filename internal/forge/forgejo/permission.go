@@ -15,8 +15,8 @@ import (
 // answer is unchanged.
 const permissionFresh = 5 * time.Minute
 
-// team is a team with access to a repository. Units are what it may do to
-// each part of it: none, read, write, admin or owner.
+// team is a team with access to a repository. Units are none, read, write, admin
+// or owner for each part of it.
 type team struct {
 	ID    int64             `json:"id"`
 	Name  string            `json:"name"`
@@ -126,8 +126,7 @@ func (f *Forge) inTeam(ctx context.Context, team team, account forge.Account) (b
 	return slices.ContainsFunc(members, isAccount(account)), err
 }
 
-// lists reports whether a list of people, which Forgejo sends whole, holds
-// account.
+// Forgejo sends a list of people whole, so lists reads no pages.
 func (f *Forge) lists(ctx context.Context, path string, account forge.Account) (bool, error) {
 	var people []user
 	err := f.client.do(ctx, http.MethodGet, path, nil, nil, &people)

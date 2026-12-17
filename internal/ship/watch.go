@@ -23,8 +23,6 @@ import (
 // the forge has to finish computing mergeability when it reports MergeUnknown.
 const StartGrace = 150 * time.Second
 
-// maxBranchUpdates is how many times the branch is brought up to date before
-// the pull request is left for a person.
 const maxBranchUpdates = 3
 
 func isTransient(ctx context.Context, err error) bool {
@@ -51,8 +49,7 @@ type Watch struct {
 	// OldEdits is what the pull request's diff edited at OldHead, as editsOf
 	// reduces it.
 	OldEdits string `json:"old_edits,omitempty"`
-	// Updates counts the branch updates so far.
-	Updates int `json:"updates,omitempty"`
+	Updates  int    `json:"updates,omitempty"`
 	// Head is the only head commit that may merge: the one the review saw,
 	// or the one the last branch update made. A commit pushed after that
 	// leaves the pull request for a person. It is empty only on a held watch,
@@ -70,8 +67,7 @@ type Watch struct {
 // the control plane never merges whatever head the branch has by then.
 var ErrNoHead = errors.New("the merge step named no head commit")
 
-// NewWatch starts watching a pull request a run handed over. autoMerge is
-// the control plane's github.auto_merge.
+// autoMerge is the control plane's github.auto_merge.
 func NewWatch(autoMerge bool, request runnerv1.Ship, now time.Time) Watch {
 	hold := Blocker(autoMerge, request)
 	if hold == "" && request.Head == "" {
@@ -80,7 +76,6 @@ func NewWatch(autoMerge bool, request runnerv1.Ship, now time.Time) Watch {
 	return Watch{Hold: hold, Since: now, Head: request.Head}
 }
 
-// The outcomes of one look.
 const (
 	// Waiting means look again later, with Look.Watch.
 	Waiting = "waiting"
@@ -104,19 +99,15 @@ const (
 // Steward describes a pull request problem that PR Steward can attempt to fix
 // automatically by requeueing the job on the same branch.
 type Steward struct {
-	// Reason is StewardCheckFailed or StewardMergeConflict.
 	Reason string
 	// Check is the failed check's name when Reason is StewardCheckFailed.
 	Check string
-	// Link is the failed check's URL, if the forge provided one.
-	Link string
-	// Detail describes the failing check or merge conflict.
+	// Link is empty when the forge gave the check none.
+	Link   string
 	Detail string
-	// PRURL is the pull request's URL.
-	PRURL string
+	PRURL  string
 }
 
-// Look is what one look at a pull request found.
 type Look struct {
 	Outcome string
 	// Watch is what to keep for the next look, when Outcome is Waiting.
@@ -430,7 +421,6 @@ func mergeConflict(pr forge.PullRequest, detail string) Look {
 	return result
 }
 
-// CheckFailedError is a check on the pull request that failed.
 type CheckFailedError struct{ Check, Link string }
 
 func (err *CheckFailedError) Error() string {
@@ -452,7 +442,6 @@ func (err *missingChecksError) Error() string {
 	return fmt.Sprintf("the checks %s did not start on the updated branch", strings.Join(quoted, ", "))
 }
 
-// absent returns the names in want that are not in have.
 func absent(want, have []string) []string {
 	var missing []string
 	for _, name := range want {

@@ -1,6 +1,5 @@
-// What the Evals page knows about an eval: how far it got, how each side did
-// as the rows of its table, and each job beside its replay, as the words the
-// page shows. Pure, so it can be tested apart from the page.
+// What the Evals page shows about an eval. Pure, so it can be tested apart from
+// the page.
 import type { Duration } from "@bufbuild/protobuf/wkt";
 import type { AndonState } from "@/components/ui/status";
 import type { Eval, EvalComparison, EvalOutcome, EvalTotals } from "@/gen/jidoka/v1/evals_pb";
@@ -9,31 +8,25 @@ import { durationMillis } from "@/lib/timestamp";
 import { formatDuration } from "../jobs";
 import { formatUSD } from "../stats";
 
-// evalPollMillis is how often the page asks again while an eval runs. A
-// replay is a whole job, so nothing on it moves faster than that.
+// A replay is a whole job, so nothing on the page moves faster than this.
 export const evalPollMillis = 10_000;
 
-// isRunning says an eval still has a replay that is queued, working or
-// waiting.
+// A replay that has not ended is queued, working or waiting.
 export const isRunning = (shown: Pick<Eval, "jobs" | "ended">): boolean => shown.ended < shown.jobs;
 
-// replayedLine says how far an eval got.
 export const replayedLine = (shown: Pick<Eval, "jobs" | "ended">): string => `${shown.ended} of ${shown.jobs} replayed`;
 
-// ComparisonRow is one row of an eval's table: what it measures, each side's
-// figure over the pairs whose replay ended, and how the candidate moved it.
+// Each side's figure counts only the pairs whose replay ended.
 export type ComparisonRow = { label: string; live: string; candidate: string; change: string };
 
 const none: Pick<EvalTotals, "jobs" | "succeeded" | "mergeGateAllows"> = { jobs: 0, succeeded: 0, mergeGateAllows: 0 };
 
-// signed is a difference with its sign, a minus sign for a fall, or Same.
 function signed(difference: number, format: (size: number) => string): string {
   if (difference === 0) return "Same";
   return `${difference > 0 ? "+" : "−"}${format(Math.abs(difference))}`;
 }
 
-// moved is how the candidate moved a figure each side may lack: nothing to
-// say unless both have one.
+// There is nothing to say unless both sides have a figure.
 function moved(live: number | undefined, candidate: number | undefined, format: (size: number) => string): string {
   return live === undefined || candidate === undefined ? "" : signed(candidate - live, format);
 }
@@ -45,14 +38,13 @@ const runTime = (duration: Duration | undefined) => {
 
 const spend = (dollars: number | undefined) => dollars === undefined ? "None reported" : formatUSD(dollars);
 
-// sameJobs says both sides count as many jobs, as they do when the eval
-// replayed each job once. With trials, the candidate counts each replay and the
-// live factory each job once.
+// With trials, the candidate counts each replay and the live factory each job
+// once, so the two sides count as many jobs only when the eval replayed each
+// job once.
 const sameJobs = (shown: Eval) => (shown.live ?? none).jobs === (shown.candidate ?? none).jobs;
 
-// countChange is how the candidate moved a count of its side's jobs: in jobs
-// when both sides count as many, else in percentage points of each side's
-// jobs.
+// A count moves in jobs when both sides count as many, else in percentage
+// points of each side's jobs.
 function countChange(shown: Eval, count: (side: Pick<EvalTotals, "jobs" | "succeeded" | "mergeGateAllows">) => number): string {
   const live = shown.live ?? none;
   const candidate = shown.candidate ?? none;
@@ -61,9 +53,6 @@ function countChange(shown: Eval, count: (side: Pick<EvalTotals, "jobs" | "succe
   return signed(Math.round(100 * count(candidate) / candidate.jobs - 100 * count(live) / live.jobs), points => `${points} pts`);
 }
 
-// comparisonRows are an eval's four rows: jobs that succeeded and that the
-// merge gate would allow, each out of its side's jobs, then the median run
-// time and the spend per job.
 export function comparisonRows(shown: Eval): ComparisonRow[] {
   const live = shown.live ?? none;
   const candidate = shown.candidate ?? none;
@@ -86,8 +75,6 @@ export function comparisonRows(shown: Eval): ComparisonRow[] {
   ];
 }
 
-// succeededLine is an eval in a line: how many jobs succeeded on each side,
-// out of its side's jobs.
 export function succeededLine(shown: Eval): string {
   if (!shown.ended) return "None ended yet";
   const live = shown.live ?? none;
@@ -96,7 +83,6 @@ export function succeededLine(shown: Eval): string {
   return `${live.succeeded} of ${live.jobs} → ${candidate.succeeded} of ${candidate.jobs}`;
 }
 
-// countedLine says which jobs each side's figures count.
 export function countedLine(shown: Eval): string {
   const live = shown.live ?? none;
   const candidate = shown.candidate ?? none;
@@ -104,8 +90,7 @@ export function countedLine(shown: Eval): string {
   return `The live factory counts each of the ${live.jobs === 1 ? "job" : `${live.jobs} jobs`} with a replay that ended, and the candidate each of those ${candidate.jobs} replays.`;
 }
 
-// OutcomeState is where one job of an eval is, as a state badge says it. A
-// pull request ready is a job that ended well: Jidoka never merges an eval
+// A pull request ready is a job that ended well: Jidoka never merges an eval
 // job's, and a person merges the live one's.
 export type OutcomeState = { state: AndonState; label: string };
 
@@ -120,8 +105,7 @@ const outcomeStates: Record<JobState, OutcomeState> = {
   [JobState.CANCELLED]: { state: "cancelled", label: "Cancelled" },
 };
 
-// PairSide is one job of a pair: where it is, how long its first turn ran
-// and what it cost.
+// runTime is how long the job's first turn ran.
 export type PairSide = { jobId: string; outcome: OutcomeState; runTime: string; cost: string };
 
 function side(outcome: EvalOutcome | undefined): PairSide {
@@ -134,15 +118,14 @@ function side(outcome: EvalOutcome | undefined): PairSide {
   };
 }
 
-// Pair is a past job beside the eval job that replayed it.
 export type Pair = { live: PairSide; candidate: PairSide };
 
 export function pairs(rows: EvalComparison[]): Pair[] {
   return rows.map(row => ({ live: side(row.original), candidate: side(row.eval) }));
 }
 
-// shownName names the eval the page opens on: the one the address names, else
-// the newest that runs, else the newest.
+// shownName is the eval the address names, else the newest that runs, else the
+// newest.
 export function shownName(evals: Eval[], name?: string): string | undefined {
   return name || (evals.find(isRunning) ?? evals[0])?.name;
 }

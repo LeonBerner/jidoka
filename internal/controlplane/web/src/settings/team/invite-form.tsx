@@ -13,8 +13,6 @@ const targets: Record<string, { label: string; placeholder: string; type: string
   email: { label: "Email address", placeholder: "alice@company.com", type: "email" },
 };
 
-// InviteForm makes a one-time invite for a GitHub login or an email address,
-// with the role the person gets when they accept it.
 export function InviteForm({ busy, creating, onCreate }: { busy: unknown; creating: boolean; onCreate: (invite: NewInvite) => Promise<boolean> }) {
   const [kind, setKind] = useState("github");
   const [value, setValue] = useState("");

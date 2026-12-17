@@ -212,7 +212,6 @@ func TestInstallAllowsModelsGitHubAndConfiguredHosts(t *testing.T) {
 	}
 }
 
-// The forge hosts come from the forges runs work on, not a fixed list.
 func TestInstallAllowsTheHostsOfEachForge(t *testing.T) {
 	saved := forgeHosts
 	t.Cleanup(func() { forgeHosts = saved })
@@ -230,7 +229,6 @@ func TestInstallAllowsTheHostsOfEachForge(t *testing.T) {
 	}
 }
 
-// fakeCluster answers kubectl calls for one Job.
 func fakeCluster(c *Connector, deleted *bool, podGone bool, onWait func(context.Context) error) {
 	c.run = func(ctx context.Context, input io.Reader, limit int, args ...string) ([]byte, error) {
 		if ctx.Err() != nil {
@@ -548,7 +546,6 @@ func TestEventTailerIgnoresTransientErrorsAndRespectsMaxLog(t *testing.T) {
 		t.Fatalf("events = %q, want %q", string(body), line1+line2)
 	}
 
-	// Verify the cumulative byte limit stops reading once reached.
 	calls := 0
 	limited := Connector{Config: configuration(), run: func(_ context.Context, _ io.Reader, limit int, _ ...string) ([]byte, error) {
 		calls++

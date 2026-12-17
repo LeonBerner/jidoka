@@ -9,7 +9,6 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// writeHoldout is a step that leaves body as holdout.json.
 func writeHoldout(body string) runnerv1.Step {
 	return runnerv1.Step{Name: "holdout", Run: `printf '%s' '` + body + `' > "$JIDOKA_DIR/holdout.json"`}
 }

@@ -36,14 +36,12 @@ if [ -n "$later" ] && git cat-file -e "$later^{commit}" 2> /dev/null; then echo 
 `, 1)
 }
 
-// sortedLines is the lines of text, sorted.
 func sortedLines(text string) []string {
 	lines := strings.Split(strings.TrimSpace(text), "\n")
 	slices.Sort(lines)
 	return lines
 }
 
-// jidokaCLI runs the jidoka binary built from this tree against the control plane, as an operator does.
 func (s *system) jidokaCLI(t *testing.T, args ...string) string {
 	t.Helper()
 	args = append(args, "--url", "http://"+s.address, "--token", s.token)

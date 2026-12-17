@@ -24,8 +24,6 @@ import { jobHref } from "../routes";
 import { Source } from "../source-mark";
 import { jobSteps, spend } from "../step-log";
 
-// Preview is one job beside the list: its state and ID, the way to open it,
-// its title, the facts about it and its steps as its latest runs left them.
 function Preview({ job, detail, progress }: { job: Job; detail: GetJobResponse; progress?: RunnerJob }) {
   const { runs, figures } = detail;
   const steps = jobSteps(detail, progress);
@@ -81,7 +79,6 @@ function Preview({ job, detail, progress }: { job: Job; detail: GetJobResponse; 
   </>;
 }
 
-// PreviewSkeleton holds the preview's shape while the job loads.
 function PreviewSkeleton() {
   return <div data-preview-skeleton role="status" aria-busy="true" className="flex flex-col gap-6">
     <span className="sr-only">Loading the job</span>
@@ -91,8 +88,8 @@ function PreviewSkeleton() {
   </div>;
 }
 
-// JobPreview shows the selected job beside the list. It reads the job as its
-// page does, so opening it shows what the preview showed at once.
+// JobPreview reads the job as its page does, so opening it shows what the
+// preview showed at once.
 export function JobPreview({ jobId, progress, className, ref }: { jobId: string; progress?: RunnerJob; className?: string; ref?: Ref<HTMLElement> }) {
   const answer = useJob(jobId);
   const { retry, retrying } = useRetry(answer.refetch);

@@ -7,8 +7,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { TextLink } from "@/components/ui/text-link";
 import { runnerConfigSnippet, runnerStartCommand } from "./fleet";
 
-// Snippet is a few lines to paste, under what they are, with a button that
-// copies them.
 function Snippet({ label, code, copyLabel }: { label: ReactNode; code: string; copyLabel: string }) {
   return <div className="flex w-full flex-col gap-2">
     <div className="flex min-h-(--size-element-sm) items-center justify-between gap-2">
@@ -19,9 +17,7 @@ function Snippet({ label, code, copyLabel }: { label: ReactNode; code: string; c
   </div>;
 }
 
-// ConnectRunner is how to connect a runner: a runner token, a runner.yaml
-// that points at this control plane, and the command that starts it. Only an
-// admin can create the token, so anyone else is told to ask one.
+// Only an admin can create the runner token, so anyone else is told to ask one.
 export function ConnectRunner({ isAdmin }: { isAdmin: boolean }) {
   const origin = typeof window !== "undefined" ? window.location?.origin : "";
   return <>
@@ -35,8 +31,6 @@ export function ConnectRunner({ isAdmin }: { isAdmin: boolean }) {
   </>;
 }
 
-// RunnersEmpty is the fleet before its first runner: what a runner is, how to
-// connect one, and for an admin the one action that starts it, a token.
 export function RunnersEmpty({ isAdmin }: { isAdmin: boolean }) {
   return <EmptyState title="No runners connected" figure="runners" action={isAdmin && <Button asChild variant="primary">
     <a href="#/settings/tokens"><KeyRound aria-hidden="true" />Create runner token</a>

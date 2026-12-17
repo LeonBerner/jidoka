@@ -29,7 +29,6 @@ func TestSnapshotsAreStoredOnceByHash(t *testing.T) {
 	}
 	body := []byte{0, 1, 2, 'x'}
 	useSnapshot(t, store, db, "abc", body)
-	// Using the same hash again keeps what is stored.
 	useSnapshot(t, store, db, "abc", []byte("other"))
 	got, err := store.Snapshot(t.Context(), "abc")
 	if err != nil || !bytes.Equal(got, body) {
@@ -47,7 +46,6 @@ func TestPruneDeletesSnapshotsNothingNeedsAnymore(t *testing.T) {
 	}
 
 	at(now.Add(2 * SnapshotGrace))
-	// A later use marks a snapshot as used again, and a new one is fresh.
 	useSnapshot(t, store, db, "reused", []byte("reused body"))
 	useSnapshot(t, store, db, "recent", []byte("recent body"))
 
@@ -84,7 +82,6 @@ func TestPruneDeletesNothingWhenTheRunsCannotBeAsked(t *testing.T) {
 	}
 }
 
-// databaseWithSnapshot opens a database that holds the snapshot "old".
 func databaseWithSnapshot(t *testing.T) *database.DB {
 	t.Helper()
 	store, db := openStore(t, nil)

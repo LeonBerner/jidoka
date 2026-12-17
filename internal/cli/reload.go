@@ -158,7 +158,6 @@ func runReload(ctx context.Context, options *commandOptions, flagURL, flagToken 
 	return nil
 }
 
-// postReload asks the control plane to reload, through PipelineService.Reload.
 func postReload(ctx context.Context, plane controlPlane) (*jidokav1.ReloadResponse, error) {
 	client := jidokav1connect.NewPipelineServiceClient(&http.Client{Timeout: operatorCallTimeout}, plane.url+"/api")
 	request := connect.NewRequest(&jidokav1.ReloadRequest{})

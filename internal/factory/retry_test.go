@@ -70,9 +70,7 @@ func TestAPipelineSaysHowItsJobsRetry(t *testing.T) {
 	})
 }
 
-// What a pipeline leaves out is nil, so the engine uses its default: two
-// retries after a lost runner, none after a failed run, and
-// github.steward_retries for checks that fail.
+// What a pipeline leaves out is nil, so the engine uses its default.
 func TestWhatAPipelineLeavesOutTakesTheDefault(t *testing.T) {
 	files := validFactory()
 	files["pipelines/quiet.yaml"] = "description: Quiet.\nsteps:\n  - name: only\n    run: \"true\"\n"
@@ -85,8 +83,6 @@ func TestWhatAPipelineLeavesOutTakesTheDefault(t *testing.T) {
 	checkRetry(t, "partial", loaded.Pipelines["partial"].Retry, Retry{RunFailed: policy(retries(1), nil)})
 }
 
-// A pipeline that extends another inherits each field of its retry: block it
-// leaves out, and replaces each it sets.
 func TestAPipelineInheritsHowItsBaseRetries(t *testing.T) {
 	files := validFactory()
 	files["pipelines/default.yaml"] = defaultPipeline + `retry:

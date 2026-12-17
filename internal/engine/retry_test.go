@@ -14,37 +14,32 @@ import (
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
-// later moves the engine's clock on by d, and stops it there.
 func later(e *Engine, d time.Duration) {
 	at := e.now().Add(d)
 	e.now = func() time.Time { return at }
 }
 
-// retryingPipeline is the test pipeline, named name, whose jobs retry as retry says.
 func retryingPipeline(name string, retry factory.Retry) factory.Pipeline {
 	pipeline := testPipeline()
 	pipeline.Name, pipeline.Retry = name, retry
 	return pipeline
 }
 
-// every is a retry policy of a pipeline: retries times, the first after backoff.
 func every(retries int, backoff time.Duration) factory.RetryPolicy {
 	return factory.RetryPolicy{Retries: &retries, Backoff: &backoff}
 }
 
-// failRun ends a run whose step failed.
 func failRun(t *testing.T, e *Engine, run *runnerv1.RunRequest) {
 	t.Helper()
 	complete(t, e, run.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "exit status 1"})
 }
 
-// loseRunner ends a run its runner stopped by itself, as one whose runner was lost.
+// A run its runner stopped by itself counts as one whose runner was lost.
 func loseRunner(t *testing.T, e *Engine, run *runnerv1.RunRequest) {
 	t.Helper()
 	complete(t, e, run.RunID, runnerv1.Completion{State: string(runs.Cancelled)})
 }
 
-// noRunQueued checks that advancing the working jobs queues no run for a runner to take.
 func noRunQueued(t *testing.T, e *Engine, why string) {
 	t.Helper()
 	queueRuns(t, e)
@@ -80,8 +75,6 @@ func TestAFailedRunIsRetriedAfterItsBackoffThenTheJobFails(t *testing.T) {
 	}
 }
 
-// A pipeline that says nothing retries a lost runner twice, so its job runs
-// three times in all, and never retries a failed run.
 func TestALostRunnerIsRetriedAtMostThreeTimesInAll(t *testing.T) {
 	e := newEngine(t)
 	job := newJob(t, e, jobstore.NewJob{})
@@ -105,7 +98,6 @@ func TestALostRunnerIsRetriedAtMostThreeTimesInAll(t *testing.T) {
 	}
 }
 
-// A run ends as the factory it was queued with says, whatever a reload changed since.
 func TestARunRetriesAsTheFactoryItWasQueuedWithSays(t *testing.T) {
 	const retrying = "description: Retry once.\nretry:\n  run_failed: { retries: 1 }\nsteps:\n  - name: only\n    run: echo\n"
 	e := newSnapshotEngine(t, loadSources(t, sourcesWith(retrying, "rules")))

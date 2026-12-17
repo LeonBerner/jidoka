@@ -84,7 +84,6 @@ func TestLedgerAveragesMergedHumanJobs(t *testing.T) {
 	}
 }
 
-// markMerged records a merged PR the way the GitHub follow-ups used to.
 func markMerged(store fixture, jobID string, humanCommits int, mergedAt time.Time) error {
 	_, err := store.q().ExecContext(context.Background(), `UPDATE jobs SET state=?,human_commits=?,merged_at=? WHERE id=?`, jobs.Done, humanCommits, database.Stamp(mergedAt), jobID)
 	return err

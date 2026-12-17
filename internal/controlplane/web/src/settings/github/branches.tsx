@@ -11,9 +11,8 @@ import { branchProblems, protection } from "../integrations";
 
 const shields: Partial<Record<string, LucideIcon>> = { done: ShieldCheck, attention: ShieldOff };
 
-// Branches lists each project's default branch and whether it is protected.
-// Each thing set up wrong sits under its repository, with the guide that
-// fixes it.
+// Each thing set up wrong sits under its repository, with the guide that fixes
+// it.
 export function Branches({ repositories, app }: { repositories: RepositoryAccess[]; app: boolean }) {
   if (!repositories.length) {
     return <EmptyState title="No projects yet" action={<Button asChild><a href="#/settings/projects">Add a repository</a></Button>}>
@@ -46,8 +45,8 @@ function Branch({ repo, app }: { repo: RepositoryAccess; app: boolean }) {
   const problems = branchProblems(repo, { app });
   return <TableRow data-branch={repo.repository}>
     {/* Every cell keeps its first line in a 24px band, 8px from the top, so a
-        row with no problem stands its 40px and the badge stays level with the
-        name when problems stack under it. */}
+        row with no problem keeps the default height and the badge stays level
+        with the name when problems stack under it. */}
     <TableRowHead className="py-2 align-top font-normal">
       <div className="flex min-w-0 flex-col gap-1">
         <span className="flex min-h-6 items-center font-medium break-words">{repo.repository}</span>

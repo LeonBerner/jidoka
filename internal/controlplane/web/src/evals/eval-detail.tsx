@@ -18,14 +18,11 @@ import { comparisonRows, countedLine, evalPollMillis, isRunning, pairs, replayed
 const num = "text-right";
 const jobLink = cn("rounded-inner font-mono text-text-primary underline-offset-2 hover:underline", focusRing);
 
-// EvalState is whether an eval still replays jobs or has finished.
 export function EvalState({ shown }: { shown: Pick<Eval, "jobs" | "ended"> }) {
   return isRunning(shown) ? <StatusBadge state="running" /> : <StatusBadge state="done">Finished</StatusBadge>;
 }
 
-// Comparison is an eval's table: each measure for the live factory and the
-// candidate, over the same jobs, and how the candidate moved it. A measure's
-// name wraps on a phone, so the four columns fit its width.
+// A measure's name wraps on a phone, so the four columns fit its width.
 function Comparison({ rows }: { rows: ComparisonRow[] }) {
   return <Table label="Live factory and candidate" data-eval-comparison>
     <TableHeader className="static">
@@ -55,8 +52,6 @@ function JobLink({ id }: { id: string }) {
   return id ? <a href={jobHref(id)} className={jobLink}>{id}</a> : null;
 }
 
-// Pairs are each job the eval replayed beside its replay, each linking to its
-// job's page, with how long each ran and what it cost.
 function Pairs({ rows }: { rows: Pair[] }) {
   return <Table label="Jobs replayed" data-eval-pairs>
     <TableHeader>
@@ -88,9 +83,6 @@ function DetailSkeleton() {
   </div>;
 }
 
-// EvalDetail is one eval: how far it got, its table once a replay has ended,
-// and each job beside its replay. It asks again every evalPollMillis while
-// the eval runs.
 export function EvalDetail({ name }: { name: string }) {
   const answer = useQuery(EvalService.method.getEval, { eval: name }, {
     refetchInterval: query => query.state.data?.eval && isRunning(query.state.data.eval) ? pollEvery(evalPollMillis)(query) : false,

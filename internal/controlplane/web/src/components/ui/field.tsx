@@ -1,11 +1,10 @@
 import { Children, cloneElement, useId, type ReactElement, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-// Field puts a label over one control, with a hint under it, or the error in
-// its place. It gives the control its id and adds the words under it to the
-// control's aria-describedby, so the control announces them. An action sits
-// at the far end of the label's line, such as a reset for what was edited;
-// given as null it still holds the line's height, so showing it moves nothing.
+// Field adds the words under the control to its aria-describedby, so the
+// control announces them. The action sits at the far end of the label's line,
+// such as a reset for what was edited; given as null it still holds the line's
+// height, so showing it moves nothing.
 export function Field({ label, hint, error, optional = false, action, className, children }: {
   label: ReactNode;
   hint?: ReactNode;

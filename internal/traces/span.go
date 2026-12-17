@@ -26,7 +26,7 @@ type TraceID [16]byte
 // in it (see TraceID.SpanID), so it is never random.
 type SpanID [8]byte
 
-// ParseTraceID reads the 32 hex digits a job stores. An all-zero ID is not a trace ID.
+// An all-zero ID is not a trace ID.
 func ParseTraceID(text string) (TraceID, error) {
 	var id TraceID
 	if len(text) != hex.EncodedLen(len(id)) {
@@ -69,7 +69,6 @@ func TraceParent(trace TraceID, span SpanID) string {
 	return "00-" + trace.String() + "-" + span.String() + "-01"
 }
 
-// Kind is how a span relates to the work around it.
 type Kind int
 
 const (
@@ -79,7 +78,6 @@ const (
 	Client
 )
 
-// StatusCode is how a span ended.
 type StatusCode int
 
 const (
@@ -101,20 +99,16 @@ type Attr struct {
 	value any
 }
 
-// String is a text attribute.
 func String(key, value string) Attr { return Attr{key, value} }
 
-// Int is an integer attribute.
 func Int(key string, value int64) Attr { return Attr{key, value} }
 
-// Bool is a true or false attribute.
 func Bool(key string, value bool) Attr { return Attr{key, value} }
 
 // Value is a string, an int64 or a bool.
 func (a Attr) Value() any { return a.value }
 
-// Span is one span of a job's trace, as it will be exported. A span with a zero Parent is
-// the trace's root.
+// A span with a zero Parent is the trace's root.
 type Span struct {
 	Trace  TraceID
 	ID     SpanID

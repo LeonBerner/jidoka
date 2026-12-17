@@ -1,6 +1,3 @@
-// The Jobs list beside its preview, as an operator uses it: what it asks the
-// control plane for, how views and filters narrow it, how a view is saved, how
-// J, K, Enter and a click move between jobs, and what it keeps between visits.
 import { expect, onTestFinished, test } from "vitest";
 import React, { act } from "react";
 import { JobsPage } from "@/jobs/jobs-page";
@@ -47,8 +44,7 @@ const chip = (label: string) => query<HTMLSelectElement>(`[aria-label="Filters"]
 const preview = () => query("[data-job-preview]");
 const link = (id: string) => query<HTMLAnchorElement>(`[data-job-row="${id}"] a[data-job-title]`);
 
-// pick clicks a row as a pointer does. It returns whether the click followed
-// the row's link to the job.
+// pick returns whether the click followed the row's link to the job.
 const pick = (id: string) => act(async () => link(id).dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1, button: 0 })));
 
 async function showJobs(props: Partial<React.ComponentProps<typeof JobsPage>> = {}) {
@@ -113,7 +109,7 @@ test("Save view keeps the view and filters under a name in this browser, and Rem
   expect(count("API failures")).toBe("1");
   expect(JSON.parse(localStorage.getItem("jidoka-jobs-views") ?? "[]")).toMatchObject([{ label: "API failures", view: "failed", filters: { project: "acme/api" } }]);
 
-  // A new visit, with the filters cleared, still has the view, and choosing it brings its filters back.
+  // A new visit with the filters cleared still has the view.
   await unmount();
   sessionStorage.clear();
   await showJobs();

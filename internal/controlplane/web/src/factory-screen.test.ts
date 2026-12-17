@@ -1,6 +1,3 @@
-// The Factory's pipelines and agents (#281): every pipeline with its steps as
-// unlit lamps and how its jobs went, a pipeline's own page, and every agent in
-// a table, each read from ListPipelines, ListAgents and GetStats.
 import { expect, test, vi } from "vitest";
 import React, { act, type ReactElement } from "react";
 import { loadScenario, respond } from "../e2e/fixtures.js";
@@ -16,7 +13,6 @@ import { active, buttonNamed, click, deferred, eventually, focus, found, press, 
 const listPipelines = `/api/${PipelineService.typeName}/${PipelineService.method.listPipelines.name}`;
 const getStats = `/api/${InsightsService.typeName}/${InsightsService.method.getStats.name}`;
 
-// mount shows a Factory page, its API answered from an e2e fixture scenario.
 // A call to a path in held waits until its promise settles.
 async function mount(page: ReactElement, scenario: string, held: Record<string, Promise<Response>> = {}) {
   let fixtures = loadScenario(scenario);
@@ -30,7 +26,6 @@ async function mount(page: ReactElement, scenario: string, held: Record<string, 
   return { switchTo: (next: string) => { fixtures = loadScenario(next); } };
 }
 
-// respondWith is the fixture scenario's answer to a GET of href.
 function respondWith(scenario: string, href: string): Response {
   const { status, body } = respond(loadScenario(scenario), "GET", href);
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });

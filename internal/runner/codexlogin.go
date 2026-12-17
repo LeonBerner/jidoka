@@ -50,8 +50,7 @@ func loginCodex(base, environment []string) error {
 	return nil
 }
 
-// lastValue is the value of name in environment, the last one when it is
-// listed twice, as a process sees it.
+// When name is listed twice, a process sees the last value.
 func lastValue(environment []string, name string) string {
 	value := ""
 	for _, entry := range environment {

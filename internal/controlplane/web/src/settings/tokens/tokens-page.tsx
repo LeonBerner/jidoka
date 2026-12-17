@@ -27,10 +27,6 @@ function Active({ tokens, children }: { tokens: Token[] | null; children: ReactN
   return <Panel title="Active tokens">{children}</Panel>;
 }
 
-// TokensPage makes, regenerates and revokes the tokens people, bots and
-// runners sign in with. A new token's full value shows once, at the top of the
-// page; regenerating or revoking one asks first, in place, and says what
-// stops working.
 export function TokensPage() {
   const tokens = useTokens();
   const confirm = useConfirm();

@@ -6,9 +6,6 @@ import { jobState } from "../jobs";
 import { JobStatus } from "../jobs/job-status";
 import { jobHref } from "../routes";
 
-// LastRun is the job the automation started last: its state and age, a link to
-// it, and below them what it reported, cut to a line. It has none until the
-// automation has run.
 export function LastRun({ automation, now }: { automation: Automation; now?: number }) {
   const last = automation.lastJob;
   if (!last?.job) return <span className="text-text-tertiary">Never</span>;

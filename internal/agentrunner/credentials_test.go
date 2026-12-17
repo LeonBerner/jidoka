@@ -184,7 +184,6 @@ func TestStepsUseCredentialsTheyCannotRead(t *testing.T) {
 	}
 }
 
-// printedBySteps is what each step of a run printed, from its event log.
 func printedBySteps(t *testing.T, data, runID string) map[string]string {
 	t.Helper()
 	body, err := os.ReadFile(filepath.Join(data, "runs", runID, "events.jsonl"))

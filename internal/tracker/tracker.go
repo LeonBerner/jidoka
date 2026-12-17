@@ -14,7 +14,6 @@ import (
 // poller asks again for a shorter span of time.
 var ErrTooManyReplies = errors.New("too many replies to read at once")
 
-// Assignment is an issue that was handed to Jidoka in a tracker.
 type Assignment struct {
 	// Key is stable for the issue, such as linear:<issue id>. One issue starts
 	// one job, ever.
@@ -24,11 +23,9 @@ type Assignment struct {
 	Identifier string
 	Title      string
 	Body       string
-	// URL links to the issue in the tracker. The job page links back to it.
-	URL  string
-	Team string
-	// Project and ProjectID name the issue's project. Both are empty when it
-	// has none.
+	URL        string
+	Team       string
+	// Project and ProjectID are both empty when the issue has no project.
 	Project   string
 	ProjectID string
 	// Repo names the repository directly (owner/name) for trackers that live
@@ -72,7 +69,6 @@ const (
 	TextChanged
 )
 
-// Label is a label on an issue, and who put it there.
 type Label struct {
 	Name string
 	// By is who last put the label on.
@@ -92,9 +88,7 @@ type Reply struct {
 	CreatedAt time.Time
 }
 
-// IssueState is what Jidoka needs to know about an issue with a job going.
 type IssueState struct {
-	// Assigned is whether the issue is still assigned to Jidoka.
 	Assigned bool
 	// Active is whether the issue is still in a started state, such as In
 	// Progress.
@@ -112,7 +106,6 @@ type IssueState struct {
 // twice. Moving an issue to a state is idempotent by itself. A key is empty for
 // a write that is never repeated.
 type Tracker interface {
-	// Name is the tracker's job source, such as linear.
 	Name() string
 	// Scope tells apart trackers that share a Name, such as one per Forgejo
 	// host. Each keeps its own cursors and reports only on jobs whose issue
@@ -138,12 +131,10 @@ type Tracker interface {
 	// Return moves an issue back out of In Progress with a comment, because
 	// the job ended with no pull request and the next move is a person's.
 	Return(ctx context.Context, issue, comment, key string) error
-	// Review moves an issue to In Review where the tracker has such a state,
-	// with a comment, because Jidoka opened a pull request for it.
+	// Review moves an issue to In Review, where the tracker has such a state,
+	// because Jidoka opened a pull request for it.
 	Review(ctx context.Context, issue, comment, key string) error
-	// Comment posts body on an issue.
 	Comment(ctx context.Context, issue, body, key string) error
-	// Fail moves an issue back out of In Progress and says why.
 	Fail(ctx context.Context, issue, reason, key string) error
 	// Finish moves an issue to Done, because its pull request merged.
 	Finish(ctx context.Context, issue, key string) error

@@ -23,8 +23,6 @@ import (
 // factory files, which the API reports as INVALID_ARGUMENT.
 var errReloadInvalid = errors.New("invalid reload")
 
-// ReloadResult reports what a live reload applied and which differing settings
-// require a control plane restart to take effect.
 type ReloadResult struct {
 	Changed        []string
 	RestartNeeded  []string
@@ -35,10 +33,10 @@ func invalidReload(err error) error {
 	return fmt.Errorf("%w: %w", errReloadInvalid, err)
 }
 
-// Reload re-reads config.yaml and the factory directory and applies every
-// reloadable change atomically. If anything in the new config or factory is
-// invalid, nothing changes and an error is returned. Settings that need a
-// restart are reported in ReloadResult.RestartNeeded and are not applied.
+// Reload applies every reloadable change atomically. If anything in the new
+// config or factory is invalid, nothing changes and an error is returned.
+// Settings that need a restart are reported in ReloadResult.RestartNeeded and
+// are not applied.
 func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 	s.reloadMu.Lock()
 	defer s.reloadMu.Unlock()
@@ -290,7 +288,6 @@ func diffReload(prevCfg config.Config, prevKeyHash [32]byte, prevFac *factory.Fa
 	return changed
 }
 
-// listed is a list of names as a reload's message shows it.
 func listed(names []string) string {
 	if len(names) == 0 {
 		return "none"
@@ -298,8 +295,7 @@ func listed(names []string) string {
 	return strings.Join(names, ", ")
 }
 
-// diffForges says which forges were added, removed or changed, naming the
-// settings that changed but never a token.
+// diffForges names the settings that changed but never a token.
 func diffForges(prev, next []config.Forge) []string {
 	byHost := func(forges []config.Forge) map[string]config.Forge {
 		hosts := make(map[string]config.Forge, len(forges))
@@ -689,7 +685,6 @@ func sortedUnionKeys[V any](a, b map[string]V) []string {
 	return keys
 }
 
-// queueDeadline is server.queue_timeout as a reload reports it.
 func queueDeadline(server config.Server) string {
 	if server.QueueDeadline() == 0 {
 		return "none"

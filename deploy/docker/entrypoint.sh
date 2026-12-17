@@ -83,7 +83,6 @@ create_step_users() {
 	done
 }
 
-# runner_yaml prints the runner's configuration.
 runner_yaml() {
 	echo "control_plane: http://127.0.0.1:7331"
 	echo "token_file: $data/.jidoka/runner.token"

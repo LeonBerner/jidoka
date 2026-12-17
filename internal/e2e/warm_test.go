@@ -8,10 +8,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
-// A project that declares .jidoka/setup.yaml gets a warm workspace on a
-// runner that keeps them. The job's first run builds it and its merge gate
-// run starts from a copy, and every agent finds what the setup installed in a
-// workspace that checkout brought up to date rather than cloned again.
+// The job's first run builds the warm workspace and its merge gate run starts
+// from a copy.
 func TestARunStartsFromTheWarmWorkspaceItsProjectsSetupLeft(t *testing.T) {
 	s := startWith(t, options{warm: true, claude: func(output string) string {
 		// Each agent says what it found of the setup's install.

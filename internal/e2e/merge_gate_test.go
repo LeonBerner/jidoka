@@ -33,10 +33,6 @@ git commit --quiet --allow-empty -m 'use postgres'
 `
 }
 
-// A job's merge gate run is a run of its own. It starts after the run that
-// opened the pull request ended, on a fresh workspace and control directory,
-// checks out the head that run pushed, and is the run that hands the pull
-// request over. Nothing the implement step left behind reaches it.
 func TestTheMergeGateRunsInAFreshRunAtThePullRequestsHead(t *testing.T) {
 	s := startWith(t, options{claude: leavingClaude})
 	created := s.createPromptJob(t, "api:merge-gate-run", "default", "Add a thing")
@@ -76,7 +72,6 @@ func TestTheMergeGateRunsInAFreshRunAtThePullRequestsHead(t *testing.T) {
 	}
 }
 
-// fields reads the key=value lines a fake step recorded.
 func fields(text string) map[string]string {
 	found := map[string]string{}
 	for line := range strings.SplitSeq(strings.TrimSpace(text), "\n") {

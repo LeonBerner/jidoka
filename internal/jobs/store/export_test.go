@@ -10,7 +10,6 @@ import (
 	"testing"
 )
 
-// exportAll exports the logs of jobs, one after another, and their JSON lines.
 func exportAll(t *testing.T, store *Store, ids []string) ([]ExportedEvent, string) {
 	t.Helper()
 	var all []ExportedEvent
@@ -31,7 +30,6 @@ func exportAll(t *testing.T, store *Store, ids []string) ([]ExportedEvent, strin
 	return all, lines.String()
 }
 
-// readLines reads events back from the JSON lines of an export.
 func readLines(t *testing.T, lines string) []ExportedEvent {
 	t.Helper()
 	var events []ExportedEvent

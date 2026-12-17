@@ -31,7 +31,6 @@ var environmentAllowlist = []string{"PATH", "LANG", "TMPDIR", "HTTP_PROXY", "HTT
 // An unsandboxed login run keeps the OS user's identity, so a tool can find its login.
 var loginAllowlist = []string{"USER", "LOGNAME"}
 
-// Local runs each step as a process on this machine, in a private directory.
 type Local struct {
 	// Jidoka is the program steps run as jidoka. Empty is this process's
 	// own executable.
@@ -48,8 +47,7 @@ type Local struct {
 	// is nil, and each step user.
 	users []*syscall.Credential
 	// warm keeps the warm workspaces, when runner.yaml asks for them.
-	warm *runner.WarmStore
-	// credentials keeps the runner's credentials out of its steps.
+	warm        *runner.WarmStore
 	credentials *runner.Credentials
 }
 
@@ -61,7 +59,7 @@ type seat struct {
 	sandbox *sandbox.Sandbox
 }
 
-// clear kills every process of the seat's user and returns once none is left.
+// clear returns once no process of the seat's user is left.
 func (s seat) clear() error {
 	if s.user == nil {
 		return nil
@@ -150,7 +148,7 @@ func (l *Local) serveCredentials(log io.Writer) error {
 	return err
 }
 
-// Close stops the egress proxy. No run may be going.
+// No run may be going when Close is called.
 func (l *Local) Close() { l.credentials.Close() }
 
 // newSandbox makes the sandbox for steps that run as user, or nil when
@@ -220,17 +218,13 @@ func lookupStepUsers(names []string, slots int) ([]*syscall.Credential, error) {
 	return users, nil
 }
 
-// WarmStore is where the runner keeps its warm workspaces, or nil when it
-// keeps none.
+// WarmStore returns nil when the runner keeps no warm workspaces.
 func (l *Local) WarmStore() *runner.WarmStore { return l.warm }
 
-// KeepsWarmWorkspaces reports whether the runner starts runs from warm
-// workspaces.
 func (l *Local) KeepsWarmWorkspaces() bool { return l.warm != nil }
 
 func (l *Local) environment(names []string) []string { return environmentOf(l.getenv, names) }
 
-// environmentOf is the variables names that getenv has set.
 func environmentOf(getenv func(string) string, names []string) []string {
 	environment := []string{}
 	for _, name := range names {
@@ -241,8 +235,6 @@ func environmentOf(getenv func(string) string, names []string) []string {
 	return environment
 }
 
-// openCredentials gives a run placeholders for its forge token and for the
-// credentials in runner.yaml.
 func (l *Local) openCredentials(request runnerv1.RunRequest) (*runner.RunCredentials, error) {
 	token, err := runner.RunToken(request, l.getenv("GH_TOKEN"))
 	if err != nil {
@@ -431,7 +423,6 @@ func confine(held seat, root string, workspace *runner.Workspace) error {
 	return nil
 }
 
-// values are the values of an environment's variables.
 func values(environment []string) []string {
 	found := make([]string, 0, len(environment))
 	for _, entry := range environment {
@@ -494,7 +485,6 @@ func mayStartStep(ctx context.Context, waits []time.Duration, ask func(context.C
 	}
 }
 
-// refreshToken asks the control plane for a new forge token for a run.
 func refreshToken(runnerConfig config.Runner) func(ctx context.Context, runID string) (string, error) {
 	return func(ctx context.Context, runID string) (string, error) {
 		token, err := runnerConfig.Token()

@@ -121,7 +121,6 @@ WHERE name = $8
 
 type UpdateRunnerParams = sqlitedb.UpdateRunnerParams
 
-// Stores what a runner said about itself, and replaces what it said before.
 func (q *Queries) UpdateRunner(ctx context.Context, arg UpdateRunnerParams) error {
 	_, err := q.db.ExecContext(ctx, updateRunner,
 		arg.Kind,

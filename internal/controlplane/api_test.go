@@ -16,7 +16,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
-// runnerClient is the generated Connect client for RunnerService, reads as GET.
 func (f *fixture) runnerClient() jidokav1connect.RunnerServiceClient {
 	return jidokav1connect.NewRunnerServiceClient(f.http.Client(), f.http.URL+"/api", connect.WithHTTPGet())
 }
@@ -28,7 +27,7 @@ func withToken[T any](request *connect.Request[T], token string) *connect.Reques
 	return request
 }
 
-// codeOf is the Connect code of an error, or zero when there is none.
+// codeOf is zero when there is no error.
 func codeOf(err error) connect.Code {
 	if err == nil {
 		return 0
@@ -68,8 +67,6 @@ func TestEveryMethodInTheContractStatesItsAccess(t *testing.T) {
 	}
 }
 
-// teamSessions signs in an admin, a member and a viewer, and returns the
-// session cookie of each.
 func (f *fixture) teamSessions(t *testing.T) (admin, member, viewer *http.Cookie) {
 	t.Helper()
 	ctx := t.Context()
@@ -100,8 +97,7 @@ func (f *fixture) teamSessions(t *testing.T) (admin, member, viewer *http.Cookie
 	return session(boss.User), invited("2", "dev", identity.UserRoleMember), invited("3", "obs", identity.UserRoleViewer)
 }
 
-// contractMethods are the methods of every jidoka.v1 service, with SignOut
-// last, since it ends the session that calls it.
+// SignOut comes last, since it ends the session that calls it.
 func contractMethods() []protoreflect.MethodDescriptor {
 	var methods []protoreflect.MethodDescriptor
 	protoregistry.GlobalFiles.RangeFilesByPackage("jidoka.v1", func(file protoreflect.FileDescriptor) bool {
@@ -121,7 +117,6 @@ func contractMethods() []protoreflect.MethodDescriptor {
 	return append(slices.Delete(methods, i, i+1), signOut)
 }
 
-// procedureOf is the path of a method, as a plain JSON call sends it.
 func procedureOf(method protoreflect.MethodDescriptor) string {
 	return "/api/" + string(method.Parent().FullName()) + "/" + string(method.Name())
 }
@@ -135,10 +130,9 @@ var publicAnswers = map[string]connect.Code{
 	"jidoka.v1.IdentityService.PrepareInvite": connect.CodeNotFound,
 }
 
-// The access each method declares in the contract decides who may call it:
-// every method, by every kind of token and every role a person signs in with.
-// Each method is called with an empty request, so a caller that is let in meets
-// the method's own validation, and one that is not meets the refusal first.
+// Each method is called with an empty request, so a caller that is let in
+// meets the method's own validation, and one that is not meets the refusal
+// first.
 func TestEveryMethodFollowsTheAccessInTheContract(t *testing.T) {
 	f := newFixture(t)
 	// The public methods are limited by address, which a table of callers passes.
@@ -255,7 +249,6 @@ func TestAPIRefusesWhatItDoesNotServe(t *testing.T) {
 		{"an unknown procedure", http.MethodPost, "/api/jidoka.v1.RunnerService/Nope", http.StatusNotFound},
 		{"an unknown service", http.MethodPost, "/api/jidoka.v1.NoService/ListRunners", http.StatusNotFound},
 		{"a descriptor that is no method", http.MethodPost, "/api/jidoka.v1.Runner/ListRunners", http.StatusNotFound},
-		// Jobs never wait for a person's answer, so nothing takes one.
 		{"the route a job took an answer on", http.MethodPost, "/jidoka/jobs/j_1/input", http.StatusNotFound},
 		// Connect serves a GET only for a method with no side effects, so a
 		// cookie cannot change anything from a link or an image.
@@ -308,7 +301,6 @@ func TestAPICallsWithACookieMustBeSameOrigin(t *testing.T) {
 			t.Errorf("%s: a cross-origin POST = %d, want 403", test.path, got)
 		}
 	}
-	// Nothing of it happened, and the cookie still signs in.
 	tokens, err := f.listTokens(f.token)
 	if err != nil || tokenByName(tokens, "evil") != nil || tokenByName(tokens, "runner-1").RevokedAt != nil {
 		t.Fatalf("a refused cross-origin call changed the tokens: %v, err = %v", tokens, err)
@@ -324,7 +316,6 @@ func TestAPICallsWithACookieMustBeSameOrigin(t *testing.T) {
 	}
 }
 
-// A body over the limit is refused, as the REST routes refuse one.
 func TestAPIRefusesABodyOverTheLimit(t *testing.T) {
 	f := newFixture(t)
 	body := `{"name":"` + strings.Repeat("x", maxRequestBytes) + `"}`

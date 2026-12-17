@@ -36,8 +36,7 @@ func oauthCookieName(cfg config.Config, r *http.Request) string {
 	return oauthCookie
 }
 
-// oauthTransactionCookie is the cookie that holds an in-flight GitHub sign-in.
-// A negative maxAge clears it.
+// A negative maxAge clears the cookie.
 func (s *Server) oauthTransactionCookie(r *http.Request, value string, maxAge time.Duration) *http.Cookie {
 	cfg := s.state().config
 	return &http.Cookie{
@@ -284,7 +283,7 @@ func (s *Server) fetchGitHubOAuthProfile(ctx context.Context, cfg config.Config,
 	// immediately discarded when this function returns — never stored or logged.
 	accessToken := tokenBody.AccessToken
 
-	// 1. GET /user — immutable numeric ID, login, name, avatar_url (ignore unverified .email).
+	// The email in GET /user is unverified, so it is ignored.
 	userReq, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(apiBase, "/")+"/user", nil)
 	if err != nil {
 		return identity.GitHubProfile{}, err
@@ -313,7 +312,7 @@ func (s *Server) fetchGitHubOAuthProfile(ctx context.Context, cfg config.Config,
 		return identity.GitHubProfile{}, errors.New("github /user missing id or login")
 	}
 
-	// 2. GET /user/emails — verified emails only (preferring primary && verified).
+	// Only verified emails count.
 	var verifiedEmails []string
 	var primaryEmail string
 	emailsReq, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(apiBase, "/")+"/user/emails", nil)

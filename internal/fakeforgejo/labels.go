@@ -52,8 +52,6 @@ func (s *Server) removeLabel(w http.ResponseWriter, r *http.Request, repo *Repo)
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// Label has login put label on an issue at a time, or take it off, as a
-// person does in Forgejo's web page.
 func (s *Server) Label(issue *Issue, login, label string, removed bool, at time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

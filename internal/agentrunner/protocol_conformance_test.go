@@ -60,8 +60,6 @@ func useRealDocker(t *testing.T) string {
 	return image
 }
 
-// protocolConformance runs the runner conformance suite on a daemon whose
-// executor build makes.
 func protocolConformance(t *testing.T, build func(t *testing.T, data string) (Executor, config.Runner)) {
 	const heartbeat = 300 * time.Millisecond
 	conformance.Run(t, conformance.Options{HeartbeatInterval: heartbeat, SecretVariable: "ANTHROPIC_API_KEY"}, func(t *testing.T, target conformance.Target) {
@@ -93,7 +91,6 @@ func protocolConformance(t *testing.T, build func(t *testing.T, data string) (Ex
 	})
 }
 
-// lockedLog is a log that slots can write to at once.
 type lockedLog struct {
 	mu      sync.Mutex
 	builder strings.Builder

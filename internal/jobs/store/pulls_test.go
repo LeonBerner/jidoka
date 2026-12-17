@@ -125,7 +125,6 @@ func TestSetPRStateReturnsTheJobAsItNowStands(t *testing.T) {
 	if err != nil || len(listed) != 1 {
 		t.Fatalf("listed = %+v, err = %v", listed, err)
 	}
-	// GitHub now reports #8 on the branch.
 	current, same, err := store.SetPRState(ctx, listed[0], PRUpdate{Number: 8, State: jobs.PROpen, At: now.Add(time.Minute)})
 	if err != nil || !same || current.PRNumber != 8 || current.PRStateAt == nil || !current.PRStateAt.Equal(now.Add(time.Minute)) {
 		t.Fatalf("current = %+v, same = %v, err = %v", current, same, err)
@@ -175,13 +174,11 @@ func TestMergeGateVerdictsPersistAcrossLevelsAndClearOnRerun(t *testing.T) {
 				t.Fatalf("Job() = %+v, want %s/%s/%q", got, tc.decision, tc.risk, tc.reason)
 			}
 
-			// ListJobs returns the persisted merge-gate fields too.
 			listed, err := store.ListJobs(ctx, JobFilter{})
 			if err != nil || len(listed) != 1 || listed[0].MergeGateDecision != tc.decision || listed[0].MergeGateRisk != tc.risk || listed[0].MergeGateReason != tc.reason {
 				t.Fatalf("ListJobs() = %+v, err = %v", listed, err)
 			}
 
-			// Merging the PR keeps the recorded merge-gate verdict.
 			if _, _, err := store.SetShipping(ctx, got, Shipped{Merged: true, At: now.Add(time.Minute), Message: "Merged"}); err != nil {
 				t.Fatal(err)
 			}
@@ -193,7 +190,6 @@ func TestMergeGateVerdictsPersistAcrossLevelsAndClearOnRerun(t *testing.T) {
 				t.Fatalf("merged job lost merge-gate verdict: %+v", merged)
 			}
 
-			// Rerunning clears the stale merge-gate verdict.
 			rerun, err := store.Rerun(ctx, job.ID, "alice", "")
 			if err != nil {
 				t.Fatal(err)
@@ -231,8 +227,6 @@ func TestStewardRequeuePersistsCountAcrossRestartsAndSkipsHumanTouches(t *testin
 		t.Fatal(err)
 	}
 
-	// Attempt 1/2 succeeds, clears shipping & stale merge gate, keeps PRNumber,
-	// increments steward_retries, records EntryCI, and adds no human_touches.
 	now = now.Add(time.Minute)
 	updated, requeued, err := store.StewardRequeue(ctx, listed, StewardRequeueRequest{
 		Retry:  jobs.RetryPolicy{Retries: 2, Backoff: time.Minute},
@@ -273,7 +267,6 @@ func TestStewardRequeuePersistsCountAcrossRestartsAndSkipsHumanTouches(t *testin
 		t.Fatalf("reloaded = %+v, err = %v", reloaded, err)
 	}
 
-	// Complete steward run 1 and hand off PR again.
 	now = now.Add(time.Minute)
 	if _, _, err := store.Apply(ctx, job.ID, jobstest.RunEnd{
 		State:    jobs.PRReady,
@@ -287,7 +280,6 @@ func TestStewardRequeuePersistsCountAcrossRestartsAndSkipsHumanTouches(t *testin
 		t.Fatal(err)
 	}
 
-	// Attempt 2/2 succeeds.
 	now = now.Add(time.Minute)
 	updated, requeued, err = store.StewardRequeue(ctx, listed, StewardRequeueRequest{
 		Retry:  jobs.RetryPolicy{Retries: 2},
@@ -297,7 +289,6 @@ func TestStewardRequeuePersistsCountAcrossRestartsAndSkipsHumanTouches(t *testin
 		t.Fatalf("attempt 2: updated = %+v, requeued = %v, err = %v", updated, requeued, err)
 	}
 
-	// Hand off PR again and verify attempt 3/2 is rejected at the cap.
 	now = now.Add(time.Minute)
 	if _, _, err := store.Apply(ctx, job.ID, jobstest.RunEnd{
 		State:    jobs.PRReady,
@@ -318,7 +309,6 @@ func TestStewardRequeuePersistsCountAcrossRestartsAndSkipsHumanTouches(t *testin
 		t.Fatalf("beyond cap: requeued = %v, err = %v", requeued, err)
 	}
 
-	// Merging records 0 human rerun touches.
 	now = now.Add(time.Minute)
 	if _, _, err := store.SetShipping(ctx, listed, Shipped{Merged: true, At: now, Message: "Merged"}); err != nil {
 		t.Fatal(err)
@@ -327,7 +317,6 @@ func TestStewardRequeuePersistsCountAcrossRestartsAndSkipsHumanTouches(t *testin
 		t.Fatalf("human touches inflated by steward: %+v, err = %v", touches, err)
 	}
 
-	// A human rerun resets steward_retries to 0.
 	rerun, err := store.Rerun(ctx, job.ID, "alice", "")
 	if err != nil || rerun.Retried[jobs.ChecksFailed] != 0 {
 		t.Fatalf("human rerun = %+v, err = %v", rerun, err)
@@ -393,7 +382,6 @@ func TestStewardRequeueDefersOnScheduleContention(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Start another working job on the same schedule.
 	secondReq := request("sched:steward:2")
 	secondReq.Source = "schedule:nightly"
 	second, created, err := store.CreateJob(ctx, secondReq)
@@ -419,7 +407,6 @@ func TestStewardRequeueDefersOnScheduleContention(t *testing.T) {
 		t.Fatalf("entries after deferred StewardRequeue = %+v, err=%v", entries, err)
 	}
 
-	// Once the other scheduled job leaves working, StewardRequeue succeeds.
 	if _, _, err := store.Apply(ctx, second.ID, moveTo(jobs.Done)); err != nil {
 		t.Fatal(err)
 	}
@@ -450,13 +437,11 @@ func TestJobsWithOpenPRsIncludesFailedAndCancelledOpenPRs(t *testing.T) {
 		return createJob(t, store, key)
 	}
 
-	// pr_ready with open PR: included.
 	prReady := nextJob("k-pr-ready")
 	if _, _, err := store.Apply(ctx, prReady.ID, jobstest.EndedAsPR(jobs.PRReady, 10)); err != nil {
 		t.Fatal(err)
 	}
 
-	// failed after shipping check failed (pr_state = 'open'): included.
 	failedOpen := nextJob("k-failed-open")
 	if _, _, err := store.Apply(ctx, failedOpen.ID, jobstest.RunEnd{State: jobs.PRReady, PRNumber: 11, Shipping: `{}`}.Ended()); err != nil {
 		t.Fatal(err)
@@ -469,13 +454,11 @@ func TestJobsWithOpenPRsIncludesFailedAndCancelledOpenPRs(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// failed with PR number and unset pr_state: included.
 	failedUnset := nextJob("k-failed-unset")
 	if _, _, err := store.Apply(ctx, failedUnset.ID, jobstest.RunEnd{State: jobs.Failed, PRNumber: 12, Message: "run failed"}.Ended()); err != nil {
 		t.Fatal(err)
 	}
 
-	// cancelled with open PR: included.
 	cancelledOpen := nextJob("k-cancelled-open")
 	if _, _, err := store.Apply(ctx, cancelledOpen.ID, jobstest.EndedAsPR(jobs.PRReady, 13)); err != nil {
 		t.Fatal(err)
@@ -484,19 +467,16 @@ func TestJobsWithOpenPRsIncludesFailedAndCancelledOpenPRs(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// failed without PR: excluded.
 	failedNoPR := nextJob("k-failed-no-pr")
 	if _, _, err := store.Apply(ctx, failedNoPR.ID, jobstest.RunEnd{State: jobs.Failed, Message: "no pr"}.Ended()); err != nil {
 		t.Fatal(err)
 	}
 
-	// cancelled without PR: excluded.
 	cancelledNoPR := nextJob("k-cancelled-no-pr")
 	if _, err := store.Cancel(ctx, cancelledNoPR.ID, "alice"); err != nil {
 		t.Fatal(err)
 	}
 
-	// working with existing PR (rerun): excluded.
 	workingWithPR := nextJob("k-working-pr")
 	if _, _, err := store.Apply(ctx, workingWithPR.ID, jobstest.EndedAsPR(jobs.PRReady, 14)); err != nil {
 		t.Fatal(err)
@@ -505,7 +485,6 @@ func TestJobsWithOpenPRsIncludesFailedAndCancelledOpenPRs(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// done with merged PR: excluded.
 	doneMerged := nextJob("k-done-merged")
 	mergedAt := now
 	if _, _, err := store.Apply(ctx, doneMerged.ID, jobstest.RunEnd{State: jobs.Done, PRNumber: 15, MergedAt: &mergedAt}.Ended()); err != nil {
@@ -530,7 +509,6 @@ func TestJobsWithOpenPRsIncludesFailedAndCancelledOpenPRs(t *testing.T) {
 		}
 	}
 
-	// HasOpenPR answers for one job what JobsWithOpenPRs answers for all.
 	for _, created := range []Job{prReady, failedOpen, failedUnset, cancelledOpen, failedNoPR, cancelledNoPR, workingWithPR, doneMerged} {
 		job, err := store.Job(ctx, created.ID)
 		if err != nil {
@@ -541,7 +519,6 @@ func TestJobsWithOpenPRsIncludesFailedAndCancelledOpenPRs(t *testing.T) {
 		}
 	}
 
-	// The live jobs are the working one and those with an open pull request.
 	live, err := store.LiveJobs(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -639,7 +616,6 @@ func TestSetPRStateReconcilesFailedAndCancelledJobs(t *testing.T) {
 		if err != nil || len(remaining) != 0 {
 			t.Fatalf("remaining = %+v, err = %v", remaining, err)
 		}
-		// A repeat call against the already-closed PR is ignored.
 		if _, same, err := store.SetPRState(ctx, open[0], PRUpdate{Number: 65, State: jobs.PRClosed, At: closed}); err != nil || same {
 			t.Fatalf("repeat SetPRState: same = %v, err = %v", same, err)
 		}

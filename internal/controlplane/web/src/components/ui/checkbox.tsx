@@ -1,8 +1,8 @@
 import type { ComponentProps } from "react";
 import { cn, focusRing } from "@/lib/utils";
 
-// Checkbox and Switch are native checkboxes, drawn with tokens. A Switch says
-// a setting takes effect at once; a Checkbox is part of a form to submit.
+// A Switch says a setting takes effect at once; a Checkbox is part of a form to
+// submit.
 export function Checkbox({ className, ...props }: Omit<ComponentProps<"input">, "type">) {
   return <input
     data-slot="checkbox"

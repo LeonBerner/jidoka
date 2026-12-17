@@ -1,4 +1,3 @@
-// What the Runners screen knows about the fleet, without drawing any of it.
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import type { Job } from "@/gen/jidoka/v1/jobs_pb";
 import { Isolation, type RunQueue, type Runner, type RunnerJob } from "@/gen/jidoka/v1/runners_pb";
@@ -15,16 +14,11 @@ const slotsShownOneByOne = 4;
 
 export type RunnerState = "busy" | "online" | "offline";
 
-// Slot is one box on a runner's card: a job it holds, or slots with nothing in
-// them.
 export type Slot = { job: RunnerJob } | { idle: number };
 
-// Fact is one part of a runner's line, named for a screen reader: its kind,
-// isolation or labels, as runner.yaml spells them.
+// Each kind of fact is named for a screen reader, as runner.yaml spells it.
 export type Fact = [name: "kind" | "isolation" | "labels", value: string];
 
-// RunnerCard is everything a runner's card says, worked out once: what it is
-// doing, what each slot holds, the facts it reported, and its agent harnesses.
 export type RunnerCard = {
   name: string;
   state: RunnerState;
@@ -47,8 +41,7 @@ export function runnerConfigSnippet(origin?: string) {
 
 export const runnerStartCommand = "jidoka runner start";
 
-// runnerHarnesses is the agent harnesses a runner reported, without the steps
-// every runner runs.
+// runnerHarnesses leaves out the steps every runner runs.
 export function runnerHarnesses(runner: Runner) {
   return runner.harnesses.filter(name => name !== "steps");
 }
@@ -57,14 +50,13 @@ export function runnerOnline(runner: Runner, now = Date.now()) {
   return now - timestampMillis(runner.lastContact) < onlineWindowMillis;
 }
 
-// runnerState is what a runner is doing: busy while it holds a job, online
-// while it asks for work with nothing to do, offline once it stops answering.
+// A runner is busy while it holds a job, online while it asks for work with
+// nothing to do, and offline once it stops answering.
 export function runnerState(runner: Runner, now = Date.now()): RunnerState {
   if (!runnerOnline(runner, now)) return "offline";
   return runner.jobs.length ? "busy" : "online";
 }
 
-// slotsOf is a box for each job a runner holds, then its idle slots.
 function slotsOf(runner: Runner): Slot[] {
   const slots = Math.max(runner.slots || 1, runner.jobs.length);
   const idle = slots - runner.jobs.length;
@@ -105,22 +97,19 @@ export function harnessWaits(queue: RunQueue | undefined) {
     `${wait.waiting === 1 ? "1 run is" : `${wait.waiting} runs are`} waiting for a runner with ${runnerNeeds(wait.harnesses, wait.labels, wait.isolation)}`);
 }
 
-// missingHarnesses lists, once each, the harnesses queued runs wait for.
 export function missingHarnesses(queue: RunQueue | undefined) {
   return [...new Set((queue?.blocked ?? []).flatMap(wait => wait.harnesses))];
 }
 
-// missingLabels lists, once each, the host labels queued runs wait for.
 export function missingLabels(queue: RunQueue | undefined) {
   return [...new Set((queue?.blocked ?? []).flatMap(wait => wait.labels))];
 }
 
-// LabelWait is a host label queued runs wait for and no online runner has,
-// with the queued jobs that need it, the oldest first.
+// No online runner has the label. jobs are the queued ones that need it, the
+// oldest first.
 export type LabelWait = { label: string; jobs: Job[] };
 
-// labelWaits joins each label no online runner has to the queued jobs whose
-// runs_on names it. queued is newest first, as ListJobs sorts it.
+// queued is newest first, as ListJobs sorts it.
 export function labelWaits(queue: RunQueue | undefined, queued: Job[] = []): LabelWait[] {
   const oldestFirst = [...queued].reverse();
   return missingLabels(queue)
@@ -128,14 +117,10 @@ export function labelWaits(queue: RunQueue | undefined, queued: Job[] = []): Lab
     .filter(wait => wait.jobs.length > 0);
 }
 
-// missingIsolations lists, once each, the isolation levels queued runs wait for.
 export function missingIsolations(queue: RunQueue | undefined) {
   return [...new Set((queue?.blocked ?? []).map(wait => wait.isolation).filter(isolation => isolation > Isolation.NONE))];
 }
 
-// blockedHint says how to unblock the runs harnessWaits names: install what
-// they need, label a runner, connect one that isolates enough, or change what
-// the pipelines ask for.
 export function blockedHint(queue: RunQueue | undefined) {
   const harnesses = missingHarnesses(queue).length > 0;
   const labels = missingLabels(queue).length > 0;
@@ -147,8 +132,6 @@ export function blockedHint(queue: RunQueue | undefined) {
   return hints.join(" ");
 }
 
-// blockedLine is every run harnessWaits names, and that no online runner has
-// what they wait for.
 export function blockedLine(queue: RunQueue | undefined) {
   const waits = harnessWaits(queue);
   if (!waits.length) return "";

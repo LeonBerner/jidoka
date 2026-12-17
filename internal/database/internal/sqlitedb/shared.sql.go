@@ -57,8 +57,7 @@ type TakeLeaseParams struct {
 	Now            string
 }
 
-// Renews a lease for its holder, or gives it to a new holder when it expired by a time. It
-// changes nothing when another holder has an unexpired lease, or when there is no lease.
+// Changes nothing when another holder has an unexpired lease, or when there is no lease.
 func (q *Queries) TakeLease(ctx context.Context, arg TakeLeaseParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, takeLease,
 		arg.HolderID,

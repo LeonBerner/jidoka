@@ -32,7 +32,6 @@ test("NewJobPage disables all sibling inputs with spinner while starting, and re
   visit("#/new");
   await render(React.createElement(NewJobPage));
 
-  // Initial fetch failure renders an ErrorBanner with a Retry button.
   await eventually(() => {
     const banner = document.querySelector('[data-slot="error-banner"][role="alert"]');
     expect(banner, "expected an error banner").toBeTruthy();
@@ -40,7 +39,6 @@ test("NewJobPage disables all sibling inputs with spinner while starting, and re
     expect(banner?.querySelector("button"), "expected Retry button in error banner").toBeTruthy();
   });
 
-  // Clicking Retry reloads options and displays the form.
   await click(query('[data-slot="error-banner"] button'));
   await eventually(() => expect(document.querySelector("#new-job-prompt")).toBeTruthy());
   expect(document.querySelector('[data-slot="error-banner"]')).toBe(null);
@@ -58,7 +56,6 @@ test("NewJobPage disables all sibling inputs with spinner while starting, and re
   expect(submitBtn.textContent).toMatch(/Starting/);
   expect(submitBtn.querySelector(".lucide-loader-circle"), "expected the running LoaderCircle on submit button").toBeTruthy();
 
-  // Rejecting submission re-enables controls and keeps the form usable.
   createJob.resolve(connectFailure("internal", "runner queue full"));
   await eventually(() => expect(query<HTMLTextAreaElement>("#new-job-prompt").disabled).toBe(false));
   expect(query<HTMLSelectElement>("#new-job-repo").disabled).toBe(false);
@@ -84,7 +81,6 @@ test("ProjectsPage disables sibling inputs with spinners during add/remove and r
   visit("#/settings/projects");
   await render(React.createElement(ProjectsPage));
 
-  // Failed cold load shows a retryable error banner.
   const banner = () => document.querySelector('[data-slot="error-banner"][role="alert"]');
   await eventually(() => {
     expect(banner(), "expected an error banner on Projects load failure").toBeTruthy();
@@ -93,7 +89,6 @@ test("ProjectsPage disables sibling inputs with spinners during add/remove and r
   await click(query('[data-slot="error-banner"][role="alert"] button'));
   await eventually(() => expect(document.querySelector("#project-repo")).toBeTruthy());
 
-  // Adding a project disables input + row buttons and shows spinner + Adding.
   await setValue(query<HTMLInputElement>("#project-repo"), "owner/new");
   const addBtn = query<HTMLButtonElement>('form[data-project-add] button[type="submit"]');
   await click(addBtn);
@@ -107,7 +102,6 @@ test("ProjectsPage disables sibling inputs with spinners during add/remove and r
   await eventually(() => expect(query<HTMLInputElement>("#project-repo").disabled).toBe(false));
   expect(query<HTMLInputElement>("#project-repo").value, "the field empties once the repository is added").toBe("");
 
-  // Remove asks in place first; Escape backs out and gives focus back to Remove.
   await click(query('[aria-label="Remove owner/app"]'));
   const confirm = () => document.querySelector('[role="group"][aria-label="Remove owner/app?"]');
   expect(confirm(), "remove asks before it removes").toBeTruthy();
@@ -116,7 +110,6 @@ test("ProjectsPage disables sibling inputs with spinners during add/remove and r
   expect(confirm()).toBe(null);
   expect(document.activeElement, "focus returns to Remove").toBe(document.querySelector('[aria-label="Remove owner/app"]'));
 
-  // Confirming disables input + sibling buttons and shows spinner + Removing on the active row.
   await click(query('[aria-label="Remove owner/app"]'));
   const removeBtn = buttonNamed("Remove repository", query('[role="group"][aria-label="Remove owner/app?"]'));
   await click(removeBtn);
@@ -145,14 +138,12 @@ test("RunnersPage keeps remove confirmation visible on error, shows spinner whil
     onRetry: async () => { retried += 1; },
   }));
 
-  // Page error renders in the error banner with a Retry button.
   const banner = document.querySelector('[data-page="runners"] [data-slot="error-banner"][role="alert"]');
   expect(banner, "expected an error banner on RunnersPage").toBeTruthy();
   expect(banner?.textContent).toMatch(/runner poll failed/);
   await click(query('[data-page="runners"] [data-slot="error-banner"][role="alert"] button'));
   expect(retried).toBe(1);
 
-  // Confirming runner removal disables Keep & Remove and shows spinner + Removing.
   await click(query('[aria-label="Remove old-box"]'));
   const confirmGroup = query('[aria-label="Remove old-box?"]');
   const keepBtn = buttonNamed("Keep", confirmGroup);
@@ -164,7 +155,6 @@ test("RunnersPage keeps remove confirmation visible on error, shows spinner whil
   expect(removeBtn.textContent).toMatch(/Removing/);
   expect(removeBtn.querySelector("svg[class*=animate-spin-running]"), "expected spinner on Remove runner confirm button").toBeTruthy();
 
-  // On failure, confirmation state stays visible alongside the error.
   removeRunner.resolve(connectFailure("failed_precondition", "runner has active lease"));
   await eventually(() => expect(removeBtn.disabled).toBe(false));
   expect(document.querySelector('[aria-label="Remove old-box?"]'), "confirm controls must stay visible after remove error").toBeTruthy();
@@ -187,7 +177,6 @@ test("TokensPage disables sibling inputs and shows spinners during create, regen
   await render(React.createElement(TokensPage));
   await eventually(() => expect(document.querySelectorAll("tr[data-token]").length).toBe(1));
 
-  // Create form disables #token-name, #token-role, Cancel and every row's actions, and shows Creating + spinner.
   await click(buttonNamed("New token"));
   await setValue(query<HTMLInputElement>("#token-name"), "ci-bot");
   const createBtn = query<HTMLButtonElement>('[data-token-form] button[type="submit"]');
@@ -205,7 +194,6 @@ test("TokensPage disables sibling inputs and shows spinners during create, regen
   createToken.resolve(c.create(c.CreateTokenResponseSchema, { secret: "mch_def_secret", token: nextToken, tokens }));
   await eventually(() => expect(document.querySelectorAll("tr[data-token]").length).toBe(2));
 
-  // Regenerate confirmation shows Regenerating + spinner and disables Cancel.
   await click(query('[aria-label="Regenerate bot"]'));
   const regenGroup = query('[aria-label="Regenerate bot?"]');
   const regenConfirmBtn = buttonNamed("Regenerate token", regenGroup);
@@ -217,7 +205,6 @@ test("TokensPage disables sibling inputs and shows spinners during create, regen
   regenerateToken.resolve(c.create(c.RegenerateTokenResponseSchema, { secret: "mch_abc2_secret", token: baseToken, tokens }));
   await eventually(() => expect(document.querySelector('[aria-label="Regenerate bot?"]')).toBe(null));
 
-  // Revoke confirmation shows Revoking + spinner and disables Keep.
   await click(query('[aria-label="Revoke bot"]'));
   const revokeGroup = query('[aria-label="Revoke bot?"]');
   const revokeConfirmBtn = buttonNamed("Revoke token", revokeGroup);
@@ -254,7 +241,7 @@ test("TeamPage locks sibling controls while a change runs, scopes the spinner to
     .on(c.TeamService.method.updateMember, () => updateMember.promise)
     .on(c.TeamService.method.revokeInvite, () => revokeInvite.promise);
 
-  // Remove navigator.clipboard to verify execCommand fallback.
+  // Without navigator.clipboard, the copy falls back to execCommand.
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
   let execCopied = 0;
   document.execCommand = command => {
@@ -269,7 +256,6 @@ test("TeamPage locks sibling controls while a change runs, scopes the spinner to
   visit("#/settings/team");
   await render(React.createElement(TeamPage));
 
-  // A failed load is an ErrorBanner with Retry.
   await eventually(() => {
     const banner = document.querySelector('[data-slot="error-banner"][role="alert"]');
     expect(banner, "expected an error banner on Team load failure").toBeTruthy();
@@ -279,11 +265,9 @@ test("TeamPage locks sibling controls while a change runs, scopes the spinner to
   await eventually(() => expect(document.querySelector('tr[data-member="dev"]')).toBeTruthy());
   expect(document.querySelector('[data-slot="error-banner"]')).toBe(null);
 
-  // Members are a Table, and every select is the Select primitive.
   expect(document.querySelector('[data-slot="table"] table[aria-label="Members"]')).toBeTruthy();
   expect(document.querySelectorAll('[data-slot="select"] select').length, "invite selects and member role selects use <Select>").toBe(5);
 
-  // Creating an invite locks the form and shows a spinner and Creating.
   await setValue(query<HTMLInputElement>("#invite-target-value"), "newdev");
   const inviteBtn = query<HTMLButtonElement>('[data-invite-form] button[type="submit"]');
   await click(inviteBtn);
@@ -301,7 +285,6 @@ test("TeamPage locks sibling controls while a change runs, scopes the spinner to
   expect(document.querySelector('[data-slot="table"] table[aria-label="Pending invites"]')).toBeTruthy();
   expect(query<HTMLInputElement>("#invite-target-value").value, "the form clears once the invite is made").toBe("");
 
-  // The one-time link is in a read-only field, copied by the clipboard fallback.
   const link = query("[data-invite-link]");
   expect(query("h3", link).textContent).toMatch(/Invite link for @newdev/);
   expect(query<HTMLInputElement>('input[aria-label="Invite link"]', link).value).toBe("https://jidoka.example/#/invite#tok_1");
@@ -310,13 +293,11 @@ test("TeamPage locks sibling controls while a change runs, scopes the spinner to
   expect(execCopied, "clipboard fallback should use document.execCommand('copy')").toBe(1);
   expect(query('[data-slot="copy-status"]', link).textContent).toBe("Copied");
 
-  // When both the Clipboard API and execCommand fail, it says so instead of claiming Copied.
   document.execCommand = () => false;
   await eventually(() => expect(link.querySelector('button[aria-label="Copy invite link"]')).toBeTruthy(), 120);
   await click(query('button[aria-label="Copy invite link"]', link));
   expect(query('[data-slot="copy-status"]', link).textContent).toBe("Couldn’t copy");
 
-  // Disabling a member asks first, then locks every other control while only its own button spins.
   const devRow = query('tr[data-member="dev"]');
   const opsRow = query('tr[data-member="ops"]');
   const invRow = query('tr[data-invite="inv_1"]');
@@ -341,7 +322,6 @@ test("TeamPage locks sibling controls while a change runs, scopes the spinner to
   expect(query<HTMLSelectElement>("select", opsRow).disabled).toBe(false);
   expect(query<HTMLButtonElement>("button", opsRow).disabled).toBe(false);
 
-  // Revoking an invite asks first, then locks the rest while only its confirm button spins.
   await click(query('button[aria-label="Revoke the invite for @newdev"]', invRow));
   const revokeBtn = buttonNamed("Revoke invite", found(invRow.nextElementSibling));
   await click(revokeBtn);
@@ -433,31 +413,26 @@ test("Page-level fetch errors render styled retryable error banners on Jobs, Ins
 
   visit("#/jobs");
 
-  // JobsPage
   await render(React.createElement(JobsPage, { runners: [] }));
   await eventually(() => expect(document.querySelector('[data-page="jobs"] [data-slot="error-banner"][role="alert"]')?.textContent || "").toMatch(/jobs fetch failed/));
   await click(query('[data-slot="error-banner"] button'));
   await eventually(() => expect(document.querySelector('[data-slot="error-banner"]')).toBe(null));
 
-  // InsightsPage
   await render(React.createElement(InsightsPage));
   await eventually(() => expect(document.querySelector('[data-slot=error-banner][role="alert"]')?.textContent || "").toMatch(/stats fetch failed/));
   await click(query("[data-slot=error-banner] button"));
   await eventually(() => expect(document.querySelector("[data-slot=error-banner]")).toBe(null));
 
-  // AutomationsPage
   await render(React.createElement(AutomationsPage, { runners: [] }));
   await eventually(() => expect(document.querySelector('[data-page="automations"] [data-slot="error-banner"][role="alert"]')?.textContent || "").toMatch(/automations fetch failed/));
   await click(query("[data-slot=\"error-banner\"] button"));
   await eventually(() => expect(document.querySelector("[data-slot=\"error-banner\"]")).toBe(null));
 
-  // JobPage
   await render(React.createElement(JobPage, { jobID: "j_42" }));
   await eventually(() => expect(document.querySelector('[data-job-page] [data-slot="error-banner"][role="alert"]')?.textContent || "").toMatch(/job fetch failed/));
   await click(query('[data-slot="error-banner"] button'));
   await eventually(() => expect(document.querySelector('[data-slot="error-banner"]')).toBe(null));
 
-  // Settings (GitHubPage)
   await render(React.createElement(GitHubPage));
   await eventually(() => expect(document.querySelector('[data-slot="error-banner"][role="alert"]')?.textContent || "").toMatch(/Github unavailable\./));
   await click(query('[data-slot="error-banner"] button'));
@@ -521,7 +496,6 @@ async function tokensWithAFailedRefresh(retry: ReturnType<typeof deferred<c.List
   await eventually(() => expect(document.querySelectorAll("tr[data-token]").length).toBe(1));
   await unmount();
 
-  // Second mount renders the cached tokens while background revalidation fails, showing a retryable ErrorBanner.
   await render(React.createElement(TokensPage));
   await eventually(() => expect(document.querySelector('[data-slot="error-banner"][role="alert"]')?.textContent || "").toMatch(/Tokens refresh failed\./));
   return query<HTMLButtonElement>('[data-slot="error-banner"] button');
@@ -541,7 +515,6 @@ test("a write that answers with the list settles a Retry in flight, and the stal
   await eventually(() => expect(document.querySelector("[data-token-secret]")).toBeTruthy());
   await eventually(() => expect(document.querySelector('[data-slot="error-banner"]'), "the list is fresh, so there is nothing left to retry").toBe(null));
 
-  // Settling the superseded retry changes nothing and leaves no Retry stuck.
   retry.resolve(c.create(c.ListTokensResponseSchema, { tokens: [] }));
   await act(async () => { await Promise.resolve(); });
   expect(document.querySelectorAll("tr[data-token]").length, "the late answer does not replace the list the write returned").toBe(1);
@@ -579,30 +552,25 @@ test("a project added during a Retry in flight settles it, and a later failure o
   await eventually(() => expect(document.querySelectorAll("[data-project]").length).toBe(1));
   await unmount();
 
-  // The setup of the first visit is shown while the refresh fails, with Retry alongside the form.
   await render(React.createElement(ProjectsPage));
   const banner = () => document.querySelector('[data-slot="error-banner"][role="alert"]');
   await eventually(() => expect(banner()?.textContent || "").toMatch(/Setup refresh failed\./));
   expect(document.querySelectorAll("[data-project]").length, "the cached projects stay on screen").toBe(1);
 
-  // Click Retry so it is in flight.
   const retryBtn = query<HTMLButtonElement>('[data-slot="error-banner"][role="alert"] button');
   await click(retryBtn);
   expect(retryBtn.disabled).toBe(true);
   expect(retryBtn.textContent).toMatch(/Retrying/);
 
-  // Add a project while the retry is still in flight: the answer is the setup as it is now.
   await setValue(query<HTMLInputElement>("#project-repo"), "owner/new");
   await click(query('form[data-project-add] button[type="submit"]'));
   await eventually(() => expect(document.querySelectorAll("[data-project]").length).toBe(2));
   await eventually(() => expect(banner(), "the setup is fresh, so there is nothing left to retry").toBe(null));
 
-  // Settle the superseded retry: the list the add returned stays.
   retry.resolve(c.create(c.GetSetupResponseSchema, { setup: setupOf(["owner/app"]) }));
   await act(async () => { await Promise.resolve(); });
   expect(document.querySelectorAll("[data-project]").length, "the late answer does not replace the setup the add returned").toBe(2);
 
-  // A fresh failure on a new visit offers a Retry that is not stuck spinning or disabled.
   await unmount();
   await render(React.createElement(ProjectsPage));
   await eventually(() => expect(banner()?.textContent || "").toMatch(/Setup still unavailable\./));

@@ -8,9 +8,6 @@ import { Select } from "@/components/ui/select";
 import type { NewToken } from "./use-tokens";
 import { tokenKind, tokenKinds, validateTokenName } from "../../settings";
 
-// TokenForm names a new token and says what it is for: a person, a bot with a
-// scope, or a runner. The hint under the kind says what that token can do.
-// Cancel, or Escape anywhere in the form, puts it away.
 export function TokenForm({ busy, creating, onCreate, onCancel }: { busy: unknown; creating: boolean; onCreate: (token: NewToken) => Promise<void>; onCancel: () => void }) {
   const [name, setName] = useState("");
   const [kind, setKind] = useState(tokenKinds[0].value);
