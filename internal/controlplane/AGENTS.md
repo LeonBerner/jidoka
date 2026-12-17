@@ -27,7 +27,7 @@ The control plane's HTTP server, and the web app it embeds.
   `readableJob` and `readableRun` for one, which is `NOT_FOUND` when the caller may not read it. A new
   one needs a call in `readCalls` (`TestAReadNeedsReadAccessOnTheForge`), and a stream a case in
   `TestStreamsShowOnlyTheJobsAPersonMayRead`
-  ([ADR 0026](../../docs/adr/0026-the-forge-decides-who-may-read-a-repositorys-jobs.md)).
+  ([ADR 0027](../../docs/adr/0027-the-forge-decides-who-may-read-a-repositorys-jobs.md)).
 - Every method sets `(jidoka.v1.access)`, which `requireAccess` applies. A method without it is
   refused (`TestEveryMethodInTheContractStatesItsAccess`).
 - MCP has no actions of its own: a method with `(jidoka.v1.mcp_tool) = true` is a tool that runs
@@ -75,6 +75,10 @@ The control plane's HTTP server, and the web app it embeds.
   answers at most `maxAnswering` of a runner's messages at once and reads no more meanwhile
   (`TestAStreamAnswersABoundedNumberOfMessagesAtOnce`). `Serve` speaks h2c, because a bidi
   stream needs HTTP/2.
+- `config.yaml` sets the cap and the home repository of the projects it lists, and Settings those of
+  the others. `New` and `Reload` refuse a `config.yaml` that takes away, or gives a home repository
+  to, one that Settings names (`checkAddedHomes`,
+  `TestAReloadAppliesAHomeRepositoryAndRefusesOneThatBreaksSettings`).
 - `telemetry.otlp_endpoint` is read at startup, so a reload that changes it reports it as
   needing a restart (`TestReloadTreatsTheOTLPEndpointAsRestartOnly`).
 - The sign-in limit, sessions and the audit log take a request's address from `requestFrom`:

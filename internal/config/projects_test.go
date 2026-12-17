@@ -58,3 +58,40 @@ func TestProjectsRejectWhatIsNotACapOfAListedRepository(t *testing.T) {
 		})
 	}
 }
+
+func TestAProjectNamesItsHomeRepositoryAsItIsListed(t *testing.T) {
+	loaded, err := loadForges(t, `github:
+  handle: jidoka-bot
+  repositories: [Octo/Home, octo/app, octo/site]
+projects:
+  octo/app:
+    home: https://github.com/octo/home
+  octo/site:
+    home: ""
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if app, site := loaded.Projects["octo/app"].Home, loaded.Projects["octo/site"].Home; app != "Octo/Home" || site != "" {
+		t.Fatalf("homes = %q and %q, want Octo/Home and none", app, site)
+	}
+}
+
+func TestProjectsRejectAHomeRepositoryThatCannotBeOne(t *testing.T) {
+	for _, tc := range []struct {
+		name, projects, want string
+	}{
+		{"not a project", "  octo/app:\n    home: octo/other\n", "projects: octo/app.home: octo/other is not in github.repositories"},
+		{"not a repository", "  octo/app:\n    home: octo\n", "projects: octo/app.home: "},
+		{"itself", "  octo/app:\n    home: Octo/App\n", "octo/app cannot be its own home repository"},
+		{"a chain", "  octo/app:\n    home: octo/site\n  octo/site:\n    home: octo/home\n", "the home repository of octo/app, octo/site, has a home repository itself, octo/home"},
+		{"two", "  octo/app:\n    home: [octo/site, octo/home]\n", "cannot unmarshal !!seq into string"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := loadForges(t, "github:\n  handle: jidoka-bot\n  repositories: [octo/app, octo/site, octo/home]\nprojects:\n"+tc.projects)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("err = %v, want it to contain %q", err, tc.want)
+			}
+		})
+	}
+}

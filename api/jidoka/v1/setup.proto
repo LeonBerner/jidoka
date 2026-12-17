@@ -41,9 +41,21 @@ service SetupService {
     option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
   }
 
+  // SetProjectHome sets a project's home repository, or clears it when home is
+  // empty. It fails with FAILED_PRECONDITION for a project config.yaml lists,
+  // whose home repository only config.yaml sets, with NOT_FOUND for one that is
+  // not connected, and with INVALID_ARGUMENT when home is not a project, is the
+  // project itself, or has a home repository, and when the project is another's
+  // home repository.
+  rpc SetProjectHome(SetProjectHomeRequest) returns (SetProjectHomeResponse) {
+    option (jidoka.v1.access) = ACCESS_ADMIN;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
+  }
+
   // RemoveProject disconnects a repository that was added in the web app. It
   // fails with FAILED_PRECONDITION for one that config.yaml lists, which only
-  // config.yaml can remove, and with NOT_FOUND for one that is not connected.
+  // config.yaml can remove, and for one that is another project's home
+  // repository, and with NOT_FOUND for one that is not connected.
   rpc RemoveProject(RemoveProjectRequest) returns (RemoveProjectResponse) {
     option (jidoka.v1.access) = ACCESS_ADMIN;
     option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
@@ -153,6 +165,9 @@ message Project {
   // past it waits in the queue until one of them stops. It is unset when any
   // number may.
   optional int32 max_running_jobs = 5;
+  // home is the project's home repository, which holds the instructions, skills
+  // and docs several projects share. It is empty when the project has none.
+  string home = 6;
 }
 
 // AddProjectRequest names the repository to connect.
@@ -179,6 +194,22 @@ message SetProjectCapRequest {
 
 // SetProjectCapResponse is the setup after the cap was set.
 message SetProjectCapResponse {
+  // setup is the checklist and the repositories as they are now.
+  Setup setup = 1;
+}
+
+// SetProjectHomeRequest names a project added in the web app and its home
+// repository.
+message SetProjectHomeRequest {
+  // repository is the repository's name, as GetSetup reports it.
+  string repository = 1;
+  // home is the home repository's name, which is another project. Empty clears
+  // it.
+  string home = 2;
+}
+
+// SetProjectHomeResponse is the setup after the home repository was set.
+message SetProjectHomeResponse {
   // setup is the checklist and the repositories as they are now.
   Setup setup = 1;
 }

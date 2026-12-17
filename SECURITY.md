@@ -34,7 +34,7 @@ protect something, it says so.
 
 **Nobody reads more in Jidoka than on the forge.** A person sees only what is of the repositories
 their own linked account may read
-([ADR 0026](docs/adr/0026-the-forge-decides-who-may-read-a-repositorys-jobs.md)):
+([ADR 0027](docs/adr/0027-the-forge-decides-who-may-read-a-repositorys-jobs.md)):
 
 - The rest is left out of lists, counts and insights, and asking for one of its jobs or runs answers
   that there is none. The web app, the API, MCP and live updates all go by this. A team member's API

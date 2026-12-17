@@ -55,7 +55,7 @@ func TestAReloadNamesEachProjectCapItChanges(t *testing.T) {
 		"projects.owner/b.max_running_jobs: 2 -> 3",
 		"projects.owner/d.max_running_jobs: none -> 1",
 	}
-	if got := diffProjectCaps(before, after); !slices.Equal(got, want) {
+	if got := diffProjects(before, after); !slices.Equal(got, want) {
 		t.Fatalf("changes = %q, want %q", got, want)
 	}
 }

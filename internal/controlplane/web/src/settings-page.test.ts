@@ -731,6 +731,58 @@ test("Settings: Projects shows each project's cap, an admin sets and clears the 
   expect(api.calls(SetupService.method.getSetup).length, "each answer is the new setup, so the page does not ask again").toBe(1);
 });
 
+test("Settings: Projects shows each project's home repository, and an admin sets and clears the one of a project added in the web app", async () => {
+  const session: Session = { signedIn: true };
+  const projects: c.Friendly<typeof c.ProjectSchema>[] = [
+    { repository: "owner/home", source: c.ProjectSource.CONFIG },
+    { repository: "owner/api", source: c.ProjectSource.CONFIG, home: "owner/home" },
+    { repository: "owner/docs", source: c.ProjectSource.CONFIG },
+    { repository: "owner/web", source: c.ProjectSource.APP, addedBy: "alice" },
+  ];
+  let refuse = true;
+  const setup = () => c.setupPage({ ready: true, checks: [check("Projects", true)], projects: projects.map(project => ({ ...project })) });
+  const api = appApi(session)
+    .on(SetupService.method.getSetup, () => ({ setup: setup() }))
+    .on(SetupService.method.setProjectHome, ({ home }) => {
+      if (refuse) {
+        refuse = false;
+        return connectFailure("invalid_argument", "the home repository of owner/web, owner/home, is not a project");
+      }
+      projects[3] = { ...projects[3], home };
+      return { setup: setup() };
+    });
+  await openApp("#/settings/projects");
+  await eventually(() => expect(queryAll("[data-project]").length).toBe(4));
+
+  const name = (repository: string) => query(`[data-project="${repository}"] td`).textContent;
+  const field = () => query<HTMLSelectElement>('select[aria-label="Home repository for owner/web"]');
+  const save = () => document.querySelector<HTMLButtonElement>('button[aria-label="Save home repository for owner/web"]');
+  expect(name("owner/home")).toMatch(/Home repository of 1 project$/);
+  expect(name("owner/api")).toMatch(/Home repository: owner\/home$/);
+  expect(name("owner/docs")).not.toMatch(/Home repository/);
+  expect([...field().options].map(option => option.value), "a project that has a home repository cannot be one").toStrictEqual(["", "owner/home", "owner/docs"]);
+  expect(save(), "nothing to save yet").toBe(null);
+
+  await setValue(field(), "owner/home");
+  await click(save()!);
+  await eventually(() => expect(query('[role="alert"]').textContent).toMatch(/is not a project/));
+  expect(field().value, "a refused choice stays, to try again").toBe("owner/home");
+
+  await click(save()!);
+  await eventually(() => expect(name("owner/home")).toMatch(/Home repository of 2 projects$/));
+  expect(save()).toBe(null);
+  expect(field().value).toBe("owner/home");
+
+  await setValue(field(), "");
+  await click(save()!);
+  await eventually(() => expect(name("owner/home")).toMatch(/Home repository of 1 project$/));
+  expect(api.calls(SetupService.method.setProjectHome).map(call => call.wire)).toStrictEqual([
+    { repository: "owner/web", home: "owner/home" },
+    { repository: "owner/web", home: "owner/home" },
+    { repository: "owner/web" },
+  ]);
+});
+
 test("Settings surfaces linear.projects, github_issues and reload copy", async () => {
   const session: Session = { signedIn: true };
   let linearMode = "projects_only";

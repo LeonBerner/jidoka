@@ -117,7 +117,8 @@
             },
             {
               "repository": "acme/web",
-              "source": "PROJECT_SOURCE_CONFIG"
+              "source": "PROJECT_SOURCE_CONFIG",
+              "home": "acme/api"
             },
             {
               "repository": "acme/docs",

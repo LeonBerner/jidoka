@@ -80,6 +80,7 @@ github:
 # projects:
 #   owner/name:
 #     max_running_jobs: 2
+#     home: owner/home
 
 # notify:
 #   webhook: https://hooks.slack.com/services/...
@@ -117,10 +118,37 @@ github:
 | `github.app.private_key_file` | The app's private key file. Keep it out of git |
 | `github_issues.*` | Start jobs from labelled GitHub issues. Off unless the section is set. See [GitHub Issues](github-issues.md#2-add-the-github_issues-section) for every key |
 | `forges` | Code hosts besides GitHub, such as a Forgejo server: `host`, `kind: forgejo`, `handle`, `repositories`, optional `review_bots` and `api_url`, and `token_env`, the environment variable holding the bot's token. An optional `issues` block starts jobs from labelled issues, with keys like those of `github_issues`. See [Forgejo](forgejo.md) |
-| `projects` | Settings of the repositories listed above, by name. `max_running_jobs` caps how many of a project's jobs run at once, so a burst of work for one project cannot take every runner slot. A job past the cap stays queued, and a runner takes it when one of the project's jobs stops; nothing is cancelled or refused. A job holds its place from when a runner takes its run until it stops working or waiting at a gate, so its retries, its resume after a gate and its merge gate run never wait for one. The job page and its preview on Jobs say when a job waits for its project's cap. No value means no cap. A repository added on Settings → Projects takes its cap there. Applies on reload |
+| `projects` | Settings of the repositories listed above, by name. `max_running_jobs` caps how many of a project's jobs run at once, so a burst of work for one project cannot take every runner slot. A job past the cap stays queued, and a runner takes it when one of the project's jobs stops; nothing is cancelled or refused. A job holds its place from when a runner takes its run until it stops working or waiting at a gate, so its retries, its resume after a gate and its merge gate run never wait for one. The job page and its preview on Jobs say when a job waits for its project's cap. No value means no cap. `home` names the project's [home repository](#home-repositories). A repository added on Settings → Projects takes both there. Applies on reload |
 | `linear.*` | Start jobs from Linear issues. Off unless `linear.projects` or `linear.teams` is set. See [Linear](linear.md) |
 | `notify.webhook` | Optional HTTP or HTTPS URL (overridden by `NOTIFY_WEBHOOK_URL`) that gets one JSON `POST` when a job pauses at an approval gate (`waiting`), needs a person on a pull request, or fails. Sends a Slack-compatible `text` field, with `&`, `<` and `>` escaped so a title cannot mention a channel or make a link, plus `job_id`, `title`, `repo`, `state`, `created_by`, and `url` (when `server.public_url` is set). Gate alerts include the pipeline's static `gate.message` and job URL; `gate.details`, prompts, and agent output are never sent |
 | `telemetry.otlp_endpoint` | Off when empty. The base URL of an OTLP/HTTP collector, such as `http://localhost:4318`, which turns each job into one [OpenTelemetry trace](#job-traces). Needs a restart |
+
+### Home repositories
+
+A home repository holds the instructions, skills and docs that several projects share. Name it for
+each project that uses it:
+
+```yaml
+github:
+  repositories: [acme/home, acme/storefront, acme/payments-api]
+projects:
+  acme/storefront:
+    home: acme/home
+  acme/payments-api:
+    home: acme/home
+```
+
+- The home repository is a project itself. One that `config.yaml` names must be listed in
+  `github.repositories` or a forge's `repositories`, even when it was also added in the web app.
+- A project has at most one, and a home repository has none itself.
+- For a project added in the web app, an admin chooses it on Settings → Projects. It can be any
+  other project that has none itself.
+- A project cannot be removed in Settings while another names it.
+- The control plane refuses to start, or to reload, when `config.yaml` breaks one of these rules,
+  or no longer lists a repository that a project in Settings names.
+
+For now Jidoka only records the setting: jobs do not read the home repository yet
+([ADR 0026](adr/0026-one-repository-per-job-and-a-home-repository.md)).
 
 ### Reloading without a restart
 

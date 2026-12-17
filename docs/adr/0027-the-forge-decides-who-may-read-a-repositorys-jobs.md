@@ -1,4 +1,4 @@
-# 0026: The forge decides who may read a repository's jobs
+# 0027: The forge decides who may read a repository's jobs
 
 *   **Status:** Accepted
 *   **Date:** 2026-12-17

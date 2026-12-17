@@ -1,6 +1,6 @@
 # 0014: Pipelines stay a straight list of steps
 
-*   **Status:** Accepted
+*   **Status:** Accepted, amended by [0026](0026-one-repository-per-job-and-a-home-repository.md)
 *   **Date:** 2026-12-08
 *   **Epic:** [#67](https://github.com/LeonBerner/jidoka/issues/67), issue [#93](https://github.com/LeonBerner/jidoka/issues/93)
 
