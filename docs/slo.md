@@ -52,21 +52,34 @@ the `load-report` artifact. Start it by hand with other numbers from the Actions
 
 ## Where Jidoka stands
 
-Measured on an Apple Silicon Mac against PostgreSQL 16 in Docker, with a one-minute hold, or 10 s for the smallest size.
+Measured by the [Load workflow](../.github/workflows/load.yml) on a GitHub-hosted `ubuntu-24.04`
+runner, as described above: 1,000 runs on 50 runners of 20 slots, three API replicas, a one-minute
+hold and PostgreSQL 16 in a service container.
 
-| Runs at once | Runners × slots | Claim p95 | Delivery p95 | Peak running | Jobs a day |
+| Run | Commit | Claim p95 | Delivery p50 | Delivery p95 | Jobs a day |
 | --- | --- | --- | --- | --- | --- |
-| 50 (2 runs) | 5 × 10 | 0.10 s, 0.08 s | 1.0 s, 1.0 s | 50 | 363,000 to 366,000 |
-| 300 (2 runs) | 15 × 20 | 0.05 s, 0.37 s | 1.0 s, 1.0 s | 300 | 398,000 to 404,000 |
-| 1,000 (2 runs) | 50 × 20 | 0.09 s, 0.08 s | 1.3 s, 1.4 s | 1,000 | 1,124,000 to 1,140,000 |
+| _after the fix below: pending_ | | | | | |
 
-Every objective holds at every size. Every run lasts its whole hold, so these figures show how fast
-the plane moves a burst, not a day of steady work. 10,000 jobs a day is one job every 8.6 s.
+Every run lasts its whole hold, so these figures show how fast the plane
+moves a burst, not a day of steady work. 10,000 jobs a day is one job every 8.6 s.
+
+Before [#270](https://github.com/LeonBerner/jidoka/issues/270), the nightly run missed the
+delivery objective every night it ran, from 2026-12-09 to 2026-12-17: delivery p95 was 3.7 s to
+14.7 s, while claim p95 stayed between 0.2 s and 1.4 s. The figures this page gave then, 1.3 s and
+1.4 s, came from an Apple Silicon Mac, which is several times faster than the hosted runner.
+Timing each hop of an event on two cores of that Mac, to match the hosted runner, put almost all
+of the delay between the runner sending a batch of events and the control plane reading it, 7 to
+8 s at p95; every hop after it, the `NOTIFY` to the other replicas included, took under 0.3 s. A
+runner's stream read the runner's messages in the same loop that looked for a run to give it,
+after each change to any job. While 1,000 jobs were being created, the loop looked without a
+break, and the events of runs already going waited behind it. A stream now hands out runs and
+Cancels from a loop of its own. On the same two cores, delivery p95 went from 8.5 s and 9.3 s to
+1.5 s, and the batch waits under 30 ms.
 
 A claim locks the first job of a page of queued runs that no other claim holds (`FOR UPDATE SKIP
 LOCKED`), so runners that claim at once take different runs instead of waiting on one job's row
 ([#180](https://github.com/LeonBerner/jidoka/issues/180)). Before that, the 1,000-run case had a
-claim p95 of 26 s on the same machine.
+claim p95 of 26 s on an Apple Silicon Mac.
 
 Before [#181](https://github.com/LeonBerner/jidoka/issues/181), every runner's stream and every
 watched job's stream was reset about 30 s after its last message, in the middle of the hold. The
