@@ -1,6 +1,6 @@
 # Merge Policy
 
-Code quality has already been checked by the review step, and CI checks run before merge.
+Do not assume a review step checked the code: only some pipelines have one. CI checks run before merge.
 Judge strictly on **blast radius and reversibility**: avoid review theater — if a change is scoped to the requested task, passes tests, and can be undone cleanly with a single `git revert`, approve it.
 
 Auto-merge (`decision: "approve"`, `risk: "low"`) normal, reversible engineering work:

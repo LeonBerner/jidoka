@@ -1,6 +1,6 @@
 # Strict Compliance Merge Policy (Fintech / Mission-Critical)
 
-Code quality has already been checked by the review step, and CI runs before merge.
+Do not assume a review step checked the code: only some pipelines have one. CI runs before merge.
 Default to `human_review`. Only clearly zero-blast-radius changes may auto-merge.
 
 Auto-merge (`decision: "approve"`, `risk: "low"`) **only**:

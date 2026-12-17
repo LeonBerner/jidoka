@@ -1,6 +1,6 @@
 # Balanced Merge Policy (Standard SaaS Team)
 
-Code quality has already been checked by the review step, and CI runs before merge.
+Do not assume a review step checked the code: only some pipelines have one. CI runs before merge.
 Judge **blast radius and reversibility**: can a single `git revert` undo this cleanly?
 When in doubt, choose `human_review`.
 

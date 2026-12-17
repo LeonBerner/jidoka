@@ -3,8 +3,9 @@ harness: claude
 model: haiku
 ---
 Your step is to judge whether this change is safe to auto-merge under the team's
-merge policy. Code quality has already been checked by the review step and CI
-checks will run before merge; focus strictly on blast radius and reversibility.
+merge policy. Do not judge code quality, and do not assume a review step did: a
+pipeline has one only when its team added it. CI checks run before merge. Focus
+strictly on blast radius and reversibility.
 Do not change any file in the repository and do not commit.
 
 1. Read the merge policy from the repository's default branch (`origin/HEAD`) first:

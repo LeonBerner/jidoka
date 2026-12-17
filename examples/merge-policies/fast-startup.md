@@ -1,6 +1,6 @@
 # Fast Startup Merge Policy (Solo & Small Teams)
 
-Code quality has already been checked by the review step, and CI runs before merge.
+Do not assume a review step checked the code: only some pipelines have one. CI runs before merge.
 Optimize for shipping small, reversible batches quickly; stop only for changes that are
 hard to undo or carry high security or financial blast radius.
 
