@@ -43,7 +43,8 @@ there is nothing to push, so never push here.
    - **Review:** include this section only if `review.json` exists in the
      control directory; omit it completely otherwise. When present, state the
      verdict and summary from `review.json`, and if `first-review.json` also
-     exists, list each of its findings and whether it was addressed.
+     exists, list each of its findings and whether it was addressed, or the
+     reason it was not.
    - **Assumptions:** each line of assumptions.md, if there is one.
    End the body there. `jidoka pr open` adds the line that links and closes
    the job's issue (`Closes #12`, or `Fixes ENG-123` for Linear), then the

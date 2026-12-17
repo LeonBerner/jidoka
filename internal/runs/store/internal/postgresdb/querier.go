@@ -59,6 +59,7 @@ type Querier interface {
 	ListExpiredRuns(ctx context.Context, arg ListExpiredRunsParams) ([]ListExpiredRunsRow, error)
 	// The job IDs are a JSON array. A run that measured no change is left out.
 	ListJobChanges(ctx context.Context, jobIds string) ([]ListJobChangesRow, error)
+	ListJobReviews(ctx context.Context, jobID string) ([]sql.NullString, error)
 	ListJobRunStages(ctx context.Context, jobID string) ([]ListJobRunStagesRow, error)
 	ListJobRuns(ctx context.Context, jobID string) ([]ListJobRunsRow, error)
 	// The job IDs are a JSON array. The cost means nothing when no run reported one.

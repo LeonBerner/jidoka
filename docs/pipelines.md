@@ -36,7 +36,8 @@ so `review.json` is enforced — without duplicating any scripts or agent prompt
 only what its own [merge gate run](factory.md#merge-gate-and-policy) wrote, so the recipe adds
 `final-review` after `publish` and starts the merge gate run there with
 `merge_gate_run: final-review`. The review that lets the pull request merge judges its head, in
-a fresh workspace.
+a fresh workspace. It is told what the [earlier reviews](factory.md#repeat-reviews) found, and
+checks it.
 
 To review with Google Antigravity instead of Codex, change the `review` step to
 `harness: agy` and `model: gemini-4-neon-high`. See

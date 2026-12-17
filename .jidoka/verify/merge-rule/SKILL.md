@@ -17,7 +17,7 @@ covers:
   - internal/engine/pulls.go
   - internal/factory/merge.go
   - internal/jobs/decide.go#outcome
-sync_commit: 83b1fef2c4d162facf1f4d872f61f576988471ee
+sync_commit: 94e2660c1dba1db2891b95e044031bbebbd671f3
 ---
 
 # Merge rule
@@ -48,7 +48,9 @@ actors to model. A search that calls the real functions cannot drift from them.
   (`Job.Shipping`) only for the merge gate run's hand-off. It ignores a hand-off from PR Steward's
   fix run, and from the run that opened the pull request in every pipeline, even one whose merge
   step has no merge gate run. Only the merge gate run carries the merge step (`runPart`). A
-  hand-off that names another head than the run was given, or none, is held. Harm if broken: a
+  hand-off that names another head than the run was given, or none, is held. The reviews a run
+  reports (`Completion.Reviews`) are kept for later runs to read and play no part in a hand-off.
+  Harm if broken: a
   run whose agents could change the files the merge step reads decides what merges.
 - **PR Steward never overwrites a commit a person pushed.** A look offers PR Steward a fix run
   (`Look.Steward`) only while the pull request's head is one Jidoka may merge: the head the merge

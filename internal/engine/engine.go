@@ -367,6 +367,9 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 	if err != nil {
 		return nil, e.refuse(ctx, claim.Run.ID, "Jidoka could not read the lessons this pass starts from.")
 	}
+	if files, err = e.withReviewHistory(ctx, files, claim.Job.ID); err != nil {
+		return nil, e.refuse(ctx, claim.Run.ID, "Jidoka could not read the job's earlier reviews.")
+	}
 	issue, err := e.Store.IssueRef(ctx, claim.Job)
 	if err != nil {
 		return nil, e.refuse(ctx, claim.Run.ID, "Jidoka could not read the issue this job works on.")
@@ -450,6 +453,9 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 		if err := completion.Route.Validate(); err != nil {
 			return fmt.Errorf("%w: %v", ErrInvalidCompletion, err)
 		}
+	}
+	if err := runnerv1.ValidateReviews(completion.Reviews); err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalidCompletion, err)
 	}
 	if completion.Holdout != nil {
 		if err := completion.Holdout.Validate(); err != nil {
@@ -597,7 +603,7 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 		}
 	}
 	ended.StepTriggers, ended.MergeTriggers = len(stepTriggers) > 0, len(onMergeTriggers) > 0
-	_, moved, err := e.Store.CompleteRun(ctx, runstore.Completion{RunID: runID, Status: runStatus, Report: runReport, Tokens: completion.Tokens, Cost: completion.Cost, Stages: completion.Stages, Patch: completion.Patch, FailedStep: failedStep, Checkpoint: completion.Checkpoint, Change: completion.Change, Route: completion.Route, Holdout: completion.Holdout}, ended, stepTriggers, onMergeTriggers)
+	_, moved, err := e.Store.CompleteRun(ctx, runstore.Completion{RunID: runID, Status: runStatus, Report: runReport, Tokens: completion.Tokens, Cost: completion.Cost, Stages: completion.Stages, Patch: completion.Patch, FailedStep: failedStep, Checkpoint: completion.Checkpoint, Change: completion.Change, Route: completion.Route, Reviews: completion.Reviews, Holdout: completion.Holdout}, ended, stepTriggers, onMergeTriggers)
 	if moved {
 		e.changed(loadedJob.ID)
 	}

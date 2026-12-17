@@ -388,6 +388,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 	}
 	restored := false
 	var handedOver *runnerv1.Ship
+	reviews := reviewLog{workspace: workspace}
 	deadline := time.Now().Add(time.Duration(request.TimeoutMillis) * time.Millisecond)
 	for index, step := range request.Steps {
 		if resumeIdx >= 0 && index < resumeIdx && index != checkoutIdx {
@@ -402,6 +403,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 				break
 			}
 			restored = true
+			reviews.restored()
 		}
 		if step.Gate != nil {
 			entry := &results[index]
@@ -516,6 +518,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 		entry.StartedAt = startedAt
 		entry.DurationMillis = result.DurationMillis
 		stepUsage(workspace.Control, entry)
+		reviews.stepEnded(step.Name)
 		if result.State != StateSucceeded {
 			output.State = result.State
 			output.FailedStep = step.Name
@@ -559,6 +562,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 				break
 			}
 			restored = true
+			reviews.restored()
 		}
 	}
 	if output.State == StateSucceeded && output.Report == nil {
@@ -579,7 +583,9 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 		output.Ship = handedOver
 		output.LessonGroups, _ = readControlFile(workspace.Control, runnerv1.LessonGroupsFile)
 	}
-	maskResult(&output, append(secrets, workspace.secretValues()...))
+	secrets = append(secrets, workspace.secretValues()...)
+	output.Reviews = reviews.report(secrets)
+	maskResult(&output, secrets)
 	return output
 }
 
@@ -600,7 +606,8 @@ func (w Workspace) secretValues() []string {
 // maskResult masks secrets in what a run reports to people: its error, each
 // step's error, its summary, its gate details, a lessons pass's groups, what
 // its agent wrote in its route, its held-out tests' command and output and why
-// its push was held.
+// its push was held. Its reviews come masked from reviewLog.report, which cuts
+// them too.
 func maskResult(result *RunResult, secrets []string) {
 	result.Error = runnerv1.MaskSecrets(result.Error, secrets...)
 	result.GateDetails = runnerv1.MaskSecrets(result.GateDetails, secrets...)

@@ -139,6 +139,33 @@ func TestMergeSaysWhyAPullRequestStaysOpenAndStillHandsItOver(t *testing.T) {
 	}
 }
 
+// Earlier reviews are told to the reviewer. They never stand in for the review.
+func TestMergeReadsNoEarlierReview(t *testing.T) {
+	for review, want := range map[string]string{
+		"": ErrNoReview.Error(),
+		`{"verdict":"revision_needed","summary":"Not fixed."}`: "the review still asks for changes",
+	} {
+		directory := control(t, review)
+		if err := os.Mkdir(filepath.Join(directory, "prompts"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		for name, body := range map[string]string{
+			FirstReviewFile:            `{"verdict":"accepted","findings":[{"text":"x","addressed":true}]}`,
+			runnerv1.ReviewHistoryFile: `[{"step":"review","verdict":"accepted"}]`,
+		} {
+			if err := os.WriteFile(filepath.Join(directory, name), []byte(body), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := Merge(t.Context(), MergeOptions{Control: directory, Handoff: handoffIn(t, directory), Branch: "jidoka/j_1", AutoMerge: true, Forge: stepForge(forge.PROpen, ""), Repo: testRepo}); err != nil {
+			t.Fatal(err)
+		}
+		if request := handedOver(t, directory); request == nil || request.Hold != want {
+			t.Fatalf("handed over %+v, want it held because %s", request, want)
+		}
+	}
+}
+
 func TestMergeWithoutReviewNeedsTheFlag(t *testing.T) {
 	directory := control(t, "")
 	gh := stepForge(forge.PROpen, "")

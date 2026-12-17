@@ -30,8 +30,8 @@ A run's lifecycle, and the store that records each run and what it leaves behind
   trace builds its spans from them
   ([ADR 0011](../../docs/adr/0011-job-traces-from-the-outbox.md)), so a step's position is also
   the number in its span's ID.
-- The change, the route and the held-out tests a run reported are the run's, not a step's, and
-  NULL when it reported none. `ChangesByJob` gives each job the base of its oldest measured run,
+- The change, the route, the reviews and the held-out tests a run reported are the run's, not a
+  step's, and NULL when it reported none. `ChangesByJob` gives each job the base of its oldest measured run,
   where its work began, and the change of its newest.
 - Retention changes a finished run's data only through the methods in `retention.go`, which the
   jobs store calls with the jobs it protects. `CompactOutput` deletes output events, never a

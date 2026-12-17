@@ -33,6 +33,9 @@ uses it.
   which opens only a regular file within a size limit, and write and remove them through
   `writeControlFile` and `removeControlFile`, which follow no link a step left
   (`TestARestoredControlFileReplacesALinkAStepLeft`).
+- A run reports each review its steps left once, with the head it judged and the last marks on its
+  findings (`reviewLog` in `reviews.go`). It looks after every step, because a later step overwrites
+  `review.json` and moves the head, and it masks each text before it cuts it (`reviews_test.go`).
 - `usage.json` has its own bound, `maxUsageFile` (1 MiB), because an agent's 512 tool calls
   outgrow the 64 KiB of a control file (`TestAStepWithManyToolCallsKeepsItsUsage`).
 - A spool keeps only whole JSON lines whose sequence follows the last one it kept, within

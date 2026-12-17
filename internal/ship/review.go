@@ -9,23 +9,24 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-)
 
-const ReviewFile = "review.json"
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+)
 
 const (
-	Accepted            = "accepted"
-	RevisionNeeded      = "revision_needed"
-	HumanDecisionNeeded = "human_decision_needed"
+	ReviewFile = "review.json"
+	// FirstReviewFile is the review revise.sh set aside, with the reviser's
+	// marks, before it had the change reviewed again.
+	FirstReviewFile = "first-review.json"
 )
 
-type Finding struct {
-	File        string `json:"file"`
-	Line        int    `json:"line"`
-	Unambiguous bool   `json:"unambiguous"`
-	Text        string `json:"text"`
-	Addressed   bool   `json:"addressed"`
-}
+const (
+	Accepted            = runnerv1.ReviewAccepted
+	RevisionNeeded      = runnerv1.ReviewRevisionNeeded
+	HumanDecisionNeeded = runnerv1.ReviewHumanDecisionNeeded
+)
+
+type Finding = runnerv1.ReviewFinding
 
 type Review struct {
 	Verdict  string    `json:"verdict"`
@@ -36,14 +37,18 @@ type Review struct {
 var ErrNoReview = errors.New("the review step wrote no review.json")
 
 func ReadReview(control string) (Review, error) {
-	var review Review
 	body, err := os.ReadFile(filepath.Join(control, ReviewFile))
 	if errors.Is(err, os.ErrNotExist) {
-		return review, ErrNoReview
+		return Review{}, ErrNoReview
 	}
 	if err != nil {
-		return review, err
+		return Review{}, err
 	}
+	return ParseReview(body)
+}
+
+func ParseReview(body []byte) (Review, error) {
+	var review Review
 	if err := json.Unmarshal(body, &review); err != nil {
 		return review, fmt.Errorf("review.json is not valid JSON: %w", err)
 	}

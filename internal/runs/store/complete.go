@@ -30,6 +30,8 @@ type Completion struct {
 	Change *runnerv1.Change
 	// Route is the route.json the run's agent left, or nil when it left none.
 	Route *runnerv1.Route
+	// Reviews are the reviews the run's steps left, oldest first.
+	Reviews []runnerv1.Review
 	// Holdout is the held-out tests an eval job's merge gate run ran, or nil.
 	Holdout *runnerv1.Holdout
 }
@@ -96,6 +98,13 @@ func (s *Store) Finish(ctx context.Context, tx *sql.Tx, c Completion, now time.T
 			return err
 		}
 		params.Route = sql.NullString{String: string(body), Valid: true}
+	}
+	if len(c.Reviews) > 0 {
+		body, err := json.Marshal(c.Reviews)
+		if err != nil {
+			return err
+		}
+		params.Reviews = sql.NullString{String: string(body), Valid: true}
 	}
 	if c.Holdout != nil {
 		body, err := json.Marshal(c.Holdout)

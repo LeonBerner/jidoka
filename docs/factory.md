@@ -626,8 +626,8 @@ The shipped agents:
 | --- | --- |
 | `implement` | Read the [router](#skills), follow the playbook for the kind of work, run the repository's own checks, read its own diff, and commit. It writes `route.json`: the playbook, why it fit, the principles that changed a decision and the checks it ran. Never push, open a pull request or merge |
 | `fix-checks` | Fix the [repository checks](#repository-checks) that failed, from their output in `checks.json`, and commit. `scripts/check.sh` runs it at most once, and only when a check failed, then runs the checks again |
-| `review` | Shipped for opt-in review pipelines (such as `cross-model-review.yaml`): review the branch in the router's review mode without changing it, run the checks, and write `review.json`: a verdict of `accepted`, `revision_needed` or `human_decision_needed`, and findings marked unambiguous or not |
-| `revise` | Shipped for opt-in review pipelines: fix the unambiguous findings and mark them addressed. `scripts/revise.sh` runs it only when the verdict is `revision_needed`, then runs `review` again |
+| `review` | Shipped for opt-in review pipelines (such as `cross-model-review.yaml`): review the branch in the router's review mode without changing it, run the checks, and write `review.json`: a verdict of `accepted`, `revision_needed` or `human_decision_needed`, and findings marked unambiguous or not. A repeat review checks what [earlier reviews](#repeat-reviews) found |
+| `revise` | Shipped for opt-in review pipelines: fix the unambiguous findings and mark them addressed, or give a reason for each one left. `scripts/revise.sh` runs it only when the verdict is `revision_needed`, then runs `review` again |
 | `publish` | Open one ready pull request with `jidoka pr open`, titled in the form the repository asks for (such as a Conventional Commit, read from its contributing guides, title checks and recent commit subjects), with a summary, testing, optional review (only when `review.json` exists), and assumptions. `jidoka pr open` adds the screenshots and the route from `route.json` after them. It never pushes or merges. `scripts/publish.sh` pushes the branch first with `jidoka push`, and runs it only when the branch has commits |
 | `merge-gate` | Judge the final diff against `.jidoka/merge-policy.md` from `origin/HEAD` (or `prompts/merge-policy.md`), without changing files or forge credentials, and write `merge-gate.json` (`approve` + `low` risk, or `human_review`). `scripts/merge-gate.sh` skips branches with no commits or unaccepted reviews |
 
@@ -793,6 +793,25 @@ and only that verdict counts. When the first review accepted the change, no revi
 runs.
 
 `jidoka verdict` prints the verdict, for scripts like these. `jidoka gate` validates and prints `merge-gate.json`.
+
+#### Repeat reviews
+
+A review is told what the reviews before it found and what was done about it, so it checks the
+fixes and does not raise a settled finding again in other words:
+
+- **In the same run:** `first-review.json`, with each finding marked `"addressed": true` or given the
+  reviser's `reason` for leaving it.
+- **From earlier runs of the job:** `prompts/review-history.json`, in every run once a run before it
+  reported a review, the merge gate run included. It holds the newest 16 reviews at most, oldest
+  first, and at most 64 KiB in all. Each has the `step` that left it, the `head` it judged, its
+  `verdict`, `summary` and `findings`. `findings_dropped` counts the findings that did not fit. Each
+  text keeps at most 2 KiB, with the secrets Jidoka knows masked.
+
+Both are claims for the review to check, not facts: an agent wrote them. The merge still reads only the
+`review.json` its own merge gate run wrote ([ADR 0025](adr/0025-a-review-is-told-what-earlier-reviews-found.md)).
+
+To use this in a factory you have changed, take the new `agents/review.md` and `agents/revise.md`. A
+review step of your own needs only to write `review.json`.
 
 ### Merge gate and policy
 
@@ -1269,6 +1288,8 @@ so a commit never picks them up. Each file must be a regular file of at most 64 
 | --- | --- |
 | `result.md` | When every step passes, its text is the job's result. Without it the result is "Every step passed." |
 | `route.json` | How an agent did its step: `playbook`, the file name of a playbook in `skills/core/playbooks`; `reason`, one sentence on why it fit; `principles`, file names from `skills/core/references/principles`; `checks`, the commands it ran; and `screens`, each screen the change touched with its `name` and the file names of its `light` and `dark` screenshots in `screenshots/`. `jidoka pr open` adds it to the pull request's body as a **Route** section, and the runner reports it when the run ends, so the job page shows it on the **Route** tab of the run's agent steps, without the screens. A file that breaks these rules, has another field, or names a playbook or principle Jidoka does not ship shows in the body as not valid, and the pull request still opens |
+| `review.json` | What a review step found: its `verdict`, a `summary` and its `findings`. The runner reads it after each step and reports each review when the run ends, for the [reviews of later runs](#repeat-reviews) |
+| `first-review.json` | The review `scripts/revise.sh` set aside, with what the reviser did about each finding |
 | `screenshots/` | The PNG screenshots `route.json` lists, at most 10 screens and 5 MiB a file, named like `jobs-board-light.png`. `jidoka pr open` force-pushes them, and nothing else, as one commit to the ref `refs/jidoka/screenshots/<job id>`, then shows them in a **Screenshots** section before the route, by their URL on the forge. A reader who can read the repository sees them. The commit message has `[skip ci]`. Screenshots that cannot be pushed show their reason in the section instead, and the pull request still opens. The ref is not a branch, so it stays out of the branch list and default clones, and nothing deletes it, so the images still show after the pull request merges |
 | `lessons-groups.json` | A [lessons pass](#lessons-from-corrections)'s groups: a JSON array, each entry the `lesson` it adds to or none, a one-line `statement`, its `change` (`rule`, `skill`, `check`, `sharpen` or `remove`), the IDs of its `evidence` and whether the factory has it `stated`. A run that succeeds reports it to the control plane |
 | `lessons-plan.md` | What `jidoka lessons plan` asks the lessons-write agent to change: each lesson, its kind, its folder and its evidence. It is there only when a lesson qualified |

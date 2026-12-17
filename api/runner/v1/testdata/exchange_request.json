@@ -149,6 +149,25 @@
           ],
           "invalid": "route.json has no reason"
         },
+        "reviews": [
+          {
+            "step": "review",
+            "head": "6666666666666666666666666666666666666666",
+            "verdict": "revision_needed",
+            "summary": "The lease is renewed too late.",
+            "findings": [
+              {
+                "file": "internal/runner/lease.go",
+                "line": 42,
+                "unambiguous": true,
+                "text": "Renew the lease before it expires.",
+                "addressed": true,
+                "reason": "The caller already renews it."
+              }
+            ],
+            "findings_dropped": 2
+          }
+        ],
         "holdout": {
           "pull_request": 7,
           "files": [
