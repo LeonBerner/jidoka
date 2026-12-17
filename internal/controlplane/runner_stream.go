@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"connectrpc.com/connect"
@@ -65,32 +66,26 @@ func (s *Server) connectRunner(ctx context.Context, stream *connect.BidiStream[r
 			}
 		}
 	}()
+	// Runs are handed out apart from the runner's messages. Each change to any
+	// job is a reason to look for a run, so under a burst of them the looks
+	// follow one another without a break, and the runner's events would wait.
+	runs := &runHandout{server: s, session: session, out: out, token: caller.token, readies: make(chan struct{}, 1), quit: make(chan struct{})}
+	handedOut := make(chan error, 1)
+	go func() { handedOut <- runs.serve(ctx, w) }()
+	// The handler must outlive every send on its stream. Closing quit lets a
+	// claim under way finish, so its run is still sent.
+	defer func() {
+		close(runs.quit)
+		if handedOut != nil {
+			<-handedOut
+		}
+	}()
 	// A completion can take the control plane a while, so each message is
 	// answered on its own and the stream goes on meanwhile, up to
 	// maxAnswering at once.
 	var answering sync.WaitGroup
 	defer answering.Wait()
 	answers := make(chan struct{}, maxAnswering)
-	readies := 0
-	assign := func() error {
-		for readies > 0 {
-			run, err := session.assign(ctx)
-			if err != nil {
-				fmt.Fprintf(s.log, "jidoka: could not give runner %s a run: %v\n", caller.name, err)
-				return nil
-			}
-			if run == nil {
-				return nil
-			}
-			if err := out.send(runnerv1.ControlMessage{Run: run}); err != nil {
-				return err
-			}
-			readies--
-		}
-		return nil
-	}
-	backstop := time.NewTicker(s.runnerBackstop)
-	defer backstop.Stop()
 	for {
 		select {
 		case <-ctx.Done():
@@ -102,6 +97,9 @@ func (s *Server) connectRunner(ctx context.Context, stream *connect.BidiStream[r
 				return nil
 			}
 			return err
+		case err := <-handedOut:
+			handedOut = nil
+			return err
 		case message := <-received:
 			if err := checkMessage(message); err != nil {
 				return err
@@ -110,10 +108,7 @@ func (s *Server) connectRunner(ctx context.Context, stream *connect.BidiStream[r
 			case message.Hello != nil:
 				return connect.NewError(connect.CodeInvalidArgument, errors.New("a stream has one hello, its first message"))
 			case message.Ready != nil:
-				readies++
-				if err := assign(); err != nil {
-					return err
-				}
+				runs.ready()
 			default:
 				select {
 				case answers <- struct{}{}:
@@ -127,33 +122,100 @@ func (s *Server) connectRunner(ctx context.Context, stream *connect.BidiStream[r
 					}
 				})
 			}
+		}
+	}
+}
+
+// runHandout sends a runner's stream a run for each Ready, and a Cancel for
+// each run it should stop.
+type runHandout struct {
+	server  *Server
+	session *runnerSession
+	out     *runnerStream
+	token   string
+	// waiting is how many Readies have no run yet. readies holds a signal once
+	// there is a new one.
+	waiting atomic.Int64
+	readies chan struct{}
+	quit    chan struct{}
+}
+
+// ready never blocks, so the stream goes on reading the runner's messages.
+func (h *runHandout) ready() {
+	h.waiting.Add(1)
+	select {
+	case h.readies <- struct{}{}:
+	default: // A signal is already waiting, and the look it starts sees this Ready too.
+	}
+}
+
+// serve returns nil once quit closes, and an error when the stream must end.
+func (h *runHandout) serve(ctx context.Context, w *watcher) error {
+	s, name := h.server, h.session.name
+	backstop := time.NewTicker(s.runnerBackstop)
+	defer backstop.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-h.quit:
+			return nil
+		case <-h.readies:
+			if err := h.assign(ctx); err != nil {
+				return err
+			}
 		case <-w.wake:
 			jobIDs := changedJobs(w.take())
 			if len(jobIDs) == 0 {
 				continue
 			}
-			if err := assign(); err != nil {
+			if err := h.assign(ctx); err != nil {
 				return err
 			}
-			for _, runID := range session.stopped(ctx, jobIDs) {
-				if err := out.send(runnerv1.ControlMessage{Cancel: &runnerv1.Cancel{RunID: runID}}); err != nil {
+			for _, runID := range h.session.stopped(ctx, jobIDs) {
+				if err := h.out.send(runnerv1.ControlMessage{Cancel: &runnerv1.Cancel{RunID: runID}}); err != nil {
 					return err
 				}
 			}
 		case <-backstop.C:
-			if err := s.stillRunner(ctx, caller.token); err != nil {
+			if err := s.stillRunner(ctx, h.token); err != nil {
 				return err
 			}
 			// Each look records the runner again, so a runner whose stream is
 			// open stays online, and comes back if it was removed meanwhile.
-			if err := s.fleet.RecordRunner(ctx, caller.name, session.hello); err != nil {
-				fmt.Fprintf(s.log, "jidoka: could not record runner %s: %v\n", caller.name, err)
+			if err := s.fleet.RecordRunner(ctx, name, h.session.hello); err != nil {
+				fmt.Fprintf(s.log, "jidoka: could not record runner %s: %v\n", name, err)
 			}
-			if err := assign(); err != nil {
+			if err := h.assign(ctx); err != nil {
 				return err
 			}
 		}
 	}
+}
+
+// assign sends runs until each Ready has one or no queued run is left that the
+// runner can take. It claims none once quit closes.
+func (h *runHandout) assign(ctx context.Context) error {
+	for h.waiting.Load() > 0 {
+		select {
+		case <-h.quit:
+			return nil
+		default:
+		}
+		run, err := h.session.assign(ctx)
+		if err != nil {
+			fmt.Fprintf(h.server.log, "jidoka: could not give runner %s a run: %v\n", h.session.name, err)
+			return nil
+		}
+		if run == nil {
+			return nil
+		}
+		if err := h.out.send(runnerv1.ControlMessage{Run: run}); err != nil {
+			return err
+		}
+		h.waiting.Add(-1)
+	}
+	return nil
 }
 
 // stillRunner checks again the token a stream was opened with, so a stream
