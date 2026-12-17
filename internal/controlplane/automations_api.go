@@ -70,8 +70,27 @@ func (s *Server) maySaveAutomation(ctx context.Context, automation *factory.Save
 	return s.access.Check(ctx, access.Request{ActsFor: actsFor, Repo: automation.Repo, Action: "save an automation that works", Target: automation.Name})
 }
 
+// checkAutomation checks that the caller may read the repository the automation
+// works in now. Whoever may not is told that there is no such automation. That is
+// enough to move it to another repository, as it is to delete it: Jidoka then does
+// less in the one it leaves.
+func (s *Server) checkAutomation(ctx context.Context, name, action string) error {
+	automation, err := s.schedule.Automation(ctx, name)
+	if err != nil {
+		return err
+	}
+	actsFor, err := s.actsFor(ctx)
+	if err != nil {
+		return err
+	}
+	return s.checkExisting(ctx, access.Request{ActsFor: actsFor, Repo: automation.Repo, Reads: true, Action: action, Target: name})
+}
+
 func (a automationAPI) UpdateAutomation(ctx context.Context, request *connect.Request[jidokav1.UpdateAutomationRequest]) (*connect.Response[jidokav1.UpdateAutomationResponse], error) {
 	s, msg := a.server, request.Msg
+	if err := s.checkAutomation(ctx, msg.Name, "change an automation"); err != nil {
+		return nil, automationError(err, msg.Name)
+	}
 	if s.schedule.HasFileAutomation(msg.Name) {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("automations defined in factory/automations/ cannot be edited here"))
 	}
@@ -96,11 +115,11 @@ func (a automationAPI) UpdateAutomation(ctx context.Context, request *connect.Re
 
 func (a automationAPI) DeleteAutomation(ctx context.Context, request *connect.Request[jidokav1.DeleteAutomationRequest]) (*connect.Response[jidokav1.DeleteAutomationResponse], error) {
 	s, name := a.server, request.Msg.GetName()
-	if s.schedule.HasFileAutomation(name) {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("automations defined in factory/automations/ cannot be deleted here"))
-	}
 	if _, err := s.automationMessage(ctx, name); err != nil {
 		return nil, automationError(err, name)
+	}
+	if s.schedule.HasFileAutomation(name) {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("automations defined in factory/automations/ cannot be deleted here"))
 	}
 	removed, err := s.factoryStore.DeleteAutomation(ctx, name)
 	if err != nil {
@@ -115,6 +134,9 @@ func (a automationAPI) DeleteAutomation(ctx context.Context, request *connect.Re
 
 func (a automationAPI) RunAutomation(ctx context.Context, request *connect.Request[jidokav1.RunAutomationRequest]) (*connect.Response[jidokav1.RunAutomationResponse], error) {
 	s, msg := a.server, request.Msg
+	if err := s.checkAutomation(ctx, msg.Name, "run an automation"); err != nil {
+		return nil, automationError(err, msg.Name)
+	}
 	overrides, err := s.runOverrides(ctx, msg)
 	if err != nil {
 		return nil, err
@@ -130,6 +152,9 @@ func (a automationAPI) RunAutomation(ctx context.Context, request *connect.Reque
 	}
 	if created {
 		s.auditAPI(ctx, request, "job.started", record.ID)
+	} else if _, err := s.readableJob(ctx, record.ID); err != nil {
+		// The job it still has may be in another repository.
+		return nil, err
 	}
 	job, err := s.jobFor(ctx, record)
 	if err != nil {

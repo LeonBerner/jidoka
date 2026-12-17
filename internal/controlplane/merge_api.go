@@ -11,7 +11,6 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/access"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
 )
@@ -47,11 +46,8 @@ func (a jobAPI) MergePullRequest(ctx context.Context, request *connect.Request[j
 // work as they do then. It keeps nothing between calls, so any api replica
 // answers it (ADR 0018).
 func (s *Server) mergePullRequest(ctx context.Context, id, by string, actsFor jobs.ActsFor) (jobstore.Job, error) {
-	job, err := s.store.Job(ctx, id)
+	job, err := s.writableJob(ctx, id, actsFor, "merge a pull request")
 	if err != nil {
-		return jobstore.Job{}, err
-	}
-	if err := s.access.Check(ctx, access.Request{ActsFor: actsFor, Repo: job.Repo, Action: "merge a pull request", Target: job.ID}); err != nil {
 		return jobstore.Job{}, err
 	}
 	head, err := s.judgedHead(ctx, job)

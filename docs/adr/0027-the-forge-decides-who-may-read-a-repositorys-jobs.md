@@ -30,6 +30,12 @@ are 14,400 calls an hour, and a GitHub installation token has 5,000.
   it does not compile or shows nothing.
 - **One job or run the caller may not read is `NOT_FOUND`**, as one that does not exist. With no answer
   to go by it is `UNAVAILABLE`, so a link does not look dead while the forge is down.
+- **A write to a job or an automation the caller may not read is refused in the same way**, before
+  anything that depends on its state. The audit log has the refusal, with the repository. Someone who may
+  read the repository is told why they may not write.
+- **Moving an automation needs read access to the repository it leaves**, and write access to the one it
+  is saved to. Jidoka does less in the one it leaves, as when the automation is deleted or a job
+  cancelled, which need read access too. Running an automation in another repository needs the same.
 - **Each RPC that shows something of a repository declares `FORGE_PERMISSION_READ`**, and a test calls
   each as a member who may read, who may not, who has no linked account, and about whom the forge does
   not answer. MCP runs the same procedures.

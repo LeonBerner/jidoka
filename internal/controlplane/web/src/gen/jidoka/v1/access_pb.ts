@@ -91,7 +91,8 @@ export enum ForgePermission {
   /**
    * FORGE_PERMISSION_WRITE needs an account with write access to the repository,
    * linked to the caller. It fails with PERMISSION_DENIED without one, and with
-   * UNAVAILABLE when the forge does not answer.
+   * UNAVAILABLE when the forge does not answer. A job or an automation whose
+   * repository the caller may not read fails as with FORGE_PERMISSION_READ.
    *
    * @generated from enum value: FORGE_PERMISSION_WRITE = 2;
    */

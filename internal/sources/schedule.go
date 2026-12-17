@@ -328,16 +328,25 @@ func (s *Schedule) create(ctx context.Context, automation factory.Automation, by
 // automation's last job is still active, RunNow returns that job. The bool
 // reports whether this call created one.
 func (s *Schedule) RunNow(ctx context.Context, name, by string, actsFor jobs.ActsFor, overrides RunOverrides) (jobstore.Job, bool, error) {
-	all, err := s.allAutomations(ctx)
+	automation, err := s.Automation(ctx, name)
 	if err != nil {
 		return jobstore.Job{}, false, err
 	}
+	return s.create(ctx, automation, by, actsFor, fmt.Sprintf("manual:%d", s.now().UnixNano()), overrides)
+}
+
+// Automation is the automation with that name, from a file or saved.
+func (s *Schedule) Automation(ctx context.Context, name string) (factory.Automation, error) {
+	all, err := s.allAutomations(ctx)
+	if err != nil {
+		return factory.Automation{}, err
+	}
 	for _, automation := range all {
 		if automation.Name == name {
-			return s.create(ctx, automation.Automation, by, actsFor, fmt.Sprintf("manual:%d", s.now().UnixNano()), overrides)
+			return automation.Automation, nil
 		}
 	}
-	return jobstore.Job{}, false, jobstore.ErrNotFound
+	return factory.Automation{}, jobstore.ErrNotFound
 }
 
 type LastJob struct {
