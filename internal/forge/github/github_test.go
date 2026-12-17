@@ -303,3 +303,20 @@ func TestUnmetRulesAreARequiredReviewAndRequiredChecks(t *testing.T) {
 		}
 	}
 }
+
+// ship leaves a pull request open when its diff cannot be read, unless the error
+// is transient. One over the limit must not be, or ship would ask for it forever.
+func TestPullDiffOverTheLimitIsAPermanentError(t *testing.T) {
+	github := fakegh.Install(t, "bot")
+	host := New(nil)
+	want := "diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1 +1 @@\n-a\n+b\n"
+	github.SetDiff(7, want)
+	if got, err := host.PullDiff(t.Context(), repo, 7); err != nil || got != want {
+		t.Fatalf("PullDiff = %q, %v", got, err)
+	}
+	github.SetDiff(7, strings.Repeat("+x\n", 3<<20))
+	got, err := host.PullDiff(t.Context(), repo, 7)
+	if got != "" || !forge.IsPermanent(err) || forge.IsTransient(err) || !strings.Contains(err.Error(), "exceeds 8 MiB") {
+		t.Fatalf("PullDiff of an oversized diff = %d bytes, %v", len(got), err)
+	}
+}

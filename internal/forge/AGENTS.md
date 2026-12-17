@@ -27,7 +27,9 @@ The port to the code hosts Jidoka works on, and its GitHub and Forgejo adapters.
 - `RepoRef.String` parses back to the same `RepoRef`: `owner/name` on github.com,
   `host/owner/name` elsewhere. Jobs, config and source keys store that form.
 - `Merge` merges only while the pull request's head is the head it was given. `PullDiff` returns
-  the whole diff or an error, never a truncated diff.
+  the whole diff or an error, never a truncated diff. Both adapters read at most 8 MiB, and a diff
+  over that leaves the pull request open for a person
+  (`TestPullDiffOverTheLimitIsAPermanentError`, `TestPullDiffReadsThePullRequestsDiffWhole`).
 - `Close` closes a pull request only while it is open and then deletes its branch, so a second
   call is no error. It never touches a merged pull request or a fork's branch (contract case
   `CloseClosesThePullRequestAndDeletesItsBranchOnce`).
