@@ -160,6 +160,9 @@ type PRSeen struct {
 	// OpenedAt is when it opened. Zero means the forge did not say.
 	OpenedAt time.Time
 	Reviews  *Reviews
+	// PeopleCommits counts the commits people added after the merge gate's
+	// verdict, when the pull request merged. Nil means nobody could tell.
+	PeopleCommits *int
 	// MergeTriggers says on_merge rules start linked jobs when it merged.
 	MergeTriggers bool
 }

@@ -170,6 +170,15 @@ func (e *Engine) checkPR(ctx context.Context, listed jobstore.Job) error {
 			return fmt.Errorf("job %s (%s): reviews: %w", listed.ID, listed.Repo, err)
 		}
 		update.Reviews = &reviews
+		if listed.MergeGateAt != nil {
+			count, err := e.peopleCommits(ctx, listed.Repo, pr.Number, *listed.MergeGateAt)
+			if err != nil {
+				// The merge is recorded all the same, and the verdict is not counted.
+				fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d: cannot tell whether a person changed it after the merge gate: %v\n", listed.ID, pr.Number, err)
+			} else {
+				update.PeopleCommits = &count
+			}
+		}
 	}
 	if state == jobs.PRMerged && listed.State != jobs.Cancelled {
 		update.Triggers = e.resolveOnMerge(ctx, e.currentFactory(), listed, pr.MergeSHA)
@@ -426,6 +435,37 @@ func (e *Engine) humanReviews(ctx context.Context, repository string, number int
 		reviews.Count++
 	}
 	return reviews, nil
+}
+
+// peopleCommits counts the commits people added to a pull request after since:
+// those of logins that may start jobs, as for a correction. A commit by anyone
+// else but a bot or Jidoka may be a person's too, so with no other to count it is
+// an error and not a guess.
+func (e *Engine) peopleCommits(ctx context.Context, repository string, number int, since time.Time) (int, error) {
+	host, repo, err := e.forges().Resolve(repository)
+	if err != nil {
+		return 0, err
+	}
+	commits, err := host.PullCommits(ctx, repo, number)
+	if err != nil {
+		return 0, err
+	}
+	may, jidoka := e.mayStartMemo(ctx), e.currentConfig().handle
+	count := 0
+	var unknown []string
+	for _, commit := range commits {
+		switch {
+		case !commit.At.After(since) || commit.Bot || commit.Login == jidoka:
+		case may(commit.Login):
+			count++
+		default:
+			unknown = append(unknown, commit.SHA)
+		}
+	}
+	if count == 0 && len(unknown) > 0 {
+		return 0, fmt.Errorf("nobody who may start jobs made commit %s", strings.Join(unknown, ", "))
+	}
+	return count, nil
 }
 
 func sameTime(a, b *time.Time) bool {

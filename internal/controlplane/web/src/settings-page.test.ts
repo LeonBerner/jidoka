@@ -800,15 +800,19 @@ test("Settings: Projects shows each project's auto-merge, and an admin turns it 
       }
       projects[2] = { ...projects[2], autoMerge };
       return { setup: setup() };
-    });
+    })
+    .on(c.InsightsService.method.getStats, ({ days }) => c.stats({ days, byRepository: [{ name: "owner/web", agreement: { agreed: 10, tooLoose: 1, tooStrict: 1 } }] }));
   await openApp("#/settings/projects");
   await eventually(() => expect(queryAll("[data-project]").length).toBe(3));
 
   const name = (repository: string) => query(`[data-project="${repository}"] td`).textContent;
   const toggle = () => query<HTMLInputElement>('input[role="switch"][aria-label="Auto-merge for owner/web"]');
   expect(queryAll('input[role="switch"]').length, "config.yaml's projects have nothing to switch").toBe(1);
-  expect(name("owner/api")).toMatch(/Auto-merge on\. Set in config\.yaml\.$/);
-  expect(name("owner/docs")).toMatch(/Auto-merge off \(observe mode\)\. Set in config\.yaml\.$/);
+  await eventually(() => expect(queryAll("[data-agreement]").length).toBe(3));
+  expect(name("owner/api")).toMatch(/Auto-merge on\. Set in config\.yaml\.No verdicts answered in 30 days$/);
+  expect(name("owner/docs")).toMatch(/Auto-merge off \(observe mode\)\. Set in config\.yaml\.No verdicts answered in 30 days$/);
+  expect(query('[data-project="owner/web"] [data-agreement]').textContent).toBe("Agreement 83%, 10 of 12 verdicts, 1 too loose");
+  expect(api.calls(c.InsightsService.method.getStats).map(call => call.request.days), "one read for every project").toStrictEqual([30]);
   expect(name("owner/web"), "a project starts in observe mode").toMatch(/Auto-merge off \(observe mode\)/);
   expect(toggle().checked).toBe(false);
 

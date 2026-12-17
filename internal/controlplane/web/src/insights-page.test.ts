@@ -5,7 +5,7 @@ import * as c from "./test-fixtures";
 import { mockApi } from "./test-api";
 import { buttonNamed, click, eventually, found, press, query, queryAll, render, setValue } from "./test-dom";
 
-const { InsightsService, UserRole } = c;
+const { InsightsService, SetupService, UserRole } = c;
 type StatsInit = NonNullable<Parameters<typeof c.stats>[0]>;
 
 // daily is a range's days, ending today on 2026-11-30, each with the runs that ended on it.
@@ -38,7 +38,12 @@ const sixty: StatsInit = {
 };
 
 function serve(statsFor: (days: number, repository: string) => StatsInit | Promise<StatsInit>) {
-  return mockApi().on(InsightsService.method.getStats, async ({ days, repository }) => c.stats({ days, repository, ...await statsFor(days, repository) }));
+  return mockApi()
+    .on(InsightsService.method.getStats, async ({ days, repository }) => c.stats({ days, repository, ...await statsFor(days, repository) }))
+    .on(SetupService.method.getSetup, () => c.getSetup({ ready: true, projects: [
+      { repository: "acme/api", source: c.ProjectSource.CONFIG, autoMerge: true },
+      { repository: "Acme/Web", source: c.ProjectSource.APP },
+    ] }));
 }
 
 const asked = (api: ReturnType<typeof serve>) => api.calls(InsightsService.method.getStats).map(call => [call.request.days, call.request.repository]);
@@ -169,6 +174,42 @@ test("each harness and model shows how often its steps passed, what a run spent 
   const meter = query("tbody tr [data-slot=meter]", table);
   expect(meter.title).toBe("801 steps passed, 99 failed");
   expect(query("[aria-hidden] span", meter).style.width).toBe("89%");
+});
+
+const judged: StatsInit = {
+  ...thirty,
+  byRepository: [
+    { name: "acme/web", agreement: { agreed: 10, tooLoose: 1, tooStrict: 1 } },
+    { name: "acme/docs" },
+    { name: "acme/api", agreement: { agreed: 40 } },
+  ],
+};
+const agreement = () => queryAll("[data-agreement]").map(row => queryAll("th, td", row).map(cell => cell.textContent));
+
+test("the merge gate panel shows each project's agreement with people, and whether it auto-merges", async () => {
+  serve(() => judged);
+  await showInsights();
+  await eventually(() => expect(queryAll('[data-agreement] a').length).toBe(2));
+
+  expect(agreement()).toStrictEqual([
+    ["acme/apiAuto-merge on", "100%40 of 40 verdicts", "0", "0"],
+    ["acme/docs", "None yet", "", ""],
+    ["acme/webObserve mode", "83%10 of 12 verdicts", "1", "1"],
+  ]);
+  expect(query('[data-agreement="acme/web"] a').getAttribute("href")).toBe("#/settings/projects");
+});
+
+test("a member sees the agreement, and the settings only an admin may read are not asked for", async () => {
+  const api = serve(() => judged);
+  await showInsights({ role: UserRole.MEMBER });
+  expect(agreement()[2]).toStrictEqual(["acme/web", "83%10 of 12 verdicts", "1", "1"]);
+  expect(api.calls(SetupService.method.getSetup).length).toBe(0);
+});
+
+test("the merge gate panel says so when no person has answered a verdict", async () => {
+  serve(() => ({ ...thirty, byRepository: [{ name: "acme/web" }] }));
+  await showInsights();
+  expect(query('[aria-labelledby="agreement-table"] [data-chart-empty]').textContent).toBe("No person has answered a merge gate verdict from the last 30 days");
 });
 
 test("picking a project reads its range and the wider one, and the filter keeps every project", async () => {

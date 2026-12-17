@@ -293,6 +293,12 @@ What a project is in while its `auto_merge` is off, as every project is at first
 rates each pull request and comments its verdict, and a person merges.
 _Avoid_: shadow mode, dry run, trial mode
 
+**Agreement**:
+How often the merge gate's verdict matched what a person did with the pull request it judged. It is
+**too loose** when the gate would have merged what the person changed or closed, and **too strict**
+when it held what the person merged as it was.
+_Avoid_: accuracy, precision, confidence
+
 **Merge gate**:
 The step that rates a pull request's risk against the merge policy and decides whether
 Jidoka may merge it without a person. It is not a gate: no person approves it.

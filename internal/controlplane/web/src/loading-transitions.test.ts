@@ -73,7 +73,7 @@ test("Insights holds its layout on a cold load, and keeps its numbers while a ne
   expect(document.querySelector("header [data-project-skeleton]"), "the project filter keeps its place").toBeTruthy();
   expect(document.querySelector("[data-refresh]"), "no updating mark on a cold load").toBe(null);
   expect(queryAll("[data-slot=stat] dt", found(busy())).map(label => label.textContent)).toStrictEqual(["Jobs finished", "Success rate", "Merged without a person", "Spend"]);
-  expect(queryAll("[data-slot=panel][aria-busy=true] h2", found(busy())).map(title => title.textContent)).toStrictEqual(["Runs per day", "Harness and model"]);
+  expect(queryAll("[data-slot=panel][aria-busy=true] h2", found(busy())).map(title => title.textContent)).toStrictEqual(["Runs per day", "Merge gate", "Harness and model"]);
 
   await eventually(() => expect(pending.length).toBe(2));
   expect(await answer(), "the range, and twice the range to compare with").toStrictEqual([[30, ""], [60, ""]]);

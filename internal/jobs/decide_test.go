@@ -62,6 +62,15 @@ var jobIn = []struct {
 		Retried:   Retries{ChecksFailed: 1},
 		UpdatedAt: t0,
 	}},
+	// The merge gate's verdicts below wait for what a person does with the pull request.
+	{"pr_ready (verdict allows)", Job{
+		State: PRReady, PRNumber: 7, PRState: PROpen, PRStateAt: at(t0), PROpenedAt: at(t0), Shipping: "watch-1",
+		MergeGateDecision: "approve", MergeGateRisk: "low", MergeGateReason: "small", MergeGateAt: at(t0), UpdatedAt: t0,
+	}},
+	{"pr_ready (verdict holds)", Job{
+		State: PRReady, PRNumber: 7, PRState: PROpen, PRStateAt: at(t0), PROpenedAt: at(t0), Shipping: "watch-1",
+		MergeGateDecision: "human_review", MergeGateRisk: "high", MergeGateReason: "migration", MergeGateAt: at(t0), UpdatedAt: t0,
+	}},
 	{"done", Job{State: Done, PRNumber: 7, PRState: PRMerged, PRStateAt: at(t0), PROpenedAt: at(t0), MergedAt: at(t0), UpdatedAt: t0}},
 	{"failed", Job{State: Failed, PRNumber: 7, PRState: PROpen, PRStateAt: at(t0), PROpenedAt: at(t0), UpdatedAt: t0}},
 	{"failed (push held)", Job{State: Failed, PushHeld: &PushHeld{Step: "publish", Findings: []string{"changes protected path go.mod"}}, UpdatedAt: t0}},
@@ -192,6 +201,12 @@ var events = []struct {
 	}},
 	{"pull request seen merged", func(j Job) Event {
 		return PRSeen{Listed: j.Generation(), Number: 7, State: PRMerged, At: now, Reviews: &Reviews{Count: 2}, MergeTriggers: true}
+	}},
+	{"pull request seen merged, with no person's commit", func(j Job) Event {
+		return PRSeen{Listed: j.Generation(), Number: 7, State: PRMerged, At: now, PeopleCommits: new(0)}
+	}},
+	{"pull request seen merged, with a person's commit", func(j Job) Event {
+		return PRSeen{Listed: j.Generation(), Number: 7, State: PRMerged, At: now, PeopleCommits: new(1)}
 	}},
 	{"pull request seen closed", func(j Job) Event {
 		return PRSeen{Listed: j.Generation(), Number: 7, State: PRClosed, At: now}
@@ -352,6 +367,11 @@ func TestAnEvalJobMovesAlikeAndReachesNothingOutside(t *testing.T) {
 				}
 			}
 			got.Shipping = want.Shipping
+			// Nor does its verdict wait for an answer, since no person gives one.
+			if in.job.MergeGateAt == nil && got.MergeGateAt != nil {
+				t.Errorf("%s | %s: an eval job's verdict waits for an answer", in.name, e.name)
+			}
+			got.MergeGateAt = want.MergeGateAt
 			if !reflect.DeepEqual(got, want) {
 				t.Errorf("%s | %s: eval job became %+v, job became %+v", in.name, e.name, got, want)
 			}

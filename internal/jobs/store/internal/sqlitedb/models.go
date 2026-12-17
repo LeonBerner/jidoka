@@ -81,6 +81,10 @@ type Job struct {
 	ReviewRetries       int64
 	ActsFor             string
 	GateHead            string
+	MergeGateAt         sql.NullString
+	GateAgreed          int64
+	GateTooLoose        int64
+	GateTooStrict       int64
 }
 
 type JobEntry struct {

@@ -5,6 +5,7 @@ tool: go
 command: just verify-jobs-decide
 covers:
   - internal/jobs/decide.go
+  - internal/jobs/agreement.go
   - internal/jobs/job.go
   - internal/jobs/events.go
   - internal/jobs/effects.go
@@ -16,7 +17,7 @@ sync_commit: 6e14c5cbb000ced8a8b2528af6a4cf7f2324d3b7
 
 `TestDecideHoldsOnEveryBoundedSequence` in `internal/jobs/search_test.go` searches every
 sequence of events a job can take, breadth first from a new job, and calls the real
-`jobs.Decide` at each step. It checks six properties on every step. Because it calls the code
+`jobs.Decide` at each step. It checks seven properties on every step. Because it calls the code
 it checks, a change to `Decide` that breaks a property fails here.
 
 ## Properties
@@ -62,14 +63,21 @@ it checks, a change to `Decide` that breaks a property fails here.
   review, and may not stop it. After that its findings leave the pull request for a person, so
   nothing waits to merge it. Harm if broken: one comment starts a run at every look, or a review
   bot and an agent answer each other forever.
+- **A verdict counts once, and only when a person answers it.** A merge gate verdict waits for an
+  answer (`Job.MergeGateAt`) only while the job still has it, and never on an eval job or one that
+  works or waits at a gate. An event adds at most one to `Job.Agreement`, only for a verdict that
+  waits, and then it waits no more. The end of a run, PR Steward, a review bot and a merge Jidoka
+  made never add one. Harm if broken: the agreement a person reads before turning auto-merge on
+  counts Jidoka agreeing with itself.
 
 ## Bounds
 
-The search starts from a new job, an automation's and an eval job, and tries 51 events at every
+The search starts from a new job, an automation's and an eval job, and tries 53 events at every
 step: each way a run can end, each person's action, and each look at the pull request and its
-checks, with stale and busy variants. It runs to a fixed point, about 47,000 states and 2,355,000
+checks, with stale and busy variants. It runs to a fixed point, about 48,000 states and 2,519,000
 steps in about six seconds. States are compared with their times reduced to set or not set,
 because `Decide` reads the clock only to time out a gate, and the gate's event picks its own time.
+The agreement counts are left out of the comparison: they only grow, and `Decide` never reads them.
 The retry policies are small (two retries after a lost runner, one after a failed run, one for PR
 Steward, one for a review bot), which reaches every retry path without a larger state space. The search fails if it
 never takes a move the table in the test allows, or never reaches the states a property
@@ -77,5 +85,5 @@ constrains, such as a retry of a run that resumes from an approved gate, or a ru
 while a reply waits and would end the job.
 
 What the search does not cover: the store applying the effects, events that arrive at once (the
-store takes the job's row for each, so they never do), and inputs outside the 51 events, such as
+store takes the job's row for each, so they never do), and inputs outside the 53 events, such as
 other gate timeouts or retry policies.

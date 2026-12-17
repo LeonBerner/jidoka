@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { create } from "@bufbuild/protobuf";
+import { useQuery } from "@connectrpc/connect-query";
 import { LoaderCircle, Plus, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/checkbox";
@@ -13,11 +14,13 @@ import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { TextLink } from "@/components/ui/text-link";
+import { InsightsService } from "../gen/jidoka/v1/insights_pb";
 import { GetSetupResponseSchema, ProjectSource, SetupService, type Project, type Setup } from "../gen/jidoka/v1/setup_pb";
 import { jobsAtOnce } from "../jobs";
 import { errorText, useSeed, useWrite } from "../query";
 import { sentence } from "../settings";
 import { repoName } from "../setup";
+import { agreementFor, formatPercent, statsView, verdictsLine, type AgreementFigures } from "../stats";
 import { SettingsHead } from "./head";
 import { setupOf, useSetup } from "./use-setup";
 
@@ -134,6 +137,18 @@ function AutoMerge({ project, busy, saving, onSave }: { project: Project; busy: 
   </label>;
 }
 
+// The days a project's agreement covers.
+const agreementDays = 30;
+
+// Agreement is what an admin weighs before turning auto-merge on.
+function Agreement({ figures }: { figures: AgreementFigures }) {
+  return <span data-agreement className="text-xs text-text-secondary" title={`How often the merge gate's verdict matched what a person did, for jobs of the last ${agreementDays} days`}>
+    {figures.verdicts
+      ? `Agreement ${formatPercent(figures.rate)}, ${verdictsLine(figures)}, ${figures.tooLoose} too loose`
+      : `No verdicts answered in ${agreementDays} days`}
+  </span>;
+}
+
 // A home repository has none itself, so only a project without one can be chosen,
 // and a project that others name shows how many do instead. config.yaml's
 // projects are changed there.
@@ -164,7 +179,7 @@ function HomeRepository({ project, projects, busy, saving, onSave }: { project: 
   </form>;
 }
 
-function ProjectsTable({ projects, busy, busyAction, onRemove, onSetCap, onSetHome, onSetAutoMerge }: { projects: Project[]; busy: boolean; busyAction: string; onRemove: (repository: string) => void; onSetCap: (repository: string, cap?: number) => Promise<boolean>; onSetHome: (repository: string, home: string) => Promise<boolean>; onSetAutoMerge: (repository: string, autoMerge: boolean) => void }) {
+function ProjectsTable({ projects, agreement, busy, busyAction, onRemove, onSetCap, onSetHome, onSetAutoMerge }: { projects: Project[]; agreement?: (repository: string) => AgreementFigures; busy: boolean; busyAction: string; onRemove: (repository: string) => void; onSetCap: (repository: string, cap?: number) => Promise<boolean>; onSetHome: (repository: string, home: string) => Promise<boolean>; onSetAutoMerge: (repository: string, autoMerge: boolean) => void }) {
   return <Table label="Projects">
     <TableHeader className="static">
       <TableRow>
@@ -184,6 +199,7 @@ function ProjectsTable({ projects, busy, busyAction, onRemove, onSetCap, onSetHo
               <span className="text-xs text-text-secondary sm:hidden">{source}</span>
               {project.problem && <span className="text-xs text-pretty text-(--status-stopped-fg)">{sentence(project.problem)}</span>}
               <AutoMerge project={project} busy={busy} saving={busyAction === `auto-merge:${project.repository}`} onSave={onSetAutoMerge} />
+              {agreement && <Agreement figures={agreement(project.repository)} />}
               <HomeRepository project={project} projects={projects} busy={busy} saving={busyAction === `home:${project.repository}`} onSave={onSetHome} />
             </div>
           </TableCell>
@@ -272,6 +288,7 @@ function useProjectChanges() {
 export function ProjectsPage() {
   const { setup, loadError, refreshing, retrying, retry } = useSetup();
   const { actionError, busyAction, add, remove, setCap, setHome, setAutoMerge } = useProjectChanges();
+  const stats = useQuery(InsightsService.method.getStats, { days: agreementDays }, { select: statsView }).data;
   const busy = Boolean(busyAction);
   const projects = setup?.projects || [];
   const loading = !setup && !loadError;
@@ -295,7 +312,7 @@ export function ProjectsPage() {
       <AddProject busy={busy} adding={busyAction === "add"} onAdd={add} />
       {actionError && <ErrorBanner message={actionError} />}
       {projects.length > 0
-        ? <ProjectsTable projects={projects} busy={busy} busyAction={busyAction} onRemove={remove} onSetCap={setCap} onSetHome={setHome} onSetAutoMerge={setAutoMerge} />
+        ? <ProjectsTable projects={projects} agreement={stats && (repository => agreementFor(stats.byRepository, repository))} busy={busy} busyAction={busyAction} onRemove={remove} onSetCap={setCap} onSetHome={setHome} onSetAutoMerge={setAutoMerge} />
         : <EmptyState title="No projects yet" figure="projects"><p>Add a repository above, and Jidoka can start work on it.</p></EmptyState>}
     </section>}
   </>;

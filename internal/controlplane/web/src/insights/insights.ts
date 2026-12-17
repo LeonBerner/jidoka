@@ -1,7 +1,7 @@
 // What the Insights page shows, worked out from GetStats for a range and for
 // twice the range.
 import { harnessLabel } from "../agents";
-import { formatCount, formatMedianCost, formatMillis, formatPercent, formatSpend, formatTokens, formatUSD, modelLabel, plural, type ModelStats, type StatsView } from "../stats";
+import { agreementOf, formatCount, formatMedianCost, formatMillis, formatPercent, formatSpend, formatTokens, formatUSD, modelLabel, plural, type AgreementFigures, type ModelStats, type StatsView } from "../stats";
 
 // In days.
 export const ranges = [7, 30, 90] as const;
@@ -139,6 +139,18 @@ export type ModelRow = {
   costPerRun: string;
   stepTime: string;
 };
+
+// autoMerge is undefined for someone who may not see the project's settings.
+export type AgreementRow = AgreementFigures & { project: string; autoMerge?: boolean };
+
+// agreementRows has a row for each project with jobs in the range, by name.
+// settings are the projects' own, which only an admin may read.
+export function agreementRows(stats: StatsView, settings: { repository: string; autoMerge: boolean }[] = []): AgreementRow[] {
+  const autoMerge = new Map(settings.map(project => [project.repository.toLowerCase(), project.autoMerge]));
+  return stats.byRepository
+    .map(group => ({ ...agreementOf(group.agreement), project: group.name, autoMerge: autoMerge.get(group.name.toLowerCase()) }))
+    .sort((a, b) => a.project.localeCompare(b.project));
+}
 
 // "workspace" is no job has run yet; "filtered" is the range and project
 // matched nothing.
