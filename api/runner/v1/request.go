@@ -39,6 +39,10 @@ type Step struct {
 	IdleTimeoutMillis int64    `json:"idle_timeout_millis,omitempty"`
 	Harness           string   `json:"harness,omitempty"`
 	Model             string   `json:"model,omitempty"`
+	// Effort is how hard the step's agents think, and Advisor the model they
+	// may consult.
+	Effort  string `json:"effort,omitempty"`
+	Advisor string `json:"advisor,omitempty"`
 	// TraceParent is the W3C traceparent of the step's span in its job's
 	// trace, or empty when the job is not traced. The runner gives it to the
 	// step as TRACEPARENT, so a tool that traces itself joins the job's trace.

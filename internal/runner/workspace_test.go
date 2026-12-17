@@ -527,18 +527,19 @@ func TestAStepCannotReplaceJidoka(t *testing.T) {
 	}
 }
 
-func TestStepsPassHarnessAndModelOverridesWithoutLeaking(t *testing.T) {
+func TestStepsPassOverridesWithoutLeaking(t *testing.T) {
+	const printOverride = `printf '%s|%s|%s|%s\n' "$JIDOKA_HARNESS" "$JIDOKA_MODEL" "$JIDOKA_EFFORT" "$JIDOKA_ADVISOR" >> env.log`
 	request := stepsRequest(
-		runnerv1.Step{Name: "one", Run: `printf '%s|%s\n' "$JIDOKA_HARNESS" "$JIDOKA_MODEL" >> env.log`, Harness: "agy", Model: "gemini-4-neon-high"},
-		runnerv1.Step{Name: "two", Run: `printf '%s|%s\n' "$JIDOKA_HARNESS" "$JIDOKA_MODEL" >> env.log`, Harness: "claude"},
-		runnerv1.Step{Name: "three", Run: `printf '%s|%s\n' "$JIDOKA_HARNESS" "$JIDOKA_MODEL" >> env.log`},
+		runnerv1.Step{Name: "one", Run: printOverride, Harness: "agy", Model: "gemini-4-neon-high"},
+		runnerv1.Step{Name: "two", Run: printOverride, Harness: "claude", Effort: "high", Advisor: "opus"},
+		runnerv1.Step{Name: "three", Run: printOverride},
 	)
 	root := t.TempDir()
 	workspace, err := PrepareWorkspace(WorkspaceOptions{
 		Request:     request,
 		Root:        root,
 		GitHubToken: "token",
-		Environment: []string{"PATH=" + os.Getenv("PATH"), "JIDOKA_HARNESS=stale", "JIDOKA_MODEL=stale-model"},
+		Environment: []string{"PATH=" + os.Getenv("PATH"), "JIDOKA_HARNESS=stale", "JIDOKA_MODEL=stale-model", "JIDOKA_EFFORT=max", "JIDOKA_ADVISOR=stale-model"},
 		Home:        filepath.Join(root, "home"),
 	})
 	if err != nil {
@@ -552,7 +553,7 @@ func TestStepsPassHarnessAndModelOverridesWithoutLeaking(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "agy|gemini-4-neon-high\nclaude|\n|\n"
+	want := "agy|gemini-4-neon-high||\nclaude||high|opus\n|||\n"
 	if string(got) != want {
 		t.Fatalf("env.log =\n%q\nwant\n%q", string(got), want)
 	}

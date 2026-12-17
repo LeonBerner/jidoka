@@ -37,6 +37,11 @@ message Agent {
   // model is the model it runs. It is empty when the agent uses its harness's
   // default.
   string model = 3;
+  // effort is how hard its model thinks, such as "high". It is empty when the
+  // agent leaves it to its harness.
+  string effort = 7;
+  // advisor is the model the agent may consult. It is empty when it has none.
+  string advisor = 8;
   // command is the program the harness runs in place of its own. It is empty
   // when the agent sets none.
   string command = 4;
@@ -59,4 +64,10 @@ message AgentUse {
   // model is the model the step runs. It is empty when the harness's default
   // runs.
   string model = 4;
+  // effort is how hard the step's model thinks, such as "high". It is empty when
+  // the harness chooses.
+  string effort = 5;
+  // advisor is the model the agent may consult in the step. It is empty when it
+  // has none.
+  string advisor = 6;
 }

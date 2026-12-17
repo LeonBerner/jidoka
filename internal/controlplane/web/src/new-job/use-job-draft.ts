@@ -17,6 +17,8 @@ export function useJobDraft(options: RunOptions, fields?: DraftFields) {
   const [inputs, setInputs] = useState(opened.inputs);
   const [harness, setHarness] = useState(opened.harness);
   const [model, setModel] = useState(opened.model);
+  const [effort, setEffort] = useState(opened.effort);
+  const [advisor, setAdvisor] = useState(opened.advisor);
   const [prompt, setPrompt] = useState(opened.prompt);
   const [checked, setChecked] = useState(false);
   const [error, setError] = useState("");
@@ -39,7 +41,10 @@ export function useJobDraft(options: RunOptions, fields?: DraftFields) {
 
   function changeHarness(next: string) {
     setHarness(next);
-    if (next !== harness) setModel("");
+    if (next === harness) return;
+    setModel("");
+    setEffort("");
+    setAdvisor("");
   }
 
   // check returns the first field the draft cannot start without, as a key of
@@ -57,10 +62,10 @@ export function useJobDraft(options: RunOptions, fields?: DraftFields) {
     if (fix || !pipeline || !repo) return fix;
     setPending(true);
     setError("");
-    const fields = { pipeline, repo, prompt, ...(declaredInputs.length > 0 && { inputs }), baseBranch, harness, model };
+    const fields = { pipeline, repo, prompt, ...(declaredInputs.length > 0 && { inputs }), baseBranch, harness, model, effort, advisor };
     lastKey.current = keyFor(lastKey.current, fields);
     try {
-      const { job } = await createJob.mutateAsync(createJobRequest({ key: lastKey.current.key, pipeline, repo, baseBranch, prompt, inputs, pipelineInputs: declaredInputs, harness, model }));
+      const { job } = await createJob.mutateAsync(createJobRequest({ key: lastKey.current.key, pipeline, repo, baseBranch, prompt, inputs, pipelineInputs: declaredInputs, harness, model, effort, advisor }));
       if (mounted.current && job) window.location.hash = jobHref(job.id);
     } catch (failure) {
       if (!mounted.current) return "";
@@ -71,14 +76,14 @@ export function useJobDraft(options: RunOptions, fields?: DraftFields) {
   }
 
   return {
-    pipeline, repo, baseBranch, inputs, harness, model, prompt,
+    pipeline, repo, baseBranch, inputs, harness, model, effort, advisor, prompt,
     chosen,
     declaredInputs,
     onlineHarnesses: onlineHarnessSet(options.runners),
     errors: checked ? errors : {},
     pending,
     error,
-    setRepo, setBaseBranch, setModel, setPrompt,
+    setRepo, setBaseBranch, setModel, setEffort, setAdvisor, setPrompt,
     setInput: (name: string, value: string) => setInputs(current => ({ ...current, [name]: value })),
     changePipeline,
     changeHarness,

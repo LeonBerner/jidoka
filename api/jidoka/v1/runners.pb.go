@@ -345,6 +345,12 @@ type RunnerJob struct {
 	// model is the model the job asked for in place of its pipeline's. It is
 	// empty when the pipeline's agents choose.
 	Model string `protobuf:"bytes,10,opt,name=model,proto3" json:"model,omitempty"`
+	// effort is the effort the job asked for in place of its pipeline's. It is
+	// empty when the pipeline's agents choose.
+	Effort string `protobuf:"bytes,12,opt,name=effort,proto3" json:"effort,omitempty"`
+	// advisor is the advisor the job asked for in place of its pipeline's. It is
+	// empty when the pipeline's agents choose.
+	Advisor string `protobuf:"bytes,13,opt,name=advisor,proto3" json:"advisor,omitempty"`
 	// agents are the agents the current step runs, from the factory as it is
 	// now. It is empty when step is empty or the pipeline no longer exists.
 	Agents        []*AgentRef `protobuf:"bytes,11,rep,name=agents,proto3" json:"agents,omitempty"`
@@ -452,6 +458,20 @@ func (x *RunnerJob) GetModel() string {
 	return ""
 }
 
+func (x *RunnerJob) GetEffort() string {
+	if x != nil {
+		return x.Effort
+	}
+	return ""
+}
+
+func (x *RunnerJob) GetAdvisor() string {
+	if x != nil {
+		return x.Advisor
+	}
+	return ""
+}
+
 func (x *RunnerJob) GetAgents() []*AgentRef {
 	if x != nil {
 		return x.Agents
@@ -468,7 +488,12 @@ type AgentRef struct {
 	Harness string `protobuf:"bytes,2,opt,name=harness,proto3" json:"harness,omitempty"`
 	// model is the model it runs. It is empty when the agent uses its harness's
 	// default.
-	Model         string `protobuf:"bytes,3,opt,name=model,proto3" json:"model,omitempty"`
+	Model string `protobuf:"bytes,3,opt,name=model,proto3" json:"model,omitempty"`
+	// effort is how hard its model thinks, such as "high". It is empty when the
+	// agent leaves it to its harness.
+	Effort string `protobuf:"bytes,4,opt,name=effort,proto3" json:"effort,omitempty"`
+	// advisor is the model the agent may consult. It is empty when it has none.
+	Advisor       string `protobuf:"bytes,5,opt,name=advisor,proto3" json:"advisor,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -520,6 +545,20 @@ func (x *AgentRef) GetHarness() string {
 func (x *AgentRef) GetModel() string {
 	if x != nil {
 		return x.Model
+	}
+	return ""
+}
+
+func (x *AgentRef) GetEffort() string {
+	if x != nil {
+		return x.Effort
+	}
+	return ""
+}
+
+func (x *AgentRef) GetAdvisor() string {
+	if x != nil {
+		return x.Advisor
 	}
 	return ""
 }
@@ -772,7 +811,7 @@ const file_jidoka_v1_runners_proto_rawDesc = "" +
 	"\tisolation\x18\t \x01(\x0e2\x14.jidoka.v1.IsolationR\tisolation\x12\x1f\n" +
 	"\vhidden_jobs\x18\n" +
 	" \x01(\x05R\n" +
-	"hiddenJobs\"\xf3\x02\n" +
+	"hiddenJobs\"\xa5\x03\n" +
 	"\tRunnerJob\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x15\n" +
 	"\x06job_id\x18\x02 \x01(\tR\x05jobId\x12\x14\n" +
@@ -785,12 +824,16 @@ const file_jidoka_v1_runners_proto_rawDesc = "" +
 	"\bpipeline\x18\b \x01(\tR\bpipeline\x12\x18\n" +
 	"\aharness\x18\t \x01(\tR\aharness\x12\x14\n" +
 	"\x05model\x18\n" +
-	" \x01(\tR\x05model\x12+\n" +
-	"\x06agents\x18\v \x03(\v2\x13.jidoka.v1.AgentRefR\x06agents\"N\n" +
+	" \x01(\tR\x05model\x12\x16\n" +
+	"\x06effort\x18\f \x01(\tR\x06effort\x12\x18\n" +
+	"\aadvisor\x18\r \x01(\tR\aadvisor\x12+\n" +
+	"\x06agents\x18\v \x03(\v2\x13.jidoka.v1.AgentRefR\x06agents\"\x80\x01\n" +
 	"\bAgentRef\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
 	"\aharness\x18\x02 \x01(\tR\aharness\x12\x14\n" +
-	"\x05model\x18\x03 \x01(\tR\x05model\"\x9c\x01\n" +
+	"\x05model\x18\x03 \x01(\tR\x05model\x12\x16\n" +
+	"\x06effort\x18\x04 \x01(\tR\x06effort\x12\x18\n" +
+	"\aadvisor\x18\x05 \x01(\tR\aadvisor\"\x9c\x01\n" +
 	"\bRunQueue\x12\x18\n" +
 	"\awaiting\x18\x01 \x01(\x05R\awaiting\x12D\n" +
 	"\x10oldest_queued_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x0eoldestQueuedAt\x120\n" +

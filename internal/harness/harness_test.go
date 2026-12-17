@@ -14,16 +14,27 @@ import (
 )
 
 func TestParseAgentReadsFrontMatterAndPrompt(t *testing.T) {
-	agent, err := ParseAgent("review", "---\r\nharness: codex\r\nmodel: gpt-5\r\ncommand: /opt/bin/codex\r\n---\r\nReview the branch.\r\n")
+	agent, err := ParseAgent("review", "---\r\nharness: codex\r\nmodel: gpt-5\r\neffort: ultra\r\ncommand: /opt/bin/codex\r\n---\r\nReview the branch.\r\n")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := (Agent{Name: "review", Harness: "codex", Model: "gpt-5", Program: "/opt/bin/codex", Prompt: "Review the branch."}); !reflect.DeepEqual(agent, want) {
+	if want := (Agent{Name: "review", Harness: "codex", Model: "gpt-5", Effort: "ultra", Program: "/opt/bin/codex", Prompt: "Review the branch."}); !reflect.DeepEqual(agent, want) {
 		t.Fatalf("agent = %+v", agent)
 	}
 	args, stdin, _ := agent.command(Request{System: "Rules.", Prompt: "Fix it.", Model: agent.Model})
 	if args[0] != "/opt/bin/codex" || !slices.Contains(args, "gpt-5") || stdin != "Rules.\n\n# The task\n\nFix it." {
 		t.Fatalf("args = %q, stdin = %q", args, stdin)
+	}
+	for front, want := range map[string]Agent{
+		"harness: claude\neffort: xhigh\nadvisor: claude-opus-5-5": {Name: "a", Harness: "claude", Effort: "xhigh", Advisor: "claude-opus-5-5", Prompt: "Do it."},
+		// YAML reads off as a boolean where one is wanted.
+		"harness: pi\neffort: off": {Name: "a", Harness: "pi", Effort: "off", Prompt: "Do it."},
+		// An acp agent names its levels only once it runs.
+		"harness: acp\ncommand: opencode\neffort: turbo": {Name: "a", Harness: "acp:opencode", Effort: "turbo", Program: "opencode", Prompt: "Do it."},
+	} {
+		if agent, err := ParseAgent("a", "---\n"+front+"\n---\nDo it.\n"); err != nil || !reflect.DeepEqual(agent, want) {
+			t.Errorf("%q: agent = %+v, err = %v", front, agent, err)
+		}
 	}
 }
 
@@ -56,6 +67,12 @@ func TestParseAgentRejectsBadFiles(t *testing.T) {
 		{"acp with a blank command", "---\nharness: acp\ncommand: '  '\n---\nReview.\n", "harness acp needs command:"},
 		{"acp with a program no runner can offer", "---\nharness: acp\ncommand: /opt/bin/open+code acp\n---\nReview.\n", `the program in "acp:open+code" must be a plain name`},
 		{"unknown key", "---\nharness: claude\nsteps: 3\n---\nReview.\n", "steps"},
+		{"unknown effort", "---\nharness: claude\neffort: ultra\n---\nReview.\n", `effort on harness claude must be one of low, medium, high, xhigh, max, not "ultra"`},
+		{"an effort that is no word", "---\nharness: acp\ncommand: opencode\neffort: --high\n---\nReview.\n", "effort must be one word"},
+		{"effort on a harness without one", "---\nharness: agy\neffort: high\n---\nReview.\n", "harness agy has no effort setting"},
+		{"advisor on a harness without one", "---\nharness: codex\nadvisor: opus\n---\nReview.\n", "harness codex has no advisor setting"},
+		{"advisor on an acp agent", "---\nharness: acp\ncommand: opencode\nadvisor: opus\n---\nReview.\n", "harness acp has no advisor setting"},
+		{"an advisor that is no model", "---\nharness: claude\nadvisor: --opus\n---\nReview.\n", "advisor must be letters"},
 		{"empty prompt", "---\nharness: claude\n---\n\n", "prompt after the front matter is empty"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -89,8 +106,27 @@ func TestEachHarnessBuildsItsCommand(t *testing.T) {
 	if got := strings.Join(Names(), ","); got != "agy,claude,codex,pi" {
 		t.Errorf("a runner looks for %s", got)
 	}
-	if args, _ := (Claude{}).Command(Request{System: "Rules."}); slices.Contains(args, "--model") {
-		t.Fatalf("an empty model still passed --model: %q", args)
+	// Each harness takes an effort as a flag of its own, before Codex's - and
+	// Pi's --, and an empty one adds nothing.
+	for name, want := range map[string]string{
+		"claude": "--model m --effort high --advisor opus",
+		"codex":  "--model m -c model_reasoning_effort=high -",
+		"pi":     "--model m --thinking high -- Fix it.",
+	} {
+		with := request
+		with.Effort = "high"
+		if name == "claude" {
+			with.Advisor = "opus"
+		}
+		if args, _, _ := (Agent{Harness: name}).command(with); !strings.HasSuffix(strings.Join(args, " "), want) {
+			t.Errorf("%s with an effort: args = %q, want them to end %q", name, args, want)
+		}
+	}
+	args, _ := (Claude{}).Command(Request{System: "Rules."})
+	for _, flag := range []string{"--model", "--effort", "--advisor"} {
+		if slices.Contains(args, flag) {
+			t.Fatalf("an empty value still passed %s: %q", flag, args)
+		}
 	}
 	if args, stdin := (Pi{}).Command(Request{System: "Rules.", Prompt: "--help\n- list item"}); stdin != "" || len(args) < 2 || args[len(args)-2] != "--" || args[len(args)-1] != "--help\n- list item" {
 		t.Fatalf("pi flag-like prompt: args = %q, stdin = %q", args, stdin)
@@ -271,66 +307,101 @@ func TestAStepShowsTheModelItsHarnessChoseAndAnUnknownCost(t *testing.T) {
 func TestAgentOverrideAndMergeOverride(t *testing.T) {
 	base := Agent{Name: "review", Harness: "codex", Model: "gpt-5", Program: "/opt/codex", Prompt: "Review."}
 
-	same, err := base.Override("", "")
+	same, err := base.Override(Override{})
 	if err != nil || !reflect.DeepEqual(same, base) {
 		t.Fatalf("no override: %+v, err = %v", same, err)
 	}
 
-	modelOnly, err := base.Override("", "gpt-5-mini")
+	modelOnly, err := base.Override(Override{Model: "gpt-5-mini"})
 	if err != nil || modelOnly.Harness != "codex" || modelOnly.Model != "gpt-5-mini" || modelOnly.Program != "/opt/codex" {
 		t.Fatalf("model only: %+v, err = %v", modelOnly, err)
 	}
 
-	sameHarness, err := base.Override("codex", "")
+	sameHarness, err := base.Override(Override{Harness: "codex"})
 	if err != nil || !reflect.DeepEqual(sameHarness, base) {
 		t.Fatalf("same harness: %+v, err = %v", sameHarness, err)
 	}
 
-	switchedNoModel, err := base.Override("agy", "")
+	effort, err := base.Override(Override{Effort: "high"})
+	if err != nil || effort.Effort != "high" || effort.Model != "gpt-5" || effort.Program != "/opt/codex" {
+		t.Fatalf("effort only: %+v, err = %v", effort, err)
+	}
+
+	// An override is refused when the harness it meets does not take it, and
+	// switching harness clears what the last one took.
+	if _, err := base.Override(Override{Advisor: "opus"}); err == nil || !strings.Contains(err.Error(), "harness codex has no advisor setting") {
+		t.Fatalf("advisor on codex: err = %v", err)
+	}
+	advised := Agent{Name: "a", Harness: "claude", Model: "sonnet", Effort: "max", Advisor: "opus", Prompt: "P"}
+	if _, err := advised.Override(Override{Effort: "ultra"}); err == nil || !strings.Contains(err.Error(), "effort on harness claude must be one of") {
+		t.Fatalf("ultra on claude: err = %v", err)
+	}
+	if got, err := advised.Override(Override{Harness: "agy"}); err != nil || !reflect.DeepEqual(got, Agent{Name: "a", Harness: "agy", Prompt: "P"}) {
+		t.Fatalf("switched harness should clear effort and advisor: %+v, err = %v", got, err)
+	}
+
+	switchedNoModel, err := base.Override(Override{Harness: "agy"})
 	if err != nil || switchedNoModel.Harness != "agy" || switchedNoModel.Model != "" || switchedNoModel.Program != "" {
 		t.Fatalf("switched harness without model should clear model and program: %+v, err = %v", switchedNoModel, err)
 	}
 
-	switchedWithModel, err := base.Override("agy", "gemini-4-neon-high")
+	switchedWithModel, err := base.Override(Override{Harness: "agy", Model: "gemini-4-neon-high"})
 	if err != nil || switchedWithModel.Harness != "agy" || switchedWithModel.Model != "gemini-4-neon-high" || switchedWithModel.Program != "" {
 		t.Fatalf("switched harness with model: %+v, err = %v", switchedWithModel, err)
 	}
 
-	if _, err := base.Override("bogus", ""); err == nil || !strings.Contains(err.Error(), `not "bogus"`) {
+	if _, err := base.Override(Override{Harness: "bogus"}); err == nil || !strings.Contains(err.Error(), `not "bogus"`) {
 		t.Fatalf("invalid harness error = %v", err)
 	}
 
 	// An override has no command to give an acp agent, and an acp agent
 	// switched to a native harness loses its command.
 	for _, name := range []string{"acp", "acp:opencode"} {
-		if _, err := base.Override(name, ""); err == nil || !strings.Contains(err.Error(), "an override cannot switch to "+name) {
+		if _, err := base.Override(Override{Harness: name}); err == nil || !strings.Contains(err.Error(), "an override cannot switch to "+name) {
 			t.Errorf("override to %s: err = %v", name, err)
 		}
-		if err := ValidateOverride(name); err == nil {
+		if err := ValidateOverride(Override{Harness: name}); err == nil {
 			t.Errorf("ValidateOverride(%q) passed", name)
 		}
 	}
 	acp := Agent{Name: "review", Harness: "acp:opencode", Model: "anthropic/claude-sonnet-4-5", Program: "opencode", Args: []string{"acp"}, Prompt: "Review."}
-	switched, err := acp.Override("codex", "")
+	switched, err := acp.Override(Override{Harness: "codex"})
 	if want := (Agent{Name: "review", Harness: "codex", Prompt: "Review."}); err != nil || !reflect.DeepEqual(switched, want) {
 		t.Fatalf("acp agent switched to codex: %+v, err = %v", switched, err)
 	}
 
-	for _, test := range []struct {
-		baseH, baseM, overH, overM string
-		wantH, wantM               string
-	}{
-		{"", "", "agy", "gemini-4-neon-high", "agy", "gemini-4-neon-high"},
-		{"agy", "gemini-4-neon-high", "", "", "agy", "gemini-4-neon-high"},
-		{"agy", "gemini-4-neon-high", "", "gemini-4-flash", "agy", "gemini-4-flash"},
-		{"agy", "gemini-4-neon-high", "agy", "", "agy", "gemini-4-neon-high"},
-		{"agy", "gemini-4-neon-high", "claude", "", "claude", ""},
-		{"agy", "gemini-4-neon-high", "claude", "opus", "claude", "opus"},
-		{"", "opus", "agy", "", "agy", ""},
+	neon := Override{Harness: "agy", Model: "gemini-4-neon-high"}
+	opus := Override{Harness: "claude", Model: "opus", Effort: "high", Advisor: "fable"}
+	for _, test := range []struct{ base, over, want Override }{
+		{Override{}, neon, neon},
+		{neon, Override{}, neon},
+		{neon, Override{Model: "gemini-4-flash"}, Override{Harness: "agy", Model: "gemini-4-flash"}},
+		{neon, Override{Harness: "agy"}, neon},
+		{neon, Override{Harness: "claude"}, Override{Harness: "claude"}},
+		{neon, opus, opus},
+		{Override{Model: "opus"}, Override{Harness: "agy"}, Override{Harness: "agy"}},
+		{opus, Override{Effort: "low"}, Override{Harness: "claude", Model: "opus", Effort: "low", Advisor: "fable"}},
+		{opus, Override{Harness: "claude", Advisor: "opus"}, Override{Harness: "claude", Model: "opus", Effort: "high", Advisor: "opus"}},
+		{opus, Override{Harness: "codex", Effort: "ultra"}, Override{Harness: "codex", Effort: "ultra"}},
 	} {
-		h, m := MergeOverride(test.baseH, test.baseM, test.overH, test.overM)
-		if h != test.wantH || m != test.wantM {
-			t.Errorf("MergeOverride(%q, %q, %q, %q) = (%q, %q), want (%q, %q)", test.baseH, test.baseM, test.overH, test.overM, h, m, test.wantH, test.wantM)
+		if got := MergeOverride(test.base, test.over); got != test.want {
+			t.Errorf("MergeOverride(%+v, %+v) = %+v, want %+v", test.base, test.over, got, test.want)
+		}
+	}
+}
+
+// Claude Code lets its variable win over the effort Jidoka asks for, so the
+// step's log says so before the agent starts.
+func TestAgentSaysWhenTheRunnersEnvironmentWinsOverItsEffort(t *testing.T) {
+	const line = "effort high is overridden by CLAUDE_CODE_EFFORT_LEVEL=low in the runner's environment\n"
+	for _, test := range []struct {
+		effort, env string
+		want        bool
+	}{{"high", "low", true}, {"high", "high", false}, {"high", "", false}, {"", "low", false}} {
+		t.Setenv("CLAUDE_CODE_EFFORT_LEVEL", test.env)
+		result, err := acpRun(t, Agent{Name: "a", Harness: "claude", Effort: test.effort}, "end_turn")
+		if err != nil || strings.HasPrefix(result.stdout, line) != test.want {
+			t.Errorf("effort %q, variable %q: err = %v, stdout = %q", test.effort, test.env, err, result.stdout)
 		}
 	}
 }

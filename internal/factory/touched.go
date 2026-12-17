@@ -76,8 +76,7 @@ func (p Pipeline) Equal(other Pipeline) bool {
 		p.Extends == other.Extends &&
 		p.Timeout == other.Timeout &&
 		p.QueueTimeout == other.QueueTimeout &&
-		p.Harness == other.Harness &&
-		p.Model == other.Model &&
+		p.Override == other.Override &&
 		slices.Equal(p.RunsOn, other.RunsOn) &&
 		p.Isolation == other.Isolation &&
 		maps.EqualFunc(p.Inputs, other.Inputs, inputsEqual) &&
@@ -120,8 +119,7 @@ func stepsEqual(a, b runnerv1.Step) bool {
 		triggersEqual(a.Trigger, b.Trigger) &&
 		a.TimeoutMillis == b.TimeoutMillis &&
 		a.IdleTimeoutMillis == b.IdleTimeoutMillis &&
-		a.Harness == b.Harness &&
-		a.Model == b.Model
+		stepOverride(a) == stepOverride(b)
 }
 
 func triggersEqual(a, b *runnerv1.Trigger) bool {

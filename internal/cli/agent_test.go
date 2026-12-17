@@ -35,6 +35,8 @@ func TestAgentBuildsItsTurnFromTheControlDirectory(t *testing.T) {
 	t.Setenv("JIDOKA_BRANCH", "jidoka/7")
 	t.Setenv("JIDOKA_HARNESS", "")
 	t.Setenv("JIDOKA_MODEL", "")
+	t.Setenv("JIDOKA_EFFORT", "")
+	t.Setenv("JIDOKA_ADVISOR", "")
 
 	system, task, agent, err := agentTurn(control, "review")
 	if err != nil {
@@ -72,6 +74,8 @@ func TestAgentListsTheSkillsAfterTheRulesInEveryHarness(t *testing.T) {
 	t.Setenv("JIDOKA_REPO", "owner/repo")
 	t.Setenv("JIDOKA_BRANCH", "jidoka/7")
 	t.Setenv("JIDOKA_MODEL", "")
+	t.Setenv("JIDOKA_EFFORT", "")
+	t.Setenv("JIDOKA_ADVISOR", "")
 
 	want := "You are working in a clone of owner/repo on branch jidoka/7.\nThe control directory is " + control + ". Files named below without a path are there.\n\n" +
 		"Run headless.\n\n" +
@@ -124,6 +128,8 @@ func TestAgentRecordsAnEstimateOfItsContext(t *testing.T) {
 	t.Setenv("JIDOKA_BASE_BRANCH", "")
 	t.Setenv("JIDOKA_HARNESS", "")
 	t.Setenv("JIDOKA_MODEL", "")
+	t.Setenv("JIDOKA_EFFORT", "")
+	t.Setenv("JIDOKA_ADVISOR", "")
 
 	var stdout, stderr bytes.Buffer
 	if code := Execute(t.Context(), []string{"agent", "implement"}, strings.NewReader(""), &stdout, &stderr, "test"); code != 0 {
@@ -168,6 +174,8 @@ func TestAgentRespectsHarnessAndModelEnvOverrides(t *testing.T) {
 		}
 	}
 
+	t.Setenv("JIDOKA_EFFORT", "")
+	t.Setenv("JIDOKA_ADVISOR", "")
 	t.Setenv("JIDOKA_HARNESS", "agy")
 	t.Setenv("JIDOKA_MODEL", "gemini-4-neon-high")
 	_, _, agent, err := agentTurn(control, "review")
@@ -197,6 +205,19 @@ func TestAgentRespectsHarnessAndModelEnvOverrides(t *testing.T) {
 	if agent.Harness != "claude" || agent.Model != "opus" || agent.Program != "/opt/claude" {
 		t.Fatalf("agent = %+v", agent)
 	}
+
+	t.Setenv("JIDOKA_EFFORT", "high")
+	t.Setenv("JIDOKA_ADVISOR", "fable")
+	_, _, agent, err = agentTurn(control, "review")
+	if err != nil || agent.Effort != "high" || agent.Advisor != "fable" {
+		t.Fatalf("agent = %+v, err = %v", agent, err)
+	}
+	t.Setenv("JIDOKA_EFFORT", "ultra")
+	if _, _, _, err := agentTurn(control, "review"); err == nil || !strings.Contains(err.Error(), "effort on harness claude") {
+		t.Fatalf("error = %v", err)
+	}
+	t.Setenv("JIDOKA_EFFORT", "")
+	t.Setenv("JIDOKA_ADVISOR", "")
 
 	t.Setenv("JIDOKA_HARNESS", "bogus")
 	t.Setenv("JIDOKA_MODEL", "")

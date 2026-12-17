@@ -118,6 +118,12 @@ message RunnerJob {
   // model is the model the job asked for in place of its pipeline's. It is
   // empty when the pipeline's agents choose.
   string model = 10;
+  // effort is the effort the job asked for in place of its pipeline's. It is
+  // empty when the pipeline's agents choose.
+  string effort = 12;
+  // advisor is the advisor the job asked for in place of its pipeline's. It is
+  // empty when the pipeline's agents choose.
+  string advisor = 13;
   // agents are the agents the current step runs, from the factory as it is
   // now. It is empty when step is empty or the pipeline no longer exists.
   repeated AgentRef agents = 11;
@@ -132,6 +138,11 @@ message AgentRef {
   // model is the model it runs. It is empty when the agent uses its harness's
   // default.
   string model = 3;
+  // effort is how hard its model thinks, such as "high". It is empty when the
+  // agent leaves it to its harness.
+  string effort = 4;
+  // advisor is the model the agent may consult. It is empty when it has none.
+  string advisor = 5;
 }
 
 // RunQueue is the runs no runner has taken yet.

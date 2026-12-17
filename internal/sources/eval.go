@@ -109,6 +109,9 @@ func (i *Intake) StartEval(ctx context.Context, request EvalRequest) ([]EvalPair
 		if err := i.runsWhereItMay(original.Agent, tried); err != nil {
 			return nil, fmt.Errorf("%w: job %s: %w", ErrInvalidEval, id, err)
 		}
+		if err := tried.CheckOverride(original.Override); err != nil {
+			return nil, fmt.Errorf("%w: job %s: %w", ErrInvalidEval, id, err)
+		}
 		base := changes[id].FirstBaseSHA
 		if base == "" {
 			return nil, fmt.Errorf("%w: job %s has no commit it started from, because none of its runs got as far as a checkout", ErrInvalidEval, id)
@@ -122,8 +125,7 @@ func (i *Intake) StartEval(ctx context.Context, request EvalRequest) ([]EvalPair
 				Title:      original.Title,
 				Body:       body,
 				Agent:      original.Agent,
-				Harness:    original.Harness,
-				Model:      original.Model,
+				Override:   original.Override,
 				RunsOn:     original.RunsOn,
 				Vars:       original.Vars,
 				MergeSHA:   original.MergeSHA,

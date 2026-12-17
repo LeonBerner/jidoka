@@ -214,7 +214,7 @@ test.describe("desktop", () => {
   test("the New job form is used by keyboard alone, in reading order", async ({ page }) => {
     await open(page, "#/new");
     await page.locator("#new-job-repo").focus();
-    const order = ["#new-job-base-branch", "#new-job-pipeline", "#new-job-prompt", "#new-job-harness", "#new-job-model"];
+    const order = ["#new-job-base-branch", "#new-job-pipeline", "#new-job-prompt", "#new-job-harness", "#new-job-model", "#new-job-effort", "#new-job-advisor"];
     for (const id of order) {
       await page.keyboard.press("Tab");
       await expect(page.locator(id)).toBeFocused();

@@ -154,6 +154,13 @@ type AutomationSpec struct {
 	// model is the model to run in place of the pipeline's. It is empty when the
 	// pipeline's agents choose.
 	Model string `protobuf:"bytes,8,opt,name=model,proto3" json:"model,omitempty"`
+	// effort is how hard the model thinks, in place of the pipeline's, such as
+	// "high". The harness says which levels it takes. It is empty when the
+	// pipeline's agents choose.
+	Effort string `protobuf:"bytes,11,opt,name=effort,proto3" json:"effort,omitempty"`
+	// advisor is the model an agent may consult, in place of the pipeline's. Only
+	// the claude harness takes one. It is empty when the pipeline's agents choose.
+	Advisor string `protobuf:"bytes,12,opt,name=advisor,proto3" json:"advisor,omitempty"`
 	// runs_on names host labels a runner needs to take the job's runs, on top
 	// of the pipeline's. It is empty when the pipeline's labels are enough.
 	RunsOn []string `protobuf:"bytes,9,rep,name=runs_on,json=runsOn,proto3" json:"runs_on,omitempty"`
@@ -245,6 +252,20 @@ func (x *AutomationSpec) GetHarness() string {
 func (x *AutomationSpec) GetModel() string {
 	if x != nil {
 		return x.Model
+	}
+	return ""
+}
+
+func (x *AutomationSpec) GetEffort() string {
+	if x != nil {
+		return x.Effort
+	}
+	return ""
+}
+
+func (x *AutomationSpec) GetAdvisor() string {
+	if x != nil {
+		return x.Advisor
 	}
 	return ""
 }
@@ -805,6 +826,12 @@ type RunAutomationRequest struct {
 	// model replaces the automation's model. An empty string lets the
 	// pipeline's agents choose.
 	Model *string `protobuf:"bytes,7,opt,name=model,proto3,oneof" json:"model,omitempty"`
+	// effort replaces the automation's effort. An empty string lets the
+	// pipeline's agents choose.
+	Effort *string `protobuf:"bytes,10,opt,name=effort,proto3,oneof" json:"effort,omitempty"`
+	// advisor replaces the automation's advisor. An empty string lets the
+	// pipeline's agents choose.
+	Advisor *string `protobuf:"bytes,11,opt,name=advisor,proto3,oneof" json:"advisor,omitempty"`
 	// runs_on replaces the automation's own host labels, which add to the
 	// pipeline's. An empty list leaves only the pipeline's.
 	RunsOn *HostLabels `protobuf:"bytes,8,opt,name=runs_on,json=runsOn,proto3" json:"runs_on,omitempty"`
@@ -893,6 +920,20 @@ func (x *RunAutomationRequest) GetModel() string {
 	return ""
 }
 
+func (x *RunAutomationRequest) GetEffort() string {
+	if x != nil && x.Effort != nil {
+		return *x.Effort
+	}
+	return ""
+}
+
+func (x *RunAutomationRequest) GetAdvisor() string {
+	if x != nil && x.Advisor != nil {
+		return *x.Advisor
+	}
+	return ""
+}
+
 func (x *RunAutomationRequest) GetRunsOn() *HostLabels {
 	if x != nil {
 		return x.RunsOn
@@ -976,7 +1017,7 @@ const file_jidoka_v1_automations_proto_rawDesc = "" +
 	"\blast_job\x18\x05 \x01(\v2\x12.jidoka.v1.LastJobR\alastJob\x12\x1d\n" +
 	"\n" +
 	"created_by\x18\x06 \x01(\tR\tcreatedBy\x12\x16\n" +
-	"\x06paused\x18\a \x01(\bR\x06paused\"\x80\x03\n" +
+	"\x06paused\x18\a \x01(\bR\x06paused\"\xb2\x03\n" +
 	"\x0eAutomationSpec\x12\x1e\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +
@@ -988,7 +1029,9 @@ const file_jidoka_v1_automations_proto_rawDesc = "" +
 	"\bschedule\x18\x05 \x01(\tR\bschedule\x12\x1a\n" +
 	"\btimezone\x18\x06 \x01(\tR\btimezone\x12\x18\n" +
 	"\aharness\x18\a \x01(\tR\aharness\x12\x14\n" +
-	"\x05model\x18\b \x01(\tR\x05model\x12\x17\n" +
+	"\x05model\x18\b \x01(\tR\x05model\x12\x16\n" +
+	"\x06effort\x18\v \x01(\tR\x06effort\x12\x18\n" +
+	"\aadvisor\x18\f \x01(\tR\aadvisor\x12\x17\n" +
 	"\aruns_on\x18\t \x03(\tR\x06runsOn\x12=\n" +
 	"\x06inputs\x18\n" +
 	" \x03(\v2%.jidoka.v1.AutomationSpec.InputsEntryR\x06inputs\x1a9\n" +
@@ -1025,7 +1068,7 @@ const file_jidoka_v1_automations_proto_rawDesc = "" +
 	"\x06values\x18\x01 \x03(\v2*.jidoka.v1.PipelineInputValues.ValuesEntryR\x06values\x1a9\n" +
 	"\vValuesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xa2\x03\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xf5\x03\n" +
 	"\x14RunAutomationRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1b\n" +
 	"\x06prompt\x18\x02 \x01(\tH\x00R\x06prompt\x88\x01\x01\x12#\n" +
@@ -1036,7 +1079,10 @@ const file_jidoka_v1_automations_proto_rawDesc = "" +
 	"baseBranch\x88\x01\x01\x12\x1f\n" +
 	"\bpipeline\x18\x05 \x01(\tH\x03R\bpipeline\x88\x01\x01\x12\x1d\n" +
 	"\aharness\x18\x06 \x01(\tH\x04R\aharness\x88\x01\x01\x12\x19\n" +
-	"\x05model\x18\a \x01(\tH\x05R\x05model\x88\x01\x01\x12.\n" +
+	"\x05model\x18\a \x01(\tH\x05R\x05model\x88\x01\x01\x12\x1b\n" +
+	"\x06effort\x18\n" +
+	" \x01(\tH\x06R\x06effort\x88\x01\x01\x12\x1d\n" +
+	"\aadvisor\x18\v \x01(\tH\aR\aadvisor\x88\x01\x01\x12.\n" +
 	"\aruns_on\x18\b \x01(\v2\x15.jidoka.v1.HostLabelsR\x06runsOn\x126\n" +
 	"\x06inputs\x18\t \x01(\v2\x1e.jidoka.v1.PipelineInputValuesR\x06inputsB\t\n" +
 	"\a_promptB\r\n" +
@@ -1045,7 +1091,10 @@ const file_jidoka_v1_automations_proto_rawDesc = "" +
 	"\t_pipelineB\n" +
 	"\n" +
 	"\b_harnessB\b\n" +
-	"\x06_model\"S\n" +
+	"\x06_modelB\t\n" +
+	"\a_effortB\n" +
+	"\n" +
+	"\b_advisor\"S\n" +
 	"\x15RunAutomationResponse\x12 \n" +
 	"\x03job\x18\x01 \x01(\v2\x0e.jidoka.v1.JobR\x03job\x12\x18\n" +
 	"\acreated\x18\x02 \x01(\bR\acreated2\x95\x04\n" +

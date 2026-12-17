@@ -210,11 +210,11 @@ func (s *Server) automationFromSpec(ctx context.Context, name string, spec *jido
 	if prompt == "" {
 		return factory.SavedAutomation{}, invalidArgument("prompt is required")
 	}
-	harnessName := strings.TrimSpace(spec.GetHarness())
-	if err := harness.ValidateOverride(harnessName); err != nil {
+	override := overrideOf(spec)
+	if err := harness.ValidateOverride(override); err != nil {
 		return factory.SavedAutomation{}, invalidArgument("%w", err)
 	}
-	if err := harness.ValidateModel(strings.TrimSpace(spec.GetModel())); err != nil {
+	if err := definition.CheckOverride(override); err != nil {
 		return factory.SavedAutomation{}, invalidArgument("%w", err)
 	}
 	runsOn, err := config.NormalizeLabels(spec.GetRunsOn())
@@ -241,11 +241,20 @@ func (s *Server) automationFromSpec(ctx context.Context, name string, spec *jido
 		Prompt:     prompt,
 		Schedule:   schedule,
 		Timezone:   timezone,
-		Harness:    harnessName,
-		Model:      strings.TrimSpace(spec.GetModel()),
+		Override:   override,
 		RunsOn:     runsOn,
 		Vars:       inputs,
 	}, nil
+}
+
+// overrideOf reads the override a request or an automation sets.
+func overrideOf(message interface {
+	GetHarness() string
+	GetModel() string
+	GetEffort() string
+	GetAdvisor() string
+}) harness.Override {
+	return harness.TrimOverride(harness.Override{Harness: message.GetHarness(), Model: message.GetModel(), Effort: message.GetEffort(), Advisor: message.GetAdvisor()})
 }
 
 // A field the request leaves unset is not an override.
@@ -285,21 +294,14 @@ func (s *Server) runOverrides(ctx context.Context, msg *jidokav1.RunAutomationRe
 		}
 		overrides.Pipeline = pipeline
 	}
-	if msg.Harness != nil {
-		harnessName := strings.TrimSpace(msg.GetHarness())
-		if err := harness.ValidateOverride(harnessName); err != nil {
-			return overrides, invalidArgument("%w", err)
-		}
-		overrides.Harness = harnessName
-		overrides.OverrideHarness = true
+	overrides.Override = overrideOf(msg)
+	if err := harness.ValidateOverride(overrides.Override); err != nil {
+		return overrides, invalidArgument("%w", err)
 	}
-	if msg.Model != nil {
-		overrides.Model = strings.TrimSpace(msg.GetModel())
-		if err := harness.ValidateModel(overrides.Model); err != nil {
-			return overrides, invalidArgument("%w", err)
-		}
-		overrides.OverrideModel = true
-	}
+	overrides.OverrideHarness = msg.Harness != nil
+	overrides.OverrideModel = msg.Model != nil
+	overrides.OverrideEffort = msg.Effort != nil
+	overrides.OverrideAdvisor = msg.Advisor != nil
 	if msg.RunsOn != nil {
 		runsOn, err := config.NormalizeLabels(msg.RunsOn.Labels)
 		if err != nil {
@@ -364,6 +366,8 @@ func (s *Server) automationMessages(ctx context.Context) ([]*jidokav1.Automation
 				Timezone:   status.Timezone,
 				Harness:    status.Harness,
 				Model:      status.Model,
+				Effort:     status.Effort,
+				Advisor:    status.Advisor,
 				RunsOn:     status.RunsOn,
 				Inputs:     status.Vars,
 			},

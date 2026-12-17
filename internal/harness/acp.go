@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"slices"
@@ -14,6 +15,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"golang.org/x/mod/semver"
 )
 
 // acpAdapter is how Jidoka starts an agent of the Agent Client Protocol
@@ -44,6 +47,10 @@ type acpAdapter struct {
 	// claudeOptions are the Claude Agent SDK options session/new sends as
 	// _meta.claudeCode.options.
 	claudeOptions map[string]any
+	// advisorSince is the first version of the adapter that ends a turn whose
+	// agent consulted its advisor. An earlier one fails that turn once the
+	// work is done.
+	advisorSince string
 	// env is what the adapter runs with, on top of the runner's environment.
 	env []string
 	// capabilitiesMeta is the _meta of the client's capabilities, in which
@@ -61,6 +68,7 @@ var acpAdapters = map[string]acpAdapter{
 	"claude": {
 		program: "claude-agent-acp", title: title("claude"), signIn: "claude", appendsSystem: true, modelMeta: "_claude/model", executableEnv: "CLAUDE_CODE_EXECUTABLE",
 		claudeOptions:    map[string]any{"settingSources": []string{"user"}, "disallowedTools": claudeDisallowed},
+		advisorSince:     "v0.97.0",
 		env:              claudeEnv,
 		capabilitiesMeta: map[string]any{"jetbrains": map[string]any{"air": map[string]any{"version": 1, "capabilities": []string{"asyncTasks"}}}},
 	},
@@ -217,6 +225,9 @@ type acpTokens struct {
 func (s *acpSession) run(turn Request) (string, error) {
 	var initialized struct {
 		ProtocolVersion int `json:"protocolVersion"`
+		AgentInfo       struct {
+			Version string `json:"version"`
+		} `json:"agentInfo"`
 	}
 	capabilities := map[string]any{"fs": map[string]bool{"readTextFile": false, "writeTextFile": false}, "terminal": false}
 	if s.adapter.capabilitiesMeta != nil {
@@ -228,6 +239,9 @@ func (s *acpSession) run(turn Request) (string, error) {
 	if initialized.ProtocolVersion != acpVersion {
 		return "", fmt.Errorf("it speaks ACP version %d, not %d", initialized.ProtocolVersion, acpVersion)
 	}
+	if version := initialized.AgentInfo.Version; turn.Advisor != "" && semver.Compare("v"+version, s.adapter.advisorSince) < 0 {
+		return "", fmt.Errorf("version %q cannot finish a turn that consults an advisor; update it to %s or later on the runner", version, strings.TrimPrefix(s.adapter.advisorSince, "v"))
+	}
 	meta := map[string]any{}
 	prompt := turn.Prompt
 	if s.adapter.appendsSystem {
@@ -236,7 +250,12 @@ func (s *acpSession) run(turn Request) (string, error) {
 		prompt = turn.System + "\n\n# The task\n\n" + turn.Prompt
 	}
 	if s.adapter.claudeOptions != nil {
-		meta["claudeCode"] = map[string]any{"options": s.adapter.claudeOptions}
+		options := s.adapter.claudeOptions
+		if turn.Advisor != "" {
+			options = maps.Clone(options)
+			options["settings"] = map[string]string{"advisorModel": turn.Advisor}
+		}
+		meta["claudeCode"] = map[string]any{"options": options}
 	}
 	newSession := map[string]any{"cwd": s.log.cwd, "mcpServers": []any{}, "_meta": meta}
 	var created struct {
@@ -249,8 +268,11 @@ func (s *acpSession) run(turn Request) (string, error) {
 		}
 		return "", fmt.Errorf("start a session: %w", err)
 	}
-	model, err := s.setModel(created.SessionID, created.ConfigOptions, turn.Model)
+	model, options, err := s.setModel(created.SessionID, created.ConfigOptions, turn.Model)
 	if err != nil {
+		return "", err
+	}
+	if err := s.setEffort(created.SessionID, options, turn.Effort); err != nil {
 		return "", err
 	}
 	// The usage may name the model the agent used, such as the model an
@@ -279,22 +301,56 @@ func (s *acpSession) run(turn Request) (string, error) {
 }
 
 // setModel asks for model on the session's model option, when model is set,
-// and returns the model the session runs.
-func (s *acpSession) setModel(sessionID string, options []acpConfigOption, model string) (string, error) {
+// and returns the model the session runs and the options it has then.
+func (s *acpSession) setModel(sessionID string, options []acpConfigOption, model string) (string, []acpConfigOption, error) {
 	at := slices.IndexFunc(options, func(option acpConfigOption) bool { return option.Category == "model" })
 	switch {
 	case model == "" && at < 0:
-		return "", nil
+		return "", options, nil
 	case model == "":
-		return options[at].CurrentValue, nil
+		return options[at].CurrentValue, options, nil
 	case at < 0:
-		return "", fmt.Errorf("it offers no choice of model, so it cannot run %q", model)
+		return "", nil, fmt.Errorf("it offers no choice of model, so it cannot run %q", model)
 	}
-	request := map[string]string{"sessionId": sessionID, "configId": options[at].ID, "value": model}
-	if err := s.call("session/set_config_option", request, nil); err != nil {
-		return "", fmt.Errorf("set the model to %q: %w", model, err)
+	options, err := s.setOption(sessionID, options, options[at].ID, model)
+	if err != nil {
+		return "", nil, fmt.Errorf("set the model to %q: %w", model, err)
 	}
-	return model, nil
+	return model, options, nil
+}
+
+// setEffort asks for effort on the session's option for how hard the model
+// thinks, when effort is set. The levels depend on the model, so it comes
+// after setModel.
+func (s *acpSession) setEffort(sessionID string, options []acpConfigOption, effort string) error {
+	if effort == "" {
+		return nil
+	}
+	at := slices.IndexFunc(options, func(option acpConfigOption) bool { return option.Category == "thought_level" })
+	if at < 0 {
+		return fmt.Errorf("it offers no choice of effort for this model, so it cannot run at %q", effort)
+	}
+	if _, err := s.setOption(sessionID, options, options[at].ID, effort); err != nil {
+		return fmt.Errorf("set the effort to %q: %w", effort, err)
+	}
+	return nil
+}
+
+// setOption returns the session's options after the change, since one option's
+// value can change what another offers. An agent that does not list them
+// leaves them as they were.
+func (s *acpSession) setOption(sessionID string, options []acpConfigOption, id, value string) ([]acpConfigOption, error) {
+	var changed struct {
+		ConfigOptions []acpConfigOption `json:"configOptions"`
+	}
+	request := map[string]string{"sessionId": sessionID, "configId": id, "value": value}
+	if err := s.call("session/set_config_option", request, &changed); err != nil {
+		return nil, err
+	}
+	if len(changed.ConfigOptions) == 0 {
+		return options, nil
+	}
+	return changed.ConfigOptions, nil
 }
 
 // rpcRequest is a JSON-RPC 2.0 message Jidoka sends: a request, or the answer

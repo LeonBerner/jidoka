@@ -6,6 +6,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/harness"
 )
 
 func TestPipelineExtendsAndOverrides(t *testing.T) {
@@ -219,20 +220,56 @@ model: gemini-4-neon-high
 
 func TestPipelineWithOverridePreservesClearedStepModel(t *testing.T) {
 	pipeline := Pipeline{
-		Name:    "mixed",
-		Harness: "codex",
-		Model:   "gpt-5-codex",
+		Name:     "mixed",
+		Override: harness.Override{Harness: "codex", Model: "gpt-5-codex"},
 		Steps: []runnerv1.Step{
 			{Name: "implement", Run: "jidoka agent implement"},
 			{Name: "review", Run: "jidoka agent review", Harness: "claude", Model: "opus"},
 		},
 	}
-	overridden := pipeline.WithOverride("codex", "")
+	overridden := pipeline.WithOverride(harness.Override{Harness: "codex"})
 	if got := overridden.EffectiveStep(overridden.Steps[0]); got.Harness != "codex" || got.Model != "gpt-5-codex" {
 		t.Fatalf("implement step = %+v, want codex/gpt-5-codex", got)
 	}
 	if got := overridden.EffectiveStep(overridden.Steps[1]); got.Harness != "codex" || got.Model != "" {
 		t.Fatalf("review step = %+v, want codex with cleared model", got)
+	}
+}
+
+func TestEffortAndAdvisorFollowTheOverrideLayers(t *testing.T) {
+	loaded, err := FromSources(map[string]string{
+		"agents/implement.md": "---\nharness: claude\nmodel: sonnet\neffort: medium\n---\nImplement.\n",
+		"pipelines/base.yaml": "description: Base.\neffort: high\nadvisor: opus\nsteps:\n  - name: plan\n    agent: implement\n  - name: build\n    agent: implement\n    effort: low\n",
+		// It changes the pipeline's effort and one step's advisor.
+		"pipelines/child.yaml": "extends: base\neffort: max\nsteps:\n  - name: build\n    advisor: fable\n",
+		// Another harness drops what the base and its steps set.
+		"pipelines/codex.yaml": "extends: base\nharness: codex\n",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		pipeline    string
+		job         harness.Override
+		plan, build harness.Override
+	}{
+		{"base", harness.Override{}, harness.Override{Harness: "claude", Model: "sonnet", Effort: "high", Advisor: "opus"}, harness.Override{Harness: "claude", Model: "sonnet", Effort: "low", Advisor: "opus"}},
+		{"child", harness.Override{}, harness.Override{Harness: "claude", Model: "sonnet", Effort: "max", Advisor: "opus"}, harness.Override{Harness: "claude", Model: "sonnet", Effort: "low", Advisor: "fable"}},
+		{"codex", harness.Override{}, harness.Override{Harness: "codex"}, harness.Override{Harness: "codex"}},
+		{"base", harness.Override{Effort: "xhigh"}, harness.Override{Harness: "claude", Model: "sonnet", Effort: "xhigh", Advisor: "opus"}, harness.Override{Harness: "claude", Model: "sonnet", Effort: "xhigh", Advisor: "opus"}},
+		{"base", harness.Override{Harness: "codex"}, harness.Override{Harness: "codex"}, harness.Override{Harness: "codex"}},
+	} {
+		pipeline, _ := loaded.Pipeline(test.pipeline)
+		pipeline = pipeline.WithOverride(test.job)
+		for i, want := range []harness.Override{test.plan, test.build} {
+			agents := loaded.StepAgents(pipeline.EffectiveStep(pipeline.Steps[i]))
+			if len(agents) != 1 {
+				t.Fatalf("%s step %d runs %+v", test.pipeline, i, agents)
+			}
+			if got := (harness.Override{Harness: agents[0].Harness, Model: agents[0].Model, Effort: agents[0].Effort, Advisor: agents[0].Advisor}); got != want {
+				t.Errorf("%s with %+v, step %d = %+v, want %+v", test.pipeline, test.job, i, got, want)
+			}
+		}
 	}
 }
 

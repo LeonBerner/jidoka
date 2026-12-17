@@ -112,6 +112,13 @@ message AutomationSpec {
   // model is the model to run in place of the pipeline's. It is empty when the
   // pipeline's agents choose.
   string model = 8;
+  // effort is how hard the model thinks, in place of the pipeline's, such as
+  // "high". The harness says which levels it takes. It is empty when the
+  // pipeline's agents choose.
+  string effort = 11;
+  // advisor is the model an agent may consult, in place of the pipeline's. Only
+  // the claude harness takes one. It is empty when the pipeline's agents choose.
+  string advisor = 12;
   // runs_on names host labels a runner needs to take the job's runs, on top
   // of the pipeline's. It is empty when the pipeline's labels are enough.
   repeated string runs_on = 9;
@@ -211,6 +218,12 @@ message RunAutomationRequest {
   // model replaces the automation's model. An empty string lets the
   // pipeline's agents choose.
   optional string model = 7;
+  // effort replaces the automation's effort. An empty string lets the
+  // pipeline's agents choose.
+  optional string effort = 10;
+  // advisor replaces the automation's advisor. An empty string lets the
+  // pipeline's agents choose.
+  optional string advisor = 11;
   // runs_on replaces the automation's own host labels, which add to the
   // pipeline's. An empty list leaves only the pipeline's.
   HostLabels runs_on = 8;

@@ -8,7 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRow
 import { TextLink } from "@/components/ui/text-link";
 import { AgentService } from "@/gen/jidoka/v1/agents_pb";
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
-import { harnessLabel } from "../agents";
+import { agentOptions, harnessLabel } from "../agents";
 import { HarnessMark } from "../harness-mark";
 import { errorText, useRetry } from "../query";
 import { pipelineHref } from "../routes";
@@ -38,7 +38,7 @@ function AgentLine({ row, loading }: { row: AgentRow; loading: boolean }) {
     <TableCell className="whitespace-nowrap max-md:hidden">
       <span className="inline-flex items-center gap-2"><HarnessMark harness={agent.harness} />{harnessLabel(agent.harness)}</span>
     </TableCell>
-    <TableCell className="whitespace-nowrap">{agent.model ? <Code>{agent.model}</Code> : <span className="text-text-tertiary">Harness default</span>}</TableCell>
+    <TableCell className="whitespace-nowrap">{agent.model ? <Code>{agent.model}</Code> : <span className="text-text-tertiary">Harness default</span>}{agentOptions(agent).map(option => <span key={option} className="text-text-secondary"> · {option}</span>)}</TableCell>
     <TableCell className="w-full max-md:hidden"><UsedBy steps={steps} /></TableCell>
     <FigureCell value={figures?.stepSuccess} loading={loading} />
     <FigureCell value={figures?.costPerStep} loading={loading} />

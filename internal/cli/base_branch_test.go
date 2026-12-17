@@ -153,6 +153,8 @@ func TestAgentTurnIncludesCustomBaseBranchWhenSet(t *testing.T) {
 	t.Setenv("JIDOKA_BASE_REF", "origin/release/1.2")
 	t.Setenv("JIDOKA_HARNESS", "")
 	t.Setenv("JIDOKA_MODEL", "")
+	t.Setenv("JIDOKA_EFFORT", "")
+	t.Setenv("JIDOKA_ADVISOR", "")
 
 	system, _, _, err := agentTurn(control, "publish")
 	if err != nil {

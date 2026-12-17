@@ -26,10 +26,9 @@ type RunRequest struct {
 	Vars       map[string]string `json:"vars"`
 	Prompt     string            `json:"prompt"`
 	// Title is the prompt's first line when empty.
-	Title   string   `json:"title,omitempty"`
-	Harness string   `json:"harness,omitempty"`
-	Model   string   `json:"model,omitempty"`
-	RunsOn  []string `json:"runs_on,omitempty"`
+	Title string `json:"title,omitempty"`
+	harness.Override
+	RunsOn []string `json:"runs_on,omitempty"`
 	// Origin is jobstore.OriginWeb for the web app, and jobstore.OriginAPI
 	// otherwise. The caller sets it, not the body.
 	Origin string `json:"-"`
@@ -47,12 +46,8 @@ func (i *Intake) Run(ctx context.Context, request RunRequest, by string) (jobsto
 		return jobstore.Job{}, false, invalid("%v", err)
 	}
 	pipeline := strings.TrimSpace(request.Pipeline)
-	harnessName := strings.TrimSpace(request.Harness)
-	if err := harness.ValidateOverride(harnessName); err != nil {
-		return jobstore.Job{}, false, invalid("%v", err)
-	}
-	model := strings.TrimSpace(request.Model)
-	if err := harness.ValidateModel(model); err != nil {
+	override := harness.TrimOverride(request.Override)
+	if err := harness.ValidateOverride(override); err != nil {
 		return jobstore.Job{}, false, invalid("%v", err)
 	}
 	runsOn, err := config.NormalizeLabels(request.RunsOn)
@@ -73,8 +68,7 @@ func (i *Intake) Run(ctx context.Context, request RunRequest, by string) (jobsto
 		vars:       request.Vars,
 		prompt:     request.Prompt,
 		title:      strings.TrimSpace(request.Title),
-		harness:    harnessName,
-		model:      model,
+		override:   override,
 		runsOn:     runsOn,
 		by:         by,
 		actsFor:    request.ActsFor,
@@ -128,11 +122,12 @@ func (i *Intake) Trigger(ctx context.Context, request TriggerRequest) (jobstore.
 // origin is where the job came from, such as web or linear, and link is the URL
 // of the original issue or message, if there is one.
 type start struct {
-	source, origin, link, key, pipeline, repo, baseBranch, prompt, title, harness, model, by string
-	parentJobID, mergeSHA                                                                    string
-	vars                                                                                     map[string]string
-	runsOn                                                                                   []string
-	actsFor                                                                                  jobs.ActsFor
+	source, origin, link, key, pipeline, repo, baseBranch, prompt, title, by string
+	parentJobID, mergeSHA                                                    string
+	override                                                                 harness.Override
+	vars                                                                     map[string]string
+	runsOn                                                                   []string
+	actsFor                                                                  jobs.ActsFor
 	// preResolved means the caller, such as Poller, already validated the
 	// pipeline and resolved its vars.
 	preResolved  bool
@@ -158,6 +153,9 @@ func (i *Intake) start(ctx context.Context, job start) (jobstore.Job, bool, erro
 		pipeline, ok = pipelines(job.pipeline)
 		if !ok {
 			return jobstore.Job{}, false, invalid("pipeline %q does not exist", job.pipeline)
+		}
+		if err := pipeline.CheckOverride(job.override); err != nil {
+			return jobstore.Job{}, false, invalid("%v", err)
 		}
 	}
 	repository, connected, err := i.repository(ctx, job.repo)
@@ -201,8 +199,7 @@ func (i *Intake) start(ctx context.Context, job start) (jobstore.Job, bool, erro
 		Title:       jobTitle,
 		Body:        prompt,
 		Agent:       job.pipeline,
-		Harness:     job.harness,
-		Model:       job.model,
+		Override:    job.override,
 		RunsOn:      job.runsOn,
 		Vars:        resolvedVars,
 		ParentJobID: job.parentJobID,

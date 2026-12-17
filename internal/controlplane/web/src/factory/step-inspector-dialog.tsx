@@ -7,14 +7,14 @@ import type { Pipeline, PipelineTrigger, StepDefinition, StepGate } from "@/gen/
 import type { AgentRef } from "@/gen/jidoka/v1/runners_pb";
 import { durationMillis } from "@/lib/timestamp";
 import { AgentBadge } from "../agent-badge";
-import { harnessLabel } from "../agents";
+import { agentKey, agentOptions, harnessLabel } from "../agents";
 import { agentFrontMatter, agentOverridden, durationShort, sortedEntries } from "./factory";
 import { Block, FrontMatter, Lines } from "./block";
 import { kindOf, stepKinds } from "./step-kinds";
 
 function distinctAgentRuns(step: StepDefinition): AgentRef[] {
   const seen = new Map<string, AgentRef>();
-  for (const agent of step.agents) seen.set(`${agent.name}\u0000${agent.harness}\u0000${agent.model}`, agent);
+  for (const agent of step.agents) seen.set(agentKey(agent), agent);
   return [...seen.values()];
 }
 
@@ -25,7 +25,7 @@ function StepAgent({ stepAgent, fileAgent }: { stepAgent: AgentRef; fileAgent: A
       <Code>factory/agents/{stepAgent.name}.md</Code>
       <AgentBadge agent={stepAgent} />
       {overridden && <Badge>Overridden</Badge>}
-      {overridden && fileAgent && <span className="text-sm text-text-secondary">File default: {harnessLabel(fileAgent.harness)} {fileAgent.model ? <Code>{fileAgent.model}</Code> : "default model"}</span>}
+      {overridden && fileAgent && <span className="text-sm text-text-secondary">File default: {harnessLabel(fileAgent.harness)} {fileAgent.model ? <Code>{fileAgent.model}</Code> : "default model"}{agentOptions(fileAgent).map(option => `, ${option}`)}</span>}
     </div>
     <FrontMatter text={agentFrontMatter(fileAgent)} />
     <Block title="Prompt">
@@ -74,7 +74,7 @@ export function StepInspectorDialog({ pipeline, step, index, agentsByName }: { p
       {step.trigger && <TriggerBlocks trigger={step.trigger} />}
       {step.run && <Block title={kind === stepKinds.agent ? "Invocation" : "Command"}><Lines>{step.run}</Lines></Block>}
       {step.scripts.map(script => <Block key={script.path} title={<Code>factory/{script.path}</Code>}><Lines>{script.content.replace(/\n$/, "")}</Lines></Block>)}
-      {agents.map(stepAgent => <StepAgent key={`${stepAgent.name}-${stepAgent.harness}-${stepAgent.model}`} stepAgent={stepAgent} fileAgent={agentsByName.get(stepAgent.name)} />)}
+      {agents.map(stepAgent => <StepAgent key={agentKey(stepAgent)} stepAgent={stepAgent} fileAgent={agentsByName.get(stepAgent.name)} />)}
       {empty && <p className="text-sm text-text-secondary">This step has no command or script to show.</p>}
     </div>
   </DialogContent>;

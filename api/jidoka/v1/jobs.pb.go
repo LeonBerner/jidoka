@@ -762,6 +762,13 @@ type CreateJobRequest struct {
 	// model is the model to run in place of the pipeline's. It is empty when the
 	// pipeline's agents choose.
 	Model string `protobuf:"bytes,7,opt,name=model,proto3" json:"model,omitempty"`
+	// effort is how hard the model thinks, in place of the pipeline's, such as
+	// "high". The harness says which levels it takes. It is empty when the
+	// pipeline's agents choose.
+	Effort string `protobuf:"bytes,12,opt,name=effort,proto3" json:"effort,omitempty"`
+	// advisor is the model an agent may consult, in place of the pipeline's. Only
+	// the claude harness takes one. It is empty when the pipeline's agents choose.
+	Advisor string `protobuf:"bytes,13,opt,name=advisor,proto3" json:"advisor,omitempty"`
 	// runs_on names host labels a runner needs to take the job's runs, on top
 	// of the pipeline's. It is empty when the pipeline's labels are enough.
 	RunsOn []string `protobuf:"bytes,8,rep,name=runs_on,json=runsOn,proto3" json:"runs_on,omitempty"`
@@ -854,6 +861,20 @@ func (x *CreateJobRequest) GetHarness() string {
 func (x *CreateJobRequest) GetModel() string {
 	if x != nil {
 		return x.Model
+	}
+	return ""
+}
+
+func (x *CreateJobRequest) GetEffort() string {
+	if x != nil {
+		return x.Effort
+	}
+	return ""
+}
+
+func (x *CreateJobRequest) GetAdvisor() string {
+	if x != nil {
+		return x.Advisor
 	}
 	return ""
 }
@@ -2118,6 +2139,12 @@ type Job struct {
 	// model is the model the job asked for in place of its pipeline's. It is
 	// empty when the pipeline's agents choose.
 	Model string `protobuf:"bytes,8,opt,name=model,proto3" json:"model,omitempty"`
+	// effort is the effort the job asked for in place of its pipeline's. It is
+	// empty when the pipeline's agents choose.
+	Effort string `protobuf:"bytes,22,opt,name=effort,proto3" json:"effort,omitempty"`
+	// advisor is the advisor the job asked for in place of its pipeline's. It is
+	// empty when the pipeline's agents choose.
+	Advisor string `protobuf:"bytes,23,opt,name=advisor,proto3" json:"advisor,omitempty"`
 	// inputs are the values the pipeline's inputs have for this job, by name.
 	Inputs map[string]string `protobuf:"bytes,9,rep,name=inputs,proto3" json:"inputs,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// runs_on names the host labels a runner needs to take the job's runs.
@@ -2236,6 +2263,20 @@ func (x *Job) GetHarness() string {
 func (x *Job) GetModel() string {
 	if x != nil {
 		return x.Model
+	}
+	return ""
+}
+
+func (x *Job) GetEffort() string {
+	if x != nil {
+		return x.Effort
+	}
+	return ""
+}
+
+func (x *Job) GetAdvisor() string {
+	if x != nil {
+		return x.Advisor
 	}
 	return ""
 }
@@ -4714,7 +4755,7 @@ var File_jidoka_v1_jobs_proto protoreflect.FileDescriptor
 
 const file_jidoka_v1_jobs_proto_rawDesc = "" +
 	"\n" +
-	"\x14jidoka/v1/jobs.proto\x12\tjidoka.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16jidoka/v1/access.proto\x1a\x13jidoka/v1/mcp.proto\x1a\x17jidoka/v1/runners.proto\"\xa3\x03\n" +
+	"\x14jidoka/v1/jobs.proto\x12\tjidoka.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16jidoka/v1/access.proto\x1a\x13jidoka/v1/mcp.proto\x1a\x17jidoka/v1/runners.proto\"\xd5\x03\n" +
 	"\x10CreateJobRequest\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x1e\n" +
 	"\n" +
@@ -4725,7 +4766,9 @@ const file_jidoka_v1_jobs_proto_rawDesc = "" +
 	"baseBranch\x12?\n" +
 	"\x06inputs\x18\x05 \x03(\v2'.jidoka.v1.CreateJobRequest.InputsEntryR\x06inputs\x12\x18\n" +
 	"\aharness\x18\x06 \x01(\tR\aharness\x12\x14\n" +
-	"\x05model\x18\a \x01(\tR\x05model\x12\x17\n" +
+	"\x05model\x18\a \x01(\tR\x05model\x12\x16\n" +
+	"\x06effort\x18\f \x01(\tR\x06effort\x12\x18\n" +
+	"\aadvisor\x18\r \x01(\tR\aadvisor\x12\x17\n" +
 	"\aruns_on\x18\b \x03(\tR\x06runsOn\x12\x14\n" +
 	"\x05title\x18\t \x01(\tR\x05title\x12\x18\n" +
 	"\x06prompt\x18\n" +
@@ -4825,7 +4868,7 @@ const file_jidoka_v1_jobs_proto_rawDesc = "" +
 	"\x0fnext_attempt_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\rnextAttemptAt\x129\n" +
 	"\n" +
 	"created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x19\n" +
-	"\bgiven_up\x18\x06 \x01(\bR\agivenUp\"\xba\x06\n" +
+	"\bgiven_up\x18\x06 \x01(\bR\agivenUp\"\xec\x06\n" +
 	"\x03Job\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12)\n" +
@@ -4837,7 +4880,9 @@ const file_jidoka_v1_jobs_proto_rawDesc = "" +
 	"baseBranch\x12\x1a\n" +
 	"\bpipeline\x18\x06 \x01(\tR\bpipeline\x12\x18\n" +
 	"\aharness\x18\a \x01(\tR\aharness\x12\x14\n" +
-	"\x05model\x18\b \x01(\tR\x05model\x122\n" +
+	"\x05model\x18\b \x01(\tR\x05model\x12\x16\n" +
+	"\x06effort\x18\x16 \x01(\tR\x06effort\x12\x18\n" +
+	"\aadvisor\x18\x17 \x01(\tR\aadvisor\x122\n" +
 	"\x06inputs\x18\t \x03(\v2\x1a.jidoka.v1.Job.InputsEntryR\x06inputs\x12\x17\n" +
 	"\aruns_on\x18\n" +
 	" \x03(\tR\x06runsOn\x12\x16\n" +

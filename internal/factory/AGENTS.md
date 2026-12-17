@@ -40,6 +40,9 @@ stores what the web app adds to them.
   named `checkout` comes before it, and no gate is in it or just before it. `BeforeMergeGate` is
   what every other run carries out and `MergeGate` what the merge gate run carries out.
   `WithOverride` leaves the merge gate run's steps as the factory says (`merge_test.go`).
+- An override an agent cannot run with is refused where it is set: `FromSources` checks each
+  pipeline's steps, `Validate` each automation, and `Pipeline.CheckOverride` what a job asks for
+  (`TestAnOptionItsAgentsHarnessDoesNotTakeIsRefused`).
 - A pipeline's `retry:` block (`Pipeline.Retry`, `retry.go`) holds what its YAML says, field by
   field after `extends`: a field it leaves out is nil, and the engine fills in the default
   (`retry_test.go`). `retries` is from 0 to `MaxRetries` and `backoff` from 0s to an hour

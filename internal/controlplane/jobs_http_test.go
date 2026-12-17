@@ -323,9 +323,9 @@ func TestAutomationCRUDAndRunOverrides(t *testing.T) {
 	}
 
 	next := automationSpec("Updated audit prompt.")
-	next.Repository, next.Harness, next.Model, next.Schedule = "owner/other", "claude", "opus", "0 8 * * 1-5"
+	next.Repository, next.Harness, next.Model, next.Effort, next.Advisor, next.Schedule = "owner/other", "claude", "opus", "high", "fable", "0 8 * * 1-5"
 	updated, err := f.updateAutomation(t, "codex-audit", next)
-	if err != nil || updated.Spec.Timezone != "UTC" || updated.Spec.Repository != "owner/other" {
+	if err != nil || updated.Spec.Timezone != "UTC" || updated.Spec.Repository != "owner/other" || updated.Spec.Effort != "high" || updated.Spec.Advisor != "fable" {
 		t.Fatalf("update = %v, err = %v", updated, err)
 	}
 	if _, err := f.updateAutomation(t, "from-file", automationSpec("No")); codeOf(err) != connect.CodeFailedPrecondition {
@@ -343,7 +343,7 @@ func TestAutomationCRUDAndRunOverrides(t *testing.T) {
 	if err != nil || !started.Created {
 		t.Fatalf("run override: created = %v, err = %v", started.GetCreated(), err)
 	}
-	if got := started.Job; got.Repository != "owner/repo" || got.Harness != "codex" || got.Model != "gpt-5.3-codex" {
+	if got := started.Job; got.Repository != "owner/repo" || got.Harness != "codex" || got.Model != "gpt-5.3-codex" || got.Effort != "" || got.Advisor != "" {
 		t.Fatalf("started = %v", got)
 	}
 	if _, err := f.store.Cancel(t.Context(), started.Job.Id, "test"); err != nil {
@@ -804,8 +804,7 @@ func TestListPipelinesDescribesEachPipeline(t *testing.T) {
 				Description: "Default pipeline on Antigravity (Gemini 4 Neon).",
 				Extends:     "default",
 				Timeout:     60 * time.Minute,
-				Harness:     "agy",
-				Model:       "gemini-4-neon-high",
+				Override:    harness.Override{Harness: "agy", Model: "gemini-4-neon-high"},
 				Steps: []runnerv1.Step{
 					{Name: "checkout", Run: "checkout.sh", TimeoutMillis: (5 * time.Minute).Milliseconds(), Harness: "agy", Model: "gemini-4-neon-high"},
 					{Name: "implement", Run: "jidoka agent implement", Harness: "agy", Model: "gemini-4-neon-high"},

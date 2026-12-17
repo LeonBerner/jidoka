@@ -85,6 +85,12 @@ message Pipeline {
   // model is the model every agent step runs in place of its agent's own. It is
   // empty when the agents choose.
   string model = 5;
+  // effort is how hard every agent step's model thinks in place of its agent's
+  // own. It is empty when the agents choose.
+  string effort = 11;
+  // advisor is the model every agent step may consult in place of its agent's
+  // own. It is empty when the agents choose.
+  string advisor = 12;
   // runs_on names the host labels a runner needs to take the pipeline's runs.
   repeated string runs_on = 6;
   // timeout is how long a run of the pipeline may take. It is unset when the

@@ -94,15 +94,15 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 				merged.inputs[inputName] = cloneInput(override)
 			}
 		}
-		merged.harness, merged.model = harness.MergeOverride(base.harness, base.model, current.harness, current.model)
-		// Switching the pipeline harness invalidates inherited model-only step
-		// overrides so a model from the previous harness is not passed to the
-		// new one.
-		harnessChanged := current.harness != "" && current.harness != base.harness
+		merged.override = harness.MergeOverride(base.override, current.override)
+		// Switching the pipeline harness invalidates inherited step overrides
+		// that name no harness, so a model, effort or advisor of the previous
+		// harness is not passed to the new one.
+		harnessChanged := current.override.Harness != "" && current.override.Harness != base.override.Harness
 		baseStepNames := make(map[string]bool, len(merged.steps))
 		for i, step := range merged.steps {
-			if harnessChanged && step.harness == "" && step.gate == nil && step.trigger == nil {
-				merged.steps[i].model = ""
+			if harnessChanged && step.override.Harness == "" && step.gate == nil && step.trigger == nil {
+				merged.steps[i].override = harness.Override{}
 			}
 			baseStepNames[step.name] = true
 		}
@@ -146,8 +146,7 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 						existing.hasCommand = false
 						existing.timeoutMillis = 0
 						existing.idleTimeoutMillis = 0
-						existing.harness = ""
-						existing.model = ""
+						existing.override = harness.Override{}
 					}
 				case override.trigger != nil:
 					if existing.trigger != nil {
@@ -179,8 +178,7 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 						existing.hasCommand = false
 						existing.timeoutMillis = 0
 						existing.idleTimeoutMillis = 0
-						existing.harness = ""
-						existing.model = ""
+						existing.override = harness.Override{}
 					}
 				case override.hasCommand:
 					existing.gate = nil
@@ -193,7 +191,7 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 					if override.idleTimeoutMillis > 0 {
 						existing.idleTimeoutMillis = override.idleTimeoutMillis
 					}
-					existing.harness, existing.model = harness.MergeOverride(existing.harness, existing.model, override.harness, override.model)
+					existing.override = harness.MergeOverride(existing.override, override.override)
 				default:
 					if existing.gate != nil {
 						if override.timeoutMillis > 0 {
@@ -202,15 +200,15 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 						if override.idleTimeoutMillis > 0 {
 							return rawPipeline{}, fmt.Errorf("%s: step %s: gate steps cannot set idle_timeout", name, override.name)
 						}
-						if override.harness != "" || override.model != "" {
-							return rawPipeline{}, fmt.Errorf("%s: step %s: gate steps cannot set harness or model", name, override.name)
+						if override.override != (harness.Override{}) {
+							return rawPipeline{}, fmt.Errorf("%s: step %s: gate steps cannot set harness, model, effort or advisor", name, override.name)
 						}
 					} else if existing.trigger != nil {
 						if override.timeoutMillis > 0 || override.idleTimeoutMillis > 0 {
 							return rawPipeline{}, fmt.Errorf("%s: step %s: trigger steps cannot set timeout or idle_timeout", name, override.name)
 						}
-						if override.harness != "" || override.model != "" {
-							return rawPipeline{}, fmt.Errorf("%s: step %s: trigger steps cannot set harness or model", name, override.name)
+						if override.override != (harness.Override{}) {
+							return rawPipeline{}, fmt.Errorf("%s: step %s: trigger steps cannot set harness, model, effort or advisor", name, override.name)
 						}
 					} else {
 						if override.timeoutMillis > 0 {
@@ -219,7 +217,7 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 						if override.idleTimeoutMillis > 0 {
 							existing.idleTimeoutMillis = override.idleTimeoutMillis
 						}
-						existing.harness, existing.model = harness.MergeOverride(existing.harness, existing.model, override.harness, override.model)
+						existing.override = harness.MergeOverride(existing.override, override.override)
 					}
 				}
 				merged.steps[idx] = existing
@@ -328,15 +326,12 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 				}
 				continue
 			}
-			effHarness, effModel := harness.MergeOverride(done.harness, done.model, step.harness, step.model)
-			steps[i] = runnerv1.Step{
+			steps[i] = withStepOverride(runnerv1.Step{
 				Name:              step.name,
 				Run:               step.run,
 				TimeoutMillis:     step.timeoutMillis,
 				IdleTimeoutMillis: step.idleTimeoutMillis,
-				Harness:           effHarness,
-				Model:             effModel,
-			}
+			}, harness.MergeOverride(done.override, step.override))
 		}
 		if err := validateMergeGateRun(steps, done.mergeGateRun); err != nil {
 			return nil, fmt.Errorf("%s: %w", name, err)
@@ -347,8 +342,7 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 			Extends:      done.extends,
 			Timeout:      done.timeout,
 			QueueTimeout: done.queueTimeout,
-			Harness:      done.harness,
-			Model:        done.model,
+			Override:     done.override,
 			RunsOn:       slices.Clone(done.runsOn),
 			Isolation:    done.isolation,
 			Inputs:       cloneInputs(done.inputs),

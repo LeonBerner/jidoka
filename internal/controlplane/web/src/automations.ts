@@ -17,6 +17,7 @@ pipeline: default
 base_branch: develop      # optional; defaults to repository default branch
 harness: codex            # optional; agy, claude, codex or pi
 model: gpt-5-codex        # optional
+effort: high              # optional; how hard the model thinks
 ---
 Review open pull requests and report any that are ready to merge.`;
 
@@ -29,6 +30,8 @@ export type AutomationForm = {
   pipeline: string;
   harness: string;
   model: string;
+  effort: string;
+  advisor: string;
   schedule: string;
   timezone: string;
   inputs: Record<string, string>;
@@ -37,7 +40,7 @@ export type AutomationForm = {
 
 // inputs is unset until the pipeline is known to declare some, so a run sends none
 // of its own before.
-export type RunForm = Pick<AutomationForm, "prompt" | "repository" | "baseBranch" | "pipeline" | "harness" | "model"> & { inputs?: Record<string, string> };
+export type RunForm = Pick<AutomationForm, "prompt" | "repository" | "baseBranch" | "pipeline" | "harness" | "model" | "effort" | "advisor"> & { inputs?: Record<string, string> };
 
 export function formatNextDue(value: Timestamp | undefined, now = Date.now()): string {
   const time = timestampMillis(value);
@@ -88,7 +91,8 @@ const same = (a: string | undefined, b: string | undefined) => (a ?? "").trim() 
 
 export function isRunEdited(current: RunForm, saved: AutomationSpec | undefined, declared: DeclaredInput[] = []): boolean {
   const changed = !same(current.prompt, saved?.prompt) || !same(current.repository, saved?.repository) || !same(current.baseBranch, saved?.baseBranch)
-    || !same(current.pipeline, saved?.pipeline) || !same(current.harness, saved?.harness) || !same(current.model, saved?.model);
+    || !same(current.pipeline, saved?.pipeline) || !same(current.harness, saved?.harness) || !same(current.model, saved?.model)
+    || !same(current.effort, saved?.effort) || !same(current.advisor, saved?.advisor);
   if (changed) return true;
   if (declared.length > 0) return !inputsEqual(normalizeInputs(current.inputs, declared), normalizeInputs(saved?.inputs, declared));
   return current.inputs !== undefined && !inputsEqual(normalizeInputs(current.inputs), normalizeInputs(saved?.inputs));
@@ -119,6 +123,8 @@ export function automationSpec(form: AutomationForm, { pipelineInputs: declared,
     timezone: schedule ? form.timezone.trim() || "UTC" : "",
     harness: form.harness.trim(),
     model: form.model.trim(),
+    effort: form.effort.trim(),
+    advisor: form.advisor.trim(),
     runsOn,
     inputs: normalizeInputs(form.inputs, declared),
   };
@@ -140,6 +146,10 @@ export function runAutomationRequest(name: string, current: RunForm, saved: Auto
   if (harness !== (saved?.harness ?? "").trim()) request.harness = harness;
   const model = current.model.trim();
   if (model !== (saved?.model ?? "").trim()) request.model = model;
+  const effort = current.effort.trim();
+  if (effort !== (saved?.effort ?? "").trim()) request.effort = effort;
+  const advisor = current.advisor.trim();
+  if (advisor !== (saved?.advisor ?? "").trim()) request.advisor = advisor;
   if (declared.length > 0) {
     const next = normalizeInputs(current.inputs, declared);
     if (request.pipeline !== undefined || !inputsEqual(next, normalizeInputs(saved?.inputs, declared))) request.inputs = { values: next };

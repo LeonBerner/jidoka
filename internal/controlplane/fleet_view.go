@@ -8,6 +8,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/fleet"
+	"github.com/LeonBerner/jidoka/internal/harness"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
@@ -49,7 +50,7 @@ func (s *Server) fleetView(ctx context.Context) (fleetView, error) {
 			hidden[job.Runner]++
 			continue
 		}
-		job.Agents = s.currentAgents(job.Pipeline, job.Step, job.Harness, job.Model)
+		job.Agents = s.currentAgents(job.Pipeline, job.Step, job.Override)
 		jobs[job.Runner] = append(jobs[job.Runner], job)
 	}
 	queue, err := s.runs.QueueStats(ctx)
@@ -88,7 +89,7 @@ func blocked(lacking []fleet.Needs) []runstore.HarnessWait {
 	return waits
 }
 
-func (s *Server) currentAgents(pipelineName, step, harnessName, model string) []runnerv1.Agent {
+func (s *Server) currentAgents(pipelineName, step string, override harness.Override) []runnerv1.Agent {
 	loaded := s.state().factory
 	if loaded == nil {
 		return nil
@@ -97,7 +98,7 @@ func (s *Server) currentAgents(pipelineName, step, harnessName, model string) []
 	if !ok {
 		return nil
 	}
-	pipeline = pipeline.WithOverride(harnessName, model)
+	pipeline = pipeline.WithOverride(override)
 	for _, candidate := range pipeline.Steps {
 		if candidate.Name == step {
 			return loaded.StepAgents(pipeline.EffectiveStep(candidate))

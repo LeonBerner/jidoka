@@ -197,6 +197,12 @@ func agentSpans(trace TraceID, step SpanID, stepPath []string, n int, agent runn
 	if agent.Model != "" {
 		attrs = append(attrs, String(attrModel, clip(agent.Model)))
 	}
+	if agent.Effort != "" {
+		attrs = append(attrs, String("jidoka.agent.effort", clip(agent.Effort)))
+	}
+	if agent.Advisor != "" {
+		attrs = append(attrs, String("jidoka.agent.advisor", clip(agent.Advisor)))
+	}
 	// A runner's evidence is untrusted: a step can report more tools than the protocol allows.
 	tools := agent.Tools[:min(len(agent.Tools), runnerv1.MaxToolCalls)]
 	agent.ToolsDropped += len(agent.Tools) - len(tools)

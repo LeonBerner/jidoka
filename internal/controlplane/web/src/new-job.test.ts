@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import React from "react";
-import { canStart, createJobRequest, fieldErrors, formStart, harnessOptionLabel, hasOnlineRunner, initialInputValues, initialPipeline, keyFor, modelPlaceholder, newJobKey, pipelineInputs, supportedHarnesses, titleOf } from "@/new-job";
+import { canStart, createJobRequest, effortLevels, fieldErrors, formStart, harnessOptionLabel, hasOnlineRunner, initialInputValues, initialPipeline, keyFor, modelPlaceholder, newJobKey, pipelineInputs, supportedHarnesses, takesAdvisor, titleOf } from "@/new-job";
 import { NewJobPage } from "@/new-job/new-job-page";
 import { getJob, historyEntry, HistoryKind, job, JobService, JobState, PipelineService, pipelineSpec, runner, RunnerService, SetupService, UserRole, type Runner } from "./test-fixtures";
 import { connectFailure, mockApi } from "./test-api";
@@ -11,7 +11,7 @@ test("a new job is a CreateJob request with a key of its own", () => {
   expect(newJobKey()).not.toBe(newJobKey());
   expect(newJobKey()).toMatch(/^ui-[0-9a-f]{32}$/);
   const expected = (fields = {}) => ({
-    key: "ui-1", repository: "owner/repo", pipeline: "coding", baseBranch: "", inputs: {}, harness: "", model: "", work: { case: "prompt", value: "Fix it" }, ...fields,
+    key: "ui-1", repository: "owner/repo", pipeline: "coding", baseBranch: "", inputs: {}, harness: "", model: "", effort: "", advisor: "", work: { case: "prompt", value: "Fix it" }, ...fields,
   });
   expect(createJobRequest({ key: "ui-1", pipeline: "coding", repo: "owner/repo", prompt: "  Fix it \n" }), "the repository is its own field, not an input called repo").toStrictEqual(expected());
   expect(createJobRequest({ key: "ui-1", pipeline: "coding", repo: "owner/repo", prompt: "Fix it", harness: "  ", model: "  " })).toStrictEqual(expected());
@@ -81,7 +81,7 @@ test("pipelineInputs, initialInputValues, canStart and createJobRequest handle d
   expect(initialInputValues(deploy)).toStrictEqual({ environment: "", notes: "", region: "us-east-1" });
   expect(canStart({ pipeline: "deploy", repo: "owner/repo", prompt: "Deploy", inputs: { environment: "", region: "us-east-1" }, pipelineInputs: declared })).toBe(false);
   expect(canStart({ pipeline: "deploy", repo: "owner/repo", prompt: "Deploy", inputs: { environment: "staging", region: "us-east-1" }, pipelineInputs: declared })).toBe(true);
-  expect(createJobRequest({ key: "ui-1", pipeline: "deploy", repo: "owner/repo", prompt: "Deploy", inputs: { environment: "staging", notes: "", region: "eu-west-1" }, pipelineInputs: declared })).toStrictEqual({ key: "ui-1", repository: "owner/repo", pipeline: "deploy", baseBranch: "", inputs: { environment: "staging", notes: "", region: "eu-west-1" }, harness: "", model: "", work: { case: "prompt", value: "Deploy" } });
+  expect(createJobRequest({ key: "ui-1", pipeline: "deploy", repo: "owner/repo", prompt: "Deploy", inputs: { environment: "staging", notes: "", region: "eu-west-1" }, pipelineInputs: declared })).toStrictEqual({ key: "ui-1", repository: "owner/repo", pipeline: "deploy", baseBranch: "", inputs: { environment: "staging", notes: "", region: "eu-west-1" }, harness: "", model: "", effort: "", advisor: "", work: { case: "prompt", value: "Deploy" } });
 });
 
 test("fieldErrors names each field a job cannot start without, in the form's order", () => {
@@ -158,8 +158,8 @@ test("Start one like this opens the form filled from the job, and starts a job o
 
 test("a draft keeps only what the form still offers", () => {
   const options = { pipelines: [{ name: "default", inputs: [] }], defaultPipeline: "default", repositories: ["owner/repo"] };
-  const draft = { repo: "owner/gone", baseBranch: "", pipeline: "removed", inputs: { x: "1" }, harness: "old-harness", model: "m", prompt: "Do it" };
-  expect(formStart(options, draft)).toStrictEqual({ repo: "owner/repo", baseBranch: "", pipeline: "default", inputs: {}, harness: "", model: "m", prompt: "Do it" });
+  const draft = { repo: "owner/gone", baseBranch: "", pipeline: "removed", inputs: { x: "1" }, harness: "old-harness", model: "m", effort: "", advisor: "", prompt: "Do it" };
+  expect(formStart(options, draft)).toStrictEqual({ repo: "owner/repo", baseBranch: "", pipeline: "default", inputs: {}, harness: "", model: "m", effort: "", advisor: "", prompt: "Do it" });
   expect(formStart(options).prompt).toBe("");
 });
 
@@ -321,4 +321,14 @@ test("NewJobPage replaces form with role-aware empty state when 0 repos exist, a
   await render(React.createElement(NewJobPage, { key: "online-runner", role: UserRole.MEMBER }));
   await eventually(() => expect(document.querySelector("form[data-new-job]")).toBeTruthy());
   expect(document.querySelector('[data-slot="notice"]'), "online runner hides 0-runner warning").toBe(null);
+});
+
+test("each harness offers the efforts it takes, and only Claude Code an advisor", () => {
+  expect(effortLevels("claude")).toStrictEqual(["low", "medium", "high", "xhigh", "max"]);
+  expect(effortLevels("")).toStrictEqual(effortLevels("claude"));
+  expect(effortLevels("codex")).toContain("ultra");
+  expect(effortLevels("pi")).toContain("off");
+  expect(effortLevels("agy")).toStrictEqual([]);
+  expect(["", "agy", "claude", "codex", "pi"].filter(name => takesAdvisor(name))).toStrictEqual(["", "claude"]);
+  expect(createJobRequest({ key: "ui-1", pipeline: "coding", repo: "owner/repo", prompt: "Fix it", effort: " high ", advisor: " opus " })).toMatchObject({ effort: "high", advisor: "opus" });
 });

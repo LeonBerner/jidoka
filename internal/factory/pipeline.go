@@ -55,10 +55,9 @@ type Pipeline struct {
 	// QueueTimeout is how long a run may wait for a runner before it fails its
 	// job. Zero means the server's queue_timeout.
 	QueueTimeout time.Duration
-	// Harness and Model override every agent invoked in this pipeline unless a
-	// step sets its own override.
-	Harness string
-	Model   string
+	// Override applies to every agent invoked in this pipeline unless a step
+	// sets its own.
+	harness.Override
 	// RunsOn names the runner labels a host must advertise to claim jobs of
 	// this pipeline. Empty matches any runner.
 	RunsOn []string
@@ -85,6 +84,9 @@ type Pipeline struct {
 	// non-empty default) but cannot be given an empty string value.
 	inheritedNonEmpty map[string]string
 	nonEmptyComputed  bool
+	// factory is the factory Factory.Pipeline read the pipeline from, whose
+	// agents CheckOverride needs.
+	factory *Factory
 }
 
 func (p Pipeline) RequiredInputs() []string {
@@ -232,20 +234,39 @@ func (p Pipeline) EffectiveStep(step runnerv1.Step) runnerv1.Step {
 	if step.Gate != nil || step.Trigger != nil {
 		return step
 	}
-	step.Harness, step.Model = harness.MergeOverride(p.Harness, p.Model, step.Harness, step.Model)
+	return withStepOverride(step, harness.MergeOverride(p.Override, stepOverride(step)))
+}
+
+func stepOverride(step runnerv1.Step) harness.Override {
+	return harness.Override{Harness: step.Harness, Model: step.Model, Effort: step.Effort, Advisor: step.Advisor}
+}
+
+func withStepOverride(step runnerv1.Step, override harness.Override) runnerv1.Step {
+	step.Harness, step.Model, step.Effort, step.Advisor = override.Harness, override.Model, override.Effort, override.Advisor
 	return step
 }
 
+// CheckOverride says why an agent of the pipeline cannot run with override,
+// as a job would set it: its harness has no such option, or not that level.
+// It sees the agents StepAgents sees, and only in a pipeline that
+// Factory.Pipeline returned. jidoka agent checks every agent again.
+func (p Pipeline) CheckOverride(override harness.Override) error {
+	if p.factory == nil {
+		return nil
+	}
+	return p.factory.checkAgents(p.WithOverride(override))
+}
+
 // The merge gate run's steps keep what the factory says.
-func (p Pipeline) WithOverride(harnessName, model string) Pipeline {
-	if harnessName == "" && model == "" {
+func (p Pipeline) WithOverride(override harness.Override) Pipeline {
+	if override == (harness.Override{}) {
 		return p
 	}
 	overridden := p
-	// Every step's effective harness/model is materialized below; clear the
-	// pipeline-level defaults so subsequent EffectiveStep calls do not reapply a
+	// Every step's effective override is materialized below; clear the
+	// pipeline's own so subsequent EffectiveStep calls do not reapply a
 	// pipeline model onto a step whose model was cleared by a harness switch.
-	overridden.Harness, overridden.Model = "", ""
+	overridden.Override = harness.Override{}
 	overridden.OnMerge = cloneTriggerSpecs(p.OnMerge)
 	if len(p.inheritedNonEmpty) > 0 {
 		overridden.inheritedNonEmpty = maps.Clone(p.inheritedNonEmpty)
@@ -255,7 +276,7 @@ func (p Pipeline) WithOverride(harnessName, model string) Pipeline {
 	for index, step := range p.Steps {
 		effective := p.EffectiveStep(step)
 		if effective.Gate == nil && effective.Trigger == nil && (judged < 0 || index < judged) {
-			effective.Harness, effective.Model = harness.MergeOverride(effective.Harness, effective.Model, harnessName, model)
+			effective = withStepOverride(effective, harness.MergeOverride(stepOverride(effective), override))
 		}
 		overridden.Steps[index] = effective
 	}

@@ -168,7 +168,7 @@ func restore(ctx context.Context, q queries, snap snapshot) error {
 	j := snap.Job
 	if err := q.RestoreJob(ctx, sqlitedb.RestoreJobParams{
 		ID: j.ID, Source: j.Source, Origin: j.Origin, SourceUrl: j.SourceUrl, Repo: j.Repo, BaseBranch: j.BaseBranch,
-		IssueNumber: j.IssueNumber, Title: j.Title, State: j.State, Agent: j.Agent, Harness: j.Harness, Model: j.Model,
+		IssueNumber: j.IssueNumber, Title: j.Title, State: j.State, Agent: j.Agent, Harness: j.Harness, Model: j.Model, Effort: j.Effort, Advisor: j.Advisor,
 		RunsOn: j.RunsOn, Vars: j.Vars, PrNumber: j.PrNumber, PreviousPrNumber: j.PreviousPrNumber, CreatedBy: j.CreatedBy,
 		HumanCommits: j.HumanCommits, MergedAt: j.MergedAt, MergedBy: j.MergedBy, MergedByUser: j.MergedByUser, CreatedAt: j.CreatedAt, UpdatedAt: j.UpdatedAt, PrState: j.PrState,
 		PrStateAt: j.PrStateAt, Shipping: j.Shipping, PrOpenedAt: j.PrOpenedAt, FirstReviewAt: j.FirstReviewAt,

@@ -32,11 +32,10 @@ type AssignRequest struct {
 	Pipeline    string
 	IssueNumber int
 	// Title is the issue's title when empty.
-	Title   string
-	Inputs  map[string]string
-	Harness string
-	Model   string
-	RunsOn  []string
+	Title  string
+	Inputs map[string]string
+	harness.Override
+	RunsOn []string
 	// ActsFor is who the job acts for.
 	ActsFor jobs.ActsFor
 }
@@ -145,11 +144,8 @@ func (i *Intake) Assign(ctx context.Context, request AssignRequest, by string) (
 	if request.IssueNumber <= 0 {
 		return jobstore.Job{}, false, invalid("issue_number must be positive")
 	}
-	harnessName := strings.TrimSpace(request.Harness)
-	if err := harness.ValidateOverride(harnessName); err != nil {
-		return jobstore.Job{}, false, invalid("%v", err)
-	}
-	if err := harness.ValidateModel(strings.TrimSpace(request.Model)); err != nil {
+	override := harness.TrimOverride(request.Override)
+	if err := harness.ValidateOverride(override); err != nil {
 		return jobstore.Job{}, false, invalid("%v", err)
 	}
 	runsOn, err := config.NormalizeLabels(request.RunsOn)
@@ -166,6 +162,9 @@ func (i *Intake) Assign(ctx context.Context, request AssignRequest, by string) (
 	if pipelines != nil {
 		if pipeline, ok := pipelines(selected); ok {
 			if resolvedVars, err = pipeline.ResolveVars(request.Inputs); err != nil {
+				return jobstore.Job{}, false, invalid("%v", err)
+			}
+			if err := pipeline.CheckOverride(override); err != nil {
 				return jobstore.Job{}, false, invalid("%v", err)
 			}
 		} else if request.Pipeline != "" {
@@ -206,8 +205,7 @@ func (i *Intake) Assign(ctx context.Context, request AssignRequest, by string) (
 		Title:       jobTitle,
 		Body:        issueText(issue, request.IssueNumber, link, by, "Work on this issue."),
 		Agent:       selected,
-		Harness:     harnessName,
-		Model:       strings.TrimSpace(request.Model),
+		Override:    override,
 		RunsOn:      runsOn,
 		Vars:        resolvedVars,
 		CreatedBy:   by,

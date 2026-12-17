@@ -33,7 +33,7 @@ func runFacts() RunFacts {
 			{Name: "checkout", Kind: "shell", State: "skipped"},
 			{Name: "implement", Kind: "agent", State: "failed", Outcome: secretOutput, Error: secretError,
 				StartedAt: t0.Add(time.Minute), DurationMillis: 5 * 60_000, Agents: []runnerv1.Agent{{
-					Name: "coder", Harness: "claude", Model: "sonnet",
+					Name: "coder", Harness: "claude", Model: "sonnet", Effort: "high", Advisor: "opus",
 					StartedAt: t0.Add(2 * time.Minute), EndedAt: t0.Add(5 * time.Minute),
 					InputTokens: ptr(int64(1200)), OutputTokens: ptr(int64(300)),
 					Tools: []runnerv1.ToolCall{
@@ -173,7 +173,7 @@ func TestAgentAttributesFollowTheGenAIConventions(t *testing.T) {
 	want := map[string]any{
 		"gen_ai.operation.name": "invoke_agent", "gen_ai.agent.name": "coder", "gen_ai.provider.name": "anthropic",
 		"gen_ai.request.model": "sonnet", "gen_ai.usage.input_tokens": int64(1200), "gen_ai.usage.output_tokens": int64(300),
-		"jidoka.agent.harness": "claude", "jidoka.agent.tools_dropped": int64(3),
+		"jidoka.agent.harness": "claude", "jidoka.agent.effort": "high", "jidoka.agent.advisor": "opus", "jidoka.agent.tools_dropped": int64(3),
 	}
 	if got := attrs(agent); fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Errorf("agent attributes = %v, want %v", got, want)

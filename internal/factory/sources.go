@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -266,6 +267,11 @@ func parse(sources map[string]string) (*Factory, error) {
 			factory.Overlays[repo] = map[string]string{}
 		}
 		factory.Overlays[repo][shared] = body
+	}
+	for _, name := range slices.Sorted(maps.Keys(factory.Pipelines)) {
+		if err := factory.checkAgents(factory.Pipelines[name]); err != nil {
+			problems = append(problems, fmt.Errorf("pipeline: %s: %w", name, err))
+		}
 	}
 	problems = append(problems, CheckSkills(sources)...)
 	problems = append(problems, factory.checkOverlays())

@@ -12,6 +12,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
@@ -307,10 +308,10 @@ func (s *Server) factoryForJob(ctx context.Context, job jobstore.Job, history []
 // The UI draws a job's pipeline from these steps before its first run starts.
 // A pipeline that is gone has none.
 func (s *Server) pipelineStepsForJob(ctx context.Context, job jobstore.Job, history []runstore.Run) []stepView {
-	return pipelineStepsFrom(s.factoryForJob(ctx, job, history), job.Agent, job.Harness, job.Model)
+	return pipelineStepsFrom(s.factoryForJob(ctx, job, history), job.Agent, job.Override)
 }
 
-func pipelineStepsFrom(loaded *factory.Factory, name, harnessName, model string) []stepView {
+func pipelineStepsFrom(loaded *factory.Factory, name string, override harness.Override) []stepView {
 	if loaded == nil {
 		return []stepView{}
 	}
@@ -318,7 +319,7 @@ func pipelineStepsFrom(loaded *factory.Factory, name, harnessName, model string)
 	if !ok {
 		return []stepView{}
 	}
-	return stepViews(loaded, pipeline.WithOverride(harnessName, model))
+	return stepViews(loaded, pipeline.WithOverride(override))
 }
 
 func pipelineStepIndex(pipeline factory.Pipeline, name string) int {

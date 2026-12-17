@@ -30,8 +30,16 @@ var Tools = []Tool{
 		InputSchema: json.RawMessage(`{
 	"additionalProperties": false,
 	"properties": {
+		"advisor": {
+			"description": "advisor is the model an agent may consult, in place of the pipeline's. Only the claude harness takes one. It is empty when the pipeline's agents choose.",
+			"type": "string"
+		},
 		"base_branch": {
 			"description": "base_branch is the branch the pull request is based on. It is empty for the repository's default branch.",
+			"type": "string"
+		},
+		"effort": {
+			"description": "effort is how hard the model thinks, in place of the pipeline's, such as \"high\". The harness says which levels it takes. It is empty when the pipeline's agents choose.",
 			"type": "string"
 		},
 		"harness": {
@@ -302,8 +310,16 @@ var Tools = []Tool{
 		InputSchema: json.RawMessage(`{
 	"additionalProperties": false,
 	"properties": {
+		"advisor": {
+			"description": "advisor replaces the automation's advisor. An empty string lets the pipeline's agents choose.",
+			"type": "string"
+		},
 		"base_branch": {
 			"description": "base_branch replaces the branch the pull request is based on. An empty string is the repository's default branch.",
+			"type": "string"
+		},
+		"effort": {
+			"description": "effort replaces the automation's effort. An empty string lets the pipeline's agents choose.",
 			"type": "string"
 		},
 		"harness": {

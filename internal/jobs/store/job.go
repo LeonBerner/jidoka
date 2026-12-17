@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 )
@@ -21,17 +22,16 @@ type Job struct {
 	Source string `json:"intake"`
 	// Origin is where the job came from: web, api, schedule, or a tracker's
 	// name such as linear.
-	Origin      string            `json:"source"`
-	SourceURL   string            `json:"source_url,omitempty"`
-	Repo        string            `json:"repo"`
-	BaseBranch  string            `json:"base_branch,omitempty"`
-	IssueNumber int               `json:"issue_number,omitempty"`
-	Title       string            `json:"title"`
-	Agent       string            `json:"agent"`
-	Harness     string            `json:"harness,omitempty"`
-	Model       string            `json:"model,omitempty"`
-	RunsOn      []string          `json:"runs_on,omitempty"`
-	Vars        map[string]string `json:"vars,omitempty"`
+	Origin      string `json:"source"`
+	SourceURL   string `json:"source_url,omitempty"`
+	Repo        string `json:"repo"`
+	BaseBranch  string `json:"base_branch,omitempty"`
+	IssueNumber int    `json:"issue_number,omitempty"`
+	Title       string `json:"title"`
+	Agent       string `json:"agent"`
+	harness.Override
+	RunsOn []string          `json:"runs_on,omitempty"`
+	Vars   map[string]string `json:"vars,omitempty"`
 	// PRURL links to the pull request. The API sets it from the repository's
 	// forge; the store never keeps it.
 	PRURL        string    `json:"pr_url,omitempty"`
@@ -117,8 +117,7 @@ func toJob(row jobRow, err error) (Job, error) {
 		IssueNumber:     int(row.IssueNumber.Int64),
 		Title:           row.Title,
 		Agent:           row.Agent,
-		Harness:         row.Harness,
-		Model:           row.Model,
+		Override:        harness.Override{Harness: row.Harness, Model: row.Model, Effort: row.Effort, Advisor: row.Advisor},
 		RunsOn:          splitLabels(row.RunsOn),
 		Vars:            vars,
 		CreatedBy:       row.CreatedBy,

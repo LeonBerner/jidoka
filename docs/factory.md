@@ -16,7 +16,7 @@ them.
 ```text
 factory/
   pipelines/<name>.yaml     a list of steps
-  agents/<name>.md          an agent: its harness, its model and its prompt
+  agents/<name>.md          an agent: its harness, model, effort, advisor and prompt
   prompts/<name>.md         text every agent shares, such as rules.md
   scripts/<name>            shell scripts that steps run
   skills/<name>/SKILL.md    a skill: how an agent works, with the files it links to
@@ -176,10 +176,11 @@ retry:
   runs queued after it. PR Steward reads the current factory and `github.steward_retries` at
   each look.
 
-### Extending pipelines and overriding harness or model
+### Extending pipelines and overriding harness, model, effort or advisor
 
 To run the same steps on another harness or model without copying agent prompts or
-scripts, set `extends`, `harness` and `model` in a pipeline:
+scripts, set `extends`, `harness` and `model` in a pipeline, and `effort` and
+[`advisor`](#effort-and-advisor) the same way:
 
 ```yaml
 # pipelines/neon.yaml
@@ -189,7 +190,7 @@ harness: agy
 model: gemini-4-neon-high
 ```
 
-`extends` inherits the base pipeline's steps, `timeout`, `queue_timeout`, `harness`, `model`, `runs_on`, `isolation`, `inputs`,
+`extends` inherits the base pipeline's steps, `timeout`, `queue_timeout`, `harness`, `model`, `effort`, `advisor`, `runs_on`, `isolation`, `inputs`,
 `on_merge`, `retry`, `push_guard`, `merge_gate_run` and (when omitted) `description`. Set `runs_on:` on the child pipeline to replace the
 inherited host labels (or `runs_on: []` to clear them and match any runner). Set `isolation:` on the
 child to replace the inherited level, even with a weaker one (`isolation: none` matches any runner). Set `on_merge:` on
@@ -257,15 +258,18 @@ Step placement rules in `extends`:
 
 Override precedence is **step > pipeline > `agents/<name>.md` front matter**:
 
-- Pipeline-level `harness` and `model` apply to every agent invoked inside the pipeline, whether
+- Pipeline-level `harness`, `model`, `effort` and `advisor` apply to every agent invoked inside the pipeline, whether
   the step uses `agent: <name>` or a shell script such as `review.sh`, `revise.sh` or
   `publish.sh`.
-- Step-level `harness` and `model` override the pipeline for that step alone. The runner passes
-  the effective values to the step as `JIDOKA_HARNESS` and `JIDOKA_MODEL`, which
-  `jidoka agent` reads.
-- Switching `harness` without setting `model` drops any model inherited from the previous
-  harness (and any custom `command:` in the agent file), so a model name from one harness is
-  never passed to another.
+- Step-level `harness`, `model`, `effort` and `advisor` override the pipeline for that step
+  alone. The runner passes the effective values to the step as `JIDOKA_HARNESS`,
+  `JIDOKA_MODEL`, `JIDOKA_EFFORT` and `JIDOKA_ADVISOR`, which `jidoka agent` reads.
+- A job or an automation may set the same four, over every step but the merge gate run's.
+- Switching `harness` drops any model, effort and advisor inherited from the previous harness
+  (and any custom `command:` in the agent file), unless the same place names them too, so what
+  one harness takes is never passed to another.
+- An effort or advisor that an agent's harness does not take stops the factory from loading,
+  and refuses the job or automation that asks for it.
 - When extending a pipeline, a step in `steps:` whose `name` matches a base step updates that
   step in place: command steps keep their `run`/`agent` and timeouts unless replaced; gate
   overrides merge `message`, `timeout` and `details` onto an inherited gate; trigger overrides
@@ -274,7 +278,7 @@ Override precedence is **step > pipeline > `agents/<name>.md` front matter**:
   `before:`/`after:` anchor or appended at the end.
 
 The web app, runner routing and Dashboard model metrics all resolve and report the effective
-`harness` and `model` for every step.
+`harness` and `model` for every step, and the web app its `effort` and `advisor`.
 
 ### Pipeline inputs
 
@@ -349,7 +353,7 @@ Full mapping form:
 Gate fields and syntax rules:
 
 - `gate` is mutually exclusive with `run`, `agent`, and `trigger`. Gate steps cannot set
-  step-level `timeout`, `idle_timeout`, `harness`, or `model` (put `timeout` inside `gate:`).
+  step-level `timeout`, `idle_timeout`, `harness`, `model`, `effort`, or `advisor` (put `timeout` inside `gate:`).
 - `message` is required: a non-empty UTF-8 string (trimmed, no NUL bytes, at most `1024` bytes).
 - `timeout` is optional: a positive Go duration such as `24h` or `72h`. When omitted on a manual,
   Run API, MCP, GitHub Issues, or Linear job, the job waits until someone approves, denies, or
@@ -432,7 +436,7 @@ on_merge:
 How triggers work:
 
 - **Syntax rules:** `trigger` is mutually exclusive with `run`, `agent`, and `gate`, and cannot set
-  `timeout`, `idle_timeout`, `harness`, or `model`.
+  `timeout`, `idle_timeout`, `harness`, `model`, `effort`, or `advisor`.
 - **What the child job receives:** Each triggered child job inherits the parent's `repo` and
   initial `prompt`, records `source: trigger` and `parent_job_id` (plus `source_url` linking to the
   parent job when `server.public_url` is set), and receives any parent `vars` whose names are
@@ -442,7 +446,7 @@ How triggers work:
   - `JIDOKA_MERGE_SHA` (for `on_merge` triggers): the merge commit SHA landed on the base
     branch (works for merge commits, squash merges, and rebase merges).
 - **Independent execution & credential isolation:** The child runs with its own `runs_on`,
-  `timeout`, `harness`/`model`, and `steps` (for example, keeping deploy credentials only on
+  `timeout`, `harness`/`model`/`effort`/`advisor`, and `steps` (for example, keeping deploy credentials only on
   `runs_on: [deploy]` runners). It can be inspected, rerun, or cancelled independently; cancelling
   a parent does not cancel already-started children.
 - **Sandbox-safe execution:** `trigger` steps do not call back to the control plane mid-run, so
@@ -533,12 +537,14 @@ How a job flows through these two pipelines:
 
 ### Agents
 
-An agent file says which harness runs it, which model to ask for, and what to tell it:
+An agent file says which harness runs it, which model to ask for, how hard that model thinks,
+and what to tell it:
 
 ```markdown
 ---
 harness: codex        # agy, claude, codex, pi or acp
 model: gpt-5-codex    # optional; the harness's default otherwise
+effort: high          # optional; how hard the model thinks
 command: /opt/codex   # optional; the program to run, if it is not on PATH. acp needs one
 ---
 Review the change on this branch...
@@ -560,13 +566,13 @@ own way and adds its own instructions.
 
 | Harness | Runs |
 | --- | --- |
-| `claude` | `claude --print --output-format stream-json` with the system prompt appended to Claude Code's own. When `claude-agent-acp` is on the runner's PATH and the agent file sets no `command:`, Claude Code runs through that adapter instead, over the Agent Client Protocol (ACP): Jidoka sets the model, approves each permission request once, and reads messages, tool calls, tokens and cost as typed updates. The log and the recorded usage look the same either way |
+| `claude` | `claude --print --output-format stream-json` with the system prompt appended to Claude Code's own. When `claude-agent-acp` is on the runner's PATH and the agent file sets no `command:`, Claude Code runs through that adapter instead, over the Agent Client Protocol (ACP): Jidoka sets the model, effort and advisor, approves each permission request once, and reads messages, tool calls, tokens and cost as typed updates. The log and the recorded usage look the same either way |
 | `codex` | `codex exec --json`, with the system prompt first in the message, since Codex takes no separate one |
 | `pi` | `pi --print --mode json --no-session` with the system prompt appended to Pi's own |
 | `agy` | Google's Antigravity CLI: `agy --print <prompt> --output-format stream-json --dangerously-skip-permissions`, with the system prompt first in the prompt, since agy takes no separate one. Gemini models such as `gemini-4-neon-high`. agy reports tokens but no cost |
 | `acp` | Any agent that speaks the Agent Client Protocol, through the same client as Claude Code's adapter: the program and arguments `command:` names, with the system prompt first in the prompt. See [Any agent that speaks ACP](#any-agent-that-speaks-acp) |
 
-The web app shows which agent runs each step, on which harness and model: on the New job
+The web app shows which agent runs each step, on which harness, model, effort and advisor: on the New job
 form, on the job page, and on Home for the jobs on the line.
 Jidoka reads this from the step's `agent:` or from `jidoka agent <name>` in its command
 or in a script from `scripts/` that it runs. Once a step has run, it shows what actually ran,
@@ -574,6 +580,45 @@ which `jidoka agent` records.
 
 Each harness must be installed and signed in on the runner. To use a different agent for a
 step, change `harness` in its file. To change what a step asks for, edit its prompt.
+
+#### Effort and advisor
+
+`effort:` says how hard the model thinks. `advisor:` names a second, usually stronger, model the
+agent may consult while it works. Both are optional, and both can be
+[overridden](#extending-pipelines-and-overriding-harness-model-effort-or-advisor) where the model
+can. A mechanical step can run at `low`, and one that decides something at `high` with an advisor:
+
+```markdown
+---
+harness: claude
+model: sonnet
+effort: high
+advisor: opus
+---
+```
+
+| Harness | `effort` | Passed as | `advisor` |
+| --- | --- | --- | --- |
+| `claude` | `low`, `medium`, `high`, `xhigh`, `max` | `--effort` | yes, as `--advisor` |
+| `codex` | `low`, `medium`, `high`, `xhigh`, `max`, `ultra` | `-c model_reasoning_effort=` | no |
+| `pi` | `off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` | `--thinking` | no |
+| `agy` | none | | no |
+| `acp` | what the agent offers | the session's `thought_level` option | no |
+
+- **The model has the last word.** Which levels work depends on the model. Through ACP, Claude
+  Code's adapter included, the step fails when the agent offers no effort for its model, or not
+  that level.
+- **A runner's environment can win.** Claude Code ignores the effort Jidoka asks for when
+  `CLAUDE_CODE_EFFORT_LEVEL` is set. The step's log then starts
+  `effort high is overridden by CLAUDE_CODE_EFFORT_LEVEL=low in the runner's environment`.
+- **Claude Code checks the advisor.** It exits with an error when the model cannot have an
+  advisor or the one named cannot be one, and does not use an advisor weaker than the model.
+  The [advisor docs](https://code.claude.com/docs/en/advisor) list the pairs. An advisor needs the
+  Anthropic API, Claude Platform on AWS or Claude Models on Google Cloud, not Bedrock, Google
+  Cloud's Agent Platform or Foundry. `DISABLE_TELEMETRY` and
+  `CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1` turn it off. Its tokens cost what its own model costs.
+- **The adapter must be new enough.** `claude-agent-acp` before 0.97.0 fails a turn that consults
+  its advisor, so a step whose agent has one fails at once on an older adapter.
 
 #### Any agent that speaks ACP
 
@@ -597,6 +642,9 @@ Review the change on this branch...
 - **Model.** `model:` sets the agent's model option. An agent that offers no choice of model
   fails the step when the file names one, and runs its own default when the file names none.
   The step records the model the agent said it runs.
+- **Effort.** `effort:` sets the agent's option for how hard the model thinks, its
+  `thought_level`, to any level the agent offers. An agent that offers none fails the step when
+  the file names one.
 - **Permissions.** The agent runs headless. Jidoka allows each call it asks about once, always
   only when the agent offers nothing else, and never rejects one. It picks no mode, since each
   agent names its own. An agent that needs a flag to skip its prompts takes it in `command:`.
@@ -647,7 +695,7 @@ Every other run of the job carries out the steps before `merge-gate`. Once such 
 an open pull request, the job stays `working` and queues the merge gate run. That run starts in a
 fresh workspace and control directory, on any runner. It runs `checkout`, then `merge-gate` and
 every step after it. Nothing an earlier run left in its workspace or control directory reaches
-it, and the job's harness and model overrides do not apply to its steps. Its steps get the head of
+it, and the job's harness, model, effort and advisor overrides do not apply to its steps. Its steps get the head of
 the pull request that the earlier run left as `JIDOKA_HEAD_SHA`, and the shipped `checkout.sh`
 switches the job's branch to that commit. The job is `pr_ready` once the merge gate run ends.
 
@@ -1315,6 +1363,8 @@ Step names are letters, digits, hyphens and underscores, and are unique in a pip
 | `JIDOKA_MERGE_SHA` | The merge commit SHA landed on the base branch, when the job was started by `on_merge` |
 | `JIDOKA_HARNESS` | Effective harness override for the step, when set by the pipeline or step; read by `jidoka agent` |
 | `JIDOKA_MODEL` | Effective model override for the step, when set by the pipeline or step; read by `jidoka agent` |
+| `JIDOKA_EFFORT` | Effective effort override for the step, set and read the same way |
+| `JIDOKA_ADVISOR` | Effective advisor override for the step, set and read the same way |
 | `JIDOKA_PUSH_GUARD` | The pipeline's [push guard](#push-guard) as JSON, for `jidoka push` |
 | `JIDOKA_SECRET_NAMES` | The names in the runner's `env` list, separated by commas. `jidoka push` holds a change that carries one's value |
 | `JIDOKA_PUSH_ALLOWED_BY` | Who allowed the held push, set only on the step the job resumes from |
@@ -1378,6 +1428,7 @@ base_branch: develop      # optional; defaults to the repository's default branc
 pipeline: default
 harness: codex            # optional; agy, claude, codex or pi
 model: gpt-5-codex        # optional
+effort: high              # optional; advisor: too, for claude
 runs_on: [linux, gpu]     # optional; adds to the pipeline's runs_on
 vars:                     # optional; pipeline input values (validated against pipeline inputs)
   environment: staging
@@ -1389,4 +1440,4 @@ Quote `schedule`, because a cron line can start with `*`. Omit `schedule` (and `
 
 An automation saved on the **Automations** page acts for the person who saved it. Its schedule pauses while that person cannot start jobs, and resumes when they can again ([Tokens, invites and users](configuration.md#tokens-invites-and-users)).
 
-`repo` must be in `github.repositories` (or added in Settings → Projects for UI-managed automations), `pipeline` must name a pipeline, and `vars` (when present) must satisfy that pipeline's declared `inputs:`. Missed scheduled runs collapse into one, and no job starts while the automation's last one is active (including while `waiting` at a gate). An automated job can pause at a `gate:` step only if that gate sets a `timeout:` so it cannot stall its schedule indefinitely; reaching a gate with no `timeout:` fails the automated job immediately. To run one now, open **Automations** in the web app, or call `jidoka.v1.AutomationService/RunAutomation` with a token and the automation's `name`, plus any of `prompt`, `repository`, `baseBranch`, `pipeline`, `harness`, `model`, `runsOn` and `inputs` to override that field for that run only. Every run appears as a normal job on the **Jobs** page.
+`repo` must be in `github.repositories` (or added in Settings → Projects for UI-managed automations), `pipeline` must name a pipeline, and `vars` (when present) must satisfy that pipeline's declared `inputs:`. Missed scheduled runs collapse into one, and no job starts while the automation's last one is active (including while `waiting` at a gate). An automated job can pause at a `gate:` step only if that gate sets a `timeout:` so it cannot stall its schedule indefinitely; reaching a gate with no `timeout:` fails the automated job immediately. To run one now, open **Automations** in the web app, or call `jidoka.v1.AutomationService/RunAutomation` with a token and the automation's `name`, plus any of `prompt`, `repository`, `baseBranch`, `pipeline`, `harness`, `model`, `effort`, `advisor`, `runsOn` and `inputs` to override that field for that run only. Every run appears as a normal job on the **Jobs** page.

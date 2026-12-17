@@ -86,6 +86,8 @@ test("durations, front matter, and override detection format cleanly", () => {
   expect(agentFrontMatter({ harness: "codex", model: "gpt-5", command: "/opt/codex" })).toBe("harness: codex\nmodel: gpt-5\ncommand: /opt/codex");
   expect(agentFrontMatter({ harness: "claude", model: "", command: "" })).toBe("harness: claude");
   expect(agentOverridden({ harness: "claude", model: "" }, { harness: "claude", model: "" })).toBe(false);
+  expect(agentFrontMatter({ harness: "claude", model: "opus", effort: "high", advisor: "fable", command: "" })).toBe("harness: claude\nmodel: opus\neffort: high\nadvisor: fable");
+  expect(agentOverridden({ harness: "claude", model: "", effort: "low" }, { harness: "claude", model: "", effort: "high" })).toBe(true);
   expect(agentOverridden({ harness: "agy", model: "gemini-4-neon-high" }, { harness: "claude", model: "" })).toBe(true);
   expect(agentOverridden({ harness: "claude", model: "opus" }, { harness: "claude", model: "sonnet" })).toBe(true);
 });

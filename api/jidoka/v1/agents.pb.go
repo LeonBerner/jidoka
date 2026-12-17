@@ -114,6 +114,11 @@ type Agent struct {
 	// model is the model it runs. It is empty when the agent uses its harness's
 	// default.
 	Model string `protobuf:"bytes,3,opt,name=model,proto3" json:"model,omitempty"`
+	// effort is how hard its model thinks, such as "high". It is empty when the
+	// agent leaves it to its harness.
+	Effort string `protobuf:"bytes,7,opt,name=effort,proto3" json:"effort,omitempty"`
+	// advisor is the model the agent may consult. It is empty when it has none.
+	Advisor string `protobuf:"bytes,8,opt,name=advisor,proto3" json:"advisor,omitempty"`
 	// command is the program the harness runs in place of its own. It is empty
 	// when the agent sets none.
 	Command string `protobuf:"bytes,4,opt,name=command,proto3" json:"command,omitempty"`
@@ -177,6 +182,20 @@ func (x *Agent) GetModel() string {
 	return ""
 }
 
+func (x *Agent) GetEffort() string {
+	if x != nil {
+		return x.Effort
+	}
+	return ""
+}
+
+func (x *Agent) GetAdvisor() string {
+	if x != nil {
+		return x.Advisor
+	}
+	return ""
+}
+
 func (x *Agent) GetCommand() string {
 	if x != nil {
 		return x.Command
@@ -210,7 +229,13 @@ type AgentUse struct {
 	Harness string `protobuf:"bytes,3,opt,name=harness,proto3" json:"harness,omitempty"`
 	// model is the model the step runs. It is empty when the harness's default
 	// runs.
-	Model         string `protobuf:"bytes,4,opt,name=model,proto3" json:"model,omitempty"`
+	Model string `protobuf:"bytes,4,opt,name=model,proto3" json:"model,omitempty"`
+	// effort is how hard the step's model thinks, such as "high". It is empty when
+	// the harness chooses.
+	Effort string `protobuf:"bytes,5,opt,name=effort,proto3" json:"effort,omitempty"`
+	// advisor is the model the agent may consult in the step. It is empty when it
+	// has none.
+	Advisor       string `protobuf:"bytes,6,opt,name=advisor,proto3" json:"advisor,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -273,6 +298,20 @@ func (x *AgentUse) GetModel() string {
 	return ""
 }
 
+func (x *AgentUse) GetEffort() string {
+	if x != nil {
+		return x.Effort
+	}
+	return ""
+}
+
+func (x *AgentUse) GetAdvisor() string {
+	if x != nil {
+		return x.Advisor
+	}
+	return ""
+}
+
 var File_jidoka_v1_agents_proto protoreflect.FileDescriptor
 
 const file_jidoka_v1_agents_proto_rawDesc = "" +
@@ -280,19 +319,23 @@ const file_jidoka_v1_agents_proto_rawDesc = "" +
 	"\x16jidoka/v1/agents.proto\x12\tjidoka.v1\x1a\x16jidoka/v1/access.proto\"\x13\n" +
 	"\x11ListAgentsRequest\">\n" +
 	"\x12ListAgentsResponse\x12(\n" +
-	"\x06agents\x18\x01 \x03(\v2\x10.jidoka.v1.AgentR\x06agents\"\xa6\x01\n" +
+	"\x06agents\x18\x01 \x03(\v2\x10.jidoka.v1.AgentR\x06agents\"\xd8\x01\n" +
 	"\x05Agent\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
 	"\aharness\x18\x02 \x01(\tR\aharness\x12\x14\n" +
-	"\x05model\x18\x03 \x01(\tR\x05model\x12\x18\n" +
+	"\x05model\x18\x03 \x01(\tR\x05model\x12\x16\n" +
+	"\x06effort\x18\a \x01(\tR\x06effort\x12\x18\n" +
+	"\aadvisor\x18\b \x01(\tR\aadvisor\x12\x18\n" +
 	"\acommand\x18\x04 \x01(\tR\acommand\x12\x16\n" +
 	"\x06prompt\x18\x05 \x01(\tR\x06prompt\x12'\n" +
-	"\x04uses\x18\x06 \x03(\v2\x13.jidoka.v1.AgentUseR\x04uses\"j\n" +
+	"\x04uses\x18\x06 \x03(\v2\x13.jidoka.v1.AgentUseR\x04uses\"\x9c\x01\n" +
 	"\bAgentUse\x12\x1a\n" +
 	"\bpipeline\x18\x01 \x01(\tR\bpipeline\x12\x12\n" +
 	"\x04step\x18\x02 \x01(\tR\x04step\x12\x18\n" +
 	"\aharness\x18\x03 \x01(\tR\aharness\x12\x14\n" +
-	"\x05model\x18\x04 \x01(\tR\x05model2f\n" +
+	"\x05model\x18\x04 \x01(\tR\x05model\x12\x16\n" +
+	"\x06effort\x18\x05 \x01(\tR\x06effort\x12\x18\n" +
+	"\aadvisor\x18\x06 \x01(\tR\aadvisor2f\n" +
 	"\fAgentService\x12V\n" +
 	"\n" +
 	"ListAgents\x12\x1c.jidoka.v1.ListAgentsRequest\x1a\x1d.jidoka.v1.ListAgentsResponse\"\v\x88\xb5\x18\x02\x98\xb5\x18\x01\x90\x02\x01B5Z3github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1b\x06proto3"

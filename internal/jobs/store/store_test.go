@@ -11,6 +11,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
+	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
 	"github.com/LeonBerner/jidoka/internal/runs"
@@ -281,10 +282,11 @@ func TestAnAutomationJobWithAPullRequestDoesNotHoldItsSchedule(t *testing.T) {
 	}
 }
 
-func TestJobHarnessModelRunsOnAndVarsRoundTrip(t *testing.T) {
+func TestJobOverrideRunsOnAndVarsRoundTrip(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()
 
+	override := harness.Override{Harness: "claude", Model: "sonnet", Effort: "high", Advisor: "opus"}
 	job, createdJob, err := store.CreateJob(ctx, NewJob{
 		Source:    "schedule:audit-deps",
 		Origin:    OriginSchedule,
@@ -292,8 +294,7 @@ func TestJobHarnessModelRunsOnAndVarsRoundTrip(t *testing.T) {
 		Title:     "audit-deps",
 		Body:      "Audit dependencies.",
 		Agent:     "neon",
-		Harness:   "codex",
-		Model:     "gpt-5-codex",
+		Override:  override,
 		RunsOn:    []string{"GPU", "linux", "gpu"},
 		Vars:      map[string]string{"environment": "staging", "notes": ""},
 		CreatedBy: "alice",
@@ -302,11 +303,11 @@ func TestJobHarnessModelRunsOnAndVarsRoundTrip(t *testing.T) {
 	if err != nil || !createdJob {
 		t.Fatalf("create job = %+v, %v, %v", job, createdJob, err)
 	}
-	if job.Harness != "codex" || job.Model != "gpt-5-codex" || len(job.RunsOn) != 2 || job.RunsOn[0] != "gpu" || job.RunsOn[1] != "linux" || !maps.Equal(job.Vars, map[string]string{"environment": "staging", "notes": ""}) {
-		t.Fatalf("job overrides = harness:%q model:%q runs_on:%v vars:%v", job.Harness, job.Model, job.RunsOn, job.Vars)
+	if job.Override != override || len(job.RunsOn) != 2 || job.RunsOn[0] != "gpu" || job.RunsOn[1] != "linux" || !maps.Equal(job.Vars, map[string]string{"environment": "staging", "notes": ""}) {
+		t.Fatalf("job overrides = %+v runs_on:%v vars:%v", job.Override, job.RunsOn, job.Vars)
 	}
 	reloaded, err := store.Job(ctx, job.ID)
-	if err != nil || reloaded.Harness != "codex" || reloaded.Model != "gpt-5-codex" || len(reloaded.RunsOn) != 2 || reloaded.RunsOn[0] != "gpu" || reloaded.RunsOn[1] != "linux" || !maps.Equal(reloaded.Vars, map[string]string{"environment": "staging", "notes": ""}) {
+	if err != nil || reloaded.Override != override || len(reloaded.RunsOn) != 2 || reloaded.RunsOn[0] != "gpu" || reloaded.RunsOn[1] != "linux" || !maps.Equal(reloaded.Vars, map[string]string{"environment": "staging", "notes": ""}) {
 		t.Fatalf("reloaded job = %+v, %v", reloaded, err)
 	}
 }

@@ -52,8 +52,7 @@ func (a jobAPI) CreateJob(ctx context.Context, request *connect.Request[jidokav1
 			IssueNumber: int(work.IssueNumber),
 			Title:       msg.Title,
 			Inputs:      msg.Inputs,
-			Harness:     msg.Harness,
-			Model:       msg.Model,
+			Override:    overrideOf(msg),
 			RunsOn:      msg.RunsOn,
 			ActsFor:     actsFor,
 		}, caller.Name)
@@ -70,8 +69,7 @@ func (a jobAPI) CreateJob(ctx context.Context, request *connect.Request[jidokav1
 			Vars:       vars,
 			Prompt:     work.Prompt,
 			Title:      msg.Title,
-			Harness:    msg.Harness,
-			Model:      msg.Model,
+			Override:   overrideOf(msg),
 			RunsOn:     msg.RunsOn,
 			Origin:     requestOrigin(ctx, request.Header()),
 			ActsFor:    actsFor,
@@ -219,7 +217,7 @@ func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.Ge
 	response := &jidokav1.GetJobResponse{
 		Job:      s.jobMessage(record, jobStateOf(record.State, anyRunning(history)), effectiveRunsOnFrom(loaded, record), members),
 		Figures:  figuresMessage(figures),
-		Steps:    pipelineSteps(pipelineStepsFrom(loaded, record.Agent, record.Harness, record.Model)),
+		Steps:    pipelineSteps(pipelineStepsFrom(loaded, record.Agent, record.Override)),
 		Children: children,
 		Hold:     holdOf(record, entries),
 	}
@@ -498,6 +496,8 @@ func (s *Server) jobMessage(record jobstore.Job, state jidokav1.JobState, runsOn
 		Pipeline:   record.Agent,
 		Harness:    record.Harness,
 		Model:      record.Model,
+		Effort:     record.Effort,
+		Advisor:    record.Advisor,
 		Inputs:     record.Vars,
 		RunsOn:     runsOn,
 		Source:     record.Origin,

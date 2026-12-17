@@ -2,6 +2,7 @@ package factory
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
@@ -34,7 +35,7 @@ func TestNeedsListsTheHarnessesAPipelinesAgentsRun(t *testing.T) {
 	if got := factory.Needs(open); !slices.Equal(got, []string{"acp:opencode"}) {
 		t.Fatalf("needs = %v", got)
 	}
-	if got := factory.Needs(open.WithOverride("codex", "")); !slices.Equal(got, []string{"codex"}) {
+	if got := factory.Needs(open.WithOverride(harness.Override{Harness: "codex"})); !slices.Equal(got, []string{"codex"}) {
 		t.Fatalf("needs with an override = %v", got)
 	}
 	if got := factory.Needs(Pipeline{Steps: []runnerv1.Step{{Name: "test", Run: "go test ./..."}}}); len(got) != 0 {
@@ -91,8 +92,7 @@ func TestStepAgentsAndNeedsRespectOverrides(t *testing.T) {
 	}
 
 	neon := Pipeline{
-		Harness: "agy",
-		Model:   "gemini-4-neon-high",
+		Override: harness.Override{Harness: "agy", Model: "gemini-4-neon-high"},
 		Steps: []runnerv1.Step{
 			{Name: "implement", Run: "jidoka agent implement"},
 			{Name: "review", Run: "review.sh"},
@@ -114,8 +114,7 @@ func TestStepAgentsAndNeedsRespectOverrides(t *testing.T) {
 
 	// Step override beats pipeline override, which beats agent file front matter.
 	cross := Pipeline{
-		Harness: "agy",
-		Model:   "gemini-4-neon-high",
+		Override: harness.Override{Harness: "agy", Model: "gemini-4-neon-high"},
 		Steps: []runnerv1.Step{
 			{Name: "implement", Run: "jidoka agent implement"},
 			{Name: "review", Run: "review.sh", Harness: "claude", Model: "opus"},
@@ -157,5 +156,54 @@ func TestStepScriptsReturnsReferencedScriptsInOrderWithoutCommentsOrDuplicates(t
 	}
 	if none := loaded.StepScripts(runnerv1.Step{Run: "jidoka merge"}); len(none) != 0 {
 		t.Fatalf("none = %+v", none)
+	}
+}
+
+// An agent on a harness that does not take an option stops the factory, or
+// the job that asks for it, whichever layer the option comes from.
+func TestAnOptionItsAgentsHarnessDoesNotTakeIsRefused(t *testing.T) {
+	sources := func(pipeline, automation string) map[string]string {
+		files := map[string]string{
+			"agents/implement.md":    "---\nharness: claude\nmodel: sonnet\neffort: high\nadvisor: opus\n---\nImplement.\n",
+			"agents/review.md":       "---\nharness: agy\n---\nReview.\n",
+			"scripts/review.sh":      "#!/bin/sh\njidoka agent review\n",
+			"pipelines/default.yaml": pipeline,
+		}
+		if automation != "" {
+			files["automations/nightly.md"] = automation
+		}
+		return files
+	}
+	const steps = "steps:\n  - name: implement\n    agent: implement\n  - name: review\n    run: review.sh\n"
+	for _, test := range []struct{ name, pipeline, want string }{
+		{"pipeline effort on agy", "description: D.\neffort: low\n" + steps, "pipeline: default: step review: agent review: harness agy has no effort setting"},
+		{"step effort on agy", "description: D.\n" + steps + "    effort: low\n", "step review: agent review: harness agy has no effort setting"},
+		{"level of another harness", "description: D.\nsteps:\n  - name: implement\n    agent: implement\n    effort: ultra\n", "step implement: agent implement: effort on harness claude must be one of low"},
+		{"advisor on codex", "description: D.\nharness: codex\nadvisor: opus\n" + steps, "harness codex has no advisor setting"},
+		{"effort on a gate", "description: D.\n" + steps + "  - name: wait\n    effort: low\n    gate:\n      message: Go?\n  - name: end\n    run: \"true\"\n", "step wait: gate steps cannot set harness, model, effort or advisor"},
+	} {
+		if _, err := FromSources(sources(test.pipeline, "")); err == nil || !strings.Contains(err.Error(), test.want) {
+			t.Errorf("%s: err = %v, want %q", test.name, err, test.want)
+		}
+	}
+
+	loaded, err := FromSources(sources("description: D.\n"+steps, "---\nrepo: owner/app\npipeline: default\neffort: max\n---\nAudit.\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := loaded.Validate("default", []string{"owner/app"}); err == nil || !strings.Contains(err.Error(), "automation nightly: step review: agent review: harness agy has no effort setting") {
+		t.Errorf("automation: err = %v", err)
+	}
+	pipeline, _ := loaded.Pipeline("default")
+	for override, want := range map[harness.Override]string{
+		{}:                                   "",
+		{Effort: "low"}:                      "agent review: harness agy has no effort setting",
+		{Harness: "claude", Effort: "low"}:   "",
+		{Harness: "claude", Effort: "ultra"}: "effort on harness claude",
+		{Harness: "codex", Advisor: "opus"}:  "harness codex has no advisor setting",
+	} {
+		if err := pipeline.CheckOverride(override); (err == nil) != (want == "") || err != nil && !strings.Contains(err.Error(), want) {
+			t.Errorf("%+v: err = %v, want %q", override, err, want)
+		}
 	}
 }

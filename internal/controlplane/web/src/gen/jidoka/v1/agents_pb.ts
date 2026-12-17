@@ -11,7 +11,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file jidoka/v1/agents.proto.
  */
 export const file_jidoka_v1_agents: GenFile = /*@__PURE__*/
-  fileDesc("ChZqaWRva2EvdjEvYWdlbnRzLnByb3RvEglqaWRva2EudjEiEwoRTGlzdEFnZW50c1JlcXVlc3QiNgoSTGlzdEFnZW50c1Jlc3BvbnNlEiAKBmFnZW50cxgBIAMoCzIQLmppZG9rYS52MS5BZ2VudCJ5CgVBZ2VudBIMCgRuYW1lGAEgASgJEg8KB2hhcm5lc3MYAiABKAkSDQoFbW9kZWwYAyABKAkSDwoHY29tbWFuZBgEIAEoCRIOCgZwcm9tcHQYBSABKAkSIQoEdXNlcxgGIAMoCzITLmppZG9rYS52MS5BZ2VudFVzZSJKCghBZ2VudFVzZRIQCghwaXBlbGluZRgBIAEoCRIMCgRzdGVwGAIgASgJEg8KB2hhcm5lc3MYAyABKAkSDQoFbW9kZWwYBCABKAkyZgoMQWdlbnRTZXJ2aWNlElYKCkxpc3RBZ2VudHMSHC5qaWRva2EudjEuTGlzdEFnZW50c1JlcXVlc3QaHS5qaWRva2EudjEuTGlzdEFnZW50c1Jlc3BvbnNlIguQAgGItRgCmLUYAUI1WjNnaXRodWIuY29tL0xlb25CZXJuZXIvamlkb2thL2FwaS9qaWRva2EvdjE7amlkb2thdjFiBnByb3RvMw", [file_jidoka_v1_access]);
+  fileDesc("ChZqaWRva2EvdjEvYWdlbnRzLnByb3RvEglqaWRva2EudjEiEwoRTGlzdEFnZW50c1JlcXVlc3QiNgoSTGlzdEFnZW50c1Jlc3BvbnNlEiAKBmFnZW50cxgBIAMoCzIQLmppZG9rYS52MS5BZ2VudCKaAQoFQWdlbnQSDAoEbmFtZRgBIAEoCRIPCgdoYXJuZXNzGAIgASgJEg0KBW1vZGVsGAMgASgJEg4KBmVmZm9ydBgHIAEoCRIPCgdhZHZpc29yGAggASgJEg8KB2NvbW1hbmQYBCABKAkSDgoGcHJvbXB0GAUgASgJEiEKBHVzZXMYBiADKAsyEy5qaWRva2EudjEuQWdlbnRVc2UiawoIQWdlbnRVc2USEAoIcGlwZWxpbmUYASABKAkSDAoEc3RlcBgCIAEoCRIPCgdoYXJuZXNzGAMgASgJEg0KBW1vZGVsGAQgASgJEg4KBmVmZm9ydBgFIAEoCRIPCgdhZHZpc29yGAYgASgJMmYKDEFnZW50U2VydmljZRJWCgpMaXN0QWdlbnRzEhwuamlkb2thLnYxLkxpc3RBZ2VudHNSZXF1ZXN0Gh0uamlkb2thLnYxLkxpc3RBZ2VudHNSZXNwb25zZSILkAIBiLUYApi1GAFCNVozZ2l0aHViLmNvbS9MZW9uQmVybmVyL2ppZG9rYS9hcGkvamlkb2thL3YxO2ppZG9rYXYxYgZwcm90bzM", [file_jidoka_v1_access]);
 
 /**
  * ListAgentsRequest has no fields.
@@ -76,6 +76,21 @@ export type Agent = Message<"jidoka.v1.Agent"> & {
    * @generated from field: string model = 3;
    */
   model: string;
+
+  /**
+   * effort is how hard its model thinks, such as "high". It is empty when the
+   * agent leaves it to its harness.
+   *
+   * @generated from field: string effort = 7;
+   */
+  effort: string;
+
+  /**
+   * advisor is the model the agent may consult. It is empty when it has none.
+   *
+   * @generated from field: string advisor = 8;
+   */
+  advisor: string;
 
   /**
    * command is the program the harness runs in place of its own. It is empty
@@ -143,6 +158,22 @@ export type AgentUse = Message<"jidoka.v1.AgentUse"> & {
    * @generated from field: string model = 4;
    */
   model: string;
+
+  /**
+   * effort is how hard the step's model thinks, such as "high". It is empty when
+   * the harness chooses.
+   *
+   * @generated from field: string effort = 5;
+   */
+  effort: string;
+
+  /**
+   * advisor is the model the agent may consult in the step. It is empty when it
+   * has none.
+   *
+   * @generated from field: string advisor = 6;
+   */
+  advisor: string;
 };
 
 /**

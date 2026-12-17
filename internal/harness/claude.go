@@ -31,6 +31,12 @@ func (Claude) Command(request Request) ([]string, string) {
 	if request.Model != "" {
 		args = append(args, "--model", request.Model)
 	}
+	if request.Effort != "" {
+		args = append(args, "--effort", request.Effort)
+	}
+	if request.Advisor != "" {
+		args = append(args, "--advisor", request.Advisor)
+	}
 	return args, request.Prompt
 }
 

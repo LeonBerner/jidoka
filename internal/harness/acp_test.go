@@ -32,11 +32,18 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
+// effortOption is the option claude-agent-acp offers for a model that takes an
+// effort.
+const effortOption = `{"id":"effort","name":"Effort","category":"thought_level","type":"select","currentValue":"default"}`
+
 type received struct {
 	Args                string
 	Cwd, System, Prompt string
 	// Model is the config option set and its value, "model=<value>".
 	Model string
+	// Effort is the same for the effort option, and Advisor the advisorModel
+	// in the session's settings.
+	Effort, Advisor string
 	// Permission is the option chosen for the permission it asked for, or
 	// "cancelled".
 	Permission string
@@ -55,8 +62,9 @@ type received struct {
 
 // playACPAgent is a fake ACP agent. It answers like claude-agent-acp, and in
 // the turn "end_turn" runs two commands, one of which fails, and recalls a
-// memory. "max_tokens" stops short, "no_model" offers no model to choose,
-// "hang" answers the task only once it is cancelled, and a model named
+// memory. "max_tokens" stops short, "no_model" offers no model to choose and
+// no effort, "late_effort" offers an effort only once a model is set, "old" is
+// a version that cannot finish a turn with an advisor, "hang" answers the task only once it is cancelled, and a model named
 // "nonsense" is refused. The other turns support ACP in part: "silent"
 // reports no usage, "allow_always" and "rejects" offer only those
 // permissions, "needs_fs" fails without the client's files, and "auth" needs
@@ -128,14 +136,21 @@ func playACPAgent(turn, logPath string) int {
 			_ = json.Unmarshal(request.Params, &params)
 			air := params.ClientCapabilities.Meta.Jetbrains.Air
 			got.AsyncTasks = air.Version >= 1 && slices.Contains(air.Capabilities, "asyncTasks")
-			answer(`{"protocolVersion":1,"agentInfo":{"name":"fake"}}`)
+			version := "0.97.0"
+			if turn == "old" {
+				version = "0.96.0"
+			}
+			answer(`{"protocolVersion":1,"agentInfo":{"name":"fake","version":%q}}`, version)
 		case "session/new":
 			var params struct {
 				Cwd  string
 				Meta struct {
 					SystemPrompt struct{ Append string }
 					ClaudeCode   struct {
-						Options struct{ SettingSources, DisallowedTools []string }
+						Options struct {
+							SettingSources, DisallowedTools []string
+							Settings                        struct{ AdvisorModel string }
+						}
 					}
 				} `json:"_meta"`
 			}
@@ -143,22 +158,35 @@ func playACPAgent(turn, logPath string) int {
 			got.Cwd, got.System = params.Cwd, params.Meta.SystemPrompt.Append
 			got.SettingSources = strings.Join(params.Meta.ClaudeCode.Options.SettingSources, ",")
 			got.Disallowed = strings.Join(params.Meta.ClaudeCode.Options.DisallowedTools, ",")
+			got.Advisor = params.Meta.ClaudeCode.Options.Settings.AdvisorModel
 			if turn == "auth" {
 				send(`{"jsonrpc":"2.0","id":%s,"error":{"code":-32000,"message":"Authentication required"}}`, request.ID)
 				continue
 			}
 			send(`{"jsonrpc":"2.0","method":"_auth/status_update","params":{}}`)
 			model := `,{"id":"model","name":"Model","category":"model","type":"select","currentValue":"opus"}`
-			if turn == "no_model" {
+			switch turn {
+			case "no_model":
 				model = ""
+			case "late_effort":
+			default:
+				model += "," + effortOption
 			}
 			answer(`{"sessionId":"s1","configOptions":[{"id":"mode","category":"mode","currentValue":"default"},{"id":"agent","currentValue":"default"}%s]}`, model)
 		case "session/set_config_option":
 			var params struct{ ConfigID, Value string }
 			_ = json.Unmarshal(request.Params, &params)
-			got.Model = params.ConfigID + "=" + params.Value
+			if set := params.ConfigID + "=" + params.Value; params.ConfigID == "effort" {
+				got.Effort = set
+			} else {
+				got.Model = set
+			}
 			if params.Value == "nonsense" {
 				send(`{"jsonrpc":"2.0","id":%s,"error":{"code":-32603,"message":"Internal error","data":{"details":"Invalid value for config option model: nonsense"}}}`, request.ID)
+				continue
+			}
+			if turn == "late_effort" {
+				answer(`{"configOptions":[%s]}`, effortOption)
 				continue
 			}
 			answer(`{"configOptions":[]}`)
@@ -327,6 +355,35 @@ func TestAgentSetsTheModelItsFileNames(t *testing.T) {
 	result, err := acpRun(t, Agent{Name: "review", Harness: "claude", Model: "claude-opus-5-5"}, "end_turn")
 	if err != nil || result.code != 0 || result.got.Model != "model=claude-opus-5-5" || !strings.HasPrefix(result.stdout, "Claude Code started with claude-opus-5-5\n") {
 		t.Fatalf("code = %d, err = %v, model set = %q, stdout = %q", result.code, err, result.got.Model, result.stdout)
+	}
+}
+
+// The effort is set on the options the session has after its model is set,
+// since the levels depend on the model.
+func TestAgentSetsItsEffortAndAdvisorThroughACP(t *testing.T) {
+	agent := Agent{Name: "review", Harness: "claude", Model: "claude-opus-5-5", Effort: "high", Advisor: "opus"}
+	for _, turn := range []string{"end_turn", "late_effort"} {
+		result, err := acpRun(t, agent, turn)
+		if got := result.got; err != nil || result.code != 0 || got.Effort != "effort=high" || got.Advisor != "opus" || got.SettingSources != "user" {
+			t.Errorf("%s: code = %d, err = %v, received %+v", turn, result.code, err, got)
+		}
+		if agents := result.usage.Agents; len(agents) != 1 || agents[0].Effort != "high" || agents[0].Advisor != "opus" {
+			t.Errorf("%s: usage = %+v", turn, agents)
+		}
+	}
+	if options := acpAdapters["claude"].claudeOptions; options["settings"] != nil {
+		t.Errorf("one turn's advisor stayed for the next: %v", options)
+	}
+	result, err := acpRun(t, agent, "old")
+	if result.code != 1 || err == nil || !strings.Contains(err.Error(), `version "0.96.0" cannot finish a turn that consults an advisor; update it to 0.97.0 or later`) || result.got.Prompt != "" {
+		t.Errorf("an old adapter: code = %d, err = %v, prompt = %q", result.code, err, result.got.Prompt)
+	}
+	if result, err := acpRun(t, Agent{Name: "review", Harness: "claude", Effort: "high"}, "old"); err != nil || result.code != 0 {
+		t.Errorf("an old adapter without an advisor: code = %d, err = %v", result.code, err)
+	}
+	result, err = acpRun(t, Agent{Name: "review", Harness: "claude", Effort: "high"}, "no_model")
+	if result.code != 1 || err == nil || !strings.Contains(err.Error(), `it offers no choice of effort for this model, so it cannot run at "high"`) {
+		t.Errorf("no effort option: code = %d, err = %v", result.code, err)
 	}
 }
 

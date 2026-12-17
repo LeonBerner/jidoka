@@ -11,6 +11,14 @@ test("an agent is summed up by its model, or its harness's default", () => {
   expect(agentTitle(agentRef("review", "codex"))).toBe("Agent review, on Codex, model the harness default");
 });
 
+test("an agent's effort and advisor follow its model", () => {
+  const agent = create(AgentRefSchema, { name: "implement", harness: "claude", model: "claude-opus-5-5", effort: "high", advisor: "opus" });
+  expect(agentSummary(agent)).toBe("claude-opus-5-5 · high · advisor opus");
+  expect(agentTitle(agent)).toBe("Agent implement, on Claude Code, model claude-opus-5-5, effort high, advisor opus");
+  expect(agentSummary({ harness: "codex", model: "", effort: "low" })).toBe("Codex default · low");
+  expect(agentSummary({ harness: "codex", model: "", effort: "low" }, "default")).toBe("default · low");
+});
+
 test("an acp agent is named by its program", () => {
   expect(harnessLabel("acp:opencode")).toBe("opencode (ACP)");
   expect(agentSummary(agentRef("review", "acp:opencode"))).toBe("opencode (ACP) default");

@@ -85,6 +85,8 @@ type Job struct {
 	GateAgreed          int64
 	GateTooLoose        int64
 	GateTooStrict       int64
+	Effort              string
+	Advisor             string
 }
 
 type JobEntry struct {

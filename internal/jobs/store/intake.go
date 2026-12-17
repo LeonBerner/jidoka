@@ -11,6 +11,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 )
@@ -30,8 +31,7 @@ type NewJob struct {
 	Title       string
 	Body        string
 	Agent       string
-	Harness     string
-	Model       string
+	harness.Override
 	RunsOn      []string
 	Vars        map[string]string
 	ParentJobID string
@@ -160,6 +160,8 @@ func (s *Store) CreateJob(ctx context.Context, request NewJob) (Job, bool, error
 			Agent:           request.Agent,
 			Harness:         request.Harness,
 			Model:           request.Model,
+			Effort:          request.Effort,
+			Advisor:         request.Advisor,
 			RunsOn:          strings.Join(runsOn, ","),
 			Vars:            encodedVars,
 			ParentJobID:     request.ParentJobID,
