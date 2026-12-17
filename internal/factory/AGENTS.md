@@ -14,8 +14,8 @@ stores what the web app adds to them.
 - `CheckSkills` and `ParseSkill` in `skills.go`, the one check of a skill. `internal/archtest`
   runs it on the repository's `skills/`.
 - The tables `automations`, `projects` and `factory_snapshots`. A project added in the web app
-  keeps its cap, `max_running_jobs`, in its row (`SetProjectCap`); `config.yaml` holds the caps
-  of the projects it lists.
+  keeps its cap, `max_running_jobs`, and its home repository, `home`, in its row (`SetProjectCap`,
+  `SetProjectHome`); `config.yaml` holds both for the projects it lists.
 
 ## Invariants
 
@@ -58,6 +58,10 @@ stores what the web app adds to them.
   prompt follows the shared one, and an overlay skill replaces the shared skill's whole folder.
   The skills a project ends up with pass `CheckSkills`, and a problem names the project
   (`overlay_test.go`). An overlay for a repository Jidoka does not work on loads.
+- Setting a home repository and removing a project lock every row of `projects` and run the
+  caller's check on the projects after the change, so no project can name a repository that another
+  request removes (`TestAHomeRepositoryIsNeverRemovedWhileAProjectTakesIt`). The rules themselves are
+  `config.CheckHomes`.
 - A prune never deletes a snapshot that a queued or running run uses, or that an eval job keeps.
   `UseSnapshot` updates the row before it inserts, to take its lock, in the transaction that
   queues the run or creates the eval job (`TestPruneDeletesSnapshotsNothingNeedsAnymore`,

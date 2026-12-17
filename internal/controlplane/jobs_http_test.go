@@ -361,7 +361,7 @@ func TestAutomationCRUDAndRunOverrides(t *testing.T) {
 	}
 
 	// Disconnecting the automation's saved project blocks running it until updated or reconnected.
-	if removed, err := f.server.factoryStore.RemoveProject(t.Context(), "owner/other"); err != nil || !removed {
+	if removed, err := f.server.factoryStore.RemoveProject(t.Context(), "owner/other", func([]factory.Project) error { return nil }); err != nil || !removed {
 		t.Fatalf("remove project = %v, %v", removed, err)
 	}
 	if _, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "codex-audit"}); codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "not connected") {

@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file jidoka/v1/setup.proto.
  */
 export const file_jidoka_v1_setup: GenFile = /*@__PURE__*/
-  fileDesc("ChVqaWRva2EvdjEvc2V0dXAucHJvdG8SCWppZG9rYS52MSIiCg9HZXRTZXR1cFJlcXVlc3QSDwoHcmVmcmVzaBgBIAEoCCIzChBHZXRTZXR1cFJlc3BvbnNlEh8KBXNldHVwGAEgASgLMhAuamlkb2thLnYxLlNldHVwIqsBCgVTZXR1cBINCgVyZWFkeRgBIAEoCBIlCgZjaGVja3MYAiADKAsyFS5qaWRva2EudjEuU2V0dXBDaGVjaxIkCghwcm9qZWN0cxgDIAMoCzISLmppZG9rYS52MS5Qcm9qZWN0EhMKC2luc3RhbGxfdXJsGAQgASgJEjEKD2ZhY3RvcnlfdXBkYXRlcxgFIAMoCzIYLmppZG9rYS52MS5GYWN0b3J5VXBkYXRlInQKClNldHVwQ2hlY2sSDAoEbmFtZRgBIAEoCRIKCgJvaxgCIAEoCBIQCghyZXF1aXJlZBgDIAEoCBIPCgd3YXJuaW5nGAQgASgIEg4KBmRldGFpbBgFIAEoCRILCgNmaXgYBiABKAkSDAoEbGluaxgHIAEoCSKeAQoHUHJvamVjdBISCgpyZXBvc2l0b3J5GAEgASgJEigKBnNvdXJjZRgCIAEoDjIYLmppZG9rYS52MS5Qcm9qZWN0U291cmNlEhAKCGFkZGVkX2J5GAMgASgJEg8KB3Byb2JsZW0YBCABKAkSHQoQbWF4X3J1bm5pbmdfam9icxgFIAEoBUgAiAEBQhMKEV9tYXhfcnVubmluZ19qb2JzIicKEUFkZFByb2plY3RSZXF1ZXN0EhIKCnJlcG9zaXRvcnkYASABKAkiNQoSQWRkUHJvamVjdFJlc3BvbnNlEh8KBXNldHVwGAEgASgLMhAuamlkb2thLnYxLlNldHVwIl4KFFNldFByb2plY3RDYXBSZXF1ZXN0EhIKCnJlcG9zaXRvcnkYASABKAkSHQoQbWF4X3J1bm5pbmdfam9icxgCIAEoBUgAiAEBQhMKEV9tYXhfcnVubmluZ19qb2JzIjgKFVNldFByb2plY3RDYXBSZXNwb25zZRIfCgVzZXR1cBgBIAEoCzIQLmppZG9rYS52MS5TZXR1cCIqChRSZW1vdmVQcm9qZWN0UmVxdWVzdBISCgpyZXBvc2l0b3J5GAEgASgJIjgKFVJlbW92ZVByb2plY3RSZXNwb25zZRIfCgVzZXR1cBgBIAEoCzIQLmppZG9rYS52MS5TZXR1cCIZChdMaXN0UmVwb3NpdG9yaWVzUmVxdWVzdCIwChhMaXN0UmVwb3NpdG9yaWVzUmVzcG9uc2USFAoMcmVwb3NpdG9yaWVzGAEgAygJIisKGEdldEdpdEh1YlNldHRpbmdzUmVxdWVzdBIPCgdyZWZyZXNoGAEgASgIIsYBChlHZXRHaXRIdWJTZXR0aW5nc1Jlc3BvbnNlEg4KBmhhbmRsZRgBIAEoCRIhCgNhcHAYAiABKAsyFC5qaWRva2EudjEuR2l0SHViQXBwEhIKCmF1dG9fbWVyZ2UYAyABKAgSLwoGaXNzdWVzGAQgASgLMh8uamlkb2thLnYxLkdpdEh1Yklzc3Vlc1NldHRpbmdzEjEKDHJlcG9zaXRvcmllcxgFIAMoCzIbLmppZG9rYS52MS5SZXBvc2l0b3J5QWNjZXNzIkkKCUdpdEh1YkFwcBIKCgJpZBgBIAEoAxIMCgRuYW1lGAIgASgJEhMKC2luc3RhbGxfdXJsGAMgASgJEg0KBWVycm9yGAQgASgJIuoBChRHaXRIdWJJc3N1ZXNTZXR0aW5ncxIPCgdlbmFibGVkGAEgASgIEg0KBWxhYmVsGAIgASgJEhkKEWluX3Byb2dyZXNzX2xhYmVsGAMgASgJEhQKDGFsbG93ZWRfYXBwcxgEIAMoCRIUCgxyZXBvc2l0b3JpZXMYBSADKAkSEAoIcGlwZWxpbmUYBiABKAkSMAoNcG9sbF9pbnRlcnZhbBgHIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbhIZChFtYXhfam9ic19wZXJfaG91chgIIAEoBRIMCgRkb2NzGAkgASgJIoMBChBSZXBvc2l0b3J5QWNjZXNzEhIKCnJlcG9zaXRvcnkYASABKAkSFgoOZGVmYXVsdF9icmFuY2gYAiABKAkSEQoJcHJvdGVjdGVkGAMgASgIEg0KBWFkbWluGAQgASgIEhAKCHdhcm5pbmdzGAUgAygJEg8KB3Byb2JsZW0YBiABKAkiGgoYR2V0TGluZWFyU2V0dGluZ3NSZXF1ZXN0IskCChlHZXRMaW5lYXJTZXR0aW5nc1Jlc3BvbnNlEg8KB2VuYWJsZWQYASABKAgSEwoLYXBwX3VzZXJfaWQYAiABKAkSFQoNYWxsb3dlZF91c2VycxgDIAMoCRIQCghwaXBlbGluZRgEIAEoCRIvCghwcm9qZWN0cxgFIAMoCzIdLmppZG9rYS52MS5MaW5lYXJQcm9qZWN0Um91dGUSKQoFdGVhbXMYBiADKAsyGi5qaWRva2EudjEuTGluZWFyVGVhbVJvdXRlEjAKDXBvbGxfaW50ZXJ2YWwYByABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24SGQoRbWF4X2pvYnNfcGVyX2hvdXIYCCABKAUSFgoOY3JlZGVudGlhbF9lbnYYCSADKAkSDgoGcmVuZXdzGAogASgIEgwKBGRvY3MYCyABKAkiOQoSTGluZWFyUHJvamVjdFJvdXRlEg8KB3Byb2plY3QYASABKAkSEgoKcmVwb3NpdG9yeRgCIAEoCSIzCg9MaW5lYXJUZWFtUm91dGUSDAoEdGVhbRgBIAEoCRISCgpyZXBvc2l0b3J5GAIgASgJKmIKDVByb2plY3RTb3VyY2USHgoaUFJPSkVDVF9TT1VSQ0VfVU5TUEVDSUZJRUQQABIZChVQUk9KRUNUX1NPVVJDRV9DT05GSUcQARIWChJQUk9KRUNUX1NPVVJDRV9BUFAQAjK1BQoMU2V0dXBTZXJ2aWNlElAKCEdldFNldHVwEhouamlkb2thLnYxLkdldFNldHVwUmVxdWVzdBobLmppZG9rYS52MS5HZXRTZXR1cFJlc3BvbnNlIguQAgGItRgEmLUYARJTCgpBZGRQcm9qZWN0Ehwuamlkb2thLnYxLkFkZFByb2plY3RSZXF1ZXN0Gh0uamlkb2thLnYxLkFkZFByb2plY3RSZXNwb25zZSIIiLUYBJi1GAESXAoNU2V0UHJvamVjdENhcBIfLmppZG9rYS52MS5TZXRQcm9qZWN0Q2FwUmVxdWVzdBogLmppZG9rYS52MS5TZXRQcm9qZWN0Q2FwUmVzcG9uc2UiCIi1GASYtRgBElwKDVJlbW92ZVByb2plY3QSHy5qaWRva2EudjEuUmVtb3ZlUHJvamVjdFJlcXVlc3QaIC5qaWRva2EudjEuUmVtb3ZlUHJvamVjdFJlc3BvbnNlIgiItRgEmLUYARJoChBMaXN0UmVwb3NpdG9yaWVzEiIuamlkb2thLnYxLkxpc3RSZXBvc2l0b3JpZXNSZXF1ZXN0GiMuamlkb2thLnYxLkxpc3RSZXBvc2l0b3JpZXNSZXNwb25zZSILkAIBiLUYApi1GAESawoRR2V0R2l0SHViU2V0dGluZ3MSIy5qaWRva2EudjEuR2V0R2l0SHViU2V0dGluZ3NSZXF1ZXN0GiQuamlkb2thLnYxLkdldEdpdEh1YlNldHRpbmdzUmVzcG9uc2UiC5ACAYi1GASYtRgBEmsKEUdldExpbmVhclNldHRpbmdzEiMuamlkb2thLnYxLkdldExpbmVhclNldHRpbmdzUmVxdWVzdBokLmppZG9rYS52MS5HZXRMaW5lYXJTZXR0aW5nc1Jlc3BvbnNlIguQAgGItRgEmLUYAUI1WjNnaXRodWIuY29tL0xlb25CZXJuZXIvamlkb2thL2FwaS9qaWRva2EvdjE7amlkb2thdjFiBnByb3RvMw", [file_google_protobuf_duration, file_jidoka_v1_access, file_jidoka_v1_pipelines]);
+  fileDesc("ChVqaWRva2EvdjEvc2V0dXAucHJvdG8SCWppZG9rYS52MSIiCg9HZXRTZXR1cFJlcXVlc3QSDwoHcmVmcmVzaBgBIAEoCCIzChBHZXRTZXR1cFJlc3BvbnNlEh8KBXNldHVwGAEgASgLMhAuamlkb2thLnYxLlNldHVwIqsBCgVTZXR1cBINCgVyZWFkeRgBIAEoCBIlCgZjaGVja3MYAiADKAsyFS5qaWRva2EudjEuU2V0dXBDaGVjaxIkCghwcm9qZWN0cxgDIAMoCzISLmppZG9rYS52MS5Qcm9qZWN0EhMKC2luc3RhbGxfdXJsGAQgASgJEjEKD2ZhY3RvcnlfdXBkYXRlcxgFIAMoCzIYLmppZG9rYS52MS5GYWN0b3J5VXBkYXRlInQKClNldHVwQ2hlY2sSDAoEbmFtZRgBIAEoCRIKCgJvaxgCIAEoCBIQCghyZXF1aXJlZBgDIAEoCBIPCgd3YXJuaW5nGAQgASgIEg4KBmRldGFpbBgFIAEoCRILCgNmaXgYBiABKAkSDAoEbGluaxgHIAEoCSKsAQoHUHJvamVjdBISCgpyZXBvc2l0b3J5GAEgASgJEigKBnNvdXJjZRgCIAEoDjIYLmppZG9rYS52MS5Qcm9qZWN0U291cmNlEhAKCGFkZGVkX2J5GAMgASgJEg8KB3Byb2JsZW0YBCABKAkSHQoQbWF4X3J1bm5pbmdfam9icxgFIAEoBUgAiAEBEgwKBGhvbWUYBiABKAlCEwoRX21heF9ydW5uaW5nX2pvYnMiJwoRQWRkUHJvamVjdFJlcXVlc3QSEgoKcmVwb3NpdG9yeRgBIAEoCSI1ChJBZGRQcm9qZWN0UmVzcG9uc2USHwoFc2V0dXAYASABKAsyEC5qaWRva2EudjEuU2V0dXAiXgoUU2V0UHJvamVjdENhcFJlcXVlc3QSEgoKcmVwb3NpdG9yeRgBIAEoCRIdChBtYXhfcnVubmluZ19qb2JzGAIgASgFSACIAQFCEwoRX21heF9ydW5uaW5nX2pvYnMiOAoVU2V0UHJvamVjdENhcFJlc3BvbnNlEh8KBXNldHVwGAEgASgLMhAuamlkb2thLnYxLlNldHVwIjkKFVNldFByb2plY3RIb21lUmVxdWVzdBISCgpyZXBvc2l0b3J5GAEgASgJEgwKBGhvbWUYAiABKAkiOQoWU2V0UHJvamVjdEhvbWVSZXNwb25zZRIfCgVzZXR1cBgBIAEoCzIQLmppZG9rYS52MS5TZXR1cCIqChRSZW1vdmVQcm9qZWN0UmVxdWVzdBISCgpyZXBvc2l0b3J5GAEgASgJIjgKFVJlbW92ZVByb2plY3RSZXNwb25zZRIfCgVzZXR1cBgBIAEoCzIQLmppZG9rYS52MS5TZXR1cCIZChdMaXN0UmVwb3NpdG9yaWVzUmVxdWVzdCIwChhMaXN0UmVwb3NpdG9yaWVzUmVzcG9uc2USFAoMcmVwb3NpdG9yaWVzGAEgAygJIisKGEdldEdpdEh1YlNldHRpbmdzUmVxdWVzdBIPCgdyZWZyZXNoGAEgASgIIsYBChlHZXRHaXRIdWJTZXR0aW5nc1Jlc3BvbnNlEg4KBmhhbmRsZRgBIAEoCRIhCgNhcHAYAiABKAsyFC5qaWRva2EudjEuR2l0SHViQXBwEhIKCmF1dG9fbWVyZ2UYAyABKAgSLwoGaXNzdWVzGAQgASgLMh8uamlkb2thLnYxLkdpdEh1Yklzc3Vlc1NldHRpbmdzEjEKDHJlcG9zaXRvcmllcxgFIAMoCzIbLmppZG9rYS52MS5SZXBvc2l0b3J5QWNjZXNzIkkKCUdpdEh1YkFwcBIKCgJpZBgBIAEoAxIMCgRuYW1lGAIgASgJEhMKC2luc3RhbGxfdXJsGAMgASgJEg0KBWVycm9yGAQgASgJIuoBChRHaXRIdWJJc3N1ZXNTZXR0aW5ncxIPCgdlbmFibGVkGAEgASgIEg0KBWxhYmVsGAIgASgJEhkKEWluX3Byb2dyZXNzX2xhYmVsGAMgASgJEhQKDGFsbG93ZWRfYXBwcxgEIAMoCRIUCgxyZXBvc2l0b3JpZXMYBSADKAkSEAoIcGlwZWxpbmUYBiABKAkSMAoNcG9sbF9pbnRlcnZhbBgHIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbhIZChFtYXhfam9ic19wZXJfaG91chgIIAEoBRIMCgRkb2NzGAkgASgJIoMBChBSZXBvc2l0b3J5QWNjZXNzEhIKCnJlcG9zaXRvcnkYASABKAkSFgoOZGVmYXVsdF9icmFuY2gYAiABKAkSEQoJcHJvdGVjdGVkGAMgASgIEg0KBWFkbWluGAQgASgIEhAKCHdhcm5pbmdzGAUgAygJEg8KB3Byb2JsZW0YBiABKAkiGgoYR2V0TGluZWFyU2V0dGluZ3NSZXF1ZXN0IskCChlHZXRMaW5lYXJTZXR0aW5nc1Jlc3BvbnNlEg8KB2VuYWJsZWQYASABKAgSEwoLYXBwX3VzZXJfaWQYAiABKAkSFQoNYWxsb3dlZF91c2VycxgDIAMoCRIQCghwaXBlbGluZRgEIAEoCRIvCghwcm9qZWN0cxgFIAMoCzIdLmppZG9rYS52MS5MaW5lYXJQcm9qZWN0Um91dGUSKQoFdGVhbXMYBiADKAsyGi5qaWRva2EudjEuTGluZWFyVGVhbVJvdXRlEjAKDXBvbGxfaW50ZXJ2YWwYByABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24SGQoRbWF4X2pvYnNfcGVyX2hvdXIYCCABKAUSFgoOY3JlZGVudGlhbF9lbnYYCSADKAkSDgoGcmVuZXdzGAogASgIEgwKBGRvY3MYCyABKAkiOQoSTGluZWFyUHJvamVjdFJvdXRlEg8KB3Byb2plY3QYASABKAkSEgoKcmVwb3NpdG9yeRgCIAEoCSIzCg9MaW5lYXJUZWFtUm91dGUSDAoEdGVhbRgBIAEoCRISCgpyZXBvc2l0b3J5GAIgASgJKmIKDVByb2plY3RTb3VyY2USHgoaUFJPSkVDVF9TT1VSQ0VfVU5TUEVDSUZJRUQQABIZChVQUk9KRUNUX1NPVVJDRV9DT05GSUcQARIWChJQUk9KRUNUX1NPVVJDRV9BUFAQAjKWBgoMU2V0dXBTZXJ2aWNlElAKCEdldFNldHVwEhouamlkb2thLnYxLkdldFNldHVwUmVxdWVzdBobLmppZG9rYS52MS5HZXRTZXR1cFJlc3BvbnNlIguQAgGItRgEmLUYARJTCgpBZGRQcm9qZWN0Ehwuamlkb2thLnYxLkFkZFByb2plY3RSZXF1ZXN0Gh0uamlkb2thLnYxLkFkZFByb2plY3RSZXNwb25zZSIIiLUYBJi1GAESXAoNU2V0UHJvamVjdENhcBIfLmppZG9rYS52MS5TZXRQcm9qZWN0Q2FwUmVxdWVzdBogLmppZG9rYS52MS5TZXRQcm9qZWN0Q2FwUmVzcG9uc2UiCIi1GASYtRgBEl8KDlNldFByb2plY3RIb21lEiAuamlkb2thLnYxLlNldFByb2plY3RIb21lUmVxdWVzdBohLmppZG9rYS52MS5TZXRQcm9qZWN0SG9tZVJlc3BvbnNlIgiItRgEmLUYARJcCg1SZW1vdmVQcm9qZWN0Eh8uamlkb2thLnYxLlJlbW92ZVByb2plY3RSZXF1ZXN0GiAuamlkb2thLnYxLlJlbW92ZVByb2plY3RSZXNwb25zZSIIiLUYBJi1GAESaAoQTGlzdFJlcG9zaXRvcmllcxIiLmppZG9rYS52MS5MaXN0UmVwb3NpdG9yaWVzUmVxdWVzdBojLmppZG9rYS52MS5MaXN0UmVwb3NpdG9yaWVzUmVzcG9uc2UiC5ACAYi1GAKYtRgBEmsKEUdldEdpdEh1YlNldHRpbmdzEiMuamlkb2thLnYxLkdldEdpdEh1YlNldHRpbmdzUmVxdWVzdBokLmppZG9rYS52MS5HZXRHaXRIdWJTZXR0aW5nc1Jlc3BvbnNlIguQAgGItRgEmLUYARJrChFHZXRMaW5lYXJTZXR0aW5ncxIjLmppZG9rYS52MS5HZXRMaW5lYXJTZXR0aW5nc1JlcXVlc3QaJC5qaWRva2EudjEuR2V0TGluZWFyU2V0dGluZ3NSZXNwb25zZSILkAIBiLUYBJi1GAFCNVozZ2l0aHViLmNvbS9MZW9uQmVybmVyL2ppZG9rYS9hcGkvamlkb2thL3YxO2ppZG9rYXYxYgZwcm90bzM", [file_google_protobuf_duration, file_jidoka_v1_access, file_jidoka_v1_pipelines]);
 
 /**
  * GetSetupRequest says how fresh the answer must be.
@@ -221,6 +221,14 @@ export type Project = Message<"jidoka.v1.Project"> & {
    * @generated from field: optional int32 max_running_jobs = 5;
    */
   maxRunningJobs?: number | undefined;
+
+  /**
+   * home is the project's home repository, which holds the instructions, skills
+   * and docs several projects share. It is empty when the project has none.
+   *
+   * @generated from field: string home = 6;
+   */
+  home: string;
 };
 
 /**
@@ -324,6 +332,57 @@ export const SetProjectCapResponseSchema: GenMessage<SetProjectCapResponse> = /*
   messageDesc(file_jidoka_v1_setup, 8);
 
 /**
+ * SetProjectHomeRequest names a project added in the web app and its home
+ * repository.
+ *
+ * @generated from message jidoka.v1.SetProjectHomeRequest
+ */
+export type SetProjectHomeRequest = Message<"jidoka.v1.SetProjectHomeRequest"> & {
+  /**
+   * repository is the repository's name, as GetSetup reports it.
+   *
+   * @generated from field: string repository = 1;
+   */
+  repository: string;
+
+  /**
+   * home is the home repository's name, which is another project. Empty clears
+   * it.
+   *
+   * @generated from field: string home = 2;
+   */
+  home: string;
+};
+
+/**
+ * Describes the message jidoka.v1.SetProjectHomeRequest.
+ * Use `create(SetProjectHomeRequestSchema)` to create a new message.
+ */
+export const SetProjectHomeRequestSchema: GenMessage<SetProjectHomeRequest> = /*@__PURE__*/
+  messageDesc(file_jidoka_v1_setup, 9);
+
+/**
+ * SetProjectHomeResponse is the setup after the home repository was set.
+ *
+ * @generated from message jidoka.v1.SetProjectHomeResponse
+ */
+export type SetProjectHomeResponse = Message<"jidoka.v1.SetProjectHomeResponse"> & {
+  /**
+   * setup is the checklist and the repositories as they are now.
+   *
+   * @generated from field: jidoka.v1.Setup setup = 1;
+   */
+  setup?: Setup | undefined;
+};
+
+/**
+ * Describes the message jidoka.v1.SetProjectHomeResponse.
+ * Use `create(SetProjectHomeResponseSchema)` to create a new message.
+ */
+export const SetProjectHomeResponseSchema: GenMessage<SetProjectHomeResponse> = /*@__PURE__*/
+  messageDesc(file_jidoka_v1_setup, 10);
+
+/**
  * RemoveProjectRequest names the repository to disconnect.
  *
  * @generated from message jidoka.v1.RemoveProjectRequest
@@ -342,7 +401,7 @@ export type RemoveProjectRequest = Message<"jidoka.v1.RemoveProjectRequest"> & {
  * Use `create(RemoveProjectRequestSchema)` to create a new message.
  */
 export const RemoveProjectRequestSchema: GenMessage<RemoveProjectRequest> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_setup, 9);
+  messageDesc(file_jidoka_v1_setup, 11);
 
 /**
  * RemoveProjectResponse is the setup after the repository was disconnected.
@@ -363,7 +422,7 @@ export type RemoveProjectResponse = Message<"jidoka.v1.RemoveProjectResponse"> &
  * Use `create(RemoveProjectResponseSchema)` to create a new message.
  */
 export const RemoveProjectResponseSchema: GenMessage<RemoveProjectResponse> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_setup, 10);
+  messageDesc(file_jidoka_v1_setup, 12);
 
 /**
  * ListRepositoriesRequest has no fields.
@@ -378,7 +437,7 @@ export type ListRepositoriesRequest = Message<"jidoka.v1.ListRepositoriesRequest
  * Use `create(ListRepositoriesRequestSchema)` to create a new message.
  */
 export const ListRepositoriesRequestSchema: GenMessage<ListRepositoriesRequest> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_setup, 11);
+  messageDesc(file_jidoka_v1_setup, 13);
 
 /**
  * ListRepositoriesResponse is the repositories a job can work on.
@@ -399,7 +458,7 @@ export type ListRepositoriesResponse = Message<"jidoka.v1.ListRepositoriesRespon
  * Use `create(ListRepositoriesResponseSchema)` to create a new message.
  */
 export const ListRepositoriesResponseSchema: GenMessage<ListRepositoriesResponse> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_setup, 12);
+  messageDesc(file_jidoka_v1_setup, 14);
 
 /**
  * GetGitHubSettingsRequest says how fresh the answer must be.
@@ -421,7 +480,7 @@ export type GetGitHubSettingsRequest = Message<"jidoka.v1.GetGitHubSettingsReque
  * Use `create(GetGitHubSettingsRequestSchema)` to create a new message.
  */
 export const GetGitHubSettingsRequestSchema: GenMessage<GetGitHubSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_setup, 13);
+  messageDesc(file_jidoka_v1_setup, 15);
 
 /**
  * GetGitHubSettingsResponse is the GitHub page.
@@ -470,7 +529,7 @@ export type GetGitHubSettingsResponse = Message<"jidoka.v1.GetGitHubSettingsResp
  * Use `create(GetGitHubSettingsResponseSchema)` to create a new message.
  */
 export const GetGitHubSettingsResponseSchema: GenMessage<GetGitHubSettingsResponse> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_setup, 14);
+  messageDesc(file_jidoka_v1_setup, 16);
 
 /**
  * GitHubApp is the GitHub App, by its ID and name. Its key stays on disk.
@@ -514,7 +573,7 @@ export type GitHubApp = Message<"jidoka.v1.GitHubApp"> & {
  * Use `create(GitHubAppSchema)` to create a new message.
  */
 export const GitHubAppSchema: GenMessage<GitHubApp> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_setup, 15);
+  messageDesc(file_jidoka_v1_setup, 17);
 
 /**
  * GitHubIssuesSettings is the GitHub Issues polling configuration. Tokens are
@@ -597,7 +656,7 @@ export type GitHubIssuesSettings = Message<"jidoka.v1.GitHubIssuesSettings"> & {
  * Use `create(GitHubIssuesSettingsSchema)` to create a new message.
  */
 export const GitHubIssuesSettingsSchema: GenMessage<GitHubIssuesSettings> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_setup, 16);
+  messageDesc(file_jidoka_v1_setup, 18);
 
 /**
  * RepositoryAccess is one connected repository's default branch and what is
@@ -656,7 +715,7 @@ export type RepositoryAccess = Message<"jidoka.v1.RepositoryAccess"> & {
  * Use `create(RepositoryAccessSchema)` to create a new message.
  */
 export const RepositoryAccessSchema: GenMessage<RepositoryAccess> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_setup, 17);
+  messageDesc(file_jidoka_v1_setup, 19);
 
 /**
  * GetLinearSettingsRequest has no fields.
@@ -671,7 +730,7 @@ export type GetLinearSettingsRequest = Message<"jidoka.v1.GetLinearSettingsReque
  * Use `create(GetLinearSettingsRequestSchema)` to create a new message.
  */
 export const GetLinearSettingsRequestSchema: GenMessage<GetLinearSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_setup, 18);
+  messageDesc(file_jidoka_v1_setup, 20);
 
 /**
  * GetLinearSettingsResponse is the Linear page. The client secret and the access
@@ -768,7 +827,7 @@ export type GetLinearSettingsResponse = Message<"jidoka.v1.GetLinearSettingsResp
  * Use `create(GetLinearSettingsResponseSchema)` to create a new message.
  */
 export const GetLinearSettingsResponseSchema: GenMessage<GetLinearSettingsResponse> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_setup, 19);
+  messageDesc(file_jidoka_v1_setup, 21);
 
 /**
  * LinearProjectRoute is one Linear project, by name or ID, and the repository its
@@ -797,7 +856,7 @@ export type LinearProjectRoute = Message<"jidoka.v1.LinearProjectRoute"> & {
  * Use `create(LinearProjectRouteSchema)` to create a new message.
  */
 export const LinearProjectRouteSchema: GenMessage<LinearProjectRoute> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_setup, 20);
+  messageDesc(file_jidoka_v1_setup, 22);
 
 /**
  * LinearTeamRoute is one Linear team and the repository its issues work in.
@@ -825,7 +884,7 @@ export type LinearTeamRoute = Message<"jidoka.v1.LinearTeamRoute"> & {
  * Use `create(LinearTeamRouteSchema)` to create a new message.
  */
 export const LinearTeamRouteSchema: GenMessage<LinearTeamRoute> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_setup, 21);
+  messageDesc(file_jidoka_v1_setup, 23);
 
 /**
  * ProjectSource says where a connected repository is listed.
@@ -912,9 +971,25 @@ export const SetupService: GenService<{
     output: typeof SetProjectCapResponseSchema;
   },
   /**
+   * SetProjectHome sets a project's home repository, or clears it when home is
+   * empty. It fails with FAILED_PRECONDITION for a project config.yaml lists,
+   * whose home repository only config.yaml sets, with NOT_FOUND for one that is
+   * not connected, and with INVALID_ARGUMENT when home is not a project, is the
+   * project itself, or has a home repository, and when the project is another's
+   * home repository.
+   *
+   * @generated from rpc jidoka.v1.SetupService.SetProjectHome
+   */
+  setProjectHome: {
+    methodKind: "unary";
+    input: typeof SetProjectHomeRequestSchema;
+    output: typeof SetProjectHomeResponseSchema;
+  },
+  /**
    * RemoveProject disconnects a repository that was added in the web app. It
    * fails with FAILED_PRECONDITION for one that config.yaml lists, which only
-   * config.yaml can remove, and with NOT_FOUND for one that is not connected.
+   * config.yaml can remove, and for one that is another project's home
+   * repository, and with NOT_FOUND for one that is not connected.
    *
    * @generated from rpc jidoka.v1.SetupService.RemoveProject
    */

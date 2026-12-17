@@ -40,6 +40,9 @@ const (
 	// SetupServiceSetProjectCapProcedure is the fully-qualified name of the SetupService's
 	// SetProjectCap RPC.
 	SetupServiceSetProjectCapProcedure = "/jidoka.v1.SetupService/SetProjectCap"
+	// SetupServiceSetProjectHomeProcedure is the fully-qualified name of the SetupService's
+	// SetProjectHome RPC.
+	SetupServiceSetProjectHomeProcedure = "/jidoka.v1.SetupService/SetProjectHome"
 	// SetupServiceRemoveProjectProcedure is the fully-qualified name of the SetupService's
 	// RemoveProject RPC.
 	SetupServiceRemoveProjectProcedure = "/jidoka.v1.SetupService/RemoveProject"
@@ -71,9 +74,17 @@ type SetupServiceClient interface {
 	// config.yaml sets, with NOT_FOUND for one that is not connected, and with
 	// INVALID_ARGUMENT for a cap under 1.
 	SetProjectCap(context.Context, *connect.Request[v1.SetProjectCapRequest]) (*connect.Response[v1.SetProjectCapResponse], error)
+	// SetProjectHome sets a project's home repository, or clears it when home is
+	// empty. It fails with FAILED_PRECONDITION for a project config.yaml lists,
+	// whose home repository only config.yaml sets, with NOT_FOUND for one that is
+	// not connected, and with INVALID_ARGUMENT when home is not a project, is the
+	// project itself, or has a home repository, and when the project is another's
+	// home repository.
+	SetProjectHome(context.Context, *connect.Request[v1.SetProjectHomeRequest]) (*connect.Response[v1.SetProjectHomeResponse], error)
 	// RemoveProject disconnects a repository that was added in the web app. It
 	// fails with FAILED_PRECONDITION for one that config.yaml lists, which only
-	// config.yaml can remove, and with NOT_FOUND for one that is not connected.
+	// config.yaml can remove, and for one that is another project's home
+	// repository, and with NOT_FOUND for one that is not connected.
 	RemoveProject(context.Context, *connect.Request[v1.RemoveProjectRequest]) (*connect.Response[v1.RemoveProjectResponse], error)
 	// ListRepositories returns the names of the repositories a job can work on,
 	// for a form's choices. It does not check that Jidoka can reach them.
@@ -117,6 +128,12 @@ func NewSetupServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(setupServiceMethods.ByName("SetProjectCap")),
 			connect.WithClientOptions(opts...),
 		),
+		setProjectHome: connect.NewClient[v1.SetProjectHomeRequest, v1.SetProjectHomeResponse](
+			httpClient,
+			baseURL+SetupServiceSetProjectHomeProcedure,
+			connect.WithSchema(setupServiceMethods.ByName("SetProjectHome")),
+			connect.WithClientOptions(opts...),
+		),
 		removeProject: connect.NewClient[v1.RemoveProjectRequest, v1.RemoveProjectResponse](
 			httpClient,
 			baseURL+SetupServiceRemoveProjectProcedure,
@@ -152,6 +169,7 @@ type setupServiceClient struct {
 	getSetup          *connect.Client[v1.GetSetupRequest, v1.GetSetupResponse]
 	addProject        *connect.Client[v1.AddProjectRequest, v1.AddProjectResponse]
 	setProjectCap     *connect.Client[v1.SetProjectCapRequest, v1.SetProjectCapResponse]
+	setProjectHome    *connect.Client[v1.SetProjectHomeRequest, v1.SetProjectHomeResponse]
 	removeProject     *connect.Client[v1.RemoveProjectRequest, v1.RemoveProjectResponse]
 	listRepositories  *connect.Client[v1.ListRepositoriesRequest, v1.ListRepositoriesResponse]
 	getGitHubSettings *connect.Client[v1.GetGitHubSettingsRequest, v1.GetGitHubSettingsResponse]
@@ -171,6 +189,11 @@ func (c *setupServiceClient) AddProject(ctx context.Context, req *connect.Reques
 // SetProjectCap calls jidoka.v1.SetupService.SetProjectCap.
 func (c *setupServiceClient) SetProjectCap(ctx context.Context, req *connect.Request[v1.SetProjectCapRequest]) (*connect.Response[v1.SetProjectCapResponse], error) {
 	return c.setProjectCap.CallUnary(ctx, req)
+}
+
+// SetProjectHome calls jidoka.v1.SetupService.SetProjectHome.
+func (c *setupServiceClient) SetProjectHome(ctx context.Context, req *connect.Request[v1.SetProjectHomeRequest]) (*connect.Response[v1.SetProjectHomeResponse], error) {
+	return c.setProjectHome.CallUnary(ctx, req)
 }
 
 // RemoveProject calls jidoka.v1.SetupService.RemoveProject.
@@ -210,9 +233,17 @@ type SetupServiceHandler interface {
 	// config.yaml sets, with NOT_FOUND for one that is not connected, and with
 	// INVALID_ARGUMENT for a cap under 1.
 	SetProjectCap(context.Context, *connect.Request[v1.SetProjectCapRequest]) (*connect.Response[v1.SetProjectCapResponse], error)
+	// SetProjectHome sets a project's home repository, or clears it when home is
+	// empty. It fails with FAILED_PRECONDITION for a project config.yaml lists,
+	// whose home repository only config.yaml sets, with NOT_FOUND for one that is
+	// not connected, and with INVALID_ARGUMENT when home is not a project, is the
+	// project itself, or has a home repository, and when the project is another's
+	// home repository.
+	SetProjectHome(context.Context, *connect.Request[v1.SetProjectHomeRequest]) (*connect.Response[v1.SetProjectHomeResponse], error)
 	// RemoveProject disconnects a repository that was added in the web app. It
 	// fails with FAILED_PRECONDITION for one that config.yaml lists, which only
-	// config.yaml can remove, and with NOT_FOUND for one that is not connected.
+	// config.yaml can remove, and for one that is another project's home
+	// repository, and with NOT_FOUND for one that is not connected.
 	RemoveProject(context.Context, *connect.Request[v1.RemoveProjectRequest]) (*connect.Response[v1.RemoveProjectResponse], error)
 	// ListRepositories returns the names of the repositories a job can work on,
 	// for a form's choices. It does not check that Jidoka can reach them.
@@ -252,6 +283,12 @@ func NewSetupServiceHandler(svc SetupServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(setupServiceMethods.ByName("SetProjectCap")),
 		connect.WithHandlerOptions(opts...),
 	)
+	setupServiceSetProjectHomeHandler := connect.NewUnaryHandler(
+		SetupServiceSetProjectHomeProcedure,
+		svc.SetProjectHome,
+		connect.WithSchema(setupServiceMethods.ByName("SetProjectHome")),
+		connect.WithHandlerOptions(opts...),
+	)
 	setupServiceRemoveProjectHandler := connect.NewUnaryHandler(
 		SetupServiceRemoveProjectProcedure,
 		svc.RemoveProject,
@@ -287,6 +324,8 @@ func NewSetupServiceHandler(svc SetupServiceHandler, opts ...connect.HandlerOpti
 			setupServiceAddProjectHandler.ServeHTTP(w, r)
 		case SetupServiceSetProjectCapProcedure:
 			setupServiceSetProjectCapHandler.ServeHTTP(w, r)
+		case SetupServiceSetProjectHomeProcedure:
+			setupServiceSetProjectHomeHandler.ServeHTTP(w, r)
 		case SetupServiceRemoveProjectProcedure:
 			setupServiceRemoveProjectHandler.ServeHTTP(w, r)
 		case SetupServiceListRepositoriesProcedure:
@@ -314,6 +353,10 @@ func (UnimplementedSetupServiceHandler) AddProject(context.Context, *connect.Req
 
 func (UnimplementedSetupServiceHandler) SetProjectCap(context.Context, *connect.Request[v1.SetProjectCapRequest]) (*connect.Response[v1.SetProjectCapResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("jidoka.v1.SetupService.SetProjectCap is not implemented"))
+}
+
+func (UnimplementedSetupServiceHandler) SetProjectHome(context.Context, *connect.Request[v1.SetProjectHomeRequest]) (*connect.Response[v1.SetProjectHomeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("jidoka.v1.SetupService.SetProjectHome is not implemented"))
 }
 
 func (UnimplementedSetupServiceHandler) RemoveProject(context.Context, *connect.Request[v1.RemoveProjectRequest]) (*connect.Response[v1.RemoveProjectResponse], error) {

@@ -267,6 +267,9 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	if err := loaded.ValidateFor(jidokaConfig); err != nil {
 		return nil, err
 	}
+	if err := checkAddedHomes(context.Background(), jidokaConfig, stores.Factory); err != nil {
+		return nil, err
+	}
 	app, appKeyHash, err := loadAppWithHash(jidokaConfig, loaded)
 	if err != nil {
 		return nil, err

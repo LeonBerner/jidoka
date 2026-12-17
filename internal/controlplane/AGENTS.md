@@ -69,6 +69,10 @@ The control plane's HTTP server, and the web app it embeds.
   answers at most `maxAnswering` of a runner's messages at once and reads no more meanwhile
   (`TestAStreamAnswersABoundedNumberOfMessagesAtOnce`). `Serve` speaks h2c, because a bidi
   stream needs HTTP/2.
+- `config.yaml` sets the cap and the home repository of the projects it lists, and Settings those of
+  the others. `New` and `Reload` refuse a `config.yaml` that takes away, or gives a home repository
+  to, one that Settings names (`checkAddedHomes`,
+  `TestAReloadAppliesAHomeRepositoryAndRefusesOneThatBreaksSettings`).
 - `telemetry.otlp_endpoint` is read at startup, so a reload that changes it reports it as
   needing a restart (`TestReloadTreatsTheOTLPEndpointAsRestartOnly`).
 - The sign-in limit, sessions and the audit log take a request's address from `requestFrom`:

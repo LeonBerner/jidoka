@@ -54,6 +54,10 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 		return ReloadResult{}, invalidReload(errors.New("github.handle is required"))
 	}
 
+	if err := checkAddedHomes(ctx, nextConfig, s.factoryStore); err != nil {
+		return ReloadResult{}, invalidReload(err)
+	}
+
 	restartNeeded := restartSettingsDiff(prev.config, nextConfig)
 	effectiveConfig := nextConfig
 	effectiveConfig.Server.Listen = prev.config.Server.Listen
@@ -274,7 +278,7 @@ func diffReload(prevCfg config.Config, prevKeyHash [32]byte, prevFac *factory.Fa
 		changed = append(changed, repoDiff)
 	}
 	changed = append(changed, diffForges(prevCfg.Forges, nextCfg.Forges)...)
-	changed = append(changed, diffProjectCaps(prevCfg.Projects, nextCfg.Projects)...)
+	changed = append(changed, diffProjects(prevCfg.Projects, nextCfg.Projects)...)
 	if appDiff := diffGitHubApp(prevCfg.GitHub.App, prevKeyHash, nextCfg.GitHub.App, nextKeyHash); appDiff != "" {
 		changed = append(changed, appDiff)
 	}
