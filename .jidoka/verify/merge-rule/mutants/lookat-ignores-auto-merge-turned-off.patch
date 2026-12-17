@@ -1,16 +1,19 @@
-Breaks: lookAt no longer applies the control plane's github.auto_merge at each look, so a pull request handed over while it was on merges after it is turned off.
+Breaks: lookAt no longer applies the project's auto-merge at each look, so a pull request handed over while it was on merges after it is turned off.
 Expect: a merge needs auto-merge, a low-risk gate and passing checks at the head: broken
 
 diff --git a/internal/engine/pulls.go b/internal/engine/pulls.go
-index 3e1ce2a..ff5478d 100644
 --- a/internal/engine/pulls.go
 +++ b/internal/engine/pulls.go
-@@ -189,7 +189,7 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
+@@ -243,11 +243,7 @@
  	if watchForLook.BaseBranch == "" && job.BaseBranch != "" {
  		watchForLook.BaseBranch = job.BaseBranch
  	}
--	autoMergeTurnedOff := !e.autoMerge() && watchForLook.Hold == ""
+-	autoMerge, err := e.autoMerges(ctx, job)
+-	if err != nil {
+-		return err
+-	}
+-	autoMergeTurnedOff := !autoMerge && watchForLook.Hold == ""
 +	autoMergeTurnedOff := false
  	if autoMergeTurnedOff {
- 		// Re-check github.auto_merge on every look so turning it off and
- 		// restarting the control plane stops in-flight pull requests from
+ 		// Every look asks again, so turning a project's auto-merge off stops
+ 		// its in-flight pull requests from merging, while still failing the

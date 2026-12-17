@@ -69,7 +69,7 @@ echo '{"type":"result","subtype":"success","num_turns":1,"duration_ms":100,"tota
 }
 
 func TestEndToEndCustomBaseBranchCheckoutPublishMergeGateAndRerun(t *testing.T) {
-	s := startWith(t, options{claude: customBaseClaudeScript, github: "  auto_merge: true\n"})
+	s := startWith(t, options{claude: customBaseClaudeScript})
 	seedCustomBaseBranch(t, s.remote)
 
 	started := s.createJob(t, &jidokav1.CreateJobRequest{

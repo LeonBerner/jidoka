@@ -13,7 +13,7 @@
 - `factory/pipelines/default.yaml` is the default pipeline: `checkout`, `implement`, `check`,
   `publish`, `merge-gate`, and `merge`. `check` runs the
   [repository checks](../docs/factory.md#repository-checks) in `.jidoka/checks.yaml` before
-  anything is pushed. When `github.auto_merge` is `true`, low-risk approved pull requests
+  anything is pushed. When the project's `auto_merge` is on, low-risk approved pull requests
   merge once their checks pass. (`review`, `revise`, and their scripts also ship in `factory/` for
   opt-in review pipelines such as `pipelines/cross-model-review.yaml`.) To run the same steps on
   another harness or model without copying agents or scripts, add a pipeline with `extends: default`

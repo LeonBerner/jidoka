@@ -682,7 +682,7 @@ open for a person:
   never auto-merges, and neither does one that wraps `jidoka merge` in a script: anywhere
   else, `jidoka merge` fails, because the runner gives only that step a way to hand the pull
   request over.
-- `github.auto_merge` is on. The control plane checks its own setting, whatever a step says.
+- The project's `auto_merge` is on. The control plane checks its own setting, whatever a step says.
 - When a pipeline requires a review step (`jidoka merge --require-gate`, without
   `--without-review`), `review.json` must be valid with verdict `accepted` (a missing review
   leaves the pull request open). The default single-agent pipeline passes `--without-review`,
@@ -821,7 +821,7 @@ The default pipeline runs a read-only `merge-gate` step (`scripts/merge-gate.sh`
 - **Default policy:** `prompts/merge-policy.md` approves normal, reversible engineering work (features, UI updates, bug fixes, refactors, tests, documentation) and requires human review for high-blast-radius or hard-to-revert changes (database migrations/schema changes, auth/session/token/secrets logic, billing or breaking public APIs, CI/deployment/dependency upgrades, or weakening tests/safety checks).
 - **Per-repository override (security invariant):** Commit `.jidoka/merge-policy.md` to a repository's default branch to override `prompts/merge-policy.md` for that repository. The agent **always** reads it from the repository's default branch via `git show origin/HEAD:.jidoka/merge-policy.md` — never from the working tree, the PR branch, or a custom target `base_branch` (`$JIDOKA_BASE_REF`) — so neither a pull request nor a target feature branch can weaken its own merge policy. See [Merge policies](merge-policies.md) for copy-paste starter policies (`conservative`, `balanced`, `fast-startup`, `strict-fintech`).
 - **Credential isolation & deterministic tripwire:** `scripts/merge-gate.sh` unsets `JIDOKA_FORGE_TOKEN`, `GH_TOKEN` and `GITHUB_TOKEN` before running the judge agent, skips branches with no commits or unaccepted reviews, and runs `jidoka gate --tripwire` so plain Go code forces `human_review` (`high` risk) for workflow files (`.github/workflows/`, `.forgejo/workflows/`, `.gitea/workflows/`), agent settings (`.claude/`, `.mcp.json`, `.codex/`), merge-policy edits, the [warm workspace setup](#warm-workspaces) (`.jidoka/setup.yaml`), the [repository checks](#repository-checks) (`.jidoka/checks.yaml`), [formal checks](#formal-checks) (`.jidoka/verify/`), SQL migrations, or newly skipped tests — regardless of what the model returned.
-- **PR comments, outcome labels & observe mode:** `jidoka merge` posts the Merge Gate judgment as a comment on the pull request through the job's forge and applies an outcome label (`merge-gate:auto-merge`, `merge-gate:human-review`, `merge-gate:tripwire`, or `merge-gate:observe`). Setting `github.auto_merge: false` acts as **observe mode**: the gate still evaluates every pull request and comments its judgment without merging anything.
+- **PR comments, outcome labels & observe mode:** `jidoka merge` posts the Merge Gate judgment as a comment on the pull request through the job's forge and applies an outcome label (`merge-gate:auto-merge`, `merge-gate:human-review`, `merge-gate:tripwire`, or `merge-gate:observe`). A project whose `auto_merge` is off is in **observe mode**, where every project starts: the gate still evaluates every pull request and comments its judgment without merging anything.
 - **Opting out:** In a custom pipeline without a `merge-gate` step, use `jidoka merge --without-review` (or `jidoka merge` if you include a `review` step), without `--require-gate`.
 
 `jidoka push` checks the change against the [push guard](#push-guard), then pushes the job's branch. When the forge rejects the push, for example because
@@ -1318,7 +1318,7 @@ Step names are letters, digits, hyphens and underscores, and are unique in a pip
 | `JIDOKA_PUSH_GUARD` | The pipeline's [push guard](#push-guard) as JSON, for `jidoka push` |
 | `JIDOKA_SECRET_NAMES` | The names in the runner's `env` list, separated by commas. `jidoka push` holds a change that carries one's value |
 | `JIDOKA_PUSH_ALLOWED_BY` | Who allowed the held push, set only on the step the job resumes from |
-| `JIDOKA_AUTO_MERGE` | `"true"` or `"false"`, from `github.auto_merge` in `config.yaml`, and always `"false"` on an eval job |
+| `JIDOKA_AUTO_MERGE` | `"true"` or `"false"`, from the project's `auto_merge` when the run starts, and always `"false"` on an eval job |
 | `GH_TOKEN`, `GITHUB_TOKEN`, `GH_HOST` | On GitHub only: the same token and host, for `gh` |
 | `GIT_AUTHOR_*`, `GIT_COMMITTER_*` | The bot's name and email |
 

@@ -17,11 +17,6 @@ export function Connection({ settings }: { settings: GetGitHubSettingsResponse }
           : <Problem href={fixes.handle} fix="Set github.handle"><Code>github.handle</Code> is not set in config.yaml, so jobs have no login to commit and comment under.</Problem>}
       </Description>
       <App app={settings.app} />
-      <Description term="Auto-merge" hint={settings.autoMerge
-        ? <><Code>github.auto_merge</Code>: merges low-risk pull requests once checks, review and the merge gate pass</>
-        : <><Code>github.auto_merge</Code> is false (observe mode): the merge gate still evaluates and comments on every pull request, and nothing merges on its own</>}>
-        <OnOff on={settings.autoMerge} labels={["On", "Observe mode"]} />
-      </Description>
     </DescriptionList>
   </Panel>;
 }

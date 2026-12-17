@@ -43,7 +43,7 @@ func (f *fixture) handOverFor(t *testing.T, token, key string, handed runnerv1.S
 		MergeGateRun: "merge",
 		Steps:        []runnerv1.Step{{Name: "checkout", Run: "true"}, {Name: "build", Run: "true"}, {Name: "merge", Run: "jidoka merge"}},
 	}}}
-	f.server.factory, f.server.engine.Factory, f.server.engine.AutoMerge = fac, fac, true
+	f.server.factory, f.server.engine.Factory = fac, fac
 	f.server.intake.Update("default", []string{"owner/repo"}, fac.Pipeline)
 	f.connect(t)
 	request := promptJob(key)

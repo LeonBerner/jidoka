@@ -56,7 +56,6 @@ server:
 github:
   handle: jidoka-bot
   repositories: [owner/name]
-  auto_merge: false
   steward_retries: 2
   # review_bots: ["coderabbitai[bot]"]
 
@@ -79,6 +78,7 @@ github:
 
 # projects:
 #   owner/name:
+#     auto_merge: true
 #     max_running_jobs: 2
 #     home: owner/home
 
@@ -111,14 +111,13 @@ github:
 | `auth.proxy.match` | What the header names a member by: `github-id`, their GitHub user ID, or `email`, the primary email of their GitHub account when they last signed in with GitHub. Required with `auth.proxy.header`, with no default. `github-id` is refused with a header that holds a login, such as `X-Forwarded-User`, since a person can rename their login to another member's user ID. Overridden by `JIDOKA_PROXY_MATCH` |
 | `github.handle` | The bot's login. Use a dedicated account. With a GitHub App, runs commit as the app's bot account instead |
 | `github.repositories` | Repositories Jidoka works on. You can also add them on Settings → Projects, with no restart. File-backed automations name repositories listed here; UI-managed automations and `linear.projects` / `linear.teams` can also use repositories added on Settings → Projects |
-| `github.auto_merge` | Controls auto-merge for pull requests. Off (`false`) by default, which is **observe mode**: `merge-gate` comments its verdict and a person merges every pull request. Set `true` to let the control plane merge low-risk pull requests once checks pass, `review` accepted the change, and `merge-gate` approved them as `low` risk. Medium- and high-risk pull requests still stay open for a person. Steps see it as `JIDOKA_AUTO_MERGE` |
 | `github.steward_retries` | The default for a pipeline's `retry.checks_failed.retries`: how many automatic **PR Steward** retries a job gets when its open pull request fails CI or hits a merge conflict (`DIRTY` or a conflicting branch update). Defaults to `2`; `0` disables PR Steward for pipelines that do not set their own; max `5`. Never runs if a person pushed commits after the review. See [Retries](factory.md#retries) |
 | `github.review_bots` | Logins of the review bots whose findings on a job's pull request start a fix run, as GitHub shows them, such as `coderabbitai[bot]`. None by default. Each login is written out, with no wildcard, and Jidoka's own account is refused. `retry.review_requested` limits the runs they start. See [Review comments and commands](factory.md#review-comments-and-commands) |
 | `github.app.id` | The [GitHub App](github-app.md)'s App ID. Gives each run a short-lived token |
 | `github.app.private_key_file` | The app's private key file. Keep it out of git |
 | `github_issues.*` | Start jobs from labelled GitHub issues. Off unless the section is set. See [GitHub Issues](github-issues.md#2-add-the-github_issues-section) for every key |
 | `forges` | Code hosts besides GitHub, such as a Forgejo server: `host`, `kind: forgejo`, `handle`, `repositories`, optional `review_bots` and `api_url`, and `token_env`, the environment variable holding the bot's token. An optional `issues` block starts jobs from labelled issues, with keys like those of `github_issues`. See [Forgejo](forgejo.md) |
-| `projects` | Settings of the repositories listed above, by name. `max_running_jobs` caps how many of a project's jobs run at once, so a burst of work for one project cannot take every runner slot. A job past the cap stays queued, and a runner takes it when one of the project's jobs stops; nothing is cancelled or refused. A job holds its place from when a runner takes its run until it stops working or waiting at a gate, so its retries, its resume after a gate and its merge gate run never wait for one. The job page and its preview on Jobs say when a job waits for its project's cap. No value means no cap. `home` names the project's [home repository](#home-repositories). A repository added on Settings → Projects takes both there. Applies on reload |
+| `projects` | Settings of the repositories listed above, by name. `auto_merge` is off (`false`) unless set, which is **observe mode**: `merge-gate` comments its verdict and a person merges every pull request of the project. Set `true` to let the control plane merge the project's low-risk pull requests once checks pass, `review` accepted the change, and `merge-gate` approved them as `low` risk. Medium- and high-risk pull requests still stay open for a person. Steps see it as `JIDOKA_AUTO_MERGE`. `max_running_jobs` caps how many of a project's jobs run at once, so a burst of work for one project cannot take every runner slot. A job past the cap stays queued, and a runner takes it when one of the project's jobs stops; nothing is cancelled or refused. A job holds its place from when a runner takes its run until it stops working or waiting at a gate, so its retries, its resume after a gate and its merge gate run never wait for one. The job page and its preview on Jobs say when a job waits for its project's cap. No value means no cap. `home` names the project's [home repository](#home-repositories). A repository added on Settings → Projects takes all three there. Applies on reload |
 | `linear.*` | Start jobs from Linear issues. Off unless `linear.projects` or `linear.teams` is set. See [Linear](linear.md) |
 | `notify.webhook` | Optional HTTP or HTTPS URL (overridden by `NOTIFY_WEBHOOK_URL`) that gets one JSON `POST` when a job pauses at an approval gate (`waiting`), needs a person on a pull request, or fails. Sends a Slack-compatible `text` field, with `&`, `<` and `>` escaped so a title cannot mention a channel or make a link, plus `job_id`, `title`, `repo`, `state`, `created_by`, and `url` (when `server.public_url` is set). Gate alerts include the pipeline's static `gate.message` and job URL; `gate.details`, prompts, and agent output are never sent |
 | `telemetry.otlp_endpoint` | Off when empty. The base URL of an OTLP/HTTP collector, such as `http://localhost:4318`, which turns each job into one [OpenTelemetry trace](#job-traces). Needs a restart |
@@ -463,7 +462,7 @@ control directory. One set of jobs measured again and again tunes the router to 
 some jobs back for the decision to make the router the default.
 
 An eval job is a normal job with source `eval` that reaches nothing outside Jidoka: Jidoka never
-merges its pull request, whatever `github.auto_merge` says, and every step sees
+merges its pull request, whatever its project's `auto_merge` says, and every step sees
 `JIDOKA_AUTO_MERGE=false`; PR Steward never runs it again; it starts no linked job, sends no
 `notify.webhook` post and tells no tracker. It does push its branch, and its pipeline may open a
 pull request. `jidoka pr open` leaves the route and the screenshots out of that pull request, so a
@@ -488,15 +487,17 @@ and **Evals** shows the one that runs, each job beside its replay, and the evals
 The `default` pipeline runs a read-only `merge-gate` step after `publish` and before `merge` to
 triage each pull request's blast radius before handing it to the control plane:
 
-- **`github.auto_merge: false` (default, observe mode):** Runs `merge-gate` in **observe
-  mode**. The gate still evaluates every pull request and posts its judgment comment
-  (`approve` or `human_review`, risk level, and reason) on GitHub, while the control plane
-  never merges the pull request. Use observe mode to validate and tune your merge policy
-  before enabling auto-merge.
-- **`github.auto_merge: true`:** Enables auto-merge for low-risk approved pull requests. The
-  control plane merges a pull request only when CI checks pass, `review` accepted the change,
-  and `merge-gate` approved it as `low` risk. Medium- and high-risk changes stay open for
-  human review with the gate's judgment posted as a PR comment.
+- **Observe mode (`auto_merge` off, where every project starts):** The gate still evaluates every
+  pull request and posts its judgment comment (`approve` or `human_review`, risk level, and
+  reason) on it, while the control plane never merges it. Use observe mode to validate and tune
+  your merge policy before you turn the project's auto-merge on.
+- **Auto-merge (`auto_merge` on):** The control plane merges a pull request of the project only
+  when CI checks pass, `review` accepted the change, and `merge-gate` approved it as `low` risk.
+  Medium- and high-risk changes stay open for human review with the gate's judgment posted as a
+  PR comment.
+- **Where to set it:** An admin turns it on for a project added in the web app on Settings →
+  Projects. For one `config.yaml` lists, set `auto_merge: true` under `projects` and run
+  `jidoka reload`. Turning it off also stops a pull request that already waits for its checks.
 - **Per-repository override:** By default, `merge-gate` applies
   `factory/prompts/merge-policy.md`. Commit `.jidoka/merge-policy.md` to a repository's
   default branch to override the policy for that repository. The gate reads it from

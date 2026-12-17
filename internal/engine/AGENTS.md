@@ -82,8 +82,10 @@ pull request they open, and what runners and forges report.
 - A fix run never waits long for what its check printed, or fails over it: `checkOutput` gives up after
   `checkOutputTimeout` and logs why (`check_output_test.go`).
 - The engine trusts no step about merging. `ship.NewWatch` asks `ship.Blocker` again with the
-  control plane's own `github.auto_merge`, and the merge goes through `guardedPull`, which checks
-  the job is still shipping and names the head commit whose checks passed.
+  project's own auto-merge (`Options.AutoMerges`, off for an eval job), read at the claim, the
+  hand-off and every look, and an error reading it merges nothing (`auto_merge_test.go`). The
+  merge goes through `guardedPull`, which checks the job is still shipping and names the head commit
+  whose checks passed.
 - Only a merge gate run hands a pull request over
   ([ADR 0019](../../docs/adr/0019-the-merge-gate-runs-as-a-run-of-its-own.md)). `Assign` sends it
   its own part of the pipeline (`runPart`), the head as `RunRequest.HeadSHA`, no checkpoint and

@@ -52,6 +52,15 @@ service SetupService {
     option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
   }
 
+  // SetProjectAutoMerge lets Jidoka merge a project's pull requests, or puts the
+  // project in observe mode, where a person merges them. It fails with
+  // FAILED_PRECONDITION for a project config.yaml lists, whose auto-merge only
+  // config.yaml sets, and with NOT_FOUND for one that is not connected.
+  rpc SetProjectAutoMerge(SetProjectAutoMergeRequest) returns (SetProjectAutoMergeResponse) {
+    option (jidoka.v1.access) = ACCESS_ADMIN;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
+  }
+
   // RemoveProject disconnects a repository that was added in the web app. It
   // fails with FAILED_PRECONDITION for one that config.yaml lists, which only
   // config.yaml can remove, and for one that is another project's home
@@ -168,6 +177,10 @@ message Project {
   // home is the project's home repository, which holds the instructions, skills
   // and docs several projects share. It is empty when the project has none.
   string home = 6;
+  // auto_merge is true when Jidoka merges the project's pull requests that the
+  // merge gate approved at low risk, once their checks pass. False is observe
+  // mode: the merge gate comments its verdict and a person merges.
+  bool auto_merge = 7;
 }
 
 // AddProjectRequest names the repository to connect.
@@ -214,6 +227,21 @@ message SetProjectHomeResponse {
   Setup setup = 1;
 }
 
+// SetProjectAutoMergeRequest names a project added in the web app and whether
+// Jidoka may merge its pull requests.
+message SetProjectAutoMergeRequest {
+  // repository is the repository's name, as GetSetup reports it.
+  string repository = 1;
+  // auto_merge turns auto-merge on. False puts the project in observe mode.
+  bool auto_merge = 2;
+}
+
+// SetProjectAutoMergeResponse is the setup after auto-merge was set.
+message SetProjectAutoMergeResponse {
+  // setup is the checklist and the repositories as they are now.
+  Setup setup = 1;
+}
+
 // RemoveProjectRequest names the repository to disconnect.
 message RemoveProjectRequest {
   // repository is the repository's name, as GetSetup reports it.
@@ -248,12 +276,10 @@ message GetGitHubSettingsResponse {
   string handle = 1;
   // app is the GitHub App. It is unset when runs use the runner's own GH_TOKEN.
   GitHubApp app = 2;
-  // auto_merge is true when Jidoka merges a pull request whose checks pass.
-  bool auto_merge = 3;
   // issues is GitHub Issues polling.
-  GitHubIssuesSettings issues = 4;
+  GitHubIssuesSettings issues = 3;
   // repositories says what each connected repository lets Jidoka do.
-  repeated RepositoryAccess repositories = 5;
+  repeated RepositoryAccess repositories = 4;
 }
 
 // GitHubApp is the GitHub App, by its ID and name. Its key stays on disk.

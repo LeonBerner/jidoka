@@ -155,6 +155,11 @@ type Job struct {
 	MergeGateDecision string `json:"merge_gate_decision,omitempty"`
 	MergeGateRisk     string `json:"merge_gate_risk,omitempty"`
 	MergeGateReason   string `json:"merge_gate_reason,omitempty"`
+	// MergeGateAt is when the merge gate's verdict was recorded, while it waits
+	// for what a person does with the pull request. Nil when none waits.
+	MergeGateAt *time.Time `json:"-"`
+	// Agreement counts the verdicts that were answered, over all the job's turns.
+	Agreement Agreement `json:"-"`
 	// Retried counts the times the job ran again after each kind of failure.
 	// A person's turn, or PR Steward's, counts lost runners and failed runs
 	// from zero again. Only a person running the job again counts PR Steward's

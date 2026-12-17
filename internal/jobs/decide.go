@@ -24,6 +24,7 @@ func Decide(job Job, event Event, now time.Time) (Job, []Effect, error) {
 		return job, nil, err
 	}
 	next.HoldsPlace = holdsPlace(job, next, event)
+	next = agreement(job, next, event, now)
 	// A reply waits for a run only while the job's turn lasts. A job a person
 	// cancels, or that cannot run, drops it.
 	next.Replied = next.Replied && next.State.InTurn()

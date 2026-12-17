@@ -98,6 +98,7 @@ func statsGroups(groups []insights.StatsGroup) []*jidokav1.StatsGroup {
 			HasCost:            group.HasCost,
 			CostUnknown:        int32(group.CostUnknown),
 			MergedPullRequests: int32(group.MergedPRs),
+			Agreement:          agreementMessage(group.Agreement),
 		})
 	}
 	return messages
@@ -172,6 +173,7 @@ func statsMessage(stats insights.Stats) *jidokav1.GetStatsResponse {
 			LowRisk:      int32(stats.MergeGate.LowRisk),
 			MediumRisk:   int32(stats.MergeGate.MediumRisk),
 			HighRisk:     int32(stats.MergeGate.HighRisk),
+			Agreement:    agreementMessage(stats.MergeGate.Agreement),
 		},
 		Cycle: &jidokav1.CycleTimes{
 			Merged:        int32(stats.Cycle.Merged),
@@ -214,6 +216,10 @@ func statsMessage(stats insights.Stats) *jidokav1.GetStatsResponse {
 		})
 	}
 	return response
+}
+
+func agreementMessage(counted insights.Agreement) *jidokav1.Agreement {
+	return &jidokav1.Agreement{Agreed: int32(counted.Agreed), TooLoose: int32(counted.TooLoose), TooStrict: int32(counted.TooStrict)}
 }
 
 func contextMessage(measured insights.Context) *jidokav1.ContextTokens {

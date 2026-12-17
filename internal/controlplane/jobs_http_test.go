@@ -15,6 +15,7 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/identity"
@@ -25,8 +26,14 @@ import (
 	"github.com/LeonBerner/jidoka/internal/triggers"
 )
 
+// connect lists owner/repo in config.yaml and lets its jobs merge, which many
+// tests look at.
 func (f *fixture) connect(t *testing.T) {
 	t.Helper()
+	f.server.mu.Lock()
+	defer f.server.mu.Unlock()
+	f.server.config.GitHub.Repositories = []string{"owner/repo"}
+	f.server.config.Projects = map[string]config.Project{"owner/repo": {AutoMerge: true}}
 	f.server.intake.Repositories = []string{"owner/repo"}
 }
 
@@ -488,7 +495,7 @@ func TestGetStatsFiltersByRepositoryAndReportsModelsAndSpend(t *testing.T) {
 	if all.Jobs.Total != 2 || len(all.Repositories) != 2 || len(all.Models) != 2 || len(all.ModelSteps) != 2 || all.CostUsd != 1.75 || all.CostUnknown != 1 || spend(all) != 1.75 || perMergedPR(all) != 1.75 {
 		t.Fatalf("all = %v", all)
 	}
-	if want := (&jidokav1.MergeGateTotals{Evaluated: 2, Approved: 1, HeldTripwire: 1, LowRisk: 1, HighRisk: 1}); !proto.Equal(all.MergeGate, want) {
+	if want := (&jidokav1.MergeGateTotals{Evaluated: 2, Approved: 1, HeldTripwire: 1, LowRisk: 1, HighRisk: 1, Agreement: &jidokav1.Agreement{}}); !proto.Equal(all.MergeGate, want) {
 		t.Fatalf("all merge_gate = %v", all.MergeGate)
 	}
 
@@ -496,7 +503,7 @@ func TestGetStatsFiltersByRepositoryAndReportsModelsAndSpend(t *testing.T) {
 	if app.Repository != "owner/app" || len(app.Repositories) != 2 || app.Jobs.Total != 1 || app.CostUsd != 1.25 || app.CostUnknown != 1 || spend(app) != 1.25 || perMergedPR(app) != 1.25 || len(app.Models) != 2 {
 		t.Fatalf("app = %v", app)
 	}
-	if want := (&jidokav1.MergeGateTotals{Evaluated: 1, Approved: 1, LowRisk: 1}); !proto.Equal(app.MergeGate, want) {
+	if want := (&jidokav1.MergeGateTotals{Evaluated: 1, Approved: 1, LowRisk: 1, Agreement: &jidokav1.Agreement{}}); !proto.Equal(app.MergeGate, want) {
 		t.Fatalf("app merge_gate = %v", app.MergeGate)
 	}
 
@@ -504,7 +511,7 @@ func TestGetStatsFiltersByRepositoryAndReportsModelsAndSpend(t *testing.T) {
 	if api.Repository != "owner/api" || api.Jobs.Total != 1 || api.CostUsd != 0.50 || api.CostUnknown != 0 || api.CostPerMergedPr != nil || len(api.Models) != 1 || api.Models[0].Harness != "claude" {
 		t.Fatalf("api = %v", api)
 	}
-	if want := (&jidokav1.MergeGateTotals{Evaluated: 1, HeldTripwire: 1, HighRisk: 1}); !proto.Equal(api.MergeGate, want) {
+	if want := (&jidokav1.MergeGateTotals{Evaluated: 1, HeldTripwire: 1, HighRisk: 1, Agreement: &jidokav1.Agreement{}}); !proto.Equal(api.MergeGate, want) {
 		t.Fatalf("api merge_gate = %v", api.MergeGate)
 	}
 }

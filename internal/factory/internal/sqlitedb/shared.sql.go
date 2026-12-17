@@ -207,7 +207,7 @@ func (q *Queries) ListAutomations(ctx context.Context) ([]Automation, error) {
 }
 
 const listProjects = `-- name: ListProjects :many
-SELECT repo, added_by, added_at, max_running_jobs, home FROM projects ORDER BY LOWER(repo), repo
+SELECT repo, added_by, added_at, max_running_jobs, home, auto_merge FROM projects ORDER BY LOWER(repo), repo
 `
 
 func (q *Queries) ListProjects(ctx context.Context) ([]Project, error) {
@@ -225,6 +225,7 @@ func (q *Queries) ListProjects(ctx context.Context) ([]Project, error) {
 			&i.AddedAt,
 			&i.MaxRunningJobs,
 			&i.Home,
+			&i.AutoMerge,
 		); err != nil {
 			return nil, err
 		}
@@ -280,6 +281,23 @@ UPDATE projects SET home = home
 func (q *Queries) LockProjects(ctx context.Context) error {
 	_, err := q.db.ExecContext(ctx, lockProjects)
 	return err
+}
+
+const setProjectAutoMerge = `-- name: SetProjectAutoMerge :execrows
+UPDATE projects SET auto_merge = ?1 WHERE LOWER(repo) = LOWER(?2)
+`
+
+type SetProjectAutoMergeParams struct {
+	AutoMerge int64
+	Repo      string
+}
+
+func (q *Queries) SetProjectAutoMerge(ctx context.Context, arg SetProjectAutoMergeParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setProjectAutoMerge, arg.AutoMerge, arg.Repo)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const setProjectCap = `-- name: SetProjectCap :execrows

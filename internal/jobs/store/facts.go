@@ -45,6 +45,7 @@ type Facts struct {
 	HumanCommits   *int
 	StewardRetries int
 	MergeGate      jobs.MergeGate
+	Agreement      jobs.Agreement
 }
 
 // Every statement that reads Facts returns the same columns.
@@ -66,6 +67,7 @@ func newFacts(row factsRow) Facts {
 		HumanReviews:   int(row.HumanReviews.Int64),
 		StewardRetries: int(row.StewardRetries),
 		MergeGate:      jobs.MergeGate{Decision: row.MergeGateDecision, Risk: row.MergeGateRisk, Reason: row.MergeGateReason},
+		Agreement:      jobs.Agreement{Agreed: int(row.GateAgreed), TooLoose: int(row.GateTooLoose), TooStrict: int(row.GateTooStrict)},
 	}
 	if created := database.ParseTime(some(row.CreatedAt)); created != nil {
 		facts.CreatedAt = *created

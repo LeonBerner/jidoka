@@ -903,7 +903,9 @@ type MergeGateTotals struct {
 	// medium_risk is the jobs it rated medium risk.
 	MediumRisk int32 `protobuf:"varint,7,opt,name=medium_risk,json=mediumRisk,proto3" json:"medium_risk,omitempty"`
 	// high_risk is the jobs it rated high risk.
-	HighRisk      int32 `protobuf:"varint,8,opt,name=high_risk,json=highRisk,proto3" json:"high_risk,omitempty"`
+	HighRisk int32 `protobuf:"varint,8,opt,name=high_risk,json=highRisk,proto3" json:"high_risk,omitempty"`
+	// agreement is how its verdicts compare with what people did.
+	Agreement     *Agreement `protobuf:"bytes,9,opt,name=agreement,proto3" json:"agreement,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -994,6 +996,81 @@ func (x *MergeGateTotals) GetHighRisk() int32 {
 	return 0
 }
 
+func (x *MergeGateTotals) GetAgreement() *Agreement {
+	if x != nil {
+		return x.Agreement
+	}
+	return nil
+}
+
+// Agreement is how often the merge gate's verdict matched what a person did with
+// the pull request it judged, over the jobs created in the range. It leaves out a
+// verdict no person answered, such as one on a pull request Jidoka merged.
+type Agreement struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// agreed is the verdicts a person bore out: they merged as judged what it
+	// approved at low risk, or changed or closed anything else.
+	Agreed int32 `protobuf:"varint,1,opt,name=agreed,proto3" json:"agreed,omitempty"`
+	// too_loose is the pull requests it approved at low risk that a person changed
+	// or closed.
+	TooLoose int32 `protobuf:"varint,2,opt,name=too_loose,json=tooLoose,proto3" json:"too_loose,omitempty"`
+	// too_strict is the pull requests it held that a person merged as judged.
+	TooStrict     int32 `protobuf:"varint,3,opt,name=too_strict,json=tooStrict,proto3" json:"too_strict,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Agreement) Reset() {
+	*x = Agreement{}
+	mi := &file_jidoka_v1_insights_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Agreement) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Agreement) ProtoMessage() {}
+
+func (x *Agreement) ProtoReflect() protoreflect.Message {
+	mi := &file_jidoka_v1_insights_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Agreement.ProtoReflect.Descriptor instead.
+func (*Agreement) Descriptor() ([]byte, []int) {
+	return file_jidoka_v1_insights_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *Agreement) GetAgreed() int32 {
+	if x != nil {
+		return x.Agreed
+	}
+	return 0
+}
+
+func (x *Agreement) GetTooLoose() int32 {
+	if x != nil {
+		return x.TooLoose
+	}
+	return 0
+}
+
+func (x *Agreement) GetTooStrict() int32 {
+	if x != nil {
+		return x.TooStrict
+	}
+	return 0
+}
+
 // CycleTimes is how long the jobs whose pull request merged in the range took,
 // from the job starting to its pull request merging, and where the time went. A
 // job that merged without a review from a person has no review times.
@@ -1018,7 +1095,7 @@ type CycleTimes struct {
 
 func (x *CycleTimes) Reset() {
 	*x = CycleTimes{}
-	mi := &file_jidoka_v1_insights_proto_msgTypes[9]
+	mi := &file_jidoka_v1_insights_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1030,7 +1107,7 @@ func (x *CycleTimes) String() string {
 func (*CycleTimes) ProtoMessage() {}
 
 func (x *CycleTimes) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_insights_proto_msgTypes[9]
+	mi := &file_jidoka_v1_insights_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1043,7 +1120,7 @@ func (x *CycleTimes) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CycleTimes.ProtoReflect.Descriptor instead.
 func (*CycleTimes) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_insights_proto_rawDescGZIP(), []int{9}
+	return file_jidoka_v1_insights_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *CycleTimes) GetMerged() int32 {
@@ -1107,7 +1184,7 @@ type HumanTouches struct {
 
 func (x *HumanTouches) Reset() {
 	*x = HumanTouches{}
-	mi := &file_jidoka_v1_insights_proto_msgTypes[10]
+	mi := &file_jidoka_v1_insights_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1119,7 +1196,7 @@ func (x *HumanTouches) String() string {
 func (*HumanTouches) ProtoMessage() {}
 
 func (x *HumanTouches) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_insights_proto_msgTypes[10]
+	mi := &file_jidoka_v1_insights_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1132,7 +1209,7 @@ func (x *HumanTouches) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HumanTouches.ProtoReflect.Descriptor instead.
 func (*HumanTouches) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_insights_proto_rawDescGZIP(), []int{10}
+	return file_jidoka_v1_insights_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *HumanTouches) GetReplies() int32 {
@@ -1178,7 +1255,7 @@ type StewardTotals struct {
 
 func (x *StewardTotals) Reset() {
 	*x = StewardTotals{}
-	mi := &file_jidoka_v1_insights_proto_msgTypes[11]
+	mi := &file_jidoka_v1_insights_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1190,7 +1267,7 @@ func (x *StewardTotals) String() string {
 func (*StewardTotals) ProtoMessage() {}
 
 func (x *StewardTotals) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_insights_proto_msgTypes[11]
+	mi := &file_jidoka_v1_insights_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1203,7 +1280,7 @@ func (x *StewardTotals) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StewardTotals.ProtoReflect.Descriptor instead.
 func (*StewardTotals) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_insights_proto_rawDescGZIP(), []int{11}
+	return file_jidoka_v1_insights_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *StewardTotals) GetRetries() int32 {
@@ -1242,13 +1319,16 @@ type StatsGroup struct {
 	CostUnknown int32 `protobuf:"varint,8,opt,name=cost_unknown,json=costUnknown,proto3" json:"cost_unknown,omitempty"`
 	// merged_pull_requests is the group's pull requests that merged.
 	MergedPullRequests int32 `protobuf:"varint,9,opt,name=merged_pull_requests,json=mergedPullRequests,proto3" json:"merged_pull_requests,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// agreement is how the merge gate's verdicts on the group's jobs compare with
+	// what people did. It counts nothing for a pipeline or a source.
+	Agreement     *Agreement `protobuf:"bytes,10,opt,name=agreement,proto3" json:"agreement,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *StatsGroup) Reset() {
 	*x = StatsGroup{}
-	mi := &file_jidoka_v1_insights_proto_msgTypes[12]
+	mi := &file_jidoka_v1_insights_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1260,7 +1340,7 @@ func (x *StatsGroup) String() string {
 func (*StatsGroup) ProtoMessage() {}
 
 func (x *StatsGroup) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_insights_proto_msgTypes[12]
+	mi := &file_jidoka_v1_insights_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1273,7 +1353,7 @@ func (x *StatsGroup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StatsGroup.ProtoReflect.Descriptor instead.
 func (*StatsGroup) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_insights_proto_rawDescGZIP(), []int{12}
+	return file_jidoka_v1_insights_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *StatsGroup) GetName() string {
@@ -1339,6 +1419,13 @@ func (x *StatsGroup) GetMergedPullRequests() int32 {
 	return 0
 }
 
+func (x *StatsGroup) GetAgreement() *Agreement {
+	if x != nil {
+		return x.Agreement
+	}
+	return nil
+}
+
 // MonthSpend summarises spend for the current UTC calendar month.
 type MonthSpend struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1365,7 +1452,7 @@ type MonthSpend struct {
 
 func (x *MonthSpend) Reset() {
 	*x = MonthSpend{}
-	mi := &file_jidoka_v1_insights_proto_msgTypes[13]
+	mi := &file_jidoka_v1_insights_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1377,7 +1464,7 @@ func (x *MonthSpend) String() string {
 func (*MonthSpend) ProtoMessage() {}
 
 func (x *MonthSpend) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_insights_proto_msgTypes[13]
+	mi := &file_jidoka_v1_insights_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1390,7 +1477,7 @@ func (x *MonthSpend) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MonthSpend.ProtoReflect.Descriptor instead.
 func (*MonthSpend) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_insights_proto_rawDescGZIP(), []int{13}
+	return file_jidoka_v1_insights_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *MonthSpend) GetMonth() string {
@@ -1504,7 +1591,7 @@ type ModelStats struct {
 
 func (x *ModelStats) Reset() {
 	*x = ModelStats{}
-	mi := &file_jidoka_v1_insights_proto_msgTypes[14]
+	mi := &file_jidoka_v1_insights_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1516,7 +1603,7 @@ func (x *ModelStats) String() string {
 func (*ModelStats) ProtoMessage() {}
 
 func (x *ModelStats) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_insights_proto_msgTypes[14]
+	mi := &file_jidoka_v1_insights_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1529,7 +1616,7 @@ func (x *ModelStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModelStats.ProtoReflect.Descriptor instead.
 func (*ModelStats) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_insights_proto_rawDescGZIP(), []int{14}
+	return file_jidoka_v1_insights_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ModelStats) GetStep() string {
@@ -1687,7 +1774,7 @@ type GetLedgerRequest struct {
 
 func (x *GetLedgerRequest) Reset() {
 	*x = GetLedgerRequest{}
-	mi := &file_jidoka_v1_insights_proto_msgTypes[15]
+	mi := &file_jidoka_v1_insights_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1699,7 +1786,7 @@ func (x *GetLedgerRequest) String() string {
 func (*GetLedgerRequest) ProtoMessage() {}
 
 func (x *GetLedgerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_insights_proto_msgTypes[15]
+	mi := &file_jidoka_v1_insights_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1712,7 +1799,7 @@ func (x *GetLedgerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLedgerRequest.ProtoReflect.Descriptor instead.
 func (*GetLedgerRequest) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_insights_proto_rawDescGZIP(), []int{15}
+	return file_jidoka_v1_insights_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *GetLedgerRequest) GetRepository() string {
@@ -1750,7 +1837,7 @@ type GetLedgerResponse struct {
 
 func (x *GetLedgerResponse) Reset() {
 	*x = GetLedgerResponse{}
-	mi := &file_jidoka_v1_insights_proto_msgTypes[16]
+	mi := &file_jidoka_v1_insights_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1762,7 +1849,7 @@ func (x *GetLedgerResponse) String() string {
 func (*GetLedgerResponse) ProtoMessage() {}
 
 func (x *GetLedgerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_insights_proto_msgTypes[16]
+	mi := &file_jidoka_v1_insights_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1775,7 +1862,7 @@ func (x *GetLedgerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLedgerResponse.ProtoReflect.Descriptor instead.
 func (*GetLedgerResponse) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_insights_proto_rawDescGZIP(), []int{16}
+	return file_jidoka_v1_insights_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *GetLedgerResponse) GetMergedPullRequests() int32 {
@@ -1903,7 +1990,7 @@ const file_jidoka_v1_insights_proto_rawDesc = "" +
 	"\x06merged\x18\x02 \x01(\x05R\x06merged\x12\"\n" +
 	"\n" +
 	"merge_rate\x18\x03 \x01(\x01H\x00R\tmergeRate\x88\x01\x01B\r\n" +
-	"\v_merge_rate\"\x8b\x02\n" +
+	"\v_merge_rate\"\xbf\x02\n" +
 	"\x0fMergeGateTotals\x12\x1c\n" +
 	"\tevaluated\x18\x01 \x01(\x05R\tevaluated\x12\x1a\n" +
 	"\bapproved\x18\x02 \x01(\x05R\bapproved\x12\x1f\n" +
@@ -1915,7 +2002,13 @@ const file_jidoka_v1_insights_proto_rawDesc = "" +
 	"\blow_risk\x18\x06 \x01(\x05R\alowRisk\x12\x1f\n" +
 	"\vmedium_risk\x18\a \x01(\x05R\n" +
 	"mediumRisk\x12\x1b\n" +
-	"\thigh_risk\x18\b \x01(\x05R\bhighRisk\"\xb4\x02\n" +
+	"\thigh_risk\x18\b \x01(\x05R\bhighRisk\x122\n" +
+	"\tagreement\x18\t \x01(\v2\x14.jidoka.v1.AgreementR\tagreement\"_\n" +
+	"\tAgreement\x12\x16\n" +
+	"\x06agreed\x18\x01 \x01(\x05R\x06agreed\x12\x1b\n" +
+	"\ttoo_loose\x18\x02 \x01(\x05R\btooLoose\x12\x1d\n" +
+	"\n" +
+	"too_strict\x18\x03 \x01(\x05R\ttooStrict\"\xb4\x02\n" +
 	"\n" +
 	"CycleTimes\x12\x16\n" +
 	"\x06merged\x18\x01 \x01(\x05R\x06merged\x12\x1a\n" +
@@ -1932,7 +2025,7 @@ const file_jidoka_v1_insights_proto_rawDesc = "" +
 	"\x11_per_pull_request\"C\n" +
 	"\rStewardTotals\x12\x18\n" +
 	"\aretries\x18\x01 \x01(\x05R\aretries\x12\x18\n" +
-	"\arescued\x18\x02 \x01(\x05R\arescued\"\xb7\x02\n" +
+	"\arescued\x18\x02 \x01(\x05R\arescued\"\xeb\x02\n" +
 	"\n" +
 	"StatsGroup\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12(\n" +
@@ -1943,7 +2036,9 @@ const file_jidoka_v1_insights_proto_rawDesc = "" +
 	"\bcost_usd\x18\x06 \x01(\x01R\acostUsd\x12\x19\n" +
 	"\bhas_cost\x18\a \x01(\bR\ahasCost\x12!\n" +
 	"\fcost_unknown\x18\b \x01(\x05R\vcostUnknown\x120\n" +
-	"\x14merged_pull_requests\x18\t \x01(\x05R\x12mergedPullRequests\"\xbf\x02\n" +
+	"\x14merged_pull_requests\x18\t \x01(\x05R\x12mergedPullRequests\x122\n" +
+	"\tagreement\x18\n" +
+	" \x01(\v2\x14.jidoka.v1.AgreementR\tagreement\"\xbf\x02\n" +
 	"\n" +
 	"MonthSpend\x12\x14\n" +
 	"\x05month\x18\x01 \x01(\tR\x05month\x12\x19\n" +
@@ -2014,7 +2109,7 @@ func file_jidoka_v1_insights_proto_rawDescGZIP() []byte {
 	return file_jidoka_v1_insights_proto_rawDescData
 }
 
-var file_jidoka_v1_insights_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_jidoka_v1_insights_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_jidoka_v1_insights_proto_goTypes = []any{
 	(*GetStatsRequest)(nil),       // 0: jidoka.v1.GetStatsRequest
 	(*GetStatsResponse)(nil),      // 1: jidoka.v1.GetStatsResponse
@@ -2025,57 +2120,60 @@ var file_jidoka_v1_insights_proto_goTypes = []any{
 	(*StatsDay)(nil),              // 6: jidoka.v1.StatsDay
 	(*PullRequestTotals)(nil),     // 7: jidoka.v1.PullRequestTotals
 	(*MergeGateTotals)(nil),       // 8: jidoka.v1.MergeGateTotals
-	(*CycleTimes)(nil),            // 9: jidoka.v1.CycleTimes
-	(*HumanTouches)(nil),          // 10: jidoka.v1.HumanTouches
-	(*StewardTotals)(nil),         // 11: jidoka.v1.StewardTotals
-	(*StatsGroup)(nil),            // 12: jidoka.v1.StatsGroup
-	(*MonthSpend)(nil),            // 13: jidoka.v1.MonthSpend
-	(*ModelStats)(nil),            // 14: jidoka.v1.ModelStats
-	(*GetLedgerRequest)(nil),      // 15: jidoka.v1.GetLedgerRequest
-	(*GetLedgerResponse)(nil),     // 16: jidoka.v1.GetLedgerResponse
-	nil,                           // 17: jidoka.v1.StatsDay.StepsEntry
-	(*durationpb.Duration)(nil),   // 18: google.protobuf.Duration
-	(*timestamppb.Timestamp)(nil), // 19: google.protobuf.Timestamp
+	(*Agreement)(nil),             // 9: jidoka.v1.Agreement
+	(*CycleTimes)(nil),            // 10: jidoka.v1.CycleTimes
+	(*HumanTouches)(nil),          // 11: jidoka.v1.HumanTouches
+	(*StewardTotals)(nil),         // 12: jidoka.v1.StewardTotals
+	(*StatsGroup)(nil),            // 13: jidoka.v1.StatsGroup
+	(*MonthSpend)(nil),            // 14: jidoka.v1.MonthSpend
+	(*ModelStats)(nil),            // 15: jidoka.v1.ModelStats
+	(*GetLedgerRequest)(nil),      // 16: jidoka.v1.GetLedgerRequest
+	(*GetLedgerResponse)(nil),     // 17: jidoka.v1.GetLedgerResponse
+	nil,                           // 18: jidoka.v1.StatsDay.StepsEntry
+	(*durationpb.Duration)(nil),   // 19: google.protobuf.Duration
+	(*timestamppb.Timestamp)(nil), // 20: google.protobuf.Timestamp
 }
 var file_jidoka_v1_insights_proto_depIdxs = []int32{
 	3,  // 0: jidoka.v1.GetStatsResponse.jobs:type_name -> jidoka.v1.JobTotals
 	4,  // 1: jidoka.v1.GetStatsResponse.runs:type_name -> jidoka.v1.RunTotals
 	5,  // 2: jidoka.v1.GetStatsResponse.run_time:type_name -> jidoka.v1.DurationSpread
 	5,  // 3: jidoka.v1.GetStatsResponse.wait_time:type_name -> jidoka.v1.DurationSpread
-	13, // 4: jidoka.v1.GetStatsResponse.month_spend:type_name -> jidoka.v1.MonthSpend
+	14, // 4: jidoka.v1.GetStatsResponse.month_spend:type_name -> jidoka.v1.MonthSpend
 	6,  // 5: jidoka.v1.GetStatsResponse.daily:type_name -> jidoka.v1.StatsDay
-	12, // 6: jidoka.v1.GetStatsResponse.by_pipeline:type_name -> jidoka.v1.StatsGroup
-	12, // 7: jidoka.v1.GetStatsResponse.by_repository:type_name -> jidoka.v1.StatsGroup
-	12, // 8: jidoka.v1.GetStatsResponse.by_source:type_name -> jidoka.v1.StatsGroup
-	14, // 9: jidoka.v1.GetStatsResponse.models:type_name -> jidoka.v1.ModelStats
-	14, // 10: jidoka.v1.GetStatsResponse.model_steps:type_name -> jidoka.v1.ModelStats
+	13, // 6: jidoka.v1.GetStatsResponse.by_pipeline:type_name -> jidoka.v1.StatsGroup
+	13, // 7: jidoka.v1.GetStatsResponse.by_repository:type_name -> jidoka.v1.StatsGroup
+	13, // 8: jidoka.v1.GetStatsResponse.by_source:type_name -> jidoka.v1.StatsGroup
+	15, // 9: jidoka.v1.GetStatsResponse.models:type_name -> jidoka.v1.ModelStats
+	15, // 10: jidoka.v1.GetStatsResponse.model_steps:type_name -> jidoka.v1.ModelStats
 	7,  // 11: jidoka.v1.GetStatsResponse.pull_requests:type_name -> jidoka.v1.PullRequestTotals
 	8,  // 12: jidoka.v1.GetStatsResponse.merge_gate:type_name -> jidoka.v1.MergeGateTotals
-	9,  // 13: jidoka.v1.GetStatsResponse.cycle:type_name -> jidoka.v1.CycleTimes
-	10, // 14: jidoka.v1.GetStatsResponse.touches:type_name -> jidoka.v1.HumanTouches
-	11, // 15: jidoka.v1.GetStatsResponse.steward:type_name -> jidoka.v1.StewardTotals
+	10, // 13: jidoka.v1.GetStatsResponse.cycle:type_name -> jidoka.v1.CycleTimes
+	11, // 14: jidoka.v1.GetStatsResponse.touches:type_name -> jidoka.v1.HumanTouches
+	12, // 15: jidoka.v1.GetStatsResponse.steward:type_name -> jidoka.v1.StewardTotals
 	2,  // 16: jidoka.v1.GetStatsResponse.context:type_name -> jidoka.v1.ContextTokens
-	18, // 17: jidoka.v1.DurationSpread.median:type_name -> google.protobuf.Duration
-	18, // 18: jidoka.v1.DurationSpread.p90:type_name -> google.protobuf.Duration
-	17, // 19: jidoka.v1.StatsDay.steps:type_name -> jidoka.v1.StatsDay.StepsEntry
+	19, // 17: jidoka.v1.DurationSpread.median:type_name -> google.protobuf.Duration
+	19, // 18: jidoka.v1.DurationSpread.p90:type_name -> google.protobuf.Duration
+	18, // 19: jidoka.v1.StatsDay.steps:type_name -> jidoka.v1.StatsDay.StepsEntry
 	2,  // 20: jidoka.v1.StatsDay.context:type_name -> jidoka.v1.ContextTokens
-	5,  // 21: jidoka.v1.CycleTimes.to_merge:type_name -> jidoka.v1.DurationSpread
-	5,  // 22: jidoka.v1.CycleTimes.to_pull_request:type_name -> jidoka.v1.DurationSpread
-	5,  // 23: jidoka.v1.CycleTimes.to_review:type_name -> jidoka.v1.DurationSpread
-	5,  // 24: jidoka.v1.CycleTimes.review_to_merge:type_name -> jidoka.v1.DurationSpread
-	3,  // 25: jidoka.v1.StatsGroup.jobs:type_name -> jidoka.v1.JobTotals
-	18, // 26: jidoka.v1.StatsGroup.run_time:type_name -> google.protobuf.Duration
-	5,  // 27: jidoka.v1.ModelStats.step_time:type_name -> jidoka.v1.DurationSpread
-	19, // 28: jidoka.v1.GetLedgerRequest.since:type_name -> google.protobuf.Timestamp
-	0,  // 29: jidoka.v1.InsightsService.GetStats:input_type -> jidoka.v1.GetStatsRequest
-	15, // 30: jidoka.v1.InsightsService.GetLedger:input_type -> jidoka.v1.GetLedgerRequest
-	1,  // 31: jidoka.v1.InsightsService.GetStats:output_type -> jidoka.v1.GetStatsResponse
-	16, // 32: jidoka.v1.InsightsService.GetLedger:output_type -> jidoka.v1.GetLedgerResponse
-	31, // [31:33] is the sub-list for method output_type
-	29, // [29:31] is the sub-list for method input_type
-	29, // [29:29] is the sub-list for extension type_name
-	29, // [29:29] is the sub-list for extension extendee
-	0,  // [0:29] is the sub-list for field type_name
+	9,  // 21: jidoka.v1.MergeGateTotals.agreement:type_name -> jidoka.v1.Agreement
+	5,  // 22: jidoka.v1.CycleTimes.to_merge:type_name -> jidoka.v1.DurationSpread
+	5,  // 23: jidoka.v1.CycleTimes.to_pull_request:type_name -> jidoka.v1.DurationSpread
+	5,  // 24: jidoka.v1.CycleTimes.to_review:type_name -> jidoka.v1.DurationSpread
+	5,  // 25: jidoka.v1.CycleTimes.review_to_merge:type_name -> jidoka.v1.DurationSpread
+	3,  // 26: jidoka.v1.StatsGroup.jobs:type_name -> jidoka.v1.JobTotals
+	19, // 27: jidoka.v1.StatsGroup.run_time:type_name -> google.protobuf.Duration
+	9,  // 28: jidoka.v1.StatsGroup.agreement:type_name -> jidoka.v1.Agreement
+	5,  // 29: jidoka.v1.ModelStats.step_time:type_name -> jidoka.v1.DurationSpread
+	20, // 30: jidoka.v1.GetLedgerRequest.since:type_name -> google.protobuf.Timestamp
+	0,  // 31: jidoka.v1.InsightsService.GetStats:input_type -> jidoka.v1.GetStatsRequest
+	16, // 32: jidoka.v1.InsightsService.GetLedger:input_type -> jidoka.v1.GetLedgerRequest
+	1,  // 33: jidoka.v1.InsightsService.GetStats:output_type -> jidoka.v1.GetStatsResponse
+	17, // 34: jidoka.v1.InsightsService.GetLedger:output_type -> jidoka.v1.GetLedgerResponse
+	33, // [33:35] is the sub-list for method output_type
+	31, // [31:33] is the sub-list for method input_type
+	31, // [31:31] is the sub-list for extension type_name
+	31, // [31:31] is the sub-list for extension extendee
+	0,  // [0:31] is the sub-list for field type_name
 }
 
 func init() { file_jidoka_v1_insights_proto_init() }
@@ -2087,17 +2185,17 @@ func file_jidoka_v1_insights_proto_init() {
 	file_jidoka_v1_mcp_proto_init()
 	file_jidoka_v1_insights_proto_msgTypes[1].OneofWrappers = []any{}
 	file_jidoka_v1_insights_proto_msgTypes[7].OneofWrappers = []any{}
-	file_jidoka_v1_insights_proto_msgTypes[10].OneofWrappers = []any{}
-	file_jidoka_v1_insights_proto_msgTypes[13].OneofWrappers = []any{}
+	file_jidoka_v1_insights_proto_msgTypes[11].OneofWrappers = []any{}
 	file_jidoka_v1_insights_proto_msgTypes[14].OneofWrappers = []any{}
-	file_jidoka_v1_insights_proto_msgTypes[16].OneofWrappers = []any{}
+	file_jidoka_v1_insights_proto_msgTypes[15].OneofWrappers = []any{}
+	file_jidoka_v1_insights_proto_msgTypes[17].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_jidoka_v1_insights_proto_rawDesc), len(file_jidoka_v1_insights_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   18,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

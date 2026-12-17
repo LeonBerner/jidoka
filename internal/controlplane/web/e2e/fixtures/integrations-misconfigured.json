@@ -67,11 +67,13 @@
             {
               "repository": "acme/api",
               "source": "PROJECT_SOURCE_CONFIG",
+              "autoMerge": true,
               "maxRunningJobs": 2
             },
             {
               "repository": "acme/web",
-              "source": "PROJECT_SOURCE_CONFIG"
+              "source": "PROJECT_SOURCE_CONFIG",
+              "autoMerge": true
             },
             {
               "repository": "acme/docs",
@@ -90,7 +92,6 @@
           "id": "918273",
           "error": "the private key was rejected: 401 A JSON web token could not be decoded"
         },
-        "autoMerge": true,
         "issues": {
           "enabled": true,
           "label": "jidoka",
@@ -138,7 +139,7 @@
             "protected": false,
             "admin": false,
             "warnings": [
-              "trunk has no branch protection, and auto-merge is on, so a job can merge its own pull request with no checks."
+              "trunk has no branch protection, so nothing requires checks or a review before a pull request merges."
             ]
           }
         ]

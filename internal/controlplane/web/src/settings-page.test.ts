@@ -116,7 +116,7 @@ test("Settings: a new install opens on Home with its setup problems, Settings ha
       return { setup: setup() };
     })
     .on(SetupService.method.getGitHubSettings, () => c.githubSettings({
-      handle: "jidoka-bot", autoMerge: true, app: { id: 42n, name: "jidokaagent[bot]", installUrl: "https://github.com/apps/jidokaagent/installations/new" },
+      handle: "jidoka-bot", app: { id: 42n, name: "jidokaagent[bot]", installUrl: "https://github.com/apps/jidokaagent/installations/new" },
       repositories: [
         { repository: "owner/web", defaultBranch: "main", protected: true, admin: false, warnings: [] },
         { repository: "owner/api", defaultBranch: "trunk", protected: false, admin: true, warnings: ["trunk has no branch protection, and auto-merge is on.", "The login is an admin here."] },
@@ -212,8 +212,6 @@ test("Settings: a new install opens on Home with its setup problems, Settings ha
   const connection = () => query("[data-github-connection]").textContent;
   await eventually(() => expect(connection()).toMatch(/jidokaagent\[bot\]/));
   expect(query("[data-settings-sub]").textContent).toMatch(/1 repository needs a look/);
-  expect(connection()).toMatch(/Auto-merge.*On/);
-  expect(query("[data-github-connection] [data-slot=status-badge]").dataset.andon, "on is a StatusBadge in the done colours").toBe("done");
   const install = found(queryAll("header a").find(link => /Install the GitHub App/.test(link.textContent ?? "")), "a link to install the GitHub App");
   expect(install.getAttribute("href")).toBe("https://github.com/apps/jidokaagent/installations/new");
   expect(queryAll("[data-branch]").map(row => query("[data-slot=status-badge]", row)).map(badge => [badge.textContent, badge.dataset.andon])).toStrictEqual([["Protected", "done"], ["Not protected", "attention"]]);
@@ -480,7 +478,6 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   await eventually(() => expect(query("[data-settings-sub]").textContent).toBe("1 of 5 connected"));
   await navigate("#/settings/integrations/github");
   await eventually(() => expect(query("[data-github-connection]").textContent).toMatch(/jidoka-bot/));
-  expect(query("[data-github-connection]").textContent).toMatch(/Auto-merge.*Observe mode/);
   await navigate("#/settings/integrations/linear");
   await eventually(() => expect(query("[data-linear-howto]").textContent).toMatch(/LINEAR_CLIENT_ID/));
   await navigate("#/settings/tokens");
@@ -783,6 +780,65 @@ test("Settings: Projects shows each project's home repository, and an admin sets
   ]);
 });
 
+test("Settings: Projects shows each project's auto-merge, and an admin turns it on and off for one added in the web app", async () => {
+  const session: Session = { signedIn: true };
+  const projects: c.Friendly<typeof c.ProjectSchema>[] = [
+    { repository: "owner/api", source: c.ProjectSource.CONFIG, autoMerge: true },
+    { repository: "owner/docs", source: c.ProjectSource.CONFIG },
+    { repository: "owner/web", source: c.ProjectSource.APP, addedBy: "alice" },
+  ];
+  const saving = hold();
+  let refuse = true;
+  const setup = () => c.setupPage({ ready: true, checks: [check("Projects", true)], projects: projects.map(project => ({ ...project })) });
+  const api = appApi(session)
+    .on(SetupService.method.getSetup, () => ({ setup: setup() }))
+    .on(SetupService.method.setProjectAutoMerge, async ({ autoMerge }) => {
+      await saving.wait();
+      if (refuse) {
+        refuse = false;
+        return connectFailure("unavailable", "the database is not answering");
+      }
+      projects[2] = { ...projects[2], autoMerge };
+      return { setup: setup() };
+    })
+    .on(c.InsightsService.method.getStats, ({ days }) => c.stats({ days, byRepository: [{ name: "owner/web", agreement: { agreed: 10, tooLoose: 1, tooStrict: 1 } }] }));
+  await openApp("#/settings/projects");
+  await eventually(() => expect(queryAll("[data-project]").length).toBe(3));
+
+  const name = (repository: string) => query(`[data-project="${repository}"] td`).textContent;
+  const toggle = () => query<HTMLInputElement>('input[role="switch"][aria-label="Auto-merge for owner/web"]');
+  expect(queryAll('input[role="switch"]').length, "config.yaml's projects have nothing to switch").toBe(1);
+  await eventually(() => expect(queryAll("[data-agreement]").length).toBe(3));
+  expect(name("owner/api")).toMatch(/Auto-merge on\. Set in config\.yaml\.No verdicts answered in 30 days$/);
+  expect(name("owner/docs")).toMatch(/Auto-merge off \(observe mode\)\. Set in config\.yaml\.No verdicts answered in 30 days$/);
+  expect(query('[data-project="owner/web"] [data-agreement]').textContent).toBe("Agreement 83%, 10 of 12 verdicts, 1 too loose");
+  expect(api.calls(c.InsightsService.method.getStats).map(call => call.request.days), "one read for every project").toStrictEqual([30]);
+  expect(name("owner/web"), "a project starts in observe mode").toMatch(/Auto-merge off \(observe mode\)/);
+  expect(toggle().checked).toBe(false);
+
+  saving.close();
+  await click(toggle());
+  await eventually(() => expect(toggle().getAttribute("aria-busy")).toBe("true"));
+  expect(toggle().disabled).toBe(true);
+  expect(toggle().checked, "it is not on until it is saved").toBe(false);
+  await saving.open();
+  await eventually(() => expect(query('[role="alert"]').textContent).toMatch(/The database is not answering/));
+  expect(toggle().checked).toBe(false);
+
+  await click(toggle());
+  await eventually(() => expect(toggle().checked).toBe(true));
+  expect(name("owner/web")).toMatch(/Auto-merge on/);
+  expect(document.querySelector('[role="alert"]')).toBe(null);
+
+  await click(toggle());
+  await eventually(() => expect(toggle().checked).toBe(false));
+  expect(api.calls(SetupService.method.setProjectAutoMerge).map(call => call.wire)).toStrictEqual([
+    { repository: "owner/web", autoMerge: true },
+    { repository: "owner/web", autoMerge: true },
+    { repository: "owner/web" },
+  ]);
+});
+
 test("Settings surfaces linear.projects, github_issues and reload copy", async () => {
   const session: Session = { signedIn: true };
   let linearMode = "projects_only";
@@ -804,7 +860,6 @@ test("Settings surfaces linear.projects, github_issues and reload copy", async (
     }))
     .on(SetupService.method.getGitHubSettings, () => c.githubSettings({
       handle: "jidoka-bot",
-      autoMerge: true,
       issues: githubIssuesEnabled
         ? {
             enabled: true,

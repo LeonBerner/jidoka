@@ -114,3 +114,22 @@ export function doneRate(group: { jobs?: { done?: number; failed?: number } } | 
 export function modelLabel(entry: { model?: string; harness?: string } | undefined): string {
   return entry?.model || `${harnessLabel(entry?.harness || "")} default`;
 }
+
+// How often the merge gate's verdict matched what a person did with the pull
+// request it judged. rate is NaN until a person answered a verdict.
+export type AgreementFigures = { agreed: number; tooLoose: number; tooStrict: number; verdicts: number; rate: number };
+
+export function agreementOf(counted: { agreed?: number; tooLoose?: number; tooStrict?: number } | undefined): AgreementFigures {
+  const { agreed = 0, tooLoose = 0, tooStrict = 0 } = counted ?? {};
+  const verdicts = agreed + tooLoose + tooStrict;
+  return { agreed, tooLoose, tooStrict, verdicts, rate: verdicts ? agreed / verdicts : NaN };
+}
+
+export function verdictsLine({ agreed, verdicts }: AgreementFigures): string {
+  return `${formatCount(agreed)} of ${plural(verdicts, "verdict")}`;
+}
+
+// agreementFor is a repository's agreement. A forge takes its name in any case.
+export function agreementFor(groups: StatsGroup[], repository: string): AgreementFigures {
+  return agreementOf(groups.find(group => group.name.toLowerCase() === repository.toLowerCase())?.agreement);
+}

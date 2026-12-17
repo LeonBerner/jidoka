@@ -31,4 +31,5 @@ type Project struct {
 	AddedAt        string
 	MaxRunningJobs sql.NullInt64
 	Home           string
+	AutoMerge      int64
 }

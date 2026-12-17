@@ -274,7 +274,7 @@ func TestValidateReportsEveryProblem(t *testing.T) {
 	}
 }
 
-// The default pipeline merges only when github.auto_merge is on, so its
+// The default pipeline merges only when the project's auto_merge is on, so its
 // description must not promise a merge.
 func TestShippedDefaultPipelineSaysMergingNeedsAutoMerge(t *testing.T) {
 	factory, err := Load(filepath.Join("..", "..", "examples", "factory"))
@@ -285,7 +285,7 @@ func TestShippedDefaultPipelineSaysMergingNeedsAutoMerge(t *testing.T) {
 	if !ok {
 		t.Fatal("no default pipeline")
 	}
-	if !strings.Contains(pipeline.Description, "when github.auto_merge is on") {
+	if !strings.Contains(pipeline.Description, "when the project's auto_merge is on") {
 		t.Fatalf("description = %q", pipeline.Description)
 	}
 }

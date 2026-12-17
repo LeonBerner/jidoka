@@ -193,13 +193,13 @@ func (s *Server) projects(ctx context.Context, refresh bool) ([]*jidokav1.Projec
 	views := []*jidokav1.Project{}
 	listed := s.state().config.Projects
 	for _, repository := range s.intake.ConfigRepositories() {
-		views = append(views, &jidokav1.Project{Repository: repository, Source: jidokav1.ProjectSource_PROJECT_SOURCE_CONFIG, MaxRunningJobs: projectCap(listed[repository].MaxRunningJobs), Home: listed[repository].Home})
+		views = append(views, &jidokav1.Project{Repository: repository, Source: jidokav1.ProjectSource_PROJECT_SOURCE_CONFIG, MaxRunningJobs: projectCap(listed[repository].MaxRunningJobs), Home: listed[repository].Home, AutoMerge: listed[repository].AutoMerge})
 	}
 	for _, project := range added {
 		if slices.ContainsFunc(views, func(view *jidokav1.Project) bool { return strings.EqualFold(view.Repository, project.Repo) }) {
 			continue
 		}
-		views = append(views, &jidokav1.Project{Repository: project.Repo, Source: jidokav1.ProjectSource_PROJECT_SOURCE_APP, AddedBy: project.AddedBy, MaxRunningJobs: projectCap(project.MaxRunningJobs), Home: project.Home})
+		views = append(views, &jidokav1.Project{Repository: project.Repo, Source: jidokav1.ProjectSource_PROJECT_SOURCE_APP, AddedBy: project.AddedBy, MaxRunningJobs: projectCap(project.MaxRunningJobs), Home: project.Home, AutoMerge: project.AutoMerge})
 	}
 	var wait sync.WaitGroup
 	for index := range views {

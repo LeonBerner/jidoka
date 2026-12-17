@@ -18,6 +18,10 @@ type Project struct {
 	// Home is the project's home repository, which holds the instructions,
 	// skills and docs several projects share. Empty is none.
 	Home string `yaml:"home"`
+	// AutoMerge lets the control plane merge a pull request once its checks
+	// pass, its review is clean and the merge gate approves it at low risk.
+	// Off is observe mode, where a person merges every pull request.
+	AutoMerge bool `yaml:"auto_merge"`
 }
 
 // checkProjects keys each project by the name listed lists it under, and checks

@@ -275,7 +275,7 @@ func TestAssignRefusesAStepLongerThanAnExpiringToken(t *testing.T) {
 			long.Steps[1].TimeoutMillis = (2 * time.Hour).Milliseconds()
 			fake := fakeForge(e)
 			fake.Steps = forge.Endpoint{Kind: forge.KindForgejo, TokenLifetime: test.lifetime}
-			e.Reload(&factory.Factory{Pipelines: map[string]factory.Pipeline{"default": long}}, 3*time.Hour, 0, "jidoka-bot", true, 0, fake.Forges())
+			e.Reload(&factory.Factory{Pipelines: map[string]factory.Pipeline{"default": long}}, 3*time.Hour, 0, "jidoka-bot", 0, fake.Forges())
 			job := newJob(t, e, jobstore.NewJob{})
 			queueRuns(t, e)
 			request, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}})

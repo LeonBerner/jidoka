@@ -35,6 +35,7 @@ working | run ended: pull request ready and open | -> pr_ready
     set MergeGateDecision = "approve"
     set MergeGateRisk = "low"
     set MergeGateReason = "small"
+    set MergeGateAt = 2026-01-02T12:00:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by jidoka {"from":"working","to":"pr_ready","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate":{"decision":"approve","risk":"low","reason":"small"}}
     do  report "pr_ready: Opened a fix."
@@ -179,6 +180,8 @@ working | run again from another step, allowing the held push | illegal: the job
 working | run again, still busy | illegal: the job is still running
 working | pull request seen open | illegal: the job changed since it was listed
 working | pull request seen merged | illegal: the job changed since it was listed
+working | pull request seen merged, with no person's commit | illegal: the job changed since it was listed
+working | pull request seen merged, with a person's commit | illegal: the job changed since it was listed
 working | pull request seen closed | illegal: the job changed since it was listed
 working | pull request seen, job changed since listed | illegal: the job changed since it was listed
 working | checks seen merged | illegal: the job changed since it was listed
@@ -231,6 +234,7 @@ working (automation) | run ended: pull request ready and open | -> pr_ready
     set MergeGateDecision = "approve"
     set MergeGateRisk = "low"
     set MergeGateReason = "small"
+    set MergeGateAt = 2026-01-02T12:00:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by jidoka {"from":"working","to":"pr_ready","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate":{"decision":"approve","risk":"low","reason":"small"}}
     do  report "pr_ready: Opened a fix."
@@ -375,6 +379,8 @@ working (automation) | run again from another step, allowing the held push | ill
 working (automation) | run again, still busy | illegal: the job is still running
 working (automation) | pull request seen open | illegal: the job changed since it was listed
 working (automation) | pull request seen merged | illegal: the job changed since it was listed
+working (automation) | pull request seen merged, with no person's commit | illegal: the job changed since it was listed
+working (automation) | pull request seen merged, with a person's commit | illegal: the job changed since it was listed
 working (automation) | pull request seen closed | illegal: the job changed since it was listed
 working (automation) | pull request seen, job changed since listed | illegal: the job changed since it was listed
 working (automation) | checks seen merged | illegal: the job changed since it was listed
@@ -431,6 +437,7 @@ working (retries used up) | run ended: pull request ready and open | -> pr_ready
     set MergeGateDecision = "approve"
     set MergeGateRisk = "low"
     set MergeGateReason = "small"
+    set MergeGateAt = 2026-01-02T12:00:00Z
     set RetryAt = nil
     set HoldsPlace = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
@@ -610,6 +617,8 @@ working (retries used up) | run again from another step, allowing the held push 
 working (retries used up) | run again, still busy | illegal: the job is still running
 working (retries used up) | pull request seen open | illegal: the job changed since it was listed
 working (retries used up) | pull request seen merged | illegal: the job changed since it was listed
+working (retries used up) | pull request seen merged, with no person's commit | illegal: the job changed since it was listed
+working (retries used up) | pull request seen merged, with a person's commit | illegal: the job changed since it was listed
 working (retries used up) | pull request seen closed | illegal: the job changed since it was listed
 working (retries used up) | pull request seen, job changed since listed | illegal: the job changed since it was listed
 working (retries used up) | checks seen merged | illegal: the job changed since it was listed
@@ -807,6 +816,8 @@ working (replied) | run again from another step, allowing the held push | illega
 working (replied) | run again, still busy | illegal: the job is still running
 working (replied) | pull request seen open | illegal: the job changed since it was listed
 working (replied) | pull request seen merged | illegal: the job changed since it was listed
+working (replied) | pull request seen merged, with no person's commit | illegal: the job changed since it was listed
+working (replied) | pull request seen merged, with a person's commit | illegal: the job changed since it was listed
 working (replied) | pull request seen closed | illegal: the job changed since it was listed
 working (replied) | pull request seen, job changed since listed | illegal: the job changed since it was listed
 working (replied) | checks seen merged | illegal: the job changed since it was listed
@@ -993,6 +1004,8 @@ working (replied, merge gate run next) | run again from another step, allowing t
 working (replied, merge gate run next) | run again, still busy | illegal: the job is still running
 working (replied, merge gate run next) | pull request seen open | illegal: the job changed since it was listed
 working (replied, merge gate run next) | pull request seen merged | illegal: the job changed since it was listed
+working (replied, merge gate run next) | pull request seen merged, with no person's commit | illegal: the job changed since it was listed
+working (replied, merge gate run next) | pull request seen merged, with a person's commit | illegal: the job changed since it was listed
 working (replied, merge gate run next) | pull request seen closed | illegal: the job changed since it was listed
 working (replied, merge gate run next) | pull request seen, job changed since listed | illegal: the job changed since it was listed
 working (replied, merge gate run next) | checks seen merged | illegal: the job changed since it was listed
@@ -1090,6 +1103,8 @@ waiting | run again from another step, allowing the held push | illegal: the job
 waiting | run again, still busy | illegal: the job is still running
 waiting | pull request seen open | illegal: the job changed since it was listed
 waiting | pull request seen merged | illegal: the job changed since it was listed
+waiting | pull request seen merged, with no person's commit | illegal: the job changed since it was listed
+waiting | pull request seen merged, with a person's commit | illegal: the job changed since it was listed
 waiting | pull request seen closed | illegal: the job changed since it was listed
 waiting | pull request seen, job changed since listed | illegal: the job changed since it was listed
 waiting | checks seen merged | illegal: the job changed since it was listed
@@ -1199,6 +1214,24 @@ pr_ready | pull request seen merged | -> done
     do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"merged"}
     do  drop checkpoints
     do  start on_merge jobs
+    do  tell merged
+pr_ready | pull request seen merged, with no person's commit | -> done
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set MergedAt = 2026-01-02T12:00:00Z
+    set Shipping = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"merged"}
+    do  drop checkpoints
+    do  tell merged
+pr_ready | pull request seen merged, with a person's commit | -> done
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set MergedAt = 2026-01-02T12:00:00Z
+    set Shipping = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"merged"}
+    do  drop checkpoints
     do  tell merged
 pr_ready | pull request seen closed | -> done
     set PRState = "closed"
@@ -1319,6 +1352,522 @@ pr_ready | merged by a person | -> pr_ready
     do  comment on the pull request "Merged from Jidoka."
 pr_ready | merged by a person, another pull request | illegal: the pull request is not the job's
 
+## pr_ready (verdict allows)
+pr_ready (verdict allows) | run started | illegal: the job is not working
+pr_ready (verdict allows) | run ended: runner lost | illegal: the job is not working
+pr_ready (verdict allows) | run ended: waiting at a gate with a timeout | illegal: the job is not working
+pr_ready (verdict allows) | run ended: waiting at a gate without a timeout | illegal: the job is not working
+pr_ready (verdict allows) | run ended: pull request ready and open | illegal: the job is not working
+pr_ready (verdict allows) | run ended: pull request for the merge gate run | illegal: the job is not working
+pr_ready (verdict allows) | run ended: pull request ready but none open | illegal: the job is not working
+pr_ready (verdict allows) | run ended: no change | illegal: the job is not working
+pr_ready (verdict allows) | run ended: no change, pull request left open | illegal: the job is not working
+pr_ready (verdict allows) | run ended: no change, pull request merged | illegal: the job is not working
+pr_ready (verdict allows) | run ended: reported failed, patch saved | illegal: the job is not working
+pr_ready (verdict allows) | run ended: no report | illegal: the job is not working
+pr_ready (verdict allows) | run ended: step failed | illegal: the job is not working
+pr_ready (verdict allows) | run ended: push held, patch saved | illegal: the job is not working
+pr_ready (verdict allows) | run ended: timed out | illegal: the job is not working
+pr_ready (verdict allows) | run ended: refused | illegal: the job is not working
+pr_ready (verdict allows) | cannot run | illegal: the job is not working
+pr_ready (verdict allows) | queue timed out | illegal: the job is not working
+pr_ready (verdict allows) | reply | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set Shipping = ""
+    set MergeGateDecision = ""
+    set MergeGateRisk = ""
+    set MergeGateReason = ""
+    set MergeGateAt = nil
+    set Agreement = "{0 1 0}"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.run_again by ana {"from":"pr_ready","to":"working","touch":"reply"}
+    do  note from ana "Also fix the docs."
+    do  record reply by ana
+    do  tell started
+pr_ready (verdict allows) | reply, still busy | illegal: the job is still running
+pr_ready (verdict allows) | gate approved | illegal: the job is not waiting at a gate
+pr_ready (verdict allows) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
+pr_ready (verdict allows) | gate denied | illegal: the job is not waiting at a gate
+pr_ready (verdict allows) | gate timed out | illegal: the job is not waiting at a gate
+pr_ready (verdict allows) | cancel | -> cancelled
+    set Shipping = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.cancelled by ana {"from":"pr_ready","to":"cancelled"}
+    do  stop runs
+    do  post "Cancelled by ana"
+    do  drop checkpoints
+pr_ready (verdict allows) | run again | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set Shipping = ""
+    set MergeGateDecision = ""
+    set MergeGateRisk = ""
+    set MergeGateReason = ""
+    set MergeGateAt = nil
+    set Agreement = "{0 1 0}"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.run_again by ana {"from":"pr_ready","to":"working","touch":"rerun"}
+    do  note from ana "Run the job again."
+    do  record rerun by ana
+    do  tell started
+pr_ready (verdict allows) | run again from a step | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set Shipping = ""
+    set MergeGateDecision = ""
+    set MergeGateRisk = ""
+    set MergeGateReason = ""
+    set MergeGateAt = nil
+    set Agreement = "{0 1 0}"
+    set ResumeFromStep = "test"
+    set ResumeCheckpointRun = "run_1"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.run_again by ana {"from":"pr_ready","to":"working","touch":"rerun","from_step":"test"}
+    do  note from ana "Retry from step test."
+    do  record rerun by ana
+    do  tell started
+pr_ready (verdict allows) | run again from a step, no checkpoint | illegal: no saved checkpoint is available to resume from
+pr_ready (verdict allows) | run again from a step, allowing the held push | illegal: no push was held at that step, so there is none to allow
+pr_ready (verdict allows) | run again from another step, allowing the held push | illegal: no push was held at that step, so there is none to allow
+pr_ready (verdict allows) | run again, still busy | illegal: the job is still running
+pr_ready (verdict allows) | pull request seen open | -> pr_ready
+    set PRNumber = "8"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set PROpenedAt = 2026-01-02T10:01:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"pr_ready","to":"pr_ready","number":8,"state":"open"}
+pr_ready (verdict allows) | pull request seen merged | -> done
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set MergedAt = 2026-01-02T12:00:00Z
+    set Reviews = {Count:2 First:nil}
+    set Shipping = ""
+    set MergeGateAt = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"merged"}
+    do  drop checkpoints
+    do  start on_merge jobs
+    do  tell merged
+pr_ready (verdict allows) | pull request seen merged, with no person's commit | -> done
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set MergedAt = 2026-01-02T12:00:00Z
+    set Shipping = ""
+    set MergeGateAt = nil
+    set Agreement = "{1 0 0}"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"merged"}
+    do  drop checkpoints
+    do  tell merged
+pr_ready (verdict allows) | pull request seen merged, with a person's commit | -> done
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set MergedAt = 2026-01-02T12:00:00Z
+    set Shipping = ""
+    set MergeGateAt = nil
+    set Agreement = "{0 1 0}"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"merged"}
+    do  drop checkpoints
+    do  tell merged
+pr_ready (verdict allows) | pull request seen closed | -> done
+    set PRState = "closed"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set Shipping = ""
+    set MergeGateAt = nil
+    set Agreement = "{0 1 0}"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"closed"}
+    do  drop checkpoints
+    do  tell closed
+pr_ready (verdict allows) | pull request seen, job changed since listed | illegal: the job changed since it was listed
+pr_ready (verdict allows) | checks seen merged | -> done
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set MergedAt = 2026-01-02T12:00:00Z
+    set MergedBy = "jidoka"
+    set Shipping = ""
+    set MergeGateAt = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append checks.seen by jidoka {"from":"pr_ready","to":"done","result":"merged"}
+    do  drop checkpoints
+    do  start on_merge jobs
+    do  post "Merged."
+    do  tell merged
+pr_ready (verdict allows) | checks seen failed | -> failed
+    set Shipping = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append checks.seen by jidoka {"from":"pr_ready","to":"failed","result":"failed"}
+    do  post "Check test failed."
+    do  notify failed
+    do  tell failed "Check test failed."
+pr_ready (verdict allows) | checks seen still running | -> pr_ready
+    set Shipping = "watch-2"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append checks.seen by jidoka {"from":"pr_ready","to":"pr_ready","result":"pending"}
+pr_ready (verdict allows) | checks seen unchanged | illegal: nothing changes
+pr_ready (verdict allows) | steward requeue | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set Shipping = ""
+    set MergeGateDecision = ""
+    set MergeGateRisk = ""
+    set MergeGateReason = ""
+    set MergeGateAt = nil
+    set Retried = {checks_failed:1}
+    set RetryAt = 2026-01-02T12:05:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append steward.requeued by jidoka {"from":"pr_ready","to":"working","retry":1,"retry_at":"2026-01-02T12:05:00Z"}
+    do  prompt "Fix the failing check."
+pr_ready (verdict allows) | steward requeue, retries used up | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set Shipping = ""
+    set MergeGateDecision = ""
+    set MergeGateRisk = ""
+    set MergeGateReason = ""
+    set MergeGateAt = nil
+    set Retried = {checks_failed:1}
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append steward.requeued by jidoka {"from":"pr_ready","to":"working","retry":1}
+    do  prompt "Fix the failing check."
+pr_ready (verdict allows) | pull request comments, a person's fix | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set Shipping = ""
+    set MergeGateDecision = ""
+    set MergeGateRisk = ""
+    set MergeGateReason = ""
+    set MergeGateAt = nil
+    set Agreement = "{0 1 0}"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by ana {"from":"pr_ready","to":"working","act":"fix","through":"2026-01-02T12:00:00Z","comments":1}
+    do  note from ana "Rename it."
+    do  prompt "A bot found this."
+    do  record reply by ana
+    do  comment on the pull request "Working on it."
+    do  tell started
+pr_ready (verdict allows) | pull request comments, a person's stop | -> cancelled
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set Shipping = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by ana {"from":"pr_ready","to":"cancelled","act":"stop","through":"2026-01-02T12:00:00Z","comments":1}
+    do  stop runs
+    do  note from ana "/jidoka stop"
+    do  post "Cancelled by ana"
+    do  drop checkpoints
+    do  comment on the pull request "Stopped."
+pr_ready (verdict allows) | pull request comments, a person's retry | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set Shipping = ""
+    set MergeGateDecision = ""
+    set MergeGateRisk = ""
+    set MergeGateReason = ""
+    set MergeGateAt = nil
+    set Agreement = "{0 1 0}"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by ana {"from":"pr_ready","to":"working","act":"retry","through":"2026-01-02T12:00:00Z"}
+    do  record rerun by ana
+    do  comment on the pull request "Running again."
+    do  tell started
+pr_ready (verdict allows) | pull request comments, a person's retry while a run is going | illegal: the job is still running
+pr_ready (verdict allows) | pull request comments, a bot's fix | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set Shipping = ""
+    set MergeGateDecision = ""
+    set MergeGateRisk = ""
+    set MergeGateReason = ""
+    set MergeGateAt = nil
+    set Retried = {:1}
+    set RetryAt = 2026-01-02T12:01:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by jidoka {"from":"pr_ready","to":"working","act":"fix","through":"2026-01-02T12:00:00Z","bot":"lint[bot]","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
+    do  prompt "A bot found this."
+    do  comment on the pull request "Working on it."
+pr_ready (verdict allows) | pull request comments, a bot's fix with its retries used up | -> pr_ready
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set Shipping = ""
+    set Retried = {:1}
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by jidoka {"from":"pr_ready","to":"pr_ready","act":"fix","through":"2026-01-02T12:00:00Z","bot":"lint[bot]"}
+    do  prompt "A bot found this."
+    do  post "Review rounds used up (0 of 0). Left for a person."
+    do  notify pr_ready
+pr_ready (verdict allows) | merged by a person | -> pr_ready
+    set MergedBy = "person"
+    set MergedByUser = "u-ana"
+    set MergeGateAt = nil
+    set Agreement = "{1 0 0}"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.merged by ana {"from":"pr_ready","to":"pr_ready","number":7,"head":"abc123"}
+    do  note from ana "Merged pull request #7."
+    do  comment on the pull request "Merged from Jidoka."
+pr_ready (verdict allows) | merged by a person, another pull request | illegal: the pull request is not the job's
+
+## pr_ready (verdict holds)
+pr_ready (verdict holds) | run started | illegal: the job is not working
+pr_ready (verdict holds) | run ended: runner lost | illegal: the job is not working
+pr_ready (verdict holds) | run ended: waiting at a gate with a timeout | illegal: the job is not working
+pr_ready (verdict holds) | run ended: waiting at a gate without a timeout | illegal: the job is not working
+pr_ready (verdict holds) | run ended: pull request ready and open | illegal: the job is not working
+pr_ready (verdict holds) | run ended: pull request for the merge gate run | illegal: the job is not working
+pr_ready (verdict holds) | run ended: pull request ready but none open | illegal: the job is not working
+pr_ready (verdict holds) | run ended: no change | illegal: the job is not working
+pr_ready (verdict holds) | run ended: no change, pull request left open | illegal: the job is not working
+pr_ready (verdict holds) | run ended: no change, pull request merged | illegal: the job is not working
+pr_ready (verdict holds) | run ended: reported failed, patch saved | illegal: the job is not working
+pr_ready (verdict holds) | run ended: no report | illegal: the job is not working
+pr_ready (verdict holds) | run ended: step failed | illegal: the job is not working
+pr_ready (verdict holds) | run ended: push held, patch saved | illegal: the job is not working
+pr_ready (verdict holds) | run ended: timed out | illegal: the job is not working
+pr_ready (verdict holds) | run ended: refused | illegal: the job is not working
+pr_ready (verdict holds) | cannot run | illegal: the job is not working
+pr_ready (verdict holds) | queue timed out | illegal: the job is not working
+pr_ready (verdict holds) | reply | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set Shipping = ""
+    set MergeGateDecision = ""
+    set MergeGateRisk = ""
+    set MergeGateReason = ""
+    set MergeGateAt = nil
+    set Agreement = "{1 0 0}"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.run_again by ana {"from":"pr_ready","to":"working","touch":"reply"}
+    do  note from ana "Also fix the docs."
+    do  record reply by ana
+    do  tell started
+pr_ready (verdict holds) | reply, still busy | illegal: the job is still running
+pr_ready (verdict holds) | gate approved | illegal: the job is not waiting at a gate
+pr_ready (verdict holds) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
+pr_ready (verdict holds) | gate denied | illegal: the job is not waiting at a gate
+pr_ready (verdict holds) | gate timed out | illegal: the job is not waiting at a gate
+pr_ready (verdict holds) | cancel | -> cancelled
+    set Shipping = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.cancelled by ana {"from":"pr_ready","to":"cancelled"}
+    do  stop runs
+    do  post "Cancelled by ana"
+    do  drop checkpoints
+pr_ready (verdict holds) | run again | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set Shipping = ""
+    set MergeGateDecision = ""
+    set MergeGateRisk = ""
+    set MergeGateReason = ""
+    set MergeGateAt = nil
+    set Agreement = "{1 0 0}"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.run_again by ana {"from":"pr_ready","to":"working","touch":"rerun"}
+    do  note from ana "Run the job again."
+    do  record rerun by ana
+    do  tell started
+pr_ready (verdict holds) | run again from a step | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set Shipping = ""
+    set MergeGateDecision = ""
+    set MergeGateRisk = ""
+    set MergeGateReason = ""
+    set MergeGateAt = nil
+    set Agreement = "{1 0 0}"
+    set ResumeFromStep = "test"
+    set ResumeCheckpointRun = "run_1"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.run_again by ana {"from":"pr_ready","to":"working","touch":"rerun","from_step":"test"}
+    do  note from ana "Retry from step test."
+    do  record rerun by ana
+    do  tell started
+pr_ready (verdict holds) | run again from a step, no checkpoint | illegal: no saved checkpoint is available to resume from
+pr_ready (verdict holds) | run again from a step, allowing the held push | illegal: no push was held at that step, so there is none to allow
+pr_ready (verdict holds) | run again from another step, allowing the held push | illegal: no push was held at that step, so there is none to allow
+pr_ready (verdict holds) | run again, still busy | illegal: the job is still running
+pr_ready (verdict holds) | pull request seen open | -> pr_ready
+    set PRNumber = "8"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set PROpenedAt = 2026-01-02T10:01:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"pr_ready","to":"pr_ready","number":8,"state":"open"}
+pr_ready (verdict holds) | pull request seen merged | -> done
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set MergedAt = 2026-01-02T12:00:00Z
+    set Reviews = {Count:2 First:nil}
+    set Shipping = ""
+    set MergeGateAt = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"merged"}
+    do  drop checkpoints
+    do  start on_merge jobs
+    do  tell merged
+pr_ready (verdict holds) | pull request seen merged, with no person's commit | -> done
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set MergedAt = 2026-01-02T12:00:00Z
+    set Shipping = ""
+    set MergeGateAt = nil
+    set Agreement = "{0 0 1}"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"merged"}
+    do  drop checkpoints
+    do  tell merged
+pr_ready (verdict holds) | pull request seen merged, with a person's commit | -> done
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set MergedAt = 2026-01-02T12:00:00Z
+    set Shipping = ""
+    set MergeGateAt = nil
+    set Agreement = "{1 0 0}"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"merged"}
+    do  drop checkpoints
+    do  tell merged
+pr_ready (verdict holds) | pull request seen closed | -> done
+    set PRState = "closed"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set Shipping = ""
+    set MergeGateAt = nil
+    set Agreement = "{1 0 0}"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"closed"}
+    do  drop checkpoints
+    do  tell closed
+pr_ready (verdict holds) | pull request seen, job changed since listed | illegal: the job changed since it was listed
+pr_ready (verdict holds) | checks seen merged | -> done
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set MergedAt = 2026-01-02T12:00:00Z
+    set MergedBy = "jidoka"
+    set Shipping = ""
+    set MergeGateAt = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append checks.seen by jidoka {"from":"pr_ready","to":"done","result":"merged"}
+    do  drop checkpoints
+    do  start on_merge jobs
+    do  post "Merged."
+    do  tell merged
+pr_ready (verdict holds) | checks seen failed | -> failed
+    set Shipping = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append checks.seen by jidoka {"from":"pr_ready","to":"failed","result":"failed"}
+    do  post "Check test failed."
+    do  notify failed
+    do  tell failed "Check test failed."
+pr_ready (verdict holds) | checks seen still running | -> pr_ready
+    set Shipping = "watch-2"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append checks.seen by jidoka {"from":"pr_ready","to":"pr_ready","result":"pending"}
+pr_ready (verdict holds) | checks seen unchanged | illegal: nothing changes
+pr_ready (verdict holds) | steward requeue | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set Shipping = ""
+    set MergeGateDecision = ""
+    set MergeGateRisk = ""
+    set MergeGateReason = ""
+    set MergeGateAt = nil
+    set Retried = {checks_failed:1}
+    set RetryAt = 2026-01-02T12:05:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append steward.requeued by jidoka {"from":"pr_ready","to":"working","retry":1,"retry_at":"2026-01-02T12:05:00Z"}
+    do  prompt "Fix the failing check."
+pr_ready (verdict holds) | steward requeue, retries used up | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set Shipping = ""
+    set MergeGateDecision = ""
+    set MergeGateRisk = ""
+    set MergeGateReason = ""
+    set MergeGateAt = nil
+    set Retried = {checks_failed:1}
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append steward.requeued by jidoka {"from":"pr_ready","to":"working","retry":1}
+    do  prompt "Fix the failing check."
+pr_ready (verdict holds) | pull request comments, a person's fix | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set Shipping = ""
+    set MergeGateDecision = ""
+    set MergeGateRisk = ""
+    set MergeGateReason = ""
+    set MergeGateAt = nil
+    set Agreement = "{1 0 0}"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by ana {"from":"pr_ready","to":"working","act":"fix","through":"2026-01-02T12:00:00Z","comments":1}
+    do  note from ana "Rename it."
+    do  prompt "A bot found this."
+    do  record reply by ana
+    do  comment on the pull request "Working on it."
+    do  tell started
+pr_ready (verdict holds) | pull request comments, a person's stop | -> cancelled
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set Shipping = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by ana {"from":"pr_ready","to":"cancelled","act":"stop","through":"2026-01-02T12:00:00Z","comments":1}
+    do  stop runs
+    do  note from ana "/jidoka stop"
+    do  post "Cancelled by ana"
+    do  drop checkpoints
+    do  comment on the pull request "Stopped."
+pr_ready (verdict holds) | pull request comments, a person's retry | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set Shipping = ""
+    set MergeGateDecision = ""
+    set MergeGateRisk = ""
+    set MergeGateReason = ""
+    set MergeGateAt = nil
+    set Agreement = "{1 0 0}"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by ana {"from":"pr_ready","to":"working","act":"retry","through":"2026-01-02T12:00:00Z"}
+    do  record rerun by ana
+    do  comment on the pull request "Running again."
+    do  tell started
+pr_ready (verdict holds) | pull request comments, a person's retry while a run is going | illegal: the job is still running
+pr_ready (verdict holds) | pull request comments, a bot's fix | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set Shipping = ""
+    set MergeGateDecision = ""
+    set MergeGateRisk = ""
+    set MergeGateReason = ""
+    set MergeGateAt = nil
+    set Retried = {:1}
+    set RetryAt = 2026-01-02T12:01:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by jidoka {"from":"pr_ready","to":"working","act":"fix","through":"2026-01-02T12:00:00Z","bot":"lint[bot]","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
+    do  prompt "A bot found this."
+    do  comment on the pull request "Working on it."
+pr_ready (verdict holds) | pull request comments, a bot's fix with its retries used up | -> pr_ready
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set Shipping = ""
+    set Retried = {:1}
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by jidoka {"from":"pr_ready","to":"pr_ready","act":"fix","through":"2026-01-02T12:00:00Z","bot":"lint[bot]"}
+    do  prompt "A bot found this."
+    do  post "Review rounds used up (0 of 0). Left for a person."
+    do  notify pr_ready
+pr_ready (verdict holds) | merged by a person | -> pr_ready
+    set MergedBy = "person"
+    set MergedByUser = "u-ana"
+    set MergeGateAt = nil
+    set Agreement = "{0 0 1}"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.merged by ana {"from":"pr_ready","to":"pr_ready","number":7,"head":"abc123"}
+    do  note from ana "Merged pull request #7."
+    do  comment on the pull request "Merged from Jidoka."
+pr_ready (verdict holds) | merged by a person, another pull request | illegal: the pull request is not the job's
+
 ## done
 done | run started | illegal: the job is not working
 done | run ended: runner lost | illegal: the job is not working
@@ -1391,6 +1940,8 @@ done | run again from another step, allowing the held push | illegal: no push wa
 done | run again, still busy | illegal: the job is still running
 done | pull request seen open | illegal: the job changed since it was listed
 done | pull request seen merged | illegal: the job changed since it was listed
+done | pull request seen merged, with no person's commit | illegal: the job changed since it was listed
+done | pull request seen merged, with a person's commit | illegal: the job changed since it was listed
 done | pull request seen closed | illegal: the job changed since it was listed
 done | pull request seen, job changed since listed | illegal: the job changed since it was listed
 done | checks seen merged | illegal: the job changed since it was listed
@@ -1484,6 +2035,22 @@ failed | pull request seen merged | -> done
     do  append pr.seen by jidoka {"from":"failed","to":"done","number":7,"state":"merged"}
     do  drop checkpoints
     do  start on_merge jobs
+    do  tell merged
+failed | pull request seen merged, with no person's commit | -> done
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set MergedAt = 2026-01-02T12:00:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"failed","to":"done","number":7,"state":"merged"}
+    do  drop checkpoints
+    do  tell merged
+failed | pull request seen merged, with a person's commit | -> done
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set MergedAt = 2026-01-02T12:00:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"failed","to":"done","number":7,"state":"merged"}
+    do  drop checkpoints
     do  tell merged
 failed | pull request seen closed | -> failed
     set PRState = "closed"
@@ -1616,6 +2183,28 @@ failed (push held) | pull request seen merged | -> done
     do  start on_merge jobs
     do  tell pr
     do  tell merged
+failed (push held) | pull request seen merged, with no person's commit | -> done
+    set PRNumber = "7"
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set MergedAt = 2026-01-02T12:00:00Z
+    set PushHeld = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"failed","to":"done","number":7,"state":"merged"}
+    do  drop checkpoints
+    do  tell pr
+    do  tell merged
+failed (push held) | pull request seen merged, with a person's commit | -> done
+    set PRNumber = "7"
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set MergedAt = 2026-01-02T12:00:00Z
+    set PushHeld = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"failed","to":"done","number":7,"state":"merged"}
+    do  drop checkpoints
+    do  tell pr
+    do  tell merged
 failed (push held) | pull request seen closed | -> failed
     set PRNumber = "7"
     set PRState = "closed"
@@ -1700,6 +2289,7 @@ working (push allowed) | run ended: pull request ready and open | -> pr_ready
     set MergeGateDecision = "approve"
     set MergeGateRisk = "low"
     set MergeGateReason = "small"
+    set MergeGateAt = 2026-01-02T12:00:00Z
     set ResumeFromStep = ""
     set ResumeCheckpointRun = ""
     set PushAllowedBy = ""
@@ -1883,6 +2473,8 @@ working (push allowed) | run again from another step, allowing the held push | i
 working (push allowed) | run again, still busy | illegal: the job is still running
 working (push allowed) | pull request seen open | illegal: the job changed since it was listed
 working (push allowed) | pull request seen merged | illegal: the job changed since it was listed
+working (push allowed) | pull request seen merged, with no person's commit | illegal: the job changed since it was listed
+working (push allowed) | pull request seen merged, with a person's commit | illegal: the job changed since it was listed
 working (push allowed) | pull request seen closed | illegal: the job changed since it was listed
 working (push allowed) | pull request seen, job changed since listed | illegal: the job changed since it was listed
 working (push allowed) | checks seen merged | illegal: the job changed since it was listed
@@ -1966,6 +2558,20 @@ cancelled | pull request seen merged | -> cancelled
     set PRStateAt = 2026-01-02T12:00:00Z
     set MergedAt = 2026-01-02T12:00:00Z
     set Reviews = {Count:2 First:nil}
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"cancelled","to":"cancelled","number":7,"state":"merged"}
+    do  tell merged
+cancelled | pull request seen merged, with no person's commit | -> cancelled
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set MergedAt = 2026-01-02T12:00:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"cancelled","to":"cancelled","number":7,"state":"merged"}
+    do  tell merged
+cancelled | pull request seen merged, with a person's commit | -> cancelled
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set MergedAt = 2026-01-02T12:00:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.seen by jidoka {"from":"cancelled","to":"cancelled","number":7,"state":"merged"}
     do  tell merged
@@ -2056,6 +2662,7 @@ working (traced) | run ended: pull request ready and open | -> pr_ready
     set MergeGateDecision = "approve"
     set MergeGateRisk = "low"
     set MergeGateReason = "small"
+    set MergeGateAt = 2026-01-02T12:00:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by jidoka {"from":"working","to":"pr_ready","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate":{"decision":"approve","risk":"low","reason":"small"}}
     do  report "pr_ready: Opened a fix."
@@ -2222,6 +2829,8 @@ working (traced) | run again from another step, allowing the held push | illegal
 working (traced) | run again, still busy | illegal: the job is still running
 working (traced) | pull request seen open | illegal: the job changed since it was listed
 working (traced) | pull request seen merged | illegal: the job changed since it was listed
+working (traced) | pull request seen merged, with no person's commit | illegal: the job changed since it was listed
+working (traced) | pull request seen merged, with a person's commit | illegal: the job changed since it was listed
 working (traced) | pull request seen closed | illegal: the job changed since it was listed
 working (traced) | pull request seen, job changed since listed | illegal: the job changed since it was listed
 working (traced) | checks seen merged | illegal: the job changed since it was listed
@@ -2320,6 +2929,26 @@ pr_ready (traced) | pull request seen merged | -> done
     do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"merged"}
     do  drop checkpoints
     do  start on_merge jobs
+    do  tell merged
+    do  trace the job
+pr_ready (traced) | pull request seen merged, with no person's commit | -> done
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set MergedAt = 2026-01-02T12:00:00Z
+    set Shipping = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"merged"}
+    do  drop checkpoints
+    do  tell merged
+    do  trace the job
+pr_ready (traced) | pull request seen merged, with a person's commit | -> done
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set MergedAt = 2026-01-02T12:00:00Z
+    set Shipping = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"merged"}
+    do  drop checkpoints
     do  tell merged
     do  trace the job
 pr_ready (traced) | pull request seen closed | -> done
@@ -2508,6 +3137,24 @@ failed (traced) | pull request seen merged | -> done
     do  append pr.seen by jidoka {"from":"failed","to":"done","number":7,"state":"merged"}
     do  drop checkpoints
     do  start on_merge jobs
+    do  tell merged
+    do  trace the job
+failed (traced) | pull request seen merged, with no person's commit | -> done
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set MergedAt = 2026-01-02T12:00:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"failed","to":"done","number":7,"state":"merged"}
+    do  drop checkpoints
+    do  tell merged
+    do  trace the job
+failed (traced) | pull request seen merged, with a person's commit | -> done
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set MergedAt = 2026-01-02T12:00:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"failed","to":"done","number":7,"state":"merged"}
+    do  drop checkpoints
     do  tell merged
     do  trace the job
 failed (traced) | pull request seen closed | -> failed

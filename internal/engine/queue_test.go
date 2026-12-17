@@ -291,7 +291,7 @@ func TestAQueueTimeoutComesFromThePipelineOrTheInstall(t *testing.T) {
 	}
 	queued := newJob(t, e, jobstore.NewJob{Source: "before-reload"})
 	advance(t, e, queued.ID)
-	e.Reload(e.Factory, e.RunTimeout, 0, e.Handle, e.AutoMerge, e.StewardRetries, e.Forges)
+	e.Reload(e.Factory, e.RunTimeout, 0, e.Handle, e.StewardRetries, e.Forges)
 	if got := waitsFor("default", "unlimited"); got != 0 {
 		t.Errorf("with no queue timeout a run waits %s, want no limit", got)
 	}

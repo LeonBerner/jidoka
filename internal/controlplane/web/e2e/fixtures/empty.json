@@ -1137,7 +1137,7 @@
         "pipelines": [
           {
             "name": "default",
-            "description": "Clone the repository, have an agent make the change, open a pull request, and run the merge gate. It merges once its checks pass when github.auto_merge is on.",
+            "description": "Clone the repository, have an agent make the change, open a pull request, and run the merge gate. It merges once its checks pass when the project's auto_merge is on.",
             "timeout": "3600s",
             "steps": [
               {
@@ -1271,7 +1271,6 @@
     },
     "GET /api/jidoka.v1.SetupService/GetGitHubSettings": {
       "body": {
-        "autoMerge": false,
         "issues": {
           "enabled": false,
           "allowedApps": [],

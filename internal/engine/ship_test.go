@@ -42,7 +42,7 @@ func handedOver(t *testing.T, autoMerge bool, request *runnerv1.Ship) (*Engine, 
 // reports request from its only run.
 func handedOverOn(t *testing.T, e *Engine, autoMerge bool, request *runnerv1.Ship) (*Engine, *forgetest.Pull, jobstore.Job) {
 	t.Helper()
-	e.AutoMerge = autoMerge
+	e.AutoMerges = autoMerging(autoMerge)
 	withPR(e)
 	pull := &forgetest.Pull{
 		PR:     forge.PullRequest{Number: 42, URL: "https://github.com/owner/repo/pull/42", State: forge.PROpen, MergeState: forge.MergeReady, HeadSHA: "sha1"},
@@ -175,7 +175,7 @@ func TestAHandedOverPullRequestStaysOpenWhenAutoMergeIsOff(t *testing.T) {
 
 func TestTurningAutoMergeOffStopsAnInFlightPullRequestFromMerging(t *testing.T) {
 	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted})
-	e.AutoMerge = false
+	e.AutoMerges = autoMerging(false)
 	pull.Checks = []forge.Check{{Name: "test", State: forge.CheckPass}}
 	checkPRs(t, e)
 	got := jobOf(t, e, job.ID)
@@ -732,7 +732,7 @@ func TestPRStewardPreservesRetryCapAcrossControlPlaneRestart(t *testing.T) {
 			Factory:        &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": mergingPipeline()}},
 			RunTimeout:     time.Hour,
 			Handle:         "jidoka-bot",
-			AutoMerge:      true,
+			AutoMerges:     autoMerging(true),
 			StewardRetries: 2,
 			Forges:         github.Forges(),
 		})
@@ -835,7 +835,7 @@ func TestPRStewardIgnoresStaleGenerationDuringLookOnce(t *testing.T) {
 
 func TestPRStewardDefersWhenSameScheduleJobIsWorking(t *testing.T) {
 	e := newMergingEngine(t)
-	e.AutoMerge = true
+	e.AutoMerges = autoMerging(true)
 	e.StewardRetries = 2
 	withPR(e)
 	pull := &forgetest.Pull{

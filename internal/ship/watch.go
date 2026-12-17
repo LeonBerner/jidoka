@@ -67,7 +67,7 @@ type Watch struct {
 // the control plane never merges whatever head the branch has by then.
 var ErrNoHead = errors.New("the merge step named no head commit")
 
-// autoMerge is the control plane's github.auto_merge.
+// autoMerge is the project's, as the control plane reads it.
 func NewWatch(autoMerge bool, request runnerv1.Ship, now time.Time) Watch {
 	hold := Blocker(autoMerge, request)
 	if hold == "" && request.Head == "" {

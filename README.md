@@ -187,7 +187,7 @@ request.
 | Automations | Saved and scheduled jobs from the database or `factory/automations/`. Create, edit, and run them, as they are or with a one-off prompt, harness, model, `runs_on`, or pipeline inputs |
 | New job | Pick a repository and a pipeline, fill in the pipeline's inputs, write a prompt, and start a job |
 | Runners | Each runner (`local`, `docker`, `docker (runsc)`, `kubernetes`, or `e2b`), its labels and harnesses, busy slots, and queue wait times |
-| Settings | Projects; integrations (GitHub with its App and auto-merge mode, Forgejo, Linear, MCP and OpenTelemetry); team and invites; tokens; and your account |
+| Settings | Projects, each with its auto-merge switch, cap and home repository; integrations (GitHub with its App, Forgejo, Linear, MCP and OpenTelemetry); team and invites; tokens; and your account |
 
 Press <kbd>⌘</kbd> <kbd>K</kbd> (<kbd>Ctrl</kbd> <kbd>K</kbd> on Linux) anywhere in the web app
 to open a job or a page, or to approve a gate.
@@ -215,9 +215,10 @@ Every job uses the `default` pipeline unless it names another. Its steps are `ch
 5. `merge` posts the merge-gate comment and hands the pull request to the control plane, so the
    runner does not wait on CI.
 
-By default Jidoka is in observe mode: the merge gate comments on every pull request, and a
-person merges it. Set `github.auto_merge: true` to let the control plane merge a pull request
-once the merge gate rated it `low` risk and all checks pass. That rule is Go code, not an
+Every project starts in observe mode: the merge gate comments on every pull request, and a
+person merges it. Turn **Auto-merge** on for a project on Settings → Projects, or with
+`auto_merge: true` under [`projects`](docs/configuration.md#control-plane-configyaml) for one
+`config.yaml` lists, to let the control plane merge its pull requests once the merge gate rated it `low` risk and all checks pass. That rule is Go code, not an
 agent, and branch protection still decides what can merge. A pull request rated `medium` or
 `high` stays open in **Review** for a person. An auto-merging pull request that waits on checks
 shows `Waiting for CI`.

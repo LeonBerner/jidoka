@@ -113,7 +113,7 @@ func TestALinkedJobStartsWhenItsTriggerIsSentAgain(t *testing.T) {
 func TestAMergeStartsOneLinkedJobUnderTheNextLeader(t *testing.T) {
 	db := newDurableDatabase(t)
 	first := db.linkingEngine(t)
-	first.AutoMerge = true
+	first.AutoMerges = autoMerging(true)
 	withPR(first)
 	open := forge.PullRequest{Number: 42, URL: "https://github.com/owner/repo/pull/42", State: forge.PROpen, MergeState: forge.MergeReady, HeadSHA: "sha1"}
 	fakeForge(first).SetPull("owner/repo", &forgetest.Pull{PR: open, Checks: []forge.Check{{Name: "test", State: forge.CheckPass}}})

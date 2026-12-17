@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { create } from "@bufbuild/protobuf";
+import { useQuery } from "@connectrpc/connect-query";
 import { LoaderCircle, Plus, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/checkbox";
 import { Code } from "@/components/ui/code";
 import { ConfirmInline } from "@/components/ui/confirm-inline";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -12,11 +14,13 @@ import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { TextLink } from "@/components/ui/text-link";
+import { InsightsService } from "../gen/jidoka/v1/insights_pb";
 import { GetSetupResponseSchema, ProjectSource, SetupService, type Project, type Setup } from "../gen/jidoka/v1/setup_pb";
 import { jobsAtOnce } from "../jobs";
 import { errorText, useSeed, useWrite } from "../query";
 import { sentence } from "../settings";
 import { repoName } from "../setup";
+import { agreementFor, formatPercent, statsView, verdictsLine, type AgreementFigures } from "../stats";
 import { SettingsHead } from "./head";
 import { setupOf, useSetup } from "./use-setup";
 
@@ -113,6 +117,38 @@ function ProjectCap({ project, busy, saving, onSave }: { project: Project; busy:
   </form>;
 }
 
+// Off is observe mode. The switch saves at once, and shows the new setting once
+// it is saved. config.yaml's projects are changed there.
+function AutoMerge({ project, busy, saving, onSave }: { project: Project; busy: boolean; saving: boolean; onSave: (repository: string, autoMerge: boolean) => void }) {
+  const text = project.autoMerge ? "Auto-merge on" : "Auto-merge off (observe mode)";
+  if (project.source !== ProjectSource.APP) {
+    return <span className="text-xs text-text-secondary">{text}. Set in <Code>config.yaml</Code>.</span>;
+  }
+  return <label className="inline-flex w-fit items-center gap-2 text-xs text-text-secondary">
+    <Switch
+      aria-label={`Auto-merge for ${project.repository}`}
+      checked={project.autoMerge}
+      onChange={(event: ChangeEvent<HTMLInputElement>) => onSave(project.repository, event.target.checked)}
+      disabled={busy}
+      aria-busy={saving || undefined}
+    />
+    {text}
+    {saving && <LoaderCircle className="size-(--size-icon-sm) motion-safe:animate-spin-running" aria-hidden="true" />}
+  </label>;
+}
+
+// The days a project's agreement covers.
+const agreementDays = 30;
+
+// Agreement is what an admin weighs before turning auto-merge on.
+function Agreement({ figures }: { figures: AgreementFigures }) {
+  return <span data-agreement className="text-xs text-text-secondary" title={`How often the merge gate's verdict matched what a person did, for jobs of the last ${agreementDays} days`}>
+    {figures.verdicts
+      ? `Agreement ${formatPercent(figures.rate)}, ${verdictsLine(figures)}, ${figures.tooLoose} too loose`
+      : `No verdicts answered in ${agreementDays} days`}
+  </span>;
+}
+
 // A home repository has none itself, so only a project without one can be chosen,
 // and a project that others name shows how many do instead. config.yaml's
 // projects are changed there.
@@ -143,7 +179,7 @@ function HomeRepository({ project, projects, busy, saving, onSave }: { project: 
   </form>;
 }
 
-function ProjectsTable({ projects, busy, busyAction, onRemove, onSetCap, onSetHome }: { projects: Project[]; busy: boolean; busyAction: string; onRemove: (repository: string) => void; onSetCap: (repository: string, cap?: number) => Promise<boolean>; onSetHome: (repository: string, home: string) => Promise<boolean> }) {
+function ProjectsTable({ projects, agreement, busy, busyAction, onRemove, onSetCap, onSetHome, onSetAutoMerge }: { projects: Project[]; agreement?: (repository: string) => AgreementFigures; busy: boolean; busyAction: string; onRemove: (repository: string) => void; onSetCap: (repository: string, cap?: number) => Promise<boolean>; onSetHome: (repository: string, home: string) => Promise<boolean>; onSetAutoMerge: (repository: string, autoMerge: boolean) => void }) {
   return <Table label="Projects">
     <TableHeader className="static">
       <TableRow>
@@ -162,6 +198,8 @@ function ProjectsTable({ projects, busy, busyAction, onRemove, onSetCap, onSetHo
               <span className="font-medium break-words">{project.repository}</span>
               <span className="text-xs text-text-secondary sm:hidden">{source}</span>
               {project.problem && <span className="text-xs text-pretty text-(--status-stopped-fg)">{sentence(project.problem)}</span>}
+              <AutoMerge project={project} busy={busy} saving={busyAction === `auto-merge:${project.repository}`} onSave={onSetAutoMerge} />
+              {agreement && <Agreement figures={agreement(project.repository)} />}
               <HomeRepository project={project} projects={projects} busy={busy} saving={busyAction === `home:${project.repository}`} onSave={onSetHome} />
             </div>
           </TableCell>
@@ -215,11 +253,13 @@ function useProjectChanges() {
   const removeProject = useWrite(SetupService.method.removeProject, { invalidates: [] });
   const setProjectCap = useWrite(SetupService.method.setProjectCap, { invalidates: [] });
   const setProjectHome = useWrite(SetupService.method.setProjectHome, { invalidates: [] });
+  const setProjectAutoMerge = useWrite(SetupService.method.setProjectAutoMerge, { invalidates: [] });
   const [actionError, setActionError] = useState("");
   const busyAction = addProject.isPending ? "add"
     : removeProject.isPending ? `remove:${removeProject.variables?.repository}`
     : setProjectCap.isPending ? `cap:${setProjectCap.variables?.repository}`
     : setProjectHome.isPending ? `home:${setProjectHome.variables?.repository}`
+    : setProjectAutoMerge.isPending ? `auto-merge:${setProjectAutoMerge.variables?.repository}`
     : "";
 
   async function change(request: () => Promise<{ setup?: Setup }>): Promise<boolean> {
@@ -241,12 +281,14 @@ function useProjectChanges() {
     remove: (repository: string) => change(() => removeProject.mutateAsync({ repository })),
     setCap: (repository: string, maxRunningJobs?: number) => change(() => setProjectCap.mutateAsync({ repository, maxRunningJobs })),
     setHome: (repository: string, home: string) => change(() => setProjectHome.mutateAsync({ repository, home })),
+    setAutoMerge: (repository: string, autoMerge: boolean) => change(() => setProjectAutoMerge.mutateAsync({ repository, autoMerge })),
   };
 }
 
 export function ProjectsPage() {
   const { setup, loadError, refreshing, retrying, retry } = useSetup();
-  const { actionError, busyAction, add, remove, setCap, setHome } = useProjectChanges();
+  const { actionError, busyAction, add, remove, setCap, setHome, setAutoMerge } = useProjectChanges();
+  const stats = useQuery(InsightsService.method.getStats, { days: agreementDays }, { select: statsView }).data;
   const busy = Boolean(busyAction);
   const projects = setup?.projects || [];
   const loading = !setup && !loadError;
@@ -265,11 +307,12 @@ export function ProjectsPage() {
       <p className="max-w-(--size-prose) text-sm text-pretty text-text-secondary">
         A project is a repository Jidoka can work on.{setup.installUrl && " The GitHub App must be installed on it first."}
         {" "}A project's home repository is another project that holds the instructions, skills and docs several projects share.
+        {" "}With auto-merge on, Jidoka merges a pull request the merge gate rates low risk once its checks pass. In observe mode the merge gate only comments its verdict, and a person merges.
       </p>
       <AddProject busy={busy} adding={busyAction === "add"} onAdd={add} />
       {actionError && <ErrorBanner message={actionError} />}
       {projects.length > 0
-        ? <ProjectsTable projects={projects} busy={busy} busyAction={busyAction} onRemove={remove} onSetCap={setCap} onSetHome={setHome} />
+        ? <ProjectsTable projects={projects} agreement={stats && (repository => agreementFor(stats.byRepository, repository))} busy={busy} busyAction={busyAction} onRemove={remove} onSetCap={setCap} onSetHome={setHome} onSetAutoMerge={setAutoMerge} />
         : <EmptyState title="No projects yet" figure="projects"><p>Add a repository above, and Jidoka can start work on it.</p></EmptyState>}
     </section>}
   </>;

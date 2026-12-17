@@ -19,6 +19,8 @@ type Project struct {
 	MaxRunningJobs *int `json:"max_running_jobs,omitempty"`
 	// Home is the project's home repository, and empty when it has none.
 	Home string `json:"home,omitempty"`
+	// AutoMerge is false in observe mode, where every project starts.
+	AutoMerge bool `json:"auto_merge,omitempty"`
 }
 
 func (s *Store) Projects(ctx context.Context) ([]Project, error) {
@@ -32,7 +34,7 @@ func listProjects(ctx context.Context, queries queries) ([]Project, error) {
 	}
 	projects := make([]Project, 0, len(rows))
 	for _, row := range rows {
-		project := Project{Repo: row.Repo, AddedBy: row.AddedBy, Home: row.Home}
+		project := Project{Repo: row.Repo, AddedBy: row.AddedBy, Home: row.Home, AutoMerge: row.AutoMerge != 0}
 		if at := parseStamp(row.AddedAt); at != nil {
 			project.AddedAt = *at
 		}
@@ -99,5 +101,18 @@ func (s *Store) SetProjectCap(ctx context.Context, repo string, limit *int) (boo
 		stored = sql.NullInt64{Int64: int64(*limit), Valid: true}
 	}
 	changed, err := s.pool.SetProjectCap(ctx, sqlitedb.SetProjectCapParams{MaxRunningJobs: stored, Repo: repo})
+	return changed > 0, err
+}
+
+// SetProjectAutoMerge lets the control plane merge a repository's pull
+// requests, or puts the repository in observe mode. It reports whether the web
+// app added the repository, which is the only kind whose setting is stored
+// here.
+func (s *Store) SetProjectAutoMerge(ctx context.Context, repo string, on bool) (bool, error) {
+	var stored int64
+	if on {
+		stored = 1
+	}
+	changed, err := s.pool.SetProjectAutoMerge(ctx, sqlitedb.SetProjectAutoMergeParams{AutoMerge: stored, Repo: repo})
 	return changed > 0, err
 }

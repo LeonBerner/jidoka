@@ -140,7 +140,7 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 		Factory:    fac,
 		RunTimeout: 30 * time.Minute,
 		Handle:     "jidoka-bot",
-		AutoMerge:  true,
+		AutoMerges: func(context.Context, string) (bool, error) { return true, nil },
 		PublicURL:  "https://jidoka.example.com",
 		Forges:     env.forge.Forges(),
 		Trigger: func(ctx context.Context, req engine.TriggerRequest) (jobstore.Job, bool, error) {

@@ -50,7 +50,8 @@ func writeFile(t *testing.T, path, content string) {
 // Each entry is one top-level section.
 var reloadConfig = []string{
 	"server:\n  listen: 127.0.0.1:0\n  database: .jidoka/jobs.db\n  factory: factory\n  default_pipeline: default\n  run_timeout: 30m\n",
-	"github:\n  handle: jidoka-bot\n  auto_merge: true\n  repositories:\n    - owner/alpha\n",
+	"github:\n  handle: jidoka-bot\n  repositories:\n    - owner/alpha\n",
+	"projects:\n  owner/alpha:\n    auto_merge: true\n",
 }
 
 // configYAML is the config.yaml a reloadFixture starts with, with each section
@@ -161,12 +162,11 @@ func TestReloadAppliesConfigAndFactoryChanges(t *testing.T) {
   queue_timeout: 4h
 `, `github:
   handle: new-bot
-  auto_merge: false
   steward_retries: 4
   review_bots: ["lint[bot]"]
   repositories:
     - owner/beta
-`, `linear:
+`, "projects: {}\n", `linear:
   app_user_id: app-1
   allowed_users: [user-1]
   poll_interval: 30s
@@ -195,7 +195,7 @@ func TestReloadAppliesConfigAndFactoryChanges(t *testing.T) {
 		"server.run_timeout: 30m0s -> 45m0s",
 		"server.queue_timeout: none -> 4h0m0s",
 		"github.handle: jidoka-bot -> new-bot",
-		"github.auto_merge: true -> false",
+		"projects.owner/alpha.auto_merge: true -> false",
 		"github.steward_retries: 2 -> 4",
 		"github.review_bots: none -> lint[bot]",
 		"github.repositories: added owner/beta; removed owner/alpha",
@@ -230,7 +230,7 @@ func TestReloadAppliesConfigAndFactoryChanges(t *testing.T) {
 	if rf.server.engine.QueueTimeout != 4*time.Hour {
 		t.Fatalf("the engine queues runs with a queue timeout of %s, want 4h", rf.server.engine.QueueTimeout)
 	}
-	if github := rf.githubSettings(t, false); github.Handle != "new-bot" || github.AutoMerge {
+	if github := rf.githubSettings(t, false); github.Handle != "new-bot" {
 		t.Fatalf("github settings = %v", github)
 	}
 	if linear := rf.linearSettings(t); !linear.Enabled || linear.PollInterval.AsDuration() != 30*time.Second {
@@ -245,11 +245,10 @@ func TestReloadAppliesConfigAndFactoryChanges(t *testing.T) {
   run_timeout: 45m
 `, `github:
   handle: new-bot
-  auto_merge: false
   steward_retries: 4
   repositories:
     - owner/beta
-`)
+`, "projects: {}\n")
 	if err := os.Remove(filepath.Join(rf.factoryDir, "automations", "nightly.md")); err != nil {
 		t.Fatal(err)
 	}
@@ -327,7 +326,7 @@ func TestReloadRejectsInvalidConfigOrFactoryAndKeepsPreviousState(t *testing.T) 
 	})
 
 	t.Run("out of range github.steward_retries", func(t *testing.T) {
-		writeFile(t, rf.configPath, string(origConfig)+"  steward_retries: 9\n")
+		writeFile(t, rf.configPath, strings.Replace(string(origConfig), "github:\n", "github:\n  steward_retries: 9\n", 1))
 		t.Cleanup(func() { writeFile(t, rf.configPath, string(origConfig)) })
 		status, _, errMsg := rf.postReload(t, rf.token)
 		if status != http.StatusBadRequest || !strings.Contains(errMsg, "github.steward_retries") {
@@ -463,10 +462,9 @@ func TestReloadKeepsAlreadyQueuedAndRunningJobsOnTheirOriginalJobDefinition(t *t
   run_timeout: 15m
 `, `github:
   handle: reloaded-bot
-  auto_merge: false
   repositories:
     - owner/alpha
-`)
+`, "projects: {}\n")
 	writeFile(t, filepath.Join(rf.factoryDir, "pipelines", "default.yaml"), "description: Default v2.\nsteps:\n  - name: work-v2\n    run: echo new-step\n")
 	writeFile(t, filepath.Join(rf.factoryDir, "prompts", "rules.md"), "New rules v2.\n")
 	if err := os.Remove(filepath.Join(rf.factoryDir, "pipelines", "legacy.yaml")); err != nil {
@@ -490,8 +488,13 @@ func TestReloadKeepsAlreadyQueuedAndRunningJobsOnTheirOriginalJobDefinition(t *t
 		t.Fatalf("job-2 steps = %v, want [legacy-step]", names)
 	}
 	req2 := rf.mustNextRun(t, runnerToken, stepsHello)
-	if req2.JobID != t2.ID || len(req2.Steps) != 1 || req2.Steps[0].Run != "echo legacy-run" || req2.Files["prompts/rules.md"] != "Old rules v1.\n" || req2.Vars["auto_merge"] != "true" || req2.GitName != "jidoka-bot" || req2.TimeoutMillis != (30*time.Minute).Milliseconds() {
+	if req2.JobID != t2.ID || len(req2.Steps) != 1 || req2.Steps[0].Run != "echo legacy-run" || req2.Files["prompts/rules.md"] != "Old rules v1.\n" || req2.GitName != "jidoka-bot" || req2.TimeoutMillis != (30*time.Minute).Milliseconds() {
 		t.Fatalf("job-2 got mutated definition: %+v", req2)
+	}
+	// Auto-merge is the project's setting, not part of the definition, so a
+	// queued run takes it as it is when a runner claims the run.
+	if runningReq.Vars["auto_merge"] != "true" || req2.Vars["auto_merge"] != "false" {
+		t.Fatalf("auto_merge = %q before the reload and %q after it, want true and false", runningReq.Vars["auto_merge"], req2.Vars["auto_merge"])
 	}
 
 	// Job 3 was created before the reload but its run is queued after it, so it
@@ -641,10 +644,9 @@ func TestReloadCancelledAndRerunQueuedJobUsesReloadedConfig(t *testing.T) {
   run_timeout: 15m
 `, `github:
   handle: reloaded-bot
-  auto_merge: false
   repositories:
     - owner/alpha
-`)
+`, "projects: {}\n")
 		writeFile(t, filepath.Join(rf.factoryDir, "pipelines", "default.yaml"), "description: Default v2.\nsteps:\n  - name: work-v2\n    run: echo new-step\n")
 		writeFile(t, filepath.Join(rf.factoryDir, "prompts", "rules.md"), "New rules v2.\n")
 	}

@@ -116,7 +116,7 @@ func TestAReloadNamesEachHomeRepositoryItChanges(t *testing.T) {
 }
 
 func githubSection(repositories ...string) string {
-	return "github:\n  handle: jidoka-bot\n  auto_merge: true\n  repositories: [" + strings.Join(repositories, ", ") + "]\n"
+	return "github:\n  handle: jidoka-bot\n  repositories: [" + strings.Join(repositories, ", ") + "]\n"
 }
 
 func TestAReloadAppliesAHomeRepositoryAndRefusesOneThatBreaksSettings(t *testing.T) {

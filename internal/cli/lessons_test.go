@@ -97,7 +97,7 @@ func TestAPassRefusesABranchThatChangesMoreThanTheFactory(t *testing.T) {
 	git("commit", "--quiet", "--allow-empty", "-m", "init")
 	git("switch", "--quiet", "-c", "jidoka/j_pass")
 	writeTestFile(t, filepath.Join(repo, "factory", "prompts", "rules.md"), "- Wrap errors with context.\n")
-	writeTestFile(t, filepath.Join(repo, "config.yaml"), "github:\n  auto_merge: true\n")
+	writeTestFile(t, filepath.Join(repo, "config.yaml"), "projects:\n  owner/repo:\n    auto_merge: true\n")
 	git("add", "-A")
 	git("commit", "--quiet", "-m", "Propose lessons")
 	t.Chdir(repo)

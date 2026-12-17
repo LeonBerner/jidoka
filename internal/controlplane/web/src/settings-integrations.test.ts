@@ -130,16 +130,14 @@ test("the Linear line and the routing notes say how an issue finds its repositor
   expect(routingNote("teams", linearSettings({ projects: [], teams: [{}] }))).toMatch(/Issues from other teams are ignored/);
 });
 
-test("GitHub on the factory fixture: the app, auto-merge on, and the one unprotected branch", () => {
+test("GitHub on the factory fixture: the app and the one unprotected branch", () => {
   const settings = github("factory");
 
   const connection = markup(React.createElement(Connection, { settings }));
   const facts = queryAll("dt", connection).map(term => term.textContent);
-  expect(facts).toStrictEqual(["Handle", "GitHub App", "Auto-merge"]);
+  expect(facts).toStrictEqual(["Handle", "GitHub App"]);
   expect(query("[data-slot=description-list]", connection).dataset.layout).toBe("rows");
   expect(connection.textContent).toMatch(/acme-jidoka.*github\.app\.id 918273/);
-  const autoMerge = query("[data-slot=status-badge]", connection);
-  expect([autoMerge.textContent, autoMerge.dataset.andon]).toStrictEqual(["On", "done"]);
   expect(problemsOf(connection), "nothing is wrong with the connection").toStrictEqual([]);
 
   const issues = markup(React.createElement(Issues, { issues: settings.issues }));
@@ -156,7 +154,7 @@ test("GitHub on the factory fixture: the app, auto-merge on, and the one unprote
   ]);
   expect(problemsOf(query('[data-branch="acme/docs"]', branches))).toStrictEqual([{
     state: "attention",
-    text: "main has no branch protection, and auto-merge is on, so a job can merge its own pull request with no checks. Protect the branch (opens in a new tab)",
+    text: "main has no branch protection, so nothing requires checks or a review before a pull request merges. Protect the branch (opens in a new tab)",
     fix: "Protect the branch",
     href: fixes.githubProtection,
   }]);
@@ -184,12 +182,12 @@ test("GitHub set up wrong: each problem says what is wrong and links its fix", (
   expect(problemsOf(row("acme/api"))).toStrictEqual([]);
 });
 
-test("GitHub on an empty install: no handle is a problem, the app and auto-merge are off, and no branches is an empty state", () => {
+test("GitHub on an empty install: no handle is a problem, the app is off, and no branches is an empty state", () => {
   const settings = github("empty");
 
   const connection = markup(React.createElement(Connection, { settings }));
   expect(problemsOf(connection).map(({ fix, href }) => [fix, href])).toStrictEqual([["Set github.handle", fixes.handle]]);
-  expect(queryAll("[data-slot=status-badge]", connection).map(badge => [badge.textContent, badge.dataset.andon])).toStrictEqual([["Not set", "cancelled"], ["Observe mode", "cancelled"]]);
+  expect(queryAll("[data-slot=status-badge]", connection).map(badge => [badge.textContent, badge.dataset.andon])).toStrictEqual([["Not set", "cancelled"]]);
   expect(query('a[href$="github-app.md#set-it-up"]', connection).textContent.replace(" (opens in a new tab)", "")).toBe("Read how");
 
   const branches = markup(React.createElement(Branches, { repositories: settings.repositories, app: false }));

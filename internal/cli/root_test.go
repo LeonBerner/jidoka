@@ -171,7 +171,7 @@ func TestInitFlagsPrePopulateConfigAndRunner(t *testing.T) {
 		if cfg.GitHub.Handle != "bot" {
 			t.Fatalf("handle = %q, want bot", cfg.GitHub.Handle)
 		}
-		if cfg.GitHub.AutoMerges() {
+		if len(cfg.Projects) != 0 {
 			t.Fatal("a new config.yaml lets jobs merge their own pull requests")
 		}
 		if !slices.Equal(cfg.GitHub.Repositories, []string{"owner/name"}) {

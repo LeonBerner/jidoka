@@ -60,6 +60,9 @@ type PRUpdate struct {
 	// Reviews, when set, are the people's reviews. Jidoka reads them once,
 	// when the pull request merges.
 	Reviews *jobs.Reviews
+	// PeopleCommits, when set, counts the commits people added after the merge
+	// gate's verdict. Jidoka reads them once, when the pull request merges.
+	PeopleCommits *int
 	// Triggers, when set on a jobs.PRMerged update for a non-cancelled job, are
 	// persisted in the same transaction for durable child-job creation.
 	Triggers []Trigger
@@ -76,7 +79,7 @@ type PRUpdate struct {
 func (s *Store) SetPRState(ctx context.Context, listed Job, update PRUpdate) (Job, bool, error) {
 	event := jobs.PRSeen{
 		Listed: listed.Generation(), Number: update.Number, State: update.State, At: update.At, OpenedAt: update.OpenedAt,
-		Reviews: update.Reviews, MergeTriggers: len(update.Triggers) > 0,
+		Reviews: update.Reviews, PeopleCommits: update.PeopleCommits, MergeTriggers: len(update.Triggers) > 0,
 	}
 	return s.watch(ctx, listed.ID, event, linked{onMerge: update.Triggers}, true)
 }

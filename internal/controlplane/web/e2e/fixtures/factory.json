@@ -113,11 +113,13 @@
             {
               "repository": "acme/api",
               "source": "PROJECT_SOURCE_CONFIG",
+              "autoMerge": true,
               "maxRunningJobs": 2
             },
             {
               "repository": "acme/web",
               "source": "PROJECT_SOURCE_CONFIG",
+              "autoMerge": true,
               "home": "acme/api"
             },
             {
@@ -514,6 +516,7 @@
         "byRepository": [
           {
             "name": "acme/api",
+            "agreement": { "agreed": 3, "tooStrict": 1 },
             "jobs": {
               "total": 20,
               "active": 1,
@@ -532,6 +535,7 @@
           },
           {
             "name": "acme/web",
+            "agreement": { "agreed": 2 },
             "jobs": {
               "total": 17,
               "active": 2,
@@ -550,6 +554,7 @@
           },
           {
             "name": "acme/docs",
+            "agreement": { "agreed": 1 },
             "jobs": {
               "total": 1,
               "active": 0,
@@ -1325,6 +1330,7 @@
         "byRepository": [
           {
             "name": "acme/api",
+            "agreement": { "agreed": 6, "tooStrict": 1 },
             "jobs": {
               "total": 41,
               "active": 1,
@@ -1343,6 +1349,7 @@
           },
           {
             "name": "acme/web",
+            "agreement": { "agreed": 4, "tooLoose": 1, "tooStrict": 1 },
             "jobs": {
               "total": 35,
               "active": 2,
@@ -1361,6 +1368,7 @@
           },
           {
             "name": "acme/docs",
+            "agreement": { "agreed": 2 },
             "jobs": {
               "total": 2,
               "active": 0,
@@ -2592,6 +2600,7 @@
         "byRepository": [
           {
             "name": "acme/api",
+            "agreement": { "agreed": 14, "tooStrict": 2 },
             "jobs": {
               "total": 85,
               "active": 1,
@@ -2610,6 +2619,7 @@
           },
           {
             "name": "acme/web",
+            "agreement": { "agreed": 9, "tooLoose": 1, "tooStrict": 2 },
             "jobs": {
               "total": 73,
               "active": 2,
@@ -2628,6 +2638,7 @@
           },
           {
             "name": "acme/docs",
+            "agreement": { "agreed": 3, "tooLoose": 1 },
             "jobs": {
               "total": 5,
               "active": 0,
@@ -11115,7 +11126,7 @@
         "pipelines": [
           {
             "name": "default",
-            "description": "Clone the repository, have an agent make the change, open a pull request, and run the merge gate. It merges once its checks pass when github.auto_merge is on.",
+            "description": "Clone the repository, have an agent make the change, open a pull request, and run the merge gate. It merges once its checks pass when the project's auto_merge is on.",
             "timeout": "3600s",
             "steps": [
               {
@@ -11600,7 +11611,6 @@
           "name": "acme-jidoka",
           "installUrl": "https://github.com/apps/acme-jidoka/installations/new"
         },
-        "autoMerge": true,
         "issues": {
           "enabled": false,
           "allowedApps": [],
@@ -11628,7 +11638,7 @@
             "protected": false,
             "admin": false,
             "warnings": [
-              "main has no branch protection, and auto-merge is on, so a job can merge its own pull request with no checks."
+              "main has no branch protection, so nothing requires checks or a review before a pull request merges."
             ]
           }
         ]
@@ -13520,6 +13530,7 @@
         "byRepository": [
           {
             "name": "acme/api",
+            "agreement": { "agreed": 14, "tooStrict": 2 },
             "jobs": {
               "total": 85,
               "active": 1,
@@ -13538,6 +13549,7 @@
           },
           {
             "name": "acme/web",
+            "agreement": { "agreed": 9, "tooLoose": 1, "tooStrict": 2 },
             "jobs": {
               "total": 73,
               "active": 2,
@@ -13556,6 +13568,7 @@
           },
           {
             "name": "acme/docs",
+            "agreement": { "agreed": 3, "tooLoose": 1 },
             "jobs": {
               "total": 5,
               "active": 0,
@@ -16323,6 +16336,7 @@
         "byRepository": [
           {
             "name": "acme/api",
+            "agreement": { "agreed": 14, "tooStrict": 2 },
             "jobs": {
               "total": 85,
               "active": 1,
@@ -16341,6 +16355,7 @@
           },
           {
             "name": "acme/web",
+            "agreement": { "agreed": 9, "tooLoose": 1, "tooStrict": 2 },
             "jobs": {
               "total": 73,
               "active": 2,
@@ -16359,6 +16374,7 @@
           },
           {
             "name": "acme/docs",
+            "agreement": { "agreed": 3, "tooLoose": 1 },
             "jobs": {
               "total": 5,
               "active": 0,

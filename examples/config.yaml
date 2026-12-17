@@ -22,11 +22,6 @@ server:
 github:
   handle: jidoka-bot
   repositories: []
-  # Off: a person merges every pull request, and merge-gate comments its
-  # verdict on each. Set true to let Jidoka merge a pull request once checks
-  # pass, review accepts and merge-gate approves it at low risk. Require a
-  # review in branch protection if you want a person on every change anyway.
-  auto_merge: false
   # Automatic PR Steward retries when a pull request fails CI or hits a merge
   # conflict (0 disables, max 5).
   steward_retries: 2
@@ -61,14 +56,22 @@ github:
 #   poll_interval: 60s
 #   max_jobs_per_hour: 20
 
-# Cap how many jobs of a project run at once, so a burst of work for one project
-# cannot take every runner slot. A job past the cap waits in the queue. Name a
-# repository listed above; a project added in the web app has these in Settings.
+# Settings of a project, by the name of a repository listed above. A project
+# added in the web app has these in Settings.
+# auto_merge is off unless set: a person merges every pull request, and
+# merge-gate comments its verdict on each. Set true to let Jidoka merge the
+# project's pull requests once checks pass, review accepts and merge-gate
+# approves them at low risk. Require a review in branch protection if you want a
+# person on every change anyway.
+# max_running_jobs caps how many jobs of the project run at once, so a burst of
+# work for one project cannot take every runner slot. A job past the cap waits in
+# the queue.
 # home names the repository that holds the instructions, skills and docs several
 # projects share. It must be listed above too. Each run gets a clone of it to
 # read, so an agent may quote a private one in a public project's pull request.
 # projects:
 #   owner/name:
+#     auto_merge: true
 #     max_running_jobs: 2
 #     home: owner/home
 

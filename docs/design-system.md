@@ -325,7 +325,12 @@ them. Down the page:
 2. **Runs per day:** a column a day, 320px tall and as wide as its panel. Failures sit at the foot in the `stopped`
    solid. Runs that succeeded are ink, today’s darker, and the dates are mono, with today named. The plot is one tab
    stop, and the arrow keys read each day.
-3. **Harness and model:** how often each harness and model’s steps passed, as a Meter, then the median a run spent
+3. **Merge gate:** a row for each project with jobs in the range. Its agreement is a Meter over “10 of 12
+   verdicts”, then come how often the gate was too loose and too strict, in that order, because too loose says
+   whether auto-merge is safe. An admin also sees whether the project auto-merges, as a link to Settings → Projects,
+   which shows the last 30 days’ agreement beside each switch. With no answered verdict in the range, the panel says
+   so in one line.
+4. **Harness and model:** how often each harness and model’s steps passed, as a Meter, then the median a run spent
    on it and the median time a step on it ran.
 
 ### Command palette

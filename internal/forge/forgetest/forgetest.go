@@ -49,11 +49,13 @@ type Comment struct {
 // Forge is an in-memory forge. A hook, when set, answers in place of the
 // in-memory state.
 type Forge struct {
-	FindPRFunc    func(ctx context.Context, repo forge.RepoRef, branch string) (*forge.PR, error)
-	ReviewsFunc   func(ctx context.Context, repo forge.RepoRef, number int) ([]forge.Review, error)
-	CommentFunc   func(ctx context.Context, repo forge.RepoRef, number int, body string) error
-	StepTokenFunc func(ctx context.Context, repo forge.RepoRef, scope forge.TokenScope) (string, error)
-	IdentityFunc  func(ctx context.Context) (forge.Identity, error)
+	FindPRFunc  func(ctx context.Context, repo forge.RepoRef, branch string) (*forge.PR, error)
+	ReviewsFunc func(ctx context.Context, repo forge.RepoRef, number int) ([]forge.Review, error)
+	// PullCommitsErr, when set, fails every read of a pull request's commits.
+	PullCommitsErr error
+	CommentFunc    func(ctx context.Context, repo forge.RepoRef, number int, body string) error
+	StepTokenFunc  func(ctx context.Context, repo forge.RepoRef, scope forge.TokenScope) (string, error)
+	IdentityFunc   func(ctx context.Context) (forge.Identity, error)
 	// PermissionFunc answers in place of what SetPermission set.
 	PermissionFunc func(ctx context.Context, repo forge.RepoRef, account forge.Account) (forge.Permission, error)
 	// CheckOutputFunc answers CheckOutput, which has no output without it.
@@ -362,6 +364,9 @@ func (f *Forge) ReviewComments(_ context.Context, repo forge.RepoRef, number int
 }
 
 func (f *Forge) PullCommits(_ context.Context, repo forge.RepoRef, number int) ([]forge.Commit, error) {
+	if f.PullCommitsErr != nil {
+		return nil, f.PullCommitsErr
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]forge.Commit{}, f.commits[numbered(repo, number)]...), nil

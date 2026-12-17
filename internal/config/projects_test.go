@@ -95,3 +95,21 @@ func TestProjectsRejectAHomeRepositoryThatCannotBeOne(t *testing.T) {
 		})
 	}
 }
+
+func TestOnlyAProjectThatSaysSoAutoMerges(t *testing.T) {
+	loaded, err := loadForges(t, `github:
+  handle: jidoka-bot
+  repositories: [Octo/App, octo/site, octo/docs]
+projects:
+  octo/app:
+    auto_merge: true
+  octo/site:
+    max_running_jobs: 1
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !loaded.Projects["Octo/App"].AutoMerge || loaded.Projects["octo/site"].AutoMerge || loaded.Projects["octo/docs"].AutoMerge {
+		t.Fatalf("projects = %+v, want only Octo/App to auto-merge", loaded.Projects)
+	}
+}

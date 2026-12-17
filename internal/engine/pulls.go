@@ -170,6 +170,15 @@ func (e *Engine) checkPR(ctx context.Context, listed jobstore.Job) error {
 			return fmt.Errorf("job %s (%s): reviews: %w", listed.ID, listed.Repo, err)
 		}
 		update.Reviews = &reviews
+		if listed.MergeGateAt != nil {
+			count, err := e.peopleCommits(ctx, listed.Repo, pr.Number, *listed.MergeGateAt)
+			if err != nil {
+				// The merge is recorded all the same, and the verdict is not counted.
+				fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d: cannot tell whether a person changed it after the merge gate: %v\n", listed.ID, pr.Number, err)
+			} else {
+				update.PeopleCommits = &count
+			}
+		}
 	}
 	if state == jobs.PRMerged && listed.State != jobs.Cancelled {
 		update.Triggers = e.resolveOnMerge(ctx, e.currentFactory(), listed, pr.MergeSHA)
@@ -209,10 +218,14 @@ func (e *Engine) checkPR(ctx context.Context, listed jobstore.Job) error {
 // startWatch is what a job keeps while the control plane waits for the
 // checks of the pull request its run handed over. The run is over, so no
 // runner waits on CI.
-func (e *Engine) startWatch(request runnerv1.Ship) string {
+func (e *Engine) startWatch(ctx context.Context, job jobstore.Job, request runnerv1.Ship) (string, error) {
+	autoMerge, err := e.autoMerges(ctx, job)
+	if err != nil {
+		return "", err
+	}
 	// A Watch is strings, a time and numbers, so it always encodes.
-	body, _ := json.Marshal(ship.NewWatch(e.autoMerge(), request, e.now()))
-	return string(body)
+	body, _ := json.Marshal(ship.NewWatch(autoMerge, request, e.now()))
+	return string(body), nil
 }
 
 // lookAt takes one look at the checks of a job's open pull request. It merges
@@ -239,11 +252,15 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 	if watchForLook.BaseBranch == "" && job.BaseBranch != "" {
 		watchForLook.BaseBranch = job.BaseBranch
 	}
-	autoMergeTurnedOff := !e.autoMerge() && watchForLook.Hold == ""
+	autoMerge, err := e.autoMerges(ctx, job)
+	if err != nil {
+		return err
+	}
+	autoMergeTurnedOff := !autoMerge && watchForLook.Hold == ""
 	if autoMergeTurnedOff {
-		// Re-check github.auto_merge on every look so turning it off and
-		// restarting the control plane stops in-flight pull requests from
-		// merging, while still failing the job if a check fails.
+		// Every look asks again, so turning a project's auto-merge off stops
+		// its in-flight pull requests from merging, while still failing the
+		// job if a check fails.
 		watchForLook.Hold = "auto-merge is off"
 	}
 	guarded := &guardedPull{inner: forge.PullOn(host, repo, number), store: e.Store, job: job, mayShip: e.mayShip}
@@ -418,6 +435,37 @@ func (e *Engine) humanReviews(ctx context.Context, repository string, number int
 		reviews.Count++
 	}
 	return reviews, nil
+}
+
+// peopleCommits counts the commits people added to a pull request after since:
+// those of logins that may start jobs, as for a correction. A commit by anyone
+// else but a bot or Jidoka may be a person's too, so with no other to count it is
+// an error and not a guess.
+func (e *Engine) peopleCommits(ctx context.Context, repository string, number int, since time.Time) (int, error) {
+	host, repo, err := e.forges().Resolve(repository)
+	if err != nil {
+		return 0, err
+	}
+	commits, err := host.PullCommits(ctx, repo, number)
+	if err != nil {
+		return 0, err
+	}
+	may, jidoka := e.mayStartMemo(ctx), e.currentConfig().handle
+	count := 0
+	var unknown []string
+	for _, commit := range commits {
+		switch {
+		case !commit.At.After(since) || commit.Bot || commit.Login == jidoka:
+		case may(commit.Login):
+			count++
+		default:
+			unknown = append(unknown, commit.SHA)
+		}
+	}
+	if count == 0 && len(unknown) > 0 {
+		return 0, fmt.Errorf("nobody who may start jobs made commit %s", strings.Join(unknown, ", "))
+	}
+	return count, nil
 }
 
 func sameTime(a, b *time.Time) bool {

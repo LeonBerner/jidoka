@@ -12,5 +12,5 @@ index f1a0d92..9bdfee1 100644
 -	if completion.Ship != nil && loadedRun.Head != "" {
 +	if completion.Ship != nil {
  		if handed := handedOverShip(runFac, loadedJob.Agent, completion.Ship, loadedRun.Head); handed != nil {
- 			ended.Handover = &jobs.Handover{Watch: e.startWatch(*handed), MergeGate: mergeGateOf(*handed)}
- 		}
+ 			watch, err := e.startWatch(ctx, loadedJob, *handed)
+ 			if err != nil {

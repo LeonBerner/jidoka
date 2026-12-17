@@ -87,7 +87,7 @@ func TestAReportedReviewCannotChangeTheVerdictTheMergeReads(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			e := newMergingEngine(t)
-			e.AutoMerge = true
+			e.AutoMerges = autoMerging(true)
 			pull := judgedPull(e)
 			job := newJob(t, e, jobstore.NewJob{})
 			reports := []runnerv1.Review{reviewAt(firstHead, test.reported, "Told you.")}

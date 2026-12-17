@@ -348,7 +348,7 @@ func TestWebhookForHandedOverPullRequest(t *testing.T) {
 		spy := newWebhookSpy(t, http.StatusOK)
 		e := newMergingEngine(t)
 		e.NotifyWebhook, e.PublicURL = spy.server.URL, "https://jidoka.example.com"
-		e.AutoMerge = false
+		e.AutoMerges = autoMerging(false)
 		withPR(e)
 		pull := &forgetest.Pull{
 			PR:     forge.PullRequest{Number: 42, URL: "https://github.com/owner/repo/pull/42", State: forge.PROpen, MergeState: forge.MergeReady, HeadSHA: "sha1"},
