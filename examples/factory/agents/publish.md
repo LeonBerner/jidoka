@@ -47,7 +47,8 @@ there is nothing to push, so never push here.
    - **Assumptions:** each line of assumptions.md, if there is one.
    End the body there. `jidoka pr open` adds the line that links and closes
    the job's issue (`Closes #12`, or `Fixes ENG-123` for Linear), then the
-   screenshots and the route from route.json, so do not write them yourself. Do not add a "Generated with" line, a Co-Authored-By
+   screenshots, the route from route.json and who started the job, so do not
+   write them yourself. Do not add a "Generated with" line, a Co-Authored-By
    line or any other note about who or what wrote it.
 2. `jidoka pr open` prints the pull request's URL. Write "Opened: " and that
    URL to result.md.

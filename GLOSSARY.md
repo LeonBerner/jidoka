@@ -67,6 +67,11 @@ A rerun or a reply makes the job act for whoever asked for it, and a linked job 
 parent does.
 _Avoid_: owner, on behalf of, impersonates
 
+**Starter**:
+The person who started a job, or saved the automation that did. The job's commits and pull request
+name them. It never changes, unlike who the job acts for.
+_Avoid_: author, requester, creator
+
 **Linked job**:
 A job another job started through a trigger. The job that started it is its parent.
 _Avoid_: sub-job, downstream build

@@ -62,6 +62,9 @@ type Step interface {
 	EnsureLabel(ctx context.Context, repo RepoRef, label Label) error
 	AddLabel(ctx context.Context, repo RepoRef, number int, label string) error
 	RemoveLabel(ctx context.Context, repo RepoRef, number int, label string) error
+	// Assign adds the account with login to those a pull request is assigned
+	// to. An account the forge cannot assign there is an error.
+	Assign(ctx context.Context, repo RepoRef, number int, login string) error
 	PRURL(repo RepoRef, number int) string
 	// RawURL is where the browser of someone who can read the repository
 	// gets the file at path in commit, such as a screenshot a pull request

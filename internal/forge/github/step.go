@@ -64,6 +64,17 @@ func (s *Step) RemoveLabel(ctx context.Context, repo forge.RepoRef, number int, 
 	return stepFailure(s.client.RemoveLabel(ctx, repo.Path(), number, label))
 }
 
+func (s *Step) Assign(ctx context.Context, repo forge.RepoRef, number int, login string) error {
+	assigned, err := s.client.Assign(ctx, repo.Path(), number, login)
+	if err != nil {
+		return stepFailure(err)
+	}
+	if !assigned {
+		return forge.Classify(forge.Permanent, fmt.Errorf("GitHub does not let %s be assigned in %s", login, repo))
+	}
+	return nil
+}
+
 func (s *Step) PRURL(repo forge.RepoRef, number int) string { return prURL(repo, number) }
 
 func (s *Step) RawURL(repo forge.RepoRef, commit, path string) string {

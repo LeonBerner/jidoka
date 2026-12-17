@@ -245,3 +245,7 @@ func TestAScheduledStartNeedsWhoSavedItToStillHaveWriteAccess(t *testing.T) {
 type accessFunc func(access.Request) error
 
 func (f accessFunc) Check(_ context.Context, request access.Request) error { return f(request) }
+
+func (accessFunc) Credit(context.Context, jobs.ActsFor, string) (forge.Identity, error) {
+	return forge.Identity{}, nil
+}

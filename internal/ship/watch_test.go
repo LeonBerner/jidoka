@@ -64,7 +64,7 @@ func (f *fakeGitHub) Read(context.Context) (forge.PullRequest, error) {
 	return pr, nil
 }
 
-func (*fakeGitHub) UnmetRules(context.Context) ([]string, error) { return nil, nil }
+func (*fakeGitHub) UnmetRules(context.Context, forge.Account) ([]string, error) { return nil, nil }
 
 func (f *fakeGitHub) Checks(context.Context) ([]forge.Check, error) {
 	checks := f.checks[min(f.checkCount, len(f.checks)-1)]

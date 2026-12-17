@@ -821,6 +821,29 @@ it with `git am`, then push it yourself, without running the agent again. Any st
 When any step fails, the job's result is the step's error and the last line the step wrote
 to stderr.
 
+### Who started the job
+
+Jidoka's own account opens every pull request, so the pull request and its commits name the person
+who started the job:
+
+- Its body ends with `Started by @ana from the web app · Job j_123`, and it is assigned to them when
+  it opens. Jidoka never asks them for a review. If the forge cannot assign them, the pull request
+  opens all the same and the step's log says why.
+- `jidoka push` adds `Co-authored-by: ana <5+ana@users.noreply.github.com>` to the job's commits that
+  are not on `origin` yet, so those commits get new IDs. It never uses the person's own email address,
+  never changes a commit that was pushed already, a merge or a commit someone else made, and leaves
+  the commits as they are when one it would change is signed.
+
+The name comes from the GitHub account the person signs in with or the
+[Forgejo account they linked](forgejo.md#6-link-your-teams-forgejo-accounts), by its ID, so a rename is
+followed. When they have no linked account on the repository's forge, nothing names them. For an
+automation it is the person who saved it, and for a linked job the person its parent acts for. Someone
+who replies to a job or runs it again does not take their place. A job started with a token made on
+the host and an eval job name nobody.
+
+Where the base branch requires reviews, the starter's own approval does not count when a person merges
+from the web app: someone else has to approve too.
+
 ### Push guard
 
 A pushed branch acts before anyone reviews it: CI runs its workflows, and a secret in it is in
@@ -1189,8 +1212,8 @@ Steps reach the job's forge through `jidoka`, with the step's own token:
 | --- | --- |
 | `jidoka checkout` | Clone `$JIDOKA_REPO` from its forge into the current directory, which must be empty, or fetch and switch when it already holds a clone of `$JIDOKA_REPO`, as a warm workspace does. An [eval job](configuration.md#trying-a-factory-change-on-past-jobs)'s clone then ends at `$JIDOKA_BASE_SHA`: the default branch, `origin/HEAD` and `$JIDOKA_BASE_BRANCH` point at it, the job's own branch stays, and no other branch, tag, reflog or object is left |
 | `jidoka check` | Run the [repository checks](#repository-checks) and write `checks.json`. It calls no forge |
-| `jidoka push` | Check the change against the [push guard](#push-guard) and push the current branch to `origin`. Save `change.patch` when the guard holds the push or the forge rejects it |
-| `jidoka pr open --title T --body-file F` | Open a ready pull request from the current branch into `$JIDOKA_BASE_BRANCH` (or the default branch when it is empty) and print its URL. When the branch already has an open pull request, update its title, body and base instead. `--body-file -` reads the body from stdin. When `$JIDOKA_ISSUE` is set and the body does not close that issue yet, a `Closes #12` line (`Fixes ENG-123` for Linear) links it, so the issue shows the pull request and closes when it merges. Into a `$JIDOKA_BASE_BRANCH` that is not the default branch, where GitHub ignores closing keywords, an issue on the forge gets `Part of #12` instead. The body ends with the route from `route.json`, when there is one, after the screenshots it lists (see [Control files](#control-files)). A refusal fails the step with the forge's answer |
+| `jidoka push` | Name the person who started the job as co-author on its new commits (see [Who started the job](#who-started-the-job)), check the change against the [push guard](#push-guard) and push the current branch to `origin`. Save `change.patch` when the guard holds the push or the forge rejects it |
+| `jidoka pr open --title T --body-file F` | Open a ready pull request from the current branch into `$JIDOKA_BASE_BRANCH` (or the default branch when it is empty) and print its URL. When the branch already has an open pull request, update its title, body and base instead. `--body-file -` reads the body from stdin. When `$JIDOKA_ISSUE` is set and the body does not close that issue yet, a `Closes #12` line (`Fixes ENG-123` for Linear) links it, so the issue shows the pull request and closes when it merges. Into a `$JIDOKA_BASE_BRANCH` that is not the default branch, where GitHub ignores closing keywords, an issue on the forge gets `Part of #12` instead. The body ends with the route from `route.json`, when there is one, after the screenshots it lists (see [Control files](#control-files)), and then with [who started the job](#who-started-the-job), whom a new pull request is assigned to. A refusal fails the step with the forge's answer |
 | `jidoka merge` | Comment the merge gate's judgment and label the pull request, then hand it to the control plane |
 
 `git` works too: the step's credential helper gives the token for the job's repository, on its
@@ -1240,6 +1263,9 @@ Step names are letters, digits, hyphens and underscores, and are unique in a pip
 | `JIDOKA_REPLAY_PR` | The number of the merged pull request of the job an eval job replays, set only in the eval job's merge gate run. `jidoka holdout` fetches its [held-out tests](configuration.md#held-out-tests) from it |
 | `JIDOKA_JOB_ID` | The job's ID |
 | `JIDOKA_ISSUE` | The issue the job works on, as its pull request names it: `#12` for an issue of the job's repository (from [GitHub Issues](github-issues.md), [Forgejo](forgejo.md) or an `issue_number` job), `owner/repo#12` for an issue of another repository, and the identifier, such as `ENG-123`, from [Linear](linear.md). Unset for a job from a prompt, a schedule or a trigger, and for an eval job. `jidoka pr open` reads it |
+| `JIDOKA_STARTED_BY` | The login, on the repository's forge, of the person who [started the job](#who-started-the-job). Unset, like the next two, when nobody is named. `jidoka push` and `jidoka pr open` read them |
+| `JIDOKA_STARTED_BY_EMAIL` | The forge's no-reply address for that account |
+| `JIDOKA_STARTED_FROM` | How they started it, such as `from the web app` or `with an automation` |
 | `JIDOKA_PIPELINE` | The pipeline's name |
 | `JIDOKA_DIR` | The control directory, outside the workspace |
 | `JIDOKA_INPUT_<NAME>` | Value of each declared pipeline input (`<NAME>` upper-cased), such as `JIDOKA_INPUT_ENVIRONMENT` |

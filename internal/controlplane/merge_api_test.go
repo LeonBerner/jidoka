@@ -32,6 +32,12 @@ var highRisk = runnerv1.Ship{Verdict: ship.Accepted, MergeGateDecision: "human_r
 // pull request #7 over with handed, at the head it judged, and returns the job.
 func (f *fixture) handOver(t *testing.T, key string, handed runnerv1.Ship) *jidokav1.Job {
 	t.Helper()
+	return f.handOverFor(t, f.token, key, handed)
+}
+
+// handOverFor is handOver for a job that token starts.
+func (f *fixture) handOverFor(t *testing.T, token, key string, handed runnerv1.Ship) *jidokav1.Job {
+	t.Helper()
 	fac := &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": {
 		Name:         "default",
 		MergeGateRun: "merge",
@@ -40,7 +46,13 @@ func (f *fixture) handOver(t *testing.T, key string, handed runnerv1.Ship) *jido
 	f.server.factory, f.server.engine.Factory, f.server.engine.AutoMerge = fac, fac, true
 	f.server.intake.Update("default", []string{"owner/repo"}, fac.Pipeline)
 	f.connect(t)
-	job := f.mustRunWith(t, key, "default", "owner/repo", "Drop the legacy column", nil)
+	request := promptJob(key)
+	request.Work = &jidokav1.CreateJobRequest_Prompt{Prompt: "Drop the legacy column"}
+	created, err := f.createJob(t, token, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	job := created.Job
 	record, err := f.store.Job(t.Context(), job.Id)
 	if err != nil {
 		t.Fatal(err)
@@ -120,8 +132,8 @@ func TestAPersonMergesAPullRequestTheMergeGateHeld(t *testing.T) {
 	if err := f.server.engine.Deliver(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if posted := f.github.Posted(); !slices.Contains(posted, fakegh.Post{Number: 7, Body: forge.Mark("Merged from Jidoka by runner-1.")}) {
-		t.Fatalf("posted = %+v, want who merged it on the pull request", posted)
+	if posted := f.github.Posted(); !slices.Contains(posted, fakegh.Post{Number: 7, Body: forge.Mark("Merged from Jidoka.")}) {
+		t.Fatalf("posted = %+v, want the merge on the pull request, with no name for a token that acts for no one", posted)
 	}
 
 	advance(t, f.server.engine, job.Id)
@@ -287,5 +299,43 @@ func TestAPullRequestSaysWhoMergedIt(t *testing.T) {
 		if got := mergedBy(test.job, members); got != test.want {
 			t.Errorf("mergedBy(%q, %q) = %q, want %q", test.job.MergedBy, test.job.MergedByUser, got, test.want)
 		}
+	}
+}
+
+// Where a review is required, the approval of whoever started the job does not
+// count, whoever merges. The pull request names who did by their account.
+func TestAStartersOwnApprovalDoesNotLetTheirPullRequestMerge(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	alice, err := f.identity.ResolveGitHubLogin(ctx, identity.GitHubProfile{ID: "5", Login: "alice"}, "github-id:5", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.github.SetAccount(5, "alice-renamed")
+	token, err := f.identity.CreateScopedToken(ctx, "alice-laptop", identity.RoleOperator, identity.ScopeAll, identity.Maker{UserID: alice.User.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	job := f.handOverFor(t, token, "merge:own", highRisk)
+	f.github.SetReviewDecision("APPROVED")
+	f.github.SetApprovals(1, 0, 5)
+	for _, by := range []string{token, f.token} {
+		if _, err := f.mergePullRequestAs(t, by, job.Id); connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), forge.OwnApproval) {
+			t.Fatalf("err = %v, want a refusal for want of someone else's approval", err)
+		}
+	}
+	if merged := f.github.Merged(); len(merged) != 0 {
+		t.Fatalf("merged = %v", merged)
+	}
+
+	f.github.SetApprovals(1, 0, 5, 6)
+	if _, err := f.mergePullRequestAs(t, token, job.Id); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.server.engine.Deliver(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if posted := f.github.Posted(); !slices.Contains(posted, fakegh.Post{Number: 7, Body: forge.Mark("Merged from Jidoka by @alice-renamed.")}) {
+		t.Fatalf("posted = %+v, want who merged it by the login they have now", posted)
 	}
 }

@@ -187,3 +187,35 @@ func TestARepeatedRefusalIsToldOnceAnHour(t *testing.T) {
 		t.Fatalf("%d refusals told, want 5", len(f.refusals))
 	}
 }
+
+// A person is named by the login their account has now, and nobody is named in
+// place of someone who has none.
+func TestCreditNamesOnlyALinkedMember(t *testing.T) {
+	f := newFixture()
+	f.forge.SetAccount(forge.Account{ID: "1", Login: "writer-renamed"})
+	ask := func(actsFor jobs.ActsFor) (forge.Account, forge.Identity, error) {
+		t.Helper()
+		account, err := f.Account(t.Context(), actsFor, "owner/repo")
+		if err != nil {
+			return forge.Account{}, forge.Identity{}, err
+		}
+		credit, err := f.Credit(t.Context(), actsFor, "owner/repo")
+		return account, credit, err
+	}
+	account, credit, err := ask(jobs.ActsForUser("writer"))
+	if want := (forge.Identity{Name: "writer-renamed", Email: "1+writer-renamed@users.noreply.github.com"}); err != nil || account.ID != "1" || credit != want {
+		t.Fatalf("writer = %+v, %+v, %v; want %+v", account, credit, err, want)
+	}
+	for _, nobody := range []jobs.ActsFor{"", jobs.ActsForOperator, jobs.ActsForTracker("linear"), jobs.ActsForApp(forge.GitHubHost, "77"), jobs.ActsForUser("unlinked"), jobs.ActsForUser("gone")} {
+		if account, credit, err := ask(nobody); err != nil || account != (forge.Account{}) || credit != (forge.Identity{}) {
+			t.Errorf("%q = %+v, %+v, %v; want nobody", nobody, account, credit, err)
+		}
+	}
+	// The forge no longer has reader's account.
+	if credit, err := f.Credit(t.Context(), jobs.ActsForUser("reader"), "owner/repo"); err != nil || credit != (forge.Identity{}) {
+		t.Errorf("reader = %+v, %v; want nobody", credit, err)
+	}
+	if _, _, err := ask(jobs.ActsForUser("broken")); err == nil {
+		t.Error("a team that cannot be read is taken for nobody")
+	}
+}

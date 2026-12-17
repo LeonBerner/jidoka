@@ -1,0 +1,166 @@
+package ship
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+
+	"github.com/LeonBerner/jidoka/internal/forge"
+)
+
+// Starter is the person who started the job, by their account on its forge. The
+// zero value is nobody, whom nothing names.
+type Starter struct {
+	Login string
+	// Email is the forge's no-reply address for the account.
+	Email string
+	// From is how they started the job, as it reads after their login, such as
+	// "from the web app".
+	From string
+}
+
+// Known reports whether the starter can be named on one line of a commit
+// message.
+func (s Starter) Known() bool {
+	return forge.ValidLogin(s.Login) && s.Email != "" && !strings.ContainsAny(s.Email, "<> \t\r\n\x00")
+}
+
+// AddStarter ends a pull request's body with who started its job. A job nobody
+// known started leaves the body as it is.
+func AddStarter(body string, starter Starter, jobID string) string {
+	if !starter.Known() {
+		return body
+	}
+	line := "Started by @" + starter.Login
+	if starter.From != "" {
+		line += " " + starter.From
+	}
+	return appendSection(body, line+" · Job "+jobID+"\n")
+}
+
+// creditStarter adds the starter as a co-author to the commits the push would
+// send, which changes nothing in them but their messages and so their IDs. It
+// leaves out merges, commits committer did not make, such as someone else's that
+// the branch took in, and those that name the starter already. A commit the
+// forge has is never changed, so the push stays a fast-forward.
+func creditStarter(ctx context.Context, options PushOptions, log io.Writer) error {
+	git := options.Git
+	listed, err := gitOutput(ctx, git, "rev-list", "--reverse", "--topo-order", "HEAD", "--not", "--remotes=origin")
+	if err != nil {
+		return err
+	}
+	commits := strings.Fields(listed)
+	if len(commits) == 0 {
+		return nil
+	}
+	head, err := gitOutput(ctx, git, "rev-parse", "--verify", "HEAD")
+	if err != nil {
+		return err
+	}
+	stage, err := os.MkdirTemp("", "jidoka-credit-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(stage)
+	trailer := fmt.Sprintf("Co-authored-by: %s <%s>", options.Starter.Login, options.Starter.Email)
+	rewritten := map[string]string{}
+	for _, sha := range commits {
+		var object strings.Builder
+		if stderr, err := git(ctx, &object, "cat-file", "commit", sha); err != nil {
+			return errors.New(firstLine(stderr, err))
+		}
+		credited, err := creditCommit(object.String(), trailer, options.Committer, rewritten)
+		if err != nil {
+			return fmt.Errorf("commit %s: %w", shortSHA(sha), err)
+		}
+		if credited == object.String() {
+			continue
+		}
+		file := filepath.Join(stage, sha)
+		if err := os.WriteFile(file, []byte(credited), 0o600); err != nil {
+			return err
+		}
+		if rewritten[sha], err = gitOutput(ctx, git, "hash-object", "-t", "commit", "-w", "--no-filters", file); err != nil {
+			return err
+		}
+	}
+	if rewritten[head] == "" {
+		return nil
+	}
+	if _, err := gitOutput(ctx, git, "update-ref", "-m", "jidoka push: credit "+options.Starter.Login, "HEAD", rewritten[head], head); err != nil {
+		return err
+	}
+	fmt.Fprintf(log, "Credited %s on %s.\n", options.Starter.Login, plural(len(rewritten), "commit"))
+	return nil
+}
+
+var errSigned = errors.New("it is signed, and a changed commit would lose its signature")
+
+// creditCommit is a commit object with its parents as they were rewritten and,
+// when committer made it, the trailer.
+func creditCommit(object, trailer, committer string, rewritten map[string]string) (string, error) {
+	headers, message, _ := strings.Cut(object, "\n\n")
+	lines := strings.Split(headers, "\n")
+	parents, ours, signed, moved := 0, false, false, false
+	for i, line := range lines {
+		name, value, _ := strings.Cut(line, " ")
+		switch name {
+		case "parent":
+			parents++
+			if now := rewritten[value]; now != "" {
+				lines[i], moved = "parent "+now, true
+			}
+		case "committer":
+			ours = committer != "" && strings.Contains(value, " <"+committer+"> ")
+		case "gpgsig", "gpgsig-sha256":
+			signed = true
+		}
+	}
+	if ours && parents < 2 {
+		message = addTrailer(message, trailer)
+	}
+	credited := strings.Join(lines, "\n") + "\n\n" + message
+	if !moved && credited == object {
+		return object, nil
+	}
+	if signed {
+		return "", errSigned
+	}
+	return credited, nil
+}
+
+var trailerLine = regexp.MustCompile(`^[A-Za-z0-9-]+: \S`)
+
+// addTrailer ends message with the trailer, in the trailers it ends with
+// already when there are some. A message that has it stays as it is.
+func addTrailer(message, trailer string) string {
+	for line := range strings.Lines(message) {
+		if strings.EqualFold(strings.TrimSpace(line), trailer) {
+			return message
+		}
+	}
+	text := strings.TrimRight(message, "\n")
+	separator := "\n\n"
+	if i := strings.LastIndex(text, "\n\n"); i >= 0 {
+		separator = "\n"
+		for line := range strings.Lines(text[i+2:]) {
+			// A line that starts with a space goes on from the trailer before it.
+			if !trailerLine.MatchString(line) && !strings.HasPrefix(line, " ") {
+				separator = "\n\n"
+			}
+		}
+	}
+	return text + separator + trailer + "\n"
+}
+
+func plural(count int, noun string) string {
+	if count == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", count, noun)
+}

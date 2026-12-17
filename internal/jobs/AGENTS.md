@@ -32,6 +32,8 @@ A job's lifecycle, and the store that records it.
 - `access.Checker` fails closed: nobody known, no linked account and no answer from the forge are each
   a `*Refusal`, which the audit log gets. `Refusal.Transient` says asking again may help, and only
   `Permanent` refusals end something already going (`access_test.go`).
+- `Store.StartedBy` reads the starter from the job's first event, which nothing changes. `Job.ActsFor`
+  moves to whoever replies or runs the job again, so never take it for the starter.
 - A gate's approval keeps the head it covered (`Gate.Head`), and `ApprovedHead` gives it to the engine
   for the next run only.
 - A reply never stops a run. A job with no run going runs again at once. Otherwise the reply

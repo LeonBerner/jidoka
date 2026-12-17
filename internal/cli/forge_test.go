@@ -31,6 +31,7 @@ func stepOnBranch(t *testing.T) {
 	t.Setenv("JIDOKA_FORGE_API_URL", "")
 	t.Setenv("JIDOKA_BASE_BRANCH", "")
 	t.Setenv("JIDOKA_ISSUE", "")
+	t.Setenv("JIDOKA_STARTED_BY", "")
 	t.Setenv("JIDOKA_DIR", "")
 	t.Setenv("JIDOKA_BASE_SHA", "")
 }
@@ -228,5 +229,24 @@ func TestStepCommandsNeedAForgeTheyCanReach(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestPROpenNamesAndAssignsWhoStartedTheJob(t *testing.T) {
+	github := fakegh.Install(t, "jidoka-bot")
+	stepOnBranch(t)
+	t.Setenv("JIDOKA_JOB_ID", "j_1")
+	t.Setenv("JIDOKA_STARTED_BY", "ana")
+	t.Setenv("JIDOKA_STARTED_BY_EMAIL", "5+ana@users.noreply.github.com")
+	t.Setenv("JIDOKA_STARTED_FROM", "from the web app")
+	var stdout, stderr bytes.Buffer
+	if code := Execute(t.Context(), []string{"pr", "open", "--title", "T", "--body-file", "-"}, strings.NewReader("Body"), &stdout, &stderr, "test"); code != 0 {
+		t.Fatalf("code = %d, stderr = %q", code, stderr.String())
+	}
+	if body, want := github.PRBody(7), "Body\n\nStarted by @ana from the web app · Job j_1\n"; body != want {
+		t.Fatalf("body = %q, want %q", body, want)
+	}
+	if got := github.Assignees(7); len(got) != 1 || got[0] != "ana" {
+		t.Fatalf("assignees = %q, want ana", got)
 	}
 }

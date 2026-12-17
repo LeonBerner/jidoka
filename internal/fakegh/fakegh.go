@@ -196,6 +196,10 @@ case "$method $endpoint" in
   cat "$file";;
 "GET repos/"*"/issues/comments?"*) page comments;;
 "POST graphql")
+  case "$fields" in *latestOpinionatedReviews*)
+    show "$dir/approvals" '{"data":{"repository":{"pullRequest":{"baseRefName":"main","baseRef":null,"latestOpinionatedReviews":{"nodes":[]}}}}}'
+    exit 0;;
+  esac
   case "$fields" in *lastEditedAt*)
     number=$(printf %%s "$fields" | sed -n 's/.*issue(number: \([0-9]*\)).*/\1/p')
     show "$dir/issue-changed-$number" '{"data":{"repository":{"issue":{"lastEditedAt":null,"timelineItems":{"nodes":[]}}}}}'
@@ -261,9 +265,21 @@ case "$method $endpoint" in
   fi
   printf '%%s\n' "$label" >> "$dir/repo-labels"
   echo '{}';;
+"GET repos/"*"/rules/branches/"*) show "$dir/rules" '[[]]';;
 "PATCH repos/"*"/issues/"*|"POST repos/"*"/assignees")
   # GitHub answers an edit with the issue as the test set it.
   number=$(printf %%s "$endpoint" | sed -n 's/.*issues\/\([0-9]*\).*/\1/p')
+  if [ -f "$dir/pr-branch-$number" ] && [ "$method" = POST ]; then
+    # A pull request keeps its assignees, and GitHub leaves out an account it
+    # cannot assign.
+    login=$(printf %%s "$payload" | sed -n 's/.*\["\([^"]*\)"\].*/\1/p')
+    if [ ! -f "$dir/cannot-assign" ]; then printf '%%s\n' "$login" >> "$dir/pr-assignees-$number"; fi
+    printf '{"assignees":['
+    separator=
+    for login in $(cat "$dir/pr-assignees-$number" 2>/dev/null); do printf '%%s{"login":"%%s"}' "$separator" "$login"; separator=,; done
+    echo ']}'
+    exit 0
+  fi
   show "$dir/issue-$number" '{}';;
 "DELETE repos/"*"/git/refs/heads/"*)
   # A branch is gone once deleted, or when the test's remote lacks it.
@@ -626,6 +642,39 @@ func (g *GitHub) SetJob(id int64, log string, steps ...map[string]any) {
 	g.t.Helper()
 	g.write("job-"+strconv.FormatInt(id, 10), map[string]any{"id": id, "steps": steps})
 	g.writeText("job-log-"+strconv.FormatInt(id, 10), log)
+}
+
+// SetApprovals sets the IDs of the people with write access whose approvals of
+// every pull request stand, and how many the branch protection rule and the
+// rulesets of the base branch want.
+func (g *GitHub) SetApprovals(protection, rulesets int, by ...int64) {
+	g.t.Helper()
+	reviews := []map[string]any{}
+	for _, id := range by {
+		reviews = append(reviews, map[string]any{"state": "APPROVED", "author": map[string]any{"databaseId": id}})
+	}
+	pull := map[string]any{"baseRefName": "main", "baseRef": map[string]any{"refUpdateRule": nil}, "latestOpinionatedReviews": map[string]any{"nodes": reviews}}
+	if protection > 0 {
+		pull["baseRef"] = map[string]any{"refUpdateRule": map[string]int{"requiredApprovingReviewCount": protection}}
+	}
+	g.write("approvals", map[string]any{"data": map[string]any{"repository": map[string]any{"pullRequest": pull}}})
+	rules := []map[string]any{{"type": "deletion"}}
+	if rulesets > 0 {
+		rules = append(rules, map[string]any{"type": "pull_request", "parameters": map[string]int{"required_approving_review_count": rulesets}})
+	}
+	g.write("rules", [][]map[string]any{rules})
+}
+
+// RefuseAssignees makes GitHub leave out every account a pull request would be
+// assigned to, as it does one that cannot read the repository.
+func (g *GitHub) RefuseAssignees() {
+	g.t.Helper()
+	g.writeText("cannot-assign", "")
+}
+
+// Assignees are the logins a pull request was assigned to, in order.
+func (g *GitHub) Assignees(number int) []string {
+	return lines(g.read("pr-assignees-" + strconv.Itoa(number)))
 }
 
 // SetNoChecks makes gh pr checks say no checks were reported.

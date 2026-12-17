@@ -266,6 +266,18 @@ func TestUnmetRulesAreARequiredReviewAndRequiredChecks(t *testing.T) {
 			g.SetReviewDecision("APPROVED")
 			g.SetRequiredChecks([]map[string]string{check("ci", "pass"), check("docs", "skipping")})
 		}, nil},
+		{"approved by the starter alone", func(g *fakegh.GitHub) { g.SetReviewDecision("APPROVED"); g.SetApprovals(0, 0, 5) }, []string{forge.OwnApproval}},
+		{"approved by the starter and another", func(g *fakegh.GitHub) { g.SetReviewDecision("APPROVED"); g.SetApprovals(1, 0, 5, 6) }, nil},
+		{"two wanted by a protection rule", func(g *fakegh.GitHub) { g.SetReviewDecision("APPROVED"); g.SetApprovals(2, 1, 5, 6) }, []string{forge.OwnApproval}},
+		{"two wanted by a ruleset", func(g *fakegh.GitHub) { g.SetReviewDecision("APPROVED"); g.SetApprovals(0, 2, 5, 6) }, []string{forge.OwnApproval}},
+		{"two others", func(g *fakegh.GitHub) { g.SetReviewDecision("APPROVED"); g.SetApprovals(0, 2, 5, 6, 7) }, nil},
+		{"an approval by an account that is gone", func(g *fakegh.GitHub) { g.SetReviewDecision("APPROVED"); g.SetApprovals(1, 0, 5, 0) }, []string{forge.OwnApproval}},
+		{"a plan with no rulesets", func(g *fakegh.GitHub) {
+			g.SetReviewDecision("APPROVED")
+			g.SetApprovals(1, 0, 5, 6)
+			g.FailOn("rules/branches", "gh: Upgrade to GitHub Pro (HTTP 403)")
+		}, nil},
+		{"the starter's approval where none is required", func(g *fakegh.GitHub) { g.SetApprovals(0, 0, 5) }, nil},
 		{"no review yet", func(g *fakegh.GitHub) { g.SetReviewDecision("REVIEW_REQUIRED") }, []string{"it lacks a required review"}},
 		{"a decision GitHub adds later", func(g *fakegh.GitHub) { g.SetReviewDecision("SOMETHING_NEW") }, []string{"it lacks a required review"}},
 		{"changes requested and checks", func(g *fakegh.GitHub) {
@@ -277,7 +289,7 @@ func TestUnmetRulesAreARequiredReviewAndRequiredChecks(t *testing.T) {
 			github := fakegh.Install(t, "jidoka-bot")
 			github.SetBranchPR("jidoka/one", 7, "OPEN", false)
 			test.set(github)
-			if got, err := New(nil).UnmetRules(t.Context(), repo, 7); err != nil || !slices.Equal(got, test.want) {
+			if got, err := New(nil).UnmetRules(t.Context(), repo, 7, forge.Account{ID: "5", Login: "ana"}); err != nil || !slices.Equal(got, test.want) {
 				t.Fatalf("unmet = %q, %v; want %q", got, err, test.want)
 			}
 		})
@@ -286,7 +298,7 @@ func TestUnmetRulesAreARequiredReviewAndRequiredChecks(t *testing.T) {
 		github := fakegh.Install(t, "jidoka-bot")
 		github.SetBranchPR("jidoka/one", 7, "OPEN", false)
 		github.FailOn(call, "gh: Server Error (HTTP 502)")
-		if unmet, err := New(nil).UnmetRules(t.Context(), repo, 7); !forge.IsTransient(err) {
+		if unmet, err := New(nil).UnmetRules(t.Context(), repo, 7, forge.Account{}); !forge.IsTransient(err) {
 			t.Errorf("with %s failing, unmet = %q, err = %v; want a transient error", call, unmet, err)
 		}
 	}

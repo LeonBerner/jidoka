@@ -136,7 +136,10 @@ pipeline's push guard, with its defaults filled in. The runner gives it to every
 the step in `resume_from_step`, as `JIDOKA_PUSH_ALLOWED_BY`. `issue` names the
 issue the job works on, as its pull request links it (`#12`, `owner/repo#12` or a tracker's
 identifier such as `ENG-123`), and is absent when it works on none. The runner gives it to
-steps as `JIDOKA_ISSUE`. `warm` asks the runner to start the run from a
+steps as `JIDOKA_ISSUE`. `started_by` is the person who started the job: their `login` on the
+repository's forge, the forge's no-reply `email` for the account, and `from`, how they started it. It
+is absent when no person did, when they have no linked account there, and for an eval job. The runner
+gives it to steps as `JIDOKA_STARTED_BY`, `JIDOKA_STARTED_BY_EMAIL` and `JIDOKA_STARTED_FROM`. `warm` asks the runner to start the run from a
 [warm workspace](#warm-workspaces).
 
 `Ack` has these fields:

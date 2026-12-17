@@ -46,6 +46,12 @@ type Host interface {
 	Pull(number int) forge.PRChange
 	Comments(number int) []string
 	Labels(number int) []string
+	Assignees(number int) []string
+	// RefuseAssignees makes the forge leave out whom a pull request would be
+	// assigned to, as it does an account that cannot be.
+	RefuseAssignees()
+	// NoReply is the no-reply address the forge gives an account.
+	NoReply(id, login string) string
 	RepoLabels() []forge.Label
 }
 
@@ -85,6 +91,8 @@ var cases = []struct {
 	{"CheckOutputReadsTheLogOfAFailedCheck", checkOutput},
 	{"AccountByIDFollowsARename", accountRename},
 	{"PermissionIsTheAccountsAndNotTheLogins", permissions},
+	{"CreditIsTheLoginNowAndNeverTheirOwnAddress", credit},
+	{"StepAssignsOnePersonMoreOrSaysItCannot", assign},
 	{"CommentsAndLabelsGoOnThePullRequest", commentsAndLabels},
 	{"PRURLLinksToThePullRequest", prURL},
 	{"StepEditsAPullRequest", stepEdits},
@@ -382,6 +390,43 @@ func permissions(t *testing.T, h Host) {
 	h.FailLookups()
 	if got, err := f.Permission(ctx, h.Repo(), forge.Account{ID: late, Login: "hal"}); !forge.IsTransient(err) || got != "" {
 		t.Errorf("Permission while the forge fails = %q, %v; want a transient failure", got, err)
+	}
+}
+
+// The login linked to the account may be an old one, which someone else has
+// now.
+func credit(t *testing.T, h Host) {
+	ctx, f := t.Context(), h.Forge()
+	id := h.AddAccount("Octocat")
+	h.RenameAccount(id, "Octo-Renamed")
+	h.AddAccount("impostor")
+	got, err := f.Credit(ctx, h.Repo(), forge.Account{ID: id, Login: "impostor"})
+	if want := (forge.Identity{Name: "Octo-Renamed", Email: h.NoReply(id, "Octo-Renamed")}); err != nil || got != want {
+		t.Fatalf("Credit = %+v, %v; want %+v", got, err, want)
+	}
+	if got, err := f.Credit(ctx, h.Repo(), forge.Account{ID: "999999999", Login: "impostor"}); !errors.Is(err, forge.ErrNoAccount) {
+		t.Fatalf("Credit of no account = %+v, %v; want ErrNoAccount", got, err)
+	}
+	h.FailLookups()
+	if got, err := f.Credit(ctx, h.Repo(), forge.Account{ID: id}); !forge.IsTransient(err) {
+		t.Fatalf("Credit while the forge fails = %+v, %v; want a transient failure", got, err)
+	}
+}
+
+func assign(t *testing.T, h Host) {
+	ctx, repo, step := t.Context(), h.Repo(), h.Step()
+	number := h.AddPull("jidoka/j_1", forge.PROpen, false)
+	for _, login := range []string{"ana", "ben"} {
+		if err := step.Assign(ctx, repo, number, login); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := slices.Sorted(slices.Values(h.Assignees(number))); !slices.Equal(got, []string{"ana", "ben"}) {
+		t.Fatalf("assignees = %q, want both", got)
+	}
+	h.RefuseAssignees()
+	if err := step.Assign(ctx, repo, number, "cat"); !forge.IsPermanent(err) || !strings.Contains(err.Error(), "cat") {
+		t.Fatalf("Assign of someone the forge leaves out = %v, want a permanent failure that names them", err)
 	}
 }
 

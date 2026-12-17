@@ -16,6 +16,7 @@ type Step struct {
 	PR         *forge.BranchPR
 	Err        error
 	CreateErr  error
+	AssignErr  error
 	Created    []forge.PRChange
 	Edited     []forge.PRChange
 	Cloned     []string
@@ -108,6 +109,13 @@ func (s *Step) RemoveLabel(_ context.Context, _ forge.RepoRef, number int, label
 		s.PR.Labels = slices.DeleteFunc(s.PR.Labels, func(name string) bool { return name == label })
 	}
 	return nil
+}
+
+func (s *Step) Assign(_ context.Context, _ forge.RepoRef, number int, login string) error {
+	if err := s.record("assign %d %s", number, login); err != nil {
+		return err
+	}
+	return s.AssignErr
 }
 
 func (s *Step) PRURL(repo forge.RepoRef, number int) string {

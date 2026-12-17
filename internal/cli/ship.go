@@ -83,7 +83,7 @@ func newPushCommand(options *commandOptions) *cobra.Command {
 	return &cobra.Command{
 		Use:   "push",
 		Short: "Check the change and push the job's branch to origin, inside a step",
-		Long: "Check what the branch changes beyond $JIDOKA_BASE_REF (or origin/HEAD) against the pipeline's push guard, then push HEAD " +
+		Long: "Name $JIDOKA_STARTED_BY as co-author on the job's commits that are not on origin yet, check what the branch changes beyond $JIDOKA_BASE_REF (or origin/HEAD) against the pipeline's push guard, then push HEAD " +
 			"to origin and track it. A change that touches a protected path, is over a limit, adds what looks like a secret or " +
 			"does not pass the pipeline's scanner is held: nothing is pushed, the step fails with the findings, and a person can " +
 			"run the job again from the step and allow the push. When the push fails, the step fails and says what GitHub answered. " +
@@ -112,6 +112,8 @@ func newPushCommand(options *commandOptions) *cobra.Command {
 				Guard:     guard,
 				Held:      filepath.Join(control, runnerv1.PushHeldFile),
 				AllowedBy: os.Getenv(runnerv1.PushAllowedByEnv),
+				Starter:   jobStarter(),
+				Committer: os.Getenv("GIT_COMMITTER_EMAIL"),
 			})
 		},
 	}

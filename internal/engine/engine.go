@@ -408,6 +408,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 		HeadSHA:        claim.Run.Head,
 		ReplayPR:       replayPR,
 		Issue:          issue,
+		StartedBy:      e.startedBy(ctx, claim.Job),
 		Vars:           map[string]string{"repo": claim.Job.Repo, "auto_merge": strconv.FormatBool(cfg.autoMerge)},
 		Inputs:         inputs,
 		Prompt:         jobstore.RenderLog(claim.Entries),

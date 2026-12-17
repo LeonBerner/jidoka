@@ -77,10 +77,14 @@ type RunRequest struct {
 	// it: #12 in the job's own repository, owner/repo#12 in another, or a
 	// tracker's identifier such as ENG-123. Steps get it as JIDOKA_ISSUE.
 	// Empty when the job works on no issue, as an eval job never does.
-	Issue  string            `json:"issue,omitempty"`
-	Vars   map[string]string `json:"vars,omitempty"`
-	Inputs map[string]string `json:"inputs,omitempty"`
-	Prompt string            `json:"prompt"`
+	Issue string `json:"issue,omitempty"`
+	// StartedBy is the person who started the job, for its commits and its pull
+	// request to name. Nil when no person did, when they have no linked account
+	// on Repository's forge, and for an eval job.
+	StartedBy *StartedBy        `json:"started_by,omitempty"`
+	Vars      map[string]string `json:"vars,omitempty"`
+	Inputs    map[string]string `json:"inputs,omitempty"`
+	Prompt    string            `json:"prompt"`
 	// Files are the factory's agents, prompts, scripts and skills, by a path
 	// FilePath matches, such as prompts/plan.md or skills/core/SKILL.md. They
 	// are written to the control directory.
@@ -113,6 +117,24 @@ type RunRequest struct {
 	// workspace. See Warm.
 	Warm *Warm `json:"warm,omitempty"`
 }
+
+// StartedBy is a person's account on the forge of a job they started.
+type StartedBy struct {
+	// Login is the account's login now. Steps get it as StartedByEnv.
+	Login string `json:"login"`
+	// Email is the forge's no-reply address for the account, never the person's
+	// own. Steps get it as StartedByEmailEnv.
+	Email string `json:"email"`
+	// From is how they started the job, such as "from the web app". Steps get it
+	// as StartedFromEnv.
+	From string `json:"from,omitempty"`
+}
+
+const (
+	StartedByEnv      = "JIDOKA_STARTED_BY"
+	StartedByEmailEnv = "JIDOKA_STARTED_BY_EMAIL"
+	StartedFromEnv    = "JIDOKA_STARTED_FROM"
+)
 
 // fileName is one part of a factory file's path. It never starts with a dot.
 const fileName = `[A-Za-z0-9][A-Za-z0-9_.-]*`

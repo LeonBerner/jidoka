@@ -292,6 +292,9 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 	if request.Issue != "" {
 		environment = append(environment, "JIDOKA_ISSUE="+request.Issue)
 	}
+	if by := request.StartedBy; by != nil {
+		environment = append(environment, runnerv1.StartedByEnv+"="+by.Login, runnerv1.StartedByEmailEnv+"="+by.Email, runnerv1.StartedFromEnv+"="+by.From)
+	}
 	if request.ParentJobID != "" {
 		environment = append(environment, "JIDOKA_PARENT_JOB_ID="+request.ParentJobID)
 	}

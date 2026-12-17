@@ -152,6 +152,43 @@ func (c *Checker) Sender(ctx context.Context, host, accountID string, app bool, 
 	return jobs.ActsForUser(person.ID), nil
 }
 
+// Account is the linked account, on repo's forge, of the team member actsFor is.
+// It is empty for anyone else and for a member with none there. Its login may be
+// an old one.
+func (c *Checker) Account(ctx context.Context, actsFor jobs.ActsFor, repo string) (forge.Account, error) {
+	id, ok := actsFor.User()
+	if !ok {
+		return forge.Account{}, nil
+	}
+	ref, err := forge.ParseRepo(repo)
+	if err != nil {
+		return forge.Account{}, err
+	}
+	person, err := c.People.Person(ctx, id)
+	if errors.Is(err, ErrNoPerson) {
+		return forge.Account{}, nil
+	}
+	return person.Accounts[ref.Host], err
+}
+
+// Credit is how commits and pull requests in repo name the team member actsFor
+// is, as Account finds them and the forge names them now. It is empty for nobody.
+func (c *Checker) Credit(ctx context.Context, actsFor jobs.ActsFor, repo string) (forge.Identity, error) {
+	account, err := c.Account(ctx, actsFor, repo)
+	if err != nil || account.ID == "" {
+		return forge.Identity{}, err
+	}
+	host, ref, err := c.Forges().Resolve(repo)
+	if err != nil {
+		return forge.Identity{}, err
+	}
+	credit, err := host.Credit(ctx, ref, account)
+	if errors.Is(err, forge.ErrNoAccount) {
+		return forge.Identity{}, nil
+	}
+	return credit, err
+}
+
 // MayWrite reports whether an account may write to repo's code, whether or not
 // it belongs to a team member. No answer is an error, never a no.
 func (c *Checker) MayWrite(ctx context.Context, repo string, account forge.Account) (bool, error) {

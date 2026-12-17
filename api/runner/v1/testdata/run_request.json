@@ -11,6 +11,11 @@
   "head_sha": "6666666666666666666666666666666666666666",
   "replay_pr": 7,
   "issue": "#12",
+  "started_by": {
+    "login": "ana",
+    "email": "5+ana@users.noreply.github.com",
+    "from": "from the web app"
+  },
   "vars": {
     "repo": "owner/repo"
   },

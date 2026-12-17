@@ -16,6 +16,10 @@ type Review struct {
 	// when it was submitted. They are one time unless UpdatedAt is set.
 	SubmittedAt, UpdatedAt time.Time
 	Dismissed              bool
+	// Unofficial means the review does not count towards the base branch's
+	// rules, such as one by a person who may not write.
+	Unofficial bool
+	Stale      bool
 }
 
 // LineComment is a review's comment on a line of the diff, or on one that was
@@ -55,6 +59,8 @@ func (s *Server) listReviews(w http.ResponseWriter, r *http.Request, repo *Repo,
 			"submitted_at":   review.SubmittedAt,
 			"updated_at":     updated,
 			"dismissed":      review.Dismissed,
+			"official":       !review.Unofficial,
+			"stale":          review.Stale,
 		})
 	}
 	writePage(w, r, s.pageSize(), reviews)

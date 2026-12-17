@@ -26,7 +26,7 @@ func (s *Server) getAccount(w http.ResponseWriter, r *http.Request) {
 	login := r.PathValue("username")
 	for id, has := range s.accounts {
 		if strings.EqualFold(has, login) {
-			writeJSON(w, http.StatusOK, map[string]any{"id": id, "login": has})
+			writeJSON(w, http.StatusOK, map[string]any{"id": id, "login": has, "email": emailFor(r, has)})
 			return
 		}
 	}
@@ -35,6 +35,19 @@ func (s *Server) getAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeError(w, http.StatusNotFound, "The target couldn't be found.")
+}
+
+// NoReplyDomain is the domain of the address the fake gives people in place of
+// their own, as Forgejo's NO_REPLY_ADDRESS setting is.
+const NoReplyDomain = "hidden.forgejo.test"
+
+// emailFor is a person's own address to anyone signed in, and their no-reply
+// one to anyone else, as Forgejo shows a person who does not hide theirs.
+func emailFor(r *http.Request, login string) string {
+	if r.Header.Get("Authorization") == "" {
+		return strings.ToLower(login) + "@" + NoReplyDomain
+	}
+	return login + "@personal.example.test"
 }
 
 // Forgejo answers /users/search?uid= with an envelope holding the person with

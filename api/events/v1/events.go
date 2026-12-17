@@ -77,6 +77,9 @@ type Created struct {
 	BaseBranch  string `json:"base_branch"`
 	IssueNumber int    `json:"issue_number,omitempty"`
 	ParentJobID string `json:"parent_job_id,omitempty"`
+	// ActsFor is who started the job, as jobs.ActsFor writes it. Who the job acts
+	// for can change later, and who started it cannot.
+	ActsFor string `json:"acts_for,omitempty"`
 	// FactorySnapshot and BaseSHA are what an eval job keeps for every run: the
 	// hash of the candidate factory's snapshot and the commit it starts from.
 	FactorySnapshot string `json:"factory_snapshot,omitempty"`

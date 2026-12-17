@@ -1013,7 +1013,7 @@ working (replied, merge gate run next) | merged by a person | -> working
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.merged by ana {"from":"working","to":"working","number":7,"head":"abc123"}
     do  note from ana "Merged pull request #7."
-    do  comment on the pull request "Merged from Jidoka by ana."
+    do  comment on the pull request "Merged from Jidoka."
 working (replied, merge gate run next) | merged by a person, another pull request | illegal: the pull request is not the job's
 
 ## waiting
@@ -1316,7 +1316,7 @@ pr_ready | merged by a person | -> pr_ready
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.merged by ana {"from":"pr_ready","to":"pr_ready","number":7,"head":"abc123"}
     do  note from ana "Merged pull request #7."
-    do  comment on the pull request "Merged from Jidoka by ana."
+    do  comment on the pull request "Merged from Jidoka."
 pr_ready | merged by a person, another pull request | illegal: the pull request is not the job's
 
 ## done
@@ -1411,7 +1411,7 @@ done | merged by a person | -> done
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.merged by ana {"from":"done","to":"done","number":7,"head":"abc123"}
     do  note from ana "Merged pull request #7."
-    do  comment on the pull request "Merged from Jidoka by ana."
+    do  comment on the pull request "Merged from Jidoka."
 done | merged by a person, another pull request | illegal: the pull request is not the job's
 
 ## failed
@@ -1532,7 +1532,7 @@ failed | merged by a person | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.merged by ana {"from":"failed","to":"failed","number":7,"head":"abc123"}
     do  note from ana "Merged pull request #7."
-    do  comment on the pull request "Merged from Jidoka by ana."
+    do  comment on the pull request "Merged from Jidoka."
 failed | merged by a person, another pull request | illegal: the pull request is not the job's
 
 ## failed (push held)
@@ -2016,7 +2016,7 @@ cancelled | merged by a person | -> cancelled
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.merged by ana {"from":"cancelled","to":"cancelled","number":7,"head":"abc123"}
     do  note from ana "Merged pull request #7."
-    do  comment on the pull request "Merged from Jidoka by ana."
+    do  comment on the pull request "Merged from Jidoka."
 cancelled | merged by a person, another pull request | illegal: the pull request is not the job's
 
 ## working (traced)
@@ -2435,7 +2435,7 @@ pr_ready (traced) | merged by a person | -> pr_ready
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.merged by ana {"from":"pr_ready","to":"pr_ready","number":7,"head":"abc123"}
     do  note from ana "Merged pull request #7."
-    do  comment on the pull request "Merged from Jidoka by ana."
+    do  comment on the pull request "Merged from Jidoka."
 pr_ready (traced) | merged by a person, another pull request | illegal: the pull request is not the job's
 
 ## failed (traced)
@@ -2557,5 +2557,5 @@ failed (traced) | merged by a person | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.merged by ana {"from":"failed","to":"failed","number":7,"head":"abc123"}
     do  note from ana "Merged pull request #7."
-    do  comment on the pull request "Merged from Jidoka by ana."
+    do  comment on the pull request "Merged from Jidoka."
 failed (traced) | merged by a person, another pull request | illegal: the pull request is not the job's
