@@ -226,6 +226,22 @@ message MergeGateTotals {
   int32 medium_risk = 7;
   // high_risk is the jobs it rated high risk.
   int32 high_risk = 8;
+  // agreement is how its verdicts compare with what people did.
+  Agreement agreement = 9;
+}
+
+// Agreement is how often the merge gate's verdict matched what a person did with
+// the pull request it judged, over the jobs created in the range. It leaves out a
+// verdict no person answered, such as one on a pull request Jidoka merged.
+message Agreement {
+  // agreed is the verdicts a person bore out: they merged as judged what it
+  // approved at low risk, or changed or closed anything else.
+  int32 agreed = 1;
+  // too_loose is the pull requests it approved at low risk that a person changed
+  // or closed.
+  int32 too_loose = 2;
+  // too_strict is the pull requests it held that a person merged as judged.
+  int32 too_strict = 3;
 }
 
 // CycleTimes is how long the jobs whose pull request merged in the range took,
@@ -292,6 +308,9 @@ message StatsGroup {
   int32 cost_unknown = 8;
   // merged_pull_requests is the group's pull requests that merged.
   int32 merged_pull_requests = 9;
+  // agreement is how the merge gate's verdicts on the group's jobs compare with
+  // what people did. It counts nothing for a pipeline or a source.
+  Agreement agreement = 10;
 }
 
 // MonthSpend summarises spend for the current UTC calendar month.

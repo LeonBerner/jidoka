@@ -870,7 +870,7 @@ func TestStatsCountOnlyJidokasOwnMergeAsAutoMerged(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := StatsMergeGate{Evaluated: 3, Approved: 3, AutoMerged: 1, LowRisk: 3}
+	want := StatsMergeGate{Evaluated: 3, Approved: 3, AutoMerged: 1, LowRisk: 3, Agreement: Agreement{Agreed: 1}}
 	if stats.MergeGate != want {
 		t.Fatalf("merge_gate = %+v, want %+v", stats.MergeGate, want)
 	}

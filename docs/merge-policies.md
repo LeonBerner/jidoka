@@ -42,14 +42,39 @@ auto-merge says nothing about the next one's.
 
 Run observe mode for a week:
 
-1. Check every PR where you disagree with the gate's verdict.
-2. Tighten `.jidoka/merge-policy.md` on `main` to encode those edge cases.
+1. Read the project's agreement in the **Merge gate** panel on Insights, or beside its switch on
+   Settings → Projects. It is [how often the verdict matched what you did](#how-agreement-is-counted).
+2. Look at the pull requests where the gate was too loose first: with auto-merge on, Jidoka would
+   have merged them. Tighten `.jidoka/merge-policy.md` on `main` to encode those edge cases.
 3. Turn the project's auto-merge on once the gate matches your judgment: with the **Auto-merge**
    switch on Settings → Projects, or with `auto_merge: true` under `projects` for a repository
    `config.yaml` lists.
 
 You can also turn it on at once. Turn it off again at any time: a pull request that already waits
 for its checks then stays open too.
+
+### How agreement is counted
+
+The first thing a person does with a pull request answers the merge gate's verdict on it:
+
+| What happened | The gate approved at low risk | Any other verdict |
+| --- | --- | --- |
+| A person merged it as it was judged, from Jidoka or on the forge | Agreed | Too strict |
+| A person merged it after a person added commits to it | Too loose | Agreed |
+| A person replied to the job or ran it again | Too loose | Agreed |
+| A person closed it | Too loose | Agreed |
+
+A job counts each verdict a person answered, so one sent back once and then merged counts twice.
+These count nothing:
+
+- a pull request Jidoka merged;
+- one that PR Steward or a review bot had changed, until the gate judges it again;
+- an eval job's;
+- one that merged when Jidoka could not tell who added commits after the verdict: the forge did not
+  say, or somebody who may not start jobs did.
+
+The figures cover the jobs created in the range you pick, and the last 30 days on Settings. Jidoka
+shows them and leaves the decision to you: it never turns auto-merge on by itself.
 
 ## What runs before the push, and what before the merge
 

@@ -112,7 +112,7 @@ GROUP BY state;
 
 -- name: ListJobFactsByID :many
 -- The IDs are a JSON array. The repos count unless every_repo is 1.
-SELECT id, source, origin, repo, agent, state, created_at, updated_at, pr_opened_at, merged_at, merged_by, first_review_at, pr_state, human_reviews, human_commits, steward_retries, merge_gate_decision, merge_gate_risk, merge_gate_reason
+SELECT id, source, origin, repo, agent, state, created_at, updated_at, pr_opened_at, merged_at, merged_by, first_review_at, pr_state, human_reviews, human_commits, steward_retries, merge_gate_decision, merge_gate_risk, merge_gate_reason, gate_agreed, gate_too_loose, gate_too_strict
 FROM jobs
 WHERE id IN (SELECT value FROM json_each(CAST(sqlc.arg(ids) AS TEXT))) AND (CAST(sqlc.arg(every_repo) AS BIGINT) = 1 OR repo IN (SELECT value FROM json_each(CAST(sqlc.arg(repos) AS TEXT))))
 ORDER BY seq;
@@ -147,7 +147,7 @@ SELECT DISTINCT origin FROM jobs WHERE origin <> '' AND (CAST(sqlc.arg(every_rep
 
 -- name: ListJobsMovedSince :many
 -- The repos are a JSON array, which counts unless every_repo is 1.
-SELECT id, source, origin, repo, agent, state, created_at, updated_at, pr_opened_at, merged_at, merged_by, first_review_at, pr_state, human_reviews, human_commits, steward_retries, merge_gate_decision, merge_gate_risk, merge_gate_reason
+SELECT id, source, origin, repo, agent, state, created_at, updated_at, pr_opened_at, merged_at, merged_by, first_review_at, pr_state, human_reviews, human_commits, steward_retries, merge_gate_decision, merge_gate_risk, merge_gate_reason, gate_agreed, gate_too_loose, gate_too_strict
 FROM jobs
 WHERE (created_at >= CAST(sqlc.arg(since) AS TEXT) OR updated_at >= CAST(sqlc.arg(since) AS TEXT)
     OR pr_opened_at >= CAST(sqlc.arg(since) AS TEXT) OR merged_at >= CAST(sqlc.arg(since) AS TEXT))
@@ -156,7 +156,7 @@ ORDER BY seq;
 
 -- name: ListMergedJobs :many
 -- The repos are a JSON array, which counts unless every_repo is 1.
-SELECT id, source, origin, repo, agent, state, created_at, updated_at, pr_opened_at, merged_at, merged_by, first_review_at, pr_state, human_reviews, human_commits, steward_retries, merge_gate_decision, merge_gate_risk, merge_gate_reason
+SELECT id, source, origin, repo, agent, state, created_at, updated_at, pr_opened_at, merged_at, merged_by, first_review_at, pr_state, human_reviews, human_commits, steward_retries, merge_gate_decision, merge_gate_risk, merge_gate_reason, gate_agreed, gate_too_loose, gate_too_strict
 FROM jobs
 WHERE merged_at >= CAST(sqlc.arg(since) AS TEXT)
   AND (CAST(sqlc.arg(every_repo) AS BIGINT) = 1 OR repo IN (SELECT value FROM json_each(CAST(sqlc.arg(repos) AS TEXT))))

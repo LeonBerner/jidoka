@@ -112,6 +112,10 @@ A job's lifecycle, and the store that records it.
   (`TestRetentionKeepsTheDatabaseBounded`).
 - No other module writes these tables. A transaction that changes a job and its run takes the
   job's row before the run's, and no statement here reads a run table.
+- One merge gate verdict at a time waits for what a person does with the pull request
+  (`Job.MergeGateAt`), and the first answer adds it to `Job.Agreement` (`agreement.go`). What Jidoka
+  or a bot did, and a merge nobody can tell a person changed, are no answer. `Job.Agreement` covers
+  every turn of the job, so running it again keeps it (`agreement_test.go`).
 - A job's review facts (`pr_opened_at`, `first_review_at`, `human_reviews`) count people only,
   never bots. Running again a job whose pull request merged or closed clears them and its
   `human_touches` (`ForgetTouches`), so the next pull request is measured fresh.

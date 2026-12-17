@@ -516,6 +516,7 @@
         "byRepository": [
           {
             "name": "acme/api",
+            "agreement": { "agreed": 3, "tooStrict": 1 },
             "jobs": {
               "total": 20,
               "active": 1,
@@ -534,6 +535,7 @@
           },
           {
             "name": "acme/web",
+            "agreement": { "agreed": 2 },
             "jobs": {
               "total": 17,
               "active": 2,
@@ -552,6 +554,7 @@
           },
           {
             "name": "acme/docs",
+            "agreement": { "agreed": 1 },
             "jobs": {
               "total": 1,
               "active": 0,
@@ -1327,6 +1330,7 @@
         "byRepository": [
           {
             "name": "acme/api",
+            "agreement": { "agreed": 6, "tooStrict": 1 },
             "jobs": {
               "total": 41,
               "active": 1,
@@ -1345,6 +1349,7 @@
           },
           {
             "name": "acme/web",
+            "agreement": { "agreed": 4, "tooLoose": 1, "tooStrict": 1 },
             "jobs": {
               "total": 35,
               "active": 2,
@@ -1363,6 +1368,7 @@
           },
           {
             "name": "acme/docs",
+            "agreement": { "agreed": 2 },
             "jobs": {
               "total": 2,
               "active": 0,
@@ -2594,6 +2600,7 @@
         "byRepository": [
           {
             "name": "acme/api",
+            "agreement": { "agreed": 14, "tooStrict": 2 },
             "jobs": {
               "total": 85,
               "active": 1,
@@ -2612,6 +2619,7 @@
           },
           {
             "name": "acme/web",
+            "agreement": { "agreed": 9, "tooLoose": 1, "tooStrict": 2 },
             "jobs": {
               "total": 73,
               "active": 2,
@@ -2630,6 +2638,7 @@
           },
           {
             "name": "acme/docs",
+            "agreement": { "agreed": 3, "tooLoose": 1 },
             "jobs": {
               "total": 5,
               "active": 0,
@@ -13521,6 +13530,7 @@
         "byRepository": [
           {
             "name": "acme/api",
+            "agreement": { "agreed": 14, "tooStrict": 2 },
             "jobs": {
               "total": 85,
               "active": 1,
@@ -13539,6 +13549,7 @@
           },
           {
             "name": "acme/web",
+            "agreement": { "agreed": 9, "tooLoose": 1, "tooStrict": 2 },
             "jobs": {
               "total": 73,
               "active": 2,
@@ -13557,6 +13568,7 @@
           },
           {
             "name": "acme/docs",
+            "agreement": { "agreed": 3, "tooLoose": 1 },
             "jobs": {
               "total": 5,
               "active": 0,
@@ -16324,6 +16336,7 @@
         "byRepository": [
           {
             "name": "acme/api",
+            "agreement": { "agreed": 14, "tooStrict": 2 },
             "jobs": {
               "total": 85,
               "active": 1,
@@ -16342,6 +16355,7 @@
           },
           {
             "name": "acme/web",
+            "agreement": { "agreed": 9, "tooLoose": 1, "tooStrict": 2 },
             "jobs": {
               "total": 73,
               "active": 2,
@@ -16360,6 +16374,7 @@
           },
           {
             "name": "acme/docs",
+            "agreement": { "agreed": 3, "tooLoose": 1 },
             "jobs": {
               "total": 5,
               "active": 0,

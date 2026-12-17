@@ -96,6 +96,24 @@ type StatsMergeGate struct {
 	LowRisk      int `json:"low_risk"`
 	MediumRisk   int `json:"medium_risk"`
 	HighRisk     int `json:"high_risk"`
+	Agreement
+}
+
+// Agreement is how often the merge gate's verdict matched what a person did
+// with the pull request it judged, over the jobs created in the range.
+type Agreement struct {
+	Agreed int `json:"agreed"`
+	// TooLoose counts the pull requests it would have merged that a person
+	// changed or closed, and TooStrict the ones it held that a person merged
+	// as they were.
+	TooLoose  int `json:"too_loose"`
+	TooStrict int `json:"too_strict"`
+}
+
+func (a *Agreement) add(counted jobs.Agreement) {
+	a.Agreed += counted.Agreed
+	a.TooLoose += counted.TooLoose
+	a.TooStrict += counted.TooStrict
 }
 
 // Cycle is how long the jobs whose pull request merged in the range took,
@@ -141,6 +159,7 @@ type StatsGroup struct {
 	HasCost     bool    `json:"has_cost"`
 	CostUnknown int     `json:"cost_unknown"`
 	MergedPRs   int     `json:"merged_prs"`
+	Agreement
 }
 
 // MonthSpend is the calendar UTC month so far.
@@ -620,6 +639,11 @@ func (b *builder) countMergeGate() {
 	for _, job := range b.moved {
 		if job.CreatedAt.Before(b.first) {
 			continue
+		}
+		// A job a person sent back has answered verdicts before it has a new one.
+		if job.Agreement != (jobs.Agreement{}) {
+			b.stats.MergeGate.add(job.Agreement)
+			b.group(b.repos, job.Repo).add(job.Agreement)
 		}
 		decision := strings.ToLower(strings.TrimSpace(job.MergeGate.Decision))
 		if decision == "" {

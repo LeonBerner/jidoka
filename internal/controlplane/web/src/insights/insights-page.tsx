@@ -13,9 +13,11 @@ import { Stat, StatGrid } from "@/components/ui/stat";
 import { TextLink } from "@/components/ui/text-link";
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import { InsightsService } from "@/gen/jidoka/v1/insights_pb";
+import { SetupService } from "@/gen/jidoka/v1/setup_pb";
 import { errorText, useRetry, useRevalidating } from "../query";
 import { statsView } from "../stats";
-import { figureLabels, firstRange, insightsView, projects, ranges, widerDays, type Empty, type InsightsView, type Range } from "./insights";
+import { AgreementTable } from "./agreement-table";
+import { agreementRows, figureLabels, firstRange, insightsView, projects, ranges, widerDays, type Empty, type InsightsView, type Range } from "./insights";
 import { ModelsTable } from "./models-table";
 import { RunsChart } from "./runs-chart";
 
@@ -49,6 +51,9 @@ export function InsightsPage({ role = UserRole.ADMIN }: { role?: UserRole }) {
   const [days, setDays] = useState<Range>(firstRange);
   const [project, setProject] = useState("");
   const { stats, view, error, updating, retry, retrying } = useInsights(days, project);
+  // The setup is an admin's to read. Without it the rows leave out auto-merge.
+  const setup = useQuery(SetupService.method.getSetup, {}, { enabled: role === UserRole.ADMIN });
+  const verdicts = stats ? agreementRows(stats, setup.data?.setup?.projects) : [];
   const loading = !view && !error;
   const choices = projects(stats, project);
   const reset = useCallback(() => {
@@ -85,6 +90,7 @@ export function InsightsPage({ role = UserRole.ADMIN }: { role?: UserRole }) {
         {loading && <span role="status" className="sr-only">Loading Insights</span>}
         <Figures view={view} />
         <RunsChart days={view?.chart ?? []} loading={loading} empty={view && !view.chart.some(day => day.succeeded + day.failed) ? `No runs ended in the last ${view.days} days` : undefined} />
+        <AgreementTable rows={verdicts} loading={loading} empty={view && !verdicts.some(row => row.verdicts) ? `No person has answered a merge gate verdict from the last ${view.days} days` : undefined} />
         <ModelsTable rows={view?.models ?? []} loading={loading} empty={view && !view.models.length ? `No agent step ran in the last ${view.days} days` : undefined} />
       </div>}
   </div>;

@@ -198,7 +198,15 @@ var moves = []move{
 		return jobs.PRSeen{Listed: job.Generation(), Number: 7, State: jobs.PROpen, At: now}, now
 	}},
 	{"the pull request is seen merged", func(job jobs.Job, now time.Time) (jobs.Event, time.Time) {
-		return jobs.PRSeen{Listed: job.Generation(), Number: 7, State: jobs.PRMerged, At: now, MergeTriggers: true}, now
+		people := 0
+		return jobs.PRSeen{Listed: job.Generation(), Number: 7, State: jobs.PRMerged, At: now, PeopleCommits: &people, MergeTriggers: true}, now
+	}},
+	{"the pull request is seen merged with a person's commit", func(job jobs.Job, now time.Time) (jobs.Event, time.Time) {
+		people := 1
+		return jobs.PRSeen{Listed: job.Generation(), Number: 7, State: jobs.PRMerged, At: now, PeopleCommits: &people}, now
+	}},
+	{"the pull request is seen merged and its commits cannot be read", func(job jobs.Job, now time.Time) (jobs.Event, time.Time) {
+		return jobs.PRSeen{Listed: job.Generation(), Number: 7, State: jobs.PRMerged, At: now}, now
 	}},
 	{"the pull request is seen closed", func(job jobs.Job, now time.Time) (jobs.Event, time.Time) {
 		return jobs.PRSeen{Listed: job.Generation(), Number: 7, State: jobs.PRClosed, At: now}, now
@@ -295,6 +303,7 @@ var properties = []property{
 	{"a reply reaches a run", reachesRun, wouldEndUnread, "a run that ends while a reply waits and would end the job"},
 	{"a held push waits for a person", waitsForAPerson, allowsPush, "a person allowing a held push"},
 	{"a comment acts once, and a bot within its rounds", actsOnce, pastItsRounds, "a review bot asking for changes past its rounds"},
+	{"a verdict counts once, and only when a person answers it", countsOnce, answersVerdict, "a person answering the merge gate's verdict"},
 }
 
 // maxStates bounds the search. It reaches a fixed point far below it.
@@ -747,6 +756,39 @@ func actsOnce(s step) string {
 	return ""
 }
 
+func answered(s step) int {
+	before, after := s.from.job.Agreement, s.next.Agreement
+	return after.Agreed + after.TooLoose + after.TooStrict - before.Agreed - before.TooLoose - before.TooStrict
+}
+
+// countsOnce checks that a verdict of the merge gate is counted at most once, only while it waits,
+// and never by what Jidoka or a bot did, and that a verdict waits only while the job still has it.
+func countsOnce(s step) string {
+	if s.err != nil {
+		return ""
+	}
+	counted := answered(s)
+	ended, _ := s.event.(jobs.RunEnded)
+	comments, _ := s.event.(jobs.PRComments)
+	checks, _ := s.event.(jobs.ChecksSeen)
+	_, steward := s.event.(jobs.StewardRequeue)
+	switch {
+	case counted != 0 && counted != 1:
+		return fmt.Sprintf("%q counted %d verdicts", s.event, counted)
+	case counted == 1 && s.from.job.MergeGateAt == nil:
+		return fmt.Sprintf("%q counted a verdict that was not waiting", s.event)
+	case counted == 1 && s.next.MergeGateAt != nil:
+		return fmt.Sprintf("%q counted a verdict that still waits", s.event)
+	case counted == 1 && (ended.Run != "" || comments.Bot || checks.Merged || steward):
+		return fmt.Sprintf("%q counted a verdict no person answered", s.event)
+	case s.next.MergeGateAt != nil && (s.next.MergeGateDecision == "" || inTurn(s.next) || s.next.Eval):
+		return fmt.Sprintf("after %q a %s job waits for an answer to a verdict it does not have", s.event, s.next.State)
+	}
+	return ""
+}
+
+func answersVerdict(s step) bool { return s.err == nil && answered(s) == 1 }
+
 func pastItsRounds(s step) bool {
 	e, ok := s.event.(jobs.PRComments)
 	return ok && s.err == nil && e.Bot && s.next.State == prReady
@@ -775,10 +817,13 @@ func rerunsShipping(s step) bool {
 
 // shape is a node as the search tells nodes apart: every field of its job, with each time reduced
 // to whether it is set, and the resumption to come. Decide reads the clock only to time a gate
-// out, and the gate's move picks its own time, so two nodes of one shape take the same moves.
+// out, and the gate's move picks its own time, so two nodes of one shape take the same moves. The
+// agreement counts are left out: they only grow, and Decide never reads them.
 func shape(n node) string {
 	var b strings.Builder
-	write(&b, reflect.ValueOf(n.job))
+	job := n.job
+	job.Agreement = jobs.Agreement{}
+	write(&b, reflect.ValueOf(job))
 	write(&b, reflect.ValueOf(n.resuming))
 	return b.String()
 }

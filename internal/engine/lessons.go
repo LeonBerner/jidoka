@@ -194,7 +194,7 @@ func (e *Engine) mayStartMemo(ctx context.Context) func(string) bool {
 		if !ok {
 			var err error
 			if may, err = e.MayStartJobs(ctx, login); err != nil {
-				fmt.Fprintf(e.Log, "jidoka: lessons: may %s start jobs: %v\n", login, err)
+				fmt.Fprintf(e.Log, "jidoka: may %s start jobs: %v\n", login, err)
 			}
 			known[login] = may
 		}
