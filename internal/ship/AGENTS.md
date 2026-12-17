@@ -1,7 +1,7 @@
 # internal/ship
 
-The deterministic end of a job: the review's verdict, the merge gate, the formal checks, the
-tripwire, and the rules for when a pull request may merge.
+The deterministic end of a job: the review's verdict, the merge gate, the repository and
+formal checks, the tripwire, and the rules for when a pull request may merge.
 
 ## Owns
 
@@ -12,6 +12,9 @@ tripwire, and the rules for when a pull request may merge.
   commands run this code inside a step.
 - What comments on a job's pull request ask for (`comments.go`): `ReadComments`, the `/jidoka`
   commands, and `Batch.Quote`, the comments as a job's log keeps them.
+- Repository checks (`checks.go`): `ParseRepositoryChecks`, which reads `.jidoka/checks.yaml`, and
+  `RunChecks`, which runs every check and writes `checks.json`. `jidoka check` runs this code inside
+  a step.
 - Formal checks: `ParseFormalCheck`, which reads the front matter of
   `.jidoka/verify/<name>/SKILL.md`, `Verify`, which runs the checks a change touches and writes
   `verify.json`, and its strict reader. `jidoka verify` runs this code inside a step.
@@ -30,6 +33,10 @@ tripwire, and the rules for when a pull request may merge.
   gate (when there is one) that approves at low risk, and an accepted review, or no review
   with `--without-review`. A `verify.json` holds the pull request unless every formal check
   passed at the head it hands over.
+- `RunChecks` reads the checks from the base branch, never from the change, and runs them all even
+  after one fails. A file it cannot read is an error and leaves no `checks.json`, so `check.sh`
+  starts no agent for it. `checks.json` is masked before it is cut, since the runner masks only the
+  log, and always fits a control file (`checks_test.go`).
 - `Verify` reads the formal checks from the base branch, never from the change. A check that
   cannot be read fails on every change, and `Verify` fails only when it cannot read the
   repository.
@@ -49,8 +56,8 @@ tripwire, and the rules for when a pull request may merge.
   (`TestScreenshotsThatCannotBeShownSayWhy`).
 - The tripwire is code, not judgment: changes to CI workflows, agent settings (`.claude/`,
   `.mcp.json`, `.codex/`), the merge policy, the warm workspace setup (`.jidoka/setup.yaml`),
-  formal checks (`.jidoka/verify/`) or migrations, or newly skipped tests, force `human_review`
-  at high risk whatever the gate said.
+  the repository checks (`.jidoka/checks.yaml`), formal checks (`.jidoka/verify/`) or migrations,
+  or newly skipped tests, force `human_review` at high risk whatever the gate said.
 - `Push` pushes nothing the push guard finds something in, or cannot check, unless a person allowed
   it. The guard reads the change past what a step can set in `.git/config` and `.gitattributes`
   (`TestTheRepositorysGitConfigurationHidesNothingFromTheGuard`), and every commit the push sends,

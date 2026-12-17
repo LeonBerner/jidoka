@@ -472,7 +472,7 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 	if run.Status != runs.Succeeded || run.Runner != "runner-1" || run.Harness != runnerv1.StepsHarness {
 		t.Fatalf("run = %+v", run)
 	}
-	if got := stepStates(run); got != "checkout=succeeded implement=succeeded publish=succeeded" {
+	if got := stepStates(run); got != "checkout=succeeded implement=succeeded check=succeeded publish=succeeded" {
 		t.Fatalf("steps = %s", got)
 	}
 	if got := stepStates(history[1]); history[1].Status != runs.Succeeded || history[1].Head == "" || got != "checkout=succeeded merge-gate=succeeded merge=succeeded" {
@@ -659,7 +659,7 @@ func TestAFailedCheckFailsTheJob(t *testing.T) {
 		t.Fatalf("merged = %v", merged)
 	}
 	runs, err := s.runs.ForJob(t.Context(), job.ID)
-	if err != nil || len(runs) != 2 || stepStates(runs[0]) != "checkout=succeeded implement=succeeded publish=succeeded" || stepStates(runs[1]) != "checkout=succeeded merge-gate=succeeded merge=succeeded" {
+	if err != nil || len(runs) != 2 || stepStates(runs[0]) != "checkout=succeeded implement=succeeded check=succeeded publish=succeeded" || stepStates(runs[1]) != "checkout=succeeded merge-gate=succeeded merge=succeeded" {
 		t.Fatalf("runs = %+v, err = %v", runs, err)
 	}
 	if message, err := s.store.LatestMessage(t.Context(), job.ID); err != nil || message != `Left open: check "test" failed: https://ci.example.test/2. https://github.com/owner/repo/pull/7` {
@@ -745,7 +745,7 @@ func TestARejectedPushFailsTheJob(t *testing.T) {
 	if err != nil || len(runs) != 1 {
 		t.Fatalf("runs = %+v, err = %v", runs, err)
 	}
-	if got := stepStates(runs[0]); got != "checkout=succeeded implement=succeeded publish=failed" {
+	if got := stepStates(runs[0]); got != "checkout=succeeded implement=succeeded check=succeeded publish=failed" {
 		t.Fatalf("steps = %s", got)
 	}
 	entries, err := s.store.Entries(t.Context(), job.ID)
@@ -793,7 +793,7 @@ func TestAJobThatNeedsNoChangeIsDoneWithoutAPullRequest(t *testing.T) {
 	if err != nil || len(runs) != 1 || runs[0].Report == nil || runs[0].Report.Summary != "The work needed no change." {
 		t.Fatalf("runs = %+v, err = %v", runs, err)
 	}
-	if got := stepStates(runs[0]); got != "checkout=succeeded implement=succeeded publish=succeeded" {
+	if got := stepStates(runs[0]); got != "checkout=succeeded implement=succeeded check=succeeded publish=succeeded" {
 		t.Fatalf("steps = %s", got)
 	}
 	if view := s.job(t, job.ID); view.PullRequest != nil {

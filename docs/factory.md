@@ -625,6 +625,7 @@ The shipped agents:
 | Agent | Step |
 | --- | --- |
 | `implement` | Read the [router](#skills), follow the playbook for the kind of work, run the repository's own checks, read its own diff, and commit. It writes `route.json`: the playbook, why it fit, the principles that changed a decision and the checks it ran. Never push, open a pull request or merge |
+| `fix-checks` | Fix the [repository checks](#repository-checks) that failed, from their output in `checks.json`, and commit. `scripts/check.sh` runs it at most once, and only when a check failed, then runs the checks again |
 | `review` | Shipped for opt-in review pipelines (such as `cross-model-review.yaml`): review the branch in the router's review mode without changing it, run the checks, and write `review.json`: a verdict of `accepted`, `revision_needed` or `human_decision_needed`, and findings marked unambiguous or not |
 | `revise` | Shipped for opt-in review pipelines: fix the unambiguous findings and mark them addressed. `scripts/revise.sh` runs it only when the verdict is `revision_needed`, then runs `review` again |
 | `publish` | Open one ready pull request with `jidoka pr open`, titled in the form the repository asks for (such as a Conventional Commit, read from its contributing guides, title checks and recent commit subjects), with a summary, testing, optional review (only when `review.json` exists), and assumptions. `jidoka pr open` adds the screenshots and the route from `route.json` after them. It never pushes or merges. `scripts/publish.sh` pushes the branch first with `jidoka push`, and runs it only when the branch has commits |
@@ -795,7 +796,7 @@ The default pipeline runs a read-only `merge-gate` step (`scripts/merge-gate.sh`
 - **Blast-radius judgment:** Code quality and tests are verified in `implement` (and any opt-in `review` step), and CI runs before merge. `agents/merge-gate.md` (pinned to `haiku` by default for low cost and latency) inspects `git diff "${JIDOKA_BASE_REF:-origin/HEAD}...HEAD"` and decides whether the change is reversible, low-risk work (`decision: "approve"`, `risk: "low"`) or needs a person (`decision: "human_review"`, `risk: "medium"` or `"high"`).
 - **Default policy:** `prompts/merge-policy.md` approves normal, reversible engineering work (features, UI updates, bug fixes, refactors, tests, documentation) and requires human review for high-blast-radius or hard-to-revert changes (database migrations/schema changes, auth/session/token/secrets logic, billing or breaking public APIs, CI/deployment/dependency upgrades, or weakening tests/safety checks).
 - **Per-repository override (security invariant):** Commit `.jidoka/merge-policy.md` to a repository's default branch to override `prompts/merge-policy.md` for that repository. The agent **always** reads it from the repository's default branch via `git show origin/HEAD:.jidoka/merge-policy.md` — never from the working tree, the PR branch, or a custom target `base_branch` (`$JIDOKA_BASE_REF`) — so neither a pull request nor a target feature branch can weaken its own merge policy. See [Merge policies](merge-policies.md) for copy-paste starter policies (`conservative`, `balanced`, `fast-startup`, `strict-fintech`).
-- **Credential isolation & deterministic tripwire:** `scripts/merge-gate.sh` unsets `JIDOKA_FORGE_TOKEN`, `GH_TOKEN` and `GITHUB_TOKEN` before running the judge agent, skips branches with no commits or unaccepted reviews, and runs `jidoka gate --tripwire` so plain Go code forces `human_review` (`high` risk) for workflow files (`.github/workflows/`, `.forgejo/workflows/`, `.gitea/workflows/`), agent settings (`.claude/`, `.mcp.json`, `.codex/`), merge-policy edits, the [warm workspace setup](#warm-workspaces) (`.jidoka/setup.yaml`), [formal checks](#formal-checks) (`.jidoka/verify/`), SQL migrations, or newly skipped tests — regardless of what the model returned.
+- **Credential isolation & deterministic tripwire:** `scripts/merge-gate.sh` unsets `JIDOKA_FORGE_TOKEN`, `GH_TOKEN` and `GITHUB_TOKEN` before running the judge agent, skips branches with no commits or unaccepted reviews, and runs `jidoka gate --tripwire` so plain Go code forces `human_review` (`high` risk) for workflow files (`.github/workflows/`, `.forgejo/workflows/`, `.gitea/workflows/`), agent settings (`.claude/`, `.mcp.json`, `.codex/`), merge-policy edits, the [warm workspace setup](#warm-workspaces) (`.jidoka/setup.yaml`), the [repository checks](#repository-checks) (`.jidoka/checks.yaml`), [formal checks](#formal-checks) (`.jidoka/verify/`), SQL migrations, or newly skipped tests — regardless of what the model returned.
 - **PR comments, outcome labels & observe mode:** `jidoka merge` posts the Merge Gate judgment as a comment on the pull request through the job's forge and applies an outcome label (`merge-gate:auto-merge`, `merge-gate:human-review`, `merge-gate:tripwire`, or `merge-gate:observe`). Setting `github.auto_merge: false` acts as **observe mode**: the gate still evaluates every pull request and comments its judgment without merging anything.
 - **Opting out:** In a custom pipeline without a `merge-gate` step, use `jidoka merge --without-review` (or `jidoka merge` if you include a `review` step), without `--require-gate`.
 
@@ -874,7 +875,51 @@ The guard is in `jidoka push`. An agent that runs `git push` itself goes around 
 pushing out of your agents' prompts, as the shipped ones do, and let the
 [tripwire](#merge-gate-and-policy) and the forge's branch rules hold the merge.
 
+### Repository checks
+
+A repository declares the checks every change must pass, such as its linter and its unit tests, in
+`.jidoka/checks.yaml`. Jidoka runs them itself after `implement` and before the push, so a change
+that fails one never reaches the forge:
+
+```yaml
+checks:
+  - name: lint
+    command: just lint
+  - name: unit
+    command: go test ./...
+    timeout: 10m
+```
+
+| Key | Value |
+| --- | --- |
+| `name` | A name of its own: at most 40 lowercase letters, digits, `-` and `_` |
+| `command` | What to run, with `sh -c` from the repository's root. The check passes when it exits 0 |
+| `timeout` | Stop the check after this long, which fails it. Optional: without it only the step's timeout counts |
+
+A file lists 1 to 20 checks. One that does not parse, has another key or lists no checks fails the
+step, so a broken file never passes for no file. A repository without the file runs nothing.
+
+`jidoka check` reads the file from `$JIDOKA_BASE_REF` (or `--base`), never from the change, so a
+change cannot turn off the checks that run on it. It runs every check in order, even after one
+fails, without the step's forge token, because a check runs the change's own code. It writes
+[`checks.json`](#control-files) and fails when a check failed. Its last line names the ones that
+did, so the job's result does too.
+
+The default pipeline's `check` step runs `scripts/check.sh`. When a check fails, the `fix-checks`
+agent gets its output and one round to fix it and commit. Then the checks run again, and the second
+run decides. A check that still fails fails the job before anything is pushed, and its output is in
+the step's log. The step also fails when the agent leaves tracked files with uncommitted changes,
+since only commits are pushed. It runs nothing for a branch with no commits. A
+[PR Steward](#pr-steward) run goes through the same step.
+
+The checks need their tools on the runner. Declare what runs there and leave the rest to CI, which
+still runs on the pull request. The [push guard](#push-guard) holds a change to
+`.jidoka/checks.yaml`, and the [tripwire](#merge-gate-and-policy) sends it to a person.
+
 ### Formal checks
+
+A [repository check](#repository-checks) runs on every change and fails the job before the push. A
+formal check runs only when a change touches the code it covers, and holds the merge.
 
 A formal check covers every case in a stated scope, such as every order of steps in a model, where
 a test covers only the cases someone wrote down. Agents write and maintain the checks, with the
@@ -1138,6 +1183,7 @@ Steps reach the job's forge through `jidoka`, with the step's own token:
 | Command | What it does |
 | --- | --- |
 | `jidoka checkout` | Clone `$JIDOKA_REPO` from its forge into the current directory, which must be empty, or fetch and switch when it already holds a clone of `$JIDOKA_REPO`, as a warm workspace does. An [eval job](configuration.md#trying-a-factory-change-on-past-jobs)'s clone then ends at `$JIDOKA_BASE_SHA`: the default branch, `origin/HEAD` and `$JIDOKA_BASE_BRANCH` point at it, the job's own branch stays, and no other branch, tag, reflog or object is left |
+| `jidoka check` | Run the [repository checks](#repository-checks) and write `checks.json`. It calls no forge |
 | `jidoka push` | Check the change against the [push guard](#push-guard) and push the current branch to `origin`. Save `change.patch` when the guard holds the push or the forge rejects it |
 | `jidoka pr open --title T --body-file F` | Open a ready pull request from the current branch into `$JIDOKA_BASE_BRANCH` (or the default branch when it is empty) and print its URL. When the branch already has an open pull request, update its title, body and base instead. `--body-file -` reads the body from stdin. When `$JIDOKA_ISSUE` is set and the body does not close that issue yet, a `Closes #12` line (`Fixes ENG-123` for Linear) links it, so the issue shows the pull request and closes when it merges. Into a `$JIDOKA_BASE_BRANCH` that is not the default branch, where GitHub ignores closing keywords, an issue on the forge gets `Part of #12` instead. The body ends with the route from `route.json`, when there is one, after the screenshots it lists (see [Control files](#control-files)). A refusal fails the step with the forge's answer |
 | `jidoka merge` | Comment the merge gate's judgment and label the pull request, then hand it to the control plane |
@@ -1222,6 +1268,7 @@ so a commit never picks them up. Each file must be a regular file of at most 64 
 | `lessons-groups.json` | A [lessons pass](#lessons-from-corrections)'s groups: a JSON array, each entry the `lesson` it adds to or none, a one-line `statement`, its `change` (`rule`, `skill`, `check`, `sharpen` or `remove`), the IDs of its `evidence` and whether the factory has it `stated`. A run that succeeds reports it to the control plane |
 | `lessons-plan.md` | What `jidoka lessons plan` asks the lessons-write agent to change: each lesson, its kind, its folder and its evidence. It is there only when a lesson qualified |
 | `push-held.json` | What the [push guard](#push-guard) found, from `jidoka push`, when it held the push. When the step fails, the job shows as **Push held** |
+| `checks.json` | What `jidoka check` found: `head`, the commit it ran on, and `checks`, one for each [repository check](#repository-checks) with its `name`, `command`, `result` (`pass` or `fail`), `exit_code` (`-1` when it was stopped or could not run) and `output`, the end of what it printed with the secrets Jidoka knows masked. `output_cut` is `true` when the start is missing: each check keeps at most 16 KiB, and less when the file would pass 64 KiB, the passing checks' first. The `fix-checks` agent reads it |
 | `verify.json` | What `jidoka verify` found: `head`, the commit it ran on, and `checks`, one for each [formal check](#formal-checks) the change touches, with its `name`, its `result` (`pass`, `fail` or `drift`) and a `detail` that says why it failed or drifted. `jidoka merge` leaves the pull request open unless every check passed at its head |
 | `holdout.json` | What `jidoka holdout` found in an eval job's merge gate run: the `pull_request` its [held-out tests](configuration.md#held-out-tests) came from, the `files`, the `command`, its `exit_code`, whether it `passed` and the end of its `output`. The run reports it, and the eval report and comparison read it |
 
@@ -1233,8 +1280,10 @@ The publish step adds that list to the pull request under **Assumptions**.
 After a job ends, Jidoka looks for an open pull request on `JIDOKA_BRANCH` and records
 its number on the job.
 
-`init` installs three pipelines. `default` runs `checkout`, `implement`, `publish`, `merge-gate`, and
-`merge`, the last two in its [merge gate run](#merge-gate-and-policy). A job that names no pipeline uses it.
+`init` installs three pipelines. `default` runs `checkout`, `implement`, `check`,
+`publish`, `merge-gate`, and `merge`, the last two in its
+[merge gate run](#merge-gate-and-policy). Its `check` step runs the
+[repository checks](#repository-checks). A job that names no pipeline uses it.
 `formal-verify` adds a `verify` step before `merge` that runs the repository's
 [formal checks](#formal-checks). `lessons` is the [lessons pass](#lessons-from-corrections), which runs
 only when an automation starts it. Add a pipeline only when a job needs different

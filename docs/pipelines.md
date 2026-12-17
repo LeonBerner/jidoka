@@ -111,7 +111,7 @@ Extends `default` and overrides the `merge` step with
 `JIDOKA_AUTO_MERGE=false jidoka merge --without-review --require-gate`. Even when `github.auto_merge: true`
 is enabled globally in `config.yaml`, jobs on this pipeline:
 
-1. Run `implement`, `publish`, and `merge-gate` as usual.
+1. Run `implement`, `check`, `publish`, and `merge-gate` as usual.
 2. Post the merge-gate judgment comment and outcome label (`merge-gate:observe`,
    `merge-gate:human-review`, or `merge-gate:tripwire`) on the pull request.
 3. Always leave the pull request open in **Review** (`Needs you`) for a person to merge.

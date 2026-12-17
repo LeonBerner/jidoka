@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forgeauth"
@@ -126,13 +127,8 @@ func pushGuard(base string, options *commandOptions) (*ship.Guard, error) {
 			return nil, fmt.Errorf("read $%s: %w", runnerv1.PushGuardEnv, err)
 		}
 	}
-	var values []string
-	for _, name := range slices.Concat(forgeauth.TokenVariables, strings.Split(os.Getenv(runnerv1.SecretNamesEnv), ",")) {
-		if value := os.Getenv(name); value != "" {
-			guard.Secrets = append(guard.Secrets, ship.Secret{Name: name, Value: value})
-			values = append(values, value)
-		}
-	}
+	guard.Secrets = stepSecrets()
+	values := secretValues(guard.Secrets)
 	guard.Scan = func(ctx context.Context, command string, patch io.Reader) error {
 		fmt.Fprintln(options.stdout, "▸ Run the scanner")
 		var output bytes.Buffer
@@ -151,6 +147,26 @@ func pushGuard(base string, options *commandOptions) (*ship.Guard, error) {
 		return err
 	}
 	return guard, nil
+}
+
+// stepSecrets are the variables of the step that hold a secret: the forge
+// token's, and the ones in the runner's env list.
+func stepSecrets() []ship.Secret {
+	var secrets []ship.Secret
+	for _, name := range slices.Concat(forgeauth.TokenVariables, strings.Split(os.Getenv(runnerv1.SecretNamesEnv), ",")) {
+		if value := os.Getenv(name); value != "" {
+			secrets = append(secrets, ship.Secret{Name: name, Value: value})
+		}
+	}
+	return secrets
+}
+
+func secretValues(secrets []ship.Secret) []string {
+	values := make([]string, len(secrets))
+	for i, secret := range secrets {
+		values[i] = secret.Value
+	}
+	return values
 }
 
 // maxScannerOutput is how much of the end of a scanner's output the step log
@@ -219,6 +235,82 @@ func newGateCommand(options *commandOptions) *cobra.Command {
 	return command
 }
 
+// newCheckCommand runs the checks the repository declares. A failed check fails
+// the step, so a change that fails them is never pushed.
+func newCheckCommand(options *commandOptions) *cobra.Command {
+	var base string
+	command := &cobra.Command{
+		Use:   "check",
+		Short: "Run the checks the repository declares and write checks.json, inside a step",
+		Long: "Read " + ship.RepositoryChecksPath + " from the base branch, never from the change, run every check it lists from " +
+			"the repository's root without the step's forge token, even after one fails, and write " + ship.ChecksFile +
+			" with each check's result, exit code and the end of its output. The step fails when a check failed, and its last " +
+			"line names the ones that did. It also fails, and writes no " + ship.ChecksFile + ", when it cannot read the checks. " +
+			"Without the file on the base branch there is nothing to run, and the step passes.",
+		Args: cobra.NoArgs,
+		RunE: func(command *cobra.Command, _ []string) error {
+			control, err := controlDirectory("check")
+			if err != nil {
+				return err
+			}
+			if !command.Flags().Changed("base") {
+				if envBase := os.Getenv("JIDOKA_BASE_REF"); envBase != "" {
+					base = envBase
+				}
+			}
+			var root bytes.Buffer
+			if stderr, err := runGit(command.Context(), &root, "rev-parse", "--show-toplevel"); err != nil {
+				return fmt.Errorf("jidoka check runs in a repository: %s", strings.TrimSpace(stderr))
+			}
+			checks, err := ship.RunChecks(command.Context(), ship.ChecksOptions{
+				Git:     runGit,
+				Run:     repositoryCheck(strings.TrimSpace(root.String())),
+				Base:    base,
+				Control: control,
+				Secrets: secretValues(stepSecrets()),
+				Log:     options.stdout,
+			})
+			if err != nil {
+				return err
+			}
+			if len(checks.Checks) == 0 {
+				fmt.Fprintf(options.stdout, "%s has no %s, so there is nothing to check\n", base, ship.RepositoryChecksPath)
+				return nil
+			}
+			if failed := checks.Failed(); len(failed) > 0 {
+				return fmt.Errorf("%d of %d repository checks failed: %s", len(failed), len(checks.Checks), strings.Join(failed, ", "))
+			}
+			fmt.Fprintf(options.stdout, "All %d repository checks passed\n", len(checks.Checks))
+			return nil
+		},
+	}
+	command.Flags().StringVar(&base, "base", runnerv1.DefaultBaseRef, "base ref to read the repository's checks from")
+	return command
+}
+
+// checkWaitDelay is how long a check's output may stay open once it ended.
+var checkWaitDelay = 10 * time.Second
+
+func repositoryCheck(directory string) ship.CheckCommand {
+	return func(ctx context.Context, command string, output io.Writer) (int, error) {
+		shell := tokenlessShell(ctx, command)
+		shell.Dir = directory
+		shell.Stdout, shell.Stderr = output, output
+		// A program the check started, such as a build daemon, can hold its
+		// output open after the check ends or is stopped.
+		shell.WaitDelay = checkWaitDelay
+		err := shell.Run()
+		if errors.Is(err, exec.ErrWaitDelay) {
+			return 0, nil // the check itself exited with 0
+		}
+		var exit *exec.ExitError
+		if errors.As(err, &exit) && exit.Exited() {
+			return exit.ExitCode(), nil
+		}
+		return 0, err
+	}
+}
+
 // newVerifyCommand runs the formal checks the change touches and writes
 // verify.json, which jidoka merge reads. A check that fails or drifted holds
 // the pull request, so no agent decides whether a broken property merges.
@@ -278,9 +370,9 @@ func checkShell(directory string, options *commandOptions) ship.Shell {
 	}
 }
 
-// tokenlessShell is command, to run with sh. A formal check runs the change's
-// own code, and a scanner reads it. Neither needs the forge, so neither gets the
-// step's token.
+// tokenlessShell is command, to run with sh. A formal check and a repository
+// check run the change's own code, and a scanner reads it. None needs the forge,
+// so none gets the step's token.
 func tokenlessShell(ctx context.Context, command string) *exec.Cmd {
 	shell := exec.CommandContext(ctx, "sh", "-c", command)
 	shell.Env = withoutForgeToken(os.Environ())

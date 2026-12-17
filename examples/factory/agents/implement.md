@@ -27,7 +27,8 @@ and say why in assumptions.md.
 
 - Run the repository's own checks, as its README, CLAUDE.md, AGENTS.md,
   Makefile or CI workflow describe them. If you could not run one, say so in
-  assumptions.md.
+  assumptions.md. A later step runs the checks in `.jidoka/checks.yaml`, when
+  the repository has one, and a change that fails them is not pushed.
 - Read your own diff (`git diff "${JIDOKA_BASE_REF:-origin/HEAD}...HEAD"`)
   before you finish, and fix what you find.
 - Commit as you go, with clear messages.

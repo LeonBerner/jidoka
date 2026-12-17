@@ -4,14 +4,16 @@
 
 - `config.yaml` configures the control plane.
 - `runner.yaml` configures a local runner.
-- `factory/agents/` holds the agents (`implement`, `review`, `revise`, `publish`, and
-  `merge-gate`). Each file names its harness (`agy`, `claude`, `codex`, or `pi`), an optional
-  model, and the agent's prompt.
+- `factory/agents/` holds the agents (`implement`, `fix-checks`, `review`, `revise`,
+  `publish`, and `merge-gate`). Each file names its harness (`agy`, `claude`, `codex`, or `pi`),
+  an optional model, and the agent's prompt.
 - `factory/prompts/` holds shared prompts (`rules.md` for every agent, and `merge-policy.md`
   for `merge-gate`).
 - `factory/scripts/` holds shell scripts on `PATH`.
-- `factory/pipelines/default.yaml` is the default pipeline: `checkout`, `implement`, `publish`,
-  `merge-gate`, and `merge`. When `github.auto_merge` is `true`, low-risk approved pull requests
+- `factory/pipelines/default.yaml` is the default pipeline: `checkout`, `implement`, `check`,
+  `publish`, `merge-gate`, and `merge`. `check` runs the
+  [repository checks](../docs/factory.md#repository-checks) in `.jidoka/checks.yaml` before
+  anything is pushed. When `github.auto_merge` is `true`, low-risk approved pull requests
   merge once their checks pass. (`review`, `revise`, and their scripts also ship in `factory/` for
   opt-in review pipelines such as `pipelines/cross-model-review.yaml`.) To run the same steps on
   another harness or model without copying agents or scripts, add a pipeline with `extends: default`

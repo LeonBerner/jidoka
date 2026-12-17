@@ -67,6 +67,8 @@ var skipOptionPattern = regexp.MustCompile("(?:^|[^\\w$.])(skip|todo)\\s*:\\s*(?
 //   - changes to the merge policy (.jidoka/merge-policy.md, MERGE_POLICY.md)
 //   - changes to the warm workspace setup (.jidoka/setup.yaml), which runs on
 //     every warm runner and reaches every later run of the project
+//   - changes to the repository's checks (.jidoka/checks.yaml), so no change
+//     weakens what later changes must pass without a person seeing it
 //   - changes to formal checks (.jidoka/verify/), so no change weakens a
 //     property without a person seeing it
 //   - changes to database/SQL migration files
@@ -150,6 +152,8 @@ func protectedPathReason(path string) string {
 		return "modifies merge policy " + clean
 	case lower == ".jidoka/setup.yaml":
 		return "modifies warm workspace setup " + clean
+	case lower == RepositoryChecksPath:
+		return "modifies repository checks " + clean
 	case strings.HasPrefix(lower, VerifyDir+"/"):
 		return "modifies formal check " + clean
 	case isMigrationPath(lower):

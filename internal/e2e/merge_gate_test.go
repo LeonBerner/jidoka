@@ -46,7 +46,7 @@ func TestTheMergeGateRunsInAFreshRunAtThePullRequestsHead(t *testing.T) {
 		t.Fatalf("runs = %+v, err = %v; want the run that opened the pull request and its merge gate run", history, err)
 	}
 	opened, judged := history[0], history[1]
-	if got := stepStates(opened); opened.Status != runs.Succeeded || opened.Head != "" || got != "checkout=succeeded implement=succeeded publish=succeeded" {
+	if got := stepStates(opened); opened.Status != runs.Succeeded || opened.Head != "" || got != "checkout=succeeded implement=succeeded check=succeeded publish=succeeded" {
 		t.Fatalf("first run = %s, %s, head %q", opened.Status, got, opened.Head)
 	}
 	if got := stepStates(judged); judged.Status != runs.Succeeded || got != "checkout=succeeded merge-gate=succeeded merge=succeeded" {
