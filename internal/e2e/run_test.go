@@ -80,6 +80,9 @@ type options struct {
 	factory func(t *testing.T, directory string)
 	// github is added to the github section of config.yaml.
 	github string
+	// projects, when set, replaces the projects section of config.yaml, which
+	// lets owner/repo auto-merge.
+	projects string
 	// config is added to the end of config.yaml.
 	config string
 	// repositories, when set, replaces github.repositories, [owner/repo].
@@ -262,12 +265,9 @@ func (o outside) writeConfig(t *testing.T, chosen options, listen string) string
 	t.Helper()
 	configPath := filepath.Join(o.root, "config.yaml")
 	serverSection := "server:\n  listen: " + listen + "\n  database: jobs.db\n  factory: factory\n"
-	github := chosen.github
-	if !strings.Contains(github, "auto_merge:") {
-		github = "  auto_merge: true\n" + github
-	}
+	projects := cmp.Or(chosen.projects, "projects:\n  owner/repo:\n    auto_merge: true\n")
 	repositories := cmp.Or(chosen.repositories, "[owner/repo]")
-	writeFile(t, configPath, serverSection+"\ngithub:\n  handle: jidoka-bot\n  repositories: "+repositories+"\n"+github+chosen.config, 0o600)
+	writeFile(t, configPath, serverSection+"\ngithub:\n  handle: jidoka-bot\n  repositories: "+repositories+"\n"+chosen.github+projects+chosen.config, 0o600)
 	return configPath
 }
 
@@ -583,13 +583,13 @@ func stepStates(run runstore.Run) string {
 
 func TestPullRequestStaysOpenWithoutAutoMergeOrACleanReview(t *testing.T) {
 	for _, test := range []struct {
-		name, github, verdict, pipeline string
+		name, projects, verdict, pipeline string
 	}{
-		{"auto-merge off", "  auto_merge: false\n", "", "default"},
+		{"auto-merge off", "projects: {}\n", "", "default"},
 		{"review needs a person", "", "human_decision_needed", "with-review"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			opts := options{claude: claudeScript, github: test.github}
+			opts := options{claude: claudeScript, projects: test.projects}
 			if test.pipeline == "with-review" {
 				opts.factory = installReviewPipeline
 			}
@@ -602,7 +602,7 @@ func TestPullRequestStaysOpenWithoutAutoMergeOrACleanReview(t *testing.T) {
 			if merged := s.github.Merged(); len(merged) != 0 {
 				t.Fatalf("merged = %v", merged)
 			}
-			want := "JIDOKA_AUTO_MERGE=" + map[bool]string{true: "false", false: "true"}[test.github != ""]
+			want := "JIDOKA_AUTO_MERGE=" + map[bool]string{true: "false", false: "true"}[test.projects != ""]
 			if environment := s.read(t, "env"); !strings.Contains(environment, want) {
 				t.Fatalf("missing %s in:\n%s", want, environment)
 			}

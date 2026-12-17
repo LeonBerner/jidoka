@@ -114,6 +114,17 @@ for (const [viewport, size] of Object.entries(viewports)) {
       expect((await saved).postDataJSON()).toEqual({ repository: "acme/docs" });
     });
 
+    test("a project's auto-merge is switched on from the keyboard", async ({ page }) => {
+      await open(page, "#/settings/projects");
+      const toggle = page.getByRole("switch", { name: "Auto-merge for acme/docs" });
+      await expect(toggle).not.toBeChecked();
+      await toggle.focus();
+      expect(await ring(toggle)).toBe("solid");
+      const saved = page.waitForRequest(request => request.method() === "POST" && new URL(request.url()).pathname === "/api/jidoka.v1.SetupService/SetProjectAutoMerge");
+      await page.keyboard.press("Space");
+      expect((await saved).postDataJSON()).toEqual({ repository: "acme/docs", autoMerge: true });
+    });
+
     test("a role change asks in place, Escape puts the old role and the focus back, and Change role sends it", async ({ page }) => {
       await open(page, "#/settings/team");
       const role = page.getByRole("combobox", { name: "Role for jchen" });

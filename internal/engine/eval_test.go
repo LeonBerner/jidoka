@@ -56,7 +56,8 @@ func TestAnEvalJobRunsWithItsCandidateFromItsBaseCommit(t *testing.T) {
 	job := newEvalJob(t, e, candidate.Snapshot)
 
 	// Another replica, with another factory and no cache, queues and hands out the run.
-	other := restartedOn(e, loadSources(t, sourcesWith(quickPipeline, "newer rules")), time.Hour, "bot-one", true)
+	other := restartedOn(e, loadSources(t, sourcesWith(quickPipeline, "newer rules")), time.Hour, "bot-one")
+	other.AutoMerges = autoMerging(true)
 	request := assignRun(t, other)
 	if len(request.Steps) != 2 || request.Steps[1].Run != "candidate.sh" || request.Files["prompts/rules.md"] != "candidate rules" {
 		t.Fatalf("the eval run did not get its candidate: steps = %+v, files = %v", request.Steps, request.Files)
@@ -289,7 +290,7 @@ func TestAnEvalRunWaitsWhileItsCandidateCannotBeReadForAMoment(t *testing.T) {
 	queueRuns(t, e)
 
 	// Another replica, with no cache, finds the snapshots out of reach.
-	other := restartedOn(e, loadSources(t, sourcesWith(quickPipeline, "newer rules")), time.Hour, "bot-one", true)
+	other := restartedOn(e, loadSources(t, sourcesWith(quickPipeline, "newer rules")), time.Hour, "bot-one")
 	rename := func(from, to string) {
 		if _, err := db.Pool().ExecContext(t.Context(), "ALTER TABLE "+from+" RENAME TO "+to); err != nil {
 			t.Fatal(err)

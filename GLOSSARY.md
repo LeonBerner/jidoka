@@ -288,6 +288,11 @@ its project's places from when a runner claims its run until it stops working or
 gate, so the later runs of the same work never wait for one.
 _Avoid_: concurrency limit, quota
 
+**Observe mode**:
+What a project is in while its `auto_merge` is off, as every project is at first: the merge gate
+rates each pull request and comments its verdict, and a person merges.
+_Avoid_: shadow mode, dry run, trial mode
+
 **Merge gate**:
 The step that rates a pull request's risk against the merge policy and decides whether
 Jidoka may merge it without a person. It is not a gate: no person approves it.

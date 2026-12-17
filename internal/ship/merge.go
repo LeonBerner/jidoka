@@ -158,8 +158,8 @@ func shipRequest(options MergeOptions) (runnerv1.Ship, Gate, bool) {
 }
 
 // Blocker says why a pull request must stay open, or "" when it may merge once
-// its checks pass. The control plane asks it again with its own
-// github.auto_merge, so no step can merge what the settings forbid.
+// its checks pass. The control plane asks it again with the
+// project's own auto-merge, so no step can merge what the settings forbid.
 func Blocker(autoMerge bool, request runnerv1.Ship) string {
 	if !autoMerge {
 		return "auto-merge is off"

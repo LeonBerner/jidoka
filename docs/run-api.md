@@ -58,7 +58,7 @@ curl -sS -X POST "$JIDOKA_URL/api/jidoka.v1.JobService/CreateJob" \
 | --- | --- |
 | `key` | Your ID for the request, at most 200 bytes. Retrying with the same key and the same kind of work (a `prompt` or an `issue_number`) returns the same job, so retries are safe |
 | `repository` | A connected repository (in `github.repositories`, or added on Settings → Projects), as `owner/name` |
-| `pipeline` | Optional. A pipeline in the factory. Without one, the job uses `default_pipeline`, which clones the repository, implements the change, opens one pull request, runs `merge-gate`, and merges when `github.auto_merge` is `true` |
+| `pipeline` | Optional. A pipeline in the factory. Without one, the job uses `default_pipeline`, which clones the repository, implements the change, opens one pull request, runs `merge-gate`, and merges when the project's `auto_merge` is on |
 | `baseBranch` | Optional. The branch to fork `jidoka/<job-id>` from and to open the pull request against, such as `develop` or `release/1.2`. Without one, the repository's default branch. An invalid git branch name is `invalid_argument` |
 | `inputs` | Optional. String values for the [pipeline's inputs](factory.md#pipeline-inputs). A missing required input, an undeclared name, or a value over 1024 bytes is `invalid_argument`. `repo` is not an input; name the repository in `repository` |
 | `harness`, `model` | Optional. Run the job's agents with this harness or model in place of the pipeline's |

@@ -81,7 +81,7 @@ flowchart LR
 5. **Ship.** In a pipeline with a merge gate run, such as the default, a run that ends with an
    open pull request is followed by the merge gate run, at the pull request's head in a fresh
    workspace ([ADR 0019](docs/adr/0019-the-merge-gate-runs-as-a-run-of-its-own.md)). The job's
-   workflow then watches the pull request. It merges only when `github.auto_merge` is `true`, the
+   workflow then watches the pull request. It merges only when the project's `auto_merge` is on, the
    merge gate approved the change as `low` risk and every check passes. **PR Steward** queues a
    fix run when a check fails, the branch conflicts or a reviewer asks for changes on the pull
    request ([Factory files](docs/factory.md#pr-steward)).

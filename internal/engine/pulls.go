@@ -209,10 +209,14 @@ func (e *Engine) checkPR(ctx context.Context, listed jobstore.Job) error {
 // startWatch is what a job keeps while the control plane waits for the
 // checks of the pull request its run handed over. The run is over, so no
 // runner waits on CI.
-func (e *Engine) startWatch(request runnerv1.Ship) string {
+func (e *Engine) startWatch(ctx context.Context, job jobstore.Job, request runnerv1.Ship) (string, error) {
+	autoMerge, err := e.autoMerges(ctx, job)
+	if err != nil {
+		return "", err
+	}
 	// A Watch is strings, a time and numbers, so it always encodes.
-	body, _ := json.Marshal(ship.NewWatch(e.autoMerge(), request, e.now()))
-	return string(body)
+	body, _ := json.Marshal(ship.NewWatch(autoMerge, request, e.now()))
+	return string(body), nil
 }
 
 // lookAt takes one look at the checks of a job's open pull request. It merges
@@ -239,11 +243,15 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 	if watchForLook.BaseBranch == "" && job.BaseBranch != "" {
 		watchForLook.BaseBranch = job.BaseBranch
 	}
-	autoMergeTurnedOff := !e.autoMerge() && watchForLook.Hold == ""
+	autoMerge, err := e.autoMerges(ctx, job)
+	if err != nil {
+		return err
+	}
+	autoMergeTurnedOff := !autoMerge && watchForLook.Hold == ""
 	if autoMergeTurnedOff {
-		// Re-check github.auto_merge on every look so turning it off and
-		// restarting the control plane stops in-flight pull requests from
-		// merging, while still failing the job if a check fails.
+		// Every look asks again, so turning a project's auto-merge off stops
+		// its in-flight pull requests from merging, while still failing the
+		// job if a check fails.
 		watchForLook.Hold = "auto-merge is off"
 	}
 	guarded := &guardedPull{inner: forge.PullOn(host, repo, number), store: e.Store, job: job, mayShip: e.mayShip}

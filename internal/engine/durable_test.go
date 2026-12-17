@@ -369,7 +369,7 @@ func waitsForARunner(t *testing.T, d *Durable, jobID string) {
 func TestADurableJobWaitsForItsChecksAndMerges(t *testing.T) {
 	db := newDurableDatabase(t)
 	e := db.engine(t)
-	e.AutoMerge = true
+	e.AutoMerges = autoMerging(true)
 	withPR(e)
 	pending := forge.PullRequest{Number: 42, URL: "https://github.com/owner/repo/pull/42", State: forge.PROpen, MergeState: forge.MergeReady, HeadSHA: "sha1"}
 	fakeForge(e).SetPull("owner/repo", &forgetest.Pull{PR: pending, Checks: []forge.Check{{Name: "test", State: forge.CheckPending}}})

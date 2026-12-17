@@ -261,7 +261,6 @@ func TestOnMergeControlPlaneFakeGHCapturesMergeSHA(t *testing.T) {
 	f := newFixture(t)
 	f.server.factory = fac
 	f.server.engine.Factory = fac
-	f.server.engine.AutoMerge = true
 	f.server.intake.Update("default", []string{"owner/repo"}, fac.Pipeline)
 
 	f.connect(t)

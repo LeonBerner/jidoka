@@ -113,11 +113,13 @@
             {
               "repository": "acme/api",
               "source": "PROJECT_SOURCE_CONFIG",
+              "autoMerge": true,
               "maxRunningJobs": 2
             },
             {
               "repository": "acme/web",
               "source": "PROJECT_SOURCE_CONFIG",
+              "autoMerge": true,
               "home": "acme/api"
             },
             {
@@ -11115,7 +11117,7 @@
         "pipelines": [
           {
             "name": "default",
-            "description": "Clone the repository, have an agent make the change, open a pull request, and run the merge gate. It merges once its checks pass when github.auto_merge is on.",
+            "description": "Clone the repository, have an agent make the change, open a pull request, and run the merge gate. It merges once its checks pass when the project's auto_merge is on.",
             "timeout": "3600s",
             "steps": [
               {
@@ -11600,7 +11602,6 @@
           "name": "acme-jidoka",
           "installUrl": "https://github.com/apps/acme-jidoka/installations/new"
         },
-        "autoMerge": true,
         "issues": {
           "enabled": false,
           "allowedApps": [],
@@ -11628,7 +11629,7 @@
             "protected": false,
             "admin": false,
             "warnings": [
-              "main has no branch protection, and auto-merge is on, so a job can merge its own pull request with no checks."
+              "main has no branch protection, so nothing requires checks or a review before a pull request merges."
             ]
           }
         ]

@@ -288,8 +288,9 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	if err != nil {
 		return nil, err
 	}
-	// The engine tells the trackers that are on when it delivers, and caps each project's
-	// running jobs at each claim, so it reads both through the server, which reload changes.
+	// The engine tells the trackers that are on when it delivers, caps each project's
+	// running jobs at each claim, and asks whether a project auto-merges before each merge, so
+	// it reads all three through the server, which reload changes.
 	var server *Server
 	checker := newAccess(stores.Identity, func() *Server { return server })
 	jobEngine := engine.New(engine.Options{
@@ -302,7 +303,6 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		RunTimeout:     jidokaConfig.Server.RunDeadline(),
 		QueueTimeout:   jidokaConfig.Server.QueueDeadline(),
 		Handle:         jidokaConfig.GitHub.Handle,
-		AutoMerge:      jidokaConfig.GitHub.AutoMerges(),
 		StewardRetries: jidokaConfig.GitHub.StewardRetryLimit(),
 		Forges:         forges,
 		NotifyWebhook:  jidokaConfig.Notify.Webhook,
@@ -328,6 +328,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		Trackers:     func() []tracker.Tracker { return server.trackers() },
 		Home:         func(ctx context.Context, repo string) (string, error) { return server.projectHome(ctx, repo) },
 		ProjectCaps:  func(ctx context.Context) (jobstore.ProjectCaps, error) { return server.projectCaps(ctx) },
+		AutoMerges:   func(ctx context.Context, repo string) (bool, error) { return server.projectAutoMerge(ctx, repo) },
 		Lessons:      stores.Lessons,
 		MayStartJobs: mayStartJobs(stores.Identity),
 		Writer: func(ctx context.Context, repo forge.RepoRef, account forge.Account, jobID string, commands bool) (ship.Writer, error) {

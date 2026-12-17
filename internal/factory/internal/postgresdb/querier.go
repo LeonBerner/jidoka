@@ -25,6 +25,7 @@ type Querier interface {
 	// Takes every row's lock, so changes that are checked against the other
 	// projects run one after another.
 	LockProjects(ctx context.Context) error
+	SetProjectAutoMerge(ctx context.Context, arg SetProjectAutoMergeParams) (int64, error)
 	SetProjectCap(ctx context.Context, arg SetProjectCapParams) (int64, error)
 	SetProjectHome(ctx context.Context, arg SetProjectHomeParams) (int64, error)
 	// Takes the row lock, so a prune that meets the row waits for the transaction,

@@ -170,7 +170,7 @@ plane takes a hand-off only from that run, and then:
 - runs the tripwire on the diff the forge reports. A change to CI workflows, agent settings,
   the merge policy, formal checks or migrations, or a newly skipped test, holds the pull request
   for a person whatever the merge gate said;
-- merges only with `github.auto_merge: true`, read again before every merge.
+- merges only with the project's `auto_merge` on, read again before every merge.
 
 The merge gate's approval and the review's verdict are what the run asks for. They come from
 agents that read the change they judge, so treat them as judgment, not proof. The deterministic
@@ -183,10 +183,11 @@ GitHub does not document whether its merge state leaves out rules the asking app
 Forgejo checks its own rules when it merges. Never put Jidoka's app or login on
 [a ruleset's bypass list](docs/github-app.md#keep-the-app-off-every-bypass-list).
 
-**Auto-merge is off unless you turn it on.** With it off, a person merges every pull request.
+**Auto-merge is off for a project until you turn it on.** With it off, a person merges every pull
+request. Only an admin can turn it on.
 Jidoka does not read whether branch protection requires a review. The setup checks on the
 Settings page warn when a default branch has no branch protection, and when the bot's login is
-an admin and can get around it. Before you turn auto-merge on, protect the default branch with
+an admin and can get around it. Before you turn a project's auto-merge on, protect its default branch with
 required checks. On a repository whose issues or pull requests outsiders can write, leave
 auto-merge off, or require a review in branch protection, so the forge refuses any merge that
 no person approved.

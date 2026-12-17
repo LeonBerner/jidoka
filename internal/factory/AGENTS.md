@@ -14,8 +14,9 @@ stores what the web app adds to them.
 - `CheckSkills` and `ParseSkill` in `skills.go`, the one check of a skill. `internal/archtest`
   runs it on the repository's `skills/`.
 - The tables `automations`, `projects` and `factory_snapshots`. A project added in the web app
-  keeps its cap, `max_running_jobs`, and its home repository, `home`, in its row (`SetProjectCap`,
-  `SetProjectHome`); `config.yaml` holds both for the projects it lists.
+  keeps its cap, `max_running_jobs`, its home repository, `home`, and whether it auto-merges,
+  `auto_merge`, in its row (`SetProjectCap`, `SetProjectHome`, `SetProjectAutoMerge`); `config.yaml`
+  holds all three for the projects it lists.
 
 ## Invariants
 

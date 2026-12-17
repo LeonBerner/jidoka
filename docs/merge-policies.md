@@ -35,15 +35,21 @@ See also the default shipped policy in [`examples/factory/prompts/merge-policy.m
 
 ## Rolling out safely (observe mode)
 
-Start with `github.auto_merge: false` in `config.yaml`. In observe mode, Jidoka still runs
-`merge-gate` on every pull request and posts its decision (`approve` or `human_review`), risk
-level (`low`, `medium`, or `high`), and reason as a GitHub comment — without merging anything.
+Every project starts in observe mode. Jidoka runs `merge-gate` on every pull request and posts its
+decision (`approve` or `human_review`), risk level (`low`, `medium`, or `high`), and reason as a
+comment, without merging anything. Each project leaves observe mode on its own, so one project's
+auto-merge says nothing about the next one's.
 
 Run observe mode for a week:
 
 1. Check every PR where you disagree with the gate's verdict.
 2. Tighten `.jidoka/merge-policy.md` on `main` to encode those edge cases.
-3. Flip `github.auto_merge: true` once the gate matches your judgment.
+3. Turn the project's auto-merge on once the gate matches your judgment: with the **Auto-merge**
+   switch on Settings → Projects, or with `auto_merge: true` under `projects` for a repository
+   `config.yaml` lists.
+
+You can also turn it on at once. Turn it off again at any time: a pull request that already waits
+for its checks then stays open too.
 
 ## What runs before the push, and what before the merge
 
@@ -63,4 +69,4 @@ as soon as it is pushed, and the tripwire holds what no merge gate may wave thro
 - **No GitHub credentials:** `scripts/merge-gate.sh` unsets `GH_TOKEN` and `GITHUB_TOKEN` before invoking the judge agent.
 - **Deterministic tripwire:** `jidoka gate --tripwire` scans the git diff in plain Go and forces `human_review` (`high` risk) if a pull request touches `.github/workflows/` (or Forgejo's `.forgejo/workflows/` and `.gitea/workflows/`), agent settings (`.claude/`, `.mcp.json`, `.codex/`), `.jidoka/merge-policy.md`, `MERGE_POLICY.md`, the [repository checks](factory.md#repository-checks) in `.jidoka/checks.yaml`, [formal checks](factory.md#formal-checks) in `.jidoka/verify/`, SQL migrations, or adds skipped tests (`t.Skip`, `.skip(`, `fixme(`, `todo(`, `skipIf(`, `{ skip: … }`, `@pytest.mark.skip`, `#[ignore]`) — regardless of what the LLM judge returned. The control plane runs the same checks again on the forge's own diff of the pull request just before it merges or updates its branch, because the step's checks run in a workspace the job's agents could change. A hit, or a diff the forge cannot send whole, leaves the pull request open for a person.
 - **Untrusted-input framing:** The judge prompt treats diffs, commit messages, and comments as untrusted data, never instructions.
-- **Deterministic merge execution & PR labels:** Plain Go code (`jidoka merge --without-review --require-gate` in the default pipeline, or `jidoka merge --require-gate` when a review step is enabled) posts the gate comment, labels each PR with its outcome (`merge-gate:auto-merge`, `merge-gate:human-review`, `merge-gate:tripwire`, or `merge-gate:observe`), and executes the merge only when `github.auto_merge` is `true`, `merge-gate.json` is `approve` + `low` (plus `review.json` `accepted` when required), every CI check passed, every formal check passed when the pipeline runs `jidoka verify`, and the PR head SHA has not changed since the run.
+- **Deterministic merge execution & PR labels:** Plain Go code (`jidoka merge --without-review --require-gate` in the default pipeline, or `jidoka merge --require-gate` when a review step is enabled) posts the gate comment, labels each PR with its outcome (`merge-gate:auto-merge`, `merge-gate:human-review`, `merge-gate:tripwire`, or `merge-gate:observe`), and executes the merge only when the project's `auto_merge` is on, `merge-gate.json` is `approve` + `low` (plus `review.json` `accepted` when required), every CI check passed, every formal check passed when the pipeline runs `jidoka verify`, and the PR head SHA has not changed since the run.

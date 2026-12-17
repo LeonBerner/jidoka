@@ -32,7 +32,7 @@ func newMergeCommand(options *commandOptions) *cobra.Command {
 		Use:   "merge",
 		Short: "Have the control plane merge the job's pull request once its checks pass, inside a step",
 		Long: "Hand the open pull request on $JIDOKA_BRANCH to the control plane, with the verdict in review.json and optional merge-gate.json, and end " +
-			"at once, so the runner does not wait on CI. The control plane merges it when github.auto_merge is on, the " +
+			"at once, so the runner does not wait on CI. The control plane merges it when its project's auto-merge is on, the " +
 			"review accepted the change, the merge gate approved it (when present), and every check passed. result.md says " +
 			"whether it will merge or stays open, and why.",
 		Args: cobra.NoArgs,

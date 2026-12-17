@@ -20,7 +20,7 @@ func TestGitHubSettingsWarnAboutUnprotectedBranchesAndAdminRights(t *testing.T) 
 	f := newFixture(t)
 	f.connect(t)
 	settings := f.githubSettings(t, false)
-	if settings.Handle != "jidoka-bot" || settings.App != nil || !settings.AutoMerge || len(settings.Repositories) != 1 {
+	if settings.Handle != "jidoka-bot" || settings.App != nil || len(settings.Repositories) != 1 {
 		t.Fatalf("settings = %v", settings)
 	}
 	if repo := settings.Repositories[0]; repo.Repository != "owner/repo" || repo.DefaultBranch != "main" || !repo.Protected || len(repo.Warnings) != 0 {
@@ -34,10 +34,9 @@ func TestGitHubSettingsWarnAboutUnprotectedBranchesAndAdminRights(t *testing.T) 
 		t.Fatalf("warnings = %q", warnings)
 	}
 
-	off := false
-	f.server.config.GitHub.AutoMerge = &off
+	f.listing([]string{"owner/repo"}, nil)
 	settings = f.githubSettings(t, false)
-	if settings.AutoMerge || strings.Contains(settings.Repositories[0].Warnings[0], "auto-merge") || !strings.Contains(settings.Repositories[0].Warnings[0], "no branch protection") {
+	if strings.Contains(settings.Repositories[0].Warnings[0], "auto-merge") || !strings.Contains(settings.Repositories[0].Warnings[0], "no branch protection") {
 		t.Fatalf("settings = %v", settings)
 	}
 

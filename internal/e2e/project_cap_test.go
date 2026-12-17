@@ -23,7 +23,7 @@ func TestAProjectAtItsCapLeavesItsNextJobQueuedWhileAnotherProjectsJobRuns(t *te
 	s := startWith(t, options{
 		factory:      heldFactory(signals),
 		repositories: "[owner/repo, owner/other]",
-		config:       "\nprojects:\n  owner/repo:\n    max_running_jobs: 1\n",
+		projects:     "projects:\n  owner/repo:\n    max_running_jobs: 1\n",
 		slots:        2,
 	})
 	started := func(job *jidokav1.Job) func() bool {

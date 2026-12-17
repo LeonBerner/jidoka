@@ -36,11 +36,6 @@ func TestLoadConfigAppliesDefaults(t *testing.T) {
 	if loaded.Path() != path {
 		t.Fatalf("path = %q", loaded.Path())
 	}
-	// A person merges every pull request until github.auto_merge: true says
-	// Jidoka may.
-	if loaded.GitHub.AutoMerges() {
-		t.Fatal("auto-merge is on by default")
-	}
 	if loaded.GitHub.StewardRetryLimit() != DefaultStewardRetries {
 		t.Fatalf("steward_retries default = %d, want %d", loaded.GitHub.StewardRetryLimit(), DefaultStewardRetries)
 	}
@@ -88,7 +83,6 @@ func TestLoadConfigReadsEveryKeyAndResolvesPaths(t *testing.T) {
 github:
   handle: jidoka-bot
   repositories: [owner/one, owner/two]
-  auto_merge: false
   steward_retries: 3
 
 notify:
@@ -116,7 +110,7 @@ notify:
 			t.Fatalf("path = %q, want it under %q", got, directory)
 		}
 	}
-	if loaded.GitHub.Handle != "jidoka-bot" || strings.Join(loaded.GitHub.Repositories, ",") != "owner/one,owner/two" || loaded.GitHub.AutoMerges() || loaded.GitHub.StewardRetryLimit() != 3 {
+	if loaded.GitHub.Handle != "jidoka-bot" || strings.Join(loaded.GitHub.Repositories, ",") != "owner/one,owner/two" || loaded.GitHub.StewardRetryLimit() != 3 {
 		t.Fatalf("github = %+v", loaded.GitHub)
 	}
 	if loaded.Notify.Webhook != "https://hooks.slack.com/services/T000/B000/secret" {
@@ -135,6 +129,7 @@ func TestLoadConfigNamesOldKeys(t *testing.T) {
 		{"server:\n  max_turns_without_human: 5\n", "max_turns_without_human"},
 		{"server:\n  orchestrator: durable\n", "orchestrator on line 2"},
 		{"server:\n  trusted_proxy_hops: 2\n", "trusted_proxy_hops on line 2"},
+		{"github:\n  auto_merge: true\n", "auto_merge on line 2"},
 	} {
 		path := filepath.Join(t.TempDir(), "config.yaml")
 		writeTestFile(t, path, test.body)

@@ -170,7 +170,7 @@ func TestJidokaMergesOnlyForWhoMayStillWrite(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			e := newMergingEngine(t)
-			e.AutoMerge = true
+			e.AutoMerges = autoMerging(true)
 			pull := judgedPull(e)
 			may, job := guarded(t, e)
 			opened(t, e, assignRun(t, e))

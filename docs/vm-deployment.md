@@ -84,7 +84,7 @@ systemctl status jidoka-control-plane jidoka-runner
 ```
 
 Later edits to `config.yaml` (repositories, automations, GitHub Issues, Linear mapping,
-`github.auto_merge`, `github.steward_retries`) or files under `factory/` can be applied live
+a project's `auto_merge`, `github.steward_retries`) or files under `factory/` can be applied live
 without restarting the control plane or interrupting running jobs:
 
 ```sh
@@ -165,7 +165,7 @@ Open `http://127.0.0.1:7331` and sign in with the token.
 
 For a first real job, select **New job**, pick a repository and give it a small prompt, such
 as adding a section to the README. The job page shows each step as it runs, and the job
-ends with a pull request, which merges once its checks pass when `github.auto_merge` is on. If it fails, the page shows which step failed and why.
+ends with a pull request, which merges once its checks pass when the project's `auto_merge` is on, and otherwise waits for a person. If it fails, the page shows which step failed and why.
 
 ## Give an existing runner its own user
 

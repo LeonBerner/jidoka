@@ -25,7 +25,7 @@ func startWithForgejo(t *testing.T) (*system, *fakeforgejo.Server, *fakeforgejo.
 	app := server.AddRepo("owner", "app")
 	app.Remote = newRemote(t)
 	t.Setenv("FORGEJO_TOKEN", forgejoToken)
-	s := startWith(t, options{claude: claudeScript, config: `
+	s := startWith(t, options{claude: claudeScript, projects: "projects:\n  owner/repo:\n    auto_merge: true\n  forgejo.test/owner/app:\n    auto_merge: true\n", config: `
 forges:
   - host: forgejo.test
     kind: forgejo
@@ -136,7 +136,7 @@ func TestLabelledForgejoIssueEndsClosedWithItsPullRequestLinked(t *testing.T) {
 	app.Labels = []fakeforgejo.Label{{ID: 1, Name: "jidoka"}}
 	app.Statuses[""] = []fakeforgejo.Status{{Context: "ci / test", State: "success"}}
 	t.Setenv("FORGEJO_TOKEN", forgejoToken)
-	s := startWith(t, options{claude: claudeScript, config: `
+	s := startWith(t, options{claude: claudeScript, projects: "projects:\n  owner/repo:\n    auto_merge: true\n  forgejo.test/owner/app:\n    auto_merge: true\n", config: `
 forges:
   - host: forgejo.test
     kind: forgejo

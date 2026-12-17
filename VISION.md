@@ -43,7 +43,8 @@ file in your repository. It runs Codex on your VM every weekday at 9, and anyone
   rule can start a downstream pipeline as a linked child job.
 - **Jobs ship themselves.** The default pipeline opens a pull request, has a merge gate rate its
   risk, waits for its checks and merges it when the risk is low. A team can add a review by a second
-  agent. Auto-merge is off until a team sets `github.auto_merge: true`, so a person merges at first. How it ships is a prompt in the factory that a team edits. Branch
+  agent. Every project starts in observe mode, where a person merges, until a team turns that project's
+  auto-merge on. How it ships is a prompt in the factory that a team edits. Branch
   protection and the GitHub token's permissions are the real limits on a step.
 - **Simple over clever.** Fewer settings, fewer pipelines, short docs.
 
@@ -100,7 +101,7 @@ Built and merged:
   runner that has the agents it needs.
 - Jobs that ship themselves: a read-only `merge-gate`
   triages blast radius against `factory/prompts/merge-policy.md` or a repository's
-  `.jidoka/merge-policy.md` (with observe mode when `github.auto_merge: false`), and
+  `.jidoka/merge-policy.md` (every project starts in observe mode), and
   **PR Steward** automatically requeues bounded fix/rebase runs when CI checks fail or
   parallel merges introduce a branch conflict, as often as the pipeline's `retry.checks_failed`
   says, or `github.steward_retries` when it does not. A pipeline can add a review by a second agent.

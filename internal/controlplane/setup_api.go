@@ -113,6 +113,26 @@ func (a setupAPI) SetProjectHome(ctx context.Context, request *connect.Request[j
 	return connect.NewResponse(&jidokav1.SetProjectHomeResponse{Setup: setup}), nil
 }
 
+func (a setupAPI) SetProjectAutoMerge(ctx context.Context, request *connect.Request[jidokav1.SetProjectAutoMergeRequest]) (*connect.Response[jidokav1.SetProjectAutoMergeResponse], error) {
+	s := a.server
+	repository := request.Msg.Repository
+	if slices.ContainsFunc(s.intake.ConfigRepositories(), func(listed string) bool { return strings.EqualFold(listed, repository) }) {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errConfigProjectAutoMerge)
+	}
+	found, err := s.factoryStore.SetProjectAutoMerge(ctx, repository, request.Msg.AutoMerge)
+	if err != nil {
+		return nil, apiError(err)
+	}
+	if !found {
+		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("%s is not a project", repository))
+	}
+	setup, err := s.setup(ctx, false)
+	if err != nil {
+		return nil, apiError(err)
+	}
+	return connect.NewResponse(&jidokav1.SetProjectAutoMergeResponse{Setup: setup}), nil
+}
+
 func (a setupAPI) RemoveProject(ctx context.Context, request *connect.Request[jidokav1.RemoveProjectRequest]) (*connect.Response[jidokav1.RemoveProjectResponse], error) {
 	s := a.server
 	repository := request.Msg.Repository
@@ -181,9 +201,8 @@ func (a setupAPI) GetGitHubSettings(ctx context.Context, request *connect.Reques
 		issues.MaxJobsPerHour = int32(ghIssues.EffectiveMaxJobsPerHour())
 	}
 	response := &jidokav1.GetGitHubSettingsResponse{
-		Handle:    st.config.GitHub.Handle,
-		AutoMerge: st.config.GitHub.AutoMerges(),
-		Issues:    issues,
+		Handle: st.config.GitHub.Handle,
+		Issues: issues,
 	}
 	if st.config.GitHub.App != nil || st.app != nil {
 		response.App = &jidokav1.GitHubApp{}
@@ -210,7 +229,7 @@ func (a setupAPI) GetGitHubSettings(ctx context.Context, request *connect.Reques
 			continue
 		}
 		wait.Go(func() {
-			response.Repositories[index] = s.repositoryAccess(ctx, project.Repository, response.AutoMerge, refresh)
+			response.Repositories[index] = s.repositoryAccess(ctx, project.Repository, project.AutoMerge, refresh)
 		})
 	}
 	wait.Wait()

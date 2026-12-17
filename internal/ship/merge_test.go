@@ -219,7 +219,7 @@ func TestMergeFailsWhenGitHubCannotBeRead(t *testing.T) {
 	}
 }
 
-// The control plane applies its own github.auto_merge, so a step cannot merge
+// The control plane applies the project's own auto-merge, so a step cannot merge
 // what the settings forbid.
 func TestBlockerNeedsAutoMergeAndAnAcceptedReview(t *testing.T) {
 	for _, test := range []struct {

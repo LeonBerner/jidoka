@@ -15,7 +15,7 @@ import (
 
 // snapshotVersion is the layout of an encoded snapshot. Raise it when a
 // snapshot written by this version could not be read by the one before.
-const snapshotVersion = 1
+const snapshotVersion = 2
 
 // maxCachedConfigs bounds how many older configs an engine keeps parsed. The
 // database holds the rest.
@@ -28,7 +28,6 @@ type runConfig struct {
 	factory    *factory.Factory
 	runTimeout time.Duration
 	handle     string
-	autoMerge  bool
 	// hash is the content address of body, empty for a config with no factory
 	// sources to snapshot.
 	hash string
@@ -36,7 +35,7 @@ type runConfig struct {
 }
 
 func (c *runConfig) builtFrom(o Options) bool {
-	return c.factory == o.Factory && c.runTimeout == o.RunTimeout && c.handle == o.Handle && c.autoMerge == o.AutoMerge
+	return c.factory == o.Factory && c.runTimeout == o.RunTimeout && c.handle == o.Handle
 }
 
 type snapshot struct {
@@ -44,13 +43,12 @@ type snapshot struct {
 	Files      map[string]string `json:"files"`
 	RunTimeout time.Duration     `json:"run_timeout"`
 	Handle     string            `json:"handle"`
-	AutoMerge  bool              `json:"auto_merge"`
 }
 
 // newRunConfig makes the config for a factory and its settings. A factory that
 // did not come from Load or FromSources has no sources, and so no snapshot.
-func newRunConfig(loaded *factory.Factory, runTimeout time.Duration, handle string, autoMerge bool) *runConfig {
-	cfg := &runConfig{factory: loaded, runTimeout: runTimeout, handle: handle, autoMerge: autoMerge}
+func newRunConfig(loaded *factory.Factory, runTimeout time.Duration, handle string) *runConfig {
+	cfg := &runConfig{factory: loaded, runTimeout: runTimeout, handle: handle}
 	if loaded == nil || len(loaded.Sources) == 0 {
 		return cfg
 	}
@@ -60,7 +58,6 @@ func newRunConfig(loaded *factory.Factory, runTimeout time.Duration, handle stri
 		Files:      loaded.Sources,
 		RunTimeout: runTimeout,
 		Handle:     handle,
-		AutoMerge:  autoMerge,
 	})
 	sum := sha256.Sum256(cfg.body)
 	cfg.hash = hex.EncodeToString(sum[:])
@@ -83,7 +80,7 @@ func decodeSnapshot(hash string, body []byte) (*runConfig, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &runConfig{factory: loaded, runTimeout: stored.RunTimeout, handle: stored.Handle, autoMerge: stored.AutoMerge, hash: hash, body: body}, nil
+	return &runConfig{factory: loaded, runTimeout: stored.RunTimeout, handle: stored.Handle, hash: hash, body: body}, nil
 }
 
 // configCache holds recently used configs by hash. It is derived from the
@@ -126,7 +123,7 @@ func (e *Engine) currentConfig() *runConfig {
 	defer e.mu.Unlock()
 	if e.current == nil || !e.current.builtFrom(e.Options) {
 		e.configs.put(e.current)
-		e.current = newRunConfig(e.Factory, e.RunTimeout, e.Handle, e.AutoMerge)
+		e.current = newRunConfig(e.Factory, e.RunTimeout, e.Handle)
 	}
 	return e.current
 }
@@ -198,8 +195,7 @@ type Candidate struct {
 }
 
 // Candidate validates a factory's source files, as Load would, and makes the
-// snapshot eval jobs run it from: the files with today's run settings, except
-// that auto-merge is off, so every step sees JIDOKA_AUTO_MERGE=false.
+// snapshot eval jobs run it from: the files with today's run settings.
 func (e *Engine) Candidate(files map[string]string) (Candidate, error) {
 	loaded, err := factory.FromSources(files)
 	if err != nil {
@@ -210,7 +206,7 @@ func (e *Engine) Candidate(files map[string]string) (Candidate, error) {
 	}
 	// The candidate is cached only once a run asks for it, after an eval job stored it.
 	e.mu.RLock()
-	cfg := newRunConfig(loaded, e.RunTimeout, e.Handle, false)
+	cfg := newRunConfig(loaded, e.RunTimeout, e.Handle)
 	e.mu.RUnlock()
 	return Candidate{Hash: cfg.hash, Snapshot: e.Snapshots.ForRun(cfg.hash, cfg.body), Factory: loaded}, nil
 }

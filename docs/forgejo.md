@@ -70,7 +70,7 @@ forges:
 | `api_url` | The API root. Defaults to `https://<host>/api/v1` |
 | `token_env` | The environment variable that holds the bot's access token. Required, and must not be empty |
 
-`github.auto_merge` and `github.steward_retries` apply to every forge. `jidoka reload` applies
+A project's `auto_merge` works the same on every forge, and `github.steward_retries` applies to all of them. `jidoka reload` applies
 changes to `forges`, including a new token, with no restart.
 
 **Settings → Integrations** shows Forgejo connected once every server's token signs in as `handle`, and Home's

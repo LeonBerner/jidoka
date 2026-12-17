@@ -17,7 +17,7 @@ covers:
   - internal/engine/pulls.go
   - internal/factory/merge.go
   - internal/jobs/decide.go#outcome
-sync_commit: 94e2660c1dba1db2891b95e044031bbebbd671f3
+sync_commit: 3bf2d5b5c0362c52cf53ea32fa5a4f78799c0858
 ---
 
 # Merge rule
@@ -33,7 +33,7 @@ actors to model. A search that calls the real functions cannot drift from them.
 ## Properties
 
 - **A merge needs auto-merge, a low-risk gate and passing checks at the head.** `LookOnce` calls
-  `Merge` only for a hand-off with `github.auto_merge` on, no hold, a merge gate that approved at
+  `Merge` only for a hand-off with the project's auto-merge on, no hold, a merge gate that approved at
   low risk, and an accepted review or none in a pipeline that merges without one. A hand-off with
   no merge gate verdict merges only when its merge step has no `--require-gate`. The merge names
   the head the review saw or the one Jidoka's own branch update made, and that head is the pull
@@ -41,7 +41,7 @@ actors to model. A search that calls the real functions cannot drift from them.
   old head and a commit on the base branch, as the forge reports them, and the pull request's diff
   makes the edits it made at the old head. Every check on it passed, every check seen before a
   branch update came back on it, and the tripwire found nothing in the forge's diff. The control plane reads the merge step's
-  flags from the factory, never from the run, and applies its own `github.auto_merge` at the
+  flags from the factory, never from the run, and applies the project's own auto-merge at the
   hand-off and at every look. Harm if broken: a change that no review or merge gate approved, or
   whose checks failed or never ran, lands on the base branch.
 - **Only a merge gate run hands a pull request over.** `Complete` starts a wait to merge
@@ -64,7 +64,7 @@ actors to model. A search that calls the real functions cannot drift from them.
 
 ## Bounds
 
-The ship search tries 448 hand-offs: `github.auto_merge` on and off, a hold or none, no merge gate
+The ship search tries 448 hand-offs: auto-merge on and off, a hold or none, no merge gate
 verdict or each decision at each risk, each review verdict or none, with and without
 `--without-review`, and a head or none. They start 18 distinct watches, and the search runs each to
 a fixed point. Between two looks it tries each change a forge can show: one or three minutes
@@ -82,8 +82,8 @@ looks in under a tenth of a second.
 
 The engine tests run 153 cases, each a fresh engine on SQLite, in about a second. They try each run
 kind, three pipelines, four hand-offs and three forge heads for the second property; the head the
-merge step saw, the head at the look, a failed check or a conflict and `github.auto_merge` at the
-look for the third; and five merge steps, three hand-offs and `github.auto_merge` at the hand-off
+merge step saw, the head at the look, a failed check or a conflict and auto-merge at the
+look for the third; and five merge steps, three hand-offs and auto-merge at the hand-off
 and at the look for the first.
 
 The search leaves out transient forge errors, which return the watch for the next look, a pull

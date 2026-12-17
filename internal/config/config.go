@@ -178,10 +178,6 @@ type GitHub struct {
 	// App, when set, gives each run a short-lived token for its repository
 	// alone, in place of a token on the runner.
 	App *GitHubApp `yaml:"app"`
-	// AutoMerge lets the control plane merge a pull request once its checks
-	// pass, its review is clean and the merge gate approves it at low risk.
-	// It is off unless set to true, so a person merges every pull request.
-	AutoMerge *bool `yaml:"auto_merge"`
 	// StewardRetries is how many times PR Steward automatically requeues a job
 	// on the same branch when its pull request fails CI or hits a merge
 	// conflict, for a pipeline whose retry.checks_failed does not say. It
@@ -191,8 +187,6 @@ type GitHub struct {
 	// pull request may start a fix run. Without any, no bot's do.
 	ReviewBots []string `yaml:"review_bots"`
 }
-
-func (g GitHub) AutoMerges() bool { return g.AutoMerge != nil && *g.AutoMerge }
 
 func (g GitHub) StewardRetryLimit() int {
 	if g.StewardRetries == nil {

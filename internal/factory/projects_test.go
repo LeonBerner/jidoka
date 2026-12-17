@@ -67,6 +67,48 @@ func TestAProjectAddedInTheAppKeepsItsCap(t *testing.T) {
 	}
 }
 
+func TestAProjectAddedInTheAppStartsInObserveModeAndKeepsItsAutoMerge(t *testing.T) {
+	store, _ := openStore(t, nil)
+	ctx := t.Context()
+	for _, repo := range []string{"owner/web", "owner/docs"} {
+		if err := store.AddProject(ctx, repo, "octo"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	merging := func() []string {
+		t.Helper()
+		projects, err := store.Projects(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var on []string
+		for _, project := range projects {
+			if project.AutoMerge {
+				on = append(on, project.Repo)
+			}
+		}
+		return on
+	}
+	if on := merging(); len(on) != 0 {
+		t.Fatalf("new projects that auto-merge = %v, want none", on)
+	}
+	if found, err := store.SetProjectAutoMerge(ctx, "Owner/Web", true); err != nil || !found {
+		t.Fatalf("found = %v, err = %v", found, err)
+	}
+	if on := merging(); !slices.Equal(on, []string{"owner/web"}) {
+		t.Fatalf("projects that auto-merge = %v, want owner/web alone", on)
+	}
+	if found, err := store.SetProjectAutoMerge(ctx, "owner/web", false); err != nil || !found {
+		t.Fatalf("found = %v, err = %v", found, err)
+	}
+	if on := merging(); len(on) != 0 {
+		t.Fatalf("projects that auto-merge = %v, want none once it is off", on)
+	}
+	if found, err := store.SetProjectAutoMerge(ctx, "owner/other", true); err != nil || found {
+		t.Fatalf("a repository the app did not add: found = %v, err = %v", found, err)
+	}
+}
+
 func TestAProjectAddedInTheAppKeepsItsHomeRepositoryOnlyWhenTheCheckAcceptsIt(t *testing.T) {
 	store, _ := openStore(t, nil)
 	ctx := t.Context()

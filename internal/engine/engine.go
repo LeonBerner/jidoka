@@ -68,9 +68,6 @@ type Options struct {
 	// limit.
 	QueueTimeout time.Duration
 	Handle       string
-	// AutoMerge reaches every step as JIDOKA_AUTO_MERGE, true or false.
-	// A pull request merges only when it is true, whatever a step says.
-	AutoMerge bool
 	// StewardRetries is how many times PR Steward automatically requeues a job
 	// on the same branch when its pull request fails CI or hits a merge
 	// conflict, for a pipeline whose retry: block does not say. Zero disables
@@ -99,6 +96,12 @@ type Options struct {
 	// read as each run starts so a change applies to the next one. Without it, no
 	// project has one.
 	Home func(ctx context.Context, repo string) (string, error)
+	// AutoMerges says whether the control plane may merge the pull requests of
+	// a project's jobs. It is read at each claim, hand-off and look, so turning
+	// it off stops a pull request that already waits for its checks. It reaches
+	// every step as JIDOKA_AUTO_MERGE, and a pull request merges only when it
+	// is true, whatever a step says. Without it, no project auto-merges.
+	AutoMerges func(ctx context.Context, repo string) (bool, error)
 	// Traces, when set, receives the spans of traced jobs, which the outbox hands it. Without
 	// one, a traced job's trace rows wait (ADR 0011).
 	Traces SpanExporter
@@ -159,10 +162,13 @@ func New(options Options) *Engine {
 	return &Engine{Options: options, now: now, recheck: LeaseDuration, wake: make(chan struct{}, 1), warmTimeout: warmReadTimeout}
 }
 
-func (e *Engine) autoMerge() bool {
-	e.mu.RLock()
-	defer e.mu.RUnlock()
-	return e.AutoMerge
+// autoMerges says whether the control plane may merge job's pull request. An
+// eval job's never merges, whatever its project's setting is.
+func (e *Engine) autoMerges(ctx context.Context, job jobstore.Job) (bool, error) {
+	if job.Eval || e.AutoMerges == nil {
+		return false, nil
+	}
+	return e.AutoMerges(ctx, job.Repo)
 }
 
 func (e *Engine) stewardRetries() int {
@@ -191,14 +197,13 @@ func (e *Engine) currentFactory() *factory.Factory {
 // Reload swaps the factory and settings that runs queued from now on use.
 // Runs already queued keep the ones they were queued with, and their queue
 // timeout. Forges and steward retries are live: they apply to every run at once.
-func (e *Engine) Reload(loaded *factory.Factory, runTimeout, queueTimeout time.Duration, handle string, autoMerge bool, stewardRetries int, forges forge.Forges) {
+func (e *Engine) Reload(loaded *factory.Factory, runTimeout, queueTimeout time.Duration, handle string, stewardRetries int, forges forge.Forges) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.Factory = loaded
 	e.RunTimeout = runTimeout
 	e.QueueTimeout = queueTimeout
 	e.Handle = handle
-	e.AutoMerge = autoMerge
 	e.StewardRetries = stewardRetries
 	e.Forges = forges
 }
@@ -409,6 +414,10 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 	if hello.WarmWorkspaces && claim.Job.BaseSHA == "" {
 		warm = e.warmFor(ctx, claim.Run.ID, claim.Job.Repo)
 	}
+	autoMerge, err := e.autoMerges(ctx, claim.Job)
+	if err != nil {
+		return nil, e.refuse(ctx, claim.Run.ID, "Jidoka could not read whether this project auto-merges.")
+	}
 	guard := pipeline.PushGuard.Policy()
 	return &runnerv1.RunRequest{
 		RunID:          claim.Run.ID,
@@ -424,7 +433,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 		ReplayPR:       replayPR,
 		Issue:          issue,
 		StartedBy:      e.startedBy(ctx, claim.Job),
-		Vars:           map[string]string{"repo": claim.Job.Repo, "auto_merge": strconv.FormatBool(cfg.autoMerge)},
+		Vars:           map[string]string{"repo": claim.Job.Repo, "auto_merge": strconv.FormatBool(autoMerge)},
 		Inputs:         inputs,
 		Prompt:         jobstore.RenderLog(claim.Entries),
 		Files:          files,
@@ -608,7 +617,11 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 	// fresh at the head it judged.
 	if completion.Ship != nil && loadedRun.Head != "" {
 		if handed := handedOverShip(runFac, loadedJob.Agent, completion.Ship, loadedRun.Head); handed != nil {
-			ended.Handover = &jobs.Handover{Watch: e.startWatch(*handed), MergeGate: mergeGateOf(*handed)}
+			watch, err := e.startWatch(ctx, loadedJob, *handed)
+			if err != nil {
+				return err
+			}
+			ended.Handover = &jobs.Handover{Watch: watch, MergeGate: mergeGateOf(*handed)}
 		}
 	}
 	if runStatus == runs.Succeeded && loadedRun.Status == runs.Running {

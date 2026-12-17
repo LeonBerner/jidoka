@@ -15,6 +15,7 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/identity"
@@ -25,8 +26,14 @@ import (
 	"github.com/LeonBerner/jidoka/internal/triggers"
 )
 
+// connect lists owner/repo in config.yaml and lets its jobs merge, which many
+// tests look at.
 func (f *fixture) connect(t *testing.T) {
 	t.Helper()
+	f.server.mu.Lock()
+	defer f.server.mu.Unlock()
+	f.server.config.GitHub.Repositories = []string{"owner/repo"}
+	f.server.config.Projects = map[string]config.Project{"owner/repo": {AutoMerge: true}}
 	f.server.intake.Repositories = []string{"owner/repo"}
 }
 

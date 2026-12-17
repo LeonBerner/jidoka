@@ -139,7 +139,7 @@ func TestMergeRuleOnlyAMergeGateRunHandsAPullRequestOver(t *testing.T) {
 				for _, head := range []string{"sha1", "sha2", ""} {
 					e := newEngine(t)
 					e.Factory.Pipelines["default"] = p.pipeline
-					e.AutoMerge, e.StewardRetries = true, 1
+					e.AutoMerges, e.StewardRetries = autoMerging(true), 1
 					pull, job, run := kind.start(t, e)
 					pull.PR.HeadSHA = head
 					end(t, e, run, report)
@@ -202,7 +202,7 @@ func TestMergeRuleNeverStewardsACommitAPersonPushed(t *testing.T) {
 				for _, conflict := range []bool{false, true} {
 					for _, autoMerge := range []bool{true, false} {
 						e := newMergingEngine(t)
-						e.AutoMerge, e.StewardRetries = true, 1
+						e.AutoMerges, e.StewardRetries = autoMerging(true), 1
 						pull, job, gate := toMergeGateRun(t, e)
 						pull.PR.HeadSHA = atMerge
 						end(t, e, gate, report.of(atMerge))
@@ -213,7 +213,7 @@ func TestMergeRuleNeverStewardsACommitAPersonPushed(t *testing.T) {
 						} else {
 							pull.Checks = []forge.Check{{Name: "test", State: forge.CheckFail}}
 						}
-						e.AutoMerge = autoMerge
+						e.AutoMerges = autoMerging(autoMerge)
 						checkPRs(t, e)
 						got := jobOf(t, e, job.ID)
 						requeued := got.State == jobs.Working && got.Retried[jobs.ChecksFailed] == 1
@@ -266,18 +266,18 @@ func TestMergeRuleTheControlPlaneMergesByItsOwnRules(t *testing.T) {
 				pipeline := mergingPipeline()
 				pipeline.Steps[2].Run = step
 				e.Factory.Pipelines["default"] = pipeline
-				e.AutoMerge = s.atHandOff
+				e.AutoMerges = autoMerging(s.atHandOff)
 				pull, _, gate := toMergeGateRun(t, e)
 				report := r.report
 				end(t, e, gate, &report)
-				e.AutoMerge = s.atLook
+				e.AutoMerges = autoMerging(s.atLook)
 				checkPRs(t, e)
 				merged := len(pull.Merged) > 0
 				gateOK := report.MergeGateDecision == ship.GateApprove && report.MergeGateRisk == ship.RiskLow || report.MergeGateDecision == "" && !policy.RequireGate
 				reviewOK := report.Verdict == ship.Accepted || report.Verdict == "" && policy.WithoutReview
 				rules := gateOK && reviewOK && !policy.Observe
 				if merged && !(rules && s.atHandOff && s.atLook) {
-					t.Fatalf("%s: broken: the control plane merged a pull request whose merge step is %q, handed over with %s, with github.auto_merge %t at the hand-off and %t at the look",
+					t.Fatalf("%s: broken: the control plane merged a pull request whose merge step is %q, handed over with %s, with the project's auto-merge %t at the hand-off and %t at the look",
 						mergeRule, step, r.name, s.atHandOff, s.atLook)
 				}
 				found.see("a merge", merged)
