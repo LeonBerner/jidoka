@@ -1,14 +1,17 @@
-import { actionPrefix } from "./step-log";
+import { actionPrefix, growsRepeat, parseRepeat } from "./step-log";
 
 // TranscriptEntry is one thing an agent step's log says happened. Every
 // harness's formatter (internal/harness) writes the same kinds of line: the
 // harness starting, the agent's words, each tool call as an action line, a
 // call that failed on an indented line under it, and a summary when the agent
-// ends. A line the transcript cannot place keeps its words as text.
+// ends. A call the agent kept making with the same result is a repeat, where
+// it was first found, and its count grows in place. A line the transcript
+// cannot place keeps its words as text.
 export type TranscriptEntry =
   | { kind: "start"; text: string }
   | { kind: "message"; text: string }
   | { kind: "call"; verb: string; target: string; failure: string }
+  | { kind: "repeat"; tool: string; count: number; failed: boolean }
   | { kind: "summary"; text: string }
   | { kind: "text"; text: string };
 
@@ -45,7 +48,12 @@ export function transcript(output: string): TranscriptEntry[] {
   const entries: TranscriptEntry[] = [];
   for (const line of output.split("\n")) {
     const last = entries.at(-1);
-    if (line.startsWith(actionPrefix)) {
+    const repeat = parseRepeat(line);
+    if (repeat) {
+      const grown = entries.findLast(entry => entry.kind === "repeat" && growsRepeat(entry, repeat));
+      if (grown?.kind === "repeat") grown.count = repeat.count;
+      else entries.push({ kind: "repeat", ...repeat });
+    } else if (line.startsWith(actionPrefix)) {
       entries.push(call(line.slice(actionPrefix.length).trim()));
     } else if (/^\s+\S/.test(line) && last?.kind !== "message") {
       const failed = failureLine.exec(line)?.[1];

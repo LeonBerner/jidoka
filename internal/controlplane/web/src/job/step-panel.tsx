@@ -7,7 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { StepKind, type PullRequest } from "@/gen/jidoka/v1/jobs_pb";
 import { cn } from "@/lib/utils";
 import { AgentBadges } from "../agent-badge";
-import { gateDecisionNote, noStepsNote, spend, spendTitle, stepTime, type RunView, type StepView } from "../step-log";
+import { gateDecisionNote, noStepsNote, repeatWords, spend, spendTitle, stepTime, type RunView, type StepView } from "../step-log";
 import { RunAgain } from "./actions";
 import { Changes } from "./changes";
 import { Route } from "./route";
@@ -46,6 +46,9 @@ function StepSummary({ step, now, jobId, rerunFrom }: { step: StepView; now: num
       {spent && <p data-step-spend title={spendTitle(step.costUnknown)} className="text-text-secondary tabular-nums">{spent}</p>}
       {rerunFrom && <div className="flex flex-wrap items-center gap-2 sm:ml-auto"><RunAgain jobId={jobId} fromStep={step.name} primary={rerunFrom === "primary"} /></div>}
     </div>
+    {step.repeats.length > 0 && <p data-step-repeats className="max-w-(--size-prose) text-sm text-pretty text-(--status-attention-fg)">
+      {step.state === "running" ? "Repeating a call: " : "Repeated a call: "}{step.repeats.map(repeatWords).join("; ")}.
+    </p>}
     {note && <p data-step-note className={cn("max-w-(--size-prose) text-sm text-pretty break-words whitespace-pre-wrap", step.error || step.state === "denied" ? "text-(--status-stopped-fg)" : "text-text-secondary")}>{note}</p>}
   </div>;
 }

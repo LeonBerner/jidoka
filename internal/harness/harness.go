@@ -45,12 +45,13 @@ type Usage struct {
 	Agents []runnerv1.Agent `json:"agents,omitempty"`
 
 	// What one agent reported, for addUsage to put on the step's last agent.
-	// A formatter sets Input, Output, Tools and ToolsDropped, and Run sets
+	// A formatter sets Input, Output, Tools, ToolsDropped and Repeats, and Run sets
 	// EndedAt. Input and Output are nil when the harness reports no split.
-	Input, Output *int64              `json:"-"`
-	Tools         []runnerv1.ToolCall `json:"-"`
-	ToolsDropped  int                 `json:"-"`
-	EndedAt       time.Time           `json:"-"`
+	Input, Output *int64                `json:"-"`
+	Tools         []runnerv1.ToolCall   `json:"-"`
+	ToolsDropped  int                   `json:"-"`
+	Repeats       []runnerv1.ToolRepeat `json:"-"`
+	EndedAt       time.Time             `json:"-"`
 	// Unfinished names the background work the harness stopped, or left
 	// running, after the agent ended its turn. A run whose agent exits 0
 	// with work unfinished fails, as its turn may have rested on that work.
@@ -320,7 +321,7 @@ func addUsage(path string, usage Usage) {
 		}
 		agent.EndedAt = usage.EndedAt
 		agent.InputTokens, agent.OutputTokens = usage.Input, usage.Output
-		agent.Tools, agent.ToolsDropped = usage.Tools, usage.ToolsDropped
+		agent.Tools, agent.ToolsDropped, agent.Repeats = usage.Tools, usage.ToolsDropped, usage.Repeats
 	}
 	writeUsage(path, earlier)
 }

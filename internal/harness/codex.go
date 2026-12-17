@@ -42,6 +42,11 @@ type codexEvent struct {
 		} `json:"changes"`
 		Server string `json:"server"`
 		Tool   string `json:"tool"`
+		// What a call sent and got back, which only repeats.go reads.
+		AggregatedOutput string          `json:"aggregated_output"`
+		Arguments        json.RawMessage `json:"arguments"`
+		Result           json.RawMessage `json:"result"`
+		Error            json.RawMessage `json:"error"`
 	} `json:"item"`
 	Usage struct {
 		Input       int64 `json:"input_tokens"`
@@ -72,11 +77,24 @@ func codexToolName(e codexEvent) string {
 	return ""
 }
 
+// codexCall is what a tool call item sent and got back, to find repeated
+// calls. Codex reports no result of a file change or a web search, so their
+// result is nil.
+func codexCall(e codexEvent) (input, result any) {
+	switch e.Item.Type {
+	case "command_execution":
+		return e.Item.Command, []any{e.Item.AggregatedOutput, e.Item.ExitCode}
+	case "mcp_tool_call":
+		return e.Item.Arguments, []any{e.Item.Result, e.Item.Error}
+	}
+	return nil, nil
+}
+
 func formatCodex(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*Usage, error) {
 	var usage *Usage
 	turns := 0
 	calls := newToolLog(now)
-	err := eachLine(r, w, cwd, func(line string) ([]string, bool) {
+	err := eachLine(r, w, cwd, calls.noting(func(line string) ([]string, bool) {
 		var e codexEvent
 		if !strings.HasPrefix(line, "{") || json.Unmarshal([]byte(line), &e) != nil || !codexEvents[e.Type] {
 			return nil, false
@@ -84,11 +102,13 @@ func formatCodex(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*U
 		if name := codexToolName(e); name != "" {
 			switch e.Type {
 			case "item.started":
-				calls.begin(e.Item.ID, name)
+				input, _ := codexCall(e)
+				calls.begin(e.Item.ID, name, input)
 			case "item.completed":
 				failed := e.Item.Status == "failed" || e.Item.ExitCode != nil && *e.Item.ExitCode != 0
-				if !calls.end(e.Item.ID, failed) {
-					calls.instant(name, failed)
+				input, result := codexCall(e)
+				if !calls.end(e.Item.ID, failed, result) {
+					calls.instant(name, failed, input, result)
 				}
 			}
 		}
@@ -138,6 +158,6 @@ func formatCodex(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*U
 			}
 		}
 		return nil, true
-	})
+	}))
 	return calls.into(usage), err
 }

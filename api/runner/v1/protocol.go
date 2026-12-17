@@ -236,6 +236,21 @@ type Agent struct {
 	// started. ToolsDropped counts the calls after those.
 	Tools        []ToolCall `json:"tools,omitempty"`
 	ToolsDropped int        `json:"tools_dropped,omitempty"`
+	// Repeats are the agent's first MaxToolRepeats runs of one tool call
+	// that kept getting the same result, in the order they were found.
+	Repeats []ToolRepeat `json:"repeats,omitempty"`
+}
+
+// MaxToolRepeats caps the repeats one agent reports.
+const MaxToolRepeats = 32
+
+// ToolRepeat is a tool call an agent made Count times in a row with the same
+// input and got the same result, other calls in between aside. Failed says
+// the result was an error. It never holds the input or the result.
+type ToolRepeat struct {
+	Name   string `json:"name"`
+	Count  int    `json:"count"`
+	Failed bool   `json:"failed,omitempty"`
 }
 
 func ContextTokens(agents []Agent) int64 {

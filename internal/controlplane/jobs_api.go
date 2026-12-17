@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"net/http"
 	"slices"
 	"strings"
@@ -644,9 +645,22 @@ func runMessage(run runstore.Run) *jidokav1.Run {
 			Error:         stage.Error,
 			Agents:        agentRefs(stage.Agents),
 			ContextTokens: runnerv1.ContextTokens(stage.Agents),
+			Repeats:       toolRepeats(stage.Agents),
 		})
 	}
 	return message
+}
+
+// toolRepeats are the repeats of a step's agents, at most
+// runnerv1.MaxToolRepeats of each, as the runner's report is untrusted.
+func toolRepeats(agents []runnerv1.Agent) []*jidokav1.ToolRepeat {
+	var repeats []*jidokav1.ToolRepeat
+	for _, agent := range agents {
+		for _, repeat := range agent.Repeats[:min(len(agent.Repeats), runnerv1.MaxToolRepeats)] {
+			repeats = append(repeats, &jidokav1.ToolRepeat{Tool: repeat.Name, Count: int32(min(max(repeat.Count, 0), math.MaxInt32)), Failed: repeat.Failed})
+		}
+	}
+	return repeats
 }
 
 // Zero is unset.

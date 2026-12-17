@@ -67,6 +67,10 @@ var agyEvents = map[string]bool{"init": true, "step_update": true, "result": tru
 // "Command exited with code N."
 var agyExit = regexp.MustCompile(`exited with code (-?\d+)`)
 
+// agyCreatedAt is the time agy starts a command's result with, which differs
+// on every call, so it is no part of the result a repeat compares.
+var agyCreatedAt = regexp.MustCompile(`(?m)^Created At: .*\n?`)
+
 // Format copies agy's stream-json events from r to w as readable lines. The
 // agent's text arrives in pieces across a step's updates, so it is written
 // when the step is done.
@@ -79,7 +83,7 @@ func formatAgy(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*Usa
 	var model string
 	calls := newToolLog(now)
 	var text strings.Builder
-	err := eachLine(r, w, cwd, func(line string) ([]string, bool) {
+	err := eachLine(r, w, cwd, calls.noting(func(line string) ([]string, bool) {
 		var e agyEvent
 		if !strings.HasPrefix(line, "{") || json.Unmarshal([]byte(line), &e) != nil || !agyEvents[e.Event] {
 			return nil, false
@@ -105,12 +109,13 @@ func formatAgy(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*Usa
 			case "tool":
 				id := strconv.Itoa(step.Index)
 				if step.State == "ACTIVE" {
-					calls.begin(id, step.ToolName)
+					calls.begin(id, step.ToolName, step.ToolInfo.Parameters)
 				} else {
 					match := agyExit.FindStringSubmatch(step.ToolInfo.Output)
 					failed := match != nil && match[1] != "0" || step.State != "DONE" && step.State != ""
-					if !calls.end(id, failed) {
-						calls.instant(step.ToolName, failed)
+					result := []string{step.State, agyCreatedAt.ReplaceAllString(step.ToolInfo.Output, "")}
+					if !calls.end(id, failed, result) {
+						calls.instant(step.ToolName, failed, step.ToolInfo.Parameters, result)
 					}
 				}
 				if step.State == "ACTIVE" {
@@ -143,7 +148,7 @@ func formatAgy(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*Usa
 			return []string{fmt.Sprintf("Finished after %d turns", e.Result.NumTurns)}, true
 		}
 		return nil, true
-	})
+	}))
 	// A run cut off mid-answer still shows what the agent had said.
 	if said := strings.TrimSpace(text.String()); err == nil && said != "" {
 		_, err = fmt.Fprintln(w, unlinkFiles(cwd, said))

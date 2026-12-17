@@ -57,8 +57,16 @@ agent that speaks ACP.
   holds tool input and output, perhaps secrets. The job page's Transcript tab parses the
   formatter's lines (`internal/controlplane/web/src/transcript.ts`, `step-log.ts`, and
   `harnessLabel` in `agents.ts`): the start line (`startLine`), an action line per call
-  (`ActionPrefix`), `  failed…` under a call that failed, and the summary (`Finished …` or
-  `Stopped …`). Change a line's shape in all of them together.
+  (`ActionPrefix`), `  failed…` under a call that failed, `  same failure|result N times: <tool>`
+  under a call that made or grew a repeat (`RepeatLine`, `repeatLine` in `step-log.ts`), and the
+  summary (`Finished …` or `Stopped …`). Change a line's shape in all of them together.
+- Every formatter and the ACP client feed `toolLog` each call's input and result, and
+  `repeats.go` finds a call made with the same input that got the same result 3 times when it
+  failed or 10 when it did not, other calls in between aside. It keeps SHA-256 hashes only, and
+  reports the tool's name, the count and whether it failed, in the step log and in
+  `runnerv1.Agent.Repeats` (`TestRepeatsHoldNoInputOrResult`). A call whose result the stream
+  lacks counts towards nothing, so such a harness reports no repeat rather than none found
+  (`TestEveryHarnessFindsRepeats`). Nothing stops a step for a repeat.
 - `Run` adds to `usage.json` rather than replacing it, so a step that runs two agents reports
   both (`TestRunAddsUpEveryAgentInAStep`, `TestUsageFileHoldsEachAgentOfAStep`). Tool calls hold
   names, times and a failed flag, never a tool's input, output or error text, and stop at

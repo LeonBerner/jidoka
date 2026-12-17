@@ -533,6 +533,21 @@ type acpTask struct {
 type acpToolCall struct {
 	name, title, kind string
 	shown             bool
+	// output and content are the last raw output and content the call
+	// reported, which only repeats.go reads.
+	output, content json.RawMessage
+}
+
+// result is what the call got back, its raw output before its content, or
+// nil when the agent reported neither.
+func (c *acpToolCall) result() any {
+	switch {
+	case c.output != nil:
+		return c.output
+	case c.content != nil:
+		return c.content
+	}
+	return nil
 }
 
 func (l *acpLog) update(u acpUpdate) error {
@@ -591,7 +606,16 @@ func (l *acpLog) toolCall(u acpUpdate) error {
 			call.name = u.Kind
 		}
 		l.open[u.ToolCallID] = call
-		l.calls.begin(u.ToolCallID, call.name)
+		l.calls.begin(u.ToolCallID, call.name, nil)
+	}
+	if hasInput(u.RawInput) {
+		l.calls.setInput(u.ToolCallID, u.RawInput)
+	}
+	if hasInput(u.RawOutput) {
+		call.output = u.RawOutput
+	}
+	if hasInput(u.Content) {
+		call.content = u.Content
 	}
 	if u.Title != "" {
 		call.title = u.Title
@@ -607,7 +631,7 @@ func (l *acpLog) toolCall(u acpUpdate) error {
 	}
 	if ended {
 		delete(l.open, u.ToolCallID)
-		l.calls.end(u.ToolCallID, u.Status == "failed")
+		l.calls.end(u.ToolCallID, u.Status == "failed", call.result())
 	}
 	if u.Status == "failed" {
 		var output string
@@ -616,7 +640,7 @@ func (l *acpLog) toolCall(u acpUpdate) error {
 		}
 		lines = append(lines, "  failed: "+firstLine(output, 200))
 	}
-	return l.write(lines...)
+	return l.write(append(lines, l.calls.takeNotes()...)...)
 }
 
 func hasInput(raw json.RawMessage) bool {

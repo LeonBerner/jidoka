@@ -866,6 +866,22 @@ message StepResult {
   // context of the step's agents before their task: the same parts as
   // ContextTokens. It is 0 when no agent measured it.
   int64 context_tokens = 11;
+  // repeats are the tool calls the step's agents kept making with the same
+  // input and getting the same result, in the order they were found. A
+  // harness whose stream holds no tool results reports none.
+  repeated ToolRepeat repeats = 12;
+}
+
+// ToolRepeat is a tool call an agent made count times with the same input and
+// got the same result each time, other calls in between aside. It is reported
+// after 3 failures in a row or 10 successes.
+message ToolRepeat {
+  // tool is the tool's name, as the harness names it.
+  string tool = 1;
+  // count is how many times in a row the call got the result.
+  int32 count = 2;
+  // failed is true when the result was an error.
+  bool failed = 3;
 }
 
 // PipelineStep is a step of a job's pipeline, before any run does it.

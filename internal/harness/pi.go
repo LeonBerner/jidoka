@@ -30,7 +30,9 @@ type piEvent struct {
 	ToolName   string         `json:"toolName"`
 	Args       map[string]any `json:"args"`
 	IsError    bool           `json:"isError"`
-	Message    struct {
+	// Result is what a tool call got back, which only repeats.go reads.
+	Result  json.RawMessage `json:"result"`
+	Message struct {
 		Role    string `json:"role"`
 		Content []struct {
 			Type string `json:"type"`
@@ -60,7 +62,7 @@ func formatPi(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*Usag
 	var usage *Usage
 	turns := 0
 	calls := newToolLog(now)
-	err := eachLine(r, w, cwd, func(line string) ([]string, bool) {
+	err := eachLine(r, w, cwd, calls.noting(func(line string) ([]string, bool) {
 		var e piEvent
 		if !strings.HasPrefix(line, "{") || json.Unmarshal([]byte(line), &e) != nil || !piEvents[e.Type] {
 			return nil, false
@@ -73,11 +75,11 @@ func formatPi(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*Usag
 		case "turn_end":
 			turns++
 		case "tool_execution_start":
-			calls.begin(e.callID(), e.ToolName)
+			calls.begin(e.callID(), e.ToolName, e.Args)
 			return []string{ActionPrefix + piAction(e, cwd)}, true
 		case "tool_execution_end":
-			if !calls.end(e.callID(), e.IsError) {
-				calls.instant(e.ToolName, e.IsError)
+			if !calls.end(e.callID(), e.IsError, e.result()) {
+				calls.instant(e.ToolName, e.IsError, e.Args, e.result())
 			}
 			if e.IsError {
 				return []string{"  failed: " + e.ToolName}, true
@@ -106,8 +108,17 @@ func formatPi(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*Usag
 			return lines, true
 		}
 		return nil, true
-	})
+	}))
 	return calls.into(usage), err
+}
+
+// result is nil when the event carries no result, so the call counts towards
+// no repeat.
+func (e piEvent) result() any {
+	if len(e.Result) == 0 {
+		return nil
+	}
+	return e.Result
 }
 
 // callID pairs a tool's start with its end. Pi names each call; without an id
