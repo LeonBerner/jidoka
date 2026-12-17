@@ -58,7 +58,8 @@ hold and PostgreSQL 16 in a service container.
 
 | Run | Commit | Claim p95 | Delivery p50 | Delivery p95 | Jobs a day |
 | --- | --- | --- | --- | --- | --- |
-| [2026-12-17](https://github.com/LeonBerner/jidoka/actions/runs/50179027228) | 43e5834 | 1.33 s | 1.01 s | 1.68 s | 1,108,000 |
+| [2026-12-17](https://github.com/LeonBerner/jidoka/actions/runs/50179027228/attempts/1) | 43e5834 | 1.33 s | 1.01 s | 1.68 s | 1,108,000 |
+| [2026-12-17, again](https://github.com/LeonBerner/jidoka/actions/runs/50179027228/attempts/2) | 43e5834 | 1.69 s | 1.17 s | 1.74 s | 1,053,000 |
 
 Every objective holds. Every run lasts its whole hold, so these figures show how fast the plane
 moves a burst, not a day of steady work. 10,000 jobs a day is one job every 8.6 s.
