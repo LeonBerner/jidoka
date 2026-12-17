@@ -537,6 +537,12 @@ func (g *GitHub) SetCommits(number int, commits ...map[string]any) {
 	g.write("commits-"+strconv.Itoa(number), [][]map[string]any{commits})
 }
 
+// SetDiff sets what gh pr diff prints for a PR.
+func (g *GitHub) SetDiff(number int, diff string) {
+	g.t.Helper()
+	g.writeText("diff-"+strconv.Itoa(number), diff)
+}
+
 func (g *GitHub) SetAccess(protected, admin bool) {
 	g.t.Helper()
 	g.write("branch", map[string]bool{"protected": protected})

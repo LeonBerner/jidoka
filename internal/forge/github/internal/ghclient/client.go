@@ -51,6 +51,7 @@ const (
 	ErrorAuth      ErrorKind = "authentication"
 	ErrorRateLimit ErrorKind = "rate_limit"
 	ErrorMalformed ErrorKind = "malformed_output"
+	ErrorTooLarge  ErrorKind = "output_too_large"
 )
 
 // Error is a failed gh command, with secrets removed from its detail.
@@ -113,13 +114,21 @@ func (c *Client) environment(ctx context.Context, repository string) ([]string, 
 	return append(environment, "GH_TOKEN="+token), nil
 }
 
-type limitedBuffer struct{ bytes.Buffer }
+var errTooLarge = fmt.Errorf("gh output exceeds %d MiB", maxOutputBytes>>20)
+
+// limitedBuffer takes at most maxOutputBytes. The buffer is not embedded, because
+// io.Copy would then write through its ReadFrom, past the limit.
+type limitedBuffer struct {
+	kept bytes.Buffer
+	full bool
+}
 
 func (b *limitedBuffer) Write(p []byte) (int, error) {
-	if b.Len()+len(p) > maxOutputBytes {
-		return 0, errors.New("gh output exceeds 8 MiB")
+	if b.full || b.kept.Len()+len(p) > maxOutputBytes {
+		b.full = true
+		return 0, errTooLarge
 	}
-	return b.Buffer.Write(p)
+	return b.kept.Write(p)
 }
 
 func (c *Client) run(ctx context.Context, repository, operation string, input []byte, args ...string) ([]byte, error) {
@@ -133,7 +142,11 @@ func (c *Client) runUntil(ctx context.Context, repository, operation string, inp
 	// checks while checks are pending, so stdout comes back with the error.
 	var stdout limitedBuffer
 	err := c.runInto(ctx, repository, operation, input, &stdout, args...)
-	return stdout.Bytes(), err
+	if stdout.full {
+		// gh dies of the closed pipe, so err may say only "signal: broken pipe".
+		return nil, &Error{Kind: ErrorTooLarge, Operation: operation, Detail: errTooLarge.Error(), Err: errTooLarge}
+	}
+	return stdout.kept.Bytes(), err
 }
 
 func (c *Client) runInto(ctx context.Context, repository, operation string, input []byte, stdout io.Writer, args ...string) error {
@@ -252,14 +265,14 @@ func IsRateLimit(err error) bool {
 }
 
 // Rate limits, timeouts (408) and authentication failures (401) may succeed on
-// retry, so none of them is permanent.
+// retry, so none of them is permanent. Output over the limit would be again.
 func IsPermanentClientError(err error) bool {
 	if err == nil || IsRateLimit(err) {
 		return false
 	}
 	var failure *Error
 	if errors.As(err, &failure) && failure.Kind != ErrorCommand {
-		return false
+		return failure.Kind == ErrorTooLarge
 	}
 	status := HTTPStatus(err)
 	return status >= 400 && status < 500 &&
@@ -692,7 +705,8 @@ func (c *Client) OnBase(ctx context.Context, repository string, number int, sha 
 	return *comparison.AheadBy == 0, nil
 }
 
-// GitHub refuses a diff too large to send, so PullDiff never truncates one.
+// PullDiff never truncates a diff. GitHub refuses to send one over 20,000 lines,
+// and one over maxOutputBytes is an ErrorTooLarge.
 func (c *Client) PullDiff(ctx context.Context, repository string, number int) (string, error) {
 	if err := validRepository(repository); err != nil {
 		return "", err

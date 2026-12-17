@@ -3,6 +3,7 @@ package ghclient
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -121,6 +122,35 @@ func TestTimeoutIsClassified(t *testing.T) {
 	var failure *Error
 	if !errors.As(err, &failure) || failure.Kind != ErrorTimeout {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestOutputOverTheLimitIsAnErrorThatNamesIt(t *testing.T) {
+	client := New()
+	client.executable = filepath.Join(t.TempDir(), "gh")
+	prints := func(size int, then string) {
+		t.Helper()
+		script := fmt.Sprintf("#!/bin/sh\n%s head -c %d /dev/zero\n", then, size)
+		if err := os.WriteFile(client.executable, []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	prints(maxOutputBytes, "exec")
+	if diff, err := client.PullDiff(t.Context(), "owner/repo", 7); err != nil || len(diff) != maxOutputBytes {
+		t.Fatalf("at the limit: %d bytes, err = %v", len(diff), err)
+	}
+	// With exec the broken pipe kills the command itself, as it does gh.
+	// Without it the shell may still exit 0.
+	for _, then := range []string{"exec", "trap 'exit 0' EXIT;"} {
+		prints(20<<20, then)
+		diff, err := client.PullDiff(t.Context(), "owner/repo", 7)
+		var failure *Error
+		if !errors.As(err, &failure) || failure.Kind != ErrorTooLarge || !strings.Contains(err.Error(), "gh output exceeds 8 MiB") || diff != "" {
+			t.Fatalf("%s: %d bytes, err = %v", then, len(diff), err)
+		}
+		if IsTransient(err) || !IsPermanentClientError(err) {
+			t.Fatalf("%s: %v is not permanent", then, err)
+		}
 	}
 }
 
