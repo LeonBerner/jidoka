@@ -23,6 +23,9 @@ const creditCheck = 10 * time.Second
 // repository. Its one implementation outside tests is access.Checker.
 type Access interface {
 	Check(ctx context.Context, request access.Request) error
+	// ReadFor is which of repos a job that acts for actsFor may read besides its
+	// own, in their order.
+	ReadFor(ctx context.Context, actsFor jobs.ActsFor, repos []string) ([]string, error)
 	// Credit is how the forge names the person actsFor is, or empty when it is
 	// no person or they have no linked account there.
 	Credit(ctx context.Context, actsFor jobs.ActsFor, repo string) (forge.Identity, error)

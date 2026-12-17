@@ -122,6 +122,12 @@ token, to clone it with. `git` gets each token only for its own repository.
 Local and Docker runners keep both tokens from steps, with a placeholder for each. Steps on
 Kubernetes and E2B hold the tokens themselves.
 
+A run of a job in a home repository can read
+[the projects that name it](factory.md#the-projects-of-a-home-repository), and the same table holds
+for them. With a GitHub App, one token is made for all the projects of one owner: it has
+`contents: read` on those repositories and nothing else. `git` still gets it only for those
+repositories.
+
 ## Which credential to use
 
 | Credential | Team runner | Own machine, own work | Notes |

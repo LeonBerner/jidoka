@@ -35,6 +35,10 @@ type fakeHosts struct {
 	// home is acme/home, which only homeToken reads and nobody writes to. It does
 	// nothing on repository.
 	home, homeCommit string
+	// projects are acme/storefront, acme/payments and acme/secret, by name. One
+	// token, projectsToken, reads the first two and nothing else, nobody writes to
+	// them, and no token of a run reads acme/secret.
+	projects map[string]string
 	// answered, when set, runs after the model API reads a key.
 	answered func()
 }
@@ -42,18 +46,28 @@ type fakeHosts struct {
 func newFakeHosts(t *testing.T) *fakeHosts {
 	t.Helper()
 	const bare = "init --quiet --bare --initial-branch=main"
-	hosts := &fakeHosts{keys: make(chan string, 64), tokens: make(chan string, 64)}
+	hosts := &fakeHosts{keys: make(chan string, 64), tokens: make(chan string, 64), projects: map[string]string{}}
 	root := t.TempDir()
 	hosts.repository = filepath.Join(root, "owner", "repo.git")
 	hosts.home = filepath.Join(root, "acme", "home.git")
 	source := t.TempDir()
-	for _, args := range [][]string{
+	commands := [][]string{
 		append(strings.Fields(bare), hosts.repository), {"-C", hosts.repository, "config", "http.receivepack", "true"},
 		append(strings.Fields(bare), hosts.home), {"-C", hosts.home, "config", "http.receivepack", "true"},
 		{"init", "--quiet", "--initial-branch=main", source},
 		{"-C", source, "-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "--quiet", "--allow-empty", "-m", "shared rules"},
 		{"-C", source, "push", "--quiet", hosts.home, "main"},
-	} {
+	}
+	for _, name := range []string{"storefront", "payments", "secret"} {
+		project := filepath.Join(root, "acme", name+".git")
+		hosts.projects[name] = project
+		commands = append(commands,
+			append(strings.Fields(bare), project), []string{"-C", project, "config", "http.receivepack", "true"},
+			[]string{"-C", source, "-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "--quiet", "--allow-empty", "-m", "the code of " + name},
+			[]string{"-C", source, "push", "--quiet", project, "main"},
+		)
+	}
+	for _, args := range commands {
 		if output, err := exec.Command("git", args...).CombinedOutput(); err != nil {
 			t.Fatalf("git %v: %v: %s", args, err, output)
 		}
@@ -72,20 +86,27 @@ func newFakeHosts(t *testing.T) *fakeHosts {
 		}
 		fmt.Fprintf(w, "you sent %s", r.Header.Get("X-Api-Key"))
 	})
-	mux.HandleFunc("/acme/home.git/", func(w http.ResponseWriter, r *http.Request) {
-		_, password, ok := r.BasicAuth()
-		if !ok {
-			w.Header().Set("WWW-Authenticate", `Basic realm="forge"`)
-			w.WriteHeader(http.StatusUnauthorized)
-			return
-		}
-		writes := strings.HasSuffix(r.URL.Path, "/git-receive-pack") || r.URL.Query().Get("service") == "git-receive-pack"
-		if password != homeToken || writes {
-			http.Error(w, "this token may only read acme/home", http.StatusForbidden)
-			return
-		}
-		backend.ServeHTTP(w, r)
-	})
+	// readOnly serves a repository to the one token that reads it, and to no push.
+	readOnly := func(name, token string) {
+		mux.HandleFunc("/acme/"+name+".git/", func(w http.ResponseWriter, r *http.Request) {
+			_, password, ok := r.BasicAuth()
+			if !ok {
+				w.Header().Set("WWW-Authenticate", `Basic realm="forge"`)
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			writes := strings.HasSuffix(r.URL.Path, "/git-receive-pack") || r.URL.Query().Get("service") == "git-receive-pack"
+			if password != token || writes {
+				http.Error(w, "this token may only read acme/"+name, http.StatusForbidden)
+				return
+			}
+			backend.ServeHTTP(w, r)
+		})
+	}
+	readOnly("home", homeToken)
+	readOnly("storefront", projectsToken)
+	readOnly("payments", projectsToken)
+	readOnly("secret", "a token no run has")
 	mux.HandleFunc("/owner/repo.git/", func(w http.ResponseWriter, r *http.Request) {
 		_, password, ok := r.BasicAuth()
 		if !ok {
@@ -93,8 +114,8 @@ func newFakeHosts(t *testing.T) *fakeHosts {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
-		if password == homeToken {
-			http.Error(w, "this token reads only acme/home", http.StatusForbidden)
+		if password == homeToken || password == projectsToken {
+			http.Error(w, "this token only reads other repositories", http.StatusForbidden)
 			return
 		}
 		hosts.tokens <- password
@@ -111,7 +132,10 @@ func newFakeHosts(t *testing.T) *fakeHosts {
 	return hosts
 }
 
-const homeToken = "home-token-81be"
+const (
+	homeToken     = "home-token-81be"
+	projectsToken = "projects-token-3c7a"
+)
 
 // The kinds of runner that keep credentials from their steps. A Kubernetes
 // and an E2B runner give theirs to the step (SECURITY.md).
@@ -409,6 +433,70 @@ func TestARunReadsItsHomeRepositoryAndCannotWriteToIt(t *testing.T) {
 				t.Errorf("the home has %q, %v; want main alone", branches, err)
 			}
 			for _, secret := range []string{token, homeToken} {
+				if strings.Contains(fmt.Sprint(printed, result), secret) {
+					t.Errorf("the run shows %s", secret)
+				}
+			}
+		})
+	}
+}
+
+// Every runner kind lets a run in a home repository read the projects that name
+// it, which are private, with the one token their owner has: steps clone two of
+// them, can push to neither, and get no credential for a third repository of the
+// same owner that does not name the home. The steps are told which they may read
+// and which were left out, and the token shows in nothing they print.
+func TestARunInAHomeReadsItsProjectsAndCannotWriteToThem(t *testing.T) {
+	const token = "forge-token-5d20"
+	for name, build := range map[string]func(*testing.T, string) (Executor, config.Runner){
+		"local": buildLocal, "docker": buildDocker, "kubernetes": buildKubernetes, "e2b": buildE2B,
+	} {
+		t.Run(name, func(t *testing.T) {
+			hosts := newFakeHosts(t)
+			data := t.TempDir()
+			executor, _ := build(t, data)
+			prepare := "export GIT_SSL_NO_VERIFY=1\n"
+			if name == "local" || name == "docker" {
+				prepare = "export NO_PROXY= no_proxy=\n"
+			}
+			at := "https://" + hosts.address + "/acme/"
+			request := conformanceRequest(
+				runnerv1.Step{Name: "clone", Run: prepare + `for name in storefront payments; do git clone --quiet "` + at + `$name.git" "$JIDOKA_DIR/repositories/$name" && git -C "$JIDOKA_DIR/repositories/$name" log -1 --format="%s"; done`},
+				runnerv1.Step{Name: "show", Run: `env; echo "may read $JIDOKA_READ_REPOS and not $JIDOKA_UNREADABLE_REPOS"`},
+				runnerv1.Step{Name: "push", Run: prepare + `git init --quiet . && git commit --quiet --allow-empty -m 'the work'
+for name in storefront payments; do if git push "` + at + `$name.git" HEAD:refs/heads/pushed 2>&1; then echo "pushed to $name"; exit 1; fi; done`},
+				runnerv1.Step{Name: "other", Run: prepare + `if git ls-remote "` + at + `secret.git" 2>&1; then echo "read acme/secret"; exit 1; fi`},
+			)
+			request.Repository = hosts.address + "/owner/repo"
+			api := "https://" + hosts.address + "/api/v1"
+			request.ForgeKind, request.ForgeAPIURL, request.ForgeToken = "forgejo", api, token
+			for _, project := range []string{"storefront", "payments"} {
+				request.Read = append(request.Read, runnerv1.ReadRepository{Repository: hosts.address + "/acme/" + project, ForgeKind: "forgejo", ForgeAPIURL: api, Token: projectsToken})
+			}
+			request.Unreadable = []string{hosts.address + "/acme/hidden"}
+			result := executor.Execute(t.Context(), request)
+			printed := printedBySteps(t, data, request.RunID)
+			if result.State != runner.StateSucceeded {
+				t.Fatalf("result = %+v, printed = %q", result, printed)
+			}
+			if !strings.Contains(printed["clone"], "the code of storefront") || !strings.Contains(printed["clone"], "the code of payments") {
+				t.Errorf("the clone step printed %q, want both projects", printed["clone"])
+			}
+			if want := "may read " + hosts.address + "/acme/storefront " + hosts.address + "/acme/payments and not " + hosts.address + "/acme/hidden"; !strings.Contains(printed["show"], want) {
+				t.Errorf("steps see %q, want %q", printed["show"], want)
+			}
+			if strings.Count(printed["push"], "403") < 2 {
+				t.Errorf("pushing to the projects printed %q, want the forge's 403 twice", printed["push"])
+			}
+			if strings.Contains(printed["other"], "refs/heads/main") {
+				t.Errorf("a repository that does not name the home was read: %q", printed["other"])
+			}
+			for name, project := range hosts.projects {
+				if branches, err := exec.Command("git", "-C", project, "for-each-ref", "--format=%(refname)").Output(); err != nil || strings.TrimSpace(string(branches)) != "refs/heads/main" {
+					t.Errorf("%s has %q, %v; want main alone", name, branches, err)
+				}
+			}
+			for _, secret := range []string{token, projectsToken} {
 				if strings.Contains(fmt.Sprint(printed, result), secret) {
 					t.Errorf("the run shows %s", secret)
 				}

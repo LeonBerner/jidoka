@@ -52,9 +52,11 @@ func stepForge(command string) (forge.Step, forge.RepoRef, error) {
 
 // newCheckoutCommand clones the job's repository into the current directory,
 // or brings the clone of it a warm workspace holds up to date.
-func newCheckoutCommand() *cobra.Command {
-	return &cobra.Command{
-		Use:   "checkout",
+func newCheckoutCommand(options *commandOptions) *cobra.Command {
+	var read, all bool
+	limit := defaultMaxReadClones
+	checkout := &cobra.Command{
+		Use:   "checkout [--read <repository>... | --read --all]",
 		Short: "Clone the job's repository into the current directory, inside a step",
 		Long: "Clone $JIDOKA_REPO from its forge into the current directory with the step's own forge token. The " +
 			"directory must be empty, unless it holds a clone of $JIDOKA_REPO already, as a run that starts from a warm " +
@@ -64,9 +66,28 @@ func newCheckoutCommand() *cobra.Command {
 			"origin/HEAD and $JIDOKA_BASE_BRANCH on origin point at it, the job's own branch on origin stays, and no " +
 			"other branch, tag, reflog or object is left, so its agent cannot find what the job it replays changed.\n\n" +
 			"When the project has a home repository, $JIDOKA_HOME_REPO, it is cloned too, to $JIDOKA_HOME_REPO_DIR, outside " +
-			"the workspace: the one commit $JIDOKA_HOME_REPO_SHA, without its history. Where the forge can narrow a token, the one for it only reads.",
-		Args: cobra.NoArgs,
-		RunE: func(command *cobra.Command, _ []string) error {
+			"the workspace: the one commit $JIDOKA_HOME_REPO_SHA, without its history. Where the forge can narrow a token, the one for it only reads.\n\n" +
+			"A run in a home repository may read the projects that name it, $JIDOKA_READ_REPOS, and plain jidoka checkout clones " +
+			"none of them. With --read and the names of some, it clones those and nothing else, each under $JIDOKA_DIR at the tip " +
+			"of its default branch without history, and prints the path of each. One that is there already is not cloned again. " +
+			"A repository the run may not read is refused, with the names of those it may. With --read --all it clones every one, " +
+			"several at a time: one that fails does not stop the others, the missing ones are printed and jidoka agent tells its " +
+			"agent of them, and the command fails only when none could be cloned, or when there are more than --max.",
+		Args: func(command *cobra.Command, args []string) error {
+			switch {
+			case !read && (all || len(args) > 0 || command.Flags().Changed("max")):
+				return errors.New("jidoka checkout takes repositories, --all and --max only with --read")
+			case read && all == (len(args) > 0):
+				return errors.New("jidoka checkout --read takes the repositories to clone, or --all")
+			case limit < 1:
+				return errors.New("--max is at least 1")
+			}
+			return nil
+		},
+		RunE: func(command *cobra.Command, args []string) error {
+			if read {
+				return checkoutRead(command.Context(), options.stdout, options.stderr, args, all, limit)
+			}
 			host, repo, err := stepForge("checkout")
 			if err != nil {
 				return err
@@ -94,6 +115,10 @@ func newCheckoutCommand() *cobra.Command {
 			return checkoutHome(command.Context())
 		},
 	}
+	checkout.Flags().BoolVar(&read, "read", false, "clone repositories the run may read, and not the job's own")
+	checkout.Flags().BoolVar(&all, "all", false, "with --read, clone every repository the run may read")
+	checkout.Flags().IntVar(&limit, "max", limit, "with --read --all, fail when there are more repositories than this")
+	return checkout
 }
 
 // checkoutHome clones the project's home repository, when the run has one, so
@@ -108,26 +133,37 @@ func checkoutHome(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := cloneAt(ctx, repo, os.Getenv(runnerv1.HomeRepoCommitEnv), os.Getenv(runnerv1.HomeRepoDirEnv)); err != nil {
+	commit := os.Getenv(runnerv1.HomeRepoCommitEnv)
+	if err := runnerv1.ValidateReadCommit(runnerv1.ReadRepository{Commit: commit, Home: true}); err != nil {
+		return fmt.Errorf("%s, the project's home repository: %w", repo, err)
+	}
+	if err := cloneAt(ctx, repo, commit, os.Getenv(runnerv1.HomeRepoDirEnv)); err != nil {
 		return fmt.Errorf("clone %s, the project's home repository: %w", repo, err)
 	}
 	return nil
 }
 
 // cloneAt leaves commit of repo in directory, without its history and on no
-// branch. git gets the token for repo from the step's credential helper. The
-// clone is renamed into place whole, so one that is there already, such as when
-// a step checks out again, is complete.
+// branch, or the tip of its default branch when commit is empty. git gets the
+// token for repo from the step's credential helper. The clone is renamed into
+// place whole, so one that is there already, such as when a step checks out
+// again, is complete, and is kept when it is at commit or commit is empty.
 func cloneAt(ctx context.Context, repo forge.RepoRef, commit, directory string) error {
-	if err := runnerv1.ValidateReadCommit(commit); err != nil {
+	if err := runnerv1.ValidateBaseSHA(commit); err != nil {
 		return err
 	}
 	if !filepath.IsAbs(directory) {
 		return fmt.Errorf("%q is not a directory to clone to", directory)
 	}
 	var head strings.Builder
-	if _, err := runGit(ctx, &head, "-C", directory, "rev-parse", "HEAD"); err == nil && strings.TrimSpace(head.String()) == commit {
-		return nil
+	if _, err := os.Stat(filepath.Join(directory, ".git")); err == nil {
+		if _, err := runGit(ctx, &head, "-C", directory, "rev-parse", "HEAD"); err == nil && (commit == "" || strings.TrimSpace(head.String()) == commit) {
+			return nil
+		}
+	}
+	wanted := commit
+	if wanted == "" {
+		wanted = "HEAD"
 	}
 	parent := filepath.Dir(directory)
 	if err := os.MkdirAll(parent, 0o700); err != nil {
@@ -141,8 +177,8 @@ func cloneAt(ctx context.Context, repo forge.RepoRef, commit, directory string) 
 	for _, args := range [][]string{
 		{"init", "--quiet"},
 		{"remote", "add", "origin", repo.CloneURL()},
-		{"fetch", "--quiet", "--depth=1", "--no-tags", "origin", commit},
-		{"checkout", "--quiet", "--detach", commit},
+		{"fetch", "--quiet", "--depth=1", "--no-tags", "origin", wanted},
+		{"checkout", "--quiet", "--detach", "FETCH_HEAD"},
 	} {
 		if stderr, err := runGit(ctx, io.Discard, append([]string{"-C", partial}, args...)...); err != nil {
 			return fmt.Errorf("git %s: %s", args[0], strings.TrimSpace(stderr+" "+err.Error()))

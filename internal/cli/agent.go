@@ -22,6 +22,7 @@ func newAgentCommand(options *commandOptions) *cobra.Command {
 		Use:   "agent <name>",
 		Short: "Run one of the factory's agents inside a step",
 		Long: "Run the agent in $JIDOKA_DIR/agents/<name>.md on the job's prompt. Its system prompt is where it is working, " +
+			"then, in a home repository, the projects it may read, with the path of each that jidoka checkout --read cloned, " +
 			"then prompts/rules.md if there is one, then each skill in skills/ with its description and the path of its SKILL.md, " +
 			"then the agent file's prompt. JIDOKA_HARNESS, JIDOKA_MODEL, JIDOKA_EFFORT and JIDOKA_ADVISOR, when set, " +
 			"override the harness, model, effort and advisor from the agent file. A Claude Code agent runs through claude-agent-acp, " +
@@ -77,6 +78,9 @@ func agentTurn(control, name string) (system, task string, agent harness.Agent, 
 	}
 	header += fmt.Sprintf("\nThe control directory is %s. Files named below without a path are there.", control)
 	parts := []string{header}
+	if projects := readReposPrompt(control); projects != "" {
+		parts = append(parts, projects)
+	}
 	if rules, err := os.ReadFile(filepath.Join(control, "prompts", "rules.md")); err == nil && strings.TrimSpace(string(rules)) != "" {
 		parts = append(parts, strings.TrimSpace(string(rules)))
 	}

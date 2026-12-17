@@ -357,27 +357,43 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 
 // readEnvironment is what the credential helper needs to read each repository in
 // request.Read, with tokens in the same order, and the variables that tell steps
-// where the home repository is.
+// where the home repository is, and which projects a run in their home may read
+// and which were left out.
 func readEnvironment(request runnerv1.RunRequest, tokens []string, control string) ([]forgeauth.Readable, []string, error) {
 	if len(tokens) != len(request.Read) {
 		return nil, nil, fmt.Errorf("%d tokens for the %d repositories the run may read", len(tokens), len(request.Read))
 	}
 	var read []forgeauth.Readable
-	var home []string
+	var told, projects, unreadable []string
 	for index, each := range request.Read {
 		repo, err := forge.ParseRepo(each.Repository)
 		if err != nil {
 			return nil, nil, err
 		}
-		if err := runnerv1.ValidateReadCommit(each.Commit); err != nil {
+		if err := runnerv1.ValidateReadCommit(each); err != nil {
 			return nil, nil, fmt.Errorf("%s: %w", repo, err)
 		}
 		read = append(read, forgeauth.Readable{Repo: repo, Token: tokens[index]})
 		if each.Home {
-			home = []string{runnerv1.HomeRepoEnv + "=" + repo.String(), runnerv1.HomeRepoDirEnv + "=" + runnerv1.ReadDirectory(control, repo.String()), runnerv1.HomeRepoCommitEnv + "=" + each.Commit}
+			told = append(told, runnerv1.HomeRepoEnv+"="+repo.String(), runnerv1.HomeRepoDirEnv+"="+runnerv1.ReadDirectory(control, repo.String()), runnerv1.HomeRepoCommitEnv+"="+each.Commit)
+		} else {
+			projects = append(projects, repo.String())
 		}
 	}
-	return read, home, nil
+	for _, each := range request.Unreadable {
+		repo, err := forge.ParseRepo(each)
+		if err != nil {
+			return nil, nil, err
+		}
+		unreadable = append(unreadable, repo.String())
+	}
+	if len(projects) > 0 {
+		told = append(told, runnerv1.ReadReposEnv+"="+strings.Join(projects, " "))
+	}
+	if len(unreadable) > 0 {
+		told = append(told, runnerv1.UnreadableReposEnv+"="+strings.Join(unreadable, " "))
+	}
+	return read, told, nil
 }
 
 // protectClones has the sandbox keep later steps from changing each clone of a

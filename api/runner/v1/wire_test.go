@@ -92,6 +92,7 @@ var runRequest = RunRequest{
 		ForgeAPIURL: "https://git.example.test/api/v1",
 		Token:       "read_token",
 	}},
+	Unreadable:     []string{"acme/secret"},
 	ResumeFromStep: "review",
 	Checkpoint:     checkpoint,
 	PushGuard: &PushGuard{

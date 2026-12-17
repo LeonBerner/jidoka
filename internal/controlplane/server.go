@@ -327,6 +327,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		},
 		Trackers:     func() []tracker.Tracker { return server.trackers() },
 		Home:         func(ctx context.Context, repo string) (string, error) { return server.projectHome(ctx, repo) },
+		Projects:     func(ctx context.Context, repo string) ([]string, error) { return server.homeProjects(ctx, repo) },
 		ProjectCaps:  func(ctx context.Context) (jobstore.ProjectCaps, error) { return server.projectCaps(ctx) },
 		AutoMerges:   func(ctx context.Context, repo string) (bool, error) { return server.projectAutoMerge(ctx, repo) },
 		Lessons:      stores.Lessons,

@@ -28,6 +28,21 @@ type fakeAccess struct {
 	// credits are how the forge names people, and creditErr why it does not say.
 	credits   map[jobs.ActsFor]forge.Identity
 	creditErr error
+	// reads, when set, are the only other repositories anyone may read.
+	reads []string
+}
+
+func (f *fakeAccess) ReadFor(_ context.Context, _ jobs.ActsFor, repos []string) ([]string, error) {
+	if f.reads == nil {
+		return repos, nil
+	}
+	var may []string
+	for _, repo := range repos {
+		if slices.Contains(f.reads, repo) {
+			may = append(may, repo)
+		}
+	}
+	return may, nil
 }
 
 func (f *fakeAccess) Credit(_ context.Context, actsFor jobs.ActsFor, _ string) (forge.Identity, error) {

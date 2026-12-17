@@ -163,7 +163,7 @@ func (a *App) jwt() (string, error) {
 // ReadCode. One token has the same permissions on every repository it reaches,
 // so a run that writes to one and reads another needs two.
 func (a *App) Token(ctx context.Context, repository string, permissions map[string]string) (string, error) {
-	minted, err := a.mint(ctx, repository, permissions)
+	minted, err := a.mint(ctx, permissions, repository)
 	return minted.value, err
 }
 
@@ -175,7 +175,7 @@ func (a *App) CachedToken(ctx context.Context, repository string) (string, error
 	if ok && cached.expires.Sub(a.now()) > cacheMargin {
 		return cached.value, nil
 	}
-	minted, err := a.mint(ctx, repository, Permissions)
+	minted, err := a.mint(ctx, Permissions, repository)
 	if err != nil {
 		return "", err
 	}
@@ -185,30 +185,57 @@ func (a *App) CachedToken(ctx context.Context, repository string) (string, error
 	return minted.value, nil
 }
 
-func (a *App) mint(ctx context.Context, repository string, permissions map[string]string) (token, error) {
-	if _, err := forge.ParseGitHubRepo(repository); err != nil {
-		return token{}, fmt.Errorf("invalid repository %q", repository)
+// ReadToken is a new token that reads the code of each of repositories, which
+// are owner/name with one owner, and nothing else. An app has one installation
+// for an owner, so one token serves however many of the owner's repositories a
+// run reads.
+func (a *App) ReadToken(ctx context.Context, repositories []string) (string, error) {
+	minted, err := a.mint(ctx, ReadCode, repositories...)
+	return minted.value, err
+}
+
+// maxTokenRepositories is how many repositories GitHub lets one token name.
+const maxTokenRepositories = 500
+
+func (a *App) mint(ctx context.Context, permissions map[string]string, repositories ...string) (token, error) {
+	if len(repositories) == 0 || len(repositories) > maxTokenRepositories {
+		return token{}, fmt.Errorf("a token is for 1 to %d repositories, not %d", maxTokenRepositories, len(repositories))
 	}
-	_, name, _ := strings.Cut(repository, "/")
-	installation, err := a.installation(ctx, repository)
+	owner, _, _ := strings.Cut(repositories[0], "/")
+	names := make([]string, len(repositories))
+	for index, repository := range repositories {
+		if _, err := forge.ParseGitHubRepo(repository); err != nil {
+			return token{}, fmt.Errorf("invalid repository %q", repository)
+		}
+		other, name, _ := strings.Cut(repository, "/")
+		if !strings.EqualFold(other, owner) {
+			return token{}, fmt.Errorf("one token cannot reach both %s and %s, which have different owners", repositories[0], repository)
+		}
+		names[index] = name
+	}
+	what := repositories[0]
+	if len(repositories) > 1 {
+		what = fmt.Sprintf("%d repositories of %s", len(repositories), owner)
+	}
+	installation, err := a.installation(ctx, repositories[0])
 	if err != nil {
 		return token{}, err
 	}
-	request := map[string]any{"repositories": []string{name}, "permissions": permissions}
+	request := map[string]any{"repositories": names, "permissions": permissions}
 	var reply struct {
 		Token     string    `json:"token"`
 		ExpiresAt time.Time `json:"expires_at"`
 	}
 	status, err := a.call(ctx, http.MethodPost, "/app/installations/"+strconv.FormatInt(installation, 10)+"/access_tokens", request, &reply)
 	if status == http.StatusNotFound || status == http.StatusUnprocessableEntity {
-		// The app was removed from the repository, or lost a permission.
-		a.forget(repository)
+		// The app was removed from a repository, or lost a permission.
+		a.forget(repositories[0])
 	}
 	if err != nil {
-		return token{}, fmt.Errorf("get a token for %s: %w", repository, err)
+		return token{}, fmt.Errorf("get a token for %s: %w", what, err)
 	}
 	if reply.Token == "" {
-		return token{}, fmt.Errorf("get a token for %s: GitHub returned no token", repository)
+		return token{}, fmt.Errorf("get a token for %s: GitHub returned no token", what)
 	}
 	return token{value: reply.Token, expires: reply.ExpiresAt}, nil
 }

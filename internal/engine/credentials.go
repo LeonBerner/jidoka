@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
@@ -93,7 +94,13 @@ func (e *Engine) RunToken(ctx context.Context, runID string) (runnerv1.Refreshed
 	if err != nil {
 		return runnerv1.RefreshedToken{}, err
 	}
-	return runnerv1.RefreshedToken{Token: token, Read: e.freshHomeTokens(ctx, forges, job, run)}, nil
+	read := map[string]string{}
+	maps.Copy(read, e.freshProjectTokens(ctx, job, run))
+	maps.Copy(read, e.freshHomeTokens(ctx, forges, job, run))
+	if len(read) == 0 {
+		read = nil
+	}
+	return runnerv1.RefreshedToken{Token: token, Read: read}, nil
 }
 
 // Heartbeat renews a run's lease and reports whether the runner should stop it.

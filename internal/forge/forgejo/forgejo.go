@@ -487,6 +487,11 @@ func (f *Forge) StepToken(context.Context, forge.RepoRef, forge.TokenScope) (str
 	return f.options.Token, nil
 }
 
+// ReadToken is the bot's own token too.
+func (f *Forge) ReadToken(context.Context, []forge.RepoRef) (string, error) {
+	return f.options.Token, nil
+}
+
 // Identity is the account the token belongs to, which must be the handle's.
 // It is read each time, so a token replaced on the server shows at once.
 func (f *Forge) Identity(ctx context.Context) (forge.Identity, error) {

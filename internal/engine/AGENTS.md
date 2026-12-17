@@ -40,6 +40,12 @@ pull request they open, and what runners and forges report.
   read it. A merge gate run gets none, and an eval job the commit its original's first run had
   (`home.go`, `TestNobodyGetsAHomeTheyMayNotRead`,
   `TestAnEvalJobReadsTheCommitItsOriginalReadAndAMergeGateRunNone`).
+- A run in a home repository may read the projects that name it, with one read token for each owner
+  and no commit picked, since a step clones the tip. A project whoever the job acts for may not
+  read, or that no token can be had for, goes in the request's `Unreadable` and never stops the
+  run. `RunToken` asks again, so access that is lost gets no new token. A merge gate run and an
+  eval job read none (`projects.go`, `TestARunInAHomeReadsItsProjectsWithOneTokenForEachOwner`,
+  `TestAPersonWhoReadsOneProjectGetsOnlyThatOne`, `TestAnEvalJobAndAMergeGateRunReadNoProjects`).
 - Nothing writes for someone who may not. `Start` and `Signal` ask `Options.Access` before they record
   anything. `Assign`, `RunToken`, `Heartbeat` and `guardedPull` ask again about whoever the job acts
   for, and `Assign` refuses a run whose branch moved after the gate's approval that starts it. No

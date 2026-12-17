@@ -55,6 +55,7 @@ type Forge struct {
 	PullCommitsErr error
 	CommentFunc    func(ctx context.Context, repo forge.RepoRef, number int, body string) error
 	StepTokenFunc  func(ctx context.Context, repo forge.RepoRef, scope forge.TokenScope) (string, error)
+	ReadTokenFunc  func(ctx context.Context, repos []forge.RepoRef) (string, error)
 	IdentityFunc   func(ctx context.Context) (forge.Identity, error)
 	// PermissionFunc answers in place of what SetPermission set.
 	PermissionFunc func(ctx context.Context, repo forge.RepoRef, account forge.Account) (forge.Permission, error)
@@ -435,6 +436,13 @@ func (f *Forge) Access(_ context.Context, repo forge.RepoRef) (forge.Access, err
 func (f *Forge) StepToken(ctx context.Context, repo forge.RepoRef, scope forge.TokenScope) (string, error) {
 	if f.StepTokenFunc != nil {
 		return f.StepTokenFunc(ctx, repo, scope)
+	}
+	return "", forge.ErrNoStepToken
+}
+
+func (f *Forge) ReadToken(ctx context.Context, repos []forge.RepoRef) (string, error) {
+	if f.ReadTokenFunc != nil {
+		return f.ReadTokenFunc(ctx, repos)
 	}
 	return "", forge.ErrNoStepToken
 }

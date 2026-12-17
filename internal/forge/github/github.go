@@ -322,6 +322,17 @@ func (f *Forge) StepToken(ctx context.Context, repo forge.RepoRef, scope forge.T
 	return f.app.Token(ctx, repo.Path(), permissions)
 }
 
+func (f *Forge) ReadToken(ctx context.Context, repos []forge.RepoRef) (string, error) {
+	if f.app == nil {
+		return "", forge.ErrNoStepToken
+	}
+	paths := make([]string, len(repos))
+	for index, repo := range repos {
+		paths[index] = repo.Path()
+	}
+	return f.app.ReadToken(ctx, paths)
+}
+
 func (f *Forge) Identity(ctx context.Context) (forge.Identity, error) {
 	if f.app == nil {
 		return forge.Identity{}, forge.ErrNoIdentity

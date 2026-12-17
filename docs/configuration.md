@@ -164,6 +164,13 @@ commit each run read.
 - **Readers of a project can see what its runs quote from the home repository** on the job page, even
   when they may not read the home repository itself.
 
+A job in the home repository itself can read the projects that name it, and cannot push to them.
+`jidoka checkout --read` clones the ones a pipeline asks for, and a project that whoever the job acts
+for may not read is left out. See
+[The projects of a home repository](factory.md#the-projects-of-a-home-repository). Readers of the
+home repository can see what such a job quotes from a project, even when they may not read the
+project itself.
+
 [ADR 0026](adr/0026-one-repository-per-job-and-a-home-repository.md) has the reasons.
 
 ### Reloading without a restart

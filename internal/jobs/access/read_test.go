@@ -74,3 +74,44 @@ func TestARepositoryTheForgeDoesNotAnswerAboutIsHidden(t *testing.T) {
 		t.Fatal("a team that cannot be read gave an answer")
 	}
 }
+
+// A job reads other repositories for whoever it acts for: everything for those
+// Check lets write without asking a forge, what their own account may read for a
+// team member, and nothing for anyone Check would refuse outright.
+func TestReadForIsWhatAJobMayReadForWhoeverItActsFor(t *testing.T) {
+	repos := []string{"owner/other", "owner/repo"}
+	for _, test := range []struct {
+		name    string
+		actsFor jobs.ActsFor
+		want    []string
+	}{
+		{name: "write access", actsFor: jobs.ActsForUser("writer"), want: []string{"owner/repo"}},
+		{name: "read access", actsFor: jobs.ActsForUser("reader"), want: []string{"owner/repo"}},
+		{name: "no access", actsFor: jobs.ActsForUser("stranger")},
+		{name: "no linked account", actsFor: jobs.ActsForUser("unlinked")},
+		{name: "a person who is gone", actsFor: jobs.ActsForUser("nobody")},
+		{name: "a person who may not start jobs", actsFor: jobs.ActsForUser("off")},
+		{name: "an admin who may not start jobs", actsFor: jobs.ActsForUser("gone-boss")},
+		{name: "nobody known", actsFor: ""},
+		{name: "an app that is not allowed", actsFor: jobs.ActsForApp(forge.GitHubHost, "78")},
+		{name: "an allowed app", actsFor: jobs.ActsForApp(forge.GitHubHost, "77"), want: repos},
+		{name: "a tracker", actsFor: jobs.ActsForTracker("linear"), want: repos},
+		{name: "an admin with no account", actsFor: jobs.ActsForUser("boss"), want: repos},
+		{name: "the operator", actsFor: jobs.ActsForOperator, want: repos},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			f := newFixture()
+			may, err := f.ReadFor(t.Context(), test.actsFor, repos)
+			if err != nil || !slices.Equal(may, test.want) {
+				t.Fatalf("ReadFor = %q, %v; want %q", may, err, test.want)
+			}
+			if len(f.refusals) != 0 {
+				t.Fatalf("told %+v, want nothing: leaving a project out is no refusal", f.refusals)
+			}
+		})
+	}
+	f := newFixture()
+	if _, err := f.ReadFor(t.Context(), jobs.ActsForUser("broken"), repos); err == nil {
+		t.Fatal("a team that cannot be read gave an answer")
+	}
+}

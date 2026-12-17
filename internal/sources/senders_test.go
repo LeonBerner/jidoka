@@ -246,6 +246,10 @@ type accessFunc func(access.Request) error
 
 func (f accessFunc) Check(_ context.Context, request access.Request) error { return f(request) }
 
+func (accessFunc) ReadFor(_ context.Context, _ jobs.ActsFor, repos []string) ([]string, error) {
+	return repos, nil
+}
+
 func (accessFunc) Credit(context.Context, jobs.ActsFor, string) (forge.Identity, error) {
 	return forge.Identity{}, nil
 }

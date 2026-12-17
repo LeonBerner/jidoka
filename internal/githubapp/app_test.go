@@ -290,3 +290,24 @@ func TestATokenToReadCodeReadsContentsAlone(t *testing.T) {
 		t.Fatalf("asked for %s, want %s", body, want)
 	}
 }
+
+// A run that reads many repositories of one owner gets one token for them all,
+// which reads contents alone.
+func TestOneTokenReadsManyRepositoriesOfAnOwner(t *testing.T) {
+	app, fake := newApp(t)
+	if _, err := app.ReadToken(t.Context(), []string{"owner/repo", "Owner/other"}); err != nil {
+		t.Fatal(err)
+	}
+	body, _ := json.Marshal(fake.tokenRequests[0])
+	if want := `{"permissions":{"contents":"read"},"repositories":["repo","other"]}`; string(body) != want || len(fake.tokenRequests) != 1 {
+		t.Fatalf("asked for %s in %d requests, want %s in one", body, len(fake.tokenRequests), want)
+	}
+	for _, repositories := range [][]string{nil, {"owner/repo", "elsewhere/repo"}, {"owner/repo", "not a repo"}} {
+		if _, err := app.ReadToken(t.Context(), repositories); err == nil {
+			t.Errorf("a token for %q was made", repositories)
+		}
+	}
+	if len(fake.tokenRequests) != 1 {
+		t.Fatalf("GitHub was asked %d times, want once", len(fake.tokenRequests))
+	}
+}

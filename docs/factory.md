@@ -1278,13 +1278,16 @@ Steps reach the job's forge through `jidoka`, with the step's own token:
 | Command | What it does |
 | --- | --- |
 | `jidoka checkout` | Clone `$JIDOKA_REPO` from its forge into the current directory, which must be empty, or fetch and switch when it already holds a clone of `$JIDOKA_REPO`, as a warm workspace does. An [eval job](configuration.md#trying-a-factory-change-on-past-jobs)'s clone then ends at `$JIDOKA_BASE_SHA`: the default branch, `origin/HEAD` and `$JIDOKA_BASE_BRANCH` point at it, the job's own branch stays, and no other branch, tag, reflog or object is left. It clones the [home repository](#the-home-repository) too |
+| `jidoka checkout --read <repository>...` | In a job whose repository is a home repository, clone the named [projects](#the-projects-of-a-home-repository) under `$JIDOKA_DIR`, to read, and print the path of each. It clones nothing of the job's own repository |
+| `jidoka checkout --read --all` | Clone every project the run may read, several at a time. `--max` (50) is how many there may be |
 | `jidoka check` | Run the [repository checks](#repository-checks) and write `checks.json`. It calls no forge |
 | `jidoka push` | Name the person who started the job as co-author on its new commits (see [Who started the job](#who-started-the-job)), check the change against the [push guard](#push-guard) and push the current branch to `origin`. Save `change.patch` when the guard holds the push or the forge rejects it |
 | `jidoka pr open --title T --body-file F` | Open a ready pull request from the current branch into `$JIDOKA_BASE_BRANCH` (or the default branch when it is empty) and print its URL. When the branch already has an open pull request, update its title, body and base instead. `--body-file -` reads the body from stdin. When `$JIDOKA_ISSUE` is set and the body does not close that issue yet, a `Closes #12` line (`Fixes ENG-123` for Linear) links it, so the issue shows the pull request and closes when it merges. Into a `$JIDOKA_BASE_BRANCH` that is not the default branch, where GitHub ignores closing keywords, an issue on the forge gets `Part of #12` instead. The body ends with the route from `route.json`, when there is one, after the screenshots it lists (see [Control files](#control-files)), and then with [who started the job](#who-started-the-job), whom a new pull request is assigned to. A refusal fails the step with the forge's answer |
 | `jidoka merge` | Comment the merge gate's judgment and label the pull request, then hand it to the control plane |
 
 `git` works too: the step's credential helper gives the token for the job's repository, on its
-own host, the one for its [home repository](#the-home-repository) when it has one, and nothing for
+own host, the one for its [home repository](#the-home-repository) when it has one, the ones for
+the [projects](#the-projects-of-a-home-repository) a run in a home repository may read, and nothing for
 any other path. On GitHub, `GH_TOKEN`, `GITHUB_TOKEN` and `GH_HOST` are still
 set, so a factory of your own that calls `gh` keeps working.
 
@@ -1305,6 +1308,61 @@ ends with the run.
 A [merge gate run](#merge-gate-and-policy) gets no home repository. An
 [eval job](configuration.md#trying-a-factory-change-on-past-jobs) gets the commit the job it replays
 first had, and none when that job had none.
+
+### The projects of a home repository
+
+A job whose repository is a home repository can read every project that names it, so an agent can
+plan a change across them or answer a question about the whole system. It reads them and cannot
+push to them. A job in an ordinary project reads its home repository and not the other projects.
+
+`$JIDOKA_READ_REPOS` lists the projects, with a space between the names. Plain `jidoka checkout`
+clones none of them, so a job that only fixes a doc in the home repository does not wait for 20
+clones. The pipeline decides what to clone:
+
+```yaml
+steps:
+  - name: checkout
+    run: checkout.sh
+  - name: projects
+    run: jidoka checkout --read --all
+  - name: plan
+    agent: plan
+```
+
+- **`jidoka checkout --read <repository>`** clones one project, or each of several, and prints its
+  path. A project that is cloned already is not cloned again. A repository that is not in
+  `$JIDOKA_READ_REPOS` is refused, and the message names the ones that are.
+- **`jidoka checkout --read --all`** clones every project, four at a time. Use it before a planning
+  agent starts, so the agent can search all the code at once: an agent that clones only what it
+  thinks it needs misses the project nobody mentioned. It costs time and disk and no tokens, since
+  the agent still opens only what it reads.
+  - A clone that fails does not stop the others. The step prints the projects that are missing and
+    goes on, and fails only when none could be cloned.
+  - With more projects than `--max`, 50 unless you set it, the step fails before it clones
+    anything and says to clone by name, so a very large home repository does not fill the runner's
+    disk.
+
+Each clone is at `$JIDOKA_DIR/repositories/<repository>`, outside the workspace, so no commit of the
+job picks it up. It holds one commit without history: the tip of the default branch when the step
+cloned it. The job page does not show which commit that was. A checkpoint does not hold the clones,
+so a run that resumes, such as after a gate, starts without them unless a step clones them again.
+
+`jidoka agent` tells its agent which projects there are: the path of each one that is cloned, the
+command for the others, and the ones a step could not clone.
+
+**Who may read what.** A project is left out when whoever the job acts for may not read it on the
+forge, or when Jidoka could get no token for it, such as when the GitHub App is not installed
+there. `$JIDOKA_UNREADABLE_REPOS` lists those, `jidoka checkout --read` refuses them, and
+`jidoka agent` tells its agent of them, so a plan can say what it could not see. The job still
+runs. Jidoka asks the forge again each time it makes new tokens for the run.
+
+With a [GitHub App](github-app.md), one token reads the code of all the projects of one owner and
+does nothing else, so a home repository with 20 projects costs each run one more token and not 20.
+[Credentials](credentials.md#the-home-repositorys-token) says what holds without an app.
+
+A [merge gate run](#merge-gate-and-policy) reads no projects, and neither does an
+[eval job](configuration.md#trying-a-factory-change-on-past-jobs): the projects have gone on since
+the job it replays, and may hold the change that job planned.
 
 ### Live output from an agent
 
@@ -1344,6 +1402,8 @@ Step names are letters, digits, hyphens and underscores, and are unique in a pip
 | `JIDOKA_HOME_REPO` | The project's [home repository](#the-home-repository). Unset, like the next two, when it has none and in a merge gate run |
 | `JIDOKA_HOME_REPO_DIR` | Where `jidoka checkout` clones it, to read |
 | `JIDOKA_HOME_REPO_SHA` | The commit it is cloned at |
+| `JIDOKA_READ_REPOS` | In a job whose repository is a home repository, the [projects](#the-projects-of-a-home-repository) the run may read, with a space between them. Unset when there are none |
+| `JIDOKA_UNREADABLE_REPOS` | The projects left out of them, because whoever the job acts for may not read them or Jidoka got no token for them |
 | `JIDOKA_FORGE_READ_TOKEN_<N>` | The token for each other repository the run may read, counted from 0, for `git`'s credential helper |
 | `JIDOKA_BRANCH` | `jidoka/<job id>`, the branch for the job's work |
 | `JIDOKA_BASE_BRANCH` | The job's optional target base branch (e.g. `develop`, `release/1.2`), or empty when targeting the repository's default branch |

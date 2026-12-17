@@ -12,7 +12,9 @@ Short-lived GitHub tokens for one repository, and the bot identity, from a GitHu
 - A token reaches one repository with `Permissions` and nothing more: no workflows, settings or
   secrets. Widening `Permissions` widens what every run may do
   (`TestTokenIsScopedToTheRunsRepository`). A token for another repository a run may read has
-  `ReadCode` instead (`TestATokenToReadCodeReadsContentsAlone`).
+  `ReadCode` instead (`TestATokenToReadCodeReadsContentsAlone`). `ReadToken` is the one token that
+  reaches more than one repository: it has `ReadCode` on repositories of one owner, so a run that
+  reads many of them needs one token (`TestOneTokenReadsManyRepositoriesOfAnOwner`).
 - `Token` mints a new token on every call, so a run gets the whole hour. Only the control
   plane's own short calls use `CachedToken`, which reuses a token while it has more than ten
   minutes left.

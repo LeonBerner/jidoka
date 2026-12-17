@@ -27,6 +27,12 @@ func (c *Checker) Readable(ctx context.Context, reader jobs.ActsFor, repos []str
 	if every {
 		return jobs.EveryRepo(), nil
 	}
+	return jobs.OnlyRepos(c.readBy(ctx, person, repos)...), nil
+}
+
+// readBy is which of repos the person's own account may read. A repository
+// whose forge gives no answer is left out, and Unread hears of it.
+func (c *Checker) readBy(ctx context.Context, person Person, repos []string) []string {
 	may := make([]bool, len(repos))
 	var wait sync.WaitGroup
 	places := make(chan struct{}, maxReadQuestions)
@@ -48,7 +54,48 @@ func (c *Checker) Readable(ctx context.Context, reader jobs.ActsFor, repos []str
 			readable = append(readable, repo)
 		}
 	}
-	return jobs.OnlyRepos(readable...), nil
+	return readable
+}
+
+// ReadFor is which of repos a job that acts for actsFor may read besides its
+// own, in their order: all of them for whoever Check lets write without asking
+// a forge, and for a team member those their own account may read. Nobody
+// known reads none. It asks as Readable does, so an answer may be an hour old,
+// which is how long a token it leads to lasts.
+func (c *Checker) ReadFor(ctx context.Context, actsFor jobs.ActsFor, repos []string) ([]string, error) {
+	if len(repos) == 0 {
+		return nil, nil
+	}
+	if actsFor == jobs.ActsForOperator {
+		return repos, nil
+	}
+	if _, ok := actsFor.Tracker(); ok {
+		return repos, nil
+	}
+	if host, id, ok := actsFor.App(); ok {
+		if !c.appAllowed(host, id) {
+			return nil, nil
+		}
+		return repos, nil
+	}
+	id, ok := actsFor.User()
+	if !ok {
+		return nil, nil
+	}
+	person, err := c.People.Person(ctx, id)
+	if errors.Is(err, ErrNoPerson) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	switch {
+	case !person.MayStartJobs:
+		return nil, nil
+	case person.Admin:
+		return repos, nil
+	}
+	return c.readBy(ctx, person, repos), nil
 }
 
 // MayRead is Readable for one repository, except that no answer is an error.
