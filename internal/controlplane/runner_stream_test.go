@@ -251,6 +251,32 @@ func TestAStreamAnswersABoundedNumberOfMessagesAtOnce(t *testing.T) {
 	}
 }
 
+func TestAStreamAnswersItsRunnerWhileItLooksForARun(t *testing.T) {
+	f := newFixture(t)
+	f.queueJob(t, "k")
+	looking, release := make(chan struct{}), make(chan struct{})
+	f.server.engine.ProjectCaps = func(context.Context) (jobstore.ProjectCaps, error) {
+		looking <- struct{}{}
+		<-release
+		return nil, nil
+	}
+	stream := f.welcomed(t, f.token, stepsHello)
+	stream.send(runnerv1.RunnerMessage{Ready: &runnerv1.Ready{}})
+	select {
+	case <-looking:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the stream did not look for a run")
+	}
+	stream.send(runnerv1.RunnerMessage{Heartbeat: &runnerv1.Heartbeat{RunID: fmt.Sprintf("run_%024x", 1)}})
+	if message := stream.receive(5 * time.Second); message.Cancel == nil {
+		t.Fatalf("message = %+v, want a Cancel for a run the runner does not hold", message)
+	}
+	close(release)
+	if message := stream.receive(5 * time.Second); message.Run == nil {
+		t.Fatalf("message = %+v, want the queued run", message)
+	}
+}
+
 func TestAStreamIsOpenOnlyToARunnerToken(t *testing.T) {
 	f := newFixture(t)
 	operator := f.newToken(t, "alice", identity.RoleOperator)

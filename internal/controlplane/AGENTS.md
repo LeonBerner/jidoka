@@ -73,7 +73,10 @@ The control plane's HTTP server, and the web app it embeds.
   stream and `Exchange` call, so the long poll cannot drift from the stream. Only a runner token
   reaches it (`requireRunner`), and it acts only on runs assigned to that runner (`ownedRun`). It
   answers at most `maxAnswering` of a runner's messages at once and reads no more meanwhile
-  (`TestAStreamAnswersABoundedNumberOfMessagesAtOnce`). `Serve` speaks h2c, because a bidi
+  (`TestAStreamAnswersABoundedNumberOfMessagesAtOnce`). A stream hands out runs and Cancels
+  (`runHandout`) apart from reading its runner's messages, so looking for a run after every
+  change to a job never holds back a runner's events or completion
+  (`TestAStreamAnswersItsRunnerWhileItLooksForARun`). `Serve` speaks h2c, because a bidi
   stream needs HTTP/2.
 - A public project with a private home repository is warned about at start and by `Reload`
   (`homeWarnings`). A forge that gives no answer is a warning too, and never stops either.
