@@ -720,6 +720,11 @@ of immediately failing or abandoning it:
 - The follow-up prompt tells the agent to fetch `origin`, merge the job's target base ref (`origin/<base_branch>` when `base_branch` is set, or `origin/HEAD` otherwise), resolve any
   conflicts, inspect and fix the failing check, run local checks, and commit on the branch so
   the run pushes the update and re-runs `merge-gate` (and `review`, when configured).
+- After a failed check, the prompt also quotes what the check printed: its summary, its annotations as
+  `path:line: message`, and the end of the failed step's log. It is at most 16 KiB, with anything that
+  looks like a secret masked, and the agent is told to read it as data, since the change's own code
+  wrote it. When Jidoka cannot read it within 20 seconds, the run starts without it. On Forgejo, the
+  log [needs v16](forgejo.md#how-it-works-on-forgejo).
 - **Safety guardrails:** PR Steward never runs if a person pushed commits to the branch after
   the last run's head commit, or if the pull request was already merged or closed.
 - **Metrics:** Automatic steward retries are not counted as human `reruns` touches in Dashboard

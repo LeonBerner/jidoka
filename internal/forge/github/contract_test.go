@@ -89,6 +89,11 @@ func user(login string, bot bool) any {
 	return map[string]any{"id": crc32.ChecksumIEEE([]byte(login)), "login": login, "type": kind}
 }
 
+func (h *host) FailCheck(_ int, log string) forge.Check {
+	h.github.SetJob(99, log, map[string]any{"name": "Run tests", "conclusion": "failure"})
+	return forge.Check{Name: "test", State: forge.CheckFail, Link: "https://github.com/owner/repo/actions/runs/5/job/99"}
+}
+
 func (h *host) AddAccount(login string) string {
 	h.accounts++
 	id := 583230 + h.accounts

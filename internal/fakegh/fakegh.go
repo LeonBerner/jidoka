@@ -5,6 +5,7 @@ package fakegh
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -151,9 +152,11 @@ header=
 method=GET
 endpoint=
 fields=
+escapes=
 while [ $# -gt 0 ]; do
   case "$1" in
   --include) include=true;;
+  --allow-escape-sequences) escapes=true;;
   --method) method=$2; shift;;
   -H) header=$2; shift;;
   -f) fields="$fields$2
@@ -295,6 +298,26 @@ case "$method $endpoint" in
 "GET repos/"*"/issues/"*"/comments"*)
   number=$(printf %%s "$endpoint" | sed -n 's/.*issues\/\([0-9]*\)\/comments.*/\1/p')
   show "$dir/issue-comments-$number" '[[]]';;
+"GET repos/"*"/commits/"*"/check-runs?"*)
+  # Every run is on the one page, as --slurp prints pages.
+  runs=
+  for file in "$dir"/check-run-*; do
+    if [ -f "$file" ]; then runs="$runs${runs:+,}$(cat "$file")"; fi
+  done
+  printf '[{"check_runs":[%%s]}]\n' "$runs";;
+"GET repos/"*"/check-runs/"*"/annotations?"*)
+  id=$(printf %%s "$endpoint" | sed -n 's/.*check-runs\/\([0-9]*\)\/.*/\1/p')
+  page "annotations-$id";;
+"GET repos/"*"/actions/jobs/"*"/logs")
+  id=$(printf %%s "$endpoint" | sed -n 's/.*jobs\/\([0-9]*\)\/.*/\1/p')
+  if [ ! -f "$dir/job-log-$id" ]; then echo 'gh: Not Found (HTTP 404)' >&2; exit 1; fi
+  if [ -z "$escapes" ] && grep -q "$(printf '\033')" "$dir/job-log-$id"; then
+    echo 'the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway' >&2; exit 1
+  fi
+  cat "$dir/job-log-$id";;
+"GET repos/"*"/actions/jobs/"*)
+  if [ ! -f "$dir/job-${endpoint##*/}" ]; then echo 'gh: Not Found (HTTP 404)' >&2; exit 1; fi
+  cat "$dir/job-${endpoint##*/}";;
 "GET repos/"*"/branches/"*) show "$dir/branch" '{"protected":true}';;
 "GET repos/"*"/git/commits/"*|"GET repos/"*"/compare/"*)
   # Commits come from the test's remote, as on GitHub.
@@ -582,6 +605,27 @@ func (g *GitHub) SetRequiredChecks(checks []map[string]string) {
 func (g *GitHub) SetReviewDecision(decision string) {
 	g.t.Helper()
 	g.writeText("review-decision", decision)
+}
+
+// SetCheckRun puts a check run on every commit, with its annotations.
+func (g *GitHub) SetCheckRun(id int64, fields map[string]any, annotations ...map[string]any) {
+	g.t.Helper()
+	run := map[string]any{"id": id}
+	maps.Copy(run, fields)
+	g.write("check-run-"+strconv.FormatInt(id, 10), run)
+	const pageSize = 100
+	for page := 1; len(annotations) > 0; page++ {
+		size := min(pageSize, len(annotations))
+		g.SetPage("annotations-"+strconv.FormatInt(id, 10), page, annotations[:size]...)
+		annotations = annotations[size:]
+	}
+}
+
+// SetJob sets a GitHub Actions job's steps and log.
+func (g *GitHub) SetJob(id int64, log string, steps ...map[string]any) {
+	g.t.Helper()
+	g.write("job-"+strconv.FormatInt(id, 10), map[string]any{"id": id, "steps": steps})
+	g.writeText("job-log-"+strconv.FormatInt(id, 10), log)
 }
 
 // SetNoChecks makes gh pr checks say no checks were reported.

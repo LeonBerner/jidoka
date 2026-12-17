@@ -70,6 +70,8 @@ pull request they open, and what runners and forges report.
   write goes by, and the engine asks it about every account and decides nothing itself. A person
   who has the job run again is who it acts for from then on. Which pull requests were read is kept only in
   memory, so a new leader reads each once more.
+- A fix run never waits long for what its check printed, or fails over it: `checkOutput` gives up after
+  `checkOutputTimeout` and logs why (`check_output_test.go`).
 - The engine trusts no step about merging. `ship.NewWatch` asks `ship.Blocker` again with the
   control plane's own `github.auto_merge`, and the merge goes through `guardedPull`, which checks
   the job is still shipping and names the head commit whose checks passed.

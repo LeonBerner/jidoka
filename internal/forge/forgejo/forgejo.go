@@ -94,17 +94,12 @@ func mergeState(found pull) forge.MergeState {
 
 // Forgejo Actions and other CI report as commit statuses on the head commit.
 func (f *Forge) Checks(ctx context.Context, repo forge.RepoRef, number int) ([]forge.Check, error) {
-	found, err := f.client.pull(ctx, repo, number)
+	statuses, err := f.client.headStatuses(ctx, repo, number)
 	if err != nil {
 		return nil, err
 	}
-	var combined combinedStatus
-	path := repoPath(repo) + "/commits/" + url.PathEscape(found.Head.SHA) + "/status"
-	if err := f.client.do(ctx, http.MethodGet, path, url.Values{"limit": {"100"}}, nil, &combined); err != nil {
-		return nil, err
-	}
-	checks := make([]forge.Check, len(combined.Statuses))
-	for i, status := range combined.Statuses {
+	checks := make([]forge.Check, len(statuses))
+	for i, status := range statuses {
 		checks[i] = forge.Check{Name: status.Context, State: checkState(status.Status), Link: status.TargetURL}
 	}
 	return checks, nil

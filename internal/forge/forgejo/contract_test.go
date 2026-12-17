@@ -74,6 +74,16 @@ func (h *host) SetCommits(number int, commits ...forge.Commit) {
 	})
 }
 
+func (h *host) FailCheck(number int, log string) forge.Check {
+	const link = "/owner/app/actions/runs/3/jobs/0"
+	h.server.Update(func() {
+		h.pull(number).HeadSHA = "head"
+		h.app.Statuses["head"] = []fakeforgejo.Status{{Context: "ci / test", State: "failure", TargetURL: link, Description: "Failing after 1m"}}
+		h.app.Runs = []fakeforgejo.Run{{ID: 41, Number: 3, Jobs: []fakeforgejo.Job{{ID: 77, Log: log}}}}
+	})
+	return forge.Check{Name: "ci / test", State: forge.CheckFail, Link: link}
+}
+
 func (h *host) AddAccount(login string) string {
 	return strconv.FormatInt(h.server.AddAccount(login), 10)
 }

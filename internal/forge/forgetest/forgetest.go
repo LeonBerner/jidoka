@@ -54,7 +54,9 @@ type Forge struct {
 	IdentityFunc  func(ctx context.Context) (forge.Identity, error)
 	// PermissionFunc answers in place of what SetPermission set.
 	PermissionFunc func(ctx context.Context, repo forge.RepoRef, account forge.Account) (forge.Permission, error)
-	BlobsFunc      func(ctx context.Context, repo forge.RepoRef, ref string, paths []string) (string, map[string]string, error)
+	// CheckOutputFunc answers CheckOutput, which has no output without it.
+	CheckOutputFunc func(ctx context.Context, repo forge.RepoRef, number int, check forge.Check) (forge.CheckOutput, error)
+	BlobsFunc       func(ctx context.Context, repo forge.RepoRef, ref string, paths []string) (string, map[string]string, error)
 	// Steps is what Endpoint returns. Its Kind defaults to GitHub's.
 	Steps forge.Endpoint
 
@@ -223,6 +225,13 @@ func (f *Forge) Checks(_ context.Context, repo forge.RepoRef, number int) ([]for
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]forge.Check(nil), pull.Checks...), nil
+}
+
+func (f *Forge) CheckOutput(ctx context.Context, repo forge.RepoRef, number int, check forge.Check) (forge.CheckOutput, error) {
+	if f.CheckOutputFunc != nil {
+		return f.CheckOutputFunc(ctx, repo, number, check)
+	}
+	return forge.CheckOutput{}, forge.ErrNoCheckOutput
 }
 
 func (f *Forge) UnmetRules(_ context.Context, repo forge.RepoRef, number int) ([]string, error) {

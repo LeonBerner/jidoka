@@ -187,6 +187,9 @@ Forgejo job, so factory scripts that call `gh` work only on GitHub repositories.
 
 - **Checks** are the commit statuses on the pull request's head commit, which is where Forgejo
   Actions reports. A `warning` status counts as passing.
+- **A failed check's log** goes to the run PR Steward starts. Forgejo gives out Forgejo Actions logs
+  from v16. On an older server, or for another CI, the run gets only the status's description, such as
+  "Failing after 1m".
 - **Merging** pins the head commit the checks passed on, deletes the branch, and uses the first
   merge style the repository allows, in this order: merge commit, rebase, rebase with merge
   commit, squash, fast-forward only.

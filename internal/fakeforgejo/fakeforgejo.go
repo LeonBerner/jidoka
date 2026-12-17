@@ -29,6 +29,9 @@ type Server struct {
 	// IgnoresHead makes the pull request list ignore its head filter, as
 	// Forgejo v15 and older do.
 	IgnoresHead bool
+	// NoJobLogs makes the server answer as Forgejo v15 does, which has no
+	// routes for a run's jobs or a job's log.
+	NoJobLogs bool
 	// MaxResponseItems, when positive, is the most items one page holds, as
 	// Forgejo's MAX_RESPONSE_ITEMS setting is. A page holds 50 otherwise.
 	// Set it through Update while requests may be running.
@@ -79,6 +82,8 @@ type Repo struct {
 	// Statuses are the commit statuses by commit SHA. The key "" holds the
 	// statuses of every commit with none of its own.
 	Statuses map[string][]Status
+	// Runs are the repository's Forgejo Actions runs.
+	Runs []Run
 	// DeletedBranches are the branches deleted through the API, oldest
 	// first. A repository with no Remote has every other branch.
 	DeletedBranches []string
@@ -159,6 +164,8 @@ type Status struct {
 	Context   string `json:"context"`
 	State     string `json:"status"`
 	TargetURL string `json:"target_url"`
+	// Description is a short fixed phrase on a Forgejo Actions job.
+	Description string `json:"description"`
 }
 
 type failure struct {
@@ -257,6 +264,9 @@ func (s *Server) routes() http.Handler {
 	handle("GET /api/v1/repos/{owner}/{repo}/pulls/{index}/reviews/{id}/comments", withPull(s, s.listReviewComments))
 	handle("GET /api/v1/repos/{owner}/{repo}/pulls/{index}/commits", withPull(s, s.listCommits))
 	handle("GET /api/v1/repos/{owner}/{repo}/commits/{ref}/status", s.combinedStatus)
+	handle("GET /api/v1/repos/{owner}/{repo}/actions/runs", s.listRuns)
+	handle("GET /api/v1/repos/{owner}/{repo}/actions/runs/{id}/jobs", s.listRunJobs)
+	handle("GET /api/v1/repos/{owner}/{repo}/actions/jobs/{id}/logs", s.getJobLog)
 	handle("GET /api/v1/repos/{owner}/{repo}/git/commits/{sha}", s.getCommit)
 	handle("GET /api/v1/repos/{owner}/{repo}/compare/{basehead...}", s.compare)
 	handle("GET /api/v1/repos/{owner}/{repo}/contents/{path...}", s.getContents)

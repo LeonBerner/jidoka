@@ -19,9 +19,9 @@ and the job fails.
 | Contents | Read and write | Clone and push the job's branch |
 | Pull requests | Read and write | Open and update the pull request, and track it after the run |
 | Issues | Read and write | Read issues, post comments and set an issue's status |
-| Checks | Read | Read CI results on the pull request |
+| Checks | Read | Read CI results on the pull request, and a failed check's annotations |
 | Commit statuses | Read | Read CI results that use statuses |
-| Actions | Read | Read workflow run status for `gh pr checks` |
+| Actions | Read | Read workflow run status for `gh pr checks`, and a failed job's log |
 | Metadata | Read | Always granted by GitHub |
 
 It cannot change workflow files, settings, secrets, branch protection, or any other
