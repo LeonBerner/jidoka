@@ -121,7 +121,6 @@ func TestDeleteJobRemovesAllRelatedRows(t *testing.T) {
 				}
 			}
 
-			// Ensure sibling job and its child rows were untouched.
 			if _, err := store.Job(ctx, survivor.ID); err != nil {
 				t.Fatalf("survivor job missing: %v", err)
 			}
@@ -188,7 +187,6 @@ func TestDeleteJobRejectsWorkingActiveRunsAndMissing(t *testing.T) {
 			t.Fatalf("refused deletion should leave job intact: %v", err)
 		}
 
-		// Once the running run finishes, the cancelled job can be deleted.
 		if _, _, err := store.CompleteRun(ctx, runstore.Completion{RunID: claim.Run.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Done), nil, nil); err != nil {
 			t.Fatal(err)
 		}

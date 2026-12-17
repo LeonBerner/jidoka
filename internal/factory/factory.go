@@ -16,10 +16,8 @@ import (
 )
 
 const (
-	maxFileBytes = 1 << 20
-	// MaxInputBytes caps the UTF-8 byte length of a pipeline input default or value.
-	MaxInputBytes = 1024
-	// MaxGateMessageBytes caps the UTF-8 byte length of a gate's message.
+	maxFileBytes        = 1 << 20
+	MaxInputBytes       = 1024
 	MaxGateMessageBytes = 1024
 	// ReservedInputRepo is the built-in repo variable, which pipelines cannot redeclare.
 	ReservedInputRepo = "repo"
@@ -30,14 +28,10 @@ var (
 	validInputName = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 )
 
-// ValidName reports whether name is a valid pipeline, agent, step, or automation name.
 func ValidName(name string) bool { return validName.MatchString(name) }
 
-// ValidInputName reports whether name is a valid pipeline input name.
 func ValidInputName(name string) bool { return validInputName.MatchString(name) }
 
-// ValidateInputValue checks that an input default or runtime value is valid UTF-8,
-// contains no NUL bytes, and is at most MaxInputBytes bytes long.
 func ValidateInputValue(name, value string) error {
 	if strings.ContainsRune(value, '\x00') {
 		return fmt.Errorf("var %q must not contain NUL bytes", name)
@@ -73,7 +67,6 @@ type Factory struct {
 	Updates []FileUpdate
 }
 
-// Pipeline finds a pipeline by name.
 func (f *Factory) Pipeline(name string) (Pipeline, bool) {
 	if f == nil {
 		return Pipeline{}, false
@@ -195,8 +188,6 @@ func (f *Factory) ValidateFor(jidokaConfig config.Config) error {
 	return f.Validate(jidokaConfig.Server.EffectiveDefaultPipeline(), jidokaConfig.Repositories())
 }
 
-// LoadFor loads a factory directory and validates it against a control
-// plane's configuration, the way jidoka start and jidoka reload do.
 func LoadFor(directory string, jidokaConfig config.Config) (*Factory, error) {
 	loaded, err := Load(directory)
 	if err != nil {

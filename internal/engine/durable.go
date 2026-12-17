@@ -52,11 +52,10 @@ type Durable struct {
 
 var _ orchestrator.Orchestrator = (*Durable)(nil)
 
-// NewDurable returns the durable orchestrator of e. database is Jidoka's own
-// database as server.database names it, a SQLite file or a PostgreSQL URL, and
-// DBOS keeps its tables there: in the same file, or in the dbos schema. It
-// creates or migrates those tables. From now on e wakes a job's workflow
-// whenever it changes the job outside it. Close releases DBOS's connections.
+// NewDurable keeps DBOS's tables in database, Jidoka's own as server.database names it: in the same
+// SQLite file, or in the dbos schema of a PostgreSQL URL. It creates or migrates those tables. From
+// now on e wakes a job's workflow whenever it changes the job outside it. Close releases DBOS's
+// connections.
 func NewDurable(e *Engine, database string) (*Durable, error) {
 	return newDurable(e, database, "")
 }
@@ -83,9 +82,8 @@ func newDurable(e *Engine, database, schema string) (*Durable, error) {
 	return d, nil
 }
 
-// systemDatabase is the URL DBOS reaches Jidoka's database by. DBOS opens its
-// own connections: Jidoka keeps one connection to a SQLite file, and DBOS reads
-// on a second one inside its transactions.
+// DBOS opens its own connections: Jidoka keeps one connection to a SQLite file, and DBOS reads on a
+// second one inside its transactions.
 func systemDatabase(database string) (string, error) {
 	if config.IsPostgresURL(database) {
 		return database, nil
@@ -97,20 +95,18 @@ func systemDatabase(database string) (string, error) {
 	return (&url.URL{Scheme: "sqlite", Path: path}).String(), nil
 }
 
-// changed tells the durable orchestrator, when there is one, that the engine
-// changed a job outside the job's workflow.
+// changed reports a change to a job made outside the job's workflow. Without a durable orchestrator
+// it does nothing.
 func (e *Engine) changed(jobID string) {
 	if e.jobChanged != nil {
 		e.jobChanged(jobID)
 	}
 }
 
-// Close releases the connections DBOS opened for waking workflows.
 func (d *Durable) Close() error {
 	return dbos.Shutdown(d.client, shutdownTimeout)
 }
 
-// Start records the job, as the engine does, and starts its workflow.
 func (d *Durable) Start(ctx context.Context, job jobstore.NewJob) (jobstore.Job, bool, error) {
 	started, created, err := d.engine.Start(ctx, job)
 	if err == nil && created {
@@ -119,8 +115,6 @@ func (d *Durable) Start(ctx context.Context, job jobstore.NewJob) (jobstore.Job,
 	return started, created, err
 }
 
-// Signal records what a person or a tracker decided, as the engine does, and
-// wakes the job's workflow.
 func (d *Durable) Signal(ctx context.Context, jobID string, signal orchestrator.Signal) (jobstore.Job, error) {
 	job, err := d.engine.Signal(ctx, jobID, signal)
 	if err == nil {
@@ -129,8 +123,7 @@ func (d *Durable) Signal(ctx context.Context, jobID string, signal orchestrator.
 	return job, err
 }
 
-// Cancel records that the job ended, as the engine does, and wakes its
-// workflow, which ends unless the job's pull request is still open.
+// Cancel wakes the workflow, which ends unless the job's pull request is still open.
 func (d *Durable) Cancel(ctx context.Context, jobID, by string) (jobstore.Job, error) {
 	job, err := d.engine.Cancel(ctx, jobID, by)
 	if err == nil {
@@ -185,8 +178,7 @@ func (d *Durable) Run(ctx context.Context) {
 	d.engine.serve(ctx)
 }
 
-// launch launches DBOS as the leader's executor, trying again until it can or
-// ctx ends. It returns nil when ctx ended first.
+// launch tries again until it can launch DBOS or ctx ends. It returns nil when ctx ended first.
 func (d *Durable) launch(ctx context.Context) dbos.Context {
 	wait := time.Second
 	for {
@@ -300,7 +292,6 @@ func (d *Durable) jobWorkflow(ctx dbos.Context, jobID string) (string, error) {
 	return "the history is full", nil
 }
 
-// backoff doubles wait for each failed step in a row, up to maxPRBackoff.
 func backoff(wait time.Duration, failures int) time.Duration {
 	for range failures {
 		wait = min(wait*2, maxPRBackoff)

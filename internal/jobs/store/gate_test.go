@@ -127,7 +127,6 @@ func TestApproveGateResumesWithCheckpointAndResetsRetries(t *testing.T) {
 
 	job := createJob(t, store, "api:approve")
 
-	// Approving before waiting returns jobs.ErrNotWaiting.
 	if _, err := store.ApproveGate(ctx, job.ID, "alice", "ok", "implement", ""); !errors.Is(err, jobs.ErrNotWaiting) {
 		t.Fatalf("ApproveGate while working = %v, want jobs.ErrNotWaiting", err)
 	}
@@ -151,7 +150,6 @@ func TestApproveGateResumesWithCheckpointAndResetsRetries(t *testing.T) {
 		t.Fatalf("retries before approve = %v, err = %v; want one after a lost runner", waiting.Retried, err)
 	}
 
-	// Empty nextStep returns ErrInvalidResumeStep.
 	if _, err := store.ApproveGate(ctx, job.ID, "alice", "ship it", "   ", ""); !errors.Is(err, ErrInvalidResumeStep) {
 		t.Fatalf("ApproveGate empty nextStep = %v, want ErrInvalidResumeStep", err)
 	}
@@ -177,7 +175,6 @@ func TestApproveGateResumesWithCheckpointAndResetsRetries(t *testing.T) {
 		t.Fatalf("remaining_timeout_ms = %v, want %d", approved.RemainingTimeoutMillis, remaining)
 	}
 
-	// The person's approval counts lost runners from zero again.
 	if approved.Retried != (jobs.Retries{}) {
 		t.Fatalf("retries after approve = %v, want none", approved.Retried)
 	}
@@ -190,7 +187,6 @@ func TestApproveGateResumesWithCheckpointAndResetsRetries(t *testing.T) {
 		t.Fatalf("last entry = %+v", last)
 	}
 
-	// Next queued run inherits resume_from_step and checkpoint_run_id.
 	nextRun, err := store.QueueRun(ctx, job.ID, runnerv1.StepsHarness, nil, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -282,14 +278,12 @@ func TestCancelAndGuardsWhileWaiting(t *testing.T) {
 	remaining := int64(120_000)
 	pauseAtGate(t, store, job, jobs.Gate{Step: "approve-spec", Message: "Build?", TimeoutAt: &timeoutAt}, &remaining, true)
 
-	// Rerun, RerunFromStep and DeleteJob all return jobs.ErrStillWorking while waiting.
 	if _, err := store.Rerun(ctx, job.ID, "alice", ""); !errors.Is(err, jobs.ErrStillWorking) {
 		t.Fatalf("Rerun while waiting = %v, want jobs.ErrStillWorking", err)
 	}
 	if _, err := store.RerunFromStep(ctx, job.ID, "alice", "", "implement"); !errors.Is(err, jobs.ErrStillWorking) {
 		t.Fatalf("RerunFromStep while waiting = %v, want jobs.ErrStillWorking", err)
 	}
-	// A reply waits for the run after the gate.
 	if replied, err := store.Reply(ctx, job.ID, "alice", "", []jobs.Comment{{Body: "hello"}}); err != nil || replied.State != jobs.Waiting || !replied.Replied {
 		t.Fatalf("Reply while waiting = (%+v, %v), want waiting with the reply waiting", replied.Job, err)
 	}
@@ -297,7 +291,6 @@ func TestCancelAndGuardsWhileWaiting(t *testing.T) {
 		t.Fatalf("DeleteJob while waiting = %v, want jobs.ErrStillWorking", err)
 	}
 
-	// Cancel cancels a waiting job and clears active wait fields.
 	cancelled, err := store.Cancel(ctx, job.ID, "carol")
 	if err != nil {
 		t.Fatalf("Cancel while waiting: %v", err)
@@ -467,7 +460,6 @@ func TestConcurrentApproveAndExpireSingleWinner(t *testing.T) {
 	}
 }
 
-// finishJob runs a job's next run to the end, which leaves the job in state.
 func finishJob(t *testing.T, store *Store, job Job, status runs.State, state jobs.State) {
 	t.Helper()
 	claim := claimRun(t, store, job)
@@ -480,7 +472,6 @@ func TestWaitingJobCountsOnTheBoard(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()
 
-	// 1 succeeded job, 1 waiting job (via runs.Waiting), 1 failed job, 1 active job.
 	succeeded := createJob(t, store, "api:board-ok")
 	finishJob(t, store, succeeded, runs.Succeeded, jobs.Done)
 
@@ -492,7 +483,6 @@ func TestWaitingJobCountsOnTheBoard(t *testing.T) {
 
 	_ = createJob(t, store, "api:board-active")
 
-	// FilterCounts and ListBoardJobs treat waiting as active/needs_person, NOT Done.
 	page, err := store.ListBoardJobs(ctx, JobFilter{}, 1)
 	if err != nil {
 		t.Fatal(err)
@@ -501,8 +491,8 @@ func TestWaitingJobCountsOnTheBoard(t *testing.T) {
 	if page.Counts != wantCounts {
 		t.Fatalf("board counts = %+v, want %+v", page.Counts, wantCounts)
 	}
-	// DoneLimit is 1, and there are 2 finished jobs (done + failed), so DoneTotal == 2.
-	// The 2 active jobs (1 working + 1 waiting) must BOTH be returned uncapped!
+	// The two finished jobs are the done and the failed one. The limit leaves the
+	// active jobs alone.
 	if page.DoneTotal == nil || *page.DoneTotal != 2 {
 		t.Fatalf("DoneTotal = %v, want 2", page.DoneTotal)
 	}
@@ -548,7 +538,6 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 			t.Fatalf("ClaimRun resumed = (%+v, %v)", claim, err)
 		}
 
-		// A person replies while the resumed run is executing.
 		if _, err := store.Reply(ctx, job.ID, "bob", "", []jobs.Comment{{Body: "Please rename this helper"}}); err != nil {
 			t.Fatalf("Reply: %v", err)
 		}

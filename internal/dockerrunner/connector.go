@@ -72,7 +72,6 @@ func (p *execProcess) Kill() error {
 
 func (p *execProcess) Stderr() string { return strings.TrimSpace(p.stderr.String()) }
 
-// Connector runs each job in its own hardened, ephemeral Docker container.
 type Connector struct {
 	Config config.Docker
 	// Env names the host environment variables forwarded to each container.
@@ -85,7 +84,7 @@ type Connector struct {
 	// ACP names the programs that speak ACP that ProbeHarnesses looks for in
 	// the image, from runner.yaml's acp.
 	ACP []string
-	// Warm keeps the warm workspaces runs start from. Nil keeps none.
+	// Nil keeps no warm workspaces.
 	Warm *runner.WarmStore
 	// RefreshToken asks the control plane for a new forge token for a run.
 	// A run whose warm workspace was built for it gets one, since the build
@@ -225,10 +224,8 @@ func (c Connector) CheckRuntime(ctx context.Context, log io.Writer) error {
 	return nil
 }
 
-// ProbeHarnesses inspects the configured Docker image in a locked-down
-// ephemeral container to discover which supported coding harnesses, and which
-// programs in ACP, are installed on PATH. It names each program in ACP it
-// finds as acp:<program>.
+// ProbeHarnesses names each program in ACP it finds on the image's PATH as
+// acp:<program>.
 func (c Connector) ProbeHarnesses(ctx context.Context) ([]string, error) {
 	cfg := c.Config.WithDefaults()
 	if err := cfg.Validate(); err != nil {
@@ -279,8 +276,7 @@ func (c Connector) ProbeHarnesses(ctx context.Context) ([]string, error) {
 	return slices.Compact(found), nil
 }
 
-// ImageID is the ID of the image runs start from, or "" when Docker does not
-// have the image yet.
+// ImageID is "" when Docker does not have the image yet.
 func (c Connector) ImageID(ctx context.Context) string {
 	inspectCtx, cancel := context.WithTimeout(ctx, runtimeCheckTimeout)
 	defer cancel()
@@ -308,7 +304,6 @@ func RunnerID(dataDirectory string) string {
 	return hex.EncodeToString(sum[:12])
 }
 
-// ContainerName returns the deterministic Docker container name for a run ID.
 func ContainerName(runID string) string {
 	return containerNamePrefix + runID
 }
@@ -424,7 +419,6 @@ func mergeEnv(base []string, overrides map[string]string) []string {
 	return env
 }
 
-// runTimeout is how long a run's steps may take together.
 func runTimeout(request runnerv1.RunRequest) time.Duration {
 	if timeout := time.Duration(request.TimeoutMillis) * time.Millisecond; timeout > 0 {
 		return timeout
@@ -432,10 +426,8 @@ func runTimeout(request runnerv1.RunRequest) time.Duration {
 	return time.Hour
 }
 
-// Execute runs one request in an ephemeral, hardened Docker container, streams
-// live events from the mounted exchange directory to dataDirectory/runs/<id>,
-// and cleans up both the container and isolated per-run host directories. A
-// run with Warm starts from a copy of its warm workspace.
+// Execute streams the run's events to dataDirectory/runs/<id>, and removes the
+// container and the run's host directories when it ends.
 func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dataDirectory string) runner.RunResult {
 	failure := func(err error) runner.RunResult {
 		return runner.RunResult{State: runner.EndedState(ctx), Error: err.Error()}
@@ -480,8 +472,7 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 	return result
 }
 
-// startWarm gives a run with Warm its warm workspace in root. A build runs
-// the setup in a container of its own first.
+// A build runs the setup in a container of its own first.
 func (c Connector) startWarm(ctx context.Context, request runnerv1.RunRequest, credentials *runner.RunCredentials, root string) runner.WarmStart {
 	secrets := credentials.Secrets()
 	for _, name := range c.Env {
@@ -515,8 +506,6 @@ func (c Connector) owner() *syscall.Credential {
 	return &syscall.Credential{Uid: uint32(uid), Gid: uint32(gid)}
 }
 
-// run runs request in a container on dirs, with its credentials' placeholders
-// and the warm line in its environment, and streams its events to dataDirectory/runs/<id>.
 func (c Connector) run(ctx context.Context, request runnerv1.RunRequest, dirs RunDirs, user string, credentials *runner.RunCredentials, warm, dataDirectory string) runner.RunResult {
 	failure := func(err error) runner.RunResult {
 		return runner.RunResult{State: runner.EndedState(ctx), Error: err.Error()}
@@ -622,8 +611,8 @@ func (c Connector) run(ctx context.Context, request runnerv1.RunRequest, dirs Ru
 	if readErr == nil {
 		return result
 	}
-	// Container exited without producing result.json (e.g. OOM, image error,
-	// or entrypoint failure). Ensure no container lingers and report cleanly.
+	// The container exited without producing result.json, such as after an OOM,
+	// an image error or an entrypoint failure.
 	_, rmErr := c.removeContainer(containerName)
 	var parts []string
 	if waitErr != nil {
@@ -665,11 +654,11 @@ func (c Connector) prepareRunDirs(root string) (RunDirs, string, error) {
 	return dirs, user, nil
 }
 
-// SweepOrphans removes Docker containers left behind by a previous crashed
-// instance of this runner. Containers are matched by both the Jidoka
-// management label and this connector's RunnerID label (plus the jidoka-
-// name prefix) so unrelated containers and sibling runners' containers are
-// never touched. When RunnerID is empty, SweepOrphans is a no-op.
+// SweepOrphans removes the containers a crashed instance of this runner left
+// behind. It matches both the Jidoka management label and this connector's
+// RunnerID label, plus the jidoka- name prefix, so unrelated containers and
+// sibling runners' containers are never touched. When RunnerID is empty, it is a
+// no-op.
 func (c Connector) SweepOrphans(ctx context.Context, log io.Writer) ([]string, error) {
 	runnerID := strings.TrimSpace(c.RunnerID)
 	if runnerID == "" {

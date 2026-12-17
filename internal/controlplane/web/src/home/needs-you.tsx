@@ -23,8 +23,6 @@ import { checkLink } from "../settings";
 import type { NeedsYouRow } from "./home";
 import { HomeSection, JobTitle, Meta, Rows, RowsSkeleton, StateWord } from "./section";
 
-// GateRow is a job paused at a gate: its question, an optional reason, and
-// Approve and Deny, which send what the job page sends.
 function GateRow({ job, now }: { job: Job; now: number }) {
   const gate = job.gate;
   const [reason, setReason] = useState("");
@@ -75,8 +73,8 @@ function GateRow({ job, now }: { job: Job; now: number }) {
   </div>;
 }
 
-// HoldRisk is the merge gate's risk, as the design system words it: low and
-// medium need no one and are neutral, high holds the merge and is attention.
+// As the design system words it, low and medium need no one and are neutral;
+// high holds the merge and is attention.
 function HoldRisk({ job }: { job: Job }) {
   const risk = mergeGateRisk(job);
   if (!risk) return null;
@@ -84,9 +82,7 @@ function HoldRisk({ job }: { job: Job }) {
   return <Badge data-risk={risk.level}>{risk.label} risk</Badge>;
 }
 
-// HoldRow is a pull request that waits for a person to merge it: what the
-// merge gate made of it, the way to it, and Merge, as on the job page, when the
-// merge gate judged it.
+// Merge shows only when the merge gate judged the pull request.
 function HoldRow({ job, now }: { job: Job; now: number }) {
   const pullRequest = job.pullRequest;
   const reason = job.mergeGate?.reason.trim();
@@ -115,8 +111,6 @@ function HoldRow({ job, now }: { job: Job; now: number }) {
   </div>;
 }
 
-// PushRow is a push the push guard held: what it found, and Allow this push, as
-// on the job page.
 function PushRow({ job, now }: { job: Job; now: number }) {
   const push = job.heldPush;
   if (!push) return null;
@@ -133,8 +127,7 @@ function PushRow({ job, now }: { job: Job; now: number }) {
   </div>;
 }
 
-// FailedRow is a job the person started that failed: the step it stopped at,
-// and why, once its runs are read.
+// The step a job stopped at, and why, show once its runs are read.
 function FailedRow({ row, now }: { row: Extract<NeedsYouRow, { kind: "failed" }>; now: number }) {
   const { job, failure, loading } = row;
   return <div role="listitem" data-inbox-failed={job.id} aria-busy={loading || undefined} className="flex gap-3 px-4 py-3">
@@ -153,8 +146,6 @@ function FailedRow({ row, now }: { row: Extract<NeedsYouRow, { kind: "failed" }>
   </div>;
 }
 
-// SetupRow is a setup check that found a problem: what it found and what to
-// do, the page that holds more about it, and the guide that fixes it.
 function SetupRow({ check }: { check: SetupCheck }) {
   const [href, label] = checkLink(check.name);
   return <div role="listitem" data-inbox-setup={check.name} className="flex gap-3 px-4 py-3">
@@ -195,9 +186,6 @@ function Empty({ role }: { role?: UserRole }) {
   </EmptyState>;
 }
 
-// NeedsYou is what waits on the person signed in: setup problems to fix,
-// gates to decide in place, pull requests to merge, held pushes to allow, then
-// their failed jobs.
 export function NeedsYou({ rows, loaded, role, now }: { rows: NeedsYouRow[]; loaded: boolean; role?: UserRole; now: number }) {
   return <HomeSection id="home-needs-you" title="Needs you" count={loaded ? rows.length : undefined}>
     {!loaded && <RowsSkeleton label="Loading what needs you" />}

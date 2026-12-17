@@ -14,8 +14,6 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// timedRun queues a run at start, starts it waitMinutes later and ends it
-// runMinutes after that, moving the job to state.
 func timedRun(t *testing.T, store fixture, at *time.Time, job jobstore.Job, status runs.State, state jobs.State, waitMinutes, runMinutes int) {
 	t.Helper()
 	if _, err := store.QueueRun(t.Context(), job.ID, "claude", nil, 0); err != nil {
@@ -88,8 +86,6 @@ func TestStatsWithNothingHasNoRates(t *testing.T) {
 	}
 }
 
-// A run that paused at a gate did not fail, so it does not count against the
-// success rate, and its job is waiting rather than done.
 func TestStatsLeaveAGatePauseOutOfTheSuccessRate(t *testing.T) {
 	store := openStore(t)
 	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
@@ -129,7 +125,6 @@ func TestStatsLeaveAGatePauseOutOfTheSuccessRate(t *testing.T) {
 	}
 }
 
-// runTo claims the job's next run and ends it with end and stages.
 func runTo(t *testing.T, store fixture, job jobstore.Job, end jobstest.RunEnd, stages ...runnerv1.StageResult) {
 	t.Helper()
 	runWithStatus(t, store, job, runs.Succeeded, end, stages...)
@@ -193,8 +188,6 @@ func TestStatsMeasureTheWayToMergeAndThePeopleItNeeded(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// A job whose pull request is still open, after one rerun, and a job that
-	// never opened one.
 	at = clock(13, 0)
 	open := createJob(t, store, "api:open")
 	runTo(t, store, open, jobstest.RunEnd{State: jobs.Failed})
@@ -266,9 +259,7 @@ func TestStatsMeasureTheWayToMergeAndThePeopleItNeeded(t *testing.T) {
 	}
 }
 
-// The context Jidoka gives each agent of a run adds up to the run's, and the
-// stats add up the runs that measured it, by the day each ended. A run before
-// the range, a skipped step and a run with no agent count for nothing.
+// A run before the range, a skipped step and a run with no agent count for nothing.
 func TestStatsAddUpTheContextEachRunStartsWith(t *testing.T) {
 	store := openStore(t)
 	agents := func(context int64) []runnerv1.Agent {
@@ -324,7 +315,6 @@ func TestStatsMonthToDateSpendCostPerMergedPRAndCostUnknown(t *testing.T) {
 	runTo(t, store, earlyMay, jobstest.RunEnd{State: jobs.Done, PRNumber: 1, PROpenedAt: &at, MergedAt: &earlyMerged},
 		runnerv1.StageResult{Name: "implement", State: string(runs.Succeeded), Tokens: int64Ptr(10_000), Cost: float64Ptr(2.50), Agents: []runnerv1.Agent{{Name: "coder", Harness: "claude", Model: "claude-opus-5-5"}}})
 
-	// Recent May run: metered Claude + unmetered Antigravity in the same run.
 	at = time.Date(2026, 5, 19, 10, 0, 0, 0, time.UTC)
 	recent := createJob(t, store, "api:recent")
 	recentMerged := at.Add(time.Hour)
@@ -332,7 +322,6 @@ func TestStatsMonthToDateSpendCostPerMergedPRAndCostUnknown(t *testing.T) {
 		runnerv1.StageResult{Name: "implement", State: string(runs.Succeeded), Tokens: int64Ptr(20_000), Cost: float64Ptr(1.50), Agents: []runnerv1.Agent{{Name: "coder", Harness: "claude", Model: "claude-opus-5-5"}}},
 		runnerv1.StageResult{Name: "review", State: string(runs.Succeeded), Tokens: int64Ptr(30_000), CostUnknown: true, Agents: []runnerv1.Agent{{Name: "review", Harness: "agy", Model: "gemini-4-neon-high"}}})
 
-	// Purely unmetered run on May 20.
 	at = time.Date(2026, 5, 20, 10, 0, 0, 0, time.UTC)
 	agyOnly := request("api:agy-only")
 	agyOnly.Repo = "owner/unmetered"
@@ -395,8 +384,6 @@ func TestStatsComparesModelsAndStepsAndFiltersByRepo(t *testing.T) {
 	claude := []runnerv1.Agent{{Name: "coder", Harness: "claude", Model: "claude-opus-5-5"}}
 	gemini := []runnerv1.Agent{{Name: "coder", Harness: "agy", Model: "gemini-4-neon-high"}}
 
-	// Repo A, Job 1: Claude implement (succeeded, 60s, $0.40) + Gemini review (succeeded, 30s, cost_unknown).
-	// Needed 1 reply and 1 human review before merging.
 	reqA1 := request("api:a1")
 	reqA1.Repo, reqA1.Agent = "owner/app", "coding"
 	tA1, _, err := store.CreateJob(ctx, reqA1)
@@ -425,7 +412,6 @@ func TestStatsComparesModelsAndStepsAndFiltersByRepo(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Repo A, Job 2: Claude implement failed, then Gemini implement succeeded and opened PR (still open).
 	reqA2 := request("api:a2")
 	reqA2.Repo, reqA2.Agent = "owner/app", "coding"
 	tA2, _, err := store.CreateJob(ctx, reqA2)
@@ -443,7 +429,6 @@ func TestStatsComparesModelsAndStepsAndFiltersByRepo(t *testing.T) {
 	runTo(t, store, tA2, jobstest.RunEnd{State: jobs.PRReady, PRNumber: 11, PROpenedAt: &openedA2},
 		runnerv1.StageResult{Name: "implement", State: string(runs.Succeeded), DurationMillis: 45_000, Tokens: int64Ptr(25_000), CostUnknown: true, Agents: gemini})
 
-	// Repo B, Job 1: separate repo & pipeline to verify repo filtering and pipeline/repo spend.
 	reqB1 := request("api:b1")
 	reqB1.Repo, reqB1.Agent = "owner/api", "fast"
 	tB1, _, err := store.CreateJob(ctx, reqB1)
@@ -455,7 +440,6 @@ func TestStatsComparesModelsAndStepsAndFiltersByRepo(t *testing.T) {
 	runTo(t, store, tB1, jobstest.RunEnd{State: jobs.Done, PRNumber: 1, PROpenedAt: &at, MergedAt: &mergedB1},
 		runnerv1.StageResult{Name: "implement", State: string(runs.Succeeded), DurationMillis: 15_000, Tokens: int64Ptr(8_000), Cost: float64Ptr(0.80), Agents: claude})
 
-	// Unfiltered stats: sees both repos.
 	all, err := store.insights.Stats(ctx, 7, "")
 	if err != nil {
 		t.Fatal(err)
@@ -507,7 +491,6 @@ func TestStatsComparesModelsAndStepsAndFiltersByRepo(t *testing.T) {
 		t.Fatalf("model_steps = %+v", all.ModelSteps)
 	}
 
-	// Pipeline & repo spend breakdowns.
 	var appRepo, apiRepo StatsGroup
 	for _, r := range all.Repos {
 		switch r.Name {
@@ -524,7 +507,7 @@ func TestStatsComparesModelsAndStepsAndFiltersByRepo(t *testing.T) {
 		t.Fatalf("api repo = %+v", apiRepo)
 	}
 
-	// Filtered to owner/app: excludes owner/api everywhere, while keeping Repositories unfiltered.
+	// Repositories stays unfiltered.
 	filtered, err := store.insights.Stats(ctx, 7, "owner/app")
 	if err != nil {
 		t.Fatal(err)
@@ -588,7 +571,6 @@ func TestStatsStewardRetriesAndRescued(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Job in owner/app: 2 steward retries and merged in range -> 2 retries, 1 rescued.
 	at = time.Date(2026, 5, 18, 9, 0, 0, 0, time.UTC)
 	reqRescuedApp := request("api:rescued-app")
 	reqRescuedApp.Repo = "owner/app"
@@ -604,7 +586,6 @@ func TestStatsStewardRetriesAndRescued(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Job in owner/app: 1 steward retry, still open (not merged) -> 1 retry, 0 rescued.
 	at = time.Date(2026, 5, 19, 9, 0, 0, 0, time.UTC)
 	reqUnmergedApp := request("api:unmerged-app")
 	reqUnmergedApp.Repo = "owner/app"
@@ -614,7 +595,6 @@ func TestStatsStewardRetriesAndRescued(t *testing.T) {
 	}
 	stewardRetry(unmergedApp, 11, 1, &at)
 
-	// Job in owner/app: merged cleanly without steward retries -> 0 retries, 0 rescued.
 	at = time.Date(2026, 5, 19, 12, 0, 0, 0, time.UTC)
 	reqCleanApp := request("api:clean-app")
 	reqCleanApp.Repo = "owner/app"
@@ -628,7 +608,6 @@ func TestStatsStewardRetriesAndRescued(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Job in owner/api: 1 steward retry and merged in range -> 1 retry, 1 rescued.
 	at = time.Date(2026, 5, 20, 9, 0, 0, 0, time.UTC)
 	reqRescuedAPI := request("api:rescued-api")
 	reqRescuedAPI.Repo = "owner/api"
@@ -697,7 +676,6 @@ func TestStatsMergeGateBreakdown(t *testing.T) {
 	})
 	mergeBy(t, store, oldJob, jobs.MergedByJidoka, oldMerged)
 
-	// Jobs inside the 7-day window on June 15.
 	at = time.Date(2026, 6, 15, 9, 0, 0, 0, time.UTC)
 
 	// No merge-gate verdict recorded: excluded from evaluated count.
@@ -786,7 +764,6 @@ func TestStatsMergeGateBreakdown(t *testing.T) {
 	})
 	mergeBy(t, store, apiAuto, jobs.MergedByJidoka, at.Add(40*time.Minute))
 
-	// Unfiltered 7-day window.
 	all7, err := store.insights.Stats(ctx, 7, "")
 	if err != nil {
 		t.Fatal(err)
@@ -805,7 +782,6 @@ func TestStatsMergeGateBreakdown(t *testing.T) {
 		t.Fatalf("all 7d merge_gate = %+v, want %+v", all7.MergeGate, wantAll7)
 	}
 
-	// Filtered to owner/app (7d).
 	app7, err := store.insights.Stats(ctx, 7, "owner/app")
 	if err != nil {
 		t.Fatal(err)
@@ -824,7 +800,6 @@ func TestStatsMergeGateBreakdown(t *testing.T) {
 		t.Fatalf("owner/app 7d merge_gate = %+v, want %+v", app7.MergeGate, wantApp7)
 	}
 
-	// Filtered to owner/api (7d).
 	api7, err := store.insights.Stats(ctx, 7, "owner/api")
 	if err != nil {
 		t.Fatal(err)

@@ -1,6 +1,3 @@
-// The Evals page (#288): the eval that runs, its four rows comparing the live
-// factory with the candidate over the same jobs, each job beside its replay,
-// and the evals before it, polled while one runs.
 import { expect, onTestFinished, test, vi } from "vitest";
 import React, { act } from "react";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
@@ -41,8 +38,6 @@ const runningReport: Report = {
   ],
 };
 
-// serve answers the Evals page: the list, each eval by name, and no change
-// in the factory directory.
 function serve(evals: () => EvalInit[], reports: Record<string, () => Report>) {
   return mockApi()
     .on(EvalService.method.listEvals, () => ({ evals: evals() }))

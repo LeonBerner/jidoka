@@ -11,7 +11,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/githubapp"
 )
 
-// RunResult is what one run produced, on either runner type.
 type RunResult struct {
 	State  State
 	Report *runnerv1.Report
@@ -22,18 +21,14 @@ type RunResult struct {
 	Patch []byte `json:",omitempty"`
 	// Ship is what the merge step handed over on runnerv1.HandoffFDEnv, for
 	// the control plane to see the pull request through its checks.
-	Ship *runnerv1.Ship `json:",omitempty"`
-	// FailedStep names the step that failed or timed out, when any.
-	FailedStep string `json:"failed_step,omitempty"`
-	// GateStep names the gate step that paused the run, when State is StateWaiting.
-	GateStep string `json:"gate_step,omitempty"`
-	// GateDetails holds the optional details file body read at a gate step.
-	GateDetails string `json:"gate_details,omitempty"`
+	Ship        *runnerv1.Ship `json:",omitempty"`
+	FailedStep  string         `json:"failed_step,omitempty"`
+	GateStep    string         `json:"gate_step,omitempty"`
+	GateDetails string         `json:"gate_details,omitempty"`
 	// Checkpoint holds workspace commits, uncommitted changes and control files
 	// captured when a step after checkout fails or pauses at a gate.
-	Checkpoint *runnerv1.Checkpoint `json:"checkpoint,omitempty"`
-	// Triggers lists downstream pipelines recorded by trigger steps during the run.
-	Triggers []runnerv1.TriggerRequest `json:"triggers,omitempty"`
+	Checkpoint *runnerv1.Checkpoint      `json:"checkpoint,omitempty"`
+	Triggers   []runnerv1.TriggerRequest `json:"triggers,omitempty"`
 	// Change is what the job's branch holds beyond the commit it started
 	// from, or nil when the workspace has no git repository.
 	Change *runnerv1.Change `json:"change,omitempty"`
@@ -52,7 +47,6 @@ type RunResult struct {
 	Warm runnerv1.WarmOutcome `json:"warm,omitempty"`
 }
 
-// ForgeEndpoint is how the run's steps reach repo, the request's Repository.
 func ForgeEndpoint(request runnerv1.RunRequest, repo forge.RepoRef) forge.Endpoint {
 	kind := request.ForgeKind
 	if kind == "" {
@@ -94,12 +88,8 @@ func EndedState(ctx context.Context) State {
 	return StateFailed
 }
 
-// ErrNoForgeToken means a run has no token of its own and the runner has no
-// GH_TOKEN to fall back on.
 var ErrNoForgeToken = errors.New("no forge token: give the control plane a GitHub App (github.app), or set GH_TOKEN on the runner")
 
-// RunToken is the token a run's steps use: the run's own, or else fallback,
-// the runner's GH_TOKEN.
 func RunToken(request runnerv1.RunRequest, fallback string) (string, error) {
 	if request.ForgeToken != "" {
 		return request.ForgeToken, nil

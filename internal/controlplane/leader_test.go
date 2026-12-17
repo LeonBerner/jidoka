@@ -66,14 +66,12 @@ func TestLeaderSupervisorMutualExclusionAndCleanHandoff(t *testing.T) {
 	done1 := make(chan struct{})
 	go func() { defer close(done1); s1.runLeaderSupervisorWithDrain(ctx1, nil) }()
 
-	// Wait for s1 to acquire leadership.
 	select {
 	case <-s1Started:
 	case <-time.After(3 * time.Second):
 		t.Fatal("s1 did not acquire leadership")
 	}
 
-	// Start s2 while s1 holds the lease: s2 must stay standby.
 	ctx2, cancel2 := context.WithCancel(t.Context())
 	defer cancel2()
 	done2 := make(chan struct{})
@@ -88,7 +86,7 @@ func TestLeaderSupervisorMutualExclusionAndCleanHandoff(t *testing.T) {
 		t.Fatalf("maxActive = %d, want 1", maxActive.Load())
 	}
 
-	// Cancel s1 -> clean release -> s2 must take over in < 2s (well under 10s TTL!).
+	// A clean release hands over well before the 10s TTL ends.
 	handoffStart := time.Now()
 	cancel1()
 	<-done1
@@ -165,20 +163,17 @@ func TestLeaderSupervisorTTLFailoverAndStuckWorkerSkipsRelease(t *testing.T) {
 	cancel1()
 	<-done1
 
-	// Immediately start s2: lease should still be held briefly, then fail over after TTL.
 	ctx2, cancel2 := context.WithCancel(t.Context())
 	defer cancel2()
 	done2 := make(chan struct{})
 	go func() { defer close(done2); s2.runLeaderSupervisorWithDrain(ctx2, nil) }()
 
-	// s2 should NOT acquire immediately (< 150ms), since s1 skipped ReleaseLease.
 	select {
 	case <-s2Started:
 		t.Fatal("s2 acquired immediately; stuck s1 should not have released lease")
 	case <-time.After(150 * time.Millisecond):
 	}
 
-	// After the 600ms TTL expires, s2 must fail over cleanly.
 	select {
 	case <-s2Started:
 	case <-time.After(2 * time.Second):

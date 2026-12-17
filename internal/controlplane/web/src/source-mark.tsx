@@ -4,8 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { sourceLabel } from "./jobs";
 
-// One icon for each place a job can come from. A tracker added later gets the
-// generic mark until it has its own.
+// A tracker added later gets the generic mark until it has its own.
 const icons: Record<string, LucideIcon> = {
   web: Globe,
   api: Terminal,
@@ -24,9 +23,6 @@ export function SourceIcon({ source, className }: { source: string; className?: 
   return <Icon className={className} aria-hidden="true" />;
 }
 
-// Source is a job's source as a neutral badge of an icon and its name. With a
-// link it opens the original issue or message. A compact one shows the icon
-// alone and keeps the name for screen readers and the tooltip.
 export function Source({ source, href, compact = false, className }: { source: string; href?: string; compact?: boolean; className?: string }) {
   return <Badge className={cn("source", className)} href={href} title={compact ? sourceLabel(source) : undefined} data-source={source}>
     <SourceIcon source={source} />

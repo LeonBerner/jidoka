@@ -64,7 +64,6 @@ type RunnerMessage struct {
 	Completion *Completion `json:"completion,omitempty"`
 }
 
-// Ready asks for one run.
 type Ready struct{}
 
 // Heartbeat renews a run's lease. A cancelled run is answered with a Cancel.
@@ -92,10 +91,8 @@ type ControlMessage struct {
 	Ack *Ack `json:"ack,omitempty"`
 }
 
-// Welcome answers a Hello.
 type Welcome struct{}
 
-// Cancel stops one run.
 type Cancel struct {
 	RunID string `json:"run_id"`
 }

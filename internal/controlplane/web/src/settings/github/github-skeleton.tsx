@@ -1,6 +1,5 @@
 import { PanelSkeleton } from "../panel-skeleton";
 
-// GitHubSkeleton holds the GitHub page's three panels while GitHub answers.
 export function GitHubSkeleton() {
   return <div data-settings-skeleton role="status" aria-busy="true" className="flex flex-col gap-6">
     <span className="sr-only">Asking GitHub</span>

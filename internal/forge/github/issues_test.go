@@ -33,10 +33,8 @@ func labelled(event string, id int, label string, seconds int) map[string]any {
 	return map[string]any{"event": event, "actor": person(id, "someone"), "label": map[string]any{"name": label}, "created_at": since.Add(time.Duration(seconds) * time.Second)}
 }
 
-// Who gave an issue to Jidoka, and who put each label on, is read from the
-// issue's timeline by account ID: labeled puts a label on, unlabeled takes it
-// off, and the last event wins. Pull requests and closed issues are no
-// assignments, and a timeline longer than Jidoka reads fails closed.
+// Pull requests and closed issues are no assignments, and a timeline longer than
+// Jidoka reads fails closed.
 func TestGitHubIssuesReadWhoLabelledAnIssue(t *testing.T) {
 	github, issues, _ := newIssues(t)
 	jidoka := []map[string]any{{"name": "Jidoka"}, {"name": "pipeline:fast"}}
@@ -84,9 +82,8 @@ func TestGitHubIssuesReadWhoLabelledAnIssue(t *testing.T) {
 	}
 }
 
-// Replies are read from the repository's comments: a person's comment on an
-// issue of Jidoka's, by account ID. Jidoka's own comments carry its marker,
-// and a backlog longer than Jidoka reads is ErrTooManyReplies.
+// Jidoka's own comments carry its marker, and a backlog longer than Jidoka reads
+// is ErrTooManyReplies.
 func TestGitHubIssuesReadRepliesFromTheRepositorysComments(t *testing.T) {
 	github, issues, _ := newIssues(t)
 	github.SetPage("issues", 1, map[string]any{"number": 5, "state": "open", "labels": []map[string]any{{"name": "jidoka"}}})
@@ -119,10 +116,6 @@ func TestGitHubIssuesReadRepliesFromTheRepositorysComments(t *testing.T) {
 	}
 }
 
-// What a job does to its issue is what GitHub receives: the start opens it,
-// labels it, assigns Jidoka and sets its status; a failure takes the
-// in-progress label off and sets Todo; the merge takes the labels off and
-// closes it as completed. An issue GitHub no longer has drops out of States.
 func TestGitHubIssuesFollowAJob(t *testing.T) {
 	github, issues, _ := newIssues(t)
 	github.SetIssueFields(5, map[string]any{"number": 5, "state": "open", "labels": []map[string]any{{"name": "jidoka"}},

@@ -183,8 +183,6 @@ func (e *onMergeTestEnv) startParent(t *testing.T, key, pipeline string, vars ma
 	return parent, req
 }
 
-// handOver ends req, which opened the parent's pull request #42, then gives
-// the parent's merge gate run to a runner, which hands the pull request over.
 func (e *onMergeTestEnv) handOver(t *testing.T, req *runnerv1.RunRequest) {
 	t.Helper()
 	e.judge(t, req, &runnerv1.Ship{Verdict: ship.Accepted, Head: "headsha1"})
@@ -218,17 +216,14 @@ func TestOnMergeAutoMergeFiresOnceAndInjectsMergeSHA(t *testing.T) {
 		"parent_only": "ignore-me",
 	}, "Ship billing v2\n\nFull prompt details.")
 
-	// The merge gate run hands the open PR over to control-plane auto-merge.
 	env.handOver(t, req)
 
-	// Open PR must not fire on_merge yet.
 	deliverOutbox(t, env.eng)
 	children, err := env.store.ChildJobs(ctx, parent.ID)
 	if err != nil || len(children) != 0 {
 		t.Fatalf("open PR fired on_merge early: %+v (err=%v)", children, err)
 	}
 
-	// A look at the pull request auto-merges it and fires on_merge once with MergeSHA.
 	engine.AdvanceJobs(t, env.eng, parent.ID)
 
 	deliverOutbox(t, env.eng)
@@ -261,7 +256,6 @@ func TestOnMergeAutoMergeFiresOnceAndInjectsMergeSHA(t *testing.T) {
 		t.Fatalf("child prompt entries = %+v (err=%v)", entries, err)
 	}
 
-	// Duplicate looks and duplicate Intake.Trigger retries do not create duplicates.
 	env.pr = &forge.PR{Number: 42, Merged: true, MergeSHA: env.pull.MergeSHA, ChangedAt: time.Now().UTC()}
 	engine.AdvanceJobs(t, env.eng, parent.ID)
 	dup, created, err := env.intake.Trigger(ctx, sources.TriggerRequest{
@@ -282,7 +276,6 @@ func TestOnMergeAutoMergeFiresOnceAndInjectsMergeSHA(t *testing.T) {
 		t.Fatalf("children after duplicate poll/retry = %d, want 1 (err=%v)", len(children), err)
 	}
 
-	// Assign the child run and execute it in a real workspace to verify JIDOKA_MERGE_SHA injection.
 	engine.AdvanceJobs(t, env.eng, child.ID)
 	childReq, err := env.eng.Assign(ctx, "runner-deploy", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || childReq == nil || childReq.JobID != child.ID {
@@ -317,7 +310,7 @@ func TestOnMergeAutoMergeFallsBackToFindPRWhenLookMergeSHAEmpty(t *testing.T) {
 	parent, req := env.startParent(t, "auto-merge-fallback", "feature", nil, "Fallback SHA test")
 	env.handOver(t, req)
 
-	// Simulate MergePR succeeding without mergeCommit lookup, then FindPR returning MergeSHA.
+	// The merge's own answer lacks the merge SHA, and a later FindPR has it.
 	env.pull.MergeSHA = ""
 	calls := 0
 	env.forge.FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) {
@@ -342,17 +335,14 @@ func TestOnMergeHumanMergeFiresOnce(t *testing.T) {
 	parent, req := env.startParent(t, "human-merge-1", "feature", map[string]string{"region": "eu-central-1"}, "Fix checkout race")
 	env.judge(t, req, nil)
 
-	// Still open -> no child.
 	engine.AdvanceJobs(t, env.eng, parent.ID)
 	if children, err := env.store.ChildJobs(ctx, parent.ID); err != nil || len(children) != 0 {
 		t.Fatalf("open PR children = %+v (err=%v)", children, err)
 	}
 
-	// Human merges the PR -> a look detects it and fires on_merge once.
 	const humanSHA = "humanmerge333333333333333333333333333333"
 	env.pr = &forge.PR{Number: 42, Merged: true, MergeSHA: humanSHA, ChangedAt: time.Now().UTC()}
 	engine.AdvanceJobs(t, env.eng, parent.ID)
-	// Repeat poll -> still only 1 child.
 	engine.AdvanceJobs(t, env.eng, parent.ID)
 
 	deliverOutbox(t, env.eng)
@@ -407,7 +397,6 @@ func TestOnMergeMultiTargetCreatesOneChildPerEntry(t *testing.T) {
 		t.Fatalf("children count = %d (err=%v), want 3", len(children), err)
 	}
 
-	// Verify each entry's pipeline, vars, parent link, merge SHA, and idempotent source key.
 	if children[0].Agent != "deploy" || children[0].Vars["environment"] != "staging" || children[0].Vars["region"] != "us-west-2" || children[0].MergeSHA != multiSHA {
 		t.Fatalf("child[0] = %+v", children[0])
 	}
@@ -552,7 +541,6 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 		parent, req := env.startParent(t, "onmerge-ship-retry", "multi", map[string]string{"region": "us-west-2"}, "Multi retry ship")
 		env.handOver(t, req)
 
-		// Fail the first target transiently while allowing targets 1 and 2 to succeed.
 		baseTrigger := env.eng.Trigger
 		var failedOnce bool
 		env.eng.Trigger = func(ctx context.Context, req engine.TriggerRequest) (jobstore.Job, bool, error) {
@@ -565,7 +553,6 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 
 		engine.AdvanceJobs(t, env.eng, parent.ID)
 
-		// Targets 1 and 2 were created immediately; target 0 is still pending.
 		deliverOutbox(t, env.eng)
 		children, err := env.store.ChildJobs(ctx, parent.ID)
 		if err != nil || len(children) != 2 {
@@ -587,7 +574,6 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 			}
 		}
 
-		// Another pass must not re-fire anything.
 		deliverOutbox(t, env.eng)
 		deliverOutbox(t, env.eng)
 		children, err = env.store.ChildJobs(ctx, parent.ID)
@@ -724,7 +710,6 @@ func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testin
 		t.Fatalf("Run with empty inherited input err = %v, want ErrInvalidRequest", err)
 	}
 
-	// Default value is preserved and delivered cleanly to the on_merge child.
 	parent, _, err := intake.Run(ctx, sources.RunRequest{
 		Key:      "onmerge-default-env",
 		Pipeline: "feature",
@@ -780,7 +765,6 @@ func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testin
 	}
 }
 
-// mergedForge is a forge whose every branch has pr.
 func mergedForge(pr *forge.PR) forge.Forges {
 	fake := forgetest.New()
 	fake.FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) {

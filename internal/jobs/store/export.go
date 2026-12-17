@@ -32,8 +32,7 @@ type ExportedEvent struct {
 	Job json.RawMessage `json:"job,omitempty"`
 }
 
-// ExportEvents reads a job's whole event log, oldest first. It is ErrNotFound for a job that
-// has no events.
+// ExportEvents returns ErrNotFound for a job that has no events.
 func (s *Store) ExportEvents(ctx context.Context, jobID string) ([]ExportedEvent, error) {
 	rows, err := s.pool.ListJobEvents(ctx, jobID)
 	if err != nil {
@@ -55,7 +54,6 @@ func (s *Store) ExportEvents(ctx context.Context, jobID string) ([]ExportedEvent
 	return exported, nil
 }
 
-// Imported is what ImportEvents did.
 type Imported struct {
 	// New is how many jobs it wrote: their logs, and the row and touches each log projects.
 	New int
@@ -90,8 +88,7 @@ func (s *Store) ImportEvents(ctx context.Context, events []ExportedEvent) (Impor
 	return imported, nil
 }
 
-// importLog writes a job's log and the projection it reads back from it, unless the job has
-// exactly that log already.
+// importLog writes nothing when the job has exactly that log already.
 func (s *Store) importLog(ctx context.Context, log []sqlitedb.JobEvent) (written bool, err error) {
 	id := log[0].JobID
 	err = s.inTx(ctx, func(tx transaction) error {
@@ -151,7 +148,6 @@ func importedLogs(events []ExportedEvent) ([][]sqlitedb.JobEvent, error) {
 	return logs, nil
 }
 
-// row is the event as the store holds it, with its JSON written as an export writes it.
 func (e ExportedEvent) row() (sqlitedb.JobEvent, error) {
 	if e.JobID == "" {
 		return sqlitedb.JobEvent{}, fmt.Errorf("event %d names no job", e.Seq)

@@ -132,7 +132,6 @@ func TestSetupSaysWhenTheAppIsBrokenOrMissing(t *testing.T) {
 		t.Fatalf("setup = %+v", setup)
 	}
 
-	// Neither github.app nor GH_TOKEN/GITHUB_TOKEN configured: required GitHub check is incomplete.
 	f.server.app = nil
 	t.Setenv("GH_TOKEN", "")
 	t.Setenv("GITHUB_TOKEN", "")
@@ -142,7 +141,6 @@ func TestSetupSaysWhenTheAppIsBrokenOrMissing(t *testing.T) {
 		t.Fatalf("missing github credentials: setup = %+v, gh = %+v", setup, gh)
 	}
 
-	// GH_TOKEN present without github.app satisfies the required check and keeps the optional GitHub App hint.
 	t.Setenv("GH_TOKEN", "ghp_testtoken")
 	setup = f.getSetup(t, false)
 	gh = check(setup, "GitHub")
@@ -150,7 +148,6 @@ func TestSetupSaysWhenTheAppIsBrokenOrMissing(t *testing.T) {
 		t.Fatalf("GH_TOKEN fallback: setup = %+v, gh = %+v", setup, gh)
 	}
 
-	// GITHUB_TOKEN also satisfies the fallback check.
 	t.Setenv("GH_TOKEN", "")
 	t.Setenv("GITHUB_TOKEN", "ghp_fallback")
 	setup = f.getSetup(t, false)
@@ -164,14 +161,12 @@ func TestSetupRunnerCheckIncludesRepoFlagHint(t *testing.T) {
 	now := time.Now().UTC()
 	f.server.now = func() time.Time { return now }
 
-	// No runner connected yet.
 	setup := f.getSetup(t, false)
 	rc := check(setup, "Runner")
 	if rc.Ok || !strings.Contains(rc.Fix, "jidoka runner check --repo <owner/name>") {
 		t.Fatalf("no runners: runner check = %+v", rc)
 	}
 
-	// Stale/offline runner.
 	if err := f.fleet.RecordRunner(t.Context(), "vm", runnerv1.Hello{Harnesses: []string{"steps"}, Kind: "local", Slots: 1}); err != nil {
 		t.Fatal(err)
 	}
@@ -219,14 +214,11 @@ func TestSetupFlagsAPipelineNoOnlineRunnerCanRun(t *testing.T) {
 	if setup := f.getSetup(t, false); !check(setup, "Agents").Ok {
 		t.Fatalf("agents = %+v", check(setup, "Agents"))
 	}
-	// A pipeline with runs_on fails the check until an online runner advertises its labels,
-	// with a fix tailored to missing labels rather than missing harnesses.
 	f.server.factory.Pipelines["ios"] = factory.Pipeline{Name: "ios", RunsOn: []string{"macos"}, Steps: []runnerv1.Step{{Name: "build", Run: "xcodebuild"}}}
 	setup = f.getSetup(t, false)
 	if agents := check(setup, "Agents"); agents.Ok || !strings.Contains(agents.Detail, "ios needs label macos") || !strings.Contains(agents.Fix, "runner.yaml") || !strings.Contains(agents.Fix, "runs_on") || strings.Contains(agents.Fix, "harness") {
 		t.Fatalf("agents (missing label only) = %+v", agents)
 	}
-	// When both a harness and a label are missing across pipelines, Fix mentions both.
 	if err := f.fleet.RecordRunner(t.Context(), "vm", runnerv1.Hello{Harnesses: []string{"steps", "claude"}, Probed: true, Kind: "local", Slots: 1}); err != nil {
 		t.Fatal(err)
 	}
@@ -249,7 +241,6 @@ func TestSetupAndPipelinesReportOutdatedFactoryFiles(t *testing.T) {
 	if err := f.fleet.RecordRunner(t.Context(), "vm", runnerv1.Hello{Harnesses: []string{"steps"}, Kind: "local", Slots: 1}); err != nil {
 		t.Fatal(err)
 	}
-	// Up-to-date factory reports no Factory check and no updates.
 	setup := f.getSetup(t, false)
 	if !setup.Ready || check(setup, "Factory").Name != "" || len(setup.FactoryUpdates) != 0 {
 		t.Fatalf("setup = %+v", setup)
@@ -258,7 +249,6 @@ func TestSetupAndPipelinesReportOutdatedFactoryFiles(t *testing.T) {
 		t.Fatalf("unexpected factory updates in pipelines: %v", updates)
 	}
 
-	// Outdated, edited and missing files warn without marking setup unready.
 	f.server.factory.Updates = []factory.FileUpdate{
 		{Path: "agents/publish.md", Status: factory.FileEdited},
 		{Path: "scripts/publish.sh", Status: factory.FileOutdated},
@@ -297,8 +287,6 @@ func TestSetupIncludesLinearProjectsHintAndGitHubIssuesCheck(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Off: Linear fix mentions both linear.projects and linear.teams, and
-	// GitHub Issues appears as an optional check without marking setup unready.
 	setup := f.getSetup(t, false)
 	if !setup.Ready {
 		t.Fatalf("setup = %+v", setup)
@@ -312,7 +300,6 @@ func TestSetupIncludesLinearProjectsHintAndGitHubIssuesCheck(t *testing.T) {
 		t.Fatalf("github issues off check = %+v", ghIssues)
 	}
 
-	// On with inherited github.repositories (single repo).
 	f.server.config.GitHub.Repositories = []string{"owner/repo"}
 	f.server.config.GitHubIssues = &config.GitHubIssues{}
 	f.server.githubIssues = &sources.Poller{}
@@ -322,7 +309,6 @@ func TestSetupIncludesLinearProjectsHintAndGitHubIssuesCheck(t *testing.T) {
 		t.Fatalf("github issues on (1 repo) = %+v", ghIssues)
 	}
 
-	// On with custom label and multiple watched repos.
 	f.server.config.GitHub.Repositories = []string{"owner/repo", "owner/docs"}
 	f.server.config.GitHubIssues = &config.GitHubIssues{
 		Label:        "agent-work",
@@ -489,7 +475,6 @@ func TestSetupCachesIdentityAndInstallationsUntilTTLAndRefresh(t *testing.T) {
 	app := newCountingApp("owner/ok")
 	f.server.app = app
 
-	// First request populates cache for identity and installed repos, but does not cache errors.
 	setup := f.getSetup(t, false)
 	if !check(setup, "GitHub").Ok || setup.Projects[0].Problem != "" || setup.Projects[1].Problem == "" {
 		t.Fatalf("setup = %+v", setup)
@@ -499,7 +484,6 @@ func TestSetupCachesIdentityAndInstallationsUntilTTLAndRefresh(t *testing.T) {
 		t.Fatalf("after first request: id=%d repos=%v", idCalls, repoCalls)
 	}
 
-	// Within TTL: cached identity and positive installation hit cache; failing repo is retried.
 	clock.Advance(githubCacheTTL / 2)
 	setup = f.getSetup(t, false)
 	if setup.Projects[0].Problem != "" || setup.Projects[1].Problem == "" {
@@ -510,7 +494,6 @@ func TestSetupCachesIdentityAndInstallationsUntilTTLAndRefresh(t *testing.T) {
 		t.Fatalf("within TTL: id=%d repos=%v", idCalls, repoCalls)
 	}
 
-	// Installing the app on the previously missing repo shows up immediately without waiting for TTL.
 	app.setInstalled("owner/missing", true)
 	setup = f.getSetup(t, false)
 	if setup.Projects[1].Problem != "" {
@@ -521,21 +504,18 @@ func TestSetupCachesIdentityAndInstallationsUntilTTLAndRefresh(t *testing.T) {
 		t.Fatalf("after recovery: id=%d repos=%v", idCalls, repoCalls)
 	}
 
-	// Now both repos are cached within TTL.
 	f.getSetup(t, false)
 	idCalls, repoCalls = app.counts()
 	if idCalls != 1 || repoCalls["owner/ok"] != 1 || repoCalls["owner/missing"] != 3 {
 		t.Fatalf("cached second check: id=%d repos=%v", idCalls, repoCalls)
 	}
 
-	// ?refresh=1 bypasses the cache immediately.
 	f.getSetup(t, true)
 	idCalls, repoCalls = app.counts()
 	if idCalls != 2 || repoCalls["owner/ok"] != 2 || repoCalls["owner/missing"] != 4 {
 		t.Fatalf("after refresh: id=%d repos=%v", idCalls, repoCalls)
 	}
 
-	// Advancing past TTL expires cached entries.
 	clock.Advance(githubCacheTTL)
 	f.getSetup(t, false)
 	idCalls, repoCalls = app.counts()
@@ -564,14 +544,12 @@ func TestProjectAddAndRemoveInvalidateGitHubCache(t *testing.T) {
 	app := newCountingApp("owner/keep", "owner/temp")
 	f.server.app = app
 
-	// Populate cache for owner/keep.
 	f.getSetup(t, false)
 	_, repoCalls := app.counts()
 	if repoCalls["owner/keep"] != 1 {
 		t.Fatalf("repos = %v", repoCalls)
 	}
 
-	// Adding owner/temp checks it live and keeps owner/keep cached.
 	if setup, err := f.addProject(t, "owner/temp"); err != nil || len(setup.Projects) != 2 {
 		t.Fatalf("add: setup = %v, err = %v", setup, err)
 	}
@@ -580,7 +558,6 @@ func TestProjectAddAndRemoveInvalidateGitHubCache(t *testing.T) {
 		t.Fatalf("after add: repos = %v", repoCalls)
 	}
 
-	// Removing owner/temp invalidates its cached entry immediately.
 	if setup, err := f.removeProject(t, "owner/temp"); err != nil || len(setup.Projects) != 1 {
 		t.Fatalf("remove: setup = %v, err = %v", setup, err)
 	}
@@ -589,7 +566,6 @@ func TestProjectAddAndRemoveInvalidateGitHubCache(t *testing.T) {
 		t.Fatalf("after remove: repos = %v", repoCalls)
 	}
 
-	// If owner/temp is no longer installed, re-adding it within TTL must fail immediately.
 	app.setInstalled("owner/temp", false)
 	if _, err := f.addProject(t, "owner/temp"); codeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("re-add uninstalled repo: err = %v, want invalid_argument", err)
@@ -599,7 +575,6 @@ func TestProjectAddAndRemoveInvalidateGitHubCache(t *testing.T) {
 		t.Fatalf("expected live check on re-add: repos = %v", repoCalls)
 	}
 
-	// Re-installing and re-adding succeeds and caches the fresh result.
 	app.setInstalled("owner/temp", true)
 	if setup, err := f.addProject(t, "owner/temp"); err != nil || len(setup.Projects) != 2 {
 		t.Fatalf("re-add: setup = %v, err = %v", setup, err)

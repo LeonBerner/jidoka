@@ -24,7 +24,6 @@ import (
 	"time"
 )
 
-// Type names an event. It is stored, so a name is never reused.
 type Type string
 
 const (
@@ -46,15 +45,13 @@ const (
 	PRCommented     Type = "pr.commented"
 )
 
-// Body is what one event type records. Version is the body's current version,
-// which is stored beside it.
+// Version is the body's current version, which is stored beside it.
 type Body interface {
 	Type() Type
 	Version() int
 }
 
-// Record is a stored event as a reader gets it. Body holds the JSON the writer
-// stored at Version.
+// Body holds the JSON the writer stored at Version.
 type Record struct {
 	// Seq numbers the job's events 1, 2, 3 and so on, with no gap.
 	Seq     int64
@@ -66,14 +63,12 @@ type Record struct {
 	Body  json.RawMessage
 }
 
-// Move is the job state before and after an event. From is empty for the event that
-// creates a job.
+// From is empty for the event that creates a job.
 type Move struct {
 	From string `json:"from,omitempty"`
 	To   string `json:"to"`
 }
 
-// Created is a job's first event.
 type Created struct {
 	Move
 	Source      string `json:"source"`
@@ -98,14 +93,12 @@ type Started struct {
 	Run string `json:"run"`
 }
 
-// Gate is the gate a run stopped at.
 type Gate struct {
 	Step      string     `json:"step,omitempty"`
 	Message   string     `json:"message,omitempty"`
 	TimeoutAt *time.Time `json:"timeout_at,omitempty"`
 }
 
-// MergeGate is the merge gate's judgment of the job's pull request.
 type MergeGate struct {
 	Decision string `json:"decision,omitempty"`
 	Risk     string `json:"risk,omitempty"`
@@ -124,9 +117,8 @@ type Ended struct {
 	MergeGate *MergeGate `json:"merge_gate,omitempty"`
 	// MergeGateHead is the pull request head that the job's next run, its
 	// merge gate run, judges. It is empty when the next run is any other.
-	MergeGateHead string `json:"merge_gate_head,omitempty"`
-	// PushHeld is what the push guard held the run's push for, when it did.
-	PushHeld *PushHeld `json:"push_held,omitempty"`
+	MergeGateHead string    `json:"merge_gate_head,omitempty"`
+	PushHeld      *PushHeld `json:"push_held,omitempty"`
 	// Retry is the retry the job runs next because the run's runner was lost or
 	// the run failed, counted from 1, and RetryAt the time it may start. Both are
 	// empty when the job does not retry, and RetryAt when the retry starts at once.
@@ -134,8 +126,6 @@ type Ended struct {
 	RetryAt *time.Time `json:"retry_at,omitempty"`
 }
 
-// PushHeld is a push the push guard held: the step that pushed and what the
-// guard found in the change.
 type PushHeld struct {
 	Step     string   `json:"step"`
 	Findings []string `json:"findings"`
@@ -163,7 +153,6 @@ type Input struct {
 	Kind string `json:"kind"`
 }
 
-// Approved is a person approving the gate a job waited at.
 type Approved struct {
 	Move
 	Step     string `json:"step,omitempty"`
@@ -174,7 +163,6 @@ type Approved struct {
 	Head string `json:"head,omitempty"`
 }
 
-// Denied is a person denying the gate a job waited at.
 type Denied struct {
 	Move
 	Step   string `json:"step,omitempty"`
@@ -188,10 +176,8 @@ type TimedOut struct {
 	TimeoutAt *time.Time `json:"timeout_at,omitempty"`
 }
 
-// Cancelled is a person cancelling the job.
 type Cancelled struct{ Move }
 
-// RunAgain is a person running the job again.
 type RunAgain struct {
 	Move
 	Touch    string `json:"touch"`

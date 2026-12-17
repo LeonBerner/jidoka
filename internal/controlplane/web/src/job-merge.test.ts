@@ -1,5 +1,3 @@
-// Merging a pull request that waits for a person from the job page: who sees
-// Merge, what the dialog shows before it merges, and what a refusal says.
 import { expect, test } from "vitest";
 import React from "react";
 import { JobPage, JobView } from "@/job/page";
@@ -10,8 +8,6 @@ import { JobService, JobState, MergeDecision, MergeRisk, PullRequestState, RunSe
 const now = new Date().toISOString();
 const hold = "Left open: Tripwire: modifies CI workflow .github/workflows/ci.yml. https://github.com/owner/repo/pull/42";
 
-// held is the job page's answer for a job whose pull request the merge gate
-// held for a person.
 const held = (init: Parameters<typeof job>[0] = {}) => getJob({
   job: job({
     id: "j_1",

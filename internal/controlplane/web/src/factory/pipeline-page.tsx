@@ -29,9 +29,6 @@ import { PipelineMeta } from "./pipeline-meta";
 import { StepInspectorDialog } from "./step-inspector-dialog";
 import { kindOf } from "./step-kinds";
 
-// PipelineBadges are what a pipeline's file says of the whole pipeline: that
-// it is the default, what it extends, the harness and model it runs every
-// agent on, and how long a run may take.
 function PipelineBadges({ pipeline, isDefault }: { pipeline: Pipeline; isDefault: boolean }) {
   const timeout = durationShort(durationMillis(pipeline.timeout));
   if (!isDefault && !pipeline.extends && !pipeline.harness && !pipeline.model && !timeout) return null;
@@ -47,8 +44,6 @@ function PipelineBadges({ pipeline, isDefault }: { pipeline: Pipeline; isDefault
   </p>;
 }
 
-// Figures are the pipeline's numbers over factoryDays, a bar each while
-// GetStats is on its way.
 function Figures({ figures, loading }: { figures?: PipelineFigures; loading: boolean }) {
   if (!figures && !loading) return null;
   const value = (words?: string) => words ?? <Skeleton shape="title" className="w-20" />;
@@ -60,8 +55,6 @@ function Figures({ figures, loading }: { figures?: PipelineFigures; loading: boo
   </StatGrid>;
 }
 
-// StepDoes says what a step does: the agents it runs, or else a gate's
-// question, a trigger's pipeline or a shell command's first line.
 function StepDoes({ step }: { step: StepDefinition }) {
   if (step.agents.length) return <AgentBadges agents={step.agents} step={step.name} />;
   const preview = stepPreview(step);
@@ -79,9 +72,6 @@ const stepRow = cn(
   "focus-visible:-outline-offset-2",
 );
 
-// StepList is the pipeline's steps in order: each one's number, name, what it
-// does, its kind and its timeout. A step opens a dialog with its script,
-// agents and prompts.
 function StepList({ pipeline, agentsByName }: { pipeline: Pipeline; agentsByName: Map<string, Agent> }) {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const open = openIndex === null ? null : pipeline.steps[openIndex] ?? null;
@@ -129,9 +119,6 @@ function NoSuchPipeline({ name }: { name: string }) {
   </EmptyState>;
 }
 
-// PipelinePage is one pipeline: its file, how its jobs went, its steps and
-// what each does, its inputs and what it starts on a merge, and for anyone
-// who may start jobs, the way to start one with it.
 export function PipelinePage({ name, role = UserRole.ADMIN }: { name: string; role?: UserRole }) {
   const listed = useQuery(PipelineService.method.listPipelines);
   const agents = useQuery(AgentService.method.listAgents);

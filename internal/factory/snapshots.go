@@ -22,7 +22,6 @@ type RunSnapshot struct {
 	body  []byte
 }
 
-// ForRun returns the snapshot hash with its body, for queueing a run with it.
 func (s *Store) ForRun(hash string, body []byte) RunSnapshot {
 	return RunSnapshot{store: s, hash: hash, body: body}
 }
@@ -54,7 +53,6 @@ func (s *Store) UseSnapshot(ctx context.Context, tx *sql.Tx, hash string, body [
 	return queries.InsertSnapshot(ctx, sqlitedb.InsertSnapshotParams{Hash: hash, Body: body, UsedAt: used})
 }
 
-// Snapshot returns the body a hash names, or ErrNotFound.
 func (s *Store) Snapshot(ctx context.Context, hash string) ([]byte, error) {
 	body, err := s.pool.GetSnapshot(ctx, hash)
 	if errors.Is(err, sql.ErrNoRows) {

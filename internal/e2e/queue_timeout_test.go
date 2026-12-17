@@ -26,8 +26,6 @@ queue_timeout: %s
 	}
 }
 
-// startGPUJob starts a job on the gpu pipeline once the system's runner is
-// online, and returns it with its queued run.
 func startGPUJob(t *testing.T, timeout time.Duration) (*system, jobstore.Job, runstore.Run) {
 	t.Helper()
 	s := startWith(t, options{claude: claudeScript, factory: gpuFactory(timeout)})
@@ -67,8 +65,6 @@ func (s *system) failure(t *testing.T, jobID string) string {
 	return ""
 }
 
-// A job whose run no online runner can take fails once the run's queue
-// timeout passes, and says which label it waited for.
 func TestAJobWhoseRunNoRunnerTakesFailsAtItsQueueTimeout(t *testing.T) {
 	s, job, queued := startGPUJob(t, 2*time.Second)
 	s.waitForState(t, job.ID, jobs.Failed)

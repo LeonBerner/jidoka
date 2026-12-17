@@ -21,13 +21,11 @@ const (
 	Transient ErrorKind = "transient"
 	// Permanent means the host refused the request and will refuse it again.
 	Permanent ErrorKind = "permanent"
-	// Conflict means the host refused because the branch conflicts with its
-	// base.
-	Conflict ErrorKind = "conflict"
+	Conflict  ErrorKind = "conflict"
 )
 
-// Error is a forge failure the adapter classified. Its message is the
-// adapter's, unchanged.
+// Error is a forge failure the adapter classified. Its message is the adapter's,
+// unchanged.
 type Error struct {
 	Kind ErrorKind
 	Err  error
@@ -36,7 +34,7 @@ type Error struct {
 func (e *Error) Error() string { return e.Err.Error() }
 func (e *Error) Unwrap() error { return e.Err }
 
-// Classify wraps err with kind, keeping its message. A nil err stays nil.
+// Classify keeps err's message. A nil err stays nil.
 func Classify(kind ErrorKind, err error) error {
 	if err == nil {
 		return nil
@@ -53,14 +51,12 @@ func KindOf(err error) ErrorKind {
 	return ""
 }
 
-// IsNotFound reports whether the thing asked for does not exist.
 func IsNotFound(err error) bool { return KindOf(err) == NotFound }
 
-// IsRateLimited reports whether the host is rate limiting Jidoka.
 func IsRateLimited(err error) bool { return KindOf(err) == RateLimited }
 
-// IsTransient reports whether err may succeed on retry: a classified
-// transient failure or rate limit, or a cancelled or expired context.
+// IsTransient is also true of a rate limit, and of a cancelled or expired
+// context.
 func IsTransient(err error) bool {
 	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
 		return true
@@ -69,12 +65,9 @@ func IsTransient(err error) bool {
 	return kind == Transient || kind == RateLimited
 }
 
-// IsPermanent reports whether the host refused err for good, so retrying is
-// pointless.
 func IsPermanent(err error) bool {
 	kind := KindOf(err)
 	return kind == Permanent || kind == NotFound
 }
 
-// IsConflict reports whether the host refused because of a merge conflict.
 func IsConflict(err error) bool { return KindOf(err) == Conflict }

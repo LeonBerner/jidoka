@@ -22,9 +22,8 @@ import { formatDuration, jobState } from "./jobs";
 // A step keeps the end of its output, which is where a failure shows.
 export const outputLimit = 64 * 1024;
 
-// StepStateName is a step's state as the UI shows it. The API's StepState is
-// turned into one of these in a single place, stepStateName, so everything
-// else on the page speaks in these words.
+// The API's StepState is turned into one of these in a single place, stepStateName,
+// so everything else on the page speaks in these words.
 export type StepStateName = "pending" | "running" | "succeeded" | "failed" | "skipped" | "waiting" | "approved" | "denied" | "timed_out" | "cancelled" | "held" | "unknown";
 
 const stepStateNames: Record<StepState, StepStateName> = {
@@ -47,11 +46,9 @@ export function stepStateName(state: StepState): StepStateName {
   return stepStateNames[state];
 }
 
-// RunStatus is a run's state as the page names it.
 export type RunStatus = "queued" | "running" | "waiting" | "succeeded" | "failed" | "cancelled" | "timed_out" | "interrupted" | "unknown";
 
-// RunOutcome is where a run stands as the page tells it: its state, or, for a
-// run that stopped at a gate, what became of the gate.
+// For a run that stopped at a gate, RunOutcome says what became of the gate.
 export type RunOutcome = RunStatus | "approved" | "denied";
 
 const runStatuses: Record<RunState, RunStatus> = {
@@ -70,8 +67,6 @@ export function runStatus(state: RunState): RunStatus {
   return runStatuses[state];
 }
 
-// StepView is a step of a run as the page shows it: what the run recorded for
-// it, and what it printed.
 export type StepView = {
   name: string;
   kind: StepKind;
@@ -79,7 +74,7 @@ export type StepView = {
   resumed: boolean;
   output: string;
   trimmed: boolean;
-  // startedAt is when the step began, in milliseconds, from its first event.
+  // In milliseconds, from the step's first event.
   startedAt?: number;
   durationMillis?: number;
   error: string;
@@ -87,22 +82,18 @@ export type StepView = {
   costUsd?: number;
   costUnknown: boolean;
   agents?: AgentRef[];
-  // A gate a person decided says who decided it, and why.
   decidedBy?: string;
   reason?: string;
 };
 
-// shortSha is a commit as the page shows it, by its first 7 characters.
 export function shortSha(sha: string): string {
   return sha.slice(0, 7);
 }
 
-// blankStep is a step with nothing recorded about it yet.
 export function blankStep(name: string, state: StepStateName, init: Partial<StepView> = {}): StepView {
   return { name, kind: StepKind.UNSPECIFIED, state, resumed: false, output: "", trimmed: false, error: "", costUnknown: false, ...init };
 }
 
-// A step begins at step.started.
 function stepName(event: RunEvent): string | null {
   if (event.type !== "step.started") return null;
   return /^name=(.*)$/.exec(event.message)?.[1] || "step";
@@ -113,9 +104,8 @@ function finiteMillis(at: Timestamp | undefined): number | undefined {
   return Number.isFinite(millis) ? millis : undefined;
 }
 
-// steps turns a run's events into its steps, in the order they ran, with what
-// each one printed. results, from the finished run, adds each step's result.
-// While the run is going, the last step that started is the one running.
+// results, from the finished run, adds each step's result. While the run is going,
+// the last step that started is the one running.
 export function steps(events: RunEvent[] = [], results: StepResult[] = [], runState: RunState = RunState.UNSPECIFIED): StepView[] {
   const found: { name: string; output: string; trimmed: boolean; startedAt?: number }[] = [];
   const decoders = new Map<string, TextDecoder>();
@@ -167,7 +157,6 @@ export function steps(events: RunEvent[] = [], results: StepResult[] = [], runSt
 // actionPrefix starts every line jidoka agent-log writes for an action.
 export const actionPrefix = "▸ ";
 
-// latestAction is the last action a step's output names, without the prefix.
 export function latestAction(output = ""): string {
   const lines = output.split("\n");
   for (let index = lines.length - 1; index >= 0; index -= 1) {
@@ -176,9 +165,8 @@ export function latestAction(output = ""): string {
   return "";
 }
 
-// pipeline is the steps a run will run, in order, with what it has done of
-// each so far. A step it has not reached is pending. A run of an older
-// pipeline shows its own steps.
+// A step the run has not reached is pending. A run of an older pipeline shows its
+// own steps.
 export function pipeline(planned: PipelineStep[] = [], ran: StepView[] = []): StepView[] {
   const plannedNames = new Set(planned.map(step => step.name));
   const seen = new Map(ran.map(step => [step.name, step]));
@@ -188,7 +176,6 @@ export function pipeline(planned: PipelineStep[] = [], ran: StepView[] = []): St
 
 type Timed = Pick<StepView, "state" | "startedAt" | "durationMillis"> & { kind?: StepKind };
 
-// stepTime is how long a step took, or, while it runs, how long it has run.
 export function stepTime(step: Timed, now = Date.now()): string {
   if (step.state === "waiting" || step.state === "approved" || step.state === "denied") return "";
   if ((step.state === "timed_out" || step.state === "cancelled") && (step.kind === StepKind.GATE || !step.durationMillis)) return "";
@@ -196,8 +183,6 @@ export function stepTime(step: Timed, now = Date.now()): string {
   return step.durationMillis !== undefined ? formatDuration(step.durationMillis) : "";
 }
 
-// runDuration is how long a run ran, or, while it runs, how long it has run.
-// A run no runner has started has run no time.
 export function runDuration(run: Pick<Run, "startedAt" | "endedAt">, now = Date.now()): string {
   const start = timestampMillis(run.startedAt);
   const end = run.endedAt ? timestampMillis(run.endedAt) : now;
@@ -284,8 +269,6 @@ function resolveGateDecision(gateName: string, { continued, ownGate, job, histor
   return { state: "cancelled", decidedBy: "", reason: "" };
 }
 
-// gateDecisionNote formats an approver/denier and optional reason for display
-// beside a decided gate step.
 export function gateDecisionNote(step: Pick<StepView, "decidedBy" | "reason"> | undefined): string {
   if (!step) return "";
   const parts = [];
@@ -294,9 +277,6 @@ export function gateDecisionNote(step: Pick<StepView, "decidedBy" | "reason"> | 
   return parts.join(": ");
 }
 
-// RunView is one run as the page shows it: its number, counted from the first
-// run, whether it is a merge gate run, where it stands, the gate it stopped at,
-// and its steps in order.
 export type RunView = {
   run: Run;
   number: number;
@@ -306,8 +286,7 @@ export type RunView = {
   steps: StepView[];
 };
 
-// outcomeOf is where a run stands. A run that stopped at a gate stands where
-// the gate does.
+// A run that stopped at a gate stands where the gate does.
 function outcomeOf(run: Run, gate: StepStateName | ""): RunOutcome {
   const status = runStatus(run.state);
   if (status !== "waiting" || !gate || gate === "waiting") return status;
@@ -425,7 +404,6 @@ export function spend({ tokens, costUsd, costUnknown }: Spend = {}): string {
   return parts.join(" · ");
 }
 
-// runSpend adds up the spend of a run's steps.
 export function runSpend(results: Spend[] = []): string {
   let tokens = 0;
   let costUsd: number | undefined;
@@ -438,20 +416,17 @@ export function runSpend(results: Spend[] = []): string {
   return spend({ tokens, costUsd, costUnknown });
 }
 
-// runContext says what Jidoka put into the context of a run's agents before
-// their task, an estimate, or nothing when no step measured it.
 export function runContext(results: { contextTokens?: number | bigint }[] = []): string {
   const tokens = results.reduce((sum, result) => sum + Number(result.contextTokens ?? 0), 0);
   return tokens > 0 ? `~${formatTokens(tokens)} context tokens` : "";
 }
 
-// spendTitle explains a cost that leaves part of the spend out.
 export function spendTitle(unknown: boolean): string | undefined {
   return unknown ? "An agent here reports no cost, so its spend is not counted" : undefined;
 }
 
-// noStepsNote is what a run with no steps to show says. Its events may still
-// be loading. Once they have loaded, a finished run with none never ran a step.
+// A run's events may still be loading. Once they have loaded, a finished run with
+// none never ran a step.
 export function noStepsNote(status: RunOutcome, loaded: boolean): string {
   if (status === "queued") return "No step has started.";
   if (!loaded) return "Loading steps";

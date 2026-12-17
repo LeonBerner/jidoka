@@ -11,10 +11,8 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// fleetView is every runner, the jobs each holds with the agents their steps
-// run, and the queue with the runs no online runner can take. The runners come
-// from the fleet and the jobs and the queue from the run data, and this is
-// where they meet.
+// fleetView is where the runners, which come from the fleet, meet the jobs and
+// the queue, which come from the run data.
 type fleetView struct {
 	Runners []fleet.Runner
 	// Jobs are the running jobs by runner name, oldest first. Only the names in
@@ -51,9 +49,7 @@ func (s *Server) fleetView(ctx context.Context) (fleetView, error) {
 	return fleetView{Runners: runners, Jobs: jobs, Queue: queue}, nil
 }
 
-// blocked groups the queued runs that no online runner can take by what they
-// wait for: harnesses, host labels and isolation. lacking is what the closest
-// online runner lacks of each run.
+// lacking is what the closest online runner lacks of each queued run.
 func blocked(lacking []fleet.Needs) []runstore.HarnessWait {
 	byMissing := map[string]*runstore.HarnessWait{}
 	for _, missing := range lacking {
@@ -75,7 +71,6 @@ func blocked(lacking []fleet.Needs) []runstore.HarnessWait {
 	return waits
 }
 
-// currentAgents names the agents a running job's current step runs.
 func (s *Server) currentAgents(pipelineName, step, harnessName, model string) []runnerv1.Agent {
 	loaded := s.state().factory
 	if loaded == nil {

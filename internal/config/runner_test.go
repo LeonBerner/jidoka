@@ -186,8 +186,6 @@ docker:
 	}
 }
 
-// A runner lists the programs that speak ACP by the plain names it finds on
-// PATH.
 func TestLoadRunnerReadsTheACPProgramsItOffers(t *testing.T) {
 	for _, body := range []string{
 		runnerBase + "acp: [opencode, gemini, cursor-agent, agent_2.1]\n",
@@ -301,8 +299,6 @@ func TestLoadRunnerSandboxCanonicalisesPaths(t *testing.T) {
 	}
 }
 
-// A runner's isolation follows from how runner.yaml says it runs steps, so a
-// runner cannot claim more than it gives.
 func TestARunnersIsolationFollowsFromWhereItRunsSteps(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	for _, host := range []string{"darwin", "linux"} {
@@ -331,7 +327,6 @@ func TestARunnersIsolationFollowsFromWhereItRunsSteps(t *testing.T) {
 	}
 }
 
-// The Runners page names the sandbox that confines a local runner's steps.
 func TestASandboxedRunnersKindNamesItsSandbox(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	for host, want := range map[string]string{"darwin": "local (seatbelt)", "linux": "local (bubblewrap)"} {
@@ -378,9 +373,7 @@ func TestLoadRunnerRejectsSandboxItCannotApply(t *testing.T) {
 	}
 }
 
-// A local runner on Linux starts its steps as step_users, sandboxed or not,
-// and keeps the kind and isolation it has without them. It may name more
-// users than it has slots.
+// A runner may name more step users than it has slots.
 func TestLoadRunnerReadsStepUsers(t *testing.T) {
 	onHost(t, "linux")
 	t.Setenv("HOME", t.TempDir())

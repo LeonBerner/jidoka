@@ -92,7 +92,6 @@ exit 1
 		t.Fatalf("review.json = %q", res1.Checkpoint.ControlFiles["review.json"])
 	}
 
-	// Resume from review in a brand new workspace; implement must be skipped.
 	req2 := stepsRequest(
 		runnerv1.Step{Name: "checkout", Run: checkoutScript(bare)},
 		runnerv1.Step{Name: "implement", Run: `echo "should not run" >&2; exit 99`},
@@ -219,7 +218,6 @@ printf '{"decision":"approve","risk":"low","reason":"ok"}\n' > "$JIDOKA_DIR/merg
 		t.Fatalf("merge-gate.json not saved: %+v", res1.Checkpoint.ControlFiles)
 	}
 
-	// Resume from merge: checkout fetches origin/$JIDOKA_BRANCH with the exact SHA.
 	req2 := stepsRequest(
 		runnerv1.Step{Name: "checkout", Run: checkoutScript(bare)},
 		runnerv1.Step{Name: "implement", Run: `exit 99`},
@@ -410,7 +408,6 @@ func TestCheckpointDropsOnGitCaptureErrors(t *testing.T) {
 func TestCheckpointResumesAmendedAndRebasedPushedBranch(t *testing.T) {
 	t.Run("amended pushed branch", func(t *testing.T) {
 		bare := initBareRemote(t)
-		// First run pushes a commit to origin/$JIDOKA_BRANCH, then amends it and fails at review.
 		req1 := stepsRequest(
 			runnerv1.Step{Name: "checkout", Run: checkoutScript(bare)},
 			runnerv1.Step{Name: "implement", Run: `
@@ -463,7 +460,6 @@ test "$(cat wip.txt)" = "uncommitted wip"
 
 	t.Run("rebased pushed branch", func(t *testing.T) {
 		bare := initBareRemote(t)
-		// Push initial branch commit to origin/$JIDOKA_BRANCH.
 		reqPush := stepsRequest(
 			runnerv1.Step{Name: "checkout", Run: checkoutScript(bare)},
 			runnerv1.Step{Name: "implement", Run: `
@@ -478,7 +474,6 @@ git push -u origin HEAD
 			t.Fatalf("resPush = %+v", resPush)
 		}
 
-		// Advance origin/main with an upstream commit.
 		upstream := t.TempDir()
 		runTestGit(t, upstream, "clone", "--quiet", bare, ".")
 		if err := os.WriteFile(filepath.Join(upstream, "upstream.txt"), []byte("upstream\n"), 0o644); err != nil {

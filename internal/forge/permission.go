@@ -7,7 +7,6 @@ import (
 	"time"
 )
 
-// Permission is what an account may do to a repository's code.
 type Permission string
 
 const (
@@ -29,11 +28,9 @@ const (
 	maxNoneAge = 5 * time.Second
 )
 
-// PermissionAnswer is a forge's answer about one account.
 type PermissionAnswer struct {
 	Permission Permission
-	// Login is the account's login now.
-	Login string
+	Login      string
 	// ETag lets the next question ask only whether the answer changed. It is
 	// empty when the forge gives none.
 	ETag string

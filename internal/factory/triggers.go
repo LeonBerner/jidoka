@@ -7,7 +7,6 @@ import (
 	"strings"
 )
 
-// TriggerSpec describes a downstream pipeline triggered automatically (such as on_merge).
 type TriggerSpec struct {
 	Pipeline string            `json:"pipeline"`
 	Vars     map[string]string `json:"vars,omitempty"`

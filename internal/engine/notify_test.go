@@ -84,13 +84,11 @@ func (s *webhookSpy) snapshot() []recordedPost {
 	return out
 }
 
-// deliver runs one pass of the outbox worker.
 func deliver(t *testing.T, e *Engine) {
 	t.Helper()
 	deliverOn(t, e, t.Context())
 }
 
-// deliverOn runs one pass of the outbox worker on ctx.
 func deliverOn(t *testing.T, e *Engine, ctx context.Context) {
 	t.Helper()
 	if err := e.Deliver(ctx); err != nil && ctx.Err() == nil {
@@ -332,14 +330,12 @@ func TestWebhookForHandedOverPullRequest(t *testing.T) {
 		e, pull, _ := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted})
 		e.NotifyWebhook, e.PublicURL = spy.server.URL, "https://jidoka.example.com"
 
-		// Pending check: no notification.
 		checkPRs(t, e)
 		deliver(t, e)
 		if posts := spy.snapshot(); len(posts) != 0 {
 			t.Fatalf("notified while check pending: %+v", posts)
 		}
 
-		// Passing check merges automatically: no notification.
 		pull.Checks = []forge.Check{{Name: "test", State: forge.CheckPass}}
 		checkPRs(t, e)
 		deliver(t, e)
@@ -377,7 +373,6 @@ func TestWebhookForHandedOverPullRequest(t *testing.T) {
 			t.Fatalf("posts = %+v", posts)
 		}
 
-		// Subsequent PR checks do not notify again.
 		checkPRs(t, e)
 		deliver(t, e)
 		if len(spy.snapshot()) != 1 {
@@ -572,7 +567,6 @@ func TestAFailingWebhookIsLoggedAndRetriedAndNeverFailsTheJob(t *testing.T) {
 	})
 }
 
-// webhookRow is a job's only webhook row of the outbox.
 func webhookRow(t *testing.T, e *Engine, jobID string) jobstore.Delivery {
 	t.Helper()
 	rows, err := e.Store.Deliveries(t.Context(), jobID)
@@ -674,7 +668,6 @@ func TestWebhookNotifiesOnWaitingGateWithoutDetails(t *testing.T) {
 			}
 		}
 
-		// Approving and finishing done does not send another webhook notification.
 		if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "ship it", "deploy", ""); err != nil {
 			t.Fatal(err)
 		}

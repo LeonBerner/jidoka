@@ -25,7 +25,6 @@ const kindNotes: Partial<Record<FactoryFileChangeKind, string>> = {
   [FactoryFileChangeKind.REMOVED]: "removed",
 };
 
-// ChangedPaths names the files that differ, the first few of them.
 function ChangedPaths({ files }: { files: FactoryFileChange[] }) {
   const more = files.length - shownPaths;
   return <ul aria-label="Changed files" className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-sm text-text-secondary">
@@ -36,9 +35,7 @@ function ChangedPaths({ files }: { files: FactoryFileChange[] }) {
   </ul>;
 }
 
-// ReloadOutcome is what a reload applied, which takes the changes' place: each
-// change, the settings that wait for a restart, and a warning about the
-// factory. A reload applies config.yaml as well, so not every line is a file.
+// A reload applies config.yaml as well, so not every line is a file.
 function ReloadOutcome({ outcome }: { outcome: ReloadResponse }) {
   const waits = outcome.restartNeeded.length > 0 || outcome.factoryWarning !== "";
   return <Notice state={waits ? "attention" : "done"} data-reload-outcome className="[&_code]:bg-transparent [&_code]:px-0 [&_code]:text-current">
@@ -53,10 +50,9 @@ function ReloadOutcome({ outcome }: { outcome: ReloadResponse }) {
   </Notice>;
 }
 
-// ChangesBanner is the factory directory's changes, drawn as a draft: a dashed
-// hairline and no hue, since nothing in it runs yet. Its buttons are View diff
-// for anyone, then Run eval and Reload for an admin while the files load and
-// one process holds the whole control plane. Run eval also needs a pipeline
+// The changes are drawn as a draft: a dashed hairline and no hue, since nothing
+// in them runs yet. Run eval and Reload are for an admin, while the files load
+// and one process holds the whole control plane. Run eval also needs a pipeline
 // the changes touch, whose jobs it replays.
 function ChangesBanner({ changes, admin, reloading, onReload }: { changes: GetFactoryChangesResponse; admin: boolean; reloading: boolean; onReload: () => void }) {
   const { files, problem, pipelines, restartToApply } = changes;
@@ -91,9 +87,8 @@ function ChangesBanner({ changes, admin, reloading, onReload }: { changes: GetFa
   </section>;
 }
 
-// FactoryChanges is the factory directory's edits that are not live yet, on
-// each page of the Factory, and on a pipeline's page while they touch it. A
-// reload refreshes every read of the factory, and says what it applied.
+// FactoryChanges shows on each page of the Factory, and on a pipeline's page
+// while the changes touch it. A reload refreshes every read of the factory.
 export function FactoryChanges({ role, pipeline }: { role: UserRole; pipeline?: string }) {
   const changes = useQuery(PipelineService.method.getFactoryChanges);
   const reload = useWrite(PipelineService.method.reload, { invalidates: [PipelineService, AgentService, AutomationService] });

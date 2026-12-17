@@ -34,7 +34,7 @@ if (update && playwright === 0) copyDocsScreenshots();
 const sloplint = await lint({ update });
 process.exit(playwright || sloplint);
 
-// docsScreenshots are the baselines docs/screenshots/readonly-ui/ shows.
+// docs/screenshots/readonly-ui/ shows some of the baselines.
 function copyDocsScreenshots() {
   const docs = new URL("../../../../docs/screenshots/readonly-ui/", import.meta.url);
   mkdirSync(docs, { recursive: true });

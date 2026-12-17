@@ -69,7 +69,6 @@ func TestRunStepsTriggerStepAndParentEnv(t *testing.T) {
 			t.Fatalf("finish stage = %+v", res.Stages[2])
 		}
 
-		// Verify event log captured step.started and trigger intent.
 		eventsRaw, err := os.ReadFile(filepath.Join(data, "runs", runID, "events.jsonl"))
 		if err != nil {
 			t.Fatalf("read events.jsonl: %v", err)

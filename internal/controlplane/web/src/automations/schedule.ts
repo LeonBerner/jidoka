@@ -1,22 +1,20 @@
-// describeCron says a five-field cron expression in words, or returns null.
-// It says only what it can say exactly, for the shapes people write most. The
-// server (internal/triggers/cron.go) accepts far more than this, and for any of
-// that the screen shows the expression alone: a wrong sentence is worse than
-// none.
+// describeCron says only what it can say exactly, for the shapes people write
+// most. The server (internal/triggers/cron.go) accepts far more than this, and
+// for any of that the screen shows the expression alone: a wrong sentence is
+// worse than none.
 
 const weekdayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const weekdayAliases: Record<string, number> = Object.fromEntries(weekdayNames.flatMap((name, index) => [[name.toLowerCase(), index], [name.slice(0, 3).toLowerCase(), index]]));
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
-// number reads a plain decimal within [min, max], or undefined.
 function number(text: string, min: number, max: number): number | undefined {
   if (!/^\d+$/.test(text)) return undefined;
   const value = Number(text);
   return value >= min && value <= max ? value : undefined;
 }
 
-// numbers reads a comma list of plain numbers without repeats, or null.
+// A list with repeats is null.
 function numbers(text: string, min: number, max: number): number[] | null {
   const values = text.split(",").map(item => number(item, min, max));
   if (values.some(value => value === undefined)) return null;
@@ -24,8 +22,8 @@ function numbers(text: string, min: number, max: number): number[] | null {
   return values as number[];
 }
 
-// step reads "*/N" where N divides size, so the runs are evenly spaced all
-// the way round, and returns N.
+// step reads "*/N" only where N divides size, so the runs are evenly spaced all
+// the way round.
 function step(text: string, size: number): number | undefined {
   const match = /^\*\/(\d+)$/.exec(text);
   if (!match) return undefined;
@@ -38,8 +36,7 @@ function weekdayValue(text: string): number | undefined {
   return Object.hasOwn(weekdayAliases, name) ? weekdayAliases[name] : number(text, 0, 7);
 }
 
-// weekdays reads a day-of-week field of numbers, names, ranges and lists into
-// the sorted set of days 0 (Sunday) to 6, or null.
+// 0 is Sunday.
 function weekdays(text: string): number[] | null {
   const days = new Set<number>();
   for (const item of text.split(",")) {
@@ -68,9 +65,9 @@ function dayOfMonthPhrase(days: number[], at: string) {
   return days.length === 1 ? `On day ${days[0]} of the month at ${at}` : `On days ${list(days)} of the month at ${at}`;
 }
 
-// describeCron returns a sentence for the expression, or null when it is not
-// one of the shapes below. The month is always `*`, and a day of the month and
-// a day of the week never both appear, since cron reads those as either.
+// describeCron returns null when the expression is not one of the shapes below.
+// The month is always `*`, and a day of the month and a day of the week never
+// both appear, since cron reads those as either.
 //   * * * * *            Every minute
 //   */N * * * *          Every N minutes          (N divides 60)
 //   M * * * *            Hourly at :MM

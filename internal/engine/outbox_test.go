@@ -50,7 +50,6 @@ func TestDeliverPostsOnceOnTheIssue(t *testing.T) {
 	}
 }
 
-// messageRows are the messages on a job's issue its outbox holds, oldest first.
 func messageRows(t *testing.T, e *Engine, jobID string) []jobstore.Delivery {
 	t.Helper()
 	rows, err := e.Store.Deliveries(t.Context(), jobID)
@@ -126,8 +125,6 @@ func TestDeliverContinuesPastAFailure(t *testing.T) {
 	}
 }
 
-// A worker sends a row only while its claim outlasts the send, so no second worker can claim
-// the row while the first still sends it. The rest of the page waits for the next claim.
 func TestARowIsSentOnlyWhileItsClaimOutlastsTheSend(t *testing.T) {
 	e := newEngine(t)
 	newIssueJob(t, e)

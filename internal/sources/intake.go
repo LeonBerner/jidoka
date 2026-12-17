@@ -31,7 +31,7 @@ type AssignRequest struct {
 	BaseBranch  string
 	Pipeline    string
 	IssueNumber int
-	// Title names the job. It is the issue's title when empty.
+	// Title is the issue's title when empty.
 	Title   string
 	Inputs  map[string]string
 	Harness string
@@ -43,9 +43,7 @@ type AssignRequest struct {
 
 // Intake is the one way the Assign box, the run API and schedules create jobs.
 type Intake struct {
-	// Forges read the issues a request names.
-	Forges forge.Forges
-	// Orchestrator starts the jobs.
+	Forges       forge.Forges
 	Orchestrator orchestrator.Orchestrator
 	Store        *jobstore.Store
 	// Runs says which commit each job started from, for an eval.
@@ -54,12 +52,10 @@ type Intake struct {
 	FactoryStore    *factory.Store
 	DefaultPipeline string
 	Repositories    []string
-	// Pipelines looks up a pipeline by name.
-	Pipelines func(name string) (factory.Pipeline, bool)
-	mu        sync.RWMutex
+	Pipelines       func(name string) (factory.Pipeline, bool)
+	mu              sync.RWMutex
 }
 
-// Update replaces the reloadable intake settings atomically.
 func (i *Intake) Update(defaultPipeline string, repositories []string, pipelines func(name string) (factory.Pipeline, bool)) {
 	i.mu.Lock()
 	i.DefaultPipeline = defaultPipeline
@@ -68,7 +64,6 @@ func (i *Intake) Update(defaultPipeline string, repositories []string, pipelines
 	i.mu.Unlock()
 }
 
-// SetForges replaces the forges issues are read from.
 func (i *Intake) SetForges(forges forge.Forges) {
 	i.mu.Lock()
 	i.Forges = forges
@@ -81,7 +76,6 @@ func (i *Intake) forges() forge.Forges {
 	return i.Forges
 }
 
-// ConfigRepositories returns a copy of the repositories listed in config.yaml.
 func (i *Intake) ConfigRepositories() []string {
 	i.mu.RLock()
 	defer i.mu.RUnlock()
@@ -98,14 +92,11 @@ func invalid(format string, arguments ...any) error {
 	return fmt.Errorf("%w: %s", ErrInvalidRequest, fmt.Sprintf(format, arguments...))
 }
 
-// issueText is the prompt of a job made from an issue: the issue, where it
-// is, as a tracker's prompt names it, and the request.
 func issueText(issue forge.Issue, number int, link, author, request string) string {
 	return fmt.Sprintf("%s\n\n%s\n\nIssue #%d: %s\n\nRequest from %s:\n%s", issue.Title, issue.Body, number, link, author, request)
 }
 
-// repository finds a connected repository by name, in any case: one listed in
-// config.yaml, or one added in the web app.
+// repository finds a connected repository by name, in any case.
 func (i *Intake) repository(ctx context.Context, name string) (string, bool, error) {
 	repositories, err := i.Connected(ctx)
 	if err != nil {
@@ -135,9 +126,8 @@ func (i *Intake) Connected(ctx context.Context) ([]string, error) {
 	return repositories, nil
 }
 
-// Assign returns the job for an issue. A repeated key, or an issue that already
-// has an active job, returns the existing one. The bool reports whether this
-// call created it.
+// A repeated key, or an issue that already has an active job, returns the
+// existing job. The bool reports whether this call created it.
 func (i *Intake) Assign(ctx context.Context, request AssignRequest, by string) (jobstore.Job, bool, error) {
 	if request.Key == "" || len(request.Key) > maxRequestIDBytes {
 		return jobstore.Job{}, false, invalid("key is required and at most %d bytes", maxRequestIDBytes)

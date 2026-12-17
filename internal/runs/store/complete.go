@@ -12,8 +12,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs/store/internal/sqlitedb"
 )
 
-// Completion is what a runner reported when a run ended, and what the store
-// records of it.
 type Completion struct {
 	RunID  string
 	Status runs.State
@@ -23,8 +21,7 @@ type Completion struct {
 	Cost   *float64
 	Stages []runnerv1.StageResult
 	// Patch is the change the run saved because it could not push it.
-	Patch []byte
-	// FailedStep names the step that failed or timed out, if any.
+	Patch      []byte
 	FailedStep string
 	// Checkpoint is the workspace snapshot captured when a step after checkout failed.
 	Checkpoint *runnerv1.Checkpoint
@@ -37,8 +34,8 @@ type Completion struct {
 	Holdout *runnerv1.Holdout
 }
 
-// JobOf returns the job a run belongs to, inside the caller's transaction tx,
-// or ErrNotFound. The caller needs it to lock the job's row before the run's.
+// JobOf is for the caller to lock the job's row before the run's. ErrNotFound
+// means there is no such run.
 func (s *Store) JobOf(ctx context.Context, tx *sql.Tx, runID string) (string, error) {
 	jobID, err := s.bind(tx).GetRunJob(ctx, runID)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -47,10 +44,10 @@ func (s *Store) JobOf(ctx context.Context, tx *sql.Tx, runID string) (string, er
 	return jobID, err
 }
 
-// LockRunning locks a run's row until the transaction tx ends, and returns what
-// the run lifecycle reads of it. It returns ErrNotFound when there is no such
-// run and ErrNotActive when the run is not running. The caller holds the row of
-// the run's job first, and so takes the locks in one order everywhere.
+// LockRunning holds the run's row until the transaction ends. It returns
+// ErrNotFound when there is no such run and ErrNotActive when the run is not
+// running. The caller holds the row of the run's job first, and so takes the
+// locks in one order everywhere.
 func (s *Store) LockRunning(ctx context.Context, tx *sql.Tx, runID string) (runs.Run, error) {
 	row, err := s.bind(tx).LockRun(ctx, runID)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -65,10 +62,9 @@ func (s *Store) LockRunning(ctx context.Context, tx *sql.Tx, runID string) (runs
 	return runs.Run{State: runs.Running, CancelRequested: row.CancelRequestedAt.Valid}, nil
 }
 
-// Finish records a run's end inside the caller's transaction tx: its status
-// and result, then the patch, checkpoint and stages it saved. The caller holds
-// the run from LockRunning, and has decided the status the run ends in, which
-// is c.Status. It returns ErrNotActive when the run stopped running meanwhile.
+// The caller of Finish holds the run from LockRunning, and has decided the
+// status the run ends in, which is c.Status. It returns ErrNotActive when the
+// run stopped running meanwhile.
 func (s *Store) Finish(ctx context.Context, tx *sql.Tx, c Completion, now time.Time) error {
 	var report sql.NullString
 	if c.Report != nil {
@@ -178,7 +174,6 @@ func (s *Store) Finish(ctx context.Context, tx *sql.Tx, c Completion, now time.T
 	return nil
 }
 
-// nullInt is a nullable number as its column stores it.
 func nullInt(value *int64) sql.NullInt64 {
 	if value == nil {
 		return sql.NullInt64{}
@@ -186,7 +181,6 @@ func nullInt(value *int64) sql.NullInt64 {
 	return sql.NullInt64{Int64: *value, Valid: true}
 }
 
-// nullFloat is a nullable number as its column stores it.
 func nullFloat(value *float64) sql.NullFloat64 {
 	if value == nil {
 		return sql.NullFloat64{}

@@ -119,8 +119,7 @@ func validateInitOptions(opts initOptions, handleChanged bool) (initOptions, err
 	return cleaned, nil
 }
 
-// initializeJidoka writes the configuration and factory, which belong in
-// git, and the state directory, which does not.
+// The configuration and factory belong in git, and the state directory does not.
 func initializeJidoka(ctx context.Context, rawDirectory string, initOpts initOptions, output io.Writer) error {
 	directory, err := filepath.Abs(rawDirectory)
 	if err != nil {
@@ -304,9 +303,8 @@ func ignoreStateDirectory(directory string, output io.Writer) error {
 	return nil
 }
 
-// installFactory copies the shipped factory files, the starter factory and the
-// skills, without replacing the team's files, and records their hashes in
-// factory/manifest.yaml.
+// installFactory never replaces the team's files. It records the hashes of the
+// shipped ones in factory/manifest.yaml.
 func installFactory(directory string, output io.Writer) error {
 	factoryDir := filepath.Join(directory, starterFactory)
 	if err := ensureDirectory(factoryDir); err != nil {

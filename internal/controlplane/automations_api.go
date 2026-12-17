@@ -20,7 +20,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/triggers"
 )
 
-// automationAPI serves jidoka.v1.AutomationService.
 type automationAPI struct{ server *Server }
 
 func (a automationAPI) ListAutomations(ctx context.Context, _ *connect.Request[jidokav1.ListAutomationsRequest]) (*connect.Response[jidokav1.ListAutomationsResponse], error) {
@@ -135,8 +134,6 @@ func (a automationAPI) RunAutomation(ctx context.Context, request *connect.Reque
 	return connect.NewResponse(&jidokav1.RunAutomationResponse{Job: job, Created: created}), nil
 }
 
-// automationError is apiError with a not-found message that names the
-// automation.
 func automationError(err error, name string) error {
 	if errors.Is(err, factory.ErrNotFound) || errors.Is(err, jobstore.ErrNotFound) {
 		return connect.NewError(connect.CodeNotFound, fmt.Errorf("no automation is named %q", name))
@@ -144,7 +141,6 @@ func automationError(err error, name string) error {
 	return apiError(err)
 }
 
-// invalidArgument is a Connect error for a request that is not valid.
 func invalidArgument(format string, args ...any) error {
 	return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf(format, args...))
 }
@@ -165,7 +161,6 @@ func (s *Server) connectedRepo(ctx context.Context, repo string) (string, error)
 	return "", invalidArgument("repository %q is not connected", repo)
 }
 
-// loadedPipeline is the factory's pipeline of that name, or INVALID_ARGUMENT.
 func (s *Server) loadedPipeline(name string) (factory.Pipeline, error) {
 	if loaded := s.state().factory; loaded != nil {
 		if pipeline, ok := loaded.Pipeline(name); ok {
@@ -175,8 +170,7 @@ func (s *Server) loadedPipeline(name string) (factory.Pipeline, error) {
 	return factory.Pipeline{}, invalidArgument("pipeline %q does not exist", name)
 }
 
-// automationFromSpec checks what a request says an automation is and returns
-// the automation to save. Every fault is INVALID_ARGUMENT.
+// Every fault is INVALID_ARGUMENT.
 func (s *Server) automationFromSpec(ctx context.Context, name string, spec *jidokav1.AutomationSpec) (factory.SavedAutomation, error) {
 	name = strings.TrimSpace(name)
 	if !factory.ValidName(name) {
@@ -250,8 +244,7 @@ func (s *Server) automationFromSpec(ctx context.Context, name string, spec *jido
 	}, nil
 }
 
-// runOverrides checks the fields a run changes and returns them. A field the
-// request leaves unset is not an override.
+// A field the request leaves unset is not an override.
 func (s *Server) runOverrides(ctx context.Context, msg *jidokav1.RunAutomationRequest) (sources.RunOverrides, error) {
 	var overrides sources.RunOverrides
 	if msg.Prompt != nil {
@@ -318,8 +311,6 @@ func (s *Server) runOverrides(ctx context.Context, msg *jidokav1.RunAutomationRe
 	return overrides, nil
 }
 
-// automationMessages is every automation with when it is next due and the job it
-// started last.
 func (s *Server) automationMessages(ctx context.Context) ([]*jidokav1.Automation, error) {
 	statuses, err := s.schedule.Status(ctx)
 	if err != nil {
@@ -369,7 +360,6 @@ func (s *Server) automationMessages(ctx context.Context) ([]*jidokav1.Automation
 	return automations, nil
 }
 
-// automationMessage is the automation of that name as ListAutomations shows it.
 func (s *Server) automationMessage(ctx context.Context, name string) (*jidokav1.Automation, error) {
 	automations, err := s.automationMessages(ctx)
 	if err != nil {

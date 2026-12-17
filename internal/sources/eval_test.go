@@ -39,13 +39,14 @@ func newEvalIntake(t *testing.T) *Intake {
 	return &Intake{Orchestrator: engine.New(engine.Options{Store: store}), Store: store, Runs: runs, Pipelines: candidateFactory("default").Pipeline}
 }
 
-// finishedJob runs a job of the default pipeline once, to the end, with a run that measured its change from base.
+// finishedJob is a job of the default pipeline with one ended run that measured its change from
+// base.
 func finishedJob(t *testing.T, intake *Intake, key, base string) jobstore.Job {
 	t.Helper()
 	return finishedJobOf(t, intake, key, "default", base)
 }
 
-// finishedJobOf is finishedJob for a job of pipeline. A run with no base measured no change.
+// A run with no base measured no change.
 func finishedJobOf(t *testing.T, intake *Intake, key, pipeline, base string) jobstore.Job {
 	t.Helper()
 	job, _, err := intake.Store.CreateJob(t.Context(), jobstore.NewJob{
@@ -109,8 +110,6 @@ func TestStartEvalReplaysEachJobFromWhereItStarted(t *testing.T) {
 	}
 }
 
-// Each trial of a job is an eval job of its own, and starting the eval again,
-// with as many trials or more, starts only the trials it lacks.
 func TestStartEvalReplaysEachJobOncePerTrial(t *testing.T) {
 	intake := newEvalIntake(t)
 	first := finishedJob(t, intake, "api:first", evalBase)
@@ -222,9 +221,6 @@ func TestStartEvalRefusesACandidateThatWouldRunWhereThePipelineMayNot(t *testing
 	}
 }
 
-// An eval that names no job replays the newest jobs of the pipelines the
-// candidate changes that it can replay: finished, and with a commit to start
-// from.
 func TestStartEvalPicksTheNewestFinishedJobsOfThePipelinesTheCandidateChanges(t *testing.T) {
 	intake := newEvalIntake(t)
 	clock := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)

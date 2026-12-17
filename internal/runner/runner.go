@@ -39,7 +39,6 @@ const (
 	StateWaiting   State = "waiting"
 )
 
-// Command is one process to start: a step's shell command, or a test's program.
 type Command struct {
 	Name    string
 	Args    []string
@@ -511,8 +510,6 @@ func resolveDirectory(value string) (string, error) {
 	return filepath.EvalSymlinks(absPath)
 }
 
-// pumpStream copies a process's stream to the event log and destination,
-// with its secrets masked.
 func pumpStream(group *sync.WaitGroup, source *os.File, destination io.Writer, stream string, log *eventLog, masker *runnerv1.Masker, errorsChannel chan<- error, lastOutput *atomic.Int64) {
 	defer group.Done()
 	defer source.Close()
@@ -553,8 +550,8 @@ func pumpStream(group *sync.WaitGroup, source *os.File, destination io.Writer, s
 	}
 }
 
-// writePrompt writes the prompt to the command's stdin. A step need not read
-// it, since the prompt is also in a file, so a closed pipe is not an error.
+// A step need not read the prompt, since it is also in a file, so a closed
+// pipe is not an error.
 func writePrompt(destination io.WriteCloser, prompt string, result chan<- error) {
 	_, writeErr := io.WriteString(destination, prompt)
 	if errors.Is(writeErr, syscall.EPIPE) || errors.Is(writeErr, os.ErrClosed) {

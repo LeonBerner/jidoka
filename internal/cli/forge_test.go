@@ -59,9 +59,7 @@ func TestPROpenOpensThenUpdatesTheBranchsPullRequest(t *testing.T) {
 	}
 }
 
-// The body jidoka pr open gives the forge ends with the route the agent wrote
-// in $JIDOKA_DIR/route.json, and is the body as given when it wrote none. An
-// eval job's body never shows the route, so whoever reviews the pull request
+// An eval job's body never shows the route, so whoever reviews the pull request
 // cannot tell which factory made it.
 func TestPROpenEndsTheBodyWithTheRoute(t *testing.T) {
 	const route = `{"playbook":"bug-fix","reason":"The export dropped its last row.","checks":["go test ./..."]}`
@@ -98,8 +96,6 @@ func TestPROpenEndsTheBodyWithTheRoute(t *testing.T) {
 	}
 }
 
-// With the job's issue in $JIDOKA_ISSUE, the body jidoka pr open gives the
-// forge links the issue before the route, unless it already closes it.
 func TestPROpenLinksTheJobsIssue(t *testing.T) {
 	route := "\n\n## Route\n\nFollowed the **Bug fix** playbook: The export dropped its last row.\n\n- **Principles:** none\n- **Checks:** none\n"
 	for _, test := range []struct {
@@ -144,9 +140,6 @@ func TestPROpenLinksTheJobsIssue(t *testing.T) {
 	}
 }
 
-// When route.json lists screens, jidoka pr open pushes their screenshots to
-// the job's screenshots branch and shows them before the route, from that
-// branch on GitHub. It still prints only the pull request's URL.
 func TestPROpenShowsTheScreenshotsBeforeTheRoute(t *testing.T) {
 	github := fakegh.Install(t, "jidoka-bot")
 	root := t.TempDir()
@@ -194,8 +187,6 @@ func TestPROpenSaysWhatTheForgeRefused(t *testing.T) {
 	}
 }
 
-// On a Forgejo repository, jidoka pr open reaches the Forgejo API that
-// JIDOKA_FORGE_API_URL names, with the step's token.
 func TestPROpenOnForgejo(t *testing.T) {
 	server := fakeforgejo.New(t, "step-token", fakeforgejo.User{Login: "jidoka"})
 	app := server.AddRepo("owner", "app")

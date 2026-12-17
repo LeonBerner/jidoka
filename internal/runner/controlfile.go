@@ -101,8 +101,6 @@ func writeControlFile(directory, name string, body []byte, user *syscall.Credent
 	return errors.Join(err, file.Close())
 }
 
-// removeControlFile removes a file from a step's control directory, if it is
-// there.
 func removeControlFile(directory, name string) {
 	if root, err := openControlRoot(directory); err == nil {
 		_ = root.Remove(name)

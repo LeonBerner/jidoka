@@ -3,7 +3,7 @@
 SELECT * FROM jobs WHERE id = sqlc.arg(id);
 
 -- name: ListJobsByID :many
--- Reads the jobs of a JSON array of IDs, in no order.
+-- The IDs are a JSON array. The jobs come in no order.
 SELECT * FROM jobs WHERE id IN (SELECT value FROM json_each(CAST(sqlc.arg(ids) AS TEXT)));
 
 -- name: LockJobToClaim :one
@@ -69,7 +69,6 @@ WHERE (json_array_length(CAST(sqlc.arg(states) AS TEXT)) = 0
 ORDER BY updated_at DESC, id DESC LIMIT CAST(sqlc.arg(page_limit) AS BIGINT) OFFSET CAST(sqlc.arg(page_offset) AS BIGINT);
 
 -- name: ListActiveJobs :many
--- The jobs of a filter that are working, waiting or in review, oldest first.
 SELECT * FROM jobs
 WHERE state IN ('working', 'waiting', 'pr_ready')
   AND (json_array_length(CAST(sqlc.arg(states) AS TEXT)) = 0
@@ -81,7 +80,6 @@ WHERE state IN ('working', 'waiting', 'pr_ready')
 ORDER BY created_at ASC, id ASC;
 
 -- name: CountFinishedJobs :one
--- The jobs of a filter that are none of working, waiting or in review.
 SELECT CAST(COUNT(*) AS BIGINT) FROM jobs
 WHERE state NOT IN ('working', 'waiting', 'pr_ready')
   AND (json_array_length(CAST(sqlc.arg(states) AS TEXT)) = 0
@@ -92,7 +90,6 @@ WHERE state NOT IN ('working', 'waiting', 'pr_ready')
   AND (CAST(sqlc.arg(origin) AS TEXT) = '' OR origin = sqlc.arg(origin));
 
 -- name: ListFinishedJobs :many
--- The most recently updated jobs of a filter that are none of working, waiting or in review.
 SELECT * FROM jobs
 WHERE state NOT IN ('working', 'waiting', 'pr_ready')
   AND (json_array_length(CAST(sqlc.arg(states) AS TEXT)) = 0
@@ -104,8 +101,7 @@ WHERE state NOT IN ('working', 'waiting', 'pr_ready')
 ORDER BY updated_at DESC, id DESC LIMIT CAST(sqlc.arg(page_limit) AS BIGINT);
 
 -- name: CountJobsByState :many
--- How many jobs of a repo and origin are in each state, and how many of those have a run
--- running, given as a JSON array of job IDs. An empty repo or origin matches all.
+-- The running jobs are a JSON array of IDs. An empty repo or origin matches all.
 SELECT state, CAST(COUNT(*) AS BIGINT) AS total,
   CAST(COUNT(CASE WHEN id IN (SELECT value FROM json_each(CAST(sqlc.arg(running) AS TEXT))) THEN 1 END) AS BIGINT) AS running
 FROM jobs
@@ -113,35 +109,33 @@ WHERE (CAST(sqlc.arg(repo) AS TEXT) = '' OR repo = sqlc.arg(repo)) AND (CAST(sql
 GROUP BY state;
 
 -- name: ListJobFactsByID :many
--- The facts of each of a JSON array of jobs, in the order they were made. An empty repo matches all.
+-- The IDs are a JSON array. An empty repo matches all.
 SELECT id, source, origin, repo, agent, state, created_at, updated_at, pr_opened_at, merged_at, merged_by, first_review_at, pr_state, human_reviews, human_commits, steward_retries, merge_gate_decision, merge_gate_risk, merge_gate_reason
 FROM jobs
 WHERE id IN (SELECT value FROM json_each(CAST(sqlc.arg(ids) AS TEXT))) AND (CAST(sqlc.arg(repo) AS TEXT) = '' OR repo = sqlc.arg(repo))
 ORDER BY seq;
 
 -- name: ListTouches :many
--- The human touches of each of a JSON array of jobs.
+-- The job IDs are a JSON array.
 SELECT job_id, kind, at FROM human_touches WHERE job_id IN (SELECT value FROM json_each(CAST(sqlc.arg(job_ids) AS TEXT)));
 
 -- name: ListFeedbackRounds :many
--- How many runs took in a comment or a review, for each of a JSON array of jobs that has one.
+-- The job IDs are a JSON array. A job with no round is left out.
 SELECT job_id, CAST(COUNT(DISTINCT consumed_by_run) AS BIGINT) AS rounds
 FROM job_entries
 WHERE job_id IN (SELECT value FROM json_each(CAST(sqlc.arg(job_ids) AS TEXT))) AND kind IN ('comment', 'review') AND consumed_by_run IS NOT NULL
 GROUP BY job_id;
 
 -- name: ListEvalJobs :many
--- The eval jobs that keep any of a JSON array of factory snapshots, oldest first: the jobs of
--- those evals.
+-- The factory snapshots are a JSON array of hashes.
 SELECT * FROM jobs WHERE factory_snapshot IN (SELECT value FROM json_each(CAST(sqlc.arg(factory_snapshots) AS TEXT))) AND factory_snapshot <> '' ORDER BY created_at, id;
 
 -- name: ListFinishedJobsOf :many
--- One page of the jobs of a JSON array of pipelines that finished their work, done, pr_ready or
--- failed, newest first. Eval jobs are left out.
+-- The pipelines are a JSON array of names. Eval jobs are left out.
 SELECT id FROM jobs
 WHERE agent IN (SELECT value FROM json_each(CAST(sqlc.arg(pipelines) AS TEXT))) AND state IN ('done', 'pr_ready', 'failed') AND source <> 'eval'
 ORDER BY seq DESC LIMIT CAST(sqlc.arg(page) AS BIGINT) OFFSET CAST(sqlc.arg(skip) AS BIGINT);
 
 -- name: ListJobMoves :many
--- The type and body of every event of a JSON array of jobs, each job's oldest first.
+-- The job IDs are a JSON array.
 SELECT job_id, type, body FROM job_events WHERE job_id IN (SELECT value FROM json_each(CAST(sqlc.arg(job_ids) AS TEXT))) ORDER BY job_id, seq;

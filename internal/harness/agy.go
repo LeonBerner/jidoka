@@ -151,8 +151,7 @@ func formatAgy(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*Usa
 	return calls.into(withModel(usage, model)), err
 }
 
-// agyError finds the words of a failed result, which may be a string or an
-// object with a message.
+// The error of a failed result may be a string or an object with a message.
 func agyError(e agyEvent) string {
 	switch value := e.Result.Error.(type) {
 	case string:

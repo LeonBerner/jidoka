@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-// streamLog starts the unified log stream that a watch reads. Tests replace it.
+// Tests replace streamLog.
 var streamLog = func(predicate string) *exec.Cmd {
 	stream := exec.Command("/usr/bin/log", "stream", "--style", "ndjson", "--predicate", predicate)
 	// It runs beside the step, which could read its environment.
@@ -23,7 +23,6 @@ var streamLog = func(predicate string) *exec.Cmd {
 }
 
 var (
-	// watchStart bounds how long a watch waits for the log stream to start.
 	watchStart = 3 * time.Second
 	// watchSettle is how long a watch keeps reading after a process ends, for
 	// its last denials to arrive. They take milliseconds.
@@ -34,17 +33,14 @@ const (
 	// shownDenials caps the denials a block names; the block's header and
 	// footer bring it to at most 20 lines.
 	shownDenials = 17
-	// shownTarget caps how much of a long path or service name is shown.
-	shownTarget = 200
-	// keptDenials caps how many distinct denials a watch remembers.
-	keptDenials = 1000
+	shownTarget  = 200
+	keptDenials  = 1000
 )
 
 // denialMessage is the kernel's message for one denial, before the tag:
 // "Sandbox: cat(4242) deny(1) file-read-data /Users/me/.npmrc".
 var denialMessage = regexp.MustCompile(`^Sandbox: (.+)\(\d+\) deny\(\d+\) (\S+)(?: (.+))?$`)
 
-// denial is one operation the sandbox refused, keyed by what it refused.
 type denial struct {
 	operation, target string
 }
@@ -106,8 +102,8 @@ func (w *watch) start() {
 	}
 }
 
-// read records each denial the stream reports. The stream's first line says
-// which predicate it filters with, once it is ready.
+// The stream's first line says which predicate it filters with, once it is
+// ready.
 func (w *watch) read(output io.Reader, started chan<- struct{}) {
 	defer close(w.done)
 	lines := bufio.NewScanner(output)

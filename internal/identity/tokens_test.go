@@ -380,8 +380,7 @@ func TestATokenStaysValidWhenItsRunnerCannotBeForgotten(t *testing.T) {
 }
 
 // A token belongs to the user who was shown its secret, or to the owner of the
-// token they made it with. Disabling that user revokes their tokens, which
-// takes their runners out of the fleet, and leaves everyone else's alone.
+// token they made it with.
 func TestDisablingAUserRevokesTheTokensTheyOwn(t *testing.T) {
 	store, runners := openStoreWithRunners(t)
 	ctx := t.Context()
@@ -437,9 +436,6 @@ func TestDisablingAUserRevokesTheTokensTheyOwn(t *testing.T) {
 	}
 }
 
-// Only admins make tokens, so a person who is no longer one loses each token
-// they own that their new role could not hold: a runner token, or an operator
-// token that can do more than they now may.
 func TestDemotingAUserRevokesTheTokensTheirRoleCannotHold(t *testing.T) {
 	store, _ := openStoreWithRunners(t)
 	ctx := t.Context()

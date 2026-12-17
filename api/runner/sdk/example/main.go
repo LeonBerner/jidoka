@@ -57,7 +57,6 @@ func config(controlPlane, token, data string, slots int) sdk.Config {
 	}
 }
 
-// shell runs the steps of a run as shell commands.
 type shell struct{ data string }
 
 func (s shell) Execute(ctx context.Context, run runnerv1.RunRequest) runnerv1.Completion {

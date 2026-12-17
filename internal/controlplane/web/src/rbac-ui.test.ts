@@ -15,19 +15,16 @@ test("Viewer UI hides write/admin controls, skips the setup, and opens My accoun
     .on(c.IdentityService.method.listMySessions, () => ({ sessions: [c.browserSession({ id: "ses_1", userAgent: "Chrome", ipAddress: "127.0.0.1", createdAt: "2026-11-26T12:00:00Z", lastSeenAt: "2026-11-26T12:00:00Z", current: true })] }));
   await openApp("#/new");
 
-  // Viewer visiting #/new is redirected to #/jobs and sees no "New job" button.
   await eventually(() => expect(window.location.hash).toBe("#/jobs"));
   await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("Jobs"));
   expect(api.calls(c.SetupService.method.getSetup), "viewer must not ask for the setup").toHaveLength(0);
   expect(document.querySelector('a[href="#/new"]'), "viewer must not see New job or Start one link").toBe(null);
   expect(document.querySelector("[data-sidebar-user]")?.textContent || "").toMatch(/@obs/);
 
-  // Viewer visiting #/runners sees no Remove button on offline runner.
   await navigate("#/runners");
   await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("Runners"));
   expect(document.querySelector('button[aria-label="Remove old-runner"]'), "viewer must not see Remove runner").toBe(null);
 
-  // Viewer visiting #/settings lands on My account, the one tab a viewer has.
   await navigate("#/settings");
   await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("My account"));
   expect(queryAll("[data-settings-nav] a").map(a => a.getAttribute("href"))).toStrictEqual(["#/settings/account"]);
@@ -57,13 +54,11 @@ test("Admin Settings -> Team lists members, guards sole admin, and creates one-t
 
   await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("Team"));
   await eventually(() => expect(document.querySelector('tr[data-member="boss"]')).toBeTruthy());
-  // Sole admin role dropdown and Disable button are disabled.
   expect(query<HTMLSelectElement>('select[aria-label="Role for boss"]').disabled).toBe(true);
   expect(query<HTMLSelectElement>('select[aria-label="Role for dev"]').disabled).toBe(false);
   expect(query<HTMLButtonElement>('button[aria-label="Disable boss"]').disabled).toBe(true);
   expect(query<HTMLButtonElement>('button[aria-label="Disable dev"]').disabled).toBe(false);
 
-  // Create invite and check one-time fragment banner.
   await setValue(query<HTMLInputElement>("#invite-target-value"), "newdev");
   await click(query("[data-invite-form] button[type='submit']"));
   await eventually(() => expect(document.querySelector<HTMLInputElement>('[data-invite-link] input[aria-label="Invite link"]')?.value || "").toMatch(/#\/invite#minv_onetime/));
@@ -82,17 +77,14 @@ test("Member UI passes role through App to Day-1 empty states on Insights, Jobs,
     .on(c.SetupService.method.listRepositories, () => c.listRepositories());
   await openApp("#/insights");
 
-  // The Insights empty state lets a member start a job.
   await eventually(() => expect(document.querySelector("[data-slot=empty-state]")).toBeTruthy());
   expect(document.querySelector('[data-slot=empty-state] a[href="#/new"]'), "member sees New job CTA on empty Insights").toBeTruthy();
 
-  // Runners empty state hides admin-only Tokens link from member.
   await navigate("#/runners");
   await eventually(() => expect(document.querySelector('[data-slot="empty-state"]')).toBeTruthy());
   expect(document.querySelector('a[href="#/settings/tokens"]'), "member must not see admin-only Tokens link on Runners").toBe(null);
   expect(query('[data-slot="empty-state"]').textContent).toMatch(/Ask an admin/);
 
-  // New Job with 0 repos hides admin-only Projects link from member.
   await navigate("#/new");
   await eventually(() => expect(document.querySelector('[data-slot="empty-state"]')).toBeTruthy());
   expect(document.querySelector("form[data-new-job]")).toBe(null);

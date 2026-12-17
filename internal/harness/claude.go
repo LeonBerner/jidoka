@@ -36,8 +36,7 @@ func (Claude) Command(request Request) ([]string, string) {
 
 func (Claude) Format(r io.Reader, w io.Writer, cwd string) (*Usage, error) { return Format(r, w, cwd) }
 
-// Format copies Claude Code's stream-json output from r to w as readable
-// lines. cwd shortens file paths in actions.
+// cwd shortens file paths in actions.
 func Format(r io.Reader, w io.Writer, cwd string) (*Usage, error) {
 	return formatClaude(r, w, cwd, time.Now)
 }
@@ -209,8 +208,6 @@ func rateLimit(e event) []string {
 	return nil
 }
 
-// action names one tool call in a few words: the command it ran, the file it
-// touched or what it searched for.
 func action(b block, cwd string) string {
 	text := func(key string) string {
 		value, _ := b.Input[key].(string)
@@ -253,7 +250,7 @@ func action(b block, cwd string) string {
 	return "Use " + b.Name
 }
 
-// resultText reads a tool result, which is a string or a list of text blocks.
+// A tool result is a string or a list of text blocks.
 func resultText(raw json.RawMessage) string {
 	var text string
 	if json.Unmarshal(raw, &text) == nil {

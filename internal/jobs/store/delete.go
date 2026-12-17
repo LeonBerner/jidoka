@@ -6,8 +6,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
-// DeleteJob permanently removes a job and every row belonging to it or
-// its runs. It returns ErrNotFound when the job does not exist and
+// DeleteJob returns ErrNotFound when the job does not exist and
 // jobs.ErrStillWorking when the job is still working or has a queued or running
 // run.
 func (s *Store) DeleteJob(ctx context.Context, jobID string) error {

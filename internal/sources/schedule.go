@@ -27,9 +27,8 @@ const (
 	schedulerName    = "schedule"
 )
 
-// RunOverrides holds optional per-run overrides for Schedule.RunNow.
-// Empty fields fall back to the automation's saved configuration unless the
-// corresponding Override* flag is set to explicitly clear the saved value.
+// Empty fields fall back to the automation's saved configuration, unless the
+// corresponding Override* flag is set to clear the saved value.
 type RunOverrides struct {
 	Prompt             string
 	Repo               string
@@ -46,26 +45,21 @@ type RunOverrides struct {
 	OverrideVars       bool
 }
 
-// Schedule starts automation jobs when their cron schedules come due.
 type Schedule struct {
-	Store *jobstore.Store
-	// FactoryStore holds the automations created in the web app.
+	Store        *jobstore.Store
 	FactoryStore *factory.Store
 	// MayStart reports whether the user with that ID may start jobs now. An
-	// automation saved in the web app starts jobs on its schedule only while
-	// the user it acts for may.
-	MayStart func(ctx context.Context, userID string) (bool, error)
-	// Intake checks each job and starts it.
+	// automation saved in the web app starts jobs on its schedule only while the
+	// user it acts for may.
+	MayStart    func(ctx context.Context, userID string) (bool, error)
 	Intake      *Intake
 	Automations []factory.Automation
 	Log         io.Writer
-	// Interval is the time between checks.
-	Interval time.Duration
-	now      func() time.Time
-	mu       sync.RWMutex
+	Interval    time.Duration
+	now         func() time.Time
+	mu          sync.RWMutex
 }
 
-// SetAutomations replaces the file-based automations atomically.
 func (s *Schedule) SetAutomations(automations []factory.Automation) {
 	s.mu.Lock()
 	s.Automations = slices.Clone(automations)
@@ -78,8 +72,6 @@ func (s *Schedule) fileAutomations() []factory.Automation {
 	return slices.Clone(s.Automations)
 }
 
-// HasFileAutomation reports whether name belongs to a file-based automation in
-// factory/automations/*.md.
 func (s *Schedule) HasFileAutomation(name string) bool {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -158,7 +150,6 @@ func NewSchedule(store *jobstore.Store, factoryStore *factory.Store, mayStart fu
 	return &Schedule{Store: store, FactoryStore: factoryStore, MayStart: mayStart, Automations: automations, Log: log, Interval: scheduleInterval, now: time.Now}
 }
 
-// Run checks at once, then every interval until ctx ends.
 func (s *Schedule) Run(ctx context.Context) {
 	ticker := time.NewTicker(s.Interval)
 	defer ticker.Stop()
@@ -333,10 +324,9 @@ func (s *Schedule) create(ctx context.Context, automation factory.Automation, by
 	})
 }
 
-// RunNow starts an automation by hand. Non-empty fields in overrides apply to
-// this run only, which acts for actsFor, who by is. If its last job is still
-// active, it returns that job.
-// The bool reports whether this call created one.
+// Overrides apply to this run only, which acts for actsFor, who by is. If the
+// automation's last job is still active, RunNow returns that job. The bool
+// reports whether this call created one.
 func (s *Schedule) RunNow(ctx context.Context, name, by string, actsFor jobs.ActsFor, overrides RunOverrides) (jobstore.Job, bool, error) {
 	all, err := s.allAutomations(ctx)
 	if err != nil {
@@ -350,13 +340,11 @@ func (s *Schedule) RunNow(ctx context.Context, name, by string, actsFor jobs.Act
 	return jobstore.Job{}, false, jobstore.ErrNotFound
 }
 
-// LastJob is an automation's newest job and what Jidoka last said on it.
 type LastJob struct {
 	jobstore.Job
 	Outcome string `json:"outcome,omitempty"`
 }
 
-// AutomationStatus is one automation as the UI shows it.
 type AutomationStatus struct {
 	Name       string            `json:"name"`
 	Repo       string            `json:"repo"`
@@ -380,7 +368,6 @@ type AutomationStatus struct {
 	LastJob *LastJob `json:"last_job,omitempty"`
 }
 
-// Status lists each automation with its next due time and last job.
 func (s *Schedule) Status(ctx context.Context) ([]AutomationStatus, error) {
 	all, err := s.allAutomations(ctx)
 	if err != nil {

@@ -13,8 +13,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
-// pushWorkspace is a step's environment on a job's branch that adds body at
-// path, and returns the control directory and the remote.
 func pushWorkspace(t *testing.T, path, body string) (control, remote string) {
 	t.Helper()
 	root := t.TempDir()

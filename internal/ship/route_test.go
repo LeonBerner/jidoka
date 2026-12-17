@@ -15,7 +15,6 @@ import (
 	"github.com/LeonBerner/jidoka/skills"
 )
 
-// routeIn is a control directory whose route.json holds body.
 func routeIn(t *testing.T, body string) string {
 	t.Helper()
 	directory := t.TempDir()
@@ -25,8 +24,6 @@ func routeIn(t *testing.T, body string) string {
 	return directory
 }
 
-// unreadableRoute is a control directory whose route.json is a directory. The
-// error says so without saying where the control directory is.
 func unreadableRoute(t *testing.T) string {
 	t.Helper()
 	directory := t.TempDir()
@@ -36,7 +33,6 @@ func unreadableRoute(t *testing.T) string {
 	return directory
 }
 
-// jsonList is a JSON array of n copies of item.
 func jsonList(item string, n int) string {
 	return "[" + strings.TrimSuffix(strings.Repeat(item+",", n), ",") + "]"
 }
@@ -45,9 +41,7 @@ func TestReadRouteTakesOnlyAWellFormedRoute(t *testing.T) {
 	for _, test := range []struct {
 		name, body string
 		want       Route
-		// wantErr is part of the error that says what is wrong, or "" for a
-		// valid route.
-		wantErr string
+		wantErr    string
 	}{
 		{
 			name: "full",
@@ -150,9 +144,8 @@ func TestAddRouteEndsTheBodyWithTheRoute(t *testing.T) {
 	}
 }
 
-// A check is a code span that CommonMark reads back as the check: its fence is
-// one backtick longer than the longest run inside it, with a space inside the
-// fence when the check starts or ends with a backtick.
+// CommonMark needs a fence one backtick longer than the longest run inside it,
+// with a space inside the fence when the check starts or ends with a backtick.
 func TestAddRouteKeepsBackticksInACheck(t *testing.T) {
 	control := routeIn(t, `{"playbook":"feature","reason":"r","checks":["echo `+"`date`"+`","a`+"``"+`b","`+"`"+`x"]}`)
 	want := "- **Checks:** `` echo `date` ``, ```a``b```, `` `x ``\n"
@@ -171,8 +164,6 @@ func TestAddRouteKeepsTheNoteOnAnInvalidRouteShort(t *testing.T) {
 	}
 }
 
-// A run reports its route with the titles a person reads, or why route.json
-// is not valid in a few hundred characters, and never the screens.
 func TestReportRouteGivesTheRouteWithItsTitlesOrWhyItIsNotValid(t *testing.T) {
 	body := `{"playbook":"bug-fix","reason":" The handler  returned 500. ","principles":["fix-root-causes","show-the-check-fails"],` +
 		`"checks":["go test ./..."],"screens":[{"name":"Toast","light":"toast-light.png","dark":"toast-dark.png"}]}`
@@ -211,9 +202,6 @@ func TestRouteNamesMatchTheCoreSkill(t *testing.T) {
 	matchSkillFiles(t, "core/references/principles", principles)
 }
 
-// matchSkillFiles reports each name in names with no file in folder of the
-// skills, each file there that names does not hold, and each title that is
-// not the file's first-line heading.
 func matchSkillFiles[Name ~string](t *testing.T, folder string, names map[Name]string) {
 	t.Helper()
 	entries, err := fs.ReadDir(skills.Files, folder)

@@ -38,8 +38,6 @@ const factoryJobs = [
 const unary = [AgentService, AutomationService, IdentityService, InsightsService, JobService, PipelineService, RunnerService, RunService, SetupService, TeamService, TokenService]
   .flatMap(service => service.methods.filter((method): method is DescMethodUnary => method.methodKind === "unary"));
 
-// fromFixtures answers every call from the fixture scenario, as the browser
-// tests' server does.
 function fromFixtures(scenario = "factory") {
   const fixtures = loadScenario(scenario);
   const api = mockApi();
@@ -52,9 +50,8 @@ function fromFixtures(scenario = "factory") {
   return api;
 }
 
-// serve stands in for the control plane. The jobs are the factory's, and a
-// decision removes a job from the ones that wait, as the control plane does once
-// a gate is decided. Every other call is answered from the fixture scenario.
+// A decision removes a job from the ones that wait, as the control plane does once a
+// gate is decided.
 function serve(scenario = "factory") {
   const api = fromFixtures(scenario);
   // The error scenario fails the list on its own.
@@ -165,7 +162,6 @@ test("an inbox that fails to load says so and retries", async () => {
   await eventually(() => expect(inboxCalls(api).length > before).toBeTruthy());
 });
 
-// lamps reads a row's step lamps: each step's name and the state it is lit in.
 const lamps = (row: HTMLElement) => queryAll('[data-slot="step-lamp"]', row).map(lamp => [lamp.firstChild?.nextSibling?.textContent, lamp.dataset.andon]);
 
 test("Home heads its page with what needs me and what is on the line, and shows each job on the line with its steps as lamps", async () => {
@@ -285,7 +281,6 @@ test("a viewer's Home has no composer", async () => {
   expect(queryAll("button").some(button => button.textContent?.includes("Start job"))).toBe(false);
 });
 
-// palette opens the palette with Ctrl+K and returns its search field.
 async function palette() {
   await press(document.body, "k", { ctrlKey: true });
   const search = '[role="dialog"] input[role="combobox"]';

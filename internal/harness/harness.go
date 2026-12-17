@@ -41,8 +41,7 @@ type Usage struct {
 	CostUnknown bool `json:"cost_unknown,omitempty"`
 	// Model is the model the harness said it started with. It fills in the
 	// model of an agent that left the choice to its harness.
-	Model string `json:"-"`
-	// Agents are the agents the step ran, in order.
+	Model  string           `json:"-"`
 	Agents []runnerv1.Agent `json:"agents,omitempty"`
 
 	// What one agent reported, for addUsage to put on the step's last agent.
@@ -58,7 +57,6 @@ type Usage struct {
 	Unfinished []string `json:"-"`
 }
 
-// Request is one agent turn: the instructions, the task and the model.
 type Request struct {
 	// System is the agent's instructions: Jidoka's rules and the agent
 	// file's prompt.
@@ -69,7 +67,6 @@ type Request struct {
 	Model string
 }
 
-// Harness is one coding agent's command line.
 type Harness interface {
 	// Command is the agent's argv and what to send on its stdin.
 	Command(Request) (args []string, stdin string)
@@ -107,7 +104,6 @@ var specs = []Spec{
 	{Name: "pi", Title: "Pi", line: Pi{}},
 }
 
-// lookup returns the spec of the harness an agent file names.
 func lookup(name string) (Spec, bool) {
 	at := slices.IndexFunc(specs, func(spec Spec) bool { return spec.Name == name })
 	if at < 0 {
@@ -120,7 +116,6 @@ func lookup(name string) (Spec, bool) {
 // acp:<program>, which Factory.Needs lists and a runner offers.
 const acpPrefix = "acp:"
 
-// ACPHarness is the harness name of an acp agent that runs program.
 func ACPHarness(program string) string { return acpPrefix + program }
 
 // ACPProgram returns the program an acp agent's harness name names, and
@@ -162,7 +157,6 @@ func ValidateOverride(name string) error {
 	return nil
 }
 
-// title is the title of the harness an agent file names.
 func title(name string) string {
 	spec, _ := lookup(name)
 	return spec.Title
@@ -235,7 +229,6 @@ func firstLine(text string, limit int) string {
 	return line
 }
 
-// relative shortens a path inside cwd.
 func relative(cwd, file string) string {
 	if rel, err := filepath.Rel(cwd, file); err == nil && cwd != "" && !strings.HasPrefix(rel, "..") {
 		return rel
@@ -351,7 +344,6 @@ func writeUsage(path string, usage Usage) {
 	}
 }
 
-// Formatter turns an agent's output into readable lines.
 type Formatter func(r io.Reader, w io.Writer, cwd string) (*Usage, error)
 
 // Run starts command with stdin, formats its stdout onto stdout, and passes

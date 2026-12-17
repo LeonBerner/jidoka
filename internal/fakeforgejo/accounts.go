@@ -6,8 +6,7 @@ import (
 	"strings"
 )
 
-// AddAccount gives the server a person with login, whose ID is UserID(login),
-// and returns that ID.
+// AddAccount returns the account's ID, which is UserID(login).
 func (s *Server) AddAccount(login string) int64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -22,8 +21,7 @@ func (s *Server) RenameAccount(id int64, login string) {
 	s.Update(func() { s.accounts[id] = login })
 }
 
-// getAccount answers /users/{username} with the person who has the login now,
-// in any case, or the token's own account.
+// getAccount matches the login in any case.
 func (s *Server) getAccount(w http.ResponseWriter, r *http.Request) {
 	login := r.PathValue("username")
 	for id, has := range s.accounts {
@@ -39,8 +37,8 @@ func (s *Server) getAccount(w http.ResponseWriter, r *http.Request) {
 	writeError(w, http.StatusNotFound, "The target couldn't be found.")
 }
 
-// searchAccounts answers /users/search?uid= as Forgejo does: an envelope
-// holding the person with that ID, or no one.
+// Forgejo answers /users/search?uid= with an envelope holding the person with
+// that ID, or no one.
 func (s *Server) searchAccounts(w http.ResponseWriter, r *http.Request) {
 	id, _ := strconv.ParseInt(r.URL.Query().Get("uid"), 10, 64)
 	found := []map[string]any{}

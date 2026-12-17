@@ -35,19 +35,18 @@ import "./styles.css";
 // How often the fleet is asked for again while the app is open. Jobs are not polled, but for a queued one on screen: useLiveJobs hears when they change.
 const fleetPollMillis = 2000;
 
-// followRedirect moves an old address, such as #/setup, to where it lives now,
-// in place, so Back does not return to it. It returns the hash to show.
+// followRedirect moves an old address in place, so Back does not return to it, and
+// returns the hash to show.
 function followRedirect(role: UserRole): string {
   const moved = redirectFor(window.location.hash, role);
   if (moved) window.history.replaceState(null, "", moved);
   return window.location.hash;
 }
 
-// Workspace is the app for a person who is signed in: the shell, the page the
-// address names, and the palette. What the shell shows beside them, the fleet,
-// the inbox and the setup, is read here, so the nav count, Home's Needs you and
-// the palette's gates always agree. It ends with the session, so nothing a
-// person did there outlives their sign-out.
+// What the shell shows beside the page, the fleet, the inbox and the setup, is read
+// here, so the nav count, Home's Needs you and the palette's gates always agree.
+// Workspace ends with the session, so nothing a person did there outlives their
+// sign-out.
 function Workspace({ me }: { me: GetMeResponse }) {
   const signedOut = useEndSession();
   useLiveJobs();
@@ -139,7 +138,6 @@ function Workspace({ me }: { me: GetMeResponse }) {
   </AppShell>;
 }
 
-// App asks who is signed in, and shows the sign-in screen until a person is.
 function App() {
   const { checking, me, methods, proxyRefusal, error, retry } = useSession();
   if (checking) return <BootSkeleton />;
@@ -149,8 +147,7 @@ function App() {
 
 const Gallery = lazy(() => import("./gallery"));
 
-// Root shows the primitives gallery at its hidden address, and the app
-// everywhere else. The gallery needs no sign-in and loads only when asked for.
+// The gallery needs no sign-in and loads only when asked for.
 function Root() {
   const [gallery, setGallery] = useState(() => window.location.hash === galleryHash);
   useEffect(() => {

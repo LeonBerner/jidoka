@@ -12,18 +12,15 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// Insights measures the jobs and runs in two stores.
 type Insights struct {
 	jobs *jobstore.Store
 	runs *runstore.Store
 	now  func() time.Time
 }
 
-// New returns the insights of the jobs in jobs and their runs in runs.
 func New(jobs *jobstore.Store, runs *runstore.Store) *Insights {
 	return &Insights{jobs: jobs, runs: runs, now: time.Now}
 }
 
-// SetClock replaces the clock that decides which days are the last days. Tests
-// use it.
+// SetClock replaces the clock that decides which days are the last days.
 func (in *Insights) SetClock(now func() time.Time) { in.now = now }

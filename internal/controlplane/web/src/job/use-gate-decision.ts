@@ -1,11 +1,8 @@
 import { JobService } from "@/gen/jidoka/v1/jobs_pb";
 import { useWrite } from "../query";
 
-// useGateDecision approves or denies the gate a job waits at, with an optional
-// reason. The job page and the Inbox both decide through it, so they send the
-// same request, and each of them, and every other screen that shows the job,
-// reads it again once the decision is made. busy names the decision in flight.
-// A failure carries the server's own words.
+// Every screen that shows the job reads it again once the decision is made.
+// busy names the decision in flight.
 export function useGateDecision() {
   const approve = useWrite(JobService.method.approveGate);
   const deny = useWrite(JobService.method.denyGate);

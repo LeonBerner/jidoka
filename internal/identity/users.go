@@ -18,11 +18,9 @@ const (
 	UserRoleViewer = "viewer"
 )
 
-// ErrLastAdmin is returned when a role change or disable would leave zero active admins.
 var ErrLastAdmin = errors.New("cannot demote or disable the last active admin")
 
-// RoleToScope maps a human user role to Jidoka's operator scope. A role it does
-// not know gets ScopeNone, which allows nothing.
+// A role RoleToScope does not know gets ScopeNone, which allows nothing.
 func RoleToScope(role string) string {
 	switch role {
 	case UserRoleAdmin:
@@ -46,7 +44,6 @@ func mayHold(role, tokenRole, scope string) bool {
 	return tokenRole == RoleOperator && AllowsScope(RoleOperator, RoleToScope(role), scope)
 }
 
-// ScopeToUserRole maps an operator token scope to the equivalent RBAC role.
 func ScopeToUserRole(scope string) string {
 	switch scope {
 	case ScopeAll:
@@ -60,12 +57,10 @@ func ScopeToUserRole(scope string) string {
 	}
 }
 
-// ValidUserRole reports whether role is one of admin, member, or viewer.
 func ValidUserRole(role string) bool {
 	return role == UserRoleAdmin || role == UserRoleMember || role == UserRoleViewer
 }
 
-// User is a human team member authenticated via GitHub OAuth.
 type User struct {
 	ID   string `json:"id"`
 	Role string `json:"role"`
@@ -101,7 +96,7 @@ func (u User) MayStartJobs() bool {
 	return u.DisabledAt == nil && AllowsScope(RoleOperator, RoleToScope(u.Role), ScopeRun)
 }
 
-// userFrom reads a user's row, without their accounts.
+// userFrom leaves out the user's accounts.
 func userFrom(row sqlitedb.User) User {
 	return User{
 		ID:         row.ID,
@@ -116,8 +111,7 @@ func userFrom(row sqlitedb.User) User {
 	}
 }
 
-// ListUsers returns all team members ordered active first, then oldest first,
-// along with each member's accounts and most recent session activity timestamp.
+// ListUsers returns active users first, then the oldest first.
 func (s *Store) ListUsers(ctx context.Context) ([]User, error) {
 	rows, err := s.pool.ListUsers(ctx)
 	if err != nil {
@@ -141,7 +135,7 @@ func (s *Store) ListUsers(ctx context.Context) ([]User, error) {
 	return users, nil
 }
 
-// FindUserByIDOrLogin looks up a user by exact ID or case-insensitive GitHub handle.
+// FindUserByIDOrLogin matches an ID exactly and a GitHub login in any case.
 func (s *Store) FindUserByIDOrLogin(ctx context.Context, idOrLogin string) (User, error) {
 	key := strings.TrimPrefix(strings.TrimSpace(idOrLogin), "@")
 	if key == "" {
@@ -158,8 +152,6 @@ func (s *Store) FindUserByIDOrLogin(ctx context.Context, idOrLogin string) (User
 // so it names nobody.
 var ErrSeveralUsers = errors.New("more than one member has this email")
 
-// UserByAccount returns the member whose account on the forge at host has that
-// ID. It returns ErrNotFound when no one is linked to it.
 func (s *Store) UserByAccount(ctx context.Context, host, id string) (User, error) {
 	holder, err := s.pool.GetAccountHolder(ctx, sqlitedb.GetAccountHolderParams{Host: host, AccountID: id})
 	if err != nil {
@@ -215,11 +207,10 @@ func lowerEmail(address string) string {
 	return string(lowered)
 }
 
-// UpdateUser updates a team member's role and/or disabled status inside an
-// auth_state-serialized transaction. Enforces the last-admin invariant (409 /
-// ErrLastAdmin) and, when disabling, revokes all active sessions for that user,
-// the tokens they own and all pending invites for their GitHub account or
-// email in one tx.
+// UpdateUser runs in one transaction that holds auth_state. It returns
+// ErrLastAdmin rather than leave no active admin. Disabling a user revokes their
+// sessions, the tokens they own, and all pending invites for their GitHub account
+// or email.
 func (s *Store) UpdateUser(ctx context.Context, id string, role *string, disabled *bool) (User, error) {
 	if role == nil && disabled == nil {
 		return User{}, errors.New("specify role or disabled")
@@ -316,7 +307,6 @@ func (s *Store) UpdateUser(ctx context.Context, id string, role *string, disable
 	return updated, nil
 }
 
-// insertUser stores u and their accounts, created and updated at stamp.
 func insertUser(ctx context.Context, tx transaction, u User, stamp string) error {
 	err := tx.InsertUser(ctx, sqlitedb.InsertUserParams{
 		ID:        u.ID,

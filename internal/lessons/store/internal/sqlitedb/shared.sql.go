@@ -243,7 +243,6 @@ type PutEvidenceParams struct {
 	At       string
 }
 
-// Puts evidence in a lesson.
 func (q *Queries) PutEvidence(ctx context.Context, arg PutEvidenceParams) error {
 	_, err := q.db.ExecContext(ctx, putEvidence,
 		arg.ID,

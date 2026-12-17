@@ -16,10 +16,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
-// teamAPI serves jidoka.v1.TeamService.
 type teamAPI struct{ server *Server }
 
-// actor is who made a call, as the audit log and the invites name them.
 func actor(ctx context.Context) (id, name string) {
 	caller, _ := principalFromContext(ctx)
 	if caller.UserID != "" {
@@ -61,15 +59,13 @@ func accountMessages(accounts []identity.ForgeAccount) []*jidokav1.ForgeAccount 
 	return messages
 }
 
-// linkableHosts are the hosts of the configured forges other than GitHub,
-// whose accounts an admin links by hand: people sign in with their GitHub one.
+// GitHub is left out, since people sign in with their GitHub account and an
+// admin links only the others by hand.
 func linkableHosts(forges forge.Forges) []string {
 	hosts := slices.Sorted(maps.Keys(forges))
 	return slices.DeleteFunc(hosts, func(host string) bool { return host == identity.GitHubHost })
 }
 
-// linkableForge is the forge an admin links accounts on at host, or
-// INVALID_ARGUMENT when host is not one of linkableHosts.
 func linkableForge(forges forge.Forges, host string) (forge.Forge, error) {
 	if !slices.Contains(linkableHosts(forges), host) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("%q is not a forge whose accounts an admin links; members sign in with their GitHub account", host))

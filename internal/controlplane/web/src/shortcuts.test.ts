@@ -29,7 +29,6 @@ test("isNewJobShortcut matches bare n outside form fields, contentEditable, and 
   expect(dispatchOn(document.body)).toBe(true);
   expect(dispatchOn(query("#btn"))).toBe(true);
 
-  // Modifiers and non-n keys must not trigger.
   expect(dispatchOn(document.body, { ctrlKey: true })).toBe(false);
   expect(dispatchOn(document.body, { metaKey: true })).toBe(false);
   expect(dispatchOn(document.body, { altKey: true })).toBe(false);
@@ -39,12 +38,10 @@ test("isNewJobShortcut matches bare n outside form fields, contentEditable, and 
   expect(dispatchOn(document.body, { repeat: true })).toBe(false);
   expect(dispatchOn(document.body, { isComposing: true })).toBe(false);
 
-  // Already-prevented events must not trigger.
   const prevented = keyEvent();
   prevented.preventDefault();
   expect(isNewJobShortcut(prevented, document)).toBe(false);
 
-  // Form fields and contentEditable must be ignored (both as target and as activeElement).
   for (const id of ["inp", "ta", "sel", "ce", "ce-child", "ce-empty"]) {
     const el = query(`#${id}`);
     expect(isEditableTarget(el), `${id} should be editable`).toBe(true);
@@ -53,13 +50,11 @@ test("isNewJobShortcut matches bare n outside form fields, contentEditable, and 
   expect(isEditableTarget(query("#ce-false"))).toBe(false);
   expect(dispatchOn(query("#ce-false"))).toBe(true);
 
-  // Active element focus guard even if event is dispatched on body/window.
   query("#inp").focus();
   expect(dispatchOn(document.body), "focused input blocks window-level n").toBe(false);
   query("#inp").blur();
   expect(dispatchOn(document.body)).toBe(true);
 
-  // Open dialogs/modals block the shortcut; closed or hidden dialogs do not.
   expect(hasOpenDialog(document)).toBe(false);
   const closedDialog = document.createElement("dialog");
   document.body.appendChild(closedDialog);
@@ -99,13 +94,11 @@ test("global n shortcut navigates to #/new outside inputs/modals and ignores inp
 
   await eventually(() => expect(query("h1").textContent).toBe("Jobs"));
 
-  // Pressing n with modifiers does NOT navigate.
   for (const mod of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }]) {
     await press(document.body, "n", mod);
     expect(window.location.hash).toBe("#/jobs");
   }
 
-  // Pressing n inside an <input> (search filter on Jobs page) does NOT navigate.
   const searchInput = document.querySelector("input");
   if (searchInput) {
     await focus(searchInput);
@@ -114,7 +107,6 @@ test("global n shortcut navigates to #/new outside inputs/modals and ignores inp
     searchInput.blur();
   }
 
-  // Pressing n inside a <textarea> does NOT navigate.
   const ta = document.createElement("textarea");
   document.body.appendChild(ta);
   await focus(ta);
@@ -122,7 +114,6 @@ test("global n shortcut navigates to #/new outside inputs/modals and ignores inp
   expect(window.location.hash).toBe("#/jobs");
   ta.remove();
 
-  // Pressing n while a modal/dialog is open (e.g. Automations New automation modal) does NOT navigate.
   window.location.hash = "#/automations";
   await eventually(() => expect(query("h1").textContent).toBe("Automations"));
   await click(buttonNamed("New automation"));
@@ -132,7 +123,6 @@ test("global n shortcut navigates to #/new outside inputs/modals and ignores inp
   await click(query('[role="dialog"] button[aria-label="Close"]'));
   await eventually(() => expect(document.querySelector('[role="dialog"]')).toBe(null));
 
-  // Pressing bare n outside inputs/modals navigates to #/new and renders New job.
   await press(document.body, "n");
   await eventually(() => expect(window.location.hash).toBe("#/new"));
   await eventually(() => expect(query("h1").textContent).toBe("New job"));

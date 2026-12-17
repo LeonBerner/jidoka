@@ -2,12 +2,10 @@ import type { ComponentProps, ReactNode } from "react";
 import { andon, type AndonState } from "@/components/ui/status";
 import { cn } from "@/lib/utils";
 
-// Banner is a notice about the whole screen, on the tint of the state it
-// reports: a title that says what is wrong, then what to do. It is for the
-// line stopping (attention: a person must act), never for news. A failed load
-// is an ErrorBanner. Its role is status, so a screen reader hears it once
-// when it appears without losing its place. Its words take the width the
-// action leaves, so a field in them can fill the banner.
+// A banner is for the line stopping (attention: a person must act), never for
+// news. A failed load is an ErrorBanner. Its role is status, so a screen reader
+// hears it once when it appears without losing its place. Its words take the
+// width the action leaves, so a field in them can fill the banner.
 export function Banner({ state = "attention", title, action, className, children, ...props }: Omit<ComponentProps<"div">, "title"> & {
   state?: AndonState;
   title: string;

@@ -6,11 +6,9 @@ import { errorText, useWrite } from "../query";
 import { jobHref } from "../routes";
 import type { RunOptions } from "./use-run-options";
 
-// useJobDraft holds a job a person is about to start, from the New job form or
-// Home's composer: its repository, pipeline, inputs, harness, model and prompt,
-// and the CreateJob request that starts it. Given fields, as from Start one
-// like this, it opens with them. A field it cannot start without says so once
-// check or start has been tried.
+// The New job form and Home's composer share this draft. Given fields, as from
+// Start one like this, it opens with them. A field it cannot start without says
+// so once check or start has been tried.
 export function useJobDraft(options: RunOptions, fields?: DraftFields) {
   const [opened] = useState(() => formStart(options, fields));
   const [pipeline, setPipeline] = useState(opened.pipeline);
@@ -44,15 +42,15 @@ export function useJobDraft(options: RunOptions, fields?: DraftFields) {
     if (next !== harness) setModel("");
   }
 
-  // check shows what the draft cannot start without, and returns the first of
-  // it, as a key of fieldErrors, or "" when it can start.
+  // check returns the first field the draft cannot start without, as a key of
+  // fieldErrors, or "" when it can start.
   function check(): string {
     setChecked(true);
     return canStart({ pipeline, repo, prompt, inputs, pipelineInputs: declaredInputs }) ? "" : Object.keys(errors)[0] ?? "";
   }
 
-  // start starts the job and opens it. It returns the first field to fix when
-  // the draft cannot start, and "" otherwise.
+  // start returns the first field to fix when the draft cannot start, and ""
+  // otherwise.
   async function start(): Promise<string> {
     if (pending) return "";
     const fix = check();
@@ -89,5 +87,4 @@ export function useJobDraft(options: RunOptions, fields?: DraftFields) {
   };
 }
 
-// JobDraft is what useJobDraft hands a form.
 export type JobDraft = ReturnType<typeof useJobDraft>;

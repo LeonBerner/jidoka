@@ -24,8 +24,6 @@ function DoingNow({ job, doing, now }: { job: Job; doing: Doing; now: number }) 
   </span>;
 }
 
-// LineJob is a job a runner holds or waits for: what it is doing now, and its
-// steps as lamps, each named.
 function LineJob({ row, now }: { row: LineRow; now: number }) {
   const { job, state, doing, lamps, loading } = row;
   const andon = jobAndon(state, job);
@@ -44,7 +42,6 @@ function LineJob({ row, now }: { row: LineRow; now: number }) {
   </div>;
 }
 
-// OnTheLine is every job a runner holds, waits for CI, or waits for a runner.
 export function OnTheLine({ section, loaded, now }: { section: Section<LineRow>; loaded: boolean; now: number }) {
   const more = section.total - section.rows.length;
   return <HomeSection id="home-on-the-line" title="On the line" count={loaded ? section.total : undefined} action={<TextLink href="#/jobs">All jobs</TextLink>}>
@@ -57,8 +54,6 @@ export function OnTheLine({ section, loaded, now }: { section: Section<LineRow>;
   </HomeSection>;
 }
 
-// ShippedJob is a job that ended well today: how long it ran, what it cost,
-// and its pull request.
 function ShippedJob({ row, now }: { row: ShippedRow; now: number }) {
   const { job, at, elapsed: ran, spend, loading } = row;
   const merged = job.pullRequest?.state === PullRequestState.MERGED;
@@ -74,7 +69,6 @@ function ShippedJob({ row, now }: { row: ShippedRow; now: number }) {
   </div>;
 }
 
-// ShippedToday is every job that ended well today, merged or done.
 export function ShippedToday({ section, loaded, now }: { section: Section<ShippedRow>; loaded: boolean; now: number }) {
   const more = section.total - section.rows.length;
   return <HomeSection id="home-shipped-today" title="Shipped today" count={loaded ? section.total : undefined}>

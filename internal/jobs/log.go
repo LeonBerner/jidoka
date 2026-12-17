@@ -8,8 +8,6 @@ import (
 // Actor is who an event is logged to when it has no person: Jidoka itself.
 const Actor = "jidoka"
 
-// logged is the event Decide writes to the job's log for event, which took job to
-// next with effects.
 // The body records what the job's columns overwrite, so the history of a gate, a merge
 // gate or a pull request survives the next change.
 func logged(job, next Job, event Event, effects []Effect) Append {
@@ -102,8 +100,6 @@ func logged(job, next Job, event Event, effects []Effect) Append {
 	return Append{Actor: actor, Body: body}
 }
 
-// ranAgain is the body of a person running job again, and the finished pull
-// request it lets go of.
 func ranAgain(job Job, move eventsv1.Move, touch Touch, fromStep string) eventsv1.RunAgain {
 	again := eventsv1.RunAgain{Move: move, Touch: string(touch), FromStep: fromStep}
 	if finishedPR(job) {
@@ -112,7 +108,6 @@ func ranAgain(job Job, move eventsv1.Move, touch Touch, fromStep string) eventsv
 	return again
 }
 
-// gateOf is the job's gate, or an empty one.
 func gateOf(job Job) Gate {
 	if job.Gate == nil {
 		return Gate{}

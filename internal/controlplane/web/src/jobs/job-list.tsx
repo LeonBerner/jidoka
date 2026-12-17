@@ -14,8 +14,7 @@ import { SourceIcon } from "../source-mark";
 import type { StepView } from "../step-log";
 import type { Group } from "./list";
 
-// Lamps are a live job's steps, one unlabelled lamp each, read out as one
-// sentence.
+// The lamps are read out as one sentence.
 function Lamps({ steps }: { steps: StepView[] }) {
   const said = steps.map(step => `${step.name} ${(stepWords[step.state] || step.state).toLowerCase()}`).join(", ");
   return <span data-job-lamps role="img" aria-label={`Steps: ${said}`} className="flex items-center gap-1">
@@ -42,11 +41,8 @@ type RowProps = {
   onOpen: (event: MouseEvent<HTMLAnchorElement>, id: string) => void;
 };
 
-// JobRow is one job: its state, its title over its ID, project, pipeline and
-// source, then the merge gate's risk, its pull request, a live job's step
-// lamps and when it last changed. The title links to the job and covers the
-// row; the pull request is a link of its own above it. In a narrow list a row
-// keeps its state, title and age.
+// The title links to the job and covers the row; the pull request is a link of
+// its own above it. In a narrow list a row keeps its state, title and age.
 function JobRow({ job, selected, chosen, steps, now, onOpen }: RowProps) {
   const state = jobState(job);
   const andon = jobAndon(state, job);
@@ -94,8 +90,6 @@ type JobListProps = {
   onOpen: RowProps["onOpen"];
 };
 
-// JobList is the jobs in their groups, each under a heading that names it and
-// counts its jobs.
 export function JobList({ groups, selected, chosen, steps, now, onOpen }: JobListProps) {
   return <div data-job-list>
     {groups.map(group => <section key={group.id} data-job-group={group.id} aria-labelledby={`jobs-${group.id}`}>

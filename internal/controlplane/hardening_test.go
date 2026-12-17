@@ -85,7 +85,8 @@ func TestCanonicalHostAndLoopbackProxyHost(t *testing.T) {
 	fakegh.Install(t, testConfig().GitHub.Handle)
 	stores := openTestStores(t)
 
-	// 1. Loopback listener behind local Caddy/nginx proxy: allows BOTH loopback and public_url host.
+	// A loopback listener behind a local proxy such as Caddy or nginx allows both
+	// the loopback host and public_url's.
 	cfg := testConfig()
 	cfg.Server.Listen = "127.0.0.1:7331"
 	cfg.Server.PublicURL = "https://jidoka.example.com"
@@ -105,8 +106,6 @@ func TestCanonicalHostAndLoopbackProxyHost(t *testing.T) {
 		t.Fatalf("evil host on loopback proxy = %d, want 421", rec.Code)
 	}
 
-	// 2. Non-loopback listener with public_url: redirects another host's name on GET /,
-	// rejects it on /api/v1/* and /auth/github/callback, exempts /healthz.
 	cfg.Server.Listen = "0.0.0.0:8080"
 	srv2, err := New(cfg, stores, testFactory(), "v1.2.3", io.Discard)
 	if err != nil {
@@ -156,7 +155,6 @@ func TestCSRFProtectionBlocksCrossOriginAndAllowsBearer(t *testing.T) {
 		return request
 	}
 
-	// 1. Sec-Fetch-Site: cross-site on a cookie mutation is refused.
 	request := post("/api/jidoka.v1.IdentityService/SignOut", `{}`)
 	request.AddCookie(cookie)
 	request.Header.Set("Sec-Fetch-Site", "cross-site")
@@ -164,14 +162,14 @@ func TestCSRFProtectionBlocksCrossOriginAndAllowsBearer(t *testing.T) {
 		t.Fatalf("cross-site cookie mutation = %d, want 403", got)
 	}
 
-	// 2. Origin: null on SignIn (login CSRF) is refused.
+	// A null Origin on SignIn is how a login CSRF looks.
 	request = post("/api/jidoka.v1.IdentityService/SignIn", `{"token":"`+f.token+`"}`)
 	request.Header.Set("Origin", "null")
 	if got := do(request); got != http.StatusForbidden {
 		t.Fatalf("Origin: null login = %d, want 403", got)
 	}
 
-	// 3. A cross-origin Origin header on a cookie call, with no Sec-Fetch-Site, is refused.
+	// With no Sec-Fetch-Site, the Origin header alone decides.
 	request = post(createToken, newToken)
 	request.AddCookie(cookie)
 	request.Header.Set("Origin", "https://evil.example")
@@ -182,7 +180,6 @@ func TestCSRFProtectionBlocksCrossOriginAndAllowsBearer(t *testing.T) {
 		t.Fatalf("the refused call made a token: %v, err = %v", tokens, err)
 	}
 
-	// 4. A form content type on a cookie call is refused.
 	request = post(createToken, newToken)
 	request.AddCookie(cookie)
 	request.Header.Set("Content-Type", "text/plain")
@@ -190,7 +187,8 @@ func TestCSRFProtectionBlocksCrossOriginAndAllowsBearer(t *testing.T) {
 		t.Fatalf("text/plain cookie POST = %d, want 415", got)
 	}
 
-	// 5. Authorization: Bearer bypasses CSRF, and an invalid Bearer does NOT fall back to the cookie.
+	// A Bearer token bypasses the CSRF check, and an invalid one does not fall
+	// back to the cookie.
 	request = post(createToken, `{"name":"ci-bot","role":"TOKEN_ROLE_OPERATOR","scope":"TOKEN_SCOPE_READ"}`)
 	request.Header.Set("Authorization", "Bearer "+f.token)
 	request.Header.Set("Origin", "https://evil.example")
@@ -208,8 +206,6 @@ func TestCSRFProtectionBlocksCrossOriginAndAllowsBearer(t *testing.T) {
 	}
 }
 
-// The runner protocol answers only a token in the Authorization header: no
-// token, a wrong one or a browser's session is not a runner.
 func TestRunnerRoutesNeedATokenAndIgnoreSessionCookies(t *testing.T) {
 	f := newFixture(t)
 	cookie := f.signInCookie(t, f.token)
@@ -276,7 +272,6 @@ func TestRoleAllRejectedOnPublicDeploymentsWithWarning(t *testing.T) {
 	if code := call(http.MethodPost, "/api/jidoka.v1.IdentityService/SignIn", "", `{"token":"`+legacyToken+`"}`); code != http.StatusForbidden {
 		t.Fatalf("legacy signIn = %d, want 403", code)
 	}
-	// Typed tokens continue to work cleanly.
 	if code := call(http.MethodGet, listJobsPath, opToken, ""); code != http.StatusOK {
 		t.Fatalf("typed operator = %d, want 200", code)
 	}
@@ -293,7 +288,6 @@ func TestDisableTokenSigninBlocksSignIn(t *testing.T) {
 	if codeOf(err) != connect.CodePermissionDenied || cookie != nil {
 		t.Fatalf("disabled token sign-in = %v, want permission_denied", err)
 	}
-	// The sign-in page is told so, and leaves out the token method.
 	status, err := f.identityClient().GetAuthStatus(t.Context(), connect.NewRequest(&jidokav1.GetAuthStatusRequest{}))
 	if err != nil || slices.Contains(status.Msg.Methods, jidokav1.AuthMethod_AUTH_METHOD_TOKEN) {
 		t.Fatalf("status = %v, err = %v", status, err)
@@ -310,7 +304,6 @@ func TestSignOutAllowedForReadScopedToken(t *testing.T) {
 }
 
 func TestSignInIsLimitedByClientAddress(t *testing.T) {
-	// SignIn is resource_exhausted after the limit, with a Retry-After.
 	f := newFixture(t)
 	for i := 0; i < identity.DefaultSignInAttempts; i++ {
 		if _, _, err := f.signIn(t, "wrong"); codeOf(err) != connect.CodeUnauthenticated {
@@ -380,7 +373,6 @@ func TestReloadTreatsPublicURLTrustedProxiesAndAuthAsRestartOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Mutate public_url, the trusted proxies, and auth in config.yaml and reload.
 	updated := "server:\n  listen: 127.0.0.1:7331\n  factory: factory\n  public_url: https://jidoka.example.com\n  trusted_proxies: [10.0.0.2]\nauth:\n  disable_token_signin: true\n  github:\n    enabled: true\ngithub:\n  handle: jidoka-bot\n"
 	if err := os.WriteFile(cfgPath, []byte(updated), 0o600); err != nil {
 		t.Fatal(err)
@@ -404,12 +396,10 @@ func TestReloadTreatsPublicURLTrustedProxiesAndAuthAsRestartOnly(t *testing.T) {
 func TestAWildcardListenerNeedsPublicURLAndLogsNoDatabaseSecret(t *testing.T) {
 	cfg := testConfig()
 	cfg.Server.Listen = ":8080"
-	// With a PostgreSQL URL but empty public_url and allow_token_only_public=false, refuse startup.
 	cfg.Server.Database = "postgres://jidoka:secret@db.example.com:5432/jidoka?sslmode=require"
 	if _, err := New(cfg, Stores{}, testFactory(), "v1.0.0", io.Discard); err == nil || !strings.Contains(err.Error(), "server.public_url") {
 		t.Fatalf("expected empty public_url guardrail error, got: %v", err)
 	}
-	// With Postgres + explicit allow_token_only_public, startup succeeds and redacts DSN in logs.
 	cfg.Auth.AllowTokenOnlyPublic = true
 	var logs bytes.Buffer
 	if _, err := New(cfg, Stores{Workflows: databasetest.SQLitePath(t)}, testFactory(), "v1.0.0", &logs); err != nil {
@@ -464,10 +454,8 @@ func TestReloadTreatsNotifyWebhookAsRestartOnly(t *testing.T) {
 
 func TestGitHubSemBypassedOnCacheHitAndRespectsContext(t *testing.T) {
 	f := newFixture(t)
-	// Seed cache with an installed repo entry.
 	f.server.githubCache.setInstalled("owner/repo", f.server.currentTime().Add(githubCacheTTL), f.server.githubCache.generation())
 
-	// Saturate githubSem completely.
 	for range cap(f.server.githubSem) {
 		f.server.githubSem <- struct{}{}
 	}
@@ -477,12 +465,11 @@ func TestGitHubSemBypassedOnCacheHitAndRespectsContext(t *testing.T) {
 		}
 	}()
 
-	// Cache hit must succeed immediately even when githubSem is saturated.
 	if err := f.server.appInstalled(t.Context(), nil, "owner/repo", false); err != nil {
 		t.Fatalf("cached appInstalled blocked or failed: %v", err)
 	}
 
-	// Cache miss (refresh=true) must wait on githubSem and bail immediately on ctx cancellation.
+	// A refresh skips the cache, so it waits on githubSem until ctx ends.
 	ctx, cancel := context.WithTimeout(t.Context(), 40*time.Millisecond)
 	defer cancel()
 	if err := f.server.appInstalled(ctx, nil, "owner/repo", true); !errors.Is(err, context.DeadlineExceeded) {

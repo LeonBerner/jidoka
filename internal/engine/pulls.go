@@ -115,7 +115,6 @@ const (
 	maxPRBackoff      = 5 * time.Minute
 )
 
-// prInterval is the time between two looks at an open pull request.
 func (e *Engine) prInterval() time.Duration {
 	if e.PRInterval <= 0 {
 		return defaultPRInterval
@@ -369,7 +368,7 @@ func (e *Engine) closeEvalPR(ctx context.Context, job jobstore.Job, pr forge.PR)
 	return host.Close(ctx, repo, pr.Number)
 }
 
-// lookUpPR finds the pull request on a job's branch, or nil when it has none.
+// lookUpPR returns nil when the job's branch has no pull request.
 func (e *Engine) lookUpPR(ctx context.Context, job jobstore.Job) (*forge.PR, error) {
 	host, repo, err := e.forges().Resolve(job.Repo)
 	if err != nil {
@@ -378,8 +377,7 @@ func (e *Engine) lookUpPR(ctx context.Context, job jobstore.Job) (*forge.PR, err
 	return host.FindPR(ctx, repo, job.Branch())
 }
 
-// humanReviews counts the reviews people submitted on a pull request up to
-// until (when non-zero). Bots' reviews and post-merge reviews are left out.
+// humanReviews counts reviews up to until, when it is not zero. Bots' reviews are left out.
 func (e *Engine) humanReviews(ctx context.Context, repository string, number int, until time.Time) (jobs.Reviews, error) {
 	host, repo, err := e.forges().Resolve(repository)
 	if err != nil {
@@ -451,8 +449,7 @@ func stewardSummary(number, attempt, maxRetries int, baseBranch string, s *ship.
 	}
 }
 
-// stewardPrompt asks a rerun to bring a pull request back to green. fallbackURL
-// links the pull request when the look did not report its URL.
+// fallbackURL links the pull request when the look did not report its URL.
 func stewardPrompt(fallbackURL string, number, attempt, maxRetries int, baseBranch string, s *ship.Steward) string {
 	prURL := s.PRURL
 	if prURL == "" {

@@ -11,8 +11,6 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
-// A saved automation starts jobs on its schedule only while the person who
-// saved it may start jobs.
 func TestASavedAutomationPausesWhileItsCreatorCannotStartJobs(t *testing.T) {
 	f := newFixture(t)
 	ctx := t.Context()

@@ -2,9 +2,8 @@ import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 
-// NoRepositories stands in for the form when no repository is connected, since
-// a job needs one to work on. An admin goes straight to Projects to connect
-// one; anyone else is told who can.
+// An admin goes straight to Projects to connect a repository; anyone else is
+// told who can.
 export function NoRepositories({ isAdmin }: { isAdmin: boolean }) {
   return <EmptyState
     className="max-w-(--size-form)"

@@ -8,12 +8,11 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
-// Rerun starts a job's pipeline again from the first step, on the same branch.
-// It works on any job with nothing running: done, failed, cancelled, or with
-// its pull request open. A cancelled run that has not stopped yet still counts
-// as running. The request is logged as a comment from by, so the
-// next run sees it and the lost-runner count starts again. The job acts for
-// actsFor, who by is, from then on; empty leaves who it acts for as it is.
+// Rerun works on any job with nothing running: done, failed, cancelled, or
+// with its pull request open. A cancelled run that has not stopped yet still
+// counts as running. The request is logged as a comment from by, so the next
+// run sees it. The job acts for actsFor, who by is, from then on; empty leaves
+// who it acts for as it is.
 func (s *Store) Rerun(ctx context.Context, jobID, by string, actsFor jobs.ActsFor) (Job, error) {
 	return s.runAgain(ctx, jobID, jobs.RunAgain{By: by, ActsFor: actsFor, Touch: jobs.TouchRerun, Comments: []jobs.Comment{{Body: "Run the job again."}}})
 }

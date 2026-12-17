@@ -69,19 +69,16 @@ type Host interface {
 	// created after until. It fails with tracker.ErrTooManyReplies when there
 	// are more than it reads.
 	Comments(ctx context.Context, repo forge.RepoRef, since, until time.Time) ([]Comment, error)
-	// Issue reads an issue.
 	Issue(ctx context.Context, repo forge.RepoRef, number int) (Issue, error)
 	// SetOpen opens an issue, or closes it as completed, and returns it as it
 	// is then.
 	SetOpen(ctx context.Context, repo forge.RepoRef, number int, open bool) (Issue, error)
-	// SetStatus sets an issue's status and returns the issue as it is then. A
-	// host whose issues have no status does nothing and returns none.
+	// SetStatus returns the issue as it is then. A host whose issues have no
+	// status does nothing and returns none.
 	SetStatus(ctx context.Context, repo forge.RepoRef, number int, status Status) (Issue, error)
-	// AddLabels puts labels on an issue.
 	AddLabels(ctx context.Context, repo forge.RepoRef, number int, labels []string) error
-	// RemoveLabel takes a label off an issue. A label not on it is no error.
+	// A label not on the issue is no error.
 	RemoveLabel(ctx context.Context, repo forge.RepoRef, number int, label string) error
-	// Comment posts body on an issue.
 	Comment(ctx context.Context, repo forge.RepoRef, number int, body string) error
 	// Assign adds login to an issue's assignees, which are assignees now, and
 	// returns the assignees the host kept. A host may drop an account it
@@ -89,27 +86,24 @@ type Host interface {
 	Assign(ctx context.Context, repo forge.RepoRef, number int, assignees []string, login string) ([]string, error)
 }
 
-// Issue is an issue as its host reports it.
 type Issue struct {
 	Number int
 	Title  string
 	Body   string
-	// URL links to the issue on the host's web pages.
-	URL  string
-	Open bool
+	URL    string
+	Open   bool
 	// PR is set for a pull request, which a host may list among its issues.
 	PR     bool
 	Labels []Label
 	// Author is who opened the issue.
 	Author tracker.User
-	// Assignees are the logins the issue is assigned to.
+	// Assignees are logins.
 	Assignees []string
-	// Status is the issue's status, or empty on a host with none.
+	// Status is empty on a host with none.
 	Status    Status
 	UpdatedAt time.Time
 }
 
-// Label is a label on an issue.
 type Label struct {
 	Name string
 	// Key is how the host's label events name the label: its ID, or its name
@@ -117,22 +111,17 @@ type Label struct {
 	Key string
 }
 
-// LabelEvent is a label put on or taken off an issue.
 type LabelEvent struct {
 	Key string
-	// On is whether the label went on.
-	On bool
+	On  bool
 	// By is who did it. It is nobody when the account is gone.
 	By tracker.User
 	At time.Time
 }
 
-// Comment is a comment on an issue.
 type Comment struct {
-	// ID is the host's ID for the comment.
 	ID string
-	// IssueURL links to the issue the comment is on. It ends in
-	// /issues/<number>.
+	// IssueURL ends in /issues/<number>.
 	IssueURL string
 	// Author is who wrote it. It is nobody when the account is gone.
 	Author    tracker.User
@@ -146,10 +135,9 @@ type Options struct {
 	// Name is the tracker's job source, such as github.
 	Name string
 	// Server is the host the repositories are on, such as github.com.
-	Server string
-	// Connect says how to connect a repository Jidoka does not route to.
+	Server  string
 	Connect string
-	// Repositories are the repositories watched, on Server.
+	// Repositories are on Server.
 	Repositories []string
 	// Label is the trigger label: putting it on an issue hands the issue to
 	// Jidoka.
@@ -176,8 +164,7 @@ type Tracker struct {
 
 var _ tracker.Tracker = (*Tracker)(nil)
 
-// New returns the tracker of host's issues. It fails when a repository is not
-// on options.Server.
+// New fails when a repository is not on options.Server.
 func New(host Host, options Options) (*Tracker, error) {
 	t := &Tracker{host: host, options: options}
 	for _, name := range options.Repositories {
@@ -202,15 +189,12 @@ func (t *Tracker) Scope() string {
 	return t.options.Server
 }
 
-// Unrouted says how to connect the issue's repository.
 func (t *Tracker) Unrouted(reason string) string {
 	return "Jidoka cannot start a job for this issue: " + reason + ".\n\n" + t.options.Connect
 }
 
-// Assignments lists the open issues carrying the trigger label and updated
-// after since, oldest first, with who last put each label on and whether the
-// issue's text changed since the trigger label went on. Who put a label on is
-// nobody whenever it is not certain.
+// Assignments also says whether an issue's text changed since the trigger label
+// went on. Who put a label on is nobody whenever it is not certain.
 func (t *Tracker) Assignments(ctx context.Context, since time.Time) ([]tracker.Assignment, error) {
 	var assignments []tracker.Assignment
 	for _, repo := range t.repos {
@@ -298,7 +282,6 @@ func (t *Tracker) textSince(ctx context.Context, repo forge.RepoRef, issue Issue
 	return tracker.TextSame, nil
 }
 
-// labelled lists a repository's open issues that carry the trigger label.
 func (t *Tracker) labelled(ctx context.Context, repo forge.RepoRef, since time.Time) ([]Issue, error) {
 	found, err := t.host.Labelled(ctx, repo, t.options.Label, since)
 	if err != nil {
@@ -341,9 +324,6 @@ func (t *Tracker) labelChanges(ctx context.Context, repo forge.RepoRef, number i
 	return changes, nil
 }
 
-// Start opens the issue, puts the trigger and in-progress labels on, assigns
-// Assignee, sets the status to In progress where the issue has one, and says
-// Jidoka is on it.
 func (t *Tracker) Start(ctx context.Context, reference, _ string) error {
 	repo, number, err := t.parse(reference)
 	if err != nil {
@@ -411,9 +391,7 @@ func (t *Tracker) log() io.Writer {
 	return t.options.Log
 }
 
-// Replies lists the comments people left on open issues carrying the trigger
-// label, created after since and, unless until is zero, no later than until,
-// oldest first. Jidoka's own comments carry its marker and are left out.
+// Jidoka's own comments carry its marker and are left out.
 func (t *Tracker) Replies(ctx context.Context, since, until time.Time) ([]tracker.Reply, error) {
 	var replies []tracker.Reply
 	for _, repo := range t.repos {
@@ -477,8 +455,6 @@ func (t *Tracker) comment(ctx context.Context, repo forge.RepoRef, number int, b
 	return t.host.Comment(ctx, repo, number, forge.Mark(body))
 }
 
-// Review sets the status to In review and comments, because Jidoka opened a
-// pull request for the issue.
 func (t *Tracker) Review(ctx context.Context, reference, comment, _ string) error {
 	repo, number, err := t.parse(reference)
 	if err != nil {
@@ -488,8 +464,7 @@ func (t *Tracker) Review(ctx context.Context, reference, comment, _ string) erro
 	return t.comment(ctx, repo, number, comment)
 }
 
-// Return hands the issue back with a comment, because the job ended with no
-// pull request. The trigger label stays, so a reply runs the job again.
+// The trigger label stays, so a reply runs the job again.
 func (t *Tracker) Return(ctx context.Context, reference, comment, _ string) error {
 	repo, number, err := t.parse(reference)
 	if err != nil {
@@ -501,8 +476,7 @@ func (t *Tracker) Return(ctx context.Context, reference, comment, _ string) erro
 	return t.comment(ctx, repo, number, comment)
 }
 
-// Fail hands the issue back and says why the job failed. The trigger label
-// stays, so a reply runs the job again.
+// The trigger label stays, so a reply runs the job again.
 func (t *Tracker) Fail(ctx context.Context, reference, reason, _ string) error {
 	repo, number, err := t.parse(reference)
 	if err != nil {
@@ -514,7 +488,6 @@ func (t *Tracker) Fail(ctx context.Context, reference, reason, _ string) error {
 	return t.comment(ctx, repo, number, "Jidoka's job failed: "+reason+"\n\nReply here to tell it what to change, and it will run again.")
 }
 
-// handBack takes the in-progress label off and sets the status back to Todo.
 func (t *Tracker) handBack(ctx context.Context, repo forge.RepoRef, number int) error {
 	if err := t.stopProgress(ctx, repo, number); err != nil {
 		return err
@@ -523,8 +496,7 @@ func (t *Tracker) handBack(ctx context.Context, repo forge.RepoRef, number int) 
 	return nil
 }
 
-// Finish takes Jidoka's labels off, closes the issue as completed and says
-// why. The assignee stays, to record who did the work.
+// The assignee stays, to record who did the work.
 func (t *Tracker) Finish(ctx context.Context, reference, _ string) error {
 	repo, number, err := t.parse(reference)
 	if err != nil {
@@ -553,8 +525,7 @@ func (t *Tracker) stopProgress(ctx context.Context, repo forge.RepoRef, number i
 	return t.host.RemoveLabel(ctx, repo, number, t.options.InProgressLabel)
 }
 
-// States reads whether each issue still carries the trigger label and is
-// still open. An issue the host no longer has is left out.
+// An issue the host no longer has is left out.
 func (t *Tracker) States(ctx context.Context, references []string) (map[string]tracker.IssueState, error) {
 	states := make(map[string]tracker.IssueState, len(references))
 	for _, reference := range references {
@@ -574,7 +545,6 @@ func (t *Tracker) States(ctx context.Context, references []string) (map[string]t
 	return states, nil
 }
 
-// repo parses a repository, which must be on Server.
 func (t *Tracker) repo(name string) (forge.RepoRef, error) {
 	repo, err := forge.ParseRepo(name)
 	if err != nil {
@@ -586,7 +556,6 @@ func (t *Tracker) repo(name string) (forge.RepoRef, error) {
 	return repo, nil
 }
 
-// parse reads an issue reference: a repository, #, and the issue's number.
 func (t *Tracker) parse(reference string) (forge.RepoRef, int, error) {
 	name, text, ok := strings.Cut(reference, "#")
 	number, err := strconv.Atoi(text)
@@ -601,8 +570,6 @@ func issueRef(repo forge.RepoRef, number int) string {
 	return repo.String() + "#" + strconv.Itoa(number)
 }
 
-// issueNumber reads the number from a link to an issue, which ends in
-// /issues/<number>.
 func issueNumber(link string) (int, bool) {
 	parsed, err := url.Parse(link)
 	if err != nil {

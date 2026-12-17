@@ -13,12 +13,11 @@ import (
 )
 
 const (
-	// SessionPrefix prefixes opaque random session cookie values.
 	SessionPrefix = "mses_"
 
-	// SessionIdleTTL is the sliding idle expiration for browser sessions.
+	// SessionIdleTTL starts again each time the session is used.
 	SessionIdleTTL = 7 * 24 * time.Hour
-	// SessionAbsoluteTTL is the hard lifetime cap for browser sessions.
+	// SessionAbsoluteTTL ends a session however much it is used.
 	SessionAbsoluteTTL    = 30 * 24 * time.Hour
 	sessionPruneRetention = 30 * 24 * time.Hour
 
@@ -26,7 +25,6 @@ const (
 	AuthMethodToken  = "token"
 )
 
-// Session is a browser session persisted in the sessions table.
 type Session struct {
 	ID            string     `json:"id"`
 	AuthMethod    string     `json:"auth_method"`
@@ -41,7 +39,6 @@ type Session struct {
 	RevokedAt     *time.Time `json:"revoked_at,omitempty"`
 }
 
-// SessionAuth is the resolved identity of an active browser session.
 type SessionAuth struct {
 	SessionID   string
 	AuthMethod  string
@@ -57,8 +54,7 @@ type SessionAuth struct {
 	AvatarURL   string
 }
 
-// CreateTokenSession creates a browser session backed by an existing operator token.
-// It returns the opaque cookie secret (mses_<64 hex>) once.
+// CreateTokenSession returns the cookie secret (mses_<64 hex>) once.
 func (s *Store) CreateTokenSession(ctx context.Context, tokenID, userAgent, ipAddress string) (string, Session, error) {
 	if strings.TrimSpace(tokenID) == "" {
 		return "", Session{}, errors.New("token ID is required")
@@ -66,8 +62,7 @@ func (s *Store) CreateTokenSession(ctx context.Context, tokenID, userAgent, ipAd
 	return s.createSession(ctx, Session{AuthMethod: AuthMethodToken, TokenID: tokenID}, userAgent, ipAddress)
 }
 
-// CreateUserSession creates a browser session backed by a human user account.
-// It returns the opaque cookie secret (mses_<64 hex>) once.
+// CreateUserSession returns the cookie secret (mses_<64 hex>) once.
 func (s *Store) CreateUserSession(ctx context.Context, userID, userAgent, ipAddress string) (string, Session, error) {
 	if strings.TrimSpace(userID) == "" {
 		return "", Session{}, errors.New("user ID is required")
@@ -75,8 +70,6 @@ func (s *Store) CreateUserSession(ctx context.Context, userID, userAgent, ipAddr
 	return s.createSession(ctx, Session{AuthMethod: AuthMethodGitHub, UserID: userID}, userAgent, ipAddress)
 }
 
-// createSession stores a session for the owner that session names, and returns
-// the cookie secret with the session.
 func (s *Store) createSession(ctx context.Context, session Session, userAgent, ipAddress string) (string, Session, error) {
 	idHex, err := randomHex(16)
 	if err != nil {
@@ -114,9 +107,9 @@ func (s *Store) createSession(ctx context.Context, session Session, userAgent, i
 	return secret, session, nil
 }
 
-// AuthenticateSession validates an opaque browser session cookie value, joins
-// the owning token or user to enforce live revocation/disabled status and
-// roles, and updates last_seen_at/idle_expires_at at most once per minute.
+// AuthenticateSession reads the owning token or user each time, so a revoked
+// token, a disabled user or a changed role takes effect at once. It updates
+// last_seen_at and idle_expires_at at most once per minute.
 func (s *Store) AuthenticateSession(ctx context.Context, secret string) (SessionAuth, error) {
 	if !strings.HasPrefix(secret, SessionPrefix) {
 		return SessionAuth{}, ErrNotFound
@@ -172,7 +165,6 @@ func (s *Store) AuthenticateSession(ctx context.Context, secret string) (Session
 	return auth, nil
 }
 
-// RevokeSession marks a single session revoked immediately.
 func (s *Store) RevokeSession(ctx context.Context, sessionID string) error {
 	revoked, err := s.pool.RevokeSession(ctx, sqlitedb.RevokeSessionParams{RevokedAt: orNull(database.Stamp(s.now())), ID: sessionID})
 	if err != nil {
@@ -184,8 +176,8 @@ func (s *Store) RevokeSession(ctx context.Context, sessionID string) error {
 	return nil
 }
 
-// RevokeSessionForOwner revokes sessionID only if it belongs to the specified
-// userID (for GitHub sessions) or tokenID (for token sessions).
+// RevokeSessionForOwner takes the userID for a GitHub session, or the tokenID for
+// a token session.
 func (s *Store) RevokeSessionForOwner(ctx context.Context, sessionID, userID, tokenID string) error {
 	var (
 		revoked int64
@@ -209,7 +201,6 @@ func (s *Store) RevokeSessionForOwner(ctx context.Context, sessionID, userID, to
 	return nil
 }
 
-// ListActiveSessionsForToken lists active unexpired sessions belonging to tokenID.
 func (s *Store) ListActiveSessionsForToken(ctx context.Context, tokenID string) ([]Session, error) {
 	rows, err := s.pool.ListLiveSessionsOfToken(ctx, sqlitedb.ListLiveSessionsOfTokenParams{TokenID: orNull(tokenID), Now: database.Stamp(s.now())})
 	if err != nil {
@@ -223,7 +214,6 @@ func (s *Store) ListActiveSessionsForToken(ctx context.Context, tokenID string) 
 	return sessions, nil
 }
 
-// ListActiveSessionsForUser lists active unexpired sessions belonging to userID.
 func (s *Store) ListActiveSessionsForUser(ctx context.Context, userID string) ([]Session, error) {
 	rows, err := s.pool.ListLiveSessionsOfUser(ctx, sqlitedb.ListLiveSessionsOfUserParams{UserID: orNull(userID), Now: database.Stamp(s.now())})
 	if err != nil {
@@ -269,8 +259,7 @@ func (s *Store) PruneExpiredAuth(ctx context.Context) error {
 	return s.pool.DeleteSessionsEndedBefore(ctx, orNull(oldStamp))
 }
 
-// deleteExpiredTokens removes the tokens whose expiry has passed, and their
-// sessions first, which refer to them.
+// A token's sessions refer to it, so they go first.
 func (s *Store) deleteExpiredTokens(ctx context.Context, now time.Time) error {
 	stamp := orNull(database.Stamp(now))
 	return s.inTx(ctx, func(tx transaction) error {

@@ -35,7 +35,6 @@ import { focusRing } from "@/lib/utils";
 import { active, click, drawFigures, eventually, found, markup, openApp, press, query, queryAll, render, unmount } from "./test-dom";
 import { scanned } from "./test-files";
 
-// Only .ts and .tsx files are primitives, and nothing else is in the folder.
 const primitiveSources = () => scanned(import.meta.glob<string>("./components/ui/*.{ts,tsx}", { query: "?raw", import: "default", eager: true }), "./components/ui/", "./components/ui/button.tsx", "./components/ui/status.ts")
   .map(([path, source]) => ({ name: basename(path), source }));
 

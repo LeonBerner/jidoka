@@ -32,8 +32,6 @@ func NewKubernetes(runnerConfig config.Runner) (*Kubernetes, error) {
 	return &Kubernetes{connector: connector, dataDirectory: runnerConfig.DataDirectory}, nil
 }
 
-// KeepsWarmWorkspaces reports whether the runner starts runs from warm
-// workspaces.
 func (k *Kubernetes) KeepsWarmWorkspaces() bool { return k.connector.Warm != nil }
 
 func (k *Kubernetes) Execute(ctx context.Context, request runnerv1.RunRequest) runner.RunResult {

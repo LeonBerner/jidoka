@@ -20,8 +20,7 @@ type Holdout struct {
 	// when the replayed job's pull request did not merge.
 	PullRequest int `json:"pull_request,omitempty"`
 	// Files are the held-out files the run put in place, in order.
-	Files []string `json:"files,omitempty"`
-	// Command is the command that ran with them.
+	Files   []string `json:"files,omitempty"`
 	Command []string `json:"command,omitempty"`
 	// ExitCode is the command's exit code, or -1 when it did not run to an
 	// end of its own, such as when it timed out.

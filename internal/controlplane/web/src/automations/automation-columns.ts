@@ -1,6 +1,5 @@
-// The columns of the automations table, and from which width each shows. The
-// list, its rows and its skeleton all read this, so they line up. Under a
-// tablet's width the table gives way to a stack of rows.
+// The list, its rows and its skeleton all read these columns, so they line up.
+// Under a tablet's width the table gives way to a stack of rows.
 type Column = { key: string; label: string; className: string; hiddenLabel?: boolean };
 
 export const columns: Column[] = [

@@ -12,7 +12,6 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
-// newIssueJob is a job a comment on issue 3 started.
 func newIssueJob(t *testing.T, e *Engine) jobstore.Job {
 	t.Helper()
 	return newJob(t, e, jobstore.NewJob{Source: "github", IssueNumber: 3, SourceKey: "github:comment:1"})
@@ -22,7 +21,6 @@ func withPR(e *Engine) {
 	fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) { return &forge.PR{Number: 42}, nil }
 }
 
-// prReady runs a job to pr_ready.
 func prReady(t *testing.T, e *Engine, job jobstore.Job) {
 	t.Helper()
 	request := assignRun(t, e)

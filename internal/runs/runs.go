@@ -8,7 +8,6 @@ import (
 	"fmt"
 )
 
-// State is where a run is in its lifecycle.
 type State string
 
 const (
@@ -31,10 +30,8 @@ const (
 	Interrupted State = "interrupted"
 )
 
-// States lists every state, in lifecycle order.
 var States = []State{Queued, Running, Waiting, Succeeded, Failed, Cancelled, TimedOut, Interrupted}
 
-// Active reports whether the run holds or waits for a runner.
 func (s State) Active() bool { return s == Queued || s == Running }
 
 // Reportable reports whether a runner may say a run ended in s.
@@ -46,7 +43,6 @@ func (s State) Reportable() bool {
 	return false
 }
 
-// Run is what Decide reads of a run.
 type Run struct {
 	State State
 	// CancelRequested is set once someone cancels a running run. It keeps the
@@ -55,24 +51,17 @@ type Run struct {
 	CancelRequested bool
 }
 
-// ShouldStop reports whether a running run's runner should stop it, given
-// whether its job is still working.
 func (r Run) ShouldStop(jobWorking bool) bool { return r.CancelRequested || !jobWorking }
 
-// Event is something that happens to a run.
 type Event interface{ String() string }
 
-// Claimed is a runner taking a queued run.
 type Claimed struct{}
 
-// LeaseLost is a running run's lease passing without a heartbeat.
 type LeaseLost struct{}
 
 // Cancel is a person cancelling the run's job.
 type Cancel struct{}
 
-// QueueTimedOut is the queue timeout of a queued run passing before any runner
-// claimed it.
 type QueueTimedOut struct{}
 
 // Ended is a runner saying the run ended in Reported. Turn says the run's job
@@ -93,10 +82,8 @@ func (e Ended) String() string {
 	return fmt.Sprintf("ended %s", e.Reported)
 }
 
-// ErrIllegal is what every illegal transition wraps.
 var ErrIllegal = errors.New("illegal run transition")
 
-// IllegalError is a run that cannot take an event in its state.
 type IllegalError struct {
 	From  State
 	Event Event
@@ -108,7 +95,6 @@ func (e *IllegalError) Error() string {
 
 func (e *IllegalError) Unwrap() error { return ErrIllegal }
 
-// Decide is the run state table: the run that run becomes after event.
 func Decide(run Run, event Event) (Run, error) {
 	illegal := &IllegalError{From: run.State, Event: event}
 	switch event := event.(type) {

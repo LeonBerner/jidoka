@@ -27,7 +27,6 @@ func shortTempDir(t *testing.T) string {
 	return resolved
 }
 
-// accepted reports whether anything connects to listener within a second.
 func accepted(listener net.Listener) bool {
 	result := make(chan bool, 1)
 	go func() {

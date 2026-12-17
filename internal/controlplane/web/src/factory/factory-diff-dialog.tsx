@@ -12,16 +12,12 @@ const kindWords: Record<FactoryFileChangeKind, string> = {
   [FactoryFileChangeKind.CHANGED]: "Changed",
 };
 
-// FileDiff is one file's diff from the live factory, in mono like a run's
-// patch, or why there is none to show.
 function FileDiff({ file }: { file: FactoryFileChange }) {
   if (file.tooLarge) return <p className="text-sm text-text-secondary">This diff is too large to show here. Compare the file in the factory directory.</p>;
   if (!file.diff) return <p className="text-sm text-text-secondary">The file is empty.</p>;
   return <CodeBlock tabIndex={0} aria-label={`Diff of ${file.path}`} className={cn("max-h-96", focusRing)}>{file.diff}</CodeBlock>;
 }
 
-// FactoryDiffDialog is every file of the factory directory that differs from
-// the live factory, each with what was done to it and its diff.
 export function FactoryDiffDialog({ files }: { files: FactoryFileChange[] }) {
   return <DialogContent title="Factory changes" description={factoryFilesLine(files.length)} className="max-w-(--size-form)" data-factory-diff>
     <div className="flex flex-col gap-6">

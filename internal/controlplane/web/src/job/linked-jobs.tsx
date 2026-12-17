@@ -11,8 +11,6 @@ import { jobHref } from "../routes";
 import { stepStateName } from "../step-log";
 import { jobAndon, stepAndon } from "./states";
 
-// LinkedJob is a job this one started: its state, pipeline and title, a lamp
-// for each of its steps, and the question its gate asks or what it said.
 function LinkedJob({ child, parentTitle }: { child: ChildJob; parentTitle: string }) {
   const state = childState(child);
   const { state: andon, label, icon } = jobAndon(state);
@@ -43,8 +41,6 @@ function LinkedJob({ child, parentTitle }: { child: ChildJob; parentTitle: strin
   </li>;
 }
 
-// LinkedJobs are the job that started this one and the jobs it started, under
-// its runs.
 export function LinkedJobs({ parentId, children, parentTitle }: { parentId: string; children: ChildJob[]; parentTitle: string }) {
   if (!parentId && !children.length) return null;
   return <section data-linked aria-labelledby="linked-jobs" className="flex min-w-0 flex-col gap-1">

@@ -12,7 +12,6 @@ import (
 	"strings"
 )
 
-// GitHubAPI is GitHub's REST API, where an invite's login is looked up.
 const GitHubAPI = "https://api.github.com"
 
 // GitHubAccount is a person on GitHub. The numeric ID never changes. The
@@ -23,10 +22,8 @@ type GitHubAccount struct {
 	Login string
 }
 
-// ErrNoGitHubAccount means GitHub has no account with the login.
 var ErrNoGitHubAccount = errors.New("GitHub has no account with that login")
 
-// FindGitHubAccount asks GitHub's REST API at api which account has login now.
 func FindGitHubAccount(ctx context.Context, client *http.Client, api, login string) (GitHubAccount, error) {
 	login = strings.TrimPrefix(strings.TrimSpace(login), "@")
 	if login == "" || strings.ContainsAny(login, " \t\r\n/") {

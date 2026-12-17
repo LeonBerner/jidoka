@@ -5,8 +5,6 @@ import { cardGrid } from "@/lib/utils";
 // not as a grid of identical boxes.
 const cards = [["w-28", "w-40", 2], ["w-36", "w-32", 1], ["w-24", "w-44", 3]] as const;
 
-// RunnersSkeleton holds the fleet's cards in the shape they will take, until
-// the first runners arrive.
 export function RunnersSkeleton() {
   return <div data-runners-skeleton role="status" aria-busy="true">
     <span className="sr-only">Loading runners</span>

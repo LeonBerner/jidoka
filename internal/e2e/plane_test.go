@@ -34,8 +34,7 @@ import (
 // runs the suite so, which proves the API tier keeps no state of its own.
 const apiReplicasEnv = "JIDOKA_E2E_API_REPLICAS"
 
-// apiReplicas is the number of API processes apiReplicasEnv asks for, or 0 for
-// one process that runs every role on SQLite.
+// apiReplicas returns 0 for one process that runs every role on SQLite.
 func apiReplicas(t *testing.T) int {
 	t.Helper()
 	value := os.Getenv(apiReplicasEnv)
@@ -49,8 +48,7 @@ func apiReplicas(t *testing.T) int {
 	return replicas
 }
 
-// planeRoles is the role of each process of the control plane a system runs.
-// The first one runs the leader's work.
+// The first role runs the leader's work.
 func planeRoles(t *testing.T) []controlplane.Role {
 	t.Helper()
 	replicas := apiReplicas(t)
@@ -116,8 +114,7 @@ func (p *process) start(t *testing.T, ctx context.Context, jidokaConfig config.C
 	p.db, p.jobs, p.runs, p.people, p.stop, p.done = db, store, runStore, people, stop, done
 }
 
-// halt stops the process as an operator does and closes its database. It does
-// nothing to a process that is not running.
+// halt does nothing to a process that is not running.
 func (p *process) halt() error {
 	if p.done == nil {
 		return nil

@@ -29,7 +29,6 @@ func checkStep(repo forge.RepoRef) string {
 // job, and its own IDs never look like this.
 const checkJob = "check"
 
-// Check runs one real step on this runner and prints whether it worked.
 func Check(ctx context.Context, executor Executor, runnerConfig config.Runner, repository string, output io.Writer) error {
 	repo, err := forge.ParseRepo(repository)
 	if err != nil {
@@ -81,8 +80,8 @@ func Check(ctx context.Context, executor Executor, runnerConfig config.Runner, r
 	return nil
 }
 
-// warmStore is where executor keeps its warm workspaces on this machine's
-// disk, or nil when it keeps none there.
+// warmStore returns nil when executor keeps no warm workspaces on this
+// machine's disk.
 func warmStore(executor Executor) *runner.WarmStore {
 	if keeper, ok := executor.(interface{ WarmStore() *runner.WarmStore }); ok {
 		return keeper.WarmStore()
@@ -90,7 +89,6 @@ func warmStore(executor Executor) *runner.WarmStore {
 	return nil
 }
 
-// byteSize is a size as a person reads it, such as 1.4 GiB.
 func byteSize(size int64) string {
 	value, unit := float64(size), 0
 	units := []string{"B", "KiB", "MiB", "GiB", "TiB"}

@@ -45,7 +45,6 @@ func randomHex() string {
 	return hex.EncodeToString(random)
 }
 
-// boundTo reports whether the credential may go to host and port.
 func (c Credential) boundTo(host, port string) bool {
 	return slices.ContainsFunc(c.Hosts, func(bound string) bool {
 		boundHost, boundPort, err := net.SplitHostPort(bound)
@@ -59,7 +58,6 @@ func (c Credential) boundTo(host, port string) bool {
 // secret is a credential with the value it has for one request.
 type secret struct{ name, placeholder, value string }
 
-// resolve reads the values of credentials for one request.
 func resolve(credentials []Credential) ([]secret, error) {
 	secrets := make([]secret, 0, len(credentials))
 	for _, credential := range credentials {
@@ -129,14 +127,11 @@ func fill(header http.Header, address *url.URL, secrets []secret) error {
 	return nil
 }
 
-// carriesKey reports whether a query parameter is named as one that
-// authenticates, such as key, api_key or access_token.
 func carriesKey(name string) bool {
 	name = strings.ToLower(name)
 	return strings.HasSuffix(name, "key") || strings.HasSuffix(name, "token")
 }
 
-// hide puts the placeholders back where the values appear in text.
 func hide(text string, secrets []secret) string {
 	for _, each := range secrets {
 		text = strings.ReplaceAll(text, each.value, each.placeholder)

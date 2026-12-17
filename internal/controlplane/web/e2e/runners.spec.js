@@ -1,5 +1,3 @@
-// The Runners screen by keyboard alone: Remove is reached in reading order,
-// shows its focus, asks in place, and Escape puts everything back.
 import { expect, test } from "@playwright/test";
 import { open, viewports } from "./app.js";
 

@@ -50,20 +50,18 @@ type Secret struct{ Name, Value string }
 // It returns an error unless the command exited with 0.
 type Scan func(ctx context.Context, command string, patch io.Reader) error
 
-// Guard checks a change before it is pushed.
 type Guard struct {
-	Git Git
-	// Base is the base branch the change is read against.
+	Git     Git
 	Base    string
 	Policy  runnerv1.PushGuard
 	Secrets []Secret
 	Scan    Scan
 }
 
-// Findings says what in the change base...HEAD, and in the commits a push
-// would send, holds the push: none when it may go. Each finding names a path, a
-// line or a commit, never a secret's value. Secrets come first, so a list cut
-// short still shows them. An error means the change could not be checked.
+// Findings looks at the change base...HEAD and at the commits a push would
+// send. None means the push may go. Each finding names a path, a line or a
+// commit, never a secret's value. Secrets come first, so a list cut short still
+// shows them. An error means the change could not be checked.
 func (g Guard) Findings(ctx context.Context) ([]string, error) {
 	if g.Base == "" {
 		g.Base = runnerv1.DefaultBaseRef
@@ -225,8 +223,8 @@ func (g Guard) find(text string) []foundSecret {
 	return found
 }
 
-// scanner runs the team's own scanner on the change's patch. One that cannot
-// run holds the push too, so a scanner missing on a runner is never a pass.
+// A scanner that cannot run holds the push too, so one missing on a runner is
+// never a pass.
 func (g Guard) scanner(ctx context.Context) ([]string, error) {
 	if g.Policy.Scanner == "" {
 		return nil, nil

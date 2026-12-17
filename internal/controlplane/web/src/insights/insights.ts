@@ -1,9 +1,9 @@
-// What the Insights page shows, worked out from InsightsService.GetStats for a
-// range and for twice the range. The components only draw it.
+// What the Insights page shows, worked out from GetStats for a range and for
+// twice the range.
 import { harnessLabel } from "../agents";
 import { formatCount, formatMedianCost, formatMillis, formatPercent, formatSpend, formatTokens, formatUSD, modelLabel, plural, type ModelStats, type StatsView } from "../stats";
 
-// The ranges Insights offers, in days.
+// In days.
 export const ranges = [7, 30, 90] as const;
 export type Range = (typeof ranges)[number];
 export const firstRange: Range = 30;
@@ -11,23 +11,23 @@ export const firstRange: Range = 30;
 // GetStats looks back 90 days at most (maxStatsDays in internal/controlplane).
 const furthestBack = 90;
 
-// widerDays is what Insights asks for beside a range to know the days before
-// it: twice the range, or nothing when that reaches further back than GetStats.
+// widerDays is twice the range, or undefined when that reaches further back
+// than GetStats.
 export function widerDays(days: number): number | undefined {
   return days * 2 <= furthestBack ? days * 2 : undefined;
 }
 
-// Tally is what one window of days adds up to: the counts each figure is a sum
-// or a share of. Tallies subtract, so the days before a range are its wider
-// range less the range.
+// Tallies subtract, so the days before a range are its wider range less the
+// range.
 type Tally = {
-  // jobsDone and jobsFailed are the jobs started in the window that have ended so.
+  // The jobs started in the window that have ended so.
   jobsDone: number;
   jobsFailed: number;
-  // runsSucceeded and runsFailed are the runs that ended in the window.
+  // The runs that ended in the window.
   runsSucceeded: number;
   runsFailed: number;
-  // merged is the pull requests merged in the window; reviewed, those a person reviewed.
+  // The pull requests merged in the window, and those of them a person
+  // reviewed.
   merged: number;
   reviewed: number;
   costUsd: number;
@@ -45,8 +45,8 @@ function tally(stats: StatsView): Tally {
   };
 }
 
-// less is the days before a range. Spend is rounded to a millionth of a dollar,
-// so two sums of the same runs leave no float dust behind.
+// Spend is rounded to a millionth of a dollar, so two sums of the same runs
+// leave no float dust behind.
 function less(wider: Tally, range: Tally): Tally {
   const before = { ...wider };
   for (const key of Object.keys(before) as (keyof Tally)[]) before[key] = Math.max(0, Math.round((wider[key] - range[key]) * 1e6) / 1e6);
@@ -61,9 +61,7 @@ type Kind = "count" | "share" | "spend";
 
 const formats: Record<Kind, (value: number) => string> = { count: formatCount, share: formatPercent, spend: formatUSD };
 
-// FigureSpec is one of the four figures: what it counts, read from a tally,
-// and the line that says what the number is made of. A figure's number is NaN
-// when there is nothing to count.
+// A figure's number is NaN when there is nothing to count.
 type FigureSpec = {
   label: string;
   title: string;
@@ -109,8 +107,7 @@ const figureSpecs: FigureSpec[] = [
   },
 ];
 
-// change says how a figure moved on the days before the range. When only one
-// side has a number, it says what the other had.
+// When only one side has a number, change says what the other had.
 function change(kind: Kind, now: number, before: number, days: number): string {
   const since = `the ${days} days before`;
   const has = (value: number) => Number.isFinite(value) && (kind === "share" || value > 0);
@@ -123,20 +120,15 @@ function change(kind: Kind, now: number, before: number, days: number): string {
   return `${step > 0 ? "+" : "−"}${size}${unit} on ${since}`;
 }
 
-// Figure is one of the four figures as the page writes it. change is there
-// once the days before the range are known.
+// change is there once the days before the range are known.
 type Figure = { label: string; title: string; value: string; basis: string; change?: string };
 
-// Comparison is where the days before the range stand: on the way, known, or
-// out of reach, because twice the range is further back than GetStats looks
-// or the wider range failed to load.
+// The days before the range are "none" when twice the range is further back
+// than GetStats looks, or the wider range failed to load.
 type Comparison = "pending" | "known" | "none";
 
-// ChartDay is one day of the chart: the runs that ended on it, by whether they
-// succeeded or failed, and whether it is today.
 export type ChartDay = { day: string; succeeded: number; failed: number; today: boolean };
 
-// ModelRow is one harness and model as the table writes it.
 export type ModelRow = {
   key: string;
   harness: string;
@@ -148,8 +140,8 @@ export type ModelRow = {
   stepTime: string;
 };
 
-// Empty says why a range has nothing to show: no job has run yet, or the range
-// and project matched nothing.
+// "workspace" is no job has run yet; "filtered" is the range and project
+// matched nothing.
 export type Empty = "workspace" | "filtered";
 
 export type InsightsView = {
@@ -181,10 +173,9 @@ function modelRow(model: ModelStats): ModelRow {
   };
 }
 
-// insightsView works out the page from a range's stats and its wider range's.
 // wider is undefined while it loads and null when there is none to compare
-// with. A wider range for another range or project, as the last one shown
-// while the next loads, is not compared with.
+// with. A wider range for another range or project, as the last one shown while
+// the next loads, is not compared with.
 export function insightsView(stats: StatsView, wider: StatsView | null | undefined): InsightsView {
   const now = tally(stats);
   const paired = wider && wider.days === stats.days * 2 && wider.repository === stats.repository;
@@ -205,12 +196,10 @@ export function insightsView(stats: StatsView, wider: StatsView | null | undefin
   };
 }
 
-// figureLabels are the four figures' names, for the page to hold their places
-// while it loads.
+// The page holds the figures' places by these while it loads.
 export const figureLabels = figureSpecs.map(spec => spec.label);
 
-// projects is what the project filter offers: every repository GetStats lists,
-// and the one chosen even when the range holds nothing for it.
+// The chosen project stays on offer even when the range holds nothing for it.
 export function projects(stats: Pick<StatsView, "repositories"> | undefined, chosen: string): string[] {
   const names = new Set(stats?.repositories ?? []);
   if (chosen) names.add(chosen);

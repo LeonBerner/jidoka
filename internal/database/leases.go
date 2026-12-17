@@ -9,26 +9,22 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database/internal/sqlitedb"
 )
 
-// Leases is leader election over the leader_leases table, the one table the
-// database owns: replicas of the control plane compete for a named lease, and
-// the holder of an unexpired one is the leader.
+// Leases is leader election over the leader_leases table: replicas of the
+// control plane compete for a named lease, and the holder of an unexpired one
+// is the leader.
 type Leases struct {
 	queries queries
 	now     func() time.Time
 }
 
-// NewLeases returns the leases kept in db.
 func NewLeases(db *DB) *Leases {
 	return &Leases{queries: bind(db.Engine())(db.Pool()), now: time.Now}
 }
 
-// SetClock replaces the clock the leases expire by. Tests use it.
 func (l *Leases) SetClock(now func() time.Time) { l.now = now }
 
-// AcquireOrRenew acquires an unheld or expired lease, or renews a lease already
-// held by holderID. It returns true if holderID holds the lease after the call,
-// or false if another holder holds an unexpired lease. Two replicas never both
-// get true.
+// AcquireOrRenew reports whether holderID holds the lease after the call. Two
+// replicas never both get true.
 func (l *Leases) AcquireOrRenew(ctx context.Context, name, holderID string, ttl time.Duration) (bool, error) {
 	name = strings.TrimSpace(name)
 	holderID = strings.TrimSpace(holderID)
@@ -54,7 +50,7 @@ func (l *Leases) AcquireOrRenew(ctx context.Context, name, holderID string, ttl 
 	return created > 0, err
 }
 
-// Release deletes a lease if holderID currently holds it.
+// Release does nothing when holderID does not hold the lease.
 func (l *Leases) Release(ctx context.Context, name, holderID string) error {
 	name = strings.TrimSpace(name)
 	holderID = strings.TrimSpace(holderID)

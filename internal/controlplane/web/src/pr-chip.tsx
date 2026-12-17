@@ -3,8 +3,6 @@ import { Badge, StatusBadge } from "@/components/ui/badge";
 import type { Job } from "@/gen/jidoka/v1/jobs_pb";
 import { prChip } from "./jobs";
 
-// PRChip is a job's pull request as a badge that links to it on its forge. An
-// open one is neutral; merged is done, closed unmerged is cancelled.
 const states: Record<string, { icon: typeof GitPullRequest; andon?: "done" | "cancelled" }> = {
   open: { icon: GitPullRequest },
   merged: { icon: GitMerge, andon: "done" },

@@ -25,7 +25,6 @@ func (s *Store) mark() int { return 3 }
 // while engine/state.txt says safe.
 const stateCommand = "grep -qx safe engine/state.txt"
 
-// writeCheck writes the formal check name in repo, covering covers.
 func writeCheck(t *testing.T, repo, name, command, syncCommit string, covers ...string) {
 	t.Helper()
 	folder := filepath.Join(repo, VerifyDir, name)
@@ -68,9 +67,8 @@ func verifyRepo(t *testing.T, base, change func(repo string)) (string, string) {
 	return repo, synced
 }
 
-// verifyIn runs Verify in repo against main with a shell that runs each
-// command there, and returns what it found and the commands it ran. It fails
-// the test when verify.json says something else.
+// verifyIn also returns the commands Verify ran. It fails the test when
+// verify.json does not say what Verify returned.
 func verifyIn(t *testing.T, repo string) (Verification, []string) {
 	t.Helper()
 	control := t.TempDir()
@@ -186,8 +184,6 @@ func TestVerifyRunsTheChecksAChangeTouches(t *testing.T) {
 	}
 }
 
-// A change cannot remove a check meant to run on it, or add one that runs in
-// its place: the checks come from the base branch.
 func TestVerifyTakesTheChecksFromTheBaseBranch(t *testing.T) {
 	repo, _ := verifyRepo(t, nil, func(repo string) {
 		write(t, filepath.Join(repo, "engine", "state.txt"), "unsafe\n")
@@ -203,8 +199,7 @@ func TestVerifyTakesTheChecksFromTheBaseBranch(t *testing.T) {
 	}
 }
 
-// A check the base branch has but nothing can read fails on every change,
-// since nothing says what it covers.
+// Nothing says what an unreadable check covers.
 func TestVerifyFailsACheckTheBaseBranchCannotRead(t *testing.T) {
 	repo, _ := verifyRepo(t, func(repo string) {
 		folder := filepath.Join(repo, VerifyDir, "broken")
@@ -243,8 +238,6 @@ func TestVerifyReportsDriftWhenTheSyncCommitIsNotInTheRepository(t *testing.T) {
 	}
 }
 
-// A method is covered as Type.Method, and a change to another method or
-// function in its file leaves it alone.
 func TestVerifyCoversAMethodByItsType(t *testing.T) {
 	for change, wantRan := range map[string]bool{"return 3": true, "return 2": false} {
 		t.Run(change, func(t *testing.T) {
@@ -262,8 +255,6 @@ func TestVerifyCoversAMethodByItsType(t *testing.T) {
 	}
 }
 
-// With no formal checks, the step writes a verify.json that lets the change
-// merge.
 func TestVerifyWithNoChecksWritesAnEmptyVerification(t *testing.T) {
 	repo, _ := verifyRepo(t, func(repo string) {
 		if err := os.RemoveAll(filepath.Join(repo, ".jidoka")); err != nil {

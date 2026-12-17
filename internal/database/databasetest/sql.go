@@ -9,8 +9,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database"
 )
 
-// Querier runs a statement that a test writes with a '?' for each parameter,
-// whichever engine the database is.
 type Querier interface {
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)

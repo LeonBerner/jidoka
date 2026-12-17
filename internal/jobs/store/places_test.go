@@ -16,7 +16,6 @@ import (
 // running job.
 var oneAtOnce = ProjectCaps{"owner/repo": 1}
 
-// queuedJob creates a job of repo and queues its run.
 func queuedJob(t *testing.T, store *Store, key, repo string) Job {
 	t.Helper()
 	job, created, err := store.CreateJob(t.Context(), NewJob{Source: "api", Repo: repo, Title: "Title", Body: "Do the work", Agent: "default", CreatedBy: "alice", SourceKey: key})
@@ -29,8 +28,7 @@ func queuedJob(t *testing.T, store *Store, key, repo string) Job {
 	return job
 }
 
-// claimedJob is the job of the run ClaimRun gives a runner under caps, or ""
-// when it gives none.
+// claimedJob is "" when ClaimRun gives no run.
 func claimedJob(t *testing.T, store *Store, caps ProjectCaps) string {
 	t.Helper()
 	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, time.Now().Add(time.Minute), nil, caps)
@@ -122,9 +120,8 @@ func TestTheLaterRunsOfAJobThatHoldsAPlaceAreClaimedAtTheCap(t *testing.T) {
 	}
 }
 
-// Claims made at once never take more of a project's places than its cap.
-// On PostgreSQL they run at once and count the places under a lock; SQLite
-// runs one at a time.
+// On PostgreSQL the claims run at once and count the places under a lock;
+// SQLite runs one at a time.
 func TestClaimsAtOnceNeverTakeMoreThanAProjectsCap(t *testing.T) {
 	store := openStore(t)
 	const queued, limit = 12, 3

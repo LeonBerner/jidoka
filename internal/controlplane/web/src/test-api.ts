@@ -40,8 +40,7 @@ export function connectFailure(code: string, message: string): Response {
 // the method it was made to, and that name with its service's, as Service/Method.
 export type Call<I extends DescMessage = DescMessage> = { procedure: string; label: string; request: MessageShape<I>; wire: JsonObject; http: string; url: string; signal: AbortSignal | null | undefined };
 
-// What a handler answers with: the reply, or what it is made from, or a Response
-// for a failure. It may take its time.
+// A handler answers with a Response for a failure.
 type Answer<O extends DescMessage> = MessageInitShape<O> | Response;
 export type Handler<I extends DescMessage, O extends DescMessage> = (request: MessageShape<I>, call: Call<I>) => Answer<O> | Promise<Answer<O>>;
 
@@ -64,16 +63,13 @@ function frame(flag: number, message: unknown): Uint8Array {
   return bytes;
 }
 
-// messageOf is the JSON of the one framed message a stream is opened with.
 function messageOf(body: BodyInit | null | undefined): JsonObject {
   const bytes = body instanceof Uint8Array ? body : new Uint8Array(body as ArrayBuffer);
   const length = new DataView(bytes.buffer, bytes.byteOffset).getUint32(1);
   return JSON.parse(new TextDecoder().decode(bytes.subarray(5, 5 + length)));
 }
 
-// A Stream is one server stream the app opened: the request it was opened with,
-// and a way to say something on it, end it and fail it, as the control plane
-// would. open is false once it has ended, failed or been closed by the app.
+// open is false once the stream has ended, failed or been closed by the app.
 export type Stream<I extends DescMessage = DescMessage, O extends DescMessage = DescMessage> = {
   call: Call<I>;
   readonly open: boolean;
@@ -169,7 +165,7 @@ export function mockApi() {
   }
 
   const api = {
-    // on answers method with handler, in place of any it had.
+    // on replaces any handler the method had.
     on<I extends DescMessage, O extends DescMessage>(method: DescMethodUnary<I, O>, handler: Handler<I, O>) {
       handlers.set(method as DescMethodUnary, handler as unknown as Handler<DescMessage, DescMessage>);
       return api;
@@ -186,9 +182,7 @@ export function mockApi() {
       surface();
       return (received.get(method as DescMethodUnary) ?? []) as Call<I>[];
     },
-    // streams are those the app opened to method, oldest first, each one to say
-    // something on, end or fail. They stay open until a test ends them or the
-    // app closes them.
+    // Oldest first. They stay open until a test ends them or the app closes them.
     streams<I extends DescMessage, O extends DescMessage>(method: DescMethodServerStreaming<I, O>): Stream<I, O>[] {
       surface();
       return (opened.get(method as DescMethodServerStreaming) ?? []) as unknown as Stream<I, O>[];

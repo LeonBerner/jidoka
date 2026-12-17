@@ -5,8 +5,7 @@ import { columnClass, columns, rowClass } from "./automation-columns";
 import { AutomationHead } from "./automation-list";
 
 // Row widths vary, so the skeleton reads as automations and not as a grid of
-// identical bars. Each row is a name, a repository, a pipeline, a schedule, a
-// next due and a last run.
+// identical bars.
 const rows = [
   ["w-32", "w-24", "w-16", "w-28", "w-12", "w-24"],
   ["w-40", "w-28", "w-20", "w-24", "w-16", "w-20"],
@@ -25,8 +24,6 @@ function Lines({ width, two }: { width: string; two: boolean }) {
   </div>;
 }
 
-// AutomationsSkeleton holds the table, or the stack on a phone, in the shape it
-// will take until the first automations arrive.
 export function AutomationsSkeleton() {
   return <div data-automations-skeleton role="status" aria-busy="true">
     <span className="sr-only">Loading automations</span>

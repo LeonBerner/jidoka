@@ -53,8 +53,6 @@ func (p Pipeline) MergeGate() (Pipeline, bool) {
 	return part, true
 }
 
-// mergeGateStart is the index of the step the merge gate run starts at, or -1
-// when the pipeline has none.
 func (p Pipeline) mergeGateStart() int {
 	if p.MergeGateRun == "" {
 		return -1

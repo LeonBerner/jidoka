@@ -19,8 +19,6 @@ import (
 
 const fixtureRun = "run_0123456789abcdef01234567"
 
-// transports serve a control plane for each way a daemon reaches one. A
-// behavior that holds for both is tested over each.
 var transports = map[string]func(http.Handler) *httptest.Server{
 	"stream": h2cServer,
 	// An HTTP/1.1 server holds no stream, so the daemon falls back to it.
@@ -54,7 +52,6 @@ func succeed(context.Context, runnerv1.RunRequest) runnerv1.Completion {
 	return runnerv1.Completion{State: "succeeded"}
 }
 
-// testDaemon is a daemon with short intervals for a control plane at url.
 func testDaemon(t *testing.T, url string, slots int, executor Executor) *daemon {
 	t.Helper()
 	d := newDaemon(Config{
@@ -71,7 +68,6 @@ func testDaemon(t *testing.T, url string, slots int, executor Executor) *daemon 
 	return d
 }
 
-// run runs a daemon until the test ends, and returns what stops it early.
 func run(t *testing.T, daemon *daemon) context.CancelFunc {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
@@ -88,7 +84,6 @@ func run(t *testing.T, daemon *daemon) context.CancelFunc {
 	return cancel
 }
 
-// startDaemon runs a daemon against plane, served by serve.
 func startDaemon(t *testing.T, plane *fakeControlPlane, serve func(http.Handler) *httptest.Server, slots int, executor Executor) (*daemon, context.CancelFunc) {
 	t.Helper()
 	server := serve(plane.Handler())
@@ -119,7 +114,6 @@ func waitFor(t *testing.T, condition func() bool) {
 	}
 }
 
-// A reported run's spool is removed, and its completion names the run.
 func TestDaemonRemovesARunsFilesOnceItIsReported(t *testing.T) {
 	plane := newFakeControlPlane(fixtureRun)
 	server := h2cServer(plane.Handler())
@@ -212,7 +206,6 @@ func TestStoppingDaemonStillReportsTheRun(t *testing.T) {
 	})
 }
 
-// lockedBuffer is a log that slots can write to at once.
 type lockedBuffer struct {
 	mu     sync.Mutex
 	buffer strings.Builder
@@ -364,8 +357,6 @@ func TestDaemonDefaultsSeparateCompletionTimeoutFromCallTimeout(t *testing.T) {
 	}
 }
 
-// A completion may take the control plane longer than a heartbeat, so it
-// waits for its own, longer timeout.
 func TestDaemonSlowCompletionSucceedsPastTheCallTimeout(t *testing.T) {
 	eachTransport(t, func(t *testing.T, serve func(http.Handler) *httptest.Server) {
 		plane := newFakeControlPlane(fixtureRun)
@@ -439,12 +430,10 @@ func TestDaemonGivesUpOnACompletionRefusedUntilItsBudgetEndsAndFreesTheSlot(t *t
 		daemon.completeTimeout = 50 * time.Millisecond
 		run(t, daemon)
 
-		// The single slot abandons the first run and takes the second.
 		if id := waitDone(t, plane); id != second {
 			t.Fatalf("completed %q", id)
 		}
 
-		// The lease of the abandoned run is no longer renewed.
 		waitLeaseStops(t, plane, fixtureRun)
 		// It retried with backoff, not in a tight 10ms loop of 18 or more.
 		mu.Lock()

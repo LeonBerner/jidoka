@@ -6,8 +6,6 @@ import { automation, AutomationService, job, JobState, pipelineSpec, PipelineSer
 import { connectFailure, mockApi } from "./test-api";
 import { buttonNamed, click, deferred, eventually, query, queryAll, render, setValue, visit } from "./test-dom";
 
-// serve answers the reads the Automations page makes from the state a test
-// holds. The calls that change something are left to the test.
 function serve({ automations = () => [], pipelines = [pipelineSpec({ name: "default" })], repositories = ["owner/app"] }: { automations?: () => Automation[]; pipelines?: Pipeline[]; repositories?: string[] }) {
   return mockApi()
     .on(SetupService.method.listRepositories, () => ({ repositories }))
@@ -73,7 +71,6 @@ test("Automations page lists file and UI automations, creates/edits/deletes, and
   expect(query("h1").textContent).toBe("Automations");
 
   const rows = queryAll("tr[data-automation]");
-  // Row 0: file-based scheduled automation (no Edit/Delete buttons).
   expect(rows[0].textContent).toMatch(/nightly-review/);
   expect(rows[0].textContent).toMatch(/File/);
   expect(rows[0].textContent).toMatch(/0 9 \* \* 1-5/);
@@ -81,14 +78,12 @@ test("Automations page lists file and UI automations, creates/edits/deletes, and
   expect(query("a[data-last-run]", rows[0]).getAttribute("href")).toBe("#/jobs/j_last1");
   expect(rows[0].querySelector('button[aria-label="Edit nightly-review"]')).toBe(null);
 
-  // Row 1: UI-managed manual automation with Codex override.
   expect(rows[1].textContent).toMatch(/manual-codex-audit/);
   expect(rows[1].textContent).toMatch(/Codex.*gpt-5-codex/);
   expect(rows[1].textContent).toMatch(/Manual/);
   expect(rows[1].querySelector('button[aria-label="Edit manual-codex-audit"]')).toBeTruthy();
   expect(rows[1].querySelector('button[aria-label="Delete manual-codex-audit"]')).toBeTruthy();
 
-  // Create a new manual automation via the dialog.
   await click(buttonNamed("New automation"));
   await eventually(() => expect(document.querySelector("#automation-edit-name")).toBeTruthy());
   await setValue(query("#automation-edit-name"), "quick-lint");
@@ -104,7 +99,6 @@ test("Automations page lists file and UI automations, creates/edits/deletes, and
   });
   await eventually(() => expect(document.querySelectorAll("tr[data-automation]").length).toBe(3));
 
-  // Click Run on nightly-review -> opens modal pre-filled; submit as-is -> navigates to normal job route.
   const firstRunButton = query('button[aria-label="Run nightly-review"]');
   await click(firstRunButton);
   await eventually(() => expect(document.querySelector("#automation-run-prompt")).toBeTruthy());
@@ -115,7 +109,6 @@ test("Automations page lists file and UI automations, creates/edits/deletes, and
   expect(wires(runAutomation)[0], "a run left as saved overrides nothing").toStrictEqual({ name: "nightly-review" });
   expect(window.location.hash).toBe("#/jobs/j_run_1");
 
-  // Reopen Run, override repo + pipeline + harness + model + prompt, verify Reset and submit override.
   window.location.hash = "#/automations";
   await click(firstRunButton);
   await eventually(() => expect(document.querySelector("#automation-run-harness")).toBeTruthy());
@@ -126,7 +119,6 @@ test("Automations page lists file and UI automations, creates/edits/deletes, and
   await setValue(query("#automation-run-prompt"), "Focus only on security PRs.");
   expect(query(`[role="dialog"]`).textContent).toMatch(/Edited for this run/);
 
-  // Error keeps dialog open; retry succeeds and opens the job.
   failNextRun = true;
   await submit();
   await eventually(() => expect(document.querySelector('[role="dialog"] [role="alert"]')?.textContent || "").toMatch(/prompt cannot be empty/));
@@ -143,7 +135,6 @@ test("Automations page lists file and UI automations, creates/edits/deletes, and
   });
   expect(window.location.hash).toBe("#/jobs/j_run_3");
 
-  // Edit UI-managed automation and verify runs_on labels are preserved on update.
   await click(query('button[aria-label="Edit manual-codex-audit"]'));
   await eventually(() => expect(document.querySelector("#automation-edit-prompt")).toBeTruthy());
   await setValue(query("#automation-edit-prompt"), "Audit outdated and vulnerable dependencies.");
@@ -154,7 +145,6 @@ test("Automations page lists file and UI automations, creates/edits/deletes, and
     spec: { repository: "owner/api", pipeline: "default", harness: "codex", model: "gpt-5-codex", prompt: "Audit outdated and vulnerable dependencies.", runsOn: ["gpu", "vpc"] },
   });
 
-  // Delete UI-managed automation with inline confirmation.
   await click(query('button[aria-label="Delete manual-codex-audit"]'));
   await click(buttonNamed("Delete", query('tr[data-automation="manual-codex-audit"]')));
   await eventually(() => expect(wires(deleteAutomation)).toStrictEqual([{ name: "manual-codex-audit" }]));
@@ -190,7 +180,6 @@ test("Automations dialogs edit and override pipeline inputs when the selected pi
   await render(React.createElement(AutomationsPage, { runners: [] }));
   await eventually(() => expect(document.querySelector('[data-slot="empty-state"]')).toBeTruthy());
 
-  // Create automation with deploy pipeline -> inputs render and save in the request.
   await click(buttonNamed("New automation"));
   await eventually(() => expect(document.querySelector("#automation-edit-pipeline")).toBeTruthy());
   await setValue(query("#automation-edit-name"), "deploy-staging");
@@ -208,7 +197,6 @@ test("Automations dialogs edit and override pipeline inputs when the selected pi
   expect(created.request.spec?.pipeline).toBe("deploy");
   expect(created.request.spec?.inputs).toStrictEqual({ environment: "staging", region: "us-east-1" });
 
-  // Open Run dialog, override environment -> sends an inputs override.
   await eventually(() => expect(document.querySelector('button[aria-label="Run deploy-staging"]')).toBeTruthy());
   await click(query('button[aria-label="Run deploy-staging"]'));
   await eventually(() => expect(document.querySelector("#automation-run-input-environment")).toBeTruthy());
@@ -241,7 +229,7 @@ test("Editing an automation preserves saved inputs when saved before pipeline me
   await render(React.createElement(AutomationsPage, { runners: [] }));
   await eventually(() => expect(document.querySelector('button[aria-label="Edit deploy-staging"]')).toBeTruthy());
 
-  // Open Edit dialog and save immediately while ListPipelines is still in flight.
+  // ListPipelines is still in flight when this saves.
   await click(query('button[aria-label="Edit deploy-staging"]'));
   await eventually(() => expect(document.querySelector("#automation-edit-prompt")).toBeTruthy());
   await setValue(query("#automation-edit-prompt"), "Deploy staging build with smoke checks.");
@@ -253,7 +241,6 @@ test("Editing an automation preserves saved inputs when saved before pipeline me
     spec: { repository: "owner/app", pipeline: "deploy", prompt: "Deploy staging build with smoke checks.", inputs: { environment: "staging", region: "us-east-1" } },
   });
 
-  // Resolve pipelines and switch to a pipeline with no declared inputs -> inputs are filtered out.
   pipelinesPending.resolve();
   await eventually(() => expect(document.querySelector('[role="dialog"]')).toBe(null));
   await click(query('button[aria-label="Edit deploy-staging"]'));

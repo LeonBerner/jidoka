@@ -32,7 +32,6 @@ import (
 type sandboxedRunner struct {
 	local *Local
 	home  string
-	// state is the runner's .jidoka/ directory.
 	state string
 	data  string
 	// output is where steps leave what they saw; the sandbox lets them write it.
@@ -43,7 +42,6 @@ func newSandboxedRunner(t *testing.T, extra config.Sandbox, home string) sandbox
 	return newSandboxedLoginRunner(t, extra, config.Login{}, home)
 }
 
-// newSandboxedLoginRunner is newSandboxedRunner with login set in runner.yaml.
 func newSandboxedLoginRunner(t *testing.T, extra config.Sandbox, login config.Login, home string) sandboxedRunner {
 	t.Helper()
 	requireSandbox(t)
@@ -89,7 +87,6 @@ func canonical(t *testing.T, path string) string {
 
 var sandboxedRuns atomic.Int64
 
-// sandboxedRequest is a run of one step, with a run ID of its own.
 func sandboxedRequest(script string) runnerv1.RunRequest {
 	request := localRequest(runnerv1.Step{Name: "probe", Run: script})
 	request.RunID = fmt.Sprintf("run_%024x", sandboxedRuns.Add(1))
@@ -107,7 +104,6 @@ func (s sandboxedRunner) run(t *testing.T, script string) (runner.RunResult, str
 	return result, string(body)
 }
 
-// quote quotes value for sh.
 func quote(value string) string {
 	return "'" + strings.ReplaceAll(value, "'", `'\''`) + "'"
 }
@@ -262,7 +258,6 @@ func TestSandboxDeniesContainerEngineSockets(t *testing.T) {
 	if output, err := exec.Command("curl", "-sS", "--unix-socket", socket, "http://engine/").CombinedOutput(); err != nil || string(output) != "reached" {
 		t.Fatalf("the fake engine does not answer outside the sandbox: %v %s", err, output)
 	}
-	// The step may read the home, but not reach the socket in it.
 	result, output := s.run(t, "curl -sS --unix-socket "+socket+" http://engine/")
 	if result.State != runner.StateFailed || strings.Contains(output, "reached") {
 		t.Fatalf("a sandboxed step reached the container engine: %+v\n%s", result, output)

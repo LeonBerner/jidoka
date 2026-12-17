@@ -11,12 +11,8 @@ import { recentJobsRequest } from "./jobs";
 import { filterCommands, paletteCommands, type PaletteCommand } from "./palette";
 import { errorText } from "./query";
 
-// CommandPalette is ⌘K: one field that jumps to any page, finds a job by its
-// title, ID or repository, starts a new job, or opens a job waiting at a gate.
-// It only goes places: a gate is decided on its job's page, never from here.
-// It is an ARIA combobox over a listbox. The arrow keys move through the
-// results, Enter runs one, Escape closes, and a polite live region says how
-// many results there are.
+// The palette only goes places: a gate is decided on its job's page, never from
+// here. It is an ARIA combobox over a listbox.
 type CommandPaletteProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;

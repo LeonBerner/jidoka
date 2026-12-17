@@ -18,7 +18,6 @@ type Querier interface {
 	// SQLite locks the whole database for a writing transaction, so it has no row locks.
 	LockRunnerContact(ctx context.Context, name string) (string, error)
 	TouchRunner(ctx context.Context, arg TouchRunnerParams) error
-	// Stores what a runner said about itself, and replaces what it said before.
 	UpdateRunner(ctx context.Context, arg UpdateRunnerParams) error
 }
 

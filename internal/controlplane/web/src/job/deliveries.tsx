@@ -7,8 +7,7 @@ import { cn } from "@/lib/utils";
 import { useNow } from "../display";
 import { formatCountdown } from "./gate-panel";
 
-// kindWords say what a delivery is in the words a person uses. The API sends the
-// kind by name and any kind it adds still shows, as its name.
+// A kind the API adds still shows, as its name.
 const kindWords: Record<string, string> = {
   trigger: "Start the child job",
   message: "Comment on the issue",
@@ -19,13 +18,11 @@ const kindWords: Record<string, string> = {
 
 const deliveryWhat = (kind: string) => kindWords[kind] ?? kind;
 
-// isTrouble is a delivery worth showing: one that failed, or that Jidoka gave up on. A
-// delivery that has not been tried yet is normal and brief.
+// A delivery that has not been tried yet is normal and brief.
 const isTrouble = (delivery: Delivery) => delivery.givenUp || delivery.attempts > 0;
 
 const attemptsWords = (attempts: number) => attempts === 1 ? "1 attempt" : `${attempts} attempts`;
 
-// retryWords says when Jidoka tries again.
 function retryWords(delivery: Delivery, now: number): string {
   if (delivery.givenUp) return "Gave up";
   if (!Number.isFinite(timestampMillis(delivery.nextAttemptAt))) return "Retrying";
@@ -50,8 +47,6 @@ function Row({ delivery, now }: { delivery: Delivery; now: number }) {
   </li>;
 }
 
-// Deliveries is what Jidoka could not send for the job and is still trying to send, or has
-// given up on, each with the error the target gave and when it tries again.
 export function Deliveries({ deliveries }: { deliveries: Delivery[] }) {
   const trouble = deliveries.filter(isTrouble);
   const now = useNow(trouble.length > 0);

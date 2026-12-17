@@ -16,8 +16,8 @@ import (
 
 var testRepo = forge.RepoRef{Host: forge.GitHubHost, Owner: "o", Name: "r"}
 
-// stepForge is the forge with the job branch's pull request, numbered 7, in
-// state. An empty state means the branch has none, and head defaults to sha1.
+// An empty state means the branch has no pull request, and head defaults to
+// sha1.
 func stepForge(state forge.PRState, head string, comments ...forge.PRComment) *forgetest.Step {
 	if state == "" {
 		return &forgetest.Step{}
@@ -48,11 +48,8 @@ func readFile(t *testing.T, directory, name string) string {
 	return strings.TrimSpace(string(body))
 }
 
-// handedOverFile is where handoffIn keeps what Merge handed over.
 const handedOverFile = "handed-over.json"
 
-// handoffIn is a hand-off that keeps what Merge hands over in directory, for
-// handedOver to read.
 func handoffIn(t *testing.T, directory string) io.Writer {
 	t.Helper()
 	file, err := os.OpenFile(filepath.Join(directory, handedOverFile), os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
@@ -78,8 +75,6 @@ func handedOver(t *testing.T, directory string) *runnerv1.Ship {
 
 const accepted = `{"verdict":"accepted","summary":"Fine.","findings":[]}`
 
-// A commit pushed to the branch after the review and merge gate looked at the
-// workspace's head leaves the pull request open, even when the gate approved.
 func TestMergeHoldsAPullRequestWhoseHeadIsNotTheJudgedCommit(t *testing.T) {
 	directory := control(t, accepted)
 	writeGate(t, directory, `{"decision":"approve","risk":"low","reason":"Fine."}`)
@@ -108,7 +103,6 @@ func TestMergeHandsAnAcceptedChangeToTheControlPlaneAndEnds(t *testing.T) {
 	if result := readFile(t, directory, "result.md"); result != "Merges once its checks pass: https://github.com/o/r/pull/7" {
 		t.Fatalf("result.md = %q", result)
 	}
-	// The step looks at the pull request once: it never waits on checks.
 	if len(gh.Calls) != 1 || gh.Calls[0] != "find jidoka/j_1" {
 		t.Fatalf("calls = %q", gh.Calls)
 	}
@@ -199,7 +193,7 @@ func TestMergeFailsWhenGitHubCannotBeRead(t *testing.T) {
 }
 
 // The control plane applies its own github.auto_merge, so a step cannot merge
-// what the settings forbid, and only an accepted review may merge.
+// what the settings forbid.
 func TestBlockerNeedsAutoMergeAndAnAcceptedReview(t *testing.T) {
 	for _, test := range []struct {
 		autoMerge bool
@@ -221,8 +215,7 @@ func TestBlockerNeedsAutoMergeAndAnAcceptedReview(t *testing.T) {
 	}
 }
 
-// Only the runner can open a hand-off, and it opens one only for a merge
-// step, so jidoka merge anywhere else hands nothing over and says why.
+// Only the runner can open a hand-off, and it opens one only for a merge step.
 func TestMergeWithoutAHandoffFails(t *testing.T) {
 	directory := control(t, accepted)
 	err := Merge(t.Context(), MergeOptions{Control: directory, Branch: "jidoka/j_1", AutoMerge: true, Forge: stepForge(forge.PROpen, ""), Repo: testRepo})
@@ -231,8 +224,6 @@ func TestMergeWithoutAHandoffFails(t *testing.T) {
 	}
 }
 
-// A change that breaks a formal check never merges by itself: verify.json
-// holds the pull request unless every check passed at the head it hands over.
 func TestMergeHoldsAPullRequestWhoseFormalChecksDidNotPass(t *testing.T) {
 	for _, test := range []struct {
 		name, verification, hold string

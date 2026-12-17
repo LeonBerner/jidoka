@@ -41,7 +41,8 @@ func TestListJobsPaginationAndBoardView(t *testing.T) {
 		return start.Add(time.Duration(tick) * time.Second)
 	})
 
-	// Create 3 active jobs first, then 207 finished jobs (210 total, past the old 200 cliff).
+	// The active jobs are the oldest, behind more finished jobs than the default
+	// limit of 200.
 	activeIDs := map[string]bool{}
 	for i := range 3 {
 		created, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{
@@ -70,7 +71,6 @@ func TestListJobsPaginationAndBoardView(t *testing.T) {
 		}
 	}
 
-	// A request with no limit keeps the 200-job default while reporting total and has_more.
 	def := f.jobList(t, &jidokav1.ListJobsRequest{})
 	if len(def.Jobs) != 200 || def.Total != 210 || def.Limit != 200 || def.Offset != 0 || !def.HasMore {
 		t.Fatalf("default = len=%d total=%d limit=%d offset=%d has_more=%v", len(def.Jobs), def.Total, def.Limit, def.Offset, def.HasMore)
@@ -82,19 +82,15 @@ func TestListJobsPaginationAndBoardView(t *testing.T) {
 		t.Fatalf("sources = %v", def.Sources)
 	}
 
-	// Paginating with limit 50 reaches items 201..210 cleanly.
 	page5 := f.jobList(t, &jidokav1.ListJobsRequest{Limit: 50, Offset: 200})
 	if len(page5.Jobs) != 10 || page5.Total != 210 || page5.Limit != 50 || page5.Offset != 200 || page5.HasMore {
 		t.Fatalf("page5 = len=%d total=%d limit=%d offset=%d has_more=%v", len(page5.Jobs), page5.Total, page5.Limit, page5.Offset, page5.HasMore)
 	}
-	// Several states filter together.
 	doneOnly := f.jobList(t, &jidokav1.ListJobsRequest{States: []jidokav1.JobState{jidokav1.JobState_JOB_STATE_DONE, jidokav1.JobState_JOB_STATE_PR_READY}, Limit: 50})
 	if doneOnly.Total != 104 || len(doneOnly.Jobs) != 50 || !doneOnly.HasMore {
 		t.Fatalf("doneOnly = len=%d total=%d has_more=%v", len(doneOnly.Jobs), doneOnly.Total, doneOnly.HasMore)
 	}
 
-	// The board view returns all 3 active jobs (even though older than 200 finished jobs)
-	// plus exactly 20 finished jobs, with done_total 207 and has_more.
 	board := f.jobList(t, &jidokav1.ListJobsRequest{View: jidokav1.JobListView_JOB_LIST_VIEW_BOARD})
 	if board.DoneTotal == nil || *board.DoneTotal != 207 || board.DoneLimit == nil || *board.DoneLimit != 20 || !board.HasMore {
 		t.Fatalf("board = done_total=%v done_limit=%v has_more=%v", board.DoneTotal, board.DoneLimit, board.HasMore)
@@ -111,12 +107,10 @@ func TestListJobsPaginationAndBoardView(t *testing.T) {
 	if seenActive != 3 {
 		t.Fatalf("board active = %d, want 3", seenActive)
 	}
-	// The list view sets neither done_total nor done_limit.
 	if def.DoneTotal != nil || def.DoneLimit != nil {
 		t.Fatalf("list = done_total=%v done_limit=%v", def.DoneTotal, def.DoneLimit)
 	}
 
-	// An invalid page size, offset or state is INVALID_ARGUMENT.
 	for name, request := range map[string]*jidokav1.ListJobsRequest{
 		"negative limit":       {Limit: -5},
 		"limit over the cap":   {Limit: 201},
@@ -147,8 +141,7 @@ func TestCancelConflictsOnceEnded(t *testing.T) {
 	}
 }
 
-// A run that could not push its change sends it as a patch, which the job page
-// downloads. A patch is larger than other requests, so its completion is too.
+// A patch is larger than other requests, so its completion is too.
 func TestARunsSavedPatchDownloads(t *testing.T) {
 	f := newFixture(t)
 	run := f.queueRun(t)
@@ -235,7 +228,6 @@ func TestAutomationRoutes(t *testing.T) {
 		t.Fatalf("automations = %v", listed)
 	}
 
-	// An edited prompt overrides this run only without changing the saved prompt.
 	prompt := "  Focus only on flaky tests  "
 	edited, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "nightly", Prompt: &prompt})
 	if err != nil || !edited.Created {
@@ -252,7 +244,6 @@ func TestAutomationRoutes(t *testing.T) {
 		t.Fatalf("saved prompt changed to %q", listed[0].Spec.Prompt)
 	}
 
-	// End the edited run, then confirm a run with no overrides falls back to the saved prompt.
 	if _, err := f.store.Cancel(t.Context(), edited.Job.Id, "test"); err != nil {
 		t.Fatal(err)
 	}
@@ -265,7 +256,6 @@ func TestAutomationRoutes(t *testing.T) {
 		t.Fatalf("fallback entries = %+v, err = %v", entries, err)
 	}
 
-	// A blank prompt override is not a prompt.
 	blank := "   "
 	if _, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "nightly", Prompt: &blank}); codeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("blank prompt: err = %v", err)
@@ -286,7 +276,6 @@ func TestAutomationCRUDAndRunOverrides(t *testing.T) {
 	}
 	f.server.schedule.Automations = []factory.Automation{{Name: "from-file", Repo: "owner/repo", Pipeline: "default", Prompt: "File prompt", Cron: cron}}
 
-	// Reject colliding with a file automation or invalid inputs.
 	if _, err := f.createAutomation(t, "from-file", automationSpec("Clash")); codeOf(err) != connect.CodeAlreadyExists {
 		t.Fatalf("file clash: err = %v", err)
 	}
@@ -301,7 +290,6 @@ func TestAutomationCRUDAndRunOverrides(t *testing.T) {
 		t.Fatalf("bad harness: err = %v", err)
 	}
 
-	// Create a manual-only automation with harness and model.
 	audit := automationSpec("Audit the repo.")
 	audit.Harness, audit.Model = "codex", "gpt-5-codex"
 	created, err := f.createAutomation(t, "codex-audit", audit)
@@ -315,7 +303,6 @@ func TestAutomationCRUDAndRunOverrides(t *testing.T) {
 		t.Fatalf("saved clash: err = %v", err)
 	}
 
-	// List returns both file (editable=false) and UI (editable=true, no next_due).
 	listed := f.automations(t)
 	if len(listed) != 2 {
 		t.Fatalf("automations = %v", listed)
@@ -328,7 +315,6 @@ func TestAutomationCRUDAndRunOverrides(t *testing.T) {
 		t.Fatalf("fileItem = %v", fileItem)
 	}
 
-	// Update UI automation (omitting timezone defaults cleanly to UTC); reject editing or deleting file automation.
 	next := automationSpec("Updated audit prompt.")
 	next.Repository, next.Harness, next.Model, next.Schedule = "owner/other", "claude", "opus", "0 8 * * 1-5"
 	updated, err := f.updateAutomation(t, "codex-audit", next)
@@ -345,7 +331,6 @@ func TestAutomationCRUDAndRunOverrides(t *testing.T) {
 		t.Fatalf("update missing: err = %v", err)
 	}
 
-	// Run with per-run overrides and verify the job reflects them.
 	repository, harness, model, prompt := "owner/repo", "codex", "gpt-5.3-codex", "One-off Codex run."
 	started, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "codex-audit", Repository: &repository, Harness: &harness, Model: &model, Prompt: &prompt})
 	if err != nil || !started.Created {
@@ -358,8 +343,6 @@ func TestAutomationCRUDAndRunOverrides(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// A run takes the labels the automation saved, normalized, or the ones it
-	// is given instead.
 	gpu := automationSpec("Run GPU benchmark.")
 	gpu.RunsOn = []string{"GPU", "vpc"}
 	if _, err := f.createAutomation(t, "gpu-nightly", gpu); err != nil {
@@ -385,7 +368,6 @@ func TestAutomationCRUDAndRunOverrides(t *testing.T) {
 		t.Fatalf("run disconnected: err = %v", err)
 	}
 
-	// Delete UI automation.
 	if err := f.deleteAutomation(t, "codex-audit"); err != nil {
 		t.Fatal(err)
 	}
@@ -430,7 +412,6 @@ func TestGetStats(t *testing.T) {
 	if stats.PullRequests.Opened != 0 || stats.MergeGate.Evaluated != 0 || len(stats.Steps) != 0 || len(stats.Models) != 0 || len(stats.ModelSteps) != 0 || !slices.Equal(stats.Repositories, []string{"owner/repo"}) {
 		t.Fatalf("stats = %v", stats)
 	}
-	// A request with no range asks for the default two weeks.
 	if stats := f.getStats(t, &jidokav1.GetStatsRequest{}); stats.Days != 14 || len(stats.Daily) != 14 {
 		t.Fatalf("default range: days = %d, daily = %d", stats.Days, len(stats.Daily))
 	}
@@ -603,7 +584,6 @@ func TestReplyJobWaitsForTheRunThatIsGoing(t *testing.T) {
 	}
 }
 
-// An eval job replays another job, so it takes no reply.
 func TestReplyJobRefusesAnEvalJob(t *testing.T) {
 	f := newFixture(t)
 	original := f.assign(t, "eval-original")
@@ -617,7 +597,6 @@ func TestReplyJobRefusesAnEvalJob(t *testing.T) {
 	}
 }
 
-// A job's merge gate is on the single job, the list and the board.
 func TestJobMergeGateIsOnTheListAndTheBoard(t *testing.T) {
 	f := newFixture(t)
 	job := f.assign(t, "gate-json-1")
@@ -626,7 +605,6 @@ func TestJobMergeGateIsOnTheListAndTheBoard(t *testing.T) {
 		"board": {View: jidokav1.JobListView_JOB_LIST_VIEW_BOARD},
 	}
 
-	// Before any merge gate runs, jobs carry none, and no pull request.
 	if got := f.getJob(t, job.ID); got.MergeGate != nil || got.PullRequest != nil {
 		t.Fatalf("job = %v", got)
 	}
@@ -660,8 +638,6 @@ func TestJobMergeGateIsOnTheListAndTheBoard(t *testing.T) {
 	}
 }
 
-// A pull request waits for its checks while Jidoka holds it to merge. A held one
-// waits for a person.
 func TestJobPullRequestSaysWhetherItWaitsForChecks(t *testing.T) {
 	f := newFixture(t)
 	waiting, held := f.assign(t, "shipping-json-1"), f.assign(t, "shipping-json-2")
@@ -670,7 +646,6 @@ func TestJobPullRequestSaysWhetherItWaitsForChecks(t *testing.T) {
 		"board": {View: jidokav1.JobListView_JOB_LIST_VIEW_BOARD},
 	}
 
-	// Before a job has a pull request, it has none.
 	if got := f.getJob(t, waiting.ID); got.PullRequest != nil {
 		t.Fatalf("job = %v", got)
 	}
@@ -713,23 +688,19 @@ func TestDeleteJob(t *testing.T) {
 
 	adminTok := f.newToken(t, "admin-op", identity.RoleOperator)
 
-	// A job that has not ended cannot be deleted.
 	active := f.assign(t, "del-active")
 	if err := f.deleteJob(t, active.ID, adminTok); codeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("delete of an active job: err = %v", err)
 	}
 
-	// A missing job is NOT_FOUND.
 	if err := f.deleteJob(t, "j_missing", adminTok); codeOf(err) != connect.CodeNotFound {
 		t.Fatalf("admin delete of a missing job: err = %v", err)
 	}
 
-	// Cancel the active job, so it can be deleted.
 	if _, err := f.store.Cancel(t.Context(), active.ID, "admin-op"); err != nil {
 		t.Fatal(err)
 	}
 
-	// An admin deletes it, and it is gone.
 	if err := f.deleteJob(t, active.ID, adminTok); err != nil {
 		t.Fatalf("admin delete: %v", err)
 	}
@@ -737,7 +708,6 @@ func TestDeleteJob(t *testing.T) {
 		t.Fatalf("get of a deleted job: err = %v, want NOT_FOUND", err)
 	}
 
-	// An admin deletes a job with a pull request that is ready.
 	prReady := f.assign(t, "del-pr-ready")
 	if _, _, err := f.store.Apply(t.Context(), prReady.ID, prOpened(42, "", nil)); err != nil {
 		t.Fatal(err)
@@ -807,9 +777,6 @@ func TestRerunAndReplyRefuseWhenAnotherJobHoldsTheIssue(t *testing.T) {
 	check("reply", err)
 }
 
-// ListPipelines describes each pipeline as it runs: each step's command, the
-// scripts it runs and the agents they name, with what a pipeline it extends
-// and its own harness and model make of them, its timeouts and its inputs.
 func TestListPipelinesDescribesEachPipeline(t *testing.T) {
 	f := newFixture(t)
 	staging, empty := "staging", ""

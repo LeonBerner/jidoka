@@ -27,11 +27,10 @@ function Verdict({ job }: { job: Job }) {
   </>;
 }
 
-// MergeDialog asks before Jidoka merges a pull request that waits for a
-// person. It shows why the pull request waits, in Jidoka's words, and what the
-// merge gate made of it, so nobody merges past a hold without reading it. Its
-// Merge stays off until the reason is read. Once the forge has merged it, the
-// dialog closes, and the job ends when Jidoka sees the merge.
+// MergeDialog shows why the pull request waits and what the merge gate made of
+// it, so nobody merges past a hold without reading it. Merge stays off until
+// the reason is read. Once the forge has merged it, the dialog closes, and the
+// job ends when Jidoka sees the merge.
 function MergeDialog({ job, onMerged }: { job: Job; onMerged: () => void }) {
   const detail = useJob(job.id);
   const merge = useWrite(JobService.method.mergePullRequest);
@@ -72,9 +71,6 @@ function MergeDialog({ job, onMerged }: { job: Job; onMerged: () => void }) {
   </DialogContent>;
 }
 
-// MergeButton merges a pull request that waits for a person from Jidoka, after
-// MergeDialog. Home's held rows and the job page's held panel both merge
-// through it.
 export function MergeButton({ job, primary = false }: { job: Job; primary?: boolean }) {
   const [open, setOpen] = useState(false);
   return <Dialog open={open} onOpenChange={setOpen}>
@@ -87,11 +83,9 @@ export function MergeButton({ job, primary = false }: { job: Job; primary?: bool
   </Dialog>;
 }
 
-// HeldMerge is a pull request that waits for a person, first on the page:
-// what the merge gate decided, how risky it judged the change and why, the
-// way to the pull request, and Merge for whoever may run jobs, when the merge
-// gate judged it. A pipeline without a merge gate leaves its pull request to a
-// person too, who merges it on the forge.
+// Merge shows only when the merge gate judged the pull request. A pipeline
+// without a merge gate leaves its pull request to a person too, who merges it
+// on the forge.
 export function HeldMerge({ job, canRun = false }: { job: Job; canRun?: boolean }) {
   const gate = mergeGate(job);
   const pr = job.pullRequest;
@@ -114,8 +108,7 @@ export function HeldMerge({ job, canRun = false }: { job: Job; canRun?: boolean 
   </section>;
 }
 
-// MergeGateVerdict is the merge gate's verdict on a pull request it did not
-// hold: what it decided, how risky it judged the change, and why.
+// MergeGateVerdict is for a pull request the merge gate did not hold.
 export function MergeGateVerdict({ job }: { job: Job }) {
   const gate = mergeGate(job);
   if (!gate) return null;

@@ -17,17 +17,16 @@ import { RunAutomationDialog } from "./run-automation-dialog";
 
 const pollMillis = 2000;
 
-// useAutomations is the list, polled while the screen is open. now is when the
-// list last arrived, which the relative times in it are read against.
+// now is when the list last arrived, which the relative times in it are read
+// against.
 function useAutomations() {
   const list = useQuery(AutomationService.method.listAutomations, {}, { refetchInterval: pollEvery(pollMillis) });
   const { retry, retrying } = useRetry(list.refetch);
   return { automations: list.data?.automations ?? [], loaded: list.data !== undefined, loadError: errorText(list.error), now: list.dataUpdatedAt, retry, retrying };
 }
 
-// AutomationsView is the list of automations and the dialogs that act on one:
-// run it, edit it, or create a new one. createOpen opens the editor on a new
-// automation, for the page's New automation button.
+// createOpen opens the editor on a new automation, for the page's New
+// automation button.
 type AutomationsViewProps = {
   runners?: Runner[];
   role?: UserRole;
@@ -87,9 +86,6 @@ export function AutomationsView({ runners = [], role = UserRole.ADMIN, createOpe
   </>;
 }
 
-// AutomationsPage is every automation the control plane runs, from files in
-// the repository and saved in Jidoka, and for anyone who may, the way to make
-// one.
 export function AutomationsPage({ runners = [], role = UserRole.ADMIN }: { runners?: Runner[]; role?: UserRole }) {
   const canRun = role !== UserRole.VIEWER;
   const [createOpen, setCreateOpen] = useState(false);

@@ -13,8 +13,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 )
 
-// schemaShape is what both engines must agree on: every column with its type,
-// nullability and default, every primary key, index and foreign key.
 type schemaShape struct {
 	Columns     map[string]schemaColumn // table.column
 	PrimaryKeys map[string]string       // table: columns
@@ -77,7 +75,6 @@ func TestEnginesShareOneSchema(t *testing.T) {
 	}
 }
 
-// diffShapes lists every way postgres differs from sqlite, one line each.
 func diffShapes(sqlite, postgres schemaShape) []string {
 	return slices.Concat(
 		diffMaps("column", sqlite.Columns, postgres.Columns),
@@ -110,7 +107,6 @@ func diffMaps[V comparable](kind string, sqlite, postgres map[string]V) []string
 	return diffs
 }
 
-// columnTypes maps each engine's spelling of a type to one name.
 var columnTypes = map[string]string{
 	"TEXT": "text", "text": "text",
 	"INTEGER": "integer", "integer": "integer",
@@ -128,7 +124,6 @@ func columnType(t *testing.T, table, column, spelled string) string {
 	return name
 }
 
-// indexDefinition is how an index reads on either engine.
 func indexDefinition(table string, unique, partial bool, columns []string) string {
 	definition := table + "(" + strings.Join(columns, ", ") + ")"
 	if unique {
@@ -272,13 +267,12 @@ func sqliteShape(t *testing.T, db *database.DB) schemaShape {
 	return shape
 }
 
-// postgresDefault drops the cast Postgres adds to a literal default: ”::text.
+// postgresDefault matches the cast Postgres adds to a literal default, such
+// as ::text.
 var postgresDefault = regexp.MustCompile(`::[a-z ]+$`)
 
-// emptyBytes is how each engine spells a default of no bytes.
 var emptyBytes = map[string]bool{`X''`: true, `'\x'`: true}
 
-// columnDefault is how a column's default reads on either engine.
 func columnDefault(spelled string) string {
 	spelled = postgresDefault.ReplaceAllString(spelled, "")
 	if emptyBytes[spelled] {

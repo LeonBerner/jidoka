@@ -1,5 +1,3 @@
-// copyText writes text to the clipboard using the Clipboard API when available,
-// falling back to a temporary textarea and document.execCommand("copy").
 export async function copyText(text: string): Promise<void> {
   if (navigator.clipboard?.writeText) {
     try {

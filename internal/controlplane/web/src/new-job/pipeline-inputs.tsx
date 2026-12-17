@@ -4,8 +4,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import type { DeclaredInput } from "../new-job";
 
-// PipelineInputs are the values the chosen pipeline asks for, each named as
-// the pipeline names it. A default fills the field and makes it optional.
+// A default fills the field and makes it optional.
 type PipelineInputsProps = {
   declared: DeclaredInput[];
   values: Record<string, string>;

@@ -6,8 +6,6 @@ import (
 	"testing"
 )
 
-// outboxCheck is the formal check the issue that added the format gives as its
-// example.
 const outboxCheck = `---
 name: outbox-delivery
 description: Use when changing how outbox rows are claimed, sent or marked.
@@ -43,7 +41,7 @@ func TestParseFormalCheckReadsTheFrontMatter(t *testing.T) {
 	}
 }
 
-// A commit of digits only reads as a number in YAML, and it is still a commit.
+// A commit of digits only reads as a number in YAML.
 func TestParseFormalCheckTakesACommitOfDigitsOnly(t *testing.T) {
 	check, err := ParseFormalCheck("outbox-delivery", strings.Replace(outboxCheck, "sync_commit: 4f2c9e1", "sync_commit: 1234567", 1))
 	if err != nil || check.SyncCommit != "1234567" {

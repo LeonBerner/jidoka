@@ -14,7 +14,6 @@ import { relativeTime, useNow } from "../display";
 import { errorText } from "../query";
 import { useGateDecision } from "./use-gate-decision";
 
-// formatCountdown formats the time left until a gate times out.
 export function formatCountdown(timeoutAt: Timestamp | undefined, now = Date.now()): string {
   const time = timestampMillis(timeoutAt);
   if (!Number.isFinite(time)) return "";
@@ -33,11 +32,8 @@ export function formatCountdown(timeoutAt: Timestamp | undefined, now = Date.now
 
 const spinner = <LoaderCircle className="motion-safe:animate-spin-running" aria-hidden="true" />;
 
-// GatePanel is the question a paused job asks a person, and the one place on
-// the page to answer it. It is the first thing under the title, edged in the
-// attention colour, with the question set larger than anything but the title.
-// Its details are text in a well, never markup. A viewer reads it and cannot
-// decide.
+// The gate's details are text in a well, never markup. A viewer reads it and
+// cannot decide.
 export function GatePanel({ job, canRun }: { job: Job; canRun: boolean }) {
   const gate = job.gate ?? create(GateSchema);
   const now = useNow(Boolean(gate.waitingSince || gate.timeoutAt));

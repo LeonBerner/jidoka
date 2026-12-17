@@ -4,7 +4,6 @@ import (
 	"testing"
 )
 
-// Opening a pull request moves the issue to the team's In Review state, with the comment.
 func TestAPullRequestMovesItsLinearIssueToInReview(t *testing.T) {
 	p := newPolling(t)
 	job := p.started(t)
@@ -20,7 +19,6 @@ func TestAPullRequestMovesItsLinearIssueToInReview(t *testing.T) {
 	}
 }
 
-// A team with no state named In Review keeps its issue where it is, and still hears of the pull request.
 func TestAPullRequestLeavesTheStateOfATeamWithNoInReview(t *testing.T) {
 	p := newPolling(t)
 	p.linear.noReview = true
@@ -37,7 +35,6 @@ func TestAPullRequestLeavesTheStateOfATeamWithNoInReview(t *testing.T) {
 	}
 }
 
-// A rerun's start never pulls an issue back from a later started state, such as In Review.
 func TestARerunLeavesAnIssueInReviewWhereItIs(t *testing.T) {
 	p := newPolling(t)
 	job := p.started(t)

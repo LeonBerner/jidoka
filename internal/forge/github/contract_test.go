@@ -18,7 +18,6 @@ func TestContract(t *testing.T) {
 	})
 }
 
-// host is GitHub on fakegh, which serves owner/repo.
 type host struct {
 	github   *fakegh.GitHub
 	pulls    int
@@ -78,7 +77,7 @@ func (h *host) SetCommits(number int, commits ...forge.Commit) {
 	h.github.SetCommits(number, found...)
 }
 
-// user is none for an account that is gone or an author no account matches.
+// user is null for an account that is gone or an author no account matches.
 func user(login string, bot bool) any {
 	if login == "" {
 		return nil

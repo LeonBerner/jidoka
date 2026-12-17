@@ -19,10 +19,8 @@ import (
 // get placeholders, and the egress proxy, which this process serves, puts the
 // values in.
 type Credentials struct {
-	proxy *egress.Proxy
-	// address is where steps reach the proxy.
-	address string
-	// direct lists the hosts steps reach without it.
+	proxy      *egress.Proxy
+	address    string
 	direct     string
 	configured []config.Credential
 }
@@ -38,12 +36,9 @@ func ServeCredentials(configured []config.Credential, options egress.Options, li
 	return &Credentials{proxy: proxy, address: address, direct: direct, configured: configured}, nil
 }
 
-// Close stops the proxy.
 func (c *Credentials) Close() { c.proxy.Close() }
 
-// RunCredentials is what one run holds in place of its credentials.
 type RunCredentials struct {
-	// Access is how the run's steps use the proxy.
 	Access egress.Access
 	// Token stands in for the run's forge token. It is empty for a run that
 	// names no repository.
@@ -118,10 +113,9 @@ func (c *Credentials) OpenWithout() *RunCredentials {
 	return opened
 }
 
-// Close ends the run's use of its credentials.
 func (c *RunCredentials) Close() { c.run.Close() }
 
-// SetToken makes token the run's forge token from its next request on.
+// The new token applies from the run's next request on.
 func (c *RunCredentials) SetToken(token string) {
 	c.see(token)
 	c.mu.Lock()

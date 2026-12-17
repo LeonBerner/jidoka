@@ -31,10 +31,6 @@ func heldOut(summary EvalSummary, jobs []string, counted int, passed ...int) Eva
 	return summary
 }
 
-// One eval beats another only when its worst trial is better than the other's
-// best, so a gap the trials' own spread could make is a tie. The trials are
-// rated by the held-out tests when both evals ran them for the same jobs, and
-// by the merge gate otherwise.
 func TestAnEvalBeatsAnotherOnlyWhenItsWorstTrialBeatsTheOthersBest(t *testing.T) {
 	jobs, others := []string{"j_1", "j_2"}, []string{"j_1"}
 	for _, test := range []struct {
@@ -69,8 +65,6 @@ func TestAnEvalBeatsAnotherOnlyWhenItsWorstTrialBeatsTheOthersBest(t *testing.T)
 	}
 }
 
-// A comparison counts only the jobs every eval replayed, each eval's trials
-// apart, and what its eval jobs that ended spent for each the gate allows.
 func TestEvalsCompareOverTheJobsEveryOneReplayed(t *testing.T) {
 	c := newEvalClock(t)
 	shared := createJob(t, c.store, "api:shared")

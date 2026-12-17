@@ -24,14 +24,12 @@ func (candidate) Keep(context.Context, *sql.Tx) error { return nil }
 
 var (
 	evalBase = strings.Repeat("e", 40)
-	// allowed is a merge gate's judgment that lets Jidoka merge, and held one that does not.
-	allowed = jobs.MergeGate{Decision: "approve", Risk: "low", Reason: "Safe."}
-	held    = jobs.MergeGate{Decision: "human_review", Risk: "medium", Reason: "Touches auth."}
+	allowed  = jobs.MergeGate{Decision: "approve", Risk: "low", Reason: "Safe."}
+	held     = jobs.MergeGate{Decision: "human_review", Risk: "medium", Reason: "Touches auth."}
 )
 
 func dollars(amount float64) *float64 { return &amount }
 
-// evalClock runs a test's jobs and runs on a clock it moves by hand.
 type evalClock struct {
 	store fixture
 	at    time.Time
@@ -43,13 +41,11 @@ func newEvalClock(t *testing.T) *evalClock {
 	return c
 }
 
-// replay makes the eval job of the eval hash that replays original, made by bob.
 func (c *evalClock) replay(t *testing.T, hash string, original jobstore.Job) jobstore.Job {
 	t.Helper()
 	return c.trial(t, hash, original, 1)
 }
 
-// trial is replay for one trial of original.
 func (c *evalClock) trial(t *testing.T, hash string, original jobstore.Job, trial int) jobstore.Job {
 	t.Helper()
 	c.at = c.at.Add(time.Minute)
@@ -63,7 +59,6 @@ func (c *evalClock) trial(t *testing.T, hash string, original jobstore.Job, tria
 	return replay
 }
 
-// start queues a run of the job and a runner takes it.
 func (c *evalClock) start(t *testing.T, jobID string) string {
 	t.Helper()
 	if _, err := c.store.QueueRun(t.Context(), jobID, "claude", nil, 0); err != nil {
@@ -76,8 +71,6 @@ func (c *evalClock) start(t *testing.T, jobID string) string {
 	return claim.Run.ID
 }
 
-// run runs the job once for took, with what the run used and measured, and
-// ends it as ended says.
 func (c *evalClock) run(t *testing.T, jobID string, took time.Duration, tokens int64, cost *float64, change *runnerv1.Change, ended jobs.RunEnded) {
 	t.Helper()
 	runID := c.start(t, jobID)
@@ -150,8 +143,6 @@ func TestAnEvalComparesWhatEachJobDidInItsFirstTurn(t *testing.T) {
 	}
 }
 
-// Both sides count the same jobs: a pair whose eval job still works is in
-// neither side's totals.
 func TestAnEvalAddsUpOnlyThePairsWhoseEvalJobEnded(t *testing.T) {
 	c := newEvalClock(t)
 	quick := createJob(t, c.store, "api:quick")
@@ -180,9 +171,7 @@ func TestAnEvalAddsUpOnlyThePairsWhoseEvalJobEnded(t *testing.T) {
 	}
 }
 
-// The live side counts each job once, and the candidate side each of its
-// trials that ended, so a fraction of each reads right. A trial started later
-// joins its job's rows.
+// A trial started later joins its job's rows.
 func TestAnEvalCountsEachJobOnceAndEachTrialThatEnded(t *testing.T) {
 	c := newEvalClock(t)
 	done := createJob(t, c.store, "api:done")
@@ -250,9 +239,7 @@ func TestNoEvalsListNone(t *testing.T) {
 	}
 }
 
-// An eval counts every eval job that ended of a job some eval job ran held-out
-// tests for, so one that never got to run them did not pass them. A job with
-// none is not counted.
+// An eval job that never got to run the held-out tests did not pass them.
 func TestHeldOutTestsCountEveryEvalJobOfAJobThatHasThem(t *testing.T) {
 	c := newEvalClock(t)
 	tested := createJob(t, c.store, "api:tested")

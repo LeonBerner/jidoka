@@ -81,14 +81,12 @@ func TestCreateJobPipelineIsRunAndListed(t *testing.T) {
 		t.Fatalf("created job = %v, want pipeline fast", created)
 	}
 
-	// Another job on the same pipeline, so the list has two.
 	other := promptJob("run-with-pipeline-2")
 	other.Pipeline = "fast"
 	if _, err := f.createJob(t, f.token, other); err != nil {
 		t.Fatal(err)
 	}
 
-	// ListJobs and GetJob include the pipeline.
 	list := f.jobList(t, &jidokav1.ListJobsRequest{})
 	if len(list.Jobs) != 2 {
 		t.Fatalf("list jobs = %v", list)
@@ -111,14 +109,12 @@ func TestCreateJobUnknownPipelineAndChildPipeline(t *testing.T) {
 	f := newFixture(t)
 	f.useMultiPipelineFactory()
 
-	// An unknown pipeline is INVALID_ARGUMENT.
 	request := promptJob("unknown-pipeline")
 	request.Pipeline = "nonexistent"
 	if _, err := f.createJob(t, f.token, request); codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), `pipeline "nonexistent" does not exist`) {
 		t.Fatalf("unknown pipeline: err = %v", err)
 	}
 
-	// Trigger a child job and verify GetJob returns children[].pipeline.
 	parentRequest := promptJob("parent-child-pipeline")
 	parentRequest.Pipeline = "default"
 	parentRequest.Work = &jidokav1.CreateJobRequest_Prompt{Prompt: "Parent job"}
@@ -157,7 +153,6 @@ func TestAutomationsTakeAPipelineOnCreateUpdateListAndRun(t *testing.T) {
 		t.Fatalf("created automation = %v, err = %v, want pipeline fast", created, err)
 	}
 
-	// An update changes the pipeline, and a pipeline the factory lacks is refused.
 	updated, err := f.updateAutomation(t, "nightly-fast", automationSpec("Run default checks."))
 	if err != nil || updated.Spec.Pipeline != "default" {
 		t.Fatalf("updated automation = %v, err = %v, want pipeline default", updated, err)
@@ -172,7 +167,6 @@ func TestAutomationsTakeAPipelineOnCreateUpdateListAndRun(t *testing.T) {
 		t.Fatalf("listed automations = %v", listed)
 	}
 
-	// A run takes a pipeline override.
 	override := "fast"
 	started, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "nightly-fast", Pipeline: &override})
 	if err != nil || !started.Created || started.Job.Pipeline != "fast" {

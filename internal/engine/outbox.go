@@ -19,12 +19,10 @@ const (
 	maxPostBytes = 60000
 	// deliveryHold is how long a worker keeps the rows it claimed. It outlasts
 	// deliveryTimeout and recordMargin, so a page sends at least its first row.
-	deliveryHold = 2 * time.Minute
-	// deliveryTimeout bounds one send.
+	deliveryHold    = 2 * time.Minute
 	deliveryTimeout = time.Minute
 	// recordMargin is what a send leaves of its claim for the write that records it.
 	recordMargin = 10 * time.Second
-	// deliveryPage is how many rows of a kind one pass takes.
 	deliveryPage = 50
 	// A failed row is tried again after retryFloor, then after twice as long
 	// each time, up to retryCeiling.
@@ -117,9 +115,8 @@ func (e *Engine) senders() map[string]sender {
 	return senders
 }
 
-// Deliver sends every due row of the outbox once and waits for all of it. Each kind goes
-// on its own, so a slow forge does not hold up a linked job. A failed row waits for its
-// next attempt and does not hold up the rest. It returns what it could not record. The
+// Deliver sends every due row of the outbox once and waits for all of it. Each kind goes on its
+// own, so a slow forge does not hold up a linked job. It returns what it could not record. The
 // delivery loop does not call it: it would wait for the slowest kind.
 func (e *Engine) Deliver(ctx context.Context) error {
 	senders := e.senders()
@@ -199,7 +196,6 @@ func (e *Engine) deliverRows(ctx context.Context, kind string, send sender, rows
 	return clean, nil
 }
 
-// permanent reports an error that no later attempt can fix.
 func permanent(err error) bool {
 	return errors.Is(err, ErrPermanentTrigger) || errors.Is(err, traces.ErrPermanent) || forge.IsPermanent(err)
 }

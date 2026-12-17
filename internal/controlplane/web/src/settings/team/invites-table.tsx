@@ -59,8 +59,7 @@ function InviteRow({ invite, team, confirm }: { invite: Invite; team: Team; conf
   </>;
 }
 
-// InvitesTable lists the invites no one has accepted yet. A new link replaces
-// a lost one; revoking an invite stops its link working.
+// A new link replaces a lost one; revoking an invite stops its link working.
 export function InvitesTable({ invites, team, confirm }: { invites: Invite[]; team: Team; confirm: Confirm }) {
   return <Table label="Pending invites" flush>
     <TableHeader className="static">

@@ -5,10 +5,8 @@ import { errorText } from "../query";
 import { changeHarness, changePipeline, declaredInputs, findPipeline, formFromAutomation, resetToSaved, withOptions } from "./automation-form";
 import { useEditorOptions } from "./use-automation-options";
 
-// useAutomationForm holds the form a dialog edits and the options it chooses
-// from. The options fill the gaps the form left once, when they first arrive,
-// and never overwrite a choice after that. saved is the automation the form
-// started from, or null for a new one.
+// The options fill the gaps the form left once, when they first arrive, and
+// never overwrite a choice after that. saved is null for a new automation.
 export function useAutomationForm(saved: Automation | null | undefined) {
   const loaded = useEditorOptions();
   const { options } = loaded;
@@ -36,15 +34,12 @@ export function useAutomationForm(saved: Automation | null | undefined) {
   };
 }
 
-// AutomationFlow is what useAutomationForm hands the dialog and its fields.
 export type AutomationFlow = ReturnType<typeof useAutomationForm>;
 
-// useSubmit runs a dialog's request: it is pending until it fails, and a
-// failure shows its message in the dialog. A request that works leaves the
-// dialog pending and hands its result to done, which closes it. If the dialog
-// went away while the request was out, done never runs, so a run that starts
-// late does not pull the person back from wherever they went. Signing out is
-// the cache's to handle, and shows no error.
+// A request that works leaves the dialog pending and hands its result to done,
+// which closes it. If the dialog went away while the request was out, done
+// never runs, so a run that starts late does not pull the person back from
+// wherever they went. Signing out is the cache's to handle, and shows no error.
 export function useSubmit() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");

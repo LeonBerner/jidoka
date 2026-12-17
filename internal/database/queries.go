@@ -11,13 +11,11 @@ import (
 // branches on the engine. The names below come from sqlitedb only because it is
 // the package the others alias.
 type (
-	// queries is every statement the database runs, on one engine's database.
 	queries = sqlitedb.Querier
-	// conn is what the generated queries run on: a pool or a transaction.
+	// conn is a pool or a transaction.
 	conn = sqlitedb.DBTX
 )
 
-// bind returns the constructor of the generated queries for engine.
 func bind(engine Engine) func(conn) queries {
 	if engine == Postgres {
 		return func(c conn) queries { return postgresdb.New(c) }

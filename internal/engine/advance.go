@@ -9,8 +9,6 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
-// awaited is what a live job waits for. It picks the one step its workflow
-// takes on it, from steps.
 type awaited int
 
 const (
@@ -46,7 +44,6 @@ var steps = map[awaited]func(*Engine, context.Context, jobstore.Job) (time.Durat
 	awaitPR:     (*Engine).checkPullRequest,
 }
 
-// Next is what a step tells its workflow to do.
 type Next struct {
 	// Ended says the job needs its workflow no more.
 	Ended bool `json:"ended,omitempty"`
@@ -89,10 +86,9 @@ func (e *Engine) Advance(ctx context.Context, jobID string) (Next, error) {
 	return Next{Wait: wait}, nil
 }
 
-// queueRun queues a run for a working job that has none going, once the
-// backoff of the retry it waits for has passed, and waits for the run to end.
-// A job that waits to retry is looked at again once its backoff has passed,
-// and a job whose run waits for a runner once its queue timeout has passed.
+// queueRun queues a run only once the backoff of the retry the job waits for has passed. Until then
+// the wait is that backoff, and a job whose run waits for a runner is looked at again once its
+// queue timeout has passed.
 func (e *Engine) queueRun(ctx context.Context, job jobstore.Job) (time.Duration, error) {
 	awaits, err := e.Store.AwaitsRun(ctx, job.ID)
 	if err == nil && awaits {
@@ -107,8 +103,6 @@ func (e *Engine) queueRun(ctx context.Context, job jobstore.Job) (time.Duration,
 	return e.expireQueue(ctx, job.ID)
 }
 
-// expireGate times the job's gate out once its deadline passed, and otherwise
-// waits for a person until the deadline.
 func (e *Engine) expireGate(ctx context.Context, job jobstore.Job) (time.Duration, error) {
 	if job.Gate == nil || job.Gate.TimeoutAt == nil {
 		return e.recheck, nil
@@ -123,9 +117,8 @@ func (e *Engine) expireGate(ctx context.Context, job jobstore.Job) (time.Duratio
 	return e.recheck, nil
 }
 
-// checkPullRequest looks at the job's pull request once: it records a merge or
-// close, and merges or fails on the checks of one handed over. It looks again
-// after the PR interval.
+// checkPullRequest records a merge or close, and merges or fails on the checks of a pull request
+// that was handed over.
 func (e *Engine) checkPullRequest(ctx context.Context, job jobstore.Job) (time.Duration, error) {
 	interval := e.prInterval()
 	if e.forges() == nil {

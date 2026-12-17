@@ -15,12 +15,10 @@ type Project struct {
 	Repo    string    `json:"repo"`
 	AddedBy string    `json:"added_by"`
 	AddedAt time.Time `json:"added_at"`
-	// MaxRunningJobs is how many of the project's jobs may run at once. Nil
-	// lets any number.
+	// MaxRunningJobs is nil when any number may run at once.
 	MaxRunningJobs *int `json:"max_running_jobs,omitempty"`
 }
 
-// Projects lists the repositories added in the web app, by name.
 func (s *Store) Projects(ctx context.Context) ([]Project, error) {
 	rows, err := s.pool.ListProjects(ctx)
 	if err != nil {
@@ -41,13 +39,12 @@ func (s *Store) Projects(ctx context.Context) ([]Project, error) {
 	return projects, nil
 }
 
-// AddProject adds a repository. Adding one that is already there does nothing.
+// Adding a repository that is already there does nothing.
 func (s *Store) AddProject(ctx context.Context, repo, by string) error {
 	return s.pool.InsertProject(ctx, sqlitedb.InsertProjectParams{Repo: repo, AddedBy: by, AddedAt: database.Stamp(s.now())})
 }
 
-// RemoveProject removes a repository added in the web app. It reports whether
-// there was one to remove.
+// RemoveProject reports whether there was one to remove.
 func (s *Store) RemoveProject(ctx context.Context, repo string) (bool, error) {
 	removed, err := s.pool.DeleteProject(ctx, repo)
 	return removed > 0, err

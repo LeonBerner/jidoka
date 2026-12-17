@@ -4,8 +4,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 const titles = ["w-2/3", "w-1/2", "w-3/4", "w-3/5", "w-2/3", "w-1/2"];
 const chips = ["w-20", "w-20", "w-16", "w-20", "w-24", "w-16"];
 
-// JobsSkeleton holds the views, the filters, the list and the preview in the
-// shape they will take, until the first jobs arrive.
 export function JobsSkeleton() {
   return <div data-jobs-skeleton role="status" aria-busy="true" className="flex min-h-0 flex-1 flex-col">
     <span className="sr-only">Loading jobs</span>

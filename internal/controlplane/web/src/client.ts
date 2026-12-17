@@ -4,8 +4,6 @@
 import { Code, ConnectError, type Transport } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 
-// SignedOutError says the control plane no longer knows the caller, so the app
-// shows the sign-in screen.
 export class SignedOutError extends Error {
   constructor() {
     super("Sign in to continue.");
@@ -29,8 +27,8 @@ export const transport: Transport = {
   unary: (...call) => connectTransport.unary(...call).catch(signedOutOnUnauthenticated),
 };
 
-// describeError is what to tell a person about a failed call: the server's own
-// words, without the "[code]" a Connect error puts in front of them.
+// describeError gives the server's own words, without the "[code]" a Connect error
+// puts in front of them.
 export function describeError(failure: unknown): string {
   if (failure instanceof ConnectError) return failure.rawMessage;
   return failure instanceof Error ? failure.message : String(failure);

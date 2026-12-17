@@ -18,10 +18,8 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// VerifyFile is the file jidoka verify writes in the control directory.
 const VerifyFile = "verify.json"
 
-// Result is what running one formal check found.
 type Result string
 
 const (
@@ -36,16 +34,12 @@ const (
 	CheckDrift Result = "drift"
 )
 
-// CheckReport is what verify.json says about one formal check.
 type CheckReport struct {
 	Name   string `json:"name"`
 	Result Result `json:"result"`
-	// Detail says why the check failed or drifted.
 	Detail string `json:"detail,omitempty"`
 }
 
-// Verification is verify.json: what each formal check that a change touches
-// found, at the commit it ran on.
 type Verification struct {
 	Head   string        `json:"head"`
 	Checks []CheckReport `json:"checks"`
@@ -55,27 +49,22 @@ type Verification struct {
 // and returns an error when it fails.
 type Shell func(ctx context.Context, command string) error
 
-// VerifyOptions configures jidoka verify.
 type VerifyOptions struct {
-	// Git runs Jidoka's own git commands in the workspace.
-	Git Git
-	// Shell runs each check's command.
+	Git   Git
 	Shell Shell
 	// Base is the base branch's ref. The checks come from it, never from the
 	// change, so a change cannot remove a check meant to run on it.
 	Base string
-	// Control is the control directory, where verify.json goes.
+	// Control is the control directory.
 	Control string
 	Log     io.Writer
 }
 
-// Verify runs each formal check in the base branch's VerifyDir whose covers
-// the change since the merge base touches, and writes verify.json with what
-// each found. A check whose command fails fails. One that passes drifts when
-// code it covers changed after its sync_commit and the change did not update
-// the check. A check the base branch has but cannot be read fails whatever the
-// change touches, since nothing says what it covers. It returns an error only
-// when it cannot look at the repository or write verify.json.
+// Verify runs each formal check in the base branch's VerifyDir whose covers the
+// change since the merge base touches. A check the base branch has but cannot
+// be read fails whatever the change touches, since nothing says what it covers.
+// Verify returns an error only when it cannot look at the repository or write
+// verify.json.
 func Verify(ctx context.Context, options VerifyOptions) (Verification, error) {
 	if options.Log == nil {
 		options.Log = io.Discard
@@ -129,9 +118,7 @@ func Verify(ctx context.Context, options VerifyOptions) (Verification, error) {
 	return verification, nil
 }
 
-// verifyCheck reads the check in folder name of the base branch and, when the
-// change touches what it covers, runs it. A check that cannot be read counts
-// as touched.
+// A check that cannot be read counts as touched.
 func verifyCheck(ctx context.Context, options VerifyOptions, name, base, from, head string) (CheckReport, bool) {
 	failed := func(detail string) (CheckReport, bool) {
 		return CheckReport{Name: name, Result: CheckFail, Detail: detail}, true
@@ -192,8 +179,6 @@ func driftOf(ctx context.Context, git Git, check FormalCheck, from, head string)
 	return fmt.Sprintf("%s changed since its sync_commit %s, and this change does not update the check", strings.Join(names, ", "), check.SyncCommit), nil
 }
 
-// changedCovers lists the covers whose code differs between commits from and
-// to.
 func changedCovers(ctx context.Context, git Git, from, to string, covers []Cover) ([]Cover, error) {
 	var changed []Cover
 	for _, cover := range covers {
@@ -219,8 +204,7 @@ func changedCovers(ctx context.Context, git Git, from, to string, covers []Cover
 	return changed, nil
 }
 
-// objectAt is the ID of the file or folder at path in commit, or "" when the
-// commit has none.
+// objectAt is "" when the commit has nothing at path.
 func objectAt(ctx context.Context, git Git, commit, path string) string {
 	id, err := gitOutput(ctx, git, "rev-parse", "--verify", "--quiet", commit+":"+path)
 	if err != nil {
@@ -280,7 +264,6 @@ func declarationIn(ctx context.Context, git Git, object string, cover Cover) (st
 	return strings.Join(found, "\n"), nil
 }
 
-// receiverOf names the type a method is declared on, or "" for a function.
 func receiverOf(function *ast.FuncDecl) string {
 	if function.Recv == nil || len(function.Recv.List) == 0 {
 		return ""
@@ -302,7 +285,6 @@ func receiverOf(function *ast.FuncDecl) string {
 	}
 }
 
-// commitOf resolves ref to the full ID of its commit.
 func commitOf(ctx context.Context, git Git, ref string) (string, error) {
 	id, err := gitOutput(ctx, git, "rev-parse", "--verify", "--quiet", ref+"^{commit}")
 	if err != nil {
@@ -311,11 +293,8 @@ func commitOf(ctx context.Context, git Git, ref string) (string, error) {
 	return id, nil
 }
 
-// ErrNoVerification means the control directory has no verify.json.
 var ErrNoVerification = errors.New("the verify step wrote no verify.json")
 
-// ReadVerification reads and strictly checks verify.json in the control
-// directory.
 func ReadVerification(control string) (Verification, error) {
 	var verification Verification
 	body, err := os.ReadFile(filepath.Join(control, VerifyFile))
@@ -350,9 +329,8 @@ func ReadVerification(control string) (Verification, error) {
 	return verification, nil
 }
 
-// verifyBlocker says why the formal checks stop a merge of head, or "" when
-// they allow one. Every check must pass, at head. An empty head skips that
-// part.
+// verifyBlocker is "" when the formal checks allow a merge. With an empty head,
+// it does not matter which commit they ran on.
 func verifyBlocker(verification Verification, head string) string {
 	if head != "" && verification.Head != head {
 		return fmt.Sprintf("the formal checks ran on %s, not on the head %s", shortSHA(verification.Head), shortSHA(head))

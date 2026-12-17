@@ -13,18 +13,13 @@ import (
 // "add-label 7 merge-gate:observe".
 type Step struct {
 	// PR is the branch's pull request, or nil when it has none.
-	PR *forge.BranchPR
-	// Err, when set, fails every call.
-	Err error
-	// CreateErr fails CreatePR, such as the forge refusing it.
-	CreateErr error
-	// Created and Edited are the changes CreatePR and EditPR were given.
-	Created []forge.PRChange
-	Edited  []forge.PRChange
-	// Cloned lists the directories Clone was asked to fill.
-	Cloned []string
-	Calls  []string
-	// NextNumber numbers the next pull request CreatePR opens.
+	PR         *forge.BranchPR
+	Err        error
+	CreateErr  error
+	Created    []forge.PRChange
+	Edited     []forge.PRChange
+	Cloned     []string
+	Calls      []string
 	NextNumber int
 }
 

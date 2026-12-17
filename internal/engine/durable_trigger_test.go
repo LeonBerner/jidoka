@@ -75,8 +75,6 @@ func startLinkedJobs(t *testing.T, e *Engine, d *Durable) {
 	}
 }
 
-// runsTheLinkedJob waits for the run of the parent's one linked job, which only
-// the linked job's workflow queues.
 func runsTheLinkedJob(t *testing.T, e *Engine, d *Durable, parentID string) {
 	t.Helper()
 	run := claim(t, e)

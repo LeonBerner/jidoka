@@ -12,8 +12,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/sources"
 )
 
-// linearIntake is an intake over a fresh store that connects the
-// repositories in config.yaml.
 func linearIntake(t *testing.T, repositories ...string) *sources.Intake {
 	t.Helper()
 	stores := openTestStores(t)
@@ -81,19 +79,16 @@ func TestLinearRejectsPipelineWithRequiredInputs(t *testing.T) {
 		},
 	}
 
-	// Pipeline with only optional inputs (including empty-string default) is allowed.
 	if poller, err := linearPoller(t.Context(), linearConfig(nil, map[string]string{"ENG": "owner/jidoka"}), loaded, intake, intake.Store, io.Discard); err != nil || poller == nil {
 		t.Fatalf("optional-input pipeline rejected: poller = %v, err = %v", poller, err)
 	}
 
-	// Explicit linear.pipeline with required inputs is rejected.
 	cfg := linearConfig(nil, map[string]string{"ENG": "owner/jidoka"})
 	cfg.Linear.Pipeline = "deploy"
 	if _, err := linearPoller(t.Context(), cfg, loaded, intake, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), "required inputs (environment)") {
 		t.Fatalf("linear.pipeline with required input err = %v", err)
 	}
 
-	// Fallback to default_pipeline with required inputs is also rejected.
 	cfg = linearConfig(nil, map[string]string{"ENG": "owner/jidoka"})
 	cfg.Server.DefaultPipeline = "deploy"
 	if _, err := linearPoller(t.Context(), cfg, loaded, intake, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), "required inputs (environment)") {

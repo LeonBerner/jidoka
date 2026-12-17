@@ -63,7 +63,6 @@ func trackedFiles(t *testing.T) map[string][]byte {
 	return files
 }
 
-// git runs git in the module root and returns what it prints.
 func git(t *testing.T, args ...string) string {
 	t.Helper()
 	command := exec.Command("git", args...)

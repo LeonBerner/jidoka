@@ -4,9 +4,7 @@ import type { JobStateName } from "../jobs";
 import type { AndonState } from "@/components/ui/status";
 import { stepTime, type RunOutcome, type StepStateName, type StepView } from "../step-log";
 
-// jobAndon is how a job's UI state (jobState in jobs.ts) reads on the andon:
-// the token family, and the word when it is not the family's own. A job whose
-// pull request merged is done and says Merged with git-merge.
+// A job whose pull request merged is done and says Merged with git-merge.
 export function jobAndon(state: JobStateName, job?: Pick<Job, "pullRequest">): { state: AndonState; label: string; icon?: LucideIcon } {
   switch (state) {
     case "failed": return { state: "stopped", label: "Failed" };
@@ -22,9 +20,8 @@ export function jobAndon(state: JobStateName, job?: Pick<Job, "pullRequest">): {
   }
 }
 
-// stepAndon is the andon state of a step's state, per docs/design-system.md.
-// A skipped or pending step gets its own icon, so it does not read as
-// cancelled or queued work.
+// The mapping is in docs/design-system.md. A skipped or pending step gets its
+// own icon, so it does not read as cancelled or queued work.
 const steps: Partial<Record<StepStateName, { state: AndonState; icon?: LucideIcon }>> = {
   failed: { state: "stopped" },
   timed_out: { state: "stopped" },
@@ -43,11 +40,10 @@ export function stepAndon(state: StepStateName): { state: AndonState; icon?: Luc
   return steps[state] || { state: "cancelled", icon: Minus };
 }
 
-// stepWords is each step state in a word.
 export const stepWords: Record<StepStateName, string> = { succeeded: "Passed", approved: "Approved", held: "Held", waiting: "Waiting", running: "Running", failed: "Failed", denied: "Denied", timed_out: "Timed out", cancelled: "Cancelled", skipped: "Skipped", pending: "Pending", unknown: "" };
 
-// stepStatusText is what a step says beside its name: how long it took or
-// has run, or, when time says nothing, its state in a word.
+// stepStatusText says how long the step took or has run, or, when time says
+// nothing, its state in a word.
 export function stepStatusText(step: Pick<StepView, "state" | "kind" | "resumed" | "startedAt" | "durationMillis">, now: number, fallbackToWord = false): string {
   if (step.state === "approved") return "Approved";
   if (step.state === "denied") return "Denied";
@@ -61,8 +57,8 @@ export function stepStatusText(step: Pick<StepView, "state" | "kind" | "resumed"
   return timed || (fallbackToWord ? stepWords[step.state] : "");
 }
 
-// stepTone is the colour of a step's status text: the state's text colour for
-// a state a person should see, and tertiary for a plain duration.
+// stepTone is the state's text colour for a state a person should see, and
+// tertiary for a plain duration.
 export function stepTone(state: StepStateName): string {
   const { state: andon } = stepAndon(state);
   if (andon === "stopped" || andon === "attention") return `text-(--status-${andon}-fg)`;
@@ -70,8 +66,6 @@ export function stepTone(state: StepStateName): string {
   return "text-text-tertiary";
 }
 
-// runAndon is the andon state of where a run stands, for the line a run that
-// is not open shows.
 const runs: Record<RunOutcome, AndonState> = {
   queued: "queued",
   running: "running",

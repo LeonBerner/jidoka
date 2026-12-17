@@ -10,7 +10,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 )
 
-// Cursor returns a source's stored position. The bool is false on first use.
+// The bool is false on first use.
 func (s *Store) Cursor(ctx context.Context, source, repo string) (time.Time, bool, error) {
 	value, err := s.pool.GetCursor(ctx, sqlitedb.GetCursorParams{Source: source, Repo: repo})
 	if errors.Is(err, sql.ErrNoRows) {
@@ -23,7 +23,6 @@ func (s *Store) Cursor(ctx context.Context, source, repo string) (time.Time, boo
 	return parsed, err == nil, err
 }
 
-// SetCursor stores a source's position.
 func (s *Store) SetCursor(ctx context.Context, source, repo string, value time.Time) error {
 	return s.pool.SetCursor(ctx, sqlitedb.SetCursorParams{Source: source, Repo: repo, Cursor: database.Stamp(value)})
 }

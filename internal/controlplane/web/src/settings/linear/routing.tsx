@@ -6,9 +6,9 @@ import { TextLink } from "@/components/ui/text-link";
 import type { GetLinearSettingsResponse } from "../../gen/jidoka/v1/setup_pb";
 import { fixes, routingNote } from "../integrations";
 
-// Routing is which repository an issue's job works in: by its project, then
-// by its team. With neither mapped, no issue can find a repository, so the
-// page says so and links the guide that maps them.
+// An issue finds its repository by its project, then by its team. With neither
+// mapped, no issue can find one, so the page says so and links the guide that
+// maps them.
 export function Routing({ linear }: { linear: GetLinearSettingsResponse }) {
   const projects = linear.projects;
   const teams = linear.teams;

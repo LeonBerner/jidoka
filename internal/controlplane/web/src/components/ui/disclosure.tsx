@@ -2,15 +2,11 @@ import { useState, type ComponentProps, type MouseEvent, type ReactNode } from "
 import { ChevronRight } from "lucide-react";
 import { cn, focusRing } from "@/lib/utils";
 
-// Disclosure folds away detail a person opens on purpose. It is the browser's
-// details element, so it opens from the keyboard with Enter or Space. Given a
-// title it is a section of the page, never a card: the title in strong ink, the
-// summary beside it in quiet ink, a rule above. Without one, summary is the
-// whole line, such as a job's prompt or a workspace restore. Given open, the
-// caller holds whether it is open and onOpenChange hears each toggle;
-// otherwise it holds that itself. A section's children stay in the page while
-// closed, so find-in-page reaches them; a line's render only while it is open,
-// since what it holds can be a long log.
+// Given a title, Disclosure is a section of the page, never a card. Without
+// one, summary is the whole line, such as a job's prompt or a workspace
+// restore. Given open, the caller holds whether it is open. A section's
+// children stay in the page while closed, so find-in-page reaches them; a
+// line's render only while it is open, since what it holds can be a long log.
 export function Disclosure({ title, summary, open: held, defaultOpen = false, onOpenChange, className, summaryClassName, children, ...props }: Omit<ComponentProps<"details">, "title" | "open" | "onToggle"> & {
   title?: ReactNode;
   summary?: ReactNode;

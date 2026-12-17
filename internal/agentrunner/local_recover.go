@@ -24,7 +24,6 @@ const (
 	maxLostReports = 8
 )
 
-// errDataDirectoryInUse says another process holds the data directory's lock.
 var errDataDirectoryInUse = errors.New("another local runner, or jidoka runner check, is using it")
 
 // Lock takes the data directory for this process until the returned file is
@@ -125,7 +124,6 @@ func (l *Local) workDirectory(runID string) string {
 	return filepath.Join(l.config.DataDirectory, "work", runID)
 }
 
-// runIDsIn lists the entries of directory named after a run.
 func runIDsIn(directory string) ([]string, error) {
 	entries, err := os.ReadDir(directory)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {

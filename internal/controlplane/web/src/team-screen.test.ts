@@ -1,7 +1,3 @@
-// Settings: Team and My Account as redesigned on the design system (#32):
-// people and sessions in Tables, every change that takes something away asked
-// in place first, sessions named by their device, and nothing drawn outside
-// the tokens.
 import { expect, test } from "vitest";
 import React from "react";
 import type { MessageInitShape } from "@bufbuild/protobuf";
@@ -13,11 +9,8 @@ import { connectFailure, mockApi } from "./test-api";
 import { active, buttonNamed, click, eventually, press, query, queryAll, render, setValue, signedOut } from "./test-dom";
 
 
-// signedInAs is the GetMeResponse the shell hands a page: a GitHub account
-// with a role, or a token.
 const signedInAs = ({ role = UserRole.ADMIN, user, tokenName }: { role?: UserRole; user?: MessageInitShape<typeof ProfileSchema>; tokenName?: string }) => create(GetMeResponseSchema, { role, identity: user ? { case: "user", value: user } : { case: "tokenName", value: tokenName ?? "" } });
 
-// onGitHub is the github.com account a person signs in with.
 const onGitHub = (accountId: string, login: string) => ({ host: "github.com", accountId, login });
 const members = [
   teamMember({ id: "usr_1", role: UserRole.ADMIN, githubLogin: "boss", accounts: [onGitHub("1", "boss")], name: "Boss", email: "boss@team.example", lastSeenAt: "2026-11-26T12:00:00Z" }),

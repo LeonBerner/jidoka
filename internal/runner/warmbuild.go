@@ -35,7 +35,6 @@ type WarmMeta struct {
 	Commit string `json:"commit,omitempty"`
 }
 
-// WarmCloner clones the repository a warm workspace is built from.
 type WarmCloner struct {
 	// Environment is what git gets: proxies and certificates.
 	Environment []string
@@ -163,7 +162,6 @@ func WarmSetup(request runnerv1.RunRequest) (runnerv1.RunRequest, error) {
 	}, nil
 }
 
-// setupFailure says why the run WarmSetup made failed, or "".
 func setupFailure(result RunResult) string {
 	if result.State == StateSucceeded {
 		return ""

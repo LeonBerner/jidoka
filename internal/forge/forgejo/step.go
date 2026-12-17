@@ -12,24 +12,20 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
-// Step is a Forgejo server as a run's steps see it: its API with the step's
-// own token, and git for cloning.
 type Step struct {
 	client *client
 }
 
 var _ forge.Step = (*Step)(nil)
 
-// NewStep returns the Forgejo server at apiURL for a step. Every request uses
-// token and goes through transport.
 func NewStep(apiURL, token string, transport http.RoundTripper) *Step {
 	client := newClient(apiURL, token)
 	client.http.Transport = transport
 	return &Step{client: client}
 }
 
-// Clone clones from the clone_url Forgejo gives. The step's git credential
-// helper gives git the token for https://<host>/<owner>/<name>.
+// The step's git credential helper gives git the token for
+// https://<host>/<owner>/<name>, so Clone needs none.
 func (s *Step) Clone(ctx context.Context, repo forge.RepoRef, directory string) error {
 	settings, err := s.client.repository(ctx, repo)
 	if err != nil {
@@ -100,8 +96,7 @@ func (s *Step) Comment(ctx context.Context, repo forge.RepoRef, number int, body
 	return s.client.comment(ctx, repo, number, forge.Mark(body))
 }
 
-// EnsureLabel creates the label unless the repository has one by its name.
-// Forgejo allows two labels with one name, so it looks first.
+// Forgejo allows two labels with one name, so EnsureLabel looks first.
 func (s *Step) EnsureLabel(ctx context.Context, repo forge.RepoRef, wanted forge.Label) error {
 	named := func(found label) bool { return found.Name == wanted.Name }
 	labels, err := list(ctx, s.client, repoPath(repo)+"/labels", nil, 0, named)

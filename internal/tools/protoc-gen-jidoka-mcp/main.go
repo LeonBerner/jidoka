@@ -117,7 +117,7 @@ func generate(gen *protogen.Plugin) error {
 	return nil
 }
 
-// encode is the schema as indented JSON that keeps <, > and & as they are.
+// encode keeps <, > and & as they are.
 func encode(schema map[string]any) (string, error) {
 	var out strings.Builder
 	encoder := json.NewEncoder(&out)
@@ -129,7 +129,6 @@ func encode(schema map[string]any) (string, error) {
 	return strings.TrimSpace(out.String()), nil
 }
 
-// optionNumber is the field number of mcp_tool in MethodOptions.
 func optionNumber(gen *protogen.Plugin) (protowire.Number, error) {
 	file, ok := gen.FilesByPath[optionFile]
 	if !ok {
@@ -213,8 +212,7 @@ func fieldSchema(field *protogen.Field, seen []protoreflect.FullName) (map[strin
 	return valueSchema(field, seen)
 }
 
-// valueSchema is the schema of one value of a field, which is an element for a
-// repeated field and a map's value for a map.
+// A field's value is an element for a repeated field and a map's value for a map.
 func valueSchema(field *protogen.Field, seen []protoreflect.FullName) (map[string]any, error) {
 	switch field.Desc.Kind() {
 	case protoreflect.BoolKind:
@@ -242,7 +240,6 @@ func valueSchema(field *protogen.Field, seen []protoreflect.FullName) (map[strin
 	return map[string]any{"type": "integer"}, nil
 }
 
-// snakeCase turns CancelJob into cancel_job.
 func snakeCase(name string) string {
 	var b strings.Builder
 	for i, r := range name {
@@ -254,7 +251,6 @@ func snakeCase(name string) string {
 	return b.String()
 }
 
-// oneLine joins a doc comment into a single line.
 func oneLine(comment protogen.Comments) string {
 	return strings.Join(strings.Fields(string(comment)), " ")
 }

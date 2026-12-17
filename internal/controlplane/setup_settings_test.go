@@ -104,7 +104,6 @@ func TestGitHubSettingsCachesLookupsUntilTTLAndInvalidatesOnProjectChanges(t *te
 		t.Fatalf("add project: %v", err)
 	}
 
-	// First visit populates identity, installed, and repository access caches.
 	settings := f.githubSettings(t, false)
 	if len(settings.Repositories) != 1 || !settings.Repositories[0].Protected || settings.Repositories[0].Admin {
 		t.Fatalf("settings = %v", settings)
@@ -118,7 +117,6 @@ func TestGitHubSettingsCachesLookupsUntilTTLAndInvalidatesOnProjectChanges(t *te
 		t.Fatalf("after first settings call: id=%d repos=%v", idCalls, repoCalls)
 	}
 
-	// Within TTL: repeated visits reuse cached identity, installed, and branch protection.
 	f.github.SetAccess(false, true)
 	clock.Advance(githubCacheTTL / 2)
 	settings = f.githubSettings(t, false)
@@ -133,7 +131,6 @@ func TestGitHubSettingsCachesLookupsUntilTTLAndInvalidatesOnProjectChanges(t *te
 		t.Fatalf("within TTL: id=%d repos=%v", idCalls, repoCalls)
 	}
 
-	// refresh bypasses the cache and updates cached values.
 	settings = f.githubSettings(t, true)
 	if settings.Repositories[0].Protected || !settings.Repositories[0].Admin {
 		t.Fatalf("expected refreshed access, got %v", settings.Repositories[0])
@@ -147,7 +144,6 @@ func TestGitHubSettingsCachesLookupsUntilTTLAndInvalidatesOnProjectChanges(t *te
 		t.Fatalf("after refresh: id=%d repos=%v", idCalls, repoCalls)
 	}
 
-	// Advancing past TTL expires the cache and fetches fresh branch protection.
 	f.github.SetAccess(true, false)
 	clock.Advance(githubCacheTTL)
 	settings = f.githubSettings(t, false)
@@ -172,7 +168,6 @@ func TestGitHubSettingsCachesLookupsUntilTTLAndInvalidatesOnProjectChanges(t *te
 		t.Fatalf("expected immediate recovery without waiting for TTL: %v", settings.Repositories[0])
 	}
 
-	// Removing and re-adding the project invalidates its cached entries immediately.
 	if _, err := f.removeProject(t, "owner/repo"); err != nil {
 		t.Fatalf("remove project: %v", err)
 	}
@@ -200,7 +195,6 @@ func TestGitHubSettingsIncludeGitHubIssuesStatusWithoutLeakingToken(t *testing.T
 		t.Fatalf("issues off = %v", off)
 	}
 
-	// Enabled with inherited github.repositories and default label/pipeline/poll/limit.
 	f.server.config.GitHub.Repositories = []string{"owner/repo", "owner/docs"}
 	f.server.config.GitHubIssues = &config.GitHubIssues{
 		AllowedApps: []string{"77", "78"},
@@ -216,7 +210,6 @@ func TestGitHubSettingsIncludeGitHubIssuesStatusWithoutLeakingToken(t *testing.T
 		t.Fatalf("GitHub Issues token leaked: %s", body)
 	}
 
-	// Enabled with explicit repository subset and custom settings.
 	f.server.config.GitHubIssues = &config.GitHubIssues{
 		Label:           "agent-work",
 		InProgressLabel: "in-progress",
@@ -269,7 +262,6 @@ func TestLinearSettingsSayHowToTurnItOnAndNeverShowTheToken(t *testing.T) {
 		t.Fatalf("the Linear token leaked: %s", body)
 	}
 
-	// Project-only mappings return projects and no teams.
 	f.server.config.Linear.Teams = nil
 	projectsOnly := f.linearSettings(t)
 	requireProtos(t, wantProjects, projectsOnly.Projects)

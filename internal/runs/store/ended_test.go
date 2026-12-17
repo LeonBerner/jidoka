@@ -175,7 +175,6 @@ func TestRanByJobCountsOnlyTheTimeEachRunSpentRunning(t *testing.T) {
 	}
 }
 
-// completion is the end of the run with runID.
 func completion(runID string, status runs.State, tokens *int64, cost *float64) runstore.Completion {
 	return runstore.Completion{RunID: runID, Status: status, Tokens: tokens, Cost: cost}
 }

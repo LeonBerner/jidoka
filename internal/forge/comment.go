@@ -10,7 +10,6 @@ import (
 // person's, whichever account posted them. A forge shows it to nobody.
 const Marker = "<!-- jidoka -->"
 
-// Mark ends body with Marker, unless it already holds it.
 func Mark(body string) string {
 	if Marked(body) {
 		return body
@@ -18,22 +17,16 @@ func Mark(body string) string {
 	return strings.TrimRight(body, "\n") + "\n\n" + Marker
 }
 
-// Marked reports whether body is a comment Jidoka posted.
 func Marked(body string) bool { return strings.Contains(body, Marker) }
 
-// CommentKind is where on a pull request a text was written.
 type CommentKind string
 
 const (
-	// CommentReview is the text of a submitted review.
-	CommentReview CommentKind = "review"
-	// CommentDiff is a comment on the diff.
-	CommentDiff CommentKind = "diff"
-	// CommentConversation is a comment on the pull request itself.
+	CommentReview       CommentKind = "review"
+	CommentDiff         CommentKind = "diff"
 	CommentConversation CommentKind = "conversation"
 )
 
-// ReviewState is what a submitted review says of the change.
 type ReviewState string
 
 const (
@@ -44,7 +37,6 @@ const (
 	ReviewApproved  ReviewState = "approved"
 )
 
-// ReviewComment is one text written on a pull request.
 type ReviewComment struct {
 	// ID names the text among all those on its forge, and never changes.
 	ID string
@@ -61,10 +53,8 @@ type ReviewComment struct {
 	// comment is on the whole file or its line has left the diff.
 	Line int
 	Body string
-	// URL links to the text on the forge.
-	URL string
-	// At is when the text was written.
-	At time.Time
+	URL  string
+	At   time.Time
 	// PostedAt is when others could first read it. A comment in a draft review
 	// is written at At and posted with the review, which may be days later, so
 	// only PostedAt says what is new since an earlier look.

@@ -52,7 +52,6 @@ type WarmSnapshots struct {
 	retired map[string]bool
 }
 
-// warmSnapshot is one project's warm workspace.
 type warmSnapshot struct {
 	// Template is what the setup's sandbox was created from, so that a
 	// runner with a new template builds again.
@@ -279,7 +278,6 @@ func (c Connector) snapshotName() (string, error) {
 	return c.snapshotPrefix() + hex.EncodeToString(random), nil
 }
 
-// releaseWarm ends a run's use of the snapshot it started from.
 func (c Connector) releaseWarm(snapshot string) {
 	if c.Warm.release(snapshot) {
 		c.deleteSnapshot(snapshot)
@@ -322,8 +320,7 @@ func (c Connector) sweepSnapshots(ctx context.Context, log io.Writer) error {
 	return errors.Join(errs...)
 }
 
-// named reports whether a name of the snapshot starts with prefix. E2B gives
-// a name as team/name:tag.
+// E2B gives a name as team/name:tag.
 func (s snapshot) named(prefix string) bool {
 	for _, name := range s.Names {
 		if strings.HasPrefix(name[strings.LastIndex(name, "/")+1:], prefix) {

@@ -81,7 +81,6 @@ func TestAQueuedRunKeepsItsFactoryAcrossARestartAndAConfigChange(t *testing.T) {
 		t.Fatalf("the run lost its settings: %+v", request)
 	}
 
-	// Completing it, on yet another engine, still reads the pipeline it ran.
 	third := restartedOn(first, loadSources(t, sourcesWith(quickPipeline, "rules three")), time.Minute, "bot-three", false)
 	complete(t, third, request.RunID, runnerv1.Completion{
 		State:      string(runs.Waiting),

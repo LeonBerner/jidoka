@@ -16,7 +16,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/tracker"
 )
 
-// call is one write a tracker was asked to make.
 type call struct {
 	method, issue, text, key string
 }
@@ -70,7 +69,6 @@ func (r *recordingTracker) made() []call {
 	return append([]call(nil), r.calls...)
 }
 
-// summary is the calls as "method issue", for comparing their order.
 func summary(calls []call) []string {
 	lines := make([]string, len(calls))
 	for i, c := range calls {
@@ -84,7 +82,6 @@ func withTrackers(e *Engine, trackers ...tracker.Tracker) {
 	e.PublicURL = "https://jidoka.example.com"
 }
 
-// trackerJob is a job the way the poller starts one.
 func trackerJob(t *testing.T, e *Engine, source, issue string) jobstore.Job {
 	t.Helper()
 	job := newJob(t, e, jobstore.NewJob{Source: source, Origin: source, SourceKey: source + ":" + issue})
@@ -113,7 +110,6 @@ func trackerRows(t *testing.T, e *Engine, jobID string) []jobstore.Delivery {
 	return kept
 }
 
-// Every milestone a job reaches is one call on its tracker, in the order it was reached.
 func TestEveryMilestoneIsOneCallOnTheTracker(t *testing.T) {
 	e := newEngine(t)
 	fakeForge(e)
@@ -143,7 +139,6 @@ func TestEveryMilestoneIsOneCallOnTheTracker(t *testing.T) {
 		}
 	}
 
-	// The merge, a rerun, and a failure.
 	apply(t, e, job, jobs.PRSeen{Listed: reloaded(t, e, job).Generation(), Number: 42, State: jobs.PRMerged, At: time.Now()})
 	apply(t, e, job, jobs.RunAgain{By: "ana", Touch: jobs.TouchRerun})
 	apply(t, e, job, jobs.RunEnded{Status: runs.Failed, Reason: "exit 1"})
@@ -156,7 +151,6 @@ func TestEveryMilestoneIsOneCallOnTheTracker(t *testing.T) {
 		t.Fatalf("failure reason = %q, want %q", more[2].text, want)
 	}
 
-	// A rerun that ends with no pull request hands the issue back with its result.
 	apply(t, e, job, jobs.RunAgain{By: "ana", Touch: jobs.TouchReply})
 	// A token in the result never reaches the issue, whoever can read it.
 	const leaked = "ghp_0123456789abcdefABCDEF0123456789abcd"
@@ -209,8 +203,6 @@ func TestAMessageGoesToTheTrackerWithItsSourceAndScope(t *testing.T) {
 	}
 }
 
-// No sender is registered while no tracker is configured, so the rows are not claimed and
-// wait untouched. A tracker that is configured later gets them at once.
 func TestTrackerRowsWaitWhileNoTrackerIsConfigured(t *testing.T) {
 	e := newEngine(t)
 	job := trackerJob(t, e, "linear", "issue-3")
@@ -226,8 +218,6 @@ func TestTrackerRowsWaitWhileNoTrackerIsConfigured(t *testing.T) {
 	}
 }
 
-// A row whose tracker is not configured while others are fails with the reason on it, and
-// is sent after its backoff once the tracker is configured.
 func TestARowForATrackerThatIsNotConfiguredWaitsWithItsReason(t *testing.T) {
 	e := newEngine(t)
 	now := time.Now().Add(time.Minute)

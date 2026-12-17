@@ -43,7 +43,6 @@ var secretShapes = []secretShape{
 }
 
 var (
-	// wholeSecret matches every whole token of a known shape.
 	wholeSecret = regexp.MustCompile(shapePattern(func(shape secretShape) string {
 		return regexp.QuoteMeta(shape.start) + shape.rest + "{" + strconv.Itoa(shape.least) + ",}"
 	}))

@@ -31,8 +31,7 @@ type world struct {
 	proxy   *Proxy
 	address string
 	log     *lockedBuffer
-	// seen is what the server was asked, in order.
-	seen chan *http.Request
+	seen    chan *http.Request
 }
 
 type lockedBuffer struct {
@@ -96,8 +95,7 @@ func newWorld(t *testing.T, options Options, answer http.HandlerFunc) world {
 	return made
 }
 
-// client is a step's HTTP client: it uses the run's proxy and trusts only the
-// proxy's authority.
+// The client trusts only the proxy's authority.
 func (w world) client(run *Run) *http.Client {
 	return clientOf(run.Access(w.address))
 }

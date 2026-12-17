@@ -22,7 +22,6 @@ import { setupOf, useSetup } from "./use-setup";
 const repoHint = "owner/name on GitHub, host/owner/name on a Forgejo, or a link to either";
 const badRepoHint = "Type it as owner/name on GitHub, such as octocat/hello-world, or host/owner/name on a Forgejo";
 
-// projectsLine says how many repositories are connected.
 export function projectsLine(count: number): string {
   if (!count) return "No repository is connected yet";
   return `${count} ${count === 1 ? "repository" : "repositories"} connected`;
@@ -47,8 +46,7 @@ function AddProject({ busy, adding, onAdd }: { busy: boolean; adding: boolean; o
   </form>;
 }
 
-// RemoveProject asks in place before it removes a repository. Escape, or
-// Keep, puts the Remove button back and focus on it.
+// Escape, or Keep, puts the Remove button back and focus on it.
 function RemoveProject({ repo, busy, removing, onRemove }: { repo: string; busy: boolean; removing: boolean; onRemove: (repository: string) => void }) {
   const [confirming, setConfirming] = useState(false);
   const group = useRef<HTMLSpanElement>(null);
@@ -83,9 +81,8 @@ function RemoveProject({ repo, busy, removing, onRemove }: { repo: string; busy:
   </span>;
 }
 
-// ProjectCap sets how many of a project's jobs run at once. The field holds the
-// cap, a whole number from 1, and an empty field means no cap. It shows the
-// saved cap until someone types, and again once what they typed is saved.
+// An empty field means no cap. The field shows the saved cap until someone
+// types, and again once what they typed is saved.
 function ProjectCap({ project, busy, saving, onSave }: { project: Project; busy: boolean; saving: boolean; onSave: (repository: string, cap?: number) => Promise<boolean> }) {
   const [draft, setDraft] = useState<string | null>(null);
   const text = draft ?? (project.maxRunningJobs === undefined ? "" : String(project.maxRunningJobs));
@@ -176,11 +173,10 @@ function ProjectsSkeleton() {
   </div>;
 }
 
-// useProjectChanges adds and removes repositories and sets their caps. Each
-// change answers with the new Setup, which is what the page and the nav show, so
-// it replaces the cached answer without asking again. busyAction names the change
-// in flight, so only its own control shows the spinner while every other control
-// waits.
+// Each change answers with the new Setup, which is what the page and the nav
+// show, so it replaces the cached answer without asking again. busyAction names
+// the change in flight, so only its own control shows the spinner while every
+// other control waits.
 function useProjectChanges() {
   const seed = useSeed();
   const addProject = useWrite(SetupService.method.addProject, { invalidates: [] });
@@ -213,8 +209,6 @@ function useProjectChanges() {
   };
 }
 
-// ProjectsPage lists the repositories Jidoka works on, adds and removes them,
-// and sets their caps.
 export function ProjectsPage() {
   const { setup, loadError, refreshing, retrying, retry } = useSetup();
   const { actionError, busyAction, add, remove, setCap } = useProjectChanges();

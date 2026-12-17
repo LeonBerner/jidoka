@@ -33,8 +33,6 @@ func TestMaskSecretsHidesAPrivateKey(t *testing.T) {
 	}
 }
 
-// A step can print a secret in two writes. The masker holds back a line until
-// it ends, so the secret is whole when it is masked.
 func TestMaskerHidesASecretSplitAcrossWrites(t *testing.T) {
 	masker := NewMasker("very-secret-value")
 	var out strings.Builder
@@ -66,7 +64,6 @@ func TestMaskerHoldsATokenThatStartsAtTheEndOfALargeWrite(t *testing.T) {
 	}
 }
 
-// Output streams as it arrives: only what could start a secret waits.
 func TestMaskerLetsOutAllButWhatCouldStartASecret(t *testing.T) {
 	masker := NewMasker("very-secret-value")
 	for _, step := range []struct{ chunk, want string }{

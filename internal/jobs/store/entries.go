@@ -44,7 +44,6 @@ func loadEntries(ctx context.Context, q queries, jobID string) ([]Entry, error) 
 	return entries, nil
 }
 
-// Entries lists a job's log, oldest first.
 func (s *Store) Entries(ctx context.Context, jobID string) ([]Entry, error) {
 	return loadEntries(ctx, s.pool, jobID)
 }
@@ -64,20 +63,18 @@ func (s *Store) Request(ctx context.Context, job Job) string {
 	return job.Title
 }
 
-// insertEntry adds an entry to a job's log. An empty sourceKey stores none.
+// An empty sourceKey stores none.
 func insertEntry(ctx context.Context, q queries, jobID, kind, author, body, sourceKey string, now time.Time) error {
 	return q.InsertEntry(ctx, sqlitedb.InsertEntryParams{
 		JobID: jobID, Kind: kind, Author: author, Body: body, SourceKey: orNull(sourceKey), CreatedAt: database.Stamp(now),
 	})
 }
 
-// LatestMessage returns the newest thing Jidoka said on a job.
 func (s *Store) LatestMessage(ctx context.Context, jobID string) (string, error) {
 	return s.latestEntry(ctx, jobID, EntryMessage)
 }
 
-// latestEntry returns the text of the newest entry of a kind in a job's log,
-// or empty when it has none.
+// latestEntry is empty when the log has no entry of the kind.
 func (s *Store) latestEntry(ctx context.Context, jobID, kind string) (string, error) {
 	body, err := s.pool.GetLatestEntryBody(ctx, sqlitedb.GetLatestEntryBodyParams{JobID: jobID, Kind: kind})
 	if errors.Is(err, sql.ErrNoRows) {
@@ -86,7 +83,6 @@ func (s *Store) latestEntry(ctx context.Context, jobID, kind string) (string, er
 	return body, err
 }
 
-// LastReport returns the text of the job's newest agent report.
 func (s *Store) LastReport(ctx context.Context, jobID string) (string, error) {
 	return s.latestEntry(ctx, jobID, EntryReport)
 }

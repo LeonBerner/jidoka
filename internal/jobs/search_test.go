@@ -68,8 +68,7 @@ const (
 	// gateRun is the run that stops at a gate, whose checkpoint an approved job resumes from.
 	gateRun   = "run_gate"
 	afterGate = "implement"
-	// heldStep is the step whose push the push guard holds.
-	heldStep = "publish"
+	heldStep  = "publish"
 )
 
 // starts are the jobs the search begins from: new jobs as CreateJob makes them.
@@ -245,7 +244,6 @@ var moves = []move{
 	})},
 }
 
-// commented is comments on the pull request posted just now, which change may alter.
 func commented(act jobs.PRAct, bot bool, change func(jobs.Job, *jobs.PRComments)) func(jobs.Job, time.Time) (jobs.Event, time.Time) {
 	return func(job jobs.Job, now time.Time) (jobs.Event, time.Time) {
 		e := jobs.PRComments{Listed: job.Generation(), Through: now, Act: act, By: "ana", Retry: rounds}
@@ -272,7 +270,6 @@ type node struct {
 // checkpoint the run that stopped there saved.
 type resumption struct{ step, checkpoint string }
 
-// A step is one event the search gave Decide, and what Decide made of it.
 type step struct {
 	from    node
 	event   jobs.Event
@@ -652,7 +649,6 @@ func isRerun(s step) bool {
 	return false
 }
 
-// inTurn reports a job whose run is queued, running or paused at a gate.
 func inTurn(job jobs.Job) bool { return job.State == working || job.State == waiting }
 
 // readsReply reports a job that goes on to a run that reads its log: any working job's next

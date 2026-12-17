@@ -88,7 +88,7 @@ func (s *Server) listTeamMembers(w http.ResponseWriter, r *http.Request) {
 	writeError(w, http.StatusNotFound, "The target couldn't be found.")
 }
 
-// writePeople lists the accounts that match, all at once.
+// writePeople answers with every match at once, without pages, as Forgejo does.
 func (s *Server) writePeople(w http.ResponseWriter, match func(id int64) bool) {
 	people := []map[string]any{}
 	for _, id := range slices.Sorted(maps.Keys(s.accounts)) {

@@ -64,7 +64,6 @@ test("Runners empty state shows role-aware Tokens CTA and copyable runner.yaml a
   expect(copyYamlBtn.getAttribute("aria-label")).toBe("Copied");
   expect(copyStartBtn.getAttribute("aria-label")).toBe("Copied");
 
-  // Non-admin roles (member, viewer) must not see dead-end #/settings/tokens link.
   for (const role of [UserRole.MEMBER, UserRole.VIEWER]) {
     await render(React.createElement(RunnersPage, { runners: [], queue: runQueue({ waiting: 0 }), loaded: true, role }));
     const nonAdminPanel = query('[data-slot="empty-state"]');

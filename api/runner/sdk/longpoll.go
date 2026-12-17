@@ -52,7 +52,6 @@ func (p *longPoll) complete(ctx context.Context, completion runnerv1.Completion)
 	return err
 }
 
-// ack sends a message the control plane answers with an Ack, and returns it.
 func (p *longPoll) ack(ctx context.Context, runID string, of runnerv1.AckOf, message runnerv1.RunnerMessage) (runnerv1.Ack, error) {
 	answers, err := p.exchange(ctx, 0, message)
 	if err != nil {
@@ -66,9 +65,8 @@ func (p *longPoll) ack(ctx context.Context, runID string, of runnerv1.AckOf, mes
 	return runnerv1.Ack{}, fmt.Errorf("the control plane did not acknowledge the %s of run %s", of, runID)
 }
 
-// exchange sends messages with the runner's hello, and lets the control plane
-// hold the call up to wait for a run. It hands each Cancel in the answers to
-// stop.
+// exchange lets the control plane hold the call up to wait for a run. It hands
+// each Cancel in the answers to stop.
 func (p *longPoll) exchange(ctx context.Context, wait time.Duration, messages ...runnerv1.RunnerMessage) ([]runnerv1.ControlMessage, error) {
 	response, err := p.client.exchange.CallUnary(ctx, connect.NewRequest(&runnerv1.ExchangeRequest{Hello: p.hello, Messages: messages, WaitMillis: wait.Milliseconds()}))
 	if err != nil {

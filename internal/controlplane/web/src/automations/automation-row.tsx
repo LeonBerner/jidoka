@@ -10,7 +10,6 @@ import { SourceBadge } from "./automation-source";
 import { LastRun } from "./last-run";
 import { columnClass, rowClass } from "./automation-columns";
 
-// Name is the automation, and a badge when it lives in a file.
 function Name({ automation }: { automation: Automation }) {
   return <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
     <span className="min-w-0 font-medium text-text-primary [overflow-wrap:anywhere]">{automation.name}</span>
@@ -18,8 +17,6 @@ function Name({ automation }: { automation: Automation }) {
   </div>;
 }
 
-// Repository is where the job works: the repository, and the base branch when
-// the automation names one.
 function Repository({ automation }: { automation: Automation }) {
   return <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
     <span>{automation.spec?.repository}</span>
@@ -27,8 +24,8 @@ function Repository({ automation }: { automation: Automation }) {
   </div>;
 }
 
-// Pipeline is the pipeline the job runs, and the harness and model when the
-// automation picks them instead of the pipeline.
+// The harness and model show only when the automation picks them instead of the
+// pipeline.
 function Pipeline({ automation }: { automation: Automation }) {
   const { harness, model } = automation.spec ?? {};
   return <div className="flex flex-col items-start gap-1">
@@ -43,7 +40,6 @@ function Pipeline({ automation }: { automation: Automation }) {
 
 export type AutomationRowProps = AutomationActionHandlers & { automation: Automation; now?: number; canRun: boolean };
 
-// AutomationRow is one automation as a row of the table.
 export function AutomationRow({ automation, now, canRun, onRun, onEdit, onDelete }: AutomationRowProps) {
   return <TableRow data-automation={automation.name} data-source={automation.editable ? "saved" : "file"} className={rowClass}>
     <TableCell data-column="name" className={columnClass.name}><Name automation={automation} /></TableCell>
@@ -58,8 +54,7 @@ export function AutomationRow({ automation, now, canRun, onRun, onEdit, onDelete
   </TableRow>;
 }
 
-// AutomationItem is the same automation on a phone: its name, its schedule, and
-// its last run with the actions beside it.
+// AutomationItem is AutomationRow on a phone.
 export function AutomationItem({ automation, now, canRun, onRun, onEdit, onDelete }: AutomationRowProps) {
   return <li data-automation={automation.name} data-source={automation.editable ? "saved" : "file"} className="flex flex-col gap-2 border-b border-border-subtle px-3 py-3 text-sm last:border-b-0">
     <Name automation={automation} />

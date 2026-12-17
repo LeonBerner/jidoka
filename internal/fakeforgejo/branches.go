@@ -14,8 +14,8 @@ func (s *Server) getBranch(w http.ResponseWriter, r *http.Request, repo *Repo) {
 	writeJSON(w, http.StatusOK, map[string]any{"name": branch, "protected": repo.Protected && branch == repo.DefaultBranch, "commit": map[string]string{"id": repo.revParse(branch)}})
 }
 
-// deleteBranch answers as Forgejo's DeleteBranch does: it refuses the default
-// branch and a protected one, and a branch that is gone is not found.
+// As Forgejo's DeleteBranch does, deleteBranch refuses the default branch and a
+// protected one, and answers not found for a branch that is gone.
 func (s *Server) deleteBranch(w http.ResponseWriter, r *http.Request, repo *Repo) {
 	branch := r.PathValue("branch")
 	switch {
@@ -32,8 +32,7 @@ func (s *Server) deleteBranch(w http.ResponseWriter, r *http.Request, repo *Repo
 	}
 }
 
-// hasBranch reports whether the repository has a branch: on its Remote when
-// it has one, and otherwise unless it was deleted.
+// A repository with no Remote has every branch that was not deleted.
 func (repo *Repo) hasBranch(branch string) bool {
 	if repo.Remote != "" {
 		return repo.revParse(branch) != ""

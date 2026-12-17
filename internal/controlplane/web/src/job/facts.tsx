@@ -18,17 +18,15 @@ function Time({ value }: { value: Timestamp | undefined }) {
   return <time dateTime={timestampISO(value)} title={timestampISO(value)}>{relativeTime(value)}</time>;
 }
 
-// jobInputs are the variables a job was started with, but the repository,
-// which has its own line, and any left empty.
+// The repository has its own line.
 function jobInputs(job: Job): [string, string][] {
   return Object.entries(job.inputs)
     .filter(([name, value]) => name !== "repo" && value !== "")
     .sort(([a], [b]) => a.localeCompare(b));
 }
 
-// JobFacts is what the job is and where it stands, under its title: one
-// inline list an operator scans across. A queued job's labels show where it
-// says what it waits for, so they are left out here while it waits.
+// A queued job's labels show where it says what it waits for, so they are left
+// out here while it waits.
 export function JobFacts({ job, state, runs, figures }: { job: Job; state: JobStateName; runs: Run[]; figures?: JobFigures }) {
   const original = sourceLink(job);
   const inputs = jobInputs(job);

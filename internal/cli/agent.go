@@ -16,8 +16,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// newAgentCommand runs one of the factory's agents inside a step. A pipeline
-// step with agent: <name> runs it.
+// A pipeline step with agent: <name> runs jidoka agent.
 func newAgentCommand(options *commandOptions) *cobra.Command {
 	return &cobra.Command{
 		Use:   "agent <name>",
@@ -51,7 +50,6 @@ func newAgentCommand(options *commandOptions) *cobra.Command {
 	}
 }
 
-// agentTurn reads the agent file and builds its system prompt and task.
 func agentTurn(control, name string) (system, task string, agent harness.Agent, err error) {
 	body, err := os.ReadFile(filepath.Join(control, "agents", name+".md"))
 	if err != nil {

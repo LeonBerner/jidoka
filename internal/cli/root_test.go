@@ -105,7 +105,7 @@ func TestInitInstallsDefaultConfiguration(t *testing.T) {
 	}
 }
 
-// The VM bootstrap runs init with --sandbox, so its runner confines every step.
+// The VM bootstrap runs init with --sandbox.
 func TestInitWithSandboxTurnsOnTheRunnersSandbox(t *testing.T) {
 	directory := inTempDirectory(t)
 	var stdout, stderr bytes.Buffer
@@ -121,8 +121,8 @@ func TestInitWithSandboxTurnsOnTheRunnersSandbox(t *testing.T) {
 	}
 }
 
-// A container runs init with --listen and --public-url on every start. The
-// first run writes them to config.yaml, and each later run keeps the file.
+// A container runs init with --listen and --public-url on every start, so only
+// the first run writes them.
 func TestInitWithListenAndPublicURLConfiguresTheServerOnce(t *testing.T) {
 	for _, listen := range []string{"0.0.0.0:7331", "[::]:7331"} {
 		t.Run(listen, func(t *testing.T) {

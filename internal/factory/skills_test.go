@@ -17,7 +17,6 @@ const coreSkill = "---\nname: core\ndescription: >-\n  Read first.\n  Then the r
 	"Code is text: `[x](nowhere.md)`\n" +
 	"```\n[x](nowhere.md)\n```\n"
 
-// withSkills is a valid factory with two skills that link to each other.
 func withSkills() map[string]string {
 	files := validFactory()
 	files["skills/core/SKILL.md"] = coreSkill

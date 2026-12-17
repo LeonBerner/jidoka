@@ -14,7 +14,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity/internal/sqlitedb"
 )
 
-// ErrTokenExists means an active token already has the name.
 var ErrTokenExists = errors.New("an active token with this name exists")
 
 // ErrTokenNameUsed means a revoked token had the name. A name stays with one
@@ -48,11 +47,8 @@ const (
 	ScopeNone = "none"
 )
 
-// Allows reports whether a token with this role may act as want.
 func Allows(role, want string) bool { return role == RoleAll || role == want }
 
-// AllowsScope reports whether a token with role and scope may perform an
-// operator action requiring wantScope (ScopeAll, ScopeRun or ScopeRead).
 func AllowsScope(role, scope, wantScope string) bool {
 	if !Allows(role, RoleOperator) {
 		return false
@@ -132,23 +128,21 @@ func (s *Store) ActsFor(ctx context.Context, maker Maker) (string, error) {
 	return owner.String, nil
 }
 
-// CreateToken stores a new token made on the host with a role and full scope,
-// returning its only plaintext copy.
+// CreateToken makes a full-scope token on the host and returns its only plaintext
+// copy.
 func (s *Store) CreateToken(ctx context.Context, name, role string) (string, error) {
 	return s.CreateScopedToken(ctx, name, role, ScopeAll, Maker{})
 }
 
-// CreateScopedToken stores a new token with a role and optional scope,
-// returning its only plaintext copy. The token belongs to maker's user, and
-// disabling that user revokes it.
+// CreateScopedToken returns the token's only plaintext copy. The token belongs to
+// maker's user, and disabling that user revokes it.
 func (s *Store) CreateScopedToken(ctx context.Context, name, role, scope string, maker Maker) (string, error) {
 	return s.createToken(ctx, name, role, scope, maker, sql.NullString{})
 }
 
-// CreateExpiringToken stores a new full-scope token made on the host with a
-// role that stops working once lifetime has passed, returning its only
-// plaintext copy. A command that makes a token for itself, such as jidoka
-// reload, uses it, so the token ends even when the command cannot delete it.
+// CreateExpiringToken makes a full-scope token on the host and returns its only
+// plaintext copy. A command that makes a token for itself, such as jidoka reload,
+// uses it, so the token ends even when the command cannot delete it.
 func (s *Store) CreateExpiringToken(ctx context.Context, name, role string, lifetime time.Duration) (string, error) {
 	if lifetime <= 0 {
 		return "", errors.New("a token's lifetime must be positive")
@@ -217,8 +211,7 @@ func (s *Store) createToken(ctx context.Context, name, role, scope string, maker
 	return token, nil
 }
 
-// RegenerateToken atomically revokes an active token and creates a new one
-// with the same name, role and scope, returning its only plaintext copy.
+// RegenerateToken is RegenerateTokenWithID without the new token's ID.
 func (s *Store) RegenerateToken(ctx context.Context, name string, maker Maker) (string, error) {
 	token, _, err := s.RegenerateTokenWithID(ctx, name, maker)
 	return token, err
@@ -262,7 +255,6 @@ func (s *Store) RegenerateTokenWithID(ctx context.Context, name string, maker Ma
 	return token, id, nil
 }
 
-// TokenInfo describes a token without revealing it.
 type TokenInfo struct {
 	Name       string
 	Role       string
@@ -273,7 +265,7 @@ type TokenInfo struct {
 	RevokedAt  *time.Time
 }
 
-// ListTokens returns every token, oldest first.
+// ListTokens returns the oldest first, revoked ones too.
 func (s *Store) ListTokens(ctx context.Context) ([]TokenInfo, error) {
 	rows, err := s.pool.ListTokens(ctx)
 	if err != nil {
@@ -294,8 +286,8 @@ func (s *Store) ListTokens(ctx context.Context) ([]TokenInfo, error) {
 	return tokens, nil
 }
 
-// RevokeToken ends an active token. Its sign-ins end with it, and a runner
-// that used it leaves the fleet, all in one transaction.
+// RevokeToken ends a token's sign-ins with it, and a runner that used it leaves
+// the fleet, all in one transaction.
 func (s *Store) RevokeToken(ctx context.Context, name string) error {
 	return s.inTx(ctx, func(tx transaction) error {
 		token, err := tx.LockActiveTokenNamed(ctx, name)
@@ -306,8 +298,8 @@ func (s *Store) RevokeToken(ctx context.Context, name string) error {
 	})
 }
 
-// revoke ends the active token id, named name, inside tx: its sign-ins end
-// with it, and a runner that used it leaves the fleet.
+// revoke runs inside tx. The token's sign-ins end with it, and a runner that used
+// it leaves the fleet.
 func (s *Store) revoke(ctx context.Context, tx transaction, id, name, now string) error {
 	if err := tx.RevokeToken(ctx, sqlitedb.RevokeTokenParams{RevokedAt: orNull(now), ID: id}); err != nil {
 		return err
@@ -318,9 +310,8 @@ func (s *Store) revoke(ctx context.Context, tx transaction, id, name, now string
 	return s.runners.ForgetRunner(ctx, tx.raw, name)
 }
 
-// DeleteToken removes a token record completely. Short-lived CLI commands such
-// as jidoka reload use it to clean up one-shot tokens without cluttering
-// jidoka token list.
+// DeleteToken leaves no record, unlike RevokeToken, so the one-shot tokens of
+// commands such as jidoka reload do not clutter jidoka token list.
 func (s *Store) DeleteToken(ctx context.Context, name string) error {
 	return s.inTx(ctx, func(tx transaction) error {
 		if err := tx.DeleteSessionsOfTokenNamed(ctx, name); err != nil {
@@ -330,7 +321,7 @@ func (s *Store) DeleteToken(ctx context.Context, name string) error {
 	})
 }
 
-// HasActiveRoleAllToken reports whether any active pre-role (RoleAll) token exists.
+// A RoleAll token is one from before roles.
 func (s *Store) HasActiveRoleAllToken(ctx context.Context) (bool, error) {
 	return s.pool.AnyActiveTokenWithRole(ctx, RoleAll)
 }
@@ -341,7 +332,6 @@ func (s *Store) HasActiveRoleAllToken(ctx context.Context) (bool, error) {
 // writes that compete with run event ingestion.
 const tokenUseInterval = time.Minute
 
-// TokenAuth is the identity and permissions of an authenticated token.
 type TokenAuth struct {
 	ID    string
 	Name  string
@@ -349,9 +339,8 @@ type TokenAuth struct {
 	Scope string
 }
 
-// Authenticate returns the ID, name, role and scope of a valid token and
-// records its use, at most once per tokenUseInterval. A revoked or expired
-// token is ErrNotFound.
+// Authenticate records the token's use, at most once per tokenUseInterval. A
+// revoked or expired token is ErrNotFound.
 func (s *Store) Authenticate(ctx context.Context, token string) (TokenAuth, error) {
 	now := s.now()
 	hash := hashToken(token)
@@ -368,8 +357,7 @@ func (s *Store) Authenticate(ctx context.Context, token string) (TokenAuth, erro
 	return auth, err
 }
 
-// TokenName returns the name and role of a valid token and records its use,
-// at most once per tokenUseInterval.
+// TokenName records the token's use, as Authenticate does.
 func (s *Store) TokenName(ctx context.Context, token string) (name, role string, err error) {
 	auth, err := s.Authenticate(ctx, token)
 	return auth.Name, auth.Role, err

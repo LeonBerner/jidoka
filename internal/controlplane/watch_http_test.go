@@ -42,7 +42,6 @@ type result[T any] struct {
 	at      time.Time
 }
 
-// readStream opens a stream with open and reads it until it ends or the test does.
 func readStream[T any](t *testing.T, open func(context.Context) (*connect.ServerStreamForClient[T], error)) *messages[T] {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
@@ -67,7 +66,6 @@ func readStream[T any](t *testing.T, open func(context.Context) (*connect.Server
 	return m
 }
 
-// next is the next message, which must arrive within arrives.
 func (m *messages[T]) next() result[T] {
 	m.t.Helper()
 	select {
@@ -82,7 +80,6 @@ func (m *messages[T]) next() result[T] {
 	}
 }
 
-// ends is the error that ends the stream, which must come within arrives.
 func (m *messages[T]) ends() error {
 	m.t.Helper()
 	select {
@@ -111,7 +108,6 @@ func (m *messages[T]) maybe() (result[T], bool) {
 	}
 }
 
-// none checks that nothing arrives for a while.
 func (m *messages[T]) none() {
 	m.t.Helper()
 	select {
@@ -139,7 +135,6 @@ func (f *fixture) watchJobs(t *testing.T) *messages[jidokav1.WatchJobsResponse] 
 	})
 }
 
-// newJob stores a working job.
 func (f *fixture) newJob(t *testing.T, key string) jobstore.Job {
 	t.Helper()
 	job, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "owner/repo", Title: "T", Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: key})
@@ -167,7 +162,6 @@ func (f *fixture) flip(t *testing.T, job jobstore.Job) {
 	}
 }
 
-// flipTo writes events until a job's log ends at seq.
 func (f *fixture) flipTo(t *testing.T, job jobstore.Job, seq int64) {
 	t.Helper()
 	for {
@@ -530,8 +524,6 @@ func TestStreamsEndWhenTheServerShutsDown(t *testing.T) {
 	}
 }
 
-// A watch answers to the same access as a call: once its token is revoked,
-// it ends instead of sending the next change.
 func TestAWatchEndsOnceItsTokenIsRevoked(t *testing.T) {
 	f := newFixture(t)
 	job := f.newJob(t, "watched")

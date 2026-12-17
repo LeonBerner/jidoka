@@ -1,6 +1,3 @@
-// The Jobs screen on the design system: only state has colour, a narrow list
-// keeps what a person scans, the preview stands beside the list only where it
-// fits, and the screen is drawn from components/ui and the tokens alone.
 import { expect, test } from "vitest";
 import React, { act } from "react";
 import { JobsPage } from "@/jobs/jobs-page";

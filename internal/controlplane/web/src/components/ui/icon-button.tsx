@@ -26,10 +26,8 @@ type Common = { label: string; size?: IconButtonSize; className?: string; childr
 type AsLink = Common & Omit<ComponentProps<"a">, keyof Common | "href"> & { href: string };
 type AsButton = Common & Omit<ComponentProps<"button">, keyof Common | "href"> & { href?: undefined };
 
-// IconButton is a button with only an icon. Its label is both its accessible
-// name and its tooltip, so the words a pointer sees are the words a screen
-// reader hears. With an href it is a link that looks the same, for an icon
-// that goes somewhere instead of doing something.
+// The label is both the accessible name and the tooltip, so the words a pointer
+// sees are the words a screen reader hears.
 export function IconButton({ label, size, className, children, ...props }: AsLink | AsButton) {
   const classes = cn(iconButtonVariants({ size }), className);
   return <Tooltip content={label}>

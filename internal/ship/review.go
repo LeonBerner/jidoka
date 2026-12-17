@@ -11,17 +11,14 @@ import (
 	"path/filepath"
 )
 
-// ReviewFile is the file the review step writes in the control directory.
 const ReviewFile = "review.json"
 
-// The verdicts a review can give.
 const (
 	Accepted            = "accepted"
 	RevisionNeeded      = "revision_needed"
 	HumanDecisionNeeded = "human_decision_needed"
 )
 
-// Finding is one thing the review found.
 type Finding struct {
 	File        string `json:"file"`
 	Line        int    `json:"line"`
@@ -30,17 +27,14 @@ type Finding struct {
 	Addressed   bool   `json:"addressed"`
 }
 
-// Review is what the review step wrote.
 type Review struct {
 	Verdict  string    `json:"verdict"`
 	Summary  string    `json:"summary"`
 	Findings []Finding `json:"findings"`
 }
 
-// ErrNoReview means the control directory has no review.json.
 var ErrNoReview = errors.New("the review step wrote no review.json")
 
-// ReadReview reads and checks review.json in the control directory.
 func ReadReview(control string) (Review, error) {
 	var review Review
 	body, err := os.ReadFile(filepath.Join(control, ReviewFile))
@@ -63,10 +57,9 @@ func ReadReview(control string) (Review, error) {
 	}
 }
 
-// mergeBlocker says why a review stops a merge, or "" when it allows one.
-// Only an accepted review allows a merge. A revision is re-reviewed before
-// publish, so a verdict other than accepted means the change still needs work
-// or a person.
+// mergeBlocker says why a review stops a merge, or "" when it allows one. A
+// revision is re-reviewed before publish, so a verdict other than accepted
+// means the change still needs work or a person.
 func mergeBlocker(review Review) string {
 	switch review.Verdict {
 	case Accepted:

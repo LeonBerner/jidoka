@@ -8,9 +8,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database"
 )
 
-// announce tells the processes of the control plane what a store committed.
-// This process hears it at once. On PostgreSQL it also goes out on the changes
-// channel, for the processes that share the database.
+// This process hears the change at once. On PostgreSQL it also goes out on the
+// changes channel, for the processes that share the database.
 func (s *Server) announce(c change) {
 	s.hear(c)
 	if s.changes != nil {
@@ -18,8 +17,7 @@ func (s *Server) announce(c change) {
 	}
 }
 
-// hear wakes the streams that watch the job, and the outbox, which a change to
-// a job may have written to.
+// A change to a job may have written to the outbox, so hear wakes it too.
 func (s *Server) hear(c change) {
 	s.feed.publish(c)
 	if !c.output {

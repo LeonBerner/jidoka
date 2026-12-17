@@ -13,7 +13,6 @@ import (
 	"time"
 )
 
-// LinearTokenEndpoint is where Linear hands out OAuth access tokens.
 const LinearTokenEndpoint = "https://api.linear.app/oauth/token"
 
 // linearScope is what the Jidoka app asks for: it reads issues and writes
@@ -27,12 +26,11 @@ const linearScope = "read,write,app:assignable,app:mentionable"
 const maxRenewMargin = time.Hour
 
 // LinearCredentials gets the Jidoka app's Linear access token with the
-// client_credentials grant, and gets a new one before it expires or when
-// Linear turns it down. Tokens are held in memory only.
+// client_credentials grant. Tokens are held in memory only.
 type LinearCredentials struct {
 	ClientID     string
 	ClientSecret string
-	// Endpoint is Linear's token endpoint. It defaults to LinearTokenEndpoint.
+	// Endpoint defaults to LinearTokenEndpoint.
 	Endpoint string
 	Client   *http.Client
 
@@ -42,7 +40,6 @@ type LinearCredentials struct {
 	renewAt time.Time
 }
 
-// Token returns a token that is not near expiry, and fetches one when it must.
 func (c *LinearCredentials) Token(ctx context.Context) (string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -64,7 +61,7 @@ func (c *LinearCredentials) Renew(ctx context.Context, stale string) (string, er
 	return c.fetch(ctx)
 }
 
-// fetch asks Linear for a new token. The caller holds mu.
+// The caller of fetch holds mu.
 func (c *LinearCredentials) fetch(ctx context.Context) (string, error) {
 	form := url.Values{
 		"grant_type":    {"client_credentials"},

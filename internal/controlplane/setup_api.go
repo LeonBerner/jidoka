@@ -18,9 +18,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
-// setupAPI serves jidoka.v1.SetupService. config.yaml and the factory files stay
-// the source of truth, so every call reads, except the ones that connect and
-// disconnect a repository.
+// config.yaml and the factory files stay the source of truth, so every call
+// reads, except the ones that connect and disconnect a repository.
 type setupAPI struct{ server *Server }
 
 func (a setupAPI) GetSetup(ctx context.Context, request *connect.Request[jidokav1.GetSetupRequest]) (*connect.Response[jidokav1.GetSetupResponse], error) {
@@ -216,8 +215,6 @@ func (s *Server) permissionsReadable(ctx context.Context, ref forge.RepoRef) err
 	return nil
 }
 
-// repositoryAccess asks a repository's forge about it and says what to watch
-// for.
 func (s *Server) repositoryAccess(ctx context.Context, repository string, autoMerge, refresh bool) *jidokav1.RepositoryAccess {
 	view := &jidokav1.RepositoryAccess{Repository: repository}
 	access, err := s.repoAccess(ctx, repository, refresh)

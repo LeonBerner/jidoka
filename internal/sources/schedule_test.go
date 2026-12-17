@@ -17,7 +17,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/triggers"
 )
 
-// everyoneMayStart lets every user start jobs.
 func everyoneMayStart(context.Context, string) (bool, error) { return true, nil }
 
 type clockedSchedule struct {
@@ -213,7 +212,6 @@ func TestStoredManualAutomationAndRunOverrides(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Poll ignores manual-only automations without a schedule.
 	c.poll(t)
 	c.now = c.now.Add(24 * time.Hour)
 	c.poll(t)
@@ -231,8 +229,6 @@ func TestStoredManualAutomationAndRunOverrides(t *testing.T) {
 		t.Fatalf("manual status = %+v", statuses[0])
 	}
 
-	// Running without a runs_on override inherits the automation's saved runs_on labels.
-	// Switching harness without specifying model drops the saved model for the old harness.
 	job, created, err := c.schedule.RunNow(t.Context(), "adhoc-audit", "alice", jobs.ActsForUser("alice"), RunOverrides{
 		Repo:     "owner/other",
 		Pipeline: "neon",

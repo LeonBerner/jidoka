@@ -27,8 +27,6 @@ const ManifestName = "manifest.yaml"
 const manifestHeader = "# Written by jidoka init and jidoka factory upgrade.\n" +
 	"# Hashes of shipped factory files as last installed, used to tell edited files from out-of-date ones.\n"
 
-// FileStatus describes how one installed factory file compares to the binary's
-// shipped copy and the manifest from when it was installed.
 type FileStatus string
 
 const (
@@ -46,18 +44,15 @@ const (
 	FileMissing FileStatus = "missing"
 )
 
-// FileUpdate describes one shipped factory file that needs attention.
 type FileUpdate struct {
 	Path   string     `json:"path"`
 	Status FileStatus `json:"status"`
 }
 
-// Manifest records the hash of each shipped file as last installed.
 type Manifest struct {
 	Files map[string]string `yaml:"files"`
 }
 
-// UpgradeAction is what Upgrade did to one shipped file.
 type UpgradeAction string
 
 const (
@@ -66,7 +61,6 @@ const (
 	ActionSkipped UpgradeAction = "skipped"
 )
 
-// UpgradeEntry reports the result of upgrading one shipped factory file.
 type UpgradeEntry struct {
 	Path   string
 	Status FileStatus
@@ -76,15 +70,13 @@ type UpgradeEntry struct {
 	Diff string
 }
 
-// UpgradeResult summarizes one run of Upgrade.
 type UpgradeResult struct {
 	Entries         []UpgradeEntry
 	ManifestUpdated bool
 }
 
-// Shipped returns the factory files embedded in this Jidoka binary: the
-// starter factory, and the files of each skill under skills/. It copies
-// both into one map, which is smaller than a file system that joins them.
+// Shipped copies the starter factory and the skills into one map, which is
+// smaller than a file system that joins them.
 func Shipped() fs.FS {
 	starter, err := fs.Sub(jidokaexamples.Files, "factory")
 	if err != nil {
@@ -110,7 +102,6 @@ func Shipped() fs.FS {
 	return shipped
 }
 
-// HashBytes returns the manifest digest format for a file body.
 func HashBytes(body []byte) string {
 	sum := sha256.Sum256(body)
 	return "sha256:" + hex.EncodeToString(sum[:])
@@ -175,7 +166,6 @@ func InitManifest(directory string) (bool, error) {
 	return InitManifestAgainst(directory, Shipped())
 }
 
-// InitManifestAgainst is InitManifest with an explicit shipped filesystem.
 func InitManifestAgainst(directory string, shipped fs.FS) (bool, error) {
 	manifest, exists, err := LoadManifest(directory)
 	if err != nil {
@@ -220,14 +210,12 @@ func InitManifestAgainst(directory string, shipped fs.FS) (bool, error) {
 	return true, nil
 }
 
-// Check compares directory against the binary's shipped factory files and
-// returns every file that is outdated, edited against an older shipped version,
-// or missing, sorted by path.
+// Check returns every file that is outdated, edited against an older shipped
+// version, or missing, sorted by path.
 func Check(directory string) ([]FileUpdate, error) {
 	return CheckAgainst(directory, Shipped())
 }
 
-// CheckAgainst compares directory against an explicit shipped filesystem.
 func CheckAgainst(directory string, shipped fs.FS) ([]FileUpdate, error) {
 	manifest, _, err := LoadManifest(directory)
 	if err != nil {
@@ -261,7 +249,6 @@ func Upgrade(directory string, force bool) (UpgradeResult, error) {
 	return UpgradeAgainst(directory, Shipped(), force)
 }
 
-// UpgradeAgainst performs Upgrade against an explicit shipped filesystem.
 func UpgradeAgainst(directory string, shipped fs.FS, force bool) (UpgradeResult, error) {
 	info, err := os.Lstat(directory)
 	if err != nil {
@@ -361,7 +348,6 @@ func UpgradeAgainst(directory string, shipped fs.FS, force bool) (UpgradeResult,
 		return strings.Compare(a.Path, b.Path)
 	})
 
-	// Prune any manifest keys for files no longer shipped.
 	for rel := range manifest.Files {
 		if !activeKeys[rel] {
 			dirty = true
@@ -378,8 +364,6 @@ func UpgradeAgainst(directory string, shipped fs.FS, force bool) (UpgradeResult,
 	return result, nil
 }
 
-// WarningLine formats a single-line warning naming every out-of-date file and
-// the command to upgrade them. It returns "" when updates is empty.
 func WarningLine(updates []FileUpdate) string {
 	if len(updates) == 0 {
 		return ""

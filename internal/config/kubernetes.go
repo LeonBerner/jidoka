@@ -23,7 +23,6 @@ type Kubernetes struct {
 	VolumeSize string `yaml:"volume_size"`
 }
 
-// DefaultVolumeSize is the size of each of a run's volumes.
 const DefaultVolumeSize = "2Gi"
 
 var (
@@ -31,7 +30,7 @@ var (
 	volumeSizePattern     = regexp.MustCompile(`^([1-9][0-9]{0,5})(Mi|Gi)$`)
 )
 
-// VolumeMebibytes is VolumeSize in MiB, or 0 when it is not a size.
+// VolumeMebibytes is 0 when VolumeSize is not a size.
 func (k Kubernetes) VolumeMebibytes() int {
 	size := k.VolumeSize
 	if size == "" {

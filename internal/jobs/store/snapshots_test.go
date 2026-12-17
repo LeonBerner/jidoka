@@ -24,8 +24,6 @@ func openStoreWithFactory(t *testing.T) (*Store, *factory.Store) {
 	return store, factory.NewStore(db, store)
 }
 
-// queueSnapshotRun queues a run on a new job with the snapshot hash. It
-// claims the run when claim is set, and finishes it when finish is set.
 func queueSnapshotRun(t *testing.T, store *Store, saved *factory.Store, key, hash string, claim, finish bool) runstore.Run {
 	t.Helper()
 	run, err := store.QueueRun(t.Context(), createJob(t, store, key).ID, "claude", saved.ForRun(hash, []byte(hash+" body")), 0)

@@ -7,7 +7,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 )
 
-// TrackerJob is a job from a tracker that is still going.
 type TrackerJob struct {
 	JobID     string
 	SourceKey string
@@ -16,7 +15,6 @@ type TrackerJob struct {
 	Started bool
 }
 
-// TrackerJobs lists a source's jobs that are working or waiting at a gate.
 func (s *Store) TrackerJobs(ctx context.Context, source string) ([]TrackerJob, error) {
 	var found []TrackerJob
 	err := s.inTxReadOnly(ctx, func(tx transaction) error {

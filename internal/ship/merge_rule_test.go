@@ -85,9 +85,8 @@ type pull struct {
 	// landing is set from a branch update until the forge shows its head.
 	landing bool
 	// seen are the checks on the head the last branch update replaced.
-	seen   checks
-	pushes int
-	// parents are the head commit's parents.
+	seen    checks
+	pushes  int
 	parents [2]string
 	// patch is the forge's diff of the head against the base.
 	patch string
@@ -109,7 +108,6 @@ func (p *pull) push(checks checks, merge forge.MergeState) {
 	p.head, p.parents, p.checks, p.merge, p.landing = pushHead(p.pushes), [2]string{parent}, checks, merge, false
 }
 
-// event is what happens on the forge between two looks.
 type event struct {
 	label string
 	wait  time.Duration
@@ -177,7 +175,6 @@ var (
 	updateAnswers = []string{"updated", "refused: conflict", "refused", "refused: conflict after a person's push"}
 )
 
-// mergeCall is one call of Merge and what the forge held when it came.
 type mergeCall struct {
 	head   string
 	pull   pull
@@ -320,14 +317,12 @@ func stateOf(n node) state {
 	}
 }
 
-// observed is one look the search took.
 type observed struct {
 	before pull
-	// watch is what the control plane kept before the look.
-	watch Watch
-	fake  *fakePull
-	look  Look
-	trace []string
+	watch  Watch
+	fake   *fakePull
+	look   Look
+	trace  []string
 }
 
 // explore looks at the pull request from watch in every state the search
@@ -365,7 +360,6 @@ func explore(t *testing.T, watch Watch, visit func(observed)) int {
 	return looks
 }
 
-// eachAnswer takes one look for every way the forge can answer its calls.
 func eachAnswer(t *testing.T, p pull, watch Watch, now time.Time, visit func(*fakePull, Look)) {
 	t.Helper()
 	var walk func(script []int)
@@ -385,8 +379,7 @@ func eachAnswer(t *testing.T, p pull, watch Watch, now time.Time, visit func(*fa
 	walk(nil)
 }
 
-// handOff is a pull request handed to the control plane, and the control
-// plane's own github.auto_merge.
+// autoMerge is the control plane's own github.auto_merge.
 type handOff struct {
 	autoMerge bool
 	request   runnerv1.Ship

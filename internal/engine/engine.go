@@ -30,7 +30,6 @@ import (
 
 const tickInterval = time.Second
 
-// ErrInvalidCompletion means a runner sent a state Jidoka does not know.
 var ErrInvalidCompletion = errors.New("invalid run completion")
 
 // ErrPermanentTrigger marks a trigger delivery error that cannot succeed on
@@ -38,11 +37,9 @@ var ErrInvalidCompletion = errors.New("invalid run completion")
 // logging instead of retrying indefinitely.
 var ErrPermanentTrigger = errors.New("permanent trigger failure")
 
-// BotEmail is the commit author email of every agent run.
 func BotEmail(handle string) string { return handle + "@users.noreply.github.com" }
 
-// TriggerRequest describes a linked child job created from a parent run's
-// trigger step (or on_merge rule).
+// TriggerRequest asks for a linked child job, from a parent run's trigger step or on_merge rule.
 type TriggerRequest struct {
 	Key         string
 	Pipeline    string
@@ -56,17 +53,13 @@ type TriggerRequest struct {
 	ActsFor     jobs.ActsFor
 }
 
-// TriggerStarter creates a linked child job idempotently via Intake.
+// TriggerStarter is idempotent: the same Key gives the job the first call made.
 type TriggerStarter func(ctx context.Context, request TriggerRequest) (jobstore.Job, bool, error)
 
 type Options struct {
-	Store *jobstore.Store
-	// Runs reads the runs the engine queues, hands to runners and ends.
-	Runs *runstore.Store
-	// Snapshots keeps the factory snapshot each run is queued with.
-	Snapshots *factory.Store
-	// Fleet says which runners are online, and what they offer, when a queued
-	// run waited too long for one.
+	Store      *jobstore.Store
+	Runs       *runstore.Store
+	Snapshots  *factory.Store
 	Fleet      *fleet.Store
 	Factory    *factory.Factory
 	RunTimeout time.Duration
@@ -94,8 +87,7 @@ type Options struct {
 	// WebhookClient posts to NotifyWebhook. Without one, a client that gives
 	// up after ten seconds does.
 	WebhookClient *http.Client
-	// Trigger, when set, starts linked child jobs requested by trigger steps.
-	Trigger TriggerStarter
+	Trigger       TriggerStarter
 	// Trackers lists the issue trackers that are configured now, so a reload that
 	// changes them applies to the next delivery. Without it, no tracker is told anything.
 	Trackers func() []tracker.Tracker
@@ -119,10 +111,8 @@ type Options struct {
 	Writer func(ctx context.Context, repo forge.RepoRef, account forge.Account, jobID string, commands bool) (ship.Writer, error)
 	// Access says whether the forge lets whoever a job acts for write to its
 	// repository. Without it, nobody is refused, as in tests of other things.
-	Access Access
-	// PublicURL, when set, links triggered child jobs back to their parent job.
-	PublicURL string
-	// PRInterval is the time between checks of open pull requests.
+	Access     Access
+	PublicURL  string
 	PRInterval time.Duration
 	// Clock tells the time the outbox worker claims and retries rows by. Without one,
 	// the time of day does.
@@ -147,8 +137,7 @@ type Engine struct {
 	// jobChanged, when set, hears of each job the engine changed outside the
 	// job's workflow, so the durable orchestrator wakes the workflow.
 	jobChanged func(jobID string)
-	// comments remembers the pull requests whose comments were read.
-	comments commentReads
+	comments   commentReads
 	// warm remembers each repository's setup, and warmTimeout bounds reading
 	// it for a run.
 	warm        warmReads
@@ -184,7 +173,6 @@ func (e *Engine) forges() forge.Forges {
 	return e.Forges
 }
 
-// projectCaps is how many of each project's jobs may run at once now.
 func (e *Engine) projectCaps(ctx context.Context) (jobstore.ProjectCaps, error) {
 	if e.ProjectCaps == nil {
 		return nil, nil
@@ -231,8 +219,8 @@ func (e *Engine) serve(ctx context.Context) {
 	}
 }
 
-// advance queues a run for a working job that has none, once the backoff of
-// the retry it waits for has passed. queueRun is its one caller.
+// advance queues no run before the backoff of the retry the job waits for has passed. queueRun is
+// its one caller.
 func (e *Engine) advance(ctx context.Context, job jobstore.Job) error {
 	if _, waits := e.waitsToRetry(job); waits {
 		return nil
@@ -439,7 +427,6 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 	}, nil
 }
 
-// Complete records the end of a run and applies its row of the state table.
 func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1.Completion) error {
 	runStatus := runs.State(completion.State)
 	if !runStatus.Reportable() {
@@ -769,7 +756,7 @@ func (e *Engine) resolveOnMerge(ctx context.Context, fac *factory.Factory, paren
 	return pending
 }
 
-// jobURL links to a job's page, or is empty when there is no public URL.
+// jobURL is empty when there is no public URL.
 func (e *Engine) jobURL(jobID string) string {
 	if base := strings.TrimRight(strings.TrimSpace(e.PublicURL), "/"); base != "" {
 		return base + "/#/jobs/" + url.PathEscape(jobID)
@@ -832,7 +819,6 @@ func (e *Engine) remainingBudgetMillisFor(cfg *runConfig, run runstore.Run, job 
 	return &remaining
 }
 
-// cannotRun fails a working job that the control plane cannot run at all.
 func (e *Engine) cannotRun(ctx context.Context, jobID, reason string) error {
 	_, _, err := e.Store.Apply(ctx, jobID, jobs.CannotRun{Reason: reason})
 	return err
@@ -852,7 +838,6 @@ func (e *Engine) setShipping(ctx context.Context, listed jobstore.Job, shipped j
 	return err
 }
 
-// sentence ends text with a full stop, unless it has one, so another can follow.
 func sentence(text string) string {
 	text = strings.TrimSpace(text)
 	if strings.HasSuffix(text, ".") || strings.HasSuffix(text, "…") {

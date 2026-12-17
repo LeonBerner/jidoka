@@ -23,23 +23,19 @@ import (
 // run starts from.
 const setupPath = ".jidoka/setup.yaml"
 
-// warmReadTimeout bounds the forge reads that give a run its Warm.
 const warmReadTimeout = 5 * time.Second
 
-// maxKeyFiles is the most files a setup's key may list.
 const maxKeyFiles = 32
 
-// setup is a repository's .jidoka/setup.yaml.
 type setup struct {
-	// run is the shell script that builds the warm workspace.
 	run string
-	// key lists the files, by path in the repository, whose content decides
-	// when the warm workspace is stale.
+	// key lists the files, by path in the repository, whose content decides when the warm workspace
+	// is stale.
 	key []string
 }
 
-// parseSetup reads a setup file. It refuses a key it does not know, an empty
-// run, and a key path that is not a clean path inside the repository.
+// parseSetup refuses a key it does not know, an empty run, and a key path that is not a clean path
+// inside the repository.
 func parseSetup(body []byte) (setup, error) {
 	var file struct {
 		Run string   `yaml:"run"`
@@ -89,14 +85,12 @@ type warmReads struct {
 	tips map[string]warmTip
 }
 
-// warmTip is the Warm a setup gives at one commit, or nil for a setup that
-// does not parse.
+// warm is nil for a setup that does not parse.
 type warmTip struct {
 	commit string
 	warm   *runnerv1.Warm
 }
 
-// at is the Warm repo's setup gave at commit, if it was read there.
 func (r *warmReads) at(repo forge.RepoRef, commit string) (*runnerv1.Warm, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -178,7 +172,6 @@ func (e *Engine) readWarm(ctx context.Context, forges forge.Forges, repo string)
 	return warm, nil
 }
 
-// logWarm says how a run whose request had Warm started.
 func (e *Engine) logWarm(runID string, outcome runnerv1.WarmOutcome) {
 	how, ok := map[runnerv1.WarmOutcome]string{
 		runnerv1.WarmHit:   "from a warm workspace its runner kept",

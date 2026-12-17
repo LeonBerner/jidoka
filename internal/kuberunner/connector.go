@@ -28,7 +28,6 @@ const (
 	maxLogTail     = 1 << 10
 )
 
-// Connector runs one agent per gVisor Job through kubectl.
 type Connector struct {
 	Config config.Kubernetes
 	// Env names the Secret's keys that steps get as they are.
@@ -36,7 +35,7 @@ type Connector struct {
 	// Credentials name the Secret's keys that only the egress proxy gets, and
 	// the hosts it fills them in for.
 	Credentials []config.Credential
-	// Warm keeps the warm workspaces runs start from. Nil keeps none.
+	// Nil keeps no warm workspaces.
 	Warm *WarmImages
 	// RefreshToken asks the control plane for a new forge token for a run.
 	// A run whose warm workspace was built for it gets one, since the build
@@ -104,9 +103,7 @@ func objectName(prefix, value string) string {
 	return prefix + hex.EncodeToString(sum[:12])
 }
 
-// Execute runs one request in its own Job and removes the Job afterwards.
-// Cancelling ctx stops the run. The Job of a run with Warm starts from the
-// image of its warm workspace.
+// Cancelling ctx stops the run.
 func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dataDirectory string) runner.RunResult {
 	failure := func(err error) runner.RunResult {
 		return runner.RunResult{State: runner.EndedState(ctx), Error: err.Error()}
@@ -156,7 +153,7 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 	return result
 }
 
-// deadline is how many seconds a Job whose work may take timeout gets.
+// deadline is in seconds.
 func deadline(timeout time.Duration) int64 { return int64((timeout + setupAllowance).Seconds()) }
 
 // startJob creates the Job and hands its init container the request, without
@@ -181,7 +178,6 @@ func (c Connector) startJob(ctx context.Context, name string, manifest map[strin
 	return pod, err
 }
 
-// readExchange decodes a JSON file of the Pod's exchange volume into value.
 func (c Connector) readExchange(ctx context.Context, pod, container, file string, value any) error {
 	body, err := c.command(ctx, nil, runner.MaxResultBytes, "exec", pod, "-c", container, "--", "cat", "/exchange/"+file)
 	if err != nil {
@@ -216,9 +212,7 @@ func (c Connector) runJob(ctx context.Context, name string, request runnerv1.Run
 	return result, nil
 }
 
-// eventTailer copies what the sandbox's event log gains into the runner's
-// spool, where the daemon forwards it to the control plane. Activity is a
-// display aid, so a copy failure never stops or fails the run.
+// Activity is a display aid, so a copy failure never stops or fails the run.
 type eventTailer struct {
 	connector Connector
 	pod       string
@@ -428,7 +422,7 @@ func (c Connector) awaitResult(ctx context.Context, pod, container string, event
 	}
 }
 
-// podStopped says why the sandbox Pod can no longer run, or nil while it can.
+// podStopped returns nil while the sandbox Pod can still run.
 func (c Connector) podStopped(ctx context.Context, pod string) error {
 	object, err := c.get(ctx, "pod", pod)
 	if resourceMissing(err) {
@@ -500,12 +494,10 @@ func (c Connector) buildManifest(name string, deadline int64, clones bool) map[s
 	return c.job(name, deadline, nil, first, c.container("setup", "setup"))
 }
 
-// fromSecret is the variable name, whose value is the Secret's key name.
 func (c Connector) fromSecret(name string, optional bool) map[string]any {
 	return map[string]any{"name": name, "valueFrom": map[string]any{"secretKeyRef": map[string]any{"name": c.Config.Secret, "key": name, "optional": optional}}}
 }
 
-// environment is what every container of a Job gets.
 func (c Connector) environment() []any {
 	return []any{map[string]string{"name": "HTTPS_PROXY", "value": c.Config.ProxyURL}, map[string]string{"name": "HTTP_PROXY", "value": c.Config.ProxyURL}, map[string]string{"name": "HOME", "value": HomeDirectory}, map[string]string{"name": "CODEX_HOME", "value": HomeDirectory + "/.codex"}, map[string]string{"name": "GIT_CONFIG_GLOBAL", "value": "/dev/null"}, map[string]string{"name": "GIT_CONFIG_NOSYSTEM", "value": "1"},
 		// Only allowed hosts are reachable. Keep Claude Code from trying telemetry
@@ -513,7 +505,6 @@ func (c Connector) environment() []any {
 		map[string]string{"name": "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "value": "1"}, map[string]string{"name": "DISABLE_AUTOUPDATER", "value": "1"}}
 }
 
-// container is a locked-down container that runs jidoka inside subcommand.
 func (c Connector) container(name, subcommand string) map[string]any {
 	security := map[string]any{"runAsNonRoot": true, "runAsUser": 1000, "runAsGroup": 1000, "allowPrivilegeEscalation": false, "readOnlyRootFilesystem": true, "capabilities": map[string]any{"drop": []string{"ALL"}}, "seccompProfile": map[string]string{"type": "RuntimeDefault"}}
 	// Room for a full workspace and a full home, and for the rest.

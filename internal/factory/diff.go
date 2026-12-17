@@ -21,8 +21,7 @@ type diffOp struct {
 	text string
 }
 
-// UnifiedDiff formats a unified diff from oldText to newText with three lines
-// of context around each change. It returns "" when the texts are identical.
+// UnifiedDiff returns "" when the texts are identical.
 func UnifiedDiff(oldLabel, newLabel, oldText, newText string) string {
 	if oldText == newText {
 		return ""
@@ -37,8 +36,8 @@ func UnifiedDiff(oldLabel, newLabel, oldText, newText string) string {
 		lines              []string
 	}
 
-	// Find indices of changed operations so we can group them into hunks separated
-	// by more than 2*diffContextLines equal lines.
+	// Changes with at most 2*diffContextLines equal lines between them share a
+	// hunk.
 	var hunks []hunk
 	oldLine, newLine := 1, 1
 	// Track each op's 1-based line numbers before the op runs.
@@ -73,7 +72,6 @@ func UnifiedDiff(oldLabel, newLabel, oldText, newText string) string {
 				end++
 				continue
 			}
-			// Count consecutive equal lines.
 			eqEnd := end
 			for eqEnd < len(ops) && ops[eqEnd].kind == diffEqual {
 				eqEnd++
@@ -281,7 +279,6 @@ search:
 	return reversed
 }
 
-// replaced is every line of a removed, then every line of b added.
 func replaced(a, b []string) []diffOp {
 	ops := make([]diffOp, 0, len(a)+len(b))
 	for _, line := range a {

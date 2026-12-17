@@ -1,6 +1,3 @@
-// The Jobs list's model: which group each job falls in and in what order, what
-// each view and filter keeps, what each tab counts and what is kept between
-// visits.
 import { expect, test } from "vitest";
 import { facetOptions, freshList, groupJobs, matchesFilters, parseKept, parseSavedViews, stateOfTab, suggestedLabel, tabsOf, currentTab, views, type SavedView } from "@/jobs/list";
 import { job, JobState } from "./test-fixtures";

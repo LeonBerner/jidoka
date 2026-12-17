@@ -9,14 +9,12 @@ import (
 // The reads in this file serve evals, each of which is the eval jobs that keep
 // one factory snapshot.
 
-// Evals lists the factory snapshots of the newest evals, at most limit of
-// them, newest first. An eval is as new as its first eval job.
+// Evals lists the newest first. An eval is as new as its first eval job.
 func (s *Store) Evals(ctx context.Context, limit int) ([]string, error) {
 	return s.pool.ListEvals(ctx, int64(limit))
 }
 
-// EvalJobs lists the eval jobs that keep any of the factory snapshots hashes,
-// oldest first: the jobs of those evals.
+// EvalJobs lists the oldest first.
 func (s *Store) EvalJobs(ctx context.Context, hashes ...string) ([]Job, error) {
 	return toJobs(s.pool.ListEvalJobs(ctx, names(hashes)))
 }

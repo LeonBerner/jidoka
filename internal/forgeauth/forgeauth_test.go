@@ -143,13 +143,11 @@ func TestStepEnvironmentOnGitHub(t *testing.T) {
 		t.Fatalf("git config pairs =\n%#v\nwant\n%#v", pairs, wantPairs)
 	}
 
-	// Ensure no extra unexpected environment variables were emitted.
 	wantEnvLen := len(wantStatic) + 1 + 2*len(wantPairs)
 	if len(env) != wantEnvLen {
 		t.Errorf("len(env) = %d, want %d", len(env), wantEnvLen)
 	}
 
-	// Token must never be embedded in Git configuration entries.
 	for i, pair := range pairs {
 		if strings.Contains(pair[0], token) || strings.Contains(pair[1], token) {
 			t.Errorf("git config entry %d (%q) leaks token", i, pair[0])
@@ -157,8 +155,6 @@ func TestStepEnvironmentOnGitHub(t *testing.T) {
 	}
 }
 
-// Off GitHub, a step gets the neutral variables and a helper for its own
-// host, and none of gh's.
 func TestStepEnvironmentOffGitHub(t *testing.T) {
 	const token = "forgejo_token_123"
 	env, err := StepEnvironment(token, repo(t, "codeberg.org/team/app"), forge.Endpoint{Kind: forge.KindForgejo, APIURL: "https://codeberg.org/api/v1"})
@@ -199,8 +195,6 @@ func TestStepEnvironmentOffGitHub(t *testing.T) {
 	}
 }
 
-// A repository whose forge kind the control plane did not name gets no
-// credentials.
 func TestStepEnvironmentRefusesAHostWithNoForge(t *testing.T) {
 	env, err := StepEnvironment("token", repo(t, "codeberg.org/team/app"), forge.Endpoint{})
 	if !errors.Is(err, forge.ErrNoForge) || env != nil {
@@ -544,7 +538,6 @@ func TestGitCredentialFillResetsGlobalHelpersAndScopesCredentials(t *testing.T) 
 		})
 	}
 
-	// Verify Git sees the URL insteadOf rewrites and empty extraHeader resets.
 	stdout, stderr, err := runGit("", "config", "--get-all", "url.https://github.com/.insteadOf")
 	if err != nil {
 		t.Fatalf("git config url insteadOf failed: %v (stderr=%q)", err, stderr)

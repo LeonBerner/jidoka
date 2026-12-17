@@ -93,7 +93,6 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 		return Job{}
 	}
 
-	// A run starts, waits at a gate, and a person approves it, then denies the next.
 	gated := start("project:gates")
 	pauseAtGate(t, store, gated, jobs.Gate{Step: "approve-spec", Message: "Build this?"}, nil, true)
 	track(gated)
@@ -108,7 +107,6 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 	}
 	track(gated)
 
-	// A gate that runs out of time.
 	timed := start("project:timeout")
 	timeoutAt := clock.Add(time.Hour)
 	pauseAtGate(t, store, timed, jobs.Gate{Step: "approve", Message: "Go?", TimeoutAt: &timeoutAt}, nil, true)
@@ -117,7 +115,6 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 	}
 	track(timed)
 
-	// A claimed run, cancelled.
 	cancelled := start("project:cancel")
 	claimRun(t, store, cancelled)
 	track(cancelled)
@@ -126,11 +123,9 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 	}
 	track(cancelled)
 
-	// A job the control plane cannot run.
 	stuck := start("project:cannot-run")
 	apply(stuck, jobs.CannotRun{Reason: `Pipeline "fix" is not in the factory.`})
 
-	// A run no runner takes within its queue timeout.
 	unclaimed := start("project:queue-timeout")
 	waited, err := store.QueueRun(ctx, unclaimed.ID, "claude", nil, time.Minute)
 	if err != nil {
@@ -204,7 +199,6 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 	}
 	track(merged)
 
-	// PR Steward runs a job again to fix a check.
 	steward := start("project:steward")
 	apply(steward, jobstest.RunEnd{State: jobs.PRReady, PRNumber: 42, Shipping: `{"head":"sha1"}`}.Ended())
 	if _, ok, err := store.StewardRequeue(ctx, listed(steward), StewardRequeueRequest{Retry: jobs.RetryPolicy{Retries: 2, Backoff: time.Minute}, Prompt: "Fix the failing check."}); err != nil || !ok {
@@ -212,7 +206,6 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 	}
 	track(steward)
 
-	// A review bot asks for changes on a pull request, then a person does.
 	reviewed := start("project:reviewed")
 	apply(reviewed, jobstest.RunEnd{State: jobs.PRReady, PRNumber: 43, Shipping: `{}`}.Ended())
 	if _, ok, err := store.ActOnPRComments(ctx, listed(reviewed), jobs.PRComments{Through: clock, Act: jobs.PRFix, By: "lint[bot]", Bot: true, Findings: "Unused.", Retry: jobs.RetryPolicy{Retries: 1, Backoff: time.Minute}}); err != nil || !ok {
@@ -251,7 +244,6 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 		t.Fatalf("retries = %v, want one after a failed run and one after a lost runner", got.Retried)
 	}
 
-	// A push the push guard holds, which a person allows, so the next run makes it.
 	held := start("project:held-push")
 	pushed := claimRun(t, store, held).Run
 	push := &jobs.PushHeld{Step: "publish", Findings: []string{"changes protected path go.mod"}}
@@ -270,7 +262,6 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 		t.Fatalf("allowed push = %+v", got.Job)
 	}
 
-	// A run that ends a working job.
 	ended := start("project:ended")
 	run := claimRun(t, store, ended).Run
 	if _, _, err := store.CompleteRun(ctx, runstore.Completion{RunID: run.ID, Status: runs.Succeeded}, jobstest.EndedAs(jobs.Done), nil, nil); err != nil {

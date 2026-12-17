@@ -28,7 +28,6 @@ type Querier interface {
 	DeleteSessionsOfTokenNamed(ctx context.Context, name string) error
 	DeleteSignInLimitsPaidOffBy(ctx context.Context, now int64) error
 	DeleteTokensNamed(ctx context.Context, name string) error
-	// The user whose account on host has the ID.
 	GetAccountHolder(ctx context.Context, arg GetAccountHolderParams) (string, error)
 	GetActiveTokenOwner(ctx context.Context, id string) (sql.NullString, error)
 	GetBootstrappedAt(ctx context.Context) (sql.NullString, error)
@@ -43,7 +42,6 @@ type Querier interface {
 	// An invite nobody has accepted or revoked, expired or not.
 	GetUnansweredInvite(ctx context.Context, id string) (GetUnansweredInviteRow, error)
 	GetUser(ctx context.Context, id string) (User, error)
-	// The user with the ID, or the one whose account on host has the login now.
 	GetUserByIDOrLogin(ctx context.Context, arg GetUserByIDOrLoginParams) (User, error)
 	InsertInvite(ctx context.Context, arg InsertInviteParams) error
 	InsertOAuthTransaction(ctx context.Context, arg InsertOAuthTransactionParams) error
@@ -70,7 +68,6 @@ type Querier interface {
 	// invites, by writing the singleton row.
 	LockAuthState(ctx context.Context) error
 	MarkBootstrapped(ctx context.Context, bootstrappedAt sql.NullString) error
-	// Sets the user's account on host, in place of any they had there.
 	PutForgeAccount(ctx context.Context, arg PutForgeAccountParams) error
 	RefreshUserProfile(ctx context.Context, arg RefreshUserProfileParams) error
 	RevokeInvite(ctx context.Context, arg RevokeInviteParams) (int64, error)

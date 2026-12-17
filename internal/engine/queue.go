@@ -75,7 +75,6 @@ type WaitReason interface {
 	waitReason()
 }
 
-// NoRunnerOnline is a job no runner can take, because none is online.
 type NoRunnerOnline struct{}
 
 // RunnerLacks is a job no online runner can take: what the closest one lacks
@@ -86,12 +85,10 @@ type RunnerLacks struct{ fleet.Needs }
 // project's jobs hold every one its cap allows.
 type ProjectCap struct{ jobstore.PlaceWait }
 
-// RunnersBusy is a job that the named online runners could take, but each runs
-// as many runs as it has slots.
+// RunnersBusy names the online runners that could take the job once one has a free slot.
 type RunnersBusy struct{ Runners []string }
 
-// RetryBackoff is a job that runs again by itself at At, once the backoff of
-// its retry has passed.
+// RetryBackoff is a job that runs again by itself at At.
 type RetryBackoff struct{ At time.Time }
 
 // CandidateUnread is an eval job whose candidate factory could not be read
@@ -135,7 +132,6 @@ func (e *Engine) Wait(ctx context.Context, job jobstore.Job) (Wait, error) {
 	return e.waitOf(ctx, job, run)
 }
 
-// waitOf is why run, the queued run of job, has no runner yet.
 func (e *Engine) waitOf(ctx context.Context, job jobstore.Job, run runstore.Run) (Wait, error) {
 	runner, err := e.runnerReason(ctx, job, run)
 	if err != nil {

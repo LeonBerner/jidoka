@@ -7,7 +7,6 @@ import (
 	"strings"
 )
 
-// Title is the pull request's title for a pass's plan.
 func Title(plan PassPlan) string {
 	var parts []string
 	if n := len(plan.Proposed); n > 0 {
@@ -51,7 +50,6 @@ func Body(plan PassPlan) string {
 	return b.String()
 }
 
-// changePhrases say what each kind of change does, in a pull request's body.
 var changePhrases = map[Change]string{
 	Rule:    "A new rule",
 	Skill:   "A skill change",
@@ -84,8 +82,6 @@ func Brief(plan PassPlan) string {
 	return b.String()
 }
 
-// cite links one piece of evidence: what it is, who wrote it, and the job's
-// pull request.
 func cite(evidence Evidence) string {
 	what := string(evidence.Kind)
 	if evidence.Author != "" {
@@ -117,7 +113,6 @@ func fence(text string) string {
 	return marks + "text\n" + text + "\n" + marks
 }
 
-// code is text in a code span, with the backticks it holds taken out.
 func code(text string) string { return "`" + strings.ReplaceAll(text, "`", "") + "`" }
 
 // escaper makes text read as itself in markdown: no link, tag, emphasis,

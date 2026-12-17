@@ -46,12 +46,10 @@ type lostRunRecoverer interface {
 	RecoverLost(ctx context.Context, report func(context.Context, runnerv1.Completion) error, log io.Writer)
 }
 
-// warmKeeper is an executor that can keep warm workspaces.
 type warmKeeper interface {
 	KeepsWarmWorkspaces() bool
 }
 
-// keepsWarmWorkspaces reports whether executor keeps warm workspaces.
 func keepsWarmWorkspaces(executor Executor) bool {
 	keeper, ok := executor.(warmKeeper)
 	return ok && keeper.KeepsWarmWorkspaces()
@@ -141,7 +139,6 @@ func (d *Daemon) Run(ctx context.Context) error {
 	}, reporter{d.executor})
 }
 
-// hello says what this runner is and what it can run.
 func (d *Daemon) hello() runnerv1.Hello {
 	return runnerv1.Hello{
 		Harnesses: append(d.config.Harnesses(), d.installed...),
@@ -156,15 +153,12 @@ func (d *Daemon) hello() runnerv1.Hello {
 	}
 }
 
-// reporter runs an Executor for the SDK, and reports its result.
 type reporter struct{ executor Executor }
 
 func (r reporter) Execute(ctx context.Context, request runnerv1.RunRequest) runnerv1.Completion {
 	return completion(r.executor.Execute(ctx, request))
 }
 
-// completion is what the control plane is told of a run that ended with
-// result.
 func completion(result runner.RunResult) runnerv1.Completion {
 	completion := runnerv1.Completion{
 		State:        string(result.State),

@@ -10,7 +10,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-// factIDs lists the IDs of facts, in order.
 func factIDs(facts []Facts) []string {
 	ids := make([]string, 0, len(facts))
 	for _, job := range facts {

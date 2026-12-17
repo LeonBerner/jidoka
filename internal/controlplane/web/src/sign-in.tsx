@@ -14,8 +14,7 @@ import { AuthMethod, IdentityService, UserRole, type GetAuthStatusResponse } fro
 import { describeError, SignedOutError } from "./client";
 import { answersSignedOut } from "./query";
 
-// oauthErrorMessages turns the reason the server sends back from GitHub
-// (oauth_http.go) into what happened and what to do next.
+// Keyed by the reason the server sends back from GitHub (oauth_http.go).
 export const oauthErrorMessages: Record<string, string> = {
   disabled: "Your Jidoka account is turned off. Ask an admin to turn it back on, then sign in again.",
   not_invited: "Your GitHub account is not invited to this Jidoka. Ask an admin for an invite link, open it, then continue with GitHub.",
@@ -47,22 +46,17 @@ function buildOAuthStartURL(startUrl: string | undefined, hash: string): string 
 }
 
 type SignInProps = {
-  // How a person can sign in on this instance, as GetAuthStatus says.
   authStatus?: Pick<GetAuthStatusResponse, "methods">;
   // Why the control plane refuses the person the proxy in front named. While
   // the proxy names someone, only that person can be signed in, so a token
   // would not help and its form is hidden. GitHub stays, since accepting an
   // invite with it can make them a member.
   proxyRefusal?: string;
-  // A failure to ask the control plane who is signed in, shown with a retry.
   error?: string;
   onRetry?: () => unknown;
   onSignedIn: () => unknown;
 };
 
-// SignIn is the first screen a new person sees: what Jidoka is beside the way
-// in. On a desk the two sit side by side, centred in the window; on a phone
-// the identity comes first, from the top.
 export function SignIn({ authStatus = { methods: [] }, proxyRefusal = "", error: initialError = "", onRetry, onSignedIn }: SignInProps) {
   const [token, setToken] = useState("");
   const [error, setError] = useState(() => parseHashError(window.location.hash) || initialError);
@@ -172,8 +166,6 @@ export function SignIn({ authStatus = { methods: [] }, proxyRefusal = "", error:
   </main>;
 }
 
-// Identity says whose door this is: the mark, the name and what Jidoka does,
-// over the padlock that signing in opens.
 function Identity() {
   return <div className="flex flex-col items-start gap-4">
     <Figure name="sign-in" ground="body" className="w-32 md:w-44" />
@@ -185,8 +177,6 @@ function Identity() {
   </div>;
 }
 
-// InviteSkeleton holds the GitHub action's place while the invite link is
-// checked: the invitation line, then the button.
 function InviteSkeleton() {
   return <PanelSection role="status" aria-busy="true">
     <span className="sr-only">Checking your invite link</span>
@@ -195,8 +185,8 @@ function InviteSkeleton() {
   </PanelSection>;
 }
 
-// NoMethod is the empty state: the control plane answers, but has every way
-// in turned off, so only its config can let anyone in.
+// The control plane answers, but has every way in turned off, so only its config can
+// let anyone in.
 function NoMethod() {
   return <PanelSection>
     <p className="text-base font-medium text-text-primary">No way to sign in is turned on</p>

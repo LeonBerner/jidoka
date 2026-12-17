@@ -130,13 +130,11 @@ func fakeKubectl(args []string) int {
 	return 0
 }
 
-// isRunning reports whether the Pod in directory was created and not deleted.
 func isRunning(directory string) bool {
 	_, err := os.Stat(filepath.Join(directory, "pid"))
 	return err == nil
 }
 
-// fakeJob is what the fake cluster reads of a Job's manifest.
 type fakeJob struct {
 	Metadata struct {
 		Name string `json:"name"`
@@ -191,7 +189,6 @@ func (c fakeJobContainer) credentials(state string) ([]string, error) {
 	return given, nil
 }
 
-// startFakeJob reads the manifest and starts its Pod.
 func startFakeJob(state string) error {
 	body, err := io.ReadAll(os.Stdin)
 	if err != nil {
@@ -291,7 +288,6 @@ func runFakePod(ctx context.Context, state, directory string) error {
 	if err != nil {
 		return err
 	}
-	// The cluster's egress proxy.
 	proxy, err := egress.NewShared(nil, nil, os.Stderr)
 	if err != nil {
 		return err

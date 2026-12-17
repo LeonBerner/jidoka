@@ -44,7 +44,6 @@ func newFixture(t *testing.T) *fixture {
 	return newFixtureOn(t, openTestStores(t))
 }
 
-// newFixtureOn is newFixture with the control plane on stores.
 func newFixtureOn(t *testing.T, stores Stores) *fixture {
 	github := fakegh.Install(t, testConfig().GitHub.Handle)
 	t.Helper()
@@ -114,7 +113,6 @@ func curl(t *testing.T, h http.Handler, method, url, token string, body any, coo
 	return response
 }
 
-// call sends one call to the fixture's control plane.
 func (f *fixture) call(t *testing.T, method, path, token string, body any, cookies ...*http.Cookie) *httptest.ResponseRecorder {
 	t.Helper()
 	response := curl(t, f.http.Config.Handler, method, f.http.URL+path, token, body, cookies...)
@@ -178,8 +176,7 @@ func TestStaticUIIsOpenAndHasSecurityHeaders(t *testing.T) {
 	}
 }
 
-// No browser or proxy keeps an answer of the API, whoever asked and however it
-// went. The web app's own files may be cached.
+// The web app's own files may be cached.
 func TestAPIAnswersAreNeverStored(t *testing.T) {
 	f := newFixture(t)
 	f.connect(t)
@@ -259,8 +256,6 @@ func TestServeStopsOnCancellation(t *testing.T) {
 	}
 }
 
-// The runners list names the agents a running job's current step runs, with
-// their harness and model, so the board and Runners page can show them.
 func TestRunnersListNamesTheCurrentStepsAgents(t *testing.T) {
 	f := newFixture(t)
 	f.server.factory = &factory.Factory{

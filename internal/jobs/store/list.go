@@ -9,9 +9,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 )
 
-// DefaultJobLimit is how many jobs a list returns when no limit is given.
-// MaxJobLimit is the largest page size a caller can ask for.
-// DefaultBoardDoneLimit is how many finished jobs the Board's Done column shows.
 const (
 	DefaultJobLimit       = 200
 	MaxJobLimit           = 200
@@ -19,7 +16,7 @@ const (
 	maxListedJobs         = DefaultJobLimit
 )
 
-// JobFilter picks the jobs a list shows. An empty field matches all.
+// An empty field matches all.
 type JobFilter struct {
 	State string
 	// States, when non-empty, matches jobs in any of these states, including
@@ -32,8 +29,7 @@ type JobFilter struct {
 	// "updated" puts most recently updated first.
 	Sort string
 	// Limit caps one page. Zero uses DefaultJobLimit.
-	Limit int
-	// Offset skips the first Offset matching jobs.
+	Limit  int
 	Offset int
 }
 
@@ -48,8 +44,6 @@ type FilterCounts struct {
 	Cancelled   int `json:"cancelled"`
 }
 
-// JobPage is one page of jobs, with the total matching count and
-// whether more jobs follow this page.
 type JobPage struct {
 	Jobs      []Job        `json:"jobs"`
 	Total     int          `json:"total"`
@@ -62,9 +56,8 @@ type JobPage struct {
 	Sources   []string     `json:"sources"`
 }
 
-// match is a JobFilter as the statements that filter jobs take it. The jobs
-// that have a run running are not in the jobs' tables, so the runs store names
-// them and the filter hands them to the statement.
+// The jobs that have a run running are not in the jobs' tables, so the runs
+// store names them and the filter hands them to the statement.
 type match struct {
 	// states is a JSON array of the states a job may be in. It may include
 	// "running" and "queued", the working jobs that do and do not have a run
@@ -90,8 +83,6 @@ func newMatch(filter JobFilter, running map[string]bool) match {
 	}
 }
 
-// jobSummary counts the jobs of a repo and origin in each quick filter, and
-// lists the origins jobs of the repo came from.
 func jobSummary(ctx context.Context, q queries, m match) (FilterCounts, []string, error) {
 	var counts FilterCounts
 	states, err := q.CountJobsByState(ctx, sqlitedb.CountJobsByStateParams{Running: m.running, Repo: m.repo, Origin: m.origin})
@@ -129,8 +120,6 @@ func jobSummary(ctx context.Context, q queries, m match) (FilterCounts, []string
 	return counts, sources, nil
 }
 
-// ListJobsPage lists one page of jobs matching the filter, with total
-// matching count, filter counts, and available sources.
 func (s *Store) ListJobsPage(ctx context.Context, filter JobFilter) (JobPage, error) {
 	limit := filter.Limit
 	if limit <= 0 {
@@ -256,7 +245,6 @@ func (s *Store) ListBoardJobs(ctx context.Context, filter JobFilter, doneLimit i
 	return page, nil
 }
 
-// ListJobs lists the newest jobs that match the filter, newest first.
 func (s *Store) ListJobs(ctx context.Context, filter JobFilter) ([]Job, error) {
 	page, err := s.ListJobsPage(ctx, filter)
 	if err != nil {

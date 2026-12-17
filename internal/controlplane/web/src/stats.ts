@@ -1,6 +1,3 @@
-// How the web app writes the figures InsightsService.GetStats reports: the
-// reply in plain numbers, and the formats for counts, shares, durations, tokens
-// and spend that Insights, Home and the job page share.
 import { isMessage } from "@bufbuild/protobuf";
 import { DurationSchema, type Duration } from "@bufbuild/protobuf/wkt";
 import type { GetStatsResponse } from "@/gen/jidoka/v1/insights_pb";
@@ -16,18 +13,14 @@ type Plain<T> = T extends bigint ? number
   : T extends object ? { [Key in keyof T as Key extends `$${string}` ? never : Key]: Plain<T[Key]> }
   : T;
 
-// StatsView is a GetStatsResponse with its int64 token counts as numbers and
-// its Durations as milliseconds. A token count stays far below 2^53, so the
-// conversion loses nothing.
+// A token count stays far below 2^53, so turning int64 counts into numbers loses
+// nothing.
 export type StatsView = Plain<GetStatsResponse>;
 
-// StatsDay is one day of the range.
 export type StatsDay = StatsView["daily"][number];
 
-// StatsGroup is the jobs, time and spend of one pipeline, repository or source.
 export type StatsGroup = StatsView["byPipeline"][number];
 
-// ModelStats is how one harness and model did, over the range or in one step.
 export type ModelStats = StatsView["models"][number];
 
 function plain(value: unknown): unknown {
@@ -40,8 +33,7 @@ function plain(value: unknown): unknown {
   return value;
 }
 
-// statsView is the one place a screen meets bigint and Duration: it turns a
-// GetStatsResponse into the StatsView its figures read.
+// statsView is the one place a screen meets bigint and Duration.
 export function statsView(stats: GetStatsResponse): StatsView {
   return plain(stats) as StatsView;
 }
@@ -73,10 +65,9 @@ export function formatTokens(value: number | undefined): string {
   return `${(count / 1_000_000).toFixed(1)}M`;
 }
 
-// contextTitle says what a context figure counts and that it is an estimate.
 export const contextTitle = "What Jidoka gives each agent before its task: its instructions with the factory’s rules and skills index, the router skill, and the repository’s CLAUDE.md and AGENTS.md. Estimated at 4 bytes a token.";
 
-// formatUSD formats a reported dollar amount: $0.004, $0.42, $12.50, $1,234.50.
+// Such as $0.004, $0.42, $12.50 and $1,234.50.
 export function formatUSD(value: Figure): string {
   if (typeof value !== "number" || !Number.isFinite(value)) return "None yet";
   if (value >= 1000) {
@@ -86,11 +77,9 @@ export function formatUSD(value: Figure): string {
   return `$${value.toFixed(2)}`;
 }
 
-// Spend is what formatSpend reads: a day, a group, a model or the range.
 export type Spend = { costUsd?: number; hasCost?: boolean; costUnknown?: number; tokens?: number };
 
-// formatSpend displays reported USD spend while never presenting unmetered or
-// unknown-cost runs as $0.00.
+// Runs that are unmetered or whose cost is unknown are never presented as $0.00.
 export function formatSpend({ costUsd = 0, hasCost = false, costUnknown: unknown = 0, tokens = 0 }: Spend = {}): string {
   const reported = hasCost || costUsd > 0;
   if (reported && costUsd > 0) return `${formatUSD(costUsd)}${unknown > 0 ? "+" : ""}`;
@@ -99,8 +88,6 @@ export function formatSpend({ costUsd = 0, hasCost = false, costUnknown: unknown
   return "None yet";
 }
 
-// formatMedianCost displays a median cost, or "Not reported" when a harness
-// does not report USD cost.
 export function formatMedianCost({ medianCostUsd, hasCost = false, costUnknown: unknown = 0 }: { medianCostUsd?: number; hasCost?: boolean; costUnknown?: number } = {}): string {
   if (typeof medianCostUsd === "number" && Number.isFinite(medianCostUsd) && (hasCost || medianCostUsd > 0)) {
     return `${formatUSD(medianCostUsd)}${unknown > 0 ? "+" : ""}`;
@@ -109,8 +96,7 @@ export function formatMedianCost({ medianCostUsd, hasCost = false, costUnknown: 
   return "None yet";
 }
 
-// handsFreeMerges is the share and count of merged pull requests that landed
-// without a person's review.
+// auto counts the merged pull requests that landed without a person's review.
 export function handsFreeMerges(cycle: { merged?: number; reviewed?: number } | undefined = {}): { merged: number; auto: number; rate: number } {
   const merged = cycle?.merged || 0;
   const reviewed = Math.min(Math.max(cycle?.reviewed || 0, 0), merged);
@@ -118,7 +104,6 @@ export function handsFreeMerges(cycle: { merged?: number; reviewed?: number } | 
   return { merged, auto, rate: merged > 0 ? auto / merged : NaN };
 }
 
-// The share of a group's finished jobs that ended done.
 export function doneRate(group: { jobs?: { done?: number; failed?: number } } | undefined): number {
   const jobs = group?.jobs || {};
   const done = jobs.done || 0;
@@ -126,8 +111,6 @@ export function doneRate(group: { jobs?: { done?: number; failed?: number } } | 
   return finished ? done / finished : NaN;
 }
 
-// modelLabel names a model, or "<Harness> default" when the agent uses the
-// harness's default model.
 export function modelLabel(entry: { model?: string; harness?: string } | undefined): string {
   return entry?.model || `${harnessLabel(entry?.harness || "")} default`;
 }

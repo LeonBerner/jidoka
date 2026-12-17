@@ -23,7 +23,6 @@ func openStore(t *testing.T) *Store {
 	return New(db, runstore.New(db))
 }
 
-// q runs the SQL a test uses to set up or check a table directly.
 func (s *Store) q() databasetest.Querier { return databasetest.SQL(s.db) }
 
 func request(key string) NewJob {
@@ -60,12 +59,10 @@ func dropReports(t *testing.T, store *Store, jobID string) {
 	}
 }
 
-// failedWith is the end of a run that reported summary and failed.
 func failedWith(summary string) jobs.RunEnded {
 	return jobs.RunEnded{Status: runs.Succeeded, Report: &runnerv1.Report{Outcome: runnerv1.OutcomeFailed, Summary: summary}}
 }
 
-// moveTo is the event that takes a working job to state.
 func moveTo(state jobs.State) jobs.Event {
 	if state == jobs.Cancelled {
 		return jobs.Cancel{By: "test"}
@@ -205,15 +202,12 @@ func TestAReplyDuringScheduleContentionReturnsErrStillWorking(t *testing.T) {
 		t.Fatalf("entries after a refused reply = %+v, err=%v", entries, err)
 	}
 
-	// A working job on a different schedule does not block first.
 	otherReq := request("sched:other:1")
 	otherReq.Source = "schedule:other"
 	if _, created, err := store.CreateJob(ctx, otherReq); err != nil || !created {
 		t.Fatalf("create other schedule job: created=%v err=%v", created, err)
 	}
 
-	// Once the contending job on the same schedule leaves working, the reply
-	// runs the job again.
 	if _, _, err := store.Apply(ctx, second.ID, moveTo(jobs.Done)); err != nil {
 		t.Fatal(err)
 	}

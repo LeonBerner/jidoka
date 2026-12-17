@@ -2,8 +2,6 @@ import type { ComponentProps } from "react";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { cn, focusRing } from "@/lib/utils";
 
-// Tabs switch between views of one thing. Radix gives them arrow-key movement
-// and the tab roles. The current tab is ink and medium weight over a 2px rule.
 export const Tabs = TabsPrimitive.Root;
 
 export function TabsList({ className, ...props }: ComponentProps<typeof TabsPrimitive.List>) {

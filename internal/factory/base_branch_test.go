@@ -36,7 +36,6 @@ Audit the release branch.
 		t.Fatalf("automations = %+v", loaded.Automations)
 	}
 
-	// Invalid base_branch fails factory loading cleanly.
 	write("automations/bad-branch.md", `---
 repo: owner/repo
 pipeline: default

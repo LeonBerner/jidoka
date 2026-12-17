@@ -30,7 +30,6 @@ func bind(engine database.Engine) func(conn) queries {
 	return func(c conn) queries { return sqlitedb.New(c) }
 }
 
-// Store keeps the lessons.
 type Store struct {
 	db   *database.DB
 	bind func(conn) queries
@@ -38,14 +37,12 @@ type Store struct {
 	now  func() time.Time
 }
 
-// New returns the store of the lessons in db. The caller opened db and closes
-// it.
+// The caller opened db and closes it.
 func New(db *database.DB) *Store {
 	bind := bind(db.Engine())
 	return &Store{db: db, bind: bind, pool: bind(db.Pool()), now: time.Now}
 }
 
-// SetClock replaces the store's clock. Tests use it.
 func (s *Store) SetClock(now func() time.Time) { s.now = now }
 
 // Read is one merged job a pass reads, named by when it merged, so a job run
@@ -57,7 +54,7 @@ type Read struct {
 
 func (r Read) key() string { return r.JobID + " " + database.Stamp(r.MergedAt) }
 
-// Unread returns those of merged that no pass has read, in their order.
+// Unread keeps the order of merged.
 func (s *Store) Unread(ctx context.Context, merged []Read) ([]Read, error) {
 	if len(merged) == 0 {
 		return nil, nil
@@ -85,8 +82,7 @@ func (s *Store) Unread(ctx context.Context, merged []Read) ([]Read, error) {
 	return unread, nil
 }
 
-// ReadSince counts the merged jobs passes have read that merged at or after
-// since.
+// since is when the jobs merged, not when a pass read them.
 func (s *Store) ReadSince(ctx context.Context, since time.Time) (int, error) {
 	rows, err := s.pool.ListReadsSince(ctx, database.Stamp(since))
 	return len(rows), err
@@ -133,8 +129,7 @@ func (s *Store) Input(ctx context.Context, since time.Time) ([]lessons.Evidence,
 	return free, held, nil
 }
 
-// Lessons lists the lessons in a state, by ID, with their evidence oldest
-// first.
+// Lessons come by ID, with their evidence oldest first.
 func (s *Store) Lessons(ctx context.Context, state lessons.State) ([]lessons.Lesson, error) {
 	rows, err := s.pool.ListLessons(ctx, string(state))
 	if err != nil {

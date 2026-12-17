@@ -1,6 +1,3 @@
-// Insights as an operator reads it: the four figures against the days before
-// the range, the runs of each day, each harness and model, the range and
-// project they pick, and the page with nothing to count.
 import { expect, test } from "vitest";
 import React, { act } from "react";
 import { InsightsPage } from "@/insights/insights-page";
@@ -40,7 +37,6 @@ const sixty: StatsInit = {
   daily: daily(60),
 };
 
-// serve answers GetStats from what a test gives for each range and project.
 function serve(statsFor: (days: number, repository: string) => StatsInit | Promise<StatsInit>) {
   return mockApi().on(InsightsService.method.getStats, async ({ days, repository }) => c.stats({ days, repository, ...await statsFor(days, repository) }));
 }

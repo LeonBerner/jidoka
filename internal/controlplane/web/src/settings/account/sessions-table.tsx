@@ -57,8 +57,6 @@ function SessionRow({ session, busyID, confirm, onRevoke }: SessionsProps & { se
   </>;
 }
 
-// SessionsTable lists every browser signed in as you: the device, when it
-// was last seen, where from and since when. Signing one out ends it there.
 export function SessionsTable({ sessions, busyID, confirm, onRevoke }: SessionsProps & { sessions: BrowserSession[] }) {
   return <Table label="Sessions" flush>
     <TableHeader className="static">

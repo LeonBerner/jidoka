@@ -16,26 +16,21 @@ import { LogSkeleton, StepLog } from "./step";
 import { stepAndon, stepWords } from "./states";
 import { Transcript } from "./transcript";
 
-// wordTones colour a step's state word where a person should look.
+// Only a state where a person should look colours its word.
 const wordTones: Partial<Record<AndonState, string>> = {
   stopped: "text-(--status-stopped-fg)",
   attention: "text-(--status-attention-fg)",
   running: "text-(--status-running-fg)",
 };
 
-// quietNotes say why a step that printed nothing has nothing to show.
 const quietNotes: Partial<Record<StepView["state"], string>> = {
   pending: "This step has not run yet.",
   skipped: "This step did not run.",
 };
 
-// RerunFrom says whether the job can run again from the step, and whether that
-// is its next move.
+// Running again from the step is primary when it is the job's next move.
 type RerunFrom = false | "primary" | "secondary";
 
-// StepSummary is where the step stands: its state and time, what it spent,
-// why it failed or who decided its gate, and running again from it when the
-// job can.
 function StepSummary({ step, now, jobId, rerunFrom }: { step: StepView; now: number; jobId: string; rerunFrom: RerunFrom }) {
   const { state, icon } = stepAndon(step.state);
   const spent = spend(step);
@@ -55,9 +50,8 @@ function StepSummary({ step, now, jobId, rerunFrom }: { step: StepView; now: num
   </div>;
 }
 
-// StepOutput is what the step printed, as it prints it or read as a
-// transcript. Until its run's events are read, a step may not know it has
-// started. A gate prints nothing, so its summary is all it has.
+// Until its run's events are read, a step may not know it has started. A gate
+// prints nothing, so its summary is all it has.
 function StepOutput({ step, loaded, read }: { step: StepView; loaded: boolean; read: Reading }) {
   if (step.output && read === "transcript") return <Transcript output={step.output} trimmed={step.trimmed} label={`Transcript of ${step.name}`} />;
   if (step.output) return <StepLog text={step.output} trimmed={step.trimmed} label={`Output of ${step.name}`} />;
@@ -68,13 +62,9 @@ function StepOutput({ step, loaded, read }: { step: StepView; loaded: boolean; r
   return <p data-step-quiet className="text-sm text-text-secondary">This step printed nothing.</p>;
 }
 
-// Reading is how the panel shows what a step printed: as it printed it, or,
-// for an agent step, as the agent's transcript.
 type Reading = Extract<StepTab, "log" | "transcript">;
 
-// StepPanel is what the picked step did: its log, an agent step's transcript,
-// the change its run kept, or, on an agent step, the route its run's agent
-// left. A tab the picked step does not have shows its log.
+// A tab the picked step does not have shows its log.
 export function StepPanel({ view, step, tab, onTab, now, loaded, error, onRetry, jobId, rerunFrom, pullRequest }: {
   view: RunView;
   step: StepView | undefined;

@@ -23,7 +23,6 @@ var migrations embed.FS
 // at a time.
 const migrationLockID = int64(73310202601)
 
-// migrate brings db up to the newest migration for engine.
 func migrate(ctx context.Context, db *sql.DB, engine Engine) error {
 	dir, dialect := "migrations/sqlite", goose.DialectSQLite3
 	options := []goose.ProviderOption{goose.WithDisableGlobalRegistry(true)}

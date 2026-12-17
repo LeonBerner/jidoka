@@ -15,7 +15,6 @@ import (
 	"time"
 )
 
-// dialTimeout bounds how long the proxy takes to reach a host.
 const dialTimeout = 10 * time.Second
 
 var (
@@ -40,7 +39,6 @@ func PublicAddress(ip netip.Addr) bool {
 	return !slices.ContainsFunc(reservedNetworks, func(network netip.Prefix) bool { return network.Contains(ip) })
 }
 
-// refuseDial answers a CONNECT whose destination could not be dialled.
 func refuseDial(w http.ResponseWriter, err error) {
 	status := http.StatusBadGateway
 	if errors.Is(err, errInternal) {
@@ -115,7 +113,6 @@ func dialPublic(ctx context.Context, address string) (net.Conn, error) {
 	return nil, errUnavailable
 }
 
-// dialThrough connects to address through another HTTP proxy.
 func dialThrough(ctx context.Context, proxy *url.URL, address string) (net.Conn, error) {
 	ctx, cancel := context.WithTimeout(ctx, dialTimeout)
 	defer cancel()

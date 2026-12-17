@@ -32,11 +32,9 @@ const (
 	defaultRunnerBackstop = 5 * time.Second
 )
 
-// errNotYours means a runner named a run the control plane gave another runner.
 var errNotYours = errors.New("belongs to another runner")
 
-// mountRunnerProtocol serves the runner protocol, api/runner/v1, under /api.
-// Only a runner's bearer token reaches it.
+// Only a runner's bearer token reaches the runner protocol.
 func (s *Server) mountRunnerProtocol(mux *http.ServeMux) {
 	options := []connect.HandlerOption{connect.WithCodec(runnerv1.Codec{}), connect.WithReadMaxBytes(maxRunnerMessageBytes), s.hideInternalErrors()}
 	mount := func(procedure string, handler http.Handler) {
@@ -47,11 +45,9 @@ func (s *Server) mountRunnerProtocol(mux *http.ServeMux) {
 	mount(runnerv1.RefreshTokenProcedure, connect.NewUnaryHandler(runnerv1.RefreshTokenProcedure, s.refreshToken, options...))
 }
 
-// runnerKey holds the runnerCaller of a request of the runner protocol.
 type runnerKey struct{}
 
-// runnerCaller is the runner a request of the runner protocol comes from, and
-// the token it came with, so a stream can check the token again while it is
+// runnerCaller keeps the token, so a stream can check it again while it is
 // open.
 type runnerCaller struct{ name, token string }
 
@@ -80,8 +76,8 @@ func (s *Server) requireRunner(next http.Handler) http.Handler {
 	})
 }
 
-// authenticateRunner returns the name of the runner a token belongs to, or the
-// HTTP status to refuse it with and why.
+// authenticateRunner returns the runner's name, or the HTTP status to refuse
+// the token with and why.
 func (s *Server) authenticateRunner(ctx context.Context, token string) (string, int, error) {
 	if token == "" {
 		return "", http.StatusUnauthorized, errors.New("a bearer token is required")
@@ -102,9 +98,8 @@ func (s *Server) authenticateRunner(ctx context.Context, token string) (string, 
 	return auth.Name, 0, nil
 }
 
-// runnerSession is one runner on the runner protocol: what its hello said and
-// the runs it holds. A stream keeps one for its life, and each exchange has
-// its own.
+// A stream keeps one runnerSession for its life, and each exchange has its
+// own.
 type runnerSession struct {
 	server *Server
 	name   string
@@ -116,8 +111,8 @@ type runnerSession struct {
 	held map[string]string
 }
 
-// openRunnerSession records a runner that said hello, so the fleet shows it
-// with what it can run.
+// openRunnerSession records the runner, so the fleet shows it with what it can
+// run.
 func (s *Server) openRunnerSession(ctx context.Context, name string, hello runnerv1.Hello) (*runnerSession, error) {
 	labels, err := config.NormalizeLabels(hello.Labels)
 	if err != nil {
@@ -132,8 +127,7 @@ func (s *Server) openRunnerSession(ctx context.Context, name string, hello runne
 	return &runnerSession{server: s, name: name, hello: hello, held: map[string]string{}}, nil
 }
 
-// assign gives the runner the oldest queued run it can take, or nil when
-// there is none.
+// assign returns nil when no run is queued that the runner can take.
 func (r *runnerSession) assign(ctx context.Context) (*runnerv1.RunRequest, error) {
 	run, err := r.server.engine.Assign(ctx, r.name, r.hello)
 	if err != nil || run == nil {
@@ -194,8 +188,7 @@ func (r *runnerSession) shouldStop(ctx context.Context, runID string) bool {
 	return runs.Run{State: run.Status, CancelRequested: run.CancelRequested}.ShouldStop(job.State == jobs.Working)
 }
 
-// answer handles a heartbeat, events or a completion, and returns the reply
-// the runner gets, if any.
+// answer returns nil when the runner gets no reply.
 func (r *runnerSession) answer(ctx context.Context, message runnerv1.RunnerMessage) *runnerv1.ControlMessage {
 	switch {
 	case message.Heartbeat != nil:
@@ -254,7 +247,6 @@ func (r *runnerSession) ingest(ctx context.Context, events runnerv1.Events) *run
 	return ack
 }
 
-// complete records the end of a run.
 func (r *runnerSession) complete(ctx context.Context, completion runnerv1.Completion) *runnerv1.Ack {
 	ack := &runnerv1.Ack{RunID: completion.RunID, Of: runnerv1.AckCompletion}
 	run, err := r.server.ownedRun(ctx, r.name, completion.RunID)
@@ -276,7 +268,6 @@ func (r *runnerSession) complete(ctx context.Context, completion runnerv1.Comple
 	return ack
 }
 
-// refused fills in why the control plane did not record what an Ack answers.
 func refused(ack *runnerv1.Ack, err error) *runnerv1.Ack {
 	ack.Error = err.Error()
 	ack.Retry = mayRetry(err)
@@ -309,7 +300,6 @@ func (s *Server) ownedRun(ctx context.Context, runner, runID string) (runstore.R
 	return run, nil
 }
 
-// checkMessage refuses a runner message that does not set exactly one field.
 func checkMessage(message runnerv1.RunnerMessage) error {
 	set := 0
 	for _, field := range []bool{message.Hello != nil, message.Ready != nil, message.Heartbeat != nil, message.Events != nil, message.Completion != nil} {
@@ -323,9 +313,9 @@ func checkMessage(message runnerv1.RunnerMessage) error {
 	return nil
 }
 
-// exchange serves the long poll: the runner's messages in, the answers out.
-// When the runner is ready for a run and none is queued that it can take, it
-// waits up to the time the runner asked for and answers as soon as one is.
+// When the runner is ready for a run and none is queued that it can take,
+// exchange waits up to the time the runner asked for and answers as soon as
+// one is.
 func (s *Server) exchange(ctx context.Context, request *connect.Request[runnerv1.ExchangeRequest]) (*connect.Response[runnerv1.ExchangeResponse], error) {
 	session, err := s.openRunnerSession(ctx, runnerFrom(ctx).name, request.Msg.Hello)
 	if err != nil {
@@ -389,8 +379,8 @@ func (s *Server) exchange(ctx context.Context, request *connect.Request[runnerv1
 	}
 }
 
-// changedJobs names the jobs in changes, leaving out a run that only sent
-// output, which never queues a run or stops one.
+// A run that only sent output never queues a run or stops one, so its job is
+// left out.
 func changedJobs(changes []change) map[string]bool {
 	jobs := map[string]bool{}
 	for _, c := range changes {

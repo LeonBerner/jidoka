@@ -16,7 +16,6 @@ function seen(element: Element) {
   return copy.textContent?.replace(/\s*·\s*/g, " · ").replace(/\s+/g, " ").trim();
 }
 
-// heard is what a screen reader reads out, without what is hidden from it.
 function heard(element: Element) {
   const copy = element.cloneNode(true) as Element;
   for (const hidden of copy.querySelectorAll('[aria-hidden="true"]')) hidden.remove();
@@ -25,7 +24,6 @@ function heard(element: Element) {
 
 const card = (screen: ParentNode, name: string) => query(`[data-runner="${name}"]`, screen);
 
-// slots is what each of a runner's slot boxes shows, in order.
 const slots = (screen: ParentNode, name: string) => queryAll(`[aria-label="Slots on ${name}"] > li`, screen).map(slot => slot.querySelector("a")
   ? { job: slot.querySelector("a")?.textContent, href: slot.querySelector("a")?.getAttribute("href") }
   : slot.textContent);

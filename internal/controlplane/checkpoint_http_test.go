@@ -38,7 +38,6 @@ func TestRerunFromStepHTTP(t *testing.T) {
 		t.Fatalf("run1 = %+v, err = %v", run1, err)
 	}
 
-	// Complete run1 as failed at review with a checkpoint.
 	completion := runnerv1.Completion{
 		State:      string(runs.Failed),
 		Error:      "step review: exit 1",
@@ -58,13 +57,11 @@ func TestRerunFromStepHTTP(t *testing.T) {
 	}
 	f.mustComplete(t, f.token, run1.RunID, completion)
 
-	// The job's run shows failed_step and has_checkpoint.
 	detail := f.jobDetail(t, job.ID)
 	if len(detail.Runs) != 1 || detail.Runs[0].FailedStep != "review" || !detail.Runs[0].HasCheckpoint {
 		t.Fatalf("runs = %v", detail.Runs)
 	}
 
-	// Invalid from_step values are INVALID_ARGUMENT.
 	for _, tc := range []struct {
 		step string
 		want string
@@ -79,7 +76,6 @@ func TestRerunFromStepHTTP(t *testing.T) {
 		}
 	}
 
-	// Valid from_step="review" succeeds and queues a resumed run carrying the checkpoint.
 	rerun, err := f.rerunJob(t, job.ID, "review", f.token)
 	if err != nil || rerun.State != jidokav1.JobState_JOB_STATE_QUEUED {
 		t.Fatalf("rerun from_step = %v, err = %v", rerun, err)
@@ -100,12 +96,10 @@ func TestRerunFromStepHTTP(t *testing.T) {
 		FailedStep: "checkout",
 	})
 
-	// Asking for from_step when no checkpoint exists is INVALID_ARGUMENT.
 	if _, err := f.rerunJob(t, job.ID, "review", f.token); codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "checkpoint") {
 		t.Fatalf("expected INVALID_ARGUMENT without checkpoint, got %v", err)
 	}
 
-	// A rerun with no from_step preserves full-from-start rerun behavior.
 	full, err := f.rerunJob(t, job.ID, "", f.token)
 	if err != nil || full.State != jidokav1.JobState_JOB_STATE_QUEUED {
 		t.Fatalf("full rerun = %v, err = %v", full, err)

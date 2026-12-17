@@ -48,7 +48,6 @@ func TestStepCreatesAPullRequestOnTheDefaultBranchWithoutABase(t *testing.T) {
 	}
 }
 
-// A refusal reads as GitHub's answer, not as how gh was run.
 func TestStepSaysWhatGitHubRefused(t *testing.T) {
 	github := fakegh.Install(t, "jidoka-bot")
 	github.FailOn("pr create", "pull request create failed: GraphQL: No commits between main and jidoka/j_1 (createPullRequest)")

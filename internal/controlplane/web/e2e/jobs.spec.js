@@ -1,6 +1,3 @@
-// The Jobs list beside its preview, in a browser: J and K move through the
-// jobs, Enter opens one, a click previews a job and a second click opens it,
-// and in a narrow window a row opens its job at once.
 import { expect, test } from "@playwright/test";
 import { open, viewports } from "./app.js";
 
@@ -34,7 +31,6 @@ test("J and K move through the jobs, the preview follows, and Enter opens the jo
   await expect(page).toHaveURL(/#\/jobs\/j_gate$/);
   await expect(page.locator(".app-main h1")).toHaveText("Backfill the customer region column before the EU split");
 
-  // Back on Jobs, the same job is selected, and J goes on from it.
   await page.goBack();
   await expect(selected(page)).toHaveAttribute("data-job-row", "j_gate");
   await page.keyboard.press("j");
@@ -75,7 +71,6 @@ test("Enter on a view chooses it, and a key in a filter is the filter's", async 
   await expect(page, "Enter on a control is the control's").toHaveURL(/#\/jobs$/);
   await expect(page.locator("[data-job-row]")).toHaveCount(2);
 
-  // Tab goes on from the views to the filters.
   const project = page.getByRole("combobox", { name: "Project" });
   for (let presses = 0; presses < 4 && !(await project.evaluate(element => element === document.activeElement)); presses++) await page.keyboard.press("Tab");
   await expect(project).toBeFocused();

@@ -9,11 +9,9 @@ import (
 )
 
 const (
-	// channelRetryFloor and channelRetryCeiling bound how long a Channel waits
-	// before it opens a lost connection again.
 	channelRetryFloor   = 100 * time.Millisecond
 	channelRetryCeiling = 10 * time.Second
-	// MaxPayload is the longest payload PostgreSQL's NOTIFY takes, less one byte.
+	// MaxPayload is the longest payload PostgreSQL's NOTIFY takes, in bytes.
 	MaxPayload = 7999
 )
 
@@ -40,7 +38,7 @@ func (d *DB) Channel(ctx context.Context, name string) (*Channel, error) {
 	return &Channel{db: d, name: "jidoka_" + name + "_" + schema}, nil
 }
 
-// Send sends payload, at most MaxPayload bytes, to every listener.
+// payload is at most MaxPayload bytes.
 func (c *Channel) Send(ctx context.Context, payload string) error {
 	_, err := c.db.sql.ExecContext(ctx, "SELECT pg_notify($1, $2)", c.name, payload)
 	return err

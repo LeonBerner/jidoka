@@ -14,12 +14,9 @@ import { NewJobSkeleton } from "./new-job-skeleton";
 import { NoRepositories } from "./no-repositories";
 import { useRunOptions } from "./use-run-options";
 
-// NewJobPage is where a person starts a job by hand: a repository, a
-// pipeline and a prompt. It shows the form's shape while the choices load, the
-// error with Retry when they fail, and the way to Projects when there is no
-// repository to work on. Given the job to start from, it opens filled from
-// that job, once the job has loaded; a job that fails to load leaves the form
-// empty and says so. Given a pipeline instead, it opens on that pipeline.
+// Given a job to start from, the page opens filled from that job, once the job
+// has loaded; a job that fails to load leaves the form empty and says so. Given
+// a pipeline instead, it opens on that pipeline.
 export function NewJobPage({ role = UserRole.ADMIN, from = "", pipeline = "" }: { role?: UserRole; from?: string; pipeline?: string }) {
   const { options, loadError, retrying, retry } = useRunOptions();
   const source = useQuery(JobService.method.getJob, { jobId: from }, { enabled: Boolean(from) });

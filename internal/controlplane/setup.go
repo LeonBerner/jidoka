@@ -18,17 +18,13 @@ import (
 	"github.com/LeonBerner/jidoka/internal/githubapp"
 )
 
-// githubApp is what the setup page asks of the GitHub App.
 type githubApp interface {
 	Identity(ctx context.Context) (githubapp.Identity, error)
 	Installed(ctx context.Context, repository string) error
 }
 
-// docs is where the setup page sends people to read more.
 const docs = "https://github.com/LeonBerner/jidoka/blob/main/docs/"
 
-// hasGitHubToken reports whether the control plane process has a fallback
-// GitHub token (GH_TOKEN or GITHUB_TOKEN) in its environment.
 func hasGitHubToken() bool {
 	return strings.TrimSpace(os.Getenv(config.GitHubTokenEnv)) != "" || strings.TrimSpace(os.Getenv("GITHUB_TOKEN")) != ""
 }
@@ -146,8 +142,7 @@ func (s *Server) setup(ctx context.Context, refresh bool) (*jidokav1.Setup, erro
 	return setup, nil
 }
 
-// tracesCheck says whether each job is sent as an OpenTelemetry trace. A
-// reload keeps telemetry.otlp_endpoint as the control plane started with it.
+// A reload keeps telemetry.otlp_endpoint as the control plane started with it.
 func (s *Server) tracesCheck() *jidokav1.SetupCheck {
 	on := s.state().config.Telemetry.OTLPEndpoint != ""
 	check := &jidokav1.SetupCheck{Name: "OpenTelemetry", Ok: on}
@@ -161,8 +156,7 @@ func (s *Server) tracesCheck() *jidokav1.SetupCheck {
 	return check
 }
 
-// forgeChecks are one check for each configured Forgejo: whether its token
-// signs in as its handle.
+// Each check says whether a Forgejo's token signs in as its handle.
 func (s *Server) forgeChecks(ctx context.Context) []*jidokav1.SetupCheck {
 	st := s.state()
 	checks := make([]*jidokav1.SetupCheck, len(st.config.Forges))
@@ -190,8 +184,6 @@ func (s *Server) forgeChecks(ctx context.Context) []*jidokav1.SetupCheck {
 	return checks
 }
 
-// projects lists every connected repository, and asks the GitHub App, or the
-// repository's own forge off GitHub, about each.
 func (s *Server) projects(ctx context.Context, refresh bool) ([]*jidokav1.Project, error) {
 	app := s.state().app
 	added, err := s.factoryStore.Projects(ctx)
@@ -221,9 +213,8 @@ func (s *Server) projects(ctx context.Context, refresh bool) ([]*jidokav1.Projec
 	return views, nil
 }
 
-// projectReachable says why Jidoka cannot work on a repository: on GitHub,
-// when the GitHub App is not installed on it, and elsewhere, when its forge
-// cannot read it.
+// On GitHub, a repository is out of reach when the GitHub App is not installed
+// on it, and elsewhere, when its forge cannot read it.
 func (s *Server) projectReachable(ctx context.Context, app githubApp, repository string, refresh bool) error {
 	ref, err := forge.ParseRepo(repository)
 	if err != nil {
@@ -241,10 +232,8 @@ func (s *Server) projectReachable(ctx context.Context, app githubApp, repository
 	return nil
 }
 
-// harnessCheck says whether an online runner has the harnesses each pipeline's
-// agents need, its runs_on labels and its isolation. A runner that did not
-// report harnesses, such as a Kubernetes runner, may have any of them. There is
-// no check while no runner is online.
+// A runner that did not report harnesses, such as a Kubernetes runner, may
+// have any of them. There is no check while no runner is online.
 func (s *Server) harnessCheck(loaded *factory.Factory, runners []fleet.Runner) (*jidokav1.SetupCheck, bool) {
 	online := fleet.Online(runners, s.now())
 	if len(online) == 0 || loaded == nil {
@@ -306,8 +295,6 @@ func (s *Server) harnessCheck(loaded *factory.Factory, runners []fleet.Runner) (
 	return check, true
 }
 
-// factoryCheck reports shipped factory files that are out of date, edited
-// against an older shipped version, or missing.
 func factoryCheck(loaded *factory.Factory) (*jidokav1.SetupCheck, bool) {
 	if loaded == nil || len(loaded.Updates) == 0 {
 		return nil, false

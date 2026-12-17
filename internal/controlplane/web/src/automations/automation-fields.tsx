@@ -19,8 +19,6 @@ function harnessOptionLabel(name: string, onlineHarnesses: Set<string>) {
   return onlineHarnesses.size > 0 && !onlineHarnesses.has(name) ? `${label} (no online runner)` : label;
 }
 
-// Choice is a select of the values on offer, and a placeholder where they have
-// yet to arrive.
 function Choice({ values, loading, disabled, ...props }: { values: string[]; loading: boolean; disabled: boolean; id: string; value: string; onChange: (event: ChangeEvent<HTMLSelectElement>) => void }) {
   if (loading && !values.length) return <Skeleton shape="control" />;
   return <Select disabled={disabled || !values.length} {...props}>
@@ -37,8 +35,6 @@ type PipelineInputsProps = {
   pending: boolean;
 };
 
-// PipelineInputs are the values the chosen pipeline asks for, one field each.
-// One that has no default is required.
 function PipelineInputs({ prefix, inputs, values, onChange, onShortcut, pending }: PipelineInputsProps) {
   if (!inputs.length) return null;
   return <fieldset className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
@@ -59,8 +55,6 @@ function PipelineInputs({ prefix, inputs, values, onChange, onShortcut, pending 
   </fieldset>;
 }
 
-// EditedForThisRun is what a run's prompt says once it is not the saved one:
-// that it differs, and the way back.
 function EditedForThisRun({ onReset, pending }: { onReset: () => void; pending: boolean }) {
   return <span className="inline-flex items-center gap-2">
     <Badge>Edited for this run</Badge>
@@ -68,8 +62,8 @@ function EditedForThisRun({ onReset, pending }: { onReset: () => void; pending: 
   </span>;
 }
 
-// scheduleHint says the schedule back in words when it can, so a person sees
-// what they typed mean what they meant.
+// The hint says the schedule back in words when it can, so a person sees what
+// they typed mean what they meant.
 function scheduleHint(schedule: string) {
   if (!schedule.trim()) return "Leave blank to run it by hand";
   return describeCron(schedule) || "Five fields: minute, hour, day of month, month, day of week";
@@ -87,11 +81,8 @@ type AutomationFieldsProps = {
   edited?: boolean;
 };
 
-// AutomationFields are the fields the editor and the run dialog share: where
-// the job works, what runs, which agent, and what to tell it. The mode is what
-// differs. An editor names a new automation and sets its schedule; a run says
-// when its prompt is not the saved one, and offers to put it back. flow is
-// from useAutomationForm.
+// flow is from useAutomationForm. edited says a run's prompt is not the saved
+// one.
 export function AutomationFields({ mode, creating = false, flow, onlineHarnesses, pending, onShortcut, nameRef, promptRef, edited = false }: AutomationFieldsProps) {
   const { form, options, loading, set, setInput, choosePipeline, chooseHarness, inputs, reset } = flow;
   const prefix = `automation-${mode}`;

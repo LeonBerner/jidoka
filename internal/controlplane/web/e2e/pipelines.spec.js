@@ -1,6 +1,3 @@
-// The Factory's pipelines by keyboard alone: Tab reaches a pipeline in the
-// list and Enter opens its page; there Tab reaches a step, Enter opens its
-// dialog, Tab stays inside the dialog, and Escape gives focus back to the step.
 import { expect, test } from "@playwright/test";
 import { open, viewports } from "./app.js";
 

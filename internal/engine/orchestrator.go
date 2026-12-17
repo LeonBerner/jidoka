@@ -60,7 +60,7 @@ func (e *Engine) Signal(ctx context.Context, jobID string, signal orchestrator.S
 	return jobstore.Job{}, fmt.Errorf("unknown signal %T", signal)
 }
 
-// Cancel records that the job ended. Heartbeat tells its runner to stop the run.
+// Heartbeat tells the cancelled job's runner to stop the run.
 func (e *Engine) Cancel(ctx context.Context, jobID, by string) (jobstore.Job, error) {
 	return e.Store.Cancel(ctx, jobID, by)
 }

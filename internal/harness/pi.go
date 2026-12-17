@@ -49,7 +49,6 @@ type piEvent struct {
 
 var piEvents = map[string]bool{"agent_start": true, "agent_end": true, "turn_start": true, "turn_end": true, "message_start": true, "message_update": true, "message_end": true, "tool_execution_start": true, "tool_execution_update": true, "tool_execution_end": true}
 
-// Format copies Pi's JSON events from r to w as readable lines.
 func (Pi) Format(r io.Reader, w io.Writer, cwd string) (*Usage, error) {
 	return formatPi(r, w, cwd, time.Now)
 }

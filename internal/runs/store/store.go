@@ -1,10 +1,6 @@
-// Package runstore stores runs: the attempts to carry out a job on a runner,
-// and what each leaves behind. It owns the runs table and the tables of a
-// run's activity events, progress, stages, patch and checkpoint, and no other
-// module queries them. The reads in ended.go answer what the insights module
-// asks about runs, and it joins them to the jobs in Go.
-// The store knows no job. The core in package runs decides what becomes of a
-// run; this package records it.
+// Package runstore stores runs and what each leaves behind. It knows no job:
+// the core in package runs decides what becomes of a run, and this package
+// records it.
 //
 // A run's job changes together with the run in some transactions, such as
 // claiming and completing a run. The module that owns the jobs opens those
@@ -29,14 +25,11 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs/store/internal/sqlitedb"
 )
 
-// KindAgent is the kind of the runs that carry out a job's steps.
 const KindAgent = "agent"
 
 var (
 	// ErrNotFound means there is no such run, or it saved no patch or checkpoint.
-	ErrNotFound = errors.New("not found")
-	// ErrNotActive means the run is not running, so it cannot take what a
-	// runner reports.
+	ErrNotFound  = errors.New("not found")
 	ErrNotActive = errors.New("run is not active")
 	// ErrInvalidEvents means a batch of run events breaks the rules: too many,
 	// malformed, out of sequence, or unlike the events already stored under
@@ -49,7 +42,6 @@ var (
 	ErrNotQueued = errors.New("run is not queued past its queue timeout")
 )
 
-// Store is the run data in one database.
 type Store struct {
 	db       *database.DB
 	bind     func(conn) queries
@@ -58,13 +50,11 @@ type Store struct {
 	onOutput func(job, run string)
 }
 
-// New returns the store of runs in db. The caller opened db and closes it.
 func New(db *database.DB) *Store {
 	bind := bind(db.Engine())
 	return &Store{db: db, bind: bind, pool: bind(db.Pool()), now: time.Now}
 }
 
-// SetClock replaces the store's clock. Tests use it.
 func (s *Store) SetClock(now func() time.Time) { s.now = now }
 
 // OnOutput calls hook with the IDs of a job and its run after IngestEvents
@@ -74,7 +64,7 @@ func (s *Store) SetClock(now func() time.Time) { s.now = now }
 // used; it does not synchronise.
 func (s *Store) OnOutput(hook func(job, run string)) { s.onOutput = hook }
 
-// Run is one run of a job. Stages is filled only by ForJob.
+// Stages is filled only by ForJob.
 type Run struct {
 	ID       string
 	JobID    string
@@ -92,12 +82,9 @@ type Run struct {
 	// Patch says the run saved its change as a patch, which Patch reads.
 	Patch bool
 	// Checkpoint says the run saved a workspace checkpoint for resuming from a failed step.
-	Checkpoint bool
-	// FailedStep names the step that failed or timed out in this run, if any.
-	FailedStep string
-	// ResumeFromStep names the step this run resumed from, if it was a checkpoint retry.
-	ResumeFromStep string
-	// CheckpointRunID is the earlier run whose checkpoint this run resumes from.
+	Checkpoint      bool
+	FailedStep      string
+	ResumeFromStep  string
 	CheckpointRunID string
 	// CancelRequested says someone cancelled the run while it was running.
 	// It stops at its next heartbeat and its result never moves the job.
@@ -173,10 +160,8 @@ func get(ctx context.Context, q queries, id string) (Run, error) {
 	return newRun(row)
 }
 
-// Get returns a run, or ErrNotFound.
 func (s *Store) Get(ctx context.Context, id string) (Run, error) { return get(ctx, s.pool, id) }
 
-// GetTx is Get inside the caller's transaction tx.
 func (s *Store) GetTx(ctx context.Context, tx *sql.Tx, id string) (Run, error) {
 	return get(ctx, s.bind(tx), id)
 }
@@ -209,8 +194,7 @@ func (s *Store) ForJob(ctx context.Context, jobID string) ([]Run, error) {
 	return found, nil
 }
 
-// Stages lists a run's steps' results, in the order of the pipeline's steps: the stage at
-// index i is step i.
+// The stage at index i is the pipeline's step i.
 func (s *Store) Stages(ctx context.Context, runID string) ([]runnerv1.StageResult, error) {
 	rows, err := s.pool.ListRunStages(ctx, runID)
 	if err != nil {

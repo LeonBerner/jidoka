@@ -13,7 +13,6 @@ import (
 // reaches a pull request's body.
 const maxStatement = 300
 
-// Config is how a lessons pass decides.
 type Config struct {
 	// Threshold is how many distinct jobs a lesson's evidence must come from
 	// before it is proposed.
@@ -28,14 +27,10 @@ type Config struct {
 	QuietDays int `json:"quiet_days"`
 }
 
-// Defaults are the issue's: three jobs, five lessons a pass, ninety quiet
-// days.
 var Defaults = Config{Threshold: 3, PerPass: 5, MinMergedJobs: 10, QuietDays: 90}
 
-// Quiet is QuietDays as a duration.
 func (c Config) Quiet() time.Duration { return time.Duration(c.QuietDays) * 24 * time.Hour }
 
-// Input is what a lessons pass reads.
 type Input struct {
 	Config Config `json:"config"`
 	// MergedJobs counts the jobs that merged in the last QuietDays.
@@ -63,7 +58,6 @@ type Group struct {
 	Stated bool `json:"stated,omitempty"`
 }
 
-// PassPlan is what a lessons pass decides.
 type PassPlan struct {
 	// Lessons are the lessons the pass changed, in the state it leaves them,
 	// by ID.
@@ -75,7 +69,6 @@ type PassPlan struct {
 	Removals []string `json:"removals,omitempty"`
 }
 
-// Lesson returns the lesson the plan holds with that ID.
 func (p PassPlan) Lesson(id string) (Lesson, bool) {
 	index := slices.IndexFunc(p.Lessons, func(l Lesson) bool { return l.ID == id })
 	if index < 0 {
@@ -197,7 +190,6 @@ func qualifies(lesson Lesson, config Config) bool {
 	return false
 }
 
-// statement is text on one line, capped at maxStatement characters.
 func statement(text string) string {
 	text = strings.Join(strings.Fields(text), " ")
 	if runes := []rune(text); len(runes) > maxStatement {

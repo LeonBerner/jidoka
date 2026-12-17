@@ -49,7 +49,6 @@ var Permissions = map[string]string{
 	"actions":       "read",
 }
 
-// App mints tokens as one GitHub App.
 type App struct {
 	id      int64
 	key     *rsa.PrivateKey
@@ -85,7 +84,7 @@ type token struct {
 // cacheMargin is how long a cached token must still have left to be reused.
 const cacheMargin = 10 * time.Minute
 
-// Load reads the app's private key. GitHub gives it as a PKCS#1 PEM file.
+// GitHub gives an app's private key as a PKCS#1 PEM file.
 func Load(id int64, keyFile string) (*App, error) {
 	file, err := os.Open(keyFile)
 	if err != nil {
@@ -106,12 +105,11 @@ func Load(id int64, keyFile string) (*App, error) {
 	return New(id, key), nil
 }
 
-// New returns an app that talks to api.github.com.
 func New(id int64, key *rsa.PrivateKey) *App {
 	return &App{id: id, key: key, baseURL: defaultBaseURL, client: &http.Client{Timeout: requestTimeout}, now: time.Now, installations: map[string]int64{}, cached: map[string]token{}}
 }
 
-// WithBaseURL points the app at another API server, for tests.
+// WithBaseURL is for tests.
 func (a *App) WithBaseURL(url string, client *http.Client) *App {
 	a.baseURL = strings.TrimSuffix(url, "/")
 	a.client = client
@@ -156,16 +154,14 @@ func (a *App) jwt() (string, error) {
 	return signed + "." + base64.RawURLEncoding.EncodeToString(signature), nil
 }
 
-// Token returns a new token for repository, as owner/name, that can reach
-// that repository alone with Permissions. A run gets a new one, so it has the
-// whole hour.
+// Token returns a new token on each call, so a run has the whole hour. It can
+// reach repository, as owner/name, alone, with Permissions.
 func (a *App) Token(ctx context.Context, repository string) (string, error) {
 	minted, err := a.mint(ctx, repository)
 	return minted.value, err
 }
 
-// CachedToken is Token for the control plane's own short calls. It reuses a
-// token while it has more than ten minutes left.
+// CachedToken is for the control plane's own short calls.
 func (a *App) CachedToken(ctx context.Context, repository string) (string, error) {
 	a.mu.Lock()
 	cached, ok := a.cached[repository]
@@ -234,8 +230,8 @@ func (a *App) installation(ctx context.Context, repository string) (int64, error
 	return reply.ID, nil
 }
 
-// Installed reports, as an error, why the app cannot reach a repository. It is
-// nil when the app is installed there.
+// Installed is nil when the app can reach repository, and otherwise says why it
+// cannot.
 func (a *App) Installed(ctx context.Context, repository string) error {
 	if _, err := forge.ParseGitHubRepo(repository); err != nil {
 		return fmt.Errorf("%q is not a repository name like owner/name", repository)

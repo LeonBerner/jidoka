@@ -23,15 +23,13 @@ type Host interface {
 	Step() forge.Step
 	Repo() forge.RepoRef
 
-	// SetRemote backs Repo with a Git repository: its commits, files and clone.
 	SetRemote(path string)
-	// AddPull opens a pull request from head into main in state, and returns
-	// its number. A fork's head is in another repository.
+	// AddPull opens a pull request into main. A fork's head is in another
+	// repository.
 	AddPull(head string, state forge.PRState, fork bool) int
 	Discuss(number int, reviews []Review, comments []forge.ReviewComment)
 	// SetCommits sets a pull request's commits, which the forge links.
 	SetCommits(number int, commits ...forge.Commit)
-	// AddAccount returns the new account's ID.
 	AddAccount(login string) string
 	RenameAccount(id, login string)
 	// SetPermission sets what the account with an ID may do on Repo.
@@ -40,10 +38,9 @@ type Host interface {
 	// FailLookups makes every lookup fail from now on, as a forge's gateway does.
 	FailLookups()
 
-	// Closed lists the pull requests closed, once for each request that closed one.
+	// Closed has a pull request once for each request that closed it.
 	Closed() []int
 	DeletedBranches() []string
-	// Pull reads a pull request's base, title and body.
 	Pull(number int) forge.PRChange
 	Comments(number int) []string
 	Labels(number int) []string
@@ -65,8 +62,7 @@ type Review struct {
 // bot is the account the adapter works as. A forge with bot accounts makes it one.
 const bot = "jidoka"
 
-// Contract checks a forge adapter against what every forge does, each case a
-// subtest of t on a fresh Host.
+// Contract runs each case as a subtest of t on a fresh Host.
 func Contract(t *testing.T, newHost func(t *testing.T) Host) {
 	t.Helper()
 	for _, each := range cases {
@@ -373,7 +369,6 @@ func permissions(t *testing.T, h Host) {
 	}
 }
 
-// A step creates a label once, and a label the forge refuses is an error.
 func commentsAndLabels(t *testing.T, h Host) {
 	ctx, repo, f, step := t.Context(), h.Repo(), h.Forge(), h.Step()
 	number := h.AddPull("jidoka/j_1", forge.PROpen, false)
@@ -452,7 +447,6 @@ func stepClones(t *testing.T, h Host) {
 	}
 }
 
-// newRemote makes an empty bare repository and a work tree on main.
 func newRemote(t *testing.T) (remote, work string) {
 	t.Helper()
 	root := t.TempDir()
@@ -462,8 +456,7 @@ func newRemote(t *testing.T) (remote, work string) {
 	return remote, work
 }
 
-// Git runs git in directory without the user's config, and returns what it
-// printed.
+// Git runs without the user's config.
 func Git(t *testing.T, directory string, args ...string) string {
 	t.Helper()
 	command := exec.Command("git", args...)

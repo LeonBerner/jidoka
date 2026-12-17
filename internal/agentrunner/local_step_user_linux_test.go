@@ -111,7 +111,6 @@ func newStepUserRunner(t *testing.T, sandbox config.Sandbox, names ...string) st
 	return s
 }
 
-// run runs one step and returns what it wrote to stdout and stderr.
 func (s stepUserRunner) run(t *testing.T, script string) (runner.RunResult, string) {
 	t.Helper()
 	path := filepath.Join(s.output, "out")
@@ -302,7 +301,6 @@ func TestARestartedRunnerStopsALostRunOfAStepUser(t *testing.T) {
 	}
 }
 
-// waitForPID waits for a step to write its PID to path, and returns it.
 func waitForPID(t *testing.T, path string) int {
 	t.Helper()
 	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(20 * time.Millisecond) {

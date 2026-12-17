@@ -10,10 +10,8 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 )
 
-// evalColumn is an eval jidoka eval compare names, and the label of its column.
 type evalColumn struct{ label, name string }
 
-// parseEvalColumns reads each argument as an eval's name, or as LABEL=NAME.
 // An eval with no label is labelled with the start of its name.
 func parseEvalColumns(args []string) ([]evalColumn, error) {
 	columns := make([]evalColumn, 0, len(args))
@@ -34,12 +32,8 @@ func parseEvalColumns(args []string) ([]evalColumn, error) {
 	return columns, nil
 }
 
-// shortEvalName is the start of an eval's name, which tells evals apart.
 func shortEvalName(name string) string { return name[:min(len(name), 12)] }
 
-// printEvalComparison prints one column for each eval, then the control
-// plane's verdict on each pair, with each side's range of merge gate allows
-// and its cost per allowed job beside it.
 func printEvalComparison(out io.Writer, compared *jidokav1.CompareEvalsResponse, columns []evalColumn) {
 	labels := map[string]string{}
 	for _, column := range columns {
@@ -106,8 +100,7 @@ func printEvalComparison(out io.Writer, compared *jidokav1.CompareEvalsResponse,
 	}
 }
 
-// heldOutOf is how many eval jobs passed the held-out tests out of those
-// counted, or - when none was.
+// heldOutOf is - when no eval job was counted.
 func heldOutOf(passed, counted int32) string {
 	if counted == 0 {
 		return "-"

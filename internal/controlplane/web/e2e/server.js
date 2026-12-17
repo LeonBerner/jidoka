@@ -1,7 +1,6 @@
-// serve answers the built app from dist/ and its /api/* calls from one
-// fixture scenario, with the page's clock held at the fixtures' now. Playwright
-// replaces the API per page with page.route, so this scenario only matters to
-// sloplint, which renders pages on its own, and to a person looking.
+// serve holds the page's clock at the fixtures' now. Playwright replaces the
+// API per page with page.route, so this scenario only matters to sloplint,
+// which renders pages on its own, and to a person looking.
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, normalize } from "node:path";

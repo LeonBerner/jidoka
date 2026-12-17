@@ -96,12 +96,10 @@ Deploy staging.
 	if *eu.Inputs["cluster"].Default != "primary" {
 		t.Fatalf("deploy-eu cluster = %+v", eu.Inputs["cluster"])
 	}
-	// Base pipeline must not be mutated by child overrides.
 	if *loaded.Pipelines["deploy"].Inputs["region"].Default != "us-east-1" {
 		t.Fatalf("base deploy region mutated: %+v", loaded.Pipelines["deploy"].Inputs["region"])
 	}
 
-	// default_pipeline must be rejected when it declares any required input.
 	if err := loaded.Validate("deploy", []string{"owner/repo"}); err == nil || !strings.Contains(err.Error(), "required inputs (environment)") {
 		t.Fatalf("Validate(deploy as default_pipeline) = %v", err)
 	}

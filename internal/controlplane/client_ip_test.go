@@ -18,7 +18,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
-// proxiesOf is server.trusted_proxies for the given CIDRs.
 func proxiesOf(cidrs ...string) config.Proxies {
 	proxies := make(config.Proxies, 0, len(cidrs))
 	for _, cidr := range cidrs {
@@ -27,10 +26,6 @@ func proxiesOf(cidrs ...string) config.Proxies {
 	return proxies
 }
 
-// A request counts as the address the first trusted proxy saw. Only a trusted
-// sender's X-Forwarded-For is read, from the right, and only past entries a
-// trusted proxy wrote. The first entry no trusted proxy wrote is the client,
-// and nothing further left is read.
 func TestARequestCountsAsTheAddressATrustedProxySaw(t *testing.T) {
 	proxies := proxiesOf("10.0.0.0/24", "fd00::/8")
 	// A proxy at 10.0.0.2, alone and behind a load balancer at 34.120.0.10
@@ -98,8 +93,6 @@ func TestReadingXForwardedForAllocatesNothing(t *testing.T) {
 	}
 }
 
-// signInFrom tries to sign in with a wrong token, as a request from remote that
-// carries X-Forwarded-For lines.
 func signInFrom(handler http.Handler, remote string, forwardedFor ...string) int {
 	r := httptest.NewRequest(http.MethodPost, "/api/jidoka.v1.IdentityService/SignIn", strings.NewReader(`{"token":"wrong"}`))
 	r.Host = "127.0.0.1"
@@ -113,8 +106,6 @@ func signInFrom(handler http.Handler, remote string, forwardedFor ...string) int
 	return w.Code
 }
 
-// newServerBehind is a control plane that trusts the proxies at cidrs and
-// writes its log to log.
 func newServerBehind(t *testing.T, log io.Writer, cidrs ...string) *Server {
 	t.Helper()
 	fakegh.Install(t, testConfig().GitHub.Handle)

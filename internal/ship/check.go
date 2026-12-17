@@ -15,9 +15,6 @@ import (
 // check, named after it, with a SKILL.md whose front matter FormalCheck reads.
 const VerifyDir = ".jidoka/verify"
 
-// FormalCheck is what the front matter of a formal check's SKILL.md says: how
-// to run the check, the code it describes, and the commit at which it last
-// described that code.
 type FormalCheck struct {
 	// Name is the check's folder in VerifyDir.
 	Name string
@@ -28,8 +25,7 @@ type FormalCheck struct {
 	// Command runs the check from the repository's root. It passes when it
 	// exits 0.
 	Command string
-	// Covers is the code the check describes.
-	Covers []Cover
+	Covers  []Cover
 	// SyncCommit is the commit at which the check last described the code it
 	// covers.
 	SyncCommit string
@@ -56,8 +52,7 @@ var (
 	commitPattern = regexp.MustCompile(`^[0-9a-f]{7,64}$`)
 )
 
-// ParseFormalCheck reads the front matter of the SKILL.md in the check folder
-// named folder. Every key it reads must be set, and name must be the folder's.
+// ParseFormalCheck needs every key it reads to be set, and name to be folder.
 // It leaves any other key to the harness, as with any skill.
 func ParseFormalCheck(folder, body string) (FormalCheck, error) {
 	lines := strings.Split(strings.ReplaceAll(body, "\r\n", "\n"), "\n")
@@ -110,8 +105,6 @@ func ParseFormalCheck(folder, body string) (FormalCheck, error) {
 	return check, nil
 }
 
-// parseCover reads one entry of covers: a path from the repository's root,
-// with an optional #symbol.
 func parseCover(text string) (Cover, error) {
 	file, symbol, hasSymbol := strings.Cut(text, "#")
 	file = strings.TrimSuffix(file, "/")

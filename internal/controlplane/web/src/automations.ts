@@ -1,6 +1,5 @@
-// What the Automations page knows about an automation: how it reads a due time,
-// what a form must hold before it can be saved or run, and the requests that
-// save or run one. Pure, so the dialogs only render it.
+// What the Automations page knows about an automation. Pure, so the dialogs only
+// render it.
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import type { AutomationSpec, AutomationSpecSchema, RunAutomationRequestSchema } from "@/gen/jidoka/v1/automations_pb";
@@ -21,8 +20,8 @@ model: gpt-5-codex        # optional
 ---
 Review open pull requests and report any that are ready to merge.`;
 
-// AutomationForm is what the editor and the run dialog both edit. A run has no
-// name to give and no schedule to set, and its dialog leaves those alone.
+// A run has no name to give and no schedule to set, and its dialog leaves those
+// alone.
 export type AutomationForm = {
   name: string;
   repository: string;
@@ -36,11 +35,10 @@ export type AutomationForm = {
   prompt: string;
 };
 
-// RunForm is the part of the form a run changes. inputs is unset until the
-// pipeline is known to declare some, so a run sends none of its own before.
+// inputs is unset until the pipeline is known to declare some, so a run sends none
+// of its own before.
 export type RunForm = Pick<AutomationForm, "prompt" | "repository" | "baseBranch" | "pipeline" | "harness" | "model"> & { inputs?: Record<string, string> };
 
-// formatNextDue describes a future run time relative to now.
 export function formatNextDue(value: Timestamp | undefined, now = Date.now()): string {
   const time = timestampMillis(value);
   if (!Number.isFinite(time)) return "Unknown";
@@ -58,8 +56,6 @@ export function formatNextDue(value: Timestamp | undefined, now = Date.now()): s
   return `in ${days}d`;
 }
 
-// formatDueAt formats a due time in the automation's timezone for tooltips and
-// secondary display. Falls back cleanly if the timezone is unknown.
 export function formatDueAt(value: Timestamp | undefined, timeZone?: string): string {
   const time = timestampMillis(value);
   if (!Number.isFinite(time)) return "";
@@ -76,9 +72,8 @@ export function isPromptEdited(current: string | undefined, saved: string | unde
   return (current ?? "").trim() !== (saved ?? "").trim();
 }
 
-// normalizeInputs is the values a form sends. With the pipeline's declared
-// inputs it holds exactly those, each at its value or its default; before they
-// are known it keeps what the form has.
+// Until the pipeline's declared inputs are known, normalizeInputs keeps what the
+// form has.
 function normalizeInputs(inputs: Record<string, string> | undefined, declared?: DeclaredInput[]): Record<string, string> {
   if (declared) return Object.fromEntries(declared.map(item => [item.name, inputs && Object.hasOwn(inputs, item.name) ? inputs[item.name] : item.default ?? ""]));
   return { ...inputs };
@@ -91,7 +86,6 @@ function inputsEqual(a: Record<string, string>, b: Record<string, string>): bool
 
 const same = (a: string | undefined, b: string | undefined) => (a ?? "").trim() === (b ?? "").trim();
 
-// isRunEdited says whether a run's form differs from the saved automation.
 export function isRunEdited(current: RunForm, saved: AutomationSpec | undefined, declared: DeclaredInput[] = []): boolean {
   const changed = !same(current.prompt, saved?.prompt) || !same(current.repository, saved?.repository) || !same(current.baseBranch, saved?.baseBranch)
     || !same(current.pipeline, saved?.pipeline) || !same(current.harness, saved?.harness) || !same(current.model, saved?.model);
@@ -111,10 +105,9 @@ export function canSaveAutomation(form: Pick<AutomationForm, "name" | "repositor
   return declared.every(item => !item.required || form.inputs[item.name]?.trim());
 }
 
-// automationSpec is what a save sends: the form, trimmed. The timezone is empty
-// without a schedule, and UTC when a schedule names none. runsOn is not edited
-// in the form, but saving must not drop it. declared, once the pipeline is
-// known, limits the inputs to the ones it asks for.
+// The timezone is empty without a schedule, and UTC when a schedule names none.
+// runsOn is not edited in the form, but saving must not drop it. declared is set
+// once the pipeline is known.
 export function automationSpec(form: AutomationForm, { pipelineInputs: declared, runsOn = [] }: { pipelineInputs?: DeclaredInput[]; runsOn?: string[] } = {}): MessageInitShape<typeof AutomationSpecSchema> {
   const schedule = form.schedule.trim();
   return {
@@ -131,9 +124,8 @@ export function automationSpec(form: AutomationForm, { pipelineInputs: declared,
   };
 }
 
-// runAutomationRequest is the RunAutomation request for a run's form. It
-// overrides only what the form changed, so a run left as saved is the saved
-// automation as it is.
+// runAutomationRequest overrides only what the form changed, so a run left as saved
+// is the saved automation as it is.
 export function runAutomationRequest(name: string, current: RunForm, saved: AutomationSpec | undefined, declared: DeclaredInput[] = []): MessageInitShape<typeof RunAutomationRequestSchema> {
   const request: MessageInitShape<typeof RunAutomationRequestSchema> = { name };
   const prompt = current.prompt.trim();

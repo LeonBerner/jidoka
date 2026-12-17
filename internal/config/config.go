@@ -30,8 +30,6 @@ const (
 	defaultDatabase   = StateDir + "/jobs.db"
 	defaultFactoryDir = "factory"
 
-	// DefaultStewardRetries is how many times PR Steward automatically requeues
-	// a job when its pull request fails CI or hits a merge conflict.
 	DefaultStewardRetries = 2
 	// MaxStewardRetries caps github.steward_retries so a broken pull request
 	// cannot loop indefinitely.
@@ -46,8 +44,7 @@ const (
 	// DefaultCheckpointRetentionDays is how long terminal/non-waiting run
 	// checkpoints are kept when server.checkpoint_retention_days is omitted.
 	DefaultCheckpointRetentionDays = 7
-	// MaxRetentionDays caps each of the server's retention settings.
-	MaxRetentionDays = 3650
+	MaxRetentionDays               = 3650
 
 	// DatabaseURLEnv overrides server.database with a PostgreSQL connection URL
 	// (or SQLite file path) from the environment.
@@ -56,8 +53,7 @@ const (
 	NotifyWebhookEnv = "NOTIFY_WEBHOOK_URL"
 )
 
-// IsPostgresURL reports whether dsn is a PostgreSQL connection URL
-// (postgres:// or postgresql://), including Unix socket URLs with an empty host.
+// A Unix socket URL with an empty host counts too.
 func IsPostgresURL(dsn string) bool {
 	lower := strings.ToLower(strings.TrimSpace(dsn))
 	return strings.HasPrefix(lower, "postgres://") || strings.HasPrefix(lower, "postgresql://")
@@ -97,7 +93,6 @@ func RedactDatabaseURL(dsn string) string {
 	}
 	prefix := trimmed[:schemeIdx+3]
 	rest := trimmed[schemeIdx+3:]
-	// Strip query password=... if present.
 	if qIdx := strings.IndexByte(rest, '?'); qIdx >= 0 {
 		rest = rest[:qIdx] + "?<redacted>"
 	}
@@ -126,8 +121,6 @@ type Server struct {
 	configDir               string
 }
 
-// EffectiveDefaultPipeline returns the configured default pipeline name, or
-// "default" when none is set.
 func (s Server) EffectiveDefaultPipeline() string {
 	if value := strings.TrimSpace(s.DefaultPipeline); value != "" {
 		return value
@@ -135,7 +128,6 @@ func (s Server) EffectiveDefaultPipeline() string {
 	return defaultPipeline
 }
 
-// RunDeadline is the longest one run may last.
 func (s Server) RunDeadline() time.Duration { return s.runTimeout }
 
 // QueueDeadline is the longest one run may wait for a runner before its job
@@ -143,9 +135,6 @@ func (s Server) RunDeadline() time.Duration { return s.runTimeout }
 // limit, which is the default.
 func (s Server) QueueDeadline() time.Duration { return s.queueTimeout }
 
-// EffectiveRetentionDays returns the configured retention period in days for
-// finished run events, patches, progress rows and job event snapshots, or
-// DefaultRetentionDays when omitted.
 func (s Server) EffectiveRetentionDays() int {
 	if s.RetentionDays == nil {
 		return DefaultRetentionDays
@@ -153,14 +142,12 @@ func (s Server) EffectiveRetentionDays() int {
 	return *s.RetentionDays
 }
 
-// BlobRetention returns the retention duration for finished run events,
-// patches, progress rows and job event snapshots.
+// BlobRetention covers finished run events, patches, progress rows and job event
+// snapshots.
 func (s Server) BlobRetention() time.Duration {
 	return time.Duration(s.EffectiveRetentionDays()) * 24 * time.Hour
 }
 
-// EffectiveOutputRetentionDays returns how many days a finished run keeps all
-// of its output, or DefaultOutputRetentionDays when omitted.
 func (s Server) EffectiveOutputRetentionDays() int {
 	if s.OutputRetentionDays == nil {
 		return DefaultOutputRetentionDays
@@ -174,8 +161,6 @@ func (s Server) OutputRetention() time.Duration {
 	return time.Duration(s.EffectiveOutputRetentionDays()) * 24 * time.Hour
 }
 
-// EffectiveCheckpointRetentionDays returns the configured retention period in
-// days for terminal/non-waiting run checkpoints, or DefaultCheckpointRetentionDays when omitted.
 func (s Server) EffectiveCheckpointRetentionDays() int {
 	if s.CheckpointRetentionDays == nil {
 		return DefaultCheckpointRetentionDays
@@ -183,8 +168,6 @@ func (s Server) EffectiveCheckpointRetentionDays() int {
 	return *s.CheckpointRetentionDays
 }
 
-// CheckpointRetention returns the retention duration for terminal/non-waiting
-// run checkpoints.
 func (s Server) CheckpointRetention() time.Duration {
 	return time.Duration(s.EffectiveCheckpointRetentionDays()) * 24 * time.Hour
 }
@@ -209,12 +192,8 @@ type GitHub struct {
 	ReviewBots []string `yaml:"review_bots"`
 }
 
-// AutoMerges reports whether jobs may merge their own pull requests.
 func (g GitHub) AutoMerges() bool { return g.AutoMerge != nil && *g.AutoMerge }
 
-// StewardRetryLimit reports how many automatic PR Steward retries a pipeline
-// that does not set retry.checks_failed allows. It defaults to
-// DefaultStewardRetries when omitted; 0 disables PR Steward for such pipelines.
 func (g GitHub) StewardRetryLimit() int {
 	if g.StewardRetries == nil {
 		return DefaultStewardRetries
@@ -222,8 +201,8 @@ func (g GitHub) StewardRetryLimit() int {
 	return *g.StewardRetries
 }
 
-// GitHubApp names a GitHub App and the file that holds its private key. The key
-// itself never goes in the configuration.
+// GitHubApp names the file that holds the app's private key. The key itself
+// never goes in the configuration.
 type GitHubApp struct {
 	ID             int64  `yaml:"id"`
 	PrivateKeyFile string `yaml:"private_key_file"`
@@ -265,19 +244,14 @@ type Linear struct {
 	Token string `yaml:"-"`
 }
 
-// UsesClientCredentials reports whether Jidoka gets its own Linear token.
 func (l Linear) UsesClientCredentials() bool { return l.ClientID != "" }
 
-// EffectivePipeline returns the configured Linear pipeline name. Empty means
-// fall back to server.default_pipeline.
+// EffectivePipeline is empty to fall back to server.default_pipeline.
 func (l Linear) EffectivePipeline() string { return strings.TrimSpace(l.Pipeline) }
 
-// Enabled reports whether Jidoka takes work from Linear.
 func (l Linear) Enabled() bool { return len(l.Projects) > 0 || len(l.Teams) > 0 }
 
-// CheckCredentials reports whether Linear, when it is enabled, has what it
-// needs to sign in: both client credentials, or a fixed token. Only the control
-// plane talks to Linear, so only it calls this.
+// Only the control plane talks to Linear, so only it calls CheckCredentials.
 func (l Linear) CheckCredentials() error {
 	switch {
 	case !l.Enabled():
@@ -293,9 +267,7 @@ func (l Linear) CheckCredentials() error {
 	}
 }
 
-// The variables that hold the app's Linear credentials.
 const (
-	// LinearClientIDEnv and siblings hold the app's Linear credentials.
 	LinearClientIDEnv     = "LINEAR_CLIENT_ID"
 	LinearClientSecretEnv = "LINEAR_CLIENT_SECRET"
 	LinearTokenEnv        = "LINEAR_API_TOKEN"
@@ -343,14 +315,11 @@ type GitHubIssues struct {
 	Token string `yaml:"-"`
 }
 
-// Enabled reports whether Jidoka takes work from GitHub Issues.
 func (g *GitHubIssues) Enabled() bool { return g != nil }
 
-// EffectivePipeline returns the configured GitHub Issues pipeline name. Empty
-// means fall back to server.default_pipeline.
+// EffectivePipeline is empty to fall back to server.default_pipeline.
 func (g GitHubIssues) EffectivePipeline() string { return strings.TrimSpace(g.Pipeline) }
 
-// EffectiveLabel returns the configured trigger label, or the default ("jidoka").
 func (g GitHubIssues) EffectiveLabel() string {
 	if g.Label == "" {
 		return defaultGitHubIssuesLabel
@@ -358,7 +327,6 @@ func (g GitHubIssues) EffectiveLabel() string {
 	return g.Label
 }
 
-// PollInterval returns how often Jidoka polls GitHub Issues.
 func (g GitHubIssues) PollInterval() time.Duration {
 	if g.PollSeconds <= 0 {
 		return defaultGitHubIssuesPollSeconds * time.Second
@@ -366,7 +334,6 @@ func (g GitHubIssues) PollInterval() time.Duration {
 	return time.Duration(g.PollSeconds) * time.Second
 }
 
-// EffectiveMaxJobsPerHour returns the configured hourly job cap, or the default (10).
 func (g GitHubIssues) EffectiveMaxJobsPerHour() int {
 	if g.MaxJobsPerHour <= 0 {
 		return defaultGitHubIssuesJobsPerHour
@@ -374,8 +341,6 @@ func (g GitHubIssues) EffectiveMaxJobsPerHour() int {
 	return g.MaxJobsPerHour
 }
 
-// CheckCredentials reports whether GitHub Issues, when enabled, has a GitHub App
-// or environment token to authenticate against the GitHub REST API.
 func (g *GitHubIssues) CheckCredentials(hasApp bool) error {
 	if !g.Enabled() || hasApp {
 		return nil
@@ -386,21 +351,18 @@ func (g *GitHubIssues) CheckCredentials(hasApp bool) error {
 	return fmt.Errorf("github_issues: configure github.app or set %s in the environment", GitHubTokenEnv)
 }
 
-// Environment variables for GitHub OAuth sign-in and one-time admin bootstrap.
 const (
 	GitHubOAuthClientIDEnv     = "GITHUB_OAUTH_CLIENT_ID"
 	GitHubOAuthClientSecretEnv = "GITHUB_OAUTH_CLIENT_SECRET"
 	BootstrapAdminEnv          = "JIDOKA_BOOTSTRAP_ADMIN"
 )
 
-// AuthGitHub configures GitHub OAuth for human browser sign-in.
 type AuthGitHub struct {
 	Enabled      bool   `yaml:"enabled"`
 	ClientID     string `yaml:"-"`
 	ClientSecret string `yaml:"-"`
 }
 
-// Auth configures human sign-in, public deployment guardrails, and initial admin bootstrap.
 type Auth struct {
 	// DisableTokenSignin disables quickstart token sign-in (IdentityService.SignIn).
 	// Defaults to true when auth.github.enabled is true, and false otherwise.
@@ -416,7 +378,6 @@ type Auth struct {
 	Proxy ProxySignIn `yaml:"proxy"`
 }
 
-// TokenSigninEnabled reports whether IdentityService.SignIn accepts operator tokens.
 func (a Auth) TokenSigninEnabled() bool {
 	if a.DisableTokenSignin != nil {
 		return !*a.DisableTokenSignin
@@ -424,8 +385,7 @@ func (a Auth) TokenSigninEnabled() bool {
 	return !a.GitHub.Enabled
 }
 
-// CheckCredentials verifies that required OAuth secrets are present in the
-// environment when GitHub OAuth is enabled. Only the control plane calls this.
+// Only the control plane calls CheckCredentials.
 func (a Auth) CheckCredentials() error {
 	if !a.GitHub.Enabled {
 		return nil
@@ -547,7 +507,7 @@ func decodeFile(path string, target any) error {
 
 var unknownField = regexp.MustCompile(`^line (\d+): field (\S+) not found in type`)
 
-// DecodeStrict decodes one YAML document and names any key the target does not
+// DecodeStrict takes one YAML document, and names any key target does not
 // define.
 func DecodeStrict(path string, body []byte, target any) error {
 	decoder := yaml.NewDecoder(bytes.NewReader(body))
@@ -901,8 +861,8 @@ func readToken(path string) (string, error) {
 	return token, nil
 }
 
-// defaultConfigPath is the named file in the current directory. Jidoka runs
-// from the directory that holds its configuration, usually a git repository.
+// Jidoka runs from the directory that holds its configuration, usually a git
+// repository.
 func defaultConfigPath(name string) (string, error) {
 	path, err := filepath.Abs(name)
 	if err != nil {

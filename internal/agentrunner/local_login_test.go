@@ -48,7 +48,6 @@ func fakeHome(t *testing.T) string {
 	return home
 }
 
-// loginRunner is a local runner in login mode, whose real home is home.
 func loginRunner(t *testing.T, home string, copy ...string) *Local {
 	t.Helper()
 	t.Setenv("HOME", home)
@@ -72,7 +71,6 @@ func sandboxedLoginRunner(t *testing.T, home string, copy ...string) *Local {
 
 var loginRuns atomic.Int64
 
-// look runs one step and returns what it left in its output file.
 func look(t *testing.T, local *Local, script string) (runner.RunResult, string) {
 	t.Helper()
 	output := filepath.Join(t.TempDir(), "out")

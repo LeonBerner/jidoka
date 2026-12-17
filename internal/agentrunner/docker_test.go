@@ -40,7 +40,6 @@ func TestNewDockerValidatesConfigEnvAndRuntime(t *testing.T) {
 		t.Fatalf("error = %v", err)
 	}
 
-	// Missing runsc runtime fails clearly.
 	if _, err := NewDocker(t.Context(), config.Runner{
 		Docker: &config.Docker{
 			Image:   "ghcr.io/leonberner/jidoka-runner:latest",
@@ -50,7 +49,6 @@ func TestNewDockerValidatesConfigEnvAndRuntime(t *testing.T) {
 		t.Fatalf("error = %v", err)
 	}
 
-	// Installed runsc succeeds cleanly.
 	installFakeDocker(t, `{"runc":{"path":"runc"},"runsc":{"path":"/usr/bin/runsc"}}`, "claude,codex")
 	t.Setenv("JIDOKA_DOCKER_MISSING_KEY", "present")
 	var log bytes.Buffer
@@ -71,8 +69,6 @@ func TestNewDockerValidatesConfigEnvAndRuntime(t *testing.T) {
 	}
 }
 
-// A Docker runner looks for each program in acp in its image, and offers the
-// ones it finds.
 func TestADockerRunnerOffersTheACPProgramsInItsImage(t *testing.T) {
 	// The fake docker runs the probe's script with this PATH as the image's.
 	image := t.TempDir()
@@ -102,7 +98,6 @@ func TestDaemonReportsDockerKindAndHarnesses(t *testing.T) {
 	}
 	installFakeDocker(t, `{"runc":{"path":"runc"},"runsc":{"path":"/usr/bin/runsc"}}`, "claude,codex")
 
-	// Probed harnesses from image.
 	cfgProbed := config.Runner{
 		ControlPlane:  "http://127.0.0.1:1",
 		TokenFile:     tokenFile,
@@ -125,7 +120,6 @@ func TestDaemonReportsDockerKindAndHarnesses(t *testing.T) {
 		t.Fatalf("hello = %+v", hello)
 	}
 
-	// Explicitly configured harnesses skip probing.
 	cfgExplicit := config.Runner{
 		ControlPlane:  "http://127.0.0.1:1",
 		TokenFile:     tokenFile,
@@ -231,7 +225,6 @@ func TestDockerDaemonSweepsOwnOrphansBeforeItAsksForARunAndLeavesSiblingsUntouch
 		t.Fatalf("NewDocker unexpectedly removed orphan container: %v", err)
 	}
 
-	// Running `agentrunner.Check` must NOT sweep containers either.
 	_ = Check(t.Context(), executorA, cfgA, "owner/repo", io.Discard)
 	for label, path := range map[string]string{
 		"ownOrphan":       ownOrphan,
@@ -274,7 +267,6 @@ func TestDockerDaemonSweepsOwnOrphansBeforeItAsksForARunAndLeavesSiblingsUntouch
 		t.Fatalf("expected daemon log to record removed orphan, got %q", logBuf.String())
 	}
 
-	// Sibling runner's container, unscoped container, and unrelated container must remain intact.
 	for label, path := range map[string]string{
 		"siblingActive":   siblingActive,
 		"unscopedManaged": unscopedManaged,

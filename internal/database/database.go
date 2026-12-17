@@ -21,7 +21,6 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-// Engine is the database a DB talks to.
 type Engine int
 
 const (
@@ -29,13 +28,11 @@ const (
 	Postgres
 )
 
-// DB is the database, SQLite or PostgreSQL, with the schema migrated. The
-// caller that opened it closes it.
 type DB struct {
 	sql    *sql.DB
 	engine Engine
-	// postgres is how to open a connection of its own to PostgreSQL, which a
-	// Channel listens on. It is nil on SQLite.
+	// postgres opens the connection of its own that a Channel listens on. It is
+	// nil on SQLite.
 	postgres *pgx.ConnConfig
 }
 
@@ -96,19 +93,15 @@ func restrictSQLiteFiles(path string) error {
 	return nil
 }
 
-// Close closes the connection pool.
 func (d *DB) Close() error { return d.sql.Close() }
 
-// Engine says which database d talks to.
 func (d *DB) Engine() Engine { return d.engine }
 
-// Pool is the connection pool itself, which the generated queries of each
-// module run on. They carry the placeholders of d's engine, and nothing
-// rewrites them on the way to the driver.
+// Pool runs each statement as it is, so it must carry the placeholders of d's
+// engine.
 func (d *DB) Pool() *sql.DB { return d.sql }
 
 // InTx runs work in a transaction and commits it unless work returns an error.
-// work gets the transaction itself, which generated queries run on.
 func (d *DB) InTx(ctx context.Context, work func(*sql.Tx) error) error {
 	return d.inTx(ctx, nil, work)
 }
@@ -152,8 +145,6 @@ func ParseTime(value sql.NullString) *time.Time {
 	return &parsed
 }
 
-// IsUniqueViolation reports whether err is a unique constraint failure on
-// SQLite or PostgreSQL.
 func IsUniqueViolation(err error) bool {
 	if err == nil {
 		return false

@@ -2,25 +2,20 @@ import { HistoryKind, StepState, type HistoryEntry, type PipelineStep, type Run 
 import type { JobStateName } from "../jobs";
 import type { RunView, StepStateName } from "../step-log";
 
-// StepTab is what the step panel shows of its step: what the step printed,
-// what an agent step's agent did, the change its run kept, or the route its
-// run's agent left.
 export type StepTab = "log" | "transcript" | "changes" | "route";
 
-// Selection is what the step panel shows: a run, one of its steps, and a tab.
 export type Selection = { runId: string; step: string; tab: StepTab };
 
-// Choice is what a person picked on the page. A step picked while an earlier
-// run was the latest is let go once a newer run starts, so the page follows
-// the work again; the tab stays.
+// A step picked while an earlier run was the latest is let go once a newer run
+// starts, so the page follows the work again; the tab stays.
 export type Choice = { tab: StepTab; step?: { runId: string; name: string; latestRunId: string } };
 
 export const firstChoice: Choice = { tab: "log" };
 
 const looksFirst = new Set<StepStateName>(["running", "waiting", "held", "failed", "timed_out", "denied"]);
 
-// focusStep is the step of a run to look at first: the one running, waiting on
-// a person or that stopped the run, or else the last one that ran.
+// focusStep is the step to look at first: the one running, waiting on a person
+// or that stopped the run, or else the last one that ran.
 export function focusStep(view: RunView): string {
   const steps = view.steps;
   return (steps.find(step => looksFirst.has(step.state))
@@ -28,9 +23,9 @@ export function focusStep(view: RunView): string {
     ?? steps[0])?.name ?? "";
 }
 
-// selectionOf is what the step panel shows for a choice: the step picked, or,
-// when none is picked or a newer run has started since, the step to look at
-// first in the latest run. A job with no run has nothing to show.
+// selectionOf is the step picked, or, when none is picked or a newer run has
+// started since, the step to look at first in the latest run. A job with no run
+// has nothing to show.
 export function selectionOf(choice: Choice, views: RunView[]): Selection | null {
   const latest = views.at(-1);
   if (!latest) return null;
@@ -41,8 +36,7 @@ export function selectionOf(choice: Choice, views: RunView[]): Selection | null 
   return { runId: view.run.id, step, tab: choice.tab };
 }
 
-// pickStep is the choice of one step of a run. Picking a run picks the step to
-// look at first in it.
+// Without a name, pickStep picks the step to look at first in the run.
 export function pickStep(choice: Choice, views: RunView[], runId: string, name?: string): Choice {
   const view = views.find(each => each.run.id === runId);
   const latest = views.at(-1);
@@ -54,19 +48,17 @@ export function pickTab(choice: Choice, tab: StepTab): Choice {
   return { ...choice, tab };
 }
 
-// RunEntry is a run in the runs column: open with its steps, or one line that
-// says how it ended.
 export type RunEntry = { view: RunView; open: boolean };
 
-// runsColumn is the runs column: every run, newest first, the latest and the
-// one whose step is shown open, and every other run one line.
+// runsColumn is newest first, with the latest run and the one whose step is
+// shown open.
 export function runsColumn(views: RunView[], selection: Selection | null): RunEntry[] {
   const latest = views.at(-1)?.run.id;
   return views.map(view => ({ view, open: view.run.id === latest || view.run.id === selection?.runId })).reverse();
 }
 
-// repliesByRun is what people replied to a job, oldest first, by the run that
-// read it: why that run started. A reply no run has read yet is under "".
+// repliesByRun lists each reply, oldest first, under the run that read it: why
+// that run started. A reply no run has read yet is under "".
 export function repliesByRun(history: HistoryEntry[]): Map<string, HistoryEntry[]> {
   const replies = new Map<string, HistoryEntry[]>();
   for (const entry of history) {
@@ -76,13 +68,11 @@ export function repliesByRun(history: HistoryEntry[]): Map<string, HistoryEntry[
   return replies;
 }
 
-// runLabel names a run: a merge gate run as one, any other by its number.
 export function runLabel({ mergeGate, number }: RunView): string {
   return mergeGate ? "Merge gate run" : `Run ${number}`;
 }
 
-// Ending is how a run ended or where it stands, in words, and the step it
-// names, set apart because a step is an identifier.
+// The step is set apart from the words because it is an identifier.
 export type Ending = { words: string; step?: string };
 
 export function runEnding({ run, outcome, gate }: RunView): Ending {
@@ -103,8 +93,8 @@ export function runEnding({ run, outcome, gate }: RunView): Ending {
 }
 
 // resumableSteps are the steps a failed job can run again from, in the
-// workspace its latest run saved when it failed: those after checkout, up to
-// and including the step that failed. RerunJob refuses any other.
+// workspace its latest run saved: those after checkout, up to and including the
+// step that failed. RerunJob refuses any other.
 export function resumableSteps(state: JobStateName, latest: Run | undefined, planned: PipelineStep[] = []): string[] {
   if (state !== "failed" || !latest?.hasCheckpoint) return [];
   const failed = latest.failedStep || latest.steps.find(step => step.state === StepState.FAILED || step.state === StepState.TIMED_OUT)?.name || "";

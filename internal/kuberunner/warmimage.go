@@ -61,7 +61,6 @@ type warmImage struct {
 	architecture string
 }
 
-// warmLayer says what the layer of a build holds.
 type warmLayer struct {
 	runner.WarmMeta
 	Architecture string `json:"architecture"`

@@ -34,7 +34,6 @@ steps:
 
 var evalBase = strings.Repeat("d", 40)
 
-// newEvalJob makes an eval job of e's store that keeps snapshot.
 func newEvalJob(t *testing.T, e *Engine, snapshot jobstore.Snapshot) jobstore.Job {
 	t.Helper()
 	job := newJob(t, e, jobstore.NewJob{
@@ -262,8 +261,6 @@ func TestAnEvalJobWhoseCandidateIsGoneCannotRun(t *testing.T) {
 	}
 }
 
-// A queued eval run whose candidate is gone by the time a runner takes it is refused, never run
-// with the current factory.
 func TestAnEvalRunWithoutItsCandidateIsRefusedNotRunWithTheCurrentFactory(t *testing.T) {
 	e := newSnapshotEngine(t, loadSources(t, sourcesWith(quickPipeline, "rules")))
 	job := newEvalJob(t, e, lostSnapshot{})
@@ -279,8 +276,6 @@ func TestAnEvalRunWithoutItsCandidateIsRefusedNotRunWithTheCurrentFactory(t *tes
 	}
 }
 
-// A replica that cannot read the candidate for a moment leaves the eval run queued, for a later
-// claim to run with its candidate.
 func TestAnEvalRunWaitsWhileItsCandidateCannotBeReadForAMoment(t *testing.T) {
 	db := databasetest.OpenSQLite(t)
 	runStore := runstore.New(db)

@@ -14,16 +14,14 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// Claim is a run given to a runner, with the job and log it works from.
 type Claim struct {
 	Run     runstore.Run
 	Job     Job
 	Entries []Entry
 }
 
-// LatestCheckpoint returns the run ID and saved checkpoint of a job's
-// latest run when that run failed or timed out and saved a checkpoint, and
-// jobs.ErrNoCheckpoint otherwise.
+// LatestCheckpoint returns jobs.ErrNoCheckpoint when no new run can resume
+// from the job's latest run.
 func (s *Store) LatestCheckpoint(ctx context.Context, jobID string) (string, *runnerv1.Checkpoint, error) {
 	latest, ok, err := s.runs.LatestCheckpoint(ctx, jobID)
 	if err != nil {
@@ -35,8 +33,7 @@ func (s *Store) LatestCheckpoint(ctx context.Context, jobID string) (string, *ru
 	return latest.RunID, latest.Checkpoint, nil
 }
 
-// AwaitsRun reports whether a job is working with no queued or running run.
-// The job and its runs are read in one snapshot.
+// AwaitsRun reads the job and its runs in one snapshot.
 func (s *Store) AwaitsRun(ctx context.Context, jobID string) (bool, error) {
 	awaits := false
 	err := s.inTxReadOnly(ctx, func(tx transaction) error {
@@ -51,14 +48,12 @@ func (s *Store) AwaitsRun(ctx context.Context, jobID string) (bool, error) {
 	return awaits, err
 }
 
-// QueueRun adds an agent run for a working job. The state is read in the same
-// transaction, so a job that was cancelled or merged a moment ago gets no run.
-// factorySnapshot is the hash of the factory and settings the run is promised,
-// which the run keeps for its whole life. keep stores the snapshot it names, or
-// marks it as used, in the same transaction, so a prune can never delete it
-// from under the run. An empty hash queues a run with no snapshot, and keep is
-// not called. queueTimeout is how long the run may wait for a runner, and zero
-// waits without limit.
+// QueueRun reads the job's state in the same transaction, so a job that was
+// cancelled or merged a moment ago gets no run. The run keeps the snapshot's
+// hash for its whole life, and the same transaction stores the snapshot, or
+// marks it as used, so a prune can never delete it from under the run. A nil
+// snapshot queues a run with none. queueTimeout is how long the run may wait
+// for a runner, and zero waits without limit.
 func (s *Store) QueueRun(ctx context.Context, jobID, harness string, snapshot Snapshot, queueTimeout time.Duration) (runstore.Run, error) {
 	var run runstore.Run
 	err := s.inTx(ctx, func(tx transaction) error {
@@ -93,7 +88,7 @@ func (s *Store) QueueRun(ctx context.Context, jobID, harness string, snapshot Sn
 	return run, err
 }
 
-// claimPage is how many queued runs a claim reads at a time.
+// claimPage is a variable so that a test can page through a short queue.
 var claimPage = 50
 
 // ClaimRun gives the oldest queued run for these harnesses that accept allows,
@@ -141,14 +136,12 @@ func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string,
 	}
 }
 
-// candidate is a queued run a claim may take, and its job.
 type candidate struct {
 	run runstore.Run
 	job Job
 }
 
-// accepted returns the runs of queued that accept allows, given the run and
-// its job, in the order of queued. A run whose job is gone is left out.
+// accepted keeps the order of queued, and leaves out a run whose job is gone.
 func (s *Store) accepted(ctx context.Context, queued []runstore.Run, accept func(runstore.Run, Job) bool) ([]candidate, error) {
 	if len(queued) == 0 {
 		return nil, nil
@@ -190,8 +183,6 @@ func (s *Store) claimFrom(ctx context.Context, candidates []candidate, runner st
 	}
 }
 
-// errAllHeld means other transactions hold the job of every run a claim could
-// take.
 var errAllHeld = errors.New("every job held by another transaction")
 
 // claim gives runner the first of candidates whose job no other transaction
@@ -287,7 +278,6 @@ func (s *Store) TimeOutQueue(ctx context.Context, runID string, timedOut jobs.Qu
 	return updated, err
 }
 
-// RenewLease extends a running run's lease and reports whether it should stop.
 func (s *Store) RenewLease(ctx context.Context, runID string, leaseUntil time.Time) (bool, error) {
 	cancel := false
 	err := s.inTx(ctx, func(tx transaction) error {
@@ -310,11 +300,10 @@ func (s *Store) RenewLease(ctx context.Context, runID string, leaseUntil time.Ti
 	return cancel, err
 }
 
-// CompleteRun records a run's end. When the run was its working job's
-// turn, ended says how the run went and jobs.Decide says what becomes of the
-// job; the store fills in the run's final status. Otherwise the job stays as
-// it is, and jobs.OutOfTurn says what
-// the run's end still owes. It returns the updated job and true when the job moved.
+// When the run was its working job's turn, ended says how the run went and
+// jobs.Decide says what becomes of the job; the store fills in the run's final
+// status. Otherwise the job stays as it is, and jobs.OutOfTurn says what the run's
+// end still owes. CompleteRun returns the updated job and true when the job moved.
 func (s *Store) CompleteRun(ctx context.Context, completion runstore.Completion, ended jobs.RunEnded, triggers, onMerge []Trigger) (Job, bool, error) {
 	var updated Job
 	var transitioned bool

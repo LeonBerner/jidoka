@@ -14,8 +14,6 @@ func reply(body string) Reply {
 	return Reply{By: "ana", Comments: []Comment{{Body: body}}}
 }
 
-// A reply to a job whose run is going is logged at once and never stops the
-// run. It waits for the job's next run instead.
 func TestAReplyNeverStopsTheRunThatIsGoing(t *testing.T) {
 	running := Job{State: Working, HoldsPlace: true, UpdatedAt: t0}
 	next, effects := decide(t, running, reply("Use the existing helper."), now)
@@ -69,8 +67,8 @@ func TestARunThatMergedWhileAReplyWaitedLetsGoOfItsPullRequest(t *testing.T) {
 	}
 }
 
-// Several replies during one run lead to one more run. A run reads every reply
-// sent before a runner takes it, so it ends the job as any run would.
+// A run reads every reply sent before a runner takes it, so it ends the job as
+// any run would.
 func TestRepliesDuringOneRunLeadToOneMoreRun(t *testing.T) {
 	job := Job{State: Working, UpdatedAt: t0}
 	job, _ = decide(t, job, RunStarted{Run: "run_1"}, now)
@@ -88,8 +86,7 @@ func TestRepliesDuringOneRunLeadToOneMoreRun(t *testing.T) {
 	}
 }
 
-// A reply to a job at a gate waits for the run its approval starts, and a
-// denial drops it with the job.
+// A denial drops the reply with the job.
 func TestAReplyAtAGateWaitsForTheRunAfterIt(t *testing.T) {
 	waiting := Job{State: Waiting, Gate: &Gate{Step: "approve", WaitingSince: at(t0)}, HoldsPlace: true, UpdatedAt: t0}
 	job, _ := decide(t, waiting, reply("Keep the migration reversible."), now)

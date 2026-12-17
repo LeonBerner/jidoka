@@ -5,9 +5,8 @@ import { SetupService } from "../gen/jidoka/v1/setup_pb";
 import { errorText, useRetry } from "../query";
 import type { EditorOptions } from "./automation-form";
 
-// useEditorOptions loads what a dialog offers to choose from: the repositories
-// and the pipelines, and which pipeline is the default. They are shown from the
-// cache when an earlier dialog loaded them, and asked again behind it.
+// The options are shown from the cache when an earlier dialog loaded them, and
+// asked again behind it.
 export function useEditorOptions() {
   const repositories = useQuery(SetupService.method.listRepositories);
   const pipelines = useQuery(PipelineService.method.listPipelines);

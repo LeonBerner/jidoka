@@ -51,7 +51,6 @@ type CountFinishedJobsParams struct {
 	Origin  string
 }
 
-// The jobs of a filter that are none of working, waiting or in review.
 func (q *Queries) CountFinishedJobs(ctx context.Context, arg CountFinishedJobsParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, countFinishedJobs,
 		arg.States,
@@ -117,8 +116,7 @@ type CountJobsByStateRow struct {
 	Running int64
 }
 
-// How many jobs of a repo and origin are in each state, and how many of those have a run
-// running, given as a JSON array of job IDs. An empty repo or origin matches all.
+// The running jobs are a JSON array of IDs. An empty repo or origin matches all.
 func (q *Queries) CountJobsByState(ctx context.Context, arg CountJobsByStateParams) ([]CountJobsByStateRow, error) {
 	rows, err := q.db.QueryContext(ctx, countJobsByState, arg.Running, arg.Repo, arg.Origin)
 	if err != nil {
@@ -161,7 +159,6 @@ type ListActiveJobsParams struct {
 	Origin  string
 }
 
-// The jobs of a filter that are working, waiting or in review, oldest first.
 func (q *Queries) ListActiveJobs(ctx context.Context, arg ListActiveJobsParams) ([]Job, error) {
 	rows, err := q.db.QueryContext(ctx, listActiveJobs,
 		arg.States,
@@ -260,8 +257,7 @@ const listEvalJobs = `-- name: ListEvalJobs :many
 SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha, trace_id, factory_snapshot, base_sha, replay_of, runner_lost_retries, run_failed_retries, retry_at, merge_gate_head, holds_place, replied, merged_by, merged_by_user, trial, push_held, push_allowed_by, pr_read_through, review_retries, acts_for, gate_head FROM jobs WHERE factory_snapshot IN (SELECT value FROM json_each(CAST(?1 AS TEXT))) AND factory_snapshot <> '' ORDER BY created_at, id
 `
 
-// The eval jobs that keep any of a JSON array of factory snapshots, oldest first: the jobs of
-// those evals.
+// The factory snapshots are a JSON array of hashes.
 func (q *Queries) ListEvalJobs(ctx context.Context, factorySnapshots string) ([]Job, error) {
 	rows, err := q.db.QueryContext(ctx, listEvalJobs, factorySnapshots)
 	if err != nil {
@@ -363,7 +359,7 @@ type ListFeedbackRoundsRow struct {
 	Rounds int64
 }
 
-// How many runs took in a comment or a review, for each of a JSON array of jobs that has one.
+// The job IDs are a JSON array. A job with no round is left out.
 func (q *Queries) ListFeedbackRounds(ctx context.Context, jobIds string) ([]ListFeedbackRoundsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listFeedbackRounds, jobIds)
 	if err != nil {
@@ -407,7 +403,6 @@ type ListFinishedJobsParams struct {
 	PageLimit int64
 }
 
-// The most recently updated jobs of a filter that are none of working, waiting or in review.
 func (q *Queries) ListFinishedJobs(ctx context.Context, arg ListFinishedJobsParams) ([]Job, error) {
 	rows, err := q.db.QueryContext(ctx, listFinishedJobs,
 		arg.States,
@@ -515,8 +510,7 @@ type ListFinishedJobsOfParams struct {
 	Page      int64
 }
 
-// One page of the jobs of a JSON array of pipelines that finished their work, done, pr_ready or
-// failed, newest first. Eval jobs are left out.
+// The pipelines are a JSON array of names. Eval jobs are left out.
 func (q *Queries) ListFinishedJobsOf(ctx context.Context, arg ListFinishedJobsOfParams) ([]string, error) {
 	rows, err := q.db.QueryContext(ctx, listFinishedJobsOf, arg.Pipelines, arg.Skip, arg.Page)
 	if err != nil {
@@ -574,7 +568,7 @@ type ListJobFactsByIDRow struct {
 	MergeGateReason   string
 }
 
-// The facts of each of a JSON array of jobs, in the order they were made. An empty repo matches all.
+// The IDs are a JSON array. An empty repo matches all.
 func (q *Queries) ListJobFactsByID(ctx context.Context, arg ListJobFactsByIDParams) ([]ListJobFactsByIDRow, error) {
 	rows, err := q.db.QueryContext(ctx, listJobFactsByID, arg.Ids, arg.Repo)
 	if err != nil {
@@ -628,7 +622,7 @@ type ListJobMovesRow struct {
 	Body  string
 }
 
-// The type and body of every event of a JSON array of jobs, each job's oldest first.
+// The job IDs are a JSON array.
 func (q *Queries) ListJobMoves(ctx context.Context, jobIds string) ([]ListJobMovesRow, error) {
 	rows, err := q.db.QueryContext(ctx, listJobMoves, jobIds)
 	if err != nil {
@@ -656,7 +650,7 @@ const listJobsByID = `-- name: ListJobsByID :many
 SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha, trace_id, factory_snapshot, base_sha, replay_of, runner_lost_retries, run_failed_retries, retry_at, merge_gate_head, holds_place, replied, merged_by, merged_by_user, trial, push_held, push_allowed_by, pr_read_through, review_retries, acts_for, gate_head FROM jobs WHERE id IN (SELECT value FROM json_each(CAST(?1 AS TEXT)))
 `
 
-// Reads the jobs of a JSON array of IDs, in no order.
+// The IDs are a JSON array. The jobs come in no order.
 func (q *Queries) ListJobsByID(ctx context.Context, ids string) ([]Job, error) {
 	rows, err := q.db.QueryContext(ctx, listJobsByID, ids)
 	if err != nil {
@@ -988,7 +982,7 @@ type ListTouchesRow struct {
 	At    string
 }
 
-// The human touches of each of a JSON array of jobs.
+// The job IDs are a JSON array.
 func (q *Queries) ListTouches(ctx context.Context, jobIds string) ([]ListTouchesRow, error) {
 	rows, err := q.db.QueryContext(ctx, listTouches, jobIds)
 	if err != nil {

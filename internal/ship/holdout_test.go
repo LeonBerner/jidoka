@@ -56,8 +56,6 @@ func holdoutOrigin(t *testing.T) (string, string) {
 	return origin, base
 }
 
-// evalWorkspace clones origin and starts an eval job's branch at base, then
-// lets work change it and commits.
 func evalWorkspace(t *testing.T, origin, base string, work func(directory string)) string {
 	t.Helper()
 	directory := t.TempDir()
@@ -69,10 +67,8 @@ func evalWorkspace(t *testing.T, origin, base string, work func(directory string
 	return directory
 }
 
-// holdoutIn runs Holdout in directory for pull request number, with a command
-// that runs calc.test.sh when it is in place, and returns what it found, the
-// files the command was given and the log. It fails the test when
-// holdout.json says something else.
+// holdoutIn also fails the test when holdout.json does not say what Holdout
+// returned. The command runs calc.test.sh when it is in place.
 func holdoutIn(t *testing.T, directory, base string, number int) (runnerv1.Holdout, []string, string, error) {
 	t.Helper()
 	control := t.TempDir()
@@ -109,9 +105,6 @@ func holdoutIn(t *testing.T, directory, base string, number int) (runnerv1.Holdo
 	return holdout, given, log.String(), nil
 }
 
-// The tests a pull request added run on an eval job's work: they pass on work
-// that makes the same fix and fail on work that does not. Only the tests come
-// over, never the fix, and never the tests its base branch merged in.
 func TestHeldOutTestsPassOnlyOnWorkThatMakesTheFix(t *testing.T) {
 	origin, base := holdoutOrigin(t)
 	for _, test := range []struct {
@@ -148,8 +141,6 @@ func TestHeldOutTestsPassOnlyOnWorkThatMakesTheFix(t *testing.T) {
 	}
 }
 
-// A replayed job with no merged pull request, or one that changed no test,
-// holds no test out, and nothing runs.
 func TestNoTestIsHeldOutWithoutAPullRequestThatChangedOne(t *testing.T) {
 	origin, base := holdoutOrigin(t)
 	directory := evalWorkspace(t, origin, base, func(string) {})
@@ -166,9 +157,6 @@ func TestNoTestIsHeldOutWithoutAPullRequestThatChangedOne(t *testing.T) {
 	}
 }
 
-// Holdout fails, and leaves no holdout.json, only when it cannot learn what is
-// held out, such as when the pull request cannot be fetched. A holdout.json an
-// earlier step left is gone either way.
 func TestAHoldoutThatCannotBeFetchedRecordsNothing(t *testing.T) {
 	origin, base := holdoutOrigin(t)
 	directory := evalWorkspace(t, origin, base, func(string) {})
@@ -186,8 +174,7 @@ func TestAHoldoutThatCannotBeFetchedRecordsNothing(t *testing.T) {
 	}
 }
 
-// The tripwire and the held-out tests agree on what a test file is, except
-// where the copy would carry a fix: Rust keeps tests beside the code.
+// Rust keeps tests beside the code, so there the copy would carry a fix.
 func TestATestFileIsOneTableForTheTripwireAndTheHeldOutTests(t *testing.T) {
 	for _, test := range []struct {
 		path              string

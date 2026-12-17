@@ -39,13 +39,11 @@ type Docker struct {
 	Harnesses    []string `yaml:"harnesses"`
 }
 
-// WithDefaults returns a copy of d with hardened resource defaults applied.
 func (d Docker) WithDefaults() Docker {
 	d.applyDefaults()
 	return d
 }
 
-// applyDefaults fills in hardened resource defaults and trims fields.
 func (d *Docker) applyDefaults() {
 	d.Image = strings.TrimSpace(d.Image)
 	d.Runtime = strings.TrimSpace(d.Runtime)
@@ -76,8 +74,6 @@ func (d *Docker) applyDefaults() {
 	}
 }
 
-// Validate checks that Docker runner configuration is well-formed and safe to
-// pass to docker run.
 func (d Docker) Validate() error {
 	if d.Image == "" {
 		return errors.New("docker: image is required")

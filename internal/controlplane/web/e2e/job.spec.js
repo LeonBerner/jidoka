@@ -1,7 +1,3 @@
-// Job detail in a browser, against the fixtures: the gate comes before the
-// runs and takes the keyboard in order with a visible ring, cancelling asks in
-// place and Escape backs out, a job with three runs shows each and the picked
-// step's log and changes, and a failed run opens on its last lines.
 import { expect, test } from "@playwright/test";
 import { open, viewports } from "./app.js";
 

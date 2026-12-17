@@ -37,8 +37,6 @@ type lessonsWorld struct {
 	pass  int
 }
 
-// newLessonsWorld is an engine with a lessons store, on which alice may start
-// jobs and nobody else may.
 func newLessonsWorld(t *testing.T) *lessonsWorld {
 	t.Helper()
 	db := databasetest.OpenSQLite(t)

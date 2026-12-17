@@ -14,8 +14,8 @@ const series = [
   { key: "failed", label: "Failed", swatch: "bg-(--status-stopped)" },
 ] as const;
 
-// ticks are the chart's rules, from 0 to a round top above the busiest day, a
-// round step apart and never between whole runs.
+// ticks run from 0 to a round top above the busiest day, a round step apart and
+// never between whole runs.
 function ticks(most: number): number[] {
   const rough = Math.max(most / 4, 1);
   const power = 10 ** Math.floor(Math.log10(rough));
@@ -24,7 +24,7 @@ function ticks(most: number): number[] {
   return Array.from({ length: top / step + 1 }, (_, index) => index * step);
 }
 
-// The day as a reader says it, in UTC like the API: "Nov 18".
+// "Nov 18", in UTC like the API.
 function dayLabel(day: string): string {
   const date = new Date(`${day}T00:00:00Z`);
   return Number.isNaN(date.getTime()) ? day : date.toLocaleDateString("en", { month: "short", day: "numeric", timeZone: "UTC" });
@@ -32,14 +32,12 @@ function dayLabel(day: string): string {
 
 const describe = (day: ChartDay) => `${day.today ? "Today" : dayLabel(day.day)}: ${formatCount(day.succeeded)} succeeded, ${formatCount(day.failed)} failed`;
 
-// labelEvery spaces the dates under the plot: about seven, counted back from
-// today, so today always has its label. A phone shows every other one.
+// About seven dates show under the plot, counted back from today, so today
+// always has its label. A phone shows every other one.
 const labelEvery = (count: number) => Math.max(1, Math.ceil(count / 7));
 
-// RunsChart is the runs that ended each day of the range, a column a day with
-// its failures at the foot in the stopped colour. It is 320px tall and as wide
-// as its panel. The plot is one stop in the tab order: the arrow keys, Home and
-// End move between days, and Escape puts the reading away.
+// The plot is one stop in the tab order: the arrow keys, Home and End move
+// between days, and Escape puts the reading away.
 export function RunsChart({ days, loading, empty }: { days: ChartDay[]; loading: boolean; empty?: string }) {
   return <Panel title={title} titleId="runs-chart" data-chart="runs" aria-busy={loading || undefined}
     actions={!loading && !empty && <ul className="m-0 flex list-none gap-4 p-0 text-xs text-text-secondary">
@@ -123,8 +121,7 @@ function Plot({ days }: { days: ChartDay[] }) {
   </div>;
 }
 
-// Reading is the day under the pointer or the keyboard: its date and its runs.
-// It leans away from the plot's edges so it stays inside.
+// Reading leans away from the plot's edges so it stays inside.
 function Reading({ day, index, count }: { day: ChartDay; index: number; count: number }) {
   const centre = ((index + 0.5) / count) * 100;
   const lean = centre < 30 ? "translate-x-0" : centre > 70 ? "-translate-x-full" : "-translate-x-1/2";

@@ -9,10 +9,7 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// RunnerJob is one run a runner is doing, with the step it is on and the
-// last action that step's agent named.
 type RunnerJob struct {
-	// Runner is the name of the runner that holds the run.
 	Runner        string     `json:"runner"`
 	RunID         string     `json:"run_id"`
 	JobID         string     `json:"job_id"`
@@ -31,8 +28,8 @@ type RunnerJob struct {
 	Agents   []runnerv1.Agent `json:"agents,omitempty"`
 }
 
-// RunningJobs returns every running run with the runner that holds it, oldest
-// first. A run whose job is gone is left out.
+// RunningJobs lists the oldest runs first. A run whose job is gone is left
+// out.
 func (s *Store) RunningJobs(ctx context.Context) ([]RunnerJob, error) {
 	running, err := s.runs.Running(ctx)
 	if err != nil {
@@ -66,14 +63,12 @@ func (s *Store) RunningJobs(ctx context.Context) ([]RunnerJob, error) {
 	return jobs, nil
 }
 
-// QueuedRun is a run no runner has taken yet, and its job.
 type QueuedRun struct {
 	Run runstore.Run
 	Job Job
 }
 
-// Queue lists the queued runs that need one of harnesses, oldest first, each
-// with its job. A run whose job is gone is left out.
+// Queue lists the oldest runs first. A run whose job is gone is left out.
 func (s *Store) Queue(ctx context.Context, harnesses []string) ([]QueuedRun, error) {
 	var queue []QueuedRun
 	for offset := 0; ; offset += claimPage {

@@ -15,8 +15,8 @@ import { useAutomationForm, useSubmit } from "./use-automation-form";
 
 const formId = "automation-run-form";
 
-// ActiveRun says the automation already has a run going, which starting it now
-// opens instead of queuing a second.
+// Starting the automation now opens the run that is going instead of queuing a
+// second.
 function ActiveRun({ job }: { job: Job }) {
   const state = jobState(job);
   return <Notice state={state === "running" ? "running" : "queued"}>
@@ -30,9 +30,9 @@ type RunAutomationDialogProps = {
   onClose: () => void;
 };
 
-// RunAutomationDialog starts one run of an automation, with any field changed
-// for that run alone. The saved automation is never modified. Closing is
-// blocked while the run is starting, and a started run opens in Jobs.
+// A changed field applies to this run alone; the saved automation is never
+// modified. Closing is blocked while the run is starting, and a started run
+// opens in Jobs.
 export function RunAutomationDialog({ automation, onlineHarnesses, onClose }: RunAutomationDialogProps) {
   const flow = useAutomationForm(automation);
   const { pending, error, submit } = useSubmit();

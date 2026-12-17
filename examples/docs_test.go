@@ -32,7 +32,6 @@ func repoRoot(t *testing.T) string {
 func TestExampleConfigsAndFactoryLoad(t *testing.T) {
 	root := repoRoot(t)
 
-	// Control plane example configs.
 	for _, tc := range []struct {
 		rel   string
 		check func(t *testing.T, cfg config.Config)
@@ -61,7 +60,6 @@ func TestExampleConfigsAndFactoryLoad(t *testing.T) {
 		})
 	}
 
-	// Runner example config.
 	t.Run("examples/runner.yaml", func(t *testing.T) {
 		runnerCfg, err := config.LoadRunner(filepath.Join(root, "examples", "runner.yaml"))
 		if err != nil {
@@ -75,7 +73,6 @@ func TestExampleConfigsAndFactoryLoad(t *testing.T) {
 		}
 	})
 
-	// Starter factory pipelines, agents, prompts, and scripts.
 	t.Run("examples/factory", func(t *testing.T) {
 		loaded, err := factory.Load(filepath.Join(root, "examples", "factory"))
 		if err != nil {
@@ -133,7 +130,6 @@ func TestExampleConfigsAndFactoryLoad(t *testing.T) {
 		}
 	})
 
-	// Starter merge policy templates.
 	t.Run("examples/merge-policies", func(t *testing.T) {
 		matches, err := filepath.Glob(filepath.Join(root, "examples", "merge-policies", "*.md"))
 		if err != nil {
@@ -274,7 +270,6 @@ func TestPipelineGalleryLoads(t *testing.T) {
 		t.Fatalf("factory.Load(pipeline gallery): %v", err)
 	}
 
-	// Cross-model review recipe.
 	crossModel, ok := loaded.Pipeline("cross-model-review")
 	if !ok {
 		t.Fatal("cross-model-review pipeline missing")
@@ -310,7 +305,6 @@ func TestPipelineGalleryLoads(t *testing.T) {
 		t.Fatalf("cross-model-review merge step = %+v, want jidoka merge --require-gate", crossMerge)
 	}
 
-	// Plan and build recipe: the plan runs on its own model before implement.
 	planBuild, ok := loaded.Pipeline("plan-and-build")
 	if !ok {
 		t.Fatal("plan-and-build pipeline missing")
@@ -327,7 +321,6 @@ func TestPipelineGalleryLoads(t *testing.T) {
 		t.Fatalf("plan-and-build plan step agents = %+v, want plan on claude with fable", got)
 	}
 
-	// on_merge staged deploy recipes.
 	shipDeploy, ok := loaded.Pipeline("ship-and-deploy")
 	if !ok {
 		t.Fatal("ship-and-deploy pipeline missing")
@@ -346,7 +339,6 @@ func TestPipelineGalleryLoads(t *testing.T) {
 		t.Fatalf("staged-deploy.Inputs[environment] = %+v, want default=staging", envInput)
 	}
 
-	// Parameterized inputs + trigger recipe.
 	releaseCut, ok := loaded.Pipeline("release-cut")
 	if !ok {
 		t.Fatal("release-cut pipeline missing")
@@ -359,7 +351,6 @@ func TestPipelineGalleryLoads(t *testing.T) {
 		t.Fatalf("release-cut last step trigger = %+v, want staged-deploy", lastStep.Trigger)
 	}
 
-	// PR-only / observe recipe.
 	prOnly, ok := loaded.Pipeline("pr-only-observe")
 	if !ok {
 		t.Fatal("pr-only-observe pipeline missing")
@@ -372,7 +363,6 @@ func TestPipelineGalleryLoads(t *testing.T) {
 		t.Fatalf("pr-only-observe merge step = %+v, want JIDOKA_AUTO_MERGE=false with --without-review --require-gate", mergeStep)
 	}
 
-	// Frontend recipe.
 	frontend, ok := loaded.Pipeline("frontend")
 	if !ok {
 		t.Fatal("frontend pipeline missing")
@@ -420,7 +410,6 @@ func TestPipelineGalleryLoads(t *testing.T) {
 		})
 	}
 
-	// Every gallery pipeline file must be linked from docs/pipelines.md.
 	galleryDoc, err := os.ReadFile(filepath.Join(root, "docs", "pipelines.md"))
 	if err != nil {
 		t.Fatalf("read docs/pipelines.md: %v", err)

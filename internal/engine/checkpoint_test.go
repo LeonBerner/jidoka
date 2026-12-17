@@ -19,7 +19,6 @@ func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 		t.Fatalf("first run should not resume: %+v", req1)
 	}
 
-	// Oversized checkpoint is rejected with ErrInvalidCompletion.
 	oversized := &runnerv1.Checkpoint{
 		FailedStep: "review",
 		Patch:      make([]byte, runnerv1.MaxPatchBytes+1),
@@ -33,7 +32,6 @@ func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 		t.Fatalf("expected ErrInvalidCompletion for oversized checkpoint, got %v", err)
 	}
 
-	// Valid checkpoint is persisted on failure.
 	cp := &runnerv1.Checkpoint{
 		FailedStep:   "review",
 		HeadSHA:      "deadbeef",
@@ -52,7 +50,6 @@ func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 		},
 	})
 
-	// Resume from review -> Assign returns ResumeFromStep and saved Checkpoint.
 	if _, err := e.Store.RerunFromStep(t.Context(), job.ID, "alice", "", "review"); err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +61,7 @@ func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 		t.Fatalf("checkpoint mismatch: %+v", req2.Checkpoint)
 	}
 
-	// If runner is lost (RunInterrupted), the automatic retry still carries ResumeFromStep and Checkpoint.
+	// A lost runner's automatic retry still carries ResumeFromStep and Checkpoint.
 	complete(t, e, req2.RunID, runnerv1.Completion{State: string(runs.Cancelled)})
 	later(e, time.Minute)
 	queueRuns(t, e)
@@ -76,7 +73,6 @@ func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 		t.Fatalf("expected interrupted retry to keep checkpoint, got %+v", req3)
 	}
 
-	// Fail req3 without checkpoint -> full Rerun starts from scratch without checkpoint.
 	complete(t, e, req3.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "boom"})
 	if _, err := e.Store.Rerun(t.Context(), job.ID, "alice", ""); err != nil {
 		t.Fatal(err)

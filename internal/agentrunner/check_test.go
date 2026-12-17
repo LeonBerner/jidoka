@@ -40,7 +40,6 @@ func TestCheckRunsOneStepThatReachesTheRepository(t *testing.T) {
 	}
 }
 
-// The check reaches the repository on its own forge's host.
 func TestCheckReachesTheRepositorysOwnHost(t *testing.T) {
 	var requests []runnerv1.RunRequest
 	executor := executorFunc(func(_ context.Context, request runnerv1.RunRequest) runner.RunResult {
@@ -57,7 +56,6 @@ func TestCheckReachesTheRepositorysOwnHost(t *testing.T) {
 	}
 }
 
-// warmExecutor is an executor that keeps warm workspaces in store.
 type warmExecutor struct {
 	executorFunc
 	store *runner.WarmStore
@@ -65,7 +63,6 @@ type warmExecutor struct {
 
 func (w warmExecutor) WarmStore() *runner.WarmStore { return w.store }
 
-// The check says how much disk the warm workspaces take, and where.
 func TestCheckReportsTheSizeOfTheWarmWorkspaces(t *testing.T) {
 	store, err := runner.OpenWarmStore(t.TempDir(), "local", nil)
 	if err != nil {

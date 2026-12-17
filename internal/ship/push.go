@@ -13,7 +13,6 @@ import (
 // on stdout to stdout, and returns what it printed on stderr.
 type Git func(ctx context.Context, stdout io.Writer, args ...string) (stderr string, err error)
 
-// PushOptions configures one push.
 type PushOptions struct {
 	Git Git
 	// Log gets git's own output, so the step log shows all of it.
@@ -21,8 +20,7 @@ type PushOptions struct {
 	// Patch is where a push that is rejected or held saves the change, so it is
 	// not lost with the workspace. Empty saves nothing.
 	Patch string
-	// Base is what the patch is made against: the base branch.
-	Base string
+	Base  string
 	// Guard checks the change first. Nil checks nothing, which only a test of
 	// the push itself does.
 	Guard *Guard
@@ -44,10 +42,9 @@ func (err *PushRejectedError) Error() string {
 	return "GitHub rejected the push: " + err.Reason
 }
 
-// Push pushes the job's branch to origin, once its guard found nothing or a
-// person allowed what it found. A push that is held or fails is an error that
-// says why, so the step and the job fail with it. It first saves the change as
-// a patch against the base branch, so the work survives the workspace.
+// A push that is held or fails is an error, so the step and the job fail with
+// it. Push first saves the change as a patch against the base branch, so the
+// work survives the workspace.
 func Push(ctx context.Context, options PushOptions) error {
 	log := options.Log
 	if log == nil {
@@ -71,8 +68,7 @@ func Push(ctx context.Context, options PushOptions) error {
 	return nil
 }
 
-// guard checks the change and holds the push when it finds something nobody
-// allowed. A change it cannot check is not pushed either.
+// A change the guard cannot check is not pushed either.
 func guard(ctx context.Context, options PushOptions, log io.Writer) error {
 	fmt.Fprintln(log, "▸ Check the change before the push")
 	findings, err := options.Guard.Findings(ctx)
@@ -179,8 +175,7 @@ func squash(ctx context.Context, git Git, base string) (string, error) {
 	return fork + ".." + commit, nil
 }
 
-// gitOutput runs git and returns what it printed, trimmed, or an error that
-// says what git said.
+// gitOutput trims what git printed.
 func gitOutput(ctx context.Context, git Git, args ...string) (string, error) {
 	var stdout strings.Builder
 	stderr, err := git(ctx, &stdout, args...)
@@ -190,8 +185,6 @@ func gitOutput(ctx context.Context, git Git, args ...string) (string, error) {
 	return strings.TrimSpace(stdout.String()), nil
 }
 
-// firstLine is the first line git printed on stderr, or err when it printed
-// nothing.
 func firstLine(stderr string, err error) string {
 	if line, _, _ := strings.Cut(strings.TrimSpace(stderr), "\n"); line != "" {
 		return line

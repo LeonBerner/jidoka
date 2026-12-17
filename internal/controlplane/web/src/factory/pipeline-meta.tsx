@@ -27,9 +27,7 @@ function MergeLine({ spec }: { spec: PipelineTrigger }) {
 
 const list = "m-0 flex list-none flex-col gap-2 p-0";
 
-// PipelineMeta is what else a pipeline's file says: the labels a runner needs,
-// the inputs a job gives it, and the pipelines a merge starts. A pipeline
-// that says none of it has no section.
+// A pipeline whose file says none of this has no section.
 export function PipelineMeta({ pipeline }: { pipeline: Pipeline }) {
   const { runsOn, onMerge } = pipeline;
   const inputs = pipelineInputs(pipeline);

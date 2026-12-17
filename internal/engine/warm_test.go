@@ -13,21 +13,16 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
-// warmHello is a runner that keeps warm workspaces.
 var warmHello = runnerv1.Hello{Harnesses: []string{"steps"}, WarmWorkspaces: true}
 
-// warmSetup is a setup whose key is one lockfile.
 const warmSetup = "run: npm ci\nkey: [package-lock.json]\n"
 
-// onMain makes files the tip of repo's default branch, main, at commit.
 func onMain(fake *forgetest.Forge, repo, commit string, files map[string]string) {
 	fake.SetAccess(repo, forge.Access{DefaultBranch: "main"})
 	fake.SetCommit(repo, commit, files)
 	fake.SetBranch(repo, "main", commit)
 }
 
-// assignOn queues a run of a new job on repo, named by name, and assigns it
-// as the runner whose hello is hello.
 func assignOn(t *testing.T, e *Engine, repo, name string, hello runnerv1.Hello) *runnerv1.RunRequest {
 	t.Helper()
 	job := newJob(t, e, jobstore.NewJob{Repo: repo, SourceKey: "warm:" + t.Name() + ":" + name})
@@ -71,7 +66,6 @@ func TestAWarmKeyChangesWithTheSetupAndItsKeyFilesAlone(t *testing.T) {
 		t.Error("a change to the setup file kept the key")
 	}
 
-	// Another project with the same files never shares a warm workspace.
 	onMain(fake, "owner/other", "c5", files)
 	if other := assignOn(t, e, "owner/other", "other", warmHello).Warm; other == nil || other.Key == edited {
 		t.Errorf("Warm of another project = %+v, want a key of its own", other)
@@ -146,9 +140,6 @@ func TestOnlyARunnerThatKeepsWarmWorkspacesGetsWarm(t *testing.T) {
 	}
 }
 
-// A warm workspace is the setup at the default branch's tip, which may hold
-// what came after an eval job's base commit, so an eval job's run goes out
-// without one.
 func TestAnEvalJobsRunGoesOutWithoutWarm(t *testing.T) {
 	e := newSnapshotEngine(t, loadSources(t, sourcesWith(quickPipeline, "rules")))
 	fake := fakeForge(e)

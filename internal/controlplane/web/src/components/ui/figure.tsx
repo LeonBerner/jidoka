@@ -10,7 +10,6 @@ const once = (load: () => Promise<Draw>) => {
 const ours = (name: keyof typeof import("@/components/hairline")) => once(() => import("@/components/hairline").then(module => module[name]));
 const library = (name: keyof typeof import("@lucasmarkes/hairline")) => once(() => import("@lucasmarkes/hairline").then(module => module[name]));
 
-// figures maps each moment that gets a figure to the drawing that means it.
 // docs/design-system.md lists the same mapping and says why.
 const figures = {
   "needs-you": { load: ours("andon"), label: "A signal tower with every lamp dark" },
@@ -27,18 +26,16 @@ export type FigureName = keyof typeof figures;
 
 export const figureNames = Object.keys(figures) as FigureName[];
 
-// grounds names what a figure can sit on. Its plate must be that colour, or
-// the plate shows as a patch: an EmptyState sits on a surface, sign-in on the
-// page itself.
+// A figure's plate must be the colour of what it sits on, or the plate shows as
+// a patch: an EmptyState sits on a surface, sign-in on the page itself.
 const grounds: Record<"surface" | "body", string> = {
   surface: "",
   body: "[&_[data-hairline]]:[--hairline-plate:var(--color-background-body)]",
 };
 
-// Figure draws the Hairline figure for name, answering the pointer only
-// faintly. readOut adds the line under it that says what is under the
-// pointer, or "rest". Until its chunk arrives it holds its box, so nothing
-// moves when it draws. styles.css maps its colours to the tokens.
+// readOut adds the line under the figure that says what is under the pointer,
+// or "rest". Until its chunk arrives the figure holds its box, so nothing moves
+// when it draws. styles.css maps its colours to the tokens.
 export function Figure({ name, ground = "surface", readOut = false, className }: { name: FigureName; ground?: keyof typeof grounds; readOut?: boolean; className?: string }) {
   return <div data-slot="figure" data-ground={ground} className={cn("flex w-full flex-col gap-2", grounds[ground], className)}>
     <FigureBoundary>

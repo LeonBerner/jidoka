@@ -21,23 +21,19 @@ type JobFacts struct {
 	Repo     string
 	PRURL    string
 	MergedAt time.Time
-	// Replies are the replies people left in the job's log.
-	Replies []Note
+	Replies  []Note
 	// Runs are the job's runs, oldest first, without its merge gate runs,
 	// which judge a change and make none.
-	Runs []Run
-	// StewardRuns counts the fix runs PR Steward queued.
+	Runs        []Run
 	StewardRuns int
 }
 
-// Note is one reply in a job's log.
 type Note struct {
 	Author string
 	Body   string
 	At     time.Time
 }
 
-// Run is one of a job's runs.
 type Run struct {
 	QueuedAt time.Time
 	// Failed names the step a failed run failed at, with its error.
@@ -107,8 +103,7 @@ func Corrections(job JobFacts, comments []forge.ReviewComment, commits []forge.C
 	return found
 }
 
-// struggled says what the job's runs went through, or nothing when they went
-// through nothing worth saying.
+// struggled is empty when the job's runs went through nothing worth saying.
 func struggled(job JobFacts) string {
 	var lines []string
 	for _, run := range job.Runs {

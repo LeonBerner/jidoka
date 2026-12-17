@@ -15,12 +15,9 @@ import (
 // whose diff would pass the cap is named without it.
 const maxFactoryDiffBytes = 1 << 20
 
-// errSplitRoles refuses what a process of one role cannot do for the whole
-// control plane: each process loaded the factory itself (ADR 0016).
+// Each process loaded the factory itself (ADR 0016).
 var errSplitRoles = errors.New("the control plane runs as processes of separate roles, so a reload would reach only the one that answers: restart them to apply config.yaml and the factory")
 
-// GetFactoryChanges compares the factory directory, the candidate factory,
-// with the factory this process runs.
 func (a pipelineAPI) GetFactoryChanges(context.Context, *connect.Request[jidokav1.GetFactoryChangesRequest]) (*connect.Response[jidokav1.GetFactoryChangesResponse], error) {
 	st := a.server.state()
 	if st.config.Path() == "" {
@@ -54,8 +51,8 @@ func (a pipelineAPI) GetFactoryChanges(context.Context, *connect.Request[jidokav
 	return connect.NewResponse(response), nil
 }
 
-// factoryFileChanges lists each file that differs between live and candidate,
-// by path, with its diff while the diffs fit maxFactoryDiffBytes.
+// The files are in order of path, each with its diff while the diffs fit
+// maxFactoryDiffBytes.
 func factoryFileChanges(live, candidate map[string]string) []*jidokav1.FactoryFileChange {
 	var changes []*jidokav1.FactoryFileChange
 	left := maxFactoryDiffBytes

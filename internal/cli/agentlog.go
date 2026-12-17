@@ -10,8 +10,8 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// newAgentLogCommand runs an agent inside a step so its progress shows while
-// it works: jidoka agent-log -- claude --print --output-format stream-json.
+// jidoka agent-log wraps an agent a step runs, so its progress shows while it
+// works, such as jidoka agent-log -- claude --print --output-format stream-json.
 func newAgentLogCommand(options *commandOptions) *cobra.Command {
 	return &cobra.Command{
 		Use:   "agent-log -- <command> [args...]",

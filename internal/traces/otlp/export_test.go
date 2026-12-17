@@ -18,7 +18,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/traces"
 )
 
-// receiver is a collector that records what it is sent.
 type receiver struct {
 	*httptest.Server
 	mu       sync.Mutex
@@ -154,8 +153,6 @@ func TestAnUnreachableCollectorsErrorHidesItsAddress(t *testing.T) {
 	}
 }
 
-// A collector that refuses spans for good is not asked again, but one that is busy, slow or
-// down is.
 func TestACollectorsRefusalIsPermanentOnlyWhenAnotherTryCannotHelp(t *testing.T) {
 	for status, permanent := range map[int]bool{
 		http.StatusBadRequest: true, http.StatusUnauthorized: true, http.StatusRequestEntityTooLarge: true,
@@ -175,7 +172,6 @@ func TestACollectorsRefusalIsPermanentOnlyWhenAnotherTryCannotHelp(t *testing.T)
 	}
 }
 
-// Spans that cannot be encoded never will be, whatever the collector says.
 func TestSpansThatCannotBeEncodedArePermanent(t *testing.T) {
 	collector := newReceiver(t)
 	exporter, err := New(collector.URL, "dev")
@@ -189,7 +185,6 @@ func TestSpansThatCannotBeEncodedArePermanent(t *testing.T) {
 	}
 }
 
-// A collector's redirect is an answer, not a place to send the API key to.
 func TestARedirectIsNotFollowed(t *testing.T) {
 	elsewhere := newReceiver(t)
 	collector := httptest.NewServer(http.RedirectHandler(elsewhere.URL, http.StatusTemporaryRedirect))
@@ -208,8 +203,6 @@ func TestARedirectIsNotFollowed(t *testing.T) {
 	}
 }
 
-// A header that is not key=value is named by where it is, never by what it says, which can
-// be a token.
 func TestAMalformedHeaderIsNamedByPositionOnly(t *testing.T) {
 	t.Setenv("OTEL_EXPORTER_OTLP_HEADERS", "x-api-key=fine,sekrit-token-with-no-equals-sign")
 	_, err := New("http://localhost:4318", "dev")

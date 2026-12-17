@@ -14,7 +14,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
-// GateFile is the file the merge-gate step writes in the control directory.
 const GateFile = "merge-gate.json"
 
 const (
@@ -22,21 +21,17 @@ const (
 	maxGateReasonRunes = 2000
 )
 
-// Decisions the merge gate can return.
 const (
 	GateApprove     = "approve"
 	GateHumanReview = "human_review"
 )
 
-// Risk levels the merge gate can return.
 const (
 	RiskLow    = "low"
 	RiskMedium = "medium"
 	RiskHigh   = "high"
 )
 
-// Gate is the structured judgment written by the merge-gate agent (and
-// optionally overridden by the deterministic tripwire).
 type Gate struct {
 	Decision string `json:"decision"`
 	Risk     string `json:"risk"`
@@ -44,10 +39,8 @@ type Gate struct {
 	Tripwire bool   `json:"tripwire,omitempty"`
 }
 
-// ErrNoGate means the control directory has no merge-gate.json.
 var ErrNoGate = errors.New("the merge-gate step wrote no merge-gate.json")
 
-// ReadGate reads and strictly validates merge-gate.json in the control directory.
 func ReadGate(control string) (Gate, error) {
 	var gate Gate
 	body, err := os.ReadFile(filepath.Join(control, GateFile))
@@ -122,8 +115,6 @@ func shortSHA(head string) string {
 	return head
 }
 
-// FormatGateComment formats a concise Markdown judgment comment for the pull
-// request explaining whether Jidoka will auto-merge it or hold it for a person.
 func FormatGateComment(gate Gate, head string, willAutoMerge bool, hold string) string {
 	shortHead := shortSHA(head)
 	heading := gateHeadingHumanReview
@@ -211,8 +202,8 @@ func postedBody(body string) string {
 	return strings.TrimSpace(forge.Mark(strings.ReplaceAll(strings.TrimSpace(body), "\r\n", "\n")))
 }
 
-// GateLabel returns the label name, hex color (without #), and short
-// description for a merge-gate outcome so teams can count gate results weekly.
+// GateLabel names the outcome so teams can count gate results weekly. color is
+// hex, without #.
 func GateLabel(gate Gate, willAutoMerge bool, autoMergeEnabled bool) (name, color, description string) {
 	switch {
 	case gate.Tripwire:
@@ -226,8 +217,6 @@ func GateLabel(gate Gate, willAutoMerge bool, autoMergeEnabled bool) (name, colo
 	}
 }
 
-// isGateLabel reports whether name is one of Jidoka's merge-gate outcome
-// labels managed on pull requests.
 func isGateLabel(name string) bool {
 	switch name {
 	case "merge-gate:auto-merge", "merge-gate:human-review", "merge-gate:tripwire", "merge-gate:observe":

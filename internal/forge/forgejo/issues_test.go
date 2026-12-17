@@ -34,7 +34,6 @@ type tracking struct {
 	start   time.Time
 }
 
-// userID is the ID the fake Forgejo gives the account with login.
 func userID(login string) string { return strconv.FormatInt(fakeforgejo.UserID(login), 10) }
 
 func newTracking(t *testing.T) *tracking {
@@ -53,12 +52,10 @@ func newTracking(t *testing.T) *tracking {
 	return &tracking{server: server, app: app, tracker: tracker, log: log, start: time.Now().UTC()}
 }
 
-// at is seconds after the test started.
 func (p *tracking) at(seconds int) time.Time {
 	return p.start.Add(time.Duration(seconds) * time.Second)
 }
 
-// labelled opens an issue and has login put the trigger label on it.
 func (p *tracking) labelled(title, login string, seconds int) (*fakeforgejo.Issue, string) {
 	issue := &fakeforgejo.Issue{Title: title, Body: "Details for " + title, UpdatedAt: p.at(seconds)}
 	number := p.server.AddIssue(p.app, issue)
@@ -66,8 +63,8 @@ func (p *tracking) labelled(title, login string, seconds int) (*fakeforgejo.Issu
 	return issue, watched + "#" + strconv.Itoa(number)
 }
 
-// actors reads who gave each issue updated after the start to Jidoka, by
-// title, and who put each of its labels on.
+// actors gives, by issue title, who gave the issue to Jidoka and who put each of
+// its labels on.
 func (p *tracking) actors(t *testing.T) map[string]string {
 	t.Helper()
 	assignments, err := p.tracker.Assignments(t.Context(), p.start)
@@ -91,10 +88,8 @@ func (p *tracking) read(issue *fakeforgejo.Issue) (labels []string, closed bool,
 	return labels, closed, comments, assignees
 }
 
-// Who gave an issue to Jidoka, and who put each label on, is read from the
-// issue's timeline by account ID: a label event's body says whether the
-// label went on, the last event wins, and an account Forgejo no longer has is
-// no one.
+// A label event's body says whether the label went on, the last event wins, and
+// an account Forgejo no longer has is no one.
 func TestForgejoIssuesReadWhoLabelledAnIssue(t *testing.T) {
 	p := newTracking(t)
 	given, reference := p.labelled("Fix the toasts", "Alice", 1)
@@ -163,8 +158,7 @@ func TestForgejoIssuesIgnoreALabelRenamedAfterItWentOn(t *testing.T) {
 }
 
 // A Forgejo whose MAX_RESPONSE_ITEMS is below Jidoka's page size answers with
-// short pages. Who labelled an issue last still comes from its whole
-// timeline, and a timeline longer than Jidoka reads fails closed.
+// short pages. A timeline longer than Jidoka reads fails closed.
 func TestForgejoIssuesReadTheWholeTimelineInShortPages(t *testing.T) {
 	p := newTracking(t)
 	p.server.Update(func() { p.server.MaxResponseItems = 1 })
@@ -186,10 +180,6 @@ func TestForgejoIssuesReadTheWholeTimelineInShortPages(t *testing.T) {
 	}
 }
 
-// What a job does to its issue lands on Forgejo: the start opens it, labels
-// it, assigns the bot next to its assignees and says so; a person's reply
-// reads as a reply and Jidoka's own comments do not; a failure takes the
-// in-progress label off; the merge takes both labels off and closes it.
 func TestForgejoIssuesFollowAJob(t *testing.T) {
 	p := newTracking(t)
 	issue, reference := p.labelled("Ship it", "alice", 1)

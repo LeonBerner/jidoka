@@ -29,7 +29,6 @@ func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// No checkpoint before any run fails.
 	if _, _, err := store.LatestCheckpoint(t.Context(), job.ID); !errors.Is(err, jobs.ErrNoCheckpoint) {
 		t.Fatalf("LatestCheckpoint = %v, want jobs.ErrNoCheckpoint", err)
 	}
@@ -82,7 +81,6 @@ func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
 		t.Fatalf("gotCP = %+v, want %+v", gotCP, wantCP)
 	}
 
-	// Resume from review.
 	resumedJob, err := store.RerunFromStep(t.Context(), job.ID, "alice", "", "review")
 	if err != nil {
 		t.Fatal(err)
@@ -90,7 +88,6 @@ func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
 	if resumedJob.State != jobs.Working {
 		t.Fatalf("resumedJob.State = %q", resumedJob.State)
 	}
-	// Cannot rerun while working.
 	if _, err := store.RerunFromStep(t.Context(), job.ID, "alice", "", "review"); !errors.Is(err, jobs.ErrStillWorking) {
 		t.Fatalf("expected jobs.ErrStillWorking, got %v", err)
 	}
@@ -107,7 +104,6 @@ func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
 		t.Fatalf("claim2 = %+v, err = %v", claim2, err)
 	}
 
-	// Succeed run2; afterwards LatestCheckpoint returns jobs.ErrNoCheckpoint because the latest run succeeded.
 	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{
 		RunID:  run2.ID,
 		Status: runs.Succeeded,
@@ -122,7 +118,6 @@ func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
 		t.Fatalf("expected jobs.ErrNoCheckpoint on RerunFromStep after succeeded run, got %v", err)
 	}
 
-	// Full Rerun clears resume state and queues a fresh run.
 	if _, err := store.Rerun(t.Context(), job.ID, "alice", ""); err != nil {
 		t.Fatal(err)
 	}
@@ -191,7 +186,6 @@ func TestResumedRunWithAReplyMidRunClearsCheckpointFields(t *testing.T) {
 	store := openStore(t)
 	job, _, run2 := setupResumedRun(t, store, "api:resume-mid-input")
 
-	// A person replies while the resumed run is in progress.
 	if _, err := store.Reply(t.Context(), job.ID, "bob", "", []jobs.Comment{{Body: "Please also update docs."}}); err != nil {
 		t.Fatalf("Reply: %v", err)
 	}

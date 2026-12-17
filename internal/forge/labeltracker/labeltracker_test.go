@@ -23,10 +23,8 @@ const (
 
 var start = time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 
-// at is seconds after start.
 func at(seconds int) time.Time { return start.Add(time.Duration(seconds) * time.Second) }
 
-// memIssue is one issue on the in-memory host.
 type memIssue struct {
 	Issue
 	events   []LabelEvent
@@ -37,8 +35,8 @@ type memIssue struct {
 	long bool
 }
 
-// memHost is a host's issues in memory. A label's key is its name in lower
-// case, unless renamed holds the key it had under another name.
+// A label's key is its name in lower case, unless renamed holds the key it had
+// under another name.
 type memHost struct {
 	issues map[string]*memIssue
 	// namedAt is when each label took its name, by key.
@@ -69,7 +67,6 @@ func (h *memHost) find(repo forge.RepoRef, number int) (*memIssue, error) {
 	return issue, nil
 }
 
-// add opens an issue on repository name, updated at updated.
 func (h *memHost) add(name string, number int, title string, updated time.Time) *memIssue {
 	ref, err := forge.ParseRepo(name)
 	if err != nil {
@@ -81,7 +78,6 @@ func (h *memHost) add(name string, number int, title string, updated time.Time) 
 	return issue
 }
 
-// label has by put a label on the issue, or take it off.
 func (h *memHost) label(issue *memIssue, by, name string, on bool, when time.Time) {
 	key := strings.ToLower(name)
 	issue.Labels = slices.DeleteFunc(issue.Labels, func(each Label) bool { return each.Key == key })
@@ -91,7 +87,6 @@ func (h *memHost) label(issue *memIssue, by, name string, on bool, when time.Tim
 	issue.events = append(issue.events, LabelEvent{Key: key, On: on, By: trackerport.User{ID: by}, At: when})
 }
 
-// comment has author comment on the issue.
 func (h *memHost) comment(issue *memIssue, author, body string, when time.Time) {
 	issue.comments = append(issue.comments, Comment{ID: strconv.Itoa(100 + len(issue.comments)), IssueURL: issue.URL, Author: trackerport.User{ID: author}, Body: body, CreatedAt: when})
 }
@@ -330,9 +325,6 @@ func TestAssignmentsSayWhoLastPutEachLabelOn(t *testing.T) {
 	}
 }
 
-// Start reopens the issue, puts Jidoka's labels on, assigns Jidoka next to
-// its assignees, moves its status and says Jidoka is on it. A rerun's start
-// claims it no second time.
 func TestStartTakesTheIssue(t *testing.T) {
 	host := newMemHost()
 	host.statuses = true
@@ -394,9 +386,6 @@ func TestStartLogsOnceWhatTheHostDoesNotTake(t *testing.T) {
 	}
 }
 
-// The milestones after the start: a pull request moves the issue to In
-// review, a job that ends with none or fails hands it back with the trigger
-// label kept, and a merge takes Jidoka's labels off and closes it as done.
 func TestMilestonesMoveTheIssue(t *testing.T) {
 	host := newMemHost()
 	host.statuses = true
@@ -510,9 +499,6 @@ func TestStatesReadTheTriggerLabelAndWhetherTheIssueIsOpen(t *testing.T) {
 	}
 }
 
-// A tracker on github.com names no scope, as a reference there names no
-// host; one elsewhere is scoped to its host. A repository on another host is
-// refused, and an unrouted issue is told how to connect its repository.
 func TestTheServerScopesTheTracker(t *testing.T) {
 	github, err := New(newMemHost(), Options{Name: "github", Server: forge.GitHubHost, Repositories: []string{"owner/app"}})
 	if err != nil || github.Scope() != "" {

@@ -20,14 +20,12 @@ import (
 	"github.com/LeonBerner/jidoka/internal/sources"
 )
 
-// maxEvalRequestBytes caps a StartEval request, which carries a whole factory.
-// A run carries agents/, prompts/ and scripts/ up to 4 MiB together, so the
-// whole factory gets twice that.
+// A run carries agents/, prompts/ and scripts/ up to 4 MiB together, so a
+// StartEval request, which carries a whole factory, gets twice that.
 const maxEvalRequestBytes = 8 << 20
 
-// evalAPI serves jidoka.v1.EvalService. role is the part of the control plane
-// the process runs: only one that runs all of it tries its own factory
-// directory, as only it can reload one.
+// role is the part of the control plane the process runs: only one that runs
+// all of it tries its own factory directory, as only it can reload one.
 type evalAPI struct {
 	server *Server
 	role   Role
@@ -81,9 +79,8 @@ func (a evalAPI) StartEval(ctx context.Context, request *connect.Request[jidokav
 	return connect.NewResponse(response), nil
 }
 
-// candidateOnDisk reads the candidate factory from the control plane's factory
-// directory: its files as they are on disk now, which differ from the loaded
-// factory's by the changes not yet reloaded.
+// The files on disk differ from the loaded factory's by the changes not yet
+// reloaded.
 func (a evalAPI) candidateOnDisk(request *jidokav1.StartEvalRequest) (map[string]string, error) {
 	if len(request.FactoryFiles) > 0 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("send factory_files or set candidate_on_disk, not both"))
@@ -151,7 +148,6 @@ func (a evalAPI) ListEvals(ctx context.Context, _ *connect.Request[jidokav1.List
 	return connect.NewResponse(response), nil
 }
 
-// maxComparedEvals caps the evals one comparison reads.
 const maxComparedEvals = 20
 
 func (a evalAPI) CompareEvals(ctx context.Context, request *connect.Request[jidokav1.CompareEvalsRequest]) (*connect.Response[jidokav1.CompareEvalsResponse], error) {
@@ -194,7 +190,6 @@ func (a evalAPI) CompareEvals(ctx context.Context, request *connect.Request[jido
 	return connect.NewResponse(response), nil
 }
 
-// evalHoldouts and evalJudges name the insights values in the API's words.
 var (
 	evalHoldouts = map[insights.Holdout]jidokav1.EvalHoldout{
 		insights.HoldoutNone:   jidokav1.EvalHoldout_EVAL_HOLDOUT_UNSPECIFIED,

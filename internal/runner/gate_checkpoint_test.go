@@ -70,7 +70,6 @@ printf '# Feature Spec\n\nBuild the widget.\n' > "$JIDOKA_DIR/spec.md"
 		t.Fatalf("stages = %+v", res1.Stages)
 	}
 
-	// Resume on a brand new workspace from implement (the step after the gate).
 	req2 := stepsRequest(
 		runnerv1.Step{Name: "checkout", Run: checkoutScript(bare)},
 		runnerv1.Step{Name: "spec", Run: `echo "spec must be skipped on resume" >&2; exit 99`},
@@ -108,12 +107,10 @@ printf 'Implemented after approval.\n' > "$JIDOKA_DIR/result.md"
 func TestGateCheckpointPinsBaseSHAWhenOriginAdvancesAndShallowCloned(t *testing.T) {
 	bare := initBareRemote(t)
 
-	// Record the initial base commit on bare origin/main.
 	probe := t.TempDir()
 	runTestGit(t, probe, "clone", "--quiet", bare, ".")
 	initialBaseSHA := runTestGit(t, probe, "rev-parse", "HEAD")
 
-	// Run 1: modify README.md in a commit and pause at gate.
 	req1 := stepsRequest(
 		runnerv1.Step{Name: "checkout", Run: checkoutScript(bare)},
 		runnerv1.Step{Name: "spec", Run: `
@@ -214,7 +211,6 @@ printf 'Deployed multi-gate cleanly.\n' > "$JIDOKA_DIR/result.md"
 		}
 	}
 
-	// Run 1: pause at the first gate.
 	res1, _ := run(t, stepsRequest(steps(false, false)...))
 	if res1.State != StateWaiting || res1.GateStep != "approve-spec" || res1.Checkpoint == nil {
 		t.Fatalf("res1 = %+v", res1)

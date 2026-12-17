@@ -21,7 +21,7 @@ const (
 	defaultRunnerToken = StateDir + "/runner.token"
 )
 
-// goos is the host's operating system. Tests replace it.
+// Tests replace goos.
 var goos = runtime.GOOS
 
 // sandboxes names the sandbox that confines a local runner's steps on each
@@ -33,8 +33,7 @@ var (
 	runnerLabelPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
 )
 
-// NormalizeLabels trims, lowercases, validates, deduplicates, and sorts runner
-// or runs_on labels. Empty input returns nil.
+// NormalizeLabels returns nil for empty input.
 func NormalizeLabels(labels []string) ([]string, error) {
 	if len(labels) == 0 {
 		return nil, nil
@@ -56,7 +55,6 @@ func NormalizeLabels(labels []string) ([]string, error) {
 	return normalized, nil
 }
 
-// Runner is the configuration of one machine or cluster that runs steps.
 type Runner struct {
 	Kubernetes *Kubernetes `yaml:"kubernetes"`
 	Docker     *Docker     `yaml:"docker"`
@@ -77,8 +75,7 @@ type Runner struct {
 	ACP []string `yaml:"acp"`
 	// Sandbox confines every step of a local runner to its own run.
 	Sandbox Sandbox `yaml:"sandbox"`
-	// Login lets steps use the logins on this machine. See Login.
-	Login Login `yaml:"login"`
+	Login   Login   `yaml:"login"`
 	// WarmWorkspaces keeps each project's warm workspace, in the data
 	// directory, as an image for a cluster or as an E2B snapshot, so its runs
 	// start from a copy. It is off by default for the storage it takes.
@@ -135,9 +132,8 @@ func (l *Login) UnmarshalYAML(node *yaml.Node) error {
 // on macOS and bubblewrap on Linux, which lets it read the system and write
 // only its own run.
 type Sandbox struct {
-	Enabled bool `yaml:"enabled"`
-	// Read lists extra paths steps may read.
-	Read []string `yaml:"read"`
+	Enabled bool     `yaml:"enabled"`
+	Read    []string `yaml:"read"`
 	// Write lists extra paths steps may read and write.
 	Write []string `yaml:"write"`
 }
@@ -162,10 +158,8 @@ func LoadRunner(path string) (Runner, error) {
 	return applyRunnerDefaults(runner)
 }
 
-// Token reads the bearer token this runner presents to the control plane.
 func (r Runner) Token() (string, error) { return readToken(r.TokenFile) }
 
-// Kind says where this runner's runs happen, and what confines them.
 func (r Runner) Kind() string {
 	switch {
 	case r.Kubernetes != nil:
@@ -207,9 +201,6 @@ func (r Runner) Local() bool { return r.Kubernetes == nil && r.Docker == nil && 
 // Harnesses lists what this runner runs: a pipeline's steps.
 func (r Runner) Harnesses() []string { return []string{"steps"} }
 
-// EffectiveEnv returns the deduplicated list of environment variable names
-// forwarded from the runner host to steps, combining top-level env and
-// docker.env when configured.
 func (r Runner) EffectiveEnv() []string {
 	if r.Docker == nil || len(r.Docker.Env) == 0 {
 		return append([]string(nil), r.Env...)
@@ -347,8 +338,6 @@ func applyRunnerDefaults(runner Runner) (Runner, error) {
 	return runner, nil
 }
 
-// cleanLoginCopy checks that every path stays below the user's home and
-// returns them cleaned, without repeats.
 func cleanLoginCopy(paths []string) ([]string, error) {
 	var cleaned []string
 	for _, path := range paths {

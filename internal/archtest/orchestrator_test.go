@@ -104,8 +104,6 @@ type storeCall struct {
 	method   string
 }
 
-// storeCommands type-checks a package's non-test files and returns each call of
-// a command on *jobstore.Store.
 func storeCommands(t *testing.T, fileSet *token.FileSet, imports types.Importer, listed listedPackage) []storeCall {
 	t.Helper()
 	var files []*ast.File

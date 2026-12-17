@@ -47,9 +47,6 @@ func (s *system) pullRequest(t *testing.T, id string) *jidokav1.PullRequest {
 	return s.job(t, id).PullRequest
 }
 
-// A job on a Forgejo repository goes the whole way: the step clones from
-// Forgejo, pushes, opens the pull request with jidoka pr open, and the control
-// plane waits for its pending check to pass and merges the head it saw.
 func TestRunOnForgejoMergesItsPullRequest(t *testing.T) {
 	s, server, app := startWithForgejo(t)
 	server.Update(func() { app.Statuses[""] = []fakeforgejo.Status{{Context: "ci / test", State: "pending"}} })
@@ -79,7 +76,6 @@ func TestRunOnForgejoMergesItsPullRequest(t *testing.T) {
 		if !pull.Merged || pull.MergedHead != head || pull.MergeStyle != "merge" {
 			t.Fatalf("pull = %+v, want merged at %s", pull, head)
 		}
-		// jidoka merge posted the merge gate's verdict on the pull request.
 		if len(pull.Comments) == 0 || !strings.Contains(strings.Join(pull.Comments, "\n"), "Low-risk change covered by tests.") {
 			t.Fatalf("comments = %q", pull.Comments)
 		}
@@ -104,7 +100,6 @@ func TestRunOnForgejoMergesItsPullRequest(t *testing.T) {
 	}
 }
 
-// One control plane with both forges sends each job to its own.
 func TestEachRepositoryReachesItsOwnForge(t *testing.T) {
 	s, server, app := startWithForgejo(t)
 	server.Update(func() { app.Statuses[""] = []fakeforgejo.Status{{Context: "ci / test", State: "success"}} })
@@ -134,9 +129,6 @@ func TestEachRepositoryReachesItsOwnForge(t *testing.T) {
 	})
 }
 
-// A labelled Forgejo issue goes the whole way: the label of someone who may write
-// starts the job, its pull request merges, and the issue links the pull
-// request and closes.
 func TestLabelledForgejoIssueEndsClosedWithItsPullRequestLinked(t *testing.T) {
 	server := fakeforgejo.New(t, forgejoToken, fakeforgejo.User{Login: "jidoka", Email: "jidoka@forgejo.test"})
 	app := server.AddRepo("owner", "app")

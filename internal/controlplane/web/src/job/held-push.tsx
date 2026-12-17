@@ -11,16 +11,15 @@ import { cn } from "@/lib/utils";
 import { errorText, useWrite } from "../query";
 import { sentence } from "../settings";
 
-// Findings lists what the push guard found in a change. It never holds a
-// secret's value, only where one is.
+// A finding never holds a secret's value, only where one is.
 export function Findings({ push, className }: { push: HeldPush; className?: string }) {
   return <ul data-push-findings className={cn("flex max-w-(--size-prose) list-disc flex-col gap-1 pl-5 text-pretty [overflow-wrap:anywhere] text-text-primary", className)}>
     {push.findings.map((finding, index) => <li key={index}>{finding}</li>)}
   </ul>;
 }
 
-// AllowPushDialog asks before a held push goes through. It shows every finding,
-// so nobody allows a push without seeing what was held.
+// The dialog shows every finding, so nobody allows a push without seeing what
+// was held.
 function AllowPushDialog({ job, push, onAllowed }: { job: Job; push: HeldPush; onAllowed: () => void }) {
   const rerun = useWrite(JobService.method.rerunJob);
   const failure = errorText(rerun.error);
@@ -53,9 +52,8 @@ function AllowPushDialog({ job, push, onAllowed }: { job: Job; push: HeldPush; o
   </DialogContent>;
 }
 
-// AllowPushButton runs a job again from the step whose push was held and lets
-// the push through, after AllowPushDialog. Home's row and the job page's panel
-// both allow a push through it.
+// AllowPushButton runs the job again from the step whose push was held and lets
+// the push through.
 export function AllowPushButton({ job, push, primary = false }: { job: Job; push: HeldPush; primary?: boolean }) {
   const [open, setOpen] = useState(false);
   return <Dialog open={open} onOpenChange={setOpen}>
@@ -68,9 +66,7 @@ export function AllowPushButton({ job, push, primary = false }: { job: Job; push
   </Dialog>;
 }
 
-// HeldPushPanel is a push that waits for a person, first on the page: what the
-// push guard found, and Allow this push, when canAllow says the person may run
-// jobs and the run's workspace was saved.
+// canAllow says the person may run jobs and the run's workspace was saved.
 export function HeldPushPanel({ job, push, canAllow }: { job: Job; push: HeldPush; canAllow: boolean }) {
   return <section data-push-held aria-labelledby="push-held" className="min-w-0 rounded-container border border-(--status-attention) bg-background-surface shadow-(--shadow-low)">
     <header className="flex min-h-(--size-row-default) flex-wrap items-center gap-2 border-b border-border-subtle bg-(--status-attention-tint) px-4 py-2">

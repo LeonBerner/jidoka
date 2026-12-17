@@ -17,7 +17,6 @@ func runCheckoutScript(t *testing.T, failCount int, leaveGarbage bool, env ...st
 	stateFile := filepath.Join(binDir, "attempts")
 	branchFile := filepath.Join(binDir, "branch")
 
-	// Fake jidoka checkout that fails failCount times before succeeding.
 	garbageLine := ""
 	if leaveGarbage {
 		garbageLine = "mkdir -p .git && echo partial > .git/HEAD\n"

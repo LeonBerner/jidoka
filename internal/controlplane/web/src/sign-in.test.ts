@@ -28,7 +28,6 @@ test("GitHub OAuth mode hides token input and prepares fragment invites", async 
   const api = mockApi().on(c.IdentityService.method.prepareInvite, () => ({ role: c.UserRole.MEMBER, targetHint: "github:alice", startUrl: "/auth/github/start" }));
   await showSignIn("#/invite#minv_secret123", githubOnly);
 
-  // Fragment secret was cleared from URL and sent to the API.
   expect(api.calls(c.IdentityService.method.prepareInvite).map(call => call.request.token)).toStrictEqual(["minv_secret123"]);
   expect(window.location.hash).toBe("#/sign-in");
   expect(document.querySelector("#token"), "token input hidden when token sign-in is off").toBe(null);
@@ -101,8 +100,6 @@ test("App passes boot sign-in status fetch errors to SignIn and recovers on retr
   expect(document.querySelector('[data-sign-in] [role="alert"]'), "boot error clears after successful retry").toBe(null);
 });
 
-// The redesign (#28): the first screen a new person sees says what Jidoka is,
-// and every way it can fail says what to do next.
 test("SignIn carries the identity: the mark, what Jidoka is, the padlock on the page and the way in", async () => {
   await showSignIn("#/sign-in", githubAndToken);
   const main = query("main[data-sign-in]");

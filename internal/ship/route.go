@@ -17,8 +17,6 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// RouteFile is the file an agent writes in the control directory to say how
-// it did its step.
 const RouteFile = "route.json"
 
 const (
@@ -66,24 +64,17 @@ var (
 
 // Route is what an agent wrote about how it did its step.
 type Route struct {
-	// Playbook is the playbook it followed.
 	Playbook Playbook `json:"playbook"`
-	// Reason says why that playbook fit the job.
-	Reason string `json:"reason"`
+	Reason   string   `json:"reason"`
 	// Principles are the principles that changed a decision.
 	Principles []Principle `json:"principles"`
 	// Checks are the commands it ran to check the work.
-	Checks []string `json:"checks"`
-	// Screens are the screens it changed, with the screenshots it took of
-	// them, which the pull request shows.
+	Checks  []string `json:"checks"`
 	Screens []Screen `json:"screens"`
 }
 
-// ErrNoRoute means the control directory has no route.json.
 var ErrNoRoute = errors.New("the agent wrote no route.json")
 
-// ReadRoute reads and strictly validates route.json in the control directory,
-// as ParseRoute does.
 func ReadRoute(control string) (Route, error) {
 	body, err := os.ReadFile(filepath.Join(control, RouteFile))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -100,8 +91,7 @@ func ReadRoute(control string) (Route, error) {
 	return ParseRoute(body)
 }
 
-// ParseRoute strictly validates the body of a route.json. Whitespace in the
-// reason and in each check collapses to single spaces.
+// Whitespace in the reason and in each check collapses to single spaces.
 func ParseRoute(body []byte) (Route, error) {
 	if len(body) > runnerv1.MaxControlFileBytes {
 		return Route{}, fmt.Errorf("route.json is larger than %d KiB", runnerv1.MaxControlFileBytes>>10)
@@ -163,10 +153,9 @@ func checkRoute(route Route) error {
 	return checkScreens(route.Screens)
 }
 
-// AddRoute ends a pull request's body with a Route section: the route in the
-// control directory, or why its route.json is not valid. With no control
-// directory or no route.json, the body stays as it is. The route never stops
-// a pull request from opening.
+// AddRoute ends body with the route, or with why route.json is not valid, since
+// the route never stops a pull request from opening. With no control directory
+// or no route.json, the body stays as it is.
 func AddRoute(body, control string) string {
 	if control == "" {
 		return body
@@ -184,9 +173,7 @@ func AddRoute(body, control string) string {
 	return appendSection(body, section)
 }
 
-// ReportRoute is what a run reports of the route.json body its agent left:
-// the route, with the title of its playbook and of each principle, or why the
-// file is not valid. The screens stay in the pull request.
+// ReportRoute leaves out the screens, which stay in the pull request.
 func ReportRoute(body []byte) runnerv1.Route {
 	route, err := ParseRoute(body)
 	if err != nil {
@@ -204,8 +191,6 @@ func ReportRoute(body []byte) runnerv1.Route {
 	return report
 }
 
-// appendSection ends body with section, after a blank line when body holds
-// anything.
 func appendSection(body, section string) string {
 	if body = strings.TrimRightFunc(body, unicode.IsSpace); body != "" {
 		body += "\n\n"
@@ -254,12 +239,10 @@ func codeSpan(text string) string {
 	return fence + text + fence
 }
 
-// oneLine collapses each run of whitespace in text to one space and trims it.
 func oneLine(text string) string {
 	return strings.Join(strings.Fields(text), " ")
 }
 
-// clip cuts text to at most n runes, and ends a cut text with an ellipsis.
 func clip(text string, n int) string {
 	if utf8.RuneCountInString(text) <= n {
 		return text

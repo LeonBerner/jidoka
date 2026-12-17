@@ -55,7 +55,6 @@ type jsonRPCError struct {
 	Message string `json:"message"`
 }
 
-// mcpListedTool is a tool as tools/list sends it.
 type mcpListedTool struct {
 	Name        string             `json:"name"`
 	Description string             `json:"description"`
@@ -244,10 +243,8 @@ func (s *Server) dispatchMCPRequest(api http.Handler, r *http.Request, request j
 	}
 }
 
-// callMCPTool runs the Connect procedure a tool is generated from, as the
-// caller of r, and returns the response as the tool's text. A failure of any
-// kind is a tool error that says what it was, so the caller can read it and try
-// again.
+// The response is the tool's text. A failure of any kind is a tool error that
+// says what it was, so the caller can read it and try again.
 func callMCPTool(api http.Handler, r *http.Request, tool jidokav1mcp.Tool, arguments json.RawMessage) mcpCallResult {
 	method, err := procedureMethod(tool.Procedure)
 	if err != nil {
@@ -303,8 +300,7 @@ func callMCPTool(api http.Handler, r *http.Request, tool jidokav1mcp.Tool, argum
 	return mcpCallResult{Content: []mcpContent{{Type: "text", Text: text.String()}}}
 }
 
-// procedureMethod is the method a procedure such as /jidoka.v1.JobService/GetJob
-// names.
+// procedure is a path such as /jidoka.v1.JobService/GetJob.
 func procedureMethod(procedure string) (protoreflect.MethodDescriptor, error) {
 	service, method, _ := strings.Cut(strings.TrimPrefix(procedure, "/"), "/")
 	descriptor, err := protoregistry.GlobalFiles.FindDescriptorByName(protoreflect.FullName(service + "." + method))

@@ -21,7 +21,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-// testStream is a runner's stream to a control plane, read in the background.
 type testStream struct {
 	t        *testing.T
 	stream   *connect.BidiStreamForClient[runnerv1.RunnerMessage, runnerv1.ControlMessage]
@@ -37,8 +36,6 @@ var h2c = func() *http.Client {
 	return &http.Client{Transport: &http.Transport{Protocols: &protocols}}
 }()
 
-// openStream opens a stream to the control plane at base as the runner with
-// token, and sends its hello. The stream ends with the test.
 func openStream(t *testing.T, base, token string, hello runnerv1.Hello) *testStream {
 	t.Helper()
 	client := connect.NewClient[runnerv1.RunnerMessage, runnerv1.ControlMessage](h2c, base+"/api"+runnerv1.ConnectProcedure, connect.WithCodec(runnerv1.Codec{}))
@@ -71,7 +68,6 @@ func (s *testStream) send(message runnerv1.RunnerMessage) {
 	_ = s.stream.Send(&message)
 }
 
-// receive returns the next message, which must come within d.
 func (s *testStream) receive(d time.Duration) runnerv1.ControlMessage {
 	s.t.Helper()
 	select {
@@ -85,7 +81,6 @@ func (s *testStream) receive(d time.Duration) runnerv1.ControlMessage {
 	return runnerv1.ControlMessage{}
 }
 
-// quiet checks that no message comes for d.
 func (s *testStream) quiet(d time.Duration) {
 	s.t.Helper()
 	select {
@@ -95,7 +90,6 @@ func (s *testStream) quiet(d time.Duration) {
 	}
 }
 
-// end returns why the stream ended, which it must within d.
 func (s *testStream) end(d time.Duration) error {
 	s.t.Helper()
 	for {
@@ -110,8 +104,6 @@ func (s *testStream) end(d time.Duration) error {
 	}
 }
 
-// welcomed opens a stream to the fixture's control plane and takes its
-// welcome.
 func (f *fixture) welcomed(t *testing.T, token string, hello runnerv1.Hello) *testStream {
 	t.Helper()
 	stream := openStream(t, f.http.URL, token, hello)
@@ -121,7 +113,6 @@ func (f *fixture) welcomed(t *testing.T, token string, hello runnerv1.Hello) *te
 	return stream
 }
 
-// queueJob creates a job and queues its run, as the leader does.
 func (f *fixture) queueJob(t *testing.T, key string) jobstore.Job {
 	t.Helper()
 	job, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "owner/repo", Title: "T", Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: key})
@@ -141,8 +132,6 @@ func TestAStreamWelcomesItsRunnerAndRecordsIt(t *testing.T) {
 	}
 }
 
-// A runner that is ready gets a run the moment it is queued, without asking
-// again: the queue wakes the stream.
 func TestAStreamSendsARunAsSoonAsOneIsQueued(t *testing.T) {
 	f := newFixture(t)
 	stream := f.welcomed(t, f.token, stepsHello)
@@ -172,8 +161,6 @@ func TestAStreamSendsOneRunForEachReady(t *testing.T) {
 	}
 }
 
-// A run the runner holds is stopped as soon as its job is cancelled, not at
-// its next heartbeat.
 func TestAStreamCancelsAHeldRunAsSoonAsItsJobIsCancelled(t *testing.T) {
 	f := newFixture(t)
 	f.queueJob(t, "k")
@@ -233,9 +220,8 @@ func TestAStreamAcknowledgesEventsAndTheCompletion(t *testing.T) {
 	stream.quiet(100 * time.Millisecond)
 }
 
-// A stream answers only so many of its runner's messages at once. A runner
-// that sends faster than they are answered waits, and each message is still
-// answered.
+// A runner that sends faster than it is answered waits, and each message is
+// still answered.
 func TestAStreamAnswersABoundedNumberOfMessagesAtOnce(t *testing.T) {
 	// SQLite has one connection, and holding it keeps every answer waiting for it.
 	db := databasetest.OpenSQLite(t)
@@ -293,8 +279,6 @@ func TestAStreamStartsWithAHello(t *testing.T) {
 	}
 }
 
-// A stream checks its token again while it is open, so revoking a runner's
-// token cuts it off without waiting for it to reconnect.
 func TestAStreamEndsOnceItsTokenIsRevoked(t *testing.T) {
 	f := newFixture(t)
 	f.server.runnerBackstop = 20 * time.Millisecond
@@ -308,8 +292,6 @@ func TestAStreamEndsOnceItsTokenIsRevoked(t *testing.T) {
 	}
 }
 
-// Serve speaks HTTP/2 in the clear, so a runner reaches it over a stream, and
-// it ends every stream when it stops.
 func TestServeHoldsARunnerStreamAndEndsItOnShutdown(t *testing.T) {
 	fakegh.Install(t, testConfig().GitHub.Handle)
 	stores := openTestStores(t)

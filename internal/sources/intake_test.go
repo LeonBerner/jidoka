@@ -92,8 +92,6 @@ func TestAssignReportsGitHubFailureAsNotTheCallersFault(t *testing.T) {
 	}
 }
 
-// A repository added in the web app takes jobs like one in config.yaml, and
-// stops once it is removed.
 func TestAssignAcceptsARepositoryAddedInTheApp(t *testing.T) {
 	intake, github := newIntake(t)
 	ctx := t.Context()
@@ -120,8 +118,6 @@ func TestAssignAcceptsARepositoryAddedInTheApp(t *testing.T) {
 	}
 }
 
-// withPipelines gives an intake a default pipeline and a "deploy" pipeline with
-// a required input.
 func withPipelines(intake *Intake) {
 	deploy := factory.Pipeline{Name: "deploy", Inputs: map[string]factory.Input{"environment": {Description: "Target"}}}
 	intake.Pipelines = func(name string) (factory.Pipeline, bool) {

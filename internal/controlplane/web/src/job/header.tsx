@@ -6,8 +6,7 @@ import type { Job } from "@/gen/jidoka/v1/jobs_pb";
 import type { JobStateName } from "../jobs";
 import { jobAndon } from "./states";
 
-// JobHeader is the job's state, its ID to copy, what a person may do to it,
-// and its title. The state leads the line, so a stopped job says so first.
+// The state leads the line, so a stopped job says so first.
 export function JobHeader({ job, state, children }: { job: Job; state: JobStateName; children?: ReactNode }) {
   const { state: andon, label, icon } = jobAndon(state, job);
   return <header data-job-head className="flex min-w-0 flex-col gap-3">

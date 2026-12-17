@@ -44,8 +44,7 @@ type Completion struct {
 	Checkpoint *Checkpoint `json:"checkpoint,omitempty"`
 	// Warm is how a run whose request had Warm started. It is empty for one
 	// without.
-	Warm WarmOutcome `json:"warm,omitempty"`
-	// Triggers lists downstream pipelines recorded by trigger steps during the run.
+	Warm     WarmOutcome      `json:"warm,omitempty"`
 	Triggers []TriggerRequest `json:"triggers,omitempty"`
 	// Change is what the job's branch held beyond the commit it started from
 	// when the run ended. It is nil when the workspace had no git repository.
@@ -121,7 +120,6 @@ type Checkpoint struct {
 	ControlFiles map[string]string `json:"control_files,omitempty"`
 }
 
-// SizeBytes returns the total payload size of the checkpoint in bytes.
 func (c *Checkpoint) SizeBytes() int {
 	if c == nil {
 		return 0
@@ -231,7 +229,6 @@ type Agent struct {
 	ToolsDropped int        `json:"tools_dropped,omitempty"`
 }
 
-// ContextTokens adds up the context tokens of agents.
 func ContextTokens(agents []Agent) int64 {
 	var total int64
 	for _, agent := range agents {

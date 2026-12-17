@@ -12,8 +12,8 @@ import (
 )
 
 const (
-	// DefaultSignInAttempts is how many attempts to sign in a client may make
-	// at once. It earns one back every SignInInterval, up to that many.
+	// A client earns an attempt back every SignInInterval, up to
+	// DefaultSignInAttempts.
 	DefaultSignInAttempts = 10
 	// SignInInterval is how long a client takes to earn back one attempt to
 	// sign in: 20 a minute.
@@ -65,8 +65,7 @@ func signInBucket(client string) string {
 	return prefix.String()
 }
 
-// SetSignInAttempts replaces how many attempts to sign in a client may make at
-// once. Tests that sign in many times from one address raise it.
+// Tests that sign in many times from one address raise the limit.
 func (s *Store) SetSignInAttempts(attempts int) { s.signInAttempts = attempts }
 
 // deletePaidOffSignInLimits deletes the buckets that are full again, which

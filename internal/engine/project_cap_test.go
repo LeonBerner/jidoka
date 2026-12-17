@@ -11,7 +11,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-// capAt gives owner/repo a cap of limit running jobs on e.
 func capAt(e *Engine, limit int) {
 	e.ProjectCaps = func(context.Context) (jobstore.ProjectCaps, error) {
 		return jobstore.ProjectCaps{"owner/repo": limit}, nil
@@ -46,8 +45,6 @@ func TestAMergeGateRunOfAJobAtItsProjectsCapIsClaimed(t *testing.T) {
 	}
 }
 
-// A run that waits for its project's cap past its queue timeout fails its job,
-// which says that the project was at its cap.
 func TestARunThatWaitsForItsProjectsCapFailsNamingIt(t *testing.T) {
 	e := newEngine(t)
 	e.Factory.Pipelines["default"] = withQueueTimeout(testPipeline(), 30*time.Minute)

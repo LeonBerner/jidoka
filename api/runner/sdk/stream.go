@@ -15,8 +15,6 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// welcomeTimeout bounds how long a new stream waits for the control plane to
-// answer its hello.
 const welcomeTimeout = 10 * time.Second
 
 // stream is the link over one Connect stream to the control plane. A call
@@ -47,14 +45,12 @@ func newStream(client *client, hello runnerv1.Hello, stop func(string), log io.W
 	return &stream{client: client, hello: hello, stop: stop, log: log, slots: max(slots, 1), lifetime: lifetime, shutdown: shutdown, dialing: make(chan struct{}, 1)}
 }
 
-// session is one stream to the control plane, from its welcome to its end.
 type session struct {
 	bidi *connect.BidiStreamForClient[runnerv1.RunnerMessage, runnerv1.ControlMessage]
 	// context ends with the session, and close ends it.
 	context context.Context
 	close   context.CancelFunc
-	// runs holds the runs the control plane sent for this session's Readies.
-	runs chan runnerv1.RunRequest
+	runs    chan runnerv1.RunRequest
 	// done closes when the session ends, and err then says why.
 	done chan struct{}
 	err  error
@@ -64,14 +60,12 @@ type session struct {
 	waiting map[ackKey]chan runnerv1.Ack
 }
 
-// ackKey names what an Ack answers. A run has at most one batch of events and
-// one completion in flight.
+// A run has at most one batch of events and one completion in flight.
 type ackKey struct {
 	runID string
 	of    runnerv1.AckOf
 }
 
-// session returns the open session, or dials one.
 func (s *stream) session(ctx context.Context) (*session, error) {
 	select {
 	case s.dialing <- struct{}{}:
@@ -134,7 +128,6 @@ func (s *stream) open(ctx context.Context) (*session, error) {
 	return live, nil
 }
 
-// greet sends the hello and returns the first answer.
 func (s *session) greet(hello runnerv1.Hello) (*runnerv1.ControlMessage, error) {
 	if err := s.bidi.Send(&runnerv1.RunnerMessage{Hello: &hello}); err != nil && !errors.Is(err, io.EOF) {
 		return nil, err
@@ -187,7 +180,7 @@ func (s *session) ended() bool {
 	}
 }
 
-// send sends one message. When the stream has broken, it returns why.
+// When the stream has broken, send returns why.
 func (s *session) send(message runnerv1.RunnerMessage) error {
 	s.sending.Lock()
 	err := s.bidi.Send(&message)
@@ -278,7 +271,6 @@ func (s *stream) complete(ctx context.Context, completion runnerv1.Completion) e
 	return err
 }
 
-// ack sends a message the control plane answers with an Ack, and waits for it.
 func (s *stream) ack(ctx context.Context, key ackKey, message runnerv1.RunnerMessage) (runnerv1.Ack, error) {
 	live, err := s.session(ctx)
 	if err != nil {

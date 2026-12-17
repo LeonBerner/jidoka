@@ -9,7 +9,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
-// changes records what OnChange reports to a test, in order.
 func changes(store *Store) *[]string {
 	var seen []string
 	store.OnChange(func(job, run string) { seen = append(seen, job+"/"+run) })

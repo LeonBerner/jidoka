@@ -120,7 +120,6 @@ func tells(job, next Job, event Event, effects []Effect) []Effect {
 	return told
 }
 
-// lastPost is the newest message the move posts: the result or the reason that comes with it.
 func lastPost(effects []Effect) string {
 	for i := len(effects) - 1; i >= 0; i-- {
 		if post, ok := effects[i].(Post); ok {
@@ -130,7 +129,6 @@ func lastPost(effects []Effect) string {
 	return ""
 }
 
-// transition is the state table without the log: what each event makes of the job.
 func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 	illegal := func(reason error) (Job, []Effect, error) {
 		return job, nil, &IllegalError{From: job.State, Event: event, Reason: reason}
@@ -313,7 +311,6 @@ func withNotice(next Job, effects []Effect) []Effect {
 	return effects
 }
 
-// change is a move to another state, and what comes with it.
 type change struct {
 	state    State
 	message  string
@@ -331,8 +328,8 @@ type change struct {
 	triggers   []StartLinked
 }
 
-// move takes job to c.state. A move to working keeps where the next run
-// resumes, unless clearResume is set.
+// A move to working keeps where the next run resumes, unless clearResume is
+// set.
 func move(job Job, c change, now time.Time, clearResume bool) (Job, []Effect) {
 	next := job
 	next.State = c.state
@@ -411,10 +408,7 @@ func move(job Job, c change, now time.Time, clearResume bool) (Job, []Effect) {
 	return next, effects
 }
 
-// runEnded is the row of the state table for the end of a run, as it would be
-// with no reply waiting. The job ends done (with a pull request or without
-// one), waiting at a gate, or failed, works on to its merge gate run, or
-// retries when the runner was lost or the run failed.
+// runEnded is the end of a run as it would be with no reply waiting.
 func runEnded(job Job, e RunEnded, now time.Time) (Job, []Effect) {
 	status := e.Status
 	held := false
@@ -634,7 +628,6 @@ func runAgainEffects(job Job, e RunAgain) []Effect {
 	return append(effects, RecordTouch{Touch: e.Touch, By: e.By})
 }
 
-// notes adds the comments a person ran the job again with to its log.
 func notes(e RunAgain) []Effect {
 	var effects []Effect
 	for _, comment := range e.Comments {
@@ -726,7 +719,6 @@ func prSeen(job Job, e PRSeen, now time.Time) (Job, []Effect) {
 	return next, effects
 }
 
-// fixes is the job working again for PR Steward, on its open pull request.
 func (j Job) fixes(now time.Time) Job {
 	j = j.mergeGate(nil).resume("", "")
 	j.State = Working
@@ -773,7 +765,6 @@ func prComments(job Job, e PRComments, now time.Time) (Job, []Effect) {
 	return next, read
 }
 
-// checksSeen records one look at a shipping pull request's checks.
 func checksSeen(job Job, e ChecksSeen, now time.Time) (Job, []Effect, error) {
 	next := job
 	next.UpdatedAt = now
@@ -850,7 +841,6 @@ func denial(by, reason string) string {
 	return "Denied."
 }
 
-// sentence ends text with a full stop, unless it has one, so another can follow.
 func sentence(text string) string {
 	text = strings.TrimSpace(text)
 	if strings.HasSuffix(text, ".") || strings.HasSuffix(text, "…") {
@@ -859,8 +849,6 @@ func sentence(text string) string {
 	return text + "."
 }
 
-// unclaimed is what a job whose run no runner took says: how long the run
-// waited, and why no online runner took it.
 func unclaimed(e QueueTimedOut) string {
 	message := fmt.Sprintf("No runner took the run within its %s queue timeout", formatDuration(e.Timeout))
 	if e.Reason == "" {

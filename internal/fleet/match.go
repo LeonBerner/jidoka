@@ -12,7 +12,6 @@ import (
 // online. Runners poll every few seconds and send a heartbeat every 30.
 const OnlineWindow = 90 * time.Second
 
-// Online keeps the runners that made contact within OnlineWindow of now.
 func Online(runners []Runner, now time.Time) []Runner {
 	var online []Runner
 	for _, runner := range runners {
@@ -32,7 +31,6 @@ type Needs struct {
 	Isolation runnerv1.Isolation
 }
 
-// Count is how many things n names.
 func (n Needs) Count() int {
 	count := len(n.Harnesses) + len(n.Labels)
 	if n.Isolation != runnerv1.IsolationNone {
@@ -41,9 +39,9 @@ func (n Needs) Count() int {
 	return count
 }
 
-// LackedBy is what runner lacks of n. A runner that did not report its
-// harnesses, such as a Kubernetes runner, may have any harness, but must still
-// advertise every label and give enough isolation.
+// A runner that did not report its harnesses, such as a Kubernetes runner, may
+// have any harness, but must still advertise every label and give enough
+// isolation.
 func (n Needs) LackedBy(runner Runner) Needs {
 	var lacks Needs
 	for _, label := range n.Labels {
@@ -80,7 +78,6 @@ func (n Needs) String() string {
 	return joined(parts)
 }
 
-// plural names items after one or many: "label gpu", "labels arm64 and gpu".
 func plural(one, many string, items []string) string {
 	if len(items) == 1 {
 		return one + " " + items[0]
@@ -88,7 +85,6 @@ func plural(one, many string, items []string) string {
 	return many + " " + joined(items)
 }
 
-// joined joins items for a sentence: "a", "a and b", "a, b and c".
 func joined(items []string) string {
 	if len(items) < 2 {
 		return strings.Join(items, "")

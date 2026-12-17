@@ -34,10 +34,8 @@ const (
 	watchEventPage = 200
 )
 
-// streamKey holds the streamWriter of a stream.
 type streamKey struct{}
 
-// streamWriter sets the write deadline of each message of one stream.
 type streamWriter struct {
 	controller *http.ResponseController
 	timeout    time.Duration
@@ -71,8 +69,6 @@ func send[Message any](ctx context.Context, stream interface{ Send(*Message) err
 	return err
 }
 
-// watchStream sends the messages of one watch, and its heartbeat whenever it
-// has sent nothing for watchKeepalive.
 type watchStream[Message any] struct {
 	ctx       context.Context
 	stream    interface{ Send(*Message) error }
@@ -85,7 +81,6 @@ func newWatchStream[Message any](ctx context.Context, f *feed, stream interface{
 	return &watchStream[Message]{ctx: ctx, stream: stream, heartbeat: heartbeat, closed: f.closed, quiet: time.NewTimer(watchKeepalive)}
 }
 
-// send sends one message, and the stream's quiet time starts again.
 func (o *watchStream[Message]) send(message *Message) error {
 	o.quiet.Reset(watchKeepalive)
 	return send(o.ctx, o.stream, message)
@@ -106,9 +101,9 @@ func (o *watchStream[Message]) follow(w *watcher, onBatch func([]change) error) 
 			case <-o.closed:
 				return connect.NewError(connect.CodeUnavailable, errors.New("jidoka is shutting down"))
 			case <-o.quiet.C:
-				// A heartbeat keeps a stream open past a proxy's idle timeout,
-				// which used to make the client reconnect and sign in again,
-				// so the caller must still be allowed to watch.
+				// A heartbeat keeps the stream open past a proxy's idle timeout, so the
+				// client no longer reconnects and signs in again, and the caller must
+				// still be allowed to watch.
 				if err := recheck(o.ctx); err != nil {
 					return err
 				}
@@ -142,7 +137,6 @@ func (o *watchStream[Message]) follow(w *watcher, onBatch func([]change) error) 
 	}
 }
 
-// WatchJobs streams the ID of each job that changes.
 func (a jobAPI) WatchJobs(ctx context.Context, _ *connect.Request[jidokav1.WatchJobsRequest], stream *connect.ServerStream[jidokav1.WatchJobsResponse]) error {
 	s := a.server
 	// Subscribe before the first message, so a client that reads its jobs after
@@ -170,7 +164,6 @@ func (a jobAPI) WatchJobs(ctx context.Context, _ *connect.Request[jidokav1.Watch
 	})
 }
 
-// WatchJob streams one job's event log and names the runs that change.
 func (a jobAPI) WatchJob(ctx context.Context, request *connect.Request[jidokav1.WatchJobRequest], stream *connect.ServerStream[jidokav1.WatchJobResponse]) error {
 	s, jobID := a.server, request.Msg.JobId
 	// Subscribe before reading anything. The database is the truth and the feed
@@ -241,7 +234,6 @@ func (a jobAPI) WatchJob(ctx context.Context, request *connect.Request[jidokav1.
 	})
 }
 
-// jobEvent is a record of a job's log as the contract names it.
 func jobEvent(record eventsv1.Record) *jidokav1.JobEvent {
 	return &jidokav1.JobEvent{
 		Seq:     record.Seq,

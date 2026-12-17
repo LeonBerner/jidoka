@@ -6,16 +6,13 @@ const sizes: Record<"sm" | "md", string> = {
   md: "size-10 text-base",
 };
 
-// initials are the first letters of the first two words of a name, or the
-// first letter of a login.
 function initials(name = ""): string {
   const words = name.replace(/^@/, "").trim().split(/\s+/).filter(Boolean);
   return words.slice(0, 2).map(word => word[0]).join("").toUpperCase();
 }
 
-// Avatar is a person's picture, square like every panel, or their initials on
-// the neutral ground when they have none or it fails to load. It is beside
-// their name, so it says nothing to a screen reader.
+// An avatar sits beside the person's name, so it says nothing to a screen
+// reader.
 export function Avatar({ src, name, size = "sm", className = "" }: {
   src?: string;
   name?: string;

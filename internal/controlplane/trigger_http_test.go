@@ -23,7 +23,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
-// childStepSummary is what a test compares of a child's step.
 type childStepSummary struct {
 	Name           string
 	State          jidokav1.StepState
@@ -113,11 +112,9 @@ func TestTriggerParentChildHTTPAndMCP(t *testing.T) {
 	f.server.engine.Factory = fac
 	f.server.intake.Update("default", []string{"owner/repo"}, fac.Pipeline)
 
-	// Start parent job through CreateJob.
 	f.connect(t)
 	parentJob := f.mustRunWith(t, "trigger-http-parent", "default", "owner/repo", "Ship trigger test", map[string]string{"environment": "dev"})
 
-	// Queue, assign, and complete parent run with trigger handoff.
 	if _, err := f.store.QueueRun(t.Context(), parentJob.Id, runnerv1.StepsHarness, nil, 0); err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +130,6 @@ func TestTriggerParentChildHTTPAndMCP(t *testing.T) {
 		},
 	})
 
-	// 1. GetJob of the parent includes its child, and the parent has no parent.
 	parentDetail := f.jobDetail(t, parentJob.Id)
 	if parentDetail.Job.ParentId != "" {
 		t.Fatalf("parent should have empty parent_id, got %q", parentDetail.Job.ParentId)
@@ -146,7 +142,6 @@ func TestTriggerParentChildHTTPAndMCP(t *testing.T) {
 		t.Fatalf("child view = %v", child)
 	}
 
-	// 2. GetJob of the child links to its parent, came from a trigger and has the trigger's inputs.
 	childJob := f.getJob(t, child.Id)
 	if childJob.ParentId != parentJob.Id || childJob.Source != jobstore.OriginTrigger || childJob.Inputs["environment"] != "staging" {
 		t.Fatalf("child job = %v", childJob)
@@ -156,7 +151,6 @@ func TestTriggerParentChildHTTPAndMCP(t *testing.T) {
 		t.Fatalf("child job = %+v, err = %v", childRecord, err)
 	}
 
-	// 3. The parent is listed, and so is the child with its parent.
 	listed := 0
 	for _, item := range f.jobList(t, &jidokav1.ListJobsRequest{}).Jobs {
 		if item.Id == child.Id && item.ParentId == parentJob.Id {
@@ -203,7 +197,6 @@ func TestMidRunReloadPreservesInFlightTriggerViaHTTP(t *testing.T) {
 	rf := newReloadFixture(t)
 	runnerToken := rf.newToken(t, "runner-1", identity.RoleRunner)
 
-	// Install parent pipeline with a trigger step and child deploy pipeline.
 	pipelinesDir := filepath.Join(rf.factoryDir, "pipelines")
 	writeFile(t, filepath.Join(pipelinesDir, "deploy.yaml"), "description: Deploy.\ninputs:\n  env:\n    description: Target env\nsteps:\n  - name: deploy\n    run: echo deploy\n")
 	writeFile(t, filepath.Join(pipelinesDir, "default.yaml"), "description: Default with trigger.\nsteps:\n  - name: build\n    run: echo build\n  - name: start-deploy\n    trigger:\n      pipeline: deploy\n      vars:\n        env: staging\n")
@@ -211,12 +204,10 @@ func TestMidRunReloadPreservesInFlightTriggerViaHTTP(t *testing.T) {
 		t.Fatalf("initial reload = %d %q", status, errMsg)
 	}
 
-	// Start parent job and assign run to runner.
 	parent := rf.mustRunWith(t, "mid-run-http-trigger", "default", "owner/alpha", "Ship with mid-run reload", nil)
 	advance(t, rf.server.engine, parent.Id)
 	runReq := rf.mustNextRun(t, runnerToken, stepsHello)
 
-	// Reload mid-run: remove the trigger step from default.yaml.
 	writeFile(t, filepath.Join(pipelinesDir, "default.yaml"), "description: Default without trigger.\nsteps:\n  - name: build\n    run: echo build-v2\n")
 	if status, _, errMsg := rf.postReload(t, rf.token); status != http.StatusOK {
 		t.Fatalf("mid-run reload = %d %q", status, errMsg)
@@ -273,7 +264,6 @@ func TestOnMergeControlPlaneFakeGHCapturesMergeSHA(t *testing.T) {
 	f.server.engine.AutoMerge = true
 	f.server.intake.Update("default", []string{"owner/repo"}, fac.Pipeline)
 
-	// Start parent job and hand over PR #7 to control-plane auto-merge via fakegh.
 	f.connect(t)
 	parentJob := f.mustRunWith(t, "on-merge-e2e-auto", "default", "owner/repo", "Auto-merge deploy test", nil)
 	parentRecord, err := f.store.Job(t.Context(), parentJob.Id)
@@ -319,7 +309,6 @@ func TestOnMergeControlPlaneFakeGHCapturesMergeSHA(t *testing.T) {
 		t.Fatalf("auto-merged child = %+v", children[0])
 	}
 
-	// GetJob of the parent reports trigger_origin="on_merge" and planned pending steps.
 	detail := f.jobDetail(t, parentJob.Id)
 	if len(detail.Children) != 1 {
 		t.Fatalf("children = %v, want 1", detail.Children)
@@ -371,7 +360,6 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Start and complete parent job, triggering deploy child.
 	f.connect(t)
 	parentJob := f.mustRunWith(t, "enriched-child-parent", "default", "owner/repo", "Release v2", nil)
 	if _, err := f.store.QueueRun(t.Context(), parentJob.Id, runnerv1.StepsHarness, nil, 0); err != nil {
@@ -396,7 +384,6 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 		return children[0]
 	}
 
-	// 1. Queued: trigger_origin is the step name, steps are all pending, runner empty.
 	child := fetchChild(t)
 	if child.Pipeline != "deploy" || child.State != jidokav1.JobState_JOB_STATE_QUEUED || child.Title != "Release v2" || child.TriggerOrigin != "start-deploy" || child.Runner != "" {
 		t.Fatalf("queued child = %v", child)
@@ -405,7 +392,6 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 		t.Fatalf("queued child steps = %v", child.Steps)
 	}
 
-	// 2. Running: runner is assigned and live started step events drive step states.
 	if _, err := f.store.QueueRun(t.Context(), child.Id, runnerv1.StepsHarness, nil, 0); err != nil {
 		t.Fatal(err)
 	}
@@ -430,7 +416,6 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 		}
 	}
 
-	// 3. Waiting at gate: exposes gate_step, gate_message, pre-gate durations, and pending post-gate step.
 	f.mustComplete(t, deployToken1, childReq1.RunID, runnerv1.Completion{
 		State:      string(runs.Waiting),
 		GateStep:   "approve-prod",
@@ -456,7 +441,6 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 		t.Fatalf("waiting child steps = %+v, want %+v", got, wantWaiting)
 	}
 
-	// 4. Approve gate, resume on a second runner, and finish: steps stitch cleanly with approved gate and summary.
 	if _, err := f.approveGate(t, child.Id, "Ship it", f.token); err != nil {
 		t.Fatalf("approve child gate: %v", err)
 	}
@@ -552,7 +536,6 @@ func TestChildJobViewsDeniedGateAndFailureSummary(t *testing.T) {
 	}
 	gatedID, simpleID := children[0].ID, children[1].ID
 
-	// Pause gated child at gate, then deny it.
 	if _, err := f.store.QueueRun(t.Context(), gatedID, runnerv1.StepsHarness, nil, 0); err != nil {
 		t.Fatal(err)
 	}
@@ -679,7 +662,6 @@ steps:
     run: echo deploy
 `)
 
-	// 1. Reload rejects empty inherited default for trigger step.
 	writeFile(t, filepath.Join(pipelinesDir, "default.yaml"), `description: Default with empty inherited default.
 inputs:
   environment:
@@ -694,7 +676,6 @@ steps:
 		t.Fatalf("reload with empty inherited trigger default = (%d, %q), want 400 requires non-empty input", status, errMsg)
 	}
 
-	// 2. Reload rejects empty inherited default for on_merge rule.
 	writeFile(t, filepath.Join(pipelinesDir, "default.yaml"), `description: Default with empty inherited on_merge default.
 inputs:
   environment:
@@ -709,7 +690,6 @@ steps:
 		t.Fatalf("reload with empty inherited on_merge default = (%d, %q), want 400 requires non-empty input", status, errMsg)
 	}
 
-	// 3. Reload accepts optional parent inputs with non-empty defaults (trigger, on_merge, extends, chained).
 	writeFile(t, filepath.Join(pipelinesDir, "default.yaml"), `description: Default with trigger and on_merge inheriting staging.
 inputs:
   environment:
@@ -738,7 +718,6 @@ steps:
 		t.Fatalf("reload with valid non-empty defaults = (%d, %q), want 200", status, errMsg)
 	}
 
-	// 4. Reload rejects file automation that overrides inherited required input to "".
 	badAutoPath := filepath.Join(automationsDir, "bad.md")
 	writeFile(t, badAutoPath, "---\nrepo: owner/alpha\npipeline: default\nvars:\n  environment: \"\"\n---\nRun bad deploy.\n")
 	if status, _, errMsg := rf.postReload(t, rf.token); status != http.StatusBadRequest || !strings.Contains(errMsg, "must not be empty") {
@@ -748,8 +727,7 @@ steps:
 		t.Fatal(err)
 	}
 
-	// 5. CreateJob rejects empty caller override on default (both explicit and omitted),
-	//    extended, and chained pipelines.
+	// An empty pipeline name is the default pipeline, left out.
 	for _, pipeline := range []string{"", "default", "extended", "chained"} {
 		_, err := rf.runWith(t, "empty-override-"+pipeline, pipeline, "owner/alpha", "Empty override should be rejected", map[string]string{"environment": ""})
 		if codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "must not be empty") {
@@ -757,8 +735,6 @@ steps:
 		}
 	}
 
-	// 6. UI automation create rejects empty caller override; valid creation succeeds;
-	//    UI automation update rejects empty override; RunAutomation rejects empty override.
 	deployAuto := func(inputs map[string]string) *jidokav1.AutomationSpec {
 		return &jidokav1.AutomationSpec{Repository: "owner/alpha", Pipeline: "default", Prompt: "Deploy nightly", Inputs: inputs}
 	}
@@ -776,7 +752,6 @@ steps:
 		t.Fatalf("RunAutomation (env=\"\") err = %v, want INVALID_ARGUMENT must not be empty", err)
 	}
 
-	// 7. Submitting default (without empty override) creates the parent job and delivers the child trigger.
 	runnerToken := rf.newToken(t, "runner-inherited", identity.RoleRunner)
 	parent := rf.mustRunWith(t, "valid-default-inherited", "default", "owner/alpha", "Ship with inherited default", map[string]string{"notes": ""})
 	advance(t, rf.server.engine, parent.Id)
@@ -793,7 +768,6 @@ steps:
 		t.Fatalf("children = %+v (err=%v), want 1 deploy child with environment=staging", children, err)
 	}
 
-	// 8. Running the automation without an empty override succeeds with the non-empty default.
 	started, err := rf.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "deploy-auto"})
 	if err != nil || !started.Created {
 		t.Fatalf("RunAutomation (default) = %v, err = %v, want a new job", started, err)

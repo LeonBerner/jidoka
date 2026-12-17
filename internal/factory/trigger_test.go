@@ -85,7 +85,6 @@ steps:
 	if overridden.Steps[1].Harness != "" || overridden.Steps[1].Model != "" || overridden.Steps[1].Trigger == nil {
 		t.Fatalf("WithOverride mutated trigger step: %+v", overridden.Steps[1])
 	}
-	// Ensure clone isolation between pipeline and overridden copy.
 	overridden.Steps[3].Trigger.Vars["environment"] = "mutated"
 	if def.Steps[3].Trigger.Vars["environment"] != "production" {
 		t.Fatalf("WithOverride aliased trigger vars map")
@@ -184,26 +183,22 @@ on_merge: null
 		t.Fatalf("multi.OnMerge[2] = %+v", multi.OnMerge[2])
 	}
 
-	// WithOverride clones OnMerge so mutations cannot alias.
 	overridden := multi.WithOverride("claude", "sonnet")
 	overridden.OnMerge[0].Vars["environment"] = "mutated"
 	if multi.OnMerge[0].Vars["environment"] != "staging" {
 		t.Fatalf("WithOverride aliased OnMerge vars map")
 	}
 
-	// extends inherits parent's on_merge when omitted.
 	inherited := loaded.Pipelines["child-inherit"]
 	if len(inherited.OnMerge) != 1 || inherited.OnMerge[0].Pipeline != "deploy" {
 		t.Fatalf("child-inherit.OnMerge = %+v", inherited.OnMerge)
 	}
 
-	// extends replaces parent's on_merge when set.
 	replaced := loaded.Pipelines["child-replace"]
 	if len(replaced.OnMerge) != 1 || replaced.OnMerge[0].Pipeline != "notify" {
 		t.Fatalf("child-replace.OnMerge = %+v", replaced.OnMerge)
 	}
 
-	// extends clears parent's on_merge with [] or null.
 	if got := loaded.Pipelines["child-clear-list"].OnMerge; len(got) != 0 {
 		t.Fatalf("child-clear-list.OnMerge = %+v, want empty", got)
 	}
@@ -292,7 +287,6 @@ inputs:
 		t.Fatalf("Validate(default) unexpected error: %v", err)
 	}
 
-	// Default resolution (omitting environment) succeeds with the non-empty default.
 	for _, pipelineName := range []string{"default", "middle", "entry-chained", "child-extends"} {
 		pipeline, ok := loaded.Pipeline(pipelineName)
 		if !ok {
@@ -308,12 +302,10 @@ inputs:
 		if resolved["environment"] == "" {
 			t.Fatalf("%s.ResolveVars(nil) resolved empty environment", pipelineName)
 		}
-		// Non-empty explicit override succeeds.
 		resolved, err = pipeline.ResolveVars(map[string]string{"environment": "production"})
 		if err != nil || resolved["environment"] != "production" {
 			t.Fatalf("%s.ResolveVars(production) = %v, %v", pipelineName, resolved, err)
 		}
-		// Explicit empty string for inherited required input is rejected.
 		if _, err := pipeline.ResolveVars(map[string]string{"environment": ""}); err == nil || !strings.Contains(err.Error(), "must not be empty") {
 			t.Fatalf("%s.ResolveVars(environment=\"\") err = %v, want must not be empty", pipelineName, err)
 		}

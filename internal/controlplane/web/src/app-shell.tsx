@@ -23,11 +23,10 @@ const icons: Record<NavPage, LucideIcon> = {
 const labels = Object.fromEntries(navigation.map(item => [item.page, item.label])) as Record<NavPage, string>;
 const groups = [...new Set<NavGroup>(navigation.map(item => item.group))].filter(group => group !== "settings");
 
-// pageId names the element the page scrolls in on a desk.
+// The element the page scrolls in on a desk.
 const pageId = "page";
 
-// scrollPageToTop takes the page back to its start: on a desk it scrolls in
-// its panel, and on a phone the document scrolls.
+// On a desk the page scrolls in its panel, and on a phone the document scrolls.
 export function scrollPageToTop() {
   const page = document.getElementById(pageId);
   if (page) page.scrollTop = 0;
@@ -58,12 +57,8 @@ const iconLink = cn(
   focusRing,
 );
 
-// SignOut is the sign-out button's state: whether a sign-out is under way, and
-// what runs it.
 type SignOut = { busy: boolean; run: () => void };
 
-// ShellProps is what the shell's sidebar and bars read. A bar takes only the
-// ones it draws.
 type ShellProps = {
   active: NavPage;
   role: UserRole;
@@ -76,7 +71,6 @@ type ShellProps = {
   signOut?: SignOut;
 };
 
-// Kbd is a key, as the palette and its trigger show them.
 export function Kbd({ children }: { children?: ReactNode }) {
   return <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded-inner border border-border-subtle bg-background-body px-1 font-sans text-xs text-text-secondary">{children}</kbd>;
 }
@@ -85,8 +79,7 @@ function Keys({ keys }: { keys: string[] }) {
   return <span className="flex gap-1" aria-hidden="true">{keys.map(key => <Kbd key={key}>{key}</Kbd>)}</span>;
 }
 
-// InboxCount is how many things wait on the person: a number in the attention
-// colours beside the word Home, whose link says what it counts.
+// Hidden from a screen reader, since the link around it says what it counts.
 function InboxCount({ count, className }: { count: number; className?: string }) {
   if (!count) return null;
   return <span data-inbox-count aria-hidden="true" className={cn("inline-flex h-4 min-w-4 items-center justify-center rounded-inner bg-(--status-attention-tint) px-1 text-xs font-medium tabular-nums text-(--status-attention-fg)", className)}>{count}</span>;
@@ -117,8 +110,8 @@ function NavGroupList({ group, ...link }: Pick<ShellProps, "active" | "role" | "
   </div>;
 }
 
-// SearchButton opens the palette. Beside New job it is the icon and its keys;
-// alone, for a viewer, it takes the row and says Search.
+// Beside New job it is the icon and its keys; alone, for a viewer, it takes the row
+// and says Search.
 function SearchButton({ alone, onOpenPalette }: { alone: boolean; onOpenPalette: () => void }) {
   const keys = <Keys keys={shortcutKeys("palette")} />;
   if (alone) return <button type="button" onClick={onOpenPalette} aria-keyshortcuts="Meta+K Control+K" className={cn(sidebarButton, "flex-1")}>
@@ -134,8 +127,6 @@ function SearchButton({ alone, onOpenPalette }: { alone: boolean; onOpenPalette:
   </Tooltip>;
 }
 
-// Sidebar is the desktop shell: the workspace, New job and the palette, the
-// pages in their groups, then Settings, who is signed in, and Sign out.
 function Sidebar({ active, role, inboxCount, handle, avatar, onOpenPalette, signOut }: ShellProps) {
   const canStart = role !== UserRole.VIEWER;
   const link = { active, role, inboxCount };
@@ -178,7 +169,6 @@ function SignOutButton({ className, signOut, withLabel = false }: { className: s
   return withLabel ? button : <Tooltip content={label}>{button}</Tooltip>;
 }
 
-// Breadcrumbs is the trail to the page, its last step the page itself.
 function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
   return <nav aria-label="Breadcrumb" className="min-w-0">
     <ol className="flex min-w-0 items-center gap-1 text-sm text-text-secondary">
@@ -197,8 +187,6 @@ function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
   </nav>;
 }
 
-// TopStrip runs over the page on a desk: the sidebar's toggle, then the trail
-// to the page.
 function TopStrip({ crumbs, sidebarOpen, onToggleSidebar }: { crumbs: Crumb[]; sidebarOpen: boolean; onToggleSidebar: () => void }) {
   const label = sidebarOpen ? "Hide sidebar" : "Show sidebar";
   return <header data-top-strip className="hidden h-12 shrink-0 items-center gap-2 md:flex">
@@ -216,8 +204,7 @@ function TopStrip({ crumbs, sidebarOpen, onToggleSidebar }: { crumbs: Crumb[]; s
   </header>;
 }
 
-// PhoneTopBar holds what a phone's bottom bar has no room for: the palette,
-// Settings and Sign out.
+// PhoneTopBar holds what a phone's bottom bar has no room for.
 function PhoneTopBar({ active, role, onOpenPalette, signOut }: Omit<ShellProps, "inboxCount" | "handle" | "avatar">) {
   return <header className="z-30 flex h-(--size-row-touch) max-md:sticky max-md:top-0 items-center gap-1 border-b border-border-subtle bg-background-sunken px-2 md:hidden">
     <a href={navHref("home", role)} className={cn("mr-auto flex h-(--size-hit-target) items-center rounded-element px-2 text-text-primary", focusRing)}>
@@ -235,7 +222,6 @@ function PhoneTopBar({ active, role, onOpenPalette, signOut }: Omit<ShellProps, 
   </header>;
 }
 
-// PhoneBar is the phone's primary nav: five pages along the bottom.
 function PhoneBar({ active, role, inboxCount }: Pick<ShellProps, "active" | "role" | "inboxCount">) {
   return <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-40 border-t border-border-subtle bg-background-sunken pb-[env(safe-area-inset-bottom)] md:hidden">
     <ul className="grid grid-cols-5">
@@ -259,12 +245,10 @@ function PhoneBar({ active, role, inboxCount }: Pick<ShellProps, "active" | "rol
   </nav>;
 }
 
-// phoneBarSpace keeps the end of a page clear of the phone bar.
 const phoneBarSpace = "pb-[calc(var(--size-row-touch)+1px+env(safe-area-inset-bottom))] md:pb-0";
 
-// frame is the shell on the recessed ground. On a desk it holds still at the
-// height of the window, and the page scrolls in its panel; on a phone the
-// document scrolls between the two bars.
+// On a desk the shell holds still at the height of the window, and the page scrolls
+// in its panel; on a phone the document scrolls between the two bars.
 const frame = "flex min-h-dvh flex-col bg-background-sunken md:h-dvh md:flex-row md:overflow-hidden";
 
 // panel is the page's one raised surface. On a desk it is inset from the top
@@ -272,9 +256,6 @@ const frame = "flex min-h-dvh flex-col bg-background-sunken md:h-dvh md:flex-row
 // on a phone it runs edge to edge.
 const panel = "min-w-0 flex-1 bg-background-surface md:min-h-0 md:overflow-y-auto md:rounded-container md:border md:border-border-subtle md:shadow-(--shadow-low)";
 
-// AppShell is the signed-in frame: the sidebar and the top strip on a desk, the
-// top and bottom bars on a phone, and the page between them. [ hides and
-// shows the sidebar.
 export function AppShell({ active, role, crumbs, inboxCount = 0, handle, avatar, onOpenPalette, signOut, children }: Omit<ShellProps, "inboxCount"> & Partial<Pick<ShellProps, "inboxCount">> & { crumbs: Crumb[]; children?: ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   useEffect(() => {
@@ -300,8 +281,6 @@ export function AppShell({ active, role, crumbs, inboxCount = 0, handle, avatar,
 
 const bootLabelWidths = ["w-12", "w-20", "w-16", "w-10"];
 
-// BootSkeleton holds the shell's place while Jidoka checks who is signed in:
-// the same frame, with the page as a title and rows.
 export function BootSkeleton() {
   return <div className={frame}>
     <aside aria-hidden="true" className="hidden w-64 shrink-0 flex-col gap-4 px-3 pt-2 pb-3 md:flex">

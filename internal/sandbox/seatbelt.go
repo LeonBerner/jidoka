@@ -69,8 +69,7 @@ type pathList struct {
 	paths []string
 	// filter matches each path: subpath for it and everything below it,
 	// literal for it alone.
-	filter string
-	// modifier follows the rule's paths.
+	filter   string
 	modifier string
 }
 

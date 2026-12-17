@@ -329,7 +329,6 @@ case "$method $endpoint" in
 esac
 `
 
-// Post is a comment the code under test posted.
 type Post struct {
 	Number int
 	Body   string
@@ -341,7 +340,7 @@ type GitHub struct {
 	dir string
 }
 
-// Install puts a fake gh first on PATH. The token belongs to login.
+// The fake's token belongs to login.
 func Install(t testing.TB, login string) *GitHub {
 	t.Helper()
 	dir := t.TempDir()
@@ -385,8 +384,7 @@ func (g *GitHub) read(name string) string {
 	return string(body)
 }
 
-// SetAccount gives GitHub an account, which users/{login} and user/{id}
-// answer. Setting one with an ID GitHub has renames that account.
+// Setting an account with an ID GitHub has renames that account.
 func (g *GitHub) SetAccount(id int64, login string) {
 	g.t.Helper()
 	g.write("account-"+strconv.FormatInt(id, 10), map[string]any{"id": id, "login": login, "type": "User"})
@@ -399,7 +397,6 @@ func (g *GitHub) SetPermission(id int64, permission string) {
 	g.writeText("permission-"+strconv.FormatInt(id, 10), permission)
 }
 
-// SetIssue sets an issue's title and text.
 func (g *GitHub) SetIssue(number int, title, body string) {
 	g.t.Helper()
 	g.write("issue-"+strconv.Itoa(number), map[string]string{"title": title, "body": body})
@@ -421,8 +418,8 @@ func (g *GitHub) SetIssueChanged(number int, body, title time.Time) {
 	g.write("issue-changed-"+strconv.Itoa(number), map[string]any{"data": map[string]any{"repository": map[string]any{"issue": issue}}})
 }
 
-// SetIssueFields sets all GitHub answers for an issue, such as its state,
-// labels, assignees and status. An edit of the issue answers with it too.
+// SetIssueFields sets all GitHub answers for an issue, such as its state, labels,
+// assignees and status. An edit of the issue answers with it too.
 func (g *GitHub) SetIssueFields(number int, fields map[string]any) {
 	g.t.Helper()
 	g.write("issue-"+strconv.Itoa(number), fields)
@@ -441,8 +438,8 @@ func (g *GitHub) SetPage(list string, page int, items ...map[string]any) {
 	g.write(name, append([]map[string]any{}, items...))
 }
 
-// Writes returns each API call that was not a read, oldest first, as its
-// method, endpoint and JSON body.
+// Writes returns each API call that was not a read, oldest first, as its method,
+// endpoint and JSON body.
 func (g *GitHub) Writes() []string { return lines(g.read("writes")) }
 
 // SetIssuePR makes an issue number belong to a PR.
@@ -451,13 +448,11 @@ func (g *GitHub) SetIssuePR(number int) {
 	g.write("issue-"+strconv.Itoa(number), map[string]any{"title": "A PR", "body": "PR text", "pull_request": map[string]string{"url": "x"}})
 }
 
-// RemoveIssue makes an issue number not exist.
 func (g *GitHub) RemoveIssue(number int) {
 	g.t.Helper()
 	g.writeText("issue-"+strconv.Itoa(number), "missing")
 }
 
-// SetBranchPR makes number the PR for a branch.
 func (g *GitHub) SetBranchPR(branch string, number int, state string, fork bool) {
 	g.t.Helper()
 	g.write("prlist-"+strings.ReplaceAll(branch, "/", "_"), []map[string]any{{"number": number, "state": state, "isCrossRepository": fork}})
@@ -467,13 +462,11 @@ func (g *GitHub) SetBranchPR(branch string, number int, state string, fork bool)
 	}
 }
 
-// SetBranchPRs sets the full PR list for a branch.
 func (g *GitHub) SetBranchPRs(branch string, list []map[string]any) {
 	g.t.Helper()
 	g.write("prlist-"+strings.ReplaceAll(branch, "/", "_"), list)
 }
 
-// SetMergeSHA sets the merge commit SHA returned after pr merge for number.
 func (g *GitHub) SetMergeSHA(number int, sha string) {
 	g.t.Helper()
 	g.writeText("merge-sha-"+strconv.Itoa(number), sha)
@@ -505,33 +498,31 @@ func (g *GitHub) SetCommits(number int, commits ...map[string]any) {
 	g.write("commits-"+strconv.Itoa(number), [][]map[string]any{commits})
 }
 
-// SetAccess sets the default branch's protection and the login's rights.
 func (g *GitHub) SetAccess(protected, admin bool) {
 	g.t.Helper()
 	g.write("branch", map[string]bool{"protected": protected})
 	g.write("repository", map[string]any{"default_branch": "main", "permissions": map[string]bool{"admin": admin}})
 }
 
-// SetRepository sets what the repository's API answer holds, such as its
-// merge settings.
+// SetRepository sets fields of the repository's API answer, such as its merge
+// settings.
 func (g *GitHub) SetRepository(fields map[string]any) {
 	g.t.Helper()
 	g.write("repository", fields)
 }
 
-// Fail makes every gh call fail with this error text.
 func (g *GitHub) Fail(message string) {
 	g.t.Helper()
 	g.writeText("fail", message+"\n")
 }
 
-// FailOn makes calls containing a pattern fail with this error text.
+// FailOn makes calls whose command line contains pattern fail with this error
+// text.
 func (g *GitHub) FailOn(pattern, message string) {
 	g.t.Helper()
 	g.writeText("fail-on", pattern+"\n"+message+"\n")
 }
 
-// Recover undoes Fail and FailOn.
 func (g *GitHub) Recover() {
 	g.t.Helper()
 	for _, name := range []string{"fail", "fail-on"} {
@@ -547,13 +538,12 @@ func (g *GitHub) SetRemote(remote string) {
 	g.writeText("remote", remote)
 }
 
-// Calls returns each gh command line so far.
 func (g *GitHub) Calls() []string { return lines(g.read("calls")) }
 
 // Tokens returns the GH_TOKEN each gh call so far had, in the order of Calls.
 func (g *GitHub) Tokens() []string { return lines(g.read("tokens")) }
 
-// Posted returns the comments posted through the API, oldest first.
+// Posted is oldest first.
 func (g *GitHub) Posted() []Post {
 	g.t.Helper()
 	posts := []Post{}
@@ -574,7 +564,7 @@ func (g *GitHub) Posted() []Post {
 	return posts
 }
 
-// SetChecks sets what gh pr checks --json prints, such as a failed check.
+// SetChecks sets what gh pr checks --json prints.
 func (g *GitHub) SetChecks(checks []map[string]string) {
 	g.t.Helper()
 	g.write("checks", checks)
@@ -600,36 +590,31 @@ func (g *GitHub) SetNoChecks() {
 	g.writeText("checks", "none")
 }
 
-// Merged returns the PRs that were merged.
 func (g *GitHub) Merged() []string { return lines(g.read("merged")) }
 
-// Closed returns the PRs that were closed with gh pr close.
 func (g *GitHub) Closed() []string { return lines(g.read("closed")) }
 
-// DeletedBranches returns the branches that were deleted, oldest first.
+// DeletedBranches are oldest first.
 func (g *GitHub) DeletedBranches() []string { return lines(g.read("deleted-branches")) }
 
-// PRBody is the body a step last gave pr create or pr edit for a pull
-// request.
+// PRBody is the body a step last gave pr create or pr edit.
 func (g *GitHub) PRBody(number int) string { return g.read("pr-body-" + strconv.Itoa(number)) }
 
-// PRTitle is the title a step last gave pr create or pr edit for a pull
-// request.
+// PRTitle is the title a step last gave pr create or pr edit.
 func (g *GitHub) PRTitle(number int) string {
 	return strings.TrimSuffix(g.read("pr-title-"+strconv.Itoa(number)), "\n")
 }
 
-// PRBase is the base a step last gave pr edit for a pull request, or empty.
+// PRBase is the base a step last gave pr edit, or empty.
 func (g *GitHub) PRBase(number int) string { return g.read("pr-base-" + strconv.Itoa(number)) }
 
-// Label is a repository label the code under test created.
 type Label struct {
 	Name        string `json:"name"`
 	Color       string `json:"color"`
 	Description string `json:"description"`
 }
 
-// RepoLabels returns the labels created on the repository, oldest first.
+// RepoLabels are oldest first.
 func (g *GitHub) RepoLabels() []Label {
 	g.t.Helper()
 	var labels []Label
@@ -643,7 +628,7 @@ func (g *GitHub) RepoLabels() []Label {
 	return labels
 }
 
-// Labels returns the labels on an issue or PR, in the order they went on.
+// Labels are in the order they went on.
 func (g *GitHub) Labels(number int) []string {
 	g.t.Helper()
 	var labels []string
@@ -668,7 +653,7 @@ func lines(text string) []string {
 	return strings.Split(strings.TrimRight(text, "\n"), "\n")
 }
 
-// SetScopes sets the classic token scopes reported in API response headers.
+// SetScopes sets the X-OAuth-Scopes header of API answers.
 func (g *GitHub) SetScopes(scopes string) {
 	g.t.Helper()
 	g.writeText("scopes", scopes)

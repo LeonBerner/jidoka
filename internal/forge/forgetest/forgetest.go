@@ -13,8 +13,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
-// Pull is one pull request as the fake keeps it. Tests change its fields
-// between looks; Merge and UpdateBranch record what they were asked.
+// Pull is a pull request whose fields tests change between looks. Merge and
+// UpdateBranch record what they were asked.
 type Pull struct {
 	PR     forge.PullRequest
 	Checks []forge.Check
@@ -23,24 +23,21 @@ type Pull struct {
 	MergeSHA  string
 	MergeErr  error
 	UpdateErr error
-	// Diff is the pull request's diff, and DiffErr the error reading it.
-	Diff    string
-	DiffErr error
+	Diff      string
+	DiffErr   error
 	// Merged lists the heads Merge was asked to merge.
 	Merged []string
 	// Updated counts UpdateBranch calls.
 	Updated int
 	// Looks counts PullRequest calls.
-	Looks int
-	// OnChecks runs before Checks answers.
+	Looks    int
 	OnChecks func()
-	// Parents are commits' parents, and Base the commits on the base branch,
-	// which Parents and OnBase answer from.
+	// Parents and OnBase answer from Parents, which is by commit, and Base, the
+	// commits on the base branch.
 	Parents map[string][]string
 	Base    []string
 }
 
-// Comment is one comment posted through the fake.
 type Comment struct {
 	Repo   string
 	Number int
@@ -70,7 +67,7 @@ type Forge struct {
 	issues  map[string]forge.Issue
 	access  map[string]forge.Access
 	labels  map[string][]string
-	// accounts are the logins of the forge's accounts, by ID.
+	// accounts are logins by ID.
 	accounts map[string]string
 	// permissions are by "repo accountID".
 	permissions map[string]forge.Permission
@@ -85,7 +82,6 @@ type Forge struct {
 
 var _ forge.Forge = (*Forge)(nil)
 
-// New returns an empty fake forge.
 func New() *Forge {
 	return &Forge{
 		trees:       map[string]map[string]string{},
@@ -103,7 +99,6 @@ func New() *Forge {
 	}
 }
 
-// Forges is a registry with the fake serving github.com.
 func (f *Forge) Forges() forge.Forges { return forge.Forges{forge.GitHubHost: f} }
 
 func ref(repo string) forge.RepoRef {
@@ -118,8 +113,7 @@ func numbered(repo forge.RepoRef, number int) string {
 	return repo.String() + "#" + strconv.Itoa(number)
 }
 
-// SetPR makes pr the pull request FindPR returns for a branch. A nil pr
-// removes it.
+// A nil pr removes the branch's pull request.
 func (f *Forge) SetPR(repo, branch string, pr *forge.PR) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -131,56 +125,49 @@ func (f *Forge) SetPR(repo, branch string, pr *forge.PR) {
 	f.prs[key] = *pr
 }
 
-// SetPull puts a pull request on the fake, numbered by pull.PR.Number.
 func (f *Forge) SetPull(repo string, pull *Pull) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.pulls[numbered(ref(repo), pull.PR.Number)] = pull
 }
 
-// SetReviews sets a pull request's submitted reviews.
 func (f *Forge) SetReviews(repo string, number int, reviews ...forge.Review) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.reviews[numbered(ref(repo), number)] = reviews
 }
 
-// SetReviewComments sets what was written on a pull request.
 func (f *Forge) SetReviewComments(repo string, number int, comments ...forge.ReviewComment) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.remarks[numbered(ref(repo), number)] = comments
 }
 
-// SetCommits sets a pull request's commits.
 func (f *Forge) SetCommits(repo string, number int, commits ...forge.Commit) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.commits[numbered(ref(repo), number)] = commits
 }
 
-// SetIssue puts an issue on the fake.
 func (f *Forge) SetIssue(repo string, number int, issue forge.Issue) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.issues[numbered(ref(repo), number)] = issue
 }
 
-// SetAccess sets what Access reports for a repository.
 func (f *Forge) SetAccess(repo string, access forge.Access) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.access[ref(repo).String()] = access
 }
 
-// Comments lists what was posted, oldest first.
+// Comments are oldest first.
 func (f *Forge) Comments() []Comment {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]Comment(nil), f.comments...)
 }
 
-// Labels lists the labels on an issue or pull request.
 func (f *Forge) Labels(repo string, number int) []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -291,8 +278,7 @@ func (f *Forge) Close(_ context.Context, repo forge.RepoRef, number int) error {
 	return nil
 }
 
-// DeletedBranches lists the branches of repo that Close deleted, oldest
-// first.
+// DeletedBranches are oldest first.
 func (f *Forge) DeletedBranches(repo string) []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -316,7 +302,6 @@ func (f *Forge) UpdateBranch(_ context.Context, repo forge.RepoRef, number int) 
 	return pull.UpdateErr
 }
 
-// Parents answers from the Parents of repo's pull requests.
 func (f *Forge) Parents(_ context.Context, repo forge.RepoRef, sha string) ([]string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -444,16 +429,14 @@ func (f *Forge) Identity(ctx context.Context) (forge.Identity, error) {
 	return forge.Identity{}, forge.ErrNoIdentity
 }
 
-// SetAccount gives the forge an account. Setting one with an ID the forge has
-// renames that account.
+// Setting an account with an ID the forge has renames that account.
 func (f *Forge) SetAccount(account forge.Account) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.accounts[account.ID] = account.Login
 }
 
-// Account finds the account that has login now, in any case, as forges match
-// logins.
+// Account matches a login in any case, as forges do.
 func (f *Forge) Account(_ context.Context, login string) (forge.Account, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -475,8 +458,7 @@ func (f *Forge) AccountByID(_ context.Context, id string) (forge.Account, error)
 	return forge.Account{ID: id, Login: login}, nil
 }
 
-// SetPermission sets what the account with an ID may do on a repository. An
-// account has none until it is set.
+// An account has no permission until it is set.
 func (f *Forge) SetPermission(repo, accountID string, permission forge.Permission) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

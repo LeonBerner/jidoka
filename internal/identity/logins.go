@@ -13,10 +13,8 @@ import (
 )
 
 var (
-	// ErrUserDisabled is returned when a disabled user attempts to sign in.
 	ErrUserDisabled = errors.New("user account is disabled")
-	// ErrNotInvited is returned when an unknown GitHub account has no matching invite.
-	ErrNotInvited = errors.New("not invited")
+	ErrNotInvited   = errors.New("not invited")
 )
 
 // GitHubProfile holds the verified identity returned by GitHub's OAuth APIs.
@@ -29,14 +27,12 @@ type GitHubProfile struct {
 	VerifiedEmails []string
 }
 
-// GitHubLoginResult describes the outcome of resolving a GitHub OAuth login.
 type GitHubLoginResult struct {
 	User     User
 	Outcome  string // "existing", "bootstrapped", "invited", "denied_disabled", "denied_not_invited"
 	InviteID string
 }
 
-// sanitizeAvatarURL keeps only https:// URLs <= 512 bytes.
 func sanitizeAvatarURL(raw string) string {
 	raw = strings.TrimSpace(raw)
 	if raw == "" || len(raw) > 512 {

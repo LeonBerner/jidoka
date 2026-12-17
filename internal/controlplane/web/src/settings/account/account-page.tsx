@@ -14,8 +14,6 @@ import { SessionsTable } from "./sessions-table";
 
 const sessionColumns = [["", "w-36"], ["max-sm:hidden", "w-16"], ["max-xl:hidden", "w-24"], ["max-lg:hidden", "w-24"], ["flex-none justify-end", "h-(--size-element-sm) w-20"]];
 
-// AccountPage is who you are signed in as, and every browser signed in as
-// you, each of which you can sign out.
 export function AccountPage({ me }: { me?: GetMeResponse }) {
   const list = useQuery(IdentityService.method.listMySessions, {}, { select: reply => reply.sessions });
   const { retry, retrying } = useRetry(list.refetch);

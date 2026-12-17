@@ -30,7 +30,6 @@ test("sign in, find a job, then read what its steps printed", async () => {
       signedIn = true;
       return { tokenName: "alice" };
     });
-  // Everything else needs someone signed in.
   const whenSignedIn = <I extends DescMessage, O extends DescMessage>(method: DescMethodUnary<I, O>, handler: Handler<I, O>) =>
     api.on(method, (request, call) => (signedIn ? handler(request, call) : connectFailure("unauthenticated", "a token is required")));
   whenSignedIn(IdentityService.method.getMe, () => c.me());
@@ -85,7 +84,6 @@ test("sign in, find a job, then read what its steps printed", async () => {
   await setValue(query<HTMLInputElement>("#token"), "good");
   await click(query("form button"));
 
-  // Jobs open as a list in groups, the first job beside it.
   await eventually(() => expect(document.querySelector("[data-job-row]")).toBeTruthy());
   expect(query("h1").textContent).toBe("Jobs");
   expect(queryAll("a", query('nav[aria-label="Primary"]')).map(link => link.textContent)).toStrictEqual(["Home", "Jobs", "Pipelines", "Agents", "Automations", "Evals", "Runners", "Insights", "Settings"]);
@@ -118,7 +116,6 @@ test("sign in, find a job, then read what its steps printed", async () => {
   await hover(query('[aria-labelledby="runs-chart"] [data-day]'));
   await eventually(() => expect(document.querySelector('[aria-labelledby="runs-chart"] [data-chart-reading]')?.textContent || "").toMatch(/Nov 1.*Succeeded\s*0.*Failed\s*1/));
 
-  // Start a job from the form, and land on its page.
   await navigate("#/jobs");
   await eventually(() => expect(document.querySelector('[data-page="jobs"] a[href="#/new"]')).toBeTruthy());
   await click(query('[data-page="jobs"] a[href="#/new"]'));
@@ -146,7 +143,6 @@ test("sign in, find a job, then read what its steps printed", async () => {
   expect(started()[0].key).toMatch(/^ui-/);
   expect({ ...started()[0], key: undefined }).toStrictEqual({ key: undefined, repository: "owner/repo", pipeline: "spec", prompt: "Write a spec for dark mode\n\nCover the settings page." });
 
-  // A pipeline's page, under Pipelines, starts a job on it.
   await navigate("#/pipelines");
   await eventually(() => expect(document.querySelector('[data-pipeline-row="spec"] a')).toBeTruthy());
   await click(query('[data-pipeline-row="spec"] a'));

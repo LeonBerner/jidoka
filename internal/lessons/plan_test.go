@@ -9,7 +9,6 @@ import (
 
 var now = time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
 
-// evidence is a person's comment on job, in repo, a day before now.
 func evidence(id, job, repo string) Evidence {
 	return Evidence{ID: id, JobID: job, Repo: repo, Kind: Comment, At: now.Add(-24 * time.Hour), Quote: "Wrap the error."}
 }

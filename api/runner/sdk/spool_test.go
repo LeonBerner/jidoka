@@ -15,7 +15,6 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// eventSink is a link that only takes events, for the tests of the spool.
 type eventSink func(ctx context.Context, runID string, events []json.RawMessage) (int64, error)
 
 func (s eventSink) sendEvents(ctx context.Context, runID string, events []json.RawMessage) (int64, error) {
@@ -30,14 +29,12 @@ func (eventSink) heartbeat(context.Context, string) error { return nil }
 
 func (eventSink) complete(context.Context, runnerv1.Completion) error { return nil }
 
-// lastSequence is the sequence of the last event in a batch.
 func lastSequence(events []json.RawMessage) int64 {
 	var event runnerv1.RunEvent
 	_ = json.Unmarshal(events[len(events)-1], &event)
 	return event.Sequence
 }
 
-// testSpool is the spool of a run in a fresh directory, sent to sink.
 func testSpool(t *testing.T, sink eventSink) *spool {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "runs", "run", "events.jsonl")
@@ -120,8 +117,6 @@ func TestSpoolSeeksAcknowledgedPrefix(t *testing.T) {
 	}
 }
 
-// An acknowledgment that stored less than the batch sent is not trusted, so
-// the batch is sent again.
 func TestSpoolDoesNotCheckpointPastWhatTheControlPlaneStored(t *testing.T) {
 	calls := 0
 	events := testSpool(t, func(context.Context, string, []json.RawMessage) (int64, error) {

@@ -19,7 +19,6 @@ type Querier interface {
 	// for work cannot both win.
 	LockRunnerContact(ctx context.Context, name string) (string, error)
 	TouchRunner(ctx context.Context, arg TouchRunnerParams) error
-	// Stores what a runner said about itself, and replaces what it said before.
 	UpdateRunner(ctx context.Context, arg UpdateRunnerParams) error
 }
 

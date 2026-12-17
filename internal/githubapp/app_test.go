@@ -28,7 +28,6 @@ func testKey(t *testing.T) *rsa.PrivateKey {
 	return key
 }
 
-// fakeGitHub checks each request's JWT and answers like the GitHub API.
 type fakeGitHub struct {
 	t             *testing.T
 	key           *rsa.PublicKey
@@ -241,8 +240,8 @@ func TestTokenIsAlwaysNew(t *testing.T) {
 	}
 }
 
-// Commits made with the app's tokens name its bot account, so GitHub shows
-// the app, not a person, as their author.
+// GitHub shows the app, not a person, as the author of commits that name its
+// bot account.
 func TestIdentityIsTheAppsBotAccount(t *testing.T) {
 	app, fake := newApp(t)
 	for range 2 {

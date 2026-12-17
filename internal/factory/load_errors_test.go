@@ -16,8 +16,6 @@ type badFactory struct {
 
 const workAgent = "---\nharness: claude\n---\nWork.\n"
 
-// targetPipeline is the pipeline a trigger or on_merge names: one required
-// input and one optional one.
 const targetPipeline = `description: Target pipeline.
 inputs:
   environment:
@@ -30,44 +28,33 @@ steps:
     run: true
 `
 
-// aPipeline returns a factory whose only pipeline is yaml, beside the agent a
-// step can name.
 func aPipeline(yaml string) map[string]string {
 	return map[string]string{"agents/work.md": workAgent, "pipelines/default.yaml": yaml}
 }
 
-// withTarget returns a factory of yaml beside the target pipeline.
 func withTarget(yaml string) map[string]string {
 	return withTargetFiles(map[string]string{"pipelines/default.yaml": yaml})
 }
 
-// withTargetFiles returns extra beside the work agent and the target pipeline.
 func withTargetFiles(extra map[string]string) map[string]string {
 	files := map[string]string{"agents/work.md": workAgent, "pipelines/target.yaml": targetPipeline}
 	maps.Copy(files, extra)
 	return files
 }
 
-// withRetry returns the valid factory with block as its default pipeline's
-// retry: block.
 func withRetry(block string) map[string]string {
 	files := validFactory()
 	files["pipelines/default.yaml"] = defaultPipeline + "retry:\n  " + block + "\n"
 	return files
 }
 
-// withPushGuard returns the valid factory with block as its default pipeline's
-// push_guard: block.
 func withPushGuard(block string) map[string]string {
 	files := validFactory()
 	files["pipelines/default.yaml"] = defaultPipeline + "push_guard:\n  " + block + "\n"
 	return files
 }
 
-// TestABrokenFactoryFailsTheLoad holds the problems a factory's YAML can have,
-// as `TestLoadRejectsInvalidFactories` holds the problems its directory can.
-// Load reports each one, and FromSources reports the same problem, since both
-// validate alike.
+// FromSources reports the same problem as Load, since both validate alike.
 func TestABrokenFactoryFailsTheLoad(t *testing.T) {
 	for _, test := range []badFactory{
 		{

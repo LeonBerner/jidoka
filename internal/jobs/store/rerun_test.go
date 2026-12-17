@@ -111,7 +111,6 @@ func TestReplyAfterAMergeForgetsTheMergedPullRequest(t *testing.T) {
 	if again.PRNumber != 0 || again.MergedAt != nil || again.PRState != "" || again.PreviousPRNumber != 7 {
 		t.Fatalf("stale pull request: number = %d, previous = %d, merged_at = %v, state = %q", again.PRNumber, again.PreviousPRNumber, again.MergedAt, again.PRState)
 	}
-	// A subsequent rerun after failing with no PR preserves PreviousPRNumber.
 	second := claimRun(t, store, again).Run
 	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: second.ID, Status: runs.Failed}, failedWith("boom"), nil, nil); err != nil {
 		t.Fatal(err)

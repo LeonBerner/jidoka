@@ -43,7 +43,6 @@ var (
 	streamClient = &http.Client{CheckRedirect: noRedirect}
 )
 
-// statusError is an answer from E2B other than the one a call expects.
 type statusError struct {
 	status  int
 	message string
@@ -84,8 +83,7 @@ type newSandbox struct {
 	Network    *network          `json:"network,omitempty"`
 }
 
-// network limits where a sandbox may connect. An allowed destination wins over
-// a denied one.
+// An allowed destination wins over a denied one.
 type network struct {
 	AllowOut []string `json:"allowOut,omitempty"`
 	DenyOut  []string `json:"denyOut,omitempty"`
@@ -138,12 +136,12 @@ func (a api) create(ctx context.Context, body newSandbox) (sandbox, error) {
 	return created, nil
 }
 
-// kill kills the sandbox. One E2B no longer knows counts as killed.
+// A sandbox E2B no longer knows counts as killed.
 func (a api) kill(ctx context.Context, id string) error {
 	return a.remove(ctx, "/sandboxes/"+url.PathEscape(id))
 }
 
-// remove deletes what path names. What E2B no longer knows counts as deleted.
+// What E2B no longer knows counts as deleted.
 func (a api) remove(ctx context.Context, path string) error {
 	response, err := a.call(ctx, http.MethodDelete, path, nil)
 	if err != nil {
@@ -217,12 +215,10 @@ func (a api) deleteSnapshot(ctx context.Context, id string) error {
 	return a.remove(ctx, "/templates/"+url.PathEscape(id))
 }
 
-// snapshots returns every snapshot of the key's team, from every page.
 func (a api) snapshots(ctx context.Context) ([]snapshot, error) {
 	return pages[snapshot](ctx, a, "/snapshots", url.Values{})
 }
 
-// pages returns the items of every page of the list at path.
 func pages[T any](ctx context.Context, a api, path string, query url.Values) ([]T, error) {
 	query.Set("limit", "100")
 	var items []T
@@ -277,7 +273,6 @@ func fileQuery(path string) string {
 	return url.Values{"path": {path}, "username": {sandboxUser}}.Encode()
 }
 
-// upload writes body to the file at path, an absolute path in the sandbox.
 func (e envd) upload(ctx context.Context, path string, body []byte) error {
 	request, err := e.request(ctx, http.MethodPost, "/files?"+fileQuery(path), bytes.NewReader(body))
 	if err != nil {
@@ -295,8 +290,7 @@ func (e envd) upload(ctx context.Context, path string, body []byte) error {
 	return nil
 }
 
-// download reads the file at path, an absolute path in the sandbox, and
-// refuses one longer than limit.
+// download refuses a file longer than limit.
 func (e envd) download(ctx context.Context, path string, limit int64) ([]byte, error) {
 	request, err := e.request(ctx, http.MethodGet, "/files?"+fileQuery(path), nil)
 	if err != nil {
@@ -320,7 +314,6 @@ func (e envd) download(ctx context.Context, path string, limit int64) ([]byte, e
 	return body, nil
 }
 
-// processConfig is the process a Start request runs.
 type processConfig struct {
 	Cmd  string            `json:"cmd"`
 	Args []string          `json:"args"`
@@ -340,8 +333,7 @@ type connectRequest struct {
 	} `json:"process"`
 }
 
-// start runs process as sandboxUser and streams its events. tag names the
-// process for connect.
+// tag names the process for connect.
 func (e envd) start(ctx context.Context, process processConfig, tag string) (*processStream, error) {
 	return e.stream(ctx, "Start", startRequest{Process: process, Tag: tag})
 }
@@ -409,7 +401,7 @@ type processEvent struct {
 	End *processEnd `json:"end"`
 }
 
-// processEnd says how a process ended. A zero exit code is left out.
+// A zero exit code is left out.
 type processEnd struct {
 	ExitCode int32  `json:"exitCode"`
 	Status   string `json:"status"`

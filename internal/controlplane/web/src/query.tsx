@@ -68,7 +68,6 @@ export function refetchOnWindowFocus() {
   });
 }
 
-// DataProvider is the Connect transport and the cache, for everything under it.
 export function DataProvider({ client, children }: { client: QueryClient; children: ReactNode }) {
   return <TransportProvider transport={transport}>
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -92,8 +91,6 @@ export function pollEvery(millis: number) {
   return ({ state }: { state: { error: unknown } }): number | false => state.error instanceof SignedOutError ? false : millis;
 }
 
-// Reads is what a write may have changed: every read of a service, or every
-// read of one method.
 export type Reads = DescService | DescMethodUnary;
 
 // keyOf is the key of every read in reads, whatever it asks. Pass it to
@@ -105,8 +102,6 @@ export function keyOf(reads: Reads) {
   return createConnectQueryKey({ schema: reads as DescMethodUnary, cardinality: "finite" });
 }
 
-// A WriteOptions is what useMutation takes, and the reads the write may have
-// changed. They default to every read of the method's own service.
 export type WriteOptions<I extends DescMessage, O extends DescMessage> = UseMutationOptions<I, O> & { invalidates?: Reads[] };
 
 // useWrite runs a method that changes something. When it succeeds, every read

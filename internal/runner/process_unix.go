@@ -111,7 +111,6 @@ func terminatedExitCode() int {
 	return 128 + int(syscall.SIGKILL)
 }
 
-// processEntry is one running process.
 type processEntry struct{ pid, parent, group int }
 
 // ps is available on both supported Unix hosts. Bound the scan so an unhealthy

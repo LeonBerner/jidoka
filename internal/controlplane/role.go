@@ -28,10 +28,8 @@ const (
 
 var roleNames = []string{RoleAll: "all", RoleAPI: "api", RoleScheduler: "scheduler", RoleFanout: "fanout"}
 
-// Roles names every role, for a flag's help.
 func Roles() string { return strings.Join(roleNames, "|") }
 
-// ParseRole reads a role by its name.
 func ParseRole(name string) (Role, error) {
 	if i := slices.Index(roleNames, name); i >= 0 {
 		return Role(i), nil
@@ -45,7 +43,6 @@ func (r Role) String() string { return roleNames[r] }
 // the lease.
 func (r Role) schedules() bool { return r == RoleAll || r == RoleScheduler }
 
-// serves says whether the process answers a method of the contract.
 func (r Role) serves(method protoreflect.MethodDescriptor) bool {
 	switch r {
 	case RoleAll, RoleAPI:

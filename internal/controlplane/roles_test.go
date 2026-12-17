@@ -63,8 +63,6 @@ func TestTokensOnlyDoWhatTheirRoleAllows(t *testing.T) {
 	}
 }
 
-// One runner cannot keep alive, write into or finish a run another runner
-// holds.
 func TestARunnerCanOnlyReportOnItsOwnRuns(t *testing.T) {
 	f := newFixture(t)
 	run := f.queueRun(t)
@@ -90,9 +88,7 @@ func TestARunnerCanOnlyReportOnItsOwnRuns(t *testing.T) {
 	}
 }
 
-// A runner can get a new GitHub token for its own active run, for that run's
-// repository only. No other runner can, and without a GitHub App there is
-// none to give.
+// Without a GitHub App there is no token to give.
 func TestARunnerGetsAFreshGitHubTokenForItsOwnRun(t *testing.T) {
 	f := newFixture(t)
 	run := f.queueRun(t)

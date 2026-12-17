@@ -14,7 +14,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
-// runs counts the running runs of each runner, as the run data would.
 type runs map[string]int
 
 func (r runs) RunningOn(_ context.Context, _ *sql.Tx, runner string) (int, error) {
@@ -161,7 +160,6 @@ func TestRemoveRunnerForgetsAnIdleOfflineRunner(t *testing.T) {
 	if len(runners) != 2 || runners[0].Name != "mac-mini" || runners[1].Name != "runner-1" {
 		t.Fatalf("runners = %+v", runners)
 	}
-	// A removed runner that asks for work again is back.
 	if err := store.RecordRunner(t.Context(), "old-laptop", runnerv1.Hello{Kind: "local", Slots: 1}); err != nil {
 		t.Fatal(err)
 	}

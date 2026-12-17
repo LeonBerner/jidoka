@@ -9,7 +9,6 @@ import (
 	"time"
 )
 
-// State is where a job is in its lifecycle.
 type State string
 
 const (
@@ -27,7 +26,6 @@ const (
 	Cancelled State = "cancelled"
 )
 
-// States lists every state, in lifecycle order.
 var States = []State{Working, Waiting, PRReady, Done, Failed, Cancelled}
 
 // Active reports whether the job can still change without a person running it again.
@@ -37,17 +35,13 @@ func (s State) Active() bool { return s == Working || s == Waiting || s == PRRea
 // so it cannot run again yet. A job's turn lasts until it leaves these states.
 func (s State) InTurn() bool { return s == Working || s == Waiting }
 
-// MergedBy says who merged a job's pull request.
 type MergedBy string
 
 const (
-	// MergedByJidoka is Jidoka's own merge, once its checks passed.
 	MergedByJidoka MergedBy = "jidoka"
-	// MergedByPerson is a person's merge from Jidoka's web app.
 	MergedByPerson MergedBy = "person"
 )
 
-// PRState is what Jidoka last read of a job's pull request.
 type PRState string
 
 const (
@@ -56,7 +50,6 @@ const (
 	PRClosed PRState = "closed"
 )
 
-// GateDecision is how a gate was resolved.
 type GateDecision string
 
 const (
@@ -83,7 +76,6 @@ type Gate struct {
 	Head string `json:"head,omitempty"`
 }
 
-// orNil is the gate, or nil when it holds nothing.
 func (g Gate) orNil() *Gate {
 	if g == (Gate{}) {
 		return nil
@@ -91,14 +83,14 @@ func (g Gate) orNil() *Gate {
 	return &g
 }
 
-// MergeGate is the merge gate's judgment of a job's pull request.
 type MergeGate struct {
 	Decision string
 	Risk     string
 	Reason   string
 }
 
-// Reviews are the reviews people left on a pull request. Bots' reviews are left out.
+// Reviews are the reviews people left on a pull request, without bots'
+// reviews.
 type Reviews struct {
 	Count int
 	First *time.Time
@@ -106,7 +98,6 @@ type Reviews struct {
 
 // PushHeld is a push that the push guard held, so nothing reached the forge.
 type PushHeld struct {
-	// Step is the step that pushed.
 	Step string `json:"step"`
 	// Findings are what the guard found, such as "changes protected path go.mod".
 	Findings []string `json:"findings"`
@@ -160,8 +151,7 @@ type Job struct {
 	// Shipping is what the control plane keeps while it waits for the pull
 	// request's checks, to merge it or report a failed one. Empty when nothing waits.
 	Shipping string `json:"shipping,omitempty"`
-	// MergeGateDecision, MergeGateRisk and MergeGateReason record the merge
-	// gate's judgment. All are empty when no merge gate ran.
+	// These three are empty when no merge gate ran.
 	MergeGateDecision string `json:"merge_gate_decision,omitempty"`
 	MergeGateRisk     string `json:"merge_gate_risk,omitempty"`
 	MergeGateReason   string `json:"merge_gate_reason,omitempty"`
@@ -224,7 +214,6 @@ func (j Job) resume(step, checkpointRun string) Job {
 	return j
 }
 
-// judge makes the next run the merge gate run, which judges head.
 func (j Job) judge(head string) Job {
 	j = j.resume("", "")
 	j.MergeGateHead = head
@@ -240,7 +229,6 @@ func (j Job) leaveGate() Job {
 	return j
 }
 
-// decideGate records how the gate the job waited at was resolved.
 func (j Job) decideGate(by string, at time.Time, decision GateDecision, reason string) Job {
 	j = j.leaveGate()
 	j.Gate = &Gate{DecidedBy: by, DecidedAt: &at, Decision: decision, Reason: reason}
@@ -264,7 +252,6 @@ type Generation struct {
 	PRStateAt *time.Time
 }
 
-// Generation is the job's current generation.
 func (j Job) Generation() Generation { return Generation{State: j.State, PRStateAt: j.PRStateAt} }
 
 func (j Job) in(g Generation) bool {
@@ -275,10 +262,8 @@ func (j Job) in(g Generation) bool {
 
 var (
 	// ErrEnded means the job has ended, so only running it again changes it.
-	ErrEnded = errors.New("the job has ended")
-	// ErrNotWorking means the job has no run going or due.
+	ErrEnded      = errors.New("the job has ended")
 	ErrNotWorking = errors.New("the job is not working")
-	// ErrNotWaiting means the job is not paused at a gate.
 	ErrNotWaiting = errors.New("the job is not waiting at a gate")
 	// ErrStillWorking means the job, or another job of its automation, has a
 	// run going or about to, so it cannot run again yet.
@@ -286,22 +271,15 @@ var (
 	// ErrIssueTaken means another job holds the job's issue, so the job
 	// cannot run again until that one ends. The error is an *IssueTakenError
 	// that names the other job.
-	ErrIssueTaken = errors.New("another job is working on the issue")
-	// ErrNoCheckpoint means no saved checkpoint is there to resume from.
+	ErrIssueTaken   = errors.New("another job is working on the issue")
 	ErrNoCheckpoint = errors.New("no saved checkpoint is available to resume from")
-	// ErrNoHeldPush means the push guard did not hold the job's last push at the
-	// step to run again from, so there is no push to allow.
-	ErrNoHeldPush = errors.New("no push was held at that step, so there is none to allow")
-	// ErrStale means the job changed since the caller listed it.
-	ErrStale = errors.New("the job changed since it was listed")
-	// ErrNoChange means the event changes nothing about the job.
-	ErrNoChange = errors.New("nothing changes")
-	// ErrNotItsPR means the pull request the event names is not the job's.
-	ErrNotItsPR = errors.New("the pull request is not the job's")
+	ErrNoHeldPush   = errors.New("no push was held at that step, so there is none to allow")
+	ErrStale        = errors.New("the job changed since it was listed")
+	ErrNoChange     = errors.New("nothing changes")
+	ErrNotItsPR     = errors.New("the pull request is not the job's")
 )
 
-// IllegalError is a job that cannot take an event in its state. Reason is
-// one of the errors above.
+// Reason is one of the errors above.
 type IllegalError struct {
 	From   State
 	Event  Event
@@ -314,7 +292,6 @@ func (e *IllegalError) Error() string {
 
 func (e *IllegalError) Unwrap() error { return e.Reason }
 
-// IssueTakenError is ErrIssueTaken with the job that holds the issue.
 type IssueTakenError struct {
 	JobID       string
 	Repo        string
@@ -325,5 +302,4 @@ func (e *IssueTakenError) Error() string {
 	return fmt.Sprintf("job %s is already working on %s#%d; reply there, or cancel it first", e.JobID, e.Repo, e.IssueNumber)
 }
 
-// Is makes errors.Is(err, ErrIssueTaken) true.
 func (e *IssueTakenError) Is(target error) bool { return target == ErrIssueTaken }

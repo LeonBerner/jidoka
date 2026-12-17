@@ -64,7 +64,6 @@ func TestStepEnvironmentBaseBranchVars(t *testing.T) {
 
 func TestCheckpointUsesCustomBaseBranch(t *testing.T) {
 	bare := initBareRemote(t)
-	// Add a release/1.2 branch on bare with its own commit beyond main.
 	seed := t.TempDir()
 	runTestGit(t, seed, "clone", "--quiet", bare, ".")
 	runTestGit(t, seed, "switch", "-c", "release/1.2")
@@ -100,7 +99,6 @@ git commit -m "Job commit"
 		t.Fatalf("checkpoint patch missing Job commit:\n%s", res1.Checkpoint.Patch)
 	}
 
-	// Resume from review in a fresh workspace and verify 1 commit ahead of origin/release/1.2.
 	req2 := stepsRequest(
 		runnerv1.Step{Name: "checkout", Run: checkout},
 		runnerv1.Step{Name: "implement", Run: "exit 99"},

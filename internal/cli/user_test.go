@@ -20,7 +20,6 @@ func TestUserCLILifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Seed 2 users directly via Store.
 	db, err := database.Open(dbPath)
 	if err != nil {
 		t.Fatal(err)
@@ -50,7 +49,6 @@ func TestUserCLILifecycle(t *testing.T) {
 		t.Fatalf("user list code=%d out=%q err=%q", code, out, errOut)
 	}
 
-	// Sole admin cannot be disabled via CLI.
 	_, errOut, code = runCLI("user", "disable", "octo")
 	if code == 0 || !strings.Contains(errOut, "last active admin") {
 		t.Fatalf("disable sole admin code=%d err=%q", code, errOut)

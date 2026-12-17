@@ -28,7 +28,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/sources"
 )
 
-// jobAPI serves jidoka.v1.JobService.
 type jobAPI struct{ server *Server }
 
 func (a jobAPI) CreateJob(ctx context.Context, request *connect.Request[jidokav1.CreateJobRequest]) (*connect.Response[jidokav1.CreateJobResponse], error) {
@@ -246,7 +245,6 @@ func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.Ge
 	return connect.NewResponse(response), nil
 }
 
-// queueWait is why a queued job waits, as the API sends it.
 func queueWait(wait engine.Wait) *jidokav1.QueueWait {
 	message := &jidokav1.QueueWait{FailsAt: timestampPointer(wait.FailsAt)}
 	for _, reason := range wait.Reasons {
@@ -374,8 +372,6 @@ func (a jobAPI) DeleteJob(ctx context.Context, request *connect.Request[jidokav1
 	return connect.NewResponse(&jidokav1.DeleteJobResponse{}), nil
 }
 
-// auditAPI records what the caller did to a job, an automation, a member, an
-// invite or a token.
 func (s *Server) auditAPI(ctx context.Context, request connect.AnyRequest, action, target string, extra ...slog.Attr) {
 	caller, _ := principalFromContext(ctx)
 	id := caller.TokenID
@@ -385,9 +381,9 @@ func (s *Server) auditAPI(ctx context.Context, request connect.AnyRequest, actio
 	s.audit(callRequest(ctx, request), action, id, caller.Name, target, "succeeded", append([]slog.Attr{slog.Bool("api", true), slog.String("method", caller.AuthMethod)}, extra...)...)
 }
 
-// callRequest is the HTTP request a Connect call stands for, with what the
-// session, cookie and audit helpers read from one: its address, headers and
-// context. A Connect handler is not given the request itself.
+// A Connect handler is not given the HTTP request itself. callRequest stands
+// in for it with what the session, cookie and audit helpers read: its address,
+// headers and context.
 func callRequest(ctx context.Context, request connect.AnyRequest) *http.Request {
 	r := (&http.Request{Method: request.HTTPMethod(), RemoteAddr: request.Peer().Addr, Header: request.Header()}).WithContext(ctx)
 	if viaTLS, _ := ctx.Value(viaTLSKey{}).(bool); viaTLS {
@@ -396,8 +392,8 @@ func callRequest(ctx context.Context, request connect.AnyRequest) *http.Request 
 	return r
 }
 
-// rerunJob runs a job that ended again, from its first step, or from fromStep
-// when the latest run saved a checkpoint to resume from.
+// The job runs from its first step, or from fromStep when the latest run saved
+// a checkpoint to resume from.
 func (s *Server) rerunJob(ctx context.Context, id, by string, actsFor jobs.ActsFor, fromStep string, allowHeldPush bool) (jobstore.Job, error) {
 	if fromStep == "" && allowHeldPush {
 		return jobstore.Job{}, connect.NewError(connect.CodeInvalidArgument, errors.New("allow_held_push needs from_step, the step that held the push"))
@@ -436,12 +432,12 @@ func (s *Server) rerunJob(ctx context.Context, id, by string, actsFor jobs.ActsF
 	return s.orchestrator.Signal(ctx, id, orchestrator.Rerun{By: by, ActsFor: actsFor, FromStep: fromStep, AllowHeldPush: allowHeldPush})
 }
 
-// maxReplyBytes is the longest note a reply may carry: a few paragraphs, a
-// small part of the log a run reads (jobstore.MaxLogBytes).
+// maxReplyBytes is a few paragraphs, a small part of the log a run reads
+// (jobstore.MaxLogBytes).
 const maxReplyBytes = 4 << 10
 
-// replyJob adds by's note to a job for its next run. An eval job replays
-// another, so a note from a person would spoil the comparison.
+// An eval job replays another, so a note from a person would spoil the
+// comparison.
 func (s *Server) replyJob(ctx context.Context, id, by string, actsFor jobs.ActsFor, message string) (jobstore.Job, error) {
 	message = strings.TrimSpace(message)
 	switch {
@@ -460,7 +456,6 @@ func (s *Server) replyJob(ctx context.Context, id, by string, actsFor jobs.ActsF
 	return s.orchestrator.Signal(ctx, id, orchestrator.Reply{By: by, ActsFor: actsFor, Comments: []jobs.Comment{{Body: message}}})
 }
 
-// jobFor is the API's job for a job the caller just changed.
 func (s *Server) jobFor(ctx context.Context, record jobstore.Job) (*jidokav1.Job, error) {
 	history, err := s.runs.ForJob(ctx, record.ID)
 	if err != nil {
@@ -482,8 +477,8 @@ func anyRunning(history []runstore.Run) bool {
 	return false
 }
 
-// jobMessage is the API's job for record. members names the team members by
-// ID, as mergers does, to say who merged its pull request.
+// members names the team members by ID, as mergers does, to say who merged the
+// pull request.
 func (s *Server) jobMessage(record jobstore.Job, state jidokav1.JobState, runsOn []string, members map[string]string) *jidokav1.Job {
 	job := &jidokav1.Job{
 		Id:         record.ID,
@@ -552,8 +547,8 @@ func mergedBy(job jobs.Job, members map[string]string) string {
 	return ""
 }
 
-// mergers names, by ID, the team members who merged the pull requests of
-// records from Jidoka. It reads the team only when one of them did.
+// mergers reads the team only when a member merged one of the pull requests
+// from Jidoka.
 func (s *Server) mergers(ctx context.Context, records ...jobstore.Job) (map[string]string, error) {
 	if !slices.ContainsFunc(records, func(record jobstore.Job) bool { return record.MergedByUser != "" }) {
 		return nil, nil
@@ -580,9 +575,8 @@ func memberNames(users []identity.User) map[string]string {
 	return names
 }
 
-// isWaitingForCI reports whether a pr_ready job is waiting on CI checks to
-// auto-merge rather than held for human review. A JSON-encoded ship.Watch with
-// an empty or absent hold means Jidoka will merge once checks pass.
+// A JSON-encoded ship.Watch with an empty or absent hold means Jidoka will
+// merge once checks pass, rather than hold the pull request for a person.
 func isWaitingForCI(job jobstore.Job) bool {
 	if job.State != jobs.PRReady {
 		return false
@@ -644,7 +638,7 @@ func runMessage(run runstore.Run) *jidokav1.Run {
 	return message
 }
 
-// millis is a duration in milliseconds as the contract sends it. Zero is unset.
+// Zero is unset.
 func millis(milliseconds int64) *durationpb.Duration {
 	if milliseconds <= 0 {
 		return nil
@@ -674,9 +668,8 @@ func pipelineSteps(steps []stepView) []*jidokav1.PipelineStep {
 	return message
 }
 
-// deliveryMessage shows an outbox row the job page cares about: one still to send, or one that
-// ended with an error. A row that arrived gives nil. A row with a delivery time and an error
-// was dropped as permanent.
+// deliveryMessage gives nil for a row that arrived. A row with a delivery time
+// and an error was dropped as permanent.
 func deliveryMessage(d jobstore.Delivery) *jidokav1.Delivery {
 	givenUp := d.DeliveredAt != nil && d.LastError != ""
 	if d.DeliveredAt != nil && !givenUp {

@@ -23,7 +23,6 @@ SELECT id, role, email, name, avatar_url, invited_by, disabled_at, created_at, u
 FROM users WHERE id = sqlc.arg(id);
 
 -- name: GetUserByIDOrLogin :one
--- The user with the ID, or the one whose account on host has the login now.
 SELECT id, role, email, name, avatar_url, invited_by, disabled_at, created_at, updated_at
 FROM users
 WHERE id = sqlc.arg(key)
@@ -50,7 +49,6 @@ VALUES (sqlc.arg(id), sqlc.arg(role), sqlc.arg(email), sqlc.arg(name), sqlc.arg(
         sqlc.arg(created_at), sqlc.arg(updated_at));
 
 -- name: GetAccountHolder :one
--- The user whose account on host has the ID.
 SELECT user_id FROM forge_accounts WHERE host = sqlc.arg(host) AND account_id = sqlc.arg(account_id);
 
 -- name: ListForgeAccounts :many
@@ -60,7 +58,6 @@ SELECT user_id, host, account_id, login FROM forge_accounts;
 SELECT user_id, host, account_id, login FROM forge_accounts WHERE user_id = sqlc.arg(user_id);
 
 -- name: PutForgeAccount :exec
--- Sets the user's account on host, in place of any they had there.
 INSERT INTO forge_accounts(user_id, host, account_id, login)
 VALUES (sqlc.arg(user_id), sqlc.arg(host), sqlc.arg(account_id), sqlc.arg(login))
 ON CONFLICT (user_id, host) DO UPDATE SET account_id = excluded.account_id, login = excluded.login;

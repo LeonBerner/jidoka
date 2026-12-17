@@ -10,15 +10,12 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
-// listJobsPath is a plain GET of ListJobs with an empty request, a read any
-// signed-in caller can make.
+// listJobsPath is a read any signed-in caller can make.
 const listJobsPath = "/api/jidoka.v1.JobService/ListJobs?encoding=json&message=%7B%7D"
 
-// jobProcedure is the path of a JobService method, for a plain JSON call.
 func jobProcedure(method string) string { return "/api/jidoka.v1.JobService/" + method }
 
-// jobClient and runClient are the generated Connect clients for JobService and
-// RunService. A read goes as a GET, as the web app sends it.
+// A read goes as a GET, as the web app sends it.
 func (f *fixture) jobClient() jidokav1connect.JobServiceClient {
 	return jidokav1connect.NewJobServiceClient(f.http.Client(), f.http.URL+"/api", connect.WithHTTPGet())
 }
@@ -27,8 +24,6 @@ func (f *fixture) runClient() jidokav1connect.RunServiceClient {
 	return jidokav1connect.NewRunServiceClient(f.http.Client(), f.http.URL+"/api", connect.WithHTTPGet())
 }
 
-// promptJob is a request to start a job on a prompt in owner/repo, with the
-// pipeline the fixture serves by default.
 func promptJob(key string) *jidokav1.CreateJobRequest {
 	return &jidokav1.CreateJobRequest{
 		Key:        key,
@@ -47,7 +42,6 @@ func (f *fixture) createJob(t *testing.T, token string, request *jidokav1.Create
 	return response.Msg, nil
 }
 
-// run starts a job on a prompt as the fixture's token and returns it.
 func (f *fixture) run(t *testing.T, key string) *jidokav1.Job {
 	t.Helper()
 	f.connect(t)
@@ -61,8 +55,6 @@ func (f *fixture) run(t *testing.T, key string) *jidokav1.Job {
 	return created.Job
 }
 
-// runWith starts a job on a prompt with a pipeline, a repository and inputs, as
-// the fixture's token, and returns the call's error as well.
 func (f *fixture) runWith(t *testing.T, key, pipeline, repository, prompt string, inputs map[string]string) (*jidokav1.Job, error) {
 	t.Helper()
 	request := promptJob(key)
@@ -75,7 +67,6 @@ func (f *fixture) runWith(t *testing.T, key, pipeline, repository, prompt string
 	return created.Job, nil
 }
 
-// mustRunWith is runWith that fails the test on an error.
 func (f *fixture) mustRunWith(t *testing.T, key, pipeline, repository, prompt string, inputs map[string]string) *jidokav1.Job {
 	t.Helper()
 	job, err := f.runWith(t, key, pipeline, repository, prompt, inputs)
@@ -94,7 +85,6 @@ func (f *fixture) listJobs(t *testing.T, token string, request *jidokav1.ListJob
 	return response.Msg, nil
 }
 
-// jobList lists jobs as the fixture's token and fails the test on an error.
 func (f *fixture) jobList(t *testing.T, request *jidokav1.ListJobsRequest) *jidokav1.ListJobsResponse {
 	t.Helper()
 	list, err := f.listJobs(t, f.token, request)
@@ -113,7 +103,6 @@ func (f *fixture) getJobAs(t *testing.T, id, token string) (*jidokav1.GetJobResp
 	return response.Msg, nil
 }
 
-// jobDetail is everything GetJob says about a job. It fails the test on an error.
 func (f *fixture) jobDetail(t *testing.T, id string) *jidokav1.GetJobResponse {
 	t.Helper()
 	detail, err := f.getJobAs(t, id, f.token)
@@ -123,8 +112,7 @@ func (f *fixture) jobDetail(t *testing.T, id string) *jidokav1.GetJobResponse {
 	return detail
 }
 
-// lacking is what GetJob says the closest online runner lacks of a queued
-// job's run, or nil when no runner lacking something holds the job back.
+// lacking is nil when no runner lacking something holds the job back.
 func lacking(detail *jidokav1.GetJobResponse) *jidokav1.RunnerLacks {
 	for _, reason := range detail.GetWait().GetReasons() {
 		if lacks := reason.GetRunnerLacks(); lacks != nil {
@@ -134,7 +122,6 @@ func lacking(detail *jidokav1.GetJobResponse) *jidokav1.RunnerLacks {
 	return nil
 }
 
-// getJob is the job GetJob returns. It fails the test on an error.
 func (f *fixture) getJob(t *testing.T, id string) *jidokav1.Job {
 	t.Helper()
 	return f.jobDetail(t, id).Job
@@ -209,7 +196,6 @@ func (f *fixture) getRunPatch(t *testing.T, runID, token string) (*jidokav1.GetR
 	return response.Msg, nil
 }
 
-// assign starts a job on a prompt with the title "T" and returns its job.
 func (f *fixture) assign(t *testing.T, key string) jobstore.Job {
 	t.Helper()
 	f.connect(t)
@@ -227,7 +213,6 @@ func (f *fixture) assign(t *testing.T, key string) jobstore.Job {
 	return job
 }
 
-// pipelineStepNames are the names of the steps GetJob shows for a job's pipeline.
 func (f *fixture) pipelineStepNames(t *testing.T, id string) []string {
 	t.Helper()
 	var names []string

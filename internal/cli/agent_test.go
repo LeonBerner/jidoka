@@ -178,7 +178,6 @@ func TestAgentRespectsHarnessAndModelEnvOverrides(t *testing.T) {
 		t.Fatalf("agent = %+v", agent)
 	}
 
-	// Harness override without model clears the agent file's model and custom program.
 	t.Setenv("JIDOKA_HARNESS", "codex")
 	t.Setenv("JIDOKA_MODEL", "")
 	_, _, agent, err = agentTurn(control, "review")
@@ -189,7 +188,6 @@ func TestAgentRespectsHarnessAndModelEnvOverrides(t *testing.T) {
 		t.Fatalf("agent = %+v", agent)
 	}
 
-	// Model-only override keeps the agent file's harness and command.
 	t.Setenv("JIDOKA_HARNESS", "")
 	t.Setenv("JIDOKA_MODEL", "opus")
 	_, _, agent, err = agentTurn(control, "review")
@@ -200,7 +198,6 @@ func TestAgentRespectsHarnessAndModelEnvOverrides(t *testing.T) {
 		t.Fatalf("agent = %+v", agent)
 	}
 
-	// Invalid harness override fails clearly.
 	t.Setenv("JIDOKA_HARNESS", "bogus")
 	t.Setenv("JIDOKA_MODEL", "")
 	if _, _, _, err := agentTurn(control, "review"); err == nil || !strings.Contains(err.Error(), "JIDOKA_HARNESS") {
@@ -237,7 +234,6 @@ func TestRunnerShellScriptsRespectHarnessAndModelOverrides(t *testing.T) {
 		}
 	}
 
-	// Real jidoka agent + verdict via the test binary, plus a stub push for publish.sh.
 	writeBin("jidoka", fmt.Sprintf(`#!/bin/sh
 if [ "$1" = "push" ]; then
   exit 0
@@ -245,7 +241,7 @@ fi
 exec env JIDOKA_TEST_CLI=1 %q -test.run=^TestJidokaAgentHelper$ -- "$@"
 `, testBinary))
 
-	// Fake agy records its harness and --model argument, writes review.json when reviewing, and emits stream-json.
+	// Fake agy writes review.json when reviewing, as the review agent does.
 	writeBin("agy", fmt.Sprintf(`#!/bin/sh
 model=""
 prev=""
@@ -267,7 +263,6 @@ printf '{"event":"init","init":{"model":"gemini-4-neon-high"}}\n'
 printf '{"event":"result","result":{"status":"SUCCESS","num_turns":1,"usage":{"total_tokens":120}}}\n'
 `, logFile))
 
-	// Fake claude records its harness and --model argument and emits stream-json with usage.
 	writeBin("claude", fmt.Sprintf(`#!/bin/sh
 model=""
 prev=""
@@ -291,7 +286,6 @@ printf '{"type":"result","num_turns":1,"total_cost_usd":0.42,"usage":{"input_tok
 		Vars:       map[string]string{"repo": "owner/repo"},
 		Prompt:     "Add feature X.",
 		Files: map[string]string{
-			// All three agent files default to claude with no model.
 			"agents/review.md":  "---\nharness: claude\n---\nReview the branch.\n",
 			"agents/revise.md":  "---\nharness: claude\n---\nAddress the review.\n",
 			"agents/publish.md": "---\nharness: claude\n---\nOpen a PR.\n",
@@ -367,7 +361,6 @@ printf '{"type":"result","num_turns":1,"total_cost_usd":0.42,"usage":{"input_tok
 		t.Fatalf("invocations = %q, want %q", lines, wantLines)
 	}
 
-	// Verify direct `jidoka agent` records the overridden harness/model in usage.json.
 	control := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(control, "agents"), 0o700); err != nil {
 		t.Fatal(err)
@@ -399,8 +392,8 @@ printf '{"type":"result","num_turns":1,"total_cost_usd":0.42,"usage":{"input_tok
 	}
 }
 
-// named keeps who ran, after checking that each agent says when it started
-// and ended, which the tests that call it do not compare.
+// named keeps who ran. It checks that each agent says when it started and ended,
+// which the tests that call it do not compare.
 func named(t *testing.T, agents []runnerv1.Agent) []runnerv1.Agent {
 	t.Helper()
 	names := make([]runnerv1.Agent, len(agents))

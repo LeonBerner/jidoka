@@ -14,7 +14,6 @@ VALUES(sqlc.arg(id), '', sqlc.arg(job_id), sqlc.arg(repo), sqlc.arg(kind), sqlc.
 ON CONFLICT(id) DO NOTHING;
 
 -- name: PutEvidence :exec
--- Puts evidence in a lesson.
 INSERT INTO lesson_evidence(id, lesson_id, job_id, repo, kind, author, url, pr_url, quote, at)
 VALUES(sqlc.arg(id), sqlc.arg(lesson_id), sqlc.arg(job_id), sqlc.arg(repo), sqlc.arg(kind), sqlc.arg(author), sqlc.arg(url), sqlc.arg(pr_url), sqlc.arg(quote), sqlc.arg(at))
 ON CONFLICT(id) DO UPDATE SET lesson_id = excluded.lesson_id;

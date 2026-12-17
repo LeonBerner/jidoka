@@ -53,7 +53,6 @@ func TestSignInSetsAnOpaqueSessionCookie(t *testing.T) {
 	if got := f.call(t, http.MethodGet, listJobsPath, "", nil, cookie); got.Code != http.StatusOK {
 		t.Fatalf("status = %d", got.Code)
 	}
-	// Stuffing the raw bearer token directly into the session cookie must not work.
 	if got := f.call(t, http.MethodGet, listJobsPath, "", nil, &http.Cookie{Name: sessionCookie, Value: f.token}); got.Code != http.StatusUnauthorized {
 		t.Fatalf("raw token in cookie = %d, want 401", got.Code)
 	}
@@ -68,8 +67,6 @@ func TestSignInCookieIsSecureUnderTLS(t *testing.T) {
 	}
 }
 
-// Over a public https URL the cookie is the __Host- one, and a plain cookie
-// name is used for plain http, so a sign-in never sets the wrong one.
 func TestSignInCookieNameFollowsThePublicURL(t *testing.T) {
 	for _, test := range []struct {
 		publicURL string
@@ -136,7 +133,6 @@ func TestSignOutClearsAndRevokesTheSession(t *testing.T) {
 	if cookie == nil || cookie.Value != "" || cookie.MaxAge >= 0 || !cookie.HttpOnly || cookie.Path != "/" {
 		t.Fatalf("cookie = %+v", cookie)
 	}
-	// Reusing the revoked session cookie must fail.
 	if got := f.call(t, http.MethodGet, listJobsPath, "", nil, signedIn); got.Code != http.StatusUnauthorized {
 		t.Fatalf("revoked session still worked: %d", got.Code)
 	}
@@ -156,8 +152,6 @@ func TestRevokingATokenEndsItsSignIn(t *testing.T) {
 	}
 }
 
-// A browser session a token signed in ends when the control plane restarts
-// with token sign-in turned off. The token itself still works as a bearer.
 func TestTurningTokenSignInOffEndsTheSessionsTokensSignedIn(t *testing.T) {
 	fakegh.Install(t, testConfig().GitHub.Handle)
 	stores := openTestStores(t)
@@ -188,7 +182,6 @@ func TestTurningTokenSignInOffEndsTheSessionsTokensSignedIn(t *testing.T) {
 	}
 }
 
-// GetMe says who is calling: a token by its name, and how it came.
 func TestGetMeNamesTheTokenAndHowItSignedIn(t *testing.T) {
 	f := newFixture(t)
 	me, err := f.me(f.token, nil)
@@ -202,8 +195,7 @@ func TestGetMeNamesTheTokenAndHowItSignedIn(t *testing.T) {
 	}
 }
 
-// GetAuthStatus is the one call a signed-out page makes. It says how to sign in,
-// and whether the browser already has.
+// GetAuthStatus is the one call a signed-out page makes.
 func TestGetAuthStatusSaysHowToSignInAndWhetherYouHave(t *testing.T) {
 	f := newFixture(t)
 	status := func(token string) *connect.Response[jidokav1.GetAuthStatusResponse] {

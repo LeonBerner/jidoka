@@ -17,7 +17,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/tracker"
 )
 
-// TrackerName is the job source of jobs from GitHub issues.
 const TrackerName = "github"
 
 const (
@@ -48,7 +47,6 @@ type issues struct {
 	client *ghclient.Client
 }
 
-// The parts of GitHub's issues, timelines and comments the tracker reads.
 type (
 	issueUser struct {
 		ID    int64  `json:"id"`
@@ -121,9 +119,8 @@ func (found issue) neutral() labeltracker.Issue {
 	return neutral
 }
 
-// pages reads a list page by page, up to maxPages, until a page is short or
-// done says it has what it needs. It reports whether the list goes on past
-// the pages it read.
+// pages reads up to maxPages, until a page is short or done says it has what it
+// needs. It reports whether the list goes on past the pages it read.
 func pages[T any](ctx context.Context, client *ghclient.Client, repo forge.RepoRef, operation, path string, query url.Values, maxPages int, done func(T) bool) ([]T, bool, error) {
 	if query == nil {
 		query = url.Values{}
@@ -215,7 +212,7 @@ func (h issues) Issue(ctx context.Context, repo forge.RepoRef, number int) (labe
 	return h.send(ctx, repo, "read issue", http.MethodGet, fmt.Sprintf("/issues/%d", number), nil)
 }
 
-// SetOpen closes an issue as completed, which sets its status to Done.
+// GitHub sets the status of an issue closed as completed to Done.
 func (h issues) SetOpen(ctx context.Context, repo forge.RepoRef, number int, open bool) (labeltracker.Issue, error) {
 	change := map[string]string{"state": "open"}
 	if !open {
@@ -224,8 +221,7 @@ func (h issues) SetOpen(ctx context.Context, repo forge.RepoRef, number int, ope
 	return h.send(ctx, repo, "edit issue", http.MethodPatch, fmt.Sprintf("/issues/%d", number), change)
 }
 
-// SetStatus sets one of GitHub's issue statuses. Where GitHub has none, the
-// answer has none.
+// Where GitHub has no issue statuses, the answer has none.
 func (h issues) SetStatus(ctx context.Context, repo forge.RepoRef, number int, status labeltracker.Status) (labeltracker.Issue, error) {
 	return h.send(ctx, repo, "set issue status", http.MethodPatch, fmt.Sprintf("/issues/%d", number), map[string]string{"status": string(status)})
 }
@@ -235,7 +231,7 @@ func (h issues) AddLabels(ctx context.Context, repo forge.RepoRef, number int, l
 	return classify(h.client.REST(ctx, repo.Path(), "add labels", http.MethodPost, endpoint, map[string][]string{"labels": labels}, nil))
 }
 
-// RemoveLabel treats GitHub's 404 for a label not on the issue as done.
+// GitHub answers 404 for a label not on the issue, which is done.
 func (h issues) RemoveLabel(ctx context.Context, repo forge.RepoRef, number int, label string) error {
 	if err := classify(h.client.RemoveLabel(ctx, repo.Path(), number, label)); !forge.IsNotFound(err) {
 		return err
@@ -247,14 +243,13 @@ func (h issues) Comment(ctx context.Context, repo forge.RepoRef, number int, bod
 	return classify(h.client.PostComment(ctx, repo.Path(), number, body))
 }
 
-// Assign adds login to the assignees. GitHub assigns only accounts with push
-// access and drops any other without an error.
+// GitHub assigns only accounts with push access and drops any other without an
+// error.
 func (h issues) Assign(ctx context.Context, repo forge.RepoRef, number int, _ []string, login string) ([]string, error) {
 	answer, err := h.send(ctx, repo, "assign issue", http.MethodPost, fmt.Sprintf("/issues/%d/assignees", number), map[string][]string{"assignees": {login}})
 	return answer.Assignees, err
 }
 
-// send sends one request about an issue and reads the issue it answers with.
 func (h issues) send(ctx context.Context, repo forge.RepoRef, operation, method, path string, body any) (labeltracker.Issue, error) {
 	var answer issue
 	err := classify(h.client.REST(ctx, repo.Path(), operation, method, "repos/"+repo.Path()+path, body, &answer))

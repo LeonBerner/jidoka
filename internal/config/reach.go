@@ -57,7 +57,6 @@ var nat64Ranges = []netip.Prefix{
 	netip.MustParsePrefix("64:ff9b:1::/48"),
 }
 
-// ipv4Mapped is the range of IPv4 addresses written as IPv6.
 var ipv4Mapped = netip.MustParsePrefix("::ffff:0:0/96")
 
 // Unmap returns the IPv4 address that addr carries, when it is an IPv4 address
@@ -75,7 +74,6 @@ func Unmap(addr netip.Addr) netip.Addr {
 	return addr
 }
 
-// Contains reports whether addr is one of the proxies.
 func (p Proxies) Contains(addr netip.Addr) bool {
 	addr = Unmap(addr)
 	for _, prefix := range p {
@@ -86,7 +84,6 @@ func (p Proxies) Contains(addr netip.Addr) bool {
 	return false
 }
 
-// UnmarshalYAML reads a list of addresses and CIDRs.
 func (p *Proxies) UnmarshalYAML(node *yaml.Node) error {
 	var entries []string
 	if err := node.Decode(&entries); err != nil {
@@ -159,9 +156,7 @@ func publicLimit(prefix netip.Prefix) int {
 	return 32
 }
 
-// applyReach takes server.listen, server.public_url and
-// server.trusted_proxies from the environment when it names them, and checks
-// public_url. An error names the setting the value came from.
+// An error from applyReach names the setting the value came from.
 func applyReach(server Server, getenv func(string) string) (Server, error) {
 	if listen := strings.TrimSpace(getenv(ListenEnv)); listen != "" {
 		server.Listen = listen
@@ -188,8 +183,6 @@ func applyReach(server Server, getenv func(string) string) (Server, error) {
 	return server, nil
 }
 
-// signInFromEnv sets auth.github.enabled, auth.allow_token_only_public and
-// auth.proxy from the environment when it names them, and checks auth.proxy.
 func signInFromEnv(auth Auth, getenv func(string) string) (Auth, error) {
 	for name, setting := range map[string]*bool{
 		GitHubSignInEnv:         &auth.GitHub.Enabled,
@@ -213,10 +206,8 @@ func signInFromEnv(auth Auth, getenv func(string) string) (Auth, error) {
 	return auth, nil
 }
 
-// ProxyHeaderEnv, ProxyMatchEnv and ProxySecretEnv set auth.proxy: the header
-// in which the proxy in front names the person it signed in, what it names them
-// by, and the secret the proxy proves itself with. The secret comes only from
-// the environment.
+// ProxyHeaderEnv, ProxyMatchEnv and ProxySecretEnv set auth.proxy. The secret
+// the proxy proves itself with comes only from the environment.
 const (
 	ProxyHeaderEnv = "JIDOKA_PROXY_HEADER"
 	ProxyMatchEnv  = "JIDOKA_PROXY_MATCH"
@@ -226,7 +217,6 @@ const (
 // ProxySecretHeader is the header in which the proxy sends JIDOKA_PROXY_SECRET.
 const ProxySecretHeader = "Jidoka-Proxy-Secret"
 
-// MinProxySecretLength is the fewest characters JIDOKA_PROXY_SECRET may have.
 const MinProxySecretLength = 32
 
 // ProxyMatch is what auth.proxy.header names a member by.
@@ -273,19 +263,16 @@ type ProxySignIn struct {
 	// Header is the header that names the person, such as X-Forwarded-Email.
 	// Empty turns proxy sign-in off.
 	Header string `yaml:"header"`
-	// Match is what Header names a member by: MatchGitHubID or MatchEmail.
-	// Header needs it.
+	// Match is what Header names a member by. Header needs it.
 	Match ProxyMatch `yaml:"match"`
 	// Secret is JIDOKA_PROXY_SECRET. It is never read from the file.
 	Secret string `yaml:"-"`
 }
 
-// Enabled reports whether members sign in from the proxy's header.
 func (p ProxySignIn) Enabled() bool { return p.Header != "" }
 
-// Check reports why the control plane cannot take the proxy's header: the
-// secret is missing or short. Only the control plane
-// calls it, so CLI commands work without the secret.
+// Check fails on a missing or short secret. Only the control plane calls it, so
+// CLI commands work without the secret.
 func (p ProxySignIn) Check() error {
 	if !p.Enabled() {
 		return nil
@@ -306,8 +293,6 @@ var ownHeaders = []string{"Authorization", "Cookie", "X-Forwarded-For", ProxySec
 // member's GitHub user ID, so MatchGitHubID is refused with them.
 var loginHeaders = []string{"X-Forwarded-User", "X-Auth-Request-User", "Remote-User", "X-Forwarded-Preferred-Username"}
 
-// proxySignInFromEnv takes auth.proxy from the environment where it names it,
-// and checks the header's name and the match.
 func proxySignInFromEnv(proxy ProxySignIn, getenv func(string) string) (ProxySignIn, error) {
 	headerFrom, matchFrom := "auth.proxy.header", "auth.proxy.match"
 	if header := strings.TrimSpace(getenv(ProxyHeaderEnv)); header != "" {

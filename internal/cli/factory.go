@@ -53,9 +53,7 @@ func newFactoryCommand(options *commandOptions) *cobra.Command {
 	return root
 }
 
-// checkFactory loads a factory directory against a configuration, the way
-// jidoka start does, and prints what loaded. When it does not load, the error
-// names each problem on its own line, and jidoka exits 1.
+// When the factory does not load, the error names each problem on its own line.
 func checkFactory(directory string, jidokaConfig config.Config, output io.Writer) error {
 	loaded, err := factory.LoadFor(directory, jidokaConfig)
 	if err != nil {

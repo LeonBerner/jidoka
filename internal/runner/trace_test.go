@@ -67,7 +67,6 @@ func TestAStepWithManyToolCallsKeepsItsUsage(t *testing.T) {
 	}
 }
 
-// Agents that cannot be read do not take the step's tokens and cost with them.
 func TestAStepKeepsItsTotalsWhenItsAgentsCannotBeRead(t *testing.T) {
 	result, _ := run(t, stepsRequest(runnerv1.Step{Name: "agents", Run: `printf '{"tokens":40,"cost":0.05,"agents":[{"name":7}]}' > "$JIDOKA_DIR/usage.json"`}))
 	stage := result.Stages[0]

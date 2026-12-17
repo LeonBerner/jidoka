@@ -31,7 +31,7 @@ func (a *account) neutral() forge.Account {
 	return found
 }
 
-// pages reads every page of a REST list into target, a slice of pages.
+// target is a pointer to a slice of pages.
 func (c *Client) pages(ctx context.Context, repository, operation, endpoint string, target any) error {
 	if err := validRepository(repository); err != nil {
 		return err
@@ -56,9 +56,8 @@ func reviewState(state string) forge.ReviewState {
 	}
 }
 
-// ReviewComments lists the texts written on a PR, oldest first: submitted
-// reviews with a body, comments on its diff and comments on the PR. Pending
-// reviews, which only their author can see, are left out.
+// ReviewComments are oldest first. Reviews without a body are left out, and so
+// are pending ones, which only their author can see.
 func (c *Client) ReviewComments(ctx context.Context, repository string, number int) ([]forge.ReviewComment, error) {
 	type review struct {
 		ID          int64      `json:"id"`
@@ -131,7 +130,6 @@ func (c *Client) ReviewComments(ctx context.Context, repository string, number i
 	return found, nil
 }
 
-// Commit is one commit of a PR.
 type Commit struct {
 	SHA     string
 	Login   string
@@ -141,7 +139,7 @@ type Commit struct {
 	URL     string
 }
 
-// PullCommits lists a PR's commits, oldest first. GitHub lists at most 250.
+// PullCommits are oldest first. GitHub lists at most 250.
 func (c *Client) PullCommits(ctx context.Context, repository string, number int) ([]Commit, error) {
 	var pages [][]struct {
 		SHA    string   `json:"sha"`

@@ -7,8 +7,6 @@ import { pollLabel } from "../../settings";
 import { CodeList, OnOff } from "../facts";
 import { fixes } from "../integrations";
 
-// Issues is GitHub Issues as an intake: on, with the label and who
-// may start jobs with it, or off, with how to turn it on.
 export function Issues({ issues }: { issues: GitHubIssuesSettings | undefined }) {
   const on = Boolean(issues?.enabled);
   return <Panel title="GitHub Issues" titleId="github-issues-title" data-github-issues actions={<OnOff on={on} />}>

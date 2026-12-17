@@ -447,8 +447,6 @@ func TestARunWithoutAPatchOrWithOneTooLargeCarriesNone(t *testing.T) {
 	}
 }
 
-// fakeJidoka is an executable that steps run as jidoka, with body as its
-// shell script.
 func fakeJidoka(t *testing.T, body string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "jidoka")
@@ -458,7 +456,6 @@ func fakeJidoka(t *testing.T, body string) string {
 	return path
 }
 
-// runWithJidoka runs request with jidoka as the program steps call jidoka.
 func runWithJidoka(t *testing.T, request runnerv1.RunRequest, jidoka string) (RunResult, Workspace) {
 	t.Helper()
 	root := t.TempDir()
@@ -469,7 +466,6 @@ func runWithJidoka(t *testing.T, request runnerv1.RunRequest, jidoka string) (Ru
 	return RunSteps(t.Context(), request, workspace, t.TempDir()), workspace
 }
 
-// jidokaHandingOver is a jidoka whose merge command hands over ship.
 func jidokaHandingOver(t *testing.T, ship string) string {
 	return fakeJidoka(t, `[ "$1" = merge ] && printf '%s' '`+ship+`' >&"$JIDOKA_HANDOFF_FD"`)
 }
@@ -587,7 +583,6 @@ func TestStepsReceivePipelineInputsWithoutCollidingWithBuiltins(t *testing.T) {
 		t.Fatalf("out = %q, want %q", string(out), want)
 	}
 
-	// Invalid input names and NUL values are rejected by PrepareWorkspace.
 	for name, inputs := range map[string]map[string]string{
 		"reserved repo": {"repo": "owner/evil"},
 		"bad name":      {"Bad-Name": "x"},

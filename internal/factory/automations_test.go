@@ -36,12 +36,10 @@ func TestSavedAutomationsCreateListUpdateAndDelete(t *testing.T) {
 		t.Fatalf("created = %+v", created)
 	}
 
-	// Duplicate fails cleanly.
 	if _, err := store.CreateAutomation(ctx, SavedAutomation{Name: "triage-prs", Repo: "owner/app", Pipeline: "default", Prompt: "Dup"}); !errors.Is(err, ErrAutomationExists) {
 		t.Fatalf("duplicate err = %v, want ErrAutomationExists", err)
 	}
 
-	// Second manual-only automation sorts ahead of triage-prs.
 	if _, err := store.CreateAutomation(ctx, SavedAutomation{
 		Name:     "audit-deps",
 		Repo:     "owner/api",

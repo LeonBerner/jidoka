@@ -18,7 +18,6 @@ const (
 	sessionMaxAge       = identity.SessionAbsoluteTTL
 )
 
-// Principal describes the authenticated caller attached to a request context.
 type Principal struct {
 	Kind        string // "user" or "token"
 	AuthMethod  string // "github", "token" or "proxy"
@@ -36,15 +35,14 @@ type Principal struct {
 	ViaCookie   bool
 }
 
-// browser reports whether the caller is a person in a browser, signed in with
-// a session cookie or by the proxy in front, rather than a program that sent a
-// token in the Authorization header.
+// browser is false for a program that sent a token in the Authorization
+// header.
 func (p Principal) browser() bool {
 	return p.ViaCookie || p.AuthMethod == authMethodProxy
 }
 
-// maker is the caller as the maker of a token, which then belongs to the
-// caller's user: the user signed in, or the owner of the token used.
+// The token belongs to the caller's user: the user signed in, or the owner of
+// the token used.
 func (p Principal) maker() identity.Maker {
 	return identity.Maker{UserID: p.UserID, TokenID: p.TokenID}
 }
@@ -60,16 +58,12 @@ func principalFromContext(ctx context.Context) (Principal, bool) {
 	return p, ok
 }
 
-// isHTTPS reports whether the deployment serves HTTPS externally (via
-// server.public_url, native TLS config, or a TLS listener).
 func isHTTPS(cfg config.Config, r *http.Request) bool {
 	return strings.HasPrefix(cfg.Server.PublicURL, "https://") ||
 		cfg.Server.TLSCert != "" ||
 		(r != nil && r.TLS != nil)
 }
 
-// sessionCookieName returns __Host-jidoka_session over HTTPS and
-// jidoka_session over plain HTTP.
 func sessionCookieName(cfg config.Config, r *http.Request) string {
 	if isHTTPS(cfg, r) {
 		return secureSessionCookie
@@ -83,13 +77,11 @@ func publicAuthActive(cfg config.Config) bool {
 	return cfg.Auth.GitHub.Enabled || isPublicNonLoopback(cfg.Server.PublicURL)
 }
 
-// hasBearerHeader reports whether the request carries an Authorization: Bearer
-// header. Requests with a Bearer header never fall back to session cookies.
+// Requests with a Bearer header never fall back to session cookies.
 func hasBearerHeader(r *http.Request) bool {
 	return strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ")
 }
 
-// bearerToken reads the bearer token from the Authorization header.
 func bearerToken(r *http.Request) string {
 	token, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	return token
@@ -185,8 +177,8 @@ func (s *Server) authenticateRequest(r *http.Request) (Principal, int, error) {
 	}, 0, nil
 }
 
-// authorize checks that an authenticated caller holds at least wantScope. It
-// returns the HTTP status to refuse with and why when the caller does not.
+// authorize returns the HTTP status to refuse with, and why, when the caller
+// does not hold at least wantScope.
 func authorize(p Principal, wantScope string) (int, error) {
 	if p.Kind == "token" {
 		if !identity.Allows(p.TokenRole, identity.RoleOperator) {
@@ -233,8 +225,7 @@ func (s *Server) csrfMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-// sessionCookie is the cookie that holds a browser session. A negative maxAge
-// clears it.
+// A negative maxAge clears the cookie.
 func (s *Server) sessionCookie(r *http.Request, value string, maxAge time.Duration) *http.Cookie {
 	cfg := s.state().config
 	return &http.Cookie{

@@ -16,26 +16,22 @@ func TestLeaderLeaseAcquireRenewStealAndRelease(t *testing.T) {
 	leases.SetClock(func() time.Time { return now })
 	ctx := t.Context()
 
-	// Holder A acquires fresh lease.
 	ok, err := leases.AcquireOrRenew(ctx, "control-plane", "cp_a", 45*time.Second)
 	if err != nil || !ok {
 		t.Fatalf("holder A acquire = (%v, %v), want (true, nil)", ok, err)
 	}
 
-	// Holder B cannot steal unexpired lease (RowsAffected == 0).
 	ok, err = leases.AcquireOrRenew(ctx, "control-plane", "cp_b", 45*time.Second)
 	if err != nil || ok {
 		t.Fatalf("holder B steal before expiry = (%v, %v), want (false, nil)", ok, err)
 	}
 
-	// Holder A renews its own lease after 15s.
 	now = now.Add(15 * time.Second)
 	ok, err = leases.AcquireOrRenew(ctx, "control-plane", "cp_a", 45*time.Second)
 	if err != nil || !ok {
 		t.Fatalf("holder A renew = (%v, %v), want (true, nil)", ok, err)
 	}
 
-	// Holder B releasing a lease it does not hold is a no-op.
 	if err := leases.Release(ctx, "control-plane", "cp_b"); err != nil {
 		t.Fatalf("holder B ReleaseLease: %v", err)
 	}
@@ -44,20 +40,17 @@ func TestLeaderLeaseAcquireRenewStealAndRelease(t *testing.T) {
 		t.Fatalf("holder B acquire after non-holder release = (%v, %v), want (false, nil)", ok, err)
 	}
 
-	// After TTL expires, Holder B takes over.
 	now = now.Add(45 * time.Second)
 	ok, err = leases.AcquireOrRenew(ctx, "control-plane", "cp_b", 45*time.Second)
 	if err != nil || !ok {
 		t.Fatalf("holder B acquire after TTL = (%v, %v), want (true, nil)", ok, err)
 	}
 
-	// Holder A can no longer renew after losing lease.
 	ok, err = leases.AcquireOrRenew(ctx, "control-plane", "cp_a", 45*time.Second)
 	if err != nil || ok {
 		t.Fatalf("holder A renew after steal = (%v, %v), want (false, nil)", ok, err)
 	}
 
-	// Holder B releases cleanly; Holder A acquires immediately without waiting for TTL.
 	if err := leases.Release(ctx, "control-plane", "cp_b"); err != nil {
 		t.Fatalf("holder B ReleaseLease: %v", err)
 	}

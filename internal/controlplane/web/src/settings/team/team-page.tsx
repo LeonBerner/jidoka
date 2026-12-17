@@ -36,10 +36,6 @@ function Invites({ team, confirm }: { team: Team; confirm: Confirm }) {
   </Panel>;
 }
 
-// TeamPage invites teammates, sets their roles, links their accounts on each
-// forge other than GitHub, and turns their access off and on without a
-// redeploy. Changing a role, disabling a member, unlinking an account and
-// revoking an invite each ask first, in place.
 export function TeamPage({ me }: { me?: GetMeResponse }) {
   const team = useTeam();
   const confirm = useConfirm();

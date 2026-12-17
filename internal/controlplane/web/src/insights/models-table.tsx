@@ -11,8 +11,6 @@ import type { ModelRow } from "./insights";
 const title = "Harness and model";
 const num = "text-right";
 
-// ModelsTable sets the harnesses and models side by side: how often their
-// steps passed, what a run spent on them and how long a step took.
 export function ModelsTable({ rows, loading, empty }: { rows: ModelRow[]; loading: boolean; empty?: string }) {
   return <Panel title={title} titleId="models-table" aria-busy={loading || undefined}>
     {loading

@@ -19,7 +19,6 @@ type Querier interface {
 	ListLessons(ctx context.Context, state string) ([]ListLessonsRow, error)
 	// The merged jobs a pass has read that merged at or after since.
 	ListReadsSince(ctx context.Context, since string) ([]ListReadsSinceRow, error)
-	// Puts evidence in a lesson.
 	PutEvidence(ctx context.Context, arg PutEvidenceParams) error
 	PutLesson(ctx context.Context, arg PutLessonParams) error
 	// Moves a lesson on only from the state it was read in, so two settles never undo each other.

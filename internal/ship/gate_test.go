@@ -106,7 +106,6 @@ func TestMergeWithHighRiskGateCommentsAndBlocksAutoMerge(t *testing.T) {
 }
 
 func TestMergeFailsClosedOnMediumRiskOrMissingRequiredGate(t *testing.T) {
-	// Even if an agent says "approve" with "medium" risk, merge gate fails closed.
 	dir := control(t, accepted)
 	writeGate(t, dir, `{"decision":"approve","risk":"medium","reason":"Changes API response schema."}`)
 	gh := stepForge(forge.PROpen, "")
@@ -117,7 +116,6 @@ func TestMergeFailsClosedOnMediumRiskOrMissingRequiredGate(t *testing.T) {
 		t.Fatalf("medium risk must block auto-merge and record gate judgment: %+v", req)
 	}
 
-	// Missing merge-gate.json when RequireGate is true must block auto-merge.
 	dir2 := control(t, accepted)
 	gh2 := stepForge(forge.PROpen, "")
 	if err := Merge(t.Context(), MergeOptions{Control: dir2, Handoff: handoffIn(t, dir2), Branch: "jidoka/j_1", AutoMerge: true, RequireGate: true, Forge: gh2, Repo: testRepo}); err != nil {
@@ -168,7 +166,6 @@ func TestMergeStopsCommentingAfterApproval(t *testing.T) {
 	writeGate(t, dir, `{"decision":"approve","risk":"low","reason":"Scoped hardening with unit tests."}`)
 	gh := stepForge(forge.PROpen, "8f5a0ab123456")
 
-	// First run approves and posts one comment.
 	if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "jidoka/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
 		t.Fatal(err)
 	}
@@ -184,7 +181,6 @@ func TestMergeStopsCommentingAfterApproval(t *testing.T) {
 	if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "jidoka/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
 		t.Fatal(err)
 	}
-	// ship.json still updates to the new head so the control plane can auto-merge it.
 	if req := handedOver(t, dir); req == nil || req.Head != "e976d43567890" || req.MergeGateDecision != GateApprove {
 		t.Fatalf("handed over %+v, want updated head e976d43567890", req)
 	}
@@ -247,7 +243,6 @@ func TestMergeCommentsWhenOutcomeChangesOrHeldPRUpdates(t *testing.T) {
 			t.Fatalf("expected new approval comment after hold, got %+v", gh.PR.Comments)
 		}
 
-		// Subsequent approved commit stops commenting.
 		gh.PR.HeadSHA = "faecd2f"
 		if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "jidoka/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
 			t.Fatal(err)

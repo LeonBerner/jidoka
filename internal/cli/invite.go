@@ -14,8 +14,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// githubAPI is where an invite's GitHub login is looked up. Tests point it at
-// a fake.
+// Tests point githubAPI at a fake.
 var githubAPI = identity.GitHubAPI
 
 func newInviteCommand(options *commandOptions) *cobra.Command {

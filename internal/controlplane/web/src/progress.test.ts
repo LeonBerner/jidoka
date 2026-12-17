@@ -5,7 +5,6 @@ import { getJob, Isolation, job, JobListView, JobService, JobState, pipelineStep
 import { JobsPage } from "@/jobs/jobs-page";
 import { JobView } from "@/job/page";
 
-// The jobs list and the job page are rendered as HTML, as the browser first gets them.
 test("a running job shows the step it is on, how long it has run and what its agent is doing", () => {
   const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60000).toISOString();
   const running = job({ id: "j_1", title: "Center the toasts", repository: "owner/repo", pipeline: "default", state: JobState.RUNNING, createdAt: minutesAgo(9), updatedAt: minutesAgo(1) });

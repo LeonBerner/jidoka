@@ -16,7 +16,6 @@ import (
 )
 
 const (
-	// DatabaseMaxOpenConnsEnv overrides the default PostgreSQL connection pool size.
 	DatabaseMaxOpenConnsEnv = "DATABASE_MAX_OPEN_CONNS"
 
 	defaultPostgresMaxOpenConns    = 8

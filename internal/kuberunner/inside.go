@@ -21,11 +21,10 @@ const MaxLog = 10 << 20
 // root-owned, so the non-root init container creates this child.
 const SourceDirectory = "/source/repository"
 
-// HomeDirectory is the steps' home, a volume of its own.
 const HomeDirectory = "/home/agent"
 
-// Receive stores the run request sent on stdin. The connector sends it to the
-// init container without the run's GitHub token.
+// The connector sends the request to the init container without the run's GitHub
+// token.
 func Receive(input io.Reader, directory string) error {
 	body, err := io.ReadAll(io.LimitReader(input, runner.MaxRequestBytes+1))
 	if err != nil {

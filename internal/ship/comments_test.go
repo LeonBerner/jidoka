@@ -11,7 +11,6 @@ import (
 
 var readAt = time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC)
 
-// said is a comment posted ago before readAt.
 func said(by string, kind forge.CommentKind, review forge.ReviewState, ago time.Duration, body string) Comment {
 	at := readAt.Add(-ago)
 	return Comment{

@@ -15,7 +15,6 @@ import (
 
 var traceIDPattern = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
-// traceRows lists a job's trace rows, decoded, oldest first.
 func traceRows(t *testing.T, store *Store, jobID string) ([]Delivery, []TraceMessage) {
 	t.Helper()
 	var rows []Delivery

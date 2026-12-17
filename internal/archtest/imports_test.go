@@ -206,9 +206,8 @@ func TestImportsFollowTheDependencyRule(t *testing.T) {
 	}
 }
 
-// importGraph lists each package's direct imports from inside this module,
-// with paths relative to the module root. Test files are left out: a test may
-// reach across layers to set up what it checks.
+// Test files are left out: a test may reach across layers to set up what it
+// checks.
 func importGraph(t *testing.T) map[string][]string {
 	t.Helper()
 	command := exec.Command("go", "list", "-json=ImportPath,Imports", module+"...")

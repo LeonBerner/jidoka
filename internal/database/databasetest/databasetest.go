@@ -1,4 +1,3 @@
-// Package databasetest opens databases for tests.
 package databasetest
 
 import (
@@ -18,7 +17,6 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 )
 
-// Env names the variable that holds a PostgreSQL URL for tests.
 const Env = "TEST_POSTGRES_URL"
 
 // Open returns a fresh migrated database that closes when the test ends. It is
@@ -32,14 +30,12 @@ func Open(t testing.TB) *database.DB {
 	return OpenSQLite(t)
 }
 
-// SQLitePath is a path in the test's directory where a SQLite database can go.
 func SQLitePath(t testing.TB) string {
 	t.Helper()
 	return filepath.Join(t.TempDir(), "jidoka.db")
 }
 
-// RequirePostgres returns the PostgreSQL URL for tests, and skips the test when
-// there is none.
+// RequirePostgres skips the test when TEST_POSTGRES_URL is not set.
 func RequirePostgres(t testing.TB) string {
 	t.Helper()
 	pgURL := strings.TrimSpace(os.Getenv(Env))
@@ -96,7 +92,6 @@ func OpenSQLite(t testing.TB) *database.DB {
 	return open(t, path)
 }
 
-// migrated is a SQLite database with every migration applied.
 var migrated = NewTemplate(func(path string) error {
 	db, err := database.Open(path)
 	if err != nil {
@@ -130,7 +125,6 @@ func NewTemplate(prepare func(path string) error) *Template {
 	})}
 }
 
-// Copy writes a copy of the template to path.
 func (template *Template) Copy(t testing.TB, path string) {
 	t.Helper()
 	body, err := template.file()

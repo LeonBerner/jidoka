@@ -80,7 +80,6 @@ github:
 		t.Fatalf("timed out waiting for control plane to listen: %s", notifier.body.String())
 	}
 
-	// 1. Good reload with config and factory edits (no --url, no --token).
 	writeConfigFile(t, directory, "config.yaml", `server:
   listen: 127.0.0.1:0
   database: .jidoka/jobs.db
@@ -111,7 +110,6 @@ github:
 		}
 	}
 
-	// Ephemeral reload token was cleaned up and does not appear in jidoka token list.
 	stdout.Reset()
 	stderr.Reset()
 	if code := Execute(ctx, []string{"token", "list"}, strings.NewReader(""), &stdout, &stderr, "test"); code != 0 {
@@ -121,24 +119,20 @@ github:
 		t.Fatalf("ephemeral reload token leaked into token list:\n%s", stdout.String())
 	}
 
-	// 2. No-op reload prints "No changes."
 	stdout.Reset()
 	stderr.Reset()
 	if code := Execute(ctx, []string{"reload"}, strings.NewReader(""), &stdout, &stderr, "test"); code != 0 || !strings.HasPrefix(stdout.String(), "No changes.\n") {
 		t.Fatalf("no-op reload: code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
 	}
 
-	// 3. Bad factory returns an error and leaves the control plane running with its previous state.
 	writeConfigFile(t, directory, "factory/pipelines/quick.yaml", "description: Broken.\nsteps:\n  - name: bad\n    agent: missing-agent\n")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Execute(ctx, []string{"reload"}, strings.NewReader(""), &stdout, &stderr, "test"); code == 0 || !strings.Contains(stderr.String(), "missing-agent") {
 		t.Fatalf("bad factory reload: code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
 	}
-	// Restore valid quick.yaml.
 	writeConfigFile(t, directory, "factory/pipelines/quick.yaml", "description: Quick.\nsteps:\n  - name: work\n    run: \"true\"\n")
 
-	// 4. Settings that need a restart are named and not applied, even though server.listen and server.database changed in config.yaml.
 	writeConfigFile(t, directory, "config.yaml", `server:
   listen: 127.0.0.1:9999
   database: .jidoka/other.db
@@ -168,7 +162,6 @@ github:
 		}
 	}
 
-	// 5. Explicit --url and --token also work without touching local config.
 	db, err := database.Open(filepath.Join(directory, ".jidoka", "jobs.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -189,7 +182,6 @@ github:
 		t.Fatalf("remote reload stdout = %q", stdout.String())
 	}
 
-	// Stop the control plane and confirm runtime state file is removed.
 	cancel()
 	if code := <-startDone; code != 0 {
 		t.Fatalf("start exit code = %d, stderr = %s", code, notifier.body.String())
@@ -198,7 +190,6 @@ github:
 		t.Fatalf("control-plane state file was not cleaned up: err = %v", err)
 	}
 
-	// Reload against stopped control plane returns a clear connection error.
 	stdout.Reset()
 	stderr.Reset()
 	if code := Execute(t.Context(), []string{"reload", "--url=" + boundURL, "--token=" + opToken}, strings.NewReader(""), &stdout, &stderr, "test"); code == 0 || !strings.Contains(stderr.String(), "could not reach control plane") {

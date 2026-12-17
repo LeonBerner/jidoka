@@ -14,11 +14,9 @@ type Pull interface {
 	UpdateBranch(ctx context.Context) error
 	Diff(ctx context.Context) (string, error)
 	Parents(ctx context.Context, sha string) ([]string, error)
-	// OnBase reports whether the pull request's base branch holds a commit.
 	OnBase(ctx context.Context, sha string) (bool, error)
 }
 
-// PullOn binds a forge to one pull request.
 func PullOn(f Forge, repo RepoRef, number int) Pull {
 	return boundPull{forge: f, repo: repo, number: number}
 }

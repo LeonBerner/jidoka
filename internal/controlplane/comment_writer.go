@@ -64,7 +64,6 @@ func (s *Server) commentWriter(ctx context.Context, repo forge.RepoRef, account 
 	return ship.Writer{By: cmp.Or(memberName(user), user.ID), User: user.ID}, nil
 }
 
-// memberName is what a job's log calls a team member.
 func memberName(user identity.User) string {
 	if login := user.GitHubLogin(); login != "" {
 		return login

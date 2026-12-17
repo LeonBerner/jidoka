@@ -11,8 +11,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
-// When the control plane fails on its own side, the caller reads only that it
-// failed. What went wrong goes to the control plane's log.
 func TestAFailureOnTheControlPlanesSideIsLoggedNotAnswered(t *testing.T) {
 	fakegh.Install(t, testConfig().GitHub.Handle)
 	db := databasetest.Open(t)

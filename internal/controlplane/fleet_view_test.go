@@ -46,8 +46,6 @@ func TestRunnersListShowsSlotsJobsAndQueue(t *testing.T) {
 	}
 }
 
-// An operator can remove a runner that is offline and idle, such as an old
-// laptop, but not one that is online or still holds a running job.
 func TestRemoveRunnerForgetsOnlyAnIdleOfflineRunner(t *testing.T) {
 	f := newFixture(t)
 	run := f.queueRun(t)
@@ -77,8 +75,6 @@ func TestRemoveRunnerForgetsOnlyAnIdleOfflineRunner(t *testing.T) {
 	}
 }
 
-// A queued job whose agents need a harness no online runner has says which
-// one it waits for, on the Runners page and on the job.
 func TestQueuedRunsSayWhichHarnessTheyWaitFor(t *testing.T) {
 	f := newFixture(t)
 	f.server.factory = &factory.Factory{
@@ -181,9 +177,6 @@ func TestBlockedQueueAccountsForJobHarnessOverrides(t *testing.T) {
 	}
 }
 
-// A queued job whose pipeline needs more isolation than any online runner
-// gives says so on the Runners page, on the job and in Settings, and each
-// runner says what isolation it gives.
 func TestQueuedRunsSayWhichIsolationTheyWaitFor(t *testing.T) {
 	f := newFixture(t)
 	f.server.factory = &factory.Factory{Pipelines: map[string]factory.Pipeline{
@@ -214,7 +207,6 @@ func TestQueuedRunsSayWhichIsolationTheyWaitFor(t *testing.T) {
 		t.Fatalf("agents = %+v", agents)
 	}
 
-	// Another machine, with its own token, gives gVisor.
 	gvisor := runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}, Isolation: runnerv1.IsolationGVisor, Kind: "docker (runsc)", Slots: 1}
 	if run := f.nextRun(t, f.newRunnerToken(t, "gvisor-host"), gvisor); run == nil || run.JobID != job.ID {
 		t.Fatalf("a gVisor runner got %+v, want job %s", run, job.ID)
@@ -234,12 +226,10 @@ func TestAHelloRecordsLabelsAndTheQueueSaysWhichLabelsARunWaitsFor(t *testing.T)
 	}
 	f.server.engine.Factory = f.server.factory
 
-	// A hello with an invalid label is refused.
 	if _, err := f.exchange(t, f.token, runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}, Labels: []string{"bad label"}}); codeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("bad labels = %v", err)
 	}
 
-	// A hello's labels are normalized and recorded.
 	if run := f.nextRun(t, f.token, runnerv1.Hello{
 		Harnesses: []string{runnerv1.StepsHarness},
 		Labels:    []string{" MacOS ", "macos"},
@@ -273,7 +263,6 @@ func TestAHelloRecordsLabelsAndTheQueueSaysWhichLabelsARunWaitsFor(t *testing.T)
 		t.Fatalf("detail = %v", detail)
 	}
 
-	// Another machine, with its own token and both labels, is given the job.
 	run := f.nextRun(t, f.newRunnerToken(t, "mac-studio"), runnerv1.Hello{
 		Harnesses: []string{runnerv1.StepsHarness},
 		Labels:    []string{"macos", "arm64"},

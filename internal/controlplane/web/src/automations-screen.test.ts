@@ -1,7 +1,3 @@
-// The Automations screen as redesigned on the design system (#26): a schedule
-// said in words beside its cron, a file's automation told apart from one saved
-// in Jidoka, and dialogs that trap focus, close on Escape, give focus back and
-// cannot be closed mid-request.
 import { expect, test } from "vitest";
 import React, { act, type ComponentProps } from "react";
 import { AutomationList } from "@/automations/automation-list";
@@ -86,9 +82,6 @@ test("the last run is a link to its job with its state as a badge", () => {
 
 const { updateAutomation, deleteAutomation, runAutomation } = AutomationService.method;
 
-// serve is the control plane with the given automations on it. Deleting one
-// takes it off the list; the other calls a test makes are answered by what
-// it adds with on.
 function serve(automations: Automation[]) {
   return mockApi()
     .on(SetupService.method.listRepositories, () => ({ repositories: ["acme/web", "acme/api"] }))

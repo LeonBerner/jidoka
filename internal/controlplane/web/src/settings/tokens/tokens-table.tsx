@@ -30,8 +30,8 @@ function Prefix({ value }: { value: string }) {
   return <Code>{tokenPrefixLabel(value)}</Code>;
 }
 
-// TokenName names a token's row: its name, then what it is. On a phone, where
-// the other columns hide, the line under the name says when it was last used.
+// On a phone, where the other columns hide, the line under the name says when
+// the token was last used.
 function TokenName({ token, revoked = false }: { token: Token; revoked?: boolean }) {
   const [role, about] = roleLabel(token.role, token.scope);
   const scope = scopeLabel(token.scope);
@@ -112,9 +112,7 @@ function Head({ children }: { children: ReactNode }) {
   </TableHeader>;
 }
 
-// TokensTable lists the tokens that still work: who or what each one is, its
-// prefix to match against a config file, and when it was made and last used.
-// Regenerating or revoking one asks first, in a row under it.
+// The prefix is there to match a token against a config file.
 export function TokensTable({ tokens, busy, confirm, onRegenerate, onRevoke }: { tokens: Token[]; busy: Tokens["busy"]; confirm: Confirm; onRegenerate: (name: string) => Promise<boolean>; onRevoke: (name: string) => Promise<boolean> }) {
   return <Table label="Tokens" flush>
     <Head>
@@ -134,7 +132,6 @@ export function TokensTable({ tokens, busy, confirm, onRegenerate, onRevoke }: {
   </Table>;
 }
 
-// RevokedTable lists the tokens that no longer work, and when each stopped.
 export function RevokedTable({ tokens }: { tokens: Token[] }) {
   return <Table label="Revoked tokens" flush>
     <Head>

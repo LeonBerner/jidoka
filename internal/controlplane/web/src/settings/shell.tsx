@@ -11,7 +11,6 @@ import { ProjectsPage } from "./projects";
 import { TeamPage } from "./team/team-page";
 import { TokensPage } from "./tokens/tokens-page";
 
-// PageProps is what the shell gives a page. A page takes the ones it needs.
 type PageProps = {
   me?: GetMeResponse;
 };
@@ -26,9 +25,8 @@ const pages: Record<string, ComponentType<PageProps>> = {
   account: AccountPage,
 };
 
-// A topic is a tab along the top on a phone or a narrow window, with the
-// current one ruled in ink, and a row in a side list on a wide one, with the
-// current one on the hover ground. Never a hue.
+// A topic is a tab along the top on a phone or a narrow window, and a row in a
+// side list on a wide one. The current one is never marked by a hue.
 const topic = cn(
   "flex h-(--size-hit-target) shrink-0 items-center gap-2 border-b-2 border-transparent text-base text-text-secondary -mb-px",
   "hover:text-text-primary aria-[current=page]:border-accent aria-[current=page]:font-medium aria-[current=page]:text-text-primary",
@@ -38,8 +36,8 @@ const topic = cn(
   focusRing,
 );
 
-// SettingsNav lists the topics. A page under a topic, such as GitHub under
-// Integrations, keeps its topic current.
+// A page under a topic, such as GitHub under Integrations, keeps its topic
+// current.
 function SettingsNav({ topics, current }: { topics: Page[]; current: string }) {
   const list = useRef<HTMLDivElement>(null);
   // The current topic scrolls into view now, and again once the web fonts
@@ -62,9 +60,7 @@ function SettingsNav({ topics, current }: { topics: Page[]; current: string }) {
   </nav>;
 }
 
-// SettingsPage is the Settings area: the topics a role may see, and the page
-// the address names, or the role's own default. The shell hands every page
-// what it may need, and each takes only what it uses.
+// The page is the one the address names, or the role's own default.
 export function SettingsPage({ page, me, role = UserRole.ADMIN }: { page: string; me?: GetMeResponse; role?: UserRole }) {
   const current = resolveSettingsPage(page, role);
   const Body = pages[current] ?? AccountPage;

@@ -46,9 +46,8 @@ func (c Credential) Value() (string, error) {
 	return value, nil
 }
 
-// checkCredentials checks each credential's name and hosts, and resolves its
-// file. It reads no value: NewLocal and NewDocker do, when the runner starts, and
-// a Kubernetes runner never does.
+// checkCredentials reads no value: NewLocal and NewDocker do, when the runner
+// starts, and a Kubernetes runner never does.
 func (r *Runner) checkCredentials() error {
 	if len(r.Credentials) > 0 && r.E2B != nil {
 		return errors.New("credentials: an E2B runner cannot keep credentials from its steps; use env")

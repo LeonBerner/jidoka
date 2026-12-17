@@ -24,7 +24,6 @@ type Route struct {
 	Invalid string `json:"invalid,omitempty"`
 }
 
-// RoutePrinciple is one principle of the core skill, by name and title.
 type RoutePrinciple struct {
 	Name  string `json:"name"`
 	Title string `json:"title"`

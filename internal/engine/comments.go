@@ -28,8 +28,6 @@ type commentReads struct {
 	read map[string]commentRead
 }
 
-// commentRead is a pull request and its job as they were when its comments
-// were read.
 type commentRead struct {
 	updated time.Time
 	state   jobs.State
@@ -148,7 +146,6 @@ func (e *Engine) unread(ctx context.Context, job jobstore.Job, repo forge.RepoRe
 	return comments, nil
 }
 
-// commentsEvent is what batch, on the forge at host, makes happen to job.
 func (e *Engine) commentsEvent(job jobstore.Job, host string, batch ship.Batch) jobs.PRComments {
 	quoted := batch.Quote()
 	event := jobs.PRComments{Through: batch.Through, Act: jobs.PRAct(batch.Act), By: batch.By, Bot: batch.Bot, Findings: quoted.Findings}

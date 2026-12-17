@@ -4,8 +4,6 @@ import { Code, CodeBlock } from "@/components/ui/code";
 import { EmptyState } from "@/components/ui/empty-state";
 import { automationExample } from "../automations";
 
-// AutomationsEmpty is the screen before the first automation: what one is, the
-// file that can hold it too, and for anyone who may, the action that makes one.
 export function AutomationsEmpty({ canRun, onNew }: { canRun: boolean; onNew?: () => void }) {
   return <EmptyState title="No automations yet" figure="automations" action={canRun && <Button variant="primary" onClick={onNew}>
     <Plus aria-hidden="true" />New automation

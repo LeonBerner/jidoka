@@ -24,7 +24,6 @@ import (
 	"time"
 )
 
-// Options configure a Proxy.
 type Options struct {
 	// Log is where the proxy says what it refused. Nil discards it.
 	Log io.Writer
@@ -58,7 +57,6 @@ type Proxy struct {
 	runs map[string]*Run
 }
 
-// New makes a proxy with an authority of its own.
 func New(options Options) (*Proxy, error) {
 	if options.Log == nil {
 		options.Log = io.Discard
@@ -101,13 +99,12 @@ func New(options Options) (*Proxy, error) {
 	return proxy, nil
 }
 
-// Serve answers the connections listener accepts until Close.
 func (p *Proxy) Serve(listener net.Listener) {
 	go func() { _ = p.inner.Serve(p.read) }()
 	go func() { _ = p.outer.Serve(listener) }()
 }
 
-// Close stops the proxy and ends every connection through it.
+// Close ends every connection through the proxy.
 func (p *Proxy) Close() {
 	p.mu.Lock()
 	runs := make([]*Run, 0, len(p.runs))
@@ -124,7 +121,6 @@ func (p *Proxy) Close() {
 	p.upstream.CloseIdleConnections()
 }
 
-// Run is one run's use of the proxy.
 type Run struct {
 	proxy       *Proxy
 	password    string
@@ -152,7 +148,7 @@ func (r *Run) Close() {
 	r.end()
 }
 
-// Access is how the run's steps use the proxy, which they reach at address.
+// address is where the run's steps reach the proxy.
 func (r *Run) Access(address string) Access {
 	return Access{
 		Proxy:     (&url.URL{Scheme: "http", User: url.UserPassword("run", r.password), Host: address}).String(),
@@ -160,7 +156,6 @@ func (r *Run) Access(address string) Access {
 	}
 }
 
-// boundTo are the run's credentials that may go to host and port.
 func (r *Run) boundTo(host, port string) []Credential {
 	var bound []Credential
 	for _, credential := range r.credentials {
@@ -171,7 +166,6 @@ func (r *Run) boundTo(host, port string) []Credential {
 	return bound
 }
 
-// authenticate finds the run whose password the request carries.
 func (p *Proxy) authenticate(r *http.Request) *Run {
 	scheme, encoded, _ := strings.Cut(r.Header.Get("Proxy-Authorization"), " ")
 	pair, err := base64.StdEncoding.DecodeString(strings.TrimSpace(encoded))
@@ -238,12 +232,11 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}))
 }
 
-// hostPort splits an address, with port as its port when it names none.
-func hostPort(address, port string) (string, string) {
+func hostPort(address, defaultPort string) (string, string) {
 	if host, named, err := net.SplitHostPort(address); err == nil {
 		return strings.ToLower(host), named
 	}
-	return strings.ToLower(strings.Trim(address, "[]")), port
+	return strings.ToLower(strings.Trim(address, "[]")), defaultPort
 }
 
 func (p *Proxy) refused(w http.ResponseWriter, address string, err error) {
@@ -286,7 +279,6 @@ func (p *Proxy) dial(ctx context.Context, address string, public bool) (net.Conn
 	return (&net.Dialer{Timeout: dialTimeout}).DialContext(ctx, "tcp", address)
 }
 
-// serveRead answers a request on a connection the proxy reads.
 func (p *Proxy) serveRead(w http.ResponseWriter, r *http.Request) {
 	conn := r.Context().Value(readKey{}).(*readConn)
 	// A front that serves many names routes by this header, so another name

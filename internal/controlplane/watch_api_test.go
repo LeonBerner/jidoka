@@ -13,7 +13,6 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 )
 
-// heard is one message a watch's client received, and when.
 type heard struct {
 	at        time.Duration // since the stream opened
 	jobID     string
@@ -27,7 +26,6 @@ func (h heard) String() string {
 	return fmt.Sprintf("%v %q", h.at, h.jobID)
 }
 
-// watchClient is the client's end of a WatchJobs stream.
 type watchClient struct {
 	opened time.Time
 	heard  chan heard
@@ -38,9 +36,8 @@ func (c *watchClient) Send(message *jidokav1.WatchJobsResponse) error {
 	return nil
 }
 
-// A proxy or tunnel closes a response that sends nothing for a while, so a
-// watch that has sent nothing for 30 seconds sends a heartbeat. The test runs
-// on synctest's clock, which moves only when every goroutine waits.
+// The test runs on synctest's clock, which moves only when every goroutine
+// waits.
 func TestAQuietWatchSendsAHeartbeatEvery30SecondsUntilItsClientLeaves(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		changes := newFeed()

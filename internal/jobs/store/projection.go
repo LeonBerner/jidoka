@@ -28,12 +28,9 @@ type snapshot struct {
 	Touches []sqlitedb.HumanTouch `json:"touches"`
 }
 
-// errNoSnapshot is the error of a job whose newest event has no snapshot: its log predates
-// projections.
 var errNoSnapshot = errors.New("its newest event has no snapshot, so its log predates projections")
 
-// takeSnapshot reads the job's row and touches as the transaction q now sees them, encoded
-// as appendEvent stores them. It is ErrNotFound when the job has no row.
+// takeSnapshot returns ErrNotFound when the job has no row.
 func takeSnapshot(ctx context.Context, q queries, jobID string) (string, error) {
 	snap, err := readSnapshot(ctx, q, jobID)
 	if err != nil {
@@ -95,7 +92,6 @@ func project(events []sqlitedb.JobEvent) (snapshot, error) {
 	return snap, nil
 }
 
-// Rebuilt is what RebuildProjections did.
 type Rebuilt struct {
 	// Jobs is how many jobs have events.
 	Jobs int
@@ -131,7 +127,6 @@ func (s *Store) RebuildProjections(ctx context.Context) (Rebuilt, error) {
 	return rebuilt, nil
 }
 
-// rebuildJob writes the job's projection when the live row or touches differ from it.
 func (s *Store) rebuildJob(ctx context.Context, id string) (changed bool, err error) {
 	err = s.inTx(ctx, func(tx transaction) error {
 		// Appends hold the row, so the log read below is complete. A job whose row is
@@ -145,8 +140,7 @@ func (s *Store) rebuildJob(ctx context.Context, id string) (changed bool, err er
 	return changed, err
 }
 
-// writeProjection makes the job's row and touches the projection of its log as q sees
-// them, and reports whether they differed. The caller holds the job's row, if it has one.
+// The caller of writeProjection holds the job's row, if it has one.
 func writeProjection(ctx context.Context, q queries, id string) (changed bool, err error) {
 	events, err := q.ListJobEvents(ctx, id)
 	if err != nil {
@@ -170,7 +164,6 @@ func writeProjection(ctx context.Context, q queries, id string) (changed bool, e
 	return true, restore(ctx, q, want)
 }
 
-// restore writes a snapshot's row and touches over the live ones.
 func restore(ctx context.Context, q queries, snap snapshot) error {
 	j := snap.Job
 	if err := q.RestoreJob(ctx, sqlitedb.RestoreJobParams{

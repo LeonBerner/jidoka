@@ -1,9 +1,5 @@
-// Settings → Integrations, and the GitHub and Linear pages under it, as
-// redesigned on the design system (#29, #284): a card per integration that
-// says how it stands, facts in description lists, on and off as status
-// badges, and every misconfiguration saying what is wrong with a link to the
-// guide that fixes it. The screens render against the e2e fixtures, so these
-// tests and the screenshots read the same data.
+// The screens render against the e2e fixtures, so these tests and the screenshots
+// read the same data.
 import { expect, test } from "vitest";
 import React from "react";
 import { fromJson, type JsonValue, type MessageInitShape } from "@bufbuild/protobuf";

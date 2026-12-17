@@ -22,31 +22,25 @@ type Querier interface {
 	// job, unless the job is one of a JSON array of protected jobs. A job's projection is the
 	// snapshot of its newest event, so no other snapshot is read again.
 	ClearSnapshots(ctx context.Context, arg ClearSnapshotsParams) (int64, error)
-	// The jobs of a filter that are none of working, waiting or in review.
 	CountFinishedJobs(ctx context.Context, arg CountFinishedJobsParams) (int64, error)
 	// The jobs a filter matches. The states are a JSON array of names, which may include running
 	// and queued, the working jobs that do and do not have a run running. An empty array matches
 	// every state. The running jobs are a JSON array of IDs. An empty repo or origin matches all.
 	// The next four statements filter the same way.
 	CountJobs(ctx context.Context, arg CountJobsParams) (int64, error)
-	// How many jobs of a repo and origin are in each state, and how many of those have a run
-	// running, given as a JSON array of job IDs. An empty repo or origin matches all.
+	// The running jobs are a JSON array of IDs. An empty repo or origin matches all.
 	CountJobsByState(ctx context.Context, arg CountJobsByStateParams) ([]CountJobsByStateRow, error)
-	// The jobs of a schedule other than one job that are working or waiting.
 	CountOtherScheduleJobs(ctx context.Context, arg CountOtherScheduleJobsParams) (int64, error)
-	// How many jobs of a project, named in any case, hold one of its places.
 	CountPlaces(ctx context.Context, repo string) (int64, error)
 	DeleteJob(ctx context.Context, id string) error
 	DeleteJobEntries(ctx context.Context, jobID string) error
 	DeleteJobEvents(ctx context.Context, jobID string) error
 	DeleteJobOutbox(ctx context.Context, jobID string) error
 	DeleteTouches(ctx context.Context, jobID string) error
-	// Ends a row that can never be delivered. It keeps the error that says why. It matches only
-	// while the row is still under the worker's claim, as RetryOutbox does.
+	// Matches only while the row is still under the worker's claim, as RetryOutbox does.
 	DropOutbox(ctx context.Context, arg DropOutboxParams) error
 	FindActiveIssueJob(ctx context.Context, arg FindActiveIssueJobParams) (Job, error)
 	FindActiveScheduleJob(ctx context.Context, arg FindActiveScheduleJobParams) (Job, error)
-	// The newest active job whose issue or pull request has a number.
 	GetActiveNumberJob(ctx context.Context, arg GetActiveNumberJobParams) (Job, error)
 	GetCursor(ctx context.Context, arg GetCursorParams) (string, error)
 	GetJob(ctx context.Context, id string) (Job, error)
@@ -62,61 +56,49 @@ type Querier interface {
 	// A row whose key is there already is the same effect written again, so it adds none.
 	InsertOutbox(ctx context.Context, arg InsertOutboxParams) error
 	InsertTouch(ctx context.Context, arg InsertTouchParams) error
-	// The seq of a job's newest event, or 0 when it has none.
 	LastJobEventSeq(ctx context.Context, jobID string) (int64, error)
-	// The jobs of a filter that are working, waiting or in review, oldest first.
 	ListActiveJobs(ctx context.Context, arg ListActiveJobsParams) ([]Job, error)
 	ListChildJobs(ctx context.Context, parentJobID string) ([]Job, error)
-	// The eval jobs that keep any of a JSON array of factory snapshots, oldest first: the jobs of
-	// those evals.
+	// The factory snapshots are a JSON array of hashes.
 	ListEvalJobs(ctx context.Context, factorySnapshots string) ([]Job, error)
-	// The factory snapshots of the newest evals, newest first. An eval is the eval jobs that keep
-	// one snapshot, and it is as new as the first of them.
+	// An eval is the eval jobs that keep one snapshot, and it is as new as the first of them.
 	ListEvals(ctx context.Context, page int64) ([]string, error)
-	// How many runs took in a comment or a review, for each of a JSON array of jobs that has one.
+	// The job IDs are a JSON array. A job with no round is left out.
 	ListFeedbackRounds(ctx context.Context, jobIds string) ([]ListFeedbackRoundsRow, error)
-	// The most recently updated jobs of a filter that are none of working, waiting or in review.
 	ListFinishedJobs(ctx context.Context, arg ListFinishedJobsParams) ([]Job, error)
-	// One page of the jobs of a JSON array of pipelines that finished their work, done, pr_ready or
-	// failed, newest first. Eval jobs are left out.
+	// The pipelines are a JSON array of names. Eval jobs are left out.
 	ListFinishedJobsOf(ctx context.Context, arg ListFinishedJobsOfParams) ([]string, error)
 	ListJobEntries(ctx context.Context, jobID string) ([]JobEntry, error)
 	ListJobEvents(ctx context.Context, jobID string) ([]JobEvent, error)
-	// One page of a job's log after a seq, oldest first, for a stream that follows the log.
 	ListJobEventsAfter(ctx context.Context, arg ListJobEventsAfterParams) ([]JobEvent, error)
-	// The facts of each of a JSON array of jobs, in the order they were made. An empty repo matches all.
+	// The IDs are a JSON array. An empty repo matches all.
 	ListJobFactsByID(ctx context.Context, arg ListJobFactsByIDParams) ([]ListJobFactsByIDRow, error)
-	// The type and body of every event of a JSON array of jobs, each job's oldest first.
+	// The job IDs are a JSON array.
 	ListJobMoves(ctx context.Context, jobIds string) ([]ListJobMovesRow, error)
 	ListJobOrigins(ctx context.Context, repo string) ([]string, error)
 	ListJobOutbox(ctx context.Context, jobID string) ([]Outbox, error)
 	// A job's human touches, in a fixed order so two readings of the same touches compare equal.
 	ListJobTouches(ctx context.Context, jobID string) ([]HumanTouch, error)
-	// Reads the jobs of a JSON array of IDs, in no order.
+	// The IDs are a JSON array. The jobs come in no order.
 	ListJobsByID(ctx context.Context, ids string) ([]Job, error)
 	ListJobsInState(ctx context.Context, state string) ([]Job, error)
 	ListJobsLastUpdated(ctx context.Context, arg ListJobsLastUpdatedParams) ([]Job, error)
-	// The facts of the jobs that were created, changed, opened a pull request or merged at or
-	// after a time, in the order they were made. An empty repo matches all.
+	// An empty repo matches all.
 	ListJobsMovedSince(ctx context.Context, arg ListJobsMovedSinceParams) ([]ListJobsMovedSinceRow, error)
 	ListJobsNewestCreated(ctx context.Context, arg ListJobsNewestCreatedParams) ([]Job, error)
 	ListJobsWithEvents(ctx context.Context) ([]string, error)
 	// The factory snapshots that jobs keep for every run, which eval jobs do.
 	ListKeptSnapshots(ctx context.Context) ([]string, error)
-	// The facts of the jobs whose pull request merged at or after a time, in the order they were
-	// made. An empty repo matches all.
+	// An empty repo matches all.
 	ListMergedJobs(ctx context.Context, arg ListMergedJobsParams) ([]ListMergedJobsRow, error)
 	// The jobs whose pull request was open when it was last looked at.
 	ListOpenPRJobs(ctx context.Context, arg ListOpenPRJobsParams) ([]Job, error)
 	// The jobs whose runs keep all their blobs: working, waiting or in review, or waiting at a gate.
 	ListProtectedJobs(ctx context.Context, arg ListProtectedJobsParams) ([]string, error)
-	// Every repository a job was made for, which the dashboard offers as a filter.
 	ListRepos(ctx context.Context) ([]string, error)
-	// The outbox rows of a kind for a source's jobs that are working or waiting, oldest first.
 	ListSourceOutbox(ctx context.Context, arg ListSourceOutboxParams) ([]Outbox, error)
-	// The human touches of each of a JSON array of jobs.
+	// The job IDs are a JSON array.
 	ListTouches(ctx context.Context, jobIds string) ([]ListTouchesRow, error)
-	// The jobs of a source that are working or waiting, with the request that made each.
 	ListTrackerJobs(ctx context.Context, arg ListTrackerJobsParams) ([]ListTrackerJobsRow, error)
 	ListTrackerLabelNames(ctx context.Context, scope string) ([]ListTrackerLabelNamesRow, error)
 	// SQLite locks the whole database for a writing transaction, so it has no row locks.

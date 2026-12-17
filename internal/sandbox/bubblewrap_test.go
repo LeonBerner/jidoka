@@ -36,7 +36,6 @@ func bwrapOptions(t *testing.T, args []string) (options [][]string, command []st
 	return nil, nil
 }
 
-// position is where option first appears in options, or -1.
 func position(options [][]string, option ...string) int {
 	return slices.IndexFunc(options, func(candidate []string) bool { return slices.Equal(candidate, option) })
 }

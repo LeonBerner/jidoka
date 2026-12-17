@@ -29,11 +29,10 @@ const (
 	maxReplyPages = 40
 )
 
-// NewIssues returns the issues of the Forgejo server describes as a tracker,
-// which assigns each issue it starts to the server's handle. names remembers
-// each label's name, since Forgejo's timeline shows a label by its current
-// name, even for an event from before a rename. It sets the options' Name,
-// Server, Assignee and Connect.
+// NewIssues assigns each issue it starts to the server's handle. names remembers
+// each label's name, since Forgejo's timeline shows a label by its current name,
+// even for an event from before a rename. It sets the options' Name, Server,
+// Assignee and Connect.
 func NewIssues(server Options, names tracker.LabelNames, options labeltracker.Options) (*labeltracker.Tracker, error) {
 	options.Name, options.Server, options.Assignee = TrackerName, server.Host, server.Handle
 	options.Connect = "List the repository in the `issues.repositories` of the forge for " + server.Host + " in Jidoka's config, then hand the issue to Jidoka again."
@@ -48,7 +47,6 @@ type issues struct {
 	names  tracker.LabelNames
 }
 
-// The parts of Forgejo's timeline and comments the tracker reads.
 type (
 	timelineEvent struct {
 		Type      string    `json:"type"`
@@ -131,8 +129,7 @@ func (issues) TextChangedAt(context.Context, forge.RepoRef, int) (time.Time, err
 	return time.Time{}, labeltracker.ErrNoTextHistory
 }
 
-// LabelEvents reads the issue's timeline. A label event's body is 1 when the
-// label went on.
+// A label event's body is 1 when the label went on.
 func (h issues) LabelEvents(ctx context.Context, repo forge.RepoRef, number int) ([]labeltracker.LabelEvent, error) {
 	path := fmt.Sprintf("%s/issues/%d/timeline", repoPath(repo), number)
 	timeline, err := list[timelineEvent](ctx, h.client, path, nil, maxTimelinePages, nil)
@@ -151,8 +148,8 @@ func (h issues) LabelEvents(ctx context.Context, repo forge.RepoRef, number int)
 	return events, nil
 }
 
-// Comments reads the repository's comments, which Forgejo lists oldest
-// first, so the first past until ends the read.
+// Forgejo lists the repository's comments oldest first, so the first past until
+// ends the read.
 func (h issues) Comments(ctx context.Context, repo forge.RepoRef, since, until time.Time) ([]labeltracker.Comment, error) {
 	pastUntil := func(comment issueComment) bool { return !until.IsZero() && comment.CreatedAt.After(until) }
 	query := url.Values{"since": {since.UTC().Format(time.RFC3339)}}
@@ -183,8 +180,7 @@ func (h issues) SetOpen(ctx context.Context, repo forge.RepoRef, number int, ope
 	return h.edit(ctx, repo, number, map[string]any{"state": state})
 }
 
-// SetStatus does nothing: Forgejo's issues have no status, and it has no API
-// for a board's columns.
+// Forgejo's issues have no status, and it has no API for a board's columns.
 func (h issues) SetStatus(context.Context, forge.RepoRef, int, labeltracker.Status) (labeltracker.Issue, error) {
 	return labeltracker.Issue{}, nil
 }
@@ -201,14 +197,13 @@ func (h issues) Comment(ctx context.Context, repo forge.RepoRef, number int, bod
 	return h.client.comment(ctx, repo, number, body)
 }
 
-// Assign sends the assignees with login, since Forgejo's edit replaces them.
-// Forgejo ignores assignees from an account that may not change them.
+// Forgejo's edit replaces the assignees, so Assign sends them all. Forgejo
+// ignores assignees from an account that may not change them.
 func (h issues) Assign(ctx context.Context, repo forge.RepoRef, number int, assignees []string, login string) ([]string, error) {
 	answer, err := h.edit(ctx, repo, number, map[string]any{"assignees": append(slices.Clone(assignees), login)})
 	return answer.Assignees, err
 }
 
-// edit changes the issue and returns it as it is then.
 func (h issues) edit(ctx context.Context, repo forge.RepoRef, number int, change map[string]any) (labeltracker.Issue, error) {
 	var answer issue
 	err := h.client.do(ctx, http.MethodPatch, fmt.Sprintf("%s/issues/%d", repoPath(repo), number), nil, change, &answer)

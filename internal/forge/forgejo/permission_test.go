@@ -10,7 +10,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
-// units are a team's, from what it may do to code, issues and pull requests.
 func units(code, issues, pulls string) map[string]string {
 	return map[string]string{"repo.code": code, "repo.issues": issues, "repo.pulls": pulls}
 }

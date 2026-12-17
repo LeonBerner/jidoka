@@ -13,7 +13,6 @@ import (
 
 const jobsRoute = `{"playbook":"frontend","reason":"The board needs a retry count.","screens":[{"name":"Jobs board","light":"jobs-light.png","dark":"jobs-dark.png"}]}`
 
-// workspaceGit runs real git in dir, as jidoka pr open does in the workspace.
 func workspaceGit(dir string) Git {
 	return func(ctx context.Context, stdout io.Writer, args ...string) (string, error) {
 		var stderr bytes.Buffer
@@ -25,9 +24,6 @@ func workspaceGit(dir string) Git {
 	}
 }
 
-// screenshotJob makes an origin, a workspace cloned from it on the job's
-// branch with one commit, and a control directory with route and a PNG for
-// each of files.
 func screenshotJob(t *testing.T, route string, files ...string) (origin, workspace, control string) {
 	t.Helper()
 	root := t.TempDir()
@@ -61,9 +57,8 @@ func addScreenshots(t *testing.T, workspace, control string, log io.Writer) stri
 	})
 }
 
-// The pull request shows each screen in light and dark from a ref of the
-// job's own, which holds the screenshots and nothing else and is no branch,
-// and the workspace's change stays as it was.
+// The screenshots' ref is no branch and holds nothing else, and the workspace's
+// change stays as it was.
 func TestAPullRequestShowsTheScreenshotsTheRouteLists(t *testing.T) {
 	origin, workspace, control := screenshotJob(t, jobsRoute, "jobs-light.png", "jobs-dark.png")
 	body := addScreenshots(t, workspace, control, io.Discard)
@@ -97,8 +92,6 @@ func TestAPullRequestShowsTheScreenshotsTheRouteLists(t *testing.T) {
 	}
 }
 
-// A later run replaces what the ref held, so its pull request shows the
-// screenshots it took.
 func TestScreenshotsReplaceTheOnesAnEarlierRunPushed(t *testing.T) {
 	origin, workspace, control := screenshotJob(t, jobsRoute, "jobs-light.png", "jobs-dark.png")
 	addScreenshots(t, workspace, control, io.Discard)
@@ -115,9 +108,8 @@ func TestScreenshotsReplaceTheOnesAnEarlierRunPushed(t *testing.T) {
 	}
 }
 
-// Screenshots that cannot be shown leave the pull request to open with the
-// reason in their place, and push nothing. The reason never names the
-// control directory or the remote, which only the step log sees.
+// The reason never names the control directory or the remote, which only the
+// step log sees.
 func TestScreenshotsThatCannotBeShownSayWhy(t *testing.T) {
 	for _, test := range []struct {
 		name  string
@@ -177,8 +169,6 @@ func TestScreenshotsThatCannotBeShownSayWhy(t *testing.T) {
 	}
 }
 
-// A route with no screens, an invalid route or none at all leaves the body
-// as it is and calls no git.
 func TestABodyWithoutScreensStaysAsItIs(t *testing.T) {
 	for name, route := range map[string]string{
 		"no route":   "",
@@ -222,7 +212,6 @@ func TestRouteScreensMustBeScreenshotsAPullRequestCanShow(t *testing.T) {
 	}
 }
 
-// A screen's name is text in the table, whatever Markdown it holds.
 func TestAScreensNameIsOnlyText(t *testing.T) {
 	table := screenshotTable([]Screen{{Name: "Runs | [admin] *new*", Light: "a.png", Dark: "b.png"}}, func(file string) string { return "u/" + file })
 	want := "| Screen | Light | Dark |\n| --- | --- | --- |\n" +

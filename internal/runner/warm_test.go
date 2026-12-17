@@ -17,7 +17,6 @@ const (
 	warmToken = "fixture-token-0123456789"
 )
 
-// gitIn runs git in directory for a test, and returns what it printed.
 func gitIn(t *testing.T, directory string, args ...string) string {
 	t.Helper()
 	command := exec.Command("git", args...)
@@ -46,7 +45,6 @@ func warmRemote(t *testing.T) (string, string) {
 	return remote, gitIn(t, source, "rev-parse", "HEAD")
 }
 
-// warmStore is a store whose clones of owner/repo come from remote.
 func warmStore(t *testing.T, data, remote string) *WarmStore {
 	t.Helper()
 	store, err := OpenWarmStore(data, "local", []string{"PATH=" + os.Getenv("PATH")})
@@ -95,7 +93,6 @@ func isEmpty(t *testing.T, directory string) bool {
 	return len(entries) == 0
 }
 
-// stepOutput is what a step printed, in a run's event log.
 func stepOutput(t *testing.T, events, step string) string {
 	t.Helper()
 	var output strings.Builder
@@ -211,7 +208,6 @@ func TestABuildThatLeavesASecretInAFileIsDiscarded(t *testing.T) {
 	}
 }
 
-// A setup that fails leaves the run to start empty, and says why.
 func TestASetupThatFailsLeavesTheRunCold(t *testing.T) {
 	remote, commit := warmRemote(t)
 	store := warmStore(t, t.TempDir(), remote)
@@ -225,7 +221,6 @@ func TestASetupThatFailsLeavesTheRunCold(t *testing.T) {
 	}
 }
 
-// A project keeps one warm workspace: a new key's replaces the old one.
 func TestANewKeyReplacesTheProjectsWarmWorkspace(t *testing.T) {
 	remote, commit := warmRemote(t)
 	data := t.TempDir()
@@ -244,7 +239,6 @@ func TestANewKeyReplacesTheProjectsWarmWorkspace(t *testing.T) {
 	}
 }
 
-// A runner without a store, or a key that is not one, starts the run cold.
 func TestARunWithoutAWarmWorkspaceItCanUseStartsCold(t *testing.T) {
 	var none *WarmStore
 	if start := none.Start(t.Context(), warmRequest("", "true"), t.TempDir(), warmBuild()); start.Outcome != runnerv1.WarmCold || start.Reason != "this runner keeps no warm workspaces" {

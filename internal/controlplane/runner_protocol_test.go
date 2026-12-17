@@ -19,15 +19,12 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-// exchangePath is where a runner calls the long poll.
 const exchangePath = "/api" + runnerv1.ExchangeProcedure
 
 // stepsHello is the hello of a runner that runs steps and did not look for
 // agent harnesses.
 var stepsHello = runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}}
 
-// exchangeAt makes one exchange with the control plane at base as the runner
-// with token.
 func exchangeAt(ctx context.Context, base, token string, request runnerv1.ExchangeRequest) (runnerv1.ExchangeResponse, error) {
 	client := connect.NewClient[runnerv1.ExchangeRequest, runnerv1.ExchangeResponse](http.DefaultClient, base+exchangePath, connect.WithCodec(runnerv1.Codec{}))
 	call := connect.NewRequest(&request)
@@ -39,8 +36,8 @@ func exchangeAt(ctx context.Context, base, token string, request runnerv1.Exchan
 	return *response.Msg, nil
 }
 
-// exchange sends messages in one exchange that does not wait. Like call, it
-// then runs the delivery pass that a commit wakes in Serve.
+// Like call, exchange then runs the delivery pass that a commit wakes in
+// Serve.
 func (f *fixture) exchange(t *testing.T, token string, hello runnerv1.Hello, messages ...runnerv1.RunnerMessage) (runnerv1.ExchangeResponse, error) {
 	t.Helper()
 	response, err := exchangeAt(t.Context(), f.http.URL, token, runnerv1.ExchangeRequest{Hello: hello, Messages: messages})
@@ -59,8 +56,7 @@ func (f *fixture) mustExchange(t *testing.T, token string, hello runnerv1.Hello,
 	return response
 }
 
-// nextRun asks for a run as the runner with token, and returns the run it is
-// given, or nil when none is queued that it can take.
+// nextRun returns nil when no run is queued that the runner can take.
 func (f *fixture) nextRun(t *testing.T, token string, hello runnerv1.Hello) *runnerv1.RunRequest {
 	t.Helper()
 	for _, answer := range f.mustExchange(t, token, hello, runnerv1.RunnerMessage{Ready: &runnerv1.Ready{}}).Messages {
@@ -71,7 +67,6 @@ func (f *fixture) nextRun(t *testing.T, token string, hello runnerv1.Hello) *run
 	return nil
 }
 
-// mustNextRun is nextRun for a test that queued a run the runner can take.
 func (f *fixture) mustNextRun(t *testing.T, token string, hello runnerv1.Hello) runnerv1.RunRequest {
 	t.Helper()
 	run := f.nextRun(t, token, hello)
@@ -81,8 +76,7 @@ func (f *fixture) mustNextRun(t *testing.T, token string, hello runnerv1.Hello) 
 	return *run
 }
 
-// heartbeat renews a run's lease, and reports whether the control plane told
-// the runner to stop the run.
+// heartbeat reports whether the control plane told the runner to stop the run.
 func (f *fixture) heartbeat(t *testing.T, token, runID string) bool {
 	t.Helper()
 	for _, answer := range f.mustExchange(t, token, stepsHello, runnerv1.RunnerMessage{Heartbeat: &runnerv1.Heartbeat{RunID: runID}}).Messages {
@@ -93,20 +87,17 @@ func (f *fixture) heartbeat(t *testing.T, token, runID string) bool {
 	return false
 }
 
-// sendEvents sends a run's events and returns the control plane's answer.
 func (f *fixture) sendEvents(t *testing.T, token, runID string, events ...json.RawMessage) runnerv1.Ack {
 	t.Helper()
 	return f.ack(t, token, runnerv1.RunnerMessage{Events: &runnerv1.Events{RunID: runID, Events: events}})
 }
 
-// complete reports the end of a run and returns the control plane's answer.
 func (f *fixture) complete(t *testing.T, token, runID string, completion runnerv1.Completion) runnerv1.Ack {
 	t.Helper()
 	completion.RunID = runID
 	return f.ack(t, token, runnerv1.RunnerMessage{Completion: &completion})
 }
 
-// mustComplete is complete for a test that expects the completion recorded.
 func (f *fixture) mustComplete(t *testing.T, token, runID string, completion runnerv1.Completion) {
 	t.Helper()
 	if ack := f.complete(t, token, runID, completion); ack.Error != "" {
@@ -123,7 +114,6 @@ func (f *fixture) ack(t *testing.T, token string, message runnerv1.RunnerMessage
 	return *response.Messages[0].Ack
 }
 
-// refreshToken asks for a new forge token for a run, as the runner with token.
 func (f *fixture) refreshToken(t *testing.T, token, runID string) (string, error) {
 	t.Helper()
 	client := connect.NewClient[runnerv1.RefreshTokenRequest, runnerv1.RefreshedToken](http.DefaultClient, f.http.URL+"/api"+runnerv1.RefreshTokenProcedure, connect.WithCodec(runnerv1.Codec{}))
@@ -164,8 +154,7 @@ func TestAHelloRecordsTheRunnerAndItsRunIsNamedAfterItsToken(t *testing.T) {
 	}
 }
 
-// nextRunFor asks for a run with a hello written as JSON, as a runner that is
-// not Jidoka's might write it, and returns the run it is given.
+// hello is JSON, as a runner that is not Jidoka's might write it.
 func (f *fixture) nextRunFor(t *testing.T, token, hello string) *runnerv1.RunRequest {
 	t.Helper()
 	body := `{"hello":` + hello + `,"messages":[{"ready":{}}]}`
@@ -360,7 +349,6 @@ func TestAnExchangeWaitsNoLongerThanItAskedTo(t *testing.T) {
 	}
 }
 
-// newRunnerToken makes a runner token for another machine named name.
 func (f *fixture) newRunnerToken(t *testing.T, name string) string {
 	t.Helper()
 	token, err := f.identity.CreateToken(t.Context(), name, identity.RoleRunner)

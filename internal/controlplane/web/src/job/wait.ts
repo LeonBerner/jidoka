@@ -6,16 +6,15 @@ import { jobsAtOnce } from "../jobs";
 
 type Reason = NonNullable<WaitReason["reason"]["case"]>;
 
-// WaitRow is one reason a queued job waits, as the page says it: what holds the
-// job back, what fixes it, and whether a person has to, or it clears by itself.
+// act says a person has to fix it, rather than it clearing by itself.
 export type WaitRow = { kind: Reason; says: string; fix: string; act: boolean };
 
-// listed joins names for a sentence: "a", "a and b", "a, b and c".
+// "a", "a and b", "a, b and c".
 function listed(names: readonly string[]): string {
   return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
 
-// clockTime is a time of day, "14:05", with the day in front when it is not today.
+// "14:05", with the day in front when it is not today.
 export function clockTime(at: Timestamp | undefined, now = Date.now()): string {
   const time = timestampMillis(at);
   if (!Number.isFinite(time)) return "";
@@ -25,8 +24,7 @@ export function clockTime(at: Timestamp | undefined, now = Date.now()): string {
   return `${date.toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${hour}`;
 }
 
-// rowOf says one reason, with the words of the glossary: label, isolation,
-// project cap, place.
+// The words are the glossary's: label, isolation, project cap, place.
 function rowOf({ reason }: WaitReason, now: number): WaitRow | undefined {
   switch (reason.case) {
     case "noRunnerOnline":
@@ -56,14 +54,12 @@ function rowOf({ reason }: WaitReason, now: number): WaitRow | undefined {
   }
 }
 
-// waitRows is each reason a queued job waits, most lasting first, as the
-// control plane ordered them. A reason this app does not know is left out.
+// waitRows are most lasting first, as the control plane ordered them. A reason
+// this app does not know is left out.
 export function waitRows(wait: QueueWait | undefined, now = Date.now()): WaitRow[] {
   return (wait?.reasons ?? []).flatMap(reason => rowOf(reason, now) ?? []);
 }
 
-// waitLine sums up why a queued job waits in one line, from its first reason:
-// the runs column and Home say it.
 export function waitLine(wait: QueueWait | undefined, now = Date.now()): string {
   const { reason } = wait?.reasons[0] ?? {};
   switch (reason?.case) {

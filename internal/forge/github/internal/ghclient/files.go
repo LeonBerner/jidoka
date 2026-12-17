@@ -7,9 +7,9 @@ import (
 	"strings"
 )
 
-// graphql runs one GraphQL query on a repository, which it names as $owner
-// and $name, with fields as its other string variables ("key=value"), and
-// decodes the answer's data into target.
+// graphql names the repository as $owner and $name, takes the query's other
+// string variables from fields ("key=value"), and decodes the answer's data into
+// target.
 func (c *Client) graphql(ctx context.Context, repository, operation, query string, fields []string, target any) error {
 	if err := validRepository(repository); err != nil {
 		return err
@@ -32,9 +32,8 @@ func (c *Client) graphql(ctx context.Context, repository, operation, query strin
 	return decode(operation, answer.Data, target)
 }
 
-// Blobs reads the commit ref names and, in the same query, the blob ID of
-// each of paths that is a file there. commit is empty when ref names no
-// commit.
+// Blobs reads the commit and the blob IDs in one query. A path with no file there
+// is left out of blobs, and commit is empty when ref names no commit.
 func (c *Client) Blobs(ctx context.Context, repository, ref string, paths []string) (commit string, blobs map[string]string, err error) {
 	const operation = "read blobs"
 	query := strings.Builder{}
@@ -82,8 +81,6 @@ func (c *Client) Blobs(ctx context.Context, repository, ref string, paths []stri
 	return commit, blobs, nil
 }
 
-// File reads the text of the file at path in a commit. found is false when
-// the commit has no file there.
 func (c *Client) File(ctx context.Context, repository, commit, path string) (text []byte, found bool, err error) {
 	const operation = "read file"
 	const query = "query($owner: String!, $name: String!, $expression: String!) { repository(owner: $owner, name: $name) { object(expression: $expression) { ... on Blob { oid text isTruncated } } } }"

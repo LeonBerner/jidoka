@@ -13,10 +13,8 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// fakeControlPlane serves the runner protocol from memory, over a stream and
-// by long poll. It gives out the runs queued on it, answers heartbeats, takes
-// events and records completions. A test changes how it answers with the
-// hooks.
+// fakeControlPlane serves the runner protocol from memory, over a stream and by
+// long poll. A test changes how it answers with the hooks.
 type fakeControlPlane struct {
 	mu          sync.Mutex
 	queue       []runnerv1.RunRequest
@@ -33,10 +31,8 @@ type fakeControlPlane struct {
 	calls   int
 	readies int
 
-	// rejecting refuses every call as from a token it does not know.
 	rejecting bool
-	// down refuses every call as a control plane out of reach does.
-	down bool
+	down      bool
 	// refusingStreams refuses every stream as a proxy that holds none would.
 	refusingStreams bool
 	// heartbeat answers a heartbeat: whether to cancel the run, or an error
@@ -56,7 +52,6 @@ func newFakeControlPlane(queue ...string) *fakeControlPlane {
 	return plane
 }
 
-// Handler serves the runner protocol under /api, as the control plane does.
 func (p *fakeControlPlane) Handler() http.Handler {
 	mux := http.NewServeMux()
 	options := connect.WithCodec(runnerv1.Codec{})
@@ -65,7 +60,6 @@ func (p *fakeControlPlane) Handler() http.Handler {
 	return mux
 }
 
-// record stores a completion and acknowledges it.
 func (p *fakeControlPlane) record(completion runnerv1.Completion) runnerv1.Ack {
 	p.mu.Lock()
 	p.completions[completion.RunID] = completion
@@ -92,7 +86,6 @@ func (p *fakeControlPlane) heartbeatsOf(runID string) int {
 	return p.heartbeats[runID]
 }
 
-// admit refuses a call while the plane rejects tokens or is down.
 func (p *fakeControlPlane) admit() error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -174,8 +167,8 @@ func (p *fakeControlPlane) drop() {
 	}
 }
 
-// take gives out the oldest queued run while ctx lasts, or nil. A stream that
-// ended takes no run that was queued after.
+// take returns nil once ctx ends. A stream that ended takes no run that was
+// queued after.
 func (p *fakeControlPlane) take(ctx context.Context) *runnerv1.RunRequest {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -187,7 +180,6 @@ func (p *fakeControlPlane) take(ctx context.Context) *runnerv1.RunRequest {
 	return &run
 }
 
-// answer handles a heartbeat, events or a completion.
 func (p *fakeControlPlane) answer(ctx context.Context, message runnerv1.RunnerMessage) (*runnerv1.ControlMessage, error) {
 	switch {
 	case message.Heartbeat != nil:
@@ -262,8 +254,6 @@ func (p *fakeControlPlane) hold(ctx context.Context, request *connect.Request[ru
 	return run, p.admit()
 }
 
-// wait gives out a run as soon as one is queued, for up to wait or until the
-// plane refuses calls.
 func (p *fakeControlPlane) wait(ctx context.Context, wait time.Duration) *runnerv1.RunRequest {
 	deadline := time.Now().Add(wait)
 	for {
@@ -277,7 +267,6 @@ func (p *fakeControlPlane) wait(ctx context.Context, wait time.Duration) *runner
 	}
 }
 
-// fakeStream is one stream the fake control plane holds open.
 type fakeStream struct {
 	mu     sync.Mutex
 	stream *connect.BidiStream[runnerv1.RunnerMessage, runnerv1.ControlMessage]
@@ -289,9 +278,7 @@ func (s *fakeStream) send(message runnerv1.ControlMessage) error {
 	return s.stream.Send(&message)
 }
 
-// connect serves a stream: a welcome for the hello, a run for each Ready as
-// soon as one is queued, and the answers to the rest. A heartbeat that fails
-// ends the stream, as a control plane out of reach does.
+// A heartbeat that fails ends the stream, as a control plane out of reach does.
 func (p *fakeControlPlane) connect(ctx context.Context, bidi *connect.BidiStream[runnerv1.RunnerMessage, runnerv1.ControlMessage]) error {
 	p.called()
 	if _, err := bidi.Receive(); err != nil {

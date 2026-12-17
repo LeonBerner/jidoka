@@ -13,7 +13,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 )
 
-// The kinds of message the outbox holds.
 const (
 	// DeliverTrigger starts a linked job. Its payload is a Trigger.
 	DeliverTrigger = "trigger"
@@ -80,7 +79,6 @@ type Notice struct {
 	GateMessage string            `json:"gate_message,omitempty"`
 }
 
-// Delivery is one row of the outbox: a message Jidoka sends outside itself.
 type Delivery struct {
 	ID    int64
 	JobID string
@@ -98,7 +96,6 @@ type Delivery struct {
 	DeliveredAt *time.Time
 }
 
-// Decode reads the payload into the shape of the delivery's kind.
 func (d Delivery) Decode(into any) error {
 	if err := json.Unmarshal(d.Payload, into); err != nil {
 		return fmt.Errorf("outbox %d (%s): %w", d.ID, d.Kind, err)
@@ -146,7 +143,6 @@ func writeOutbox(ctx context.Context, tx transaction, jobID string, rows []outbo
 	return nil
 }
 
-// notice is what the webhook hears of a job that needs a person.
 func notice(job Job, next jobs.Job, reason jobs.NotifyReason) Notice {
 	notice := Notice{Reason: reason, JobID: job.ID, Title: job.Title, Repo: job.Repo, State: next.State, CreatedBy: job.CreatedBy}
 	if next.State == jobs.Waiting && next.Gate != nil {
@@ -193,7 +189,6 @@ func (s *Store) ClaimDeliveries(ctx context.Context, kind string, now time.Time,
 	return deliveries, nil
 }
 
-// MarkDelivered records that a row's message reached its target.
 func (s *Store) MarkDelivered(ctx context.Context, row Delivery) error {
 	return s.settled(row, s.pool.MarkOutboxDelivered(ctx, sqlitedb.MarkOutboxDeliveredParams{DeliveredAt: some(database.Stamp(s.now())), ID: row.ID}))
 }
@@ -223,8 +218,6 @@ func (s *Store) settled(row Delivery, err error) error {
 	return err
 }
 
-// Deliveries lists a job's outbox rows, oldest first: what Jidoka sent for it, and what is
-// waiting or failing.
 func (s *Store) Deliveries(ctx context.Context, jobID string) ([]Delivery, error) {
 	rows, err := s.pool.ListJobOutbox(ctx, jobID)
 	if err != nil {

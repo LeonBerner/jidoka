@@ -21,14 +21,12 @@ import (
 // maxBackoff caps how long a failing tracker waits between polls.
 const maxBackoff = 5 * time.Minute
 
-// ErrRateLimited means the tracker asked Jidoka to slow down.
 var ErrRateLimited = errors.New("rate limited")
 
-// TrackerRules decide where an assignment runs.
 type TrackerRules struct {
 	DefaultPipeline string
-	// Repositories are allowed direct repositories for trackers whose issues
-	// already belong to a repository (Assignment.Repo), such as GitHub Issues.
+	// Repositories are the repositories allowed for trackers whose issues already
+	// belong to one (Assignment.Repo), such as GitHub Issues.
 	Repositories []string
 	// Projects maps a project name or ID to a repository. A project's mapping
 	// wins over its team's.
@@ -38,8 +36,7 @@ type TrackerRules struct {
 	Teams map[string]string
 }
 
-// Route returns the repository an assignment runs in, or the reason it has
-// none.
+// Route returns the repository an assignment runs in, or the reason it has none.
 func (rules TrackerRules) Route(assignment tracker.Assignment) (string, string) {
 	if assignment.Repo != "" {
 		for _, repository := range rules.Repositories {
@@ -69,9 +66,9 @@ func (rules TrackerRules) Route(assignment tracker.Assignment) (string, string) 
 	return "", fmt.Sprintf("project %q and team %q are not connected", assignment.Project, assignment.Team)
 }
 
-// Pipeline returns the pipeline an assignment should run, whether it came from
-// an issue label (pipeline:<name>), or the reason the labels could not be
-// resolved. may says whether who put a label on may start jobs.
+// Pipeline reports whether the pipeline came from an issue label
+// (pipeline:<name>), or the reason the labels could not be resolved. may says
+// whether who put a label on may start jobs.
 func (rules TrackerRules) Pipeline(assignment tracker.Assignment, may func(tracker.User) (bool, error)) (pipeline string, fromLabel bool, reason string, err error) {
 	var named []string
 	for _, label := range assignment.Labels {
@@ -124,18 +121,15 @@ func trackerPrompt(assignment tracker.Assignment) string {
 	return prompt
 }
 
-// Poller asks a tracker for new assignments on an interval and starts their
-// jobs. Nothing calls Jidoka from outside, so it needs no public route.
+// Nothing calls Jidoka from outside for a Poller, so it needs no public route.
 type Poller struct {
 	Tracker tracker.Tracker
 	Rules   TrackerRules
 	// Senders say whose assignments and replies Jidoka takes.
-	Senders Senders
-	Intake  *Intake
-	Store   *jobstore.Store
-	// Interval is the time between polls while the tracker answers.
-	Interval time.Duration
-	// MaxJobsPerHour caps the jobs the tracker can start in any hour.
+	Senders        Senders
+	Intake         *Intake
+	Store          *jobstore.Store
+	Interval       time.Duration
 	MaxJobsPerHour int
 	Log            io.Writer
 	now            func() time.Time
@@ -145,8 +139,7 @@ type Poller struct {
 	started []time.Time
 }
 
-// Run polls at once, then after every interval until ctx ends. After a
-// failure it waits twice as long as before, up to five minutes.
+// After a failure, Run waits twice as long as before, up to five minutes.
 func (p *Poller) Run(ctx context.Context) {
 	wait := p.Interval
 	for {
@@ -194,10 +187,8 @@ func (p *Poller) clock() time.Time {
 	return time.Now()
 }
 
-// Poll starts a job for each new assignment, runs again each job a person replied to,
-// and cancels each job whose issue was moved away. The cursor moves past a timestamp
-// only once every assignment at that timestamp has been handled, so a mid-batch cap,
-// error or restart neither misses nor repeats one.
+// The cursor moves past a timestamp only once every assignment at that timestamp has been handled,
+// so a mid-batch cap, error or restart neither misses nor repeats one.
 func (p *Poller) Poll(ctx context.Context) error {
 	name, scope := p.Tracker.Name(), p.Tracker.Scope()
 	since, found, err := p.Store.Cursor(ctx, name, scope)
@@ -246,8 +237,6 @@ func (p *Poller) Poll(ctx context.Context) error {
 	return errors.Join(p.replies(ctx), p.watch(ctx))
 }
 
-// repliesCursor keeps how far the tracker's replies have been read, beside
-// the assignments cursor.
 const repliesCursor = "#replies"
 
 // replies runs a job again for each comment someone who may send work left on its
@@ -263,8 +252,7 @@ func (p *Poller) replies(ctx context.Context) error {
 	if !found {
 		return p.Store.SetCursor(ctx, name, p.repliesKey(), p.clock())
 	}
-	// Too many replies at once: ask for a shorter span, so the cursor still
-	// moves forward.
+	// Asking for a shorter span keeps the cursor moving forward.
 	var until time.Time
 	replies, err := p.Tracker.Replies(ctx, since, until)
 	for span := p.clock().Sub(since); errors.Is(err, tracker.ErrTooManyReplies) && span > time.Second; {
@@ -386,8 +374,8 @@ const (
 	handledSkipped
 )
 
-// handle starts an assignment's job. handledLater means the hourly cap is
-// reached and the assignment waits for a later poll.
+// handledLater means the hourly cap is reached and the assignment waits for a
+// later poll.
 func (p *Poller) handle(ctx context.Context, assignment tracker.Assignment) (handled, error) {
 	name := p.Tracker.Name()
 	if _, err := p.Store.JobBySourceKey(ctx, assignment.Key); err == nil {
@@ -479,8 +467,8 @@ func (p *Poller) handle(ctx context.Context, assignment tracker.Assignment) (han
 	return handledStarted, nil
 }
 
-// validatePipeline checks that selected exists in the currently loaded factory
-// (respecting live jidoka reload) and can run without interactive inputs.
+// validatePipeline reads the currently loaded factory, so a jidoka reload counts.
+// A pipeline that needs interactive inputs is refused.
 func (p *Poller) validatePipeline(selected string) (string, map[string]string, string) {
 	var defaultPipeline string
 	var pipelines func(string) (factory.Pipeline, bool)
@@ -553,7 +541,6 @@ func (p *Poller) tellOnce(ctx context.Context, assignment tracker.Assignment, cu
 	return p.Store.SetCursor(ctx, name, cursor+assignment.Issue, assignment.GivenAt)
 }
 
-// allow counts a job against the hourly cap, if there is room.
 func (p *Poller) allow(now time.Time) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -571,7 +558,6 @@ func (p *Poller) allow(now time.Time) bool {
 	return true
 }
 
-// unallow takes back the newest job counted against the hourly cap.
 func (p *Poller) unallow() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -580,7 +566,6 @@ func (p *Poller) unallow() {
 	}
 }
 
-// watch cancels each job whose issue was unassigned from Jidoka or moved out of In Progress.
 // What the tracker is told about a job is not sent from here: the jobs store writes it to the
 // outbox with the event that causes it, and the engine delivers it.
 func (p *Poller) watch(ctx context.Context) error {
@@ -604,15 +589,12 @@ func (p *Poller) watch(ctx context.Context) error {
 	return p.cancelMoved(ctx, watched)
 }
 
-// owns reports whether issue is this tracker's, rather than another's with
-// the same name.
+// Another tracker with the same name may own the issue.
 func (p *Poller) owns(issue string) bool {
 	scope := p.Tracker.Scope()
 	return scope == "" || strings.HasPrefix(issue, scope+"/")
 }
 
-// cancelMoved cancels each job whose issue was unassigned from Jidoka or
-// moved out of In Progress.
 func (p *Poller) cancelMoved(ctx context.Context, watched map[string]jobstore.TrackerJob) error {
 	if len(watched) == 0 {
 		return nil

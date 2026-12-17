@@ -10,8 +10,8 @@ import { latestAction, noStepsNote, runContext, runDuration, runSpend, shortSha,
 import { runEnding, runLabel, type Ending, type RunEntry, type Selection } from "./runs";
 import { runAndon, stepAndon, stepStatusText, stepTone } from "./states";
 
-// tones colour the words that say where a run stands: the state's text colour
-// where a person should look, and the secondary ink otherwise.
+// The words take the state's text colour where a person should look, and the
+// secondary ink otherwise.
 const tones: Partial<Record<RunOutcome, string>> = {
   failed: "text-(--status-stopped-fg)",
   denied: "text-(--status-stopped-fg)",
@@ -24,9 +24,7 @@ function EndingWords({ ending }: { ending: Ending }) {
   return <>{ending.words}{ending.step && <> <Code>{ending.step}</Code></>}</>;
 }
 
-// StepRow is one step of a run on its timeline: its state's icon, its name,
-// the agent it runs and how long it took. It shows its output in the step
-// panel when picked; a step of a job with no run yet is only listed.
+// A step of a job with no run yet has no onPick and is only listed.
 function StepRow({ step, now, selected = false, onPick }: { step: StepView; now: number; selected?: boolean; onPick?: () => void }) {
   const { state, icon } = stepAndon(step.state);
   const agent = step.agents?.[0];
@@ -57,8 +55,7 @@ function StepRow({ step, now, selected = false, onPick }: { step: StepView; now:
   </li>;
 }
 
-// Replies are what people told a run, which it read when it started: why it
-// started. A long one is cut short here; History has all of it.
+// A long reply is cut short here; History has all of it.
 function Replies({ entries, label }: { entries: HistoryEntry[]; label: string }) {
   return <ul data-replies aria-label={label} className="m-0 flex list-none flex-col gap-1 p-0">
     {entries.map(entry => <li key={String(entry.id)} className="flex min-w-0 items-start gap-2 text-xs">
@@ -70,8 +67,8 @@ function Replies({ entries, label }: { entries: HistoryEntry[]; label: string })
   </ul>;
 }
 
-// NextRun is the run that the replies a running or paused job has not read yet
-// wait for. It starts once the run that is going ends, or its gate is approved.
+// NextRun is for the replies a running or paused job has not read yet. It
+// starts once the run that is going ends, or its gate is approved.
 export function NextRun({ replies, after }: { replies: HistoryEntry[]; after: string }) {
   return <section data-next-run aria-labelledby="next-run" className="flex min-w-0 flex-col gap-2 px-2">
     <header className="flex min-w-0 items-baseline justify-between gap-3">
@@ -82,9 +79,6 @@ export function NextRun({ replies, after }: { replies: HistoryEntry[]; after: st
   </section>;
 }
 
-// OpenRun is a run with its steps as a timeline: its name, where it stands and
-// where it ran, what it spent, the replies it started with, and what it is
-// doing now.
 function OpenRun({ view, replies = [], selection, now, queued, loaded, onPick, onChanges }: {
   view: RunView;
   replies?: HistoryEntry[];
@@ -133,8 +127,6 @@ function OpenRun({ view, replies = [], selection, now, queued, loaded, onPick, o
   </section>;
 }
 
-// RunLine is a run that is not open: one line that says how it ended, which
-// opens it on the step to look at first.
 function RunLine({ view, onOpen }: { view: RunView; onOpen: () => void }) {
   return <button
     type="button"
@@ -151,10 +143,9 @@ function RunLine({ view, onOpen }: { view: RunView; onOpen: () => void }) {
   </button>;
 }
 
-// RunList is every run of the job, newest first: the latest and the one whose
-// step the panel shows open, each other run one line. A line gives way to its
-// open run, so the keyboard moves on to the step it opens on. An open run shows
-// the replies it read, and a queued run the replies it will read.
+// A line gives way to its open run, so the keyboard moves on to the step it
+// opens on. An open run shows the replies it read, and a queued run the replies
+// it will read.
 export function RunList({ entries, loaded, replies, ...props }: {
   entries: RunEntry[];
   replies: Map<string, HistoryEntry[]>;
@@ -179,7 +170,6 @@ export function RunList({ entries, loaded, replies, ...props }: {
   </ol>;
 }
 
-// PlannedSteps is the pipeline a job with no run yet will run.
 export function PlannedSteps({ steps, now }: { steps: StepView[]; now: number }) {
   if (!steps.length) return null;
   return <ol data-steps aria-label="Planned steps" className="m-0 flex list-none flex-col p-0">

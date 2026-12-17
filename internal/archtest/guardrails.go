@@ -15,7 +15,6 @@ import (
 // file costs an agent more to read than any one change needs.
 const maxLines = 1000
 
-// generated matches the line Go tools put in a file they write.
 var generated = regexp.MustCompile(`(?m)^// Code generated .* DO NOT EDIT\.$`)
 
 // checkFileSizes reports each Go file that is not a test and not generated and
@@ -66,8 +65,6 @@ func moduleOf(name string) (string, bool) {
 	return "", false
 }
 
-// checkModuleGuides reports each module with Go code that has no AGENTS.md, and
-// each AGENTS.md that lacks a section of guideSections or has them out of order.
 func checkModuleGuides(files map[string][]byte) []string {
 	modules := map[string]bool{}
 	for name := range files {

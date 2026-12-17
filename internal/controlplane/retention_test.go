@@ -45,7 +45,6 @@ func seedPrunableAndActiveJobs(t *testing.T, store *jobstore.Store, runStore *ru
 	ctx := t.Context()
 	store.SetClock(func() time.Time { return base })
 
-	// Create an old failed job with events, patch, progress, and checkpoint.
 	oldJob, _, err := store.CreateJob(ctx, jobstore.NewJob{
 		ActsFor:   jobs.ActsForOperator,
 		Source:    "api",
@@ -170,7 +169,6 @@ func TestLeaderOnlyRetentionPrunerLogsAndProtectsWaitingJobs(t *testing.T) {
 	}()
 
 	time.Sleep(150 * time.Millisecond)
-	// Standby must not have pruned while another leader holds the lease.
 	if _, err := stores.Runs.Checkpoint(ctx, oldFailedRunID); err != nil {
 		t.Fatalf("standby pruned checkpoint while not leader: %v", err)
 	}
@@ -180,7 +178,6 @@ func TestLeaderOnlyRetentionPrunerLogsAndProtectsWaitingJobs(t *testing.T) {
 	cancelStandby()
 	<-standbyDone
 
-	// Release the other leader's lease and start the active leader.
 	if err := stores.Leases.Release(ctx, defaultLeaderLeaseName, "other-leader"); err != nil {
 		t.Fatal(err)
 	}
@@ -219,7 +216,6 @@ func TestLeaderOnlyRetentionPrunerLogsAndProtectsWaitingJobs(t *testing.T) {
 		t.Fatalf("leader log = %q, want substring %q", gotLog, wantLog)
 	}
 
-	// Old failed run's blobs are pruned.
 	if _, err := stores.Runs.Checkpoint(ctx, oldFailedRunID); !errors.Is(err, runstore.ErrNotFound) {
 		t.Fatalf("old failed checkpoint = %v, want ErrNotFound", err)
 	}
@@ -233,7 +229,6 @@ func TestLeaderOnlyRetentionPrunerLogsAndProtectsWaitingJobs(t *testing.T) {
 		t.Fatalf("old failed progress = (%+v, %v), want empty", progress, err)
 	}
 
-	// Active waiting gate job's blobs and checkpoint are completely preserved.
 	if _, err := stores.Runs.Checkpoint(ctx, activeWaitingRunID); err != nil {
 		t.Fatalf("active waiting checkpoint lost: %v", err)
 	}

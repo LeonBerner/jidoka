@@ -8,9 +8,8 @@ import { pollEvery } from "../query";
 const queuedPollMillis = 2000;
 const pollQueued = pollEvery(queuedPollMillis);
 
-// useJob reads one job for its page and its preview, which share the answer.
-// While the job is queued it is read again every 2 seconds, so why it waits
-// stays current. A runner taking it shows at once, through the job's streams.
+// The page and the preview share the answer. A runner taking a queued job shows
+// at once, through the job's streams.
 export function useJob(jobId: string) {
   return useQuery(JobService.method.getJob, jobId ? { jobId } : skipToken, {
     refetchInterval: query => jobState(query.state.data?.job) === "queued" && pollQueued(query),

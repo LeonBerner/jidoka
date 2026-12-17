@@ -15,8 +15,7 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// adminConfig writes a config whose database is a new SQLite file, and returns the config's
-// path and the database's.
+// adminConfig's database is a new SQLite file.
 func adminConfig(t *testing.T) (cfgPath, dbPath string) {
 	t.Helper()
 	dir := t.TempDir()
@@ -27,7 +26,6 @@ func adminConfig(t *testing.T) (cfgPath, dbPath string) {
 	return cfgPath, filepath.Join(dir, ".jidoka", "jobs.db")
 }
 
-// openJobs opens the jobs store of the database at path, which closes when the test ends.
 func openJobs(t *testing.T, path string) (*database.DB, *jobstore.Store) {
 	t.Helper()
 	db, err := database.Open(path)
@@ -38,7 +36,6 @@ func openJobs(t *testing.T, path string) (*database.DB, *jobstore.Store) {
 	return db, jobstore.New(db, runstore.New(db))
 }
 
-// runAdmin runs `jidoka admin` with args on the config, and returns what it printed.
 func runAdmin(t *testing.T, cfgPath string, stdin io.Reader, args ...string) string {
 	t.Helper()
 	var stdout, stderr bytes.Buffer

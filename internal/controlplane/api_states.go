@@ -18,8 +18,6 @@ type names[N ~string, E ~int32] []struct {
 	value E
 }
 
-// value is the enum value for a stored name, or fallback for a name the table
-// does not list.
 func (table names[N, E]) value(name N, fallback E) E {
 	for _, entry := range table {
 		if entry.name == name {
@@ -29,8 +27,6 @@ func (table names[N, E]) value(name N, fallback E) E {
 	return fallback
 }
 
-// name is the stored name for an enum value, and false for a value the table
-// does not list.
 func (table names[N, E]) name(value E) (N, bool) {
 	for _, entry := range table {
 		if entry.value == value {
@@ -40,8 +36,7 @@ func (table names[N, E]) name(value E) (N, bool) {
 	return "", false
 }
 
-// jobStates is the one table from the store's job states to JobState. A
-// job the store calls working is queued or running by whether a run is
+// A job the store calls working is queued or running by whether a run is
 // running, so those two are listed by the names the store's list filter uses
 // for them. A state this table does not list is a failure.
 var jobStates = names[jobs.State, jidokav1.JobState]{
@@ -54,8 +49,7 @@ var jobStates = names[jobs.State, jidokav1.JobState]{
 	{jobs.Cancelled, jidokav1.JobState_JOB_STATE_CANCELLED},
 }
 
-// jobStateOf is the API's name for a job in state. running says a run of it is
-// running.
+// running says a run of the job is running.
 func jobStateOf(state jobs.State, running bool) jidokav1.JobState {
 	name := state
 	if name == jobs.Working {
@@ -78,9 +72,8 @@ var runStates = names[runs.State, jidokav1.RunState]{
 	{runs.Interrupted, jidokav1.RunState_RUN_STATE_INTERRUPTED},
 }
 
-// stepStates names the states a step is in, as a runner reports them and as
-// the control plane works out the rest. A runner leaves the state empty for a
-// step it did not record, which is STEP_STATE_UNSPECIFIED.
+// A runner leaves the state empty for a step it did not record, which is
+// STEP_STATE_UNSPECIFIED.
 var stepStates = names[string, jidokav1.StepState]{
 	{"pending", jidokav1.StepState_STEP_STATE_PENDING},
 	{"running", jidokav1.StepState_STEP_STATE_RUNNING},
@@ -96,7 +89,6 @@ var stepStates = names[string, jidokav1.StepState]{
 	{"unknown", jidokav1.StepState_STEP_STATE_UNKNOWN},
 }
 
-// stepState is a step's state. A name the table does not list is unknown.
 func stepState(name string) jidokav1.StepState {
 	if name == "" {
 		return jidokav1.StepState_STEP_STATE_UNSPECIFIED
@@ -104,7 +96,6 @@ func stepState(name string) jidokav1.StepState {
 	return stepStates.value(name, jidokav1.StepState_STEP_STATE_UNKNOWN)
 }
 
-// stepKinds are the kinds of step a runner reports.
 var stepKinds = names[string, jidokav1.StepKind]{
 	{"step", jidokav1.StepKind_STEP_KIND_COMMAND},
 	{"gate", jidokav1.StepKind_STEP_KIND_GATE},
@@ -153,8 +144,6 @@ var factoryFileStatuses = names[string, jidokav1.FactoryFileStatus]{
 	{string(factory.FileMissing), jidokav1.FactoryFileStatus_FACTORY_FILE_STATUS_MISSING},
 }
 
-// isolations are the levels a runner gives and a pipeline needs, by their
-// names in the runner protocol.
 var isolations = names[string, jidokav1.Isolation]{
 	{runnerv1.IsolationNone.String(), jidokav1.Isolation_ISOLATION_NONE},
 	{runnerv1.IsolationProcess.String(), jidokav1.Isolation_ISOLATION_PROCESS},
@@ -163,8 +152,7 @@ var isolations = names[string, jidokav1.Isolation]{
 	{runnerv1.IsolationMicroVM.String(), jidokav1.Isolation_ISOLATION_MICROVM},
 }
 
-// neededIsolation is the API's name for a level runs wait for, which is
-// unspecified when they need none, since every runner gives that.
+// neededIsolation is unspecified for none, since every runner gives that.
 func neededIsolation(level runnerv1.Isolation) jidokav1.Isolation {
 	if level == runnerv1.IsolationNone {
 		return jidokav1.Isolation_ISOLATION_UNSPECIFIED
@@ -172,31 +160,27 @@ func neededIsolation(level runnerv1.Isolation) jidokav1.Isolation {
 	return isolations.value(level.String(), jidokav1.Isolation_ISOLATION_UNSPECIFIED)
 }
 
-// authMethods are how a caller signed in.
 var authMethods = names[string, jidokav1.AuthMethod]{
 	{identity.AuthMethodToken, jidokav1.AuthMethod_AUTH_METHOD_TOKEN},
 	{identity.AuthMethodGitHub, jidokav1.AuthMethod_AUTH_METHOD_GITHUB},
 	{authMethodProxy, jidokav1.AuthMethod_AUTH_METHOD_PROXY},
 }
 
-// userRoles are the roles a person has.
 var userRoles = names[string, jidokav1.UserRole]{
 	{identity.UserRoleAdmin, jidokav1.UserRole_USER_ROLE_ADMIN},
 	{identity.UserRoleMember, jidokav1.UserRole_USER_ROLE_MEMBER},
 	{identity.UserRoleViewer, jidokav1.UserRole_USER_ROLE_VIEWER},
 }
 
-// tokenRoles are what a token is for. A token from before roles, which has none,
-// is for both.
+// A token from before roles, which has none, is for both.
 var tokenRoles = names[string, jidokav1.TokenRole]{
 	{identity.RoleOperator, jidokav1.TokenRole_TOKEN_ROLE_OPERATOR},
 	{identity.RoleRunner, jidokav1.TokenRole_TOKEN_ROLE_RUNNER},
 	{identity.RoleAll, jidokav1.TokenRole_TOKEN_ROLE_ANY},
 }
 
-// tokenScopes are how much an operator token may do. The store keeps full as no
-// scope, which is also what a runner token has, so a runner token is told apart
-// by its role, in tokenMessage.
+// The store keeps full as no scope, which is also what a runner token has, so
+// a runner token is told apart by its role, in tokenMessage.
 var tokenScopes = names[string, jidokav1.TokenScope]{
 	{identity.ScopeRead, jidokav1.TokenScope_TOKEN_SCOPE_READ},
 	{identity.ScopeRun, jidokav1.TokenScope_TOKEN_SCOPE_RUN},

@@ -1,10 +1,8 @@
 import { useId, type ComponentProps, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-// Panel is the one container: a surface with a hairline edge. A panel never
-// holds another panel; a second group inside it is a PanelSection, divided by
-// a rule. A titled panel is a region named by its title; titleId names the
-// heading when something else points at it.
+// A panel never holds another panel; a second group inside it is a
+// PanelSection. titleId names the heading when something else points at it.
 export function Panel({ title, titleId, actions, className, children, ...props }: Omit<ComponentProps<"section">, "title"> & { title?: ReactNode; titleId?: string; actions?: ReactNode }) {
   const generated = useId();
   const headingId = titleId || generated;

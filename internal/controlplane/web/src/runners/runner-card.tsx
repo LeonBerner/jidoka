@@ -14,7 +14,6 @@ import { RunnerStatus } from "./runner-status";
 
 const slotBox = "flex min-h-(--size-row-compact) min-w-0 items-center gap-3 rounded-inner px-2";
 
-// SlotBox is one slot: the job it holds, which opens the job, or idle.
 function SlotBox({ slot, now }: { slot: Slot; now?: number }) {
   if ("idle" in slot) return <li data-runner-slot="idle" className={cn(slotBox, "border border-border-subtle text-xs text-text-tertiary")}>
     {slot.idle === 1 ? "idle" : `${slot.idle} idle`}
@@ -26,9 +25,8 @@ function SlotBox({ slot, now }: { slot: Slot; now?: number }) {
   </li>;
 }
 
-// Facts is one quiet line of what the runner is, as runner.yaml spells it:
-// kind, isolation and labels, each set off by a dot. A dot keeps to the fact
-// before it, so a line that wraps never starts with one.
+// A dot keeps to the fact before it, so a line that wraps never starts with
+// one.
 function Facts({ facts }: { facts: Fact[] }) {
   return <p data-runner-facts className="min-w-0 font-mono text-xs text-text-secondary">
     {facts.map(([name, value], index) => <Fragment key={name}>
@@ -39,8 +37,6 @@ function Facts({ facts }: { facts: Fact[] }) {
   </p>;
 }
 
-// RunnerCard is one runner: its name and state, a box per slot, what it is,
-// then its harnesses, or when it last made contact once it stopped answering.
 // An admin can remove a runner that stopped answering with nothing to hand
 // back.
 export function RunnerCard({ runner, canRemove, now }: { runner: Runner; canRemove: boolean; now?: number }) {

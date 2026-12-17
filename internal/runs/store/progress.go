@@ -17,26 +17,22 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs/store/internal/sqlitedb"
 )
 
-// maxAction bounds the action a running job shows. maxPartial bounds the
-// unfinished line kept between output events.
+// maxPartial bounds the unfinished line kept between output events.
 const (
 	maxAction  = 200
 	maxPartial = 4 << 10
 )
 
-// liveProgress is where a running run has got to: the step it is on, when that
-// step started, and the last action the step's agent named. partial is the
-// step's stdout after its last newline, because an output event ends wherever
-// a pipe read ended, not at the end of a line. It is bytes and not text, since
-// that can be inside a character, and an agent can print anything.
+// partial is the step's stdout after its last newline, because an output event
+// ends wherever a pipe read ended, not at the end of a line. It is bytes and
+// not text, since that can be inside a character, and an agent can print
+// anything.
 type liveProgress struct {
 	step, stepStartedAt, action string
 	partial                     []byte
 	changed                     bool
 }
 
-// note moves progress on by one stored event. Only a step's start and its
-// stdout can change it.
 func (p *liveProgress) note(event runnerv1.RunEvent) {
 	switch {
 	case event.Type == "step.started":
@@ -67,8 +63,7 @@ func storableText(text string) string {
 	return strings.ReplaceAll(strings.ToValidUTF8(text, "\uFFFD"), "\x00", "")
 }
 
-// lastAction is the last line in text that names an action. It skips a line
-// that a TEXT column cannot hold as it is.
+// lastAction skips a line that a TEXT column cannot hold as it is.
 func lastAction(text string) string {
 	found := ""
 	for _, line := range strings.Split(text, "\n") {
@@ -117,16 +112,14 @@ func (s *Store) CurrentStep(ctx context.Context, jobID string) (string, error) {
 	return step, err
 }
 
-// Progress is where a run is (or got to): the current or last step name,
-// when that step started, and the latest action line its agent reported.
+// Progress is where a run is, or got to before it ended.
 type Progress struct {
 	Step          string
 	StepStartedAt *time.Time
 	Action        string
 }
 
-// Progress returns the recorded progress of a run, or the zero value when
-// none has been recorded yet.
+// Progress returns the zero value when none has been recorded yet.
 func (s *Store) Progress(ctx context.Context, runID string) (Progress, error) {
 	row, err := s.pool.GetProgress(ctx, runID)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -135,7 +128,6 @@ func (s *Store) Progress(ctx context.Context, runID string) (Progress, error) {
 	return Progress{Step: row.Step, StepStartedAt: database.ParseTime(row.StepStartedAt), Action: row.Action}, err
 }
 
-// EventStepName extracts the step name from a step.started run event.
 func EventStepName(event runnerv1.RunEvent) (string, bool) {
 	if event.Type != "step.started" {
 		return "", false
@@ -146,8 +138,6 @@ func EventStepName(event runnerv1.RunEvent) (string, bool) {
 	return "step", true
 }
 
-// StartedSteps returns the names of the steps that have started in a run,
-// in order.
 func (s *Store) StartedSteps(ctx context.Context, runID string) ([]string, error) {
 	bodies, err := s.pool.ListStepEvents(ctx, runID)
 	if err != nil {

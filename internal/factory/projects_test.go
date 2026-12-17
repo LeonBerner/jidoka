@@ -25,8 +25,6 @@ func TestProjectsAddedInTheAppAreKeptOnceAndCanBeRemoved(t *testing.T) {
 	}
 }
 
-// A project added in the app keeps the cap it was given, in any case of its
-// name, until it is cleared. A repository the app did not add has none to set.
 func TestAProjectAddedInTheAppKeepsItsCap(t *testing.T) {
 	store, _ := openStore(t, nil)
 	ctx := t.Context()

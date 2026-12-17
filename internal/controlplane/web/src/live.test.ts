@@ -1,6 +1,3 @@
-// How a change reaches the screen with no polling: the app's two streams to the
-// control plane, what each says, and what the app does when one breaks. Each is
-// tried in the whole app or on the job page, against the streams mockApi opens.
 import { expect, onTestFinished, test, vi } from "vitest";
 import React, { act } from "react";
 import { JobPage } from "@/job/page";
@@ -11,8 +8,7 @@ import * as c from "./test-fixtures";
 const { IdentityService, InsightsService, JobService, RunnerService, RunService, SetupService, JobState, JobListView, RunState } = c;
 const now = new Date().toISOString();
 
-// The install the app opens on: someone signed in, an empty fleet, and the jobs
-// the test keeps in `jobs`, which a test changes as the control plane would.
+// A test changes jobs as the control plane would.
 function install(jobs: c.Job[], details: Record<string, c.GetJobResponse> = {}) {
   return mockApi()
     .on(IdentityService.method.getAuthStatus, () => c.authStatus())
@@ -183,7 +179,6 @@ test("after a stream breaks, the job's stream opens again from the last event it
   await pass(0);
   expect(opened(), "the first stream asks for nothing before now").toStrictEqual([{ jobId: "j_1" }]);
 
-  // It starts after event 5, and carries 6 and 7.
   const [first] = watchJob(api);
   first.push({ seq: 5n });
   first.push({ seq: 6n, event: { seq: 6n, type: "job.updated" } });

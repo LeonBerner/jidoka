@@ -39,7 +39,6 @@ type Agent struct {
 
 const fence = "---\n"
 
-// ParseAgent reads an agent file.
 func ParseAgent(name, body string) (Agent, error) {
 	body = strings.ReplaceAll(body, "\r\n", "\n")
 	if !strings.HasPrefix(body, fence) {

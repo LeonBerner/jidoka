@@ -14,8 +14,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 )
 
-// pipelineAPI serves jidoka.v1.PipelineService. role is the part of the
-// control plane the process runs, since a reload reaches only this process.
+// role is the part of the control plane the process runs, since a reload
+// reaches only this process.
 type pipelineAPI struct {
 	server *Server
 	role   Role
@@ -31,7 +31,6 @@ func (a pipelineAPI) ListPipelines(context.Context, *connect.Request[jidokav1.Li
 	return connect.NewResponse(response), nil
 }
 
-// factoryUpdateMessages are the shipped factory files that need attention.
 func factoryUpdateMessages(updates []factory.FileUpdate) []*jidokav1.FactoryUpdate {
 	var messages []*jidokav1.FactoryUpdate
 	for _, update := range updates {
@@ -71,7 +70,6 @@ func (a pipelineAPI) Reload(ctx context.Context, _ *connect.Request[jidokav1.Rel
 	}), nil
 }
 
-// pipelineMessages is every pipeline of the factory, by name.
 func pipelineMessages(loaded *factory.Factory) []*jidokav1.Pipeline {
 	pipelines := make([]*jidokav1.Pipeline, 0, len(loaded.Pipelines))
 	for name, definition := range loaded.Pipelines {

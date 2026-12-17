@@ -7,7 +7,6 @@ import (
 	"strings"
 )
 
-// GitHubHost is the host a bare owner/name lives on.
 const GitHubHost = "github.com"
 
 var (
@@ -61,16 +60,14 @@ func ParseRepo(text string) (RepoRef, error) {
 	return ref, nil
 }
 
-// ValidHost reports whether host is a lowercase host name, with an optional
-// port, that a RepoRef may name.
+// ValidHost allows a port. The host must be lowercase.
 func ValidHost(host string) bool { return hostPattern.MatchString(host) }
 
 func validSegment(segment string) bool {
 	return segmentPattern.MatchString(segment) && !strings.Contains(segment, "..")
 }
 
-// ParseGitHubRepo is ParseRepo for a setting that only names GitHub
-// repositories, written as owner/name.
+// ParseGitHubRepo is ParseRepo for a setting that only names GitHub repositories.
 func ParseGitHubRepo(text string) (RepoRef, error) {
 	ref, err := ParseRepo(text)
 	if err != nil {
@@ -91,8 +88,6 @@ func (r RepoRef) String() string {
 	return r.Host + "/" + r.Path()
 }
 
-// ForgeName is what people call the repository's forge: GitHub, or the
-// host.
 func (r RepoRef) ForgeName() string {
 	if r.Host == GitHubHost {
 		return "GitHub"
@@ -100,5 +95,4 @@ func (r RepoRef) ForgeName() string {
 	return r.Host
 }
 
-// Path is owner/name, without the host.
 func (r RepoRef) Path() string { return r.Owner + "/" + r.Name }

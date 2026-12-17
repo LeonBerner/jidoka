@@ -4,8 +4,7 @@ import { StatusIcon } from "@/components/ui/status-icon";
 import { outputLimit } from "../step-log";
 import { transcript, type TranscriptEntry } from "../transcript";
 
-// verbIcons give each kind of tool call its icon. A verb not listed is a tool
-// the agent used by name.
+// A verb not listed is a tool the agent used by name.
 const verbIcons: Record<string, LucideIcon> = {
   Run: Terminal,
   Read: FileText,
@@ -19,7 +18,6 @@ const verbIcons: Record<string, LucideIcon> = {
   "Update the plan": ListChecks,
 };
 
-// failureWords is a failed line as a sentence: "Failed: <why>".
 const failureWords = (failure: string) => failure.charAt(0).toUpperCase() + failure.slice(1);
 
 function Call({ entry }: { entry: Extract<TranscriptEntry, { kind: "call" }> }) {
@@ -46,8 +44,6 @@ function Entry({ entry }: { entry: TranscriptEntry }) {
   }
 }
 
-// Transcript is an agent step's log read as what the agent did: what it said,
-// each tool call with what it acted on and why it failed, and how it ended.
 export function Transcript({ output, trimmed, label }: { output: string; trimmed: boolean; label: string }) {
   const entries = useMemo(() => transcript(output), [output]);
   return <div className="flex min-w-0 max-w-(--size-prose) flex-col gap-2">

@@ -8,23 +8,20 @@ import { sentence } from "../../settings";
 // A Busy is the change in flight: which token it is on, and what it is.
 type Busy = { name: string; kind: string };
 
-// A NewToken is what a token is made with: its name, and the role and scope it
-// has.
 export type NewToken = { name: string; role: TokenRole; scope: TokenScope };
 
-// A Secret is the full value of the token the last create or regenerate made.
 export type Secret = { token: string; name: string; action: "created" | "regenerated" };
 
-// What a create or a regenerate answers with: the secret, the token it is the
-// secret of, and every token after the change.
+// token is the one the secret belongs to, and tokens is every token after the
+// change.
 type Made = { secret: string; token?: Token; tokens: Token[] };
 
-// useTokens loads the tokens and runs one change to them at a time. busy names
-// the change in flight, so only its own control shows the spinner while every
-// other control waits. Each change answers with every token after it, which
-// replaces the cached list. secret is the full token the last create or
-// regenerate returned: the server keeps only its hash, so it is never shown
-// again once dismissed, and it lives here, not in the cache.
+// useTokens runs one change at a time. busy names the change in flight, so only
+// its own control shows the spinner while every other control waits. Each
+// change answers with every token after it, which replaces the cached list.
+// secret is the full token the last create or regenerate returned: the server
+// keeps only its hash, so it is never shown again once dismissed, and it lives
+// here, not in the cache.
 export function useTokens() {
   const list = useQuery(TokenService.method.listTokens, {}, { select: reply => reply.tokens });
   const { retry, retrying } = useRetry(list.refetch);
@@ -86,6 +83,4 @@ export function useTokens() {
   };
 }
 
-// Tokens is what the tokens page and its tables hold: the tokens, and the
-// changes to make to them.
 export type Tokens = ReturnType<typeof useTokens>;

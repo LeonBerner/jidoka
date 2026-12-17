@@ -30,8 +30,6 @@ func TestEachRoleParsesFromItsName(t *testing.T) {
 	}
 }
 
-// Each role answers only its own part of the API: the fan-out the streams, the
-// scheduler nothing but /healthz.
 func TestEachRoleServesItsOwnRoutes(t *testing.T) {
 	fakegh.Install(t, testConfig().GitHub.Handle)
 	stores := openTestStores(t)

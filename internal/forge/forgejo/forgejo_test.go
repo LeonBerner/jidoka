@@ -145,7 +145,6 @@ func TestChecksReadTheHeadCommitsStatuses(t *testing.T) {
 	if !slices.Equal(checks, want) {
 		t.Fatalf("checks = %+v\nwant %+v", checks, want)
 	}
-	// The pending check passes on a later look.
 	server.Update(func() { app.Statuses["head"] = []fakeforgejo.Status{{Context: "ci / test", State: "success"}} })
 	if checks, err = host.Checks(t.Context(), repo, pull.Number); err != nil || !slices.Equal(checks, []forge.Check{{Name: "ci / test", State: forge.CheckPass}}) {
 		t.Fatalf("checks = %+v, %v", checks, err)
