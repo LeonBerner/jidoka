@@ -389,13 +389,14 @@ func TestTheRunsGitHubTokenReachesOnlyTheAgentContainer(t *testing.T) {
 	}
 	request := fixtureRequest()
 	request.ForgeToken = "ghs_run_token"
+	request.Read = []runnerv1.ReadRepository{{Repository: "acme/home", Token: "ghs_read_token"}}
 	if result := c.Execute(t.Context(), request, t.TempDir()); result.State != runner.StateSucceeded {
 		t.Fatalf("result = %+v", result)
 	}
-	if prepared == "" || strings.Contains(prepared, "ghs_run_token") {
+	if !strings.Contains(prepared, "acme/home") || strings.Contains(prepared, "ghs_run_token") || strings.Contains(prepared, "ghs_read_token") {
 		t.Fatalf("the init container got %s", prepared)
 	}
-	if sent != "ghs_run_token" {
+	if sent != "ghs_run_token\nghs_read_token" {
 		t.Fatalf("the agent container got %q", sent)
 	}
 }
@@ -405,12 +406,20 @@ func TestTheSandboxReadsTheTokenAndRemovesIt(t *testing.T) {
 	if err := ReceiveToken(strings.NewReader("first"), exchange); err != nil {
 		t.Fatal(err)
 	}
-	if err := ReceiveToken(strings.NewReader("ghs_run_token\n"), exchange); err != nil {
+	if err := ReceiveToken(strings.NewReader("\nghs_read_token"), exchange); err != nil {
 		t.Fatal(err)
 	}
-	token, err := readToken(t.Context(), exchange)
-	if err != nil || token != "ghs_run_token" {
-		t.Fatalf("token = %q, err = %v", token, err)
+	tokens, err := readToken(t.Context(), exchange)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := runnerv1.RunRequest{Read: []runnerv1.ReadRepository{{Repository: "acme/home"}}}
+	// The run has no token of its own, so its first line is empty.
+	if got, err := withPodTokens(request, tokens); err != nil || got.ForgeToken != "" || got.Read[0].Token != "ghs_read_token" {
+		t.Fatalf("request = %+v, err = %v", got, err)
+	}
+	if _, err := withPodTokens(runnerv1.RunRequest{}, tokens); err == nil {
+		t.Fatal("a token for no repository was accepted")
 	}
 	if entries, _ := os.ReadDir(exchange); len(entries) != 0 {
 		t.Fatalf("left in the exchange volume: %v", entries)

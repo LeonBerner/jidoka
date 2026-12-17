@@ -326,6 +326,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 			return tk, created, err
 		},
 		Trackers:     func() []tracker.Tracker { return server.trackers() },
+		Home:         func(ctx context.Context, repo string) (string, error) { return server.projectHome(ctx, repo) },
 		ProjectCaps:  func(ctx context.Context) (jobstore.ProjectCaps, error) { return server.projectCaps(ctx) },
 		Lessons:      stores.Lessons,
 		MayStartJobs: mayStartJobs(stores.Identity),
@@ -797,6 +798,14 @@ func (s *Server) Serve(ctx context.Context, role Role, onListening func(net.Addr
 	go func() {
 		defer close(bgDone)
 		if role.schedules() {
+			checked := make(chan struct{})
+			go func() {
+				defer close(checked)
+				for _, warning := range s.homeWarnings(bgCtx) {
+					fmt.Fprintf(s.log, "jidoka: warning: %s\n", warning)
+				}
+			}()
+			defer func() { <-checked }()
 			s.runLeaderSupervisorWithDrain(bgCtx, drainCtx)
 		}
 	}()

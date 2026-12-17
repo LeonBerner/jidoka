@@ -98,6 +98,11 @@ const AccessEnv = "JIDOKA_EGRESS"
 // RunInside shows it. No step gets it.
 const WarmEnv = "JIDOKA_WARM"
 
+// ReadTokensEnv carries what stands in for the token of each repository in the
+// request's Read, one to a line in its order, from the runner into its container
+// or sandbox. No step gets it: PrepareWorkspace gives each a variable of its own.
+const ReadTokensEnv = "JIDOKA_READ_TOKENS"
+
 // RunInside runs request inside a container sandbox: its workspace in root, its private home in
 // home and its event log under runtime. The steps get the container's environment and, without a
 // token of the run's own, its GH_TOKEN. A run that names no repository needs no token, such as
@@ -111,9 +116,20 @@ func RunInside(ctx context.Context, request runnerv1.RunRequest, root, home, run
 		return RunResult{State: state, Error: err.Error()}
 	}
 	var token string
+	var read []string
 	if request.Repository != "" {
+		if passed := os.Getenv(ReadTokensEnv); passed != "" {
+			tokens := strings.Split(passed, "\n")
+			if len(tokens) != len(request.Read) {
+				return failure(fmt.Errorf("%s holds %d tokens for the %d repositories the run may read", ReadTokensEnv, len(tokens), len(request.Read)))
+			}
+			request.Read = slices.Clone(request.Read)
+			for index := range request.Read {
+				request.Read[index].Token = tokens[index]
+			}
+		}
 		var err error
-		if token, err = RunToken(request, os.Getenv("GH_TOKEN")); err != nil {
+		if token, read, err = RunTokens(request, os.Getenv("GH_TOKEN")); err != nil {
 			return failure(err)
 		}
 	}
@@ -126,6 +142,7 @@ func RunInside(ctx context.Context, request runnerv1.RunRequest, root, home, run
 		Request:     request,
 		Root:        root,
 		GitHubToken: token,
+		ReadTokens:  read,
 		Environment: insideEnvironment(os.Environ()),
 		Home:        home,
 	})
@@ -150,13 +167,13 @@ func insideAccess() (*egress.Access, error) {
 }
 
 // insideEnvironment is the container's environment, less what PrepareWorkspace sets itself, the
-// Kubernetes service addresses, WarmEnv and AccessEnv. Every variable of a Kubernetes Secret reaches the
+// Kubernetes service addresses, WarmEnv, AccessEnv and ReadTokensEnv. Every variable of a Kubernetes Secret reaches the
 // steps.
 func insideEnvironment(environ []string) []string {
 	kept := []string{}
 	for _, entry := range sanitizedEnvironment(environ) {
 		name, _, _ := strings.Cut(entry, "=")
-		if strings.HasPrefix(name, "KUBERNETES_") || slices.Contains([]string{"HOME", "GH_TOKEN", "GITHUB_TOKEN", WarmEnv, AccessEnv}, name) {
+		if strings.HasPrefix(name, "KUBERNETES_") || slices.Contains([]string{"HOME", "GH_TOKEN", "GITHUB_TOKEN", WarmEnv, AccessEnv, ReadTokensEnv}, name) {
 			continue
 		}
 		kept = append(kept, entry)

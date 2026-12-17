@@ -438,7 +438,7 @@ func TestWebhookNotifiesOnEngineFailurePaths(t *testing.T) {
 		spy := newWebhookSpy(t, http.StatusOK)
 		e := newEngine(t)
 		e.NotifyWebhook, e.PublicURL = spy.server.URL, ""
-		fakeForge(e).StepTokenFunc = func(context.Context, forge.RepoRef) (string, error) {
+		fakeForge(e).StepTokenFunc = func(context.Context, forge.RepoRef, forge.TokenScope) (string, error) {
 			return "", errors.New("app not installed")
 		}
 		job := newPrivateJob(t, e, "Token failure")

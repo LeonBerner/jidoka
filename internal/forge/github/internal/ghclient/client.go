@@ -842,69 +842,6 @@ func (c *Client) Permission(ctx context.Context, repository, login, etag string)
 	return Permission{Permission: found.Permission, Account: found.User.neutral(), ETag: response.Header.Get("ETag")}, nil
 }
 
-// Public reports whether anyone may read a repository. An internal one, which
-// an enterprise's members may read, is not public.
-func (c *Client) Public(ctx context.Context, repository string) (bool, error) {
-	const operation = "read repository"
-	if err := validRepository(repository); err != nil {
-		return false, err
-	}
-	output, err := c.run(ctx, repository, operation, nil, "api", "--method", "GET", "repos/"+repository)
-	if err != nil {
-		return false, err
-	}
-	var found struct {
-		Private *bool `json:"private"`
-	}
-	if err := decode(operation, output, &found); err != nil {
-		return false, err
-	}
-	return found.Private != nil && !*found.Private, nil
-}
-
-type Access struct {
-	DefaultBranch string
-	Protected     bool
-	// An admin can change settings, and so get around branch protection.
-	Admin bool
-}
-
-func (c *Client) RepositoryAccess(ctx context.Context, repository string) (Access, error) {
-	var access Access
-	if err := validRepository(repository); err != nil {
-		return access, err
-	}
-	output, err := c.run(ctx, repository, "read repository", nil, "api", "--method", "GET", "repos/"+repository)
-	if err != nil {
-		return access, err
-	}
-	var found struct {
-		DefaultBranch string `json:"default_branch"`
-		Permissions   struct {
-			Admin bool `json:"admin"`
-		} `json:"permissions"`
-	}
-	if err := decode("read repository", output, &found); err != nil {
-		return access, err
-	}
-	access.DefaultBranch, access.Admin = found.DefaultBranch, found.Permissions.Admin
-	if access.DefaultBranch == "" {
-		return access, &Error{Kind: ErrorMalformed, Operation: "read repository", Detail: "no default branch"}
-	}
-	output, err = c.run(ctx, repository, "read branch", nil, "api", "--method", "GET", "repos/"+repository+"/branches/"+url.PathEscape(access.DefaultBranch))
-	if err != nil {
-		return access, err
-	}
-	var branch struct {
-		Protected bool `json:"protected"`
-	}
-	if err := decode("read branch", output, &branch); err != nil {
-		return access, err
-	}
-	access.Protected = branch.Protected
-	return access, nil
-}
-
 // A clone may take far longer than an API call, so only ctx, such as the step's
 // own timeout, ends it.
 func (c *Client) Clone(ctx context.Context, repository, directory string) error {

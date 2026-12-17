@@ -172,6 +172,10 @@ const (
 // run outlasts the one it started with.
 type RefreshedToken struct {
 	Token string `json:"token"`
+	// Read is a new token for each repository of RunRequest.Read, by its name.
+	// One the control plane has no new token for is left out, and the run goes on
+	// with the token it has.
+	Read map[string]string `json:"read,omitempty"`
 }
 
 // StageSkipped is the state of a stage that never ran, because an earlier

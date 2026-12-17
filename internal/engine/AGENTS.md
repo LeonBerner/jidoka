@@ -35,6 +35,11 @@ pull request they open, and what runners and forges report.
 - A run that cannot go out as it was queued is refused, which fails its job: its pipeline or
   merge gate run is gone, its timeout budget is spent, no forge token would outlast a step, or
   its checkpoint, lessons input, issue or replayed pull request cannot be read.
+- The control plane picks the commit of the home repository a run reads and records it on the run
+  before the run starts, so no step can choose or forge it. Whoever the job acts for must be able to
+  read it. A merge gate run gets none, and an eval job the commit its original's first run had
+  (`home.go`, `TestNobodyGetsAHomeTheyMayNotRead`,
+  `TestAnEvalJobReadsTheCommitItsOriginalReadAndAMergeGateRunNone`).
 - Nothing writes for someone who may not. `Start` and `Signal` ask `Options.Access` before they record
   anything. `Assign`, `RunToken`, `Heartbeat` and `guardedPull` ask again about whoever the job acts
   for, and `Assign` refuses a run whose branch moved after the gate's approval that starts it. No

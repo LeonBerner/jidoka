@@ -5,12 +5,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/egress"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
@@ -44,11 +47,36 @@ func Receive(input io.Reader, directory string) error {
 	return os.WriteFile(filepath.Join(directory, "ready"), []byte("ready"), 0o600)
 }
 
-// tokenFile holds the run's GitHub token, which the connector sends to the
-// agent container once it starts. Empty means the Secret's GH_TOKEN applies.
+// tokenFile holds the run's forge tokens, one to a line, which the connector
+// sends to the agent container once it starts: podTokens. An empty line means the
+// Secret's GH_TOKEN applies.
 const tokenFile = "token"
 
-// ReceiveToken stores the run's GitHub token sent on stdin. It writes a new
+// podTokens are the run's forge token and the token of each repository it may
+// read, in the request's order.
+func podTokens(request runnerv1.RunRequest) string {
+	tokens := []string{request.ForgeToken}
+	for _, each := range request.Read {
+		tokens = append(tokens, each.Token)
+	}
+	return strings.Join(tokens, "\n")
+}
+
+// withPodTokens is the request with the tokens podTokens wrote.
+func withPodTokens(request runnerv1.RunRequest, body string) (runnerv1.RunRequest, error) {
+	tokens := strings.Split(body, "\n")
+	if len(tokens) != len(request.Read)+1 {
+		return request, fmt.Errorf("the run got %d tokens for its repository and the %d it may read", len(tokens), len(request.Read))
+	}
+	request.ForgeToken = strings.TrimSpace(tokens[0])
+	request.Read = slices.Clone(request.Read)
+	for index := range request.Read {
+		request.Read[index].Token = strings.TrimSpace(tokens[index+1])
+	}
+	return request, nil
+}
+
+// ReceiveToken stores the run's forge tokens sent on stdin. It writes a new
 // file and renames it, so a retried send replaces the first.
 func ReceiveToken(input io.Reader, directory string) error {
 	body, err := io.ReadAll(io.LimitReader(input, 4097))
@@ -70,7 +98,7 @@ func ReceiveToken(input io.Reader, directory string) error {
 	return os.Rename(temporary.Name(), filepath.Join(directory, tokenFile))
 }
 
-// readToken waits for the run's GitHub token and removes it from the exchange
+// readToken waits for what podTokens wrote and removes it from the exchange
 // volume, which outlives the steps.
 func readToken(ctx context.Context, exchange string) (string, error) {
 	path := filepath.Join(exchange, tokenFile)
@@ -81,7 +109,7 @@ func readToken(ctx context.Context, exchange string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return strings.TrimSpace(string(body)), os.Remove(path)
+	return string(body), os.Remove(path)
 }
 
 func waitFile(ctx context.Context, path string) error {
@@ -135,7 +163,11 @@ func Inside(ctx context.Context, proxy, exchange, root, home string) error {
 	if err != nil {
 		return err
 	}
-	if request.ForgeToken, err = readToken(ctx, exchange); err != nil {
+	tokens, err := readToken(ctx, exchange)
+	if err != nil {
+		return err
+	}
+	if request.RunRequest, err = withPodTokens(request.RunRequest, tokens); err != nil {
 		return err
 	}
 	opening, outcome := howStarted(exchange, request)

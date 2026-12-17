@@ -90,7 +90,7 @@ type Connector struct {
 	// A run whose warm workspace was built for it gets one, since the build
 	// took part of the hour a GitHub App token lasts. Nil keeps the token the
 	// run came with.
-	RefreshToken func(ctx context.Context, runID string) (string, error)
+	RefreshToken func(ctx context.Context, runID string) (runnerv1.RefreshedToken, error)
 
 	// Test hooks. Production code leaves these nil.
 	runCmd         func(ctx context.Context, env []string, limit int, args ...string) ([]byte, error)
@@ -380,6 +380,9 @@ func (c Connector) BuildRunArgs(containerName string, dirs RunDirs, credentials 
 	if credentials.Token != "" {
 		pass("GH_TOKEN", credentials.Token)
 	}
+	if len(credentials.Read) > 0 {
+		pass(runner.ReadTokensEnv, strings.Join(credentials.Read, "\n"))
+	}
 	for _, entry := range credentials.Environment {
 		name, placeholder, _ := strings.Cut(entry, "=")
 		pass(name, placeholder)
@@ -443,7 +446,7 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 	if err := runner.CheckTokenLasts(request, timeout, "a Docker run"); err != nil {
 		return failure(err)
 	}
-	token, err := runner.RunToken(request, c.getEnv("GH_TOKEN"))
+	token, read, err := runner.RunTokens(request, c.getEnv("GH_TOKEN"))
 	if err != nil {
 		return failure(err)
 	}
@@ -451,7 +454,7 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 		return failure(ctx.Err())
 	}
 
-	credentials, err := c.Credentials.Open(request, token)
+	credentials, err := c.Credentials.Open(request, token, read)
 	if err != nil {
 		return failure(err)
 	}
@@ -465,7 +468,7 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 	warm := c.startWarm(ctx, request, credentials, root)
 	if warm.Outcome == runnerv1.WarmBuilt && request.ForgeToken != "" && c.RefreshToken != nil {
 		// The token the run was given still stands, so it goes on without a new one.
-		_ = credentials.Refresh(ctx, func(ctx context.Context) (string, error) { return c.RefreshToken(ctx, request.RunID) })
+		_ = credentials.Refresh(ctx, func(ctx context.Context) (runnerv1.RefreshedToken, error) { return c.RefreshToken(ctx, request.RunID) })
 	}
 	result := c.run(ctx, request, dirs, user, credentials, warm.Line(), dataDirectory)
 	result.Warm = warm.Outcome
@@ -517,10 +520,8 @@ func (c Connector) run(ctx context.Context, request runnerv1.RunRequest, dirs Ru
 	}
 	defer exchangeRoot.Close()
 
-	// Strip ForgeToken before writing request.json so tokens never touch disk.
-	storedRequest := request
-	storedRequest.ForgeToken = ""
-	requestBody, err := json.Marshal(storedRequest)
+	// Strip the tokens before writing request.json so tokens never touch disk.
+	requestBody, err := json.Marshal(request.WithoutTokens())
 	if err != nil {
 		return failure(fmt.Errorf("encode run request: %w", err))
 	}

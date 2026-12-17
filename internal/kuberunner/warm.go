@@ -162,7 +162,11 @@ func Clone(ctx context.Context, proxy, exchange, root string, cloner runner.Warm
 	if err != nil {
 		return err
 	}
-	if request.ForgeToken, err = readToken(ctx, exchange); err != nil {
+	tokens, err := readToken(ctx, exchange)
+	if err != nil {
+		return err
+	}
+	if request.RunRequest, err = withPodTokens(request.RunRequest, tokens); err != nil {
 		return err
 	}
 	var meta runner.WarmMeta

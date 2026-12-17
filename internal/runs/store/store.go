@@ -94,13 +94,22 @@ type Run struct {
 	FactorySnapshot string
 	// Head is the pull request head a merge gate run judges. Every other run
 	// has none.
-	Head     string
+	Head string
+	// Home is the project's home repository as the run got it. It is empty for a
+	// run that got none.
+	Home     Home
 	QueuedAt *time.Time
 	// QueueTimeoutAt is when the run fails its job if no runner has claimed it
 	// by then. It is nil for a run that may wait for a runner without limit.
 	QueueTimeoutAt *time.Time
 	StartedAt      *time.Time
 	EndedAt        *time.Time
+}
+
+// Home is a home repository at the commit a run got.
+type Home struct {
+	Repo string
+	SHA  string
 }
 
 // newRun reads a run from what the queries return. Every query that lists
@@ -123,6 +132,7 @@ func newRun(row sqlitedb.GetRunRow) (Run, error) {
 		CancelRequested: row.CancelRequestedAt.Valid,
 		FactorySnapshot: row.FactorySnapshot,
 		Head:            row.HeadSha,
+		Home:            Home{Repo: row.HomeRepo, SHA: row.HomeSha},
 		QueuedAt:        database.ParseTime(row.QueuedAt),
 		QueueTimeoutAt:  database.ParseTime(row.QueueTimeoutAt),
 		StartedAt:       database.ParseTime(row.StartedAt),

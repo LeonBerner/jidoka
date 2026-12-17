@@ -115,7 +115,7 @@ func TestARunTokenIsRefusedForWhoMayNoLongerWrite(t *testing.T) {
 		may, job := guarded(t, e)
 		run := assignRun(t, e)
 		may.answer = test.refusal
-		if token, err := e.RunToken(t.Context(), run.RunID); token != "" || !errors.Is(err, test.refusal) {
+		if token, err := e.RunToken(t.Context(), run.RunID); token.Token != "" || !errors.Is(err, test.refusal) {
 			t.Fatalf("token = %q, err = %v, want %v", token, err, test.refusal)
 		}
 		if got := state(t, e, job.ID); got != test.want {

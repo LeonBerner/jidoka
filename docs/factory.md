@@ -1229,15 +1229,34 @@ Steps reach the job's forge through `jidoka`, with the step's own token:
 
 | Command | What it does |
 | --- | --- |
-| `jidoka checkout` | Clone `$JIDOKA_REPO` from its forge into the current directory, which must be empty, or fetch and switch when it already holds a clone of `$JIDOKA_REPO`, as a warm workspace does. An [eval job](configuration.md#trying-a-factory-change-on-past-jobs)'s clone then ends at `$JIDOKA_BASE_SHA`: the default branch, `origin/HEAD` and `$JIDOKA_BASE_BRANCH` point at it, the job's own branch stays, and no other branch, tag, reflog or object is left |
+| `jidoka checkout` | Clone `$JIDOKA_REPO` from its forge into the current directory, which must be empty, or fetch and switch when it already holds a clone of `$JIDOKA_REPO`, as a warm workspace does. An [eval job](configuration.md#trying-a-factory-change-on-past-jobs)'s clone then ends at `$JIDOKA_BASE_SHA`: the default branch, `origin/HEAD` and `$JIDOKA_BASE_BRANCH` point at it, the job's own branch stays, and no other branch, tag, reflog or object is left. It clones the [home repository](#the-home-repository) too |
 | `jidoka check` | Run the [repository checks](#repository-checks) and write `checks.json`. It calls no forge |
 | `jidoka push` | Name the person who started the job as co-author on its new commits (see [Who started the job](#who-started-the-job)), check the change against the [push guard](#push-guard) and push the current branch to `origin`. Save `change.patch` when the guard holds the push or the forge rejects it |
 | `jidoka pr open --title T --body-file F` | Open a ready pull request from the current branch into `$JIDOKA_BASE_BRANCH` (or the default branch when it is empty) and print its URL. When the branch already has an open pull request, update its title, body and base instead. `--body-file -` reads the body from stdin. When `$JIDOKA_ISSUE` is set and the body does not close that issue yet, a `Closes #12` line (`Fixes ENG-123` for Linear) links it, so the issue shows the pull request and closes when it merges. Into a `$JIDOKA_BASE_BRANCH` that is not the default branch, where GitHub ignores closing keywords, an issue on the forge gets `Part of #12` instead. The body ends with the route from `route.json`, when there is one, after the screenshots it lists (see [Control files](#control-files)), and then with [who started the job](#who-started-the-job), whom a new pull request is assigned to. A refusal fails the step with the forge's answer |
 | `jidoka merge` | Comment the merge gate's judgment and label the pull request, then hand it to the control plane |
 
 `git` works too: the step's credential helper gives the token for the job's repository, on its
-own host, and for nothing else. On GitHub, `GH_TOKEN`, `GITHUB_TOKEN` and `GH_HOST` are still
+own host, the one for its [home repository](#the-home-repository) when it has one, and nothing for
+any other path. On GitHub, `GH_TOKEN`, `GITHUB_TOKEN` and `GH_HOST` are still
 set, so a factory of your own that calls `gh` keeps working.
+
+### The home repository
+
+When the project has a [home repository](configuration.md#home-repositories), `jidoka checkout` also
+clones it to `$JIDOKA_HOME_REPO_DIR`, in the control directory, so no commit of the job picks it up.
+The clone holds one commit, without history: the tip of the default branch when the run started.
+If it cannot be cloned, the checkout step fails and names the repository. A checkout script that
+does not call `jidoka checkout` has to clone `$JIDOKA_HOME_REPO` itself.
+
+Steps read it and cannot push to it: with a [GitHub App](github-app.md), its token can only read
+code, in that repository alone. [Credentials](credentials.md#the-home-repositorys-token) says what
+holds without one. Under a local runner's [sandbox](runners.md#sandboxing-local-runs), steps cannot
+change the clone either once a step has made it. Elsewhere a step can change its own copy, which
+ends with the run.
+
+A [merge gate run](#merge-gate-and-policy) gets no home repository. An
+[eval job](configuration.md#trying-a-factory-change-on-past-jobs) gets the commit the job it replays
+first had, and none when that job had none.
 
 ### Live output from an agent
 
@@ -1274,6 +1293,10 @@ Step names are letters, digits, hyphens and underscores, and are unique in a pip
 | `JIDOKA_FORGE_KIND` | The kind of forge: `github` or `forgejo` |
 | `JIDOKA_FORGE_API_URL` | The forge's API root, on [Forgejo](forgejo.md) |
 | `JIDOKA_FORGE_TOKEN` | The step's token for the job's repository, for `jidoka` and `git` |
+| `JIDOKA_HOME_REPO` | The project's [home repository](#the-home-repository). Unset, like the next two, when it has none and in a merge gate run |
+| `JIDOKA_HOME_REPO_DIR` | Where `jidoka checkout` clones it, to read |
+| `JIDOKA_HOME_REPO_SHA` | The commit it is cloned at |
+| `JIDOKA_FORGE_READ_TOKEN_<N>` | The token for each other repository the run may read, counted from 0, for `git`'s credential helper |
 | `JIDOKA_BRANCH` | `jidoka/<job id>`, the branch for the job's work |
 | `JIDOKA_BASE_BRANCH` | The job's optional target base branch (e.g. `develop`, `release/1.2`), or empty when targeting the repository's default branch |
 | `JIDOKA_BASE_REF` | `$JIDOKA_BASE_SHA` when it is set, else `origin/<base_branch>` when `base_branch` is set, otherwise `origin/HEAD` |

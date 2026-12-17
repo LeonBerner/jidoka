@@ -207,7 +207,7 @@ func TestReviewCommentsAndCommitsClassifyFailures(t *testing.T) {
 
 func TestWithoutAnAppRunsUseTheRunnersCredentials(t *testing.T) {
 	f := New(nil)
-	if _, err := f.StepToken(t.Context(), repo); !errors.Is(err, forge.ErrNoStepToken) {
+	if _, err := f.StepToken(t.Context(), repo, forge.ScopeJob); !errors.Is(err, forge.ErrNoStepToken) {
 		t.Fatalf("StepToken = %v, want ErrNoStepToken", err)
 	}
 	if _, err := f.Identity(t.Context()); !errors.Is(err, forge.ErrNoIdentity) {

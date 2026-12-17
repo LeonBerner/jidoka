@@ -75,6 +75,8 @@ The control plane's HTTP server, and the web app it embeds.
   answers at most `maxAnswering` of a runner's messages at once and reads no more meanwhile
   (`TestAStreamAnswersABoundedNumberOfMessagesAtOnce`). `Serve` speaks h2c, because a bidi
   stream needs HTTP/2.
+- A public project with a private home repository is warned about at start and by `Reload`
+  (`homeWarnings`). A forge that gives no answer is a warning too, and never stops either.
 - `config.yaml` sets the cap and the home repository of the projects it lists, and Settings those of
   the others. `New` and `Reload` refuse a `config.yaml` that takes away, or gives a home repository
   to, one that Settings names (`checkAddedHomes`,

@@ -108,6 +108,20 @@ and the warning does not stop the runner. If GitHub cannot report scopes, the
 runner continues without a scope warning. Kubernetes runners use the token in
 their job Secret, so this local token check does not apply to them.
 
+### The home repository's token
+
+A run whose project has a [home repository](configuration.md#home-repositories) holds a second
+token, to clone it with. `git` gets each token only for its own repository.
+
+| Forge | The token | Can it write? |
+| --- | --- | --- |
+| GitHub, with a [GitHub App](github-app.md) | One made for the run, with `contents: read` on the home repository alone. It lasts an hour | No |
+| GitHub, without an app | The runner's `GH_TOKEN`, which must reach the home repository | Where that token can. Jidoka cannot narrow it |
+| [Forgejo](forgejo.md) | The bot's own token | Where the bot can. Give the bot read access only, if no job works in the home repository |
+
+Local and Docker runners keep both tokens from steps, with a placeholder for each. Steps on
+Kubernetes and E2B hold the tokens themselves.
+
 ## Which credential to use
 
 | Credential | Team runner | Own machine, own work | Notes |

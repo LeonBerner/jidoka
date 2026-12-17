@@ -85,7 +85,7 @@ test("Reload applies the changes, refreshes the factory and says what it applied
   await click(buttonNamed("Reload"));
   expect(buttonNamed("Reloading").disabled, "a reload is sent once").toBe(true);
   changes = {};
-  answer.resolve(new Response(JSON.stringify({ changed: ["prompt updated: plan.md", "agent added: review"], restartNeeded: ["server.listen"] }), { headers: { "Content-Type": "application/json" } }));
+  answer.resolve(new Response(JSON.stringify({ changed: ["prompt updated: plan.md", "agent added: review"], restartNeeded: ["server.listen"], warnings: ["the project acme/site is public and its home repository acme/home is private"] }), { headers: { "Content-Type": "application/json" } }));
   await eventually(() => expect(banner()).toBeNull());
   expect(api.calls(PipelineService.method.listPipelines).length, "the pipelines are read again").toBeGreaterThan(reads);
   const outcome = query("[data-reload-outcome]");
@@ -95,6 +95,7 @@ test("Reload applies the changes, refreshes the factory and says what it applied
     "prompt updated: plan.md",
     "agent added: review",
     "Restart the control plane to apply server.listen.",
+    "The project acme/site is public and its home repository acme/home is private.",
   ]);
 });
 

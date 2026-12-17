@@ -22,6 +22,8 @@ only its own run: Seatbelt on macOS, bubblewrap on Linux.
   its root read-only last (`TestBubblewrapMountsWritesThenPinsThenReadOnlyPathsThenDenials`).
 - bwrap hides a denied path only if it exists and a mount covers it, so it never makes a mount
   point in a directory of the host.
+- `Policy.Protecting` adds read-only paths during a run and pins the directories above them, so a step
+  cannot move one away (`TestSandboxedStepsCannotChangeTheHomeOnceItIsCloned` in `agentrunner`).
 - The runner's token is denied outright and its data directory is never readable
   (`TestReadableNeverExposesTheRunnersTokenOrData`, `TestStepsCannotReadTheRunnersToken`).
 - Steps cannot read the user's real home. Container-engine sockets and state are denied even

@@ -7,12 +7,14 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
 // An empty home clears it.
@@ -160,5 +162,33 @@ func TestAReloadAppliesAHomeRepositoryAndRefusesOneThatBreaksSettings(t *testing
 				t.Fatalf("starting with it: err = %v, want %q", err, broken.want)
 			}
 		})
+	}
+}
+
+// An agent may quote a private home repository in a public project's pull
+// request, so start and reload say which pairs allow it.
+func TestAPublicProjectWithAPrivateHomeIsWarnedAbout(t *testing.T) {
+	f := newFixture(t)
+	f.listing([]string{"owner/open", "owner/closed", "owner/private-home", "owner/lost"}, map[string]config.Project{
+		"owner/open": {Home: "owner/private-home"}, "owner/closed": {Home: "owner/private-home"},
+	})
+	access := func(repository string, private bool) {
+		f.server.githubCache.setAccess(repository, forge.Access{DefaultBranch: "main", Private: private}, f.server.currentTime().Add(time.Hour), f.server.githubCache.generation())
+	}
+	access("owner/open", false)
+	access("owner/closed", true)
+	access("owner/private-home", true)
+	warnings := f.server.homeWarnings(t.Context())
+	if len(warnings) != 1 || !strings.Contains(warnings[0], "owner/open is public") || !strings.Contains(warnings[0], "owner/private-home is private") {
+		t.Fatalf("warnings = %q, want one about owner/open", warnings)
+	}
+	access("owner/private-home", false)
+	if warnings := f.server.homeWarnings(t.Context()); len(warnings) != 0 {
+		t.Fatalf("warnings about a public home = %q", warnings)
+	}
+	for repository, want := range map[string]string{"Owner/Open": "owner/private-home", "owner/lost": ""} {
+		if home, err := f.server.projectHome(t.Context(), repository); err != nil || home != want {
+			t.Errorf("the home of %s = %q, %v; want %q", repository, home, err, want)
+		}
 	}
 }

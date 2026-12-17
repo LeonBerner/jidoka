@@ -33,6 +33,8 @@ type Querier interface {
 	GetCheckpoint(ctx context.Context, run string) (GetCheckpointRow, error)
 	GetCurrentStep(ctx context.Context, arg GetCurrentStepParams) (string, error)
 	GetEventBody(ctx context.Context, arg GetEventBodyParams) (string, error)
+	// What the oldest of a job's runs that read a home repository got.
+	GetFirstRunHome(ctx context.Context, jobID string) (GetFirstRunHomeRow, error)
 	GetLastEventSequence(ctx context.Context, run string) (int64, error)
 	GetLatestRun(ctx context.Context, jobID string) (GetLatestRunRow, error)
 	GetPatch(ctx context.Context, run string) ([]byte, error)
@@ -90,6 +92,7 @@ type Querier interface {
 	RenewLease(ctx context.Context, arg RenewLeaseParams) error
 	ReplaceEventBody(ctx context.Context, arg ReplaceEventBodyParams) error
 	RequestRunStop(ctx context.Context, arg RequestRunStopParams) error
+	SetRunHome(ctx context.Context, arg SetRunHomeParams) error
 	// Ends a queued run whose queue timeout passed, and none that a runner claimed meanwhile.
 	TimeOutQueuedRun(ctx context.Context, arg TimeOutQueuedRunParams) (int64, error)
 	UpsertProgress(ctx context.Context, arg UpsertProgressParams) error

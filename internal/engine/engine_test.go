@@ -237,7 +237,7 @@ func TestAssignPassesJobVarsAsRunRequestInputs(t *testing.T) {
 func TestAssignGivesTheRunATokenForItsRepository(t *testing.T) {
 	e := newEngine(t)
 	asked := ""
-	fakeForge(e).StepTokenFunc = func(_ context.Context, repository forge.RepoRef) (string, error) {
+	fakeForge(e).StepTokenFunc = func(_ context.Context, repository forge.RepoRef, _ forge.TokenScope) (string, error) {
 		asked = repository.String()
 		return "ghs_scoped", nil
 	}
@@ -321,7 +321,7 @@ func TestAssignFailsTheJobWhenTheAppsAccountIsUnknown(t *testing.T) {
 
 func TestAssignFailsTheJobWhenNoTokenCanBeMade(t *testing.T) {
 	e := newEngine(t)
-	fakeForge(e).StepTokenFunc = func(context.Context, forge.RepoRef) (string, error) {
+	fakeForge(e).StepTokenFunc = func(context.Context, forge.RepoRef, forge.TokenScope) (string, error) {
 		return "", errors.New("the GitHub App is not installed on owner/repo")
 	}
 	job := newJob(t, e, jobstore.NewJob{})
@@ -793,7 +793,7 @@ func TestAssignFailureMessagesEndWithOneFullStop(t *testing.T) {
 	notInstalled, unauthorized := "the GitHub App is not installed on owner/repo.", "GitHub replied 401."
 	for name, setup := range map[string]func(*Engine){
 		"token": func(e *Engine) {
-			fakeForge(e).StepTokenFunc = func(context.Context, forge.RepoRef) (string, error) {
+			fakeForge(e).StepTokenFunc = func(context.Context, forge.RepoRef, forge.TokenScope) (string, error) {
 				return "", errors.New(notInstalled)
 			}
 		},

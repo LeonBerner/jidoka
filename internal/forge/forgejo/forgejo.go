@@ -432,7 +432,7 @@ func (f *Forge) Access(ctx context.Context, repo forge.RepoRef) (forge.Access, e
 	if err := f.client.do(ctx, http.MethodGet, repoPath(repo)+"/branches/"+escapePath(settings.DefaultBranch), nil, nil, &protection); err != nil {
 		return forge.Access{}, err
 	}
-	return forge.Access{DefaultBranch: settings.DefaultBranch, Protected: protection.Protected, Admin: settings.Permissions.Admin}, nil
+	return forge.Access{DefaultBranch: settings.DefaultBranch, Private: settings.Private || settings.Internal, Protected: protection.Protected, Admin: settings.Permissions.Admin}, nil
 }
 
 // Blobs reads the commit ref names, then each path's entry at that commit, so
@@ -481,8 +481,9 @@ func (f *Forge) File(ctx context.Context, repo forge.RepoRef, commit, path strin
 }
 
 // StepToken is the bot's own token. It reaches every repository the bot
-// can, and does not expire.
-func (f *Forge) StepToken(context.Context, forge.RepoRef) (string, error) {
+// can, and does not expire. Forgejo has no way to narrow it, so one to read code
+// with can write too.
+func (f *Forge) StepToken(context.Context, forge.RepoRef, forge.TokenScope) (string, error) {
 	return f.options.Token, nil
 }
 

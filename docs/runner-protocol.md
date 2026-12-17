@@ -149,6 +149,20 @@ is absent when no person did, when they have no linked account there, and for an
 gives it to steps as `JIDOKA_STARTED_BY`, `JIDOKA_STARTED_BY_EMAIL` and `JIDOKA_STARTED_FROM`. `warm` asks the runner to start the run from a
 [warm workspace](#warm-workspaces).
 
+`read` lists the other repositories the run may read, which today is its project's
+[home repository](configuration.md#home-repositories) or nothing:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `repository` | string | Its name, as in `repository` |
+| `commit` | string | The full SHA of the commit to read |
+| `home` | bool | It is the project's home repository. Steps get it as `JIDOKA_HOME_REPO`, `JIDOKA_HOME_REPO_DIR` and `JIDOKA_HOME_REPO_SHA` |
+| `forge_kind`, `forge_api_url` | string | Its forge, which may be another than the job's |
+| `token` | string | A token to read it with. Without one, the runner uses its own `GH_TOKEN` |
+
+The runner gives each `token` to git for that repository alone, and keeps it out of every file and
+out of the run's output, as it does `forge_token`.
+
 `Ack` has these fields:
 
 | Field | Type | Meaning |
@@ -254,16 +268,18 @@ may open the next stream first.
 
 ## Token refresh
 
-Before each step, a local runner calls `RefreshToken` with `{"run_id"}` and gets `{"token"}`. It
+Before each step, a local runner calls `RefreshToken` with `{"run_id"}` and gets `{"token", "read"}`.
+`read` holds a new token for each repository in the run's `read`, by its name. The run keeps the
+token it has for one that is left out. It
 does so for every run, with or without a `forge_token`: the control plane first asks the forge
-whether whoever the job acts for may still write to the repository.
+whether whoever the job acts for may still write to the repository, and read the home repository.
 
 | Case | Code |
 | --- | --- |
 | The control plane has no GitHub App | `not_found` |
 | The run does not exist | `not_found` |
 | The run is another runner's | `permission_denied` |
-| Whoever the job acts for may no longer write to the repository. The run has ended | `permission_denied` |
+| Whoever the job acts for may no longer write to the repository, or read the home repository. The run has ended | `permission_denied` |
 | The run is not running | `failed_precondition` |
 | The forge did not answer | `unavailable` |
 

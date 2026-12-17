@@ -41,7 +41,7 @@ type Connector struct {
 	// A run whose warm workspace was built for it gets one, since the build
 	// took part of the hour a GitHub App token lasts. Nil keeps the token the
 	// run came with.
-	RefreshToken func(ctx context.Context, runID string) (string, error)
+	RefreshToken func(ctx context.Context, runID string) (runnerv1.RefreshedToken, error)
 
 	run func(context.Context, io.Reader, int, ...string) ([]byte, error)
 }
@@ -126,8 +126,8 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 		return failure(ctx.Err())
 	}
 	if start.Outcome == runnerv1.WarmBuilt && request.ForgeToken != "" && c.RefreshToken != nil {
-		if fresh, err := c.RefreshToken(ctx, request.RunID); err == nil && fresh != "" {
-			request.ForgeToken = fresh
+		if fresh, err := c.RefreshToken(ctx, request.RunID); err == nil {
+			request = request.WithTokens(fresh)
 		}
 	}
 	runContext, cancel := context.WithTimeout(ctx, timeout+setupAllowance)
@@ -157,7 +157,7 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 func deadline(timeout time.Duration) int64 { return int64((timeout + setupAllowance).Seconds()) }
 
 // startJob creates the Job and hands its init container the request, without
-// the run's GitHub token. It returns the Job's Pod.
+// the run's forge tokens. It returns the Job's Pod.
 func (c Connector) startJob(ctx context.Context, name string, manifest map[string]any, request podRequest) (string, error) {
 	if err := c.json(ctx, "create", manifest); err != nil {
 		// A lost response can still have created the Job.
@@ -169,7 +169,7 @@ func (c Connector) startJob(ctx context.Context, name string, manifest map[strin
 	if err != nil {
 		return "", err
 	}
-	request.ForgeToken = ""
+	request.RunRequest = request.WithoutTokens()
 	body, err := json.Marshal(request)
 	if err != nil {
 		return "", err
@@ -195,9 +195,9 @@ func (c Connector) runJob(ctx context.Context, name string, request runnerv1.Run
 	if err != nil {
 		return result, err
 	}
-	// The token goes to the agent container, which starts only once the init
+	// The tokens go to the agent container, which starts only once the init
 	// container has proved the network is locked down.
-	if err = c.sendToken(ctx, pod, "agent", request.ForgeToken); err != nil {
+	if err = c.sendToken(ctx, pod, "agent", podTokens(request)); err != nil {
 		return result, fmt.Errorf("%w%s", err, c.prepareLog(ctx, pod))
 	}
 	events := c.newEventTailer(pod, request.RunID, dataDirectory)

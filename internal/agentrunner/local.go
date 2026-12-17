@@ -236,15 +236,15 @@ func environmentOf(getenv func(string) string, names []string) []string {
 }
 
 func (l *Local) openCredentials(request runnerv1.RunRequest) (*runner.RunCredentials, error) {
-	token, err := runner.RunToken(request, l.getenv("GH_TOKEN"))
+	token, read, err := runner.RunTokens(request, l.getenv("GH_TOKEN"))
 	if err != nil {
 		return nil, err
 	}
-	return l.credentials.Open(request, token)
+	return l.credentials.Open(request, token, read)
 }
 
 func (l *Local) workspaceOptions(request runnerv1.RunRequest, root string, credentials *runner.RunCredentials) (runner.WorkspaceOptions, error) {
-	options := runner.WorkspaceOptions{Request: request, Root: root, GitHubToken: credentials.Token, Access: &credentials.Access, Home: filepath.Join(root, "home"), Jidoka: l.Jidoka}
+	options := runner.WorkspaceOptions{Request: request, Root: root, GitHubToken: credentials.Token, ReadTokens: credentials.Read, Access: &credentials.Access, Home: filepath.Join(root, "home"), Jidoka: l.Jidoka}
 	options.Environment = slices.Concat(l.environment(environmentAllowlist), l.environment(l.config.Env), credentials.Environment)
 	// The variables runner.yaml passes on hold the steps' credentials.
 	options.SecretNames = l.config.Env
@@ -346,7 +346,7 @@ func (l *Local) Execute(ctx context.Context, request runnerv1.RunRequest) runner
 		refresh := refreshToken(l.config)
 		workspace.RefreshToken = func(ctx context.Context) error {
 			return mayStartStep(ctx, refreshRetries, func(ctx context.Context) error {
-				return credentials.Refresh(ctx, func(ctx context.Context) (string, error) { return refresh(ctx, request.RunID) })
+				return credentials.Refresh(ctx, func(ctx context.Context) (runnerv1.RefreshedToken, error) { return refresh(ctx, request.RunID) })
 			})
 		}
 	}
@@ -408,6 +408,11 @@ func confine(held seat, root string, workspace *runner.Workspace) error {
 			return err
 		}
 		workspace.Sandbox, workspace.Environment = policy, environment
+		root, err := filepath.EvalSymlinks(root)
+		if err != nil {
+			return err
+		}
+		workspace.Protect = func(paths []string) runner.Sandbox { return policy.Protecting(root, paths) }
 		return nil
 	}
 	if held.user == nil {
@@ -485,11 +490,11 @@ func mayStartStep(ctx context.Context, waits []time.Duration, ask func(context.C
 	}
 }
 
-func refreshToken(runnerConfig config.Runner) func(ctx context.Context, runID string) (string, error) {
-	return func(ctx context.Context, runID string) (string, error) {
+func refreshToken(runnerConfig config.Runner) func(ctx context.Context, runID string) (runnerv1.RefreshedToken, error) {
+	return func(ctx context.Context, runID string) (runnerv1.RefreshedToken, error) {
 		token, err := runnerConfig.Token()
 		if err != nil {
-			return "", err
+			return runnerv1.RefreshedToken{}, err
 		}
 		return sdk.RefreshToken(ctx, runnerConfig.ControlPlane, token, runID)
 	}

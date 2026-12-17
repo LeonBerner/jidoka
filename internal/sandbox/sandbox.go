@@ -55,6 +55,19 @@ func (p Policy) Wrap(command []string) []string {
 	return p.backend.wrap(p.launcher, p, command)
 }
 
+// Protecting is the policy with more read-only paths under root, the run's own
+// directory, which must exist. The directories above them are pinned.
+func (p Policy) Protecting(root string, paths []string) Policy {
+	p.ReadOnly = slices.Concat(p.ReadOnly, paths)
+	p.Pinned = slices.Clone(p.Pinned)
+	for _, directory := range pinned(root, paths) {
+		if !slices.Contains(p.Pinned, directory) {
+			p.Pinned = append(p.Pinned, directory)
+		}
+	}
+	return p
+}
+
 // Watch records what the policy denies from now until the returned stop is
 // called. stop(false) discards what was recorded and returns "". stop(true)
 // returns text naming what was denied, for the output of a process that

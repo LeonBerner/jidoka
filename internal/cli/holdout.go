@@ -14,7 +14,6 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/forgeauth"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/spf13/cobra"
 )
@@ -121,7 +120,7 @@ func holdoutCommand(directory string, args []string, timeout time.Duration, opti
 			fmt.Fprintf(output, "\njidoka holdout: %v\n", err)
 		}
 		var secrets []string
-		for _, name := range forgeauth.TokenVariables {
+		for _, name := range tokenVariables() {
 			if value := os.Getenv(name); value != "" {
 				secrets = append(secrets, value)
 			}

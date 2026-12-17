@@ -32,20 +32,33 @@ type fakeHosts struct {
 	// forge was.
 	keys, tokens chan string
 	repository   string
+	// home is acme/home, which only homeToken reads and nobody writes to. It does
+	// nothing on repository.
+	home, homeCommit string
 	// answered, when set, runs after the model API reads a key.
 	answered func()
 }
 
 func newFakeHosts(t *testing.T) *fakeHosts {
 	t.Helper()
+	const bare = "init --quiet --bare --initial-branch=main"
 	hosts := &fakeHosts{keys: make(chan string, 64), tokens: make(chan string, 64)}
 	root := t.TempDir()
 	hosts.repository = filepath.Join(root, "owner", "repo.git")
-	for _, args := range [][]string{{"init", "--quiet", "--bare", hosts.repository}, {"-C", hosts.repository, "config", "http.receivepack", "true"}} {
+	hosts.home = filepath.Join(root, "acme", "home.git")
+	source := t.TempDir()
+	for _, args := range [][]string{
+		append(strings.Fields(bare), hosts.repository), {"-C", hosts.repository, "config", "http.receivepack", "true"},
+		append(strings.Fields(bare), hosts.home), {"-C", hosts.home, "config", "http.receivepack", "true"},
+		{"init", "--quiet", "--initial-branch=main", source},
+		{"-C", source, "-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "--quiet", "--allow-empty", "-m", "shared rules"},
+		{"-C", source, "push", "--quiet", hosts.home, "main"},
+	} {
 		if output, err := exec.Command("git", args...).CombinedOutput(); err != nil {
 			t.Fatalf("git %v: %v: %s", args, err, output)
 		}
 	}
+	hosts.homeCommit = remoteLog(t, hosts.home, "main", "%H")
 	git, err := exec.LookPath("git")
 	if err != nil {
 		t.Fatal(err)
@@ -59,11 +72,29 @@ func newFakeHosts(t *testing.T) *fakeHosts {
 		}
 		fmt.Fprintf(w, "you sent %s", r.Header.Get("X-Api-Key"))
 	})
+	mux.HandleFunc("/acme/home.git/", func(w http.ResponseWriter, r *http.Request) {
+		_, password, ok := r.BasicAuth()
+		if !ok {
+			w.Header().Set("WWW-Authenticate", `Basic realm="forge"`)
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		writes := strings.HasSuffix(r.URL.Path, "/git-receive-pack") || r.URL.Query().Get("service") == "git-receive-pack"
+		if password != homeToken || writes {
+			http.Error(w, "this token may only read acme/home", http.StatusForbidden)
+			return
+		}
+		backend.ServeHTTP(w, r)
+	})
 	mux.HandleFunc("/owner/repo.git/", func(w http.ResponseWriter, r *http.Request) {
 		_, password, ok := r.BasicAuth()
 		if !ok {
 			w.Header().Set("WWW-Authenticate", `Basic realm="forge"`)
 			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		if password == homeToken {
+			http.Error(w, "this token reads only acme/home", http.StatusForbidden)
 			return
 		}
 		hosts.tokens <- password
@@ -79,6 +110,8 @@ func newFakeHosts(t *testing.T) *fakeHosts {
 	t.Setenv("SSL_CERT_FILE", roots)
 	return hosts
 }
+
+const homeToken = "home-token-81be"
 
 // The kinds of runner that keep credentials from their steps. A Kubernetes
 // and an E2B runner give theirs to the step (SECURITY.md).
@@ -324,5 +357,86 @@ func TestARunnerThatCannotReadACredentialDoesNotStart(t *testing.T) {
 	runnerConfig.Docker = &config.Docker{Image: "img:latest"}
 	if _, err := NewDocker(t.Context(), runnerConfig, io.Discard); err == nil || !strings.Contains(err.Error(), "MISSING_KEY is not set") {
 		t.Fatalf("docker: %v", err)
+	}
+}
+
+// Every runner kind gives a run two tokens the forge tells apart: steps clone the
+// home repository, push to the job's own and cannot push to the home, and
+// neither token shows in what they print.
+func TestARunReadsItsHomeRepositoryAndCannotWriteToIt(t *testing.T) {
+	const token = "forge-token-5d20"
+	for name, build := range map[string]func(*testing.T, string) (Executor, config.Runner){
+		"local": buildLocal, "docker": buildDocker, "kubernetes": buildKubernetes, "e2b": buildE2B,
+	} {
+		t.Run(name, func(t *testing.T) {
+			hosts := newFakeHosts(t)
+			data := t.TempDir()
+			executor, _ := build(t, data)
+			// A local and a Docker run go through the proxy, which holds the tokens,
+			// and a sandbox that holds them itself does not trust the fake forge.
+			prepare := "export GIT_SSL_NO_VERIFY=1\n"
+			if name == "local" || name == "docker" {
+				prepare = "export NO_PROXY= no_proxy=\n"
+			}
+			home := "https://" + hosts.address + "/acme/home.git"
+			request := conformanceRequest(
+				runnerv1.Step{Name: "clone", Run: prepare + `git clone --quiet "` + home + `" "$JIDOKA_HOME_REPO_DIR" && git -C "$JIDOKA_HOME_REPO_DIR" log -1 --format="%s at %H"`},
+				runnerv1.Step{Name: "show", Run: `env; echo "$JIDOKA_HOME_REPO $JIDOKA_HOME_REPO_SHA"`},
+				runnerv1.Step{Name: "push", Run: prepare + `git init --quiet . && git commit --quiet --allow-empty -m 'the work' && git push --quiet "https://` + hosts.address + `/owner/repo.git" HEAD:refs/heads/pushed`},
+				runnerv1.Step{Name: "push home", Run: prepare + `if git push "` + home + `" HEAD:refs/heads/pushed 2>&1; then echo "pushed to the home"; exit 1; fi`},
+			)
+			request.Repository = hosts.address + "/owner/repo"
+			request.ForgeKind, request.ForgeAPIURL, request.ForgeToken = "forgejo", "https://"+hosts.address+"/api/v1", token
+			request.Read = []runnerv1.ReadRepository{{Repository: hosts.address + "/acme/home", Commit: hosts.homeCommit, Home: true, ForgeKind: "forgejo", ForgeAPIURL: "https://" + hosts.address + "/api/v1", Token: homeToken}}
+			result := executor.Execute(t.Context(), request)
+			printed := printedBySteps(t, data, request.RunID)
+			if result.State != runner.StateSucceeded {
+				t.Fatalf("result = %+v, printed = %q", result, printed)
+			}
+			if want := "shared rules at " + hosts.homeCommit; !strings.Contains(printed["clone"], want) {
+				t.Errorf("the clone step printed %q, want %q", printed["clone"], want)
+			}
+			if want := hosts.address + "/acme/home " + hosts.homeCommit; !strings.Contains(printed["show"], want) {
+				t.Errorf("steps see %q, want %q", printed["show"], want)
+			}
+			if !strings.Contains(printed["push home"], "403") {
+				t.Errorf("pushing to the home printed %q, want the forge's 403", printed["push home"])
+			}
+			if subject := remoteLog(t, hosts.repository, "pushed", "%s"); subject != "the work" {
+				t.Errorf("pushed %q", subject)
+			}
+			if branches, err := exec.Command("git", "-C", hosts.home, "for-each-ref", "--format=%(refname)").Output(); err != nil || strings.TrimSpace(string(branches)) != "refs/heads/main" {
+				t.Errorf("the home has %q, %v; want main alone", branches, err)
+			}
+			for _, secret := range []string{token, homeToken} {
+				if strings.Contains(fmt.Sprint(printed, result), secret) {
+					t.Errorf("the run shows %s", secret)
+				}
+			}
+		})
+	}
+}
+
+// A refreshed token to read the home goes to the proxy, as the run's own does.
+// One the control plane leaves out stays as it was.
+func TestTheProxySendsTheFreshTokenForTheHome(t *testing.T) {
+	hosts := newFakeHosts(t)
+	asked := 0
+	refresh := connect.NewUnaryHandler(runnerv1.RefreshTokenProcedure, func(context.Context, *connect.Request[runnerv1.RefreshTokenRequest]) (*connect.Response[runnerv1.RefreshedToken], error) {
+		fresh := &runnerv1.RefreshedToken{Token: "fresh"}
+		if asked++; asked == 1 {
+			fresh.Read = map[string]string{hosts.address + "/acme/home": homeToken}
+		}
+		return connect.NewResponse(fresh), nil
+	}, connect.WithCodec(runnerv1.Codec{}))
+	server := httptest.NewServer(http.StripPrefix("/api", refresh))
+	t.Cleanup(server.Close)
+	local, _ := newLocal(t, config.Runner{ControlPlane: server.URL, TokenFile: tokenFile(t)})
+	list := "git ls-remote https://" + hosts.address + "/acme/home.git"
+	request := localRequest(runnerv1.Step{Name: "one", Run: list}, runnerv1.Step{Name: "two", Run: list})
+	request.Repository, request.ForgeKind, request.ForgeToken = hosts.address+"/owner/repo", "forgejo", "first"
+	request.Read = []runnerv1.ReadRepository{{Repository: hosts.address + "/acme/home", Commit: hosts.homeCommit, Home: true, ForgeKind: "forgejo", Token: "expired"}}
+	if result := local.Execute(t.Context(), request); result.State != runner.StateSucceeded {
+		t.Fatalf("result = %+v", result)
 	}
 }

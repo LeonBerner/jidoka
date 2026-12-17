@@ -777,6 +777,11 @@ message Run {
   // left. It belongs to the run, not to one step. It is unset when the run
   // left none, or has not ended.
   RunRoute route = 17;
+  // home_repository is the project's home repository, which the run got a
+  // read-only clone of. It is empty when it got none.
+  string home_repository = 18;
+  // home_sha is the commit of home_repository the run got.
+  string home_sha = 19;
 }
 
 // RunRoute is the route.json a run's agent left: the core skill's playbook it

@@ -274,3 +274,18 @@ func (s *Store) RunningOn(ctx context.Context, tx *sql.Tx, runner string) (int, 
 func (s *Store) ActiveSnapshots(ctx context.Context, tx *sql.Tx) ([]string, error) {
 	return s.bind(tx).ListSnapshotsInUse(ctx, sqlitedb.ListSnapshotsInUseParams{Queued: string(runs.Queued), Running: string(runs.Running)})
 }
+
+// SetHome records the home repository a run gets, before its runner has it.
+func (s *Store) SetHome(ctx context.Context, runID string, home Home) error {
+	return s.pool.SetRunHome(ctx, sqlitedb.SetRunHomeParams{HomeRepo: home.Repo, HomeSha: home.SHA, ID: runID})
+}
+
+// FirstHome is the home repository the oldest of a job's runs that had one got,
+// or empty when none did.
+func (s *Store) FirstHome(ctx context.Context, jobID string) (Home, error) {
+	row, err := s.pool.GetFirstRunHome(ctx, jobID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Home{}, nil
+	}
+	return Home{Repo: row.HomeRepo, SHA: row.HomeSha}, err
+}

@@ -118,7 +118,7 @@ func newApp(t *testing.T) (*App, *fakeGitHub) {
 
 func TestTokenIsScopedToTheRunsRepository(t *testing.T) {
 	app, fake := newApp(t)
-	token, err := app.Token(t.Context(), "owner/repo")
+	token, err := app.Token(t.Context(), "owner/repo", Permissions)
 	if err != nil || token != "ghs_scoped" {
 		t.Fatalf("token = %q, err = %v", token, err)
 	}
@@ -135,7 +135,7 @@ func TestTokenIsScopedToTheRunsRepository(t *testing.T) {
 func TestTokenRemembersTheInstallation(t *testing.T) {
 	app, fake := newApp(t)
 	for range 3 {
-		if _, err := app.Token(t.Context(), "owner/repo"); err != nil {
+		if _, err := app.Token(t.Context(), "owner/repo", Permissions); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -146,7 +146,7 @@ func TestTokenRemembersTheInstallation(t *testing.T) {
 
 func TestTokenNamesAMissingInstallation(t *testing.T) {
 	app, _ := newApp(t)
-	if _, err := app.Token(t.Context(), "owner/elsewhere"); err == nil || !strings.Contains(err.Error(), "not installed on owner/elsewhere") {
+	if _, err := app.Token(t.Context(), "owner/elsewhere", Permissions); err == nil || !strings.Contains(err.Error(), "not installed on owner/elsewhere") {
 		t.Fatalf("error = %v", err)
 	}
 }
@@ -154,11 +154,11 @@ func TestTokenNamesAMissingInstallation(t *testing.T) {
 func TestTokenForgetsAnInstallationGitHubRefuses(t *testing.T) {
 	app, fake := newApp(t)
 	fake.tokenStatus = http.StatusUnprocessableEntity
-	if _, err := app.Token(t.Context(), "owner/repo"); err == nil || !strings.Contains(err.Error(), "Resource not accessible") {
+	if _, err := app.Token(t.Context(), "owner/repo", Permissions); err == nil || !strings.Contains(err.Error(), "Resource not accessible") {
 		t.Fatalf("error = %v", err)
 	}
 	fake.tokenStatus = 0
-	if _, err := app.Token(t.Context(), "owner/repo"); err != nil {
+	if _, err := app.Token(t.Context(), "owner/repo", Permissions); err != nil {
 		t.Fatal(err)
 	}
 	if fake.lookups.Load() != 2 {
@@ -169,7 +169,7 @@ func TestTokenForgetsAnInstallationGitHubRefuses(t *testing.T) {
 func TestTokenRejectsARepositoryThatIsNotOwnerSlashName(t *testing.T) {
 	app, _ := newApp(t)
 	for _, repository := range []string{"", "owner", "owner/repo/extra", "../repo", "owner/..", "owner/repo?x=1"} {
-		if _, err := app.Token(t.Context(), repository); err == nil || !strings.Contains(err.Error(), "invalid repository") {
+		if _, err := app.Token(t.Context(), repository, Permissions); err == nil || !strings.Contains(err.Error(), "invalid repository") {
 			t.Fatalf("%q: error = %v", repository, err)
 		}
 	}
@@ -231,7 +231,7 @@ func TestCachedTokenIsReusedUntilItNearlyExpires(t *testing.T) {
 func TestTokenIsAlwaysNew(t *testing.T) {
 	app, fake := newApp(t)
 	for range 2 {
-		if _, err := app.Token(t.Context(), "owner/repo"); err != nil {
+		if _, err := app.Token(t.Context(), "owner/repo", Permissions); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -262,7 +262,7 @@ func TestInstalledSaysWhyTheAppCannotReachARepository(t *testing.T) {
 	}
 	// Removing the app from a repository shows up at once, even after a
 	// token for it was cached.
-	if _, err := app.Token(t.Context(), "owner/repo"); err != nil {
+	if _, err := app.Token(t.Context(), "owner/repo", Permissions); err != nil {
 		t.Fatal(err)
 	}
 	delete(fake.installed, "owner/repo")
@@ -277,5 +277,16 @@ func TestInstalledSaysWhyTheAppCannotReachARepository(t *testing.T) {
 	}
 	if url := (Identity{Slug: "jidokaagent"}).InstallURL(); url != "https://github.com/apps/jidokaagent/installations/new" {
 		t.Fatalf("url = %s", url)
+	}
+}
+
+func TestATokenToReadCodeReadsContentsAlone(t *testing.T) {
+	app, fake := newApp(t)
+	if _, err := app.Token(t.Context(), "owner/other", ReadCode); err != nil {
+		t.Fatal(err)
+	}
+	body, _ := json.Marshal(fake.tokenRequests[0])
+	if want := `{"permissions":{"contents":"read"},"repositories":["other"]}`; string(body) != want {
+		t.Fatalf("asked for %s, want %s", body, want)
 	}
 }

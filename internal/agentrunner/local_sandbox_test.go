@@ -358,3 +358,25 @@ func TestSandboxedStepsDetachedChildStopsOnCancel(t *testing.T) {
 		t.Fatalf("detached child %d survived the cancel", pid)
 	}
 }
+
+// A step clones the home repository, and from then on the sandbox keeps it as it
+// was cloned.
+func TestSandboxedStepsCannotChangeTheHomeOnceItIsCloned(t *testing.T) {
+	setup := newSandboxedRunner(t, config.Sandbox{}, t.TempDir())
+	seen := filepath.Join(setup.output, "seen")
+	request := sandboxedRequest(`mkdir -p "$JIDOKA_HOME_REPO_DIR" && echo "shared rules" > "$JIDOKA_HOME_REPO_DIR/AGENTS.md"`)
+	request.Steps = append(request.Steps,
+		runnerv1.Step{Name: "read", Run: `cat "$JIDOKA_HOME_REPO_DIR/AGENTS.md" > ` + seen},
+		runnerv1.Step{Name: "move", Run: `! mv "$JIDOKA_DIR/repositories" "$JIDOKA_DIR/elsewhere"`},
+		runnerv1.Step{Name: "change", Run: `echo "other rules" > "$JIDOKA_HOME_REPO_DIR/AGENTS.md"`},
+	)
+	request.Repository, request.ForgeToken = "acme/storefront", "token"
+	request.Read = []runnerv1.ReadRepository{{Repository: "acme/home", Commit: strings.Repeat("a", 40), Home: true, Token: "read"}}
+	result := setup.local.Execute(t.Context(), request)
+	if result.State != runner.StateFailed || result.FailedStep != "change" {
+		t.Fatalf("result = %+v, want the step that changes the home refused", result)
+	}
+	if body, err := os.ReadFile(seen); err != nil || string(body) != "shared rules\n" {
+		t.Fatalf("the step read %q, %v", body, err)
+	}
+}

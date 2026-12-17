@@ -2804,7 +2804,12 @@ type Run struct {
 	// route is how the run's agent said it did its work, from the route.json it
 	// left. It belongs to the run, not to one step. It is unset when the run
 	// left none, or has not ended.
-	Route         *RunRoute `protobuf:"bytes,17,opt,name=route,proto3" json:"route,omitempty"`
+	Route *RunRoute `protobuf:"bytes,17,opt,name=route,proto3" json:"route,omitempty"`
+	// home_repository is the project's home repository, which the run got a
+	// read-only clone of. It is empty when it got none.
+	HomeRepository string `protobuf:"bytes,18,opt,name=home_repository,json=homeRepository,proto3" json:"home_repository,omitempty"`
+	// home_sha is the commit of home_repository the run got.
+	HomeSha       string `protobuf:"bytes,19,opt,name=home_sha,json=homeSha,proto3" json:"home_sha,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2956,6 +2961,20 @@ func (x *Run) GetRoute() *RunRoute {
 		return x.Route
 	}
 	return nil
+}
+
+func (x *Run) GetHomeRepository() string {
+	if x != nil {
+		return x.HomeRepository
+	}
+	return ""
+}
+
+func (x *Run) GetHomeSha() string {
+	if x != nil {
+		return x.HomeSha
+	}
+	return ""
 }
 
 // RunRoute is the route.json a run's agent left: the core skill's playbook it
@@ -4874,7 +4893,7 @@ const file_jidoka_v1_jobs_proto_rawDesc = "" +
 	"\x04body\x18\x04 \x01(\tR\x04body\x129\n" +
 	"\n" +
 	"created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12&\n" +
-	"\x0fconsumed_by_run\x18\x06 \x01(\tR\rconsumedByRun\"\x94\x05\n" +
+	"\x0fconsumed_by_run\x18\x06 \x01(\tR\rconsumedByRun\"\xd8\x05\n" +
 	"\x03Run\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12)\n" +
 	"\x05state\x18\x02 \x01(\x0e2\x13.jidoka.v1.RunStateR\x05state\x12\x18\n" +
@@ -4895,7 +4914,9 @@ const file_jidoka_v1_jobs_proto_rawDesc = "" +
 	"started_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x125\n" +
 	"\bended_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\aendedAt\x12\x19\n" +
 	"\bhead_sha\x18\x10 \x01(\tR\aheadSha\x12)\n" +
-	"\x05route\x18\x11 \x01(\v2\x13.jidoka.v1.RunRouteR\x05routeB\t\n" +
+	"\x05route\x18\x11 \x01(\v2\x13.jidoka.v1.RunRouteR\x05route\x12'\n" +
+	"\x0fhome_repository\x18\x12 \x01(\tR\x0ehomeRepository\x12\x19\n" +
+	"\bhome_sha\x18\x13 \x01(\tR\ahomeShaB\t\n" +
 	"\a_tokensB\v\n" +
 	"\t_cost_usd\"\xd2\x01\n" +
 	"\bRunRoute\x12\x1a\n" +

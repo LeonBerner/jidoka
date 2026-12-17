@@ -6,14 +6,14 @@ VALUES(sqlc.arg(id), sqlc.arg(job_id), sqlc.arg(kind), sqlc.arg(harness), sqlc.a
 SELECT id, job_id, kind, reviewer, harness, runner, status, tokens, cost, report, started_at, ended_at,
   CAST(CASE WHEN EXISTS(SELECT 1 FROM run_patches WHERE run_patches.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_patch,
   CAST(CASE WHEN EXISTS(SELECT 1 FROM run_checkpoints WHERE run_checkpoints.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_checkpoint,
-  failed_step, resume_from_step, checkpoint_run_id, cancel_requested_at, factory_snapshot, head_sha, queued_at, queue_timeout_at, route
+  failed_step, resume_from_step, checkpoint_run_id, cancel_requested_at, factory_snapshot, head_sha, queued_at, queue_timeout_at, route, home_repo, home_sha
 FROM runs WHERE id = sqlc.arg(id);
 
 -- name: ListJobRuns :many
 SELECT id, job_id, kind, reviewer, harness, runner, status, tokens, cost, report, started_at, ended_at,
   CAST(CASE WHEN EXISTS(SELECT 1 FROM run_patches WHERE run_patches.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_patch,
   CAST(CASE WHEN EXISTS(SELECT 1 FROM run_checkpoints WHERE run_checkpoints.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_checkpoint,
-  failed_step, resume_from_step, checkpoint_run_id, cancel_requested_at, factory_snapshot, head_sha, queued_at, queue_timeout_at, route
+  failed_step, resume_from_step, checkpoint_run_id, cancel_requested_at, factory_snapshot, head_sha, queued_at, queue_timeout_at, route, home_repo, home_sha
 FROM runs WHERE job_id = sqlc.arg(job_id) ORDER BY seq, id;
 
 -- name: ListJobRunStages :many
@@ -40,6 +40,13 @@ SELECT job_id FROM runs WHERE id = sqlc.arg(id);
 UPDATE runs SET status = sqlc.arg(status), runner = sqlc.arg(runner), lease_expires_at = sqlc.arg(lease_expires_at), started_at = sqlc.arg(started_at)
 WHERE id = sqlc.arg(id) AND status = sqlc.arg(from_status);
 
+-- name: SetRunHome :exec
+UPDATE runs SET home_repo = sqlc.arg(home_repo), home_sha = sqlc.arg(home_sha) WHERE id = sqlc.arg(id);
+
+-- name: GetFirstRunHome :one
+-- What the oldest of a job's runs that read a home repository got.
+SELECT home_repo, home_sha FROM runs WHERE job_id = sqlc.arg(job_id) AND home_repo <> '' ORDER BY seq, id LIMIT 1;
+
 -- name: RenewLease :exec
 UPDATE runs SET lease_expires_at = sqlc.arg(lease_expires_at) WHERE id = sqlc.arg(id);
 
@@ -48,7 +55,7 @@ UPDATE runs SET lease_expires_at = sqlc.arg(lease_expires_at) WHERE id = sqlc.ar
 SELECT id, job_id, kind, reviewer, harness, runner, status, tokens, cost, report, started_at, ended_at,
   CAST(CASE WHEN EXISTS(SELECT 1 FROM run_patches WHERE run_patches.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_patch,
   CAST(CASE WHEN EXISTS(SELECT 1 FROM run_checkpoints WHERE run_checkpoints.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_checkpoint,
-  failed_step, resume_from_step, checkpoint_run_id, cancel_requested_at, factory_snapshot, head_sha, queued_at, queue_timeout_at, route
+  failed_step, resume_from_step, checkpoint_run_id, cancel_requested_at, factory_snapshot, head_sha, queued_at, queue_timeout_at, route, home_repo, home_sha
 FROM runs WHERE status = sqlc.arg(status) AND lease_expires_at <= sqlc.arg(now) ORDER BY seq, id;
 
 -- name: ExpireRun :execrows
@@ -61,7 +68,7 @@ WHERE id = sqlc.arg(id) AND status = sqlc.arg(from_status) AND lease_expires_at 
 SELECT id, job_id, kind, reviewer, harness, runner, status, tokens, cost, report, started_at, ended_at,
   CAST(CASE WHEN EXISTS(SELECT 1 FROM run_patches WHERE run_patches.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_patch,
   CAST(CASE WHEN EXISTS(SELECT 1 FROM run_checkpoints WHERE run_checkpoints.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_checkpoint,
-  failed_step, resume_from_step, checkpoint_run_id, cancel_requested_at, factory_snapshot, head_sha, queued_at, queue_timeout_at, route
+  failed_step, resume_from_step, checkpoint_run_id, cancel_requested_at, factory_snapshot, head_sha, queued_at, queue_timeout_at, route, home_repo, home_sha
 FROM runs WHERE job_id = sqlc.arg(job_id) AND status = sqlc.arg(status) ORDER BY seq DESC, id DESC LIMIT 1;
 
 -- name: TimeOutQueuedRun :execrows

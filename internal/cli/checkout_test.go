@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 )
 
@@ -196,5 +197,54 @@ func TestCheckoutFetchesOnlyIntoACloneOfTheJobsRepository(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Execute(t.Context(), []string{"checkout"}, strings.NewReader(""), &stdout, &stderr, "test"); code == 0 || !strings.Contains(stderr.String(), "clone owner/repo") {
 		t.Fatalf("code = %d, stderr = %q", code, stderr.String())
+	}
+}
+
+// A run whose project has a home repository clones it beside the workspace, at
+// the one commit the control plane chose and without its history. Checking out
+// again, as the checkout script's retries do, finds it there.
+func TestCheckoutClonesTheHomeRepositoryAtItsCommit(t *testing.T) {
+	remote, _, _, _ := laterRemote(t)
+	home, commit, _, tip := laterRemote(t)
+	control := t.TempDir()
+	directory := runnerv1.ReadDirectory(control, "owner/home")
+	t.Setenv("GIT_CONFIG_COUNT", "1")
+	t.Setenv("GIT_CONFIG_KEY_0", "url."+home+".insteadOf")
+	t.Setenv("GIT_CONFIG_VALUE_0", "https://github.com/owner/home.git")
+	runGitCLI(t, home, "config", "uploadpack.allowAnySHA1InWant", "true")
+	environment := []string{"JIDOKA_HOME_REPO=owner/home", "JIDOKA_HOME_REPO_DIR=" + directory, "JIDOKA_HOME_REPO_SHA=" + commit}
+	for range 2 {
+		checkoutWith(t, remote, environment...)
+		if head := runGitCLI(t, directory, "rev-parse", "HEAD"); head != commit {
+			t.Fatalf("HEAD = %s, want %s and not the tip %s", head, commit, tip)
+		}
+		if count := runGitCLI(t, directory, "rev-list", "--count", "--all", "HEAD"); count != "1" {
+			t.Fatalf("the clone has %s commits, want 1", count)
+		}
+		if entries, err := os.ReadDir(filepath.Dir(directory)); err != nil || len(entries) != 1 {
+			t.Fatalf("beside the clone: %v, %v", entries, err)
+		}
+	}
+}
+
+func TestCheckoutFailsWithTheNameOfAHomeItCannotRead(t *testing.T) {
+	remote, commit, _, _ := laterRemote(t)
+	github := fakegh.Install(t, "jidoka-bot")
+	github.SetRemote(remote)
+	directory := runnerv1.ReadDirectory(t.TempDir(), "owner/home")
+	for name, value := range map[string]string{
+		"JIDOKA_REPO": "owner/repo", "JIDOKA_FORGE_KIND": "github", "JIDOKA_FORGE_TOKEN": "step-token", "JIDOKA_BRANCH": "jidoka/j_1",
+		"JIDOKA_HOME_REPO": "owner/home", "JIDOKA_HOME_REPO_DIR": directory, "JIDOKA_HOME_REPO_SHA": commit,
+		"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "url." + t.TempDir() + "/none.insteadOf", "GIT_CONFIG_VALUE_0": "https://github.com/owner/home.git",
+	} {
+		t.Setenv(name, value)
+	}
+	t.Chdir(t.TempDir())
+	var stdout, stderr bytes.Buffer
+	if code := Execute(t.Context(), []string{"checkout"}, strings.NewReader(""), &stdout, &stderr, "test"); code == 0 || !strings.Contains(stderr.String(), "clone owner/home, the project's home repository") {
+		t.Fatalf("code = %d, stderr = %q", code, stderr.String())
+	}
+	if _, err := os.Stat(directory); !os.IsNotExist(err) {
+		t.Fatalf("a failed clone left %s: %v", directory, err)
 	}
 }

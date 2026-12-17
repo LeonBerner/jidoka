@@ -66,7 +66,18 @@ func (e *Engine) mayAct(ctx context.Context, request access.Request) error {
 // an hour.
 func (e *Engine) mayStart(ctx context.Context, job jobstore.NewJob) error {
 	repeats := job.Origin == jobstore.OriginSchedule || job.Origin == jobstore.OriginTrigger
-	return e.mayAct(ctx, access.Request{ActsFor: job.ActsFor, Repo: job.Repo, Action: "start a job", Target: job.SourceKey, Repeats: repeats})
+	if err := e.mayAct(ctx, access.Request{ActsFor: job.ActsFor, Repo: job.Repo, Action: "start a job", Target: job.SourceKey, Repeats: repeats}); err != nil {
+		return err
+	}
+	if job.ReplayOf != "" {
+		// What an eval job reads follows from the job it replays: see homeForRun.
+		return nil
+	}
+	home, err := e.homeOf(ctx, job.Repo)
+	if err != nil || home == "" {
+		return err
+	}
+	return e.mayReadHome(ctx, job.ActsFor, home, "start a job", job.SourceKey, repeats)
 }
 
 func (e *Engine) maySignal(ctx context.Context, jobID string, actsFor jobs.ActsFor, action string) error {
@@ -149,8 +160,8 @@ func (e *Engine) startRefusal(ctx context.Context, job jobstore.Job) string {
 }
 
 // stopIfRefused ends a running run whose job acts for someone who may no longer
-// write, and reports whether it did. No answer from the forge stops nothing: the
-// next heartbeat asks again.
+// write, or no longer read the home repository the run got, and reports whether
+// it did. No answer from the forge stops nothing: the next heartbeat asks again.
 func (e *Engine) stopIfRefused(ctx context.Context, runID string) (bool, error) {
 	if e.Access == nil {
 		return false, nil
@@ -165,7 +176,7 @@ func (e *Engine) stopIfRefused(ctx context.Context, runID string) (bool, error) 
 	}
 	asking, done := context.WithTimeout(ctx, heartbeatCheck)
 	defer done()
-	refusal := e.mayShip(asking, job)
+	refusal := e.mayGoOn(asking, job, run)
 	if !access.Permanent(refusal) {
 		return false, nil
 	}

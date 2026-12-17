@@ -131,10 +131,10 @@ func TestStepEnvironmentOnGitHub(t *testing.T) {
 	wantPairs := [][2]string{
 		{"credential.helper", ""},
 		{"credential.helper", helper},
-		{"credential.https://github.com.helper", ""},
-		{"credential.https://github.com.helper", helper},
 		{"credential.useHttpPath", "true"},
 		{"http.extraHeader", ""},
+		{"credential.https://github.com.helper", ""},
+		{"credential.https://github.com.helper", helper},
 		{"http.https://github.com/.extraHeader", ""},
 		{"url.https://github.com/.insteadOf", "git@github.com:"},
 		{"url.https://github.com/.insteadOf", "ssh://git@github.com/"},
@@ -546,5 +546,45 @@ func TestGitCredentialFillResetsGlobalHelpersAndScopesCredentials(t *testing.T) 
 	wantInsteadOf := []string{"git@github.com:", "ssh://git@github.com/"}
 	if !slices.Equal(lines, wantInsteadOf) {
 		t.Errorf("url.https://github.com/.insteadOf = %v, want %v", lines, wantInsteadOf)
+	}
+}
+
+// Each repository a step may read has its own token, and the helper gives it for
+// no other path, on the same host or another.
+func TestTheHelperGivesEachRepositoryItsOwnToken(t *testing.T) {
+	home, shared := repo(t, "LeonBerner/home"), repo(t, "git.example.test/acme/shared")
+	env, err := StepEnvironment("job-token", repo(t, "LeonBerner/jidoka"), forge.Endpoint{Kind: forge.KindGitHub}, Readable{Repo: home, Token: "home-token"}, Readable{Repo: shared, Token: "shared-token"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsed := parseEnv(t, env)
+	if parsed["GH_TOKEN"] != "job-token" || parsed[ReadTokenVariable(0)] != "home-token" || parsed[ReadTokenVariable(1)] != "shared-token" {
+		t.Fatalf("environment = %q", env)
+	}
+	for name := range parsed {
+		if strings.HasSuffix(parsed[name], "-token") != HoldsToken(name) {
+			t.Errorf("HoldsToken(%s) = %v", name, HoldsToken(name))
+		}
+	}
+	for path, want := range map[string]string{
+		"github.com/LeonBerner/jidoka":       "job-token",
+		"github.com/LeonBerner/home":         "home-token",
+		"github.com/LeonBerner/home.git":     "home-token",
+		"git.example.test/acme/shared.git":   "shared-token",
+		"github.com/LeonBerner/homes":        "",
+		"github.com/LeonBerner/other":        "",
+		"github.com/acme/shared":             "",
+		"git.example.test/LeonBerner/home":   "",
+		"git.example.test/LeonBerner/jidoka": "",
+	} {
+		host, name, _ := strings.Cut(path, "/")
+		fill := exec.Command("git", "credential", "fill")
+		fill.Env = append([]string{"PATH=" + os.Getenv("PATH"), "HOME=" + t.TempDir(), "GIT_CONFIG_NOSYSTEM=1", "GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS="}, env...)
+		fill.Stdin = strings.NewReader("protocol=https\nhost=" + host + "\npath=" + name + "\n\n")
+		output, err := fill.Output()
+		_, password, _ := strings.Cut(string(output), "password=")
+		if password = strings.TrimSpace(password); password != want || (want == "") != (err != nil) {
+			t.Errorf("git got %q for %s (%v), want %q", password, path, err, want)
+		}
 	}
 }

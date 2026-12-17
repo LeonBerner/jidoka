@@ -65,7 +65,8 @@ github:
 # cannot take every runner slot. A job past the cap waits in the queue. Name a
 # repository listed above; a project added in the web app has these in Settings.
 # home names the repository that holds the instructions, skills and docs several
-# projects share. It must be listed above too.
+# projects share. It must be listed above too. Each run gets a clone of it to
+# read, so an agent may quote a private one in a public project's pull request.
 # projects:
 #   owner/name:
 #     max_running_jobs: 2

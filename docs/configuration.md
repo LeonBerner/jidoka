@@ -147,8 +147,25 @@ projects:
 - The control plane refuses to start, or to reload, when `config.yaml` breaks one of these rules,
   or no longer lists a repository that a project in Settings names.
 
-For now Jidoka only records the setting: jobs do not read the home repository yet
-([ADR 0026](adr/0026-one-repository-per-job-and-a-home-repository.md)).
+Each run of a job in the project gets a clone of the home repository beside its own, at the tip of
+the default branch when the run started. `jidoka checkout` makes it, and
+[steps find it](factory.md#the-home-repository) at `$JIDOKA_HOME_REPO_DIR`. The job page shows the
+commit each run read.
+
+- **Jidoka's account must be able to read it.** Install the [GitHub App](github-app.md) on the home
+  repository too. Without an app, the runner's `GH_TOKEN` has to reach it, and on
+  [Forgejo](forgejo.md) the bot does. The home repository can be on another forge than the project.
+- **So must whoever the job acts for.** Jidoka asks the forge when the job and each run start, as it
+  does about [write access](../SECURITY.md#who-can-do-what) to the project. A job for someone who may
+  not read it does not start, and the reason names the home repository.
+- **A public project can leak a private home repository.** An agent may quote what it read in a pull
+  request that everyone can see. The control plane logs a warning about each such pair when it
+  starts, and `jidoka reload` prints it. Give a public project a home repository only if everything
+  in it may become public.
+- **Readers of a project can see what its runs quote from the home repository** on the job page, even
+  when they may not read the home repository itself.
+
+[ADR 0026](adr/0026-one-repository-per-job-and-a-home-repository.md) has the reasons.
 
 ### Reloading without a restart
 

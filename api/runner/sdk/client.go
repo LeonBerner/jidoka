@@ -227,13 +227,14 @@ func (r *reconnect) lost(answered chan struct{}) {
 }
 
 // RefreshToken asks the control plane for a new forge token for a run that
-// the runner with this token executes, as a step about to start needs.
-func RefreshToken(ctx context.Context, controlPlane, token, runID string) (string, error) {
+// the runner with this token executes, as a step about to start needs, and for
+// one for each repository the run may read.
+func RefreshToken(ctx context.Context, controlPlane, token, runID string) (runnerv1.RefreshedToken, error) {
 	response, err := newClient(controlPlane, token).refresh.CallUnary(ctx, connect.NewRequest(&runnerv1.RefreshTokenRequest{RunID: runID}))
 	if err != nil {
-		return "", err
+		return runnerv1.RefreshedToken{}, err
 	}
-	return response.Msg.Token, nil
+	return *response.Msg, nil
 }
 
 type bearer struct {

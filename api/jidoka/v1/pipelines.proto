@@ -208,6 +208,9 @@ message ReloadResponse {
   // factory_warning says, when the factory is usable but has a problem worth
   // fixing, what it is. It is empty otherwise.
   string factory_warning = 3;
+  // warnings name what works and may still surprise someone, such as a public
+  // project whose home repository is private.
+  repeated string warnings = 4;
 }
 
 // GetFactoryChangesRequest has no fields.

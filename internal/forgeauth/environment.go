@@ -1,9 +1,10 @@
 // Package forgeauth gives a run's steps their forge credentials, scoped to the
-// job's repository.
+// job's repository and to the repositories the run may read.
 package forgeauth
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -25,26 +26,57 @@ const (
 // new token replaces each and a script can strip them all.
 var TokenVariables = []string{TokenEnv, "GH_TOKEN", "GITHUB_TOKEN"}
 
+// readTokenPrefix starts the variable of each token that reads one of the
+// other repositories the run may read. The rest of the name is its position.
+const readTokenPrefix = "JIDOKA_FORGE_READ_TOKEN_"
+
+// ReadTokenVariable holds the token of the repository at index among those the
+// run may read.
+func ReadTokenVariable(index int) string { return readTokenPrefix + strconv.Itoa(index) }
+
+// HoldsToken reports whether a step's variable holds a forge token: one of
+// TokenVariables, or a token to read another repository.
+func HoldsToken(name string) bool {
+	return slices.Contains(TokenVariables, name) || strings.HasPrefix(name, readTokenPrefix)
+}
+
+// Readable is a repository other than the job's own that a step may read, and
+// the token that reads it.
+type Readable struct {
+	Repo  forge.RepoRef
+	Token string
+}
+
 // StepEnvironment is the forge part of a step's environment: the forge's host,
 // kind, API root and token, and a git credential helper that gives the token
-// for the repository's own host and path and nothing else. No credential is
+// for the repository's own host and path, the token of each repository in read
+// for that one's, and nothing else. No credential is
 // written to Git configuration, command arguments, or remote URLs. On GitHub,
 // gh's own variables are set too, so factories that call gh keep working.
-func StepEnvironment(token string, repo forge.RepoRef, endpoint forge.Endpoint) ([]string, error) {
+func StepEnvironment(token string, repo forge.RepoRef, endpoint forge.Endpoint, read ...Readable) ([]string, error) {
 	kind := endpoint.Kind
-	if token == "" || strings.ContainsAny(token, "\r\n\x00") {
-		return nil, fmt.Errorf("forge credentials for %s need a token on one line", repo)
-	}
-	// The host and path are written into the helper, so only a repository
-	// ParseRepo would give back unchanged may reach it.
-	if parsed, err := forge.ParseRepo(repo.String()); err != nil || parsed != repo {
-		return nil, fmt.Errorf("invalid repository %q", repo)
+	granted := []grant{{repo, TokenEnv}}
+	env := []string{}
+	for index, each := range append([]Readable{{repo, token}}, read...) {
+		if each.Token == "" || strings.ContainsAny(each.Token, "\r\n\x00") {
+			return nil, fmt.Errorf("forge credentials for %s need a token on one line", each.Repo)
+		}
+		// The host and path are written into the helper, so only a repository
+		// ParseRepo would give back unchanged may reach it.
+		if parsed, err := forge.ParseRepo(each.Repo.String()); err != nil || parsed != each.Repo {
+			return nil, fmt.Errorf("invalid repository %q", each.Repo)
+		}
+		if index > 0 {
+			variable := ReadTokenVariable(index - 1)
+			granted = append(granted, grant{each.Repo, variable})
+			env = append(env, variable+"="+each.Token)
+		}
 	}
 	if kind == "" {
 		return nil, fmt.Errorf("%s: %w", repo, forge.ErrNoForge)
 	}
-	settings := GitSettings(repo)
-	env := []string{HostEnv + "=" + repo.Host, KindEnv + "=" + kind, TokenEnv + "=" + token}
+	settings := gitSettings(granted)
+	env = append(env, HostEnv+"="+repo.Host, KindEnv+"="+kind, TokenEnv+"="+token)
 	if endpoint.APIURL != "" {
 		env = append(env, APIURLEnv+"="+endpoint.APIURL)
 	}
@@ -64,25 +96,47 @@ func StepEnvironment(token string, repo forge.RepoRef, endpoint forge.Endpoint) 
 // extra header. Steps get them as command-line config, and so does the
 // runner's own git when it fetches a checkpoint's base. repo must be one
 // ParseRepo gives back unchanged.
-func GitSettings(repo forge.RepoRef) [][2]string {
-	return [][2]string{
-		// An empty entry resets the list, so no broader helper from user
-		// config answers instead.
-		{"credential.helper", ""}, {"credential.helper", helper(repo)},
-		{"credential.https://" + repo.Host + ".helper", ""}, {"credential.https://" + repo.Host + ".helper", helper(repo)},
-		{"credential.useHttpPath", "true"},
-		{"http.extraHeader", ""}, {"http.https://" + repo.Host + "/.extraHeader", ""},
-		{"url.https://" + repo.Host + "/.insteadOf", "git@" + repo.Host + ":"},
-		{"url.https://" + repo.Host + "/.insteadOf", "ssh://git@" + repo.Host + "/"},
-	}
+func GitSettings(repo forge.RepoRef) [][2]string { return gitSettings([]grant{{repo, TokenEnv}}) }
+
+// grant is a repository, and the variable that holds the token for it.
+type grant struct {
+	repo     forge.RepoRef
+	variable string
 }
 
-// helper is a git credential helper that answers only for https on the
-// repository's host and path, with the token in JIDOKA_FORGE_TOKEN, so a
-// fresh token between steps reaches it. ParseRepo allows no quote in a host
-// or path, so single quotes hold them safely.
-func helper(repo forge.RepoRef) string {
-	return `!f() { test "$1" = get || exit 0; protocol= host= path=; while IFS= read -r line; do case "$line" in protocol=*) protocol=${line#protocol=} ;; host=*) host=${line#host=} ;; path=*) path=${line#path=} ;; esac; done; ` +
-		`test "$protocol" = https && test "$host" = '` + repo.Host + `' && { test "$path" = '` + repo.Path() + `' || test "$path" = '` + repo.Path() + `.git'; } || exit 1; ` +
-		`printf 'username=x-access-token\npassword=%s\n' "$` + TokenEnv + `"; }; f`
+func gitSettings(granted []grant) [][2]string {
+	answer := helper(granted)
+	// An empty entry resets the list, so no broader helper from user config
+	// answers instead.
+	settings := [][2]string{{"credential.helper", ""}, {"credential.helper", answer}, {"credential.useHttpPath", "true"}, {"http.extraHeader", ""}}
+	var hosts []string
+	for _, each := range granted {
+		host := each.repo.Host
+		if slices.Contains(hosts, host) {
+			continue
+		}
+		hosts = append(hosts, host)
+		settings = append(settings,
+			[2]string{"credential.https://" + host + ".helper", ""}, [2]string{"credential.https://" + host + ".helper", answer},
+			[2]string{"http.https://" + host + "/.extraHeader", ""},
+			[2]string{"url.https://" + host + "/.insteadOf", "git@" + host + ":"},
+			[2]string{"url.https://" + host + "/.insteadOf", "ssh://git@" + host + "/"},
+		)
+	}
+	return settings
+}
+
+// helper is a git credential helper that answers only for https on the host and
+// path of each granted repository, with the token in that repository's own
+// variable, so a fresh token between steps reaches it. ParseRepo allows no quote
+// in a host or path, so single quotes hold them safely.
+func helper(granted []grant) string {
+	var pick strings.Builder
+	for _, each := range granted {
+		host, path := each.repo.Host, each.repo.Path()
+		pick.WriteString(`if test "$host" = '` + host + `' && { test "$path" = '` + path + `' || test "$path" = '` + path + `.git'; }; then token=$` + each.variable + `; el`)
+	}
+	return `!f() { test "$1" = get || exit 0; protocol= host= path= token=; while IFS= read -r line; do case "$line" in protocol=*) protocol=${line#protocol=} ;; host=*) host=${line#host=} ;; path=*) path=${line#path=} ;; esac; done; ` +
+		`test "$protocol" = https || exit 1; ` + pick.String() + `se exit 1; fi; ` +
+		`printf 'username=x-access-token\npassword=%s\n' "$token"; }; f`
 }

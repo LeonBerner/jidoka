@@ -16,8 +16,8 @@ Runs each run in its own gVisor Kubernetes Job, behind an egress proxy. See [Run
 - The keys in `credentials` reach only the egress proxy's Pod, as files, and steps get placeholders
   (`TestOnlyTheEgressProxyGetsACredential`). A run starts only when the installed proxy names the
   same credentials and hosts as `runner.yaml` (`TestAProxyWithOtherCredentialsStopsTheRun`).
-- In a run's Job only the agent container gets the Secret's `GH_TOKEN`, the keys in `env` and the run's GitHub
-  token. The init container holds none of them, and proves the network is locked down (`ProbeNetwork`) before they
+- In a run's Job only the agent container gets the Secret's `GH_TOKEN`, the keys in `env` and the run's forge
+  tokens, one to a line (`podTokens`). The init container holds none of them, and proves the network is locked down (`ProbeNetwork`) before they
   enter the Pod (`TestJobGivesTheSecretOnlyToTheAgentContainer`,
   `TestTheRunsGitHubTokenReachesOnlyTheAgentContainer`).
 - The runner process asks only for the Secret's name, to check it exists
